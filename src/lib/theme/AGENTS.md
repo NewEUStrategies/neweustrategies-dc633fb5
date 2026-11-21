@@ -1,0 +1,1 @@
+- Switch light/dark only through `switchThemeCoherently` (one root View Transition, named snapshots suppressed by `theme-switching`, update resolved after every mounted `useTheme` consumer reports the new theme via `ThemeCommitTracker`), never per-element color transitions, so the whole page changes in one frame.
