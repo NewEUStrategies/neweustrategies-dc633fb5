@@ -55,6 +55,10 @@ const harness = vi.hoisted(() => ({
   marketing: {} as object,
   /** Czy decyzja zgody jest ZAPISANA (`hasConsentDecision`). */
   decided: false,
+  /** Czy `afterPageLoad` wstrzymuje start skryptów do `flushAfterLoad()`. */
+  holdAfterLoad: false,
+  /** Wstrzymane starty skryptów innych firm (kolejność zaplanowania). */
+  afterLoad: [] as Array<{ run: () => void; cancelled: boolean; timeout: number | undefined }>,
   /** Słuchacze `subscribeConsentChange` - test budzi ich przez `poDecyzjiZgody`. */
   consentListeners: new Set<() => void>(),
 }));
@@ -86,6 +90,23 @@ vi.mock("@/lib/ads/consent", () => ({
   subscribeConsentChange: (listener: () => void) => {
     harness.consentListeners.add(listener);
     return () => harness.consentListeners.delete(listener);
+  },
+}));
+
+// Bramka „po load i bezczynności" dla skryptów innych firm. Domyślnie startuje
+// od razu (kontrakty loaderów sprawdzają treść wstrzyknięcia synchronicznie);
+// blok „start po wczytaniu strony" wstrzymuje ją i zwalnia ręcznie.
+vi.mock("@/lib/performance/afterPageLoad", () => ({
+  afterPageLoad: (callback: () => void, timeout?: number) => {
+    const entry = { run: callback, cancelled: false, timeout };
+    if (!harness.holdAfterLoad) {
+      callback();
+      return () => undefined;
+    }
+    harness.afterLoad.push(entry);
+    return () => {
+      entry.cancelled = true;
+    };
   },
 }));
 
@@ -436,6 +457,8 @@ beforeEach(() => {
   harness.analytics = {};
   harness.marketing = {};
   harness.decided = false;
+  harness.holdAfterLoad = false;
+  harness.afterLoad = [];
   harness.consentListeners.clear();
   fetchSpy.mockClear();
   vi.mocked(scheduleGtagLoad).mockClear();
@@ -973,6 +996,88 @@ describe("ConsentScriptInjector - loadery marketingu", () => {
 });
 
 // ==========================================================================
+// Start po wczytaniu strony: piksele i analityka nie konkurują z LCP
+// ==========================================================================
+
+function flushAfterLoad(): void {
+  act(() => {
+    for (const entry of harness.afterLoad.splice(0)) if (!entry.cancelled) entry.run();
+  });
+}
+
+describe("ConsentScriptInjector - start skryptów innych firm po wczytaniu strony", () => {
+  beforeEach(() => {
+    harness.holdAfterLoad = true;
+  });
+
+  it("piksele Meta, LinkedIn i X nie startują w oknie hydratacji, tylko po load i bezczynności", () => {
+    grant({ marketing: true });
+    setMarketing({ meta_pixel_id: META_ID, linkedin_partner_id: LINKEDIN_ID, x_pixel_id: "rjppz" });
+
+    renderInjector();
+
+    expect(owned(MARKETING_OWNER)).toHaveLength(0);
+    expect(documentMentions(META_ID)).toBe(false);
+    expect(documentMentions(LINKEDIN_SRC)).toBe(false);
+    expect(documentMentions("static.ads-twitter.com/uwt.js")).toBe(false);
+
+    flushAfterLoad();
+
+    expect(documentMentions(META_ID)).toBe(true);
+    expect(documentMentions(LINKEDIN_SRC)).toBe(true);
+    expect(documentMentions("static.ads-twitter.com/uwt.js")).toBe(true);
+  });
+
+  it("GTM i Clarity też czekają na load i bezczynność", () => {
+    grant({ analytics: true });
+    setAnalytics({ gtm_container_id: GTM_ID, clarity_project_id: "abc123xyz" });
+
+    renderInjector();
+
+    expect(owned(ANALYTICS_OWNER)).toHaveLength(0);
+    flushAfterLoad();
+    expect(documentMentions(GTM_ID)).toBe(true);
+    expect(documentMentions("abc123xyz")).toBe(true);
+  });
+
+  it("bezczynność ma górny limit 2 s, żeby piksel nie czekał w nieskończoność", () => {
+    grant({ analytics: true, marketing: true });
+    setAnalytics({ gtm_container_id: GTM_ID });
+    setMarketing({ meta_pixel_id: META_ID });
+
+    renderInjector();
+
+    expect(harness.afterLoad.map((entry) => entry.timeout)).toEqual([2000, 2000]);
+  });
+
+  it("wyjście ze strony przed startem nie wstrzykuje niczego", () => {
+    grant({ analytics: true, marketing: true });
+    setAnalytics({ gtm_container_id: GTM_ID });
+    setMarketing({ meta_pixel_id: META_ID });
+
+    const view = renderInjector();
+    view.unmount();
+    flushAfterLoad();
+
+    expect(allOwned()).toHaveLength(0);
+    expect(documentMentions(META_ID)).toBe(false);
+  });
+
+  it("wycofanie zgody przed startem nie wstrzykuje pikseli", () => {
+    grant({ marketing: true });
+    setMarketing({ meta_pixel_id: META_ID });
+
+    const view = renderInjector();
+    grant({ marketing: false });
+    view.rerender(<ConsentScriptInjector />);
+    flushAfterLoad();
+
+    expect(owned(MARKETING_OWNER)).toHaveLength(0);
+    expect(documentMentions(META_ID)).toBe(false);
+  });
+});
+
+// ==========================================================================
 // Leniwy import polityki gtag.js (P1.1, poprawka po dowodzie A/B)
 // ==========================================================================
 //
@@ -1007,7 +1112,13 @@ describe("ConsentScriptInjector - leniwy import polityki gtag.js (poza zamknięc
   it("źródło komponentu nie importuje statycznie polityki ani prymitywów P0.3 - wyłącznie `import()`", () => {
     const source = readFileSync("src/components/ConsentScriptInjector.tsx", "utf8");
     expect(hasStaticImport(source, "@/lib/analytics/gtagLoadPolicy")).toBe(false);
-    expect(hasStaticImport(source, "@/lib/performance/")).toBe(false);
+    // Prymitywy P0.3 tylko leniwie. `afterPageLoad` (bramka startu pikseli)
+    // jest dozwolony: `__root.tsx` importuje go statycznie, więc nie dokłada
+    // bajtów do chunku bootu.
+    for (const primitive of ["whenQuiescent", "postInteractionQueue", "firstInteraction"]) {
+      expect(hasStaticImport(source, `@/lib/performance/${primitive}`)).toBe(false);
+    }
+    expect(hasStaticImport(source, "@/lib/performance/afterPageLoad")).toBe(true);
     expect(source).toContain('import("@/lib/analytics/gtagLoadPolicy")');
     // Strażnik samego strażnika: wielolinijkowy import z `ga4Client` jest
     // rozpoznawany, więc `false` wyżej nie wynika ze ślepej heurystyki.

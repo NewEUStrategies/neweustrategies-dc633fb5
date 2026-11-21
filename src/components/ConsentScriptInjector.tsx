@@ -25,10 +25,22 @@ import {
 import { configureGoogleAds, extractGoogleAdsId } from "@/lib/analytics/googleAdsGoals";
 import type { AdPlatform } from "@/lib/analytics/adPixels";
 import { X_PIXEL_MARKER } from "@/lib/analytics/xPixelId";
+import { afterPageLoad } from "@/lib/performance/afterPageLoad";
 
 type CleanupFn = () => void;
 
 const MARK_ATTR = "data-consent-owner";
+
+/**
+ * Skrypty innych firm (GTM, Clarity, piksele Meta/LinkedIn/X/TikTok) startują
+ * dopiero PO `load` i bezczynności (`afterPageLoad`). Wstrzyknięte w oknie
+ * hydratacji wydłużały zdarzenie `load` i LCP o ok. 0,7-1 s (pomiar
+ * 2026-11-21: `load - DOMContentLoaded` 650-860 ms przy pełnej zgodzie wobec
+ * ok. 10 ms bez niej), bo konkurowały z obrazem LCP o łącze i wątek główny.
+ * Nic nie ginie: zdarzenia sprzed startu czekają w kolejkach modułów
+ * (`flushPendingMetaEvents`, `configureXPixel`, `configureLinkedInConversions`).
+ */
+export const THIRD_PARTY_IDLE_TIMEOUT_MS = 2000;
 
 /**
  * Polityka dociągania gtag.js ładowana LENIWIE - celowo bez statycznego
@@ -365,10 +377,20 @@ export function ConsentScriptInjector() {
   const analyticsCleanup = useRef<CleanupFn | null>(null);
   const marketingCleanup = useRef<CleanupFn | null>(null);
 
+  // Najnowsza zgoda marketingowa dla odroczonego startu Clarity: decyzja może
+  // zmienić się między zaplanowaniem a startem skryptu.
+  const marketingGranted = useRef(categories.marketing === true);
+  marketingGranted.current = categories.marketing === true;
+
   useEffect(() => {
     if (!mounted) return;
+    let cancelDeferred: (() => void) | null = null;
     if (categories.analytics) {
-      analyticsCleanup.current = loadAnalytics(analytics);
+      cancelDeferred = afterPageLoad(() => {
+        cancelDeferred = null;
+        analyticsCleanup.current = loadAnalytics(analytics);
+        if (analytics.clarity_project_id) clarityConsent(true, marketingGranted.current);
+      }, THIRD_PARTY_IDLE_TIMEOUT_MS);
     } else {
       // Wycofanie zgody: Clarity w pamięci przestaje zapisywać i wysyłać.
       clarityConsent(false, false);
@@ -376,6 +398,7 @@ export function ConsentScriptInjector() {
       analyticsCleanup.current = null;
     }
     return () => {
+      cancelDeferred?.();
       analyticsCleanup.current?.();
       analyticsCleanup.current = null;
     };
@@ -395,7 +418,10 @@ export function ConsentScriptInjector() {
     let stopTicketWatch: (() => void) | null = null;
     let stopLinkedInAuto: (() => void) | null = null;
     let stopXAuto: (() => void) | null = null;
-    if (categories.marketing) {
+    let cancelDeferred: (() => void) | null = null;
+    const startMarketing = () => {
+      cancelDeferred = null;
+      if (!active) return;
       marketingCleanup.current = loadMarketing(marketing);
       // Piksel Meta stoi: wysyłamy zdarzenia zakolejkowane przed jego startem
       // (odsłona, powrót z płatności) i zakładamy nasłuch Contact (mailto/tel).
@@ -452,6 +478,9 @@ export function ConsentScriptInjector() {
           m.recordAdPixelVisit();
         })
         .catch(() => undefined);
+    };
+    if (categories.marketing) {
+      cancelDeferred = afterPageLoad(startMarketing, THIRD_PARTY_IDLE_TIMEOUT_MS);
     } else {
       void import("@/lib/analytics/adPixelTelemetry")
         .then((m) => m.setActiveAdPlatforms([]))
@@ -480,6 +509,7 @@ export function ConsentScriptInjector() {
     }
     return () => {
       active = false;
+      cancelDeferred?.();
       stopMetaContact?.();
       stopTicketWatch?.();
       stopLinkedInAuto?.();
