@@ -188,10 +188,36 @@ describe("powłoka: widoczność, SEO i pokazanie bez animacji", () => {
       el.getAttribute("data-consent-action"),
     );
     // Taśma pokazuje PL, więc klik przekazuje intencję przełączenia na EN.
-    expect(actions).toEqual(["close", "reject", "accept", "customize", "lang-en"]);
+    // Porządek w DOM = porządek na karcie: taśma w nagłówku (przed tytułem),
+    // potem „X", potem rząd decyzji: „Dostosuj", odrzucenie, akceptacja.
+    expect(actions).toEqual(["lang-en", "close", "customize", "reject", "accept"]);
     for (const button of container.querySelectorAll("button")) {
       expect(button.getAttribute("type")).toBe("button");
     }
+  });
+
+  it("taśma języka stoi w nagłówku po lewej stronie tytułu, a „Dostosuj” w jednym rzędzie z decyzjami", () => {
+    const { container } = render(<ConsentShell />);
+    const title = container.querySelector("#consent-title");
+    const header = title?.parentElement;
+    const switcher = header?.querySelector<HTMLElement>("[data-consent-action^='lang-']");
+    // Nagłówek karty: [taśma] [tytuł] [„X”] - taśma jest pierwszym elementem
+    // rzędu, więc stoi po lewej stronie nazwy serwisu.
+    expect(switcher).not.toBeNull();
+    expect(header?.firstElementChild).toBe(switcher);
+    expect(switcher?.nextElementSibling).toBe(title);
+
+    // Rząd decyzji: „Dostosuj”, odrzucenie i akceptacja w jednym rodzicu,
+    // „Dostosuj” pierwszy (po lewej).
+    const customize = container.querySelector("[data-consent-action='customize']");
+    const reject = container.querySelector("[data-consent-action='reject']");
+    const accept = container.querySelector("[data-consent-action='accept']");
+    expect(customize?.parentElement).not.toBeNull();
+    expect(customize?.parentElement).toBe(reject?.parentElement);
+    expect(customize?.parentElement).toBe(accept?.parentElement);
+    expect(customize?.parentElement?.firstElementChild).toBe(customize);
+    // Taśma nie wraca do rzędu decyzji.
+    expect(customize?.parentElement?.querySelector("[data-consent-action^='lang-']")).toBeNull();
   });
 
   it("karta pokazuje się BEZ `animate-in` (F8) - ani w powłoce, ani w banerze", () => {

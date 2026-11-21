@@ -191,6 +191,23 @@ describe("ConsentBanner - panel preferencji", () => {
     );
   });
 
+  it("w modalu szczegółów taśma języka stoi po lewej stronie tytułu", () => {
+    render(
+      <ConsentBanner configOverride={{ ...COOKIE_BANNER_DEFAULTS, languageSwitcher: true }} />,
+    );
+    openPrefs();
+    fireEvent.click(screen.getByRole("button", { name: PL.showDetails }));
+
+    const dialog = screen.getByRole("dialog");
+    const title = dialog.querySelector("#consent-title");
+    const header = title?.parentElement;
+    const switcher = header?.querySelector<HTMLElement>("[data-consent-action^='lang-']");
+    // Ten sam porządek co w kompaktowej karcie: [taśma] [tytuł] [„X”].
+    expect(switcher).not.toBeNull();
+    expect(header?.firstElementChild).toBe(switcher);
+    expect(switcher?.nextElementSibling).toBe(title);
+  });
+
   it("„Szczegóły i podmioty” otwierają modal z tabelą podmiotów", () => {
     render(<ConsentBanner />);
     openPrefs();

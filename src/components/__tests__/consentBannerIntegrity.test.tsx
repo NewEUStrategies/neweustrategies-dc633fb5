@@ -336,7 +336,11 @@ describe("karta kompaktowa - zamknięcie jest ODMOWĄ, nie porzuceniem", () => {
     render(<ConsentBanner />);
     const card = compactCard();
     if (!card) throw new Error("test: brak karty kompaktowej");
-    const closeButton = card.querySelector<HTMLButtonElement>("button[aria-label]");
+    // Locator po AKCJI, nie po „pierwszym przycisku z etykietą": taśma języka
+    // też niesie `aria-label` i stoi w nagłówku PRZED „X" (2026-11-21).
+    const closeButton = card.querySelector<HTMLButtonElement>(
+      'button[data-consent-action="close"]',
+    );
     expect(closeButton).toBeTruthy();
     if (!closeButton) throw new Error("test: brak przycisku zamknięcia");
     fireEvent.click(closeButton);

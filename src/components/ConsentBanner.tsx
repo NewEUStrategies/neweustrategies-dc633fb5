@@ -570,16 +570,17 @@ export function ConsentBanner({
       >
         <div aria-hidden className={cn("h-[2px] w-full shrink-0", CB_ACCENT_BAR)} />
 
-        {/* Header - przełącznik języka i „X" siedzą w linii TYTUŁU, nie obok
-            całej kolumny tekstu: inaczej na telefonie wstęp zwężałby się do
-            połowy szerokości modala. */}
+        {/* Header - przełącznik języka siedzi PO LEWEJ stronie tytułu (tak jak
+            w kompaktowej karcie), a „X" po prawej: oba w linii TYTUŁU, nie
+            obok całej kolumny tekstu, bo inaczej na telefonie wstęp zwężałby
+            się do połowy szerokości modala. */}
         <div className={cn("border-b p-4 sm:p-5", CB_BORDER)}>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {langSwitcher}
             <h2 id="consent-title" className={cn(TX.title, "min-w-0 flex-1")}>
               {t.title}
             </h2>
             <div className="flex shrink-0 items-center gap-1.5 self-start">
-              {langSwitcher}
               <button
                 type="button"
                 onClick={() => setDetailsOpen(false)}

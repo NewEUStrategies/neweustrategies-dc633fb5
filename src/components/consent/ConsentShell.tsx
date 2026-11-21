@@ -215,16 +215,6 @@ export function XIcon({ className }: IconProps) {
   );
 }
 
-export function SettingsIcon({ className }: IconProps) {
-  return (
-    <svg {...SVG_PROPS} className={className}>
-      <path d="M14 17H5M19 7h-9" />
-      <circle cx="17" cy="17" r="3" />
-      <circle cx="7" cy="7" r="3" />
-    </svg>
-  );
-}
-
 export function ChevronDownIcon({ className }: IconProps) {
   return (
     <svg {...SVG_PROPS} className={className}>
@@ -470,7 +460,13 @@ export function ConsentCompactCard({
           "duration-300 ease-out",
         )}
       >
-        <div className="flex items-center gap-3">
+        {/* NAGŁÓWEK KARTY (2026-11-21): taśma języka PO LEWEJ stronie tytułu,
+            potem tytuł, potem „X". Ten sam porządek w powłoce SSR, w banerze
+            i w modalu szczegółów - przełącznik stoi tam, gdzie użytkownik
+            szuka go w pierwszej kolejności (obok nazwy serwisu), a nie na
+            dole karty. */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {langSwitcher}
           <h2 id="consent-title" className={cn(TX.title, "min-w-0 flex-1")}>
             {title}
           </h2>
@@ -496,45 +492,46 @@ export function ConsentCompactCard({
             znaczenie „Akceptuj wszystkie" (świadomy override sygnału). */}
         {gpcNotice}
 
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-consent-action="reject"
-              onClick={onReject}
-              className={cn(BTN_OUTLINE, BTN_MD, "flex-1")}
-            >
-              {rejectLabel}
-            </button>
-            <button
-              type="button"
-              data-consent-action="accept"
-              onClick={onAccept}
-              className={cn(BTN_PRIMARY, BTN_MD, "flex-1")}
-            >
-              {acceptLabel}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              data-consent-action="customize"
-              onClick={onCustomize}
-              aria-expanded={prefsOpen}
-              aria-controls="cookie-preferences-inline"
-              className={cn(BTN_GHOST, BTN_SM, "-ml-1")}
-            >
-              <SettingsIcon className="size-3.5" />
-              {customizeLabel}
-              {prefsOpen ? (
-                <ChevronUpIcon className="size-3.5" />
-              ) : (
-                <ChevronDownIcon className="size-3.5" />
-              )}
-            </button>
-            {langSwitcher}
-          </div>
+        {/* RZĄD DECYZJI (2026-11-21): „Dostosuj" w JEDNEJ linii z pozostałymi
+            przyciskami, po LEWEJ stronie - dawniej osobny rząd pod decyzjami.
+            Mieści się w karcie przy `text-[12px]`: „Dostosuj" + strzałka
+            ok. 83 px, „Tylko niezbędne" ok. 113 px, „Akceptuj wszystkie"
+            ok. 127 px i 2 odstępy po 6 px = ok. 335 px w karcie o treści
+            345 px (telefon) / 348 px (pulpic). `flex-wrap` to zabezpieczenie
+            na dłuższe treści wpisane w panelu - wtedy „Dostosuj" schodzi na
+            własny rząd, nadal po lewej, a decyzje zostają obok siebie. */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-consent-action="customize"
+            onClick={onCustomize}
+            aria-expanded={prefsOpen}
+            aria-controls="cookie-preferences-inline"
+            className={cn(BTN_GHOST, BTN_SM, "-ml-1 shrink-0")}
+          >
+            {customizeLabel}
+            {prefsOpen ? (
+              <ChevronUpIcon className="size-3.5" />
+            ) : (
+              <ChevronDownIcon className="size-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            data-consent-action="reject"
+            onClick={onReject}
+            className={cn(BTN_OUTLINE, BTN_MD, "flex-1 px-3")}
+          >
+            {rejectLabel}
+          </button>
+          <button
+            type="button"
+            data-consent-action="accept"
+            onClick={onAccept}
+            className={cn(BTN_PRIMARY, BTN_MD, "flex-1 px-3")}
+          >
+            {acceptLabel}
+          </button>
         </div>
 
         <div
