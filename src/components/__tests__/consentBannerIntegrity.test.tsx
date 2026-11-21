@@ -53,6 +53,7 @@ const BASE_TS = 1767225600000; // 2026-01-01T00:00:00Z
 vi.mock("@/lib/ads/consent", () => ({
   OPEN_PREFS_EVENT: "consent-open-preferences",
   consumeOpenPrefsRequest: () => false,
+  consumeOpenPrefsView: () => null,
   useConsent: () => ({
     state: h.state,
     decided: h.decided,

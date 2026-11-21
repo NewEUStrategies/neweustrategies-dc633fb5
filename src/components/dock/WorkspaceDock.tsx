@@ -94,6 +94,7 @@ import { DockTabSeparator } from "./atoms/DockTabSeparator";
 import { DockDrawerSkeleton, DockPanelSkeleton } from "./atoms/DockPanelSkeleton";
 import { ExpandableTab } from "./molecules/ExpandableTab";
 import { MinimizedChats } from "./molecules/MinimizedChats";
+import { ConsentReopenButton } from "@/components/consent/atoms/ConsentReopenButton";
 import {
   loadCalendarPanel,
   loadChatSideDrawer,
@@ -561,6 +562,11 @@ export function WorkspaceDock() {
             >
               {MEMBER_TOOLS.map((tool) => toolTab(tool))}
             </div>
+          </div>
+          {/* Ikona cookies w prawym końcu paska (desktop) - poza wycentrowaną
+              grupą, więc jej obecność nie przesuwa zakładek. */}
+          <div className="pointer-events-auto absolute bottom-0 right-2 top-0 hidden items-center sm:flex">
+            <ConsentReopenButton variant="dock" />
           </div>
         </nav>
       </div>

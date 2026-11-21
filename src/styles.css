@@ -10033,3 +10033,18 @@ html[data-event-tabs-active] {
 [data-wt~="tfs"][data-w-id][data-w-id] [data-author-title-relative] {
   --abl-title-fs: var(--wt-tfs);
 }
+
+/* Ikona cookies gościa (`ConsentReopenButton`, wariant `floating`) stoi
+   w prawym dolnym rogu. Gdy jest widoczna, `BackToTop` przesuwa się w lewo
+   o własną szerokość + odstęp - ten sam pas wysokości (1,5-4,25 rem od dołu),
+   więc zapas `pb-20` listwy prawnej w stopce nadal go obejmuje. */
+html[data-consent-fab="on"] [data-back-to-top] {
+  right: calc(1.5rem + 2.75rem + 0.5rem);
+}
+
+/* Karta zgód zalogowanego stoi NAD paskiem przestrzeni roboczej (ten sam pas
+   `--mbb-reserve`, z którego korzysta treść), więc nie zasłania zakładek ani
+   ikony cookies w prawym końcu paska. */
+html[data-mbb="on"] [data-consent-card] {
+  bottom: var(--mbb-reserve);
+}

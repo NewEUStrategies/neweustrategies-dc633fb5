@@ -91,6 +91,7 @@ export const pl = {
     pageLabel: "Strona",
   },
   consent: {
+    reopen: "Ustawienia cookies",
     preview: {
       title: "Podgląd zgody",
       active: "AKTYWNY",

@@ -41,8 +41,9 @@ import {
   useConsent,
   useGpcSignal,
   OPEN_PREFS_EVENT,
-  consumeOpenPrefsRequest,
+  consumeOpenPrefsView,
   type ConsentCategory,
+  type ConsentOpenView,
 } from "@/lib/ads/consent";
 import type { ConsentShellAction } from "@/lib/consent/consentInitScript";
 import { isGpcClampedCategory, isGpcOverrideValid } from "@/lib/consent/gpc";
@@ -258,17 +259,29 @@ export function ConsentBanner({
     });
   }, [state, gpcHonored]);
 
+  // Karta otwarta ponownie (ikona cookies) mimo zapisanej decyzji.
+  const [reopened, setReopened] = useState(false);
   useEffect(() => {
-    const open = () => {
+    const show = (view: ConsentOpenView) => {
+      if (view === "banner") {
+        setDetailsOpen(false);
+        setReopened(true);
+      } else {
+        setDetailsOpen(true);
+      }
+    };
+    const open = (event: Event) => {
       // Konsumpcja także na drodze zdarzeniowej: odłożone żądanie nie może
       // otworzyć panelu drugi raz przy ponownym montażu baneru.
-      consumeOpenPrefsRequest();
-      setDetailsOpen(true);
+      const pending = consumeOpenPrefsView();
+      const detail = event instanceof CustomEvent ? event.detail : null;
+      show(pending ?? (detail === "banner" ? "banner" : "details"));
     };
     window.addEventListener(OPEN_PREFS_EVENT, open);
     // Klik sprzed pobrania chunku (baner jest React.lazy w __root): żądanie
     // czeka w stanie modułu consent.ts - odtwórz je zaraz po montażu.
-    if (consumeOpenPrefsRequest()) setDetailsOpen(true);
+    const pending = consumeOpenPrefsView();
+    if (pending) show(pending);
     return () => window.removeEventListener(OPEN_PREFS_EVENT, open);
   }, []);
 
@@ -295,6 +308,7 @@ export function ConsentBanner({
   const decide = (act: () => void) => {
     act();
     setPrefsOpen(false);
+    setReopened(false);
     setDismissing(true);
     if (exitTimer.current !== null) window.clearTimeout(exitTimer.current);
     exitTimer.current = window.setTimeout(() => setDismissing(false), EXIT_MS);
@@ -340,7 +354,19 @@ export function ConsentBanner({
     ready?.();
   }, []);
 
-  const consentSurfaceVisible = mounted && (!decided || detailsOpen || dismissing);
+  // Karta otwarta ikoną cookies: fokus wchodzi do karty (klawiatura i czytnik
+  // ekranu trafiają od razu w wybór), Escape zamyka ją bez zmiany decyzji.
+  useEffect(() => {
+    if (!reopened) return;
+    cardRef.current?.querySelector<HTMLElement>('[data-consent-action="accept"]')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && decided) setReopened(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [reopened, decided]);
+
+  const consentSurfaceVisible = mounted && (!decided || detailsOpen || dismissing || reopened);
   useEffect(() => {
     if (!mounted) return;
     // Close the gate before applying consent; publish the decision before
@@ -361,7 +387,7 @@ export function ConsentBanner({
   const bannerEnabled = privacy.cookie_banner && banner.enabled;
   const styleVars = useMemo(() => bannerStyleVars(banner.colors), [banner.colors]);
   if (!mounted) return null;
-  if (decided && !detailsOpen && !dismissing) return null;
+  if (decided && !detailsOpen && !dismissing && !reopened) return null;
   if (!bannerEnabled && !detailsOpen) return null;
 
   const toggleVendors = (cat: ConsentCategory) =>
@@ -404,7 +430,9 @@ export function ConsentBanner({
     }
   };
 
-  const closeLabel = `${tr("common.close")} (${t.rejectAll})`;
+  // Ponownie otwarta karta (decyzja już zapisana): „X" tylko zamyka, nie
+  // nadpisuje wcześniejszego wyboru odrzuceniem.
+  const closeLabel = decided ? tr("common.close") : `${tr("common.close")} (${t.rejectAll})`;
 
   const langSwitcher = banner.languageSwitcher ? (
     <ConsentLangSwitcher lang={uiLanguage} onSelect={setLang} />
@@ -468,7 +496,7 @@ export function ConsentBanner({
         }
         langSwitcher={langSwitcher}
         dismissing={dismissing}
-        onClose={() => decide(() => rejectAll())}
+        onClose={() => decide(decided ? () => undefined : () => rejectAll())}
         onReject={() => decide(() => rejectAll())}
         onAccept={() => decide(() => acceptAll())}
         onCustomize={() => setPrefsOpen((p) => !p)}

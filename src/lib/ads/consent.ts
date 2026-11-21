@@ -133,23 +133,49 @@ export function shellDecisionCategories(
 // OPEN_PREFS_EVENT - jednorazowe zdarzenie okienne przepadłoby bez śladu.
 // Dyspozytor odkłada więc żądanie w stanie modułu (ten plik jest w chunku
 // wejściowym), a baner konsumuje je przy montażu.
-let pendingOpenPrefs = false;
+/**
+ * Widok, który ma otworzyć żądanie: `details` - pełny modal z tabelami
+ * podmiotów (linki „Ustawienia cookies" w polityce, profilu i adminie),
+ * `banner` - domyślna kompaktowa karta (ikona cookies w rogu / w pasku doku),
+ * pokazywana także po wcześniejszej decyzji.
+ */
+export type ConsentOpenView = "banner" | "details";
+
+let pendingOpenPrefs: ConsentOpenView | null = null;
+
+function requestConsentView(view: ConsentOpenView): void {
+  if (typeof window === "undefined") return;
+  pendingOpenPrefs = view;
+  window.dispatchEvent(new CustomEvent<ConsentOpenView>(OPEN_PREFS_EVENT, { detail: view }));
+}
 
 /**
  * Otwórz panel preferencji zgód. Bezpieczne także PRZED zamontowaniem baneru:
  * żądanie czeka w stanie modułu i baner odtworzy je zaraz po montażu.
  */
 export function requestConsentPreferences(): void {
-  if (typeof window === "undefined") return;
-  pendingOpenPrefs = true;
-  window.dispatchEvent(new CustomEvent(OPEN_PREFS_EVENT));
+  requestConsentView("details");
 }
 
-/** Konsumpcja odłożonego żądania otwarcia preferencji (woła ConsentBanner). */
-export function consumeOpenPrefsRequest(): boolean {
+/**
+ * Otwórz domyślny widok banera (kompaktową kartę) - także gdy odwiedzający
+ * już zdecydował. Ta sama droga co `requestConsentPreferences`: zdarzenie
+ * montuje leniwy baner pilnie, a żądanie czeka w stanie modułu.
+ */
+export function requestConsentBanner(): void {
+  requestConsentView("banner");
+}
+
+/** Konsumpcja odłożonego żądania: który widok otworzyć (albo `null`). */
+export function consumeOpenPrefsView(): ConsentOpenView | null {
   const pending = pendingOpenPrefs;
-  pendingOpenPrefs = false;
+  pendingOpenPrefs = null;
   return pending;
+}
+
+/** Konsumpcja odłożonego żądania otwarcia (dowolnego widoku). */
+export function consumeOpenPrefsRequest(): boolean {
+  return consumeOpenPrefsView() !== null;
 }
 
 export type ConsentCategory = "necessary" | "functional" | "analytics" | "marketing";

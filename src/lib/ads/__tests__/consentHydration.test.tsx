@@ -91,6 +91,8 @@ vi.mock("@/lib/analytics/adAttributionStore", () => ({
 
 import {
   consumeOpenPrefsRequest,
+  consumeOpenPrefsView,
+  requestConsentBanner,
   hasCategoryConsent,
   hasConsentDecision,
   isConsentPreviewRequested,
@@ -720,6 +722,22 @@ describe("otwarcie preferencji i tryb podgladu z adresu", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(consumeOpenPrefsRequest()).toBe(true);
     expect(consumeOpenPrefsRequest()).toBe(false);
+    window.removeEventListener(OPEN_PREFS_EVENT, listener);
+  });
+
+  it("ikona cookies zada domyslnego widoku banera, link w stopce - modalu szczegolow", () => {
+    const details: unknown[] = [];
+    const listener = (e: Event) => details.push(e instanceof CustomEvent ? e.detail : null);
+    window.addEventListener(OPEN_PREFS_EVENT, listener);
+
+    requestConsentBanner();
+    expect(details).toEqual(["banner"]);
+    expect(consumeOpenPrefsView()).toBe("banner");
+    expect(consumeOpenPrefsView()).toBeNull();
+
+    requestConsentPreferences();
+    expect(details).toEqual(["banner", "details"]);
+    expect(consumeOpenPrefsView()).toBe("details");
     window.removeEventListener(OPEN_PREFS_EVENT, listener);
   });
 

@@ -88,6 +88,7 @@ export const en = {
     pageLabel: "Page",
   },
   consent: {
+    reopen: "Cookie settings",
     preview: {
       title: "Consent preview",
       active: "ACTIVE",

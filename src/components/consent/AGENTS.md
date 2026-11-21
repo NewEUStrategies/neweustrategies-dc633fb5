@@ -1,0 +1,1 @@
+- Reopen the default compact consent card only through `requestConsentBanner()` (rendered by `ConsentReopenButton`: floating for guests, dock tile for members) and the details modal only through `requestConsentPreferences()`, so a pre-mount click is queued and closing a reopened card never overwrites the saved decision.

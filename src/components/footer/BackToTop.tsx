@@ -40,6 +40,7 @@ export function BackToTop({ thresholdPx = 400 }: Props) {
       type="button"
       onClick={onClick}
       aria-label={t("footer.back_to_top")}
+      data-back-to-top
       className={[
         "no-print fixed bottom-6 right-6 z-40 h-11 w-11 rounded-[6px]",
         "bg-brand text-brand-foreground shadow-lg",

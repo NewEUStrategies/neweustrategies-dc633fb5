@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/ads/consent", () => ({
   OPEN_PREFS_EVENT: "consent-open-preferences",
   consumeOpenPrefsRequest: () => false,
+  consumeOpenPrefsView: () => null,
   useConsent: () => ({
     state: h.state,
     decided: h.mounted ? !!h.state : true,
@@ -456,6 +457,49 @@ describe("ConsentBanner - modal szczegółów: decyzje i podmioty", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     fireEvent.click(backdrop);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("PO decyzji: ikona cookies otwiera DOMYŚLNĄ kartę, a „X” zamyka ją bez odrzucenia", () => {
+    vi.useFakeTimers();
+    h.state = {
+      version: 1,
+      ts: 0,
+      categories: { necessary: true, functional: true, analytics: true, marketing: true },
+    };
+    render(<ConsentBanner />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("consent-open-preferences", { detail: "banner" }));
+    });
+    // Kompaktowa karta (nie modal szczegółów): te same trzy akcje co przy
+    // pierwszej wizycie, fokus od razu na wyborze.
+    expect(screen.getByRole("dialog", { name: PL.title })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: PL.acceptAll })).toHaveFocus();
+    expect(screen.getByRole("button", { name: PL.rejectAll })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    expect(h.rejectAll).not.toHaveBeenCalled();
+    expect(h.acceptAll).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("PO decyzji: w ponownie otwartej karcie „Odrzuć wszystkie” zmienia decyzję", () => {
+    h.state = {
+      version: 1,
+      ts: 0,
+      categories: { necessary: true, functional: true, analytics: true, marketing: true },
+    };
+    render(<ConsentBanner />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent("consent-open-preferences", { detail: "banner" }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: PL.rejectAll }));
+    expect(h.rejectAll).toHaveBeenCalledTimes(1);
   });
 
   it("przełącznik języka w banerze (taśma jak w headerze) zmienia język treści", async () => {

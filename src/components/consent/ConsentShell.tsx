@@ -449,6 +449,7 @@ export function ConsentCompactCard({
       style={consentCardStyle(styleVars)}
       data-consent-shell={shell ? "" : undefined}
       data-nosnippet={shell ? "" : undefined}
+      data-consent-card=""
       className={cn(
         "no-print fixed z-[60] right-3 bottom-3 left-3",
         "sm:left-auto sm:right-5 sm:bottom-5 sm:w-[380px]",
