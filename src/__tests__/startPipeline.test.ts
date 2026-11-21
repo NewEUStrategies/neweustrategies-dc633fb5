@@ -574,7 +574,7 @@ describe("security headers across deployment modes", () => {
     expect(directive("connect-src")).toContain("https://px.ads.linkedin.com");
     expect(directive("connect-src")).not.toMatch(/\shttps:(\s|$)/);
   });
-  it("dopuszcza piksel X: uwt.js w script-src, piksele zdarzeń przez img-src https:", () => {
+  it("dopuszcza piksel X: uwt.js w script-src, beacony zdarzeń w connect-src, piksele przez img-src https:", () => {
     vi.stubEnv("VITE_SUPABASE_URL", "https://db.example.org");
     vi.stubEnv("SUPABASE_URL", "");
     const csp =
@@ -584,7 +584,19 @@ describe("security headers across deployment modes", () => {
         .split(";")
         .map((part) => part.trim())
         .find((part) => part.startsWith(`${name} `)) ?? "";
-    expect(directive("script-src")).toContain("https://static.ads-twitter.com");
+    // Hosty wymagane przez X Pixel Helper + hosty beaconów uwt.js (t.co/adsct).
+    for (const host of [
+      "https://static.ads-twitter.com",
+      "https://ads-twitter.com",
+      "https://ads-api.twitter.com",
+      "https://analytics.twitter.com",
+      "https://analytics.x.com",
+      "https://t.co",
+    ]) {
+      expect(directive("script-src")).toContain(host);
+      expect(directive("connect-src")).toContain(host);
+    }
+    expect(directive("connect-src")).not.toMatch(/\shttps:(\s|$)/);
     expect(directive("img-src")).toContain("https:");
   });
   it("dopuszcza Microsoft Clarity: znacznik i skrypt w script-src, dane w connect-src", () => {

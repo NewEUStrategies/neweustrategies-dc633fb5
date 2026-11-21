@@ -317,11 +317,25 @@ const LINKEDIN_INSIGHT_CONNECT_SRC =
   "https://px.ads.linkedin.com https://px4.ads.linkedin.com https://dc.ads.linkedin.com";
 
 /**
- * Piksel X Ads: uwt.js z static.ads-twitter.com; zdarzenia wysyła jako piksele
- * obrazkowe (t.co, analytics.twitter.com - obejmuje je `img-src https:`).
- * Ładuje go wyłącznie `ConsentScriptInjector` po zgodzie na marketing.
+ * Piksel X Ads: uwt.js z static.ads-twitter.com. Zdarzenia wysyła przede
+ * wszystkim `navigator.sendBeacon`/XHR (connect-src) do t.co/1/i/adsct i
+ * analytics.twitter.com (analytics.x.com na domenach x.com), a dopiero po
+ * zablokowaniu beacona spada na piksel obrazkowy. Bez hostów X w connect-src
+ * CSP odrzucał beacony i X Pixel Helper zgłaszał „pixel script was detected
+ * but no pixel was fired". Lista hostów wg wymagań X Pixel Helper + hosty
+ * użyte w uwt.js. Ładuje go wyłącznie `ConsentScriptInjector` po zgodzie na
+ * marketing - wpisy w CSP tylko na to pozwalają, niczego nie uruchamiają.
  */
-const X_PIXEL_SCRIPT_SRC = "https://static.ads-twitter.com";
+const X_PIXEL_HOSTS = /* @__PURE__ */ [
+  "https://static.ads-twitter.com",
+  "https://ads-twitter.com",
+  "https://ads-api.twitter.com",
+  "https://analytics.twitter.com",
+  "https://analytics.x.com",
+  "https://t.co",
+].join(" ");
+const X_PIXEL_SCRIPT_SRC = X_PIXEL_HOSTS;
+const X_PIXEL_CONNECT_SRC = X_PIXEL_HOSTS;
 
 /**
  * Microsoft Clarity: znacznik z www.clarity.ms, właściwy skrypt ze
@@ -345,7 +359,7 @@ function contentSecurityPolicy(request?: Request): string {
   const preview = request ? isPreviewRequest(request) : false;
   // Kurs EUR/PLN w koszyku pobieramy bezpośrednio z NBP (Tabela A), a Stripe.js
   // odpytuje własne API - bez tych origin-ów CSP blokuje checkout w przeglądarce.
-  const extraOrigins = `https://api.nbp.pl https://api.stripe.com ${GOOGLE_TAG_CONNECT_SRC} ${META_PIXEL_CONNECT_SRC} ${LINKEDIN_INSIGHT_CONNECT_SRC} ${CLARITY_CONNECT_SRC}`;
+  const extraOrigins = `https://api.nbp.pl https://api.stripe.com ${GOOGLE_TAG_CONNECT_SRC} ${META_PIXEL_CONNECT_SRC} ${LINKEDIN_INSIGHT_CONNECT_SRC} ${X_PIXEL_CONNECT_SRC} ${CLARITY_CONNECT_SRC}`;
   const connectSrc = supabaseOrigins
     ? `connect-src 'self' ${supabaseOrigins} ${extraOrigins}${preview ? " https: wss:" : ""}`
     : "connect-src 'self' https: wss:";
