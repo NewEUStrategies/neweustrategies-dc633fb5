@@ -1997,28 +1997,25 @@ body {
   }
 }
 
-/* Płynne przejście kolorów całej strony przy zmianie motywu. Klasy
-   `theme-animating` nie ma w DOM na stałe - `applyTheme` zakłada ją na
-   `<html>` tylko na czas przełączenia (i tylko przy realnej zmianie oraz bez
-   systemowej prośby o ograniczony ruch), więc poza tym oknem własne
-   przejścia elementów (hover, focus, widżety) działają jak dotychczas.
-   Przejście obejmuje wyłącznie właściwości koloru - geometryczne
-   (transform, rozmiary) zostają nietknięte, żeby nic nie „płynęło". */
-.theme-animating,
-.theme-animating *,
-.theme-animating *::before,
-.theme-animating *::after {
-  transition-property:
-    background-color,
-    border-color,
-    color,
-    fill,
-    stroke,
-    box-shadow,
-    outline-color,
-    text-decoration-color;
-  transition-duration: 300ms;
-  transition-timing-function: ease-in-out;
+/* Spójna zmiana motywu (`switchThemeCoherently`). Na czas przenikania klasa
+   `theme-switching` na `<html>` zdejmuje nazwy migawek View Transitions
+   (nagłówek, stopka, doki, okładki), więc cała strona jest JEDNĄ migawką
+   korzenia i zmienia się naraz - bez osobno animowanych fragmentów. Samo
+   przenikanie: stara i nowa migawka korzenia, dłużej i łagodniej niż przy
+   nawigacji. Ograniczony ruch gasi je regułą `::view-transition-*(*)` niżej,
+   a `switchThemeCoherently` i tak go wtedy nie uruchamia. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  view-transition-name: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .theme-switching::view-transition-group(root),
+  .theme-switching::view-transition-old(root),
+  .theme-switching::view-transition-new(root) {
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 
 /* Karta trasy (`TravelRouteCard`) - odpowiednik `framer-motion` z wklejonego
