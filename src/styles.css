@@ -5890,6 +5890,19 @@ textarea::placeholder {
   .input-group > .input:hover:not(:disabled) ~ .user-label {
     --input-group-chip-fill: var(--gc-input-hover-bg, var(--gc-input-bg, transparent));
   }
+  /* Ciemny motyw: wypełnienie pola (`--gc-input-bg`) jest JAŚNIEJSZE od tła
+     strony, więc dwutonowy chip ("góra = tło, dół = wypełnienie") czyta się
+     jako pół na pół. Tutaj chip jest jednym, jednolitym ciemniejszym szarym
+     (= tło strony) na całej swojej wysokości, a dolna krawędź dostaje rounding
+     6px - ten sam promień co kąt pola - więc etykieta wygląda jak wcięcie
+     w ramce, a nie jak pasek w dwóch kolorach. */
+  .dark
+    .input-group
+    > :is(.input:focus, .input:not(:placeholder-shown), select.input, button.input)
+    ~ .user-label {
+    background-image: none;
+    border-radius: 0 0 6px 6px;
+  }
   .input-group[data-invalid="true"] > .input {
     border-color: var(--destructive);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);

@@ -154,4 +154,29 @@ describe("kontrakt CSS pływającej etykiety (src/styles.css)", () => {
     const hit = [...reducedMotionBlocks].some((m) => m[0].includes(".input-group > .user-label"));
     expect(hit, "brak wyciszenia animacji etykiety dla prefers-reduced-motion").toBe(true);
   });
+
+  it("w ciemnym motywie chip etykiety jest jednolity i ma zaokrąglony dół 6px", () => {
+    // Ciemne wypełnienie pola jest jaśniejsze od tła strony, więc dwutonowy
+    // chip ("góra = tło, dół = wypełnienie") czyta się jako pół na pół.
+    const block = CSS.match(
+      /\.dark\s+\.input-group\s+> :is\(([\s\S]*?)\)\s*~ \.user-label\s*\{([^}]*)\}/,
+    );
+    expect(block, "brak reguły chipa etykiety dla ciemnego motywu").not.toBeNull();
+    const [, variants, body] = block as unknown as [string, string, string];
+    // Żadnego dwutonowego wypełnienia - chip ma być jednym, ciemniejszym szarym.
+    expect(body).toMatch(/background-image:\s*none/);
+    // Dolna krawędź: ten sam promień co kąt pola (6px), góra pozostaje prosta.
+    expect(body).toMatch(/border-radius:\s*0 0 6px 6px/);
+    // Reguła musi obejmować wszystkie sposoby unoszenia etykiety.
+    expect(variants).toContain(".input:focus");
+    expect(variants).toContain(".input:not(:placeholder-shown)");
+    expect(variants).toContain("select.input");
+    expect(variants).toContain("button.input");
+  });
+
+  it("w jasnym motywie chip nadal przejmuje wypełnienie pola", () => {
+    // Bez tej połówki chip odcinałby się od białego wypełnienia pola.
+    expect(CSS).toMatch(/--input-group-chip-fill,\s*var\(--gc-input-bg,\s*transparent\)\)\s*50%/);
+    expect(CSS).toContain(".input-group > .input:hover:not(:disabled) ~ .user-label");
+  });
 });
