@@ -1997,6 +1997,30 @@ body {
   }
 }
 
+/* Płynne przejście kolorów całej strony przy zmianie motywu. Klasy
+   `theme-animating` nie ma w DOM na stałe - `applyTheme` zakłada ją na
+   `<html>` tylko na czas przełączenia (i tylko przy realnej zmianie oraz bez
+   systemowej prośby o ograniczony ruch), więc poza tym oknem własne
+   przejścia elementów (hover, focus, widżety) działają jak dotychczas.
+   Przejście obejmuje wyłącznie właściwości koloru - geometryczne
+   (transform, rozmiary) zostają nietknięte, żeby nic nie „płynęło". */
+.theme-animating,
+.theme-animating *,
+.theme-animating *::before,
+.theme-animating *::after {
+  transition-property:
+    background-color,
+    border-color,
+    color,
+    fill,
+    stroke,
+    box-shadow,
+    outline-color,
+    text-decoration-color;
+  transition-duration: 300ms;
+  transition-timing-function: ease-in-out;
+}
+
 /* Karta trasy (`TravelRouteCard`) - odpowiednik `framer-motion` z wklejonego
    wzorca bez biblioteki. Trzy ruchy wzorca, trzy klasy: wejście karty,
    uniesienie na hoverze i podmiana licznika polubień (React remontuje węzeł

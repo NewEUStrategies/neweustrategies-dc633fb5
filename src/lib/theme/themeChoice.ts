@@ -166,11 +166,41 @@ export function themeAttrValue(choice: ThemeChoice): string | null {
 }
 
 /**
+ * Klasa na `<html>` włączająca płynne przejście kolorów przy zmianie motywu.
+ * Nie ma jej w arkuszu na stałe - zakłada ją `applyTheme` wyłącznie na czas
+ * przełączenia, więc własne przejścia elementów (hover, focus) nie są
+ * nadpisywane poza tym oknem.
+ */
+export const THEME_TRANSITION_CLASS = "theme-animating";
+
+/** Czas trzymania klasy przejścia - nieco dłuższy niż przejście w arkuszu. */
+const THEME_TRANSITION_MS = 320;
+
+/**
+ * Płynne przejście kolorów przy zmianie motywu. Klasa idzie na `<html>` tylko
+ * wtedy, gdy motyw NAPRAWDĘ się zmienił (przyjęcie zapisanego wyboru po
+ * montażu, gdy skrypt anty-FOUC już ustawił klasę, nie animuje niczego),
+ * i tylko gdy użytkownik nie prosił systemowo o ograniczony ruch.
+ *
+ * `ownerDocument.defaultView`, NIE globalne `window`: podgląd układu narzuca
+ * motyw dokumentowi w IFRAME, który ma własne okno, własne `matchMedia`
+ * i własne timery.
+ */
+function scheduleThemeTransition(root: HTMLElement): void {
+  const view = root.ownerDocument?.defaultView;
+  if (!view || typeof view.matchMedia !== "function") return;
+  if (view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.classList.add(THEME_TRANSITION_CLASS);
+  view.setTimeout(() => root.classList.remove(THEME_TRANSITION_CLASS), THEME_TRANSITION_MS);
+}
+
+/**
  * Nałożenie motywu na element dokumentu. `root` jest parametrem, bo podgląd
  * układu narzuca motyw dokumentowi W IFRAME - to inny `document`, a reguła ma
  * być ta sama.
  */
 export function applyTheme(resolved: Theme, choice: ThemeChoice, root: HTMLElement): void {
+  const zmiana = root.classList.contains("dark") !== (resolved === "dark");
   root.classList.toggle("dark", resolved === "dark");
   // Bez `instanceof`: dokument w iframe ma WŁASNY konstruktor `HTMLElement`,
   // więc sprawdzenie międzyramowe zawsze wychodziłoby fałszywe i podgląd
@@ -180,4 +210,5 @@ export function applyTheme(resolved: Theme, choice: ThemeChoice, root: HTMLEleme
   const attr = themeAttrValue(choice);
   if (attr === null) root.removeAttribute(THEME_ATTR);
   else root.setAttribute(THEME_ATTR, attr);
+  if (zmiana) scheduleThemeTransition(root);
 }
