@@ -7092,7 +7092,7 @@ html {
 .lang-switch--card {
   flex: none;
   border-radius: 6px;
-  padding: 2px;
+  padding: 1px;
   background: #f4f4f2;
 }
 .dark .lang-switch--card {
@@ -7104,15 +7104,15 @@ html {
 }
 .lang-switch--card .lang-switch__window {
   display: block;
-  width: 3.5rem;
+  width: 3rem;
   border-radius: 4px;
 }
 .lang-switch--card .lang-switch__item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 10px;
   font-weight: 500;
   line-height: 1;
   color: #111;
@@ -7125,8 +7125,8 @@ html {
 }
 .lang-switch--card .lang-switch__flag {
   display: block;
-  height: 12px;
-  width: 18px;
+  height: 10px;
+  width: 15px;
   flex: none;
   overflow: hidden;
   border-radius: 2px;

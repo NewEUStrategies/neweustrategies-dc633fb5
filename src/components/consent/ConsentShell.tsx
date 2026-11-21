@@ -132,10 +132,10 @@ export function consentCardStyle(styleVars: CSSProperties): CSSProperties {
 }
 
 export const TX = {
-  body: "text-[12px] leading-[1.5]",
+  body: "text-[11px] leading-[1.45] sm:text-[12px] sm:leading-[1.5]",
   meta: "text-[11px] leading-[1.4]",
   heading: "text-[13px] font-semibold leading-snug",
-  title: "text-[14px] sm:text-[15px] font-semibold leading-snug",
+  title: "text-[13px] sm:text-[14px] font-semibold leading-snug",
 } as const;
 
 export const CB_BORDER = "border-(--cbb)";
@@ -152,12 +152,12 @@ export const LINK = cn(
 );
 
 const BTN_BASE = cn(
-  "inline-flex items-center justify-center gap-1.5 rounded-md border text-[12px] font-medium",
+  "inline-flex items-center justify-center gap-1.5 rounded-md border text-[11px] sm:text-[12px] font-medium",
   "cursor-pointer whitespace-nowrap transition-colors",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--cba)/50",
 );
-export const BTN_MD = "h-9 px-3.5";
-export const BTN_SM = "h-8 px-2.5";
+export const BTN_MD = "h-8 px-3";
+export const BTN_SM = "h-7 px-2";
 
 export const BTN_PRIMARY = cn(
   BTN_BASE,
@@ -173,7 +173,7 @@ export const BTN_GHOST = cn(
 );
 
 export const ICON_BTN = cn(
-  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors",
+  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors",
   "text-(--cbm) hover:bg-(--cba)/12 hover:text-(--cbt)",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--cba)/50",
 );
@@ -449,8 +449,8 @@ export function ConsentCompactCard({
     >
       <div
         className={cn(
-          "relative flex max-h-[calc(100svh-1.5rem)] flex-col gap-2 overflow-y-auto sm:gap-3",
-          "rounded-xl border p-3 shadow-2xl backdrop-blur-md sm:p-4",
+          "relative flex max-h-[calc(100svh-1.5rem)] flex-col gap-1.5 overflow-y-auto sm:gap-2.5",
+          "rounded-xl border p-2.5 shadow-2xl backdrop-blur-md sm:p-4",
           CB_SURFACE,
           CB_FG,
           CB_FRAME,
