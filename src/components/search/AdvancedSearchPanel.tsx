@@ -90,33 +90,33 @@ export function AdvancedSearchPanel({ url, onChange }: Props) {
         </p>
         <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
           <li className="flex items-center gap-1.5">
-            <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
               &quot;energia jądrowa&quot;
-            </code>
+            </span>
             {t("search.adv.syntax_phrase")}
           </li>
           <li className="flex items-center gap-1.5">
-            <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
               -sankcje
-            </code>
+            </span>
             {t("search.adv.syntax_exclude")}
           </li>
           <li className="flex items-center gap-1.5">
-            <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
               nato bałtyk
-            </code>
+            </span>
             {t("search.adv.syntax_and")}
           </li>
           <li className="flex items-center gap-1.5">
-            <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
               energia OR klimat
-            </code>
+            </span>
             {t("search.adv.syntax_or")}
           </li>
           <li className="flex items-center gap-1.5">
-            <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground font-medium">
               NOT sankcje
-            </code>
+            </span>
             {t("search.adv.syntax_not")}
           </li>
         </ul>
