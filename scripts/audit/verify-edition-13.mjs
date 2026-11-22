@@ -39,13 +39,16 @@ const DANE = `${ROOT}/docs/audyt-ed13`;
 const REWIZJA_POMIARU = "5b8c77c01";
 const REWIZJA_ED12 = "b8b53ae5";
 const ZYWE = process.argv.includes("--zywe");
+// README, które wydanie 13 opublikowało. Tryb przypięty czyta je z tego commita, bo README w katalogu
+// roboczym opisuje bieżący stan repozytorium i każda jego aktualizacja dawałaby tu fałszywą czerwień.
+const README_WYDANIA = "b244f0cae";
 
 const git = (args, opcje = {}) => {
   const r = spawnSync("git", args, { cwd: ROOT, maxBuffer: 1 << 30, ...opcje });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${String(r.stderr).trim()}`);
   return r.stdout;
 };
-for (const rewizja of [REWIZJA_POMIARU, REWIZJA_ED12]) {
+for (const rewizja of [REWIZJA_POMIARU, REWIZJA_ED12, README_WYDANIA]) {
   const r = spawnSync("git", ["cat-file", "-e", `${rewizja}^{commit}`], { cwd: ROOT });
   if (r.status !== 0) {
     console.error(
@@ -127,7 +130,9 @@ const norm = (s) =>
     .replace(/\s+/g, " ");
 const docSurowy = fs.readFileSync(DOC, "utf8");
 const doc = norm(docSurowy);
-const readmeSurowy = fs.readFileSync(README, "utf8");
+const readmeSurowy = ZYWE
+  ? fs.readFileSync(README, "utf8")
+  : String(git(["show", `${README_WYDANIA}:README.md`]));
 const podzialReadme = readmeSurowy.indexOf("\n# English version");
 const czesciReadme =
   podzialReadme < 0

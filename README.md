@@ -25,62 +25,66 @@ strategiczne dla instytucji publicznych i sektora prywatnego w Europie Środkowo
 To **własna platforma wydawnicza i operacyjna** NES - nie serwis oparty na gotowym CMS-ie.
 W jednym repozytorium mieszczą się warstwy, które na rynku zwykle kupuje się jako pięć albo sześć
 osobnych produktów: system zarządzania treścią z dwoma silnikami redakcyjnymi, własny page builder,
-silnik wydarzeń z obsługą na miejscu, członkostwo i monetyzacja, newsletter, CRM, kluby dyskusyjne,
-komunikator, wyszukiwarka, analityka oraz warstwa wielonajemcy.
+silnik wydarzeń z obsługą na miejscu, członkostwo i monetyzacja, newsletter ze ścieżkami
+komunikacji, CRM, hub przychodu i lejka, kluby dyskusyjne, komunikator, wyszukiwarka, analityka
+oraz warstwa wielonajemcy.
 
 Platforma jest zbudowana jako aplikacja renderowana na serwerze, działająca na brzegu sieci,
 z dwujęzycznym interfejsem (polski i angielski) i pełną izolacją danych między obszarami roboczymi.
 
 | Wymiar                                 | Stan                                   |
 | -------------------------------------- | -------------------------------------- |
-| Moduły domenowe                        | **22** oraz 3 powierzchnie przekrojowe |
+| Moduły domenowe                        | **23** oraz 3 powierzchnie przekrojowe |
 | Udokumentowane funkcjonalności         | **428**                                |
-| Pliki kodu produkcyjnego               | **4 347** (971 581 linii)              |
-| Pliki testowe                          | **3 429**                              |
-| Testy warstwy danych (pgTAP)           | 198 plików, 4 574 asercje              |
-| Testy ścieżek użytkownika (Playwright) | 36 plików, 399 testów (6 konfiguracji) |
-| Bramki jakości w CI (`check:*`)        | **26**                                 |
-| Migracje bazy danych                   | 1 325 (+ generowane lustro `drizzle/`) |
-| Polityki RLS w stanie końcowym         | 673 na 295 tabelach                    |
+| Pliki kodu produkcyjnego               | **4 892** (1 127 008 linii)            |
+| Pliki testowe                          | **4 035**                              |
+| Testy warstwy danych (pgTAP)           | 277 plików, 6 380 asercji              |
+| Testy ścieżek użytkownika (Playwright) | 41 plików, 420 testów (6 konfiguracji) |
+| Bramki jakości w CI (`check:*`)        | **29**                                 |
+| Migracje bazy danych                   | 1 333 (+ generowane lustro `drizzle/`) |
+| Polityki RLS w stanie końcowym         | 690 na 312 tabelach                    |
 
-Liczniki odzwierciedlają stan repozytorium na 2026-10-17 (HEAD `346012635`, scalenie PR #518),
-liczba migracji - na 2026-10-25 (`drizzle/` to od tego dnia lustro `supabase/migrations/`
-generowane `bun run migrations:mirror`, nie osobny pas);
-bramki CI to skrypty `check:*` uruchamiane w `.github/workflows/ci.yml`. Podział na moduły
-i funkcjonalności oraz wskaźniki pokrycia pochodzą z pomiaru audytowego z 2026-10-18 (wydanie 14).
+Liczniki odzwierciedlają stan repozytorium na 2026-11-22 (HEAD `31931ec75`) i są liczone tymi
+samymi definicjami co w wydaniu 14 audytu (`bun scripts/audit/verify-edition-14.mjs --zywe`):
+pliki i linie z drzewa plików, asercje pgTAP i polityki RLS bibliotekami repozytorium, testy
+Playwright z `playwright test --list` dla każdej konfiguracji (plus test integracyjny liczony ze
+źródła), bramki CI jako skrypty `check:*` uruchamiane w `.github/workflows/ci.yml`. `drizzle/` to
+od 2026-10-25 lustro `supabase/migrations/` generowane `bun run migrations:mirror`, nie osobny pas.
+Liczba funkcjonalności pochodzi z rejestru wydania 14 audytu, a wskaźniki pokrycia - z jego
+pomiaru z 2026-10-18 (drzewo `346012635`); od tamtej pory nie były mierzone ponownie.
 
 ## Moduły
 
 ### Treść i doświadczenie czytelnika
 
-| #   | Moduł                                | Zakres                                                                                                                                                                |
-| --- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Wpisy: doświadczenie czytelnika      | paywall i metering, audio wpisu (TTS), układy wpisu, spis treści i przypisy, kluczowe wnioski, wpisy powiązane, lista lektur                                          |
-| 2   | Edytor wpisów i workflow redakcyjny  | panele edytora, obieg szkic → recenzja → publikacja, rewizje i przywracanie, autozapis, obecność edytorska                                                            |
-| 3   | Silniki treści: bloki + page builder | silnik bloków typu Gutenberg dla wpisów, page builder typu Elementor dla stron, panele właściwości widgetów, tokeny projektowe, sanityzacja HTML, import z WordPressa |
-| 4   | Strony, wygląd, motyw, media, import | szablony stron i archiwów, motyw i kolory globalne, biblioteka mediów z przycinaniem, ikony i marka                                                                   |
-| 5   | Strona główna, archiwa, chrome       | sekcje strony głównej, archiwa kategorii i tagów, nagłówek, stopka, mega menu, chrome mobilny                                                                         |
-| 7   | Typy treści specjalne                | podcast jako sieć programów, tracker legislacyjny, huby ekspertów, programy badawcze, web stories, biblioteka plików, quizy i mapy                                    |
-| 8   | SEO, feedy, dane strukturalne        | meta i JSON-LD, hreflang, mapy witryny, kanały RSS, udostępnianie i Open Graph, monitor linków                                                                        |
+| #   | Moduł                                | Zakres                                                                                                                                                                        |
+| --- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Wpisy: doświadczenie czytelnika      | paywall i metering, audio wpisu (TTS) z globalnym paskiem odtwarzacza i udostępnianiem, układy wpisu, spis treści i przypisy, kluczowe wnioski, wpisy powiązane, lista lektur |
+| 2   | Edytor wpisów i workflow redakcyjny  | panele edytora, obieg szkic → recenzja → publikacja, rewizje i przywracanie, autozapis, obecność edytorska                                                                    |
+| 3   | Silniki treści: bloki + page builder | silnik bloków typu Gutenberg dla wpisów, page builder typu Elementor dla stron, panele właściwości widgetów, tokeny projektowe, sanityzacja HTML, import z WordPressa         |
+| 4   | Strony, wygląd, motyw, media, import | szablony stron i archiwów, motyw i kolory globalne, biblioteka mediów z przycinaniem, ikony i marka                                                                           |
+| 5   | Strona główna, archiwa, chrome       | sekcje strony głównej, archiwa kategorii i tagów, nagłówek, stopka, mega menu, chrome mobilny                                                                                 |
+| 7   | Typy treści specjalne                | podcast jako sieć programów, tracker legislacyjny, huby ekspertów, programy badawcze, web stories, biblioteka plików, quizy i mapy                                            |
+| 8   | SEO, feedy, dane strukturalne        | meta i JSON-LD z tożsamością organizacji, hreflang, mapy witryny, kanały RSS, udostępnianie i Open Graph, monitor linków                                                      |
 
 ### Społeczność, komunikacja i relacje
 
-| #   | Moduł                                     | Zakres                                                                                                                                                                        |
-| --- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 6   | Wyszukiwarka                              | indeks i zapytania, nakładka wyszukiwania, filtry fasetowe, zapisane wyszukiwania                                                                                             |
-| 9   | Czat / komunikator                        | rozmowy i wiadomości, kompozytor ze wzmiankami, załączniki, obecność, motywy rozmowy                                                                                          |
-| 10  | Sieć / networking                         | zaproszenia, obserwowanie, katalog osób i organizacji                                                                                                                         |
-| 11  | Newsletter i e-mail                       | zapis z podwójnym potwierdzeniem, kampanie i wysyłka, kreator treści maila, telemetria otwarć i klików, dostarczalność (SPF/DKIM, odbicia), popup zapisu, poczta transakcyjna |
-| 12  | Realtime / powiadomienia / web-push       | kanały czasu rzeczywistego, centrum powiadomień, web-push, zgody komunikacyjne, dzienny skrót                                                                                 |
-| 16  | Społeczność: kluby, komentarze, moderacja | kluby dyskusyjne z macierzą dostępu, wątki, zgłoszenia członkowskie, odznaki, ankiety, Q&A, komentarze i kolejka moderacji                                                    |
-| 18  | CRM                                       | kontakty, firmy, lejek, zadania, import i eksport CSV, behawioralny scoring leadów                                                                                            |
+| #   | Moduł                                     | Zakres                                                                                                                                                                                                                                                                                |
+| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6   | Wyszukiwarka                              | indeks i zapytania, nakładka wyszukiwania z podpowiedziami składni zapytań, wyszukiwanie głosowe, filtry fasetowe, zapisane wyszukiwania                                                                                                                                              |
+| 9   | Czat / komunikator                        | rozmowy i wiadomości, kompozytor ze wzmiankami, załączniki, obecność, motywy rozmowy                                                                                                                                                                                                  |
+| 10  | Sieć / networking                         | zaproszenia, obserwowanie, katalog osób i organizacji                                                                                                                                                                                                                                 |
+| 11  | Newsletter i e-mail                       | zapis z podwójnym potwierdzeniem, osobna zgoda na pomiar otwarć i klików (pomiar dopiero po potwierdzeniu skrzynki), kampanie i wysyłka, ścieżki komunikacji, kreator treści maila, dostarczalność (SPF/DKIM, odbicia), wypis cofający zgodę w CRM, popup zapisu, poczta transakcyjna |
+| 12  | Realtime / powiadomienia / web-push       | kanały czasu rzeczywistego, centrum powiadomień, web-push, zgody komunikacyjne, dzienny skrót                                                                                                                                                                                         |
+| 16  | Społeczność: kluby, komentarze, moderacja | kluby dyskusyjne z macierzą dostępu, wątki, zgłoszenia członkowskie, odznaki, ankiety, Q&A, komentarze i kolejka moderacji                                                                                                                                                            |
+| 18  | CRM                                       | kontakty, firmy, lejek, zadania, import i eksport CSV, behawioralny scoring leadów, oś leada ze ścieżkami komunikacji                                                                                                                                                                 |
 
 ### Monetyzacja i konta
 
 | #   | Moduł                                                | Zakres                                                                                                                                                                |
 | --- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 13  | Monetyzacja: checkout / subskrypcje / billing        | checkout Stripe, plany i cennik, dołączenie do członkostwa, uzgadnianie płatności, panel rozliczeń                                                                    |
-| 14  | Monetyzacja: kupony / darowizny / prezenty / reklamy | kupony, darowizny, podarowane wpisy w modelu „udostępnij pełny artykuł", reklamy i sponsoring z ramką w piaskownicy                                                   |
+| 13  | Monetyzacja: checkout / subskrypcje / billing        | checkout Stripe, plany i cennik z limitem miejsc w planie zespołowym, dołączenie do członkostwa, uzgadnianie płatności, panel rozliczeń                               |
+| 14  | Monetyzacja: kupony / darowizny / prezenty / reklamy | kupony (także B2B), darowizny, podarowane wpisy w modelu „udostępnij pełny artykuł", reklamy i sponsoring z ramką w piaskownicy                                       |
 | 15  | Profil i konto                                       | profil publiczny, portal logowania z magic link, MFA, reset hasła, ochrona przed brute force, dane konta i eksport RODO, zainteresowania i personalizacja, onboarding |
 | 21  | Rekrutacja / kariera                                 | ogłoszenia, formularz zgłoszenia z załącznikiem CV, retencja dokumentów, panel rekrutacyjny                                                                           |
 
@@ -94,18 +98,28 @@ i funkcjonalności oraz wskaźniki pokrycia pochodzą z pomiaru audytowego z 202
 
 | #   | Moduł                                                 | Zakres                                                                                                                                                                                                                                                                   |
 | --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 17  | Analityka i BI                                        | zbieranie zdarzeń, warstwa semantyczna metryk, panele BI z wykresami, integracje GA4 i Search Console, Core Web Vitals, błędy klienta                                                                                                                                    |
-| 19  | Ustawienia / integracje / users / multi-tenant / RODO | ustawienia serwisu, użytkownicy i role, macierz uprawnień, izolacja najemcy, feature flags, zgody i banner cookie, integracje zewnętrzne                                                                                                                                 |
+| 17  | Analityka i BI                                        | zbieranie zdarzeń, warstwa semantyczna metryk, panele BI z wykresami, integracje GA4 i Search Console, panel pikseli reklamowych (Meta, Google Ads, LinkedIn, X) uruchamianych po zgodzie marketingowej, Core Web Vitals, błędy klienta                                  |
+| 19  | Ustawienia / integracje / users / multi-tenant / RODO | ustawienia serwisu, użytkownicy i role, macierz uprawnień, izolacja najemcy, feature flags, zgody i banner cookie, retencja danych z karencją, integracje zewnętrzne                                                                                                     |
 | 20  | Platforma: rdzeń (backend, infrastruktura, SSR)       | warstwa funkcji serwerowych, klient bazy danych, SSR i cache brzegowy, obsługa błędów, bramki CI; jądro współdzielone przez domeny (sesja `useAuth`, ustawienia serwisu, meta SEO, zakres najemcy, zgody CMP - lista `PLATFORM_CORE` w `scripts/taxonomy/moduleMap.mjs`) |
 | 23  | Warstwa aplikacji: trasy, router, start               | trasy publiczne i panelu spoza domen, router, wejścia klienta i serwera - kompozycja, której wolno znać domeny; nic jej nie importuje                                                                                                                                    |
+
+### Hub „Przychód i lejek”
+
+Panel `/admin/revenue` zbiera w jednym miejscu przychód, retencję, lejek, dostęp i ofertę.
+Składa się z kokpitu wskaźników, diagnostyki 55 reguł z wyciszeniami i mapą systemu (chipy sygnału
+w ekranach modułów), ścieżek komunikacji z edytorem kanwy i silnikiem uruchamianym
+w harmonogramie zadań oraz z osobnej zgody na pomiar w newsletterze. Reguły diagnostyki czytają
+dane monetyzacji, newslettera, CRM, wydarzeń i klubów. Taksonomia nie wydziela huba jako
+osobnego modułu: jego kod należy głównie do rdzenia platformy (20) i powłoki panelu. Obsługa
+i wycofanie: `docs/RUNBOOK_HUB_PRZYCHOD_LEJEK.md`.
 
 ### Powierzchnie przekrojowe
 
 | Powierzchnia                     | Zakres                                                             |
 | -------------------------------- | ------------------------------------------------------------------ |
 | Powłoka panelu administracyjnego | wspólna rama panelu, atomy i molekuły interfejsu administracyjnego |
-| Design system                    | 48 komponentów bazowych w `components/ui`                          |
-| Słowniki i18n                    | 161 plików słownikowych, parytet polskiego i angielskiego          |
+| Design system                    | 50 komponentów bazowych w `components/ui`                          |
+| Słowniki i18n                    | 199 plików słownikowych, parytet polskiego i angielskiego          |
 
 ## Architektura
 
@@ -126,7 +140,19 @@ w oparciu o mapę zdarzeń.
 **SSR z dwupoziomowym cache dokumentów.** Pierwszy poziom to pamięć izolatu, drugi to cache brzegowy
 z kluczem wersjonowanym przy czyszczeniu. Odświeżanie biegnie za odpowiedzią, więc czytelnik nie
 czeka na ponowny render. Klucz cache jest prefiksowany hostem najemcy, a nagłówki serwowane
-z trafienia są budowane od zera z białej listy.
+z trafienia są budowane od zera z białej listy. Przeglądarki - także Lighthouse i PageSpeed
+Insights - dostają dokument strumieniem, a automaty indeksujące wariant wyrenderowany w całości.
+
+**Jedno źródło migracji.** Migracje powstają wyłącznie w `supabase/migrations/`; `drizzle/` to
+generowana kopia dla kanału wdrożeń Lovable (`bun run migrations:mirror`). Bramka
+`check:migration-immutability` pilnuje, że migracja obecna w bazie porównania nie znika ani nie
+zmienia treści, a rejestr drizzle rośnie wyłącznie przez dopisanie. Procedura wdrożenia:
+`docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
+
+**Wydanie przez ruleset gałęzi `main`.** Wymagane statusy (`Required release checks` z potoku CI
+oraz zadania E2E) deklaruje `governance/release/main-ruleset.json`. `check:main-ruleset` sprawdza
+zgodność tego pliku z workflowami i CODEOWNERS, a codzienny przebieg `release-governance.yml` -
+czy GitHub naprawdę go stosuje.
 
 **Organizacja komponentów.** Komponenty mieszkają w katalogach nazwanych od funkcji lub roli
 i są importowane bezpośrednio ze pliku. Katalogi `atoms/` i `molecules/` na najwyższym poziomie są
@@ -139,32 +165,43 @@ grupami tematycznymi wspólnych primitywów; panel buildera utrzymuje własny, k
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | Framework               | TanStack Start 1.169, TanStack Router 1.170                                         |
 | Interfejs               | React 19.2, TypeScript 5.9 i 7.0 (`tsgo`), Tailwind CSS 4.3                         |
-| Dane po stronie klienta | TanStack Query 5.104 (485 plików na jednej dyscyplinie danych)                      |
-| Granica serwera         | funkcje serwerowe (`createServerFn`) w 102 plikach                                  |
-| Baza danych             | PostgreSQL przez Supabase (`@supabase/supabase-js` 2.116), RLS jako granica najemcy |
-| Płatności               | Stripe 22                                                                           |
+| Dane po stronie klienta | TanStack Query 5.104 (726 plików na jednej dyscyplinie danych)                      |
+| Granica serwera         | funkcje serwerowe (`createServerFn`) w 138 plikach                                  |
+| Baza danych             | PostgreSQL przez Supabase (`@supabase/supabase-js` 2.119), RLS jako granica najemcy |
+| Płatności               | Stripe 23                                                                           |
 | Internacjonalizacja     | i18next 26, react-i18next 17                                                        |
-| Walidacja               | Zod 3                                                                               |
+| Walidacja               | Zod 4                                                                               |
 | Wykresy                 | Własny silnik SVG (`src/components/charts` + `src/lib/charts`), bez zależności      |
 | Build                   | Vite 8.3 (Rolldown, Oxc)                                                            |
-| Testy                   | Vitest 5.0, Playwright 1.63, pgTAP                                                  |
+| Testy                   | Vitest 5.1, Playwright 1.65, pgTAP                                                  |
+
+Liczby plików w tabeli to pliki produkcyjne `src/` (bez testów) importujące `@tanstack/react-query`
+i wywołujące `createServerFn(`, stan na 2026-11-22.
 
 ## Jakość jako infrastruktura
 
 Repozytorium traktuje kontrakty jakości jako kod wykonywalny, nie jako zalecenia w dokumentacji.
 
-- **25 bramek `check:*` w potoku CI** pilnuje reguł domenowych, nie stylu: zakresu najemcy
-  w politykach RLS, kontraktu RPC z migracjami, bezpiecznego odtwarzania migracji, sanitizacji
-  HTML, budżetów rozmiaru paczek, czystości wejść i grafu chunków.
+- **29 bramek `check:*` w potoku CI** pilnuje reguł domenowych, nie stylu: zakresu najemcy
+  w politykach RLS, kontraktu RPC z migracjami, bezpiecznego odtwarzania migracji i ich
+  niezmienności, sanitizacji HTML, zgodności rulesetu `main` z kanałem wdrożeń, budżetów rozmiaru
+  paczek, czystości wejść i grafu chunków.
+- **PR blokuje status `Required release checks`** (zadania `verify`, `test-shards`, `build`,
+  `pgtap`, `pg-harness`) oraz zadania E2E. Budżety wydajności (`check:bundle`,
+  `check:entry-purity`, `check:server-entry-purity`) jadą tylko na `main` i w przebiegach ręcznych.
 - **Pokrycie nie jest bramką CI**: `bun run test:coverage` liczy je lokalnie z jednym progiem
   globalnym; progi per ścieżka usunięto 2026-10-05.
-- **198 plików pgTAP z 4 574 asercjami** dowodzą zachowania warstwy danych: izolacji najemcy,
+- **277 plików pgTAP z 6 380 asercjami** dowodzą zachowania warstwy danych: izolacji najemcy,
   polityk RLS, kontraktów RPC i triggerów.
-- **Cztery uprzęże odtwarzające migracje** sprawdzają, że pełna historia 1 237 migracji wykonuje się na czystej bazie i że schemat po nich zachowuje się tak, jak deklaruje.
+- **Cztery uprzęże odtwarzające migracje** sprawdzają, że pełna historia 1 333 migracji wykonuje
+  się na czystej bazie i że schemat po nich zachowuje się tak, jak deklaruje.
+- **Zgodność HTML dokumentów SSR** sprawdza Nu Html Checker (`check:html-conformance`, tryb
+  raportu): każdy komunikat jest świadomie zaakceptowanym odstępstwem, znanym długiem albo nowym
+  problemem.
 - **Parytet polskiego i angielskiego jest bramką**, nie konwencją: kompletność obu słowników jest
   warunkiem przejścia potoku CI.
 - Pokrycie testami mierzone providerem `istanbul` (`coverage` w `vitest.config.ts`) na całym `src/`, z plikami
-  bez testów w mianowniku: **95,69% linii i 94,05% funkcji** w pomiarze z 2026-10-18
+  bez testów w mianowniku: **95,69% linii i 94,05% funkcji** w ostatnim pełnym pomiarze z 2026-10-18
   (drzewo `346012635`, po ograniczeniu suity 2026-10-05), w którym wykonano 86 026 przypadków
   testowych na 3 421 plikach.
 
@@ -180,11 +217,15 @@ src/
   integrations/    klient bazy danych i typy generowane
   test/            fixture'y i harnessy współdzielone przez testy
 supabase/
-  migrations/      1 237 migracji SQL
-  tests/           198 plików pgTAP
-e2e/               ścieżki użytkownika (Playwright)
+  migrations/      1 333 migracje SQL (jedyne źródło)
+  tests/           277 plików pgTAP
+drizzle/           generowane lustro migracji dla kanału wdrożeń Lovable
+e2e/               ścieżki użytkownika (Playwright); e2e-ab/ i e2e-performance/ - testy A/B i wydajności
+integration/       test integracyjny płatnego cyklu wydarzenia
+governance/        ruleset gałęzi main i właściciele kodu
 scripts/           bramki CI, uprzęże, taksonomia modułów
-docs/              architektura, audyty, zapisy wdrożeń
+tools/             shim `tsgo` (natywny TypeScript 7)
+docs/              architektura, audyty, runbooki, zapisy wdrożeń
 ```
 
 ## Uruchomienie lokalne
@@ -198,6 +239,7 @@ bun run dev                  # serwer deweloperski
 Praca z jakością:
 
 ```bash
+bun run verify:blocking      # bramki PR lokalnie: verify:static, typecheck, lint, test
 bun run test                 # suita jednostkowa i komponentowa (Vitest)
 bun run test:coverage        # pomiar pokrycia z jednym progiem globalnym
 bun run test:e2e             # ścieżki użytkownika (Playwright)
@@ -206,7 +248,8 @@ bun run lint                 # ESLint
 bun run format               # Prettier
 ```
 
-Build produkcyjny: `bun run build`, podgląd artefaktu: `bun run preview`.
+Build produkcyjny: `bun run build`, podgląd artefaktu: `bun run preview`. Pełna lista poleceń
+odpowiadających zadaniom CI: `docs/ARCHITECTURE.md`, rozdział 3.
 
 ### Wersje narzędzi
 
@@ -236,6 +279,10 @@ Build produkcyjny: `bun run build`, podgląd artefaktu: `bun run preview`.
 | `docs/AUDYT_POKRYCIA_TESTAMI_MODULY_FUNKCJE_2026-08-18.md` | pomiar pokrycia moduł po module i funkcja po funkcji                           |
 | `docs/OCENA_ARCHITEKTURA_BEZPIECZENSTWO.md`                | ocena architektury i bezpieczeństwa                                            |
 | `docs/OCENA_FUNKCJI_TABELE_2026-08-14.md`                  | taksonomia modułów i funkcji                                                   |
+| `docs/RUNBOOK_HUB_PRZYCHOD_LEJEK.md`                       | obsługa huba „Przychód i lejek”: mapa panelu, harmonogram, wycofanie           |
+| `docs/RUNBOOK_MIGRACJE_LOVABLE.md`                         | wdrażanie migracji i lustra `drizzle/` przez kanał Lovable                     |
+| `governance/release/README.md`                             | ruleset gałęzi `main` i wymagane statusy wydania                               |
+| `docs/performance/`                                        | pomiary i decyzje wydajnościowe: Speed Index, zimny start Workera, CLS         |
 
 ---
 
@@ -255,63 +302,67 @@ advisory services to public institutions and the private sector across Central a
 This is the **in-house publishing and operations platform** of NES, not a site built on an
 off-the-shelf CMS. A single repository carries layers that the market usually sells as five or six
 separate products: a content management system with two editorial engines, an in-house page builder,
-an events engine with onsite operations, membership and monetisation, a newsletter suite, a CRM,
-discussion clubs, messaging, search, analytics and a multi-tenant layer.
+an events engine with onsite operations, membership and monetisation, a newsletter suite with
+communication journeys, a CRM, a revenue and funnel hub, discussion clubs, messaging, search,
+analytics and a multi-tenant layer.
 
 The platform is a server-rendered application running at the network edge, with a fully bilingual
 interface (Polish and English) and data isolation enforced between workspaces.
 
 | Dimension                       | State                                  |
 | ------------------------------- | -------------------------------------- |
-| Domain modules                  | **22** plus 3 cross-cutting surfaces   |
+| Domain modules                  | **23** plus 3 cross-cutting surfaces   |
 | Documented functionalities      | **428**                                |
-| Production source files         | **4,347** (971,581 lines)              |
-| Test files                      | **3,429**                              |
-| Data-layer tests (pgTAP)        | 198 files, 4,574 assertions            |
-| User-journey tests (Playwright) | 36 files, 399 tests (6 configurations) |
-| Quality gates in CI (`check:*`) | **26**                                 |
-| Database migrations             | 1,325 (+ generated `drizzle/` mirror)  |
-| RLS policies in final state     | 673 across 295 tables                  |
+| Production source files         | **4,892** (1,127,008 lines)            |
+| Test files                      | **4,035**                              |
+| Data-layer tests (pgTAP)        | 277 files, 6,380 assertions            |
+| User-journey tests (Playwright) | 41 files, 420 tests (6 configurations) |
+| Quality gates in CI (`check:*`) | **29**                                 |
+| Database migrations             | 1,333 (+ generated `drizzle/` mirror)  |
+| RLS policies in final state     | 690 across 312 tables                  |
 
-Counts reflect the state of the repository as of 2026-10-17 (HEAD `346012635`, the merge of
-PR #518), and the migration count as of 2026-10-25 (since then `drizzle/` is a mirror of
-`supabase/migrations/` generated by `bun run migrations:mirror`, not a separate lane); CI gates
-are the `check:*` scripts run in `.github/workflows/ci.yml`. The module and functionality
-breakdown and the coverage figures come from the audit measurement of 2026-10-18
-(edition 14).
+Counts reflect the state of the repository as of 2026-11-22 (HEAD `31931ec75`) and use the same
+definitions as edition 14 of the audit (`bun scripts/audit/verify-edition-14.mjs --zywe`): files
+and lines from the file tree, pgTAP assertions and RLS policies counted with the repository's own
+libraries, Playwright tests from `playwright test --list` for every configuration (plus the
+integration test counted from source), and CI gates as the `check:*` scripts run in
+`.github/workflows/ci.yml`. Since 2026-10-25 `drizzle/` is a mirror of `supabase/migrations/`
+generated by `bun run migrations:mirror`, not a separate lane. The functionality count comes from
+the edition 14 audit register, and the coverage figures from its measurement of 2026-10-18 (tree
+`346012635`); they have not been re-measured since.
 
 ## Modules
 
 ### Content and reader experience
 
-| #   | Module                                  | Scope                                                                                                                                                      |
-| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Posts: reader experience                | paywall and metering, article audio (TTS), post layouts, table of contents and footnotes, key takeaways, related posts, reading list                       |
-| 2   | Post editor and editorial workflow      | editor panels, draft → review → published flow, revisions and restore, autosave, editorial presence                                                        |
-| 3   | Content engines: blocks + page builder  | Gutenberg-style block engine for posts, Elementor-style page builder for pages, widget property panels, design tokens, HTML sanitisation, WordPress import |
-| 4   | Pages, appearance, theme, media, import | page and archive templates, theme and global colours, media library with cropping, icons and brand                                                         |
-| 5   | Homepage, archives, site chrome         | homepage sections, category and tag archives, header, footer, mega menu, mobile chrome                                                                     |
-| 7   | Special content types                   | podcast as a network of shows, legislative tracker, expert hubs, research programmes, web stories, file library, quizzes and maps                          |
-| 8   | SEO, feeds, structured data             | meta and JSON-LD, hreflang, sitemaps, RSS feeds, sharing and Open Graph, link monitor                                                                      |
+| #   | Module                                  | Scope                                                                                                                                                                     |
+| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Posts: reader experience                | paywall and metering, article audio (TTS) with a global player bar and sharing, post layouts, table of contents and footnotes, key takeaways, related posts, reading list |
+| 2   | Post editor and editorial workflow      | editor panels, draft → review → published flow, revisions and restore, autosave, editorial presence                                                                       |
+| 3   | Content engines: blocks + page builder  | Gutenberg-style block engine for posts, Elementor-style page builder for pages, widget property panels, design tokens, HTML sanitisation, WordPress import                |
+| 4   | Pages, appearance, theme, media, import | page and archive templates, theme and global colours, media library with cropping, icons and brand                                                                        |
+| 5   | Homepage, archives, site chrome         | homepage sections, category and tag archives, header, footer, mega menu, mobile chrome                                                                                    |
+| 7   | Special content types                   | podcast as a network of shows, legislative tracker, expert hubs, research programmes, web stories, file library, quizzes and maps                                         |
+| 8   | SEO, feeds, structured data             | meta and JSON-LD with organisation identity, hreflang, sitemaps, RSS feeds, sharing and Open Graph, link monitor                                                          |
 
 ### Community, communication and relationships
 
-| #   | Module                                 | Scope                                                                                                                                                               |
-| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 6   | Search                                 | index and queries, search overlay, faceted filters, saved searches                                                                                                  |
-| 9   | Chat / messaging                       | conversations and messages, composer with mentions, attachments, presence, conversation themes                                                                      |
-| 10  | Network / networking                   | invitations, following, directory of people and organisations                                                                                                       |
-| 11  | Newsletter and email                   | double opt-in signup, campaigns and delivery, email content builder, open and click telemetry, deliverability (SPF/DKIM, bounces), signup popup, transactional mail |
-| 12  | Realtime / notifications / web push    | realtime channels, notification centre, web push, communication consents, daily digest                                                                              |
-| 16  | Community: clubs, comments, moderation | discussion clubs with an access matrix, threads, membership applications, badges, polls, Q&A, comments and moderation queue                                         |
-| 18  | CRM                                    | contacts, companies, funnel, tasks, CSV import and export, behavioural lead scoring                                                                                 |
+| #   | Module                                 | Scope                                                                                                                                                                                                                                                                                                           |
+| --- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6   | Search                                 | index and queries, search overlay with query-syntax hints, voice search, faceted filters, saved searches                                                                                                                                                                                                        |
+| 9   | Chat / messaging                       | conversations and messages, composer with mentions, attachments, presence, conversation themes                                                                                                                                                                                                                  |
+| 10  | Network / networking                   | invitations, following, directory of people and organisations                                                                                                                                                                                                                                                   |
+| 11  | Newsletter and email                   | double opt-in signup, separate consent to open and click measurement (measured only after the mailbox is confirmed), campaigns and delivery, communication journeys, email content builder, deliverability (SPF/DKIM, bounces), unsubscribe that withdraws consent in the CRM, signup popup, transactional mail |
+| 12  | Realtime / notifications / web push    | realtime channels, notification centre, web push, communication consents, daily digest                                                                                                                                                                                                                          |
+| 16  | Community: clubs, comments, moderation | discussion clubs with an access matrix, threads, membership applications, badges, polls, Q&A, comments and moderation queue                                                                                                                                                                                     |
+| 18  | CRM                                    | contacts, companies, funnel, tasks, CSV import and export, behavioural lead scoring, lead timeline with communication journeys                                                                                                                                                                                  |
 
 ### Monetisation and accounts
 
 | #   | Module                                            | Scope                                                                                                                                                              |
 | --- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 13  | Monetisation: checkout / subscriptions / billing  | Stripe checkout, plans and pricing, membership join, payment reconciliation, billing panel                                                                         |
-| 14  | Monetisation: coupons / donations / gifting / ads | coupons, donations, gifted articles in the „share full article" model, advertising and sponsorship with a sandboxed creative frame                                 |
+| 13  | Monetisation: checkout / subscriptions / billing  | Stripe checkout, plans and pricing with a seat limit on the team plan, membership join, payment reconciliation, billing panel                                      |
+| 14  | Monetisation: coupons / donations / gifting / ads | coupons (including B2B), donations, gifted articles in the „share full article" model, advertising and sponsorship with a sandboxed creative frame                 |
 | 15  | Profile and account                               | public profile, login portal with magic link, MFA, password reset, brute-force protection, account data and GDPR export, interests and personalisation, onboarding |
 | 21  | Recruitment / careers                             | job postings, application form with CV upload, document retention, recruitment panel                                                                               |
 
@@ -323,19 +374,30 @@ breakdown and the coverage figures come from the audit measurement of 2026-10-18
 
 ### Platform and operations
 
-| #   | Module                                                | Scope                                                                                                                                    |
-| --- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 17  | Analytics and BI                                      | event collection, semantic metrics layer, BI dashboards with charts, GA4 and Search Console integrations, Core Web Vitals, client errors |
-| 19  | Settings / integrations / users / multi-tenant / GDPR | site settings, users and roles, permission matrix, tenant isolation, feature flags, consents and cookie banner, external integrations    |
-| 20  | Platform / backend / infrastructure / SSR             | routing and public routes, server function layer, database client, SSR and edge cache, error boundaries, CI gates                        |
+| #   | Module                                                | Scope                                                                                                                                                                                                                                                      |
+| --- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 17  | Analytics and BI                                      | event collection, semantic metrics layer, BI dashboards with charts, GA4 and Search Console integrations, ad-pixel panel (Meta, Google Ads, LinkedIn, X) loaded only after marketing consent, Core Web Vitals, client errors                               |
+| 19  | Settings / integrations / users / multi-tenant / GDPR | site settings, users and roles, permission matrix, tenant isolation, feature flags, consents and cookie banner, data retention with a grace period, external integrations                                                                                  |
+| 20  | Platform: core (backend, infrastructure, SSR)         | server function layer, database client, SSR and edge cache, error handling, CI gates; the kernel shared by domains (`useAuth` session, site settings, SEO meta, tenant scope, CMP consents - the `PLATFORM_CORE` list in `scripts/taxonomy/moduleMap.mjs`) |
+| 23  | Application layer: routes, router, start              | public and admin routes outside the domains, router, client and server entries - the composition that may know the domains; nothing imports it                                                                                                             |
+
+### The „Revenue and funnel" hub
+
+The `/admin/revenue` panel brings revenue, retention, funnel, access and offer into one place.
+It consists of a metrics cockpit, a diagnostics layer of 55 rules with snoozing and a system map
+(signal chips on module screens), communication journeys with a canvas editor and an engine run by
+the job scheduler, and a separate measurement consent in the newsletter. The diagnostic rules read
+monetisation, newsletter, CRM, events and clubs data. The taxonomy does not carve the hub out as
+a module of its own: its code belongs mainly to the platform core (20) and the admin shell.
+Operations and rollback: `docs/RUNBOOK_HUB_PRZYCHOD_LEJEK.md`.
 
 ### Cross-cutting surfaces
 
 | Surface           | Scope                                                            |
 | ----------------- | ---------------------------------------------------------------- |
 | Admin shell       | shared admin frame, administrative interface atoms and molecules |
-| Design system     | 45 base components in `components/ui`                            |
-| i18n dictionaries | 128 dictionary files, parity between Polish and English          |
+| Design system     | 50 base components in `components/ui`                            |
+| i18n dictionaries | 199 dictionary files, parity between Polish and English          |
 
 ## Architecture
 
@@ -356,7 +418,19 @@ by an event map.
 **SSR with a two-level document cache.** The first level lives in isolate memory, the second at the
 edge with a key versioned on purge. Revalidation runs behind the response, so the reader never waits
 for a re-render. The cache key is prefixed with the tenant host, and headers served from a hit are
-rebuilt from an allow-list.
+rebuilt from an allow-list. Browsers - Lighthouse and PageSpeed Insights included - receive the
+document as a stream, while indexing bots get the fully rendered variant.
+
+**A single source of migrations.** Migrations are written only in `supabase/migrations/`;
+`drizzle/` is a generated copy for the Lovable deployment channel (`bun run migrations:mirror`).
+The `check:migration-immutability` gate ensures that a migration present in the comparison base is
+neither removed nor edited, and that the drizzle journal grows only by appending. Deployment
+procedure: `docs/RUNBOOK_MIGRACJE_LOVABLE.md`.
+
+**Releases through the `main` ruleset.** The required statuses (`Required release checks` from the
+CI pipeline plus the E2E jobs) are declared in `governance/release/main-ruleset.json`.
+`check:main-ruleset` verifies that file against the workflows and CODEOWNERS, and the daily
+`release-governance.yml` run checks that GitHub actually enforces it.
 
 **Component organisation.** Components live in folders named after their feature or role and are
 imported directly from the file. The top-level `atoms/` and `molecules/` folders are topical
@@ -369,34 +443,45 @@ groupings of shared primitives; the builder admin UI maintains its own consisten
 | -------------------- | ----------------------------------------------------------------------------------- |
 | Framework            | TanStack Start 1.169, TanStack Router 1.170                                         |
 | Interface            | React 19.2, TypeScript 5.9 and 7.0 (`tsgo`), Tailwind CSS 4.3                       |
-| Client-side data     | TanStack Query 5.104 (485 files on a single data discipline)                        |
-| Server boundary      | server functions (`createServerFn`) across 102 files                                |
-| Database             | PostgreSQL via Supabase (`@supabase/supabase-js` 2.116), RLS as the tenant boundary |
-| Payments             | Stripe 22                                                                           |
+| Client-side data     | TanStack Query 5.104 (726 files on a single data discipline)                        |
+| Server boundary      | server functions (`createServerFn`) across 138 files                                |
+| Database             | PostgreSQL via Supabase (`@supabase/supabase-js` 2.119), RLS as the tenant boundary |
+| Payments             | Stripe 23                                                                           |
 | Internationalisation | i18next 26, react-i18next 17                                                        |
-| Validation           | Zod 3                                                                               |
+| Validation           | Zod 4                                                                               |
 | Charts               | In-house SVG engine (`src/components/charts` + `src/lib/charts`), no dependency     |
 | Build                | Vite 8.3 (Rolldown, Oxc)                                                            |
-| Testing              | Vitest 5.0, Playwright 1.63, pgTAP                                                  |
+| Testing              | Vitest 5.1, Playwright 1.65, pgTAP                                                  |
+
+File counts in the table are production files in `src/` (tests excluded) that import
+`@tanstack/react-query` or call `createServerFn(`, as of 2026-11-22.
 
 ## Quality as infrastructure
 
 The repository treats quality contracts as executable code rather than documented recommendations.
 
-- **25 `check:*` gates in the CI pipeline** enforce domain rules rather than style: tenant scope in
-  RLS policies, the RPC contract against migrations, safe migration replay, HTML sanitisation,
+- **29 `check:*` gates in the CI pipeline** enforce domain rules rather than style: tenant scope in
+  RLS policies, the RPC contract against migrations, safe migration replay and migration
+  immutability, HTML sanitisation, consistency of the `main` ruleset with the deployment channel,
   bundle size budgets, entry purity and the chunk graph.
+- **A PR is blocked by the `Required release checks` status** (jobs `verify`, `test-shards`,
+  `build`, `pgtap`, `pg-harness`) and by the E2E jobs. The performance budgets (`check:bundle`,
+  `check:entry-purity`, `check:server-entry-purity`) run only on `main` and on manual runs.
 - **Coverage is not a CI gate**: `bun run test:coverage` measures it locally against a single
   global threshold; the per-path thresholds were removed on 2026-10-05.
-- **198 pgTAP files with 4,574 assertions** prove data-layer behaviour: tenant isolation, RLS
+- **277 pgTAP files with 6,380 assertions** prove data-layer behaviour: tenant isolation, RLS
   policies, RPC contracts and triggers.
-- **Four migration-replay harnesses** verify that the full history of 1,237 migrations executes on a clean database and that the resulting schema behaves as declared.
+- **Four migration-replay harnesses** verify that the full history of 1,333 migrations executes on
+  a clean database and that the resulting schema behaves as declared.
+- **HTML conformance of SSR documents** is checked with the Nu Html Checker
+  (`check:html-conformance`, report mode): every message is either a deliberately accepted
+  deviation, known debt or a new problem.
 - **Polish and English parity is a gate**, not a convention: completeness of both dictionaries is
   a condition for the pipeline to pass.
 - Test coverage is measured with the `istanbul` provider (`coverage` in `vitest.config.ts`) across all of `src/`,
   with untested files included in the denominator: **95.69% of lines and 94.05% of functions**
-  in the 2026-10-18 measurement (tree `346012635`, after the suite was trimmed on 2026-10-05),
-  which ran 86,026 test cases across 3,421 files.
+  in the latest full measurement of 2026-10-18 (tree `346012635`, after the suite was trimmed on
+  2026-10-05), which ran 86,026 test cases across 3,421 files.
 
 Full methodology and the results of successive measurements:
 `docs/AUDYT_POKRYCIA_TESTAMI_MODULY_FUNKCJE_2026-08-18.md`.
@@ -411,11 +496,15 @@ src/
   integrations/    database client and generated types
   test/            fixtures and harnesses shared across tests
 supabase/
-  migrations/      1,237 SQL migrations
-  tests/           198 pgTAP files
-e2e/               user journeys (Playwright)
+  migrations/      1,333 SQL migrations (the single source)
+  tests/           277 pgTAP files
+drizzle/           generated migration mirror for the Lovable deployment channel
+e2e/               user journeys (Playwright); e2e-ab/ and e2e-performance/ - A/B and performance tests
+integration/       integration test of the paid event lifecycle
+governance/        main branch ruleset and code owners
 scripts/           CI gates, harnesses, module taxonomy
-docs/              architecture, audits, implementation records
+tools/             `tsgo` shim (native TypeScript 7)
+docs/              architecture, audits, runbooks, implementation records
 ```
 
 ## Running locally
@@ -429,6 +518,7 @@ bun run dev                  # development server
 Working with quality:
 
 ```bash
+bun run verify:blocking      # PR gates locally: verify:static, typecheck, lint, test
 bun run test                 # unit and component suite (Vitest)
 bun run test:coverage        # coverage measurement against a single global threshold
 bun run test:e2e             # user journeys (Playwright)
@@ -437,7 +527,8 @@ bun run lint                 # ESLint
 bun run format               # Prettier
 ```
 
-Production build: `bun run build`, artefact preview: `bun run preview`.
+Production build: `bun run build`, artefact preview: `bun run preview`. The full list of commands
+mirroring the CI jobs: `docs/ARCHITECTURE.md`, section 3.
 
 ### Toolchain versions
 
@@ -461,12 +552,16 @@ Production build: `bun run build`, artefact preview: `bun run preview`.
 
 ## Documentation
 
-| Document                                                   | Contents                                                                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `docs/ARCHITECTURE.md`                                     | conventions, content engines, multi-tenant layer, event bus, quality gates |
-| `docs/AUDYT_POKRYCIA_TESTAMI_MODULY_FUNKCJE_2026-08-18.md` | coverage measured module by module and function by function                |
-| `docs/OCENA_ARCHITEKTURA_BEZPIECZENSTWO.md`                | architecture and security assessment                                       |
-| `docs/OCENA_FUNKCJI_TABELE_2026-08-14.md`                  | module and function taxonomy                                               |
+| Document                                                   | Contents                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `docs/ARCHITECTURE.md`                                     | conventions, content engines, multi-tenant layer, event bus, quality gates  |
+| `docs/AUDYT_POKRYCIA_TESTAMI_MODULY_FUNKCJE_2026-08-18.md` | coverage measured module by module and function by function                 |
+| `docs/OCENA_ARCHITEKTURA_BEZPIECZENSTWO.md`                | architecture and security assessment                                        |
+| `docs/OCENA_FUNKCJI_TABELE_2026-08-14.md`                  | module and function taxonomy                                                |
+| `docs/RUNBOOK_HUB_PRZYCHOD_LEJEK.md`                       | operating the „Revenue and funnel" hub: panel map, scheduler, rollback      |
+| `docs/RUNBOOK_MIGRACJE_LOVABLE.md`                         | deploying migrations and the `drizzle/` mirror through the Lovable channel  |
+| `governance/release/README.md`                             | the `main` branch ruleset and required release statuses                     |
+| `docs/performance/`                                        | performance measurements and decisions: Speed Index, Worker cold start, CLS |
 
 ---
 
