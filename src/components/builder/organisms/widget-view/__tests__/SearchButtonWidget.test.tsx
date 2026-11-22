@@ -340,8 +340,8 @@ describe("SearchButtonWidget", () => {
     expect(await screen.findByText(/Brak wyników dla/)).toBeTruthy();
     const adv = screen.getByText("Wyszukiwanie zaawansowane").closest("a")!;
     expect(adv.getAttribute("href")).toBe("/search?q=xyzq&adv=1");
-    expect(screen.getByText('"fraza"')).toBeTruthy();
-    expect(screen.getByText("-słowo")).toBeTruthy();
+    expect(screen.getByText("Dokładna fraza")).toBeTruthy();
+    expect(screen.getByText("Bez słowa")).toBeTruthy();
   });
 
   it("ostatnie wyszukiwania: klik przenosi frazę do pola", async () => {
@@ -476,10 +476,7 @@ describe("SearchButtonWidget", () => {
 
     // Karetka między słowami: "unia| rada".
     input.setSelectionRange(4, 4);
-    const operators = screen
-      .getAllByTitle("Wstaw operator do zapytania")
-      .map((b) => [b.textContent, b] as const);
-    const and = operators.find(([label]) => label === "AND")![1];
+    const and = screen.getByRole("button", { name: /^Wszystkie słowa:/ });
     fireEvent.mouseDown(and);
 
     expect(input.value).toBe("unia AND  rada");
@@ -502,9 +499,7 @@ describe("SearchButtonWidget", () => {
     expect(await screen.findByText("Tytuł wpisu")).toBeTruthy();
 
     input.setSelectionRange(5, 7); // zaznaczone "xx"
-    const or = screen
-      .getAllByTitle("Wstaw operator do zapytania")
-      .find((b) => b.textContent === "OR")!;
+    const or = screen.getByRole("button", { name: /^Dowolne słowo:/ });
     fireEvent.mouseDown(or);
 
     // "unia " + " OR " + " rada" - zaznaczenie zniknęło, operator wszedł na jego miejsce.
@@ -851,9 +846,7 @@ describe("SearchButtonWidget", () => {
     Object.defineProperty(input, "selectionStart", { configurable: true, get: () => null });
     Object.defineProperty(input, "selectionEnd", { configurable: true, get: () => null });
 
-    const and = screen
-      .getAllByTitle("Wstaw operator do zapytania")
-      .find((b) => b.textContent === "AND")!;
+    const and = screen.getByRole("button", { name: /^Wszystkie słowa:/ });
     fireEvent.mouseDown(and);
 
     expect(input.value).toBe("unia AND ");

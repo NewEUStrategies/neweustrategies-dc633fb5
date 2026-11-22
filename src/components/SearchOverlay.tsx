@@ -21,6 +21,11 @@ import {
   X,
 } from "@/lib/lucide-shim";
 import "@/lib/i18n-public-search-overlay";
+import {
+  ADVANCED_SEARCH_LABEL,
+  SEARCH_OPERATORS,
+  SEARCH_OPERATORS_HEADING,
+} from "@/lib/search/searchOperators";
 import { AppLink } from "@/components/atoms/AppLink";
 import {
   addRecentSearch,
@@ -63,14 +68,6 @@ type Props = {
   limit: number;
   lang: "pl" | "en";
 };
-
-const OPERATORS: Array<{ op: string; ins: string; caret?: number }> = [
-  { op: '"fraza"', ins: '"" ', caret: 1 },
-  { op: "AND", ins: " AND " },
-  { op: "OR", ins: " OR " },
-  { op: "NOT", ins: " NOT " },
-  { op: "-słowo", ins: " -" },
-];
 
 export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit, lang }: Props) {
   const { t } = useTranslation();
@@ -386,21 +383,23 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
           style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
           className="mr-1 shrink-0 !text-[9px] !leading-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground"
         >
-          {t("search.widget.operators") as string}
+          {SEARCH_OPERATORS_HEADING[lang]}
         </span>
-        {OPERATORS.map(({ op, ins, caret }) => (
+        {SEARCH_OPERATORS.map(({ id, insert, caret, label, hint }) => (
           <button
             data-typography-exempt
-            key={op}
+            key={id}
             type="button"
+            title={hint[lang]}
+            aria-label={`${label[lang]}: ${hint[lang]}`}
             onMouseDown={(e) => {
               e.preventDefault();
-              insertOperator(ins, caret);
+              insertOperator(insert, caret);
             }}
             style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
             className="inline-flex shrink-0 items-center rounded-[6px] border border-border/60 bg-background px-1.5 py-0.5 !text-[10px] !leading-[14px] font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)] sm:px-1 sm:py-px sm:!text-[9px] sm:!leading-[12px]"
           >
-            {op}
+            {label[lang]}
           </button>
         ))}
       </div>
@@ -434,7 +433,7 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
         style={{ color: "var(--brand)" }}
       >
         <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden />
-        {t("search.widget.advanced") as string}
+        {ADVANCED_SEARCH_LABEL[lang]}
       </AppLink>
     </div>
   );

@@ -810,7 +810,7 @@ describe("SearchOverlay - operatory wyszukiwania", () => {
     fireEvent.change(el, { target: { value: "ue klimat" } });
     el.setSelectionRange(2, 2);
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: "AND" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
 
     expect(input().value).toBe("ue AND  klimat");
     await flushFrame();
@@ -824,7 +824,7 @@ describe("SearchOverlay - operatory wyszukiwania", () => {
     fireEvent.change(el, { target: { value: "" } });
     el.setSelectionRange(0, 0);
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: '"fraza"' }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Dokładna fraza:/ }));
 
     expect(input().value).toBe('"" ');
     await flushFrame();
@@ -837,7 +837,7 @@ describe("SearchOverlay - operatory wyszukiwania", () => {
     fireEvent.change(el, { target: { value: "ue klimat" } });
     el.setSelectionRange(3, 9);
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: "-słowo" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Bez słowa:/ }));
 
     expect(input().value).toBe("ue  -");
   });

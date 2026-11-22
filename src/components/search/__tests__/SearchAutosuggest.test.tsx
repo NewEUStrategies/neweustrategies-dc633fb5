@@ -416,7 +416,7 @@ describe("SearchAutosuggest - stopka frazy", () => {
     expect(
       screen.queryByRole("button", { name: /Zobacz wszystkie wyniki/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("Operatory")).toBeInTheDocument();
+    expect(screen.getByText("Zawęź wyniki")).toBeInTheDocument();
   });
 
   it("bez obu wywołań zwrotnych stopki nie ma wcale", () => {
@@ -487,19 +487,19 @@ describe("SearchAutosuggest - wstawianie operatorów", () => {
 
   it("AND wchodzi w miejsce kursora, a kursor ląduje za operatorem", () => {
     const { onSetQuery } = renderWithInput("gaz ropa", [3, 3]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: "AND" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
     expect(onSetQuery).toHaveBeenCalledWith("gaz AND  ropa", 8);
   });
 
   it("cudzysłów frazy stawia kursor MIĘDZY znakami, nie za nimi", () => {
     const { onSetQuery } = renderWithInput("gaz", [0, 0]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: '"fraza"' }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Dokładna fraza:/ }));
     expect(onSetQuery).toHaveBeenCalledWith('"" gaz', 1);
   });
 
   it("operator zastępuje ZAZNACZONY fragment", () => {
     const { onSetQuery } = renderWithInput("gaz XXX ropa", [4, 7]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: "OR" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Dowolne słowo:/ }));
     expect(onSetQuery).toHaveBeenCalledWith("gaz  OR  ropa", 8);
   });
 
@@ -511,7 +511,7 @@ describe("SearchAutosuggest - wstawianie operatorów", () => {
         return 0;
       });
     const { input } = renderWithInput("gaz", [3, 3]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: "NOT" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Bez słowa:/ }));
     await waitFor(() => expect(document.activeElement).toBe(input));
     raf.mockRestore();
   });
@@ -528,13 +528,13 @@ describe("SearchAutosuggest - wstawianie operatorów", () => {
         onSetQuery={onSetQuery}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: "AND" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
     expect(onSetQuery).not.toHaveBeenCalled();
   });
 
   it("operator wykluczenia bierze etykietę ze słownika", () => {
     const { onSetQuery } = renderWithInput("gaz", [3, 3]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: "-słowo" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: /^Bez słowa:/ }));
     expect(onSetQuery).toHaveBeenCalledWith("gaz -", 5);
   });
 });

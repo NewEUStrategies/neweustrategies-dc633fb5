@@ -47,6 +47,7 @@ import type { Lang } from "./frame";
 import { StyleSink } from "@/components/theme/StyleSink";
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-search";
+import { SEARCH_OPERATORS, SEARCH_OPERATORS_HEADING } from "@/lib/search/searchOperators";
 import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
 
 /**
@@ -1188,20 +1189,15 @@ export function SearchButtonWidget({
                   data-typography-exempt
                   className="search-operators-heading mr-0.5 font-semibold uppercase text-muted-foreground"
                 >
-                  {t("operators")}
+                  {SEARCH_OPERATORS_HEADING[lang]}
                 </span>
-                {[
-                  { op: '"fraza"', ins: '"" ', caret: 1 },
-                  { op: "AND", ins: " AND " },
-                  { op: "OR", ins: " OR " },
-                  { op: "NOT", ins: " NOT " },
-                  { op: t("operator_word"), ins: " -" },
-                ].map(({ op, ins, caret }) => (
+                {SEARCH_OPERATORS.map(({ id, insert: ins, caret, label, hint }) => (
                   <button
                     data-typography-exempt
-                    key={op}
+                    key={id}
                     type="button"
-                    title={t("operator_insert")}
+                    title={hint[lang]}
+                    aria-label={`${label[lang]}: ${hint[lang]}`}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       const el = inputRef.current;
@@ -1216,9 +1212,9 @@ export function SearchButtonWidget({
                         el.setSelectionRange(pos, pos);
                       });
                     }}
-                    className="search-operator-button inline-flex items-center rounded-full border border-border/60 bg-background px-2 py-0.5 font-mono font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    className="search-operator-button inline-flex items-center rounded-full border border-border/60 bg-background px-2 py-0.5 font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
                   >
-                    {op}
+                    {label[lang]}
                   </button>
                 ))}
               </div>

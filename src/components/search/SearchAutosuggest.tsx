@@ -31,6 +31,7 @@ import {
 } from "@/lib/search/facetModel";
 import { SuggestGroupHeader, SuggestRow, SuggestListShell } from "./SuggestListView";
 import { useAuthorAvatars } from "@/lib/search/useAuthorAvatars";
+import { SEARCH_OPERATORS, SEARCH_OPERATORS_HEADING } from "@/lib/search/searchOperators";
 
 interface Props {
   items: AutosuggestItem[];
@@ -108,14 +109,6 @@ export function SearchAutosuggest({
   const showChrome = hasQuery && (onSubmitPhrase || onSetQuery);
   const searchAllHref = `/search?q=${encodeURIComponent(trimmed)}`;
   const resolvedAdvHref = advHref ?? (hasQuery ? `${searchAllHref}&adv=1` : "/search?adv=1");
-
-  const OPERATORS: Array<{ op: string; ins: string; caret?: number }> = [
-    { op: '"fraza"', ins: '"" ', caret: 1 },
-    { op: "AND", ins: " AND " },
-    { op: "OR", ins: " OR " },
-    { op: "NOT", ins: " NOT " },
-    { op: t("operator_word", "-słowo"), ins: " -" },
-  ];
 
   return (
     <SuggestListShell className="absolute left-0 right-0 top-full z-50 mt-2 animate-in fade-in-0 slide-in-from-top-1">
@@ -243,14 +236,15 @@ export function SearchAutosuggest({
               style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
               className="mr-1 !text-[9px] !leading-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground"
             >
-              {t("operators", "Operatory")}
+              {SEARCH_OPERATORS_HEADING[lang]}
             </span>
-            {OPERATORS.map(({ op, ins, caret }) => (
+            {SEARCH_OPERATORS.map(({ id, insert: ins, caret, label, hint }) => (
               <button
                 data-typography-exempt
-                key={op}
+                key={id}
                 type="button"
-                title={t("operator_insert", "Wstaw operator")}
+                title={hint[lang]}
+                aria-label={`${label[lang]}: ${hint[lang]}`}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   const el = inputRef?.current;
@@ -268,7 +262,7 @@ export function SearchAutosuggest({
                 style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
                 className="inline-flex items-center rounded-[6px] border border-border/60 bg-background px-1 py-px !text-[9px] !leading-[12px] font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)]"
               >
-                {op}
+                {label[lang]}
               </button>
             ))}
           </div>
