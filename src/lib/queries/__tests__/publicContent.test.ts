@@ -1385,6 +1385,25 @@ describe("rezolucja adresu: gałąź WPISU", () => {
     ).rejects.toThrow();
   });
 
+  it("autor, nakładka i okruszki rodzica mają klucze cache wspólne dla wszystkich wpisów (60 s)", async () => {
+    planuj({
+      resolve: TRAFIENIE_WPISU,
+      wpis: ok(wierszWpisuListy(ID_WPISU, { author_id: ID_AUTORA })),
+      profile: ok([wierszProfilu(ID_AUTORA)]),
+    });
+    await klient().fetchQuery(resolvedContentQueryOptions(["analizy", "wpis"]));
+
+    // Klucze NIE zawierają adresu ani id wpisu - kolejny artykuł tego autora
+    // pod tym samym rodzicem trafia w te same wpisy izolatu.
+    expect(h.cache).toEqual(
+      expect.arrayContaining([
+        { key: `public:author-profile:v1:${ID_AUTORA}`, ttl: 60_000 },
+        { key: `public:author-overlay:v1:${ID_AUTORA}`, ttl: 60_000 },
+        { key: `public:page-breadcrumbs:v1:${ID_STRONY}`, ttl: 60_000 },
+      ]),
+    );
+  });
+
   it("ciało wpisu doklejane jest do wiersza prezentacyjnego, nie zamiast niego", async () => {
     planuj({
       resolve: TRAFIENIE_WPISU,

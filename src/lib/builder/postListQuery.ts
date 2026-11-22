@@ -11,6 +11,10 @@ import {
 } from "@/lib/builder/postListExcerpt";
 import { edgeTtlCache } from "@/lib/ssrCache";
 import {
+  fetchPublicAuthorProfiles,
+  type PublicAuthorProfile,
+} from "@/lib/authors/publicAuthorProfiles";
+import {
   postsConstrainedByTaxonomy,
   taxonomyConstraintsFromSlugs,
 } from "@/lib/queries/taxonomyPivot";
@@ -494,20 +498,16 @@ async function fetchPostListRows(input: PostListFetchInput): Promise<PostRow[]> 
   return attachAuthorNames(rows, input.withAuthors);
 }
 
-interface BylineProfile {
-  id: string;
-  display_name: string | null;
-  avatar_url: string | null;
-  slug: string | null;
-}
+type BylineProfile = Pick<PublicAuthorProfile, "id" | "display_name" | "avatar_url" | "slug">;
 
-/** Odczyt profili autorów wierszy widgetu - własne zapytanie post-listy. */
-async function readBylineProfiles(authorIds: string[]): Promise<BylineProfile[]> {
-  const { data: profs } = await supabase
-    .from("profiles_public")
-    .select("id, display_name, avatar_url, slug")
-    .in("id", authorIds);
-  return (profs ?? []) as BylineProfile[];
+/**
+ * Profile autorów wierszy widgetu ze wspólnego cache autorów
+ * (`lib/authors/publicAuthorProfiles.ts`) - ten sam odczyt i ten sam wpis
+ * izolatu co slider, nadzbiór i strona wpisu. Odmowa odczytu daje pusty
+ * byline (jak dotąd), ale nie trafia do cache.
+ */
+function readBylineProfiles(authorIds: string[]): Promise<readonly BylineProfile[]> {
+  return fetchPublicAuthorProfiles(authorIds).catch((): BylineProfile[] => []);
 }
 
 /**

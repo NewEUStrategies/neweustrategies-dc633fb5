@@ -1,0 +1,1 @@
+- Read public author profiles (bylines, sliders, latest-posts superset, post authorship) only through `fetchPublicAuthorProfiles`/`fetchPublicAuthorOverlay` in `src/lib/authors/publicAuthorProfiles.ts` (per-author isolate cache, one round-trip per call, no serve-stale), so the same author is never re-read per widget or per article.

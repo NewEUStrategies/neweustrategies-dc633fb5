@@ -12,7 +12,10 @@
 // najemcę. Ten sam widok czyta post-lista (`attachAuthorNames`) i widget
 // rekomendacji, więc kontrakt danych autora jest jeden.
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  fetchPublicAuthorProfiles,
+  type PublicAuthorProfile,
+} from "@/lib/authors/publicAuthorProfiles";
 import type { SliderPostRow } from "@/lib/builder/sliderPostsQuery";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
 import { edgeTtlCache } from "@/lib/ssrCache";
@@ -36,23 +39,18 @@ export function sliderAuthorIds(items: readonly SliderPostRow[] | undefined): st
   );
 }
 
-interface SliderAuthorProfile {
-  id: string;
-  display_name: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  avatar_url: string | null;
-  slug: string | null;
-}
+type SliderAuthorProfile = Pick<
+  PublicAuthorProfile,
+  "id" | "display_name" | "first_name" | "last_name" | "avatar_url" | "slug"
+>;
 
-/** Własny odczyt profili slajdów. Błąd RZUCA, żeby nie trafił do cache (niżej). */
-async function readSliderAuthorProfiles(authorIds: string[]): Promise<SliderAuthorProfile[]> {
-  const { data, error } = await supabase
-    .from("profiles_public")
-    .select("id, display_name, first_name, last_name, avatar_url, slug")
-    .in("id", authorIds);
-  if (error) throw error;
-  return (data ?? []) as SliderAuthorProfile[];
+/**
+ * Własny odczyt profili slajdów - wspólny cache autorów izolatu
+ * (`lib/authors/publicAuthorProfiles.ts`). Błąd RZUCA, żeby nie trafił do
+ * cache (niżej).
+ */
+function readSliderAuthorProfiles(authorIds: string[]): Promise<PublicAuthorProfile[]> {
+  return fetchPublicAuthorProfiles(authorIds);
 }
 
 /**

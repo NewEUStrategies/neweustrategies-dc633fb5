@@ -10,6 +10,11 @@ import { GUEST_ACCESS_CONTEXT, stripInaccessibleNodes } from "@/lib/builder/acce
 import type { ContentAccessRule } from "@/hooks/useContentAccess";
 import type { LayoutOverrides, PostFormat } from "@/lib/postLayouts";
 import { edgeTtlCache } from "@/lib/ssrCache";
+import {
+  PUBLIC_AUTHOR_PROFILE_TTL_MS,
+  fetchPublicAuthorOverlay,
+  fetchPublicAuthorProfiles,
+} from "@/lib/authors/publicAuthorProfiles";
 import { canBeStoredSlug } from "@/lib/routing/resolvePublicPath";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
 import { postHref, type PostParentPage } from "@/lib/routing/postHref";
@@ -838,36 +843,45 @@ async function fetchPostAuthorship(
 ): Promise<{ author: PostAuthor | null; authors: PostAuthorRef[] }> {
   const orderedAuthorIds = orderAuthorIds(mainAuthorId, coAuthorUserIds);
   if (orderedAuthorIds.length === 0) return { author: null, authors: [] };
-  // Nakładka autora z author_profiles_public - publicznej projekcji BEZ
-  // kolumn kontaktowych (contact_email/phone/media_contact_* są PII i mają
-  // odebrany SELECT role-wide). Bezpośredni select z author_profiles
-  // z contact_email kończył się tu 42501 (połykanym), więc nakładka
-  // znikała z każdej strony wpisu; widok filtruje też is_public = true
-  // oraz tenant = public_tenant_id() po stronie bazy.
-  const overlayQuery = mainAuthorId
-    ? supabase
-        .from("author_profiles_public")
-        .select(
-          "avatar_url, job_title, company, bio_pl, bio_en, website_url, x_url, linkedin_url, facebook_url, instagram_url, spotify_url, custom_socials",
-        )
-        .eq("user_id", mainAuthorId)
-        .maybeSingle()
-    : null;
-  const [{ data: profileRows, error: profileRowsError }, overlayRes] = await Promise.all([
-    supabase
-      .from("profiles_public")
-      .select("id, slug, display_name, first_name, last_name, avatar_url, bio_pl, bio_en")
-      .in("id", orderedAuthorIds),
-    overlayQuery ?? Promise.resolve({ data: null, error: null } as const),
+  // Profile i nakładka autora ze WSPÓLNEGO cache izolatu per autor
+  // (`lib/authors/publicAuthorProfiles.ts`): ten sam autor podpisuje większość
+  // wpisów, więc kolejne artykuły renderowane przez izolat nie pytają o niego
+  // bazy. Nakładka pochodzi z author_profiles_public - publicznej projekcji BEZ
+  // kolumn kontaktowych (contact_email/phone/media_contact_* są PII); widok
+  // filtruje is_public = true oraz tenant = public_tenant_id() po stronie bazy.
+  // Oba odczyty biegną równolegle, a błąd któregokolwiek RZUCA jak dotąd -
+  // przy obu odmowach zgłaszamy odmowę profili (deterministycznie, niezależnie
+  // od tego, która odpowiedź przyszła pierwsza).
+  const [profilesResult, overlayResult] = await Promise.allSettled([
+    fetchPublicAuthorProfiles(orderedAuthorIds),
+    mainAuthorId ? fetchPublicAuthorOverlay(mainAuthorId) : Promise.resolve(null),
   ]);
-  if (profileRowsError) throw profileRowsError;
-  if (overlayRes.error) throw overlayRes.error;
+  if (profilesResult.status === "rejected") throw profilesResult.reason;
+  if (overlayResult.status === "rejected") throw overlayResult.reason;
+  const profileRows = profilesResult.value;
+  const overlay = overlayResult.value;
   return buildPostAuthors({
     orderedAuthorIds,
-    profileRows: (profileRows ?? []) as FullAuthorRow[],
+    profileRows,
     mainAuthorId,
-    overlay: overlayRes.data as RawAuthorOverlay | null,
+    overlay: overlay as RawAuthorOverlay | null,
   });
+}
+
+/**
+ * Okruszki strony-rodzica w cache izolatu (60 s, bez serve-stale - patrz
+ * `publicAuthorProfiles.ts`). Wszystkie wpisy jednej sekcji (np. bloga) mają
+ * tego samego rodzica, więc bez tego każdy artykuł płacił ten sam odczyt
+ * `page_breadcrumbs`. Projekcja anonimowa (tytuły i ścieżki opublikowanych
+ * stron), więc współdzielenie między żądaniami jest bezpieczne.
+ */
+function cachedPageBreadcrumbs(pageId: string): ReturnType<typeof fetchPageBreadcrumbs> {
+  return edgeTtlCache(
+    `public:page-breadcrumbs:v1:${pageId}`,
+    PUBLIC_AUTHOR_PROFILE_TTL_MS,
+    () => fetchPageBreadcrumbs(pageId),
+    { serveStale: false },
+  );
 }
 
 /** Co `resolve_path` rozstrzygnął o adresie: rodzaj treści i jej id. */
@@ -1004,7 +1018,7 @@ async function resolveContentForSegments(
     const wave = Promise.all([
       rowAndAuthors,
       fetchGatedBody("post", postId),
-      fetchPageBreadcrumbs(hit.page_id),
+      cachedPageBreadcrumbs(hit.page_id),
       fetchAccessRule("post", postId),
     ]);
     // PO wystartowaniu odnóg treści - patrz kontrakt `onResolvedPathHit`.
@@ -1027,7 +1041,7 @@ async function resolveContentForSegments(
   const pageWave = Promise.all([
     supabase.from("pages").select(ENTITY_SELECT_COLS.page).eq("id", hit.page_id).maybeSingle(),
     fetchGatedBody("page", hit.page_id),
-    fetchPageBreadcrumbs(hit.page_id),
+    cachedPageBreadcrumbs(hit.page_id),
     fetchAccessRule("page", hit.page_id),
   ]);
   notifyPathHit(onPathHit, { kind: "page", id: hit.page_id });

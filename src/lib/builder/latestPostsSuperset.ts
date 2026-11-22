@@ -37,6 +37,7 @@
 // pojemnością = dotychczasowe zapytanie widgetu bez żadnej zmiany; błąd odczytu
 // nadzbioru też (awaria wygląda wtedy dokładnie tak, jak przed tą zmianą).
 import { supabase } from "@/integrations/supabase/client";
+import { fetchPublicAuthorProfiles } from "@/lib/authors/publicAuthorProfiles";
 import { edgeTtlCache, peekEdgeTtlCache } from "@/lib/ssrCache";
 import type { PostParentPage } from "@/lib/routing/postHref";
 import { readWithPostParentPage } from "@/lib/routing/postParentPageRead";
@@ -75,9 +76,6 @@ export const LATEST_POSTS_SUPERSET_COLUMNS =
  */
 export const LATEST_POSTS_SUPERSET_PLAIN_COLUMNS =
   "id, slug, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, published_at, post_format, author_id, is_sponsored, sponsored_kind, sponsored_affiliate";
-
-/** Suma kolumn `profiles_public`, które czytają `attachAuthorNames` i `fetchSliderAuthors`. */
-const LATEST_SUPERSET_AUTHOR_COLUMNS = "id, display_name, first_name, last_name, avatar_url, slug";
 
 /** Wiersz nadzbioru: pełny wiersz bazy w kolumnach `LATEST_POSTS_SUPERSET_COLUMNS`. */
 export type LatestPostRow = {
@@ -248,30 +246,17 @@ export function latestSupersetAuthorIds(rows: readonly LatestPostRow[]): string[
 }
 
 /**
- * Profile autorów - memoizowane po POSORTOWANEJ liście id. Post-listy i slider
- * podają tu id autorów CAŁEGO nadzbioru, więc wszystkie byline renderu dzielą
- * jeden odczyt (zamiast jednego na widget). Błąd RZUCA i nie trafia do cache.
- * Bez serve-stale z tego samego powodu co `fetchLatestPostsSuperset`: woła go
- * fetcher klucza widgetu albo autorów slajdów.
+ * Profile autorów nadzbioru ze wspólnego cache autorów izolatu
+ * (`lib/authors/publicAuthorProfiles.ts`, wpis per autor, bez serve-stale).
+ * Post-listy i slider podają tu id autorów CAŁEGO nadzbioru, więc wszystkie
+ * byline renderu dzielą jeden odczyt - a kolejne strony tych samych autorów
+ * (artykuły, archiwa) czytają ich z tego samego wpisu. Błąd RZUCA i nie trafia
+ * do cache.
  */
 export function fetchLatestSupersetAuthors(
   ids: readonly string[],
 ): Promise<LatestSupersetAuthorRow[]> {
-  const sorted = Array.from(new Set(ids.filter(Boolean))).sort();
-  if (sorted.length === 0) return Promise.resolve([]);
-  return edgeTtlCache(
-    `builder:latest-posts-authors:v1:${sorted.join(",")}`,
-    LATEST_POSTS_SUPERSET_TTL_MS,
-    async () => {
-      const { data, error } = await supabase
-        .from("profiles_public")
-        .select(LATEST_SUPERSET_AUTHOR_COLUMNS)
-        .in("id", sorted);
-      if (error) throw error;
-      return (data ?? []) as LatestSupersetAuthorRow[];
-    },
-    { serveStale: false },
-  );
+  return fetchPublicAuthorProfiles(ids);
 }
 
 /**
