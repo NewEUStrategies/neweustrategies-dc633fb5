@@ -291,7 +291,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import type { RecruitmentPipelineRow } from "@/lib/careers/recruitmentLayer";
 
@@ -2503,7 +2503,15 @@ describe("/admin/careers - RODO rekrutacji (zgoda, anonimizacja, przegląd)", ()
     fireEvent.click(
       screen.getByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
     );
+    // Okno potwierdzenia NAPRAWDĘ się pokazało, a dopiero po opróżnieniu
+    // kolejki (mutacja startuje co najmniej mikrozadanie po kliknięciu) widać,
+    // że odmowa nie doprowadziła do zapisu.
+    expect(h.confirmMessages).toHaveLength(1);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(h.rpcCalls).toEqual([]);
+    expect(h.toasts).toEqual([]);
     first.unmount();
 
     h.rows = zProcesem();
