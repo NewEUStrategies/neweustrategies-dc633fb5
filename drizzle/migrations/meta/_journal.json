@@ -2927,6 +2927,20 @@
       "when": 1795123413788,
       "tag": "0417_pr545_deployment_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 418,
+      "version": "7",
+      "when": 1795123473788,
+      "tag": "0418_careers_future_consent_application_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 419,
+      "version": "7",
+      "when": 1795123533788,
+      "tag": "0419_journeys_exclude_careers_leads",
+      "breakpoints": true
     }
   ]
 }
