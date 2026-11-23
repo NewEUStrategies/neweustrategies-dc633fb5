@@ -47,7 +47,13 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 30, nie 15: od 2026-11-22 job nie mieścił się w 15 minutach na `main`
+    # i na PR-ach - `Lint` był ANULOWANY limitem (stan `cancelled`, a z nim
+    # czerwone `Required release checks`), choć wszystkie kroki przechodziły.
+    # Pomiar runnera (PR #549, 2026-11-23): instalacja i bramki SQL ~4 min
+    # (sam `prettier --check .` 3,5), typecheck 6,7, lint > 4. Ta sama wartość
+    # co `test-shards`; anulowanie limitem to nie wynik bramki.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
