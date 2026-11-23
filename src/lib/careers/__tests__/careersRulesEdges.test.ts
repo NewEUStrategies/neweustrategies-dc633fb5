@@ -430,7 +430,6 @@ const KANDYDATKA: CareerApplicationInput = {
   message: "",
   cvFileName: "cv-ewa-nowakowska.pdf",
   cvUrl: "",
-  consent: true,
 };
 
 function cvFile(name: string, type: string, size = 1024): File {

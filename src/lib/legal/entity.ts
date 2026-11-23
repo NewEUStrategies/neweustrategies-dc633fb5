@@ -35,9 +35,12 @@ export const LEGAL_UPDATED = "2026-07-30";
  * decyzje właściciela 2026-10-23: D1 wariant (b), D2); przy późniejszym
  * wdrożeniu - dzień wdrożenia. 2026-11-21: narzędzia analityczne i piksele
  * reklamowe (Clarity, Google Ads, Meta, LinkedIn, X Ads), współadministrowanie,
- * transfery DPF, pomiar odwiedzin bez cookies.
+ * transfery DPF, pomiar odwiedzin bez cookies. 2026-11-23: sekcja
+ * „Rekrutacja - informacja dla kandydatów" (art. 13 RODO), dane kandydatów
+ * w katalogu danych i okresach przechowywania
+ * (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).
  */
-export const PRIVACY_UPDATED = "2026-11-21";
+export const PRIVACY_UPDATED = "2026-11-23";
 /**
  * Data ostatniej zmiany TREŚCI regulaminu - osobno od `LEGAL_UPDATED` (polityka
  * zwrotów się nie zmieniła; doktryna jak przy `PRIVACY_UPDATED`). 2026-11-21:

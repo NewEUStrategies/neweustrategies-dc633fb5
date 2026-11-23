@@ -6,6 +6,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { axeViolations, summarize } from "@/test/axe";
+import {
+  RECRUITMENT_FUTURE_KEY,
+  RECRUITMENT_FUTURE_VERSION,
+  RECRUITMENT_NOTICE_VERSION,
+  recruitmentConsentText,
+} from "@/lib/careers/recruitmentConsent";
 
 const submitSpy = vi.fn(async () => ({ ok: true }));
 const toastError = vi.fn();
@@ -187,17 +193,25 @@ describe("CareersApplyForm: kreator 3 kroków", () => {
     nextStep(); // -> Wiadomość
 
     const submitButton = screen.getByRole("button", { name: /careers\.form\.submit/ });
-    // Wiadomość jest opcjonalna - blokuje wyłącznie brak zgody.
-    fireEvent.click(submitButton);
-    expect(screen.getByText("careers.form.errors.consentRequired")).toBeInTheDocument();
+    // Krok 3 niesie KLAUZULĘ INFORMACYJNĄ (art. 13 RODO) z linkiem, nie
+    // obowiązkową zgodę: wysłanie nie zależy od żadnego pola wyboru
+    // (art. 7 ust. 4 RODO).
+    expect(screen.getByTestId("careers-privacy-notice")).toHaveTextContent(
+      "careers.form.noticeLead",
+    );
+    expect(screen.getByRole("link", { name: /careers\.form\.noticeLink/ })).toHaveAttribute(
+      "href",
+      "/polityka-prywatnosci#rekrutacja",
+    );
+    const zgody = screen.getAllByRole("checkbox");
+    expect(zgody).toHaveLength(2);
+    for (const zgoda of zgody) expect(zgoda).not.toBeChecked();
 
     fireEvent.change(screen.getByLabelText(/careers\.form\.message/), {
       target: { value: LONG_MESSAGE },
     });
-    fireEvent.click(submitButton);
-    expect(screen.getByText("careers.form.errors.consentRequired")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("checkbox"));
+    // Kandydat zaznacza wyłącznie zgodę na przyszłe rekrutacje.
+    fireEvent.click(screen.getByRole("checkbox", { name: /przyszłych rekrutacji/ }));
     fireEvent.click(submitButton);
 
     await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1));
@@ -216,8 +230,18 @@ describe("CareersApplyForm: kreator 3 kroków", () => {
       linkedin: "linkedin.com/in/jan-kowalski",
       cv_url: "drive.google.com/file/cv-jan",
     });
+    expect(payload.custom).toMatchObject({ privacy_notice_version: RECRUITMENT_NOTICE_VERSION });
+    // Ogólna „zgoda" nie jest podstawą rekrutacji - serwer jej nie loguje.
+    expect(payload.consent).toBe(false);
+    // Wpis zgody niesie treść KANONICZNĄ wersji (dowód), nie klucz słownika.
     expect(payload.consents).toEqual([
-      { key: "recruitment", text: "careers.form.consent", lang: "pl" },
+      {
+        key: RECRUITMENT_FUTURE_KEY,
+        text: recruitmentConsentText(RECRUITMENT_FUTURE_KEY, "pl"),
+        version: RECRUITMENT_FUTURE_VERSION,
+        given: true,
+        lang: "pl",
+      },
     ]);
 
     // Formularz ustępuje panelowi potwierdzenia z dalszą drogą zgłoszenia.
@@ -240,10 +264,14 @@ describe("CareersApplyForm: kreator 3 kroków", () => {
     nextStep();
     fillFit();
     nextStep();
-    fireEvent.click(screen.getByRole("checkbox"));
+    // Bez zaznaczania zgód - żadna nie jest warunkiem wysyłki.
     fireEvent.click(screen.getByRole("button", { name: /careers\.form\.submit/ }));
 
     await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1));
+    // Brak zaznaczenia = brak wpisów zgód (nie udajemy decyzji „nie").
+    expect(
+      (submitSpy.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data.consents,
+    ).toEqual([]);
     const payload = (submitSpy.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0]
       .data;
     const message = String(payload.message);
@@ -307,7 +335,6 @@ describe("CareersApplyForm: kreator 3 kroków", () => {
     fireEvent.change(screen.getByLabelText(/careers\.form\.message/), {
       target: { value: LONG_MESSAGE },
     });
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /careers\.form\.submit/ }));
     expect(await screen.findByText("careers.form.success.title")).toBeInTheDocument();
 

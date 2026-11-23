@@ -27,6 +27,7 @@ import {
   isCareerCvPathOfTenant,
   normalizeCvUrl,
 } from "@/lib/careers/recruitmentShared";
+import { canonicalizeRecruitmentConsents } from "@/lib/careers/recruitmentConsent";
 
 // SECURITY: `recipient` is intentionally NOT part of the public input.
 // The admin notification address must come from the trusted server-side
@@ -250,6 +251,15 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     //    tenant policy in form_field_policies is authoritative and cannot be
     //    loosened by the client. 2) enforce_form_field_policy() checks the
     //    tenant floor; then we re-check any widget-declared keys locally.
+    // Formularz rekrutacyjny (/zatrudniamy) nie stoi na zgodzie: bieżący proces
+    // to art. 6 ust. 1 lit. b/c RODO (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md,
+    // L3), a kandydat dostaje klauzulę informacyjną zamiast pola wyboru.
+    // Wymóg `consent` z polityki pól `contact_form` dotyczy formularza
+    // kontaktowego, więc dla rekrutacji jest spełniony z mocy podstawy prawnej -
+    // ale w wierszu wiadomości `consent` zostaje FALSE, żeby wyzwalacz
+    // `contact_messages_to_lead` nie dopisał do rejestru ogólnej „zgody RODO",
+    // której kandydat nie udzielał.
+    const isCareersForm = data.formId === CAREERS_FORM_ID;
     const policyPayload: Record<string, string> = {
       firstName: data.firstName ?? "",
       lastName: data.lastName ?? "",
@@ -258,7 +268,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       company: data.company ?? "",
       subject: data.subject ?? "",
       message: data.message,
-      consent: data.consent ? "1" : "",
+      consent: isCareersForm || data.consent ? "1" : "",
     };
     const { data: policyErrors, error: policyErr } = await supabaseAdmin.rpc(
       "enforce_form_field_policy",
@@ -285,7 +295,6 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     // ---- Custom (hybrid) fields --------------------------------------------
     // Sanitised once and reused for the contact_messages row and the CRM upsert,
     // so the inbox and the CRM never disagree about what the candidate sent.
-    const isCareersForm = data.formId === CAREERS_FORM_ID;
     const customFields: Record<string, string> = { ...(data.custom ?? {}) };
     if (customFields.cv_path !== undefined) {
       // SECURITY: `cv_path` is caller-supplied and the admin panel signs it
@@ -370,7 +379,22 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     // zgody na newsletter, a wersja z rejestru zostaje wyłącznie przy treści
     // tej wersji. Zgody na newsletter idą do subskrybenta niżej (wyzwalacz
     // rejestru loguje DOKŁADNIE tę treść zamiast tekstu zastępczego).
-    const normalizedConsents = sanitizeConsentEntries(data.consents ?? []);
+    //
+    // Rekrutacja ma własny rejestr treści (`recruitmentConsent.ts`): zostają
+    // wyłącznie zgody na przyszłe rekrutacje i na dane ponad art. 22¹ KP,
+    // z treścią KANONICZNĄ wersji - tekst z przeglądarki nie trafia do dowodu.
+    // Newsletter i marketing z tego formularza odpadają: dane kandydata nie
+    // mogą zasilić komunikacji marketingowej (art. 5 ust. 1 lit. b RODO).
+    const normalizedConsents: Array<{
+      key: string;
+      text: string;
+      version?: string;
+      given?: boolean;
+      lang?: string;
+    }> = isCareersForm
+      ? canonicalizeRecruitmentConsents(data.consents ?? [], data.lang)
+      : sanitizeConsentEntries(data.consents ?? []);
+    const newsletterOptIn = isCareersForm ? false : (data.newsletterOptIn ?? false);
     const isDeclaration = (entry: { key: string }) =>
       normalizeConsentKey(entry.key) === EMAIL_MEASUREMENT_DECLARED_KEY;
     // Deklaracja pola pomiaru należy WYŁĄCZNIE do subskrybenta (stan oferty
@@ -399,10 +423,10 @@ export const submitContactMessage = createServerFn({ method: "POST" })
         company: data.company ?? null,
         subject: data.subject ?? null,
         message: data.message,
-        consent: data.consent,
+        consent: isCareersForm ? false : data.consent,
         lang: data.lang,
         recipient: null,
-        newsletter_opt_in: data.newsletterOptIn ?? false,
+        newsletter_opt_in: newsletterOptIn,
         source: data.source ?? null,
         form_id: data.formId ?? null,
         form_name: data.formName ?? null,
@@ -472,9 +496,51 @@ export const submitContactMessage = createServerFn({ method: "POST" })
         ? `${settings.from_name as string} <${settings.from_address as string}>`
         : (settings?.from_address as string | undefined);
 
+    // Rekrutacja: potwierdzenie E0 (informacja o retencji i zgodach) zamiast
+    // ogólnej autoodpowiedzi oraz powiadomienie personelu BEZ danych osobowych
+    // (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md, D.6 i L9). E0 wychodzi także
+    // przy wyłączonej autoodpowiedzi formularza kontaktowego - to wiadomość
+    // organizacyjna o przetwarzaniu danych, nie grzecznościowa.
+    const careerMail = isCareersForm
+      ? await (async () => {
+          const { buildApplicationReceivedEmail, buildApplicationAdminNotice } =
+            await import("@/lib/careers/recruitmentEmails");
+          const { recruitmentNoticeHref, RECRUITMENT_FUTURE_KEY, RECRUITMENT_EXTRA_KEY } =
+            await import("@/lib/careers/recruitmentConsent");
+          const origin = originFromRequest();
+          const roleLabel = (customFields.role_label ?? "").trim() || (data.subject ?? "").trim();
+          const futureConsent = normalizedConsents.some((c) => c.key === RECRUITMENT_FUTURE_KEY);
+          return {
+            reply: buildApplicationReceivedEmail({
+              lang: data.lang,
+              firstName: data.firstName ?? "",
+              roleLabel,
+              futureConsent,
+              extraDataConsent: normalizedConsents.some((c) => c.key === RECRUITMENT_EXTRA_KEY),
+              receivedAt: new Date(receivedAt),
+              noticeUrl: `${origin}${recruitmentNoticeHref(data.lang)}`,
+            }),
+            notice: buildApplicationAdminNotice({
+              roleLabel,
+              department: customFields.department ?? "",
+              lang: data.lang,
+              futureConsent,
+              panelUrl: `${origin}/admin/careers`,
+            }),
+          };
+        })()
+      : null;
+
     // 1) Auto-reply to sender
     let autoReplyResult: { ok: boolean; error?: string } = { ok: false, error: "skipped" };
-    if (settings?.auto_reply_enabled !== false) {
+    if (careerMail) {
+      autoReplyResult = await sendEmail({
+        to: data.email,
+        subject: careerMail.reply.subject,
+        html: careerMail.reply.html,
+        from: fromAddress,
+      });
+    } else if (settings?.auto_reply_enabled !== false) {
       const reply = buildAutoReply(data, settings);
       autoReplyResult = await sendEmail({
         to: data.email,
@@ -488,7 +554,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     const adminTo = (settings?.default_recipient as string | null) || null;
     let adminResult: { ok: boolean; error?: string } = { ok: false, error: "no_recipient" };
     if (settings?.notify_admin_enabled !== false && adminTo) {
-      const notice = buildAdminNotice(data);
+      const notice = careerMail ? careerMail.notice : buildAdminNotice(data);
       adminResult = await sendEmail({
         to: adminTo,
         subject: notice.subject,
@@ -510,7 +576,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       status?: "pending" | "subscribed" | "exists";
       error?: string;
     } | null = null;
-    if (data.newsletterOptIn) {
+    if (newsletterOptIn) {
       // Key the subscriber on the lowercased email, matching every other write
       // path (newsletter.functions.ts, newsletter-admin). The DB's
       // (tenant_id, lower(email)) unique index otherwise rejects a mixed-case

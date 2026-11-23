@@ -296,8 +296,14 @@ const careersPl = {
       message: "Dlaczego Ty i co chcesz u nas robić? (opcjonalnie)",
       messagePlaceholder:
         "Napisz kilka zdań o swoim doświadczeniu i o tym, jaki temat chcesz prowadzić.",
-      consent:
-        "Zgadzam się na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies.",
+      // Treść zgód NIE żyje w słowniku (dowód z wersją: lib/careers/recruitmentConsent.ts).
+      optionalConsents: "Zgody nieobowiązkowe - wysłanie zgłoszenia nie wymaga ich zaznaczenia",
+      noticeLead:
+        "Wysyłając zgłoszenie, przekazujesz dane Fundacji New European Strategies w celu przeprowadzenia rekrutacji. Zasady przetwarzania, okres przechowywania i Twoje prawa opisujemy w",
+      noticeLink: "informacji dla kandydatów",
+      noticeTail: ".",
+      cvPrivacyHint:
+        "Nie umieszczaj w CV zdjęcia, numeru PESEL, danych o zdrowiu ani innych informacji, które nie są potrzebne do oceny kwalifikacji.",
       submit: "Wyślij zgłoszenie",
       sending: "Wysyłanie...",
       errors: {
@@ -327,14 +333,12 @@ const careersPl = {
         cvTooLarge: "Plik jest za duży - maksymalnie 5 MB.",
         cvType: "Dozwolone formaty: PDF, DOC, DOCX.",
         cvUploadFailed: "Nie udało się wgrać pliku. Spróbuj ponownie albo wklej link.",
-        consentRequired: "Zaznacz zgodę na przetwarzanie danych.",
       },
       charsLeft: "Pozostało {{count}} znaków",
       sendingStatus: "Wysyłamy zgłoszenie - nie zamykaj strony.",
       requiredAbout: "Uzupełnij imię, nazwisko i adres e-mail.",
       requiredMessage: "Napisz kilka zdań o sobie - uzupełnia Twoje CV.",
       invalidEmail: "Podaj poprawny adres e-mail.",
-      consentRequired: "Bez zgody na przetwarzanie danych nie możemy rozpatrzyć zgłoszenia.",
       error: "Nie udało się wysłać zgłoszenia. Spróbuj ponownie za chwilę.",
       selectPlaceholder: "Wybierz…",
       success: {
@@ -655,8 +659,14 @@ const careersEn = {
       message: "Why you, and what do you want to work on? (optional)",
       messagePlaceholder:
         "Write a few sentences about your experience and the topic you want to own.",
-      consent:
-        "I agree to the processing of my data for the purposes of recruitment by New European Strategies.",
+      // Consent texts do NOT live in the dictionary (versioned evidence: lib/careers/recruitmentConsent.ts).
+      optionalConsents: "Optional consents - you can send the application without ticking them",
+      noticeLead:
+        "By sending the application you provide your data to Fundacja New European Strategies for the purpose of recruitment. How we process it, how long we keep it and your rights are described in the",
+      noticeLink: "information for candidates",
+      noticeTail: ".",
+      cvPrivacyHint:
+        "Do not include a photo, national ID number, health data or any other information that is not needed to assess your qualifications.",
       submit: "Send application",
       sending: "Sending...",
       errors: {
@@ -686,14 +696,12 @@ const careersEn = {
         cvTooLarge: "The file is too large - 5 MB maximum.",
         cvType: "Allowed formats: PDF, DOC, DOCX.",
         cvUploadFailed: "We could not upload the file. Try again or paste a link.",
-        consentRequired: "Please accept the data processing consent.",
       },
       charsLeft: "{{count}} characters left",
       sendingStatus: "Sending your application - please keep this page open.",
       requiredAbout: "Please fill in your first name, last name and email.",
       requiredMessage: "Write a few sentences about yourself - this field replaces a CV.",
       invalidEmail: "Please enter a valid email address.",
-      consentRequired: "Without consent to data processing we cannot review your application.",
       error: "Could not send the application. Please try again in a moment.",
       selectPlaceholder: "Select…",
       success: {
