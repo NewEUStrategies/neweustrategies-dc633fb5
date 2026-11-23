@@ -273,26 +273,21 @@ async function runJobs(job: SchedulerJob): Promise<{ result: JobOutcome; errors:
     // wysyłką formularza, więc bez tego kroku porzucony kreator zostawiał CV na
     // zawsze. Krok jest tani (skan + jedna partia), więc jedzie w "all".
     //
-    // RODO rekrutacji (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md): w tym samym
-    // kroku retencja CAŁYCH zgłoszeń (przed drenem plików - anonimizacja
-    // kolejkuje CV, które dren usuwa w tym samym przebiegu) i wiadomości
-    // E1-E3. Pod-kroki są od siebie odizolowane: awaria poczty nie może
-    // zatrzymać usuwania danych, a awaria skanu - drenu kolejki plików.
+    // RODO rekrutacji (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md): retencja
+    // CAŁYCH zgłoszeń przed drenem plików (anonimizacja kolejkuje CV, które
+    // dren usuwa w tym samym przebiegu), wiadomości E1-E3/EL na końcu. Każda
+    // część to osobny krok: awaria jednej nie zatrzymuje pozostałych, a każda
+    // trafia do `errors` - przebieg z niedziałającym usuwaniem danych albo
+    // pocztą do kandydatów NIE może raportować `ok`.
+    const notices = () => import("@/lib/careers/consentNotices.server");
+    await step("careerApplicationRetention", async () =>
+      (await notices()).runCareerApplicationRetention(),
+    );
     await step("careerCvRetention", async () => {
-      const notices = await import("@/lib/careers/consentNotices.server");
-      const isolate = async <T>(fn: () => Promise<T>): Promise<T | { error: string }> => {
-        try {
-          return await fn();
-        } catch (err) {
-          return { error: err instanceof Error ? err.message : String(err) };
-        }
-      };
-      const applications = await isolate(() => notices.runCareerApplicationRetention());
       const { runCareerCvRetention } = await import("@/lib/server/careerCvRetention.server");
-      const files = await runCareerCvRetention();
-      const consentNotices = await isolate(() => notices.runCareerConsentNotices());
-      return { ...files, applications, consentNotices };
+      return runCareerCvRetention();
     });
+    await step("careerConsentNotices", async () => (await notices()).runCareerConsentNotices());
   }
   if (job === "all") {
     await step("reputationBadges", async () => {

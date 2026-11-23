@@ -14,12 +14,17 @@
 --     regułą retencji CRM;
 --   * kontakt z inną relacją (wiadomość z formularza kontaktowego) zostaje,
 --     ale traci aliasy ścieżek CV;
---   * `_journey_enroll`: kontakt `careers` bez zgody marketingowej nie wchodzi
---     do ścieżki; zapis testowy, zwykły kontakt i kandydat ze zgodą - wchodzą.
+--   * kontakt z inną relacją dostaje wpis wygaśnięcia zgód rekrutacyjnych;
+--   * kolumny systemowe procesu poza zasięgiem personelu (GRANT na kolumnach);
+--   * `_journey_enroll`: kontakt istniejący wyłącznie z powodu rekrutacji nie
+--     wchodzi do ścieżki; zapis testowy, zwykły kontakt, kandydat ze zgodą
+--     marketingową i kandydat z późniejszą relacją (wydarzenie) - wchodzą;
+--   * integracje zewnętrzne nie dostają zdarzeń `crm_lead.*` takiego kontaktu;
+--   * ogólna retencja CRM pomija kontakt z żywym zgłoszeniem.
 --
 -- Uruchamianie: PGTAP_DIR=... PGTAP_PORT=... bash scripts/pgtap-local/run.sh test careers_future_consent_retention
 BEGIN;
-SELECT plan(28);
+SELECT plan(38);
 
 -- ── Fikstura ─────────────────────────────────────────────────────────────────
 INSERT INTO public.tenants (id, slug, name) VALUES
@@ -58,7 +63,7 @@ CREATE FUNCTION pg_temp.decide(p_message uuid, p_nonce uuid, p_decision text) RE
 LANGUAGE sql AS $$
   SELECT public.career_future_consent_decide(
     (pg_temp.app(p_message)).id, p_nonce, p_decision,
-    'Treść kanoniczna zgody na przyszłe rekrutacje.', 'recruitment-future-2026-11')
+    'Treść kanoniczna zgody na przyszłe rekrutacje.', 'recruitment-future-2026-11', 'pl')
 $$;
 
 -- ── 1. Zgoda z formularza ────────────────────────────────────────────────────
@@ -139,6 +144,11 @@ SELECT is(pg_temp.decide('ca120000-0000-4000-8000-0000000001a1',
           'gone', 'zgłoszenie zanonimizowane -> gone');
 
 -- ── 4. Skan retencji: kontakt z inną relacją zostaje, traci aliasy CV ───────
+-- Wpis sprzed doby: w jednej transakcji testu `now()` jest stałe, więc bez
+-- tego kolejność „najnowszego wpisu" rozstrzygałby losowy identyfikator.
+INSERT INTO public.crm_consent_log (tenant_id, email, source_type, form_id, consent_key, consent_text, given, created_at)
+VALUES ('ca120000-0000-4000-8000-0000000000a0', 'k2@rekrutacja-rodo.test', 'contact_form', 'careers',
+        'recruitment_extra_data', 'Zgoda na dodatkowe dane.', true, now() - interval '1 day');
 UPDATE public.career_applications SET stage = 'rejected'
  WHERE message_id = 'ca120000-0000-4000-8000-0000000001b1';
 UPDATE public.career_applications SET closed_at = now() - interval '400 days'
@@ -151,6 +161,25 @@ SELECT ok((SELECT anonymized_at IS NULL AND email_norm = 'k2@rekrutacja-rodo.tes
 SELECT ok((SELECT NOT (aliases -> 'custom' ? 'cv_url') AND aliases -> 'custom' ? 'role' FROM public.crm_leads
             WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0' AND email_norm = 'k2@rekrutacja-rodo.test'),
           'ale traci alias linku do CV (pozostałe aliasy zostają)');
+SELECT is((SELECT given FROM public.crm_consent_log
+            WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0' AND email = 'k2@rekrutacja-rodo.test'
+              AND consent_key = 'recruitment_extra_data'
+            ORDER BY created_at DESC, id DESC LIMIT 1),
+          false, 'kontakt, który przetrwał, dostaje wpis wygaśnięcia zgody rekrutacyjnej');
+SELECT is((SELECT count(*)::int FROM public.crm_consent_log
+            WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0' AND email = 'k2@rekrutacja-rodo.test'
+              AND form_name = 'careers-retention'),
+          1, 'wpis wygaśnięcia raz, z formularzem careers-retention');
+
+-- ── 4a. Kolumny systemowe procesu: personel ich nie zmienia ─────────────────
+SELECT ok(has_column_privilege('authenticated', 'public.career_applications', 'stage', 'UPDATE')
+          AND has_column_privilege('authenticated', 'public.career_applications', 'next_step_at', 'UPDATE'),
+          'personel zmienia pola procesu (etap, termin kolejnego kroku)');
+SELECT ok(NOT has_column_privilege('authenticated', 'public.career_applications', 'future_consent_until', 'UPDATE')
+          AND NOT has_column_privilege('authenticated', 'public.career_applications', 'consent_nonce', 'UPDATE')
+          AND NOT has_column_privilege('authenticated', 'public.career_applications', 'closed_at', 'UPDATE')
+          AND NOT has_column_privilege('authenticated', 'public.career_applications', 'data_purged_at', 'UPDATE'),
+          'zgoda, nonce, zamknięcie i anonimizacja poza zasięgiem personelu');
 
 -- ── 4b. Kandydaci sprzed zmiany formularza: uznanie zgody ──────────────────
 INSERT INTO public.contact_messages (id, tenant_id, name, email, message, form_id, form_name, lang, consent, consents, custom)
@@ -170,11 +199,13 @@ SELECT is((SELECT count(*)::int FROM public.crm_consent_log
               AND consent_key = 'recruitment_future' AND given = true
               AND form_name = 'careers-legacy-consent'
               AND consent_version = 'recruitment-legacy-2026-11'
-              AND consent_text LIKE 'Uznanie zgody z formularza rekrutacyjnego sprzed 2026-11-23%'),
+              AND consent_text LIKE 'Uznanie zgody z dawnego formularza rekrutacyjnego%'),
           1, 'rejestr zgód opisuje UZNANIE wcześniejszej zgody (nie nowe oświadczenie)');
-SELECT is(public._career_legacy_future_consent_backfill() + (SELECT count(*)::int FROM public.crm_consent_log
+-- Osobne instrukcje (migawka): powtórka nie obejmuje zgłoszeń ani nie dopisuje wpisu.
+SELECT is(public._career_legacy_future_consent_backfill(), 0, 'powtórka: bez nowych zgłoszeń');
+SELECT is((SELECT count(*)::int FROM public.crm_consent_log
             WHERE source_id = 'ca120000-0000-4000-8000-0000000001c1' AND consent_key = 'recruitment_future'),
-          1, 'powtórka: bez nowych zgłoszeń i bez drugiego wpisu w rejestrze');
+          1, 'powtórka: bez drugiego wpisu w rejestrze');
 
 -- ── 5. Ścieżki komunikacji: kandydat poza automatyzacją ─────────────────────
 INSERT INTO public.journey_definitions (id, tenant_id, key, name, status) VALUES
@@ -184,29 +215,78 @@ INSERT INTO public.journey_versions (id, tenant_id, journey_id, version, trigger
    'crm_lead.created.v1',
    '{"nodes":[{"id":"t","type":"trigger","params":{}},{"id":"x","type":"exit","params":{}}],"edges":[{"from":"t","to":"x","branch":"next"}]}',
    'x', now() - interval '1 hour');
-INSERT INTO public.crm_leads (id, tenant_id, email, email_norm, source_type, marketing_consent) VALUES
-  ('ca120000-0000-4000-8000-0000000020a1', 'ca120000-0000-4000-8000-0000000000a0', 'zwykly@rekrutacja-rodo.test',
-   'zwykly@rekrutacja-rodo.test', 'contact_form', false),
-  ('ca120000-0000-4000-8000-0000000020a2', 'ca120000-0000-4000-8000-0000000000a0', 'kandydat@rekrutacja-rodo.test',
-   'kandydat@rekrutacja-rodo.test', 'careers', false),
-  ('ca120000-0000-4000-8000-0000000020a3', 'ca120000-0000-4000-8000-0000000000a0', 'kandydat-zgoda@rekrutacja-rodo.test',
-   'kandydat-zgoda@rekrutacja-rodo.test', 'careers', true);
+-- Kontakty z danych (wyzwalacz kontaktu zakłada je przy wiadomości):
+-- kandydat wyłącznie rekrutacyjny, kandydat ze zgodą marketingową, kandydat
+-- z późniejszym udziałem w wydarzeniu i zwykły kontakt z formularza.
+INSERT INTO public.contact_messages (id, tenant_id, name, email, message, form_id, form_name, lang, custom)
+VALUES ('ca120000-0000-4000-8000-0000000001d1', 'ca120000-0000-4000-8000-0000000000a0', 'Kandydat',
+        'kandydat@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', '{}'::jsonb),
+       ('ca120000-0000-4000-8000-0000000001d2', 'ca120000-0000-4000-8000-0000000000a0', 'Kandydat Zgoda',
+        'kandydat-zgoda@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', '{}'::jsonb),
+       ('ca120000-0000-4000-8000-0000000001d3', 'ca120000-0000-4000-8000-0000000000a0', 'Kandydat Gość',
+        'kandydat-gosc@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', '{}'::jsonb),
+       ('ca120000-0000-4000-8000-0000000001d4', 'ca120000-0000-4000-8000-0000000000a0', 'Zwykły',
+        'zwykly@rekrutacja-rodo.test', 'Pytanie.', 'contact', 'contact', 'pl', '{}'::jsonb);
+UPDATE public.crm_leads SET source_type = 'careers'
+ WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0'
+   AND email_norm IN ('kandydat@rekrutacja-rodo.test', 'kandydat-zgoda@rekrutacja-rodo.test',
+                      'kandydat-gosc@rekrutacja-rodo.test');
+UPDATE public.crm_leads SET marketing_consent = true
+ WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0' AND email_norm = 'kandydat-zgoda@rekrutacja-rodo.test';
+INSERT INTO public.event_people (tenant_id, email, first_name, last_name)
+VALUES ('ca120000-0000-4000-8000-0000000000a0', 'kandydat-gosc@rekrutacja-rodo.test', 'Kandydat', 'Gość');
 
-SELECT is(public._journey_enroll('ca120000-0000-4000-8000-0000000000a0', 'ca120000-0000-4000-8000-0000000010a1',
-                                 'ca120000-0000-4000-8000-0000000011a1', 'ca120000-0000-4000-8000-0000000020a2',
-                                 '{"event_type":"crm_lead.created.v1"}'::jsonb),
-          NULL::uuid, 'kontakt rekrutacyjny bez zgody marketingowej nie wchodzi do ścieżki');
-SELECT ok(public._journey_enroll('ca120000-0000-4000-8000-0000000000a0', 'ca120000-0000-4000-8000-0000000010a1',
-                                 'ca120000-0000-4000-8000-0000000011a1', 'ca120000-0000-4000-8000-0000000020a1',
-                                 '{"event_type":"crm_lead.created.v1"}'::jsonb) IS NOT NULL
-          AND public._journey_enroll('ca120000-0000-4000-8000-0000000000a0', 'ca120000-0000-4000-8000-0000000010a1',
-                                     'ca120000-0000-4000-8000-0000000011a1', 'ca120000-0000-4000-8000-0000000020a3',
-                                     '{"event_type":"crm_lead.created.v1"}'::jsonb) IS NOT NULL,
+CREATE FUNCTION pg_temp.lead(p_email text) RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT id FROM public.crm_leads
+   WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0' AND email_norm = p_email
+$$;
+CREATE FUNCTION pg_temp.enroll(p_email text, p_test boolean DEFAULT false) RETURNS uuid
+LANGUAGE sql AS $$
+  SELECT public._journey_enroll('ca120000-0000-4000-8000-0000000000a0', 'ca120000-0000-4000-8000-0000000010a1',
+                                'ca120000-0000-4000-8000-0000000011a1', pg_temp.lead(p_email),
+                                '{"event_type":"crm_lead.created.v1"}'::jsonb, p_test)
+$$;
+
+SELECT is(pg_temp.enroll('kandydat@rekrutacja-rodo.test'),
+          NULL::uuid, 'kontakt wyłącznie rekrutacyjny nie wchodzi do ścieżki');
+SELECT ok(pg_temp.enroll('zwykly@rekrutacja-rodo.test') IS NOT NULL
+          AND pg_temp.enroll('kandydat-zgoda@rekrutacja-rodo.test') IS NOT NULL,
           'zwykły kontakt i kandydat ze zgodą marketingową wchodzą do ścieżki');
-SELECT ok(public._journey_enroll('ca120000-0000-4000-8000-0000000000a0', 'ca120000-0000-4000-8000-0000000010a1',
-                                 'ca120000-0000-4000-8000-0000000011a1', 'ca120000-0000-4000-8000-0000000020a2',
-                                 '{"event_type":"crm_lead.created.v1"}'::jsonb, true) IS NOT NULL,
+SELECT ok(pg_temp.enroll('kandydat-gosc@rekrutacja-rodo.test') IS NOT NULL,
+          'kandydat z niezależną relacją (wydarzenie) wchodzi mimo stempla careers');
+SELECT ok(pg_temp.enroll('kandydat@rekrutacja-rodo.test', true) IS NOT NULL,
           'zapis testowy z panelu przechodzi (podgląd personelu)');
+
+-- ── 6. Integracje zewnętrzne: bez zdarzeń kontaktu kandydata ────────────────
+INSERT INTO public.integration_endpoints (id, tenant_id, name, url, event_types) VALUES
+  ('ca120000-0000-4000-8000-0000000030a1', 'ca120000-0000-4000-8000-0000000000a0', 'Wszystko',
+   'https://hooks.example.test/all', '{}');
+INSERT INTO public.contact_messages (id, tenant_id, name, email, message, form_id, form_name, lang, custom)
+VALUES ('ca120000-0000-4000-8000-0000000001e1', 'ca120000-0000-4000-8000-0000000000a0', 'Nowa Kandydatka',
+        'nowa@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', '{}'::jsonb),
+       ('ca120000-0000-4000-8000-0000000001e2', 'ca120000-0000-4000-8000-0000000000a0', 'Nowy Kontakt',
+        'nowy@rekrutacja-rodo.test', 'Pytanie.', 'contact', 'contact', 'pl', '{}'::jsonb);
+SELECT is((SELECT count(*)::int FROM public.integration_deliveries d
+            WHERE d.endpoint_id = 'ca120000-0000-4000-8000-0000000030a1'
+              AND d.event_type LIKE 'crm_lead.%'
+              AND d.payload ->> 'aggregate_id' = pg_temp.lead('nowa@rekrutacja-rodo.test')::text),
+          0, 'zdarzenie kontaktu kandydata nie trafia do integracji zewnętrznej');
+SELECT ok((SELECT count(*) FROM public.integration_deliveries d
+            WHERE d.endpoint_id = 'ca120000-0000-4000-8000-0000000030a1'
+              AND d.event_type = 'crm_lead.created.v1'
+              AND d.payload ->> 'aggregate_id' = pg_temp.lead('nowy@rekrutacja-rodo.test')::text) >= 1,
+          'zwykły kontakt trafia do integracji jak dotąd');
+
+-- ── 7. Ogólna retencja CRM pomija kontakt z żywym zgłoszeniem ───────────────
+SELECT ok(NOT EXISTS (SELECT 1 FROM public._data_retention_crm_candidates(
+                        'ca120000-0000-4000-8000-0000000000a0', now() + interval '1 day', 1000) c
+                       WHERE c.lead_id = pg_temp.lead('k3@rekrutacja-rodo.test')),
+          'kontakt z żywym zgłoszeniem (zgoda do przyszłych rekrutacji) poza retencją CRM');
+SELECT ok(EXISTS (SELECT 1 FROM public._data_retention_crm_candidates(
+                    'ca120000-0000-4000-8000-0000000000a0', now() + interval '1 day', 1000) c
+                   WHERE c.lead_id = pg_temp.lead('k2@rekrutacja-rodo.test')),
+          'po anonimizacji zgłoszenia kontakt wraca pod regułę CRM');
 
 SELECT * FROM finish();
 ROLLBACK;

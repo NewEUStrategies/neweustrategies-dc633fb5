@@ -20,19 +20,19 @@ technicznych.
 
 ## A. Stan faktyczny (ustalony w repozytorium)
 
-| Obszar | Czy istnieje | Gdzie | Ocena |
-|---|---|---|---|
-| Polityka prywatności serwisu | Tak | `src/lib/legal/content/privacy.ts` (`/polityka-prywatnosci`, aktualizacja 2026-11-21) | Nie zawiera ani jednego zdania o rekrutacji: brak celu, podstawy, okresu przechowywania i odbiorców danych kandydatów. |
-| Dokument „RODO" (prawa osób) | Tak | `src/lib/legal/content/rodo.ts` (`/rodo`) | Ogólny, poprawny; obejmuje także kandydatów, ale nie opisuje ich sytuacji. |
-| Polityka przetwarzania danych (skrót rejestru) | Tak | `src/lib/legal/content/dataProcessing.ts` | Brak czynności „rekrutacja" w skrócie rejestru i w okresach przechowywania. |
-| Rejestr czynności przetwarzania (art. 30 RODO) | Częściowo | `docs/RODO_REJESTR_CZYNNOSCI_HUB_2026-10.md` | Obejmuje wyłącznie hub „Przychód i lejek"; rekrutacja pojawia się tylko w zdaniu, że kandydaci nie wychodzą na szynę zdarzeń. Brak wpisu dla rekrutacji. |
-| Klauzula informacyjna dla kandydata (art. 13 RODO) | **Nie** | formularz `src/components/careers/organisms/CareersApplyForm.tsx` | Formularz nie wyświetla klauzuli ani linku do niej. |
-| Zgoda w formularzu | Tak, jedna, obowiązkowa | `src/lib/i18n-careers.ts:299-300`, `src/lib/careers/applicationSchema.ts:128` | Treść: „Zgadzam się na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies." Wadliwa konstrukcja (sekcja B, L3). |
-| Zgoda na przyszłe rekrutacje | **Nie** | — | Brak osobnego pola. |
-| Retencja pliku CV | Tak | `supabase/migrations/20260814110000_careers_pipeline_and_cv_retention.sql`, `src/lib/server/careerCvRetention.server.ts`, panel `/admin/hiring` → „Retencja CV" | Usuwa plik 365 dni (domyślnie, zakres 1-3650) od zamknięcia procesu (zatrudniony / odrzucony / wycofany) oraz pliki porzuconego kreatora po 24 h. Działa poprawnie, ale obejmuje tylko plik (sekcja B, L5-L7). |
-| Retencja pozostałych danych kandydata | Pośrednio | `supabase/migrations/20261020161100_data_retention_executor.sql` | Imię, nazwisko, e-mail, telefon, LinkedIn, link do CV i wiadomość podlegają wyłącznie ogólnej anonimizacji nieaktywnych kontaktów CRM (domyślnie 24 mies. od ostatniej aktywności, zakres 12-36). |
-| Ścieżka mailingowa przedłużania zgody | **Nie** | — | Jedyny mechanizm „przedłużenia" to wewnętrzne przedłużenie kontaktu CRM przez personel (`data_retention_crm_extensions`, +12 mies., powód 3-500 znaków) bez udziału kandydata. Kandydat dostaje wyłącznie ogólną autoodpowiedź formularza kontaktowego (`buildAutoReply`, `src/lib/contact.functions.ts:138`). |
-| Dowód zgody | Tak | `contact_messages.consents` (klucz `recruitment`, treść i język) | Zapis istnieje, ale bez wersji treści i bez kanału wycofania dla kandydata. |
+| Obszar                                             | Czy istnieje            | Gdzie                                                                                                                                                           | Ocena                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Polityka prywatności serwisu                       | Tak                     | `src/lib/legal/content/privacy.ts` (`/polityka-prywatnosci`, aktualizacja 2026-11-21)                                                                           | Nie zawiera ani jednego zdania o rekrutacji: brak celu, podstawy, okresu przechowywania i odbiorców danych kandydatów.                                                                                                                                                                                         |
+| Dokument „RODO" (prawa osób)                       | Tak                     | `src/lib/legal/content/rodo.ts` (`/rodo`)                                                                                                                       | Ogólny, poprawny; obejmuje także kandydatów, ale nie opisuje ich sytuacji.                                                                                                                                                                                                                                     |
+| Polityka przetwarzania danych (skrót rejestru)     | Tak                     | `src/lib/legal/content/dataProcessing.ts`                                                                                                                       | Brak czynności „rekrutacja" w skrócie rejestru i w okresach przechowywania.                                                                                                                                                                                                                                    |
+| Rejestr czynności przetwarzania (art. 30 RODO)     | Częściowo               | `docs/RODO_REJESTR_CZYNNOSCI_HUB_2026-10.md`                                                                                                                    | Obejmuje wyłącznie hub „Przychód i lejek"; rekrutacja pojawia się tylko w zdaniu, że kandydaci nie wychodzą na szynę zdarzeń. Brak wpisu dla rekrutacji.                                                                                                                                                       |
+| Klauzula informacyjna dla kandydata (art. 13 RODO) | **Nie**                 | formularz `src/components/careers/organisms/CareersApplyForm.tsx`                                                                                               | Formularz nie wyświetla klauzuli ani linku do niej.                                                                                                                                                                                                                                                            |
+| Zgoda w formularzu                                 | Tak, jedna, obowiązkowa | `src/lib/i18n-careers.ts:299-300`, `src/lib/careers/applicationSchema.ts:128`                                                                                   | Treść: „Zgadzam się na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies." Wadliwa konstrukcja (sekcja B, L3).                                                                                                                                                            |
+| Zgoda na przyszłe rekrutacje                       | **Nie**                 | —                                                                                                                                                               | Brak osobnego pola.                                                                                                                                                                                                                                                                                            |
+| Retencja pliku CV                                  | Tak                     | `supabase/migrations/20260814110000_careers_pipeline_and_cv_retention.sql`, `src/lib/server/careerCvRetention.server.ts`, panel `/admin/hiring` → „Retencja CV" | Usuwa plik 365 dni (domyślnie, zakres 1-3650) od zamknięcia procesu (zatrudniony / odrzucony / wycofany) oraz pliki porzuconego kreatora po 24 h. Działa poprawnie, ale obejmuje tylko plik (sekcja B, L5-L7).                                                                                                 |
+| Retencja pozostałych danych kandydata              | Pośrednio               | `supabase/migrations/20261020161100_data_retention_executor.sql`                                                                                                | Imię, nazwisko, e-mail, telefon, LinkedIn, link do CV i wiadomość podlegają wyłącznie ogólnej anonimizacji nieaktywnych kontaktów CRM (domyślnie 24 mies. od ostatniej aktywności, zakres 12-36).                                                                                                              |
+| Ścieżka mailingowa przedłużania zgody              | **Nie**                 | —                                                                                                                                                               | Jedyny mechanizm „przedłużenia" to wewnętrzne przedłużenie kontaktu CRM przez personel (`data_retention_crm_extensions`, +12 mies., powód 3-500 znaków) bez udziału kandydata. Kandydat dostaje wyłącznie ogólną autoodpowiedź formularza kontaktowego (`buildAutoReply`, `src/lib/contact.functions.ts:138`). |
+| Dowód zgody                                        | Tak                     | `contact_messages.consents` (klucz `recruitment`, treść i język)                                                                                                | Zapis istnieje, ale bez wersji treści i bez kanału wycofania dla kandydata.                                                                                                                                                                                                                                    |
 
 **Odpowiedź skrócona:** mamy dobrze zbudowany mechanizm techniczny usuwania
 plików CV, ale nie mamy żadnego dokumentu prawnego dotyczącego rekrutacji
@@ -298,8 +298,8 @@ Ta sama polityka, sekcja „Jak długo przechowujemy dane", nowy punkt:
 Nowa sekcja `id: "rekrutacja"`: pełna treść D.1. Po publikacji należy
 podnieść `PRIVACY_UPDATED` w `src/lib/legal/entity.ts`.
 
-Polityka przetwarzania danych (`dataProcessing.ts`), „Czynności przetwarzania
-- skrót rejestru", nowy punkt:
+Polityka przetwarzania danych (`dataProcessing.ts`), sekcja „Czynności
+przetwarzania - skrót rejestru", nowy punkt:
 
 > Rekrutacja: zgłoszenia, CV, etapy procesu i decyzje - działania przed
 > zawarciem umowy oraz obowiązek prawny (art. 6 ust. 1 lit. b i c RODO
@@ -349,15 +349,15 @@ decyzji w ciągu kolejnych 90 dni oznacza zamknięcie ze statusem „odrzucony".
 
 **§ 6. Okresy przechowywania.**
 
-| Sytuacja | Okres | Podstawa | Po upływie |
-|---|---|---|---|
-| Proces otwarty | do zamknięcia (z przeglądem po 90 dniach, § 5) | art. 6 ust. 1 lit. b, c RODO | — |
-| Odrzucony lub wycofany, bez zgody na przyszłe rekrutacje | 12 miesięcy `[D1]` od zamknięcia | art. 6 ust. 1 lit. f RODO, tylko przechowywanie | usunięcie pliku i linku CV, anonimizacja zgłoszenia i kontaktu CRM |
-| Zgoda na przyszłe rekrutacje | 12 miesięcy `[D2]` od wyrażenia lub przedłużenia | art. 6 ust. 1 lit. a RODO | jak wyżej, chyba że trwa jeszcze okres z wiersza poprzedniego |
-| Zatrudniony lub zawarta umowa | dane potrzebne do umowy przenosi się do dokumentacji pracowniczej lub umowy niezwłocznie; kopia rekrutacyjna w module - według tego samego ustawienia co odrzuceni (domyślnie 12 miesięcy; zalecane obniżenie do 90 dni w `/admin/hiring`) | art. 6 ust. 1 lit. b, c RODO | anonimizacja kopii rekrutacyjnej w module |
-| Plik z porzuconego formularza | 24 godziny | brak celu | usunięcie |
-| Kopie w poczcie (powiadomienia, załączniki) | 7 dni od wprowadzenia do modułu | — | usunięcie |
-| Zapis zgody (dowód) | okres przedawnienia roszczeń po wygaśnięciu lub wycofaniu zgody | art. 6 ust. 1 lit. c i f, art. 7 ust. 1 RODO | usunięcie |
+| Sytuacja                                                 | Okres                                                                                                                                                                                                                                      | Podstawa                                        | Po upływie                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------ |
+| Proces otwarty                                           | do zamknięcia (z przeglądem po 90 dniach, § 5)                                                                                                                                                                                             | art. 6 ust. 1 lit. b, c RODO                    | —                                                                  |
+| Odrzucony lub wycofany, bez zgody na przyszłe rekrutacje | 12 miesięcy `[D1]` od zamknięcia                                                                                                                                                                                                           | art. 6 ust. 1 lit. f RODO, tylko przechowywanie | usunięcie pliku i linku CV, anonimizacja zgłoszenia i kontaktu CRM |
+| Zgoda na przyszłe rekrutacje                             | 12 miesięcy `[D2]` od wyrażenia lub przedłużenia                                                                                                                                                                                           | art. 6 ust. 1 lit. a RODO                       | jak wyżej, chyba że trwa jeszcze okres z wiersza poprzedniego      |
+| Zatrudniony lub zawarta umowa                            | dane potrzebne do umowy przenosi się do dokumentacji pracowniczej lub umowy niezwłocznie; kopia rekrutacyjna w module - według tego samego ustawienia co odrzuceni (domyślnie 12 miesięcy; zalecane obniżenie do 90 dni w `/admin/hiring`) | art. 6 ust. 1 lit. b, c RODO                    | anonimizacja kopii rekrutacyjnej w module                          |
+| Plik z porzuconego formularza                            | 24 godziny                                                                                                                                                                                                                                 | brak celu                                       | usunięcie                                                          |
+| Kopie w poczcie (powiadomienia, załączniki)              | 7 dni od wprowadzenia do modułu                                                                                                                                                                                                            | —                                               | usunięcie                                                          |
+| Zapis zgody (dowód)                                      | okres przedawnienia roszczeń po wygaśnięciu lub wycofaniu zgody                                                                                                                                                                            | art. 6 ust. 1 lit. c i f, art. 7 ust. 1 RODO    | usunięcie                                                          |
 
 **§ 7. Wycofanie zgody i żądania.** Wycofanie zgody na przyszłe rekrutacje
 realizuje się niezwłocznie, nie później niż w ciągu 3 dni roboczych. Dane
@@ -385,29 +385,29 @@ albo jako wpisy 11 i 12 rejestru ogólnego.
 
 **Wpis R1: Rekrutacja**
 
-| Pole | Treść |
-|---|---|
-| Administrator | Fundacja New European Strategies, dane jak w nagłówku |
-| Cel | przeprowadzenie rekrutacji na wskazaną rolę lub zgłoszenia spontanicznego; obrona przed roszczeniami związanymi z rekrutacją |
-| Podstawa | art. 6 ust. 1 lit. b RODO; art. 6 ust. 1 lit. c RODO w zw. z art. 22¹ § 1 KP; art. 6 ust. 1 lit. a RODO w zw. z art. 22¹ᵃ KP (dane dodatkowe); art. 6 ust. 1 lit. f RODO (roszczenia) |
-| Kategorie osób | kandydaci do pracy i współpracy |
-| Kategorie danych | imię, nazwisko, e-mail, telefon, profil LinkedIn, CV (plik lub link) i jego treść, dział, rola, poziom doświadczenia, termin dostępności, treść wiadomości, etap procesu, ocena, notatki personelu, zapis zgód, adres IP i przeglądarka z chwili wysłania |
-| Odbiorcy | podmioty przetwarzające: infrastruktura chmurowa i baza danych, przechowywanie plików, poczta transakcyjna; doradcy prawni |
-| Transfery poza EOG | według polityki prywatności (decyzja o odpowiednim stopniu ochrony lub standardowe klauzule umowne) |
-| Okres przechowywania | D.4 § 6 |
-| Środki techniczne | prywatny bucket `career-cv` z izolacją najemcy (`career_cv_path_guard`, testy `career_cv_reference_tenant_binding_test.sql`, `career_applications_tenant_isolation_test.sql`); RLS dla personelu; dziennik etapów tworzony wyzwalaczem (`career_application_log_stage`); funkcje retencji wyłącznie dla roli serwisowej (`20261007120510`); podpisane, krótkotrwałe linki do plików |
-| Źródło prawdy | `supabase/migrations/20260814110000_careers_pipeline_and_cv_retention.sql` i migracje z części E |
+| Pole                 | Treść                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Administrator        | Fundacja New European Strategies, dane jak w nagłówku                                                                                                                                                                                                                                                                                                                               |
+| Cel                  | przeprowadzenie rekrutacji na wskazaną rolę lub zgłoszenia spontanicznego; obrona przed roszczeniami związanymi z rekrutacją                                                                                                                                                                                                                                                        |
+| Podstawa             | art. 6 ust. 1 lit. b RODO; art. 6 ust. 1 lit. c RODO w zw. z art. 22¹ § 1 KP; art. 6 ust. 1 lit. a RODO w zw. z art. 22¹ᵃ KP (dane dodatkowe); art. 6 ust. 1 lit. f RODO (roszczenia)                                                                                                                                                                                               |
+| Kategorie osób       | kandydaci do pracy i współpracy                                                                                                                                                                                                                                                                                                                                                     |
+| Kategorie danych     | imię, nazwisko, e-mail, telefon, profil LinkedIn, CV (plik lub link) i jego treść, dział, rola, poziom doświadczenia, termin dostępności, treść wiadomości, etap procesu, ocena, notatki personelu, zapis zgód, adres IP i przeglądarka z chwili wysłania                                                                                                                           |
+| Odbiorcy             | podmioty przetwarzające: infrastruktura chmurowa i baza danych, przechowywanie plików, poczta transakcyjna; doradcy prawni                                                                                                                                                                                                                                                          |
+| Transfery poza EOG   | według polityki prywatności (decyzja o odpowiednim stopniu ochrony lub standardowe klauzule umowne)                                                                                                                                                                                                                                                                                 |
+| Okres przechowywania | D.4 § 6                                                                                                                                                                                                                                                                                                                                                                             |
+| Środki techniczne    | prywatny bucket `career-cv` z izolacją najemcy (`career_cv_path_guard`, testy `career_cv_reference_tenant_binding_test.sql`, `career_applications_tenant_isolation_test.sql`); RLS dla personelu; dziennik etapów tworzony wyzwalaczem (`career_application_log_stage`); funkcje retencji wyłącznie dla roli serwisowej (`20261007120510`); podpisane, krótkotrwałe linki do plików |
+| Źródło prawdy        | `supabase/migrations/20260814110000_careers_pipeline_and_cv_retention.sql` i migracje z części E                                                                                                                                                                                                                                                                                    |
 
 **Wpis R2: Baza kandydatów do przyszłych rekrutacji**
 
-| Pole | Treść |
-|---|---|
-| Cel | kontakt z kandydatem przy kolejnych naborach |
-| Podstawa | art. 6 ust. 1 lit. a RODO |
-| Kategorie danych | jak R1, bez notatek z oceny zamkniętego procesu, jeżeli kandydat tego zażąda |
-| Okres | 12 miesięcy od wyrażenia lub przedłużenia zgody; przedłużenie wyłącznie aktywnym działaniem kandydata (D.6) |
-| Wycofanie | link w każdej wiadomości rekrutacyjnej; e-mail do biura |
-| Dowód zgody | `crm_consent_log`: klucz `recruitment_future`, wersja treści, treść, kanał, chwila |
+| Pole             | Treść                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| Cel              | kontakt z kandydatem przy kolejnych naborach                                                                |
+| Podstawa         | art. 6 ust. 1 lit. a RODO                                                                                   |
+| Kategorie danych | jak R1, bez notatek z oceny zamkniętego procesu, jeżeli kandydat tego zażąda                                |
+| Okres            | 12 miesięcy od wyrażenia lub przedłużenia zgody; przedłużenie wyłącznie aktywnym działaniem kandydata (D.6) |
+| Wycofanie        | link w każdej wiadomości rekrutacyjnej; e-mail do biura                                                     |
+| Dowód zgody      | `crm_consent_log`: klucz `recruitment_future`, wersja treści, treść, kanał, chwila                          |
 
 ### D.6. Ścieżka mailingowa
 
@@ -428,15 +428,15 @@ zgody.
 
 **Schemat.**
 
-| Kod | Zdarzenie | Termin | Odbiorca |
-|---|---|---|---|
-| E0 | wysłanie zgłoszenia | natychmiast | każdy kandydat |
-| E1 | zamknięcie procesu (odrzucony, wycofane) | w dniu zmiany etapu | każdy kandydat z zamkniętym procesem |
-| E2 | prośba o przedłużenie zgody | 30 dni przed wygaśnięciem | kandydat z aktywną zgodą |
-| E3 | przypomnienie | 7 dni przed wygaśnięciem, jeżeli brak decyzji | jw. |
-| E4 | potwierdzenie przedłużenia | natychmiast po kliknięciu | jw. |
-| E5 | potwierdzenie wycofania zgody | natychmiast po wycofaniu (po cichym wygaśnięciu - bez wiadomości: adres jest anonimizowany razem ze zgłoszeniem) | jw. |
-| EL | informacja dla kandydatów sprzed zmiany formularza o uznaniu zgody (część F.2) | jednorazowo po wdrożeniu | kandydat z dawnego formularza |
+| Kod | Zdarzenie                                                                      | Termin                                                                                                           | Odbiorca                             |
+| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| E0  | wysłanie zgłoszenia                                                            | natychmiast                                                                                                      | każdy kandydat                       |
+| E1  | zamknięcie procesu (odrzucony, wycofane)                                       | w dniu zmiany etapu                                                                                              | każdy kandydat z zamkniętym procesem |
+| E2  | prośba o przedłużenie zgody                                                    | 30 dni przed wygaśnięciem                                                                                        | kandydat z aktywną zgodą             |
+| E3  | przypomnienie                                                                  | 7 dni przed wygaśnięciem, jeżeli brak decyzji                                                                    | jw.                                  |
+| E4  | potwierdzenie przedłużenia                                                     | natychmiast po kliknięciu                                                                                        | jw.                                  |
+| E5  | potwierdzenie wycofania zgody                                                  | natychmiast po wycofaniu (po cichym wygaśnięciu - bez wiadomości: adres jest anonimizowany razem ze zgłoszeniem) | jw.                                  |
+| EL  | informacja dla kandydatów sprzed zmiany formularza o uznaniu zgody (część F.2) | jednorazowo po wdrożeniu                                                                                         | kandydat z dawnego formularza        |
 
 **E0. Potwierdzenie przyjęcia zgłoszenia**
 
@@ -647,27 +647,27 @@ mechanizmów, z odniesieniami do migracji i testów.
 
 1. Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia
    27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku
-   z przetwarzaniem danych osobowych (RODO). *Dziennik Urzędowy UE* L 119,
+   z przetwarzaniem danych osobowych (RODO). _Dziennik Urzędowy UE_ L 119,
    4.05.2016, s. 1-88. https://eur-lex.europa.eu/eli/reg/2016/679/oj.
 2. Ustawa z dnia 26 czerwca 1974 r. - Kodeks pracy, t.j. Dz.U. 2025 poz. 277,
    art. 18³ᵃ, 18³ᵈ, 22¹, 22¹ᵃ, 22¹ᵇ, 291. Tekst art. 22¹ᵃ:
    https://lexlege.pl/kp/art-22-1a/.
-3. Europejska Rada Ochrony Danych. *Wytyczne 05/2020 dotyczące zgody na
-   mocy rozporządzenia 2016/679*, wersja 1.1, 4 maja 2020 r.
+3. Europejska Rada Ochrony Danych. _Wytyczne 05/2020 dotyczące zgody na
+   mocy rozporządzenia 2016/679_, wersja 1.1, 4 maja 2020 r.
    https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-052020-consent-under-regulation-2016679_en.
 4. Naczelny Sąd Administracyjny, wyrok z 20 lutego 2024 r., III OSK 2700/22;
    omówienie: „NSA: Dane kandydatów do pracy można przechowywać 3 lata."
-   *Gazeta Prawna*.
+   _Gazeta Prawna_.
    https://www.gazetaprawna.pl/prawnik/orzecznictwo/artykuly/10959593,nsa-dane-kandydatow-do-pracy-mozna-przechowywac-3-lata.html.
 5. Polska Agencja Rozwoju Przedsiębiorczości. „Retencja danych kandydata do
    pracy, który nie został zatrudniony - co wynika z wyroku NSA."
    https://www.parp.gov.pl/component/content/article/86472:retencja-danych-kandydata-do-pracy-ktory-nie-zostal-zatrudniony-co-wynika-z-wyroku-nsa.
-6. „Co zrobić z CV po zakończeniu rekrutacji - wytyczne UODO." *Prawo.pl*.
+6. „Co zrobić z CV po zakończeniu rekrutacji - wytyczne UODO." _Prawo.pl_.
    https://www.prawo.pl/kadry/co-zrobic-z-cv-po-zakonczeniu-rekrutacji-wytyczne-uodo,309657.html.
-7. „RODO w rekrutacji - objaśnienia prawne Ministra Cyfryzacji." *Prawo.pl*.
+7. „RODO w rekrutacji - objaśnienia prawne Ministra Cyfryzacji." _Prawo.pl_.
    https://www.prawo.pl/biznes/rodo-w-rekrutacji-objasnienia-prawne-ministra-cyfryzacji,360289.html.
-8. Clifford Chance. *Okres retencji danych osobowych pozyskanych w trakcie
-   rekrutacji personelu*. Styczeń 2019.
+8. Clifford Chance. _Okres retencji danych osobowych pozyskanych w trakcie
+   rekrutacji personelu_. Styczeń 2019.
    https://www.cliffordchance.com/content/dam/cliffordchance/briefings/2019/01/okres-retencji-danych-osobowych-pozyskanych-w-trakcie-rekrutacji-personelu.pdf.
 
 Uwaga metodologiczna: tekst wyroku III OSK 2700/22 i poradnika UODO
@@ -675,23 +675,22 @@ Uwaga metodologiczna: tekst wyroku III OSK 2700/22 i poradnika UODO
 przed publikacją D.1 prawnik powinien zweryfikować je w CBOSA
 (orzeczenia.nsa.gov.pl) i na uodo.gov.pl.
 
-
 ---
 
 ## F. Stan wdrożenia (2026-11-23)
 
 ### F.1. Co zostało wdrożone
 
-| Element | Gdzie | Dowód |
-|---|---|---|
-| Formularz bez obowiązkowej zgody, klauzula z linkiem, dwie zgody nieobowiązkowe (wersjonowane, treść kanoniczna) | `src/components/careers/organisms/CareersApplyForm.tsx`, `src/lib/careers/recruitmentConsent.ts` | `careersApplyForm*.test.tsx`, `recruitmentConsent.test.ts` |
-| Serwer: kanonizacja zgód, brak zastępczej „zgody RODO", blokada newslettera z formularza rekrutacyjnego, E0 z linkiem wycofania, powiadomienie personelu bez danych osobowych | `src/lib/contact.functions.ts`, `src/lib/careers/recruitmentEmails.ts` | `contactFunctions.test.ts` (sekcja RODO), `recruitmentEmails.test.ts` |
-| Klauzula art. 13 w polityce prywatności (PL/EN), wpisy w polityce przetwarzania | `src/lib/legal/content/privacy.ts` (`#rekrutacja`), `dataProcessing.ts` | `recruitmentNoticeLegal.test.ts` |
-| Migracja: zgoda na przyszłe rekrutacje, `closed_at`, retencja CAŁEGO zgłoszenia z bezpiecznym startem 14 dni, ochrona CV ważną zgodą, decyzja z linku, kolejka E1/E2/E3/EL, uznanie zgody kandydatów sprzed zmiany | `supabase/migrations/20261123120000_careers_future_consent_application_retention.sql` (lustro 0418) | `scripts/careers-harness/runtime_test.sql` sekcje 19-25, pgTAP `careers_future_consent_retention_test.sql` (28) |
-| Kandydaci poza ścieżkami komunikacji | `supabase/migrations/20261123120100_journeys_exclude_careers_leads.sql` (lustro 0419) | pgTAP j.w., istniejące suity `journeys_*` |
-| Job: retencja zgłoszeń, dren plików, wiadomości E1-E3/EL | `src/lib/careers/consentNotices.server.ts`, krok `careerCvRetention` w `community-cron` | `consentNotices.server.test.ts`, `-community-cron.test.ts` |
-| Link decyzji kandydata (HMAC, nonce jednorazowy, GET bez skutków, POST z przycisku) | `src/routes/api.public.careers.consent.ts`, `src/routes/rekrutacja.zgoda.tsx`, `src/lib/careers/futureConsentToken.server.ts` | `-api.public.careers.consent.test.ts`, `futureConsentToken.test.ts` |
-| Panel: status zgody, podstawa (w tym uznanie z dawnego formularza), anonimizacja, oznaczenie „Do przeglądu" | `src/routes/admin.careers.tsx`, `src/lib/careers/recruitmentLayer.ts` | `adminCareersRoute.test.tsx` (sekcja RODO), `recruitmentLayer.test.ts` |
+| Element                                                                                                                                                                                                                                                                             | Gdzie                                                                                                                                                                                     | Dowód                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Formularz bez obowiązkowej zgody, klauzula z linkiem, dwie zgody nieobowiązkowe (wersjonowane, treść kanoniczna)                                                                                                                                                                    | `src/components/careers/organisms/CareersApplyForm.tsx`, `src/lib/careers/recruitmentConsent.ts`                                                                                          | `careersApplyForm*.test.tsx`, `recruitmentConsent.test.ts`                                                      |
+| Serwer: kanonizacja zgód, brak zastępczej „zgody RODO", blokada newslettera z formularza rekrutacyjnego, E0 z linkiem wycofania, powiadomienie personelu bez danych osobowych                                                                                                       | `src/lib/contact.functions.ts`, `src/lib/careers/recruitmentEmails.ts`                                                                                                                    | `contactFunctions.test.ts` (sekcja RODO), `recruitmentEmails.test.ts`                                           |
+| Klauzula art. 13 w polityce prywatności (PL/EN), wpisy w polityce przetwarzania                                                                                                                                                                                                     | `src/lib/legal/content/privacy.ts` (`#rekrutacja`), `dataProcessing.ts`                                                                                                                   | `recruitmentNoticeLegal.test.ts`                                                                                |
+| Migracja: zgoda na przyszłe rekrutacje, `closed_at`, retencja CAŁEGO zgłoszenia z bezpiecznym startem 14 dni, ochrona CV ważną zgodą, decyzja z linku, kolejka E1/E2/E3/EL, uznanie zgody kandydatów sprzed zmiany, kolumny systemowe poza zasięgiem personelu (GRANT na kolumnach) | `supabase/migrations/20261123120000_careers_future_consent_application_retention.sql` (lustro 0418)                                                                                       | `scripts/careers-harness/runtime_test.sql` sekcje 19-25, pgTAP `careers_future_consent_retention_test.sql` (38) |
+| Granica z CRM: kandydat bez innej relacji poza ścieżkami komunikacji i integracjami zewnętrznymi; ogólna retencja CRM pomija kontakt z żywym zgłoszeniem                                                                                                                            | `supabase/migrations/20261123120100_journeys_exclude_careers_leads.sql` (lustro 0419), predykat `_crm_lead_recruitment_only`                                                              | pgTAP j.w. (sekcje 5-7), istniejące suity `journeys_*`                                                          |
+| Job: retencja zgłoszeń, dren plików, wiadomości E1-E3/EL - trzy osobne kroki, awaria każdego widoczna w wyniku przebiegu                                                                                                                                                            | `src/lib/careers/consentNotices.server.ts`, kroki `careerApplicationRetention`, `careerCvRetention`, `careerConsentNotices` w `community-cron`                                            | `consentNotices.server.test.ts`, `-community-cron.test.ts`                                                      |
+| Link decyzji kandydata (HMAC, nonce jednorazowy, GET bez skutków, POST z przycisku, strona w języku wiadomości, `private, no-store`)                                                                                                                                                | `src/routes/api.public.careers.consent.ts`, `src/routes/rekrutacja.zgoda.tsx`, `src/lib/careers/futureConsentToken.server.ts` na wspólnej fabryce `src/lib/http/nonceLinkToken.server.ts` | `-api.public.careers.consent.test.ts`, `futureConsentToken.test.ts`, `nonceLinkToken.test.ts`                   |
+| Panel: status zgody, podstawa (w tym uznanie z dawnego formularza), filtr i znacznik „Baza kandydatów", zgoda na dane ponad art. 22¹ KP, anonimizacja, oznaczenie „Do przeglądu"                                                                                                    | `src/routes/admin.careers.tsx`, `src/lib/careers/recruitmentLayer.ts`                                                                                                                     | `adminCareersRoute.test.tsx` (sekcja RODO), `recruitmentLayer.test.ts`                                          |
 
 ### F.2. Decyzja administratora: kandydaci sprzed zmiany formularza
 
@@ -714,8 +713,12 @@ Wykonanie (`_career_legacy_future_consent_backfill`, punkt I migracji):
 - rozliczalność: wpis w `crm_consent_log` (`careers-legacy-consent`,
   wersja `recruitment-legacy-2026-11`) opisuje UZNANIE wcześniejszej zgody,
   nie nowe oświadczenie; panel pokazuje podstawę „uznana z dawnego formularza";
-- wyłączenia: osoby zatrudnione, zgłoszenia zanonimizowane, zgłoszenia bez
-  dawnej zgody.
+- wyłączenia: osoby zatrudnione, kandydaci, którzy sami wycofali zgłoszenie,
+  zgłoszenia zanonimizowane, zgłoszenia z CV już usuniętym dawną retencją
+  pliku (EL nie może twierdzić, że je trzymamy), zgłoszenia bez dawnej zgody;
+- wysyłka EL: najwyżej 200 wiadomości na najemcę w ciągu doby, żeby zaległość
+  historyczna nie wyszła jednym rzutem z domeny poczty transakcyjnej; wpis
+  w rejestrze zgód w języku zgłoszenia.
 
 **Ryzyko prawne (do oceny przez prawnika).** RODO nie zna zgody domniemanej:
 zgoda wymaga wyraźnego działania (art. 4 pkt 11), bierność nie jest zgodą
@@ -746,4 +749,48 @@ reszta ścieżki zostaje bez zmian.
 5. Sekret `SESSION_SECRET` musi być ustawiony w środowisku serwera (podpis
    linków; bez niego E0 podaje adres e-mail zamiast linku, a E1-E3 czekają).
 6. Przez 14 dni po wdrożeniu retencja zgłoszeń działa w trybie podglądu;
-   liczniki w wyniku joba `career-cv-retention` (`applications.preview`).
+   liczniki w wyniku joba `career-cv-retention`
+   (`careerApplicationRetention.preview`).
+7. `career_settings.cv_retention_days` ma zostać 365 (12 miesięcy podane
+   w klauzuli); panel `/admin/hiring` ostrzega, że inna wartość wymaga
+   wcześniejszej zmiany klauzuli. E0 i E1 podają kandydatowi okres z tego
+   ustawienia.
+
+### F.4. Poprawki po przeglądzie (2026-11-23)
+
+Przegląd wielowymiarowy PR (logika SQL, bezpieczeństwo, serwer, interfejs,
+treści prawne, CI) z weryfikacją każdego ustalenia przez trzech niezależnych
+recenzentów. Wprowadzone poprawki:
+
+- personel nie zmienia kolumn zgody, nonce, zamknięcia, znaczników wiadomości
+  ani anonimizacji (dotąd PATCH z panelu mógł sfałszować dowód zgody albo
+  wymusić usunięcie danych) - GRANT UPDATE wyłącznie na polach procesu;
+- ogólna retencja CRM nie anonimizuje już kontaktu z żywym zgłoszeniem
+  (dotąd kandydat z przedłużoną zgodą albo otwartym procesem tracił dane po
+  okresie CRM, a CV zostawało sierotą);
+- blokada ścieżek opiera się na danych (brak innej relacji), nie na stemplu
+  `source_type = careers`, który zostawał na zawsze i blokował późniejsze
+  ścieżki serwisowe (wydarzenia, konto, klub);
+- zdarzenia `crm_lead.*` kontaktu wyłącznie rekrutacyjnego nie trafiają do
+  integracji zewnętrznych (HubSpot, Slack, webhook, CRM partnera) - zgodnie
+  z klauzulą „Odbiorcy";
+- E1 zaprasza do bazy kandydatów raz na zgłoszenie i nigdy po wycofaniu
+  zgody; każde zamknięcie procesu ma własny klucz idempotencji;
+- anonimizacja: ponowne sprawdzenie warunków pod blokadą wiersza, wpis
+  wygaśnięcia zgód rekrutacyjnych w rejestrze, zanonimizowany dziennik
+  wysyłek rekrutacyjnych, wyciszone zdarzenie `crm_lead.updated.v1`;
+- skan retencji: wiersze najemcy w podglądzie nie blokują usuwania danych
+  u pozostałych najemców;
+- job: awaria usuwania danych albo poczty do kandydatów to awaria przebiegu
+  (dotąd `ok: true`); nieudane zakolejkowanie poczty nie blokuje ponowienia;
+- treści: okres przechowywania i termin zgody z bazy (E0), rozdzielone cele
+  w E1 przy ważnej zgodzie, „kolejne 12 miesięcy od dnia decyzji" (E2/E3),
+  temat E5 potwierdzający decyzję kandydata, wycofanie na stronie jednym
+  przyciskiem (EL, klauzula), okres przechowywania dowodu zgody, odbiorcy,
+  kanały wycofania zgody na dane dodatkowe;
+- optymalizacje: kolejka wiadomości bez materializacji całego złączenia
+  (indeksy pod faktyczne zapytania), domena najemcy z tej samej funkcji
+  (jedno zapytanie mniej), wspólny typ `RpcCallable`, wspólna fabryka tokenów
+  linków (także fail-closed dla linku newslettera), typy kolumn w
+  `types.ts` zamiast rzutowań, treści zgód poza chunkami publicznych
+  formularzy.

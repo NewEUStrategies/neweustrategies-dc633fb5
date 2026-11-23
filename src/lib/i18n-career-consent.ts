@@ -42,6 +42,7 @@ const pl = {
       "Link jest niepełny albo został zmieniony. Otwórz go ponownie z wiadomości e-mail.",
     errorTitle: "Coś poszło nie tak",
     errorBody: "Nie udało się zapisać Twojej decyzji. Spróbuj ponownie za chwilę.",
+    checkErrorBody: "Nie udało się sprawdzić linku. Nic nie zostało zapisane - spróbuj ponownie.",
     rateLimitedBody: "Zbyt wiele prób z tego adresu sieci. Spróbuj ponownie za kilka minut.",
     retryBtn: "Spróbuj ponownie",
     noticeLink: "Informacja o przetwarzaniu danych kandydatów",
@@ -78,6 +79,7 @@ const en: typeof pl = {
     invalidBody: "The link is incomplete or has been altered. Please open it again from the email.",
     errorTitle: "Something went wrong",
     errorBody: "We could not save your decision. Please try again in a moment.",
+    checkErrorBody: "We could not check the link. Nothing has been saved - please try again.",
     rateLimitedBody:
       "Too many attempts from this network address. Please try again in a few minutes.",
     retryBtn: "Try again",

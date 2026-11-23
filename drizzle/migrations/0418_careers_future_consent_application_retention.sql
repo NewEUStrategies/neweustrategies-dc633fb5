@@ -45,11 +45,9 @@
 --      i NIE kasuje CV objętego ważną zgodą na przyszłe rekrutacje.
 --   G. `career_future_consent_decide` - decyzja kandydata z linku (udzielenie
 --      albo przedłużenie / wycofanie), wpis w `crm_consent_log`, rotacja nonce.
---   H. `career_consent_notice_claim` / `career_consent_notice_release` -
---      kolejka wiadomości E1 (zamknięcie procesu), E2 (prośba o przedłużenie,
---      30 dni przed wygaśnięciem), E3 (przypomnienie, 7 dni przed) i EL
---      (informacja dla kandydatów sprzed zmiany formularza, punkt I).
---   I. KANDYDACI SPRZED ZMIANY FORMULARZA (decyzja administratora 2026-11-23:
+--   H. Kolejka wiadomości E1-E3/EL - migracja 20261123120050 (osobny plik:
+--      limit wdrożenia Lovable 46 KB na migrację).
+--   I. KANDYDACI SPRZED ZMIANY FORMULARZA - wykonanie w 20261123120050 (decyzja administratora 2026-11-23:
 --      „osoby, które już wysłały CV - domyślnie niech mają akceptację
 --      włączoną, taka była ich intencja"). `_career_legacy_future_consent_backfill`
 --      uznaje zgodę z dawnego formularza („Zgadzam się na przetwarzanie moich
@@ -62,8 +60,17 @@
 --      dostał informację EL z linkiem wycofania, a potem prośbę o przedłużenie
 --      E2/E3 (brak odpowiedzi = wygaśnięcie); wpis w rejestrze zgód opisuje
 --      UZNANIE wcześniejszej zgody, a nie nowe oświadczenie; bez osób
---      zatrudnionych, zgłoszeń zanonimizowanych i tych, które nie zawierały
---      dawnej zgody. Podstawa `future_consent_basis` = `legacy_form`.
+--      zatrudnionych, kandydatów, którzy sami wycofali zgłoszenie, zgłoszeń
+--      zanonimizowanych, zgłoszeń z CV już usuniętym dawną retencją i tych,
+--      które nie zawierały dawnej zgody. Podstawa `future_consent_basis` =
+--      `legacy_form`. EL wychodzi w limicie dziennym na najemcę.
+--   J. GRANICA Z CRM: kandydat bez innej relacji z fundacją
+--      (`_crm_lead_recruitment_only`) nie zasila ścieżek ani integracji
+--      zewnętrznych, a jego dane podlegają WYŁĄCZNIE retencji rekrutacyjnej -
+--      ogólna retencja CRM pomija kontakt z żywym zgłoszeniem (20261123120100).
+--   K. KOLUMNY SYSTEMOWE: personel zmienia wyłącznie pola procesu
+--      (GRANT UPDATE na kolumnach); zamknięcie, zgoda, nonce, znaczniki
+--      wiadomości i anonimizacja zmieniają się tylko w funkcjach tego pliku.
 --
 -- OKRES ZGODY = 12 MIESIĘCY to część TREŚCI zgody
 -- (`RECRUITMENT_FUTURE_MONTHS` w src/lib/careers/recruitmentConsent.ts), więc
@@ -79,7 +86,8 @@
 --
 -- IDEMPOTENTNA: ADD COLUMN IF NOT EXISTS, ograniczenia w DO ... EXCEPTION,
 -- CREATE OR REPLACE FUNCTION, DROP TRIGGER IF EXISTS przed CREATE, backfille
--- warunkowe (powtórka niczego nie zmienia), bezstanowe REVOKE/GRANT.
+-- zamknięcia wyłącznie przy pierwszym dodaniu kolumn (powtórka nie oznacza
+-- E1 nowszych zamknięć jako wysłanej), bezstanowe REVOKE/GRANT.
 -- DOWÓD: scripts/careers-harness/runtime_test.sql (sekcja 20+),
 -- supabase/tests/careers_future_consent_retention_test.sql.
 -- ============================================================================
@@ -122,18 +130,44 @@ ON CONFLICT (tenant_id) DO UPDATE
 -- ----------------------------------------------------------------------------
 -- B) Proces: zamknięcie, zgoda na przyszłe rekrutacje, wiadomości, anonimizacja
 -- ----------------------------------------------------------------------------
-ALTER TABLE public.career_applications
-  ADD COLUMN IF NOT EXISTS closed_at timestamptz,
-  ADD COLUMN IF NOT EXISTS future_consent_at timestamptz,
-  ADD COLUMN IF NOT EXISTS future_consent_until timestamptz,
-  ADD COLUMN IF NOT EXISTS future_consent_withdrawn_at timestamptz,
-  ADD COLUMN IF NOT EXISTS consent_nonce uuid NOT NULL DEFAULT gen_random_uuid(),
-  ADD COLUMN IF NOT EXISTS closure_notice_sent_at timestamptz,
-  ADD COLUMN IF NOT EXISTS future_notice_sent_at timestamptz,
-  ADD COLUMN IF NOT EXISTS future_reminder_sent_at timestamptz,
-  ADD COLUMN IF NOT EXISTS data_purged_at timestamptz,
-  ADD COLUMN IF NOT EXISTS future_consent_basis text,
-  ADD COLUMN IF NOT EXISTS legacy_notice_sent_at timestamptz;
+-- Backfille zamknięcia (niżej) wykonują się WYŁĄCZNIE przy pierwszym dodaniu
+-- kolumn: powtórka pliku (np. ponowne wysłanie po błędzie przejściowym) nie
+-- może oznaczyć jako wysłanej E1 zamknięć, które powstały po wdrożeniu.
+DO $$
+DECLARE
+  v_first boolean := NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'career_applications'
+       AND column_name = 'closed_at');
+BEGIN
+  ALTER TABLE public.career_applications
+    ADD COLUMN IF NOT EXISTS closed_at timestamptz,
+    ADD COLUMN IF NOT EXISTS future_consent_at timestamptz,
+    ADD COLUMN IF NOT EXISTS future_consent_until timestamptz,
+    ADD COLUMN IF NOT EXISTS future_consent_withdrawn_at timestamptz,
+    ADD COLUMN IF NOT EXISTS consent_nonce uuid NOT NULL DEFAULT gen_random_uuid(),
+    ADD COLUMN IF NOT EXISTS closure_notice_sent_at timestamptz,
+    ADD COLUMN IF NOT EXISTS pool_invite_sent_at timestamptz,
+    ADD COLUMN IF NOT EXISTS future_notice_sent_at timestamptz,
+    ADD COLUMN IF NOT EXISTS future_reminder_sent_at timestamptz,
+    ADD COLUMN IF NOT EXISTS data_purged_at timestamptz,
+    ADD COLUMN IF NOT EXISTS future_consent_basis text,
+    ADD COLUMN IF NOT EXISTS legacy_notice_sent_at timestamptz;
+
+  IF v_first THEN
+    -- Proces już zamknięty -> `closed_at` = ostatnia zmiana etapu (dokładnie
+    -- ta chwila, od której liczyła dotychczasowa retencja pliku).
+    UPDATE public.career_applications
+       SET closed_at = stage_changed_at
+     WHERE stage IN ('hired', 'rejected', 'withdrawn');
+    -- Procesy zamknięte PRZED tą migracją nie dostają wiadomości E1: kandydat
+    -- mógł usłyszeć decyzję inną drogą, a masowa wysyłka po wdrożeniu byłaby
+    -- zaskoczeniem. Znacznik = chwila zamknięcia (nie „wysłano teraz").
+    UPDATE public.career_applications
+       SET closure_notice_sent_at = closed_at
+     WHERE closed_at IS NOT NULL;
+  END IF;
+END $$;
 
 DO $$
 BEGIN
@@ -145,7 +179,9 @@ EXCEPTION WHEN duplicate_object THEN
 END $$;
 
 COMMENT ON COLUMN public.career_applications.future_consent_basis IS
-  'Skad zgoda na przyszle rekrutacje: form (pole formularza), link (decyzja z wiadomosci), legacy_form (uznanie zgody z formularza sprzed 2026-11-23, punkt I migracji 20261123120000).';
+  'Skad zgoda na przyszle rekrutacje: form (pole formularza), link (decyzja z wiadomosci), legacy_form (uznanie zgody z dawnego formularza rekrutacyjnego, punkt I migracji 20261123120000).';
+COMMENT ON COLUMN public.career_applications.pool_invite_sent_at IS
+  'Chwila jedynego zaproszenia do bazy kandydatow (E1). Ponowne otwarcie procesu go nie zeruje - kolejne zamkniecie wysyla E1 bez zaproszenia.';
 
 COMMENT ON COLUMN public.career_applications.closed_at IS
   'Chwila wejscia w etap zamkniety (hired / rejected / withdrawn); NULL przy procesie otwartym. Od niej biegnie okres przechowywania.';
@@ -156,29 +192,25 @@ COMMENT ON COLUMN public.career_applications.consent_nonce IS
 COMMENT ON COLUMN public.career_applications.data_purged_at IS
   'Chwila anonimizacji calego zgloszenia (_career_application_purge). Wiersz procesu zostaje jako statystyka bez danych osobowych.';
 
--- Backfill zamknięcia: proces już zamknięty -> `closed_at` = ostatnia zmiana
--- etapu (dokładnie ta chwila, od której liczyła dotychczasowa retencja pliku).
-UPDATE public.career_applications
-   SET closed_at = stage_changed_at
- WHERE closed_at IS NULL
-   AND stage IN ('hired', 'rejected', 'withdrawn');
-
--- Procesy zamknięte PRZED tą migracją nie dostają wiadomości E1: kandydat
--- mógł usłyszeć decyzję inną drogą, a masowa wysyłka po wdrożeniu byłaby
--- zaskoczeniem. Znacznik = chwila zamknięcia (nie „wysłano teraz").
-UPDATE public.career_applications
-   SET closure_notice_sent_at = closed_at
- WHERE closure_notice_sent_at IS NULL
-   AND closed_at IS NOT NULL;
-
 -- Zgłoszenia złożone przed tą migracją: punkt I na końcu pliku.
 
-CREATE INDEX IF NOT EXISTS career_applications_retention_idx
-  ON public.career_applications (tenant_id, closed_at)
+-- Indeksy pod faktyczne zapytania: skan retencji idzie globalnie po
+-- (closed_at, id) z LIMIT; kolejka wiadomości (arms renewal / reminder /
+-- legacy, `future_consent_until > now()`) i skan pliku CV czytają okno zgody.
+CREATE INDEX IF NOT EXISTS career_applications_closed_idx
+  ON public.career_applications (closed_at, id)
   WHERE data_purged_at IS NULL AND closed_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS career_applications_future_consent_idx
   ON public.career_applications (future_consent_until)
   WHERE data_purged_at IS NULL AND future_consent_until IS NOT NULL;
+
+-- K) Kolumny systemowe poza zasięgiem personelu. Panel (`savePipeline`,
+-- admin.careers.tsx) zmienia wyłącznie pola procesu; reszta to dowód zgody,
+-- znaczniki wiadomości i stan retencji - piszą je tylko funkcje tego pliku
+-- (SECURITY DEFINER) i wyzwalacz. Wzorzec: `profiles` (20260915092000).
+REVOKE UPDATE ON public.career_applications FROM authenticated;
+GRANT UPDATE (stage, stage_note, owner_id, rating, rejection_reason, next_step_at)
+  ON public.career_applications TO authenticated;
 
 -- ----------------------------------------------------------------------------
 -- C) Wyzwalacze procesu
@@ -254,8 +286,83 @@ BEGIN
 END $$;
 
 -- ----------------------------------------------------------------------------
+-- J) Granica z CRM: kto jest WYŁĄCZNIE kandydatem
+-- ----------------------------------------------------------------------------
+-- Relacja z fundacją niezależna od rekrutacji: wiadomość z innego formularza,
+-- aktywna subskrypcja, udział w wydarzeniu, zamówienie. Jedna definicja dla
+-- anonimizacji zgłoszenia (D), bramki ścieżek i integracji (20261123120100).
+-- Ciała plpgsql: tabele spoza modułu rozwiązują się dopiero przy wywołaniu,
+-- więc harness kariery tworzy funkcje bez nich (gałąź CRM ich nie woła).
+CREATE OR REPLACE FUNCTION public._crm_contact_has_other_relationship(
+  p_tenant uuid, p_email_norm text)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  RETURN EXISTS (
+      SELECT 1 FROM public.contact_messages cm
+       WHERE cm.tenant_id = p_tenant AND lower(cm.email) = p_email_norm
+         AND cm.form_id IS DISTINCT FROM 'careers')
+    OR EXISTS (
+      SELECT 1 FROM public.newsletter_subscribers s
+       WHERE s.tenant_id = p_tenant AND lower(s.email) = p_email_norm
+         AND s.status IN ('pending', 'subscribed', 'confirmed'))
+    OR EXISTS (
+      SELECT 1 FROM public.event_people p
+       WHERE p.tenant_id = p_tenant AND p.email_norm = p_email_norm)
+    OR EXISTS (
+      SELECT 1 FROM public.payment_orders o
+       WHERE o.tenant_id = p_tenant AND lower(o.receipt_email) = p_email_norm);
+END $$;
+
+-- Kontakt CRM istniejący WYŁĄCZNIE z powodu rekrutacji: bez konta, bez zgody
+-- marketingowej, z żywym zgłoszeniem z /zatrudniamy i bez innej relacji.
+-- Rozpoznanie po DANYCH, nie po stemplu `source_type`: stempel `careers` pada
+-- po założeniu kontaktu (zdarzenie `crm_lead.created.v1` już go nie widzi)
+-- i zostaje na zawsze (ranga 70), także po późniejszej rejestracji na
+-- wydarzenie albo założeniu konta.
+CREATE OR REPLACE FUNCTION public._crm_lead_recruitment_only(p_tenant uuid, p_lead uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_lead record;
+BEGIN
+  SELECT l.email_norm, l.user_id, l.marketing_consent, l.anonymized_at
+    INTO v_lead
+    FROM public.crm_leads l
+   WHERE l.tenant_id = p_tenant AND l.id = p_lead;
+  IF NOT FOUND OR v_lead.user_id IS NOT NULL OR v_lead.anonymized_at IS NOT NULL
+     OR COALESCE(v_lead.marketing_consent, false)
+     OR NULLIF(v_lead.email_norm, '') IS NULL THEN
+    RETURN false;
+  END IF;
+  RETURN EXISTS (
+      SELECT 1 FROM public.contact_messages cm
+       WHERE cm.tenant_id = p_tenant AND lower(cm.email) = v_lead.email_norm
+         AND cm.form_id = 'careers')
+    AND NOT public._crm_contact_has_other_relationship(p_tenant, v_lead.email_norm);
+END $$;
+
+REVOKE ALL ON FUNCTION public._crm_contact_has_other_relationship(uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public._crm_lead_recruitment_only(uuid, uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
 -- D) Anonimizacja całego zgłoszenia
 -- ----------------------------------------------------------------------------
+-- Warunek ponownie sprawdzany POD BLOKADĄ wiersza (EvalPlanQual przy FOR
+-- UPDATE): decyzja kandydata (`grant`) albo ponowne otwarcie procesu
+-- zatwierdzone między wyborem a anonimizacją wygrywa - anonimizacja jest
+-- nieodwracalna. Wołają ją skan retencji (E) i wycofanie zgody po upływie
+-- okresu (G); obie ścieżki spełniają ten sam warunek.
 CREATE OR REPLACE FUNCTION public._career_application_purge(p_application uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -264,17 +371,24 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   c_redacted constant text := '[redacted]';
+  c_skip constant text := 'skipped:data_retention';
   v_app record;
   v_msg record;
   v_email text;
   v_cv_path text;
   v_lead uuid;
+  v_kept_leads uuid[];
 BEGIN
   SELECT a.id, a.tenant_id, a.message_id
     INTO v_app
     FROM public.career_applications a
-   WHERE a.id = p_application AND a.data_purged_at IS NULL
-   FOR UPDATE;
+    LEFT JOIN public.career_settings s ON s.tenant_id = a.tenant_id
+   WHERE a.id = p_application
+     AND a.data_purged_at IS NULL
+     AND a.closed_at IS NOT NULL
+     AND a.closed_at + make_interval(days => COALESCE(s.cv_retention_days, 365)) <= now()
+     AND (a.future_consent_until IS NULL OR a.future_consent_until <= now())
+   FOR UPDATE OF a;
   IF NOT FOUND THEN
     RETURN false;
   END IF;
@@ -339,10 +453,10 @@ BEGIN
   -- nie ma reguły anonimizacji CRM ani tabel, z których czyta warunek.
   IF v_email IS NOT NULL AND v_email <> ''
      AND to_regprocedure('public._data_retention_anonymize_lead(uuid,uuid)') IS NOT NULL THEN
-    -- Kontakt istniejący WYŁĄCZNIE z powodu rekrutacji: bez konta, bez zgody
-    -- marketingowej, bez innej niezanonimizowanej wiadomości, subskrypcji,
-    -- udziału w wydarzeniu i zamówienia. Taki kontakt anonimizuje ta sama
-    -- reguła co retencja CRM (20261020161100) - z wpisem wygaśnięcia zgód.
+    -- Kontakt istniejący WYŁĄCZNIE z powodu rekrutacji (J), którego żadna
+    -- wiadomość nie przetrwała (inne żywe zgłoszenie tej osoby go trzyma),
+    -- anonimizuje ta sama reguła co retencja CRM (20261020161100) - z wpisem
+    -- wygaśnięcia zgód.
     SELECT l.id INTO v_lead
       FROM public.crm_leads l
      WHERE l.tenant_id = v_app.tenant_id
@@ -356,23 +470,50 @@ BEGIN
           WHERE cm.tenant_id = l.tenant_id
             AND lower(cm.email) = l.email_norm
        )
-       AND NOT EXISTS (
-         SELECT 1 FROM public.newsletter_subscribers s
-          WHERE s.tenant_id = l.tenant_id AND lower(s.email) = l.email_norm
-            AND s.status IN ('pending', 'subscribed', 'confirmed')
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM public.event_people p
-          WHERE p.tenant_id = l.tenant_id AND p.email_norm = l.email_norm
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM public.payment_orders o
-          WHERE o.tenant_id = l.tenant_id AND lower(o.receipt_email) = l.email_norm
-       )
+       AND NOT public._crm_contact_has_other_relationship(l.tenant_id, l.email_norm)
      LIMIT 1;
     IF v_lead IS NOT NULL THEN
       PERFORM public._data_retention_anonymize_lead(v_app.tenant_id, v_lead);
     END IF;
+  END IF;
+
+  -- Rejestr zgód: kontakt, który przetrwał (inna relacja), dostaje wpis
+  -- wygaśnięcia zgód rekrutacyjnych - inaczej łańcuch kończyłby się na
+  -- `given = true` i rejestr pokazywałby osobę w bazie kandydatów bez końca,
+  -- a okres dowodowy (przedawnienie po wygaśnięciu) nigdy by nie ruszył.
+  -- Po anonimizacji kontaktu łańcuch kończy już wpis `given = false`.
+  -- Inne żywe zgłoszenie tej osoby trzyma własną zgodę - wtedy bez wpisu.
+  IF v_email IS NOT NULL AND v_email <> ''
+     AND to_regclass('public.crm_consent_log') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM public.career_applications a2
+         JOIN public.contact_messages cm ON cm.id = a2.message_id AND cm.tenant_id = a2.tenant_id
+        WHERE a2.tenant_id = v_app.tenant_id AND a2.id <> v_app.id
+          AND a2.data_purged_at IS NULL AND lower(cm.email) = v_email
+     ) THEN
+    INSERT INTO public.crm_consent_log (
+      tenant_id, email, source_type, form_id, form_name, consent_key, consent_text, given
+    )
+    SELECT v_app.tenant_id, c.email, 'other', 'careers', 'careers-retention', c.consent_key,
+           'Wygaśnięcie zgody: zgłoszenie rekrutacyjne zanonimizowane (retencja danych)', false
+      FROM (SELECT DISTINCT ON (cl.consent_key) cl.email, cl.consent_key, cl.given
+              FROM public.crm_consent_log cl
+             WHERE cl.tenant_id = v_app.tenant_id AND lower(cl.email) = v_email
+               AND cl.consent_key IN ('recruitment_future', 'recruitment_extra_data')
+             ORDER BY cl.consent_key, cl.created_at DESC, cl.id DESC) c
+     WHERE c.given;
+  END IF;
+
+  -- Dziennik wysyłek: wiadomości rekrutacyjne (E0-E5, EL) zdradzają, że osoba
+  -- kandydowała i z jakim skutkiem - zanonimizowane niezależnie od losu
+  -- kontaktu CRM (anonimizacja kontaktu czyści cały dziennik adresu).
+  IF v_email IS NOT NULL AND v_email <> ''
+     AND to_regclass('public.email_send_log') IS NOT NULL THEN
+    UPDATE public.email_send_log s
+       SET recipient_email = c_redacted, provider_message_id = NULL, metadata = NULL
+     WHERE s.tenant_id = v_app.tenant_id
+       AND lower(s.recipient_email) = v_email
+       AND s.template_name LIKE 'career\_%';
   END IF;
 
   -- Kontakt, który zostaje (inna relacja z fundacją), traci odwołania do CV -
@@ -384,11 +525,35 @@ BEGIN
        AND cm.form_id = 'careers'
        AND lower(cm.email) = v_email
   ) THEN
-    UPDATE public.crm_leads l
-       SET aliases = l.aliases #- '{custom,cv_path}' #- '{custom,cv_file_name}' #- '{custom,cv_url}'
-     WHERE l.tenant_id = v_app.tenant_id
-       AND l.email_norm = v_email
-       AND l.aliases -> 'custom' ?| ARRAY['cv_path', 'cv_file_name', 'cv_url'];
+    WITH stripped AS (
+      UPDATE public.crm_leads l
+         SET aliases = l.aliases #- '{custom,cv_path}' #- '{custom,cv_file_name}' #- '{custom,cv_url}'
+       WHERE l.tenant_id = v_app.tenant_id
+         AND l.email_norm = v_email
+         AND l.aliases -> 'custom' ?| ARRAY['cv_path', 'cv_file_name', 'cv_url']
+      RETURNING l.id
+    )
+    SELECT array_agg(id) INTO v_kept_leads FROM stripped;
+
+    -- Emiter kontaktu zgłasza tę zmianę jako `crm_lead.updated.v1`; usunięcie
+    -- danych nie jest zmianą kontaktu - ścieżka go nie zapisuje, integracja
+    -- nie wysyła dalej (wzorzec `_data_retention_anonymize_lead`).
+    IF v_kept_leads IS NOT NULL THEN
+      IF to_regclass('public.journey_event_inbox') IS NOT NULL THEN
+        UPDATE public.journey_event_inbox i
+           SET processed_at = now(), error = c_skip
+         WHERE i.processed_at IS NULL AND i.aggregate_type = 'crm_lead'
+           AND i.aggregate_id = ANY (v_kept_leads::text[]) AND i.occurred_at = now();
+      END IF;
+      IF to_regclass('public.integration_deliveries') IS NOT NULL THEN
+        UPDATE public.integration_deliveries d
+           SET status = 'dead', last_error = c_skip
+          FROM public.domain_events e
+         WHERE d.event_id = e.id AND d.status IN ('queued', 'failed')
+           AND e.aggregate_type = 'crm_lead'
+           AND e.aggregate_id = ANY (v_kept_leads::text[]) AND e.created_at = now();
+      END IF;
+    END IF;
   END IF;
 
   RETURN true;
@@ -420,29 +585,42 @@ BEGIN
     RAISE EXCEPTION 'forbidden';
   END IF;
 
+  -- Warunek bezpiecznego startu stoi W ZAPYTANIU, nie w pętli: wiersze
+  -- najemcy w podglądzie nie zajmują wspólnego limitu partii, więc jeden
+  -- najemca nie wstrzymuje usuwania danych u pozostałych.
   FOR r IN
-    SELECT a.id,
-           COALESCE(s.application_purge_enforce_after, '-infinity'::timestamptz) <= now() AS enforce
+    SELECT a.id
       FROM public.career_applications a
       LEFT JOIN public.career_settings s ON s.tenant_id = a.tenant_id
      WHERE a.data_purged_at IS NULL
        AND a.closed_at IS NOT NULL
        AND a.closed_at < now() - make_interval(days => COALESCE(s.cv_retention_days, 365))
        AND (a.future_consent_until IS NULL OR a.future_consent_until <= now())
+       AND COALESCE(s.application_purge_enforce_after, '-infinity'::timestamptz) <= now()
      ORDER BY a.closed_at, a.id
      LIMIT v_limit
   LOOP
     v_due := v_due + 1;
-    IF NOT r.enforce THEN
-      v_preview := v_preview + 1;
-      CONTINUE;
-    END IF;
     IF public._career_application_purge(r.id) THEN
       v_purged := v_purged + 1;
     END IF;
   END LOOP;
 
-  RETURN jsonb_build_object('due', v_due, 'preview', v_preview, 'purged', v_purged);
+  -- Podgląd: licznik ograniczony limitem partii (panel i job pokazują skalę).
+  SELECT count(*) INTO v_preview
+    FROM (
+      SELECT 1
+        FROM public.career_applications a
+        JOIN public.career_settings s ON s.tenant_id = a.tenant_id
+       WHERE a.data_purged_at IS NULL
+         AND a.closed_at IS NOT NULL
+         AND a.closed_at < now() - make_interval(days => COALESCE(s.cv_retention_days, 365))
+         AND (a.future_consent_until IS NULL OR a.future_consent_until <= now())
+         AND s.application_purge_enforce_after > now()
+       LIMIT v_limit
+    ) p;
+
+  RETURN jsonb_build_object('due', v_due + v_preview, 'preview', v_preview, 'purged', v_purged);
 END $$;
 
 REVOKE ALL ON FUNCTION public.career_application_retention_scan(integer)
@@ -559,7 +737,8 @@ GRANT EXECUTE ON FUNCTION public.career_cv_gc_scan(integer) TO service_role;
 --                           okres po zamknięciu procesu już minął - anonimizacja
 --                           od razu.
 -- Treść i wersja zgody przychodzą z serwera (kanoniczne, `recruitmentConsent.ts`),
--- nigdy z przeglądarki.
+-- nigdy z przeglądarki; `p_lang` = język, w którym kandydat zobaczył treść
+-- (pl | en) - wpis w rejestrze zgód zapisuje treść i jej język razem.
 -- Wynik: {result, ...}; result ∈ granted | extended | withdrawn | not_active |
 -- stale | gone | invalid. Przy sukcesie także dane do wiadomości E4/E5
 -- (adres, imię, język, rola, nowy nonce, daty) - wyłącznie dla serwera.
@@ -568,7 +747,8 @@ CREATE OR REPLACE FUNCTION public.career_future_consent_decide(
   p_nonce uuid,
   p_decision text,
   p_consent_text text,
-  p_consent_version text
+  p_consent_version text,
+  p_lang text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -585,6 +765,7 @@ DECLARE
   v_retention_until timestamptz;
   v_purged boolean := false;
   v_result text;
+  v_lang text;
 BEGIN
   IF auth.uid() IS NOT NULL THEN
     RAISE EXCEPTION 'forbidden';
@@ -617,6 +798,7 @@ BEGIN
   IF NOT FOUND OR v_msg.email IS NULL OR v_msg.email = '[redacted]' THEN
     RETURN jsonb_build_object('result', 'gone');
   END IF;
+  v_lang := CASE WHEN p_lang IN ('pl', 'en') THEN p_lang ELSE COALESCE(v_msg.lang, 'pl') END;
 
   SELECT s.cv_retention_days INTO v_settings
     FROM public.career_settings s WHERE s.tenant_id = v_app.tenant_id;
@@ -663,10 +845,11 @@ BEGIN
     'careers', 'careers-consent-link',
     'recruitment_future',
     CASE WHEN p_decision = 'grant' THEN btrim(p_consent_text)
+         WHEN v_lang = 'en' THEN 'Withdrawal of consent to the processing of data for future recruitment (link in a message).'
          ELSE 'Wycofanie zgody na przetwarzanie danych w celu przyszłych rekrutacji (link z wiadomości).' END,
     NULLIF(btrim(COALESCE(p_consent_version, '')), ''),
     p_decision = 'grant',
-    COALESCE(v_msg.lang, 'pl')
+    v_lang
   );
 
   -- Wycofanie po upływie okresu przechowywania zamkniętego procesu: nic już
@@ -681,7 +864,7 @@ BEGIN
     'tenant_id', v_app.tenant_id,
     'email', v_msg.email,
     'first_name', COALESCE(v_msg.first_name, ''),
-    'lang', COALESCE(v_msg.lang, 'pl'),
+    'lang', v_lang,
     'role_label', COALESCE(v_msg.custom ->> 'role_label', ''),
     'nonce', v_new_nonce,
     'until', v_until,
@@ -691,240 +874,7 @@ BEGIN
   );
 END $$;
 
-REVOKE ALL ON FUNCTION public.career_future_consent_decide(uuid, uuid, text, text, text)
+REVOKE ALL ON FUNCTION public.career_future_consent_decide(uuid, uuid, text, text, text, text)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.career_future_consent_decide(uuid, uuid, text, text, text)
+GRANT EXECUTE ON FUNCTION public.career_future_consent_decide(uuid, uuid, text, text, text, text)
   TO service_role;
-
--- ----------------------------------------------------------------------------
--- H) Kolejka wiadomości E1 / E2 / E3
--- ----------------------------------------------------------------------------
--- Claim oznacza wiadomość jako wysłaną W CHWILI WYDANIA (at-most-once na
--- poziomie bazy); nieudana wysyłka oddaje pozycję przez
--- `career_consent_notice_release`. Klucz idempotencji poczty
--- (`career_consent:<rodzaj>:<zgłoszenie>:<znacznik>`) chroni przed duplikatem,
--- gdyby zapis zwolnienia padł po zakolejkowaniu.
---   closure  - E1: etap odrzucony / wycofane od >= 24 h (czas na cofnięcie
---              pomyłki w panelu), najwyżej 30 dni temu, wiadomość włączona;
---   renewal  - E2: zgoda wygasa w ciągu 30 dni;
---   reminder - E3: zgoda wygasa w ciągu 7 dni, E2 wysłana co najmniej 3 dni
---              temu, brak decyzji (decyzja zeruje oba znaczniki).
-CREATE OR REPLACE FUNCTION public.career_consent_notice_claim(_limit integer DEFAULT 50)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  v_limit integer := GREATEST(1, LEAST(COALESCE(_limit, 50), 200));
-  v_out jsonb := '[]'::jsonb;
-  r record;
-BEGIN
-  IF auth.uid() IS NOT NULL THEN
-    RAISE EXCEPTION 'forbidden';
-  END IF;
-
-  FOR r IN
-    WITH base AS (
-      SELECT a.id, a.tenant_id, a.stage, a.closed_at, a.consent_nonce,
-             a.future_consent_until, a.future_notice_sent_at, a.future_reminder_sent_at,
-             a.closure_notice_sent_at, a.future_consent_basis, a.legacy_notice_sent_at,
-             COALESCE(s.cv_retention_days, 365) AS retention_days,
-             COALESCE(s.closure_notice_enabled, true) AS closure_enabled,
-             m.email, m.first_name, m.lang, m.custom ->> 'role_label' AS role_label
-        FROM public.career_applications a
-        JOIN public.contact_messages m
-          ON m.id = a.message_id AND m.tenant_id = a.tenant_id
-        LEFT JOIN public.career_settings s ON s.tenant_id = a.tenant_id
-       WHERE a.data_purged_at IS NULL
-         AND m.email IS NOT NULL AND m.email <> '[redacted]'
-    ), picked AS (
-      SELECT b.*, 'closure'::text AS kind
-        FROM base b
-       WHERE b.closure_enabled
-         AND b.stage IN ('rejected', 'withdrawn')
-         AND b.closure_notice_sent_at IS NULL
-         AND b.closed_at <= now() - interval '24 hours'
-         AND b.closed_at > now() - interval '30 days'
-      UNION ALL
-      SELECT b.*, 'renewal'::text
-        FROM base b
-       WHERE b.future_consent_until > now()
-         AND b.future_consent_until <= now() + interval '30 days'
-         AND b.future_notice_sent_at IS NULL
-         -- Kandydat sprzed zmiany formularza najpierw dostaje informację EL.
-         AND (b.future_consent_basis IS DISTINCT FROM 'legacy_form'
-              OR b.legacy_notice_sent_at <= now() - interval '3 days')
-      UNION ALL
-      SELECT b.*, 'legacy'::text
-        FROM base b
-       WHERE b.future_consent_basis = 'legacy_form'
-         AND b.legacy_notice_sent_at IS NULL
-         AND b.future_consent_until > now()
-      UNION ALL
-      SELECT b.*, 'reminder'::text
-        FROM base b
-       WHERE b.future_consent_until > now()
-         AND b.future_consent_until <= now() + interval '7 days'
-         AND b.future_notice_sent_at IS NOT NULL
-         AND b.future_notice_sent_at <= now() - interval '3 days'
-         AND b.future_reminder_sent_at IS NULL
-    )
-    SELECT p.* FROM picked p
-     ORDER BY p.kind, p.id
-     LIMIT v_limit
-  LOOP
-    IF r.kind = 'closure' THEN
-      UPDATE public.career_applications SET closure_notice_sent_at = now()
-       WHERE id = r.id AND closure_notice_sent_at IS NULL;
-    ELSIF r.kind = 'renewal' THEN
-      UPDATE public.career_applications SET future_notice_sent_at = now()
-       WHERE id = r.id AND future_notice_sent_at IS NULL;
-    ELSIF r.kind = 'legacy' THEN
-      UPDATE public.career_applications SET legacy_notice_sent_at = now()
-       WHERE id = r.id AND legacy_notice_sent_at IS NULL;
-    ELSE
-      UPDATE public.career_applications SET future_reminder_sent_at = now()
-       WHERE id = r.id AND future_reminder_sent_at IS NULL;
-    END IF;
-    IF NOT FOUND THEN
-      CONTINUE;
-    END IF;
-    v_out := v_out || jsonb_build_array(jsonb_build_object(
-      'application_id', r.id,
-      'tenant_id', r.tenant_id,
-      'kind', r.kind,
-      'stage', r.stage,
-      'email', r.email,
-      'first_name', COALESCE(r.first_name, ''),
-      'lang', COALESCE(r.lang, 'pl'),
-      'role_label', COALESCE(r.role_label, ''),
-      'nonce', r.consent_nonce,
-      'future_consent_until', r.future_consent_until,
-      'future_consent_basis', r.future_consent_basis,
-      'retention_until', r.closed_at + make_interval(days => r.retention_days)
-    ));
-  END LOOP;
-
-  RETURN v_out;
-END $$;
-
-CREATE OR REPLACE FUNCTION public.career_consent_notice_release(_application uuid, _kind text)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-BEGIN
-  IF auth.uid() IS NOT NULL THEN
-    RAISE EXCEPTION 'forbidden';
-  END IF;
-  IF _kind = 'closure' THEN
-    UPDATE public.career_applications SET closure_notice_sent_at = NULL WHERE id = _application;
-  ELSIF _kind = 'renewal' THEN
-    UPDATE public.career_applications SET future_notice_sent_at = NULL WHERE id = _application;
-  ELSIF _kind = 'reminder' THEN
-    UPDATE public.career_applications SET future_reminder_sent_at = NULL WHERE id = _application;
-  ELSIF _kind = 'legacy' THEN
-    UPDATE public.career_applications SET legacy_notice_sent_at = NULL WHERE id = _application;
-  ELSE
-    RETURN false;
-  END IF;
-  RETURN FOUND;
-END $$;
-
-REVOKE ALL ON FUNCTION public.career_consent_notice_claim(integer) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.career_consent_notice_release(uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.career_consent_notice_claim(integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.career_consent_notice_release(uuid, text) TO service_role;
-
-COMMENT ON FUNCTION public.career_consent_notice_claim(integer) IS
-  'Kolejka wiadomosci do kandydatow: E1 (zamkniecie procesu), E2 (prosba o przedluzenie zgody 30 dni przed wygasnieciem), E3 (przypomnienie 7 dni przed), EL (informacja o uznaniu zgody z formularza sprzed 2026-11-23). Oznacza wyslanie przy wydaniu; nieudana wysylka -> career_consent_notice_release. Tylko service_role (job career-cv-retention).';
-
--- ----------------------------------------------------------------------------
--- I) Kandydaci sprzed zmiany formularza - uznanie zgody (opis w nagłówku)
--- ----------------------------------------------------------------------------
--- Dawny formularz: `consent = true` (pole obowiązkowe) i - od wprowadzenia
--- rejestru zgód w formularzu - wpis `recruitment` w `consents`. Nowy formularz
--- wysyła `consent = false` i nigdy klucza `recruitment`, więc funkcja nie
--- obejmie zgłoszenia złożonego po zmianie, nawet przy ponownym wywołaniu.
--- Idempotentna: zgłoszenie z jakąkolwiek zgodą (także wycofaną) nie jest
--- ruszane, a wpis w rejestrze powstaje raz na zgłoszenie.
-CREATE OR REPLACE FUNCTION public._career_legacy_future_consent_backfill()
-RETURNS integer
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  v_count integer := 0;
-BEGIN
-  WITH legacy AS (
-    SELECT a.id, m.created_at
-      FROM public.career_applications a
-      JOIN public.contact_messages m
-        ON m.id = a.message_id AND m.tenant_id = a.tenant_id
-     WHERE a.future_consent_at IS NULL
-       AND a.future_consent_withdrawn_at IS NULL
-       AND a.data_purged_at IS NULL
-       AND a.stage <> 'hired'
-       AND m.email IS NOT NULL AND m.email <> '[redacted]'
-       AND (
-         m.consent IS TRUE
-         OR EXISTS (
-           SELECT 1 FROM jsonb_array_elements(
-             CASE WHEN jsonb_typeof(m.consents) = 'array' THEN m.consents ELSE '[]'::jsonb END
-           ) c
-            WHERE c ->> 'key' = 'recruitment'
-              AND COALESCE((c ->> 'given')::boolean, true)
-         )
-       )
-  )
-  UPDATE public.career_applications a
-     SET future_consent_at = l.created_at,
-         future_consent_until = GREATEST(
-           l.created_at + make_interval(months => 12),
-           now() + interval '45 days'
-         ),
-         future_consent_basis = 'legacy_form'
-    FROM legacy l
-   WHERE a.id = l.id;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-
-  -- Rejestr zgód (pełny schemat; harness kariery go nie ma). Wpis opisuje
-  -- UZNANIE zgody z dawnego formularza - nie udaje nowego oświadczenia.
-  IF to_regclass('public.crm_consent_log') IS NOT NULL THEN
-    INSERT INTO public.crm_consent_log (
-      tenant_id, email, source_type, source_id, form_id, form_name,
-      consent_key, consent_text, consent_version, given, lang
-    )
-    SELECT a.tenant_id, m.email, 'contact_form'::public.crm_source_type, m.id,
-           'careers', 'careers-legacy-consent',
-           'recruitment_future',
-           'Uznanie zgody z formularza rekrutacyjnego sprzed 2026-11-23 („Zgadzam się na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies.”) za obejmującą przyszłe rekrutacje do '
-             || to_char(a.future_consent_until AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM-DD')
-             || '. Kandydat otrzymuje informację e-mailem z możliwością wycofania zgody jednym kliknięciem, a przed wygaśnięciem - prośbę o przedłużenie.',
-           'recruitment-legacy-2026-11',
-           true,
-           COALESCE(m.lang, 'pl')
-      FROM public.career_applications a
-      JOIN public.contact_messages m ON m.id = a.message_id AND m.tenant_id = a.tenant_id
-     WHERE a.future_consent_basis = 'legacy_form'
-       AND NOT EXISTS (
-         SELECT 1 FROM public.crm_consent_log cl
-          WHERE cl.tenant_id = a.tenant_id
-            AND cl.source_id = m.id
-            AND cl.consent_key = 'recruitment_future'
-       );
-  END IF;
-
-  RETURN v_count;
-END $$;
-
-REVOKE ALL ON FUNCTION public._career_legacy_future_consent_backfill()
-  FROM PUBLIC, anon, authenticated, service_role;
-
-COMMENT ON FUNCTION public._career_legacy_future_consent_backfill() IS
-  'Uznanie zgody z formularza rekrutacyjnego sprzed 2026-11-23 za obejmujaca przyszle rekrutacje (decyzja administratora 2026-11-23): 12 miesiecy od zgloszenia, nie krocej niz 45 dni od wdrozenia, z wpisem w rejestrze zgod i wiadomoscia EL. Wolana raz przez te migracje.';
-
-SELECT public._career_legacy_future_consent_backfill();

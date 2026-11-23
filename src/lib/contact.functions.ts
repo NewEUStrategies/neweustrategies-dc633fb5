@@ -27,7 +27,6 @@ import {
   isCareerCvPathOfTenant,
   normalizeCvUrl,
 } from "@/lib/careers/recruitmentShared";
-import { canonicalizeRecruitmentConsents } from "@/lib/careers/recruitmentConsent";
 
 // SECURITY: `recipient` is intentionally NOT part of the public input.
 // The admin notification address must come from the trusted server-side
@@ -385,14 +384,18 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     // z treścią KANONICZNĄ wersji - tekst z przeglądarki nie trafia do dowodu.
     // Newsletter i marketing z tego formularza odpadają: dane kandydata nie
     // mogą zasilić komunikacji marketingowej (art. 5 ust. 1 lit. b RODO).
+    // Rejestr treści zgód rekrutacyjnych ładowany wyłącznie dla formularza
+    // kariery: ten moduł importują publiczne formularze, a pełne treści PL/EN
+    // nie mają jechać w ich chunkach (granica budżetu PUBLIC).
+    const recruitment = isCareersForm ? await import("@/lib/careers/recruitmentConsent") : null;
     const normalizedConsents: Array<{
       key: string;
       text: string;
       version?: string;
       given?: boolean;
       lang?: string;
-    }> = isCareersForm
-      ? canonicalizeRecruitmentConsents(data.consents ?? [], data.lang)
+    }> = recruitment
+      ? recruitment.canonicalizeRecruitmentConsents(data.consents ?? [], data.lang)
       : sanitizeConsentEntries(data.consents ?? []);
     const newsletterOptIn = isCareersForm ? false : (data.newsletterOptIn ?? false);
     const isDeclaration = (entry: { key: string }) =>
@@ -501,66 +504,67 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     // (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md, D.6 i L9). E0 wychodzi także
     // przy wyłączonej autoodpowiedzi formularza kontaktowego - to wiadomość
     // organizacyjna o przetwarzaniu danych, nie grzecznościowa.
-    const careerMail = isCareersForm
+    const careerMail = recruitment
       ? await (async () => {
-          const { buildApplicationReceivedEmail, buildApplicationAdminNotice } =
-            await import("@/lib/careers/recruitmentEmails");
-          const { recruitmentNoticeHref, RECRUITMENT_FUTURE_KEY, RECRUITMENT_EXTRA_KEY } =
-            await import("@/lib/careers/recruitmentConsent");
-          const origin = originFromRequest();
+          const [
+            { buildApplicationReceivedEmail, buildApplicationAdminNotice },
+            { publicFacingOrigin },
+          ] = await Promise.all([
+            import("@/lib/careers/recruitmentEmails"),
+            import("@/lib/http/host"),
+          ]);
+          // Ten sam kanoniczny adres co E1-E5: host podglądu albo hostingu
+          // (`*.lovable.app`) nigdy nie trafia do linków w poczcie.
+          let origin = "";
+          try {
+            origin = publicFacingOrigin(new URL(getRequest().url).host);
+          } catch {
+            origin = publicFacingOrigin(null);
+          }
           const roleLabel = (customFields.role_label ?? "").trim() || (data.subject ?? "").trim();
-          const futureConsent = normalizedConsents.some((c) => c.key === RECRUITMENT_FUTURE_KEY);
-          // Link wycofania jednym kliknięciem (art. 7 ust. 3 RODO: wycofanie tak
-          // łatwe jak udzielenie). Proces zakłada wyzwalacz przy INSERT, więc
-          // nonce i termin zgody już są. Każda awaria (brak sekretu, odczyt)
-          // = wiadomość z adresem e-mail zamiast linku, nigdy brak potwierdzenia.
+          const futureConsent = normalizedConsents.some(
+            (c) => c.key === recruitment.RECRUITMENT_FUTURE_KEY,
+          );
+          // Proces zakłada wyzwalacz przy INSERT, więc nonce i termin zgody już
+          // są; okres przechowywania to ustawienie najemcy (to samo, które
+          // wykonuje retencja i podaje E1). Każda awaria odczytu = wiadomość
+          // z wartościami domyślnymi i adresem e-mail zamiast linku - nigdy
+          // brak potwierdzenia.
+          const [appRead, settingsRead] = await Promise.all([
+            supabaseAdmin
+              .from("career_applications")
+              .select("id, consent_nonce, future_consent_until")
+              .eq("message_id", inserted.id)
+              .eq("tenant_id", inserted.tenant_id)
+              .maybeSingle(),
+            supabaseAdmin
+              .from("career_settings")
+              .select("cv_retention_days")
+              .eq("tenant_id", inserted.tenant_id)
+              .maybeSingle(),
+          ]);
+          const app = appRead.error ? null : appRead.data;
+          const futureConsentUntil = app?.future_consent_until
+            ? new Date(app.future_consent_until)
+            : null;
+          // Link wycofania (art. 7 ust. 3 RODO: wycofanie tak łatwe jak udzielenie).
           let withdrawUrl: string | null = null;
-          if (futureConsent) {
+          if (futureConsent && app?.id && app.consent_nonce && futureConsentUntil) {
             try {
-              // Kolumny zgody (20261123120000) nie są jeszcze w wygenerowanych
-              // typach - wąski kształt zapytania zamiast parsera typów supabase-js.
-              const loose = supabaseAdmin as unknown as {
-                from: (table: "career_applications") => {
-                  select: (columns: string) => {
-                    eq: (
-                      column: string,
-                      value: string,
-                    ) => {
-                      eq: (
-                        column: string,
-                        value: string,
-                      ) => { maybeSingle: () => PromiseLike<{ data: unknown }> };
-                    };
-                  };
-                };
-              };
-              const { data: app } = await loose
-                .from("career_applications")
-                .select("id, consent_nonce, future_consent_until")
-                .eq("message_id", inserted.id)
-                .eq("tenant_id", inserted.tenant_id)
-                .maybeSingle();
-              const row = app as {
-                id?: string;
-                consent_nonce?: string;
-                future_consent_until?: string | null;
-              } | null;
-              if (row?.id && row.consent_nonce && row.future_consent_until) {
-                const [{ signCareerConsentToken }, { careerConsentUrl }] = await Promise.all([
-                  import("@/lib/careers/futureConsentToken.server"),
-                  import("@/lib/careers/futureConsentLink"),
-                ]);
-                withdrawUrl = careerConsentUrl(
-                  origin,
-                  signCareerConsentToken({
-                    applicationId: row.id,
-                    nonce: row.consent_nonce,
-                    expiresAt: new Date(row.future_consent_until),
-                  }),
-                  data.lang,
-                  "withdraw",
-                );
-              }
+              const [{ signCareerConsentToken }, { careerConsentUrl }] = await Promise.all([
+                import("@/lib/careers/futureConsentToken.server"),
+                import("@/lib/careers/futureConsentLink"),
+              ]);
+              withdrawUrl = careerConsentUrl(
+                origin,
+                signCareerConsentToken({
+                  applicationId: app.id,
+                  nonce: app.consent_nonce,
+                  expiresAt: futureConsentUntil,
+                }),
+                data.lang,
+                "withdraw",
+              );
             } catch (err) {
               console.error(
                 "[contact] career withdraw link skipped",
@@ -568,6 +572,9 @@ export const submitContactMessage = createServerFn({ method: "POST" })
               );
             }
           }
+          const retentionDays = settingsRead.error
+            ? undefined
+            : (settingsRead.data?.cv_retention_days ?? undefined);
           return {
             reply: buildApplicationReceivedEmail({
               withdrawUrl,
@@ -575,9 +582,13 @@ export const submitContactMessage = createServerFn({ method: "POST" })
               firstName: data.firstName ?? "",
               roleLabel,
               futureConsent,
-              extraDataConsent: normalizedConsents.some((c) => c.key === RECRUITMENT_EXTRA_KEY),
+              extraDataConsent: normalizedConsents.some(
+                (c) => c.key === recruitment.RECRUITMENT_EXTRA_KEY,
+              ),
               receivedAt: new Date(receivedAt),
-              noticeUrl: `${origin}${recruitmentNoticeHref(data.lang)}`,
+              futureConsentUntil,
+              retentionDays,
+              noticeUrl: `${origin}${recruitment.recruitmentNoticeHref(data.lang)}`,
             }),
             notice: buildApplicationAdminNotice({
               roleLabel,

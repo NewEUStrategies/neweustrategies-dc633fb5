@@ -174,6 +174,32 @@ export function futureConsentStatus(
   return new Date(pipeline.futureConsentUntil).getTime() > now.getTime() ? "active" : "expired";
 }
 
+/**
+ * Kandydat w bazie do przyszłych rekrutacji: ważna zgoda i dane nieusunięte.
+ * Tylko takie CV wolno wykorzystać w nowym naborze (D.4 § 8 procedury).
+ */
+export function isInCandidatePool(
+  pipeline: Pick<
+    RecruitmentPipeline,
+    "futureConsentUntil" | "futureConsentWithdrawnAt" | "dataPurgedAt"
+  >,
+  now: Date = new Date(),
+): boolean {
+  return !pipeline.dataPurgedAt && futureConsentStatus(pipeline, now) === "active";
+}
+
+/** Czy wpisy zgód formularza (`contact_messages.consents`) zawierają udzieloną zgodę `key`. */
+export function hasRecruitmentConsent(consents: unknown, key: string): boolean {
+  if (!Array.isArray(consents)) return false;
+  return consents.some(
+    (entry) =>
+      typeof entry === "object" &&
+      entry !== null &&
+      (entry as { key?: unknown }).key === key &&
+      (entry as { given?: unknown }).given !== false,
+  );
+}
+
 /** Domyślny przegląd otwartego procesu (`career_settings.open_review_days`). */
 export const CAREER_OPEN_REVIEW_DAYS_DEFAULT = 90;
 

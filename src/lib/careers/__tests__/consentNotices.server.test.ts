@@ -17,15 +17,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       if (h.rpcError[fn]) return { data: null, error: h.rpcError[fn] };
       return { data: h.rpcData[fn] ?? null, error: null };
     },
-    from() {
-      return {
-        select() {
-          return {
-            in: async () => ({ data: [{ id: "t1", domain: "kariera.example.org" }], error: null }),
-          };
-        },
-      };
-    },
   },
 }));
 vi.mock("@/lib/email/transactional.server", () => ({
@@ -51,14 +42,17 @@ function claim(over: Partial<Record<string, unknown>> = {}): Record<string, unkn
   return {
     application_id: APP,
     tenant_id: "t1",
+    site_domain: "kariera.example.org",
     kind: "closure",
     stage: "rejected",
+    invite: true,
     email: "kandydat@example.org",
     first_name: "Ola",
     lang: "pl",
     role_label: "Analityk",
     nonce: NONCE,
     future_consent_until: null,
+    closed_at: "2026-11-21T10:00:00Z",
     retention_until: "2027-11-21T10:00:00Z",
     ...over,
   };
@@ -103,6 +97,25 @@ describe("renderCareerConsentNotice", () => {
     expect(mail?.subject).toBe("Zakończenie rekrutacji - Analityk");
     expect(mail?.html).toMatch(/consent\?token=r[0-9a-f]{104}&amp;lang=pl&amp;intent=grant/);
     expect(mail?.html).toContain("https://kariera.example.org/polityka-prywatnosci#rekrutacja");
+  });
+
+  it("E1 bez zaproszenia (ponowne zamknięcie, wycofana zgoda): bez linku i bez prośby", () => {
+    const mail = renderCareerConsentNotice(parse({ invite: false }), "https://x.example", NOW);
+    expect(mail?.subject).toBe("Zakończenie rekrutacji - Analityk");
+    expect(mail?.html).not.toMatch(/intent=/);
+    expect(mail?.html).not.toContain("dołącz do bazy kandydatów");
+    expect(mail?.html).toContain("wyłącznie na wypadek ewentualnych roszczeń");
+  });
+
+  it("E1 z ważną zgodą: dwa cele i dwie daty, link wycofania", () => {
+    const mail = renderCareerConsentNotice(
+      parse({ future_consent_until: "2028-03-01T10:00:00Z" }),
+      "https://kariera.example.org",
+      NOW,
+    );
+    expect(mail?.html).toMatch(/intent=withdraw/);
+    expect(mail?.html).toContain("Po upływie późniejszej z tych dat");
+    expect(mail?.html).not.toContain("bez wykorzystywania ich w innych celach");
   });
 
   it("E1 z ważną zgodą: link wycofania", () => {
@@ -154,7 +167,8 @@ describe("EL - kandydaci sprzed zmiany formularza", () => {
     expect(mail?.html).toContain(
       "wyrażając zgodę na przetwarzanie danych w celu prowadzenia rekrutacji",
     );
-    expect(mail?.html).toContain("wycofaj zgodę jednym kliknięciem");
+    expect(mail?.html).toContain("możesz wycofać zgodę na stronie decyzji");
+    expect(mail?.html).not.toContain("jednym kliknięciem");
     expect(mail?.html).toContain("bez Twojej odpowiedzi zgoda wygaśnie");
     expect(mail?.html).toMatch(/intent=withdraw/);
   });
@@ -177,7 +191,8 @@ describe("runCareerConsentNotices", () => {
       label: "career_consent_closure",
       category: "transactional",
       tenantId: "t1",
-      idempotencyKey: `career_consent:closure:${APP}:none`,
+      // E1: znacznik = chwila zamknięcia (każde zamknięcie to osobna wiadomość).
+      idempotencyKey: `career_consent:closure:${APP}:2026-11-21T10:00:00.000Z`,
     });
     expect(String(h.sent[0].html)).toContain(
       "https://kariera.example.org/api/public/careers/consent",

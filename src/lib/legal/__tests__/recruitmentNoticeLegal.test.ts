@@ -59,9 +59,36 @@ describe("polityka prywatności - informacja dla kandydatów", () => {
   });
 
   it("jawnie opisuje uznanie zgody kandydatów z dawnego formularza (art. 13 ust. 3 RODO)", () => {
-    expect(section("pl")).toContain("przed 23 listopada 2026 r. przez dawny formularz");
+    expect(section("pl")).toContain("przez dawny formularz, zanim wprowadziliśmy te zasady");
     expect(section("pl")).toContain("nie krócej jednak niż 45 dni od wprowadzenia tych zasad");
-    expect(section("en")).toContain("before 23 November 2026 through the previous form");
+    // Zakres zgodny z wykonaniem (backfill): bez zatrudnionych, wycofanych
+    // zgłoszeń i CV już usuniętych; wycofanie na stronie, jednym przyciskiem.
+    expect(section("pl")).toContain("nie dotyczy to osób zatrudnionych");
+    expect(section("pl")).toContain("zgodę wycofasz jednym przyciskiem");
+    expect(section("pl")).not.toContain("jednym kliknięciem");
+    expect(section("en")).toContain("through the previous form before these rules were introduced");
+    expect(section("en")).toContain("for the purposes of recruitment by New European Strategies");
+  });
+
+  it("odbiorcy, okres dowodu zgody i kanały wycofania odpowiadają wykonaniu", () => {
+    const pl = section("pl");
+    const en = section("en");
+    // Integracje CRM nie dostają kontaktu istniejącego wyłącznie z powodu
+    // rekrutacji (20261123120100 B) - klauzula mówi dokładnie to.
+    expect(pl).toContain(
+      "nie przekazujemy automatycznie do narzędzi zewnętrznych połączonych z naszym CRM",
+    );
+    expect(en).toContain(
+      "We do not automatically pass the data of a person whose only relationship",
+    );
+    // Dowód zgody: zakres i okres (art. 13 ust. 2 lit. a RODO).
+    expect(pl).toContain(
+      "przez okres przedawnienia roszczeń liczony od wygaśnięcia lub wycofania zgody",
+    );
+    expect(en).toContain("for the limitation period for claims");
+    // Link wycofania istnieje wyłącznie dla zgody na przyszłe rekrutacje.
+    expect(pl).toContain("Zgodę na przyszłe rekrutacje wycofasz linkiem");
+    expect(en).not.toContain("the link in any message");
   });
 
   it("wymienia prawa, wycofanie zgody, skargę do UODO i brak decyzji automatycznych", () => {

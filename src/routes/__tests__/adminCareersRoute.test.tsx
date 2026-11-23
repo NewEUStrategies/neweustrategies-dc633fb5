@@ -482,6 +482,8 @@ interface ApplicationRow {
   read_at: string | null;
   archived_at: string | null;
   custom: Record<string, unknown>;
+  /** Zgody formularza (`contact_messages.consents`) - zgoda na dane ponad art. 22¹ KP. */
+  consents?: unknown;
   career_applications: RecruitmentPipelineRow | RecruitmentPipelineRow[] | null;
 }
 
@@ -965,6 +967,8 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
       "read_at",
       "archived_at",
       "custom",
+      // Zgody formularza: panel pokazuje zgodę na dane ponad art. 22¹ KP.
+      "consents",
     ]);
     expect(selectArg).not.toContain("newsletter_opt_in");
     expect(selectArg).not.toContain("recipient");
@@ -1353,6 +1357,7 @@ describe("/admin/careers - filtr etapu i szukajka liczą się na KLIENCIE", () =
       "Wszystkie etapy",
       "W toku",
       "Domknięte",
+      "Baza kandydatów (ważna zgoda)",
       ...CAREER_STAGES.map((stage) => stageLabel(stage, "pl")),
     ]);
   });
@@ -2398,6 +2403,51 @@ describe("/admin/careers - RODO rekrutacji (zgoda, anonimizacja, przegląd)", ()
     expect(screen.queryByText("Do przeglądu")).toBeNull();
   });
 
+  it("filtr „Baza kandydatów” zostawia wyłącznie ważne zgody; lista ma znacznik terminu", async () => {
+    h.rows = [
+      application({
+        id: "m-pula",
+        name: "Pola Zgoda",
+        read_at: "2026-08-21T09:00:00.000Z",
+        career_applications: pipelineRow({
+          stage_changed_at: iso(-5),
+          future_consent_until: iso(40),
+        }),
+      }),
+      application({
+        id: "m-bez",
+        name: "Bez Zgody",
+        read_at: "2026-08-21T09:00:00.000Z",
+        career_applications: pipelineRow({ id: "a-bez", stage_changed_at: iso(-5) }),
+      }),
+    ];
+    await mount();
+    await settled();
+    expect(screen.getAllByText(/^Baza do /).length).toBe(1);
+    fireEvent.change(stageFilterSelect(), { target: { value: "pool" } });
+    expect(screen.getByText("Pola Zgoda")).toBeInTheDocument();
+    expect(screen.queryByText("Bez Zgody")).toBeNull();
+  });
+
+  it("karta pokazuje, czy kandydat zgodził się na dane ponad art. 22¹ KP", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({ stage_changed_at: iso(-5) }),
+      }),
+    ];
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText("Zgoda na dane ponad art. 22¹ KP")).toBeInTheDocument();
+    first.unmount();
+
+    h.rows = zProcesem();
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/^Bez zgody na dane ponad art. 22¹ KP/)).toBeInTheDocument();
+  });
+
   it("zgłoszenie zanonimizowane pokazuje datę usunięcia danych zamiast „Brak CV”", async () => {
     h.rows = zProcesem({ data_purged_at: iso(-1) }, { data_purged_at: "2026-11-23", role: "open" });
     await mount();
@@ -2658,6 +2708,12 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     { klucz: "stageFilterAll", pl: "Wszystkie etapy", en: "All stages", scena: "lista-pusta" },
     { klucz: "stageFilterOpen", pl: "W toku", en: "In progress", scena: "lista-pusta" },
     { klucz: "stageFilterClosed", pl: "Domknięte", en: "Closed", scena: "lista-pusta" },
+    {
+      klucz: "stageFilterPool",
+      pl: "Baza kandydatów (ważna zgoda)",
+      en: "Candidate pool (valid consent)",
+      scena: "lista-pusta",
+    },
 
     { klucz: "role", pl: "Rola", en: "Role", scena: "karta-archiwum" },
     { klucz: "department", pl: "Dział", en: "Department", scena: "karta-archiwum" },
@@ -2908,7 +2964,7 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     const en = slownikZModulu("EN");
     // 51 kluczy skalarnych + trzy liście `filter` = 54 napisy w każdym słowniku
     // (osiem stanów RODO rekrutacji: zgoda, anonimizacja, przegląd - 2026-11-23).
-    expect(Object.keys(pl)).toHaveLength(54);
+    expect(Object.keys(pl)).toHaveLength(58);
     expect(Object.keys(en).sort()).toEqual(Object.keys(pl).sort());
 
     // Nazwy własne i symbole: „CRM", „CV", „LinkedIn" i myślnik. Zbiór jest
@@ -2975,6 +3031,9 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
       "dataPurged",
       "needsReview",
       "needsReviewHint",
+      "poolUntil",
+      "extraDataYes",
+      "extraDataNo",
     ];
     expect(
       Object.keys(pl).filter(

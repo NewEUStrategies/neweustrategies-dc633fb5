@@ -16,10 +16,16 @@
 import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY_FULL } from "@/lib/legal/entity";
 import { LEGAL_ENTITY_ADDRESS, LEGAL_ENTITY_KRS } from "@/lib/legal/registration";
 import {
+  formatRecruitmentDate,
+  formatRetentionPeriod,
   RECRUITMENT_FUTURE_MONTHS,
-  RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS,
+  RECRUITMENT_RETENTION_DEFAULT_DAYS,
   type RecruitmentLang,
 } from "./recruitmentConsent";
+
+// Formatowanie daty mieszka w liściu `recruitmentConsent` (czyta je także
+// strona decyzji bez ładowania budowniczych wiadomości).
+export { formatRecruitmentDate };
 
 export interface RecruitmentEmail {
   subject: string;
@@ -32,16 +38,6 @@ function esc(value: string): string {
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
   );
-}
-
-/** Data w strefie administratora - kandydat czyta dzień, nie znacznik czasu. */
-export function formatRecruitmentDate(date: Date, lang: RecruitmentLang): string {
-  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "pl-PL", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Europe/Warsaw",
-  }).format(date);
 }
 
 /** Akapit wiadomości: zwykły tekst (escapowany) albo tekst z jednym linkiem. */
@@ -127,6 +123,14 @@ export interface ApplicationReceivedInput {
   extraDataConsent: boolean;
   /** Chwila przyjęcia zgłoszenia - od niej liczy się ważność zgody. */
   receivedAt: Date;
+  /**
+   * Koniec zgody zapisany w bazie (`career_applications.future_consent_until`)
+   * - ta sama data co w tokenie, E2-E4 i panelu. Brak = wyliczenie z
+   * `receivedAt` (awaria odczytu).
+   */
+  futureConsentUntil?: Date | null;
+  /** Okres przechowywania po zamknięciu procesu (`career_settings.cv_retention_days`). */
+  retentionDays?: number;
   /** Bezwzględny adres klauzuli informacyjnej. */
   noticeUrl: string;
   /**
@@ -138,16 +142,22 @@ export interface ApplicationReceivedInput {
 
 export function buildApplicationReceivedEmail(input: ApplicationReceivedInput): RecruitmentEmail {
   const { lang } = input;
-  const until = new Date(input.receivedAt.getTime());
-  until.setUTCMonth(until.getUTCMonth() + RECRUITMENT_FUTURE_MONTHS);
+  let until = input.futureConsentUntil ?? null;
+  if (!until) {
+    until = new Date(input.receivedAt.getTime());
+    until.setUTCMonth(until.getUTCMonth() + RECRUITMENT_FUTURE_MONTHS);
+  }
   const untilLabel = formatRecruitmentDate(until, lang);
-  const months = RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS;
+  const period = formatRetentionPeriod(
+    input.retentionDays ?? RECRUITMENT_RETENTION_DEFAULT_DAYS,
+    lang,
+  );
 
   if (lang === "en") {
     const body: Paragraph[] = [
       greeting(lang, input.firstName),
       `Thank you for applying for: ${input.roleLabel}. We confirm that your application has reached us. A person reads every application; we will get back to you once the initial review is complete.`,
-      `${LEGAL_ENTITY_FULL} processes your data to run this recruitment. After it ends we keep the data for ${months} months solely in case of claims related to the recruitment, and then delete it together with your CV.`,
+      `${LEGAL_ENTITY_FULL} processes your data to run this recruitment. After it ends we keep the data for ${period} solely in case of claims related to the recruitment, and then delete it together with your CV.`,
     ];
     if (input.futureConsent) {
       body.push(
@@ -177,7 +187,7 @@ export function buildApplicationReceivedEmail(input: ApplicationReceivedInput): 
   const body: Paragraph[] = [
     greeting(lang, input.firstName),
     `dziękujemy za zgłoszenie: ${input.roleLabel}. Potwierdzamy, że do nas dotarło. Każde zgłoszenie czyta człowiek; odpowiemy po zakończeniu wstępnej oceny.`,
-    `Twoje dane przetwarza ${LEGAL_ENTITY_FULL} w celu przeprowadzenia tej rekrutacji. Po jej zakończeniu przechowujemy je przez ${months} miesięcy wyłącznie na wypadek ewentualnych roszczeń związanych z rekrutacją, a następnie usuwamy razem z CV.`,
+    `Twoje dane przetwarza ${LEGAL_ENTITY_FULL} w celu przeprowadzenia tej rekrutacji. Po jej zakończeniu przechowujemy je przez ${period} wyłącznie na wypadek ewentualnych roszczeń związanych z rekrutacją, a następnie usuwamy razem z CV.`,
   ];
   if (input.futureConsent) {
     body.push(
@@ -250,10 +260,12 @@ export interface ProcessClosedInput {
   /** Koniec ważnej zgody na przyszłe rekrutacje (`null` = brak zgody). */
   futureConsentUntil: Date | null;
   /**
-   * Link decyzji: przy braku zgody - JEDNORAZOWE zaproszenie do bazy
-   * kandydatów (udzielenie), przy ważnej zgodzie - wycofanie.
+   * Link decyzji: przy ważnej zgodzie - wycofanie; bez zgody - JEDYNE
+   * zaproszenie do bazy kandydatów (udzielenie). `null` = bez akapitu
+   * zaproszenia (zaproszenie już wyszło, kandydat wycofał zgodę albo sam
+   * zakończył proces).
    */
-  decisionUrl: string;
+  decisionUrl: string | null;
   noticeUrl: string;
 }
 
@@ -262,6 +274,7 @@ export function buildProcessClosedEmail(input: ProcessClosedInput): RecruitmentE
   const retention = formatRecruitmentDate(input.retentionUntil, lang);
   const consentActive = input.futureConsentUntil !== null;
   const until = consentActive ? formatRecruitmentDate(input.futureConsentUntil as Date, lang) : "";
+  const url = input.decisionUrl;
 
   if (lang === "en") {
     const body: Paragraph[] = [
@@ -269,23 +282,34 @@ export function buildProcessClosedEmail(input: ProcessClosedInput): RecruitmentE
       input.stage === "withdrawn"
         ? `We confirm that your application for ${input.roleLabel} has been withdrawn and the process is closed.`
         : `Thank you for taking part in the recruitment for ${input.roleLabel}. This time we will not continue the process with you.`,
-      `We will keep your data until ${retention} solely in case of claims related to this recruitment, without using it for any other purpose. After that date we will delete it together with your CV.`,
     ];
-    body.push(
-      consentActive
-        ? {
-            before: `In line with your consent, we will keep your application in our pool of candidates for future recruitment until ${until}. Withdraw consent: `,
-            href: input.decisionUrl,
-            label: "withdraw",
-            after: ".",
-          }
-        : {
-            before: `If you would like us to consider you in future recruitment, you can consent to that for ${RECRUITMENT_FUTURE_MONTHS} months: `,
-            href: input.decisionUrl,
-            label: "join the pool of candidates",
-            after: ". This is the only message in which we ask; not responding changes nothing.",
-          },
-    );
+    if (consentActive) {
+      // Dwa cele, dwie daty: baza kandydatów (zgoda) i roszczenia (okres
+      // przechowywania) - dane znikają po późniejszej z nich.
+      body.push(
+        `In line with your consent, we will keep your application in our pool of candidates for future recruitment until ${until}. Regardless of the consent, we keep the data of this recruitment until ${retention} in case of claims related to it. After the later of these dates we will delete the data together with your CV.`,
+      );
+      if (url) {
+        body.push({
+          before: "You can withdraw the consent at any time: ",
+          href: url,
+          label: "withdraw consent",
+          after: ".",
+        });
+      }
+    } else {
+      body.push(
+        `We will keep your data until ${retention} solely in case of claims related to this recruitment, without using it for any other purpose. After that date we will delete it together with your CV.`,
+      );
+      if (url) {
+        body.push({
+          before: `If you would like us to consider you in future recruitment, you can consent to that for ${RECRUITMENT_FUTURE_MONTHS} months: `,
+          href: url,
+          label: "join the pool of candidates",
+          after: ". This is the only message in which we ask; not responding changes nothing.",
+        });
+      }
+    }
     return render(`Recruitment closed - ${input.roleLabel}`, lang, body, input.noticeUrl);
   }
 
@@ -294,23 +318,32 @@ export function buildProcessClosedEmail(input: ProcessClosedInput): RecruitmentE
     input.stage === "withdrawn"
       ? `potwierdzamy wycofanie zgłoszenia na stanowisko ${input.roleLabel} i zakończenie procesu.`
       : `dziękujemy za udział w rekrutacji na stanowisko ${input.roleLabel}. Tym razem nie będziemy kontynuować procesu z Twoim udziałem.`,
-    `Twoje dane przechowamy do ${retention} wyłącznie na wypadek ewentualnych roszczeń związanych z tą rekrutacją, bez wykorzystywania ich w innych celach. Po tej dacie usuniemy je razem z CV.`,
   ];
-  body.push(
-    consentActive
-      ? {
-          before: `Zgodnie z Twoją zgodą zachowamy zgłoszenie w bazie kandydatów do przyszłych rekrutacji do ${until}. Wycofanie zgody: `,
-          href: input.decisionUrl,
-          label: "wycofaj zgodę",
-          after: ".",
-        }
-      : {
-          before: `Jeżeli chcesz, abyśmy wzięli Cię pod uwagę w kolejnych naborach, możesz wyrazić na to zgodę na ${RECRUITMENT_FUTURE_MONTHS} miesięcy: `,
-          href: input.decisionUrl,
-          label: "dołącz do bazy kandydatów",
-          after: ". To jedyna wiadomość, w której o to pytamy; brak reakcji niczego nie zmienia.",
-        },
-  );
+  if (consentActive) {
+    body.push(
+      `Zgodnie z Twoją zgodą zachowamy zgłoszenie w bazie kandydatów do przyszłych rekrutacji do ${until}. Niezależnie od zgody dane z tej rekrutacji przechowujemy do ${retention} na wypadek ewentualnych roszczeń z nią związanych. Po upływie późniejszej z tych dat usuniemy je razem z CV.`,
+    );
+    if (url) {
+      body.push({
+        before: "Zgodę możesz wycofać w każdej chwili: ",
+        href: url,
+        label: "wycofaj zgodę",
+        after: ".",
+      });
+    }
+  } else {
+    body.push(
+      `Twoje dane przechowamy do ${retention} wyłącznie na wypadek ewentualnych roszczeń związanych z tą rekrutacją, bez wykorzystywania ich w innych celach. Po tej dacie usuniemy je razem z CV.`,
+    );
+    if (url) {
+      body.push({
+        before: `Jeżeli chcesz, abyśmy wzięli Cię pod uwagę w kolejnych naborach, możesz wyrazić na to zgodę na ${RECRUITMENT_FUTURE_MONTHS} miesięcy: `,
+        href: url,
+        label: "dołącz do bazy kandydatów",
+        after: ". To jedyna wiadomość, w której o to pytamy; brak reakcji niczego nie zmienia.",
+      });
+    }
+  }
   return render(`Zakończenie rekrutacji - ${input.roleLabel}`, lang, body, input.noticeUrl);
 }
 
@@ -353,7 +386,7 @@ export function buildConsentRenewalEmail(input: ConsentRenewalInput): Recruitmen
             greeting(lang, input.firstName),
             `This is a reminder that your consent to the processing of your data for future recruitment expires on ${until}.`,
             {
-              before: `Extend it by ${RECRUITMENT_FUTURE_MONTHS} months: `,
+              before: `Renew it for another ${RECRUITMENT_FUTURE_MONTHS} months, counted from the day you decide: `,
               href: input.decisionUrl,
               label: "decide",
               after: ".",
@@ -364,7 +397,7 @@ export function buildConsentRenewalEmail(input: ConsentRenewalInput): Recruitmen
             greeting(lang, input.firstName),
             `You consented to the processing of your data and CV for future recruitment. The consent expires on ${until}.`,
             {
-              before: `If you want us to keep considering you, extend it by ${RECRUITMENT_FUTURE_MONTHS} months: `,
+              before: `If you want us to keep considering you, renew it for another ${RECRUITMENT_FUTURE_MONTHS} months, counted from the day you decide: `,
               href: input.decisionUrl,
               label: "decide",
               after: ". On the same page you can also withdraw the consent.",
@@ -392,7 +425,7 @@ export function buildConsentRenewalEmail(input: ConsentRenewalInput): Recruitmen
           greeting(lang, input.firstName),
           `przypominamy, że ${until} wygasa Twoja zgoda na przetwarzanie danych w celu przyszłych rekrutacji.`,
           {
-            before: `Przedłużenie o ${RECRUITMENT_FUTURE_MONTHS} miesięcy: `,
+            before: `Zgoda na kolejne ${RECRUITMENT_FUTURE_MONTHS} miesięcy, licząc od dnia decyzji: `,
             href: input.decisionUrl,
             label: "podejmij decyzję",
             after: ".",
@@ -403,7 +436,7 @@ export function buildConsentRenewalEmail(input: ConsentRenewalInput): Recruitmen
           greeting(lang, input.firstName),
           `wyraziłeś(-aś) zgodę na przetwarzanie Twoich danych i CV w celu przyszłych rekrutacji. Zgoda wygasa ${until}.`,
           {
-            before: `Jeżeli chcesz, abyśmy nadal brali Cię pod uwagę w kolejnych naborach, przedłuż ją o ${RECRUITMENT_FUTURE_MONTHS} miesięcy: `,
+            before: `Jeżeli chcesz, abyśmy nadal brali Cię pod uwagę w kolejnych naborach, wyraź ją na kolejne ${RECRUITMENT_FUTURE_MONTHS} miesięcy, licząc od dnia decyzji: `,
             href: input.decisionUrl,
             label: "podejmij decyzję",
             after: ". Na tej samej stronie możesz też wycofać zgodę.",
@@ -496,7 +529,7 @@ export function buildConsentWithdrawnEmail(input: ConsentWithdrawnInput): Recrui
         ? "We will not use your data in future recruitment. The data of your current application is processed until that process ends, and then for the retention period described in the information for candidates."
         : `We will not use your data in recruitment any more. We will keep it only until ${retention ?? "the end of the retention period"} in case of claims related to the recruitment, and then delete it.`;
     return render(
-      "We have withdrawn your consent to future recruitment",
+      "Your consent to future recruitment has been withdrawn",
       lang,
       [
         greeting(lang, input.firstName),
@@ -512,7 +545,7 @@ export function buildConsentWithdrawnEmail(input: ConsentWithdrawnInput): Recrui
       ? "Nie będziemy wykorzystywać Twoich danych w przyszłych rekrutacjach. Dane bieżącego zgłoszenia przetwarzamy do zakończenia tego procesu, a następnie przez okres opisany w informacji dla kandydatów."
       : `Nie będziemy już wykorzystywać Twoich danych w rekrutacjach. Przechowamy je wyłącznie do ${retention ?? "końca okresu przechowywania"} na wypadek roszczeń związanych z rekrutacją, a następnie usuniemy.`;
   return render(
-    "Wycofaliśmy Twoją zgodę na udział w przyszłych rekrutacjach",
+    "Potwierdzamy wycofanie zgody na udział w przyszłych rekrutacjach",
     lang,
     [
       greeting(lang, input.firstName),
@@ -542,7 +575,8 @@ export interface LegacyConsentNoticeInput {
  * Wiadomość EL (decyzja administratora 2026-11-23): kandydat, który wysłał CV
  * przez dawny formularz, dowiaduje się, że jego zgodę „w celu prowadzenia
  * rekrutacji" traktujemy jako obejmującą przyszłe nabory do wskazanej daty -
- * z wycofaniem jednym kliknięciem (art. 7 ust. 3, art. 13 ust. 3 RODO).
+ * z wycofaniem na stronie decyzji jednym przyciskiem (art. 7 ust. 3, art. 13
+ * ust. 3 RODO).
  */
 export function buildLegacyConsentNoticeEmail(input: LegacyConsentNoticeInput): RecruitmentEmail {
   const { lang } = input;
@@ -554,13 +588,14 @@ export function buildLegacyConsentNoticeEmail(input: LegacyConsentNoticeInput): 
       lang,
       [
         greeting(lang, input.firstName),
-        `You sent us an application${role ? ` (${role})` : ""}, consenting to the processing of your data for the purpose of recruitment by New European Strategies. In line with that consent we would like to consider you in future recruitment as well, so we are keeping your application and CV in our candidate pool until ${until}.`,
+        `You sent us an application${role ? ` (${role})` : ""}, consenting to the processing of your data for the purposes of recruitment by New European Strategies. In line with that consent we would like to consider you in future recruitment as well, so we are keeping your application and CV in our candidate pool until ${until}.`,
         {
-          before: "If you do not want us to do so, withdraw your consent with one click: ",
+          before:
+            "If you do not want us to do so, you can withdraw your consent on the decision page: ",
           href: input.decisionUrl,
           label: "decide",
           after:
-            ". On the same page you can also confirm your consent for 12 months. After withdrawal we will not use your data in further recruitment.",
+            ". One button is enough; on the same page you can also confirm your consent for 12 months. After withdrawal we will not use your data in further recruitment.",
         },
         `Before ${until} we will ask whether you want to stay in the pool; without your answer the consent will expire and we will delete your data.`,
       ],
@@ -574,11 +609,11 @@ export function buildLegacyConsentNoticeEmail(input: LegacyConsentNoticeInput): 
       greeting(lang, input.firstName),
       `przesłałeś(-aś) nam zgłoszenie rekrutacyjne${role ? ` (${role})` : ""}, wyrażając zgodę na przetwarzanie danych w celu prowadzenia rekrutacji przez New European Strategies. Zgodnie z tą zgodą chcemy brać Cię pod uwagę także w kolejnych naborach, dlatego zachowujemy Twoje zgłoszenie i CV w bazie kandydatów do ${until}.`,
       {
-        before: "Jeżeli nie chcesz, abyśmy to robili, wycofaj zgodę jednym kliknięciem: ",
+        before: "Jeżeli nie chcesz, abyśmy to robili, możesz wycofać zgodę na stronie decyzji: ",
         href: input.decisionUrl,
         label: "podejmij decyzję",
         after:
-          ". Na tej samej stronie możesz też potwierdzić zgodę na 12 miesięcy. Po wycofaniu nie będziemy wykorzystywać Twoich danych w kolejnych rekrutacjach.",
+          ". Wystarczy jeden przycisk; na tej samej stronie możesz też potwierdzić zgodę na 12 miesięcy. Po wycofaniu nie będziemy wykorzystywać Twoich danych w kolejnych rekrutacjach.",
       },
       `Przed ${until} zapytamy, czy chcesz pozostać w bazie; bez Twojej odpowiedzi zgoda wygaśnie, a dane usuniemy.`,
     ],

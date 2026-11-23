@@ -133,3 +133,16 @@ describe("canonicalizeRecruitmentConsents (serwer)", () => {
     });
   });
 });
+
+describe("formatRetentionPeriod - okres z ustawienia najemcy słowami", () => {
+  it("pełne lata jako miesiące, reszta w dniach, odmiana polska", async () => {
+    const { formatRetentionPeriod } = await import("../recruitmentConsent");
+    expect(formatRetentionPeriod(365, "pl")).toBe("12 miesięcy");
+    expect(formatRetentionPeriod(730, "pl")).toBe("24 miesiące");
+    expect(formatRetentionPeriod(1095, "en")).toBe("36 months");
+    expect(formatRetentionPeriod(90, "pl")).toBe("90 dni");
+    expect(formatRetentionPeriod(1, "pl")).toBe("1 dzień");
+    expect(formatRetentionPeriod(1, "en")).toBe("1 day");
+    expect(formatRetentionPeriod(Number.NaN, "pl")).toBe("12 miesięcy");
+  });
+});

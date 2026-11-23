@@ -36,6 +36,8 @@ import {
   normalizeCvUrl,
   parseRecruitmentPipeline,
   futureConsentStatus,
+  hasRecruitmentConsent,
+  isInCandidatePool,
   needsReview,
   CAREER_OPEN_REVIEW_DAYS_DEFAULT,
   seniorityLabel,
@@ -46,6 +48,7 @@ import {
   type RecruitmentMessageRow,
   type RecruitmentPipeline,
 } from "@/lib/careers/recruitmentLayer";
+import { RECRUITMENT_EXTRA_KEY } from "@/lib/careers/recruitmentConsent";
 
 export const Route = createFileRoute("/admin/careers")({
   head: () =>
@@ -101,6 +104,7 @@ interface CareersDict {
   stageFilterAll: string;
   stageFilterOpen: string;
   stageFilterClosed: string;
+  stageFilterPool: string;
   consentNone: string;
   consentActive: string;
   consentLegacy: string;
@@ -109,6 +113,9 @@ interface CareersDict {
   dataPurged: string;
   needsReview: string;
   needsReviewHint: string;
+  poolUntil: string;
+  extraDataYes: string;
+  extraDataNo: string;
 }
 
 const PL: CareersDict = {
@@ -155,6 +162,7 @@ const PL: CareersDict = {
   stageFilterAll: "Wszystkie etapy",
   stageFilterOpen: "W toku",
   stageFilterClosed: "Domknięte",
+  stageFilterPool: "Baza kandydatów (ważna zgoda)",
   none: "-",
   consentNone: "Bez zgody na przyszłe rekrutacje",
   consentActive: "Baza kandydatów do {date}",
@@ -165,6 +173,9 @@ const PL: CareersDict = {
   needsReview: "Do przeglądu",
   needsReviewHint:
     "Etap bez zmiany dłużej niż okres przeglądu - zaktualizuj etap albo zamknij proces. Otwarty proces nie traci danych automatycznie.",
+  poolUntil: "Baza do {date}",
+  extraDataYes: "Zgoda na dane ponad art. 22¹ KP",
+  extraDataNo: "Bez zgody na dane ponad art. 22¹ KP - zdjęcie i dane dodatkowe z CV pomiń w ocenie",
 };
 
 const EN: CareersDict = {
@@ -212,6 +223,7 @@ const EN: CareersDict = {
   stageFilterAll: "All stages",
   stageFilterOpen: "In progress",
   stageFilterClosed: "Closed",
+  stageFilterPool: "Candidate pool (valid consent)",
   none: "-",
   consentNone: "No consent to future recruitment",
   consentActive: "Candidate pool until {date}",
@@ -222,6 +234,10 @@ const EN: CareersDict = {
   needsReview: "Needs review",
   needsReviewHint:
     "Stage unchanged for longer than the review period - update the stage or close the process. An open process never loses data automatically.",
+  poolUntil: "Pool until {date}",
+  extraDataYes: "Consent to data beyond Art. 22¹ of the Labour Code",
+  extraDataNo:
+    "No consent to data beyond Art. 22¹ of the Labour Code - leave the photo and extra CV data out of the assessment",
 };
 
 interface CareerApplication {
@@ -238,6 +254,23 @@ interface CareerApplication {
   custom: Record<string, string>;
   /** Warstwa procesu z `career_applications` (trigger zakłada ją przy wpływie). */
   pipeline: RecruitmentPipeline | null;
+  /** Zgoda na dane ponad art. 22¹ KP (art. 22¹ᵃ KP) z formularza. */
+  extraDataConsent: boolean;
+}
+
+/** Wąski kształt zapytania awaryjnej skrzynki (bez parsera typów supabase-js). */
+interface LegacyInboxQuery extends PromiseLike<{
+  data: readonly unknown[] | null;
+  error: { code?: string; message: string } | null;
+}> {
+  eq(column: string, value: string): LegacyInboxQuery;
+  order(column: string, options: { ascending: boolean }): LegacyInboxQuery;
+  limit(count: number): LegacyInboxQuery;
+  is(column: string, value: null): LegacyInboxQuery;
+  not(column: string, operator: string, value: null): LegacyInboxQuery;
+}
+interface LegacyInboxClient {
+  from(table: "contact_messages"): { select(columns: string): LegacyInboxQuery };
 }
 
 /** Wpis z dziennika decyzji (`career_application_events`). */
@@ -367,20 +400,20 @@ function AdminCareersPage() {
   const L = adminLang === "en" ? EN : PL;
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"open" | "all" | "archived">("open");
-  const [stageFilter, setStageFilter] = useState<"all" | "open" | "closed" | CareerStage>("all");
+  const [stageFilter, setStageFilter] = useState<"all" | "open" | "closed" | "pool" | CareerStage>(
+    "all",
+  );
   // Okres przeglądu otwartego procesu (`career_settings.open_review_days`,
-  // 20261123120000). Kolumny nie ma jeszcze w wygenerowanych typach - wąski
-  // kształt przez `as`, wartość domyślna przy braku wiersza albo migracji.
+  // 20261123120000); wartość domyślna przy braku wiersza albo przed migracją.
   const { data: reviewDays = CAREER_OPEN_REVIEW_DAYS_DEFAULT } = useQuery({
     queryKey: ["admin-career-review-days"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("career_settings")
-        .select("*")
+        .select("open_review_days")
         .limit(1)
         .maybeSingle();
-      if (error) return CAREER_OPEN_REVIEW_DAYS_DEFAULT;
-      const value = (data as { open_review_days?: unknown } | null)?.open_review_days;
+      const value = error ? null : data?.open_review_days;
       return typeof value === "number" && value > 0 ? value : CAREER_OPEN_REVIEW_DAYS_DEFAULT;
     },
   });
@@ -397,26 +430,58 @@ function AdminCareersPage() {
     queryFn: async () => {
       // Join na `career_applications` daje etap procesu w jednym zapytaniu -
       // wiersz zaklada trigger przy wplywie zgloszenia, wiec relacja jest 1:1.
-      let qb = supabase
+      // Lista kolumn MUSI byc jednym literalem - supabase-js parsuje ja na
+      // poziomie typow, a konkatenacja daje `string` i cofa wynik do
+      // GenericStringError (embed przestaje sie typowac).
+      const current = supabase
         .from("contact_messages")
-        // Lista kolumn MUSI byc jednym literalem - supabase-js parsuje ja na
-        // poziomie typow, a konkatenacja daje `string` i cofa wynik do
-        // GenericStringError (embed przestaje sie typowac).
         .select(
-          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at)",
+          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,consents,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at)",
         )
         .eq("form_id", CAREERS_FORM_ID)
         .order("created_at", { ascending: false })
         .limit(500);
-      if (filter === "open") qb = qb.is("archived_at", null);
-      else if (filter === "archived") qb = qb.not("archived_at", "is", null);
-      const { data, error } = await qb;
+      const primary = await (filter === "open"
+        ? current.is("archived_at", null)
+        : filter === "archived"
+          ? current.not("archived_at", "is", null)
+          : current);
+      let data: readonly unknown[] | null = primary.data;
+      let error: { code?: string; message: string } | null = primary.error;
+      // Front przed migracją 20261123120000 (podgląd z `main` na produkcyjnej
+      // bazie): kolumn zgody jeszcze nie ma - skrzynka działa dalej na
+      // kolumnach procesu, a odznaki zgody pokazują brak danych. Zapytanie
+      // awaryjne celowo bez parsera typów supabase-js (wiersze i tak idą przez
+      // `parseRecruitmentPipeline`) - drugi typowany literał kosztowałby
+      // typecheck więcej niż cała ścieżka jest warta.
+      if (error && (error.code === "42703" || error.code === "PGRST200")) {
+        const legacy = (supabase as unknown as LegacyInboxClient)
+          .from("contact_messages")
+          .select(
+            "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,consents,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id)",
+          )
+          .eq("form_id", CAREERS_FORM_ID)
+          .order("created_at", { ascending: false })
+          .limit(500);
+        const fallback = await (filter === "open"
+          ? legacy.is("archived_at", null)
+          : filter === "archived"
+            ? legacy.not("archived_at", "is", null)
+            : legacy);
+        data = fallback.data;
+        error = fallback.error;
+      }
       if (error) throw error;
       return (data ?? []).map((row) => {
-        const raw = row as { custom: unknown; career_applications?: unknown };
+        const raw = row as {
+          custom: unknown;
+          consents?: unknown;
+          career_applications?: unknown;
+        } & Omit<CareerApplication, "custom" | "pipeline" | "extraDataConsent">;
         return {
-          ...row,
+          ...raw,
           custom: asCustomRecord(raw.custom),
+          extraDataConsent: hasRecruitmentConsent(raw.consents, RECRUITMENT_EXTRA_KEY),
           pipeline: parseRecruitmentPipeline(
             raw.career_applications as RecruitmentMessageRow["career_applications"],
           ),
@@ -432,6 +497,8 @@ function AdminCareersPage() {
       if (stageFilter === "all") return true;
       if (stageFilter === "open") return !r.pipeline || !r.pipeline.closed;
       if (stageFilter === "closed") return Boolean(r.pipeline?.closed);
+      // Ponowne użycie CV w nowym naborze wymaga ważnej zgody (D.4 § 8).
+      if (stageFilter === "pool") return r.pipeline !== null && isInCandidatePool(r.pipeline);
       return stage === stageFilter;
     });
     if (!needle) return byStage;
@@ -627,13 +694,14 @@ function AdminCareersPage() {
               aria-label={L.stage}
               value={stageFilter}
               onChange={(e) =>
-                setStageFilter(e.target.value as "all" | "open" | "closed" | CareerStage)
+                setStageFilter(e.target.value as "all" | "open" | "closed" | "pool" | CareerStage)
               }
               className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
             >
               <option value="all">{L.stageFilterAll}</option>
               <option value="open">{L.stageFilterOpen}</option>
               <option value="closed">{L.stageFilterClosed}</option>
+              <option value="pool">{L.stageFilterPool}</option>
               {CAREER_STAGES.map((st) => (
                 <option key={st} value={st}>
                   {stageLabel(st, adminLang)}
@@ -676,10 +744,22 @@ function AdminCareersPage() {
                   )}
                   {m.pipeline && needsReview(m.pipeline, new Date(), reviewDays) && (
                     <span
-                      className="ml-1 mt-1 inline-flex h-4 items-center rounded bg-amber-500/15 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                      className="ml-1 mt-1 inline-flex h-4 items-center rounded border border-destructive/40 px-1.5 text-[10px] font-medium text-destructive"
                       title={L.needsReviewHint}
                     >
                       {L.needsReview}
+                    </span>
+                  )}
+                  {m.pipeline && isInCandidatePool(m.pipeline) && (
+                    <span
+                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
+                    >
+                      {L.poolUntil.replace(
+                        "{date}",
+                        m.pipeline.futureConsentUntil
+                          ? new Date(m.pipeline.futureConsentUntil).toLocaleDateString()
+                          : "",
+                      )}
                     </span>
                   )}
                 </button>
@@ -728,6 +808,9 @@ function AdminCareersPage() {
                     {current.pipeline && (
                       <FutureConsentBadge pipeline={current.pipeline} labels={L} />
                     )}
+                    <Badge variant="outline" className="text-[10px]">
+                      {current.extraDataConsent ? L.extraDataYes : L.extraDataNo}
+                    </Badge>
                     {current.pipeline && needsReview(current.pipeline, new Date(), reviewDays) && (
                       <Badge variant="secondary" className="text-[10px]" title={L.needsReviewHint}>
                         {L.needsReview}

@@ -20,8 +20,9 @@
 // z ciała żądania. Odpowiedzi nie zawierają adresu e-mail ani niczego, co
 // identyfikuje kandydata.
 import { createFileRoute } from "@tanstack/react-router";
-import { normalizeLang } from "@/lib/i18n/localePath";
-import { CAREER_CONSENT_PAGE_PATH } from "@/lib/careers/futureConsentLink";
+import { localizedPath, normalizeLang } from "@/lib/i18n/localePath";
+import { CAREER_CONSENT_PAGE_PATH, careerConsentUrl } from "@/lib/careers/futureConsentLink";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
 function wantsHtml(accept: string | null): boolean {
   return !!accept && accept.includes("text/html");
@@ -78,13 +79,6 @@ async function readBody(request: Request): Promise<DecisionBody> {
   };
 }
 
-type RpcCallable = {
-  rpc: (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
-};
-
 const RESULTS = [
   "granted",
   "extended",
@@ -98,6 +92,8 @@ type DecideResult = (typeof RESULTS)[number];
 
 interface DecideOutcome {
   result: DecideResult;
+  /** Najemca zgłoszenia - lista wykluczeń i dziennik wysyłek bez zgadywania z adresu. */
+  tenantId: string | null;
   email: string;
   firstName: string;
   lang: "pl" | "en";
@@ -120,6 +116,7 @@ function outcomeOf(data: unknown): DecideOutcome | null {
   };
   return {
     result: result as DecideResult,
+    tenantId: typeof row.tenant_id === "string" && row.tenant_id ? row.tenant_id : null,
     email: typeof row.email === "string" ? row.email : "",
     firstName: typeof row.first_name === "string" ? row.first_name : "",
     lang: row.lang === "en" ? "en" : "pl",
@@ -139,11 +136,10 @@ async function sendConfirmation(
 ): Promise<void> {
   if (!outcome.email || outcome.email === "[redacted]") return;
   try {
-    const [{ publicFacingOrigin }, consent, emails, link, token, tx] = await Promise.all([
+    const [{ publicFacingOrigin }, consent, emails, token, tx] = await Promise.all([
       import("@/lib/http/host"),
       import("@/lib/careers/recruitmentConsent"),
       import("@/lib/careers/recruitmentEmails"),
-      import("@/lib/careers/futureConsentLink"),
       import("@/lib/careers/futureConsentToken.server"),
       import("@/lib/email/transactional.server"),
     ]);
@@ -161,7 +157,7 @@ async function sendConfirmation(
         lang: outcome.lang,
         firstName: outcome.firstName,
         futureConsentUntil: outcome.until,
-        withdrawUrl: link.careerConsentUrl(origin, withdrawToken, outcome.lang, "withdraw"),
+        withdrawUrl: careerConsentUrl(origin, withdrawToken, outcome.lang, "withdraw"),
         noticeUrl,
       });
       key = `career_consent:granted:${applicationId}:${outcome.until.toISOString()}`;
@@ -184,6 +180,7 @@ async function sendConfirmation(
       text: mail.text,
       label: `career_consent_${outcome.result}`,
       category: "transactional",
+      tenantId: outcome.tenantId,
       idempotencyKey: key,
     });
     if (!sent.ok && sent.skipped !== "suppressed") {
@@ -204,9 +201,11 @@ export const Route = createFileRoute("/api/public/careers/consent")({
         const url = new URL(request.url);
         const token = url.searchParams.get("token");
         if (wantsHtml(request.headers.get("accept"))) {
-          const target = new URL(CAREER_CONSENT_PAGE_PATH, url.origin);
-          if (token) target.searchParams.set("token", token);
+          // Ścieżka w języku wiadomości: `/en/...` daje całemu dokumentowi
+          // (html lang, nagłówek, stopka, baner zgód) język kandydata.
           const lang = normalizeLang(url.searchParams.get("lang"));
+          const target = new URL(localizedPath(CAREER_CONSENT_PAGE_PATH, lang ?? "pl"), url.origin);
+          if (token) target.searchParams.set("token", token);
           if (lang) target.searchParams.set("lang", lang);
           const intent = url.searchParams.get("intent");
           if (intent === "grant" || intent === "withdraw")
@@ -254,6 +253,9 @@ export const Route = createFileRoute("/api/public/careers/consent")({
                   ? recruitmentConsentText(RECRUITMENT_FUTURE_KEY, body.lang)
                   : null,
               p_consent_version: body.decision === "grant" ? RECRUITMENT_FUTURE_VERSION : null,
+              // Język treści, którą kandydat zobaczył - wpis w rejestrze zgód
+              // zapisuje tekst i jego język razem.
+              p_lang: body.lang,
             },
           );
           outcome = error ? null : outcomeOf(data);

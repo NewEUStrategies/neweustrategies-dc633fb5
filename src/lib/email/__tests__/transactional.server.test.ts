@@ -1356,13 +1356,24 @@ describe("enqueueRawEmail", () => {
     expect(rpc.callsFor("enqueue_email")).toHaveLength(1);
   });
 
-  it("odmowa zapisu do kolejki wraca z komunikatem i wierszem 'failed'", async () => {
+  it("odmowa zapisu do kolejki wraca z komunikatem, a własny ślad 'pending' przechodzi w 'failed'", async () => {
     rpc.setError("enqueue_email", "queue is full");
 
     const result = await enqueueRawEmail(rawInput());
 
     expect(result).toEqual({ ok: false, error: "queue is full" });
-    expect(logInserts()[1]).toMatchObject({ status: "failed", error_message: "queue is full" });
+    // Jeden wiersz na próbę: bez drugiego 'failed' obok wiszącego 'pending'.
+    expect(logInserts()).toHaveLength(1);
+    const update = db
+      .chainsFor("email_send_log")
+      .find((chain) => chain.argsOf("update") !== undefined);
+    expect(update?.argsOf("update")?.[0]).toMatchObject({
+      status: "failed",
+      error_message: "queue is full",
+    });
+    // Zawężenie do WŁASNEGO wiersza 'pending' tej wiadomości - ponowienie z tym
+    // samym kluczem nie jest już „obsłużone" (`alreadyHandled`).
+    expect(update?.argsOf("eq")).toEqual(["message_id", logInserts()[0]?.message_id]);
   });
 
   it("wyjątek nie wywraca kanału powiadomień, ale zostawia ślad w logu procesu", async () => {

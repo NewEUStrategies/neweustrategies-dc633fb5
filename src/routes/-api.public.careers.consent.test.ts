@@ -75,6 +75,7 @@ beforeEach(() => {
   db.state.rpcCalls = [];
   db.state.result = {
     result: "granted",
+    tenant_id: "7e000000-0000-4000-8000-000000000001",
     email: "kandydatka@example.org",
     first_name: "Ola",
     lang: "pl",
@@ -101,7 +102,8 @@ describe("GET nigdy nie mutuje", () => {
     const res = await handlers().GET(get(`?token=${value}&lang=en&intent=withdraw`, "text/html"));
     expect(res.status).toBe(303);
     const target = new URL(res.headers.get("location") ?? "");
-    expect(target.pathname).toBe("/rekrutacja/zgoda");
+    // Wersja językowa ścieżki - cały dokument (html lang, nagłówek) po angielsku.
+    expect(target.pathname).toBe("/en/rekrutacja/zgoda");
     expect(target.searchParams.get("token")).toBe(value);
     expect(target.searchParams.get("lang")).toBe("en");
     expect(target.searchParams.get("intent")).toBe("withdraw");
@@ -111,6 +113,7 @@ describe("GET nigdy nie mutuje", () => {
   it("nieznana akcja i język z adresu nie przechodzą dalej", async () => {
     const res = await handlers().GET(get(`?token=${token()}&lang=<x>&intent=delete`, "text/html"));
     const target = new URL(res.headers.get("location") ?? "");
+    expect(target.pathname).toBe("/rekrutacja/zgoda");
     expect(target.searchParams.has("lang")).toBe(false);
     expect(target.searchParams.has("intent")).toBe(false);
   });
@@ -143,6 +146,7 @@ describe("POST - decyzja", () => {
           p_decision: "grant",
           p_consent_text: recruitmentConsentText("recruitment_future", "en"),
           p_consent_version: RECRUITMENT_FUTURE_VERSION,
+          p_lang: "en",
         },
       },
     ]);
@@ -151,6 +155,8 @@ describe("POST - decyzja", () => {
     expect(mail.to).toBe("kandydatka@example.org");
     expect(mail.category).toBe("transactional");
     expect(mail.label).toBe("career_consent_granted");
+    // Najemca zgłoszenia z wyniku RPC - nie zgadywany z adresu.
+    expect(mail.tenantId).toBe("7e000000-0000-4000-8000-000000000001");
     // Link wycofania w E4 niesie NOWY nonce - stary link już nie działa.
     expect(String(mail.html)).toMatch(/intent=withdraw/);
   });

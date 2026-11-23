@@ -2191,7 +2191,7 @@ describe("/admin/hiring - retencja CV", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Liczone od zmiany etapu na zatrudniony \/ odrzucony \/ wycofane\. 1-3650\./,
+        /Liczone od zmiany etapu na zatrudniony \/ odrzucony \/ wycofane; obejmuje całe zgłoszenie\. 1-3650\. Polityka prywatności podaje kandydatom 12 miesięcy \(365 dni\)/,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/to okno chroni kandydata/)).toBeInTheDocument();

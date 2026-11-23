@@ -526,14 +526,15 @@ export async function enqueueRawEmail(input: RawEmailInput): Promise<TxSendResul
     });
 
     if (error) {
-      await supabase.from("email_send_log").insert({
-        message_id: messageId,
-        template_name: input.label,
-        recipient_email: to,
-        status: "failed",
-        error_message: error.message,
-        [TENANT_COLUMN]: gate.tenantId,
-      } as never);
+      // Własny ślad 'pending' przechodzi w 'failed' (jeden wiersz na próbę):
+      // wiadomość NIE trafiła do kolejki, więc ponowienie z tym samym kluczem
+      // idempotencji (np. zwolniona pozycja kolejki wiadomości do kandydatów)
+      // nie może zostać uznane za duplikat przez `alreadyHandled`.
+      await supabase
+        .from("email_send_log")
+        .update({ status: "failed", error_message: error.message } as never)
+        .eq("message_id", messageId)
+        .eq("status", "pending");
       return { ok: false, error: error.message };
     }
     return { ok: true };

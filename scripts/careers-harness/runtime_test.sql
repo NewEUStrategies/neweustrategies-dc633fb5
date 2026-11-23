@@ -1193,6 +1193,10 @@ BEGIN
     AND (SELECT x ->> 'role_label' FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app231) = 'Analityk',
     'pozycja niesie adres i role do wiadomosci');
   PERFORM pg_temp.assert(
+    (SELECT (x ->> 'invite')::boolean AND x ->> 'closed_at' IS NOT NULL
+       FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app231),
+    'E1 odrzuconego kandydata bez zgody niesie jedyne zaproszenie do bazy i chwile zamkniecia');
+  PERFORM pg_temp.assert(
     NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app232),
     'zamkniecie sprzed godziny czeka (24 h na cofniecie pomylki)');
   SELECT x ->> 'kind' INTO k FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app233;
@@ -1209,9 +1213,43 @@ BEGIN
   PERFORM pg_temp.assert(public.career_consent_notice_release(app231, 'closure'), 'release przyjmuje E1');
   r := public.career_consent_notice_claim(200);
   PERFORM pg_temp.assert(
-    EXISTS (SELECT 1 FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app231),
-    'po release E1 wraca do kolejki');
+    (SELECT (x ->> 'invite')::boolean FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app231),
+    'po release E1 wraca do kolejki razem z zaproszeniem (nie wyszlo)');
   PERFORM pg_temp.assert(NOT public.career_consent_notice_release(app231, 'nieznany'), 'nieznany rodzaj odrzucony');
+END $$;
+-- Ponowne otwarcie i zamkniecie: E1 wychodzi znowu, ale BEZ zaproszenia.
+UPDATE public.career_applications SET stage = 'screening'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000231';
+UPDATE public.career_applications SET stage = 'rejected'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000231';
+UPDATE public.career_applications SET closed_at = now() - interval '2 days'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000231';
+-- Kandydat, ktory wycofal zgode: E1 bez ponownej prosby.
+INSERT INTO public.contact_messages (id, tenant_id, name, email, first_name, message, form_id, custom, lang) VALUES
+  ('c0000000-0000-0000-0000-000000000235','11111111-1111-1111-1111-111111111111',
+   'Wiola Wycofana','wiola@example.com','Wiola','Zgloszenie.','careers', '{}'::jsonb, 'pl');
+UPDATE public.career_applications SET stage = 'rejected'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000235';
+UPDATE public.career_applications
+   SET closed_at = now() - interval '2 days',
+       future_consent_at = now() - interval '10 days',
+       future_consent_until = now() - interval '9 days',
+       future_consent_withdrawn_at = now() - interval '9 days'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000235';
+DO $$
+DECLARE r jsonb;
+  app231 uuid := (SELECT id FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000231');
+  app235 uuid := (SELECT id FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000235');
+BEGIN
+  r := public.career_consent_notice_claim(200);
+  PERFORM pg_temp.assert(
+    (SELECT x ->> 'kind' = 'closure' AND NOT (x ->> 'invite')::boolean
+       FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app231),
+    'ponowne zamkniecie: E1 bez drugiego zaproszenia');
+  PERFORM pg_temp.assert(
+    (SELECT x ->> 'kind' = 'closure' AND NOT (x ->> 'invite')::boolean
+       FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = app235),
+    'po wycofaniu zgody E1 nie prosi o nia ponownie');
 END $$;
 UPDATE public.career_settings SET closure_notice_enabled = false
  WHERE tenant_id = '11111111-1111-1111-1111-111111111111';
@@ -1232,7 +1270,7 @@ DECLARE fn text;
 BEGIN
   FOREACH fn IN ARRAY ARRAY[
     'public.career_application_retention_scan(integer)',
-    'public.career_future_consent_decide(uuid,uuid,text,text,text)',
+    'public.career_future_consent_decide(uuid,uuid,text,text,text,text)',
     'public.career_consent_notice_claim(integer)',
     'public.career_consent_notice_release(uuid,text)'
   ] LOOP
@@ -1243,10 +1281,20 @@ BEGIN
   PERFORM pg_temp.assert(
     NOT has_function_privilege('service_role', 'public._career_application_purge(uuid)', 'EXECUTE'),
     'anonimizacja nie jest wolana bezposrednio nawet przez service_role');
+  PERFORM pg_temp.assert(
+    NOT has_function_privilege('service_role', 'public._crm_lead_recruitment_only(uuid,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public._crm_contact_has_other_relationship(uuid,text)', 'EXECUTE'),
+    'predykat granicy CRM jest wewnetrzny');
+  PERFORM pg_temp.assert(
+    has_column_privilege('authenticated', 'public.career_applications', 'stage', 'UPDATE')
+    AND NOT has_column_privilege('authenticated', 'public.career_applications', 'future_consent_until', 'UPDATE')
+    AND NOT has_column_privilege('authenticated', 'public.career_applications', 'pool_invite_sent_at', 'UPDATE')
+    AND NOT has_column_privilege('authenticated', 'public.career_applications', 'data_purged_at', 'UPDATE'),
+    'personel zmienia pola procesu, nie kolumny zgody i retencji');
 END $$;
 SET request.jwt.claim.sub = 'a0000000-0000-0000-0000-000000000002';
 SELECT pg_temp.assert_raises(
-  $q$SELECT public.career_future_consent_decide(gen_random_uuid(), gen_random_uuid(), 'grant', 'x', 'v')$q$,
+  $q$SELECT public.career_future_consent_decide(gen_random_uuid(), gen_random_uuid(), 'grant', 'x', 'v', 'pl')$q$,
   'decyzja z linku odrzuca wywolanie z sesja uzytkownika (nawet super admina)');
 RESET request.jwt.claim.sub;
 
@@ -1269,13 +1317,23 @@ INSERT INTO public.contact_messages (id, tenant_id, name, email, first_name, mes
   -- Dawny formularz, ale osoba zatrudniona.
   ('c0000000-0000-0000-0000-000000000254','11111111-1111-1111-1111-111111111111',
    'Zatrudniona','zatrudniona@example.com','Zatrudniona','Zgloszenie.','careers',
-   '{}'::jsonb, true, '[]'::jsonb, 'pl', now() - interval '100 days');
+   '{}'::jsonb, true, '[]'::jsonb, 'pl', now() - interval '100 days'),
+  -- Dawny formularz, ale kandydatka sama wycofala zgloszenie.
+  ('c0000000-0000-0000-0000-000000000255','11111111-1111-1111-1111-111111111111',
+   'Wycofana','wycofana@example.com','Wycofana','Zgloszenie.','careers',
+   '{}'::jsonb, true, '[]'::jsonb, 'pl', now() - interval '100 days'),
+  -- Dawny formularz, CV usuniete juz dawna retencja pliku.
+  ('c0000000-0000-0000-0000-000000000256','11111111-1111-1111-1111-111111111111',
+   'Bez CV','bezcv@example.com','Bez','Zgloszenie.','careers',
+   jsonb_build_object('cv_purged_at','2025-06-01'), true, '[]'::jsonb, 'pl', now() - interval '500 days');
 UPDATE public.career_applications SET stage = 'rejected'
  WHERE message_id = 'c0000000-0000-0000-0000-000000000251';
 UPDATE public.career_applications SET closed_at = now() - interval '600 days'
  WHERE message_id = 'c0000000-0000-0000-0000-000000000251';
 UPDATE public.career_applications SET stage = 'hired'
  WHERE message_id = 'c0000000-0000-0000-0000-000000000254';
+UPDATE public.career_applications SET stage = 'withdrawn'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000255';
 DO $$
 DECLARE n integer; a record; b record; c record; d record; r jsonb; k text;
 BEGIN
@@ -1296,6 +1354,12 @@ BEGIN
     'nowsze zgloszenie: 12 miesiecy od zgloszenia');
   PERFORM pg_temp.assert(c.future_consent_at IS NULL, 'nowy formularz bez zgody - bez uznania');
   PERFORM pg_temp.assert(d.future_consent_at IS NULL, 'osoba zatrudniona - bez uznania');
+  PERFORM pg_temp.assert(
+    (SELECT future_consent_at IS NULL FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000255'),
+    'kandydatka, ktora wycofala zgloszenie - bez uznania');
+  PERFORM pg_temp.assert(
+    (SELECT future_consent_at IS NULL FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000256'),
+    'CV usuniete dawna retencja - bez uznania (EL nie moze twierdzic, ze je trzymamy)');
   PERFORM pg_temp.assert(public._career_legacy_future_consent_backfill() = 0, 'powtorka niczego nie zmienia');
 
   -- Wazna zgoda chroni dane przed retencja mimo zamkniecia 600 dni temu.
@@ -1304,18 +1368,22 @@ BEGIN
     (SELECT email FROM public.contact_messages WHERE id = 'c0000000-0000-0000-0000-000000000251') = 'stara@example.com',
     'uznana zgoda chroni zgloszenie przed anonimizacja');
 
-  -- Najpierw informacja EL, bez E2 w tym samym przebiegu.
+  -- Najpierw informacja EL, bez E2 - takze gdy termin jest juz w oknie E2.
+  UPDATE public.career_applications SET future_consent_until = now() + interval '20 days' WHERE id = a.id;
   r := public.career_consent_notice_claim(200);
   SELECT x ->> 'kind' INTO k FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id;
   PERFORM pg_temp.assert(k = 'legacy', 'kandydat sprzed zmiany dostaje informacje EL');
   PERFORM pg_temp.assert(
     (SELECT count(*) FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id) = 1,
-    'EL nie idzie w parze z E2 w jednym przebiegu');
+    'EL nie idzie w parze z E2 w jednym przebiegu (termin w oknie E2)');
+  -- EL sprzed doby: E2 jeszcze czeka (3 dni na decyzje po EL).
+  UPDATE public.career_applications SET legacy_notice_sent_at = now() - interval '1 day' WHERE id = a.id;
+  r := public.career_consent_notice_claim(200);
+  PERFORM pg_temp.assert(
+    NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id),
+    'E2 nie wychodzi wczesniej niz 3 dni po EL');
   -- Po EL (3+ dni) i w oknie 30 dni przed wygasnieciem - prosba o przedluzenie.
-  UPDATE public.career_applications
-     SET legacy_notice_sent_at = now() - interval '4 days',
-         future_consent_until = now() + interval '20 days'
-   WHERE id = a.id;
+  UPDATE public.career_applications SET legacy_notice_sent_at = now() - interval '4 days' WHERE id = a.id;
   r := public.career_consent_notice_claim(200);
   SELECT x ->> 'kind' INTO k FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id;
   PERFORM pg_temp.assert(k = 'renewal', 'po EL kandydat dostaje prosbe o przedluzenie E2');

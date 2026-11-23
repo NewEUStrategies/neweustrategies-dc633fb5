@@ -6,16 +6,17 @@
 //      plik CV trafia do kolejki, którą drenuje `runCareerCvRetention`.
 //   2. `runCareerConsentNotices` - wiadomości E1 (zamknięcie procesu),
 //      E2 (prośba o przedłużenie zgody), E3 (przypomnienie) i EL (informacja
-//      o uznaniu zgody z formularza sprzed 2026-11-23). Baza wydaje
+//      o uznaniu zgody z dawnego formularza). Baza wydaje
 //      pozycje (`career_consent_notice_claim`, znacznik przy wydaniu); ten
 //      moduł robi to, czego SQL nie umie: podpisuje link sekretem serwera,
 //      renderuje treść PL/EN i kolejkuje ją wspólną kolejką poczty
 //      transakcyjnej. Nieudana wysyłka oddaje pozycję
 //      (`career_consent_notice_release`) - następny przebieg ją ponowi.
 //
-// IDEMPOTENCJA: klucz `career_consent:<rodzaj>:<zgłoszenie>:<termin zgody>`
-// - jeden mail na rodzaj i okres zgody, także gdy zwolnienie padnie po
-// zakolejkowaniu (kolejka zwróci `duplicate`).
+// IDEMPOTENCJA: klucz `career_consent:<rodzaj>:<zgłoszenie>:<znacznik>` -
+// znacznik to chwila zamknięcia (E1: każde zamknięcie to osobna wiadomość)
+// albo termin zgody (E2/E3/EL: jedna na okres zgody). Także gdy zwolnienie
+// padnie po zakolejkowaniu, kolejka zwróci `duplicate`.
 //
 // Kategoria poczty: `transactional` - wiadomość dotyczy toczącej się relacji
 // (zgłoszenie, zgoda udzielona przez kandydata) i nie niesie treści
@@ -36,24 +37,7 @@ import {
   type RecruitmentEmail,
 } from "@/lib/careers/recruitmentEmails";
 import { signCareerConsentToken } from "@/lib/careers/futureConsentToken.server";
-
-type RpcCallable = {
-  rpc: (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
-};
-
-type FromCallable = {
-  from: (table: string) => {
-    select: (columns: string) => {
-      in: (
-        column: string,
-        values: string[],
-      ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-    };
-  };
-};
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOTICE_BATCH = 50;
@@ -80,14 +64,19 @@ export type CareerConsentNoticeKind = "closure" | "renewal" | "reminder" | "lega
 export interface CareerConsentNoticeClaim {
   applicationId: string;
   tenantId: string;
+  /** Domena najemcy (`tenants.domain`) - podstawa adresu linków. */
+  siteDomain: string | null;
   kind: CareerConsentNoticeKind;
   stage: string;
+  /** E1: jedyne zaproszenie do bazy kandydatów (decyzja w SQL). */
+  invite: boolean;
   email: string;
   firstName: string;
   lang: RecruitmentLang;
   roleLabel: string;
   nonce: string;
   futureConsentUntil: Date | null;
+  closedAt: Date | null;
   retentionUntil: Date | null;
 }
 
@@ -118,14 +107,17 @@ export function parseCareerConsentNoticeClaims(raw: unknown): CareerConsentNotic
     out.push({
       applicationId,
       tenantId: str(row.tenant_id),
+      siteDomain: str(row.site_domain) || null,
       kind,
       stage: str(row.stage),
+      invite: row.invite === true,
       email,
       firstName: str(row.first_name),
       lang: str(row.lang) === "en" ? "en" : "pl",
       roleLabel: str(row.role_label),
       nonce,
       futureConsentUntil: date(row.future_consent_until),
+      closedAt: date(row.closed_at),
       retentionUntil: date(row.retention_until),
     });
   }
@@ -183,11 +175,13 @@ export function renderCareerConsentNotice(
       stage: claim.stage,
       retentionUntil: claim.retentionUntil,
       futureConsentUntil: consentActive ? claim.futureConsentUntil : null,
-      // Przy ważnej zgodzie link wycofania żyje do jej końca; zaproszenie do
-      // bazy kandydatów - 30 dni.
+      // Przy ważnej zgodzie link wycofania żyje do jej końca; jedyne
+      // zaproszenie do bazy kandydatów (decyzja SQL: `invite`) - 30 dni.
       decisionUrl: consentActive
         ? link("withdraw", claim.futureConsentUntil as Date)
-        : link("grant", new Date(now.getTime() + CAREER_CONSENT_INVITE_TTL_DAYS * DAY_MS)),
+        : claim.invite
+          ? link("grant", new Date(now.getTime() + CAREER_CONSENT_INVITE_TTL_DAYS * DAY_MS))
+          : null,
       noticeUrl,
     });
   }
@@ -224,7 +218,16 @@ export function renderCareerConsentNotice(
   });
 }
 
-/** Krok 2: wiadomości E1-E3. */
+/** Klucz idempotencji poczty: E1 per zamknięcie, E2/E3/EL per okres zgody. */
+export function careerConsentNoticeKey(claim: CareerConsentNoticeClaim): string {
+  const marker =
+    claim.kind === "closure"
+      ? claim.closedAt?.toISOString()
+      : claim.futureConsentUntil?.toISOString();
+  return `career_consent:${claim.kind}:${claim.applicationId}:${marker ?? "none"}`;
+}
+
+/** Krok 2: wiadomości E1-E3 i EL. */
 export async function runCareerConsentNotices(
   options: { now?: () => Date } = {},
 ): Promise<CareerConsentNoticeResult> {
@@ -247,20 +250,6 @@ export async function runCareerConsentNotices(
   result.claimed = claims.length;
   if (claims.length === 0) return result;
 
-  const tenantIds = [...new Set(claims.map((c) => c.tenantId).filter(Boolean))];
-  const domains = new Map<string, string | null>();
-  const { data: tenants, error: tenantError } = await (supabaseAdmin as unknown as FromCallable)
-    .from("tenants")
-    .select("id, domain")
-    .in("id", tenantIds);
-  if (tenantError) {
-    console.error("[career-consent] tenants read failed", tenantError.message);
-  } else {
-    for (const row of (tenants ?? []) as Array<{ id: string; domain: string | null }>) {
-      domains.set(row.id, row.domain);
-    }
-  }
-
   const { enqueueRawEmail } = await import("@/lib/email/transactional.server");
   const release = async (claim: CareerConsentNoticeClaim) => {
     const { error: releaseError } = await rpc.rpc("career_consent_notice_release", {
@@ -271,7 +260,7 @@ export async function runCareerConsentNotices(
   };
 
   for (const claim of claims) {
-    const origin = publicFacingOrigin(domains.get(claim.tenantId) ?? null);
+    const origin = publicFacingOrigin(claim.siteDomain);
     let mail: RecruitmentEmail | null;
     try {
       mail = renderCareerConsentNotice(claim, origin, now());
@@ -295,7 +284,7 @@ export async function runCareerConsentNotices(
       label: `career_consent_${claim.kind}`,
       category: "transactional",
       tenantId: claim.tenantId || null,
-      idempotencyKey: `career_consent:${claim.kind}:${claim.applicationId}:${claim.futureConsentUntil?.toISOString() ?? "none"}`,
+      idempotencyKey: careerConsentNoticeKey(claim),
     });
     if (sent.ok) {
       if (sent.skipped === "duplicate") result.duplicate += 1;

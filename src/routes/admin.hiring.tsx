@@ -145,7 +145,8 @@ const PL: HiringDict = {
   retentionHint:
     "Zgłoszenia i pliki CV to dane osobowe kandydatów. Job „career-cv-retention” usuwa plik bez zgłoszenia (porzucony kreator), a gdy proces jest domknięty dłużej niż poniższy okres i kandydat nie ma ważnej zgody na przyszłe rekrutacje - anonimizuje CAŁE zgłoszenie (plik i link do CV, dane kontaktowe, wiadomość, notatki, kontakt CRM istniejący tylko z powodu rekrutacji). Otwarty proces nie traci danych bez względu na wiek - panel oznacza go do przeglądu po 90 dniach bez zmiany etapu. Kandydat dostaje wiadomości o zamknięciu procesu i o przedłużeniu zgody automatycznie (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).",
   retentionDays: "Retencja CV po domknięciu procesu (dni)",
-  retentionDaysHint: "Liczone od zmiany etapu na zatrudniony / odrzucony / wycofane. 1-3650.",
+  retentionDaysHint:
+    "Liczone od zmiany etapu na zatrudniony / odrzucony / wycofane; obejmuje całe zgłoszenie. 1-3650. Polityka prywatności podaje kandydatom 12 miesięcy (365 dni) - inna wartość wymaga zmiany klauzuli informacyjnej przed zapisem.",
   graceHours: "Okno łaski dla pliku bez zgłoszenia (godziny)",
   graceHoursHint:
     "Plik ląduje w buckecie przy wyborze, przed wysyłką formularza - to okno chroni kandydata, który wypełnia kreator dłużej. 1-720.",
@@ -194,7 +195,8 @@ const EN: HiringDict = {
   retentionHint:
     'Applications and CV files are candidate personal data. The "career-cv-retention" job removes a file with no application (abandoned form) and, when a process has been closed for longer than the window below and the candidate has no valid consent to future recruitment, anonymises the WHOLE application (CV file and link, contact details, message, notes, a CRM contact that exists only because of the application). An open process never loses data, however old - the panel flags it for review after 90 days without a stage change. Candidates automatically receive messages about the process closing and about extending their consent (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).',
   retentionDays: "CV retention after the process closes (days)",
-  retentionDaysHint: "Counted from the move to hired / rejected / withdrawn. 1-3650.",
+  retentionDaysHint:
+    "Counted from the move to hired / rejected / withdrawn; covers the whole application. 1-3650. The privacy policy tells candidates 12 months (365 days) - a different value requires updating the information notice before saving.",
   graceHours: "Grace window for a file with no application (hours)",
   graceHoursHint:
     "The file lands in the bucket on pick, before the form is submitted - this window protects a candidate who fills the form slowly. 1-720.",

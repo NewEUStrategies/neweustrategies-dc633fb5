@@ -9,9 +9,17 @@
 // kandydata. Strona pokazuje treść kanoniczną zgody - tę samą, którą zapisze
 // rejestr zgód.
 //
-// Język: ścieżka nie ma prefiksu języka, więc język kandydata przychodzi
-// parametrem `lang` z linku. Ten sam parametr czyta SSR i klient
-// (`validateSearch`), więc napisy nie zmieniają się przy hydratacji.
+// Język: endpoint przekierowuje na ścieżkę w języku wiadomości
+// (`/en/rekrutacja/zgoda` dla EN), więc cały dokument - `html lang`, nagłówek,
+// stopka - jest w języku kandydata. Parametr `lang` z linku zostaje jako
+// pierwszeństwo dla karty; czyta go SSR i klient (`validateSearch`), więc
+// napisy nie zmieniają się przy hydratacji.
+//
+// Cache: adres niesie token decyzji (poświadczenie udzielenia albo wycofania
+// zgody), więc dokument deklaruje `private, no-store` sam (`beforeLoad`,
+// wzorzec `/admin`) - tylko przeglądarka kandydata, żaden wspólny cache.
+// Nie przez `PUBLIC_DOCUMENT_DENY_PREFIXES`: ta lista jedzie w regułach
+// spekulacyjnych w `<head>` KAŻDEJ strony, a na tę stronę nic nie linkuje.
 //
 // Chunk startowy: `head()` i `validateSearch` czytają wyłącznie maleńką
 // nakładkę nagłówka i literał ścieżki; słownik strony i logika odpowiedzi
@@ -25,6 +33,8 @@ import i18n from "@/lib/i18n";
 import { ensureI18n } from "@/lib/i18n-career-consent";
 import "@/lib/i18n-career-consent-head";
 import { normalizeLang, type AppLang } from "@/lib/i18n/localePath";
+import { cacheControlHeader } from "@/lib/http/cachePolicy";
+import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import {
   CAREER_CONSENT_API_PATH,
   careerConsentStateOf,
@@ -33,6 +43,7 @@ import {
   type CareerConsentResponseBody,
 } from "@/lib/careers/futureConsentLink";
 import {
+  formatRecruitmentDate,
   RECRUITMENT_FUTURE_KEY,
   recruitmentConsentText,
   recruitmentNoticeHref,
@@ -41,6 +52,9 @@ import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/entity";
 import { activeLang } from "@/lib/seo/head";
 import { buildContentHead, SITE_NAME } from "@/lib/seo/meta";
 import { getRequestUrl } from "@/lib/seo/request";
+
+/** Polityka dokumentu z tokenem - stała modułu, żeby nie liczyć jej co żądanie. */
+const NO_STORE = /* @__PURE__ */ cacheControlHeader({ cacheable: false });
 
 interface ConsentSearch {
   token?: string;
@@ -54,6 +68,9 @@ export const Route = createFileRoute("/rekrutacja/zgoda")({
     lang: normalizeLang(typeof search.lang === "string" ? search.lang : null) ?? undefined,
     intent: search.intent === "grant" || search.intent === "withdraw" ? search.intent : undefined,
   }),
+  beforeLoad: () => {
+    if (import.meta.env.SSR || import.meta.env.DEV) setCacheControlHeader(NO_STORE);
+  },
   head: () => {
     const url = getRequestUrl() || "/rekrutacja/zgoda";
     let lang = activeLang(url);
@@ -122,6 +139,8 @@ function CareerConsentPage() {
   const [busy, setBusy] = useState(false);
   const [lastDecision, setLastDecision] = useState<CareerConsentIntent | null>(null);
   const [until, setUntil] = useState<string | null>(null);
+  // Ponowienie SPRAWDZENIA linku (awaria sieci przed jakąkolwiek decyzją).
+  const [checkAttempt, setCheckAttempt] = useState(0);
 
   useEffect(() => {
     if (!token) return;
@@ -139,7 +158,7 @@ function CareerConsentPage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, checkAttempt]);
 
   async function decide(decision: CareerConsentIntent) {
     setBusy(true);
@@ -162,13 +181,10 @@ function CareerConsentPage() {
 
   const positive = state === "granted" || state === "extended" || state === "withdrawn";
   const retryable = state === "error" || state === "rateLimited";
-  const dateLabel = until
-    ? new Date(until).toLocaleDateString(lang === "en" ? "en-GB" : "pl-PL", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "";
+  // Błąd przed decyzją dotyczy sprawdzenia linku - nic nie zostało zapisane.
+  const checkFailed = retryable && lastDecision === null;
+  // Ta sama strefa co potwierdzenie E4 (Europe/Warsaw) - jeden dzień w obu.
+  const dateLabel = until ? formatRecruitmentDate(new Date(until), lang) : "";
   // Akcja z linku idzie pierwsza, ale strona zawsze pokazuje obie - kandydat
   // decyduje tutaj, nie w mailu.
   const withdrawFirst = search.intent === "withdraw";
@@ -235,12 +251,22 @@ function CareerConsentPage() {
             )}
             <h1 className="font-display text-2xl">{t(TITLE_KEY[state])}</h1>
             <p className="text-sm text-muted-foreground">
-              {t(BODY_KEY[state], { date: dateLabel, email: LEGAL_CONTACT_EMAIL })}
+              {t(checkFailed ? "careerConsent.checkErrorBody" : BODY_KEY[state], {
+                date: dateLabel,
+                email: LEGAL_CONTACT_EMAIL,
+              })}
             </p>
-            {retryable && lastDecision && (
+            {retryable && (
               <Button
                 type="button"
-                onClick={() => decide(lastDecision)}
+                onClick={() => {
+                  if (lastDecision) {
+                    void decide(lastDecision);
+                  } else {
+                    setState("loading");
+                    setCheckAttempt((n) => n + 1);
+                  }
+                }}
                 disabled={busy}
                 className="mt-2"
               >

@@ -223,3 +223,48 @@ describe("powiadomienie personelu", () => {
     expect(notice.html).not.toMatch(/@|Telefon|E-mail/);
   });
 });
+
+describe("E0 - okres przechowywania i termin zgody z bazy", () => {
+  it("okres przechowywania z ustawienia najemcy, termin zgody z bazy (nie z zegara aplikacji)", () => {
+    const mail = buildApplicationReceivedEmail({
+      lang: "pl",
+      firstName: "Ola",
+      roleLabel: "Analityk",
+      futureConsent: true,
+      extraDataConsent: false,
+      // 29 lutego: JS przeskoczyłby na 1 marca, baza obcina do 28 lutego.
+      receivedAt: D("2028-02-29T10:00:00Z"),
+      futureConsentUntil: D("2029-02-28T10:00:00Z"),
+      retentionDays: 1095,
+      noticeUrl: NOTICE,
+    });
+    expect(mail.html).toContain("przez 36 miesięcy");
+    expect(mail.html).toContain("28 lutego 2029");
+    expect(mail.html).not.toContain("1 marca 2029");
+  });
+
+  it("bez odczytu ustawień: wartość opublikowana w klauzuli (12 miesięcy)", () => {
+    const mail = buildApplicationReceivedEmail({
+      lang: "en",
+      firstName: "",
+      roleLabel: "Analyst",
+      futureConsent: false,
+      extraDataConsent: false,
+      receivedAt: D("2026-11-23T10:00:00Z"),
+      noticeUrl: NOTICE,
+    });
+    expect(mail.html).toContain("for 12 months");
+  });
+
+  it("E5: temat potwierdza decyzję kandydata, nie przypisuje jej administratorowi", () => {
+    const mail = buildConsentWithdrawnEmail({
+      lang: "pl",
+      firstName: "",
+      purged: false,
+      processOpen: true,
+      retentionUntil: null,
+      noticeUrl: NOTICE,
+    });
+    expect(mail.subject).toBe("Potwierdzamy wycofanie zgody na udział w przyszłych rekrutacjach");
+  });
+});

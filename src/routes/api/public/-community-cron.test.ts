@@ -218,9 +218,9 @@ vi.mock("@/lib/server/careerCvRetention.server", () => ({
   runCareerCvRetention: () => jobs.run("careerCvRetention", [], { removed: 2, scanned: 9 }),
 }));
 
-// Retencja całych zgłoszeń i wiadomości E1-E3 jadą W KROKU careerCvRetention
-// (własny dowód: consentNotices.server.test.ts); tu wyłącznie kolejność
-// pod-kroków i izolacja awarii.
+// Retencja całych zgłoszeń i wiadomości E1-E3 to osobne kroki obok
+// careerCvRetention (własny dowód: consentNotices.server.test.ts); tu wyłącznie
+// kolejność, izolacja awarii i to, że awaria trafia do wyniku przebiegu.
 const careerSubsteps = vi.hoisted(() => ({
   calls: [] as string[],
   fail: new Set<string>(),
@@ -964,25 +964,39 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
     expect(payload).not.toHaveProperty("reputationBadges");
   });
 
-  it("`?job=career-cv-retention`: retencja zgłoszeń PRZED drenem plików, poczta na końcu, awarie odizolowane", async () => {
+  it("`?job=career-cv-retention`: retencja zgłoszeń PRZED drenem plików, poczta na końcu, awarie odizolowane i widoczne", async () => {
     careerSubsteps.calls = [];
     careerSubsteps.fail = new Set(["applications", "notices"]);
     try {
       const res = await tick({ query: "?job=career-cv-retention" });
       expect(careerSubsteps.calls).toEqual(["applications", "notices"]);
       expect(jobs.steps()).toEqual(["careerCvRetention"]);
+      // Awaria usuwania danych albo poczty do kandydatów to awaria przebiegu.
+      expect(res.status).toBe(500);
       const payload = await body(res);
       expect(payload).toMatchObject({
-        ok: true,
-        careerCvRetention: {
-          removed: 2,
-          applications: { error: "scan down" },
-          consentNotices: { error: "mail down" },
-        },
+        ok: false,
+        careerApplicationRetention: { error: "scan down" },
+        careerCvRetention: { removed: 2 },
+        careerConsentNotices: { error: "mail down" },
       });
     } finally {
       careerSubsteps.fail = new Set();
     }
+  });
+
+  it("`?job=career-cv-retention`: zdrowy przebieg raportuje trzy części osobno", async () => {
+    careerSubsteps.calls = [];
+    const res = await tick({ query: "?job=career-cv-retention" });
+    expect(careerSubsteps.calls).toEqual(["applications", "notices"]);
+    expect(res.status).toBe(200);
+    const payload = await body(res);
+    expect(payload).toMatchObject({
+      ok: true,
+      careerApplicationRetention: { due: 1, purged: 1 },
+      careerCvRetention: { removed: 2 },
+    });
+    expect(payload).toHaveProperty("careerConsentNotices");
   });
 
   it("`?job=journeys` (I9): runner ścieżek z klientem service role, terminem 3 s i limitami 200/50", async () => {
