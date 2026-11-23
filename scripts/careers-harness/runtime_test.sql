@@ -1250,5 +1250,83 @@ SELECT pg_temp.assert_raises(
   'decyzja z linku odrzuca wywolanie z sesja uzytkownika (nawet super admina)');
 RESET request.jwt.claim.sub;
 
+\echo '== 25. Kandydaci sprzed zmiany formularza: uznanie zgody (decyzja administratora 2026-11-23) =='
+INSERT INTO public.contact_messages (id, tenant_id, name, email, first_name, message, form_id, custom, consent, consents, lang, created_at) VALUES
+  -- Dawny formularz: obowiazkowa zgoda + wpis `recruitment`, zgloszenie sprzed 2 lat.
+  ('c0000000-0000-0000-0000-000000000251','11111111-1111-1111-1111-111111111111',
+   'Stara Kandydatka','stara@example.com','Stara','Zgloszenie.','careers',
+   jsonb_build_object('role_label','Analityk'), true,
+   '[{"key":"recruitment","text":"Zgadzam sie na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies.","lang":"pl"}]'::jsonb,
+   'pl', now() - interval '730 days'),
+  -- Dawny formularz, zgloszenie sprzed 2 miesiecy (sama flaga `consent`).
+  ('c0000000-0000-0000-0000-000000000252','11111111-1111-1111-1111-111111111111',
+   'Nowsza Kandydatka','nowsza@example.com','Nowsza','Zgloszenie.','careers',
+   '{}'::jsonb, true, '[]'::jsonb, 'pl', now() - interval '60 days'),
+  -- Nowy formularz bez zgody na przyszle rekrutacje.
+  ('c0000000-0000-0000-0000-000000000253','11111111-1111-1111-1111-111111111111',
+   'Nowy Bez','nowy@example.com','Nowy','Zgloszenie.','careers',
+   '{}'::jsonb, false, '[]'::jsonb, 'pl', now() - interval '5 days'),
+  -- Dawny formularz, ale osoba zatrudniona.
+  ('c0000000-0000-0000-0000-000000000254','11111111-1111-1111-1111-111111111111',
+   'Zatrudniona','zatrudniona@example.com','Zatrudniona','Zgloszenie.','careers',
+   '{}'::jsonb, true, '[]'::jsonb, 'pl', now() - interval '100 days');
+UPDATE public.career_applications SET stage = 'rejected'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000251';
+UPDATE public.career_applications SET closed_at = now() - interval '600 days'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000251';
+UPDATE public.career_applications SET stage = 'hired'
+ WHERE message_id = 'c0000000-0000-0000-0000-000000000254';
+DO $$
+DECLARE n integer; a record; b record; c record; d record; r jsonb; k text;
+BEGIN
+  n := public._career_legacy_future_consent_backfill();
+  SELECT * INTO a FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000251';
+  SELECT * INTO b FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000252';
+  SELECT * INTO c FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000253';
+  SELECT * INTO d FROM public.career_applications WHERE message_id = 'c0000000-0000-0000-0000-000000000254';
+  PERFORM pg_temp.assert(n >= 2, 'backfill objal zgloszenia z dawnego formularza');
+  PERFORM pg_temp.assert(a.future_consent_basis = 'legacy_form'
+    AND a.future_consent_at = (SELECT created_at FROM public.contact_messages WHERE id = 'c0000000-0000-0000-0000-000000000251'),
+    'zgoda uznana od chwili zgloszenia (nie od wdrozenia)');
+  PERFORM pg_temp.assert(a.future_consent_until >= now() + interval '44 days'
+    AND a.future_consent_until <= now() + interval '46 days',
+    'stare zgloszenie: nie krocej niz 45 dni od wdrozenia (czas na EL i E2/E3)');
+  PERFORM pg_temp.assert(b.future_consent_until
+      = (SELECT created_at + interval '12 months' FROM public.contact_messages WHERE id = 'c0000000-0000-0000-0000-000000000252'),
+    'nowsze zgloszenie: 12 miesiecy od zgloszenia');
+  PERFORM pg_temp.assert(c.future_consent_at IS NULL, 'nowy formularz bez zgody - bez uznania');
+  PERFORM pg_temp.assert(d.future_consent_at IS NULL, 'osoba zatrudniona - bez uznania');
+  PERFORM pg_temp.assert(public._career_legacy_future_consent_backfill() = 0, 'powtorka niczego nie zmienia');
+
+  -- Wazna zgoda chroni dane przed retencja mimo zamkniecia 600 dni temu.
+  PERFORM public.career_application_retention_scan(500);
+  PERFORM pg_temp.assert(
+    (SELECT email FROM public.contact_messages WHERE id = 'c0000000-0000-0000-0000-000000000251') = 'stara@example.com',
+    'uznana zgoda chroni zgloszenie przed anonimizacja');
+
+  -- Najpierw informacja EL, bez E2 w tym samym przebiegu.
+  r := public.career_consent_notice_claim(200);
+  SELECT x ->> 'kind' INTO k FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id;
+  PERFORM pg_temp.assert(k = 'legacy', 'kandydat sprzed zmiany dostaje informacje EL');
+  PERFORM pg_temp.assert(
+    (SELECT count(*) FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id) = 1,
+    'EL nie idzie w parze z E2 w jednym przebiegu');
+  -- Po EL (3+ dni) i w oknie 30 dni przed wygasnieciem - prosba o przedluzenie.
+  UPDATE public.career_applications
+     SET legacy_notice_sent_at = now() - interval '4 days',
+         future_consent_until = now() + interval '20 days'
+   WHERE id = a.id;
+  r := public.career_consent_notice_claim(200);
+  SELECT x ->> 'kind' INTO k FROM jsonb_array_elements(r) x WHERE (x ->> 'application_id')::uuid = a.id;
+  PERFORM pg_temp.assert(k = 'renewal', 'po EL kandydat dostaje prosbe o przedluzenie E2');
+  PERFORM pg_temp.assert(public.career_consent_notice_release(a.id, 'legacy'), 'release przyjmuje EL');
+END $$;
+DO $$
+BEGIN
+  PERFORM pg_temp.assert(
+    NOT has_function_privilege('service_role', 'public._career_legacy_future_consent_backfill()', 'EXECUTE'),
+    'uznanie zgody nie jest wolane z aplikacji');
+END $$;
+
 \echo ''
 \echo 'Wszystkie asercje modulu rekrutacji przeszly.'

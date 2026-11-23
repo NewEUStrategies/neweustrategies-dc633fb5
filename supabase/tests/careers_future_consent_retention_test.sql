@@ -19,7 +19,7 @@
 --
 -- Uruchamianie: PGTAP_DIR=... PGTAP_PORT=... bash scripts/pgtap-local/run.sh test careers_future_consent_retention
 BEGIN;
-SELECT plan(24);
+SELECT plan(28);
 
 -- ── Fikstura ─────────────────────────────────────────────────────────────────
 INSERT INTO public.tenants (id, slug, name) VALUES
@@ -151,6 +151,30 @@ SELECT ok((SELECT anonymized_at IS NULL AND email_norm = 'k2@rekrutacja-rodo.tes
 SELECT ok((SELECT NOT (aliases -> 'custom' ? 'cv_url') AND aliases -> 'custom' ? 'role' FROM public.crm_leads
             WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0' AND email_norm = 'k2@rekrutacja-rodo.test'),
           'ale traci alias linku do CV (pozostałe aliasy zostają)');
+
+-- ── 4b. Kandydaci sprzed zmiany formularza: uznanie zgody ──────────────────
+INSERT INTO public.contact_messages (id, tenant_id, name, email, message, form_id, form_name, lang, consent, consents, custom)
+VALUES ('ca120000-0000-4000-8000-0000000001c1', 'ca120000-0000-4000-8000-0000000000a0',
+        'Dawna Kandydatka', 'k3@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', true,
+        '[{"key":"recruitment","text":"Zgadzam się na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies.","lang":"pl"}]',
+        '{}'::jsonb);
+-- Osobne instrukcje: `pg_temp.app` jest STABLE i w jednej instrukcji z
+-- backfillem widziałby migawkę sprzed zmiany.
+SELECT ok(public._career_legacy_future_consent_backfill() >= 1,
+          'backfill obejmuje zgłoszenie z dawnego formularza');
+SELECT is((pg_temp.app('ca120000-0000-4000-8000-0000000001c1')).future_consent_basis, 'legacy_form',
+          'zgoda uznana z podstawą legacy_form');
+SELECT is((SELECT count(*)::int FROM public.crm_consent_log
+            WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0'
+              AND source_id = 'ca120000-0000-4000-8000-0000000001c1'
+              AND consent_key = 'recruitment_future' AND given = true
+              AND form_name = 'careers-legacy-consent'
+              AND consent_version = 'recruitment-legacy-2026-11'
+              AND consent_text LIKE 'Uznanie zgody z formularza rekrutacyjnego sprzed 2026-11-23%'),
+          1, 'rejestr zgód opisuje UZNANIE wcześniejszej zgody (nie nowe oświadczenie)');
+SELECT is(public._career_legacy_future_consent_backfill() + (SELECT count(*)::int FROM public.crm_consent_log
+            WHERE source_id = 'ca120000-0000-4000-8000-0000000001c1' AND consent_key = 'recruitment_future'),
+          1, 'powtórka: bez nowych zgłoszeń i bez drugiego wpisu w rejestrze');
 
 -- ── 5. Ścieżki komunikacji: kandydat poza automatyzacją ─────────────────────
 INSERT INTO public.journey_definitions (id, tenant_id, key, name, status) VALUES

@@ -143,7 +143,7 @@ const PL: HiringDict = {
   sectionHint: "Puste pole = tekst domyślny ze słownika.",
   newRole: "Nowa oferta",
   retentionHint:
-    "Pliki CV to dane osobowe kandydatów. Job „career-cv-retention” usuwa je z prywatnego bucketu w dwóch sytuacjach: gdy plik nie ma zgłoszenia (porzucony kreator) i gdy proces jest domknięty dłużej niż poniższy okres. Otwarty proces nie traci CV bez względu na wiek.",
+    "Zgłoszenia i pliki CV to dane osobowe kandydatów. Job „career-cv-retention” usuwa plik bez zgłoszenia (porzucony kreator), a gdy proces jest domknięty dłużej niż poniższy okres i kandydat nie ma ważnej zgody na przyszłe rekrutacje - anonimizuje CAŁE zgłoszenie (plik i link do CV, dane kontaktowe, wiadomość, notatki, kontakt CRM istniejący tylko z powodu rekrutacji). Otwarty proces nie traci danych bez względu na wiek - panel oznacza go do przeglądu po 90 dniach bez zmiany etapu. Kandydat dostaje wiadomości o zamknięciu procesu i o przedłużeniu zgody automatycznie (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).",
   retentionDays: "Retencja CV po domknięciu procesu (dni)",
   retentionDaysHint: "Liczone od zmiany etapu na zatrudniony / odrzucony / wycofane. 1-3650.",
   graceHours: "Okno łaski dla pliku bez zgłoszenia (godziny)",
@@ -192,7 +192,7 @@ const EN: HiringDict = {
   sectionHint: "Empty field = default dictionary copy.",
   newRole: "New offer",
   retentionHint:
-    'CV files are candidate personal data. The "career-cv-retention" job removes them from the private bucket in two cases: a file with no application (abandoned form) and a process closed for longer than the window below. An open process never loses its CV, however old.',
+    'Applications and CV files are candidate personal data. The "career-cv-retention" job removes a file with no application (abandoned form) and, when a process has been closed for longer than the window below and the candidate has no valid consent to future recruitment, anonymises the WHOLE application (CV file and link, contact details, message, notes, a CRM contact that exists only because of the application). An open process never loses data, however old - the panel flags it for review after 90 days without a stage change. Candidates automatically receive messages about the process closing and about extending their consent (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).',
   retentionDays: "CV retention after the process closes (days)",
   retentionDaysHint: "Counted from the move to hired / rejected / withdrawn. 1-3650.",
   graceHours: "Grace window for a file with no application (hours)",

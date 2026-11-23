@@ -510,8 +510,67 @@ export const submitContactMessage = createServerFn({ method: "POST" })
           const origin = originFromRequest();
           const roleLabel = (customFields.role_label ?? "").trim() || (data.subject ?? "").trim();
           const futureConsent = normalizedConsents.some((c) => c.key === RECRUITMENT_FUTURE_KEY);
+          // Link wycofania jednym kliknięciem (art. 7 ust. 3 RODO: wycofanie tak
+          // łatwe jak udzielenie). Proces zakłada wyzwalacz przy INSERT, więc
+          // nonce i termin zgody już są. Każda awaria (brak sekretu, odczyt)
+          // = wiadomość z adresem e-mail zamiast linku, nigdy brak potwierdzenia.
+          let withdrawUrl: string | null = null;
+          if (futureConsent) {
+            try {
+              // Kolumny zgody (20261123120000) nie są jeszcze w wygenerowanych
+              // typach - wąski kształt zapytania zamiast parsera typów supabase-js.
+              const loose = supabaseAdmin as unknown as {
+                from: (table: "career_applications") => {
+                  select: (columns: string) => {
+                    eq: (
+                      column: string,
+                      value: string,
+                    ) => {
+                      eq: (
+                        column: string,
+                        value: string,
+                      ) => { maybeSingle: () => PromiseLike<{ data: unknown }> };
+                    };
+                  };
+                };
+              };
+              const { data: app } = await loose
+                .from("career_applications")
+                .select("id, consent_nonce, future_consent_until")
+                .eq("message_id", inserted.id)
+                .eq("tenant_id", inserted.tenant_id)
+                .maybeSingle();
+              const row = app as {
+                id?: string;
+                consent_nonce?: string;
+                future_consent_until?: string | null;
+              } | null;
+              if (row?.id && row.consent_nonce && row.future_consent_until) {
+                const [{ signCareerConsentToken }, { careerConsentUrl }] = await Promise.all([
+                  import("@/lib/careers/futureConsentToken.server"),
+                  import("@/lib/careers/futureConsentLink"),
+                ]);
+                withdrawUrl = careerConsentUrl(
+                  origin,
+                  signCareerConsentToken({
+                    applicationId: row.id,
+                    nonce: row.consent_nonce,
+                    expiresAt: new Date(row.future_consent_until),
+                  }),
+                  data.lang,
+                  "withdraw",
+                );
+              }
+            } catch (err) {
+              console.error(
+                "[contact] career withdraw link skipped",
+                err instanceof Error ? err.message : err,
+              );
+            }
+          }
           return {
             reply: buildApplicationReceivedEmail({
+              withdrawUrl,
               lang: data.lang,
               firstName: data.firstName ?? "",
               roleLabel,

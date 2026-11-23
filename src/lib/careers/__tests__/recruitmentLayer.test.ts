@@ -19,6 +19,9 @@ import {
   normalizeCvUrl,
   parseRecruitmentApplications,
   parseRecruitmentPipeline,
+  futureConsentStatus,
+  needsReview,
+  CAREER_OPEN_REVIEW_DAYS_DEFAULT,
   seniorityLabel,
   stageLabel,
   startLabel,
@@ -370,5 +373,66 @@ describe("cv_purged_at", () => {
     ]);
     expect(parsed[0].cvPath).toBe("");
     expect(parsed[0].cvPurgedAt).toBe("2026-08-14");
+  });
+});
+
+describe("RODO rekrutacji: status zgody i przegląd otwartego procesu", () => {
+  const NOW = new Date("2026-11-23T10:00:00Z");
+
+  it("parsuje zamknięcie, zgodę i anonimizację z wiersza procesu", () => {
+    const pipeline = parseRecruitmentPipeline({
+      stage: "rejected",
+      closed_at: "2026-10-01T10:00:00Z",
+      future_consent_until: "2027-10-01T10:00:00Z",
+      future_consent_withdrawn_at: null,
+      future_consent_basis: "legacy_form",
+      data_purged_at: null,
+    });
+    expect(pipeline).toMatchObject({
+      closed: true,
+      closedAt: "2026-10-01T10:00:00Z",
+      futureConsentUntil: "2027-10-01T10:00:00Z",
+      futureConsentWithdrawnAt: null,
+      futureConsentBasis: "legacy_form",
+      dataPurgedAt: null,
+    });
+  });
+
+  it("futureConsentStatus: brak, ważna, wygasła, wycofana (wycofanie wygrywa)", () => {
+    expect(
+      futureConsentStatus({ futureConsentUntil: null, futureConsentWithdrawnAt: null }, NOW),
+    ).toBe("none");
+    expect(
+      futureConsentStatus(
+        { futureConsentUntil: "2027-01-01T00:00:00Z", futureConsentWithdrawnAt: null },
+        NOW,
+      ),
+    ).toBe("active");
+    expect(
+      futureConsentStatus(
+        { futureConsentUntil: "2026-01-01T00:00:00Z", futureConsentWithdrawnAt: null },
+        NOW,
+      ),
+    ).toBe("expired");
+    expect(
+      futureConsentStatus(
+        {
+          futureConsentUntil: "2026-11-01T00:00:00Z",
+          futureConsentWithdrawnAt: "2026-11-01T00:00:00Z",
+        },
+        NOW,
+      ),
+    ).toBe("withdrawn");
+  });
+
+  it("needsReview: tylko otwarty, niezanonimizowany proces bez zmiany etapu dłużej niż okres", () => {
+    const base = { closed: false, dataPurgedAt: null, stageChangedAt: "2026-07-01T10:00:00Z" };
+    expect(needsReview(base, NOW)).toBe(true);
+    expect(needsReview({ ...base, stageChangedAt: "2026-11-01T10:00:00Z" }, NOW)).toBe(false);
+    expect(needsReview({ ...base, closed: true }, NOW)).toBe(false);
+    expect(needsReview({ ...base, dataPurgedAt: "2026-11-01T10:00:00Z" }, NOW)).toBe(false);
+    expect(needsReview({ ...base, stageChangedAt: null }, NOW)).toBe(false);
+    expect(needsReview(base, NOW, 365)).toBe(false);
+    expect(CAREER_OPEN_REVIEW_DAYS_DEFAULT).toBe(90);
   });
 });

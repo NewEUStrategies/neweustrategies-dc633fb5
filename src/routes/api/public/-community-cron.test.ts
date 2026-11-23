@@ -218,6 +218,26 @@ vi.mock("@/lib/server/careerCvRetention.server", () => ({
   runCareerCvRetention: () => jobs.run("careerCvRetention", [], { removed: 2, scanned: 9 }),
 }));
 
+// Retencja całych zgłoszeń i wiadomości E1-E3 jadą W KROKU careerCvRetention
+// (własny dowód: consentNotices.server.test.ts); tu wyłącznie kolejność
+// pod-kroków i izolacja awarii.
+const careerSubsteps = vi.hoisted(() => ({
+  calls: [] as string[],
+  fail: new Set<string>(),
+}));
+vi.mock("@/lib/careers/consentNotices.server", () => ({
+  runCareerApplicationRetention: async () => {
+    careerSubsteps.calls.push("applications");
+    if (careerSubsteps.fail.has("applications")) throw new Error("scan down");
+    return { due: 1, preview: 0, purged: 1 };
+  },
+  runCareerConsentNotices: async () => {
+    careerSubsteps.calls.push("notices");
+    if (careerSubsteps.fail.has("notices")) throw new Error("mail down");
+    return { claimed: 2, queued: 2, duplicate: 0, suppressed: 0, failed: 0 };
+  },
+}));
+
 vi.mock("@/lib/community/reputationBadges.server", () => ({
   reconcileReputationBadges: (limit: number) =>
     jobs.run("reputationBadges", [limit], { granted: 1, revoked: 0 }),
@@ -942,6 +962,27 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
     expect(payload).toHaveProperty(key);
     // Odznaki reputacji jadą WYŁĄCZNIE w "all" - pojedynczy job ich nie budzi.
     expect(payload).not.toHaveProperty("reputationBadges");
+  });
+
+  it("`?job=career-cv-retention`: retencja zgłoszeń PRZED drenem plików, poczta na końcu, awarie odizolowane", async () => {
+    careerSubsteps.calls = [];
+    careerSubsteps.fail = new Set(["applications", "notices"]);
+    try {
+      const res = await tick({ query: "?job=career-cv-retention" });
+      expect(careerSubsteps.calls).toEqual(["applications", "notices"]);
+      expect(jobs.steps()).toEqual(["careerCvRetention"]);
+      const payload = await body(res);
+      expect(payload).toMatchObject({
+        ok: true,
+        careerCvRetention: {
+          removed: 2,
+          applications: { error: "scan down" },
+          consentNotices: { error: "mail down" },
+        },
+      });
+    } finally {
+      careerSubsteps.fail = new Set();
+    }
   });
 
   it("`?job=journeys` (I9): runner ścieżek z klientem service role, terminem 3 s i limitami 200/50", async () => {

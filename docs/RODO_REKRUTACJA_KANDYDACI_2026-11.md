@@ -1,9 +1,10 @@
 # Rekrutacja: dane kandydatów, retencja CV i ścieżka przedłużania zgody
 
 **Data:** 2026-11-23
-**Status:** PROJEKT do akceptacji administratora danych i weryfikacji przez
-radcę prawnego/adwokata. Żaden tekst z tego dokumentu nie jest opublikowany
-w serwisie ani wpięty w formularz `/zatrudniamy`.
+**Status:** WDROŻONE w kodzie na gałęzi `claude/clever-clarke-debwp5`
+(części D.1-D.3, D.6 i E - patrz część F); do weryfikacji przez radcę
+prawnego/adwokata przed scaleniem. Procedura wewnętrzna (D.4) i rejestr
+czynności (D.5) wymagają przyjęcia przez administratora.
 **Administrator:** Fundacja New European Strategies, ul. Tytusa Chałubińskiego 8,
 00-613 Warszawa, KRS 0001195512, NIP 7011278375
 (`src/lib/legal/registration.ts`).
@@ -353,7 +354,7 @@ decyzji w ciągu kolejnych 90 dni oznacza zamknięcie ze statusem „odrzucony".
 | Proces otwarty | do zamknięcia (z przeglądem po 90 dniach, § 5) | art. 6 ust. 1 lit. b, c RODO | — |
 | Odrzucony lub wycofany, bez zgody na przyszłe rekrutacje | 12 miesięcy `[D1]` od zamknięcia | art. 6 ust. 1 lit. f RODO, tylko przechowywanie | usunięcie pliku i linku CV, anonimizacja zgłoszenia i kontaktu CRM |
 | Zgoda na przyszłe rekrutacje | 12 miesięcy `[D2]` od wyrażenia lub przedłużenia | art. 6 ust. 1 lit. a RODO | jak wyżej, chyba że trwa jeszcze okres z wiersza poprzedniego |
-| Zatrudniony lub zawarta umowa | 3 miesiące od zamknięcia procesu na przeniesienie danych do dokumentacji pracowniczej lub umowy | art. 6 ust. 1 lit. b, c RODO | usunięcie kopii rekrutacyjnej z modułu |
+| Zatrudniony lub zawarta umowa | dane potrzebne do umowy przenosi się do dokumentacji pracowniczej lub umowy niezwłocznie; kopia rekrutacyjna w module - według tego samego ustawienia co odrzuceni (domyślnie 12 miesięcy; zalecane obniżenie do 90 dni w `/admin/hiring`) | art. 6 ust. 1 lit. b, c RODO | anonimizacja kopii rekrutacyjnej w module |
 | Plik z porzuconego formularza | 24 godziny | brak celu | usunięcie |
 | Kopie w poczcie (powiadomienia, załączniki) | 7 dni od wprowadzenia do modułu | — | usunięcie |
 | Zapis zgody (dowód) | okres przedawnienia roszczeń po wygaśnięciu lub wycofaniu zgody | art. 6 ust. 1 lit. c i f, art. 7 ust. 1 RODO | usunięcie |
@@ -434,7 +435,8 @@ zgody.
 | E2 | prośba o przedłużenie zgody | 30 dni przed wygaśnięciem | kandydat z aktywną zgodą |
 | E3 | przypomnienie | 7 dni przed wygaśnięciem, jeżeli brak decyzji | jw. |
 | E4 | potwierdzenie przedłużenia | natychmiast po kliknięciu | jw. |
-| E5 | potwierdzenie wycofania zgody lub usunięcia danych | natychmiast po wycofaniu; w dniu usunięcia po wygaśnięciu | jw. |
+| E5 | potwierdzenie wycofania zgody | natychmiast po wycofaniu (po cichym wygaśnięciu - bez wiadomości: adres jest anonimizowany razem ze zgłoszeniem) | jw. |
+| EL | informacja dla kandydatów sprzed zmiany formularza o uznaniu zgody (część F.2) | jednorazowo po wdrożeniu | kandydat z dawnego formularza |
 
 **E0. Potwierdzenie przyjęcia zgłoszenia**
 
@@ -672,3 +674,76 @@ Uwaga metodologiczna: tekst wyroku III OSK 2700/22 i poradnika UODO
 „Ochrona danych osobowych w miejscu pracy" przywołano za omówieniami (poz. 4-6);
 przed publikacją D.1 prawnik powinien zweryfikować je w CBOSA
 (orzeczenia.nsa.gov.pl) i na uodo.gov.pl.
+
+
+---
+
+## F. Stan wdrożenia (2026-11-23)
+
+### F.1. Co zostało wdrożone
+
+| Element | Gdzie | Dowód |
+|---|---|---|
+| Formularz bez obowiązkowej zgody, klauzula z linkiem, dwie zgody nieobowiązkowe (wersjonowane, treść kanoniczna) | `src/components/careers/organisms/CareersApplyForm.tsx`, `src/lib/careers/recruitmentConsent.ts` | `careersApplyForm*.test.tsx`, `recruitmentConsent.test.ts` |
+| Serwer: kanonizacja zgód, brak zastępczej „zgody RODO", blokada newslettera z formularza rekrutacyjnego, E0 z linkiem wycofania, powiadomienie personelu bez danych osobowych | `src/lib/contact.functions.ts`, `src/lib/careers/recruitmentEmails.ts` | `contactFunctions.test.ts` (sekcja RODO), `recruitmentEmails.test.ts` |
+| Klauzula art. 13 w polityce prywatności (PL/EN), wpisy w polityce przetwarzania | `src/lib/legal/content/privacy.ts` (`#rekrutacja`), `dataProcessing.ts` | `recruitmentNoticeLegal.test.ts` |
+| Migracja: zgoda na przyszłe rekrutacje, `closed_at`, retencja CAŁEGO zgłoszenia z bezpiecznym startem 14 dni, ochrona CV ważną zgodą, decyzja z linku, kolejka E1/E2/E3/EL, uznanie zgody kandydatów sprzed zmiany | `supabase/migrations/20261123120000_careers_future_consent_application_retention.sql` (lustro 0418) | `scripts/careers-harness/runtime_test.sql` sekcje 19-25, pgTAP `careers_future_consent_retention_test.sql` (28) |
+| Kandydaci poza ścieżkami komunikacji | `supabase/migrations/20261123120100_journeys_exclude_careers_leads.sql` (lustro 0419) | pgTAP j.w., istniejące suity `journeys_*` |
+| Job: retencja zgłoszeń, dren plików, wiadomości E1-E3/EL | `src/lib/careers/consentNotices.server.ts`, krok `careerCvRetention` w `community-cron` | `consentNotices.server.test.ts`, `-community-cron.test.ts` |
+| Link decyzji kandydata (HMAC, nonce jednorazowy, GET bez skutków, POST z przycisku) | `src/routes/api.public.careers.consent.ts`, `src/routes/rekrutacja.zgoda.tsx`, `src/lib/careers/futureConsentToken.server.ts` | `-api.public.careers.consent.test.ts`, `futureConsentToken.test.ts` |
+| Panel: status zgody, podstawa (w tym uznanie z dawnego formularza), anonimizacja, oznaczenie „Do przeglądu" | `src/routes/admin.careers.tsx`, `src/lib/careers/recruitmentLayer.ts` | `adminCareersRoute.test.tsx` (sekcja RODO), `recruitmentLayer.test.ts` |
+
+### F.2. Decyzja administratora: kandydaci sprzed zmiany formularza
+
+Polecenie administratora (2026-11-23): „osoby, które już wysłały CV - domyślnie
+niech mają akceptację włączoną - taka była ich intencja do wysłania - my
+ubieramy to prawnie w szczegóły".
+
+Wykonanie (`_career_legacy_future_consent_backfill`, punkt I migracji):
+
+- podstawa: zgoda z dawnego formularza („Zgadzam się na przetwarzanie moich
+  danych w celu prowadzenia rekrutacji przez New European Strategies.") -
+  treść nie zawężała celu do jednego naboru, a zgłoszenia spontaniczne z natury
+  dotyczyły rekrutacji w ogóle; uznajemy ją za obejmującą przyszłe rekrutacje;
+- okres: 12 miesięcy OD ZGŁOSZENIA, nie krócej niż 45 dni od wdrożenia (czas na
+  informację EL i prośby E2/E3); brak odpowiedzi na prośbę o przedłużenie =
+  wygaśnięcie i anonimizacja zgodnie z retencją;
+- przejrzystość: jednorazowa wiadomość EL z linkiem do strony decyzji
+  (wycofanie albo świadome udzielenie na 12 miesięcy) oraz zdanie w klauzuli
+  `/polityka-prywatnosci#rekrutacja`;
+- rozliczalność: wpis w `crm_consent_log` (`careers-legacy-consent`,
+  wersja `recruitment-legacy-2026-11`) opisuje UZNANIE wcześniejszej zgody,
+  nie nowe oświadczenie; panel pokazuje podstawę „uznana z dawnego formularza";
+- wyłączenia: osoby zatrudnione, zgłoszenia zanonimizowane, zgłoszenia bez
+  dawnej zgody.
+
+**Ryzyko prawne (do oceny przez prawnika).** RODO nie zna zgody domniemanej:
+zgoda wymaga wyraźnego działania (art. 4 pkt 11), bierność nie jest zgodą
+(motyw 32), a pole zaznaczone domyślnie nie jest ważną zgodą (TSUE,
+C-673/17 Planet49). Organ nadzorczy może uznać, że dawna treść („w celu
+prowadzenia rekrutacji") obejmowała wyłącznie rekrutację, na którą kandydat
+aplikował, a wtedy przetwarzanie w bazie kandydatów do czasu reakcji na EL/E2
+byłoby pozbawione podstawy (por. upomnienie Prezesa UODO z 2022 r. za
+nieusunięcie danych kandydatki, sprawa zakończona wyrokiem NSA
+III OSK 2700/22). Rozwiązanie ogranicza to ryzyko - okres liczony od
+zgłoszenia, jawność, jednorazowe łatwe wycofanie, wygaśnięcie bez odpowiedzi -
+ale go nie usuwa. Wariant bezpieczniejszy, gdyby prawnik go zalecił: zamiast uznania
+zgody - wyłącznie jednorazowa wiadomość z prośbą o świadome udzielenie zgody
+(link „grant"), bez ustawiania `future_consent_until` z mocy wstecznej; zmiana
+dotyczy wyłącznie funkcji `_career_legacy_future_consent_backfill` i treści EL,
+reszta ścieżki zostaje bez zmian.
+
+### F.3. Wdrożenie (kolejność)
+
+1. Recenzja prawna części D.1 i F.2, decyzja o wariancie F.2.
+2. PR z gałęzi, zielone `Required release checks`.
+3. Baza: wpisy dziennika idx 418-419 (lustra 0418, 0419) zgodnie z
+   `docs/RUNBOOK_MIGRACJE_LOVABLE.md` §4 (migracja przed publikacją frontu -
+   nowy formularz zakłada kolumny procesu; stary front działa na nowej bazie).
+4. Publikacja frontu. Jeżeli `/admin/versions` ma opublikowaną wersję polityki
+   prywatności, trzeba opublikować nową wersję z treści bazowej - opublikowana
+   wersja ma pierwszeństwo przed kodem.
+5. Sekret `SESSION_SECRET` musi być ustawiony w środowisku serwera (podpis
+   linków; bez niego E0 podaje adres e-mail zamiast linku, a E1-E3 czekają).
+6. Przez 14 dni po wdrożeniu retencja zgłoszeń działa w trybie podglądu;
+   liczniki w wyniku joba `career-cv-retention` (`applications.preview`).

@@ -35,6 +35,9 @@ import {
   isCareerCvPath,
   normalizeCvUrl,
   parseRecruitmentPipeline,
+  futureConsentStatus,
+  needsReview,
+  CAREER_OPEN_REVIEW_DAYS_DEFAULT,
   seniorityLabel,
   stageLabel,
   startLabel,
@@ -98,6 +101,14 @@ interface CareersDict {
   stageFilterAll: string;
   stageFilterOpen: string;
   stageFilterClosed: string;
+  consentNone: string;
+  consentActive: string;
+  consentLegacy: string;
+  consentExpired: string;
+  consentWithdrawn: string;
+  dataPurged: string;
+  needsReview: string;
+  needsReviewHint: string;
 }
 
 const PL: CareersDict = {
@@ -145,6 +156,15 @@ const PL: CareersDict = {
   stageFilterOpen: "W toku",
   stageFilterClosed: "Domknięte",
   none: "-",
+  consentNone: "Bez zgody na przyszłe rekrutacje",
+  consentActive: "Baza kandydatów do {date}",
+  consentLegacy: "uznana z dawnego formularza",
+  consentExpired: "Zgoda na przyszłe rekrutacje wygasła {date}",
+  consentWithdrawn: "Zgoda wycofana {date}",
+  dataPurged: "Dane usunięte (retencja) · {date}",
+  needsReview: "Do przeglądu",
+  needsReviewHint:
+    "Etap bez zmiany dłużej niż okres przeglądu - zaktualizuj etap albo zamknij proces. Otwarty proces nie traci danych automatycznie.",
 };
 
 const EN: CareersDict = {
@@ -193,6 +213,15 @@ const EN: CareersDict = {
   stageFilterOpen: "In progress",
   stageFilterClosed: "Closed",
   none: "-",
+  consentNone: "No consent to future recruitment",
+  consentActive: "Candidate pool until {date}",
+  consentLegacy: "recognised from the previous form",
+  consentExpired: "Consent to future recruitment expired {date}",
+  consentWithdrawn: "Consent withdrawn {date}",
+  dataPurged: "Data deleted (retention) · {date}",
+  needsReview: "Needs review",
+  needsReviewHint:
+    "Stage unchanged for longer than the review period - update the stage or close the process. An open process never loses data automatically.",
 };
 
 interface CareerApplication {
@@ -221,6 +250,46 @@ interface StageEvent {
 }
 
 /**
+ * Status zgody na przyszłe rekrutacje (RODO, 20261123120000): personel widzi,
+ * czy kandydat jest w bazie kandydatów i do kiedy - wykorzystanie CV przy
+ * kolejnym naborze wymaga ważnej zgody (D.4 § 8 procedury).
+ */
+function FutureConsentBadge({
+  pipeline,
+  labels,
+}: {
+  pipeline: RecruitmentPipeline;
+  labels: Pick<
+    CareersDict,
+    "consentNone" | "consentActive" | "consentLegacy" | "consentExpired" | "consentWithdrawn"
+  >;
+}) {
+  const status = futureConsentStatus(pipeline);
+  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "");
+  if (status === "active") {
+    const legacy =
+      pipeline.futureConsentBasis === "legacy_form" ? ` (${labels.consentLegacy})` : "";
+    return (
+      <Badge className="text-[10px]">
+        {labels.consentActive.replace("{date}", date(pipeline.futureConsentUntil))}
+        {legacy}
+      </Badge>
+    );
+  }
+  const text =
+    status === "withdrawn"
+      ? labels.consentWithdrawn.replace("{date}", date(pipeline.futureConsentWithdrawnAt))
+      : status === "expired"
+        ? labels.consentExpired.replace("{date}", date(pipeline.futureConsentUntil))
+        : labels.consentNone;
+  return (
+    <Badge variant="outline" className="text-[10px]">
+      {text}
+    </Badge>
+  );
+}
+
+/**
  * CV kandydata: plik z prywatnego bucketu `career-cv` (podpisany link ważny
  * 5 minut) albo zewnętrzny link podany w formularzu.
  */
@@ -229,7 +298,7 @@ function CvAccess({
   labels,
 }: {
   custom: Record<string, string>;
-  labels: Pick<CareersDict, "cv" | "cvOpen" | "cvMissing" | "cvError" | "cvPurged">;
+  labels: Pick<CareersDict, "cv" | "cvOpen" | "cvMissing" | "cvError" | "cvPurged" | "dataPurged">;
 }) {
   const [busy, setBusy] = useState(false);
   // Ścieżka pliku jest sanityzowana już przy zapisie, ale zgłoszenia sprzed tej
@@ -245,9 +314,16 @@ function CvAccess({
     // rozróżnienia operator widziałby "Brak CV" i szukałby błędu w formularzu,
     // a plik został skasowany zgodnie z polityką.
     const purged = (custom.cv_purged_at ?? "").trim();
+    // Anonimizacja CAŁEGO zgłoszenia (20261123120000) zostawia `data_purged_at`.
+    const dataPurged = (custom.data_purged_at ?? "").trim();
     return (
       <span className="text-xs text-muted-foreground">
-        {labels.cv}: {purged ? `${labels.cvPurged} · ${purged}` : labels.cvMissing}
+        {labels.cv}:{" "}
+        {dataPurged
+          ? labels.dataPurged.replace("{date}", dataPurged)
+          : purged
+            ? `${labels.cvPurged} · ${purged}`
+            : labels.cvMissing}
       </span>
     );
   }
@@ -292,6 +368,22 @@ function AdminCareersPage() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"open" | "all" | "archived">("open");
   const [stageFilter, setStageFilter] = useState<"all" | "open" | "closed" | CareerStage>("all");
+  // Okres przeglądu otwartego procesu (`career_settings.open_review_days`,
+  // 20261123120000). Kolumny nie ma jeszcze w wygenerowanych typach - wąski
+  // kształt przez `as`, wartość domyślna przy braku wiersza albo migracji.
+  const { data: reviewDays = CAREER_OPEN_REVIEW_DAYS_DEFAULT } = useQuery({
+    queryKey: ["admin-career-review-days"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("career_settings")
+        .select("*")
+        .limit(1)
+        .maybeSingle();
+      if (error) return CAREER_OPEN_REVIEW_DAYS_DEFAULT;
+      const value = (data as { open_review_days?: unknown } | null)?.open_review_days;
+      return typeof value === "number" && value > 0 ? value : CAREER_OPEN_REVIEW_DAYS_DEFAULT;
+    },
+  });
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -311,7 +403,7 @@ function AdminCareersPage() {
         // poziomie typow, a konkatenacja daje `string` i cofa wynik do
         // GenericStringError (embed przestaje sie typowac).
         .select(
-          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id)",
+          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at)",
         )
         .eq("form_id", CAREERS_FORM_ID)
         .order("created_at", { ascending: false })
@@ -582,6 +674,14 @@ function AdminCareersPage() {
                       {stageLabel(m.pipeline.stage, adminLang)}
                     </span>
                   )}
+                  {m.pipeline && needsReview(m.pipeline, new Date(), reviewDays) && (
+                    <span
+                      className="ml-1 mt-1 inline-flex h-4 items-center rounded bg-amber-500/15 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                      title={L.needsReviewHint}
+                    >
+                      {L.needsReview}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -623,6 +723,14 @@ function AdminCareersPage() {
                     {current.archived_at && (
                       <Badge variant="outline" className="text-[10px]">
                         {L.archived}
+                      </Badge>
+                    )}
+                    {current.pipeline && (
+                      <FutureConsentBadge pipeline={current.pipeline} labels={L} />
+                    )}
+                    {current.pipeline && needsReview(current.pipeline, new Date(), reviewDays) && (
+                      <Badge variant="secondary" className="text-[10px]" title={L.needsReviewHint}>
+                        {L.needsReview}
                       </Badge>
                     )}
                   </div>

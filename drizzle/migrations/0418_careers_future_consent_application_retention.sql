@@ -47,7 +47,23 @@
 --      albo przedłużenie / wycofanie), wpis w `crm_consent_log`, rotacja nonce.
 --   H. `career_consent_notice_claim` / `career_consent_notice_release` -
 --      kolejka wiadomości E1 (zamknięcie procesu), E2 (prośba o przedłużenie,
---      30 dni przed wygaśnięciem), E3 (przypomnienie, 7 dni przed).
+--      30 dni przed wygaśnięciem), E3 (przypomnienie, 7 dni przed) i EL
+--      (informacja dla kandydatów sprzed zmiany formularza, punkt I).
+--   I. KANDYDACI SPRZED ZMIANY FORMULARZA (decyzja administratora 2026-11-23:
+--      „osoby, które już wysłały CV - domyślnie niech mają akceptację
+--      włączoną, taka była ich intencja"). `_career_legacy_future_consent_backfill`
+--      uznaje zgodę z dawnego formularza („Zgadzam się na przetwarzanie moich
+--      danych w celu prowadzenia rekrutacji przez New European Strategies.")
+--      za obejmującą przyszłe rekrutacje: treść nie zawężała celu do jednego
+--      naboru, a zgłoszenia spontaniczne z natury dotyczyły rekrutacji
+--      w ogóle. Ramy, które czynią to rozliczalnym (art. 5 ust. 2, art. 7
+--      ust. 1, art. 13 ust. 3 RODO): okres 12 miesięcy OD ZGŁOSZENIA (nie od
+--      wdrożenia), ale nie krócej niż 45 dni od wdrożenia - tak, żeby każdy
+--      dostał informację EL z linkiem wycofania, a potem prośbę o przedłużenie
+--      E2/E3 (brak odpowiedzi = wygaśnięcie); wpis w rejestrze zgód opisuje
+--      UZNANIE wcześniejszej zgody, a nie nowe oświadczenie; bez osób
+--      zatrudnionych, zgłoszeń zanonimizowanych i tych, które nie zawierały
+--      dawnej zgody. Podstawa `future_consent_basis` = `legacy_form`.
 --
 -- OKRES ZGODY = 12 MIESIĘCY to część TREŚCI zgody
 -- (`RECRUITMENT_FUTURE_MONTHS` w src/lib/careers/recruitmentConsent.ts), więc
@@ -115,7 +131,21 @@ ALTER TABLE public.career_applications
   ADD COLUMN IF NOT EXISTS closure_notice_sent_at timestamptz,
   ADD COLUMN IF NOT EXISTS future_notice_sent_at timestamptz,
   ADD COLUMN IF NOT EXISTS future_reminder_sent_at timestamptz,
-  ADD COLUMN IF NOT EXISTS data_purged_at timestamptz;
+  ADD COLUMN IF NOT EXISTS data_purged_at timestamptz,
+  ADD COLUMN IF NOT EXISTS future_consent_basis text,
+  ADD COLUMN IF NOT EXISTS legacy_notice_sent_at timestamptz;
+
+DO $$
+BEGIN
+  ALTER TABLE public.career_applications
+    ADD CONSTRAINT career_applications_future_consent_basis_check
+    CHECK (future_consent_basis IS NULL OR future_consent_basis IN ('form', 'link', 'legacy_form'));
+EXCEPTION WHEN duplicate_object THEN
+  NULL;
+END $$;
+
+COMMENT ON COLUMN public.career_applications.future_consent_basis IS
+  'Skad zgoda na przyszle rekrutacje: form (pole formularza), link (decyzja z wiadomosci), legacy_form (uznanie zgody z formularza sprzed 2026-11-23, punkt I migracji 20261123120000).';
 
 COMMENT ON COLUMN public.career_applications.closed_at IS
   'Chwila wejscia w etap zamkniety (hired / rejected / withdrawn); NULL przy procesie otwartym. Od niej biegnie okres przechowywania.';
@@ -141,9 +171,7 @@ UPDATE public.career_applications
  WHERE closure_notice_sent_at IS NULL
    AND closed_at IS NOT NULL;
 
--- Zgłoszenia złożone przed tą migracją nie miały pola zgody na przyszłe
--- rekrutacje (formularz zbierał wtedy jedną, obowiązkową zgodę na bieżącą
--- rekrutację), więc nikt nie dostaje zgody „z mocy wstecznej".
+-- Zgłoszenia złożone przed tą migracją: punkt I na końcu pliku.
 
 CREATE INDEX IF NOT EXISTS career_applications_retention_idx
   ON public.career_applications (tenant_id, closed_at)
@@ -180,11 +208,12 @@ BEGIN
     ) INTO v_future;
   END IF;
   INSERT INTO public.career_applications (
-    tenant_id, message_id, future_consent_at, future_consent_until
+    tenant_id, message_id, future_consent_at, future_consent_until, future_consent_basis
   ) VALUES (
     NEW.tenant_id, NEW.id,
     CASE WHEN v_future THEN NEW.created_at END,
-    CASE WHEN v_future THEN NEW.created_at + make_interval(months => 12) END
+    CASE WHEN v_future THEN NEW.created_at + make_interval(months => 12) END,
+    CASE WHEN v_future THEN 'form' END
   )
   ON CONFLICT (message_id) DO NOTHING;
   RETURN NEW;
@@ -603,6 +632,7 @@ BEGIN
        SET future_consent_at = now(),
            future_consent_until = v_until,
            future_consent_withdrawn_at = NULL,
+           future_consent_basis = 'link',
            future_notice_sent_at = NULL,
            future_reminder_sent_at = NULL,
            consent_nonce = v_new_nonce
@@ -698,7 +728,7 @@ BEGIN
     WITH base AS (
       SELECT a.id, a.tenant_id, a.stage, a.closed_at, a.consent_nonce,
              a.future_consent_until, a.future_notice_sent_at, a.future_reminder_sent_at,
-             a.closure_notice_sent_at,
+             a.closure_notice_sent_at, a.future_consent_basis, a.legacy_notice_sent_at,
              COALESCE(s.cv_retention_days, 365) AS retention_days,
              COALESCE(s.closure_notice_enabled, true) AS closure_enabled,
              m.email, m.first_name, m.lang, m.custom ->> 'role_label' AS role_label
@@ -722,6 +752,15 @@ BEGIN
        WHERE b.future_consent_until > now()
          AND b.future_consent_until <= now() + interval '30 days'
          AND b.future_notice_sent_at IS NULL
+         -- Kandydat sprzed zmiany formularza najpierw dostaje informację EL.
+         AND (b.future_consent_basis IS DISTINCT FROM 'legacy_form'
+              OR b.legacy_notice_sent_at <= now() - interval '3 days')
+      UNION ALL
+      SELECT b.*, 'legacy'::text
+        FROM base b
+       WHERE b.future_consent_basis = 'legacy_form'
+         AND b.legacy_notice_sent_at IS NULL
+         AND b.future_consent_until > now()
       UNION ALL
       SELECT b.*, 'reminder'::text
         FROM base b
@@ -741,6 +780,9 @@ BEGIN
     ELSIF r.kind = 'renewal' THEN
       UPDATE public.career_applications SET future_notice_sent_at = now()
        WHERE id = r.id AND future_notice_sent_at IS NULL;
+    ELSIF r.kind = 'legacy' THEN
+      UPDATE public.career_applications SET legacy_notice_sent_at = now()
+       WHERE id = r.id AND legacy_notice_sent_at IS NULL;
     ELSE
       UPDATE public.career_applications SET future_reminder_sent_at = now()
        WHERE id = r.id AND future_reminder_sent_at IS NULL;
@@ -759,6 +801,7 @@ BEGIN
       'role_label', COALESCE(r.role_label, ''),
       'nonce', r.consent_nonce,
       'future_consent_until', r.future_consent_until,
+      'future_consent_basis', r.future_consent_basis,
       'retention_until', r.closed_at + make_interval(days => r.retention_days)
     ));
   END LOOP;
@@ -782,6 +825,8 @@ BEGIN
     UPDATE public.career_applications SET future_notice_sent_at = NULL WHERE id = _application;
   ELSIF _kind = 'reminder' THEN
     UPDATE public.career_applications SET future_reminder_sent_at = NULL WHERE id = _application;
+  ELSIF _kind = 'legacy' THEN
+    UPDATE public.career_applications SET legacy_notice_sent_at = NULL WHERE id = _application;
   ELSE
     RETURN false;
   END IF;
@@ -794,4 +839,92 @@ GRANT EXECUTE ON FUNCTION public.career_consent_notice_claim(integer) TO service
 GRANT EXECUTE ON FUNCTION public.career_consent_notice_release(uuid, text) TO service_role;
 
 COMMENT ON FUNCTION public.career_consent_notice_claim(integer) IS
-  'Kolejka wiadomosci do kandydatow: E1 (zamkniecie procesu), E2 (prosba o przedluzenie zgody 30 dni przed wygasnieciem), E3 (przypomnienie 7 dni przed). Oznacza wyslanie przy wydaniu; nieudana wysylka -> career_consent_notice_release. Tylko service_role (job career-cv-retention).';
+  'Kolejka wiadomosci do kandydatow: E1 (zamkniecie procesu), E2 (prosba o przedluzenie zgody 30 dni przed wygasnieciem), E3 (przypomnienie 7 dni przed), EL (informacja o uznaniu zgody z formularza sprzed 2026-11-23). Oznacza wyslanie przy wydaniu; nieudana wysylka -> career_consent_notice_release. Tylko service_role (job career-cv-retention).';
+
+-- ----------------------------------------------------------------------------
+-- I) Kandydaci sprzed zmiany formularza - uznanie zgody (opis w nagłówku)
+-- ----------------------------------------------------------------------------
+-- Dawny formularz: `consent = true` (pole obowiązkowe) i - od wprowadzenia
+-- rejestru zgód w formularzu - wpis `recruitment` w `consents`. Nowy formularz
+-- wysyła `consent = false` i nigdy klucza `recruitment`, więc funkcja nie
+-- obejmie zgłoszenia złożonego po zmianie, nawet przy ponownym wywołaniu.
+-- Idempotentna: zgłoszenie z jakąkolwiek zgodą (także wycofaną) nie jest
+-- ruszane, a wpis w rejestrze powstaje raz na zgłoszenie.
+CREATE OR REPLACE FUNCTION public._career_legacy_future_consent_backfill()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_count integer := 0;
+BEGIN
+  WITH legacy AS (
+    SELECT a.id, m.created_at
+      FROM public.career_applications a
+      JOIN public.contact_messages m
+        ON m.id = a.message_id AND m.tenant_id = a.tenant_id
+     WHERE a.future_consent_at IS NULL
+       AND a.future_consent_withdrawn_at IS NULL
+       AND a.data_purged_at IS NULL
+       AND a.stage <> 'hired'
+       AND m.email IS NOT NULL AND m.email <> '[redacted]'
+       AND (
+         m.consent IS TRUE
+         OR EXISTS (
+           SELECT 1 FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(m.consents) = 'array' THEN m.consents ELSE '[]'::jsonb END
+           ) c
+            WHERE c ->> 'key' = 'recruitment'
+              AND COALESCE((c ->> 'given')::boolean, true)
+         )
+       )
+  )
+  UPDATE public.career_applications a
+     SET future_consent_at = l.created_at,
+         future_consent_until = GREATEST(
+           l.created_at + make_interval(months => 12),
+           now() + interval '45 days'
+         ),
+         future_consent_basis = 'legacy_form'
+    FROM legacy l
+   WHERE a.id = l.id;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+
+  -- Rejestr zgód (pełny schemat; harness kariery go nie ma). Wpis opisuje
+  -- UZNANIE zgody z dawnego formularza - nie udaje nowego oświadczenia.
+  IF to_regclass('public.crm_consent_log') IS NOT NULL THEN
+    INSERT INTO public.crm_consent_log (
+      tenant_id, email, source_type, source_id, form_id, form_name,
+      consent_key, consent_text, consent_version, given, lang
+    )
+    SELECT a.tenant_id, m.email, 'contact_form'::public.crm_source_type, m.id,
+           'careers', 'careers-legacy-consent',
+           'recruitment_future',
+           'Uznanie zgody z formularza rekrutacyjnego sprzed 2026-11-23 („Zgadzam się na przetwarzanie moich danych w celu prowadzenia rekrutacji przez New European Strategies.”) za obejmującą przyszłe rekrutacje do '
+             || to_char(a.future_consent_until AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM-DD')
+             || '. Kandydat otrzymuje informację e-mailem z możliwością wycofania zgody jednym kliknięciem, a przed wygaśnięciem - prośbę o przedłużenie.',
+           'recruitment-legacy-2026-11',
+           true,
+           COALESCE(m.lang, 'pl')
+      FROM public.career_applications a
+      JOIN public.contact_messages m ON m.id = a.message_id AND m.tenant_id = a.tenant_id
+     WHERE a.future_consent_basis = 'legacy_form'
+       AND NOT EXISTS (
+         SELECT 1 FROM public.crm_consent_log cl
+          WHERE cl.tenant_id = a.tenant_id
+            AND cl.source_id = m.id
+            AND cl.consent_key = 'recruitment_future'
+       );
+  END IF;
+
+  RETURN v_count;
+END $$;
+
+REVOKE ALL ON FUNCTION public._career_legacy_future_consent_backfill()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+COMMENT ON FUNCTION public._career_legacy_future_consent_backfill() IS
+  'Uznanie zgody z formularza rekrutacyjnego sprzed 2026-11-23 za obejmujaca przyszle rekrutacje (decyzja administratora 2026-11-23): 12 miesiecy od zgloszenia, nie krocej niz 45 dni od wdrozenia, z wpisem w rejestrze zgod i wiadomoscia EL. Wolana raz przez te migracje.';
+
+SELECT public._career_legacy_future_consent_backfill();

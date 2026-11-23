@@ -129,6 +129,13 @@ export interface RecruitmentPipelineRow {
   rejection_reason?: string | null;
   next_step_at?: string | null;
   owner_id?: string | null;
+  // RODO rekrutacji (20261123120000): zamknięcie, zgoda na przyszłe
+  // rekrutacje i anonimizacja całego zgłoszenia.
+  closed_at?: string | null;
+  future_consent_until?: string | null;
+  future_consent_withdrawn_at?: string | null;
+  future_consent_basis?: string | null;
+  data_purged_at?: string | null;
 }
 
 /** Warstwa procesu jednego zgłoszenia. */
@@ -143,6 +150,47 @@ export interface RecruitmentPipeline {
   ownerId: string | null;
   /** Czy proces jest domknięty - od tego momentu liczy się retencja CV. */
   closed: boolean;
+  /** Chwila zamknięcia procesu (początek okresu przechowywania). */
+  closedAt: string | null;
+  /** Koniec zgody na przyszłe rekrutacje (`null` = nigdy nie udzielona). */
+  futureConsentUntil: string | null;
+  /** Chwila wycofania zgody przez kandydata. */
+  futureConsentWithdrawnAt: string | null;
+  /** Skąd zgoda: pole formularza, decyzja z linku, uznanie z dawnego formularza. */
+  futureConsentBasis: "form" | "link" | "legacy_form" | null;
+  /** Chwila anonimizacji całego zgłoszenia. */
+  dataPurgedAt: string | null;
+}
+
+/** Status zgody na przyszłe rekrutacje do pokazania w panelu. */
+export type FutureConsentStatus = "none" | "active" | "expired" | "withdrawn";
+
+export function futureConsentStatus(
+  pipeline: Pick<RecruitmentPipeline, "futureConsentUntil" | "futureConsentWithdrawnAt">,
+  now: Date = new Date(),
+): FutureConsentStatus {
+  if (pipeline.futureConsentWithdrawnAt) return "withdrawn";
+  if (!pipeline.futureConsentUntil) return "none";
+  return new Date(pipeline.futureConsentUntil).getTime() > now.getTime() ? "active" : "expired";
+}
+
+/** Domyślny przegląd otwartego procesu (`career_settings.open_review_days`). */
+export const CAREER_OPEN_REVIEW_DAYS_DEFAULT = 90;
+
+/**
+ * Otwarty proces bez zmiany etapu dłużej niż okres przeglądu (luka L7):
+ * panel go oznacza, decyzję podejmuje człowiek - otwarty proces nie traci
+ * danych automatycznie.
+ */
+export function needsReview(
+  pipeline: Pick<RecruitmentPipeline, "closed" | "stageChangedAt" | "dataPurgedAt">,
+  now: Date = new Date(),
+  reviewDays: number = CAREER_OPEN_REVIEW_DAYS_DEFAULT,
+): boolean {
+  if (pipeline.closed || pipeline.dataPurgedAt || !pipeline.stageChangedAt) return false;
+  const changed = new Date(pipeline.stageChangedAt).getTime();
+  if (Number.isNaN(changed)) return false;
+  return now.getTime() - changed > reviewDays * 24 * 60 * 60 * 1000;
 }
 
 /** Jedno zgłoszenie kandydata, gotowe do wyświetlenia. */
@@ -248,6 +296,16 @@ export function parseRecruitmentPipeline(
     nextStepAt: str(row.next_step_at) || null,
     ownerId: str(row.owner_id) || null,
     closed: CAREER_CLOSED_STAGES.includes(stage),
+    closedAt: str(row.closed_at) || null,
+    futureConsentUntil: str(row.future_consent_until) || null,
+    futureConsentWithdrawnAt: str(row.future_consent_withdrawn_at) || null,
+    futureConsentBasis:
+      row.future_consent_basis === "form" ||
+      row.future_consent_basis === "link" ||
+      row.future_consent_basis === "legacy_form"
+        ? row.future_consent_basis
+        : null,
+    dataPurgedAt: str(row.data_purged_at) || null,
   };
 }
 

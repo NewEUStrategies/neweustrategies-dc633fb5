@@ -1028,7 +1028,7 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
     // `GenericStringError` i embed przestaje się typować. Dowód jest dwustronny:
     // literał w źródle i jeden ciągły argument w wywołaniu.
     expect(read(ROUTE_FILE)).toContain(
-      "career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id)",
+      "career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at)",
     );
     await mount();
     await waitFor(() => expect(listChains().length).toBeGreaterThan(0));
@@ -2343,6 +2343,70 @@ describe("/admin/careers - warstwa procesu zgłoszenia", () => {
   });
 });
 
+describe("/admin/careers - RODO rekrutacji (zgoda, anonimizacja, przegląd)", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString();
+  const zProcesem = (
+    over: Partial<RecruitmentPipelineRow> = {},
+    custom: Record<string, unknown> | undefined = undefined,
+  ) => [
+    application({
+      read_at: "2026-08-21T09:00:00.000Z",
+      career_applications: pipelineRow({ stage_changed_at: iso(-5), ...over }),
+      ...(custom ? { custom } : {}),
+    }),
+  ];
+
+  it("ważna zgoda uznana z dawnego formularza: termin i podstawa widoczne dla personelu", async () => {
+    h.rows = zProcesem({ future_consent_until: iso(40), future_consent_basis: "legacy_form" });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(
+      screen.getByText(/^Baza kandydatów do .+\(uznana z dawnego formularza\)$/),
+    ).toBeInTheDocument();
+  });
+
+  it("brak, wygaśnięcie i wycofanie zgody mają własne napisy", async () => {
+    h.rows = zProcesem();
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText("Bez zgody na przyszłe rekrutacje")).toBeInTheDocument();
+    first.unmount();
+
+    h.rows = zProcesem({ future_consent_until: iso(-3) });
+    const second = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/^Zgoda na przyszłe rekrutacje wygasła /)).toBeInTheDocument();
+    second.unmount();
+
+    h.rows = zProcesem({ future_consent_until: iso(-1), future_consent_withdrawn_at: iso(-1) });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/^Zgoda wycofana /)).toBeInTheDocument();
+  });
+
+  it("otwarty proces bez zmiany etapu dłużej niż 90 dni jest oznaczony do przeglądu, zamknięty - nie", async () => {
+    h.rows = zProcesem({ stage: "screening", stage_changed_at: iso(-120) });
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getAllByText("Do przeglądu").length).toBeGreaterThan(0);
+    first.unmount();
+
+    h.rows = zProcesem({ stage: "rejected", stage_changed_at: iso(-120), closed_at: iso(-120) });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.queryByText("Do przeglądu")).toBeNull();
+  });
+
+  it("zgłoszenie zanonimizowane pokazuje datę usunięcia danych zamiast „Brak CV”", async () => {
+    h.rows = zProcesem({ data_purged_at: iso(-1) }, { data_purged_at: "2026-11-23", role: "open" });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/Dane usunięte \(retencja\) · 2026-11-23/)).toBeInTheDocument();
+    expect(screen.queryByText(/Brak CV/)).toBeNull();
+  });
+});
+
 describe("/admin/careers - dziennik decyzji", () => {
   const zProcesem = () => [
     application({ read_at: "2026-08-21T09:00:00.000Z", career_applications: pipelineRow() }),
@@ -2842,8 +2906,9 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     // porównuje je klucz po kluczu.
     const pl = slownikZModulu("PL");
     const en = slownikZModulu("EN");
-    // 43 klucze skalarne + trzy liście `filter` = 46 napisów w każdym słowniku.
-    expect(Object.keys(pl)).toHaveLength(46);
+    // 51 kluczy skalarnych + trzy liście `filter` = 54 napisy w każdym słowniku
+    // (osiem stanów RODO rekrutacji: zgoda, anonimizacja, przegląd - 2026-11-23).
+    expect(Object.keys(pl)).toHaveLength(54);
     expect(Object.keys(en).sort()).toEqual(Object.keys(pl).sort());
 
     // Nazwy własne i symbole: „CRM", „CV", „LinkedIn" i myślnik. Zbiór jest
@@ -2897,12 +2962,27 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     const pokryte = new Set(PARY.map((para) => para.klucz));
     const poAkcji = ["cvOpen", "cvError", "stageSaved", "removeConfirm", "removed"];
     const bezKontrolki = ["crm", "markRead", "rejectionReason", "nextStep"];
+    // Stany RODO rekrutacji renderują się tylko przy konkretnym stanie procesu
+    // (zgoda, wycofanie, anonimizacja, przegląd) - dowód renderu PL ma
+    // describe „/admin/careers - RODO rekrutacji", a przełączenie EN pilnuje
+    // test parytetu słowników wyżej.
+    const stanyRodo = [
+      "consentNone",
+      "consentActive",
+      "consentLegacy",
+      "consentExpired",
+      "consentWithdrawn",
+      "dataPurged",
+      "needsReview",
+      "needsReviewHint",
+    ];
     expect(
       Object.keys(pl).filter(
         (klucz) =>
           !pokryte.has(klucz) &&
           !poAkcji.includes(klucz) &&
           !bezKontrolki.includes(klucz) &&
+          !stanyRodo.includes(klucz) &&
           klucz !== "none",
       ),
     ).toEqual([]);

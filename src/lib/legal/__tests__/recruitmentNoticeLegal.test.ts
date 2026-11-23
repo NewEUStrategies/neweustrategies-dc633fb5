@@ -58,6 +58,12 @@ describe("polityka prywatności - informacja dla kandydatów", () => {
     expect(section("en")).toContain("no answer means the consent expires");
   });
 
+  it("jawnie opisuje uznanie zgody kandydatów z dawnego formularza (art. 13 ust. 3 RODO)", () => {
+    expect(section("pl")).toContain("przed 23 listopada 2026 r. przez dawny formularz");
+    expect(section("pl")).toContain("nie krócej jednak niż 45 dni od wprowadzenia tych zasad");
+    expect(section("en")).toContain("before 23 November 2026 through the previous form");
+  });
+
   it("wymienia prawa, wycofanie zgody, skargę do UODO i brak decyzji automatycznych", () => {
     const pl = section("pl");
     for (const needle of [

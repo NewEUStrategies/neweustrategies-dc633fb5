@@ -2182,8 +2182,13 @@ describe("/admin/hiring - retencja CV", () => {
     await mount();
     switchTo(PANEL.tabRetention);
 
-    expect(await screen.findByText(/Job „career-cv-retention” usuwa je/)).toBeInTheDocument();
-    expect(screen.getByText(/Otwarty proces nie traci CV/)).toBeInTheDocument();
+    // Od 20261123120000 retencja obejmuje CAŁE zgłoszenie i szanuje zgodę na
+    // przyszłe rekrutacje (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).
+    expect(await screen.findByText(/anonimizuje CAŁE zgłoszenie/)).toBeInTheDocument();
+    expect(screen.getByText(/nie ma ważnej zgody na przyszłe rekrutacje/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Otwarty proces nie traci danych bez względu na wiek/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         /Liczone od zmiany etapu na zatrudniony \/ odrzucony \/ wycofane\. 1-3650\./,

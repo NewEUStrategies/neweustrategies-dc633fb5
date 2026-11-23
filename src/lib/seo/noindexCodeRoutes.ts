@@ -38,6 +38,7 @@ export const NOINDEX_CODE_ROUTE_PATHS: ReadonlySet<string> = new Set([
   "/profile/notifications",
   "/profile/portal",
   "/reading-list",
+  "/rekrutacja/zgoda",
   "/reset-password",
   "/scanner",
   "/welcome",

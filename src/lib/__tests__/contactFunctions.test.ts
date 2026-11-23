@@ -204,6 +204,7 @@ import {
   measurementConsentPayload,
 } from "@/lib/newsletter/measurementConsentText";
 import { CAREERS_FORM_ID } from "@/lib/careers/recruitmentShared";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/entity";
 import { verifyDoiMeasurementToken } from "@/lib/privacy/measurementToken.server";
 
 // ---------------------------------------------------------------------------
@@ -2269,6 +2270,45 @@ describe("formularz rekrutacyjny - zgody, poczta i minimalizacja (RODO)", () => 
     expect(reply.html).toContain("/polityka-prywatnosci#rekrutacja");
     expect(reply.html).toContain("Fundacja New European Strategies");
     expect(reply.html).toContain("Nie zawiera treści marketingowych.");
+  });
+
+  it("E0 ze zgodą niesie podpisany link wycofania jednym kliknięciem (art. 7 ust. 3)", async () => {
+    vi.stubEnv("SESSION_SECRET", "test-sekret-podpisu-linkow-rekrutacji");
+    planHappyPath();
+    db().setResponse(
+      "career_applications",
+      ok({
+        id: "0b9b4a1e-1111-4222-8333-444455556666",
+        consent_nonce: "7c1d2e3f-aaaa-4bbb-8ccc-ddddeeeeffff",
+        future_consent_until: "2027-03-10T09:00:00.000Z",
+      }),
+    );
+    await careers({
+      consents: [{ key: "recruitment_future", text: "x", version: "recruitment-future-2026-11" }],
+    });
+    const [reply] = sentEmails();
+    expect(reply.html).toMatch(
+      /\/api\/public\/careers\/consent\?token=r[0-9a-f]{104}&amp;lang=pl&amp;intent=withdraw/,
+    );
+    expect(reply.html).toContain("wycofaj zgodę");
+    // Proces czytany w zakresie najemcy i wiadomości - nie po samym id.
+    const chain = chainWith("career_applications", "select");
+    expect(chain.calls.filter((c) => c.method === "eq").map((c) => c.args)).toEqual([
+      ["message_id", IDS.message],
+      ["tenant_id", IDS.tenant],
+    ]);
+  });
+
+  it("E0: awaria odczytu procesu daje adres e-mail zamiast linku, a potwierdzenie i tak wychodzi", async () => {
+    planHappyPath();
+    db().setResponse("career_applications", fail("test: odczyt procesu padł"));
+    await careers({
+      consents: [{ key: "recruitment_future", text: "x", version: "recruitment-future-2026-11" }],
+    });
+    const [reply] = sentEmails();
+    expect(reply.subject).toBe("Otrzymaliśmy Twoje zgłoszenie - Analityk");
+    expect(reply.html).toContain(`pisząc na ${LEGAL_CONTACT_EMAIL}`);
+    expect(reply.html).not.toContain("/api/public/careers/consent");
   });
 
   it("E0 bez zgody nie wspomina o bazie kandydatów", async () => {
