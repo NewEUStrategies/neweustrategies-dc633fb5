@@ -1,6 +1,7 @@
 -- ============================================================================
--- REKRUTACJA (RODO), CZĘŚĆ 2: KOLEJKA WIADOMOŚCI DO KANDYDATÓW (E1-E3, EL)
--- I UZNANIE ZGODY KANDYDATÓW SPRZED ZMIANY FORMULARZA.
+-- REKRUTACJA (RODO), CZĘŚĆ 2: KOLEJKA WIADOMOŚCI DO KANDYDATÓW (E1-E3, EL),
+-- UZNANIE ZGODY KANDYDATÓW SPRZED ZMIANY FORMULARZA I ZAPIS WYCOFANIA ZGODY
+-- NA DANE PONAD ART. 22¹ KP (punkt J).
 --
 -- Ciąg dalszy 20261123120000 (kolumny procesu, retencja, decyzja z linku) -
 -- osobny plik, bo całość przekraczała limit wdrożenia Lovable (46 KB na
@@ -15,10 +16,11 @@
 -- `public.career_`); `crm_consent_log` występuje wyłącznie w ciałach plpgsql
 -- pod `to_regclass(...)`.
 --
--- IDEMPOTENTNA: CREATE OR REPLACE FUNCTION, bezstanowe REVOKE/GRANT; uznanie
--- zgody obejmuje wyłącznie zgłoszenia bez żadnej zgody (powtórka = 0).
+-- IDEMPOTENTNA: ADD COLUMN IF NOT EXISTS, CREATE OR REPLACE FUNCTION,
+-- bezstanowe REVOKE/GRANT; uznanie zgody obejmuje wyłącznie zgłoszenia bez
+-- żadnej zgody (powtórka = 0).
 -- DOWÓD: scripts/careers-harness/runtime_test.sql (sekcje 23-25),
--- supabase/tests/careers_future_consent_retention_test.sql (sekcja 4b).
+-- supabase/tests/careers_future_consent_retention_test.sql (sekcje 4b, 8).
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -316,3 +318,96 @@ COMMENT ON FUNCTION public._career_legacy_future_consent_backfill() IS
   'Uznanie zgody z dawnego formularza rekrutacyjnego za obejmujaca przyszle rekrutacje (decyzja administratora 2026-11-23): 12 miesiecy od zgloszenia, nie krocej niz 45 dni od wdrozenia, bez zatrudnionych, wycofanych zgloszen i CV usunietych dawna retencja; z wpisem w rejestrze zgod i wiadomoscia EL. Wolana raz przez te migracje.';
 
 SELECT public._career_legacy_future_consent_backfill();
+
+-- ----------------------------------------------------------------------------
+-- J) Wycofanie zgody na dane ponad art. 22¹ KP - zapis przez personel
+-- ----------------------------------------------------------------------------
+-- Zgoda na dane wykraczające poza katalog art. 22¹ KP (np. zdjęcie,
+-- zainteresowania; art. 22¹ᵃ KP) nie ma linku w wiadomościach - kandydat
+-- wycofuje ją, pisząc do fundacji (klauzula `#rekrutacja`, E0). Personel
+-- zapisuje to wycofanie w panelu: chwila na wierszu procesu (panel pokazuje
+-- „pomiń zdjęcie i dane dodatkowe w ocenie") i wpis `given = false`
+-- w `crm_consent_log` (art. 7 ust. 1 i 3 RODO). Pierwotny wpis zgody
+-- zostaje - rejestr pokazuje udzielenie i wycofanie.
+--
+-- Uprawnienia jak przy zmianie etapu (`career_applications_staff_update`):
+-- admin albo redaktor, wyłącznie zgłoszenie WŁASNEGO najemcy - najemca
+-- z sesji (`current_tenant_id()`), nigdy z argumentu. Kolumna jest systemowa
+-- (poza GRANT UPDATE personelu) - zmienia ją tylko ta funkcja.
+ALTER TABLE public.career_applications
+  ADD COLUMN IF NOT EXISTS extra_data_withdrawn_at timestamptz;
+
+COMMENT ON COLUMN public.career_applications.extra_data_withdrawn_at IS
+  'Chwila wycofania zgody na dane ponad art. 22(1) KP (zapis personelu, career_extra_data_consent_withdraw). Od niej zdjecie i dane dodatkowe z CV nie biora udzialu w ocenie.';
+
+CREATE OR REPLACE FUNCTION public.career_extra_data_consent_withdraw(p_application uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_tenant uuid := public.current_tenant_id();
+  v_app record;
+  v_msg record;
+  v_now timestamptz := now();
+BEGIN
+  IF auth.uid() IS NULL OR v_tenant IS NULL OR NOT public.is_admin_or_editor() THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT a.id, a.message_id, a.extra_data_withdrawn_at, a.data_purged_at
+    INTO v_app
+    FROM public.career_applications a
+   WHERE a.id = p_application AND a.tenant_id = v_tenant
+   FOR UPDATE;
+  IF NOT FOUND OR v_app.data_purged_at IS NOT NULL THEN
+    RETURN jsonb_build_object('result', 'gone');
+  END IF;
+  IF v_app.extra_data_withdrawn_at IS NOT NULL THEN
+    RETURN jsonb_build_object('result', 'already', 'withdrawn_at', v_app.extra_data_withdrawn_at);
+  END IF;
+
+  SELECT m.id, m.email, m.lang, m.consents
+    INTO v_msg
+    FROM public.contact_messages m
+   WHERE m.id = v_app.message_id AND m.tenant_id = v_tenant;
+  IF NOT FOUND
+     OR jsonb_typeof(v_msg.consents) IS DISTINCT FROM 'array'
+     OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_msg.consents) c
+        WHERE c ->> 'key' = 'recruitment_extra_data'
+          AND COALESCE((c ->> 'given')::boolean, true)
+     ) THEN
+    RETURN jsonb_build_object('result', 'no_consent');
+  END IF;
+
+  UPDATE public.career_applications
+     SET extra_data_withdrawn_at = v_now
+   WHERE id = v_app.id;
+
+  IF to_regclass('public.crm_consent_log') IS NOT NULL THEN
+    INSERT INTO public.crm_consent_log (
+      tenant_id, email, source_type, source_id, form_id, form_name,
+      consent_key, consent_text, given, lang
+    ) VALUES (
+      v_tenant, v_msg.email, 'contact_form'::public.crm_source_type, v_msg.id,
+      'careers', 'careers-staff-withdrawal',
+      'recruitment_extra_data',
+      CASE WHEN v_msg.lang = 'en'
+        THEN 'Withdrawal of consent to the processing of data beyond Article 22(1) of the Labour Code, reported by the candidate and recorded by staff.'
+        ELSE 'Wycofanie zgody na przetwarzanie danych ponad art. 22(1) Kodeksu pracy - zgłoszone przez kandydata, zapisane przez personel.'
+      END,
+      false,
+      CASE WHEN v_msg.lang = 'en' THEN 'en' ELSE 'pl' END
+    );
+  END IF;
+
+  RETURN jsonb_build_object('result', 'withdrawn', 'withdrawn_at', v_now);
+END $$;
+
+REVOKE ALL ON FUNCTION public.career_extra_data_consent_withdraw(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.career_extra_data_consent_withdraw(uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.career_extra_data_consent_withdraw(uuid) IS
+  'Zapis wycofania zgody na dane ponad art. 22(1) KP zgloszonego przez kandydata: admin albo redaktor najemcy z sesji; chwila na wierszu procesu i wpis given=false w crm_consent_log. Wynik: withdrawn | already | no_consent | gone.';

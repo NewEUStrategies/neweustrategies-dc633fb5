@@ -225,7 +225,7 @@ describe("powiadomienie personelu", () => {
 });
 
 describe("E0 - okres przechowywania i termin zgody z bazy", () => {
-  it("okres przechowywania z ustawienia najemcy, termin zgody z bazy (nie z zegara aplikacji)", () => {
+  it("okres przechowywania z klauzuli, termin zgody z bazy (nie z zegara aplikacji)", () => {
     const mail = buildApplicationReceivedEmail({
       lang: "pl",
       firstName: "Ola",
@@ -235,15 +235,14 @@ describe("E0 - okres przechowywania i termin zgody z bazy", () => {
       // 29 lutego: JS przeskoczyłby na 1 marca, baza obcina do 28 lutego.
       receivedAt: D("2028-02-29T10:00:00Z"),
       futureConsentUntil: D("2029-02-28T10:00:00Z"),
-      retentionDays: 1095,
       noticeUrl: NOTICE,
     });
-    expect(mail.html).toContain("przez 36 miesięcy");
+    expect(mail.html).toContain("przez 12 miesięcy");
     expect(mail.html).toContain("28 lutego 2029");
     expect(mail.html).not.toContain("1 marca 2029");
   });
 
-  it("bez odczytu ustawień: wartość opublikowana w klauzuli (12 miesięcy)", () => {
+  it("wersja angielska podaje ten sam okres (12 miesięcy)", () => {
     const mail = buildApplicationReceivedEmail({
       lang: "en",
       firstName: "",

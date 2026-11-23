@@ -1583,6 +1583,7 @@ export type Database = {
           consent_nonce: string
           created_at: string
           data_purged_at: string | null
+          extra_data_withdrawn_at: string | null
           future_consent_at: string | null
           future_consent_basis: string | null
           future_consent_until: string | null
@@ -1609,6 +1610,7 @@ export type Database = {
           consent_nonce?: string
           created_at?: string
           data_purged_at?: string | null
+          extra_data_withdrawn_at?: string | null
           future_consent_at?: string | null
           future_consent_basis?: string | null
           future_consent_until?: string | null
@@ -1635,6 +1637,7 @@ export type Database = {
           consent_nonce?: string
           created_at?: string
           data_purged_at?: string | null
+          extra_data_withdrawn_at?: string | null
           future_consent_at?: string | null
           future_consent_basis?: string | null
           future_consent_until?: string | null

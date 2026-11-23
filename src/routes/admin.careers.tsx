@@ -49,6 +49,7 @@ import {
   type RecruitmentPipeline,
 } from "@/lib/careers/recruitmentLayer";
 import { RECRUITMENT_EXTRA_KEY } from "@/lib/careers/recruitmentConsent";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
 export const Route = createFileRoute("/admin/careers")({
   head: () =>
@@ -116,6 +117,10 @@ interface CareersDict {
   poolUntil: string;
   extraDataYes: string;
   extraDataNo: string;
+  extraDataWithdrawn: string;
+  extraDataWithdrawBtn: string;
+  extraDataWithdrawConfirm: string;
+  extraDataWithdrawSaved: string;
 }
 
 const PL: CareersDict = {
@@ -176,6 +181,12 @@ const PL: CareersDict = {
   poolUntil: "Baza do {date}",
   extraDataYes: "Zgoda na dane ponad art. 22¹ KP",
   extraDataNo: "Bez zgody na dane ponad art. 22¹ KP - zdjęcie i dane dodatkowe z CV pomiń w ocenie",
+  extraDataWithdrawn:
+    "Zgoda na dane ponad art. 22¹ KP wycofana {date} - zdjęcie i dane dodatkowe z CV pomiń w ocenie; poproś kandydata o CV bez nich",
+  extraDataWithdrawBtn: "Zapisz wycofanie zgody na dane dodatkowe",
+  extraDataWithdrawConfirm:
+    "Kandydat wycofał zgodę na dane ponad art. 22¹ KP (np. zdjęcie)? Wycofanie trafi do rejestru zgód i nie da się go cofnąć w panelu.",
+  extraDataWithdrawSaved: "Wycofanie zgody zapisane w rejestrze zgód.",
 };
 
 const EN: CareersDict = {
@@ -238,6 +249,12 @@ const EN: CareersDict = {
   extraDataYes: "Consent to data beyond Art. 22¹ of the Labour Code",
   extraDataNo:
     "No consent to data beyond Art. 22¹ of the Labour Code - leave the photo and extra CV data out of the assessment",
+  extraDataWithdrawn:
+    "Consent to data beyond Art. 22¹ of the Labour Code withdrawn {date} - leave the photo and extra CV data out of the assessment; ask the candidate for a CV without them",
+  extraDataWithdrawBtn: "Record withdrawal of consent to extra data",
+  extraDataWithdrawConfirm:
+    "Has the candidate withdrawn consent to data beyond Art. 22¹ of the Labour Code (e.g. a photo)? The withdrawal goes to the consent register and cannot be undone in the panel.",
+  extraDataWithdrawSaved: "Withdrawal of consent recorded in the consent register.",
 };
 
 interface CareerApplication {
@@ -436,7 +453,7 @@ function AdminCareersPage() {
       const current = supabase
         .from("contact_messages")
         .select(
-          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,consents,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at)",
+          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,consents,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at,extra_data_withdrawn_at)",
         )
         .eq("form_id", CAREERS_FORM_ID)
         .order("created_at", { ascending: false })
@@ -615,6 +632,33 @@ function AdminCareersPage() {
       setNoteDraft("");
       qc.invalidateQueries({ queryKey: ["admin-career-applications"] });
       qc.invalidateQueries({ queryKey: ["admin-career-events"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  /**
+   * Wycofanie zgody na dane ponad art. 22¹ KP zgłoszone przez kandydata
+   * (e-mailem - ta zgoda nie ma linku w wiadomościach). RPC
+   * `career_extra_data_consent_withdraw` (20261123120050): admin albo redaktor
+   * najemcy z sesji, chwila na wierszu procesu i wpis `given = false`
+   * w rejestrze zgód. Kolumna jest poza GRANT UPDATE personelu.
+   */
+  const withdrawExtraData = useMutation({
+    mutationFn: async (applicationId: string) => {
+      // RPC spoza wygenerowanych typów - nazwa literałem (bramka kontraktu TS <-> SQL).
+      const { data, error } = await (supabase as unknown as RpcCallable).rpc(
+        "career_extra_data_consent_withdraw",
+        { p_application: applicationId },
+      );
+      if (error) throw new Error(error.message);
+      const result = (data as { result?: unknown } | null)?.result;
+      if (result !== "withdrawn" && result !== "already") {
+        throw new Error(typeof result === "string" ? result : "update_failed");
+      }
+    },
+    onSuccess: () => {
+      toast.success(L.extraDataWithdrawSaved);
+      qc.invalidateQueries({ queryKey: ["admin-career-applications"] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -809,8 +853,33 @@ function AdminCareersPage() {
                       <FutureConsentBadge pipeline={current.pipeline} labels={L} />
                     )}
                     <Badge variant="outline" className="text-[10px]">
-                      {current.extraDataConsent ? L.extraDataYes : L.extraDataNo}
+                      {!current.extraDataConsent
+                        ? L.extraDataNo
+                        : current.pipeline?.extraDataWithdrawnAt
+                          ? L.extraDataWithdrawn.replace(
+                              "{date}",
+                              new Date(current.pipeline.extraDataWithdrawnAt).toLocaleDateString(),
+                            )
+                          : L.extraDataYes}
                     </Badge>
+                    {current.extraDataConsent &&
+                      current.pipeline &&
+                      !current.pipeline.extraDataWithdrawnAt &&
+                      !current.pipeline.dataPurgedAt && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={withdrawExtraData.isPending}
+                          onClick={() => {
+                            if (!current.pipeline) return;
+                            if (!window.confirm(L.extraDataWithdrawConfirm)) return;
+                            withdrawExtraData.mutate(current.pipeline.id);
+                          }}
+                        >
+                          {L.extraDataWithdrawBtn}
+                        </Button>
+                      )}
                     {current.pipeline && needsReview(current.pipeline, new Date(), reviewDays) && (
                       <Badge variant="secondary" className="text-[10px]" title={L.needsReviewHint}>
                         {L.needsReview}

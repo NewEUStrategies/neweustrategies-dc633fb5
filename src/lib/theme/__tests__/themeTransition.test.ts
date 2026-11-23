@@ -181,9 +181,7 @@ describe("brak przejścia kolorów po kawałku", () => {
   it("arkusz gasi nazwane migawki na czas zmiany i nie ma przejścia kolorów", () => {
     const arkusz = readFileSync("src/styles.css", "utf8");
     expect(arkusz).not.toContain(".theme-animating");
-    expect(arkusz).toMatch(
-      /\.theme-switching \*,[\s\S]*?view-transition-name:\s*none !important/,
-    );
+    expect(arkusz).toMatch(/\.theme-switching \*,[\s\S]*?view-transition-name:\s*none !important/);
     expect(arkusz).toContain(".theme-switching::view-transition-new(root)");
   });
 });

@@ -39,7 +39,10 @@ describe("Meta checkout marker", () => {
   });
 
   it("rejects a tampered marker", () => {
-    sessionStorage.setItem("meta:checkout:membership", JSON.stringify({ ...marker, event: "Lead", createdAt: 0 }));
+    sessionStorage.setItem(
+      "meta:checkout:membership",
+      JSON.stringify({ ...marker, event: "Lead", createdAt: 0 }),
+    );
     expect(consumeMetaCheckout("membership", 1)).toBeNull();
   });
 });

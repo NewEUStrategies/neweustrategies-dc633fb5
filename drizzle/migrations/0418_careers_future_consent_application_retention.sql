@@ -22,7 +22,8 @@
 --   L10. Kandydat nie miał kanału wycofania zgody innego niż e-mail do biura.
 --
 -- ZMIANA:
---   A. `career_settings`: przegląd otwartego procesu (`open_review_days`),
+--   A. `career_settings`: okres przechowywania zablokowany na wartości
+--      z klauzuli (365 dni), przegląd otwartego procesu (`open_review_days`),
 --      wiadomość po zamknięciu procesu (`closure_notice_enabled`), BEZPIECZNY
 --      START usuwania całych zgłoszeń (`application_purge_enforce_after`;
 --      najemcy z istniejącymi zgłoszeniami dostają +14 dni, przez które skan
@@ -115,6 +116,21 @@ COMMENT ON COLUMN public.career_settings.closure_notice_enabled IS
   'Czy kandydat dostaje wiadomosc E1 po zamknieciu procesu (odrzucony / wycofane), 24 h po zmianie etapu.';
 COMMENT ON COLUMN public.career_settings.application_purge_enforce_after IS
   'Bezpieczny start usuwania calych zgloszen: przed ta chwila skan retencji tylko liczy. NULL = bez okresu ochronnego (najemca bez historii zgloszen).';
+
+-- OKRES PRZECHOWYWANIA = OKRES OPUBLIKOWANY W KLAUZULI (12 miesięcy po
+-- zamknięciu procesu, `RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS`; decyzja
+-- administratora 2026-11-23). E0, E1 i klauzula podają kandydatowi tę samą
+-- liczbę, więc nie może jej zmienić pole w panelu: zmiana wymaga nowej wersji
+-- klauzuli i migracji. Najemca z inną wartością zostaje wyrównany.
+UPDATE public.career_settings SET cv_retention_days = 365 WHERE cv_retention_days <> 365;
+DO $$
+BEGIN
+  ALTER TABLE public.career_settings
+    ADD CONSTRAINT career_settings_cv_retention_published_check
+    CHECK (cv_retention_days = 365);
+EXCEPTION WHEN duplicate_object THEN
+  NULL;
+END $$;
 
 -- BEZPIECZNY START: każdy najemca, który MA już zgłoszenia, dostaje 14 dni
 -- podglądu (skan liczy, panel pokazuje, nic nie znika). Powtórka migracji nie

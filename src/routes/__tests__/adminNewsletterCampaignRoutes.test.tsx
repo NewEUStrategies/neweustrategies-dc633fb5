@@ -167,7 +167,13 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ),
   };
 });
-vi.mock("@tanstack/react-start", () => ({
+// Atrapa CZĄSTKOWA: podmieniamy wyłącznie `useServerFn`. Pole harmonogramu
+// to wspólny atom `DateInput` (5f1a5e153), którego słownik
+// (`@/lib/i18n-datetime-picker` -> `@/lib/i18n` -> `localeRuntime`) stoi na
+// PRAWDZIWYM `createIsomorphicFn` z tej samej paczki - atrapa zbudowana od
+// zera wywracała import całego pliku.
+vi.mock("@tanstack/react-start", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-start")>()),
   useServerFn: (fn: { kind?: string }) => async (input?: { data?: Record<string, unknown> }) => {
     switch (fn.kind) {
       case "getCampaign":
@@ -245,7 +251,8 @@ vi.mock("@/components/admin/newsletter/molecules/CampaignEngagementCard", () => 
   CampaignEngagementCard: () => <div data-testid="kafel-zaangazowania" />,
 }));
 // I9d-Y2: mianownik wskaźników (odbiorcy mierzeni) - funkcja serwerowa spoza
-// zakresu tego testu (atrapa `@tanstack/react-start` nie ma `createServerFn`).
+// zakresu tego testu (atrapa `@tanstack/react-start` podmienia tylko
+// `useServerFn`, a ten mianownik woła funkcję serwerową wprost).
 vi.mock("@/lib/privacy/measurementQueries", () => ({
   campaignMeasurementQueryOptions: (campaignId: string) => ({
     queryKey: ["admin", "newsletter-campaigns", campaignId, "measurement"],

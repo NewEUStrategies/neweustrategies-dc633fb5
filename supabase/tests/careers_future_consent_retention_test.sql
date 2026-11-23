@@ -20,11 +20,14 @@
 --     wchodzi do ścieżki; zapis testowy, zwykły kontakt, kandydat ze zgodą
 --     marketingową i kandydat z późniejszą relacją (wydarzenie) - wchodzą;
 --   * integracje zewnętrzne nie dostają zdarzeń `crm_lead.*` takiego kontaktu;
---   * ogólna retencja CRM pomija kontakt z żywym zgłoszeniem.
+--   * ogólna retencja CRM pomija kontakt z żywym zgłoszeniem;
+--   * zapis wycofania zgody na dane ponad art. 22¹ KP: redaktor własnego
+--     najemcy (wpis given=false), powtórka, brak zgody, obcy najemca,
+--     użytkownik bez roli i anon - odmowa.
 --
 -- Uruchamianie: PGTAP_DIR=... PGTAP_PORT=... bash scripts/pgtap-local/run.sh test careers_future_consent_retention
 BEGIN;
-SELECT plan(38);
+SELECT plan(46);
 
 -- ── Fikstura ─────────────────────────────────────────────────────────────────
 INSERT INTO public.tenants (id, slug, name) VALUES
@@ -287,6 +290,72 @@ SELECT ok(EXISTS (SELECT 1 FROM public._data_retention_crm_candidates(
                     'ca120000-0000-4000-8000-0000000000a0', now() + interval '1 day', 1000) c
                    WHERE c.lead_id = pg_temp.lead('k2@rekrutacja-rodo.test')),
           'po anonimizacji zgłoszenia kontakt wraca pod regułę CRM');
+
+-- ── 8. Wycofanie zgody na dane ponad art. 22¹ KP (zapis personelu) ─────────
+ALTER TABLE auth.users DISABLE TRIGGER USER;
+INSERT INTO public.tenants (id, slug, name) VALUES
+  ('ca120000-0000-4000-8000-0000000000b0', 'rekrutacja-rodo-b', 'Rekrutacja RODO B');
+INSERT INTO auth.users (id, email) VALUES
+  ('ca120000-0000-4000-8000-0000000040e1', 'redaktor@rekrutacja-rodo.test'),
+  ('ca120000-0000-4000-8000-0000000040c1', 'czytelnik@rekrutacja-rodo.test'),
+  ('ca120000-0000-4000-8000-0000000040b1', 'redaktor-b@rekrutacja-rodo.test');
+INSERT INTO public.profiles (id, email, display_name, tenant_id) VALUES
+  ('ca120000-0000-4000-8000-0000000040e1', 'redaktor@rekrutacja-rodo.test', 'Redaktor', 'ca120000-0000-4000-8000-0000000000a0'),
+  ('ca120000-0000-4000-8000-0000000040c1', 'czytelnik@rekrutacja-rodo.test', 'Czytelnik', 'ca120000-0000-4000-8000-0000000000a0'),
+  ('ca120000-0000-4000-8000-0000000040b1', 'redaktor-b@rekrutacja-rodo.test', 'Redaktor B', 'ca120000-0000-4000-8000-0000000000b0');
+INSERT INTO public.user_roles (tenant_id, user_id, role) VALUES
+  ('ca120000-0000-4000-8000-0000000000a0', 'ca120000-0000-4000-8000-0000000040e1', 'editor'),
+  ('ca120000-0000-4000-8000-0000000000b0', 'ca120000-0000-4000-8000-0000000040b1', 'editor');
+INSERT INTO public.contact_messages (id, tenant_id, name, email, message, form_id, form_name, lang, custom, consents)
+VALUES ('ca120000-0000-4000-8000-0000000001f1', 'ca120000-0000-4000-8000-0000000000a0', 'Kandydatka Zdjęcie',
+        'zdjecie@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', '{}'::jsonb,
+        '[{"key":"recruitment_extra_data","text":"Zgoda na dane ponad KP","version":"recruitment-extra-2026-11","given":true,"lang":"pl"}]'),
+       ('ca120000-0000-4000-8000-0000000001f2', 'ca120000-0000-4000-8000-0000000000a0', 'Kandydat Bez Zgody',
+        'bez-zgody@rekrutacja-rodo.test', 'Zgłoszenie.', 'careers', 'careers-application', 'pl', '{}'::jsonb, '[]');
+
+CREATE TEMP TABLE extra_ids AS
+SELECT (pg_temp.app('ca120000-0000-4000-8000-0000000001f1')).id AS with_consent,
+       (pg_temp.app('ca120000-0000-4000-8000-0000000001f2')).id AS without_consent;
+GRANT SELECT ON extra_ids TO authenticated;
+
+SELECT ok(NOT has_function_privilege('anon', 'public.career_extra_data_consent_withdraw(uuid)', 'EXECUTE')
+          AND has_function_privilege('authenticated', 'public.career_extra_data_consent_withdraw(uuid)', 'EXECUTE'),
+          'wycofanie zgody na dane dodatkowe: EXECUTE tylko dla zalogowanych (bramka roli w ciele)');
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"ca120000-0000-4000-8000-0000000040c1","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $$SELECT public.career_extra_data_consent_withdraw((SELECT with_consent FROM extra_ids))$$,
+  '42501', NULL, 'użytkownik bez roli redakcji nie zapisuje wycofania');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"ca120000-0000-4000-8000-0000000040b1","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT is(public.career_extra_data_consent_withdraw((SELECT with_consent FROM extra_ids)) ->> 'result',
+          'gone', 'redaktor innego najemcy nie widzi zgłoszenia (najemca z sesji, nie z argumentu)');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"ca120000-0000-4000-8000-0000000040e1","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT is(public.career_extra_data_consent_withdraw((SELECT without_consent FROM extra_ids)) ->> 'result',
+          'no_consent', 'bez udzielonej zgody nie ma czego wycofać');
+SELECT is(public.career_extra_data_consent_withdraw((SELECT with_consent FROM extra_ids)) ->> 'result',
+          'withdrawn', 'redaktor najemcy zapisuje wycofanie');
+SELECT is(public.career_extra_data_consent_withdraw((SELECT with_consent FROM extra_ids)) ->> 'result',
+          'already', 'powtórka nie dopisuje drugiego wycofania');
+RESET ROLE;
+
+SELECT ok((pg_temp.app('ca120000-0000-4000-8000-0000000001f1')).extra_data_withdrawn_at IS NOT NULL,
+          'chwila wycofania na wierszu procesu (panel: pomiń dane dodatkowe)');
+SELECT is((SELECT count(*)::int FROM public.crm_consent_log
+            WHERE tenant_id = 'ca120000-0000-4000-8000-0000000000a0'
+              AND email = 'zdjecie@rekrutacja-rodo.test'
+              AND consent_key = 'recruitment_extra_data' AND given = false
+              AND form_name = 'careers-staff-withdrawal'),
+          1, 'wycofanie w rejestrze zgód raz (given=false), pierwotna zgoda zostaje');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -526,23 +526,16 @@ export const submitContactMessage = createServerFn({ method: "POST" })
             (c) => c.key === recruitment.RECRUITMENT_FUTURE_KEY,
           );
           // Proces zakłada wyzwalacz przy INSERT, więc nonce i termin zgody już
-          // są; okres przechowywania to ustawienie najemcy (to samo, które
-          // wykonuje retencja i podaje E1). Każda awaria odczytu = wiadomość
-          // z wartościami domyślnymi i adresem e-mail zamiast linku - nigdy
-          // brak potwierdzenia.
-          const [appRead, settingsRead] = await Promise.all([
-            supabaseAdmin
-              .from("career_applications")
-              .select("id, consent_nonce, future_consent_until")
-              .eq("message_id", inserted.id)
-              .eq("tenant_id", inserted.tenant_id)
-              .maybeSingle(),
-            supabaseAdmin
-              .from("career_settings")
-              .select("cv_retention_days")
-              .eq("tenant_id", inserted.tenant_id)
-              .maybeSingle(),
-          ]);
+          // są. Awaria odczytu = wiadomość z terminem liczonym od wpływu
+          // i adresem e-mail zamiast linku - nigdy brak potwierdzenia. Okres
+          // przechowywania jest stały (CHECK 365 dni), więc E0 bierze go ze
+          // stałej, bez zapytania o ustawienia najemcy.
+          const appRead = await supabaseAdmin
+            .from("career_applications")
+            .select("id, consent_nonce, future_consent_until")
+            .eq("message_id", inserted.id)
+            .eq("tenant_id", inserted.tenant_id)
+            .maybeSingle();
           const app = appRead.error ? null : appRead.data;
           const futureConsentUntil = app?.future_consent_until
             ? new Date(app.future_consent_until)
@@ -572,9 +565,6 @@ export const submitContactMessage = createServerFn({ method: "POST" })
               );
             }
           }
-          const retentionDays = settingsRead.error
-            ? undefined
-            : (settingsRead.data?.cv_retention_days ?? undefined);
           return {
             reply: buildApplicationReceivedEmail({
               withdrawUrl,
@@ -587,7 +577,6 @@ export const submitContactMessage = createServerFn({ method: "POST" })
               ),
               receivedAt: new Date(receivedAt),
               futureConsentUntil,
-              retentionDays,
               noticeUrl: `${origin}${recruitment.recruitmentNoticeHref(data.lang)}`,
             }),
             notice: buildApplicationAdminNotice({

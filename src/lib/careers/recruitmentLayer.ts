@@ -136,6 +136,8 @@ export interface RecruitmentPipelineRow {
   future_consent_withdrawn_at?: string | null;
   future_consent_basis?: string | null;
   data_purged_at?: string | null;
+  // Wycofanie zgody na dane ponad art. 22¹ KP (zapis personelu, 20261123120050).
+  extra_data_withdrawn_at?: string | null;
 }
 
 /** Warstwa procesu jednego zgłoszenia. */
@@ -160,6 +162,8 @@ export interface RecruitmentPipeline {
   futureConsentBasis: "form" | "link" | "legacy_form" | null;
   /** Chwila anonimizacji całego zgłoszenia. */
   dataPurgedAt: string | null;
+  /** Chwila wycofania zgody na dane ponad art. 22¹ KP (zapis personelu). */
+  extraDataWithdrawnAt: string | null;
 }
 
 /** Status zgody na przyszłe rekrutacje do pokazania w panelu. */
@@ -332,6 +336,7 @@ export function parseRecruitmentPipeline(
         ? row.future_consent_basis
         : null,
     dataPurgedAt: str(row.data_purged_at) || null,
+    extraDataWithdrawnAt: str(row.extra_data_withdrawn_at) || null,
   };
 }
 

@@ -17,9 +17,8 @@ import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY_FULL } from "@/lib/legal/entity";
 import { LEGAL_ENTITY_ADDRESS, LEGAL_ENTITY_KRS } from "@/lib/legal/registration";
 import {
   formatRecruitmentDate,
-  formatRetentionPeriod,
   RECRUITMENT_FUTURE_MONTHS,
-  RECRUITMENT_RETENTION_DEFAULT_DAYS,
+  RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS,
   type RecruitmentLang,
 } from "./recruitmentConsent";
 
@@ -129,8 +128,6 @@ export interface ApplicationReceivedInput {
    * `receivedAt` (awaria odczytu).
    */
   futureConsentUntil?: Date | null;
-  /** Okres przechowywania po zamknięciu procesu (`career_settings.cv_retention_days`). */
-  retentionDays?: number;
   /** Bezwzględny adres klauzuli informacyjnej. */
   noticeUrl: string;
   /**
@@ -148,16 +145,14 @@ export function buildApplicationReceivedEmail(input: ApplicationReceivedInput): 
     until.setUTCMonth(until.getUTCMonth() + RECRUITMENT_FUTURE_MONTHS);
   }
   const untilLabel = formatRecruitmentDate(until, lang);
-  const period = formatRetentionPeriod(
-    input.retentionDays ?? RECRUITMENT_RETENTION_DEFAULT_DAYS,
-    lang,
-  );
+  // Okres zablokowany w bazie (CHECK 365 dni) - ta sama liczba co w klauzuli.
+  const months = RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS;
 
   if (lang === "en") {
     const body: Paragraph[] = [
       greeting(lang, input.firstName),
       `Thank you for applying for: ${input.roleLabel}. We confirm that your application has reached us. A person reads every application; we will get back to you once the initial review is complete.`,
-      `${LEGAL_ENTITY_FULL} processes your data to run this recruitment. After it ends we keep the data for ${period} solely in case of claims related to the recruitment, and then delete it together with your CV.`,
+      `${LEGAL_ENTITY_FULL} processes your data to run this recruitment. After it ends we keep the data for ${months} months solely in case of claims related to the recruitment, and then delete it together with your CV.`,
     ];
     if (input.futureConsent) {
       body.push(
@@ -187,7 +182,7 @@ export function buildApplicationReceivedEmail(input: ApplicationReceivedInput): 
   const body: Paragraph[] = [
     greeting(lang, input.firstName),
     `dziękujemy za zgłoszenie: ${input.roleLabel}. Potwierdzamy, że do nas dotarło. Każde zgłoszenie czyta człowiek; odpowiemy po zakończeniu wstępnej oceny.`,
-    `Twoje dane przetwarza ${LEGAL_ENTITY_FULL} w celu przeprowadzenia tej rekrutacji. Po jej zakończeniu przechowujemy je przez ${period} wyłącznie na wypadek ewentualnych roszczeń związanych z rekrutacją, a następnie usuwamy razem z CV.`,
+    `Twoje dane przetwarza ${LEGAL_ENTITY_FULL} w celu przeprowadzenia tej rekrutacji. Po jej zakończeniu przechowujemy je przez ${months} miesięcy wyłącznie na wypadek ewentualnych roszczeń związanych z rekrutacją, a następnie usuwamy razem z CV.`,
   ];
   if (input.futureConsent) {
     body.push(

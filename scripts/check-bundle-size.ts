@@ -2783,7 +2783,37 @@ const FROZEN_BUDGET_KB = {
   // martwego kodu. css 100,1 / 101, publicCss 83,8 / 85, chunk 254,7 / 286,
   // boot 487,1 / 579, public 2833,1 / 2881 w zamrożonych progach.
   // Host 5429,3 -> 5430 -> +1 (różnica hostów, jak przed 2026-11-15).
-  overall: 5431,
+  //
+  // Ratchet 5431 -> 5486 (2026-11-23, PR #549), decyzją właściciela z
+  // 2026-11-23 („podnieś budżet"). MAIN CZERWONY od 0a6b359e5 (2026-11-21):
+  // runner zmierzył tam 5437,3 przy progu 5431, a do ebefefb5 (merge-base
+  // PR #549) main urósł do 5472,6 (runner). Rozbicie main 0a6b359e5 ->
+  // ebefefb5 (gzip per chunk z logu buildu runnera, bez hashy): `app-initial`
+  // +13,9 (tagi reklamowe i analityki po załadowaniu strony, przycisk
+  // ponownego otwarcia zgód, crossfade motywu), `i18n-admin-extras` +6,2,
+  // `SeoEcosystemPanel` +5,1 (nowy), `privacy` +4,4 (polityka: piksele X/Meta/
+  // LinkedIn, współadministrowanie, transfery), `registry` +4,3,
+  // `platform-select` +1,9, `admin.settings.marketing` +1,8, `time-input`
+  // +1,7, `cookies` +1,1, `terms` +0,8, `RestoreDefaultsButton` +0,7 (nowy),
+  // `AdminShell` +0,6, reszta < 0,5 każdy; ubytki: `ConsentBanner` -4,7,
+  // `config` -2,5, `admin.settings.seo` -2,0, `admin.settings.site-identity`
+  // -1,7, `vendor-radix` -0,7. Razem +35,3 (runner).
+  // PR #549 (RODO rekrutacji) na runnerze: 5472,6 -> 5482,6 (+10,0): `privacy`
+  // +3,8 (klauzula art. 13 dla kandydatów PL/EN), `rekrutacja.zgoda` +3,4
+  // (nowa strona decyzji kandydata ze słownikiem PL/EN), `admin.careers` +1,1,
+  // `recruitmentConsent` +1,0 (treści kanoniczne zgód, poza chunkami
+  // publicznych formularzy), `dataProcessing` +0,7, `admin.hiring` +0,5,
+  // `recruitmentLayer` +0,3, `app-initial` +0,3, `catalog` +0,2,
+  // `zatrudniamy` +0,2. W tym samym PR: rodzina `conversions` wyjęta ze
+  // ścieżki bootowania (liść `adsConversion.ts`; check:entry-purity znów
+  // zielone), schematy CAPI Meta/X jako `/* @__PURE__ */` (zodClientOrphans).
+  // Odzyskanie bez cofania funkcji niemożliwe: to treść prawna, nowe
+  // ekrany i kod pikseli z main, bez martwego kodu i nowych zależności.
+  // Pomiar hosta po wszystkich zmianach PR: 5484,2 / public 2869,8 /
+  // admin-only 2614,4. css 101,0 / 101, publicCss 84,4 / 85, boot 502,5 / 579,
+  // public 2869,8 / 2881 w zamrożonych progach.
+  // Host 5484,2 -> 5485 -> +1 (różnica hostów).
+  overall: 5486,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).

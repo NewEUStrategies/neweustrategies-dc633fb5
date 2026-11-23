@@ -699,6 +699,7 @@ describe("parseRecruitmentPipeline: wiersz sprzed pierwszej decyzji operatora", 
       futureConsentWithdrawnAt: null,
       futureConsentBasis: null,
       dataPurgedAt: null,
+      extraDataWithdrawnAt: null,
     });
   });
 

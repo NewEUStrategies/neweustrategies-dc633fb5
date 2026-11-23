@@ -751,10 +751,15 @@ reszta ścieżki zostaje bez zmian.
 6. Przez 14 dni po wdrożeniu retencja zgłoszeń działa w trybie podglądu;
    liczniki w wyniku joba `career-cv-retention`
    (`careerApplicationRetention.preview`).
-7. `career_settings.cv_retention_days` ma zostać 365 (12 miesięcy podane
-   w klauzuli); panel `/admin/hiring` ostrzega, że inna wartość wymaga
-   wcześniejszej zmiany klauzuli. E0 i E1 podają kandydatowi okres z tego
-   ustawienia.
+7. Okres przechowywania jest zablokowany w bazie na wartości z klauzuli:
+   migracja wyrównuje `career_settings.cv_retention_days` do 365 i dodaje
+   `CHECK (cv_retention_days = 365)`; panel `/admin/hiring` pokazuje okres
+   tylko do odczytu. Zmiana okresu = nowa wersja klauzuli i migracja.
+8. Wycofanie zgody na dane ponad art. 22¹ KP kandydat zgłasza e-mailem;
+   personel zapisuje je w `/admin/careers` przyciskiem „Zapisz wycofanie
+   zgody na dane dodatkowe" (wpis `given = false` w rejestrze zgód, chwila
+   na wierszu procesu, karta przypomina o pominięciu zdjęcia i danych
+   dodatkowych w ocenie oraz o prośbie o CV bez nich).
 
 ### F.4. Poprawki po przeglądzie (2026-11-23)
 
@@ -794,3 +799,19 @@ recenzentów. Wprowadzone poprawki:
   linków (także fail-closed dla linku newslettera), typy kolumn w
   `types.ts` zamiast rzutowań, treści zgód poza chunkami publicznych
   formularzy.
+
+Druga runda (decyzja administratora 2026-11-23, „wdróż każdy element"):
+
+- okres przechowywania zablokowany na 365 dni (CHECK w bazie, pole tylko do
+  odczytu, E0 bez zapytania o ustawienia);
+- zapis wycofania zgody na dane ponad art. 22¹ KP przez personel
+  (`career_extra_data_consent_withdraw`: admin albo redaktor najemcy z sesji,
+  wpis w rejestrze zgód, stan na karcie zgłoszenia);
+- CI odziedziczone z `main`: formatowanie i lint (15 plików konsoli zgód
+  i analityki), test HW-2 (reguły zgód przesunięte nad szablon typografii
+  w `styles.css`), test tras kampanii newslettera (częściowy mock
+  `@tanstack/react-start`), `zodClientOrphans` (schematy CAPI Meta/X jako
+  `/* @__PURE__ */`), czystość ścieżki bootowania (rodzina `conversions`
+  poza `app-initial` - liść `adsConversion.ts`);
+- budżet OVERALL podniesiony decyzją właściciela do 5486 KB z rozbiciem
+  przyczyn w `scripts/check-bundle-size.ts`.

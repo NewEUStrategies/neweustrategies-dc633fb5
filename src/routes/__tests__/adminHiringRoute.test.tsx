@@ -331,6 +331,8 @@ const RETENTION_MIGRATION =
   "supabase/migrations/20260814110000_careers_pipeline_and_cv_retention.sql";
 /** Jedyny pgTAP modułu karier - widoczność sekcji na powierzchni publicznej. */
 const CAREERS_PGTAP = "supabase/tests/career_sections_visibility_public_read_test.sql";
+const CAREER_CONSENT_MIGRATION =
+  "supabase/migrations/20261123120000_careers_future_consent_application_retention.sql";
 
 function read(path: string): string {
   return readFileSync(path, "utf8");
@@ -436,7 +438,7 @@ const PANEL = {
   sectionTitleEn: "Nagłówek (PL / EN) · EN",
   sectionSubtitlePl: "Podtytuł (PL / EN) · PL",
   sectionSubtitleEn: "Podtytuł (PL / EN) · EN",
-  retentionDays: "Retencja CV po domknięciu procesu (dni)",
+  retentionDays: "Okres przechowywania zgłoszenia po zamknięciu procesu (dni)",
   graceHours: "Okno łaski dla pliku bez zgłoszenia (godziny)",
   queueTitle: "Kolejka usunięć",
   queueEmpty: "Kolejka pusta.",
@@ -2006,15 +2008,15 @@ describe("/admin/hiring - retencja CV", () => {
     expect(read(RETENTION_MIGRATION)).toMatch(/orphan_grace_hours integer NOT NULL DEFAULT 24/);
   });
 
-  it("istniejący wiersz nadpisuje domyślne liczby wartościami najemcy", async () => {
+  it("istniejący wiersz nadpisuje domyślne okno łaski wartością najemcy; okres przechowywania jest stały", async () => {
     plan.settingsRead = ok({
       tenant_id: TENANT,
-      cv_retention_days: 90,
+      cv_retention_days: 365,
       orphan_grace_hours: 6,
     });
     await openRetention(await mount());
 
-    expect(field(PANEL.retentionDays)).toHaveValue(90);
+    expect(field(PANEL.retentionDays)).toHaveValue(365);
     expect(field(PANEL.graceHours)).toHaveValue(6);
     const chain = db().lastChain("career_settings");
     expect(chain?.argsOf("select")).toEqual(["tenant_id,cv_retention_days,orphan_grace_hours"]);
@@ -2024,18 +2026,16 @@ describe("/admin/hiring - retencja CV", () => {
     expect(chain?.calls.filter((call) => call.method === "eq")).toEqual([]);
   });
 
-  it("zapis retencji idzie UPSERT z JAWNYM najemcą i liczbami z formularza", async () => {
+  it("zapis idzie UPSERT z JAWNYM najemcą i oknem łaski - bez okresu przechowywania", async () => {
     plan.settingsRead = ok(null);
     await openRetention(await mount());
 
-    type(PANEL.retentionDays, "180");
     type(PANEL.graceHours, "48");
     fireEvent.click(screen.getByRole("button", { name: PANEL.save }));
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.saved));
     expect(payload("career_settings", "upsert")).toEqual({
       tenant_id: TENANT,
-      cv_retention_days: 180,
       orphan_grace_hours: 48,
     });
     expect(upsertOptions("career_settings")).toEqual({ onConflict: "tenant_id" });
@@ -2059,24 +2059,20 @@ describe("/admin/hiring - retencja CV", () => {
     );
   });
 
-  it("ZNALEZISKO E: wyczyszczone pole dni jedzie do bazy jako 0, poza dozwolonym zakresem", async () => {
-    // Zachowanie ISTNIEJĄCE. `min`/`max` na polu są dekoracją: „Zapisz" nie
-    // jest `type="submit"` i nie stoi w `<form>`, więc walidacja HTML nigdy nie
-    // biegnie. `Number("")` to 0, a CHECK w bazie dopuszcza 1..3650 - panel
-    // oddaje decyzję RODO bazie i pokaże operatorowi surowy błąd PostgREST.
+  it("ZNALEZISKO E zamknięte: okres przechowywania jest stały - pole tylko do odczytu, poza ładunkiem, CHECK = 365", async () => {
+    // Dawniej wyczyszczone pole jechało do bazy jako 0. Od 20261123120000
+    // okres to wartość z klauzuli informacyjnej: panel go pokazuje, nie
+    // zapisuje, a baza odrzuca każdą inną liczbę.
     plan.settingsRead = ok(null);
     await openRetention(await mount());
 
-    expect(field(PANEL.retentionDays)).toHaveAttribute("min", "1");
-    expect(field(PANEL.retentionDays)).toHaveAttribute("max", "3650");
-    expect(field(PANEL.retentionDays).closest("form")).toBeNull();
-
-    type(PANEL.retentionDays, "");
+    expect(field(PANEL.retentionDays)).toHaveAttribute("readonly");
+    expect(field(PANEL.retentionDays)).toHaveValue(365);
     fireEvent.click(screen.getByRole("button", { name: PANEL.save }));
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(PANEL.saved));
-    expect(payload("career_settings", "upsert").cv_retention_days).toBe(0);
-    expect(read(RETENTION_MIGRATION)).toMatch(/CHECK \(cv_retention_days BETWEEN 1 AND 3650\)/);
+    expect(payload("career_settings", "upsert")).not.toHaveProperty("cv_retention_days");
+    expect(read(CAREER_CONSENT_MIGRATION)).toMatch(/CHECK \(cv_retention_days = 365\)/);
   });
 
   it("sesja bez profilu najemcy nie zapisuje polityki retencji", async () => {
@@ -2191,7 +2187,7 @@ describe("/admin/hiring - retencja CV", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Liczone od zmiany etapu na zatrudniony \/ odrzucony \/ wycofane; obejmuje całe zgłoszenie\. 1-3650\. Polityka prywatności podaje kandydatom 12 miesięcy \(365 dni\)/,
+        /Stały: 365 dni \(12 miesięcy\) od zmiany etapu na zatrudniony \/ odrzucony \/ wycofane, dla całego zgłoszenia/,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/to okno chroni kandydata/)).toBeInTheDocument();

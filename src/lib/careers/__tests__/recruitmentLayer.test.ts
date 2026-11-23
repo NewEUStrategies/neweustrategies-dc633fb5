@@ -387,6 +387,7 @@ describe("RODO rekrutacji: status zgody i przegląd otwartego procesu", () => {
       future_consent_withdrawn_at: null,
       future_consent_basis: "legacy_form",
       data_purged_at: null,
+      extra_data_withdrawn_at: "2026-10-05T10:00:00Z",
     });
     expect(pipeline).toMatchObject({
       closed: true,
@@ -395,6 +396,7 @@ describe("RODO rekrutacji: status zgody i przegląd otwartego procesu", () => {
       futureConsentWithdrawnAt: null,
       futureConsentBasis: "legacy_form",
       dataPurgedAt: null,
+      extraDataWithdrawnAt: "2026-10-05T10:00:00Z",
     });
   });
 

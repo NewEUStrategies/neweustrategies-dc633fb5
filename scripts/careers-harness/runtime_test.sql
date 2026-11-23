@@ -1298,6 +1298,18 @@ SELECT pg_temp.assert_raises(
   'decyzja z linku odrzuca wywolanie z sesja uzytkownika (nawet super admina)');
 RESET request.jwt.claim.sub;
 
+\echo '== 24b. Okres przechowywania zablokowany na wartosci z klauzuli (365 dni) =='
+SELECT pg_temp.assert_raises(
+  $q$UPDATE public.career_settings SET cv_retention_days = 180
+     WHERE tenant_id = '11111111-1111-1111-1111-111111111111'$q$,
+  'okres przechowywania inny niz 365 dni odrzucony przez CHECK');
+DO $$
+BEGIN
+  PERFORM pg_temp.assert(
+    NOT EXISTS (SELECT 1 FROM public.career_settings WHERE cv_retention_days <> 365),
+    'kazdy najemca ma okres z klauzuli (365 dni)');
+END $$;
+
 \echo '== 25. Kandydaci sprzed zmiany formularza: uznanie zgody (decyzja administratora 2026-11-23) =='
 INSERT INTO public.contact_messages (id, tenant_id, name, email, first_name, message, form_id, custom, consent, consents, lang, created_at) VALUES
   -- Dawny formularz: obowiazkowa zgoda + wpis `recruitment`, zgloszenie sprzed 2 lat.

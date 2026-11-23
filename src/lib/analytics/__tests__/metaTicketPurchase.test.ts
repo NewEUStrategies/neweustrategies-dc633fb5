@@ -85,7 +85,11 @@ describe("watchMetaTicketPurchase", () => {
 
   it("sends nothing and drops the marker when the payment failed", async () => {
     rememberTicket();
-    watchMetaTicketPurchase(async () => ({ status: "failed", amount_cents: 5000, currency: "PLN" }));
+    watchMetaTicketPurchase(async () => ({
+      status: "failed",
+      amount_cents: 5000,
+      currency: "PLN",
+    }));
     await vi.advanceTimersByTimeAsync(0);
     expect(fbq).not.toHaveBeenCalled();
     expect(peekMetaCheckout("ticket")).toBeNull();
@@ -93,7 +97,11 @@ describe("watchMetaTicketPurchase", () => {
 
   it("checks an old unpaid checkout only once per page", async () => {
     rememberTicket(Date.now() - 10 * 60_000);
-    const fetchOrder = vi.fn(async () => ({ status: "pending", amount_cents: 5000, currency: "PLN" }));
+    const fetchOrder = vi.fn(async () => ({
+      status: "pending",
+      amount_cents: 5000,
+      currency: "PLN",
+    }));
     watchMetaTicketPurchase(fetchOrder);
     await vi.advanceTimersByTimeAsync(META_TICKET_POLL_INTERVAL_MS * 5);
     expect(fetchOrder).toHaveBeenCalledTimes(1);

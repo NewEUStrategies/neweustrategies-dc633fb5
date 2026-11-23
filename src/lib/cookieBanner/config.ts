@@ -161,7 +161,8 @@ const COPY_EN: CookieBannerCopy = {
   intro:
     "Our platform uses cookies and similar technologies for security, remembering your settings, traffic analysis and ad measurement. Below you will find detailed information about each category and the entities processing the data. Full information is available in our",
   policyLabel: "Privacy Policy",
-  compactMessage: "We use cookies to keep the site working and, with your consent, for statistics and ad measurement. Details:",
+  compactMessage:
+    "We use cookies to keep the site working and, with your consent, for statistics and ad measurement. Details:",
   acceptAll: "Accept all",
   rejectAll: "Only necessary",
   saveSelection: "Save selection",

@@ -44,11 +44,10 @@ export const RECRUITMENT_FUTURE_MONTHS = 12;
 
 /**
  * Okres przechowywania zgłoszenia po zamknięciu procesu bez zgody na
- * przyszłe rekrutacje (decyzja D1) - wartość OPUBLIKOWANA w klauzuli.
- * Wykonanie i wiadomości E0/E1 czytają ustawienie najemcy
- * (`career_settings.cv_retention_days`, domyślnie
- * `RECRUITMENT_RETENTION_DEFAULT_DAYS`); panel ostrzega, gdy ustawienie
- * odbiega od klauzuli.
+ * przyszłe rekrutacje (decyzja D1) - wartość OPUBLIKOWANA w klauzuli
+ * i ZABLOKOWANA w bazie: `career_settings.cv_retention_days` ma DEFAULT 365
+ * i `CHECK (cv_retention_days = 365)` (20261123120000). Zmiana = nowa wersja
+ * klauzuli i migracja; parytet pilnuje futureConsentSqlParity.test.ts.
  */
 export const RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS = 12;
 export const RECRUITMENT_RETENTION_DEFAULT_DAYS = 365;
@@ -61,29 +60,6 @@ export function formatRecruitmentDate(date: Date, lang: RecruitmentLang): string
     year: "numeric",
     timeZone: "Europe/Warsaw",
   }).format(date);
-}
-
-function plCount(n: number, one: string, few: string, many: string): string {
-  if (n === 1) return `${n} ${one}`;
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  return `${n} ${mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? few : many}`;
-}
-
-/**
- * Okres przechowywania z ustawienia najemcy (dni) słowami, tak jak w
- * klauzuli: pełne lata jako miesiące (365 -> „12 miesięcy"), reszta w dniach.
- */
-export function formatRetentionPeriod(days: number, lang: RecruitmentLang): string {
-  const safe =
-    Number.isFinite(days) && days > 0 ? Math.round(days) : RECRUITMENT_RETENTION_DEFAULT_DAYS;
-  if (safe % 365 === 0) {
-    const months = (safe / 365) * 12;
-    return lang === "en" ? `${months} months` : plCount(months, "miesiąc", "miesiące", "miesięcy");
-  }
-  return lang === "en"
-    ? `${safe} ${safe === 1 ? "day" : "days"}`
-    : plCount(safe, "dzień", "dni", "dni");
 }
 
 export type RecruitmentConsentKey = typeof RECRUITMENT_FUTURE_KEY | typeof RECRUITMENT_EXTRA_KEY;

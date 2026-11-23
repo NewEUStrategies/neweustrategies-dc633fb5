@@ -326,6 +326,12 @@ const h = vi.hoisted(() => ({
   confirmMessages: [] as string[],
   opened: [] as unknown[][],
   toasts: [] as RecordedToast[],
+  /** Wywołania RPC (wycofanie zgody na dane dodatkowe) i odpowiedź atrapy. */
+  rpcCalls: [] as Array<{ fn: string; args: unknown }>,
+  rpcResult: { data: { result: "withdrawn" }, error: null } as {
+    data: unknown;
+    error: { message: string } | null;
+  },
 }));
 
 const stub = vi.hoisted(() => ({ current: null as unknown }));
@@ -373,6 +379,10 @@ vi.mock("@/integrations/supabase/client", async () => {
   return {
     supabase: {
       from: (table: string) => (h.hang.has(table) ? hangingChain(table) : shared.from(table)),
+      rpc: async (fn: string, args: unknown) => {
+        h.rpcCalls.push({ fn, args });
+        return h.rpcResult;
+      },
     },
   };
 });
@@ -650,6 +660,8 @@ beforeEach(async () => {
   h.releaseSign = null;
   h.confirmAnswer = true;
   h.confirmMessages = [];
+  h.rpcCalls = [];
+  h.rpcResult = { data: { result: "withdrawn" }, error: null };
   h.opened = [];
   h.toasts = [];
 
@@ -1032,7 +1044,7 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
     // `GenericStringError` i embed przestaje się typować. Dowód jest dwustronny:
     // literał w źródle i jeden ciągły argument w wywołaniu.
     expect(read(ROUTE_FILE)).toContain(
-      "career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at)",
+      "career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at,extra_data_withdrawn_at)",
     );
     await mount();
     await waitFor(() => expect(listChains().length).toBeGreaterThan(0));
@@ -2448,6 +2460,81 @@ describe("/admin/careers - RODO rekrutacji (zgoda, anonimizacja, przegląd)", ()
     expect(screen.getByText(/^Bez zgody na dane ponad art. 22¹ KP/)).toBeInTheDocument();
   });
 
+  it("wycofanie zgody na dane dodatkowe: potwierdzenie, RPC z identyfikatorem procesu, komunikat", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({ stage_changed_at: iso(-5) }),
+      }),
+    ];
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    );
+
+    await waitFor(() =>
+      expect(h.toasts).toContainEqual({
+        kind: "success",
+        text: "Wycofanie zgody zapisane w rejestrze zgód.",
+      }),
+    );
+    expect(h.confirmMessages[0]).toMatch(/wycofał zgodę na dane ponad art\. 22¹ KP/);
+    expect(h.rpcCalls).toEqual([
+      {
+        fn: "career_extra_data_consent_withdraw",
+        args: { p_application: pipelineRow().id },
+      },
+    ]);
+  });
+
+  it("odmowa w oknie potwierdzenia nie woła bazy; brak zgody - brak przycisku", async () => {
+    h.confirmAnswer = false;
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({ stage_changed_at: iso(-5) }),
+      }),
+    ];
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    );
+    expect(h.rpcCalls).toEqual([]);
+    first.unmount();
+
+    h.rows = zProcesem();
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(
+      screen.queryByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    ).toBeNull();
+  });
+
+  it("po wycofaniu karta mówi, od kiedy pomijać dane dodatkowe, i nie oferuje drugiego zapisu", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({
+          stage_changed_at: iso(-5),
+          extra_data_withdrawn_at: iso(-2),
+        }),
+      }),
+    ];
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(
+      screen.getByText(/^Zgoda na dane ponad art\. 22¹ KP wycofana .+ pomiń w ocenie/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    ).toBeNull();
+  });
+
   it("zgłoszenie zanonimizowane pokazuje datę usunięcia danych zamiast „Brak CV”", async () => {
     h.rows = zProcesem({ data_purged_at: iso(-1) }, { data_purged_at: "2026-11-23", role: "open" });
     await mount();
@@ -2964,7 +3051,7 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     const en = slownikZModulu("EN");
     // 51 kluczy skalarnych + trzy liście `filter` = 54 napisy w każdym słowniku
     // (osiem stanów RODO rekrutacji: zgoda, anonimizacja, przegląd - 2026-11-23).
-    expect(Object.keys(pl)).toHaveLength(58);
+    expect(Object.keys(pl)).toHaveLength(62);
     expect(Object.keys(en).sort()).toEqual(Object.keys(pl).sort());
 
     // Nazwy własne i symbole: „CRM", „CV", „LinkedIn" i myślnik. Zbiór jest
@@ -3034,6 +3121,10 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
       "poolUntil",
       "extraDataYes",
       "extraDataNo",
+      "extraDataWithdrawn",
+      "extraDataWithdrawBtn",
+      "extraDataWithdrawConfirm",
+      "extraDataWithdrawSaved",
     ];
     expect(
       Object.keys(pl).filter(
