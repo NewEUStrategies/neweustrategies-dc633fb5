@@ -121,7 +121,7 @@ export const TERMS_CONTENT: LegalDocContent = {
         bullets: [
           "Pliki cookie niezbędne do działania Serwisu (logowanie, koszyk, zapis Twoich wyborów) działają zawsze.",
           "Narzędzia analityczne (Google Analytics 4, Microsoft Clarity) uruchamiamy wyłącznie po zgodzie analitycznej; bez niej nie są wczytywane i nie wysyłają żadnych danych.",
-          "Piksele reklamowe - Google Ads, piksel Meta (Facebook, Instagram), LinkedIn Insight Tag i piksel X Ads - uruchamiamy wyłącznie po zgodzie marketingowej. Służą do pomiaru skuteczności naszych reklam i docierania z reklamą do osób, które odwiedziły Serwis.",
+          "Piksele reklamowe - Google Ads, piksel Meta (Facebook, Instagram), LinkedIn Insight Tag, piksel X Ads oraz - gdy prowadzimy kampanie w TikTok - piksel TikTok - uruchamiamy wyłącznie po zgodzie marketingowej. Służą do pomiaru skuteczności naszych reklam i docierania z reklamą do osób, które odwiedziły Serwis.",
           "Zgody są dobrowolne i niezależne od siebie, a ich brak nie ogranicza dostępu do treści ani funkcji Serwisu. Decyzję zmienisz w każdej chwili w centrum preferencji (/cookies); sygnał Global Privacy Control traktujemy jak odmowę.",
         ],
         paragraphs: [
@@ -335,7 +335,7 @@ export const TERMS_CONTENT: LegalDocContent = {
         bullets: [
           "Cookies necessary for the Service to work (sign-in, cart, saving your choices) are always on.",
           "Analytics tools (Google Analytics 4, Microsoft Clarity) run only after analytics consent; without it they are not loaded and send no data.",
-          "Ad pixels - Google Ads, the Meta Pixel (Facebook, Instagram), the LinkedIn Insight Tag and the X Ads pixel - run only after marketing consent. They measure how our ads perform and let us reach people who have visited the Service with ads.",
+          "Ad pixels - Google Ads, the Meta Pixel (Facebook, Instagram), the LinkedIn Insight Tag, the X Ads pixel and - when we run campaigns on TikTok - the TikTok pixel - run only after marketing consent. They measure how our ads perform and let us reach people who have visited the Service with ads.",
           "Consents are voluntary and independent of each other, and refusing them does not limit access to the Service's content or features. You can change your decision at any time in the preference centre (/cookies); we treat the Global Privacy Control signal as a refusal.",
         ],
         paragraphs: [

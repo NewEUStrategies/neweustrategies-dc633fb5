@@ -51,8 +51,8 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     required: true,
     name: { pl: "Niezbędne", en: "Necessary" },
     desc: {
-      pl: "Zapewniają podstawowe działanie platformy: sesję zalogowania, zapis Twoich decyzji o zgodach i sygnału Global Privacy Control, język interfejsu, limit darmowych artykułów dla gości oraz bezpieczeństwo płatności. Są ściśle niezbędne do świadczenia usługi, o którą prosisz, dlatego nie wymagają zgody (art. 399 ustawy Prawo komunikacji elektronicznej, art. 5 ust. 3 dyrektywy ePrivacy) i nie ma ich w przełącznikach banera. Możesz je usunąć w ustawieniach przeglądarki, ale wtedy logowanie i zapis Twoich wyborów przestaną działać.",
-      en: "Provide the basic functionality of the platform: your sign-in session, the record of your consent decisions and of the Global Privacy Control signal, the interface language, the free-article limit for guests and payment security. They are strictly necessary for the service you request, so they need no consent (Article 399 of the Polish Electronic Communications Law, Article 5(3) of the ePrivacy Directive) and have no switch in the banner. You can delete them in your browser settings, but sign-in and the record of your choices will then stop working.",
+      pl: "Zapewniają podstawowe działanie platformy: sesję zalogowania, zapis Twoich decyzji o zgodach i sygnału Global Privacy Control, język interfejsu, limit darmowych artykułów dla gości oraz bezpieczeństwo płatności. Do tej kategorii należą też ustawienia, które zapisujesz własnym kliknięciem - motyw, układ list i paneli, prędkość odtwarzania, zapisane artykuły, oceny, koszyk i szkice: powstają dopiero w odpowiedzi na Twoje działanie i nie przesyłamy ich podmiotom trzecim (Grupa Robocza art. 29, opinia 04/2012, pkt 3.6). Są ściśle niezbędne do świadczenia usługi, o którą prosisz, dlatego nie wymagają zgody (art. 399 ustawy Prawo komunikacji elektronicznej, art. 5 ust. 3 dyrektywy ePrivacy) i nie ma ich w przełącznikach banera. Możesz je usunąć w ustawieniach przeglądarki, ale wtedy logowanie i zapis Twoich wyborów przestaną działać.",
+      en: "Provide the basic functionality of the platform: your sign-in session, the record of your consent decisions and of the Global Privacy Control signal, the interface language, the free-article limit for guests and payment security. This category also covers settings you save with your own click - theme, list and panel layout, playback speed, saved articles, ratings, cart and drafts: they are created only in response to your action and are never sent to third parties (Article 29 Working Party, Opinion 04/2012, point 3.6). They are strictly necessary for the service you request, so they need no consent (Article 399 of the Polish Electronic Communications Law, Article 5(3) of the ePrivacy Directive) and have no switch in the banner. You can delete them in your browser settings, but sign-in and the record of your choices will then stop working.",
     },
     examples: {
       pl: [
@@ -62,6 +62,9 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
         "nes_lang (język)",
         "nes_mvid (limit darmowych artykułów dla gości, 365 dni)",
         "__stripe_mid, __stripe_sid (Stripe, zapobieganie oszustwom - dopiero gdy rozpoczynasz zakup)",
+        "theme, layout:* (motyw i układ - po Twoim wyborze)",
+        "nes:saved-articles, nes:cart:* (zapisane artykuły, koszyk)",
+        "nes:metering:visitor (tylko po otwarciu linku podarunkowego)",
       ],
       en: [
         "consent:v2 + nes_cookie_consent (consent record)",
@@ -70,6 +73,9 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
         "nes_lang (language)",
         "nes_mvid (free-article limit for guests, 365 days)",
         "__stripe_mid, __stripe_sid (Stripe, fraud prevention - only once you start a purchase)",
+        "theme, layout:* (theme and layout - after your choice)",
+        "nes:saved-articles, nes:cart:* (saved articles, cart)",
+        "nes:metering:visitor (only after opening a gift link)",
       ],
     },
   },
@@ -81,19 +87,17 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     toneBorder: "border-cat-transport/30",
     name: { pl: "Funkcjonalne", en: "Functional" },
     desc: {
-      pl: "Zapamiętują ustawienia, które sam wybierasz: motyw kolorystyczny, układ list, rozmiar tekstu, tryb czytania i zapisane artykuły. Zapisujemy je wyłącznie w Twojej przeglądarce, w odpowiedzi na Twoje działanie, i nie przesyłamy ich podmiotom trzecim. Wyłączenie tej kategorii w banerze nie kasuje ustawień, które już zapisałeś - usuniesz je w ustawieniach przeglądarki.",
-      en: "Remember settings you choose yourself: colour theme, list layout, text size, reading mode and saved articles. We store them only in your browser, in response to your own action, and never send them to third parties. Switching this category off in the banner does not erase settings you have already saved - you can delete them in your browser settings.",
+      pl: "Zapamiętują dane, które zapisują się bez osobnego kliknięcia: historię wyszukiwania oraz miejsce, w którym przerwałeś słuchanie podcastu lub nagrania. Zapisujemy je wyłącznie w Twojej przeglądarce i tylko po zgodzie na tę kategorię; wycofanie zgody od razu je kasuje. Bez zgody wyszukiwarka nie pamięta poprzednich zapytań, a odtwarzanie zaczyna się od początku.",
+      en: "Remember data that is saved without a separate click: your search history and the point where you stopped listening to a podcast or recording. We store it only in your browser and only with consent to this category; withdrawing consent erases it immediately. Without consent the search does not remember previous queries and playback starts from the beginning.",
     },
     examples: {
       pl: [
-        "theme (motyw)",
-        "layout:* (układ list)",
-        "reading:prefs (rozmiar tekstu, tryb czytania, zapisane artykuły)",
+        "recent-searches:v1 (historia wyszukiwania)",
+        "audio-pos:* (pozycja odtwarzania podcastu lub nagrania)",
       ],
       en: [
-        "theme (colour theme)",
-        "layout:* (list layout)",
-        "reading:prefs (text size, reading mode, saved articles)",
+        "recent-searches:v1 (search history)",
+        "audio-pos:* (podcast or recording playback position)",
       ],
     },
   },
@@ -115,6 +119,7 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
         "nes.analytics.session, nes.analytics.anon (własna statystyka: sesja 30 min i identyfikator przeglądarki)",
         "post_views (własna baza, w tym czas aktywnego czytania wpisu)",
         "nes.event-funnel.sent (sessionStorage, lejek wydarzenia)",
+        "cms_visitor_id, cms_ab_* (testy A/B - bez zgody widzisz wersję podstawową i nic nie zapisujemy)",
       ],
       en: [
         "Google Analytics 4 (_ga, _ga_*)",
@@ -122,6 +127,7 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
         "nes.analytics.session, nes.analytics.anon (own statistics: 30-minute session and browser identifier)",
         "post_views (own database, including active reading time on the article)",
         "nes.event-funnel.sent (sessionStorage, event funnel)",
+        "cms_visitor_id, cms_ab_* (A/B tests - without consent you see the default version and nothing is stored)",
       ],
     },
   },
@@ -133,8 +139,8 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     toneBorder: "border-cat-cyber/30",
     name: { pl: "Marketingowe", en: "Marketing" },
     desc: {
-      pl: "Mierzą skuteczność naszych reklam w Google, na Facebooku, Instagramie, LinkedIn i X oraz pozwalają pokazywać reklamy osobom, które odwiedziły serwis. Dostawcy otrzymują identyfikatory z plików cookie, odwiedzane adresy i wykonane działania (np. zapis, zakup z kwotą). Uruchamiamy je wyłącznie po zgodzie marketingowej.",
-      en: "Measure how our ads on Google, Facebook, Instagram, LinkedIn and X perform and let us show ads to people who have visited the site. Providers receive cookie identifiers, the addresses you visit and the actions you take (e.g. a sign-up, a purchase with its value). Loaded only after marketing consent.",
+      pl: "Mierzą skuteczność naszych reklam w Google, na Facebooku, Instagramie, LinkedIn i X, a gdy prowadzimy w nim kampanie - także w TikTok, oraz pozwalają pokazywać reklamy osobom, które odwiedziły serwis. Dostawcy otrzymują identyfikatory z plików cookie, odwiedzane adresy i wykonane działania (np. zapis, zakup z kwotą). Uruchamiamy je wyłącznie po zgodzie marketingowej.",
+      en: "Measure how our ads on Google, Facebook, Instagram, LinkedIn and X - and on TikTok when we run campaigns there - perform and let us show ads to people who have visited the site. Providers receive cookie identifiers, the addresses you visit and the actions you take (e.g. a sign-up, a purchase with its value). Loaded only after marketing consent.",
     },
     examples: {
       pl: [
@@ -142,6 +148,7 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
         "Google Ads (_gcl_au, _gcl_aw)",
         "LinkedIn Insight (li_fat_id, li_sugr, bcookie, lidc)",
         "Piksel X Ads (_twpid, _twclid, muc_ads, personalization_id)",
+        "Piksel TikTok (_ttp, ttclid, ttcsid*) - tylko gdy prowadzimy kampanie w TikTok",
         "nes.attribution.v1 (localStorage, atrybucja kampanii, 90 dni)",
       ],
       en: [
@@ -149,6 +156,7 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
         "Google Ads (_gcl_au, _gcl_aw)",
         "LinkedIn Insight (li_fat_id, li_sugr, bcookie, lidc)",
         "X Ads pixel (_twpid, _twclid, muc_ads, personalization_id)",
+        "TikTok pixel (_ttp, ttclid, ttcsid*) - only when we run campaigns on TikTok",
         "nes.attribution.v1 (localStorage, campaign attribution, 90 days)",
       ],
     },

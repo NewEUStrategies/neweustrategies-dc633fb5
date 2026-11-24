@@ -27,7 +27,7 @@ describe("X Ads disclosure", () => {
   );
 
   it.each(["pl", "en"] as const)("data processing (%s) lists X among ad providers", (lang) => {
-    expect(text(DATA_PROCESSING_CONTENT, lang)).toMatch(/Google, Meta, LinkedIn, X\)/);
+    expect(text(DATA_PROCESSING_CONTENT, lang)).toMatch(/Google, Meta, LinkedIn, X, TikTok\)/);
   });
 
   it("terms and the refund policy carry their own content dates", () => {
