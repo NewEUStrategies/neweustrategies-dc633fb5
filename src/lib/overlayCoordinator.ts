@@ -24,6 +24,22 @@
 // Non-marketing dialogs (login popup - user-initiated, app dialogs) do not
 // participate: they respond to explicit user action. Non-marketing coordinated
 // entries (used by tests) skip consent-suppression and the persisted budget.
+//
+// BUDŻET A ZGODA (decyzja właściciela 2026-11-24). Budżet przerw zapisuje się
+// SAM przy przydziale nakładki, bez działania odwiedzającego, i służy
+// nakładkom marketingowym - zapis na urządzeniu (`overlay:budget:v1`) wymaga
+// więc zgody marketingowej (art. 399 ust. 1 Prawa komunikacji
+// elektronicznej). Bez niej budżet działa WYŁĄCZNIE w pamięci karty, z tymi
+// samymi progami (3 dziennie, 20 min odstępu). Wariant „bez zgody żadnych
+// nakładek" odrzucony: nakładki marketingowe poza zaproszeniem do konta i tak
+// są wygaszane odmową (reguła 5), a zaproszenie do konta z decyzji P17 nie
+// zależy od zgody na marketing cookies - wyłączenie go razem z budżetem
+// cofałoby tamtą decyzję. Cena wariantu: bez zgody limit nie przeżywa
+// przeładowania ani nowej karty; zamknięcie popupu rejestracji pamięta osobno
+// jego własny limit (`nl_popup_last`). Wycofanie zgody kasuje klucz także na
+// stronach bez koordynatora (`pruneConsentScopedStorage` w `consent.ts`).
+
+import { OVERLAY_BUDGET_STORAGE_KEY } from "@/lib/consent/consentScopedStorage";
 
 type Entry = {
   id: string;
@@ -35,8 +51,9 @@ type Entry = {
 
 const COOLDOWN_MS = 30_000;
 
-// Persisted, cross-session interruption budget for marketing overlays.
-const BUDGET_KEY = "overlay:budget:v1";
+// Persisted, cross-session interruption budget for marketing overlays - on the
+// device ONLY with marketing consent, otherwise in tab memory (see header).
+const BUDGET_KEY = OVERLAY_BUDGET_STORAGE_KEY;
 const MAX_MARKETING_PER_DAY = 3;
 const MIN_MARKETING_GAP_MS = 20 * 60_000; // 20 minutes between marketing overlays
 
@@ -85,11 +102,22 @@ function dayKey(ts: number): string {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-function readBudget(): Budget {
-  if (typeof window === "undefined") return { day: "", count: 0, lastTs: 0 };
+const EMPTY_BUDGET: Budget = { day: "", count: 0, lastTs: 0 };
+
+// Budżet tej karty - jedyny nośnik bez zgody marketingowej, a przy zgodzie
+// kopia zapisu (przydział sprzed zgody nie przepada, gdy zgoda przyjdzie).
+let memoryBudget: Budget = EMPTY_BUDGET;
+
+/** Czy budżet wolno trzymać na urządzeniu - wyłącznie przy zgodzie marketingowej. */
+function budgetPersisted(): boolean {
+  return marketingConsent === true;
+}
+
+function readStoredBudget(): Budget {
+  if (typeof window === "undefined") return EMPTY_BUDGET;
   try {
     const raw = window.localStorage.getItem(BUDGET_KEY);
-    if (!raw) return { day: "", count: 0, lastTs: 0 };
+    if (!raw) return EMPTY_BUDGET;
     const v = JSON.parse(raw) as Partial<Budget>;
     return {
       day: typeof v.day === "string" ? v.day : "",
@@ -97,16 +125,41 @@ function readBudget(): Budget {
       lastTs: typeof v.lastTs === "number" ? v.lastTs : 0,
     };
   } catch {
-    return { day: "", count: 0, lastTs: 0 };
+    return EMPTY_BUDGET;
   }
 }
 
+/** Surowszy z dwóch budżetów: późniejszy dzień, a w tym samym dniu - więcej przerw. */
+function stricter(a: Budget, b: Budget): Budget {
+  if (a.day !== b.day) return a.day > b.day ? a : b;
+  return { day: a.day, count: Math.max(a.count, b.count), lastTs: Math.max(a.lastTs, b.lastTs) };
+}
+
+function readBudget(): Budget {
+  return budgetPersisted() ? stricter(readStoredBudget(), memoryBudget) : memoryBudget;
+}
+
 function writeBudget(b: Budget): void {
-  if (typeof window === "undefined") return;
+  memoryBudget = b;
+  if (typeof window === "undefined" || !budgetPersisted()) return;
   try {
     window.localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
   } catch {
     /* storage unavailable - budget degrades to in-memory only */
+  }
+}
+
+/**
+ * Zgoda marketingowa przestała obowiązywać: zapis znika z urządzenia, a jego
+ * stan przechodzi do pamięci karty, żeby limit nie wyzerował się w połowie wizyty.
+ */
+function dropStoredBudget(): void {
+  if (typeof window === "undefined") return;
+  memoryBudget = stricter(readStoredBudget(), memoryBudget);
+  try {
+    window.localStorage.removeItem(BUDGET_KEY);
+  } catch {
+    /* ignore */
   }
 }
 
@@ -211,6 +264,7 @@ export function setMarketingConsent(value: boolean | null): void {
   // żyje i tyle wie o zgodzie". Dopiero ono zdejmuje bramę `consentReported`.
   consentReported = true;
   marketingConsent = value;
+  if (value !== true) dropStoredBudget();
   // Także przy odmowie: zaproszenie do konta (`invite`, P17) nie zależy od
   // zgody marketingowej, a reszta marketingu i tak odpada w `pickIndex`.
   pump();
@@ -295,6 +349,7 @@ export function __resetOverlayCoordinator(): void {
   consentReported = false;
   owner = null;
   cooldownUntil = 0;
+  memoryBudget = EMPTY_BUDGET;
   queue.length = 0;
   if (cooldownTimer) {
     clearTimeout(cooldownTimer);

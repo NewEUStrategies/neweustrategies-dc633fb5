@@ -18,6 +18,7 @@ import type Stripe from "stripe";
 import type { Database } from "@/integrations/supabase/types";
 import { getStripeClient, getStripeErrorMessage, type StripeEnv } from "@/lib/stripe.server";
 import { normalizeCheckoutLocale, type CheckoutLocale } from "@/lib/billing/checkoutLocale";
+import { ga4PurchaseConsentForRequest } from "@/lib/analytics/ga4PurchaseConsent.server";
 import {
   DONATIONS_DEFAULTS,
   DONATIONS_SETTINGS_KEY,
@@ -197,6 +198,9 @@ export async function createDonationSession(
       // domysłem z tego, czyj administrator akurat kliknął „uzgodnij".
       tenantId,
       ...(input.userId ? { userId: input.userId } : {}),
+      // Zgoda analityczna darczyńcy z ciasteczka i GPC TEGO żądania - bez niej
+      // webhook nie kopiuje wpłaty do GA4.
+      ...ga4PurchaseConsentForRequest(),
     };
 
     const params: SessionCreateParams = {

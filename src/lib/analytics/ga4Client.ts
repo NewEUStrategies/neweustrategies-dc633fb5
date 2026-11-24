@@ -144,7 +144,7 @@ let marketingGranted = false;
 let consentKnown = false;
 
 type PendingCommand =
-  | { kind: "event"; name: string; params: Ga4Params }
+  | { kind: "event"; name: string; params: Ga4Params; ga4Only?: boolean }
   | { kind: "page_view"; path: string; title?: string; language?: string };
 
 /** Bufor sprzed pierwszego rozstrzygnięcia zgody - ograniczony, nigdy w `dataLayer`. */
@@ -649,6 +649,35 @@ export function ga4Event(name: string, params: Ga4Params = {}): void {
 }
 
 /**
+ * Zdarzenie WYŁĄCZNIE dla GA4 (np. kliknięcie plakietki źródła Google): ta sama
+ * bramka zgody i ten sam bufor co `ga4Event`, ale bez Google Ads - `send_to`
+ * wskazuje sam strumień GA4, a bez zgody analitycznej zdarzenie nie wychodzi.
+ */
+export function ga4AnalyticsEvent(name: string, params: Ga4Params = {}): void {
+  if (!consentKnown) {
+    bufferCommand({ kind: "event", name, params, ga4Only: true });
+    return;
+  }
+  sendGa4Only(name, params);
+}
+
+function sendGa4Only(name: string, params: Ga4Params): void {
+  const ga4 = bootstrappedGa4 && analyticsGranted ? bootstrappedGa4 : null;
+  if (!ga4) return;
+  gtag("event", name, { ...params, send_to: ga4 });
+}
+
+/**
+ * Identyfikator strumienia GA4 dla nadawców, którzy wołają `window.gtag` sami
+ * (stopka): strumień skonfigurowany po zgodzie, a przed bootstrapem - ten z
+ * pieczątki SSR albo stała wdrożenia. Służy wyłącznie jako `send_to`, żeby
+ * zdarzenie nie trafiło do Google Ads; BRAMKĄ ZGODY nie jest.
+ */
+export function ga4MeasurementTarget(): string {
+  return bootstrappedGa4 || ssrTagMark() || GA4_MEASUREMENT_ID;
+}
+
+/**
  * `page_location` jest SKŁADANE od nowa: origin + ścieżka po
  * `redactTrackedPath` (bez fragmentu, z maską tokenów w ścieżce i parametrach).
  * Surowe `location.href` wysyłało do GA4 token przekazania biletu
@@ -716,8 +745,9 @@ export function ga4FlushPending(): void {
   pending = [];
   if (!consentKnown) return;
   for (const command of queued) {
-    if (command.kind === "event") routeEvent(command.name, command.params);
-    else sendPageView(command.path, command.title, command.language);
+    if (command.kind === "page_view") sendPageView(command.path, command.title, command.language);
+    else if (command.ga4Only) sendGa4Only(command.name, command.params);
+    else routeEvent(command.name, command.params);
   }
   const ga4 = bootstrappedGa4 && analyticsGranted ? bootstrappedGa4 : null;
   if (ga4 && pageViewRequested && !ga4PageViewDelivered && typeof location !== "undefined") {

@@ -200,6 +200,25 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     ttl_en: "Until you change it or clear browser data",
   },
   {
+    // Zamknięcie paska reklamy (`FooterSlideup.tsx`, `dismiss` pod przyciskiem
+    // X) i planszy reklamowej wydarzenia (`EventHomeAd.tsx`, `onClose`) -
+    // powstaje WYŁĄCZNIE po kliknięciu, więc to zapis wyboru użytkownika
+    // (art. 399 ust. 3 PKE), a nie pomiar reklam. Wpis stoi PRZED `ad_event`,
+    // którego wzorzec `ad_*` łapał dotąd ten klucz jako marketingowy.
+    name: "Zamknięte reklamy",
+    category: "necessary",
+    kind: "sessionStorage",
+    match: ["ad_slideup_dismissed:*", "nes-ad-closed-*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Zapamiętanie, że zamknąłeś pasek albo planszę reklamy, żeby nie wracały w tej wizycie",
+    purpose_en:
+      "Remembering that you closed an ad bar or ad panel so it does not return during this visit",
+    ttl_pl: "Sesja przeglądarki",
+    ttl_en: "Browser session",
+  },
+  {
     name: "Szkice i koszyk",
     category: "necessary",
     kind: "localStorage",
@@ -280,9 +299,9 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     purpose_en:
       "First-party measurement: a session identifier (sessionStorage) and a random browser identifier (localStorage) for counting visits and events",
     ttl_pl:
-      "Sesja: 30 min bezczynności; identyfikator przeglądarki: do wycofania zgody lub wyczyszczenia danych",
+      "Sesja: 30 min bezczynności; identyfikator przeglądarki: do wycofania zgody analitycznej (wtedy oba klucze są kasowane) lub wyczyszczenia danych",
     ttl_en:
-      "Session: 30 min of inactivity; browser identifier: until consent is withdrawn or data cleared",
+      "Session: 30 min of inactivity; browser identifier: until analytics consent is withdrawn (both keys are then deleted) or data cleared",
   },
   {
     // Testy A/B sekcji (`src/lib/builder/experiments.ts`): identyfikator
@@ -317,6 +336,22 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     ttl_en: "30 days (then a new token)",
   },
   {
+    // Telemetria lejka popupu rejestracji (`src/lib/newsletter/popupTelemetry.ts`):
+    // identyfikator i wysyłka zdarzeń wyłącznie za zgodą analityczną.
+    name: "nes:nl-popup-session",
+    category: "analytics",
+    kind: "sessionStorage",
+    match: ["nes:nl-popup-session"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Łączenie wyświetlenia, wysłania i wyniku formularza w popupie rejestracji w obrębie jednej wizyty (statystyka lejka, bez danych osobowych)",
+    purpose_en:
+      "Linking the view, submission and result of the sign-up popup form within one visit (funnel statistics, no personal data)",
+    ttl_pl: "Sesja przeglądarki",
+    ttl_en: "Browser session",
+  },
+  {
     name: "session_id",
     category: "analytics",
     kind: "sessionStorage",
@@ -347,6 +382,23 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     purpose_en: "Newsletter popup frequency capping (time of the last display)",
     ttl_pl: "365 dni",
     ttl_en: "365 days",
+  },
+  {
+    // Budżet przerw nakładek marketingowych (`src/lib/overlayCoordinator.ts`):
+    // zapisywany sam przy przydziale nakładki, więc na urządzeniu wyłącznie za
+    // zgodą marketingową; bez niej limit działa tylko w pamięci karty.
+    name: "overlay:budget:v1",
+    category: "marketing",
+    kind: "localStorage",
+    match: ["overlay:budget*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Limit naszych nakładek promocyjnych: najwyżej 3 dziennie i co najmniej 20 minut odstępu (licznik dnia, bez identyfikatora)",
+    purpose_en:
+      "Cap on our promotional overlays: at most 3 a day and at least 20 minutes apart (a daily counter, no identifier)",
+    ttl_pl: "Licznik bieżącego dnia; usuwany po wycofaniu zgody marketingowej",
+    ttl_en: "Counter for the current day; removed when marketing consent is withdrawn",
   },
   {
     name: "nes.attribution.v1",

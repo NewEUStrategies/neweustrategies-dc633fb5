@@ -34,6 +34,10 @@
 import { sendBeaconPayload } from "@/lib/observability/report";
 import { redactPii } from "@/lib/observability/redact";
 import { hasAnalyticsConsent } from "@/lib/ads/consent";
+import {
+  ANALYTICS_ANON_STORAGE_KEY,
+  ANALYTICS_SESSION_STORAGE_KEY,
+} from "@/lib/consent/consentScopedStorage";
 import { supabase } from "@/integrations/supabase/client";
 import { trackAdsPageViewGoals } from "./adsGoals";
 import { trackLinkedInPageView } from "./linkedinInsightEvents";
@@ -61,8 +65,10 @@ const ENDPOINT = "/api/public/track";
 const MAX_BATCH = 20;
 const FLUSH_INTERVAL_MS = 5000;
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 min bezczynności
-const SESSION_KEY = "nes.analytics.session";
-const ANON_KEY = "nes.analytics.anon";
+// Klucze żyją w `consentScopedStorage.ts`: tam `consent.ts` kasuje je przy
+// każdej decyzji bez zgody analitycznej, także na stronach bez tego modułu.
+const SESSION_KEY = ANALYTICS_SESSION_STORAGE_KEY;
+const ANON_KEY = ANALYTICS_ANON_STORAGE_KEY;
 
 interface QueuedEvent {
   type: string;

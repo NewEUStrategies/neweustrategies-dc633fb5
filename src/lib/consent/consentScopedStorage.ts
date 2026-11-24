@@ -28,10 +28,36 @@ export const RECENT_SEARCHES_STORAGE_KEY = "recent-searches:v1";
  */
 export const AUDIO_POSITION_KEY_PREFIX = "audio-pos:";
 
+/** Losowy identyfikator przeglądarki pomiaru własnego (`src/lib/analytics/track.ts`). */
+export const ANALYTICS_ANON_STORAGE_KEY = "nes.analytics.anon";
+
+/** Identyfikator sesji pomiaru własnego - sessionStorage (`track.ts`). */
+export const ANALYTICS_SESSION_STORAGE_KEY = "nes.analytics.session";
+
+/** Sesja telemetrii popupu rejestracji - sessionStorage (`popupTelemetry.ts`). */
+export const NEWSLETTER_POPUP_SESSION_STORAGE_KEY = "nes:nl-popup-session";
+
+/**
+ * Budżet przerw nakładek marketingowych (`src/lib/overlayCoordinator.ts`):
+ * zapisywany na urządzeniu wyłącznie przy zgodzie marketingowej, bez niej
+ * trzymany tylko w pamięci karty.
+ */
+export const OVERLAY_BUDGET_STORAGE_KEY = "overlay:budget:v1";
+
 /** Kategorie zgody po klamrze GPC - kształt zgodny z `ConsentState.categories`. */
 export interface ScopedStorageConsent {
   analytics: boolean;
   functional: boolean;
+  marketing: boolean;
+}
+
+function sessionStore(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function localStore(): Storage | null {
@@ -45,14 +71,29 @@ function localStore(): Storage | null {
 
 /**
  * Usuwa klucze, których bieżąca decyzja nie obejmuje: bez zgody analitycznej
- * identyfikator testów A/B, bez zgody funkcjonalnej historię wyszukiwania
- * i pozycje odtwarzania. Nigdy nie rzuca - magazyn bywa zablokowany.
+ * identyfikatory pomiaru (testy A/B, pomiar własny, telemetria popupu), bez
+ * marketingowej budżet przerw nakładek, bez funkcjonalnej historię
+ * wyszukiwania i pozycje odtwarzania. Nigdy nie rzuca - magazyn bywa
+ * zablokowany.
  */
 export function pruneConsentScopedStorage(consent: ScopedStorageConsent): void {
+  if (!consent.analytics) {
+    const session = sessionStore();
+    try {
+      session?.removeItem(ANALYTICS_SESSION_STORAGE_KEY);
+      session?.removeItem(NEWSLETTER_POPUP_SESSION_STORAGE_KEY);
+    } catch {
+      /* sessionStorage zablokowany */
+    }
+  }
   const storage = localStore();
   if (!storage) return;
   try {
-    if (!consent.analytics) storage.removeItem(EXPERIMENT_VISITOR_STORAGE_KEY);
+    if (!consent.analytics) {
+      storage.removeItem(EXPERIMENT_VISITOR_STORAGE_KEY);
+      storage.removeItem(ANALYTICS_ANON_STORAGE_KEY);
+    }
+    if (!consent.marketing) storage.removeItem(OVERLAY_BUDGET_STORAGE_KEY);
     if (consent.functional) return;
     storage.removeItem(RECENT_SEARCHES_STORAGE_KEY);
     const positions: string[] = [];

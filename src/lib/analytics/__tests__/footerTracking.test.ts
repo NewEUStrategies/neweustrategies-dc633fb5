@@ -86,6 +86,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import { flush } from "@/lib/analytics/track";
 import { trackFooterLink, trackFooterNewsletterSubmit } from "../footerTracking";
+import { GA4_MEASUREMENT_ID } from "../ga4Client";
 
 const STORAGE_KEY = "consent:v2";
 
@@ -329,6 +330,9 @@ describe("trackFooterLink - drugi beacon do GA4", () => {
           link_text: "Partner",
           link_group: "institute",
           outbound: true,
+          // Wyłącznie strumień GA4 - bez `send_to` gtag.js wysłałby zdarzenie
+          // także do Google Ads.
+          send_to: GA4_MEASUREMENT_ID,
         },
       },
     ]);
@@ -419,7 +423,10 @@ describe("trackFooterNewsletterSubmit", () => {
     const ga = podstawGtag();
     trackFooterNewsletterSubmit("throttled", { source: "footer" });
     expect(ga).toEqual([
-      { name: "footer_newsletter_signup", params: { status: "throttled", source: "footer" } },
+      {
+        name: "footer_newsletter_signup",
+        params: { status: "throttled", source: "footer", send_to: GA4_MEASUREMENT_ID },
+      },
     ]);
   });
 
@@ -436,7 +443,12 @@ describe("trackFooterNewsletterSubmit", () => {
 
     trackFooterNewsletterSubmit("success");
 
-    expect(ga).toEqual([{ name: "footer_newsletter_signup", params: { status: "success" } }]);
+    expect(ga).toEqual([
+      {
+        name: "footer_newsletter_signup",
+        params: { status: "success", send_to: GA4_MEASUREMENT_ID },
+      },
+    ]);
   });
 
   it("brak GA4 nie zabiera beacona konwersji", () => {
