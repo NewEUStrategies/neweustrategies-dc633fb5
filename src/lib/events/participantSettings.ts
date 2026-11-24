@@ -19,6 +19,28 @@
 export const REFUND_MODES = ["policy", "none"] as const;
 export type RefundMode = (typeof REFUND_MODES)[number];
 
+/**
+ * Termin samodzielnego zwrotu z polityki zwrotów (/zwroty-i-reklamacje): bilet
+ * zwraca się do 7 dni (168 h) przed startem. Ta sama liczba jest wartością
+ * domyślną kolumny i GÓRNĄ granicą w panelu - więcej godzin przesuwa koniec
+ * zwrotów wcześniej, czyli daje kupującemu gorsze warunki niż obiecuje
+ * polityka (decyzja właściciela 2026-11-24). Mniej godzin jest dozwolone.
+ *
+ * CHECK w bazie (`refund_deadline_hours BETWEEN 0 AND 2160`,
+ * `PARTICIPANT_SETTINGS_LIMITS.refundDeadlineMax`) zostaje szerszy: zawężenie
+ * wymaga migracji, a zapis idzie wyłącznie przez RPC
+ * `admin_event_participant_settings_save` z panelu, który pilnuje tej granicy.
+ */
+export const REFUND_POLICY_DEADLINE_HOURS = 168;
+
+/**
+ * Tryby, które organizator może wybrać w panelu. `none` (bez samodzielnego
+ * zwrotu) zostaje w `REFUND_MODES` dla parytetu z CHECK-iem i dla wierszy
+ * zapisanych wcześniej, ale panel go nie przyjmuje: polityka zwrotów obiecuje
+ * zwrot płatnego biletu, a przy bilecie bezpłatnym tryb niczego nie zmienia.
+ */
+export const SELECTABLE_REFUND_MODES: readonly RefundMode[] = ["policy"];
+
 /** Kryteria certyfikatu (`event_participant_settings_certificate_eligibility_values`). */
 export const CERTIFICATE_ELIGIBILITY_MODES = ["attended", "sessions_min", "confirmed"] as const;
 export type CertificateEligibility = (typeof CERTIFICATE_ELIGIBILITY_MODES)[number];
@@ -108,7 +130,7 @@ export const DEFAULT_PARTICIPANT_SETTINGS: Readonly<ParticipantSettingsValues> =
   transferEnabled: true,
   transferDeadlineHours: 24,
   refundMode: "policy",
-  refundDeadlineHours: 168,
+  refundDeadlineHours: REFUND_POLICY_DEADLINE_HOURS,
   waitlistOfferHours: 24,
   certificateEnabled: false,
   certificateEligibility: "attended",

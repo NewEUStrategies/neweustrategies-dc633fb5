@@ -102,16 +102,18 @@ export const adminEventParticipantPl = {
             "Rezygnacja do terminu poniżej zleca pełny zwrot bez opłat; po terminie decyzja należy do Ciebie.",
           none: "Bez samodzielnego zwrotu",
           noneHint:
-            "Rezygnacja nie zwraca wpłaty automatycznie - każda trafia do dziennika zwrotów do Twojej decyzji.",
+            "Niedostępne: polityka zwrotów gwarantuje kupującym samodzielny zwrot płatnego biletu do 7 dni przed wydarzeniem.",
         },
         deadline: "Koniec zwrotów (godziny przed startem)",
-        deadlineHint: "Domyślnie 168 godzin.",
+        deadlineHint:
+          "Od 0 do 168 godzin (domyślnie 168, czyli 7 dni). Mniej godzin to więcej czasu na zwrot dla kupującego.",
         rule: "Termin zwrotu to wcześniejsza chwila: start minus te godziny albo 30 dni od zapłaty.",
         snapshot:
           "Zasada zapisuje się przy bilecie w chwili zapłaty - późniejsza zmiana nie skraca praw kupujących.",
         favourable:
           "Po zmianie na korzystniejszą albo przesunięciu wydarzenia obowiązuje korzystniejszy termin; odwołanie wydarzenia zawsze pozwala na zwrot.",
-        noneWarning: "Brak zwrotu wymaga zgodnego zapisu w regulaminie wydarzenia.",
+        noneWarning:
+          "To wydarzenie ma zapisany dawny tryb bez samodzielnego zwrotu, którego polityka zwrotów już nie dopuszcza. Wybierz „Zwrot do terminu”, aby zapisać zasady.",
       },
       waitlist: {
         title: "Oferty z listy rezerwowej",
@@ -152,7 +154,10 @@ export const adminEventParticipantPl = {
       reminderLeads: "Wybierz najwyżej 4 różne terminy.",
       sessionLead: "Podaj od 5 do 240 minut.",
       transferDeadline: "Podaj od 0 do 720 godzin.",
-      refundDeadline: "Podaj od 0 do 2160 godzin.",
+      refundDeadline:
+        "Podaj od 0 do 168 godzin - dłuższy termin byłby gorszy od gwarancji z polityki zwrotów.",
+      refundModeNone:
+        "Tryb bez samodzielnego zwrotu jest niedostępny dla biletów: wybierz „Zwrot do terminu”.",
       offerHours: "Podaj od 2 do 168 godzin.",
       certificateMinSessions: "Podaj liczbę sesji od 1 do 100.",
       certificateHours: "Podaj liczbę godzin większą od 0 i najwyżej 999.",
@@ -244,16 +249,18 @@ export const adminEventParticipantEn = {
             "Cancelling until the deadline below queues a full refund with no fee; after it, the decision is yours.",
           none: "No self-service refund",
           noneHint:
-            "Cancelling never returns the payment automatically - every cancellation goes to the refund journal for your decision.",
+            "Unavailable: the refund policy guarantees buyers a self-service refund of a paid ticket up to 7 days before the event.",
         },
         deadline: "Refunds end (hours before the start)",
-        deadlineHint: "168 hours by default.",
+        deadlineHint:
+          "0 to 168 hours (168, i.e. 7 days, by default). Fewer hours give buyers more time to get a refund.",
         rule: "The refund deadline is the earlier moment: the start minus these hours, or 30 days after payment.",
         snapshot:
           "The rule is saved with the ticket at payment - later changes never shorten buyers' rights.",
         favourable:
           "After a more generous change or a later event date, the more favourable deadline applies; a cancelled event always allows a refund.",
-        noneWarning: "No refund needs matching wording in the event terms.",
+        noneWarning:
+          "This event still has the former no-self-service-refund rule, which the refund policy no longer allows. Choose “Refund until the deadline” to save the rules.",
       },
       waitlist: {
         title: "Waitlist offers",
@@ -294,7 +301,9 @@ export const adminEventParticipantEn = {
       reminderLeads: "Pick at most 4 different moments.",
       sessionLead: "Enter 5 to 240 minutes.",
       transferDeadline: "Enter 0 to 720 hours.",
-      refundDeadline: "Enter 0 to 2160 hours.",
+      refundDeadline: "Enter 0 to 168 hours - a longer deadline would fall short of the refund policy.",
+      refundModeNone:
+        "The no-self-service-refund rule is not available for tickets: choose “Refund until the deadline”.",
       offerHours: "Enter 2 to 168 hours.",
       certificateMinSessions: "Enter a number of sessions from 1 to 100.",
       certificateHours: "Enter hours above 0 and at most 999.",
