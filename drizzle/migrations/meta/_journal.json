@@ -2976,6 +2976,13 @@
       "when": 1795503885177,
       "tag": "0424_legal_terms_acceptance_part2",
       "breakpoints": true
+    },
+    {
+      "idx": 425,
+      "version": "7",
+      "when": 1795546774603,
+      "tag": "0425_pr550_deployment_completion",
+      "breakpoints": true
     }
   ]
 }

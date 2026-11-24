@@ -15860,50 +15860,186 @@ export type Database = {
           },
         ]
       }
+      legal_acceptance_rollout: {
+        Row: {
+          id: number
+          started_at: string
+        }
+        Insert: {
+          id?: number
+          started_at?: string
+        }
+        Update: {
+          id?: number
+          started_at?: string
+        }
+        Relationships: []
+      }
+      legal_acceptances: {
+        Row: {
+          accepted_at: string
+          content_sha256: string
+          doc_key: string
+          id: string
+          lang: string
+          pseudonymized_at: string | null
+          source: string
+          tenant_id: string
+          user_agent: string | null
+          user_id: string | null
+          user_pseudonym: string | null
+          version_id: string
+        }
+        Insert: {
+          accepted_at?: string
+          content_sha256: string
+          doc_key: string
+          id?: string
+          lang?: string
+          pseudonymized_at?: string | null
+          source: string
+          tenant_id: string
+          user_agent?: string | null
+          user_id?: string | null
+          user_pseudonym?: string | null
+          version_id: string
+        }
+        Update: {
+          accepted_at?: string
+          content_sha256?: string
+          doc_key?: string
+          id?: string
+          lang?: string
+          pseudonymized_at?: string | null
+          source?: string
+          tenant_id?: string
+          user_agent?: string | null
+          user_id?: string | null
+          user_pseudonym?: string | null
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_acceptances_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_document_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       legal_document_versions: {
         Row: {
+          change_summary: Json | null
           content: Json
+          content_sha256: string | null
           created_at: string
           created_by: string | null
           doc_key: string
           effective_from: string | null
           id: string
           label: string
+          material_change: boolean
           note: string | null
+          notices_queued_at: string | null
           published_at: string | null
           status: string
           tenant_id: string
           updated_at: string
         }
         Insert: {
+          change_summary?: Json | null
           content: Json
+          content_sha256?: string | null
           created_at?: string
           created_by?: string | null
           doc_key: string
           effective_from?: string | null
           id?: string
           label: string
+          material_change?: boolean
           note?: string | null
+          notices_queued_at?: string | null
           published_at?: string | null
           status?: string
           tenant_id?: string
           updated_at?: string
         }
         Update: {
+          change_summary?: Json | null
           content?: Json
+          content_sha256?: string | null
           created_at?: string
           created_by?: string | null
           doc_key?: string
           effective_from?: string | null
           id?: string
           label?: string
+          material_change?: boolean
           note?: string | null
+          notices_queued_at?: string | null
           published_at?: string | null
           status?: string
           tenant_id?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      legal_notices: {
+        Row: {
+          attempts: number
+          channel: string
+          claimed_until: string | null
+          created_at: string
+          event: string
+          id: string
+          last_error: string | null
+          message_id: string | null
+          pseudonymized_at: string | null
+          tenant_id: string
+          user_id: string | null
+          user_pseudonym: string | null
+          version_id: string
+        }
+        Insert: {
+          attempts?: number
+          channel: string
+          claimed_until?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          last_error?: string | null
+          message_id?: string | null
+          pseudonymized_at?: string | null
+          tenant_id: string
+          user_id?: string | null
+          user_pseudonym?: string | null
+          version_id: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          claimed_until?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          last_error?: string | null
+          message_id?: string | null
+          pseudonymized_at?: string | null
+          tenant_id?: string
+          user_id?: string | null
+          user_pseudonym?: string | null
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_notices_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_document_versions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       live_blog_entries: {
         Row: {
@@ -27542,6 +27678,20 @@ export type Database = {
         Args: { p_email?: string; p_user_id: string }
         Returns: number
       }
+      _legal_assert_doc_key: { Args: { p_doc_key: string }; Returns: undefined }
+      _legal_current_version_id: {
+        Args: { p_doc_key: string; p_tenant: string }
+        Returns: string
+      }
+      _legal_queue_change_notices: {
+        Args: { p_version_id: string }
+        Returns: number
+      }
+      _legal_upcoming_version_id: {
+        Args: { p_doc_key: string; p_tenant: string }
+        Returns: string
+      }
+      _legal_version_summary: { Args: { p_id: string }; Returns: Json }
       _log_emit_error: {
         Args: {
           p_error?: string
@@ -27862,6 +28012,15 @@ export type Database = {
           content_pl: string
           ok: boolean
         }[]
+      }
+      accept_legal_document: {
+        Args: {
+          p_lang?: string
+          p_source: string
+          p_user_agent?: string
+          p_version_id: string
+        }
+        Returns: Json
       }
       accept_my_user_invitation: {
         Args: never
@@ -31789,6 +31948,21 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_legal_email_notices: {
+        Args: { p_limit?: number }
+        Returns: {
+          notice_attempts: number
+          notice_id: string
+          notice_version: string
+          recipient_email: string
+          recipient_lang: string
+          recipient_tenant: string
+          recipient_user: string
+          version_change_summary: Json
+          version_effective_from: string
+          version_label: string
+        }[]
+      }
       claim_my_org_seats: { Args: never; Returns: number }
       claim_push_jobs: {
         Args: { p_limit?: number }
@@ -35441,6 +35615,15 @@ export type Database = {
         Args: { p_conversation_id: string }
         Returns: undefined
       }
+      legal_current_version: { Args: { p_doc_key: string }; Returns: Json }
+      legal_terms_status: { Args: never; Returns: Json }
+      legal_unaccepted_google_accounts_due: {
+        Args: { p_limit?: number }
+        Returns: {
+          account_id: string
+          gate_first_shown_at: string
+        }[]
+      }
       like_escape: { Args: { _s: string }; Returns: string }
       link_current_company: {
         Args: { _company_id: string }
@@ -36361,25 +36544,34 @@ export type Database = {
       }
       profiles_tenant_pin_bypass: { Args: never; Returns: boolean }
       promote_event_waitlist: { Args: { p_event_id: string }; Returns: number }
+      promote_scheduled_legal_versions: { Args: never; Returns: number }
       prune_command_idempotency: { Args: never; Returns: number }
       prune_domain_events: { Args: { p_keep?: string }; Returns: number }
       prune_integration_deliveries: { Args: never; Returns: number }
       prune_profile_embeddings: { Args: never; Returns: number }
       prune_push_queue: { Args: { p_keep?: string }; Returns: number }
+      pseudonymize_legal_records_for_user: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       public_tenant_id: { Args: never; Returns: string }
       publish_due_pages: { Args: never; Returns: number }
       publish_due_posts: { Args: never; Returns: number }
       publish_legal_version: {
         Args: { _id: string }
         Returns: {
+          change_summary: Json | null
           content: Json
+          content_sha256: string | null
           created_at: string
           created_by: string | null
           doc_key: string
           effective_from: string | null
           id: string
           label: string
+          material_change: boolean
           note: string | null
+          notices_queued_at: string | null
           published_at: string | null
           status: string
           tenant_id: string
@@ -36397,6 +36589,7 @@ export type Database = {
         Returns: Json
       }
       purge_expired_accounting_evidence: { Args: never; Returns: Json }
+      purge_expired_legal_records: { Args: never; Returns: Json }
       purge_expired_payment_orders: { Args: never; Returns: number }
       purge_expired_user_purchases: { Args: never; Returns: number }
       qa_escape_html: { Args: { p_text: string }; Returns: string }
@@ -36458,6 +36651,19 @@ export type Database = {
           p_tenant_id?: string
         }
         Returns: number
+      }
+      record_legal_email_notice_result: {
+        Args: {
+          p_error?: string
+          p_message_id?: string
+          p_notice_id: string
+          p_ok: boolean
+        }
+        Returns: string
+      }
+      record_legal_notice_displayed: {
+        Args: { p_version_id: string }
+        Returns: boolean
       }
       record_paywall_hit: {
         Args: {
