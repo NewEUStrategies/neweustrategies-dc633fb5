@@ -133,14 +133,15 @@ describe("polityka prywatności - pomiar za osobną zgodą potwierdzoną przycis
 
 describe("daty wersji polityk (I9d-Y2b)", () => {
   // Polityka prywatności zmieniła się później (2026-11-21: narzędzia analityczne
-  // i piksele reklamowe; 2026-11-23: informacja dla kandydatów) - data
+  // i piksele reklamowe; 2026-11-23: informacja dla kandydatów; 2026-11-24:
+  // audyt art. 13/14/21 RODO i opis GA4 w trybie odmowy) - data
   // komunikacji zostaje przy decyzji z 2026-10-23.
-  it("polityka komunikacji: 2026-10-23, prywatności: 2026-11-23, widoczne w nagłówku dokumentu", () => {
+  it("polityka komunikacji: 2026-10-23, prywatności: 2026-11-24, widoczne w nagłówku dokumentu", () => {
     expect(COMMUNICATIONS_UPDATED).toBe("2026-10-23");
-    expect(PRIVACY_UPDATED).toBe("2026-11-23");
+    expect(PRIVACY_UPDATED).toBe("2026-11-24");
     expect(COMMUNICATIONS_CONTENT.pl.updated).toContain("2026-10-23");
     expect(COMMUNICATIONS_CONTENT.en.updated).toContain("2026-10-23");
-    expect(PRIVACY_CONTENT.pl.updated).toContain("2026-11-23");
-    expect(PRIVACY_CONTENT.en.updated).toContain("2026-11-23");
+    expect(PRIVACY_CONTENT.pl.updated).toContain("2026-11-24");
+    expect(PRIVACY_CONTENT.en.updated).toContain("2026-11-24");
   });
 });

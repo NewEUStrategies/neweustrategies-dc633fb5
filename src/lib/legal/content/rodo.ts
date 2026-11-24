@@ -9,7 +9,7 @@ import type { LegalDocContent } from "../types";
 import { RODO_META } from "../meta";
 import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY, LEGAL_ENTITY_FULL } from "@/lib/legal/entity";
 import {
-  COMPLIANCE_PACK_UPDATED,
+  RODO_UPDATED,
   LEGAL_ENTITY_ADDRESS,
   LEGAL_ENTITY_KRS,
   LEGAL_ENTITY_NIP,
@@ -21,7 +21,7 @@ export const RODO_CONTENT: LegalDocContent = {
   pl: {
     eyebrow: "RODO",
     ...RODO_META.pl,
-    updated: `Ostatnia aktualizacja: ${COMPLIANCE_PACK_UPDATED}`,
+    updated: `Ostatnia aktualizacja: ${RODO_UPDATED}`,
     footnote: `Ten dokument opisuje wykonywanie praw z RODO. Pełny opis celów, podstaw prawnych i odbiorców danych znajdziesz w polityce prywatności (/polityka-prywatnosci), a warstwę operacyjną - w polityce przetwarzania danych (/polityka-przetwarzania-danych).`,
     sections: [
       {
@@ -150,7 +150,7 @@ export const RODO_CONTENT: LegalDocContent = {
   en: {
     eyebrow: "GDPR",
     ...RODO_META.en,
-    updated: `Last updated: ${COMPLIANCE_PACK_UPDATED}`,
+    updated: `Last updated: ${RODO_UPDATED}`,
     footnote: `This document covers how to exercise your GDPR rights. The full description of purposes, legal bases and recipients is in the privacy notice (/polityka-prywatnosci); the operational layer is in the data processing policy (/polityka-przetwarzania-danych).`,
     sections: [
       {

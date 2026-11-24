@@ -44,8 +44,18 @@ export const COMPLIANCE_PACK_UPDATED = "2026-09-14";
  * (ta sama doktryna co wyżej). 2026-11-21: pomiar reklam (Google Ads, Meta,
  * LinkedIn), współadministrowanie i narzędzia analityczne w rejestrze.
  * 2026-11-23: rekrutacja w skrócie rejestru i w okresach przechowywania.
+ * 2026-11-24: Google Analytics w trybie odmowy (Consent Mode v2) opisany
+ * zgodnie z `ConsentScriptInjector` - zdanie „wyłącznie w zakresie zgody” było
+ * nieprawdziwe dla komunikatów bez plików cookie.
  */
-export const DATA_PROCESSING_UPDATED = "2026-11-23";
+export const DATA_PROCESSING_UPDATED = "2026-11-24";
+/**
+ * Data ostatniej zmiany TREŚCI strony RODO (/rodo) - osobno od pakietu (ta sama
+ * doktryna). 2026-11-24: pełna identyfikacja administratora (art. 13 ust. 1
+ * lit. a), obowiązek informowania odbiorców (art. 19), kanał pisemny, skutek
+ * braku działania (art. 12 ust. 4), usuwanie konta w centrum prywatności.
+ */
+export const RODO_UPDATED = "2026-11-24";
 /**
  * Data ostatniej zmiany TREŚCI regulaminu subskrypcji i zakupów - osobno od
  * pakietu (ta sama doktryna co wyżej). 2026-11-24: pełne dane sprzedawcy

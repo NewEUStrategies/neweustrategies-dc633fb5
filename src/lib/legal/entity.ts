@@ -47,9 +47,14 @@ export const REFUNDS_UPDATED = "2026-11-24";
  * transfery DPF, pomiar odwiedzin bez cookies. 2026-11-23: sekcja
  * „Rekrutacja - informacja dla kandydatów" (art. 13 RODO), dane kandydatów
  * w katalogu danych i okresach przechowywania
- * (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).
+ * (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md). 2026-11-24: pełna identyfikacja
+ * administratora i informacja o braku IOD (art. 13 ust. 1 lit. a-b), źródła
+ * danych (art. 14), dobrowolność podania danych, osobna sekcja prawa sprzeciwu
+ * (art. 21 ust. 4), odbiorcy zgodni z kodem (kopia zdarzeń z serwera do Meta
+ * i X), Google Analytics 4 w trybie odmowy opisany zgodnie z
+ * `ConsentScriptInjector`.
  */
-export const PRIVACY_UPDATED = "2026-11-23";
+export const PRIVACY_UPDATED = "2026-11-24";
 /**
  * Data ostatniej zmiany TREŚCI regulaminu - osobno od `REFUNDS_UPDATED` (polityka
  * zwrotów się nie zmieniła; doktryna jak przy `PRIVACY_UPDATED`). 2026-11-21:
