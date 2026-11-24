@@ -51,8 +51,10 @@ export const REFUNDS_UPDATED = "2026-11-24";
  * administratora i informacja o braku IOD (art. 13 ust. 1 lit. a-b), źródła
  * danych (art. 14), dobrowolność podania danych, osobna sekcja prawa sprzeciwu
  * (art. 21 ust. 4), odbiorcy zgodni z kodem (kopia zdarzeń z serwera do Meta
- * i X), Google Analytics 4 w trybie odmowy opisany zgodnie z
- * `ConsentScriptInjector`.
+ * i X), Google Analytics 4 wyłącznie po zgodzie analitycznej (decyzja
+ * właściciela 2026-11-24: bez zgody gtag.js się nie ładuje, a zakup z serwera
+ * idzie do GA4 tylko przy zgodzie z chwili checkoutu), rola Stripe według DPA,
+ * jeden okres przechowywania zapisu zgód.
  */
 export const PRIVACY_UPDATED = "2026-11-24";
 /**
@@ -70,8 +72,8 @@ export const TERMS_UPDATED = "2026-11-24";
 /**
  * Data ostatniej zmiany TREŚCI polityki cookies (/cookies) - osobno od
  * `PRIVACY_UPDATED`, którą strona pokazywała dotąd (ta sama doktryna: data mówi
- * o treści dokumentu). 2026-11-24: podstawa z art. 399 PKE, opis Google
- * Analytics 4 w trybie odmowy zgodny z `ConsentScriptInjector`, cookies
+ * o treści dokumentu). 2026-11-24: podstawa z art. 399 PKE, Google Analytics 4
+ * wyłącznie po zgodzie analitycznej (zmiana ładowania w `ConsentScriptInjector`), cookies
  * niezbędne zgodne z kodem (bez CSRF i `cf_clearance`; `nes_gpc`, `nes_mvid`,
  * Stripe), zapis decyzji o zgodzie, pełna identyfikacja administratora.
  */

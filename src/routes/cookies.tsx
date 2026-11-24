@@ -105,8 +105,8 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     toneBorder: "border-cat-finance/30",
     name: { pl: "Analityczne", en: "Analytics" },
     desc: {
-      pl: "Pokazują, jak korzystasz z serwisu: odwiedzane strony, źródła wejść, czas wizyty, kliknięcia, mapy przewijania i nagrania sesji (wpisywane treści są maskowane). Pliki cookie i identyfikatory tej kategorii zapisujemy dopiero po Twojej zgodzie. Bez niej działa wyłącznie pomiar bez plików cookie opisany niżej: pomiar dostawcy hostingu i Google Analytics w trybie odmowy.",
-      en: "Show how you use the site: pages visited, traffic sources, visit duration, clicks, scroll maps and session recordings (typed input is masked). Cookies and identifiers in this category are stored only after your consent. Without it only the cookieless measurement described below runs: the hosting provider's measurement and Google Analytics in denied mode.",
+      pl: "Pokazują, jak korzystasz z serwisu: odwiedzane strony, źródła wejść, czas wizyty, kliknięcia, mapy przewijania i nagrania sesji (wpisywane treści są maskowane). Pliki cookie i identyfikatory tej kategorii zapisujemy, a jej skrypty (w tym Google Analytics) uruchamiamy dopiero po Twojej zgodzie. Bez niej działa wyłącznie pomiar dostawcy hostingu bez plików cookie, opisany niżej.",
+      en: "Show how you use the site: pages visited, traffic sources, visit duration, clicks, scroll maps and session recordings (typed input is masked). Cookies and identifiers in this category are stored, and its scripts (including Google Analytics) run, only after your consent. Without it only the hosting provider's cookieless measurement, described below, runs.",
     },
     examples: {
       pl: [
@@ -161,7 +161,7 @@ const COPY = {
     description:
       "Wyjaśniamy, jakich plików cookie i podobnych technologii używamy, jakie masz prawa i jak w każdej chwili zmienić swoje decyzje.",
     intro:
-      "Pliki cookie i podobne technologie (pamięć przeglądarki, piksele, skrypty pomiarowe) inne niż ściśle niezbędne do świadczenia usługi, o którą prosisz, uruchamiamy dopiero po Twojej zgodzie. Wymaga tego art. 399 ustawy Prawo komunikacji elektronicznej, wdrażający art. 5 ust. 3 dyrektywy ePrivacy, a dane z tych narzędzi przetwarzamy na podstawie zgody (art. 6 ust. 1 lit. a RODO). Jedyny wyjątek - Google Analytics w trybie odmowy, bez plików cookie - opisujemy w części „Pomiar bez plików cookie”. Niżej pokazujemy wszystkie kategorie, konkretne przykłady i pełną listę.",
+      "Pliki cookie i podobne technologie (pamięć przeglądarki, piksele, skrypty pomiarowe) inne niż ściśle niezbędne do świadczenia usługi, o którą prosisz, uruchamiamy dopiero po Twojej zgodzie. Wymaga tego art. 399 ustawy Prawo komunikacji elektronicznej, wdrażający art. 5 ust. 3 dyrektywy ePrivacy, a dane z tych narzędzi przetwarzamy na podstawie zgody (art. 6 ust. 1 lit. a RODO). Pomiar odwiedzin prowadzony przez dostawcę hostingu bez plików cookie opisujemy w części „Pomiar bez plików cookie”. Niżej pokazujemy wszystkie kategorie, konkretne przykłady i pełną listę.",
     statusHeading: "Twoje aktualne wybory",
     statusUndecided: "Nie zapisano jeszcze wyboru - decyzja pojawi się po interakcji z bannerem.",
     manage: "Zarządzaj preferencjami",
@@ -186,13 +186,13 @@ const COPY = {
       "Rejestruje odwiedzane strony, źródło wejścia, kraj, przeglądarkę, system i typ urządzenia, czas na stronie, szybkość ładowania, błędy, a także kliknięcia i zdarzenia serwisu.",
       "Kliknięcia i zdarzenia serwisu wysyła dopiero po zgodzie na pliki analityczne. Odsłony, czas na stronie, szybkość i błędy liczy u każdego odwiedzającego, bez plików cookie i bez identyfikacji. Gdy Twoja przeglądarka wysyła sygnał Global Privacy Control, kliknięcia i zdarzenia nie są wysyłane nawet po akceptacji.",
       "Dane szczegółowe są przechowywane 90 dni, a dzienne podsumowania - rok. Lovable zbiera te dane w naszym imieniu. Jak je przetwarza, opisuje polityka prywatności Lovable: https://lovable.dev/privacy.",
-      "Google Analytics 4 (Google Ireland Ltd.) działa w trybie odmowy (Consent Mode v2) także bez Twojej zgody: skrypt Google wczytujemy każdemu odwiedzającemu po pierwszej interakcji ze stroną albo najpóźniej kilkanaście sekund po jej załadowaniu, również przy sygnale Global Privacy Control. W tym trybie nie zapisuje plików cookie ani identyfikatorów na Twoim urządzeniu, ale wysyła do Google komunikaty bez plików cookie: nazwę zdarzenia (np. odsłona strony), adres strony, z którego usuwamy dane osobowe, oraz dane techniczne połączenia, w tym adres IP i typ przeglądarki. Google wykorzystuje je do modelowania statystyk. Pełny pomiar z plikami cookie zaczyna się dopiero po zgodzie analitycznej.",
+      "Google Analytics 4 nie działa bez Twojej zgody: bez zgody analitycznej skrypt Google nie jest wczytywany i nie wysyła żadnych danych, także przy sygnale Global Privacy Control.",
     ],
     choiceHeading: "Jak działa Twój wybór",
     choice: [
-      "Przed decyzją wszystkie kategorie poza niezbędnymi są wyłączone, a zamknięcie lub zignorowanie banera niczego nie włącza. Wyjątek - Google Analytics w trybie odmowy, bez plików cookie - opisujemy w części „Pomiar bez plików cookie”. Google Ads uruchamiamy wyłącznie po zgodzie marketingowej.",
+      "Przed decyzją wszystkie kategorie poza niezbędnymi są wyłączone, a zamknięcie lub zignorowanie banera niczego nie włącza. Google Analytics uruchamiamy wyłącznie po zgodzie analitycznej, a Google Ads - wyłącznie po zgodzie marketingowej.",
       "Zgody analityczna i marketingowa są niezależne - jedna nie zastępuje drugiej. Wybór zapisujemy w przeglądarce do 12 miesięcy; zmienisz go w każdej chwili.",
-      "Wycofanie zgody od razu zatrzymuje zapis plików cookie i wysyłkę identyfikatorów, także w innych otwartych kartach; znaczniki Google wracają wtedy do trybu odmowy. Pliki cookie zapisane wcześniej przez dostawców możesz usunąć w ustawieniach przeglądarki.",
+      "Wycofanie zgody od razu zatrzymuje zapis plików cookie i wysyłkę danych, także w innych otwartych kartach; wczytane już skrypty Google pozostają w pamięci przeglądarki do opuszczenia strony, z włączonym wyłącznikiem pomiaru. Pliki cookie zapisane wcześniej przez dostawców możesz usunąć w ustawieniach przeglądarki.",
       "Sygnał Global Privacy Control traktujemy jak odmowę zgody na pliki analityczne i marketingowe - także wtedy, gdy wcześniej je zaakceptowałeś. Mimo sygnału możesz wyrazić zgodę wyłącznie świadomie, w panelu preferencji z widoczną informacją o GPC.",
       "Jeśli jesteś zalogowany, każdą decyzję zapisujemy też na koncie - z datą, wersją treści, źródłem decyzji (baner, ustawienia konta, sygnał GPC), adresem IP i identyfikatorem przeglądarki - aby móc wykazać, że zgodę wyraziłeś albo wycofałeś (art. 7 ust. 1 w zw. z art. 6 ust. 1 lit. c RODO). Zapis wraz z historią decyzji przechowujemy przez czas istnienia konta, także po wycofaniu zgody; usunięcie konta usuwa go. Decyzje zmienisz też w ustawieniach prywatności konta (/profile/privacy).",
     ],
@@ -210,7 +210,7 @@ const COPY = {
     description:
       "We explain which cookies and similar technologies we use, what your rights are and how to change your decisions at any time.",
     intro:
-      "We activate cookies and similar technologies (browser storage, pixels, measurement scripts) other than those strictly necessary for the service you request only after your consent. This is required by Article 399 of the Polish Electronic Communications Law, which implements Article 5(3) of the ePrivacy Directive, and we process data from these tools on the basis of consent (Article 6(1)(a) GDPR). The only exception - Google Analytics in denied mode, without cookies - is described under “Cookieless measurement”. Below you will find every category, concrete examples and the full list.",
+      "We activate cookies and similar technologies (browser storage, pixels, measurement scripts) other than those strictly necessary for the service you request only after your consent. This is required by Article 399 of the Polish Electronic Communications Law, which implements Article 5(3) of the ePrivacy Directive, and we process data from these tools on the basis of consent (Article 6(1)(a) GDPR). Visit measurement run by the hosting provider without cookies is described under “Cookieless measurement”. Below you will find every category, concrete examples and the full list.",
     statusHeading: "Your current choices",
     statusUndecided: "No choice saved yet - it will appear after you interact with the banner.",
     manage: "Manage preferences",
@@ -235,13 +235,13 @@ const COPY = {
       "It records the pages visited, where visitors came from, their country, browser, operating system and device type, time on page, page load speed, errors, as well as clicks and site events.",
       "Clicks and site events are sent only after you accept analytics cookies. Page views, time on page, page speed and errors are counted for every visitor, without cookies and without identifying anyone. When your browser sends the Global Privacy Control signal, clicks and events are never sent, even after you accept.",
       "Detailed data is kept for 90 days and daily summaries for a year. Lovable collects this data for us. Lovable's privacy policy explains how it handles it: https://lovable.dev/privacy.",
-      "Google Analytics 4 (Google Ireland Ltd.) also runs in denied mode (Consent Mode v2) without your consent: we load the Google script for every visitor after the first interaction with the page or at the latest a dozen or so seconds after it loads, including when the Global Privacy Control signal is on. In this mode it stores no cookies or identifiers on your device, but it sends cookieless messages to Google: the event name (e.g. a page view), the page address with personal data removed, and technical connection data, including the IP address and browser type. Google uses them to model statistics. Full measurement with cookies starts only after analytics consent.",
+      "Google Analytics 4 does not run without your consent: without analytics consent the Google script is not loaded and sends no data, including when the Global Privacy Control signal is on.",
     ],
     choiceHeading: "How your choice works",
     choice: [
-      "Before you decide, every category except necessary is off, and closing or ignoring the banner grants nothing. The exception - Google Analytics in denied mode, without cookies - is described under “Cookieless measurement”. Google Ads starts only after marketing consent.",
+      "Before you decide, every category except necessary is off, and closing or ignoring the banner grants nothing. Google Analytics starts only after analytics consent, and Google Ads only after marketing consent.",
       "Analytics and marketing consents are independent - one never stands in for the other. Your choice is saved in your browser for up to 12 months; you can change it at any time.",
-      "Withdrawing consent immediately stops cookies from being set and identifiers from being sent, also in your other open tabs; Google tags then return to denied mode. Cookies already set by providers can be deleted in your browser settings.",
+      "Withdrawing consent immediately stops cookies from being set and data from being sent, also in your other open tabs; Google scripts already loaded stay in the browser's memory until you leave the page, with the measurement kill switch on. Cookies already set by providers can be deleted in your browser settings.",
       "We treat the Global Privacy Control signal as a refusal of analytics and marketing cookies - also when you accepted them earlier. While the signal is on, you can still consent, but only deliberately, in the preference panel that shows the GPC notice.",
       "If you are signed in, we also record each decision on your account - with the date, the version of the notice, the source of the decision (banner, account settings, GPC signal), your IP address and browser identifier - so that we can show that you gave or withdrew consent (Article 7(1) in conjunction with Article 6(1)(c) GDPR). We keep this record, with the history of decisions, for as long as the account exists, including after a consent is withdrawn; deleting the account deletes it. You can also change your decisions in your account privacy settings (/profile/privacy).",
     ],

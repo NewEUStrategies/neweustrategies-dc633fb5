@@ -44,9 +44,9 @@ export const COMPLIANCE_PACK_UPDATED = "2026-09-14";
  * (ta sama doktryna co wyżej). 2026-11-21: pomiar reklam (Google Ads, Meta,
  * LinkedIn), współadministrowanie i narzędzia analityczne w rejestrze.
  * 2026-11-23: rekrutacja w skrócie rejestru i w okresach przechowywania.
- * 2026-11-24: Google Analytics w trybie odmowy (Consent Mode v2) opisany
- * zgodnie z `ConsentScriptInjector` - zdanie „wyłącznie w zakresie zgody” było
- * nieprawdziwe dla komunikatów bez plików cookie.
+ * 2026-11-24: Google Analytics i Clarity wyłącznie po zgodzie (decyzja
+ * właściciela: bez zgody gtag.js się nie ładuje), rola Stripe według DPA,
+ * jeden okres przechowywania zapisu zgód.
  */
 export const DATA_PROCESSING_UPDATED = "2026-11-24";
 /**
