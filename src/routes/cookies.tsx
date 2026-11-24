@@ -116,6 +116,8 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
       pl: [
         "Google Analytics 4 (_ga, _ga_*)",
         "Microsoft Clarity (_clck, _clsk)",
+        "Google Tag Manager (kontener znaczników, bez własnych plików cookie)",
+        "Plausible Analytics (bez plików cookie, tylko gdy włączone)",
         "nes.analytics.session, nes.analytics.anon (własna statystyka: sesja 30 min i identyfikator przeglądarki)",
         "post_views (własna baza, w tym czas aktywnego czytania wpisu)",
         "nes.event-funnel.sent (sessionStorage, lejek wydarzenia)",
@@ -124,6 +126,8 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
       en: [
         "Google Analytics 4 (_ga, _ga_*)",
         "Microsoft Clarity (_clck, _clsk)",
+        "Google Tag Manager (tag container, no cookies of its own)",
+        "Plausible Analytics (no cookies, only when enabled)",
         "nes.analytics.session, nes.analytics.anon (own statistics: 30-minute session and browser identifier)",
         "post_views (own database, including active reading time on the article)",
         "nes.event-funnel.sent (sessionStorage, event funnel)",
