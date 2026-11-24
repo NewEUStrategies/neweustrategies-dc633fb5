@@ -1578,11 +1578,24 @@ export type Database = {
       }
       career_applications: {
         Row: {
+          closed_at: string | null
+          closure_notice_sent_at: string | null
+          consent_nonce: string
           created_at: string
+          data_purged_at: string | null
+          extra_data_withdrawn_at: string | null
+          future_consent_at: string | null
+          future_consent_basis: string | null
+          future_consent_until: string | null
+          future_consent_withdrawn_at: string | null
+          future_notice_sent_at: string | null
+          future_reminder_sent_at: string | null
           id: string
+          legacy_notice_sent_at: string | null
           message_id: string
           next_step_at: string | null
           owner_id: string | null
+          pool_invite_sent_at: string | null
           rating: number | null
           rejection_reason: string
           stage: Database["public"]["Enums"]["career_stage"]
@@ -1592,11 +1605,24 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          closed_at?: string | null
+          closure_notice_sent_at?: string | null
+          consent_nonce?: string
           created_at?: string
+          data_purged_at?: string | null
+          extra_data_withdrawn_at?: string | null
+          future_consent_at?: string | null
+          future_consent_basis?: string | null
+          future_consent_until?: string | null
+          future_consent_withdrawn_at?: string | null
+          future_notice_sent_at?: string | null
+          future_reminder_sent_at?: string | null
           id?: string
+          legacy_notice_sent_at?: string | null
           message_id: string
           next_step_at?: string | null
           owner_id?: string | null
+          pool_invite_sent_at?: string | null
           rating?: number | null
           rejection_reason?: string
           stage?: Database["public"]["Enums"]["career_stage"]
@@ -1606,11 +1632,24 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          closed_at?: string | null
+          closure_notice_sent_at?: string | null
+          consent_nonce?: string
           created_at?: string
+          data_purged_at?: string | null
+          extra_data_withdrawn_at?: string | null
+          future_consent_at?: string | null
+          future_consent_basis?: string | null
+          future_consent_until?: string | null
+          future_consent_withdrawn_at?: string | null
+          future_notice_sent_at?: string | null
+          future_reminder_sent_at?: string | null
           id?: string
+          legacy_notice_sent_at?: string | null
           message_id?: string
           next_step_at?: string | null
           owner_id?: string | null
+          pool_invite_sent_at?: string | null
           rating?: number | null
           rejection_reason?: string
           stage?: Database["public"]["Enums"]["career_stage"]
@@ -1797,19 +1836,28 @@ export type Database = {
       }
       career_settings: {
         Row: {
+          application_purge_enforce_after: string | null
+          closure_notice_enabled: boolean
           cv_retention_days: number
+          open_review_days: number
           orphan_grace_hours: number
           tenant_id: string
           updated_at: string
         }
         Insert: {
+          application_purge_enforce_after?: string | null
+          closure_notice_enabled?: boolean
           cv_retention_days?: number
+          open_review_days?: number
           orphan_grace_hours?: number
           tenant_id: string
           updated_at?: string
         }
         Update: {
+          application_purge_enforce_after?: string | null
+          closure_notice_enabled?: boolean
           cv_retention_days?: number
+          open_review_days?: number
           orphan_grace_hours?: number
           tenant_id?: string
           updated_at?: string

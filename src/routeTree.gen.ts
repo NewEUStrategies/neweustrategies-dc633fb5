@@ -207,6 +207,7 @@ import { Route as ProfilePortalRouteImport } from './routes/profile_.portal'
 import { Route as ProgramsIndexRouteImport } from './routes/programs.index'
 import { Route as ProgramsSlugRouteImport } from './routes/programs.$slug'
 import { Route as QaSlugRouteImport } from './routes/qa.$slug'
+import { Route as RekrutacjaZgodaRouteImport } from './routes/rekrutacja.zgoda'
 import { Route as SeriesSlugRouteImport } from './routes/series.$slug'
 import { Route as SitemapsSectionRouteImport } from './routes/sitemaps.$section'
 import { Route as TagSlugRouteImport } from './routes/tag.$slug'
@@ -383,6 +384,7 @@ import { Route as AdminEventsEventIdTermsRouteImport } from './routes/admin.even
 import { Route as AdminNewsletterCampaignsIndexRouteImport } from './routes/admin.newsletter.campaigns.index'
 import { Route as AdminNewsletterCampaignsIdRouteImport } from './routes/admin.newsletter.campaigns.$id'
 import { Route as AdminRevenueJourneysJourneyIdRouteImport } from './routes/admin.revenue_.journeys.$journeyId'
+import { Route as ApiPublicCareersConsentRouteImport } from './routes/api.public.careers.consent'
 import { Route as ApiPublicHooksRefreshOgImageRouteImport } from './routes/api/public/hooks.refresh-og-image'
 import { Route as ApiPublicNewsletterConfirmRouteImport } from './routes/api.public.newsletter.confirm'
 import { Route as ApiPublicNewsletterKeepRouteImport } from './routes/api.public.newsletter.keep'
@@ -1436,6 +1438,11 @@ const QaSlugRoute = QaSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => QaRoute,
 } as any)
+const RekrutacjaZgodaRoute = RekrutacjaZgodaRouteImport.update({
+  id: '/rekrutacja/zgoda',
+  path: '/rekrutacja/zgoda',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SeriesSlugRoute = SeriesSlugRouteImport.update({
   id: '/series/$slug',
   path: '/series/$slug',
@@ -2359,6 +2366,11 @@ const AdminRevenueJourneysJourneyIdRoute =
     path: '/revenue/journeys/$journeyId',
     getParentRoute: () => AdminRoute,
   } as any)
+const ApiPublicCareersConsentRoute = ApiPublicCareersConsentRouteImport.update({
+  id: '/api/public/careers/consent',
+  path: '/api/public/careers/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksRefreshOgImageRoute =
   ApiPublicHooksRefreshOgImageRouteImport.update({
     id: '/api/public/hooks/refresh-og-image',
@@ -2875,6 +2887,7 @@ export interface FileRoutesByFullPath {
   '/profile/portal': typeof ProfilePortalRoute
   '/programs/$slug': typeof ProgramsSlugRouteWithChildren
   '/qa/$slug': typeof QaSlugRoute
+  '/rekrutacja/zgoda': typeof RekrutacjaZgodaRoute
   '/series/$slug': typeof SeriesSlugRoute
   '/sitemaps/$section': typeof SitemapsSectionRoute
   '/tag/$slug': typeof TagSlugRouteWithChildren
@@ -3055,6 +3068,7 @@ export interface FileRoutesByFullPath {
   '/admin/events/$eventId/terms': typeof AdminEventsEventIdTermsRoute
   '/admin/newsletter/campaigns/$id': typeof AdminNewsletterCampaignsIdRoute
   '/admin/revenue/journeys/$journeyId': typeof AdminRevenueJourneysJourneyIdRoute
+  '/api/public/careers/consent': typeof ApiPublicCareersConsentRoute
   '/api/public/hooks/refresh-og-image': typeof ApiPublicHooksRefreshOgImageRoute
   '/api/public/newsletter/confirm': typeof ApiPublicNewsletterConfirmRoute
   '/api/public/newsletter/keep': typeof ApiPublicNewsletterKeepRoute
@@ -3288,6 +3302,7 @@ export interface FileRoutesByTo {
   '/profile/portal': typeof ProfilePortalRoute
   '/programs/$slug': typeof ProgramsSlugRouteWithChildren
   '/qa/$slug': typeof QaSlugRoute
+  '/rekrutacja/zgoda': typeof RekrutacjaZgodaRoute
   '/series/$slug': typeof SeriesSlugRoute
   '/sitemaps/$section': typeof SitemapsSectionRoute
   '/tag/$slug': typeof TagSlugRouteWithChildren
@@ -3466,6 +3481,7 @@ export interface FileRoutesByTo {
   '/admin/events/$eventId/terms': typeof AdminEventsEventIdTermsRoute
   '/admin/newsletter/campaigns/$id': typeof AdminNewsletterCampaignsIdRoute
   '/admin/revenue/journeys/$journeyId': typeof AdminRevenueJourneysJourneyIdRoute
+  '/api/public/careers/consent': typeof ApiPublicCareersConsentRoute
   '/api/public/hooks/refresh-og-image': typeof ApiPublicHooksRefreshOgImageRoute
   '/api/public/newsletter/confirm': typeof ApiPublicNewsletterConfirmRoute
   '/api/public/newsletter/keep': typeof ApiPublicNewsletterKeepRoute
@@ -3718,6 +3734,7 @@ export interface FileRoutesById {
   '/profile_/portal': typeof ProfilePortalRoute
   '/programs/$slug': typeof ProgramsSlugRouteWithChildren
   '/qa/$slug': typeof QaSlugRoute
+  '/rekrutacja/zgoda': typeof RekrutacjaZgodaRoute
   '/series/$slug': typeof SeriesSlugRoute
   '/sitemaps/$section': typeof SitemapsSectionRoute
   '/tag/$slug': typeof TagSlugRouteWithChildren
@@ -3898,6 +3915,7 @@ export interface FileRoutesById {
   '/admin/events_/$eventId/terms': typeof AdminEventsEventIdTermsRoute
   '/admin/newsletter/campaigns/$id': typeof AdminNewsletterCampaignsIdRoute
   '/admin/revenue_/journeys/$journeyId': typeof AdminRevenueJourneysJourneyIdRoute
+  '/api/public/careers/consent': typeof ApiPublicCareersConsentRoute
   '/api/public/hooks/refresh-og-image': typeof ApiPublicHooksRefreshOgImageRoute
   '/api/public/newsletter/confirm': typeof ApiPublicNewsletterConfirmRoute
   '/api/public/newsletter/keep': typeof ApiPublicNewsletterKeepRoute
@@ -4151,6 +4169,7 @@ export interface FileRouteTypes {
     | '/profile/portal'
     | '/programs/$slug'
     | '/qa/$slug'
+    | '/rekrutacja/zgoda'
     | '/series/$slug'
     | '/sitemaps/$section'
     | '/tag/$slug'
@@ -4331,6 +4350,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/terms'
     | '/admin/newsletter/campaigns/$id'
     | '/admin/revenue/journeys/$journeyId'
+    | '/api/public/careers/consent'
     | '/api/public/hooks/refresh-og-image'
     | '/api/public/newsletter/confirm'
     | '/api/public/newsletter/keep'
@@ -4564,6 +4584,7 @@ export interface FileRouteTypes {
     | '/profile/portal'
     | '/programs/$slug'
     | '/qa/$slug'
+    | '/rekrutacja/zgoda'
     | '/series/$slug'
     | '/sitemaps/$section'
     | '/tag/$slug'
@@ -4742,6 +4763,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/terms'
     | '/admin/newsletter/campaigns/$id'
     | '/admin/revenue/journeys/$journeyId'
+    | '/api/public/careers/consent'
     | '/api/public/hooks/refresh-og-image'
     | '/api/public/newsletter/confirm'
     | '/api/public/newsletter/keep'
@@ -4993,6 +5015,7 @@ export interface FileRouteTypes {
     | '/profile_/portal'
     | '/programs/$slug'
     | '/qa/$slug'
+    | '/rekrutacja/zgoda'
     | '/series/$slug'
     | '/sitemaps/$section'
     | '/tag/$slug'
@@ -5173,6 +5196,7 @@ export interface FileRouteTypes {
     | '/admin/events_/$eventId/terms'
     | '/admin/newsletter/campaigns/$id'
     | '/admin/revenue_/journeys/$journeyId'
+    | '/api/public/careers/consent'
     | '/api/public/hooks/refresh-og-image'
     | '/api/public/newsletter/confirm'
     | '/api/public/newsletter/keep'
@@ -5321,6 +5345,7 @@ export interface RootRouteChildren {
   PreviewTokenRoute: typeof PreviewTokenRoute
   ProfilePortalRoute: typeof ProfilePortalRoute
   ProgramsSlugRoute: typeof ProgramsSlugRouteWithChildren
+  RekrutacjaZgodaRoute: typeof RekrutacjaZgodaRoute
   SeriesSlugRoute: typeof SeriesSlugRoute
   SitemapsSectionRoute: typeof SitemapsSectionRoute
   TagSlugRoute: typeof TagSlugRouteWithChildren
@@ -5356,6 +5381,7 @@ export interface RootRouteChildren {
   EventsInviteTokenRoute: typeof EventsInviteTokenRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   PlatformEmailSuppressionRoute: typeof PlatformEmailSuppressionRoute
+  ApiPublicCareersConsentRoute: typeof ApiPublicCareersConsentRoute
   ApiPublicHooksRefreshOgImageRoute: typeof ApiPublicHooksRefreshOgImageRoute
   ApiPublicNewsletterConfirmRoute: typeof ApiPublicNewsletterConfirmRoute
   ApiPublicNewsletterKeepRoute: typeof ApiPublicNewsletterKeepRoute
@@ -6765,6 +6791,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QaSlugRouteImport
       parentRoute: typeof QaRoute
     }
+    '/rekrutacja/zgoda': {
+      id: '/rekrutacja/zgoda'
+      path: '/rekrutacja/zgoda'
+      fullPath: '/rekrutacja/zgoda'
+      preLoaderRoute: typeof RekrutacjaZgodaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/series/$slug': {
       id: '/series/$slug'
       path: '/series/$slug'
@@ -7996,6 +8029,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/revenue/journeys/$journeyId'
       preLoaderRoute: typeof AdminRevenueJourneysJourneyIdRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/public/careers/consent': {
+      id: '/api/public/careers/consent'
+      path: '/api/public/careers/consent'
+      fullPath: '/api/public/careers/consent'
+      preLoaderRoute: typeof ApiPublicCareersConsentRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/refresh-og-image': {
       id: '/api/public/hooks/refresh-og-image'
@@ -9377,6 +9417,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreviewTokenRoute: PreviewTokenRoute,
   ProfilePortalRoute: ProfilePortalRoute,
   ProgramsSlugRoute: ProgramsSlugRouteWithChildren,
+  RekrutacjaZgodaRoute: RekrutacjaZgodaRoute,
   SeriesSlugRoute: SeriesSlugRoute,
   SitemapsSectionRoute: SitemapsSectionRoute,
   TagSlugRoute: TagSlugRouteWithChildren,
@@ -9412,6 +9453,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsInviteTokenRoute: EventsInviteTokenRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   PlatformEmailSuppressionRoute: PlatformEmailSuppressionRoute,
+  ApiPublicCareersConsentRoute: ApiPublicCareersConsentRoute,
   ApiPublicHooksRefreshOgImageRoute: ApiPublicHooksRefreshOgImageRoute,
   ApiPublicNewsletterConfirmRoute: ApiPublicNewsletterConfirmRoute,
   ApiPublicNewsletterKeepRoute: ApiPublicNewsletterKeepRoute,

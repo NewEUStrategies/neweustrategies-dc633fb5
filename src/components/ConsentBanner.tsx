@@ -186,11 +186,7 @@ export interface ConsentBannerProps {
   onReady?: () => void;
 }
 
-export function ConsentBanner({
-  configOverride,
-  takeover,
-  onReady,
-}: ConsentBannerProps = {}) {
+export function ConsentBanner({ configOverride, takeover, onReady }: ConsentBannerProps = {}) {
   const { i18n, t: tr } = useTranslation();
   // Kod języka bierzemy z kanonicznego `uiLang` - ta sama normalizacja co
   // w `formatDate`/`uiLocale`, zamiast własnego `startsWith` w komponencie.

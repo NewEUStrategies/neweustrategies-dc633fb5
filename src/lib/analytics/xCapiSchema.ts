@@ -9,23 +9,28 @@ import {
   type XCapiBatch,
 } from "./xCapiContract";
 
-export const XCapiEventSchema = z
-  .object({
-    event_id: z.string().regex(X_EVENT_ID_RE),
-    conversion_id: z.string().regex(X_CONVERSION_ID_RE),
-    occurred_at: z.number().int().positive(),
-    event_source_url: z.string().url().max(2048),
-    value: z.number().finite().min(0).max(10_000_000).optional(),
-    currency: z
-      .string()
-      .regex(/^[A-Z]{3}$/)
-      .optional(),
-  })
-  .strict();
+// Schematy jadą w module importowanym także przez klienta (`createServerFn`),
+// więc każdy jest `/* @__PURE__ */ (() => ...)()` - bundler usuwa całość, gdy
+// klient nie czyta wartości (`lib/menus/types.ts`, bramka `zodClientOrphans`).
+export const XCapiEventSchema = /* @__PURE__ */ (() =>
+  z
+    .object({
+      event_id: z.string().regex(X_EVENT_ID_RE),
+      conversion_id: z.string().regex(X_CONVERSION_ID_RE),
+      occurred_at: z.number().int().positive(),
+      event_source_url: z.string().url().max(2048),
+      value: z.number().finite().min(0).max(10_000_000).optional(),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3}$/)
+        .optional(),
+    })
+    .strict())();
 
-export const XCapiBatchSchema: z.ZodType<XCapiBatch> = z
-  .object({
-    events: z.array(XCapiEventSchema).min(1).max(X_CAPI_MAX_BATCH),
-    twclid: z.string().regex(X_TWCLID_RE).optional(),
-  })
-  .strict();
+export const XCapiBatchSchema: z.ZodType<XCapiBatch> = /* @__PURE__ */ (() =>
+  z
+    .object({
+      events: z.array(XCapiEventSchema).min(1).max(X_CAPI_MAX_BATCH),
+      twclid: z.string().regex(X_TWCLID_RE).optional(),
+    })
+    .strict())();

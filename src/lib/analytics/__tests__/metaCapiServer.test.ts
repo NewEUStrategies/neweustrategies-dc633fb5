@@ -6,12 +6,17 @@ vi.mock("@/lib/server/tenant.server", () => ({
   resolveTrustedRequestHost: async () => "neweuropeanstrategies.com",
   resolveTenantIdForHost: async () => "tenant-1",
 }));
-const settings = vi.hoisted(() => ({ value: { meta_pixel_id: "2369595433545317" } as object | null }));
+const settings = vi.hoisted(() => ({
+  value: { meta_pixel_id: "2369595433545317" } as object | null,
+}));
 vi.mock("@/integrations/supabase/client.server", () => {
   const chain = {
     select: () => chain,
     eq: () => chain,
-    maybeSingle: async () => ({ data: settings.value ? { value: settings.value } : null, error: null }),
+    maybeSingle: async () => ({
+      data: settings.value ? { value: settings.value } : null,
+      error: null,
+    }),
   };
   return { supabaseAdmin: { from: () => chain } };
 });
@@ -68,7 +73,9 @@ describe("relayMetaCapiBatch", () => {
     const result = await relayMetaCapiBatch(batch, request({}), fetcher, 1_800_000_005_000);
     expect(result).toEqual({ status: "sent", received: 1 });
     const [url, init] = fetcher.mock.calls[0] ?? [];
-    expect(url).toBe("https://connector-gateway.lovable.dev/meta_ads/v26.0/2369595433545317/events");
+    expect(url).toBe(
+      "https://connector-gateway.lovable.dev/meta_ads/v26.0/2369595433545317/events",
+    );
     const body = JSON.parse(String(init?.body)) as {
       data: Array<{ event_id: string; event_name: string; user_data: Record<string, string> }>;
     };
@@ -89,7 +96,11 @@ describe("relayMetaCapiBatch", () => {
   });
 
   it("refuses events from another website", async () => {
-    const foreign = await relayMetaCapiBatch(batch, request({ origin: "https://evil.example" }), fetcher);
+    const foreign = await relayMetaCapiBatch(
+      batch,
+      request({ origin: "https://evil.example" }),
+      fetcher,
+    );
     expect(foreign).toEqual({ status: "skipped", reason: "origin_mismatch" });
     const otherSource = await relayMetaCapiBatch(
       { events: [{ ...batch.events[0]!, event_source_url: "https://evil.example/" }] },

@@ -13,7 +13,11 @@
 // Ten sam warunek widoczności co baner: `privacy.cookie_banner && banner.enabled`.
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { CookieIcon, PRIVACY_DEFAULTS, type PrivacyConfig } from "@/components/consent/ConsentShell";
+import {
+  CookieIcon,
+  PRIVACY_DEFAULTS,
+  type PrivacyConfig,
+} from "@/components/consent/ConsentShell";
 import { requestConsentBanner, useConsent } from "@/lib/ads/consent";
 import { useCookieBannerConfig } from "@/lib/cookieBanner/config";
 import { useSiteSetting } from "@/lib/useSiteSetting";

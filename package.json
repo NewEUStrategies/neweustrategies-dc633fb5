@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "bun run typecheck:tsc && bun run typecheck:scripts && bun run typecheck:e2e",
-    "typecheck:tsc": "tsgo --noEmit",
+    "typecheck:tsc": "tsgo --noEmit --checkers 2",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify:static": "bun run scripts/verify-static.ts",

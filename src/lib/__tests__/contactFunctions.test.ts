@@ -204,6 +204,7 @@ import {
   measurementConsentPayload,
 } from "@/lib/newsletter/measurementConsentText";
 import { CAREERS_FORM_ID } from "@/lib/careers/recruitmentShared";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/entity";
 import { verifyDoiMeasurementToken } from "@/lib/privacy/measurementToken.server";
 
 // ---------------------------------------------------------------------------
@@ -2191,5 +2192,148 @@ describe("higiena danych osobowych w fixture'ach", () => {
     expect(h.fetchCalls.at(-1)?.url).toBe(GATEWAY);
     expect(fieldOf(response, "status")).toBe(200);
     expect(GATEWAY.startsWith("https://connector-gateway.lovable.dev/")).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// FORMULARZ REKRUTACYJNY - RODO (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).
+// Rekrutacja nie stoi na zgodzie (L3), zgody są nieobowiązkowe i kanoniczne,
+// kandydat dostaje E0 z informacją o retencji, a personel - powiadomienie
+// bez danych osobowych (L9).
+// ---------------------------------------------------------------------------
+
+describe("formularz rekrutacyjny - zgody, poczta i minimalizacja (RODO)", () => {
+  const careers = (overrides: Record<string, unknown> = {}) =>
+    submit({
+      formId: CAREERS_FORM_ID,
+      formName: "careers-application",
+      firstName: "Zgłaszający",
+      lastName: "Testowy",
+      phone: "+48 600 100 200",
+      subject: "Zatrudniamy: Analityk",
+      consent: false,
+      custom: { role_label: "Analityk", department: "analysis" },
+      ...overrides,
+    });
+
+  it("brak ogólnej zgody NIE blokuje zgłoszenia: polityka pól widzi spełniony wymóg, wiersz ma consent=false", async () => {
+    planHappyPath();
+    const result = await careers();
+    expect(result.ok).toBe(true);
+    const policy = h.rpcCalls.find((entry) => entry.name === "enforce_form_field_policy");
+    expect(fieldOf(fieldOf(policy?.args, "_payload"), "consent")).toBe("1");
+    // `consent` = false: wyzwalacz kontaktu nie dopisze zastępczej „zgody RODO".
+    expect(fieldOf(insertedRow(), "consent")).toBe(false);
+  });
+
+  it("zgody z przeglądarki są zastępowane treścią kanoniczną; obce klucze i newsletter odpadają", async () => {
+    planHappyPath();
+    await careers({
+      newsletterOptIn: true,
+      consents: [
+        {
+          key: "recruitment_future",
+          text: "podmieniony tekst",
+          version: "recruitment-future-2026-11",
+        },
+        { key: "recruitment", text: "dawna obowiązkowa zgoda" },
+        { key: "newsletter", text: "Zapisuję się" },
+      ],
+    });
+    const { recruitmentConsentText } = await import("@/lib/careers/recruitmentConsent");
+    expect(fieldOf(insertedRow(), "consents")).toEqual([
+      {
+        key: "recruitment_future",
+        text: recruitmentConsentText("recruitment_future", "pl"),
+        version: "recruitment-future-2026-11",
+        given: true,
+        lang: "pl",
+      },
+    ]);
+    // Dane kandydata nie zasilają newslettera (art. 5 ust. 1 lit. b RODO).
+    expect(fieldOf(insertedRow(), "newsletter_opt_in")).toBe(false);
+    expect(db().chainsFor("newsletter_subscribers")).toEqual([]);
+  });
+
+  it("kandydat dostaje E0 z informacją o retencji i klauzulą, także przy wyłączonej autoodpowiedzi", async () => {
+    planHappyPath({ auto_reply_enabled: false });
+    await careers({
+      consents: [{ key: "recruitment_future", text: "x", version: "recruitment-future-2026-11" }],
+    });
+    const [reply] = sentEmails();
+    expect(reply.to).toEqual([PII.senderEmail]);
+    expect(reply.subject).toBe("Otrzymaliśmy Twoje zgłoszenie - Analityk");
+    expect(reply.html).toContain("Dzień dobry Zgłaszający,");
+    expect(reply.html).toContain("przez 12 miesięcy wyłącznie na wypadek ewentualnych roszczeń");
+    // Zgoda z 2026-03-10 obowiązuje 12 miesięcy.
+    expect(reply.html).toContain("10 marca 2027");
+    expect(reply.html).toContain("/polityka-prywatnosci#rekrutacja");
+    expect(reply.html).toContain("Fundacja New European Strategies");
+    expect(reply.html).toContain("Nie zawiera treści marketingowych.");
+  });
+
+  it("E0 ze zgodą niesie podpisany link wycofania jednym kliknięciem (art. 7 ust. 3)", async () => {
+    vi.stubEnv("SESSION_SECRET", "test-sekret-podpisu-linkow-rekrutacji");
+    planHappyPath();
+    db().setResponse(
+      "career_applications",
+      ok({
+        id: "0b9b4a1e-1111-4222-8333-444455556666",
+        consent_nonce: "7c1d2e3f-aaaa-4bbb-8ccc-ddddeeeeffff",
+        future_consent_until: "2027-03-10T09:00:00.000Z",
+      }),
+    );
+    await careers({
+      consents: [{ key: "recruitment_future", text: "x", version: "recruitment-future-2026-11" }],
+    });
+    const [reply] = sentEmails();
+    expect(reply.html).toMatch(
+      /\/api\/public\/careers\/consent\?token=r[0-9a-f]{104}&amp;lang=pl&amp;intent=withdraw/,
+    );
+    expect(reply.html).toContain("wycofaj zgodę");
+    // Proces czytany w zakresie najemcy i wiadomości - nie po samym id.
+    const chain = chainWith("career_applications", "select");
+    expect(chain.calls.filter((c) => c.method === "eq").map((c) => c.args)).toEqual([
+      ["message_id", IDS.message],
+      ["tenant_id", IDS.tenant],
+    ]);
+  });
+
+  it("E0: awaria odczytu procesu daje adres e-mail zamiast linku, a potwierdzenie i tak wychodzi", async () => {
+    planHappyPath();
+    db().setResponse("career_applications", fail("test: odczyt procesu padł"));
+    await careers({
+      consents: [{ key: "recruitment_future", text: "x", version: "recruitment-future-2026-11" }],
+    });
+    const [reply] = sentEmails();
+    expect(reply.subject).toBe("Otrzymaliśmy Twoje zgłoszenie - Analityk");
+    expect(reply.html).toContain(`pisząc na ${LEGAL_CONTACT_EMAIL}`);
+    expect(reply.html).not.toContain("/api/public/careers/consent");
+  });
+
+  it("E0 bez zgody nie wspomina o bazie kandydatów", async () => {
+    planHappyPath();
+    await careers();
+    const [reply] = sentEmails();
+    expect(reply.html).not.toContain("przyszłych rekrutacjach");
+  });
+
+  it("powiadomienie personelu nie niesie danych osobowych kandydata", async () => {
+    planHappyPath({ default_recipient: PII.adminInbox });
+    await careers({ message: "Mam 10 lat doświadczenia w analizie." });
+    const notice = sentEmails()[1];
+    expect(notice.to).toEqual([PII.adminInbox]);
+    expect(notice.subject).toBe("[Rekrutacja] Nowe zgłoszenie: Analityk");
+    expect(notice.html).toContain("/admin/careers");
+    for (const pii of [PII.senderEmail, "Zgłaszający", "+48 600 100 200", "10 lat doświadczenia"]) {
+      expect(notice.html).not.toContain(pii);
+    }
+  });
+
+  it("zwykły formularz kontaktowy zachowuje dotychczasową autoodpowiedź i wymóg zgody", async () => {
+    planHappyPath();
+    await submit({ consent: true });
+    expect(sentEmails()[0].subject).toBe("Dziękujemy za wiadomość");
+    expect(fieldOf(insertedRow(), "consent")).toBe(true);
   });
 });

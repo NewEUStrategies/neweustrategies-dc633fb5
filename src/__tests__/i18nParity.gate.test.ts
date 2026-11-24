@@ -51,6 +51,10 @@ const GATED_PREFIXES = [
   // subskrybentów): odbiorca bez tej strony w swoim języku nie potwierdzi
   // subskrypcji i zostanie usunięty z listy.
   "newsletterKeep",
+  // Strona decyzji kandydata o zgodzie na przyszłe rekrutacje (RODO
+  // rekrutacji, 2026-11-23): kandydat bez tej strony w swoim języku nie
+  // wycofa ani świadomie nie udzieli zgody na pozostanie w bazie kandydatów.
+  "careerConsent",
   // Strona linków pomiaru (I9d-Y2): odbiorca bez tej strony w swoim języku
   // nie wyłączy pomiaru otwarć i kliknięć ani świadomie nie udzieli na niego
   // zgody.

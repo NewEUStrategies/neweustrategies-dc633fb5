@@ -47,7 +47,13 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 30, nie 15: od 2026-11-22 job nie mieścił się w 15 minutach na `main`
+    # i na PR-ach - `Lint` był ANULOWANY limitem (stan `cancelled`, a z nim
+    # czerwone `Required release checks`), choć wszystkie kroki przechodziły.
+    # Pomiar runnera (PR #549, 2026-11-23): instalacja i bramki SQL ~4 min
+    # (sam `prettier --check .` 3,5), typecheck 6,7, lint > 4. Ta sama wartość
+    # co `test-shards`; anulowanie limitem to nie wynik bramki.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -246,6 +252,11 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run check:main-ruleset
 
+      # `typecheck:tsc` = `tsgo --noEmit --checkers 2`: runner ma 16 GB, a cztery
+      # równoległe checkery dobijały do ~11 GB szczytu (pomiar 2026-11-24; dwa:
+      # ~9,8 GB w tym samym czasie). 2026-11-23 ten krok raz przeszedł w 6,7 min,
+      # a raz na tym samym kodzie zawisł ponad 32 min - zalecenie dla maszyn
+      # 16 GB z docs/KONTYNUACJA_HUB_PRZYCHOD_LEJEK_2026-10-19.md.
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run typecheck

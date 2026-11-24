@@ -51,7 +51,6 @@ export const CAREER_FORM_FIELDS = [
   "seniority",
   "start",
   "message",
-  "consent",
 ] as const;
 
 export type CareerFieldName = (typeof CAREER_FORM_FIELDS)[number];
@@ -69,7 +68,6 @@ export const CAREER_FIELD_STEP: Record<CareerFieldName, 0 | 1 | 2> = {
   seniority: 1,
   start: 1,
   message: 2,
-  consent: 2,
 };
 
 const trimmed = z.string().transform((value) => value.trim());
@@ -125,7 +123,11 @@ export const careerApplicationSchema = z
       .optional()
       .default("")
       .refine((value) => value.length <= MESSAGE_MAX, { message: E("messageLong") }),
-    consent: z.boolean().refine((value) => value === true, { message: E("consentRequired") }),
+    // Zgody NIE są warunkiem wysyłki (art. 7 ust. 4 RODO): rekrutacja stoi na
+    // art. 6 ust. 1 lit. b/c RODO, a kandydat dostaje klauzulę informacyjną.
+    // Oba pola są nieobowiązkowe - patrz `recruitmentConsent.ts`.
+    futureConsent: z.boolean().optional().default(false),
+    extraDataConsent: z.boolean().optional().default(false),
   })
   // CV wymagane: plik ALBO link. Błąd raportujemy na wirtualnym polu `cv`,
   // które w kreatorze odpowiada całej sekcji załącznika.

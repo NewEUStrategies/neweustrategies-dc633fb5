@@ -24,7 +24,6 @@ const VALID: CareerApplicationInput = {
   message: "x".repeat(MESSAGE_MIN),
   cvFileName: "cv.pdf",
   cvUrl: "",
-  consent: true,
 };
 
 describe("careerApplicationSchema", () => {
@@ -48,13 +47,11 @@ describe("careerApplicationSchema", () => {
       message: "",
       cvFileName: "",
       cvUrl: "",
-      consent: false,
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(Object.keys(result.errors).sort()).toEqual(
       [
-        "consent",
         "cv",
         "department",
         "email",
@@ -115,6 +112,21 @@ describe("careerApplicationSchema", () => {
     if (!result.ok) {
       expect(result.firstField).toBe("seniority");
       expect(result.firstStep).toBe(CAREER_FIELD_STEP.seniority);
+    }
+  });
+
+  it("nie uzależnia wysyłki od zgód (art. 7 ust. 4 RODO)", () => {
+    const bez = validateApplication(VALID);
+    expect(bez.ok).toBe(true);
+    if (bez.ok) {
+      expect(bez.value.futureConsent).toBe(false);
+      expect(bez.value.extraDataConsent).toBe(false);
+    }
+    const z = validateApplication({ ...VALID, futureConsent: true, extraDataConsent: true });
+    expect(z.ok).toBe(true);
+    if (z.ok) {
+      expect(z.value.futureConsent).toBe(true);
+      expect(z.value.extraDataConsent).toBe(true);
     }
   });
 

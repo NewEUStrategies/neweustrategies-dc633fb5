@@ -18,7 +18,7 @@ vi.mock("../linkedinInsightEvents", () => ({
     return true;
   },
 }));
-vi.mock("../conversions", () => ({
+vi.mock("../adsConversion", () => ({
   adsConversion: (label: string) => {
     sent.labels.push(label);
   },

@@ -226,8 +226,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // last intended theme wins over the (possibly still old) DOM class.
   const toggle = useCallback(() => {
     const current =
-      intended.current ??
-      (document.documentElement.classList.contains("dark") ? "dark" : "light");
+      intended.current ?? (document.documentElement.classList.contains("dark") ? "dark" : "light");
     setTheme(current === "dark" ? "light" : "dark");
   }, [setTheme]);
 

@@ -291,7 +291,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import type { RecruitmentPipelineRow } from "@/lib/careers/recruitmentLayer";
 
@@ -326,6 +326,12 @@ const h = vi.hoisted(() => ({
   confirmMessages: [] as string[],
   opened: [] as unknown[][],
   toasts: [] as RecordedToast[],
+  /** Wywołania RPC (wycofanie zgody na dane dodatkowe) i odpowiedź atrapy. */
+  rpcCalls: [] as Array<{ fn: string; args: unknown }>,
+  rpcResult: { data: { result: "withdrawn" }, error: null } as {
+    data: unknown;
+    error: { message: string } | null;
+  },
 }));
 
 const stub = vi.hoisted(() => ({ current: null as unknown }));
@@ -373,6 +379,10 @@ vi.mock("@/integrations/supabase/client", async () => {
   return {
     supabase: {
       from: (table: string) => (h.hang.has(table) ? hangingChain(table) : shared.from(table)),
+      rpc: async (fn: string, args: unknown) => {
+        h.rpcCalls.push({ fn, args });
+        return h.rpcResult;
+      },
     },
   };
 });
@@ -482,6 +492,8 @@ interface ApplicationRow {
   read_at: string | null;
   archived_at: string | null;
   custom: Record<string, unknown>;
+  /** Zgody formularza (`contact_messages.consents`) - zgoda na dane ponad art. 22¹ KP. */
+  consents?: unknown;
   career_applications: RecruitmentPipelineRow | RecruitmentPipelineRow[] | null;
 }
 
@@ -648,6 +660,8 @@ beforeEach(async () => {
   h.releaseSign = null;
   h.confirmAnswer = true;
   h.confirmMessages = [];
+  h.rpcCalls = [];
+  h.rpcResult = { data: { result: "withdrawn" }, error: null };
   h.opened = [];
   h.toasts = [];
 
@@ -965,6 +979,8 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
       "read_at",
       "archived_at",
       "custom",
+      // Zgody formularza: panel pokazuje zgodę na dane ponad art. 22¹ KP.
+      "consents",
     ]);
     expect(selectArg).not.toContain("newsletter_opt_in");
     expect(selectArg).not.toContain("recipient");
@@ -1028,7 +1044,7 @@ describe("/admin/careers - co panel pyta bazę o zgłoszenia", () => {
     // `GenericStringError` i embed przestaje się typować. Dowód jest dwustronny:
     // literał w źródle i jeden ciągły argument w wywołaniu.
     expect(read(ROUTE_FILE)).toContain(
-      "career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id)",
+      "career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at,extra_data_withdrawn_at)",
     );
     await mount();
     await waitFor(() => expect(listChains().length).toBeGreaterThan(0));
@@ -1353,6 +1369,7 @@ describe("/admin/careers - filtr etapu i szukajka liczą się na KLIENCIE", () =
       "Wszystkie etapy",
       "W toku",
       "Domknięte",
+      "Baza kandydatów (ważna zgoda)",
       ...CAREER_STAGES.map((stage) => stageLabel(stage, "pl")),
     ]);
   });
@@ -2343,6 +2360,198 @@ describe("/admin/careers - warstwa procesu zgłoszenia", () => {
   });
 });
 
+describe("/admin/careers - RODO rekrutacji (zgoda, anonimizacja, przegląd)", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString();
+  const zProcesem = (
+    over: Partial<RecruitmentPipelineRow> = {},
+    custom: Record<string, unknown> | undefined = undefined,
+  ) => [
+    application({
+      read_at: "2026-08-21T09:00:00.000Z",
+      career_applications: pipelineRow({ stage_changed_at: iso(-5), ...over }),
+      ...(custom ? { custom } : {}),
+    }),
+  ];
+
+  it("ważna zgoda uznana z dawnego formularza: termin i podstawa widoczne dla personelu", async () => {
+    h.rows = zProcesem({ future_consent_until: iso(40), future_consent_basis: "legacy_form" });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(
+      screen.getByText(/^Baza kandydatów do .+\(uznana z dawnego formularza\)$/),
+    ).toBeInTheDocument();
+  });
+
+  it("brak, wygaśnięcie i wycofanie zgody mają własne napisy", async () => {
+    h.rows = zProcesem();
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText("Bez zgody na przyszłe rekrutacje")).toBeInTheDocument();
+    first.unmount();
+
+    h.rows = zProcesem({ future_consent_until: iso(-3) });
+    const second = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/^Zgoda na przyszłe rekrutacje wygasła /)).toBeInTheDocument();
+    second.unmount();
+
+    h.rows = zProcesem({ future_consent_until: iso(-1), future_consent_withdrawn_at: iso(-1) });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/^Zgoda wycofana /)).toBeInTheDocument();
+  });
+
+  it("otwarty proces bez zmiany etapu dłużej niż 90 dni jest oznaczony do przeglądu, zamknięty - nie", async () => {
+    h.rows = zProcesem({ stage: "screening", stage_changed_at: iso(-120) });
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getAllByText("Do przeglądu").length).toBeGreaterThan(0);
+    first.unmount();
+
+    h.rows = zProcesem({ stage: "rejected", stage_changed_at: iso(-120), closed_at: iso(-120) });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.queryByText("Do przeglądu")).toBeNull();
+  });
+
+  it("filtr „Baza kandydatów” zostawia wyłącznie ważne zgody; lista ma znacznik terminu", async () => {
+    h.rows = [
+      application({
+        id: "m-pula",
+        name: "Pola Zgoda",
+        read_at: "2026-08-21T09:00:00.000Z",
+        career_applications: pipelineRow({
+          stage_changed_at: iso(-5),
+          future_consent_until: iso(40),
+        }),
+      }),
+      application({
+        id: "m-bez",
+        name: "Bez Zgody",
+        read_at: "2026-08-21T09:00:00.000Z",
+        career_applications: pipelineRow({ id: "a-bez", stage_changed_at: iso(-5) }),
+      }),
+    ];
+    await mount();
+    await settled();
+    expect(screen.getAllByText(/^Baza do /).length).toBe(1);
+    fireEvent.change(stageFilterSelect(), { target: { value: "pool" } });
+    expect(screen.getByText("Pola Zgoda")).toBeInTheDocument();
+    expect(screen.queryByText("Bez Zgody")).toBeNull();
+  });
+
+  it("karta pokazuje, czy kandydat zgodził się na dane ponad art. 22¹ KP", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({ stage_changed_at: iso(-5) }),
+      }),
+    ];
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText("Zgoda na dane ponad art. 22¹ KP")).toBeInTheDocument();
+    first.unmount();
+
+    h.rows = zProcesem();
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/^Bez zgody na dane ponad art. 22¹ KP/)).toBeInTheDocument();
+  });
+
+  it("wycofanie zgody na dane dodatkowe: potwierdzenie, RPC z identyfikatorem procesu, komunikat", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({ stage_changed_at: iso(-5) }),
+      }),
+    ];
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    );
+
+    await waitFor(() =>
+      expect(h.toasts).toContainEqual({
+        kind: "success",
+        text: "Wycofanie zgody zapisane w rejestrze zgód.",
+      }),
+    );
+    expect(h.confirmMessages[0]).toMatch(/wycofał zgodę na dane ponad art\. 22¹ KP/);
+    expect(h.rpcCalls).toEqual([
+      {
+        fn: "career_extra_data_consent_withdraw",
+        args: { p_application: pipelineRow().id },
+      },
+    ]);
+  });
+
+  it("odmowa w oknie potwierdzenia nie woła bazy; brak zgody - brak przycisku", async () => {
+    h.confirmAnswer = false;
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({ stage_changed_at: iso(-5) }),
+      }),
+    ];
+    const first = await mount();
+    await openApplication("Zofia Przykładowska");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    );
+    // Okno potwierdzenia NAPRAWDĘ się pokazało, a dopiero po opróżnieniu
+    // kolejki (mutacja startuje co najmniej mikrozadanie po kliknięciu) widać,
+    // że odmowa nie doprowadziła do zapisu.
+    expect(h.confirmMessages).toHaveLength(1);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(h.rpcCalls).toEqual([]);
+    expect(h.toasts).toEqual([]);
+    first.unmount();
+
+    h.rows = zProcesem();
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(
+      screen.queryByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    ).toBeNull();
+  });
+
+  it("po wycofaniu karta mówi, od kiedy pomijać dane dodatkowe, i nie oferuje drugiego zapisu", async () => {
+    h.rows = [
+      application({
+        read_at: "2026-08-21T09:00:00.000Z",
+        consents: [{ key: "recruitment_extra_data", given: true }],
+        career_applications: pipelineRow({
+          stage_changed_at: iso(-5),
+          extra_data_withdrawn_at: iso(-2),
+        }),
+      }),
+    ];
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(
+      screen.getByText(/^Zgoda na dane ponad art\. 22¹ KP wycofana .+ pomiń w ocenie/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Zapisz wycofanie zgody na dane dodatkowe" }),
+    ).toBeNull();
+  });
+
+  it("zgłoszenie zanonimizowane pokazuje datę usunięcia danych zamiast „Brak CV”", async () => {
+    h.rows = zProcesem({ data_purged_at: iso(-1) }, { data_purged_at: "2026-11-23", role: "open" });
+    await mount();
+    await openApplication("Zofia Przykładowska");
+    expect(screen.getByText(/Dane usunięte \(retencja\) · 2026-11-23/)).toBeInTheDocument();
+    expect(screen.queryByText(/Brak CV/)).toBeNull();
+  });
+});
+
 describe("/admin/careers - dziennik decyzji", () => {
   const zProcesem = () => [
     application({ read_at: "2026-08-21T09:00:00.000Z", career_applications: pipelineRow() }),
@@ -2594,6 +2803,12 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     { klucz: "stageFilterAll", pl: "Wszystkie etapy", en: "All stages", scena: "lista-pusta" },
     { klucz: "stageFilterOpen", pl: "W toku", en: "In progress", scena: "lista-pusta" },
     { klucz: "stageFilterClosed", pl: "Domknięte", en: "Closed", scena: "lista-pusta" },
+    {
+      klucz: "stageFilterPool",
+      pl: "Baza kandydatów (ważna zgoda)",
+      en: "Candidate pool (valid consent)",
+      scena: "lista-pusta",
+    },
 
     { klucz: "role", pl: "Rola", en: "Role", scena: "karta-archiwum" },
     { klucz: "department", pl: "Dział", en: "Department", scena: "karta-archiwum" },
@@ -2842,8 +3057,9 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     // porównuje je klucz po kluczu.
     const pl = slownikZModulu("PL");
     const en = slownikZModulu("EN");
-    // 43 klucze skalarne + trzy liście `filter` = 46 napisów w każdym słowniku.
-    expect(Object.keys(pl)).toHaveLength(46);
+    // 51 kluczy skalarnych + trzy liście `filter` = 54 napisy w każdym słowniku
+    // (osiem stanów RODO rekrutacji: zgoda, anonimizacja, przegląd - 2026-11-23).
+    expect(Object.keys(pl)).toHaveLength(62);
     expect(Object.keys(en).sort()).toEqual(Object.keys(pl).sort());
 
     // Nazwy własne i symbole: „CRM", „CV", „LinkedIn" i myślnik. Zbiór jest
@@ -2897,12 +3113,34 @@ describe("/admin/careers - wbudowany słownik PL/EN", () => {
     const pokryte = new Set(PARY.map((para) => para.klucz));
     const poAkcji = ["cvOpen", "cvError", "stageSaved", "removeConfirm", "removed"];
     const bezKontrolki = ["crm", "markRead", "rejectionReason", "nextStep"];
+    // Stany RODO rekrutacji renderują się tylko przy konkretnym stanie procesu
+    // (zgoda, wycofanie, anonimizacja, przegląd) - dowód renderu PL ma
+    // describe „/admin/careers - RODO rekrutacji", a przełączenie EN pilnuje
+    // test parytetu słowników wyżej.
+    const stanyRodo = [
+      "consentNone",
+      "consentActive",
+      "consentLegacy",
+      "consentExpired",
+      "consentWithdrawn",
+      "dataPurged",
+      "needsReview",
+      "needsReviewHint",
+      "poolUntil",
+      "extraDataYes",
+      "extraDataNo",
+      "extraDataWithdrawn",
+      "extraDataWithdrawBtn",
+      "extraDataWithdrawConfirm",
+      "extraDataWithdrawSaved",
+    ];
     expect(
       Object.keys(pl).filter(
         (klucz) =>
           !pokryte.has(klucz) &&
           !poAkcji.includes(klucz) &&
           !bezKontrolki.includes(klucz) &&
+          !stanyRodo.includes(klucz) &&
           klucz !== "none",
       ),
     ).toEqual([]);

@@ -13,7 +13,7 @@
 //
 // ZGODA. Tylko po zgodzie marketingowej; bez niej nic nie wychodzi.
 import { hasCategoryConsent } from "@/lib/ads/consent";
-import { adsConversion } from "./conversions";
+import { adsConversion } from "./adsConversion";
 import { trackLinkedInGoal } from "./linkedinInsightEvents";
 import { trackXGoal } from "./xPixelEvents";
 import { recordAdPixelConversion } from "./adPixelTelemetry";

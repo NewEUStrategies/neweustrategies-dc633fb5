@@ -9891,6 +9891,21 @@ html[data-event-tabs-active] {
   }
 }
 
+/* Ikona cookies gościa (`ConsentReopenButton`, wariant `floating`) stoi
+   w prawym dolnym rogu. Gdy jest widoczna, `BackToTop` przesuwa się w lewo
+   o własną szerokość + odstęp - ten sam pas wysokości (1,5-4,25 rem od dołu),
+   więc zapas `pb-20` listwy prawnej w stopce nadal go obejmuje. */
+html[data-consent-fab="on"] [data-back-to-top] {
+  right: calc(1.5rem + 2.75rem + 0.5rem);
+}
+
+/* Karta zgód zalogowanego stoi NAD paskiem przestrzeni roboczej (ten sam pas
+   `--mbb-reserve`, z którego korzysta treść), więc nie zasłania zakładek ani
+   ikony cookies w prawym końcu paska. */
+html[data-mbb="on"] [data-consent-card] {
+  bottom: var(--mbb-reserve);
+}
+
 /* ============================================================
    SZABLON TYPOGRAFII WIDGETU (HW-2; Wydajność PSI 85/95, fala 2, P2.4)
    ------------------------------------------------------------
@@ -9903,7 +9918,9 @@ html[data-event-tabs-active] {
    NIE PRZENOSIĆ DO `@layer` I NIE PRZESTAWIAĆ WYŻEJ. Reguły generatora są
    niewarstwowe i późniejsze niż cały ten arkusz; warstwowe `!important` biłoby
    niewarstwowe (odwrócona kaskada), a reguła wyżej w pliku przegrywałaby remisy
-   specyficzności, które dziś wygrywa widget. Reguły Kinetic Signal Notch
+   specyficzności, które dziś wygrywa widget. Z tego samego powodu szablon
+   ZAMYKA arkusz: nowe reguły dopisuj NAD tym blokiem, nigdy pod nim (pilnuje
+   `widget-view/__tests__/typographyMapping.test.tsx`). Reguły Kinetic Signal Notch
    (`[data-w-id][data-w-id][data-w-id] .nes-kinetic-shell .nes-kinetic-action`,
    0,5,0 + `data-typography-exempt`) wygrywają z szablonem specyficznością,
    tak jak wygrywały z generatorem.
@@ -10045,19 +10062,4 @@ html[data-event-tabs-active] {
    sama bramka), więc HTML z serwera ma rozmiar, który pomiar potwierdzi. */
 [data-wt~="tfs"][data-w-id][data-w-id] [data-author-title-relative] {
   --abl-title-fs: var(--wt-tfs);
-}
-
-/* Ikona cookies gościa (`ConsentReopenButton`, wariant `floating`) stoi
-   w prawym dolnym rogu. Gdy jest widoczna, `BackToTop` przesuwa się w lewo
-   o własną szerokość + odstęp - ten sam pas wysokości (1,5-4,25 rem od dołu),
-   więc zapas `pb-20` listwy prawnej w stopce nadal go obejmuje. */
-html[data-consent-fab="on"] [data-back-to-top] {
-  right: calc(1.5rem + 2.75rem + 0.5rem);
-}
-
-/* Karta zgód zalogowanego stoi NAD paskiem przestrzeni roboczej (ten sam pas
-   `--mbb-reserve`, z którego korzysta treść), więc nie zasłania zakładek ani
-   ikony cookies w prawym końcu paska. */
-html[data-mbb="on"] [data-consent-card] {
-  bottom: var(--mbb-reserve);
 }

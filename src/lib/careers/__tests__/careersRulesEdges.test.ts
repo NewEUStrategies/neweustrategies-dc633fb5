@@ -430,7 +430,6 @@ const KANDYDATKA: CareerApplicationInput = {
   message: "",
   cvFileName: "cv-ewa-nowakowska.pdf",
   cvUrl: "",
-  consent: true,
 };
 
 function cvFile(name: string, type: string, size = 1024): File {
@@ -695,6 +694,12 @@ describe("parseRecruitmentPipeline: wiersz sprzed pierwszej decyzji operatora", 
       nextStepAt: null,
       ownerId: null,
       closed: false,
+      closedAt: null,
+      futureConsentUntil: null,
+      futureConsentWithdrawnAt: null,
+      futureConsentBasis: null,
+      dataPurgedAt: null,
+      extraDataWithdrawnAt: null,
     });
   });
 

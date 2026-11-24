@@ -15,8 +15,7 @@
 // konwersję również bezpośrednio do Ads (Ads deduplikuje po `transaction_id`).
 
 import { trackAdsFormGoals } from "./adsGoals";
-import { ga4Event } from "./ga4Client";
-import { googleAdsId } from "./googleAdsGoals";
+import { adsConversion } from "./adsConversion";
 import { track } from "./track";
 import { recordAdPixelConversion } from "./adPixelTelemetry";
 import { newMetaEventId, trackMetaEvent } from "./metaPixelEvents";
@@ -27,24 +26,12 @@ const ADS_LEAD_LABEL = String(import.meta.env.VITE_GOOGLE_ADS_LEAD_LABEL ?? "").
 /** Etykieta konwersji Ads dla kliknięcia w strategię. */
 const ADS_CONTENT_LABEL = String(import.meta.env.VITE_GOOGLE_ADS_CONTENT_LABEL ?? "").trim();
 
-/** Etykieta konwersji: litery, cyfry, `-` i `_`; nic więcej nie trafia do `send_to`. */
-const LABEL_RE = /^[A-Za-z0-9_-]{4,40}$/;
-
-export function adsSendTo(label: string): string {
-  const clean = label.trim();
-  const id = googleAdsId();
-  return id && LABEL_RE.test(clean) ? `${id}/${clean}` : "";
-}
-
-/** Natychmiastowa konwersja Google Ads. No-op bez poprawnej etykiety. */
-export function adsConversion(
-  label: string,
-  params: { value?: number; currency?: string; transaction_id?: string } = {},
-): void {
-  const sendTo = adsSendTo(label);
-  if (!sendTo) return;
-  ga4Event("conversion", { send_to: sendTo, ...params });
-}
+// `adsConversion`/`adsSendTo` mieszkają w liściu `adsConversion.ts`: cele
+// natywne (`adsNativeGoals`) i zakup (`adsPurchase`) są osiągalne ze ścieżki
+// bootowania (`track.ts`, `useMetaPixelSignals`), a import z tego modułu
+// wciągał całą rodzinę `conversions` do `app-initial` (bramka
+// check:entry-purity). Re-eksport zostaje dla dotychczasowych importów.
+export { adsConversion, adsSendTo } from "./adsConversion";
 
 export interface FormConversionInput {
   /** Identyfikator formularza (blok/embed) - rozróżnia formularze w raportach. */

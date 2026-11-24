@@ -534,7 +534,6 @@ describe("ConsentBanner - modal szczegółów: decyzje i podmioty", () => {
     expect(screen.getByRole("button", { name: EN.acceptAll })).toBeInTheDocument();
     await i18n.changeLanguage("pl");
   });
-
 });
 
 // PRZEJĘCIE POWŁOKI SSR (P1.3). Korzeń montuje baner po pierwszej interakcji

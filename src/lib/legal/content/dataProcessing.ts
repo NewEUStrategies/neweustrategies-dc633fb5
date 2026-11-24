@@ -9,6 +9,10 @@
 import type { LegalDocContent } from "../types";
 import { DATA_PROCESSING_META } from "../meta";
 import { LEGAL_CONTACT_EMAIL, PAYMENT_PROVIDER_NAME } from "@/lib/legal/entity";
+import {
+  RECRUITMENT_FUTURE_MONTHS,
+  RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS,
+} from "@/lib/careers/recruitmentConsent";
 import { DATA_PROCESSING_UPDATED } from "@/lib/legal/registration";
 
 export const DATA_PROCESSING_CONTENT: LegalDocContent = {
@@ -47,6 +51,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
           "Analityka produktowa i pomiar publikacji - zgoda dla plików cookie innych niż niezbędne, prawnie uzasadniony interes dla pomiarów zagregowanych (pomiar odwiedzin bez plików cookie).",
           "Pomiar skuteczności reklam (Google Ads, piksel Meta, LinkedIn Insight Tag, piksel X Ads) - zgoda marketingowa (art. 6 ust. 1 lit. a RODO w związku z art. 399 ustawy - Prawo komunikacji elektronicznej); z Meta i LinkedIn jako współadministratorami (art. 26 RODO), z X jako samodzielnym administratorem.",
           "Obsługa żądań z RODO, reklamacji i zgłoszeń treści - obowiązek prawny oraz prawnie uzasadniony interes w obronie roszczeń.",
+          `Rekrutacja: zgłoszenia, CV, etapy procesu i decyzje - działania przed zawarciem umowy oraz obowiązek prawny (art. 6 ust. 1 lit. b i c RODO w zw. z art. 22¹ KP), obrona przed roszczeniami (art. 6 ust. 1 lit. f RODO); baza kandydatów do przyszłych rekrutacji - wyłącznie za zgodą (art. 6 ust. 1 lit. a RODO) ważną ${RECRUITMENT_FUTURE_MONTHS} miesięcy i przedłużaną wyłącznie aktywnym działaniem kandydata (wyjątek: jednorazowe uznanie zgody z dawnego formularza z co najmniej 45-dniowym okresem na informację i wycofanie). Kandydat bez innej relacji z fundacją nie trafia do ścieżek komunikacji ani integracji zewnętrznych CRM. Pełna informacja dla kandydatów: /polityka-prywatnosci#rekrutacja.`,
         ],
       },
       {
@@ -104,6 +109,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
           "Zapisy zgód i ich historia - przez czas obowiązywania zgody i okres przedawnienia roszczeń po jej wycofaniu; to materiał dowodowy rozliczalności.",
           "Dane uczestników wydarzeń - przez czas niezbędny do rozliczenia wydarzenia i obsługi reklamacji; zapisy z kontroli wejścia usuwamy po zamknięciu rozliczeń.",
           "Treści publiczne (komentarze, wątki) - do czasu ich usunięcia przez autora lub moderatora; po usunięciu konta mogą zostać w formie zanonimizowanej.",
+          `Dane kandydatów - ${RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS} miesięcy od zakończenia procesu rekrutacji; w bazie kandydatów do przyszłych rekrutacji - do wygaśnięcia lub wycofania zgody. Retencja obejmuje całe zgłoszenie: plik CV, link do CV, dane kontaktowe i treść wiadomości.`,
         ],
       },
       {
@@ -177,6 +183,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
           "Product analytics and audience measurement - consent for non-essential cookies, legitimate interest for aggregate measurement (cookieless visit measurement).",
           "Ad performance measurement (Google Ads, Meta Pixel, LinkedIn Insight Tag, X Ads pixel) - marketing consent (Article 6(1)(a) GDPR together with Article 399 of the Polish Electronic Communications Law); with Meta and LinkedIn as joint controllers (Article 26 GDPR) and X as an independent controller.",
           "Handling GDPR requests, complaints and content reports - legal obligation and legitimate interest in defending claims.",
+          `Recruitment: applications, CVs, process stages and decisions - steps before entering into a contract and legal obligation (Article 6(1)(b) and (c) GDPR in conjunction with Article 22¹ of the Polish Labour Code), defence of claims (Article 6(1)(f) GDPR); the pool of candidates for future recruitment - only with consent (Article 6(1)(a) GDPR) valid for ${RECRUITMENT_FUTURE_MONTHS} months and extended only by the candidate's own action (exception: a one-off recognition of the consent from the previous form, with at least 45 days to inform and withdraw). A candidate with no other relationship with the foundation is not entered into communication journeys or external CRM integrations. Full information for candidates: /en/polityka-prywatnosci#rekrutacja.`,
         ],
       },
       {
@@ -234,6 +241,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
           "Consent records and their history - for the duration of the consent and the limitation period after withdrawal; this is the evidence of accountability.",
           "Event attendee data - for as long as needed to settle the event and handle complaints; access control records are deleted once settlement closes.",
           "Public content (comments, threads) - until removed by the author or a moderator; after account deletion it may remain in anonymised form.",
+          `Candidates' data - ${RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS} months after the recruitment process closes; in the pool for future recruitment - until the consent expires or is withdrawn. Retention covers the whole application: the CV file, the CV link, contact details and the message text.`,
         ],
       },
       {

@@ -44,7 +44,12 @@ describe("trackMetaEvent", () => {
 
   it("sends Lead with an eventID after marketing consent", () => {
     expect(trackMetaEvent("Lead", { content_category: "form" }, "lead_abc")).toBe(true);
-    expect(fbq).toHaveBeenCalledWith("track", "Lead", { content_category: "form" }, { eventID: "lead_abc" });
+    expect(fbq).toHaveBeenCalledWith(
+      "track",
+      "Lead",
+      { content_category: "form" },
+      { eventID: "lead_abc" },
+    );
   });
 
   it("sends nothing without marketing consent", () => {
@@ -82,7 +87,9 @@ describe("sanitizeMetaParams", () => {
   });
 
   it("drops negative values and empty content ids", () => {
-    expect(sanitizeMetaParams({ value: -5, currency: "EUR", content_ids: ["", " plan_1 "] })).toEqual({
+    expect(
+      sanitizeMetaParams({ value: -5, currency: "EUR", content_ids: ["", " plan_1 "] }),
+    ).toEqual({
       currency: "EUR",
       content_ids: ["plan_1"],
     });
@@ -104,7 +111,12 @@ describe("startup queue", () => {
     const fbq = vi.fn();
     (window as FbqWindow).fbq = fbq;
     expect(flushPendingMetaEvents()).toBe(1);
-    expect(fbq).toHaveBeenCalledWith("track", "ViewContent", { content_ids: ["post-1"] }, { eventID: "vc_1" });
+    expect(fbq).toHaveBeenCalledWith(
+      "track",
+      "ViewContent",
+      { content_ids: ["post-1"] },
+      { eventID: "vc_1" },
+    );
     expect(flushPendingMetaEvents()).toBe(0);
   });
 
@@ -207,7 +219,11 @@ describe("sanitizeMetaParams - catalog fields", () => {
         currency: "PLN",
         predicted_ltv: 49.9,
         content_type: "product",
-        contents: [{ id: "plan-1", quantity: 1 }, { id: " ", quantity: 1 }, { id: "x", quantity: 0 }],
+        contents: [
+          { id: "plan-1", quantity: 1 },
+          { id: " ", quantity: 1 },
+          { id: "x", quantity: 0 },
+        ],
       }),
     ).toEqual({
       value: 0,

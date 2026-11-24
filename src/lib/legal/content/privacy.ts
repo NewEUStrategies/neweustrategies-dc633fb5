@@ -7,7 +7,24 @@ import {
   LEGAL_ENTITY,
   PRIVACY_UPDATED,
   PAYMENT_PROVIDER_NAME,
+  LEGAL_ENTITY_FULL,
 } from "@/lib/legal/entity";
+import {
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_KRS,
+  LEGAL_ENTITY_NIP,
+  SUPERVISORY_AUTHORITY,
+} from "@/lib/legal/registration";
+import {
+  RECRUITMENT_FUTURE_MONTHS,
+  RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS,
+} from "@/lib/careers/recruitmentConsent";
+
+// Sekcja „rekrutacja" to klauzula informacyjna dla kandydatów (art. 13 RODO),
+// do której prowadzi link z formularza /zatrudniamy i z wiadomości E0
+// (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md, D.1). Okresy pochodzą ze stałych
+// `recruitmentConsent.ts` - tych samych, które czyta treść zgody i poczta.
+const RECRUITMENT_RETENTION_MONTHS = RECRUITMENT_RETENTION_AFTER_CLOSE_MONTHS;
 
 export const PRIVACY_CONTENT: LegalDocContent = {
   pl: {
@@ -36,6 +53,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Dane subskrypcji i zamówień: wybrany plan, status subskrypcji, identyfikator transakcji, historia dostępu - w celu realizacji umowy i nadania uprawnień.",
           "Dane newslettera: adres e-mail, imię, zgody (z wersją treści, którą widziałeś) i statusy doręczeń - w celu wysyłki zamówionych treści; otwarcia i kliknięcia wiadomości - wyłącznie za osobną zgodą na pomiar, potwierdzoną przyciskiem na stronie z linku w wiadomości wysłanej na Twój adres, w celu dopasowania treści i częstotliwości wysyłki oraz statystyki (szczegóły i osobne wycofanie zgody na pomiar: /komunikacja-i-marketing#pomiar).",
           "Dane kontaktowe i zgłoszenia: treść formularzy, korespondencja - w celu udzielenia odpowiedzi i obsługi zgłoszeń.",
+          "Dane kandydatów do pracy i współpracy: imię i nazwisko, dane kontaktowe, profil LinkedIn, CV (plik albo link), wybrana rola i treść zgłoszenia - w celu przeprowadzenia rekrutacji, a za osobną zgodą także przyszłych rekrutacji (szczegóły w sekcji „Rekrutacja - informacja dla kandydatów”).",
           "Dane techniczne i analityczne: adres IP, identyfikatory urządzenia i przeglądarki, logi bezpieczeństwa, zdarzenia korzystania z Serwisu - w celu zapewnienia bezpieczeństwa, zapobiegania nadużyciom i rozwoju produktu.",
           "Dane z plików cookie i pikseli reklamowych (wyłącznie za zgodą): identyfikatory plików cookie, odwiedzane adresy, źródło wejścia, wykonane działania (np. zapis, rejestracja, zakup wraz z kwotą i walutą) - w celu statystyk, poprawy Serwisu i pomiaru skuteczności naszych reklam (szczegóły w sekcji „Analityka i pomiar reklam”).",
         ],
@@ -90,7 +108,8 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Dane rozliczeniowe i dokumenty księgowe (w tym faktury) - do końca szóstego roku po roku, w którym powstały, czyli do upływu przedawnienia zobowiązań podatkowych (ustawa o rachunkowości, Ordynacja podatkowa, ustawa o VAT).",
           "Dane newslettera - do czasu wycofania zgody, a następnie na liście wykluczeń wyłącznie w celu respektowania rezygnacji.",
           "Logi bezpieczeństwa i zdarzenia techniczne - do 12 miesięcy.",
-          "Korespondencja i zgłoszenia - do 24 miesięcy od zakończenia sprawy.",
+          "Korespondencja i zgłoszenia (poza zgłoszeniami rekrutacyjnymi) - do 24 miesięcy od zakończenia sprawy.",
+          `Dane kandydatów - do zakończenia rekrutacji i przez ${RECRUITMENT_RETENTION_MONTHS} miesięcy po jej zakończeniu w celu obrony przed roszczeniami; za zgodą na przyszłe rekrutacje - do jej wygaśnięcia (${RECRUITMENT_FUTURE_MONTHS} miesięcy od wyrażenia lub przedłużenia) albo wycofania.`,
           "Pliki cookie i podobne technologie - przez okresy podane w polityce cookies (/cookies); zapis Twojego wyboru zgód - do 12 miesięcy.",
           "Pomiar odwiedzin bez plików cookie - dane szczegółowe 90 dni, dzienne podsumowania rok. Dane w narzędziach Google, Microsoft, Meta, LinkedIn i X - przez okresy ustalone przez tych dostawców.",
         ],
@@ -152,6 +171,27 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         ],
       },
       {
+        id: "rekrutacja",
+        icon: "Users",
+        heading: "Rekrutacja - informacja dla kandydatów",
+        paragraphs: [
+          `Administratorem danych osób ubiegających się o zatrudnienie lub współpracę (w tym przez formularz /zatrudniamy) jest ${LEGAL_ENTITY_FULL} z siedzibą w Warszawie, ${LEGAL_ENTITY_ADDRESS}, KRS ${LEGAL_ENTITY_KRS}, NIP ${LEGAL_ENTITY_NIP}. Kontakt we wszystkich sprawach danych osobowych: ${LEGAL_CONTACT_EMAIL} (w tytule wystarczy słowo „RODO”).`,
+          "Bieżącej rekrutacji nie opieramy na zgodzie, więc wysłanie zgłoszenia nie wymaga zaznaczania żadnego pola zgody. Zgody w formularzu są nieobowiązkowe i dotyczą wyłącznie przyszłych rekrutacji oraz danych, których przepisy nie wymagają.",
+        ],
+        bullets: [
+          "Cel i podstawa - bieżąca rekrutacja: art. 6 ust. 1 lit. b RODO (działania podejmowane na Twoje żądanie przed zawarciem umowy), a przy rekrutacji na umowę o pracę także art. 6 ust. 1 lit. c RODO w związku z art. 22¹ § 1 Kodeksu pracy w zakresie imienia i nazwiska, daty urodzenia, danych kontaktowych, wykształcenia, kwalifikacji zawodowych i przebiegu dotychczasowego zatrudnienia.",
+          "Cel i podstawa - inne dane podane z własnej inicjatywy (np. zdjęcie, zainteresowania): art. 6 ust. 1 lit. a RODO w związku z art. 22¹ᵃ Kodeksu pracy, wyłącznie jeżeli zaznaczysz odpowiednie pole zgody. Brak tej zgody nie wpływa na ocenę zgłoszenia. Prosimy, abyś nie podawał(a) danych o zdrowiu, wyznaniu, poglądach politycznych ani innych danych szczególnych kategorii.",
+          `Cel i podstawa - przyszłe rekrutacje: art. 6 ust. 1 lit. a RODO, wyłącznie jeżeli zaznaczysz odpowiednie pole zgody. Zgoda obowiązuje ${RECRUITMENT_FUTURE_MONTHS} miesięcy od jej wyrażenia lub przedłużenia. Osobom, które wysłały zgłoszenie przez dawny formularz, zanim wprowadziliśmy te zasady (ze zgodą „na przetwarzanie danych w celu prowadzenia rekrutacji przez New European Strategies”), zgodę tę traktujemy jako obejmującą także przyszłe rekrutacje - przez ${RECRUITMENT_FUTURE_MONTHS} miesięcy od zgłoszenia, nie krócej jednak niż 45 dni od wprowadzenia tych zasad; nie dotyczy to osób zatrudnionych, kandydatów, którzy sami wycofali zgłoszenie, ani zgłoszeń, których CV już usunęliśmy. Informujemy o tym e-mailem z linkiem do strony, na której zgodę wycofasz jednym przyciskiem, a przed upływem okresu pytamy o przedłużenie; brak odpowiedzi oznacza wygaśnięcie zgody.`,
+          "Cel i podstawa - ustalenie, dochodzenie lub obrona roszczeń związanych z rekrutacją, w tym z tytułu naruszenia zasady równego traktowania: art. 6 ust. 1 lit. f RODO (nasz prawnie uzasadniony interes). W tym celu dane są wyłącznie przechowywane, z dostępem ograniczonym do osób upoważnionych.",
+          "Dobrowolność: podanie danych jest dobrowolne, ale bez danych potrzebnych do bieżącej rekrutacji nie możemy rozpatrzyć zgłoszenia. Zgody są całkowicie dobrowolne; ich brak lub wycofanie nie może być przyczyną niekorzystnego traktowania.",
+          `Okres przechowywania: dane z bieżącej rekrutacji - do jej zakończenia, a następnie przez ${RECRUITMENT_RETENTION_MONTHS} miesięcy w celu obrony przed roszczeniami; dane objęte zgodą na przyszłe rekrutacje - do upływu okresu zgody lub jej wycofania (a jeżeli okres po zakończeniu rekrutacji jeszcze trwa - do jego końca). Przed upływem okresu zgody zapytamy Cię e-mailem, czy chcesz ją przedłużyć; brak odpowiedzi oznacza wygaśnięcie zgody. Jeżeli zawrzemy z Tobą umowę, dane potrzebne do jej wykonania przeniesiemy do dokumentacji pracowniczej albo dokumentacji umowy. Zapis wyrażenia lub wycofania zgody (adres e-mail, treść i wersja zgody, data) przechowujemy jako dowód rozliczalności (art. 7 ust. 1 RODO) przez okres przedawnienia roszczeń liczony od wygaśnięcia lub wycofania zgody. Po upływie tych okresów dane, w tym plik CV, usuwamy lub nieodwracalnie anonimizujemy.`,
+          "Odbiorcy: wyłącznie podmioty przetwarzające dane w naszym imieniu na podstawie umowy powierzenia - dostawcy infrastruktury chmurowej, bazy danych i przechowywania plików, dostawca poczty transakcyjnej oraz, w razie potrzeby, nasi doradcy prawni. Danych osoby, której jedyną relacją z nami jest zgłoszenie rekrutacyjne, nie przekazujemy automatycznie do narzędzi zewnętrznych połączonych z naszym CRM (systemów CRM partnerów, komunikatorów zespołu, webhooków), dostawcom reklam ani analityki i nie wykorzystujemy ich do marketingu.",
+          "Przekazywanie poza EOG: jeżeli dostawca przetwarza dane poza Europejskim Obszarem Gospodarczym, przekazanie opiera się na decyzji Komisji Europejskiej stwierdzającej odpowiedni stopień ochrony (w tym EU-US Data Privacy Framework) albo na standardowych klauzulach umownych.",
+          `Twoje prawa: dostęp do danych i ich kopia, sprostowanie, usunięcie, ograniczenie przetwarzania, przenoszenie danych przetwarzanych na podstawie zgody lub umowy, sprzeciw wobec przetwarzania opartego na prawnie uzasadnionym interesie oraz wycofanie zgody w dowolnym momencie, bez wpływu na zgodność z prawem przetwarzania przed wycofaniem. Zgodę na przyszłe rekrutacje wycofasz linkiem z wiadomości, którą od nas otrzymasz w związku z rekrutacją; każdą zgodę - także na dane wykraczające poza zakres wymagany przepisami - wycofasz, pisząc na ${LEGAL_CONTACT_EMAIL}. Przysługuje Ci skarga do organu nadzorczego: ${SUPERVISORY_AUTHORITY.pl}.`,
+          "Decyzje zautomatyzowane: nie podejmujemy decyzji rekrutacyjnych wyłącznie w sposób zautomatyzowany, w tym w drodze profilowania (art. 22 RODO). Każde zgłoszenie ocenia człowiek.",
+        ],
+      },
+      {
         id: "kontakt",
         icon: "Mail",
         heading: "Kontakt",
@@ -186,6 +226,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Subscription and order data: selected plan, subscription status, transaction identifier, access history - to perform the contract and grant entitlements.",
           "Newsletter data: email address, first name, consents (with the version of the text you saw) and delivery status - to send the content you requested; message opens and clicks - only with separate consent to measurement, confirmed with the button on the page opened from a link in an email sent to your address, to tailor the content and sending frequency and keep statistics (details and withdrawing consent to measurement separately: /komunikacja-i-marketing#pomiar).",
           "Contact and support data: form content and correspondence - to answer and handle your request.",
+          'Data of job and collaboration candidates: name, contact details, LinkedIn profile, CV (file or link), the chosen role and the application text - to run the recruitment and, with separate consent, future recruitment (details in the "Recruitment - information for candidates" section).',
           "Technical and analytics data: IP address, device and browser identifiers, security logs, usage events - for security, abuse prevention and product improvement.",
           'Cookie and ad pixel data (only with consent): cookie identifiers, the addresses you visit, the referring source, actions you take (e.g. a sign-up, registration, purchase with its amount and currency) - for statistics, improving the Service and measuring how our ads perform (details in the "Analytics and ad measurement" section).',
         ],
@@ -240,7 +281,8 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Billing data and accounting documents (including invoices) - until the end of the sixth year after the year in which they were created, i.e. until tax liabilities become time-barred (Polish Accounting Act, Tax Ordinance and VAT Act).",
           "Newsletter data - until consent is withdrawn, then kept on a suppression list solely to honour the opt-out.",
           "Security logs and technical events - up to 12 months.",
-          "Correspondence and support tickets - up to 24 months after the case is closed.",
+          "Correspondence and support tickets (other than job applications) - up to 24 months after the case is closed.",
+          `Candidates' data - until the recruitment ends and for ${RECRUITMENT_RETENTION_MONTHS} months afterwards for the defence of claims; with consent to future recruitment - until that consent expires (${RECRUITMENT_FUTURE_MONTHS} months from when it is given or extended) or is withdrawn.`,
           "Cookies and similar technologies - for the periods listed in the cookie policy (/cookies); the record of your consent choice - up to 12 months.",
           "Cookieless visit measurement - detailed data for 90 days, daily summaries for a year. Data in Google, Microsoft, Meta, LinkedIn and X tools - for the periods set by those providers.",
         ],
@@ -299,6 +341,27 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "X Ads pixel (X Internet Unlimited Company) - with marketing consent: page views to measure how our ads on X perform and to reach people who have visited the Service with ads. The pixel reads the ad click identifier from the address and sets its own cookies (including _twpid, _twclid). Conversion events (e.g. a form sent, a sign-up, a purchase with its amount) are also passed from our server through the X Conversion API - with the same event identifier, page address, IP address, browser name (User-Agent) and X ad click identifier, so X counts them once; we do not pass your contact details to X. X processes this data as an independent controller under its privacy policy (https://x.com/privacy). You can also turn off interest-based ads on X in your X account settings (Privacy and safety -> Ad preferences) or at www.youronlinechoices.eu.",
           "Joint controllership: for the collection and transmission of data through the Meta Pixel and the LinkedIn Insight Tag we are joint controllers with Meta Platforms Ireland Ltd. and LinkedIn Ireland Unlimited Company (Article 26 GDPR). Those companies are responsible for any further processing as independent controllers; you can exercise your rights against them directly or through us.",
           "We do not take decisions about you based solely on automated processing that produce legal effects (Article 22 GDPR). Ad matching takes place on the advertising providers' side.",
+        ],
+      },
+      {
+        id: "rekrutacja",
+        icon: "Users",
+        heading: "Recruitment - information for candidates",
+        paragraphs: [
+          `The controller of the data of people applying for employment or collaboration (including through the /zatrudniamy form) is ${LEGAL_ENTITY_FULL}, registered office in Warsaw, ${LEGAL_ENTITY_ADDRESS}, National Court Register (KRS) ${LEGAL_ENTITY_KRS}, tax ID (NIP) ${LEGAL_ENTITY_NIP}. Contact on all personal data matters: ${LEGAL_CONTACT_EMAIL} (the word "GDPR" in the subject line is enough).`,
+          "We do not base the current recruitment on consent, so sending an application does not require ticking any consent box. The consents in the form are optional and cover only future recruitment and data the law does not require.",
+        ],
+        bullets: [
+          "Purpose and legal basis - the current recruitment: Article 6(1)(b) GDPR (steps taken at your request before entering into a contract) and, for an employment contract, also Article 6(1)(c) GDPR in conjunction with Article 22¹ § 1 of the Polish Labour Code as regards your name, date of birth, contact details, education, professional qualifications and employment history.",
+          "Purpose and legal basis - other data you provide on your own initiative (e.g. a photo, interests): Article 6(1)(a) GDPR in conjunction with Article 22¹ᵃ of the Polish Labour Code, only if you tick the relevant consent box. Not giving this consent does not affect the assessment of your application. Please do not provide data about your health, religion, political opinions or any other special category data.",
+          `Purpose and legal basis - future recruitment: Article 6(1)(a) GDPR, only if you tick the relevant consent box. The consent is valid for ${RECRUITMENT_FUTURE_MONTHS} months from when it is given or extended. For people who applied through the previous form before these rules were introduced (with consent "to the processing of my data for the purposes of recruitment by New European Strategies"), we treat that consent as also covering future recruitment - for ${RECRUITMENT_FUTURE_MONTHS} months from the application, but not less than 45 days from the introduction of these rules; this does not apply to people we hired, candidates who withdrew their application themselves or applications whose CV we have already deleted. We inform them by email with a link to a page where one button withdraws the consent, and before the period ends we ask whether to extend it; no answer means the consent expires.`,
+          "Purpose and legal basis - establishing, exercising or defending claims related to the recruitment, including claims for breach of the principle of equal treatment: Article 6(1)(f) GDPR (our legitimate interest). For this purpose the data is only stored, with access limited to authorised persons.",
+          "Voluntary nature: providing data is voluntary, but without the data needed for the current recruitment we cannot consider your application. The consents are entirely voluntary; not giving or withdrawing them cannot result in any unfavourable treatment.",
+          `Retention: data from the current recruitment - until it ends and then for ${RECRUITMENT_RETENTION_MONTHS} months for the defence of claims; data covered by consent to future recruitment - until the consent period expires or the consent is withdrawn (and, if the period after the recruitment is still running, until it ends). Before the consent period expires we will ask you by email whether you want to extend it; no answer means the consent expires. If we enter into a contract with you, the data needed to perform it will be moved to the employee or contract records. We keep the record of giving or withdrawing consent (email address, text and version of the consent, date) as proof of accountability (Article 7(1) GDPR) for the limitation period for claims, counted from when the consent expires or is withdrawn. After these periods the data, including the CV file, is deleted or irreversibly anonymised.`,
+          "Recipients: only processors acting on our behalf under a data processing agreement - providers of cloud infrastructure, databases and file storage, the transactional email provider and, where needed, our legal advisers. We do not automatically pass the data of a person whose only relationship with us is the job application to external tools connected to our CRM (partner CRM systems, team messaging, webhooks), to advertising or analytics providers, and we do not use it for marketing.",
+          "Transfers outside the EEA: where a provider processes data outside the European Economic Area, the transfer relies on a European Commission adequacy decision (including the EU-US Data Privacy Framework) or on standard contractual clauses.",
+          `Your rights: access to your data and a copy, rectification, erasure, restriction of processing, portability of data processed on the basis of consent or a contract, objection to processing based on legitimate interest, and withdrawal of consent at any time without affecting the lawfulness of processing before the withdrawal. You can withdraw consent to future recruitment using the link in the messages we send you about the recruitment; you can withdraw any consent - including consent to data beyond the scope required by law - by writing to ${LEGAL_CONTACT_EMAIL}. You have the right to lodge a complaint with the supervisory authority: ${SUPERVISORY_AUTHORITY.en}.`,
+          "Automated decisions: we do not make recruitment decisions solely by automated means, including profiling (Article 22 GDPR). A person assesses every application.",
         ],
       },
       {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { aggregateAdPixelRows, conversionRate, decodePlatforms, encodePlatforms } from "../adPixels";
+import {
+  aggregateAdPixelRows,
+  conversionRate,
+  decodePlatforms,
+  encodePlatforms,
+} from "../adPixels";
 
 const now = new Date("2026-11-20T12:00:00Z");
 
@@ -13,10 +18,26 @@ describe("adPixels", () => {
   it("liczy wizyty i konwersje per platforma i dzień", () => {
     const s = aggregateAdPixelRows(
       [
-        { event_name: "ad_pixel_visit", created_at: "2026-11-20T08:00:00Z", meta: { platforms: "meta,google_ads" } },
-        { event_name: "ad_pixel_visit", created_at: "2026-11-19T08:00:00Z", meta: { platforms: "linkedin" } },
-        { event_name: "ad_pixel_conversion", created_at: "2026-11-20T09:00:00Z", meta: { platforms: "meta", conversion: "form_submit" } },
-        { event_name: "ad_pixel_visit", created_at: "2026-11-20T09:00:00Z", meta: { platforms: "" } },
+        {
+          event_name: "ad_pixel_visit",
+          created_at: "2026-11-20T08:00:00Z",
+          meta: { platforms: "meta,google_ads" },
+        },
+        {
+          event_name: "ad_pixel_visit",
+          created_at: "2026-11-19T08:00:00Z",
+          meta: { platforms: "linkedin" },
+        },
+        {
+          event_name: "ad_pixel_conversion",
+          created_at: "2026-11-20T09:00:00Z",
+          meta: { platforms: "meta", conversion: "form_submit" },
+        },
+        {
+          event_name: "ad_pixel_visit",
+          created_at: "2026-11-20T09:00:00Z",
+          meta: { platforms: "" },
+        },
       ],
       7,
       now,

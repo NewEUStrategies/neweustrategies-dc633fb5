@@ -5,7 +5,7 @@ const sent = vi.hoisted(() => ({ calls: [] as Array<[string, Record<string, unkn
 vi.mock("@/lib/ads/consent", () => ({
   hasCategoryConsent: (cat: string) => (cat === "marketing" ? consent.marketing : true),
 }));
-vi.mock("../conversions", () => ({
+vi.mock("../adsConversion", () => ({
   adsConversion: (label: string, params: Record<string, unknown>) => {
     sent.calls.push([label, params]);
   },
@@ -20,7 +20,9 @@ describe("trackAdsPurchase", () => {
   });
 
   it("reports the confirmed amount, currency and transaction to the purchase action", () => {
-    expect(trackAdsPurchase({ transactionId: "purchase_order-1", value: 80, currency: "pln" })).toBe(true);
+    expect(
+      trackAdsPurchase({ transactionId: "purchase_order-1", value: 80, currency: "pln" }),
+    ).toBe(true);
     expect(sent.calls).toEqual([
       [ADS_PURCHASE_LABEL, { value: 80, currency: "PLN", transaction_id: "purchase_order-1" }],
     ]);

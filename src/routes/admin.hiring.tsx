@@ -14,6 +14,7 @@ import { BriefcaseBusiness, Download, Eye, EyeOff, Inbox, Plus, Save, Trash2 } f
 
 import { supabase } from "@/integrations/supabase/client";
 import { ensureI18n as ensureCareersI18n } from "@/lib/i18n-careers";
+import { RECRUITMENT_RETENTION_DEFAULT_DAYS } from "@/lib/careers/recruitmentConsent";
 import { useCurrentTenantId } from "@/lib/tenant";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,9 +144,10 @@ const PL: HiringDict = {
   sectionHint: "Puste pole = tekst domyślny ze słownika.",
   newRole: "Nowa oferta",
   retentionHint:
-    "Pliki CV to dane osobowe kandydatów. Job „career-cv-retention” usuwa je z prywatnego bucketu w dwóch sytuacjach: gdy plik nie ma zgłoszenia (porzucony kreator) i gdy proces jest domknięty dłużej niż poniższy okres. Otwarty proces nie traci CV bez względu na wiek.",
-  retentionDays: "Retencja CV po domknięciu procesu (dni)",
-  retentionDaysHint: "Liczone od zmiany etapu na zatrudniony / odrzucony / wycofane. 1-3650.",
+    "Zgłoszenia i pliki CV to dane osobowe kandydatów. Job „career-cv-retention” usuwa plik bez zgłoszenia (porzucony kreator), a gdy proces jest domknięty dłużej niż poniższy okres i kandydat nie ma ważnej zgody na przyszłe rekrutacje - anonimizuje CAŁE zgłoszenie (plik i link do CV, dane kontaktowe, wiadomość, notatki, kontakt CRM istniejący tylko z powodu rekrutacji). Otwarty proces nie traci danych bez względu na wiek - panel oznacza go do przeglądu po 90 dniach bez zmiany etapu. Kandydat dostaje wiadomości o zamknięciu procesu i o przedłużeniu zgody automatycznie (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).",
+  retentionDays: "Okres przechowywania zgłoszenia po zamknięciu procesu (dni)",
+  retentionDaysHint:
+    "Stały: 365 dni (12 miesięcy) od zmiany etapu na zatrudniony / odrzucony / wycofane, dla całego zgłoszenia. To okres podany kandydatom w klauzuli informacyjnej i wiadomościach - zmiana wymaga nowej wersji klauzuli i migracji bazy, nie edycji w panelu.",
   graceHours: "Okno łaski dla pliku bez zgłoszenia (godziny)",
   graceHoursHint:
     "Plik ląduje w buckecie przy wyborze, przed wysyłką formularza - to okno chroni kandydata, który wypełnia kreator dłużej. 1-720.",
@@ -192,9 +194,10 @@ const EN: HiringDict = {
   sectionHint: "Empty field = default dictionary copy.",
   newRole: "New offer",
   retentionHint:
-    'CV files are candidate personal data. The "career-cv-retention" job removes them from the private bucket in two cases: a file with no application (abandoned form) and a process closed for longer than the window below. An open process never loses its CV, however old.',
-  retentionDays: "CV retention after the process closes (days)",
-  retentionDaysHint: "Counted from the move to hired / rejected / withdrawn. 1-3650.",
+    'Applications and CV files are candidate personal data. The "career-cv-retention" job removes a file with no application (abandoned form) and, when a process has been closed for longer than the window below and the candidate has no valid consent to future recruitment, anonymises the WHOLE application (CV file and link, contact details, message, notes, a CRM contact that exists only because of the application). An open process never loses data, however old - the panel flags it for review after 90 days without a stage change. Candidates automatically receive messages about the process closing and about extending their consent (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md).',
+  retentionDays: "Application retention after the process closes (days)",
+  retentionDaysHint:
+    "Fixed: 365 days (12 months) from the move to hired / rejected / withdrawn, for the whole application. This is the period stated to candidates in the information notice and messages - changing it requires a new notice version and a database migration, not an edit in the panel.",
   graceHours: "Grace window for a file with no application (hours)",
   graceHoursHint:
     "The file lands in the bucket on pick, before the form is submitted - this window protects a candidate who fills the form slowly. 1-720.",
@@ -714,7 +717,6 @@ function AdminHiringPage() {
  */
 function RetentionTab({ L, tenantId }: { L: HiringDict; tenantId: string | null }) {
   const qc = useQueryClient();
-  const [days, setDays] = useState("");
   const [hours, setHours] = useState("");
 
   const settings = useQuery({
@@ -742,20 +744,22 @@ function RetentionTab({ L, tenantId }: { L: HiringDict; tenantId: string | null 
   });
 
   useEffect(() => {
-    setDays(String(settings.data?.cv_retention_days ?? 365));
     setHours(String(settings.data?.orphan_grace_hours ?? 24));
   }, [settings.data]);
+  // Okres przechowywania jest zablokowany w bazie (`CHECK (cv_retention_days
+  // = 365)`, 20261123120000) - panel go pokazuje, ale nie zapisuje.
+  const retentionDays = settings.data?.cv_retention_days ?? RECRUITMENT_RETENTION_DEFAULT_DAYS;
 
   const save = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("tenant_unresolved");
       // UPSERT obsługuje oba przypadki: najemca, który nigdy nie ruszał
       // retencji, nie ma jeszcze wiersza i jedzie na wartościach domyślnych
-      // z CHECK-ów tabeli.
+      // z CHECK-ów tabeli. Okres przechowywania nie jedzie w ładunku - jest
+      // stały (DEFAULT i CHECK 365).
       const { error } = await supabase.from("career_settings").upsert(
         {
           tenant_id: tenantId,
-          cv_retention_days: Number(days),
           orphan_grace_hours: Number(hours),
         },
         { onConflict: "tenant_id" },
@@ -776,13 +780,7 @@ function RetentionTab({ L, tenantId }: { L: HiringDict; tenantId: string | null 
       <section className="space-y-3 rounded-md border border-border bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={L.retentionDays}>
-            <Input
-              type="number"
-              min={1}
-              max={3650}
-              value={days}
-              onChange={(event) => setDays(event.target.value)}
-            />
+            <Input type="number" value={retentionDays} readOnly aria-readonly="true" />
             <p className="mt-1 text-[11px] text-muted-foreground">{L.retentionDaysHint}</p>
           </Field>
           <Field label={L.graceHours}>

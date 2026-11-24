@@ -12,7 +12,7 @@
 // i zdarzenie X Ads (`trackXGoal`),
 // więc każdy kanał reklamowy liczy go w jednym, wspólnym miejscu.
 import { hasCategoryConsent } from "@/lib/ads/consent";
-import { adsConversion } from "./conversions";
+import { adsConversion } from "./adsConversion";
 import { trackLinkedInGoal } from "./linkedinInsightEvents";
 import { trackXGoal } from "./xPixelEvents";
 import { recordAdPixelConversion } from "./adPixelTelemetry";

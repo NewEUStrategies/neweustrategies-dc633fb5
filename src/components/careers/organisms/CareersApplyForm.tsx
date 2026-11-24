@@ -8,6 +8,11 @@
 // możliwy do kroków odwiedzonych, fokus po zmianie kroku ląduje na legendzie
 // (czytnik ekranu słyszy "Krok X z Y: tytuł"). Po wysyłce formularz zastępuje
 // panel potwierdzenia - nie znikający toast.
+//
+// RODO (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md): wysyłka NIE wymaga zgody -
+// kandydat dostaje klauzulę informacyjną (art. 13) z linkiem, a dwie zgody
+// (przyszłe rekrutacje, dane ponad art. 22¹ KP) są nieobowiązkowe i domyślnie
+// niezaznaczone. Treści i wersje zgód: `lib/careers/recruitmentConsent.ts`.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useTranslation } from "react-i18next";
@@ -42,6 +47,14 @@ import {
 // identyfikatora i treści zastępczej, a import `recruitmentLayer` wciągałby
 // parsowanie skrzynki admina do chunku trasy publicznej (kronika bramki).
 import { CAREERS_FORM_ID, fallbackApplicationMessage } from "@/lib/careers/recruitmentShared";
+import {
+  RECRUITMENT_EXTRA_KEY,
+  RECRUITMENT_FUTURE_KEY,
+  RECRUITMENT_NOTICE_VERSION,
+  buildRecruitmentConsents,
+  recruitmentConsentText,
+  recruitmentNoticeHref,
+} from "@/lib/careers/recruitmentConsent";
 import { CareerCvField, EMPTY_CV, type CvValue } from "../molecules/CareerCvField";
 import { CAREER_FORM_STEPS, CareerFormStepper } from "../molecules/CareerFormStepper";
 import { CareerFormSuccess } from "../molecules/CareerFormSuccess";
@@ -101,7 +114,8 @@ export function CareersApplyForm({
 
   const submit = useServerFn(submitContactMessage);
   const [form, setForm] = useState<FormState>(EMPTY);
-  const [consent, setConsent] = useState(false);
+  const [futureConsent, setFutureConsent] = useState(false);
+  const [extraDataConsent, setExtraDataConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
@@ -111,7 +125,8 @@ export function CareersApplyForm({
   const legendRef = useRef<HTMLLegendElement>(null);
   const skipFocusRef = useRef(true);
   const formId = useId();
-  const consentId = `${formId}-consent`;
+  const futureConsentId = `${formId}-future-consent`;
+  const extraConsentId = `${formId}-extra-consent`;
 
   // Preselekcja z kart ról - wybór roli ustawia też jej dział i poziom.
   useEffect(() => {
@@ -169,9 +184,10 @@ export function CareersApplyForm({
       // CV: plik w prywatnym buckecie ALBO link - schemat wymaga jednego z nich.
       cvFileName: form.cv.fileName,
       cvUrl: form.cv.url,
-      consent,
+      futureConsent,
+      extraDataConsent,
     }),
-    [form, consent],
+    [form, futureConsent, extraDataConsent],
   );
 
   const clearError = useCallback((field: CareerFieldName) => {
@@ -289,7 +305,11 @@ export function CareersApplyForm({
           phone: form.phone.trim(),
           subject: `${t("careers.eyebrow")}: ${roleLabel}`,
           message,
-          consent: true,
+          // Ogólna „zgoda na przetwarzanie" nie dotyczy rekrutacji (podstawą
+          // jest art. 6 ust. 1 lit. b/c RODO). Serwer dla formularza
+          // `careers` nie wymaga jej od polityki pól i nie loguje jej jako
+          // zgody - patrz `submitContactMessage`.
+          consent: false,
           lang,
           formName: "careers-application",
           formId: CAREERS_FORM_ID,
@@ -305,19 +325,21 @@ export function CareersApplyForm({
             cv_path: form.cv.path,
             cv_file_name: form.cv.fileName,
             cv_url: form.cv.url.trim(),
+            // Dowód rozliczalności (art. 5 ust. 2 RODO): którą wersję klauzuli
+            // informacyjnej kandydat miał przed sobą w chwili wysyłki.
+            privacy_notice_version: RECRUITMENT_NOTICE_VERSION,
           },
-          consents: [
-            {
-              key: "recruitment",
-              text: t("careers.form.consent"),
-              lang,
-            },
-          ],
+          consents: buildRecruitmentConsents({
+            future: futureConsent,
+            extraData: extraDataConsent,
+            lang,
+          }),
         },
       });
       setSubmittedEmail(email);
       setForm(EMPTY);
-      setConsent(false);
+      setFutureConsent(false);
+      setExtraDataConsent(false);
       setErrors({});
       onRoleChange(null);
       setStep(0);
@@ -495,6 +517,9 @@ export function CareersApplyForm({
                   onChange={(next) => setField("cv", next)}
                   onErrorMessage={(key) => setErrors((prev) => ({ ...prev, cv: key }))}
                 />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("careers.form.cvPrivacyHint")}
+                </p>
               </div>
             ) : null}
 
@@ -571,30 +596,54 @@ export function CareersApplyForm({
                   onBlur={() => blurField("message")}
                 />
                 <CharacterCounter count={form.message.length} limit={MESSAGE_MAX} lang={lang} />
-                <label
-                  htmlFor={consentId}
-                  className="flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+                <fieldset className="space-y-2 border-0 p-0">
+                  <legend className="p-0 text-xs font-medium text-foreground">
+                    {t("careers.form.optionalConsents")}
+                  </legend>
+                  <label
+                    htmlFor={futureConsentId}
+                    className="flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+                  >
+                    <input
+                      id={futureConsentId}
+                      type="checkbox"
+                      className="lov-check mt-0.5"
+                      data-field="futureConsent"
+                      checked={futureConsent}
+                      onChange={(e) => setFutureConsent(e.target.checked)}
+                    />
+                    <span>{recruitmentConsentText(RECRUITMENT_FUTURE_KEY, lang)}</span>
+                  </label>
+                  <label
+                    htmlFor={extraConsentId}
+                    className="flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+                  >
+                    <input
+                      id={extraConsentId}
+                      type="checkbox"
+                      className="lov-check mt-0.5"
+                      data-field="extraDataConsent"
+                      checked={extraDataConsent}
+                      onChange={(e) => setExtraDataConsent(e.target.checked)}
+                    />
+                    <span>{recruitmentConsentText(RECRUITMENT_EXTRA_KEY, lang)}</span>
+                  </label>
+                </fieldset>
+                <p
+                  data-testid="careers-privacy-notice"
+                  className="text-xs leading-relaxed text-muted-foreground"
                 >
-                  <input
-                    id={consentId}
-                    type="checkbox"
-                    className="lov-check mt-0.5"
-                    data-field="consent"
-                    aria-invalid={errors.consent ? true : undefined}
-                    aria-describedby={errors.consent ? `${consentId}-err` : undefined}
-                    checked={consent}
-                    onChange={(e) => {
-                      setConsent(e.target.checked);
-                      clearError("consent");
-                    }}
-                  />
-                  <span>{t("careers.form.consent")}</span>
-                </label>
-                {errors.consent ? (
-                  <p id={`${consentId}-err`} role="alert" className="pl-6 text-xs text-destructive">
-                    {msg(errors.consent)}
-                  </p>
-                ) : null}
+                  {t("careers.form.noticeLead")}{" "}
+                  <a
+                    href={recruitmentNoticeHref(lang)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-foreground underline underline-offset-2"
+                  >
+                    {t("careers.form.noticeLink")}
+                  </a>
+                  {t("careers.form.noticeTail")}
+                </p>
               </div>
             ) : null}
           </fieldset>

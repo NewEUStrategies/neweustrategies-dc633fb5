@@ -272,10 +272,22 @@ async function runJobs(job: SchedulerJob): Promise<{ result: JobOutcome; errors:
     // Dane osobowe kandydatów: plik CV ląduje w buckecie przy WYBORZE, przed
     // wysyłką formularza, więc bez tego kroku porzucony kreator zostawiał CV na
     // zawsze. Krok jest tani (skan + jedna partia), więc jedzie w "all".
+    //
+    // RODO rekrutacji (docs/RODO_REKRUTACJA_KANDYDACI_2026-11.md): retencja
+    // CAŁYCH zgłoszeń przed drenem plików (anonimizacja kolejkuje CV, które
+    // dren usuwa w tym samym przebiegu), wiadomości E1-E3/EL na końcu. Każda
+    // część to osobny krok: awaria jednej nie zatrzymuje pozostałych, a każda
+    // trafia do `errors` - przebieg z niedziałającym usuwaniem danych albo
+    // pocztą do kandydatów NIE może raportować `ok`.
+    const notices = () => import("@/lib/careers/consentNotices.server");
+    await step("careerApplicationRetention", async () =>
+      (await notices()).runCareerApplicationRetention(),
+    );
     await step("careerCvRetention", async () => {
       const { runCareerCvRetention } = await import("@/lib/server/careerCvRetention.server");
       return runCareerCvRetention();
     });
+    await step("careerConsentNotices", async () => (await notices()).runCareerConsentNotices());
   }
   if (job === "all") {
     await step("reputationBadges", async () => {

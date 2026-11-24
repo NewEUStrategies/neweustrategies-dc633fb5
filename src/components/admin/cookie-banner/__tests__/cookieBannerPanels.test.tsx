@@ -169,7 +169,6 @@ describe("CookieBannerBrandingSection", () => {
     // Ani jednego polskiego napisu panelu.
     expect(document.body.textContent).not.toMatch(/Odnośniki|Dodaj|Usuń|Logo banera|Rozmiar/);
   });
-
 });
 
 describe("DetectedElementsPanel - skaner przeglądarki", () => {

@@ -80,10 +80,11 @@
 //  13. ZNALEZISKO niżej: link do CV dłuższy niż 500 znaków blokuje wysyłkę
 //      BEZ ANI JEDNEGO widocznego komunikatu;
 //  14. brak naruszeń axe w kroku 3 Z WIDOCZNYMI BŁĘDAMI (siostrzany plik mierzy
-//      axe wyłącznie na czystym kroku 1, a to baner `role="alert"`, opisany
-//      `aria-describedby` checkbox i komunikat pod nim są tym, co czytnik
-//      ekranu dostaje w najgorszym momencie) - z dowodem, że mierzony jest
-//      właśnie stan błędu: dwa `role="alert"` w kolejności czytania.
+//      axe wyłącznie na czystym kroku 1, a to baner `role="alert"`, opisane
+//      `aria-describedby` pole wiadomości z komunikatem, dwa nieobowiązkowe
+//      pola zgód i link do klauzuli są tym, co czytnik ekranu dostaje
+//      w najgorszym momencie) - z dowodem, że mierzony jest właśnie stan
+//      błędu: dwa `role="alert"` w kolejności czytania.
 //
 // CO JEST ATRAPOWANE I DLACZEGO (granica atrapy = moduł z własnym dowodem):
 //   * `@tanstack/react-start` + `@/lib/contact.functions` - funkcja serwerowa
@@ -334,6 +335,11 @@ function komunikat(key: string): string {
   return zeSlownika(`careers.form.errors.${key}`, { min: MESSAGE_MIN, max: MESSAGE_MAX });
 }
 
+/** Nieobowiązkowa zgoda na przyszłe rekrutacje - etykieta to treść kanoniczna wersji. */
+function zgodaNaPrzyszleRekrutacje(): HTMLElement {
+  return screen.getByRole("checkbox", { name: /przyszłych rekrutacji/ });
+}
+
 /** Baner i toast „Popraw N pól" - liczba jest częścią komunikatu. */
 function podsumowanie(count: number): string {
   return zeSlownika("careers.form.errors.summary", { count });
@@ -543,17 +549,21 @@ describe("CareersApplyForm: walidacja przy rozmyciu pola", () => {
     expect(screen.getByText(komunikat("linkedinInvalid"))).toBeInTheDocument();
   });
 
-  it('rozmycie „Dlaczego Ty" nie wystawia błędu zgody, choć zgoda należy do tego samego kroku', () => {
+  it('rozmycie „Dlaczego Ty" milczy przy pustym polu, a nieobowiązkowe zgody nigdy nie są błędem', () => {
     renderForm();
     przejdzDoKroku3();
 
-    // `validateStep(2, ...)` raportuje razem wiadomość i zgodę - `blurField`
-    // ma prawo zapisać wyłącznie pole, które kandydat opuścił.
+    // Zgody nie należą do walidacji (art. 7 ust. 4 RODO) - krok 3 ma jedną
+    // regułę: limit długości wiadomości.
     rozmyj(POLE.message());
 
-    expect(screen.queryByText(komunikat("consentRequired"))).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("checkbox")).not.toHaveAttribute("aria-invalid");
+    const zgody = screen.getAllByRole("checkbox");
+    expect(zgody).toHaveLength(2);
+    for (const zgoda of zgody) {
+      expect(zgoda).not.toBeChecked();
+      expect(zgoda).not.toHaveAttribute("aria-invalid");
+    }
 
     // Sama wiadomość ma jedną regułę - limit długości - i ta wychodzi przy
     // rozmyciu z komunikatem, w którym stoi limit ze schematu.
@@ -562,7 +572,6 @@ describe("CareersApplyForm: walidacja przy rozmyciu pola", () => {
 
     expect(screen.getByText(komunikat("messageLong"))).toBeInTheDocument();
     expect(screen.getByText(komunikat("messageLong")).textContent).toContain(String(MESSAGE_MAX));
-    expect(screen.queryByText(komunikat("consentRequired"))).toBeNull();
   });
 });
 
@@ -622,7 +631,6 @@ describe("CareersApplyForm: załącznik CV", () => {
     dalej();
     wypelnijDopasowanie();
     dalej();
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(przyciskWyslij());
 
     await waitFor(() => expect(h.submit).toHaveBeenCalledTimes(1));
@@ -640,7 +648,9 @@ describe("CareersApplyForm: wysyłka, która się nie udała", () => {
     const odrzucWysylke = zawieszonaWysylka();
     const { onRoleChange } = renderForm();
     przejdzDoKroku3();
-    fireEvent.click(screen.getByRole("checkbox"));
+    // Zgoda nieobowiązkowa zaznaczona PRZED nieudaną wysyłką - jej stan
+    // musi przetrwać odmowę serwera tak samo jak dane pól.
+    fireEvent.click(zgodaNaPrzyszleRekrutacje());
 
     fireEvent.click(przyciskWyslij());
 
@@ -659,7 +669,7 @@ describe("CareersApplyForm: wysyłka, która się nie udała", () => {
     // Kluczowe: ŻADNEGO panelu „Zgłoszenie dotarło" - to byłoby kłamstwo.
     expect(screen.queryByText(zeSlownika("careers.form.success.title"))).toBeNull();
     // Zgoda zostaje zaznaczona - kandydat nie zaczyna zgłoszenia od nowa.
-    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(zgodaNaPrzyszleRekrutacje()).toBeChecked();
     // Rola wybrana w kroku 2 zostaje podświetlona na trasie: `onRoleChange(null)`
     // (zerowanie wyboru) należy WYŁĄCZNIE do udanej wysyłki.
     expect(onRoleChange.mock.calls).toEqual([["analyst_economy"]]);
@@ -675,7 +685,6 @@ describe("CareersApplyForm: wysyłka, która się nie udała", () => {
     h.submit.mockRejectedValueOnce(new Error("test: funkcja serwerowa odmówiła"));
     const { onRoleChange } = renderForm();
     przejdzDoKroku3();
-    fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(przyciskWyslij());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -715,7 +724,6 @@ describe("CareersApplyForm: wysyłka, która się nie udała", () => {
   it("oferta zniknięta z katalogu w trakcie wypełniania nie blokuje wysyłki - etykietą roli zostaje jej identyfikator", async () => {
     const { rerender, onRoleChange } = renderForm();
     przejdzDoKroku3();
-    fireEvent.click(screen.getByRole("checkbox"));
 
     // Redakcja zdjęła publikację roli; zapytanie ofert ma `staleTime` 60 s,
     // więc odświeżenie w trakcie wypełniania formularza jest normalne.
@@ -756,7 +764,6 @@ describe("CareersApplyForm: wyjścia awaryjne walidacji", () => {
     expect(screen.getByText(zeSlownika("careers.form.fitOptional"))).toBeInTheDocument();
     wypelnijDopasowanie();
     dalej();
-    fireEvent.click(screen.getByRole("checkbox"));
 
     fireEvent.click(przyciskWyslij());
 
@@ -817,24 +824,30 @@ describe("CareersApplyForm: wyjścia awaryjne walidacji", () => {
 });
 
 describe("CareersApplyForm: dostępność stanu błędu", () => {
-  it("nie ma naruszeń axe w kroku 3 z widocznym banerem i błędem zgody", async () => {
+  it("nie ma naruszeń axe w kroku 3 z widocznym banerem, błędem wiadomości, zgodami i klauzulą", async () => {
     const { container } = renderForm();
     przejdzDoKroku3();
 
+    // `maxLength` pola zatrzymuje pisanie, ale nie wklejenie przez skrypt ani
+    // starą przeglądarkę - schemat jest jedyną bramką długości.
+    wpisz(POLE.message(), "x".repeat(MESSAGE_MAX + 1));
     fireEvent.click(przyciskWyslij());
 
     // Najpierw DOWÓD, że mierzymy stan błędu, a nie czysty krok 3: dwa
     // `role="alert"` w kolejności czytania (baner sumujący, potem komunikat
-    // pod checkboxem) i opis podpięty pod `aria-describedby` zgody.
+    // pod polem) i opis podpięty pod `aria-describedby` wiadomości.
     expect(screen.getAllByRole("alert").map((node) => node.textContent)).toEqual([
       podsumowanie(1),
-      komunikat("consentRequired"),
+      komunikat("messageLong"),
     ]);
-    const zgoda = screen.getByRole("checkbox");
-    expect(zgoda).toHaveAttribute("aria-invalid", "true");
-    const opisId = zgoda.getAttribute("aria-describedby");
+    const pole = screen.getByLabelText(POLE.message());
+    expect(pole).toHaveAttribute("aria-invalid", "true");
+    const opisId = pole.getAttribute("aria-describedby");
     expect(opisId).toBeTruthy();
-    expect(document.getElementById(opisId ?? "")).toHaveTextContent(komunikat("consentRequired"));
+    expect(document.getElementById(opisId ?? "")).toHaveTextContent(komunikat("messageLong"));
+    // Klauzula informacyjna i dwie nieobowiązkowe zgody są w mierzonym drzewie.
+    expect(screen.getByTestId("careers-privacy-notice")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
 
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);

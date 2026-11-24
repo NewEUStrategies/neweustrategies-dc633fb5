@@ -14,13 +14,19 @@ const consentCookie = (record: object) =>
 describe("hasMarketingConsentCookie", () => {
   it("accepts a recorded marketing consent", () => {
     expect(
-      hasMarketingConsentCookie(consentCookie({ version: 2, categories: { marketing: true } }), false),
+      hasMarketingConsentCookie(
+        consentCookie({ version: 2, categories: { marketing: true } }),
+        false,
+      ),
     ).toBe(true);
   });
 
   it("rejects a decision without marketing consent", () => {
     expect(
-      hasMarketingConsentCookie(consentCookie({ version: 2, categories: { marketing: false } }), false),
+      hasMarketingConsentCookie(
+        consentCookie({ version: 2, categories: { marketing: false } }),
+        false,
+      ),
     ).toBe(false);
     expect(hasMarketingConsentCookie(null, false)).toBe(false);
     expect(hasMarketingConsentCookie("nes_cookie_consent=%E0%A4%A", false)).toBe(false);
@@ -28,7 +34,11 @@ describe("hasMarketingConsentCookie", () => {
 
   it("lets Global Privacy Control win unless consent was given at the GPC notice", () => {
     const plain = consentCookie({ version: 2, categories: { marketing: true } });
-    const overridden = consentCookie({ version: 2, categories: { marketing: true }, gpcOverrideAt: 1 });
+    const overridden = consentCookie({
+      version: 2,
+      categories: { marketing: true },
+      gpcOverrideAt: 1,
+    });
     expect(hasMarketingConsentCookie(plain, true)).toBe(false);
     expect(hasMarketingConsentCookie(overridden, true)).toBe(true);
   });
@@ -36,12 +46,18 @@ describe("hasMarketingConsentCookie", () => {
 
 describe("readMetaBrowserIds", () => {
   it("reads the pixel's _fbp and _fbc cookies unhashed", () => {
-    const ids = readMetaBrowserIds("_fbp=fb.1.1700000000000.123456789; _fbc=fb.1.1700000000000.AbC_1", null, 0);
+    const ids = readMetaBrowserIds(
+      "_fbp=fb.1.1700000000000.123456789; _fbc=fb.1.1700000000000.AbC_1",
+      null,
+      0,
+    );
     expect(ids).toEqual({ fbp: "fb.1.1700000000000.123456789", fbc: "fb.1.1700000000000.AbC_1" });
   });
 
   it("builds _fbc from fbclid when the cookie does not exist yet", () => {
-    expect(readMetaBrowserIds("", "IwAR123", 1700000000000)).toEqual({ fbc: "fb.1.1700000000000.IwAR123" });
+    expect(readMetaBrowserIds("", "IwAR123", 1700000000000)).toEqual({
+      fbc: "fb.1.1700000000000.IwAR123",
+    });
   });
 });
 
@@ -87,7 +103,11 @@ describe("buildMetaCapiPayload", () => {
       event_time: 1_800_000_000,
       action_source: "website",
       event_source_url: "https://neweuropeanstrategies.com/",
-      user_data: { client_user_agent: "UA", client_ip_address: "203.0.113.5", fbp: "fb.1.1700000000000.123" },
+      user_data: {
+        client_user_agent: "UA",
+        client_ip_address: "203.0.113.5",
+        fbp: "fb.1.1700000000000.123",
+      },
     });
   });
 });
@@ -102,8 +122,14 @@ describe("MetaCapiBatchSchema", () => {
 
   it("rejects unknown events, extra fields and oversized batches", () => {
     expect(MetaCapiBatchSchema.safeParse({ events: [event] }).success).toBe(true);
-    expect(MetaCapiBatchSchema.safeParse({ events: [{ ...event, event_name: "Custom" }] }).success).toBe(false);
-    expect(MetaCapiBatchSchema.safeParse({ events: [{ ...event, em: "a@b.pl" }] }).success).toBe(false);
-    expect(MetaCapiBatchSchema.safeParse({ events: Array.from({ length: 11 }, () => event) }).success).toBe(false);
+    expect(
+      MetaCapiBatchSchema.safeParse({ events: [{ ...event, event_name: "Custom" }] }).success,
+    ).toBe(false);
+    expect(MetaCapiBatchSchema.safeParse({ events: [{ ...event, em: "a@b.pl" }] }).success).toBe(
+      false,
+    );
+    expect(
+      MetaCapiBatchSchema.safeParse({ events: Array.from({ length: 11 }, () => event) }).success,
+    ).toBe(false);
   });
 });

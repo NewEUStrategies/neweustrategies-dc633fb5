@@ -35,6 +35,11 @@ import {
   isCareerCvPath,
   normalizeCvUrl,
   parseRecruitmentPipeline,
+  futureConsentStatus,
+  hasRecruitmentConsent,
+  isInCandidatePool,
+  needsReview,
+  CAREER_OPEN_REVIEW_DAYS_DEFAULT,
   seniorityLabel,
   stageLabel,
   startLabel,
@@ -43,6 +48,8 @@ import {
   type RecruitmentMessageRow,
   type RecruitmentPipeline,
 } from "@/lib/careers/recruitmentLayer";
+import { RECRUITMENT_EXTRA_KEY } from "@/lib/careers/recruitmentConsent";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
 export const Route = createFileRoute("/admin/careers")({
   head: () =>
@@ -98,6 +105,22 @@ interface CareersDict {
   stageFilterAll: string;
   stageFilterOpen: string;
   stageFilterClosed: string;
+  stageFilterPool: string;
+  consentNone: string;
+  consentActive: string;
+  consentLegacy: string;
+  consentExpired: string;
+  consentWithdrawn: string;
+  dataPurged: string;
+  needsReview: string;
+  needsReviewHint: string;
+  poolUntil: string;
+  extraDataYes: string;
+  extraDataNo: string;
+  extraDataWithdrawn: string;
+  extraDataWithdrawBtn: string;
+  extraDataWithdrawConfirm: string;
+  extraDataWithdrawSaved: string;
 }
 
 const PL: CareersDict = {
@@ -144,7 +167,26 @@ const PL: CareersDict = {
   stageFilterAll: "Wszystkie etapy",
   stageFilterOpen: "W toku",
   stageFilterClosed: "Domknięte",
+  stageFilterPool: "Baza kandydatów (ważna zgoda)",
   none: "-",
+  consentNone: "Bez zgody na przyszłe rekrutacje",
+  consentActive: "Baza kandydatów do {date}",
+  consentLegacy: "uznana z dawnego formularza",
+  consentExpired: "Zgoda na przyszłe rekrutacje wygasła {date}",
+  consentWithdrawn: "Zgoda wycofana {date}",
+  dataPurged: "Dane usunięte (retencja) · {date}",
+  needsReview: "Do przeglądu",
+  needsReviewHint:
+    "Etap bez zmiany dłużej niż okres przeglądu - zaktualizuj etap albo zamknij proces. Otwarty proces nie traci danych automatycznie.",
+  poolUntil: "Baza do {date}",
+  extraDataYes: "Zgoda na dane ponad art. 22¹ KP",
+  extraDataNo: "Bez zgody na dane ponad art. 22¹ KP - zdjęcie i dane dodatkowe z CV pomiń w ocenie",
+  extraDataWithdrawn:
+    "Zgoda na dane ponad art. 22¹ KP wycofana {date} - zdjęcie i dane dodatkowe z CV pomiń w ocenie; poproś kandydata o CV bez nich",
+  extraDataWithdrawBtn: "Zapisz wycofanie zgody na dane dodatkowe",
+  extraDataWithdrawConfirm:
+    "Kandydat wycofał zgodę na dane ponad art. 22¹ KP (np. zdjęcie)? Wycofanie trafi do rejestru zgód i nie da się go cofnąć w panelu.",
+  extraDataWithdrawSaved: "Wycofanie zgody zapisane w rejestrze zgód.",
 };
 
 const EN: CareersDict = {
@@ -192,7 +234,27 @@ const EN: CareersDict = {
   stageFilterAll: "All stages",
   stageFilterOpen: "In progress",
   stageFilterClosed: "Closed",
+  stageFilterPool: "Candidate pool (valid consent)",
   none: "-",
+  consentNone: "No consent to future recruitment",
+  consentActive: "Candidate pool until {date}",
+  consentLegacy: "recognised from the previous form",
+  consentExpired: "Consent to future recruitment expired {date}",
+  consentWithdrawn: "Consent withdrawn {date}",
+  dataPurged: "Data deleted (retention) · {date}",
+  needsReview: "Needs review",
+  needsReviewHint:
+    "Stage unchanged for longer than the review period - update the stage or close the process. An open process never loses data automatically.",
+  poolUntil: "Pool until {date}",
+  extraDataYes: "Consent to data beyond Art. 22¹ of the Labour Code",
+  extraDataNo:
+    "No consent to data beyond Art. 22¹ of the Labour Code - leave the photo and extra CV data out of the assessment",
+  extraDataWithdrawn:
+    "Consent to data beyond Art. 22¹ of the Labour Code withdrawn {date} - leave the photo and extra CV data out of the assessment; ask the candidate for a CV without them",
+  extraDataWithdrawBtn: "Record withdrawal of consent to extra data",
+  extraDataWithdrawConfirm:
+    "Has the candidate withdrawn consent to data beyond Art. 22¹ of the Labour Code (e.g. a photo)? The withdrawal goes to the consent register and cannot be undone in the panel.",
+  extraDataWithdrawSaved: "Withdrawal of consent recorded in the consent register.",
 };
 
 interface CareerApplication {
@@ -209,6 +271,23 @@ interface CareerApplication {
   custom: Record<string, string>;
   /** Warstwa procesu z `career_applications` (trigger zakłada ją przy wpływie). */
   pipeline: RecruitmentPipeline | null;
+  /** Zgoda na dane ponad art. 22¹ KP (art. 22¹ᵃ KP) z formularza. */
+  extraDataConsent: boolean;
+}
+
+/** Wąski kształt zapytania awaryjnej skrzynki (bez parsera typów supabase-js). */
+interface LegacyInboxQuery extends PromiseLike<{
+  data: readonly unknown[] | null;
+  error: { code?: string; message: string } | null;
+}> {
+  eq(column: string, value: string): LegacyInboxQuery;
+  order(column: string, options: { ascending: boolean }): LegacyInboxQuery;
+  limit(count: number): LegacyInboxQuery;
+  is(column: string, value: null): LegacyInboxQuery;
+  not(column: string, operator: string, value: null): LegacyInboxQuery;
+}
+interface LegacyInboxClient {
+  from(table: "contact_messages"): { select(columns: string): LegacyInboxQuery };
 }
 
 /** Wpis z dziennika decyzji (`career_application_events`). */
@@ -221,6 +300,46 @@ interface StageEvent {
 }
 
 /**
+ * Status zgody na przyszłe rekrutacje (RODO, 20261123120000): personel widzi,
+ * czy kandydat jest w bazie kandydatów i do kiedy - wykorzystanie CV przy
+ * kolejnym naborze wymaga ważnej zgody (D.4 § 8 procedury).
+ */
+function FutureConsentBadge({
+  pipeline,
+  labels,
+}: {
+  pipeline: RecruitmentPipeline;
+  labels: Pick<
+    CareersDict,
+    "consentNone" | "consentActive" | "consentLegacy" | "consentExpired" | "consentWithdrawn"
+  >;
+}) {
+  const status = futureConsentStatus(pipeline);
+  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "");
+  if (status === "active") {
+    const legacy =
+      pipeline.futureConsentBasis === "legacy_form" ? ` (${labels.consentLegacy})` : "";
+    return (
+      <Badge className="text-[10px]">
+        {labels.consentActive.replace("{date}", date(pipeline.futureConsentUntil))}
+        {legacy}
+      </Badge>
+    );
+  }
+  const text =
+    status === "withdrawn"
+      ? labels.consentWithdrawn.replace("{date}", date(pipeline.futureConsentWithdrawnAt))
+      : status === "expired"
+        ? labels.consentExpired.replace("{date}", date(pipeline.futureConsentUntil))
+        : labels.consentNone;
+  return (
+    <Badge variant="outline" className="text-[10px]">
+      {text}
+    </Badge>
+  );
+}
+
+/**
  * CV kandydata: plik z prywatnego bucketu `career-cv` (podpisany link ważny
  * 5 minut) albo zewnętrzny link podany w formularzu.
  */
@@ -229,7 +348,7 @@ function CvAccess({
   labels,
 }: {
   custom: Record<string, string>;
-  labels: Pick<CareersDict, "cv" | "cvOpen" | "cvMissing" | "cvError" | "cvPurged">;
+  labels: Pick<CareersDict, "cv" | "cvOpen" | "cvMissing" | "cvError" | "cvPurged" | "dataPurged">;
 }) {
   const [busy, setBusy] = useState(false);
   // Ścieżka pliku jest sanityzowana już przy zapisie, ale zgłoszenia sprzed tej
@@ -245,9 +364,16 @@ function CvAccess({
     // rozróżnienia operator widziałby "Brak CV" i szukałby błędu w formularzu,
     // a plik został skasowany zgodnie z polityką.
     const purged = (custom.cv_purged_at ?? "").trim();
+    // Anonimizacja CAŁEGO zgłoszenia (20261123120000) zostawia `data_purged_at`.
+    const dataPurged = (custom.data_purged_at ?? "").trim();
     return (
       <span className="text-xs text-muted-foreground">
-        {labels.cv}: {purged ? `${labels.cvPurged} · ${purged}` : labels.cvMissing}
+        {labels.cv}:{" "}
+        {dataPurged
+          ? labels.dataPurged.replace("{date}", dataPurged)
+          : purged
+            ? `${labels.cvPurged} · ${purged}`
+            : labels.cvMissing}
       </span>
     );
   }
@@ -291,7 +417,23 @@ function AdminCareersPage() {
   const L = adminLang === "en" ? EN : PL;
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"open" | "all" | "archived">("open");
-  const [stageFilter, setStageFilter] = useState<"all" | "open" | "closed" | CareerStage>("all");
+  const [stageFilter, setStageFilter] = useState<"all" | "open" | "closed" | "pool" | CareerStage>(
+    "all",
+  );
+  // Okres przeglądu otwartego procesu (`career_settings.open_review_days`,
+  // 20261123120000); wartość domyślna przy braku wiersza albo przed migracją.
+  const { data: reviewDays = CAREER_OPEN_REVIEW_DAYS_DEFAULT } = useQuery({
+    queryKey: ["admin-career-review-days"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("career_settings")
+        .select("open_review_days")
+        .limit(1)
+        .maybeSingle();
+      const value = error ? null : data?.open_review_days;
+      return typeof value === "number" && value > 0 ? value : CAREER_OPEN_REVIEW_DAYS_DEFAULT;
+    },
+  });
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -305,26 +447,58 @@ function AdminCareersPage() {
     queryFn: async () => {
       // Join na `career_applications` daje etap procesu w jednym zapytaniu -
       // wiersz zaklada trigger przy wplywie zgloszenia, wiec relacja jest 1:1.
-      let qb = supabase
+      // Lista kolumn MUSI byc jednym literalem - supabase-js parsuje ja na
+      // poziomie typow, a konkatenacja daje `string` i cofa wynik do
+      // GenericStringError (embed przestaje sie typowac).
+      const current = supabase
         .from("contact_messages")
-        // Lista kolumn MUSI byc jednym literalem - supabase-js parsuje ja na
-        // poziomie typow, a konkatenacja daje `string` i cofa wynik do
-        // GenericStringError (embed przestaje sie typowac).
         .select(
-          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id)",
+          "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,consents,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id,closed_at,future_consent_until,future_consent_withdrawn_at,future_consent_basis,data_purged_at,extra_data_withdrawn_at)",
         )
         .eq("form_id", CAREERS_FORM_ID)
         .order("created_at", { ascending: false })
         .limit(500);
-      if (filter === "open") qb = qb.is("archived_at", null);
-      else if (filter === "archived") qb = qb.not("archived_at", "is", null);
-      const { data, error } = await qb;
+      const primary = await (filter === "open"
+        ? current.is("archived_at", null)
+        : filter === "archived"
+          ? current.not("archived_at", "is", null)
+          : current);
+      let data: readonly unknown[] | null = primary.data;
+      let error: { code?: string; message: string } | null = primary.error;
+      // Front przed migracją 20261123120000 (podgląd z `main` na produkcyjnej
+      // bazie): kolumn zgody jeszcze nie ma - skrzynka działa dalej na
+      // kolumnach procesu, a odznaki zgody pokazują brak danych. Zapytanie
+      // awaryjne celowo bez parsera typów supabase-js (wiersze i tak idą przez
+      // `parseRecruitmentPipeline`) - drugi typowany literał kosztowałby
+      // typecheck więcej niż cała ścieżka jest warta.
+      if (error && (error.code === "42703" || error.code === "PGRST200")) {
+        const legacy = (supabase as unknown as LegacyInboxClient)
+          .from("contact_messages")
+          .select(
+            "id,name,email,phone,subject,message,lang,created_at,read_at,archived_at,custom,consents,career_applications(id,stage,stage_changed_at,stage_note,rating,rejection_reason,next_step_at,owner_id)",
+          )
+          .eq("form_id", CAREERS_FORM_ID)
+          .order("created_at", { ascending: false })
+          .limit(500);
+        const fallback = await (filter === "open"
+          ? legacy.is("archived_at", null)
+          : filter === "archived"
+            ? legacy.not("archived_at", "is", null)
+            : legacy);
+        data = fallback.data;
+        error = fallback.error;
+      }
       if (error) throw error;
       return (data ?? []).map((row) => {
-        const raw = row as { custom: unknown; career_applications?: unknown };
+        const raw = row as {
+          custom: unknown;
+          consents?: unknown;
+          career_applications?: unknown;
+        } & Omit<CareerApplication, "custom" | "pipeline" | "extraDataConsent">;
         return {
-          ...row,
+          ...raw,
           custom: asCustomRecord(raw.custom),
+          extraDataConsent: hasRecruitmentConsent(raw.consents, RECRUITMENT_EXTRA_KEY),
           pipeline: parseRecruitmentPipeline(
             raw.career_applications as RecruitmentMessageRow["career_applications"],
           ),
@@ -340,6 +514,8 @@ function AdminCareersPage() {
       if (stageFilter === "all") return true;
       if (stageFilter === "open") return !r.pipeline || !r.pipeline.closed;
       if (stageFilter === "closed") return Boolean(r.pipeline?.closed);
+      // Ponowne użycie CV w nowym naborze wymaga ważnej zgody (D.4 § 8).
+      if (stageFilter === "pool") return r.pipeline !== null && isInCandidatePool(r.pipeline);
       return stage === stageFilter;
     });
     if (!needle) return byStage;
@@ -461,6 +637,33 @@ function AdminCareersPage() {
   });
 
   /**
+   * Wycofanie zgody na dane ponad art. 22¹ KP zgłoszone przez kandydata
+   * (e-mailem - ta zgoda nie ma linku w wiadomościach). RPC
+   * `career_extra_data_consent_withdraw` (20261123120050): admin albo redaktor
+   * najemcy z sesji, chwila na wierszu procesu i wpis `given = false`
+   * w rejestrze zgód. Kolumna jest poza GRANT UPDATE personelu.
+   */
+  const withdrawExtraData = useMutation({
+    mutationFn: async (applicationId: string) => {
+      // RPC spoza wygenerowanych typów - nazwa literałem (bramka kontraktu TS <-> SQL).
+      const { data, error } = await (supabase as unknown as RpcCallable).rpc(
+        "career_extra_data_consent_withdraw",
+        { p_application: applicationId },
+      );
+      if (error) throw new Error(error.message);
+      const result = (data as { result?: unknown } | null)?.result;
+      if (result !== "withdrawn" && result !== "already") {
+        throw new Error(typeof result === "string" ? result : "update_failed");
+      }
+    },
+    onSuccess: () => {
+      toast.success(L.extraDataWithdrawSaved);
+      qc.invalidateQueries({ queryKey: ["admin-career-applications"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  /**
    * Usuniecie zgloszenia. Kaskada zabiera wiersz procesu i dziennik, a trigger
    * `career_cv_enqueue_on_message_delete` kolejkuje plik CV do usuniecia z
    * magazynu - inaczej kasowanie zgloszenia zostawialoby osierocone dane osobowe.
@@ -535,13 +738,14 @@ function AdminCareersPage() {
               aria-label={L.stage}
               value={stageFilter}
               onChange={(e) =>
-                setStageFilter(e.target.value as "all" | "open" | "closed" | CareerStage)
+                setStageFilter(e.target.value as "all" | "open" | "closed" | "pool" | CareerStage)
               }
               className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
             >
               <option value="all">{L.stageFilterAll}</option>
               <option value="open">{L.stageFilterOpen}</option>
               <option value="closed">{L.stageFilterClosed}</option>
+              <option value="pool">{L.stageFilterPool}</option>
               {CAREER_STAGES.map((st) => (
                 <option key={st} value={st}>
                   {stageLabel(st, adminLang)}
@@ -580,6 +784,26 @@ function AdminCareersPage() {
                       }`}
                     >
                       {stageLabel(m.pipeline.stage, adminLang)}
+                    </span>
+                  )}
+                  {m.pipeline && needsReview(m.pipeline, new Date(), reviewDays) && (
+                    <span
+                      className="ml-1 mt-1 inline-flex h-4 items-center rounded border border-destructive/40 px-1.5 text-[10px] font-medium text-destructive"
+                      title={L.needsReviewHint}
+                    >
+                      {L.needsReview}
+                    </span>
+                  )}
+                  {m.pipeline && isInCandidatePool(m.pipeline) && (
+                    <span
+                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
+                    >
+                      {L.poolUntil.replace(
+                        "{date}",
+                        m.pipeline.futureConsentUntil
+                          ? new Date(m.pipeline.futureConsentUntil).toLocaleDateString()
+                          : "",
+                      )}
                     </span>
                   )}
                 </button>
@@ -623,6 +847,42 @@ function AdminCareersPage() {
                     {current.archived_at && (
                       <Badge variant="outline" className="text-[10px]">
                         {L.archived}
+                      </Badge>
+                    )}
+                    {current.pipeline && (
+                      <FutureConsentBadge pipeline={current.pipeline} labels={L} />
+                    )}
+                    <Badge variant="outline" className="text-[10px]">
+                      {!current.extraDataConsent
+                        ? L.extraDataNo
+                        : current.pipeline?.extraDataWithdrawnAt
+                          ? L.extraDataWithdrawn.replace(
+                              "{date}",
+                              new Date(current.pipeline.extraDataWithdrawnAt).toLocaleDateString(),
+                            )
+                          : L.extraDataYes}
+                    </Badge>
+                    {current.extraDataConsent &&
+                      current.pipeline &&
+                      !current.pipeline.extraDataWithdrawnAt &&
+                      !current.pipeline.dataPurgedAt && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={withdrawExtraData.isPending}
+                          onClick={() => {
+                            if (!current.pipeline) return;
+                            if (!window.confirm(L.extraDataWithdrawConfirm)) return;
+                            withdrawExtraData.mutate(current.pipeline.id);
+                          }}
+                        >
+                          {L.extraDataWithdrawBtn}
+                        </Button>
+                      )}
+                    {current.pipeline && needsReview(current.pipeline, new Date(), reviewDays) && (
+                      <Badge variant="secondary" className="text-[10px]" title={L.needsReviewHint}>
+                        {L.needsReview}
                       </Badge>
                     )}
                   </div>
