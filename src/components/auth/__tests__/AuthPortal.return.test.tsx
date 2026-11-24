@@ -63,6 +63,12 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+// Wersja regulaminu z bazy (RPC) - poza zakresem tego pliku; brak wersji =
+// formularz bez pola akceptacji, jak przed wdrożeniem.
+vi.mock("@/lib/legal/useLegalTerms", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/legal/useLegalTerms")>()),
+  useCurrentTermsVersion: () => ({ version: null, loading: false }),
+}));
 vi.mock("@/lib/auth/mfa", () => ({ isMfaChallengeRequired: () => h.mfaRequired() }));
 vi.mock("@/lib/auth/registrationFields", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/registrationFields")>()),

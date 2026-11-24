@@ -15,7 +15,7 @@
 //   4. PODGLĄD POKAZUJE DOKŁADNIE TO, CO ZOBACZY ODWIEDZAJĄCY — w wybranym
 //      języku, niezależnie od języka panelu.
 import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   versions: [] as unknown[],
@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   publish: null as unknown,
   unpublish: null as unknown,
   remove: null as unknown,
+  updateDraft: null as unknown,
   toast: null as unknown,
 }));
 
@@ -43,19 +44,24 @@ vi.mock("@/components/legal/LegalPage", () => ({
   ),
 }));
 
-vi.mock("@/lib/legal/versions", async () => {
+vi.mock("@/lib/legal/versions", async (importOriginal) => {
   const { vi: v } = await import("vitest");
   h.create = v.fn(async () => undefined);
   h.publish = v.fn(async () => undefined);
   h.unpublish = v.fn(async () => undefined);
   h.remove = v.fn(async () => undefined);
+  h.updateDraft = v.fn(async () => undefined);
   return {
+    // Czyste helpery (walidacja, kody błędów, daty) zostają prawdziwe.
+    ...(await importOriginal<typeof import("@/lib/legal/versions")>()),
     useLegalVersions: () => ({ data: h.versions }),
+    useLegalVersionAcceptanceCount: () => ({ data: 3, isError: false }),
     useLegalVersionActions: () => ({
       create: { mutateAsync: h.create, isPending: false },
       publish: { mutateAsync: h.publish, isPending: false },
       unpublish: { mutateAsync: h.unpublish, isPending: false },
       remove: { mutateAsync: h.remove, isPending: false },
+      updateDraft: { mutateAsync: h.updateDraft, isPending: false },
     }),
   };
 });
@@ -80,7 +86,7 @@ function version(over: Partial<Record<string, unknown>> = {}) {
 
 beforeEach(() => {
   h.versions = [];
-  for (const fn of [h.create, h.publish, h.unpublish, h.remove] as Mock[]) {
+  for (const fn of [h.create, h.publish, h.unpublish, h.remove, h.updateDraft] as Mock[]) {
     fn.mockReset();
     fn.mockResolvedValue(undefined);
   }
@@ -325,5 +331,113 @@ describe("PolicyVersionsPane - podgląd", () => {
     expect(
       screen.getByText("No published version - the public page serves the code baseline."),
     ).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Akceptacja regulaminu: zmiana istotna, termin, niezmienność, ochrona przyjętej
+// ---------------------------------------------------------------------------
+
+describe("PolicyVersionsPane - publikacja z akceptacją regulaminu", () => {
+  it("bez opublikowanego regulaminu panel mówi, że rejestracja tego wymaga", () => {
+    render(<PolicyVersionsPane lang="pl" />);
+    expect(screen.getByText(/Akceptacja regulaminu przy rejestracji wymaga/)).toBeInTheDocument();
+  });
+
+  it("szkic ma ustawienia publikacji, opublikowana wersja - szczegóły tylko do odczytu", () => {
+    h.versions = [
+      version({ id: "d1", label: "Projekt zmian", status: "draft" }),
+      version({
+        id: "p1",
+        label: "Obowiązująca",
+        status: "published",
+        content_sha256: "a".repeat(64),
+        material_change: false,
+      }),
+    ];
+    render(<PolicyVersionsPane lang="pl" />);
+    fireEvent.click(screen.getByText("Projekt zmian"));
+    expect(screen.getByTestId("legal-draft-settings")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText("Obowiązująca").at(-1)!);
+    expect(screen.queryByTestId("legal-draft-settings")).toBeNull();
+    const details = screen.getByTestId("legal-version-details");
+    expect(details).toHaveTextContent("aaaaaaaaaaaaaaaa");
+    expect(details).toHaveTextContent("3");
+  });
+
+  it("zaplanowana wersja ma plakietkę i zdanie o terminie", () => {
+    h.versions = [
+      version({
+        id: "s1",
+        label: "Nowy regulamin",
+        status: "scheduled",
+        effective_from: "2026-12-20T00:00:00.000Z",
+      }),
+    ];
+    render(<PolicyVersionsPane lang="pl" />);
+    expect(screen.getByText("Zaplanowana")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Zaplanowana wersja "Nowy regulamin" wchodzi w życie/),
+    ).toBeInTheDocument();
+  });
+
+  it("zmiana istotna bez podsumowania nie idzie do publikacji", async () => {
+    h.versions = [version({ id: "d2", label: "Istotna", status: "draft", material_change: true })];
+    render(<PolicyVersionsPane lang="pl" />);
+    fireEvent.click(screen.getByText("Istotna"));
+    fireEvent.click(screen.getByText("Opublikuj"));
+    await waitFor(() =>
+      expect(toast().error).toHaveBeenCalledWith(
+        "Zmiana istotna wymaga podsumowania zmian po polsku i po angielsku.",
+      ),
+    );
+    expect(h.publish as Mock).not.toHaveBeenCalled();
+  });
+
+  it("błąd terminu z bazy dostaje konkretny komunikat", async () => {
+    (h.publish as Mock).mockRejectedValue(new Error("legal_notice_period_too_short"));
+    h.versions = [version({ id: "d3", label: "Drobna", status: "draft" })];
+    render(<PolicyVersionsPane lang="pl" />);
+    fireEvent.click(screen.getByText("Drobna"));
+    fireEvent.click(screen.getByText("Opublikuj"));
+    await waitFor(() =>
+      expect(toast().error).toHaveBeenCalledWith(
+        expect.stringContaining("najwcześniej 14 dni po publikacji"),
+      ),
+    );
+  });
+
+  it("usunięcie przyjętej wersji kończy się wyjaśnieniem, nie ogólnym błędem", async () => {
+    (h.remove as Mock).mockRejectedValue({ code: "23503", message: "violates foreign key" });
+    h.versions = [version({ id: "a1", label: "Archiwalna", status: "archived" })];
+    render(<PolicyVersionsPane lang="pl" />);
+    fireEvent.click(screen.getByText("Archiwalna"));
+    fireEvent.click(screen.getByText("Usuń"));
+    await waitFor(() =>
+      expect(toast().error).toHaveBeenCalledWith(
+        expect.stringContaining("zaakceptowali ją użytkownicy"),
+      ),
+    );
+  });
+
+  it("zapis ustawień szkicu wysyła zmianę istotną, podsumowanie i termin", async () => {
+    h.versions = [version({ id: "d4", label: "Do ustawienia", status: "draft" })];
+    render(<PolicyVersionsPane lang="pl" />);
+    fireEvent.click(screen.getByText("Do ustawienia"));
+    const settings = screen.getByTestId("legal-draft-settings");
+    fireEvent.click(within(settings).getByRole("checkbox"));
+    fireEvent.change(within(settings).getByLabelText("Podsumowanie zmian (PL)"), {
+      target: { value: "Nowe zasady reklamacji." },
+    });
+    fireEvent.change(within(settings).getByLabelText("Podsumowanie zmian (EN)"), {
+      target: { value: "New complaint rules." },
+    });
+    fireEvent.click(within(settings).getByText("Zapisz ustawienia publikacji"));
+    await waitFor(() => expect(h.updateDraft as Mock).toHaveBeenCalled());
+    expect((h.updateDraft as Mock).mock.calls[0][0]).toMatchObject({
+      id: "d4",
+      material_change: true,
+      change_summary: { pl: "Nowe zasady reklamacji.", en: "New complaint rules." },
+    });
   });
 });
