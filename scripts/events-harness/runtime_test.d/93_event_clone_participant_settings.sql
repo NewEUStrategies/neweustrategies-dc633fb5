@@ -16,9 +16,12 @@
 --       liczone jako dane, ktorych klon nie przenosi.
 --
 -- CZEGO TU DOWODZIMY
---   * wiersz ustawien kopii = wiersz zrodla (kazda kolumna konfiguracji),
---     najemca i wydarzenie kopii, `updated_by` = aktor klonu; zrodlo
---     nietkniete; liczniki podgladu i wynik klonu (`participant_settings`);
+--   * wiersz ustawien kopii = wiersz zrodla (kazda kolumna konfiguracji
+--     poza zwrotem), najemca i wydarzenie kopii, `updated_by` = aktor klonu;
+--     zrodlo nietkniete; liczniki podgladu i wynik klonu (`participant_settings`);
+--   * zwrot wyrownany do polityki zwrotow (20261124_event_refund_policy_limits):
+--     dawne zrodlo ('none', 2160 h) daje kopie ('policy', 168 h), a termin
+--     krotszy niz 168 h przechodzi bez zmian (LEAST);
 --   * zrodlo bez wiersza -> kopia bez wiersza (`copied` 0, wartosci domyslne);
 --   * strefa zrodla 'america/new_york': podglad pokazuje ja bez zmian, klon
 --     ze strefa pominieta i ze strefa odeslana z podgladu przechodzi, nowa
@@ -103,9 +106,17 @@ INSERT INTO public.events (id, tenant_id, slug, title_pl, title_en, starts_at, e
   -- E4: strefa, ktorej nie zna nikt.
   ('93e00000-0000-0000-0000-0000000000e4', '11111111-1111-1111-1111-111111111111',
    'mars-93', 'Mars 93', 'Mars 93',
-   pg_temp.t93(1, 6, 1, 9, 0), pg_temp.t93(1, 6, 1, 12, 0), 'Mars/Base', 'published');
+   pg_temp.t93(1, 6, 1, 9, 0), pg_temp.t93(1, 6, 1, 12, 0), 'Mars/Base', 'published'),
+  -- E5: zwrot zgodny z polityka, termin krotszy niz 168 h.
+  ('93e00000-0000-0000-0000-0000000000e5', '11111111-1111-1111-1111-111111111111',
+   'zwrot-93', 'Zwrot 93', 'Refund 93',
+   pg_temp.t93(1, 5, 20, 9, 0), pg_temp.t93(1, 5, 20, 18, 0), 'Europe/Warsaw', 'published');
 
--- Wszystko inne niz wartosci domyslne `event_participant_settings`.
+-- Wszystko inne niz wartosci domyslne `event_participant_settings`. Zwrot
+-- ('none', 2160 h) to DAWNY wiersz sprzed 20261124_event_refund_policy_limits:
+-- wyzwalacz polityki zwrotow odbilby go, wiec stan sprzed migracji
+-- symulujemy z wylaczonymi wyzwalaczami.
+SET LOCAL session_replication_role = replica;
 INSERT INTO public.event_participant_settings (
   tenant_id, event_id, calendar_export_enabled, reminders_enabled, reminder_event_leads_minutes,
   session_reminders_enabled, session_reminder_lead_minutes, reminder_sms_enabled,
@@ -119,7 +130,7 @@ INSERT INTO public.event_participant_settings (
 ) VALUES (
   '11111111-1111-1111-1111-111111111111', '93e00000-0000-0000-0000-0000000000e1',
   false, false, '{2880,120}', false, 30, true,
-  false, 48, 'none', 72,
+  false, 48, 'none', 2160,
   12, true, 'sessions_min', 3,
   true, 6.5, 'Instytut 93',
   'Anna Podpis', 'Dyrektorka programowa', 'Programme director',
@@ -127,6 +138,10 @@ INSERT INTO public.event_participant_settings (
   30, 10, false, 'Jak bylo w 93?',
   'How was 93?', '93a00000-0000-0000-0000-0000000000a2'
 );
+SET LOCAL session_replication_role = origin;
+
+INSERT INTO public.event_participant_settings (tenant_id, event_id, refund_mode, refund_deadline_hours)
+VALUES ('11111111-1111-1111-1111-111111111111', '93e00000-0000-0000-0000-0000000000e5', 'policy', 24);
 
 -- Dane osobowe E1: sesja, osoba, zgloszenie, zakladka, zapis na sesje, przepustka.
 INSERT INTO public.event_sessions (id, tenant_id, event_id, title_pl, title_en, starts_at, ends_at, status) VALUES
@@ -209,15 +224,16 @@ SELECT pg_temp.assert(
   (SELECT (v->'copied'->>'participant_settings')::int = 1 FROM f93 WHERE k = 'e1'),
   '93/klon: wynik raportuje skopiowane ustawienia uczestnika');
 SELECT pg_temp.assert(
-  pg_temp.cfg93(pg_temp.f93_id('e1')) = pg_temp.cfg93('93e00000-0000-0000-0000-0000000000e1')
+  pg_temp.cfg93(pg_temp.f93_id('e1')) - 'refund_mode' - 'refund_deadline_hours'
+    = pg_temp.cfg93('93e00000-0000-0000-0000-0000000000e1') - 'refund_mode' - 'refund_deadline_hours'
   AND pg_temp.cfg93(pg_temp.f93_id('e1')) IS NOT NULL,
-  '93/klon: kazda kolumna konfiguracji kopii rowna zrodlu');
+  '93/klon: kazda kolumna konfiguracji kopii poza zwrotem rowna zrodlu');
 SELECT pg_temp.assert(
-  (SELECT s.refund_mode = 'none' AND s.refund_deadline_hours = 72 AND NOT s.transfer_enabled
+  (SELECT s.refund_mode = 'policy' AND s.refund_deadline_hours = 168 AND NOT s.transfer_enabled
       AND s.reminder_event_leads_minutes = '{2880,120}' AND s.certificate_hours = 6.5
       AND s.certificate_body_pl = 'Za udzial w kongresie 93' AND s.survey_intro_en = 'How was 93?'
      FROM public.event_participant_settings s WHERE s.event_id = pg_temp.f93_id('e1')),
-  '93/klon: zwrot, przekazanie, przypomnienia, certyfikat i ankieta nie wracaja do domyslnych');
+  '93/klon: dawny zwrot (none, 2160 h) wyrownany do polityki (policy, 168 h); przekazanie, przypomnienia, certyfikat i ankieta nie wracaja do domyslnych');
 SELECT pg_temp.assert(
   (SELECT s.tenant_id = '11111111-1111-1111-1111-111111111111'
       AND s.updated_by = '93a00000-0000-0000-0000-0000000000a1'
@@ -231,8 +247,20 @@ SELECT pg_temp.assert(
   '93/klon: wiersz zrodla nietkniety');
 SELECT pg_temp.assert(
   (SELECT (public._event_participant_settings_effective(
-             '11111111-1111-1111-1111-111111111111', pg_temp.f93_id('e1'))).refund_mode = 'none'),
-  '93/klon: ustawienia efektywne kopii to ustawienia zrodla');
+             '11111111-1111-1111-1111-111111111111', pg_temp.f93_id('e1'))).refund_mode = 'policy')
+  AND (SELECT s.refund_mode = 'none' AND s.refund_deadline_hours = 2160
+         FROM public.event_participant_settings s
+        WHERE s.event_id = '93e00000-0000-0000-0000-0000000000e1'),
+  '93/klon: ustawienia efektywne kopii zgodne z polityka, dawny wiersz zrodla nietkniety');
+
+-- Termin krotszy niz 168 h przechodzi bez zmian (LEAST), tryb zostaje 'policy'.
+INSERT INTO f93 VALUES ('e5', public.admin_event_clone(jsonb_build_object(
+  'source_event_id', '93e00000-0000-0000-0000-0000000000e5', 'title_pl', 'Zwrot 93 kopia',
+  'title_en', 'Refund 93 copy', 'starts_at', pg_temp.t93(2, 5, 20, 9, 0))));
+SELECT pg_temp.assert(
+  (SELECT s.refund_mode = 'policy' AND s.refund_deadline_hours = 24
+     FROM public.event_participant_settings s WHERE s.event_id = pg_temp.f93_id('e5')),
+  '93/klon: termin 24 h (korzystniejszy niz polityka) przechodzi bez zmian');
 SELECT pg_temp.assert(
   (SELECT (v->'skipped'->>'session_saves')::int = 1 AND (v->'skipped'->>'session_signups')::int = 1
       AND (v->'skipped'->>'wallet_passes')::int = 1

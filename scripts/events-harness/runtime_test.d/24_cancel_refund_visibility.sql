@@ -48,8 +48,15 @@ INSERT INTO public.event_ticket_types (id, tenant_id, event_id, key, name_pl, na
 SELECT ('b4242000-0000-4000-8000-00000000000' || s)::uuid, '11111111-1111-1111-1111-111111111111',
        ('b4241000-0000-4000-8000-00000000000' || s)::uuid, 'crv_' || s, 'Wstep', 'Admission', 10000, 'PLN', true, 5
   FROM unnest(ARRAY['1', '2', '3']) AS s;
+-- Termin 720 h to DAWNY wiersz sprzed 20261124_event_refund_policy_limits
+-- (dzis panel, RPC i wyzwalacz przyjmuja najwyzej 168 h). Tu potrzebny jest
+-- termin juz miniony przy wydarzeniu za 10 dni, wiec stan sprzed migracji
+-- symulujemy z wylaczonymi wyzwalaczami; regula oceny zwrotu dla takich
+-- wierszy nadal obowiazuje.
+SET LOCAL session_replication_role = replica;
 INSERT INTO public.event_participant_settings (tenant_id, event_id, refund_mode, refund_deadline_hours)
 VALUES ('11111111-1111-1111-1111-111111111111', 'b4241000-0000-4000-8000-000000000002', 'policy', 720);
+SET LOCAL session_replication_role = origin;
 
 CREATE TEMP TABLE crv (k text PRIMARY KEY, u uuid, t text) ON COMMIT DROP;
 -- Klucze i identyfikatory czyta tez sesja pod SET ROLE anon/authenticated.

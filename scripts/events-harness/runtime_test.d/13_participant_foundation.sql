@@ -399,17 +399,30 @@ BEGIN
     '13/ustawienia: has_session_checkpoints po dodaniu punktu kind=session');
 
   v := public.admin_event_participant_settings_save(jsonb_build_object(
-    'event_id', '13100000-0000-0000-0000-000000000001', 'refund_mode', 'none'));
-  PERFORM pg_temp.assert((v->>'has_row')::boolean AND v->>'refund_mode' = 'none'
+    'event_id', '13100000-0000-0000-0000-000000000001', 'refund_mode', 'policy'));
+  PERFORM pg_temp.assert((v->>'has_row')::boolean AND v->>'refund_mode' = 'policy'
+      AND (v->>'refund_deadline_hours')::int = 168
       AND (v->>'transfer_enabled')::boolean AND v->>'updated_at' IS NOT NULL
       AND v->>'updated_by' = '13000000-0000-0000-0000-0000000000a1',
     '13/ustawienia: pierwszy zapis tworzy wiersz z podanym kluczem, reszta domyslna');
 
+  -- DAWNY WIERSZ sprzed 20261124_event_refund_policy_limits (tryb none,
+  -- termin 2160 h). Dzis ani RPC, ani wyzwalacz polityki zwrotow takiej
+  -- zmiany nie przyjma, wiec stan sprzed migracji symulujemy z wylaczonymi
+  -- wyzwalaczami. Dalsza czesc pliku sprawdza, ze taki wiersz nie blokuje
+  -- zapisu INNYCH pol i nie jest zmieniany po cichu.
+  PERFORM set_config('session_replication_role', 'replica', true);
+  UPDATE public.event_participant_settings
+     SET refund_mode = 'none', refund_deadline_hours = 2160
+   WHERE event_id = '13100000-0000-0000-0000-000000000001';
+  PERFORM set_config('session_replication_role', 'origin', true);
+
   v := public.admin_event_participant_settings_save(jsonb_build_object(
     'event_id', '13100000-0000-0000-0000-000000000001', 'transfer_enabled', false,
     'unknown_key', 'ignored'));
-  PERFORM pg_temp.assert(v->>'refund_mode' = 'none' AND NOT (v->>'transfer_enabled')::boolean,
-    '13/ustawienia: brak klucza = bez zmian (refund_mode zostaje none po zapisie transfer_enabled)');
+  PERFORM pg_temp.assert(v->>'refund_mode' = 'none' AND (v->>'refund_deadline_hours')::int = 2160
+      AND NOT (v->>'transfer_enabled')::boolean,
+    '13/ustawienia: brak klucza = bez zmian; dawny wiersz (none, 2160 h) nie blokuje zapisu innych pol');
 
   PERFORM pg_temp.assert(EXISTS (
     SELECT 1 FROM public.domain_events d
@@ -428,7 +441,7 @@ BEGIN
     'reminder_sms_enabled', true, 'certificate_enabled', true, 'certificate_require_survey', true,
     'survey_enabled', true, 'survey_anonymous', false, 'survey_invite_enabled', false,
     'reminder_event_leads_minutes', jsonb_build_array(60, 1440, 60, 15),
-    'session_reminder_lead_minutes', 30, 'transfer_deadline_hours', 0, 'refund_deadline_hours', 2160,
+    'session_reminder_lead_minutes', 30, 'transfer_deadline_hours', 0,
     'waitlist_offer_hours', 168, 'certificate_eligibility', 'sessions_min', 'certificate_min_sessions', 3,
     'certificate_hours', 1.5, 'certificate_issuer_name', '  NES Institute  ',
     'certificate_signatory_name', 'Jan Kowalski', 'certificate_signatory_title_pl', 'Prezes',
@@ -453,7 +466,7 @@ BEGIN
     AND v->>'survey_intro_pl' = 'Wstep' AND v->>'survey_intro_en' IS NULL
     AND (v->>'survey_close_after_days')::int = 90 AND (v->>'survey_min_results')::int = 50
     AND v->>'refund_mode' = 'none',
-    '13/ustawienia: zapis kazdego klucza (leady posortowane malejaco bez duplikatow, tekst przyciety, pusty = NULL)');
+    '13/ustawienia: zapis kazdego klucza poza zwrotem (leady posortowane malejaco bez duplikatow, tekst przyciety, pusty = NULL; pola zwrotu dawnego wiersza bez zmian)');
 
   -- sessions_min z juz zapisanym progiem: sama zmiana trybu przechodzi (regula na WIERSZU WYNIKOWYM)
   v := public.admin_event_participant_settings_save(jsonb_build_object(
@@ -526,11 +539,13 @@ SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"transfer_deadline
 SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"refund_mode":1}')$$,
   'invalid_refund_mode', '13/ustawienia: invalid_refund_mode - liczba');
 SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"refund_mode":"full"}')$$,
-  'invalid_refund_mode', '13/ustawienia: invalid_refund_mode - spoza policy|none');
+  'invalid_refund_mode', '13/ustawienia: invalid_refund_mode - nieznany tryb');
+SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"refund_mode":"none"}')$$,
+  'invalid_refund_mode', '13/ustawienia: invalid_refund_mode - none odbity (polityka zwrotow, 20261124)');
 SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"refund_deadline_hours":"x"}')$$,
   'invalid_refund_deadline', '13/ustawienia: invalid_refund_deadline - napis');
-SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"refund_deadline_hours":2161}')$$,
-  'invalid_refund_deadline', '13/ustawienia: invalid_refund_deadline - powyzej 2160');
+SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"refund_deadline_hours":169}')$$,
+  'invalid_refund_deadline', '13/ustawienia: invalid_refund_deadline - powyzej 168 (polityka zwrotow)');
 SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"waitlist_offer_hours":null}')$$,
   'invalid_offer_hours', '13/ustawienia: invalid_offer_hours - null');
 SELECT pg_temp.assert_raises_like($$SELECT pg_temp.t13_save('{"waitlist_offer_hours":1}')$$,

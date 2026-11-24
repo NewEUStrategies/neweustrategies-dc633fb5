@@ -19,7 +19,9 @@ import {
   DEFAULT_PARTICIPANT_SETTINGS,
   PARTICIPANT_SETTINGS_LIMITS,
   REFUND_MODES,
+  REFUND_POLICY_DEADLINE_HOURS,
   REMINDER_LEAD_PRESETS_MINUTES,
+  SELECTABLE_REFUND_MODES,
   SESSION_REMINDER_LEAD_PRESETS,
   parseParticipantSettings,
   type ParticipantSettingsValues,
@@ -132,6 +134,28 @@ describe("parytet z migracją event_participant_settings", () => {
     expect(num(/survey_close_after_days BETWEEN \d+ AND (\d+)/)).toBe(L.surveyCloseMax);
     expect(num(/survey_min_results BETWEEN (\d+) AND/)).toBe(L.surveyKMin);
     expect(num(/survey_min_results BETWEEN \d+ AND (\d+)/)).toBe(L.surveyKMax);
+  });
+
+  it("granica polityki zwrotów = migracja 20261124 (RPC, klon, wyzwalacz)", () => {
+    // CHECK tabeli zostaje szerszy (0-2160, 'none') dla dawnych wierszy; węższą
+    // granicę egzekwują RPC zapisu, klon edycji i wyzwalacz z tej migracji.
+    const policy = migrationBySuffix("_event_refund_policy_limits.sql");
+    expect(SELECTABLE_REFUND_MODES).toEqual(["policy"]);
+    expect(REFUND_POLICY_DEADLINE_HOURS).toBe(DEFAULT_PARTICIPANT_SETTINGS.refundDeadlineHours);
+    expect(REFUND_POLICY_DEADLINE_HOURS).toBeLessThanOrEqual(
+      PARTICIPANT_SETTINGS_LIMITS.refundDeadlineMax,
+    );
+    const limits = [
+      ...policy.matchAll(/refund_deadline_hours must be an integer between 0 and (\d+)/g),
+    ].map((m) => Number(m[1]));
+    expect(limits.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(limits)).toEqual(new Set([REFUND_POLICY_DEADLINE_HOURS]));
+    expect(policy).toContain(`v_num > ${REFUND_POLICY_DEADLINE_HOURS} THEN`);
+    expect(policy).toContain(`NEW.refund_deadline_hours > ${REFUND_POLICY_DEADLINE_HOURS} THEN`);
+    expect(policy).toContain(
+      `'policy', LEAST(s.refund_deadline_hours, ${REFUND_POLICY_DEADLINE_HOURS})`,
+    );
+    expect(policy).toContain("(v_j #>> '{}') IS DISTINCT FROM 'policy'");
   });
 
   it("wyliczenia = nazwane CHECK-i *_values", () => {
