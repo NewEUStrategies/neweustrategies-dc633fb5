@@ -21,7 +21,7 @@ import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { staticFallbackCacheControl } from "@/lib/http/cachePolicy";
 import { requestConsentPreferences, useConsent, type ConsentCategory } from "@/lib/ads/consent";
 import { DATA_ELEMENT_REGISTRY } from "@/lib/cookieBanner/registry";
-import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY_FULL, PRIVACY_UPDATED } from "@/lib/legal/entity";
+import { COOKIES_UPDATED, LEGAL_CONTACT_EMAIL, LEGAL_ENTITY_FULL } from "@/lib/legal/entity";
 import {
   LEGAL_ENTITY_ADDRESS,
   LEGAL_ENTITY_KRS,
@@ -179,7 +179,7 @@ const COPY = {
       "Prawo do wniesienia skargi do Prezesa UODO.",
     ],
     contactHeading: "Administrator i kontakt",
-    updated: `Ostatnia aktualizacja: ${PRIVACY_UPDATED}`,
+    updated: `Ostatnia aktualizacja: ${COOKIES_UPDATED}`,
     cookielessHeading: "Pomiar bez plików cookie",
     cookieless: [
       "Każdą wizytę liczy też wbudowana analityka naszego dostawcy hostingu (Lovable). Nie używa plików cookie, niczego nie zapisuje na Twoim urządzeniu, nie przechowuje adresów IP i nie ustala, kim jesteś.",
@@ -228,7 +228,7 @@ const COPY = {
       "Right to lodge a complaint with the supervisory authority.",
     ],
     contactHeading: "Controller and contact",
-    updated: `Last updated: ${PRIVACY_UPDATED}`,
+    updated: `Last updated: ${COOKIES_UPDATED}`,
     cookielessHeading: "Cookieless measurement",
     cookieless: [
       "Every visit is also counted by the built-in analytics of our hosting provider (Lovable). It uses no cookies, stores nothing on your device, does not keep IP addresses and does not identify you.",

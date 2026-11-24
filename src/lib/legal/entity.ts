@@ -62,6 +62,15 @@ export const PRIVACY_UPDATED = "2026-11-23";
  * 385³ pkt 2, art. 385⁵, art. 473 § 2 KC), uzasadnienia decyzji (art. 17 DSA).
  */
 export const TERMS_UPDATED = "2026-11-24";
+/**
+ * Data ostatniej zmiany TREŚCI polityki cookies (/cookies) - osobno od
+ * `PRIVACY_UPDATED`, którą strona pokazywała dotąd (ta sama doktryna: data mówi
+ * o treści dokumentu). 2026-11-24: podstawa z art. 399 PKE, opis Google
+ * Analytics 4 w trybie odmowy zgodny z `ConsentScriptInjector`, cookies
+ * niezbędne zgodne z kodem (bez CSRF i `cf_clearance`; `nes_gpc`, `nes_mvid`,
+ * Stripe), zapis decyzji o zgodzie, pełna identyfikacja administratora.
+ */
+export const COOKIES_UPDATED = "2026-11-24";
 /** Liczba dni na odstąpienie / zwrot bez podania przyczyny. */
 export const REFUND_WINDOW_DAYS = 30;
 /** Warunki kupującego operatora płatności (Stripe / Link). */

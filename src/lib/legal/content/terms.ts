@@ -120,7 +120,7 @@ export const TERMS_CONTENT: LegalDocContent = {
         heading: "Pliki cookie, analityka i reklamy",
         bullets: [
           "Pliki cookie niezbędne do działania Serwisu (logowanie, koszyk, zapis Twoich wyborów) działają zawsze.",
-          "Narzędzia analityczne (Google Analytics 4, Microsoft Clarity) uruchamiamy wyłącznie po zgodzie analitycznej.",
+          "Microsoft Clarity oraz pliki cookie i identyfikatory Google Analytics 4 uruchamiamy wyłącznie po zgodzie analitycznej. Bez tej zgody Google Analytics 4 działa w trybie odmowy (Consent Mode v2): nie zapisuje plików cookie ani identyfikatorów na Twoim urządzeniu, ale wysyła do Google komunikaty bez plików cookie - szczegóły w polityce cookies (/cookies).",
           "Piksele reklamowe - Google Ads, piksel Meta (Facebook, Instagram), LinkedIn Insight Tag i piksel X Ads - uruchamiamy wyłącznie po zgodzie marketingowej. Służą do pomiaru skuteczności naszych reklam i docierania z reklamą do osób, które odwiedziły Serwis.",
           "Zgody są dobrowolne i niezależne od siebie, a ich brak nie ogranicza dostępu do treści ani funkcji Serwisu. Decyzję zmienisz w każdej chwili w centrum preferencji (/cookies); sygnał Global Privacy Control traktujemy jak odmowę.",
         ],
@@ -334,7 +334,7 @@ export const TERMS_CONTENT: LegalDocContent = {
         heading: "Cookies, analytics and ads",
         bullets: [
           "Cookies necessary for the Service to work (sign-in, cart, saving your choices) are always on.",
-          "Analytics tools (Google Analytics 4, Microsoft Clarity) run only after analytics consent.",
+          "Microsoft Clarity and the cookies and identifiers of Google Analytics 4 run only after analytics consent. Without that consent Google Analytics 4 runs in denied mode (Consent Mode v2): it stores no cookies or identifiers on your device, but sends cookieless messages to Google - see the cookie policy (/cookies).",
           "Ad pixels - Google Ads, the Meta Pixel (Facebook, Instagram), the LinkedIn Insight Tag and the X Ads pixel - run only after marketing consent. They measure how our ads perform and let us reach people who have visited the Service with ads.",
           "Consents are voluntary and independent of each other, and refusing them does not limit access to the Service's content or features. You can change your decision at any time in the preference centre (/cookies); we treat the Global Privacy Control signal as a refusal.",
         ],
