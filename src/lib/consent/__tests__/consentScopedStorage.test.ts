@@ -24,8 +24,12 @@ vi.mock("@/lib/consents.functions", () => ({
 
 import { applyShellDecision } from "@/lib/ads/consent";
 import {
+  ANALYTICS_ANON_STORAGE_KEY,
+  ANALYTICS_SESSION_STORAGE_KEY,
   AUDIO_POSITION_KEY_PREFIX,
   EXPERIMENT_VISITOR_STORAGE_KEY,
+  NEWSLETTER_POPUP_SESSION_STORAGE_KEY,
+  OVERLAY_BUDGET_STORAGE_KEY,
   RECENT_SEARCHES_STORAGE_KEY,
   pruneConsentScopedStorage,
 } from "@/lib/consent/consentScopedStorage";
@@ -39,9 +43,18 @@ function zasiej(): void {
   window.localStorage.setItem(RECENT_SEARCHES_STORAGE_KEY, JSON.stringify(["gaz"]));
   window.localStorage.setItem(POZYCJA_PL, "120");
   window.localStorage.setItem(POZYCJA_PODCAST, "45");
+  window.localStorage.setItem(ANALYTICS_ANON_STORAGE_KEY, "anon-1");
+  window.sessionStorage.setItem(ANALYTICS_SESSION_STORAGE_KEY, '{"id":"s-1","ts":1}');
+  window.sessionStorage.setItem(NEWSLETTER_POPUP_SESSION_STORAGE_KEY, "popup-1");
+  window.localStorage.setItem(
+    OVERLAY_BUDGET_STORAGE_KEY,
+    '{"day":"2026-11-24","count":1,"lastTs":1}',
+  );
   // Wybór czytelnika (tempo odtwarzania) - zwolniony ze zgody, ma przetrwać.
   window.localStorage.setItem("audio-rate", "1.5");
 }
+
+const maSesja = (key: string) => window.sessionStorage.getItem(key) !== null;
 
 const ma = (key: string) => window.localStorage.getItem(key) !== null;
 
@@ -58,21 +71,21 @@ afterEach(() => {
 
 describe("pruneConsentScopedStorage", () => {
   it("pełna zgoda niczego nie usuwa", () => {
-    pruneConsentScopedStorage({ analytics: true, functional: true });
+    pruneConsentScopedStorage({ analytics: true, functional: true, marketing: true });
     expect(
       [EXPERIMENT_VISITOR_STORAGE_KEY, RECENT_SEARCHES_STORAGE_KEY, POZYCJA_PL].every(ma),
     ).toBe(true);
   });
 
   it("bez zgody analitycznej znika WYŁĄCZNIE identyfikator testów A/B", () => {
-    pruneConsentScopedStorage({ analytics: false, functional: true });
+    pruneConsentScopedStorage({ analytics: false, functional: true, marketing: true });
     expect(ma(EXPERIMENT_VISITOR_STORAGE_KEY)).toBe(false);
     expect(ma(RECENT_SEARCHES_STORAGE_KEY)).toBe(true);
     expect(ma(POZYCJA_PL)).toBe(true);
   });
 
   it("bez zgody funkcjonalnej znika historia i KAŻDA pozycja odtwarzania, a wybory czytelnika zostają", () => {
-    pruneConsentScopedStorage({ analytics: true, functional: false });
+    pruneConsentScopedStorage({ analytics: true, functional: false, marketing: true });
     expect(ma(RECENT_SEARCHES_STORAGE_KEY)).toBe(false);
     expect(ma(POZYCJA_PL)).toBe(false);
     expect(ma(POZYCJA_PODCAST)).toBe(false);
@@ -84,8 +97,27 @@ describe("pruneConsentScopedStorage", () => {
     vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
       throw new DOMException("SecurityError");
     });
-    expect(() => pruneConsentScopedStorage({ analytics: false, functional: false })).not.toThrow();
+    expect(() =>
+      pruneConsentScopedStorage({ analytics: false, functional: false, marketing: false }),
+    ).not.toThrow();
     vi.restoreAllMocks();
+  });
+});
+
+describe("pomiar własny, telemetria popupu i budżet nakładek", () => {
+  it("bez zgody analitycznej znikają identyfikatory pomiaru własnego i sesja telemetrii popupu", () => {
+    pruneConsentScopedStorage({ analytics: false, functional: true, marketing: true });
+    expect(ma(ANALYTICS_ANON_STORAGE_KEY)).toBe(false);
+    expect(maSesja(ANALYTICS_SESSION_STORAGE_KEY)).toBe(false);
+    expect(maSesja(NEWSLETTER_POPUP_SESSION_STORAGE_KEY)).toBe(false);
+    expect(ma(OVERLAY_BUDGET_STORAGE_KEY)).toBe(true);
+  });
+
+  it("bez zgody marketingowej znika WYŁĄCZNIE budżet przerw nakładek", () => {
+    pruneConsentScopedStorage({ analytics: true, functional: true, marketing: false });
+    expect(ma(OVERLAY_BUDGET_STORAGE_KEY)).toBe(false);
+    expect(ma(ANALYTICS_ANON_STORAGE_KEY)).toBe(true);
+    expect(maSesja(NEWSLETTER_POPUP_SESSION_STORAGE_KEY)).toBe(true);
   });
 });
 
@@ -96,6 +128,8 @@ describe("zapis decyzji w consent.ts sprząta klucze bez czekania na ich moduły
     expect(ma(EXPERIMENT_VISITOR_STORAGE_KEY)).toBe(false);
     expect(ma(RECENT_SEARCHES_STORAGE_KEY)).toBe(false);
     expect(ma(POZYCJA_PL)).toBe(false);
+    expect(ma(ANALYTICS_ANON_STORAGE_KEY)).toBe(false);
+    expect(ma(OVERLAY_BUDGET_STORAGE_KEY)).toBe(false);
     expect(window.localStorage.getItem("audio-rate")).toBe("1.5");
     expect(ma(CONSENT_STORAGE_KEY)).toBe(true);
   });

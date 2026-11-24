@@ -135,8 +135,8 @@ describe("identyfikator sesji", () => {
     const proby: string[] = [];
     withStorage(
       {
-        getItem: () => {
-          proby.push("getItem");
+        getItem: (key: string) => {
+          proby.push(key);
           throw new Error("brak dostepu");
         },
       },
@@ -145,7 +145,9 @@ describe("identyfikator sesji", () => {
         // Wartość zastępcza jest STAŁA - inaczej każde zdarzenie jednej wizyty
         // miałoby inną sesję i raport rozsypałby się tak samo jak bez magazynu.
         expect(newsletterPopupSessionId()).toBe("no-storage");
-        expect(proby).toEqual(["getItem", "getItem"]);
+        // Liczymy wyłącznie klucz telemetrii: bramka zgody czyta z tego samego
+        // magazynu także tryb podglądu zgód (`consent:preview`).
+        expect(proby.filter((k) => k === SESSION_KEY)).toEqual([SESSION_KEY, SESSION_KEY]);
       },
     );
   });

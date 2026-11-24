@@ -267,3 +267,65 @@ describe("overlayCoordinator", () => {
     });
   });
 });
+
+describe("budżet przerw a zgoda marketingowa (decyzja właściciela 2026-11-24)", () => {
+  // Budżet zapisuje się sam przy przydziale nakładki - na urządzeniu wolno go
+  // trzymać wyłącznie przy zgodzie marketingowej; bez niej limit działa tylko
+  // w pamięci karty, z tymi samymi progami.
+  const KLUCZ = "overlay:budget:v1";
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-11T10:00:00Z"));
+    __resetOverlayCoordinator();
+  });
+  afterEach(() => {
+    __resetOverlayCoordinator();
+    vi.useRealTimers();
+  });
+
+  it("bez zgody (decyzja nieznana) przydział NIE zapisuje budżetu na urządzeniu", async () => {
+    setMarketingConsent(null);
+    const release = await requestOverlaySlot("zaproszenie", { marketing: true, invite: true });
+    release();
+    expect(window.localStorage.getItem(KLUCZ)).toBeNull();
+  });
+
+  it("bez zgody limit i tak działa w karcie: druga nakładka czeka na 20-minutowy odstęp", async () => {
+    setMarketingConsent(null);
+    const release = await requestOverlaySlot("pierwsza", { marketing: true, invite: true });
+    release();
+    const opened = vi.fn();
+    void requestOverlaySlot("druga", { marketing: true, invite: true }).then(opened);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(opened).not.toHaveBeenCalled();
+    cancelOverlayRequest("druga");
+    expect(window.localStorage.getItem(KLUCZ)).toBeNull();
+  });
+
+  it("przy zgodzie budżet trafia na urządzenie", async () => {
+    setMarketingConsent(true);
+    const release = await requestOverlaySlot("z-zgoda", { marketing: true });
+    release();
+    expect(JSON.parse(window.localStorage.getItem(KLUCZ)!)).toMatchObject({
+      day: "2026-07-11",
+      count: 1,
+    });
+  });
+
+  it("wycofanie zgody kasuje zapis, ale limit tej karty zostaje", async () => {
+    setMarketingConsent(true);
+    const release = await requestOverlaySlot("przed-wycofaniem", { marketing: true, invite: true });
+    release();
+    expect(window.localStorage.getItem(KLUCZ)).not.toBeNull();
+
+    setMarketingConsent(false);
+    expect(window.localStorage.getItem(KLUCZ)).toBeNull();
+
+    const opened = vi.fn();
+    void requestOverlaySlot("po-wycofaniu", { marketing: true, invite: true }).then(opened);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(opened).not.toHaveBeenCalled();
+    cancelOverlayRequest("po-wycofaniu");
+  });
+});
