@@ -68,7 +68,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Dane z plików cookie i pikseli reklamowych (wyłącznie za zgodą): identyfikatory plików cookie, odwiedzane adresy, źródło wejścia, wykonane działania (np. zapis, rejestracja, zakup wraz z kwotą i walutą) - w celu statystyk, poprawy Serwisu i pomiaru skuteczności naszych reklam (szczegóły w sekcji „Analityka i pomiar reklam”).",
         ],
         paragraphs: [
-          "Danych kart płatniczych nie zbieramy ani nie przechowujemy - pełne dane płatnicze przetwarza nasz operator płatności, Stripe, który jako podmiot przetwarzający obsługuje zamówienia w naszym imieniu.",
+          "Danych kart płatniczych nie zbieramy ani nie przechowujemy - pełne dane płatnicze przetwarza nasz operator płatności, Stripe. Przy obsłudze płatności, subskrypcji i faktur w naszym imieniu Stripe działa jako podmiot przetwarzający. W zakresie zapobiegania oszustwom, obowiązków w zakresie przeciwdziałania praniu pieniędzy i weryfikacji klientów (AML/KYC), wymogów instytucji finansowych i organów publicznych oraz rozwoju własnych usług Stripe jest odrębnym administratorem i przetwarza dane na zasadach swojej polityki prywatności (stripe.com/privacy); tak określa to umowa powierzenia Stripe (Data Processing Agreement, sekcja 2). Korzystanie z portfela Link podlega polityce prywatności Link (link.com/privacy).",
           `Konto zakłada wyłącznie osoba pełnoletnia, a Serwis nie jest skierowany do dzieci. Jeżeli uważasz, że przetwarzamy dane dziecka, napisz na ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
@@ -106,7 +106,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         icon: "Share2",
         heading: "Komu udostępniamy dane",
         bullets: [
-          "Stripe Payments Europe, Ltd. (Irlandia) oraz podmioty z grupy Stripe - nasz operator płatności: obsługa transakcji, subskrypcji, faktur oraz naliczania i rozliczania podatku od sprzedaży w imieniu sprzedawcy, którym jesteśmy my.",
+          "Stripe Payments Europe, Ltd. (Irlandia) oraz podmioty z grupy Stripe - nasz operator płatności: obsługa transakcji, subskrypcji, faktur oraz naliczania i rozliczania podatku od sprzedaży w imieniu sprzedawcy, którym jesteśmy my (jako podmiot przetwarzający), a w zakresie zapobiegania oszustwom, obowiązków AML/KYC i wymogów regulacyjnych - jako odrębny administrator.",
           "Dostawcy infrastruktury i hostingu bazy danych, plików oraz aplikacji.",
           "Dostawcy poczty transakcyjnej i newslettera - wysyłka wiadomości systemowych i raporty doręczeń.",
           "Dostawcy analityki i monitoringu błędów: Google Ireland Ltd. (Google Analytics) - u każdego odwiedzającego w trybie odmowy, bez plików cookie, a pełny pomiar z plikami cookie wyłącznie po zgodzie analitycznej; Microsoft Ireland Operations Ltd. (Clarity) - wyłącznie po zgodzie analitycznej; Lovable - pomiar odwiedzin bez plików cookie w ramach hostingu. Szczegóły w sekcji „Analityka i pomiar reklam”.",
@@ -140,7 +140,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Logi bezpieczeństwa i zdarzenia techniczne - do 12 miesięcy.",
           "Korespondencja i zgłoszenia (poza zgłoszeniami rekrutacyjnymi) - do 24 miesięcy od zakończenia sprawy.",
           `Dane kandydatów - do zakończenia rekrutacji i przez ${RECRUITMENT_RETENTION_MONTHS} miesięcy po jej zakończeniu w celu obrony przed roszczeniami; za zgodą na przyszłe rekrutacje - do jej wygaśnięcia (${RECRUITMENT_FUTURE_MONTHS} miesięcy od wyrażenia lub przedłużenia) albo wycofania.`,
-          "Pliki cookie i podobne technologie - przez okresy podane w polityce cookies (/cookies); zapis Twojego wyboru zgód - do 12 miesięcy.",
+          "Pliki cookie i podobne technologie - przez okresy podane w polityce cookies (/cookies); wybór zgód zapisany w przeglądarce - do 12 miesięcy; zapis decyzji o zgodach na koncie wraz z ich historią - przez czas istnienia konta, także po wycofaniu zgody, jako dowód rozliczalności (art. 7 ust. 1 RODO); usunięcie konta usuwa go.",
           "Pomiar odwiedzin bez plików cookie - dane szczegółowe 90 dni, dzienne podsumowania rok. Dane w narzędziach Google, Microsoft, Meta, LinkedIn i X - przez okresy ustalone przez tych dostawców.",
         ],
         paragraphs: ["Po upływie tych okresów dane usuwamy lub nieodwracalnie anonimizujemy."],
@@ -275,7 +275,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           'Cookie and ad pixel data (only with consent): cookie identifiers, the addresses you visit, the referring source, actions you take (e.g. a sign-up, registration, purchase with its amount and currency) - for statistics, improving the Service and measuring how our ads perform (details in the "Analytics and ad measurement" section).',
         ],
         paragraphs: [
-          "We never collect or store card details - full payment data is processed by our payment provider, Stripe, acting as a processor on our behalf.",
+          "We never collect or store card details - full payment data is processed by our payment provider, Stripe. When handling payments, subscriptions and invoices on our behalf, Stripe acts as a processor. For fraud prevention, anti-money laundering and know-your-customer (AML/KYC) obligations, requirements of financial institutions and public authorities, and the development of its own services, Stripe is an independent controller and processes data under its own privacy policy (stripe.com/privacy); this is set out in Stripe's Data Processing Agreement (section 2). Use of the Link wallet is governed by the Link privacy policy (link.com/privacy).",
           `Only adults can create an account and the Service is not directed at children. If you believe we process a child's data, write to ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
@@ -313,7 +313,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         icon: "Share2",
         heading: "Who we share data with",
         bullets: [
-          "Stripe Payments Europe, Ltd. (Ireland) and other Stripe group entities - our payment provider: transaction processing, subscription management, invoicing and calculating/remitting sales tax on behalf of the seller, which is us.",
+          "Stripe Payments Europe, Ltd. (Ireland) and other Stripe group entities - our payment provider: transaction processing, subscription management, invoicing and calculating/remitting sales tax on behalf of the seller, which is us (as a processor), and - for fraud prevention, AML/KYC obligations and regulatory requirements - as an independent controller.",
           "Infrastructure providers hosting the database, files and application.",
           "Transactional email and newsletter providers - system messages and delivery reporting.",
           'Analytics and error-monitoring providers: Google Ireland Ltd. (Google Analytics) - for every visitor in denied mode, without cookies, with full cookie-based measurement only after analytics consent; Microsoft Ireland Operations Ltd. (Clarity) - only after analytics consent; Lovable - cookieless visit measurement as part of hosting. Details in "Analytics and ad measurement".',
@@ -347,7 +347,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
           "Security logs and technical events - up to 12 months.",
           "Correspondence and support tickets (other than job applications) - up to 24 months after the case is closed.",
           `Candidates' data - until the recruitment ends and for ${RECRUITMENT_RETENTION_MONTHS} months afterwards for the defence of claims; with consent to future recruitment - until that consent expires (${RECRUITMENT_FUTURE_MONTHS} months from when it is given or extended) or is withdrawn.`,
-          "Cookies and similar technologies - for the periods listed in the cookie policy (/cookies); the record of your consent choice - up to 12 months.",
+          "Cookies and similar technologies - for the periods listed in the cookie policy (/cookies); the consent choice saved in your browser - up to 12 months; the record of consent decisions on your account with their history - for as long as the account exists, including after a consent is withdrawn, as evidence of accountability (Article 7(1) GDPR); deleting the account deletes it.",
           "Cookieless visit measurement - detailed data for 90 days, daily summaries for a year. Data in Google, Microsoft, Meta, LinkedIn and X tools - for the periods set by those providers.",
         ],
         paragraphs: ["After these periods data is deleted or irreversibly anonymised."],
