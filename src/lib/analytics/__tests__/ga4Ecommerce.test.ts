@@ -1,7 +1,7 @@
 // E-commerce GA4: kwoty w jednostce waluty i kształt `items`.
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { bootstrapGa4, resetGa4BootstrapForTests } from "../ga4Client";
+import { bootstrapGa4, ga4ConsentUpdate, resetGa4BootstrapForTests } from "../ga4Client";
 import {
   cartItemToGa4Item,
   centsToUnits,
@@ -50,6 +50,7 @@ describe("e-commerce GA4", () => {
   beforeEach(() => {
     resetGa4BootstrapForTests();
     (window as Layered).dataLayer = [];
+    ga4ConsentUpdate({ necessary: true, functional: false, analytics: true, marketing: false });
     bootstrapGa4("G-TEST123");
   });
 

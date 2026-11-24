@@ -902,14 +902,13 @@ describe("__root head()", () => {
     });
     expect(r.meta.length).toBeGreaterThan(1);
     expect(r.links.some((l) => l.rel === "stylesheet")).toBe(true);
-    // Tag Google w SSR: zgoda domyślna PRZED konfiguracją strumienia; reguły
-    // spekulacji zamykają listę.
+    // Tag Google w SSR: zgoda domyślna i wyłącznik GA4, BEZ konfiguracji
+    // strumienia (GA4 wyłącznie po zgodzie analitycznej, decyzja właściciela
+    // 2026-11-24); reguły spekulacji zamykają listę.
     const snippet = r.scripts[0]?.children ?? "";
     expect(snippet).toContain("gtag('consent','default'");
-    expect(snippet).toContain(`gtag('config',"${GA4_MEASUREMENT_ID}",{send_page_view:false})`);
-    expect(snippet.indexOf("gtag('consent','default'")).toBeLessThan(
-      snippet.indexOf("gtag('config'"),
-    );
+    expect(snippet).not.toContain("gtag('config'");
+    expect(snippet).toContain(`window["ga-disable-${GA4_MEASUREMENT_ID}"]=true;`);
     // ŻADNEGO `<script src>` DO OBCEGO ORIGINU W `<head>` (audyt CWV, F20).
     // gtag.js był jedynym takim zasobem, bez `preconnect`, ~90 KB parse+execute
     // w oknie hydratacji - dociąga go teraz `ConsentScriptInjector` po
@@ -1303,12 +1302,9 @@ describe("__root loader -> tag Google w SSR", () => {
 
     expect(data).toEqual({ ga4: { measurementId: "G-PANEL00001", enabled: true } });
     const r = headWithData()({ loaderData: data });
-    expect(r.scripts[0]?.children).toContain(
-      `gtag('config',"G-PANEL00001",{send_page_view:false})`,
-    );
-    // Pieczątka dla bootstrapu klienckiego zastępuje nieobecny `<script src>`:
-    // to po niej `ssrGtagId()` wie, że strumień jest już skonfigurowany, i nie
-    // wypycha drugiego kompletu poleceń.
+    expect(r.scripts[0]?.children).toContain(`window["ga-disable-G-PANEL00001"]=true;`);
+    // Pieczątka dla klienta: to po niej `ssrGtagId()` wie, którego strumienia
+    // użyć po zgodzie i że zgoda domyślna jest już w warstwie danych.
     expect(r.scripts[0]?.children).toContain(`window.__nesGa4SsrTag="G-PANEL00001"`);
     expect(r.scripts.some((script) => script.src?.includes("googletagmanager"))).toBe(false);
   });
@@ -1319,7 +1315,9 @@ describe("__root loader -> tag Google w SSR", () => {
     // dać TEN SAM, ważny strumień - tag bez identyfikatora konfigurowałby
     // `gtag` na pustce i gasił pomiar całego serwisu po cichu.
     const bezStrumienia = headWithData()({ loaderData: { ga4: null } });
-    expect(bezStrumienia.scripts[0]?.children).toContain(`gtag('config',"${GA4_MEASUREMENT_ID}"`);
+    expect(bezStrumienia.scripts[0]?.children).toContain(
+      `window.__nesGa4SsrTag="${GA4_MEASUREMENT_ID}"`,
+    );
   });
 
   it("strumień o złym KSZTAŁCIE w loaderData jest odrzucany razem z `enabled`", () => {
@@ -1328,10 +1326,14 @@ describe("__root loader -> tag Google w SSR", () => {
     // wpuszczenie go znaczyłoby, że dowolny kształt `loaderData` steruje
     // tagiem Google w publicznym HTML-u.
     const zlyKsztalt = headWithData()({ loaderData: { ga4: { measurementId: 7, enabled: true } } });
-    expect(zlyKsztalt.scripts[0]?.children).toContain(`gtag('config',"${GA4_MEASUREMENT_ID}"`);
+    expect(zlyKsztalt.scripts[0]?.children).toContain(
+      `window.__nesGa4SsrTag="${GA4_MEASUREMENT_ID}"`,
+    );
 
     const bezFlagi = headWithData()({ loaderData: { ga4: { measurementId: "G-PANEL00001" } } });
-    expect(bezFlagi.scripts[0]?.children).toContain(`gtag('config',"${GA4_MEASUREMENT_ID}"`);
+    expect(bezFlagi.scripts[0]?.children).toContain(
+      `window.__nesGa4SsrTag="${GA4_MEASUREMENT_ID}"`,
+    );
   });
 
   it("wpis o złym kształcie (np. klucz API) nie trafia do HTML - zostaje stała wdrożenia", async () => {

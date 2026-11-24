@@ -20,6 +20,7 @@ import {
   bootstrapGa4,
   ga4ConfigureAds,
   ga4ConsentUpdate,
+  ga4FlushPending,
   resolveBrowserGa4Id,
 } from "@/lib/analytics/ga4Client";
 import { configureGoogleAds, extractGoogleAdsId } from "@/lib/analytics/googleAdsGoals";
@@ -168,8 +169,9 @@ function loadAnalytics(cfg: AnalyticsConfig): CleanupFn {
   const owner = "consent-analytics";
   removeMarked(owner);
 
-  // GA4 NIE jest tu ładowany: pracuje w trybie domyślnej odmowy Google i jest
-  // uruchamiany niezależnie od tej bramki (patrz `Ga4ConsentBridge` niżej).
+  // GA4 NIE jest tu ładowany: ma własny efekt w komponencie niżej (zgoda ->
+  // `bootstrapGa4` tylko przy `categories.analytics` -> Google Ads), bo dzieli
+  // tag Google z Ads i wymaga ścisłej kolejności poleceń w warstwie danych.
 
   if (cfg.gtm_container_id) {
     // `gtm.blocklist` (przed wczytaniem kontenera) wyłącza w GTM szablon
@@ -294,8 +296,8 @@ export function ConsentScriptInjector() {
   const { categories, mounted } = useEffectiveConsent();
   // Identyfikator GA4 dla przeglądarki: tag z SSR > wpis z panelu > konektor >
   // stała (patrz `resolveBrowserGa4Id`). „Odłącz GA4" w panelu
-  // (`ga4_enabled: false`) zatrzymuje bootstrap i aktualizacje zgody - tag z SSR
-  // zostaje wtedy w trybie pełnej odmowy, czyli bez cookies i identyfikatorów.
+  // (`ga4_enabled: false`) zatrzymuje bootstrap i aktualizacje zgody - snippet
+  // SSR zostawia wtedy tylko zgodę domyślną i wyłącznik GA4, bez gtag.js.
   const ga4Id =
     analytics.ga4_enabled === false
       ? ""
@@ -304,61 +306,6 @@ export function ConsentScriptInjector() {
           connectorId: import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY,
         });
 
-  // GA4 w trybie domyślnej odmowy: strumień konfiguruje się od razu z wszystkimi
-  // kategoriami `denied`, a decyzja odwiedzającego jedynie je aktualizuje.
-  // Dlatego tu NIE ma bramki `categories.analytics` - jest nią sam Consent Mode.
-  //
-  // ROZDZIELENIE POLECEŃ OD SKRYPTU. `bootstrapGa4` wypycha polecenia do
-  // `window.dataLayer` SYNCHRONICZNIE (albo rozpoznaje, że zrobił to już snippet
-  // SSR), a sam plik gtag.js czeka na sygnał polityki `scheduleGtagLoad`:
-  // pierwszą interakcję (gtag ostatni w kolejce po interakcji), jawną decyzję o
-  // zgodzie albo globalny punkt ciszy strony (P0.3: ≥ 5 s po load i 5 s ciszy,
-  // limit 20 s). Do 2026-10-02 było to `afterPageLoad(…, 2000)`, do 2026-10-04
-  // bezczynność 2-8 s po load - oba trafiały w ślad Lighthouse'a, a Lantern liczy
-  // każde długie zadanie w śladzie. Semantyka zgody nie zmienia się ani o krok:
-  // `consent default`/`update` siedzą w warstwie danych, którą skrypt
-  // przetwarza od początku, gdy dojedzie. Kompromis (odwiedzający bez
-  // interakcji, który wychodzi przed punktem ciszy, ok. load + 10 s, nie wysyła
-  // `page_view`) jest opisany w nagłówku `gtagLoadPolicy.ts`.
-  //
-  // Samą politykę (i prymitywy P0.3) ładuje `import()` dopiero tutaj, po
-  // hydratacji - patrz `loadGtagLoadPolicy`. Cleanup przed jego
-  // rozstrzygnięciem (odmontowanie, zmiana strumienia) nie zakłada już
-  // żadnego sygnału. Gdy chunk nie dojedzie (np. dokument z cache brzegowego
-  // po wdrożeniu z nowymi hashami) albo polityka rzuci, tag ładuje się od razu:
-  // utracony pomiar byłby trwały, a koszt wraca tylko w tym przypadku awarii;
-  // dociąganie jest idempotentne, więc spóźniony sygnał polityki nie
-  // wstrzyknie drugiego skryptu.
-  useEffect(() => {
-    if (!mounted || !ga4Id) return;
-    let active = true;
-    let cancelLoad: (() => void) | null = null;
-    bootstrapGa4(ga4Id, {
-      scheduleScript: (load) => {
-        void loadGtagLoadPolicy()
-          .then(({ scheduleGtagLoad }) => {
-            if (active) cancelLoad = scheduleGtagLoad(load, { onDecision: onConsentDecision });
-          })
-          .catch(() => {
-            if (active) void load();
-          });
-      },
-    });
-    return () => {
-      active = false;
-      cancelLoad?.();
-    };
-  }, [mounted, ga4Id]);
-
-  // ZGODA, POTEM GOOGLE ADS - w TYM SAMYM efekcie i w tej kolejności (P1.1,
-  // TP-2). Snippet SSR i bootstrap nie konfigurują już Ads: `config AW` kazałby
-  // gtag.js dociągnąć kontener Ads (~200 KB, ~185 ms CPU) każdemu, także bez
-  // zgody. `ga4ConfigureAds` biegnie wyłącznie przy `categories.marketing ===
-  // true` (GPC zdejmuje marketing już w `useEffectiveConsent`) i PO
-  // `ga4ConsentUpdate`: gtag.js przetwarza warstwę danych po kolei, więc
-  // `config AW` przed aktualizacją zgody wysłałby pierwsze trafienie Ads
-  // powracającego odwiedzającego w stanie `denied`. Idempotencja (flaga i skan
-  // warstwy danych na `config AW` z HTML-a z cache) jest po stronie `ga4Client`.
   // Google Ads z panelu (Pixels -> Google Ads): identyfikator tagu i etykiety
   // konwersji trafiają do wysyłki PRZED konfiguracją Ads poniżej.
   const adsId = extractGoogleAdsId(marketing.google_ads_id);
@@ -368,10 +315,58 @@ export function ConsentScriptInjector() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adsId, adsLabelsKey]);
 
+  // TAG GOOGLE: ZGODA -> GA4 -> GOOGLE ADS -> BUFOR, w TYM SAMYM efekcie i w tej
+  // kolejności, bo gtag.js przetwarza warstwę danych po kolei.
+  //
+  //  1. `ga4ConsentUpdate` - decyzja odwiedzającego (GPC zdejmuje analitykę
+  //     i marketing już w `useEffectiveConsent`) i wyłącznik `ga-disable` GA4.
+  //  2. GA4 WYŁĄCZNIE PO ZGODZIE ANALITYCZNEJ (decyzja właściciela 2026-11-24;
+  //     EDPB 2/2023, art. 399 PKE). Do tej daty strumień konfigurował się
+  //     każdemu i gtag.js wysyłał pingi bez cookies w trybie odmowy - samo
+  //     uruchomienie skryptu na urządzeniu wymaga jednak zgody. Bez niej nie ma
+  //     ani `config G-…`, ani dociągania gtag.js ścieżką GA4.
+  //  3. Google Ads (`ga4ConfigureAds`) wyłącznie przy `categories.marketing` i PO
+  //     aktualizacji zgody - `config AW` przed nią wysłałby pierwsze trafienie
+  //     Ads w stanie `denied` (P1.1, TP-2). Wspólny tag ładuje się dla Ads od
+  //     razu, bez czekania na politykę GA4; GA4 przejmie ten sam skrypt.
+  //  4. `ga4FlushPending` - zdarzenia sprzed pierwszego rozstrzygnięcia zgody
+  //     (router liczy odsłonę, zanim zamontuje się ten komponent) idą do miejsc
+  //     docelowych z ważną zgodą albo przepadają.
+  //
+  // SAM gtag.js DLA GA4 JEST ODROCZONY także po zgodzie: polityka
+  // `scheduleGtagLoad` (`gtagLoadPolicy.ts`) dociąga go przy pierwszej
+  // interakcji, jawnej decyzji o zgodzie albo w globalnym punkcie ciszy strony
+  // (P0.3: ≥ 5 s po load i 5 s ciszy, limit 20 s), żeby ~90 KB obcego originu
+  // nie trafiło w okno hydratacji ani w ślad Lighthouse'a. Polecenia czekają w
+  // `window.dataLayer`, natywnej kolejce gtag.js. Politykę ładuje `import()` po
+  // hydratacji (`loadGtagLoadPolicy`); gdy chunk nie dojedzie albo polityka
+  // rzuci, tag ładuje się od razu - dociąganie jest idempotentne. Cleanup
+  // (zmiana decyzji, odmontowanie) anuluje zaplanowane dociągnięcie, a ponowny
+  // przebieg z tą samą zgodą planuje je od nowa (`bootstrapGa4`).
   useEffect(() => {
     if (!mounted || !ga4Id) return;
-    ga4ConsentUpdate(categories);
+    let active = true;
+    let cancelLoad: (() => void) | null = null;
+    ga4ConsentUpdate(categories, ga4Id);
+    if (categories.analytics === true) {
+      bootstrapGa4(ga4Id, {
+        scheduleScript: (load) => {
+          void loadGtagLoadPolicy()
+            .then(({ scheduleGtagLoad }) => {
+              if (active) cancelLoad = scheduleGtagLoad(load, { onDecision: onConsentDecision });
+            })
+            .catch(() => {
+              if (active) void load();
+            });
+        },
+      });
+    }
     if (categories.marketing === true && adsId) ga4ConfigureAds(adsId);
+    ga4FlushPending();
+    return () => {
+      active = false;
+      cancelLoad?.();
+    };
   }, [mounted, ga4Id, adsId, categories]);
 
   const analyticsCleanup = useRef<CleanupFn | null>(null);

@@ -1,5 +1,8 @@
-// GA4 w przeglądarce: tryb domyślnej odmowy Google, konfiguracja strumienia,
-// aktualizacja zgody, przejęcie tagu ze snippetu SSR, kształt poleceń w
+// GA4 w przeglądarce: GA4 wyłącznie po zgodzie analitycznej (decyzja
+// właściciela 2026-11-24 - bez `config G-…` i bez gtag.js przed zgodą, wyłącznik
+// `ga-disable`, kierowanie zdarzeń do miejsc docelowych z ważną zgodą, bufor
+// sprzed rozstrzygnięcia zgody), konfiguracja strumienia, aktualizacja zgody,
+// przejęcie stanu ze snippetu SSR, kształt poleceń w
 // `dataLayer`, Google Ads dopiero po zgodzie marketingowej (P1.1, TP-2:
 // `ga4ConfigureAds` idempotentne flagą i skanem warstwy danych), promise
 // dociągnięcia gtag.js (KONTRAKT ZADANIA kolejki P0.3) i czytanie
@@ -13,7 +16,9 @@ import {
   ga4ClientId,
   ga4ConfigureAds,
   ga4ConsentUpdate,
+  ga4DisableKey,
   ga4Event,
+  ga4FlushPending,
   ga4PageView,
   ga4SsrSnippet,
   GA4_MEASUREMENT_ID,
@@ -57,16 +62,39 @@ function uruchomSnippetSsr(ga4 = "G-TEST123", ads = "AW-123456789"): void {
 }
 
 /**
- * Snippet SPRZED P1.1 (wpis w cache brzegowym dokumentu): ten sam tekst, ale z
- * `gtag('config', AW)` PRZED konfiguracją GA4 - dokładnie tak, jak go
- * składał stary `ga4SsrSnippet`. Na nim `ga4ConfigureAds` musi rozpoznać, że
- * miejsce docelowe Ads jest już w warstwie danych.
+ * Snippet SPRZED 2026-11-24 (wpis w cache brzegowym dokumentu): konfigurował
+ * strumień GA4 przed zgodą i nie znał wyłącznika `ga-disable`. Odtwarzamy jego
+ * warstwę danych na bazie obecnego snippetu. `ads` - wariant sprzed P1.1, który
+ * niósł jeszcze `config AW` PRZED konfiguracją GA4; na nim `ga4ConfigureAds`
+ * musi rozpoznać, że miejsce docelowe Ads jest już w warstwie danych.
  */
-function uruchomSnippetSprzedP11(ga4 = "G-TEST123", ads = "AW-123456789"): void {
-  const nowy = ga4SsrSnippet(ga4, ads);
-  const configGa4 = `gtag('config',${JSON.stringify(ga4)}`;
-  expect(nowy).toContain(configGa4);
-  new Function(nowy.replace(configGa4, `gtag('config',${JSON.stringify(ads)});${configGa4}`))();
+function uruchomSnippetSprzed20261124(ga4 = "G-TEST123", ads = ""): void {
+  uruchomSnippetSsr(ga4, ads);
+  Reflect.deleteProperty(window, ga4DisableKey(ga4));
+  const g = (window as Layered).gtag as (...args: unknown[]) => void;
+  if (ads) g("config", ads);
+  g("config", ga4, { send_page_view: false });
+}
+
+const ZGODA_ANALITYCZNA = { necessary: true, functional: false, analytics: true, marketing: false };
+const ZGODA_MARKETINGOWA = {
+  necessary: true,
+  functional: false,
+  analytics: false,
+  marketing: true,
+};
+const ZGODA_PELNA = { necessary: true, functional: false, analytics: true, marketing: true };
+const BEZ_ZGODY = { necessary: true, functional: false, analytics: false, marketing: false };
+
+/** Ścieżka `ConsentScriptInjector` po zgodzie analitycznej: zgoda -> GA4 -> bufor. */
+function ga4PoZgodzie(ga4 = "G-TEST123"): void {
+  ga4ConsentUpdate(ZGODA_ANALITYCZNA, ga4);
+  bootstrapGa4(ga4);
+  ga4FlushPending();
+}
+
+function wylacznikGa4(ga4 = "G-TEST123"): unknown {
+  return Reflect.get(window, ga4DisableKey(ga4));
 }
 
 /** Polecenia `config` dla dowolnego miejsca docelowego Google Ads. */
@@ -86,8 +114,8 @@ function indeks(wpis: ArrayLike<unknown> | undefined): number {
  * bootstrap kliencki). Takie dokumenty żyją w cache'u brzegowym jeszcze przez
  * całe okno `s-maxage`, więc klient MUSI je rozpoznawać tak samo.
  */
-function uruchomStarySnippetSsr(ga4 = "G-TEST123", ads = "AW-123456789"): void {
-  uruchomSnippetSsr(ga4, ads);
+function uruchomStarySnippetSsr(ga4 = "G-TEST123"): void {
+  uruchomSnippetSprzed20261124(ga4);
   const tag = document.createElement("script");
   tag.async = true;
   tag.src = `${GTAG_SRC}?id=${encodeURIComponent(ga4 || ads)}`;
@@ -122,6 +150,7 @@ describe("GA4 w przeglądarce", () => {
   });
 
   it("wstawia tag Google tylko raz dla tego samego identyfikatora", () => {
+    ga4ConsentUpdate(ZGODA_ANALITYCZNA, "G-TEST123");
     bootstrapGa4("G-TEST123");
     bootstrapGa4("G-TEST123");
     expect(document.head.querySelectorAll('script[data-ga4-tag="G-TEST123"]').length).toBe(1);
@@ -172,12 +201,17 @@ describe("GA4 w przeglądarce", () => {
     });
   });
 
-  it("nie wysyła zdarzeń przed konfiguracją strumienia", () => {
+  it("nie wysyła zdarzeń przed zgodą; bufor sprzed jej rozstrzygnięcia schodzi po zgodzie raz", () => {
     ga4Event("test_event", { a: 1 });
+    // Bufor modułu, NIE warstwa danych - gtag.js wczytany inną drogą nie może
+    // przetworzyć zdarzenia sprzed zgody.
     expect(znajdz("event", "test_event")).toBeUndefined();
-    bootstrapGa4("G-TEST123");
-    ga4Event("test_event", { a: 1 });
-    expect(znajdz("event", "test_event")).toBeDefined();
+    ga4PoZgodzie();
+    expect(policz("event", "test_event")).toBe(1);
+    ga4FlushPending();
+    expect(policz("event", "test_event")).toBe(1);
+    ga4Event("test_event", { a: 2 });
+    expect(policz("event", "test_event")).toBe(2);
   });
 
   it("polecenia trafiają do dataLayer jako obiekty `arguments`, nie tablice", () => {
@@ -209,13 +243,16 @@ describe("GA4 w przeglądarce", () => {
   it("snippet SSR i bootstrap klienta nie konfigurują strumienia dwa razy (i żaden nie konfiguruje Ads)", () => {
     uruchomSnippetSsr("G-TEST123", "AW-123456789");
     expect(ssrGtagId()).toBe("G-TEST123");
+    expect(wylacznikGa4()).toBe(true);
 
+    ga4ConsentUpdate(ZGODA_ANALITYCZNA, "G-TEST123");
     bootstrapGa4("G-TEST123");
 
     expect(policz("consent", "default")).toBe(1);
     expect(policz("js")).toBe(1);
     expect(policzConfigAds()).toBe(0);
     expect(policz("config", "G-TEST123")).toBe(1);
+    expect(wylacznikGa4()).toBe(false);
     // Snippet nie ładuje już tagu, więc DOCIĄGNIĘCIE należy do klienta - ale
     // dokładnie jedno i tym samym identyfikatorem, którym SSR skonfigurował
     // strumień (drugi tag = drugi ping Google Ads przy wejściu).
@@ -226,8 +263,9 @@ describe("GA4 w przeglądarce", () => {
   });
 
   it("dokument SPRZED odroczenia tagu (z `<script src>` w head) nadal nie dostaje drugiego tagu", () => {
-    uruchomStarySnippetSsr("G-TEST123", "AW-123456789");
+    uruchomStarySnippetSsr("G-TEST123");
 
+    ga4ConsentUpdate(ZGODA_ANALITYCZNA, "G-TEST123");
     bootstrapGa4("G-TEST123");
 
     expect(policz("consent", "default")).toBe(1);
@@ -242,6 +280,7 @@ describe("GA4 w przeglądarce", () => {
   it("polecenia idą do warstwy NATYCHMIAST, a skrypt dopiero gdy wołający na to pozwoli", () => {
     let dociagnij: (() => Promise<void>) | null = null;
 
+    ga4ConsentUpdate(ZGODA_ANALITYCZNA, "G-TEST123");
     bootstrapGa4("G-TEST123", {
       scheduleScript: (load) => {
         dociagnij = load;
@@ -336,15 +375,21 @@ describe("GA4 w przeglądarce", () => {
     // Żadnego węzła w dokumencie - a strumień JEST rozpoznany.
     expect(document.head.querySelectorAll("script[src*=googletagmanager]")).toHaveLength(0);
     expect(ssrGtagId()).toBe("G-SSR0000001");
-    expect(isGa4Ready()).toBe(true);
+    // Pieczątka mówi „zgoda domyślna jest w warstwie", nie „strumień gotowy":
+    // bez zgody GA4 nie ma miejsca docelowego.
+    expect(isGa4Ready()).toBe(false);
     expect(resolveBrowserGa4Id({ settingsId: "G-PANEL1234" })).toBe("G-SSR0000001");
   });
 
-  it("pierwsza odsłona nie ginie, gdy snippet SSR skonfigurował strumień, a bootstrap klienta jeszcze nie ruszył", () => {
+  it("pierwsza odsłona sprzed montażu czeka w buforze i po zgodzie trafia do GA4 dokładnie raz", () => {
     uruchomSnippetSsr();
-    expect(isGa4Ready()).toBe(true);
+    expect(isGa4Ready()).toBe(false);
 
     ga4PageView("/analizy", "Analizy", "pl");
+    expect(znajdz("event", "page_view")).toBeUndefined();
+
+    ga4PoZgodzie();
+    expect(policz("event", "page_view")).toBe(1);
 
     const odslona = znajdz("event", "page_view");
     expect(odslona?.[2]).toMatchObject({ page_title: "Analizy", language: "pl" });
@@ -354,6 +399,7 @@ describe("GA4 w przeglądarce", () => {
 
   it("page_location bez poświadczeń: token w ścieżce i parametrach zamaskowany, fragment odcięty", () => {
     uruchomSnippetSsr();
+    ga4PoZgodzie();
     const before = `${location.pathname}${location.search}${location.hash}`;
     history.pushState(
       {},
@@ -381,6 +427,7 @@ describe("GA4 w przeglądarce", () => {
 
   it("page_location bez `location` (SSR) = maskowana ścieżka wołającego", () => {
     uruchomSnippetSsr();
+    ga4PoZgodzie();
     vi.stubGlobal("location", undefined);
     try {
       ga4PageView("/certificates/ABCD-EFGH-JKMN-PQRS?code=x#frag", "Certyfikat", "pl");
@@ -417,6 +464,7 @@ describe("GA4 w przeglądarce", () => {
     ],
   ])("page_location: %s (także w `set`)", (_opis, adres, oczekiwanaSciezka) => {
     uruchomSnippetSsr();
+    ga4PoZgodzie();
     const before = `${location.pathname}${location.search}${location.hash}`;
     history.pushState({}, "", adres);
     try {
@@ -441,6 +489,8 @@ describe("GA4 w przeglądarce", () => {
     // Reguła telefonu wzięłaby 9 cyfr identyfikatora konta za numer, a
     // `send_to` z `[redacted-phone]` to konwersja, która nie trafia na konto.
     uruchomSnippetSsr();
+    ga4ConsentUpdate(ZGODA_MARKETINGOWA, "G-TEST123");
+    ga4ConfigureAds("AW-123456789");
     const sendTo = "AW-123456789/abCdEfGhIj";
     ga4Event("conversion", { send_to: sendTo, transaction_id: "ord_1" });
     expect(znajdz("event", "conversion")?.[2]).toEqual({
@@ -455,21 +505,21 @@ describe("GA4 w przeglądarce", () => {
     expect(warstwa().some((wpis) => wpis[0] === "set")).toBe(false);
   });
 
-  it("snippet SSR: zgoda domyślna PRZED konfiguracją, wyłącznie GA4 (bez `config AW`), brak parametrów UA", () => {
+  it("snippet SSR: zgoda domyślna i wyłącznik GA4, BEZ żadnego `config` (GA4 dopiero po zgodzie), brak parametrów UA", () => {
     const snippet = ga4SsrSnippet(" G-TEST123 ", "AW-123456789");
     expect(snippet.indexOf("gtag('consent','default'")).toBeGreaterThanOrEqual(0);
-    expect(snippet.indexOf("gtag('consent','default'")).toBeLessThan(
-      snippet.indexOf("gtag('config'"),
-    );
+    expect(snippet.indexOf("gtag('consent','default'")).toBeLessThan(snippet.indexOf("gtag('js'"));
     // Consent Mode `default` z `wait_for_update:500` - bajt w bajt jak przed P1.1.
     expect(snippet).toContain(
       "gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted',wait_for_update:500});",
     );
-    expect(snippet).toContain(`gtag('config',"G-TEST123",{send_page_view:false});`);
+    // Decyzja właściciela 2026-11-24: `config G-…` przed zgodą analityczną
+    // wystarczyłby, żeby gtag.js wczytany dla Ads wysyłał do GA4 pingi bez cookies.
+    expect(snippet).not.toContain("gtag('config'");
+    expect(snippet).toContain(`window["ga-disable-G-TEST123"]=true;`);
     // TP-2: identyfikator Ads zostaje w sygnaturze (`__root.tsx`), ale do
     // snippetu nie trafia - przed zgodą marketingową nie ma czego konfigurować.
     expect(snippet).not.toContain("AW-123456789");
-    expect(snippet.match(/gtag\('config'/g)).toHaveLength(1);
     expect(snippet).not.toContain("anonymize_ip");
     expect(snippet).toContain("window.gtag=gtag;");
     expect(snippet).toContain(`window.__nesGa4SsrTag="G-TEST123";`);
@@ -477,10 +527,98 @@ describe("GA4 w przeglądarce", () => {
     expect(ga4SsrSnippet("", "AW-123456789")).toBe("");
   });
 
-  it("snippet SSR wykonany w przeglądarce nie zostawia `config AW` w warstwie danych", () => {
+  it("snippet SSR wykonany w przeglądarce nie zostawia żadnego `config` i wyłącza GA4", () => {
     uruchomSnippetSsr("G-TEST123", "AW-123456789");
+    expect(policz("config")).toBe(0);
+    expect(policz("consent", "default")).toBe(1);
+    expect(wylacznikGa4()).toBe(true);
+  });
+
+  it("bez zgody (ścieżka `ConsentScriptInjector`): ani `config G-…`, ani gtag.js, ani zdarzeń w warstwie", () => {
+    uruchomSnippetSsr();
+    ga4PageView("/analizy", "Analizy", "pl");
+    ga4Event("test_event", { a: 1 });
+    ga4ConsentUpdate(BEZ_ZGODY, "G-TEST123");
+    ga4FlushPending();
+    ga4Event("po_odmowie", { a: 1 });
+    ga4PageView("/kolejna", "Kolejna", "pl");
+    ga4FlushPending();
+    expect(policz("config")).toBe(0);
+    expect(policz("event")).toBe(0);
+    expect(warstwa().some((wpis) => wpis[0] === "set" && typeof wpis[1] === "object")).toBe(false);
+    expect(document.head.querySelectorAll(`script[src^="${GTAG_SRC}"]`)).toHaveLength(0);
+    expect(wylacznikGa4()).toBe(true);
+    expect(isGa4Ready()).toBe(false);
+  });
+
+  it("sama zgoda marketingowa: Google Ads dostaje zdarzenia wyłącznie z `send_to` AW, GA4 nic", () => {
+    uruchomSnippetSsr();
+    ga4ConsentUpdate(ZGODA_MARKETINGOWA, "G-TEST123");
+    ga4ConfigureAds("AW-123456789");
+    ga4FlushPending();
+    ga4Event("ads_conversion_www");
+    expect(policz("config", "G-TEST123")).toBe(0);
+    expect(znajdz("event", "ads_conversion_www")?.[2]).toEqual({ send_to: "AW-123456789" });
+    expect(wylacznikGa4()).toBe(true);
+  });
+
+  it("wycofanie zgody analitycznej: wyłącznik wraca, a zdarzenia nie trafiają już do GA4", () => {
+    uruchomSnippetSsr();
+    ga4ConsentUpdate(ZGODA_PELNA, "G-TEST123");
+    bootstrapGa4("G-TEST123");
+    ga4ConfigureAds("AW-123456789");
+    ga4Event("przed");
+    // Oba miejsca aktywne - kształt jak we fragmentach Google, bez `send_to`.
+    expect(znajdz("event", "przed")?.[2]).toEqual({});
+    expect(wylacznikGa4()).toBe(false);
+
+    ga4ConsentUpdate(ZGODA_MARKETINGOWA, "G-TEST123");
+    expect(wylacznikGa4()).toBe(true);
+    ga4Event("tylko_ads");
+    expect(znajdz("event", "tylko_ads")?.[2]).toEqual({ send_to: "AW-123456789" });
+
+    ga4ConsentUpdate(BEZ_ZGODY, "G-TEST123");
+    ga4Event("nikt");
+    ga4Event("conversion", { send_to: "AW-123456789/abCdEfGhIj" });
+    expect(znajdz("event", "nikt")).toBeUndefined();
+    expect(znajdz("event", "conversion")).toBeUndefined();
+  });
+
+  it("wycofanie zgody marketingowej przy zgodzie analitycznej: zdarzenia tylko z `send_to` GA4", () => {
+    uruchomSnippetSsr();
+    ga4ConsentUpdate(ZGODA_PELNA, "G-TEST123");
+    bootstrapGa4("G-TEST123");
+    ga4ConfigureAds("AW-123456789");
+    ga4ConsentUpdate(ZGODA_ANALITYCZNA, "G-TEST123");
+    ga4Event("tylko_ga4");
+    expect(znajdz("event", "tylko_ga4")?.[2]).toEqual({ send_to: "G-TEST123" });
+  });
+
+  it("zgoda udzielona w trakcie wizyty: GA4 dostaje odsłonę bieżącej strony dokładnie raz", () => {
+    uruchomSnippetSsr();
+    ga4PageView("/analizy", "Analizy", "pl");
+    ga4ConsentUpdate(BEZ_ZGODY, "G-TEST123");
+    ga4FlushPending();
+    expect(policz("event", "page_view")).toBe(0);
+
+    ga4PoZgodzie();
+    expect(policz("event", "page_view")).toBe(1);
+    ga4FlushPending();
+    expect(policz("event", "page_view")).toBe(1);
+  });
+
+  it("dokument z cache sprzed 2026-11-24 (`config G-…` w snippecie): po zgodzie bez drugiego `config`", () => {
+    uruchomSnippetSprzed20261124("G-TEST123");
+    ga4PoZgodzie();
     expect(policz("config", "G-TEST123")).toBe(1);
-    expect(policzConfigAds()).toBe(0);
+    expect(wylacznikGa4()).toBe(false);
+  });
+
+  it("dokument z cache sprzed 2026-11-24 bez zgody analitycznej: wyłącznik GA4 stawia aktualizacja zgody", () => {
+    uruchomSnippetSprzed20261124("G-TEST123");
+    expect(wylacznikGa4()).toBeUndefined();
+    ga4ConsentUpdate(ZGODA_MARKETINGOWA, "G-TEST123");
+    expect(wylacznikGa4()).toBe(true);
   });
 
   it("resolveBrowserGa4Id: tag z SSR > wpis panelu > konektor > stała; klucz API nigdy nie przechodzi", () => {
@@ -578,7 +716,7 @@ describe("Google Ads dopiero po zgodzie marketingowej - ga4ConfigureAds (P1.1, T
   });
 
   it("idempotentne skanem warstwy: dokument z cache sprzed P1.1 (`config AW` w snippecie) nie dostaje drugiego", () => {
-    uruchomSnippetSprzedP11("G-TEST123", ADS);
+    uruchomSnippetSprzed20261124("G-TEST123", ADS);
     expect(policz("config", ADS)).toBe(1);
     bootstrapGa4("G-TEST123");
     ga4ConsentUpdate(zgodaMarketingowa);

@@ -8,10 +8,10 @@
 // 1:1 z fragmentow dostarczonych przez wlasciciela (2026-10-22) - zmiana
 // litery odcina cel od pomiaru, wiec sa stale i objete testem.
 //
-// ZGODA. `ga4Event` wpada do `window.dataLayer`; bez zgody marketingowej
-// Consent Mode trzyma `ad_storage: denied` i Ads nie zaliczy konwersji
-// (zdarzenie liczy nadal GA4). To zamierzone - cel reklamowy nie moze
-// obchodzic decyzji odwiedzajacego.
+// ZGODA. `ga4Event` kieruje zdarzenie wylacznie do miejsc docelowych z wazna
+// zgoda (`ga4Client`, od 2026-11-24): Google Ads dostaje je tylko po zgodzie
+// marketingowej, GA4 tylko po analitycznej, a bez zadnej zgody zdarzenie nie
+// wychodzi. Cel reklamowy nie moze obchodzic decyzji odwiedzajacego.
 //
 // MOMENT WYZWOLENIA. Konwersje formularza i rejestracji odpalamy WYLACZNIE
 // po potwierdzeniu zapisu przez serwer, nigdy na klikniecie "wyslij" -

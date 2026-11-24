@@ -532,16 +532,18 @@ describe("ConsentScriptInjector - kontrakt 1: bez zgody nie ma skryptu", () => {
     for (const needle of [GTM_ID, PLAUSIBLE_URL, META_ID, LINKEDIN_ID, TIKTOK_ID]) {
       expect(documentMentions(needle)).toBe(false);
     }
-    // GA4 jest wyjątkiem z rozmysłem: pracuje w trybie domyślnej odmowy Google,
-    // więc jego tag wolno wczytać bez zgody - z KAŻDĄ kategorią `denied`.
-    // Zgoda domyślna jest w warstwie OD RAZU, tag dociąga się po bezczynności.
+    // GA4 NIE jest już wyjątkiem (decyzja właściciela 2026-11-24; EDPB 2/2023,
+    // art. 399 PKE): bez zgody analitycznej nie ma ani `config G-…`, ani gtag.js
+    // - także po interakcji. W warstwie zostaje sama zgoda domyślna, a wyłącznik
+    // `ga-disable` stoi na `true`.
     expect(consentDefault()).toMatchObject({
       analytics_storage: "denied",
       ad_storage: "denied",
     });
-    expect(document.head.querySelectorAll("script[data-ga4-tag]")).toHaveLength(0);
+    expect(configEntry(GA4_ID)).toBeUndefined();
+    expect(Reflect.get(window, `ga-disable-${GA4_ID}`)).toBe(true);
     await poInterakcji();
-    expect(document.head.querySelectorAll("script[data-ga4-tag]")).toHaveLength(1);
+    expect(document.head.querySelectorAll('script[src*="googletagmanager"]')).toHaveLength(0);
   });
 
   it("zgoda tylko na analitykę nie wstrzykuje marketingu", () => {
@@ -572,6 +574,23 @@ describe("ConsentScriptInjector - kontrakt 1: bez zgody nie ma skryptu", () => {
     for (const needle of [GTM_ID, PLAUSIBLE_URL]) {
       expect(documentMentions(needle)).toBe(false);
     }
+    // Tag Google wczytany dla Google Ads nie może konfigurować GA4: bez zgody
+    // analitycznej nie ma `config G-…`, a wyłącznik `ga-disable` stoi na `true`.
+    expect(configEntry(GA4_ID)).toBeUndefined();
+    expect(Reflect.get(window, `ga-disable-${GA4_ID}`)).toBe(true);
+  });
+
+  it("wycofanie zgody analitycznej przywraca wyłącznik GA4 (`ga-disable`)", () => {
+    configureEverything();
+    grant({ analytics: true, marketing: false });
+    const view = renderInjector();
+    expect(configEntry(GA4_ID)).toBeDefined();
+    expect(Reflect.get(window, `ga-disable-${GA4_ID}`)).toBe(false);
+
+    grant({ analytics: false, marketing: false });
+    view.rerender(<ConsentScriptInjector />);
+
+    expect(Reflect.get(window, `ga-disable-${GA4_ID}`)).toBe(true);
   });
 
   it("dopiero montaż klienta (mounted false -> true) uruchamia wstrzyknięcie", () => {
@@ -1286,11 +1305,12 @@ describe("ConsentScriptInjector - Google Ads dopiero po zgodzie marketingowej (T
   });
 
   it("dokument z cache brzegowego sprzed P1.1 (snippet z `config AW`) + zgoda marketingowa: nadal jeden `config AW`", () => {
-    const configGa4 = `gtag('config',${JSON.stringify(GA4_MEASUREMENT_ID)}`;
-    const legacy = ga4SsrSnippet(GA4_MEASUREMENT_ID, GOOGLE_ADS_ID).replace(
-      configGa4,
-      `gtag('config',${JSON.stringify(GOOGLE_ADS_ID)});${configGa4}`,
-    );
+    // Snippet sprzed P1.1 niósł `config AW` i `config G-…` (ten drugi aż do
+    // 2026-11-24) - odtwarzamy jego warstwę danych na bazie obecnego snippetu.
+    const legacy =
+      ga4SsrSnippet(GA4_MEASUREMENT_ID, GOOGLE_ADS_ID) +
+      `if(window.gtag){window.gtag('config',${JSON.stringify(GOOGLE_ADS_ID)});` +
+      `window.gtag('config',${JSON.stringify(GA4_MEASUREMENT_ID)},{send_page_view:false});}`;
     expect(legacy).toContain(GOOGLE_ADS_ID);
     new Function(legacy)();
     grant({ analytics: true, marketing: true });

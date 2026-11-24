@@ -219,15 +219,15 @@ export function flush(_force = false): void {
 }
 
 /**
- * Kopia zdarzenia do GA4. Wysyłana ZANIM zadziała nasza bramka zgody, bo GA4
- * pracuje w trybie domyślnej odmowy Google: bez zgody nie zapisuje cookies ani
- * identyfikatorów, a trafienie zasila wyłącznie modelowanie. Zgoda przełącza
- * `analytics_storage` w `ga4Client`, więc bramka jest tam, nie tutaj.
+ * Kopia zdarzenia do GA4. Bramka zgody jest w `ga4Client`, nie tutaj: od
+ * 2026-11-24 (decyzja właściciela; EDPB 2/2023, art. 399 PKE) `ga4Event` kieruje
+ * zdarzenie wyłącznie do miejsc docelowych z ważną zgodą - GA4 po zgodzie
+ * analitycznej, Google Ads po marketingowej - a przed rozstrzygnięciem zgody
+ * trzyma je w buforze modułu. Bez zgody kopia nie wychodzi wcale.
  *
- * Domyślna odmowa NIE oznacza pustego ładunku: ping bez cookies niesie nazwę
- * i parametry zdarzenia. Bramka zgody chroni więc tylko identyfikatory, a treść
- * (fraza, `meta`, ścieżka) jest redagowana w `ga4EventParams` - tym samym
- * kompletem redaktorów co na naszym serwerze.
+ * Treść (fraza, `meta`, ścieżka) jest mimo to redagowana w `ga4EventParams` -
+ * tym samym kompletem redaktorów co na naszym serwerze: zgoda nie zwalnia
+ * z minimalizacji danych.
  */
 function mirrorToGa4(event: QueuedEvent): void {
   try {
