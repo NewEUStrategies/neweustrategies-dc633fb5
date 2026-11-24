@@ -5,11 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   ADS_GOAL_FORM_PAGE,
   ADS_GOAL_FORM_SUBMIT,
-  ADS_GOAL_PAGE_VIEW_1,
-  ADS_GOAL_PAGE_VIEW_WWW,
   ADS_GOAL_REGISTRATION,
   trackAdsFormGoals,
-  trackAdsPageViewGoals,
   trackAdsRegistrationGoal,
 } from "../adsGoals";
 import { bootstrapGa4, resetGa4BootstrapForTests } from "../ga4Client";
@@ -42,13 +39,6 @@ beforeEach(() => {
 });
 
 describe("adsGoals - nazwy celow Google Ads", () => {
-  it("cele odsłon wysyłaja oba zdarzenia z fragmentow Ads", () => {
-    trackAdsPageViewGoals();
-    expect(eventNames()).toEqual([ADS_GOAL_PAGE_VIEW_WWW, ADS_GOAL_PAGE_VIEW_1]);
-    expect(ADS_GOAL_PAGE_VIEW_WWW).toBe("ads_conversion_www");
-    expect(ADS_GOAL_PAGE_VIEW_1).toBe("ads_conversion_PAGE_VIEW_1");
-  });
-
   it("cel rejestracji wysyla zdarzenie strony rejestracji", () => {
     trackAdsRegistrationGoal();
     expect(eventNames()).toEqual([ADS_GOAL_REGISTRATION]);

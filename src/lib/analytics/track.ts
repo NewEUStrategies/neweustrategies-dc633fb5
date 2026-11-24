@@ -35,7 +35,7 @@ import { sendBeaconPayload } from "@/lib/observability/report";
 import { redactPii } from "@/lib/observability/redact";
 import { hasAnalyticsConsent } from "@/lib/ads/consent";
 import { supabase } from "@/integrations/supabase/client";
-import { trackAdsPageViewGoals } from "./adsGoals";
+import { AD_PIXEL_CONVERSION_EVENT, AD_PIXEL_VISIT_EVENT } from "./adPixels";
 import { trackLinkedInPageView } from "./linkedinInsightEvents";
 import { trackMetaPageView } from "./metaPixelEvents";
 import { trackXPageView } from "./xPixelEvents";
@@ -229,7 +229,18 @@ export function flush(_force = false): void {
  * (fraza, `meta`, ścieżka) jest redagowana w `ga4EventParams` - tym samym
  * kompletem redaktorów co na naszym serwerze.
  */
+/** Zdarzenia tylko dla wewnętrznego panelu Ad Pixels - nie trafiają do GA4. */
+const GA4_EXCLUDED_EVENTS: ReadonlySet<string> = new Set([
+  AD_PIXEL_VISIT_EVENT,
+  AD_PIXEL_CONVERSION_EVENT,
+]);
+
+export function isGa4MirroredEvent(name: string): boolean {
+  return !GA4_EXCLUDED_EVENTS.has(name);
+}
+
 function mirrorToGa4(event: QueuedEvent): void {
+  if (!isGa4MirroredEvent(event.name)) return;
   try {
     const name = ga4EventName(event.name);
     ga4Event(
@@ -266,10 +277,8 @@ export function track(input: AnalyticsEventInput): void {
   };
   if (input.name === "page_view") {
     ga4PageView(mirrored.path, undefined, mirrored.lang);
-    // Cele odsłon Google Ads (fragmenty z panelu Ads, 2026-10-22):
-    // `ads_conversion_www` + `ads_conversion_PAGE_VIEW_1` - raz na
-    // wyrenderowana strone, patrz `adsGoals.ts`.
-    trackAdsPageViewGoals();
+    // Odsłony NIE są celem Google Ads: dawne `ads_conversion_www` /
+    // `ads_conversion_PAGE_VIEW_1` zawyżały kluczowe zdarzenia GA4.
     // LinkedIn Insight: odsłona przejścia SPA (pierwszą liczy sam tag).
     trackLinkedInPageView(mirrored.path);
     // Piksel X: odsłona przejścia SPA (pierwszą liczy kod bazowy).

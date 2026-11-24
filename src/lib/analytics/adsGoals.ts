@@ -15,34 +15,19 @@
 //
 // MOMENT WYZWOLENIA. Konwersje formularza i rejestracji odpalamy WYLACZNIE
 // po potwierdzeniu zapisu przez serwer, nigdy na klikniecie "wyslij" -
-// inaczej Ads liczylby odrzucone proby. Cele odsłon ida z `ga4PageView`,
-// czyli raz na faktycznie wyrenderowana strone SPA.
+// inaczej Ads liczylby odrzucone proby.
+// Odsłony nie sa celem Ads (zawyzaly kluczowe zdarzenia GA4).
 
 import { ga4Event } from "./ga4Client";
 import { trackMetaEvent } from "./metaPixelEvents";
 import { trackAdsGoal } from "./adsNativeGoals";
 
-/** "Wyswietlenie strony" - cel 1 (fragment: ads_conversion_www). */
-export const ADS_GOAL_PAGE_VIEW_WWW = "ads_conversion_www";
-/** "Wyswietlenie strony" - cel 2 (fragment: ads_conversion_PAGE_VIEW_1). */
-export const ADS_GOAL_PAGE_VIEW_1 = "ads_conversion_PAGE_VIEW_1";
 /** "Rejestracja" konta (fragment: ads_conversion_Strona_rejestracji_1). */
 export const ADS_GOAL_REGISTRATION = "ads_conversion_Strona_rejestracji_1";
 /** "Przeslanie formularza kontaktowego" - wariant strony (fragment: ads_conversion_Formularz_1). */
 export const ADS_GOAL_FORM_PAGE = "ads_conversion_Formularz_1";
 /** "Przeslanie formularza kontaktowego" - wariant klikniecia (fragment: ads_submit_form). */
 export const ADS_GOAL_FORM_SUBMIT = "ads_submit_form";
-
-/**
- * Cele odsłon. Wołane z `ga4PageView`, wiec dokladnie raz na wyrenderowana
- * strone (pierwsza odsłona SSR + kazda nawigacja SPA) - zgodnie z zaleceniem
- * Ads "wklej na tych stronach, ktore chcesz objac pomiarem" (u nas: cala
- * witryna). Bez parametrow - fragmenty Ads ich nie niosa.
- */
-export function trackAdsPageViewGoals(): void {
-  ga4Event(ADS_GOAL_PAGE_VIEW_WWW);
-  ga4Event(ADS_GOAL_PAGE_VIEW_1);
-}
 
 /**
  * Cel rejestracji konta. Wołac PO udanym `supabase.auth.signUp` (konto
