@@ -863,7 +863,12 @@ export async function createPlanCheckoutSession(
       ...(mode === "subscription"
         ? {
             subscription_data: {
-              metadata: { userId: input.userId, planId: input.planId, orderId: input.orderId },
+              metadata: {
+                userId: input.userId,
+                planId: input.planId,
+                orderId: input.orderId,
+                ...ga4Consent,
+              },
               // Trial przekazujemy TYLKO gdy plan go ma - `trial_period_days: 0`
               // jest u operatora błędem walidacji, nie "brakiem triala".
               ...(trialPeriodDays ? { trial_period_days: trialPeriodDays } : {}),

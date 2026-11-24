@@ -15,9 +15,11 @@ import {
   bootstrapGa4,
   ga4ClientId,
   ga4ConfigureAds,
+  ga4AnalyticsEvent,
   ga4ConsentUpdate,
   ga4DisableKey,
   ga4Event,
+  ga4MeasurementTarget,
   ga4FlushPending,
   ga4PageView,
   ga4SsrSnippet,
@@ -605,6 +607,43 @@ describe("GA4 w przeglądarce", () => {
     expect(policz("event", "page_view")).toBe(1);
     ga4FlushPending();
     expect(policz("event", "page_view")).toBe(1);
+  });
+
+  it("`ga4AnalyticsEvent`: tylko GA4 (`send_to: G-…`), nawet gdy Ads też ma zgodę; bez zgody analitycznej nic", () => {
+    uruchomSnippetSsr();
+    ga4AnalyticsEvent("przed_zgoda", { a: 1 });
+    ga4ConsentUpdate(ZGODA_MARKETINGOWA, "G-TEST123");
+    ga4ConfigureAds("AW-123456789");
+    ga4FlushPending();
+    ga4AnalyticsEvent("tylko_marketing", { a: 1 });
+    expect(znajdz("event", "przed_zgoda")).toBeUndefined();
+    expect(znajdz("event", "tylko_marketing")).toBeUndefined();
+
+    ga4ConsentUpdate(ZGODA_PELNA, "G-TEST123");
+    bootstrapGa4("G-TEST123");
+    ga4AnalyticsEvent("badge", { a: 1 });
+    expect(znajdz("event", "badge")?.[2]).toEqual({ a: 1, send_to: "G-TEST123" });
+  });
+
+  it("`ga4AnalyticsEvent` sprzed rozstrzygnięcia zgody czeka w buforze i po zgodzie idzie tylko do GA4", () => {
+    uruchomSnippetSsr();
+    ga4AnalyticsEvent("badge", { a: 1 });
+    expect(znajdz("event", "badge")).toBeUndefined();
+    ga4ConsentUpdate(ZGODA_PELNA, "G-TEST123");
+    bootstrapGa4("G-TEST123");
+    ga4ConfigureAds("AW-123456789");
+    ga4FlushPending();
+    expect(policz("event", "badge")).toBe(1);
+    expect(znajdz("event", "badge")?.[2]).toEqual({ a: 1, send_to: "G-TEST123" });
+  });
+
+  it("`ga4MeasurementTarget`: strumień z bootstrapu > pieczątka SSR > stała wdrożenia", () => {
+    expect(ga4MeasurementTarget()).toBe(GA4_MEASUREMENT_ID);
+    uruchomSnippetSsr("G-SSR0000001");
+    expect(ga4MeasurementTarget()).toBe("G-SSR0000001");
+    ga4ConsentUpdate(ZGODA_ANALITYCZNA, "G-PANEL00001");
+    bootstrapGa4("G-PANEL00001");
+    expect(ga4MeasurementTarget()).toBe("G-PANEL00001");
   });
 
   it("dokument z cache sprzed 2026-11-24 (`config G-…` w snippecie): po zgodzie bez drugiego `config`", () => {

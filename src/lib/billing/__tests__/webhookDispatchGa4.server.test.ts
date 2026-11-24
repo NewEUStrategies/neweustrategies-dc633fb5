@@ -200,10 +200,10 @@ describe("zgoda analityczna kupującego - bez niej zakup nie idzie do GA4", () =
   });
 
   it.each([
-    ["\"0\"", "0"],
+    ['"0"', "0"],
     ["true (nie napis)", true],
     ["1 (liczba)", 1],
-    ["\"yes\"", "yes"],
+    ['"yes"', "yes"],
   ])("flaga %s to nie zgoda", async (_opis, wartosc) => {
     db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
 
@@ -212,7 +212,7 @@ describe("zgoda analityczna kupującego - bez niej zakup nie idzie do GA4", () =
     expect(h.sendGa4Purchase).not.toHaveBeenCalled();
   });
 
-  it("flaga \"1\" (zgoda zapisana przez kasę) - zakup idzie do strumienia najemcy", async () => {
+  it('flaga "1" (zgoda zapisana przez kasę) - zakup idzie do strumienia najemcy', async () => {
     db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
 
     await paid(oneTime({ orderId: "order-1", ...ZGODA }));

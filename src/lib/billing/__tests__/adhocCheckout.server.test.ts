@@ -51,6 +51,13 @@ const h = vi.hoisted(() => {
   return { fns, stripe, envs };
 });
 
+// Zgoda analityczna kupującego z ciasteczka i GPC żądania - czytnik ma własne
+// testy (`ga4PurchaseConsent.test.ts`); tu liczy się, gdzie kasa ją kładzie.
+const ga4ConsentState = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+vi.mock("@/lib/analytics/ga4PurchaseConsent.server", () => ({
+  ga4PurchaseConsentForRequest: () => ({ ...ga4ConsentState.value }),
+}));
+
 vi.mock("@/lib/stripe.server", () => ({
   getStripeClient: (env: string) => {
     h.envs.push(env);
@@ -346,6 +353,25 @@ describe("createAdhocCheckoutSession - kształt sesji", () => {
     expect(params.payment_intent_data?.description).toBe("Dostęp do artykułu");
   });
 
+  it("zgoda analityczna z żądania trafia do metadanych sesji i intencji (GA4 tylko po zgodzie)", async () => {
+    ga4ConsentState.value = { ga4Consent: "1" };
+    try {
+      await createAdhocCheckoutSession(adhoc({ userId: "user-1" }));
+    } finally {
+      ga4ConsentState.value = {};
+    }
+
+    expect(lastSession().metadata).toMatchObject({ ga4Consent: "1" });
+    expect(lastSession().payment_intent_data?.metadata).toMatchObject({ ga4Consent: "1" });
+  });
+
+  it("bez zgody w żądaniu flagi NIE ma - także gdy wołający próbuje ją podać", async () => {
+    await createAdhocCheckoutSession(adhoc({ userId: "user-1", metadata: { ga4Consent: "1" } }));
+
+    expect(lastSession().metadata).not.toHaveProperty("ga4Consent");
+    expect(lastSession().payment_intent_data?.metadata).not.toHaveProperty("ga4Consent");
+  });
+
   it("metadane wywołującego nadpisują pola bazowe zamówienia", async () => {
     // UWAGA: dokumentuje obecne zachowanie, patrz raport.
     await createAdhocCheckoutSession(
@@ -493,6 +519,24 @@ describe("createPlanCheckoutSession", () => {
 
     await createPlanCheckoutSession({ ...plan(), trialDays: Number.NaN });
     expect(lastSession().subscription_data).not.toHaveProperty("trial_period_days");
+  });
+
+  it("zgoda analityczna z żądania trafia do metadanych sesji i subskrypcji planu", async () => {
+    ga4ConsentState.value = { ga4Consent: "1" };
+    try {
+      await createPlanCheckoutSession(plan());
+    } finally {
+      ga4ConsentState.value = {};
+    }
+
+    const params = lastSession();
+    expect(params.metadata).toEqual({
+      userId: "user-1",
+      planId: "plan_pro",
+      orderId: "ord_1",
+      ga4Consent: "1",
+    });
+    expect(params.subscription_data?.metadata).toEqual(params.metadata);
   });
 
   it("dla ceny cyklicznej zakłada subskrypcję i powiela metadane na subskrypcji", async () => {
