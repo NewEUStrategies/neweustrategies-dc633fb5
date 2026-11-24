@@ -1578,11 +1578,24 @@ export type Database = {
       }
       career_applications: {
         Row: {
+          closed_at: string | null
+          closure_notice_sent_at: string | null
+          consent_nonce: string
           created_at: string
+          data_purged_at: string | null
+          extra_data_withdrawn_at: string | null
+          future_consent_at: string | null
+          future_consent_basis: string | null
+          future_consent_until: string | null
+          future_consent_withdrawn_at: string | null
+          future_notice_sent_at: string | null
+          future_reminder_sent_at: string | null
           id: string
+          legacy_notice_sent_at: string | null
           message_id: string
           next_step_at: string | null
           owner_id: string | null
+          pool_invite_sent_at: string | null
           rating: number | null
           rejection_reason: string
           stage: Database["public"]["Enums"]["career_stage"]
@@ -1592,11 +1605,24 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          closed_at?: string | null
+          closure_notice_sent_at?: string | null
+          consent_nonce?: string
           created_at?: string
+          data_purged_at?: string | null
+          extra_data_withdrawn_at?: string | null
+          future_consent_at?: string | null
+          future_consent_basis?: string | null
+          future_consent_until?: string | null
+          future_consent_withdrawn_at?: string | null
+          future_notice_sent_at?: string | null
+          future_reminder_sent_at?: string | null
           id?: string
+          legacy_notice_sent_at?: string | null
           message_id: string
           next_step_at?: string | null
           owner_id?: string | null
+          pool_invite_sent_at?: string | null
           rating?: number | null
           rejection_reason?: string
           stage?: Database["public"]["Enums"]["career_stage"]
@@ -1606,11 +1632,24 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          closed_at?: string | null
+          closure_notice_sent_at?: string | null
+          consent_nonce?: string
           created_at?: string
+          data_purged_at?: string | null
+          extra_data_withdrawn_at?: string | null
+          future_consent_at?: string | null
+          future_consent_basis?: string | null
+          future_consent_until?: string | null
+          future_consent_withdrawn_at?: string | null
+          future_notice_sent_at?: string | null
+          future_reminder_sent_at?: string | null
           id?: string
+          legacy_notice_sent_at?: string | null
           message_id?: string
           next_step_at?: string | null
           owner_id?: string | null
+          pool_invite_sent_at?: string | null
           rating?: number | null
           rejection_reason?: string
           stage?: Database["public"]["Enums"]["career_stage"]
@@ -1797,19 +1836,28 @@ export type Database = {
       }
       career_settings: {
         Row: {
+          application_purge_enforce_after: string | null
+          closure_notice_enabled: boolean
           cv_retention_days: number
+          open_review_days: number
           orphan_grace_hours: number
           tenant_id: string
           updated_at: string
         }
         Insert: {
+          application_purge_enforce_after?: string | null
+          closure_notice_enabled?: boolean
           cv_retention_days?: number
+          open_review_days?: number
           orphan_grace_hours?: number
           tenant_id: string
           updated_at?: string
         }
         Update: {
+          application_purge_enforce_after?: string | null
+          closure_notice_enabled?: boolean
           cv_retention_days?: number
+          open_review_days?: number
           orphan_grace_hours?: number
           tenant_id?: string
           updated_at?: string
@@ -25514,6 +25562,11 @@ export type Database = {
         Returns: boolean
       }
       _caller_tenant: { Args: never; Returns: string }
+      _career_application_purge: {
+        Args: { p_application: string }
+        Returns: boolean
+      }
+      _career_legacy_future_consent_backfill: { Args: never; Returns: number }
       _club_applications_anonymize: {
         Args: { p_ids: string[]; p_surrogate?: string }
         Returns: number
@@ -25543,6 +25596,14 @@ export type Database = {
       _coupon_refusal: {
         Args: { p_amount_cents: number; p_error: string }
         Returns: Json
+      }
+      _crm_contact_has_other_relationship: {
+        Args: { p_email_norm: string; p_tenant: string }
+        Returns: boolean
+      }
+      _crm_lead_recruitment_only: {
+        Args: { p_lead: string; p_tenant: string }
+        Returns: boolean
       }
       _crm_marketing_consent_withdraw: {
         Args: {
@@ -31593,6 +31654,15 @@ export type Database = {
         Args: { p_slot_id: string }
         Returns: boolean
       }
+      career_application_retention_scan: {
+        Args: { _limit?: number }
+        Returns: Json
+      }
+      career_consent_notice_claim: { Args: { _limit?: number }; Returns: Json }
+      career_consent_notice_release: {
+        Args: { _application: string; _kind: string }
+        Returns: boolean
+      }
       career_cv_gc_claim: { Args: { _limit?: number }; Returns: Json }
       career_cv_gc_done: { Args: { _paths: string[] }; Returns: number }
       career_cv_gc_fail: {
@@ -31605,6 +31675,21 @@ export type Database = {
       career_cv_upload_quota_ok: {
         Args: { _day: string; _tenant: string }
         Returns: boolean
+      }
+      career_extra_data_consent_withdraw: {
+        Args: { p_application: string }
+        Returns: Json
+      }
+      career_future_consent_decide: {
+        Args: {
+          p_application: string
+          p_consent_text: string
+          p_consent_version: string
+          p_decision: string
+          p_lang: string
+          p_nonce: string
+        }
+        Returns: Json
       }
       change_user_role: {
         Args: {
