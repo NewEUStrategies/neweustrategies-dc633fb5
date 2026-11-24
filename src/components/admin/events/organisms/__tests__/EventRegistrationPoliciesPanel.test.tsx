@@ -184,44 +184,36 @@ describe("EventRegistrationPoliciesPanel - formularz", () => {
     expect(screen.getByText(`${P}waitlist.ticketNote`)).toBeTruthy();
   });
 
-  it("tryb „bez zwrotu” ostrzega o regulaminie i jedzie do ładunku razem z pozostałymi zasadami", async () => {
+  it("tryb „bez zwrotu” jest widoczny, ale wyłączony - polityka zwrotów go nie dopuszcza", async () => {
     pokaz();
     await formularz();
 
-    fireEvent.click(karta("none"));
-    expect(screen.getByRole("note").textContent).toBe(`${P}refund.noneWarning`);
-    fireEvent.click(screen.getByRole("switch", { name: `${P}transfer.enabled` }));
-    fireEvent.change(pole("transfer.deadline"), { target: { value: "0" } });
-    fireEvent.change(pole("waitlist.hours"), { target: { value: "48" } });
-    zapisz();
-
-    await waitFor(() => expect(stub().lastCall(SAVE)).toBeDefined());
-    expect(ladunek()).toEqual({
-      event_id: STUDIO_EVENT_ID,
-      transfer_enabled: false,
-      transfer_deadline_hours: 0,
-      refund_mode: "none",
-      refund_deadline_hours: 168,
-      waitlist_offer_hours: 48,
-    });
-    await waitFor(() =>
-      expect(h.toastSuccess).toHaveBeenCalledWith("adminEventParticipant.save.saved"),
-    );
+    expect(karta("none").disabled).toBe(true);
+    expect(karta("policy").disabled).toBe(false);
+    expect(screen.getByText(`${P}refund.modes.noneHint`)).toBeTruthy();
   });
 
-  it("powrót do „zwrotu według terminu” zdejmuje ostrzeżenie", async () => {
+  it("dawny wiersz z `none` pokazuje notkę i blokuje zapis do wyboru zwrotu do terminu", async () => {
     stub().setData(GET, ustawienia({ refund_mode: "none" }));
     pokaz();
     await formularz();
 
-    expect(screen.getByRole("note")).toBeTruthy();
+    expect(screen.getByRole("note").textContent).toBe(`${P}refund.noneWarning`);
+    fireEvent.change(pole("waitlist.hours"), { target: { value: "48" } });
+    zapisz();
+    expect(await screen.findByText("adminEventParticipant.errors.refundModeNone")).toBeTruthy();
+    expect(stub().callsFor(SAVE)).toHaveLength(0);
+
     fireEvent.click(karta("policy"));
     expect(screen.queryByRole("note")).toBeNull();
+    zapisz();
+    await waitFor(() => expect(stub().lastCall(SAVE)).toBeDefined());
+    expect(ladunek()).toMatchObject({ refund_mode: "policy", waitlist_offer_hours: 48 });
   });
 
   it.each([
     ["transfer.deadline", "721", "transferDeadline"],
-    ["refund.deadline", "3000", "refundDeadline"],
+    ["refund.deadline", "169", "refundDeadline"],
     ["waitlist.hours", "1", "offerHours"],
   ])("pole %s = %s daje zdanie przy polu i NIE jedzie do bazy", async (klucz, wartosc, blad) => {
     pokaz();

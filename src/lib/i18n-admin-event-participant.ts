@@ -301,7 +301,8 @@ export const adminEventParticipantEn = {
       reminderLeads: "Pick at most 4 different moments.",
       sessionLead: "Enter 5 to 240 minutes.",
       transferDeadline: "Enter 0 to 720 hours.",
-      refundDeadline: "Enter 0 to 168 hours - a longer deadline would fall short of the refund policy.",
+      refundDeadline:
+        "Enter 0 to 168 hours - a longer deadline would fall short of the refund policy.",
       refundModeNone:
         "The no-self-service-refund rule is not available for tickets: choose “Refund until the deadline”.",
       offerHours: "Enter 2 to 168 hours.",
