@@ -308,7 +308,9 @@ describe("S7 / 6.8 - dokument i GA4 wyłącznie dla zakupu zaksięgowanego", () 
     txn({
       id: "cs_live_bilet",
       subscriptionId: null,
-      customData: { orderId: "order-bilet", purpose: "ticket" },
+      // `ga4Consent: "1"` - zgoda analityczna zapisana przez kasę; bez niej
+      // zakup nie idzie do GA4 wcale (webhookDispatchGa4.server.test.ts).
+      customData: { orderId: "order-bilet", purpose: "ticket", ga4Consent: "1" },
     });
 
   it.each([

@@ -5,6 +5,12 @@
 // skonfigurowany w panelu najemcy i jego wyłącznik „Odłącz GA4". Panel
 // mówił „GA4 wyłączone", a serwer i tak raportował przychód do Google.
 //
+// ZGODA (decyzja właściciela 2026-11-24; EDPB 2/2023, art. 399 PKE). Kopia
+// zakupu idzie do GA4 WYŁĄCZNIE, gdy kasa zapisała w metadanych sesji zgodę
+// analityczną kupującego (`ga4Consent: "1"`, z ciasteczka i GPC żądania -
+// `ga4PurchaseConsent.ts`). Brak flagi - także w sesji sprzed tej zmiany - to
+// brak kopii, przy nietkniętej realizacji zakupu.
+//
 // CO TEN PLIK PRZYBIJA. Najemca zakupu pochodzi z NASZEGO wiersza (zamówienie
 // albo darowizna, w środowisku zdarzenia) i jedzie do `sendGa4Purchase`, który
 // respektuje panel (testy `ga4MpServer.test.ts`). Zakup, którego nie da się
@@ -68,6 +74,9 @@ function oneTime(customData: Record<string, unknown> | null): TransactionData {
   };
 }
 
+/** Metadane sesji ze zgodą analityczną kupującego (zapis kasy). */
+const ZGODA = { ga4Consent: "1" } as const;
+
 async function paid(data: TransactionData) {
   return dispatchWebhookEvent({
     eventType: "transaction.completed",
@@ -99,7 +108,7 @@ describe("zakup jednorazowy w GA4 - najemca z naszego wiersza", () => {
   it("zamówienie: najemca z `payment_orders` W ŚRODOWISKU zdarzenia", async () => {
     db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
 
-    expect(await paid(oneTime({ orderId: "order-1" }))).toBe("processed");
+    expect(await paid(oneTime({ orderId: "order-1", ...ZGODA }))).toBe("processed");
 
     expect(eqs("payment_orders")).toEqual([
       ["id", "order-1"],
@@ -117,7 +126,7 @@ describe("zakup jednorazowy w GA4 - najemca z naszego wiersza", () => {
   it("historyczna pisownia `order_id` też wskazuje zamówienie", async () => {
     db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
 
-    await paid(oneTime({ order_id: "order-2" }));
+    await paid(oneTime({ order_id: "order-2", ...ZGODA }));
 
     expect(eqs("payment_orders")[0]).toEqual(["id", "order-2"]);
     expect(h.sendGa4Purchase).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "ten_a" }));
@@ -126,7 +135,7 @@ describe("zakup jednorazowy w GA4 - najemca z naszego wiersza", () => {
   it("darowizna: najemca z `donations`", async () => {
     db.setResponse("donations", ok({ tenant_id: "ten_d" }));
 
-    await paid(oneTime({ purpose: "donation", donationId: "don-1" }));
+    await paid(oneTime({ purpose: "donation", donationId: "don-1", ...ZGODA }));
 
     expect(eqs("donations")).toEqual([
       ["id", "don-1"],
@@ -139,16 +148,16 @@ describe("zakup jednorazowy w GA4 - najemca z naszego wiersza", () => {
     db.setResponse("payment_orders", ok(null));
     db.setResponse("donations", ok(null));
 
-    await paid(oneTime({ orderId: "order-zniknal" }));
-    await paid(oneTime({ purpose: "donation", donationId: "don-zniknela" }));
-    await paid(oneTime({ purpose: "ticket" }));
+    await paid(oneTime({ orderId: "order-zniknal", ...ZGODA }));
+    await paid(oneTime({ purpose: "donation", donationId: "don-zniknela", ...ZGODA }));
+    await paid(oneTime({ purpose: "ticket", ...ZGODA }));
     await paid(oneTime(null));
 
     expect(h.sendGa4Purchase).not.toHaveBeenCalled();
   });
 
   it("pusty identyfikator zamówienia nie trafia do zapytania", async () => {
-    await paid(oneTime({ orderId: "", donationId: "" }));
+    await paid(oneTime({ orderId: "", donationId: "", ...ZGODA }));
 
     expect(eqs("payment_orders")).toEqual([]);
     expect(eqs("donations")).toEqual([]);
@@ -158,8 +167,8 @@ describe("zakup jednorazowy w GA4 - najemca z naszego wiersza", () => {
   it("`_ga_client_id` jako tekst zszywa zakup z sesją; inny typ jest ignorowany", async () => {
     db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
 
-    await paid(oneTime({ orderId: "order-1", _ga_client_id: "111.222" }));
-    await paid(oneTime({ orderId: "order-1", _ga_client_id: 111222 }));
+    await paid(oneTime({ orderId: "order-1", _ga_client_id: "111.222", ...ZGODA }));
+    await paid(oneTime({ orderId: "order-1", _ga_client_id: 111222, ...ZGODA }));
 
     expect(h.sendGa4Purchase.mock.calls[0]?.[0]).toMatchObject({ clientId: "111.222" });
     expect(h.sendGa4Purchase.mock.calls[1]?.[0]).toMatchObject({ clientId: null });
@@ -171,10 +180,43 @@ describe("zakup jednorazowy w GA4 - najemca z naszego wiersza", () => {
     });
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    expect(await paid(oneTime({ orderId: "order-1" }))).toBe("processed");
+    expect(await paid(oneTime({ orderId: "order-1", ...ZGODA }))).toBe("processed");
 
     expect(h.fulfil).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(blad.mock.calls)).toContain("GA4 purchase report failed");
     blad.mockRestore();
+  });
+});
+
+describe("zgoda analityczna kupującego - bez niej zakup nie idzie do GA4", () => {
+  it("brak flagi (sesja bez zgody albo sprzed 2026-11-24): realizacja tak, GA4 nie, najemcy nawet nie szukamy", async () => {
+    db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
+
+    expect(await paid(oneTime({ orderId: "order-1" }))).toBe("processed");
+
+    expect(h.fulfil).toHaveBeenCalledTimes(1);
+    expect(eqs("payment_orders")).toEqual([]);
+    expect(h.sendGa4Purchase).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["\"0\"", "0"],
+    ["true (nie napis)", true],
+    ["1 (liczba)", 1],
+    ["\"yes\"", "yes"],
+  ])("flaga %s to nie zgoda", async (_opis, wartosc) => {
+    db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
+
+    await paid(oneTime({ orderId: "order-1", ga4Consent: wartosc }));
+
+    expect(h.sendGa4Purchase).not.toHaveBeenCalled();
+  });
+
+  it("flaga \"1\" (zgoda zapisana przez kasę) - zakup idzie do strumienia najemcy", async () => {
+    db.setResponse("payment_orders", ok({ tenant_id: "ten_a" }));
+
+    await paid(oneTime({ orderId: "order-1", ...ZGODA }));
+
+    expect(h.sendGa4Purchase).toHaveBeenCalledTimes(1);
   });
 });
