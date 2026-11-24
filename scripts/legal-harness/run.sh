@@ -51,16 +51,16 @@ DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL;
 DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
 SQL
 
 psql -q -d nes -v ON_ERROR_STOP=1 -f "$SHARED/harness.sql" >/dev/null
 psql -q -d nes -v ON_ERROR_STOP=1 -f "$HERE/harness.sql" >/dev/null
+psql -q -d nes -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;" >/dev/null
 echo "harness: OK"
 
 # Dobór po TREŚCI, nie po nazwie: każda migracja, która tworzy albo zmienia
 # tabele zapisu akceptacji. Sortowanie odtwarza kolejność Supabase CLI.
-MIGRATIONS="$(grep -lE "CREATE TABLE IF NOT EXISTS public\.legal_(acceptances|notices)|public\.legal_acceptances" \
+MIGRATIONS="$(grep -lE "public\.legal_(acceptances|notices|acceptance_rollout)" \
                 "$REPO"/supabase/migrations/*.sql | sort -u)"
 
 fail=0

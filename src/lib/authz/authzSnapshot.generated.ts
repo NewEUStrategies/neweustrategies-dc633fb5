@@ -49,7 +49,7 @@ export const AUTHZ_SNAPSHOT: AuthzSnapshotModule = {
     {"ref":"fn:profiles_guard_privileged_columns/0","kind":"function","object":"profiles_guard_privileged_columns","file":"20260806190257_9386c9cc-9f1f-4ce8-8320-b3abad5ecc3f.sql","anyRoles":["admin","editor","super_admin"],"allRoles":[],"tenantRef":"caller","securityDefiner":true,"featureKeys":[]},
     {"ref":"fn:profiles_guard_verification/0","kind":"function","object":"profiles_guard_verification","file":"20260806190257_9386c9cc-9f1f-4ce8-8320-b3abad5ecc3f.sql","anyRoles":["admin","super_admin"],"allRoles":[],"tenantRef":"caller","securityDefiner":true,"featureKeys":[]},
     {"ref":"fn:profiles_pin_tenant_id/0","kind":"function","object":"profiles_pin_tenant_id","file":"20260812102500_profiles_pin_tenant_gate_visibility.sql","anyRoles":["super_admin"],"allRoles":[],"tenantRef":"row","securityDefiner":true,"featureKeys":[]},
-    {"ref":"fn:publish_legal_version/1","kind":"function","object":"publish_legal_version","file":"20260730205424_55821b5e-04d7-47c6-9853-ec7cc030d4bc.sql","anyRoles":["admin","editor","super_admin"],"allRoles":[],"tenantRef":"caller","securityDefiner":true,"featureKeys":[]},
+    {"ref":"fn:publish_legal_version/1","kind":"function","object":"publish_legal_version","file":"20261124103000_legal_terms_acceptance.sql","anyRoles":["admin","editor","super_admin"],"allRoles":[],"tenantRef":"caller","securityDefiner":true,"featureKeys":[]},
     {"ref":"fn:publish_qa_session_summary/2","kind":"function","object":"publish_qa_session_summary","file":"20260724100000_fix_definer_header_tenant_scope.sql","anyRoles":["admin","editor","super_admin"],"allRoles":[],"tenantRef":"caller","securityDefiner":true,"featureKeys":[]},
     {"ref":"fn:related_posts_signals/1","kind":"function","object":"related_posts_signals","file":"20260812090500_related_posts_signals_tenant_scope.sql","anyRoles":[],"allRoles":["admin"],"tenantRef":"row","securityDefiner":true,"featureKeys":[]},
     {"ref":"fn:revoke_gift_link_admin/1","kind":"function","object":"revoke_gift_link_admin","file":"20260722113410_35a7de44-0ce9-40d8-a126-62eb892cca51.sql","anyRoles":["admin","editor"],"allRoles":[],"tenantRef":"caller","securityDefiner":true,"featureKeys":[]},
@@ -82,5 +82,5 @@ export const AUTHZ_SNAPSHOT: AuthzSnapshotModule = {
     {"capability":"recordings","ref":"fn:get_event_access/1","kind":"function","object":"get_event_access","file":"20260822171037_bea8e790-36d6-4b46-b752-c39b673da2ea.sql","bypassRoles":["admin","editor"],"tenantRef":"caller"},
     {"capability":"regulatory_monitoring","ref":"policy:eu_policy_follows/policy follows owner all","kind":"policy","object":"eu_policy_follows","file":"20260814221337_7032c52d-ad30-4821-a2e9-4ae1fa855a8f.sql","bypassRoles":[],"tenantRef":"row"},
   ],
-  stats: {"migrations":1337,"functions":1940,"policies":677},
+  stats: {"migrations":1339,"functions":1960,"policies":681},
 };
