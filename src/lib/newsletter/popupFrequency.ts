@@ -62,7 +62,6 @@ export function shouldShowNewsletterPopup(freqDays: number, now = Date.now()): b
 /** Zamknięcie przez odwiedzającego (X, tło, Escape) albo udany zapis. */
 export function markNewsletterPopupDismissed(now = Date.now()): void {
   if (typeof window === "undefined") return;
-  memoryClosedAt = Math.max(memoryClosedAt, now);
   writeTimestamp(NEWSLETTER_POPUP_DISMISSED_STORAGE_KEY, now);
 }
 

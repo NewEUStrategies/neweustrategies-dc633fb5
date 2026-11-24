@@ -13,6 +13,8 @@ import { emptyDocument, toJson } from "./types";
 import { safeParseBuilderDoc } from "./schema";
 import { emitWidgetCacheInvalidate } from "./widgetCacheInvalidation";
 import { WIDGET_QUERY_ROOTS } from "./queryKeys";
+import { hasCategoryConsent } from "@/lib/ads/consent";
+import { BUILDER_POPUP_SHOWN_KEY_PREFIX } from "@/lib/consent/consentScopedStorage";
 
 export type PopupTrigger = "immediate" | "delay" | "scroll" | "exit-intent";
 export type PopupWidth = "sm" | "md" | "lg" | "xl";
@@ -149,29 +151,66 @@ export function evaluatePopupTargeting(
 }
 
 // ---------- frequency capping (localStorage) ----------
+//
+// Dwa rodzaje zakończenia, dwa klucze (decyzja właściciela 2026-11-24):
+//  - ZAMKNIĘCIE PRZEZ ODWIEDZAJĄCEGO (X, tło, Escape) to jego wybór „nie
+//    pokazuj tego przez N dni" - zapis wyboru użytkownika, zwolniony ze zgody
+//    (art. 399 ust. 3 Prawa komunikacji elektronicznej): `cms_popup_last:<id>`;
+//  - ZAKOŃCZENIE AUTOMATYCZNE (zmiana trasy przy otwartym popupie) dzieje się
+//    bez jego działania, a popupy z buildera są nakładkami marketingowymi:
+//    `cms_popup_shown:<id>` trafia na urządzenie wyłącznie przy zgodzie
+//    marketingowej, bez niej limit żyje w pamięci karty. Wycofanie zgody
+//    kasuje te klucze (`pruneConsentScopedStorage` w `consent.ts`).
 
 const dismissKey = (id: string) => `cms_popup_last:${id}`;
+const shownKey = (id: string) => `${BUILDER_POPUP_SHOWN_KEY_PREFIX}${id}`;
 
-export function isPopupFrequencyOk(id: string, frequencyDays: number, now = Date.now()): boolean {
-  if (typeof window === "undefined") return false;
+// Zakończenia automatyczne bez zgody marketingowej - wyłącznie ta karta.
+const memoryClosedAt = new Map<string, number>();
+
+function readTimestamp(key: string): number {
   try {
-    const raw = window.localStorage.getItem(dismissKey(id));
-    if (!raw) return true;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return 0;
     const ts = Number(raw);
-    if (!Number.isFinite(ts)) return true;
-    if (frequencyDays <= 0) return true;
-    return now - ts > frequencyDays * 86_400_000;
+    return Number.isFinite(ts) && ts > 0 ? ts : 0;
   } catch {
-    return true;
+    return 0;
   }
 }
 
-export function markPopupDismissed(id: string): void {
+export function isPopupFrequencyOk(id: string, frequencyDays: number, now = Date.now()): boolean {
+  if (typeof window === "undefined") return false;
+  if (frequencyDays <= 0) return true;
+  const automatic = hasCategoryConsent("marketing") ? readTimestamp(shownKey(id)) : 0;
+  const last = Math.max(readTimestamp(dismissKey(id)), automatic, memoryClosedAt.get(id) ?? 0);
+  if (last === 0) return true;
+  return now - last > frequencyDays * 86_400_000;
+}
+
+/** Zamknięcie przez odwiedzającego (X, tło, Escape) - zapis wyboru użytkownika. */
+export function markPopupDismissed(id: string, now = Date.now()): void {
   try {
-    window.localStorage.setItem(dismissKey(id), String(Date.now()));
+    window.localStorage.setItem(dismissKey(id), String(now));
   } catch {
     /* noop */
   }
+}
+
+/** Zakończenie bez działania odwiedzającego (zmiana trasy przy otwartym popupie). */
+export function markPopupClosedAutomatically(id: string, now = Date.now()): void {
+  memoryClosedAt.set(id, Math.max(memoryClosedAt.get(id) ?? 0, now));
+  if (!hasCategoryConsent("marketing")) return;
+  try {
+    window.localStorage.setItem(shownKey(id), String(now));
+  } catch {
+    /* noop - limit działa wtedy w pamięci karty */
+  }
+}
+
+/** Test-only: czysta pamięć karty między przypadkami. */
+export function __resetPopupFrequencyMemory(): void {
+  memoryClosedAt.clear();
 }
 
 // ---------- data access ----------

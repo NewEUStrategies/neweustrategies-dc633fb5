@@ -10,6 +10,7 @@
 // wolno mu się pokazać, czy da się go zamknąć każdą z trzech dróg, czy pamięta
 // zamknięcie i czy oddaje klawiaturę tam, skąd ją wziął.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { __resetNewsletterPopupFrequency } from "@/lib/newsletter/popupFrequency";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { axeViolations, summarize } from "@/test/axe";
 import type { PopupContent } from "@/lib/newsletter/popupContent";
@@ -186,6 +187,7 @@ function setScrollGeometry(scrollHeight: number, clientHeight: number, scrollY: 
 }
 
 beforeEach(() => {
+  __resetNewsletterPopupFrequency();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   window.localStorage.clear();
@@ -373,6 +375,19 @@ describe("NewsletterPopup: reguła wyzwalacza decyduje, kiedy czytelnik zostaje 
       layout: "stacked",
       source: "popup",
     });
+  });
+
+  it("zakończenie przez zmianę trasy bez zgody NIE zapisuje limitu na urządzeniu (P17: popup i tak się pokazał)", async () => {
+    const view = await mount();
+    await advance(15_000);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    h.pathname = "/artykul/inny";
+    view.remount();
+    await flush();
+
+    expect(window.localStorage.getItem(LS_KEY)).toBeNull();
+    expect(window.localStorage.getItem("nl_popup_shown")).toBeNull();
   });
 
   it("przejście na inną podstronę nie pokazuje popupu drugi raz w tej samej wizycie", async () => {

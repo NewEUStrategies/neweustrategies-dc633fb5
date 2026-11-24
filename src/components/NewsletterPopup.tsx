@@ -14,6 +14,11 @@ import { useLocation } from "@tanstack/react-router";
 import { useNewsletterSettings } from "@/hooks/useNewsletterSettings";
 import { useAuth } from "@/hooks/useAuth";
 import { trackNewsletterPopupEvent } from "@/lib/newsletter/popupTelemetry";
+import {
+  markNewsletterPopupClosedAutomatically,
+  markNewsletterPopupDismissed,
+  shouldShowNewsletterPopup,
+} from "@/lib/newsletter/popupFrequency";
 import "@/lib/i18n-signup-popup";
 import { X, Send } from "@/lib/lucide-shim";
 import { useFocusTrap } from "@/lib/a11y/useFocusTrap";
@@ -31,8 +36,6 @@ import {
   resolvePopupDesign,
   resolvePopupPalette,
 } from "@/lib/newsletter/popupDesignResolve";
-
-const LS_KEY = "nl_popup_last";
 
 // Per-visit guard: once the popup has been granted a slot in this app session,
 // never re-arm its trigger on client-side navigation (mirrors PopupHost's
@@ -54,29 +57,6 @@ function triggerDelayMs(configuredMs: number): number {
   if (delayAnchoredToNavigation) return configuredMs;
   delayAnchoredToNavigation = true;
   return Math.max(MIN_TRIGGER_DELAY_MS, configuredMs - sinceNavigationStart());
-}
-
-function shouldShow(freqDays: number): boolean {
-  if (typeof window === "undefined") return false;
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(LS_KEY);
-  } catch {
-    return true;
-  }
-  if (!raw) return true;
-  const ts = Number(raw);
-  if (!Number.isFinite(ts)) return true;
-  const ms = Math.max(1, freqDays) * 86_400_000;
-  return Date.now() - ts > ms;
-}
-
-function markDismissed() {
-  try {
-    window.localStorage.setItem(LS_KEY, String(Date.now()));
-  } catch {
-    /* noop */
-  }
 }
 
 export function NewsletterPopup() {
@@ -144,7 +124,7 @@ export function NewsletterPopup() {
     )
       return;
     if (shownThisSession) return;
-    if (!shouldShow(s.popup_frequency_days)) return;
+    if (!shouldShowNewsletterPopup(s.popup_frequency_days)) return;
 
     // "impression" = popup kwalifikuje się do pokazania na tej odsłonie
     // (wszystkie bramki przeszły); "open" = faktycznie się pojawił.
@@ -297,19 +277,25 @@ export function NewsletterPopup() {
   // z samych spacji) siega po drugi jezyk, zamiast pokazac popup bez tytulu.
   const title = pickLocalized(s, "popup_title", lang);
   const desc = pickLocalized(s, "popup_description", lang);
-  const close = useCallback(() => {
-    markDismissed();
+  // Dwie drogi zakończenia (`src/lib/newsletter/popupFrequency.ts`): `close` to
+  // wybór odwiedzającego (X, tło, Escape) - zapis wyboru zawsze; `endDisplay`
+  // to zakończenie bez jego działania - limit na urządzeniu tylko za zgodą
+  // marketingową, inaczej w pamięci karty.
+  const finish = useCallback((byUser: boolean) => {
+    if (byUser) markNewsletterPopupDismissed();
+    else markNewsletterPopupClosedAutomatically();
     setOpen(false);
     setContent(null);
     releaseSlotRef.current?.();
     releaseSlotRef.current = null;
   }, []);
+  const close = useCallback(() => finish(true), [finish]);
 
   // A route change or disabling the popup ends its display. In particular,
   // a link to /login must not leave the signup modal above the new page.
   useEffect(() => {
-    if (releaseSlotRef.current) close();
-  }, [loc.pathname, s?.popup_enabled, s?.popup_layout, s?.popup_doc, close]);
+    if (releaseSlotRef.current) finish(false);
+  }, [loc.pathname, s?.popup_enabled, s?.popup_layout, s?.popup_doc, finish]);
 
   useEffect(
     () => () => {
@@ -332,7 +318,7 @@ export function NewsletterPopup() {
   // Popup nie zamyka się sam: po udanym zapisie zostaje otwarty z komunikatem
   // sukcesu, a użytkownik zamyka go świadomie (X lub Esc).
   const onSuccess = () => {
-    markDismissed();
+    markNewsletterPopupDismissed();
   };
 
   const showcase = s.popup_layout === "showcase";

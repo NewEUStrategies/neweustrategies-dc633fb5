@@ -200,6 +200,26 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     ttl_en: "Until you change it or clear browser data",
   },
   {
+    // Zamknięcie popupu PRZEZ ODWIEDZAJĄCEGO (X, tło, Escape, a w popupie
+    // rejestracji także udany zapis): `markNewsletterPopupDismissed`
+    // (`src/lib/newsletter/popupFrequency.ts`) i `markPopupDismissed`
+    // (`src/lib/builder/popups.ts`). Zapis wyboru użytkownika - art. 399
+    // ust. 3 PKE. Zakończenie automatyczne ma własne klucze i wpis
+    // marketingowy niżej.
+    name: "Zamknięte popupy",
+    category: "necessary",
+    kind: "localStorage",
+    match: ["nl_popup_last", "cms_popup_last:*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Zapamiętanie, że zamknąłeś popup rejestracji albo popup promocyjny (lub zapisałeś się w nim), żeby nie wracał przed upływem ustawionego okresu",
+    purpose_en:
+      "Remembering that you closed the sign-up popup or a promotional popup (or signed up in it) so it does not return before the set period",
+    ttl_pl: "Bez daty wygaśnięcia, liczony okres ustawiony dla popupu",
+    ttl_en: "No expiry date, the period set for the popup applies",
+  },
+  {
     // Zamknięcie paska reklamy (`FooterSlideup.tsx`, `dismiss` pod przyciskiem
     // X) i planszy reklamowej wydarzenia (`EventHomeAd.tsx`, `onClose`) -
     // powstaje WYŁĄCZNIE po kliknięciu, więc to zapis wyboru użytkownika
@@ -372,16 +392,26 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     // skrzynki i opisana w polityce komunikacji (`/komunikacja-i-marketing#pomiar`).
     // Dawny wpis „nl_click / nl_open" (pomiar newslettera jako ciasteczko
     // marketingowe) sugerował, że baner tę zgodę daje albo odbiera.
-    name: "nl_popup_last",
+    // Zakończenie popupu BEZ działania odwiedzającego (zmiana trasy przy
+    // otwartym popupie): `src/lib/newsletter/popupFrequency.ts` i
+    // `src/lib/builder/popups.ts` zapisują je na urządzeniu wyłącznie przy
+    // zgodzie marketingowej, bez niej trzymają w pamięci karty; wycofanie
+    // zgody kasuje klucze. Zamknięcie kliknięciem to osobny wpis niezbędny
+    // („Zamknięte popupy"), stojący wyżej - `nl_popup_last` nie trafia tutaj.
+    name: "nl_popup_shown / cms_popup_shown:*",
     category: "marketing",
     kind: "localStorage",
-    match: ["nl_*", "newsletter*", "popup:*"],
+    match: ["nl_popup_shown", "cms_popup_shown:*", "nl_*", "newsletter*", "popup:*"],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
-    purpose_pl: "Limit wyświetleń popupu newslettera (chwila ostatniego wyświetlenia)",
-    purpose_en: "Newsletter popup frequency capping (time of the last display)",
-    ttl_pl: "365 dni",
-    ttl_en: "365 days",
+    purpose_pl:
+      "Limit ponownego pokazania popupu rejestracji i popupów promocyjnych po ich automatycznym zakończeniu (przejście na inną stronę przy otwartym popupie) - chwila zakończenia, bez identyfikatora; tylko przy zgodzie marketingowej",
+    purpose_en:
+      "Cap on showing the sign-up popup and promotional popups again after they ended automatically (moving to another page while open) - the time it ended, no identifier; only with marketing consent",
+    ttl_pl:
+      "Bez daty wygaśnięcia, liczony okres ustawiony dla popupu; usuwany po wycofaniu zgody marketingowej",
+    ttl_en:
+      "No expiry date, the period set for the popup applies; removed when marketing consent is withdrawn",
   },
   {
     // Budżet przerw nakładek marketingowych (`src/lib/overlayCoordinator.ts`):

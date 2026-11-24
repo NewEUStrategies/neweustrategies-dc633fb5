@@ -11,6 +11,7 @@
 //   * PUŁAPKA A11Y: brak przycisku zamknięcia przy wyłączonym zamykaniu tłem -
 //     na urządzeniu dotykowym (bez klawisza Escape) popupu nie da się zamknąć.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 interface FakePopup {
@@ -80,7 +81,7 @@ vi.mock("@/lib/a11y/useFocusTrap", () => ({ useFocusTrap: () => {} }));
 
 import i18n from "@/lib/i18n";
 import { PopupHost } from "@/components/popups/PopupHost";
-import { defaultPopupSettings } from "@/lib/builder/popups";
+import { __resetPopupFrequencyMemory, defaultPopupSettings } from "@/lib/builder/popups";
 
 function popup(settings: Record<string, unknown> = {}, id = "popup-1"): FakePopup {
   return {
@@ -105,6 +106,7 @@ async function mountAndFire(popups: unknown[] = [popup()]) {
 }
 
 beforeEach(() => {
+  __resetPopupFrequencyMemory();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   env.popups = [];
   env.session = null;
@@ -634,6 +636,37 @@ describe("PopupHost: modal lifecycle regressions", () => {
     view.rerender(<PopupHost />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(env.released).toBe(1);
+  });
+
+  describe("zapis limitu a zgoda marketingowa (decyzja właściciela 2026-11-24)", () => {
+    // Zamknięcie przez odwiedzającego to zapis jego wyboru (zawsze); zmiana
+    // trasy przy otwartym popupie to zakończenie BEZ jego działania - na
+    // urządzeniu tylko przy zgodzie marketingowej, bez niej w pamięci karty.
+    it("ESCAPE zapisuje wybór (`cms_popup_last`) także bez zgody", async () => {
+      await mountAndFire();
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      });
+      expect(window.localStorage.getItem("cms_popup_last:popup-1")).not.toBeNull();
+      expect(window.localStorage.getItem("cms_popup_shown:popup-1")).toBeNull();
+    });
+
+    it("zmiana trasy bez zgody NIE zapisuje niczego na urządzeniu", async () => {
+      const view = await mountAndFire();
+      env.pathname = "/login";
+      view.rerender(<PopupHost />);
+      expect(window.localStorage.getItem("cms_popup_last:popup-1")).toBeNull();
+      expect(window.localStorage.getItem("cms_popup_shown:popup-1")).toBeNull();
+    });
+
+    it("zmiana trasy przy zgodzie marketingowej zapisuje osobny klucz automatyczny", async () => {
+      grantStoredConsent({ marketing: true });
+      const view = await mountAndFire();
+      env.pathname = "/login";
+      view.rerender(<PopupHost />);
+      expect(window.localStorage.getItem("cms_popup_shown:popup-1")).not.toBeNull();
+      expect(window.localStorage.getItem("cms_popup_last:popup-1")).toBeNull();
+    });
   });
 });
 

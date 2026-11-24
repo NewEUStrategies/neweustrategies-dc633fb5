@@ -27,8 +27,10 @@ import {
   ANALYTICS_ANON_STORAGE_KEY,
   ANALYTICS_SESSION_STORAGE_KEY,
   AUDIO_POSITION_KEY_PREFIX,
+  BUILDER_POPUP_SHOWN_KEY_PREFIX,
   EXPERIMENT_VISITOR_STORAGE_KEY,
   NEWSLETTER_POPUP_SESSION_STORAGE_KEY,
+  NEWSLETTER_POPUP_SHOWN_STORAGE_KEY,
   OVERLAY_BUDGET_STORAGE_KEY,
   RECENT_SEARCHES_STORAGE_KEY,
   pruneConsentScopedStorage,
@@ -50,6 +52,11 @@ function zasiej(): void {
     OVERLAY_BUDGET_STORAGE_KEY,
     '{"day":"2026-11-24","count":1,"lastTs":1}',
   );
+  window.localStorage.setItem(NEWSLETTER_POPUP_SHOWN_STORAGE_KEY, "1");
+  window.localStorage.setItem(`${BUILDER_POPUP_SHOWN_KEY_PREFIX}popup-1`, "1");
+  // Zamknięcia przez odwiedzającego - zapis wyboru, zawsze zostaje.
+  window.localStorage.setItem("nl_popup_last", "1");
+  window.localStorage.setItem("cms_popup_last:popup-1", "1");
   // Wybór czytelnika (tempo odtwarzania) - zwolniony ze zgody, ma przetrwać.
   window.localStorage.setItem("audio-rate", "1.5");
 }
@@ -111,6 +118,14 @@ describe("pomiar własny, telemetria popupu i budżet nakładek", () => {
     expect(maSesja(ANALYTICS_SESSION_STORAGE_KEY)).toBe(false);
     expect(maSesja(NEWSLETTER_POPUP_SESSION_STORAGE_KEY)).toBe(false);
     expect(ma(OVERLAY_BUDGET_STORAGE_KEY)).toBe(true);
+  });
+
+  it("bez zgody marketingowej znikają automatyczne limity popupów, a zamknięcia kliknięciem zostają", () => {
+    pruneConsentScopedStorage({ analytics: true, functional: true, marketing: false });
+    expect(ma(NEWSLETTER_POPUP_SHOWN_STORAGE_KEY)).toBe(false);
+    expect(ma(`${BUILDER_POPUP_SHOWN_KEY_PREFIX}popup-1`)).toBe(false);
+    expect(ma("nl_popup_last")).toBe(true);
+    expect(ma("cms_popup_last:popup-1")).toBe(true);
   });
 
   it("bez zgody marketingowej znika WYŁĄCZNIE budżet przerw nakładek", () => {
