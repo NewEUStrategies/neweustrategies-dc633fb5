@@ -291,6 +291,7 @@ export function EventStudioChoiceCard({
   description,
   icon,
   onSelect,
+  disabled = false,
   children,
 }: {
   id: string;
@@ -300,6 +301,12 @@ export function EventStudioChoiceCard({
   description?: string;
   icon?: ReactNode;
   onSelect: () => void;
+  /**
+   * Wariant, którego nie wolno już wybrać (np. tryb wycofany decyzją
+   * właściciela). Karta zostaje widoczna z opisem, dlaczego - wariant znikający
+   * bez słowa wygląda na błąd, a wiersz zapisany dawniej nadal go nosi.
+   */
+  disabled?: boolean;
   /** Dodatkowa tresc karty - miniatura ukladu albo przycisk. */
   children?: ReactNode;
 }) {
@@ -307,8 +314,13 @@ export function EventStudioChoiceCard({
     <label
       htmlFor={id}
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-[6px] border p-4 transition-colors",
-        checked ? "border-brand bg-brand/5" : "border-border hover:border-brand/40",
+        "flex items-start gap-3 rounded-[6px] border p-4 transition-colors",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+        checked
+          ? "border-brand bg-brand/5"
+          : disabled
+            ? "border-border"
+            : "border-border hover:border-brand/40",
       )}
     >
       <input
@@ -316,6 +328,7 @@ export function EventStudioChoiceCard({
         type="radio"
         name={name}
         checked={checked}
+        disabled={disabled}
         onChange={onSelect}
         className="mt-0.5 h-4 w-4 accent-[var(--brand,#FA9346)]"
       />
