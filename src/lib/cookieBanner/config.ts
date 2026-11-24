@@ -147,9 +147,9 @@ const COPY_PL: CookieBannerCopy = {
   categoryAnalytics: "Analityczne",
   categoryMarketing: "Marketingowe",
   descNecessary:
-    "Pliki cookie wymagane do prawidłowego działania platformy - uwierzytelnianie sesji, ochrona CSRF i podstawowe funkcje bezpieczeństwa. Nie można ich wyłączyć zgodnie z art. 5 ust. 3 dyrektywy ePrivacy.",
+    "Pliki cookie i zapisy w pamięci przeglądarki niezbędne do usługi, o którą prosisz: logowanie i bezpieczeństwo sesji, zapis decyzji o zgodzie i sygnału GPC, koszyk i płatność, limit bezpłatnych artykułów oraz ustawienia wybrane przez Ciebie kliknięciem (motyw, układ, tempo odtwarzania, zapisane artykuły). Nie wymagają zgody (art. 399 ust. 3 Prawa komunikacji elektronicznej, art. 5 ust. 3 dyrektywy ePrivacy), dlatego są zawsze aktywne.",
   descFunctional:
-    "Zapamiętują Twoje preferencje (motyw kolorystyczny, układ interfejsu). Dane przechowywane lokalnie w przeglądarce (localStorage), bez transmisji do podmiotów trzecich.",
+    "Zapamiętują to, o czego zapamiętanie nie prosisz wprost: ostatnie wyszukiwania i miejsce, w którym przerwałeś słuchanie nagrania. Dane zostają w Twojej przeglądarce i nie trafiają do podmiotów trzecich. Bez tej zgody nic nie zapisujemy, a jej wycofanie usuwa zapisane dane.",
   descAnalytics:
     "Pomagają zrozumieć, jak korzystasz z serwisu: odwiedzane strony, źródła wejść, czas wizyty, kliknięcia, mapy przewijania i nagrania sesji (wpisywane treści są maskowane). Służą poprawie treści i nawigacji. Bez tej zgody liczymy wyłącznie odsłony, czas na stronie, szybkość i błędy - bez plików cookie i bez rozpoznawania odwiedzających.",
   descMarketing:
@@ -176,9 +176,9 @@ const COPY_EN: CookieBannerCopy = {
   categoryAnalytics: "Analytics",
   categoryMarketing: "Marketing",
   descNecessary:
-    "Cookies required for the platform to function - session authentication, CSRF protection and core security features. Cannot be disabled under Article 5(3) of the ePrivacy Directive.",
+    "Cookies and browser storage needed for the service you ask for: sign-in and session security, storing your consent decision and the GPC signal, cart and payment, the free-article limit, and settings you choose with a click (theme, layout, playback speed, saved articles). They need no consent (Article 399(3) of the Polish Electronic Communications Law, Article 5(3) of the ePrivacy Directive), so they are always on.",
   descFunctional:
-    "Remember your preferences (color theme, interface layout). Stored locally in the browser (localStorage), never sent to third parties.",
+    "Remember things you do not explicitly ask us to remember: your recent searches and where you stopped listening to a recording. The data stays in your browser and is never sent to third parties. Without this consent nothing is stored, and withdrawing it deletes what was saved.",
   descAnalytics:
     "Help us understand how you use the site: pages visited, traffic sources, visit duration, clicks, scroll maps and session recordings (typed input is masked). Used to improve content and navigation. Without this consent we only count page views, time on page, page speed and errors - without cookies and without recognising visitors.",
   descMarketing:

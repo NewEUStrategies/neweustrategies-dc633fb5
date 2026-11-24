@@ -15,6 +15,7 @@
 // z bazy (9 plików pgTAP). Testujemy SKLEJENIE: co trasa wysyła do zapytań, co
 // robi z klawiaturą i jak zmienia adres.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { AutosuggestItem, FacetValue, SearchResultItem } from "@/lib/queries/archives";
 
@@ -165,6 +166,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  grantStoredConsent({ functional: true });
   h.rpcByFn = {};
   h.rpc.mockReset().mockImplementation((fn: string) => {
     const planned = h.rpcByFn[fn];

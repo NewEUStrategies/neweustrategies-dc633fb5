@@ -1,0 +1,67 @@
+// Klucze pamięci przeglądarki, które WOLNO trzymać wyłącznie za zgodą.
+//
+// Art. 399 ust. 1 Prawa komunikacji elektronicznej (art. 5 ust. 3 dyrektywy
+// ePrivacy) wymaga zgody na zapis i odczyt informacji na urządzeniu, chyba że
+// jest on ściśle niezbędny do usługi, o którą użytkownik wyraźnie prosi
+// (art. 399 ust. 3). Ustawienie wybrane kliknięciem (motyw, tempo odtwarzania,
+// zapisany artykuł) mieści się w tym wyjątku; zapis, który dzieje się SAM, bez
+// takiego działania, już nie (Grupa Robocza Art. 29, opinia 04/2012 o
+// zwolnieniu plików cookie ze zgody, pkt 3.6). Ten moduł zna klucze drugiego
+// rodzaju i sprząta je, gdy decyzja o zgodzie ich nie obejmuje.
+//
+// DLACZEGO TUTAJ, A NIE W MODUŁACH WŁAŚCICIELI. Moduły piszące te klucze
+// bramkują zapis i odczyt same (`hasCategoryConsent`), ale żyją w chunkach
+// konkretnych stron. Wycofanie zgody może zapaść na stronie, na której żadnego
+// z nich nie ma - dlatego `consent.ts` woła `pruneConsentScopedStorage` przy
+// KAŻDYM zapisie i skasowaniu decyzji, tak jak sprzątanie atrybucji kampanii.
+// Moduł nie importuje niczego: trafia do chunka wejściowego razem z `consent.ts`.
+
+/** Identyfikator odwiedzającego testów A/B sekcji (`src/lib/builder/experiments.ts`). */
+export const EXPERIMENT_VISITOR_STORAGE_KEY = "cms_visitor_id";
+
+/** Ostatnie wyszukiwania czytelnika (`src/lib/search/recentSearches.ts`). */
+export const RECENT_SEARCHES_STORAGE_KEY = "recent-searches:v1";
+
+/**
+ * Pozycja wznowienia odtwarzania audio, zapisywana co kilka sekund w trakcie
+ * słuchania (`src/lib/audio/positionMemory.ts`, `PodcastPlayer.tsx`).
+ */
+export const AUDIO_POSITION_KEY_PREFIX = "audio-pos:";
+
+/** Kategorie zgody po klamrze GPC - kształt zgodny z `ConsentState.categories`. */
+export interface ScopedStorageConsent {
+  analytics: boolean;
+  functional: boolean;
+}
+
+function localStore(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Usuwa klucze, których bieżąca decyzja nie obejmuje: bez zgody analitycznej
+ * identyfikator testów A/B, bez zgody funkcjonalnej historię wyszukiwania
+ * i pozycje odtwarzania. Nigdy nie rzuca - magazyn bywa zablokowany.
+ */
+export function pruneConsentScopedStorage(consent: ScopedStorageConsent): void {
+  const storage = localStore();
+  if (!storage) return;
+  try {
+    if (!consent.analytics) storage.removeItem(EXPERIMENT_VISITOR_STORAGE_KEY);
+    if (consent.functional) return;
+    storage.removeItem(RECENT_SEARCHES_STORAGE_KEY);
+    const positions: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key?.startsWith(AUDIO_POSITION_KEY_PREFIX)) positions.push(key);
+    }
+    for (const key of positions) storage.removeItem(key);
+  } catch {
+    /* magazyn zablokowany - nie ma czego sprzątać */
+  }
+}

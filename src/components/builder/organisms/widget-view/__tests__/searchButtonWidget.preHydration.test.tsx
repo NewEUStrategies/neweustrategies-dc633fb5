@@ -9,6 +9,7 @@
 // Do tego miejsce arkusza widgetu w HTML serwera (blok w miejscu, nie `<head>`).
 // Bez routera (izolowany render): widget działa jak zwykłe pole.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { act } from "@testing-library/react";
@@ -79,6 +80,7 @@ function serverRendered(): Mounted {
 describe("SearchButtonWidget - stan sprzed hydratacji wyspy (P2.3)", () => {
   beforeEach(() => {
     localStorage.clear();
+    grantStoredConsent({ functional: true });
   });
   afterEach(() => {
     document.body.innerHTML = "";

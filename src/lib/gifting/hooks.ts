@@ -297,11 +297,17 @@ export function useGiftRedemption(
 ): GiftRedemption {
   const { session } = useAuth();
   const uid = session?.user?.id ?? null;
-  const visitorId = uid ? null : getVisitorId();
+  // Pseudonim gościa (`nes:metering:visitor`) powstaje WYŁĄCZNIE przy otwarciu
+  // linku podarunkowego - to on jest usługą, o którą czytelnik prosi, więc
+  // zapis mieści się w wyjątku art. 399 ust. 3 Prawa komunikacji
+  // elektronicznej. Wcześniej klucz zapisywał się każdemu gościowi na każdej
+  // stronie z tym hookiem, także bez linku.
+  const redeeming = enabled && !!postId && !!code;
+  const visitorId = uid || !redeeming ? null : getVisitorId();
 
   const query = useQuery({
     queryKey: ["gift-redeem", postId, code, uid ?? visitorId ?? "anon"] as const,
-    enabled: enabled && !!postId && !!code,
+    enabled: redeeming,
     staleTime: Infinity,
     retry: false,
     refetchOnWindowFocus: false,

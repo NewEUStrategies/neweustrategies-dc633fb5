@@ -28,6 +28,7 @@ import {
   GPC_INACTIVE,
 } from "@/lib/consent/gpc";
 import { notifyGpcChange, readGpcSignal, subscribeGpc } from "@/lib/consent/gpcClient";
+import { pruneConsentScopedStorage } from "@/lib/consent/consentScopedStorage";
 import type { ConsentDecisionSource } from "@/lib/consent/registryBridge";
 
 const CONSENT_VERSION = 2;
@@ -334,6 +335,21 @@ function pruneAdAttribution(state: ConsentState | null): void {
     });
 }
 
+/**
+ * Klucze trzymane wyłącznie za zgodą (identyfikator testów A/B, historia
+ * wyszukiwania, pozycje odtwarzania) znikają przy KAŻDEJ decyzji, która ich
+ * nie obejmuje - także na stronie, na której ich właściciele nie są załadowani
+ * (`src/lib/consent/consentScopedStorage.ts`). Zgoda po klamrze GPC, jak przy
+ * atrybucji.
+ */
+function pruneScopedStorage(state: ConsentState | null): void {
+  const categories = clampCategoriesForGpc(
+    state?.categories ?? { necessary: true, functional: false, analytics: false, marketing: false },
+    isGpcHonored(readGpcSignal(), state),
+  );
+  pruneConsentScopedStorage(categories);
+}
+
 function writeLocal(state: ConsentState) {
   if (typeof window === "undefined") return;
   try {
@@ -344,6 +360,7 @@ function writeLocal(state: ConsentState) {
   // Mirror do cookie - długoterminowy nośnik decyzji.
   writeConsentCookie(JSON.stringify(state));
   pruneAdAttribution(state);
+  pruneScopedStorage(state);
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -468,6 +485,7 @@ function clearConsent() {
   }
   deleteConsentCookie();
   pruneAdAttribution(null);
+  pruneScopedStorage(null);
   window.dispatchEvent(new Event(EVENT));
 }
 

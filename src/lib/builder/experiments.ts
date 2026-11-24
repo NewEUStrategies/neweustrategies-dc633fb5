@@ -13,11 +13,23 @@
 // keeps SSR/CSR markup identical (no hydration mismatch) at the cost of a
 // brief flash for the B bucket - the standard client-side testing trade-off.
 //
+// ZGODA (decyzja właściciela 2026-11-24). Test A/B to pomiar, więc trwały
+// identyfikator odwiedzającego (`cms_visitor_id`) wolno zapisać i odczytać
+// WYŁĄCZNIE za zgodą analityczną (po klamrze GPC) - art. 399 ust. 1 Prawa
+// komunikacji elektronicznej. Bez zgody nic nie trafia do pamięci
+// przeglądarki, odwiedzający widzi wariant A (kontrolny) i nie wysyłamy
+// zdarzeń lejka: wynik testu liczy się wyłącznie z osób, które się zgodziły,
+// w obu wariantach jednakowo. Wycofanie zgody kasuje klucz od razu
+// (`pruneConsentScopedStorage` w `consent.ts`), a hook przelicza przypisania,
+// więc wariant B wraca do A bez przeładowania.
+//
 // Rejestr eksperymentów i wyniki lejka (panel `/admin/experiments`, menu
 // sekcji w builderze) mieszkają w `experimentsAdmin.ts`: ten moduł importuje
 // renderer bloków, więc jest w chunku startowym każdej strony. Nie importuj
 // tu `experimentsAdmin.ts` (roadmapa ładowania §9.1 J3).
 import { useEffect, useState } from "react";
+import { hasAnalyticsConsent, subscribeConsentChange } from "@/lib/ads/consent";
+import { EXPERIMENT_VISITOR_STORAGE_KEY } from "@/lib/consent/consentScopedStorage";
 import type { SectionNode } from "./types";
 
 export type AbVariant = "a" | "b";
@@ -34,11 +46,23 @@ export interface BuilderExperiment {
 
 // ---------- visitor identity ----------
 
-const VISITOR_KEY = "cms_visitor_id";
+const VISITOR_KEY = EXPERIMENT_VISITOR_STORAGE_KEY;
 
-/** Stable anonymous visitor id (localStorage). Empty string during SSR. */
+/**
+ * Stable anonymous visitor id (localStorage). Empty string during SSR and
+ * WITHOUT analytics consent - then nothing is read or written, and a key left
+ * from an earlier consent is deleted on the spot.
+ */
 function getVisitorId(): string {
   if (typeof window === "undefined") return "";
+  if (!hasAnalyticsConsent()) {
+    try {
+      window.localStorage.removeItem(VISITOR_KEY);
+    } catch {
+      /* storage unavailable - nothing stored either */
+    }
+    return "";
+  }
   try {
     const existing = window.localStorage.getItem(VISITOR_KEY);
     if (existing) return existing;
@@ -103,6 +127,15 @@ export function isSectionVisibleForAssignments(
   return tag.variant === assigned;
 }
 
+function sameAssignments(
+  prev: ReadonlyMap<string, AbVariant> | null,
+  next: ReadonlyMap<string, AbVariant>,
+): boolean {
+  if (!prev || prev.size !== next.size) return false;
+  for (const [id, variant] of next) if (prev.get(id) !== variant) return false;
+  return true;
+}
+
 /** Client-side variant assignments for every experiment on the page. */
 export function useExperimentAssignments(
   sections: ReadonlyArray<SectionNode>,
@@ -117,10 +150,18 @@ export function useExperimentAssignments(
       setAssignments(null);
       return;
     }
-    const visitorId = getVisitorId();
-    const map = new Map<string, AbVariant>();
-    for (const id of idsKey.split("|")) map.set(id, assignVariant(id, visitorId));
-    setAssignments(map);
+    // Przeliczenie po każdej zmianie zgody: udzielenie zgody kubełkuje
+    // odwiedzającego, wycofanie wraca do wariantu A. Ta sama mapa zostaje,
+    // gdy nic się nie zmieniło - `subscribeConsentChange` reaguje też na
+    // zdarzenia `storage` innych kluczy i nie może przerysowywać strony.
+    const assign = () => {
+      const visitorId = getVisitorId();
+      const map = new Map<string, AbVariant>();
+      for (const id of idsKey.split("|")) map.set(id, assignVariant(id, visitorId));
+      setAssignments((prev) => (sameAssignments(prev, map) ? prev : map));
+    };
+    assign();
+    return subscribeConsentChange(assign);
   }, [enabled, idsKey]);
 
   return assignments;
