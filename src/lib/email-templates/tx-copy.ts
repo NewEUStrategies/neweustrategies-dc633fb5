@@ -89,6 +89,10 @@ export type TxEmailType =
   // dane logowania z hasłem tymczasowym. Poczta 1:1 - bez niej odbiorca nie
   // wejdzie na przygotowane dla niego konto.
   | "user_invitation"
+  // Zmiana ISTOTNA regulaminu (art. 384¹ KC): zawiadomienie co najmniej 14 dni
+  // przed wejściem w życie, do każdego posiadacza konta. Podsumowanie zmian
+  // z panelu jedzie jako `intro`, termin w szczegółach.
+  | "legal_terms_changed"
   // FUNKCJE UCZESTNIKA F1-F5 (Foundation dodaje wszystkie jedenaście naraz,
   // tory A/B/C tylko je wysyłają - rejestr zamrożony, spec B.8). Treść jest
   // STATYCZNA: zmienne dane jadą wyłącznie w temacie (`{subject}` = tytuł
@@ -873,6 +877,20 @@ const PL: Dict = {
     labels: LABELS_PL,
     footerHelp: HELP_PL,
   },
+  legal_terms_changed: {
+    subject: () => "Zmieniamy regulamin serwisu | New European Strategies",
+    icon: "info",
+    preview:
+      "Nowa wersja regulaminu wchodzi w życie w podanym terminie - poniżej podsumowanie zmian.",
+    eyebrow: "Regulamin",
+    heading: "Zmieniamy regulamin serwisu",
+    intro:
+      "Wprowadzamy zmiany w regulaminie serwisu New European Strategies. Poniżej znajdziesz termin ich wejścia w życie, a pełny tekst nowej wersji - na stronie regulaminu.",
+    cta: "Przeczytaj nowy regulamin",
+    note: "Jeśli nie akceptujesz zmian, możesz przed dniem ich wejścia w życie wypowiedzieć umowę, usuwając konto lub anulując subskrypcję. Zmiany nie działają wstecz i nie zmieniają ceny ani zakresu okresu, za który już zapłaciłeś.",
+    labels: LABELS_PL,
+    footerHelp: HELP_PL,
+  },
   event_reminder: {
     subject: (v) =>
       `⏰ Wydarzenie już wkrótce${v.subject ? ` - ${v.subject}` : ""} | New European Strategies`,
@@ -1615,6 +1633,20 @@ const EN: Dict = {
       "We have prepared an account for you on the New European Strategies platform. Activate it to access our analysis, discussion clubs and events.",
     cta: "Activate account",
     note: "If you were not expecting this message, simply ignore it - the account stays inactive.",
+    labels: LABELS_EN,
+    footerHelp: HELP_EN,
+  },
+  legal_terms_changed: {
+    subject: () => "We are changing our terms of service | New European Strategies",
+    icon: "info",
+    preview:
+      "A new version of our terms takes effect on the date below - here is a summary of the changes.",
+    eyebrow: "Terms",
+    heading: "We are changing our terms of service",
+    intro:
+      "We are making changes to the New European Strategies terms of service. Below you will find the date they take effect; the full text of the new version is on the terms page.",
+    cta: "Read the new terms",
+    note: "If you do not accept the changes, you may terminate the agreement before they take effect by deleting your account or cancelling your subscription. Changes do not apply retroactively and do not alter the price or scope of a period you have already paid for.",
     labels: LABELS_EN,
     footerHelp: HELP_EN,
   },

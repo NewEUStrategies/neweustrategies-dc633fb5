@@ -29,6 +29,10 @@ export const SCHEDULER_JOBS = [
   // Retencja plików CV kandydatów: usuwa pliki osierocone (kreator porzucony po
   // wyborze pliku, przed wysyłką) i te po okresie retencji domkniętego procesu.
   "career-cv-retention",
+  // Regulamin (20261124103000): promocja wersji zaplanowanych, e-maile
+  // o zmianie istotnej (art. 384¹ KC), konta Google bez akceptacji po 30 dniach
+  // od wyświetlenia okna i czyszczenie zapisów po 6 latach (art. 118 KC).
+  "legal-terms",
   // Bilety z kodem QR dla zgłoszeń przyjętych dowolną drogą (decyzja
   // organizatora, awans z rezerwy, płatność) i ponowienia nieudanych wysyłek.
   "event-ticket-codes",

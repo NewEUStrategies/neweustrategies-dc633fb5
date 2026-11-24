@@ -149,7 +149,8 @@ describe("tx-copy - kompletność słownika obu języków", () => {
     // i double opt-in zgód (`event_consent_confirm`) - REG-04/REG-14.
     // 52 -> 53: niższa cena członkostwa od odnowienia (`subscription_price_lowered`,
     // cennik v6.2).
-    expect(zeSlownika).toHaveLength(53);
+    // 53 -> 54: zawiadomienie o zmianie istotnej regulaminu (`legal_terms_changed`).
+    expect(zeSlownika).toHaveLength(54);
   });
 
   it.each(TX_EMAIL_TYPES)("%s ma komplet treści w PL i w EN", (type) => {
@@ -273,8 +274,8 @@ describe("tx-copy - temat wiadomości", () => {
     );
 
     expect(braki).toEqual([]);
-    // 53 typy razy dwa języki.
-    expect(TX_EMAIL_TYPES.length * LANGS.length).toBe(106);
+    // 54 typy razy dwa języki.
+    expect(TX_EMAIL_TYPES.length * LANGS.length).toBe(108);
   });
 
   it("temat nie przekracza długości, po której klient pocztowy go urywa", () => {

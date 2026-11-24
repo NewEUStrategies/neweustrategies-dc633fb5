@@ -64,6 +64,18 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     const retention = await retainAccountingEvidence(userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Dowody akceptacji regulaminu i powiadomień o zmianach: pseudonim zamiast
+    // identyfikatora (ten sam co w dowodach księgowych), usunięcie po 6 latach
+    // od końca roku usunięcia (art. 118 KC; art. 17 ust. 3 lit. e RODO).
+    // Wyzwalacz BEFORE DELETE na auth.users robi to samo dla kont usuwanych
+    // poza aplikacją - tu wołamy jawnie, żeby awaria przerwała usuwanie.
+    const { error: legalError } = await supabaseAdmin.rpc("pseudonymize_legal_records_for_user", {
+      p_user_id: userId,
+    });
+    if (legalError) {
+      throw new Error(`Nie udało się zabezpieczyć zapisu akceptacji: ${legalError.message}`);
+    }
+
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (deleteError) {
       throw new Error(`Nie udało się usunąć konta: ${deleteError.message}`);

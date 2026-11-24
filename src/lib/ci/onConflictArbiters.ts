@@ -2911,6 +2911,19 @@ export const DYNAMIC_DDL_BASELINE: Readonly<Record<string, DynamicDdlBaselineEnt
     ],
     why: `DROP CONSTRAINT %I wybiera wyłącznie CHECK (contype = 'c') legal_document_versions - ${MEASURED}`,
   },
+  // Ten sam wzorzec dla kolumny `status` (dochodzi `scheduled`): CHECK powstał
+  // inline, więc nazwa jest szukana - zdejmowany jest wyłącznie CHECK
+  // (contype = 'c'), żaden klucz unikalny. Potwierdzone w scripts/legal-harness
+  // (indeksy idx_ldv_one_published/idx_ldv_one_scheduled nietknięte).
+  "20261124103000_legal_terms_acceptance.sql": {
+    executes: [
+      execute(
+        "8c8f7ed62713",
+        "format( 'ALTER TABLE public.legal_document_versions DROP CONSTRAINT %I', v_constraint )",
+      ),
+    ],
+    why: `DROP CONSTRAINT %I wybiera wyłącznie CHECK (contype = 'c') legal_document_versions.status - ${MEASURED}`,
+  },
 };
 
 function executeKey(entry: DynamicDdlExecute): string {

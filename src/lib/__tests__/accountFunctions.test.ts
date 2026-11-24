@@ -64,6 +64,7 @@ const h = vi.hoisted(() => ({
   updateUser: vi.fn(),
   closeBilling: vi.fn(),
   retain: vi.fn(),
+  pseudonymizeLegal: vi.fn(),
   deleteUser: vi.fn(),
 }));
 
@@ -95,6 +96,14 @@ vi.mock("@/lib/billing/accountingRetention.server", () => ({
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    // Jedyne RPC tej ścieżki: pseudonimizacja zapisu akceptacji regulaminu
+    // (20261124103000) - krok między dowodami księgowymi a `deleteUser`.
+    rpc: (fn: string, args: Record<string, unknown>) => {
+      h.steps.push(
+        fn === "pseudonymize_legal_records_for_user" ? "pseudonymizeLegal" : `rpc:${fn}`,
+      );
+      return h.pseudonymizeLegal(fn, args);
+    },
     auth: {
       admin: {
         deleteUser: (userId: string) => {
@@ -165,6 +174,7 @@ beforeEach(() => {
   h.updateUser.mockReset();
   h.closeBilling.mockReset();
   h.retain.mockReset();
+  h.pseudonymizeLegal.mockReset();
   h.deleteUser.mockReset();
 
   h.signIn.mockResolvedValue({ data: { user: { id: OWNER_ID } }, error: null });
@@ -175,6 +185,7 @@ beforeEach(() => {
     purchases: { retained: 3, discarded: 1 },
     retainedTotal: 5,
   });
+  h.pseudonymizeLegal.mockResolvedValue({ data: { acceptances: 1, notices: 0 }, error: null });
   h.deleteUser.mockResolvedValue({ data: { user: null }, error: null });
 });
 
@@ -315,7 +326,13 @@ describe("deleteMyAccount - kolejność kroków i awaria kroku N", () => {
     // Odwrócenie tej listy to konkretna szkoda: „deleteUser” przed
     // „retainEvidence” zabiera dowody księgowe (nie ma już czego anonimizować),
     // a przed „closeBilling” zostawia u operatora płatną subskrypcję bez konta.
-    expect(h.steps).toEqual(["reauth", "closeBilling", "retainEvidence", "deleteUser"]);
+    expect(h.steps).toEqual([
+      "reauth",
+      "closeBilling",
+      "retainEvidence",
+      "pseudonymizeLegal",
+      "deleteUser",
+    ]);
   });
 
   it("zwraca liczby zachowanych dowodów - obowiązek informacyjny liczbą, nie ogólnikiem", async () => {
@@ -352,6 +369,21 @@ describe("deleteMyAccount - kolejność kroków i awaria kroku N", () => {
     expect(h.deleteUser).not.toHaveBeenCalled();
   });
 
+  it("awaria pseudonimizacji akceptacji regulaminu zostawia konto", async () => {
+    // Bez tego kroku FK `ON DELETE SET NULL` zostawiłby akceptacje bez
+    // pseudonimu - dowód zawarcia umowy straciłby związek z dowodem księgowym.
+    h.pseudonymizeLegal.mockResolvedValue({ data: null, error: { message: "rpc down" } });
+
+    const error = await rejection(callServerFn(deleteMyAccount, { password: PASSWORD }, ctx()));
+
+    expect(error.message).toContain("rpc down");
+    expect(h.steps).toEqual(["reauth", "closeBilling", "retainEvidence", "pseudonymizeLegal"]);
+    expect(h.pseudonymizeLegal).toHaveBeenCalledWith("pseudonymize_legal_records_for_user", {
+      p_user_id: OWNER_ID,
+    });
+    expect(h.deleteUser).not.toHaveBeenCalled();
+  });
+
   it("awaria ostatniego kroku: konto zostaje, ale subskrypcja i dowody są JUŻ ruszone", async () => {
     // ŚWIADOMY OPIS RZECZYWISTOŚCI. Kolejność jest celowa (najpierw pieniądze),
     // więc stan połowiczny po awarii `deleteUser` jest z założenia „bezpieczną
@@ -366,7 +398,13 @@ describe("deleteMyAccount - kolejność kroków i awaria kroku N", () => {
     const error = await rejection(callServerFn(deleteMyAccount, { password: PASSWORD }, ctx()));
 
     expect(error.message).toBe("Nie udało się usunąć konta: auth service unavailable");
-    expect(h.steps).toEqual(["reauth", "closeBilling", "retainEvidence", "deleteUser"]);
+    expect(h.steps).toEqual([
+      "reauth",
+      "closeBilling",
+      "retainEvidence",
+      "pseudonymizeLegal",
+      "deleteUser",
+    ]);
     expect(h.closeBilling).toHaveBeenCalledTimes(1);
     expect(h.retain).toHaveBeenCalledTimes(1);
   });

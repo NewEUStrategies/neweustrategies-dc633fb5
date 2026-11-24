@@ -95,6 +95,8 @@ const OWNER_FILTERS: ReadonlyArray<readonly [table: string, ownerColumn: string 
   ["profile_badges", "user_id"],
   ["user_consents", "user_id"],
   ["user_consent_events", "user_id"],
+  ["legal_acceptances", "user_id"],
+  ["legal_notices", "user_id"],
   ["profile_experiences", "user_id"],
   ["profile_education", "user_id"],
   ["profile_skills", "user_id"],
