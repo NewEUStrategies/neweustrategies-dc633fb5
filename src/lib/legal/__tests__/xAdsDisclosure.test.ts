@@ -31,7 +31,7 @@ describe("X Ads disclosure", () => {
   });
 
   it("terms carry their own update date without moving the refund policy date", () => {
-    expect(TERMS_UPDATED).toBe("2026-11-21");
+    expect(TERMS_UPDATED).toBe("2026-11-24");
     expect(LEGAL_UPDATED).toBe("2026-07-30");
   });
 

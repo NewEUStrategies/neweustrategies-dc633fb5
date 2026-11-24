@@ -45,8 +45,14 @@ export const PRIVACY_UPDATED = "2026-11-23";
  * Data ostatniej zmiany TREŚCI regulaminu - osobno od `LEGAL_UPDATED` (polityka
  * zwrotów się nie zmieniła; doktryna jak przy `PRIVACY_UPDATED`). 2026-11-21:
  * sekcja o plikach cookie, analityce i pikselach reklamowych (w tym X Ads).
+ * 2026-11-24: pełna identyfikacja usługodawcy (art. 5 u.ś.u.d.e.), wymagania
+ * techniczne i zagrożenia (art. 6, art. 8 ust. 3), zawarcie i rozwiązanie
+ * umowy, tryb reklamacji (art. 7a u.p.k.), dokumenty uzupełniające i ich
+ * pierwszeństwo, zmiany regulaminu z ważnych przyczyn (art. 384¹ i 385³ pkt 10
+ * KC), odpowiedzialność rozdzielona na konsumentów i przedsiębiorców (art.
+ * 385³ pkt 2, art. 385⁵, art. 473 § 2 KC), uzasadnienia decyzji (art. 17 DSA).
  */
-export const TERMS_UPDATED = "2026-11-21";
+export const TERMS_UPDATED = "2026-11-24";
 /** Liczba dni na odstąpienie / zwrot bez podania przyczyny. */
 export const REFUND_WINDOW_DAYS = 30;
 /** Warunki kupującego operatora płatności (Stripe / Link). */
