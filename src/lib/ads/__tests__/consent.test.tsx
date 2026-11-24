@@ -63,6 +63,7 @@ import {
 } from "@/lib/ads/consent";
 
 import { captureAdLanding, readAdAttribution } from "@/lib/analytics/adAttributionStore";
+import { currentConsentVersions } from "@/lib/consent/vendorVersions";
 
 const STORAGE_KEY = "consent:v2";
 const LEGACY_KEY = "consent:marketing";
@@ -609,5 +610,54 @@ describe("decyzja bez zgody sprzata atrybucje kampanii (gclid)", () => {
     await vi.dynamicImportSettled();
     expect(window.localStorage.getItem(ATTRIBUTION_KEY)).toBeNull();
     expect(hasConsentDecision()).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("wersje list dostawców w zapisie decyzji (vendorVersions.ts)", () => {
+  it("nowa decyzja zapisuje bieżące wersje wszystkich kategorii - także odrzuconych", async () => {
+    const { result } = renderHook(() => useConsent());
+    act(() => {
+      result.current.save({ functional: false, analytics: true, marketing: false });
+    });
+    await waitFor(() => expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull());
+    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.versions).toEqual(currentConsentVersions());
+    expect(stored.version).toBe(2);
+    // Ciasteczko niesie te same wersje (nośnik długoterminowy).
+    const raw = decodeURIComponent(document.cookie.split(`${COOKIE_NAME}=`)[1]!.split(";")[0]!);
+    expect(JSON.parse(raw).versions).toEqual(currentConsentVersions());
+  });
+
+  it("zapis sprzed wersjonowania pozostaje WAŻNĄ decyzją (format 2) - bez wersji", () => {
+    writeStored({ analytics: true, marketing: true });
+    expect(hasConsentDecision()).toBe(true);
+    const { result } = renderHook(() => useEffectiveConsent());
+    expect(result.current.categories.marketing).toBe(true);
+    // Wersja bazowa obejmuje dostawców sprzed 2026-11-24 - ale nie TikToka.
+    expect(result.current.vendors.meta).toBe(true);
+    expect(result.current.vendors.ga4).toBe(true);
+    expect(result.current.vendors.tiktok).toBe(false);
+  });
+
+  it("zgoda marketingowa wobec bieżącej listy obejmuje TikToka", () => {
+    writeStored({ marketing: true }, { versions: currentConsentVersions() });
+    const { result } = renderHook(() => useEffectiveConsent());
+    expect(result.current.vendors.tiktok).toBe(true);
+  });
+
+  it("uszkodzone wersje w zapisie traktujemy jak wersję bazową", () => {
+    writeStored({ marketing: true }, { versions: { marketing: "jutro", analytics: 7 } });
+    const { result } = renderHook(() => useEffectiveConsent());
+    expect(result.current.categories.marketing).toBe(true);
+    expect(result.current.vendors.tiktok).toBe(false);
+  });
+
+  it("klamra GPC zdejmuje dostawców także przy bieżącej wersji listy", () => {
+    enableGpc();
+    writeStored({ analytics: true, marketing: true }, { versions: currentConsentVersions() });
+    const { result } = renderHook(() => useEffectiveConsent());
+    expect(result.current.vendors.tiktok).toBe(false);
+    expect(result.current.vendors.meta).toBe(false);
   });
 });

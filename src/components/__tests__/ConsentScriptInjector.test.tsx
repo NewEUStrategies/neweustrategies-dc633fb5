@@ -61,6 +61,12 @@ const harness = vi.hoisted(() => ({
   afterLoad: [] as Array<{ run: () => void; cancelled: boolean; timeout: number | undefined }>,
   /** Słuchacze `subscribeConsentChange` - test budzi ich przez `poDecyzjiZgody`. */
   consentListeners: new Set<() => void>(),
+  /**
+   * Wersje list dostawców z zapisanej decyzji (`vendorVersions.ts`). Domyślnie
+   * bieżące (decyzja podjęta wobec dzisiejszej listy); `undefined` = zapis
+   * sprzed wersjonowania (wersja bazowa - bez TikToka).
+   */
+  versions: undefined as Record<string, string> | undefined,
 }));
 
 // Atrapa czytnika site_settings: oddaje spadki komponentu nadpisane wartościami
@@ -85,6 +91,7 @@ vi.mock("@/lib/ads/consent", () => ({
     mounted: harness.mounted,
     gpc: { active: false, source: "none" },
     gpcHonored: false,
+    vendors: coveredVendors(harness.categories, harness.versions),
   }),
   hasConsentDecision: () => harness.decided,
   subscribeConsentChange: (listener: () => void) => {
@@ -131,6 +138,7 @@ import {
 } from "@/lib/analytics/ga4Client";
 import { scheduleGtagLoad } from "@/lib/analytics/gtagLoadPolicy";
 import { clampCategoriesForGpc } from "@/lib/consent/gpc";
+import { coveredVendors, currentConsentVersions } from "@/lib/consent/vendorVersions";
 import { __resetFirstInteractionForTests } from "@/lib/performance/firstInteraction";
 import { __resetPostInteractionQueueForTests } from "@/lib/performance/postInteractionQueue";
 import {
@@ -223,6 +231,8 @@ function lastGrantedAdsUpdateIndex(): number {
 const MARK_ATTR = "data-consent-owner";
 const ANALYTICS_OWNER = "consent-analytics";
 const MARKETING_OWNER = "consent-marketing";
+/** TikTok ma własnego właściciela: jego zgoda jest wersjonowana osobno (vendorVersions.ts). */
+const TIKTOK_OWNER = "consent-marketing-tiktok";
 
 // Adresy zaszyte w produkcji - test ich nie zmienia, tylko sprawdza, że
 // pobieranie plików JS jest wyłączone, więc nie wychodzą do sieci.
@@ -460,6 +470,7 @@ beforeEach(() => {
   harness.holdAfterLoad = false;
   harness.afterLoad = [];
   harness.consentListeners.clear();
+  harness.versions = currentConsentVersions();
   fetchSpy.mockClear();
   vi.mocked(scheduleGtagLoad).mockClear();
   vi.stubGlobal("fetch", fetchSpy);
@@ -983,14 +994,56 @@ describe("ConsentScriptInjector - loadery marketingu", () => {
     expect(code).toContain(`u.setAttribute('${MARK_ATTR}','${MARKETING_OWNER}')`);
   });
 
-  it("TikTok dodaje inline z pixel id", () => {
+  it("TikTok dodaje inline z pixel id - pod własnym właścicielem znaczników", () => {
     setMarketing({ tiktok_pixel_id: TIKTOK_ID });
 
     renderInjector();
 
-    const inline = inlineScripts(MARKETING_OWNER);
+    const inline = inlineScripts(TIKTOK_OWNER);
     expect(inline).toHaveLength(1);
     expect(inline[0].textContent).toContain(`ttq.load(${JSON.stringify(TIKTOK_ID)})`);
+    expect(inlineScripts(MARKETING_OWNER)).toHaveLength(0);
+  });
+
+  it("zgoda marketingowa sprzed 2026-11-24 (bez wersji) uruchamia pozostałe piksele, ale NIE TikTok", () => {
+    setMarketing({ meta_pixel_id: META_ID, tiktok_pixel_id: TIKTOK_ID });
+    harness.versions = undefined;
+
+    renderInjector();
+
+    expect(inlineScripts(MARKETING_OWNER)).toHaveLength(1); // Meta
+    expect(inlineScripts(TIKTOK_OWNER)).toHaveLength(0);
+    expect(documentMentions(TIKTOK_ID)).toBe(false);
+  });
+
+  it("zgoda marketingowa ze starszą wersją listy nie uruchamia TikToka, nowa decyzja - tak", () => {
+    setMarketing({ meta_pixel_id: META_ID, tiktok_pixel_id: TIKTOK_ID });
+    harness.versions = {
+      functional: "2026-11-21",
+      analytics: "2026-11-21",
+      marketing: "2026-11-21",
+    };
+
+    const view = renderInjector();
+    expect(inlineScripts(TIKTOK_OWNER)).toHaveLength(0);
+    const metaNodes = inlineScripts(MARKETING_OWNER);
+    expect(metaNodes).toHaveLength(1);
+
+    // Nowa decyzja wobec bieżącej listy: TikTok startuje, a piksel Meta NIE jest
+    // wstrzykiwany drugi raz (osobny efekt - bez podwójnej odsłony).
+    harness.versions = currentConsentVersions();
+    view.rerender(<ConsentScriptInjector />);
+    expect(inlineScripts(TIKTOK_OWNER)).toHaveLength(1);
+    expect(inlineScripts(MARKETING_OWNER)[0]).toBe(metaNodes[0]);
+  });
+
+  it("odmowa marketingu przy bieżącej wersji listy nie uruchamia TikToka", () => {
+    setMarketing({ tiktok_pixel_id: TIKTOK_ID });
+    grant({ marketing: false });
+
+    renderInjector();
+
+    expect(inlineScripts(TIKTOK_OWNER)).toHaveLength(0);
   });
 
   it("marketingowy custom HTML trafia do head i do body", () => {
@@ -1406,7 +1459,8 @@ describe("ConsentScriptInjector - kontrakt 2: cofnięcie zgody sprząta dokument
     expect(containersIn(document.head, ANALYTICS_OWNER)).toHaveLength(1);
     expect(containersIn(document.body, ANALYTICS_OWNER)).toHaveLength(1);
     expect(externalScripts(MARKETING_OWNER)).toHaveLength(1); // insight LinkedIn
-    expect(inlineScripts(MARKETING_OWNER)).toHaveLength(3); // Meta + LinkedIn + TikTok
+    expect(inlineScripts(MARKETING_OWNER)).toHaveLength(2); // Meta + LinkedIn
+    expect(inlineScripts(TIKTOK_OWNER)).toHaveLength(1); // TikTok - własny właściciel
     expect(containersIn(document.head, MARKETING_OWNER)).toHaveLength(1);
     expect(containersIn(document.body, MARKETING_OWNER)).toHaveLength(1);
     expect(allOwned()).toHaveLength(10);

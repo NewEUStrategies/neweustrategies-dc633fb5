@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
 
 import type { ConsentState } from "@/lib/ads/consent";
+import { currentConsentVersions } from "@/lib/consent/vendorVersions";
 import { requestOverlaySlot, __resetOverlayCoordinator } from "@/lib/overlayCoordinator";
 
 const h = vi.hoisted(() => ({
@@ -79,6 +80,7 @@ const EN = COOKIE_BANNER_DEFAULTS.copy.en;
 
 beforeEach(async () => {
   h.state = null;
+  window.sessionStorage.clear();
   h.mounted = true;
   h.gpc = { active: false, source: "none" };
   __resetOverlayCoordinator();
@@ -248,6 +250,7 @@ describe("ConsentBanner: integration with the real overlay queue", () => {
       version: 2,
       ts: Date.now(),
       categories: { necessary: true, functional: true, analytics: true, marketing: true },
+      versions: currentConsentVersions(),
     };
     const opened = vi.fn();
     void requestOverlaySlot("waiting-popup", { marketing: true }).then(opened);
@@ -284,6 +287,7 @@ describe("ConsentBanner: integration with the real overlay queue", () => {
           analytics: granted,
           marketing: granted,
         },
+        versions: currentConsentVersions(),
       };
       view.rerender(<ConsentBanner />);
       await act(async () => {
@@ -309,6 +313,7 @@ it("waits for the consent exit animation before opening the next popup", async (
         analytics: true,
         marketing: true,
       },
+      versions: currentConsentVersions(),
     };
   });
   fireEvent.click(screen.getByRole("button", { name: PL.acceptAll }));
@@ -482,6 +487,7 @@ describe("ConsentBanner - modal szczegółów: decyzje i podmioty", () => {
       version: 1,
       ts: 0,
       categories: { necessary: true, functional: true, analytics: true, marketing: true },
+      versions: currentConsentVersions(),
     };
     render(<ConsentBanner />);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -510,6 +516,7 @@ describe("ConsentBanner - modal szczegółów: decyzje i podmioty", () => {
       version: 1,
       ts: 0,
       categories: { necessary: true, functional: true, analytics: true, marketing: true },
+      versions: currentConsentVersions(),
     };
     render(<ConsentBanner />);
     act(() => {
@@ -561,6 +568,7 @@ describe("ConsentBanner - przejęcie powłoki SSR (P1.3)", () => {
       version: 2,
       ts: 1,
       categories: { necessary: true, functional: false, analytics: false, marketing: false },
+      versions: currentConsentVersions(),
     };
     const opened = vi.fn();
     void requestOverlaySlot("waiting", { marketing: false }).then(opened);
@@ -613,6 +621,7 @@ describe("ConsentBanner - przejęcie powłoki SSR (P1.3)", () => {
       version: 2,
       ts: 1,
       categories: { necessary: true, functional: true, analytics: true, marketing: true },
+      versions: currentConsentVersions(),
     };
     const opened = vi.fn();
     void requestOverlaySlot("marketing-popup", { marketing: true }).then(opened);
@@ -623,5 +632,71 @@ describe("ConsentBanner - przejęcie powłoki SSR (P1.3)", () => {
     // Zgoda marketingowa zapisana, ale sygnał GPC bez świadomego override'u:
     // nakładka marketingowa NIE może dostać slotu.
     expect(opened).not.toHaveBeenCalled();
+  });
+});
+
+describe("ConsentBanner - ponowne pytanie po zmianie listy dostawców", () => {
+  // Zapis sprzed wersjonowania (bez `versions`) = wersja bazowa: zgoda
+  // marketingowa nie obejmuje TikToka, który doszedł 2026-11-24.
+  const legacyGranted = (): ConsentState => ({
+    version: 2,
+    ts: 1,
+    categories: { necessary: true, functional: true, analytics: true, marketing: true },
+  });
+
+  it("osoba ze zgodą marketingową sprzed zmiany widzi kartę z informacją o nowym dostawcy", () => {
+    h.state = legacyGranted();
+    render(<ConsentBanner />);
+
+    const dialog = screen.getByRole("dialog", { name: PL.title });
+    const notice = dialog.querySelector("[data-consent-list-change]");
+    expect(notice?.textContent).toContain("TikTok");
+    expect(notice?.textContent).toContain(PL.categoryMarketing);
+    // Analityka nie zmieniła listy - nie jest wymieniona.
+    expect(notice?.textContent).not.toContain(PL.categoryAnalytics);
+  });
+
+  it("„X” zamyka kartę bez zmiany decyzji i nie wraca w tej samej sesji", () => {
+    h.state = legacyGranted();
+    const first = render(<ConsentBanner />);
+    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    expect(h.save).not.toHaveBeenCalled();
+    expect(h.rejectAll).not.toHaveBeenCalled();
+    expect(h.acceptAll).not.toHaveBeenCalled();
+    first.unmount();
+
+    // Kolejna podstrona tej samej sesji: karta nie otwiera się sama ponownie.
+    render(<ConsentBanner />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("odmowy nie ponawiamy - zapis bez zgody marketingowej nie otwiera karty", () => {
+    h.state = {
+      version: 2,
+      ts: 1,
+      categories: { necessary: true, functional: true, analytics: true, marketing: false },
+    };
+    render(<ConsentBanner />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("zaklamrowana GPC zgoda marketingowa nie uzasadnia ponownego pytania", () => {
+    h.gpc = { active: true, source: "navigator" };
+    h.state = legacyGranted();
+    render(<ConsentBanner />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("decyzja w karcie ponownego pytania idzie zwykłą drogą zapisu (bieżące wersje)", () => {
+    h.state = legacyGranted();
+    render(<ConsentBanner />);
+    fireEvent.click(screen.getByRole("button", { name: PL.acceptAll }));
+    expect(h.acceptAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("decyzja wobec bieżącej listy nie otwiera karty", () => {
+    h.state = { ...legacyGranted(), versions: currentConsentVersions() };
+    render(<ConsentBanner />);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

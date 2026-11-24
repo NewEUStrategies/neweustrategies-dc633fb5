@@ -14,6 +14,7 @@
 import type { ConsentCategory, ConsentState } from "@/lib/ads/consent";
 import { GPC_CLAMPED_REGISTRY_KEYS } from "@/lib/consent/gpc";
 import { getConsentDefinition } from "@/lib/notifications/consentCatalog";
+import { CONSENT_LIST_VERSION, categoryVersionOf } from "@/lib/consent/vendorVersions";
 
 /** Skąd pochodzi decyzja - trafia do user_consent_events.source. */
 export type ConsentDecisionSource =
@@ -119,7 +120,10 @@ export function buildRegistryEntries(
     entries.push({
       key,
       given: !!state.categories[cat],
-      version: def.version,
+      // Wersja listy dostawców, wobec której zapadła TA decyzja (zapis bez
+      // wersji = wersja bazowa) - nie bieżąca wersja katalogu: backfill starej
+      // decyzji nie może udawać zgody na dostawców dodanych później.
+      version: categoryVersionOf(state.versions, cat),
       lang,
       source,
       gpc,
@@ -168,14 +172,12 @@ export function missingRegistryCategories(
 // -------------------- Metadane decyzji (audyt) --------------------
 
 /**
- * Wersja banera zgód zapisywana przy każdym zdarzeniu. Wyprowadzona z wersji
- * kategorii cookie w katalogu (ta z kolei jest sprzęgnięta z CONSENT_VERSION
- * z `src/lib/ads/consent.ts` testem inwariantu) - dzięki temu bump treści
- * banera automatycznie odcina stare decyzje w audycie, bez drugiego licznika.
+ * Wersja banera zgód zapisywana przy każdym zdarzeniu: format CMP (2) i
+ * najnowsza wersja list dostawców (`vendorVersions.ts`). Dopisanie dostawcy
+ * przesuwa ją samo, więc audyt odróżnia decyzje podjęte wobec różnych list
+ * bez drugiego licznika. Mieści się w limicie 32 znaków kolumny.
  */
-export const CONSENT_BANNER_VERSION = `cmp-v${
-  getConsentDefinition("cookies_analytics")?.version ?? "2.0"
-}`;
+export const CONSENT_BANNER_VERSION = `cmp-v2-${CONSENT_LIST_VERSION}`;
 
 /**
  * Identyfikator JEDNEJ decyzji. Jedno kliknięcie „Zapisz” potrafi zmienić kilka

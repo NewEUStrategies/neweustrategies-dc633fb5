@@ -30,6 +30,14 @@ import {
 import { notifyGpcChange, readGpcSignal, subscribeGpc } from "@/lib/consent/gpcClient";
 import { pruneConsentScopedStorage } from "@/lib/consent/consentScopedStorage";
 import type { ConsentDecisionSource } from "@/lib/consent/registryBridge";
+import {
+  CONSENT_CATEGORY_VERSIONS,
+  coveredVendors,
+  currentConsentVersions,
+  parseConsentVersions,
+  type ConsentVendorId,
+  type ConsentVersions,
+} from "@/lib/consent/vendorVersions";
 
 const CONSENT_VERSION = 2;
 const STORAGE_KEY = "consent:v2";
@@ -83,14 +91,15 @@ export const CONSENT_DECIDED_JS = `(V(L('${STORAGE_KEY}'))||V(Q('${COOKIE_NAME}'
 /**
  * FRAGMENT JS: funkcja `W(f,a,m)` zapisująca rekord decyzji TAK, JAK robi to
  * `setConsent` + `writeLocal`: ten sam kształt i kolejność kluczy JSON
- * (`version`, `ts`, `categories` z `necessary: true`, `source: "local"`; bez
+ * (`version`, `ts`, `categories` z `necessary: true`, `versions` - bieżące
+ * wersje list dostawców (`vendorVersions.ts`), `source: "local"`; bez
  * `gpcOverrideAt`, bo powłoka nie pokazuje noty GPC, więc jej decyzja nigdy nie
  * jest świadomym override'em), ten sam klucz magazynu i ten sam zapis
  * ciasteczka (`writeConsentCookie`). Porównania luźne (`==`) tam, gdzie obie
  * strony są napisami - to bajty na ścieżce krytycznej.
  */
 export const CONSENT_WRITE_JS =
-  `var W=function(f,a,m){var s=JSON.stringify({version:${CONSENT_VERSION},ts:Date.now(),categories:{necessary:!0,functional:f,analytics:a,marketing:m},source:'local'});` +
+  `var W=function(f,a,m){var s=JSON.stringify({version:${CONSENT_VERSION},ts:Date.now(),categories:{necessary:!0,functional:f,analytics:a,marketing:m},versions:{functional:'${CONSENT_CATEGORY_VERSIONS.functional}',analytics:'${CONSENT_CATEGORY_VERSIONS.analytics}',marketing:'${CONSENT_CATEGORY_VERSIONS.marketing}'},source:'local'});` +
   `try{localStorage.setItem('${STORAGE_KEY}',s)}catch(e){}` +
   `document.cookie='${COOKIE_NAME}='+encodeURIComponent(s)+'; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax'+(location.protocol=='https:'?'; Secure':'')};`;
 
@@ -185,6 +194,14 @@ export interface ConsentState {
   version: number;
   ts: number;
   categories: Record<ConsentCategory, boolean>;
+  /**
+   * Wersje list dostawców w kategoriach z chwili decyzji (`vendorVersions.ts`).
+   * Brak pola = zapis sprzed wersjonowania = wersja bazowa: zgoda obejmuje
+   * dostawców sprzed 2026-11-24, ale nie tych dodanych później (TikTok). To
+   * NIE jest zmiana formatu - `version` zostaje 2, więc dotychczasowe decyzje
+   * pozostają ważne.
+   */
+  versions?: ConsentVersions;
   /** Skąd pochodzi ostatnia decyzja - przydatne przy mergowaniu profil/local. */
   source?: "local" | "profile";
   /**
@@ -216,6 +233,7 @@ function safeParse(raw: string | null): ConsentState | null {
     if (!v || typeof v !== "object" || typeof v.version !== "number") return null;
     if (v.version !== CONSENT_VERSION) return null;
     const cats = v.categories ?? ({} as Record<string, boolean>);
+    const versions = parseConsentVersions(v.versions);
     return {
       version: v.version,
       ts: typeof v.ts === "number" ? v.ts : Date.now(),
@@ -225,6 +243,7 @@ function safeParse(raw: string | null): ConsentState | null {
         analytics: !!cats.analytics,
         marketing: !!cats.marketing,
       },
+      ...(versions ? { versions } : {}),
       source: v.source,
       // Znacznik override'u musi PRZEŻYĆ round-trip przez localStorage/cookie/
       // profil - inaczej świadoma zgoda użytkownika z GPC znikałaby przy każdym
@@ -398,6 +417,10 @@ function setConsent(
       analytics: !!categories.analytics,
       marketing: !!categories.marketing,
     },
+    // Decyzja zapada wobec BIEŻĄCEJ listy dostawców - także w kategoriach
+    // odrzuconych. Kolejność kluczy jak w `CONSENT_WRITE_JS` (rekord z powłoki
+    // i z banera muszą być identyczne bajt w bajt poza znacznikiem czasu).
+    versions: currentConsentVersions(),
     source: "local",
     ...(gpcOverrideAt ? { gpcOverrideAt } : {}),
   };
@@ -772,6 +795,13 @@ export function useEffectiveConsent(): {
   gpc: GpcSignal;
   /** Czy sygnał jest realnie honorowany (aktywny i bez świadomego override'u). */
   gpcHonored: boolean;
+  /**
+   * Którzy dostawcy są objęci zgodą: kategoria z klamrą GPC ORAZ wersja listy
+   * z chwili decyzji (`vendorVersions.ts`). Dostawca dodany do kategorii po
+   * decyzji (TikTok od 2026-11-24) nie ładuje się do nowej decyzji. Podgląd
+   * testuje układ banera, więc obejmuje bieżącą listę.
+   */
+  vendors: Record<ConsentVendorId, boolean>;
 } {
   const { state, mounted } = useConsent();
   const gpc = useGpcSignal();
@@ -800,7 +830,16 @@ export function useEffectiveConsent(): {
     return clampCategoriesForGpc(raw, gpcHonored);
   }, [preview?.categories, state?.categories, gpcHonored]);
 
-  return { categories, preview: !!preview, mounted, gpc, gpcHonored };
+  const versionsKey = preview ? "preview" : JSON.stringify(state?.versions ?? null);
+  const vendors = useMemo(
+    () => coveredVendors(categories, preview ? currentConsentVersions() : state?.versions),
+    // `versionsKey` niesie treść `state.versions` - obiekt jest nowy przy
+    // każdym odczycie magazynu, a mapa ma się zmieniać tylko z decyzją.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [categories, versionsKey],
+  );
+
+  return { categories, preview: !!preview, mounted, gpc, gpcHonored, vendors };
 }
 
 export function useCategoryGranted(cat: ConsentCategory): boolean {

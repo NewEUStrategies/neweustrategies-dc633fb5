@@ -135,6 +135,7 @@ import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import i18n from "@/lib/i18n";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { COOKIE_BANNER_DEFAULTS } from "@/lib/cookieBanner/config";
+import { currentConsentVersions } from "@/lib/consent/vendorVersions";
 
 const PL = COOKIE_BANNER_DEFAULTS.copy.pl;
 
@@ -571,6 +572,9 @@ describe("klik w powłoce zapisuje rekord bajt w bajt jak PRAWDZIWY baner", () =
       version: 2,
       ts: "<ts>",
       categories: { necessary: true, functional: true, analytics: true, marketing: true },
+      // Wersje list dostawców z chwili decyzji (`vendorVersions.ts`) - powłoka
+      // zapisuje BIEŻĄCE wersje, więc zgoda z powłoki obejmuje też TikToka.
+      versions: currentConsentVersions(),
       source: "local",
     });
   });
@@ -583,6 +587,7 @@ describe("klik w powłoce zapisuje rekord bajt w bajt jak PRAWDZIWY baner", () =
         version: 2,
         ts: "<ts>",
         categories: { necessary: true, functional: true, analytics: false, marketing: false },
+        versions: currentConsentVersions(),
         source: "local",
       });
       const saved = bannerClampedSaveRecord(arm);

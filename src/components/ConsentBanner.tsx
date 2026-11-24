@@ -45,8 +45,13 @@ import {
   type ConsentCategory,
   type ConsentOpenView,
 } from "@/lib/ads/consent";
+import {
+  CONSENT_CATEGORY_VERSIONS,
+  consentListChangeNotice,
+  consentListChanges,
+} from "@/lib/consent/vendorVersions";
 import type { ConsentShellAction } from "@/lib/consent/consentInitScript";
-import { isGpcClampedCategory, isGpcOverrideValid } from "@/lib/consent/gpc";
+import { clampCategoriesForGpc, isGpcClampedCategory, isGpcOverrideValid } from "@/lib/consent/gpc";
 import { useFocusTrap } from "@/lib/a11y/useFocusTrap";
 import { reportConsentSurface, setConsentOverlayVisible } from "@/lib/overlayCoordinator";
 import { useSiteSetting } from "@/lib/useSiteSetting";
@@ -74,6 +79,14 @@ const CATEGORY_ORDER: ConsentCategory[] = ["necessary", "functional", "analytics
 // the card only lingers long enough to slide out. Keep in sync with the
 // `duration-300` utility on the card itself.
 const EXIT_MS = 300;
+
+/**
+ * Znacznik „baner już zapytał ponownie w tej sesji" (sessionStorage, wzorzec
+ * `consent*` w rejestrze - niezbędne). Wartość to podpis zmienionych list, więc
+ * kolejna zmiana listy zapyta znowu, a zamknięcie bez decyzji nie wraca na
+ * każdej podstronie tej samej sesji.
+ */
+const RECONSENT_SEEN_KEY = "consent:reconsent-seen";
 
 // Tokeny wyglądu (TX, CB_*, BTN_*, ICON_BTN, LINK), ikony i kompaktowa karta
 // żyją w `components/consent/ConsentShell.tsx` - TEN SAM markup renderuje
@@ -257,6 +270,41 @@ export function ConsentBanner({ configOverride, takeover, onReady }: ConsentBann
 
   // Karta otwarta ponownie (ikona cookies) mimo zapisanej decyzji.
   const [reopened, setReopened] = useState(false);
+
+  // PONOWNE PYTANIE po zmianie listy dostawców (`vendorVersions.ts`): tylko
+  // kategorie, w których odwiedzający ma ZGODĘ starszą niż bieżąca lista (po
+  // klamrze GPC - zaklamrowanej kategorii i tak nic nie uruchomi). Odmów nie
+  // ponawiamy. Karta otwiera się sama raz na sesję; „X" tylko ją zamyka -
+  // wcześniejsza zgoda zostaje przy swojej wersji, więc nowy dostawca się nie
+  // ładuje. Decyzja (akceptacja, odrzucenie, zapis wyboru) zapisuje bieżące
+  // wersje i kończy pytanie.
+  const listChanges = useMemo(
+    () =>
+      state
+        ? consentListChanges(clampCategoriesForGpc(state.categories, gpcHonored), state.versions)
+        : [],
+    [state, gpcHonored],
+  );
+  const listChangesSignature = listChanges
+    .map((change) => `${change.category}:${CONSENT_CATEGORY_VERSIONS[change.category]}`)
+    .join("|");
+  useEffect(() => {
+    if (!mounted || !decided || !listChangesSignature) return;
+    let seen: string | null = null;
+    try {
+      seen = window.sessionStorage.getItem(RECONSENT_SEEN_KEY);
+    } catch {
+      /* magazyn zablokowany - pytamy przy każdym montażu */
+    }
+    if (seen === listChangesSignature) return;
+    try {
+      window.sessionStorage.setItem(RECONSENT_SEEN_KEY, listChangesSignature);
+    } catch {
+      /* jw. */
+    }
+    setDetailsOpen(false);
+    setReopened(true);
+  }, [mounted, decided, listChangesSignature]);
   useEffect(() => {
     const show = (view: ConsentOpenView) => {
       if (view === "banner") {
@@ -477,6 +525,11 @@ export function ConsentBanner({ configOverride, takeover, onReady }: ConsentBann
         styleVars={styleVars}
         message={
           <>
+            {listChanges.length > 0 ? (
+              <span data-consent-list-change className="mb-1.5 block font-medium">
+                {consentListChangeNotice(uiLanguage, listChanges, categoryName)}
+              </span>
+            ) : null}
             {`${t.compactMessage} `}
             {policySentence}
           </>

@@ -251,13 +251,6 @@ function loadMarketing(cfg: MarketingConfig): CleanupFn {
     );
   }
 
-  if (cfg.tiktok_pixel_id) {
-    injectInlineScript(
-      `!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=i;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]=n||{};var o=document.createElement("script");o.type="text/javascript",o.async=!0,o.src=i+"?sdkid="+e+"&lib="+t,o.setAttribute('data-consent-owner','${owner}');var a=document.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load(${JSON.stringify(cfg.tiktok_pixel_id)});ttq.page();}(window,document,'ttq');`,
-      owner,
-    );
-  }
-
   if (cfg.custom_head_html && typeof document !== "undefined") {
     injectCustomHtml(cfg.custom_head_html, owner, document.head);
   }
@@ -265,6 +258,25 @@ function loadMarketing(cfg: MarketingConfig): CleanupFn {
     injectCustomHtml(cfg.custom_body_html, owner, document.body);
   }
 
+  return () => removeMarked(owner);
+}
+
+// ---------------- TikTok (wersjonowana zgoda) ----------------
+
+/**
+ * Piksel TikTok ma WŁASNY loader i właściciela znaczników, bo jego zgoda jest
+ * węższa niż kategoria: dostawca doszedł do marketingu 2026-11-24
+ * (`vendorVersions.ts`), więc zgoda marketingowa sprzed tej daty go nie
+ * obejmuje. Osobny efekt startuje go po nowej decyzji bez przeładowania
+ * pozostałych pikseli (ponowny `loadMarketing` policzyłby odsłonę drugi raz).
+ */
+function loadTikTok(pixelId: string): CleanupFn {
+  const owner = "consent-marketing-tiktok";
+  removeMarked(owner);
+  injectInlineScript(
+    `!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=i;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]=n||{};var o=document.createElement("script");o.type="text/javascript",o.async=!0,o.src=i+"?sdkid="+e+"&lib="+t,o.setAttribute('data-consent-owner','${owner}');var a=document.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load(${JSON.stringify(pixelId)});ttq.page();}(window,document,'ttq');`,
+    owner,
+  );
   return () => removeMarked(owner);
 }
 
@@ -293,7 +305,7 @@ export function ConsentScriptInjector() {
     marketingRaw,
     defaultMarketingConfig,
   );
-  const { categories, mounted } = useEffectiveConsent();
+  const { categories, mounted, vendors } = useEffectiveConsent();
   // Identyfikator GA4 dla przeglądarki: tag z SSR > wpis z panelu > konektor >
   // stała (patrz `resolveBrowserGa4Id`). „Odłącz GA4" w panelu
   // (`ga4_enabled: false`) zatrzymuje bootstrap i aktualizacje zgody - snippet
@@ -514,6 +526,22 @@ export function ConsentScriptInjector() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, categories.marketing, ga4Id, JSON.stringify(marketing)]);
+
+  // TikTok: zgoda marketingowa OBEJMUJĄCA TikToka (wersja listy >= 2026-11-24).
+  // Zgoda sprzed tej daty uruchamia pozostałe piksele, ale nie ten.
+  const tiktokPixelId = marketing.tiktok_pixel_id;
+  const tiktokCovered = vendors.tiktok === true;
+  useEffect(() => {
+    if (!mounted || !tiktokCovered || !tiktokPixelId) return;
+    let cleanup: CleanupFn | null = null;
+    const cancelDeferred = afterPageLoad(() => {
+      cleanup = loadTikTok(tiktokPixelId);
+    }, THIRD_PARTY_IDLE_TIMEOUT_MS);
+    return () => {
+      cancelDeferred();
+      cleanup?.();
+    };
+  }, [mounted, tiktokCovered, tiktokPixelId]);
 
   return null;
 }

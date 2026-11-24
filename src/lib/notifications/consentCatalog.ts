@@ -10,6 +10,8 @@
 // Treści PL/EN są renderowane przez i18n (klucz `notifications.consents.items.<key>.*`).
 // Wersja jest bumpowana ręcznie, kiedy zmienia się treść prawna zgody.
 
+import { CONSENT_CATEGORY_VERSIONS } from "@/lib/consent/vendorVersions";
+
 export type ConsentCategory = "communications" | "product" | "analytics" | "legal" | "cookies";
 
 export interface ConsentDefinition {
@@ -40,15 +42,17 @@ export const CONSENT_CATALOG: readonly ConsentDefinition[] = [
   { key: "product_updates", category: "product", version: "1.0" },
   { key: "personalization", category: "product", version: "1.0" },
   { key: "analytics", category: "analytics", version: "1.0" },
-  // Kategorie cookie CMP (baner zgód). Wersja "2.0" odpowiada CONSENT_VERSION=2
-  // z `src/lib/ads/consent.ts` - bump tam wymaga bumpa tutaj (pilnuje tego test
-  // `registryBridge.test.ts`). Stan runtime tych zgód ŻYJE w CMP (localStorage/
-  // cookie/profiles.prefs.consent); rejestr `user_consents` jest dla nich
-  // audytowanym śladem RODO (IP/UA/wersja/źródło), zapisywanym przez
-  // registryBridge przy każdej decyzji zalogowanego użytkownika.
-  { key: "cookies_functional", category: "cookies", version: "2.0" },
-  { key: "cookies_analytics", category: "cookies", version: "2.0" },
-  { key: "cookies_marketing", category: "cookies", version: "2.0" },
+  // Kategorie cookie CMP (baner zgód). Wersja = bieżąca wersja LISTY DOSTAWCÓW
+  // kategorii (`src/lib/consent/vendorVersions.ts`, data ISO): nowy dostawca
+  // w kategorii przesuwa ją sam, a wpis w rejestrze mówi, wobec jakiej listy
+  // zapadła decyzja. Wpisy sprzed wersjonowania mają „2.0" (format CMP) - to
+  // wersja bazowa (`normalizeCookieConsentVersion`). Stan runtime tych zgód
+  // ŻYJE w CMP (localStorage/cookie/profiles.prefs.consent); rejestr
+  // `user_consents` jest dla nich audytowanym śladem RODO (IP/UA/wersja/
+  // źródło), zapisywanym przez registryBridge przy każdej decyzji zalogowanego.
+  { key: "cookies_functional", category: "cookies", version: CONSENT_CATEGORY_VERSIONS.functional },
+  { key: "cookies_analytics", category: "cookies", version: CONSENT_CATEGORY_VERSIONS.analytics },
+  { key: "cookies_marketing", category: "cookies", version: CONSENT_CATEGORY_VERSIONS.marketing },
 ] as const;
 
 export const CONSENT_KEYS = CONSENT_CATALOG.map((c) => c.key);

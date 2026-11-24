@@ -12,6 +12,7 @@
 // nowy klucz storage nigdy nie zniknie z deklaracji prywatności.
 
 import type { ConsentCategory } from "@/lib/ads/consent";
+import type { ConsentVendorId } from "@/lib/consent/vendorVersions";
 
 export type StorageKind = "cookie" | "localStorage" | "sessionStorage" | "server";
 
@@ -35,6 +36,12 @@ export interface DataElement {
 interface RegistryEntry extends DataElement {
   /** Wzorce kluczy (glob z `*`) przypisane do tego wpisu. */
   match: string[];
+  /**
+   * Dostawca z listy wersjonowanych zgód (`vendorVersions.ts`), którego skrypt
+   * zapisuje te pliki. Kategoria wpisu musi być kategorią dostawcy - pilnuje
+   * tego test `vendorVersions.test.ts`.
+   */
+  vendor?: ConsentVendorId;
 }
 
 const PLATFORM_PL = "Platforma (1st party)";
@@ -492,6 +499,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   // dopina do nich realnie wykryte klucze. Okresy - wg dokumentacji dostawców.
   {
     name: "Google Analytics 4 (_ga, _ga_*)",
+    vendor: "ga4",
     category: "analytics",
     kind: "cookie",
     match: ["_ga", "_ga_*", "_gid"],
@@ -504,6 +512,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Microsoft Clarity (_clck, _clsk)",
+    vendor: "clarity",
     category: "analytics",
     kind: "cookie",
     match: ["_clck", "_clsk", "CLID", "ANONCHK"],
@@ -518,6 +527,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Meta Pixel (_fbp, _fbc)",
+    vendor: "meta",
     category: "marketing",
     kind: "cookie",
     match: ["_fbp", "_fbc"],
@@ -532,6 +542,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Google Ads (_gcl_au, _gcl_aw)",
+    vendor: "google_ads",
     category: "marketing",
     kind: "cookie",
     match: ["_gcl_*"],
@@ -546,6 +557,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "LinkedIn Insight (li_fat_id, li_sugr, bcookie, lidc)",
+    vendor: "linkedin",
     category: "marketing",
     kind: "cookie",
     match: ["li_fat_id", "li_sugr", "bcookie", "lidc", "UserMatchHistory", "ln_or"],
@@ -560,6 +572,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Piksel X Ads (_twpid, _twclid, muc_ads, personalization_id)",
+    vendor: "x",
     category: "marketing",
     kind: "cookie",
     match: [
@@ -587,15 +600,16 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     // wg TikTok for Business („About using cookies with TikTok Pixel");
     // podmiot EOG wg decyzji irlandzkiego DPC (TikTok Technology Limited).
     name: "Piksel TikTok (_ttp, ttclid, ttcsid_*)",
+    vendor: "tiktok",
     category: "marketing",
     kind: "cookie",
     match: ["_ttp", "ttclid", "ttcsid*"],
     party_pl: "TikTok Technology Limited (Irlandia)",
     party_en: "TikTok Technology Limited (Ireland)",
     purpose_pl:
-      "Pomiar skuteczności reklam w serwisie TikTok i docieranie z reklamą do odwiedzających (działa tylko, gdy piksel jest skonfigurowany)",
+      "Pomiar skuteczności reklam w serwisie TikTok i docieranie z reklamą do odwiedzających (działa tylko, gdy piksel jest skonfigurowany, i tylko przy zgodzie marketingowej wyrażonej od 24.11.2026 - wcześniejsza zgoda go nie obejmuje)",
     purpose_en:
-      "Measuring how ads on TikTok perform and reaching visitors with ads (active only when the pixel is configured)",
+      "Measuring how ads on TikTok perform and reaching visitors with ads (active only when the pixel is configured, and only with marketing consent given on or after 24 Nov 2026 - earlier consent does not cover it)",
     ttl_pl: "13 miesięcy od ostatniego użycia",
     ttl_en: "13 months from last use",
   },

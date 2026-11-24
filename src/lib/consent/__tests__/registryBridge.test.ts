@@ -15,6 +15,11 @@ import {
 } from "@/lib/consent/registryBridge";
 import { CONSENT_CATALOG, getConsentDefinition } from "@/lib/notifications/consentCatalog";
 import type { ConsentState } from "@/lib/ads/consent";
+import {
+  CONSENT_BASELINE_VERSION,
+  CONSENT_CATEGORY_VERSIONS,
+  currentConsentVersions,
+} from "@/lib/consent/vendorVersions";
 
 function state(
   cats: Partial<Record<"functional" | "analytics" | "marketing", boolean>>,
@@ -50,12 +55,16 @@ describe("CMP <-> registry mapping", () => {
     expect(Object.keys(REGISTRY_TO_CMP)).toHaveLength(AUDITABLE_CMP_CATEGORIES.length);
   });
 
-  it("keeps catalog cookie versions in lockstep with CMP CONSENT_VERSION (=2)", () => {
+  it("keeps catalog cookie versions equal to the current vendor-list version of each category", () => {
     const cookieDefs = CONSENT_CATALOG.filter((d) => d.category === "cookies");
     expect(cookieDefs).toHaveLength(AUDITABLE_CMP_CATEGORIES.length);
-    for (const def of cookieDefs) {
-      expect(def.version, `wersja ${def.key} musi zaczynać się od "2."`).toMatch(/^2\./);
-      expect(def.required).not.toBe(true);
+    for (const cat of AUDITABLE_CMP_CATEGORIES) {
+      const def = getConsentDefinition(CMP_TO_REGISTRY[cat]);
+      // Wersja wpisu = wersja listy dostawców kategorii (data ISO), nie format CMP:
+      // dopisanie dostawcy przesuwa ją samo (`vendorVersions.ts`).
+      expect(def?.version, cat).toBe(CONSENT_CATEGORY_VERSIONS[cat]);
+      expect(def?.version, cat).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(def?.required).not.toBe(true);
     }
   });
 });
@@ -81,7 +90,9 @@ describe("diffCmpCategories", () => {
 });
 
 describe("buildRegistryEntries", () => {
-  it("builds entries with catalog version, decision value, lang, source and GPC flag", () => {
+  it("builds entries with the decision's list version, value, lang, source and GPC flag", () => {
+    // Zapis bez `versions` (sprzed wersjonowania) = wersja bazowa w każdej
+    // kategorii - także w marketingu, do którego po niej doszedł TikTok.
     const entries = buildRegistryEntries(
       ["analytics", "marketing"],
       state({ analytics: true, marketing: false }),
@@ -95,7 +106,7 @@ describe("buildRegistryEntries", () => {
       {
         key: "cookies_analytics",
         given: true,
-        version: getConsentDefinition("cookies_analytics")?.version,
+        version: CONSENT_BASELINE_VERSION,
         lang: "pl",
         source: "profile_privacy",
         gpc: false,
@@ -103,12 +114,22 @@ describe("buildRegistryEntries", () => {
       {
         key: "cookies_marketing",
         given: false,
-        version: getConsentDefinition("cookies_marketing")?.version,
+        version: CONSENT_BASELINE_VERSION,
         lang: "pl",
         source: "profile_privacy",
         gpc: false,
       },
     ]);
+  });
+
+  it("records the current vendor-list version for a decision taken against today's list", () => {
+    const entries = buildRegistryEntries(
+      ["marketing"],
+      { ...state({ marketing: true }), versions: currentConsentVersions() },
+      "cmp_banner",
+    );
+    expect(entries[0]?.version).toBe(CONSENT_CATEGORY_VERSIONS.marketing);
+    expect(entries[0]?.version).toBe("2026-11-24");
   });
 });
 
