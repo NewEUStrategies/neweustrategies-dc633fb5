@@ -21,11 +21,20 @@ export const LEGAL_ENTITY_FULL = "Fundacja New European Strategies";
 
 export const LEGAL_CONTACT_EMAIL = "office@neweuropeanstrategies.com";
 export const LEGAL_SITE_URL = "https://neweuropeanstrategies.com";
-/** Data ostatniej aktualizacji dokumentów prawnych (ISO, wyświetlana wprost). */
-export const LEGAL_UPDATED = "2026-07-30";
+/**
+ * Data ostatniej zmiany TREŚCI polityki zwrotów i reklamacji (ISO, wyświetlana
+ * wprost). Do 2026-11-24 była to wspólna data wszystkich dokumentów prawnych
+ * (`LEGAL_UPDATED`, 2026-07-30); ostatnim jej użytkownikiem została polityka
+ * zwrotów, więc nosi teraz jej nazwę (ta sama doktryna co `PRIVACY_UPDATED`).
+ * 2026-11-24: pełne dane sprzedawcy (art. 12 u.p.k.), reklamacje z art. 7a,
+ * zwrot przy odstąpieniu w 14 dni (art. 32), bilety zgodne z regułą bazy
+ * `_event_registration_refund_assess`, darowizny przez /donate lub zbiórkę
+ * zewnętrzną, pozasądowe rozwiązywanie sporów po wyłączeniu platformy ODR.
+ */
+export const REFUNDS_UPDATED = "2026-11-24";
 /**
  * Data ostatniej zmiany TREŚCI polityki prywatności - osobno od
- * `LEGAL_UPDATED`, bo regulamin i polityka zwrotów nie zmieniły się wtedy
+ * dawnej wspólnej daty (dziś `REFUNDS_UPDATED`), bo regulamin i polityka zwrotów nie zmieniły się wtedy
  * ani jednym zdaniem (uzasadnienie przy `COMPLIANCE_PACK_UPDATED`
  * w `registration.ts`). 2026-10-12: okres przechowywania dowodów księgowych
  * zgodny z regułą retencji (`accountingRetentionRule.ts`, INV-13).
@@ -42,7 +51,7 @@ export const LEGAL_UPDATED = "2026-07-30";
  */
 export const PRIVACY_UPDATED = "2026-11-23";
 /**
- * Data ostatniej zmiany TREŚCI regulaminu - osobno od `LEGAL_UPDATED` (polityka
+ * Data ostatniej zmiany TREŚCI regulaminu - osobno od `REFUNDS_UPDATED` (polityka
  * zwrotów się nie zmieniła; doktryna jak przy `PRIVACY_UPDATED`). 2026-11-21:
  * sekcja o plikach cookie, analityce i pikselach reklamowych (w tym X Ads).
  * 2026-11-24: pełna identyfikacja usługodawcy (art. 5 u.ś.u.d.e.), wymagania

@@ -92,7 +92,7 @@ export const TERMS_CONTENT: LegalDocContent = {
           "Konto użytkownika wraz z profilem, siecią kontaktów i wiadomościami.",
           "Komentarze pod publikacjami oraz kluby dyskusyjne dla ich członków.",
           "Newsletter oraz powiadomienia o wydarzeniach.",
-          "Płatne bilety na wydarzenia. Dobrowolne darowizny wspierające redakcję zbieramy poza Serwisem, w zewnętrznym serwisie zbiórkowym (zrzutka.pl).",
+          "Płatne bilety na wydarzenia oraz dobrowolne darowizny na cele statutowe fundacji - jednorazowe lub cykliczne, przez nasz formularz wpłat (/donate) albo zewnętrzny serwis zbiórkowy (zrzutka.pl). Darowizna nie daje dostępu do treści płatnych; zasady opisują regulamin subskrypcji i zakupów oraz polityka zwrotów i reklamacji.",
         ],
         paragraphs: [
           "Dokładamy należytej staranności, aby Serwis działał nieprzerwanie, ale nie gwarantujemy działania wolnego od przerw i błędów. Możemy prowadzić prace serwisowe i rozwijać funkcje; planowane przerwy techniczne zapowiadamy, a skutki dłuższych przerw w usługach płatnych rozliczamy zgodnie z regulaminem subskrypcji i zakupów.",
@@ -306,7 +306,7 @@ export const TERMS_CONTENT: LegalDocContent = {
           "A user account with a profile, professional connections and messaging.",
           "Comments on publications and discussion clubs for their members.",
           "Newsletter and event notifications.",
-          "Paid event tickets. Voluntary donations supporting the editorial team are collected outside the service, via an external fundraising platform (zrzutka.pl).",
+          "Paid event tickets and voluntary donations to the foundation's statutory purposes - one-off or recurring, through our donation form (/donate) or an external fundraising platform (zrzutka.pl). A donation does not give access to paid content; the rules are in the subscriptions and purchases terms and the refund and complaints policy.",
         ],
         paragraphs: [
           "We take due care to keep the service available, but we do not guarantee uninterrupted or error-free performance. We may run maintenance and change features; planned downtime is announced in advance, and the effects of longer outages of paid services are settled under the subscriptions and purchases terms.",
