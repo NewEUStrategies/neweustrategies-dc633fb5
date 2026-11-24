@@ -18,7 +18,7 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // 3. Warianty (`card` / `flat` / `inline`) renderują się REALNIE inaczej;
 //    historyczne wartości `plain` i `split` są mapowane na `flat` / `card`.
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   buildSignupMetadata,
@@ -37,6 +37,10 @@ import {
 import { NewsletterConsentText } from "@/components/newsletter/NewsletterConsentText";
 import "@/lib/i18n-public";
 import "@/lib/i18n-public-auth";
+import "@/lib/i18n-legal-acceptance";
+import { TermsAcceptanceField } from "@/components/legal/TermsAcceptanceField";
+import { termsSignupMetadata } from "@/lib/legal/acceptance";
+import { useCurrentTermsVersion } from "@/lib/legal/useLegalTerms";
 import { Button } from "@/components/ui/button";
 import { SubscribeButton } from "@/components/ui/subscribe-button";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
@@ -723,6 +727,13 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
+  // Akceptacja regulaminu w wersji z bazy (umowa, art. 384 KC) - osobno od
+  // zgód. Bez opublikowanej wersji widget działa jak dotąd.
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState(false);
+  const termsHintId = useId();
+  const { version: termsVersion } = useCurrentTermsVersion(true);
+  const termsBlocked = termsVersion !== null && !termsAccepted;
 
   const variant = readAuthVariant(data.variant);
   const layout = AUTH_LAYOUT[variant];
@@ -812,6 +823,12 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
   // Rozjazd kluczy: schemat/registry piszą `consentText`, komponent czytał
   // `consentLabel` - własna treść RODO nigdy się nie renderowała.
   const consentText = pickAuthText(data, ["consentText", "consentLabel"], lang, L.consentDefault);
+  // Domyślna treść pola („Akceptuję regulamin i politykę prywatności”) nie
+  // zapisuje żadnej wersji i miesza umowę z informacją o danych, więc przy
+  // opublikowanym regulaminie zastępuje ją pole wersjonowane. Własna treść
+  // redakcji (np. inna zgoda) zostaje jako osobne pole.
+  const customConsentText = consentText.trim() !== L.consentDefault.trim();
+  const showGenericConsent = requireConsent && (termsVersion === null || customConsentText);
   // Pole „newsletter" (I9d-Y2b): etykieta pusta albo domyślna = pełna treść
   // zgody (b, bez pomiaru - pomiar ma osobne pole) z jednego źródła;
   // etykieta z buildera - bez zmian.
@@ -846,8 +863,13 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
       toast.error(L.mismatch);
       return;
     }
-    if (requireConsent && !consent) {
+    if (showGenericConsent && !consent) {
       toast.error(L.consent);
+      return;
+    }
+    if (termsVersion && !termsAccepted) {
+      setTermsError(true);
+      toast.error(t("legalAcceptance.field.required"));
       return;
     }
     setBusy(true);
@@ -870,6 +892,16 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
         { lang, source: "register_widget" },
       );
       metadata.consent_accepted_at = new Date().toISOString();
+      if (termsVersion) {
+        Object.assign(
+          metadata,
+          termsSignupMetadata({
+            versionId: termsVersion.id,
+            lang,
+            userAgent: typeof navigator === "undefined" ? null : navigator.userAgent,
+          }),
+        );
+      }
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -991,19 +1023,44 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
           </CheckboxRow>
         )}
 
-        {requireConsent && (
+        {showGenericConsent && (
           <CheckboxRow checked={consent} onChange={setConsent} required className={layout.wide}>
             {renderConsentText(consentText)}
           </CheckboxRow>
         )}
+        {termsVersion ? (
+          <TermsAcceptanceField
+            version={termsVersion}
+            checked={termsAccepted}
+            onCheckedChange={(next) => {
+              setTermsAccepted(next);
+              if (next) setTermsError(false);
+            }}
+            termsHref="/regulamin"
+            privacyHref="/polityka-prywatnosci"
+            lang={lang}
+            showError={termsError}
+            className={layout.wide || undefined}
+          />
+        ) : null}
         <SubscribeButton
           type="submit"
           className={cx("w-full", layout.wide)}
           loading={busy}
           loadingLabel="…"
+          disabled={termsBlocked}
+          aria-describedby={termsBlocked ? termsHintId : undefined}
         >
           {submitLabel}
         </SubscribeButton>
+        {termsBlocked ? (
+          <p
+            id={termsHintId}
+            className={cx("m-0 text-center text-xs text-muted-foreground", layout.wide)}
+          >
+            {t("legalAcceptance.field.required")}
+          </p>
+        ) : null}
         {showGoogle && (
           <OAuthGoogleBlock
             orLabel={L.or}

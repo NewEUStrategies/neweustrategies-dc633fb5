@@ -142,6 +142,9 @@ vi.mock("@/components/profile/privacy/VisibilityAndContactSection", () => ({
 vi.mock("@/components/profile/privacy/DataRightsSection", () => ({
   DataRightsSection: organismStub("DataRightsSection"),
 }));
+vi.mock("@/components/profile/privacy/LegalAcceptanceHistorySection", () => ({
+  LegalAcceptanceHistorySection: organismStub("LegalAcceptanceHistorySection"),
+}));
 
 import { renderRoute, routeMeta, type RouteMetaEntry } from "@/test/routeHarness";
 import type { AnyRoute } from "@tanstack/react-router";
@@ -377,7 +380,8 @@ describe("/profile/privacy - hub prywatności", () => {
   it("układa bloki w kolejności ROSNĄCEJ NIEODWRACALNOŚCI", async () => {
     // 1. widoczność i kontakt - zmieniane codziennie,
     // 2. zgody - rzadko, audytowane,
-    // 3. prawa do danych - eksport i USUNIĘCIE KONTA, raz w życiu.
+    // 3. historia akceptacji regulaminu - tylko odczyt,
+    // 4. prawa do danych - eksport i USUNIĘCIE KONTA, raz w życiu.
     // Wywrócenie kolejności stawia „usuń konto" nad codziennym przełącznikiem
     // widoczności w katalogu osób.
     await zamontuj();
@@ -385,6 +389,7 @@ describe("/profile/privacy - hub prywatności", () => {
       "VisibilityAndContactSection",
       "GpcDeclarationSlot",
       "ConsentsPanel",
+      "LegalAcceptanceHistorySection",
       "DataRightsSection",
     ]);
   });

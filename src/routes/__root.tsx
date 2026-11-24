@@ -243,6 +243,23 @@ function AuthenticatedLiveSync() {
   );
 }
 
+// Okno akceptacji regulaminu i belka o zmianie - wyłącznie dla zalogowanych,
+// leniwie i po rozstrzygnięciu sesji (ta sama doktryna co mostki realtime):
+// gość nie pobiera chunku ani RPC, a markup SSR się nie zmienia.
+const LegalTermsGate = lazy(() =>
+  import("../components/legal/LegalTermsGate").then((m) => ({ default: m.LegalTermsGate })),
+);
+
+function AuthenticatedLegalTerms() {
+  const { user, loading } = useAuth();
+  if (loading || !user) return null;
+  return (
+    <Suspense fallback={null}>
+      <LegalTermsGate />
+    </Suspense>
+  );
+}
+
 /**
  * Ile czekamy z montażem Toastera „na później". Te same 3 000 ms, co heartbeat
  * niżej: nic z tego nie ma prawa konkurować z LCP ani z pierwszą interakcją.
@@ -1639,6 +1656,7 @@ function RootComponent() {
       <ThemeProvider>
         <AuthProvider>
           <AuthenticatedLiveSync />
+          <AuthenticatedLegalTerms />
           <DesignTokensStyle />
           <ContentAreaStyle />
           <ThemeOptionsStyle />
