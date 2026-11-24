@@ -1,5 +1,12 @@
 // Polityka dociągania gtag.js - KIEDY wolno wpuścić ~90 KB obcego originu.
 //
+// ZAKRES (od 2026-11-24). Polityka rozstrzyga wyłącznie MOMENT, nie zgodę:
+// `ConsentScriptInjector` woła ją dopiero PO zgodzie analitycznej (decyzja
+// właściciela; EDPB 2/2023, art. 399 PKE). Bez zgody nic tu nie trafia, więc
+// odwiedzający bez zgody nie dostaje gtag.js ścieżką GA4 w żadnym z trzech
+// sygnałów niżej. Google Ads po zgodzie marketingowej ładuje wspólny tag
+// bezpośrednio (`ga4ConfigureAds`), z pominięciem tej polityki.
+//
 // PO CO. PSI produkcji pokazał dwa skrypty Google (GA4 + kontener Google Ads):
 // ~367 KB transferu i ~580 ms głównego wątku na mobile; na śladzie PSI mobile
 // gtag to 153 z 202 ms TBT (76 %) i TTI 7,1 -> 10,6 s. Polecenia (zgoda

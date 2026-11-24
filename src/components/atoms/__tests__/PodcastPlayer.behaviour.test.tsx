@@ -22,6 +22,7 @@
 // ani `MediaMetadata` - test podstawia minimalne atrapy, wierne w tym, na
 // czym stoją asercje (zapisane metadane i procedury akcji).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import "@/test/i18nReal";
@@ -59,6 +60,7 @@ let pause: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   window.localStorage.clear();
+  grantStoredConsent({ functional: true });
   play = vi.fn(() => Promise.resolve());
   pause = vi.fn();
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(play as never);

@@ -3,12 +3,16 @@
 // /membership-registration, dzięki czemu obie są zawsze zsynchronizowane 1:1.
 import { useNavigate, Link } from "@tanstack/react-router";
 import { uiLang } from "@/lib/i18n/format";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { preAuthGuard } from "@/lib/auth/bruteforce.functions";
 import { useTranslation } from "react-i18next";
 import { pickPair } from "@/lib/i18n/pickLocalized";
 import "@/lib/i18n-auth-portal";
+import "@/lib/i18n-legal-acceptance";
+import { TermsAcceptanceField } from "@/components/legal/TermsAcceptanceField";
+import { termsSignupMetadata } from "@/lib/legal/acceptance";
+import { useCurrentTermsVersion } from "@/lib/legal/useLegalTerms";
 import { supabase } from "@/integrations/supabase/client";
 import { trackAdsRegistrationGoal } from "@/lib/analytics/adsGoals";
 import { isMfaChallengeRequired } from "@/lib/auth/mfa";
@@ -89,6 +93,12 @@ export function AuthPortal({
   const [mfaOpen, setMfaOpen] = useState(false);
   // Holds the auto-redirect while an aal1 session waits for its TOTP step-up.
   const [mfaPending, setMfaPending] = useState(false);
+  // Akceptacja regulaminu (umowa, art. 384 KC) - osobno od zgód z banera.
+  // Wersję czytamy przy renderze formularza rejestracji; brak opublikowanej
+  // wersji = pole się nie pokazuje, a konto dostanie okno po zalogowaniu.
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState(false);
+  const termsHintId = useId();
 
   const reg = useRegistrationFields(uiLanguage);
   const val = (key: RegistrationFieldKey) => extra[key] ?? "";
@@ -96,6 +106,12 @@ export function AuthPortal({
     setExtra((prev) => ({ ...prev, [key]: v }));
 
   const runPreAuthGuard = useServerFn(preAuthGuard);
+  const { version: termsVersion } = useCurrentTermsVersion(
+    mode === "signup" && settings.allow_public_signup,
+  );
+  const termsBlocked = mode === "signup" && termsVersion !== null && !termsAccepted;
+  const termsHref = settings.terms_url || "/regulamin";
+  const privacyHref = settings.privacy_url || "/polityka-prywatnosci";
 
   const target = postLoginTarget(funnel, "/");
   useEffect(() => {
@@ -164,6 +180,10 @@ export function AuthPortal({
         if (reg.isEnabled("password_confirm") && password !== passwordConfirm) {
           throw new Error(t("authPortal.errors.passwordMismatch"));
         }
+        if (termsVersion && !termsAccepted) {
+          setTermsError(true);
+          throw new Error(t("legalAcceptance.field.required"));
+        }
         const metadata = buildSignupMetadata(
           {
             email,
@@ -178,6 +198,18 @@ export function AuthPortal({
           // kasa, bramka klubu - biała lista `account.registered.v1`.
           { lang: uiLanguage, source: signupSourceForIntent(funnel.intent) },
         );
+        // Wersja, którą użytkownik widział przy zaznaczaniu pola - zapis
+        // akceptacji robi wyzwalacz bazy z czasem serwera (acceptance.ts).
+        if (termsVersion) {
+          Object.assign(
+            metadata,
+            termsSignupMetadata({
+              versionId: termsVersion.id,
+              lang: uiLanguage,
+              userAgent: typeof navigator === "undefined" ? null : navigator.userAgent,
+            }),
+          );
+        }
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -596,10 +628,26 @@ export function AuthPortal({
               <p className="text-xs text-muted-foreground -mt-2">{t("authPortal.resetSub")}</p>
             )}
 
+            {mode === "signup" && termsVersion ? (
+              <TermsAcceptanceField
+                version={termsVersion}
+                checked={termsAccepted}
+                onCheckedChange={(next) => {
+                  setTermsAccepted(next);
+                  if (next) setTermsError(false);
+                }}
+                termsHref={termsHref}
+                privacyHref={privacyHref}
+                lang={uiLanguage}
+                showError={termsError}
+              />
+            ) : null}
+
             <Button
               type="submit"
               className="w-full h-12 font-semibold tracking-wide uppercase text-xs"
-              disabled={busy}
+              disabled={busy || termsBlocked}
+              aria-describedby={termsBlocked ? termsHintId : undefined}
             >
               {busy ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -612,27 +660,36 @@ export function AuthPortal({
               )}
             </Button>
 
-            <p className="text-[11px] leading-relaxed text-muted-foreground text-center pt-2">
-              {t("authPortal.legalPre")}
-              <a
-                href={settings.privacy_url || "/polityka-prywatnosci"}
-                target="_blank"
-                rel="noreferrer"
-                className="underline hover:text-foreground"
-              >
-                {t("authPortal.legalPrivacy")}
-              </a>
-              {t("authPortal.legalAnd")}
-              <a
-                href={settings.terms_url || "/regulamin"}
-                target="_blank"
-                rel="noreferrer"
-                className="underline hover:text-foreground"
-              >
-                {t("authPortal.legalTerms")}
-              </a>
-              {t("authPortal.legalSuf")}
-            </p>
+            {termsBlocked ? (
+              <p id={termsHintId} className="text-[11px] text-muted-foreground text-center -mt-2">
+                {t("legalAcceptance.field.required")}
+              </p>
+            ) : null}
+
+            {/* Rejestracja ma pole akceptacji z linkami wyżej. Przy logowaniu
+                i resecie hasła zostają same odnośniki - bez formuły „klikając
+                akceptujesz”, bo umowy nie zawiera się samym kliknięciem. */}
+            {mode !== "signup" || !termsVersion ? (
+              <p className="text-[11px] leading-relaxed text-muted-foreground text-center pt-2">
+                <a
+                  href={termsHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline hover:text-foreground"
+                >
+                  {t("legalAcceptance.links.terms")}
+                </a>
+                {" · "}
+                <a
+                  href={privacyHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline hover:text-foreground"
+                >
+                  {t("legalAcceptance.links.privacy")}
+                </a>
+              </p>
+            ) : null}
           </form>
         </main>
       </div>

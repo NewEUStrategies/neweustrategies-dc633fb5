@@ -30,6 +30,7 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
   mfaOnVerified: null as null | (() => void),
   mfaOnCancel: null as null | (() => void),
+  termsVersion: null as null | Record<string, unknown>,
 }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -63,6 +64,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       resetPasswordForEmail: (...a: unknown[]) => h.resetPwd(...a),
     },
   },
+}));
+// Wersja regulaminu z bazy (RPC `legal_current_version`) - podstawiona tu,
+// bo portal renderuje się w testach bez QueryClientProvider.
+vi.mock("@/lib/legal/useLegalTerms", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/legal/useLegalTerms")>()),
+  useCurrentTermsVersion: () => ({ version: h.termsVersion, loading: false }),
 }));
 vi.mock("@/lib/auth/mfa", () => ({ isMfaChallengeRequired: () => h.mfaRequired() }));
 vi.mock("@/lib/auth/registrationFields", async (importOriginal) => ({
@@ -178,6 +185,7 @@ beforeEach(() => {
   h.toastError.mockClear();
   h.mfaOnVerified = null;
   h.mfaOnCancel = null;
+  h.termsVersion = null;
 });
 
 afterEach(async () => {
@@ -767,8 +775,8 @@ describe("AuthPortal - odnośniki prawne", () => {
   it("puste privacy_url/terms_url spadają na wbudowane ścieżki, nie na href=''", () => {
     h.settings = { ...AUTH_DEFAULTS, privacy_url: "", terms_url: "" };
     renderPortal();
-    const privacy = screen.getByRole("link", { name: t("authPortal.legalPrivacy") });
-    const terms = screen.getByRole("link", { name: t("authPortal.legalTerms") });
+    const privacy = screen.getByRole("link", { name: t("legalAcceptance.links.privacy") });
+    const terms = screen.getByRole("link", { name: t("legalAcceptance.links.terms") });
     expect(privacy).toHaveAttribute("href", "/polityka-prywatnosci");
     expect(terms).toHaveAttribute("href", "/regulamin");
     expect(privacy.getAttribute("href")).not.toBe("");
@@ -782,11 +790,11 @@ describe("AuthPortal - odnośniki prawne", () => {
       terms_url: "https://example.org/terms",
     };
     renderPortal();
-    expect(screen.getByRole("link", { name: t("authPortal.legalPrivacy") })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: t("legalAcceptance.links.privacy") })).toHaveAttribute(
       "href",
       "https://example.org/privacy",
     );
-    expect(screen.getByRole("link", { name: t("authPortal.legalTerms") })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: t("legalAcceptance.links.terms") })).toHaveAttribute(
       "href",
       "https://example.org/terms",
     );
@@ -882,5 +890,90 @@ describe("AuthPortal - adres e-mail przy wysyłce linku resetującego", () => {
     expect(screen.getByLabelText(startsWith("email"))).toHaveValue("reader@example.com");
     switchTo(t("authPortal.signin"));
     expect(screen.getByRole("textbox")).toHaveValue("reader@example.com");
+  });
+});
+
+// ============================================================================
+// AKCEPTACJA REGULAMINU PRZY REJESTRACJI
+// ----------------------------------------------------------------------------
+// Umowa według wzorca (art. 384 KC): niezaznaczone pole z wersją z bazy,
+// przycisk nieaktywny bez zaznaczenia, a do `signUp` idzie identyfikator
+// wersji, którą użytkownik widział - zapis robi wyzwalacz bazy. Bez
+// opublikowanej wersji formularz działa jak dotąd i nie wysyła metadanych.
+// Polityka prywatności to wyłącznie link informacyjny, nie akceptacja.
+const TERMS_VERSION = {
+  id: "11111111-1111-4111-8111-111111111111",
+  doc_key: "terms",
+  label: "Regulamin 2026-11-24",
+  status: "published",
+  effective_from: "2026-11-24T00:00:00Z",
+  published_at: "2026-11-24T00:00:00Z",
+  material_change: false,
+  change_summary: null,
+  content_sha256: "abc",
+};
+
+describe("AuthPortal - akceptacja regulaminu", () => {
+  it("bez opublikowanej wersji: brak pola, rejestracja bez metadanych regulaminu", async () => {
+    const { container } = renderPortal();
+    switchTo(t("authPortal.signup"));
+    expect(screen.queryByTestId("terms-acceptance-field")).toBeNull();
+    fillSignup();
+    submitForm(container);
+    await waitFor(() => expect(h.signUp).toHaveBeenCalled());
+    const data = (h.signUp.mock.calls[0][0] as { options: { data: Record<string, unknown> } })
+      .options.data;
+    expect(data).not.toHaveProperty("terms_version_id");
+  });
+
+  it("z wersją: pole niezaznaczone, przycisk nieaktywny i opisany do czasu zaznaczenia", () => {
+    h.termsVersion = TERMS_VERSION;
+    renderPortal();
+    switchTo(t("authPortal.signup"));
+    const field = screen.getByTestId("terms-acceptance-field");
+    const checkbox = within(field).getByRole("checkbox");
+    expect(checkbox).not.toBeChecked();
+    const submit = screen.getByRole("button", { name: t("authPortal.submitSignup") });
+    expect(submit).toBeDisabled();
+    const hintId = submit.getAttribute("aria-describedby");
+    expect(hintId).toBeTruthy();
+    expect(document.getElementById(hintId as string)).toHaveTextContent(
+      t("legalAcceptance.field.required"),
+    );
+    fireEvent.click(checkbox);
+    expect(submit).not.toBeDisabled();
+  });
+
+  it("polityka prywatności jest linkiem informacyjnym, nie drugim polem akceptacji", () => {
+    h.termsVersion = TERMS_VERSION;
+    renderPortal();
+    switchTo(t("authPortal.signup"));
+    const field = screen.getByTestId("terms-acceptance-field");
+    expect(within(field).getAllByRole("checkbox")).toHaveLength(1);
+    expect(
+      within(field).getByRole("link", { name: t("legalAcceptance.field.privacyLink") }),
+    ).toHaveAttribute("href", AUTH_DEFAULTS.privacy_url || "/polityka-prywatnosci");
+    expect(screen.queryByText(/Klikając przycisk/)).toBeNull();
+  });
+
+  it("po zaznaczeniu signUp dostaje identyfikator widzianej wersji, język i User-Agent", async () => {
+    h.termsVersion = TERMS_VERSION;
+    const { container } = renderPortal();
+    switchTo(t("authPortal.signup"));
+    fillSignup();
+    fireEvent.click(within(screen.getByTestId("terms-acceptance-field")).getByRole("checkbox"));
+    submitForm(container);
+    await waitFor(() => expect(h.signUp).toHaveBeenCalled());
+    const data = (h.signUp.mock.calls[0][0] as { options: { data: Record<string, unknown> } })
+      .options.data;
+    expect(data).toMatchObject({ terms_version_id: TERMS_VERSION.id, terms_lang: "pl" });
+    expect(typeof data.terms_user_agent).toBe("string");
+  });
+
+  it("logowanie nie pokazuje pola, tylko odnośniki do dokumentów", () => {
+    h.termsVersion = TERMS_VERSION;
+    renderPortal();
+    expect(screen.queryByTestId("terms-acceptance-field")).toBeNull();
+    expect(screen.getByRole("link", { name: t("legalAcceptance.links.terms") })).toBeTruthy();
   });
 });

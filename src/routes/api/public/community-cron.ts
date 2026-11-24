@@ -289,6 +289,15 @@ async function runJobs(job: SchedulerJob): Promise<{ result: JobOutcome; errors:
     });
     await step("careerConsentNotices", async () => (await notices()).runCareerConsentNotices());
   }
+  if (job === "all" || job === "legal-terms") {
+    // Zapis akceptacji regulaminu: promocja wersji, poczta o zmianie istotnej,
+    // konta Google bez akceptacji, retencja. Tani, więc jedzie w "all".
+    await step("legalTerms", async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { runLegalTermsJob } = await import("@/lib/legal/termsJob.server");
+      return runLegalTermsJob(supabaseAdmin);
+    });
+  }
   if (job === "all") {
     await step("reputationBadges", async () => {
       const { reconcileReputationBadges } = await import("@/lib/community/reputationBadges.server");

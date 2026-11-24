@@ -9,6 +9,7 @@
 //      ZAPISU DO NEWSLETTERA - wyjątek z wysyłki zdarzenia zabrałby
 //      odwiedzającemu subskrypcję, dla której przyszedł.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 
 const h = vi.hoisted(() => ({
   calls: [] as Array<Record<string, unknown>>,
@@ -55,11 +56,32 @@ beforeEach(() => {
   h.calls = [];
   h.reject = false;
   window.sessionStorage.clear();
+  window.localStorage.clear();
+  // Telemetria lejka to pomiar - od 2026-11-24 działa wyłącznie za zgodą
+  // analityczną (osobny blok niżej dowodzi zachowania bez niej).
+  grantStoredConsent({ analytics: true });
   vi.restoreAllMocks();
 });
 
 afterEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
+});
+
+describe("zgoda analityczna (decyzja właściciela 2026-11-24)", () => {
+  it("bez zgody NIE zapisuje identyfikatora i NIE wysyła zdarzeń", () => {
+    grantStoredConsent({ analytics: false });
+    trackNewsletterPopupEvent({ event: "impression", lang: "pl" });
+    expect(h.calls).toHaveLength(0);
+    expect(window.sessionStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
+  it("bez zgody identyfikator z wcześniejszej zgody znika, a funkcja oddaje wartość zastępczą", () => {
+    window.sessionStorage.setItem(SESSION_KEY, "stara-sesja");
+    grantStoredConsent({ analytics: false });
+    expect(newsletterPopupSessionId()).toBe("no-consent");
+    expect(window.sessionStorage.getItem(SESSION_KEY)).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -113,8 +135,8 @@ describe("identyfikator sesji", () => {
     const proby: string[] = [];
     withStorage(
       {
-        getItem: () => {
-          proby.push("getItem");
+        getItem: (key: string) => {
+          proby.push(key);
           throw new Error("brak dostepu");
         },
       },
@@ -123,7 +145,9 @@ describe("identyfikator sesji", () => {
         // Wartość zastępcza jest STAŁA - inaczej każde zdarzenie jednej wizyty
         // miałoby inną sesję i raport rozsypałby się tak samo jak bez magazynu.
         expect(newsletterPopupSessionId()).toBe("no-storage");
-        expect(proby).toEqual(["getItem", "getItem"]);
+        // Liczymy wyłącznie klucz telemetrii: bramka zgody czyta z tego samego
+        // magazynu także tryb podglądu zgód (`consent:preview`).
+        expect(proby.filter((k) => k === SESSION_KEY)).toEqual([SESSION_KEY, SESSION_KEY]);
       },
     );
   });

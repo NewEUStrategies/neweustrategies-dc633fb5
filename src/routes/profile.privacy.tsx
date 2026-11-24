@@ -30,6 +30,7 @@ import { ConsentsPanel } from "@/components/notifications/ConsentsPanel";
 import { GpcDeclarationSlot } from "@/components/consent/GpcSurfaceSlots";
 import { VisibilityAndContactSection } from "@/components/profile/privacy/VisibilityAndContactSection";
 import { DataRightsSection } from "@/components/profile/privacy/DataRightsSection";
+import { LegalAcceptanceHistorySection } from "@/components/profile/privacy/LegalAcceptanceHistorySection";
 import { EventOrganizerConsentsSection } from "@/components/profile/privacy/EventOrganizerConsentsSection";
 import { ensureI18n as ensureNetworkI18n } from "@/lib/i18n-network";
 import { requestConsentPreferences } from "@/lib/ads/consent";
@@ -99,7 +100,12 @@ function PrivacyPage() {
         <EventOrganizerConsentsSection />
       </section>
 
-      {/* 3. Prawa do danych - przeniesione z /profile/security. */}
+      {/* 3. Historia akceptacji regulaminu - tylko do odczytu, więc przed
+          prawami do danych (kolejność rosnącej nieodwracalności); ten sam
+          zapis co w eksporcie danych. */}
+      <LegalAcceptanceHistorySection />
+
+      {/* 4. Prawa do danych - przeniesione z /profile/security. */}
       <section aria-labelledby="privacy-data-heading" className="space-y-4">
         <h3 id="privacy-data-heading" className="text-sm font-semibold text-foreground/80">
           {t("profile.privacy.dataSection")}

@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ProfileNav } from "@/components/profile/ProfileNav";
@@ -44,21 +44,26 @@ function ProfileLayout() {
 
   // Sidebar ustawień: domyślnie zwinięty (rail z ikonami). Stan czytamy po
   // hydracji, żeby SSR i pierwszy render klienta były identyczne.
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsedState] = useState(true);
   useEffect(() => {
     try {
-      if (window.localStorage.getItem("profile:sidebar") === "expanded") setCollapsed(false);
+      if (window.localStorage.getItem("profile:sidebar") === "expanded") setCollapsedState(false);
     } catch {
       /* prywatny tryb przeglądarki - zostaje domyślne zwinięcie */
     }
   }, []);
-  useEffect(() => {
+  // Zapis WYŁĄCZNIE po działaniu użytkownika (klik, Escape). Ustawienie
+  // wybrane przez użytkownika jest zwolnione ze zgody (art. 399 ust. 3 Prawa
+  // komunikacji elektronicznej); zapis domyślnego stanu przy samym wejściu na
+  // stronę już by z tego wyjątku nie korzystał.
+  const setCollapsed = useCallback((next: boolean) => {
+    setCollapsedState(next);
     try {
-      window.localStorage.setItem("profile:sidebar", collapsed ? "collapsed" : "expanded");
+      window.localStorage.setItem("profile:sidebar", next ? "collapsed" : "expanded");
     } catch {
       /* jw. */
     }
-  }, [collapsed]);
+  }, []);
   // Szuflada na mobile MUSI otwierać się od góry: karta „Mój profil /
   // Centrum zarządzania" i grupa „Tożsamość" są pierwszym, co widzi
   // użytkownik. Bez resetu przeglądarka zachowuje poprawnią pozycję
@@ -82,7 +87,7 @@ function ProfileLayout() {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [collapsed]);
+  }, [collapsed, setCollapsed]);
 
   // Ta sama pamięć podręczna, którą karmi useHeaderProfile w headerze - dzięki
   // temu wejście na /profile nie powoduje drugiego round-tripu do PostgREST.

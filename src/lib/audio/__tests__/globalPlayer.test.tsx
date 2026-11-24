@@ -18,6 +18,7 @@
 //      czytelnikowi nie mówi. Pozostałe kody NIE niosą treści serwera: to
 //      techniczny JSON, a widżet ma pokazać zdanie ze słownika.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { grantStoredConsent, storedKeysExceptConsent } from "@/test/consentStorage";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -218,6 +219,7 @@ beforeEach(() => {
   FakeAudio.last = null;
   resetBlobCache();
   window.localStorage.clear();
+  grantStoredConsent({ functional: true });
   vi.stubGlobal("Audio", FakeAudio);
   let n = 0;
   vi.stubGlobal("URL", {
@@ -291,7 +293,7 @@ describe("useGlobalAudioPlayer - kontrakt kontekstu", () => {
     orphan.close();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(window.localStorage.length).toBe(0);
+    expect(storedKeysExceptConsent()).toEqual([]);
     expect(orphan.playbackRate).toBe(1);
     expect(orphan.tts.stage).toBe("idle");
   });

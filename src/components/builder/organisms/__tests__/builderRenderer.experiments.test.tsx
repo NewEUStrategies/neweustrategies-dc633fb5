@@ -18,6 +18,7 @@
 // własny plik `src/lib/builder/__tests__/experiments.test.ts`. Tu mierzymy
 // wyłącznie to, co robi z nimi RENDERER.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import "@/test/i18nReal";
@@ -40,6 +41,7 @@ beforeEach(() => {
   observers = stubObservers();
   __resetBuilderDebugForTests();
   window.localStorage.clear();
+  grantStoredConsent({ analytics: true });
   window.sessionStorage.clear();
   beacon = vi.fn(() => true);
   Object.defineProperty(navigator, "sendBeacon", {

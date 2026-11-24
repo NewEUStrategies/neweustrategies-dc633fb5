@@ -7,9 +7,12 @@
 // żądanie, jeden kanał, jeden termin, jedna ścieżka odwoławcza.
 import type { LegalDocContent } from "../types";
 import { RODO_META } from "../meta";
-import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/legal/entity";
+import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY, LEGAL_ENTITY_FULL } from "@/lib/legal/entity";
 import {
-  COMPLIANCE_PACK_UPDATED,
+  RODO_UPDATED,
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_KRS,
+  LEGAL_ENTITY_NIP,
   PRIVACY_HUB_PATH,
   SUPERVISORY_AUTHORITY,
 } from "@/lib/legal/registration";
@@ -18,7 +21,7 @@ export const RODO_CONTENT: LegalDocContent = {
   pl: {
     eyebrow: "RODO",
     ...RODO_META.pl,
-    updated: `Ostatnia aktualizacja: ${COMPLIANCE_PACK_UPDATED}`,
+    updated: `Ostatnia aktualizacja: ${RODO_UPDATED}`,
     footnote: `Ten dokument opisuje wykonywanie praw z RODO. Pełny opis celów, podstaw prawnych i odbiorców danych znajdziesz w polityce prywatności (/polityka-prywatnosci), a warstwę operacyjną - w polityce przetwarzania danych (/polityka-przetwarzania-danych).`,
     sections: [
       {
@@ -28,7 +31,7 @@ export const RODO_CONTENT: LegalDocContent = {
         paragraphs: [
           "RODO to rozporządzenie Parlamentu Europejskiego i Rady (UE) 2016/679 z 27 kwietnia 2016 r. o ochronie osób fizycznych w związku z przetwarzaniem danych osobowych. W Polsce uzupełnia je ustawa z 10 maja 2018 r. o ochronie danych osobowych.",
           `Chroni Cię zawsze, gdy ${LEGAL_ENTITY} przetwarza informacje, po których da się Ciebie zidentyfikować - także pośrednio, np. przez identyfikator konta, adres IP czy identyfikator urządzenia. Nie ma znaczenia, czy masz u nas konto: prawa z RODO przysługują również osobom, które tylko zapisały się na newsletter, wysłały formularz kontaktowy albo wzięły udział w wydarzeniu.`,
-          `Administratorem danych jest ${LEGAL_ENTITY}. Kontakt we wszystkich sprawach ochrony danych: ${LEGAL_CONTACT_EMAIL}.`,
+          `Administratorem danych jest ${LEGAL_ENTITY_FULL} z siedzibą w Warszawie, ${LEGAL_ENTITY_ADDRESS}, KRS ${LEGAL_ENTITY_KRS}, NIP ${LEGAL_ENTITY_NIP} (pełne dane rejestrowe: /statut). Kontakt we wszystkich sprawach ochrony danych: ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
       {
@@ -40,6 +43,7 @@ export const RODO_CONTENT: LegalDocContent = {
           "Sprostowanie (art. 16 RODO) - poprawienie danych nieprawidłowych i uzupełnienie niekompletnych. Większość danych profilowych poprawisz samodzielnie.",
           "Usunięcie, tzw. prawo do bycia zapomnianym (art. 17 RODO) - usunięcie danych, gdy nie są już potrzebne, gdy wycofasz zgodę lub gdy skutecznie wniesiesz sprzeciw.",
           "Ograniczenie przetwarzania (art. 18 RODO) - „zamrożenie” danych na czas sporu o ich prawidłowość lub o zasadność naszego prawnie uzasadnionego interesu.",
+          "Informacja o odbiorcach (art. 19 RODO) - sprostowanie, usunięcie lub ograniczenie przekazujemy odbiorcom, którym ujawniliśmy dane, a na Twoje żądanie wskazujemy, kim są ci odbiorcy.",
           "Przenoszenie danych (art. 20 RODO) - otrzymanie danych przetwarzanych na podstawie zgody lub umowy w ustrukturyzowanym, powszechnie używanym formacie nadającym się do odczytu maszynowego.",
           "Sprzeciw (art. 21 RODO) - wobec przetwarzania opartego na prawnie uzasadnionym interesie. Sprzeciw wobec marketingu bezpośredniego jest BEZWARUNKOWY: honorujemy go zawsze i bez pytania o powód.",
           "Wycofanie zgody (art. 7 ust. 3 RODO) - w każdej chwili, równie łatwo jak jej udzielenie. Wycofanie działa na przyszłość i nie podważa legalności tego, co zrobiliśmy wcześniej.",
@@ -53,7 +57,7 @@ export const RODO_CONTENT: LegalDocContent = {
         heading: "Jak złożyć żądanie",
         paragraphs: [
           `Najszybszy kanał to panel: na stronie „Prywatność” w profilu (${PRIVACY_HUB_PATH}) samodzielnie pobierzesz komplet swoich danych, zmienisz zgody, ustawisz widoczność w katalogu osób i uruchomisz usunięcie konta. To są te same operacje, które wykonalibyśmy na Twoje żądanie - tylko bez czekania na odpowiedź.`,
-          `Kanał pisemny: ${LEGAL_CONTACT_EMAIL}. Wystarczy wskazać, czego dotyczy żądanie - nie wymagamy formularza ani uzasadnienia (poza sprzeciwem wobec przetwarzania innego niż marketing, gdzie RODO każe wskazać szczególną sytuację).`,
+          `Kanał pisemny: ${LEGAL_CONTACT_EMAIL} albo list na adres ${LEGAL_ENTITY_ADDRESS}. Wystarczy wskazać, czego dotyczy żądanie - nie wymagamy formularza ani uzasadnienia (poza sprzeciwem wobec przetwarzania innego niż marketing, gdzie RODO każe wskazać szczególną sytuację).`,
         ],
         bullets: [
           "Nie musisz powoływać się na konkretny artykuł RODO - wystarczy opisać, o co Ci chodzi.",
@@ -69,7 +73,7 @@ export const RODO_CONTENT: LegalDocContent = {
         bullets: [
           "Bez zbędnej zwłoki, najpóźniej w ciągu miesiąca od otrzymania żądania (art. 12 ust. 3 RODO).",
           "Termin można przedłużyć o kolejne dwa miesiące, jeśli żądanie jest skomplikowane lub zbiega się z innymi. O przedłużeniu i jego przyczynie informujemy w ciągu pierwszego miesiąca.",
-          "Jeżeli nie podejmiemy działania, w ciągu miesiąca wyjaśniamy dlaczego i pouczamy o skardze do organu nadzorczego oraz o drodze sądowej.",
+          "Jeżeli nie podejmiemy działania, w ciągu miesiąca wyjaśniamy dlaczego i pouczamy o skardze do organu nadzorczego oraz o drodze sądowej (art. 12 ust. 4 RODO).",
           "Sprzeciw wobec marketingu bezpośredniego i wycofanie zgody marketingowej realizujemy niezwłocznie, nie czekając na upływ miesiąca.",
         ],
       },
@@ -91,7 +95,7 @@ export const RODO_CONTENT: LegalDocContent = {
         icon: "Trash2",
         heading: "Usunięcie konta i granice prawa do bycia zapomnianym",
         paragraphs: [
-          "Usunięcie konta uruchomisz samodzielnie w panelu. Operacja jest nieodwracalna: nie odtworzymy profilu, historii ani dostępu do treści płatnych.",
+          `Usunięcie konta uruchomisz samodzielnie w panelu prywatności (${PRIVACY_HUB_PATH}). Operacja jest nieodwracalna: nie odtworzymy profilu, historii ani dostępu do treści płatnych.`,
           "Prawo do usunięcia nie jest bezwzględne. Art. 17 ust. 3 RODO pozwala zachować dane, gdy przetwarzanie jest niezbędne do wywiązania się z obowiązku prawnego albo do ustalenia, dochodzenia lub obrony roszczeń.",
         ],
         bullets: [
@@ -146,7 +150,7 @@ export const RODO_CONTENT: LegalDocContent = {
   en: {
     eyebrow: "GDPR",
     ...RODO_META.en,
-    updated: `Last updated: ${COMPLIANCE_PACK_UPDATED}`,
+    updated: `Last updated: ${RODO_UPDATED}`,
     footnote: `This document covers how to exercise your GDPR rights. The full description of purposes, legal bases and recipients is in the privacy notice (/polityka-prywatnosci); the operational layer is in the data processing policy (/polityka-przetwarzania-danych).`,
     sections: [
       {
@@ -156,7 +160,7 @@ export const RODO_CONTENT: LegalDocContent = {
         paragraphs: [
           "The GDPR is Regulation (EU) 2016/679 of the European Parliament and of the Council of 27 April 2016 on the protection of natural persons with regard to the processing of personal data. In Poland it is supplemented by the Personal Data Protection Act of 10 May 2018.",
           `It protects you whenever ${LEGAL_ENTITY} processes information that can identify you - including indirectly, for example through an account identifier, an IP address or a device identifier. Having an account is irrelevant: GDPR rights also apply to people who only subscribed to the newsletter, sent a contact form or attended an event.`,
-          `The data controller is ${LEGAL_ENTITY}. For all data protection matters: ${LEGAL_CONTACT_EMAIL}.`,
+          `The data controller is ${LEGAL_ENTITY_FULL}, registered office in Warsaw, ${LEGAL_ENTITY_ADDRESS}, National Court Register (KRS) ${LEGAL_ENTITY_KRS}, tax ID (NIP) ${LEGAL_ENTITY_NIP} (full registration details: /statut). For all data protection matters: ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
       {
@@ -168,6 +172,7 @@ export const RODO_CONTENT: LegalDocContent = {
           "Rectification (Article 16) - correction of inaccurate data and completion of incomplete data. Most profile data you can correct yourself.",
           "Erasure, the right to be forgotten (Article 17) - deletion when the data is no longer needed, when you withdraw consent or when you successfully object.",
           "Restriction of processing (Article 18) - freezing the data while we resolve a dispute over its accuracy or over our legitimate interest.",
+          "Information about recipients (Article 19) - we pass any rectification, erasure or restriction on to the recipients to whom the data was disclosed and, at your request, tell you who those recipients are.",
           "Data portability (Article 20) - receiving data processed on the basis of consent or a contract in a structured, commonly used, machine-readable format.",
           "Objection (Article 21) - against processing based on legitimate interest. An objection to direct marketing is UNCONDITIONAL: we always honour it and never ask why.",
           "Withdrawal of consent (Article 7(3)) - at any time and as easily as it was given. Withdrawal takes effect for the future and does not affect the lawfulness of what we did before.",
@@ -181,7 +186,7 @@ export const RODO_CONTENT: LegalDocContent = {
         heading: "How to submit a request",
         paragraphs: [
           `The fastest channel is the app: the Privacy page in your profile (${PRIVACY_HUB_PATH}) lets you download a full copy of your data, change consents, set your visibility in the people directory and start account deletion yourself. These are exactly the operations we would perform on request - without the wait.`,
-          `The written channel: ${LEGAL_CONTACT_EMAIL}. Just tell us what the request is about - no form and no justification required (except for an objection to processing other than marketing, where the GDPR requires you to point to your particular situation).`,
+          `The written channel: ${LEGAL_CONTACT_EMAIL} or a letter to ${LEGAL_ENTITY_ADDRESS}. Just tell us what the request is about - no form and no justification required (except for an objection to processing other than marketing, where the GDPR requires you to point to your particular situation).`,
         ],
         bullets: [
           "You do not need to cite a specific GDPR article - describing what you want is enough.",
@@ -197,7 +202,7 @@ export const RODO_CONTENT: LegalDocContent = {
         bullets: [
           "Without undue delay and within one month of receiving the request at the latest (Article 12(3)).",
           "That period may be extended by a further two months where the request is complex or where several requests coincide. We inform you of the extension and its reason within the first month.",
-          "If we take no action, within one month we explain why and inform you about the complaint to a supervisory authority and about judicial remedies.",
+          "If we take no action, within one month we explain why and inform you about the complaint to a supervisory authority and about judicial remedies (Article 12(4)).",
           "Objections to direct marketing and withdrawals of marketing consent are actioned immediately - we do not wait out the month.",
         ],
       },
@@ -219,7 +224,7 @@ export const RODO_CONTENT: LegalDocContent = {
         icon: "Trash2",
         heading: "Account deletion and the limits of erasure",
         paragraphs: [
-          "You can start account deletion yourself in the panel. The operation is irreversible: we will not restore the profile, the history or access to paid content.",
+          `You can start account deletion yourself in the privacy panel (${PRIVACY_HUB_PATH}). The operation is irreversible: we will not restore the profile, the history or access to paid content.`,
           "The right to erasure is not absolute. Article 17(3) allows us to keep data where processing is necessary to comply with a legal obligation or for the establishment, exercise or defence of legal claims.",
         ],
         bullets: [

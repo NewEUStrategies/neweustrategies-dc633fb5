@@ -78,6 +78,7 @@ export const TX_EMAIL_TYPES: readonly TxEmailType[] = [
   "club_application_rejected",
   "club_application_more_info",
   "user_invitation",
+  "legal_terms_changed",
   // Funkcje uczestnika F1-F5 (spec B.8) - kolejność jak w `PARTICIPANT_TX_EMAIL_TYPES`.
   ...PARTICIPANT_TX_EMAIL_TYPES,
 ] as const;
@@ -553,6 +554,14 @@ function demoData(type: TxEmailType, lang: EmailLang): DemoData {
         subjectName: lang === "pl" ? "Energetyka" : "Energy",
         details: [],
         ctaUrl: `${SITE_URL}/club/apply`,
+      };
+    case "legal_terms_changed":
+      return {
+        subjectName: null,
+        details: [
+          { label: l.effectiveFrom, value: lang === "pl" ? "8 grudnia 2026" : "8 December 2026" },
+        ],
+        ctaUrl: `${SITE_URL}/regulamin`,
       };
     case "user_invitation":
       return {

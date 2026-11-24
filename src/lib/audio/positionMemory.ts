@@ -10,7 +10,17 @@
 // To nie kosmetyka: jeden wpis ma dwie różne narracje (PL i EN) o różnej
 // długości, więc wspólny klucz przenosiłby pozycję z jednej na drugą.
 
-const POSITION_KEY_PREFIX = "audio-pos:";
+import { hasCategoryConsent } from "@/lib/ads/consent";
+import { AUDIO_POSITION_KEY_PREFIX } from "@/lib/consent/consentScopedStorage";
+
+// ZGODA FUNKCJONALNA (decyzja właściciela 2026-11-24). Pozycja zapisuje się
+// SAMA co kilka sekund słuchania, bez działania czytelnika - poza wyjątkiem
+// art. 399 ust. 3 Prawa komunikacji elektronicznej dla ustawień wybranych
+// kliknięciem. Bez zgody funkcjonalnej nie czytamy ani nie zapisujemy pozycji
+// (odtwarzanie startuje od początku); wycofanie zgody kasuje wszystkie klucze
+// `audio-pos:` (`pruneConsentScopedStorage` w `consent.ts`). Tempo odtwarzania
+// (`playbackRate.ts`) to wybór czytelnika i zostaje bez zmian.
+const POSITION_KEY_PREFIX = AUDIO_POSITION_KEY_PREFIX;
 
 /** Poniżej tego progu (s) nie zapisujemy i nie przywracamy - offset jest trywialny. */
 export const POSITION_MIN_SECONDS = 5;
@@ -32,6 +42,7 @@ export function positionKey(postId: string, lang: "pl" | "en"): string {
  */
 export function readStoredPosition(key: string): number {
   if (typeof window === "undefined") return 0;
+  if (!hasCategoryConsent("functional")) return 0;
   try {
     const raw = window.localStorage.getItem(key);
     const n = raw ? Number(raw) : 0;
@@ -44,6 +55,7 @@ export function readStoredPosition(key: string): number {
 /** Zapis pozycji (w pełnych sekundach). Nigdy nie rzuca - tryb prywatny/limit. */
 export function writeStoredPosition(key: string, seconds: number): void {
   if (typeof window === "undefined") return;
+  if (!hasCategoryConsent("functional")) return;
   try {
     window.localStorage.setItem(key, String(Math.floor(seconds)));
   } catch {

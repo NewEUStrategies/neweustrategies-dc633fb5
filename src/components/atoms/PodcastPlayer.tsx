@@ -8,6 +8,8 @@ import { Play, Pause, Rewind, FastForward, Volume2, VolumeX } from "lucide-react
 import { formatDuration } from "@/lib/podcast/types";
 import { ensureI18n as ensurePlayerI18n } from "@/lib/i18n-podcast-player";
 import { announcePlayback, subscribePlayback } from "@/lib/audio/playbackBus";
+import { hasCategoryConsent } from "@/lib/ads/consent";
+import { AUDIO_POSITION_KEY_PREFIX } from "@/lib/consent/consentScopedStorage";
 import {
   PLAYBACK_RATES,
   DEFAULT_PLAYBACK_RATE,
@@ -40,8 +42,10 @@ interface Props {
 // ustawia raz i obowiązuje w podcastach oraz globalnym odtwarzaczu TTS.
 
 // Trwałość pozycji odtwarzania per `src` (localStorage). Wspólny prefiks klucza
-// z globalnym playerem TTS. Dostęp chroniony pod kątem SSR i trybu prywatnego.
-const POSITION_KEY_PREFIX = "audio-pos:";
+// z globalnym playerem TTS. Dostęp chroniony pod kątem SSR i trybu prywatnego,
+// a odczyt i zapis - zgodą funkcjonalną (pozycja zapisuje się sama, bez
+// działania słuchacza; uzasadnienie w `src/lib/audio/positionMemory.ts`).
+const POSITION_KEY_PREFIX = AUDIO_POSITION_KEY_PREFIX;
 // Poniżej tego progu (s) nie zapisujemy/nie przywracamy - offset jest trywialny.
 const POSITION_MIN_SECONDS = 5;
 // Odstęp od końca (s), przy którym uznajemy materiał za "prawie skończony".
@@ -55,6 +59,7 @@ function positionKey(src: string): string {
 
 function readStoredPosition(src: string): number {
   if (typeof window === "undefined") return 0;
+  if (!hasCategoryConsent("functional")) return 0;
   try {
     const raw = window.localStorage.getItem(positionKey(src));
     const n = raw ? Number(raw) : 0;
@@ -66,6 +71,7 @@ function readStoredPosition(src: string): number {
 
 function writeStoredPosition(src: string, seconds: number): void {
   if (typeof window === "undefined") return;
+  if (!hasCategoryConsent("functional")) return;
   try {
     window.localStorage.setItem(positionKey(src), String(Math.floor(seconds)));
   } catch {

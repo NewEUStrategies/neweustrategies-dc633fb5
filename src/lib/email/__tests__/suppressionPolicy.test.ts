@@ -76,7 +76,9 @@ describe("TX_EMAIL_CATEGORY", () => {
     // i double opt-in zgód (`event_consent_confirm`) - REG-04/REG-14.
     // 52 -> 53: niższa cena członkostwa od odnowienia (`subscription_price_lowered`,
     // cennik v6.2).
-    expect(TX_EMAIL_TYPES.length).toBe(53);
+    // 53 -> 54: zawiadomienie o zmianie istotnej regulaminu (`legal_terms_changed`,
+    // art. 384¹ KC).
+    expect(TX_EMAIL_TYPES.length).toBe(54);
     expect(Object.keys(TX_EMAIL_CATEGORY).sort()).toEqual([...TX_EMAIL_TYPES].sort());
     for (const type of TX_EMAIL_TYPES) {
       expect(TX_EMAIL_CATEGORY[type]).toMatch(/^(transactional|bulk)$/);

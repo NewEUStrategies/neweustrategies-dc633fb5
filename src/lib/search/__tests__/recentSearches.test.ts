@@ -9,6 +9,7 @@
 // treści zapisanej przez STARSZĄ wersję aplikacji: klucz `recent-searches:v1`
 // przeżywa wdrożenia, więc kod musi znieść dowolny JSON, jaki tam zastanie.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -20,6 +21,7 @@ const read = () => window.localStorage.getItem(KEY);
 
 beforeEach(() => {
   window.localStorage.clear();
+  grantStoredConsent({ functional: true });
 });
 
 afterEach(() => {
@@ -131,5 +133,24 @@ describe("clearRecentSearches", () => {
       throw new Error("SecurityError");
     });
     expect(() => clearRecentSearches()).not.toThrow();
+  });
+});
+
+describe("zgoda funkcjonalna (decyzja właściciela 2026-11-24)", () => {
+  // Historia zapisuje się SAMA przy każdym wyszukiwaniu, więc nie korzysta
+  // z wyjątku dla ustawień wybranych kliknięciem - bez zgody nic nie trafia
+  // do pamięci przeglądarki i nic z niej nie czytamy.
+  it("bez zgody funkcjonalnej wyszukiwanie NIE zapisuje historii", () => {
+    grantStoredConsent({ functional: false, analytics: true });
+    addRecentSearch("gaz");
+    expect(read()).toBeNull();
+    expect(getRecentSearches()).toEqual([]);
+  });
+
+  it("bez zgody wpis z wcześniejszej zgody nie jest pokazywany", () => {
+    addRecentSearch("energia");
+    expect(read()).not.toBeNull();
+    grantStoredConsent({ functional: false });
+    expect(getRecentSearches()).toEqual([]);
   });
 });

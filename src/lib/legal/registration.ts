@@ -30,7 +30,8 @@ export const PRIVACY_HUB_PATH = "/profile/privacy";
  * danych, komunikacja i marketing, kluby dyskusyjne, moderacja treści,
  * wydarzenia i bilety, subskrypcje oraz przejrzystość AI.
  *
- * Osobna stała, a nie bump `LEGAL_UPDATED`: regulamin, polityka prywatności
+ * Osobna stała, a nie bump dawnej wspólnej daty `LEGAL_UPDATED` (dziś
+ * `REFUNDS_UPDATED` w `entity.ts`): regulamin, polityka prywatności
  * i polityka zwrotów NIE zmieniły w tym wydaniu ani jednego zdania, a data
  * „ostatnia aktualizacja" jest dla czytelnika informacją o TREŚCI, nie o dacie
  * wdrożenia repozytorium. Przesunięcie jej na wszystkich dokumentach naraz
@@ -43,8 +44,26 @@ export const COMPLIANCE_PACK_UPDATED = "2026-09-14";
  * (ta sama doktryna co wyżej). 2026-11-21: pomiar reklam (Google Ads, Meta,
  * LinkedIn), współadministrowanie i narzędzia analityczne w rejestrze.
  * 2026-11-23: rekrutacja w skrócie rejestru i w okresach przechowywania.
+ * 2026-11-24: Google Analytics i Clarity wyłącznie po zgodzie (decyzja
+ * właściciela: bez zgody gtag.js się nie ładuje), rola Stripe według DPA,
+ * jeden okres przechowywania zapisu zgód.
  */
-export const DATA_PROCESSING_UPDATED = "2026-11-23";
+export const DATA_PROCESSING_UPDATED = "2026-11-24";
+/**
+ * Data ostatniej zmiany TREŚCI strony RODO (/rodo) - osobno od pakietu (ta sama
+ * doktryna). 2026-11-24: pełna identyfikacja administratora (art. 13 ust. 1
+ * lit. a), obowiązek informowania odbiorców (art. 19), kanał pisemny, skutek
+ * braku działania (art. 12 ust. 4), usuwanie konta w centrum prywatności.
+ */
+export const RODO_UPDATED = "2026-11-24";
+/**
+ * Data ostatniej zmiany TREŚCI regulaminu subskrypcji i zakupów - osobno od
+ * pakietu (ta sama doktryna co wyżej). 2026-11-24: pełne dane sprzedawcy
+ * w treści (art. 12 u.p.k.), zmiany dokumentu wyłącznie z ważnych przyczyn
+ * (art. 384¹ i 385³ pkt 10 KC), modyfikacja usługi cyfrowej (rozdział 5b
+ * u.p.k.), sposób i skutki odstąpienia (art. 32 u.p.k.), reklamacje z art. 7a.
+ */
+export const SUBSCRIPTIONS_UPDATED = "2026-11-24";
 
 /**
  * Data ostatniej zmiany TREŚCI polityki komunikacji i marketingu - osobno od

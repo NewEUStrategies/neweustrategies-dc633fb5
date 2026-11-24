@@ -100,14 +100,15 @@ describe("tx-preview.server - lista typów podglądu", () => {
     // i double opt-in zgód (`event_consent_confirm`) - REG-04/REG-14.
     // 52 -> 53: niższa cena członkostwa od odnowienia (`subscription_price_lowered`,
     // cennik v6.2).
-    expect(TX_EMAIL_TYPES).toHaveLength(53);
+    // 53 -> 54: zawiadomienie o zmianie istotnej regulaminu (`legal_terms_changed`).
+    expect(TX_EMAIL_TYPES).toHaveLength(54);
   });
 
   it("lista podglądu nie ma duplikatów - każdy mail jest w panelu raz", () => {
     const unikalne = new Set(TX_EMAIL_TYPES);
 
     expect(unikalne.size).toBe(TX_EMAIL_TYPES.length);
-    expect(unikalne.size).toBe(53);
+    expect(unikalne.size).toBe(54);
   });
 });
 
@@ -147,8 +148,8 @@ describe("tx-preview.server - komplet podglądów w obu językach", () => {
       .map((p) => `${p.type}/${p.lang}`);
 
     expect(skazone).toEqual([]);
-    // 53 typy razy dwa języki.
-    expect(wszystkie).toHaveLength(106);
+    // 54 typy razy dwa języki.
+    expect(wszystkie).toHaveLength(108);
   });
 
   it("każdy podgląd niesie preheader ze słownika - inaczej lista maili jest ślepa", async () => {

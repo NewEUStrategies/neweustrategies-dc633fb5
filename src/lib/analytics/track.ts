@@ -34,6 +34,10 @@
 import { sendBeaconPayload } from "@/lib/observability/report";
 import { redactPii } from "@/lib/observability/redact";
 import { hasAnalyticsConsent } from "@/lib/ads/consent";
+import {
+  ANALYTICS_ANON_STORAGE_KEY,
+  ANALYTICS_SESSION_STORAGE_KEY,
+} from "@/lib/consent/consentScopedStorage";
 import { supabase } from "@/integrations/supabase/client";
 import { AD_PIXEL_CONVERSION_EVENT, AD_PIXEL_VISIT_EVENT } from "./adPixels";
 import { trackLinkedInPageView } from "./linkedinInsightEvents";
@@ -61,8 +65,10 @@ const ENDPOINT = "/api/public/track";
 const MAX_BATCH = 20;
 const FLUSH_INTERVAL_MS = 5000;
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 min bezczynności
-const SESSION_KEY = "nes.analytics.session";
-const ANON_KEY = "nes.analytics.anon";
+// Klucze żyją w `consentScopedStorage.ts`: tam `consent.ts` kasuje je przy
+// każdej decyzji bez zgody analitycznej, także na stronach bez tego modułu.
+const SESSION_KEY = ANALYTICS_SESSION_STORAGE_KEY;
+const ANON_KEY = ANALYTICS_ANON_STORAGE_KEY;
 
 interface QueuedEvent {
   type: string;
@@ -219,15 +225,15 @@ export function flush(_force = false): void {
 }
 
 /**
- * Kopia zdarzenia do GA4. Wysyłana ZANIM zadziała nasza bramka zgody, bo GA4
- * pracuje w trybie domyślnej odmowy Google: bez zgody nie zapisuje cookies ani
- * identyfikatorów, a trafienie zasila wyłącznie modelowanie. Zgoda przełącza
- * `analytics_storage` w `ga4Client`, więc bramka jest tam, nie tutaj.
+ * Kopia zdarzenia do GA4. Bramka zgody jest w `ga4Client`, nie tutaj: od
+ * 2026-11-24 (decyzja właściciela; EDPB 2/2023, art. 399 PKE) `ga4Event` kieruje
+ * zdarzenie wyłącznie do miejsc docelowych z ważną zgodą - GA4 po zgodzie
+ * analitycznej, Google Ads po marketingowej - a przed rozstrzygnięciem zgody
+ * trzyma je w buforze modułu. Bez zgody kopia nie wychodzi wcale.
  *
- * Domyślna odmowa NIE oznacza pustego ładunku: ping bez cookies niesie nazwę
- * i parametry zdarzenia. Bramka zgody chroni więc tylko identyfikatory, a treść
- * (fraza, `meta`, ścieżka) jest redagowana w `ga4EventParams` - tym samym
- * kompletem redaktorów co na naszym serwerze.
+ * Treść (fraza, `meta`, ścieżka) jest mimo to redagowana w `ga4EventParams` -
+ * tym samym kompletem redaktorów co na naszym serwerze: zgoda nie zwalnia
+ * z minimalizacji danych.
  */
 /** Zdarzenia tylko dla wewnętrznego panelu Ad Pixels - nie trafiają do GA4. */
 const GA4_EXCLUDED_EVENTS: ReadonlySet<string> = new Set([

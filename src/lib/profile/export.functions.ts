@@ -189,6 +189,21 @@ export const exportMyData = createServerFn({ method: "POST" })
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(ROW_LIMIT),
+      // Akceptacje dokumentów prawnych (art. 384 KC) i dziennik powiadomień
+      // o ich zmianach (art. 384¹ KC) - dane o osobie, więc należą do kopii
+      // z art. 15 i 20 RODO. Bez adresu IP, bo go nie zbieramy.
+      legal_acceptances: supabase
+        .from("legal_acceptances")
+        .select("doc_key, version_id, content_sha256, lang, source, user_agent, accepted_at")
+        .eq("user_id", userId)
+        .order("accepted_at", { ascending: false })
+        .limit(ROW_LIMIT),
+      legal_notices: supabase
+        .from("legal_notices")
+        .select("version_id, channel, event, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(ROW_LIMIT),
 
       // ── Rozszerzenia profilu (CV, dorobek, obecność medialna) ─────────────
       profile_experiences: supabase

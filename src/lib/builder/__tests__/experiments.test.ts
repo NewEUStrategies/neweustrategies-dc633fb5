@@ -52,6 +52,7 @@
 // * RLS nie jest tu mierzone: atrapa bazy oddaje to, co jej każemy. Testy
 //   dowodzą kształtu ZAPYTANIA (zawężenia, kolumny, licznik), nie polityki.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { freezeClock } from "@/test/time";
 
 freezeClock();
@@ -315,6 +316,7 @@ beforeEach(() => {
   h.session = { user: { id: "redaktor-1" } };
   przywrocMagazyny();
   window.localStorage.clear();
+  grantStoredConsent({ analytics: true });
   window.sessionStorage.clear();
 });
 
@@ -762,6 +764,62 @@ describe("useExperimentAssignments", () => {
     rerender({ enabled: false });
 
     expect(result.current).toBeNull();
+  });
+});
+
+describe("zgoda analityczna (decyzja właściciela 2026-11-24)", () => {
+  // Test A/B to pomiar: trwały identyfikator odwiedzającego wolno zapisać
+  // i odczytać wyłącznie za zgodą analityczną (art. 399 ust. 1 PKE). Bez niej
+  // nic nie trafia do magazynu, widać wariant A i nie leci żadne zdarzenie.
+  const jedenTest = [section("s1", { experimentId: "x1", variant: "a" })];
+
+  it("bez zgody identyfikator NIE powstaje, a każdy eksperyment pokazuje wariant A", () => {
+    grantStoredConsent({ analytics: false, functional: true });
+    const { result } = renderHook(() => useExperimentAssignments(jedenTest, true));
+    expect(result.current?.get("x1")).toBe("a");
+    expect(window.localStorage.getItem(KLUCZ_ODWIEDZAJACEGO)).toBeNull();
+  });
+
+  it("bez zgody zdarzenie lejka NIE jest wysyłane ani znaczone jako wysłane", () => {
+    grantStoredConsent({ analytics: false });
+    const beacon = szpiegBeaconu();
+    ustawBeacon(beacon);
+    recordExperimentEvent("exp-1", "a", "exposure");
+    expect(beacon).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(KLUCZ_ODWIEDZAJACEGO)).toBeNull();
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("identyfikator zostawiony przy wcześniejszej zgodzie znika przy pierwszym użyciu bez zgody", () => {
+    window.localStorage.setItem(KLUCZ_ODWIEDZAJACEGO, odwiedzajacyDlaWariantu("x1", "b"));
+    grantStoredConsent({ analytics: false });
+    const { result } = renderHook(() => useExperimentAssignments(jedenTest, true));
+    expect(result.current?.get("x1")).toBe("a");
+    expect(window.localStorage.getItem(KLUCZ_ODWIEDZAJACEGO)).toBeNull();
+  });
+
+  it("wycofanie zgody na otwartej stronie wraca do wariantu A i kasuje identyfikator", () => {
+    window.localStorage.setItem(KLUCZ_ODWIEDZAJACEGO, odwiedzajacyDlaWariantu("x1", "b"));
+    const { result } = renderHook(() => useExperimentAssignments(jedenTest, true));
+    expect(result.current?.get("x1")).toBe("b");
+
+    act(() => {
+      grantStoredConsent({ analytics: false });
+      window.dispatchEvent(new Event("consent-change"));
+    });
+
+    expect(result.current?.get("x1")).toBe("a");
+    expect(window.localStorage.getItem(KLUCZ_ODWIEDZAJACEGO)).toBeNull();
+  });
+
+  it("zdarzenie zgody bez zmiany przypisań nie podmienia mapy (brak zbędnego przerysowania)", () => {
+    window.localStorage.setItem(KLUCZ_ODWIEDZAJACEGO, "odwiedzajacy-stabilny");
+    const { result } = renderHook(() => useExperimentAssignments(jedenTest, true));
+    const pierwsza = result.current;
+    act(() => {
+      window.dispatchEvent(new Event("consent-change"));
+    });
+    expect(result.current).toBe(pierwsza);
   });
 });
 

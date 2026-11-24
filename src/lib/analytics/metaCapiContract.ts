@@ -19,6 +19,7 @@
 // Ten moduł jest bez `zod` (jedzie z kolejką przeglądarki); walidacja wejścia
 // serwera żyje w `metaCapiSchema.ts`.
 import type { MetaCapiBatch, MetaCapiCustomData } from "./metaCapiSchema";
+import { hasConsentCookieCategory } from "@/lib/consent/consentCookie";
 
 export type { MetaCapiBatch, MetaCapiCustomData, MetaCapiEvent } from "./metaCapiSchema";
 
@@ -112,40 +113,18 @@ export function metaEventSourceUrl(href: string): string | null {
 
 // ---------------- Serwer: zgoda i ładunek ----------------
 
-const CONSENT_COOKIE = "nes_cookie_consent";
-const CONSENT_VERSION = 2;
-
 /**
  * Czy ciasteczko decyzji niesie zgodę marketingową. Sygnał GPC (nagłówek
  * `Sec-GPC: 1` albo ciasteczko `nes_gpc`) wygrywa, chyba że zgoda została
  * udzielona świadomie przy widocznej nocie o GPC (`gpcOverrideAt`) - ta sama
- * reguła co `hasCategoryConsent` w przeglądarce.
+ * reguła co `hasCategoryConsent` w przeglądarce. Odczyt jest wspólny z kopią
+ * zakupu GA4 (`@/lib/consent/consentCookie`).
  */
 export function hasMarketingConsentCookie(
   cookieHeader: string | null,
   gpcActive: boolean,
 ): boolean {
-  if (!cookieHeader) return false;
-  const raw = readCookie(cookieHeader, CONSENT_COOKIE);
-  if (!raw) return false;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return false;
-    const record = parsed as {
-      version?: unknown;
-      categories?: { marketing?: unknown } | null;
-      gpcOverrideAt?: unknown;
-    };
-    if (record.version !== CONSENT_VERSION) return false;
-    if (record.categories?.marketing !== true) return false;
-    if (gpcActive) {
-      const at = record.gpcOverrideAt;
-      return typeof at === "number" && Number.isFinite(at) && at > 0;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return hasConsentCookieCategory(cookieHeader, "marketing", gpcActive);
 }
 
 /** Czas zdarzenia w oknie akceptowanym przez Meta; poza nim - czas serwera. */

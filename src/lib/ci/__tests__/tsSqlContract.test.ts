@@ -1575,7 +1575,7 @@ describe("stan repozytorium", () => {
     }
   });
 
-  it("eksport danych RODO (`profile/export.functions.ts`): 32 odczyty i 14 RPC w kontrakcie (zgłoszenia przez `user_reports_export_my_data`), nic wstrzymanego", () => {
+  it("eksport danych RODO (`profile/export.functions.ts`): 34 odczyty i 14 RPC w kontrakcie (zgłoszenia przez `user_reports_export_my_data`), nic wstrzymanego", () => {
     // Do listopada 2026 plik parsowany jako TSX nie dawał ŻADNEGO faktu, potem
     // był wyłączony w całości, a potem wstrzymany był jego odczyt
     // `user_reports` (tabela RPC-only - 42501 w każdym eksporcie). Dziś
@@ -1586,7 +1586,9 @@ describe("stan repozytorium", () => {
     expect(repo.withheld.filter((w) => w.file === file)).toEqual([]);
     const tables = repo.tables.filter((t) => t.file === file);
     expect(tables.filter((t) => t.table === "user_reports")).toEqual([]);
-    expect(tables).toHaveLength(32);
+    // 32 -> 34: akceptacje dokumentów prawnych i dziennik powiadomień o
+    // zmianach (20261124103000, SELECT dla authenticated z polityką własnych).
+    expect(tables).toHaveLength(34);
     expect(new Set(tables.map((t) => `${t.op}:${t.role}`))).toEqual(
       new Set(["select:authenticated"]),
     );

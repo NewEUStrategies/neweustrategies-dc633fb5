@@ -121,6 +121,10 @@ export const TX_EMAIL_CATEGORY: Readonly<Record<TxEmailType, EmailCategory>> = {
   // Zaproszenie do konta: bez niego odbiorca nie wejdzie na konto założone dla
   // niego przez administratora - poczta 1:1, nie wysyłka za zgodą.
   user_invitation: "transactional",
+  // Zawiadomienie o zmianie istotnej regulaminu: obowiązek z art. 384¹ KC
+  // i z sekcji „Zmiany regulaminu” - dociera także do osób wypisanych
+  // z poczty marketingowej (twarde odbicie i skarga nadal blokują).
+  legal_terms_changed: "transactional",
   // Rozliczenia i stan subskrypcji: pieniądze i dostęp. Odbiorca musi wiedzieć,
   // co i kiedy zostanie obciążone oraz do kiedy ma dostęp.
   subscription_confirmed: "transactional",

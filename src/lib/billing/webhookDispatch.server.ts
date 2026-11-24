@@ -1903,6 +1903,12 @@ async function purchaseTenant(
  */
 async function reportPurchaseToGa4(data: TransactionData, env: StripeEnv): Promise<void> {
   try {
+    // GA4 WYŁĄCZNIE PO ZGODZIE ANALITYCZNEJ (decyzja właściciela 2026-11-24).
+    // Zgodę zapisała kasa w metadanych sesji z ciasteczka i GPC żądania
+    // (`ga4PurchaseConsent.ts`); brak flagi - także w sesji sprzed tej zmiany -
+    // oznacza brak kopii. Realizacja zakupu jest od tego niezależna.
+    const { hasGa4PurchaseConsent } = await import("@/lib/analytics/ga4PurchaseConsent");
+    if (!hasGa4PurchaseConsent(data.customData)) return;
     const tenantId = await purchaseTenant(data.customData, env);
     if (!tenantId) return;
     const clientId = data.customData?.["_ga_client_id"];

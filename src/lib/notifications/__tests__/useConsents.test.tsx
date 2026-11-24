@@ -604,7 +604,8 @@ describe("useToggleConsent", () => {
     });
     const payload = lastSetConsentPayload();
     expect(payload.version).toBe(cookiesMarketing?.version);
-    expect(payload.version).toBe("2.0");
+    // Wersja listy dostawców marketingu (od 2026-11-24 z TikTokiem).
+    expect(payload.version).toBe("2026-11-24");
     expect(payload.lang).toBe("en");
   });
 });

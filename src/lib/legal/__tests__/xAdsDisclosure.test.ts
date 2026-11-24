@@ -3,7 +3,7 @@ import { TERMS_CONTENT } from "@/lib/legal/content/terms";
 import { PRIVACY_CONTENT } from "@/lib/legal/content/privacy";
 import { DATA_PROCESSING_CONTENT } from "@/lib/legal/content/dataProcessing";
 import { classifyKey } from "@/lib/cookieBanner/registry";
-import { LEGAL_UPDATED, TERMS_UPDATED } from "@/lib/legal/entity";
+import { REFUNDS_UPDATED, TERMS_UPDATED } from "@/lib/legal/entity";
 
 const text = (doc: typeof TERMS_CONTENT, lang: "pl" | "en") => JSON.stringify(doc[lang].sections);
 
@@ -27,12 +27,12 @@ describe("X Ads disclosure", () => {
   );
 
   it.each(["pl", "en"] as const)("data processing (%s) lists X among ad providers", (lang) => {
-    expect(text(DATA_PROCESSING_CONTENT, lang)).toMatch(/Google, Meta, LinkedIn, X\)/);
+    expect(text(DATA_PROCESSING_CONTENT, lang)).toMatch(/Google, Meta, LinkedIn, X, TikTok\)/);
   });
 
-  it("terms carry their own update date without moving the refund policy date", () => {
-    expect(TERMS_UPDATED).toBe("2026-11-21");
-    expect(LEGAL_UPDATED).toBe("2026-07-30");
+  it("terms and the refund policy carry their own content dates", () => {
+    expect(TERMS_UPDATED).toBe("2026-11-24");
+    expect(REFUNDS_UPDATED).toBe("2026-11-24");
   });
 
   it("the cookie banner files X cookies under marketing", () => {

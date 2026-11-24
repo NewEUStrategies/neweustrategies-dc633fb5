@@ -9,7 +9,7 @@ import {
   trackAdsFormGoals,
   trackAdsRegistrationGoal,
 } from "../adsGoals";
-import { bootstrapGa4, resetGa4BootstrapForTests } from "../ga4Client";
+import { bootstrapGa4, ga4ConsentUpdate, resetGa4BootstrapForTests } from "../ga4Client";
 
 interface GtagWindow extends Window {
   dataLayer?: unknown[];
@@ -34,7 +34,9 @@ function eventNames(): string[] {
 beforeEach(() => {
   resetGa4BootstrapForTests();
   (window as GtagWindow).dataLayer = [];
-  // Bootstrap konfiguruje strumien, zeby `ga4Event` nie byl no-op.
+  // Zgoda analityczna i bootstrap - bez nich `ga4Event` nie ma miejsca
+  // docelowego (GA4 wylacznie po zgodzie, decyzja wlasciciela 2026-11-24).
+  ga4ConsentUpdate({ necessary: true, functional: false, analytics: true, marketing: false });
   bootstrapGa4("G-TEST123456");
 });
 

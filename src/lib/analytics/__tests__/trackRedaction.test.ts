@@ -29,7 +29,13 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { flush, track, trackCta, trackSearch } from "@/lib/analytics/track";
-import { ga4SsrSnippet, resetGa4BootstrapForTests } from "@/lib/analytics/ga4Client";
+import {
+  bootstrapGa4,
+  ga4ConsentUpdate,
+  ga4FlushPending,
+  ga4SsrSnippet,
+  resetGa4BootstrapForTests,
+} from "@/lib/analytics/ga4Client";
 
 interface QueuedEvent {
   path: string;
@@ -97,7 +103,7 @@ describe("track - ścieżka i referrer bez poświadczeń", () => {
 // Kopia do GA4 wychodzi z `track()` ZANIM zadziała bramka zgody: Consent Mode
 // advanced, ping bez cookies niesie parametry zdarzenia. Tu jedzie PRAWDZIWY
 // snippet SSR (warstwa `dataLayer` + `gtag`), a sprawdzamy, co do niej trafiło.
-describe("track - kopia do GA4 bez PII (wychodzi przed bramką zgody)", () => {
+describe("track - kopia do GA4 bez PII (wyłącznie po zgodzie analitycznej)", () => {
   interface Layered {
     dataLayer?: ArrayLike<unknown>[];
   }
@@ -117,6 +123,14 @@ describe("track - kopia do GA4 bez PII (wychodzi przed bramką zgody)", () => {
     resetGa4BootstrapForTests();
     (window as Layered).dataLayer = [];
     new Function(ga4SsrSnippet("G-TEST123"))();
+    // Ścieżka `ConsentScriptInjector` po zgodzie analitycznej (GA4 wyłącznie po
+    // zgodzie - decyzja właściciela 2026-11-24).
+    ga4ConsentUpdate(
+      { necessary: true, functional: false, analytics: true, marketing: false },
+      "G-TEST123",
+    );
+    bootstrapGa4("G-TEST123");
+    ga4FlushPending();
   });
 
   afterEach(() => {
@@ -137,10 +151,14 @@ describe("track - kopia do GA4 bez PII (wychodzi przed bramką zgody)", () => {
     expect(ga4Zdarzenie("search")?.search_term).toBe("[redacted-phone]");
   });
 
-  it("BEZ zgody kopia GA4 wychodzi (Consent Mode advanced), ale już zredagowana, a beacon własny nie wychodzi", () => {
+  it("BEZ zgody nie wychodzi ani kopia GA4, ani beacon własny (GA4 wyłącznie po zgodzie)", () => {
     window.localStorage.removeItem("consent:v2");
+    ga4ConsentUpdate(
+      { necessary: true, functional: false, analytics: false, marketing: false },
+      "G-TEST123",
+    );
     trackSearch("jan@example.com");
-    expect(ga4Zdarzenie("search")?.search_term).toBe("[redacted-email]");
+    expect(ga4Zdarzenie("search")).toBeUndefined();
     const warstwa = JSON.stringify(
       Array.from((window as Layered).dataLayer ?? [], (w) => Array.from(w)),
     );

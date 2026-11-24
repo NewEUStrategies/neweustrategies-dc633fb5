@@ -20,6 +20,7 @@
 // usuwa element <script>, nie globalną funkcję, którą ten skrypt zdefiniował.
 import { fireBeacon } from "@/lib/analytics/fireBeacon";
 import { track } from "@/lib/analytics/track";
+import { ga4MeasurementTarget } from "@/lib/analytics/ga4Client";
 import { hasAnalyticsConsent } from "@/lib/ads/consent";
 import type { FooterLinkGroup } from "@/lib/seo/footerNavigation";
 
@@ -104,6 +105,9 @@ export function trackFooterLink(payload: FooterClickPayload): void {
       link_text: payload.label,
       link_group: payload.group,
       outbound: Boolean(payload.external),
+      // Wyłącznie strumień GA4: zdarzenie bez `send_to` trafiłoby w gtag.js do
+      // KAŻDEGO skonfigurowanego miejsca docelowego, także do Google Ads.
+      send_to: ga4MeasurementTarget(),
     });
   });
 }
@@ -122,7 +126,11 @@ export function trackFooterNewsletterSubmit(
     });
   });
   fireBeacon(() => {
-    gtagIfConsented()?.("event", "footer_newsletter_signup", { status, ...(meta ?? {}) });
+    gtagIfConsented()?.("event", "footer_newsletter_signup", {
+      status,
+      ...(meta ?? {}),
+      send_to: ga4MeasurementTarget(),
+    });
   });
 }
 

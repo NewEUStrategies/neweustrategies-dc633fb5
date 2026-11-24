@@ -12,6 +12,7 @@
 // nowy klucz storage nigdy nie zniknie z deklaracji prywatności.
 
 import type { ConsentCategory } from "@/lib/ads/consent";
+import type { ConsentVendorId } from "@/lib/consent/vendorVersions";
 
 export type StorageKind = "cookie" | "localStorage" | "sessionStorage" | "server";
 
@@ -35,6 +36,12 @@ export interface DataElement {
 interface RegistryEntry extends DataElement {
   /** Wzorce kluczy (glob z `*`) przypisane do tego wpisu. */
   match: string[];
+  /**
+   * Dostawca z listy wersjonowanych zgód (`vendorVersions.ts`), którego skrypt
+   * zapisuje te pliki. Kategoria wpisu musi być kategorią dostawcy - pilnuje
+   * tego test `vendorVersions.test.ts`.
+   */
+  vendor?: ConsentVendorId;
 }
 
 const PLATFORM_PL = "Platforma (1st party)";
@@ -69,7 +76,9 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     name: "consent:v2",
     category: "necessary",
     kind: "localStorage",
-    match: ["consent*", "cookie_consent*", "gpc*"],
+    // `nes_cookie_consent` - lustro decyzji w cookie (`consent.ts`), nośnik
+    // długoterminowy, gdy localStorage zostanie wyczyszczony.
+    match: ["consent*", "cookie_consent*", "nes_cookie_consent", "gpc*"],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
     purpose_pl: "Zapis decyzji o zgodzie na pliki cookie (dowód zgody RODO)",
@@ -92,52 +101,282 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     ttl_en: "365 days",
   },
   {
+    // Sygnał Global Privacy Control przekazany serwerowi (`gpcMiddleware`,
+    // `src/lib/consent/gpc.server.ts`), żeby już pierwszy render respektował
+    // odmowę - bez niego strona przez chwilę traktowałaby sygnał jak brak.
+    name: "nes_gpc",
+    category: "necessary",
+    kind: "cookie",
+    match: ["nes_gpc"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Przekazanie serwerowi sygnału Global Privacy Control, aby od pierwszego wyświetlenia strony respektować odmowę zgody",
+    purpose_en:
+      "Passing the Global Privacy Control signal to the server so the refusal is honoured from the first page view",
+    ttl_pl: "365 dni (usuwane, gdy sygnał znika)",
+    ttl_en: "365 days (removed when the signal disappears)",
+  },
+  {
+    // Licznik bezpłatnych artykułów gościa: podpisany HMAC identyfikator w cookie
+    // HttpOnly (`src/lib/access/visitorToken.ts`). Ograniczenie bezpłatnego
+    // dostępu do próbki treści jest zwolnione ze zgody (CNIL, wytyczne z
+    // 17.09.2020, pkt 50; art. 399 ust. 3 PKE) - bez niego nie da się
+    // świadczyć dostępu na zasadach, które czytelnik akceptuje, otwierając tekst.
+    name: "nes_mvid",
+    category: "necessary",
+    kind: "cookie",
+    match: ["nes_mvid"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Limit bezpłatnych artykułów dla gościa (losowy, podpisany identyfikator bez danych osobowych; niedostępny dla skryptów)",
+    purpose_en:
+      "Free-article limit for guests (a random signed identifier without personal data; not readable by scripts)",
+    ttl_pl: "365 dni",
+    ttl_en: "365 days",
+  },
+  {
+    // Pseudonim odbiorcy linku „Udostępnij pełny artykuł" (`src/lib/access/
+    // visitor.ts`): powstaje dopiero przy otwarciu linku podarunkowego
+    // (`useGiftRedemption`) i pilnuje, żeby odświeżenie nie zużyło kolejnego
+    // miejsca z limitu linku.
+    name: "nes:metering:visitor",
+    category: "necessary",
+    kind: "localStorage",
+    match: ["nes:metering:visitor"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Rozpoznanie odbiorcy linku podarunkowego do artykułu, aby ponowne otwarcie nie zużywało limitu linku",
+    purpose_en:
+      "Recognising the recipient of a gifted article link so reopening it does not use up the link's limit",
+    ttl_pl: "Do wyczyszczenia danych przeglądarki",
+    ttl_en: "Until browser data is cleared",
+  },
+  {
+    // Ustawienia wybrane KLIKNIĘCIEM są zwolnione ze zgody: art. 399 ust. 3
+    // PKE (art. 5 ust. 3 dyrektywy ePrivacy), Grupa Robocza Art. 29, opinia
+    // 04/2012, pkt 3.6 (pliki dostosowania interfejsu). Zapis bez działania
+    // użytkownika z tego wyjątku nie korzysta - takie klucze są niżej, w
+    // kategorii funkcjonalnej, i są bramkowane zgodą.
     name: "theme",
-    category: "functional",
+    category: "necessary",
     kind: "localStorage",
     match: ["theme*", "*color-mode*"],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
-    purpose_pl: "Wybrany motyw (jasny/ciemny/systemowy)",
-    purpose_en: "Selected theme (light/dark/system)",
-    ttl_pl: "Bez limitu",
-    ttl_en: "Persistent",
+    purpose_pl:
+      "Motyw (jasny/ciemny/systemowy) - zapisywany dopiero, gdy wybierzesz go przełącznikiem",
+    purpose_en: "Theme (light/dark/system) - stored only once you pick it with the switch",
+    ttl_pl: "Do zmiany ustawienia lub wyczyszczenia danych przeglądarki",
+    ttl_en: "Until you change it or clear browser data",
   },
   {
     name: "layout:*",
-    category: "functional",
+    category: "necessary",
     kind: "localStorage",
-    match: ["layout*", "sidebar*", "admin:*"],
+    match: ["layout*", "sidebar*", "profile:sidebar", "nes.club.hub.layout*"],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
-    purpose_pl: "Preferencje układu list, gęstości widoku",
-    purpose_en: "List layout and view density preferences",
-    ttl_pl: "Bez limitu",
-    ttl_en: "Persistent",
+    purpose_pl: "Układ widoku wybrany przez Ciebie (zwinięty panel profilu, układ listy klubów)",
+    purpose_en: "View layout you chose (collapsed profile panel, club list layout)",
+    ttl_pl: "Do zmiany ustawienia lub wyczyszczenia danych przeglądarki",
+    ttl_en: "Until you change it or clear browser data",
   },
   {
-    name: "reading:prefs",
-    category: "functional",
+    name: "Wybory czytelnika",
+    category: "necessary",
     kind: "localStorage",
-    match: ["reading*", "tts*", "saved:*", "bookmarks*"],
+    match: [
+      "nes:saved-articles",
+      "lovable:saved-articles",
+      "audio-rate",
+      "post-rating:*",
+      "nes.interests.anon.*",
+      "cms_onboarding:*",
+      "alert-bar-dismissed*",
+    ],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
-    purpose_pl: "Rozmiar tekstu, TTS, tryb czytania, zapisane artykuły",
-    purpose_en: "Text size, TTS, reading mode, saved articles",
-    ttl_pl: "Bez limitu",
-    ttl_en: "Persistent",
+    purpose_pl:
+      "Zapisane przez Ciebie artykuły (przed zalogowaniem), tempo odtwarzania, ocena artykułu, wybrane tematy, zamknięte przewodniki i komunikaty - zapisywane wyłącznie po Twoim kliknięciu",
+    purpose_en:
+      "Articles you saved (before signing in), playback speed, article rating, chosen topics, dismissed guides and notices - stored only after you click",
+    ttl_pl: "Do zmiany ustawienia lub wyczyszczenia danych przeglądarki",
+    ttl_en: "Until you change it or clear browser data",
+  },
+  {
+    // Zamknięcie popupu PRZEZ ODWIEDZAJĄCEGO (X, tło, Escape, a w popupie
+    // rejestracji także udany zapis): `markNewsletterPopupDismissed`
+    // (`src/lib/newsletter/popupFrequency.ts`) i `markPopupDismissed`
+    // (`src/lib/builder/popups.ts`). Zapis wyboru użytkownika - art. 399
+    // ust. 3 PKE. Zakończenie automatyczne ma własne klucze i wpis
+    // marketingowy niżej.
+    name: "Zamknięte popupy",
+    category: "necessary",
+    kind: "localStorage",
+    match: ["nl_popup_last", "cms_popup_last:*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Zapamiętanie, że zamknąłeś popup rejestracji albo popup promocyjny (lub zapisałeś się w nim), żeby nie wracał przed upływem ustawionego okresu",
+    purpose_en:
+      "Remembering that you closed the sign-up popup or a promotional popup (or signed up in it) so it does not return before the set period",
+    ttl_pl: "Bez daty wygaśnięcia, liczony okres ustawiony dla popupu",
+    ttl_en: "No expiry date, the period set for the popup applies",
+  },
+  {
+    // Zamknięcie paska reklamy (`FooterSlideup.tsx`, `dismiss` pod przyciskiem
+    // X) i planszy reklamowej wydarzenia (`EventHomeAd.tsx`, `onClose`) -
+    // powstaje WYŁĄCZNIE po kliknięciu, więc to zapis wyboru użytkownika
+    // (art. 399 ust. 3 PKE), a nie pomiar reklam. Wpis stoi PRZED `ad_event`,
+    // którego wzorzec `ad_*` łapał dotąd ten klucz jako marketingowy.
+    name: "Zamknięte reklamy",
+    category: "necessary",
+    kind: "sessionStorage",
+    match: ["ad_slideup_dismissed:*", "nes-ad-closed-*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Zapamiętanie, że zamknąłeś pasek albo planszę reklamy, żeby nie wracały w tej wizycie",
+    purpose_en:
+      "Remembering that you closed an ad bar or ad panel so it does not return during this visit",
+    ttl_pl: "Sesja przeglądarki",
+    ttl_en: "Browser session",
+  },
+  {
+    name: "Szkice i koszyk",
+    category: "necessary",
+    kind: "localStorage",
+    match: ["nes:cart:*", "nes.chat.drafts.*", "nes.club.threadDraft.*", "nes.personality.draft.*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Zawartość koszyka oraz szkice wiadomości, wątków i odpowiedzi, które wpisujesz - żeby nie przepadły przy odświeżeniu strony",
+    purpose_en:
+      "Cart contents and drafts of messages, threads and answers you type - so they survive a page reload",
+    ttl_pl: "Do złożenia zamówienia, wysłania treści lub wyczyszczenia danych przeglądarki",
+    ttl_en: "Until you order, send the content or clear browser data",
+  },
+  {
+    // Panel redakcji i administracji (wyłącznie konta personelu): ustawienia
+    // wybrane w panelu i podgląd konta użytkownika uruchamiany przyciskiem.
+    name: "Panel redakcji",
+    category: "necessary",
+    kind: "localStorage",
+    match: [
+      "admin:*",
+      "nes.admin.*",
+      "nes:impersonation",
+      "lovable:impersonation",
+      "nes.globalColors.*",
+      "lovable.globalColors.*",
+    ],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Ustawienia i narzędzia panelu redakcji wybrane przez osoby z zespołu (tylko konta personelu)",
+    purpose_en: "Editorial panel settings and tools chosen by team members (staff accounts only)",
+    ttl_pl: "Do zmiany ustawienia lub wyczyszczenia danych przeglądarki",
+    ttl_en: "Until you change it or clear browser data",
+  },
+  {
+    // Zapis bez działania użytkownika = poza wyjątkiem z art. 399 ust. 3 PKE.
+    // Bramkowane zgodą funkcjonalną w modułach właścicieli
+    // (`recentSearches.ts`, `positionMemory.ts`, `PodcastPlayer.tsx`), a po
+    // wycofaniu zgody sprzątane w `consentScopedStorage.ts`.
+    name: "Historia wyszukiwania i pozycja odtwarzania",
+    category: "functional",
+    kind: "localStorage",
+    match: ["recent-searches*", "audio-pos:*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Ostatnie wyszukiwania (do 6 zapytań) i miejsce, w którym przerwałeś słuchanie nagrania - zapisywane automatycznie, wyłącznie za zgodą funkcjonalną",
+    purpose_en:
+      "Recent searches (up to 6 queries) and where you stopped listening to a recording - stored automatically, only with functional consent",
+    ttl_pl: "Do wycofania zgody lub wyczyszczenia danych przeglądarki",
+    ttl_en: "Until you withdraw consent or clear browser data",
   },
   {
     name: "web-vitals",
     category: "analytics",
     kind: "sessionStorage",
-    match: ["web-vitals*", "vitals*", "perf:*"],
+    match: ["web-vitals*", "vitals*", "perf:*", "nes:vitals:*"],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
     purpose_pl: "Pomiar wydajności strony (LCP, CLS, INP)",
     purpose_en: "Page performance metrics (LCP, CLS, INP)",
     ttl_pl: "Sesja",
     ttl_en: "Session",
+  },
+  {
+    // Silnik pomiaru własnego (`src/lib/analytics/track.ts`): oba klucze
+    // powstają dopiero przy zgodzie analitycznej (`hasAnalyticsConsent`).
+    // Dawny wzorzec `analytics*` niżej nie łapał prefiksu `nes.`.
+    name: "nes.analytics.session / nes.analytics.anon",
+    category: "analytics",
+    kind: "localStorage",
+    match: ["nes.analytics.*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Pomiar własny: identyfikator sesji (sessionStorage) i losowy identyfikator przeglądarki (localStorage) do liczenia odwiedzin i zdarzeń",
+    purpose_en:
+      "First-party measurement: a session identifier (sessionStorage) and a random browser identifier (localStorage) for counting visits and events",
+    ttl_pl:
+      "Sesja: 30 min bezczynności; identyfikator przeglądarki: do wycofania zgody analitycznej (wtedy oba klucze są kasowane) lub wyczyszczenia danych",
+    ttl_en:
+      "Session: 30 min of inactivity; browser identifier: until analytics consent is withdrawn (both keys are then deleted) or data cleared",
+  },
+  {
+    // Testy A/B sekcji (`src/lib/builder/experiments.ts`): identyfikator
+    // wyłącznie za zgodą analityczną; wycofanie zgody kasuje go od razu.
+    name: "cms_visitor_id",
+    category: "analytics",
+    kind: "localStorage",
+    match: ["cms_visitor_id", "cms_ab_*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Testy A/B sekcji stron: losowy identyfikator przypisujący wariant oraz znaczniki jednokrotnego liczenia wyświetlenia i kliknięcia (sessionStorage)",
+    purpose_en:
+      "A/B tests of page sections: a random identifier assigning the variant and markers counting a view and a click once (sessionStorage)",
+    ttl_pl: "Do wycofania zgody lub wyczyszczenia danych (znaczniki: sesja)",
+    ttl_en: "Until consent is withdrawn or data cleared (markers: session)",
+  },
+  {
+    // Licznik odsłon artykułów (`src/lib/views/viewerHash.ts`): token wydawany
+    // wyłącznie za zgodą analityczną i rotowany co 30 dni.
+    name: "viewer_hash:v2",
+    category: "analytics",
+    kind: "localStorage",
+    match: ["viewer_hash*", "__viewer_hash"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Liczenie unikalnych odsłon artykułów bez powtórzeń (losowy token bez danych osobowych)",
+    purpose_en:
+      "Counting unique article views without duplicates (a random token without personal data)",
+    ttl_pl: "30 dni (potem nowy token)",
+    ttl_en: "30 days (then a new token)",
+  },
+  {
+    // Telemetria lejka popupu rejestracji (`src/lib/newsletter/popupTelemetry.ts`):
+    // identyfikator i wysyłka zdarzeń wyłącznie za zgodą analityczną.
+    name: "nes:nl-popup-session",
+    category: "analytics",
+    kind: "sessionStorage",
+    match: ["nes:nl-popup-session"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Łączenie wyświetlenia, wysłania i wyniku formularza w popupie rejestracji w obrębie jednej wizyty (statystyka lejka, bez danych osobowych)",
+    purpose_en:
+      "Linking the view, submission and result of the sign-up popup form within one visit (funnel statistics, no personal data)",
+    ttl_pl: "Sesja przeglądarki",
+    ttl_en: "Browser session",
   },
   {
     name: "session_id",
@@ -160,16 +399,43 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     // skrzynki i opisana w polityce komunikacji (`/komunikacja-i-marketing#pomiar`).
     // Dawny wpis „nl_click / nl_open" (pomiar newslettera jako ciasteczko
     // marketingowe) sugerował, że baner tę zgodę daje albo odbiera.
-    name: "nl_popup_last",
+    // Zakończenie popupu BEZ działania odwiedzającego (zmiana trasy przy
+    // otwartym popupie): `src/lib/newsletter/popupFrequency.ts` i
+    // `src/lib/builder/popups.ts` zapisują je na urządzeniu wyłącznie przy
+    // zgodzie marketingowej, bez niej trzymają w pamięci karty; wycofanie
+    // zgody kasuje klucze. Zamknięcie kliknięciem to osobny wpis niezbędny
+    // („Zamknięte popupy"), stojący wyżej - `nl_popup_last` nie trafia tutaj.
+    name: "nl_popup_shown / cms_popup_shown:*",
     category: "marketing",
     kind: "localStorage",
-    match: ["nl_*", "newsletter*", "popup:*"],
+    match: ["nl_popup_shown", "cms_popup_shown:*", "nl_*", "newsletter*", "popup:*"],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
-    purpose_pl: "Limit wyświetleń popupu newslettera (chwila ostatniego wyświetlenia)",
-    purpose_en: "Newsletter popup frequency capping (time of the last display)",
-    ttl_pl: "365 dni",
-    ttl_en: "365 days",
+    purpose_pl:
+      "Limit ponownego pokazania popupu rejestracji i popupów promocyjnych po ich automatycznym zakończeniu (przejście na inną stronę przy otwartym popupie) - chwila zakończenia, bez identyfikatora; tylko przy zgodzie marketingowej",
+    purpose_en:
+      "Cap on showing the sign-up popup and promotional popups again after they ended automatically (moving to another page while open) - the time it ended, no identifier; only with marketing consent",
+    ttl_pl:
+      "Bez daty wygaśnięcia, liczony okres ustawiony dla popupu; usuwany po wycofaniu zgody marketingowej",
+    ttl_en:
+      "No expiry date, the period set for the popup applies; removed when marketing consent is withdrawn",
+  },
+  {
+    // Budżet przerw nakładek marketingowych (`src/lib/overlayCoordinator.ts`):
+    // zapisywany sam przy przydziale nakładki, więc na urządzeniu wyłącznie za
+    // zgodą marketingową; bez niej limit działa tylko w pamięci karty.
+    name: "overlay:budget:v1",
+    category: "marketing",
+    kind: "localStorage",
+    match: ["overlay:budget*"],
+    party_pl: PLATFORM_PL,
+    party_en: PLATFORM_EN,
+    purpose_pl:
+      "Limit naszych nakładek promocyjnych: najwyżej 3 dziennie i co najmniej 20 minut odstępu (licznik dnia, bez identyfikatora)",
+    purpose_en:
+      "Cap on our promotional overlays: at most 3 a day and at least 20 minutes apart (a daily counter, no identifier)",
+    ttl_pl: "Licznik bieżącego dnia; usuwany po wycofaniu zgody marketingowej",
+    ttl_en: "Counter for the current day; removed when marketing consent is withdrawn",
   },
   {
     name: "nes.attribution.v1",
@@ -233,6 +499,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   // dopina do nich realnie wykryte klucze. Okresy - wg dokumentacji dostawców.
   {
     name: "Google Analytics 4 (_ga, _ga_*)",
+    vendor: "ga4",
     category: "analytics",
     kind: "cookie",
     match: ["_ga", "_ga_*", "_gid"],
@@ -245,6 +512,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Microsoft Clarity (_clck, _clsk)",
+    vendor: "clarity",
     category: "analytics",
     kind: "cookie",
     match: ["_clck", "_clsk", "CLID", "ANONCHK"],
@@ -259,6 +527,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Meta Pixel (_fbp, _fbc)",
+    vendor: "meta",
     category: "marketing",
     kind: "cookie",
     match: ["_fbp", "_fbc"],
@@ -273,6 +542,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Google Ads (_gcl_au, _gcl_aw)",
+    vendor: "google_ads",
     category: "marketing",
     kind: "cookie",
     match: ["_gcl_*"],
@@ -287,6 +557,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "LinkedIn Insight (li_fat_id, li_sugr, bcookie, lidc)",
+    vendor: "linkedin",
     category: "marketing",
     kind: "cookie",
     match: ["li_fat_id", "li_sugr", "bcookie", "lidc", "UserMatchHistory", "ln_or"],
@@ -301,6 +572,7 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
   },
   {
     name: "Piksel X Ads (_twpid, _twclid, muc_ads, personalization_id)",
+    vendor: "x",
     category: "marketing",
     kind: "cookie",
     match: [
@@ -321,6 +593,43 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
       "Measuring how ads on X perform (page views, ad clicks) and reaching visitors with ads",
     ttl_pl: "Do 2 lat (_twclid: 30 dni)",
     ttl_en: "Up to 2 years (_twclid: 30 days)",
+  },
+  {
+    // Piksel ładuje `ConsentScriptInjector` wyłącznie po zgodzie marketingowej
+    // i tylko wtedy, gdy w ustawieniach jest `tiktok_pixel_id`. Nazwy i okres
+    // wg TikTok for Business („About using cookies with TikTok Pixel");
+    // podmiot EOG wg decyzji irlandzkiego DPC (TikTok Technology Limited).
+    name: "Piksel TikTok (_ttp, ttclid, ttcsid_*)",
+    vendor: "tiktok",
+    category: "marketing",
+    kind: "cookie",
+    match: ["_ttp", "ttclid", "ttcsid*"],
+    party_pl: "TikTok Technology Limited (Irlandia)",
+    party_en: "TikTok Technology Limited (Ireland)",
+    purpose_pl:
+      "Pomiar skuteczności reklam w serwisie TikTok i docieranie z reklamą do odwiedzających (działa tylko, gdy piksel jest skonfigurowany, i tylko przy zgodzie marketingowej wyrażonej od 24.11.2026 - wcześniejsza zgoda go nie obejmuje)",
+    purpose_en:
+      "Measuring how ads on TikTok perform and reaching visitors with ads (active only when the pixel is configured, and only with marketing consent given on or after 24 Nov 2026 - earlier consent does not cover it)",
+    ttl_pl: "13 miesięcy od ostatniego użycia",
+    ttl_en: "13 months from last use",
+  },
+  {
+    // Stripe.js na stronach kasy i przy osadzonym formularzu płatności.
+    // Stripe deklaruje te pliki jako niezbędne (zapobieganie oszustwom);
+    // dokładnych okresów nie publikuje w dokumentacji Stripe.js - podajemy
+    // charakter (krótko- i długoterminowy) wg jego polityki cookies.
+    name: "Stripe (__stripe_mid, __stripe_sid)",
+    category: "necessary",
+    kind: "cookie",
+    match: ["__stripe_mid", "__stripe_sid"],
+    party_pl: "Stripe Payments Europe, Ltd. (Irlandia)",
+    party_en: "Stripe Payments Europe, Ltd. (Ireland)",
+    purpose_pl: "Bezpieczeństwo płatności i zapobieganie oszustwom przy zakupie",
+    purpose_en: "Payment security and fraud prevention at checkout",
+    ttl_pl:
+      "__stripe_sid: krótkotrwały (sesja zakupu); __stripe_mid: długoterminowy - wg polityki cookies Stripe",
+    ttl_en:
+      "__stripe_sid: short-lived (checkout session); __stripe_mid: long-lived - per Stripe's cookie policy",
   },
 ];
 
@@ -390,6 +699,14 @@ const THIRD_PARTY_SIGNATURES: ReadonlyArray<{
     party: "X Internet Unlimited Company",
     purpose_pl: "Pomiar konwersji z reklam w serwisie X i remarketing",
     purpose_en: "X ad conversion measurement and remarketing",
+  },
+  {
+    test: /^_ttp$|^ttclid$|^ttcsid|analytics\.tiktok/i,
+    name: "TikTok Pixel",
+    category: "marketing",
+    party: "TikTok Technology Limited",
+    purpose_pl: "Pomiar konwersji z reklam w serwisie TikTok i remarketing",
+    purpose_en: "TikTok ad conversion measurement and remarketing",
   },
   {
     test: /stripe|__stripe_mid|__stripe_sid|js\.stripe\.com/i,

@@ -22,6 +22,8 @@ import type Stripe from "stripe";
 import { getStripeClient, resolveEnvironment, type StripeEnv } from "@/lib/stripe.server";
 import { normalizeCheckoutLocale, type CheckoutLocale } from "@/lib/billing/checkoutLocale";
 import { premiumNewsletterConsentMetadata } from "@/lib/billing/premiumNewsletter";
+import { ga4PurchaseConsentForRequest } from "@/lib/analytics/ga4PurchaseConsent.server";
+import { GA4_CONSENT_METADATA_KEY } from "@/lib/analytics/ga4PurchaseConsent";
 import {
   checkoutSessionParams,
   DEFAULT_CHECKOUT_SETTINGS,
@@ -841,6 +843,9 @@ export async function createPlanCheckoutSession(
         ? Math.min(Math.max(Math.trunc(input.trialDays as number), 0), 730)
         : 0;
 
+    // Zgoda analityczna kupującego z ciasteczka i GPC TEGO żądania - jedyne
+    // źródło, z którego webhook wolno skopiować zakup do GA4 (brak = brak kopii).
+    const ga4Consent = ga4PurchaseConsentForRequest();
     const params: SessionCreateParams = {
       mode,
       ui_mode: "embedded_page",
@@ -848,12 +853,22 @@ export async function createPlanCheckoutSession(
       return_url: input.returnUrl,
       customer: customerId,
       line_items: [{ price: price.id, quantity }],
-      metadata: { userId: input.userId, planId: input.planId, orderId: input.orderId },
+      metadata: {
+        userId: input.userId,
+        planId: input.planId,
+        orderId: input.orderId,
+        ...ga4Consent,
+      },
       ...(discounts ? { discounts } : {}),
       ...(mode === "subscription"
         ? {
             subscription_data: {
-              metadata: { userId: input.userId, planId: input.planId, orderId: input.orderId },
+              metadata: {
+                userId: input.userId,
+                planId: input.planId,
+                orderId: input.orderId,
+                ...ga4Consent,
+              },
               // Trial przekazujemy TYLKO gdy plan go ma - `trial_period_days: 0`
               // jest u operatora błędem walidacji, nie "brakiem triala".
               ...(trialPeriodDays ? { trial_period_days: trialPeriodDays } : {}),
@@ -862,7 +877,12 @@ export async function createPlanCheckoutSession(
         : {
             payment_intent_data: {
               description: productName ?? "Zamówienie",
-              metadata: { userId: input.userId, planId: input.planId, orderId: input.orderId },
+              metadata: {
+                userId: input.userId,
+                planId: input.planId,
+                orderId: input.orderId,
+                ...ga4Consent,
+              },
             },
           }),
       // Kupony, Stripe Tax, NIP, faktury i płaszczyzna rozliczeniowa
@@ -1073,11 +1093,17 @@ export async function createAdhocCheckoutSession(
       });
     }
 
+    // Flagę zgody analitycznej ustala WYŁĄCZNIE serwer z ciasteczka i GPC TEGO
+    // żądania - z metadanych wołającego ją zdejmujemy, żeby nie dało się jej
+    // podać z zewnątrz (brak zgody = brak klucza = brak kopii zakupu w GA4).
+    const { [GA4_CONSENT_METADATA_KEY]: _callerGa4Consent, ...callerMetadata } =
+      input.metadata ?? {};
     const metadata: Record<string, string> = {
       orderId: input.orderId,
       purpose: input.purpose,
       ...(input.userId ? { userId: input.userId } : {}),
-      ...(input.metadata ?? {}),
+      ...callerMetadata,
+      ...ga4PurchaseConsentForRequest(),
     };
 
     const params: SessionCreateParams = {

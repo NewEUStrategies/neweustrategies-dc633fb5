@@ -76,6 +76,7 @@
  * RODO: żadnych prawdziwych osób ani adresów - dane są zmyślone.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -309,6 +310,7 @@ beforeEach(() => {
   h.searchEvents.length = 0;
   h.gate = null;
   window.localStorage.clear();
+  grantStoredConsent({ functional: true });
 });
 
 afterEach(() => {

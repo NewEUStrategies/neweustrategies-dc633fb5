@@ -614,8 +614,9 @@ export const adminEventsPl = {
         invalidReminderLeads: "Najwyżej 4 różne terminy, od 15 minut do 7 dni przed startem.",
         invalidSessionLead: "Przypomnienie o sesji: od 5 do 240 minut.",
         invalidTransferDeadline: "Termin przekazania: od 0 do 720 godzin przed startem.",
-        invalidRefundMode: "Zasada zwrotu: do terminu albo bez samodzielnego zwrotu.",
-        invalidRefundDeadline: "Termin zwrotu: od 0 do 2160 godzin przed startem.",
+        invalidRefundMode: "Zasada zwrotu: wyłącznie zwrot do terminu (polityka zwrotów).",
+        invalidRefundDeadline:
+          "Termin zwrotu: od 0 do 168 godzin przed startem (polityka zwrotów).",
         invalidOfferHours: "Czas na opłacenie oferty: od 2 do 168 godzin.",
         invalidCertificateEligibility:
           "Certyfikat: po odprawie, po minimum sesji albo po potwierdzeniu.",
@@ -1781,8 +1782,8 @@ export const adminEventsEn = {
           "At most 4 different moments, from 15 minutes to 7 days before the start.",
         invalidSessionLead: "Session reminder: 5 to 240 minutes.",
         invalidTransferDeadline: "Transfer deadline: 0 to 720 hours before the start.",
-        invalidRefundMode: "Refund rule: until the deadline or no self-service refund.",
-        invalidRefundDeadline: "Refund deadline: 0 to 2160 hours before the start.",
+        invalidRefundMode: "Refund rule: refund until the deadline only (refund policy).",
+        invalidRefundDeadline: "Refund deadline: 0 to 168 hours before the start (refund policy).",
         invalidOfferHours: "Time to pay for an offer: 2 to 168 hours.",
         invalidCertificateEligibility:
           "Certificate: after check-in, after minimum sessions or on confirmation.",

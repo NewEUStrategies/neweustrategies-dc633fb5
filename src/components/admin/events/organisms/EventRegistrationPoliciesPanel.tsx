@@ -11,8 +11,14 @@
 // co znaczy dla uczestnika. Pod spodem stoją STAŁE zdania o tym, jak liczy się
 // termin (`LEAST(start - godziny, zapłata + 30 dni)`), że zasada zapisuje się
 // przy bilecie w chwili zapłaty i że uczestnik zawsze dostaje korzystniejszy
-// z dwóch terminów (R-7). Tryb „bez zwrotu" dostaje ostrzeżenie: wymaga
-// zgodnego zapisu w regulaminie wydarzenia.
+// z dwóch terminów (R-7).
+//
+// GRANICE Z POLITYKI ZWROTÓW (decyzja właściciela 2026-11-24). Termin kończy
+// zwroty najwyżej 168 h przed startem (`REFUND_POLICY_DEADLINE_HOURS`), a tryb
+// „bez samodzielnego zwrotu" jest niedostępny: karta zostaje widoczna,
+// wyłączona, ze zdaniem dlaczego. Wiersz zapisany wcześniej z `none` pokazuje
+// stałą notkę i blokuje zapis, dopóki organizator nie wybierze zwrotu do
+// terminu - żeby dawne ustawienie nie przetrwało niezauważone.
 //
 // Wczytywanie i odmowa mają własne stany - formularz na wartościach domyślnych
 // nadpisałby przy zapisie prawdziwe ustawienia organizatora.
@@ -32,7 +38,11 @@ import {
 } from "@/components/admin/events/studio/EventStudioSection";
 import { adminEventStudioErrorMessage } from "@/lib/events/adminEventStudioErrors";
 import type { AdminEventDetailRow } from "@/lib/events/eventDetailApi";
-import { REFUND_MODES, type ParticipantSettings } from "@/lib/events/participantSettings";
+import {
+  REFUND_MODES,
+  SELECTABLE_REFUND_MODES,
+  type ParticipantSettings,
+} from "@/lib/events/participantSettings";
 import {
   participantSettingsDirty,
   participantSettingsDraftFromSettings,
@@ -167,10 +177,14 @@ function PoliciesForm({
                 checked={draft.refundMode === mode}
                 label={t(REFUND_MODE_LABEL_KEYS[mode])}
                 description={t(REFUND_MODE_HINT_KEYS[mode])}
+                disabled={!SELECTABLE_REFUND_MODES.includes(mode)}
                 onSelect={() => set("refundMode", mode)}
               />
             ))}
           </div>
+          {errorFor("refundMode") === null ? null : (
+            <p className="text-xs text-destructive">{errorFor("refundMode")}</p>
+          )}
         </fieldset>
         {draft.refundMode === "none" ? (
           <p role="note" className="text-xs text-brand-ink dark:text-brand">

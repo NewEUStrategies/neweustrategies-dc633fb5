@@ -117,7 +117,11 @@ describe("katalog zgód", () => {
       const def = getConsentDefinition(key);
       expect(def, key).toBeDefined();
       expect(def?.category).toBeTruthy();
-      expect(def?.version).toMatch(/^\d+\.\d+$/);
+      // Zgody powiadomień: wersja treści „X.Y"; zgody cookie: wersja listy
+      // dostawców kategorii (data ISO, `vendorVersions.ts`).
+      expect(def?.version).toMatch(
+        def?.category === "cookies" ? /^\d{4}-\d{2}-\d{2}$/ : /^\d+\.\d+$/,
+      );
     }
   });
 

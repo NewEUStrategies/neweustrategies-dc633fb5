@@ -41,6 +41,7 @@
 // togglem, żeby pauza z systemu operacyjnego albo z innej karty też
 // przestawiała ikonę.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import "@/test/i18nReal";
@@ -77,6 +78,7 @@ function timerNode(container: HTMLElement): HTMLElement {
 
 beforeEach(() => {
   window.localStorage.clear();
+  grantStoredConsent({ functional: true });
 });
 
 afterEach(() => {

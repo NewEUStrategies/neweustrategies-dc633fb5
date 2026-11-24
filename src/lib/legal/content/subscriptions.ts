@@ -21,13 +21,18 @@ import {
   PAYMENT_PROVIDER_STATEMENT_DESCRIPTOR,
   REFUND_WINDOW_DAYS,
 } from "@/lib/legal/entity";
-import { COMPLIANCE_PACK_UPDATED } from "@/lib/legal/registration";
+import {
+  SUBSCRIPTIONS_UPDATED,
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_KRS,
+  LEGAL_ENTITY_NIP,
+} from "@/lib/legal/registration";
 
 export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
   pl: {
     eyebrow: "Zakupy",
     ...SUBSCRIPTIONS_META.pl,
-    updated: `Ostatnia aktualizacja: ${COMPLIANCE_PACK_UPDATED}`,
+    updated: `Ostatnia aktualizacja: ${SUBSCRIPTIONS_UPDATED}`,
     footnote: `Dokument uzupełnia regulamin serwisu (/regulamin) i politykę zwrotów (/zwroty-i-reklamacje). W razie rozbieżności w sprawach zwrotów pierwszeństwo ma polityka zwrotów.`,
     sections: [
       {
@@ -35,7 +40,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
         icon: "Store",
         heading: "Kto jest sprzedawcą",
         paragraphs: [
-          `Sprzedawcą i stroną umowy jest ${LEGAL_ENTITY_FULL} - pełne dane rejestrowe znajdziesz na stronie statutu (/statut).`,
+          `Sprzedawcą i stroną umowy jest ${LEGAL_ENTITY_FULL} z siedzibą w Warszawie, ${LEGAL_ENTITY_ADDRESS}, KRS ${LEGAL_ENTITY_KRS}, NIP ${LEGAL_ENTITY_NIP}; adres e-mail: ${LEGAL_CONTACT_EMAIL}. Pełne dane rejestrowe znajdziesz na stronie statutu (/statut).`,
           PAYMENT_PROVIDER_DISCLOSURE.pl,
         ],
       },
@@ -74,6 +79,8 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
           "Zawiadomienie wysyłamy na adres przypisany do konta. Jest to wiadomość serwisowa - dostaniesz ją niezależnie od zgód marketingowych.",
           "Nowa cena obowiązuje dopiero od kolejnego okresu rozliczeniowego. Do tego czasu możesz anulować subskrypcję bez żadnych konsekwencji, a anulowanie przed datą odnowienia oznacza, że nowa cena nigdy Cię nie obciąży.",
           "Obniżki i promocje nie działają wstecz: nie rekompensujemy różnicy osobom, które kupiły wcześniej w wyższej cenie, chyba że wprost tak ogłosimy.",
+          "Inne zmiany tego dokumentu wprowadzamy wyłącznie z ważnych przyczyn i z wyprzedzeniem co najmniej 14 dni, na zasadach opisanych w regulaminie serwisu (/regulamin). Zmiana nie dotyczy okresu, za który już zapłaciłeś, a jeśli jej nie akceptujesz, możesz anulować subskrypcję przed dniem jej wejścia w życie.",
+          "Jeżeli zmienimy usługę cyfrową w sposób, który w więcej niż nieznacznym stopniu pogarsza dostęp do niej lub korzystanie z niej, uprzedzimy Cię o tym z wyprzedzeniem na trwałym nośniku (e-mailem). Możesz wtedy nieodpłatnie wypowiedzieć umowę w terminie 30 dni od otrzymania informacji albo od wprowadzenia zmiany, jeżeli nastąpiło później, a my zwrócimy część ceny przypadającą na okres po rozwiązaniu umowy (rozdział 5b ustawy o prawach konsumenta).",
         ],
       },
       {
@@ -101,6 +108,8 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
           "Subskrypcja i dostęp do serwisu: masz 14 dni na odstąpienie. Jeżeli poprosisz o rozpoczęcie świadczenia przed upływem tego terminu, zapłacisz za część faktycznie wykorzystaną - proporcjonalnie do czasu, przez który miałeś dostęp.",
           "Treści cyfrowe dostarczane jednorazowo (na przykład raport do pobrania): prawo odstąpienia wygasa z chwilą rozpoczęcia spełniania świadczenia, jeżeli wyraziłeś na to uprzednią, wyraźną zgodę i przyjąłeś do wiadomości utratę tego prawa (art. 38 ust. 1 pkt 13 ustawy o prawach konsumenta). Pytamy o to osobno, przed pobraniem.",
           "Bilety na wydarzenia z oznaczonym dniem lub okresem: prawo odstąpienia NIE przysługuje. Wynika to z art. 38 ust. 1 pkt 12 ustawy o prawach konsumenta, który wyłącza je dla usług związanych z wydarzeniami kulturalnymi i podobnymi, jeżeli w umowie oznaczono dzień lub okres świadczenia. Zasady rezygnacji z udziału opisuje regulamin wydarzeń (/regulamin-wydarzen-i-biletow).",
+          `Jak odstąpić: termin 14 dni biegnie od dnia zawarcia umowy. Wystarczy dowolne jednoznaczne oświadczenie wysłane e-mailem na ${LEGAL_CONTACT_EMAIL} albo pisemnie na adres ${LEGAL_ENTITY_ADDRESS}. Możesz, ale nie musisz, skorzystać ze wzoru formularza odstąpienia od umowy, który stanowi załącznik nr 2 do ustawy o prawach konsumenta. Do zachowania terminu wystarczy wysłanie oświadczenia przed jego upływem.`,
+          "Po odstąpieniu zwracamy płatność niezwłocznie, nie później niż w terminie 14 dni od otrzymania oświadczenia, przy użyciu takiego samego sposobu zapłaty, jakiego użyłeś, chyba że wyraźnie zgodzisz się na inny sposób, który nie wiąże się dla Ciebie z kosztami (art. 32 ustawy o prawach konsumenta).",
           "Niezależnie od powyższego stosujemy własną, umowną gwarancję zwrotu - opisaną niżej i szerszą niż wymaga ustawa.",
         ],
       },
@@ -119,7 +128,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
         heading: "Zgodność usługi z umową i reklamacje",
         bullets: [
           "Odpowiadamy za zgodność treści cyfrowej i usługi cyfrowej z umową na zasadach rozdziału 5b ustawy o prawach konsumenta. Jeżeli usługa jest niezgodna z umową, możesz żądać doprowadzenia jej do zgodności, a gdy to niemożliwe lub nieskuteczne - obniżenia ceny albo odstąpienia od umowy.",
-          "Reklamację przyjmujemy pod adresem kontaktowym. Odpowiadamy w terminie 14 dni od jej otrzymania.",
+          `Reklamację składasz e-mailem na ${LEGAL_CONTACT_EMAIL} albo pisemnie na adres ${LEGAL_ENTITY_ADDRESS}. Odpowiadamy w terminie 14 dni od jej otrzymania; jeżeli nie odpowiemy konsumentowi w tym terminie, uważa się, że uznaliśmy reklamację (art. 7a ustawy o prawach konsumenta). Szczegółowy tryb opisuje polityka zwrotów i reklamacji (/zwroty-i-reklamacje).`,
           "Przerwy techniczne planowane zapowiadamy. Jeżeli niedostępność usługi z naszej winy jest istotna i długotrwała, przedłużamy okres subskrypcji o czas przerwy albo zwracamy odpowiednią część opłaty.",
           "Spór, którego nie uda się rozwiązać bezpośrednio, konsument może skierować do polubownego rozwiązania - w Polsce do powiatowego (miejskiego) rzecznika konsumentów, wojewódzkiego inspektora Inspekcji Handlowej albo innego podmiotu uprawnionego z wykazu prowadzonego przez Prezesa UOKiK. Europejska platforma ODR została wyłączona 20 lipca 2025 r. na mocy rozporządzenia (UE) 2024/3228 i nie przyjmuje już zgłoszeń.",
         ],
@@ -131,7 +140,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
         bullets: [
           "Darowizna nie jest zakupem: nie wiąże się z żadnym świadczeniem wzajemnym i nie daje dostępu do treści płatnych.",
           "Darowizna jednorazowa nie podlega prawu odstąpienia, bo nie jest umową sprzedaży ani umową o świadczenie usług. Darowiznę cykliczną możesz zatrzymać w dowolnym momencie.",
-          "Wpłata omyłkowa lub w błędnej kwocie - napisz do nas, zwrócimy ją.",
+          "Wpłata omyłkowa lub w błędnej kwocie - napisz do nas, zwrócimy ją na zasadach polityki zwrotów (/zwroty-i-reklamacje).",
           "Środki z darowizn przeznaczamy wyłącznie na cele statutowe fundacji (/statut).",
         ],
       },
@@ -148,7 +157,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
   en: {
     eyebrow: "Purchases",
     ...SUBSCRIPTIONS_META.en,
-    updated: `Last updated: ${COMPLIANCE_PACK_UPDATED}`,
+    updated: `Last updated: ${SUBSCRIPTIONS_UPDATED}`,
     footnote: `This document supplements the terms and conditions (/regulamin) and the refund policy (/zwroty-i-reklamacje). Where they differ on refunds, the refund policy prevails.`,
     sections: [
       {
@@ -156,7 +165,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
         icon: "Store",
         heading: "Who the seller is",
         paragraphs: [
-          `The seller and party to the contract is ${LEGAL_ENTITY_FULL} - full registration details are on the statute page (/statut).`,
+          `The seller and party to the contract is ${LEGAL_ENTITY_FULL}, registered office in Warsaw, ${LEGAL_ENTITY_ADDRESS}, National Court Register (KRS) ${LEGAL_ENTITY_KRS}, tax ID (NIP) ${LEGAL_ENTITY_NIP}; email: ${LEGAL_CONTACT_EMAIL}. Full registration details are on the statute page (/statut).`,
           PAYMENT_PROVIDER_DISCLOSURE.en,
         ],
       },
@@ -195,6 +204,8 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
           "The notice goes to the address on your account. It is a service message - you receive it regardless of marketing consents.",
           "The new price applies only from the following billing period. Until then you may cancel with no consequences, and cancelling before the renewal date means the new price never charges you.",
           "Reductions and promotions do not apply retroactively: we do not compensate the difference to people who bought earlier at a higher price unless we expressly say so.",
+          "Other changes to this document are made only for valid reasons and with at least 14 days' notice, under the rules set out in the terms and conditions (/regulamin). A change does not affect a period you have already paid for, and if you do not accept it you may cancel the subscription before it takes effect.",
+          "If we modify the digital service in a way that affects your access to or use of it more than minimally, we will tell you in advance on a durable medium (by email). You may then terminate the contract free of charge within 30 days of receiving that information or of the modification, whichever is later, and we refund the part of the price for the period after termination (Chapter 5b of the Consumer Rights Act).",
         ],
       },
       {
@@ -222,6 +233,8 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
           "Subscriptions and access to the service: you have 14 days to withdraw. If you ask us to start providing the service before that period ends, you pay for the part actually used - in proportion to the time you had access.",
           "Digital content supplied in a single act (for example a report to download): the right of withdrawal expires once performance begins, provided you gave prior express consent and acknowledged the loss of that right (Article 38(1)(13) of the Consumer Rights Act). We ask about this separately, before the download.",
           "Tickets for events with a specified date or period: there is NO right of withdrawal. This follows from Article 38(1)(12) of the Consumer Rights Act, which excludes it for services connected with cultural and similar events where the contract specifies the date or period of performance. Rules for cancelling attendance are in the events terms (/regulamin-wydarzen-i-biletow).",
+          `How to withdraw: the 14-day period runs from the day the contract is concluded. Any unequivocal statement sent by email to ${LEGAL_CONTACT_EMAIL} or in writing to ${LEGAL_ENTITY_ADDRESS} is enough. You may, but need not, use the model withdrawal form set out in Annex 2 to the Consumer Rights Act. Sending the statement before the period expires is sufficient to meet the deadline.`,
+          "After withdrawal we refund the payment without undue delay and no later than 14 days after receiving your statement, using the same means of payment you used, unless you expressly agree to another means that costs you nothing (Article 32 of the Consumer Rights Act).",
           "Regardless of the above, we apply our own contractual money-back guarantee - described below and broader than the law requires.",
         ],
       },
@@ -240,7 +253,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
         heading: "Conformity with the contract and complaints",
         bullets: [
           "We are liable for the conformity of digital content and digital services with the contract under Chapter 5b of the Consumer Rights Act. If the service does not conform, you may demand that it be brought into conformity and, where that is impossible or ineffective, a price reduction or withdrawal from the contract.",
-          "We accept complaints at the contact address and respond within 14 days of receipt.",
+          `File a complaint by email at ${LEGAL_CONTACT_EMAIL} or in writing at ${LEGAL_ENTITY_ADDRESS}. We respond within 14 days of receipt; if we do not respond to a consumer within that period, the complaint is deemed accepted (Article 7a of the Consumer Rights Act). The detailed procedure is in the refund and complaints policy (/zwroty-i-reklamacje).`,
           "Planned maintenance windows are announced in advance. If unavailability attributable to us is significant and prolonged, we extend the subscription by the length of the outage or refund a corresponding part of the fee.",
           "A dispute that cannot be settled directly may be referred by a consumer to alternative dispute resolution - in Poland to the district (municipal) consumer ombudsman, the regional Trade Inspection inspector or another entity from the list kept by the President of UOKiK. The European ODR platform was shut down on 20 July 2025 under Regulation (EU) 2024/3228 and no longer accepts submissions.",
         ],
@@ -252,7 +265,7 @@ export const SUBSCRIPTIONS_CONTENT: LegalDocContent = {
         bullets: [
           "A donation is not a purchase: it involves no consideration in return and grants no access to paid content.",
           "A one-off donation is not subject to the right of withdrawal, because it is neither a sales contract nor a contract for services. A recurring donation can be stopped at any time.",
-          "If you donated by mistake or in the wrong amount, write to us and we will return it.",
+          "If you donated by mistake or in the wrong amount, write to us and we will return it under the refund policy (/zwroty-i-reklamacje).",
           "Donation proceeds are used solely for the foundation's statutory objectives (/statut).",
         ],
       },

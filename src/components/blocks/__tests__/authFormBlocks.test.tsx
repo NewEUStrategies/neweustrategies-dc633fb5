@@ -10,7 +10,7 @@
 //  3. warianty card/flat/inline renderujące się identycznie,
 //  4. martwe ustawienia (etykiety, pola rejestracji, OAuth, komunikaty).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 // Widoki auth czytają ustawienia przez react-query (useRegistrationFields ->
 // useNewsletterSettings), więc każdy render potrzebuje własnego QueryClienta.
 import { renderWithQueryClient as render } from "@/test/renderWithQueryClient";
@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   /** Nasłuch zdarzeń auth widgetu ustawiania hasła - test odpala go wprost. */
   authCb: null as null | ((event: string) => void),
   unsubscribe: vi.fn(),
+  termsVersion: null as null | Record<string, unknown>,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -56,6 +57,11 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => h.guard }));
+// Wersja regulaminu z bazy (RPC `legal_current_version`) - podstawiona.
+vi.mock("@/lib/legal/useLegalTerms", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/legal/useLegalTerms")>()),
+  useCurrentTermsVersion: () => ({ version: h.termsVersion, loading: false }),
+}));
 vi.mock("@/lib/auth/bruteforce.functions", () => ({ preAuthGuard: {} }));
 // Zapis na newsletter po rejestracji (I9d-Y2) idzie przez `useServerFn` -
 // w tym pliku to ten sam `h.guard`, więc wołania rozróżnia ładunek.
@@ -135,6 +141,7 @@ beforeEach(() => {
   h.toastError.mockReset();
   h.signIn.mockReset().mockResolvedValue({ error: null });
   h.signUp.mockReset().mockResolvedValue({ error: null });
+  h.termsVersion = null;
   h.signInOAuth.mockReset().mockResolvedValue({ error: null });
   h.resetForEmail.mockReset().mockResolvedValue({ error: null });
   h.updateUser.mockReset().mockResolvedValue({ error: null });
@@ -1626,5 +1633,76 @@ describe("sesja odzyskiwania, która dojechała po renderze", () => {
     expect(h.unsubscribe).not.toHaveBeenCalled();
     cleanup();
     expect(h.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ============================================================================
+// AKCEPTACJA REGULAMINU W WIDGECIE REJESTRACJI
+// ----------------------------------------------------------------------------
+// Przy opublikowanym regulaminie domyślne pole „Akceptuję regulamin i politykę
+// prywatności” (bez wersji) zastępuje pole wersjonowane; własna treść zgody
+// redakcji zostaje osobno. Do `signUp` idzie identyfikator widzianej wersji.
+describe("RegisterFormView - akceptacja regulaminu", () => {
+  const fillMinimal = () => {
+    typeInto("reg-first-name", "Jan");
+    typeInto("reg-last-name", "Kowalski");
+    typeInto("reg-email", "jan@example.com");
+    typeInto("reg-password", "haslo12345");
+  };
+
+  const VERSION = {
+    id: "22222222-2222-4222-8222-222222222222",
+    doc_key: "terms",
+    label: "Regulamin",
+    status: "published",
+    effective_from: "2026-11-24T00:00:00Z",
+    published_at: "2026-11-24T00:00:00Z",
+    material_change: false,
+    change_summary: null,
+    content_sha256: "abc",
+  };
+
+  it("bez wersji: dotychczasowe pole zgody, bez pola regulaminu", () => {
+    register();
+    expect(screen.queryByTestId("terms-acceptance-field")).toBeNull();
+    expect(screen.getByText("authForms.consentDefault")).toBeTruthy();
+  });
+
+  it("z wersją: pole wersjonowane zamiast domyślnej zgody", () => {
+    h.termsVersion = VERSION;
+    register();
+    expect(screen.getByTestId("terms-acceptance-field")).toBeTruthy();
+    expect(screen.queryByText("authForms.consentDefault")).toBeNull();
+  });
+
+  it("z wersją i własną treścią zgody: oba pola", () => {
+    h.termsVersion = VERSION;
+    register({ consentText_pl: "Zgoda na kontakt w sprawie konta." });
+    expect(screen.getByTestId("terms-acceptance-field")).toBeTruthy();
+    expect(screen.getByText("Zgoda na kontakt w sprawie konta.")).toBeTruthy();
+  });
+
+  it("bez zaznaczenia blokuje rejestrację komunikatem", async () => {
+    h.termsVersion = VERSION;
+    register({ newsletterOptIn: false });
+    fillMinimal();
+    fireEvent.submit(form());
+    await waitFor(() =>
+      expect(h.toastError).toHaveBeenCalledWith("legalAcceptance.field.required"),
+    );
+    expect(h.signUp).not.toHaveBeenCalled();
+  });
+
+  it("po zaznaczeniu wysyła identyfikator wersji w metadanych", async () => {
+    h.termsVersion = VERSION;
+    register({ newsletterOptIn: false });
+    fillMinimal();
+    const field = screen.getByTestId("terms-acceptance-field");
+    fireEvent.click(within(field).getByRole("checkbox"));
+    fireEvent.submit(form());
+    await waitFor(() => expect(h.signUp).toHaveBeenCalledTimes(1));
+    const data = (h.signUp.mock.calls[0][0] as { options: { data: Record<string, unknown> } })
+      .options.data;
+    expect(data).toMatchObject({ terms_version_id: VERSION.id, terms_lang: "pl" });
   });
 });

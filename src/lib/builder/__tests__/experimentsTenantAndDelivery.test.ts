@@ -19,6 +19,7 @@
 // Granice: atrapa klienta Supabase, hooka najemcy, `navigator.sendBeacon`
 // i `fetch` (sieć). Magazyny przeglądarki są prawdziwe (happy-dom).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import type { RecordedChain, SupabaseFromStub, SupabaseResult } from "@/test/supabase";
 
@@ -86,6 +87,7 @@ beforeEach(() => {
   h.db = supabaseFromStub();
   h.tenantId = TENANT;
   window.localStorage.clear();
+  grantStoredConsent({ analytics: true });
   window.sessionStorage.clear();
   // Odwiedzający już ma identyfikator - testy dotyczą wysyłki, nie tożsamości.
   window.localStorage.setItem("cms_visitor_id", "odwiedzajacy-1");

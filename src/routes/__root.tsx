@@ -243,6 +243,23 @@ function AuthenticatedLiveSync() {
   );
 }
 
+// Okno akceptacji regulaminu i belka o zmianie - wyłącznie dla zalogowanych,
+// leniwie i po rozstrzygnięciu sesji (ta sama doktryna co mostki realtime):
+// gość nie pobiera chunku ani RPC, a markup SSR się nie zmienia.
+const LegalTermsGate = lazy(() =>
+  import("../components/legal/LegalTermsGate").then((m) => ({ default: m.LegalTermsGate })),
+);
+
+function AuthenticatedLegalTerms() {
+  const { user, loading } = useAuth();
+  if (loading || !user) return null;
+  return (
+    <Suspense fallback={null}>
+      <LegalTermsGate />
+    </Suspense>
+  );
+}
+
 /**
  * Ile czekamy z montażem Toastera „na później". Te same 3 000 ms, co heartbeat
  * niżej: nic z tego nie ma prawa konkurować z LCP ani z pierwszą interakcją.
@@ -707,20 +724,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // osłonięte przed prerenderem w src/lib/prerender.ts.
       scripts: [
         // Tag Google w SSR - SAM SNIPPET, BEZ `<script src>`. Warstwa danych,
-        // tryb domyślnej odmowy i konfiguracja obu miejsc docelowych (GA4 +
-        // Google Ads) jadą w pierwszym bajcie HTML, inline, za ~1,3 kB i zero
-        // żądań: bez zgody nie powstają cookies, a decyzję odwiedzającego
-        // aplikuje `ga4ConsentUpdate` (ConsentScriptInjector).
+        // zgoda domyślna (wszystko `denied`), `js` i wyłącznik GA4
+        // (`ga-disable-G-…`) jadą inline, bez ani jednego żądania. Żadnego
+        // `config`: GA4 konfiguruje się wyłącznie po zgodzie analitycznej,
+        // a Google Ads po marketingowej (decyzja właściciela 2026-11-24;
+        // `ga4Client.ts`, `ConsentScriptInjector`).
         //
         // SAM gtag.js ZSZEDŁ STĄD ZA BEZCZYNNOŚĆ (audyt CWV 2026-09-20, F20 /
         // plan 3.3). Był to jedyny obcy origin w `<head>`, bez `preconnect`,
         // ~90 KB parse+execute - a `src/router.tsx` czeka `setTimeout(0)` przed
         // hydratacją, więc makrozadanie hydratacji stawało ZA nim. Dociąga go
-        // `ConsentScriptInjector` wg polityki z `lib/analytics/gtagLoadPolicy.ts`
-        // (2026-10-02): przy pierwszej interakcji, przy zapisanej decyzji o
-        // zgodzie albo po `load` i okresie bez długich zadań (limit 8 s);
-        // polecenia z tego okna czekają w `window.dataLayer` (natywna kolejka
-        // gtag.js), więc ani zgoda, ani pierwsza odsłona nie giną.
+        // `ConsentScriptInjector` - dla GA4 WYŁĄCZNIE po zgodzie analitycznej,
+        // wg polityki z `lib/analytics/gtagLoadPolicy.ts`: przy pierwszej
+        // interakcji, przy decyzji o zgodzie albo w punkcie ciszy strony;
+        // dla Google Ads od razu po zgodzie marketingowej. Odsłonę sprzed
+        // montażu przechowuje bufor `ga4Client` do rozstrzygnięcia zgody.
         // Hosty Google zostają w CSP (`start.ts`) - skrypt nadal się wczytuje,
         // tylko później.
         ...(googleTag.enabled
@@ -1638,6 +1656,7 @@ function RootComponent() {
       <ThemeProvider>
         <AuthProvider>
           <AuthenticatedLiveSync />
+          <AuthenticatedLegalTerms />
           <DesignTokensStyle />
           <ContentAreaStyle />
           <ThemeOptionsStyle />

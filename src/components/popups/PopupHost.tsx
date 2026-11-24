@@ -20,6 +20,7 @@ import { sinceNavigationStart } from "./sinceNavigationStart";
 import {
   evaluatePopupTargeting,
   isPopupFrequencyOk,
+  markPopupClosedAutomatically,
   markPopupDismissed,
   useActivePopups,
   type BuilderPopup,
@@ -158,18 +159,25 @@ export function PopupHost() {
     };
   }, [candidate]);
 
-  const close = useCallback(() => {
+  // `close` = wybór odwiedzającego (X, tło, Escape) - zapis wyboru zawsze;
+  // zmiana trasy przy otwartym popupie to zakończenie bez jego działania -
+  // limit na urządzeniu tylko za zgodą marketingową (`popups.ts`).
+  const finish = useCallback((byUser: boolean) => {
     setOpen((prev) => {
-      if (prev) markPopupDismissed(prev.id);
+      if (prev) {
+        if (byUser) markPopupDismissed(prev.id);
+        else markPopupClosedAutomatically(prev.id);
+      }
       return null;
     });
     releaseSlotRef.current?.();
     releaseSlotRef.current = null;
   }, []);
+  const close = useCallback(() => finish(true), [finish]);
 
   useEffect(() => {
-    if (releaseSlotRef.current) close();
-  }, [loc.pathname, close]);
+    if (releaseSlotRef.current) finish(false);
+  }, [loc.pathname, finish]);
 
   useEffect(
     () => () => {

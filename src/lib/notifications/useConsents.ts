@@ -10,6 +10,7 @@ import { useGpcHonored, useGpcSignal } from "@/lib/ads/consent";
 import { clampRegistryValueForGpc } from "@/lib/consent/gpc";
 import { listMyConsents, listMyConsentEvents, setMyConsent } from "@/lib/consents.functions";
 import { CONSENT_CATALOG, type ConsentDefinition } from "@/lib/notifications/consentCatalog";
+import { normalizeCookieConsentVersion } from "@/lib/consent/vendorVersions";
 
 export interface ConsentStateRow {
   consent_key: string;
@@ -167,7 +168,14 @@ export function buildConsentViews(
   const byKey = new Map((rows ?? []).map((r) => [r.consent_key, r]));
   return CONSENT_CATALOG.map((def) => {
     const state = byKey.get(def.key) ?? null;
-    const isCurrent = !!state && state.version === def.version;
+    // Zgody cookie: wpis sprzed wersjonowania list dostawców („2.0") liczy się
+    // jako wersja bazowa - aktualny w analityce, nieaktualny w marketingu,
+    // do którego po nim doszedł TikTok.
+    const recorded =
+      state && def.category === "cookies"
+        ? normalizeCookieConsentVersion(state.version)
+        : state?.version;
+    const isCurrent = !!state && recorded === def.version;
     const declared = def.required ? true : state ? state.given : (def.defaultGiven ?? false);
     const effectiveGiven = clampRegistryValueForGpc(def.key, declared, gpcHonored);
     return {

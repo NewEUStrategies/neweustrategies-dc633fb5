@@ -10,10 +10,18 @@ import { LegalPage } from "@/components/legal/LegalPage";
 import { PreviewFrame } from "../atoms/PreviewFrame";
 import { VersionStatusBadge } from "../atoms/VersionStatusBadge";
 import { VersionRow } from "../molecules/VersionRow";
+import { LegalDraftPublicationSettings } from "../molecules/LegalDraftPublicationSettings";
+import { LegalVersionDetails } from "../molecules/LegalVersionDetails";
+import { legalVersionErrorText } from "../lib/legalVersionText";
 import { LEGAL_DOC_LIST, LEGAL_DOCS } from "@/lib/legal/registry";
 import { resolveLegalCopy } from "@/lib/legal/resolve";
 import type { LegalDocContent, LegalDocKey, LegalDocumentVersion } from "@/lib/legal/types";
-import { useLegalVersionActions, useLegalVersions } from "@/lib/legal/versions";
+import {
+  legalVersionErrorCode,
+  useLegalVersionActions,
+  useLegalVersions,
+  validateDraftPublication,
+} from "@/lib/legal/versions";
 import { uiLocale } from "@/lib/i18n/format";
 
 const BASELINE_ID = "__baseline__";
@@ -44,6 +52,13 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
   const content: LegalDocContent = selected?.content ?? doc.baseline;
   const preview = resolveLegalCopy(content[previewLang]);
   const published = versions.find((v) => v.status === "published") ?? null;
+  const scheduled = versions.find((v) => v.status === "scheduled") ?? null;
+
+  // Błąd z bazy z kodem znanym panelowi - konkretny komunikat zamiast ogólnego.
+  const errorText = (error: unknown, fallback: string) => {
+    const code = legalVersionErrorCode(error as { message?: string; code?: string });
+    return code ? legalVersionErrorText(code, lang) : fallback;
+  };
 
   const switchDoc = (key: LegalDocKey) => {
     setDocKey(key);
@@ -94,6 +109,22 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
               "No published version - the public page serves the code baseline.",
             )}
       </p>
+      {scheduled ? (
+        <p className="text-xs text-muted-foreground">
+          {L(
+            `Zaplanowana wersja "${scheduled.label}" wchodzi w życie ${formatDate(scheduled.effective_from ?? scheduled.created_at, lang)}.`,
+            `The scheduled "${scheduled.label}" version takes effect on ${formatDate(scheduled.effective_from ?? scheduled.created_at, lang)}.`,
+          )}
+        </p>
+      ) : null}
+      {docKey === "terms" && !published && !scheduled ? (
+        <p className="text-xs text-muted-foreground">
+          {L(
+            "Akceptacja regulaminu przy rejestracji wymaga opublikowanej wersji - utwórz ją z treści w kodzie i opublikuj.",
+            "Terms acceptance at sign-up needs a published version - create one from the code baseline and publish it.",
+          )}
+        </p>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <div className="space-y-2">
@@ -158,18 +189,50 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
             ) : null}
           </div>
 
+          {selected && selected.status === "draft" ? (
+            <LegalDraftPublicationSettings
+              key={selected.id}
+              version={selected}
+              lang={lang}
+              saving={actions.updateDraft.isPending}
+              onSave={async (value) => {
+                try {
+                  await actions.updateDraft.mutateAsync({ id: selected.id, ...value });
+                  toast.success(L("Zapisano ustawienia publikacji", "Publication settings saved"));
+                } catch (error) {
+                  toast.error(
+                    errorText(error, L("Nie udało się zapisać", "Could not save the settings")),
+                  );
+                }
+              }}
+            />
+          ) : null}
+          {selected && selected.status !== "draft" ? (
+            <LegalVersionDetails version={selected} lang={lang} />
+          ) : null}
+
           {selected ? (
             <div className="flex flex-wrap gap-2">
-              {selected.status !== "published" ? (
+              {selected.status === "draft" || selected.status === "archived" ? (
                 <Button
                   size="sm"
                   disabled={actions.publish.isPending}
                   onClick={async () => {
+                    // Walidacja z panelu na ZAPISANYCH ustawieniach szkicu -
+                    // baza sprawdzi to samo, ale komunikat przyjdzie wcześniej.
+                    const problem =
+                      selected.status === "draft" ? validateDraftPublication(selected) : null;
+                    if (problem) {
+                      toast.error(legalVersionErrorText(problem, lang));
+                      return;
+                    }
                     try {
                       await actions.publish.mutateAsync(selected.id);
                       toast.success(L("Opublikowano wersję", "Version published"));
-                    } catch {
-                      toast.error(L("Publikacja nie powiodła się", "Publishing failed"));
+                    } catch (error) {
+                      toast.error(
+                        errorText(error, L("Publikacja nie powiodła się", "Publishing failed")),
+                      );
                     }
                   }}
                 >
@@ -182,14 +245,22 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
                   variant="outline"
                   disabled={actions.unpublish.isPending}
                   onClick={async () => {
-                    await actions.unpublish.mutateAsync(selected.id);
-                    toast.success(
-                      L("Wersja przeniesiona do archiwum", "Version moved to the archive"),
-                    );
+                    try {
+                      await actions.unpublish.mutateAsync(selected.id);
+                      toast.success(
+                        L("Wersja przeniesiona do archiwum", "Version moved to the archive"),
+                      );
+                    } catch (error) {
+                      toast.error(
+                        errorText(error, L("Operacja nie powiodła się", "Action failed")),
+                      );
+                    }
                   }}
                 >
                   <Archive className="mr-1.5 h-3.5 w-3.5" />
-                  {L("Wycofaj publikację", "Unpublish")}
+                  {selected.status === "scheduled"
+                    ? L("Anuluj zaplanowaną wersję", "Cancel scheduled version")
+                    : L("Wycofaj publikację", "Unpublish")}
                 </Button>
               )}
               <Button
@@ -198,9 +269,13 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
                 className="text-destructive"
                 disabled={actions.remove.isPending}
                 onClick={async () => {
-                  await actions.remove.mutateAsync(selected.id);
-                  setSelectedId(BASELINE_ID);
-                  toast.success(L("Usunięto wersję", "Version deleted"));
+                  try {
+                    await actions.remove.mutateAsync(selected.id);
+                    setSelectedId(BASELINE_ID);
+                    toast.success(L("Usunięto wersję", "Version deleted"));
+                  } catch (error) {
+                    toast.error(errorText(error, L("Nie udało się usunąć", "Could not delete")));
+                  }
                 }}
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" />

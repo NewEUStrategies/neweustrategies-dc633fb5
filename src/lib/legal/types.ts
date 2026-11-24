@@ -24,7 +24,10 @@ export const LEGAL_DOC_KEYS = [
 ] as const;
 export type LegalDocKey = (typeof LEGAL_DOC_KEYS)[number];
 
-export const LEGAL_VERSION_STATUSES = ["draft", "published", "archived"] as const;
+// `scheduled` (migracja 20261124103000): wersja ogłoszona z terminem wejścia
+// w życie - obowiązuje dopiero od `effective_from`, do tego czasu strona
+// publiczna pokazuje wersję `published`.
+export const LEGAL_VERSION_STATUSES = ["draft", "scheduled", "published", "archived"] as const;
 export type LegalVersionStatus = (typeof LEGAL_VERSION_STATUSES)[number];
 
 export interface LegalSectionData {
@@ -61,6 +64,12 @@ export interface LegalDocumentVersion {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  /** Zmiana istotna: powiadomienia i co najmniej 14 dni wyprzedzenia. */
+  material_change: boolean;
+  /** Podsumowanie zmian PL/EN - wymagane przy zmianie istotnej. */
+  change_summary: { pl?: string; en?: string } | null;
+  /** Skrót treści liczony przy publikacji - dowód przyjętego tekstu. */
+  content_sha256: string | null;
 }
 
 const sectionSchema = z.object({

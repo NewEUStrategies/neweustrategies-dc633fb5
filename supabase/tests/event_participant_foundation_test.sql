@@ -73,8 +73,14 @@ INSERT INTO public.event_sessions (id, tenant_id, event_id, title_pl, title_en, 
    'f5100000-0000-0000-0000-000000000001', 'Sesja PF', 'PF session',
    '2030-06-10 09:00+00', '2030-06-10 10:00+00', 'published');
 
+-- DAWNE wiersze sprzed 20261124093545_event_refund_policy_limits (tryb 'none'
+-- albo termin ponad 168 h): wyzwalacz polityki zwrotow odbilby je, a regula
+-- oceny zwrotu dla takich wierszy nadal obowiazuje - stan sprzed migracji
+-- symulujemy z wylaczonymi wyzwalaczami.
+SET LOCAL session_replication_role = replica;
 INSERT INTO public.event_participant_settings (tenant_id, event_id, refund_mode) VALUES
   ('f5a00000-0000-0000-0000-0000000000aa', 'f5100000-0000-0000-0000-000000000001', 'none');
+SET LOCAL session_replication_role = origin;
 
 INSERT INTO public.event_session_saves (tenant_id, event_id, session_id, user_id) VALUES
   ('f5a00000-0000-0000-0000-0000000000aa', 'f5100000-0000-0000-0000-000000000001',

@@ -81,9 +81,15 @@ SELECT ('b4200000-0000-0000-0000-0000000000' || s)::uuid, 'b40a0000-0000-0000-00
 -- Zasady zwrotu PRZED zaplata (migawka czyta je przy wstawieniu):
 -- e2 - zwroty do 720 h przed startem (startuje za 10 dni: termin minal),
 -- e3 - bez samodzielnych zwrotow.
+-- DAWNE wiersze sprzed 20261124093545_event_refund_policy_limits (tryb 'none'
+-- albo termin ponad 168 h): wyzwalacz polityki zwrotow odbilby je, a regula
+-- oceny zwrotu dla takich wierszy nadal obowiazuje - stan sprzed migracji
+-- symulujemy z wylaczonymi wyzwalaczami.
+SET LOCAL session_replication_role = replica;
 INSERT INTO public.event_participant_settings (tenant_id, event_id, refund_mode, refund_deadline_hours) VALUES
   ('b40a0000-0000-0000-0000-0000000000aa', 'b4100000-0000-0000-0000-000000000002', 'policy', 720),
   ('b40a0000-0000-0000-0000-0000000000aa', 'b4100000-0000-0000-0000-000000000003', 'none', 168);
+SET LOCAL session_replication_role = origin;
 
 INSERT INTO public.event_people (id, tenant_id, user_id, email, first_name, last_name) VALUES
   ('b4300000-0000-0000-0000-0000000000c1', 'b40a0000-0000-0000-0000-0000000000aa',
@@ -171,8 +177,11 @@ INSERT INTO public.event_registrations
 
 -- Organizator zmienia zasade e10 na „bez zwrotow" PO zaplacie (migawka trzyma
 -- „do terminu").
+-- Dawny tryb 'none' (sprzed 20261124093545) - jak wyzej, bez wyzwalaczy.
+SET LOCAL session_replication_role = replica;
 INSERT INTO public.event_participant_settings (tenant_id, event_id, refund_mode, refund_deadline_hours) VALUES
   ('b40a0000-0000-0000-0000-0000000000aa', 'b4100000-0000-0000-0000-00000000000a', 'none', 168);
+SET LOCAL session_replication_role = origin;
 
 -- Zlecenie zwrotu (jeden wiersz) - zamowieniem albo, recznie, zgloszeniem.
 -- SECURITY DEFINER: czytany takze pod SET ROLE authenticated (identyfikator

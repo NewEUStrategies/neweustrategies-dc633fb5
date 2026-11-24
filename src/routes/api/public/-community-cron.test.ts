@@ -238,6 +238,13 @@ vi.mock("@/lib/careers/consentNotices.server", () => ({
   },
 }));
 
+// Zapis akceptacji regulaminu: własny dowód w termsJob.server.test.ts
+// i scripts/legal-harness; tu wyłącznie miejsce w kolejności kanałów.
+vi.mock("@/lib/legal/termsJob.server", () => ({
+  runLegalTermsJob: (admin: unknown) =>
+    jobs.run("legalTerms", [admin], { promoted: 0, accountsDeleted: 0 }),
+}));
+
 vi.mock("@/lib/community/reputationBadges.server", () => ({
   reconcileReputationBadges: (limit: number) =>
     jobs.run("reputationBadges", [limit], { granted: 1, revoked: 0 }),
@@ -953,6 +960,7 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
     ["event-follow-up", "eventFollowUp", "eventFollowUp"],
     ["event-wallet-passes", "walletPassRevocations", "walletPassRevocations"],
     ["career-cv-retention", "careerCvRetention", "careerCvRetention"],
+    ["legal-terms", "legalTerms", "legalTerms"],
   ])("`?job=%s` uruchamia dokładnie jeden kanał", async (job, step, key) => {
     const res = await tick({ query: `?job=${job}` });
 
@@ -1119,6 +1127,7 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "legalTerms",
       "reputationBadges",
     ]);
     expect(res.status).toBe(200);
@@ -1138,6 +1147,7 @@ describe("wybór kanałów: `?job=`, ciało żądania i pierwszeństwo query", (
         "eventPlanSeatRelease",
         "walletPassRevocations",
         "careerCvRetention",
+        "legalTerms",
         "reputationBadges",
       ]),
     );
@@ -1312,8 +1322,9 @@ describe("uzbrojenie ścieżki podstawowej (`arm_job_runner`)", () => {
     // 11 -> 13: zawiadomienia o odwołanych biletach i zwrot porzuconych
     // biletów z puli planu (job `event-ticket-codes`).
     // 13 -> 14: dezaktywacja przepustek Google Wallet (OPS-14, job
-    // `event-wallet-passes`).
-    expect(jobs.steps()).toHaveLength(14);
+    // `event-wallet-passes`). 14 -> 15: zapis akceptacji regulaminu (job
+    // `legal-terms`).
+    expect(jobs.steps()).toHaveLength(15);
   });
 });
 
@@ -1342,6 +1353,7 @@ describe("izolacja kanałów: awaria jednego nie zabiera pozostałych", () => {
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "legalTerms",
       "reputationBadges",
     ]);
     // 2. Błąd jest przypisany DO TEGO kanału, a nie rozmazany po całości.
@@ -1452,6 +1464,7 @@ describe("budżet czasu (COMMUNITY_CRON_DEADLINE_MS = 25 s)", () => {
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "legalTerms",
       "reputationBadges",
     ]) {
       expect(channel(payload, key)).toEqual({ error: "skipped_time_budget" });
@@ -1494,6 +1507,7 @@ describe("budżet czasu (COMMUNITY_CRON_DEADLINE_MS = 25 s)", () => {
       "eventPlanSeatRelease",
       "walletPassRevocations",
       "careerCvRetention",
+      "legalTerms",
       "reputationBadges",
     ]);
     expect(res.status).toBe(200);

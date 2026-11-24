@@ -22,7 +22,9 @@
 import type { Json } from "@/integrations/supabase/types";
 import {
   PARTICIPANT_SETTINGS_LIMITS as L,
+  REFUND_POLICY_DEADLINE_HOURS,
   REMINDER_LEAD_PRESETS_MINUTES,
+  SELECTABLE_REFUND_MODES,
   SESSION_REMINDER_LEAD_PRESETS,
   type CertificateEligibility,
   type LeadPreset,
@@ -73,6 +75,7 @@ export const PARTICIPANT_SETTINGS_ERROR_KEYS = [
   "adminEventParticipant.errors.sessionLead",
   "adminEventParticipant.errors.transferDeadline",
   "adminEventParticipant.errors.refundDeadline",
+  "adminEventParticipant.errors.refundModeNone",
   "adminEventParticipant.errors.offerHours",
   "adminEventParticipant.errors.certificateMinSessions",
   "adminEventParticipant.errors.certificateHours",
@@ -331,8 +334,15 @@ export function validateParticipantSettings(
     if (!inRange(parseInteger(d.transferDeadlineHours), 0, L.transferDeadlineMax)) {
       add("transferDeadlineHours", "adminEventParticipant.errors.transferDeadline");
     }
-    if (!inRange(parseInteger(d.refundDeadlineHours), 0, L.refundDeadlineMax)) {
+    // Granica z polityki zwrotów (168 h), nie z CHECK-u tabeli (2160 h):
+    // dłuższy termin dałby kupującym gorsze warunki niż obiecuje polityka.
+    if (!inRange(parseInteger(d.refundDeadlineHours), 0, REFUND_POLICY_DEADLINE_HOURS)) {
       add("refundDeadlineHours", "adminEventParticipant.errors.refundDeadline");
+    }
+    // Wiersz zapisany przed 2026-11-24 może nieść `none` - panel go nie
+    // przyjmie, dopóki organizator nie wybierze zwrotu do terminu.
+    if (!SELECTABLE_REFUND_MODES.includes(d.refundMode)) {
+      add("refundMode", "adminEventParticipant.errors.refundModeNone");
     }
     if (!inRange(parseInteger(d.waitlistOfferHours), L.offerHoursMin, L.offerHoursMax)) {
       add("waitlistOfferHours", "adminEventParticipant.errors.offerHours");

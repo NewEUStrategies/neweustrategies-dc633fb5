@@ -121,7 +121,9 @@ describe("validateParticipantSettings - zasady rejestracji", () => {
   it.each([
     ["transferDeadlineHours", "-1", "adminEventParticipant.errors.transferDeadline"],
     ["transferDeadlineHours", "721", "adminEventParticipant.errors.transferDeadline"],
-    ["refundDeadlineHours", "2161", "adminEventParticipant.errors.refundDeadline"],
+    // Granica z polityki zwrotów (168 h), węższa niż CHECK tabeli (2160 h).
+    ["refundDeadlineHours", "169", "adminEventParticipant.errors.refundDeadline"],
+    ["refundDeadlineHours", "2160", "adminEventParticipant.errors.refundDeadline"],
     ["refundDeadlineHours", "", "adminEventParticipant.errors.refundDeadline"],
     ["waitlistOfferHours", "1", "adminEventParticipant.errors.offerHours"],
     ["waitlistOfferHours", "169", "adminEventParticipant.errors.offerHours"],
@@ -133,7 +135,7 @@ describe("validateParticipantSettings - zasady rejestracji", () => {
     expect(
       keysOf("policies", {
         transferDeadlineHours: "0",
-        refundDeadlineHours: "2160",
+        refundDeadlineHours: "168",
         waitlistOfferHours: "2",
       }),
     ).toEqual([]);
@@ -144,6 +146,15 @@ describe("validateParticipantSettings - zasady rejestracji", () => {
         waitlistOfferHours: "168",
       }),
     ).toEqual([]);
+  });
+
+  it("tryb `none` (dawny, sprzed polityki zwrotów) blokuje zapis zasad", () => {
+    expect(keysOf("policies", { refundMode: "none" })).toEqual([
+      "adminEventParticipant.errors.refundModeNone",
+    ]);
+    expect(keysOf("policies", { refundMode: "policy" })).toEqual([]);
+    // Inne ekrany nie wysyłają trybu zwrotu, więc dawny `none` ich nie blokuje.
+    expect(keysOf("communications", { refundMode: "none" })).toEqual([]);
   });
 
   it("zwraca wszystkie błędy naraz", () => {

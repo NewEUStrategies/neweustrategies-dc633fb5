@@ -1,6 +1,8 @@
 // Analityka badge „Preferowane źródło w Google” - podwójny beacon:
 // analytics_events przez /api/public/track (raporty w /admin/analytics) oraz
-// GA4 gtag, jeśli skrypt został wczytany po zgodzie marketingowej.
+// GA4 przez `ga4AnalyticsEvent` - wyłącznie po zgodzie analitycznej i
+// wyłącznie do strumienia GA4 (`send_to`), nigdy do Google Ads. Do 2026-11-24
+// moduł wołał `window.gtag` sam, bez bramki zgody i bez `send_to`.
 //
 // NIEZALEŻNOŚĆ OBU NADAŃ JEST TU FUNKCJONALNOŚCIĄ, NIE OZDOBĄ. Każdy beacon
 // idzie we WŁASNEJ granicy błędu (`fireBeacon`), bo cała wartość modułu leży
@@ -11,6 +13,7 @@
 // aplikacji (`window.onerror`, a w panelach - granica błędu).
 import { fireBeacon } from "@/lib/analytics/fireBeacon";
 import { track } from "@/lib/analytics/track";
+import { ga4AnalyticsEvent } from "@/lib/analytics/ga4Client";
 import type {
   GoogleSourceBadgeDevice,
   GoogleSourceBadgeVariant,
@@ -18,14 +21,6 @@ import type {
 
 /** Stabilna nazwa zdarzenia - dashboardy grupują po niej bez migracji. */
 export const GOOGLE_SOURCE_BADGE_EVENT = "google_preferred_source_click";
-
-type GtagFn = (command: "event", name: string, params?: Record<string, unknown>) => void;
-
-function gtag(): GtagFn | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { gtag?: GtagFn };
-  return typeof w.gtag === "function" ? w.gtag : null;
-}
 
 export interface GoogleSourceBadgeClickPayload {
   href: string;
@@ -57,7 +52,7 @@ export function trackGoogleSourceBadgeClick(payload: GoogleSourceBadgeClickPaylo
     });
   });
   fireBeacon(() => {
-    gtag()?.("event", GOOGLE_SOURCE_BADGE_EVENT, {
+    ga4AnalyticsEvent(GOOGLE_SOURCE_BADGE_EVENT, {
       link_url: payload.href,
       device: payload.device,
       variant: payload.variant,

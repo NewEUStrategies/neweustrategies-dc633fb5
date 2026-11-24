@@ -12,6 +12,7 @@
 //   3. MATERIAŁ PRAWIE SKOŃCZONY NIE JEST ZAPISYWANY. Inaczej ponowne
 //      odtworzenie startowałoby 3 sekundy przed końcem.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { grantStoredConsent, storedKeysExceptConsent } from "@/test/consentStorage";
 import {
   POSITION_END_MARGIN,
   POSITION_MIN_SECONDS,
@@ -29,6 +30,7 @@ const OTHER_POST = "22222222-2222-2222-2222-222222222222";
 
 beforeEach(() => {
   window.localStorage.clear();
+  grantStoredConsent({ functional: true });
 });
 
 afterEach(() => {
@@ -68,7 +70,7 @@ describe("readStoredPosition / writeStoredPosition", () => {
 
   it("BRAK wpisu daje 0", () => {
     expect(readStoredPosition(positionKey(POST, "pl"))).toBe(0);
-    expect(window.localStorage.length).toBe(0);
+    expect(storedKeysExceptConsent()).toEqual([]);
   });
 
   it("WPIS NIELICZBOWY daje 0, nie NaN (element audio rzuca na NaN)", () => {
@@ -142,7 +144,7 @@ describe("clearStoredPosition", () => {
 
   it("na nieistniejącym kluczu nie rzuca", () => {
     expect(() => clearStoredPosition(positionKey(POST, "pl"))).not.toThrow();
-    expect(window.localStorage.length).toBe(0);
+    expect(storedKeysExceptConsent()).toEqual([]);
   });
 
   it("ZABLOKOWANY MAGAZYN nie rzuca", () => {
@@ -155,7 +157,7 @@ describe("clearStoredPosition", () => {
     withStorage(hostile, () => {
       expect(() => clearStoredPosition(positionKey(POST, "pl"))).not.toThrow();
     });
-    expect(window.localStorage.length).toBe(0);
+    expect(storedKeysExceptConsent()).toEqual([]);
   });
 });
 
@@ -208,5 +210,20 @@ describe("throttle zapisu", () => {
   it("odstęp zapisu jest dodatni i mieści się w sekundach, nie w minutach", () => {
     expect(POSITION_SAVE_INTERVAL).toBe(5000);
     expect(POSITION_SAVE_INTERVAL).toBeLessThanOrEqual(10_000);
+  });
+});
+
+describe("zgoda funkcjonalna (decyzja właściciela 2026-11-24)", () => {
+  // Pozycja zapisuje się sama co kilka sekund słuchania - bez zgody
+  // funkcjonalnej nie zapisujemy jej i nie przywracamy.
+  it("bez zgody pozycja NIE trafia do magazynu i nie wraca przy odczycie", () => {
+    const key = positionKey(POST, "pl");
+    writeStoredPosition(key, 120);
+    expect(readStoredPosition(key)).toBe(120);
+
+    grantStoredConsent({ functional: false });
+    expect(readStoredPosition(key)).toBe(0);
+    writeStoredPosition(positionKey(POST, "en"), 90);
+    expect(window.localStorage.getItem(positionKey(POST, "en"))).toBeNull();
   });
 });

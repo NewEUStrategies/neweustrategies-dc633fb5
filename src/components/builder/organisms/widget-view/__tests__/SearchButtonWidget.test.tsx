@@ -2,6 +2,7 @@
 // nawigacja klawiaturą (combobox/aria-activedescendant), ostatnie
 // wyszukiwania, stan pusty, stopka składni + link trybów zaawansowanych.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { grantStoredConsent } from "@/test/consentStorage";
 import { render, screen, fireEvent, cleanup, waitFor, act } from "@testing-library/react";
 import { SearchButtonWidget } from "../SearchButtonWidget";
 
@@ -173,6 +174,7 @@ describe("SearchButtonWidget", () => {
   beforeEach(() => {
     cleanup();
     localStorage.clear();
+    grantStoredConsent({ functional: true });
     rpc.rows = [];
     rpc.calls = [];
     rpc.avatars = [];

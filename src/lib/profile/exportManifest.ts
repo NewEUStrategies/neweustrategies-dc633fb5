@@ -67,6 +67,8 @@ export const EXPORT_PROFILE_VIEWERS_LIMIT = 200;
 export const EXPORT_SECTION_LIMITS: Readonly<Record<string, number>> = Object.freeze({
   // Zapytania PostgREST z jawnym `.limit(...)`.
   consent_events: EXPORT_ROW_LIMIT,
+  legal_acceptances: EXPORT_ROW_LIMIT,
+  legal_notices: EXPORT_ROW_LIMIT,
   reading_history: EXPORT_ROW_LIMIT,
   comments: EXPORT_ROW_LIMIT,
   chat_conversations: EXPORT_ROW_LIMIT,
@@ -104,7 +106,18 @@ export const EXPORT_SECTION_LIMITS: Readonly<Record<string, number>> = Object.fr
  */
 export const EXPORT_SECTION_GROUPS = {
   /** Tożsamość i podstawa przetwarzania. */
-  identity: ["profile", "author_profile", "roles", "badges", "consents", "consent_events"],
+  identity: [
+    "profile",
+    "author_profile",
+    "roles",
+    "badges",
+    "consents",
+    "consent_events",
+    // Akceptacje dokumentów prawnych i powiadomienia o ich zmianach
+    // (20261124103000): podstawa umowna przetwarzania, art. 384 i 384¹ KC.
+    "legal_acceptances",
+    "legal_notices",
+  ],
   /** Rozszerzenia profilu (CV, dorobek, obecność medialna). */
   profile_extensions: [
     "profile_experiences",
