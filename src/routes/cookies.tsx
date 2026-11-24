@@ -21,7 +21,13 @@ import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { staticFallbackCacheControl } from "@/lib/http/cachePolicy";
 import { requestConsentPreferences, useConsent, type ConsentCategory } from "@/lib/ads/consent";
 import { DATA_ELEMENT_REGISTRY } from "@/lib/cookieBanner/registry";
-import { PRIVACY_UPDATED } from "@/lib/legal/entity";
+import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY_FULL, PRIVACY_UPDATED } from "@/lib/legal/entity";
+import {
+  LEGAL_ENTITY_ADDRESS,
+  LEGAL_ENTITY_KRS,
+  LEGAL_ENTITY_NIP,
+  SUPERVISORY_AUTHORITY,
+} from "@/lib/legal/registration";
 
 interface CategoryCopy {
   key: ConsentCategory;
@@ -45,21 +51,25 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     required: true,
     name: { pl: "Niezbędne", en: "Necessary" },
     desc: {
-      pl: "Zapewniają podstawowe działanie platformy - sesja użytkownika, bezpieczeństwo (CSRF), zapamiętanie zgód. Nie można ich wyłączyć na podstawie art. 5 ust. 3 dyrektywy ePrivacy.",
-      en: "Provide the basic functionality of the platform - user session, security (CSRF), consent memory. Cannot be disabled under Article 5(3) of the ePrivacy Directive.",
+      pl: "Zapewniają podstawowe działanie platformy: sesję zalogowania, zapis Twoich decyzji o zgodach i sygnału Global Privacy Control, język interfejsu, limit darmowych artykułów dla gości oraz bezpieczeństwo płatności. Są ściśle niezbędne do świadczenia usługi, o którą prosisz, dlatego nie wymagają zgody (art. 399 ustawy Prawo komunikacji elektronicznej, art. 5 ust. 3 dyrektywy ePrivacy) i nie ma ich w przełącznikach banera. Możesz je usunąć w ustawieniach przeglądarki, ale wtedy logowanie i zapis Twoich wyborów przestaną działać.",
+      en: "Provide the basic functionality of the platform: your sign-in session, the record of your consent decisions and of the Global Privacy Control signal, the interface language, the free-article limit for guests and payment security. They are strictly necessary for the service you request, so they need no consent (Article 399 of the Polish Electronic Communications Law, Article 5(3) of the ePrivacy Directive) and have no switch in the banner. You can delete them in your browser settings, but sign-in and the record of your choices will then stop working.",
     },
     examples: {
       pl: [
         "consent:v2 + nes_cookie_consent (zapis zgód)",
+        "nes_gpc (sygnał GPC)",
         "sb-*-auth-token (sesja)",
-        "nes_lang",
-        "cf_clearance",
+        "nes_lang (język)",
+        "nes_mvid (limit darmowych artykułów dla gości, 365 dni)",
+        "__stripe_mid, __stripe_sid (Stripe, zapobieganie oszustwom - dopiero gdy rozpoczynasz zakup)",
       ],
       en: [
         "consent:v2 + nes_cookie_consent (consent record)",
+        "nes_gpc (GPC signal)",
         "sb-*-auth-token (session)",
-        "nes_lang",
-        "cf_clearance",
+        "nes_lang (language)",
+        "nes_mvid (free-article limit for guests, 365 days)",
+        "__stripe_mid, __stripe_sid (Stripe, fraud prevention - only once you start a purchase)",
       ],
     },
   },
@@ -71,12 +81,20 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     toneBorder: "border-cat-transport/30",
     name: { pl: "Funkcjonalne", en: "Functional" },
     desc: {
-      pl: "Zapamiętują Twoje preferencje: język, motyw kolorystyczny, układ. Dane trzymamy lokalnie w przeglądarce, bez transmisji do podmiotów trzecich.",
-      en: "Remember your preferences: language, colour theme, layout. Data stays locally in your browser without transmission to third parties.",
+      pl: "Zapamiętują ustawienia, które sam wybierasz: motyw kolorystyczny, układ list, rozmiar tekstu, tryb czytania i zapisane artykuły. Zapisujemy je wyłącznie w Twojej przeglądarce, w odpowiedzi na Twoje działanie, i nie przesyłamy ich podmiotom trzecim. Wyłączenie tej kategorii w banerze nie kasuje ustawień, które już zapisałeś - usuniesz je w ustawieniach przeglądarki.",
+      en: "Remember settings you choose yourself: colour theme, list layout, text size, reading mode and saved articles. We store them only in your browser, in response to your own action, and never send them to third parties. Switching this category off in the banner does not erase settings you have already saved - you can delete them in your browser settings.",
     },
     examples: {
-      pl: ["theme", "lang", "reading-history (localStorage)"],
-      en: ["theme", "lang", "reading-history (localStorage)"],
+      pl: [
+        "theme (motyw)",
+        "layout:* (układ list)",
+        "reading:prefs (rozmiar tekstu, tryb czytania, zapisane artykuły)",
+      ],
+      en: [
+        "theme (colour theme)",
+        "layout:* (list layout)",
+        "reading:prefs (text size, reading mode, saved articles)",
+      ],
     },
   },
   {
@@ -87,19 +105,21 @@ const CATEGORIES: ReadonlyArray<CategoryCopy> = [
     toneBorder: "border-cat-finance/30",
     name: { pl: "Analityczne", en: "Analytics" },
     desc: {
-      pl: "Pokazują, jak korzystasz z serwisu: odwiedzane strony, źródła wejść, czas wizyty, kliknięcia, mapy przewijania i nagrania sesji (wpisywane treści są maskowane). Uruchamiamy je dopiero po Twojej zgodzie. Bez niej działa wyłącznie pomiar bez plików cookie opisany niżej.",
-      en: "Show how you use the site: pages visited, traffic sources, visit duration, clicks, scroll maps and session recordings (typed input is masked). They start only after your consent. Without it only the cookieless measurement described below runs.",
+      pl: "Pokazują, jak korzystasz z serwisu: odwiedzane strony, źródła wejść, czas wizyty, kliknięcia, mapy przewijania i nagrania sesji (wpisywane treści są maskowane). Pliki cookie i identyfikatory tej kategorii zapisujemy dopiero po Twojej zgodzie. Bez niej działa wyłącznie pomiar bez plików cookie opisany niżej: pomiar dostawcy hostingu i Google Analytics w trybie odmowy.",
+      en: "Show how you use the site: pages visited, traffic sources, visit duration, clicks, scroll maps and session recordings (typed input is masked). Cookies and identifiers in this category are stored only after your consent. Without it only the cookieless measurement described below runs: the hosting provider's measurement and Google Analytics in denied mode.",
     },
     examples: {
       pl: [
         "Google Analytics 4 (_ga, _ga_*)",
         "Microsoft Clarity (_clck, _clsk)",
+        "nes.analytics.session, nes.analytics.anon (własna statystyka: sesja 30 min i identyfikator przeglądarki)",
         "post_views (własna baza, w tym czas aktywnego czytania wpisu)",
         "nes.event-funnel.sent (sessionStorage, lejek wydarzenia)",
       ],
       en: [
         "Google Analytics 4 (_ga, _ga_*)",
         "Microsoft Clarity (_clck, _clsk)",
+        "nes.analytics.session, nes.analytics.anon (own statistics: 30-minute session and browser identifier)",
         "post_views (own database, including active reading time on the article)",
         "nes.event-funnel.sent (sessionStorage, event funnel)",
       ],
@@ -141,7 +161,7 @@ const COPY = {
     description:
       "Wyjaśniamy, jakich plików cookie i podobnych technologii używamy, jakie masz prawa i jak w każdej chwili zmienić swoje decyzje.",
     intro:
-      "Traktujemy Twoją prywatność serio. Zgodnie z RODO i dyrektywą ePrivacy pliki cookie inne niż niezbędne uruchamiamy dopiero po Twojej wyraźnej zgodzie. Poniższa tabela pokazuje wszystkie kategorie i konkretne przykłady.",
+      "Pliki cookie i podobne technologie (pamięć przeglądarki, piksele, skrypty pomiarowe) inne niż ściśle niezbędne do świadczenia usługi, o którą prosisz, uruchamiamy dopiero po Twojej zgodzie. Wymaga tego art. 399 ustawy Prawo komunikacji elektronicznej, wdrażający art. 5 ust. 3 dyrektywy ePrivacy, a dane z tych narzędzi przetwarzamy na podstawie zgody (art. 6 ust. 1 lit. a RODO). Jedyny wyjątek - Google Analytics w trybie odmowy, bez plików cookie - opisujemy w części „Pomiar bez plików cookie”. Niżej pokazujemy wszystkie kategorie, konkretne przykłady i pełną listę.",
     statusHeading: "Twoje aktualne wybory",
     statusUndecided: "Nie zapisano jeszcze wyboru - decyzja pojawi się po interakcji z bannerem.",
     manage: "Zarządzaj preferencjami",
@@ -158,9 +178,7 @@ const COPY = {
       "Prawo do przenoszenia danych i wniesienia sprzeciwu.",
       "Prawo do wniesienia skargi do Prezesa UODO.",
     ],
-    contactHeading: "Kontakt",
-    contactBody:
-      "W sprawach związanych z prywatnością napisz do nas na adres kontaktowy podany w polityce prywatności.",
+    contactHeading: "Administrator i kontakt",
     updated: `Ostatnia aktualizacja: ${PRIVACY_UPDATED}`,
     cookielessHeading: "Pomiar bez plików cookie",
     cookieless: [
@@ -168,13 +186,15 @@ const COPY = {
       "Rejestruje odwiedzane strony, źródło wejścia, kraj, przeglądarkę, system i typ urządzenia, czas na stronie, szybkość ładowania, błędy, a także kliknięcia i zdarzenia serwisu.",
       "Kliknięcia i zdarzenia serwisu wysyła dopiero po zgodzie na pliki analityczne. Odsłony, czas na stronie, szybkość i błędy liczy u każdego odwiedzającego, bez plików cookie i bez identyfikacji. Gdy Twoja przeglądarka wysyła sygnał Global Privacy Control, kliknięcia i zdarzenia nie są wysyłane nawet po akceptacji.",
       "Dane szczegółowe są przechowywane 90 dni, a dzienne podsumowania - rok. Lovable zbiera te dane w naszym imieniu. Jak je przetwarza, opisuje polityka prywatności Lovable: https://lovable.dev/privacy.",
+      "Google Analytics 4 (Google Ireland Ltd.) działa w trybie odmowy (Consent Mode v2) także bez Twojej zgody: skrypt Google wczytujemy każdemu odwiedzającemu po pierwszej interakcji ze stroną albo najpóźniej kilkanaście sekund po jej załadowaniu, również przy sygnale Global Privacy Control. W tym trybie nie zapisuje plików cookie ani identyfikatorów na Twoim urządzeniu, ale wysyła do Google komunikaty bez plików cookie: nazwę zdarzenia (np. odsłona strony), adres strony, z którego usuwamy dane osobowe, oraz dane techniczne połączenia, w tym adres IP i typ przeglądarki. Google wykorzystuje je do modelowania statystyk. Pełny pomiar z plikami cookie zaczyna się dopiero po zgodzie analitycznej.",
     ],
     choiceHeading: "Jak działa Twój wybór",
     choice: [
-      "Przed decyzją wszystkie kategorie poza niezbędnymi są wyłączone, a znaczniki Google działają w trybie odmowy (Consent Mode). Zamknięcie lub zignorowanie banera niczego nie włącza.",
+      "Przed decyzją wszystkie kategorie poza niezbędnymi są wyłączone, a zamknięcie lub zignorowanie banera niczego nie włącza. Wyjątek - Google Analytics w trybie odmowy, bez plików cookie - opisujemy w części „Pomiar bez plików cookie”. Google Ads uruchamiamy wyłącznie po zgodzie marketingowej.",
       "Zgody analityczna i marketingowa są niezależne - jedna nie zastępuje drugiej. Wybór zapisujemy w przeglądarce do 12 miesięcy; zmienisz go w każdej chwili.",
-      "Wycofanie zgody zatrzymuje wysyłkę danych od razu, także w innych otwartych kartach. Pliki cookie zapisane wcześniej przez dostawców możesz usunąć w ustawieniach przeglądarki.",
-      "Sygnał Global Privacy Control traktujemy jak odmowę zgody na pliki analityczne i marketingowe.",
+      "Wycofanie zgody od razu zatrzymuje zapis plików cookie i wysyłkę identyfikatorów, także w innych otwartych kartach; znaczniki Google wracają wtedy do trybu odmowy. Pliki cookie zapisane wcześniej przez dostawców możesz usunąć w ustawieniach przeglądarki.",
+      "Sygnał Global Privacy Control traktujemy jak odmowę zgody na pliki analityczne i marketingowe - także wtedy, gdy wcześniej je zaakceptowałeś. Mimo sygnału możesz wyrazić zgodę wyłącznie świadomie, w panelu preferencji z widoczną informacją o GPC.",
+      "Jeśli jesteś zalogowany, każdą decyzję zapisujemy też na koncie - z datą, wersją treści, źródłem decyzji (baner, ustawienia konta, sygnał GPC), adresem IP i identyfikatorem przeglądarki - aby móc wykazać, że zgodę wyraziłeś albo wycofałeś (art. 7 ust. 1 w zw. z art. 6 ust. 1 lit. c RODO). Zapis przechowujemy przez czas obowiązywania zgody i okres przedawnienia roszczeń po jej wycofaniu. Decyzje zmienisz też w ustawieniach prywatności konta (/profile/privacy).",
     ],
     tableHeading: "Szczegółowa lista plików cookie i podmiotów",
     tableName: "Nazwa",
@@ -190,7 +210,7 @@ const COPY = {
     description:
       "We explain which cookies and similar technologies we use, what your rights are and how to change your decisions at any time.",
     intro:
-      "We take your privacy seriously. Under GDPR and the ePrivacy Directive we activate cookies other than necessary only after your explicit consent. The table below lists every category and concrete examples.",
+      "We activate cookies and similar technologies (browser storage, pixels, measurement scripts) other than those strictly necessary for the service you request only after your consent. This is required by Article 399 of the Polish Electronic Communications Law, which implements Article 5(3) of the ePrivacy Directive, and we process data from these tools on the basis of consent (Article 6(1)(a) GDPR). The only exception - Google Analytics in denied mode, without cookies - is described under “Cookieless measurement”. Below you will find every category, concrete examples and the full list.",
     statusHeading: "Your current choices",
     statusUndecided: "No choice saved yet - it will appear after you interact with the banner.",
     manage: "Manage preferences",
@@ -207,9 +227,7 @@ const COPY = {
       "Right to data portability and to object.",
       "Right to lodge a complaint with the supervisory authority.",
     ],
-    contactHeading: "Contact",
-    contactBody:
-      "For privacy matters, write to us at the contact address given in the privacy policy.",
+    contactHeading: "Controller and contact",
     updated: `Last updated: ${PRIVACY_UPDATED}`,
     cookielessHeading: "Cookieless measurement",
     cookieless: [
@@ -217,13 +235,15 @@ const COPY = {
       "It records the pages visited, where visitors came from, their country, browser, operating system and device type, time on page, page load speed, errors, as well as clicks and site events.",
       "Clicks and site events are sent only after you accept analytics cookies. Page views, time on page, page speed and errors are counted for every visitor, without cookies and without identifying anyone. When your browser sends the Global Privacy Control signal, clicks and events are never sent, even after you accept.",
       "Detailed data is kept for 90 days and daily summaries for a year. Lovable collects this data for us. Lovable's privacy policy explains how it handles it: https://lovable.dev/privacy.",
+      "Google Analytics 4 (Google Ireland Ltd.) also runs in denied mode (Consent Mode v2) without your consent: we load the Google script for every visitor after the first interaction with the page or at the latest a dozen or so seconds after it loads, including when the Global Privacy Control signal is on. In this mode it stores no cookies or identifiers on your device, but it sends cookieless messages to Google: the event name (e.g. a page view), the page address with personal data removed, and technical connection data, including the IP address and browser type. Google uses them to model statistics. Full measurement with cookies starts only after analytics consent.",
     ],
     choiceHeading: "How your choice works",
     choice: [
-      "Before you decide, every category except necessary is off and Google tags run in denied mode (Consent Mode). Closing or ignoring the banner grants nothing.",
+      "Before you decide, every category except necessary is off, and closing or ignoring the banner grants nothing. The exception - Google Analytics in denied mode, without cookies - is described under “Cookieless measurement”. Google Ads starts only after marketing consent.",
       "Analytics and marketing consents are independent - one never stands in for the other. Your choice is saved in your browser for up to 12 months; you can change it at any time.",
-      "Withdrawing consent stops data from being sent immediately, also in your other open tabs. Cookies already set by providers can be deleted in your browser settings.",
-      "We treat the Global Privacy Control signal as a refusal of analytics and marketing cookies.",
+      "Withdrawing consent immediately stops cookies from being set and identifiers from being sent, also in your other open tabs; Google tags then return to denied mode. Cookies already set by providers can be deleted in your browser settings.",
+      "We treat the Global Privacy Control signal as a refusal of analytics and marketing cookies - also when you accepted them earlier. While the signal is on, you can still consent, but only deliberately, in the preference panel that shows the GPC notice.",
+      "If you are signed in, we also record each decision on your account - with the date, the version of the notice, the source of the decision (banner, account settings, GPC signal), your IP address and browser identifier - so that we can show that you gave or withdrew consent (Article 7(1) in conjunction with Article 6(1)(c) GDPR). We keep this record while the consent is in force and for the limitation period for claims after it is withdrawn. You can also change your decisions in your account privacy settings (/profile/privacy).",
     ],
     tableHeading: "Detailed list of cookies and entities",
     tableName: "Name",
@@ -235,6 +255,23 @@ const COPY = {
       "Meta and LinkedIn are our joint controllers for the collection of data through their pixels (Article 26 GDPR); they carry out any further processing as independent controllers. X (X Internet Unlimited Company) processes data from the X Ads pixel as an independent controller; you can also turn off interest-based ads on X in your X account settings (Ad preferences) or at www.youronlinechoices.eu. Transfers to the US rely on the EU-US Data Privacy Framework or on standard contractual clauses.",
   },
 } as const;
+
+// Identyfikacja administratora (art. 13 ust. 1 lit. a i d RODO). Czyta ją
+// WYŁĄCZNIE komponent - stała wspólna z head() trafiłaby do modułu współdzielonego,
+// a dane rejestrowe mają żyć tylko w treści dokumentów (komentarz przy
+// LEGAL_ENTITY_FULL w lib/legal/entity.ts).
+const CONTROLLER: Record<"pl" | "en", readonly string[]> = {
+  pl: [
+    `Administratorem danych zbieranych za pomocą plików cookie i podobnych technologii jest ${LEGAL_ENTITY_FULL} z siedzibą w Warszawie, ${LEGAL_ENTITY_ADDRESS}, KRS ${LEGAL_ENTITY_KRS}, NIP ${LEGAL_ENTITY_NIP}. Meta i LinkedIn są współadministratorami w zakresie opisanym wyżej.`,
+    `Kontakt w sprawach prywatności i plików cookie: ${LEGAL_CONTACT_EMAIL}.`,
+    `Skargę możesz wnieść do organu nadzorczego: ${SUPERVISORY_AUTHORITY.pl}.`,
+  ],
+  en: [
+    `The controller of data collected through cookies and similar technologies is ${LEGAL_ENTITY_FULL}, registered office in Warsaw, ${LEGAL_ENTITY_ADDRESS}, National Court Register (KRS) ${LEGAL_ENTITY_KRS}, tax ID (NIP) ${LEGAL_ENTITY_NIP}. Meta and LinkedIn are joint controllers to the extent described above.`,
+    `Contact on privacy and cookie matters: ${LEGAL_CONTACT_EMAIL}.`,
+    `You may lodge a complaint with the supervisory authority: ${SUPERVISORY_AUTHORITY.en}.`,
+  ],
+};
 
 const VENDOR_LINKS: ReadonlyArray<{ name: string; href: string }> = [
   { name: "Google (Analytics, Ads)", href: "https://policies.google.com/privacy" },
@@ -486,7 +523,11 @@ function CookiesPage() {
         </Card>
         <Card className="p-5">
           <h3 className="font-display text-lg mb-2">{c.contactHeading}</h3>
-          <p className="text-sm text-muted-foreground">{c.contactBody}</p>
+          <div className="space-y-1.5 text-sm text-muted-foreground">
+            {CONTROLLER[lang].map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
         </Card>
       </section>
     </main>
