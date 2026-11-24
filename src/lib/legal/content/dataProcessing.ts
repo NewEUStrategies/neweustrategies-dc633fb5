@@ -42,6 +42,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
         heading: "Czynności przetwarzania - skrót rejestru",
         bullets: [
           "Prowadzenie konta i profilu zawodowego - wykonanie umowy (art. 6 ust. 1 lit. b RODO).",
+          "Zapis akceptacji regulaminu i zawiadomień o zmianach (wersja, skrót treści, czas, sposób akceptacji, typ przeglądarki, daty wysłania i doręczenia zawiadomień; bez adresu IP) - wykonanie umowy oraz prawnie uzasadniony interes w wykazaniu warunków umowy i obronie przed roszczeniami (art. 6 ust. 1 lit. b i f RODO).",
           "Subskrypcje, zamówienia i rozliczenia - wykonanie umowy oraz obowiązek prawny (art. 6 ust. 1 lit. b i c RODO).",
           "Newsletter i komunikacja marketingowa - zgoda (art. 6 ust. 1 lit. a RODO) w połączeniu z przepisami o komunikacji elektronicznej.",
           "Społeczność: komentarze, wątki, wiadomości, sieć kontaktów - wykonanie umowy oraz prawnie uzasadniony interes w moderacji (art. 6 ust. 1 lit. b i f RODO).",
@@ -102,6 +103,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
         heading: "Okresy przechowywania",
         bullets: [
           "Dane konta i profilu - przez czas posiadania konta; po jego usunięciu kasujemy je lub anonimizujemy, z wyjątkami opisanymi niżej.",
+          "Zapis akceptacji regulaminu i zawiadomień o zmianach - przez czas istnienia konta, a po jego usunięciu pseudonimizowany przez 6 lat od końca roku usunięcia (art. 118 KC); następnie usuwany automatycznie. Konto Google bez akceptacji regulaminu w ciągu 30 dni od wyświetlenia prośby jest usuwane.",
           "Dokumentacja księgowa i rozliczeniowa - przez okres wymagany przepisami podatkowymi, liczony od końca roku kalendarzowego, w którym upłynął termin płatności podatku.",
           "Dane niezbędne do ustalenia, dochodzenia lub obrony roszczeń - do upływu terminów przedawnienia wynikających z Kodeksu cywilnego.",
           "Dane newslettera - do wycofania zgody; po rezygnacji zachowujemy wyłącznie zapis samej rezygnacji, żeby wypis został skutecznie zapamiętany.",
@@ -174,6 +176,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
         heading: "Processing activities - summary of the record",
         bullets: [
           "Running accounts and professional profiles - performance of a contract (Article 6(1)(b) GDPR).",
+          "Record of terms acceptance and change notices (version, content hash, time, method of acceptance, browser type, dates notices were sent and delivered; no IP address) - performance of a contract and legitimate interest in proving the terms of the agreement and defending legal claims (Article 6(1)(b) and (f) GDPR).",
           "Subscriptions, orders and settlements - performance of a contract and legal obligation (Article 6(1)(b) and (c) GDPR).",
           "Newsletter and marketing communications - consent (Article 6(1)(a) GDPR) combined with electronic communications law.",
           "Community: comments, threads, messages, professional network - performance of a contract and legitimate interest in moderation (Article 6(1)(b) and (f) GDPR).",
@@ -234,6 +237,7 @@ export const DATA_PROCESSING_CONTENT: LegalDocContent = {
         heading: "Retention periods",
         bullets: [
           "Account and profile data - for as long as the account exists; after deletion we erase or anonymise it, subject to the exceptions below.",
+          "Record of terms acceptance and change notices - for as long as the account exists, then pseudonymised for 6 years from the end of the year of deletion (Article 118 of the Polish Civil Code); deleted automatically afterwards. A Google account without terms acceptance within 30 days of the request being displayed is deleted.",
           "Accounting and settlement records - for the period required by tax law, counted from the end of the calendar year in which the payment deadline fell.",
           "Data needed to establish, exercise or defend claims - until the limitation periods under the Civil Code expire.",
           "Newsletter data - until consent is withdrawn; after unsubscribing we keep only the record of the unsubscribe itself, so that the opt-out is reliably remembered.",

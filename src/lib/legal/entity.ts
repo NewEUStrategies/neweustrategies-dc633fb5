@@ -54,7 +54,9 @@ export const REFUNDS_UPDATED = "2026-11-24";
  * i X), Google Analytics 4 wyłącznie po zgodzie analitycznej (decyzja
  * właściciela 2026-11-24: bez zgody gtag.js się nie ładuje, a zakup z serwera
  * idzie do GA4 tylko przy zgodzie z chwili checkoutu), rola Stripe według DPA,
- * jeden okres przechowywania zapisu zgód.
+ * jeden okres przechowywania zapisu zgód, zapis akceptacji regulaminu i
+ * zawiadomień (bez IP; pseudonimizacja i 6 lat po usunięciu konta, art. 118 KC),
+ * Google Tag Manager i Plausible.
  */
 export const PRIVACY_UPDATED = "2026-11-24";
 /**
@@ -66,7 +68,10 @@ export const PRIVACY_UPDATED = "2026-11-24";
  * umowy, tryb reklamacji (art. 7a u.p.k.), dokumenty uzupełniające i ich
  * pierwszeństwo, zmiany regulaminu z ważnych przyczyn (art. 384¹ i 385³ pkt 10
  * KC), odpowiedzialność rozdzielona na konsumentów i przedsiębiorców (art.
- * 385³ pkt 2, art. 385⁵, art. 473 § 2 KC), uzasadnienia decyzji (art. 17 DSA).
+ * 385³ pkt 2, art. 385⁵, art. 473 § 2 KC), uzasadnienia decyzji (art. 17 DSA);
+ * tego samego dnia: zapis akceptacji (pole w rejestracji, okno dla kont Google,
+ * 30 dni) i zawiadomienia o zmianach w Serwisie (`legal_acceptances`,
+ * `legal_notices`, migracje 0423-0424).
  */
 export const TERMS_UPDATED = "2026-11-24";
 /**

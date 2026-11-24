@@ -57,6 +57,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         heading: "Jakie dane zbieramy i w jakim celu",
         bullets: [
           "Dane konta: imię i nazwisko, adres e-mail, hasło (w postaci skrótu), język i preferencje - w celu założenia i obsługi konta.",
+          "Zapis akceptacji regulaminu i zawiadomień o jego zmianach: wersja i skrót treści zaakceptowanego dokumentu, data i godzina, język, sposób akceptacji (formularz rejestracji, okno po zalogowaniu albo belka informacyjna) i typ przeglądarki, a także daty wysłania, doręczenia i wyświetlenia zawiadomień o zmianach - w celu wykazania, na jakich warunkach zawarliśmy umowę i że powiadomiliśmy Cię o zmianach (art. 384 i 384¹ Kodeksu cywilnego). Adresu IP w tym zapisie nie przechowujemy.",
           "Dane profilu i społeczności: zdjęcie, biogram, organizacja, kontakty i wiadomości - w celu udostępnienia funkcji profesjonalnej sieci kontaktów.",
           "Treści i aktywność w Serwisie: komentarze, wątki i odpowiedzi w klubach dyskusyjnych, historia czytania i śledzone tematy - w celu udostępnienia funkcji społecznościowych i moderacji, a za zgodą na personalizację także dopasowania rekomendacji i newslettera (profilowanie o niskim ryzyku, bez decyzji wywołujących skutki prawne - szczegóły: /rodo).",
           "Dane uczestników wydarzeń: dane podane przy rejestracji, rodzaj biletu, identyfikator z kodem QR i zapisy kontroli wejścia - w celu organizacji wydarzenia i wpuszczenia uczestników (szczegóły, w tym skanowanie na stoiskach partnerów wyłącznie za odrębną zgodą: /regulamin-wydarzen-i-biletow).",
@@ -79,7 +80,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         bullets: [
           "Art. 6 ust. 1 lit. b RODO - wykonanie umowy: prowadzenie konta, realizacja subskrypcji, dostęp do treści i wydarzeń.",
           "Art. 6 ust. 1 lit. c RODO - obowiązek prawny: rozliczenia podatkowe i księgowe, obsługa żądań uprawnionych organów.",
-          "Art. 6 ust. 1 lit. f RODO - prawnie uzasadniony interes: bezpieczeństwo Serwisu, przeciwdziałanie nadużyciom, analityka produktowa, dochodzenie roszczeń.",
+          "Art. 6 ust. 1 lit. f RODO - prawnie uzasadniony interes: bezpieczeństwo Serwisu, przeciwdziałanie nadużyciom, analityka produktowa, dochodzenie roszczeń i obrona przed nimi, w tym wykazanie akceptacji regulaminu i zawiadomienia o jego zmianach.",
           "Art. 6 ust. 1 lit. a RODO - zgoda: newsletter marketingowy, pomiar otwarć i kliknięć wiadomości, personalizacja rekomendacji i newslettera, pliki cookies inne niż niezbędne, narzędzia analityczne i piksele reklamowe, wybrane powiadomienia. Zgodę możesz wycofać w każdej chwili - zgodę na pomiar także osobno, bez rezygnacji z newslettera.",
           "Art. 399 ustawy z 12 lipca 2024 r. - Prawo komunikacji elektronicznej - zapisywanie i odczyt informacji na Twoim urządzeniu (pliki cookie i podobne technologie) poza niezbędnymi wymaga Twojej uprzedniej zgody.",
         ],
@@ -135,6 +136,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         heading: "Jak długo przechowujemy dane",
         bullets: [
           "Dane konta i profilu - przez czas posiadania konta, a po jego usunięciu do 30 dni w kopiach technicznych.",
+          "Zapis akceptacji regulaminu i zawiadomień o zmianach - przez czas posiadania konta; po jego usunięciu w postaci pseudonimizowanej, bez identyfikatora konta, przez 6 lat licząc od końca roku, w którym usunięto konto (okres przedawnienia roszczeń, art. 118 Kodeksu cywilnego), a następnie usuwamy go automatycznie. Konto założone przez Google, dla którego regulamin nie został zaakceptowany w ciągu 30 dni od wyświetlenia prośby o akceptację, usuwamy wraz z danymi.",
           "Dane rozliczeniowe i dokumenty księgowe (w tym faktury) - do końca szóstego roku po roku, w którym powstały, czyli do upływu przedawnienia zobowiązań podatkowych (ustawa o rachunkowości, Ordynacja podatkowa, ustawa o VAT).",
           "Dane newslettera - do czasu wycofania zgody, a następnie na liście wykluczeń wyłącznie w celu respektowania rezygnacji.",
           "Logi bezpieczeństwa i zdarzenia techniczne - do 12 miesięcy.",
@@ -266,6 +268,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         heading: "What data we collect and why",
         bullets: [
           "Account data: name, email address, hashed password, language and preferences - to create and operate your account.",
+          "Record of your acceptance of the terms and of notices about changes to them: the version and content hash of the accepted document, date and time, language, how you accepted (sign-up form, dialog after signing in or notice bar) and browser type, as well as when change notices were sent, delivered and displayed - to show on which terms we concluded the agreement and that we notified you of changes (Articles 384 and 384¹ of the Polish Civil Code). We do not keep your IP address in this record.",
           "Profile and community data: photo, bio, organisation, connections and messages - to provide the professional networking features.",
           "Content and activity in the Service: comments, threads and replies in discussion clubs, reading history and followed topics - to provide the community features and moderation and, with consent to personalisation, to tailor recommendations and the newsletter (low-risk profiling with no decisions producing legal effects - details: /rodo).",
           "Event participant data: the data given at registration, ticket type, the QR badge and entry check records - to organise the event and admit participants (details, including scanning at partner stands only with separate consent: /regulamin-wydarzen-i-biletow).",
@@ -288,7 +291,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         bullets: [
           "Article 6(1)(b) GDPR - performance of a contract: account, subscriptions, access to content and events.",
           "Article 6(1)(c) GDPR - legal obligation: tax and accounting duties, lawful requests from authorities.",
-          "Article 6(1)(f) GDPR - legitimate interests: security of the Service, abuse prevention, product analytics, legal claims.",
+          "Article 6(1)(f) GDPR - legitimate interests: security of the Service, abuse prevention, product analytics, establishing and defending legal claims, including proof of terms acceptance and of notices about changes to the terms.",
           "Article 6(1)(a) GDPR - consent: marketing newsletter, measurement of message opens and clicks, personalisation of recommendations and the newsletter, non-essential cookies, analytics tools and ad pixels, selected notifications. Consent can be withdrawn at any time - consent to measurement also separately, without unsubscribing from the newsletter.",
           "Article 399 of the Polish Electronic Communications Law of 12 July 2024 - storing and reading information on your device (cookies and similar technologies) beyond what is strictly necessary requires your prior consent.",
         ],
@@ -344,6 +347,7 @@ export const PRIVACY_CONTENT: LegalDocContent = {
         heading: "Retention",
         bullets: [
           "Account and profile data - for as long as the account exists, plus up to 30 days in technical backups.",
+          "Record of terms acceptance and change notices - for as long as the account exists; after deletion in pseudonymised form, without the account identifier, for 6 years from the end of the year in which the account was deleted (the limitation period for claims, Article 118 of the Polish Civil Code), after which we delete it automatically. An account created through Google for which the terms were not accepted within 30 days of the acceptance request being displayed is deleted together with its data.",
           "Billing data and accounting documents (including invoices) - until the end of the sixth year after the year in which they were created, i.e. until tax liabilities become time-barred (Polish Accounting Act, Tax Ordinance and VAT Act).",
           "Newsletter data - until consent is withdrawn, then kept on a suppression list solely to honour the opt-out.",
           "Security logs and technical events - up to 12 months.",
