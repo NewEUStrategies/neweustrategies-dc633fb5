@@ -120,7 +120,7 @@ function uruchomStarySnippetSsr(ga4 = "G-TEST123"): void {
   uruchomSnippetSprzed20261124(ga4);
   const tag = document.createElement("script");
   tag.async = true;
-  tag.src = `${GTAG_SRC}?id=${encodeURIComponent(ga4 || ads)}`;
+  tag.src = `${GTAG_SRC}?id=${encodeURIComponent(ga4)}`;
   document.head.appendChild(tag);
 }
 
