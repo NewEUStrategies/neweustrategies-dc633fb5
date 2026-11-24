@@ -112,6 +112,12 @@ export const PLATFORM_CORE = [
   // i magazyn zgód CMP z klamrą GPC (10).
   /^src\/lib\/tenant\.ts$/,
   /^src\/lib\/ads\/consent\.ts$/,
+  // Prymitywy magazynu zgód (2026-11-24): wersje list dostawców per kategoria
+  // i sprzątanie kluczy objętych zgodą. Czyste moduły bez importów, od których
+  // zależą dwa pliki rdzenia (`ads/consent.ts`, `overlayCoordinator.ts`) - ta
+  // sama zasada co przy glifach marek niżej: zależność rdzenia jest rdzeniem,
+  // a nie krawędzią rdzeń -> domena podnoszącą sufit bramki granic.
+  /^src\/lib\/consent\/(consentScopedStorage|vendorVersions)\.ts$/,
   // Glify marek (Lucide 1.x ich nie ma): prymityw ikon jak `lucide-shim`, który
   // je reeksportuje, więc należą do rdzenia, a nie do domeny biblioteki ikon.
   /^src\/lib\/icons\/brandIcon(s\.ts|Nodes\.mjs)$/,
