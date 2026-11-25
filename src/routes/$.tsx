@@ -95,7 +95,7 @@ import { CitationBox } from "@/components/post/CitationBox";
 import { PrintBriefHeader } from "@/components/post/PrintBriefHeader";
 import { QuoteShareBar } from "@/components/post/QuoteShareBar";
 import { PostChangelog } from "@/components/post/PostChangelog";
-import { correctionJsonLd } from "@/lib/content/postChangelog";
+import { correctionJsonLd } from "@/lib/queries/postChangelog";
 import { PostFeedback } from "@/components/post/PostFeedback";
 import { PostSeriesNav } from "@/components/post/PostSeriesNav";
 import { GlossaryHighlighter } from "@/components/post/GlossaryHighlighter";

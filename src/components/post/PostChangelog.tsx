@@ -16,7 +16,7 @@ import {
   POST_CHANGELOG_KIND_LABELS,
   changelogNote,
   type PostChangelogEntry,
-} from "@/lib/content/postChangelog";
+} from "@/lib/queries/postChangelog";
 
 const HEADINGS = {
   pl: "Historia zmian",

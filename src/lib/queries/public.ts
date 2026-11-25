@@ -1,6 +1,6 @@
 // Public-content query options. Centralized so loaders + components share
 // identical keys/fetchers (single source of truth for cache invalidation).
-import { normalizePostChangelog, type PostChangelogEntry } from "@/lib/content/postChangelog";
+import { normalizePostChangelog, type PostChangelogEntry } from "@/lib/queries/postChangelog";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";

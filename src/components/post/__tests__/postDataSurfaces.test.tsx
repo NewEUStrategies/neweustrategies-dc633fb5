@@ -34,7 +34,7 @@ vi.mock("@/lib/queries/series", () => ({
 }));
 
 import { PostChangelog } from "@/components/post/PostChangelog";
-import type { PostChangelogEntry } from "@/lib/content/postChangelog";
+import type { PostChangelogEntry } from "@/lib/queries/postChangelog";
 import { PostSeriesNav } from "@/components/post/PostSeriesNav";
 import { InlineToc } from "@/components/post/InlineToc";
 import { GlossaryHighlighter } from "@/components/post/GlossaryHighlighter";

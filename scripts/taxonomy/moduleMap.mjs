@@ -468,6 +468,9 @@ export const MODULES = [
       /^src\/lib\/consent/,
       /^src\/lib\/cookieBanner\//,
       /^src\/lib\/legal\//,
+      // Moduł przejrzystości instytucjonalnej (2026-11): finansowanie, skład
+      // organów, raporty roczne - sąsiad dokumentów wydawcy z `lib/legal`.
+      /^src\/lib\/transparency\//,
       /^src\/lib\/integrations\//,
       /^src\/lib\/tenant/,
       /^src\/lib\/features\//,
@@ -479,6 +482,8 @@ export const MODULES = [
       /^src\/lib\/joinUsSync/,
       /^src\/lib\/contact\.functions/,
       /^src\/components\/legal\//,
+      /^src\/components\/transparency\//,
+      /^src\/components\/admin\/transparency\//,
       /^src\/components\/consent\//,
       /^src\/components\/admin\/permissions\//,
       /^src\/components\/admin\/users\//,

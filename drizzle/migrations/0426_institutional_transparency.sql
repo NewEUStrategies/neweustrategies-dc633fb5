@@ -60,7 +60,7 @@ END
 $$;
 
 COMMENT ON COLUMN public.post_changelog.kind IS
-  'update = aktualizacja; correction = korekta redakcyjna błędu; rectification = sprostowanie na wniosek (art. 31a Prawa prasowego). Lustro POST_CHANGELOG_KINDS w src/lib/content/postChangelog.ts.';
+  'update = aktualizacja; correction = korekta redakcyjna błędu; rectification = sprostowanie na wniosek (art. 31a Prawa prasowego). Lustro POST_CHANGELOG_KINDS w src/lib/queries/postChangelog.ts.';
 
 -- ----------------------------------------------------------------------------
 -- 2a) Źródła finansowania (/finansowanie)

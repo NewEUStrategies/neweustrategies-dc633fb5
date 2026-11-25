@@ -463,7 +463,7 @@ export interface ArticleJsonLdInput {
   articleTypeOverride?: string | null;
   /**
    * Węzły schema.org `CorrectionComment` (korekty i sprostowania z historii
-   * zmian wpisu, `correctionJsonLd` w lib/content/postChangelog.ts) -
+   * zmian wpisu, `correctionJsonLd` w lib/queries/postChangelog.ts) -
    * właściwość `correction` artykułu. Aktualizacje tu nie trafiają.
    */
   corrections?: ReadonlyArray<Record<string, unknown>>;

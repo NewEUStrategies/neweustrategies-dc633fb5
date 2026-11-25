@@ -24,7 +24,7 @@ import {
   POST_CHANGELOG_KINDS,
   isPostChangelogKind,
   type PostChangelogKind,
-} from "@/lib/content/postChangelog";
+} from "@/lib/queries/postChangelog";
 import "@/lib/i18n-admin-post-panes";
 
 interface ChangelogRow {

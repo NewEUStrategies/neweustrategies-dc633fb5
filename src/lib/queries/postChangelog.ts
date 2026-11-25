@@ -8,7 +8,13 @@
 // Polityka korekt (/polityka-korekt) opisuje je czytelnikowi tymi samymi
 // słowami, a strona wpisu pokazuje rodzaj przy każdym wpisie.
 //
-// Czyste funkcje - testy w `__tests__/postChangelog.test.ts`.
+// Czyste funkcje bez importów - testy w `__tests__/postChangelog.test.ts`.
+//
+// DLACZEGO W `lib/queries`, A NIE W `lib/content`. Normalizacja jest częścią
+// rezolucji wpisu (`queries/public.ts`, rdzeń platformy - moduł 20), a bramka
+// `platformCoreBoundary.gate` nie pozwala rdzeniowi importować modułów
+// domenowych (`lib/content` to moduł 3). Moduł bez importów w rdzeniu
+// zamyka tę zależność bez odwracania jej rejestrem.
 
 export const POST_CHANGELOG_KINDS = ["update", "correction", "rectification"] as const;
 export type PostChangelogKind = (typeof POST_CHANGELOG_KINDS)[number];
