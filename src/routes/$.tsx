@@ -95,6 +95,7 @@ import { CitationBox } from "@/components/post/CitationBox";
 import { PrintBriefHeader } from "@/components/post/PrintBriefHeader";
 import { QuoteShareBar } from "@/components/post/QuoteShareBar";
 import { PostChangelog } from "@/components/post/PostChangelog";
+import { correctionJsonLd } from "@/lib/content/postChangelog";
 import { PostFeedback } from "@/components/post/PostFeedback";
 import { PostSeriesNav } from "@/components/post/PostSeriesNav";
 import { GlossaryHighlighter } from "@/components/post/GlossaryHighlighter";
@@ -1042,6 +1043,13 @@ export const Route = createFileRoute("/$")({
       // może twierdzić czegoś innego niż to, co widzi czytelnik.
       sponsorName: postDisclosure?.advertiser ?? null,
       articleTypeOverride: postDisclosure ? articleJsonLdType(postDisclosure.kind) : null,
+      // Korekty i sprostowania z historii zmian (polityka korekt): ten sam
+      // wynik rezolucji, który renderuje sekcję „Historia zmian" w body, więc
+      // JSON-LD nie może twierdzić o korekcie, której czytelnik nie widzi.
+      corrections:
+        loaderData.kind === "post"
+          ? correctionJsonLd(loaderData.changelog ?? [], lang === "en" ? "en" : "pl")
+          : [],
     });
     const breadcrumbLd = breadcrumbListJsonLd(
       buildBreadcrumbs(
@@ -2026,7 +2034,10 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
                     ujawnienie komercyjne, które ma inny status). */}
                 <PostOrganizationCard post={post} className="mt-6" />
                 <PostFeedback postId={post.id} lang={lang} />
-                <PostChangelog postId={post.id} lang={lang} />
+                <PostChangelog
+                  entries={data.kind === "post" ? (data.changelog ?? []) : []}
+                  lang={lang}
+                />
                 {merged.show_citation && (
                   <CitationBox
                     title={title}

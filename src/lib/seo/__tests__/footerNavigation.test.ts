@@ -57,7 +57,8 @@ const EXPECTED_GROUP_SIZES: Record<FooterLinkGroup, number> = {
   editorial: 4,
   topics: 4,
   community: 5,
-  institute: 5,
+  // +1 (2026-11): hub modułu przejrzystości instytucjonalnej.
+  institute: 6,
   legal: 8,
 };
 
@@ -114,6 +115,7 @@ const EXPECTED_LABELS: Record<string, { pl: string; en: string }> = {
   "/rodo": { pl: "RODO", en: "GDPR" },
   "/moderacja-komentarzy": { pl: "Moderacja treści", en: "Content moderation" },
   "/statut": { pl: "Statut", en: "Statute" },
+  "/przejrzystosc": { pl: "Przejrzystość", en: "Transparency" },
 };
 
 /** Adresy powtórzone w mapie - komunikat asercji ma je wymienić z nazwy. */

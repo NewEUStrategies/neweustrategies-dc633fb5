@@ -21,6 +21,10 @@ export const LEGAL_DOC_KEYS = [
   "ai_transparency",
   "subscriptions",
   "statute",
+  // Moduł przejrzystości instytucjonalnej 2026-11 (migracja 20261125120000:
+  // CHECK `doc_key` i `_legal_assert_doc_key`).
+  "corrections_policy",
+  "publishing_principles",
 ] as const;
 export type LegalDocKey = (typeof LEGAL_DOC_KEYS)[number];
 

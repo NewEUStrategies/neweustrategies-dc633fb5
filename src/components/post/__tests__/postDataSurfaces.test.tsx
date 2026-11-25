@@ -10,7 +10,7 @@ import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
-const h = vi.hoisted(() => ({ series: null as unknown, changelog: [] as unknown[] }));
+const h = vi.hoisted(() => ({ series: null as unknown }));
 const stubs = vi.hoisted(() => ({ from: null as unknown }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -34,11 +34,12 @@ vi.mock("@/lib/queries/series", () => ({
 }));
 
 import { PostChangelog } from "@/components/post/PostChangelog";
+import type { PostChangelogEntry } from "@/lib/content/postChangelog";
 import { PostSeriesNav } from "@/components/post/PostSeriesNav";
 import { InlineToc } from "@/components/post/InlineToc";
 import { GlossaryHighlighter } from "@/components/post/GlossaryHighlighter";
 import { QuoteShareBar } from "@/components/post/QuoteShareBar";
-import { ok, type SupabaseFromStub } from "@/test/supabaseChain";
+import type { SupabaseFromStub } from "@/test/supabaseChain";
 import {
   blocksDoc,
   headingBlock,
@@ -59,77 +60,98 @@ function renderWithQuery(ui: ReactElement) {
 beforeEach(() => {
   from().reset();
   h.series = null;
-  h.changelog = [];
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("PostChangelog - historia aktualizacji analizy", () => {
-  const rows = [
+describe("PostChangelog - historia zmian analizy", () => {
+  // Wpisy przychodzą z REZOLUCJI WPISU (osadzenie `post_changelog(*)`), już
+  // znormalizowane - komponent nie pyta bazy, więc sekcja jest w SSR.
+  const entries: PostChangelogEntry[] = [
     {
       id: "c1",
       entry_date: "2026-07-20",
+      kind: "update",
       note_pl: "Zaktualizowano dane o Q2",
       note_en: "Q2 data refreshed",
     },
-    { id: "c2", entry_date: "2026-06-01", note_pl: "Pierwsza publikacja", note_en: null },
+    {
+      id: "c2",
+      entry_date: "2026-06-02",
+      kind: "correction",
+      note_pl: "Było 12%, jest 21%",
+      note_en: null,
+    },
+    {
+      id: "c3",
+      entry_date: "2026-06-01",
+      kind: "rectification",
+      note_pl: "Sprostowanie spółki X",
+      note_en: null,
+    },
   ];
 
-  it("BRAK wpisów nie renderuje sekcji (brak szumu przy analizach bez aktualizacji)", async () => {
-    from().setResponse("post_changelog", ok([]));
-    const { container } = renderWithQuery(<PostChangelog postId="p1" lang="pl" />);
-    await waitFor(() => expect(from().chainsFor("post_changelog")).toHaveLength(1));
+  it("BRAK wpisów nie renderuje sekcji i nie pyta bazy", () => {
+    const { container } = renderWithQuery(<PostChangelog entries={[]} lang="pl" />);
     expect(container).toBeEmptyDOMElement();
+    expect(from().chainsFor("post_changelog")).toHaveLength(0);
   });
 
-  it("renderuje listę wpisów jako sekcję z nagłówkiem", async () => {
-    from().setResponse("post_changelog", ok(rows));
-    renderWithQuery(<PostChangelog postId="p1" lang="pl" />);
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
-    expect(screen.getByRole("heading", { name: "Historia aktualizacji" })).toBeInTheDocument();
+  it("renderuje listę wpisów jako sekcję z nagłówkiem, bez zapytania w komponencie", () => {
+    renderWithQuery(<PostChangelog entries={entries} lang="pl" />);
+    expect(screen.getByRole("region")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Historia zmian" })).toBeInTheDocument();
+    expect(from().chainsFor("post_changelog")).toHaveLength(0);
   });
 
-  it("każdy wpis ma MASZYNOWĄ datę w `datetime` i czytelną obok", async () => {
-    from().setResponse("post_changelog", ok(rows));
-    const { container } = renderWithQuery(<PostChangelog postId="p1" lang="pl" />);
-    await waitFor(() => expect(container.querySelectorAll("time")).toHaveLength(2));
+  it("każdy wpis niesie RODZAJ: aktualizacja, korekta, sprostowanie", () => {
+    renderWithQuery(<PostChangelog entries={entries} lang="pl" />);
+    const items = screen.getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Aktualizacja");
+    expect(items[1]).toHaveTextContent("Korekta");
+    expect(items[2]).toHaveTextContent("Sprostowanie");
+  });
+
+  it("odsyła do polityki korekt w języku czytelnika", () => {
+    renderWithQuery(<PostChangelog entries={entries} lang="en" />);
+    expect(screen.getByRole("link", { name: "Corrections policy" })).toHaveAttribute(
+      "href",
+      "/en/polityka-korekt",
+    );
+    expect(screen.getByText("Correction")).toBeInTheDocument();
+  });
+
+  it("każdy wpis ma MASZYNOWĄ datę w `datetime` i czytelną obok", () => {
+    const { container } = renderWithQuery(<PostChangelog entries={entries} lang="pl" />);
+    expect(container.querySelectorAll("time")).toHaveLength(3);
     expect(container.querySelector("time")).toHaveAttribute("datetime", "2026-07-20");
   });
 
-  it("czyta wpisy TEGO wpisu, najnowsze na górze, z limitem", async () => {
-    from().setResponse("post_changelog", ok(rows));
-    renderWithQuery(<PostChangelog postId="p1" lang="pl" />);
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
-    const chain = from().lastChain("post_changelog");
-    expect(chain?.argsOf("eq")).toEqual(["post_id", "p1"]);
-    expect(chain?.argsOf("limit")).toEqual([20]);
+  it("brak notatki EN degraduje do PL (wpis nigdy nie jest pusty)", () => {
+    renderWithQuery(<PostChangelog entries={entries} lang="en" />);
+    expect(screen.getByText("Q2 data refreshed")).toBeInTheDocument();
+    expect(screen.getByText("Było 12%, jest 21%")).toBeInTheDocument();
   });
 
-  it("brak notatki EN degraduje do PL (wpis nigdy nie jest pusty)", async () => {
-    from().setResponse("post_changelog", ok(rows));
-    renderWithQuery(<PostChangelog postId="p1" lang="en" />);
-    await waitFor(() => expect(screen.getByText("Q2 data refreshed")).toBeInTheDocument());
-    expect(screen.getByText("Pierwsza publikacja")).toBeInTheDocument();
-  });
-
-  it("USZKODZONA data renderuje surową wartość, nie `Invalid Date`", async () => {
-    from().setResponse(
-      "post_changelog",
-      ok([{ id: "c9", entry_date: "nie-data", note_pl: "Notatka", note_en: null }]),
+  it("USZKODZONA data renderuje surową wartość, nie `Invalid Date`", () => {
+    renderWithQuery(
+      <PostChangelog
+        entries={[
+          { id: "c9", entry_date: "nie-data", kind: "update", note_pl: "Notatka", note_en: null },
+        ]}
+        lang="pl"
+      />,
     );
-    renderWithQuery(<PostChangelog postId="p1" lang="pl" />);
-    await waitFor(() => expect(screen.getByText("nie-data")).toBeInTheDocument());
+    expect(screen.getByText("nie-data")).toBeInTheDocument();
     expect(screen.queryByText(/Invalid Date/)).toBeNull();
   });
 
-  it("nagłówek sekcji jest POWIĄZANY z regionem (aria-labelledby)", async () => {
-    from().setResponse("post_changelog", ok(rows));
-    renderWithQuery(<PostChangelog postId="p1" lang="pl" />);
-    await waitFor(() => expect(screen.getByRole("region")).toBeInTheDocument());
+  it("nagłówek sekcji jest POWIĄZANY z regionem (aria-labelledby)", () => {
+    renderWithQuery(<PostChangelog entries={entries} lang="pl" />);
     const region = screen.getByRole("region");
-    const headingId = screen.getByRole("heading", { name: "Historia aktualizacji" }).id;
+    const headingId = screen.getByRole("heading", { name: "Historia zmian" }).id;
     expect(region).toHaveAttribute("aria-labelledby", headingId);
   });
 });

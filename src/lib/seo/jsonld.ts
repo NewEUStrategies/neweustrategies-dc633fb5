@@ -64,13 +64,38 @@ export interface OrganizationJsonLdInput {
   identity?: OrganizationIdentity | null;
 }
 
+/**
+ * Strony modułu przejrzystości instytucjonalnej (K11) wskazywane z węzła
+ * organizacji: schema.org `publishingPrinciples`, `correctionsPolicy`,
+ * `ownershipFundingInfo` i `actionableFeedbackPolicy` (polityka korekt mówi,
+ * jak zgłosić błąd). Trasy kodowe - istnieją niezależnie od bazy, więc węzeł
+ * nigdy nie wskazuje adresu 404. Adres w języku węzła (`/en` dla EN).
+ */
+const TRANSPARENCY_POLICY_PATHS = {
+  publishingPrinciples: "/zasady-wydawnicze",
+  correctionsPolicy: "/polityka-korekt",
+  ownershipFundingInfo: "/finansowanie",
+  actionableFeedbackPolicy: "/polityka-korekt",
+} as const;
+
 /** Pola tożsamości rejestrowej węzła Organization (puste, gdy brak faktów). */
 function organizationIdentityFields(
   identity: OrganizationIdentity | null | undefined,
   lang: Lang,
+  origin: string,
 ): Record<string, unknown> {
   if (!identity) return {};
+  // Polityki wydawcy towarzyszą FAKTOM REJESTROWYM: tylko host kanoniczny
+  // marki ma tożsamość wydawcy, a treść tych stron (dokumenty bazowe w kodzie)
+  // opisuje właśnie tego wydawcę - inny najemca nie może się nimi podpisać.
+  const policies = Object.fromEntries(
+    Object.entries(TRANSPARENCY_POLICY_PATHS).map(([property, path]) => [
+      property,
+      absoluteUrl(origin, localizedPath(path, lang)),
+    ]),
+  );
   return {
+    ...policies,
     disambiguatingDescription: identity.disambiguation[lang],
     email: identity.email,
     telephone: identity.telephone,
@@ -131,7 +156,7 @@ export function organizationJsonLd(input: OrganizationJsonLdInput): Record<strin
     ...(alternateName ? { alternateName } : {}),
     url: input.origin,
     description: input.description?.trim() || SITE_DEFAULT_DESCRIPTION[input.lang],
-    ...organizationIdentityFields(input.identity, input.lang),
+    ...organizationIdentityFields(input.identity, input.lang, input.origin),
     ...(input.logoUrl ? { logo: { "@type": "ImageObject", url: input.logoUrl } } : {}),
     ...(sameAs.length ? { sameAs } : {}),
     ...(contactPoint ? { contactPoint: [contactPoint] } : {}),

@@ -99,6 +99,15 @@ export const FOOTER_LINKS: readonly FooterLink[] = [
   // Statut nie jest dokumentem prawnym serwisu, tylko TOŻSAMOŚCIĄ wydawcy -
   // stąd grupa "institute", obok "O nas" i "Kontakt".
   { group: "institute", href: "/statut", label: { pl: "Statut", en: "Statute" } },
+  // Moduł przejrzystości (2026-11): JEDEN link do hubu, nie sześć - hub spina
+  // finansowanie, skład organów, raporty roczne, zasady wydawnicze i politykę
+  // korekt (ten sam powód, co przy pasku prawnym wyżej: kolumna stopki nie
+  // jest spisem treści).
+  {
+    group: "institute",
+    href: "/przejrzystosc",
+    label: { pl: "Przejrzystość", en: "Transparency" },
+  },
 ];
 
 export function footerLinksByGroup(group: FooterLinkGroup): readonly FooterLink[] {

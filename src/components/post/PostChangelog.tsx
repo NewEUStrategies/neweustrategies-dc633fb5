@@ -1,66 +1,82 @@
-// Publiczna "Historia aktualizacji" analizy (A4): lista świadomych wpisów
-// redakcyjnych (post_changelog), np. "20 lipca 2026 - zaktualizowano dane
-// o Q2". Renderuje się wyłącznie, gdy redakcja dodała wpisy - brak sekcji
-// to brak szumu. Sygnał zaufania dla żywych analiz.
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+// Publiczna „Historia zmian" wpisu: świadome wpisy redakcyjne (post_changelog)
+// z RODZAJEM - aktualizacja, korekta albo sprostowanie (polityka korekt,
+// /polityka-korekt). Renderuje się wyłącznie, gdy redakcja dodała wpisy -
+// brak sekcji to brak szumu.
+//
+// DANE Z LOADERA, NIE Z `useQuery`. Wpisy przychodzą z rezolucji wpisu
+// (`post_changelog(*)` osadzone w `POST_RESOLVE_SELECT`), więc sekcja jest
+// w HTML-u z serwera - widzą ją wyszukiwarki i archiwa, a korekty w tym samym
+// renderze trafiają do JSON-LD artykułu (`correction`). Dawny odczyt
+// w komponencie na serwerze nie startował, więc SSR nie miał historii wcale.
 import { History } from "lucide-react";
 import { useId } from "react";
 import { formatDateOnly } from "@/lib/i18n/format";
+import { AppLink } from "@/components/atoms/AppLink";
+import {
+  POST_CHANGELOG_KIND_LABELS,
+  changelogNote,
+  type PostChangelogEntry,
+} from "@/lib/content/postChangelog";
 
 const HEADINGS = {
-  pl: "Historia aktualizacji",
-  en: "Update history",
+  pl: "Historia zmian",
+  en: "Change history",
 } as const;
 
-interface ChangelogRow {
-  id: string;
-  entry_date: string;
-  note_pl: string;
-  note_en: string | null;
+const POLICY_LINK = {
+  pl: { href: "/polityka-korekt", label: "Polityka korekt" },
+  en: { href: "/en/polityka-korekt", label: "Corrections policy" },
+} as const;
+
+/** Korekta i sprostowanie są wyróżnione - czytelnik ma je zauważyć. */
+function kindClass(kind: PostChangelogEntry["kind"]): string {
+  return kind === "update"
+    ? "bg-muted text-muted-foreground"
+    : "bg-brand-ink/10 text-brand-ink ring-1 ring-brand-ink/30";
 }
 
-export function PostChangelog({ postId, lang }: { postId: string; lang: "pl" | "en" }) {
+export function PostChangelog({
+  entries,
+  lang,
+}: {
+  entries: readonly PostChangelogEntry[];
+  lang: "pl" | "en";
+}) {
   const headingId = useId();
-  const { data } = useQuery({
-    queryKey: ["public", "post-changelog", postId] as const,
-    staleTime: 5 * 60_000,
-    queryFn: async (): Promise<ChangelogRow[]> => {
-      const { data: rows, error } = await supabase
-        .from("post_changelog")
-        .select("id, entry_date, note_pl, note_en")
-        .eq("post_id", postId)
-        .order("entry_date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return (rows ?? []) as ChangelogRow[];
-    },
-  });
-
-  const entries = data ?? [];
   if (entries.length === 0) return null;
+  const policy = POLICY_LINK[lang];
 
   return (
     <section aria-labelledby={headingId} className="border-t border-border pt-6">
-      <div className="flex items-center gap-2 mb-3">
-        <History className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-        <h2 id={headingId} className="text-xs uppercase tracking-wide text-muted-foreground">
-          {HEADINGS[lang]}
-        </h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <h2 id={headingId} className="text-xs uppercase tracking-wide text-muted-foreground">
+            {HEADINGS[lang]}
+          </h2>
+        </div>
+        <AppLink
+          href={policy.href}
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          {policy.label}
+        </AppLink>
       </div>
       <ol className="space-y-2">
         {entries.map((entry) => (
-          <li key={entry.id} className="flex gap-3 text-sm">
+          <li key={entry.id} className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
             <time
               dateTime={entry.entry_date}
               className="shrink-0 tabular-nums text-muted-foreground"
             >
               {formatDateOnly(entry.entry_date, lang)}
             </time>
-            <span className="text-foreground/90">
-              {lang === "en" ? entry.note_en || entry.note_pl : entry.note_pl || entry.note_en}
+            <span
+              className={`inline-flex h-5 shrink-0 items-center rounded px-1.5 text-[11px] font-medium ${kindClass(entry.kind)}`}
+            >
+              {POST_CHANGELOG_KIND_LABELS[entry.kind][lang]}
             </span>
+            <span className="min-w-0 flex-1 text-foreground/90">{changelogNote(entry, lang)}</span>
           </li>
         ))}
       </ol>

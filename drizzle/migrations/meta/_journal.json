@@ -2983,6 +2983,13 @@
       "when": 1795546774603,
       "tag": "0425_pr550_deployment_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 426,
+      "version": "7",
+      "when": 1795546834603,
+      "tag": "0426_institutional_transparency",
+      "breakpoints": true
     }
   ]
 }

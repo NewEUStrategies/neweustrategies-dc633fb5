@@ -165,3 +165,27 @@ export const STATUTE_META: Record<"pl" | "en", LegalDocMeta> = {
     lead: `${LEGAL_ENTITY_FULL} - statutory objectives, governing bodies, assets and full registration details of the publisher.`,
   },
 };
+
+// --- Moduł przejrzystości instytucjonalnej 2026-11 ---------------------------
+
+export const CORRECTIONS_POLICY_META: Record<"pl" | "en", LegalDocMeta> = {
+  pl: {
+    title: "Polityka korekt i sprostowań",
+    lead: `Jak ${LEGAL_ENTITY} poprawia błędy, czym różni się aktualizacja od korekty i sprostowania, jak zgłosić błąd i jak oznaczamy zmiany w opublikowanych materiałach.`,
+  },
+  en: {
+    title: "Corrections policy",
+    lead: `How ${LEGAL_ENTITY} fixes errors, how an update differs from a correction and a rectification, how to report an error and how we label changes to published material.`,
+  },
+};
+
+export const PUBLISHING_PRINCIPLES_META: Record<"pl" | "en", LegalDocMeta> = {
+  pl: {
+    title: "Zasady wydawnicze",
+    lead: `Niezależność redakcyjna, weryfikacja źródeł, rozdzielenie faktów od opinii, konflikty interesów i oznaczanie treści sponsorowanych w publikacjach ${LEGAL_ENTITY}.`,
+  },
+  en: {
+    title: "Publishing principles",
+    lead: `Editorial independence, source verification, separating facts from opinion, conflicts of interest and labelling sponsored content in ${LEGAL_ENTITY} publications.`,
+  },
+};

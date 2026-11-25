@@ -22,6 +22,7 @@ import { Route as ErrorRouteImport } from './routes/error'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as ExpertsRouteImport } from './routes/experts'
 import { Route as FeedRouteImport } from './routes/feed'
+import { Route as FinansowanieRouteImport } from './routes/finansowanie'
 import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as KomunikacjaIMarketingRouteImport } from './routes/komunikacja-i-marketing'
 import { Route as LibraryRouteImport } from './routes/library'
@@ -36,15 +37,19 @@ import { Route as ModeracjaKomentarzyRouteImport } from './routes/moderacja-kome
 import { Route as NetworkRouteImport } from './routes/network'
 import { Route as NewsSitemapDotxmlRouteImport } from './routes/news-sitemap[.]xml'
 import { Route as PeopleRouteImport } from './routes/people'
+import { Route as PolitykaKorektRouteImport } from './routes/polityka-korekt'
 import { Route as PolitykaPrywatnosciRouteImport } from './routes/polityka-prywatnosci'
 import { Route as PolitykaPrzetwarzaniaDanychRouteImport } from './routes/polityka-przetwarzania-danych'
 import { Route as PollsRouteImport } from './routes/polls'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as PrzejrzystoscRouteImport } from './routes/przejrzystosc'
 import { Route as PrzejrzystoscAiRouteImport } from './routes/przejrzystosc-ai'
 import { Route as PublicationsRouteImport } from './routes/publications'
 import { Route as QaRouteImport } from './routes/qa'
 import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as RadaProgramowaRouteImport } from './routes/rada-programowa'
+import { Route as RaportRocznyRouteImport } from './routes/raport-roczny'
 import { Route as ReadingListRouteImport } from './routes/reading-list'
 import { Route as RegulaminRouteImport } from './routes/regulamin'
 import { Route as RegulaminKlubowDyskusyjnychRouteImport } from './routes/regulamin-klubow-dyskusyjnych'
@@ -64,6 +69,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ZarzadzaniePolitykaPrywatnosciRouteImport } from './routes/zarzadzanie-polityka-prywatnosci'
+import { Route as ZasadyWydawniczeRouteImport } from './routes/zasady-wydawnicze'
 import { Route as ZatrudniamyRouteImport } from './routes/zatrudniamy'
 import { Route as ZwrotyIReklamacjeRouteImport } from './routes/zwroty-i-reklamacje'
 import { Route as Char91DotwellKnownChar93GpcChar91DotChar93jsonRouteImport } from './routes/[.well-known]/gpc[.]json'
@@ -140,6 +146,7 @@ import { Route as AdminThemeOptionsRouteImport } from './routes/admin.theme-opti
 import { Route as AdminTocRouteImport } from './routes/admin.toc'
 import { Route as AdminTrackerRouteImport } from './routes/admin.tracker'
 import { Route as AdminTrackerGuideRouteImport } from './routes/admin.tracker-guide'
+import { Route as AdminTransparencyRouteImport } from './routes/admin.transparency'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminVersionsRouteImport } from './routes/admin.versions'
 import { Route as AdminWebStoriesRouteImport } from './routes/admin.web-stories'
@@ -506,6 +513,11 @@ const FeedRoute = FeedRouteImport.update({
   path: '/feed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FinansowanieRoute = FinansowanieRouteImport.update({
+  id: '/finansowanie',
+  path: '/finansowanie',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GlossaryRoute = GlossaryRouteImport.update({
   id: '/glossary',
   path: '/glossary',
@@ -576,6 +588,11 @@ const PeopleRoute = PeopleRouteImport.update({
   path: '/people',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PolitykaKorektRoute = PolitykaKorektRouteImport.update({
+  id: '/polityka-korekt',
+  path: '/polityka-korekt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PolitykaPrywatnosciRoute = PolitykaPrywatnosciRouteImport.update({
   id: '/polityka-prywatnosci',
   path: '/polityka-prywatnosci',
@@ -602,6 +619,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrzejrzystoscRoute = PrzejrzystoscRouteImport.update({
+  id: '/przejrzystosc',
+  path: '/przejrzystosc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrzejrzystoscAiRoute = PrzejrzystoscAiRouteImport.update({
   id: '/przejrzystosc-ai',
   path: '/przejrzystosc-ai',
@@ -620,6 +642,16 @@ const QaRoute = QaRouteImport.update({
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RadaProgramowaRoute = RadaProgramowaRouteImport.update({
+  id: '/rada-programowa',
+  path: '/rada-programowa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RaportRocznyRoute = RaportRocznyRouteImport.update({
+  id: '/raport-roczny',
+  path: '/raport-roczny',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReadingListRoute = ReadingListRouteImport.update({
@@ -721,6 +753,11 @@ const ZarzadzaniePolitykaPrywatnosciRoute =
     path: '/zarzadzanie-polityka-prywatnosci',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ZasadyWydawniczeRoute = ZasadyWydawniczeRouteImport.update({
+  id: '/zasady-wydawnicze',
+  path: '/zasady-wydawnicze',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ZatrudniamyRoute = ZatrudniamyRouteImport.update({
   id: '/zatrudniamy',
   path: '/zatrudniamy',
@@ -1101,6 +1138,11 @@ const AdminTrackerRoute = AdminTrackerRouteImport.update({
 const AdminTrackerGuideRoute = AdminTrackerGuideRouteImport.update({
   id: '/tracker-guide',
   path: '/tracker-guide',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTransparencyRoute = AdminTransparencyRouteImport.update({
+  id: '/transparency',
+  path: '/transparency',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
@@ -2710,6 +2752,7 @@ export interface FileRoutesByFullPath {
   '/events': typeof EventsRouteWithChildren
   '/experts': typeof ExpertsRoute
   '/feed': typeof FeedRoute
+  '/finansowanie': typeof FinansowanieRoute
   '/glossary': typeof GlossaryRoute
   '/komunikacja-i-marketing': typeof KomunikacjaIMarketingRoute
   '/library': typeof LibraryRoute
@@ -2724,15 +2767,19 @@ export interface FileRoutesByFullPath {
   '/network': typeof NetworkRouteWithChildren
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/people': typeof PeopleRouteWithChildren
+  '/polityka-korekt': typeof PolitykaKorektRoute
   '/polityka-prywatnosci': typeof PolitykaPrywatnosciRoute
   '/polityka-przetwarzania-danych': typeof PolitykaPrzetwarzaniaDanychRoute
   '/polls': typeof PollsRoute
   '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRouteWithChildren
+  '/przejrzystosc': typeof PrzejrzystoscRoute
   '/przejrzystosc-ai': typeof PrzejrzystoscAiRoute
   '/publications': typeof PublicationsRoute
   '/qa': typeof QaRouteWithChildren
   '/quiz': typeof QuizRoute
+  '/rada-programowa': typeof RadaProgramowaRoute
+  '/raport-roczny': typeof RaportRocznyRoute
   '/reading-list': typeof ReadingListRoute
   '/regulamin': typeof RegulaminRoute
   '/regulamin-klubow-dyskusyjnych': typeof RegulaminKlubowDyskusyjnychRoute
@@ -2752,6 +2799,7 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/zarzadzanie-polityka-prywatnosci': typeof ZarzadzaniePolitykaPrywatnosciRoute
+  '/zasady-wydawnicze': typeof ZasadyWydawniczeRoute
   '/zatrudniamy': typeof ZatrudniamyRoute
   '/zwroty-i-reklamacje': typeof ZwrotyIReklamacjeRoute
   '/.well-known/gpc.json': typeof Char91DotwellKnownChar93GpcChar91DotChar93jsonRoute
@@ -2827,6 +2875,7 @@ export interface FileRoutesByFullPath {
   '/admin/toc': typeof AdminTocRoute
   '/admin/tracker': typeof AdminTrackerRoute
   '/admin/tracker-guide': typeof AdminTrackerGuideRoute
+  '/admin/transparency': typeof AdminTransparencyRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/admin/versions': typeof AdminVersionsRoute
   '/admin/web-stories': typeof AdminWebStoriesRoute
@@ -3140,6 +3189,7 @@ export interface FileRoutesByTo {
   '/error': typeof ErrorRoute
   '/experts': typeof ExpertsRoute
   '/feed': typeof FeedRoute
+  '/finansowanie': typeof FinansowanieRoute
   '/glossary': typeof GlossaryRoute
   '/komunikacja-i-marketing': typeof KomunikacjaIMarketingRoute
   '/library': typeof LibraryRoute
@@ -3153,14 +3203,18 @@ export interface FileRoutesByTo {
   '/moderacja-komentarzy': typeof ModeracjaKomentarzyRoute
   '/network': typeof NetworkRouteWithChildren
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
+  '/polityka-korekt': typeof PolitykaKorektRoute
   '/polityka-prywatnosci': typeof PolitykaPrywatnosciRoute
   '/polityka-przetwarzania-danych': typeof PolitykaPrzetwarzaniaDanychRoute
   '/polls': typeof PollsRoute
   '/pricing': typeof PricingRoute
+  '/przejrzystosc': typeof PrzejrzystoscRoute
   '/przejrzystosc-ai': typeof PrzejrzystoscAiRoute
   '/publications': typeof PublicationsRoute
   '/qa': typeof QaRouteWithChildren
   '/quiz': typeof QuizRoute
+  '/rada-programowa': typeof RadaProgramowaRoute
+  '/raport-roczny': typeof RaportRocznyRoute
   '/reading-list': typeof ReadingListRoute
   '/regulamin': typeof RegulaminRoute
   '/regulamin-klubow-dyskusyjnych': typeof RegulaminKlubowDyskusyjnychRoute
@@ -3180,6 +3234,7 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/zarzadzanie-polityka-prywatnosci': typeof ZarzadzaniePolitykaPrywatnosciRoute
+  '/zasady-wydawnicze': typeof ZasadyWydawniczeRoute
   '/zatrudniamy': typeof ZatrudniamyRoute
   '/zwroty-i-reklamacje': typeof ZwrotyIReklamacjeRoute
   '/.well-known/gpc.json': typeof Char91DotwellKnownChar93GpcChar91DotChar93jsonRoute
@@ -3245,6 +3300,7 @@ export interface FileRoutesByTo {
   '/admin/toc': typeof AdminTocRoute
   '/admin/tracker': typeof AdminTrackerRoute
   '/admin/tracker-guide': typeof AdminTrackerGuideRoute
+  '/admin/transparency': typeof AdminTransparencyRoute
   '/admin/versions': typeof AdminVersionsRoute
   '/admin/web-stories': typeof AdminWebStoriesRoute
   '/admin/workflows': typeof AdminWorkflowsRoute
@@ -3557,6 +3613,7 @@ export interface FileRoutesById {
   '/events': typeof EventsRouteWithChildren
   '/experts': typeof ExpertsRoute
   '/feed': typeof FeedRoute
+  '/finansowanie': typeof FinansowanieRoute
   '/glossary': typeof GlossaryRoute
   '/komunikacja-i-marketing': typeof KomunikacjaIMarketingRoute
   '/library': typeof LibraryRoute
@@ -3571,15 +3628,19 @@ export interface FileRoutesById {
   '/network': typeof NetworkRouteWithChildren
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/people': typeof PeopleRouteWithChildren
+  '/polityka-korekt': typeof PolitykaKorektRoute
   '/polityka-prywatnosci': typeof PolitykaPrywatnosciRoute
   '/polityka-przetwarzania-danych': typeof PolitykaPrzetwarzaniaDanychRoute
   '/polls': typeof PollsRoute
   '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRouteWithChildren
+  '/przejrzystosc': typeof PrzejrzystoscRoute
   '/przejrzystosc-ai': typeof PrzejrzystoscAiRoute
   '/publications': typeof PublicationsRoute
   '/qa': typeof QaRouteWithChildren
   '/quiz': typeof QuizRoute
+  '/rada-programowa': typeof RadaProgramowaRoute
+  '/raport-roczny': typeof RaportRocznyRoute
   '/reading-list': typeof ReadingListRoute
   '/regulamin': typeof RegulaminRoute
   '/regulamin-klubow-dyskusyjnych': typeof RegulaminKlubowDyskusyjnychRoute
@@ -3599,6 +3660,7 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/zarzadzanie-polityka-prywatnosci': typeof ZarzadzaniePolitykaPrywatnosciRoute
+  '/zasady-wydawnicze': typeof ZasadyWydawniczeRoute
   '/zatrudniamy': typeof ZatrudniamyRoute
   '/zwroty-i-reklamacje': typeof ZwrotyIReklamacjeRoute
   '/.well-known/gpc.json': typeof Char91DotwellKnownChar93GpcChar91DotChar93jsonRoute
@@ -3674,6 +3736,7 @@ export interface FileRoutesById {
   '/admin/toc': typeof AdminTocRoute
   '/admin/tracker': typeof AdminTrackerRoute
   '/admin/tracker-guide': typeof AdminTrackerGuideRoute
+  '/admin/transparency': typeof AdminTransparencyRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
   '/admin/versions': typeof AdminVersionsRoute
   '/admin/web-stories': typeof AdminWebStoriesRoute
@@ -3992,6 +4055,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/experts'
     | '/feed'
+    | '/finansowanie'
     | '/glossary'
     | '/komunikacja-i-marketing'
     | '/library'
@@ -4006,15 +4070,19 @@ export interface FileRouteTypes {
     | '/network'
     | '/news-sitemap.xml'
     | '/people'
+    | '/polityka-korekt'
     | '/polityka-prywatnosci'
     | '/polityka-przetwarzania-danych'
     | '/polls'
     | '/pricing'
     | '/profile'
+    | '/przejrzystosc'
     | '/przejrzystosc-ai'
     | '/publications'
     | '/qa'
     | '/quiz'
+    | '/rada-programowa'
+    | '/raport-roczny'
     | '/reading-list'
     | '/regulamin'
     | '/regulamin-klubow-dyskusyjnych'
@@ -4034,6 +4102,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/welcome'
     | '/zarzadzanie-polityka-prywatnosci'
+    | '/zasady-wydawnicze'
     | '/zatrudniamy'
     | '/zwroty-i-reklamacje'
     | '/.well-known/gpc.json'
@@ -4109,6 +4178,7 @@ export interface FileRouteTypes {
     | '/admin/toc'
     | '/admin/tracker'
     | '/admin/tracker-guide'
+    | '/admin/transparency'
     | '/admin/users'
     | '/admin/versions'
     | '/admin/web-stories'
@@ -4422,6 +4492,7 @@ export interface FileRouteTypes {
     | '/error'
     | '/experts'
     | '/feed'
+    | '/finansowanie'
     | '/glossary'
     | '/komunikacja-i-marketing'
     | '/library'
@@ -4435,14 +4506,18 @@ export interface FileRouteTypes {
     | '/moderacja-komentarzy'
     | '/network'
     | '/news-sitemap.xml'
+    | '/polityka-korekt'
     | '/polityka-prywatnosci'
     | '/polityka-przetwarzania-danych'
     | '/polls'
     | '/pricing'
+    | '/przejrzystosc'
     | '/przejrzystosc-ai'
     | '/publications'
     | '/qa'
     | '/quiz'
+    | '/rada-programowa'
+    | '/raport-roczny'
     | '/reading-list'
     | '/regulamin'
     | '/regulamin-klubow-dyskusyjnych'
@@ -4462,6 +4537,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/welcome'
     | '/zarzadzanie-polityka-prywatnosci'
+    | '/zasady-wydawnicze'
     | '/zatrudniamy'
     | '/zwroty-i-reklamacje'
     | '/.well-known/gpc.json'
@@ -4527,6 +4603,7 @@ export interface FileRouteTypes {
     | '/admin/toc'
     | '/admin/tracker'
     | '/admin/tracker-guide'
+    | '/admin/transparency'
     | '/admin/versions'
     | '/admin/web-stories'
     | '/admin/workflows'
@@ -4838,6 +4915,7 @@ export interface FileRouteTypes {
     | '/events'
     | '/experts'
     | '/feed'
+    | '/finansowanie'
     | '/glossary'
     | '/komunikacja-i-marketing'
     | '/library'
@@ -4852,15 +4930,19 @@ export interface FileRouteTypes {
     | '/network'
     | '/news-sitemap.xml'
     | '/people'
+    | '/polityka-korekt'
     | '/polityka-prywatnosci'
     | '/polityka-przetwarzania-danych'
     | '/polls'
     | '/pricing'
     | '/profile'
+    | '/przejrzystosc'
     | '/przejrzystosc-ai'
     | '/publications'
     | '/qa'
     | '/quiz'
+    | '/rada-programowa'
+    | '/raport-roczny'
     | '/reading-list'
     | '/regulamin'
     | '/regulamin-klubow-dyskusyjnych'
@@ -4880,6 +4962,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/welcome'
     | '/zarzadzanie-polityka-prywatnosci'
+    | '/zasady-wydawnicze'
     | '/zatrudniamy'
     | '/zwroty-i-reklamacje'
     | '/.well-known/gpc.json'
@@ -4955,6 +5038,7 @@ export interface FileRouteTypes {
     | '/admin/toc'
     | '/admin/tracker'
     | '/admin/tracker-guide'
+    | '/admin/transparency'
     | '/admin/users'
     | '/admin/versions'
     | '/admin/web-stories'
@@ -5272,6 +5356,7 @@ export interface RootRouteChildren {
   EventsRoute: typeof EventsRouteWithChildren
   ExpertsRoute: typeof ExpertsRoute
   FeedRoute: typeof FeedRoute
+  FinansowanieRoute: typeof FinansowanieRoute
   GlossaryRoute: typeof GlossaryRoute
   KomunikacjaIMarketingRoute: typeof KomunikacjaIMarketingRoute
   LibraryRoute: typeof LibraryRoute
@@ -5286,15 +5371,19 @@ export interface RootRouteChildren {
   NetworkRoute: typeof NetworkRouteWithChildren
   NewsSitemapDotxmlRoute: typeof NewsSitemapDotxmlRoute
   PeopleRoute: typeof PeopleRouteWithChildren
+  PolitykaKorektRoute: typeof PolitykaKorektRoute
   PolitykaPrywatnosciRoute: typeof PolitykaPrywatnosciRoute
   PolitykaPrzetwarzaniaDanychRoute: typeof PolitykaPrzetwarzaniaDanychRoute
   PollsRoute: typeof PollsRoute
   PricingRoute: typeof PricingRoute
   ProfileRoute: typeof ProfileRouteWithChildren
+  PrzejrzystoscRoute: typeof PrzejrzystoscRoute
   PrzejrzystoscAiRoute: typeof PrzejrzystoscAiRoute
   PublicationsRoute: typeof PublicationsRoute
   QaRoute: typeof QaRouteWithChildren
   QuizRoute: typeof QuizRoute
+  RadaProgramowaRoute: typeof RadaProgramowaRoute
+  RaportRocznyRoute: typeof RaportRocznyRoute
   ReadingListRoute: typeof ReadingListRoute
   RegulaminRoute: typeof RegulaminRoute
   RegulaminKlubowDyskusyjnychRoute: typeof RegulaminKlubowDyskusyjnychRoute
@@ -5314,6 +5403,7 @@ export interface RootRouteChildren {
   UnsubscribeRoute: typeof UnsubscribeRoute
   WelcomeRoute: typeof WelcomeRoute
   ZarzadzaniePolitykaPrywatnosciRoute: typeof ZarzadzaniePolitykaPrywatnosciRoute
+  ZasadyWydawniczeRoute: typeof ZasadyWydawniczeRoute
   ZatrudniamyRoute: typeof ZatrudniamyRoute
   ZwrotyIReklamacjeRoute: typeof ZwrotyIReklamacjeRoute
   Char91DotwellKnownChar93GpcChar91DotChar93jsonRoute: typeof Char91DotwellKnownChar93GpcChar91DotChar93jsonRoute
@@ -5496,6 +5586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/finansowanie': {
+      id: '/finansowanie'
+      path: '/finansowanie'
+      fullPath: '/finansowanie'
+      preLoaderRoute: typeof FinansowanieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/glossary': {
       id: '/glossary'
       path: '/glossary'
@@ -5594,6 +5691,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PeopleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/polityka-korekt': {
+      id: '/polityka-korekt'
+      path: '/polityka-korekt'
+      fullPath: '/polityka-korekt'
+      preLoaderRoute: typeof PolitykaKorektRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/polityka-prywatnosci': {
       id: '/polityka-prywatnosci'
       path: '/polityka-prywatnosci'
@@ -5629,6 +5733,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/przejrzystosc': {
+      id: '/przejrzystosc'
+      path: '/przejrzystosc'
+      fullPath: '/przejrzystosc'
+      preLoaderRoute: typeof PrzejrzystoscRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/przejrzystosc-ai': {
       id: '/przejrzystosc-ai'
       path: '/przejrzystosc-ai'
@@ -5655,6 +5766,20 @@ declare module '@tanstack/react-router' {
       path: '/quiz'
       fullPath: '/quiz'
       preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rada-programowa': {
+      id: '/rada-programowa'
+      path: '/rada-programowa'
+      fullPath: '/rada-programowa'
+      preLoaderRoute: typeof RadaProgramowaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/raport-roczny': {
+      id: '/raport-roczny'
+      path: '/raport-roczny'
+      fullPath: '/raport-roczny'
+      preLoaderRoute: typeof RaportRocznyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reading-list': {
@@ -5788,6 +5913,13 @@ declare module '@tanstack/react-router' {
       path: '/zarzadzanie-polityka-prywatnosci'
       fullPath: '/zarzadzanie-polityka-prywatnosci'
       preLoaderRoute: typeof ZarzadzaniePolitykaPrywatnosciRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zasady-wydawnicze': {
+      id: '/zasady-wydawnicze'
+      path: '/zasady-wydawnicze'
+      fullPath: '/zasady-wydawnicze'
+      preLoaderRoute: typeof ZasadyWydawniczeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/zatrudniamy': {
@@ -6320,6 +6452,13 @@ declare module '@tanstack/react-router' {
       path: '/tracker-guide'
       fullPath: '/admin/tracker-guide'
       preLoaderRoute: typeof AdminTrackerGuideRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/transparency': {
+      id: '/admin/transparency'
+      path: '/transparency'
+      fullPath: '/admin/transparency'
+      preLoaderRoute: typeof AdminTransparencyRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/users': {
@@ -8969,6 +9108,7 @@ interface AdminRouteChildren {
   AdminTocRoute: typeof AdminTocRoute
   AdminTrackerRoute: typeof AdminTrackerRoute
   AdminTrackerGuideRoute: typeof AdminTrackerGuideRoute
+  AdminTransparencyRoute: typeof AdminTransparencyRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
   AdminVersionsRoute: typeof AdminVersionsRoute
   AdminWebStoriesRoute: typeof AdminWebStoriesRoute
@@ -9052,6 +9192,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminTocRoute: AdminTocRoute,
   AdminTrackerRoute: AdminTrackerRoute,
   AdminTrackerGuideRoute: AdminTrackerGuideRoute,
+  AdminTransparencyRoute: AdminTransparencyRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,
   AdminVersionsRoute: AdminVersionsRoute,
   AdminWebStoriesRoute: AdminWebStoriesRoute,
@@ -9342,6 +9483,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsRoute: EventsRouteWithChildren,
   ExpertsRoute: ExpertsRoute,
   FeedRoute: FeedRoute,
+  FinansowanieRoute: FinansowanieRoute,
   GlossaryRoute: GlossaryRoute,
   KomunikacjaIMarketingRoute: KomunikacjaIMarketingRoute,
   LibraryRoute: LibraryRoute,
@@ -9356,15 +9498,19 @@ const rootRouteChildren: RootRouteChildren = {
   NetworkRoute: NetworkRouteWithChildren,
   NewsSitemapDotxmlRoute: NewsSitemapDotxmlRoute,
   PeopleRoute: PeopleRouteWithChildren,
+  PolitykaKorektRoute: PolitykaKorektRoute,
   PolitykaPrywatnosciRoute: PolitykaPrywatnosciRoute,
   PolitykaPrzetwarzaniaDanychRoute: PolitykaPrzetwarzaniaDanychRoute,
   PollsRoute: PollsRoute,
   PricingRoute: PricingRoute,
   ProfileRoute: ProfileRouteWithChildren,
+  PrzejrzystoscRoute: PrzejrzystoscRoute,
   PrzejrzystoscAiRoute: PrzejrzystoscAiRoute,
   PublicationsRoute: PublicationsRoute,
   QaRoute: QaRouteWithChildren,
   QuizRoute: QuizRoute,
+  RadaProgramowaRoute: RadaProgramowaRoute,
+  RaportRocznyRoute: RaportRocznyRoute,
   ReadingListRoute: ReadingListRoute,
   RegulaminRoute: RegulaminRoute,
   RegulaminKlubowDyskusyjnychRoute: RegulaminKlubowDyskusyjnychRoute,
@@ -9384,6 +9530,7 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeRoute: UnsubscribeRoute,
   WelcomeRoute: WelcomeRoute,
   ZarzadzaniePolitykaPrywatnosciRoute: ZarzadzaniePolitykaPrywatnosciRoute,
+  ZasadyWydawniczeRoute: ZasadyWydawniczeRoute,
   ZatrudniamyRoute: ZatrudniamyRoute,
   ZwrotyIReklamacjeRoute: ZwrotyIReklamacjeRoute,
   Char91DotwellKnownChar93GpcChar91DotChar93jsonRoute:

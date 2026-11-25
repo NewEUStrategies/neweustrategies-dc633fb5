@@ -28,14 +28,22 @@ import {
   AI_TRANSPARENCY_META,
   CLUBS_META,
   COMMUNICATIONS_META,
+  CORRECTIONS_POLICY_META,
   DATA_PROCESSING_META,
   EVENTS_META,
   MODERATION_META,
   PRIVACY_GOVERNANCE_META,
+  PUBLISHING_PRINCIPLES_META,
   RODO_META,
   STATUTE_META,
   SUBSCRIPTIONS_META,
 } from "@/lib/legal/meta";
+import {
+  ANNUAL_REPORT_META,
+  COUNCIL_META,
+  FUNDING_META,
+  TRANSPARENCY_HUB_META,
+} from "@/lib/transparency/meta";
 import { buildContentHead } from "@/lib/seo/meta";
 import { getRequestUrl } from "@/lib/seo/request";
 import { activeLang } from "@/lib/seo/head";
@@ -100,6 +108,14 @@ const LEGAL_LINKS = [
   { href: "/regulamin-subskrypcji-i-zakupow", meta: SUBSCRIPTIONS_META },
   { href: "/przejrzystosc-ai", meta: AI_TRANSPARENCY_META },
   { href: "/statut", meta: STATUTE_META },
+  // Moduł przejrzystości instytucjonalnej 2026-11 - sekcja nosi tytuł
+  // „Dokumenty i zasady", więc dane instytucjonalne wydawcy stoją przy nich.
+  { href: "/przejrzystosc", meta: TRANSPARENCY_HUB_META },
+  { href: "/rada-programowa", meta: COUNCIL_META },
+  { href: "/finansowanie", meta: FUNDING_META },
+  { href: "/raport-roczny", meta: ANNUAL_REPORT_META },
+  { href: "/zasady-wydawnicze", meta: PUBLISHING_PRINCIPLES_META },
+  { href: "/polityka-korekt", meta: CORRECTIONS_POLICY_META },
 ] as const;
 
 /** Każdy adres trasy kodowej linkowany przez mapę - w kolejności renderu. */

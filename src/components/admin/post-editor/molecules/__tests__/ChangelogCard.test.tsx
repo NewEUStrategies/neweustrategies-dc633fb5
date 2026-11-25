@@ -21,7 +21,13 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { BASE_ISO, EDITOR_IDS } from "@/test/post-editor/fixtures";
 import { ok, fail, type SupabaseFromStub, type SupabaseResult } from "@/test/supabaseChain";
 
-const stubs = vi.hoisted(() => ({ from: null as unknown, toast: null as unknown }));
+const stubs = vi.hoisted(() => ({
+  from: null as unknown,
+  toast: null as unknown,
+  confirm: vi.fn(async () => true),
+}));
+
+vi.mock("@/lib/appDialogs", () => ({ confirmDialog: stubs.confirm }));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { supabaseFromStub } = await import("@/test/supabaseChain");
@@ -63,6 +69,7 @@ const K = {
 interface Row {
   id: string;
   entry_date: string;
+  kind?: string;
   note_pl: string;
   note_en: string | null;
 }
@@ -143,7 +150,9 @@ describe("ChangelogCard - odczyt historii", () => {
     plan({ select: ok([row()]) });
     renderCard();
     await screen.findByText(row().note_pl);
-    expect(db.lastChain(TABLE)?.argsOf("select")).toEqual(["id, entry_date, note_pl, note_en"]);
+    expect(db.lastChain(TABLE)?.argsOf("select")).toEqual([
+      "id, entry_date, kind, note_pl, note_en",
+    ]);
   });
 
   it("pokazuje datę i notę PL, a wersję EN dopisuje tylko gdy istnieje", async () => {
@@ -240,6 +249,8 @@ describe("ChangelogCard - dopisanie noty", () => {
     expect(insert?.argsOf("insert")?.[0]).toEqual({
       post_id: EDITOR_IDS.post,
       entry_date: "2026-08-12",
+      // Domyślny rodzaj to aktualizacja - korektę redaktor wybiera świadomie.
+      kind: "update",
       note_pl: "Zaktualizowano tabelę",
       note_en: null,
     });
@@ -270,7 +281,7 @@ describe("ChangelogCard - dopisanie noty", () => {
     expect(dateInput()).toHaveValue("2026-08-12");
   });
 
-  it("po zapisie odświeża panel ORAZ widok publiczny wpisu", async () => {
+  it("po zapisie odświeża panel ORAZ rezolucję wpisu (z niej czyta strona publiczna)", async () => {
     plan({ select: ok([]) });
     const { queryClient } = renderCard();
     const spy = vi.spyOn(queryClient, "invalidateQueries");
@@ -281,7 +292,7 @@ describe("ChangelogCard - dopisanie noty", () => {
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey);
     expect(keys).toEqual([
       ["admin", "post-changelog", EDITOR_IDS.post],
-      ["public", "post-changelog", EDITOR_IDS.post],
+      ["public", "resolved"],
     ]);
   });
 
@@ -324,7 +335,7 @@ describe("ChangelogCard - usunięcie noty", () => {
     expect(del?.argsOf("eq")).toEqual(["id", "cl-42"]);
   });
 
-  it("po usunięciu odświeża panel ORAZ widok publiczny", async () => {
+  it("po usunięciu odświeża panel ORAZ rezolucję wpisu", async () => {
     plan({ select: ok([row()]) });
     const { queryClient } = renderCard();
     const spy = vi.spyOn(queryClient, "invalidateQueries");
@@ -334,7 +345,7 @@ describe("ChangelogCard - usunięcie noty", () => {
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey);
     expect(keys).toEqual([
       ["admin", "post-changelog", EDITOR_IDS.post],
-      ["public", "post-changelog", EDITOR_IDS.post],
+      ["public", "resolved"],
     ]);
   });
 
@@ -365,5 +376,48 @@ describe("ChangelogCard - usunięcie noty", () => {
     renderCard();
     const button = await screen.findByRole("button", { name: K.del });
     expect(button).toHaveAttribute("aria-label", K.del);
+  });
+});
+
+describe("ChangelogCard - rodzaj wpisu (polityka korekt)", () => {
+  const kindSelect = () => screen.getByLabelText("adminPostPanes.changelog.kindLabel");
+
+  it("zapisuje wybrany rodzaj - korekta trafia do bazy jako `correction`", async () => {
+    plan({ select: ok([]) });
+    renderCard();
+    type(kindSelect(), "correction");
+    type(notePlInput(), "Było 12%, jest 21%");
+    fireEvent.click(addButton());
+
+    await waitFor(() => expect(db.chainsFor(TABLE).some((c) => c.has("insert"))).toBe(true));
+    const insert = db.chainsFor(TABLE).find((c) => c.has("insert"));
+    expect(insert?.argsOf("insert")?.[0]).toMatchObject({ kind: "correction" });
+  });
+
+  it("pokazuje rodzaj przy wpisie z historii", async () => {
+    plan({ select: ok([row({ kind: "rectification" })]) });
+    renderCard();
+    expect(
+      await screen.findByText("adminPostPanes.changelog.kinds.rectification:"),
+    ).toBeInTheDocument();
+  });
+
+  it("usunięcie KOREKTY wymaga potwierdzenia, a odmowa niczego nie usuwa", async () => {
+    stubs.confirm.mockResolvedValueOnce(false);
+    plan({ select: ok([row({ id: "cl-7", kind: "correction" })]) });
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: K.del }));
+
+    await waitFor(() => expect(stubs.confirm).toHaveBeenCalledTimes(1));
+    expect(db.chainsFor(TABLE).some((c) => c.has("delete"))).toBe(false);
+  });
+
+  it("usunięcie AKTUALIZACJI nie pyta o potwierdzenie", async () => {
+    plan({ select: ok([row({ id: "cl-8", kind: "update" })]) });
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: K.del }));
+
+    await waitFor(() => expect(db.chainsFor(TABLE).some((c) => c.has("delete"))).toBe(true));
+    expect(stubs.confirm).not.toHaveBeenCalled();
   });
 });

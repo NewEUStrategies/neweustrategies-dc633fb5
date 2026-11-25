@@ -461,6 +461,12 @@ export interface ArticleJsonLdInput {
    * zostaje `NewsArticle`.
    */
   articleTypeOverride?: string | null;
+  /**
+   * Węzły schema.org `CorrectionComment` (korekty i sprostowania z historii
+   * zmian wpisu, `correctionJsonLd` w lib/content/postChangelog.ts) -
+   * właściwość `correction` artykułu. Aktualizacje tu nie trafiają.
+   */
+  corrections?: ReadonlyArray<Record<string, unknown>>;
 }
 
 /** Build the JSON-LD graph for an article/page. Emits NewsArticle for posts
@@ -506,6 +512,7 @@ export function buildArticleJsonLd(input: ArticleJsonLdInput): Record<string, un
     if (input.sponsorName) {
       graph.sponsor = { "@type": "Organization", name: input.sponsorName };
     }
+    if (input.corrections?.length) graph.correction = [...input.corrections];
   }
 
   // Key takeaways double as the machine-readable abstract - the exact shape

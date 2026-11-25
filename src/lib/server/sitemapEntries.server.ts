@@ -161,6 +161,14 @@ export function coreSitemapEntries(origin: string): SitemapEntry[] {
     { loc: `${origin}/regulamin-subskrypcji-i-zakupow`, changefreq: "monthly", priority: "0.4" },
     { loc: `${origin}/przejrzystosc-ai`, changefreq: "monthly", priority: "0.3" },
     { loc: `${origin}/statut`, changefreq: "monthly", priority: "0.4" },
+    // Moduł przejrzystości instytucjonalnej 2026-11 - trasy REACT, ta sama
+    // przyczyna co wyżej (kolektor `pages` ich nie widzi).
+    { loc: `${origin}/przejrzystosc`, changefreq: "monthly", priority: "0.4" },
+    { loc: `${origin}/rada-programowa`, changefreq: "monthly", priority: "0.4" },
+    { loc: `${origin}/finansowanie`, changefreq: "monthly", priority: "0.4" },
+    { loc: `${origin}/raport-roczny`, changefreq: "monthly", priority: "0.4" },
+    { loc: `${origin}/zasady-wydawnicze`, changefreq: "monthly", priority: "0.3" },
+    { loc: `${origin}/polityka-korekt`, changefreq: "monthly", priority: "0.3" },
   ];
 }
 

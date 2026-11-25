@@ -120,6 +120,30 @@ describe("organizationJsonLd", () => {
     });
     expect(org.sameAs).toEqual(["https://www.wikidata.org/wiki/Q1"]);
   });
+
+  it("wskazuje strony przejrzystości (K11) w języku węzła - tylko z tożsamością wydawcy", () => {
+    const pl = organizationJsonLd({
+      origin: ORIGIN,
+      lang: "pl",
+      identity: NES_ORGANIZATION_IDENTITY,
+    });
+    expect(pl.publishingPrinciples).toBe(`${ORIGIN}/zasady-wydawnicze`);
+    expect(pl.correctionsPolicy).toBe(`${ORIGIN}/polityka-korekt`);
+    expect(pl.ownershipFundingInfo).toBe(`${ORIGIN}/finansowanie`);
+    expect(pl.actionableFeedbackPolicy).toBe(`${ORIGIN}/polityka-korekt`);
+
+    const en = organizationJsonLd({
+      origin: ORIGIN,
+      lang: "en",
+      identity: NES_ORGANIZATION_IDENTITY,
+    });
+    expect(en.correctionsPolicy).toBe(`${ORIGIN}/en/polityka-korekt`);
+
+    // Inny najemca (brak tożsamości wydawcy) nie podpisuje się politykami NES.
+    const foreign = organizationJsonLd({ origin: ORIGIN, lang: "pl", identity: null });
+    expect("correctionsPolicy" in foreign).toBe(false);
+    expect("ownershipFundingInfo" in foreign).toBe(false);
+  });
 });
 
 describe("webSiteJsonLd", () => {

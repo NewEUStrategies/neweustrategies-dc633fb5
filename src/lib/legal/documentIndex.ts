@@ -145,6 +145,20 @@ export const LEGAL_DOC_INDEX: readonly LegalDocIndexEntry[] = [
     labelEn: "Statute and registration details",
     group: "publisher",
   },
+  {
+    key: "publishing_principles",
+    path: "/zasady-wydawnicze",
+    labelPl: "Zasady wydawnicze",
+    labelEn: "Publishing principles",
+    group: "publisher",
+  },
+  {
+    key: "corrections_policy",
+    path: "/polityka-korekt",
+    labelPl: "Polityka korekt i sprostowań",
+    labelEn: "Corrections policy",
+    group: "publisher",
+  },
 ];
 
 /**

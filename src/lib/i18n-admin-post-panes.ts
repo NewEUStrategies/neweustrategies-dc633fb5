@@ -239,9 +239,18 @@ const pl = {
       },
     },
     changelog: {
-      title: "Historia aktualizacji",
-      hint: "Publiczne wpisy widoczne pod analizą (np. „zaktualizowano dane o Q2”). Dodawaj świadomie - to sygnał zaufania.",
+      title: "Historia zmian",
+      hint: "Publiczne wpisy widoczne pod analizą. Aktualizacja = nowe dane; korekta = poprawiony błąd merytoryczny (napisz, co było błędne); sprostowanie = publikacja na wniosek osoby, której materiał dotyczy. Zasady: /polityka-korekt.",
       dateLabel: "Data wpisu",
+      kindLabel: "Rodzaj wpisu",
+      kinds: {
+        update: "Aktualizacja",
+        correction: "Korekta",
+        rectification: "Sprostowanie",
+      },
+      deleteCorrectiveTitle: "Usunąć korektę lub sprostowanie?",
+      deleteCorrectiveBody:
+        "Polityka korekt zapowiada czytelnikom, że wpisów o korektach i sprostowaniach nie usuwamy z historii zmian. Usuwaj wyłącznie wpis dodany omyłkowo.",
       notePlPlaceholder: "Treść po polsku (wymagana)",
       noteEnPlaceholder: "Treść po angielsku (opcjonalna)",
       add: "Dodaj wpis",
@@ -753,9 +762,18 @@ const en = {
       },
     },
     changelog: {
-      title: "Update history",
-      hint: 'Public entries shown under the analysis (e.g. "updated with Q2 data"). Add deliberately - it is a trust signal.',
+      title: "Change history",
+      hint: "Public entries shown under the analysis. Update = new data; correction = a fixed factual error (say what was wrong); rectification = publication at the request of the person concerned. Rules: /polityka-korekt.",
       dateLabel: "Entry date",
+      kindLabel: "Entry type",
+      kinds: {
+        update: "Update",
+        correction: "Correction",
+        rectification: "Rectification",
+      },
+      deleteCorrectiveTitle: "Delete a correction or rectification?",
+      deleteCorrectiveBody:
+        "The corrections policy tells readers that correction and rectification entries are never removed from the change history. Delete only an entry added by mistake.",
       notePlPlaceholder: "Polish text (required)",
       noteEnPlaceholder: "English text (optional)",
       add: "Add entry",

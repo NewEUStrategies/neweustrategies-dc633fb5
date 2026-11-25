@@ -116,6 +116,8 @@ import { Route as EventsRoute } from "@/routes/regulamin-wydarzen-i-biletow";
 import { Route as SubscriptionsRoute } from "@/routes/regulamin-subskrypcji-i-zakupow";
 import { Route as AiRoute } from "@/routes/przejrzystosc-ai";
 import { Route as StatuteRoute } from "@/routes/statut";
+import { Route as CorrectionsPolicyRoute } from "@/routes/polityka-korekt";
+import { Route as PublishingPrinciplesRoute } from "@/routes/zasady-wydawnicze";
 
 import { RODO_META } from "@/lib/legal/meta";
 import {
@@ -128,6 +130,8 @@ import {
   SUBSCRIPTIONS_META,
   AI_TRANSPARENCY_META,
   STATUTE_META,
+  CORRECTIONS_POLICY_META,
+  PUBLISHING_PRINCIPLES_META,
 } from "@/lib/legal/meta";
 
 interface DocCase {
@@ -195,6 +199,19 @@ const DOKUMENTY: readonly DocCase[] = [
     meta: AI_TRANSPARENCY_META,
   },
   { path: "/statut", key: "statute", route: StatuteRoute, meta: STATUTE_META },
+  // Moduł przejrzystości instytucjonalnej 2026-11.
+  {
+    path: "/polityka-korekt",
+    key: "corrections_policy",
+    route: CorrectionsPolicyRoute,
+    meta: CORRECTIONS_POLICY_META,
+  },
+  {
+    path: "/zasady-wydawnicze",
+    key: "publishing_principles",
+    route: PublishingPrinciplesRoute,
+    meta: PUBLISHING_PRINCIPLES_META,
+  },
 ];
 
 /** Wersja opublikowana w kształcie, którego dotyka `safeParseLegalContent`. */

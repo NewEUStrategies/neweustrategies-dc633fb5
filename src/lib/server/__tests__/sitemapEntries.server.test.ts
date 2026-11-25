@@ -295,6 +295,13 @@ const HUBY_CORE: readonly string[] = [
   `${ORIGIN}/regulamin-subskrypcji-i-zakupow`,
   `${ORIGIN}/przejrzystosc-ai`,
   `${ORIGIN}/statut`,
+  // Moduł przejrzystości instytucjonalnej 2026-11 - trasy React.
+  `${ORIGIN}/przejrzystosc`,
+  `${ORIGIN}/rada-programowa`,
+  `${ORIGIN}/finansowanie`,
+  `${ORIGIN}/raport-roczny`,
+  `${ORIGIN}/zasady-wydawnicze`,
+  `${ORIGIN}/polityka-korekt`,
 ];
 
 describe("sekcja core - huby serwisu bez udziału bazy", () => {

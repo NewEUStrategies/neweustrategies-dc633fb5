@@ -628,6 +628,21 @@ describe("buildArticleJsonLd - ramiona pól opcjonalnych", () => {
     expect(ld.sponsor).toEqual({ "@type": "Organization", name: "ACME" });
   });
 
+  it("korekty z historii zmian trafiają do `correction`, pusta lista nie tworzy klucza", () => {
+    const correction = {
+      "@type": "CorrectionComment",
+      datePublished: "2026-11-01",
+      text: "Korekta: x",
+    };
+    expect(buildArticleJsonLd({ ...base, corrections: [correction] }).correction).toEqual([
+      correction,
+    ]);
+    expect("correction" in buildArticleJsonLd({ ...base, corrections: [] })).toBe(false);
+    expect(
+      "correction" in buildArticleJsonLd({ ...base, isArticle: false, corrections: [correction] }),
+    ).toBe(false);
+  });
+
   it("STRONA (nie artykuł) nie dostaje autora, sekcji, tagów ani sponsora", () => {
     // FAKT PRZYPIĘTY: nadpisanie @type dotyczy tylko artykułów - strona zostaje
     // WebPage nawet z articleTypeOverride, a warstwa ujawnienia komercyjnego

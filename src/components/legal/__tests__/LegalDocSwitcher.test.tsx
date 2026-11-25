@@ -52,16 +52,19 @@ afterEach(() => {
 });
 
 describe("LegalDocSwitcher", () => {
-  it("renderuje trzynaście zakładek, a każda jest linkiem z własnym adresem", () => {
+  it("renderuje piętnaście zakładek, a każda jest linkiem z własnym adresem", () => {
     mountAt("/polityka-prywatnosci");
     const nav = screen.getByRole("navigation", { name: "Dokumenty prawne" });
     const links = within(nav).getAllByRole("link");
 
-    expect(links).toHaveLength(13);
+    expect(links).toHaveLength(15);
     const hrefs = links.map((a) => a.getAttribute("href"));
-    expect(new Set(hrefs).size).toBe(13);
+    expect(new Set(hrefs).size).toBe(15);
     expect(hrefs).toContain("/rodo");
     expect(hrefs).toContain("/statut");
+    // Moduł przejrzystości 2026-11: dokumenty wydawcy w grupie „Wydawca".
+    expect(hrefs).toContain("/polityka-korekt");
+    expect(hrefs).toContain("/zasady-wydawnicze");
     expect(hrefs).toContain("/polityka-prywatnosci");
   });
 
@@ -91,7 +94,7 @@ describe("LegalDocSwitcher", () => {
     const nav = screen.getByRole("navigation", { name: "Legal documents" });
     const links = within(nav).getAllByRole("link");
 
-    expect(links).toHaveLength(13);
+    expect(links).toHaveLength(15);
     for (const link of links) {
       expect(link.getAttribute("href")?.startsWith("/en/")).toBe(true);
     }
@@ -101,7 +104,7 @@ describe("LegalDocSwitcher", () => {
     );
   });
 
-  it("grupuje zakładki podpisanymi sekcjami - trzynaście pigułek bez podziału to ściana", () => {
+  it("grupuje zakładki podpisanymi sekcjami - piętnaście pigułek bez podziału to ściana", () => {
     mountAt("/rodo");
     const nav = screen.getByRole("navigation", { name: "Dokumenty prawne" });
 
