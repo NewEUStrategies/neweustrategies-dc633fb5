@@ -20,6 +20,7 @@ import { anyDegraded, loadResilient } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { staticFallbackCacheControl } from "@/lib/http/cachePolicy";
 import { LEGAL_ENTITY } from "@/lib/legal/entity";
+import { assertTransparencySectionPublic } from "@/lib/transparency/visibility";
 import { CORRECTIONS_POLICY_CONTENT } from "@/lib/legal/content/correctionsPolicy";
 import { CORRECTIONS_POLICY_META } from "@/lib/legal/meta";
 import {
@@ -33,6 +34,10 @@ const COPY = CORRECTIONS_POLICY_CONTENT;
 export const Route = createFileRoute("/polityka-korekt")({
   component: CorrectionsPolicyPage,
   loader: async ({ context }) => {
+    // SEKCJA PRYWATNA = 404 (decyzja właściciela 2026-11-26): widzi ją
+    // wyłącznie administrator w panelu, dopóki nie przełączy jej na publiczną
+    // (`lib/transparency/visibility.ts`). Wersje dokumentu chroni polityka restrykcyjna.
+    await assertTransparencySectionPublic(context.queryClient, "corrections_policy");
     // Oba odczyty pod JEDNYM krótkim terminem (F10): to nadpisania SEO i wersja
     // dokumentu, nie warunek renderu - treść bazowa żyje w kodzie.
     const deadlineAt = Date.now() + LEGAL_SSR_BUDGET_MS;

@@ -2,9 +2,8 @@
 //
 // Strona statyczna - spis stron z danymi instytucjonalnymi i dokumentów
 // wydawcy, każda pozycja z jednozdaniowym opisem tego, czego czytelnik tam
-// szuka. Bez loadera: treść stoi w kodzie i nie zależy od bazy, więc hub
-// działa także wtedy, gdy warstwa danych jest niedostępna (a to on prowadzi do
-// dokumentów, których czytelnik może wtedy szukać).
+// szuka. Bez loadera: treść stoi w kodzie, a przełącznik widoczności sekcji
+// prywatnych przychodzi z mapy ustawień, którą rozgrzewa korzeń.
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { getRequestUrl } from "@/lib/seo/request";
@@ -14,6 +13,8 @@ import { uiLang } from "@/lib/i18n/format";
 import { LEGAL_ENTITY } from "@/lib/legal/entity";
 import { TRANSPARENCY_HUB_META, TRANSPARENCY_PAGE_PATHS } from "@/lib/transparency/meta";
 import { TransparencyPageShell } from "@/components/transparency/TransparencyPageShell";
+import { isPathPubliclyVisible } from "@/lib/transparency/visibilityModel";
+import { useTransparencyVisibility } from "@/lib/transparency/useTransparencyVisibility";
 
 interface HubCard {
   href: string;
@@ -117,6 +118,13 @@ function TransparencyHubPage() {
   const { i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const meta = TRANSPARENCY_HUB_META[lang];
+  // Sekcje prywatne (decyzja właściciela 2026-11-26) nie mają karty: ich
+  // strony odpowiadają 404-ką, dopóki administrator ich nie upubliczni.
+  const visibility = useTransparencyVisibility();
+  const sections = SECTIONS.map((section) => ({
+    ...section,
+    cards: section.cards.filter((card) => isPathPubliclyVisible(card.href, visibility)),
+  })).filter((section) => section.cards.length > 0);
 
   return (
     <TransparencyPageShell
@@ -125,7 +133,7 @@ function TransparencyHubPage() {
       lead={meta.lead}
       footnote={FOOTNOTE[lang]}
     >
-      {SECTIONS.map((section) => (
+      {sections.map((section) => (
         <section key={section.heading.pl} className="space-y-3">
           <h2 className="font-display text-xl">{section.heading[lang]}</h2>
           <ul className="grid gap-3 sm:grid-cols-2">

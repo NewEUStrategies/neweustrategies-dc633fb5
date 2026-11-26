@@ -19987,7 +19987,6 @@ export type Database = {
           created_by: string | null
           entry_date: string
           id: string
-          kind: string
           note_en: string | null
           note_pl: string
           post_id: string
@@ -19998,7 +19997,6 @@ export type Database = {
           created_by?: string | null
           entry_date?: string
           id?: string
-          kind?: string
           note_en?: string | null
           note_pl: string
           post_id: string
@@ -20009,7 +20007,6 @@ export type Database = {
           created_by?: string | null
           entry_date?: string
           id?: string
-          kind?: string
           note_en?: string | null
           note_pl?: string
           post_id?: string

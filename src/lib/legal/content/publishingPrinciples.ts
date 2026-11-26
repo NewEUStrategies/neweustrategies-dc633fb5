@@ -2,13 +2,16 @@
 // źródło prawdy dla publicznej strony /zasady-wydawnicze oraz dla
 // wersjonowania w /admin/versions.
 //
-// ZAKRES: MODUŁ PRZEJRZYSTOŚCI INSTYTUCJONALNEJ (K11). Strona jest celem
-// właściwości `publishingPrinciples` w danych strukturalnych organizacji
-// (schema.org NewsMediaOrganization). Opisuje reguły, które serwis już
+// ZAKRES: MODUŁ PRZEJRZYSTOŚCI INSTYTUCJONALNEJ (K11). SEKCJA PRYWATNA
+// (decyzja właściciela 2026-11-26: „nie prowadzimy aktualnie") - strona
+// /zasady-wydawnicze odpowiada 404-ką, dopóki administrator jej nie
+// upubliczni w /admin/transparency; tekst jest projektem do zatwierdzenia
+// w /admin/versions. Po upublicznieniu strona jest celem `publishingPrinciples`
+// w danych strukturalnych organizacji. Opisuje reguły, które serwis już
 // egzekwuje w kodzie - dwupoziomowe oznaczenie treści sponsorowanej
 // (etykieta + dane strukturalne, `lib/content/sponsored.ts`), atrybucję
-// organizacji przy materiale, historię zmian z rodzajem wpisu - oraz odsyła
-// do stron, które publikują dane: finansowania, organów i raportów rocznych.
+// organizacji przy materiale, historię aktualizacji - i odsyła do hubu
+// /przejrzystosc, który linkuje wyłącznie sekcje upublicznione.
 import type { LegalDocContent } from "../types";
 import { PUBLISHING_PRINCIPLES_META } from "../meta";
 import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/legal/entity";
@@ -37,7 +40,7 @@ export const PUBLISHING_PRINCIPLES_CONTENT: LegalDocContent = {
         heading: "Niezależność redakcyjna",
         bullets: [
           "O temacie, tezach i ostatecznym kształcie materiału decyduje redakcja i autor. Darczyńcy, partnerzy, sponsorzy i reklamodawcy nie zatwierdzają treści przed publikacją.",
-          "Źródła finansowania fundacji publikujemy na stronie /finansowanie, a dane finansowe za każdy rok - na stronie /raport-roczny. Dzięki temu czytelnik może sam ocenić, czy finansowanie mogło wpływać na treść.",
+          "Informacje o fundacji, jej organach i źródłach finansowania udostępniamy na stronie /przejrzystosc, żeby czytelnik mógł sam ocenić, czy finansowanie mogło wpływać na treść.",
           "Jeżeli materiał powstał w ramach projektu finansowanego przez podmiot zewnętrzny albo we współpracy z organizacją, informujemy o tym przy materiale.",
         ],
       },
@@ -94,7 +97,7 @@ export const PUBLISHING_PRINCIPLES_CONTENT: LegalDocContent = {
         icon: "History",
         heading: "Błędy i zmiany",
         paragraphs: [
-          "Każdą zmianę wpływającą na fakty lub sens materiału odnotowujemy w historii zmian, rozróżniając aktualizację, korektę i sprostowanie. Szczegóły i sposób zgłoszenia błędu opisuje polityka korekt (/polityka-korekt).",
+          "Każdą zmianę wpływającą na fakty lub sens materiału odnotowujemy w historii aktualizacji pod materiałem, z datą i opisem zmiany. Błąd zgłosisz, pisząc na adres podany niżej.",
         ],
       },
       {
@@ -129,7 +132,7 @@ export const PUBLISHING_PRINCIPLES_CONTENT: LegalDocContent = {
         heading: "Editorial independence",
         bullets: [
           "The editorial team and the author decide on the subject, the argument and the final shape of the material. Donors, partners, sponsors and advertisers do not approve content before publication.",
-          "We publish the foundation's sources of funding at /en/finansowanie and the financial figures for each year at /en/raport-roczny, so readers can judge for themselves whether funding could have influenced the content.",
+          "Information about the foundation, its governing bodies and its sources of funding is available at /en/przejrzystosc, so readers can judge for themselves whether funding could have influenced the content.",
           "If material was produced as part of a project funded by an external party or in cooperation with an organisation, we say so alongside the material.",
         ],
       },
@@ -186,7 +189,7 @@ export const PUBLISHING_PRINCIPLES_CONTENT: LegalDocContent = {
         icon: "History",
         heading: "Errors and changes",
         paragraphs: [
-          "Every change affecting the facts or meaning of material is recorded in its change history, distinguishing an update, a correction and a rectification. Details and how to report an error are set out in our corrections policy (/en/polityka-korekt).",
+          "Every change affecting the facts or meaning of material is recorded in the update history below it, with a date and a description of the change. To report an error, write to the address given below.",
         ],
       },
       {

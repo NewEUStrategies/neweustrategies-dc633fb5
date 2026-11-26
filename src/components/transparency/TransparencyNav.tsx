@@ -3,10 +3,11 @@
 // pozycję czyta router. Wzorzec i uzasadnienie: components/legal/LegalDocSwitcher.
 import { Link, useRouterState } from "@tanstack/react-router";
 import { resolveTransparencyNav } from "@/lib/transparency/nav";
+import { useTransparencyVisibility } from "@/lib/transparency/useTransparencyVisibility";
 
 export function TransparencyNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const nav = resolveTransparencyNav(pathname);
+  const nav = resolveTransparencyNav(pathname, useTransparencyVisibility());
 
   return (
     <nav aria-label={nav.label} className="rounded-lg border border-border bg-muted/20 p-3 sm:p-4">

@@ -211,7 +211,16 @@ const NAV_LABEL: Record<AppLang, string> = {
  * ma prowadzić do /en pozostałych dokumentów także wtedy, gdy przyszedł na nią
  * bot albo czytelnik z linku zewnętrznego, bez ustawionego ciasteczka języka.
  */
-export function resolveLegalNav(pathname: string): LegalNav {
+export function resolveLegalNav(
+  pathname: string,
+  /**
+   * Czy dokument wolno linkować (domyślnie każdy). Strony prywatnych sekcji
+   * przejrzystości odpowiadają 404-ką, więc przełącznik ich nie pokazuje -
+   * predykat podaje komponent z przełącznika widoczności, a ten moduł
+   * zostaje wolny od zależności (patrz nagłówek pliku).
+   */
+  isVisible: (path: string) => boolean = () => true,
+): LegalNav {
   const { lang, pathname: bare } = stripLangPrefix(pathname);
   const resolvedLang = lang ?? DEFAULT_LANG;
   const normalized = bare.length > 1 ? bare.replace(/\/+$/, "") : bare;
@@ -220,12 +229,14 @@ export function resolveLegalNav(pathname: string): LegalNav {
   const groups = LEGAL_DOC_GROUPS.map((group) => ({
     id: group.id,
     label: resolvedLang === "en" ? group.labelEn : group.labelPl,
-    items: LEGAL_DOC_INDEX.filter((entry) => entry.group === group.id).map((entry) => ({
-      key: entry.key,
-      label: resolvedLang === "en" ? entry.labelEn : entry.labelPl,
-      href: localizedPath(entry.path, resolvedLang),
-      active: entry.key === activeEntry?.key,
-    })),
+    items: LEGAL_DOC_INDEX.filter((entry) => entry.group === group.id && isVisible(entry.path)).map(
+      (entry) => ({
+        key: entry.key,
+        label: resolvedLang === "en" ? entry.labelEn : entry.labelPl,
+        href: localizedPath(entry.path, resolvedLang),
+        active: entry.key === activeEntry?.key,
+      }),
+    ),
   })).filter((group) => group.items.length > 0);
 
   return {

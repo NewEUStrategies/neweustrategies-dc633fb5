@@ -1,7 +1,12 @@
-// Panel przejrzystości instytucjonalnej (K11): /admin/transparency - dane
-// stron /finansowanie, /rada-programowa i /raport-roczny w trzech zakładkach.
-// Polityka korekt i zasady wydawnicze to dokumenty wersjonowane, więc żyją
-// w /admin/versions (link w nagłówku).
+// Panel przejrzystości instytucjonalnej (K11): /admin/transparency.
+//
+// DECYZJA WŁAŚCICIELA 2026-11-26: finansowanie, raporty roczne, polityka
+// korekt i zasady wydawnicze są PRYWATNE - widzi je wyłącznie administrator,
+// dopóki nie przełączy sekcji na publiczną (karta „Widoczność sekcji").
+// Zakładki finansowania i raportów renderują się więc tylko administratorowi
+// (baza i tak nie wydaje tych danych nikomu innemu - RLS), a skład organów
+// (/rada-programowa, strona publiczna) prowadzi cała redakcja. Polityka
+// korekt i zasady wydawnicze to dokumenty wersjonowane w /admin/versions.
 //
 // BEZ WŁASNEGO `<AdminShell>`: trasa jest dzieckiem layoutu `/admin`, który
 // sam owija `<Outlet/>` w powłokę panelu (uzasadnienie: admin.glossary.tsx).
@@ -16,12 +21,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FundingSourcesPanel } from "@/components/admin/transparency/FundingSourcesPanel";
 import { PeoplePanel } from "@/components/admin/transparency/PeoplePanel";
 import { AnnualReportsPanel } from "@/components/admin/transparency/AnnualReportsPanel";
+import { VisibilityCard } from "@/components/admin/transparency/VisibilityCard";
+import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/admin/transparency")({
   head: () =>
     adminPageHead(
       "Przejrzystość instytucjonalna - Treść",
-      "Źródła finansowania, skład organów i rady programowej oraz raporty roczne publikowane na stronach przejrzystości. Panel administracyjny New European Strategies.",
+      "Widoczność sekcji przejrzystości, źródła finansowania, skład organów i raporty roczne. Panel administracyjny New European Strategies.",
     ),
   component: TransparencyAdmin,
 });
@@ -31,6 +38,7 @@ function TransparencyAdmin() {
   // kontrakt co pozostałe nakładki `i18n-admin-*`.
   ensureAdminTransparencyI18n();
   const { t } = useTranslation();
+  const { isAdmin } = useAuth();
   const year = siteYear();
 
   return (
@@ -54,21 +62,31 @@ function TransparencyAdmin() {
         </p>
       </header>
 
-      <Tabs defaultValue="funding" className="space-y-4">
+      <VisibilityCard />
+
+      <Tabs defaultValue={isAdmin ? "funding" : "people"} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="funding">{t("adminTransparency.tabs.funding")}</TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger value="funding">{t("adminTransparency.tabs.funding")}</TabsTrigger>
+          )}
           <TabsTrigger value="people">{t("adminTransparency.tabs.people")}</TabsTrigger>
-          <TabsTrigger value="reports">{t("adminTransparency.tabs.reports")}</TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger value="reports">{t("adminTransparency.tabs.reports")}</TabsTrigger>
+          )}
         </TabsList>
-        <TabsContent value="funding">
-          <FundingSourcesPanel defaultYear={year} />
-        </TabsContent>
+        {isAdmin && (
+          <TabsContent value="funding">
+            <FundingSourcesPanel defaultYear={year} />
+          </TabsContent>
+        )}
         <TabsContent value="people">
           <PeoplePanel />
         </TabsContent>
-        <TabsContent value="reports">
-          <AnnualReportsPanel defaultYear={year - 1} />
-        </TabsContent>
+        {isAdmin && (
+          <TabsContent value="reports">
+            <AnnualReportsPanel defaultYear={year - 1} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

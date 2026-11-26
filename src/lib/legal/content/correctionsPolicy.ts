@@ -2,12 +2,14 @@
 // źródło prawdy dla publicznej strony /polityka-korekt oraz dla wersjonowania
 // w /admin/versions.
 //
-// ZAKRES: MODUŁ PRZEJRZYSTOŚCI INSTYTUCJONALNEJ (K11). Dokument opisuje to, co
-// serwis robi naprawdę - i nic ponad to:
-//   - trzy rodzaje wpisu w historii zmian wpisu (`post_changelog.kind`):
-//     aktualizacja, korekta i sprostowanie; strona wpisu pokazuje rodzaj przy
-//     każdym wpisie, a korekty i sprostowania trafiają do danych
-//     strukturalnych artykułu (schema.org `correction`),
+// ZAKRES: MODUŁ PRZEJRZYSTOŚCI INSTYTUCJONALNEJ (K11). SEKCJA PRYWATNA
+// (decyzja właściciela 2026-11-26: „nie prowadzimy aktualnie") - strona
+// /polityka-korekt odpowiada 404-ką, dopóki administrator jej nie upubliczni
+// w /admin/transparency; tekst jest projektem do zatwierdzenia w
+// /admin/versions. Dokument opisuje wyłącznie to, co serwis potrafi:
+//   - sekcję „Historia aktualizacji" pod materiałem (`post_changelog`:
+//     data i opis zmiany, bez osobnego pola rodzaju - rodzaj zmiany mówi
+//     opis wpisu),
 //   - tryb sprostowania z art. 31a-33 ustawy - Prawo prasowe. Dokument NIE
 //     przesądza, że serwis jest prasą w rozumieniu ustawy; deklaruje, że ten
 //     tryb stosujemy do każdego wniosku osoby, której materiał dotyczy.
@@ -26,7 +28,7 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
     ...CORRECTIONS_POLICY_META.pl,
     updated: `Ostatnia aktualizacja: ${TRANSPARENCY_DOCS_UPDATED}`,
     footnote:
-      "Polityka uzupełnia zasady wydawnicze (/zasady-wydawnicze). Każda zmiana tego dokumentu jest publikowana jako nowa wersja z datą.",
+      "Polityka uzupełnia zasady wydawnicze fundacji. Każda zmiana tego dokumentu jest publikowana jako nowa wersja z datą.",
     sections: [
       {
         id: "zakres",
@@ -42,12 +44,12 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
         icon: "ListChecks",
         heading: "Aktualizacja, korekta i sprostowanie",
         paragraphs: [
-          "W historii zmian pod materiałem każdy wpis ma jeden z trzech rodzajów. Rozróżniamy je, bo znaczą co innego dla czytelnika:",
+          "Opis każdego wpisu w historii aktualizacji pod materiałem mówi, z jaką zmianą mamy do czynienia. Rozróżniamy trzy, bo znaczą co innego dla czytelnika:",
         ],
         bullets: [
           "Aktualizacja - uzupełnienie materiału o nowe dane lub zdarzenia, które nastąpiły po publikacji. Nie oznacza, że wcześniejsza wersja zawierała błąd.",
           "Korekta - poprawienie błędu merytorycznego (faktu, liczby, daty, nazwy, cytatu albo przypisania wypowiedzi), który wykryła redakcja lub zgłosił czytelnik. Wpis mówi, co było błędne i jak brzmi poprawna informacja.",
-          "Sprostowanie - publikacja na wniosek osoby lub podmiotu, którego materiał dotyczy, w trybie opisanym niżej. Wpis wskazuje, że jest sprostowaniem, i odsyła do jego treści.",
+          "Sprostowanie - publikacja na wniosek osoby lub podmiotu, którego materiał dotyczy, w trybie opisanym niżej. Wpis wskazuje, że jest sprostowaniem.",
           "Poprawki literówek, interpunkcji i stylu, które nie zmieniają sensu, wprowadzamy bez wpisu w historii zmian.",
         ],
       },
@@ -56,10 +58,9 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
         icon: "History",
         heading: "Jak oznaczamy zmiany",
         bullets: [
-          "Pod materiałem znajduje się sekcja „Historia zmian” z datą, rodzajem i opisem każdej zmiany. Sekcja jest częścią strony wysyłanej przez serwer, a nie elementem doładowywanym w przeglądarce, więc widzą ją także wyszukiwarki i archiwa internetu.",
-          "Korekty i sprostowania publikujemy również w danych strukturalnych artykułu (schema.org, właściwość correction), z których korzystają wyszukiwarki i narzędzia weryfikujące wiarygodność źródeł.",
+          "Pod materiałem znajduje się sekcja „Historia aktualizacji” z datą i opisem każdej zmiany.",
           "Data ostatniej modyfikacji materiału jest widoczna w jego metadanych.",
-          "Wpisów o korektach i sprostowaniach nie usuwamy z historii zmian. Historia zmian dokumentuje, jak zmieniała się treść - jej skracanie przekreślałoby jej sens.",
+          "Wpisów o korektach i sprostowaniach nie usuwamy z historii aktualizacji. Historia dokumentuje, jak zmieniała się treść - jej skracanie przekreślałoby jej sens.",
         ],
       },
       {
@@ -82,7 +83,7 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
         bullets: [
           `Wniosek kierujesz w formie pisemnej na adres ${LEGAL_ENTITY_FULL}, ${LEGAL_ENTITY_ADDRESS}, albo na adres ${LEGAL_CONTACT_EMAIL}, w terminie 21 dni od dnia publikacji materiału.`,
           "Wniosek powinien wskazywać materiał, którego dotyczy, i zawierać proponowany tekst sprostowania oraz dane wnioskodawcy pozwalające na kontakt.",
-          "Sprostowanie publikujemy bezpłatnie, przy materiale, którego dotyczy, i odnotowujemy je w historii zmian jako sprostowanie.",
+          "Sprostowanie publikujemy bezpłatnie, przy materiale, którego dotyczy, i odnotowujemy je w historii aktualizacji jako sprostowanie.",
           "Jeżeli odmawiamy publikacji z przyczyn przewidzianych w ustawie, przekazujemy wnioskodawcy na piśmie informację o odmowie i jej przyczynach.",
         ],
       },
@@ -110,7 +111,7 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
     ...CORRECTIONS_POLICY_META.en,
     updated: `Last updated: ${TRANSPARENCY_DOCS_UPDATED}`,
     footnote:
-      "This policy complements our publishing principles (/en/zasady-wydawnicze). Every change to this document is published as a new, dated version.",
+      "This policy complements the foundation's publishing principles. Every change to this document is published as a new, dated version.",
     sections: [
       {
         id: "zakres",
@@ -126,12 +127,12 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
         icon: "ListChecks",
         heading: "Update, correction and rectification",
         paragraphs: [
-          "Each entry in the change history below a piece of material has one of three types. We keep them apart because they mean different things to the reader:",
+          "The description of each entry in the update history below a piece of material says which kind of change it is. We distinguish three, because they mean different things to the reader:",
         ],
         bullets: [
           "Update - new data or events that occurred after publication are added. It does not mean the earlier version contained an error.",
           "Correction - a factual error (a fact, figure, date, name, quotation or attribution) found by the editorial team or reported by a reader is fixed. The entry states what was wrong and what the correct information is.",
-          "Rectification - publication at the request of the person or organisation the material concerns, under the procedure described below. The entry states that it is a rectification and points to its text.",
+          "Rectification - publication at the request of the person or organisation the material concerns, under the procedure described below. The entry states that it is a rectification.",
           "Typos, punctuation and style fixes that do not change the meaning are made without a change-history entry.",
         ],
       },
@@ -140,10 +141,9 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
         icon: "History",
         heading: "How we label changes",
         bullets: [
-          "Below each piece of material there is a “Change history” section listing the date, type and description of every change. The section is part of the page sent by the server, not loaded later in the browser, so search engines and web archives see it too.",
-          "Corrections and rectifications are also published in the article's structured data (schema.org, the correction property), which search engines and source-credibility tools rely on.",
+          "Below each piece of material there is an “Update history” section listing the date and description of every change.",
           "The date the material was last modified is shown in its metadata.",
-          "We never delete correction or rectification entries from the change history. The history documents how the text changed; trimming it would defeat its purpose.",
+          "We never delete correction or rectification entries from the update history. The history documents how the text changed; trimming it would defeat its purpose.",
         ],
       },
       {
@@ -166,7 +166,7 @@ export const CORRECTIONS_POLICY_CONTENT: LegalDocContent = {
         bullets: [
           `Send your request in writing to ${LEGAL_ENTITY_FULL}, ${LEGAL_ENTITY_ADDRESS}, or to ${LEGAL_CONTACT_EMAIL}, within 21 days of the date the material was published.`,
           "The request should identify the material concerned and include the proposed text of the rectification and contact details of the person making it.",
-          "We publish rectifications free of charge, alongside the material concerned, and record them in the change history as rectifications.",
+          "We publish rectifications free of charge, alongside the material concerned, and record them in the update history as rectifications.",
           "If we refuse publication on grounds provided for in the Act, we inform the requester in writing of the refusal and the reasons for it.",
         ],
       },

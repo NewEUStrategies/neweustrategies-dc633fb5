@@ -142,6 +142,12 @@ interface DocCase {
   route: Parameters<typeof renderRoute>[0]["route"];
   /** Tytuł PL/EN z lekkiego modułu meta - napis zastępczy `head()`. */
   meta: { pl: { title: string }; en: { title: string } };
+  /**
+   * Dokument sekcji przejrzystości bramkowany przełącznikiem widoczności
+   * (`lib/transparency/visibility.ts`). Przy awarii odczytu przełącznik jest
+   * nieznany, więc strona domyka się 404-ką - prywatność przed dostępnością.
+   */
+  gated?: true;
 }
 
 /**
@@ -205,12 +211,14 @@ const DOKUMENTY: readonly DocCase[] = [
     key: "corrections_policy",
     route: CorrectionsPolicyRoute,
     meta: CORRECTIONS_POLICY_META,
+    gated: true,
   },
   {
     path: "/zasady-wydawnicze",
     key: "publishing_principles",
     route: PublishingPrinciplesRoute,
     meta: PUBLISHING_PRINCIPLES_META,
+    gated: true,
   },
 ];
 
@@ -234,6 +242,19 @@ function testClient(): QueryClient {
 function planPusto(): void {
   h.db?.setResponse("pages", ok(null));
   h.db?.setResponse("legal_document_versions", ok(null));
+  // Polityka korekt i zasady wydawnicze to sekcje PRYWATNE do czasu
+  // upublicznienia przez administratora (decyzja właściciela 2026-11-26).
+  // Ten plik dowodzi kontraktu strony prawnej, więc obie są tu upublicznione;
+  // zachowanie sekcji prywatnej przypina osobny blok niżej.
+  h.db?.setResponse(
+    "site_settings",
+    ok([
+      {
+        key: "transparency_visibility",
+        value: { corrections_policy: true, publishing_principles: true },
+      },
+    ]),
+  );
 }
 
 function titleOf(meta: ReturnType<typeof routeHead>["meta"]): string {
@@ -339,10 +360,18 @@ describe.each(DOKUMENTY)("trasa prawna $path", (doc) => {
       queryClient: testClient(),
     });
 
+    if (doc.gated) {
+      // Przełącznik nieznany = sekcja zamknięta (404 bez zapisu w cache).
+      expect(screen.queryByRole("heading", { level: 1, name: doc.meta.pl.title })).toBeNull();
+      expect(h.cacheControl.at(-1)).toContain("no-store");
+      return;
+    }
     expect(screen.getByRole("heading", { level: 1, name: doc.meta.pl.title })).toBeInTheDocument();
   });
 
   it("awaria odczytu daje KRÓTKĄ świeżość, a nie `no-store` - dokument zostaje zapisywalny", async () => {
+    // Dokument bramkowany domyka się przy awarii (przypadek wyżej).
+    if (doc.gated) return;
     // DOWÓD NEGATYWNY. Degraduje tu WARSTWA OPCJONALNA (nadpisania SEO,
     // opublikowana wersja), a nie treść: tekst dokumentu żyje w rejestrze
     // w kodzie, więc czytelnik dostaje stronę KOMPLETNĄ - niekanoniczną tylko
@@ -380,6 +409,29 @@ describe.each(DOKUMENTY)("trasa prawna $path", (doc) => {
     });
 
     expect(h.cacheControl.at(-1)).toBe(contentCacheControl());
+  });
+});
+
+describe.each([
+  { path: "/polityka-korekt", route: CorrectionsPolicyRoute, meta: CORRECTIONS_POLICY_META },
+  {
+    path: "/zasady-wydawnicze",
+    route: PublishingPrinciplesRoute,
+    meta: PUBLISHING_PRINCIPLES_META,
+  },
+])("sekcja PRYWATNA $path", (doc) => {
+  it("odpowiada 404-ką bez treści i bez odczytu wersji dokumentu", async () => {
+    h.requestUrl = `https://example.com${doc.path}`;
+    h.db?.setResponse("site_settings", ok([]));
+    await renderRoute({
+      route: doc.route,
+      path: doc.path,
+      initialEntry: doc.path,
+      queryClient: testClient(),
+    });
+    expect(screen.queryByRole("heading", { level: 1, name: doc.meta.pl.title })).toBeNull();
+    expect(h.db?.chainsFor("legal_document_versions")).toHaveLength(0);
+    expect(h.cacheControl.some((value) => value.includes("no-store"))).toBe(true);
   });
 });
 

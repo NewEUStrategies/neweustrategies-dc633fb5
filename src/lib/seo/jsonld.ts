@@ -19,6 +19,11 @@ import type { BreadcrumbItem } from "@/lib/breadcrumbs";
 import { homeLabel } from "@/lib/i18n/commonLabels";
 import { eventAddressLine, type EventAddressParts } from "@/lib/events/eventAddress";
 import type { OrganizationIdentity } from "@/lib/seo/organizationIdentity";
+import {
+  ALL_SECTIONS_PRIVATE,
+  type TransparencySection,
+  type TransparencyVisibility,
+} from "@/lib/transparency/visibilityModel";
 
 /**
  * Serialize a JSON-LD graph for embedding inside a <script> element. Plain
@@ -62,6 +67,11 @@ export interface OrganizationJsonLdInput {
    * wyłącznie na hoście kanonicznym marki; `null` = węzeł bez tych pól.
    */
   identity?: OrganizationIdentity | null;
+  /**
+   * Przełącznik sekcji przejrzystości (`lib/transparency/visibilityModel.ts`).
+   * Brak = wszystkie prywatne, czyli żadnego pola polityk w węźle.
+   */
+  transparencyVisibility?: TransparencyVisibility;
 }
 
 /**
@@ -78,21 +88,37 @@ const TRANSPARENCY_POLICY_PATHS = {
   actionableFeedbackPolicy: "/polityka-korekt",
 } as const;
 
+/** Sekcja przejrzystości, od której widoczności zależy każde pole. */
+const TRANSPARENCY_POLICY_SECTIONS: Record<
+  keyof typeof TRANSPARENCY_POLICY_PATHS,
+  TransparencySection
+> = {
+  publishingPrinciples: "publishing_principles",
+  correctionsPolicy: "corrections_policy",
+  ownershipFundingInfo: "funding",
+  actionableFeedbackPolicy: "corrections_policy",
+};
+
 /** Pola tożsamości rejestrowej węzła Organization (puste, gdy brak faktów). */
 function organizationIdentityFields(
   identity: OrganizationIdentity | null | undefined,
   lang: Lang,
   origin: string,
+  visibility: TransparencyVisibility,
 ): Record<string, unknown> {
   if (!identity) return {};
   // Polityki wydawcy towarzyszą FAKTOM REJESTROWYM: tylko host kanoniczny
   // marki ma tożsamość wydawcy, a treść tych stron (dokumenty bazowe w kodzie)
   // opisuje właśnie tego wydawcę - inny najemca nie może się nimi podpisać.
+  // Pole wskazuje stronę WYŁĄCZNIE upublicznionej sekcji: prywatna odpowiada
+  // 404-ką (decyzja właściciela 2026-11-26), a węzeł nie może wskazywać 404.
   const policies = Object.fromEntries(
-    Object.entries(TRANSPARENCY_POLICY_PATHS).map(([property, path]) => [
-      property,
-      absoluteUrl(origin, localizedPath(path, lang)),
-    ]),
+    (Object.keys(TRANSPARENCY_POLICY_PATHS) as Array<keyof typeof TRANSPARENCY_POLICY_PATHS>)
+      .filter((property) => visibility[TRANSPARENCY_POLICY_SECTIONS[property]])
+      .map((property) => [
+        property,
+        absoluteUrl(origin, localizedPath(TRANSPARENCY_POLICY_PATHS[property], lang)),
+      ]),
   );
   return {
     ...policies,
@@ -156,7 +182,12 @@ export function organizationJsonLd(input: OrganizationJsonLdInput): Record<strin
     ...(alternateName ? { alternateName } : {}),
     url: input.origin,
     description: input.description?.trim() || SITE_DEFAULT_DESCRIPTION[input.lang],
-    ...organizationIdentityFields(input.identity, input.lang, input.origin),
+    ...organizationIdentityFields(
+      input.identity,
+      input.lang,
+      input.origin,
+      input.transparencyVisibility ?? ALL_SECTIONS_PRIVATE,
+    ),
     ...(input.logoUrl ? { logo: { "@type": "ImageObject", url: input.logoUrl } } : {}),
     ...(sameAs.length ? { sameAs } : {}),
     ...(contactPoint ? { contactPoint: [contactPoint] } : {}),

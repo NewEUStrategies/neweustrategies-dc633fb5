@@ -10,57 +10,50 @@
 -- Audyt pokrycia (docs/AUDYT_POKRYCIA_TESTAMI_MODULY_FUNKCJE_2026-08-18.md,
 -- §18.11, pozycja 9) zostawił moduł jako „niewykonany": brak tabel, tras i pól
 -- JSON-LD dla finansowania, rady programowej, raportu rocznego i polityki
--- korekt, a „Historia aktualizacji" wpisu nie odróżnia sprostowania od
--- aktualizacji. Ta migracja daje warstwę danych; trasy, panel i JSON-LD są
--- w kodzie tego samego PR.
+-- korekt. Ta migracja daje warstwę danych; trasy i panel są w kodzie tego
+-- samego PR.
 --
 -- CO ZMIENIA
---   1) `post_changelog.kind` - rodzaj wpisu historii: 'update' (aktualizacja),
---      'correction' (korekta redakcyjna błędu merytorycznego) albo
---      'rectification' (sprostowanie na wniosek, art. 31a Prawa prasowego).
---      Istniejące wiersze dostają 'update' - tak je dotąd prezentowano.
---   2) Trzy tabele publikowane na stronach /finansowanie, /rada-programowa
---      i /raport-roczny: `transparency_funding_sources`, `transparency_people`,
+--   1) Trzy tabele stron /finansowanie, /rada-programowa i /raport-roczny:
+--      `transparency_funding_sources`, `transparency_people`,
 --      `transparency_annual_reports`. Wzorzec RLS jak `glossary_terms`
 --      (20260720134000): odczyt publiczny po tenancie hosta, zapis w tenancie
---      sesji - tu dodatkowo tylko opublikowane wiersze i tylko role redakcyjne
---      (admin, super_admin, editor), bo `is_staff()` obejmuje autorów, a dane
---      o finansowaniu i składzie organów nie są ich materią.
+--      sesji, do tego wyłącznie wiersze opublikowane.
+--   2) WIDOCZNOŚĆ SEKCJI (decyzja właściciela 2026-11-26). Finansowanie,
+--      raporty roczne, polityka korekt i zasady wydawnicze są PRYWATNE:
+--      widzi je wyłącznie administrator, a użytkownicy zewnętrzni nie mają
+--      do nich dostępu - do czasu, aż administrator przełączy sekcję na
+--      publiczną. Przełącznik mieszka w `site_settings`
+--      (klucz `transparency_visibility`, obiekt sekcja -> boolean; zapis
+--      wyłącznie admin - polityki „site_settings admin insert/update");
+--      brak wiersza albo wartości = sekcja prywatna. Funkcja
+--      `transparency_section_is_public(text)` czyta go w politykach RLS,
+--      więc prywatność trzyma BAZA, a nie tylko trasa (404) w kodzie.
+--      Zapis i odczyt szkiców finansowania i raportów: admin i super_admin,
+--      bez redaktora. Skład organów (/rada-programowa) pozostaje publiczny
+--      i edytowalny przez redakcję (admin, super_admin, editor).
 --   3) Dwa nowe dokumenty wersjonowane w `legal_document_versions`:
 --      'corrections_policy' (/polityka-korekt) i 'publishing_principles'
---      (/zasady-wydawnicze). Lustro LEGAL_DOC_KEYS z src/lib/legal/types.ts -
---      CHECK kolumny `doc_key` i `_legal_assert_doc_key` (20261124103000).
+--      (/zasady-wydawnicze) - w CHECK `doc_key`. Polityka RESTRYKCYJNA
+--      `ldv_transparency_private_docs` zamyka je dla wszystkich poza
+--      administratorem, dopóki sekcja jest prywatna (permisywne polityki
+--      tabeli pozostają nietknięte). Klucze CELOWO nie trafiają do
+--      `_legal_assert_doc_key` (20261124103000): RPC `legal_current_version`
+--      to SECURITY DEFINER bez RLS, więc dopisanie ich tam otworzyłoby
+--      prywatny dokument przez RPC. Te dokumenty nie wymagają akceptacji.
 --   4) Wyłączenie (nie usunięcie) reguły przekierowania /statut -> /o-nas.
 --      Trasa /statut ma od pakietu zgodności 2026-09 własną stronę z danymi
 --      rejestrowymi wydawcy (art. 5 ustawy o świadczeniu usług drogą
---      elektroniczną), a reguła z panelu - sprzed tej strony - kierowała
---      czytelnika z powrotem na /o-nas. Middleware przekierowań działa przed
---      routerem, więc strona była nieosiągalna. Reguła zostaje w tabeli jako
---      wyłączona: redakcja może ją przywrócić w /admin/redirects.
+--      elektroniczną), a reguła z migracji 20260801152304 („legacy WP page")
+--      kierowała czytelnika z powrotem na /o-nas. Middleware przekierowań
+--      działa przed routerem, więc strona była nieosiągalna. Reguła zostaje
+--      w tabeli jako wyłączona: redakcja może ją przywrócić w /admin/redirects.
 --
 -- BEZPIECZNE DO PONOWNEGO WYKONANIA: IF NOT EXISTS, DROP ... IF EXISTS przed
 -- CREATE, więzy w blokach DO ... EXCEPTION, UPDATE z warunkiem na stan.
 -- ============================================================================
 
 SET lock_timeout = '5s';
-
--- ----------------------------------------------------------------------------
--- 1) Rodzaj wpisu historii zmian
--- ----------------------------------------------------------------------------
-ALTER TABLE public.post_changelog
-  ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'update';
-
-DO $$
-BEGIN
-  ALTER TABLE public.post_changelog
-    ADD CONSTRAINT post_changelog_kind_allowed
-    CHECK (kind IN ('update', 'correction', 'rectification'));
-EXCEPTION WHEN duplicate_object THEN NULL;
-END
-$$;
-
-COMMENT ON COLUMN public.post_changelog.kind IS
-  'update = aktualizacja; correction = korekta redakcyjna błędu; rectification = sprostowanie na wniosek (art. 31a Prawa prasowego). Lustro POST_CHANGELOG_KINDS w src/lib/queries/postChangelog.ts.';
 
 -- ----------------------------------------------------------------------------
 -- 2a) Źródła finansowania (/finansowanie)
@@ -340,10 +333,50 @@ ALTER TABLE public.transparency_funding_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transparency_people ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transparency_annual_reports ENABLE ROW LEVEL SECURITY;
 
--- Czytelnik: wyłącznie opublikowane wiersze tenanta bieżącego hosta.
+-- ----------------------------------------------------------------------------
+-- 2e) Widoczność sekcji (przełącznik administratora w `site_settings`)
+-- ----------------------------------------------------------------------------
+-- Czy sekcja jest publiczna u najemcy BIEŻĄCEGO HOSTA. SECURITY DEFINER, bo
+-- polityki RLS wołają ją w imieniu anon; czyta wyłącznie jeden klucz
+-- `site_settings`, który i tak jest publiczny („site_settings public read").
+-- Wartość inna niż JSON-owe `true` (brak wiersza, brak klucza, napis, null)
+-- znaczy PRYWATNA - zamknięcie jest domyślne.
+CREATE OR REPLACE FUNCTION public.transparency_section_is_public(p_section text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (
+      SELECT jsonb_typeof(s.value -> p_section) = 'boolean'
+             AND (s.value -> p_section) = 'true'::jsonb
+        FROM public.site_settings s
+       WHERE s.tenant_id = public.public_tenant_id()
+         AND s.key = 'transparency_visibility'
+       LIMIT 1
+    ),
+    false
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.transparency_section_is_public(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.transparency_section_is_public(text)
+  TO anon, authenticated, service_role;
+
+COMMENT ON FUNCTION public.transparency_section_is_public(text) IS
+  'Przełącznik widoczności sekcji przejrzystości (site_settings.transparency_visibility). Sekcje: funding, annual_reports, corrections_policy, publishing_principles - lustro TRANSPARENCY_SECTIONS w src/lib/transparency/visibility.ts.';
+
+-- Czytelnik: wyłącznie opublikowane wiersze tenanta bieżącego hosta, a dla
+-- finansowania i raportów - dopiero gdy administrator upublicznił sekcję.
 DROP POLICY IF EXISTS "transparency funding public read" ON public.transparency_funding_sources;
 CREATE POLICY "transparency funding public read" ON public.transparency_funding_sources
-  FOR SELECT USING (is_published AND tenant_id = public.public_tenant_id());
+  FOR SELECT USING (
+    is_published
+    AND tenant_id = public.public_tenant_id()
+    AND public.transparency_section_is_public('funding')
+  );
 
 DROP POLICY IF EXISTS "transparency people public read" ON public.transparency_people;
 CREATE POLICY "transparency people public read" ON public.transparency_people
@@ -351,44 +384,48 @@ CREATE POLICY "transparency people public read" ON public.transparency_people
 
 DROP POLICY IF EXISTS "transparency reports public read" ON public.transparency_annual_reports;
 CREATE POLICY "transparency reports public read" ON public.transparency_annual_reports
-  FOR SELECT USING (is_published AND tenant_id = public.public_tenant_id());
-
--- Redakcja (admin, super_admin, editor) w tenancie sesji: całość, także
--- szkice. Ten sam zestaw ról co wersje dokumentów prawnych.
-DROP POLICY IF EXISTS "transparency funding editors manage" ON public.transparency_funding_sources;
-CREATE POLICY "transparency funding editors manage" ON public.transparency_funding_sources
-  FOR ALL TO authenticated
-  USING (
-    tenant_id = public.current_tenant_id()
-    AND (public.has_role(auth.uid(), 'admin'::app_role)
-         OR public.has_role(auth.uid(), 'super_admin'::app_role)
-         OR public.has_role(auth.uid(), 'editor'::app_role))
-  )
-  WITH CHECK (
-    tenant_id = public.current_tenant_id()
-    AND (public.has_role(auth.uid(), 'admin'::app_role)
-         OR public.has_role(auth.uid(), 'super_admin'::app_role)
-         OR public.has_role(auth.uid(), 'editor'::app_role))
+  FOR SELECT USING (
+    is_published
+    AND tenant_id = public.public_tenant_id()
+    AND public.transparency_section_is_public('annual_reports')
   );
 
-DROP POLICY IF EXISTS "transparency people editors manage" ON public.transparency_people;
-CREATE POLICY "transparency people editors manage" ON public.transparency_people
+-- Finansowanie i raporty: WYŁĄCZNIE administrator (admin, super_admin)
+-- w tenancie sesji - całość, także szkice. Redaktor nie widzi tych danych.
+DROP POLICY IF EXISTS "transparency funding editors manage" ON public.transparency_funding_sources;
+DROP POLICY IF EXISTS "transparency funding admins manage" ON public.transparency_funding_sources;
+CREATE POLICY "transparency funding admins manage" ON public.transparency_funding_sources
   FOR ALL TO authenticated
   USING (
     tenant_id = public.current_tenant_id()
     AND (public.has_role(auth.uid(), 'admin'::app_role)
-         OR public.has_role(auth.uid(), 'super_admin'::app_role)
-         OR public.has_role(auth.uid(), 'editor'::app_role))
+         OR public.has_role(auth.uid(), 'super_admin'::app_role))
   )
   WITH CHECK (
     tenant_id = public.current_tenant_id()
     AND (public.has_role(auth.uid(), 'admin'::app_role)
-         OR public.has_role(auth.uid(), 'super_admin'::app_role)
-         OR public.has_role(auth.uid(), 'editor'::app_role))
+         OR public.has_role(auth.uid(), 'super_admin'::app_role))
   );
 
 DROP POLICY IF EXISTS "transparency reports editors manage" ON public.transparency_annual_reports;
-CREATE POLICY "transparency reports editors manage" ON public.transparency_annual_reports
+DROP POLICY IF EXISTS "transparency reports admins manage" ON public.transparency_annual_reports;
+CREATE POLICY "transparency reports admins manage" ON public.transparency_annual_reports
+  FOR ALL TO authenticated
+  USING (
+    tenant_id = public.current_tenant_id()
+    AND (public.has_role(auth.uid(), 'admin'::app_role)
+         OR public.has_role(auth.uid(), 'super_admin'::app_role))
+  )
+  WITH CHECK (
+    tenant_id = public.current_tenant_id()
+    AND (public.has_role(auth.uid(), 'admin'::app_role)
+         OR public.has_role(auth.uid(), 'super_admin'::app_role))
+  );
+
+-- Skład organów: strona publiczna, redakcja (admin, super_admin, editor).
+-- `is_staff()` obejmuje autorów, a skład organów nie jest ich materią.
+DROP POLICY IF EXISTS "transparency people editors manage" ON public.transparency_people;
+CREATE POLICY "transparency people editors manage" ON public.transparency_people
   FOR ALL TO authenticated
   USING (
     tenant_id = public.current_tenant_id()
@@ -435,27 +472,32 @@ ALTER TABLE public.legal_document_versions
 
 COMMENT ON CONSTRAINT legal_document_versions_doc_key_allowed
   ON public.legal_document_versions IS
-  'Lustro LEGAL_DOC_KEYS z src/lib/legal/types.ts. Nowy dokument prawny = wpis tutaj, w _legal_assert_doc_key ORAZ w rejestrze w kodzie.';
+  'Lustro LEGAL_DOC_KEYS z src/lib/legal/types.ts. Nowy dokument prawny = wpis tutaj ORAZ w rejestrze w kodzie; dokument wymagający akceptacji także w _legal_assert_doc_key.';
 
--- Ciało bajt w bajt z 20261124103000 poza listą kluczy.
-CREATE OR REPLACE FUNCTION public._legal_assert_doc_key(p_doc_key text)
-RETURNS void
-LANGUAGE plpgsql
-IMMUTABLE
-SET search_path = public
-AS $$
-BEGIN
-  IF p_doc_key IS NULL OR p_doc_key NOT IN (
-    'terms', 'privacy', 'refunds', 'subscriptions', 'rodo', 'privacy_governance',
-    'data_processing', 'communications', 'clubs', 'moderation', 'events',
-    'ai_transparency', 'statute', 'corrections_policy', 'publishing_principles'
-  ) THEN
-    RAISE EXCEPTION 'invalid_doc_key' USING ERRCODE = '22023';
-  END IF;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public._legal_assert_doc_key(text) FROM PUBLIC, anon, authenticated;
+-- Dokumenty sekcji prywatnych: polityka RESTRYKCYJNA (AND z permisywnymi).
+-- Dopóki sekcja jest prywatna, wiersze tych dwóch kluczy - także wersje
+-- opublikowane - widzi i zmienia wyłącznie administrator; anon i redaktor
+-- nie dostają ich ani odczytem, ani zapisem. Po upublicznieniu sekcji
+-- dokument wraca do zwykłego modelu dokumentów prawnych (odczyt publiczny
+-- wersji opublikowanej, edycja jak pozostałe dokumenty). Pozostałe klucze
+-- przechodzą przez pierwszy człon bez zmian.
+DROP POLICY IF EXISTS "ldv_transparency_private_docs" ON public.legal_document_versions;
+CREATE POLICY "ldv_transparency_private_docs"
+  ON public.legal_document_versions
+  AS RESTRICTIVE
+  FOR ALL TO anon, authenticated
+  USING (
+    doc_key NOT IN ('corrections_policy', 'publishing_principles')
+    OR public.has_role(auth.uid(), 'admin'::app_role)
+    OR public.has_role(auth.uid(), 'super_admin'::app_role)
+    OR public.transparency_section_is_public(doc_key)
+  )
+  WITH CHECK (
+    doc_key NOT IN ('corrections_policy', 'publishing_principles')
+    OR public.has_role(auth.uid(), 'admin'::app_role)
+    OR public.has_role(auth.uid(), 'super_admin'::app_role)
+    OR public.transparency_section_is_public(doc_key)
+  );
 
 -- ----------------------------------------------------------------------------
 -- 4) Reguła /statut -> /o-nas: wyłączona, nie usunięta

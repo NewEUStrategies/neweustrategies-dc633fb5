@@ -5,6 +5,11 @@
 import { DEFAULT_LANG, localizedPath, stripLangPrefix } from "@/lib/i18n/localePath";
 import type { AppLang } from "@/lib/i18n/localePath";
 import { TRANSPARENCY_PAGE_PATHS } from "./meta";
+import {
+  ALL_SECTIONS_PRIVATE,
+  isPathPubliclyVisible,
+  type TransparencyVisibility,
+} from "./visibilityModel";
 
 export interface TransparencyNavEntry {
   path: string;
@@ -57,14 +62,24 @@ const NAV_LABEL: Record<AppLang, string> = {
   en: "Institutional transparency",
 };
 
-export function resolveTransparencyNav(pathname: string): TransparencyNav {
+/**
+ * Sekcje prywatne (finansowanie, raporty, polityka korekt, zasady wydawnicze -
+ * `visibility.ts`) NIE trafiają do nawigacji: czytelnik nie dostaje linku
+ * do strony, która odpowiada mu 404-ką. Domyślnie wszystkie są prywatne.
+ */
+export function resolveTransparencyNav(
+  pathname: string,
+  visibility: TransparencyVisibility = ALL_SECTIONS_PRIVATE,
+): TransparencyNav {
   const { lang, pathname: bare } = stripLangPrefix(pathname);
   const resolvedLang = lang ?? DEFAULT_LANG;
   const normalized = bare.length > 1 ? bare.replace(/\/+$/, "") : bare;
   return {
     lang: resolvedLang,
     label: NAV_LABEL[resolvedLang],
-    items: TRANSPARENCY_NAV_ENTRIES.map((entry) => ({
+    items: TRANSPARENCY_NAV_ENTRIES.filter((entry) =>
+      isPathPubliclyVisible(entry.path, visibility),
+    ).map((entry) => ({
       label: resolvedLang === "en" ? entry.labelEn : entry.labelPl,
       href: localizedPath(entry.path, resolvedLang),
       active: entry.path === normalized,

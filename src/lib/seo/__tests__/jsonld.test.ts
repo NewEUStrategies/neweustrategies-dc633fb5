@@ -121,28 +121,56 @@ describe("organizationJsonLd", () => {
     expect(org.sameAs).toEqual(["https://www.wikidata.org/wiki/Q1"]);
   });
 
-  it("wskazuje strony przejrzystości (K11) w języku węzła - tylko z tożsamością wydawcy", () => {
-    const pl = organizationJsonLd({
+  it("sekcje prywatne (domyślnie wszystkie) nie dają pól polityk - węzeł nie wskazuje 404", () => {
+    const org = organizationJsonLd({
       origin: ORIGIN,
       lang: "pl",
       identity: NES_ORGANIZATION_IDENTITY,
     });
-    expect(pl.publishingPrinciples).toBe(`${ORIGIN}/zasady-wydawnicze`);
-    expect(pl.correctionsPolicy).toBe(`${ORIGIN}/polityka-korekt`);
+    for (const field of [
+      "publishingPrinciples",
+      "correctionsPolicy",
+      "ownershipFundingInfo",
+      "actionableFeedbackPolicy",
+    ]) {
+      expect(field in org, field).toBe(false);
+    }
+  });
+
+  it("upublicznione sekcje wskazują swoje strony w języku węzła - tylko z tożsamością wydawcy", () => {
+    const transparencyVisibility = {
+      funding: true,
+      annual_reports: false,
+      corrections_policy: true,
+      publishing_principles: false,
+    };
+    const pl = organizationJsonLd({
+      origin: ORIGIN,
+      lang: "pl",
+      identity: NES_ORGANIZATION_IDENTITY,
+      transparencyVisibility,
+    });
     expect(pl.ownershipFundingInfo).toBe(`${ORIGIN}/finansowanie`);
+    expect(pl.correctionsPolicy).toBe(`${ORIGIN}/polityka-korekt`);
     expect(pl.actionableFeedbackPolicy).toBe(`${ORIGIN}/polityka-korekt`);
+    expect("publishingPrinciples" in pl).toBe(false);
 
     const en = organizationJsonLd({
       origin: ORIGIN,
       lang: "en",
       identity: NES_ORGANIZATION_IDENTITY,
+      transparencyVisibility,
     });
     expect(en.correctionsPolicy).toBe(`${ORIGIN}/en/polityka-korekt`);
 
     // Inny najemca (brak tożsamości wydawcy) nie podpisuje się politykami NES.
-    const foreign = organizationJsonLd({ origin: ORIGIN, lang: "pl", identity: null });
+    const foreign = organizationJsonLd({
+      origin: ORIGIN,
+      lang: "pl",
+      identity: null,
+      transparencyVisibility,
+    });
     expect("correctionsPolicy" in foreign).toBe(false);
-    expect("ownershipFundingInfo" in foreign).toBe(false);
   });
 });
 

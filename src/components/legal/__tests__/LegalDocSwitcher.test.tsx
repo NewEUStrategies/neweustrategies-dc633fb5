@@ -25,7 +25,9 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axeViolations, summarize } from "@/test/axe";
+import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 
 const h = vi.hoisted(() => ({ pathname: "/polityka-prywatnosci" }));
 
@@ -41,9 +43,20 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 import { LegalDocSwitcher } from "../LegalDocSwitcher";
 
-function mountAt(pathname: string) {
+/**
+ * Mapa ustawień jest ZASIANA: przełącznik czyta z niej widoczność sekcji
+ * przejrzystości (polityka korekt i zasady wydawnicze są domyślnie prywatne,
+ * decyzja właściciela 2026-11-26). Pusta mapa = stan domyślny.
+ */
+function mountAt(pathname: string, settings: Record<string, unknown> = {}) {
   h.pathname = pathname;
-  return render(<LegalDocSwitcher />);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(siteSettingsQueryOptions.queryKey, settings);
+  return render(
+    <QueryClientProvider client={client}>
+      <LegalDocSwitcher />
+    </QueryClientProvider>,
+  );
 }
 
 afterEach(() => {
@@ -52,20 +65,32 @@ afterEach(() => {
 });
 
 describe("LegalDocSwitcher", () => {
-  it("renderuje piętnaście zakładek, a każda jest linkiem z własnym adresem", () => {
+  it("renderuje trzynaście zakładek, a każda jest linkiem z własnym adresem", () => {
     mountAt("/polityka-prywatnosci");
     const nav = screen.getByRole("navigation", { name: "Dokumenty prawne" });
     const links = within(nav).getAllByRole("link");
 
-    expect(links).toHaveLength(15);
+    expect(links).toHaveLength(13);
     const hrefs = links.map((a) => a.getAttribute("href"));
-    expect(new Set(hrefs).size).toBe(15);
+    expect(new Set(hrefs).size).toBe(13);
     expect(hrefs).toContain("/rodo");
     expect(hrefs).toContain("/statut");
-    // Moduł przejrzystości 2026-11: dokumenty wydawcy w grupie „Wydawca".
-    expect(hrefs).toContain("/polityka-korekt");
-    expect(hrefs).toContain("/zasady-wydawnicze");
     expect(hrefs).toContain("/polityka-prywatnosci");
+  });
+
+  it("dokumenty PRYWATNYCH sekcji przejrzystości nie mają zakładki (404 dla czytelnika)", () => {
+    mountAt("/statut");
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).not.toContain("/polityka-korekt");
+    expect(hrefs).not.toContain("/zasady-wydawnicze");
+  });
+
+  it("upubliczniony dokument wraca do przełącznika w grupie „Wydawca”", () => {
+    mountAt("/statut", { transparency_visibility: { corrections_policy: true } });
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).toHaveLength(14);
+    expect(hrefs).toContain("/polityka-korekt");
+    expect(hrefs).not.toContain("/zasady-wydawnicze");
   });
 
   it("oznacza bieżący dokument przez aria-current, nie samym kolorem", () => {
@@ -94,7 +119,7 @@ describe("LegalDocSwitcher", () => {
     const nav = screen.getByRole("navigation", { name: "Legal documents" });
     const links = within(nav).getAllByRole("link");
 
-    expect(links).toHaveLength(15);
+    expect(links).toHaveLength(13);
     for (const link of links) {
       expect(link.getAttribute("href")?.startsWith("/en/")).toBe(true);
     }
@@ -104,7 +129,7 @@ describe("LegalDocSwitcher", () => {
     );
   });
 
-  it("grupuje zakładki podpisanymi sekcjami - piętnaście pigułek bez podziału to ściana", () => {
+  it("grupuje zakładki podpisanymi sekcjami - trzynaście pigułek bez podziału to ściana", () => {
     mountAt("/rodo");
     const nav = screen.getByRole("navigation", { name: "Dokumenty prawne" });
 

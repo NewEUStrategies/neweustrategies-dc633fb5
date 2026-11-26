@@ -23,6 +23,9 @@ import {
   validateDraftPublication,
 } from "@/lib/legal/versions";
 import { uiLocale } from "@/lib/i18n/format";
+import { useAuth } from "@/hooks/useAuth";
+import { useTransparencyVisibility } from "@/lib/transparency/useTransparencyVisibility";
+import { isPathPubliclyVisible } from "@/lib/transparency/visibilityModel";
 
 const BASELINE_ID = "__baseline__";
 
@@ -43,6 +46,15 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
   const [selectedId, setSelectedId] = useState<string>(BASELINE_ID);
   const [previewLang, setPreviewLang] = useState<"pl" | "en">(lang);
 
+  // Dokumenty PRYWATNYCH sekcji przejrzystości (polityka korekt, zasady
+  // wydawnicze - decyzja właściciela 2026-11-26) widzi wyłącznie administrator;
+  // baza i tak nie wydaje ich wersji nikomu innemu (polityka restrykcyjna
+  // `ldv_transparency_private_docs`). Po upublicznieniu wracają do wszystkich.
+  const { isAdmin } = useAuth();
+  const visibility = useTransparencyVisibility();
+  const docList = LEGAL_DOC_LIST.filter(
+    (d) => isAdmin || isPathPubliclyVisible(d.path, visibility),
+  );
   const doc = LEGAL_DOCS[docKey];
   const versionsQ = useLegalVersions(docKey);
   const actions = useLegalVersionActions(docKey);
@@ -77,7 +89,7 @@ export function PolicyVersionsPane({ lang }: { lang: "pl" | "en" }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {LEGAL_DOC_LIST.map((d) => (
+        {docList.map((d) => (
           <Button
             key={d.key}
             size="sm"

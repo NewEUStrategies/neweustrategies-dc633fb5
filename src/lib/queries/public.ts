@@ -1,6 +1,5 @@
 // Public-content query options. Centralized so loaders + components share
 // identical keys/fetchers (single source of truth for cache invalidation).
-import { normalizePostChangelog, type PostChangelogEntry } from "@/lib/queries/postChangelog";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";
@@ -102,22 +101,11 @@ export const ENTITY_SELECT_COLS = {
  * przy osobnym zapytaniu; kolejność `sort_order` adresuje zasób osadzony
  * (`referencedTable`) w miejscu wywołania (`resolveContentForSegments`).
  *
- * HISTORIA ZMIAN (2026-11, moduł przejrzystości). `post_changelog` jechał
- * zwykłym `useQuery` w komponencie, który na serwerze nie startuje fetcha:
- * SSR nie zawierał historii, a `head()` nie mógł wystawić korekt w JSON-LD
- * (`correction`). Osadzenie po kluczu `post_changelog_post_id_fkey` dowozi ją
- * w TYM SAMYM round-tripie i przez własną politykę RLS tabeli (tylko wpisy
- * opublikowane, tenant hosta). Gwiazdka zamiast listy kolumn ŚWIADOMIE:
- * kolumna `kind` dochodzi migracją 20261125120000, a nieznana kolumna w
- * liście wywróciłaby rezolucję KAŻDEGO wpisu, gdyby front wyszedł przed
- * migracją. Pola techniczne odsiewa `normalizePostChangelog` przed złożeniem
- * wyniku, więc nie trafiają do dehydratowanego stanu.
- *
  * Osobna stała (nie rozszerzenie `ENTITY_SELECT_COLS.post`), bo osadzenia
  * mają sens tylko tu; jeden literał szablonowy z tego samego powodu, co wyżej.
  */
 export const POST_RESOLVE_SELECT =
-  `${ENTITY_SELECT_COLS.post}, post_tags(tags(slug, name)), post_categories(categories(slug, name_pl, name_en, color)), post_authors(user_id, sort_order), post_changelog(*)` as const;
+  `${ENTITY_SELECT_COLS.post}, post_tags(tags(slug, name)), post_categories(categories(slug, name_pl, name_en, color)), post_authors(user_id, sort_order)` as const;
 
 async function fetchAccessRule(
   entityType: "post" | "page",
@@ -422,12 +410,6 @@ export type ResolvedContent =
        * sort_order. Zasila box cytowań i tagi citation_author w <head>.
        */
       authors: PostAuthorRef[];
-      /**
-       * Historia zmian wpisu (aktualizacje, korekty, sprostowania), najnowsze
-       * pierwsze. Opcjonalna w kształcie: dokumenty z cache'u sprzed tej
-       * zmiany i atrapy w testach jej nie niosą - brak = pusta historia.
-       */
-      changelog?: PostChangelogEntry[];
       access: ContentAccessRule | null;
     }
   | {
@@ -1010,10 +992,8 @@ async function resolveContentForSegments(
         post_tags: tagRows,
         post_categories: catRows,
         post_authors: coAuthorRows,
-        post_changelog: changelogRows,
         ...row
       } = data;
-      const changelog = normalizePostChangelog(changelogRows);
       const tags = (tagRows ?? [])
         .map((r) => (r as { tags: { slug: string; name: string } | null }).tags)
         .filter((t): t is { slug: string; name: string } => !!t);
@@ -1026,7 +1006,7 @@ async function resolveContentForSegments(
         // `tagRows`/`catRows` wyżej.
         (coAuthorRows ?? []).map((coAuthor) => (coAuthor as { user_id: string }).user_id),
       );
-      return { row, tags, categories, changelog, ...authorship };
+      return { row, tags, categories, ...authorship };
     })();
     // Body columns (content_*/builder_data/blocks_data) are fetched via the
     // gated RPC, never selected directly - the row select carries only the
@@ -1054,7 +1034,6 @@ async function resolveContentForSegments(
       categories: resolvedRow.categories,
       author: resolvedRow.author,
       authors: resolvedRow.authors,
-      changelog: resolvedRow.changelog,
       access,
     };
   }

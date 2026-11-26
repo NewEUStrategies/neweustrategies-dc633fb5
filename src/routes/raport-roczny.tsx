@@ -16,6 +16,7 @@ import { formatDateOnly, uiLang } from "@/lib/i18n/format";
 import { loadResilient, resilientCacheControl } from "@/lib/ssr/resilientLoad";
 import { setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { LEGAL_ENTITY } from "@/lib/legal/entity";
+import { assertTransparencySectionPublic } from "@/lib/transparency/visibility";
 import { ANNUAL_REPORT_META, TRANSPARENCY_PAGE_PATHS } from "@/lib/transparency/meta";
 import { annualReportsQueryOptions, NO_ANNUAL_REPORTS } from "@/lib/transparency/queries";
 import {
@@ -68,6 +69,10 @@ const COPY = {
 
 export const Route = createFileRoute("/raport-roczny")({
   loader: async ({ context }) => {
+    // SEKCJA PRYWATNA = 404 (decyzja właściciela 2026-11-26): widzi ją
+    // wyłącznie administrator w panelu, dopóki nie przełączy jej na publiczną
+    // (`lib/transparency/visibility.ts`). Dane chroni też RLS.
+    await assertTransparencySectionPublic(context.queryClient, "annual_reports");
     const { degraded } = await loadResilient(
       context.queryClient,
       annualReportsQueryOptions(),

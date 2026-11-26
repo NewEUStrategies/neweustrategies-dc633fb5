@@ -44,6 +44,10 @@ import {
   FUNDING_META,
   TRANSPARENCY_HUB_META,
 } from "@/lib/transparency/meta";
+import {
+  isPathPubliclyVisible,
+  resolveTransparencyVisibility,
+} from "@/lib/transparency/visibilityModel";
 import { buildContentHead } from "@/lib/seo/meta";
 import { getRequestUrl } from "@/lib/seo/request";
 import { activeLang } from "@/lib/seo/head";
@@ -373,7 +377,14 @@ function SiteMapPage() {
   const { tree } = plan;
   const hubLinks = HUB_LINKS.filter((link) => plan.staticHrefs.has(link.href));
   const communityLinks = COMMUNITY_LINKS.filter((link) => plan.staticHrefs.has(link.href));
-  const legalLinks = LEGAL_LINKS.filter((link) => plan.staticHrefs.has(link.href));
+  // Sekcje prywatne modułu przejrzystości (finansowanie, raporty, polityka
+  // korekt, zasady wydawnicze) - bez linku, dopóki administrator ich nie
+  // upubliczni; przełącznik z tej samej, rozgrzanej mapy ustawień.
+  const transparencyVisibility = resolveTransparencyVisibility(settings);
+  const legalLinks = LEGAL_LINKS.filter(
+    (link) =>
+      plan.staticHrefs.has(link.href) && isPathPubliclyVisible(link.href, transparencyVisibility),
+  );
 
   return (
     <div className="flex flex-col bg-background text-foreground" data-page-template="sitemap">

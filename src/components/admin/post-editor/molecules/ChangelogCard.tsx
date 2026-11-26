@@ -1,14 +1,8 @@
 import { DateInput } from "@/components/ui/date-input";
-// Panel "Historia zmian" w edytorze wpisu (A4): świadome wpisy redakcyjne
-// widoczne publicznie pod analizą. Mutacje bezpośrednio przez klienta
-// Supabase - RLS (changelog staff manage) pilnuje staff + tenant, jak
-// w pozostałych panelach edytora.
-//
-// RODZAJ WPISU (2026-11, polityka korekt): aktualizacja, korekta albo
-// sprostowanie (`post_changelog.kind`). Strona wpisu pokazuje rodzaj przy
-// każdym wpisie, a korekty i sprostowania trafiają do JSON-LD artykułu.
-// Usunięcie korekty lub sprostowania wymaga potwierdzenia - polityka mówi
-// czytelnikowi, że takich wpisów nie usuwamy.
+// Panel "Historia aktualizacji" w edytorze wpisu (A4): świadome wpisy
+// redakcyjne widoczne publicznie pod analizą. Mutacje bezpośrednio przez
+// klienta Supabase - RLS (changelog staff manage) pilnuje staff + tenant,
+// jak w pozostałych panelach edytora.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -18,19 +12,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { dayKey } from "../lib/editorialCalendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlatformSelect } from "@/components/ui/platform-select";
-import { confirmDialog } from "@/lib/appDialogs";
-import {
-  POST_CHANGELOG_KINDS,
-  isPostChangelogKind,
-  type PostChangelogKind,
-} from "@/lib/queries/postChangelog";
 import "@/lib/i18n-admin-post-panes";
 
 interface ChangelogRow {
   id: string;
   entry_date: string;
-  kind: PostChangelogKind;
   note_pl: string;
   note_en: string | null;
 }
@@ -46,7 +32,6 @@ export function ChangelogCard({ postId }: { postId: string }) {
   const [entryDate, setEntryDate] = useState(() => dayKey(new Date()));
   const [notePl, setNotePl] = useState("");
   const [noteEn, setNoteEn] = useState("");
-  const [kind, setKind] = useState<PostChangelogKind>("update");
 
   const queryKey = ["admin", "post-changelog", postId] as const;
   const { data } = useQuery({
@@ -54,15 +39,12 @@ export function ChangelogCard({ postId }: { postId: string }) {
     queryFn: async (): Promise<ChangelogRow[]> => {
       const { data: rows, error } = await supabase
         .from("post_changelog")
-        .select("id, entry_date, kind, note_pl, note_en")
+        .select("id, entry_date, note_pl, note_en")
         .eq("post_id", postId)
         .order("entry_date", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (rows ?? []).map((row) => ({
-        ...row,
-        kind: isPostChangelogKind(row.kind) ? row.kind : "update",
-      })) as ChangelogRow[];
+      return (rows ?? []) as ChangelogRow[];
     },
   });
 
@@ -71,7 +53,6 @@ export function ChangelogCard({ postId }: { postId: string }) {
       const { error } = await supabase.from("post_changelog").insert({
         post_id: postId,
         entry_date: entryDate,
-        kind,
         note_pl: notePl.trim(),
         note_en: noteEn.trim() ? noteEn.trim() : null,
       });
@@ -80,11 +61,8 @@ export function ChangelogCard({ postId }: { postId: string }) {
     onSuccess: () => {
       setNotePl("");
       setNoteEn("");
-      setKind("update");
       void qc.invalidateQueries({ queryKey });
-      // Strona publiczna czyta historię z rezolucji wpisu - odświeżamy ją,
-      // żeby podgląd w tej samej sesji pokazał nowy wpis.
-      void qc.invalidateQueries({ queryKey: ["public", "resolved"] });
+      void qc.invalidateQueries({ queryKey: ["public", "post-changelog", postId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
@@ -96,23 +74,10 @@ export function ChangelogCard({ postId }: { postId: string }) {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey });
-      void qc.invalidateQueries({ queryKey: ["public", "resolved"] });
+      void qc.invalidateQueries({ queryKey: ["public", "post-changelog", postId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
-
-  const remove = async (row: ChangelogRow) => {
-    if (row.kind !== "update") {
-      const ok = await confirmDialog({
-        title: t("adminPostPanes.changelog.deleteCorrectiveTitle"),
-        description: t("adminPostPanes.changelog.deleteCorrectiveBody"),
-        confirmLabel: t("adminPostPanes.changelog.delete"),
-        destructive: true,
-      });
-      if (!ok) return;
-    }
-    deleteM.mutate(row.id);
-  };
 
   return (
     <div className="space-y-3">
@@ -127,18 +92,6 @@ export function ChangelogCard({ postId }: { postId: string }) {
           className="h-8 text-xs"
           aria-label={t("adminPostPanes.changelog.dateLabel")}
         />
-        <PlatformSelect
-          value={kind}
-          onChange={(e) => setKind(isPostChangelogKind(e.target.value) ? e.target.value : "update")}
-          className="h-8 text-xs"
-          aria-label={t("adminPostPanes.changelog.kindLabel")}
-        >
-          {POST_CHANGELOG_KINDS.map((value) => (
-            <option key={value} value={value}>
-              {t(`adminPostPanes.changelog.kinds.${value}`)}
-            </option>
-          ))}
-        </PlatformSelect>
         <Input
           value={notePl}
           onChange={(e) => setNotePl(e.target.value)}
@@ -173,9 +126,6 @@ export function ChangelogCard({ postId }: { postId: string }) {
             >
               <div className="min-w-0">
                 <span className="tabular-nums text-muted-foreground">{row.entry_date}</span>{" "}
-                <span className="font-medium">
-                  {t(`adminPostPanes.changelog.kinds.${row.kind}`)}:
-                </span>{" "}
                 <span className="break-words">{row.note_pl}</span>
                 {row.note_en && (
                   <span className="block text-muted-foreground break-words">EN: {row.note_en}</span>
@@ -183,7 +133,7 @@ export function ChangelogCard({ postId }: { postId: string }) {
               </div>
               <button
                 type="button"
-                onClick={() => void remove(row)}
+                onClick={() => deleteM.mutate(row.id)}
                 disabled={deleteM.isPending}
                 aria-label={t("adminPostPanes.changelog.delete")}
                 className="shrink-0 text-muted-foreground hover:text-destructive transition"

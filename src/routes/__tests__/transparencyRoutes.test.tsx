@@ -9,7 +9,10 @@
 //     stronę z zalogowanej sesji widzi to samo co czytelnik,
 //   * wpłata anonimowa nie ujawnia nazwy, brak kwoty nie udaje zera,
 //   * pusta tabela to legalny stan z komunikatem, nie pusta strona,
-//   * awaria odczytu nie wywraca strony (render zdegradowany z komunikatem).
+//   * awaria odczytu nie wywraca strony (render zdegradowany z komunikatem),
+//   * SEKCJA PRYWATNA (decyzja właściciela 2026-11-26 - domyślnie finansowanie,
+//     raporty roczne, polityka korekt i zasady wydawnicze) to 404 bez zapisu
+//     w cache i BEZ zapytania o dane, a hub jej nie linkuje.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
@@ -45,6 +48,7 @@ import { Route as HubRoute } from "@/routes/przejrzystosc";
 import { Route as FundingRoute } from "@/routes/finansowanie";
 import { Route as CouncilRoute } from "@/routes/rada-programowa";
 import { Route as ReportsRoute } from "@/routes/raport-roczny";
+import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import {
   annualReportsQueryOptions,
   fundingSourcesQueryOptions,
@@ -60,9 +64,24 @@ function titleOf(meta: ReturnType<typeof routeHead>["meta"]): string {
   return String((entry as { title?: string } | undefined)?.title ?? "");
 }
 
+/** Upublicznia wskazane sekcje - odpowiedź tabeli `site_settings`. */
+function makePublic(...sections: string[]): void {
+  h.db?.setResponse(
+    "site_settings",
+    ok([
+      {
+        key: "transparency_visibility",
+        value: Object.fromEntries(sections.map((section) => [section, true])),
+      },
+    ]),
+  );
+}
+
 beforeEach(() => {
   h.db?.reset();
   h.cacheControl = [];
+  // Domyślnie WSZYSTKIE sekcje prywatne - tak jak na produkcji bez wiersza.
+  h.db?.setResponse("site_settings", ok([]));
 });
 
 afterEach(() => {
@@ -71,7 +90,7 @@ afterEach(() => {
 });
 
 describe("/przejrzystosc - hub modułu", () => {
-  it("prowadzi do wszystkich stron modułu i dokumentów wydawcy", async () => {
+  it("domyślnie linkuje wyłącznie strony publiczne - sekcje prywatne nie mają karty", async () => {
     h.requestUrl = "https://example.com/przejrzystosc";
     await renderRoute({
       route: HubRoute,
@@ -81,16 +100,34 @@ describe("/przejrzystosc - hub modułu", () => {
     });
     expect(screen.getByRole("heading", { level: 1, name: "Przejrzystość" })).toBeInTheDocument();
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    for (const path of ["/rada-programowa", "/statut", "/przejrzystosc-ai"]) {
+      expect(hrefs, path).toContain(path);
+    }
     for (const path of [
       "/finansowanie",
-      "/rada-programowa",
       "/raport-roczny",
       "/polityka-korekt",
       "/zasady-wydawnicze",
-      "/statut",
     ]) {
-      expect(hrefs, path).toContain(path);
+      expect(hrefs, path).not.toContain(path);
     }
+  });
+
+  it("upubliczniona sekcja dostaje kartę i pozycję w nawigacji modułu", async () => {
+    h.requestUrl = "https://example.com/przejrzystosc";
+    const queryClient = testClient();
+    queryClient.setQueryData(siteSettingsQueryOptions.queryKey, {
+      transparency_visibility: { funding: true },
+    });
+    await renderRoute({
+      route: HubRoute,
+      path: "/przejrzystosc",
+      initialEntry: "/przejrzystosc",
+      queryClient,
+    });
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs.filter((href) => href === "/finansowanie")).toHaveLength(2);
+    expect(hrefs).not.toContain("/raport-roczny");
   });
 
   it("head() ma tytuł PL i EN", () => {
@@ -131,7 +168,24 @@ describe("/finansowanie", () => {
     },
   ];
 
+  it("sekcja PRYWATNA: 404, bez zapisu w cache i bez zapytania o dane", async () => {
+    h.db?.setResponse("transparency_funding_sources", ok(rows));
+    await renderRoute({
+      route: FundingRoute,
+      path: "/finansowanie",
+      initialEntry: "/finansowanie",
+      queryClient: testClient(),
+    });
+    expect(
+      screen.queryByRole("heading", { level: 1, name: "Finansowanie i darczyńcy" }),
+    ).toBeNull();
+    expect(screen.queryByText("Fundator Testowy")).toBeNull();
+    expect(h.db?.chainsFor("transparency_funding_sources")).toHaveLength(0);
+    expect(h.cacheControl.some((value) => value.includes("no-store"))).toBe(true);
+  });
+
   it("loader grzeje klucz i prosi wyłącznie o opublikowane wiersze", async () => {
+    makePublic("funding");
     h.db?.setResponse("transparency_funding_sources", ok(rows));
     const queryClient = testClient();
     await renderRoute({
@@ -148,6 +202,7 @@ describe("/finansowanie", () => {
   });
 
   it("anonimowa wpłata bez nazwy, brak kwoty jako „nieujawniona”, bez linku spoza https", async () => {
+    makePublic("funding");
     h.db?.setResponse("transparency_funding_sources", ok(rows));
     await renderRoute({
       route: FundingRoute,
@@ -165,6 +220,7 @@ describe("/finansowanie", () => {
   });
 
   it("pusta tabela daje komunikat i odsyła do statutu", async () => {
+    makePublic("funding");
     h.db?.setResponse("transparency_funding_sources", ok([]));
     await renderRoute({
       route: FundingRoute,
@@ -179,6 +235,7 @@ describe("/finansowanie", () => {
   });
 
   it("awaria odczytu nie wywraca strony - nagłówek i komunikat zostają", async () => {
+    makePublic("funding");
     h.db?.setResponse("transparency_funding_sources", fail("boom"));
     await renderRoute({
       route: FundingRoute,
@@ -264,7 +321,19 @@ describe("/rada-programowa", () => {
 });
 
 describe("/raport-roczny", () => {
+  it("sekcja PRYWATNA: 404 i brak zapytania o raporty", async () => {
+    await renderRoute({
+      route: ReportsRoute,
+      path: "/raport-roczny",
+      initialEntry: "/raport-roczny",
+      queryClient: testClient(),
+    });
+    expect(screen.queryByRole("heading", { level: 1, name: "Raporty roczne" })).toBeNull();
+    expect(h.db?.chainsFor("transparency_annual_reports")).toHaveLength(0);
+  });
+
   it("pokazuje przychody, koszty i wynik tylko z danych redakcji", async () => {
+    makePublic("annual_reports");
     h.db?.setResponse(
       "transparency_annual_reports",
       ok([
