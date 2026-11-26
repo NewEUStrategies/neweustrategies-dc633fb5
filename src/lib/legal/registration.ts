@@ -80,11 +80,3 @@ export const SUBSCRIPTIONS_UPDATED = "2026-11-24";
  * czytelnik widzi).
  */
 export const COMMUNICATIONS_UPDATED = "2026-10-23";
-
-/**
- * Data ostatniej zmiany TREŚCI dokumentów modułu przejrzystości instytucjonalnej
- * (K11): polityki korekt (/polityka-korekt) i zasad wydawniczych
- * (/zasady-wydawnicze). Osobno od pakietu - ta sama doktryna co wyżej: data
- * mówi o treści, którą czytelnik widzi, a nie o dacie wdrożenia repozytorium.
- */
-export const TRANSPARENCY_DOCS_UPDATED = "2026-11-25";

@@ -14,12 +14,15 @@
 --      a RPC `legal_current_version` (SECURITY DEFINER, bez RLS) ich nie
 --      wydaje - klucze nie sa w `_legal_assert_doc_key`,
 --   4. wiezy danych: wplata anonimowa bez nazwy, adresy tylko https,
---      jeden raport na rok.
+--      jeden raport na rok,
+--   5. projekty obu dokumentow leza w bazie jako SZKICE najemcy wydawcy
+--      (migracja 20261126100000), a nie w kodzie aplikacji - i nie widzi
+--      ich nikt poza administratorem.
 --
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(25);
+SELECT plan(28);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -123,6 +126,17 @@ SELECT throws_ok(
 SELECT is(public.transparency_section_is_public('funding'), false,
   'bez wiersza przelacznika sekcja jest prywatna (zamkniecie domyslne)');
 
+SELECT is(
+  (SELECT count(*)::int FROM public.legal_document_versions v
+     JOIN public.tenants t ON t.id = v.tenant_id
+    WHERE t.domain = 'neweuropeanstrategies.com'
+      AND v.doc_key IN ('corrections_policy', 'publishing_principles')
+      AND v.status = 'draft'
+      AND v.label = 'Projekt 2026-11'),
+  2,
+  'projekty polityki korekt i zasad wydawniczych leza w bazie jako szkice najemcy wydawcy'
+);
+
 -- == (1a) Sekcje prywatne: anon nie widzi niczego =================================
 
 SET LOCAL ROLE anon;
@@ -154,6 +168,13 @@ SELECT is(
     WHERE id = 'e7333333-3333-3333-3333-333333333301'),
   1,
   'sklad organow jest publiczny niezaleznie od przelacznikow (dowod niepustki)'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.legal_document_versions
+    WHERE doc_key IN ('corrections_policy', 'publishing_principles') AND status = 'draft'),
+  0,
+  'anon nie widzi szkicow dokumentow'
 );
 
 SELECT is(
@@ -218,6 +239,13 @@ SELECT is(
     WHERE id = 'e7555555-5555-5555-5555-555555555501'),
   0,
   'redaktor nie widzi polityki korekt, dopoki sekcja jest prywatna'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.legal_document_versions
+    WHERE doc_key IN ('corrections_policy', 'publishing_principles') AND status = 'draft'),
+  0,
+  'redaktor nie widzi szkicow dokumentow sekcji prywatnych'
 );
 
 SELECT throws_ok(

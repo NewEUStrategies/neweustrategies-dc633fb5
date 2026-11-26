@@ -167,25 +167,28 @@ export const STATUTE_META: Record<"pl" | "en", LegalDocMeta> = {
 };
 
 // --- Moduł przejrzystości instytucjonalnej 2026-11 ---------------------------
+// Opisy NEUTRALNE: ten moduł jedzie w chunku wejściowym każdej strony, a oba
+// dokumenty są sekcjami prywatnymi, których projekt żyje wyłącznie w bazie
+// (migracja 20261126100000). Opis nie może więc streszczać ich treści.
 
 export const CORRECTIONS_POLICY_META: Record<"pl" | "en", LegalDocMeta> = {
   pl: {
     title: "Polityka korekt i sprostowań",
-    lead: `Jak ${LEGAL_ENTITY} poprawia błędy, czym różni się aktualizacja od korekty i sprostowania, jak zgłosić błąd i jak oznaczamy zmiany w opublikowanych materiałach.`,
+    lead: `Polityka korekt i sprostowań ${LEGAL_ENTITY}.`,
   },
   en: {
     title: "Corrections policy",
-    lead: `How ${LEGAL_ENTITY} fixes errors, how an update differs from a correction and a rectification, how to report an error and how we label changes to published material.`,
+    lead: `${LEGAL_ENTITY} corrections policy.`,
   },
 };
 
 export const PUBLISHING_PRINCIPLES_META: Record<"pl" | "en", LegalDocMeta> = {
   pl: {
     title: "Zasady wydawnicze",
-    lead: `Niezależność redakcyjna, weryfikacja źródeł, rozdzielenie faktów od opinii, konflikty interesów i oznaczanie treści sponsorowanych w publikacjach ${LEGAL_ENTITY}.`,
+    lead: `Zasady wydawnicze ${LEGAL_ENTITY}.`,
   },
   en: {
     title: "Publishing principles",
-    lead: `Editorial independence, source verification, separating facts from opinion, conflicts of interest and labelling sponsored content in ${LEGAL_ENTITY} publications.`,
+    lead: `${LEGAL_ENTITY} publishing principles.`,
   },
 };

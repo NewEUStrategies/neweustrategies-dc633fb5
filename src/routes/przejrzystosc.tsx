@@ -68,16 +68,16 @@ const SECTIONS: ReadonlyArray<{ heading: { pl: string; en: string }; cards: read
           href: "/zasady-wydawnicze",
           title: { pl: "Zasady wydawnicze", en: "Publishing principles" },
           body: {
-            pl: "Niezależność redakcyjna, weryfikacja źródeł, konflikty interesów i treści sponsorowane.",
-            en: "Editorial independence, source verification, conflicts of interest and sponsored content.",
+            pl: "Reguły, według których publikujemy materiały.",
+            en: "The rules we follow when publishing.",
           },
         },
         {
           href: "/polityka-korekt",
           title: { pl: "Polityka korekt i sprostowań", en: "Corrections policy" },
           body: {
-            pl: "Czym różni się aktualizacja od korekty i sprostowania, jak zgłosić błąd i jak oznaczamy zmiany.",
-            en: "How an update differs from a correction and a rectification, how to report an error and how we label changes.",
+            pl: "Jak poprawiamy błędy i publikujemy sprostowania.",
+            en: "How we fix errors and publish rectifications.",
           },
         },
         {

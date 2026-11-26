@@ -2990,6 +2990,13 @@
       "when": 1795546834603,
       "tag": "0426_institutional_transparency",
       "breakpoints": true
+    },
+    {
+      "idx": 427,
+      "version": "7",
+      "when": 1795546894603,
+      "tag": "0427_transparency_document_drafts",
+      "breakpoints": true
     }
   ]
 }
