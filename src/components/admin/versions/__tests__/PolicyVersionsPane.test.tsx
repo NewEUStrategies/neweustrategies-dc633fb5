@@ -18,6 +18,7 @@ import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
+  isAdmin: true,
   versions: [] as unknown[],
   create: null as unknown,
   publish: null as unknown,
@@ -26,6 +27,10 @@ const h = vi.hoisted(() => ({
   updateDraft: null as unknown,
   toast: null as unknown,
 }));
+
+// Dokumenty prywatnych sekcji przejrzystości (polityka korekt, zasady
+// wydawnicze) widzi w panelu wyłącznie administrator - rola jest dźwignią.
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ isAdmin: h.isAdmin }) }));
 
 vi.mock("sonner", async () => {
   const { toastStub } = await import("@/test/post-editor/fixtures");
@@ -131,11 +136,21 @@ describe("PolicyVersionsPane - treść z kodu jako punkt wyjścia", () => {
 // ---------------------------------------------------------------------------
 
 describe("PolicyVersionsPane - wybór dokumentu", () => {
-  it("pokazuje przełącznik dla KAŻDEGO dokumentu z rejestru", () => {
+  it("pokazuje przełącznik dla KAŻDEGO dokumentu z rejestru (administrator)", () => {
+    h.isAdmin = true;
     render(<PolicyVersionsPane lang="pl" />);
     for (const doc of Object.values(LEGAL_DOCS)) {
       expect(screen.getByText(doc.labelPl), doc.key).toBeInTheDocument();
     }
+  });
+
+  it("redaktor NIE widzi dokumentów prywatnych sekcji przejrzystości", () => {
+    h.isAdmin = false;
+    render(<PolicyVersionsPane lang="pl" />);
+    expect(screen.queryByText(LEGAL_DOCS.corrections_policy.labelPl)).toBeNull();
+    expect(screen.queryByText(LEGAL_DOCS.publishing_principles.labelPl)).toBeNull();
+    expect(screen.getByText(LEGAL_DOCS.statute.labelPl)).toBeInTheDocument();
+    h.isAdmin = true;
   });
 
   it("przełączenie dokumentu WRACA do treści z kodu", () => {

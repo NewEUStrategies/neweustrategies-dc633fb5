@@ -295,6 +295,11 @@ const HUBY_CORE: readonly string[] = [
   `${ORIGIN}/regulamin-subskrypcji-i-zakupow`,
   `${ORIGIN}/przejrzystosc-ai`,
   `${ORIGIN}/statut`,
+  // Moduł przejrzystości instytucjonalnej 2026-11 - wyłącznie strony zawsze
+  // publiczne; sekcje prywatne (finansowanie, raporty, polityka korekt,
+  // zasady wydawnicze) nie trafiają do mapy XML.
+  `${ORIGIN}/przejrzystosc`,
+  `${ORIGIN}/rada-programowa`,
 ];
 
 describe("sekcja core - huby serwisu bez udziału bazy", () => {

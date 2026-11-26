@@ -376,6 +376,21 @@ export function buildAdminNavGroups({
         { to: "/admin/media", icon: ImageIcon, label: t("admin.nav.media") },
         { to: "/admin/content-area", icon: FileText, label: t("admin.nav.contentArea") },
         { to: "/admin/versions", icon: HistoryIcon, label: t("admin.nav.versions") },
+        // Dane stron /finansowanie, /rada-programowa i /raport-roczny - sąsiad
+        // wersji dokumentów, bo polityka korekt i zasady wydawnicze żyją tam.
+        {
+          to: "/admin/transparency",
+          icon: Building2,
+          label: t("admin.nav.transparency"),
+          keywords: [
+            "przejrzystość",
+            "finansowanie",
+            "darczyńcy",
+            "rada",
+            "raport roczny",
+            "funding",
+          ],
+        },
         { to: "/admin/related-posts", icon: Share2, label: t("admin.nav.relatedPosts") },
         { to: "/admin/personalized", icon: SlidersHorizontal, label: t("admin.nav.personalized") },
       ],

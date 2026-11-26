@@ -15,10 +15,15 @@
 // ludzie szukają konkretnej rzeczy - ma być widoczna cała.
 import { Link, useRouterState } from "@tanstack/react-router";
 import { resolveLegalNav } from "@/lib/legal/documentIndex";
+import { isPathPubliclyVisible } from "@/lib/transparency/visibilityModel";
+import { useTransparencyVisibility } from "@/lib/transparency/useTransparencyVisibility";
 
 export function LegalDocSwitcher() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const nav = resolveLegalNav(pathname);
+  // Dokumenty prywatnych sekcji przejrzystości (polityka korekt, zasady
+  // wydawnicze) znikają z przełącznika, dopóki administrator ich nie upubliczni.
+  const visibility = useTransparencyVisibility();
+  const nav = resolveLegalNav(pathname, (path) => isPathPubliclyVisible(path, visibility));
 
   return (
     <nav

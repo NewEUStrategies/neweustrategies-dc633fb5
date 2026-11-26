@@ -176,6 +176,63 @@ export const CODE_PAGES: readonly CodePageDef[] = [
     manage_label_pl: "Zarządzaj treścią: Wersje dokumentów prawnych",
     manage_label_en: "Manage content: Legal document versions",
   },
+  {
+    slug: "zasady-wydawnicze",
+    path: "/zasady-wydawnicze",
+    label_pl: "Zasady wydawnicze",
+    label_en: "Publishing principles",
+    manage_path: "/admin/versions",
+    manage_label_pl: "Zarządzaj treścią: Wersje dokumentów prawnych",
+    manage_label_en: "Manage content: Legal document versions",
+  },
+  {
+    slug: "polityka-korekt",
+    path: "/polityka-korekt",
+    label_pl: "Polityka korekt i sprostowań",
+    label_en: "Corrections policy",
+    manage_path: "/admin/versions",
+    manage_label_pl: "Zarządzaj treścią: Wersje dokumentów prawnych",
+    manage_label_en: "Manage content: Legal document versions",
+  },
+  // Moduł przejrzystości instytucjonalnej 2026-11. Dane stron (finansowanie,
+  // skład organów, raporty roczne) prowadzi panel /admin/transparency; hub
+  // jest statyczny, ale prowadzi do tego samego miejsca w panelu.
+  {
+    slug: "przejrzystosc",
+    path: "/przejrzystosc",
+    label_pl: "Przejrzystość",
+    label_en: "Transparency",
+    manage_path: "/admin/transparency",
+    manage_label_pl: "Zarządzaj treścią: Przejrzystość",
+    manage_label_en: "Manage content: Transparency",
+  },
+  {
+    slug: "finansowanie",
+    path: "/finansowanie",
+    label_pl: "Finansowanie i darczyńcy",
+    label_en: "Funding and donors",
+    manage_path: "/admin/transparency",
+    manage_label_pl: "Zarządzaj treścią: Przejrzystość",
+    manage_label_en: "Manage content: Transparency",
+  },
+  {
+    slug: "rada-programowa",
+    path: "/rada-programowa",
+    label_pl: "Rada programowa i organy fundacji",
+    label_en: "Programme council and governing bodies",
+    manage_path: "/admin/transparency",
+    manage_label_pl: "Zarządzaj treścią: Przejrzystość",
+    manage_label_en: "Manage content: Transparency",
+  },
+  {
+    slug: "raport-roczny",
+    path: "/raport-roczny",
+    label_pl: "Raporty roczne",
+    label_en: "Annual reports",
+    manage_path: "/admin/transparency",
+    manage_label_pl: "Zarządzaj treścią: Przejrzystość",
+    manage_label_en: "Manage content: Transparency",
+  },
 ] as const;
 
 const BY_SLUG: ReadonlyMap<string, CodePageDef> = new Map(CODE_PAGES.map((p) => [p.slug, p]));

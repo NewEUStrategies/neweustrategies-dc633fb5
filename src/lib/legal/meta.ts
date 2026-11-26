@@ -165,3 +165,30 @@ export const STATUTE_META: Record<"pl" | "en", LegalDocMeta> = {
     lead: `${LEGAL_ENTITY_FULL} - statutory objectives, governing bodies, assets and full registration details of the publisher.`,
   },
 };
+
+// --- Moduł przejrzystości instytucjonalnej 2026-11 ---------------------------
+// Opisy NEUTRALNE: ten moduł jedzie w chunku wejściowym każdej strony, a oba
+// dokumenty są sekcjami prywatnymi, których projekt żyje wyłącznie w bazie
+// (migracja 20261126100000). Opis nie może więc streszczać ich treści.
+
+export const CORRECTIONS_POLICY_META: Record<"pl" | "en", LegalDocMeta> = {
+  pl: {
+    title: "Polityka korekt i sprostowań",
+    lead: `Polityka korekt i sprostowań ${LEGAL_ENTITY}.`,
+  },
+  en: {
+    title: "Corrections policy",
+    lead: `${LEGAL_ENTITY} corrections policy.`,
+  },
+};
+
+export const PUBLISHING_PRINCIPLES_META: Record<"pl" | "en", LegalDocMeta> = {
+  pl: {
+    title: "Zasady wydawnicze",
+    lead: `Zasady wydawnicze ${LEGAL_ENTITY}.`,
+  },
+  en: {
+    title: "Publishing principles",
+    lead: `${LEGAL_ENTITY} publishing principles.`,
+  },
+};

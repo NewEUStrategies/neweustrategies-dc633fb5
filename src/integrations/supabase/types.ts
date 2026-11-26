@@ -23858,6 +23858,168 @@ export type Database = {
         }
         Relationships: []
       }
+      transparency_annual_reports: {
+        Row: {
+          activity_report_url: string | null
+          approved_on: string | null
+          created_at: string
+          expenses_total_pln: number | null
+          financial_statement_url: string | null
+          fiscal_year: number
+          id: string
+          is_published: boolean
+          revenue_total_pln: number | null
+          summary_en: string | null
+          summary_pl: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          activity_report_url?: string | null
+          approved_on?: string | null
+          created_at?: string
+          expenses_total_pln?: number | null
+          financial_statement_url?: string | null
+          fiscal_year: number
+          id?: string
+          is_published?: boolean
+          revenue_total_pln?: number | null
+          summary_en?: string | null
+          summary_pl?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Update: {
+          activity_report_url?: string | null
+          approved_on?: string | null
+          created_at?: string
+          expenses_total_pln?: number | null
+          financial_statement_url?: string | null
+          fiscal_year?: number
+          id?: string
+          is_published?: boolean
+          revenue_total_pln?: number | null
+          summary_en?: string | null
+          summary_pl?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      transparency_funding_sources: {
+        Row: {
+          amount_pln: number | null
+          created_at: string
+          fiscal_year: number
+          funder_name: string | null
+          id: string
+          is_anonymous: boolean
+          is_published: boolean
+          purpose_en: string | null
+          purpose_pl: string
+          sort_order: number
+          source_type: string
+          source_url: string | null
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount_pln?: number | null
+          created_at?: string
+          fiscal_year: number
+          funder_name?: string | null
+          id?: string
+          is_anonymous?: boolean
+          is_published?: boolean
+          purpose_en?: string | null
+          purpose_pl?: string
+          sort_order?: number
+          source_type: string
+          source_url?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_pln?: number | null
+          created_at?: string
+          fiscal_year?: number
+          funder_name?: string | null
+          id?: string
+          is_anonymous?: boolean
+          is_published?: boolean
+          purpose_en?: string | null
+          purpose_pl?: string
+          sort_order?: number
+          source_type?: string
+          source_url?: string | null
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      transparency_people: {
+        Row: {
+          affiliation_en: string | null
+          affiliation_pl: string | null
+          bio_en: string | null
+          bio_pl: string | null
+          body: string
+          created_at: string
+          full_name: string
+          id: string
+          is_published: boolean
+          photo_url: string | null
+          profile_url: string | null
+          role_en: string | null
+          role_pl: string
+          sort_order: number
+          tenant_id: string
+          term_end: string | null
+          term_start: string | null
+          updated_at: string
+        }
+        Insert: {
+          affiliation_en?: string | null
+          affiliation_pl?: string | null
+          bio_en?: string | null
+          bio_pl?: string | null
+          body: string
+          created_at?: string
+          full_name: string
+          id?: string
+          is_published?: boolean
+          photo_url?: string | null
+          profile_url?: string | null
+          role_en?: string | null
+          role_pl?: string
+          sort_order?: number
+          tenant_id?: string
+          term_end?: string | null
+          term_start?: string | null
+          updated_at?: string
+        }
+        Update: {
+          affiliation_en?: string | null
+          affiliation_pl?: string | null
+          bio_en?: string | null
+          bio_pl?: string | null
+          body?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          is_published?: boolean
+          photo_url?: string | null
+          profile_url?: string | null
+          role_en?: string | null
+          role_pl?: string
+          sort_order?: number
+          tenant_id?: string
+          term_end?: string | null
+          term_start?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_blocks: {
         Row: {
           blocked_id: string

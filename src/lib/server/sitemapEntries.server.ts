@@ -161,6 +161,15 @@ export function coreSitemapEntries(origin: string): SitemapEntry[] {
     { loc: `${origin}/regulamin-subskrypcji-i-zakupow`, changefreq: "monthly", priority: "0.4" },
     { loc: `${origin}/przejrzystosc-ai`, changefreq: "monthly", priority: "0.3" },
     { loc: `${origin}/statut`, changefreq: "monthly", priority: "0.4" },
+    // Moduł przejrzystości instytucjonalnej 2026-11 - trasy REACT, ta sama
+    // przyczyna co wyżej (kolektor `pages` ich nie widzi). Wyłącznie strony
+    // ZAWSZE publiczne: finansowanie, raporty roczne, polityka korekt i zasady
+    // wydawnicze są domyślnie prywatne (404 do czasu przełączenia przez
+    // administratora, `lib/transparency/visibilityModel.ts`), a sekcja `core` nie
+    // czyta bazy, więc nie zna przełącznika. Po upublicznieniu prowadzą do
+    // nich hub /przejrzystosc, przełącznik dokumentów i mapa /sitemap.
+    { loc: `${origin}/przejrzystosc`, changefreq: "monthly", priority: "0.4" },
+    { loc: `${origin}/rada-programowa`, changefreq: "monthly", priority: "0.4" },
   ];
 }
 

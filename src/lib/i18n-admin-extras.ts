@@ -646,6 +646,8 @@ export const adminExtrasPl = {
       externalNewTab: "Otwiera się w nowej karcie",
       gifting: "Podaruj artykuł",
       glossary: "Słowniczek",
+      // Moduł przejrzystości instytucjonalnej (finansowanie, organy, raporty roczne).
+      transparency: "Przejrzystość",
       // Treść strony /zatrudniamy (oferty + sekcje). Zgłoszenia kandydatów
       // mają osobny wpis `careers`.
       hiring: "Oferty pracy",
@@ -1638,6 +1640,7 @@ export const adminExtrasEn = {
       externalNewTab: "Opens in a new tab",
       gifting: "Gift articles",
       glossary: "Glossary",
+      transparency: "Transparency",
       hiring: "Job offers",
       i18nAudit: "Widget translations",
       integrations: "Integrations",

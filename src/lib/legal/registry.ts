@@ -9,11 +9,13 @@
 import { AI_TRANSPARENCY_CONTENT } from "./content/aiTransparency";
 import { CLUBS_CONTENT } from "./content/clubs";
 import { COMMUNICATIONS_CONTENT } from "./content/communications";
+import { CORRECTIONS_POLICY_CONTENT } from "./content/correctionsPolicy";
 import { DATA_PROCESSING_CONTENT } from "./content/dataProcessing";
 import { EVENTS_CONTENT } from "./content/events";
 import { MODERATION_CONTENT } from "./content/moderation";
 import { PRIVACY_CONTENT } from "./content/privacy";
 import { PRIVACY_GOVERNANCE_CONTENT } from "./content/privacyGovernance";
+import { PUBLISHING_PRINCIPLES_CONTENT } from "./content/publishingPrinciples";
 import { REFUNDS_CONTENT } from "./content/refunds";
 import { RODO_CONTENT } from "./content/rodo";
 import { STATUTE_CONTENT } from "./content/statute";
@@ -60,6 +62,8 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDocDefinition> = {
   events: define("events", EVENTS_CONTENT),
   ai_transparency: define("ai_transparency", AI_TRANSPARENCY_CONTENT),
   statute: define("statute", STATUTE_CONTENT),
+  publishing_principles: define("publishing_principles", PUBLISHING_PRINCIPLES_CONTENT),
+  corrections_policy: define("corrections_policy", CORRECTIONS_POLICY_CONTENT),
 };
 
 export const LEGAL_DOC_LIST: readonly LegalDocDefinition[] = Object.values(LEGAL_DOCS);

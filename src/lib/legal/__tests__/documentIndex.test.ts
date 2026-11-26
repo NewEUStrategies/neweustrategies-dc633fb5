@@ -74,7 +74,7 @@ describe("indeks kontra rejestr - jedno źródło prawdy", () => {
 });
 
 describe("przełącznik dokumentów", () => {
-  it("wystawia wszystkie trzynaście dokumentów niezależnie od tego, na którym stoi", () => {
+  it("wystawia wszystkie dokumenty niezależnie od tego, na którym stoi", () => {
     expect(ALL_ITEMS("/polityka-prywatnosci")).toHaveLength(LEGAL_DOC_KEYS.length);
     expect(ALL_ITEMS("/statut")).toHaveLength(LEGAL_DOC_KEYS.length);
   });
