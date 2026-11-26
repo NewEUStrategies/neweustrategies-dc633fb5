@@ -6,8 +6,7 @@
 // (decyzja właściciela 2026-11-26: „nie prowadzimy aktualnie") - strona
 // /zasady-wydawnicze odpowiada 404-ką, dopóki administrator jej nie
 // upubliczni w /admin/transparency; tekst jest projektem do zatwierdzenia
-// w /admin/versions. Po upublicznieniu strona jest celem `publishingPrinciples`
-// w danych strukturalnych organizacji. Opisuje reguły, które serwis już
+// w /admin/versions. Opisuje reguły, które serwis już
 // egzekwuje w kodzie - dwupoziomowe oznaczenie treści sponsorowanej
 // (etykieta + dane strukturalne, `lib/content/sponsored.ts`), atrybucję
 // organizacji przy materiale, historię aktualizacji - i odsyła do hubu

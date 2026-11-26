@@ -11,7 +11,9 @@
 // sekcja -> boolean. Zapis ma wyłącznie administrator (polityki „site_settings
 // admin insert/update"), a odczyt jest publiczny, więc przełącznik jedzie
 // w mapie ustawień, którą korzeń rozgrzewa na każdej stronie - trasa, hub,
-// nawigacja, mapa strony i JSON-LD czytają go bez dodatkowego zapytania.
+// nawigacja i mapa strony czytają go bez dodatkowego zapytania. Dane
+// strukturalne (schema.org) nie wskazują tych sekcji wcale, także po
+// upublicznieniu (decyzja właściciela 2026-11-26).
 //
 // DWIE WARSTWY OBRONY. Kod zamyka sekcję prywatną 404-ką i nie linkuje jej
 // nigdzie; baza zamyka DANE tej samej sekcji (`transparency_section_is_public`

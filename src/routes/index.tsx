@@ -55,10 +55,6 @@ import {
 } from "@/lib/seo/jsonld";
 import { labelFor } from "@/lib/seo/footerNavigation";
 import { primarySiteSections } from "@/lib/seo/primaryNavigation";
-import {
-  TRANSPARENCY_VISIBILITY_KEY,
-  resolveTransparencyVisibilityValue,
-} from "@/lib/transparency/visibilityModel";
 import { organizationIdentityFor } from "@/lib/seo/organizationIdentity";
 import { resolveRobotsMeta, resolveSocialImage, seoCanonicalOverride } from "@/lib/seo/fields";
 import { resolveHomepageSeoText } from "@/lib/seo/homepageSeo";
@@ -340,9 +336,6 @@ export const Route = createFileRoute("/")({
     // więc seroval emituje w `$tsr` odwołanie `$R[n]` zamiast drugiej kopii.
     // Parsowanie (`parseSeoSettings`) przeniesione do `head()` - wynik ten sam.
     const seoSettings: unknown = settingsRes.data["seo"];
-    // Przełącznik sekcji przejrzystości - pola polityk w węźle organizacji
-    // wyłącznie dla sekcji upublicznionych (ta sama referencja z mapy).
-    const transparencyVisibility: unknown = settingsRes.data[TRANSPARENCY_VISIBILITY_KEY];
 
     // ISR-like edge caching, set LAST so a degraded render is never shared-
     // cached: the homepage SSR is the anonymous shell, so a clean render is safe
@@ -388,7 +381,6 @@ export const Route = createFileRoute("/")({
     // recovery notice (the configured mode could actually be latest_posts).
     return {
       seoSettings,
-      transparencyVisibility,
       homePage: contentDegraded ? null : homePage,
       page: deps.page,
       degraded,
@@ -457,9 +449,6 @@ export const Route = createFileRoute("/")({
       // Google streszczał pod wynikiem marki strategię bezpieczeństwa UE
       // (SERP 2026-11-08) - `lib/seo/organizationIdentity.ts`.
       identity: organizationIdentityFor(origin),
-      transparencyVisibility: resolveTransparencyVisibilityValue(
-        loaderData?.transparencyVisibility,
-      ),
     });
     // Nawigacja deklarowana na stronie głównej to WYBRANE sekcje główne
     // w zaplanowanej kolejności (Analizy, Wywiady, Wydarzenia, ...), a nie

@@ -10,7 +10,7 @@ export const adminTransparencyPl = {
     hint: "Skład organów jest publiczny (/rada-programowa). Finansowanie, raporty roczne, polityka korekt i zasady wydawnicze są prywatne, dopóki administrator nie upubliczni ich w karcie „Widoczność sekcji”. Wiersz trafia na stronę dopiero po zaznaczeniu „Opublikowane”. Politykę korekt i zasady wydawnicze edytujesz w wersjach dokumentów.",
     visibility: {
       title: "Widoczność sekcji",
-      hint: "Sekcja prywatna: strona odpowiada czytelnikom błędem 404, nie ma jej w nawigacji, mapie strony ani danych strukturalnych, a jej dane widzi wyłącznie administrator. Przełączenie działa od razu.",
+      hint: "Sekcja prywatna: strona odpowiada czytelnikom błędem 404, nie ma jej w nawigacji ani mapie strony, a jej dane widzi wyłącznie administrator. Przełączenie działa od razu.",
       adminOnly: "Widoczność zmienia wyłącznie administrator.",
       publicState: "Publiczna:",
       privateState: "Prywatna (404 dla czytelników):",
@@ -110,7 +110,7 @@ export const adminTransparencyEn = {
     hint: "The membership of governing bodies is public (/rada-programowa). Funding, annual reports, the corrections policy and the publishing principles stay private until an administrator makes them public in the “Section visibility” card. A row appears on a page only once “Published” is ticked. Edit the corrections policy and publishing principles in document versions.",
     visibility: {
       title: "Section visibility",
-      hint: "A private section answers readers with a 404, is absent from navigation, the site map and structured data, and its data is visible to administrators only. Switching takes effect immediately.",
+      hint: "A private section answers readers with a 404, is absent from navigation and the site map, and its data is visible to administrators only. Switching takes effect immediately.",
       adminOnly: "Only an administrator can change visibility.",
       publicState: "Public:",
       privateState: "Private (404 for readers):",

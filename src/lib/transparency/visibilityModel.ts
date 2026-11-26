@@ -1,7 +1,7 @@
 // Model widoczności sekcji modułu przejrzystości (decyzja właściciela
 // 2026-11-26) - czyste stałe i funkcje BEZ zależności, więc importują go
-// bezpiecznie także moduły ścieżki bootowania i węzły JSON-LD
-// (`lib/seo/jsonld.ts`). Bramka tras i odczyt w loaderze: `./visibility.ts`.
+// bezpiecznie także moduły ścieżki bootowania. Bramka tras i odczyt
+// w loaderze: `./visibility.ts`.
 //
 // Finansowanie, raporty roczne, polityka korekt i zasady wydawnicze są
 // PRYWATNE: widzi je wyłącznie administrator (w panelu), a użytkownicy

@@ -5,7 +5,7 @@
 // Zapis idzie do `site_settings["transparency_visibility"]` wspólnym hookiem
 // ustawień (`useSettings`), a baza wpuszcza go WYŁĄCZNIE administratorowi
 // (polityki „site_settings admin insert/update"). Ten sam przełącznik czytają
-// trasy (404), nawigacja, mapa strony, JSON-LD i polityki RLS danych
+// trasy (404), nawigacja, mapa strony i polityki RLS danych
 // (`transparency_section_is_public`), więc jedno kliknięcie otwiera albo
 // zamyka sekcję wszędzie naraz. Redaktor widzi stan, ale go nie zmienia.
 import { useId } from "react";

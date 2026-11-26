@@ -1,6 +1,6 @@
 // Publiczna strona źródeł finansowania (moduł przejrzystości, K11):
-// /finansowanie. Cel właściwości `ownershipFundingInfo` w danych
-// strukturalnych organizacji (lib/seo/jsonld.ts).
+// /finansowanie. Sekcja prywatna do czasu upublicznienia przez administratora;
+// dane strukturalne organizacji (schema.org) jej nie wskazują.
 //
 // Dane z `transparency_funding_sources` (migracja 20261125120000) - wyłącznie
 // wiersze opublikowane w panelu /admin/transparency. LOADER rozgrzewa klucz,
