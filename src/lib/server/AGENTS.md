@@ -1,0 +1,1 @@
+- Gate any manual action that runs an installation-wide worker under service role (job tick, scheduler tick) with `requirePlatformAdmin`, and give manual maintenance actions a caller-tenant argument while only cron runs unscoped, because a role checked in one tenant must not act on other tenants.
