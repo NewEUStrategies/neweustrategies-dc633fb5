@@ -52,10 +52,24 @@ export function defaultSocialImage(origin: string): string {
  * front page (unless its static CMS page sets its own `seo_title_<lang>`,
  * rendered verbatim - `resolveHomepageSeoText`) and any route without its own
  * head() stay byte-identical.
+ *
+ * DESKRYPTOR + MARKA NA KOŃCU (2026-11-30). Sama nazwa „New European
+ * Strategies" nie mówiła w wyniku wyszukiwania ani na karcie udostępnienia,
+ * czym jest serwis (audyt SEO: „Homepage title / Social preview title lacks
+ * a descriptor"; własny audyt panelu zgłaszał to samo jako `titleIsBrandOnly`),
+ * a przy zapytaniu o markę Google mylił ją ze strategią UE
+ * (`organizationIdentity.ts`). Kolejność nie jest dowolna: tytuł zaczynający
+ * się od marki i separatora Google na stronie głównej przycina, bo nazwę
+ * serwisu rysuje osobną linią (`brandAudit.ts`, `titleBrandStripped`).
+ * Oba warianty mieszczą się w budżecie ~600 px wyniku (`serp.ts`); test
+ * w `meta.test.ts` przepuszcza je przez reguły `auditBrandSeo`.
+ *
+ * Nadpisanie redakcyjne (`site_title_<lang>` w /admin/settings/site-identity)
+ * nadal wygrywa - stała działa tylko przy pustym polu.
  */
 export const SITE_DEFAULT_TITLE: Record<Lang, string> = {
-  pl: "New European Strategies",
-  en: "New European Strategies",
+  pl: "Think-tank geopolityczny - New European Strategies",
+  en: "Geopolitical think-tank - New European Strategies",
 };
 
 /** Brand-default meta description per language (see SITE_DEFAULT_TITLE). */

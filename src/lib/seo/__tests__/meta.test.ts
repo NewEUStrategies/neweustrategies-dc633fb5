@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect } from "vitest";
 import { clearSocialDefaults, rememberSocialDefaults } from "@/lib/seo/socialDefaults";
+import { auditBrandSeo } from "@/lib/seo/brandAudit";
 import {
   defaultSocialImage,
   splitUrl,
@@ -121,9 +122,30 @@ describe("buildContentHead", () => {
 });
 
 describe("buildRootHead", () => {
-  it("uses the exact publication name as the default title in both languages", () => {
-    expect(SITE_DEFAULT_TITLE.pl).toBe("New European Strategies");
-    expect(SITE_DEFAULT_TITLE.en).toBe("New European Strategies");
+  it("gives the default title a descriptor and keeps the brand at the end", () => {
+    // Audyt SEO 2026-11-30: tytuł i og:title strony głównej będące samą nazwą
+    // marki nie mówią, czym jest serwis. Reguły panelu (`auditBrandSeo`) są
+    // tu wyrocznią: zero uwag o tytule oznacza deskryptor, jedno wystąpienie
+    // marki, markę NA KOŃCU (prefiks Google przycina) i mieszczenie się w ~600 px.
+    for (const lang of ["pl", "en"] as const) {
+      const title = SITE_DEFAULT_TITLE[lang];
+      expect(title.endsWith(` - ${SITE_NAME}`)).toBe(true);
+      const titleFindings = auditBrandSeo({
+        siteName: SITE_NAME,
+        title,
+        description: SITE_DEFAULT_DESCRIPTION[lang],
+        ogImageUrl: "https://cdn.example.com/og.jpg",
+        ogImageIsBuiltIn: false,
+        ogImageAlt: "alt",
+        sameAs: ["https://example.com/profile"],
+        publisherLogoUrl: "https://cdn.example.com/logo.png",
+        twitterSite: "@brand",
+        noindex: false,
+      })
+        .map((finding) => finding.id)
+        .filter((id) => id.startsWith("title"));
+      expect(titleFindings, lang).toEqual([]);
+    }
   });
 
   it("brands the document defaults to New European Strategies, not the generator", () => {
