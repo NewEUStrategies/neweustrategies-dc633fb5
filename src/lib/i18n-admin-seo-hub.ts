@@ -259,6 +259,7 @@ const pl = {
       "Te ustawienia zapisuje wyłącznie administrator. Podgląd i audyt działają normalnie - zapis jest wyłączony.",
     severityError: "Błąd",
     severityWarning: "Ostrzeżenie",
+    severityInfo: "Informacja",
     finding: {
       homepageNoindex:
         "Strona główna jest oznaczona jako noindex - wyszukiwarki jej nie pokażą w ogóle.",
@@ -270,7 +271,7 @@ const pl = {
       titleBrandDuplicated:
         "Nazwa „{{brand}}” występuje w tytule {{count}} razy - jedno wystąpienie wystarczy.",
       titleBrandStripped:
-        "Tytuł zaczyna się od „{{brand}}” i separatora. Google rysuje nazwę serwisu w osobnej linii, więc ten prefiks ZDEJMIE - w niebieskim linku zostanie sama reszta tytułu. Przenieś nazwę na koniec tytułu.",
+        "Tytuł zaczyna się od „{{brand}}” i separatora. Google pokazuje nazwę serwisu w osobnej linii i może pominąć jej powtórzenie w niebieskim linku - zostanie w nim wtedy sama reszta tytułu. Google nie wiąże tego z położeniem nazwy, więc to nie błąd; zadbaj tylko, żeby reszta tytułu sama mówiła, czym jest serwis.",
       titleTooLong: "Tytuł ma {{px}}px przy limicie {{limitPx}}px - Google go utnie.",
       titleTooShort: "Tytuł jest krótki ({{px}}px) - zostaje niewykorzystane miejsce w wyniku.",
       descriptionMissing: "Opis jest pusty - wyszukiwarka ułoży fragment sama, z treści strony.",
@@ -527,6 +528,7 @@ const en: typeof pl = {
       "Only an administrator can save these settings. The preview and the audit work as usual - saving is disabled.",
     severityError: "Error",
     severityWarning: "Warning",
+    severityInfo: "Info",
     finding: {
       homepageNoindex: "The homepage is marked noindex - search engines will not show it at all.",
       titleMissing: "The homepage title is empty.",
@@ -536,7 +538,7 @@ const en: typeof pl = {
         "The title is just the name “{{brand}}”. Add what the site is about - otherwise it competes only for its own name.",
       titleBrandDuplicated: "“{{brand}}” appears in the title {{count}} times - once is enough.",
       titleBrandStripped:
-        "The title starts with “{{brand}}” and a separator. Google draws the site name on its own line, so it will STRIP that prefix - only the rest of the title stays in the blue link. Move the name to the end of the title.",
+        "The title starts with “{{brand}}” and a separator. Google shows the site name on its own line and may omit the repeated name from the blue link - only the rest of the title then remains there. Google does not tie this to where the name sits, so this is not an error; just make sure the rest of the title says on its own what the site is.",
       titleTooLong: "The title is {{px}}px against a {{limitPx}}px limit - Google will cut it.",
       titleTooShort: "The title is short ({{px}}px) - it leaves room in the result unused.",
       descriptionMissing:

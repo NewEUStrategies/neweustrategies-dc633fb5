@@ -122,14 +122,17 @@ describe("buildContentHead", () => {
 });
 
 describe("buildRootHead", () => {
-  it("gives the default title a descriptor and keeps the brand at the end", () => {
+  it("leads the default title with the brand and follows it with a descriptor", () => {
     // Audyt SEO 2026-11-30: tytuł i og:title strony głównej będące samą nazwą
-    // marki nie mówią, czym jest serwis. Reguły panelu (`auditBrandSeo`) są
-    // tu wyrocznią: zero uwag o tytule oznacza deskryptor, jedno wystąpienie
-    // marki, markę NA KOŃCU (prefiks Google przycina) i mieszczenie się w ~600 px.
+    // marki nie mówią, czym jest serwis. Brzmienie „Marka - Deskryptor" wybrał
+    // właściciel. Reguły panelu (`auditBrandSeo`) są tu wyrocznią: żadnego
+    // błędu ani ostrzeżenia o tytule (deskryptor, jedno wystąpienie marki,
+    // mieszczenie się w ~600 px); jedyna dopuszczalna uwaga to INFORMACJA
+    // `titleBrandStripped` o tym, że Google może pominąć nazwę w linku.
     for (const lang of ["pl", "en"] as const) {
       const title = SITE_DEFAULT_TITLE[lang];
-      expect(title.endsWith(` - ${SITE_NAME}`)).toBe(true);
+      expect(title.startsWith(`${SITE_NAME} - `)).toBe(true);
+      expect(title.length).toBeGreaterThan(`${SITE_NAME} - `.length);
       const titleFindings = auditBrandSeo({
         siteName: SITE_NAME,
         title,
@@ -141,10 +144,12 @@ describe("buildRootHead", () => {
         publisherLogoUrl: "https://cdn.example.com/logo.png",
         twitterSite: "@brand",
         noindex: false,
-      })
-        .map((finding) => finding.id)
-        .filter((id) => id.startsWith("title"));
-      expect(titleFindings, lang).toEqual([]);
+      }).filter((finding) => finding.id.startsWith("title"));
+      expect(
+        titleFindings.filter((finding) => finding.severity !== "info"),
+        lang,
+      ).toEqual([]);
+      expect(titleFindings.map((finding) => finding.id)).toEqual(["titleBrandStripped"]);
     }
   });
 

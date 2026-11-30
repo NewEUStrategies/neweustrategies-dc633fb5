@@ -591,14 +591,12 @@ describe("/admin/seo/homepage - strona główna", () => {
     }
   });
 
-  it("tytuł zaczynający się od marki i separatora zapala `titleBrandStripped` w OBU językach", async () => {
-    // Dokładnie objaw z wyszukiwarki, od którego zaczęła się ta zakładka:
+  it("tytuł zaczynający się od marki i separatora zapala `titleBrandStripped` w OBU językach - jako informację", async () => {
+    // Objaw z wyszukiwarki, od którego zaczęła się ta zakładka:
     // "New European Strategies - European Security Analysis" wraca w SERP-ie
-    // jako "European Security Analysis". Tytuł zaczyna się od nazwy marki
-    // i separatora, więc ekran ma to powiedzieć wprost - dwa razy, po jednym
-    // na język. Do 86a8f807 takie były WBUDOWANE tytuły; od tej zmiany
-    // domyślny tytuł to sama marka (przypadek niżej), więc kształt z incydentu
-    // jest tu podany jawnie, a nie odziedziczony po domyślnych.
+    // jako "European Security Analysis". Ekran mówi to wprost - dwa razy, po
+    // jednym na język - ale od 2026-11-30 jako INFORMACJĘ: Google może pominąć
+    // powtórzoną nazwę serwisu niezależnie od jej pozycji, więc to nie wada.
     h.seoSettings = {
       ...DEFAULT_SEO_SETTINGS,
       site_title_pl: `${SITE_NAME} - bezpieczeństwo Europy`,
@@ -609,6 +607,11 @@ describe("/admin/seo/homepage - strona główna", () => {
       `adminSeoHub.finding.titleBrandStripped(brand=${SITE_NAME})`,
     );
     expect(stripped).toHaveLength(2);
+    expect(
+      stripped.map((node) =>
+        node.closest("[data-testid='brand-finding']")?.getAttribute("data-severity"),
+      ),
+    ).toEqual(["info", "info"]);
   });
 
   it("tytuł będący SAMĄ marką zapala `titleIsBrandOnly`, nie `titleBrandStripped`", async () => {
@@ -625,16 +628,23 @@ describe("/admin/seo/homepage - strona główna", () => {
     ).toBeNull();
   });
 
-  it("DOMYŚLNE tytuły (deskryptor, marka na końcu) nie zapalają żadnej uwagi o tytule", async () => {
+  it("DOMYŚLNE tytuły (marka + deskryptor) nie zapalają ostrzeżeń o tytule", async () => {
     // Pusty `site_title_<lang>` spada na `SITE_DEFAULT_TITLE` - od 2026-11-30
-    // „Think-tank geopolityczny - New European Strategies" / „Geopolitical
-    // think-tank - …", czyli kształt, który audyt uznaje za poprawny.
-    expect(SITE_DEFAULT_TITLE.pl.endsWith(` - ${SITE_NAME}`)).toBe(true);
-    expect(SITE_DEFAULT_TITLE.en.endsWith(` - ${SITE_NAME}`)).toBe(true);
+    // „New European Strategies - Think-tank geopolityczny" / „… - Geopolitical
+    // think-tank". Jedyna uwaga o tytule to informacja `titleBrandStripped`.
+    expect(SITE_DEFAULT_TITLE.pl.startsWith(`${SITE_NAME} - `)).toBe(true);
+    expect(SITE_DEFAULT_TITLE.en.startsWith(`${SITE_NAME} - `)).toBe(true);
     await mount();
-    for (const id of ["titleIsBrandOnly", "titleBrandStripped", "titleBrandMissing"]) {
+    for (const id of ["titleIsBrandOnly", "titleBrandMissing", "titleBrandDuplicated"]) {
       expect(screen.queryByText(`adminSeoHub.finding.${id}(brand=${SITE_NAME})`), id).toBeNull();
     }
+    expect(
+      screen
+        .getAllByText(`adminSeoHub.finding.titleBrandStripped(brand=${SITE_NAME})`)
+        .map((node) =>
+          node.closest("[data-testid='brand-finding']")?.getAttribute("data-severity"),
+        ),
+    ).toEqual(["info", "info"]);
     await waitFor(() =>
       expect(h.serps.slice(-2).map((s) => s.title)).toEqual([
         SITE_DEFAULT_TITLE.pl,
@@ -643,7 +653,7 @@ describe("/admin/seo/homepage - strona główna", () => {
     );
   });
 
-  it("tytuł z marką NA KOŃCU gasi to ostrzeżenie", async () => {
+  it("tytuł z marką NA KOŃCU gasi tę informację", async () => {
     h.seoSettings = {
       ...DEFAULT_SEO_SETTINGS,
       site_title_pl: `Bezpieczeństwo Europy - ${SITE_NAME}`,

@@ -53,14 +53,17 @@ export function defaultSocialImage(origin: string): string {
  * rendered verbatim - `resolveHomepageSeoText`) and any route without its own
  * head() stay byte-identical.
  *
- * DESKRYPTOR + MARKA NA KOŃCU (2026-11-30). Sama nazwa „New European
- * Strategies" nie mówiła w wyniku wyszukiwania ani na karcie udostępnienia,
- * czym jest serwis (audyt SEO: „Homepage title / Social preview title lacks
- * a descriptor"; własny audyt panelu zgłaszał to samo jako `titleIsBrandOnly`),
- * a przy zapytaniu o markę Google mylił ją ze strategią UE
- * (`organizationIdentity.ts`). Kolejność nie jest dowolna: tytuł zaczynający
- * się od marki i separatora Google na stronie głównej przycina, bo nazwę
- * serwisu rysuje osobną linią (`brandAudit.ts`, `titleBrandStripped`).
+ * MARKA + DESKRYPTOR (2026-11-30, brzmienie wybrane przez właściciela). Sama
+ * nazwa „New European Strategies" nie mówiła w wyniku wyszukiwania ani na
+ * karcie udostępnienia, czym jest serwis (audyt SEO: „Homepage title / Social
+ * preview title lacks a descriptor"; własny audyt panelu zgłaszał to samo jako
+ * `titleIsBrandOnly`), a przy zapytaniu o markę Google mylił ją ze strategią UE
+ * (`organizationIdentity.ts`). Marka stoi NA POCZĄTKU: tak wygląda przykład
+ * tytułu strony głównej w dokumentacji Google, karta udostępnienia i karta
+ * przeglądarki zaczynają się od nazwy, a Google może pominąć powtórzoną nazwę
+ * serwisu w niebieskim linku niezależnie od jej pozycji (`brandAudit.ts`,
+ * `titleBrandStripped` - informacja, nie ostrzeżenie). Wielka litera po
+ * separatorze jest celowa: po pominięciu nazwy link nie zaczyna się od małej.
  * Oba warianty mieszczą się w budżecie ~600 px wyniku (`serp.ts`); test
  * w `meta.test.ts` przepuszcza je przez reguły `auditBrandSeo`.
  *
@@ -68,8 +71,8 @@ export function defaultSocialImage(origin: string): string {
  * nadal wygrywa - stała działa tylko przy pustym polu.
  */
 export const SITE_DEFAULT_TITLE: Record<Lang, string> = {
-  pl: "Think-tank geopolityczny - New European Strategies",
-  en: "Geopolitical think-tank - New European Strategies",
+  pl: "New European Strategies - Think-tank geopolityczny",
+  en: "New European Strategies - Geopolitical think-tank",
 };
 
 /** Brand-default meta description per language (see SITE_DEFAULT_TITLE). */

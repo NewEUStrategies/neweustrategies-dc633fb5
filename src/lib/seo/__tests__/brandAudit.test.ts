@@ -85,9 +85,15 @@ describe("auditBrandSeo", () => {
     expect(brandAuditScore(auditBrandSeo(healthy))).toBe(100);
   });
 
-  it("tytuł z marką na przedzie daje `titleBrandStripped`", () => {
-    const found = ids({ ...healthy, title: `${BRAND} - European Security Analysis` });
-    expect(found).toContain("titleBrandStripped");
+  it("tytuł z marką na przedzie daje `titleBrandStripped` jako INFORMACJĘ bez kary", () => {
+    // Od 2026-11-30 to wiedza o zachowaniu Google (może pominąć powtórzoną
+    // nazwę serwisu w linku - niezależnie od pozycji), nie wada konfiguracji.
+    const findings = auditBrandSeo({ ...healthy, title: `${BRAND} - Think-tank geopolityczny` });
+    expect(findings).toEqual([
+      { id: "titleBrandStripped", severity: "info", params: { brand: BRAND } },
+    ]);
+    expect(brandAuditScore(findings)).toBe(100);
+    expect(countBySeverity(findings)).toEqual({ errors: 0, warnings: 0 });
   });
 
   it("tytuł bez marki daje `titleBrandMissing`, a NIE `titleBrandStripped`", () => {
@@ -159,6 +165,15 @@ describe("brandAuditScore i countBySeverity", () => {
   it("błąd kosztuje więcej niż ostrzeżenie", () => {
     expect(brandAuditScore([{ id: "a", severity: "error" }])).toBe(80);
     expect(brandAuditScore([{ id: "b", severity: "warning" }])).toBe(93);
+  });
+
+  it("informacja nie kosztuje nic i nie trafia do liczników", () => {
+    const findings = [
+      { id: "a", severity: "info" as const },
+      { id: "b", severity: "warning" as const },
+    ];
+    expect(brandAuditScore(findings)).toBe(93);
+    expect(countBySeverity(findings)).toEqual({ errors: 0, warnings: 1 });
   });
 
   it("wynik nie schodzi poniżej zera nawet przy lawinie problemów", () => {
