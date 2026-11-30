@@ -332,8 +332,15 @@ export const runSeatGraceExpiry = createServerFn({ method: "POST" })
     });
     if (!isAdmin) return { ok: false as const, error: "orgs: not allowed" };
 
+    // ZAKRES = NAJEMCA WOŁAJĄCEGO. `has_role` potwierdza rolę tylko w jego
+    // obszarze roboczym, a wygaszanie biegnie spod service_role - bez tego
+    // administrator jednego najemcy gasiłby miejsca i wysyłał maile w cudzych
+    // organizacjach. Przebieg globalny zostaje wyłącznie w cronie.
+    const { assertCallerTenantMatchesHost } = await import("@/lib/server/callerTenant.server");
+    const tenantId = await assertCallerTenantMatchesHost(context.supabase, context.userId);
+
     const { expireSeatGrace } = await import("@/lib/organizations/teamSeats.server");
-    return { ok: true as const, ...(await expireSeatGrace()) };
+    return { ok: true as const, ...(await expireSeatGrace(tenantId)) };
   });
 
 /**
@@ -388,7 +395,12 @@ export const runSeatGraceReminders = createServerFn({ method: "POST" })
     });
     if (!isAdmin) return { ok: false as const, error: "orgs: not allowed" };
 
+    // Zakres = najemca wołającego (jak w `runSeatGraceExpiry`): przypomnienia
+    // idą wyłącznie do miejsc w jego organizacjach.
+    const { assertCallerTenantMatchesHost } = await import("@/lib/server/callerTenant.server");
+    const tenantId = await assertCallerTenantMatchesHost(context.supabase, context.userId);
+
     const { sendSeatGraceReminders } = await import("@/lib/organizations/teamSeats.server");
-    const result = await sendSeatGraceReminders(data.days ?? null);
+    const result = await sendSeatGraceReminders(data.days ?? null, tenantId);
     return { ok: true as const, ...result };
   });

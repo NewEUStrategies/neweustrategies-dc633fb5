@@ -36,6 +36,7 @@ vi.mock("@tanstack/react-start", async () => {
 });
 vi.mock("@/integrations/supabase/require-staff", () => ({
   requireAdminEditor: { name: "requireAdminEditor" },
+  requirePlatformAdmin: { name: "requirePlatformAdmin" },
 }));
 vi.mock("@/lib/seo/request", () => ({ getOrigin: () => h.origin }));
 vi.mock("@/lib/email/provider.server", () => ({
@@ -126,9 +127,10 @@ afterEach(() => {
 });
 
 describe("harmonogram - obudowa", () => {
-  it("obie funkcje stoją za `requireAdminEditor` - tą samą bramką, co RPC w bazie", () => {
+  it("odczyt stoi za `requireAdminEditor`, a ręczny tick za bramką operatora instalacji", () => {
     expect(serverFnMiddlewareNames(getSchedulerHealth)).toEqual(["requireAdminEditor"]);
-    expect(serverFnMiddlewareNames(runSchedulerTickNow)).toEqual(["requireAdminEditor"]);
+    // Tick drenuje kolejki WSZYSTKICH najemców - rola w jednym najemcy nie wystarcza.
+    expect(serverFnMiddlewareNames(runSchedulerTickNow)).toEqual(["requirePlatformAdmin"]);
     expect(Reflect.get(getSchedulerHealth as object, "method")).toBe("GET");
     expect(Reflect.get(runSchedulerTickNow as object, "method")).toBe("POST");
   });

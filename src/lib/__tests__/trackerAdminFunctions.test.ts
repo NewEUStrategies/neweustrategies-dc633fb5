@@ -41,7 +41,7 @@ vi.mock("@tanstack/react-start", async () => {
 // test ma dowieść, że funkcja deklaruje DOKŁADNIE tę straż.
 vi.mock("@/integrations/supabase/require-staff", () => ({
   requireStaff: { name: "requireStaff" },
-  requireAdminEditor: { name: "requireAdminEditor" },
+  requirePlatformAdmin: { name: "requirePlatformAdmin" },
 }));
 vi.mock("@/lib/server/rate-limit.server", () => ({
   rateLimit: async (opts: Record<string, unknown>) => {
@@ -102,7 +102,7 @@ describe("obudowa funkcji", () => {
 
   it("deklaruje straż roli sztabowej", () => {
     // Autor (requireStaff) NIE wyzwala ticku ponad RLS wszystkich najemców.
-    expect(serverFnMiddlewareNames(runTrackerTickNow)).toEqual(["requireAdminEditor"]);
+    expect(serverFnMiddlewareNames(runTrackerTickNow)).toEqual(["requirePlatformAdmin"]);
   });
 
   it("NIE ma walidatora - nie przyjmuje od klienta żadnych parametrów ticku", () => {

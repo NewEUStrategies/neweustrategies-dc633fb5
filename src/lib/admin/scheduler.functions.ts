@@ -15,7 +15,9 @@ import { createServerFn } from "@tanstack/react-start";
 // admin/editor/super_admin, a `requireStaff` wpuszcza też AUTORÓW. Przy szerszej
 // bramce serwerowej autor otwierał panel, dostawał 42501 z bazy i odpytywał
 // zablokowane RPC co 30 s. Bramki muszą być te same po obu stronach.
-import { requireAdminEditor } from "@/integrations/supabase/require-staff";
+// Ręczny tick (`runSchedulerTickNow`) drenuje kolejki WSZYSTKICH najemców spod
+// service_role, więc stoi za bramką operatora instalacji, nie roli najemcy.
+import { requireAdminEditor, requirePlatformAdmin } from "@/integrations/supabase/require-staff";
 import type { JobsTickResult } from "@/lib/server/jobsTick.server";
 import {
   normalizeArmOrigin,
@@ -351,7 +353,7 @@ export const getSchedulerHealth = createServerFn({ method: "GET" })
  * do logu ze źródłem 'admin' i śladem audytowym (tenant + operator).
  */
 export const runSchedulerTickNow = createServerFn({ method: "POST" })
-  .middleware([requireAdminEditor])
+  .middleware([requirePlatformAdmin])
   .handler(async ({ context }): Promise<JobsTickResult> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { runJobsTick } = await import("@/lib/server/jobsTick.server");

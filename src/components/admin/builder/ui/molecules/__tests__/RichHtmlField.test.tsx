@@ -177,6 +177,16 @@ describe("RichHtmlField - synchronizacja wartości", () => {
     expect(editable().innerHTML).toBe("<p>akapit</p>");
   });
 
+  it("zapisany skrypt i atrybut zdarzenia nie trafiają do pola", () => {
+    const { editable } = renderField(
+      '<p>ok</p><img src="x" onerror="alert(1)"><script>alert(2)</script>',
+    );
+    const html = editable().innerHTML;
+    expect(html).toContain("<p>ok</p>");
+    expect(html).not.toContain("onerror");
+    expect(html).not.toContain("<script");
+  });
+
   it("nowa wartość z zewnątrz podmienia treść pola", () => {
     function Host({ html }: { html: string }) {
       return <RichHtmlField value={html} onChange={vi.fn()} ariaLabel="Treść (PL)" />;

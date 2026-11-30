@@ -63,6 +63,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     eq: (column: string, value: unknown) => Query;
     in: (column: string, values: unknown) => Query;
     not: (column: string, op: string, value: unknown) => Query;
+    is: (column: string, value: unknown) => Query;
     gt: (column: string, value: unknown) => Query;
     lte: (column: string, value: unknown) => Query;
     maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
@@ -91,6 +92,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       },
       in: () => query,
       not: () => query,
+      is: () => query,
       gt: () => query,
       lte: () => query,
       maybeSingle: async () => {
@@ -606,6 +608,29 @@ describe("expireSeatGrace", () => {
     ]);
   });
 
+  it("akcja ręczna gasi miejsca wyłącznie w podanym najemcy, bez globalnego RPC", async () => {
+    const TENANT = "44444444-4444-4444-8444-444444444444";
+    h.state.updateResult = {
+      data: [{ id: "seat-1", org_id: ORG_ID, invited_email: "anna@example.test" }],
+      error: null,
+    };
+    h.state.selects.member_organizations = { data: [{ name: "Acme" }], error: null };
+
+    const result = await expireSeatGrace(TENANT);
+
+    // Globalne RPC gasi miejsca WSZYSTKICH najemców - z panelu nie wolno go wołać.
+    expect(h.state.rpcCalls.map((c) => c.fn)).not.toContain("org_expire_seat_grace");
+    const writes = h.state.updates.filter((u) => u.table === "organization_seats");
+    expect(writes).toHaveLength(2);
+    const seatQueries = queriesOf("organization_seats").slice(0, 2);
+    for (const q of seatQueries) {
+      expect(q.eq).toContainEqual(["tenant_id", TENANT]);
+      expect(q.eq).toContainEqual(["status", "grace"]);
+    }
+    // Atrapa oddaje ten sam wiersz obu zapisom.
+    expect(result.expired).toBe(2);
+  });
+
   it("wynik RPC bez listy `expired` jest traktowany jak pusty", async () => {
     h.state.rpc.org_expire_seat_grace = { data: { cokolwiek: 1 }, error: null };
     expect(await expireSeatGrace()).toEqual({ expired: 0, notified: 0 });
@@ -639,6 +664,21 @@ describe("sendSeatGraceReminders", () => {
     h.state.selects.organization_seats = { data: null, error: { message: "boom" } };
     const result = await sendSeatGraceReminders([7]);
     expect(result).toEqual({ checked: 0, sent: 0, days: [7], perOrg: false });
+  });
+
+  it("akcja ręczna czyta miejsca wyłącznie podanego najemcy", async () => {
+    const TENANT = "44444444-4444-4444-8444-444444444444";
+    h.state.selects.organization_seats = { data: [], error: null };
+    await sendSeatGraceReminders([7], TENANT);
+    expect(queriesOf("organization_seats")[0].eq).toContainEqual(["tenant_id", TENANT]);
+  });
+
+  it("cron bez najemcy nie zawęża odczytu miejsc", async () => {
+    h.state.selects.organization_seats = { data: [], error: null };
+    await sendSeatGraceReminders([7]);
+    expect(queriesOf("organization_seats")[0].eq.map(([column]) => column)).not.toContain(
+      "tenant_id",
+    );
   });
 
   it("brak miejsc w karencji = brak wysyłki", async () => {

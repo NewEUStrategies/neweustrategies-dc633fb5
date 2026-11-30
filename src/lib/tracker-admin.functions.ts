@@ -2,19 +2,22 @@
 // /admin/tracker - dzięki temu redakcja może natychmiast wypchnąć alerty
 // (push/notyfikacje) po dodaniu aktualizacji dossier, bez czekania na pg_cron.
 import { createServerFn } from "@tanstack/react-start";
-// requireAdminEditor, nie requireStaff: tick jedzie klientem serwisowym przez
-// kolejki WSZYSTKICH najemców, więc nie może go wyzwolić autor. Bramka jest ta
-// sama co w bliźniaczym `runSchedulerTickNow` (/admin/scheduler) - jedno
-// działanie, jeden zakres ról. Do tego twardy limit per operator (fail-closed):
-// przycisk nie może stać się pętlą drenującą kolejki ponad rytm crona.
-import { requireAdminEditor } from "@/integrations/supabase/require-staff";
+// requirePlatformAdmin, nie requireAdminEditor: tick jedzie klientem serwisowym
+// przez kolejki WSZYSTKICH najemców (poczta, push, zadania uczestników), więc
+// rola sprawdzona w najemcy wołającego nie wystarcza - staff jednego najemcy
+// uruchamiałby pracę na klientach innych. Bramka operatora instalacji
+// (`super_admin` w najemcy domyślnym) jest ta sama co w bliźniaczym
+// `runSchedulerTickNow` (/admin/scheduler) - jedno działanie, jeden zakres ról.
+// Do tego twardy limit per operator (fail-closed): przycisk nie może stać się
+// pętlą drenującą kolejki ponad rytm crona.
+import { requirePlatformAdmin } from "@/integrations/supabase/require-staff";
 import { runJobsTick, type JobsTickResult } from "@/lib/server/jobsTick.server";
 
 /** Ręczne ticki na operatora na minutę. */
 export const TRACKER_TICKS_PER_MINUTE = 3;
 
 export const runTrackerTickNow = createServerFn({ method: "POST" })
-  .middleware([requireAdminEditor])
+  .middleware([requirePlatformAdmin])
   .handler(async ({ context }): Promise<JobsTickResult> => {
     const { rateLimit } = await import("@/lib/server/rate-limit.server");
     const allowed = await rateLimit({

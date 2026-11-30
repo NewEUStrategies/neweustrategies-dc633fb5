@@ -33,6 +33,8 @@ const h = vi.hoisted(() => ({
   expiry: { expired: 0, notified: 0 },
   reminders: { checked: 0, sent: 0, days: [7, 1], perOrg: true },
   reminderArgs: [] as unknown[],
+  reminderTenants: [] as unknown[],
+  expiryTenants: [] as unknown[],
 }));
 
 vi.mock("@/lib/server/email.server", () => ({
@@ -52,11 +54,18 @@ vi.mock("@/lib/organizations/teamSeats.server", () => ({
     h.notified.push(input);
     return { graceSent: 0, endedSent: 0 };
   },
-  expireSeatGrace: async () => h.expiry,
-  sendSeatGraceReminders: async (days: unknown) => {
+  expireSeatGrace: async (tenantId: unknown) => {
+    h.expiryTenants.push(tenantId);
+    return h.expiry;
+  },
+  sendSeatGraceReminders: async (days: unknown, tenantId: unknown) => {
     h.reminderArgs.push(days);
+    h.reminderTenants.push(tenantId);
     return h.reminders;
   },
+}));
+vi.mock("@/lib/server/callerTenant.server", () => ({
+  assertCallerTenantMatchesHost: async () => "caller-tenant-id",
 }));
 
 import * as selfservice from "@/lib/organizations/selfservice.functions";
@@ -95,6 +104,8 @@ beforeEach(() => {
   h.expiry = { expired: 0, notified: 0 };
   h.reminders = { checked: 0, sent: 0, days: [7, 1], perOrg: true };
   h.reminderArgs = [];
+  h.reminderTenants = [];
+  h.expiryTenants = [];
   process.env.PUBLIC_SITE_URL = "https://example.test";
 });
 
@@ -654,6 +665,8 @@ describe("akcje awaryjne karencji", () => {
       expired: 2,
       notified: 2,
     });
+    // Ręczna akcja gasi miejsca WYŁĄCZNIE w najemcy wołającego.
+    expect(h.expiryTenants.at(-1)).toBe("caller-tenant-id");
   });
 
   it("ręczne przypomnienia wymagają roli administratora", async () => {
@@ -678,6 +691,8 @@ describe("akcje awaryjne karencji", () => {
     rpcResults.has_role = ok(true);
     await callServerFn(seats.runSeatGraceReminders, { data: { days: [3] }, context: context() });
     expect(h.reminderArgs[0]).toEqual([3]);
+    // Przypomnienia idą wyłącznie do miejsc najemcy wołającego.
+    expect(h.reminderTenants[0]).toBe("caller-tenant-id");
   });
 });
 

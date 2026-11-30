@@ -374,17 +374,79 @@ export async function notifySeatAccessChanges(input: {
  * Wygaszenie karencji, która minęła: odbiera dostęp i wysyła mail końcowy.
  * Wołane cyklicznie przez zaplecze - bezpieczne przy wielokrotnym uruchomieniu.
  */
-export async function expireSeatGrace(): Promise<{ expired: number; notified: number }> {
+/**
+ * Wygaszenie karencji w JEDNYM najemcy - ścieżka ręczna z panelu. Te same
+ * warunki i skutki co RPC `org_expire_seat_grace` (cron, wszyscy najemcy), ale
+ * z filtrem `tenant_id`. Dwa zapisy zamiast jednego, bo `suspended_at` ma
+ * zostać nietknięte tam, gdzie już jest; po pierwszym wiersze nie mają statusu
+ * `grace`, więc drugi ich nie złapie ponownie.
+ */
+async function expireTenantSeatGrace(tenantId: string): Promise<unknown[] | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.rpc("org_expire_seat_grace");
+  const nowIso = new Date().toISOString();
+  const due = () =>
+    supabaseAdmin
+      .from("organization_seats")
+      .update({ status: "suspended", suspended_reason: "seats_limit", grace_until: null })
+      .eq("tenant_id", tenantId)
+      .eq("status", "grace")
+      .not("grace_until", "is", null)
+      .lte("grace_until", nowIso);
+
+  const kept = await due().not("suspended_at", "is", null).select("id, org_id, invited_email");
+  const stamped = await supabaseAdmin
+    .from("organization_seats")
+    .update({
+      status: "suspended",
+      suspended_at: nowIso,
+      suspended_reason: "seats_limit",
+      grace_until: null,
+    })
+    .eq("tenant_id", tenantId)
+    .eq("status", "grace")
+    .not("grace_until", "is", null)
+    .lte("grace_until", nowIso)
+    .is("suspended_at", null)
+    .select("id, org_id, invited_email");
+
+  const error = kept.error ?? stamped.error;
   if (error) {
-    console.error("[orgs] grace expiry failed", error.message);
-    return { expired: 0, notified: 0 };
+    console.error("[orgs] tenant grace expiry failed", error.message);
+    // Częściowy wynik nadal zwracamy: te miejsca baza już wygasiła, więc ich
+    // właściciele muszą dostać mail końcowy.
+    if ((kept.data ?? []).length === 0 && (stamped.data ?? []).length === 0) return null;
   }
-  const rows =
-    data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).expired)
-      ? ((data as Record<string, unknown>).expired as unknown[])
-      : [];
+  return [...(kept.data ?? []), ...(stamped.data ?? [])].map((row) => ({
+    seat_id: row.id,
+    org_id: row.org_id,
+    email: row.invited_email,
+  }));
+}
+
+/**
+ * Bez `tenantId` - przebieg crona po wszystkich najemcach. Z `tenantId` -
+ * wyłącznie miejsca tego najemcy (akcja ręczna administratora).
+ */
+export async function expireSeatGrace(
+  tenantId?: string,
+): Promise<{ expired: number; notified: number }> {
+  let rows: unknown[];
+  if (tenantId !== undefined) {
+    const scoped = await expireTenantSeatGrace(tenantId);
+    if (scoped === null) return { expired: 0, notified: 0 };
+    rows = scoped;
+  } else {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("org_expire_seat_grace");
+    if (error) {
+      console.error("[orgs] grace expiry failed", error.message);
+      return { expired: 0, notified: 0 };
+    }
+    rows =
+      data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).expired)
+        ? ((data as Record<string, unknown>).expired as unknown[])
+        : [];
+  }
 
   // Grupujemy po organizacji, żeby nazwa firmy w mailu zgadzała się z miejscem.
   const byOrg = new Map<string, unknown[]>();
@@ -453,6 +515,8 @@ export interface SeatGraceReminderResult {
  */
 export async function sendSeatGraceReminders(
   offsets?: readonly number[] | null,
+  /** Akcja ręczna administratora: tylko miejsca tego najemcy. Cron nie podaje. */
+  tenantId?: string,
 ): Promise<SeatGraceReminderResult> {
   const override = offsets && offsets.length > 0 ? normalizeDays(offsets) : null;
   const perOrg = override === null;
@@ -468,13 +532,15 @@ export async function sendSeatGraceReminders(
   // `tenant_id` miejsca (NOT NULL, nadawany z organizacji) jedzie tym samym
   // zapytaniem - przypomnienie wybiera treść redakcji i listę wykluczeń
   // najemcy organizacji, nawet gdy odczyt nazw organizacji niżej się nie uda.
-  const { data, error } = await supabaseAdmin
+  let dueSeats = supabaseAdmin
     .from("organization_seats")
     .select("id, org_id, tenant_id, invited_email, grace_until")
     .eq("status", "grace")
     .not("grace_until", "is", null)
     .gt("grace_until", new Date(now).toISOString())
     .lte("grace_until", horizon);
+  if (tenantId !== undefined) dueSeats = dueSeats.eq("tenant_id", tenantId);
+  const { data, error } = await dueSeats;
   if (error) {
     console.error("[orgs] grace reminders query failed", error.message);
     return empty;

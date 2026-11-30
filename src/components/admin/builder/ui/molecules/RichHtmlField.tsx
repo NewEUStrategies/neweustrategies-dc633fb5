@@ -23,6 +23,7 @@ import {
   Redo2,
 } from "lucide-react";
 import { normalizeBuilderRichHtmlDom } from "@/lib/builder/normalizeRichHtmlDom";
+import { sanitizeMarkdownHtml } from "@/lib/sanitize";
 import "@/lib/i18n-builder";
 
 interface Props {
@@ -56,7 +57,11 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     const el = ref.current;
     if (!el) return;
     if (document.activeElement === el) return;
-    const normalized = normalizeBuilderRichHtmlDom(value ?? "");
+    // Wartość pochodzi z zapisanej treści (inny redaktor, import, API), więc
+    // przed wstawieniem do DOM-u przechodzi sanityzację (polityka dopuszczająca
+    // `style`, bo pole samo zapisuje rozmiar i kolor zaznaczenia) -
+    // inaczej `<img onerror>` wykonałby się w sesji otwierającego pole.
+    const normalized = normalizeBuilderRichHtmlDom(sanitizeMarkdownHtml(value ?? ""));
     if (normalized !== el.innerHTML) {
       el.innerHTML = normalized;
       lastEmitted.current = normalized;
@@ -66,7 +71,7 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
   const emit = () => {
     const el = ref.current;
     if (!el) return;
-    const html = normalizeBuilderRichHtmlDom(el.innerHTML);
+    const html = normalizeBuilderRichHtmlDom(sanitizeMarkdownHtml(el.innerHTML));
     if (html !== el.innerHTML) el.innerHTML = html;
     lastEmitted.current = html;
     onChange(html);
