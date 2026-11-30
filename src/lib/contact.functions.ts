@@ -7,6 +7,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { rateLimitIpSubject } from "@/lib/http/rateLimit";
 import { z } from "zod";
+import {
+  PUBLIC_LEAD_FRESH_WINDOW_MS,
+  planPublicLeadSync,
+  publicLeadEmailNorm,
+} from "@/lib/crm/publicFormLead";
 import { CONTACT_FIELD_LIMITS, contactTextSchema } from "@/lib/forms/contactLimits";
 import { hasMeasurementDeclaration, sanitizeConsentEntries } from "@/lib/newsletter/consentText";
 import { CONSENT_ENTRIES_MAX } from "@/lib/newsletter/consentLimits";
@@ -455,16 +460,40 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       // the value sat in aliases.custom, unread by any screen.
       const pickCustom = (key: string): string => (customFields[key] ?? "").trim();
 
+      // Formularz jest publiczny, więc nie wolno mu uzupełniać cudzej karty:
+      // istniejący kontakt dostaje tylko historię, a nowy nie jest dopasowywany
+      // po samym imieniu i nazwisku (reguła w `publicFormLead.ts`). Błąd
+      // odczytu traktujemy jak „kontakt istnieje" - bezpieczniejsza strona.
+      const existingLead = await supabaseAdmin
+        .from("crm_leads")
+        .select("id")
+        .eq("tenant_id", inserted.tenant_id)
+        .eq("email_norm", publicLeadEmailNorm(data.email))
+        .limit(1)
+        .maybeSingle();
+      const leadPlan = planPublicLeadSync(
+        existingLead.error !== null || existingLead.data !== null,
+        {
+          firstName: data.firstName?.trim() ?? "",
+          lastName: data.lastName?.trim() ?? "",
+          phone: data.phone?.trim() ?? "",
+          company: data.company?.trim() ?? "",
+          position: pickCustom("position"),
+          linkedin: pickCustom("linkedin"),
+          country: pickCustom("country"),
+        },
+      );
+
       const { data: leadId, error: crmErr } = await supabaseAdmin.rpc("crm_upsert_from_form", {
         _tenant: inserted.tenant_id,
         _email: data.email,
-        _first_name: data.firstName?.trim() ?? "",
-        _last_name: data.lastName?.trim() ?? "",
-        _phone: data.phone?.trim() ?? "",
-        _company: data.company?.trim() ?? "",
-        _position: pickCustom("position"),
-        _linkedin: pickCustom("linkedin"),
-        _country: pickCustom("country"),
+        _first_name: leadPlan.rpcFields.firstName,
+        _last_name: leadPlan.rpcFields.lastName,
+        _phone: leadPlan.rpcFields.phone,
+        _company: leadPlan.rpcFields.company,
+        _position: leadPlan.rpcFields.position,
+        _linkedin: leadPlan.rpcFields.linkedin,
+        _country: leadPlan.rpcFields.country,
         _source: `contact-form${data.source ? `:${data.source}` : ""}`,
         _custom: Object.keys(customFields).length ? customFields : {},
       });
@@ -482,6 +511,20 @@ export const submitContactMessage = createServerFn({ method: "POST" })
           .eq("id", leadId)
           .in("source_type", ["manual", "contact_form", "newsletter"]);
         if (stampErr) console.error("[contact] careers source_type stamp failed", stampErr);
+      }
+
+      // Imię i nazwisko nowego kontaktu: tylko wiersz utworzony przed chwilą
+      // i wciąż bez nazwiska, więc zapis nie sięgnie starszej karty.
+      if (leadPlan.nameBackfill && typeof leadId === "string") {
+        const { error: nameErr } = await supabaseAdmin
+          .from("crm_leads")
+          .update(leadPlan.nameBackfill)
+          .eq("id", leadId)
+          .eq("tenant_id", inserted.tenant_id)
+          .is("first_name", null)
+          .is("last_name", null)
+          .gte("created_at", new Date(Date.now() - PUBLIC_LEAD_FRESH_WINDOW_MS).toISOString());
+        if (nameErr) console.error("[contact] crm name backfill failed", nameErr);
       }
     } catch (e) {
       console.error("[contact] crm sync threw", e);

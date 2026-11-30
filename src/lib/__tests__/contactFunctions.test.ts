@@ -390,6 +390,26 @@ function chainWith(table: string, method: string) {
   return chain;
 }
 
+/** Zapisy stempla rekrutacyjnego na kontakcie (bez odczytu i bez zapisu nazwiska). */
+function careersStamps() {
+  return db()
+    .chainsFor("crm_leads")
+    .filter(
+      (chain) =>
+        chain.has("update") && fieldOf(chain.argsOf("update")?.[0], "source_type") !== undefined,
+    );
+}
+
+/** Zapisy imienia i nazwiska na świeżo utworzonym kontakcie. */
+function nameBackfills() {
+  return db()
+    .chainsFor("crm_leads")
+    .filter(
+      (chain) =>
+        chain.has("update") && fieldOf(chain.argsOf("update")?.[0], "source_type") === undefined,
+    );
+}
+
 function insertedRow(): unknown {
   return chainWith("contact_messages", "insert").argsOf("insert")?.[0];
 }
@@ -1089,6 +1109,65 @@ describe("formularz kontaktowy - CRM", () => {
     expect(fieldOf(call?.args, "_source")).toBe("contact-form:/zatrudniamy");
   });
 
+  it("istniejący kontakt pod tym adresem dostaje tylko historię - pola karty zostają puste w wywołaniu", async () => {
+    planHappyPath();
+    db().setResponse("crm_leads", ok({ id: IDS.lead }));
+    await submit({
+      firstName: "Imię",
+      lastName: "Nazwisko",
+      phone: PII.senderPhone,
+      company: PII.senderCompany,
+      custom: { position: "Analityk", linkedin: "linkedin.example.com/in/ktos", country: "PL" },
+    });
+    const call = h.rpcCalls.find((entry) => entry.name === "crm_upsert_from_form");
+    expect(fieldOf(call?.args, "_email")).toBe(PII.senderEmail);
+    for (const key of [
+      "_first_name",
+      "_last_name",
+      "_phone",
+      "_company",
+      "_position",
+      "_linkedin",
+      "_country",
+    ]) {
+      expect(fieldOf(call?.args, key)).toBe("");
+    }
+    expect(nameBackfills()).toEqual([]);
+  });
+
+  it("błąd odczytu kontaktu jest traktowany jak istniejący kontakt (bez uzupełniania karty)", async () => {
+    planHappyPath();
+    db().setResponse("crm_leads", fail("crm read down"));
+    await submit({ firstName: "Imię", lastName: "Nazwisko", phone: PII.senderPhone });
+    const call = h.rpcCalls.find((entry) => entry.name === "crm_upsert_from_form");
+    expect(fieldOf(call?.args, "_phone")).toBe("");
+    expect(fieldOf(call?.args, "_first_name")).toBe("");
+    expect(nameBackfills()).toEqual([]);
+  });
+
+  it("nowy kontakt nie jest dopasowywany po imieniu i nazwisku - trafiają osobnym zapisem na świeży wiersz", async () => {
+    planHappyPath();
+    await submit({ firstName: "Imię", lastName: "Nazwisko", phone: PII.senderPhone });
+    const call = h.rpcCalls.find((entry) => entry.name === "crm_upsert_from_form");
+    expect(fieldOf(call?.args, "_first_name")).toBe("");
+    expect(fieldOf(call?.args, "_last_name")).toBe("");
+    expect(fieldOf(call?.args, "_phone")).toBe(PII.senderPhone);
+    const [backfill] = nameBackfills();
+    expect(backfill?.argsOf("update")?.[0]).toEqual({ first_name: "Imię", last_name: "Nazwisko" });
+    const eqs = backfill?.calls.filter((c) => c.method === "eq").map((c) => c.args);
+    expect(eqs).toEqual([
+      ["id", IDS.lead],
+      ["tenant_id", IDS.tenant],
+    ]);
+    const nulls = backfill?.calls.filter((c) => c.method === "is").map((c) => c.args);
+    expect(nulls).toEqual([
+      ["first_name", null],
+      ["last_name", null],
+    ]);
+    // BASE - 5 min: starsza karta nigdy nie dostanie cudzego nazwiska.
+    expect(backfill?.argsOf("gte")).toEqual(["created_at", "2026-03-10T08:55:00.000Z"]);
+  });
+
   it("bez pola `source` znacznik pochodzenia jest samym `contact-form`", async () => {
     planHappyPath();
     await submit();
@@ -1111,14 +1190,14 @@ describe("formularz kontaktowy - CRM", () => {
   it("zwykły formularz NIE stempluje kontaktu", async () => {
     planHappyPath();
     await submit({ formId: "widget-1" });
-    expect(db().chainsFor("crm_leads")).toEqual([]);
+    expect(careersStamps()).toEqual([]);
   });
 
   it("brak identyfikatora kontaktu z RPC blokuje stempel rekrutacyjny", async () => {
     h.rpcData.crm_upsert_from_form = null;
     planHappyPath();
     await submit({ formId: CAREERS_FORM_ID });
-    expect(db().chainsFor("crm_leads")).toEqual([]);
+    expect(careersStamps()).toEqual([]);
   });
 
   it("awaria CRM jest logowana, ale zgłoszenie i poczta idą dalej", async () => {

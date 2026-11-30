@@ -386,4 +386,5 @@
 ## Skan bezpieczeństwa - zmiany bazy (2026-11-30)
 
 - [ ] Wdrożyć `docs/pending-db-changes/20261130230000_security_scan_hardening.sql` (treść na hasło, profil autora, grupa w linku zaproszenia) - czeka na PR z lustrem migracji i polecenie wdrożenia; z czatu nie da się utworzyć lustra.
-- [ ] Formularz kontaktowy a istniejący kontakt w CRM - czeka na decyzję właściciela, czy zgłoszenia publiczne mają trafiać tylko do historii kontaktu.
+- [x] Formularz kontaktowy nie uzupełnia już karty istniejącego kontaktu w CRM (tylko historia); nowy kontakt nie jest dopasowywany po imieniu i nazwisku.
+- [ ] Zapis do newslettera uzupełnia kartę istniejącego kontaktu tak samo jak dawniej formularz - czeka na decyzję właściciela, czy objąć go tą samą regułą.

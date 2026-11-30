@@ -1,0 +1,1 @@
+- Sync unauthenticated form submissions to CRM only through `planPublicLeadSync` in `src/lib/crm/publicFormLead.ts` (existing lead: history only; new lead: names written after creation), because a public form cannot prove who owns the contact it names.
