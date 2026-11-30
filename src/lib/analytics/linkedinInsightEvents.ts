@@ -34,6 +34,7 @@ import { installAdAutoGoals } from "./adAutoGoals";
 export { extractLinkedInConversionId };
 
 import { LINKEDIN_GOALS, type LinkedInGoal } from "./linkedinGoals";
+import { isUnmeasuredLocation } from "./measurementScope";
 
 export {
   LINKEDIN_FUNNEL,
@@ -133,6 +134,7 @@ export function resetLinkedInConversions(): void {
  */
 export function trackLinkedInPageView(path?: string): boolean {
   if (typeof window === "undefined") return false;
+  if (isUnmeasuredLocation()) return false;
   if (!hasCategoryConsent("marketing") || conversionIds === null) return false;
   const lintrk = readLintrk();
   if (!lintrk) return false;
@@ -159,6 +161,7 @@ export interface LinkedInGoalOptions {
  */
 export function trackLinkedInGoal(goal: LinkedInGoal, options: LinkedInGoalOptions = {}): boolean {
   if (typeof window === "undefined") return false;
+  if (isUnmeasuredLocation()) return false;
   if (!hasCategoryConsent("marketing")) return false;
   const stableId = options.eventId?.trim().slice(0, MAX_EVENT_ID) ?? "";
   if (goal === "purchase") {

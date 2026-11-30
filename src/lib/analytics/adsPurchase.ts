@@ -14,6 +14,7 @@
 // ZGODA. Tylko po zgodzie marketingowej; bez niej nic nie wychodzi.
 import { hasCategoryConsent } from "@/lib/ads/consent";
 import { adsConversion } from "./adsConversion";
+import { isUnmeasuredLocation } from "./measurementScope";
 import { trackLinkedInGoal } from "./linkedinInsightEvents";
 import { trackXGoal } from "./xPixelEvents";
 import { recordAdPixelConversion } from "./adPixelTelemetry";
@@ -36,6 +37,7 @@ export interface AdsPurchaseInput {
 export function trackAdsPurchase(input: AdsPurchaseInput): boolean {
   if (typeof window === "undefined") return false;
   if (!hasCategoryConsent("marketing")) return false;
+  if (isUnmeasuredLocation()) return false;
   const transactionId = input.transactionId.trim().slice(0, 64);
   const currency = input.currency.trim().toUpperCase();
   if (!transactionId || !CURRENCY_RE.test(currency)) return false;

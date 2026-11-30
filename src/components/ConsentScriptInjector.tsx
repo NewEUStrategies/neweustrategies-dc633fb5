@@ -5,7 +5,8 @@
 // - Cleans up on revocation: removes injected <script>/<meta> and blanks any
 //   custom snippets.
 // SSR-safe: no side effects until the client is mounted.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
 import { useSiteSetting } from "@/lib/useSiteSetting";
 import {
   AnalyticsConfigSchema,
@@ -21,8 +22,10 @@ import {
   ga4ConfigureAds,
   ga4ConsentUpdate,
   ga4FlushPending,
+  ga4SyncPathScope,
   resolveBrowserGa4Id,
 } from "@/lib/analytics/ga4Client";
+import { isUnmeasuredPath } from "@/lib/analytics/measurementScope";
 import { configureGoogleAds, extractGoogleAdsId } from "@/lib/analytics/googleAdsGoals";
 import type { AdPlatform } from "@/lib/analytics/adPixels";
 import { X_PIXEL_MARKER } from "@/lib/analytics/xPixelId";
@@ -306,6 +309,17 @@ export function ConsentScriptInjector() {
     defaultMarketingConfig,
   );
   const { categories, mounted, vendors } = useEffectiveConsent();
+  // Panel administracyjny jest poza pomiarem (`measurementScope.ts`): skrypty
+  // analityczne (GTM, Clarity) stoją tylko na stronach publicznych, a piksele
+  // reklamowe startują dopiero przy pierwszej stronie publicznej w dokumencie.
+  // Piksele NIE są zdejmowane po wejściu do panelu - ponowny start policzyłby
+  // odsłonę wejścia drugi raz; wysyłkę z panelu zatrzymują bramki w modułach.
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const measured = !isUnmeasuredPath(pathname);
+  const [publicSeen, setPublicSeen] = useState(measured);
+  useEffect(() => {
+    if (measured) setPublicSeen(true);
+  }, [measured]);
   // Identyfikator GA4 dla przeglądarki: tag z SSR > wpis z panelu > konektor >
   // stała (patrz `resolveBrowserGa4Id`). „Odłącz GA4" w panelu
   // (`ga4_enabled: false`) zatrzymuje bootstrap i aktualizacje zgody - snippet
@@ -381,6 +395,12 @@ export function ConsentScriptInjector() {
     };
   }, [mounted, ga4Id, adsId, categories]);
 
+  // Wyłącznik GA4 idzie za adresem: w panelu strumień milczy (także zdarzenia
+  // automatyczne gtag.js), po powrocie na stronę publiczną znów mierzy.
+  useEffect(() => {
+    if (mounted) ga4SyncPathScope();
+  }, [mounted, pathname]);
+
   const analyticsCleanup = useRef<CleanupFn | null>(null);
   const marketingCleanup = useRef<CleanupFn | null>(null);
 
@@ -392,7 +412,7 @@ export function ConsentScriptInjector() {
   useEffect(() => {
     if (!mounted) return;
     let cancelDeferred: (() => void) | null = null;
-    if (categories.analytics) {
+    if (categories.analytics && measured) {
       cancelDeferred = afterPageLoad(() => {
         cancelDeferred = null;
         analyticsCleanup.current = loadAnalytics(analytics);
@@ -410,16 +430,18 @@ export function ConsentScriptInjector() {
       analyticsCleanup.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, categories.analytics, JSON.stringify(analytics)]);
+  }, [mounted, categories.analytics, measured, JSON.stringify(analytics)]);
 
   // Clarity dostaje każdą zmianę decyzji (także samą zgodę marketingową).
   useEffect(() => {
-    if (!mounted || !categories.analytics || !analytics.clarity_project_id) return;
+    if (!mounted || !measured || !categories.analytics || !analytics.clarity_project_id) return;
     clarityConsent(true, categories.marketing === true);
-  }, [mounted, categories.analytics, categories.marketing, analytics.clarity_project_id]);
+  }, [mounted, measured, categories.analytics, categories.marketing, analytics.clarity_project_id]);
 
   useEffect(() => {
     if (!mounted) return;
+    // Zgoda jest, ale dokument nie pokazał jeszcze strony publicznej: czekamy.
+    if (categories.marketing && !publicSeen) return;
     let active = true;
     let stopMetaContact: (() => void) | null = null;
     let stopTicketWatch: (() => void) | null = null;
@@ -525,14 +547,14 @@ export function ConsentScriptInjector() {
       marketingCleanup.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, categories.marketing, ga4Id, JSON.stringify(marketing)]);
+  }, [mounted, categories.marketing, publicSeen, ga4Id, JSON.stringify(marketing)]);
 
   // TikTok: zgoda marketingowa OBEJMUJĄCA TikToka (wersja listy >= 2026-11-24).
   // Zgoda sprzed tej daty uruchamia pozostałe piksele, ale nie ten.
   const tiktokPixelId = marketing.tiktok_pixel_id;
   const tiktokCovered = vendors.tiktok === true;
   useEffect(() => {
-    if (!mounted || !tiktokCovered || !tiktokPixelId) return;
+    if (!mounted || !publicSeen || !tiktokCovered || !tiktokPixelId) return;
     let cleanup: CleanupFn | null = null;
     const cancelDeferred = afterPageLoad(() => {
       cleanup = loadTikTok(tiktokPixelId);
@@ -541,7 +563,7 @@ export function ConsentScriptInjector() {
       cancelDeferred();
       cleanup?.();
     };
-  }, [mounted, tiktokCovered, tiktokPixelId]);
+  }, [mounted, publicSeen, tiktokCovered, tiktokPixelId]);
 
   return null;
 }

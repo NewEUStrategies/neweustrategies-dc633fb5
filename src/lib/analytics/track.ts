@@ -44,6 +44,7 @@ import { trackLinkedInPageView } from "./linkedinInsightEvents";
 import { trackMetaPageView } from "./metaPixelEvents";
 import { trackXPageView } from "./xPixelEvents";
 import { ga4Event, ga4PageView } from "./ga4Client";
+import { isUnmeasuredLocation } from "./measurementScope";
 import { redactTrackedHref, redactTrackedPath } from "./redactTrackedUrl";
 import { ga4EventName, ga4EventParams } from "./ga4EventMap";
 
@@ -268,6 +269,9 @@ function mirrorToGa4(event: QueuedEvent): void {
 
 export function track(input: AnalyticsEventInput): void {
   if (typeof window === "undefined") return;
+  // Panel administracyjny nie jest ruchem odwiedzających: nic do GA4, pikseli
+  // ani własnej tabeli zdarzeń (patrz `measurementScope.ts`).
+  if (isUnmeasuredLocation()) return;
   const mirrored: QueuedEvent = {
     type: input.type || "interaction",
     name: input.name,

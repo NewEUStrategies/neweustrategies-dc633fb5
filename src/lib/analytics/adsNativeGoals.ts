@@ -13,6 +13,7 @@
 // więc każdy kanał reklamowy liczy go w jednym, wspólnym miejscu.
 import { hasCategoryConsent } from "@/lib/ads/consent";
 import { adsConversion } from "./adsConversion";
+import { isUnmeasuredLocation } from "./measurementScope";
 import { trackLinkedInGoal } from "./linkedinInsightEvents";
 import { trackXGoal } from "./xPixelEvents";
 import { recordAdPixelConversion } from "./adPixelTelemetry";
@@ -48,6 +49,7 @@ export const AD_PIXEL_KIND_BY_GOAL: Readonly<Record<AdsNativeGoal, string>> = {
 export function trackAdsGoal(goal: AdsNativeGoal): boolean {
   if (typeof window === "undefined") return false;
   if (!hasCategoryConsent("marketing")) return false;
+  if (isUnmeasuredLocation()) return false;
   adsConversion(googleAdsLabel(goal));
   trackLinkedInGoal(goal);
   trackXGoal(goal);

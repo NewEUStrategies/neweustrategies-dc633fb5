@@ -28,6 +28,7 @@
 import { hasCategoryConsent } from "@/lib/ads/consent";
 import type { MetaCapiCustomData, MetaStandardEventName } from "./metaCapiContract";
 import { mirrorMetaEventToCapi } from "./metaCapiMirror";
+import { isUnmeasuredLocation } from "./measurementScope";
 
 export type MetaStandardEvent = MetaStandardEventName;
 
@@ -178,6 +179,7 @@ export function trackMetaEvent(
   eventId?: string,
 ): boolean {
   if (typeof window === "undefined") return false;
+  if (isUnmeasuredLocation()) return false;
   if (!hasCategoryConsent("marketing")) return false;
   const event = {
     name,
@@ -228,6 +230,7 @@ let lastPageViewPath: string | null = null;
  */
 export function trackMetaPageView(): boolean {
   if (typeof window === "undefined") return false;
+  if (isUnmeasuredLocation()) return false;
   if (!hasCategoryConsent("marketing")) return false;
   const path = window.location.pathname || "/";
   if (path === lastPageViewPath) return false;

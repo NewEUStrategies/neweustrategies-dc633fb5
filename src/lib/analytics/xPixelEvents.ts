@@ -32,6 +32,7 @@ import { hasCategoryConsent } from "@/lib/ads/consent";
 import { installAdAutoGoals } from "./adAutoGoals";
 import { clearXCapiQueue, mirrorXEventToCapi, noteXLanding } from "./xCapiMirror";
 import { X_GOALS, type XGoal } from "./xGoals";
+import { isUnmeasuredLocation } from "./measurementScope";
 import { extractXEventId, extractXPixelId, X_PIXEL_MARKER } from "./xPixelId";
 
 export { extractXEventId, extractXPixelId, X_PIXEL_MARKER };
@@ -170,6 +171,7 @@ export function resetXPixel(): void {
  */
 export function trackXPageView(path?: string): boolean {
   if (typeof window === "undefined" || pixelId === null) return false;
+  if (isUnmeasuredLocation()) return false;
   if (!hasCategoryConsent("marketing")) return false;
   const twq = readTwq();
   if (!twq) return false;
@@ -191,6 +193,7 @@ export function trackXPageView(path?: string): boolean {
  */
 export function trackXGoal(goal: XGoal, options: XGoalOptions = {}): boolean {
   if (typeof window === "undefined") return false;
+  if (isUnmeasuredLocation()) return false;
   if (!hasCategoryConsent("marketing")) return false;
   const stableId = options.eventId?.trim().slice(0, MAX_CONVERSION_ID) ?? "";
   const event: PendingXEvent = {

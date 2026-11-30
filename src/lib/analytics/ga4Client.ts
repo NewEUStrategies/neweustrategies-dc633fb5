@@ -71,6 +71,7 @@
 import type { ConsentCategory } from "@/lib/ads/consent";
 import { redactQueryPii } from "@/lib/observability/redact";
 import { redactTrackedPath } from "./redactTrackedUrl";
+import { isUnmeasuredLocation } from "./measurementScope";
 import {
   ANALYTICS_ANY_HOST_FLAG,
   ANALYTICS_HOST_PATTERN,
@@ -342,7 +343,7 @@ export function ga4ConsentUpdate(
   consentKnown = true;
   if (!analyticsGranted && !marketingGranted) pending = [];
   const ga4 = measurementId?.trim() || bootstrappedGa4 || ssrTagMark();
-  if (ga4) setGa4Disabled(ga4, !analyticsGranted);
+  if (ga4) setGa4Disabled(ga4, !analyticsGranted || isUnmeasuredLocation());
   const grant = (value: boolean) => (value ? "granted" : "denied");
   gtag("consent", "update", {
     ad_storage: grant(categories.marketing),
@@ -467,7 +468,7 @@ export function bootstrapGa4(measurementId: string, options: Ga4BootstrapOptions
   // Podgląd i hosty spoza produkcji: ani poleceń, ani gtag.js.
   if (!w || !ga4 || !analyticsAllowedHere()) return;
   ensureGtagBase();
-  setGa4Disabled(ga4, false);
+  setGa4Disabled(ga4, isUnmeasuredLocation());
   if (bootstrappedGa4 === ga4) {
     // Ponowny montaż tym samym strumieniem: polecenia są już w warstwie
     // danych, ale ZAPLANOWANE dociągnięcie skryptu mogło zostać anulowane razem
@@ -640,7 +641,24 @@ function routeEvent(name: string, params: Ga4Params, only?: readonly string[]): 
   return active;
 }
 
+/**
+ * Dopasowuje wyłącznik GA4 do bieżącego ekranu i zwraca, czy wolno mierzyć.
+ * Na ekranach wyłączonych z pomiaru (`measurementScope.ts`, panel admina)
+ * strumień jest wyłączony oficjalnym `ga-disable` - zatrzymuje to także
+ * zdarzenia, które gtag.js wysyła sam (pomiar zaawansowany: `scroll`,
+ * `form_start`, `user_engagement`, odsłony z historii przeglądarki). Powrót na
+ * stronę publiczną zdejmuje wyłącznik, o ile zgoda analityczna nadal obowiązuje.
+ * Wołane przed każdą wysyłką i z `ConsentScriptInjector` przy zmianie adresu.
+ */
+export function ga4SyncPathScope(): boolean {
+  const excluded = isUnmeasuredLocation();
+  const ga4 = bootstrappedGa4 || ssrTagMark();
+  if (ga4 && consentKnown) setGa4Disabled(ga4, excluded || !analyticsGranted);
+  return !excluded;
+}
+
 export function ga4Event(name: string, params: Ga4Params = {}): void {
+  if (!ga4SyncPathScope()) return;
   if (!consentKnown) {
     bufferCommand({ kind: "event", name, params });
     return;
@@ -654,6 +672,7 @@ export function ga4Event(name: string, params: Ga4Params = {}): void {
  * wskazuje sam strumień GA4, a bez zgody analitycznej zdarzenie nie wychodzi.
  */
 export function ga4AnalyticsEvent(name: string, params: Ga4Params = {}): void {
+  if (!ga4SyncPathScope()) return;
   if (!consentKnown) {
     bufferCommand({ kind: "event", name, params, ga4Only: true });
     return;
@@ -693,6 +712,7 @@ export function ga4MeasurementTarget(): string {
  * zostają co do bajtu, bo GA4 liczy z nich atrybucję.
  */
 export function ga4PageView(path: string, title?: string, language?: string): void {
+  if (!ga4SyncPathScope()) return;
   pageViewRequested = true;
   if (!consentKnown) {
     bufferCommand({ kind: "page_view", path, title, language });

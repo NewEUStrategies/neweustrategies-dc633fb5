@@ -51,6 +51,8 @@ import { act, render } from "@testing-library/react";
 const harness = vi.hoisted(() => ({
   categories: { necessary: true, functional: false, analytics: false, marketing: false },
   mounted: true,
+  /** Ścieżka zwracana przez atrapę `useLocation` (panel admina = poza pomiarem). */
+  pathname: "/",
   analytics: {} as object,
   marketing: {} as object,
   /** Czy decyzja zgody jest ZAPISANA (`hasConsentDecision`). */
@@ -103,6 +105,14 @@ vi.mock("@/lib/ads/consent", () => ({
 // Bramka „po load i bezczynności" dla skryptów innych firm. Domyślnie startuje
 // od razu (kontrakty loaderów sprawdzają treść wstrzyknięcia synchronicznie);
 // blok „start po wczytaniu strony" wstrzymuje ją i zwalnia ręcznie.
+// Komponent czyta ścieżkę z routera, żeby pominąć panel administracyjny.
+vi.mock("@tanstack/react-router", () => ({
+  useLocation: <T,>(options?: { select?: (location: { pathname: string }) => T }) => {
+    const location = { pathname: harness.pathname };
+    return options?.select ? options.select(location) : location;
+  },
+}));
+
 vi.mock("@/lib/performance/afterPageLoad", () => ({
   afterPageLoad: (callback: () => void, timeout?: number) => {
     const entry = { run: callback, cancelled: false, timeout };
@@ -464,6 +474,7 @@ afterAll(() => {
 beforeEach(() => {
   harness.categories = { necessary: true, functional: false, analytics: false, marketing: false };
   harness.mounted = true;
+  harness.pathname = "/";
   harness.analytics = {};
   harness.marketing = {};
   harness.decided = false;
@@ -1748,5 +1759,34 @@ describe("ConsentScriptInjector - izolacja od sieci", () => {
     expect(srcs).toContain(PLAUSIBLE_URL);
     expect(srcs).toContain(LINKEDIN_SRC);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("ConsentScriptInjector - panel administracyjny poza pomiarem", () => {
+  beforeEach(() => {
+    grant({ analytics: true, marketing: true });
+    setAnalytics({ gtm_container_id: GTM_ID });
+    setMarketing({ meta_pixel_id: META_ID });
+  });
+
+  it("w panelu nie startuje ani GTM, ani piksel, mimo pełnej zgody", () => {
+    harness.pathname = "/admin/settings/marketing";
+
+    renderInjector();
+
+    expect(inlineScripts(ANALYTICS_OWNER)).toHaveLength(0);
+    expect(inlineScripts(MARKETING_OWNER)).toHaveLength(0);
+  });
+
+  it("po przejściu z panelu na stronę publiczną skrypty startują", () => {
+    harness.pathname = "/admin";
+    const view = renderInjector();
+    expect(inlineScripts(MARKETING_OWNER)).toHaveLength(0);
+
+    harness.pathname = "/";
+    view.rerender(<ConsentScriptInjector />);
+
+    expect(inlineScripts(ANALYTICS_OWNER).length).toBeGreaterThan(0);
+    expect(inlineScripts(MARKETING_OWNER).length).toBeGreaterThan(0);
   });
 });
