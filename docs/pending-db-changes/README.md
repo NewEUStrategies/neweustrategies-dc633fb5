@@ -24,6 +24,13 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
   bez EXECUTE dla gościa. Test: `20261120220000_search_autosuggest_private_orgs.pgtap.sql` ->
   `git mv` do `supabase/tests/search_autosuggest_private_orgs_test.sql`.
 
+- `20261130230000_security_scan_hardening.sql` - trzy poprawki ze skanu bezpieczeństwa
+  (2026-11-30): treść chroniona hasłem otwiera się wyłącznie hasłem (plan, zakup ani
+  poziom członkostwa jej nie wydają); własny profil autora może założyć tylko osoba
+  z rolą autora, redaktora lub administratora w najemcy; link zaproszenia do klubu
+  przyjmuje wyłącznie grupę tego samego klubu i najemcy. Do czasu wdrożenia trzy
+  zgłoszenia skanu pozostają otwarte.
+
 Przeniesione:
 
 - `20261119190000_event_seats_helper_private_crm_lead_account_guard.sql` -> `supabase/migrations/`

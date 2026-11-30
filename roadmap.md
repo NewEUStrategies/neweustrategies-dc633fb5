@@ -382,3 +382,8 @@
 - [x] Zapisać tytuły PL/EN w ustawieniach i potwierdzić ponowny odczyt w panelu oraz bazie.
 - [x] Potwierdzić nowe title i og:title na produkcji (PL i EN, świeże odpowiedzi HTTP 200).
 - [ ] Potwierdzić publikację całego kodu PR 552 - brak identyfikatora opublikowanego commitu; publikacja kodu nie została zlecona w tym zadaniu.
+
+## Skan bezpieczeństwa - zmiany bazy (2026-11-30)
+
+- [ ] Wdrożyć `docs/pending-db-changes/20261130230000_security_scan_hardening.sql` (treść na hasło, profil autora, grupa w linku zaproszenia) - czeka na PR z lustrem migracji i polecenie wdrożenia; z czatu nie da się utworzyć lustra.
+- [ ] Formularz kontaktowy a istniejący kontakt w CRM - czeka na decyzję właściciela, czy zgłoszenia publiczne mają trafiać tylko do historii kontaktu.
