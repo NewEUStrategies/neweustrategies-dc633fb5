@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect } from "vitest";
 import { clearSocialDefaults, rememberSocialDefaults } from "@/lib/seo/socialDefaults";
+import { auditBrandSeo } from "@/lib/seo/brandAudit";
 import {
   defaultSocialImage,
   splitUrl,
@@ -121,9 +122,35 @@ describe("buildContentHead", () => {
 });
 
 describe("buildRootHead", () => {
-  it("uses the exact publication name as the default title in both languages", () => {
-    expect(SITE_DEFAULT_TITLE.pl).toBe("New European Strategies");
-    expect(SITE_DEFAULT_TITLE.en).toBe("New European Strategies");
+  it("leads the default title with the brand and follows it with a descriptor", () => {
+    // Audyt SEO 2026-11-30: tytuł i og:title strony głównej będące samą nazwą
+    // marki nie mówią, czym jest serwis. Brzmienie „Marka - Deskryptor" wybrał
+    // właściciel. Reguły panelu (`auditBrandSeo`) są tu wyrocznią: żadnego
+    // błędu ani ostrzeżenia o tytule (deskryptor, jedno wystąpienie marki,
+    // mieszczenie się w ~600 px); jedyna dopuszczalna uwaga to INFORMACJA
+    // `titleBrandStripped` o tym, że Google może pominąć nazwę w linku.
+    for (const lang of ["pl", "en"] as const) {
+      const title = SITE_DEFAULT_TITLE[lang];
+      expect(title.startsWith(`${SITE_NAME} - `)).toBe(true);
+      expect(title.length).toBeGreaterThan(`${SITE_NAME} - `.length);
+      const titleFindings = auditBrandSeo({
+        siteName: SITE_NAME,
+        title,
+        description: SITE_DEFAULT_DESCRIPTION[lang],
+        ogImageUrl: "https://cdn.example.com/og.jpg",
+        ogImageIsBuiltIn: false,
+        ogImageAlt: "alt",
+        sameAs: ["https://example.com/profile"],
+        publisherLogoUrl: "https://cdn.example.com/logo.png",
+        twitterSite: "@brand",
+        noindex: false,
+      }).filter((finding) => finding.id.startsWith("title"));
+      expect(
+        titleFindings.filter((finding) => finding.severity !== "info"),
+        lang,
+      ).toEqual([]);
+      expect(titleFindings.map((finding) => finding.id)).toEqual(["titleBrandStripped"]);
+    }
   });
 
   it("brands the document defaults to New European Strategies, not the generator", () => {

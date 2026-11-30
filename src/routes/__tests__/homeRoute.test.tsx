@@ -59,6 +59,7 @@ import {
   homeSsrDeadline,
 } from "@/lib/ssr/homeSsrBudget";
 import { chromeDegradedCacheControl } from "@/lib/http/cachePolicy";
+import { SITE_DEFAULT_TITLE } from "@/lib/seo/meta";
 import { WIDGET_CHUNK_URLS } from "@/lib/seo/widgetPreloads";
 import { axeViolations, summarize } from "@/test/axe";
 
@@ -532,8 +533,8 @@ describe("/ - strona statyczna z kanwy CMS-u", () => {
     // serwisu: bez jawnego nadpisania <title> zostaje przy marce.
     h.homePage = homePageData({ title_pl: "Strona główna", seo_title_pl: "   " });
     const view = await mountHome();
-    expect(metaTitle(view.meta())).toBe("New European Strategies");
-    expect(metaByProperty(view.meta(), "og:title")).toBe("New European Strategies");
+    expect(metaTitle(view.meta())).toBe(SITE_DEFAULT_TITLE.pl);
+    expect(metaByProperty(view.meta(), "og:title")).toBe(SITE_DEFAULT_TITLE.pl);
   });
 
   it("nadpisanie tytułu nie przechodzi między językami - EN bez własnego zostaje przy marce", async () => {
@@ -541,7 +542,7 @@ describe("/ - strona statyczna z kanwy CMS-u", () => {
     h.lang = "en";
     h.requestUrl = "https://neweuropeanstrategies.com/en";
     const view = await mountHome();
-    expect(metaTitle(view.meta())).toBe("New European Strategies");
+    expect(metaTitle(view.meta())).toBe(SITE_DEFAULT_TITLE.en);
   });
 
   it("bez własnych nadpisań opis bierze ZAJAWKĘ strony, nie zdanie marki", async () => {
@@ -1467,11 +1468,11 @@ describe("/ - powierzchnie awaryjne trasy", () => {
     h.homePage = homePageData();
     h.builderThrows = true;
     const view = await mountHome();
-    // Jedyny `h1` to nazwa serwisu, a komunikat awarii jest alertem, nie
+    // Jedyny `h1` to tytuł serwisu, a komunikat awarii jest alertem, nie
     // nagłówkiem - inaczej Google mógłby wziąć „Nie udało się załadować strony"
     // za tytuł wyniku na nazwę marki (zgłoszenie 2026-10-09).
     expect(screen.getAllByRole("heading", { level: 1 }).map((el) => el.textContent)).toEqual([
-      "New European Strategies",
+      SITE_DEFAULT_TITLE.pl,
     ]);
     expect(screen.getByRole("alert").textContent).toBe("Nie udało się załadować strony");
     // Celowo BEZ `noindex` na "/" (uzasadnienie w HomeErrorNotice.tsx), a tekst
@@ -1527,7 +1528,7 @@ describe("/ - powierzchnie awaryjne trasy", () => {
 describe("/ - kontrakt nagłówka bez montowania trasy", () => {
   it("`head()` bez danych loadera nadal daje tytuł i opis marki", async () => {
     const meta = await routeMeta(HomeRoute);
-    expect(metaTitle(meta)).toBe("New European Strategies");
+    expect(metaTitle(meta)).toBe(SITE_DEFAULT_TITLE.pl);
     expect(metaByName(meta, "description")).toBeTypeOf("string");
     // Bez danych loadera nie ma czego zabraniać - trasa nie emituje `robots`.
     expect(metaByName(meta, "robots")).toBeUndefined();

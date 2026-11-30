@@ -14,7 +14,7 @@
 // więc jej zachowanie dowodzi się wprost - a progi pokrycia tras przestają
 // zależeć od tego, czy akurat da się wyprodukować błąd.
 import { useTranslation } from "react-i18next";
-import type { BrandFinding } from "@/lib/seo/brandAudit";
+import type { BrandFinding, BrandSeverity } from "@/lib/seo/brandAudit";
 // Komunikaty audytu (`adminSeoHub.*`) mieszkają w nakładce, a nakładka rejestruje
 // klucze EFEKTEM UBOCZNYM importu. Trasy wołają `ensureI18n()`, bo ich shelle są
 // eager; ten komponent jest liściem wciąganym wyłącznie przez leniwe komponenty
@@ -22,6 +22,17 @@ import type { BrandFinding } from "@/lib/seo/brandAudit";
 // ma wylądować. Bez tej linijki klucz zna tylko przypadek: dopóki nakładkę
 // wciągnie do tego samego chunka ktoś inny.
 import "@/lib/i18n-admin-seo-hub";
+
+/**
+ * Plakietka wagi: błąd (destrukcyjny), ostrzeżenie (bursztyn marki) i
+ * informacja (wyciszona) - ta ostatnia opisuje zachowanie wyszukiwarki, nie
+ * wadę konfiguracji, więc nie może wyglądać jak problem do naprawy.
+ */
+const SEVERITY_LABEL: Record<BrandSeverity, { key: string; tone: string }> = {
+  error: { key: "adminSeoHub.severityError", tone: "text-destructive" },
+  warning: { key: "adminSeoHub.severityWarning", tone: "text-brand" },
+  info: { key: "adminSeoHub.severityInfo", tone: "text-muted-foreground" },
+};
 
 export interface BrandFindingListProps {
   findings: readonly BrandFinding[];
@@ -37,7 +48,7 @@ export function BrandFindingList({ findings, emptyKey }: BrandFindingListProps) 
   return (
     <ul className="space-y-2">
       {findings.map((finding) => {
-        const isError = finding.severity === "error";
+        const label = SEVERITY_LABEL[finding.severity];
         return (
           <li
             key={finding.id}
@@ -45,13 +56,7 @@ export function BrandFindingList({ findings, emptyKey }: BrandFindingListProps) 
             data-severity={finding.severity}
             className="flex items-start gap-2 rounded-lg border border-border bg-card p-3"
           >
-            <span
-              className={`shrink-0 text-[11px] font-medium ${
-                isError ? "text-destructive" : "text-brand"
-              }`}
-            >
-              {isError ? t("adminSeoHub.severityError") : t("adminSeoHub.severityWarning")}
-            </span>
+            <span className={`shrink-0 text-[11px] font-medium ${label.tone}`}>{t(label.key)}</span>
             {/* Klucz dynamiczny jest tu POPRAWNY: `id` z audytu to zarazem nazwa
                 klucza w nakładce (`adminSeoHub.finding.<id>`), a `params` to
                 wartości interpolacji komunikatu - nie tekst zapasowy. */}

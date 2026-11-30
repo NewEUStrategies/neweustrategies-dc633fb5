@@ -17,10 +17,27 @@
 // tam JEST), tylko "marka stoi w pozycji, z której Google ją zdejmie". Bez
 // nazwania tego wprost redakcja poprawia tytuł w kółko i za każdym razem widzi
 // ten sam wynik.
+//
+// OD 2026-11-30 TO INFORMACJA, NIE OSTRZEŻENIE (decyzja właściciela: tytuł
+// strony głównej „New European Strategies - Think-tank geopolityczny").
+// Dokumentacja Google (Search Central, „Influencing your title links", sekcja
+// o duplikacji nazwy serwisu) mówi, że Google MOŻE pominąć nazwę serwisu
+// w niebieskim linku, gdy powtarza ona nazwę pokazaną osobno - bez wiązania
+// tego z pozycją nazwy w tytule; ta sama strona jako przykład tytułu strony
+// głównej podaje markę NA POCZĄTKU. Obserwacja z incydentu jest więc prawdziwa,
+// ale nie dowodzi, że marka na końcu jest bezpieczna, a wynik po obcięciu
+// (linia nazwy serwisu + deskryptor w linku) bywa pożądany. Reguła zostaje,
+// żeby redakcja wiedziała, czego się spodziewać w SERP-ie, ale nie obniża
+// wyniku ani nie wlicza się do liczników problemów.
 import { serpTitleMetric, serpDescriptionMetric } from "@/lib/seo/serp";
 
-/** Waga problemu. `error` = strona główna traci widoczność albo tożsamość. */
-export type BrandSeverity = "error" | "warning";
+/**
+ * Waga uwagi. `error` = strona główna traci widoczność albo tożsamość;
+ * `warning` = problem do poprawy (liczony w wyniku); `info` = zachowanie
+ * wyszukiwarki, które warto znać, ale które nie jest wadą konfiguracji -
+ * bez kary w `brandAuditScore` i poza licznikami `countBySeverity`.
+ */
+export type BrandSeverity = "error" | "warning" | "info";
 
 export interface BrandFinding {
   /** Stabilny klucz - zarazem sufiks klucza i18n (`adminSeoBrand.finding.<id>`). */
@@ -126,7 +143,7 @@ export function auditBrandSeo(input: BrandAuditInput): BrandFinding[] {
         });
       }
       if (titleLeadsWithBrand(title, brand)) {
-        findings.push({ id: "titleBrandStripped", severity: "warning", params: { brand } });
+        findings.push({ id: "titleBrandStripped", severity: "info", params: { brand } });
       }
     }
   }
@@ -187,11 +204,15 @@ export function auditBrandSeo(input: BrandAuditInput): BrandFinding[] {
  * Wynik 0-100 dla kokpitu. Błąd kosztuje 20, ostrzeżenie 7 - proporcja jest
  * celowa: komplet ostrzeżeń bez ani jednego błędu nadal daje wynik "do
  * poprawy", a nie "katastrofa", bo strona główna WIDOCZNA z nienajlepszym
- * tytułem jest w innej sytuacji niż strona wyindeksowana.
+ * tytułem jest w innej sytuacji niż strona wyindeksowana. Informacja (`info`)
+ * nic nie kosztuje - nie opisuje wady.
  */
 export function brandAuditScore(findings: readonly BrandFinding[]): number {
   let score = 100;
-  for (const f of findings) score -= f.severity === "error" ? 20 : 7;
+  for (const f of findings) {
+    if (f.severity === "error") score -= 20;
+    else if (f.severity === "warning") score -= 7;
+  }
   return Math.max(0, Math.min(100, score));
 }
 

@@ -50,6 +50,21 @@ describe("BrandFindingList", () => {
     expect(row.innerHTML).toContain("text-destructive");
   });
 
+  it("INFORMACJA dostaje wyciszoną plakietkę i swój nagłówek - nie wygląda jak problem", () => {
+    render(
+      <BrandFindingList
+        findings={[{ id: "titleBrandStripped", severity: "info", params: { brand: "Marka" } }]}
+        emptyKey="adminSeoHub.allGood"
+      />,
+    );
+    const row = screen.getByTestId("brand-finding");
+    expect(row.getAttribute("data-severity")).toBe("info");
+    expect(screen.getByText("adminSeoHub.severityInfo")).toBeTruthy();
+    expect(row.innerHTML).toContain("text-muted-foreground");
+    expect(row.innerHTML).not.toContain("text-brand");
+    expect(row.innerHTML).not.toContain("text-destructive");
+  });
+
   it("komunikat bierze klucz z `id` uwagi", () => {
     render(<BrandFindingList findings={[warning]} emptyKey="adminSeoHub.allGood" />);
     expect(screen.getByText("adminSeoHub.finding.sameAsMissing")).toBeTruthy();
@@ -61,7 +76,7 @@ describe("BrandFindingList", () => {
     // `check:i18n-default-value` (próg zero) wywaliłaby CI.
     render(
       <BrandFindingList
-        findings={[{ id: "titleBrandStripped", severity: "warning", params: { brand: "Marka" } }]}
+        findings={[{ id: "titleBrandStripped", severity: "info", params: { brand: "Marka" } }]}
         emptyKey="adminSeoHub.allGood"
       />,
     );
