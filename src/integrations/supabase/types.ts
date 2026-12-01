@@ -2849,6 +2849,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "club_invite_links_group_same_club_fkey"
+            columns: ["group_id", "club_id"]
+            isOneToOne: false
+            referencedRelation: "club_groups"
+            referencedColumns: ["id", "club_id"]
+          },
+          {
             foreignKeyName: "club_invite_links_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -35056,6 +35063,19 @@ export type Database = {
         }
       }
       get_engagement_overview: { Args: never; Returns: Json }
+      get_entity_bodies_for_edit: {
+        Args: {
+          _entity_ids: string[]
+          _entity_type: Database["public"]["Enums"]["access_entity_type"]
+        }
+        Returns: {
+          blocks_data: Json
+          builder_data: Json
+          content_en: string
+          content_pl: string
+          entity_id: string
+        }[]
+      }
       get_entity_content: {
         Args: {
           _entity_id: string
@@ -37453,6 +37473,12 @@ export type Database = {
           currency: string
           mrr_minor: number
           tier_key: string
+        }[]
+      }
+      suggest_internal_link_post_ids: {
+        Args: { _limit?: number; _tokens: string[] }
+        Returns: {
+          post_id: string
         }[]
       }
       sync_org_verification: { Args: { p_user_id: string }; Returns: Json }
