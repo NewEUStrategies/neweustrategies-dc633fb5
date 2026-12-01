@@ -1752,6 +1752,21 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
         />
       </div>
     );
+    // Odsłuch (karta mobilna, karta w sidebarze i globalny player - także
+    // wgrana narracja `audio_url_*`) tylko dla treści, którą czytelnik już
+    // widzi, i nigdy dla wpisu na hasło:
+    //  * HASŁO - `/api/public/post-tts` nie dostaje dowodu odblokowania hasłem,
+    //    więc zawsze oddaje 404 (także po odblokowaniu), a narracja przed
+    //    odblokowaniem wydałaby treść spoza bramki hasła;
+    //  * paywall widoczny (treść nieodblokowana) - TTS odmawia nieuprawnionym
+    //    tym samym 404, a narracja wydałaby treść zza paywalla.
+    // Wpis publiczny słucha jak dotąd, uprawniony czytelnik members/paid - po
+    // odblokowaniu treści. `listen` niesie też dane wizytówki autora w
+    // sidebarze, więc bez odsłuchu przekazujemy go z `playable: false` (karta
+    // odsłuchu znika, wizytówka zostaje) i bez adresu narracji.
+    const listenAvailable =
+      format !== "audio" && format !== "video" && accessRule?.mode !== "password" && !showPaywall;
+    const narrationUrl = (lang === "en" ? post.audio_url_en : post.audio_url_pl) ?? null;
 
     return (
       <div
@@ -1856,7 +1871,7 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
                     bezpośrednio pod sekcją "Share article + Recommend us". Na
                     desktop karta mieszka w sidebarze, więc tutaj pokazujemy ją
                     tylko poniżej breakpointu `lg`. */}
-                {format !== "audio" && format !== "video" && (
+                {listenAvailable && (
                   <div className="no-print mb-6 lg:hidden">
                     <SidebarListenCard
                       postId={post.id}
@@ -1869,7 +1884,7 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
                       }
                       authorHref={postAuthor?.slug ? `/author/${postAuthor.slug}` : null}
                       readMinutes={readMinutes}
-                      audioUrl={(lang === "en" ? post.audio_url_en : post.audio_url_pl) ?? null}
+                      audioUrl={narrationUrl}
                       variant="full-width"
                     />
                   </div>
@@ -1971,8 +1986,8 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
                             authorSpotifyUrl: postAuthor?.author_profile?.spotify_url ?? null,
                             authorCustomSocials: postAuthor?.author_profile?.custom_socials ?? null,
                             readMinutes,
-                            audioUrl:
-                              (lang === "en" ? post.audio_url_en : post.audio_url_pl) ?? null,
+                            audioUrl: listenAvailable ? narrationUrl : null,
+                            playable: listenAvailable,
                           }
                         : null
                     }

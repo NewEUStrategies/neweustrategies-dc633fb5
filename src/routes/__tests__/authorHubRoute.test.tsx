@@ -22,9 +22,13 @@
 //   3. ADRES KANONICZNY BEZ PARAMETRÓW EKSPLORATORA. Sześć filtrów i strona
 //      dają tysiące kombinacji URL-i o tej samej treści; kanoniczny bez nich
 //      jest jedyną rzeczą, która trzyma ranking w jednym miejscu.
-//   4. INLINE-EDYTOR LAYOUTU WIDZI WŁAŚCICIEL I ADMIN TEGO SAMEGO TENANTA -
-//      dokładnie ci, których wpuszcza RLS na `author_profiles`. Admin OBCEGO
-//      tenanta nie może przestawiać cudzej strony publicznej.
+//   4. INLINE-EDYTOR LAYOUTU WIDZI ADMIN TEGO SAMEGO TENANTA I WŁAŚCICIEL,
+//      któremu zapis przejdzie - dokładnie ci, których wpuszcza RLS na
+//      `author_profiles`. Admin OBCEGO tenanta nie może przestawiać cudzej
+//      strony publicznej. Właściciel bez roli redakcyjnej (20261130230300:
+//      INSERT tylko z rolą author/editor/admin/super_admin) widzi edytor
+//      wyłącznie przy istniejącym wierszu (zapis = UPDATE); bez wiersza
+//      dostałby edytor, którego zapis może tylko paść.
 //   5. OBEJRZENIE PROFILU NIE JEST REJESTROWANE, gdy oglądający jest
 //      właścicielem. Inaczej licznik „kto oglądał mój profil" pokazywałby
 //      samego zainteresowanego.
@@ -137,7 +141,16 @@ const h = vi.hoisted(() => ({
   seeded: [] as string[],
   user: null as { id: string } | null,
   isAdmin: false,
+  /** Rola redakcyjna czytelnika (author/editor/admin/super_admin) - `useAuth().isStaff`. */
+  isStaff: false,
   viewerTenantId: null as string | null,
+  /**
+   * Czy właściciel ma już wiersz `author_profiles` (odczyt bramki edytora);
+   * `"fails"` = odczyt pada, `"hangs"` = nie wraca.
+   */
+  ownAuthorRow: false as boolean | "fails" | "hangs",
+  /** Pary [user_id, tenant_id], o które bramka edytora zapytała. */
+  ownAuthorRowChecks: [] as Array<[string, string]>,
   language: "pl",
   /** Identyfikatory, dla których zarejestrowano obejrzenie profilu. */
   recordedViews: [] as string[],
@@ -178,6 +191,7 @@ vi.mock("@/hooks/useAuth", async () => {
       return {
         user: h.user,
         isAdmin: h.isAdmin,
+        isStaff: h.isStaff,
         tenantId: h.viewerTenantId,
         session: h.user ? {} : null,
         loading: false,
@@ -248,6 +262,20 @@ vi.mock("@/hooks/useExpertLayoutSettings", () => ({
         ? Promise.reject(new Error("odczyt layoutu padł"))
         : Promise.resolve(h.layoutSettings);
     },
+  }),
+  // Odczyt wiersza właściciela dla bramki edytora: licznik wywołań dowodzi,
+  // że trasa pyta WYŁĄCZNIE o właściciela bez roli redakcyjnej.
+  ownAuthorProfileExistsQueryOptions: (userId: string, tenantId: string) => ({
+    queryKey: ["own-author-profile-exists", userId, tenantId],
+    queryFn: () => {
+      h.ownAuthorRowChecks.push([userId, tenantId]);
+      if (h.ownAuthorRow === "hangs") return new Promise<boolean>(() => undefined);
+      if (h.ownAuthorRow === "fails") {
+        return Promise.reject(new Error("odczyt author_profiles padł"));
+      }
+      return Promise.resolve(h.ownAuthorRow);
+    },
+    retry: false,
   }),
 }));
 vi.mock("@/lib/queries/podcastsByProfile", () => ({
@@ -567,7 +595,10 @@ beforeEach(() => {
   h.seeded = [];
   h.user = null;
   h.isAdmin = false;
+  h.isStaff = false;
   h.viewerTenantId = null;
+  h.ownAuthorRow = false;
+  h.ownAuthorRowChecks = [];
   h.language = "pl";
   h.recordedViews = [];
   h.visibleSections = new Set([
@@ -967,20 +998,64 @@ describe("komponent - bramka edycji layoutu", () => {
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutHero")).toBeTruthy());
     expect(screen.queryByTestId("ExpertLayoutInlineEditor")).toBeNull();
+    expect(h.ownAuthorRowChecks).toEqual([]);
   });
 
-  it("WŁAŚCICIEL profilu widzi inline-edytor", async () => {
+  it("WŁAŚCICIEL z rolą redakcyjną widzi inline-edytor - bez pytania o wiersz", async () => {
+    // Rola author/editor/admin/super_admin przechodzi politykę INSERT, więc
+    // zapis zadziała także bez wiersza author_profiles.
     h.user = { id: "expert-1" };
+    h.isStaff = true;
+    h.viewerTenantId = "tenant-1";
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutInlineEditor")).toBeTruthy());
+    expect(h.ownAuthorRowChecks).toEqual([]);
   });
+
+  it("WŁAŚCICIEL BEZ roli, ale Z wierszem author_profiles widzi inline-edytor (zapis = UPDATE)", async () => {
+    // Np. ekspert zaproszony z rolą 'user' - wiersz założył provisioning.
+    h.user = { id: "expert-1" };
+    h.isStaff = false;
+    h.viewerTenantId = "tenant-1";
+    h.ownAuthorRow = true;
+    await mount();
+    await waitFor(() => expect(screen.getByTestId("ExpertLayoutInlineEditor")).toBeTruthy());
+    expect(h.ownAuthorRowChecks).toEqual([["expert-1", "tenant-1"]]);
+  });
+
+  it("WŁAŚCICIEL BEZ roli i BEZ wiersza NIE widzi inline-edytora - zapis mógłby tylko paść", async () => {
+    h.user = { id: "expert-1" };
+    h.isStaff = false;
+    h.viewerTenantId = "tenant-1";
+    h.ownAuthorRow = false;
+    await mount();
+    await waitFor(() => expect(h.ownAuthorRowChecks).toEqual([["expert-1", "tenant-1"]]));
+    await waitFor(() => expect(screen.getByTestId("ExpertLayoutHero")).toBeTruthy());
+    expect(screen.queryByTestId("ExpertLayoutInlineEditor")).toBeNull();
+  });
+
+  it.each(["fails", "hangs"] as const)(
+    "odczyt wiersza właściciela bez roli %s: edytora nie ma (kierunek bezpieczny)",
+    async (outcome) => {
+      h.user = { id: "expert-1" };
+      h.isStaff = false;
+      h.viewerTenantId = "tenant-1";
+      h.ownAuthorRow = outcome;
+      await mount();
+      await waitFor(() => expect(h.ownAuthorRowChecks).toHaveLength(1));
+      await waitFor(() => expect(screen.getByTestId("ExpertLayoutHero")).toBeTruthy());
+      expect(screen.queryByTestId("ExpertLayoutInlineEditor")).toBeNull();
+    },
+  );
 
   it("ADMIN TEGO SAMEGO tenanta widzi inline-edytor", async () => {
     h.user = { id: "kto-inny" };
     h.isAdmin = true;
+    h.isStaff = true;
     h.viewerTenantId = "tenant-1";
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutInlineEditor")).toBeTruthy());
+    expect(h.ownAuthorRowChecks).toEqual([]);
   });
 
   it("ADMIN OBCEGO tenanta NIE widzi inline-edytora", async () => {
@@ -988,10 +1063,23 @@ describe("komponent - bramka edycji layoutu", () => {
     // strony osoby z innego tenanta. Bramka odpowiada RLS na `author_profiles`.
     h.user = { id: "kto-inny" };
     h.isAdmin = true;
+    h.isStaff = true;
     h.viewerTenantId = "tenant-obcy";
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutHero")).toBeTruthy());
     expect(screen.queryByTestId("ExpertLayoutInlineEditor")).toBeNull();
+  });
+
+  it("AUTOR/REDAKTOR (nie admin) NIE edytuje cudzej strony - rola nie zastępuje własności", async () => {
+    h.user = { id: "kto-inny" };
+    h.isAdmin = false;
+    h.isStaff = true;
+    h.viewerTenantId = "tenant-1";
+    h.ownAuthorRow = true;
+    await mount();
+    await waitFor(() => expect(screen.getByTestId("ExpertLayoutHero")).toBeTruthy());
+    expect(screen.queryByTestId("ExpertLayoutInlineEditor")).toBeNull();
+    expect(h.ownAuthorRowChecks).toEqual([]);
   });
 
   it("ZWYKŁY zalogowany użytkownik NIE widzi inline-edytora", async () => {
@@ -1001,6 +1089,7 @@ describe("komponent - bramka edycji layoutu", () => {
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutHero")).toBeTruthy());
     expect(screen.queryByTestId("ExpertLayoutInlineEditor")).toBeNull();
+    expect(h.ownAuthorRowChecks).toEqual([]);
   });
 
   it("profil BEZ tenanta nie wpuszcza nikogo do edycji", async () => {
@@ -1622,6 +1711,7 @@ describe("komponent - nadpisania layoutu eksperta", () => {
     // To jest cała wartość edytora na stronie: `settings` liczy się z draftu
     // tym samym `mergeExpertLayout`, więc podgląd == produkcja po zapisie.
     h.user = { id: "expert-1" };
+    h.isStaff = true;
     h.hub = hub({ expert: { layout_overrides: { accent_color: "#ff0055" } } });
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutInlineEditor")).toBeTruthy());
@@ -1635,6 +1725,7 @@ describe("komponent - nadpisania layoutu eksperta", () => {
 
   it("porzucenie draftu wraca do stanu ZAPISANEGO, nie do defaultów", async () => {
     h.user = { id: "expert-1" };
+    h.isStaff = true;
     h.hub = hub({ expert: { layout_overrides: { accent_color: "#ff0055" } } });
     await mount();
     await waitFor(() => expect(screen.getByTestId("ExpertLayoutInlineEditor")).toBeTruthy());

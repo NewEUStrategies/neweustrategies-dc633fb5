@@ -71,7 +71,8 @@ export function AccessInventoryTable({ inventory }: AccessInventoryTableProps) {
               </th>
               <td className="py-1 pr-3">{t(ACCESS_MODE_KEY[row.mode])}</td>
               <td className="py-1 pr-3">
-                {row.minTierRank > 0
+                {/* Hasło otwiera wyłącznie hasło - stary próg rangi nic nie znaczy. */}
+                {row.mode !== "password" && row.minTierRank > 0
                   ? t("adminRevenue.access.rankThreshold", { rank: row.minTierRank })
                   : t("adminRevenue.access.noThreshold")}
               </td>

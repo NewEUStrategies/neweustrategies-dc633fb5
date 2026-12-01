@@ -109,6 +109,24 @@ describe("resolvePaywallOffer - macierz person (P14)", () => {
     expect(offer.reason).toBe("password");
     expect(paywallHitReason(accessRule({ mode: "password" }))).toBe("password");
   });
+
+  // Lustro `has_content_access`: hasła nie zastępuje plan, warstwa ani zakup.
+  // Reguła przełączona z płatnej zachowuje `plan_ids` i próg rangi - czytelnik
+  // najwyższej warstwy z planem z listy dalej NIE ma dostępu ani oferty.
+  it("hasło ze starymi plan_ids i progiem: najwyższa warstwa też bez dostępu i bez oferty", () => {
+    const rule = accessRule({ mode: "password", plan_ids: ["plus-m"], min_tier_rank: 2 });
+    const top: PaywallViewer = { signedIn: true, tierRank: 3, tierKey: "decision_lab" };
+    expect(needsPaywallOffer(rule)).toBe(false);
+    expect(paywallHitReason(rule)).toBe("password");
+    for (const viewer of [top, pro, plus, member, guest, orgMember]) {
+      const offer = resolvePaywallOffer(rule, TIERS, CATALOG, viewer);
+      expect(offer.ctaKind).toBe("none");
+      expect(offer.reason).toBe("password");
+      expect(offer.plans).toEqual([]);
+      expect(offer.recommendedPlan).toBeNull();
+      expect(offer.enquiryPlan).toBeNull();
+    }
+  });
 });
 
 describe("resolvePaywallOffer - filtry katalogu", () => {

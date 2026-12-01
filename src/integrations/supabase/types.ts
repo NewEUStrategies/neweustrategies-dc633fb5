@@ -35056,6 +35056,19 @@ export type Database = {
         }
       }
       get_engagement_overview: { Args: never; Returns: Json }
+      get_entity_bodies_for_edit: {
+        Args: {
+          _entity_ids: string[]
+          _entity_type: Database["public"]["Enums"]["access_entity_type"]
+        }
+        Returns: {
+          blocks_data: Json
+          builder_data: Json
+          content_en: string
+          content_pl: string
+          entity_id: string
+        }[]
+      }
       get_entity_content: {
         Args: {
           _entity_id: string

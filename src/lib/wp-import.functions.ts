@@ -61,6 +61,48 @@ async function resolveTenant(supabase: SupabaseClient<Database>, userId: string)
   return data.tenant_id;
 }
 
+type PageRow = Database["public"]["Tables"]["pages"]["Row"];
+
+/** Brak strony docelowej w najemcy (także w wyniku funkcji redakcji) - komunikat wiersza. */
+const TARGET_PAGE_NOT_FOUND = "Nie znaleziono docelowej strony w tym tenancie.";
+
+/**
+ * PEŁNY wiersz strony docelowej nadpisania - źródło migawki `content_revisions`
+ * (`toJson(current)`) i wartości, które import zostawia, gdy sam ich nie niesie.
+ *
+ * DWA ODCZYTY. Kolumny treści `pages` nie są czytelne sesją użytkownika (ACL
+ * kolumnowy, migracja 20261130230100), więc `select("*")` kończyłby się 42501.
+ * Tabela daje `id` i `slug` (po id ORAZ najemcy, jak dotąd), a cały wiersz -
+ * z treścią, także szkicu i strony na hasło - funkcja redakcji
+ * `get_page_for_edit(_slug)`: tylko `is_staff()`, tylko `current_tenant_id()`,
+ * czyli ten sam najemca z profilu co `resolveTenant`. Slug jest unikalny
+ * w najemcy (`pages_tenant_slug_uniq`), a mimo to sprawdzamy, że funkcja oddała
+ * TEN wiersz: migawka innej strony przed nadpisaniem byłaby gorsza niż żadna.
+ *
+ * Błąd któregokolwiek odczytu to `error` (komunikat bazy) - nigdy nadpisanie
+ * bez migawki.
+ */
+async function readOverwriteTarget(
+  supabase: SupabaseClient<Database>,
+  tenantId: string,
+  pageId: string,
+): Promise<{ row: PageRow; error: null } | { row: null; error: string }> {
+  const { data: target, error: readErr } = await supabase
+    .from("pages")
+    .select("id, slug")
+    .eq("id", pageId)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (readErr) return { row: null, error: readErr.message };
+  if (!target) return { row: null, error: TARGET_PAGE_NOT_FOUND };
+  const { data: rows, error: rpcErr } = await supabase.rpc("get_page_for_edit", {
+    _slug: target.slug,
+  });
+  if (rpcErr) return { row: null, error: rpcErr.message };
+  const row = (rows ?? []).find((r) => r.id === target.id);
+  return row ? { row, error: null } : { row: null, error: TARGET_PAGE_NOT_FOUND };
+}
+
 async function uniquePageSlug(
   supabase: SupabaseClient<Database>,
   tenantId: string,
@@ -350,21 +392,17 @@ export const wpImportPages = createServerFn({ method: "POST" })
 
         // Nadpisanie istniejącej strony (z auto-snapshotem do content_revisions).
         if (item.targetPageId) {
-          const { data: current, error: readErr } = await supabase
-            .from("pages")
-            .select("*")
-            .eq("id", item.targetPageId)
-            .eq("tenant_id", tenantId)
-            .maybeSingle();
-          if (readErr || !current) {
+          const target = await readOverwriteTarget(supabase, tenantId, item.targetPageId);
+          if (!target.row) {
             results.push({
               wpId: item.plId,
               wpIdEn: item.enId,
               status: "error",
-              message: readErr?.message ?? "Nie znaleziono docelowej strony w tym tenancie.",
+              message: target.error,
             });
             continue;
           }
+          const current = target.row;
           if (current.slug === "main") {
             results.push({
               wpId: item.plId,
@@ -565,20 +603,12 @@ export const wpImportFromWxr = createServerFn({ method: "POST" })
         );
 
         if (item.targetPageId) {
-          const { data: current, error: readErr } = await supabase
-            .from("pages")
-            .select("*")
-            .eq("id", item.targetPageId)
-            .eq("tenant_id", tenantId)
-            .maybeSingle();
-          if (readErr || !current) {
-            results.push({
-              clientId: item.clientId,
-              status: "error",
-              message: readErr?.message ?? "Nie znaleziono docelowej strony w tym tenancie.",
-            });
+          const target = await readOverwriteTarget(supabase, tenantId, item.targetPageId);
+          if (!target.row) {
+            results.push({ clientId: item.clientId, status: "error", message: target.error });
             continue;
           }
+          const current = target.row;
           if (current.slug === "main") {
             results.push({
               clientId: item.clientId,

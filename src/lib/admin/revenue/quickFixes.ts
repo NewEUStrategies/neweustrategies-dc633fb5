@@ -515,12 +515,20 @@ export const QUICK_FIXES: { readonly [K in RevenueFixDialogId]: QuickFixSpec<Pay
               });
               if (!rule) continue;
               const kept = rule.plan_ids.filter((id) => !payload.deadPlanIds.includes(id));
+              // Plan otwiera WYŁĄCZNIE treść płatną (`has_content_access`):
+              // na regule w innym trybie (hasło, dla zalogowanych, publiczna)
+              // `plan_ids` to martwy ślad poprzedniego trybu. Naprawa NIGDY nie
+              // dopisuje tam planu - przy haśle sugerowałby, że subskrypcja
+              // zastępuje hasło - tylko czyści listę (obie opcje), więc reguła
+              // znika z diagnozy, a „Cofnij" przywraca poprzednie `plan_ids`.
               const next =
-                payload.mode === "assign" &&
-                payload.planId !== null &&
-                !kept.includes(payload.planId)
-                  ? [...kept, payload.planId]
-                  : kept;
+                rule.mode !== "paid"
+                  ? []
+                  : payload.mode === "assign" &&
+                      payload.planId !== null &&
+                      !kept.includes(payload.planId)
+                    ? [...kept, payload.planId]
+                    : kept;
               const saved = await save.mutateAsync({
                 ...target,
                 fields: { plan_ids: next },

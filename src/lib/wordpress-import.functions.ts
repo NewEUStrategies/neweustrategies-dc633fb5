@@ -50,6 +50,7 @@ import {
   type LocalizedImport,
 } from "@/lib/wp-import/localizedMerge";
 import { legacySlugify, slugify, WP_SLUG_MAX_LENGTH } from "@/lib/wp-import/slug";
+import { fetchEntityBodiesForEdit } from "@/lib/content/entityBodiesForEdit";
 import { recordAudit } from "./server/audit.server";
 import { rateLimit } from "./server/rate-limit.server";
 import { normalizeSourcePath, normalizeTargetPath } from "./seo/redirects";
@@ -298,14 +299,53 @@ async function findExistingWpPost(
   slug: string,
   legacySlug: string,
 ): Promise<ExistingWpLookup> {
+  const lookup = await matchExistingWpPost(supabase, tenantId, identity, slug, legacySlug);
+  return lookup.row ? { ...lookup, row: await withPostBodies(supabase, lookup.row) } : lookup;
+}
+
+/**
+ * Kolumny wiersza czytane zapytaniem - BEZ treści. `blocks_data`/`builder_data`
+ * nie są czytelne sesją (ACL kolumnowy, migracja 20261130230100): dociąga je
+ * `withPostBodies` funkcją redakcji.
+ */
+const EXISTING_WP_COLUMNS =
+  "id, slug, custom_meta, cover_image_url, editor, title_pl, title_en, excerpt_pl, excerpt_en";
+
+/**
+ * Dokleja do dopasowanego wiersza treść obu języków (`blocks_data`,
+ * `builder_data`) z `get_entity_bodies_for_edit` - tylko redakcja, tylko
+ * najemca z profilu wywołującego (ten sam co `resolveTenant`).
+ *
+ * BEZ TREŚCI NIE MA SCALENIA. Wiersz bez niej czytałby się w
+ * `mergeLocalizedImport` jak wpis bez drugiego języka i sync_existing
+ * nadpisałby ręcznie napisaną wersję pustą - dlatego odmowa funkcji i brak
+ * wiersza w jej wyniku są błędem wpisu (failed), a nie „brakiem treści".
+ */
+async function withPostBodies(
+  supabase: SupabaseClient,
+  row: ExistingWpRow,
+): Promise<ExistingWpRow> {
+  const bodies = await fetchEntityBodiesForEdit(supabase, "post", [row.id]);
+  const body = bodies.get(row.id);
+  if (!body) throw new Error(`Post body unavailable for ${row.slug}`);
+  return { ...row, blocks_data: body.blocks_data, builder_data: body.builder_data };
+}
+
+/** Dopasowanie wiersza (same metadane) - reguły opisane przy `findExistingWpPost`. */
+async function matchExistingWpPost(
+  supabase: SupabaseClient,
+  tenantId: string,
+  identity: WpIdentity,
+  slug: string,
+  legacySlug: string,
+): Promise<ExistingWpLookup> {
   // Czytamy TAKŻE kolumny drugiego języka - import wchodzi zawsze
   // jednojęzycznie, a payload budowany „jakby drugiej wersji nie było" kasował
-  // ją przy sync_existing (patrz lib/wp-import/localizedMerge).
+  // ją przy sync_existing (patrz lib/wp-import/localizedMerge). Treść obu
+  // języków dokleja `withPostBodies`.
   const { data: byIdentity, error: identityErr } = await supabase
     .from("posts")
-    .select(
-      "id, slug, custom_meta, cover_image_url, editor, title_pl, title_en, excerpt_pl, excerpt_en, blocks_data, builder_data",
-    )
+    .select(EXISTING_WP_COLUMNS)
     .eq("tenant_id", tenantId)
     .is("deleted_at", null)
     .contains("custom_meta", identity)
@@ -334,9 +374,7 @@ async function findWpPostBySlug(
 ): Promise<ExistingWpLookup> {
   const { data: bySlug, error: slugErr } = await supabase
     .from("posts")
-    .select(
-      "id, slug, custom_meta, cover_image_url, editor, title_pl, title_en, excerpt_pl, excerpt_en, blocks_data, builder_data",
-    )
+    .select(EXISTING_WP_COLUMNS)
     .eq("tenant_id", tenantId)
     .eq("slug", slug)
     .is("deleted_at", null)

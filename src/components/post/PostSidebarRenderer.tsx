@@ -57,6 +57,8 @@ export interface PostSidebarRendererProps {
     readMinutes?: number | null;
     /** Wgrany MP3 dla bieżącego języka - gdy podany, TTS jest pomijany. */
     audioUrl?: string | null;
+    /** `false` = bez karty odsłuchu, wizytówka autora zostaje (FloatingShareBar). */
+    playable?: boolean;
   } | null;
   /**
    * Tryb czytania: gdy spis treści renderuje się w TREŚCI wpisu (showInBody),

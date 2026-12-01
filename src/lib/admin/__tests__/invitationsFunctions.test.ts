@@ -484,21 +484,77 @@ let rpcUsers: { id: string; email: string | null; slug?: string | null }[] = [];
 let adminGetUser: SupabaseResult | null = null;
 
 /**
+ * Treść strony zespołu, którą oddaje `get_entity_bodies_for_edit`
+ * (`undefined` = funkcja nie zna tej strony). Od ACL kolumnowego
+ * (migracja 20261130230100) `pages.builder_data` nie jest czytelne sesją:
+ * handler bierze z tabeli samo `id`, a dokument - funkcją redakcji.
+ */
+let pageBody: { builder_data: unknown } | undefined;
+/** Odmowa funkcji treści (np. 42501 dla konta bez roli redakcji). */
+let pageBodyError: { message: string; code?: string } | null = null;
+
+/**
+ * Zaplanuj stronę zespołu: wynik odczytu TABELI (`{ id }`, bez treści - jak
+ * baza po ACL) i - jako skutek uboczny - treść, którą odda funkcja redakcji.
+ * Działa i wprost (`setResponse("pages", teamPage(doc))`), i w responderze
+ * łańcucha: odczyt tabeli rozwiązuje się PRZED wywołaniem funkcji treści.
+ */
+function teamPage(builderData: unknown): SupabaseResult {
+  pageBody = { builder_data: builderData };
+  return ok({ id: IDS.page });
+}
+
+/** Odpowiedź `get_entity_bodies_for_edit`: wiersz strony, jeśli o nią pytano. */
+function entityBodies(args: unknown): SupabaseResult {
+  if (pageBodyError) return fail(pageBodyError.message, pageBodyError.code);
+  const { _entity_type, _entity_ids } = args as { _entity_type: string; _entity_ids: string[] };
+  if (pageBody === undefined || _entity_type !== "page" || !_entity_ids.includes(IDS.page)) {
+    return ok([]);
+  }
+  return ok([
+    {
+      entity_id: IDS.page,
+      content_pl: null,
+      content_en: null,
+      builder_data: pageBody.builder_data,
+      blocks_data: null,
+    },
+  ]);
+}
+
+/**
  * Klient w kształcie, jakiego oczekuje handler: `from()` z atrapy łańcucha
  * PLUS `rpc()`. `supabaseFromStub()` celowo nie zna RPC (jest atomem łańcucha
  * PostgREST), więc składamy je tutaj, zamiast rozszerzać wspólny harness dla
  * jednego modułu.
  */
-function client(): { from: (table: string) => unknown; rpc: (name: string) => Promise<unknown> } {
+function client(): {
+  from: (table: string) => unknown;
+  rpc: (name: string, args?: unknown) => Promise<unknown>;
+} {
   return {
     from: (table: string) => db.from(table),
     rpc: (name: string, args?: unknown) => {
       rpcCalls.push({ name, args });
+      if (name === "get_entity_bodies_for_edit") return Promise.resolve(entityBodies(args));
       if (name === "admin_claim_invitation_send" && h.claimError)
         return Promise.resolve({ data: null, error: h.claimError });
       if (name === "admin_get_user" && adminGetUser) return Promise.resolve(adminGetUser);
       return Promise.resolve({ data: rpcUsers, error: null });
     },
+  };
+}
+
+/**
+ * Klient, którego `rpc` oddaje `data: null` - z wyjątkiem funkcji treści
+ * strony, bez której handler w ogóle nie dojdzie do sprawdzanego miejsca.
+ */
+function nullRpcClient(): ReturnType<typeof client> {
+  const base = client();
+  return {
+    from: base.from,
+    rpc: async (name: string, args?: unknown) =>
+      name === "get_entity_bodies_for_edit" ? base.rpc(name, args) : { data: null, error: null },
   };
 }
 
@@ -594,6 +650,8 @@ beforeEach(() => {
   rpcCalls = [];
   rpcUsers = [];
   adminGetUser = null;
+  pageBody = undefined;
+  pageBodyError = null;
   h.authCalls = [];
   h.authUserId = "aaaa1111-2222-4333-8444-555566667777";
   h.authError = null;
@@ -845,7 +903,7 @@ describe("previewTeamImport - parsowanie strony i wykrywanie duplikatów", () =>
 
   /** Zaplanuj stronę o podanym `builder_data`. */
   function withPage(builderData: unknown): void {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderData }));
+    db.setResponse("pages", teamPage(builderData));
   }
 
   async function preview(slug = "o-nas"): Promise<{ candidates: { email: string }[] }> {
@@ -879,6 +937,33 @@ describe("previewTeamImport - parsowanie strony i wykrywanie duplikatów", () =>
     await expect(preview()).rejects.toThrow("statement timeout");
   });
 
+  it("tabela daje samo `id`, a treść strony idzie funkcją redakcji TYM SAMYM klientem", async () => {
+    // `pages.builder_data` nie jest czytelne sesją (ACL kolumnowy): `select`
+    // z treścią kończyłby się 42501. Funkcja redakcji pilnuje roli i najemcy
+    // z profilu, więc klucz serwisowy nie jest tu potrzebny.
+    withPage(builderDoc([teamWidget()]));
+    db.setResponse("user_invitations", ok([]));
+    await expect(preview()).resolves.toMatchObject({ candidates: [{ email: "nowa@example.org" }] });
+    expect(db.lastChain("pages")?.argsOf("select")).toEqual(["id"]);
+    expect(rpcCalls.find((call) => call.name === "get_entity_bodies_for_edit")?.args).toEqual({
+      _entity_type: "page",
+      _entity_ids: [IDS.page],
+    });
+    expect(h.adminWrites).toHaveLength(0);
+  });
+
+  it("odmowa funkcji treści to jawny błąd, nie pusta lista", async () => {
+    withPage(builderDoc([teamWidget()]));
+    pageBodyError = { message: "content: forbidden", code: "42501" };
+    await expect(preview()).rejects.toThrow("content: forbidden");
+    expect(rpcCalls.some((call) => call.name === "admin_list_users")).toBe(false);
+  });
+
+  it("strona bez treści w funkcji (zniknęła między odczytami) to „Page not found”", async () => {
+    db.setResponse("pages", ok({ id: IDS.page }));
+    await expect(preview()).rejects.toThrow("Page not found");
+  });
+
   it("strona BEZ `builder_data` daje pustą listę i NIE pyta o użytkowników", async () => {
     // Brak dalszych zapytań to nie optymalizacja: `admin_list_users` zwraca
     // adresy e-mail wszystkich kont w najemcy, więc nie wolno go wołać bez
@@ -886,7 +971,8 @@ describe("previewTeamImport - parsowanie strony i wykrywanie duplikatów", () =>
     withPage(null);
     await expect(preview()).resolves.toEqual({ candidates: [] });
     expect(db.chainsFor("user_invitations")).toHaveLength(0);
-    expect(rpcCalls).toHaveLength(0);
+    // Jedyne RPC to odczyt treści strony - `admin_list_users` nie pada.
+    expect(rpcCalls.map((call) => call.name)).toEqual(["get_entity_bodies_for_edit"]);
   });
 
   it("`builder_data` BEZ widgetów `team-member` daje pustą listę", async () => {
@@ -1006,7 +1092,10 @@ describe("previewTeamImport - parsowanie strony i wykrywanie duplikatów", () =>
     const result = await callServerFn<{
       candidates: { existingUserId: string | null }[];
     }>(previewTeamImport, { data: { pageSlug: "o-nas" }, context: context() });
-    expect(rpcCalls.map((call) => call.name)).toEqual(["admin_list_users"]);
+    expect(rpcCalls.map((call) => call.name)).toEqual([
+      "get_entity_bodies_for_edit",
+      "admin_list_users",
+    ]);
     expect(result.candidates[0].existingUserId).toBe(IDS.existingUser);
   });
 
@@ -1044,13 +1133,7 @@ describe("previewTeamImport - parsowanie strony i wykrywanie duplikatów", () =>
   it("wynik RPC `null` i lista zaproszeń `null` nie wywracają podglądu", async () => {
     withPage(builderDoc([teamWidget()]));
     db.setResponse("user_invitations", ok(null));
-    const nullRpcContext: ServerFnContext = {
-      supabase: {
-        from: (table: string) => db.from(table),
-        rpc: async () => ({ data: null, error: null }),
-      },
-      userId: IDS.caller,
-    };
+    const nullRpcContext: ServerFnContext = { supabase: nullRpcClient(), userId: IDS.caller };
     const result = await callServerFn<{
       candidates: { existingUserId: string | null; existingInvitationId: string | null }[];
     }>(previewTeamImport, { data: { pageSlug: "o-nas" }, context: nullRpcContext });
@@ -2638,8 +2721,19 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
     await expect(link()).rejects.toThrow("statement timeout");
   });
 
+  it("odmowa funkcji treści przerywa PRZED zapisem strony", async () => {
+    db.setResponse("pages", (chain) =>
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
+    );
+    pageBodyError = { message: "content: forbidden", code: "42501" };
+    rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org", slug: "nowa-osoba" }];
+    await expect(link()).rejects.toThrow("content: forbidden");
+    expect(db.chainsFor("pages").some((chain) => chain.has("update"))).toBe(false);
+    expect(db.lastChain("pages")?.argsOf("select")).toEqual(["id"]);
+  });
+
   it("strona bez widgetów zespołu kończy się zerami i NIE zapisuje strony", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([]) }));
+    db.setResponse("pages", teamPage(builderDoc([])));
     await expect(link()).resolves.toEqual({ updated: 0, matched: 0, unmatched: [] });
     expect(db.chainsFor("pages").some((chain) => chain.has("update"))).toBe(false);
   });
@@ -2647,7 +2741,7 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
   it("adres BEZ konta ląduje w `unmatched`, a strona zostaje nietknięta", async () => {
     // Zapis dokumentu bez żadnej zmiany podbijałby wersję strony i unieważniał
     // cache treści publicznej za nic.
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     const result = await link();
     expect(result).toEqual({ updated: 0, matched: 0, unmatched: ["nowa@example.org"] });
     expect(db.chainsFor("pages").some((chain) => chain.has("update"))).toBe(false);
@@ -2656,29 +2750,21 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
   it("ten sam nietrafiony adres wchodzi do `unmatched` TYLKO RAZ", async () => {
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([teamWidget({ id: "w-1" }), teamWidget({ id: "w-2" })]),
-      }),
+      teamPage(builderDoc([teamWidget({ id: "w-1" }), teamWidget({ id: "w-2" })])),
     );
     const result = await link();
     expect(result.unmatched).toEqual(["nowa@example.org"]);
   });
 
   it("widget z pustym adresem jest pomijany bez wpisu do `unmatched`", async () => {
-    db.setResponse(
-      "pages",
-      ok({ id: IDS.page, builder_data: builderDoc([teamWidget({ email: "   " })]) }),
-    );
+    db.setResponse("pages", teamPage(builderDoc([teamWidget({ email: "   " })])));
     // Parser nie widzi takiego widgetu, więc lista adresów jest pusta.
     await expect(link()).resolves.toEqual({ updated: 0, matched: 0, unmatched: [] });
   });
 
   it("TRAFIONY adres dopisuje identyfikator i slug do widgetu, a stronę ZAPISUJE", async () => {
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     rpcUsers = [{ id: IDS.existingUser, email: "NOWA@Example.ORG", slug: "nowa-osoba" }];
     const result = await link();
@@ -2698,9 +2784,7 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
     // mutacja wiersza z odczytu przy nieudanym zapisie zostawiałaby w cache
     // dokument, którego w bazie nie ma.
     const original = builderDoc([teamWidget()]);
-    db.setResponse("pages", (chain) =>
-      chain.has("update") ? ok(null) : ok({ id: IDS.page, builder_data: original }),
-    );
+    db.setResponse("pages", (chain) => (chain.has("update") ? ok(null) : teamPage(original)));
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org", slug: "nowa-osoba" }];
     await link();
     expect(JSON.stringify(original)).not.toContain(IDS.existingUser);
@@ -2708,9 +2792,7 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
 
   it("konto BEZ sluga dostaje tylko identyfikator - pusty slug dałby odnośnik do 404", async () => {
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org", slug: null }];
     await link();
@@ -2723,7 +2805,7 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
   });
 
   it("konto bez adresu w wyniku RPC nie wchodzi do mapy dopasowań", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     rpcUsers = [{ id: IDS.existingUser, email: null, slug: "s" }];
     const result = await link();
     expect(result.updated).toBe(0);
@@ -2731,16 +2813,10 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
   });
 
   it("wynik RPC `null` nie wywraca dowiązania", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     // Atrapa RPC zwraca `rpcUsers`; puste to nie to samo co `null`, więc
     // podmieniamy klient na oddający `data: null`.
-    const nullRpcContext: ServerFnContext = {
-      supabase: {
-        from: (table: string) => db.from(table),
-        rpc: async () => ({ data: null, error: null }),
-      },
-      userId: IDS.caller,
-    };
+    const nullRpcContext: ServerFnContext = { supabase: nullRpcClient(), userId: IDS.caller };
     const result = await callServerFn<{ updated: number; unmatched: string[] }>(linkTeamWidgets, {
       data: { pageSlug: "o-nas" },
       context: nullRpcContext,
@@ -2756,14 +2832,13 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
     db.setResponse("pages", (chain) =>
       chain.has("update")
         ? ok(null)
-        : ok({
-            id: IDS.page,
-            builder_data: builderDoc([
+        : teamPage(
+            builderDoc([
               teamWidget({ id: "w-1" }),
               teamWidget({ id: "w-2" }),
               teamWidget({ id: "w-3", email: "obca@example.org", name: "Obca Osoba" }),
             ]),
-          }),
+          ),
     );
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org", slug: "nowa-osoba" }];
     const result = await link();
@@ -2777,7 +2852,7 @@ describe("linkTeamWidgets - dowiązanie widgetów do kont", () => {
     db.setResponse("pages", (chain) =>
       chain.has("update")
         ? fail("permission denied for table pages")
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+        : teamPage(builderDoc([teamWidget()])),
     );
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org", slug: "nowa-osoba" }];
     await expect(link()).rejects.toThrow("permission denied for table pages");
@@ -2833,8 +2908,17 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     await expect(provision()).rejects.toThrow("statement timeout");
   });
 
+  it("odmowa funkcji treści przerywa PRZED założeniem jakiegokolwiek konta", async () => {
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
+    pageBodyError = { message: "content: forbidden", code: "42501" };
+    await expect(provision()).rejects.toThrow("content: forbidden");
+    expect(h.authCalls).toHaveLength(0);
+    expect(h.adminWrites).toHaveLength(0);
+    expect(db.lastChain("pages")?.argsOf("select")).toEqual(["id"]);
+  });
+
   it("strona bez widgetów zespołu nie tworzy ŻADNEGO konta", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([]) }));
+    db.setResponse("pages", teamPage(builderDoc([])));
     await expect(provision()).resolves.toEqual({
       created: 0,
       skipped: 0,
@@ -2845,7 +2929,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("nowa osoba: konto powstaje, profil jest hydratowany, ślad audytowy zapisany", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok(null)));
     const result = await provision({ pageSlug: "o-nas", role: "editor", autoLink: false });
 
@@ -2909,7 +2993,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     // `skipped` to nie „nic nie zrobiono": profil, profil autora i rola są
     // uzupełniane, bo import zespołu ma doprowadzić stronę do stanu spójnego
     // także dla osób, które konto już miały.
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     rpcUsers = [{ id: IDS.existingUser, email: "NOWA@Example.ORG" }];
     h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
@@ -2928,7 +3012,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("zastane konto z NIEPOTWIERDZONYM adresem nie dostaje roli z importu zespołu", async () => {
     // Rejestracja na cudzy adres ma hasło znane rejestrującemu; import nie
     // może nadać jej roli tylko dlatego, że adres stoi w widgetcie zespołu.
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
     h.existingAuthUsers = [
@@ -2950,7 +3034,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     // JAKIEKOLWIEK nowe konto (warunek w rodzaju `created > 0`) - tu nie
     // powstało żadne. I musi wskazywać konto ZASTANE, a nie identyfikator,
     // który oddałby `createUser` (atrapa ma inny), gdyby go wywołano.
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
     h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
@@ -2971,7 +3055,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("konto bez adresu w wyniku RPC nie jest uznane za istniejące", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     rpcUsers = [{ id: IDS.existingUser, email: null }];
     const result = await provision({ pageSlug: "o-nas", autoLink: false });
@@ -2979,7 +3063,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("błąd `createUser` bez komunikatu daje ogólny kod, a szczegół idzie do logu serwera", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     h.authError = { status: 429 };
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -2998,7 +3082,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("odczyt profili do dowiązania zwracający `null` nie wywraca kroku", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfilesNull = true;
     const result = await provision({ pageSlug: "o-nas", autoLink: true });
@@ -3008,7 +3092,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("ISTNIEJĄCE zaproszenie NIE jest dublowane", async () => {
     // Odczyt istniejących zaproszeń jest jeden dla całej strony (lista
     // adresów), więc odpowiedź to lista wierszy, a nie pojedynczy rekord.
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", (chain) =>
       chain.has("insert") ? ok(null) : ok([{ email: "nowa@example.org" }]),
     );
@@ -3019,10 +3103,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("zapytanie o istniejące zaproszenia jest zawężone do NAJEMCY i adresów ze strony", async () => {
     // Adres z widgetu ma wielkie litery - do zapytania idzie postać
     // znormalizowana przez parser strony, tak jak dawniej w `eq("email", …)`.
-    db.setResponse(
-      "pages",
-      ok({ id: IDS.page, builder_data: builderDoc([teamWidget({ email: "NOWA@Example.ORG" })]) }),
-    );
+    db.setResponse("pages", teamPage(builderDoc([teamWidget({ email: "NOWA@Example.ORG" })])));
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok(null)));
     await provision({ pageSlug: "o-nas", autoLink: false });
     const lookup = db.chainsFor("user_invitations").find((chain) => !chain.has("insert"));
@@ -3035,13 +3116,12 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("błąd tworzenia konta ląduje w `errors` i NIE przerywa pozostałych osób", async () => {
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({ id: "w-1", email: "pierwsza@example.org", name: "Pierwsza" }),
           teamWidget({ id: "w-2", email: "druga@example.org", name: "Druga" }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", () => ok(null));
     // Pierwsze tworzenie pada, drugie przechodzi - sterowane stanem atrapy.
@@ -3064,7 +3144,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("konto bez zwróconego identyfikatora ląduje w `errors`", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     h.authUserId = null;
     const result = await provision({ pageSlug: "o-nas", autoLink: false });
@@ -3074,9 +3154,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
 
   it("dowiązanie WŁĄCZONE dopisuje identyfikator i slug do widgetu i zapisuje stronę", async () => {
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfiles = [{ id: IDS.existingUser, email: "nowa@example.org", slug: "nowa-osoba" }];
@@ -3094,7 +3172,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   // padł, ma profil w najemcy domyślnym - `admin_list_users` go nie widzi,
   // a `createUser` odpowiada „adres zajęty" przy każdym ponowieniu.
   it("ponowiony import DOKAŃCZA konto narodzone dla tego najemcy zamiast padać na „adres zajęty”", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     h.authError = new Error("A user with this email address has already been registered");
     h.existingAuthUsers = [
@@ -3115,7 +3193,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("„adres zajęty” przez konto innej organizacji - neutralny kod odmowy, bez zapisów", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     h.authError = new Error("User already registered");
     h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
@@ -3128,7 +3206,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("błąd `createUser` inny niż „adres zajęty” nie przechodzi katalogu kont", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     h.authError = Object.assign(new Error("rate limit exceeded"), {
       code: "over_request_rate_limit",
@@ -3156,13 +3234,12 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     // Bez pamięci na czas wywołania każda osoba przechodziła katalog od nowa.
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({ id: "w-1", email: "pierwsza@example.org", name: "Pierwsza" }),
           teamWidget({ id: "w-2", email: "druga@example.org", name: "Druga" }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.authError = new Error("User already registered");
@@ -3186,13 +3263,12 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     // `account_create_failed` dla konta, które istnieje.
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({ id: "w-1", email: "pierwsza@example.org", name: "Pierwsza" }),
           teamWidget({ id: "w-2", email: "druga@example.org", name: "Druga" }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.authError = new Error("User already registered");
@@ -3222,9 +3298,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     // Klucz serwisowy omija RLS, a `createUser` odmówił temu adresowi wyżej
     // („already registered"), bo konto należy do innego najemcy.
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfiles = [
@@ -3243,9 +3317,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("profil BEZ sluga dostaje tylko identyfikator - pustego sluga nie wpisujemy", async () => {
     // `authorSlug: ""` w widgetcie dałby odnośnik do `/author/` - czyli 404.
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfiles = [{ id: IDS.existingUser, email: "nowa@example.org", slug: null }];
@@ -3260,9 +3332,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
 
   it("dowiązanie bez ANI JEDNEGO trafienia nie zapisuje strony", async () => {
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfiles = [];
@@ -3272,7 +3342,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("dowiązanie WYŁĄCZONE nie czyta profili i nie zapisuje strony", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     const result = await provision({ pageSlug: "o-nas", autoLink: false });
     expect(result.linked).toBe(0);
@@ -3283,13 +3353,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     db.setResponse("pages", (chain) =>
       chain.has("update")
         ? ok(null)
-        : ok({
-            id: IDS.page,
-            builder_data: builderDoc([
-              teamWidget(),
-              { id: "w-2", type: "team-member", content: {} },
-            ]),
-          }),
+        : teamPage(builderDoc([teamWidget(), { id: "w-2", type: "team-member", content: {} }])),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfiles = [{ id: IDS.existingUser, email: "nowa@example.org", slug: "s" }];
@@ -3299,9 +3363,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
 
   it("profil bez adresu w odczycie nie wchodzi do mapy dopasowań", async () => {
     db.setResponse("pages", (chain) =>
-      chain.has("update")
-        ? ok(null)
-        : ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }),
+      chain.has("update") ? ok(null) : teamPage(builderDoc([teamWidget()])),
     );
     db.setResponse("user_invitations", () => ok(null));
     h.adminProfiles = [{ id: IDS.existingUser, email: null, slug: "s" }];
@@ -3315,9 +3377,8 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     // bez zdjęć i stanowisk.
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({
             photo: "https://example.org/p.jpg",
             bio_pl: "Bio PL",
@@ -3325,7 +3386,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
             programLabel_pl: "Program Wschodni",
           }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", () => ok(null));
     await provision({ pageSlug: "o-nas", autoLink: false });
@@ -3353,10 +3414,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("stanowisko degraduje z polskiego na angielskie także w tej ścieżce", async () => {
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([teamWidget({ position_pl: "", position_en: "Analyst" })]),
-      }),
+      teamPage(builderDoc([teamWidget({ position_pl: "", position_en: "Analyst" })])),
     );
     db.setResponse("user_invitations", () => ok(null));
     await provision({ pageSlug: "o-nas", autoLink: false });
@@ -3367,7 +3425,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("etykieta programu nieobecna daje pustą listę funkcji", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     db.setResponse("user_invitations", () => ok(null));
     await provision({ pageSlug: "o-nas", autoLink: false });
     const author = h.adminWrites.find((write) => write.table === "author_profiles")?.row as {
@@ -3379,10 +3437,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   it("etykieta programu tylko po angielsku też tworzy wpis", async () => {
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([teamWidget({ programLabel_en: "Eastern Programme" })]),
-      }),
+      teamPage(builderDoc([teamWidget({ programLabel_en: "Eastern Programme" })])),
     );
     db.setResponse("user_invitations", () => ok(null));
     await provision({ pageSlug: "o-nas", autoLink: false });
@@ -3393,7 +3448,7 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
   });
 
   it("strona z `builder_data: null` przy włączonym dowiązaniu nie wywala się", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: null }));
+    db.setResponse("pages", teamPage(null));
     await expect(provision({ pageSlug: "o-nas", autoLink: true })).resolves.toEqual({
       created: 0,
       skipped: 0,
@@ -3407,13 +3462,12 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
 function twoPeoplePage(): void {
   db.setResponse(
     "pages",
-    ok({
-      id: IDS.page,
-      builder_data: builderDoc([
+    teamPage(
+      builderDoc([
         teamWidget({ id: "w-1", email: "pierwsza@example.org", name: "Pierwsza" }),
         teamWidget({ id: "w-2", email: "druga@example.org", name: "Druga" }),
       ]),
-    }),
+    ),
   );
 }
 
@@ -3450,7 +3504,7 @@ describe("provisionTeamMembers - zapis roli i odmowa zapisu hydracji", () => {
     // Druga kopia tego samego zapisu co w `performSend` - i ta sama pułapka:
     // `user_id,role` nie ma już indeksu unikalnego (42P10). Tu wynik nie był
     // nawet czytany, więc konta z provisioningu po cichu zostawały bez roli.
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     await provisionPage({ pageSlug: "o-nas", role: "editor", autoLink: false });
     const roleWrite = h.adminWrites.find((write) => write.table === "user_roles");
     expect(roleWrite?.options).toEqual({
@@ -3506,7 +3560,7 @@ describe("provisionTeamMembers - zapis roli i odmowa zapisu hydracji", () => {
   );
 
   it("odmowa zapisu przy ISTNIEJĄCYM koncie liczy osobę jako pominiętą i zgłasza błąd", async () => {
-    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("pages", teamPage(builderDoc([teamWidget()])));
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
     h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
     h.existingProfileTenant = IDS.tenant;
@@ -3543,12 +3597,11 @@ describe("provisionTeamMembers - odczyt istniejących zaproszeń porcjami, przed
     const emails = Array.from({ length: n }, (_, i) => `osoba${i}@example.org`);
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc(
+      teamPage(
+        builderDoc(
           emails.map((email, i) => teamWidget({ id: `w-${i}`, email, name: `Osoba ${i}` })),
         ),
-      }),
+      ),
     );
     return emails;
   }
@@ -3622,12 +3675,11 @@ describe("provisionTeamMembers - odczyt istniejących zaproszeń porcjami, przed
     db.setResponse("pages", (chain) =>
       chain.has("update")
         ? ok(null)
-        : ok({
-            id: IDS.page,
-            builder_data: builderDoc(
+        : teamPage(
+            builderDoc(
               emails.map((email, i) => teamWidget({ id: `w-${i}`, email, name: `Osoba ${i}` })),
             ),
-          }),
+          ),
     );
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     // Każda porcja zna tylko SWÓJ pierwszy adres - wynik jednej porcji nie
@@ -3662,12 +3714,7 @@ describe("provisionTeamMembers - odczyt istniejących zaproszeń porcjami, przed
     db.setResponse("pages", (chain) =>
       chain.has("update")
         ? fail("new row violates row-level security policy")
-        : ok({
-            id: IDS.page,
-            builder_data: builderDoc([
-              teamWidget({ id: "w-0", email: emails[0], name: "Osoba 0" }),
-            ]),
-          }),
+        : teamPage(builderDoc([teamWidget({ id: "w-0", email: emails[0], name: "Osoba 0" })])),
     );
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     h.adminProfiles = [{ id: IDS.existingUser, email: emails[0], slug: "osoba-0" }];
@@ -3679,14 +3726,13 @@ describe("provisionTeamMembers - odczyt istniejących zaproszeń porcjami, przed
   it("strona mieszcząca się w JEDNEJ porcji pyta `user_invitations` dokładnie RAZ", async () => {
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({ id: "w-1", email: "pierwsza@example.org", name: "Pierwsza" }),
           teamWidget({ id: "w-2", email: "druga@example.org", name: "Druga" }),
           teamWidget({ id: "w-3", email: "trzecia@example.org", name: "Trzecia" }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     const result = await provisionPage();
@@ -3725,13 +3771,12 @@ describe("provisionTeamMembers - odczyt istniejących zaproszeń porcjami, przed
   it("dwa widgety z tym samym adresem dają JEDEN rekord śladu", async () => {
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({ id: "w-1" }),
           teamWidget({ id: "w-2", email: "NOWA@example.org", name: "Nowa Osoba (kopia)" }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     await provisionPage();
@@ -3907,13 +3952,12 @@ describe("system zaproszeń - slug profilu autora", () => {
     grantAdmin();
     db.setResponse(
       "pages",
-      ok({
-        id: IDS.page,
-        builder_data: builderDoc([
+      teamPage(
+        builderDoc([
           teamWidget({ id: "w-1", email: "nowa@example.org", name: "Michał Kowalski" }),
           teamWidget({ id: "w-2", email: "zastana@example.org", name: "Łucja Nowe Nazwisko" }),
         ]),
-      }),
+      ),
     );
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     rpcUsers = [{ id: IDS.existingUser, email: "zastana@example.org" }];

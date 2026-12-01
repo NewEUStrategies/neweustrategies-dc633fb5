@@ -83,6 +83,12 @@ interface Props {
     readMinutes?: number | null;
     /** Wgrany MP3 dla bieżącego języka - gdy podany, TTS jest pomijany. */
     audioUrl?: string | null;
+    /**
+     * `false` = bez karty odsłuchu (treść na hasło albo za paywallem: TTS
+     * odmawia, a narracja wydałaby treść spoza bramki). Wizytówka autora,
+     * którą niesie ten sam obiekt, zostaje. Brak pola = odsłuch dostępny.
+     */
+    playable?: boolean;
   } | null;
 }
 
@@ -336,18 +342,20 @@ export function FloatingShareBar({
         // bezpośrednio pod sekcją "Share article + Recommend us", żeby nie
         // wędrował na sam dół sidebara na wąskich ekranach.
         <>
-          <div className="hidden lg:block">
-            <SidebarListenCard
-              postId={listen.postId}
-              lang={lang}
-              title={listen.title}
-              author={listen.author ?? null}
-              authorHref={listen.authorHref ?? null}
-              readMinutes={listen.readMinutes ?? null}
-              audioUrl={listen.audioUrl ?? null}
-              postHref={href || undefined}
-            />
-          </div>
+          {listen.playable !== false && (
+            <div className="hidden lg:block">
+              <SidebarListenCard
+                postId={listen.postId}
+                lang={lang}
+                title={listen.title}
+                author={listen.author ?? null}
+                authorHref={listen.authorHref ?? null}
+                readMinutes={listen.readMinutes ?? null}
+                audioUrl={listen.audioUrl ?? null}
+                postHref={href || undefined}
+              />
+            </div>
+          )}
           {listen.author && (
             <div>
               <AuthorBusinessCard

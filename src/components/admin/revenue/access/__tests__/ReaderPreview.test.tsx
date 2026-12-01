@@ -187,6 +187,39 @@ describe("ReaderPreview - persony i scenariusze", () => {
     expect(screen.getByTestId("preview-has-access")).toBeVisible();
   });
 
+  // Hasło otwiera WYŁĄCZNIE hasło (`has_content_access`): subskrybent z rangą
+  // nad progiem, który przeszedłby przez treść płatną, przy haśle dostaje
+  // formularz hasła, a nie zdanie „widzi całą treść". Stary próg rangi w
+  // regule hasła nie tworzy osobnego scenariusza „Na hasło · Ranga od N".
+  it("hasło: jeden scenariusz bez progu, subskrybent widzi formularz hasła", async () => {
+    const stale = inventory();
+    stale.rows = [
+      ...stale.rows,
+      { entityType: "post", mode: "password", minTierRank: 2, meteringPolicy: "metered", count: 2 },
+    ];
+    render(<ReaderPreview inventory={stale} />);
+    const select = screen.getByRole("combobox", { name: "Rodzaj treści" });
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    const option = await screen.findByRole("option", { name: "Na hasło · Bez progu" });
+    expect(screen.queryByRole("option", { name: /^Na hasło · Ranga/ })).toBeNull();
+    fireEvent.click(option);
+    persona("Subskrybent");
+
+    await waitFor(() =>
+      expect(lastViewer()).toEqual({ signedIn: true, tierRank: 1, tierKey: "plus" }),
+    );
+    expect(screen.queryByTestId("preview-has-access")).toBeNull();
+    expect(paywallSpy.mock.calls.at(-1)?.[0].rule).toMatchObject({
+      mode: "password",
+      min_tier_rank: 0,
+      plan_ids: [],
+    });
+    const frame = screen.getByRole("region", {
+      name: "Podgląd ściany dla czytelnika: Subskrybent",
+    });
+    expect(within(frame).getByLabelText("Wprowadź hasło")).toHaveAttribute("type", "password");
+  });
+
   it("serwis bez bramek: przykładowa treść płatna", async () => {
     const open = { ...inventory(), rows: [inventory().rows[2]] } as AccessInventoryDto;
     render(<ReaderPreview inventory={open} />);

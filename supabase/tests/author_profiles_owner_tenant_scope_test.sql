@@ -121,6 +121,14 @@ INSERT INTO public.profiles (id, email, display_name, tenant_id) VALUES
   ('ac000000-0000-0000-0000-0000000000b1', 'drifter@ap.test', 'Drifter',
    'ac222222-2222-2222-2222-222222222222');
 
+-- Właściciel zgodny z tenantem jest autorem: od 20261130230300 polityka INSERT
+-- właściciela wymaga roli redakcyjnej W najemcy wiersza, a PostgreSQL sprawdza
+-- jej WITH CHECK także przy upsercie, w którym wygrywa gałąź DO UPDATE
+-- (asercje 15-16). Bez roli upsert kończy się 42501 - to osobny, zamierzony
+-- kontrakt, pilnowany w author_profile_insert_role_gate_test.sql.
+INSERT INTO public.user_roles (user_id, role, tenant_id) VALUES
+  ('ac000000-0000-0000-0000-0000000000a1', 'author', 'ac111111-1111-1111-1111-111111111111');
+
 -- Oba wiersze NIEpubliczne, żeby polityki „public/authenticated can view public"
 -- nie mogły przypadkiem przykryć wyniku - testujemy WYŁĄCZNIE ścieżkę właściciela.
 INSERT INTO public.author_profiles (user_id, tenant_id, job_title, phone, is_public) VALUES

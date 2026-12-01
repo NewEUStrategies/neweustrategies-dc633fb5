@@ -12,7 +12,10 @@
 //   * `members` bez progu - wystarczy konto (gość: rejestracja);
 //   * próg rangi (`min_tier_rank` > 0) - plan warstwy z rangą >= progu;
 //   * `paid` z `plan_ids` - wskazane plany (wybór redakcji);
-//   * `paid` bez planów i bez progu - warstwy z `premium_content`.
+//   * `paid` bez planów i bez progu - warstwy z `premium_content`;
+//   * `password` - NIGDY plan, warstwa ani zakup (jak `has_content_access`):
+//     otwiera wyłącznie hasło, a `plan_ids`/`min_tier_rank` po poprzednim
+//     trybie są martwe - brak oferty, `ctaKind` `none`.
 // Plany: aktywne, `for_sale !== false`, warstwa z `pricing_visible !== false`;
 // plany na zapytanie (`isEnquiryOnlyPlan`, warstwa `cta_mode = contact`) dają
 // `contact_sales`, warstwa `cta_mode = none` nie ma CTA. Rekomendacja =

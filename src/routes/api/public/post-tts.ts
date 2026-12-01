@@ -243,16 +243,30 @@ async function handlePostTtsRequest(request: Request): Promise<Response> {
 
   // Paywall: gated posts (members/paid/password) must NOT be read aloud to
   // a caller without access - otherwise TTS is a full content-gate bypass.
-  // `has_content_access` returns true for public/unset and for members/paid
-  // only with a matching entitlement; `password` always returns false here,
-  // so password-gated posts are conservatively not synthesized (no unlock
-  // proof reaches this endpoint). Public posts stay open to anon callers.
-  const { data: accessRow } = await supabaseAdmin
+  // Public/unset posts stay open to anon callers; members/paid require
+  // `has_content_access` (caller's JWT) to confirm a matching entitlement.
+  const { data: accessRow, error: accessReadErr } = await supabaseAdmin
     .from("content_access")
     .select("mode")
     .eq("entity_type", "post")
     .eq("entity_id", postId)
     .maybeSingle();
+  // Błąd odczytu reguły NIE jest "brakiem reguły" (= publiczny): bez tej
+  // gałęzi awaria zapytania otwierała syntezę wpisu płatnego/na hasło.
+  // Fail-closed, ten sam 404 co błąd odczytu wpisu.
+  if (accessReadErr) {
+    return jsonError(404, "Post not found");
+  }
+  // HASŁO: jawna bramka, NIEZALEŻNA od SQL. Ten endpoint nie dostaje żadnego
+  // dowodu odblokowania hasłem, więc treść na hasło nie jest syntezowana dla
+  // NIKOGO - także dla subskrybenta, kupującego czy członka progu. Nie pytamy
+  // `has_content_access`: gdyby jego semantyka dla `password` się cofnęła
+  // (przed 20261130230000 zwracał true dla uprawnionych z planu/zakupu), TTS
+  // znowu stałby się pełnym objazdem bramki hasła w formie audio. Ten sam
+  // 404 co brak wpisu, PRZED cache i syntezą.
+  if (accessRow?.mode === "password") {
+    return jsonError(404, "Post not found");
+  }
   if (accessRow && accessRow.mode !== "public") {
     const authHeader = request.headers.get("authorization");
     const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";

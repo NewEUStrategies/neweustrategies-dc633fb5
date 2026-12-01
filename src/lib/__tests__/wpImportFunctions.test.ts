@@ -124,6 +124,7 @@ import {
   type RecordedChain,
   type SupabaseResult,
 } from "@/test/supabaseChain";
+import { supabaseRpcStub } from "@/test/supabase/rpc";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const USER = "22222222-2222-4222-8222-222222222222";
@@ -235,9 +236,17 @@ function installFetch(): void {
 interface PagesPlan {
   /** Odpowiedź na sprawdzanie unikalności sluga (select id + eq slug). */
   slugTaken: (slug: string) => boolean;
-  /** Wiersz zwracany przy odczycie strony docelowej (maybeSingle). */
+  /**
+   * Strona docelowa nadpisania. Tabela oddaje z niej TYLKO `id` i `slug`
+   * (kolumny treści nie są czytelne sesją - ACL kolumnowy), a pełny wiersz -
+   * funkcja redakcji `get_page_for_edit(_slug)`.
+   */
   current: PageSnapshot | null;
   currentError: string | null;
+  /** Odmowa `get_page_for_edit` (np. konto bez roli redakcji). */
+  fullRowError: string | null;
+  /** Wiersz, który odda `get_page_for_edit` (domyślnie `current`). */
+  fullRow: PageSnapshot | null | undefined;
   updateError: string | null;
   insertError: string | null;
   slugSelectError: string | null;
@@ -252,6 +261,8 @@ function makeClient(
     slugTaken: () => false,
     current: null,
     currentError: null,
+    fullRowError: null,
+    fullRow: undefined,
     updateError: null,
     insertError: null,
     slugSelectError: null,
@@ -265,7 +276,7 @@ function makeClient(
     if (chain.has("update")) return p.updateError ? fail(p.updateError) : ok(null);
     if (chain.has("maybeSingle")) {
       if (p.currentError) return fail(p.currentError);
-      return ok(p.current);
+      return ok(p.current && { id: p.current.id, slug: p.current.slug });
     }
     if (chain.has("order")) {
       // listExistingPages
@@ -277,7 +288,14 @@ function makeClient(
     const slugArg = chain.calls.find((c) => c.method === "eq" && c.args[0] === "slug")?.args[1];
     return ok(p.slugTaken(String(slugArg)) ? [{ id: "inny" }] : []);
   });
-  return { stub, context: { supabase: { from: stub.from }, userId: USER } };
+  const rpc = supabaseRpcStub();
+  rpc.setResponse("get_page_for_edit", (call) => {
+    if (p.fullRowError) return fail(p.fullRowError);
+    const row = p.fullRow === undefined ? p.current : p.fullRow;
+    // Funkcja szuka po slugu w najemcy z profilu - jak baza.
+    return ok(row && (p.fullRow !== undefined || call.arg("_slug") === row.slug) ? [row] : []);
+  });
+  return { stub, rpc, context: { supabase: { from: stub.from, rpc: rpc.rpc }, userId: USER } };
 }
 
 /* ============================== ładowanie fn ============================== */
@@ -1062,6 +1080,81 @@ describe("wpImportPages - nadpisanie istniejącej strony", () => {
     expect(stub.chainsFor("pages").some((c) => c.has("insert"))).toBe(false);
   });
 
+  it("tabela daje tylko id i slug, a pełny wiersz do migawki - funkcja redakcji", async () => {
+    // `select("*")` na `pages` sesją użytkownika kończy się 42501 (ACL
+    // kolumnowy). Atrapa tabeli oddaje samo `{ id, slug }`, więc treść w migawce
+    // dowodzi, że wiersz przyszedł z `get_page_for_edit`.
+    const { wpImportPages } = await fns();
+    net.pages.set(56, wpPage({ ID: 56 }));
+    const { stub, rpc, context } = makeClient({ current: existingPage });
+    await call(
+      wpImportPages,
+      {
+        siteDomain: "example.com",
+        items: [{ plId: 56, targetPageId: PAGE_ID }],
+        mirrorMedia: false,
+      },
+      context,
+    );
+    const read = stub.chainsFor("pages").find((c) => c.has("maybeSingle"));
+    expect(read?.argsOf("select")).toEqual(["id, slug"]);
+    expect(read?.calls.filter((c) => c.method === "eq").map((c) => c.args)).toEqual([
+      ["id", PAGE_ID],
+      ["tenant_id", TENANT],
+    ]);
+    expect(rpc.names()).toEqual(["get_page_for_edit"]);
+    expect(rpc.lastCall("get_page_for_edit")?.args).toEqual({ _slug: "o-nas" });
+    const snapshot = stub.lastChain("content_revisions")?.argsOf("insert")?.[0];
+    expect(JSON.stringify(snapshot)).toContain("Stara treść PL");
+  });
+
+  it("odmowa funkcji redakcji to error wiersza - bez migawki i bez nadpisania", async () => {
+    const { wpImportPages } = await fns();
+    net.pages.set(57, wpPage({ ID: 57 }));
+    const { stub, context } = makeClient({
+      current: existingPage,
+      fullRowError: "content: forbidden",
+    });
+    expect(
+      await call(
+        wpImportPages,
+        {
+          siteDomain: "example.com",
+          items: [{ plId: 57, targetPageId: PAGE_ID }],
+          mirrorMedia: false,
+        },
+        context,
+      ),
+    ).toEqual({ results: [{ wpId: 57, status: "error", message: "content: forbidden" }] });
+    expect(stub.chainsFor("content_revisions")).toHaveLength(0);
+    expect(stub.chainsFor("pages").some((c) => c.has("update"))).toBe(false);
+  });
+
+  it("funkcja redakcji oddała INNY wiersz niż docelowy (albo żaden) - error, nie cudza migawka", async () => {
+    const { wpImportPages } = await fns();
+    net.pages.set(58, wpPage({ ID: 58 }));
+    for (const fullRow of [{ ...existingPage, id: MAIN_PAGE_ID }, null]) {
+      const { stub, context } = makeClient({ current: existingPage, fullRow });
+      expect(
+        await call(
+          wpImportPages,
+          {
+            siteDomain: "example.com",
+            items: [{ plId: 58, targetPageId: PAGE_ID }],
+            mirrorMedia: false,
+          },
+          context,
+        ),
+      ).toEqual({
+        results: [
+          { wpId: 58, status: "error", message: "Nie znaleziono docelowej strony w tym tenancie." },
+        ],
+      });
+      expect(stub.chainsFor("content_revisions")).toHaveLength(0);
+      expect(stub.chainsFor("pages").some((c) => c.has("update"))).toBe(false);
+    }
+  });
+
   it("błąd odczytu strony docelowej wchodzi do komunikatu wiersza", async () => {
     const { wpImportPages } = await fns();
     net.pages.set(54, wpPage({ ID: 54 }));
@@ -1450,6 +1543,37 @@ describe("wpImportFromWxr - nadpisanie istniejącej strony", () => {
         broken.context,
       ),
     ).toMatchObject({ results: [{ status: "error", message: "brak uprawnień" }] });
+  });
+
+  it("pełny wiersz idzie funkcją redakcji; jej odmowa to error bez migawki", async () => {
+    const { wpImportFromWxr } = await fns();
+    const okClient = makeClient({ current: existingPage });
+    await call(
+      wpImportFromWxr,
+      { items: [{ ...wxrItem, targetPageId: PAGE_ID }], mirrorMedia: false },
+      okClient.context,
+    );
+    expect(
+      okClient.stub
+        .chainsFor("pages")
+        .find((c) => c.has("maybeSingle"))
+        ?.argsOf("select"),
+    ).toEqual(["id, slug"]);
+    expect(okClient.rpc.lastCall("get_page_for_edit")?.args).toEqual({ _slug: "o-nas" });
+    expect(
+      JSON.stringify(okClient.stub.lastChain("content_revisions")?.argsOf("insert")?.[0]),
+    ).toContain("Stara treść PL");
+
+    const denied = makeClient({ current: existingPage, fullRowError: "content: forbidden" });
+    expect(
+      await call(
+        wpImportFromWxr,
+        { items: [{ ...wxrItem, targetPageId: PAGE_ID }], mirrorMedia: false },
+        denied.context,
+      ),
+    ).toEqual({ results: [{ clientId: 100, status: "error", message: "content: forbidden" }] });
+    expect(denied.stub.chainsFor("content_revisions")).toHaveLength(0);
+    expect(denied.stub.chainsFor("pages").some((c) => c.has("update"))).toBe(false);
   });
 
   it("błąd UPDATE-u raportuje error po zrobionej migawce", async () => {

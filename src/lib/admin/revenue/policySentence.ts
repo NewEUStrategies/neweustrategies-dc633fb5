@@ -32,7 +32,7 @@ export type AccessPolicyMetering =
 export interface AccessPolicyFacts {
   total: number;
   byMode: Readonly<Record<AccessInventoryMode, number>>;
-  /** Treści z progiem warstwy (ranga > 0) - drabinka Plus/Pro, nie sam tryb. */
+  /** Treści z progiem warstwy (ranga > 0) - drabinka Plus/Pro, nie sam tryb; bez treści na hasło. */
   rankGated: number;
   metering: AccessPolicyMetering;
   tiersTotal: number;
@@ -57,8 +57,10 @@ export function accessPolicyFacts(
   inventory: AccessInventoryDto,
   metering: MeteringSettings | null | undefined,
 ): AccessPolicyFacts {
+  // Treść na hasło otwiera WYŁĄCZNIE hasło (`has_content_access`) - próg
+  // rangi zostawiony w jej regule po poprzednim trybie niczego nie wymaga.
   const rankGated = inventory.rows
-    .filter((row) => row.minTierRank > 0)
+    .filter((row) => row.mode !== "password" && row.minTierRank > 0)
     .reduce((sum, row) => sum + row.count, 0);
   const { tierWithoutOffer, paidWithoutOffer, danglingPlans, meteredTierGated } =
     inventory.deadEnds;
