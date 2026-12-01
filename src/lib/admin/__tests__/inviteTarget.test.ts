@@ -25,6 +25,7 @@ function account(overrides: Partial<InviteAccount> = {}): InviteAccount {
     email: "nowa@example.org",
     appTenantId: null,
     everSignedIn: false,
+    emailConfirmed: true,
     provisionedEmail: null,
     ...overrides,
   };
@@ -239,5 +240,33 @@ describe("role zapraszalne", () => {
 
   it.each(INVITABLE_ROLES)("%s jest rolą zapraszalną", (role) => {
     expect(isInvitableRole(role)).toBe(true);
+  });
+});
+
+describe("resolveInviteTarget - dowód skrzynki", () => {
+  it("samodzielnie założone konto z niepotwierdzonym adresem - odmowa, bez roli", () => {
+    expect(resolveInviteTarget(input({ account: account({ emailConfirmed: false }) }))).toEqual({
+      kind: "refuse",
+      reason: "account_email_unconfirmed",
+    });
+  });
+
+  it("niepotwierdzone konto narodzone z zaproszenia tego najemcy - dowiązanie", () => {
+    expect(
+      resolveInviteTarget(
+        input({
+          account: account({ emailConfirmed: false, appTenantId: TENANT }),
+          profileTenantId: DEFAULT,
+        }),
+      ),
+    ).toEqual({ kind: "attach", userId: USER });
+  });
+
+  it("niepotwierdzone konto przypięte do tego zaproszenia - ponowienie działa", () => {
+    expect(
+      resolveInviteTarget(
+        input({ pinnedAccountId: USER, account: account({ emailConfirmed: false }) }),
+      ),
+    ).toEqual({ kind: "attach", userId: USER });
   });
 });

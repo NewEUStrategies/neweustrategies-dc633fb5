@@ -125,6 +125,7 @@ function toInviteAccount(user: User, fallbackEmail?: string): InviteAccount {
     email: user.email ?? fallbackEmail ?? null,
     appTenantId: appMetadataTenantId(user.app_metadata),
     everSignedIn: Boolean(user.last_sign_in_at),
+    emailConfirmed: Boolean(user.email_confirmed_at),
     provisionedEmail: appMetadataProvisionedEmail(user.app_metadata),
   };
 }

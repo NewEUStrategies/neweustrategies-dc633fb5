@@ -63,6 +63,17 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
 
+/** Konto z atrapy katalogu w kształcie GoTrue: bez jawnego `null` jest potwierdzone. */
+function withConfirmation<T extends { email_confirmed_at?: string | null }>(
+  user: T,
+): T & { email_confirmed_at: string | null } {
+  return {
+    ...user,
+    email_confirmed_at:
+      user.email_confirmed_at === undefined ? "2026-01-01T00:00:00.000Z" : user.email_confirmed_at,
+  };
+}
+
 const h = vi.hoisted(() => ({
   /** Wywołania `auth.admin.*` - kolejność i argumenty tworzenia kont. */
   claimError: null as { message: string } | null,
@@ -137,6 +148,11 @@ const h = vi.hoisted(() => ({
     user_metadata?: Record<string, unknown>;
     /** Ostatnie logowanie - konto bez tego pola nigdy nie miało sesji. */
     last_sign_in_at?: string;
+    /**
+     * Potwierdzenie adresu. Pominięte = konto potwierdzone (zwykły stan
+     * działającego konta); `null` = rejestracja, której nikt nie potwierdził.
+     */
+    email_confirmed_at?: string | null;
   }[],
   /**
    * Awaria `getUserById` inna niż „brak konta". `AuthError` w auth-js dziedziczy
@@ -223,7 +239,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           h.listUsersPages.push({ page, perPage });
           if (h.listUsersError) return { data: { users: [] }, error: h.listUsersError };
           const all = h.existingAuthUsers ?? [];
-          const users = all.slice((page - 1) * perPage, page * perPage);
+          const users = all.slice((page - 1) * perPage, page * perPage).map(withConfirmation);
           h.afterListUsers?.();
           return { data: { users }, error: null };
         },
@@ -237,7 +253,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         getUserById: async (id: string) => {
           h.getUserByIdCalls.push(id);
           if (h.getUserByIdError) return { data: { user: null }, error: h.getUserByIdError };
-          const user = h.existingAuthUsers.find((u) => u.id === id);
+          const stored = h.existingAuthUsers.find((u) => u.id === id);
+          const user = stored ? withConfirmation(stored) : undefined;
           if (!user) {
             return {
               data: { user: null },
@@ -1346,6 +1363,22 @@ describe("sendInvitation - tworzenie konta, hydracja profilu, ślad audytowy", (
     expect(result.ok).toBe(true);
     const profileWrite = h.adminWrites.find((write) => write.table === "profiles");
     expect(profileWrite?.row).toMatchObject({ id: IDS.existingUser });
+  });
+
+  it("samodzielna rejestracja z NIEPOTWIERDZONYM adresem nie dostaje roli ani profilu", async () => {
+    // Ktoś zarejestrował się na cudzy adres i zna hasło konta. Zaproszenie
+    // wysłane na ten adres nie może nadać temu kontu roli: skrzynki nikt nie
+    // dowiódł, a link z maila potwierdziłby konto z hasłem rejestrującego.
+    withInvitation(invitationRow());
+    h.existingAuthUsers = [
+      { id: IDS.existingUser, email: "nowa@example.org", email_confirmed_at: null },
+    ];
+    h.existingProfileTenant = IDS.tenant;
+    const result = await send();
+    expect(result.ok).toBe(false);
+    expect(h.authCalls.some((call) => call.kind === "create")).toBe(false);
+    expect(h.adminWrites.filter((w) => w.table === "user_roles")).toEqual([]);
+    expect(h.adminWrites.filter((w) => w.table === "profiles")).toEqual([]);
   });
 
   it("błąd warstwy auth kończy się statusem `failed` i powodem w `last_error`", async () => {

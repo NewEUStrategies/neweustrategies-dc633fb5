@@ -64,6 +64,7 @@ export type InviteRefusalReason =
   | "pinned_account_missing"
   | "pinned_account_mismatch"
   | "profile_in_other_tenant"
+  | "account_email_unconfirmed"
   | "profile_missing_unproven";
 
 export type InviteTarget =
@@ -85,6 +86,13 @@ export interface InviteAccount {
    * czytelnik najemcy domyślnego. Wtedy konto należy już do tamtego najemcy.
    */
   everSignedIn: boolean;
+  /**
+   * Czy adres konta został potwierdzony (`email_confirmed_at`). Konto
+   * zarejestrowane samodzielnie na cudzy adres i niepotwierdzone ma hasło,
+   * które zna rejestrujący - link z zaproszenia potwierdziłby je właścicielowi
+   * skrzynki, a rejestrujący wszedłby tym hasłem na konto z nadaną rolą.
+   */
+  emailConfirmed: boolean;
   /**
    * Adres, dla którego konto ZAŁOŻYŁ administrator z potwierdzeniem nadanym
    * kluczem serwisowym (`app_metadata.provisioned_by_admin` +
@@ -138,6 +146,9 @@ export function appMetadataProvisionedEmail(appMetadata: unknown): string | null
  * Reguły w kolejności (zlecenie, A1):
  *   1. brak konta: przypięty identyfikator -> odmowa; inaczej `create`;
  *   2. konto nie jest tym przypiętym albo ma inny adres niż zaproszenie -> odmowa;
+ *   2a. konto z niepotwierdzonym adresem, którego nie założyło zaproszenie
+ *      (ani przypięte do tego wiersza, ani narodzone z zaproszenia tego
+ *      najemcy) -> odmowa: nikt nie dowiódł skrzynki, a hasło zna rejestrujący;
  *   3. profil w najemcy zaproszenia -> `attach`;
  *   4. profil w najemcy domyślnym, a konto narodzone z zaproszenia TEGO najemcy
  *      (`app_metadata.tenant_id`) i nigdy nieużyte (`everSignedIn`) ->
@@ -163,6 +174,9 @@ export function resolveInviteTarget(input: InviteTargetInput): InviteTarget {
   }
 
   const bornForThisTenant = account.appTenantId === invitationTenantId && !account.everSignedIn;
+  if (!account.emailConfirmed && !bornForThisTenant && account.id !== pinnedAccountId) {
+    return { kind: "refuse", reason: "account_email_unconfirmed" };
+  }
   if (input.profileTenantId === null) {
     return bornForThisTenant
       ? { kind: "attach", userId: account.id }
