@@ -2912,6 +2912,8 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
     db.setResponse("user_invitations", () => ok(null));
     rpcUsers = [{ id: IDS.existingUser, email: "NOWA@Example.ORG" }];
+    h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
+    h.existingProfileTenant = IDS.tenant;
     const result = await provision({ pageSlug: "o-nas", autoLink: false });
     expect(result).toMatchObject({ created: 0, skipped: 1, errors: [] });
     expect(h.authCalls).toHaveLength(0);
@@ -2921,6 +2923,24 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
       "user_roles",
     ]);
     expect(h.adminWrites[0].row).toMatchObject({ id: IDS.existingUser });
+  });
+
+  it("zastane konto z NIEPOTWIERDZONYM adresem nie dostaje roli z importu zespołu", async () => {
+    // Rejestracja na cudzy adres ma hasło znane rejestrującemu; import nie
+    // może nadać jej roli tylko dlatego, że adres stoi w widgetcie zespołu.
+    db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
+    db.setResponse("user_invitations", () => ok(null));
+    rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
+    h.existingAuthUsers = [
+      { id: IDS.existingUser, email: "nowa@example.org", email_confirmed_at: null },
+    ];
+    h.existingProfileTenant = IDS.tenant;
+    const result = await provision({ pageSlug: "o-nas", role: "editor", autoLink: false });
+    expect(result).toMatchObject({
+      created: 0,
+      errors: [{ email: "nowa@example.org", error: "account_in_other_tenant" }],
+    });
+    expect(h.adminWrites).toEqual([]);
   });
 
   it("ISTNIEJĄCE konto BEZ zaproszenia dostaje DOKŁADNIE JEDEN ślad - z identyfikatorem TEGO konta", async () => {
@@ -2933,6 +2953,8 @@ describe("provisionTeamMembers - konta od razu, bez poczty", () => {
     db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
+    h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
+    h.existingProfileTenant = IDS.tenant;
     const result = await provision({ pageSlug: "o-nas", role: "editor", autoLink: false });
     expect(result).toEqual({ created: 0, skipped: 1, linked: 0, errors: [] });
     expect(h.authCalls).toHaveLength(0);
@@ -3486,6 +3508,8 @@ describe("provisionTeamMembers - zapis roli i odmowa zapisu hydracji", () => {
   it("odmowa zapisu przy ISTNIEJĄCYM koncie liczy osobę jako pominiętą i zgłasza błąd", async () => {
     db.setResponse("pages", ok({ id: IDS.page, builder_data: builderDoc([teamWidget()]) }));
     rpcUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
+    h.existingAuthUsers = [{ id: IDS.existingUser, email: "nowa@example.org" }];
+    h.existingProfileTenant = IDS.tenant;
     h.upsertErrors = { user_roles: { message: NO_ARBITER } };
     const result = await provisionPage();
     expect(result).toMatchObject({
@@ -3893,6 +3917,8 @@ describe("system zaproszeń - slug profilu autora", () => {
     );
     db.setResponse("user_invitations", (chain) => (chain.has("insert") ? ok(null) : ok([])));
     rpcUsers = [{ id: IDS.existingUser, email: "zastana@example.org" }];
+    h.existingAuthUsers = [{ id: IDS.existingUser, email: "zastana@example.org" }];
+    h.existingProfileTenant = IDS.tenant;
     const result = await callServerFn<{ created: number; skipped: number; errors: unknown[] }>(
       provisionTeamMembers,
       { data: { pageSlug: "o-nas", autoLink: false }, context: context() },

@@ -1445,6 +1445,21 @@ export const provisionTeamMembers = createServerFn({ method: "POST" })
             created++;
           }
         } else {
+          // KONTO ZASTANE W NAJEMCY przechodzi tę samą decyzję co w
+          // `performSend`. `admin_list_users` dopasowuje po `profiles.email`,
+          // którego nic nie synchronizuje z adresem logowania, a rejestracja
+          // z niepotwierdzonym adresem ma hasło znane rejestrującemu - bez
+          // decyzji import nadawał rolę kontu, którego skrzynki nikt nie dowiódł.
+          const account = await getPinnedAccount(supabaseAdmin, authUserId);
+          const decision = await decideInviteTarget(supabaseAdmin, {
+            invitationTenantId: tenantId,
+            invitationEmail: d.email,
+            pinnedAccountId: null,
+            account,
+          });
+          if (decision.target.kind !== "attach" || decision.target.userId !== authUserId) {
+            throw new Error(INVITATION_TARGET_UNAVAILABLE);
+          }
           skipped++;
         }
 
