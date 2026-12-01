@@ -37468,6 +37468,12 @@ export type Database = {
           tier_key: string
         }[]
       }
+      suggest_internal_link_post_ids: {
+        Args: { _limit?: number; _tokens: string[] }
+        Returns: {
+          post_id: string
+        }[]
+      }
       sync_org_verification: { Args: { p_user_id: string }; Returns: Json }
       telemetry_retention_prune: { Args: { p_limit?: number }; Returns: Json }
       tenant_id_for_public_host: { Args: { p_host: string }; Returns: string }
