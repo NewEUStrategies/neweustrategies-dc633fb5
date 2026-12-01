@@ -1,10 +1,17 @@
 // Panel: audyt tłumaczeń treści widgetów (PL -> EN).
 //
-// Cała treść publiczna mieszka w widgetach buildera, więc audyt czyta wprost
+// Cała treść publiczna mieszka w widgetach buildera, więc audyt czyta
 // `builder_data` stron i wpisów i pokazuje, które widgety renderują się po
 // polsku na /en (brak EN, EN = PL, polski tekst w polu EN, EN pozostawione na
 // szablonowej wartości domyślnej). Każdy wiersz linkuje do konkretnego widgetu
 // w edytorze, żeby poprawka odbywała się tam, gdzie mieszka treść.
+//
+// DWA ODCZYTY NA TABELĘ. Kolumny treści nie są czytelne sesją użytkownika
+// (ACL kolumnowy, migracja 20261130230100), więc zapytanie tabelaryczne bierze
+// same metadane (filtry, kolejność, limit, liczność - jak dotąd), a dokument
+// buildera dociąga funkcja redakcji `get_entity_bodies_for_edit` po `id`
+// (`fetchEntityBodiesForEdit`). Konto bez roli redakcji dostaje 42501, czyli
+// stan błędu panelu - nie pusty audyt.
 //
 // STAN ODCZYTU jest częścią wyniku, nie ozdobą. Audyt, który „nie znalazł
 // braków", bo zapytanie padło (sieć, odmowa RLS), wygląda identycznie jak
@@ -27,6 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { WIDGETS } from "@/lib/builder/registry";
+import { fetchEntityBodiesForEdit, type EntityBodyType } from "@/lib/content/entityBodiesForEdit";
 import type { WidgetType } from "@/lib/builder/types";
 import { ensureI18n as ensureWidgetAuditI18n } from "@/lib/i18n-admin-widget-audit";
 import {
@@ -85,11 +93,14 @@ const KIND_LABEL_KEY: Record<WidgetI18nIssueKind, string> = {
  * Górne granice pobrania. Każdy wiersz niesie pełne `builder_data` (całe drzewo
  * widgetów), więc to strażnik przed ściągnięciem całej bazy do przeglądarki,
  * nie zakres audytu - przycięcie panel mówi wprost. Wartości jak w kokpicie
- * SEO (`SEO_CONTENT_LIMITS`).
+ * SEO (`SEO_CONTENT_LIMITS`); obie mieszczą się w jednej partii funkcji treści.
  */
 const WIDGET_I18N_AUDIT_LIMITS = { pages: 500, posts: 1000 } as const;
 
-const AUDIT_SELECT = "id, slug, title_pl, status, builder_data";
+/** Metadane wiersza - BEZ treści (ta idzie funkcją redakcji, patrz nagłówek). */
+const AUDIT_SELECT = "id, slug, title_pl, status";
+
+type EntityMetaRow = Omit<EntityRow, "builder_data">;
 
 interface WidgetI18nAuditResult {
   entities: AuditedEntity[];
@@ -123,7 +134,7 @@ async function readPages(tenantId: string): Promise<TableRead> {
   // Błąd RZUCAMY: react-query przechodzi w stan błędu, zamiast pokazać pustą
   // listę jako „brak braków tłumaczeń".
   if (error) throw error;
-  return { rows: data ?? [], total: typeof count === "number" ? count : null };
+  return withBuilderData("page", data ?? [], count);
 }
 
 async function readPosts(tenantId: string): Promise<TableRead> {
@@ -136,7 +147,35 @@ async function readPosts(tenantId: string): Promise<TableRead> {
     .order("updated_at", { ascending: false })
     .limit(WIDGET_I18N_AUDIT_LIMITS.posts);
   if (error) throw error;
-  return { rows: data ?? [], total: typeof count === "number" ? count : null };
+  return withBuilderData("post", data ?? [], count);
+}
+
+/**
+ * Dokleja `builder_data` z funkcji redakcji do wierszy metadanych.
+ *
+ * Wiersz, którego treści funkcja nie oddała, to BŁĄD odczytu, nie pusty
+ * dokument: funkcja zwraca wyłącznie wiersze najemcy z profilu wywołującego,
+ * więc brak znaczy, że skan nie widzi tego, co pokazuje lista - audyt takiego
+ * wiersza jako „bez braków" byłby fałszywie zielony.
+ */
+async function withBuilderData(
+  kind: EntityBodyType,
+  rows: EntityMetaRow[],
+  count: number | null,
+): Promise<TableRead> {
+  const bodies = await fetchEntityBodiesForEdit(
+    supabase,
+    kind,
+    rows.map((row) => row.id),
+  );
+  return {
+    rows: rows.map((row) => {
+      const body = bodies.get(row.id);
+      if (!body) throw new Error(`widget i18n audit: no ${kind} body for ${row.id}`);
+      return { ...row, builder_data: body.builder_data };
+    }),
+    total: typeof count === "number" ? count : null,
+  };
 }
 
 /** Kompletność przeskanowanej listy - ta sama reguła co `seoContentCoverage`. */

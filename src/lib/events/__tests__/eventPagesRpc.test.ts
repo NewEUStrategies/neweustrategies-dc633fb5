@@ -458,50 +458,56 @@ describe("zalozenie podstrony", () => {
 });
 
 describe("dokument podstrony dla podgladu", () => {
-  it("czyta JEDNA kolumne JEDNEGO wiersza `pages`", async () => {
-    tables().setResponse("pages", {
-      data: {
-        builder_data: {
-          version: 1,
-          sections: [{ id: "s1", kind: "section", children: [], props: {} }],
-        },
-      },
-      error: null,
-    });
+  const BODIES = "get_entity_bodies_for_edit";
+
+  /** Wiersz funkcji tresci redakcji dla strony PAGE_ID. */
+  function bodyRow(builderData: unknown) {
+    return {
+      entity_id: PAGE_ID,
+      content_pl: null,
+      content_en: null,
+      builder_data: builderData,
+      blocks_data: null,
+    };
+  }
+
+  // `pages.builder_data` nie jest czytelne sesja (ACL kolumnowy, migracja
+  // 20261130230100) - tresc idzie funkcja redakcji, a tabela nie jest dotykana.
+  it("czyta tresc JEDNEJ strony funkcja redakcji, nie tabela `pages`", async () => {
+    rpc().setData(BODIES, [
+      bodyRow({ version: 1, sections: [{ id: "s1", kind: "section", children: [], props: {} }] }),
+    ]);
 
     const doc = await api.fetchEventPageDocument(PAGE_ID);
     expect(doc?.sections).toHaveLength(1);
 
-    const chain = tables().lastChain("pages");
-    expect(chain?.argsOf("select")).toEqual(["builder_data"]);
-    expect(chain?.argsOf("eq")).toEqual(["id", PAGE_ID]);
+    expect(rpc().names()).toEqual([BODIES]);
+    const call = rpc().lastCall(BODIES);
+    expect(call?.arg("_entity_type")).toBe("page");
+    expect(call?.arg("_entity_ids")).toEqual([PAGE_ID]);
+    expect(tables().chains).toHaveLength(0);
   });
 
   // PUSTA STRONA ODDAJE `null`, nie pusty dokument: podglad ma wtedy powiedziec
   // „ta strona nie ma jeszcze tresci", a nie narysowac pusta kanwe bez slowa.
   it("brak kolumny i dokument bez sekcji oddaja `null`", async () => {
-    tables().setResponse("pages", { data: { builder_data: null }, error: null });
+    rpc().setData(BODIES, [bodyRow(null)]);
     await expect(api.fetchEventPageDocument(PAGE_ID)).resolves.toBeNull();
 
-    tables().setResponse("pages", {
-      data: { builder_data: { version: 1, sections: [] } },
-      error: null,
-    });
+    rpc().setData(BODIES, [bodyRow({ version: 1, sections: [] })]);
     await expect(api.fetchEventPageDocument(PAGE_ID)).resolves.toBeNull();
   });
 
   it("brak wiersza oddaje `null`", async () => {
-    tables().setResponse("pages", { data: null, error: null });
+    rpc().setData(BODIES, []);
+    await expect(api.fetchEventPageDocument(PAGE_ID)).resolves.toBeNull();
+
+    rpc().setData(BODIES, null);
     await expect(api.fetchEventPageDocument(PAGE_ID)).resolves.toBeNull();
   });
 
   it("odmowa bazy leci wyjatkiem, a nie pustym dokumentem", async () => {
-    tables().setResponse("pages", {
-      data: null,
-      error: Object.assign(new Error("permission denied for table pages"), {
-        name: "PostgrestError",
-      }),
-    });
-    await expect(api.fetchEventPageDocument(PAGE_ID)).rejects.toThrow("permission denied");
+    rpc().setError(BODIES, "content: forbidden", "42501");
+    await expect(api.fetchEventPageDocument(PAGE_ID)).rejects.toThrow("content: forbidden");
   });
 });

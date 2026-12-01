@@ -15,26 +15,30 @@
 //      i obcięcie listy do `limit`;
 //    * pomijanie sugestii DO SAMEGO SIEBIE na wszystkich trzech ścieżkach
 //      (kategorie, tagi, FTS - trzy osobne `continue` w kodzie);
-//    * TOKENIZACJĘ wzorca FTS: znaczniki HTML zdejmowane, tokeny krótsze niż
-//      4 znaki pomijane, duplikaty scalane, najwyżej 12 tokenów, diakrytyki
-//      zdejmowane jak `unaccent` w wektorze (z `ł` → `l`), cyfry zachowane,
-//      treść ucinana do 4000 znaków - oraz brak zapytania FTS, gdy nie ma
-//      z czego zbudować wzorca;
-//    * KONTRAKT KOLUMNY FTS ZE SCHEMATEM: `textSearch` celuje w `FTS_COLUMN`,
-//      a ta nazwa jest kolumną tsvector `posts` w wygenerowanych typach
-//      i w migracji; wzorzec to surowe `to_tsquery` z OR (` | `), nie
-//      `websearch` (tam `|` to interpunkcja i powstaje AND wszystkich słów);
+//    * TOKENIZACJĘ argumentu `_tokens` RPC FTS: znaczniki HTML zdejmowane,
+//      tokeny krótsze niż 4 znaki pomijane, duplikaty scalane, najwyżej 12
+//      tokenów, diakrytyki zdejmowane jak `unaccent` w wektorze (z `ł` → `l`),
+//      cyfry zachowane, treść ucinana do 4000 znaków - oraz brak wywołania
+//      RPC, gdy nie ma z czego zbudować tokenów;
+//    * KONTRAKT RPC FTS: dopasowanie pełnotekstowe idzie WYŁĄCZNIE przez
+//      `supabase.rpc("suggest_internal_link_post_ids", { _tokens, _limit: 40 })`
+//      (literał nazwy - bramka CI `generate:ts-sql-contract`), tokeny jako
+//      tablica, bez tenanta w ładunku; tabela `posts` nie dostaje `textSearch`
+//      ani nazwy `search_vector` (sesja nie ma SELECT na tej kolumnie - 42501);
+//      sygnatura zgodna z wygenerowanymi typami i z migracją;
 //    * LIMIT KANDYDATÓW w finalnym `.in("id", ids)` - do selecta idzie
 //      najwyżej `MAX_FINAL_CANDIDATES` najlepiej punktowanych (bez tego
 //      popularna kategoria dawała 414 na bramie);
 //    * ZAKRES zapytań: `tenant_id` i `status = "published"` zapisane
-//      w łańcuchu PostgREST. To jedyna warstwa, która chroni redakcję przed
-//      zasugerowaniem cudzej albo nieopublikowanej treści, więc asercja stoi
-//      na FILTRZE w łańcuchu, nie na danych zwróconych przez atrapę;
+//      w łańcuchu PostgREST finalnego selecta. To jedyna warstwa po stronie
+//      handlera, która chroni redakcję przed zasugerowaniem cudzej albo
+//      nieopublikowanej treści, więc asercja stoi na FILTRZE w łańcuchu, nie
+//      na danych zwróconych przez atrapę (RPC FTS bierze zakres z sesji);
 //    * JAWNOŚĆ AWARII: błąd KAŻDEGO z pięciu zapytań (profil, kategorie, tagi,
-//      FTS, finalny select) kończy się wyjątkiem `LinkSuggestionsQueryError`
+//      RPC FTS, finalny select) kończy się wyjątkiem `LinkSuggestionsQueryError`
 //      z etapem w treści i wpisem w log serwera bez danych osobowych - a nie
-//      pustą listą, której nie da się odróżnić od braku dopasowań;
+//      pustą listą, której nie da się odróżnić od braku dopasowań (także 42501
+//      z RPC dla wołającego spoza redakcji);
 //    * RÓWNOLEGŁOŚĆ trzech źródeł kandydatów (kategorie, tagi, FTS) - jedna
 //      runda do bazy zamiast trzech kolejnych.
 //
@@ -46,7 +50,9 @@
 //      e2e - test „/admin/seo is auth-gated (redirects to /auth or /login)"
 //      z `e2e/seo.spec.ts`. Zieleń tego pliku wolno czytać tylko jako
 //      „logika handlera jest poprawna", nigdy jako „obcy się nie dostanie".
-//    * RLS ANI RPC - to pgTAP, ma własne pliki.
+//    * RLS ANI CIAŁA RPC (bramka `is_staff`, najemca z `current_tenant_id()`,
+//      `status = 'published'`, OR tokenów) - to pgTAP, ma własne pliki. Tu
+//      stoi wyłącznie kontrakt wywołania: nazwa, argumenty, mapowanie wyniku.
 //    * TRAS FEEDÓW BAJTAMI. Pozostałe testy `e2e/seo.spec.ts` (sitemapindex,
 //      shardy, rss.xml, robots.txt, llms.txt, kontrakt `<head>`) mierzą
 //      publiczne wyjścia SSR; ta server fn jest narzędziem redakcyjnym
@@ -55,11 +61,12 @@
 //      klucze i18n, kopiowanie linku) tu nie występuje - plik zatrzymuje się
 //      na kształcie danych oddawanych panelowi.
 //
-// UWAGA O IMPORCIE ATRAPY KLIENTA: `supabaseFromStub` bierzemy z kanonicznego
-// `@/test/supabase`, a nie ze starszej kopii `src/test/supabaseChain.ts` -
-// tamta lista ogniw nie zna `textSearch`, więc ścieżka FTS wywaliłaby się na
-// `builder.textSearch is not a function`, a poprawianie wspólnego harnessu
-// jest poza zakresem tego zadania.
+// UWAGA O IMPORCIE ATRAP KLIENTA: `supabaseFromStub` i `supabaseRpcStub`
+// bierzemy z kanonicznego `@/test/supabase`, a nie ze starszej kopii
+// `src/test/supabaseChain.ts`. Atrapa tabeli `posts` odpowiada 42501 na KAŻDY
+// łańcuch z ogniwem `textSearch` - tak jak baza po odebraniu SELECT na
+// `search_vector` - więc powrót do filtra PostgREST czerwieni testy, zamiast
+// przechodzić na atrapie, która przyjmie każdą kolumnę.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -77,12 +84,14 @@ import {
   fail,
   ok,
   supabaseFromStub,
+  supabaseRpcStub,
   type RecordedChain,
+  type RecordedRpc,
   type SupabaseFromStub,
   type SupabaseResult,
+  type SupabaseRpcStub,
 } from "@/test/supabase";
 import {
-  FTS_COLUMN,
   LINK_SUGGESTIONS_QUERY_FAILED,
   LinkSuggestionsQueryError,
   MAX_FINAL_CANDIDATES,
@@ -112,8 +121,14 @@ const catRow = (postId: string, categoryId: string = CAT_A) => ({
 /** Wiersz `post_tags` - powiązanie wpisu z tagiem. */
 const tagRow = (postId: string, tagId: string = TAG_A) => ({ post_id: postId, tag_id: tagId });
 
-/** Wiersz z zapytania FTS - handler czyta z niego tylko `id`. */
-const ftsRow = (id: string) => ({ id });
+/**
+ * Nazwa RPC FTS - literał, jak w kodzie produkcyjnym (bramka CI kontraktu
+ * TS <-> SQL czyta nazwę wprost z wywołania `supabase.rpc(...)`).
+ */
+const FTS_RPC = "suggest_internal_link_post_ids";
+
+/** Wiersz z RPC FTS (`RETURNS TABLE (post_id uuid)`) - handler czyta `post_id`. */
+const ftsRow = (postId: string) => ({ post_id: postId });
 
 /** Wiersz finalnego selecta - kształt, z którego powstaje sugestia. */
 const postRow = (id: string, tenantId: string = TENANT) => ({
@@ -137,6 +152,7 @@ const uuidList = (count: number): string[] =>
 // Harness. Atrapa zapisuje łańcuch PostgREST, więc oprócz danych możemy
 // asertować FILTRY - w tym module to nie ozdoba, a jedyny dowód izolacji.
 let supa: SupabaseFromStub;
+let rpc: SupabaseRpcStub;
 let plan: {
   profiles: SupabaseResult;
   categories: SupabaseResult;
@@ -147,6 +163,7 @@ let plan: {
 
 beforeEach(() => {
   supa = supabaseFromStub();
+  rpc = supabaseRpcStub();
   plan = {
     profiles: ok({ tenant_id: TENANT }),
     categories: ok([]),
@@ -157,35 +174,39 @@ beforeEach(() => {
   supa.setResponse("profiles", () => plan.profiles);
   supa.setResponse("post_categories", () => plan.categories);
   supa.setResponse("post_tags", () => plan.tags);
-  // Do tabeli `posts` idą DWA różne zapytania: FTS (ma ogniwo `textSearch`)
-  // i finalny select po identyfikatorach. Rozróżniamy je po ogniwie, a nie po
-  // kolejności wywołań - kolejność zmieniłaby się przy każdej gałęzi wejścia.
-  supa.setResponse("posts", (chain) => (chain.has("textSearch") ? plan.fts : plan.final));
+  // Do tabeli `posts` idzie już tylko finalny select po identyfikatorach.
+  // Łańcuch z `textSearch` dostaje to, co dałaby baza: sesja nie ma SELECT na
+  // `posts.search_vector` (`20261130230100_content_body_column_acl.sql`), a filtr
+  // PostgREST też tego grantu wymaga.
+  supa.setResponse("posts", (chain) =>
+    chain.has("textSearch")
+      ? fail("permission denied for column search_vector of relation posts", "42501")
+      : plan.final,
+  );
+  // FTS liczy RPC redakcji - jedyne źródło trafień „content".
+  rpc.setResponse(FTS_RPC, () => plan.fts);
   resetServerFnContext();
-  setServerFnContext({ supabase: { from: supa.from }, userId: USER_ID });
+  setServerFnContext({ supabase: { from: supa.from, rpc: rpc.rpc }, userId: USER_ID });
 });
 
-/** Łańcuch zapytania FTS (jedyny z ogniwem `textSearch`). */
-const ftsChain = (): RecordedChain | undefined =>
-  supa.chainsFor("posts").find((chain) => chain.has("textSearch"));
+/** Wywołanie RPC FTS (najwyżej jedno na żądanie). */
+const ftsCall = (): RecordedRpc | undefined => rpc.lastCall(FTS_RPC);
 
 /** Łańcuch finalnego selecta po identyfikatorach kandydatów. */
-const finalChain = (): RecordedChain | undefined =>
-  supa.chainsFor("posts").find((chain) => !chain.has("textSearch"));
+const finalChain = (): RecordedChain | undefined => supa.lastChain("posts");
 
 /**
- * Wzorzec przekazany do `textSearch`. STRAŻNIK, nie rzutowanie: argumenty
- * zapisane przez atrapę są `unknown`, więc typ zawężamy warunkiem w runtime.
+ * Argument `_tokens` RPC FTS. STRAŻNIK, nie rzutowanie: argumenty zapisane
+ * przez atrapę są `unknown`, więc typ zawężamy warunkiem w runtime - i coś
+ * innego niż tablica napisów to błąd testu, nie cicha pusta lista.
  */
-function ftsPattern(): string | undefined {
-  const value = ftsChain()?.argsOf("textSearch")?.[1];
-  return typeof value === "string" ? value : undefined;
-}
-
-/** Tokeny wzorca FTS - wzorzec jest sklejany separatorem ` | `. */
 function ftsTokens(): string[] {
-  const pattern = ftsPattern();
-  return pattern === undefined ? [] : pattern.split(" | ");
+  const value = ftsCall()?.arg("_tokens");
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every((t): t is string => typeof t === "string")) {
+    throw new Error("test: `_tokens` RPC FTS nie jest tablicą napisów");
+  }
+  return value;
 }
 
 /** Czy łańcuch zawiera ogniwo o dokładnie takich argumentach skalarnych. */
@@ -230,6 +251,7 @@ describe("walidator wejścia", () => {
     await expect(suggestInternalLinks({ data: { postId: "nie-uuid" } })).rejects.toThrow();
     // Odrzucenie następuje PRZED zapytaniem - baza nie widzi ładunku.
     expect(supa.chains).toHaveLength(0);
+    expect(rpc.calls).toHaveLength(0);
   });
 
   it("odrzuca `limit` poza zakresem 1..20", async () => {
@@ -271,6 +293,7 @@ describe("walidator wejścia", () => {
       suggestInternalLinks({ data: { contentPl: "a".repeat(20001) } }),
     ).rejects.toThrow();
     expect(supa.chains).toHaveLength(0);
+    expect(rpc.calls).toHaveLength(0);
   });
 
   it("przyjmuje jawne `null` w polach tekstowych - edytor wysyła puste pola jako null", async () => {
@@ -304,6 +327,9 @@ describe("brak tenanta - odmowa PRZED zapytaniem o cudze wpisy", () => {
       // kandydatów spoza tenanta i dopiero potem ich odsiewało.
       expect(supa.chains).toHaveLength(1);
       expect(supa.chains[0]?.table).toBe("profiles");
+      // Tytuł daje tokeny, a mimo to RPC FTS nie leci - odmowa zapada przed
+      // wszystkimi trzema źródłami, nie tylko przed tabelami.
+      expect(rpc.calls).toHaveLength(0);
     });
   }
 
@@ -331,8 +357,9 @@ describe("brak sugestii", () => {
       "profiles",
       "post_categories",
       "post_tags",
-      "posts",
     ]);
+    // FTS poszedł przez RPC, nie przez tabelę `posts`.
+    expect(rpc.names()).toEqual([FTS_RPC]);
   });
 
   it("puste tablice kategorii i tagów nie generują zapytań", async () => {
@@ -340,8 +367,9 @@ describe("brak sugestii", () => {
 
     expect(supa.chainsFor("post_categories")).toHaveLength(0);
     expect(supa.chainsFor("post_tags")).toHaveLength(0);
-    // „abc" nie daje tokenu (poniżej 4 znaków), więc FTS też nie leci.
+    // „abc" nie daje tokenu (poniżej 4 znaków), więc RPC FTS też nie leci.
     expect(supa.chains.map((chain) => chain.table)).toEqual(["profiles"]);
+    expect(rpc.calls).toHaveLength(0);
   });
 });
 
@@ -508,7 +536,7 @@ describe("punktacja, powody, sortowanie i obcięcie", () => {
 });
 
 // ---------------------------------------------------------------------------
-describe("tokenizacja wzorca FTS", () => {
+describe("tokenizacja argumentu `_tokens` RPC FTS", () => {
   it("zdejmuje znaczniki HTML razem z ich atrybutami", async () => {
     await suggestInternalLinks({
       data: { contentPl: '<p class="lead">Komisja</p><b>Europejska</b>' },
@@ -576,8 +604,8 @@ describe("tokenizacja wzorca FTS", () => {
     });
 
     expect(ftsTokens()).toEqual(["aaaa"]);
-    expect(ftsPattern()).not.toContain("pierwszyznacznik");
-    expect(ftsPattern()).not.toContain("drugiznacznik");
+    expect(ftsTokens().join(" ")).not.toContain("pierwszyznacznik");
+    expect(ftsTokens().join(" ")).not.toContain("drugiznacznik");
   });
 
   const bezTokenow: Array<[string, Record<string, string | null>]> = [
@@ -591,52 +619,83 @@ describe("tokenizacja wzorca FTS", () => {
   ];
 
   for (const [opis, data] of bezTokenow) {
-    it(`${opis}: nie ma z czego zbudować wzorca, więc zapytanie FTS nie leci`, async () => {
+    it(`${opis}: nie ma z czego zbudować tokenów, więc RPC FTS nie leci`, async () => {
       await suggestInternalLinks({ data });
 
-      expect(ftsChain()).toBeUndefined();
+      expect(ftsCall()).toBeUndefined();
+      expect(rpc.calls).toHaveLength(0);
       expect(supa.chainsFor("posts")).toHaveLength(0);
     });
   }
 });
 
 // ---------------------------------------------------------------------------
-describe("zakres zapytań - tenant i status w łańcuchu PostgREST", () => {
-  it("zapytanie FTS filtruje po tenancie i statusie, łączy tokeny ` | ` i tnie do 40 wierszy", async () => {
+describe("zakres zapytań - RPC FTS z sesji, tenant i status w łańcuchu PostgREST", () => {
+  it("FTS to RPC `suggest_internal_link_post_ids` z tokenami i `_limit: 40` - BEZ tenanta i statusu w ładunku", async () => {
     plan.fts = ok([ftsRow(POST_A)]);
     plan.final = ok([postRow(POST_A)]);
 
     await suggestInternalLinks({ data: { titlePl: "Komisja Europejska" } });
 
-    const chain = ftsChain();
-    expect(hasFilter(chain, "eq", "tenant_id", TENANT)).toBe(true);
-    expect(hasFilter(chain, "eq", "status", "published")).toBe(true);
-    expect(hasFilter(chain, "limit", 40)).toBe(true);
-    expect(chain?.argsOf("textSearch")?.[0]).toBe(FTS_COLUMN);
-    expect(ftsPattern()).toBe("komisja | europejska");
+    // Literał nazwy: bramka CI kontraktu TS <-> SQL sprawdza EXECUTE dla
+    // nazwy odczytanej wprost z wywołania.
+    expect(rpc.names()).toEqual(["suggest_internal_link_post_ids"]);
+    // Argumenty w CAŁOŚCI - dokładnie wyekstrahowane tokeny i limit 40, nic
+    // więcej. Najemcę i `published` funkcja bierze z sesji
+    // (`current_tenant_id()` = `profiles.tenant_id` wołającego), więc ładunek
+    // nie ma czym poszerzyć zakresu.
+    expect(ftsCall()?.args).toEqual({ _tokens: ["komisja", "europejska"], _limit: 40 });
+    expect(ftsCall()?.keys()).toEqual(["_tokens", "_limit"]);
+    expect(JSON.stringify(ftsCall()?.args)).not.toContain(TENANT);
   });
 
-  it("FTS celuje w `search_vector` - kolumny `posts.fts` NIE MA (42703 przy każdym wywołaniu)", async () => {
-    await suggestInternalLinks({ data: { titlePl: "Komisja Europejska" } });
+  it("tabela `posts` NIE dostaje `textSearch` ani `search_vector` - sesja nie ma SELECT na tej kolumnie (42501)", async () => {
+    plan.categories = ok([catRow(POST_A)]);
+    plan.fts = ok([ftsRow(POST_B)]);
+    plan.final = ok([postRow(POST_A), postRow(POST_B)]);
 
-    expect(FTS_COLUMN).toBe("search_vector");
-    expect(ftsChain()?.argsOf("textSearch")?.[0]).toBe("search_vector");
-    expect(ftsChain()?.argsOf("textSearch")?.[0]).not.toBe("fts");
+    const result = await suggestInternalLinks({
+      data: { titlePl: "Komisja Europejska", categoryIds: [CAT_A] },
+    });
+
+    // Do `posts` idzie wyłącznie finalny select po identyfikatorach.
+    expect(supa.chainsFor("posts")).toHaveLength(1);
+    expect(inIds(finalChain())).toEqual([POST_A, POST_B]);
+    // Żaden łańcuch żadnej tabeli nie filtruje pełnotekstowo i nie wymienia
+    // kolumny wektora - ani w filtrze, ani w `select`.
+    expect(supa.chains.some((chain) => chain.has("textSearch"))).toBe(false);
+    expect(JSON.stringify(supa.chains.map((chain) => chain.calls))).not.toContain("search_vector");
+    // Trafienie FTS przyszło z RPC i dało punkty `content`.
+    expect(result.map((row) => [row.id, row.reasons])).toEqual([
+      [POST_A, ["category"]],
+      [POST_B, ["content"]],
+    ]);
   });
 
-  it("wzorzec to surowe `to_tsquery` z OR - BEZ `type: websearch`, który z ` | ` robi AND", async () => {
-    // postgrest-js: brak `type` → operator `fts(simple)` = `to_tsquery`, gdzie
-    // `|` to OR i wystarczy JEDEN wspólny token. `type: "websearch"` →
-    // `wfts`, a `websearch_to_tsquery` traktuje `|` jak interpunkcję: wpis
-    // musiałby zawierać WSZYSTKIE 12 tokenów z tytułu i treści.
+  it("kod handlera nie zawiera filtra `textSearch` ani nazwy `search_vector` - także w gałęziach, których test nie uruchomił", () => {
+    // Asercja na łańcuchach widzi tylko ścieżki wykonane w teście. Ta czyta
+    // źródło bez komentarzy (nagłówek modułu tłumaczy, czemu wektora nie
+    // czytamy, więc nazwy w komentarzach są w porządku).
+    const src = readFileSync(
+      join(process.cwd(), "src/lib/seo/linkSuggestions.functions.ts"),
+      "utf8",
+    );
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+    expect(code).not.toMatch(/\.textSearch\s*\(/);
+    expect(code).not.toContain("search_vector");
+    // Wywołanie RPC z nazwą jako LITERAŁEM (nie stałą) - tego wymaga bramka CI.
+    expect(code).toMatch(/\.rpc\(\s*"suggest_internal_link_post_ids"\s*,/);
+  });
+
+  it("tokeny idą jako TABLICA, nie sklejony wzorzec tsquery - każdy to wyłącznie litery/cyfry", async () => {
+    // OR tokenów (`plainto_tsquery` per token, sklejone `||`) robi funkcja
+    // SQL. Klient nie skleja operatorów, więc nie ma czego wstrzyknąć
+    // w składnię tsquery, a wpis wystarczy, że zawiera JEDEN token.
     await suggestInternalLinks({ data: { titlePl: "Komisja Europejska reforma" } });
 
-    const options = ftsChain()?.argsOf("textSearch")?.[2];
-    expect(options).toEqual({ config: "simple" });
-    expect(options).not.toHaveProperty("type");
-    expect(ftsPattern()).toBe("komisja | europejska | reforma");
-    // Każdy token to wyłącznie litery/cyfry - żaden nie wnosi składni tsquery
-    // (`&`, `!`, `:`, `(`), więc operator między nimi jest jedynym operatorem.
+    expect(Array.isArray(ftsCall()?.arg("_tokens"))).toBe(true);
+    expect(ftsTokens()).toEqual(["komisja", "europejska", "reforma"]);
     for (const token of ftsTokens()) expect(token).toMatch(/^[\p{L}\p{N}]+$/u);
   });
 
@@ -685,50 +744,65 @@ describe("zakres zapytań - tenant i status w łańcuchu PostgREST", () => {
 });
 
 // ---------------------------------------------------------------------------
-describe("kontrakt kolumny FTS ze schematem bazy", () => {
-  // Atrapa rozpoznaje zapytanie FTS po ogniwie `textSearch` i przyjmie KAŻDĄ
-  // nazwę kolumny - tak przez długi czas przechodziło `posts.fts`, którego
-  // w schemacie nie ma. `satisfies keyof PostsRow` w kodzie łapie to w tsc;
-  // ten blok łapie to w samym vitest, czytając typy i migrację.
+describe("kontrakt RPC FTS ze schematem bazy", () => {
+  // Atrapa RPC przyjmie KAŻDĄ nazwę i każdy kształt argumentów - literówka
+  // w nazwie albo argumencie przeszłaby tu na zielono, a w bazie dała 42883
+  // przy każdym wywołaniu. Typy klienta łapią to w tsc, bramka CI kontraktu
+  // TS <-> SQL - na żywym schemacie; ten blok łapie to w samym vitest,
+  // czytając wygenerowane typy i migracje.
   const ROOT = process.cwd();
   const typesSrc = readFileSync(join(ROOT, "src/integrations/supabase/types.ts"), "utf8");
   const migrationSrc = readFileSync(
     join(ROOT, "supabase/migrations/20260628210000_fulltext_search.sql"),
     "utf8",
   );
+  const rpcMigrationSrc = readFileSync(
+    join(ROOT, "supabase/migrations/20261130230500_internal_link_candidates.sql"),
+    "utf8",
+  );
 
-  /** Ciało `posts: { Row: { ... } }` z wygenerowanych typów. */
-  function postsRowBlock(): string {
-    const start = typesSrc.indexOf("      posts: {\n        Row: {");
+  it("wygenerowane typy znają RPC: `_tokens: string[]`, opcjonalny `_limit`, wiersze `{ post_id }`", () => {
+    const start = typesSrc.indexOf(`      ${FTS_RPC}: {\n`);
     expect(start).toBeGreaterThanOrEqual(0);
-    const end = typesSrc.indexOf("\n        }", start);
-    return typesSrc.slice(start, end);
-  }
+    const block = typesSrc.slice(start, typesSrc.indexOf("\n      }\n", start));
 
-  it("`FTS_COLUMN` jest kolumną wiersza `posts` w wygenerowanych typach (tsvector → `unknown`)", () => {
-    const row = postsRowBlock();
-
-    expect(row).toMatch(new RegExp(`\\n\\s+${FTS_COLUMN}: unknown\\n`));
-    // Kolumny `fts` w `posts` nie ma - to ona dawała 42703 na produkcji.
-    expect(row).not.toMatch(/\n\s+fts\??: /);
+    expect(block).toContain("Args: { _limit?: number; _tokens: string[] }");
+    expect(block).toMatch(/Returns: \{\s+post_id: string\s+\}\[\]/);
   });
 
-  it("migracja dodaje `posts.search_vector tsvector` z indeksem GIN", () => {
-    expect(migrationSrc).toContain(
-      `ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS ${FTS_COLUMN} tsvector;`,
+  it("migracja RPC: te same argumenty, `RETURNS TABLE (post_id uuid)`, dopasowanie po `search_vector` w konfiguracji `simple`", () => {
+    expect(rpcMigrationSrc).toMatch(
+      new RegExp(
+        `FUNCTION public\\.${FTS_RPC}\\(\\s*_tokens text\\[\\],\\s*_limit integer DEFAULT 40\\s*\\)`,
+      ),
     );
-    expect(migrationSrc).toMatch(new RegExp(`ON public\\.posts USING gin \\(${FTS_COLUMN}\\)`));
+    expect(rpcMigrationSrc).toMatch(/RETURNS TABLE \(post_id uuid\)/);
+    expect(rpcMigrationSrc).toContain("plainto_tsquery('simple'");
+    expect(rpcMigrationSrc).toMatch(/search_vector @@/);
+    // Wołającym jest sesja użytkownika (`authenticated`), nie klient admina.
+    expect(rpcMigrationSrc).toMatch(
+      new RegExp(
+        `GRANT EXECUTE ON FUNCTION public\\.${FTS_RPC}\\(text\\[\\], integer\\)\\s+TO authenticated`,
+      ),
+    );
   });
 
-  it("wektor powstaje z `to_tsvector('simple', unaccent(...))` - stąd `config: simple` i tokeny bez diakrytyków", () => {
+  it("migracja dodaje `posts.search_vector tsvector` z indeksem GIN - RPC filtruje po indeksie", () => {
+    expect(migrationSrc).toContain(
+      "ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS search_vector tsvector;",
+    );
+    expect(migrationSrc).toMatch(/ON public\.posts USING gin \(search_vector\)/);
+  });
+
+  it("wektor powstaje z `to_tsvector('simple', unaccent(...))` - stąd `simple` w RPC i tokeny bez diakrytyków", () => {
     const fn = migrationSrc.slice(
       migrationSrc.indexOf("FUNCTION public.nes_posts_search_vector("),
       migrationSrc.indexOf("FUNCTION public.nes_pages_search_vector("),
     );
 
     expect(fn).toContain("to_tsvector('simple', unaccent(");
-    // Żadna inna konfiguracja (np. `polish`, `english`) - inaczej `config:
-    // "simple"` w zapytaniu i ręczne zdejmowanie diakrytyków by się rozjechały.
+    // Żadna inna konfiguracja (np. `polish`, `english`) - inaczej `'simple'`
+    // w RPC i ręczne zdejmowanie diakrytyków by się rozjechały.
     expect(fn).not.toMatch(/to_tsvector\('(?!simple')/);
   });
 });
@@ -812,7 +886,7 @@ describe("równoległe źródła kandydatów", () => {
     });
 
     await vi.waitFor(() => expect(supa.chainsFor("post_tags")).toHaveLength(1));
-    expect(ftsChain()).toBeDefined();
+    expect(rpc.callsFor(FTS_RPC)).toHaveLength(1);
     // Finalny select czeka na WSZYSTKIE trzy źródła - potrzebuje pełnej punktacji.
     expect(finalChain()).toBeUndefined();
 
@@ -827,10 +901,15 @@ describe("równoległe źródła kandydatów", () => {
   });
 
   it("profil idzie PRZED źródłami kandydatów - bez tenanta żadne z nich nie startuje", async () => {
-    // Równoległość nie obejmuje profilu: tenant jest filtrem zapytania FTS,
-    // a jego brak ma kończyć pracę zerem dalszych zapytań.
+    // Równoległość nie obejmuje profilu: brak tenanta ma kończyć pracę zerem
+    // dalszych zapytań - także bez RPC FTS.
     plan.categories = ok([catRow(POST_A)]);
     plan.final = ok([postRow(POST_A)]);
+    let tabeleWChwiliRpc: string[] = [];
+    rpc.setResponse(FTS_RPC, () => {
+      tabeleWChwiliRpc = supa.chains.map((chain) => chain.table);
+      return plan.fts;
+    });
 
     await suggestInternalLinks({ data: { titlePl: "Komisja Europejska", categoryIds: [CAT_A] } });
 
@@ -839,8 +918,10 @@ describe("równoległe źródła kandydatów", () => {
       "profiles",
       "post_categories",
       "posts",
-      "posts",
     ]);
+    // RPC wystartował PO odczycie profilu, razem z kategoriami.
+    expect(tabeleWChwiliRpc).toEqual(["profiles", "post_categories"]);
+    expect(rpc.names()).toEqual([FTS_RPC]);
   });
 });
 
@@ -913,6 +994,28 @@ describe("awaria zapytania jest jawna - wyjątek i log, nie pusta lista", () => 
       expect(finalChain()).toBeUndefined();
     });
   }
+
+  it("42501 z RPC (wołający spoza redakcji) to wyjątek etapu `fts`, nie pusta lista ani częściowy wynik", async () => {
+    // `suggest_internal_link_post_ids` wpuszcza tylko `is_staff`; reszta
+    // dostaje `content: forbidden` (42501). Jedynym wołającym jest edytor
+    // wpisów za `isStaff`, więc to awaria konfiguracji ról - ma być widoczna.
+    plan.categories = ok([catRow(POST_A)]);
+    plan.final = ok([postRow(POST_A)]);
+    plan.fts = fail("content: forbidden", "42501");
+
+    const error = await bladWywolania({ titlePl: "Komisja Europejska", categoryIds: [CAT_A] });
+
+    expect(error).toBeInstanceOf(LinkSuggestionsQueryError);
+    expect((error as LinkSuggestionsQueryError).stage).toBe("fts");
+    expect((error as Error).message).toBe(`${LINK_SUGGESTIONS_QUERY_FAILED}: fts`);
+    expect((error as Error).message).not.toContain("forbidden");
+    expect(finalChain()).toBeUndefined();
+    expect(consoleError).toHaveBeenCalledWith("[linkSuggestions] query failed", {
+      stage: "fts",
+      code: "42501",
+      message: "content: forbidden",
+    });
+  });
 
   it("dwa źródła padają naraz: etap w wyjątku jest deterministyczny (pierwszy w kolejności)", async () => {
     plan.tags = fail("post_tags down");

@@ -1,8 +1,18 @@
 // Server function: sugestie linków wewnętrznych dla edytora SEO.
 // Zwraca do N kandydatów z tenanta bieżącego użytkownika, dopasowanych po
-// wspólnych kategoriach/tagach oraz FTS po `posts.search_vector` (tytuł, slug,
-// lead, treść). Wynik służy do szybkiego wstawiania linków między analizami
+// wspólnych kategoriach/tagach oraz FTS treści (tytuł, slug, lead, treść).
+// Wynik służy do szybkiego wstawiania linków między analizami
 // (SEO/related-content).
+//
+// FTS LICZY RPC REDAKCJI, NIE ŁAŃCUCH POSTGREST. Dopasowanie pełnotekstowe
+// robi funkcja SECURITY DEFINER `suggest_internal_link_post_ids`
+// (`20261130230500_internal_link_candidates.sql`, tylko `is_staff`), która
+// oddaje same identyfikatory. Sesja użytkownika NIE MA SELECT na
+// `posts.search_vector` (`20261130230100_content_body_column_acl.sql`): wektor
+// koduje tekst treści z pozycjami słów - także wpisów na hasło i płatnych -
+// a filtr PostgREST (`.textSearch(...)`) też wymaga grantu na kolumnę, więc
+// kończyłby się 42501, a z grantem byłby wyrocznią „czy to słowo jest
+// w treści" dla każdego zalogowanego konta.
 //
 // BŁĄD ZAPYTANIA NIE JEST PUSTĄ LISTĄ. Każda odpowiedź Supabase jest
 // sprawdzana na `error`; awaria (padnięty FTS, cofnięty grant, timeout)
@@ -14,18 +24,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database } from "@/integrations/supabase/types";
-
-type PostsRow = Database["public"]["Tables"]["posts"]["Row"];
-
-/**
- * Kolumna tsvector tabeli `posts`, w którą celuje FTS. Jedyna taka kolumna
- * w schemacie (`20260628210000_fulltext_search.sql`; trigger
- * `posts_search_vector_tg`). `satisfies keyof PostsRow` wiąże nazwę z
- * wygenerowanymi typami - literówka albo zmiana nazwy kolumny wywala tsc,
- * zamiast dawać 42703 „column does not exist" przy każdym wywołaniu.
- */
-export const FTS_COLUMN = "search_vector" satisfies keyof PostsRow;
 
 /**
  * Górna granica kandydatów w finalnym `.in("id", ids)`. Powiązania z
@@ -181,8 +179,8 @@ export const suggestInternalLinks = createServerFn({ method: "POST" })
     // Trzy źródła kandydatów są od siebie niezależne (żadne nie czyta wyniku
     // innego), więc idą RÓWNOLEGLE - jedna runda do bazy zamiast trzech
     // kolejnych. Builder PostgREST jest leniwy (wysyła żądanie dopiero przy
-    // `then`), więc kolejność wywołań `from()` i postać łańcuchów się nie
-    // zmieniają. Gałąź bez wejścia daje `null` i nie generuje zapytania.
+    // `then`), więc kolejność wywołań `from()`/`rpc()` i postać łańcuchów się
+    // nie zmieniają. Gałąź bez wejścia daje `null` i nie generuje zapytania.
     const [categoryRes, tagRes, ftsRes] = await Promise.all([
       categoryIds?.length
         ? supabase
@@ -193,19 +191,22 @@ export const suggestInternalLinks = createServerFn({ method: "POST" })
       tagIds?.length
         ? supabase.from("post_tags").select("post_id, tag_id").in("tag_id", tagIds)
         : null,
+      // FTS przez RPC redakcji (patrz nagłówek modułu) - bez odczytu
+      // `search_vector` sesją użytkownika. ZAKRES bierze funkcja, nie ładunek:
+      // najemca to `current_tenant_id()`, czyli TEN SAM `profiles.tenant_id`
+      // wołającego, który handler przeczytał wyżej (więc odmowa „profil bez
+      // tenanta" zapada wcześniej i RPC wtedy nie leci), a `status =
+      // 'published'` filtruje sama. Tokeny łączy OR (`plainto_tsquery` per
+      // token) - wystarczy JEDEN wspólny token, jak dotąd `to_tsquery('a | b')`.
+      // Wołający spoza redakcji (is_staff: admin/editor/author) dostaje 42501,
+      // czyli wyjątek etapu `fts`, nie pustą listę - świadomie: jedynym
+      // wołającym jest edytor wpisów (`InternalLinkSuggestions` w
+      // `PostDetailsPanel`, trasa `/admin/posts/$slug` za `isStaff`).
       searchTokens.length
-        ? supabase
-            .from("posts")
-            .select("id")
-            .eq("tenant_id", tenantId)
-            .eq("status", "published")
-            // Surowe `to_tsquery` (bez `type`): ` | ` to tu OR, więc wystarczy
-            // JEDEN wspólny token. `websearch` traktuje `|` jak interpunkcję
-            // i daje AND wszystkich tokenów - wpis musiałby zawierać każde
-            // z 12 słów. Tokeny mają wyłącznie \p{L}\p{N}, więc nie wnoszą
-            // składni tsquery.
-            .textSearch(FTS_COLUMN, searchTokens.join(" | "), { config: "simple" })
-            .limit(40)
+        ? supabase.rpc("suggest_internal_link_post_ids", {
+            _tokens: searchTokens,
+            _limit: 40,
+          })
         : null,
     ]);
     // Błędy sprawdzane w stałej kolejności, żeby etap w wyjątku był
@@ -225,8 +226,8 @@ export const suggestInternalLinks = createServerFn({ method: "POST" })
       bump(r.post_id, 3, "tag");
     }
     for (const r of ftsRes?.data ?? []) {
-      if (r.id === postId) continue;
-      bump(r.id, 2, "content");
+      if (r.post_id === postId) continue;
+      bump(r.post_id, 2, "content");
     }
 
     if (scores.size === 0) return [];

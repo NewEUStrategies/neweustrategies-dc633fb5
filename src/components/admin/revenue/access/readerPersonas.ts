@@ -45,13 +45,18 @@ export interface ReaderScenario {
 /** Scenariusz zastępczy, gdy żadna treść nie ma bramki - treść płatna bez progu. */
 export const SAMPLE_SCENARIO: ReaderScenario = { id: "paid:0", mode: "paid", minTierRank: 0 };
 
-/** Scenariusze z inwentarza: każda para (tryb, próg) z bramką, bez duplikatów. */
+/**
+ * Scenariusze z inwentarza: każda para (tryb, próg) z bramką, bez duplikatów.
+ * Hasło ma zawsze próg 0 - otwiera je wyłącznie hasło, więc ranga zostawiona
+ * w regule po poprzednim trybie dawałaby fałszywe „hasło · ranga N".
+ */
 export function readerScenarios(inventory: AccessInventoryDto): ReaderScenario[] {
   const seen = new Map<string, ReaderScenario>();
   for (const row of inventory.rows) {
     if (row.mode === "public" || row.count === 0) continue;
-    const id = `${row.mode}:${row.minTierRank}`;
-    if (!seen.has(id)) seen.set(id, { id, mode: row.mode, minTierRank: row.minTierRank });
+    const minTierRank = row.mode === "password" ? 0 : row.minTierRank;
+    const id = `${row.mode}:${minTierRank}`;
+    if (!seen.has(id)) seen.set(id, { id, mode: row.mode, minTierRank });
   }
   const order: Record<ReaderScenario["mode"], number> = { paid: 0, members: 1, password: 2 };
   return [...seen.values()].sort(

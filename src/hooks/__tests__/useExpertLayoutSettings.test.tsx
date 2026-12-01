@@ -23,6 +23,15 @@
 //   5. ZAPIS EKSPERTA: preset do kolumny, reszta do jsonb wyłącznie jako
 //      faktyczne odstępstwa; po sukcesie hub i rezolucja ścieżki muszą się
 //      przeładować, po błędzie - nic nie jest unieważniane.
+//   6. UPDATE PRZED INSERT-em, NIGDY upsert: od 20261130230300 polityka INSERT
+//      właściciela wymaga roli redakcyjnej, a PostgreSQL sprawdza ją także dla
+//      `INSERT ... ON CONFLICT DO UPDATE` na istniejącym wierszu. Ekspert
+//      z rolą 'user' i wierszem z provisioningu zapisuje więc zwykłym UPDATE;
+//      INSERT leci tylko, gdy UPDATE nie zmienił żadnego wiersza, a błąd
+//      którejkolwiek fazy rzuca (bez cichego sukcesu, bez INSERT-u po błędzie).
+//   7. ISTNIENIE WIERSZA WŁAŚCICIELA (bramka edytora na /author/$slug) pyta tym
+//      samym predykatem co UPDATE (user_id + tenant_id); błąd odczytu RZUCA -
+//      bramka traktuje go jak brak uprawnienia, nie jak "wiersz jest".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -48,6 +57,7 @@ vi.mock("@/integrations/supabase/client", async () => {
 import {
   expertLayoutOverridesToJson,
   expertLayoutSettingsQueryOptions,
+  ownAuthorProfileExistsQueryOptions,
   useExpertLayoutSettings,
   useSaveExpertLayoutOverrides,
   useSaveExpertLayoutSettings,
@@ -59,7 +69,14 @@ import {
   type ExpertLayoutSettings,
 } from "@/lib/expertLayouts";
 import { clearEdgeTtlCache } from "@/lib/ssrCache";
-import { fail, ok, pgError, type SupabaseFromStub } from "@/test/supabaseChain";
+import {
+  fail,
+  ok,
+  pgError,
+  type RecordedChain,
+  type SupabaseFromStub,
+  type SupabaseResult,
+} from "@/test/supabaseChain";
 
 const TABLE = "expert_layout_settings";
 const SESSION_TENANT = "11111111-1111-4111-8111-111111111111";
@@ -67,6 +84,10 @@ const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
 const EXPERT_ID = "33333333-3333-4333-8333-333333333333";
 
 const from = () => stubs.from as SupabaseFromStub;
+
+/** Argumenty WSZYSTKICH ogniw danego typu (`argsOf` oddaje tylko pierwsze). */
+const allArgsOf = (chain: RecordedChain | undefined, method: string) =>
+  (chain?.calls ?? []).filter((c) => c.method === method).map((c) => c.args);
 
 function harness() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -427,9 +448,24 @@ describe("expertLayoutOverridesToJson - kształt jsonb `layout_overrides`", () =
   });
 });
 
+const PROFILES = "author_profiles";
+
+/**
+ * Odpowiedź tabeli `author_profiles` per faza zapisu: UPDATE (z RETURNING
+ * `user_id`) i ewentualny INSERT. Upsert nie ma odpowiedzi - jego wywołanie
+ * jest błędem testu.
+ */
+function profileWrites(update: SupabaseResult, insert: SupabaseResult = ok(null)) {
+  from().setResponse(PROFILES, (chain) => {
+    if (chain.has("update")) return update;
+    if (chain.has("insert")) return insert;
+    return fail(`test: nieoczekiwany zapis author_profiles (${chain.calls[0]?.method})`);
+  });
+}
+
 describe("useSaveExpertLayoutOverrides - zapis inline-edytora na /author/$slug", () => {
-  it("upsertuje po `user_id`: preset do kolumny, odstępstwa do jsonb, tenant profilu", async () => {
-    from().setResponse("author_profiles", ok(null));
+  it("ISTNIEJĄCY wiersz: UPDATE po `user_id` + `tenant_id` z RETURNING - bez INSERT-u i bez upsertu", async () => {
+    profileWrites(ok([{ user_id: EXPERT_ID }]));
     const { wrapper } = harness();
     const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
 
@@ -439,19 +475,105 @@ describe("useSaveExpertLayoutOverrides - zapis inline-edytora na /author/$slug",
       overrides: { preset: "minimal", center_hero: true, visibility: { cv: false } },
     });
 
-    expect(from().lastChain("author_profiles")?.argsOf("upsert")).toEqual([
+    const chains = from().chainsFor(PROFILES);
+    expect(chains).toHaveLength(1);
+    const [update] = chains;
+    expect(update.argsOf("update")).toEqual([
+      {
+        layout_preset: "minimal",
+        layout_overrides: { center_hero: true, visibility: { cv: false } },
+      },
+    ]);
+    expect(allArgsOf(update, "eq")).toEqual([
+      ["user_id", EXPERT_ID],
+      ["tenant_id", OTHER_TENANT],
+    ]);
+    expect(update.argsOf("select")).toEqual(["user_id"]);
+    expect(update.has("upsert")).toBe(false);
+    expect(update.has("insert")).toBe(false);
+  });
+
+  it("BRAK wiersza (UPDATE zmienił zero wierszy): INSERT z `user_id` i tenantem profilu", async () => {
+    profileWrites(ok([]));
+    const { wrapper } = harness();
+    const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
+
+    await result.current.mutateAsync({
+      userId: EXPERT_ID,
+      tenantId: OTHER_TENANT,
+      overrides: { preset: "minimal", center_hero: true, visibility: { cv: false } },
+    });
+
+    const chains = from().chainsFor(PROFILES);
+    expect(chains.map((c) => c.calls[0]?.method)).toEqual(["update", "insert"]);
+    expect(chains[1].argsOf("insert")).toEqual([
       {
         user_id: EXPERT_ID,
         tenant_id: OTHER_TENANT,
         layout_preset: "minimal",
         layout_overrides: { center_hero: true, visibility: { cv: false } },
       },
-      { onConflict: "user_id" },
     ]);
+    expect(chains.some((c) => c.has("upsert"))).toBe(false);
   });
 
-  it("`overrides: null` czyści WSZYSTKO: kolumna presetu null, jsonb pusty", async () => {
-    from().setResponse("author_profiles", ok(null));
+  it("UPDATE bez danych w odpowiedzi (`null`) też jest brakiem wiersza - nie cichym sukcesem", async () => {
+    profileWrites(ok(null));
+    const { wrapper } = harness();
+    const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
+
+    await result.current.mutateAsync({
+      userId: EXPERT_ID,
+      tenantId: OTHER_TENANT,
+      overrides: { center_details: true },
+    });
+
+    expect(from().lastChain(PROFILES)?.has("insert")).toBe(true);
+  });
+
+  it("BŁĄD UPDATE-u rzuca do edytora i NIE próbuje INSERT-u; cache nie jest unieważniany", async () => {
+    profileWrites(fail("permission denied for table author_profiles", "42501"));
+    const { wrapper, queryClient } = harness();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
+
+    await expect(
+      result.current.mutateAsync({
+        userId: EXPERT_ID,
+        tenantId: OTHER_TENANT,
+        overrides: { center_hero: false },
+      }),
+    ).rejects.toThrow(/permission denied/);
+    const chains = from().chainsFor(PROFILES);
+    expect(chains).toHaveLength(1);
+    expect(chains[0].has("update")).toBe(true);
+    expect(chains.some((c) => c.has("insert"))).toBe(false);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("BŁĄD INSERT-u (RLS: właściciel bez roli redakcyjnej i bez wiersza) rzuca, strona zostaje przy zapisanym stanie", async () => {
+    profileWrites(ok([]), fail("new row violates row-level security policy", "42501"));
+    const { wrapper, queryClient } = harness();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
+
+    await expect(
+      result.current.mutateAsync({
+        userId: EXPERT_ID,
+        tenantId: OTHER_TENANT,
+        overrides: { center_hero: false },
+      }),
+    ).rejects.toThrow(/row-level security/);
+    expect(
+      from()
+        .chainsFor(PROFILES)
+        .map((c) => c.calls[0]?.method),
+    ).toEqual(["update", "insert"]);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("`overrides: null` czyści WSZYSTKO: kolumna presetu null, jsonb pusty (UPDATE i INSERT)", async () => {
+    profileWrites(ok([]));
     const { wrapper } = harness();
     const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
 
@@ -461,7 +583,9 @@ describe("useSaveExpertLayoutOverrides - zapis inline-edytora na /author/$slug",
       overrides: null,
     });
 
-    expect(from().lastChain("author_profiles")?.argsOf("upsert")?.[0]).toEqual({
+    const [update, insert] = from().chainsFor(PROFILES);
+    expect(update.argsOf("update")?.[0]).toEqual({ layout_preset: null, layout_overrides: {} });
+    expect(insert.argsOf("insert")?.[0]).toEqual({
       user_id: EXPERT_ID,
       tenant_id: OTHER_TENANT,
       layout_preset: null,
@@ -470,7 +594,7 @@ describe("useSaveExpertLayoutOverrides - zapis inline-edytora na /author/$slug",
   });
 
   it("nadpisania bez presetu zapisują kolumnę presetu jako null (dziedziczenie presetu tenanta)", async () => {
-    from().setResponse("author_profiles", ok(null));
+    profileWrites(ok([{ user_id: EXPERT_ID }]));
     const { wrapper } = harness();
     const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
 
@@ -480,14 +604,14 @@ describe("useSaveExpertLayoutOverrides - zapis inline-edytora na /author/$slug",
       overrides: { accent_color: "#000000" },
     });
 
-    expect(from().lastChain("author_profiles")?.argsOf("upsert")?.[0]).toMatchObject({
+    expect(from().lastChain(PROFILES)?.argsOf("update")?.[0]).toEqual({
       layout_preset: null,
       layout_overrides: { accent_color: "#000000" },
     });
   });
 
   it("sukces przeładowuje hub eksperta i rezolucję ścieżki - ustawień tenanta nie rusza", async () => {
-    from().setResponse("author_profiles", ok(null));
+    profileWrites(ok([{ user_id: EXPERT_ID }]));
     const { wrapper, queryClient } = harness();
     queryClient.setQueryData(["public", "expert", "jan-kowalski"], { hub: true });
     queryClient.setQueryData(["public", "resolved", "/author/jan-kowalski"], { page: true });
@@ -514,20 +638,40 @@ describe("useSaveExpertLayoutOverrides - zapis inline-edytora na /author/$slug",
       false,
     );
   });
+});
 
-  it("błąd RLS rzuca do edytora (toast błędu), a strona zostaje przy zapisanym stanie", async () => {
-    from().setResponse("author_profiles", fail("new row violates row-level security policy"));
-    const { wrapper, queryClient } = harness();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useSaveExpertLayoutOverrides(), { wrapper });
+describe("ownAuthorProfileExistsQueryOptions - bramka edytora na /author/$slug", () => {
+  const runExists = () =>
+    ownAuthorProfileExistsQueryOptions(EXPERT_ID, SESSION_TENANT).queryFn!({} as never);
 
-    await expect(
-      result.current.mutateAsync({
-        userId: EXPERT_ID,
-        tenantId: OTHER_TENANT,
-        overrides: { center_hero: false },
-      }),
-    ).rejects.toThrow(/row-level security/);
-    expect(invalidate).not.toHaveBeenCalled();
+  it("pyta o `user_id` tym samym predykatem co UPDATE zapisu (user_id + tenant_id), maybeSingle", async () => {
+    from().setResponse(PROFILES, ok({ user_id: EXPERT_ID }));
+
+    await expect(runExists()).resolves.toBe(true);
+
+    expect(ownAuthorProfileExistsQueryOptions(EXPERT_ID, SESSION_TENANT).queryKey).toEqual([
+      "own-author-profile-exists",
+      EXPERT_ID,
+      SESSION_TENANT,
+    ]);
+    const chain = from().lastChain(PROFILES);
+    expect(chain?.argsOf("select")).toEqual(["user_id"]);
+    expect(allArgsOf(chain, "eq")).toEqual([
+      ["user_id", EXPERT_ID],
+      ["tenant_id", SESSION_TENANT],
+    ]);
+    expect(chain?.has("maybeSingle")).toBe(true);
+  });
+
+  it("brak wiersza to `false`", async () => {
+    from().setResponse(PROFILES, ok(null));
+
+    await expect(runExists()).resolves.toBe(false);
+  });
+
+  it("błąd odczytu RZUCA - nigdy nie udaje, że wiersz jest", async () => {
+    from().setResponse(PROFILES, fail("JWT expired"));
+
+    await expect(runExists()).rejects.toThrow(/JWT expired/);
   });
 });

@@ -385,6 +385,7 @@
 
 ## Skan bezpieczeństwa - zmiany bazy (2026-11-30)
 
-- [ ] Wdrożyć `docs/pending-db-changes/20261130230000_security_scan_hardening.sql` (treść na hasło, profil autora, grupa w linku zaproszenia) - czeka na PR z lustrem migracji i polecenie wdrożenia; z czatu nie da się utworzyć lustra.
+- [x] Przenieść `docs/pending-db-changes/20261130230000_security_scan_hardening.sql` do recenzowanego PR: sześć migracji `20261130230000`-`20261130230500` z lustrami `0429`-`0434` i testami pgTAP (PR #553); zakres poszerzony o bezpośredni odczyt kolumn treści przez PostgREST i fragmenty treści w wynikach wyszukiwarki (obie drogi omijały hasło i paywall), a podpowiedzi linków wewnętrznych liczą FTS w RPC redakcji.
+- [ ] Wdrożyć wpisy `0429`-`0434` jednym wyzwalaczem (runbook §4.2) po scaleniu PR i zielonych `Required release checks`; zaraz potem opublikować front (narzędzia redakcji czytają treść nowym RPC).
 - [x] Formularz kontaktowy nie uzupełnia już karty istniejącego kontaktu w CRM (tylko historia); nowy kontakt nie jest dopasowywany po imieniu i nazwisku.
 - [ ] Zapis do newslettera uzupełnia kartę istniejącego kontaktu tak samo jak dawniej formularz - czeka na decyzję właściciela, czy objąć go tą samą regułą.

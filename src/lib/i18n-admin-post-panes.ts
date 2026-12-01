@@ -91,6 +91,8 @@ const pl = {
       enterPasswordPlaceholder: "Wpisz hasło",
       passwordHashedHelper:
         "Hasło jest hashowane po stronie serwera (bcrypt) - nigdy nie trafia w postaci jawnej do bazy ani do przeglądarki.",
+      passwordOnlyHelper:
+        "Plany, zakupy i poziomy członkostwa nie otwierają treści na hasło - tylko hasło.",
       hintPl: "Podpowiedź PL (opcjonalna)",
       hintEn: "Podpowiedź EN (opcjonalna)",
       plansLabel: "Plany subskrypcji odblokowujące tę treść",
@@ -606,6 +608,8 @@ const en = {
       enterPasswordPlaceholder: "Enter a password",
       passwordHashedHelper:
         "The password is hashed server-side (bcrypt) - it never reaches the database or the browser in plain text.",
+      passwordOnlyHelper:
+        "Plans, purchases and membership tiers do not unlock password-protected content - only the password does.",
       hintPl: "Hint PL (optional)",
       hintEn: "Hint EN (optional)",
       plansLabel: "Subscription plans that unlock this content",

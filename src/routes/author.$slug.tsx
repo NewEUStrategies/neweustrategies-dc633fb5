@@ -54,7 +54,10 @@ import { activeLang } from "@/lib/seo/head";
 import { buildContentHead, SITE_CANONICAL_ORIGIN, splitUrl } from "@/lib/seo/meta";
 import { breadcrumbListJsonLd, safeJsonLd } from "@/lib/seo/jsonld";
 import { withOgVersion, ogVersionFromIso } from "@/lib/seo/ogImage";
-import { expertLayoutSettingsQueryOptions } from "@/hooks/useExpertLayoutSettings";
+import {
+  expertLayoutSettingsQueryOptions,
+  ownAuthorProfileExistsQueryOptions,
+} from "@/hooks/useExpertLayoutSettings";
 import {
   ExpertLayoutHero,
   ExpertSectionsList,
@@ -522,8 +525,27 @@ function ExpertHubPage() {
   const personalized = usePersonalizedSettings();
   const badgesQ = useUserBadges(data?.expert.id);
   const podcastsQ = useQuery(podcastsByProfileQueryOptions(data?.expert.id ?? ""));
-  const { user, isAdmin, tenantId: viewerTenantId } = useAuth();
+  const { user, isAdmin, isStaff, tenantId: viewerTenantId } = useAuth();
   const recordView = useRecordProfileView();
+  // Bramka inline-edytora layoutu (`canEditLayout` niżej) - liczona przed
+  // early-returnem, bo właściciel BEZ roli redakcyjnej potrzebuje odczytu.
+  // Od 20261130230300 polityka INSERT na author_profiles wymaga roli
+  // author/editor/admin/super_admin; bez niej zapis przejdzie wyłącznie jako
+  // UPDATE istniejącego wiersza (np. ekspert zaproszony z rolą 'user'). Hub
+  // tego nie powie (author_profiles_public zna tylko wiersze publiczne), więc
+  // pytamy o wiersz - tylko w tym jednym przypadku.
+  const layoutExpertId = data?.expert.id ?? "";
+  const layoutTenantId = data?.expert.tenant_id ?? "";
+  const isLayoutOwner = Boolean(user && layoutExpertId && user.id === layoutExpertId);
+  const isLayoutTenantAdmin = Boolean(
+    user && layoutTenantId && isAdmin && viewerTenantId === layoutTenantId,
+  );
+  const needsOwnRowCheck =
+    isLayoutOwner && !isStaff && !isLayoutTenantAdmin && Boolean(layoutTenantId);
+  const { data: ownAuthorRowExists } = useQuery({
+    ...ownAuthorProfileExistsQueryOptions(layoutExpertId, layoutTenantId),
+    enabled: needsOwnRowCheck,
+  });
   // Draft z inline-edytora layoutu: obecność obiektu = podgląd na żywo
   // (strona renderuje draft zamiast zapisanych nadpisań eksperta).
   const [layoutDraft, setLayoutDraft] = useState<ExpertLayoutDraft | null>(null);
@@ -561,12 +583,15 @@ function ExpertHubPage() {
   }
   if (!data) return <PublicNotFound />;
   const { expert } = data;
-  // Inline-edytor widzą tylko właściciel strony i admin tego samego tenanta -
-  // dokładnie ci, których wpuszcza RLS na author_profiles (zapis nadpisań).
+  // Inline-edytor widzą tylko ci, których zapis wpuszcza RLS na author_profiles:
+  // admin tego samego tenanta albo właściciel strony z rolą redakcyjną (może
+  // też założyć wiersz) lub z już istniejącym wierszem (zapis = UPDATE).
+  // Właściciel bez roli i bez wiersza dostałby edytor, którego zapis może
+  // tylko paść - nie widzi go. Błąd/trwający odczyt wiersza = brak edytora.
   const canEditLayout = Boolean(
     user &&
     expert.tenant_id &&
-    (user.id === expert.id || (isAdmin && viewerTenantId === expert.tenant_id)),
+    (isLayoutTenantAdmin || (isLayoutOwner && (isStaff || ownAuthorRowExists === true))),
   );
   const extraBadges = (badgesQ.data ?? []).filter(
     (badge) => !(badge === "verified" && expert.verified_at),

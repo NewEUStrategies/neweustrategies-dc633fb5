@@ -33,7 +33,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
+import { fetchEntityBodiesForEdit } from "@/lib/content/entityBodiesForEdit";
 import {
   invitationIntro,
   invitationScope,
@@ -162,6 +163,42 @@ async function assertAdmin(
   return { tenantId: profile.tenant_id };
 }
 
+/**
+ * Strona zespołu (id + `builder_data`) po slugu, w najemcy wywołującego.
+ *
+ * DWA ODCZYTY. `pages.builder_data` nie jest czytelne sesją użytkownika
+ * (ACL kolumnowy, migracja 20261130230100), więc tabela daje samo `id`
+ * (slug + najemca + nie w koszu - jak dotąd), a dokument funkcja redakcji
+ * `get_entity_bodies_for_edit` - tym samym `context.supabase`, bez klucza
+ * serwisowego. Funkcja zawęża do `current_tenant_id()`, czyli najemcy z profilu
+ * wywołującego - tego samego, który zwraca `assertAdmin` - i wymaga
+ * `is_staff()` (admin/editor/author). Samo `super_admin` bez roli `admin`
+ * w najemcy dostaje 42501: tej strony i tak nie zapisałby (polityka UPDATE
+ * `pages` wymaga tych samych ról), więc odmowa przed pracą jest poprawna.
+ *
+ * Strona widoczna metadanymi, a bez treści w funkcji (zniknęła między
+ * odczytami) to „Page not found", nie pusty zespół.
+ */
+async function readTeamPage(
+  supabase: SupabaseClient<Database>,
+  tenantId: string,
+  pageSlug: string,
+): Promise<{ id: string; builder_data: Json | null }> {
+  const { data: page, error } = await supabase
+    .from("pages")
+    .select("id")
+    .eq("slug", pageSlug)
+    .eq("tenant_id", tenantId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!page) throw new Error("Page not found");
+  const bodies = await fetchEntityBodiesForEdit(supabase, "page", [page.id]);
+  const body = bodies.get(page.id);
+  if (!body) throw new Error("Page not found");
+  return { id: page.id, builder_data: body.builder_data };
+}
+
 // ---------- widget parsing -------------------------------------------------
 
 interface TeamMemberDraft {
@@ -241,15 +278,7 @@ export const previewTeamImport = createServerFn({ method: "POST" })
   .validator((input) => z.object({ pageSlug: z.string().min(1) }).parse(input))
   .handler(async ({ data, context }): Promise<{ candidates: TeamImportCandidate[] }> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
-    const { data: page, error } = await context.supabase
-      .from("pages")
-      .select("builder_data")
-      .eq("slug", data.pageSlug)
-      .eq("tenant_id", tenantId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!page) throw new Error("Page not found");
+    const page = await readTeamPage(context.supabase, tenantId, data.pageSlug);
     const drafts = extractTeamMembers(page.builder_data);
     if (drafts.length === 0) return { candidates: [] };
 
@@ -1204,15 +1233,7 @@ export const linkTeamWidgets = createServerFn({ method: "POST" })
   .validator((input) => z.object({ pageSlug: z.string().min(1) }).parse(input))
   .handler(async ({ data, context }): Promise<LinkResult> => {
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
-    const { data: page, error } = await context.supabase
-      .from("pages")
-      .select("id, builder_data")
-      .eq("slug", data.pageSlug)
-      .eq("tenant_id", tenantId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!page) throw new Error("Page not found");
+    const page = await readTeamPage(context.supabase, tenantId, data.pageSlug);
 
     const drafts = extractTeamMembers(page.builder_data);
     const emails = drafts.map((d) => d.email);
@@ -1330,15 +1351,7 @@ export const provisionTeamMembers = createServerFn({ method: "POST" })
     const { tenantId } = await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: page, error: pageErr } = await context.supabase
-      .from("pages")
-      .select("id, builder_data")
-      .eq("slug", data.pageSlug)
-      .eq("tenant_id", tenantId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (pageErr) throw new Error(pageErr.message);
-    if (!page) throw new Error("Page not found");
+    const page = await readTeamPage(context.supabase, tenantId, data.pageSlug);
 
     const drafts = extractTeamMembers(page.builder_data);
     if (drafts.length === 0) return { created: 0, skipped: 0, linked: 0, errors: [] };

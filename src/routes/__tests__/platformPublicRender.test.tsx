@@ -715,6 +715,99 @@ describe("access decisions in the rendered public route", () => {
       expect(!!screen.queryByTestId("content")).toBe(reason === "ok");
     },
   );
+
+  // Odsłuch (karta mobilna + `listen` sidebaru, czyli TTS i wgrana narracja)
+  // nie może ani wydać treści zza bramki, ani wisieć jako zepsuty przycisk:
+  // `/api/public/post-tts` oddaje 404 dla wpisu na hasło (zawsze) i dla
+  // nieuprawnionego czytelnika, a `audio_url_*` to treść wpisu w formie audio.
+  describe("odsłuch artykułu a bramka treści", () => {
+    const NARRATION = {
+      pl: "https://media.example.com/narracja-pl.mp3",
+      en: "https://media.example.com/narration-en.mp3",
+    };
+    const unlockedBody = (html: string): BodyParts => ({
+      content_pl: html,
+      content_en: null,
+      builder_data: null,
+      blocks_data: null,
+    });
+    const withNarration = <T extends ReturnType<typeof article>>(data: T): T => {
+      data.item.audio_url_pl = NARRATION.pl;
+      data.item.audio_url_en = NARRATION.en;
+      return data;
+    };
+
+    it.each(["pl", "en"])("wpis PUBLICZNY słucha jak dotąd (%s)", (lang) => {
+      h.lang = lang;
+      const data = withNarration(article());
+      mount(data);
+      const audioUrl = lang === "en" ? NARRATION.en : NARRATION.pl;
+      expect(prop("SidebarListenCard")).toMatchObject({
+        postId: data.item.id,
+        audioUrl,
+        variant: "full-width",
+      });
+      expect(prop("PostSidebarRenderer").listen).toMatchObject({
+        postId: data.item.id,
+        audioUrl,
+        playable: true,
+      });
+    });
+
+    it.each(["paid", "members", "password"] as const)(
+      "zablokowany wpis %s: bez karty odsłuchu i bez narracji w sidebarze",
+      (mode) => {
+        mount(withNarration(protectedArticle(mode)));
+        expect(prop("Paywall")).toMatchObject({ rule: { mode } });
+        expect(screen.queryByTestId("SidebarListenCard")).toBeNull();
+        // Wizytówka autora zostaje (ten sam obiekt), karta odsłuchu i narracja nie.
+        expect(prop("PostSidebarRenderer").listen).toMatchObject({
+          postId: expect.any(String),
+          playable: false,
+          audioUrl: null,
+        });
+      },
+    );
+
+    it("wpis na HASŁO po odblokowaniu hasłem nadal bez odsłuchu (TTS nie dostaje dowodu)", () => {
+      h.password.body = unlockedBody("<p>Odblokowane hasłem</p>");
+      mount(withNarration(protectedArticle("password")));
+      expect(screen.getByTestId("content").textContent).toBe("Odblokowane hasłem");
+      expect(h.props.get("Paywall")).toBeUndefined();
+      expect(screen.queryByTestId("SidebarListenCard")).toBeNull();
+      expect(prop("PostSidebarRenderer").listen).toMatchObject({ playable: false, audioUrl: null });
+    });
+
+    it("zalogowany czytelnik wpisu na HASŁO: bez licznika, bez odsłuchu", () => {
+      h.session = {};
+      h.meterSettings = { ...DEFAULT_METERING_SETTINGS, anon_monthly_limit: 2 };
+      const data = protectedArticle("password");
+      mount(data);
+      expect(h.meter).toHaveBeenCalledWith("post", data.item.id, false);
+      expect(prop("Paywall")).toMatchObject({ rule: { mode: "password" }, meterApplies: false });
+      expect(screen.queryByTestId("SidebarListenCard")).toBeNull();
+      expect(prop("PostSidebarRenderer").listen).toMatchObject({ playable: false, audioUrl: null });
+    });
+
+    it.each(["paid", "members"] as const)(
+      "UPRAWNIONY czytelnik wpisu %s po odblokowaniu treści słucha (TTS i narracja)",
+      (mode) => {
+        h.unlocked = unlockedBody("<p>Treść dla uprawnionych</p>");
+        const data = withNarration(protectedArticle(mode));
+        mount(data);
+        expect(screen.getByTestId("content").textContent).toBe("Treść dla uprawnionych");
+        expect(prop("SidebarListenCard")).toMatchObject({
+          postId: data.item.id,
+          audioUrl: NARRATION.pl,
+        });
+        expect(prop("PostSidebarRenderer").listen).toMatchObject({
+          postId: data.item.id,
+          audioUrl: NARRATION.pl,
+          playable: true,
+        });
+      },
+    );
+  });
 });
 
 // ===========================================================================

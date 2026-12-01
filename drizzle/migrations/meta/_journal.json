@@ -3004,6 +3004,48 @@
       "when": 1795680411492,
       "tag": "0428_pr551_deployment_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 429,
+      "version": "7",
+      "when": 1795680471492,
+      "tag": "0429_content_password_only_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 430,
+      "version": "7",
+      "when": 1795680531492,
+      "tag": "0430_content_body_column_acl",
+      "breakpoints": true
+    },
+    {
+      "idx": 431,
+      "version": "7",
+      "when": 1795680591492,
+      "tag": "0431_search_headlines_public_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1795680651492,
+      "tag": "0432_author_profile_insert_role_gate",
+      "breakpoints": true
+    },
+    {
+      "idx": 433,
+      "version": "7",
+      "when": 1795680711492,
+      "tag": "0433_club_invite_link_group_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 434,
+      "version": "7",
+      "when": 1795680771492,
+      "tag": "0434_internal_link_candidates",
+      "breakpoints": true
     }
   ]
 }

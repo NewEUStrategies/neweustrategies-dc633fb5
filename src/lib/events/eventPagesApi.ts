@@ -27,6 +27,7 @@ import type { UiLang } from "@/lib/i18n/format";
 import type { BuilderDocument } from "@/lib/builder/types";
 import { parseBuilderDoc } from "@/lib/builder/parse";
 import { toJson } from "@/lib/content-model/json";
+import { fetchEntityBodiesForEdit } from "@/lib/content/entityBodiesForEdit";
 import { eventPageTemplateDocument } from "@/lib/events/eventPageTemplates";
 
 type Fns = Database["public"]["Functions"];
@@ -312,18 +313,18 @@ export async function createEventPage(input: EventPageCreateInput): Promise<stri
 /**
  * Dokument buildera podstrony - zrodlo podgladu tresci w studiu.
  *
- * CZYTAMY `pages` WPROST, bo to jedna kolumna jednego wiersza, do ktorego
- * redaktor ma dostep tymi samymi regulami, co w `/admin/pages`. Wlasny RPC
- * dublowalby te reguly bez zadnego zysku.
+ * FUNKCJA REDAKCJI, NIE ZAPYTANIE TABELARYCZNE. `pages.builder_data` nie jest
+ * czytelne sesja uzytkownika (ACL kolumnowy, migracja 20261130230100) - tresc
+ * strony, takze szkicu i strony na haslo, czyta sie wylacznie
+ * `get_entity_bodies_for_edit` (`fetchEntityBodiesForEdit`): tylko redakcja,
+ * tylko najemca z profilu wywolujacego. Konto bez roli redakcji dostaje 42501,
+ * ktore leci wyjatkiem - podglad nie udaje wtedy pustej strony.
  */
 export async function fetchEventPageDocument(pageId: string): Promise<BuilderDocument | null> {
-  const { data, error } = await supabase
-    .from("pages")
-    .select("builder_data")
-    .eq("id", pageId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  const raw = data?.builder_data ?? null;
+  const bodies = await fetchEntityBodiesForEdit(supabase, "page", [pageId]);
+  // Brak wiersza (nie ma strony o tym id w najemcy z profilu) oddaje `null`
+  // - jak dotad.
+  const raw = bodies.get(pageId)?.builder_data ?? null;
   // PUSTA STRONA ODDAJE `null`, nie pusty dokument: podglad ma wtedy powiedziec
   // „ta strona nie ma jeszcze tresci", a nie narysowac pusta kanwe bez slowa.
   if (raw === null) return null;

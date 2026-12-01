@@ -14,6 +14,12 @@
 //   3. LIMIT I JEGO WIDOCZNOŚĆ. Każdy wiersz to pełne `builder_data`, więc
 //      odczyt ma górną granicę - a gdy baza ma więcej wierszy, panel mówi to
 //      wprost (ta sama reguła co kokpit SEO, ale WŁASNY komunikat audytu).
+//   3a. TREŚĆ FUNKCJĄ REDAKCJI. `builder_data` nie jest czytelne sesją
+//      (ACL kolumnowy, migracja 20261130230100): tabela oddaje same metadane,
+//      a dokument dociąga `get_entity_bodies_for_edit` po `id`. Atrapa tabeli
+//      oddaje wiersze BEZ `builder_data`, więc każdy wynik audytu dowodzi, że
+//      treść przyszła funkcją. Odmowa funkcji (42501) i wiersz bez treści to
+//      stan błędu, nie „brak braków".
 //   4. PODPOWIEDŹ O UKRYTYCH OSTRZEŻENIACH. W trybie „Tylko błędy" panel ma
 //      powiedzieć, że ostrzeżenia `same_as_pl` są ukryte - licząc je z PEŁNEGO
 //      wyniku, nie z listy już przefiltrowanej do samych błędów.
@@ -32,7 +38,8 @@
 //
 // CO JEST ATRAPOWANE I DLACZEGO:
 //   * klient Supabase - granica sieci; atrapa łańcucha (`supabaseFromStub`)
-//     zapisuje ogniwa, więc test czyta filtr najemcy i limit;
+//     zapisuje ogniwa, więc test czyta filtr najemcy i limit, a atrapa RPC
+//     (`supabaseRpcStub`) - nazwę funkcji treści i jej argumenty;
 //   * `useAuth` - jedyne źródło najemcy; prawdziwy wymaga sesji;
 //   * `<Link>` - bez `RouterProvider` rzuca; zaślepka renderuje prawdziwy
 //     adres docelowy (`/admin/pages/o-nas`), więc deep-link jest asertowalny.
@@ -44,6 +51,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import i18n from "@/lib/i18n";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { fail, supabaseFromStub, type SupabaseResult } from "@/test/supabaseChain";
+import { supabaseRpcStub, type RecordedRpc } from "@/test/supabase/rpc";
 import { realT } from "@/test/i18nReal";
 // Klucze panelu (`adminWidgetI18nAudit.*`) - asertujemy napisy ze słownika.
 import "@/lib/i18n-admin-widget-audit";
@@ -55,12 +63,16 @@ import { WidgetI18nAuditPane } from "@/components/admin/i18n/WidgetI18nAuditPane
 const h = vi.hoisted(() => ({
   state: {
     from: (_table: string): unknown => ({}),
+    rpc: (_name: string, _args?: Record<string, unknown>): unknown => ({}),
     tenantId: "tenant-nes" as string | null,
   },
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (table: string) => h.state.from(table) },
+  supabase: {
+    from: (table: string) => h.state.from(table),
+    rpc: (name: string, args?: Record<string, unknown>) => h.state.rpc(name, args),
+  },
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ tenantId: h.state.tenantId }) }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -109,10 +121,44 @@ const rows = (list: Row[], count: number | null = list.length): SupabaseResult =
 });
 
 const db = supabaseFromStub();
+const fns = supabaseRpcStub();
+const BODIES_RPC = "get_entity_bodies_for_edit";
+
+/**
+ * Treść zaplanowanych wierszy po `id`, osobno dla stron i wpisów - z tego
+ * odpowiada atrapa `get_entity_bodies_for_edit`. Tabela oddaje te same wiersze
+ * BEZ `builder_data`, jak baza po ACL kolumnowym.
+ */
+const bodies = { page: new Map<string, unknown>(), post: new Map<string, unknown>() };
+
+function asTable(kind: "page" | "post", result: SupabaseResult): SupabaseResult {
+  if (!Array.isArray(result.data)) return result;
+  const list = result.data as Row[];
+  for (const r of list) bodies[kind].set(r.id, r.builder_data);
+  return { ...result, data: list.map(({ builder_data: _body, ...meta }) => meta) };
+}
 
 function respond(pages: SupabaseResult, posts: SupabaseResult) {
-  db.setResponse("pages", pages);
-  db.setResponse("posts", posts);
+  db.setResponse("pages", asTable("page", pages));
+  db.setResponse("posts", asTable("post", posts));
+}
+
+/** Funkcja treści: wiersze żądanych id, które istnieją w zaplanowanej tabeli. */
+function answerBodies(call: RecordedRpc): SupabaseResult {
+  const known = bodies[call.arg("_entity_type") as "page" | "post"];
+  const ids = call.arg("_entity_ids") as string[];
+  return {
+    data: ids
+      .filter((id) => known.has(id))
+      .map((id) => ({
+        entity_id: id,
+        content_pl: null,
+        content_en: null,
+        builder_data: known.get(id),
+        blocks_data: null,
+      })),
+    error: null,
+  };
 }
 
 function renderPane() {
@@ -121,7 +167,12 @@ function renderPane() {
 
 beforeEach(() => {
   db.reset();
+  fns.reset();
+  bodies.page.clear();
+  bodies.post.clear();
+  fns.setResponse(BODIES_RPC, answerBodies);
   h.state.from = db.from;
+  h.state.rpc = fns.rpc;
   h.state.tenantId = TENANT;
 });
 
@@ -399,6 +450,59 @@ describe("WidgetI18nAuditPane - odczyt, który padł (fałszywy zielony)", () =>
     expect(screen.queryByText("Brak tłumaczenia EN")).toBeNull();
     expect(screen.queryByText(NO_GAPS)).toBeNull();
     expect(document.body.textContent).not.toContain("Znaleziono");
+  });
+});
+
+describe("WidgetI18nAuditPane - treść funkcją redakcji (ACL kolumnowy)", () => {
+  it("tabele czytają same metadane, a `builder_data` idzie funkcją po id", async () => {
+    respond(
+      rows([row("o-nas", doc(heading("w1", "Zespół", ""))), row("kontakt", doc())]),
+      rows([row("raport", doc(heading("p1", "Wnioski", "")))]),
+    );
+    renderPane();
+    await screen.findAllByText("Brak tłumaczenia EN");
+
+    for (const table of ["pages", "posts"] as const) {
+      expect(db.lastChain(table)?.argsOf("select")?.[0], table).toBe("id, slug, title_pl, status");
+    }
+    const calls = fns.callsFor(BODIES_RPC);
+    expect(calls.map((c) => [c.arg("_entity_type"), c.arg("_entity_ids")])).toEqual(
+      expect.arrayContaining([
+        ["page", ["id-o-nas", "id-kontakt"]],
+        ["post", ["id-raport"]],
+      ]),
+    );
+    expect(calls).toHaveLength(2);
+    expect(fns.names().every((name) => name === BODIES_RPC)).toBe(true);
+  });
+
+  it("odmowa funkcji treści (konto bez roli redakcji) to stan błędu, nie „brak braków”", async () => {
+    respond(rows([row("o-nas", doc(heading("w1", "Zespół", "Team")))]), rows([]));
+    fns.setError(BODIES_RPC, "content: forbidden", "42501");
+    renderPane();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(READ_ERROR);
+    expect(screen.queryByText(NO_GAPS)).toBeNull();
+    expect(document.body.textContent).not.toContain("Znaleziono");
+  });
+
+  it("wiersz z listy, którego treści funkcja nie oddała, to stan błędu", async () => {
+    // Funkcja oddaje wyłącznie wiersze najemcy z profilu wywołującego - brak
+    // treści dla wiersza z listy znaczy, że skan nie widzi tego, co lista
+    // pokazuje. Audyt pustego dokumentu dałby fałszywe „brak braków".
+    respond(rows([row("o-nas", doc(heading("w1", "Zespół", "")))]), rows([]));
+    bodies.page.clear();
+    renderPane();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(READ_ERROR);
+    expect(screen.queryByText(NO_GAPS)).toBeNull();
+  });
+
+  it("puste tabele nie wołają funkcji treści", async () => {
+    respond(rows([]), rows([]));
+    renderPane();
+    await screen.findByText(NO_GAPS);
+    expect(fns.calls).toHaveLength(0);
   });
 });
 

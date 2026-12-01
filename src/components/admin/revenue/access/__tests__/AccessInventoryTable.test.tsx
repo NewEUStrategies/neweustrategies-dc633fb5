@@ -54,6 +54,21 @@ describe("AccessInventoryTable", () => {
     ]);
   });
 
+  it("hasło ze starym progiem rangi: kolumna progu mówi „Bez progu”", () => {
+    const stale = inventory();
+    stale.rows = [
+      { entityType: "post", mode: "password", minTierRank: 2, meteringPolicy: "inherit", count: 4 },
+      { entityType: "post", mode: "members", minTierRank: 2, meteringPolicy: "inherit", count: 1 },
+    ];
+    render(<AccessInventoryTable inventory={stale} />);
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    // Hasło otwiera wyłącznie hasło - próg po poprzednim trybie nic nie wymaga.
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "WpisyNa hasłoBez proguLicznik wg ustawień4",
+      "WpisyDla zalogowanychRanga od 2Licznik wg ustawień1",
+    ]);
+  });
+
   it("po angielsku", async () => {
     await i18n.changeLanguage("en");
     render(<AccessInventoryTable inventory={inventory()} />);

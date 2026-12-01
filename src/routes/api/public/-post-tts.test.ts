@@ -440,6 +440,35 @@ describe("post-tts - bramka dostępu (paywall)", () => {
     expect(h.state.fetchCalls).toHaveLength(0);
   });
 
+  it("HASŁO + czytelnik UPRAWNIONY (plan/zakup) => 404 bez pytania o uprawnienie, cache i syntezy", async () => {
+    // Obrona w głąb niezależna od SQL: nawet gdy `has_content_access` zwróciłby
+    // true (semantyka sprzed 20261130230000), treść na hasło nie trafia do
+    // dostawcy ani z cache - ten endpoint nie dostaje dowodu odblokowania.
+    h.state.lookups.content_access = { data: { mode: "password" }, error: null };
+    h.state.entitlement = { data: true, error: null };
+    h.state.plan = { ...h.state.plan, fresh: true };
+    h.state.downloadResult = { data: new Blob(["mp3"]) };
+    const res = await handle(
+      req({ postId: POST_ID, lang: "pl" }, { authorization: "Bearer jwt-subskrybent" }),
+    );
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Post not found" });
+    expect(h.state.fetchCalls).toHaveLength(0);
+    expect(h.state.rpcCalls.map((c) => c.fn)).not.toContain("has_content_access");
+    expect(h.state.authedClients).toHaveLength(0);
+    expect(h.storageOps).toHaveLength(0);
+    expect(h.state.rateLimitCalls.map((c) => c.scope)).toEqual(["post-tts:ip:min"]);
+  });
+
+  it("BŁĄD ODCZYTU reguły dostępu to nie „wpis publiczny” - 404 bez syntezy (fail-closed)", async () => {
+    h.state.lookups.content_access = { data: null, error: { message: "statement timeout" } };
+    const res = await handle(req({ postId: POST_ID, lang: "pl" }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Post not found" });
+    expect(h.state.fetchCalls).toHaveLength(0);
+    expect(h.storageOps).toHaveLength(0);
+  });
+
   it("nagłówek autoryzacji BEZ prefiksu `Bearer` nie daje uprawnienia", async () => {
     h.state.lookups.content_access = { data: { mode: "paid" }, error: null };
     const res = await handle(req({ postId: POST_ID, lang: "pl" }, { authorization: "token-abc" }));

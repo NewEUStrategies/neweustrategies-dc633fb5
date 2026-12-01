@@ -56,6 +56,16 @@ describe("accessPolicyFacts - fakty z inwentarza i ustawień licznika", () => {
     expect(facts.metering).toEqual({ state: "on", memberLimit: 5, anonLimit: 0 });
   });
 
+  it("treść na hasło ze starym progiem rangi NIE liczy się jako wymagająca warstwy", () => {
+    const stale = inventory();
+    stale.rows = [
+      ...stale.rows,
+      { entityType: "post", mode: "password", minTierRank: 2, meteringPolicy: "metered", count: 4 },
+    ];
+    // Hasło otwiera wyłącznie hasło - próg po poprzednim trybie jest martwy.
+    expect(accessPolicyFacts(stale, METER_ON).rankGated).toBe(3);
+  });
+
   it("licznik: odczyt nieudany ≠ brak wiersza ≠ wyłączony", () => {
     expect(accessPolicyFacts(inventory(), undefined).metering).toEqual({ state: "unknown" });
     expect(accessPolicyFacts(inventory(), null).metering).toEqual({ state: "missing" });

@@ -248,17 +248,25 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
     }
     setSaving(true);
     try {
+      // Treść na hasło otwiera WYŁĄCZNIE hasło (`has_content_access` zwraca
+      // dla 'password' false każdemu). Plany, cena jednorazowa, próg warstwy
+      // i licznik nie mają tu znaczenia, a panel ich w tym trybie nie pokazuje
+      // - zapis je zeruje, żeby konfiguracja płatna sprzed przełączenia nie
+      // przetrwała ukryta w wierszu reguły.
+      const passwordOnly = rule.mode === "password";
       const fields = {
         mode: rule.mode ?? "public",
-        plan_ids: rule.plan_ids ?? [],
-        one_time_price_cents: rule.one_time_price_cents ?? null,
+        plan_ids: passwordOnly ? [] : (rule.plan_ids ?? []),
+        one_time_price_cents: passwordOnly ? null : (rule.one_time_price_cents ?? null),
         one_time_currency: rule.one_time_currency || "PLN",
         teaser_pl: rule.teaser_pl ?? null,
         teaser_en: rule.teaser_en ?? null,
-        min_tier_rank: rule.min_tier_rank ?? 0,
-        metering_policy: normalizeMeteringPolicy(rule.metering_policy),
-        password_hint_pl: rule.mode === "password" ? pwd.hintPl || null : null,
-        password_hint_en: rule.mode === "password" ? pwd.hintEn || null : null,
+        min_tier_rank: passwordOnly ? 0 : (rule.min_tier_rank ?? 0),
+        metering_policy: passwordOnly
+          ? ("inherit" as const)
+          : normalizeMeteringPolicy(rule.metering_policy),
+        password_hint_pl: passwordOnly ? pwd.hintPl || null : null,
+        password_hint_en: passwordOnly ? pwd.hintEn || null : null,
       };
       // ZAPIS ODPOWIADA TEMU, CO PANEL PRZECZYTAŁ - nie ślepy upsert.
       // Upsert po (typ, byt) nadpisywał KAŻDĄ regułę, także taką, której
@@ -417,6 +425,9 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           />
           <p className="text-[11px] text-muted-foreground">
             {t("adminPostPanes.access.passwordHashedHelper")}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {t("adminPostPanes.access.passwordOnlyHelper")}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <div>

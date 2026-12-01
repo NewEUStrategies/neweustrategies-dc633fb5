@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
   workflowToggle: vi.fn(),
   assignTasks: vi.fn(),
   meteringSave: vi.fn(),
+  accessRule: vi.fn(),
+  accessSave: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
@@ -60,6 +62,14 @@ vi.mock("@/lib/admin/workflowQueries", async (importOriginal) => ({
 vi.mock("@/lib/access/meteringQueries", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSaveMeteringSettings: () => ({ mutateAsync: h.meteringSave }),
+}));
+vi.mock("@/lib/access/contentAccessQueries", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  contentAccessRuleQueryOptions: (entityType: string, entityId: string) => ({
+    queryKey: ["test", "access-rule", entityType, entityId],
+    queryFn: () => h.accessRule(entityType, entityId),
+  }),
+  useSaveContentAccessRule: () => ({ mutateAsync: h.accessSave }),
 }));
 vi.mock("@/lib/crm-tasks.functions", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -574,6 +584,92 @@ describe("aplikatory", () => {
     expect(h.checkoutSave).toHaveBeenLastCalledWith({
       settings: { abandon_after_minutes: 1440, other: "x" },
       expectedUpdatedAt: "co-saved",
+    });
+  });
+
+  // Hasło otwiera WYŁĄCZNIE hasło (`has_content_access`): plan na regule
+  // spoza trybu płatnego niczego nie otwiera, a przy haśle sugerowałby, że
+  // subskrypcja zastępuje hasło. Diagnoza `rule_inactive_plan` obejmuje reguły
+  // DOWOLNEGO trybu, więc aplikator sam pilnuje trybu z ŚWIEŻEGO odczytu.
+  it("reguła dostępu: plan trafia tylko do reguły płatnej, inne tryby tracą martwe plany", async () => {
+    const rules: Record<string, { mode: string; plan_ids: string[]; updated_at: string }> = {
+      [ID(21)]: { mode: "paid", plan_ids: [ID(3), ID(4)], updated_at: "paid-read" },
+      [ID(22)]: { mode: "password", plan_ids: [ID(3), ID(4)], updated_at: "pwd-read" },
+      [ID(23)]: { mode: "members", plan_ids: [ID(3)], updated_at: "members-read" },
+    };
+    h.accessRule.mockImplementation(async (_type: string, id: string) => rules[id] ?? null);
+    h.accessSave.mockImplementation(async ({ entityId }: { entityId: string }) => ({
+      updated_at: `${entityId}-saved`,
+    }));
+    const { result } = renderHookWithQueryClient(() =>
+      QUICK_FIXES.access_rule_plan.apply.useApplier(),
+    );
+    let applied: Awaited<ReturnType<typeof result.current.apply>> = {};
+    await act(async () => {
+      applied = await result.current.apply({
+        mode: "assign",
+        refs: [`post:${ID(21)}`, `page:${ID(22)}`, `post:${ID(23)}`],
+        deadPlanIds: [ID(3)],
+        planId: ID(5),
+      });
+    });
+    expect(h.accessSave.mock.calls.map(([call]) => call)).toEqual([
+      {
+        entityType: "post",
+        entityId: ID(21),
+        fields: { plan_ids: [ID(4), ID(5)] },
+        expectedUpdatedAt: "paid-read",
+      },
+      // Hasło: ŻADNEGO planu, także żywego `ID(4)` - lista czysta.
+      {
+        entityType: "page",
+        entityId: ID(22),
+        fields: { plan_ids: [] },
+        expectedUpdatedAt: "pwd-read",
+      },
+      {
+        entityType: "post",
+        entityId: ID(23),
+        fields: { plan_ids: [] },
+        expectedUpdatedAt: "members-read",
+      },
+    ]);
+    // „Cofnij" przywraca dokładnie to, co reguły miały, tokenem zapisu.
+    await act(async () => {
+      await applied.revert!();
+    });
+    expect(h.accessSave).toHaveBeenCalledTimes(6);
+    expect(h.accessSave).toHaveBeenCalledWith({
+      entityType: "page",
+      entityId: ID(22),
+      fields: { plan_ids: [ID(3), ID(4)] },
+      expectedUpdatedAt: `${ID(22)}-saved`,
+    });
+  });
+
+  it("reguła dostępu: „usuń wycofane” na regule z hasłem czyści WSZYSTKIE plany", async () => {
+    h.accessRule.mockResolvedValue({
+      mode: "password",
+      plan_ids: [ID(3), ID(4)],
+      updated_at: "pwd-read",
+    });
+    h.accessSave.mockResolvedValue({ updated_at: "pwd-saved" });
+    const { result } = renderHookWithQueryClient(() =>
+      QUICK_FIXES.access_rule_plan.apply.useApplier(),
+    );
+    await act(async () => {
+      await result.current.apply({
+        mode: "remove_dead",
+        refs: [`post:${ID(22)}`],
+        deadPlanIds: [ID(3)],
+        planId: null,
+      });
+    });
+    expect(h.accessSave).toHaveBeenCalledWith({
+      entityType: "post",
+      entityId: ID(22),
+      fields: { plan_ids: [] },
+      expectedUpdatedAt: "pwd-read",
     });
   });
 

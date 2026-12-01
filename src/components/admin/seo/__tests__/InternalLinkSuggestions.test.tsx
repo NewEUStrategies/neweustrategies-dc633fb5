@@ -25,8 +25,8 @@
 //   * kandydat wskazujący na sam edytowany wpis albo na wpis nieopublikowany
 //     jest odrzucany W SERVER FUNCTION - ten plik przypina fakt, że widget
 //     własnego filtra nie ma (patrz `linkSuggestions.functions.ts`:
-//     `if (r.post_id === postId) continue;` w gałęziach kategorii i tagów,
-//     `if (r.id === postId) continue;` w gałęzi FTS oraz
+//     `if (r.post_id === postId) continue;` w gałęziach kategorii, tagów
+//     i FTS (RPC `suggest_internal_link_post_ids`) oraz
 //     `.eq("status", "published")` w końcowym `select`),
 //   * dostępność listy sugestii (axe) - przyciski i linki mają nazwy, choć
 //     zawierają wyłącznie ikony.
@@ -588,9 +588,9 @@ describe("InternalLinkSuggestions - filtrowanie kandydatów należy do serwera",
 
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
     // Fakt przypięty: brak własnego filtra po stronie klienta. Gwarancją jest
-    // `if (r.post_id === postId) continue;` (kategorie, tagi) oraz
-    // `if (r.id === postId) continue;` (FTS) w linkSuggestions.functions.ts,
-    // dzięki którym taki kandydat nigdy nie trafia do odpowiedzi.
+    // `if (r.post_id === postId) continue;` (kategorie, tagi i FTS przez RPC)
+    // w linkSuggestions.functions.ts, dzięki któremu taki kandydat nigdy nie
+    // trafia do odpowiedzi.
     const link = screen.getByRole("link", { name: "admin.seo.linkSuggestions.open" });
     expect(link.getAttribute("href")).toBe("/edytowany-wpis");
     expect(h.suggest).toHaveBeenCalledTimes(1);

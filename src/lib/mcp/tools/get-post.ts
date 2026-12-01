@@ -19,7 +19,7 @@ export default defineTool({
   name: "get_post",
   title: "Get post by slug",
   description:
-    "Fetch one published New European Strategies article by its slug, including the full body when the signed-in account has access to it.",
+    "Fetch one published New European Strategies article by its slug, including the full body when the signed-in account has access to it. Password-protected articles never include a body here (body_available is false for every account); they open only with their password on the website.",
   inputSchema: {
     slug: z.string().trim().min(1).max(SLUG_MAX_LENGTH).describe("Post slug."),
     lang: langInput,

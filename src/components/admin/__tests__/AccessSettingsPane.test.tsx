@@ -28,6 +28,9 @@
 //      reguła kończy się 23505, a nie nadpisaniem), reguła była -> UPDATE po
 //      (typ, byt) z `select("id")`, a zero dotkniętych wierszy to NIE sukces.
 //      Zmiana bytu na tej samej instancji panelu czyta od zera.
+//   8. HASŁO OTWIERA WYŁĄCZNIE HASŁO. Zapis w trybie `password` zeruje plany,
+//      cenę jednorazową, próg warstwy i licznik (konfiguracja płatna sprzed
+//      przełączenia nie zostaje w wierszu), a panel mówi to redaktorowi.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE:
 //   - `normalizeMeteringPolicy`, `tierName` i `convertToDisplayCurrency` są
@@ -592,6 +595,8 @@ describe("AccessSettingsPane - tryby dostępu", () => {
     // Plany i cena jednorazowa są WYŁĄCZNIE dla trybu płatnego.
     expect(planSwitches(container)).toHaveLength(0);
     expect(screen.queryByText("adminPostPanes.access.oneTimePrice")).toBeNull();
+    // Podpowiedź „tylko hasło” należy do trybu hasła, nie do pozostałych.
+    expect(screen.queryByText("adminPostPanes.access.passwordOnlyHelper")).toBeNull();
   });
 
   it("tryb `paid` rysuje plany z ceną, walutą i przelicznikiem EUR dla PLN", async () => {
@@ -632,6 +637,9 @@ describe("AccessSettingsPane - tryby dostępu", () => {
     expect(screen.getByText("adminPostPanes.access.hintEn")).toBeInTheDocument();
     expect(planSwitches(container)).toHaveLength(0);
     expect(screen.queryByText("adminPostPanes.access.minTier")).toBeNull();
+    expect(screen.queryByText("adminPostPanes.access.metering")).toBeNull();
+    // Redaktor wie wprost, że plan, zakup ani warstwa nie zastąpią hasła.
+    expect(screen.getByText("adminPostPanes.access.passwordOnlyHelper")).toBeInTheDocument();
     // Hasło bez ustawionego hasła nie ma czego usuwać.
     expect(
       screen.queryByRole("button", { name: "adminPostPanes.access.removePassword" }),
@@ -969,6 +977,46 @@ describe("AccessSettingsPane - hasło", () => {
     // Po zapisie pole jawnego hasła jest czyste, a panel wie, że hasło JEST.
     expect(passwordInput(container)?.value).toBe("");
     expect(screen.getByText("adminPostPanes.access.passwordSet")).toBeInTheDocument();
+  });
+
+  // REGRESJA (skan 2026-11-30): przełączenie reguły płatnej na hasło chowało
+  // plany, cenę, próg i licznik w UI, ale zapis odsyłał je do bazy bez zmian.
+  // `has_content_access` wpuszczała wtedy subskrybenta planu / warstwy BEZ
+  // hasła. Baza już tego nie robi (hasło otwiera wyłącznie hasło), a zapis
+  // zeruje martwą konfigurację - wiersz reguły mówi to samo co panel.
+  it("przejście z płatnego na hasło zeruje plany, cenę, próg warstwy i licznik", async () => {
+    const { container, table } = await mountPane({
+      rule: rule({
+        mode: "paid",
+        plan_ids: ["plan-pln", "plan-eur"],
+        one_time_price_cents: 1900,
+        min_tier_rank: 10,
+        metering_policy: "metered",
+      }),
+    });
+
+    fireEvent.change(modeSelect(container), { target: { value: "password" } });
+    const password = passwordInput(container);
+    if (!password) throw new Error("test: brak pola hasła w trybie password");
+    fireEvent.change(password, { target: { value: "Konferencja-2026" } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(toasts().success).toHaveBeenCalledTimes(1));
+    expect(sb().lastWrite("content_access", "update")).toMatchObject({
+      mode: "password",
+      plan_ids: [],
+      one_time_price_cents: null,
+      min_tier_rank: 0,
+      metering_policy: "inherit",
+    });
+    expect(table.current()).toMatchObject({
+      mode: "password",
+      plan_ids: [],
+      one_time_price_cents: null,
+      min_tier_rank: 0,
+      metering_policy: "inherit",
+    });
+    expect(sb().rpc.callsFor("admin_set_content_password")).toHaveLength(1);
   });
 
   // RPC hasła samo robi UPDATE wiersza (`updated_at = now()`). Bez doczytania

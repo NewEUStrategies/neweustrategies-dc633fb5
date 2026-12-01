@@ -105,26 +105,66 @@ export interface SaveExpertLayoutOverridesInput {
 }
 
 /**
+ * Czy właściciel ma już wiersz `author_profiles` w tenancie profilu. Pyta
+ * wyłącznie bramka inline-edytora na /author/$slug, i to tylko dla
+ * właściciela BEZ roli redakcyjnej: od 20261130230300 taki właściciel nie
+ * założy wiersza (polityka INSERT wymaga roli author/editor/admin/super_admin),
+ * ale istniejący zmieni zwykłym UPDATE - edytor ma sens tylko przy wierszu.
+ * Predykat = filtr UPDATE-u w `useSaveExpertLayoutOverrides` (user_id +
+ * tenant_id); RLS "Owners can view own author profile" i tak zawęża odczyt
+ * do własnego wiersza w tenancie domowym.
+ */
+export const ownAuthorProfileExistsQueryOptions = (userId: string, tenantId: string) =>
+  queryOptions({
+    queryKey: ["own-author-profile-exists", userId, tenantId] as const,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase
+        .from("author_profiles")
+        .select("user_id")
+        .eq("user_id", userId)
+        .eq("tenant_id", tenantId)
+        .maybeSingle();
+      if (error) throw error;
+      return data !== null;
+    },
+    staleTime: 5 * 60_000,
+  });
+
+/**
  * Zapis nadpisań per-ekspert z inline-edytora na /author/$slug. RLS: wiersz
- * zapisze właściciel profilu lub admin/super_admin tego samego tenanta -
- * dokładnie ci, którym strona w ogóle pokazuje edytor. Upsert po user_id
- * pokrywa ekspertów bez utworzonego jeszcze wiersza author_profiles
- * (nowy wiersz startuje jako niepubliczny - DEFAULT false z 20260730120000).
+ * zmieni właściciel profilu lub admin/super_admin tego samego tenanta -
+ * dokładnie ci, którym strona w ogóle pokazuje edytor.
+ *
+ * Najpierw UPDATE (po user_id + tenant_id), INSERT wyłącznie, gdy żaden wiersz
+ * nie został zmieniony (ekspert bez wiersza author_profiles - nowy startuje
+ * jako niepubliczny, DEFAULT false z 20260730120000). NIE upsert: PostgreSQL
+ * sprawdza WITH CHECK polityki INSERT także dla `INSERT ... ON CONFLICT DO
+ * UPDATE`, gdy wygrywa gałąź UPDATE, a od 20261130230300 polityka INSERT
+ * właściciela wymaga roli redakcyjnej - ekspert zaproszony z rolą 'user'
+ * (ma wiersz z provisioningu) nie zapisałby swojego layoutu.
  */
 export function useSaveExpertLayoutOverrides() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ userId, tenantId, overrides }: SaveExpertLayoutOverridesInput) => {
-      const { error } = await supabase.from("author_profiles").upsert(
-        {
-          user_id: userId,
-          tenant_id: tenantId,
-          layout_preset: overrides?.preset ?? null,
-          layout_overrides: expertLayoutOverridesToJson(overrides),
-        },
-        { onConflict: "user_id" },
-      );
-      if (error) throw error;
+      const patch = {
+        layout_preset: overrides?.preset ?? null,
+        layout_overrides: expertLayoutOverridesToJson(overrides),
+      };
+      // `.select("user_id")` = RETURNING: pusta lista to "brak wiersza", a nie
+      // sukces - bez tego UPDATE na zero wierszy wyglądałby jak zapis.
+      const { data: updated, error: updateError } = await supabase
+        .from("author_profiles")
+        .update(patch)
+        .eq("user_id", userId)
+        .eq("tenant_id", tenantId)
+        .select("user_id");
+      if (updateError) throw updateError;
+      if (updated && updated.length > 0) return;
+      const { error: insertError } = await supabase
+        .from("author_profiles")
+        .insert({ user_id: userId, tenant_id: tenantId, ...patch });
+      if (insertError) throw insertError;
     },
     onSuccess: () => {
       // Hub /author/$slug niesie nadpisania w payloadzie - po zapisie strona

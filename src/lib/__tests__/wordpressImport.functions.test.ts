@@ -120,6 +120,49 @@ const JOB_INPUT = {
   import_media: false,
 };
 
+/**
+ * Treść istniejących wpisów po `id` - odpowiedź atrapy funkcji redakcji
+ * `get_entity_bodies_for_edit`. `blocks_data`/`builder_data` nie są czytelne
+ * sesją (ACL kolumnowy, migracja 20261130230100): odczyt tabeli bierze same
+ * metadane, a treść obu języków dociąga funkcja. Id bez zaplanowanej treści
+ * dostaje wiersz z pustą treścią - jak wpis, który jej nie ma.
+ */
+const BODIES_RPC = "get_entity_bodies_for_edit";
+const postBodies = new Map<string, { blocks_data: unknown; builder_data: unknown }>();
+const bodies = {
+  /** Odmowa funkcji (np. 42501 dla konta bez roli redakcji). */
+  error: null as string | null,
+  /** Funkcja nie oddaje żadnego wiersza (inny najemca w profilu). */
+  omit: false,
+  calls: [] as Array<{ _entity_type: unknown; _entity_ids: unknown }>,
+};
+
+function bodiesResponse(args: { _entity_type: unknown; _entity_ids: unknown }): unknown {
+  bodies.calls.push(args);
+  if (bodies.error) return { data: null, error: pgError(bodies.error, "42501") };
+  if (bodies.omit) return { data: [], error: null };
+  return {
+    data: (args._entity_ids as string[]).map((id) => ({
+      entity_id: id,
+      content_pl: null,
+      content_en: null,
+      blocks_data: postBodies.get(id)?.blocks_data ?? null,
+      builder_data: postBodies.get(id)?.builder_data ?? null,
+    })),
+    error: null,
+  };
+}
+
+/**
+ * Wiersz `posts` w kształcie odczytu tabeli: treść odkładamy do funkcji
+ * redakcji, a tabela oddaje same metadane - tak jak baza po ACL kolumnowym.
+ */
+function asTableRow(row: Record<string, unknown>): Record<string, unknown> {
+  const { blocks_data, builder_data, ...meta } = row;
+  if (typeof row.id === "string") postBodies.set(row.id, { blocks_data, builder_data });
+  return meta;
+}
+
 /** Odczyt istniejącego wpisu po tożsamości WP (`contains` na `custom_meta`). */
 const isIdentityLookup = (chain: RecordedChain): boolean => chain.has("contains");
 /** Sonda kolizji `ensureUniqueSlug` - lista z `limit`, bez filtra tożsamości. */
@@ -141,15 +184,17 @@ function planHappyPath(
   });
   db.setResponse("profiles", ok({ tenant_id: TENANT }));
   db.setResponse("pages", ok({ id: PAGE_ID }));
+  const identityRow = opts.identityMatch ? asTableRow(opts.identityMatch) : null;
+  const slugRow = opts.existingPost ? asTableRow(opts.existingPost) : null;
   db.setResponse("posts", (chain) => {
     if (chain.has("insert")) return ok({ id: "post-new", slug: "moj-wpis" });
     if (chain.has("update")) return ok(null);
     // Najpierw tożsamość WP (lista), potem slug (pojedynczy wiersz).
-    if (isIdentityLookup(chain)) return ok(opts.identityMatch ? [opts.identityMatch] : []);
+    if (isIdentityLookup(chain)) return ok(identityRow ? [identityRow] : []);
     // `ensureUniqueSlug` czyta listą (bez `.maybeSingle()`), odczyt istniejącego
     // wpisu po slugu - pojedynczym wierszem. Rozróżniamy po ogniwie `limit`.
     if (chain.has("limit")) return ok([]);
-    return ok(opts.existingPost ?? null);
+    return ok(slugRow);
   });
   db.setResponse("redirects", ok(null));
 }
@@ -159,6 +204,10 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   db.reset();
   admin.reset();
+  postBodies.clear();
+  bodies.error = null;
+  bodies.omit = false;
+  bodies.calls = [];
   h.rpc.mockReset();
   h.recordAudit.mockReset().mockResolvedValue(undefined);
   h.rateLimit.mockReset().mockResolvedValue(true);
@@ -170,7 +219,13 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn());
   vi.spyOn(console, "warn").mockImplementation(() => {});
   setServerFnContext({
-    supabase: { from: (t: string) => db.from(t), rpc: h.rpc },
+    supabase: {
+      from: (t: string) => db.from(t),
+      rpc: (name: string, args?: Record<string, unknown>) =>
+        name === BODIES_RPC
+          ? Promise.resolve(bodiesResponse(args as Parameters<typeof bodiesResponse>[0]))
+          : h.rpc(name, args),
+    },
     userId: USER,
   });
 });
@@ -1081,6 +1136,13 @@ describe("runWpImportJob - slug", () => {
     expect(res).toMatchObject({ failed: 1, imported: 0 });
   });
 
+  it("nowy wpis (bez dopasowania) nie woła funkcji treści", async () => {
+    fetchMock().mockResolvedValue(jsonResponse({ found: 1, posts: [wpPost()] }));
+    await runWpImportJob({ data: { ...JOB_INPUT, jobId: JOB_ID } });
+    expect(postInsert()).toBeDefined();
+    expect(bodies.calls).toEqual([]);
+  });
+
   it("zapytanie o kolizję filtruje po najemcy i slugu", async () => {
     fetchMock().mockResolvedValue(jsonResponse({ found: 1, posts: [wpPost()] }));
     await runWpImportJob({ data: { ...JOB_INPUT, jobId: JOB_ID } });
@@ -1141,6 +1203,44 @@ describe("runWpImportJob - wpis istniejący", () => {
     // To jest sedno kontraktu językowego: import PL nie ma prawa wyczyścić EN.
     expect(patch.title_en).toBe("Ręcznie napisany EN");
     expect(patch.excerpt_en).toBe("Hand-written EN excerpt");
+  });
+
+  it("treść obu języków idzie funkcją redakcji, nie odczytem tabeli", async () => {
+    // `blocks_data`/`builder_data` nie są czytelne sesją (ACL kolumnowy).
+    // Atrapa tabeli oddaje same metadane, więc zachowany blok EN w zapisie
+    // dowodzi, że scalenie dostało treść z `get_entity_bodies_for_edit`.
+    await runWpImportJob({ data: { ...JOB_INPUT, jobId: JOB_ID, sync_existing: true } });
+    const lookups = db
+      .chainsFor("posts")
+      .filter((c) => !c.has("update") && !c.has("insert") && !isSlugProbe(c));
+    expect(lookups.length).toBeGreaterThan(0);
+    for (const chain of lookups) {
+      expect(String(chain.argsOf("select")?.[0])).not.toMatch(/blocks_data|builder_data|content_/);
+    }
+    expect(bodies.calls).toEqual([{ _entity_type: "post", _entity_ids: ["post-existing"] }]);
+    const patch = postPatch() as { blocks_data: { en: unknown } };
+    expect(JSON.stringify(patch.blocks_data.en)).toContain('"html":"EN"');
+  });
+
+  it("odmowa funkcji treści liczy się jako failed - bez zapisu wpisu", async () => {
+    // Scalenie bez treści czytałoby wpis jak „bez drugiego języka" i nadpisało
+    // ręcznie napisaną wersję pustą.
+    bodies.error = "content: forbidden";
+    const res = await runWpImportJob({
+      data: { ...JOB_INPUT, jobId: JOB_ID, sync_existing: true },
+    });
+    expect(res).toMatchObject({ failed: 1, updated_count: 0, imported: 0 });
+    expect(postPatch()).toBeUndefined();
+    expect(postInsert()).toBeUndefined();
+  });
+
+  it("wiersz bez treści w funkcji (spoza najemcy profilu) to failed, nie scalenie z pustką", async () => {
+    bodies.omit = true;
+    const res = await runWpImportJob({
+      data: { ...JOB_INPUT, jobId: JOB_ID, sync_existing: true },
+    });
+    expect(res).toMatchObject({ failed: 1, updated_count: 0 });
+    expect(postPatch()).toBeUndefined();
   });
 
   it("aktualizacja filtruje po id ORAZ po najemcy", async () => {

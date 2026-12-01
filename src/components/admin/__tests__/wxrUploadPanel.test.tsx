@@ -207,6 +207,7 @@ vi.mock("@/components/ui/switch", () => ({
 }));
 
 import { fail, ok, supabaseFromStub, type RecordedChain } from "@/test/supabaseChain";
+import { supabaseRpcStub } from "@/test/supabase/rpc";
 import { WxrUploadPanel } from "@/components/admin/WxrUploadPanel";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -282,11 +283,18 @@ function installSupabase(plan: Partial<Plan> = {}) {
   stub.setResponse("pages", (chain: RecordedChain) => {
     if (chain.has("insert")) return p.insertError ? fail(p.insertError) : ok({ id: NEW_PAGE_ID });
     if (chain.has("update")) return ok(null);
-    if (chain.has("maybeSingle")) return ok(p.current);
+    // Strona docelowa nadpisania: tabela oddaje samo `id` i `slug` (kolumny
+    // treści nie są czytelne sesją), pełny wiersz - `get_page_for_edit`.
+    if (chain.has("maybeSingle"))
+      return ok(p.current && { id: p.current.id, slug: p.current.slug });
     const slug = chain.calls.find((c) => c.method === "eq" && c.args[0] === "slug")?.args[1];
     return ok(p.slugTaken(String(slug)) ? [{ id: "zajete" }] : []);
   });
-  h.context = { supabase: { from: stub.from }, userId: USER };
+  const rpc = supabaseRpcStub();
+  rpc.setResponse("get_page_for_edit", (call) =>
+    ok(p.current && call.arg("_slug") === p.current.slug ? [p.current] : []),
+  );
+  h.context = { supabase: { from: stub.from, rpc: rpc.rpc }, userId: USER };
   return stub;
 }
 
