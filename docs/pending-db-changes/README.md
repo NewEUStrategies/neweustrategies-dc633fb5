@@ -24,14 +24,15 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
   bez EXECUTE dla gościa. Test: `20261120220000_search_autosuggest_private_orgs.pgtap.sql` ->
   `git mv` do `supabase/tests/search_autosuggest_private_orgs_test.sql`.
 
-- `20261130230000_security_scan_hardening.sql` - trzy poprawki ze skanu bezpieczeństwa
-  (2026-11-30): treść chroniona hasłem otwiera się wyłącznie hasłem (plan, zakup ani
-  poziom członkostwa jej nie wydają); własny profil autora może założyć tylko osoba
-  z rolą autora, redaktora lub administratora w najemcy; link zaproszenia do klubu
-  przyjmuje wyłącznie grupę tego samego klubu i najemcy. Do czasu wdrożenia trzy
-  zgłoszenia skanu pozostają otwarte.
-
 Przeniesione:
 
 - `20261119190000_event_seats_helper_private_crm_lead_account_guard.sql` -> `supabase/migrations/`
   (lustro `drizzle/migrations/0416_event_seats_helper_private_crm_lead_account_guard.sql`).
+- `20261130230000_security_scan_hardening.sql` -> rozdzielony na pięć migracji w `supabase/migrations/`
+  (lustra `drizzle/migrations/0429`-`0433`): `20261130230000_content_password_only_access.sql`
+  (treść na hasło wyłącznie hasłem), `20261130230100_content_body_column_acl.sql` (kolumny treści
+  `posts`/`pages` bez bezpośredniego odczytu przez PostgREST + `get_entity_bodies_for_edit` dla
+  redakcji), `20261130230200_search_headlines_public_only.sql` (fragmenty wyników wyszukiwarki
+  bez treści chronionej), `20261130230300_author_profile_insert_role_gate.sql` (własny profil autora
+  tylko z rolą redakcyjną) i `20261130230400_club_invite_link_group_scope.sql` (grupa linku
+  zaproszenia z tego samego klubu, złożony klucz obcy). Testy: `supabase/tests/<nazwa migracji>_test.sql`.
