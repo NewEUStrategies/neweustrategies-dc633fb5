@@ -35,4 +35,5 @@ Przeniesione:
   redakcji), `20261130230200_search_headlines_public_only.sql` (fragmenty wyników wyszukiwarki
   bez treści chronionej), `20261130230300_author_profile_insert_role_gate.sql` (własny profil autora
   tylko z rolą redakcyjną) i `20261130230400_club_invite_link_group_scope.sql` (grupa linku
-  zaproszenia z tego samego klubu, złożony klucz obcy). Testy: `supabase/tests/<nazwa migracji>_test.sql`.
+  zaproszenia z tego samego klubu, złożony klucz obcy); w tym samym PR (#553)
+  `20261130230500_internal_link_candidates.sql` (FTS podpowiedzi linków w RPC redakcji, lustro `0434`). Testy: `supabase/tests/<nazwa migracji>_test.sql`.
