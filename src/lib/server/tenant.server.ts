@@ -465,20 +465,21 @@ function gscSiteHost(siteUrl: string): string | null {
  * Czy właściwość GSC należy do domeny tego najemcy (alias www/apex jak wszędzie
  * indziej w tym module).
  *
- * GAŁĄŹ „NIE WIEM" JEST OBOWIĄZKOWA i przepuszcza. Dwa przypadki, w których
- * katalog domen NIE jest dowodem obcości adresu:
- *   * katalog niezasiedlony - żaden najemca nie zajął jeszcze domeny (albo
- *     katalog był nieosiągalny); instalacja sprzed multi-domain nie ma czego
- *     cross-tenantowo pomylić,
- *   * najemca bez `tenants.domain` - nie ma z czym porównywać.
- * Odmowa w tych przypadkach odebrałaby panel Search Console instalacjom, które
- * nigdy nie miały problemu, który ta funkcja zamyka.
+ * GAŁĄŹ „NIE WIEM" przepuszcza tylko w JEDNYM przypadku: katalog niezasiedlony
+ * - żaden najemca nie zajął jeszcze domeny (albo katalog był nieosiągalny);
+ * instalacja sprzed multi-domain nie ma czego cross-tenantowo pomylić.
+ * Najemca bez `tenants.domain` w ZASIEDLONYM katalogu dostaje odmowę: inni
+ * najemcy mają już swoje właściwości pod wspólnym konektorem, a on nie ma
+ * czym dowieść, że pytana właściwość jest jego.
  */
 export async function siteUrlBelongsToTenant(siteUrl: string, tenantId: string): Promise<boolean> {
   const directory = await getTenantDirectory();
   if (directory.byDomain.size === 0) return true;
   const tenantHasDomain = [...directory.byDomain.values()].some((t) => t.id === tenantId);
-  if (!tenantHasDomain) return true;
+  // Katalog zasiedlony, a ten najemca nie zajął żadnej domeny: nie ma dowodu
+  // własności, a wspólny konektor obsługuje właściwości INNYCH najemców -
+  // odmowa (skan bezpieczeństwa 2026-12-01).
+  if (!tenantHasDomain) return false;
   return matchDomain(directory, gscSiteHost(siteUrl))?.id === tenantId;
 }
 

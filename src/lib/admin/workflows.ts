@@ -13,6 +13,7 @@
 //    rzuca wyjątkiem przy nieznanej akcji, więc lista tutaj jest kontraktem
 //    edytora; test jednostkowy czyta CASE z migracji 20261020130200 i pilnuje
 //    parytetu obu list oraz kluczy parametrów.
+import { jsonColumn } from "@/lib/content-model/json";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { DOMAIN_EVENT_TYPES, type DomainEventRow } from "@/lib/realtime/domainEvents";
@@ -556,8 +557,8 @@ export async function saveWorkflowDefinition(draft: WorkflowDraft): Promise<stri
   const payload = {
     name: draft.name.trim(),
     trigger_event_type: draft.triggerEventType.trim(),
-    condition: pairsToCondition(draft.conditionPairs),
-    steps: serializeWorkflowSteps(draft.steps),
+    condition: jsonColumn(pairsToCondition(draft.conditionPairs)),
+    steps: jsonColumn(serializeWorkflowSteps(draft.steps)),
     enabled: draft.enabled,
   };
 

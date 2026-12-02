@@ -12,7 +12,7 @@
 // infrastruktury schedulera po stronie aplikacji) oraz cronem jobs-tick.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireStaff } from "@/integrations/supabase/require-staff";
+import { requirePlatformAdmin } from "@/integrations/supabase/require-staff";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   formatDelivery,
@@ -201,7 +201,10 @@ export async function runIntegrationDispatch(limit: number): Promise<DispatchSum
   }
 }
 
+// `requirePlatformAdmin`, nie rola najemcy: claim zdejmuje dostawy WSZYSTKICH
+// najemców (brak filtra w kolejce), więc ręczne zdjęcie kolejki należy do
+// operatora instalacji. Pozostałym dostawy wysyła cron `jobs-tick`.
 export const dispatchIntegrationDeliveries = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requirePlatformAdmin])
   .validator((input: unknown) => DispatchInput.parse(input ?? {}))
   .handler(async ({ data }): Promise<DispatchSummary> => runIntegrationDispatch(data.limit));

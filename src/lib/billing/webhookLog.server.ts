@@ -186,7 +186,7 @@ export async function reclaimWebhookEventRowWithGeneration(
       processed_at: null,
       retry_count: generation,
       last_retried_at: new Date().toISOString(),
-      ...(options.payload !== undefined ? { payload: options.payload as Json } : {}),
+      ...(options.payload !== undefined ? { payload: options.payload as NonNullable<Json> } : {}),
       ...(options.retriedBy !== undefined ? { retried_by: options.retriedBy } : {}),
     })
     .eq("id", row.id);
@@ -234,7 +234,7 @@ export async function claimWebhookEventWithGeneration(
     subscription_id: ref.subscriptionId ?? null,
     customer_id: ref.customerId ?? null,
     user_id: ref.userId ?? null,
-    payload: (ref.payload ?? {}) as Json,
+    payload: (ref.payload ?? {}) as NonNullable<Json>,
     status: "received",
   });
   // Nowy wiersz startuje z `retry_count = 0` (DEFAULT kolumny) - to pokolenie

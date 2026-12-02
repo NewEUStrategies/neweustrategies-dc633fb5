@@ -51,7 +51,7 @@ export function useSettings<T extends SettingsRecord>(key: string, defaults: T) 
       const merged = deepMerge(base, next as unknown) as T;
       const { error } = await supabase
         .from("site_settings")
-        .upsert({ key, value: toJson(merged) }, { onConflict: "tenant_id,key" });
+        .upsert({ key, value: toJson<SettingsRecord>(merged) }, { onConflict: "tenant_id,key" });
       if (error) throw error;
       return merged;
     },

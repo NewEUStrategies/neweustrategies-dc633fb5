@@ -794,7 +794,11 @@ export const deleteMediaFolder = createServerFn({ method: "POST" })
         .select("id, storage_path")
         .eq("tenant_id", tenantId)
         .like("folder_path", likePrefix(path));
-      const paths = (rows ?? []).map((r) => r.storage_path).filter(Boolean) as string[];
+      // Klient serwisowy omija politykę storage, a `storage_path` wiersza mógł
+      // zostać przepisany: usuwamy WYŁĄCZNIE obiekty z katalogu najemcy.
+      const paths = (rows ?? [])
+        .map((r) => r.storage_path)
+        .filter((p): p is string => isTenantStoragePath(p, tenantId));
       if (paths.length) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin.storage.from("media").remove(paths);

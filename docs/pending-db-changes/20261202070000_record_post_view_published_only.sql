@@ -1,0 +1,39 @@
+-- Odsłony tylko dla OPUBLIKOWANYCH wpisów (skan bezpieczeństwa 2026-12-01).
+--
+-- `record_post_view` (SECURITY DEFINER, EXECUTE dla PUBLIC) zapisywała odsłonę
+-- dla dowolnego identyfikatora wpisu - także szkicu, wpisu zaplanowanego albo
+-- wycofanego. Anonim znający identyfikator mógł więc nabijać licznik treści,
+-- której nie widzi. Jedyna zmiana: wpis musi mieć status `published`.
+-- Sygnatura, uprawnienia i okno 5 minut bez zmian. Idempotentne.
+CREATE OR REPLACE FUNCTION public.record_post_view(_post_id uuid, _viewer_hash text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_tenant uuid;
+  v_recent boolean;
+BEGIN
+  IF _post_id IS NULL OR _viewer_hash IS NULL OR length(_viewer_hash) < 8 THEN
+    RETURN;
+  END IF;
+
+  SELECT tenant_id INTO v_tenant
+    FROM public.posts
+   WHERE id = _post_id AND status = 'published';
+  IF v_tenant IS NULL THEN RETURN; END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.post_views
+     WHERE post_id = _post_id
+       AND viewer_hash = _viewer_hash
+       AND viewed_at > now() - interval '5 minutes'
+  ) INTO v_recent;
+
+  IF v_recent THEN RETURN; END IF;
+
+  INSERT INTO public.post_views (post_id, tenant_id, viewer_hash, user_id)
+  VALUES (_post_id, v_tenant, _viewer_hash, auth.uid());
+END;
+$function$;

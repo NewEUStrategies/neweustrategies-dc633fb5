@@ -299,7 +299,7 @@ describe("loadTicketOrders - odwzorowanie wiersza", () => {
     ];
 
     for (const [metadata, expected] of cases) {
-      chain.setResponse("payment_orders", ok([ticketOrder({ metadata })]));
+      chain.setResponse("payment_orders", ok([ticketOrder({ metadata: metadata as never })]));
       const rows = await loadTicketOrders(client(), 50);
       expect(rows[0].tickets, JSON.stringify(metadata)).toBe(expected);
     }

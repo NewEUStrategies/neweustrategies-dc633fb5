@@ -24,6 +24,10 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
   bez EXECUTE dla gościa. Test: `20261120220000_search_autosuggest_private_orgs.pgtap.sql` ->
   `git mv` do `supabase/tests/search_autosuggest_private_orgs_test.sql`.
 
+- `20261202070000_record_post_view_published_only.sql` - licznik odsłon przyjmuje wyłącznie
+  wpisy opublikowane (anonim nie nabije odsłon szkicowi ani wpisowi wycofanemu). Jedna zmiana
+  w `record_post_view`; sygnatura i uprawnienia bez zmian.
+
 Przeniesione:
 
 - `20261119190000_event_seats_helper_private_crm_lead_account_guard.sql` -> `supabase/migrations/`

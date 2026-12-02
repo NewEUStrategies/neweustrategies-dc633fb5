@@ -101,7 +101,7 @@ export function useSaveSearch() {
       const { error } = await supabase.from("saved_searches").insert({
         user_id: user.id,
         name: name.trim().slice(0, 120),
-        params: params as Json,
+        params: params as NonNullable<Json>,
         entity,
         url: savedSearchHref(params, entity),
       });

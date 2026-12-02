@@ -16,7 +16,7 @@ vi.mock("@tanstack/react-start", async () =>
   (await import("@/test/serverFnHarness")).serverFnStubModule(),
 );
 vi.mock("@/integrations/supabase/require-staff", () => ({
-  requireAdmin: { name: "requireAdmin" },
+  requirePlatformAdmin: { name: "requirePlatformAdmin" },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: (...args: unknown[]) => h.rpc(...args) },
@@ -33,8 +33,8 @@ describe.each([
   ["runEventRemindersNow", runEventRemindersNow, "run_event_reminders"],
   ["purgeExpiredMessagesNow", purgeExpiredMessagesNow, "chat_purge_expired_messages"],
 ] as const)("%s", (_label, fn, rpcName) => {
-  it("stoi za requireAdmin (admin/super_admin najemcy) i jest POST", () => {
-    expect(serverFnMiddlewareNames(fn)).toEqual(["requireAdmin"]);
+  it("stoi za requirePlatformAdmin (zadanie obejmuje wszystkich najemców) i jest POST", () => {
+    expect(serverFnMiddlewareNames(fn)).toEqual(["requirePlatformAdmin"]);
     expect(Reflect.get(fn as object, "method")).toBe("POST");
   });
 

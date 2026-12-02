@@ -646,6 +646,25 @@ describe("double opt-in WYŁĄCZONY", () => {
     expect(row.confirmation_token).toBeNull();
   });
 
+  it("adres JUŻ ZNANY (wypisany) nie wraca na listę bez kliknięcia linku z e-maila", async () => {
+    // Publiczny formularz nie dowodzi, kto włada skrzynką: obca osoba nie może
+    // jednym żądaniem ponownie zapisać cudzego adresu ani nadpisać jego danych.
+    db.setResponse(SUBSCRIBERS, (chain) => {
+      if (chain.has("upsert")) return ok(null);
+      if (chain.argsOf("select")?.[0] === "id, unsubscribe_token") {
+        return ok({ id: PENDING_ID, unsubscribe_token: "unsub-tok" });
+      }
+      return ok({ id: "s-1", status: "unsubscribed" });
+    });
+
+    const res = await subscribeToNewsletter({ data: input() });
+
+    expect(res).toMatchObject({ ok: true, status: "pending" });
+    expect(upserted().status).toBe("pending");
+    expect(upserted().confirmation_token).toEqual(expect.any(String));
+    expect(h.sendTxEmail).not.toHaveBeenCalled();
+  });
+
   it("wysyła powitanie kolejką transakcyjną, z kluczem idempotencji", async () => {
     await subscribeToNewsletter({ data: input() });
 

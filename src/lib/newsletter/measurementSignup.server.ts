@@ -141,7 +141,7 @@ export async function declareMeasurementForExisting(
     const { error } = await admin
       .from("newsletter_subscribers")
       .update({
-        consents: withMeasurementDeclaration(subscriber.consents, declaration) as Json,
+        consents: withMeasurementDeclaration(subscriber.consents, declaration) as NonNullable<Json>,
       })
       .eq("id", subscriber.id)
       .eq("tenant_id", subscriber.tenantId);

@@ -140,3 +140,12 @@ export const requirePlatformAdmin = roleMiddleware(
   "platform admin role (super_admin)",
   true,
 );
+
+// Odczyt zasobu INSTALACJI (stan runnera zadań): rola redakcyjna zostaje, ale
+// tylko w najemcy domyślnym - admin/redaktor innego najemcy nie ogląda
+// konfiguracji i kolejek wspólnych dla całej instalacji.
+export const requireInstallationAdminEditor = roleMiddleware(
+  ADMIN_EDITOR_ROLES,
+  "admin/editor role of the default tenant",
+  true,
+);

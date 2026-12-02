@@ -33,6 +33,7 @@ vi.mock("@tanstack/react-start", async () =>
 vi.mock("@/integrations/supabase/require-staff", () => ({
   requireStaff: { __mw: "requireStaff" },
   requireAdminEditor: { __mw: "requireAdminEditor" },
+  requireInstallationAdminEditor: { __mw: "requireInstallationAdminEditor" },
   requirePlatformAdmin: { __mw: "requirePlatformAdmin" },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -146,11 +147,11 @@ describe("obudowa - kto w ogóle może wołać te funkcje", () => {
     ]);
   });
 
-  it("odczyt stanu automatu WYPYCHA autorów - telemetria platformy nie jest dla redakcji", () => {
-    // Ta sama rola co RPC `job_scheduler_health()` po drugiej stronie panelu
-    // zdrowia; bramki muszą być te same po obu stronach.
+  it("odczyt stanu automatu: admin/redaktor WYŁĄCZNIE najemcy domyślnego", () => {
+    // Stan runnera jest wspólny dla całej instalacji - rola w innym najemcy
+    // nie daje wglądu w jego konfigurację ani kolejki.
     expect(serverFnMeta(getJobRunnerSettings)?.middleware).toEqual([
-      { __mw: "requireAdminEditor" },
+      { __mw: "requireInstallationAdminEditor" },
     ]);
   });
 

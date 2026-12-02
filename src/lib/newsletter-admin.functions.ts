@@ -17,6 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   requireAdminEditor,
+  requireInstallationAdminEditor,
   requirePlatformAdmin,
   requireStaff,
 } from "@/integrations/supabase/require-staff";
@@ -214,7 +215,7 @@ function queueCount(source: Record<string, unknown>, key: string): number {
  * to, które naprawdę interesuje operatora: „czy poczta wychodzi".
  */
 export const getJobRunnerSettings = createServerFn({ method: "GET" })
-  .middleware([requireAdminEditor])
+  .middleware([requireInstallationAdminEditor])
   .handler(async (): Promise<JobRunnerSettings> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin

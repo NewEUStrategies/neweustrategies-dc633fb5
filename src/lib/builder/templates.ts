@@ -11,6 +11,7 @@
 //   widokowi, że to nie jest cała biblioteka (historia).
 // * Spóźniona odpowiedź poprzedniego zapytania jest odrzucana (pokolenie
 //   zapytania), więc zamknięty albo przełączony szablon nie wraca na ekran.
+import { jsonColumn } from "@/lib/content-model/json";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentTenantId } from "@/lib/tenant";
@@ -151,7 +152,7 @@ export function useSectionTemplates() {
           tenant_id: tenantId,
           name,
           scope: "section",
-          data: sectionToJson(section), // fresh ids
+          data: jsonColumn(sectionToJson(section)), // fresh ids
           created_by: uid,
         })
         .select("id")
@@ -169,9 +170,9 @@ export function useSectionTemplates() {
    */
   const update = useCallback(
     async (id: string, opts: { name?: string; section?: SectionNode }): Promise<boolean> => {
-      const patch: { name?: string; data?: Json } = {};
+      const patch: { name?: string; data?: NonNullable<Json> } = {};
       if (opts.name !== undefined) patch.name = opts.name;
-      if (opts.section) patch.data = sectionToJson(opts.section);
+      if (opts.section) patch.data = jsonColumn(sectionToJson(opts.section));
       if (Object.keys(patch).length === 0) return true;
       if (!tenantId) return false;
       const { error: writeError } = await supabase

@@ -963,7 +963,7 @@ describe("BILET na wydarzenie - zwrot cofa udział", () => {
     // Kolumna jest `NOT NULL DEFAULT '{}'`, ale jsonb dopuszcza literał
     // `'null'` - i typ `Json` go przewiduje. Odczyt `event_id` wprost z `null`
     // wywróciłby zwrot wyjątkiem, czyli pętlą ponowień z otwartym dostępem.
-    scene.order = orderRow({ metadata: null });
+    scene.order = orderRow({ metadata: null as never });
 
     const outcome = await applyRefundEffects(refundEvent());
 
@@ -1674,7 +1674,7 @@ describe("SPÓR WYGRANY - dostęp wraca", () => {
   it("zamówienie z metadanymi `null` (jsonb 'null') wraca bez dotykania zgłoszeń", async () => {
     // Lustro przypadku przy zwrocie: literał `'null'` w metadanych nie może
     // wywrócić przywrócenia dostępu po wygranym sporze.
-    scene.order = disputedOrder({ metadata: null });
+    scene.order = disputedOrder({ metadata: null as never });
 
     const outcome = await applyRefundEffects(wonEvent());
 
@@ -3963,7 +3963,7 @@ describe("nieudany zwrot zamówienia - awarie zapisu i wyścig", () => {
   });
 
   it("metadane `null` (jsonb 'null') to zwykły zakup - dostęp wraca", async () => {
-    scene.order = refundedPurchase({ metadata: null });
+    scene.order = refundedPurchase({ metadata: null as never });
     db.setResponse("payment_orders", (chain) =>
       chain.has("update") ? ok([{ id: BILLING_IDS.order }]) : ok([scene.order]),
     );

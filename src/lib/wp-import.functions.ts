@@ -14,7 +14,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { requireStaff } from "@/integrations/supabase/require-staff";
+// Import stron korzysta z poświadczeń konektora WordPress całej organizacji i
+// zapisuje strony - to praca redakcji (admin/redaktor), nie każdej roli staff.
+import { requireAdminEditor } from "@/integrations/supabase/require-staff";
 import type { Database } from "@/integrations/supabase/types";
 import type { BuilderDocument } from "@/lib/builder/types";
 import { toJson } from "@/lib/builder/types";
@@ -168,7 +170,7 @@ const listInput = z.object({
 });
 
 export const wpListPages = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((d: unknown) => listInput.parse(d))
   .handler(async ({ data }): Promise<{ pages: WpListedPage[] }> => {
     const site = encodeURIComponent(data.siteDomain);
@@ -220,7 +222,7 @@ export interface PreviewResult {
 }
 
 export const wpPreviewPage = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((d: unknown) => previewInput.parse(d))
   .handler(async ({ data }): Promise<PreviewResult> => {
     const site = encodeURIComponent(data.siteDomain);
@@ -258,7 +260,7 @@ export const wpPreviewPage = createServerFn({ method: "POST" })
 /* ======================== list existing pages ====================== */
 
 export const listExistingPages = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((_d: unknown) => ({}))
   .handler(
     async ({
@@ -357,7 +359,7 @@ async function buildPageFromWp(
 }
 
 export const wpImportPages = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((d: unknown) => importInput.parse(d))
   .handler(async ({ data, context }): Promise<{ results: ImportResultRow[] }> => {
     const { supabase, userId } = context;
@@ -561,7 +563,7 @@ interface WxrImportResultRow {
 }
 
 export const wpImportFromWxr = createServerFn({ method: "POST" })
-  .middleware([requireStaff])
+  .middleware([requireAdminEditor])
   .validator((d: unknown) => wxrImportInput.parse(d))
   .handler(async ({ data, context }): Promise<{ results: WxrImportResultRow[] }> => {
     const { supabase, userId } = context;

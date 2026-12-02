@@ -1,1 +1,2 @@
 - Gate any manual action that runs an installation-wide worker under service role (job tick, scheduler tick) with `requirePlatformAdmin`, and give manual maintenance actions a caller-tenant argument while only cron runs unscoped, because a role checked in one tenant must not act on other tenants.
+- Read installation-wide state (job runner status, shared queues) only behind a default-tenant gate (`requireInstallationAdminEditor` or `requirePlatformAdmin`), because a role granted in one tenant must not expose configuration shared by all tenants.

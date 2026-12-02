@@ -13,6 +13,7 @@
 // odsyłał cały marketing - w tym `benefits` przepuszczone przez
 // `serializeTierBenefits`, który gubi pola spoza znanego kształtu - przy każdej
 // zmianie samego badge'a.
+import { jsonColumn } from "@/lib/content-model/json";
 import type { MembershipTierRow } from "@/lib/billing/tiers";
 import { serializeTierBenefits } from "@/lib/billing/tiers";
 import type { TierMarketingPatch } from "@/lib/billing/tierMutations";
@@ -57,7 +58,7 @@ export function marketingColumns(draft: TierMarketingEditorDraft): Required<Tier
     per_seat: draft.per_seat,
     price_note_pl: draft.price_note_pl.trim() || null,
     price_note_en: draft.price_note_en.trim() || null,
-    benefits: serializeTierBenefits(draft.benefits),
+    benefits: jsonColumn(serializeTierBenefits(draft.benefits)),
   };
 }
 

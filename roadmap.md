@@ -1,5 +1,10 @@
 # Roadmap
 
+## Zgłoszenia skanu bezpieczeństwa (2026-12-02)
+
+- [x] Akcje obejmujące całą instalację (kolejka integracji, przypomnienia o wydarzeniach, czyszczenie czatu) tylko dla operatora instalacji; stan automatu tylko dla admina/redaktora najemcy domyślnego; import WordPress dla admina/redaktora; usuwanie folderu mediów tylko w katalogu najemcy; Search Console odmawia najemcy bez domeny; znany adres wraca do newslettera wyłącznie po potwierdzeniu z e-maila. Testy i kontrola typów przechodzą.
+- [ ] Licznik odsłon tylko dla opublikowanych wpisów: zmiana przygotowana w `docs/pending-db-changes/20261202070000_record_post_view_published_only.sql` - czeka na recenzowany PR i wdrożenie na polecenie.
+
 ## Powiadomienia o wzmiankach i prośbach o zdanie: e-mail, push, webhook (2026-11-20)
 
 - [x] Zmiana bazy przygotowana w `docs/pending-db-changes/20261120120000_notification_signal_channels.sql` (+ test pgTAP): natychmiastowy e-mail domyślnie wyłączony (decyzja właściciela), push „tylko wzmianki i prośby o zdanie", osobisty webhook (standard/Slack/Discord, podpis HMAC, wyłączanie po 10 porażkach albo 404/410), limit 12 e-maili/h, kolejka z ponowieniami. Sprawdzona lokalnie na uproszczonym schemacie (dwukrotne wykonanie, wszystkie scenariusze).

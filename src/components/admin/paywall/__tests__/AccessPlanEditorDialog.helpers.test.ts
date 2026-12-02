@@ -31,7 +31,8 @@ const row: AccessPlanRow = {
   for_sale: true,
   sort_order: 2,
   features_pl: ["A", 7, "B"],
-  features_en: null,
+  // Wiersz sprzed NOT NULL: helper ma znieść `null` mimo typu kolumny.
+  features_en: null as never,
   badge_pl: null,
   badge_en: "",
   highlighted: false,

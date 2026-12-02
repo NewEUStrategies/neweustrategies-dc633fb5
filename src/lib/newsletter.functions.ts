@@ -368,6 +368,12 @@ export const subscribeToNewsletter = createServerFn({ method: "POST" })
       return { ok: true, status: "exists" };
     }
 
+    // Adres JUŻ ZNANY (oczekujący albo wypisany) wraca na listę wyłącznie po
+    // kliknięciu linku z e-maila - także gdy najemca wyłączył double opt-in.
+    // Bez tego publiczny formularz pozwalał obcej osobie ponownie zapisać
+    // cudzy, wypisany adres i nadpisać jego dane jednym żądaniem.
+    const confirmByMailbox = doi || Boolean(existing);
+
     // Lista wykluczeń obowiązuje TAKŻE tutaj: e-mail potwierdzający zapis to
     // pełnoprawna wysyłka na adres, który wcześniej twardo odbił albo zgłosił
     // nas jako spam. Adres na trwałej blokadzie nie dostaje ani wiadomości,
@@ -386,7 +392,11 @@ export const subscribeToNewsletter = createServerFn({ method: "POST" })
       const hit = hits.get(email);
       if (
         hit &&
-        suppressionBlocksSignup({ reason: hit.reason, scope: hit.scope, doubleOptIn: doi })
+        suppressionBlocksSignup({
+          reason: hit.reason,
+          scope: hit.scope,
+          doubleOptIn: confirmByMailbox,
+        })
       ) {
         return { ok: false, error: "suppressed" };
       }
@@ -436,7 +446,7 @@ export const subscribeToNewsletter = createServerFn({ method: "POST" })
     };
     const crmCustom = { ...(data.custom ?? {}), ...crmCustomFromPreferences(prefs) };
 
-    if (!doi) {
+    if (!confirmByMailbox) {
       const { data: saved, error } = await supabaseAdmin
         .from("newsletter_subscribers")
         .upsert(

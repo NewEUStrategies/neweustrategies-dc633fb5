@@ -829,15 +829,16 @@ describe("gałąź „nie wiem” - instalacje bez katalogu domen", () => {
     expect(wynik.sites).toHaveLength(2);
   });
 
-  it("najemca BEZ własnej domeny też jest przepuszczany", async () => {
-    // Katalog zasiedlony (najemca B ma domenę), ale wołający jej nie ma -
-    // nie ma z czym porównywać, więc gałąź „nie wiem" obowiązuje dalej.
+  it("najemca BEZ własnej domeny w ZASIEDLONYM katalogu dostaje odmowę przed bramką", async () => {
+    // Katalog zasiedlony (najemca B ma domenę), a wołający jej nie ma: nie
+    // dowiedzie własności, więc nie zapyta wspólnego konektora o cudzą witrynę.
     katalog.rows = [tenantRow(TENANT_A, "a", null, true), tenantRow(TENANT_B, "b", DOMENA_B)];
     invalidateTenantDirectoryCache();
-    json({ rows: [] });
 
-    await expect(pytaj({ ...ZAPYTANIE, siteUrl: WITRYNA_B })).resolves.toEqual({ rows: [] });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const blad = await przechwycBlad(pytaj({ ...ZAPYTANIE, siteUrl: WITRYNA_B }));
+
+    expect(blad.message).toBe("Forbidden: site not owned by tenant");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("ale najemca Z domeną już NIE korzysta z tej gałęzi", async () => {

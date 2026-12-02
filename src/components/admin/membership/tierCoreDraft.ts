@@ -13,6 +13,7 @@
 //
 // PATCH = RÓŻNICA względem wiersza, na którym admin zaczął edycję; `features`
 // porównywane po sparsowaniu, więc sam zapis bez zmian nie jest „zmianą".
+import { jsonColumn } from "@/lib/content-model/json";
 import { parseFeaturesJson } from "@/lib/admin/membershipDrafts";
 import type { MembershipTierRow, TierCorePatch } from "@/lib/billing/tierMutations";
 
@@ -43,7 +44,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function corePatch(draft: TierCoreDraft, base: MembershipTierRow): TierCorePatch {
   const next: Required<Omit<TierCorePatch, "key">> = {
     rank: Math.round(draft.rank) || 0,
-    features: parseFeaturesJson(draft.features),
+    features: jsonColumn(parseFeaturesJson(draft.features)),
     active: draft.active,
     is_default: draft.is_default,
   };

@@ -26,7 +26,7 @@
 //   5. SEKRET NIE WYCIEKA: ani do argumentów raportu dostawy, ani do
 //      podsumowania, ani do logu błędu.
 //   6. BRAMKA ROLI: powierzchnia wołalna z sieci (`dispatchIntegrationDeliveries`)
-//      deklaruje `requireStaff`, a jedynym parametrem od wywołującego jest
+//      deklaruje `requirePlatformAdmin`, a jedynym parametrem od wywołującego jest
 //      `limit` - żadna wartość z wejścia nie wchodzi do filtra tabeli, więc
 //      z panelu nie da się dosięgnąć dostaw innego najemcy.
 //
@@ -36,7 +36,7 @@
 // odrzucone. „Brak sesji” jest tu sprawdzany jako DEKLARACJA middleware
 // (`serverFnMiddlewareNames`), a nie jako zachowanie handlera - test, który
 // udawałby jedno drugim, dawałby fałszywą pewność co do warstwy, której w ogóle
-// nie dotyka. Runtime pilnuje `requireStaff`, a bramka statyczna
+// nie dotyka. Runtime pilnuje `requirePlatformAdmin`, a bramka statyczna
 // `check:authz-snapshot`.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE.
@@ -116,7 +116,7 @@ vi.mock("@tanstack/react-start", async () => {
   return serverFnStubModule();
 });
 vi.mock("@/integrations/supabase/require-staff", () => ({
-  requireStaff: { name: "requireStaff" },
+  requirePlatformAdmin: { name: "requirePlatformAdmin" },
 }));
 // Bramka SSRF jest serwerowa i sięga do `node:dns` - bez atrapy test
 // WYSZEDŁBY DO SIECI po pierwszym adresie endpointu.
@@ -407,11 +407,11 @@ describe("dispatcher - obudowa funkcji serwerowych", () => {
     expect(SERVER_FNS.map((entry) => entry.name)).toEqual(["dispatchIntegrationDeliveries"]);
   });
 
-  it.each(SERVER_FNS)("$name deklaruje `requireStaff`", ({ fn }) => {
+  it.each(SERVER_FNS)("$name deklaruje `requirePlatformAdmin`", ({ fn }) => {
     // Bramka STRUKTURALNA: harness nie uruchamia middleware, więc to jedyne
     // miejsce, w którym da się dowieść, że funkcja je w ogóle ma. Bez niego
     // każdy anonim mógłby drenować outbox integracji obcego najemcy.
-    expect(serverFnMiddlewareNames(fn)).toContain("requireStaff");
+    expect(serverFnMiddlewareNames(fn)).toContain("requirePlatformAdmin");
   });
 
   it.each(SERVER_FNS)("$name ma metodę POST", ({ fn }) => {

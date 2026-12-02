@@ -18,13 +18,29 @@
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 /**
+ * Wynik {@link toJson}: wartość, która nie może być `null`/`undefined`, daje
+ * `NonNullable<Json>` - tego wymagają kolumny `jsonb NOT NULL` w generowanych
+ * typach bazy. Wartość dopuszczająca `null` zostaje pełnym `Json`, więc
+ * kolumna NOT NULL nadal odrzuci ją na etapie kompilacji.
+ */
+export type JsonOf<T> = null extends T ? Json : undefined extends T ? Json : NonNullable<Json>;
+
+/**
  * Zawęża wartość typowaną do `Json` przed zapisem do mapy treści widgetu,
  * pola `data` bloku albo kolumny `jsonb`. Centralizuje podwójne rzutowanie
  * `value as unknown as Json`, żeby escape-hatch żył w JEDNYM audytowalnym
  * miejscu zamiast rozsypywać się po rendererach. Wołający zapewnia, że
  * wartość jest serializowalna do JSON-a.
  */
-export const toJson = <T>(value: T): Json => value as unknown as Json;
+export const toJson = <T>(value: T): JsonOf<T> => value as unknown as JsonOf<T>;
+
+/**
+ * Wartość dla kolumny `jsonb NOT NULL`: zdejmuje `null` z typu wartości, którą
+ * wołający ZNA jako niepustą (wynik serializatora, scalony obiekt). Jedno
+ * audytowalne miejsce zamiast rzutowań rozsianych po zapisach; sama baza i tak
+ * odrzuci NULL w takiej kolumnie.
+ */
+export const jsonColumn = <T>(value: T): NonNullable<T> => value as NonNullable<T>;
 
 /**
  * Wariant tablicowy {@link toJson} - dla pól typowanych `Json[]` (`items`,

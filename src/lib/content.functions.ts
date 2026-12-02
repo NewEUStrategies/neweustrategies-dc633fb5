@@ -553,7 +553,7 @@ async function writeRevisionSnapshot(
       entity_type: params.entityType,
       entity_id: params.entityId,
       author_id: params.userId,
-      snapshot: pickRevisionSnapshot(params.row) as Json,
+      snapshot: pickRevisionSnapshot(params.row) as NonNullable<Json>,
       note: params.note,
     });
     if (error) {
@@ -1020,7 +1020,7 @@ export const duplicatePost = createServerFn({ method: "POST" })
           related_override: src.related_override,
           // Kopia NIE jest tym samym wpisem WordPressa: bez zdjęcia `wp_id`/
           // `wp_site` kolejny import mógłby dopasować oryginał do kopii.
-          custom_meta: withoutWpIdentity(src.custom_meta),
+          custom_meta: withoutWpIdentity(src.custom_meta) ?? undefined,
           seo_title_pl: src.seo_title_pl,
           seo_title_en: src.seo_title_en,
           seo_description_pl: src.seo_description_pl,

@@ -207,7 +207,7 @@ export const restoreRevision = createServerFn({ method: "POST" })
         entity_type: revision.entity_type,
         entity_id: revision.entity_id,
         author_id: userId,
-        snapshot: pickRevisionSnapshot(current) as Json,
+        snapshot: pickRevisionSnapshot(current) as NonNullable<Json>,
         note: PRE_RESTORE_NOTE,
       });
       if (backupErr) throw new Error(backupErr.message);

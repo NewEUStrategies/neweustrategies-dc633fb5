@@ -9,7 +9,7 @@
 // kontekstu żądania frameworka, więc `@tanstack/react-start` jest podmieniony
 // na łańcuch, który ODDAJE walidator i handler - ten sam wzorzec, co
 // `revisionsFunctions.test.ts` i `categoryColorSave.test.ts`. Handler dostaje
-// kontekst, który w produkcji wstawia `requireStaff` (`supabase` + `userId`).
+// kontekst, który w produkcji wstawia `requireAdminEditor` (`supabase` + `userId`).
 //
 // CO MA TU DOWÓD:
 //   1. BRAMKA KONEKTORA: bez obu kluczy w środowisku żadne zapytanie nie wychodzi,
@@ -82,7 +82,7 @@ vi.mock("@tanstack/react-start", () => {
   };
   return { createServerFn, createMiddleware: () => ({}) };
 });
-vi.mock("@/integrations/supabase/require-staff", () => ({ requireStaff: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({ requireAdminEditor: {} }));
 
 const media = vi.hoisted(() => ({
   calls: [] as Array<{ html: string; extraUrls?: string[]; includeExternal?: boolean }>,

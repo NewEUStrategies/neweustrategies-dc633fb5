@@ -789,6 +789,20 @@ describe("deleteMediaFolder - operacja NIEODWRACALNA", () => {
     });
   });
 
+  it("NIE usuwa obiektu spoza katalogu najemcy, nawet gdy wiersz na niego wskazuje", async () => {
+    // Klient serwisowy omija politykę storage: przepisany `storage_path` nie
+    // może sięgnąć po plik innego najemcy.
+    mediaWith(2, [
+      { id: MEDIA_A, storage_path: `${TENANT}/${USER}/a.png` },
+      { id: MEDIA_B, storage_path: `${OTHER_TENANT}/${USER}/cudzy.png` },
+    ]);
+    user.setResponse("media_folders", ok(null));
+
+    await callServerFn(deleteMediaFolder, { path: "/press/", recursive: true }, ctx());
+
+    expect(h.storage.removed).toEqual([[`${TENANT}/${USER}/a.png`]]);
+  });
+
   it("ODMAWIA skasowania katalogu głównego", async () => {
     await expect(
       callServerFn(deleteMediaFolder, { path: "/", recursive: true }, ctx()),

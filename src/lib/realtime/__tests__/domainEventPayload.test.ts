@@ -26,7 +26,7 @@ describe("eventPayload", () => {
 
   it("tablica, napis, liczba i null dają pusty obiekt zamiast wyjątku", () => {
     for (const payload of [["p1"], "p1", 7, null, true]) {
-      expect(eventPayload(eventWith(payload))).toEqual({});
+      expect(eventPayload(eventWith(payload as never))).toEqual({});
     }
   });
 });

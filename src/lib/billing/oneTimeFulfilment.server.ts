@@ -380,7 +380,7 @@ async function closeOpenOrder(
     .update({
       status,
       updated_at: new Date().toISOString(),
-      ...(metadata ? { metadata: metadata as Json } : {}),
+      ...(metadata ? { metadata: metadata as NonNullable<Json> } : {}),
     })
     .eq("id", order.id)
     .in("status", [...OPEN_STATUSES])
