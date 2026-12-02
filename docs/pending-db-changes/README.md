@@ -26,7 +26,9 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
 
 - `20261202070000_record_post_view_published_only.sql` - licznik odsłon przyjmuje wyłącznie
   wpisy opublikowane (anonim nie nabije odsłon szkicowi ani wpisowi wycofanemu). Jedna zmiana
-  w `record_post_view`; sygnatura i uprawnienia bez zmian.
+  w `record_post_view`; sygnatura bez zmian, uprawnienia zapisane jawnie w dotychczasowym stanie
+  (gość, zalogowany, service_role). Test: `20261202070000_record_post_view_published_only.pgtap.sql` ->
+  `git mv` do `supabase/tests/record_post_view_published_only_test.sql`.
 
 Przeniesione:
 

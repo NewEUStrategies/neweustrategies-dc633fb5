@@ -37,3 +37,7 @@ BEGIN
   VALUES (_post_id, v_tenant, _viewer_hash, auth.uid());
 END;
 $function$;
+
+-- Uprawnienia jawnie, w stanie dotychczasowym: licznik wołają goście i zalogowani.
+REVOKE ALL ON FUNCTION public.record_post_view(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_post_view(uuid, text) TO anon, authenticated, service_role;
