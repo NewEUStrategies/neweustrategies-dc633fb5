@@ -1,9 +1,11 @@
--- Odsłony tylko dla OPUBLIKOWANYCH wpisów (skan bezpieczeństwa 2026-12-01).
+-- Odsłony tylko dla publicznie widocznych wpisów (skan bezpieczeństwa 2026-12-01).
 --
 -- `record_post_view` (SECURITY DEFINER, EXECUTE dla PUBLIC) zapisywała odsłonę
--- dla dowolnego identyfikatora wpisu - także szkicu, wpisu zaplanowanego albo
--- wycofanego. Anonim znający identyfikator mógł więc nabijać licznik treści,
--- której nie widzi. Jedyna zmiana: wpis musi mieć status `published`.
+-- dla dowolnego identyfikatora wpisu - także szkicu, wpisu usuniętego albo
+-- należącego do innego najemcy. Anonim znający identyfikator mógł więc nabijać
+-- licznik treści, której nie widzi.
+-- Warunek jest zgodny z polityką "Public reads published posts": wpis musi być
+-- opublikowany, nieusunięty i należeć do najemcy bieżącego publicznego hosta.
 -- Sygnatura, uprawnienia i okno 5 minut bez zmian. Idempotentne.
 CREATE OR REPLACE FUNCTION public.record_post_view(_post_id uuid, _viewer_hash text)
  RETURNS void
@@ -21,7 +23,10 @@ BEGIN
 
   SELECT tenant_id INTO v_tenant
     FROM public.posts
-   WHERE id = _post_id AND status = 'published';
+   WHERE id = _post_id
+     AND status = 'published'
+     AND deleted_at IS NULL
+     AND tenant_id = public.public_tenant_id();
   IF v_tenant IS NULL THEN RETURN; END IF;
 
   SELECT EXISTS (

@@ -25,7 +25,8 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
   `git mv` do `supabase/tests/search_autosuggest_private_orgs_test.sql`.
 
 - `20261202070000_record_post_view_published_only.sql` - licznik odsłon przyjmuje wyłącznie
-  wpisy opublikowane (anonim nie nabije odsłon szkicowi ani wpisowi wycofanemu). Jedna zmiana
+  opublikowane, nieusunięte wpisy bieżącego najemcy (anonim nie nabije odsłon szkicowi,
+  wpisowi wycofanemu, usuniętemu ani należącemu do innego serwisu). Jedna zmiana
   w `record_post_view`; sygnatura bez zmian, uprawnienia zapisane jawnie w dotychczasowym stanie
   (gość, zalogowany, service_role). Test: `20261202070000_record_post_view_published_only.pgtap.sql` ->
   `git mv` do `supabase/tests/record_post_view_published_only_test.sql`.
