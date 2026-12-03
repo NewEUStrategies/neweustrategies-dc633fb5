@@ -106,7 +106,10 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
   return { ...actual, createServerFn, useServerFn };
 });
 
-vi.mock("@/integrations/supabase/require-staff", () => ({ requireStaff: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStaff: {},
+  requireAdminEditor: {},
+}));
 
 vi.mock("@/lib/server/wp-media.server", () => ({
   mirrorWpMedia: async (opts: { includeExternal?: boolean }) => {

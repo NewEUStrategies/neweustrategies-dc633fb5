@@ -352,28 +352,33 @@ beforeEach(() => {
   h.rpc.setData(UTWORZENIE, "entry-prasa");
   h.rpc.setData(ZAPIS_USTAWIEN, STUDIO_EVENT_ID);
 
-  h.from = supabaseFromStub();
-  h.from.setResponse("pages", (chain) => {
-    const kolumny = String(chain.argsOf("select")?.[0] ?? "");
-    // Dwa rozne odczyty tej samej tabeli: korzen wydarzenia (dla slugu
-    // „Dostosuj w builderze") i dokument strony podgladanej.
-    if (!kolumny.includes("builder_data")) {
-      return ok({
-        id: "root",
-        slug: "kongres-energetyczny",
-        title_pl: "Kongres Energetyczny",
-        title_en: "Energy Congress",
-        status: "published",
-      });
+  // Dokument strony podgladanej czyta RPC redakcji `get_entity_bodies_for_edit`
+  // (kolumny tresci `pages` nie sa czytelne przez PostgREST od 20261130230100).
+  // Pusta lista = strona bez tresci, czyli `document: null`.
+  h.rpc.setResponse("get_entity_bodies_for_edit", () => {
+    if (h.dokumentOdmawia) {
+      return fail("permission denied for function get_entity_bodies_for_edit", "42501");
     }
-    if (h.dokumentOdmawia) return fail("permission denied for table pages", "42501");
     if (h.dokumentWisi) {
       return new Promise((resolve) => {
-        h.uwolnijDokument = () => resolve(ok({ builder_data: null }));
+        h.uwolnijDokument = () => resolve(ok([]));
       });
     }
-    return ok({ builder_data: null });
+    return ok([]);
   });
+
+  h.from = supabaseFromStub();
+  // Z tabeli `pages` zostaje odczyt korzenia wydarzenia (slug dla „Dostosuj
+  // w builderze") - bez kolumn tresci.
+  h.from.setResponse("pages", () =>
+    ok({
+      id: "root",
+      slug: "kongres-energetyczny",
+      title_pl: "Kongres Energetyczny",
+      title_en: "Energy Congress",
+      status: "published",
+    }),
+  );
 });
 
 afterEach(cleanup);
