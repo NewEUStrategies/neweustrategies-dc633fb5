@@ -24,13 +24,6 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
   bez EXECUTE dla gościa. Test: `20261120220000_search_autosuggest_private_orgs.pgtap.sql` ->
   `git mv` do `supabase/tests/search_autosuggest_private_orgs_test.sql`.
 
-- `20261202070000_record_post_view_published_only.sql` - licznik odsłon przyjmuje wyłącznie
-  opublikowane, nieusunięte wpisy bieżącego najemcy (anonim nie nabije odsłon szkicowi,
-  wpisowi wycofanemu, usuniętemu ani należącemu do innego serwisu). Jedna zmiana
-  w `record_post_view`; sygnatura bez zmian, uprawnienia zapisane jawnie w dotychczasowym stanie
-  (gość, zalogowany, service_role). Test: `20261202070000_record_post_view_published_only.pgtap.sql` ->
-  `git mv` do `supabase/tests/record_post_view_published_only_test.sql`.
-
 Przeniesione:
 
 - `20261119190000_event_seats_helper_private_crm_lead_account_guard.sql` -> `supabase/migrations/`
@@ -44,3 +37,6 @@ Przeniesione:
   tylko z rolą redakcyjną) i `20261130230400_club_invite_link_group_scope.sql` (grupa linku
   zaproszenia z tego samego klubu, złożony klucz obcy); w tym samym PR (#553)
   `20261130230500_internal_link_candidates.sql` (FTS podpowiedzi linków w RPC redakcji, lustro `0434`). Testy: `supabase/tests/<nazwa migracji>_test.sql`.
+- `20261202070000_record_post_view_published_only.sql` -> `supabase/migrations/` (lustro
+  `drizzle/migrations/0436_record_post_view_published_only.sql`): licznik odsłon przyjmuje wyłącznie
+  opublikowane, nieusunięte wpisy bieżącego najemcy. Test: `supabase/tests/record_post_view_published_only_test.sql`.

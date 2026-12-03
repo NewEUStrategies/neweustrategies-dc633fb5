@@ -3053,6 +3053,13 @@
       "when": 1796112693459,
       "tag": "0435_pr553_deployment_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1796112753459,
+      "tag": "0436_record_post_view_published_only",
+      "breakpoints": true
     }
   ]
 }
