@@ -938,8 +938,12 @@ describe("panel newslettera - autorytet dostępu", () => {
       // `requirePlatformAdmin` jest w tej liście, bo to bramka WYŻSZA niż
       // personel najemcy (super_admin w najemcy domyślnym) - stoi przy zapisie
       // konfiguracji runnera, czyli przy singletonie instalacji.
+      // `requireInstallationAdminEditor` też: rola admin/redaktor, ale wyłącznie
+      // w najemcy domyślnym (odczyt stanu runnera wspólnego dla instalacji).
       const ileZBramka = (
-        source.match(/\.middleware\(\[require(Staff|AdminEditor|PlatformAdmin|Admin)\]\)/g) ?? []
+        source.match(
+          /\.middleware\(\[require(Staff|AdminEditor|InstallationAdminEditor|PlatformAdmin|Admin)\]\)/g,
+        ) ?? []
       ).length;
       expect(
         ilePublicznych,

@@ -45,7 +45,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { axeViolations, summarize } from "@/test/axe";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabase/chain";
+import { supabaseFromStub, type SupabaseFromStub } from "@/test/supabase/chain";
 import { supabaseRpcStub, type SupabaseRpcStub } from "@/test/supabase/rpc";
 import { STUDIO_EVENT_ID } from "@/test/events/adminEventStudioRows";
 import {
@@ -202,7 +202,9 @@ beforeEach(() => {
   stub().setData("admin_event_sessions_list", []);
   stub().setData("admin_event_tracks_list", []);
   stub().setData("admin_event_registrations_list", []);
-  h.db.setResponse("pages", ok({ builder_data: null }));
+  // Tresc podstrony czyta RPC redakcji `get_entity_bodies_for_edit` (kolumny
+  // tresci `pages` nie sa czytelne przez PostgREST od 20261130230100).
+  stub().setData("get_entity_bodies_for_edit", []);
 });
 
 afterEach(cleanup);
@@ -697,7 +699,10 @@ describe("EventStudioPreview - nawigacja po podstronach", () => {
 
     await waitFor(() => expect(ostatniModel().selectedPage).not.toBeNull());
     expect(ostatniModel().selectedPage?.document).toBeNull();
-    expect(h.db?.lastChain("pages")?.argsOf("eq")).toEqual(["id", "page-agenda"]);
+    expect(stub().lastCall("get_entity_bodies_for_edit")?.arg("_entity_type")).toBe("page");
+    expect(stub().lastCall("get_entity_bodies_for_edit")?.arg("_entity_ids")).toEqual([
+      "page-agenda",
+    ]);
   });
 });
 

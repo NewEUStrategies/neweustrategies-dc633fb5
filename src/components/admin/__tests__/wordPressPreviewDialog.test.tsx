@@ -83,7 +83,10 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
   return { ...actual, createServerFn, useServerFn };
 });
 
-vi.mock("@/integrations/supabase/require-staff", () => ({ requireStaff: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStaff: {},
+  requireAdminEditor: {},
+}));
 
 vi.mock("@/components/ui/dialog", () => ({
   Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>

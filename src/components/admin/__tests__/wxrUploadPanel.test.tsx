@@ -123,7 +123,10 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn, createMiddleware: () => ({}), useServerFn };
 });
 
-vi.mock("@/integrations/supabase/require-staff", () => ({ requireStaff: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStaff: {},
+  requireAdminEditor: {},
+}));
 
 // GRANICA: prawdziwe pobieranie plików po HTTP + zapis do storage.
 vi.mock("@/lib/server/wp-media.server", () => ({
