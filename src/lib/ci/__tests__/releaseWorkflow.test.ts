@@ -11,11 +11,15 @@
 //      `Required release checks`.
 //   3. Budżet bundla jechał tylko na main, więc PR #535 przeszedł zielony,
 //      a czerwony był dopiero commit scalenia.
+//   4. (2026-12-03) Lekka ścieżka dla commitów z samą dokumentacją nie może
+//      dać zielonej bramki bez zielonego rodzica ani pominąć weryfikacji przy
+//      awarii klasyfikatora (src/lib/ci/docsOnlyGate.ts).
 //
 // YAML czytamy wcięciami, bez zależności (jak billingWorkflowSecrets.test.ts):
 // test ma się zapalić przy zmianie semantyki, nie formatowania.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CI_HEAVY_JOBS } from "../docsOnlyGate";
 
 const CI = readFileSync(".github/workflows/ci.yml", "utf8").split(/\r?\n/);
 
@@ -92,7 +96,33 @@ describe("Required release checks obejmuje każdy job weryfikujący", () => {
   });
 
   it("bramka jest czerwona przy każdym wyniku innym niż success (także skipped i cancelled)", () => {
-    expect(step("release-gate", "Require successful checks")).toContain('check.result!=="success"');
+    // Semantykę (pełne CI: wyłącznie success; lekka ścieżka: wszystkie joby
+    // pominięte + werdykt rodzica) pilnuje `gateDecision` w docsOnlyGate.test.ts.
+    // Tu: krok woła tę logikę z PEŁNĄ listą jobów weryfikujących i z wynikiem
+    // klasyfikatora, a nie z czymkolwiek innym.
+    const body = step("release-gate", "Require successful checks");
+    expect(body).toContain("node scripts/ci/docs-only-gate.ts gate --classifier changes");
+    const heavy = /--heavy\s+(\S+)/.exec(body)?.[1]?.split(",");
+    expect(new Set(heavy)).toEqual(
+      new Set(jobIds.filter((id) => !["changes", "release-gate", "post-deploy"].includes(id))),
+    );
+    expect(new Set(heavy)).toEqual(new Set(CI_HEAVY_JOBS));
+    expect(body).toContain("CHECK_RESULTS: ${{ toJSON(needs) }}");
+    expect(body).toContain("DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}");
+  });
+
+  it("lekka ścieżka nie może pominąć weryfikacji przy awarii klasyfikatora", () => {
+    // `!cancelled()` zdejmuje domyślne success(): czerwony albo pominięty
+    // `changes` nie pomija jobów, a pusty wynik (`docs_only` != 'true') = pełne CI.
+    for (const id of CI_HEAVY_JOBS) {
+      expect(jobKey(id, "needs"), id).toBe("changes");
+      expect(jobKey(id, "if"), id).toBe(
+        "${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}",
+      );
+    }
+    expect(step("changes", "Classify the push (docs-only or full CI)")).toContain(
+      "node scripts/ci/docs-only-gate.ts classify",
+    );
   });
 
   it("budżety bundla i czystość ścieżki startowej jadą także na PR-ach", () => {
