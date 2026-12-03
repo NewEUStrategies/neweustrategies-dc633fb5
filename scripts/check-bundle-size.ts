@@ -2330,7 +2330,12 @@ const FROZEN_BUDGET_KB = {
   // public +50,7 od scalenia PR #549 - akceptacja regulaminu, moduł
   // przejrzystości instytucjonalnej, zgody i treści prawne. Pomiar obu drzew
   // i rozbicie per chunk przy `overall` niżej. Host 2919,7 -> 2920 -> +1.
-  public: 2921,
+  // Ratchet 2921 -> 2980 (2026-12-03, ten sam PR), decyzją właściciela z 2026-12-03 („bezpieczniej - podnieś jeszcze budżety"):
+  // zapas zamiast formuły „sufit + 1". Host 2919,7, runner 2919,8 -> zapas
+  // 60,2 KB (2,0%), czyli tuż nad progiem ostrzeżenia `HEADROOM_WARN_PCT`.
+  // Koszt: wzrost do ~60 KB przejdzie bez czerwonej bramki - kronika
+  // i raport ruchów nadal go pokażą.
+  public: 2980,
   // gzip JS łącznie z kodem tylko adminowym. Zmierzone NA RUNNERZE 2026-08-19
   // (run 2397 i 2408, identycznie): 3892,0 przy 790 plikach.
   // Floor 3893, NIE 3892 - i to nie zapas, tylko granica zaokrąglenia.
@@ -2861,7 +2866,10 @@ const FROZEN_BUDGET_KB = {
   // 579 w zamrożonych progach.
   // Host 5546,6 -> 5547 -> +1, public 2919,7 -> 2920 -> +1 (różnica hostów;
   // runner zmierzył 5546,6 / 2919,8 na tym samym kodzie).
-  overall: 5548,
+  // Ratchet 5548 -> 5665 (2026-12-03, ten sam PR), decyzją właściciela z 2026-12-03 („bezpieczniej - podnieś jeszcze budżety"):
+  // zapas zamiast formuły. Host i runner 5546,6 -> zapas 118,4 KB (2,1%),
+  // nad progiem ostrzeżenia. Koszt jak przy `public` wyżej.
+  overall: 5665,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).
@@ -2983,7 +2991,11 @@ const FROZEN_BUDGET_KB = {
   // `ContentAreaStyle` (inline, już SSR), żeby nie obciążać arkusza; arkusz jest po
   // zmianie wspólnych selektorów, żeby gzip łapał powtórzenia. Baza 99,80 KB
   // (102 195 B), gałąź 100,01 KB (102 414 B) -> 101. Zapas po podniesieniu ~1,0 KB.
-  css: 101,
+  // 2026-12-03: css 101 -> 104, decyzją właściciela z 2026-12-03 („bezpieczniej - podnieś jeszcze budżety").
+  // Arkusze NIE urosły od scalenia PR #549 (b6e47046b i ta gałąź: 101,0), ale
+  // zapas wynosił 0,0 KB - każdy nowy selektor zapalał bramkę. Zapas po
+  // podniesieniu 3,0 KB (2,9%).
+  css: 104,
   // 2026-09-07: publicCss 74 -> 75. PRZEFLOOROWANE ŚWIADOMIE, z pomiarem
   // przyczyny i z rachunkiem wymiany - bo tego wymaga reguła na końcu tego
   // pliku, a nie dlatego, że próg „przeszkadzał".
@@ -3028,7 +3040,10 @@ const FROZEN_BUDGET_KB = {
   // 2026-10-10: publicCss 83 -> 85 (wpis XXVI), decyzją zamawiającego.
   // +0,4 KB: tokeny ramp map w trzech motywach, `map.css`, zwolnienie
   // typografii wykresu; baza 82,8, gałąź 83,2 -> 84 -> +1.
-  publicCss: 85,
+  // 2026-12-03: publicCss 85 -> 87, decyzją właściciela z 2026-12-03 („bezpieczniej - podnieś jeszcze budżety").
+  // Bez wzrostu od PR #549 (84,4 na obu drzewach); zapas 0,6 KB (0,7%) ->
+  // 2,6 KB (3,0%).
+  publicCss: 87,
   // gzip STATYCZNEGO DOMKNIĘCIA ŚCIEŻKI BOOTOWANIA: chunki wstrzykiwane przez
   // SSR jako `<script type="module">` plus wszystko, co z nich osiągalne
   // KRAWĘDZIĄ STATYCZNĄ (`import()` krawędzią inicjalizacyjną nie jest). Ten sam
