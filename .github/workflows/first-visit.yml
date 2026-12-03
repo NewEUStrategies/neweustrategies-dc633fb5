@@ -1,10 +1,14 @@
 name: First visit on production artifacts
 
-# Pomiar A/B nie blokuje PR-ów: jedzie po scaleniu do main (bazą jest poprzedni
-# commit main) albo ręcznie z dowolnej gałęzi (bazą jest main).
+# Pomiar A/B nie blokuje PR-ów ani wydania (nie jest wymaganym statusem):
+# jedzie CO NOC na main (bazą jest stan main sprzed doby, job `plan`) albo
+# ręcznie z dowolnej gałęzi (bazą jest main). Do 2026-12-03 jechał na każdym
+# pushu do main - przy ~140 commitach miesięcznie w prywatnym repozytorium to
+# była jedna z głównych pozycji minut GitHub Actions (decyzja właściciela
+# z 2026-12-03: pomiary wydajności co noc, wymagane kontrole bez zmian).
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "53 1 * * *"
   workflow_dispatch:
 
 permissions:
@@ -15,7 +19,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # BAZA POMIARU A/B (od 2026-12-03 pomiar jedzie co noc, nie na każdym
+  # pushu - patrz nagłówek). Nocny przebieg porównuje HEAD main ze stanem main
+  # sprzed doby (ostatni commit z datą nie późniejszą niż 24 h temu); brak
+  # nowych commitów = pomiar pominięty, bez budowania artefaktów. Ręczne
+  # uruchomienie: bazą jest main, jak dotąd.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      baseline: ${{ steps.base.outputs.baseline }}
+      run: ${{ steps.base.outputs.run }}
+    steps:
+      - name: Resolve the A/B baseline
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            until="$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"
+            baseline="$(gh api "repos/$REPOSITORY/commits?sha=$HEAD_SHA&until=$until&per_page=1" --jq '.[0].sha // empty')"
+            if [ -z "$baseline" ] || [ "$baseline" = "$HEAD_SHA" ]; then
+              echo "Brak nowych commitow na main od $until - pomiar pominiety."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            baseline="main"
+          fi
+          echo "Baza: $baseline, kandydat: $HEAD_SHA"
+          echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
   first-visit:
+    needs: plan
+    if: ${{ needs.plan.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     # 20 -> 45 min, bo doszedł raport A/B Lighthouse'a (werdykt M2, 2026-10-03).
     # Arytmetyka: dotychczasowy job 13,2 min (run 37142944502: dwa buildy
@@ -35,7 +76,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: baseline
-          ref: ${{ github.event.before || 'main' }}
+          ref: ${{ needs.plan.outputs.baseline }}
       - uses: actions/checkout@v7
         with:
           path: candidate
