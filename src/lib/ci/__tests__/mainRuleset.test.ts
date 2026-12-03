@@ -158,7 +158,9 @@ describe("workflowChecks", () => {
     const byFile = new Map(realContext().workflows.map((w) => [w.file, w]));
     expect(byFile.get("ci.yml")).toMatchObject({ pullRequest: true });
     expect(byFile.get("ci.yml")?.checks).toContain("Required release checks");
-    expect(byFile.get("e2e.yml")?.checks).toEqual(["e2e", "e2e-seeded"]);
+    // `changes` to klasyfikator lekkiej ścieżki dla dokumentacji (2026-12-03),
+    // nie wymagany status.
+    expect(byFile.get("e2e.yml")?.checks).toEqual(["changes", "e2e", "e2e-seeded"]);
     expect(byFile.get("cms-widget-performance.yml")?.pullRequest).toBe(false);
   });
 });

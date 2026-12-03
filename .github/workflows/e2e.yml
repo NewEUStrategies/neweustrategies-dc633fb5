@@ -19,7 +19,41 @@ concurrency:
 # (see playwright.config.ts webServer). Backend-agnostic specs (placeholder
 # Supabase creds) keep this gating real regressions, not data state.
 jobs:
+  # LEKKA ŚCIEŻKA DLA DOKUMENTACJI (decyzja właściciela z 2026-12-03, zob.
+  # ci.yml). Push na main zmieniający wyłącznie `roadmap.md` lub `docs/` pomija
+  # oba joby TYLKO wtedy, gdy `e2e` i `e2e-seeded` rodzica są już zielone (ten
+  # sam kod) - pominięty job GitHub liczy jako spełniony wymagany status.
+  # Rodzic w toku, anulowany, czerwony albo bez statusu, awaria klasyfikatora
+  # i każda zmiana kodu = oba joby w całości.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      mirrored: ${{ steps.classify.outputs.mirrored }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/ci/docs-only-gate.ts
+            src/lib/ci/docsOnlyGate.ts
+            .node-version
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Classify the push and check the parent's E2E
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/ci/docs-only-gate.ts classify --mirror-checks e2e,e2e-seeded
+
   e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.mirrored != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -66,6 +100,8 @@ jobs:
   # editorial flow and checks SSR/SEO surfaces. Runs as a separate job so the
   # backend-agnostic smoke above keeps its fast, dependency-free signal.
   e2e-seeded:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.mirrored != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

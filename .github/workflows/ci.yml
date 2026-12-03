@@ -19,8 +19,18 @@ name: CI
 # nie sprawdzały, czerwieniła main dopiero po scaleniu (PR #535: overall
 # +4,7 KB, próg przekroczony dopiero na commicie scalenia). Sprawdzenie trwa
 # sekundy na buildzie, który job i tak robi. Pomiary A/B (first-visit, Lighthouse,
-# widgety CMS) mają własne workflowy, uruchamiane po scaleniu do main albo
-# ręcznie.
+# widgety CMS) mają własne workflowy, uruchamiane co noc na main albo ręcznie
+# (do 2026-12-03 jechały po każdym pushu do main).
+#
+# LEKKA ŚCIEŻKA DLA DOKUMENTACJI (decyzja właściciela z 2026-12-03). Push na
+# main, który w całym zakresie zmienia wyłącznie `roadmap.md` lub `docs/`
+# (job `changes`, scripts/ci/docs-only-gate.ts, logika i niezmienniki
+# w src/lib/ci/docsOnlyGate.ts), pomija verify, test-shards, build, pgtap
+# i pg-harness - kod jest bajt w bajt ten sam co w rodzicu (`github.event.before`).
+# `Required release checks` czeka wtedy na TEN SAM status rodzica i powtarza
+# jego werdykt: zielony tylko przy zielonym rodzicu, czerwony przy czerwonym,
+# czerwony po 50 min bez werdyktu. PR-y, inne gałęzie, force-push, awaria
+# klasyfikatora i każda zmiana poza dokumentacją = pełne CI.
 on:
   push:
     branches: [main]
@@ -38,14 +48,46 @@ env:
 # od CI; przy wspólnej grupie anulowane przebiegi zostawiały opublikowane
 # commity (np. ed8d4bddf, a56f17b96, c20775901) bez żadnego werdyktu, a dowód
 # wdrożenia (`post-deploy` na commicie bota z wyzwalaczem) mógł zginąć pod
-# następnym pushem. Repozytorium jest publiczne - minuty standardowych
-# runnerów nic nie kosztują, rośnie tylko kolejka przy serii pushy.
+# następnym pushem. UWAGA (2026-12-03): repozytorium jest PRYWATNE, więc minuty
+# runnerów są liczone w budżecie GitHub Actions - stąd lekka ścieżka dla
+# commitów z samą dokumentacją (nagłówek) i nocne pomiary wydajności; pełny,
+# nieanulowany przebieg dla każdego commitu z kodem zostaje.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Klasyfikator lekkiej ścieżki (nagłówek). Nigdy nie kończy się błędem:
+  # każda awaria = `docs_only=false`, czyli pełne CI; joby niżej mają
+  # `!cancelled()`, więc awaria samego joba też nie pomija weryfikacji.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/ci/docs-only-gate.ts
+            src/lib/ci/docsOnlyGate.ts
+            .node-version
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Classify the push (docs-only or full CI)
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/ci/docs-only-gate.ts classify
+
   verify:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # 30, nie 15: od 2026-11-22 job nie mieścił się w 15 minutach na `main`
     # i na PR-ach - `Lint` był ANULOWANY limitem (stan `cancelled`, a z nim
@@ -266,6 +308,8 @@ jobs:
         run: bun run lint
 
   test-shards:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -294,6 +338,8 @@ jobs:
         run: bunx vitest run --shard=${{ matrix.shard }}/4
 
   build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -394,6 +440,8 @@ jobs:
           retention-days: 7
 
   pgtap:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -474,6 +522,8 @@ jobs:
         run: supabase test db
 
   pg-harness:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -571,14 +621,36 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run check:migration-ledger
 
+  # Pełne CI: zielona wyłącznie, gdy każdy job weryfikujący zakończył się
+  # `success` (`skipped` i `cancelled` też czerwienią). Lekka ścieżka: każdy
+  # z nich MUSI być pominięty, a werdykt to `Required release checks` rodzica
+  # (czekanie do 50 min; brak werdyktu = czerwień). Logika i testy:
+  # src/lib/ci/docsOnlyGate.ts (`gateDecision`, `mirrorVerdict`).
   release-gate:
     name: Required release checks
     if: ${{ !cancelled() }}
-    needs: [verify, test-shards, build, pgtap, pg-harness]
+    needs: [changes, verify, test-shards, build, pgtap, pg-harness]
+    permissions:
+      contents: read
+      checks: read
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/ci/docs-only-gate.ts
+            src/lib/ci/docsOnlyGate.ts
+            .node-version
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - name: Require successful checks
         env:
           CHECK_RESULTS: ${{ toJSON(needs) }}
-        run: |
-          node -e 'const checks=JSON.parse(process.env.CHECK_RESULTS); if(Object.values(checks).some(check=>check.result!=="success")) process.exit(1)'
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+          POLL_TIMEOUT_MINUTES: "50"
+        run: node scripts/ci/docs-only-gate.ts gate --classifier changes --heavy verify,test-shards,build,pgtap,pg-harness

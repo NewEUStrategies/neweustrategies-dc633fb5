@@ -1,12 +1,14 @@
 name: Lighthouse CI
 
 on:
-  # Runs after merges to main and on demand - not on PRs (see ci.yml). Lighthouse
+  # Runs NIGHTLY on main and on demand - not on PRs (see ci.yml). Lighthouse
   # runs in one of two honest modes (deployed vs production artifact) depending
-  # on whether LHCI_URL is set; the concurrency group cancels superseded runs to
-  # keep Actions minutes bounded.
-  push:
-    branches: [main]
+  # on whether LHCI_URL is set; neither compares commits, so one run a day
+  # measures what the last push of the day used to. Until 2026-12-03 it ran on
+  # every push to main; owner decision of 2026-12-03 moved it to a nightly run
+  # (GitHub Actions minutes in a private repository). Not a required status.
+  schedule:
+    - cron: "23 2 * * *"
   workflow_dispatch:
 
 concurrency:
