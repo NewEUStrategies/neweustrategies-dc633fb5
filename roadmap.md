@@ -1,9 +1,24 @@
 # Roadmap
 
+## Polecenie przeprowadzenia PR i wdrożenia licznika (2026-12-03, 10:01 UTC)
+
+- [x] Odczyt GitHub i żywej bazy: PR #554 scalony; pgTAP i pg-harness zielone; 0435 zastosowany, 0436 oczekuje; produkcyjne RPC nadal bez warunku publikacji.
+- [x] Otwarty PR #555 `fix/pr554-release-cookie-scope`, commit `1a5268f0422dd93c6ffb6db4088d844ef9121064`: dokładne dopasowanie etykiety w teście bootu; bez zmiany czterech kategorii i kontroli hydratacji. Chromium na działającym `/cookies`: stary selektor 5 wyników (dolicza opis Plausible), dokładny 4; lista zawiera 4 kategorie. Hash pliku dowodzi tylko zmiany asercji i jednego komentarza. Test pełnego artefaktu pozostaje zadaniem CI.
+- [ ] Przegląd PR #555, usunięcie przekroczeń rozmiaru wydania w recenzowanym PR i zielone Required release checks; nie podnosić limitów. Blokada wdrożenia pozostaje: PR #555 usuwa tylko błąd testu, nie przekroczenia JS.
+- [ ] Na polecenie właściciela wdrożyć 0436 zgodnie z runbookiem i zamknąć wyłącznie lov_finding_200276e12c0c4d86 po potwierdzeniu działania w bazie. Blokada: nieudane kontrole wydania.
+
+## Weryfikacja i wdrożenie PR #554 (2026-12-03)
+
+- [x] Merge `38b280076` i jedyny commit gałęzi `38ca8ac66` obecne w HEAD; drzewo scalenia identyczne z końcem gałęzi. PR nie tworzy tabel ani widoków, aktualizuje `record_post_view(uuid,text)`.
+- [x] Kontrola bazy przed wdrożeniem: wpis 0435 zastosowany, tylko 0436 oczekuje; funkcja nadal ma stare ciało.
+- [x] Kontrakt żywej bazy: 1957 wymaganych obiektów bez braków, 795 kolumn bez nowego dryfu (5 historycznych różnic poza PR). Katalog public: 387 tabel, wszystkie RLS, 15 widoków, 1885 sygnatur funkcji; `posts`, `post_views`, `public_tenant_id()` i `record_post_view(uuid,text)` istnieją.
+- [x] Testy zakresowe lokalnie: 297 przechodzi; 4 testy dyskowej historii Git blokuje zakaz `git init` w sandboxie, lokalny pgTAP niedostępny (brak serwera PostgreSQL). GitHub na merge: `pgtap` i `pg-harness` sukces. Strony i rzeczywisty artykuł w podglądzie oraz na produkcji HTTP 200, bez błędów JS; build podglądu OK.
+- [ ] Wdrożyć 0436 jednym wyzwalaczem i sprawdzić rejestr, definicję oraz granty: BLOKADA - job `build` na merge PR #554 zakończony niepowodzeniem (GitHub run 47079867956, job 144160677404). Public JS 2919.8 KB > 2881 KB, overall 5546.6 KB > 5486 KB; test `/cookies` oczekuje 4 etykiet „Włączone”, otrzymuje 5. Runbook §4.1 wymaga zielonego `Required release checks`; nie uruchomiono migratora, nie zmieniono bazy ani progów CI. Wymagana naprawa wydania w recenzowanym PR. Publikacja frontu nie jest wymagana przez PR #554 (brak zmian frontu); pełne wdrożenie pozostaje niepotwierdzone do zastosowania 0436.
+
 ## Zgłoszenia skanu bezpieczeństwa (2026-12-02)
 
 - [x] Akcje obejmujące całą instalację (kolejka integracji, przypomnienia o wydarzeniach, czyszczenie czatu) tylko dla operatora instalacji; stan automatu tylko dla admina/redaktora najemcy domyślnego; import WordPress dla admina/redaktora; usuwanie folderu mediów tylko w katalogu najemcy; Search Console odmawia najemcy bez domeny; znany adres wraca do newslettera wyłącznie po potwierdzeniu z e-maila. Testy i kontrola typów przechodzą.
-- [ ] Licznik odsłon tylko dla opublikowanych wpisów: zmiana przygotowana w `docs/pending-db-changes/20261202070000_record_post_view_published_only.sql` - czeka na recenzowany PR i wdrożenie na polecenie.
+- [ ] Licznik odsłon tylko dla opublikowanych wpisów: poprawka scalona w PR #554 jako `supabase/migrations/20261202070000_record_post_view_published_only.sql` (0436); wdrożenie blokują nieudane kontrole wydania opisane powyżej.
 
 ## Powiadomienia o wzmiankach i prośbach o zdanie: e-mail, push, webhook (2026-11-20)
 
