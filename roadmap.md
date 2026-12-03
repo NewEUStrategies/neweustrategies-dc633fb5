@@ -3,8 +3,8 @@
 ## Polecenie przeprowadzenia PR i wdrożenia licznika (2026-12-03, 10:01 UTC)
 
 - [x] Odczyt GitHub i żywej bazy: PR #554 scalony; pgTAP i pg-harness zielone; 0435 zastosowany, 0436 oczekuje; produkcyjne RPC nadal bez warunku publikacji.
-- [ ] Przygotować PR naprawiający zakres testu zgód, bez zmiany czterech kategorii i bez osłabiania kontroli hydratacji.
-- [ ] Usunąć przekroczenia rozmiaru wydania w recenzowanym PR i uzyskać zielone Required release checks; nie podnosić limitów.
+- [x] Otwarty PR #555 `fix/pr554-release-cookie-scope`, commit `1a5268f0422dd93c6ffb6db4088d844ef9121064`: dokładne dopasowanie etykiety w teście bootu; bez zmiany czterech kategorii i kontroli hydratacji. Chromium na działającym `/cookies`: stary selektor 5 wyników (dolicza opis Plausible), dokładny 4; lista zawiera 4 kategorie. Hash pliku dowodzi tylko zmiany asercji i jednego komentarza. Test pełnego artefaktu pozostaje zadaniem CI.
+- [ ] Przegląd PR #555, usunięcie przekroczeń rozmiaru wydania w recenzowanym PR i zielone Required release checks; nie podnosić limitów. Blokada wdrożenia pozostaje: PR #555 usuwa tylko błąd testu, nie przekroczenia JS.
 - [ ] Na polecenie właściciela wdrożyć 0436 zgodnie z runbookiem i zamknąć wyłącznie lov_finding_200276e12c0c4d86 po potwierdzeniu działania w bazie. Blokada: nieudane kontrole wydania.
 
 ## Weryfikacja i wdrożenie PR #554 (2026-12-03)
