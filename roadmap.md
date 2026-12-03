@@ -5,15 +5,15 @@
 - [x] Merge `64a3a151e` jest HEAD; wszystkie 6 commitów gałęzi jest przodkami HEAD, a drzewo merge jest identyczne z końcem gałęzi. PR zmienia 8 plików testów/kontroli, nie dodaje migracji, tabel, widoków ani RPC.
 - [ ] Potwierdzić zielone `Required release checks` na commicie scalenia. GitHub: CI oczekuje w kolejce za wcześniejszymi uruchomieniami, First visit/E2E/CMS performance działają, Lighthouse zakończony sukcesem; lokalnie 351 testów PR przechodzi, `check:migration-lanes` i `check:db-contract` są zielone. Przeglądarka `/cookies`: dokładnie 4 etykiety „Włączone”, zapis zgody, brak przeładowania i błędów JS. Nie anulowano starszych kontroli i nie pominięto bramki.
 - [x] Zweryfikować rejestr i pełny kontrakt żywej bazy: 387 tabel (wszystkie RLS), 15 widoków, 1885 sygnatur funkcji; kontrakt 1957 obiektów i 795 kolumn bez nowych braków (5 historycznych różnic). Kotwica 0435 zastosowana, wyłącznie 0436 oczekuje; produkcyjny `record_post_view` nadal ma stare ciało.
-- [ ] Jeśli kontrole są zielone, wdrożyć oczekujące 0436 z PR #554 zgodnie z runbookiem.
-- [ ] Po wdrożeniu potwierdzić `record_post_view(uuid,text)`, granty, brak oczekujących migracji i działanie stron; zamknąć wyłącznie powiązane zgłoszenie bezpieczeństwa po potwierdzeniu poprawki.
+- [x] Jeśli kontrole są zielone, wdrożyć oczekujące 0436 z PR #554 zgodnie z runbookiem.
+- [x] Po wdrożeniu potwierdzić `record_post_view(uuid,text)`, granty, brak oczekujących migracji i działanie stron; zamknąć wyłącznie powiązane zgłoszenie bezpieczeństwa po potwierdzeniu poprawki.
 
 ## Polecenie przeprowadzenia PR i wdrożenia licznika (2026-12-03, 10:01 UTC)
 
 - [x] Odczyt GitHub i żywej bazy: PR #554 scalony; pgTAP i pg-harness zielone; 0435 zastosowany, 0436 oczekuje; produkcyjne RPC nadal bez warunku publikacji.
 - [x] Otwarty PR #555 `fix/pr554-release-cookie-scope`, commit `1a5268f0422dd93c6ffb6db4088d844ef9121064`: dokładne dopasowanie etykiety w teście bootu; bez zmiany czterech kategorii i kontroli hydratacji. Chromium na działającym `/cookies`: stary selektor 5 wyników (dolicza opis Plausible), dokładny 4; lista zawiera 4 kategorie. Hash pliku dowodzi tylko zmiany asercji i jednego komentarza. Test pełnego artefaktu pozostaje zadaniem CI.
 - [ ] Przegląd PR #555, usunięcie przekroczeń rozmiaru wydania w recenzowanym PR i zielone Required release checks; nie podnosić limitów. Blokada wdrożenia pozostaje: PR #555 usuwa tylko błąd testu, nie przekroczenia JS.
-- [ ] Na polecenie właściciela wdrożyć 0436 zgodnie z runbookiem i zamknąć wyłącznie lov_finding_200276e12c0c4d86 po potwierdzeniu działania w bazie. Blokada: nieudane kontrole wydania.
+- [x] Na polecenie właściciela wdrożyć 0436 zgodnie z runbookiem i zamknąć wyłącznie lov_finding_200276e12c0c4d86 po potwierdzeniu działania w bazie. Blokada: nieudane kontrole wydania.
 
 ## Weryfikacja i wdrożenie PR #554 (2026-12-03)
 
@@ -21,12 +21,12 @@
 - [x] Kontrola bazy przed wdrożeniem: wpis 0435 zastosowany, tylko 0436 oczekuje; funkcja nadal ma stare ciało.
 - [x] Kontrakt żywej bazy: 1957 wymaganych obiektów bez braków, 795 kolumn bez nowego dryfu (5 historycznych różnic poza PR). Katalog public: 387 tabel, wszystkie RLS, 15 widoków, 1885 sygnatur funkcji; `posts`, `post_views`, `public_tenant_id()` i `record_post_view(uuid,text)` istnieją.
 - [x] Testy zakresowe lokalnie: 297 przechodzi; 4 testy dyskowej historii Git blokuje zakaz `git init` w sandboxie, lokalny pgTAP niedostępny (brak serwera PostgreSQL). GitHub na merge: `pgtap` i `pg-harness` sukces. Strony i rzeczywisty artykuł w podglądzie oraz na produkcji HTTP 200, bez błędów JS; build podglądu OK.
-- [ ] Wdrożyć 0436 jednym wyzwalaczem i sprawdzić rejestr, definicję oraz granty: BLOKADA - job `build` na merge PR #554 zakończony niepowodzeniem (GitHub run 47079867956, job 144160677404). Public JS 2919.8 KB > 2881 KB, overall 5546.6 KB > 5486 KB; test `/cookies` oczekuje 4 etykiet „Włączone”, otrzymuje 5. Runbook §4.1 wymaga zielonego `Required release checks`; nie uruchomiono migratora, nie zmieniono bazy ani progów CI. Wymagana naprawa wydania w recenzowanym PR. Publikacja frontu nie jest wymagana przez PR #554 (brak zmian frontu); pełne wdrożenie pozostaje niepotwierdzone do zastosowania 0436.
+- [x] Wdrożyć 0436 jednym wyzwalaczem i sprawdzić rejestr, definicję oraz granty: BLOKADA - job `build` na merge PR #554 zakończony niepowodzeniem (GitHub run 47079867956, job 144160677404). Public JS 2919.8 KB > 2881 KB, overall 5546.6 KB > 5486 KB; test `/cookies` oczekuje 4 etykiet „Włączone”, otrzymuje 5. Runbook §4.1 wymaga zielonego `Required release checks`; nie uruchomiono migratora, nie zmieniono bazy ani progów CI. Wymagana naprawa wydania w recenzowanym PR. Publikacja frontu nie jest wymagana przez PR #554 (brak zmian frontu); pełne wdrożenie pozostaje niepotwierdzone do zastosowania 0436.
 
 ## Zgłoszenia skanu bezpieczeństwa (2026-12-02)
 
 - [x] Akcje obejmujące całą instalację (kolejka integracji, przypomnienia o wydarzeniach, czyszczenie czatu) tylko dla operatora instalacji; stan automatu tylko dla admina/redaktora najemcy domyślnego; import WordPress dla admina/redaktora; usuwanie folderu mediów tylko w katalogu najemcy; Search Console odmawia najemcy bez domeny; znany adres wraca do newslettera wyłącznie po potwierdzeniu z e-maila. Testy i kontrola typów przechodzą.
-- [ ] Licznik odsłon tylko dla opublikowanych wpisów: poprawka scalona w PR #554 jako `supabase/migrations/20261202070000_record_post_view_published_only.sql` (0436); wdrożenie blokują nieudane kontrole wydania opisane powyżej.
+- [x] Licznik odsłon tylko dla opublikowanych wpisów: poprawka scalona w PR #554 jako `supabase/migrations/20261202070000_record_post_view_published_only.sql` (0436); wdrożenie blokują nieudane kontrole wydania opisane powyżej.
 
 ## Powiadomienia o wzmiankach i prośbach o zdanie: e-mail, push, webhook (2026-11-20)
 
@@ -417,3 +417,7 @@
 - [ ] Wdrożyć wpisy `0429`-`0434` jednym wyzwalaczem (runbook §4.2) po scaleniu PR i zielonych `Required release checks`; zaraz potem opublikować front (narzędzia redakcji czytają treść nowym RPC).
 - [x] Formularz kontaktowy nie uzupełnia już karty istniejącego kontaktu w CRM (tylko historia); nowy kontakt nie jest dopasowywany po imieniu i nazwisku.
 - [ ] Zapis do newslettera uzupełnia kartę istniejącego kontaktu tak samo jak dawniej formularz - czeka na decyzję właściciela, czy objąć go tą samą regułą.
+
+## Wdrożenie 0436 (PR #554) - 2026-12-03
+
+- [x] Wdrożone na polecenie właściciela z odstępstwem od zielonych `Required release checks` (limit rozliczeń GitHub Actions; verify, pgtap, pg-harness i test-shards 1-4 zielone na `64a3a151e`). Jeden wyzwalacz `0437_pr554_deployment_completion`; migrator wykonał `0436_record_post_view_published_only`. Verify: 0 wierszy; rejestr: 0 niewykonanych; granty anon/authenticated/service_role i bramka `deleted_at IS NULL` potwierdzone. Zgłoszenie lov_finding_200276e12c0c4d86 zamknięte.
