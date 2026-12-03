@@ -1,5 +1,12 @@
 # Roadmap
 
+## Polecenie przeprowadzenia PR i wdrożenia licznika (2026-12-03, 10:01 UTC)
+
+- [x] Odczyt GitHub i żywej bazy: PR #554 scalony; pgTAP i pg-harness zielone; 0435 zastosowany, 0436 oczekuje; produkcyjne RPC nadal bez warunku publikacji.
+- [ ] Przygotować PR naprawiający zakres testu zgód, bez zmiany czterech kategorii i bez osłabiania kontroli hydratacji.
+- [ ] Usunąć przekroczenia rozmiaru wydania w recenzowanym PR i uzyskać zielone Required release checks; nie podnosić limitów.
+- [ ] Na polecenie właściciela wdrożyć 0436 zgodnie z runbookiem i zamknąć wyłącznie lov_finding_200276e12c0c4d86 po potwierdzeniu działania w bazie. Blokada: nieudane kontrole wydania.
+
 ## Weryfikacja i wdrożenie PR #554 (2026-12-03)
 
 - [x] Merge `38b280076` i jedyny commit gałęzi `38ca8ac66` obecne w HEAD; drzewo scalenia identyczne z końcem gałęzi. PR nie tworzy tabel ani widoków, aktualizuje `record_post_view(uuid,text)`.
