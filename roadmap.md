@@ -1,5 +1,13 @@
 # Roadmap
 
+## Weryfikacja i wdrożenie PR #556 (2026-12-03)
+
+- [x] Merge `64a3a151e` jest HEAD; wszystkie 6 commitów gałęzi jest przodkami HEAD, a drzewo merge jest identyczne z końcem gałęzi. PR zmienia 8 plików testów/kontroli, nie dodaje migracji, tabel, widoków ani RPC.
+- [ ] Potwierdzić zielone `Required release checks` na commicie scalenia. GitHub: CI oczekuje w kolejce za wcześniejszymi uruchomieniami, First visit/E2E/CMS performance działają, Lighthouse zakończony sukcesem; lokalnie 351 testów PR przechodzi, `check:migration-lanes` i `check:db-contract` są zielone. Przeglądarka `/cookies`: dokładnie 4 etykiety „Włączone”, zapis zgody, brak przeładowania i błędów JS. Nie anulowano starszych kontroli i nie pominięto bramki.
+- [x] Zweryfikować rejestr i pełny kontrakt żywej bazy: 387 tabel (wszystkie RLS), 15 widoków, 1885 sygnatur funkcji; kontrakt 1957 obiektów i 795 kolumn bez nowych braków (5 historycznych różnic). Kotwica 0435 zastosowana, wyłącznie 0436 oczekuje; produkcyjny `record_post_view` nadal ma stare ciało.
+- [ ] Jeśli kontrole są zielone, wdrożyć oczekujące 0436 z PR #554 zgodnie z runbookiem.
+- [ ] Po wdrożeniu potwierdzić `record_post_view(uuid,text)`, granty, brak oczekujących migracji i działanie stron; zamknąć wyłącznie powiązane zgłoszenie bezpieczeństwa po potwierdzeniu poprawki.
+
 ## Polecenie przeprowadzenia PR i wdrożenia licznika (2026-12-03, 10:01 UTC)
 
 - [x] Odczyt GitHub i żywej bazy: PR #554 scalony; pgTAP i pg-harness zielone; 0435 zastosowany, 0436 oczekuje; produkcyjne RPC nadal bez warunku publikacji.
