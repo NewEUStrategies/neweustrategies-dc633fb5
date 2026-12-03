@@ -133,7 +133,8 @@ test("zbudowany artefakt hydratuje się i ZOSTAJE interaktywny (/cookies)", asyn
   // 5. INTERAKTYWNOŚĆ - sedno tego testu. Handler istnieje TYLKO po hydratacji.
   await accept.click();
   await expect(undecided).toHaveCount(0);
-  await expect(main.getByText(GRANTED)).toHaveCount(CATEGORY_COUNT);
+  // Dokładne etykiety kategorii, nie wzmianka „tylko gdy włączone” w opisie narzędzi.
+  await expect(main.getByText(GRANTED, { exact: true })).toHaveCount(CATEGORY_COUNT);
 
   // 6. Skutek uboczny handlera poza Reactem: ciasteczko zgody.
   const cookieNames = (await page.context().cookies()).map((c) => c.name);
