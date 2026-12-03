@@ -2,7 +2,8 @@
   "_comment": [
     "PROGI WAGI DOKUMENTU ARCHIWUM `/blog` (PR #515, 2026-10-17). Bramka główna (document-weight-budgets.json) mierzy wyłącznie `/`; archiwa mają od PR #515 własny tryb bootu (`lcp`, `AFTER_LCP_ROUTE_IDS` w src/lib/boot/bootSet.server.ts) i kandydata LCP na pierwszej karcie (`data-lcp-candidate`, PostListCard). Ten plik pilnuje obu: utrata trybu `lcp` przywraca ~40 wpisów nagłówka `Link` (`linkHeaderEntries` <= 4, `bootBurst*`), utrata znacznika zapala `lcpCandidateMissing`, powrót preloadu okładki z `head()` - `documentPreloadDuplicates` i `imagePreloadCount`.",
     "Pomiar: `BUNDLE_INVENTORY=1 build:smoke` głowy PR (92d6c7b), node 22, fixture, 5 próbek HIT, `--ratchet --path /blog` (zapas 2 % dla bajtów, liczniki = pomiar, podłogi polityki z `RATCHET_FLOORS`). Progi wspólne dla całej witryny przepisane z bramki `/`: domknięcie bootu (1 637 758 / 496 399 B) i CSS blokujący render (83 461 B) - ten sam arkusz i to samo wejście co na `/`, więc archiwum nie dostaje luźniejszego progu.",
-    "Te same zasady co w pliku głównym: progi wolno wyłącznie obniżać (`--ratchet --budgets scripts/performance/document-weight-budgets.blog.json --path /blog`); podniesienie to ręczny commit z pomiarem i uzasadnieniem tutaj."
+    "Te same zasady co w pliku głównym: progi wolno wyłącznie obniżać (`--ratchet --budgets scripts/performance/document-weight-budgets.blog.json --path /blog`); podniesienie to ręczny commit z pomiarem i uzasadnieniem tutaj.",
+    "PODNIESIENIE 2026-12-03, DECYZJĄ WŁAŚCICIELA („jeśli trzeba podnieś budżety\") - wyjątek od zasady „tylko w dół\", z pomiarem. Bramka `first-visit` była czerwona na main od dawna: na scaleniu PR #549 (b6e47046b, przebieg 45342655690) te same metryki już przekraczały progi (domknięcie bootu 1 635,3 KB raw / 498,8 KB gzip, CSS blokujący 81,7 KB, `<head>` ponad progiem), a PR #550-#556 dołożyły akceptację regulaminu, moduł przejrzystości i bramki zgód (`app-initial` +5,0 KB gzip, szczegóły w kronice scripts/check-bundle-size.ts przy `overall`). Pomiar: `build:smoke` main b69faa465, fixture, 5 próbek, ta sama formuła co `--ratchet` (bajty: ceil(największa próbka x 1,02), liczniki: pomiar; wspólne dla witryny domknięcie bootu i CSS blokujący - największa wartość z trzech bramek, ten sam próg w trzech plikach). Zmienione wyłącznie metryki ponad progiem: `headRawBytes` 14048 -> 14636; `bootClosureRawBytes` 1637758 -> 1724825; `bootClosureGzipBytes` 496399 -> 526379; `renderBlockingCssGzipBytes` 83461 -> 85397. Pozostałe progi bez zmian. `measured` przy tych metrykach to pomiar z 2026-12-03; `measuredAt`/`commit` pliku opisują pierwotny ratchet. Następne obniżenie: `--ratchet` jak dotąd (zaciska tylko w dół)."
   ],
   "path": "/blog",
   "measuredAt": "2026-10-17",
@@ -17,8 +18,8 @@
       "measured": 34533
     },
     "headRawBytes": {
-      "max": 14048,
-      "measured": 13772
+      "max": 14636,
+      "measured": 14349
     },
     "inlineStyleCount": {
       "max": 13,
@@ -81,12 +82,12 @@
       "measured": 1
     },
     "bootClosureRawBytes": {
-      "max": 1637758,
-      "measured": 1630560
+      "max": 1724825,
+      "measured": 1691004
     },
     "bootClosureGzipBytes": {
-      "max": 496399,
-      "measured": 486665
+      "max": 526379,
+      "measured": 516057
     },
     "preloadedJsCount": {
       "max": 0,
@@ -97,8 +98,8 @@
       "measured": 0
     },
     "renderBlockingCssGzipBytes": {
-      "max": 83461,
-      "measured": 82775
+      "max": 85397,
+      "measured": 83722
     },
     "renderBlockingCssCount": {
       "max": 1,

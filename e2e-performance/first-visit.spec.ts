@@ -29,6 +29,8 @@ declare global {
       pendingAtClick: number | null;
       classAfterFrame: boolean | null;
       islandShifts: Array<{ at: number; value: number }>;
+      /** Przenikanie motywu (View Transitions) uruchomione przez przełącznik, jeśli było. */
+      themeTransition?: ViewTransition;
     };
   }
 }
@@ -109,8 +111,34 @@ for (const { path, lang } of firstVisitPages) {
         // ile wysp jeszcze czeka i czy klasa motywu jest na `<html>` już w
         // następnej klatce; przesunięcia układu wewnątrz wysp (także te po
         // interakcji) zbierane osobno - hydratacja wysp ma ich nie robić.
+        //
+        // PRZENIKANIE MOTYWU (563f79877, `switchThemeCoherently`). Od 2026-11-21
+        // przełącznik idzie przez View Transitions API: przeglądarka najpierw
+        // robi migawkę starego ekranu, a funkcję nakładającą klasę woła DOPIERO
+        // po niej, więc klasa w pierwszej klatce po kliknięciu jest z założenia
+        // stara (asercja padała na każdym przebiegu od tej zmiany). Inwariant
+        // P2.2 pozostaje ten sam: motyw nie czeka na hydratację wysp. Gdy
+        // przełącznik uruchomił przenikanie, klasę czytamy w klatce po
+        // `updateCallbackDone` - czyli po funkcji, która ją nakłada - a nie po
+        // stałej liczbie klatek od kliknięcia; bez przenikania (brak API,
+        // ograniczony ruch) odczyt jest jak dotąd w następnej klatce.
         await page.addInitScript((islands: string) => {
           window.__p22 = { pendingAtClick: null, classAfterFrame: null, islandShifts: [] };
+          // `typeof` zamiast samego typu: starsza przeglądarka API nie ma.
+          const startViewTransition = Document.prototype.startViewTransition as
+            Document["startViewTransition"] | undefined;
+          if (typeof startViewTransition === "function") {
+            Document.prototype.startViewTransition = function (
+              this: Document,
+              callbackOptions?: Parameters<Document["startViewTransition"]>[0],
+            ) {
+              const transition = startViewTransition.call(this, callbackOptions);
+              if (window.__p22.themeTransition === undefined) {
+                window.__p22.themeTransition = transition;
+              }
+              return transition;
+            };
+          }
           window.addEventListener(
             "click",
             () => {
@@ -118,8 +146,17 @@ for (const { path, lang } of firstVisitPages) {
               window.__p22.pendingAtClick = [...document.querySelectorAll(islands)].filter(
                 (island) => island.getAttribute("data-island-state") === "pending",
               ).length;
-              requestAnimationFrame(() => {
+              const readClass = () => {
                 window.__p22.classAfterFrame = document.documentElement.classList.contains("dark");
+              };
+              requestAnimationFrame(() => {
+                const transition = window.__p22.themeTransition;
+                if (transition === undefined) {
+                  readClass();
+                  return;
+                }
+                const afterUpdate = () => requestAnimationFrame(readClass);
+                transition.updateCallbackDone.then(afterUpdate, afterUpdate);
               });
             },
             { capture: true },
@@ -402,7 +439,10 @@ for (const { path, lang } of firstVisitPages) {
           "islands deferred before the first interaction",
         ).toBeGreaterThan(0);
         expect(result.islands.pendingAtClick).toBeGreaterThan(0);
-        expect(result.islands.classAfterFrame, "theme class within one frame").toBe(!darkBefore);
+        expect(
+          result.islands.classAfterFrame,
+          "theme class within one frame of the switch update (View Transition aware)",
+        ).toBe(!darkBefore);
         expect(result.islands.retained, "islands hydrate the server DOM").toBe(
           result.islands.withSection,
         );
