@@ -11,10 +11,10 @@
 --     + rola admin;
 --   * jawny 'reader' pozostaje readerem.
 --
--- Gałąź bootstrap (pierwsze konto w pustym tenancie domyślnym -> admin) nie
--- jest tu testowana: wymagałaby opróżnienia profiles, a testowa baza może
--- zawierać seed. Zamiast tego seedujemy jeden profil wprost, by bootstrap na
--- pewno NIE był aktywny - testujemy ścieżki osiągalne dla klienta.
+-- Gałąź bootstrap (pierwsze konto w pustym tenancie domyślnym -> admin) usunęła
+-- migracja 20261204080500; jej brak sprawdza signup_no_first_admin_test.sql na
+-- pustym najemcy domyślnym. Tu seedujemy jeden profil wprost - testujemy ścieżki
+-- rejestracji w najemcy, który ma już konta.
 --
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 

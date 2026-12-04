@@ -11,16 +11,6 @@ Pliki tutaj NIE są migracjami i nie są wdrażane. Każdy przenosi się w revie
 
 ## Lista
 
-- `20261204080500_signup_no_first_admin.sql` - usuwa nadawanie admina pierwszemu
-  publicznemu kontu w pustym domyślnym najemcy; zachowuje istniejące role,
-  profil oraz prowizjonowanie staff przez zaufane app metadata.
-  Test: `20261204080500_signup_no_first_admin.pgtap.sql` ->
-  `supabase/tests/signup_no_first_admin_test.sql`.
-  Izolowany minimalny PostgreSQL 17: 10 nowych i 12 istniejących asercji przechodzi,
-  stara funkcja nie przechodzi dwóch testów eskalacji, dwukrotne wykonanie poprawki
-  bez błędu. Pełnoschematowy pgTAP pozostaje zadaniem CI.
-  Sandbox cofnął wygenerowane lustro 0438; poprawka NIE jest wdrożona.
-
 - `20261120120000_notification_signal_channels.sql` - kanały sygnałów (@wzmianka, prośba
   o zdanie): natychmiastowy e-mail (domyślnie wyłączony), push „tylko wzmianki",
   osobisty webhook (standard/Slack/Discord, podpis HMAC), kolejka e-mail/webhook.
@@ -50,3 +40,8 @@ Przeniesione:
 - `20261202070000_record_post_view_published_only.sql` -> `supabase/migrations/` (lustro
   `drizzle/migrations/0436_record_post_view_published_only.sql`): licznik odsłon przyjmuje wyłącznie
   opublikowane, nieusunięte wpisy bieżącego najemcy. Test: `supabase/tests/record_post_view_published_only_test.sql`.
+- `20261204080500_signup_no_first_admin.sql` -> `supabase/migrations/` (lustro
+  `drizzle/migrations/0438_signup_no_first_admin.sql`): publiczna rejestracja nie nadaje admina
+  pierwszemu kontu w pustym najemcy domyślnym; prowizjonowanie staff przez app metadata bez zmian.
+  Test: `supabase/tests/signup_no_first_admin_test.sql`. Konto deweloperskie `admin@nes.local`
+  dostaje rolę jawnie w `supabase/seed.sql`.
