@@ -436,3 +436,8 @@
 ## Wdrożenie 0436 (PR #554) - 2026-12-03
 
 - [x] Wdrożone na polecenie właściciela z odstępstwem od zielonych `Required release checks` (limit rozliczeń GitHub Actions; verify, pgtap, pg-harness i test-shards 1-4 zielone na `64a3a151e`). Jeden wyzwalacz `0437_pr554_deployment_completion`; migrator wykonał `0436_record_post_view_published_only`. Verify: 0 wierszy; rejestr: 0 niewykonanych; granty anon/authenticated/service_role i bramka `deleted_at IS NULL` potwierdzone. Zgłoszenie lov_finding_200276e12c0c4d86 zamknięte.
+
+## Wdrożenie 0438 (PR #559) - 2026-12-04
+
+- [x] Wdrożone na polecenie właściciela z odstępstwem od zielonych `Required release checks` (zadania GitHub Actions na `353cfbf` nie wystartowały przez rozliczenia konta). Jeden wyzwalacz `0439_pr559_deployment_completion`; migrator wykonał `0438_signup_no_first_admin`. Verify: 0 wierszy; rejestr: 0 niewykonanych; `handle_new_user` bez `v_first_in_default`.
+- [ ] Zamknąć zgłoszenie lov_finding_2ca4f5f33124eb59 po ponownym skanie bezpieczeństwa (na polecenie właściciela).
