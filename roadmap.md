@@ -1,5 +1,12 @@
 # Roadmap
 
+## Wybrane zgłoszenie: administracja pierwszego konta (2026-12-04)
+
+- [x] Potwierdzić w żywej bazie: `handle_new_user()` nadal nadaje admina pierwszemu profilowi domyślnego najemcy.
+- [x] Przygotować nową migrację usuwającą wyłącznie publiczny bootstrap admina; zachować zaufane prowizjonowanie staff i istniejące role. Dodać test pierwszej rejestracji w pustym najemcy.
+- [x] Test prawdziwego triggera na izolowanym, minimalnym PostgreSQL 17: stara funkcja nie przechodzi dwóch przypadków pierwszego konta; nowa przechodzi 10 nowych i 12 istniejących asercji rejestracji, dwukrotne zastosowanie bez błędu. To nie jest pełnoschematowy pgTAP ani test produkcyjnej rejestracji. `check:migration-lanes` po uporządkowaniu przechodzi.
+- [ ] Przeglądany PR przenoszący `docs/pending-db-changes/20261204080500_signup_no_first_admin.sql` do migracji i towarzyszący `.pgtap.sql` do testów, generacja lustra oraz pełne pgTAP w CI. Blokada: sandbox cofnął wszystkie trzy pliki lustra 0438 wygenerowane poleceniem; nie obchodzono procedury, nie zmieniano żywej bazy. Wdrożenie wymaga osobnego polecenia właściciela po zielonym CI. Wyłącznie lov_finding_2ca4f5f33124eb59 pozostaje otwarte do potwierdzenia wdrożenia.
+
 ## Weryfikacja i wdrożenie PR #556 (2026-12-03)
 
 - [x] Merge `64a3a151e` jest HEAD; wszystkie 6 commitów gałęzi jest przodkami HEAD, a drzewo merge jest identyczne z końcem gałęzi. PR zmienia 8 plików testów/kontroli, nie dodaje migracji, tabel, widoków ani RPC.
