@@ -14,8 +14,9 @@
 -- ============================================================================
 
 -- ---------- 1. Dev users (auth schema; triggers create profile + role) ------
--- First user in the seed tenant becomes 'admin' (see handle_new_user), the
--- reader signs up with signup_type=reader -> role 'user'.
+-- Both accounts sign up as role 'user' (handle_new_user never bootstraps an
+-- administrator, migration 20261204080500); the dev admin gets 'admin'
+-- explicitly in step 1b. The reader signs up with signup_type=reader.
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -64,6 +65,16 @@ WHERE u.email IN ('admin@nes.local', 'reader@nes.local')
   AND NOT EXISTS (
     SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email'
   );
+
+-- ---------- 1b. Dev admin role (explicit; signup no longer grants it) -------
+-- Same tenant as the profile handle_new_user created; idempotent on the
+-- user_roles arbiter (tenant_id, user_id, role).
+INSERT INTO public.user_roles (user_id, role, tenant_id)
+SELECT p.id, 'admin'::public.app_role, p.tenant_id
+FROM public.profiles p
+JOIN auth.users u ON u.id = p.id
+WHERE u.email = 'admin@nes.local'
+ON CONFLICT (tenant_id, user_id, role) DO NOTHING;
 
 -- ---------- 2. Content tree -------------------------------------------------
 
