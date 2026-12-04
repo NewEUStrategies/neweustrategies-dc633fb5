@@ -1,5 +1,12 @@
 # Roadmap
 
+## Weryfikacja i wdrożenie PR #559 (2026-12-04)
+
+- [x] Potwierdzić scalenie `353cfbf98`, obecność commitu gałęzi `7f6009080` i identyczność drzew; PR aktualizuje trigger rejestracji, nie dodaje tabel ani widoków.
+- [x] Zweryfikować GitHub i żywą bazę: CI `47298355084` oraz E2E `47298355038` zakończone failure; `Required release checks` failure, joby bez kroków i przydzielonego runnera. Log joba `changes` niedostępny (404 BlobNotFound), endpoint Checks niedostępny dla konektora (403), przyczyna zatrzymania niepotwierdzona. Kontrakt: 1957 obiektów i 795 kolumn bez nowych braków, 5 znanych różnic; 387 tabel (wszystkie RLS), 15 widoków, 1885 sygnatur funkcji. `tenants`, `profiles`, `user_roles`, `handle_new_user()`, `profiles_generate_unique_slug(text)` i aktywny trigger `on_auth_user_created` istnieją; żywe ciało rejestracji nadal ma `v_first_in_default` i nadaje admina pierwszemu kontu. Granty funkcji: anon/authenticated false, service_role true. Kotwica 0437 zastosowana, wyłącznie 0438 oczekuje; bramka rejestru potwierdza brak jego pary (when, hash).
+- [x] Testy zakresowe: 52 testy authz przechodzą, `check:migration-lanes` zielony; lokalny pgTAP nieuruchomiony z powodu braku PostgreSQL. Produkcja `/` i `/en` HTTP 200 bez błędów JS; nie wykonano rejestracji pierwszego konta w produkcji ani zmian danych użytkowników.
+- [ ] Wdrożyć 0438 jednym wyzwalaczem po spełnieniu runbook §4.1, następnie verify/granty/testy rejestracji. BLOKADA ZEWNĘTRZNA: nieudane kontrole GitHub (CI/E2E, Required release checks); brak zielonej kontroli i pełnoschematowego testu rejestracji. Migratora nie wywołano, publikacji nie zlecono, zgłoszenia bezpieczeństwa nie zamknięto.
+
 ## Wybrane zgłoszenie: administracja pierwszego konta (2026-12-04)
 
 - [x] Potwierdzić w żywej bazie: `handle_new_user()` nadal nadaje admina pierwszemu profilowi domyślnego najemcy.
