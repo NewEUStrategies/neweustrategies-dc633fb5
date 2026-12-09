@@ -441,3 +441,12 @@
 
 - [x] Wdrożone na polecenie właściciela z odstępstwem od zielonych `Required release checks` (zadania GitHub Actions na `353cfbf` nie wystartowały przez rozliczenia konta). Jeden wyzwalacz `0439_pr559_deployment_completion`; migrator wykonał `0438_signup_no_first_admin`. Verify: 0 wierszy; rejestr: 0 niewykonanych; `handle_new_user` bez `v_first_in_default`.
 - [ ] Zamknąć zgłoszenie lov_finding_2ca4f5f33124eb59 po ponownym skanie bezpieczeństwa (na polecenie właściciela).
+
+## PR 560 - integracja i wdrożenie (2026-12-09)
+
+- [x] Potwierdzone scalenie `7657f8c76`: wszystkie 4 commity są przodkami HEAD, drzewo scalenia identyczne z końcem gałęzi; 66 plików interfejsu i ustawień, zero migracji bazy.
+- [x] Baza: 387 tabel (wszystkie z RLS), 15 widoków, 1885 funkcji; kontrakt 1957 obiektów i 795 kolumn spełniony (5 znanych wcześniej różnic), rejestr migracji zgodny, 0 niewykonanych.
+- [x] Testy PR: 5 plików, 213 testów zaliczonych i 1 oznaczony jako oczekiwane niepowodzenie; build OK. Kontrole GitHub CI/E2E na merge mają status failure, ale ich zadania nie wystartowały (0 kroków), więc nie są wynikiem testów kodu.
+- [x] Przeglądarka: rama 80% ekranu (1536 px przy 1920, 1152 przy 1440, 1024 przy 1280), pełna przy 1024 i 390 px, bez poziomego overflow; panel „Opcje motywu → Układ strony” pokazuje przełącznik, procent, maksimum, presety i podgląd bez błędów JS.
+- [x] Publikacja na `neweuropeanstrategies.com` zlecona.
+- [ ] Potwierdzić nową ramę na produkcji po zakończeniu publikacji.
