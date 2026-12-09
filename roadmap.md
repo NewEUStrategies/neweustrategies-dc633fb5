@@ -449,4 +449,4 @@
 - [x] Testy PR: 5 plików, 213 testów zaliczonych i 1 oznaczony jako oczekiwane niepowodzenie; build OK. Kontrole GitHub CI/E2E na merge mają status failure, ale ich zadania nie wystartowały (0 kroków), więc nie są wynikiem testów kodu.
 - [x] Przeglądarka: rama 80% ekranu (1536 px przy 1920, 1152 przy 1440, 1024 przy 1280), pełna przy 1024 i 390 px, bez poziomego overflow; panel „Opcje motywu → Układ strony” pokazuje przełącznik, procent, maksimum, presety i podgląd bez błędów JS.
 - [x] Publikacja na `neweuropeanstrategies.com` zlecona.
-- [ ] Potwierdzić nową ramę na produkcji po zakończeniu publikacji.
+- [x] Produkcja potwierdzona po publikacji: `clamp(1024px, 80vw, 2048px)`, szerokości 1536/1152/1024 px przy oknach 1920/1440/1280, pełna przy 1024 i 390 px, bez overflow i błędów JS.
