@@ -99,7 +99,7 @@ function ReadingListPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <div className="flex-1 max-w-6xl mx-auto px-4 lg:px-8 py-10 w-full">
+      <div className="flex-1 max-w-page-[72rem] mx-auto px-4 lg:px-8 py-10 w-full">
         <header className="text-center mb-8">
           <h1 className="font-display text-4xl mb-2">{currentSection.heading}</h1>
           <p className="text-muted-foreground">{currentSection.description}</p>

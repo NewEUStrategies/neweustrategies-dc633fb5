@@ -34,7 +34,7 @@ export function LayoutMinimal(props: ArchiveLayoutProps) {
         variant="compact"
       />
       <div className="border-t border-border" />
-      <section className="max-w-[1200px] mx-auto px-4 lg:px-8 py-10">
+      <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 py-10">
         <ArchiveBody {...props} />
       </section>
     </div>
@@ -53,7 +53,7 @@ export function LayoutClassic(props: ArchiveLayoutProps) {
         lang={props.lang}
         settings={props.settings}
       />
-      <section className="max-w-[1200px] mx-auto px-4 lg:px-8 pb-16">
+      <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 pb-16">
         <ArchiveBody {...props} />
       </section>
     </div>
@@ -79,7 +79,7 @@ export function LayoutMagazine(props: ArchiveLayoutProps) {
         settings={props.settings}
         variant="wide"
       />
-      <section className="max-w-[1200px] mx-auto px-4 lg:px-8 pb-16">
+      <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 pb-16">
         {showFeatured && featured && (
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] mb-10">
             <div className="rounded-2xl overflow-hidden border border-border bg-card">
@@ -129,13 +129,13 @@ export function LayoutHero(props: ArchiveLayoutProps) {
         settings={props.settings}
         variant="wide"
       />
-      <div className="max-w-[1200px] mx-auto px-4 lg:px-8 -mt-4">
+      <div className="max-w-page-[1200px] mx-auto px-4 lg:px-8 -mt-4">
         <div className="text-sm text-muted-foreground">
           {props.lang === "en" ? "Posts" : "Wpisy"}:{" "}
           <span className="font-medium">{props.posts.length}</span>
         </div>
       </div>
-      <section className="max-w-[1200px] mx-auto px-4 lg:px-8 py-8">
+      <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 py-8">
         <ArchiveBody {...props} />
       </section>
     </div>
@@ -157,7 +157,7 @@ export function LayoutDark(props: ArchiveLayoutProps) {
           variant="wide"
         />
       </div>
-      <section className="max-w-[1200px] mx-auto px-4 lg:px-8 py-10">
+      <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 py-10">
         <ArchiveBody {...props} />
       </section>
     </div>
@@ -168,7 +168,7 @@ export function LayoutDark(props: ArchiveLayoutProps) {
 export function LayoutBento(props: ArchiveLayoutProps) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <section className="max-w-[1200px] mx-auto px-4 lg:px-8 py-10">
+      <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 py-10">
         <div className="grid gap-8 lg:grid-cols-[300px_1fr]">
           <div className="lg:sticky lg:top-24 self-start">
             <ArchiveHeader

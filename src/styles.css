@@ -6111,7 +6111,10 @@ textarea::placeholder {
 /* =========================================================================
    Rama strony na desktopie (Admin -> Opcje motywu -> Układ strony).
    `--nes-page-max-width` emituje `<style data-theme-options>` wyłącznie od
-   1024 px (`src/lib/layout/pageWidth.ts`). Rama trasy bez buildera używa
+   1024 px (`src/lib/layout/pageWidth.ts`) jako `clamp(1024px, <procent>vw,
+   <maksimum>px)` - ten sam udział szerokości ekranu na każdym monitorze
+   desktopowym. Każda rama publiczna szersza niż 1024 px używa tego
+   narzędzia, żeby na laptopie nie była szersza od nagłówka. Rama trasy bez buildera używa
    `max-w-page-[<własna szerokość>]` zamiast `max-w-[<własna szerokość>]`:
    zachowuje własną szerokość, ale nigdy nie jest szersza niż rama strony.
    Bez zmiennej (telefon, tablet, wyłączony limit) `min(X, 100%)` daje

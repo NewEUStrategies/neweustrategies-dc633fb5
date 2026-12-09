@@ -627,7 +627,7 @@ function ExpertHubPage() {
     >
       <ExpertLayoutStyleScope scopeId={scopeId} settings={settings} />
       <header className="relative">
-        <div className="mx-auto max-w-[1200px] px-4 pt-6 lg:px-8 lg:pt-8">
+        <div className="mx-auto max-w-page-[1200px] px-4 pt-6 lg:px-8 lg:pt-8">
           <Breadcrumbs items={[{ label: name }]} />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {expert.is_expert && (
@@ -688,7 +688,7 @@ function ExpertHubPage() {
 
         {showExpertiseBar && data.areas.length > 0 && (
           <div className="border-b border-border/60 bg-card">
-            <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 lg:px-8">
+            <div className="mx-auto flex max-w-page-[1200px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 lg:px-8">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 {t("expert.expertiseHeading")}
               </span>
@@ -714,17 +714,17 @@ function ExpertHubPage() {
         <ExpertSectionsList hub={data} settings={settings} lang={lang} showPlaceholders={false} />
 
         {showDetails && hasDetailsContent && (
-          <section className="mx-auto max-w-[1200px] px-4 py-10 lg:px-8 lg:py-12">
+          <section className="mx-auto max-w-page-[1200px] px-4 py-10 lg:px-8 lg:py-12">
             <ExpertHubDetails data={data} lang={lang} />
           </section>
         )}
         {showMediaMentions && data.mediaMentions.length > 0 && (
-          <section className="mx-auto max-w-[1200px] px-4 pb-10 lg:px-8">
+          <section className="mx-auto max-w-page-[1200px] px-4 pb-10 lg:px-8">
             <ExpertInTheNews mentions={data.mediaMentions} lang={lang} />
           </section>
         )}
         {showPodcastStrip && podcastsQ.data && podcastsQ.data.length > 0 && (
-          <section className="mx-auto max-w-[1200px] px-4 pb-6 lg:px-8">
+          <section className="mx-auto max-w-page-[1200px] px-4 pb-6 lg:px-8">
             <PodcastEpisodeStrip
               episodes={podcastsQ.data}
               lang={lang}
@@ -733,12 +733,12 @@ function ExpertHubPage() {
           </section>
         )}
         {showMaterials && (
-          <section className="mx-auto max-w-[1200px] px-4 pb-14 lg:px-8">
+          <section className="mx-auto max-w-page-[1200px] px-4 pb-14 lg:px-8">
             <ExpertMaterialsExplorer data={data} lang={lang} />
           </section>
         )}
         {showCv && (
-          <div className="mx-auto w-full max-w-[1200px]">
+          <div className="mx-auto w-full max-w-page-[1200px]">
             <AuthorCvSections
               userId={expert.id}
               printIdentity={{

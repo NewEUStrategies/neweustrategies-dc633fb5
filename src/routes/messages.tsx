@@ -256,7 +256,7 @@ function MessagesInner() {
   ];
 
   return (
-    <div className="container mx-auto max-w-6xl px-2 py-4 sm:px-4 sm:py-6">
+    <div className="container mx-auto max-w-page-[72rem] px-2 py-4 sm:px-4 sm:py-6">
       {/* Powrót do profilu - spójny z layoutem breadcrumbs, kompaktowy. */}
       <div className="mb-3">
         <Link

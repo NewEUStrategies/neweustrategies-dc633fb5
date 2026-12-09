@@ -119,7 +119,7 @@ export function FooterSlideup({ pageType, pageId }: Props) {
       data-ad-slideup=""
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur shadow-2xl animate-in slide-in-from-bottom"
     >
-      <div className="relative mx-auto max-w-6xl px-4 py-3 flex items-center justify-center">
+      <div className="relative mx-auto max-w-page-[72rem] px-4 py-3 flex items-center justify-center">
         <AdSlotView placement={placement} />
         {dismissible && (
           <button

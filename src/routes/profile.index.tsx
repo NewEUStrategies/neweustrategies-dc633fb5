@@ -247,7 +247,7 @@ function ProfileInline() {
 
   return (
     <TooltipProvider>
-      <div className="mx-auto w-full max-w-6xl space-y-4">
+      <div className="mx-auto w-full max-w-page-[72rem] space-y-4">
         {/* HERO */}
         <CenteredHero
           editable={editable}

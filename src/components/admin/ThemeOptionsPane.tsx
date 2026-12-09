@@ -53,10 +53,15 @@ import { measureSavedLogoIntrinsic } from "@/lib/admin/logoIntrinsic";
 import type { IntrinsicSizeEntry } from "@/lib/media/intrinsicSize";
 import {
   DEFAULT_PAGE_MAX_WIDTH_PX,
+  DEFAULT_PAGE_WIDTH_PCT,
   MAX_PAGE_MAX_WIDTH_PX,
+  MAX_PAGE_WIDTH_PCT,
   MIN_PAGE_MAX_WIDTH_PX,
+  MIN_PAGE_WIDTH_PCT,
+  PAGE_FRAME_FLOOR_PX,
   PAGE_MAX_WIDTH_MIN_VIEWPORT_PX,
-  resolvePageMaxWidth,
+  pageFrameWidthAt,
+  resolvePageFrame,
 } from "@/lib/layout/pageWidth";
 
 // ---------- Defaults ----------
@@ -211,6 +216,7 @@ type ThemeOptions = {
   /** Rama strony na desktopie - `@/lib/layout/pageWidth`. */
   page_layout: {
     limit_width: boolean;
+    width_pct: number;
     max_width: number;
   };
 };
@@ -323,12 +329,20 @@ const DEFAULTS: ThemeOptions = {
   },
   page_layout: {
     limit_width: true,
+    width_pct: DEFAULT_PAGE_WIDTH_PCT,
     max_width: DEFAULT_PAGE_MAX_WIDTH_PX,
   },
 };
 
-/** Szybkie wartości ramy strony (px) - typowe szerokości serwisów analitycznych. */
-const PAGE_WIDTH_PRESETS = [1280, 1360, 1440, 1600] as const;
+/** Szybkie wartości ramy strony (% szerokości ekranu). */
+const PAGE_WIDTH_PCT_PRESETS = [70, 75, 80, 85, 90] as const;
+/**
+ * Typowe szerokości ekranów desktopowych w podglądzie ramy: laptop HD, laptop
+ * 14-15", Full HD, QHD i monitor ultraszeroki.
+ */
+const PAGE_WIDTH_PREVIEW_SCREENS = [1280, 1440, 1920, 2560, 3440] as const;
+/** Najszerszy ekran podglądu - skala długości pasków. */
+const PAGE_WIDTH_PREVIEW_WIDEST = Math.max(...PAGE_WIDTH_PREVIEW_SCREENS);
 
 const SECTIONS = [
   { id: "logo", labelKey: "themeOptions.sections.logo", icon: ImageIcon },
@@ -1900,9 +1914,10 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 /**
  * Rama strony na desktopie (Elementor: Ustawienia witryny -> Układ -> Szerokość
- * treści). Zapis trafia do `theme_options.page_layout`; renderer przycina
- * wartość do zakresu (`resolvePageMaxWidth`), więc podgląd i tekst „Zastosowana
- * szerokość” pokazują dokładnie to, co dostanie strona.
+ * treści, ale płynna). Zapis trafia do `theme_options.page_layout`; renderer
+ * przycina wartości do zakresu (`resolvePageFrame`) i liczy ramę tą samą
+ * arytmetyką co `clamp()` w CSS (`pageFrameWidthAt`), więc tekst „Rama” i
+ * podgląd na typowych ekranach pokazują dokładnie to, co dostanie strona.
  */
 function PageLayoutSection({
   value,
@@ -1912,10 +1927,8 @@ function PageLayoutSection({
   onChange: (p: Partial<ThemeOptions["page_layout"]>) => void;
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: "admin" });
-  const effective = resolvePageMaxWidth(value);
-  // Podgląd: rama na tle typowego szerokiego monitora (2560 px).
-  const previewScreen = MAX_PAGE_MAX_WIDTH_PX;
-  const framePct = effective === null ? 100 : Math.round((effective / previewScreen) * 1000) / 10;
+  const frame = resolvePageFrame(value);
+  const disabled = value.limit_width === false;
   return (
     <div className="space-y-4" data-testid="page-layout-section">
       <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
@@ -1926,10 +1939,48 @@ function PageLayoutSection({
         hint={t("themeOptions.pageLayout.limitWidthHint")}
       >
         <Switch
-          checked={value.limit_width !== false}
+          checked={!disabled}
           onCheckedChange={(v) => onChange({ limit_width: v })}
           aria-label={t("themeOptions.pageLayout.limitWidth")}
         />
+      </Row>
+      <Row
+        label={t("themeOptions.pageLayout.widthPct")}
+        hint={t("themeOptions.pageLayout.widthPctHint", {
+          min: MIN_PAGE_WIDTH_PCT,
+          max: MAX_PAGE_WIDTH_PCT,
+          floor: PAGE_FRAME_FLOOR_PX,
+        })}
+      >
+        <Input
+          type="number"
+          min={MIN_PAGE_WIDTH_PCT}
+          max={MAX_PAGE_WIDTH_PCT}
+          step={1}
+          disabled={disabled}
+          aria-label={t("themeOptions.pageLayout.widthPct")}
+          className="w-[120px] h-9 text-xs"
+          value={value.width_pct}
+          onChange={(e) =>
+            onChange({ width_pct: Number(e.target.value) || DEFAULT_PAGE_WIDTH_PCT })
+          }
+        />
+      </Row>
+      <Row label={t("themeOptions.pageLayout.presets")}>
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {PAGE_WIDTH_PCT_PRESETS.map((pct) => (
+            <Button
+              key={pct}
+              type="button"
+              size="sm"
+              variant={frame?.pct === pct ? "default" : "outline"}
+              disabled={disabled}
+              onClick={() => onChange({ width_pct: pct })}
+            >
+              {pct}%
+            </Button>
+          ))}
+        </div>
       </Row>
       <Row
         label={t("themeOptions.pageLayout.maxWidth")}
@@ -1943,7 +1994,7 @@ function PageLayoutSection({
           min={MIN_PAGE_MAX_WIDTH_PX}
           max={MAX_PAGE_MAX_WIDTH_PX}
           step={10}
-          disabled={value.limit_width === false}
+          disabled={disabled}
           aria-label={t("themeOptions.pageLayout.maxWidth")}
           className="w-[120px] h-9 text-xs"
           value={value.max_width}
@@ -1952,44 +2003,52 @@ function PageLayoutSection({
           }
         />
       </Row>
-      <Row label={t("themeOptions.pageLayout.presets")}>
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {PAGE_WIDTH_PRESETS.map((px) => (
-            <Button
-              key={px}
-              type="button"
-              size="sm"
-              variant={effective === px ? "default" : "outline"}
-              disabled={value.limit_width === false}
-              onClick={() => onChange({ max_width: px })}
-            >
-              {px}px
-            </Button>
-          ))}
-        </div>
-      </Row>
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground" data-testid="page-layout-effective">
-          {effective === null
+          {frame === null
             ? t("themeOptions.pageLayout.effectiveNone")
-            : t("themeOptions.pageLayout.effective", { px: effective })}
+            : t("themeOptions.pageLayout.effective", {
+                pct: frame.pct,
+                floor: frame.floorPx,
+                max: frame.maxPx,
+              })}
         </p>
-        <div
-          aria-hidden
-          className="relative h-16 w-full overflow-hidden rounded-md border border-border bg-muted/40"
-        >
-          <div
-            className="mx-auto flex h-full gap-1 border-x border-dashed border-brand/60 bg-background p-1.5"
-            style={{ width: `${framePct}%` }}
-          >
-            <div className="h-full flex-[1] rounded-sm bg-muted" />
-            <div className="h-full flex-[2] rounded-sm bg-brand/20" />
-            <div className="h-full flex-[1] rounded-sm bg-muted" />
-          </div>
-        </div>
-        <p className="text-[11px] text-muted-foreground">
-          {t("themeOptions.pageLayout.previewCaption", { screen: previewScreen })}
+        <p className="text-[11px] font-medium text-muted-foreground">
+          {t("themeOptions.pageLayout.previewTitle")}
         </p>
+        <ul className="space-y-1.5" aria-label={t("themeOptions.pageLayout.previewTitle")}>
+          {PAGE_WIDTH_PREVIEW_SCREENS.map((screen) => {
+            const width = pageFrameWidthAt(frame, screen) ?? screen;
+            const share = Math.round((width / screen) * 1000) / 10;
+            return (
+              <li
+                key={screen}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"
+                data-testid={`page-layout-preview-${screen}`}
+              >
+                <div
+                  aria-hidden
+                  className="relative h-6 overflow-hidden rounded-sm border border-border bg-muted/40"
+                  style={{
+                    width: `${Math.round((screen / PAGE_WIDTH_PREVIEW_WIDEST) * 1000) / 10}%`,
+                  }}
+                >
+                  <div
+                    className="mx-auto flex h-full gap-0.5 border-x border-dashed border-brand/60 bg-background p-0.5"
+                    style={{ width: `${share}%` }}
+                  >
+                    <div className="h-full flex-[1] rounded-[2px] bg-muted" />
+                    <div className="h-full flex-[2] rounded-[2px] bg-brand/20" />
+                    <div className="h-full flex-[1] rounded-[2px] bg-muted" />
+                  </div>
+                </div>
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {t("themeOptions.pageLayout.previewRow", { screen, frame: width })}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );

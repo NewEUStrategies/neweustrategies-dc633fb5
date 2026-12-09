@@ -71,7 +71,7 @@ export function OrganizationProfile({
   const website = brand?.website ?? null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-14 pt-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-page-[1200px] flex-col gap-4 px-4 pb-14 pt-6 lg:px-8">
       <ProfileHeroFrame coverUrl={null} avatarUrl={logoUrl} fullName={name} />
       <ProfileIdentityBlock>
         <ProfileNameRow name={name} />

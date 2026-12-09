@@ -240,7 +240,7 @@ function BlogIndex() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <div className="flex-1 max-w-[1200px] w-full mx-auto px-4 lg:px-8 py-10">
+      <div className="flex-1 max-w-page-[1200px] w-full mx-auto px-4 lg:px-8 py-10">
         <Breadcrumbs items={[{ label: "Blog" }]} />
         <h1 className="font-display text-4xl lg:text-5xl mb-8">Blog</h1>
         {/* PUSTO Z FALLBACKU NIE JEST PUSTO Z BAZY. `emptyText` („Brak wpisów")

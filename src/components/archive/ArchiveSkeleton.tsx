@@ -18,7 +18,7 @@ function CardSkeleton() {
 
 export function ArchiveSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-10 lg:px-8" aria-hidden="true">
+    <div className="mx-auto max-w-page-[1200px] px-4 py-10 lg:px-8" aria-hidden="true">
       <div className="mb-8 space-y-2">
         <div className="skeleton-shimmer h-3 w-20 rounded" />
         <div className="skeleton-shimmer h-9 w-64 rounded" />

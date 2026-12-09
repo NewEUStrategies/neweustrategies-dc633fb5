@@ -51,7 +51,7 @@ export function AuthorCvSections({ userId, printIdentity }: Props): React.ReactE
   if (!hasAny) return null;
 
   return (
-    <section className="max-w-[1200px] mx-auto px-4 lg:px-8 pt-2 pb-10 space-y-10">
+    <section className="max-w-page-[1200px] mx-auto px-4 lg:px-8 pt-2 pb-10 space-y-10">
       {printIdentity && (
         <div className="flex justify-end -mb-6">
           <CvDownloadButton identity={printIdentity} />

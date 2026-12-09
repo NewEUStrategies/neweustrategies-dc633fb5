@@ -304,7 +304,7 @@ function ClubApplyPage() {
   };
 
   return (
-    <div className="club-prestige mx-auto w-full max-w-[1100px] px-3 py-6 sm:px-5 lg:px-8">
+    <div className="club-prestige mx-auto w-full max-w-page-[1100px] px-3 py-6 sm:px-5 lg:px-8">
       <header
         className="rounded-md border p-6 md:p-10"
         style={{ background: "var(--cp-surface)", borderColor: "var(--cp-line)" }}

@@ -109,7 +109,7 @@ export function RecommendationsSection({
   if (!visible.length && !pending.length && !isConnected) return null;
 
   return (
-    <section className="mx-auto max-w-[1200px] px-4 py-10 lg:px-8">
+    <section className="mx-auto max-w-page-[1200px] px-4 py-10 lg:px-8">
       <header className="mb-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Quote className="h-5 w-5 text-brand" aria-hidden />

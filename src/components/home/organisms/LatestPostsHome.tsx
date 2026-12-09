@@ -55,7 +55,7 @@ export function LatestPostsHome({ lang, page }: { lang: "pl" | "en"; page: numbe
   }
 
   return (
-    <div className="max-w-[1200px] w-full mx-auto px-4 lg:px-8 py-10">
+    <div className="max-w-page-[1200px] w-full mx-auto px-4 lg:px-8 py-10">
       {/* Pusty stan bierzemy z `blog.empty`: korzeń `home` nie istnieje w
           słowniku, a strona główna w trybie „najnowsze wpisy” renderuje tę samą
           siatkę co /blog - jeden klucz zamiast dwóch kopii tego samego zdania. */}

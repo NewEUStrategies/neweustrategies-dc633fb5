@@ -17,7 +17,7 @@ export function HomeLoadingNotice({ onRetry }: { onRetry?: () => void }) {
     <section
       data-home-loading
       data-nosnippet
-      className="mx-auto w-full max-w-[1200px] px-4 py-10 lg:px-8"
+      className="mx-auto w-full max-w-page-[1200px] px-4 py-10 lg:px-8"
     >
       <div role="status" className="max-w-xl">
         <p className="text-xl font-semibold text-foreground">{copy.homeLoading.title}</p>

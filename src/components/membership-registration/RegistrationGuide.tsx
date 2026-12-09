@@ -35,7 +35,7 @@ export function RegistrationGuide() {
   return (
     <section
       aria-labelledby="registration-guide-title"
-      className="container mx-auto max-w-6xl px-4 py-12 md:py-16"
+      className="container mx-auto max-w-page-[72rem] px-4 py-12 md:py-16"
       data-registration-guide
     >
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
