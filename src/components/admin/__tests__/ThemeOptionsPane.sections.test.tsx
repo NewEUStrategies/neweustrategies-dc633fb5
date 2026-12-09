@@ -1,4 +1,4 @@
-// PANEL „Theme Options" (`ThemeOptionsPane`) - siedemnaście sekcji wyglądu
+// PANEL „Theme Options" (`ThemeOptionsPane`) - dziewiętnaście sekcji wyglądu
 // serwisu zapisywanych w JEDNYM dokumencie `site_settings.theme_options`.
 //
 // CO TEN PLIK PRZYPINA (a czego nie widać z samego montażu drzewa - to dowodzi
@@ -220,6 +220,7 @@ const history = () => stubs.history as PropRecorder<HistoryProbeProps>;
 /** Wszystkie sekcje w kolejności, w jakiej rysuje je sidebar. */
 const SECTION_KEYS = [
   "themeOptions.sections.logo",
+  "themeOptions.sections.pageLayout",
   "themeOptions.sections.globalColors",
   "themeOptions.sections.backgrounds",
   "themeOptions.sections.headerLayout",
@@ -248,7 +249,7 @@ async function mountPane(stored?: Record<string, unknown>) {
   if (stored) sb().setSetting("theme_options", stored);
   const view = mountSettingsPane(<ThemeOptionsPane />, { wrapper: themeWrapper });
   await waitFor(() =>
-    expect(view.container.querySelectorAll('[data-sidebar="menu-button"]')).toHaveLength(18),
+    expect(view.container.querySelectorAll('[data-sidebar="menu-button"]')).toHaveLength(19),
   );
   return view;
 }
@@ -569,6 +570,48 @@ describe("ThemeOptionsPane - logo", () => {
 
     const doc = await saveAndRead();
     expect((doc.logo as Record<string, unknown>).add_to_home_screen).toBe(false);
+  });
+});
+
+describe("ThemeOptionsPane - układ strony (rama na desktopie)", () => {
+  it("bez zapisanej gałęzi pokazuje domyślne 1440 px i zapisuje ją razem z dokumentem", async () => {
+    await mountPane();
+    goTo("themeOptions.sections.pageLayout");
+    expect(screen.getByTestId("page-layout-effective").textContent).toBe(
+      "themeOptions.pageLayout.effective(px=1440)",
+    );
+    const doc = await saveAndRead();
+    expect(doc.page_layout).toEqual({ limit_width: true, max_width: 1440 });
+  });
+
+  it("szerokość wpisana ręcznie i wybrana presetem trafia do `page_layout.max_width`", async () => {
+    const { container } = await mountPane();
+    goTo("themeOptions.sections.pageLayout");
+
+    fireEvent.change(controlFor(container, "themeOptions.pageLayout.maxWidth"), {
+      target: { value: "1320" },
+    });
+    expect((await saveAndRead()).page_layout).toMatchObject({ max_width: 1320 });
+
+    fireEvent.click(screen.getByRole("button", { name: "1280px" }));
+    expect((await saveAndRead()).page_layout).toMatchObject({ max_width: 1280 });
+  });
+
+  it("wyłączenie limitu blokuje pole szerokości i zapisuje `limit_width: false`", async () => {
+    const { container } = await mountPane({ page_layout: { limit_width: true, max_width: 1360 } });
+    goTo("themeOptions.sections.pageLayout");
+
+    const width = controlFor(container, "themeOptions.pageLayout.maxWidth");
+    expect(width.value).toBe("1360");
+    fireEvent.click(switchFor(container, "themeOptions.pageLayout.limitWidth"));
+    expect(width.disabled).toBe(true);
+    expect(screen.getByTestId("page-layout-effective").textContent).toBe(
+      "themeOptions.pageLayout.effectiveNone",
+    );
+
+    const doc = await saveAndRead();
+    // Szerokość zostaje w dokumencie - ponowne włączenie limitu ją przywraca.
+    expect(doc.page_layout).toEqual({ limit_width: false, max_width: 1360 });
   });
 });
 

@@ -159,8 +159,8 @@ export function GlobalAudioBar() {
       <div
         className={
           embedded
-            ? "mx-auto w-full max-w-[1400px]"
-            : "pointer-events-auto mx-auto max-w-[1400px] px-3 pb-3 sm:px-5 sm:pb-4"
+            ? "mx-auto w-full max-w-page-[1400px]"
+            : "pointer-events-auto mx-auto max-w-page-[1400px] px-3 pb-3 sm:px-5 sm:pb-4"
         }
       >
         <div

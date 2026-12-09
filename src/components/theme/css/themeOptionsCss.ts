@@ -7,6 +7,7 @@
 // dawnego `themeOptionsCss` w komponencie, z jednym wyjątkiem opisanym przy
 // przełącznikach niżej (`label:has(+ …)`).
 import { hardenStyleCss } from "@/lib/sanitizePure";
+import { pageMaxWidthRootCss, type PageLayoutCfg } from "@/lib/layout/pageWidth";
 
 export type ButtonsCfg = {
   default_variant?: "solid" | "outline" | "ghost" | "pill";
@@ -42,6 +43,8 @@ export type ThemeOptionsCfg = {
   buttons?: ButtonsCfg;
   text_fields?: InputsCfg;
   toggles?: TogglesCfg;
+  /** Rama strony na desktopie - `@/lib/layout/pageWidth`. */
+  page_layout?: PageLayoutCfg;
 };
 
 function themeOptionsCss(cfg: ThemeOptionsCfg): string {
@@ -147,7 +150,11 @@ function themeOptionsCss(cfg: ThemeOptionsCfg): string {
     }
   `;
 
-  return (buttonsCss + inputsCss + togglesCss).replace(/\s+/g, " ").trim();
+  // Rama strony (desktop): zmienna `--nes-page-max-width`, którą czytają sekcje
+  // buildera i ramy stron bez buildera. Pusty napis, gdy limit wyłączony.
+  const pageLayoutCss = pageMaxWidthRootCss(cfg.page_layout);
+
+  return (buttonsCss + inputsCss + togglesCss + pageLayoutCss).replace(/\s+/g, " ").trim();
 }
 
 /** CSS opcji motywu, utwardzony (wartości kolorów pochodzą z bazy). */

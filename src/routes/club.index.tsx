@@ -177,14 +177,14 @@ function ClubHub() {
   // zastąpić komunikatem (react-query ustawia wtedy `isError` także).
   if (clubsQ.isError && !clubsQ.isFetchNextPageError) {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8 py-12">
+      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-12">
         <ClubErrorNotice onRetry={() => void clubsQ.refetch()} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8 py-6">
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
       <ClubHubHero access={signedIn ? access : null} signedIn={signedIn} stats={stats}>
         {signedIn ? (
           <ClubGlobalSearchInput value={query} onChange={setQuery} />

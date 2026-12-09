@@ -114,7 +114,7 @@ function CareersPage() {
   }, [scrollTo]);
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-10 md:py-14 xl:max-w-[88rem]">
+    <div className="container mx-auto max-w-6xl px-4 py-10 md:py-14 xl:max-w-page-[88rem]">
       <CareersHero onSeeRoles={() => scrollTo(ROLES_ID)} onOpenApplication={openApplication} />
       <CareersValues />
       <CareersRoles

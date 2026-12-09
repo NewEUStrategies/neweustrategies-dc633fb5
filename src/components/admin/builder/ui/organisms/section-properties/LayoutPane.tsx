@@ -36,7 +36,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
 
   return (
     <>
-      <Row label={lp("contentWidth")}>
+      <Row label={lp("contentWidth")} hint={lp("contentWidthHint")}>
         <Select
           value={L.contentWidth ?? "boxed"}
           onValueChange={(v) =>

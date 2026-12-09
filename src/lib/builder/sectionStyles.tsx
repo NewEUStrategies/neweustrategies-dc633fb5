@@ -18,6 +18,7 @@ import type {
   VerticalAlign,
 } from "./types";
 import { safeImageUrl } from "@/lib/sanitizePure";
+import { PAGE_FULL_MAX_WIDTH, pageCappedMaxWidth } from "@/lib/layout/pageWidth";
 
 // ---------- responsive helper ----------
 
@@ -100,11 +101,23 @@ export function sectionWrapperStyle(node: SectionNode | InnerSectionNode): CSSPr
  *   po lewej i prawej, dokładnie tak jak w Elementorze/Foxiz. Dodatkowo dokładamy
  *   `SECTION_SAFE_AREA_PX` po bokach, żeby na wąskich ekranach (< maxWidth) treść
  *   nie dotykała krawędzi sekcji.
- * - `full`: treść zajmuje całą szerokość sekcji, tylko bezpieczny padding boczny.
+ * - `full`: treść zajmuje całą szerokość RAMY STRONY, tylko bezpieczny padding
+ *   boczny.
+ *
+ * Rama strony (Opcje motywu -> Układ strony, `@/lib/layout/pageWidth`): na
+ * desktopie treść sekcji nie jest szersza niż `--nes-page-max-width` - tak jak
+ * w Elementorze „Pełna szerokość” oznacza pełną szerokość kontenera motywu.
+ * Ogranicza się wyłącznie kontener treści: tło, nakładka i separatory sekcji
+ * (warstwy `sectionWrapperStyle`) nadal sięgają krawędzi ekranu, a kolumny są
+ * ułamkami siatki, więc węższa rama zachowuje proporcje. Bez zmiennej (telefon,
+ * tablet, wyłączony limit, treść wpisu) wynik jest identyczny jak wcześniej.
+ * Sekcja rozciągnięta (`layout.stretch`) świadomie wychodzi poza ramę, więc jej
+ * treść limitu nie dostaje.
  */
 export function sectionContainerStyle(node: SectionNode | InnerSectionNode): CSSProperties {
   const L = node.layout;
   const mode = L?.contentWidth ?? "boxed";
+  const pageFramed = !L?.stretch;
   const css: CSSProperties = {
     position: "relative",
     zIndex: 1,
@@ -116,7 +129,11 @@ export function sectionContainerStyle(node: SectionNode | InnerSectionNode): CSS
   };
   if (mode === "boxed") {
     const maxW = typeof L?.width === "number" && L.width > 0 ? L.width : 1140;
-    css.maxWidth = `${maxW}px`;
+    css.maxWidth = pageFramed ? pageCappedMaxWidth(maxW) : `${maxW}px`;
+    css.marginLeft = "auto";
+    css.marginRight = "auto";
+  } else if (pageFramed) {
+    css.maxWidth = PAGE_FULL_MAX_WIDTH;
     css.marginLeft = "auto";
     css.marginRight = "auto";
   } else {

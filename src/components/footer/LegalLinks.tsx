@@ -53,7 +53,7 @@ export interface LegalLinksProps {
 // stuknięcie trafiało w przycisk, a fokus był zasłonięty (WCAG 2.4.11). 5rem =
 // 4,25rem pasa przycisku + 0,75rem luzu; obie miary w rem, więc zapas trzyma
 // się przy każdym rozmiarze korzenia. Geometria wspólna dla motywów.
-const NAV_CLASS = "mx-auto w-full max-w-[1400px] px-5 pb-20 text-xs text-muted-foreground";
+const NAV_CLASS = "mx-auto w-full max-w-page-[1400px] px-5 pb-20 text-xs text-muted-foreground";
 // `gap-y-2`: odstęp między zawiniętymi wierszami (telefon) - cele dotyku nie
 // stykają się krawędziami. Na desktopie listwa to jeden wiersz, więc bez zmian.
 const LIST_CLASS = "m-0 flex list-none flex-wrap items-center justify-center gap-x-4 gap-y-2 p-0";

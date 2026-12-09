@@ -123,7 +123,7 @@ function MembershipJoinPage() {
   const isAuthenticated = session !== null;
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-10 md:py-14 xl:max-w-[88rem]">
+    <div className="container mx-auto max-w-6xl px-4 py-10 md:py-14 xl:max-w-page-[88rem]">
       {/* Jedyny H1 strony siedzi w JoinHero. */}
       <JoinHero isAuthenticated={isAuthenticated} />
       <JoinPillars />

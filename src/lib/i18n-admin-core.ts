@@ -464,6 +464,7 @@ export const adminCorePl = {
       saving: "Zapisywanie…",
       sections: {
         logo: "Logo",
+        pageLayout: "Układ strony",
         globalColors: "Global Colors",
         backgrounds: "Tła motywu",
         headerLayout: "Układ nagłówka",
@@ -622,6 +623,18 @@ export const adminCorePl = {
         preview: "Podgląd",
         previewOn: "Włączony",
         previewOff: "Wyłączony",
+      },
+      pageLayout: {
+        hint: "Maksymalna szerokość treści wszystkich stron na desktopie (od {{breakpoint}} px szerokości okna): strony z kreatora, strona główna, strony bez kreatora, nagłówek i stopka. Wpisy mają własną szerokość (Obszar treści) i nie podlegają temu ustawieniu. Kolumny zachowują proporcje, a tła sekcji nadal sięgają krawędzi ekranu. Sekcja z włączonym „Rozciągnij sekcję” świadomie wychodzi poza ramę.",
+        limitWidth: "Ogranicz szerokość stron",
+        limitWidthHint:
+          "Wyłączone: strony na pełną szerokość okna, jak przed wprowadzeniem limitu.",
+        maxWidth: "Maksymalna szerokość strony (px)",
+        maxWidthHint: "Zakres {{min}}–{{max}} px. Telefon i tablet bez zmian.",
+        presets: "Szybki wybór",
+        effective: "Zastosowana szerokość: {{px}} px",
+        effectiveNone: "Limit wyłączony - strony zajmują pełną szerokość okna.",
+        previewCaption: "Podgląd proporcji ramy na ekranie o szerokości {{screen}} px.",
       },
       inputs: {
         hint: "Globalne ustawienia kształtu pól tekstowych. Kolory (tło, tekst, placeholder, hover, focus) konfiguruj w Global Colors → Inputs / Text Fields.",
@@ -1768,6 +1781,7 @@ export const adminCoreEn = {
       saving: "Saving…",
       sections: {
         logo: "Logo",
+        pageLayout: "Page layout",
         globalColors: "Global Colors",
         backgrounds: "Theme Backgrounds",
         headerLayout: "Header Layout",
@@ -1926,6 +1940,18 @@ export const adminCoreEn = {
         preview: "Preview",
         previewOn: "On",
         previewOff: "Off",
+      },
+      pageLayout: {
+        hint: "Maximum content width of all pages on desktop (from a {{breakpoint}} px wide window): builder pages, the homepage, pages without the builder, header and footer. Posts keep their own width (Content area) and are not affected. Columns keep their proportions and section backgrounds still reach the screen edges. A section with “Stretch section” enabled deliberately breaks out of the frame.",
+        limitWidth: "Limit page width",
+        limitWidthHint:
+          "Off: pages span the full window width, as before the limit was introduced.",
+        maxWidth: "Maximum page width (px)",
+        maxWidthHint: "Range {{min}}–{{max}} px. Phones and tablets are unchanged.",
+        presets: "Quick pick",
+        effective: "Applied width: {{px}} px",
+        effectiveNone: "Limit off - pages span the full window width.",
+        previewCaption: "Frame proportion preview on a {{screen}} px wide screen.",
       },
       inputs: {
         hint: "Global text-field shape. Configure colors (background, text, placeholder, hover, focus) in Global Colors → Inputs / Text Fields.",

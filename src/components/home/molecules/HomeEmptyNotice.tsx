@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 export function HomeEmptyNotice({ lang }: { lang: "pl" | "en" }) {
   const { t } = useTranslation();
   return (
-    <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-24 text-center text-muted-foreground">
+    <div className="max-w-page-[1400px] mx-auto px-4 lg:px-8 py-24 text-center text-muted-foreground">
       <p className="text-sm">{t("common.homeEmptyNotice", { lng: lang })}</p>
     </div>
   );

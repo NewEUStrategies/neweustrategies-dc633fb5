@@ -40,6 +40,7 @@ import {
   Palette,
   Clock,
   SlidersHorizontal,
+  PanelsTopLeft,
 } from "@/lib/lucide-shim";
 import { SiteSettingsHistoryDialog } from "@/components/admin/SiteSettingsHistoryDialog";
 import { GlobalColorsEditor } from "@/components/admin/GlobalColorsEditor";
@@ -50,6 +51,13 @@ import { useTheme } from "@/components/ThemeProvider";
 import { cn } from "@/lib/utils";
 import { measureSavedLogoIntrinsic } from "@/lib/admin/logoIntrinsic";
 import type { IntrinsicSizeEntry } from "@/lib/media/intrinsicSize";
+import {
+  DEFAULT_PAGE_MAX_WIDTH_PX,
+  MAX_PAGE_MAX_WIDTH_PX,
+  MIN_PAGE_MAX_WIDTH_PX,
+  PAGE_MAX_WIDTH_MIN_VIEWPORT_PX,
+  resolvePageMaxWidth,
+} from "@/lib/layout/pageWidth";
 
 // ---------- Defaults ----------
 type HoverEffect = "color-border" | "underline" | "background" | "scale" | "none";
@@ -200,6 +208,11 @@ type ThemeOptions = {
   sidebars: {
     style: SidebarStyle;
   };
+  /** Rama strony na desktopie - `@/lib/layout/pageWidth`. */
+  page_layout: {
+    limit_width: boolean;
+    max_width: number;
+  };
 };
 
 const DEFAULTS: ThemeOptions = {
@@ -308,10 +321,18 @@ const DEFAULTS: ThemeOptions = {
   sidebars: {
     style: "style-1",
   },
+  page_layout: {
+    limit_width: true,
+    max_width: DEFAULT_PAGE_MAX_WIDTH_PX,
+  },
 };
+
+/** Szybkie wartości ramy strony (px) - typowe szerokości serwisów analitycznych. */
+const PAGE_WIDTH_PRESETS = [1280, 1360, 1440, 1600] as const;
 
 const SECTIONS = [
   { id: "logo", labelKey: "themeOptions.sections.logo", icon: ImageIcon },
+  { id: "page_layout", labelKey: "themeOptions.sections.pageLayout", icon: PanelsTopLeft },
   { id: "global_colors", labelKey: "themeOptions.sections.globalColors", icon: Eye },
   { id: "backgrounds", labelKey: "themeOptions.sections.backgrounds", icon: Palette },
   { id: "header.layout", labelKey: "themeOptions.sections.headerLayout", icon: Layers },
@@ -427,6 +448,8 @@ export function ThemeOptionsPane() {
     setDraft({ ...draft, text_fields: { ...draft.text_fields, ...p } });
   const patchToggles = (p: Partial<ThemeOptions["toggles"]>) =>
     setDraft({ ...draft, toggles: { ...draft.toggles, ...p } });
+  const patchPageLayout = (p: Partial<ThemeOptions["page_layout"]>) =>
+    setDraft({ ...draft, page_layout: { ...draft.page_layout, ...p } });
 
   return (
     <ThemeOptionsBody
@@ -1421,6 +1444,10 @@ export function ThemeOptionsPane() {
               </div>
             )}
 
+            {active === "page_layout" && (
+              <PageLayoutSection value={draft.page_layout} onChange={patchPageLayout} />
+            )}
+
             {active === "toggles" && (
               <div className="space-y-4">
                 <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
@@ -1867,6 +1894,103 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
       style={{ background: "#FA9346" }}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Rama strony na desktopie (Elementor: Ustawienia witryny -> Układ -> Szerokość
+ * treści). Zapis trafia do `theme_options.page_layout`; renderer przycina
+ * wartość do zakresu (`resolvePageMaxWidth`), więc podgląd i tekst „Zastosowana
+ * szerokość” pokazują dokładnie to, co dostanie strona.
+ */
+function PageLayoutSection({
+  value,
+  onChange,
+}: {
+  value: ThemeOptions["page_layout"];
+  onChange: (p: Partial<ThemeOptions["page_layout"]>) => void;
+}) {
+  const { t } = useTranslation(undefined, { keyPrefix: "admin" });
+  const effective = resolvePageMaxWidth(value);
+  // Podgląd: rama na tle typowego szerokiego monitora (2560 px).
+  const previewScreen = MAX_PAGE_MAX_WIDTH_PX;
+  const framePct = effective === null ? 100 : Math.round((effective / previewScreen) * 1000) / 10;
+  return (
+    <div className="space-y-4" data-testid="page-layout-section">
+      <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
+        {t("themeOptions.pageLayout.hint", { breakpoint: PAGE_MAX_WIDTH_MIN_VIEWPORT_PX })}
+      </div>
+      <Row
+        label={t("themeOptions.pageLayout.limitWidth")}
+        hint={t("themeOptions.pageLayout.limitWidthHint")}
+      >
+        <Switch
+          checked={value.limit_width !== false}
+          onCheckedChange={(v) => onChange({ limit_width: v })}
+          aria-label={t("themeOptions.pageLayout.limitWidth")}
+        />
+      </Row>
+      <Row
+        label={t("themeOptions.pageLayout.maxWidth")}
+        hint={t("themeOptions.pageLayout.maxWidthHint", {
+          min: MIN_PAGE_MAX_WIDTH_PX,
+          max: MAX_PAGE_MAX_WIDTH_PX,
+        })}
+      >
+        <Input
+          type="number"
+          min={MIN_PAGE_MAX_WIDTH_PX}
+          max={MAX_PAGE_MAX_WIDTH_PX}
+          step={10}
+          disabled={value.limit_width === false}
+          aria-label={t("themeOptions.pageLayout.maxWidth")}
+          className="w-[120px] h-9 text-xs"
+          value={value.max_width}
+          onChange={(e) =>
+            onChange({ max_width: Number(e.target.value) || DEFAULT_PAGE_MAX_WIDTH_PX })
+          }
+        />
+      </Row>
+      <Row label={t("themeOptions.pageLayout.presets")}>
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {PAGE_WIDTH_PRESETS.map((px) => (
+            <Button
+              key={px}
+              type="button"
+              size="sm"
+              variant={effective === px ? "default" : "outline"}
+              disabled={value.limit_width === false}
+              onClick={() => onChange({ max_width: px })}
+            >
+              {px}px
+            </Button>
+          ))}
+        </div>
+      </Row>
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground" data-testid="page-layout-effective">
+          {effective === null
+            ? t("themeOptions.pageLayout.effectiveNone")
+            : t("themeOptions.pageLayout.effective", { px: effective })}
+        </p>
+        <div
+          aria-hidden
+          className="relative h-16 w-full overflow-hidden rounded-md border border-border bg-muted/40"
+        >
+          <div
+            className="mx-auto flex h-full gap-1 border-x border-dashed border-brand/60 bg-background p-1.5"
+            style={{ width: `${framePct}%` }}
+          >
+            <div className="h-full flex-[1] rounded-sm bg-muted" />
+            <div className="h-full flex-[2] rounded-sm bg-brand/20" />
+            <div className="h-full flex-[1] rounded-sm bg-muted" />
+          </div>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          {t("themeOptions.pageLayout.previewCaption", { screen: previewScreen })}
+        </p>
+      </div>
     </div>
   );
 }

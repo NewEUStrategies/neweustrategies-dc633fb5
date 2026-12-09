@@ -86,7 +86,7 @@ export function ClubHubIdentity({
           // `OptimizedImage` z wariantami szerokości zamiast surowego <img>:
           // pas jest nad zgięciem, a zalecany plik ma 1920 px - telefon nie musi
           // go ściągać w pełnej rozdzielczości. `sizes` odpowiada szerokości
-          // pasa: pełna szerokość ekranu aż do powłoki `max-w-[1600px]`.
+          // pasa: pełna szerokość ekranu aż do powłoki `max-w-page-[1600px]`.
           // `key` = adres: nowe zdjęcie montuje obraz od zera. `OptimizedImage`
           // trzyma stan błędu lokalnie, więc bez klucza po jednym 404 pas
           // zostawał na zaślepce także po udanym wgraniu nowej okładki.

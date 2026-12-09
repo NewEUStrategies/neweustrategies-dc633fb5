@@ -448,15 +448,18 @@ describe("układy szklane (marquee i pionowa rotacja)", () => {
     expect(container.querySelector(".tt-glass--marquee")).toBeNull();
   });
 
-  it("pasek pełnej szerokości nie ogranicza kontenera", async () => {
+  it("pasek pełnej szerokości wypełnia ramę strony, a ramkowy ma 1400 px w jej granicach", async () => {
+    // Rama strony (Opcje motywu -> Układ strony): `max-w-page` = cała rama
+    // (bez zmiennej - bez limitu, jak dawne `max-w-none`), `max-w-page-[1400px]`
+    // = dawne 1400 px, ale nigdy szerzej niż rama.
     const { container: full } = render(renderTicker({ fullWidth: true }));
     await screen.findByTestId("trending-ticker");
-    expect(full.innerHTML).toContain("max-w-none");
+    expect(full.innerHTML).toMatch(/\bmax-w-page mx-auto\b/);
     cleanup();
 
     const { container: boxed } = render(renderTicker({ fullWidth: false }));
     await screen.findByTestId("trending-ticker");
-    expect(boxed.innerHTML).toContain("max-w-[1400px]");
+    expect(boxed.innerHTML).toContain("max-w-page-[1400px]");
   });
 });
 

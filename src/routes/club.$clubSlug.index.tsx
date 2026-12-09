@@ -69,7 +69,7 @@ export const Route = createFileRoute("/club/$clubSlug/")({
   component: ClubHubRoute,
 });
 
-const SHELL = "mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8";
+const SHELL = "mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8";
 
 function ClubHubRoute() {
   ensureClubI18n();
