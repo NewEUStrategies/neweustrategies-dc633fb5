@@ -464,6 +464,7 @@ export const adminCorePl = {
       saving: "Zapisywanie…",
       sections: {
         logo: "Logo",
+        pageLayout: "Układ strony",
         globalColors: "Global Colors",
         backgrounds: "Tła motywu",
         headerLayout: "Układ nagłówka",
@@ -622,6 +623,22 @@ export const adminCorePl = {
         preview: "Podgląd",
         previewOn: "Włączony",
         previewOff: "Wyłączony",
+      },
+      pageLayout: {
+        hint: "Szerokość treści wszystkich stron na desktopie (od {{breakpoint}} px szerokości okna), skalowana z szerokością ekranu: strony z kreatora, strona główna, strony bez kreatora, nagłówek i stopka. Na każdym monitorze treść zajmuje ten sam procent ekranu, więc proporcje marginesów i kolumn są wszędzie takie same. Wpisy mają własną szerokość (Obszar treści) i nie podlegają temu ustawieniu. Tła sekcji nadal sięgają krawędzi ekranu, a sekcja z włączonym „Rozciągnij sekcję” świadomie wychodzi poza ramę.",
+        limitWidth: "Zwężaj strony na desktopie",
+        limitWidthHint: "Wyłączone: strony na pełną szerokość okna, jak przed wprowadzeniem ramy.",
+        widthPct: "Szerokość treści (% ekranu)",
+        widthPctHint:
+          "Zakres {{min}}–{{max}}%. Ten sam udział na każdym monitorze; nie mniej niż {{floor}} px, więc najmniejszy desktop zostaje pełny.",
+        maxWidth: "Maksymalna szerokość (px)",
+        maxWidthHint:
+          "Zakres {{min}}–{{max}} px. Chroni monitory ultraszerokie przed zbyt długimi wierszami. Telefon i tablet bez zmian.",
+        presets: "Szybki wybór",
+        effective: "Rama: {{pct}}% szerokości ekranu, od {{floor}} px do {{max}} px",
+        effectiveNone: "Rama wyłączona - strony zajmują pełną szerokość okna.",
+        previewTitle: "Podgląd na typowych ekranach desktopowych",
+        previewRow: "{{screen}} px → {{frame}} px",
       },
       inputs: {
         hint: "Globalne ustawienia kształtu pól tekstowych. Kolory (tło, tekst, placeholder, hover, focus) konfiguruj w Global Colors → Inputs / Text Fields.",
@@ -1768,6 +1785,7 @@ export const adminCoreEn = {
       saving: "Saving…",
       sections: {
         logo: "Logo",
+        pageLayout: "Page layout",
         globalColors: "Global Colors",
         backgrounds: "Theme Backgrounds",
         headerLayout: "Header Layout",
@@ -1926,6 +1944,23 @@ export const adminCoreEn = {
         preview: "Preview",
         previewOn: "On",
         previewOff: "Off",
+      },
+      pageLayout: {
+        hint: "Content width of all pages on desktop (from a {{breakpoint}} px wide window), scaled with the screen width: builder pages, the homepage, pages without the builder, header and footer. On every monitor the content takes the same percentage of the screen, so margins and columns keep the same proportions everywhere. Posts keep their own width (Content area) and are not affected. Section backgrounds still reach the screen edges, and a section with “Stretch section” enabled deliberately breaks out of the frame.",
+        limitWidth: "Narrow pages on desktop",
+        limitWidthHint:
+          "Off: pages span the full window width, as before the frame was introduced.",
+        widthPct: "Content width (% of screen)",
+        widthPctHint:
+          "Range {{min}}–{{max}}%. The same share on every monitor; never below {{floor}} px, so the smallest desktop stays full width.",
+        maxWidth: "Maximum width (px)",
+        maxWidthHint:
+          "Range {{min}}–{{max}} px. Keeps ultra-wide monitors from overly long lines. Phones and tablets are unchanged.",
+        presets: "Quick pick",
+        effective: "Frame: {{pct}}% of the screen width, from {{floor}} px to {{max}} px",
+        effectiveNone: "Frame off - pages span the full window width.",
+        previewTitle: "Preview on typical desktop screens",
+        previewRow: "{{screen}} px → {{frame}} px",
       },
       inputs: {
         hint: "Global text-field shape. Configure colors (background, text, placeholder, hover, focus) in Global Colors → Inputs / Text Fields.",

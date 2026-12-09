@@ -96,7 +96,7 @@ export function ClubPageFrame({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5 lg:px-8">
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 py-5 sm:px-5 lg:px-8">
       <Breadcrumbs items={breadcrumbItems} className="mb-3" />
       <ClubHubIdentity club={club} locale={locale} className="mb-4" />
 

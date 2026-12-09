@@ -112,7 +112,7 @@ function LiveIndex() {
   const nowMs = useNowMs(30_000);
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-8">
+    <div className="max-w-page-[1200px] mx-auto px-4 lg:px-8 py-8">
       <Breadcrumbs items={[{ label: L("Na żywo", "Live") }]} />
       <header className="mb-8">
         <h1 className="font-display text-3xl lg:text-4xl flex items-center gap-3">

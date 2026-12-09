@@ -48,7 +48,7 @@ function ClubSpecializationPage() {
 
   if (spec === null) {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-3 py-16 sm:px-5 lg:px-8">
+      <div className="mx-auto w-full max-w-page-[1600px] px-3 py-16 sm:px-5 lg:px-8">
         <Button asChild variant="outline">
           <Link to="/club">{t("club.backToHub")}</Link>
         </Button>
@@ -59,7 +59,7 @@ function ClubSpecializationPage() {
   const Icon = spec.icon;
 
   return (
-    <div className="club-prestige mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-5 lg:px-8">
+    <div className="club-prestige mx-auto w-full max-w-page-[1600px] px-3 py-6 sm:px-5 lg:px-8">
       <header
         className="relative overflow-hidden rounded-md border p-6 md:p-10 lg:p-14"
         style={{ background: "var(--cp-surface)", borderColor: "var(--cp-line)" }}

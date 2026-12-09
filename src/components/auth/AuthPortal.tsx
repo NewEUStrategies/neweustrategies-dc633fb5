@@ -309,7 +309,7 @@ export function AuthPortal({
   const layout =
     position === "left"
       ? {
-          container: "max-w-[1280px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_112px]",
+          container: "max-w-page-[1280px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_112px]",
           rail: "lg:order-3",
           hero: "lg:order-2",
           form: "lg:order-1",
@@ -324,7 +324,7 @@ export function AuthPortal({
             showHero: false,
           }
         : {
-            container: "max-w-[1280px] lg:grid-cols-[112px_minmax(0,1.7fr)_minmax(0,1fr)]",
+            container: "max-w-page-[1280px] lg:grid-cols-[112px_minmax(0,1.7fr)_minmax(0,1fr)]",
             rail: "",
             hero: "",
             form: "",

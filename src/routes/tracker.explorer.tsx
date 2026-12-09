@@ -204,7 +204,7 @@ function TrackerExplorerPage() {
   const byArea = statsQ.data ? Object.entries(statsQ.data.by_area) : [];
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-10">
+    <div className="container mx-auto max-w-page-[72rem] px-4 py-10">
       <h1 className="flex items-start gap-2 text-2xl font-bold md:text-3xl">
         <Landmark className="mt-1 h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
         {t("tracker.explorer.title")}

@@ -331,7 +331,10 @@ function ClubThreadView() {
 
   if (stage === "loading") {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8 py-8" aria-busy="true">
+      <div
+        className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8"
+        aria-busy="true"
+      >
         <Shimmer className="mb-4 h-8 w-48" />
         <div className="rounded-xl border border-border/60 bg-card p-5">
           <Shimmer className="h-4 w-24" />
@@ -357,7 +360,7 @@ function ClubThreadView() {
   // ponownie - inaczej użytkownik kasuje poprawny link jako martwy.
   if (stage === "error") {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8 py-12">
+      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-12">
         <ClubErrorNotice
           onRetry={() => {
             void clubQ.refetch();
@@ -370,7 +373,7 @@ function ClubThreadView() {
 
   if (!club || !thread) {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8 py-12">
+      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-12">
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
             <p className="text-sm text-muted-foreground">{t("club.reason.not_found")}</p>

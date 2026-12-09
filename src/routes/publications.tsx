@@ -272,7 +272,7 @@ function PublicationsPage() {
 
   return (
     <div className="flex-1 bg-background text-foreground">
-      <div className="container mx-auto max-w-6xl px-4 py-10 lg:py-14">
+      <div className="container mx-auto max-w-page-[72rem] px-4 py-10 lg:py-14">
         <header className="mb-8">
           <h1 className="font-display text-3xl lg:text-4xl">{c.title}</h1>
           <p className="mt-2 text-muted-foreground max-w-2xl">{c.subtitle}</p>

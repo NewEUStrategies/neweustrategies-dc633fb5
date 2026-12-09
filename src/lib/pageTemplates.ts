@@ -12,7 +12,10 @@ export interface PageTemplateSpec {
   description_en: string;
   /** Czy template ukrywa standardowy Header + Footer (np. landing). */
   bare: boolean;
-  /** Czy template usuwa max-width kontenera (full-width). */
+  /**
+   * Czy template usuwa własny max-width kontenera (full-width). Na desktopie
+   * treść nadal mieści się w ramie strony (Opcje motywu -> Układ strony).
+   */
   fullWidth: boolean;
 }
 
@@ -30,8 +33,10 @@ export const PAGE_TEMPLATES: readonly PageTemplateSpec[] = [
     id: "full_width",
     label_pl: "Pełna szerokość",
     label_en: "Full-width",
-    description_pl: "Header/Footer + treść bez ograniczenia max-width.",
-    description_en: "Header/Footer + content without max-width limit.",
+    description_pl:
+      "Header/Footer + treść na całą szerokość ramy strony (Opcje motywu → Układ strony).",
+    description_en:
+      "Header/Footer + content across the full page frame (Theme options → Page layout).",
     bare: false,
     fullWidth: true,
   },

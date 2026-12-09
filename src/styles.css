@@ -5032,6 +5032,13 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   --article-measure: calc(var(--fs-article) * 50);
   --article-page-width: 86%;
 }
+/* Rama strony (Opcje motywu -> Układ strony) nie dotyczy treści wpisu:
+   `initial` czyni zmienną nieważną, więc sekcje buildera w treści wpisu
+   wracają do fallbacku z `var()` - dawnych szerokości. Szerokość wpisu
+   wyznacza Admin -> Obszar treści (`.article-page-shell` niżej). */
+[data-reading="article"] {
+  --nes-page-max-width: initial;
+}
 /* Delikatnie węższa wspólna ramka wpisu; strony CMS i wydruk bez zmian. */
 @media screen and (min-width: 1024px) {
   .article-page-shell {
@@ -6101,6 +6108,26 @@ textarea::placeholder {
    Bazuje na semantycznych tokenach --brand / --brand-foreground, więc
    automatycznie wspiera light + dark mode.
    ========================================================================= */
+/* =========================================================================
+   Rama strony na desktopie (Admin -> Opcje motywu -> Układ strony).
+   `--nes-page-max-width` emituje `<style data-theme-options>` wyłącznie od
+   1024 px (`src/lib/layout/pageWidth.ts`) jako `clamp(1024px, <procent>vw,
+   <maksimum>px)` - ten sam udział szerokości ekranu na każdym monitorze
+   desktopowym. Każda rama publiczna szersza niż 1024 px używa tego
+   narzędzia, żeby na laptopie nie była szersza od nagłówka. Rama trasy bez buildera używa
+   `max-w-page-[<własna szerokość>]` zamiast `max-w-[<własna szerokość>]`:
+   zachowuje własną szerokość, ale nigdy nie jest szersza niż rama strony.
+   Bez zmiennej (telefon, tablet, wyłączony limit) `min(X, 100%)` daje
+   dokładnie dawne `max-width: X`. `max-w-page` - rama bez własnego limitu
+   (dawne `max-w-none`).
+   ========================================================================= */
+@utility max-w-page-* {
+  max-width: min(--value([length]), var(--nes-page-max-width, 100%));
+}
+@utility max-w-page {
+  max-width: var(--nes-page-max-width, none);
+}
+
 /* =========================================================================
    Gradienty marki (nagłówki / CTA / przyciski, variant="gradient").
    Automatycznie zmieniają stopy w dark mode przez --gradient-* tokeny.

@@ -325,7 +325,7 @@ export function HeaderSkeleton({
         <div
           key={row}
           data-skeleton-band="nav"
-          className="hidden lg:flex mx-auto max-w-7xl items-center justify-between px-4"
+          className="hidden lg:flex mx-auto max-w-page-[80rem] items-center justify-between px-4"
           style={{ height }}
         >
           <div className="h-7 w-32 rounded-md bg-muted animate-pulse" />

@@ -272,10 +272,12 @@ const pl = {
     },
     layoutPane: {
       contentWidth: "Szerokość treści",
+      contentWidthHint:
+        "Na desktopie treść nie wychodzi poza ramę strony (Opcje motywu → Układ strony); „Pełna szerokość” wypełnia całą ramę.",
       boxed: "Opakowane",
       full: "Pełna szerokość",
       width: "Szerokość (px)",
-      widthHint: "Domyślnie 1140",
+      widthHint: "Domyślnie 1140, najwyżej szerokość ramy strony",
       columnsGap: "Odstęp kolumn",
       gapDefault: "Domyślnie (20)",
       gapNo: "Bez odstępów (0)",
@@ -312,7 +314,8 @@ const pl = {
       ovDefault: "Domyślnie",
       ovHidden: "Ukryty",
       stretch: "Sekcja rozciągania",
-      stretchHint: "Rozciąga sekcję na pełną szerokość okna (100vw).",
+      stretchHint:
+        "Rozciąga sekcję na pełną szerokość okna (100vw), także poza ramę strony z Opcji motywu.",
       htmlTag: "Znacznik HTML",
     },
     tabsPane: {
@@ -1892,10 +1895,12 @@ const en: typeof pl = {
     },
     layoutPane: {
       contentWidth: "Content width",
+      contentWidthHint:
+        "On desktop the content never exceeds the page frame (Theme options → Page layout); “Full width” fills the whole frame.",
       boxed: "Boxed",
       full: "Full width",
       width: "Width (px)",
-      widthHint: "Default 1140",
+      widthHint: "Default 1140, at most the page frame width",
       columnsGap: "Column gap",
       gapDefault: "Default (20)",
       gapNo: "No gap (0)",
@@ -1932,7 +1937,8 @@ const en: typeof pl = {
       ovDefault: "Default",
       ovHidden: "Hidden",
       stretch: "Stretch section",
-      stretchHint: "Stretches the section to full window width (100vw).",
+      stretchHint:
+        "Stretches the section to full window width (100vw), also beyond the page frame set in Theme options.",
       htmlTag: "HTML tag",
     },
     tabsPane: {

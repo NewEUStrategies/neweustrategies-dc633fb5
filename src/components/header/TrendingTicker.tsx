@@ -190,7 +190,7 @@ export function TrendingTicker({
     lang === "en"
       ? (labelEn && labelEn.trim()) || (labelPl && labelPl.trim()) || defaultLabel
       : (labelPl && labelPl.trim()) || (labelEn && labelEn.trim()) || defaultLabel;
-  const innerMax = fullWidth ? "max-w-none" : "max-w-[1400px] mx-auto";
+  const innerMax = fullWidth ? "max-w-page mx-auto" : "max-w-page-[1400px] mx-auto";
 
   const currentBatch =
     kind === "scroll" ? posts : posts.slice(batch * perView, batch * perView + perView);

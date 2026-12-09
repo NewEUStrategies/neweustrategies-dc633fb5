@@ -319,7 +319,7 @@ function PricingPage() {
   const crossSellTeam = audiences.find((a) => a.key === "team") ?? null;
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-12 md:py-16 xl:max-w-[88rem] 2xl:max-w-[96rem]">
+    <div className="container mx-auto max-w-page-[72rem] px-4 py-12 md:py-16 xl:max-w-page-[88rem] 2xl:max-w-page-[96rem]">
       <header className="text-center mb-8">
         <h1 className="text-4xl md:text-5xl font-bold tracking-tight">{t("pricing.title")}</h1>
         <p className="mt-4 text-lg text-muted-foreground">{t("pricing.subtitle")}</p>

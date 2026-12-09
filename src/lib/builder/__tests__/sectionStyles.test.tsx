@@ -109,36 +109,59 @@ describe("sectionWrapperStyle", () => {
   });
 });
 
+// Rama strony (Opcje motywu -> Układ strony): `max-width` kontenera treści nie
+// przekracza `--nes-page-max-width`, a bez zmiennej (telefon, tablet, wpis,
+// wyłączony limit) wraca dokładnie dawna wartość - stąd fallback w `var()`.
+const capped = (px: number) => `min(${px}px, var(--nes-page-max-width, ${px}px))`;
+
 describe("sectionContainerStyle - szerokość treści", () => {
   it("domyślnie `boxed` z limitem 1140 px i wyśrodkowaniem", () => {
     const css = sectionContainerStyle(section());
-    expect(css.maxWidth).toBe("1140px");
+    expect(css.maxWidth).toBe(capped(1140));
     expect(css.marginLeft).toBe("auto");
     expect(css.marginRight).toBe("auto");
   });
 
   it("`boxed` respektuje własną szerokość", () => {
     const css = sectionContainerStyle(section({ layout: { contentWidth: "boxed", width: 1400 } }));
-    expect(css.maxWidth).toBe("1400px");
+    expect(css.maxWidth).toBe(capped(1400));
   });
 
   it("szerokość 0 lub ujemna spada na 1140 px", () => {
     // Zapis z bazy może mieć 0 po nieudanej edycji - bez tego strażnika
     // kontener zwężałby się do zera i sekcja znikała.
-    expect(sectionContainerStyle(section({ layout: { width: 0 } })).maxWidth).toBe("1140px");
-    expect(sectionContainerStyle(section({ layout: { width: -5 } })).maxWidth).toBe("1140px");
+    expect(sectionContainerStyle(section({ layout: { width: 0 } })).maxWidth).toBe(capped(1140));
+    expect(sectionContainerStyle(section({ layout: { width: -5 } })).maxWidth).toBe(capped(1140));
   });
 
   it("szerokość nieliczbowa też spada na domyślną", () => {
     expect(
       sectionContainerStyle(section({ layout: { width: "1200px" } as unknown })).maxWidth,
-    ).toBe("1140px");
+    ).toBe(capped(1140));
   });
 
-  it("`full` rozciąga treść i NIE centruje", () => {
+  it("`full` wypełnia ramę strony i centruje ją na szerokim ekranie", () => {
+    // Bez zmiennej `max-width: 100%` + auto-marginesy = dawny układ 1:1
+    // (marginesy auto przy szerokości 100% rozwiązują się do zera).
     const css = sectionContainerStyle(section({ layout: { contentWidth: "full" } }));
-    expect(css.maxWidth).toBe("100%");
-    expect(css.marginLeft).toBeUndefined();
+    expect(css.maxWidth).toBe("var(--nes-page-max-width, 100%)");
+    expect(css.width).toBe("100%");
+    expect(css.marginLeft).toBe("auto");
+    expect(css.marginRight).toBe("auto");
+  });
+
+  it("sekcja rozciągnięta wychodzi poza ramę strony", () => {
+    // `layout.stretch` (Elementor „Rozciągnij sekcję”) jest jawną decyzją
+    // o pełnej szerokości ekranu - limit ramy jej nie dotyczy.
+    const full = sectionContainerStyle(
+      section({ layout: { contentWidth: "full", stretch: true } }),
+    );
+    expect(full.maxWidth).toBe("100%");
+    expect(full.marginLeft).toBeUndefined();
+    const boxed = sectionContainerStyle(
+      section({ layout: { contentWidth: "boxed", width: 1600, stretch: true } }),
+    );
+    expect(boxed.maxWidth).toBe("1600px");
   });
 
   it("zawsze zostawia bezpieczny padding boczny", () => {

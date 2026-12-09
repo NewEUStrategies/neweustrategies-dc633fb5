@@ -46,6 +46,7 @@ import { useMetaViewContent } from "@/hooks/useMetaPixelSignals";
 import { ContactForm } from "@/components/pages/ContactForm";
 import { ArchiveListing } from "@/components/pages/ArchiveListing";
 import { findPageTemplate } from "@/lib/pageTemplates";
+import { PAGE_FULL_MAX_WIDTH, pageCappedMaxWidth } from "@/lib/layout/pageWidth";
 import { useQuery } from "@tanstack/react-query";
 import { listCustomMetaDefs } from "@/lib/customMeta";
 import { FootnotesList, FootnoteTooltips } from "@/components/Footnotes";
@@ -2169,10 +2170,21 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
     </>
   );
 
+  // Rama strony (Opcje motywu -> Układ strony, `@/lib/layout/pageWidth`): na
+  // desktopie żaden szablon strony nie jest szerszy niż `--nes-page-max-width`.
+  // Szablon standardowy zachowuje własną szerokość (Obszar treści), szablony
+  // „pełna szerokość” i landing wypełniają całą ramę. Wpisy mają osobną ramę
+  // (`outerMaxStyle` wyżej) i ten limit ich nie dotyczy.
+  const pageFrameStyle = {
+    maxWidth: pageFullWidth ? PAGE_FULL_MAX_WIDTH : pageCappedMaxWidth(outerMaxWidthPx),
+  } as const;
+
   if (tpl.bare) {
     return (
       <div className="flex flex-col bg-background text-foreground" data-page-template={tpl.id}>
-        <div className="flex-1 w-full">{pageBody}</div>
+        <div style={pageFrameStyle} className="flex-1 w-full mx-auto">
+          {pageBody}
+        </div>
       </div>
     );
   }
@@ -2183,10 +2195,7 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
       data-page-template={tpl.id}
       data-page-header-override={page.header_override ?? "default"}
     >
-      <div
-        style={pageFullWidth ? undefined : outerMaxStyle}
-        className={`flex-1 ${pageFullWidth ? "max-w-none" : ""} w-full mx-auto px-4 lg:px-8 pt-4 pb-10`}
-      >
+      <div style={pageFrameStyle} className="flex-1 w-full mx-auto px-4 lg:px-8 pt-4 pb-10">
         {pageBody}
       </div>
       <FooterSlideup pageType={adPageType} pageId={it.id} />

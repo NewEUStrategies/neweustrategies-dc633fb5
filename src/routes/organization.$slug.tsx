@@ -318,7 +318,7 @@ function OrganizationProfilePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <div className="mx-auto w-full max-w-[1200px] px-4 pt-6 lg:px-8">
+      <div className="mx-auto w-full max-w-page-[1200px] px-4 pt-6 lg:px-8">
         {/* Te same okruszki co `BreadcrumbList` w `head()` - dane strukturalne
             nie mogą deklarować poziomu, którego czytelnik nie widzi. */}
         <Breadcrumbs

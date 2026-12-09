@@ -65,7 +65,7 @@ export function HomeSrHeading({ title, doc, visible = false }: HomeSrHeadingProp
     <h1
       className={
         visible
-          ? "mx-auto w-full max-w-[1200px] px-4 pt-10 font-display text-3xl font-semibold tracking-tight text-foreground lg:px-8"
+          ? "mx-auto w-full max-w-page-[1200px] px-4 pt-10 font-display text-3xl font-semibold tracking-tight text-foreground lg:px-8"
           : "sr-only"
       }
     >

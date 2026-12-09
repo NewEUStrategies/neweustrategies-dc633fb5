@@ -33,7 +33,7 @@ import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { uiLang } from "@/lib/i18n/format";
 
 /** Jedna szerokość i jeden rytm marginesów dla całego modułu klubów. */
-const SHELL = "mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-8 py-6";
+const SHELL = "mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6";
 
 export function ClubWorkspaceLayout({
   clubSlug,

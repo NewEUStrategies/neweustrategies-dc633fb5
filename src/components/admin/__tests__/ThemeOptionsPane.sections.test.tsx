@@ -1,4 +1,4 @@
-// PANEL „Theme Options" (`ThemeOptionsPane`) - siedemnaście sekcji wyglądu
+// PANEL „Theme Options" (`ThemeOptionsPane`) - dziewiętnaście sekcji wyglądu
 // serwisu zapisywanych w JEDNYM dokumencie `site_settings.theme_options`.
 //
 // CO TEN PLIK PRZYPINA (a czego nie widać z samego montażu drzewa - to dowodzi
@@ -220,6 +220,7 @@ const history = () => stubs.history as PropRecorder<HistoryProbeProps>;
 /** Wszystkie sekcje w kolejności, w jakiej rysuje je sidebar. */
 const SECTION_KEYS = [
   "themeOptions.sections.logo",
+  "themeOptions.sections.pageLayout",
   "themeOptions.sections.globalColors",
   "themeOptions.sections.backgrounds",
   "themeOptions.sections.headerLayout",
@@ -248,7 +249,7 @@ async function mountPane(stored?: Record<string, unknown>) {
   if (stored) sb().setSetting("theme_options", stored);
   const view = mountSettingsPane(<ThemeOptionsPane />, { wrapper: themeWrapper });
   await waitFor(() =>
-    expect(view.container.querySelectorAll('[data-sidebar="menu-button"]')).toHaveLength(18),
+    expect(view.container.querySelectorAll('[data-sidebar="menu-button"]')).toHaveLength(19),
   );
   return view;
 }
@@ -569,6 +570,74 @@ describe("ThemeOptionsPane - logo", () => {
 
     const doc = await saveAndRead();
     expect((doc.logo as Record<string, unknown>).add_to_home_screen).toBe(false);
+  });
+});
+
+describe("ThemeOptionsPane - układ strony (rama na desktopie)", () => {
+  const preview = (screenPx: number) =>
+    screen.getByTestId(`page-layout-preview-${screenPx}`).textContent;
+
+  it("bez zapisanej gałęzi pokazuje domyślne 80% ekranu i zapisuje je razem z dokumentem", async () => {
+    await mountPane();
+    goTo("themeOptions.sections.pageLayout");
+    expect(screen.getByTestId("page-layout-effective").textContent).toBe(
+      "themeOptions.pageLayout.effective(floor=1024,max=2048,pct=80)",
+    );
+    const doc = await saveAndRead();
+    expect(doc.page_layout).toEqual({ limit_width: true, width_pct: 80, max_width: 2048 });
+  });
+
+  it("podgląd pokazuje ramę skalowaną na typowych ekranach desktopowych", async () => {
+    await mountPane();
+    goTo("themeOptions.sections.pageLayout");
+    expect(preview(1280)).toBe("themeOptions.pageLayout.previewRow(frame=1024,screen=1280)");
+    expect(preview(1440)).toBe("themeOptions.pageLayout.previewRow(frame=1152,screen=1440)");
+    expect(preview(1920)).toBe("themeOptions.pageLayout.previewRow(frame=1536,screen=1920)");
+    expect(preview(2560)).toBe("themeOptions.pageLayout.previewRow(frame=2048,screen=2560)");
+    // Monitor ultraszeroki zatrzymuje się na maksimum.
+    expect(preview(3440)).toBe("themeOptions.pageLayout.previewRow(frame=2048,screen=3440)");
+  });
+
+  it("procent wpisany ręcznie, wybrany presetem i maksimum trafiają do `page_layout`", async () => {
+    const { container } = await mountPane();
+    goTo("themeOptions.sections.pageLayout");
+
+    fireEvent.change(controlFor(container, "themeOptions.pageLayout.widthPct"), {
+      target: { value: "72" },
+    });
+    expect((await saveAndRead()).page_layout).toMatchObject({ width_pct: 72 });
+
+    fireEvent.click(screen.getByRole("button", { name: "85%" }));
+    fireEvent.change(controlFor(container, "themeOptions.pageLayout.maxWidth"), {
+      target: { value: "1800" },
+    });
+    expect((await saveAndRead()).page_layout).toMatchObject({ width_pct: 85, max_width: 1800 });
+    // 85% z 1920 to 1632 px, ale maksimum 1800 px działa dopiero na szerszych ekranach.
+    expect(preview(1920)).toBe("themeOptions.pageLayout.previewRow(frame=1632,screen=1920)");
+    expect(preview(2560)).toBe("themeOptions.pageLayout.previewRow(frame=1800,screen=2560)");
+  });
+
+  it("wyłączenie ramy blokuje pola i zapisuje `limit_width: false`", async () => {
+    const { container } = await mountPane({
+      page_layout: { limit_width: true, width_pct: 75, max_width: 1920 },
+    });
+    goTo("themeOptions.sections.pageLayout");
+
+    const pct = controlFor(container, "themeOptions.pageLayout.widthPct");
+    const max = controlFor(container, "themeOptions.pageLayout.maxWidth");
+    expect(pct.value).toBe("75");
+    expect(max.value).toBe("1920");
+    fireEvent.click(switchFor(container, "themeOptions.pageLayout.limitWidth"));
+    expect(pct.disabled).toBe(true);
+    expect(max.disabled).toBe(true);
+    expect(screen.getByTestId("page-layout-effective").textContent).toBe(
+      "themeOptions.pageLayout.effectiveNone",
+    );
+    expect(preview(1920)).toBe("themeOptions.pageLayout.previewRow(frame=1920,screen=1920)");
+
+    const doc = await saveAndRead();
+    // Wartości zostają w dokumencie - ponowne włączenie ramy je przywraca.
+    expect(doc.page_layout).toEqual({ limit_width: false, width_pct: 75, max_width: 1920 });
   });
 });
 

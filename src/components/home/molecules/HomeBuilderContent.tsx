@@ -69,7 +69,7 @@ export function HomeBuilderContent({
           z `data-lcp-candidate`; preload tego samego obrazu emituje trasa. */}
       <BuilderRenderer doc={doc} lang={lang} stream lcpOwner />
       {footnotes.length > 0 && (
-        <div className="max-w-[1400px] mx-auto px-4 lg:px-8">
+        <div className="max-w-page-[1400px] mx-auto px-4 lg:px-8">
           <FootnotesList notes={footnotes} lang={lang} />
           <FootnoteTooltips notes={footnotes} containerRef={articleRef} />
         </div>

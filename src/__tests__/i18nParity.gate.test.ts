@@ -375,6 +375,9 @@ const IDENTICAL_ALLOWLIST: readonly string[] = [
   "adminJourneys.list.versionValue",
   "adminJourneys.results.emails.columns.ctor",
   "adminJourneys.sheetField.condition.status",
+  // Opcje motywu -> Układ strony: wiersz podglądu ramy to szablon złożony z
+  // samych miejsc interpolacji i jednostek („{{screen}} px → {{frame}} px”).
+  "admin.themeOptions.pageLayout.previewRow",
 ];
 
 function loadOverlays(): void {

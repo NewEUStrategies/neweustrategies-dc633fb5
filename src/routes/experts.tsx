@@ -112,7 +112,7 @@ function ExpertsDirectoryPage() {
   const hasActiveFilters = areaSlug !== null || programFilter !== null;
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-page-[1200px] px-4 py-8 lg:px-8">
       <Breadcrumbs items={[{ label: t("expert.directoryTitle") }]} />
       <header className="mb-6">
         <h1 className="font-display text-3xl lg:text-4xl">{t("expert.directoryTitle")}</h1>

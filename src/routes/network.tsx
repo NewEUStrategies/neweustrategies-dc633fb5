@@ -798,7 +798,7 @@ function NetworkInner() {
   );
 
   return (
-    <div className="container mx-auto max-w-7xl px-3 py-5 sm:px-4 sm:py-6">
+    <div className="container mx-auto max-w-page-[80rem] px-3 py-5 sm:px-4 sm:py-6">
       <div className="mb-3">
         <Button
           asChild

@@ -142,6 +142,10 @@ export function AlertBar() {
   return (
     <>
       <div className={`w-full text-xs ${styleCls}`} role="region" aria-label={t("common.alertBar")}>
+        {/* Świadomie bez `max-w-page-*` (rama strony, `@/lib/layout/pageWidth`):
+            surowy HTML paska jest zamrożony we wzorcu
+            `contentIconNameMarkup.baza.txt`, którego nie wolno regenerować.
+            Jednowierszowy komunikat o szerokości do 1400 px nie zaburza ramy. */}
         <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-2 flex items-center gap-3">
           {hasLink && !cta ? (
             <AppLink
