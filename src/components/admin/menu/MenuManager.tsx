@@ -40,7 +40,8 @@ import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import { AddItemPanel } from "./AddItemPanel";
 import { MegaPanelView } from "@/components/menu/MegaPanelView";
 import { LucideIconPicker } from "@/components/admin/builder/ui/molecules/LucideIconPicker";
-import { megaFeaturedPostQueryOptions, type MegaFeaturedPost } from "@/lib/menus/megaFeatured";
+import { megaFeaturedPostQueryOptions } from "@/lib/menus/megaFeatured";
+import { MEGA_FEATURED_MAX_COLUMNS } from "@/lib/menus/siteMenu";
 import { escapeLike } from "@/lib/admin/listFilters";
 
 import { type MenuItemInput, type MenuItemType, type MegaConfig } from "@/lib/menus/types";
@@ -942,6 +943,7 @@ function MegaColumnsEditor({
       <FeaturedPostPicker
         value={config.featured_post_id}
         onChange={(id) => onChange({ ...config, featured_post_id: id })}
+        columnCount={config.columns.length > 0 ? config.columns.length : derivedCols.length}
       />
       <MegaPreview
         config={config}
@@ -1052,65 +1054,57 @@ function MegaPreview({
 
 // Picker wyróżnionego wpisu do prawej kolumny mega-panelu.
 // Domyślnie (null) = najnowszy opublikowany wpis z okładką.
+//
+// Picker mówi redaktorowi o dwóch sytuacjach, w których front NIE pokaże
+// wybranego wpisu, choć zapis go zachowuje:
+// - wpis przestał być opublikowany albo trafił do kosza: `megaFeatured.ts`
+//   schodzi wtedy po cichu na najnowszy wpis z okładką, a etykieta „Wybrany"
+//   dalej podawała stary tytuł (redakcja czyta szkice, front - nie);
+// - panel ma więcej kolumn, niż mieści układ z kartą
+//   (`MEGA_FEATURED_MAX_COLUMNS`), więc karty nie ma w ogóle.
+interface FeaturedSelection {
+  title: string;
+  /** Wpis opublikowany i nie w koszu - tylko taki front pokazuje. */
+  live: boolean;
+}
+
 function FeaturedPostPicker({
   value,
   onChange,
+  columnCount,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
+  /** Liczba kolumn, które panel faktycznie pokaże (z konfiguracji albo z drzewa). */
+  columnCount: number;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const { data: current } = useQuery({
+  // Do etykiety wystarczy tytuł i stan publikacji; kartę z autorem i okładką
+  // pokazuje podgląd niżej (`MegaPreview`), z tego samego odczytu co front.
+  const { data: current, isFetched: currentFetched } = useQuery({
     queryKey: ["mega-featured-current", value],
     enabled: !!value,
     staleTime: 60_000,
-    queryFn: async (): Promise<MegaFeaturedPost | null> => {
+    queryFn: async (): Promise<FeaturedSelection | null> => {
       if (!value) return null;
       const { data } = await supabase
         .from("posts")
-        .select(
-          "id, slug, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, published_at, post_format, author_id",
-        )
+        .select("id, slug, title_pl, title_en, status, deleted_at")
         .eq("id", value)
         .maybeSingle();
       const raw = data as {
-        id: string;
-        slug: string;
+        slug: string | null;
         title_pl: string | null;
         title_en: string | null;
-        excerpt_pl: string | null;
-        excerpt_en: string | null;
-        cover_image_url: string | null;
-        published_at: string | null;
-        post_format: string | null;
-        author_id: string | null;
+        status: string | null;
+        deleted_at: string | null;
       } | null;
       if (!raw) return null;
-      if (!raw.author_id) {
-        return {
-          ...raw,
-          author_display_name: null,
-          author_slug: null,
-          author_avatar_url: null,
-        };
-      }
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("display_name, slug, avatar_url")
-        .eq("id", raw.author_id)
-        .maybeSingle();
-      const p = prof as {
-        display_name: string | null;
-        slug: string | null;
-        avatar_url: string | null;
-      } | null;
       return {
-        ...raw,
-        author_display_name: p?.display_name ?? null,
-        author_slug: p?.slug ?? null,
-        author_avatar_url: p?.avatar_url ?? null,
+        title: raw.title_pl || raw.title_en || raw.slug || "",
+        live: raw.status === "published" && !raw.deleted_at,
       };
     },
   });
@@ -1146,7 +1140,11 @@ function FeaturedPostPicker({
     },
   });
 
-  const currentTitle = current ? current.title_pl || current.title_en || current.slug || "" : "";
+  const currentTitle = current?.title ?? "";
+  // Brak wiersza też jest „niedostępny": wpis skasowany na stałe albo spoza
+  // tenanta - front i tak pokaże wtedy najnowszy wpis.
+  const selectionUnavailable = !!value && currentFetched && !current?.live;
+  const cardHidden = columnCount > MEGA_FEATURED_MAX_COLUMNS;
 
   return (
     <div className="mt-3 border-t border-border pt-3 space-y-2">
@@ -1182,6 +1180,25 @@ function FeaturedPostPicker({
           "Domyślnie: najnowszy opublikowany wpis z okładką."
         )}
       </p>
+      {selectionUnavailable ? (
+        <p role="status" className="flex items-start gap-1 text-[11px] text-destructive">
+          <AlertTriangle size={12} aria-hidden className="mt-px shrink-0" />
+          <span>
+            Ten wpis nie jest opublikowany albo został usunięty, więc na stronie panel pokazuje
+            najnowszy opublikowany wpis z okładką. Wybierz inny wpis albo wyczyść wybór.
+          </span>
+        </p>
+      ) : null}
+      {cardHidden ? (
+        <p role="status" className="flex items-start gap-1 text-[11px] text-muted-foreground">
+          <AlertTriangle size={12} aria-hidden className="mt-px shrink-0" />
+          <span>
+            Karta wyróżnionego wpisu mieści się tylko w panelu z najwyżej{" "}
+            {MEGA_FEATURED_MAX_COLUMNS} kolumnami. Ten panel ma ich {columnCount}, więc karty nie ma
+            ani w podglądzie, ani na stronie.
+          </span>
+        </p>
+      ) : null}
       {open && (
         <div className="rounded-md border border-border bg-popover p-2 space-y-2">
           <Input

@@ -1205,6 +1205,8 @@ describe("stan zapisu", () => {
   });
 });
 
+const UNAVAILABLE = /nie jest opublikowany albo został usunięty/;
+
 describe("wyróżniony wpis wczytany z konfiguracji", () => {
   it("pokazuje TYTUŁ zapisanego wpisu, nie jego identyfikator", async () => {
     server.single.posts = {
@@ -1218,6 +1220,8 @@ describe("wyróżniony wpis wczytany z konfiguracji", () => {
       published_at: null,
       post_format: null,
       author_id: "u1",
+      status: "published",
+      deleted_at: null,
     };
     server.single.profiles = { display_name: "Anna Nowak", slug: "anna-nowak", avatar_url: null };
     setMenu([
@@ -1234,6 +1238,7 @@ describe("wyróżniony wpis wczytany z konfiguracji", () => {
 
     expect(await screen.findByText("Raport roczny")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Zmień" })).toBeTruthy();
+    expect(screen.queryByText(UNAVAILABLE)).toBeNull();
   });
 
   it("wpis bez autora też się wczytuje", async () => {
@@ -1277,6 +1282,74 @@ describe("wyróżniony wpis wczytany z konfiguracji", () => {
     await screen.findByText("Wiedza");
     fireEvent.click(within(row("Wiedza")).getAllByRole("button", { name: "Rozwiń" })[0]);
     expect(await screen.findByText("post-znikniety")).toBeTruthy();
+    expect(await screen.findByText(UNAVAILABLE)).toBeTruthy();
+  });
+
+  // Front (`megaFeatured.ts`) czyta tylko wpisy opublikowane i spoza kosza,
+  // a redakcja widzi też szkice - bez ostrzeżenia etykieta „Wybrany" podawała
+  // tytuł, którego na stronie nie ma.
+  it.each([
+    ["wycofany z publikacji", { status: "draft", deleted_at: null }],
+    ["w koszu", { status: "published", deleted_at: "2026-12-01T00:00:00Z" }],
+  ])("wpis %s: tytuł zostaje, ale picker ostrzega o zastępstwie", async (_label, state) => {
+    server.single.posts = {
+      id: "post-1",
+      slug: "raport",
+      title_pl: "Raport roczny",
+      title_en: null,
+      ...state,
+    };
+    setMenu([
+      item({
+        id: "a",
+        label_pl: "Wiedza",
+        mega_enabled: true,
+        mega_config: { ...DEFAULT_MEGA_CONFIG, featured_post_id: "post-1" },
+      }),
+    ]);
+    render(renderManager());
+    await screen.findByText("Wiedza");
+    fireEvent.click(within(row("Wiedza")).getAllByRole("button", { name: "Rozwiń" })[0]);
+    expect(await screen.findByText("Raport roczny")).toBeTruthy();
+    expect(await screen.findByText(UNAVAILABLE)).toBeTruthy();
+  });
+});
+
+describe("wyróżniony wpis a liczba kolumn panelu", () => {
+  const column = (title: string) => ({ title_pl: title, title_en: "", href: "", links: [] });
+
+  it("przy trzech kolumnach picker mówi, że karty nie widać", async () => {
+    setMenu([
+      item({
+        id: "a",
+        label_pl: "Wiedza",
+        mega_enabled: true,
+        mega_config: {
+          ...DEFAULT_MEGA_CONFIG,
+          columns: [column("A"), column("B"), column("C")],
+        },
+      }),
+    ]);
+    render(renderManager());
+    await screen.findByText("Wiedza");
+    fireEvent.click(within(row("Wiedza")).getAllByRole("button", { name: "Rozwiń" })[0]);
+    expect(await screen.findByText(/Ten panel ma ich 3/)).toBeTruthy();
+  });
+
+  it("przy dwóch kolumnach tej uwagi nie ma", async () => {
+    setMenu([
+      item({
+        id: "a",
+        label_pl: "Wiedza",
+        mega_enabled: true,
+        mega_config: { ...DEFAULT_MEGA_CONFIG, columns: [column("A"), column("B")] },
+      }),
+    ]);
+    render(renderManager());
+    await screen.findByText("Wiedza");
+    fireEvent.click(within(row("Wiedza")).getAllByRole("button", { name: "Rozwiń" })[0]);
+    await screen.findByRole("button", { name: "Wybierz wpis" });
+    expect(screen.queryByText(/Ten panel ma ich/)).toBeNull();
   });
 });
 

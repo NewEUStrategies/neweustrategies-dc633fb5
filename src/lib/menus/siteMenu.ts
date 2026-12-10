@@ -221,6 +221,19 @@ export function megaNavColumns(columnCount: number, columnsPerRow: number): numb
 }
 
 /**
+ * Najwięcej kolumn nawigacji, przy których panel mega ma miejsce na kartę
+ * wyróżnionego wpisu (układ 8/4 na siatce 12). Jedna definicja dla widoku
+ * (`MegaPanelView`) i edytora menu: przy trzech i więcej kolumnach karta
+ * znika, a edytor musi to powiedzieć redaktorowi, zamiast pozwalać wybierać
+ * wpis, którego nikt nie zobaczy.
+ */
+export const MEGA_FEATURED_MAX_COLUMNS = 2;
+
+export function megaShowsFeatured(columnCount: number): boolean {
+  return columnCount <= MEGA_FEATURED_MAX_COLUMNS;
+}
+
+/**
  * Szerokość CSS panelu mega osadzonego w nagłówku strony.
  *
  * „container" to DOKŁADNIE dotychczasowa wartość (`min(980px, calc(100vw -

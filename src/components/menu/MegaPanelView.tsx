@@ -14,6 +14,7 @@ import {
   megaNavColumns,
   megaPanelCssWidth,
   megaPanelLayout,
+  megaShowsFeatured,
   type MegaPanelWidth,
 } from "@/lib/menus/siteMenu";
 
@@ -61,7 +62,7 @@ export function MegaPanelView({
   width,
 }: Props) {
   const layout = megaPanelLayout({ columns_per_row: columnsPerRow, width });
-  const showFeatured = cols.length <= 2 && !!featured;
+  const showFeatured = megaShowsFeatured(cols.length) && !!featured;
   // Kolumny nawigacji w rzędzie: tyle, ile jest kolumn, najwyżej tyle, ile
   // ustawił redaktor. Do 03.10.2026 było tu zaszyte `Math.min(cols.length, 4)`,
   // a wybór „kolumn w rzędzie" z edytora lądował w bazie i nigdzie dalej.

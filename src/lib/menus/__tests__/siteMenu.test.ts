@@ -23,6 +23,7 @@ import {
   megaPanelCssWidth,
   megaPanelHasContent,
   megaPanelLayout,
+  megaShowsFeatured,
   MENU_BAR_MIN_SCALE,
   menuBarColumns,
   menuBarItemColumn,
@@ -469,6 +470,12 @@ describe("układ panelu mega z konfiguracji", () => {
     expect(megaNavColumns(6, 6)).toBe(6); // do 03.10.2026 zaszyte maksimum 4
     expect(megaNavColumns(2, 4)).toBe(2); // mniej kolumn niż limit - bez pustych pól
     expect(megaNavColumns(0, 4)).toBe(1); // nigdy `repeat(0, ...)`
+  });
+
+  it("karta wyróżnionego wpisu mieści się tylko przy najwyżej dwóch kolumnach", () => {
+    expect(megaShowsFeatured(1)).toBe(true);
+    expect(megaShowsFeatured(2)).toBe(true);
+    expect(megaShowsFeatured(3)).toBe(false);
   });
 
   it("szerokość CSS: „container” to dotychczasowa wartość, „full” całe okno minus margines", () => {
