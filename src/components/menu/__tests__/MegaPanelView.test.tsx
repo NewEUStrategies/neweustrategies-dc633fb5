@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MegaPanelView } from "@/components/menu/MegaPanelView";
 import type { MegaFeaturedPost } from "@/lib/menus/megaFeatured";
 import type { MegaColumn } from "@/lib/menus/types";
+import { megaFeaturedCard } from "@/lib/menus/siteMenu";
 
 afterEach(cleanup);
 
@@ -374,5 +375,93 @@ describe("szerokość panelu z konfiguracji redaktora", () => {
     );
     expect(tag).not.toContain("style=");
     expect(tag).toContain('data-mega-width="full"');
+  });
+});
+
+describe("ustawienia karty wyróżnionego wpisu z edytora menu", () => {
+  it("wyłączona karta nie wchodzi, choć wpis jest - kolumny biorą całą szerokość", () => {
+    render(
+      <MegaPanelView
+        cols={[column()]}
+        lang="pl"
+        featured={featuredPost()}
+        featuredCard={megaFeaturedCard({ featured_hidden: true })}
+      />,
+    );
+    expect(screen.queryByRole("heading", { name: "Analiza UE" })).toBeNull();
+    expect(screen.queryByText("Wyróżniony wpis")).toBeNull();
+  });
+
+  it("własny napis zastępuje plakietkę i opis przy CTA, własny tytuł - tytuł wpisu", () => {
+    render(
+      <MegaPanelView
+        cols={[column()]}
+        lang="pl"
+        featured={featuredPost()}
+        featuredCard={megaFeaturedCard({
+          featured_label_pl: "  Polecamy ",
+          featured_title_pl: "Nasz wybór tygodnia",
+        })}
+      />,
+    );
+    expect(screen.getAllByText("Polecamy")).toHaveLength(2);
+    expect(screen.queryByText("Wyróżniony wpis")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Nasz wybór tygodnia" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Analiza UE" })).toBeNull();
+  });
+
+  it("nadpisanie tylko po polsku NIE trafia na stronę angielską", () => {
+    render(
+      <MegaPanelView
+        cols={[column()]}
+        lang="en"
+        featured={featuredPost()}
+        featuredCard={megaFeaturedCard({
+          featured_label_pl: "Polecamy",
+          featured_title_pl: "Nasz wybór tygodnia",
+        })}
+      />,
+    );
+    expect(screen.getAllByText("Featured")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "EU analysis" })).toBeTruthy();
+    expect(screen.queryByText("Polecamy")).toBeNull();
+  });
+
+  it("własny obraz wygrywa z okładką, a adres biblioteki mediów idzie jako /media/*", () => {
+    const { container, rerender } = render(
+      <MegaPanelView
+        cols={[column()]}
+        lang="pl"
+        featured={featuredPost({ cover_image_url: "https://example.com/cover.jpg" })}
+        featuredCard={megaFeaturedCard({ featured_image_url: "https://cdn.example.com/own.jpg" })}
+      />,
+    );
+    expect(container.querySelector('img[src="https://cdn.example.com/own.jpg"]')).not.toBeNull();
+    expect(container.querySelector('img[src="https://example.com/cover.jpg"]')).toBeNull();
+
+    rerender(
+      <MegaPanelView
+        cols={[column()]}
+        lang="pl"
+        featured={featuredPost()}
+        featuredCard={megaFeaturedCard({
+          featured_image_url: "https://neweuropeanstrategies.com/media/okladki/karta.jpg",
+        })}
+      />,
+    );
+    expect(container.querySelector('img[src="/media/okladki/karta.jpg"]')).not.toBeNull();
+  });
+
+  it("niebezpieczny adres obrazu odpada i wraca okładka wpisu", () => {
+    const { container } = render(
+      <MegaPanelView
+        cols={[column()]}
+        lang="pl"
+        featured={featuredPost({ cover_image_url: "https://example.com/cover.jpg" })}
+        featuredCard={megaFeaturedCard({ featured_image_url: "javascript:alert(1)" })}
+      />,
+    );
+    expect(container.querySelector('img[src="https://example.com/cover.jpg"]')).not.toBeNull();
+    expect(container.querySelector('img[src^="javascript"]')).toBeNull();
   });
 });

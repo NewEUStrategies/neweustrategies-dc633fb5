@@ -48,6 +48,7 @@ import {
   hasPanel,
   isMenuItemVisible,
   megaColumnsFor,
+  megaFeaturedCard,
   megaPanelHasContent,
   megaPanelLayout,
   menuBarColumns,
@@ -168,10 +169,13 @@ function MegaPanel({
   // Układ (kolumny w rzędzie, szerokość) z konfiguracji pozycji - te same
   // wartości dostaje podgląd w edytorze, więc oba miejsca liczą siatkę 1:1.
   const layout = megaPanelLayout(node.mega_config);
-  const featuredQuery = useQuery(
-    megaFeaturedPostQueryOptions(node.mega_config.featured_post_id ?? null),
-  );
-  const featured = featuredQuery.data ?? null;
+  // Karta wyłączona w edytorze = brak zapytania o wpis (nie tylko brak karty).
+  const featuredCard = megaFeaturedCard(node.mega_config);
+  const featuredQuery = useQuery({
+    ...megaFeaturedPostQueryOptions(node.mega_config.featured_post_id ?? null),
+    enabled: !featuredCard.hidden,
+  });
+  const featured = featuredCard.hidden ? null : (featuredQuery.data ?? null);
 
   if (!megaPanelHasContent(node)) return null;
 
@@ -183,6 +187,7 @@ function MegaPanel({
         parentLabel={pickLabel(node, lang)}
         parentHref={itemHref(node)}
         featured={featured}
+        featuredCard={featuredCard}
         variant="live"
         onMouseLeave={onRequestClose}
         columnsPerRow={layout.columnsPerRow}

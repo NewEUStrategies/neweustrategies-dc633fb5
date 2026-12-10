@@ -375,3 +375,38 @@ describe("fetchMenuWithItems + przesyłka + publiczny filtr", () => {
     expect(visible).toEqual(["analizy", "gosp"]);
   });
 });
+
+describe("przesyłka SSR a ustawienia karty wyróżnionego wpisu", () => {
+  it("zagnieżdżona pozycja z nadpisaniami karty ZACHOWUJE mega_config, domyślna dalej go gubi", () => {
+    const menu = {
+      id: "menu-1",
+      key: "main",
+      name: "Główne",
+      items: [
+        item({ id: "root", mega_enabled: true }),
+        item({
+          id: "dziecko",
+          parent_id: "root",
+          mega_config: {
+            ...DEFAULT_MEGA_CONFIG,
+            featured_hidden: true,
+            featured_label_pl: "Nasz wybór",
+          },
+        }),
+        item({ id: "zwykle", parent_id: "root" }),
+      ],
+    };
+    const wire = compactMenuWithItems(menu);
+    const byId = (id: string) => wire?.items.find((i) => i.id === id);
+    expect(byId("dziecko")?.mega_config).toMatchObject({
+      featured_hidden: true,
+      featured_label_pl: "Nasz wybór",
+    });
+    expect(byId("zwykle")).not.toHaveProperty("mega_config");
+
+    const expanded = expandMenuWithItems(wire);
+    expect(expanded?.items.find((i) => i.id === "dziecko")?.mega_config).toEqual(
+      menu.items[1].mega_config,
+    );
+  });
+});

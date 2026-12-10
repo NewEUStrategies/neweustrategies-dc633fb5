@@ -17,6 +17,7 @@ import {
   removeMegaColumn,
   removeMegaLink,
   updateMegaColumn,
+  updateMegaFeatured,
   updateMegaLink,
 } from "../megaColumns";
 import { DEFAULT_MEGA_CONFIG, type MegaColumn, type MegaConfig } from "../types";
@@ -207,5 +208,44 @@ describe("powiązanie z treścią wewnętrzną", () => {
       title_en: "Contact",
       href: "/kontakt",
     });
+  });
+});
+
+describe("updateMegaFeatured - ustawienia karty wyróżnionego wpisu", () => {
+  it("zapisuje nadpisania i ukrycie, nie ruszając kolumn ani wybranego wpisu", () => {
+    const before = config([column("A")], {
+      featured_post_id: "11111111-1111-4111-8111-111111111111",
+    });
+    const next = updateMegaFeatured(before, {
+      featured_hidden: true,
+      featured_label_pl: "Polecamy",
+      featured_image_url: "https://example.com/a.jpg",
+    });
+    expect(next).toEqual({
+      ...before,
+      featured_hidden: true,
+      featured_label_pl: "Polecamy",
+      featured_image_url: "https://example.com/a.jpg",
+    });
+    expect(before).not.toHaveProperty("featured_hidden");
+  });
+
+  it("wartość domyślna ZDEJMUJE klucz - konfiguracja wraca do kształtu bez nadpisań", () => {
+    const withOverrides = updateMegaFeatured(config([]), {
+      featured_hidden: true,
+      featured_title_pl: "Nasz wybór",
+    });
+    const cleared = updateMegaFeatured(withOverrides, {
+      featured_hidden: false,
+      featured_title_pl: "   ",
+    });
+    expect(cleared).toEqual(config([]));
+    expect(Object.keys(cleared)).toEqual(Object.keys(DEFAULT_MEGA_CONFIG));
+  });
+
+  it("tekst w trakcie pisania zostaje dokładnie taki, jak wpisany (spacja na końcu)", () => {
+    expect(updateMegaFeatured(config([]), { featured_label_pl: "Nasz " }).featured_label_pl).toBe(
+      "Nasz ",
+    );
   });
 });

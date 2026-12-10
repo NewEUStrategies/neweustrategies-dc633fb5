@@ -26,6 +26,10 @@ const server = vi.hoisted(() => ({
   single: {} as Record<string, Record<string, unknown> | null>,
   /** Każde WYKONANE zapytanie listy: tabela i wyrażenie `.or()` (null = bez filtra). */
   queries: [] as { table: string; or: string | null }[],
+  /** Wpis, który „front" pokazałby na karcie - null = brak wpisu z okładką. */
+  featuredPost: null as Record<string, unknown> | null,
+  /** Ile razy podgląd NAPRAWDĘ pobrał wyróżniony wpis. */
+  featuredFetches: 0,
 }));
 
 vi.mock("@/lib/menus/queries", () => ({
@@ -53,8 +57,18 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/menus/megaFeatured", () => ({
   megaFeaturedPostQueryOptions: (postId: string | null) => ({
     queryKey: ["mega-menu-featured-post", postId],
-    queryFn: () => Promise.resolve(null),
+    queryFn: () => {
+      server.featuredFetches += 1;
+      return Promise.resolve(server.featuredPost);
+    },
   }),
+}));
+
+// Biblioteka mediów pola „Własny obraz karty" wymaga dzierżawcy
+// (`useRequiredTenant`) i ma własne testy przy panelu mediów - tu liczy się
+// wyłącznie to, co redaktor wpisze w pole adresu.
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({
+  MediaPickerDialog: () => null,
 }));
 
 vi.mock("@/components/admin/builder/ui/molecules/LucideIconPicker", () => ({
@@ -242,6 +256,8 @@ beforeEach(() => {
   server.tables = {};
   server.single = {};
   server.queries = [];
+  server.featuredPost = null;
+  server.featuredFetches = 0;
 });
 
 afterEach(async () => {
@@ -592,7 +608,9 @@ describe("mega panel w edytorze", () => {
 
   it("wyłączenie mega chowa edytor kolumn", async () => {
     await openMega();
-    const toggle = screen.getByRole("switch");
+    // Edytor ma też przełącznik karty wyróżnionego wpisu - wskazujemy ten od
+    // mega panelu po jego etykiecie, nie po tym, że jest jedynym przełącznikiem.
+    const toggle = screen.getByRole("switch", { name: new RegExp(t("admin.menu.megaToggle")) });
     fireEvent.click(toggle);
     expect(screen.queryByText(t("admin.menu.megaColumns"))).toBeNull();
   });
@@ -1350,6 +1368,147 @@ describe("wyróżniony wpis a liczba kolumn panelu", () => {
     fireEvent.click(within(row("Wiedza")).getAllByRole("button", { name: "Rozwiń" })[0]);
     await screen.findByRole("button", { name: "Wybierz wpis" });
     expect(screen.queryByText(/Ten panel ma ich/)).toBeNull();
+  });
+});
+
+describe("ustawienia karty wyróżnionego wpisu", () => {
+  const POST = {
+    id: "post-1",
+    slug: "raport-ue",
+    title_pl: "Raport o UE",
+    title_en: "EU report",
+    excerpt_pl: null,
+    excerpt_en: null,
+    cover_image_url: "https://cdn.example.com/okladka.jpg",
+    published_at: "2026-11-01T10:00:00Z",
+    post_format: null,
+    author_id: null,
+    author_display_name: null,
+    author_slug: null,
+    author_avatar_url: null,
+  };
+
+  type SavedCard = {
+    mega_config: Record<string, unknown> & { featured_post_id: string | null };
+  };
+  const savedConfig = () => (lastPayload().items[0] as unknown as SavedCard).mega_config;
+
+  async function openCard(config: Partial<MenuItemRow["mega_config"]> = {}) {
+    server.featuredPost = POST;
+    setMenu([
+      item({
+        id: "a",
+        label_pl: "Wiedza",
+        mega_enabled: true,
+        // Podgląd rysuje się dopiero, gdy panel ma choć jedną kolumnę.
+        mega_config: {
+          ...DEFAULT_MEGA_CONFIG,
+          columns: [{ title_pl: "Analizy", title_en: "Analyses", href: "/analizy", links: [] }],
+          ...config,
+        },
+      }),
+    ]);
+    render(renderManager());
+    await screen.findByText("Wiedza");
+    fireEvent.click(within(row("Wiedza")).getAllByRole("button", { name: "Rozwiń" })[0]);
+  }
+
+  const preview = () => screen.getByLabelText(t("admin.menu.previewAria"));
+  const cardSwitch = () => screen.getByRole("switch", { name: "Karta wyróżnionego wpisu" });
+
+  it("domyślnie karta jest włączona, a podgląd pokazuje wpis i domyślny napis", async () => {
+    await openCard();
+    expect(cardSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(await within(preview()).findByText("Raport o UE")).toBeTruthy();
+    expect(within(preview()).getAllByText("Wyróżniony wpis").length).toBeGreaterThan(0);
+  });
+
+  it("wyłączenie karty chowa ją w podglądzie, wybór wpisu i NIE pobiera go wcale", async () => {
+    await openCard();
+    await within(preview()).findByText("Raport o UE");
+    fireEvent.click(cardSwitch());
+
+    expect(cardSwitch().getAttribute("aria-checked")).toBe("false");
+    expect(within(preview()).queryByText("Raport o UE")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Wybierz wpis" })).toBeNull();
+    expect(screen.getByText(/Karta wyłączona/)).toBeTruthy();
+
+    await clickSave();
+    expect(savedConfig().featured_hidden).toBe(true);
+  });
+
+  it("panel zapisany z ukrytą kartą nie wysyła zapytania o wpis ani razu", async () => {
+    await openCard({ featured_hidden: true });
+    await screen.findByText(/Karta wyłączona/);
+    expect(server.featuredFetches).toBe(0);
+    expect(within(preview()).queryByText("Raport o UE")).toBeNull();
+  });
+
+  it("ponowne włączenie ZDEJMUJE klucz i zachowuje wcześniejszy wybór wpisu", async () => {
+    await openCard({ featured_hidden: true, featured_post_id: "post-1" });
+    fireEvent.click(await screen.findByRole("switch", { name: "Karta wyróżnionego wpisu" }));
+
+    await clickSave();
+    expect(savedConfig()).not.toHaveProperty("featured_hidden");
+    expect(savedConfig().featured_post_id).toBe("post-1");
+  });
+
+  it("własny napis i tytuł trafiają do zapisu i od razu do podglądu", async () => {
+    await openCard();
+    await within(preview()).findByText("Raport o UE");
+    fireEvent.change(screen.getByLabelText("Napis nad kartą (PL)"), {
+      target: { value: "Polecamy" },
+    });
+    fireEvent.change(screen.getByLabelText("Własny tytuł karty (PL)"), {
+      target: { value: "Nasz wybór tygodnia" },
+    });
+
+    expect(within(preview()).getByText("Nasz wybór tygodnia")).toBeTruthy();
+    expect(within(preview()).queryByText("Raport o UE")).toBeNull();
+    expect(within(preview()).getAllByText("Polecamy").length).toBeGreaterThan(0);
+    expect(within(preview()).queryByText("Wyróżniony wpis")).toBeNull();
+
+    await clickSave();
+    expect(savedConfig()).toMatchObject({
+      featured_label_pl: "Polecamy",
+      featured_title_pl: "Nasz wybór tygodnia",
+    });
+  });
+
+  it("polskie nadpisanie nie przecieka do angielskiego podglądu", async () => {
+    await openCard({ featured_title_pl: "Nasz wybór" });
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    expect(await within(preview()).findByText("EU report")).toBeTruthy();
+    expect(within(preview()).queryByText("Nasz wybór")).toBeNull();
+  });
+
+  it("własny obraz zastępuje okładkę wpisu w podglądzie i w zapisie", async () => {
+    await openCard();
+    await within(preview()).findByText("Raport o UE");
+    fireEvent.change(screen.getByLabelText("Własny obraz karty"), {
+      target: { value: "https://cdn.example.com/karta.jpg" },
+    });
+
+    const srcs = Array.from(preview().querySelectorAll("img")).map((img) =>
+      img.getAttribute("src"),
+    );
+    expect(srcs).toContain("https://cdn.example.com/karta.jpg");
+    expect(srcs).not.toContain("https://cdn.example.com/okladka.jpg");
+
+    await clickSave();
+    expect(savedConfig().featured_image_url).toBe("https://cdn.example.com/karta.jpg");
+  });
+
+  it("wyczyszczone pola nie zostawiają w zapisie pustych kluczy", async () => {
+    await openCard({ featured_label_en: "Our pick", featured_title_en: "Pick" });
+    fireEvent.change(screen.getByLabelText("Napis nad kartą (EN)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Własny tytuł karty (EN)"), {
+      target: { value: "   " },
+    });
+
+    await clickSave();
+    expect(savedConfig()).not.toHaveProperty("featured_label_en");
+    expect(savedConfig()).not.toHaveProperty("featured_title_en");
   });
 });
 

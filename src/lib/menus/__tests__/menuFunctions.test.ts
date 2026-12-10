@@ -450,6 +450,15 @@ describe("saveMenuItems - komunikaty błędów", () => {
     );
   });
 
+  it("obcy albo nieistniejący wyróżniony wpis: komunikat z nazwą pozycji, bez unieważnienia migawki", async () => {
+    const rec = writeClient(fail("invalid_featured_post: Analizy", "22023"));
+    const invalidate = vi.fn(async () => {});
+    await expect(saveMenuItems(rec.client, input([{}]), invalidate)).rejects.toThrow(
+      "Wyróżniony wpis w pozycji „Analizy” nie istnieje w tym serwisie. Wybierz inny wpis albo wyczyść wybór.",
+    );
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
   it("błąd w połowie drzewa jest propagowany z nazwą kroku (a baza wycofała całość)", async () => {
     const rec = writeClient(
       fail('new row for relation "menu_items" violates check constraint', "23514"),
@@ -542,7 +551,11 @@ describe("saveMenuItems - odświeżenie migawki menu", () => {
 // Pełne zachowanie (wycofanie po błędzie w połowie, izolacja tenantów,
 // mapowanie hierarchii) sprawdza pgTAP na prawdziwym Postgresie; tu - bez bazy -
 // pilnujemy rzeczy, które rozjeżdżają się po cichu przy edycji migracji.
-const MIGRACJA_ZAPISU = "supabase/migrations/20261002190000_save_menu_items_atomic.sql";
+// NAJNOWSZA definicja funkcji (migracja 20261210120000 zastępuje ciało
+// z 20261002190000, dokładając bramkę wyróżnionego wpisu). Kontrakt pilnuje
+// tego, co faktycznie trafia do bazy, więc czyta ostatnie `CREATE OR REPLACE`.
+const MIGRACJA_ZAPISU =
+  "supabase/migrations/20261210120000_save_menu_items_featured_post_tenant.sql";
 
 function functionBody(): string {
   const sql = readFileSync(MIGRACJA_ZAPISU, "utf8");
@@ -608,6 +621,16 @@ describe("save_menu_items - kontrakt migracji", () => {
     expect(
       saveMenuInputSchema.safeParse(input(Array.from({ length: 501 }, () => ({})))).success,
     ).toBe(false);
+  });
+
+  it("wyróżniony wpis mega panelu sprawdzany w tenancie DOMOWYM, przed skasowaniem starych pozycji", () => {
+    const check = body.indexOf("invalid_featured_post");
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(body.indexOf("DELETE FROM public.menu_items"));
+    expect(body).toMatch(/FROM public\.posts p\s+WHERE p\.id = [^;]*AND p\.tenant_id = v_tenant/);
+    // Stan publikacji NIE jest warunkiem - wycofany wpis nie blokuje zapisu menu.
+    const gate = body.slice(body.indexOf("featured_post_id"), check);
+    expect(gate).not.toMatch(/status|deleted_at/);
   });
 
   it("anon nie ma EXECUTE, authenticated ma", () => {

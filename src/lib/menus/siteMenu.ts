@@ -233,6 +233,50 @@ export function megaShowsFeatured(columnCount: number): boolean {
   return columnCount <= MEGA_FEATURED_MAX_COLUMNS;
 }
 
+/** Ustawienia karty wyróżnionego wpisu w postaci gotowej dla widoku. */
+export interface MegaFeaturedCard {
+  /** Redaktor wyłączył kartę: panel jej nie pokazuje i nie pobiera wpisu. */
+  hidden: boolean;
+  /** Napis nad kartą; pusty = wbudowany („Wyróżniony wpis" / „Featured"). */
+  label: { pl: string; en: string };
+  /** Tytuł karty; pusty = tytuł wpisu. */
+  title: { pl: string; en: string };
+  /** Obraz karty; pusty = okładka wpisu. */
+  imageUrl: string;
+}
+
+function trimmedString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * Karta wyróżnionego wpisu z `mega_config` pozycji. Jedno miejsce odczytu dla
+ * panelu na stronie (`SiteMenu`), podglądu w edytorze i bramki pobierania
+ * wpisu, więc podgląd i front nie mogą się rozjechać.
+ *
+ * Każde pole czytamy OSOBNO i tolerancyjnie (jak `megaPanelLayout`): brak
+ * konfiguracji, brak pola albo wartość nie-tekstowa daje dotychczasowy wygląd,
+ * a nie wyjątek w nagłówku. Nadpisania są PER JĘZYK bez przenoszenia między
+ * językami - polski napis na angielskiej stronie byłby błędem, więc pusty
+ * wariant języka wraca do wartości wbudowanej albo do danych wpisu.
+ */
+export function megaFeaturedCard(
+  config: Partial<Record<keyof MegaConfig, unknown>> | null | undefined,
+): MegaFeaturedCard {
+  return {
+    hidden: config?.featured_hidden === true,
+    label: {
+      pl: trimmedString(config?.featured_label_pl),
+      en: trimmedString(config?.featured_label_en),
+    },
+    title: {
+      pl: trimmedString(config?.featured_title_pl),
+      en: trimmedString(config?.featured_title_en),
+    },
+    imageUrl: trimmedString(config?.featured_image_url),
+  };
+}
+
 /**
  * Szerokość CSS panelu mega osadzonego w nagłówku strony.
  *

@@ -23,6 +23,7 @@ import {
   megaPanelCssWidth,
   megaPanelHasContent,
   megaPanelLayout,
+  megaFeaturedCard,
   megaShowsFeatured,
   MENU_BAR_MIN_SCALE,
   menuBarColumns,
@@ -470,6 +471,37 @@ describe("układ panelu mega z konfiguracji", () => {
     expect(megaNavColumns(6, 6)).toBe(6); // do 03.10.2026 zaszyte maksimum 4
     expect(megaNavColumns(2, 4)).toBe(2); // mniej kolumn niż limit - bez pustych pól
     expect(megaNavColumns(0, 4)).toBe(1); // nigdy `repeat(0, ...)`
+  });
+
+  it("ustawienia karty: brak konfiguracji = karta widoczna, bez nadpisań", () => {
+    const empty = {
+      hidden: false,
+      label: { pl: "", en: "" },
+      title: { pl: "", en: "" },
+      imageUrl: "",
+    };
+    expect(megaFeaturedCard(undefined)).toEqual(empty);
+    expect(megaFeaturedCard(null)).toEqual(empty);
+    expect(megaFeaturedCard({ columns_per_row: 4 })).toEqual(empty);
+  });
+
+  it("ustawienia karty: wartości przycięte, śmieci z ręcznej edycji JSON-a ignorowane", () => {
+    expect(
+      megaFeaturedCard({
+        featured_hidden: true,
+        featured_label_pl: "  Polecamy ",
+        featured_label_en: 42,
+        featured_title_en: " Our pick",
+        featured_image_url: " https://example.com/a.jpg ",
+      }),
+    ).toEqual({
+      hidden: true,
+      label: { pl: "Polecamy", en: "" },
+      title: { pl: "", en: "Our pick" },
+      imageUrl: "https://example.com/a.jpg",
+    });
+    // Tylko `true` ukrywa - tekst „true" z ręcznej edycji nie wyłącza karty.
+    expect(megaFeaturedCard({ featured_hidden: "true" }).hidden).toBe(false);
   });
 
   it("karta wyróżnionego wpisu mieści się tylko przy najwyżej dwóch kolumnach", () => {

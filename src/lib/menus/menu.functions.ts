@@ -17,6 +17,7 @@ import { normalizeMenuVisibility } from "./visibility";
 import { resolveMenuRefs, type MenuRefClient } from "./refResolution";
 import {
   DEFAULT_MEGA_CONFIG,
+  MEGA_FEATURED_CARD_KEYS,
   parseMegaConfig,
   saveMenuInputSchema,
   type MegaConfig,
@@ -127,14 +128,19 @@ export interface MenuWithItemsWire {
 
 /**
  * `mega_config` równe domyślnemu (`DEFAULT_MEGA_CONFIG`). Schemat zod zdejmuje
- * nieznane klucze, więc porównanie czterech pól jest porównaniem całości.
+ * nieznane klucze, więc porównanie czterech pól z wartością domyślną i brak
+ * KAŻDEGO opcjonalnego pola karty wyróżnionego wpisu jest porównaniem całości.
+ * Pole obecne z pustą wartością NIE jest domyślne - projekcja ma być
+ * bezstratna, a `expandMenuWithItems` nie odtworzyłby klucza, którego nie
+ * wysłano.
  */
 function isDefaultMegaConfig(config: MegaConfig): boolean {
   return (
     config.columns_per_row === DEFAULT_MEGA_CONFIG.columns_per_row &&
     config.width === DEFAULT_MEGA_CONFIG.width &&
     config.columns.length === 0 &&
-    config.featured_post_id === DEFAULT_MEGA_CONFIG.featured_post_id
+    config.featured_post_id === DEFAULT_MEGA_CONFIG.featured_post_id &&
+    MEGA_FEATURED_CARD_KEYS.every((key) => config[key] === undefined)
   );
 }
 
@@ -316,6 +322,15 @@ function saveMenuError(error: SaveMenuRpcError, menuKey: string): Error {
   }
   if (/menu_not_found/.test(error.message)) {
     return new Error(`Menu '${menuKey}' nie istnieje`);
+  }
+  // Bramka `save_menu_items` (migracja 20261210120000): wyróżniony wpis mega
+  // panelu spoza tenanta albo nieistniejący. Baza podaje nazwę pozycji.
+  const featured = /invalid_featured_post:\s*(.*)$/.exec(error.message);
+  if (featured) {
+    const label = featured[1]?.trim() || "?";
+    return new Error(
+      `Wyróżniony wpis w pozycji „${label}” nie istnieje w tym serwisie. Wybierz inny wpis albo wyczyść wybór.`,
+    );
   }
   return new Error(`save menu: ${error.message}`);
 }

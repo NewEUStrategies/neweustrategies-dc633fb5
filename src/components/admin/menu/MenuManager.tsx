@@ -1,7 +1,7 @@
 // Menedżer menu w stylu WordPress: drag & drop drzewo (3 poziomy),
 // inline edytor każdej pozycji + toggle mega-panelu, zapis atomowy.
 // Ekran: /admin/appearance/menu.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -41,10 +41,16 @@ import { AddItemPanel } from "./AddItemPanel";
 import { MegaPanelView } from "@/components/menu/MegaPanelView";
 import { LucideIconPicker } from "@/components/admin/builder/ui/molecules/LucideIconPicker";
 import { megaFeaturedPostQueryOptions } from "@/lib/menus/megaFeatured";
-import { MEGA_FEATURED_MAX_COLUMNS } from "@/lib/menus/siteMenu";
+import { MEGA_FEATURED_MAX_COLUMNS, megaFeaturedCard } from "@/lib/menus/siteMenu";
+import { ImageUrlField } from "@/components/admin/auth/organisms/ImageUrlField";
 import { escapeLike } from "@/lib/admin/listFilters";
 
-import { type MenuItemInput, type MenuItemType, type MegaConfig } from "@/lib/menus/types";
+import {
+  MEGA_FEATURED_LABEL_MAX,
+  type MenuItemInput,
+  type MenuItemType,
+  type MegaConfig,
+} from "@/lib/menus/types";
 import {
   appendMenuItems,
   buildMenuTree,
@@ -72,6 +78,8 @@ import {
   updateMegaColumn,
   updateMegaLink,
   addMegaLink,
+  updateMegaFeatured,
+  type MegaFeaturedPatch,
 } from "@/lib/menus/megaColumns";
 
 interface Props {
@@ -404,7 +412,8 @@ function MenuNode({
   const configuredCols = item.mega_config?.columns ?? [];
   const megaColsCount = configuredCols.length;
   const megaLinksCount = configuredCols.reduce((sum, c) => sum + (c.links?.length ?? 0), 0);
-  const megaHasFeatured = !!item.mega_config?.featured_post_id;
+  const megaHasFeatured =
+    !!item.mega_config?.featured_post_id && item.mega_config?.featured_hidden !== true;
   const hasNestedChildren = children.some((c) => c.children.length > 0);
   const isMegaLike = depth === 0 && (item.mega_enabled || hasNestedChildren);
   // Front auto-buduje kolumny z drzewa, gdy admin nie skonfigurował własnych.
@@ -940,9 +949,9 @@ function MegaColumnsEditor({
           </p>
         ) : null}
       </div>
-      <FeaturedPostPicker
-        value={config.featured_post_id}
-        onChange={(id) => onChange({ ...config, featured_post_id: id })}
+      <FeaturedCardSettings
+        config={config}
+        onChange={onChange}
         columnCount={config.columns.length > 0 ? config.columns.length : derivedCols.length}
       />
       <MegaPreview
@@ -975,8 +984,13 @@ function MegaPreview({
   derivedCols: MegaConfig["columns"];
 }) {
   const { t } = useTranslation();
-  const featuredQuery = useQuery(megaFeaturedPostQueryOptions(config.featured_post_id ?? null));
-  const featured = featuredQuery.data ?? null;
+  // Ten sam odczyt ustawień karty i ta sama bramka pobierania co `SiteMenu`.
+  const featuredCard = megaFeaturedCard(config);
+  const featuredQuery = useQuery({
+    ...megaFeaturedPostQueryOptions(config.featured_post_id ?? null),
+    enabled: !featuredCard.hidden,
+  });
+  const featured = featuredCard.hidden ? null : (featuredQuery.data ?? null);
 
   // 1:1 z SiteMenu: gdy konfiguracja kolumn jest pusta, front auto-buduje kolumny
   // z drzewa dzieci tej pozycji. Admin musi pokazać dokładnie ten sam widok.
@@ -1040,6 +1054,7 @@ function MegaPreview({
             parentLabel={parentLabel}
             parentHref="#"
             featured={featured}
+            featuredCard={featuredCard}
             variant="preview"
             columnsPerRow={config.columns_per_row}
             width={config.width}
@@ -1047,6 +1062,99 @@ function MegaPreview({
         </div>
       ) : (
         <p className="text-[11px] text-muted-foreground italic">{t("admin.menu.previewEmpty")}</p>
+      )}
+    </div>
+  );
+}
+
+// Karta wyróżnionego wpisu w prawej kolumnie mega-panelu: włącznik, wybór
+// wpisu i nadpisania prezentacji (napis nad kartą, tytuł, obraz). Wszystkie
+// zmiany idą przez `updateMegaFeatured`, który zdejmuje puste wartości -
+// pozycja bez nadpisań zapisuje się tak samo jak przed tą funkcją.
+function FeaturedCardSettings({
+  config,
+  onChange,
+  columnCount,
+}: {
+  config: MegaConfig;
+  onChange: (cfg: MegaConfig) => void;
+  columnCount: number;
+}) {
+  const switchId = useId();
+  const card = megaFeaturedCard(config);
+  const update = (patch: MegaFeaturedPatch) => onChange(updateMegaFeatured(config, patch));
+
+  return (
+    <div className="mt-3 border-t border-border pt-3 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={switchId} className="text-xs font-semibold">
+          Karta wyróżnionego wpisu
+        </label>
+        <Switch
+          id={switchId}
+          checked={!card.hidden}
+          onCheckedChange={(on) => update({ featured_hidden: !on })}
+        />
+      </div>
+      {card.hidden ? (
+        <p className="text-[11px] text-muted-foreground">
+          Karta wyłączona: panel nie pokazuje wyróżnionego wpisu i nie pobiera go, a kolumny
+          nawigacji zajmują całą szerokość. Wybór wpisu i nadpisania zostają zapisane na wypadek
+          ponownego włączenia.
+        </p>
+      ) : (
+        <>
+          <FeaturedPostPicker
+            value={config.featured_post_id}
+            onChange={(id) => onChange({ ...config, featured_post_id: id })}
+            columnCount={columnCount}
+          />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field label="Napis nad kartą (PL)">
+              <Input
+                value={config.featured_label_pl ?? ""}
+                onChange={(e) => update({ featured_label_pl: e.target.value })}
+                placeholder="Wyróżniony wpis"
+                maxLength={MEGA_FEATURED_LABEL_MAX}
+                className="h-8 text-xs"
+              />
+            </Field>
+            <Field label="Napis nad kartą (EN)">
+              <Input
+                value={config.featured_label_en ?? ""}
+                onChange={(e) => update({ featured_label_en: e.target.value })}
+                placeholder="Featured"
+                maxLength={MEGA_FEATURED_LABEL_MAX}
+                className="h-8 text-xs"
+              />
+            </Field>
+            <Field label="Własny tytuł karty (PL)">
+              <Input
+                value={config.featured_title_pl ?? ""}
+                onChange={(e) => update({ featured_title_pl: e.target.value })}
+                placeholder="Puste = tytuł wpisu"
+                maxLength={200}
+                className="h-8 text-xs"
+              />
+            </Field>
+            <Field label="Własny tytuł karty (EN)">
+              <Input
+                value={config.featured_title_en ?? ""}
+                onChange={(e) => update({ featured_title_en: e.target.value })}
+                placeholder="Empty = post title"
+                maxLength={200}
+                className="h-8 text-xs"
+              />
+            </Field>
+          </div>
+          <ImageUrlField
+            label="Własny obraz karty"
+            value={config.featured_image_url ?? ""}
+            onChange={(url) => update({ featured_image_url: url })}
+            hint="Puste = okładka wpisu. Karta ma proporcje 16:10. Nadpisania napisu i tytułu obowiązują w swoim języku; puste pole wraca do wartości domyślnej."
+            aspect="16 / 10"
+          />
+        </>
       )}
     </div>
   );
@@ -1147,7 +1255,7 @@ function FeaturedPostPicker({
   const cardHidden = columnCount > MEGA_FEATURED_MAX_COLUMNS;
 
   return (
-    <div className="mt-3 border-t border-border pt-3 space-y-2">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold">Wyróżniony wpis</span>
         <div className="flex items-center gap-1">
