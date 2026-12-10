@@ -3081,6 +3081,13 @@
       "when": 1796374198979,
       "tag": "0439_pr559_deployment_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1796374258979,
+      "tag": "0440_save_menu_items_featured_post_tenant",
+      "breakpoints": true
     }
   ]
 }

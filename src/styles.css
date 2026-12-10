@@ -9391,9 +9391,40 @@ button,
 }
 
 /* Główna nawigacja zachowuje jeden rozmiar dla linków, dropdownów i mega-menu.
-   Reguła musi być po atomie przycisku, który globalnie zmniejsza button do 12px. */
+   Reguła musi być po atomie przycisku, który globalnie zmniejsza button do 12px.
+   `--site-menu-scale` (domyślnie 1) ustawia `useMenuBarFit` tylko wtedy, gdy
+   pasek nie mieści się w kolumnie nawet przy zerowych odstępach. */
 [data-site-menu-top-level] {
-  font-size: 0.875rem !important;
+  font-size: calc(0.875rem * var(--site-menu-scale, 1)) !important;
+}
+
+/* Pasek menu desktopowego: ZAWSZE JEDEN WIERSZ (PL i EN). Reguły i pomiary:
+   „Pasek menu desktopowego" w src/lib/menus/siteMenu.ts.
+   - `nav` jest przycięty do kolumny, więc mierzy miejsce dostępne;
+   - lista to siatka „pozycja, odstęp, pozycja, …" (szablon z
+     `menuBarColumns`): pozycje mają szerokość treści, a puste ścieżki odstępu
+     kurczą się JEDNAKOWO od pełnego dawnego odstępu do zera;
+   - odstęp tekst-tekst przy pełnej szerokości to dawne 2 × 1rem paddingu +
+     0.25rem przerwy = 2.25rem; część niesie padding pozycji (pole trafienia),
+     resztę - ścieżka odstępu. Wszystko w `em` pisma paska, więc skala pisma
+     zmniejsza proporcjonalnie cały pasek. */
+.site-menu-nav {
+  max-width: 100%;
+}
+
+.site-menu-bar {
+  --site-menu-item-pad: 0.5em;
+  --site-menu-space: calc(2.25rem * var(--site-menu-scale, 1) - 2 * var(--site-menu-item-pad));
+  display: grid;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  font-size: calc(0.875rem * var(--site-menu-scale, 1));
+}
+
+.site-menu-bar [data-site-menu-top-level] {
+  padding-inline: var(--site-menu-item-pad);
+  white-space: nowrap;
 }
 
 /* Wzmocnienie 12 px dla przycisków w `[data-admin-shell]` przeniesione do

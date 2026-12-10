@@ -23,10 +23,16 @@ import {
   megaPanelCssWidth,
   megaPanelHasContent,
   megaPanelLayout,
+  megaFeaturedCard,
+  megaShowsFeatured,
+  MENU_BAR_MIN_SCALE,
+  menuBarColumns,
+  menuBarItemColumn,
   menuItemHref,
   menuItemRel,
   menuItemTarget,
   mobileMegaLinks,
+  nextMenuBarScale,
   panelGeometry,
   panelKindFor,
   pickMenuLabel,
@@ -312,6 +318,57 @@ describe("linki mega w akordeonie mobilnym", () => {
   });
 });
 
+// Pasek desktopowy ma JEDEN wiersz w PL i EN (zgłoszenie 10.12.2026: „O nas"
+// spadało do drugiej linii). Szablon siatki i krok skali pisma to czyste dane.
+describe("pasek menu desktopowego", () => {
+  it("pozycje stoją na ścieżkach nieparzystych, a między nimi są elastyczne odstępy", () => {
+    expect(menuBarColumns(3)).toBe(
+      "repeat(2, max-content minmax(0px, var(--site-menu-space, 0px))) max-content",
+    );
+    expect([0, 1, 2].map(menuBarItemColumn)).toEqual([1, 3, 5]);
+    // Ostatnia pozycja trafia na ostatnią ścieżkę szablonu - bez pustego
+    // odstępu na końcu, który przesunąłby pasek z osi kolumny.
+    expect(menuBarItemColumn(2)).toBe(2 * 3 - 1);
+  });
+
+  it("jedna pozycja (albo żadna) nie dostaje ścieżek odstępu", () => {
+    expect(menuBarColumns(1)).toBe("max-content");
+    expect(menuBarColumns(0)).toBe("max-content");
+  });
+
+  it("treść mieszcząca się w kolumnie NIE zmienia pisma", () => {
+    expect(nextMenuBarScale(1, 598, 598)).toBeNull();
+    expect(nextMenuBarScale(1, 812, 640)).toBeNull();
+  });
+
+  it("ukryty pasek (zerowa kolumna) nie jest skalowany", () => {
+    // Poniżej `lg` nagłówek desktopowy ma `display: none` - pomiar daje 0 i nie
+    // może zostawić paska ściśniętego do minimum na chwilę powrotu do desktopu.
+    expect(nextMenuBarScale(1, 0, 0)).toBeNull();
+    expect(nextMenuBarScale(1, 0, 600)).toBeNull();
+  });
+
+  it("za szeroka treść zmniejsza pismo proporcjonalnie, z zaokrągleniem W DÓŁ", () => {
+    // Pomiar z nagłówka produkcyjnego przy oknie 1024 px: 568 px treści na 527 px.
+    const scale = nextMenuBarScale(1, 527, 568);
+    expect(scale).toBe(0.927);
+    expect(scale! * 568).toBeLessThanOrEqual(527);
+  });
+
+  it("kolejny krok liczy się od BIEŻĄCEJ skali i zawsze ją zmniejsza", () => {
+    // Ikony o stałym rozmiarze nie skalują się z pismem, więc po pierwszym
+    // kroku zostaje kilka pikseli - drugi krok je domyka.
+    expect(nextMenuBarScale(0.927, 527, 532)).toBe(0.918);
+    // Zaokrąglenie nie może zostawić skali bez zmiany (pętla bez postępu).
+    expect(nextMenuBarScale(0.9, 1000, 1000.5)).toBe(0.899);
+  });
+
+  it("pismo nie spada poniżej minimum czytelności", () => {
+    expect(nextMenuBarScale(1, 200, 600)).toBe(MENU_BAR_MIN_SCALE);
+    expect(nextMenuBarScale(MENU_BAR_MIN_SCALE, 200, 600)).toBeNull();
+  });
+});
+
 describe("panelGeometry", () => {
   it("mega jest WYŚRODKOWANY względem okna, nie kotwiczony do triggera", () => {
     const { left, width } = panelGeometry({ isMega: true, anchorLeft: 40, viewportWidth: 1440 });
@@ -414,6 +471,43 @@ describe("układ panelu mega z konfiguracji", () => {
     expect(megaNavColumns(6, 6)).toBe(6); // do 03.10.2026 zaszyte maksimum 4
     expect(megaNavColumns(2, 4)).toBe(2); // mniej kolumn niż limit - bez pustych pól
     expect(megaNavColumns(0, 4)).toBe(1); // nigdy `repeat(0, ...)`
+  });
+
+  it("ustawienia karty: brak konfiguracji = karta widoczna, bez nadpisań", () => {
+    const empty = {
+      hidden: false,
+      label: { pl: "", en: "" },
+      title: { pl: "", en: "" },
+      imageUrl: "",
+    };
+    expect(megaFeaturedCard(undefined)).toEqual(empty);
+    expect(megaFeaturedCard(null)).toEqual(empty);
+    expect(megaFeaturedCard({ columns_per_row: 4 })).toEqual(empty);
+  });
+
+  it("ustawienia karty: wartości przycięte, śmieci z ręcznej edycji JSON-a ignorowane", () => {
+    expect(
+      megaFeaturedCard({
+        featured_hidden: true,
+        featured_label_pl: "  Polecamy ",
+        featured_label_en: 42,
+        featured_title_en: " Our pick",
+        featured_image_url: " https://example.com/a.jpg ",
+      }),
+    ).toEqual({
+      hidden: true,
+      label: { pl: "Polecamy", en: "" },
+      title: { pl: "", en: "Our pick" },
+      imageUrl: "https://example.com/a.jpg",
+    });
+    // Tylko `true` ukrywa - tekst „true" z ręcznej edycji nie wyłącza karty.
+    expect(megaFeaturedCard({ featured_hidden: "true" }).hidden).toBe(false);
+  });
+
+  it("karta wyróżnionego wpisu mieści się tylko przy najwyżej dwóch kolumnach", () => {
+    expect(megaShowsFeatured(1)).toBe(true);
+    expect(megaShowsFeatured(2)).toBe(true);
+    expect(megaShowsFeatured(3)).toBe(false);
   });
 
   it("szerokość CSS: „container” to dotychczasowa wartość, „full” całe okno minus margines", () => {

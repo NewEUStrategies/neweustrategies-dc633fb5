@@ -3,17 +3,20 @@
 // oba miejsca wyglądały 1:1 - jeden komponent, jeden design system.
 import { ArrowRight } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
-import { safeUrl } from "@/lib/sanitizePure";
+import { safeImageUrl, safeUrl } from "@/lib/sanitizePure";
 // `MenuIcon` = tryb strict: nieznana nazwa z konfiguracji rysuje ikonę zastępczą
 // z zestawu kuratorowanego zamiast dociągać pełny rejestr (109 KB gzip) do chrome.
 import { MenuIcon as DynamicIcon } from "@/lib/icons/DynamicIcon";
 import type { MegaColumn } from "@/lib/menus/types";
 import type { MegaFeaturedPost } from "@/lib/menus/megaFeatured";
 import { postCanonicalHref } from "@/lib/routing/postHref";
+import { mediaRenderUrl } from "@/lib/media/publicUrl";
 import {
   megaNavColumns,
   megaPanelCssWidth,
   megaPanelLayout,
+  megaShowsFeatured,
+  type MegaFeaturedCard,
   type MegaPanelWidth,
 } from "@/lib/menus/siteMenu";
 
@@ -33,6 +36,11 @@ interface Props {
   parentLabel?: string;
   parentHref?: string;
   featured?: MegaFeaturedPost | null;
+  /**
+   * Ustawienia karty z `mega_config` (`megaFeaturedCard`): ukrycie oraz
+   * napis, tytuł i obraz nadpisujące dane wpisu. Brak = dotychczasowa karta.
+   */
+  featuredCard?: MegaFeaturedCard;
   /** "live" - anchored panel on the site; "preview" - inline card in admin. */
   variant?: "live" | "preview";
   onMouseLeave?: () => void;
@@ -55,13 +63,14 @@ export function MegaPanelView({
   parentLabel,
   parentHref,
   featured,
+  featuredCard,
   variant = "live",
   onMouseLeave,
   columnsPerRow,
   width,
 }: Props) {
   const layout = megaPanelLayout({ columns_per_row: columnsPerRow, width });
-  const showFeatured = cols.length <= 2 && !!featured;
+  const showFeatured = !featuredCard?.hidden && megaShowsFeatured(cols.length) && !!featured;
   // Kolumny nawigacji w rzędzie: tyle, ile jest kolumn, najwyżej tyle, ile
   // ustawił redaktor. Do 03.10.2026 było tu zaszyte `Math.min(cols.length, 4)`,
   // a wybór „kolumn w rzędzie" z edytora lądował w bazie i nigdzie dalej.
@@ -76,7 +85,28 @@ export function MegaPanelView({
   const readMore = lang === "en" ? "Read more" : "Czytaj więcej";
   const browseAll = lang === "en" ? "Browse all" : "Przejdź do sekcji";
   const goToPage = lang === "en" ? "Go to page" : "Przejdź do strony";
-  const featuredTitle = featured ? pickLocalized(featured.title_pl, featured.title_en, lang) : "";
+  // Nadpisania z edytora menu obowiązują w SWOIM języku; pusty wariant wraca do
+  // napisu wbudowanego albo do danych wpisu (`megaFeaturedCard`).
+  const labelOverride = featuredCard
+    ? lang === "en"
+      ? featuredCard.label.en
+      : featuredCard.label.pl
+    : "";
+  const titleOverride = featuredCard
+    ? lang === "en"
+      ? featuredCard.title.en
+      : featuredCard.title.pl
+    : "";
+  const cardLabel = labelOverride || eyebrowFallback;
+  const featuredTitle =
+    titleOverride || (featured ? pickLocalized(featured.title_pl, featured.title_en, lang) : "");
+  // Własny obraz przechodzi przez `safeImageUrl` (adres wpisany ręcznie w panelu)
+  // i - jak pole obrazu w edytorze - przez `mediaRenderUrl`, który zamienia
+  // markowy adres biblioteki mediów na ścieżkę względną `/media/*`.
+  const imageOverride = featuredCard?.imageUrl ? safeImageUrl(featuredCard.imageUrl) : "";
+  const featuredImage = imageOverride
+    ? mediaRenderUrl(imageOverride)
+    : (featured?.cover_image_url ?? "");
   const featuredExcerpt = featured
     ? pickLocalized(featured.excerpt_pl, featured.excerpt_en, lang)
     : "";
@@ -100,8 +130,8 @@ export function MegaPanelView({
         formatLabels[featured.post_format]?.pl,
         formatLabels[featured.post_format]?.en,
         lang,
-      ) || eyebrowFallback
-    : eyebrowFallback;
+      ) || cardLabel
+    : cardLabel;
 
   const authorLabel = lang === "en" ? "By" : "Autor";
   const unknownAuthor = lang === "en" ? "Unknown author" : "Nieznany autor";
@@ -237,14 +267,14 @@ export function MegaPanelView({
           >
             <div className="mb-2">
               <span className="inline-block bg-brand px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-white">
-                {eyebrowFallback}
+                {cardLabel}
               </span>
             </div>
             <AppLink href={featuredHref} className="group block" role="menuitem">
-              {featured.cover_image_url ? (
+              {featuredImage ? (
                 <div className="mb-2 aspect-[16/10] w-full overflow-hidden rounded-sm ring-1 ring-border/60">
                   <img
-                    src={featured.cover_image_url}
+                    src={featuredImage}
                     alt=""
                     loading="lazy"
                     decoding="async"

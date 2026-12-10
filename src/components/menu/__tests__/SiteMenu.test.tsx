@@ -148,6 +148,34 @@ describe("wariant desktopowy", () => {
     expect(screen.queryByRole("link", { name: "" })).toBeNull();
   });
 
+  it("pasek to JEDEN wiersz: siatka z pozycjami między elastycznymi odstępami", async () => {
+    // Zgłoszenie 10.12.2026: „O nas"/„About us" spadało do drugiej linii, bo
+    // lista była `flex-wrap`. Teraz pozycje stoją na nieparzystych ścieżkach
+    // siatki `.site-menu-bar`, a pozycja bez nazwy nie zostawia pustej ścieżki.
+    setMenu([
+      item({ id: "a", label_pl: "Analizy", href: "/analizy" }),
+      item({ id: "b", href: "/bez-nazwy", position: 1 }),
+      item({ id: "c", label_pl: "Wywiady", href: "/wywiady", position: 2 }),
+      item({ id: "d", label_pl: "O nas", href: "/o-nas", position: 3 }),
+      item({ id: "d1", parent_id: "d", label_pl: "Zespół", href: "/o-nas/zespol" }),
+    ]);
+    await renderMenu();
+    const nav = screen.getByRole("navigation", { name: "Nawigacja główna" });
+    expect(nav).toHaveClass("site-menu-nav");
+    const bar = nav.querySelector(":scope > ul");
+    expect(bar).toHaveClass("site-menu-bar");
+    expect(bar).not.toHaveClass("flex-wrap");
+    expect((bar as HTMLElement).style.gridTemplateColumns).toBe(
+      "repeat(2, max-content minmax(0px, var(--site-menu-space, 0px))) max-content",
+    );
+    const columns = Array.from(bar!.children, (li) => (li as HTMLElement).style.gridColumn);
+    expect(columns).toEqual(["1", "3", "5"]);
+    // Link i trigger panelu mają ten sam padding z CSS paska (nie `px-4`).
+    for (const el of nav.querySelectorAll("[data-site-menu-top-level]")) {
+      expect(el).not.toHaveClass("px-4");
+    }
+  });
+
   it("otwiera płaski dropdown z linkiem do strony sekcji", async () => {
     setMenu([
       item({ id: "a", label_pl: "O nas", href: "/o-nas" }),

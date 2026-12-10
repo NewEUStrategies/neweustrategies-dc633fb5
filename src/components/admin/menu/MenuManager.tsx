@@ -1,7 +1,7 @@
 // Menedżer menu w stylu WordPress: drag & drop drzewo (3 poziomy),
 // inline edytor każdej pozycji + toggle mega-panelu, zapis atomowy.
 // Ekran: /admin/appearance/menu.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -40,10 +40,17 @@ import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import { AddItemPanel } from "./AddItemPanel";
 import { MegaPanelView } from "@/components/menu/MegaPanelView";
 import { LucideIconPicker } from "@/components/admin/builder/ui/molecules/LucideIconPicker";
-import { megaFeaturedPostQueryOptions, type MegaFeaturedPost } from "@/lib/menus/megaFeatured";
+import { megaFeaturedPostQueryOptions } from "@/lib/menus/megaFeatured";
+import { MEGA_FEATURED_MAX_COLUMNS, megaFeaturedCard } from "@/lib/menus/siteMenu";
+import { ImageUrlField } from "@/components/admin/auth/organisms/ImageUrlField";
 import { escapeLike } from "@/lib/admin/listFilters";
 
-import { type MenuItemInput, type MenuItemType, type MegaConfig } from "@/lib/menus/types";
+import {
+  MEGA_FEATURED_LABEL_MAX,
+  type MenuItemInput,
+  type MenuItemType,
+  type MegaConfig,
+} from "@/lib/menus/types";
 import {
   appendMenuItems,
   buildMenuTree,
@@ -71,6 +78,8 @@ import {
   updateMegaColumn,
   updateMegaLink,
   addMegaLink,
+  updateMegaFeatured,
+  type MegaFeaturedPatch,
 } from "@/lib/menus/megaColumns";
 
 interface Props {
@@ -403,7 +412,8 @@ function MenuNode({
   const configuredCols = item.mega_config?.columns ?? [];
   const megaColsCount = configuredCols.length;
   const megaLinksCount = configuredCols.reduce((sum, c) => sum + (c.links?.length ?? 0), 0);
-  const megaHasFeatured = !!item.mega_config?.featured_post_id;
+  const megaHasFeatured =
+    !!item.mega_config?.featured_post_id && item.mega_config?.featured_hidden !== true;
   const hasNestedChildren = children.some((c) => c.children.length > 0);
   const isMegaLike = depth === 0 && (item.mega_enabled || hasNestedChildren);
   // Front auto-buduje kolumny z drzewa, gdy admin nie skonfigurował własnych.
@@ -939,9 +949,10 @@ function MegaColumnsEditor({
           </p>
         ) : null}
       </div>
-      <FeaturedPostPicker
-        value={config.featured_post_id}
-        onChange={(id) => onChange({ ...config, featured_post_id: id })}
+      <FeaturedCardSettings
+        config={config}
+        onChange={onChange}
+        columnCount={config.columns.length > 0 ? config.columns.length : derivedCols.length}
       />
       <MegaPreview
         config={config}
@@ -973,8 +984,13 @@ function MegaPreview({
   derivedCols: MegaConfig["columns"];
 }) {
   const { t } = useTranslation();
-  const featuredQuery = useQuery(megaFeaturedPostQueryOptions(config.featured_post_id ?? null));
-  const featured = featuredQuery.data ?? null;
+  // Ten sam odczyt ustawień karty i ta sama bramka pobierania co `SiteMenu`.
+  const featuredCard = megaFeaturedCard(config);
+  const featuredQuery = useQuery({
+    ...megaFeaturedPostQueryOptions(config.featured_post_id ?? null),
+    enabled: !featuredCard.hidden,
+  });
+  const featured = featuredCard.hidden ? null : (featuredQuery.data ?? null);
 
   // 1:1 z SiteMenu: gdy konfiguracja kolumn jest pusta, front auto-buduje kolumny
   // z drzewa dzieci tej pozycji. Admin musi pokazać dokładnie ten sam widok.
@@ -1038,6 +1054,7 @@ function MegaPreview({
             parentLabel={parentLabel}
             parentHref="#"
             featured={featured}
+            featuredCard={featuredCard}
             variant="preview"
             columnsPerRow={config.columns_per_row}
             width={config.width}
@@ -1050,67 +1067,152 @@ function MegaPreview({
   );
 }
 
+// Karta wyróżnionego wpisu w prawej kolumnie mega-panelu: włącznik, wybór
+// wpisu i nadpisania prezentacji (napis nad kartą, tytuł, obraz). Wszystkie
+// zmiany idą przez `updateMegaFeatured`, który zdejmuje puste wartości -
+// pozycja bez nadpisań zapisuje się tak samo jak przed tą funkcją.
+function FeaturedCardSettings({
+  config,
+  onChange,
+  columnCount,
+}: {
+  config: MegaConfig;
+  onChange: (cfg: MegaConfig) => void;
+  columnCount: number;
+}) {
+  const switchId = useId();
+  const card = megaFeaturedCard(config);
+  const update = (patch: MegaFeaturedPatch) => onChange(updateMegaFeatured(config, patch));
+
+  return (
+    <div className="mt-3 border-t border-border pt-3 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={switchId} className="text-xs font-semibold">
+          Karta wyróżnionego wpisu
+        </label>
+        <Switch
+          id={switchId}
+          checked={!card.hidden}
+          onCheckedChange={(on) => update({ featured_hidden: !on })}
+        />
+      </div>
+      {card.hidden ? (
+        <p className="text-[11px] text-muted-foreground">
+          Karta wyłączona: panel nie pokazuje wyróżnionego wpisu i nie pobiera go, a kolumny
+          nawigacji zajmują całą szerokość. Wybór wpisu i nadpisania zostają zapisane na wypadek
+          ponownego włączenia.
+        </p>
+      ) : (
+        <>
+          <FeaturedPostPicker
+            value={config.featured_post_id}
+            onChange={(id) => onChange({ ...config, featured_post_id: id })}
+            columnCount={columnCount}
+          />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field label="Napis nad kartą (PL)">
+              <Input
+                value={config.featured_label_pl ?? ""}
+                onChange={(e) => update({ featured_label_pl: e.target.value })}
+                placeholder="Wyróżniony wpis"
+                maxLength={MEGA_FEATURED_LABEL_MAX}
+                className="h-8 text-xs"
+              />
+            </Field>
+            <Field label="Napis nad kartą (EN)">
+              <Input
+                value={config.featured_label_en ?? ""}
+                onChange={(e) => update({ featured_label_en: e.target.value })}
+                placeholder="Featured"
+                maxLength={MEGA_FEATURED_LABEL_MAX}
+                className="h-8 text-xs"
+              />
+            </Field>
+            <Field label="Własny tytuł karty (PL)">
+              <Input
+                value={config.featured_title_pl ?? ""}
+                onChange={(e) => update({ featured_title_pl: e.target.value })}
+                placeholder="Puste = tytuł wpisu"
+                maxLength={200}
+                className="h-8 text-xs"
+              />
+            </Field>
+            <Field label="Własny tytuł karty (EN)">
+              <Input
+                value={config.featured_title_en ?? ""}
+                onChange={(e) => update({ featured_title_en: e.target.value })}
+                placeholder="Empty = post title"
+                maxLength={200}
+                className="h-8 text-xs"
+              />
+            </Field>
+          </div>
+          <ImageUrlField
+            label="Własny obraz karty"
+            value={config.featured_image_url ?? ""}
+            onChange={(url) => update({ featured_image_url: url })}
+            hint="Puste = okładka wpisu. Karta ma proporcje 16:10. Nadpisania napisu i tytułu obowiązują w swoim języku; puste pole wraca do wartości domyślnej."
+            aspect="16 / 10"
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
 // Picker wyróżnionego wpisu do prawej kolumny mega-panelu.
 // Domyślnie (null) = najnowszy opublikowany wpis z okładką.
+//
+// Picker mówi redaktorowi o dwóch sytuacjach, w których front NIE pokaże
+// wybranego wpisu, choć zapis go zachowuje:
+// - wpis przestał być opublikowany albo trafił do kosza: `megaFeatured.ts`
+//   schodzi wtedy po cichu na najnowszy wpis z okładką, a etykieta „Wybrany"
+//   dalej podawała stary tytuł (redakcja czyta szkice, front - nie);
+// - panel ma więcej kolumn, niż mieści układ z kartą
+//   (`MEGA_FEATURED_MAX_COLUMNS`), więc karty nie ma w ogóle.
+interface FeaturedSelection {
+  title: string;
+  /** Wpis opublikowany i nie w koszu - tylko taki front pokazuje. */
+  live: boolean;
+}
+
 function FeaturedPostPicker({
   value,
   onChange,
+  columnCount,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
+  /** Liczba kolumn, które panel faktycznie pokaże (z konfiguracji albo z drzewa). */
+  columnCount: number;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const { data: current } = useQuery({
+  // Do etykiety wystarczy tytuł i stan publikacji; kartę z autorem i okładką
+  // pokazuje podgląd niżej (`MegaPreview`), z tego samego odczytu co front.
+  const { data: current, isFetched: currentFetched } = useQuery({
     queryKey: ["mega-featured-current", value],
     enabled: !!value,
     staleTime: 60_000,
-    queryFn: async (): Promise<MegaFeaturedPost | null> => {
+    queryFn: async (): Promise<FeaturedSelection | null> => {
       if (!value) return null;
       const { data } = await supabase
         .from("posts")
-        .select(
-          "id, slug, title_pl, title_en, excerpt_pl, excerpt_en, cover_image_url, published_at, post_format, author_id",
-        )
+        .select("id, slug, title_pl, title_en, status, deleted_at")
         .eq("id", value)
         .maybeSingle();
       const raw = data as {
-        id: string;
-        slug: string;
+        slug: string | null;
         title_pl: string | null;
         title_en: string | null;
-        excerpt_pl: string | null;
-        excerpt_en: string | null;
-        cover_image_url: string | null;
-        published_at: string | null;
-        post_format: string | null;
-        author_id: string | null;
+        status: string | null;
+        deleted_at: string | null;
       } | null;
       if (!raw) return null;
-      if (!raw.author_id) {
-        return {
-          ...raw,
-          author_display_name: null,
-          author_slug: null,
-          author_avatar_url: null,
-        };
-      }
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("display_name, slug, avatar_url")
-        .eq("id", raw.author_id)
-        .maybeSingle();
-      const p = prof as {
-        display_name: string | null;
-        slug: string | null;
-        avatar_url: string | null;
-      } | null;
       return {
-        ...raw,
-        author_display_name: p?.display_name ?? null,
-        author_slug: p?.slug ?? null,
-        author_avatar_url: p?.avatar_url ?? null,
+        title: raw.title_pl || raw.title_en || raw.slug || "",
+        live: raw.status === "published" && !raw.deleted_at,
       };
     },
   });
@@ -1146,10 +1248,14 @@ function FeaturedPostPicker({
     },
   });
 
-  const currentTitle = current ? current.title_pl || current.title_en || current.slug || "" : "";
+  const currentTitle = current?.title ?? "";
+  // Brak wiersza też jest „niedostępny": wpis skasowany na stałe albo spoza
+  // tenanta - front i tak pokaże wtedy najnowszy wpis.
+  const selectionUnavailable = !!value && currentFetched && !current?.live;
+  const cardHidden = columnCount > MEGA_FEATURED_MAX_COLUMNS;
 
   return (
-    <div className="mt-3 border-t border-border pt-3 space-y-2">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold">Wyróżniony wpis</span>
         <div className="flex items-center gap-1">
@@ -1182,6 +1288,25 @@ function FeaturedPostPicker({
           "Domyślnie: najnowszy opublikowany wpis z okładką."
         )}
       </p>
+      {selectionUnavailable ? (
+        <p role="status" className="flex items-start gap-1 text-[11px] text-destructive">
+          <AlertTriangle size={12} aria-hidden className="mt-px shrink-0" />
+          <span>
+            Ten wpis nie jest opublikowany albo został usunięty, więc na stronie panel pokazuje
+            najnowszy opublikowany wpis z okładką. Wybierz inny wpis albo wyczyść wybór.
+          </span>
+        </p>
+      ) : null}
+      {cardHidden ? (
+        <p role="status" className="flex items-start gap-1 text-[11px] text-muted-foreground">
+          <AlertTriangle size={12} aria-hidden className="mt-px shrink-0" />
+          <span>
+            Karta wyróżnionego wpisu mieści się tylko w panelu z najwyżej{" "}
+            {MEGA_FEATURED_MAX_COLUMNS} kolumnami. Ten panel ma ich {columnCount}, więc karty nie ma
+            ani w podglądzie, ani na stronie.
+          </span>
+        </p>
+      ) : null}
       {open && (
         <div className="rounded-md border border-border bg-popover p-2 space-y-2">
           <Input

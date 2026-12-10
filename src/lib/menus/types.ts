@@ -26,13 +26,44 @@ export const megaColumnSchema = z.object({
 });
 export type MegaColumn = z.infer<typeof megaColumnSchema>;
 
+/** Sufit napisu nad kartą wyróżnionego wpisu („Wyróżniony wpis"). */
+export const MEGA_FEATURED_LABEL_MAX = 40;
+
 export const megaConfigSchema = z.object({
   columns_per_row: z.number().int().min(1).max(6).default(4),
   width: z.enum(["container", "full"]).default("container"),
   columns: z.array(megaColumnSchema).max(12).default([]),
   featured_post_id: z.guid().nullable().default(null),
+  // Karta wyróżnionego wpisu: ukrycie i nadpisania prezentacji. Pola są
+  // OPCJONALNE i BEZ wartości domyślnych: brak pola znaczy „jak dotąd"
+  // (karta widoczna, napis, tytuł i okładka z wpisu), więc konfiguracje
+  // zapisane przed tą zmianą czytają się bez różnic, a pozycje bez nadpisań
+  // nie dokładają pustych kluczy do menu w stanie odwodnionym SSR
+  // (`compactMenuWithItems`). Puste wartości zdejmuje edytor
+  // (`updateMegaFeatured`), a widok czyta je przez `megaFeaturedCard`.
+  featured_hidden: z.boolean().optional(),
+  featured_label_pl: z.string().max(MEGA_FEATURED_LABEL_MAX).optional(),
+  featured_label_en: z.string().max(MEGA_FEATURED_LABEL_MAX).optional(),
+  featured_title_pl: z.string().max(200).optional(),
+  featured_title_en: z.string().max(200).optional(),
+  featured_image_url: z.string().max(1000).optional(),
 });
 export type MegaConfig = z.infer<typeof megaConfigSchema>;
+
+/**
+ * Opcjonalne pola karty wyróżnionego wpisu (`megaConfigSchema`). Jedna lista
+ * dla edytora (zdejmowanie pustych wartości) i projekcji przesyłki menu
+ * (konfiguracja domyślna = żadne z tych pól nie występuje).
+ */
+export const MEGA_FEATURED_CARD_KEYS = [
+  "featured_hidden",
+  "featured_label_pl",
+  "featured_label_en",
+  "featured_title_pl",
+  "featured_title_en",
+  "featured_image_url",
+] as const satisfies readonly (keyof MegaConfig)[];
+export type MegaFeaturedCardKey = (typeof MEGA_FEATURED_CARD_KEYS)[number];
 
 export const DEFAULT_MEGA_CONFIG: MegaConfig = {
   columns_per_row: 4,

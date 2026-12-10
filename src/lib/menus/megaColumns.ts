@@ -11,7 +11,8 @@
 // Reduktory NIE MUTUJĄ wejścia i nie sprawdzają limitów schematu (`max(12)`
 // kolumn, `max(30)` linków) - egzekwuje je `megaConfigSchema` przy zapisie,
 // a UI nie ma prawa zgubić danych, których użytkownik jeszcze nie zapisał.
-import type { MegaColumn, MegaColumnLink, MegaConfig } from "./types";
+import { MEGA_FEATURED_CARD_KEYS } from "./types";
+import type { MegaColumn, MegaColumnLink, MegaConfig, MegaFeaturedCardKey } from "./types";
 import type { MenuClientItem, MenuTreeNode } from "./tree";
 
 /** Pusta kolumna dokładana przyciskiem „+ Kolumna". */
@@ -131,4 +132,27 @@ export function columnPickedContent(
     title_en: current.title_en || picked.label_en,
     href: picked.href,
   };
+}
+
+/** Pola karty wyróżnionego wpisu, które edytor ustawia (bez `featured_post_id`). */
+export type MegaFeaturedPatch = Partial<Pick<MegaConfig, MegaFeaturedCardKey>>;
+
+/**
+ * Zmiana ustawień karty wyróżnionego wpisu. Wartość „jak domyślnie" (`false`,
+ * tekst pusty albo z samych spacji) ZDEJMUJE klucz zamiast go zapisywać: brak
+ * pola znaczy w schemacie „jak dotąd", więc pozycja bez nadpisań wraca do
+ * kształtu sprzed tej funkcji i nie dokłada pustych kluczy do menu w stanie
+ * odwodnionym SSR (`compactMenuWithItems`). Tekst niepusty zostaje DOKŁADNIE
+ * taki, jak wpisany (spacja na końcu to jeszcze pisane słowo); przycina go
+ * dopiero odczyt (`megaFeaturedCard`).
+ */
+export function updateMegaFeatured(config: MegaConfig, patch: MegaFeaturedPatch): MegaConfig {
+  const next: MegaConfig = { ...config, ...patch };
+  for (const key of MEGA_FEATURED_CARD_KEYS) {
+    const value = next[key];
+    if (value === undefined || value === false || (typeof value === "string" && !value.trim())) {
+      delete next[key];
+    }
+  }
+  return next;
 }
