@@ -280,6 +280,62 @@ export function panelGeometry({
   return { width, left };
 }
 
+/* --------------------------- Pasek menu desktopowego --------------------------- */
+//
+// PASEK MA JEDEN WIERSZ - W KAŻDYM JĘZYKU I PRZY KAŻDEJ SZEROKOŚCI KOLUMNY.
+// Do 10.12.2026 lista była `flex-wrap` z odstępem 2 × 1rem na pozycję: w
+// nagłówku produkcyjnym (menu w kolumnie 10/18) pomiar dał 741 px potrzebne
+// wobec 598 px dostępnych przy oknie 1440 px, więc „O nas"/„About us" (a przy
+// 1024-1280 px także „Członkostwo") spadało do drugiego wiersza.
+//
+// Układ (CSS `.site-menu-bar` w styles.css) to siatka „pozycja, odstęp,
+// pozycja, …": pozycje mają szerokość własnej treści, a ŚCIEŻKI ODSTĘPU są puste
+// i elastyczne (0 … pełny dawny odstęp). Algorytm siatki rozdaje wolne miejsce
+// po równo wszystkim ścieżkom aż do ich limitu, więc ciasna kolumna zwęża
+// odstępy JEDNAKOWO, a szeroka zostawia dawny wygląd. Dopiero gdy nawet zerowe
+// odstępy nie wystarczą, `useMenuBarFit` zmniejsza pismo (`--site-menu-scale`).
+
+/** Zmienna CSS ze skalą pisma paska (ustawia ją `useMenuBarFit` na `<nav>`). */
+export const MENU_BAR_SCALE_VAR = "--site-menu-scale";
+
+/**
+ * Najmniejsza skala pisma paska. Poniżej niej kolumna jest po prostu za wąska
+ * na tyle pozycji - lepiej przyciąć skrajną pozycję niż pokazać nieczytelne
+ * pismo; to sygnał dla redakcji, że układ nagłówka wymaga szerszej kolumny.
+ */
+export const MENU_BAR_MIN_SCALE = 0.75;
+
+/**
+ * Szablon kolumn siatki paska dla `count` pozycji: pozycje na ścieżkach
+ * nieparzystych (`max-content`), elastyczne odstępy pomiędzy nimi.
+ */
+export function menuBarColumns(count: number): string {
+  if (count <= 1) return "max-content";
+  return `repeat(${count - 1}, max-content minmax(0px, var(--site-menu-space, 0px))) max-content`;
+}
+
+/** Ścieżka siatki (liczona od 1) dla pozycji o indeksie `index` (od 0). */
+export function menuBarItemColumn(index: number): number {
+  return 2 * index + 1;
+}
+
+/**
+ * Następna skala pisma paska albo `null`, gdy zmiana nie jest potrzebna.
+ *
+ * `needed` to szerokość treści przy BIEŻĄCEJ skali i zerowych odstępach
+ * (`scrollWidth` listy przyciętej do kolumny), `available` - szerokość kolumny.
+ * Wynik jest zaokrąglany W DÓŁ do 0.001, żeby zawsze błądzić w stronę
+ * zmieszczenia. Elementy o stałym rozmiarze (ikony, odstęp etykiety od
+ * strzałki) nie skalują się z pismem, więc wywołujący powtarza krok, aż
+ * funkcja zwróci `null`.
+ */
+export function nextMenuBarScale(scale: number, available: number, needed: number): number | null {
+  if (!(available > 0) || !(needed > available)) return null;
+  if (scale <= MENU_BAR_MIN_SCALE) return null;
+  const target = Math.floor(((scale * available) / needed) * 1000) / 1000;
+  return Math.max(MENU_BAR_MIN_SCALE, Math.min(target, scale - 0.001));
+}
+
 /**
  * Czy pozycja menu odpowiada bieżącej ścieżce.
  *

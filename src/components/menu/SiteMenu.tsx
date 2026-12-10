@@ -46,9 +46,12 @@ import {
   buildPublicMenuTree,
   filterMenuItemsForViewer,
   hasPanel,
+  isMenuItemVisible,
   megaColumnsFor,
   megaPanelHasContent,
   megaPanelLayout,
+  menuBarColumns,
+  menuBarItemColumn,
   menuItemHref as itemHref,
   menuItemRel,
   menuItemTarget as itemTarget,
@@ -59,6 +62,7 @@ import {
   type SiteMenuLang,
   type SiteMenuNode as TreeNode,
 } from "@/lib/menus/siteMenu";
+import { useMenuBarFit } from "@/components/menu/useMenuBarFit";
 
 export type { SiteMenuLang };
 
@@ -229,7 +233,16 @@ function SubmenuItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
 /** Zwłoka intencji najechania przed montażem panelu (ms). */
 const HOVER_INTENT_MS = 80;
 
-function DesktopItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
+function DesktopItem({
+  node,
+  lang,
+  column,
+}: {
+  node: TreeNode;
+  lang: SiteMenuLang;
+  /** Ścieżka siatki paska (`menuBarItemColumn`) - pozycje stoją między odstępami. */
+  column: number;
+}) {
   const withPanel = hasPanel(node);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -353,13 +366,13 @@ function DesktopItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
 
   if (!withPanel) {
     return (
-      <li className={node.css_class || undefined}>
+      <li className={node.css_class || undefined} style={{ gridColumn: column }}>
         <AppLink
           href={itemHref(node)}
           target={itemTarget(node)}
           rel={menuItemRel(node)}
           data-site-menu-top-level
-          className="inline-flex min-h-11 items-center gap-1.5 rounded px-4 py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground"
         >
           {node.icon ? (
             <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -374,6 +387,7 @@ function DesktopItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
     <li
       ref={wrapRef}
       className={`relative ${node.css_class ?? ""}`}
+      style={{ gridColumn: column }}
       onMouseEnter={() => {
         cancelClose();
         scheduleOpen();
@@ -398,7 +412,7 @@ function DesktopItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
           if (panelKindFor(node) === "mega") warmMegaPanel();
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded px-4 py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {node.icon ? (
           <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -610,7 +624,7 @@ function SiteMenuImpl({ menuKey, lang, mobile }: Props) {
           className={
             mobile
               ? "flex flex-col gap-2 px-3 py-2"
-              : "flex flex-wrap items-center gap-2 px-1 py-2.5"
+              : "flex flex-nowrap items-center gap-2 overflow-hidden px-1 py-2.5"
           }
         >
           {[72, 96, 64, 88, 80].map((w, i) => (
@@ -644,11 +658,45 @@ function SiteMenuImpl({ menuKey, lang, mobile }: Props) {
     );
   }
 
+  return <DesktopMenuBar tree={tree} lang={lang} />;
+}
+
+/**
+ * Pasek nawigacji desktopowej - ZAWSZE jeden wiersz (PL i EN).
+ *
+ * Do 10.12.2026 lista była `flex flex-wrap`: w nagłówku produkcyjnym ostatnie
+ * pozycje („O nas", „About us", przy węższych oknach także „Członkostwo")
+ * spadały do drugiego wiersza. Teraz `.site-menu-bar` (styles.css) układa
+ * pozycje w siatce z elastycznymi odstępami, a `useMenuBarFit` zmniejsza pismo
+ * tylko wtedy, gdy kolumna nie mieści treści nawet przy zerowych odstępach.
+ * Reguły i ich uzasadnienie: „Pasek menu desktopowego" w lib/menus/siteMenu.ts.
+ */
+function DesktopMenuBar({ tree, lang }: { tree: TreeNode[]; lang: SiteMenuLang }) {
+  const navRef = useRef<HTMLElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  // Pozycja bez nazwy nie renderuje się wcale (`DesktopItem` zwraca null) -
+  // odpada TU, żeby szablon siatki nie dostał pustej ścieżki z odstępem.
+  const nodes = tree.filter((n) => isMenuItemVisible(n, lang));
+  // Klucz dopasowania: zmiana składu lub etykiet (np. pozycje tylko dla
+  // zalogowanych po rozstrzygnięciu sesji) mierzy pasek od nowa.
+  const layoutKey = nodes
+    .map((n) => `${n.id}\u0000${pickLabel(n, lang)}\u0000${hasPanel(n) ? 1 : 0}`)
+    .join("\u0001");
+  useMenuBarFit(navRef, listRef, layoutKey);
+
   return (
-    <nav aria-label={lang === "en" ? "Primary navigation" : "Nawigacja główna"}>
-      <ul className="flex flex-wrap items-center gap-1">
-        {tree.map((n) => (
-          <DesktopItem key={n.id} node={n} lang={lang} />
+    <nav
+      ref={navRef}
+      className="site-menu-nav"
+      aria-label={lang === "en" ? "Primary navigation" : "Nawigacja główna"}
+    >
+      <ul
+        ref={listRef}
+        className="site-menu-bar"
+        style={{ gridTemplateColumns: menuBarColumns(nodes.length) }}
+      >
+        {nodes.map((n, i) => (
+          <DesktopItem key={n.id} node={n} lang={lang} column={menuBarItemColumn(i)} />
         ))}
       </ul>
     </nav>
