@@ -1,5 +1,13 @@
 # Roadmap
 
+## Weryfikacja i wdrożenie PR #561
+
+- [x] Potwierdzić pełną integrację: merge `0b8033d02`, wszystkie trzy commity gałęzi (`2ea9cf7e0`, `ce8eb6f64`, `38e23a675`) obecne w HEAD; drzewo scalenia identyczne z końcem gałęzi; 25 zmienionych plików.
+- [x] Zweryfikować bazę: 387 tabel (wszystkie RLS), 15 widoków, 1885 funkcji; kontrakt 1957 obiektów bez braków i 795 kolumn bez nowych braków (5 znanych różnic). PR nie tworzy tabel ani widoków, zastępuje `save_menu_items(text,jsonb)`; obecna funkcja nie zawiera nowej walidacji wyróżnionego wpisu. Granty anon=false, authenticated=true, service_role=true. Kontrola zapisanych wyróżnionych wpisów: 0 nieprawidłowych wskazań.
+- [x] Kontrola pending: kotwica 0439 zastosowana, wyłącznie 0440 oczekuje; lustro migracji zgodne. Rejestr wskazuje brak pary when/hash dla 0440, więc wdrożenie pozostaje niepełne. 303 testy zmienionych zestawów menu przechodzą.
+- [x] Przeglądarka: podgląd i produkcja `/` oraz `/en` HTTP 200, menu grid w jednym wierszu przy 1440 px, szerokość/scrollWidth 598/598, bez błędów JS. Świeży kontekst wybiera EN także na `/`, więc nie jest to dowód polskich etykiet. Nie testowano zapisu menu ani prywatnego panelu w zalogowanej sesji.
+- [ ] Wdrożyć 0440 jednym wyzwalaczem po zielonych `Required release checks`, następnie verify, granty i kontrola rejestru. BLOKADA: CI `48582186499` i E2E `48582186414` failure; Required release checks failure, zadania bez kroków i przydzielonego runnera. Przyczyna infrastrukturalnego zatrzymania niepotwierdzona; nie wywołano migratora, nie pominięto procedury i nie zlecono nowej publikacji.
+
 ## Weryfikacja i wdrożenie PR #559 (2026-12-04)
 
 - [x] Potwierdzić scalenie `353cfbf98`, obecność commitu gałęzi `7f6009080` i identyczność drzew; PR aktualizuje trigger rejestracji, nie dodaje tabel ani widoków.
