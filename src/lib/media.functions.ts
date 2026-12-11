@@ -160,19 +160,12 @@ export const deleteMedia = createServerFn({ method: "POST" })
       throw new Error("Media not found or access denied");
     }
 
-    // Delete the storage object via admin (bypasses storage RLS but we already
-    // validated ownership via the user-client SELECT above).
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: rmErr } = await supabaseAdmin.storage.from("media").remove([row.storage_path]);
-    if (rmErr) console.warn("[media.delete] storage remove failed:", rmErr.message);
-
-    // Delete the DB row via user client so RLS enforces ownership.
-    const { error: delErr } = await supabase
-      .from("media")
-      .delete()
-      .eq("id", row.id)
-      .eq("tenant_id", tenantId);
-    if (delErr) throw new Error(delErr.message);
+    // NAJPIERW wiersz klientem użytkownika: polityka kasowania (admin, redaktor
+    // albo wgrywający) rozstrzyga, czy wolno. Odczyt wyżej dowodzi tylko
+    // widoczności - autor widzi całą bibliotekę, ale kasować może swoje pliki.
+    const deleted = await deleteAuthorizedMediaRows(supabase, tenantId, [row]);
+    if (!deleted.length) throw new Error("Media not found or access denied");
+    await removeMediaObjects("delete", deleted);
 
     await recordAudit(supabase, {
       tenantId: row.tenant_id,
@@ -485,6 +478,47 @@ async function requireTenantId(
   return profile.tenant_id as string;
 }
 
+type MediaObjectRef = { id: string; storage_path: string };
+
+/**
+ * Kasuje wiersze `media` klientem UŻYTKOWNIKA i zwraca te, które baza
+ * faktycznie usunęła. To jedyny dowód uprawnienia do kasowania: sam odczyt
+ * dowodzi widoczności, a autor widzi całą bibliotekę serwisu.
+ */
+async function deleteAuthorizedMediaRows(
+  supabase: NonNullable<Parameters<typeof recordAudit>[0]>,
+  tenantId: string,
+  rows: ReadonlyArray<MediaObjectRef>,
+): Promise<MediaObjectRef[]> {
+  if (!rows.length) return [];
+  const { data, error } = await supabase
+    .from("media")
+    .delete()
+    .eq("tenant_id", tenantId)
+    .in(
+      "id",
+      rows.map((r) => r.id),
+    )
+    .select("id");
+  if (error) throw new Error(error.message);
+  const gone = new Set((data ?? []).map((r: { id: string }) => r.id));
+  // Ścieżka z odczytu sprzed kasowania (już sprawdzona), nie z odpowiedzi.
+  return rows.filter((r) => gone.has(r.id));
+}
+
+/** Usuwa ze storage obiekty wierszy już skasowanych; porażka zostawia sierotę. */
+async function removeMediaObjects(
+  label: string,
+  rows: ReadonlyArray<MediaObjectRef>,
+): Promise<void> {
+  if (!rows.length) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.storage
+    .from("media")
+    .remove(rows.map((r) => r.storage_path));
+  if (error) console.warn(`[media.${label}] storage remove failed:`, error.message);
+}
+
 // ---------- Update media (rename / alt / move) ----------
 const UpdateMediaSchema = z.object({
   mediaId: z.guid(),
@@ -581,29 +615,19 @@ export const bulkDeleteMedia = createServerFn({ method: "POST" })
       (r) => r.tenant_id === tenantId && isTenantStoragePath(r.storage_path, tenantId),
     );
     if (!rows.length) return { ok: true, deleted: 0 };
-    const paths = rows.map((r) => r.storage_path);
-    if (paths.length) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error: rmErr } = await supabaseAdmin.storage.from("media").remove(paths);
-      if (rmErr) console.warn("[media.bulkDelete] storage remove failed:", rmErr.message);
-    }
-    const { error: delErr } = await supabase
-      .from("media")
-      .delete()
-      .eq("tenant_id", tenantId)
-      .in(
-        "id",
-        rows.map((r) => r.id),
-      );
-    if (delErr) throw new Error(delErr.message);
+    // Wiersze kasuje klient użytkownika, więc o uprawnieniu decyduje polityka
+    // bazy; ze storage znikają WYŁĄCZNIE pliki wierszy faktycznie skasowanych.
+    const deleted = await deleteAuthorizedMediaRows(supabase, tenantId, rows);
+    if (!deleted.length) return { ok: true, deleted: 0 };
+    await removeMediaObjects("bulkDelete", deleted);
     await recordAudit(supabase, {
       tenantId,
       action: "media.bulk_delete",
       entityType: "media",
-      entityId: rows[0].id,
-      metadata: { count: rows.length },
+      entityId: deleted[0].id,
+      metadata: { count: deleted.length },
     });
-    return { ok: true, deleted: rows.length };
+    return { ok: true, deleted: deleted.length };
   });
 
 // ---------- Duplicate (copy-paste) ----------
@@ -622,13 +646,18 @@ export const duplicateMedia = createServerFn({ method: "POST" })
 
     const { data: rows, error } = await supabase
       .from("media")
-      .select("id, storage_path, filename, mime_type, size_bytes, alt_text")
-      .in("id", data.mediaIds);
+      .select("id, tenant_id, storage_path, filename, mime_type, size_bytes, alt_text")
+      .in("id", data.mediaIds)
+      .eq("tenant_id", tenantId);
     if (error) throw new Error(error.message);
     const out: Array<{ id: string }> = [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     for (const r of rows ?? []) {
+      // Kopię wykonuje klient serwisowy, a `storage_path` wiersza da się
+      // przepisać: źródło musi leżeć w katalogu najemcy wołającego, inaczej
+      // cudzy plik trafiłby do publicznej biblioteki.
+      if (r.tenant_id !== tenantId || !isTenantStoragePath(r.storage_path, tenantId)) continue;
       const ext = (r.storage_path.split(".").pop() ?? "bin")
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
@@ -794,23 +823,19 @@ export const deleteMediaFolder = createServerFn({ method: "POST" })
         .select("id, storage_path")
         .eq("tenant_id", tenantId)
         .like("folder_path", likePrefix(path));
-      // Klient serwisowy omija politykę storage, a `storage_path` wiersza mógł
-      // zostać przepisany: usuwamy WYŁĄCZNIE obiekty z katalogu najemcy.
-      const paths = (rows ?? [])
-        .map((r) => r.storage_path)
-        .filter((p): p is string => isTenantStoragePath(p, tenantId));
-      if (paths.length) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        await supabaseAdmin.storage.from("media").remove(paths);
+      const found = rows ?? [];
+      // Wiersze kasuje klient użytkownika (polityka: admin, redaktor albo
+      // wgrywający). Klient serwisowy omija politykę storage, a `storage_path`
+      // mógł zostać przepisany: ze storage znikają WYŁĄCZNIE obiekty wierszy
+      // faktycznie skasowanych i tylko z katalogu najemcy.
+      const deleted = await deleteAuthorizedMediaRows(supabase, tenantId, found);
+      await removeMediaObjects(
+        "folderDelete",
+        deleted.filter((r) => isTenantStoragePath(r.storage_path, tenantId)),
+      );
+      if (deleted.length < found.length) {
+        throw new Error("Folder contains files you are not allowed to delete");
       }
-      if (rows?.length)
-        await supabase
-          .from("media")
-          .delete()
-          .in(
-            "id",
-            rows.map((r) => r.id),
-          );
     }
     const { error } = await supabase
       .from("media_folders")

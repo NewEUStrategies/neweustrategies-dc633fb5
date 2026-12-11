@@ -116,6 +116,19 @@ function ctx() {
   return { supabase: { from: user.from }, userId: USER };
 }
 
+/**
+ * Odpowiedź bazy na kasowanie `media`: wiersze, które polityka pozwoliła
+ * usunąć. Domyślnie wszystkie wskazane w `in("id", ...)`; `allowed` zawęża je
+ * do plików, do których wołający ma prawo (np. własnych plików autora).
+ */
+function deletedRows(
+  chain: { argsOf(method: string): ReadonlyArray<unknown> | undefined },
+  allowed?: ReadonlyArray<string>,
+): SupabaseResult {
+  const ids = (chain.argsOf("in")?.[1] as string[] | undefined) ?? [];
+  return ok(ids.filter((id) => !allowed || allowed.includes(id)).map((id) => ({ id })));
+}
+
 /** Domyślny profil: użytkownik należy do TENANT. */
 function withProfile(tenantId: string | null = TENANT) {
   user.setResponse("profiles", ok(tenantId === null ? {} : { tenant_id: tenantId }));
@@ -314,10 +327,10 @@ describe("registerMediaUpload - limit tempa i zapis", () => {
 describe("deleteMedia", () => {
   const row = { id: MEDIA_A, tenant_id: TENANT, storage_path: `${TENANT}/${USER}/a.png` };
 
-  it("kasuje obiekt ze storage, potem wiersz, potem zapisuje audyt", async () => {
+  it("kasuje wiersz, potem obiekt ze storage, potem zapisuje audyt", async () => {
     let selected = false;
     user.setResponse("media", (chain) => {
-      if (chain.has("delete")) return ok(null);
+      if (chain.has("delete")) return deletedRows(chain);
       selected = true;
       return ok(row);
     });
@@ -355,7 +368,7 @@ describe("deleteMedia", () => {
     // Świadoma decyzja: osierocony obiekt w buckecie jest mniejszym złem niż
     // wiersz wskazujący na plik, którego nie ma. Pin, żeby zmiana była decyzją.
     h.storage.removeError = { message: "obiekt nie istnieje" };
-    user.setResponse("media", (chain) => (chain.has("delete") ? ok(null) : ok(row)));
+    user.setResponse("media", (chain) => (chain.has("delete") ? deletedRows(chain) : ok(row)));
 
     expect(await callServerFn(deleteMedia, { mediaId: MEDIA_A }, ctx())).toEqual({ ok: true });
     expect(h.audits).toHaveLength(1);
@@ -369,6 +382,18 @@ describe("deleteMedia", () => {
       "wiersz zablokowany",
     );
     expect(h.audits).toHaveLength(0);
+    expect(h.storage.removed).toEqual([]);
+  });
+
+  it("autor NIE kasuje cudzego pliku: baza odmawia, storage zostaje nietknięty", async () => {
+    // Autor widzi całą bibliotekę serwisu, ale kasować może tylko własne
+    // wgrania. Plik znika ze storage dopiero po skasowaniu wiersza przez bazę.
+    user.setResponse("media", (chain) => (chain.has("delete") ? deletedRows(chain, []) : ok(row)));
+    await expect(callServerFn(deleteMedia, { mediaId: MEDIA_A }, ctx())).rejects.toThrow(
+      "Media not found or access denied",
+    );
+    expect(h.storage.removed).toEqual([]);
+    expect(h.audits).toHaveLength(0);
   });
 
   it("ODRZUCA identyfikator, który nie jest UUID-em", async () => {
@@ -379,7 +404,7 @@ describe("deleteMedia", () => {
     // Publiczny odczyt `media` pokazuje wiersze publicznego najemcy każdemu -
     // bez filtra po najemcy z profilu redaktor innego najemcy skasowałby cudzy
     // plik klientem serwisowym.
-    user.setResponse("media", (chain) => (chain.has("delete") ? ok(null) : ok(row)));
+    user.setResponse("media", (chain) => (chain.has("delete") ? deletedRows(chain) : ok(row)));
     await callServerFn(deleteMedia, { mediaId: MEDIA_A }, ctx());
     for (const chain of user.chainsFor("media")) {
       expect(chain.calls.filter((c) => c.method === "eq").map((c) => [...c.args])).toContainEqual([
@@ -417,7 +442,7 @@ describe("bulkDeleteMedia", () => {
   ];
 
   it("kasuje wszystkie obiekty JEDNYM wywołaniem storage", async () => {
-    user.setResponse("media", (chain) => (chain.has("delete") ? ok(null) : ok(rows)));
+    user.setResponse("media", (chain) => (chain.has("delete") ? deletedRows(chain) : ok(rows)));
     const out = await callServerFn(bulkDeleteMedia, { mediaIds: [MEDIA_A, MEDIA_B] }, ctx());
     expect(out).toEqual({ ok: true, deleted: 2 });
     expect(h.storage.removed).toEqual([[rows[0].storage_path, rows[1].storage_path]]);
@@ -436,7 +461,9 @@ describe("bulkDeleteMedia", () => {
   });
 
   it("kasuje DOKŁADNIE te wiersze, które zwrócił odczyt", async () => {
-    user.setResponse("media", (chain) => (chain.has("delete") ? ok(null) : ok([rows[0]])));
+    user.setResponse("media", (chain) =>
+      chain.has("delete") ? deletedRows(chain) : ok([rows[0]]),
+    );
     await callServerFn(bulkDeleteMedia, { mediaIds: [MEDIA_A, MEDIA_B] }, ctx());
     const del = user.chainsFor("media").find((c) => c.has("delete"));
     expect(del?.argsOf("in")).toEqual(["id", [MEDIA_A]]);
@@ -445,7 +472,7 @@ describe("bulkDeleteMedia", () => {
   it("wiersze CUDZEGO najemcy odpadają przed storage, a zapytania niosą filtr najemcy", async () => {
     user.setResponse("media", (chain) =>
       chain.has("delete")
-        ? ok(null)
+        ? deletedRows(chain)
         : ok([
             rows[0],
             { id: MEDIA_B, tenant_id: OTHER_TENANT, storage_path: `${OTHER_TENANT}/b.png` },
@@ -460,6 +487,24 @@ describe("bulkDeleteMedia", () => {
         TENANT,
       ]);
     }
+  });
+
+  it("autor kasuje TYLKO własne pliki: cudze zostają w storage", async () => {
+    user.setResponse("media", (chain) =>
+      chain.has("delete") ? deletedRows(chain, [MEDIA_A]) : ok(rows),
+    );
+    const out = await callServerFn(bulkDeleteMedia, { mediaIds: [MEDIA_A, MEDIA_B] }, ctx());
+    expect(out).toEqual({ ok: true, deleted: 1 });
+    expect(h.storage.removed).toEqual([[rows[0].storage_path]]);
+    expect(h.audits[0]).toMatchObject({ metadata: { count: 1 } });
+  });
+
+  it("gdy baza nie pozwoli skasować żadnego wiersza, storage zostaje nietknięty", async () => {
+    user.setResponse("media", (chain) => (chain.has("delete") ? deletedRows(chain, []) : ok(rows)));
+    const out = await callServerFn(bulkDeleteMedia, { mediaIds: [MEDIA_A, MEDIA_B] }, ctx());
+    expect(out).toEqual({ ok: true, deleted: 0 });
+    expect(h.storage.removed).toEqual([]);
+    expect(h.audits).toHaveLength(0);
   });
 
   it("ODRZUCA pustą listę i listę powyżej 500 pozycji", async () => {
@@ -552,6 +597,7 @@ describe("updateMediaMeta", () => {
 describe("duplicateMedia", () => {
   const source = {
     id: MEDIA_A,
+    tenant_id: TENANT,
     storage_path: `${TENANT}/${USER}/a.PNG`,
     filename: "raport roczny.png",
     mime_type: "image/png",
@@ -621,6 +667,33 @@ describe("duplicateMedia", () => {
     expect(
       await callServerFn(duplicateMedia, { mediaIds: [MEDIA_A], folderPath: "/" }, ctx()),
     ).toEqual({ ok: true, ids: [] });
+  });
+
+  it("NIE kopiuje pliku z katalogu INNEGO serwisu, nawet gdy wiersz na niego wskazuje", async () => {
+    // `storage_path` wiersza da się przepisać, a kopię robi klient serwisowy.
+    const foreign = { ...source, storage_path: `${OTHER_TENANT}/${USER}/tajne.png` };
+    user.setResponse("media", (chain) =>
+      chain.has("insert") ? ok({ id: MEDIA_B }) : ok([foreign]),
+    );
+    expect(
+      await callServerFn(duplicateMedia, { mediaIds: [MEDIA_A], folderPath: "/" }, ctx()),
+    ).toEqual({ ok: true, ids: [] });
+    expect(h.storage.copies).toEqual([]);
+    expect(user.chainsFor("media").some((c) => c.has("insert"))).toBe(false);
+  });
+
+  it("NIE kopiuje wiersza INNEGO serwisu i zawęża odczyt do serwisu wołającego", async () => {
+    const foreign = { ...source, tenant_id: OTHER_TENANT };
+    user.setResponse("media", (chain) =>
+      chain.has("insert") ? ok({ id: MEDIA_B }) : ok([foreign]),
+    );
+    await callServerFn(duplicateMedia, { mediaIds: [MEDIA_A], folderPath: "/" }, ctx());
+    expect(h.storage.copies).toEqual([]);
+    const read = user.chainsFor("media").find((c) => !c.has("insert"));
+    expect(read?.calls.filter((c) => c.method === "eq").map((c) => [...c.args])).toContainEqual([
+      "tenant_id",
+      TENANT,
+    ]);
   });
 
   it("ODRZUCA folder docelowy wyprowadzający poza drzewo", async () => {
@@ -740,12 +813,16 @@ describe("renameMediaFolder", () => {
 
 describe("deleteMediaFolder - operacja NIEODWRACALNA", () => {
   /** Atrapa `media`: zapytanie liczące oddaje `count`, zwykłe - wiersze. */
-  function mediaWith(count: number, rows: Array<{ id: string; storage_path: string }>) {
+  function mediaWith(
+    count: number,
+    rows: Array<{ id: string; storage_path: string }>,
+    allowed?: ReadonlyArray<string>,
+  ) {
     user.setResponse("media", (chain): SupabaseResult => {
       const selectArgs = chain.argsOf("select");
       const isCount = (selectArgs?.[1] as { head?: boolean } | undefined)?.head === true;
       if (isCount) return okCount(count);
-      if (chain.has("delete")) return ok(null);
+      if (chain.has("delete")) return deletedRows(chain, allowed);
       return ok(rows);
     });
   }
@@ -801,6 +878,25 @@ describe("deleteMediaFolder - operacja NIEODWRACALNA", () => {
     await callServerFn(deleteMediaFolder, { path: "/press/", recursive: true }, ctx());
 
     expect(h.storage.removed).toEqual([[`${TENANT}/${USER}/a.png`]]);
+  });
+
+  it("autor NIE kasuje folderu z cudzymi plikami: cudze obiekty i folder zostają", async () => {
+    mediaWith(
+      2,
+      [
+        { id: MEDIA_A, storage_path: `${TENANT}/${USER}/a.png` },
+        { id: MEDIA_B, storage_path: `${TENANT}/inny/b.png` },
+      ],
+      [MEDIA_A],
+    );
+    user.setResponse("media_folders", ok(null));
+
+    await expect(
+      callServerFn(deleteMediaFolder, { path: "/press/", recursive: true }, ctx()),
+    ).rejects.toThrow("Folder contains files you are not allowed to delete");
+    expect(h.storage.removed).toEqual([[`${TENANT}/${USER}/a.png`]]);
+    expect(user.chainsFor("media_folders")).toHaveLength(0);
+    expect(h.audits).toHaveLength(0);
   });
 
   it("ODMAWIA skasowania katalogu głównego", async () => {
