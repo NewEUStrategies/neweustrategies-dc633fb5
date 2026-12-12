@@ -37,6 +37,7 @@ export function unofficialCountryName(id: string, lang: "pl" | "en"): string {
 
 /** Nazwa zasobu -> ISO-2 (nazwy tak, jak stoją w zasobie; normalizuje wołający). */
 export const ASSET_ONLY_COUNTRY_NAMES: ReadonlyArray<readonly [string, string]> = [
+  ["Heard Island and McDonald Islands", "HM"],
   // Afryka
   ["Democratic Republic of the Congo", "CD"],
   ["Republic of the Congo", "CG"],

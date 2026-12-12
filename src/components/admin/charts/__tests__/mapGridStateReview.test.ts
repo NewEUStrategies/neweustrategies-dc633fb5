@@ -4,7 +4,7 @@
 //     bez skorowidza (przed wczytaniem zasobu i w regionie, który kraju nie
 //     ma) - „Czech Republic" na mapie Azji to CZ „poza regionem", a nie
 //     nieznany kod. Cypr Północny (XN) i Somaliland (XS) są znanymi kodami.
-//   * Uwagi: kraj spoza regionu bez wartości NIE jest „kreskowany jako brak
+//   * Uwagi: kraj spoza regionu bez wartości NIE jest „wyszarzony jako brak
 //     danych" - nie ma go na rysunku.
 //   * Wartość, której czytnik nie odczyta („PL; 12%"), nie jest luką: siatka
 //     trzyma ją jako `raw`, zapis innego wiersza oddaje ją bez zmian, a pola
@@ -84,7 +84,7 @@ describe("nazwa kraju z dowolnego zasobu daje kod - także bez skorowidza", () =
 });
 
 describe("uwaga kraju spoza regionu", () => {
-  it("bez wartości: ani rysunek, ani nota - nie „kreskowany jako brak danych”", () => {
+  it("bez wartości: ani rysunek, ani nota - nie „wyszarzony jako brak danych”", () => {
     expect(
       mapRowStatuses(
         [

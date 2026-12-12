@@ -1160,7 +1160,6 @@ describe("palette - RAMPY MAPY: arkusz zgadza się z modułem", () => {
       const n = MAP_NEUTRALS[theme];
       expect(hexToken(block, "--chart-map-div-mid")).toBe(n.divMid);
       expect(hexToken(block, "--chart-map-nodata")).toBe(n.nodata);
-      expect(hexToken(block, "--chart-map-nodata-hatch")).toBe(n.nodataHatch);
     },
   );
 
@@ -1172,9 +1171,6 @@ describe("palette - RAMPY MAPY: arkusz zgadza się z modułem", () => {
     }
     expect(hexToken(CHART_PRINT_BLOCK, "--chart-map-div-mid")).toBe(MAP_NEUTRALS.light.divMid);
     expect(hexToken(CHART_PRINT_BLOCK, "--chart-map-nodata")).toBe(MAP_NEUTRALS.light.nodata);
-    expect(hexToken(CHART_PRINT_BLOCK, "--chart-map-nodata-hatch")).toBe(
-      MAP_NEUTRALS.light.nodataHatch,
-    );
   });
 });
 
@@ -1241,7 +1237,7 @@ describe("palette - RAMPY MAPY: progi", () => {
           expect(inExcludedHue(hex), `rozbieżna ${hex}`).toBe(false);
         }
       }
-      for (const hex of [n.divMid, n.nodata, n.nodataHatch]) {
+      for (const hex of [n.divMid, n.nodata]) {
         expect(inExcludedHue(hex), hex).toBe(false);
       }
     },
@@ -1251,8 +1247,8 @@ describe("palette - RAMPY MAPY: progi", () => {
     "motyw %s: rampa `accent` leży WYŁĄCZNIE w rodzinie pomarańczu marki",
     (_n, theme) => {
       const { min, max } = MAP_RAMPS.accent[theme];
-      // Koniec maksymalny to sam akcent marki albo jego wariant tekstowy.
-      expect(["#fa9346", ACCENT_AUDIT.text]).toContain(max);
+      // Na jasnej mapie pomarańcz ma głębszy odcień, aby rozdzielić klasy.
+      expect(max).toBe(theme === "light" ? "#984910" : "#fa9346");
       for (const hex of rampSamples(min, max)) {
         const { h } = oklchOf(hex);
         expect(h, `${hex}`).toBeGreaterThanOrEqual(BRAND_ORANGE_HUE.from);
@@ -1264,9 +1260,7 @@ describe("palette - RAMPY MAPY: progi", () => {
   it.each(MAP_THEMES)(
     "motyw %s: kraj BEZ DANYCH odróżnia się od PIERWSZEJ klasy każdej rampy",
     (_n, theme) => {
-      // Kreskowanie jest nośnikiem strukturalnym; ten próg jest drugim, na
-      // wypadek kraju zbyt małego, żeby kreskowanie było widać. Pierwsza klasa
-      // rampy sekwencyjnej to koniec minimalny, rozbieżnej - pełny ujemny.
+      // Pierwsza klasa sekwencyjna to minimum, rozbieżna to pełny ujemny.
       const { nodata, divMid } = MAP_NEUTRALS[theme];
       const pierwsze: Array<[string, string]> = [
         ...MAP_SEQUENTIAL_SCHEMES.map((s) => [s, MAP_RAMPS[s][theme].min] as [string, string]),
@@ -1302,14 +1296,11 @@ describe("palette - RAMPY MAPY: progi", () => {
   );
 
   it.each(MAP_THEMES)(
-    "motyw %s: kreskowanie braku danych jest widoczne na wypełnieniu i na płycie",
+    "motyw %s: jednolita szarość kraju bez wartości odcina się od tła mapy",
     (_n, theme) => {
-      const { nodata, nodataHatch } = MAP_NEUTRALS[theme];
-      expect(contrastRatio(nodataHatch, nodata)).toBeGreaterThanOrEqual(2);
-      expect(contrastRatio(nodataHatch, CHART_PLATE[theme])).toBeGreaterThanOrEqual(2);
-      // Wypełnienie jest neutralne - kolor braku danych nie może sugerować wartości.
+      const { nodata } = MAP_NEUTRALS[theme];
+      expect(contrastRatio(nodata, CHART_PLATE[theme])).toBeGreaterThanOrEqual(1.2);
       expect(oklchOf(nodata).c).toBeLessThan(MAP_HUE_CHROMA_FLOOR);
-      expect(oklchOf(nodataHatch).c).toBeLessThan(MAP_HUE_CHROMA_FLOOR);
     },
   );
 

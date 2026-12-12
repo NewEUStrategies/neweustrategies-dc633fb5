@@ -236,3 +236,12 @@ describe("język pola - panel admina, nie płótno", () => {
     expect(screen.getByText("Nierozpoznane kraje: Narnia.")).toBeInTheDocument();
   });
 });
+
+it("wybór kraju w polu widgetu nie nadpisuje danych", () => {
+  const { setContentPatch, onChange } = zamontuj();
+  const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Państwo" });
+  expect([...select.options].some((option) => option.value === "TV")).toBe(true);
+  fireEvent.change(select, { target: { value: "NG" } });
+  expect(setContentPatch).toHaveBeenCalledWith({ focusCountries: "NG" });
+  expect(onChange).not.toHaveBeenCalled();
+});

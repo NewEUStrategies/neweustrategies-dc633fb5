@@ -89,11 +89,8 @@ export interface ChartExportKeyItem {
   label: string;
   /** Kolor próbki; wyrażenie CSS z tokenami jest rozwiązywane przed rysowaniem. */
   color: string;
-  /**
-   * Kreskowanie próbki (linie `color` co `spacingPx`, grubość `linePx`) na tle
-   * koloru próbki - pozycja „brak danych" kartogramu ma w pliku ten sam wzór
-   * co na mapie, a nie płaski kolor udający klasę.
-   */
+  /** Grubość próbki liniowej w pikselach. Domyślna próbka jest kwadratem. */
+  lineWidth?: number;
   hatch?: { color: string; spacingPx: number; linePx: number };
 }
 
@@ -212,6 +209,7 @@ function kluczRysunku(figure: HTMLElement, items: readonly ChartExportKeyItem[])
     return items.map((item) => {
       const color = rozwiaz(item.color);
       const wpis: WpisKlucza = { label: item.label, color, textColor: textColor || color };
+      if (item.lineWidth) wpis.lineWidth = item.lineWidth;
       if (item.hatch) {
         wpis.kreskowanie = {
           linia: rozwiaz(item.hatch.color),

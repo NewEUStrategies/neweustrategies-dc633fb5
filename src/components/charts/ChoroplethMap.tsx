@@ -19,10 +19,7 @@
 // WYGLĄD OPUBLIKOWANY: mapa `blue` bez klas maluje dokładnie tymi napisami,
 // co przed modelem.
 //
-// KRAJE BEZ DANYCH są KRESKOWANE (wzór SVG w pikselach CSS przez
-// `patternTransform`, patrz `MAP_HATCH`), a nie tylko jaśniejsze: sam kolor
-// blisko płyty zlewałby się z pierwszą klasą w druku w skali szarości
-// i u osoby z zaburzeniem widzenia barw. Ich tooltip mówi „brak danych".
+// Szarość jest zarezerwowana dla braku danych. Wpisane zero należy do skali.
 //
 // WSKAZANIE I FOKUS rysują NAKŁADKĘ na końcu rysunku: kopia kształtu
 // z dwoma obrysami (halo w kolorze karty pod tuszem pierwszego planu),
@@ -43,22 +40,23 @@
 // wysokość bierze się z aspektu startowego regionu (patrz `geoAspect.ts`).
 import {
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
   type FocusEvent,
+  type DOMAttributes,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import type { DataMapConfig, GeoAsset, MapRegion } from "@/lib/charts/types";
+import type { DataMapConfig, GeoAsset, MapRegion, MapDivision } from "@/lib/charts/types";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
+import { detailQueryOptions, countryLabel, MAP_DETAIL_CODES } from "@/lib/charts/mapFocus";
 import { mapAspect } from "@/lib/charts/geoAspect";
 import { mapScale } from "@/lib/charts/kinds/mapScale";
 import type { ChartThemeName } from "@/lib/charts/palette";
-import { formatChartValue, type ChartLang } from "@/lib/charts/format";
+import type { ChartLang } from "@/lib/charts/format";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import {
@@ -75,17 +73,14 @@ import { sourceLine } from "./chartFacts";
 import { MapLegend } from "./MapLegend";
 import {
   classRangeLabel,
-  hatchTransform,
-  MAP_HATCH,
   MAP_INTERACTION_KEYS,
   MAP_METHOD_KEYS,
-  MAP_NODATA_KEY,
   MAP_NODATA_SWATCH,
   MAP_SCHEME_KEYS,
   mapPaintOf,
-  nodataHex,
+  formatMapValue,
+  noDataPaint,
   rankById,
-  viewBoxWidth,
   type MapPaint,
   type MapT,
 } from "./mapPaint";
@@ -106,6 +101,8 @@ function themeOf(): ChartThemeName {
 
 interface DataMapProps {
   config: DataMapConfig;
+  /** Na pulpicie nazwa miary jest już w tytule. Zero oznacza brak ruchu. */
+  dashboard?: boolean;
   lang: ChartLang;
   className?: string;
   /** Numery przypisów źródeł nadane przez artykuł (`precomputeFootnotes`). */
@@ -127,6 +124,7 @@ export function ChoroplethMap({
   className,
   footnoteNumbers,
   variant = "panel",
+  dashboard = false,
 }: DataMapProps) {
   // Dwa haki, bo dwie nakładki: linia źródła tooltipa jest WSPÓLNA
   // z wykresami (`charts.tip.*`, `sourceLine`), reszta napisów mapy żyje
@@ -142,13 +140,16 @@ export function ChoroplethMap({
     onMount: true,
   });
   const hasValues = config.values.length > 0;
+  const drawMap = dashboard || hasValues || !!config.focusCountries?.length;
 
-  const geo = useQuery({
-    ...geoAssetQueryOptions(config.region),
+  const focus = config.focusCountries ?? [];
+  const detailed = focus.length > 0;
+  const showDivisions = config.showDivisions !== false;
+  const geo = useQuery<GeoAsset>({
+    ...(detailed ? detailQueryOptions(focus) : geoAssetQueryOptions(config.region)),
     // Klient-only: SSR renderuje ramę + tabelę, SVG dogrywa się po hydracji
-    // (duży zasób nie podróżuje w dehydratowanym cache'u). Mapa bez wartości
-    // nie ma czego rysować, więc geometrii nie dociąga.
-    enabled: typeof window !== "undefined" && hasValues,
+    // (duży zasób nie podróżuje w dehydratowanym cache'u).
+    enabled: typeof window !== "undefined" && drawMap,
   });
 
   const valueById = useMemo(() => {
@@ -161,13 +162,14 @@ export function ChoroplethMap({
   // geometrii (SSR, migotka, awaria zasobu) nie wiemy, czego w zasobie nie
   // ma - wtedy domena idzie ze wszystkich wartości.
   const { drawn, dropped } = useMemo(() => {
-    if (!geo.data) return { drawn: config.values, dropped: [] as string[] };
-    const ids = new Set(geo.data.countries.map((c) => c.id));
+    if (!geo.data && !config.focusCountries?.length)
+      return { drawn: config.values, dropped: [] as string[] };
+    const ids = new Set(geo.data?.countries.map((c) => c.id) ?? config.focusCountries);
     return {
       drawn: config.values.filter((v) => ids.has(v.id)),
       dropped: config.values.filter((v) => !ids.has(v.id)).map((v) => v.id),
     };
-  }, [geo.data, config.values]);
+  }, [geo.data, config.values, config.focusCountries]);
 
   const scale = useMemo(
     () =>
@@ -182,7 +184,7 @@ export function ChoroplethMap({
   );
   const ranks = useMemo(() => rankById(drawn), [drawn]);
 
-  // Mapa nazw zamiast .find() per wiersz tabeli/tooltip (176 krajów).
+  // Indeks nazw dla tabeli i podpowiedzi.
   const namesById = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of geo.data?.countries ?? []) {
@@ -190,16 +192,40 @@ export function ChoroplethMap({
     }
     return m;
   }, [geo.data, lang]);
-  const nameOf = (id: string): string => namesById.get(id) ?? id;
+  const nameOf = (id: string): string =>
+    namesById.get(id) ?? (detailed && MAP_DETAIL_CODES.includes(id) ? countryLabel(id, lang) : id);
 
   const unit = config.unit;
-  const fmt = (value: number): string => formatChartValue(value, lang, unit);
+  const fmt = (value: number): string => formatMapValue(value, lang, unit);
   const paintOf = (value: number, theme: ChartThemeName): MapPaint =>
     mapPaintOf(scale, config.scheme, value, theme);
   // Legenda i klucz eksportu dostają NAPIS STYLU - ten sam w obu motywach.
   const colorOf = (value: number): string => paintOf(value, "light").style;
   const showNoData = !geo.data || geo.data.countries.some((c) => !valueById.has(c.id));
   const source = sourceLine(chartsT, config);
+  const [whole, setWhole] = useState<Record<string, boolean>>({});
+  const panels = detailed
+    ? (geo.data?.countries ?? []).map((country) =>
+        country.main && !whole[country.id] ? { ...country, ...country.main } : country,
+      )
+    : [];
+  const adjustable = panels.filter((c) => c.main);
+  const closeups = adjustable.filter((c) => !whole[c.id]).map((c) => c.id);
+  const canvasKey = [focus.join(","), closeups.join(","), showDivisions].join("|");
+  const hasDivisions = showDivisions && panels.some((c) => c.divisions?.length);
+  const hasContext = panels.some((c) => c.context);
+  const missing = showDivisions
+    ? panels.filter((c) => !c.divisions?.length).map((c) => nameOf(c.id))
+    : [];
+  const boundaries = [
+    { label: t("detail.border"), kind: "border", color: "var(--foreground)" },
+    ...(hasDivisions
+      ? [{ label: t("detail.divisions"), kind: "division", color: "var(--chart-ink2)" }]
+      : []),
+    ...(hasContext
+      ? [{ label: t("detail.neighbours"), kind: "context", color: "var(--chart-ink3)" }]
+      : []),
+  ];
 
   const tipOf = (id: string): MapTip => {
     const value = valueById.get(id);
@@ -214,7 +240,7 @@ export function ChoroplethMap({
     }
     const facts: TooltipFact[] = [];
     const rank = ranks.get(id);
-    if (rank !== undefined) {
+    if (rank !== undefined && (!detailed || drawn.length > 1)) {
       facts.push({
         label: t("tip.rank"),
         value: t("tip.rankValue", { rank, total: drawn.length }),
@@ -254,10 +280,7 @@ export function ChoroplethMap({
         })
       : t("read.scaleContinuous", { method: t("methods.continuous") });
 
-  // Klucz PNG - te same pozycje, które czytelnik widzi w legendzie; mapa
-  // z wyłączoną legendą eksportuje się bez klucza, tak jak wygląda. Pozycja
-  // „brak danych" ma w pliku to samo kreskowanie co legenda (`MAP_NODATA_KEY`)
-  // i napis, który mówi o nim słowami.
+  // Klucz PNG i SVG korzysta z tych samych kolorów i etykiet co legenda.
   const exportKey = (): ChartExportKeyItem[] => {
     if (!config.showLegend) return [];
     const items: ChartExportKeyItem[] =
@@ -268,14 +291,22 @@ export function ChoroplethMap({
           }))
         : scale.classes.map((s) => ({ label: fmt(s.from), color: colorOf(s.from) }));
     const unique = items.filter((item, i) => items.findIndex((x) => x.label === item.label) === i);
-    if (showNoData) unique.push({ label: t("noDataHatched"), ...MAP_NODATA_KEY });
+    if (showNoData) unique.push({ label: t("noData"), color: MAP_NODATA_SWATCH });
+    if (detailed) {
+      for (const boundary of boundaries)
+        unique.push({
+          label: boundary.label,
+          color: boundary.color,
+          lineWidth: boundary.kind === "border" ? 2 : 1,
+        });
+    }
     return unique;
   };
 
   const meta: ChartPanelMeta = {
     family: "map",
     help: {
-      elements: t("read.elements"),
+      elements: hasDivisions ? t("detail.help") : t("read.elements"),
       colours: `${coloursText} ${scaleText}`,
       interactions: t(MAP_INTERACTION_KEYS[scale.kind]),
     },
@@ -293,7 +324,7 @@ export function ChoroplethMap({
   const caption: ChartCaption = {
     source: config.source,
     sourceDate: config.sourceDate,
-    unit,
+    unit: dashboard ? "" : unit,
     sampleSize: config.sampleSize,
     // Kartogram nie ma osi wartości, więc nie ma czego uciąć, i nie liczy
     // udziałów, więc nie ma sumy kontrolnej do zgłoszenia.
@@ -353,7 +384,7 @@ export function ChoroplethMap({
   // zmieniała wysokość widgetu i gubiła tytuł, który autor już wpisał.
   // Bez przycisków PNG/SVG: nie ma rysunku, więc eksport kończyłby się
   // zawsze komunikatem o błędzie.
-  if (!hasValues) {
+  if (!drawMap) {
     return (
       <ChartFrame {...frameProps} table={table} exportable={false}>
         <MapEmpty region={config.region} text={t("empty")} />
@@ -362,13 +393,22 @@ export function ChoroplethMap({
   }
 
   const notes: ChartNote[] =
-    dropped.length > 0
-      ? [{ key: "outside", text: t("notes.outside", { ids: dropped.join(", ") }), defect: false }]
-      : [];
+    detailed && dropped.length > 0
+      ? [{ key: "outside", text: t("detail.outside", { n: dropped.length }), defect: false }]
+      : dropped.length > 0
+        ? [{ key: "outside", text: t("notes.outside", { ids: dropped.join(", ") }), defect: false }]
+        : [];
 
   const canvas = {
+    lang,
+    detailed,
+    showDivisions,
+    nationalLabel: t("detail.national"),
     region: config.region,
-    geo: geo.data,
+    geo: detailed && geo.data ? { ...geo.data, countries: panels } : geo.data,
+    closeups,
+    focusCount: focus.length,
+    mainLabel: t("detail.main"),
     geoError: geo.isError,
     label: config.title,
     valueById,
@@ -379,15 +419,54 @@ export function ChoroplethMap({
     loadError: t("loadError"),
   };
 
+  const extent = adjustable.map(({ id }) => (
+    <div
+      key={id}
+      role="group"
+      className="neh-map-extent"
+      aria-label={t("detail.frame") + " · " + nameOf(id)}
+    >
+      <span>{nameOf(id)}</span>
+      {[false, true].map((full) => (
+        <button
+          key={String(full)}
+          type="button"
+          aria-pressed={!!whole[id] === full}
+          onClick={() => setWhole((prev) => ({ ...prev, [id]: full }))}
+        >
+          {t(full ? "detail.full" : "detail.main")}
+        </button>
+      ))}
+    </div>
+  ));
+
   const legend = config.showLegend ? (
-    <MapLegend
-      scale={scale}
-      colorOf={colorOf}
-      method={config.method}
-      lang={lang}
-      unit={unit}
-      showNoData={showNoData}
-    />
+    <>
+      <MapLegend
+        scale={scale}
+        colorOf={colorOf}
+        method={config.method}
+        lang={lang}
+        unit={unit}
+        showNoData={showNoData}
+      />
+      {panels.length > 0 && (
+        <div className="neh-map-detail-key">
+          <div className="neh-map-legend">
+            {boundaries.map(({ kind, label }) => (
+              <span className="neh-map-legend-item" key={kind}>
+                <span aria-hidden className="neh-map-line" data-kind={kind} />
+                {label}
+              </span>
+            ))}
+          </div>
+          {hasDivisions && <p>{t("detail.help")}</p>}
+          {missing.length > 0 && <p>{t("detail.missing", { names: missing.join(", ") })}</p>}
+          {panels.length > 1 && <p>{t("detail.separate")}</p>}
+          <p>{t("detail.source")}</p>
+        </div>
+      )}
+    </>
   ) : null;
 
   return (
@@ -396,7 +475,8 @@ export function ChoroplethMap({
       table={table}
       renderExpanded={(height) => (
         <>
-          <MapCanvas {...canvas} maxHeight={height} />
+          <MapCanvas key={canvasKey} {...canvas} maxHeight={height} />
+          {extent}
           {legend}
           {/* Nota o kodach spoza regionu jedzie też do powiększenia: legenda
               liczy domenę z krajów narysowanych, więc bez noty okno nie
@@ -406,7 +486,8 @@ export function ChoroplethMap({
       )}
     >
       <div ref={revealRef} className={revealClassName(revealState)}>
-        <MapCanvas {...canvas} />
+        <MapCanvas key={canvasKey} {...canvas} />
+        {extent}
         {legend}
         <ChartNotes notes={notes} />
       </div>
@@ -451,6 +532,7 @@ function keyboardFocus(el: Element): boolean {
 
 interface ActiveCountry {
   id: string;
+  division?: MapDivision;
   /**
    * Czy kraj miał dane w chwili wskazania. Po podmianie danych kraj, który
    * je stracił (albo zyskał), nie może dalej pokazywać starego dymka - to
@@ -465,6 +547,13 @@ interface ActiveCountry {
 }
 
 interface MapCanvasProps {
+  lang: "pl" | "en";
+  detailed: boolean;
+  showDivisions: boolean;
+  nationalLabel: string;
+  focusCount: number;
+  closeups: string[];
+  mainLabel: string;
   region: MapRegion;
   geo: GeoAsset | undefined;
   geoError: boolean;
@@ -481,11 +570,18 @@ interface MapCanvasProps {
 }
 
 /**
- * Płótno mapy: SVG z krajami, kreskowanie, nakładka obrysu i tooltip. Osobny
+ * Płótno mapy: SVG z krajami, nakładka obrysu i tooltip. Osobny
  * komponent, bo rysuje się DWA RAZY - w panelu i w oknie powiększenia - i każde
- * płótno ma własną szerokość, własny wzór kreskowania i własny stan wskazania.
+ * płótno ma własną szerokość i stan wskazania.
  */
 function MapCanvas({
+  lang,
+  detailed,
+  showDivisions,
+  nationalLabel,
+  closeups,
+  focusCount,
+  mainLabel,
   region,
   geo,
   geoError,
@@ -506,17 +602,16 @@ function MapCanvas({
   const [pointed, setPointed] = useState<ActiveCountry | null>(null);
   const [focused, setFocused] = useState<ActiveCountry | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  // Identyfikator wzoru z `useId`, oczyszczony z dwukropków i nawiasów
-  // Reacta - `url(#...)` w atrybucie nie znosi ich we wszystkich silnikach.
-  const hatchId = `neh-map-hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-
   // Aspekt Z ZASOBU (jego `viewBox`), a nie ze stałej przepisanej
   // z generatora - dlaczego, tłumaczy nagłówek `geoAspect.ts`. Do czasu
   // dojechania zasobu (czyli pod migotką) wchodzi wartość startowa regionu.
   // W oknie powiększenia mapa ZWĘŻA SIĘ do wysokości okna zamiast dostawać
   // pasy po bokach - pudełko wciąż dokładnie obejmuje rysunek, więc kotwica
   // tooltipa liczy się tą samą skalą co w panelu.
-  const aspect = mapAspect(region, geo);
+  const count = detailed ? focusCount : 1;
+  const stacked =
+    count === 2 && width < 560 && (maxHeight === undefined || maxHeight > width * 1.1);
+  const aspect = detailed ? (stacked ? 1.72 : 0.86 / count) : mapAspect(region, geo);
   const drawWidth =
     maxHeight === undefined ? width : Math.max(1, Math.min(width, Math.floor(maxHeight / aspect)));
   const mapHeight = Math.round(drawWidth * aspect);
@@ -553,36 +648,55 @@ function MapCanvas({
   }, [listening, pointedSource]);
 
   const anchorOf = (e: ReactPointerEvent<SVGPathElement>): { x: number; y: number } | null => {
-    const host = e.currentTarget.ownerSVGElement?.parentElement;
+    if (!e.currentTarget.ownerSVGElement?.parentElement) return null;
+    const host = svgRef.current?.parentElement;
     if (!host) return null;
     const rect = host.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const handlers = (id: string, hasData: boolean) => ({
-    onPointerMove: (e: ReactPointerEvent<SVGPathElement>) => {
+  const handlers = (id: string, hasData: boolean, division?: MapDivision) => {
+    const hover = (e: ReactPointerEvent<SVGPathElement>) => {
       // Ruch palca to przewijanie strony, nie wskazanie.
       if (e.pointerType === "touch") return;
       const at = anchorOf(e);
-      if (at) setPointed({ id, hasData, ...at, source: "pointer", tip: true });
-    },
-    onPointerLeave: (e: ReactPointerEvent<SVGPathElement>) => {
-      // Na dotyku „opuszczenie" przychodzi zaraz po stuknięciu - tooltip
-      // stuknięcia musi je przeżyć.
-      // Zjechanie zdejmuje WYŁĄCZNIE wskazanie - fokus klawiatury (inny stan)
-      // wraca wtedy z obrysem i dymkiem.
-      if (e.pointerType === "touch") return;
-      setPointed((a) => (a !== null && a.id === id && a.source !== "touch" ? null : a));
-    },
-    onPointerUp: (e: ReactPointerEvent<SVGPathElement>) => {
-      if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
-      const at = anchorOf(e);
-      if (at) setPointed({ id, hasData, ...at, source: "touch", tip: true });
-    },
-  });
+      if (at) setPointed({ id, hasData, division, ...at, source: "pointer", tip: true });
+    };
+    return {
+      onPointerEnter: hover,
+      onPointerMove: hover,
+      onPointerLeave: (e: ReactPointerEvent<SVGPathElement>) => {
+        // Na dotyku „opuszczenie" przychodzi zaraz po stuknięciu - tooltip
+        // stuknięcia musi je przeżyć.
+        // Zjechanie zdejmuje WYŁĄCZNIE wskazanie - fokus klawiatury (inny stan)
+        // wraca wtedy z obrysem i dymkiem.
+        if (e.pointerType === "touch") return;
+        setPointed((a) => (a !== null && a.id === id && a.source !== "touch" ? null : a));
+      },
+      onPointerUp: (e: ReactPointerEvent<SVGPathElement>) => {
+        if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+        const at = anchorOf(e);
+        if (at) setPointed({ id, hasData, division, ...at, source: "touch", tip: true });
+      },
+    };
+  };
 
-  const onFocus = (e: FocusEvent<SVGPathElement>, id: string) => {
+  const onFocus = (e: FocusEvent<SVGPathElement>, id: string, division?: MapDivision) => {
     if (!keyboardFocus(e.currentTarget)) return;
+    if (detailed && svgRef.current) {
+      const host = svgRef.current.getBoundingClientRect();
+      const bounds = e.currentTarget.getBoundingClientRect();
+      setFocused({
+        id,
+        division,
+        hasData: valueById.has(id),
+        source: "focus",
+        tip: true,
+        x: bounds.left - host.left + bounds.width / 2,
+        y: bounds.top - host.top + bounds.height / 2,
+      });
+      return;
+    }
     const box = e.currentTarget.getBBox();
     const vb = e.currentTarget.ownerSVGElement?.viewBox.baseVal;
     if (!vb || vb.width === 0) return;
@@ -612,6 +726,9 @@ function MapCanvas({
   );
   const outlined = outlinedIds.flatMap((id) => geo?.countries.find((c) => c.id === id) ?? []);
   const outlinedSet = new Set(outlinedIds);
+  const divisionName = (division: MapDivision) => division[lang] || division.en;
+  const panelWidth = stacked ? drawWidth : drawWidth / count;
+  const panelHeight = stacked ? mapHeight / count : mapHeight;
 
   let drawing: ReactNode;
   if (geoError) {
@@ -622,92 +739,109 @@ function MapCanvas({
     );
   } else if (geo) {
     const theme = themeOf();
-    const nodata = nodataHex(theme);
-    const S = MAP_HATCH.spacingPx;
+    const nodata = noDataPaint(theme);
     drawing = (
       <svg
         ref={svgRef}
         width={drawWidth}
         height={mapHeight}
-        viewBox={geo.viewBox}
+        viewBox={detailed ? "0 0 " + drawWidth + " " + mapHeight : geo.viewBox}
         preserveAspectRatio="xMidYMid meet"
         // group (nie img): kraje z danymi są fokusowalne.
         role="group"
         aria-label={label || undefined}
         className="block"
       >
-        <defs>
-          <pattern
-            id={hatchId}
-            patternUnits="userSpaceOnUse"
-            width={S}
-            height={S}
-            patternTransform={hatchTransform(viewBoxWidth(geo.viewBox), drawWidth)}
-          >
-            <rect
-              width={S}
-              height={S}
-              fill={nodata.fill}
-              style={{ fill: "var(--chart-map-nodata)" }}
-            />
-            <rect
-              width={MAP_HATCH.linePx}
-              height={S}
-              fill={nodata.hatch}
-              style={{ fill: "var(--chart-map-nodata-hatch)" }}
-            />
-          </pattern>
-        </defs>
-        <g className="neh-map-countries">
-          {/* Najpierw kraje bez danych (tło), potem z danymi. */}
-          {geo.countries
-            .filter((c) => !valueById.has(c.id))
-            .map((c) => (
-              <path
-                key={c.id}
-                d={c.d}
-                className="neh-country"
-                data-nodata="true"
-                data-active={outlinedSet.has(c.id) || undefined}
-                // Wzór w atrybucie: `url(#...)` nie potrzebuje tokenu, a tokeny
-                // niesie wnętrze wzoru (tło i linie kreskowania).
-                fill={`url(#${hatchId})`}
-                fillRule="evenodd"
-                {...handlers(c.id, false)}
-              />
-            ))}
-          {geo.countries
-            .filter((c) => valueById.has(c.id))
-            .map((c) => {
-              const value = valueById.get(c.id) as number;
-              const paint = paintOf(value, theme);
+        {detailed ? (
+          <g className="neh-map-panels">
+            {geo.countries.map((c, i) => {
+              const value = valueById.get(c.id);
+              const paint = value === undefined ? nodata : paintOf(value, theme);
+              const name = nameOf(c.id);
+              const valueText =
+                value === undefined ? tipOf(c.id).rows[0].value : formatValue(value);
+              const label =
+                name + " · " + valueText + (closeups.includes(c.id) ? " · " + mainLabel : "");
               return (
+                <CountryPanel
+                  key={c.id}
+                  country={c}
+                  x={stacked ? 0 : i * panelWidth}
+                  y={stacked ? i * panelHeight : 0}
+                  width={panelWidth}
+                  height={panelHeight}
+                  label={label}
+                  paint={paint}
+                  showDivisions={showDivisions}
+                  noData={value === undefined}
+                  active={[shownFocused, shownPointed]}
+                  titleOf={(division) => {
+                    const title = division ? divisionName(division) + " · " + name : name;
+                    return title + " · " + (division ? nationalLabel + " " : "") + valueText;
+                  }}
+                  divisionName={divisionName}
+                  events={(division) => ({
+                    ...handlers(c.id, value !== undefined, division),
+                    onFocus: (event) => onFocus(event, c.id, division),
+                    onBlur: () => setFocused(null),
+                  })}
+                />
+              );
+            })}
+          </g>
+        ) : (
+          <g className="neh-map-countries">
+            {/* Najpierw kraje bez danych (tło), potem z danymi. */}
+            {geo.countries
+              .filter((c) => !valueById.has(c.id))
+              .map((c) => (
                 <path
                   key={c.id}
                   d={c.d}
                   className="neh-country"
+                  data-nodata="true"
                   data-active={outlinedSet.has(c.id) || undefined}
-                  fill={paint.fill}
-                  // style, nie atrybut - var() w atrybutach prezentacyjnych
-                  // SVG nie jest wspierany wszędzie.
-                  style={{ fill: paint.style }}
+                  fill={nodata.fill}
+                  style={{ fill: nodata.style }}
+                  vectorEffect="non-scaling-stroke"
                   fillRule="evenodd"
-                  tabIndex={0}
-                  role="img"
-                  // nameOf, nie c.pl/c.en wprost: zasób geometrii bywa
-                  // niepełny, a etykieta to JEDYNY kanał dostępu do tego
-                  // regionu na obrazku - bez fallbacku czytnik ogłaszał
-                  // "wartość bez podmiotu". Tabela i tooltip idą tą samą
-                  // drogą, więc nazwa jest wszędzie ta sama.
-                  aria-label={`${nameOf(c.id)}: ${formatValue(value)}`}
-                  {...handlers(c.id, true)}
-                  onFocus={(e) => onFocus(e, c.id)}
-                  onBlur={() => setFocused((a) => (a !== null && a.id === c.id ? null : a))}
+                  {...handlers(c.id, false)}
                 />
-              );
-            })}
-        </g>
-        {outlined.length > 0 && (
+              ))}
+            {geo.countries
+              .filter((c) => valueById.has(c.id))
+              .map((c) => {
+                const value = valueById.get(c.id) as number;
+                const paint = paintOf(value, theme);
+                return (
+                  <path
+                    key={c.id}
+                    d={c.d}
+                    className="neh-country"
+                    data-active={outlinedSet.has(c.id) || undefined}
+                    vectorEffect="non-scaling-stroke"
+                    fill={paint.fill}
+                    // style, nie atrybut - var() w atrybutach prezentacyjnych
+                    // SVG nie jest wspierany wszędzie.
+                    style={{ fill: paint.style }}
+                    fillRule="evenodd"
+                    tabIndex={0}
+                    role="img"
+                    // nameOf, nie c.pl/c.en wprost: zasób geometrii bywa
+                    // niepełny, a etykieta to JEDYNY kanał dostępu do tego
+                    // regionu na obrazku - bez fallbacku czytnik ogłaszał
+                    // "wartość bez podmiotu". Tabela i tooltip idą tą samą
+                    // drogą, więc nazwa jest wszędzie ta sama.
+                    aria-label={`${nameOf(c.id)}: ${formatValue(value)}`}
+                    {...handlers(c.id, true)}
+                    onFocus={(e) => onFocus(e, c.id)}
+                    onBlur={() => setFocused((a) => (a !== null && a.id === c.id ? null : a))}
+                  />
+                );
+              })}
+          </g>
+        )}
+        {!detailed && outlined.length > 0 && (
           // Najpierw WSZYSTKIE halo, potem wszystkie tusze: przy dwóch
           // sąsiadach (fokus i wskazanie) halo drugiego nie zamaluje tuszu
           // pierwszego na wspólnej granicy.
@@ -761,12 +895,116 @@ function MapCanvas({
           x={shown?.x ?? 0}
           y={shown?.y ?? 0}
           containerWidth={drawWidth}
-          title={shown !== null ? nameOf(shown.id) : ""}
+          avoidAnchor
+          title={
+            shown?.division ? divisionName(shown.division) : shown !== null ? nameOf(shown.id) : ""
+          }
+          note={shown?.division ? nameOf(shown.id) + " · " + nationalLabel : undefined}
           rows={tip?.rows ?? []}
           facts={tip?.facts ?? []}
           source={tip?.source ?? null}
         />
       </div>
     </div>
+  );
+}
+
+interface CountryPanelProps {
+  country: GeoAsset["countries"][number];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  paint: MapPaint;
+  noData: boolean;
+  showDivisions: boolean;
+  active: (ActiveCountry | null)[];
+  titleOf: (division?: MapDivision) => string;
+  divisionName: (division: MapDivision) => string;
+  events: (division?: MapDivision) => DOMAttributes<SVGPathElement>;
+}
+
+/** Kraj ma jedną wartość. Regiony wyznaczają obszary interakcji. */
+function CountryPanel({
+  country: c,
+  x,
+  y,
+  width,
+  height,
+  label,
+  paint,
+  showDivisions,
+  noData,
+  active,
+  titleOf,
+  divisionName,
+  events,
+}: CountryPanelProps) {
+  const targets = showDivisions && c.divisions?.length ? c.divisions : [undefined];
+  const fit = (width - 12) / (label.length * 0.58);
+  const heading = Math.min(16, Math.max(10, fit));
+  const tight = fit < 10 && width > 12;
+  return (
+    <g transform={"translate(" + x + "," + y + ")"}>
+      <text
+        className="neh-map-panel-title"
+        x={width / 2}
+        y={heading + 2}
+        textAnchor="middle"
+        fontSize={heading}
+        textLength={tight ? width - 12 : undefined}
+        lengthAdjust={tight ? "spacingAndGlyphs" : undefined}
+      >
+        {label}
+      </text>
+      <svg
+        x={4}
+        y={heading + 10}
+        width={Math.max(1, width - 8)}
+        height={Math.max(1, height - heading - 14)}
+        viewBox="0 0 1600 1280"
+      >
+        {c.context && (
+          <path className="neh-map-context" d={c.context} vectorEffect="non-scaling-stroke" />
+        )}
+        <path d={c.d} fill={paint.fill} style={{ fill: paint.style }} fillRule="evenodd" />
+        {targets.map((division, index) => {
+          return (
+            <path
+              key={index}
+              className="neh-country neh-map-area"
+              data-division={division && divisionName(division)}
+              data-nodata={noData || undefined}
+              d={division?.d ?? c.d}
+              fillRule="evenodd"
+              vectorEffect="non-scaling-stroke"
+              tabIndex={0}
+              role="img"
+              aria-label={titleOf(division)}
+              {...events(division)}
+            />
+          );
+        })}
+        <path className="neh-map-border" d={c.d} vectorEffect="non-scaling-stroke" />
+        {active.map(
+          (item, index) =>
+            item?.id === c.id && (
+              <g key={index} className="neh-map-outline" aria-hidden="true">
+                <path
+                  d={item.division?.d ?? c.d}
+                  className="neh-map-outline-halo"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  d={item.division?.d ?? c.d}
+                  className="neh-map-outline-ink"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            ),
+        )}
+      </svg>
+    </g>
   );
 }

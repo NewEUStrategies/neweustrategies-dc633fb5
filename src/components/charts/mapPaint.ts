@@ -84,83 +84,11 @@ export function mapPaintOf(
   };
 }
 
-/**
- * KRESKOWANIE „BRAK DANYCH" - geometria w pikselach CSS, nie w jednostkach
- * viewBoxu. Zasób geometrii ma szerokość 960, a widget bywa wąski jak 320 px:
- * wzór w jednostkach viewBoxu kurczyłby się razem z mapą do 1/3 i przy 320 px
- * zlewał w szarą plamę nie do odróżnienia od pierwszej klasy. `patternTransform`
- * mnoży wzór przez `viewBox / szerokość`, więc odstęp linii jest TEN SAM przy
- * każdej szerokości i w obu motywach.
- */
-export const MAP_HATCH = {
-  /** Odstęp linii kreskowania (px CSS) - próg bramki to 4 px przy 320 px. */
-  spacingPx: 5,
-  /** Grubość linii (px CSS). */
-  linePx: 1,
-  /**
-   * Kąt kreskowania w konwencji CSS `linear-gradient`: 45deg to linie „\"
-   * (z lewej góry w prawy dół). Ten sam kierunek ma wzór na mapie
-   * (`hatchTransform`) i odcinki klucza eksportu (`odcinkiKreskowania`).
-   */
-  angle: 45,
-  /**
-   * Odstęp w PRÓBCE legendy i tooltipa (px CSS). Próbka ma 10 px, więc
-   * odstęp mapy zostawiłby w niej jedną, dwie linie - za mało, żeby czytać
-   * się jak kreskowanie.
-   */
-  swatchSpacingPx: 3,
-} as const;
+/** Jeden kolor dla geometrii, legendy, tooltipa i klucza eksportu. */
+export const MAP_NODATA_SWATCH = "var(--chart-map-nodata)";
 
-/** Szerokość viewBoxu zasobu (`"0 0 960 825"` -> 960); 0 przy zapisie nieczytelnym. */
-export function viewBoxWidth(viewBox: string): number {
-  const parts = viewBox
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  const w = parts[2];
-  return Number.isFinite(w) && w > 0 ? w : 0;
-}
-
-/**
- * `patternTransform` kreskowania: obrót i skala `viewBox / szerokość` -
- * jednostka wzoru staje się pikselem CSS. Szerokość zerowa (przed pomiarem)
- * nie może dać nieskończonej skali, więc wtedy skala jest jednostkowa.
- *
- * KĄT Z MINUSEM, i to nie jest pomyłka. Linia wzoru jest pionowa, a `rotate()`
- * w SVG obraca zgodnie z ruchem wskazówek zegara (oś y w dół): `rotate(45)`
- * kładzie ją jako „/", czyli lustro próbki legendy i klucza eksportu.
- * `rotate(-45)` daje „\" - ten sam kierunek co `MAP_HATCH.angle` w CSS.
- */
-export function hatchTransform(vbWidth: number, drawWidth: number): string {
-  const k = vbWidth > 0 && drawWidth > 0 ? vbWidth / drawWidth : 1;
-  return `rotate(${-MAP_HATCH.angle}) scale(${Number(k.toFixed(4))})`;
-}
-
-/**
- * Próbka „brak danych" dla legendy HTML i tooltipa - ten sam wzór co na
- * mapie, z tokenów. W SVG kreskowanie jest wzorem (`<pattern>`), w HTML
- * gradientem powtarzalnym.
- */
-export const MAP_NODATA_SWATCH = `repeating-linear-gradient(${MAP_HATCH.angle}deg, var(--chart-map-nodata-hatch) 0 ${MAP_HATCH.linePx}px, var(--chart-map-nodata) ${MAP_HATCH.linePx}px ${MAP_HATCH.swatchSpacingPx}px)`;
-
-/**
- * Pozycja „brak danych" w KLUCZU eksportu (PNG i SVG): tło i kreskowanie
- * próbki legendy (`MAP_NODATA_SWATCH`), z tokenów. Rama rozwiązuje oba kolory
- * w motywie strony, a eksport rysuje te same linie „\" co wzór na mapie.
- * Płaski kolor czytał się w pliku jak jeszcze jedna klasa skali.
- */
-export const MAP_NODATA_KEY = {
-  color: "var(--chart-map-nodata)",
-  hatch: {
-    color: "var(--chart-map-nodata-hatch)",
-    spacingPx: MAP_HATCH.swatchSpacingPx,
-    linePx: MAP_HATCH.linePx,
-  },
-} as const;
-
-/** Hexy kreskowania dla atrybutów awaryjnych wzoru SVG. */
-export function nodataHex(theme: ChartThemeName): { fill: string; hatch: string } {
-  return { fill: MAP_NEUTRALS[theme].nodata, hatch: MAP_NEUTRALS[theme].nodataHatch };
+export function noDataPaint(theme: ChartThemeName): MapPaint {
+  return { fill: MAP_NEUTRALS[theme].nodata, style: MAP_NODATA_SWATCH };
 }
 
 /**
@@ -214,6 +142,18 @@ export const MAP_INTERACTION_KEYS: Record<MapScale["kind"], string> = {
   continuous: "read.interactionsContinuous",
 };
 
+/** Odmiana jednostek kokpitu w etykietach i eksporcie. Zachowaj autorskie jednostki. */
+export function formatMapValue(value: number, lang: ChartLang, unit: string): string {
+  if (lang === "pl" && (unit === " sesji" || unit === " kontaktów")) {
+    const form = new Intl.PluralRules("pl").select(value);
+    if (form === "one") unit = unit === " sesji" ? " sesja" : " kontakt";
+    if (form === "few") unit = unit === " sesji" ? " sesje" : " kontakty";
+  } else if (lang === "en" && value === 1 && (unit === " sessions" || unit === " contacts")) {
+    unit = unit.slice(0, -1);
+  }
+  return formatChartValue(value, lang, unit);
+}
+
 /**
  * Podpis przedziału klasy w formacie jednostki: „od 10 do 20 mld EUR".
  * Jednostka stoi raz, przy górnej granicy; przedział zerowej szerokości
@@ -226,7 +166,7 @@ export function classRangeLabel(
   lang: ChartLang,
   unit: string,
 ): string {
-  if (from === to) return formatChartValue(from, lang, unit);
+  if (from === to) return formatMapValue(from, lang, unit);
   return t(MAP_PAINT_KEYS.range, {
     from: formatChartValue(from, lang),
     to: formatChartValue(to, lang, unit),

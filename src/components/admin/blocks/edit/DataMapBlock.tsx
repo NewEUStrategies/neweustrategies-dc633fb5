@@ -33,6 +33,8 @@ import { MAP_REGIONS, mapRegionLabelKey, type MapRegion } from "@/lib/charts/typ
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
 import { ChoroplethMap } from "@/components/charts/ChoroplethMap";
 import { DataImportControl } from "@/components/admin/blocks/DataImportControl";
+import { detailCountries } from "@/lib/charts/mapFocus";
+import { MapFocusPicker } from "@/components/admin/charts/MapFocusPicker";
 import { MapDataGrid, type MapDataGridHandle } from "@/components/admin/charts/MapDataGrid";
 import { MapScalePicker, type MapScaleValue } from "@/components/admin/charts/MapScalePicker";
 import { useBlockTablePaste } from "@/components/admin/charts/blockTablePaste";
@@ -111,8 +113,12 @@ export function DataMapBlock({ block, onChange }: Props) {
 
   // Kraje z tego samego statycznego zasobu, który rysuje mapę - zero
   // dodatkowych danych w bundlu, nazwy i skorowidz zawsze zgodne z geometrią.
-  const geo = useQuery(geoAssetQueryOptions(region));
-  const countries = Array.isArray(geo.data?.countries) ? geo.data.countries : undefined;
+  const focus = previewConfig.focusCountries;
+  const geo = useQuery({ ...geoAssetQueryOptions(region), enabled: !focus?.length });
+  const countries = useMemo(
+    () => (focus?.length ? detailCountries(focus) : geo.data?.countries),
+    [focus, geo.data],
+  );
   const lookup = useMemo(() => mapCountryLookup(countries), [countries]);
 
   // TABELA WKLEJONA NA KANWIE przy zaznaczonym bloku trafia do podglądu
@@ -181,6 +187,13 @@ export function DataMapBlock({ block, onChange }: Props) {
           onChange={(e) => write({ unit: e.target.value })}
         />
       </div>
+      <MapFocusPicker
+        lang={docLang}
+        value={block.data.focusCountries}
+        showDivisions={previewConfig.showDivisions !== false}
+        onFocusChange={(focusCountries) => write({ focusCountries: focusCountries || undefined })}
+        onDivisionsChange={(showDivisions) => write({ showDivisions })}
+      />
       <input
         className={inputCls}
         value={readText(block.data.title)}

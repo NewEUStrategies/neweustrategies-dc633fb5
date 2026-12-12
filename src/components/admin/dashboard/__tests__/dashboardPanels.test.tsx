@@ -703,11 +703,29 @@ describe("GeoPanel", () => {
     const map = h.maps.at(-1);
     expect(map?.config.unit).toBe(" kontaktów");
     expect(map?.config.values).toEqual([{ id: "DE", value: 5 }]);
-    expect(screen.getByText("Niemcy")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("Niemcy")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Kontakty" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Kontakty CRM" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
+  });
+
+  it("pomija zera ruchu, przybliża dwa kraje i wraca do widoku świata", () => {
+    render(
+      <GeoPanel traffic={ready([...traffic, { code: "DE", sessions: 0 }])} leads={ready(leads)} />,
+    );
+    expect(h.maps.at(-1)?.config.values).toHaveLength(2);
+    fireEvent.change(screen.getByRole("combobox", { name: "Państwo" }), {
+      target: { value: "PL" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Porównaj z" }), {
+      target: { value: "DE" },
+    });
+    expect(h.maps.at(-1)?.config.focusCountries).toEqual(["PL", "DE"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Granice administracyjne" }));
+    expect(h.maps.at(-1)?.config.showDivisions).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Świat" }));
+    expect(h.maps.at(-1)?.config.focusCountries).toEqual([]);
   });
 
   it("przełącznik regionu przestawia mapę na Europę", () => {

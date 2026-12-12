@@ -1066,33 +1066,19 @@ body {
   --chart-grid: #e7e3df;
   --chart-axis: #d5cfc9;
 
-  /* Rampa sekwencyjna (mapy-choroplety): JEDEN odcień, zmiana jasności.
-     Wyprowadzona z granatu, żeby mapa i wykres mówiły tym samym głosem.
-     Jasny motyw idzie jasny -> ciemny (min/max 10,06:1, max na płycie
-     12,27:1). */
-  --chart-seq-min: #e0eaf2;
+  /* Mapy. Pierwsza klasa każdej skali ma kontrast >= 1,15:1 z szarością
+     kraju bez wartości. Paleta do eksportu i testów jest w palette.ts. */
+  --chart-seq-min: #a8cdea;
   --chart-seq-max: #00375f;
-
-  /* Rampy mapy do wyboru przez autora (kopia dla bramki: MAP_RAMPS
-     w palette.ts). `blue` = rampa sekwencyjna wyżej co do hexa, więc mapy
-     bez zapisanego schematu nie zmieniają koloru. Koniec maksymalny każdej
-     rampy >= 3:1 na płycie (blue / accent / slate: 12,27 / 5,19 / 8,75),
-     koniec minimalny przy jasności OKLCh 0,93. `accent` to wyłącznie rodzina
-     pomarańczu marki, a bursztynu i żółci nie ma w żadnej rampie. Turkusu
-     i fioletu nie ma: czytałyby się jak --chart-positive i --chart-warn. */
-  --chart-map-blue-min: #e0eaf2;
+  --chart-map-blue-min: #a8cdea;
   --chart-map-blue-max: #00375f;
-  --chart-map-accent-min: #ffe1cf;
-  --chart-map-accent-max: #ab5517;
-  --chart-map-slate-min: #e3e8f0;
+  --chart-map-accent-min: #f7c5a7;
+  --chart-map-accent-max: #984910;
+  --chart-map-slate-min: #bdccdc;
   --chart-map-slate-max: #3e4c5e;
   /* Środek rampy rozbieżnej (końce: --chart-negative / --chart-positive). */
-  --chart-map-div-mid: #ebe8e5;
-  /* Brak danych: jaśniej od pierwszej klasy KAŻDEJ rampy (>= 1,17:1), więc
-     nie zrówna się luminancją z żadną klasą; kształt niesie kreskowanie
-     (2,13:1 do wypełnienia, 2,22:1 do płyty). */
-  --chart-map-nodata: #fbfaf9;
-  --chart-map-nodata-hatch: #b3ada7;
+  --chart-map-div-mid: #cfd0d2;
+  --chart-map-nodata: #e2e6eb;
 
   /* ---- Delikatność: osiem parametrów, każdy z warunkiem zmiany ----
      JEDEN promień 6 px na wszystkim (karty, panele, tooltipy, słupki,
@@ -1635,25 +1621,17 @@ body {
   --chart-grid: #22201f;
   --chart-axis: #363331;
 
-  /* Rampa sekwencyjna - kotwica przestawiona: ciemny -> jasny. Najwyższa
-     wartość zostaje najwidoczniejsza (min/max 7,58:1, max na płycie 9,85:1). */
-  --chart-seq-min: #1e2935;
+  /* Mapy w ciemnym motywie. Wartości rosną od ciemnych do jasnych. */
+  --chart-seq-min: #1f486c;
   --chart-seq-max: #8fbef0;
-
-  /* Rampy mapy - kotwica przestawiona jak wyżej: ciemny -> jasny, koniec
-     maksymalny >= 3:1 na płycie #0f0f0f (blue / accent / slate: 9,85 /
-     8,51 / 9,30), koniec minimalny przy jasności OKLCh 0,28. */
-  --chart-map-blue-min: #1e2935;
+  --chart-map-blue-min: #1f486c;
   --chart-map-blue-max: #8fbef0;
-  --chart-map-accent-min: #3a2212;
+  --chart-map-accent-min: #5f371c;
   --chart-map-accent-max: #fa9346;
-  --chart-map-slate-min: #22272e;
+  --chart-map-slate-min: #38444f;
   --chart-map-slate-max: #a9b6c6;
-  --chart-map-div-mid: #2a2928;
-  /* Brak danych: CIEMNIEJ od pierwszej klasy każdej rampy (>= 1,21:1);
-     kreskowanie 2,11:1 do wypełnienia. */
-  --chart-map-nodata: #161514;
-  --chart-map-nodata-hatch: #4f4b47;
+  --chart-map-div-mid: #424346;
+  --chart-map-nodata: #272d34;
 
   /* GEOMETRIA I TYPOGRAFIA NIE ZALEŻĄ OD MOTYWU. Grubość linii, rozmiar
      punktu i wagi pisma dziedziczą z bloku jasnego - przełączenie motywu

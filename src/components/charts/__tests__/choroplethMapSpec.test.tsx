@@ -4,7 +4,7 @@
 // jej brakowało: metę panelu (źródła z numeracją artykułu, pochodzenie, demo,
 // podpis, trzy zdania „Jak czytać", data danych, n), własne teksty okna
 // pomocy, klucz eksportu PNG, powiększenie, cel eksportu `[data-chart-canvas]`,
-// kreskowanie „brak danych" w pikselach CSS, tooltip z próbką, faktami
+// szarość „brak danych", tooltip z próbką, faktami
 // (pozycja, przedział) i źródłem, obrys dwutonowy na nakładce, dotyk
 // (stuknięcie otwiera, stuknięcie obok i Escape zamyka) oraz panel przy
 // pustym zestawie. Każdy z tych punktów ma tu test - stary plik
@@ -12,7 +12,7 @@
 //
 // HARNESS. Zasób geometrii jest atrapą (jak w pliku obok), szerokość
 // kontenera jest STEROWANA z testu (happy-dom raportuje `clientWidth` 0, a test
-// kreskowania potrzebuje widgetu 320 px), eksport jest przechwycony (jak
+// konturów potrzebuje widgetu 320 px), eksport jest przechwycony (jak
 // w `chartFrameSeam.test.tsx`), a `ChartTooltip` jest obłożony rejestratorem
 // propsów: happy-dom odrzuca `color-mix()` w skrócie `background`, więc kolor
 // próbki trzeba czytać z propsa, nie z DOM.
@@ -79,7 +79,6 @@ vi.mock("@/lib/charts/exportImage", async (importOriginal) => ({
 
 const { ChoroplethMap } = await import("../ChoroplethMap");
 const { MAP_NODATA_SWATCH } = await import("../mapPaint");
-const { odcinkiKreskowania } = await import("@/lib/charts/exportImage");
 
 /** Kraje atrapy; kształt zależy od pozycji, więc ścieżkę znajdziemy po `d`. */
 const KRAJE = ["PL", "DE", "FR", "CZ", "SK"] as const;
@@ -141,7 +140,7 @@ const tip = (root: HTMLElement): Element | null => root.querySelector(".neh-tool
 const obrys = (root: HTMLElement): Element | null => root.querySelector("g.neh-map-outline");
 const ostatniTooltip = (): Record<string, unknown> => h.tooltips[h.tooltips.length - 1] ?? {};
 
-/** Cztery kraje z danymi, piąty (SK) bez - mapa ma tło do kreskowania. */
+/** Cztery kraje z danymi, piąty (SK) bez - mapa ma szare tło. */
 const KLASY: Record<string, Json> = {
   region: "europe",
   title: "PKB na mieszkańca",
@@ -231,7 +230,7 @@ describe("meta panelu - mapa mówi to samo co wykres", () => {
     fireEvent.click(screen.getByRole("button", { name: "Jak czytać ten wykres" }));
     const dialog = document.querySelector("dialog[open]") as HTMLElement;
     const text = dialog.textContent ?? "";
-    expect(text).toContain("Kraje kreskowane nie mają danych.");
+    expect(text).toContain("Szary kolor oznacza brak danych.");
     expect(text).toContain("Schemat: rozbieżny (spadek - wzrost).");
     expect(text).toContain("punkt środkowy (30 tys. EUR)");
     expect(text).toContain("Liczba klas: 4, podział: kwantyle (równe liczebności).");
@@ -265,7 +264,7 @@ describe("eksport i powiększenie", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zapisz wykres jako PNG" }));
     await waitFor(() => expect(exportMocks.svgDoPng).toHaveBeenCalledTimes(1));
     const klucz = exportMocks.svgDoPng.mock.calls[0]?.[1].klucz ?? [];
-    expect(klucz.map((w) => w.label)).toEqual([...legenda, "brak danych (kreskowanie)"]);
+    expect(klucz.map((w) => w.label)).toEqual([...legenda, "brak danych"]);
   });
 
   it("mapa z wyłączoną legendą eksportuje się bez klucza - tak, jak wygląda", async () => {
@@ -297,30 +296,26 @@ describe("eksport i powiększenie", () => {
   });
 });
 
-describe("kraje bez danych - kreskowanie w pikselach CSS", () => {
-  /** Odstęp linii kreskowania w px CSS, policzony z wyrenderowanego wzoru. */
-  function odstepPx(root: HTMLElement): number {
-    const svg = root.querySelector("svg.block") as SVGSVGElement;
-    const wzor = svg.querySelector("pattern") as SVGPatternElement;
-    const k = Number(/scale\(([\d.]+)\)/.exec(wzor.getAttribute("patternTransform") ?? "")?.[1]);
-    const vb = Number((svg.getAttribute("viewBox") ?? "").split(" ")[2]);
-    return Number(wzor.getAttribute("width")) * k * (Number(svg.getAttribute("width")) / vb);
-  }
-
-  it.each([320, 480, 720, 1100])("przy szerokości %d px odstęp linii >= 4 px CSS", async (w) => {
+describe("kraje bez danych - spójność z legendą", () => {
+  it.each([320, 480, 720, 1100])("przy %d px widać granice bez wzorków", async (w) => {
     h.width = w;
     const { container } = await mapa(KLASY);
-    expect(odstepPx(container)).toBeGreaterThanOrEqual(4);
-    // I nie rośnie z szerokością - to ten sam wzór na każdym ekranie.
-    expect(odstepPx(container)).toBeCloseTo(5, 3);
+    expect(container.querySelector("svg.block pattern")).toBeNull();
+    for (const id of KRAJE) {
+      expect(sciezka(container, id).getAttribute("vector-effect")).toBe("non-scaling-stroke");
+    }
+    const swatch = container.querySelector<HTMLElement>("[data-map-nodata] .neh-map-swatch");
+    expect(sciezka(container, "SK").style.fill).toBe(
+      swatch?.style.getPropertyValue("--neh-map-swatch"),
+    );
   });
 
-  it("kraj bez danych pokazuje tooltip „brak danych” z próbką kreskowaną", async () => {
+  it("kraj bez danych pokazuje tooltip z szarą próbką", async () => {
     const { container } = await mapa(KLASY);
     fireEvent.pointerMove(sciezka(container, "SK"), { clientX: 30, clientY: 30 });
     expect(tip(container)?.textContent).toBe("SK po polskuWartośćbrak danych");
     const rows = ostatniTooltip().rows as Array<{ color?: string }>;
-    expect(rows[0].color).toContain("var(--chart-map-nodata-hatch)");
+    expect(rows[0].color).toBe(MAP_NODATA_SWATCH);
   });
 
   it("legenda ma „brak danych”, gdy jest kraj bez wartości, i nie ma, gdy go nie ma", async () => {
@@ -494,47 +489,8 @@ describe("pusty zestaw, domena i motyw", () => {
     document.documentElement.classList.add("dark");
     const ciemna = await mapa(KLASY);
     fireEvent.pointerMove(sciezka(ciemna.container, "DE"), { clientX: 10, clientY: 10 });
-    // Identyfikatory `useId` (wzór kreskowania, powiązania ARIA ramy) są per
-    // drzewo - normalizujemy je przed porównaniem.
-    const norm = (html: string): string =>
-      html.replace(/neh-map-hatch-[\w-]+/g, "neh-map-hatch").replace(/_r_[0-9a-z]+_/g, "_r_");
+    // Powiązania ARIA ramy dostają osobne identyfikatory w każdym drzewie.
+    const norm = (html: string): string => html.replace(/_r_[0-9a-z]+_/g, "_r_");
     expect(norm(zdejmijHex(ciemna.container.innerHTML))).toBe(norm(htmlJasna));
-  });
-});
-
-// KIERUNEK KRESKOWANIA - jeden na mapie, w próbce legendy i tooltipa oraz
-// w kluczu eksportu. Każda z trzech dróg ma inną konwencję kąta: `rotate()`
-// w SVG obraca zgodnie z ruchem wskazówek zegara przy osi y w dół, kąt
-// `linear-gradient` w CSS wskazuje kierunek gradientu (pasy leżą w poprzek
-// niego), a klucz eksportu rysuje odcinki wprost. Ta sama liczba 45 dawała
-// więc „/" na mapie i „\" w kluczu, który ją objaśnia. Test liczy kierunek
-// na ekranie z tego, co każda droga naprawdę rysuje.
-describe("kreskowanie „brak danych” - jeden kierunek wszędzie", () => {
-  /** Kierunek odcinka na ekranie (oś y w dół): „\" albo „/". */
-  const kierunek = (dx: number, dy: number): string => (dx * dy > 0 ? "\\" : "/");
-
-  it("wzór mapy, próbka legendy i klucz eksportu biegną „\\”", async () => {
-    const { container } = await mapa(KLASY);
-    const wzor = container.querySelector("svg.block pattern") as SVGPatternElement;
-    const kat = Number(
-      /rotate\((-?[\d.]+)\)/.exec(wzor.getAttribute("patternTransform") ?? "")?.[1],
-    );
-    // Linia wzoru to prostokąt - dłuższy bok wyznacza jej kierunek przed obrotem.
-    const linia = wzor.querySelectorAll("rect")[1];
-    const pionowa = Number(linia.getAttribute("height")) > Number(linia.getAttribute("width"));
-    const [x, y] = pionowa ? [0, 1] : [1, 0];
-    const a = (kat * Math.PI) / 180;
-    const naMapie = kierunek(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a));
-
-    // Gradient CSS pod kątem θ biegnie w stronę (sin θ, -cos θ), pasy - w poprzek.
-    const theta =
-      (Number(/repeating-linear-gradient\((-?[\d.]+)deg/.exec(MAP_NODATA_SWATCH)?.[1]) * Math.PI) /
-      180;
-    const wProbce = kierunek(Math.cos(theta), Math.sin(theta));
-
-    const [x1, y1, x2, y2] = odcinkiKreskowania(0, 0, 10, 3)[0];
-    const wKluczu = kierunek(x2 - x1, y2 - y1);
-
-    expect({ naMapie, wProbce, wKluczu }).toEqual({ naMapie: "\\", wProbce: "\\", wKluczu: "\\" });
   });
 });

@@ -7,15 +7,15 @@
 // build time from i18n-iso-countries, so no locale data ships to the client.
 //
 // Generuje SIEDEM zasobów:
-//   world-110m.v2.json          świat, Natural Earth I, bez Antarktydy
+//   world-50m.v1.json           świat, Natural Earth I, bez Antarktydy
 //   europe-50m.v2.json          LAEA (52, 10),    okno -25..50,5 / 34..72
 //   africa-50m.v1.json          LAEA (0, 15),     okno -26..58 / -35,5..37,5
 //   asia-50m.v1.json            LAEA (35, 100),   okno 25..191 / -11,5..82
 //   north-america-50m.v1.json   LAEA (45, -105),  okno -190..-10 / 6,5..84
 //   south-america-50m.v1.json   LAEA (-20, -60),  okno -93..-33 / -56..13
-//   oceania-50m.v1.json         LAEA (-25, 172,5) okno 110..240 / -48..21
+//   oceania-50m.v2.json         LAEA (-25, 172,5) okno 110..240 / -48..21
 //
-// Wszystkie mapy regionalne idą z countries-50m.json, nie ze 110m. Powód nie
+// Wszystkie mapy idą z countries-50m.json, nie ze 110m. Powód nie
 // jest estetyczny: przy 110m z zasobu WYPADAJĄ CAŁE KRAJE, a nie szczegóły -
 // Oceania miałaby 7 krajów zamiast 24 (nie ma FM, MH, PW, KI, NR, TO, WS, GU,
 // MP, CK, NU, WF, NF, PN, PF), Ameryka Płn. 18 zamiast 38 (bez niemal całych
@@ -27,9 +27,9 @@
 // Usage:
 //   bun run scripts/generate-geo-maps.ts <dir-with-world-atlas-json>
 //
-// Input files (countries-110m.json, countries-50m.json) come from the
+// Input file countries-50m.json comes from the
 // world-atlas npm package (ISC, data derived from Natural Earth - public
-// domain). They are NOT a runtime or dev dependency; fetch them once with:
+// domain). It is NOT a runtime or dev dependency; fetch it once with:
 //   curl -sO https://registry.npmjs.org/world-atlas/-/world-atlas-2.0.2.tgz
 //   tar -xzf world-atlas-2.0.2.tgz
 //   bun run scripts/generate-geo-maps.ts package
@@ -492,16 +492,16 @@ function ringArea(ring: number[][]): number {
   return Math.abs(acc) / 2;
 }
 
-function ringToPath(ring: number[][]): string {
+function ringToPath(ring: number[][], precision = 1): string {
   let d = "";
   for (let i = 0; i < ring.length; i++) {
     const [x, y] = ring[i];
-    d += `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    d += `${i === 0 ? "M" : "L"}${x.toFixed(precision)} ${y.toFixed(precision)}`;
   }
   return d + "Z";
 }
 
-function polygonsToPath(polys: number[][][][], epsilon: number): string {
+function polygonsToPath(polys: number[][][][], epsilon: number, precision: number): string {
   let d = "";
   for (const rings of polys) {
     for (const ring of rings) {
@@ -533,7 +533,7 @@ function polygonsToPath(polys: number[][][][], epsilon: number): string {
         }
       }
     }
-    if (best && best.length >= 3) d = ringToPath(best);
+    if (best && best.length >= 3) d = ringToPath(best, precision);
   }
   return d;
 }
@@ -617,7 +617,9 @@ function buildAsset(
     if (!identity) continue;
     const polys = projected.get(f.numericId + "|" + f.name);
     if (!polys) continue;
-    const d = polygonsToPath(polys, epsilon);
+    const precise =
+      projMeta.type === "naturalEarth1" || identity.id === "TV" || identity.id === "TK";
+    const d = polygonsToPath(polys, epsilon, precise ? 3 : 1);
     if (!d) continue;
     const prev = byId.get(identity.id);
     if (prev) prev.d += d;
@@ -672,13 +674,17 @@ function emit(file: string, asset: GeoAsset): void {
 }
 
 // ----------------------------------------------------------------------------
-// Mapa świata (110m, Natural Earth I, bez Antarktydy)
+// Mapa świata (50m, Natural Earth I, bez Antarktydy)
 // ----------------------------------------------------------------------------
 
-const world110 = JSON.parse(
-  readFileSync(join(inputDir, "countries-110m.json"), "utf8"),
-) as Topology;
-const worldFeatures = decodeCountries(world110)
+const world50 = JSON.parse(readFileSync(join(inputDir, "countries-50m.json"), "utf8")) as Topology;
+const world50Features = decodeCountries(world50);
+// Źródło 50m pomija Tuvalu, Tokelau i Gibraltar. Te geometrie pochodzą
+// z tego samego pliku Natural Earth 10m co szczegóły w generate-map-details.py.
+const supplement = JSON.parse(
+  readFileSync(join(import.meta.dirname, "map-supplement-10m.json"), "utf8"),
+) as CountryFeature[];
+const worldFeatures = [...world50Features, ...supplement]
   .filter((f) => f.numericId !== "010")
   .map((f) => ({
     ...f,
@@ -691,7 +697,7 @@ const worldFeatures = decodeCountries(world110)
     ),
   }));
 emit(
-  "world-110m.v2.json",
+  "world-50m.v1.json",
   buildAsset(worldFeatures, naturalEarth1, { type: "naturalEarth1" }, 960, 0.4),
 );
 
@@ -964,15 +970,8 @@ const REGIONS: RegionSpec[] = [
     //   i Macquarie (-54,7).
     // latMax 21: Mariany Północne (20,5).
     //
-    // CZEGO NIE MA I DLACZEGO NIE POMOŻE DOPISANIE DO LISTY: Tuvalu (TV),
-    // Tokelau (TK) i Minor Outlying Islands (UM) NIE ISTNIEJĄ w źródle -
-    // Natural Earth nie wydziela ich jako osobnych geometrii ani w 50m, ani
-    // w 110m (sprawdzone po numerycznym ISO i po nazwie). Lista poniżej
-    // zawiera KOMPLET tego, co w źródle jest; dopisanie do niej TV zmieniłoby
-    // tylko tyle, że kod wyglądałby, jakby Tuvalu dało się narysować.
-    // Postawienie ich na mapie wymaga innego źródła geometrii, nie innej
-    // listy - i jest osobną decyzją.
-    file: "oceania-50m.v1.json",
+    // TV i TK pochodzą z uzupełnienia 10m.
+    file: "oceania-50m.v2.json",
     window: { lonMin: 110, lonMax: 240, latMin: -48, latMax: 21 },
     lat0: -25,
     lon0: 172.5,
@@ -996,7 +995,9 @@ const REGIONS: RegionSpec[] = [
       "PN",
       "PW",
       "SB",
+      "TK",
       "TO",
+      "TV",
       "VU",
       "WF",
       "WS",
@@ -1004,14 +1005,14 @@ const REGIONS: RegionSpec[] = [
   },
 ];
 
-const world50 = JSON.parse(readFileSync(join(inputDir, "countries-50m.json"), "utf8")) as Topology;
-const world50Features = decodeCountries(world50);
-
 for (const region of REGIONS) {
   const allowed = region.iso ? new Set(region.iso) : null;
   const lonCenter = (region.window.lonMin + region.window.lonMax) / 2;
   const features: CountryFeature[] = [];
-  for (const f of world50Features) {
+  const source = region.file.startsWith("oceania-")
+    ? [...world50Features, ...supplement]
+    : world50Features;
+  for (const f of source) {
     if (allowed) {
       const identity = identify(f);
       if (!identity || !allowed.has(identity.id)) continue;

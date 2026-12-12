@@ -10,7 +10,7 @@
 // planu (`map.css`). Dla każdego koloru, którym mapa może pomalować kraj -
 // każdej rampy, w obu motywach i w druku, przy każdym całkowitym udziale
 // 0..100 (klasy i skala ciągła mieszają kotwice zawsze w całych procentach),
-// plus tło i kreskowanie „brak danych" - co najmniej jeden z dwóch tonów ma
+// plus wypełnienie „brak danych" - co najmniej jeden z dwóch tonów ma
 // >= 3:1 (próg WCAG 1.4.11 dla obiektu graficznego). Tusz i halo między sobą
 // też muszą mieć >= 3:1, bo to ich para rysuje pierścień na jasnej klasie.
 //
@@ -52,7 +52,7 @@ function tokenHex(block: string, name: string): string {
 
 /** Każdy kolor, którym mapa może pomalować kraj w danym motywie rampy. */
 function koloryMapy(ramp: ChartThemeName): string[] {
-  const out: string[] = [MAP_NEUTRALS[ramp].nodata, MAP_NEUTRALS[ramp].nodataHatch];
+  const out: string[] = [MAP_NEUTRALS[ramp].nodata];
   for (const scheme of MAP_SCHEMES) {
     const k = MAP_RAMPS[scheme][ramp];
     for (let pct = 0; pct <= 100; pct += 1) {

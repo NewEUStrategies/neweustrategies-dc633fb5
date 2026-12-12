@@ -34,6 +34,8 @@
 // pokazuje nazwy krajów, uwagi wierszy i podgląd mapy.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MapFocusPicker } from "@/components/admin/charts/MapFocusPicker";
+import { parseMapFocus, detailCountries } from "@/lib/charts/mapFocus";
 import { Textarea } from "@/components/ui/textarea";
 import { DataImportControl } from "@/components/admin/blocks/DataImportControl";
 import { ImportProblemList } from "@/components/admin/charts/ImportProblemList";
@@ -84,8 +86,17 @@ export function MapDataField({
   // Napisy pola (podpowiedź importu, problemy wklejki) - językiem panelu,
   // jak problemy importu z pliku; język płótna dostaje tylko arkusz mapy.
   const t = useChartEditorT();
-  const geo = useQuery(geoAssetQueryOptions(region));
-  const countries = Array.isArray(geo.data?.countries) ? geo.data.countries : undefined;
+  const rawFocus = content?.focusCountries;
+  const focus = useMemo(() => parseMapFocus(rawFocus), [rawFocus]);
+  const geo = useQuery({ ...geoAssetQueryOptions(region), enabled: !focus.length });
+  const countries = useMemo(
+    () => (focus.length ? detailCountries(focus) : geo.data?.countries),
+    [focus, geo.data],
+  );
+  const change = (key: string, next: string) => {
+    if (setContentPatch) setContentPatch({ [key]: next });
+    else setContent?.(key, next);
+  };
   // Skorowidz regionu, a do jego wczytania - światowy (`mapCountryLookup`).
   const index = useMemo(() => mapCountryLookup(countries).index, [countries]);
   const [wklejka, setWklejka] = useState<{
@@ -96,6 +107,15 @@ export function MapDataField({
 
   return (
     <div className="space-y-2">
+      {(setContent || setContentPatch) && (
+        <MapFocusPicker
+          lang={lang}
+          value={rawFocus}
+          showDivisions={content?.showDivisions !== "off" && content?.showDivisions !== false}
+          onFocusChange={(next) => change("focusCountries", next)}
+          onDivisionsChange={(show) => change("showDivisions", show ? "on" : "off")}
+        />
+      )}
       <Textarea
         rows={rows ?? 6}
         value={value}

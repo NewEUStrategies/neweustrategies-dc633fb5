@@ -18,7 +18,7 @@
 // ją przez `aria-describedby`, a zatwierdzenie wiersza z uwagą ogłasza ją
 // czytnikowi ekranu.
 //
-// PUSTA WARTOŚĆ TO BRAK DANYCH: kraj bez liczby mapa kreskuje. Wpis, który
+// PUSTA WARTOŚĆ TO BRAK DANYCH: kraj bez liczby mapa wyszarza. Wpis, który
 // liczbą nie jest, NIE zamienia się w lukę - `NumberCell` zostawia go
 // z `aria-invalid` i zdaniem, a treść trzyma poprzednią liczbę. Tak samo
 // napis, który JUŻ stoi w treści, a czytnik mapy go nie odczyta („12%"):
@@ -135,7 +135,7 @@ const STATUS_KEYS: Record<UwagaKind, string> = {
 
 /**
  * Waga uwagi: „warn" - wiersz NIE trafi na rysunek tak, jak autor go wpisał;
- * „info" - trafi, tylko inaczej niż kraj z liczbą (kreskowanie, nota pod mapą).
+ * „info" - trafi, tylko inaczej niż kraj z liczbą (wyszarzenie, nota pod mapą).
  */
 const STATUS_WEIGHT: Record<UwagaKind, "warn" | "info"> = {
   unknown: "warn",

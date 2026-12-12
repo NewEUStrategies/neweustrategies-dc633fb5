@@ -45,7 +45,7 @@ import { type GeoAsset, type MapRegion } from "./types";
  */
 export const REGION_ASPECT_FALLBACK: Record<MapRegion, number> = {
   europe: 825 / 960,
-  world: 427 / 960,
+  world: 433 / 960,
   africa: 876 / 960,
   asia: 925 / 960,
   "north-america": 814 / 960,

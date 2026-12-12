@@ -13,8 +13,7 @@
 //   * SCHEMAT ROZBIEŻNY (ciągły albo klasowy) dostaje dodatkowo punkt
 //     środkowy - kolor neutralny jest jedyną rzeczą, którą ten schemat mówi,
 //     więc jego wartość musi stać w kluczu słowami.
-// Do każdej z nich pozycja „brak danych" z próbką KRESKOWANĄ - tą samą,
-// którą mapa kreskuje kraje bez wartości.
+// Do każdej z nich pozycja „brak danych" z tym samym szarym tłem co na mapie.
 //
 // Kolory idą wyłącznie przez tokeny (`colorOf` mapy i `MapScale.classes`),
 // a geometria (próbka, odstępy, krój) jest taka sama w obu motywach - arkusz
@@ -23,8 +22,14 @@ import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { MapScale } from "@/lib/charts/kinds/mapScale";
 import type { MapMethod } from "@/lib/charts/types";
-import { formatChartValue, type ChartLang } from "@/lib/charts/format";
-import { classRangeLabel, MAP_METHOD_KEYS, MAP_NODATA_SWATCH, type MapT } from "./mapPaint";
+import type { ChartLang } from "@/lib/charts/format";
+import {
+  formatMapValue,
+  classRangeLabel,
+  MAP_METHOD_KEYS,
+  MAP_NODATA_SWATCH,
+  type MapT,
+} from "./mapPaint";
 import "@/lib/i18n-charts-map";
 
 export interface MapLegendProps {
@@ -53,8 +58,8 @@ export function MapLegend({ scale, colorOf, method, lang, unit, showNoData }: Ma
   const { t: scoped } = useTranslation("translation", { keyPrefix: "chartsMap" });
   const t: MapT = (key, values) => scoped(key, { lng: lang, ...values });
   // BEZ SKALI (żaden kraj z wartością nie trafił na rysunek - np. same kody
-  // spoza regionu) mapa jest w całości kreskowana, więc klucz zostaje
-  // z jedną pozycją „brak danych": bez niego nic nie mówi, co znaczy wzór.
+  // spoza regionu) mapa jest w całości szara, więc klucz zostaje
+  // z jedną pozycją „brak danych": bez niego nic nie mówi, co znaczy szarość.
   // Pustka dopiero wtedy, gdy nie ma ani skali, ani kraju bez danych.
   const scaled = scale.classes.length > 0;
   if (!scaled && !showNoData) return null;
@@ -62,7 +67,7 @@ export function MapLegend({ scale, colorOf, method, lang, unit, showNoData }: Ma
   const [lo, hi] = scale.domain;
   const span = hi - lo;
   const single = span <= 0;
-  const fmt = (value: number): string => formatChartValue(value, lang, unit);
+  const fmt = (value: number): string => formatMapValue(value, lang, unit);
 
   let body: ReactNode = null;
   if (scaled && scale.kind === "continuous") {

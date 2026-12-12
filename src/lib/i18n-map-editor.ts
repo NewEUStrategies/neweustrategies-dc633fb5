@@ -22,6 +22,13 @@ import i18n from "@/lib/i18n";
 
 const pl = {
   mapEditor: {
+    focus: {
+      country: "Państwo",
+      overview: "Cały region",
+      compare: "Porównaj z",
+      single: "Bez porównania",
+      divisions: "Granice administracyjne",
+    },
     schemes: {
       blue: "niebieski",
       slate: "łupkowy",
@@ -65,9 +72,8 @@ const pl = {
       outside: "Poza wybranym regionem - kraj trafi do noty pod mapą, nie na rysunek.",
       outsideNoValue:
         "Poza wybranym regionem i bez wartości - kraju nie będzie ani na rysunku, ani w nocie pod mapą.",
-      noValue: "Brak wartości - kraj będzie kreskowany jako brak danych.",
-      invalidValue:
-        "Zapisana wartość nie jest liczbą, którą mapa odczyta - kraj będzie kreskowany jako brak danych, dopóki jej nie poprawisz.",
+      noValue: "Brak wartości. Kraj będzie wyszarzony.",
+      invalidValue: "Popraw wartość liczbową. Do tego czasu kraj będzie wyszarzony.",
       noCountry: "Wpisz kod albo nazwę kraju - wartość bez kraju nie trafi na mapę.",
     },
     menu: {
@@ -129,6 +135,13 @@ const pl = {
 
 const en: typeof pl = {
   mapEditor: {
+    focus: {
+      country: "Country",
+      overview: "Entire region",
+      compare: "Compare with",
+      single: "No comparison",
+      divisions: "Administrative boundaries",
+    },
     schemes: {
       blue: "Blue",
       slate: "Slate",
@@ -170,9 +183,8 @@ const en: typeof pl = {
         "Outside the selected region - the country goes to the note under the map, not to the drawing.",
       outsideNoValue:
         "Outside the selected region and without a value - the country appears neither on the drawing nor in the note under the map.",
-      noValue: "No value - the country will be hatched as no data.",
-      invalidValue:
-        "The saved value is not a number the map can read - the country will be hatched as no data until you correct it.",
+      noValue: "No value. The country will appear in grey.",
+      invalidValue: "Enter a valid number. Until then the country will appear in grey.",
       noCountry: "Enter a country code or name - a value without a country will not reach the map.",
     },
     menu: {

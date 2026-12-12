@@ -2,6 +2,7 @@
 // buildera). Ten sam wzorzec co parseItems w InteractiveViews: String()/Number()
 // koercja, twarde klamry, zero any.
 
+import { parseMapFocus } from "./mapFocus";
 import type { Json } from "@/lib/blocks/types";
 import { BAR_STYLES, type BarStyle } from "./palette";
 import { SMOOTHING_DEFAULT } from "./smooth";
@@ -394,6 +395,8 @@ export function parseMapClasses(raw: Json | undefined): number {
 export function parseDataMapConfig(data: Record<string, Json>): DataMapConfig {
   return {
     region: parseMapRegion(data.region),
+    focusCountries: parseMapFocus(data.focusCountries),
+    showDivisions: data.showDivisions !== false && data.showDivisions !== "off",
     title: text(data.title),
     description: text(data.description),
     unit: text(data.unit),
