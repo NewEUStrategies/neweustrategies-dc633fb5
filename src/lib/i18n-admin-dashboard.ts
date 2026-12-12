@@ -8,6 +8,16 @@ const pl = {
     title: "Kokpit",
     subtitle: "Ruch, sprzedaż, marketing i społeczność w jednym miejscu.",
 
+    view: {
+      label: "Widok kokpitu",
+      management: "Zarządzanie",
+      editorial: "Redakcja",
+      marketing: "Marketing",
+      sales: "Sprzedaż",
+      chooseSections: "Wybierz sekcje",
+      reset: "Przywróć domyślne sekcje",
+    },
+
     period: {
       label: "Okres",
       realtime: "Na żywo",
@@ -100,6 +110,7 @@ const pl = {
       noGeo: "Brak danych geograficznych w tym okresie.",
       noGeoHint:
         "Kraj zapisujemy od wdrożenia pomiaru - starsze zdarzenia go nie mają, więc długie okresy bywają uboższe niż krótkie.",
+      noLeadsHint: "W tym okresie żaden kontakt CRM nie ma zapisanego kraju.",
     },
 
     crm: {
@@ -247,6 +258,16 @@ const en = {
     title: "Dashboard",
     subtitle: "Traffic, sales, marketing and community in one place.",
 
+    view: {
+      label: "Dashboard view",
+      management: "Management",
+      editorial: "Editorial",
+      marketing: "Marketing",
+      sales: "Sales",
+      chooseSections: "Choose sections",
+      reset: "Restore default sections",
+    },
+
     period: {
       label: "Period",
       realtime: "Live",
@@ -329,6 +350,7 @@ const en = {
       noGeo: "No geographic data in this period.",
       noGeoHint:
         "Country is recorded from the day measurement shipped - older events lack it, so long periods can look thinner than short ones.",
+      noLeadsHint: "No CRM contacts in this period have a recorded country.",
     },
 
     crm: {

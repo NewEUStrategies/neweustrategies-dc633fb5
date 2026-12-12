@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { ensureI18n } from "@/lib/i18n-admin-dashboard";
 import { REALTIME_ACTIVE_MINUTES, type DashboardPeriodId } from "@/lib/admin/dashboard/period";
 import { DashboardPeriodTabs } from "./DashboardPeriodTabs";
+import { DashboardViewControls, useDashboardView } from "./DashboardViewControls";
 import { DashboardSection } from "./DashboardSection";
 import { SECTION_RESERVE_PX } from "./sectionReserve";
 import { RealtimeStrip } from "./RealtimeStrip";
@@ -41,19 +42,21 @@ export function AdminDashboard() {
   const [period, setPeriod] = useState<DashboardPeriodId>("month");
   const range = useDashboardRange(period);
 
-  const realtime = useRealtimeQuery();
-  const traffic = useTrafficQuery(range);
-  const crm = useCrmQuery(range);
-  const marketing = useMarketingQuery(range);
-  const audience = useAudienceQuery(range);
-  const content = useContentQuery(range);
-
-  // W ZAKŁADCE „NA ŻYWO" POKAZUJEMY TYLKO TO, CO W PÓŁ GODZINY MA SENS.
-  // Lejek sprzedaży, przychód i nowe konta liczone z trzydziestu minut to
-  // prawie zawsze zera z dopiskiem „brak odniesienia" - czyli cztery ekrany
-  // szumu, przez które trzeba przewinąć do jedynej rzeczy, po którą się tu
-  // przyszło. Ruch i mapa zostają, bo one w tym oknie mówią coś realnego.
+  const view = useDashboardView();
   const liveOnly = period === "realtime";
+  const showTraffic = view.sections.includes("traffic");
+  const showGeo = view.sections.includes("geo");
+  const showCrm = !liveOnly && view.sections.includes("crm");
+  const showMarketing = !liveOnly && view.sections.includes("marketing");
+  const showAudience = !liveOnly && view.sections.includes("audience");
+  const showContent = !liveOnly && view.sections.includes("content");
+
+  const realtime = useRealtimeQuery();
+  const traffic = useTrafficQuery(range, showTraffic || showGeo);
+  const crm = useCrmQuery(range, showCrm || showGeo);
+  const marketing = useMarketingQuery(range, showMarketing);
+  const audience = useAudienceQuery(range, showAudience);
+  const content = useContentQuery(range, showContent);
 
   return (
     <div className="space-y-6">
@@ -62,6 +65,7 @@ export function AdminDashboard() {
           <h1 className="font-display text-xl font-bold">{t("adminDashboard.title")}</h1>
           <p className="text-xs text-muted-foreground">{t("adminDashboard.subtitle")}</p>
         </div>
+        <DashboardViewControls {...view} />
         <DashboardPeriodTabs value={period} onChange={setPeriod} />
       </header>
 
@@ -77,94 +81,86 @@ export function AdminDashboard() {
         {realtime.data ? <RealtimeStrip report={realtime.data.report} expanded={liveOnly} /> : null}
       </DashboardSection>
 
-      <DashboardSection
-        title={t("adminDashboard.traffic.title")}
-        subtitle={t("adminDashboard.traffic.subtitle")}
-        to="/admin/analytics/bi"
-        linkLabel={t("adminDashboard.nav.openAnalytics")}
-        isPending={traffic.isPending}
-        isError={traffic.isError}
-        onRetry={() => void traffic.refetch()}
-        unavailable={traffic.data?.available === false}
-        pendingMinHeight={SECTION_RESERVE_PX.traffic}
-      >
-        {traffic.data ? <TrafficPanel report={traffic.data.report} range={range} /> : null}
-      </DashboardSection>
+      {showTraffic && (
+        <DashboardSection
+          title={t("adminDashboard.traffic.title")}
+          subtitle={t("adminDashboard.traffic.subtitle")}
+          to="/admin/analytics/bi"
+          linkLabel={t("adminDashboard.nav.openAnalytics")}
+          isPending={traffic.isPending}
+          isError={traffic.isError}
+          onRetry={() => void traffic.refetch()}
+          unavailable={traffic.data?.available === false}
+          pendingMinHeight={SECTION_RESERVE_PX.traffic}
+        >
+          {traffic.data ? <TrafficPanel report={traffic.data.report} range={range} /> : null}
+        </DashboardSection>
+      )}
 
-      <DashboardSection
-        title={t("adminDashboard.geo.title")}
-        subtitle={t("adminDashboard.geo.subtitle")}
-        isPending={traffic.isPending || crm.isPending}
-        isError={traffic.isError}
-        onRetry={() => void traffic.refetch()}
-        pendingMinHeight={SECTION_RESERVE_PX.geo}
-      >
-        <GeoPanel
-          traffic={traffic.data?.report.countries ?? []}
-          leads={crm.data?.report.countries ?? []}
-        />
-      </DashboardSection>
+      {showGeo && <GeoPanel traffic={traffic} leads={crm} />}
 
-      {liveOnly ? null : (
-        <>
-          <DashboardSection
-            title={t("adminDashboard.crm.title")}
-            subtitle={t("adminDashboard.crm.subtitle")}
-            to="/admin/crm"
-            linkLabel={t("adminDashboard.nav.openCrm")}
-            isPending={crm.isPending}
-            isError={crm.isError}
-            onRetry={() => void crm.refetch()}
-            unavailable={crm.data?.available === false}
-            pendingMinHeight={SECTION_RESERVE_PX.crm}
-          >
-            {crm.data ? <CrmPanel report={crm.data.report} range={range} /> : null}
-          </DashboardSection>
+      {showCrm && (
+        <DashboardSection
+          title={t("adminDashboard.crm.title")}
+          subtitle={t("adminDashboard.crm.subtitle")}
+          to="/admin/crm"
+          linkLabel={t("adminDashboard.nav.openCrm")}
+          isPending={crm.isPending}
+          isError={crm.isError}
+          onRetry={() => void crm.refetch()}
+          unavailable={crm.data?.available === false}
+          pendingMinHeight={SECTION_RESERVE_PX.crm}
+        >
+          {crm.data ? <CrmPanel report={crm.data.report} range={range} /> : null}
+        </DashboardSection>
+      )}
 
-          <DashboardSection
-            title={t("adminDashboard.marketing.title")}
-            subtitle={t("adminDashboard.marketing.subtitle")}
-            to="/admin/newsletter"
-            linkLabel={t("adminDashboard.nav.openNewsletter")}
-            isPending={marketing.isPending}
-            isError={marketing.isError}
-            onRetry={() => void marketing.refetch()}
-            unavailable={marketing.data?.available === false}
-            pendingMinHeight={SECTION_RESERVE_PX.marketing}
-          >
-            {marketing.data ? (
-              <MarketingPanel report={marketing.data.report} range={range} />
-            ) : null}
-          </DashboardSection>
+      {showMarketing && (
+        <DashboardSection
+          title={t("adminDashboard.marketing.title")}
+          subtitle={t("adminDashboard.marketing.subtitle")}
+          to="/admin/newsletter"
+          linkLabel={t("adminDashboard.nav.openNewsletter")}
+          isPending={marketing.isPending}
+          isError={marketing.isError}
+          onRetry={() => void marketing.refetch()}
+          unavailable={marketing.data?.available === false}
+          pendingMinHeight={SECTION_RESERVE_PX.marketing}
+        >
+          {marketing.data ? <MarketingPanel report={marketing.data.report} range={range} /> : null}
+        </DashboardSection>
+      )}
 
-          <DashboardSection
-            title={t("adminDashboard.audience.title")}
-            subtitle={t("adminDashboard.audience.subtitle")}
-            to="/admin/users"
-            linkLabel={t("adminDashboard.nav.openUsers")}
-            isPending={audience.isPending}
-            isError={audience.isError}
-            onRetry={() => void audience.refetch()}
-            unavailable={audience.data?.available === false}
-            pendingMinHeight={SECTION_RESERVE_PX.audience}
-          >
-            {audience.data ? <AudiencePanel report={audience.data.report} range={range} /> : null}
-          </DashboardSection>
+      {showAudience && (
+        <DashboardSection
+          title={t("adminDashboard.audience.title")}
+          subtitle={t("adminDashboard.audience.subtitle")}
+          to="/admin/users"
+          linkLabel={t("adminDashboard.nav.openUsers")}
+          isPending={audience.isPending}
+          isError={audience.isError}
+          onRetry={() => void audience.refetch()}
+          unavailable={audience.data?.available === false}
+          pendingMinHeight={SECTION_RESERVE_PX.audience}
+        >
+          {audience.data ? <AudiencePanel report={audience.data.report} range={range} /> : null}
+        </DashboardSection>
+      )}
 
-          <DashboardSection
-            title={t("adminDashboard.content.title")}
-            subtitle={t("adminDashboard.content.subtitle")}
-            to="/admin/posts"
-            linkLabel={t("adminDashboard.nav.openPosts")}
-            isPending={content.isPending}
-            isError={content.isError}
-            onRetry={() => void content.refetch()}
-            unavailable={content.data?.available === false}
-            pendingMinHeight={SECTION_RESERVE_PX.content}
-          >
-            {content.data ? <ContentPanel report={content.data.report} /> : null}
-          </DashboardSection>
-        </>
+      {showContent && (
+        <DashboardSection
+          title={t("adminDashboard.content.title")}
+          subtitle={t("adminDashboard.content.subtitle")}
+          to="/admin/posts"
+          linkLabel={t("adminDashboard.nav.openPosts")}
+          isPending={content.isPending}
+          isError={content.isError}
+          onRetry={() => void content.refetch()}
+          unavailable={content.data?.available === false}
+          pendingMinHeight={SECTION_RESERVE_PX.content}
+        >
+          {content.data ? <ContentPanel report={content.data.report} /> : null}
+        </DashboardSection>
       )}
     </div>
   );

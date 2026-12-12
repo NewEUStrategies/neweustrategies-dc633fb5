@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminShellSkeleton } from "@/components/admin/AdminShellSkeleton";
 import { sidebarStyleFromSettings } from "@/components/admin/adminShellGeometry";
-import { readRememberedSidebarStyle } from "@/lib/admin/sidebarStylePreference";
+import { readRememberedSidebarStyle, readSidebarMode } from "@/lib/admin/sidebarStylePreference";
 import type { SidebarStyle } from "@/lib/builder/sidebarStyles";
 import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { isEventStudioPath } from "@/lib/events/eventStudioNav";
@@ -242,6 +242,7 @@ function AdminSession({
   // przez cały czas oczekiwania na sesję, a nie przestawiać układ pod wpływem
   // zapisu z innej karty.
   const [rememberedStyle] = useState(() => readRememberedSidebarStyle());
+  const [sidebarMode] = useState(readSidebarMode);
   const skeletonStyle = ssrSidebarStyle ?? rememberedStyle;
 
   useEffect(() => {
@@ -256,7 +257,12 @@ function AdminSession({
   // najgrubszy pojedynczy wkład do CLS 0,532 zmierzonego na `/admin`.
   if (loading)
     return (
-      <AdminShellSkeleton path={path} hideSidebar={isEventStudio} sidebarStyle={skeletonStyle} />
+      <AdminShellSkeleton
+        path={path}
+        hideSidebar={isEventStudio}
+        sidebarStyle={skeletonStyle}
+        sidebarMode={sidebarMode}
+      />
     );
   // Brak uprawnień: świadomie NIC - efekt wyżej nawiguje na /login, a
   // szkielet panelu pokazywany osobie spoza redakcji byłby obietnicą ekranu,

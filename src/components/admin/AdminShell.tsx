@@ -42,6 +42,7 @@ import {
   adminSidebarWidthClass,
   isAdminSidebarCompact,
   isAdminThemeOptionsRoute,
+  type AdminSidebarMode,
 } from "@/components/admin/adminShellGeometry";
 
 import { resolveSetting, siteSettingsQueryOptions, useSiteSetting } from "@/lib/useSiteSetting";
@@ -49,11 +50,14 @@ import { useQuery } from "@tanstack/react-query";
 import {
   readRememberedSidebarStyle,
   rememberSidebarStyle,
+  readSidebarMode,
+  saveSidebarMode,
 } from "@/lib/admin/sidebarStylePreference";
 import { useClubPendingCounts } from "@/lib/clubs/useClubs";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+import { RotateCcw } from "lucide-react";
 import type { SidebarStyle } from "@/lib/builder/sidebarStyles";
 
 type SidebarLogoCfg = {
@@ -83,6 +87,7 @@ type SidebarRowButtonProps = {
   icon?: React.ComponentType<{ className?: string }>;
   label: ReactNode;
   title?: string;
+  ariaLabel?: string;
   compact?: boolean;
   tone?: "default" | "destructive" | "accent";
   active?: boolean;
@@ -97,6 +102,7 @@ export function SidebarRowButton({
   icon: Icon,
   label,
   title,
+  ariaLabel,
   compact,
   tone = "default",
   active = false,
@@ -107,6 +113,7 @@ export function SidebarRowButton({
       type="button"
       onClick={onClick}
       title={compact ? undefined : title}
+      aria-label={ariaLabel}
       data-sidebar="menu-button"
       className={cn(
         "w-full flex items-center py-1 rounded-md text-[13px] text-left transition",
@@ -363,16 +370,19 @@ function AdminShellInner({
 
   const isEditRoute = isCompactSidebarRoute(path);
   const isThemeOptions = isAdminThemeOptionsRoute(path);
-  const [forceCompact, setForceCompact] = useState(false);
-  // FORMUŁA ZWINIĘCIA MIESZKA W `adminShellGeometry` - ta sama, z której liczy
-  // ją szkielet SSR. Powłoka dokłada do niej dwa człony, których przed
-  // hydratacją nie ma: przycisk zwijania i slot `extras` podstron.
+  const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
   const compact = isAdminSidebarCompact({
     isEditRoute,
     style: sidebarStyle,
-    forceCompact,
+    mode: sidebarMode,
     hasExtras: Boolean(extras),
   });
+  const toggleLabel = t(compact ? "admin.sidebar.expand" : "admin.sidebar.collapse");
+
+  function updateSidebarMode(mode: AdminSidebarMode) {
+    setSidebarMode(mode);
+    saveSidebarMode(mode);
+  }
 
   const groups = useMemo(
     () => buildAdminNavGroups({ t, isAdmin, isSuperAdmin, clubPending, roles }),
@@ -451,6 +461,7 @@ function AdminShellInner({
         <aside
           data-sidebar="sidebar"
           data-sidebar-style={sidebarStyle}
+          data-sidebar-expanded={!compact || undefined}
           style={{ viewTransitionName: "admin-sidebar" }}
           className={cn(
             adminSidebarWidthClass(compact),
@@ -460,7 +471,7 @@ function AdminShellInner({
         >
           <TooltipProvider delayDuration={0}>
             <div className={ADMIN_SIDEBAR_BRAND_BOX_CLASS}>
-              <div className={`flex items-center ${compact ? "justify-center" : "gap-2"}`}>
+              <div className={`flex items-center ${compact ? "flex-col gap-2" : "gap-2"}`}>
                 <SidebarTooltip label={t("admin.nav.dashboard")} compact={compact}>
                   <Link
                     to="/admin"
@@ -477,28 +488,24 @@ function AdminShellInner({
                     <SidebarBrand compact={compact} />
                   </Link>
                 </SidebarTooltip>
-                {!compact && (
-                  <button
-                    onClick={() => setForceCompact((s) => !s)}
-                    data-sidebar-toggle
-                    className="ml-auto text-muted-foreground hover:text-foreground shrink-0 bg-transparent hover:bg-transparent"
-                    title={t("admin.sidebar.collapse")}
-                  >
-                    <PanelLeft className="w-4 h-4 rotate-180 transition-transform" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => updateSidebarMode(compact ? "expanded" : "collapsed")}
+                  data-sidebar-toggle
+                  aria-label={toggleLabel}
+                  aria-expanded={!compact}
+                  title={toggleLabel}
+                  className={cn(
+                    "shrink-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground",
+                    !compact && "ml-auto",
+                  )}
+                >
+                  <PanelLeft
+                    className={cn("w-4 h-4 transition-transform", !compact && "rotate-180")}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
-              {compact && (
-                <SidebarTooltip label={t("admin.sidebar.expand")} compact={compact}>
-                  <button
-                    onClick={() => setForceCompact((s) => !s)}
-                    data-sidebar-toggle
-                    className="mt-2 mx-auto flex text-muted-foreground hover:text-foreground bg-transparent hover:bg-transparent"
-                  >
-                    <PanelLeft className="w-4 h-4" />
-                  </button>
-                </SidebarTooltip>
-              )}
             </div>
             {!compact && (
               <div className={ADMIN_SIDEBAR_SEARCH_BOX_CLASS}>
@@ -636,6 +643,16 @@ function AdminShellInner({
             </nav>
 
             <div className="p-2 border-t border-border space-y-0.5">
+              {sidebarMode !== "auto" && (
+                <SidebarRowButton
+                  icon={RotateCcw}
+                  label={t("admin.sidebar.resetMode")}
+                  ariaLabel={t("admin.sidebar.resetMode")}
+                  title={t("admin.sidebar.resetMode")}
+                  compact={compact}
+                  onClick={() => updateSidebarMode("auto")}
+                />
+              )}
               <SidebarTooltip label={t("admin.viewSite")} compact={compact}>
                 <Link
                   to="/"

@@ -73,10 +73,8 @@ vi.mock("../CrmPanel", () => ({ CrmPanel: h.stub("crm") }));
 vi.mock("../MarketingPanel", () => ({ MarketingPanel: h.stub("marketing") }));
 vi.mock("../AudiencePanel", () => ({ AudiencePanel: h.stub("audience") }));
 vi.mock("../ContentPanel", () => ({ ContentPanel: h.stub("content") }));
-vi.mock("../GeoPanel", () => ({
-  GeoPanel: ({ traffic, leads }: { traffic: unknown[]; leads: unknown[] }) => (
-    <div data-testid="geo">{`${traffic.length}|${leads.length}`}</div>
-  ),
+vi.mock("@/components/charts/ChoroplethMap", () => ({
+  ChoroplethMap: () => <div data-testid="geo-map" />,
 }));
 
 import { realT } from "@/test/i18nReal";
@@ -119,6 +117,7 @@ function section(title: string): HTMLElement {
 
 beforeEach(() => {
   h.language = "pl";
+  localStorage.clear();
   for (const fn of [h.traffic, h.crm, h.marketing, h.audience, h.content, h.realtime]) {
     fn.mockReset();
   }
@@ -163,7 +162,10 @@ describe("AdminDashboard - stany odczytu", () => {
     expect(screen.getByTestId("traffic").textContent).toBe("month|-");
     expect(screen.getByTestId("realtime").textContent).toBe("-|-");
     // Mapa dostaje kraje ruchu z odczytu RUCHU, a kontakty z odczytu CRM.
-    expect(screen.getByTestId("geo").textContent).toBe("1|0");
+    const geo = within(section("Mapa pochodzenia"));
+    expect(geo.getByText("Polska")).toBeTruthy();
+    fireEvent.click(geo.getByRole("button", { name: "Kontakty CRM" }));
+    expect(geo.getByText("Brak danych geograficznych w tym okresie.")).toBeTruthy();
 
     const payload = h.traffic.mock.calls[0]?.[0] as { data: Record<string, unknown> };
     expect(Object.keys(payload.data).sort()).toEqual([
@@ -201,7 +203,7 @@ describe("AdminDashboard - stany odczytu", () => {
     expect(h.crm.mock.calls.length).toBe(callsBefore + 1);
   });
 
-  it("awaria ruchu kładzie też mapę - i obie ponawiają ODCZYT RUCHU", async () => {
+  it("mapa pozwala ponowić ruch bez odpytywania CRM", async () => {
     answerAll();
     h.traffic.mockImplementation(() => Promise.reject(new Error("boom")));
     renderWithQueryClient(<AdminDashboard />);
@@ -210,10 +212,14 @@ describe("AdminDashboard - stany odczytu", () => {
     expect(await within(geo).findByRole("alert")).toBeTruthy();
     expect(within(section("Ruch na stronie")).getByRole("alert")).toBeTruthy();
 
-    h.traffic.mockImplementation(() => ok(parseTrafficReport(null)));
+    const crmCalls = h.crm.mock.calls.length;
+    h.traffic.mockImplementation(() =>
+      ok({ ...parseTrafficReport(null), countries: [{ code: "PL", sessions: 1, pageViews: 1 }] }),
+    );
     fireEvent.click(within(geo).getByRole("button", { name: "Spróbuj ponownie" }));
-    expect(await screen.findByTestId("geo")).toBeTruthy();
+    expect(await screen.findByTestId("geo-map")).toBeTruthy();
     expect(await screen.findByTestId("traffic")).toBeTruthy();
+    expect(h.crm).toHaveBeenCalledTimes(crmCalls);
   });
 
   it.each([
@@ -311,6 +317,46 @@ describe("AdminDashboard - jedno okno czasu", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Site traffic" })).toBeTruthy();
     await waitFor(() => expect(h.content).toHaveBeenCalled());
     expect(h.content.mock.calls[0]?.[0]).toMatchObject({ data: { lang: "en" } });
+  });
+});
+
+describe("AdminDashboard - widok i sekcje", () => {
+  it("odtwarza wybrany widok i pobiera dane tylko dla potrzebnych sekcji", async () => {
+    answerAll();
+    const first = renderWithQueryClient(<AdminDashboard />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Widok kokpitu" }), {
+      target: { value: "editorial" },
+    });
+
+    fireEvent.click(screen.getByText("Wybierz sekcje", { selector: "summary" }));
+    const content = screen.getByRole("checkbox", { name: "Treść" });
+    fireEvent.click(content);
+    first.unmount();
+
+    h.crm.mockClear();
+    h.content.mockClear();
+    h.marketing.mockClear();
+    renderWithQueryClient(<AdminDashboard />);
+    await screen.findByTestId("traffic");
+
+    expect(
+      (screen.getByRole("combobox", { name: "Widok kokpitu" }) as HTMLSelectElement).value,
+    ).toBe("editorial");
+    expect(screen.queryByRole("heading", { name: "Mapa pochodzenia" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Treść" })).toBeNull();
+    expect(h.crm).not.toHaveBeenCalled();
+    expect(h.content).not.toHaveBeenCalled();
+    expect(h.marketing).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Wybierz sekcje", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mapa pochodzenia" }));
+    await within(section("Mapa pochodzenia")).findByTestId("geo-map");
+    expect(h.crm).toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "CRM" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne sekcje" }));
+    expect(await screen.findByTestId("content")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Mapa pochodzenia" })).toBeNull();
   });
 });
 

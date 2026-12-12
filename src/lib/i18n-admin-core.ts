@@ -400,6 +400,7 @@ export const adminCorePl = {
     sidebar: {
       expand: "Rozszerz",
       collapse: "Zwiń",
+      resetMode: "Przywróć automatyczny układ paska",
       searchPlaceholder: "Szukaj w panelu (⌘K)",
       searchLabel: "Szukaj w panelu administracyjnym",
       searchClear: "Wyczyść wyszukiwanie",
@@ -1721,6 +1722,7 @@ export const adminCoreEn = {
     sidebar: {
       expand: "Expand",
       collapse: "Collapse",
+      resetMode: "Restore automatic sidebar layout",
       searchPlaceholder: "Search the panel (⌘K)",
       searchLabel: "Search the admin panel",
       searchClear: "Clear search",

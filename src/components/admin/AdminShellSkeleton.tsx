@@ -57,6 +57,7 @@ import {
   adminSidebarBrandRowClass,
   adminSidebarWidthClass,
   isAdminSidebarCompact,
+  type AdminSidebarMode,
   isAdminThemeOptionsRoute,
 } from "@/components/admin/adminShellGeometry";
 
@@ -75,6 +76,7 @@ export interface AdminShellSkeletonProps {
    * rozgrzewa `site_settings` także na `/admin`). `null`/brak = nie wiadomo.
    */
   sidebarStyle?: SidebarStyle | null;
+  sidebarMode?: AdminSidebarMode;
   /** Powierzchnie bez paska bocznego (studio wydarzenia, edytory pełnoekranowe). */
   hideSidebar?: boolean;
 }
@@ -82,10 +84,11 @@ export interface AdminShellSkeletonProps {
 export function AdminShellSkeleton({
   path = "/admin",
   sidebarStyle = null,
+  sidebarMode = "auto",
   hideSidebar = false,
 }: AdminShellSkeletonProps) {
   const isEditRoute = isCompactSidebarRoute(path);
-  const compact = isAdminSidebarCompact({ isEditRoute, style: sidebarStyle });
+  const compact = isAdminSidebarCompact({ isEditRoute, style: sidebarStyle, mode: sidebarMode });
   return (
     <div
       data-admin-shell-skeleton=""
@@ -101,6 +104,7 @@ export function AdminShellSkeleton({
           // klasie szerokości.
           data-sidebar="sidebar"
           data-sidebar-style={sidebarStyle ?? undefined}
+          data-sidebar-expanded={!compact || undefined}
           className={`${adminSidebarWidthClass(compact)} ${ADMIN_SIDEBAR_FRAME_CLASS}`}
         >
           {/* Blok marki - `p-3 border-b` + wiersz o przypiętej wysokości. */}

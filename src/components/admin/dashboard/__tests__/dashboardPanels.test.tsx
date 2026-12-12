@@ -671,6 +671,12 @@ describe("RealtimeStrip", () => {
 /* ------------------------------------------------------------------ mapa */
 
 describe("GeoPanel", () => {
+  const ready = <T,>(countries: T[]) => ({
+    data: { available: true, report: { countries } },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  });
   const traffic = [
     { code: "PL", sessions: 30 },
     { code: "US", sessions: 10 },
@@ -678,7 +684,7 @@ describe("GeoPanel", () => {
   const leads = [{ code: "DE", leads: 5 }];
 
   it("startuje od ŚWIATA i ruchu, z jednostką sesji", () => {
-    render(<GeoPanel traffic={traffic} leads={leads} />);
+    render(<GeoPanel traffic={ready(traffic)} leads={ready(leads)} />);
     const map = h.maps.at(-1);
     expect(map?.config.region).toBe("world");
     expect(map?.config.unit).toBe(" sesji");
@@ -692,7 +698,7 @@ describe("GeoPanel", () => {
   });
 
   it("przełącznik źródła podmienia dane, jednostkę i nagłówek kolumny", () => {
-    render(<GeoPanel traffic={traffic} leads={leads} />);
+    render(<GeoPanel traffic={ready(traffic)} leads={ready(leads)} />);
     fireEvent.click(screen.getByRole("button", { name: "Kontakty CRM" }));
     const map = h.maps.at(-1);
     expect(map?.config.unit).toBe(" kontaktów");
@@ -705,13 +711,13 @@ describe("GeoPanel", () => {
   });
 
   it("przełącznik regionu przestawia mapę na Europę", () => {
-    render(<GeoPanel traffic={traffic} leads={leads} />);
+    render(<GeoPanel traffic={ready(traffic)} leads={ready(leads)} />);
     fireEvent.click(screen.getByRole("button", { name: "Europa" }));
     expect(h.maps.at(-1)?.config.region).toBe("europe");
   });
 
   it("bez danych mówi, dlaczego - zamiast pustej mapy", () => {
-    render(<GeoPanel traffic={[]} leads={[]} />);
+    render(<GeoPanel traffic={ready([])} leads={ready([])} />);
     expect(screen.getByText("Brak danych geograficznych w tym okresie.")).toBeTruthy();
     expect(screen.queryByTestId("choropleth")).toBeNull();
   });

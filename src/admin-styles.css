@@ -790,19 +790,20 @@ aside[data-sidebar="sidebar"][data-sidebar-style="style-3"] [data-sidebar="menu-
   margin: 1px 4px;
 }
 
-/* Style 4 - Compact Icon Rail (always collapsed) */
-aside[data-sidebar="sidebar"][data-sidebar-style="style-4"] {
+/* Style 4 - Compact Icon Rail (collapsed unless the admin explicitly expands it) */
+aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]:not([data-sidebar-expanded="true"]) {
   width: 3.5rem !important;
 }
-aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]
+aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]:not([data-sidebar-expanded="true"])
   [data-sidebar="menu-button"]
   > span:not(.shrink-0),
-aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]
+aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]:not([data-sidebar-expanded="true"])
   [data-sidebar="menu-button"]
   > svg:last-child {
   display: none !important;
 }
-aside[data-sidebar="sidebar"][data-sidebar-style="style-4"] [data-sidebar="menu-button"] {
+aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]:not([data-sidebar-expanded="true"])
+  [data-sidebar="menu-button"] {
   justify-content: center;
   padding-left: 0 !important;
   padding-right: 0 !important;
@@ -811,10 +812,12 @@ aside[data-sidebar="sidebar"][data-sidebar-style="style-4"] [data-sidebar="menu-
   margin: 2px auto;
   border-radius: 0.5rem;
 }
-aside[data-sidebar="sidebar"][data-sidebar-style="style-4"] nav {
+aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]:not([data-sidebar-expanded="true"])
+  nav {
   padding-inline: 0.375rem;
 }
-aside[data-sidebar="sidebar"][data-sidebar-style="style-4"] [data-sidebar="group-label"] {
+aside[data-sidebar="sidebar"][data-sidebar-style="style-4"]:not([data-sidebar-expanded="true"])
+  [data-sidebar="group-label"] {
   text-align: center;
   padding-inline: 0 !important;
 }

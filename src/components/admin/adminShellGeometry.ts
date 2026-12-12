@@ -67,21 +67,21 @@ function isCompactSidebarStyle(style: SidebarStyle | null | undefined): boolean 
   return style === COMPACT_SIDEBAR_STYLE;
 }
 
-/**
- * Decyzja „pasek zwinięty" - JEDNA formuła dla powłoki i dla szkieletu.
- *
- * `forceCompact` (przycisk w pasku) i `extras` (slot podstron, które wstawiają
- * do paska własną nawigację) zna wyłącznie powłoka; szkielet podaje tam
- * wartości domyślne, bo przed hydratacją żaden z tych stanów nie istnieje.
- */
-export function isAdminSidebarCompact(input: {
+export type AdminSidebarMode = "auto" | "expanded" | "collapsed";
+
+export function isAdminSidebarCompact({
+  isEditRoute,
+  style,
+  mode = "auto",
+  hasExtras = false,
+}: {
   isEditRoute: boolean;
   style: SidebarStyle | null | undefined;
-  forceCompact?: boolean;
+  mode?: AdminSidebarMode;
   hasExtras?: boolean;
 }): boolean {
-  const { isEditRoute, style, forceCompact = false, hasExtras = false } = input;
-  return ((isEditRoute || forceCompact) && !hasExtras) || isCompactSidebarStyle(style);
+  if (mode !== "auto") return mode === "collapsed";
+  return (isEditRoute && !hasExtras) || isCompactSidebarStyle(style);
 }
 
 /** Korzeń powłoki. `flex` dokłada dopiero obecność paska (patrz niżej). */
