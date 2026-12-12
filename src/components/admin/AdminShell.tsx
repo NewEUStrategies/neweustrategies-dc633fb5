@@ -7,7 +7,6 @@ import {
   Moon,
   Sun,
   Globe,
-  PanelLeft,
   ChevronRight,
   ChevronDown,
   Search,
@@ -16,7 +15,16 @@ import {
 } from "@/lib/lucide-shim";
 import { useTheme } from "@/components/ThemeProvider";
 import { AdminLangBar } from "@/components/admin/AdminLangBar";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
+import { AdminSidebarModeControl } from "@/components/admin/AdminSidebarModeControl";
 import {
   buildAdminNavGroups,
   isCompactSidebarRoute,
@@ -57,7 +65,6 @@ import { useClubPendingCounts } from "@/lib/clubs/useClubs";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { RotateCcw } from "lucide-react";
 import type { SidebarStyle } from "@/lib/builder/sidebarStyles";
 
 type SidebarLogoCfg = {
@@ -83,11 +90,10 @@ const SIDEBAR_LOGO_DEFAULTS: SidebarLogoCfg = {
   sidebars: { style: "style-1" },
 };
 
-type SidebarRowButtonProps = {
+type SidebarRowButtonProps = Omit<ComponentPropsWithRef<"button">, "children" | "onClick"> & {
   icon?: React.ComponentType<{ className?: string }>;
   label: ReactNode;
   title?: string;
-  ariaLabel?: string;
   compact?: boolean;
   tone?: "default" | "destructive" | "accent";
   active?: boolean;
@@ -102,18 +108,22 @@ export function SidebarRowButton({
   icon: Icon,
   label,
   title,
-  ariaLabel,
   compact,
   tone = "default",
   active = false,
   onClick,
+  className,
+  ...buttonProps
 }: SidebarRowButtonProps) {
   return (
     <button
+      {...buttonProps}
       type="button"
       onClick={onClick}
       title={compact ? undefined : title}
-      aria-label={ariaLabel}
+      aria-label={
+        buttonProps["aria-label"] ?? (compact && typeof label === "string" ? label : undefined)
+      }
       data-sidebar="menu-button"
       className={cn(
         "w-full flex items-center py-1 rounded-md text-[13px] text-left transition",
@@ -124,6 +134,7 @@ export function SidebarRowButton({
             ? "border-l-2 border-brand bg-brand/10 text-brand font-medium"
             : "border-l-2 border-transparent hover:bg-muted text-foreground"),
         tone === "default" && "text-muted-foreground hover:bg-muted",
+        className,
       )}
     >
       {Icon && <Icon className="w-3 h-3 shrink-0" />}
@@ -172,6 +183,7 @@ export function SidebarExternalNavLink({
       target="_blank"
       rel="noopener noreferrer"
       title={title ?? (compact ? undefined : `${label} - ${hint}`)}
+      aria-label={compact ? `${label} - ${hint}` : rest["aria-label"]}
       data-sidebar="menu-button"
       data-external-link="true"
       className={cn(
@@ -269,6 +281,7 @@ function AdminNavRow({
       activeOptions={{ exact: true }}
       onClick={onNavigate}
       title={compact ? undefined : item.label}
+      aria-label={compact ? item.label : undefined}
       data-sidebar="menu-button"
       data-active={active ? "true" : "false"}
       className={cn(
@@ -308,6 +321,22 @@ export function AdminShell({
       <AdminShellInner hideSidebar={hideSidebar}>{children}</AdminShellInner>
     </AdminSidebarExtrasProvider>
   );
+}
+
+const NARROW_SIDEBAR_QUERY = "(max-width: 639px)";
+
+function subscribeToSidebarViewport(onChange: () => void) {
+  const query = window.matchMedia(NARROW_SIDEBAR_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function isNarrowSidebarViewport() {
+  return window.matchMedia(NARROW_SIDEBAR_QUERY).matches;
+}
+
+function isNarrowSidebarOnServer() {
+  return false;
 }
 
 function AdminShellInner({
@@ -371,13 +400,18 @@ function AdminShellInner({
   const isEditRoute = isCompactSidebarRoute(path);
   const isThemeOptions = isAdminThemeOptionsRoute(path);
   const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
+  const isNarrow = useSyncExternalStore(
+    subscribeToSidebarViewport,
+    isNarrowSidebarViewport,
+    isNarrowSidebarOnServer,
+  );
   const compact = isAdminSidebarCompact({
     isEditRoute,
+    isNarrow,
     style: sidebarStyle,
     mode: sidebarMode,
     hasExtras: Boolean(extras),
   });
-  const toggleLabel = t(compact ? "admin.sidebar.expand" : "admin.sidebar.collapse");
 
   function updateSidebarMode(mode: AdminSidebarMode) {
     setSidebarMode(mode);
@@ -401,7 +435,7 @@ function AdminShellInner({
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
   const results = useMemo(() => searchAdminNav(groups, query), [groups, query]);
-  const searching = query.trim().length > 0;
+  const searching = !compact && query.trim().length > 0;
 
   // Grupy zwijane; stan trzymany lokalnie w przeglądarce, żeby układ panelu
   // przetrwał przeładowanie. Grupa z aktywną trasą jest zawsze rozwinięta.
@@ -439,10 +473,11 @@ function AdminShellInner({
   // wygrywał panel, a raz paleta.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      const field = searchRef.current;
+      if (field && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
+        field.focus();
+        field.select();
       }
     };
     window.addEventListener("keydown", onKey, { capture: true });
@@ -488,23 +523,11 @@ function AdminShellInner({
                     <SidebarBrand compact={compact} />
                   </Link>
                 </SidebarTooltip>
-                <button
-                  type="button"
-                  onClick={() => updateSidebarMode(compact ? "expanded" : "collapsed")}
-                  data-sidebar-toggle
-                  aria-label={toggleLabel}
-                  aria-expanded={!compact}
-                  title={toggleLabel}
-                  className={cn(
-                    "shrink-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground",
-                    !compact && "ml-auto",
-                  )}
-                >
-                  <PanelLeft
-                    className={cn("w-4 h-4 transition-transform", !compact && "rotate-180")}
-                    aria-hidden="true"
-                  />
-                </button>
+                <AdminSidebarModeControl
+                  compact={compact}
+                  mode={sidebarMode}
+                  onChange={updateSidebarMode}
+                />
               </div>
             </div>
             {!compact && (
@@ -643,20 +666,11 @@ function AdminShellInner({
             </nav>
 
             <div className="p-2 border-t border-border space-y-0.5">
-              {sidebarMode !== "auto" && (
-                <SidebarRowButton
-                  icon={RotateCcw}
-                  label={t("admin.sidebar.resetMode")}
-                  ariaLabel={t("admin.sidebar.resetMode")}
-                  title={t("admin.sidebar.resetMode")}
-                  compact={compact}
-                  onClick={() => updateSidebarMode("auto")}
-                />
-              )}
               <SidebarTooltip label={t("admin.viewSite")} compact={compact}>
                 <Link
                   to="/"
                   title={compact ? undefined : t("admin.viewSite")}
+                  aria-label={compact ? t("admin.viewSite") : undefined}
                   data-sidebar="menu-button"
                   className={`flex items-center py-1 rounded-md text-[13px] text-muted-foreground hover:bg-muted ${compact ? "justify-center px-0" : "gap-1.5 px-2"}`}
                 >
@@ -729,7 +743,10 @@ function SidebarBrand({ compact }: { compact: boolean }) {
     return iconSrc ? (
       <img src={iconSrc} alt="Logo" className="w-8 h-8 object-contain" />
     ) : (
-      <span className="text-base">New European Strategies</span>
+      <span className="font-semibold">
+        <span aria-hidden="true">NES</span>
+        <span className="sr-only">New European Strategies</span>
+      </span>
     );
   }
   return expandedSrc ? (

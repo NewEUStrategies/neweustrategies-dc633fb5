@@ -59,7 +59,7 @@ export function AdminDashboard() {
   const content = useContentQuery(range, showContent);
 
   return (
-    <div className="space-y-6">
+    <div data-admin-dashboard className="space-y-6">
       <header className="space-y-3">
         <div>
           <h1 className="font-display text-xl font-bold">{t("adminDashboard.title")}</h1>
@@ -68,6 +68,15 @@ export function AdminDashboard() {
         <DashboardViewControls {...view} />
         <DashboardPeriodTabs value={period} onChange={setPeriod} />
       </header>
+
+      {!liveOnly && view.sections.length === 0 && (
+        <p
+          role="status"
+          className="rounded-md border border-dashed border-border px-3 py-4 text-sm text-muted-foreground"
+        >
+          {t("adminDashboard.view.empty")}
+        </p>
+      )}
 
       <DashboardSection
         title={t("adminDashboard.realtime.title")}

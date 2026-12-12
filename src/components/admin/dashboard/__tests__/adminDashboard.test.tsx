@@ -321,16 +321,33 @@ describe("AdminDashboard - jedno okno czasu", () => {
 });
 
 describe("AdminDashboard - widok i sekcje", () => {
-  it("odtwarza wybrany widok i pobiera dane tylko dla potrzebnych sekcji", async () => {
+  function chooseView(name: string) {
+    fireEvent.click(screen.getByRole("radio", { name }));
+  }
+
+  function openSections() {
+    fireEvent.click(screen.getByRole("button", { name: "Sekcje kokpitu" }));
+  }
+
+  function closeSections() {
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Sekcje kokpitu" }), { key: "Escape" });
+  }
+
+  it("zapisuje niezależny układ każdego widoku i odtwarza go po ponownym wejściu", async () => {
     answerAll();
     const first = renderWithQueryClient(<AdminDashboard />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Widok kokpitu" }), {
-      target: { value: "editorial" },
-    });
+    chooseView("Redakcja");
+    openSections();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Treść" }));
+    closeSections();
 
-    fireEvent.click(screen.getByText("Wybierz sekcje", { selector: "summary" }));
-    const content = screen.getByRole("checkbox", { name: "Treść" });
-    fireEvent.click(content);
+    chooseView("Sprzedaż");
+    openSections();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marketing" }));
+    closeSections();
+
+    chooseView("Redakcja");
+    expect(screen.queryByRole("heading", { name: "Treść" })).toBeNull();
     first.unmount();
 
     h.crm.mockClear();
@@ -339,16 +356,14 @@ describe("AdminDashboard - widok i sekcje", () => {
     renderWithQueryClient(<AdminDashboard />);
     await screen.findByTestId("traffic");
 
-    expect(
-      (screen.getByRole("combobox", { name: "Widok kokpitu" }) as HTMLSelectElement).value,
-    ).toBe("editorial");
+    expect(screen.getByRole("radio", { name: "Redakcja" })).toBeChecked();
     expect(screen.queryByRole("heading", { name: "Mapa pochodzenia" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Treść" })).toBeNull();
     expect(h.crm).not.toHaveBeenCalled();
     expect(h.content).not.toHaveBeenCalled();
     expect(h.marketing).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText("Wybierz sekcje", { selector: "summary" }));
+    openSections();
     fireEvent.click(screen.getByRole("checkbox", { name: "Mapa pochodzenia" }));
     await within(section("Mapa pochodzenia")).findByTestId("geo-map");
     expect(h.crm).toHaveBeenCalled();
@@ -357,6 +372,27 @@ describe("AdminDashboard - widok i sekcje", () => {
     fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne sekcje" }));
     expect(await screen.findByTestId("content")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Mapa pochodzenia" })).toBeNull();
+    closeSections();
+
+    chooseView("Sprzedaż");
+    expect(screen.queryByRole("heading", { name: "Marketing" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "CRM" })).toBeTruthy();
+  });
+
+  it("przenosi zapisane sekcje ze starszego formatu do właściwego widoku", () => {
+    answerAll();
+    localStorage.setItem(
+      "nes.admin.dashboard-view",
+      JSON.stringify({ preset: "editorial", sections: ["content"] }),
+    );
+    renderWithQueryClient(<AdminDashboard />);
+    expect(screen.getByRole("radio", { name: "Redakcja" })).toBeChecked();
+    expect(screen.getByRole("heading", { name: "Treść" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Ruch na stronie" })).toBeNull();
+
+    chooseView("Sprzedaż");
+    chooseView("Redakcja");
+    expect(screen.queryByRole("heading", { name: "Ruch na stronie" })).toBeNull();
   });
 });
 

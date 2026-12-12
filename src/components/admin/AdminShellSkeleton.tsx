@@ -105,6 +105,7 @@ export function AdminShellSkeleton({
           data-sidebar="sidebar"
           data-sidebar-style={sidebarStyle ?? undefined}
           data-sidebar-expanded={!compact || undefined}
+          data-sidebar-mode={sidebarMode}
           className={`${adminSidebarWidthClass(compact)} ${ADMIN_SIDEBAR_FRAME_CLASS}`}
         >
           {/* Blok marki - `p-3 border-b` + wiersz o przypiętej wysokości. */}
@@ -118,7 +119,7 @@ export function AdminShellSkeleton({
           {/* Pole wyszukiwania panelu - rysowane tylko w wariancie rozwiniętym,
               dokładnie jak w `AdminShell`. */}
           {compact ? null : (
-            <div className={ADMIN_SIDEBAR_SEARCH_BOX_CLASS}>
+            <div data-admin-sidebar-search-skeleton className={ADMIN_SIDEBAR_SEARCH_BOX_CLASS}>
               <Skeleton className={`${ADMIN_SIDEBAR_SEARCH_FIELD_CLASS} w-full`} />
             </div>
           )}

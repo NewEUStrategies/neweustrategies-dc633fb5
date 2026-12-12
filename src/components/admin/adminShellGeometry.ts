@@ -71,17 +71,19 @@ export type AdminSidebarMode = "auto" | "expanded" | "collapsed";
 
 export function isAdminSidebarCompact({
   isEditRoute,
+  isNarrow = false,
   style,
   mode = "auto",
   hasExtras = false,
 }: {
   isEditRoute: boolean;
+  isNarrow?: boolean;
   style: SidebarStyle | null | undefined;
   mode?: AdminSidebarMode;
   hasExtras?: boolean;
 }): boolean {
   if (mode !== "auto") return mode === "collapsed";
-  return (isEditRoute && !hasExtras) || isCompactSidebarStyle(style);
+  return ((isEditRoute || isNarrow) && !hasExtras) || isCompactSidebarStyle(style);
 }
 
 /** Korzeń powłoki. `flex` dokłada dopiero obecność paska (patrz niżej). */

@@ -175,6 +175,10 @@ describe("TrafficGeoDashboard - niezależne warstwy mapy", () => {
 
       render(<TrafficGeoDashboard />);
       const geo = within(geoSection());
+      expect(geo.getByRole("button", { name: layer })).toHaveAccessibleDescription("Błąd odczytu");
+      expect(
+        geo.getByRole("button", { name: layer === "Ruch" ? "Kontakty CRM" : "Ruch" }),
+      ).toHaveAccessibleDescription("Dane dostępne");
       fireEvent.click(geo.getByRole("button", { name: layer }));
       expect(geo.getByRole("alert").textContent).toContain("Nie udało się wczytać danych.");
       fireEvent.click(geo.getByRole("button", { name: "Spróbuj ponownie" }));
@@ -189,6 +193,20 @@ describe("TrafficGeoDashboard - niezależne warstwy mapy", () => {
       expect(geo.queryByRole("alert")).toBeNull();
     },
   );
+
+  it("po nieudanym odświeżeniu oznacza nadal dostępne dane jako poprzedni odczyt", () => {
+    h.traffic = { ...failed(), data: { available: true, report: TRAFFIC_REPORT } };
+    render(<TrafficGeoDashboard />);
+    const geo = within(geoSection());
+
+    expect(geo.getByRole("alert")).toBeTruthy();
+    expect(geo.getByRole("status").textContent).toContain("ostatniego udanego odczytu");
+    expect(geo.getByText("Polska")).toBeTruthy();
+
+    fireEvent.click(geo.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(h.traffic.refetch).toHaveBeenCalledTimes(1);
+    expect(h.crm.refetch).not.toHaveBeenCalled();
+  });
 
   it("brak źródła i pusty odczyt mają osobne komunikaty", () => {
     h.traffic = answered({ countries: [] });
