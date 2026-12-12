@@ -400,6 +400,13 @@ export const adminCorePl = {
     sidebar: {
       expand: "Rozszerz",
       collapse: "Zwiń",
+      mode: {
+        label: "Układ paska bocznego",
+        auto: "Automatyczny",
+        expanded: "Rozwinięty",
+        collapsed: "Zwinięty",
+        autoHint: "Dopasowuje pasek do ekranu i trybu edycji.",
+      },
       searchPlaceholder: "Szukaj w panelu (⌘K)",
       searchLabel: "Szukaj w panelu administracyjnym",
       searchClear: "Wyczyść wyszukiwanie",
@@ -1721,6 +1728,13 @@ export const adminCoreEn = {
     sidebar: {
       expand: "Expand",
       collapse: "Collapse",
+      mode: {
+        label: "Sidebar layout",
+        auto: "Automatic",
+        expanded: "Expanded",
+        collapsed: "Collapsed",
+        autoHint: "Adapts the sidebar to the screen and editing view.",
+      },
       searchPlaceholder: "Search the panel (⌘K)",
       searchLabel: "Search the admin panel",
       searchClear: "Clear search",

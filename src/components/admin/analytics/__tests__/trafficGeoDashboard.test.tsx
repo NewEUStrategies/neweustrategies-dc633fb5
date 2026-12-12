@@ -1,44 +1,4 @@
-// `TrafficGeoDashboard` - ruch własny i mapa pochodzenia na /admin/analytics/bi.
-//
-// PO CO. Plik stał na zerze, a jego jedyna racja bytu to PARYTET z pulpitem
-// /admin: te same panele, ta sama funkcja serwerowa, te same stany sekcji.
-// Rozjazd między dwoma ekranami pokazującymi tę samą liczbę jest gorszy niż
-// brak jednego z nich, więc ten plik dowodzi, że warsztat składa sekcje TAK
-// SAMO jak pulpit:
-//
-//   1. OKNO CZASU. Start od „Ten miesiąc", a zakładka okresu przestawia okno
-//      OBU odczytów (ruch i kontakty CRM) - mapa nie może zestawić krajów ruchu
-//      z maja z kontaktami z roku.
-//   2. TRZY STANY SEKCJI z pulpitu: ładowanie, awaria z ponowieniem, brak
-//      źródła. Mapa czeka na OBA odczyty, a jej awaria i ponowienie idą za
-//      ruchem (warstwa CRM jest dodatkiem, nie warunkiem mapy).
-//   3. REZERWA WYSOKOŚCI W TOKU ODCZYTU (NAPRAWA). Pulpit dawał sekcjom ruchu
-//      i mapy `pendingMinHeight` 420 px (CLS 0,532 na /admin), a warsztat -
-//      nie, więc po wczytaniu chunku obie sekcje miały wiersz migotki (~56 px)
-//      i po odczycie rosły o kilkaset pikseli, spychając w dół Web Vitals
-//      i resztę dashboardów. Stała mieszka teraz we wspólnym
-//      `dashboard/sectionReserve.ts`, a asercja niżej oblewa na kodzie bez
-//      rezerwy. Moduł jest ATRAPĄ z wartościami-wartownikami (401/402), bo
-//      asercja na „420px" przepuszczała literał 420 wpisany tu z ręki - czyli
-//      dokładnie ten rozjazd, któremu wspólny moduł ma zapobiec - i zamianę
-//      kluczy ruch/mapa (obie są dziś równe). Prawdziwe wartości przypina na
-//      pulpicie `adminDashboard.test.tsx` - zmiana w `sectionReserve.ts`
-//      oblewa tamte asercje.
-//   4. DANE DO PANELI: raport i okno do `TrafficPanel`, dwie warstwy krajów do
-//      `GeoPanel`. Awaria CRM nie gasi mapy - warstwa kontaktów jest wtedy
-//      pustą tablicą, a nie `undefined`, i nie ma alertu.
-//
-// GRANICA DOWODU. Hooki odczytu są atrapami (ich klucze, okna i funkcje
-// serwerowe dowodzi `dashboard/__tests__/adminDashboard.test.tsx`), panele -
-// instrumentami zapisującymi propsy (ich render dowodzi `dashboardPanels`).
-// `DashboardSection`, `DashboardPeriodTabs` i słownik są PRAWDZIWE, bo to ich
-// napisy i stany widzi administrator.
-//
-// CZEGO TU NIE MA. Pustej warstwy RUCHU jako scenariusza: mapa rysuje się
-// wyłącznie po udanym odczycie ruchu (w toku i po awarii sekcja nie renderuje
-// dzieci), a react-query v5 nie zna sukcesu bez danych - `queryFn` oddające
-// `undefined` kończy się błędem. `?? []` po stronie ruchu to obrona typów
-// (propsy JSX liczą się zawczasu, także w toku odczytu), nie stan ekranu.
+// Ruch własny i niezależne warstwy mapy w warsztacie BI.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { DashboardPeriodId, DashboardRange } from "@/lib/admin/dashboard/period";
@@ -58,7 +18,6 @@ const h = vi.hoisted(() => ({
   traffic: null as unknown as QueryState,
   crm: null as unknown as QueryState,
   trafficPanel: [] as { report: unknown; range: unknown }[],
-  geoPanel: [] as { traffic: unknown[]; leads: unknown[] }[],
   fixedT: null as null | ((key: string) => string),
   // Wartownicy zamiast prawdziwych 420/420: różne od siebie i od wartości
   // produkcyjnej, więc przechodzą tylko przez import wspólnej stałej.
@@ -102,11 +61,8 @@ vi.mock("@/components/admin/dashboard/TrafficPanel", () => ({
     return <div data-testid="traffic-panel" />;
   },
 }));
-vi.mock("@/components/admin/dashboard/GeoPanel", () => ({
-  GeoPanel: (props: { traffic: unknown[]; leads: unknown[] }) => {
-    h.geoPanel.push(props);
-    return <div data-testid="geo-panel" />;
-  },
+vi.mock("@/components/charts/ChoroplethMap", () => ({
+  ChoroplethMap: () => <div data-testid="geo-map" />,
 }));
 
 import { realT } from "@/test/i18nReal";
@@ -134,7 +90,6 @@ function section(title: string): HTMLElement {
   if (!(node instanceof HTMLElement)) throw new Error(`Brak sekcji "${title}"`);
   return node;
 }
-const trafficSection = () => section("Ruch na stronie");
 const geoSection = () => section("Mapa pochodzenia");
 
 const last = <T,>(list: readonly T[]): T | undefined => list[list.length - 1];
@@ -145,7 +100,6 @@ beforeEach(() => {
   h.trafficRanges.length = 0;
   h.crmRanges.length = 0;
   h.trafficPanel.length = 0;
-  h.geoPanel.length = 0;
   h.traffic = answered(TRAFFIC_REPORT);
   h.crm = answered({ countries: CRM_COUNTRIES });
 });
@@ -182,90 +136,88 @@ describe("TrafficGeoDashboard - okno czasu", () => {
   });
 });
 
-describe("TrafficGeoDashboard - stany sekcji", () => {
-  it("w toku odczytu obie sekcje rezerwują wysokość pulpitu i nie pokazują paneli", () => {
+describe("TrafficGeoDashboard - sekcja ruchu", () => {
+  it("rezerwuje miejsce do czasu odczytu i przekazuje raport z właściwym zakresem", () => {
     h.traffic = pending();
-    h.crm = pending();
-    render(<TrafficGeoDashboard />);
+    const { rerender } = render(<TrafficGeoDashboard />);
+    const traffic = within(section("Ruch na stronie"));
+    expect(traffic.getByRole("status").style.minHeight).toBe(`${h.reserve.traffic}px`);
+    expect(traffic.queryByTestId("traffic-panel")).toBeNull();
 
-    for (const [node, reserve] of [
-      [trafficSection(), h.reserve.traffic],
-      [geoSection(), h.reserve.geo],
-    ] as const) {
-      expect(node.getAttribute("aria-busy")).toBe("true");
-      const status = within(node).getByRole("status");
-      expect(status.textContent).toContain("Wczytywanie...");
-      // Ta sama rezerwa, co na /admin - bez niej sekcja rośnie z wiersza
-      // migotki do kilkuset pikseli i spycha w dół resztę dashboardów BI.
-      expect(status.style.minHeight).toBe(`${reserve}px`);
-    }
-    expect(screen.queryByTestId("traffic-panel")).toBeNull();
-    expect(screen.queryByTestId("geo-panel")).toBeNull();
-  });
-
-  it("mapa czeka także na kontakty CRM, choć ruch już dojechał", () => {
-    h.crm = pending();
-    render(<TrafficGeoDashboard />);
-
-    expect(trafficSection().getAttribute("aria-busy")).toBeNull();
-    expect(within(trafficSection()).getByTestId("traffic-panel")).toBeTruthy();
-    expect(geoSection().getAttribute("aria-busy")).toBe("true");
-    expect(within(geoSection()).getByRole("status").style.minHeight).toBe(`${h.reserve.geo}px`);
-    expect(screen.queryByTestId("geo-panel")).toBeNull();
-  });
-
-  it("awaria ruchu gasi obie sekcje alertem, a ponowienie odpytuje ruch", () => {
-    h.traffic = failed();
-    render(<TrafficGeoDashboard />);
-
-    for (const node of [trafficSection(), geoSection()]) {
-      expect(within(node).getByRole("alert").textContent).toContain(
-        "Nie udało się wczytać danych.",
-      );
-      fireEvent.click(within(node).getByRole("button", { name: "Spróbuj ponownie" }));
-    }
-
-    expect(h.traffic.refetch).toHaveBeenCalledTimes(2);
-    expect(h.crm.refetch).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("traffic-panel")).toBeNull();
-    expect(screen.queryByTestId("geo-panel")).toBeNull();
-  });
-
-  it("brak źródła ruchu to napis o migracji, nie awaria - i tylko w sekcji ruchu", () => {
-    h.traffic = answered(TRAFFIC_REPORT, false);
-    render(<TrafficGeoDashboard />);
-
-    expect(within(trafficSection()).getByRole("status").textContent).toContain(
-      "Źródło jeszcze niedostępne",
-    );
-    expect(within(trafficSection()).queryByRole("alert")).toBeNull();
-    // Parytet z pulpitem: mapa nie powtarza tej informacji.
-    expect(within(geoSection()).queryByRole("status")).toBeNull();
+    h.traffic = answered(TRAFFIC_REPORT);
+    rerender(<TrafficGeoDashboard />);
+    expect(traffic.getByTestId("traffic-panel")).toBeTruthy();
+    expect(last(h.trafficPanel)?.report).toBe(TRAFFIC_REPORT);
+    expect(last(h.trafficPanel)?.range).toBe(h.ranges.get("month"));
   });
 });
 
-describe("TrafficGeoDashboard - dane do paneli", () => {
-  it("TrafficPanel dostaje raport ruchu i okno, GeoPanel - kraje ruchu i kontaktów", () => {
+describe("TrafficGeoDashboard - niezależne warstwy mapy", () => {
+  it("ruch jest widoczny, kiedy odczyt kontaktów jeszcze trwa", () => {
+    h.crm = pending();
     render(<TrafficGeoDashboard />);
 
-    expect(within(trafficSection()).getByTestId("traffic-panel")).toBeTruthy();
-    expect(last(h.trafficPanel)?.report).toBe(TRAFFIC_REPORT);
-    expect(last(h.trafficPanel)?.range).toBe(h.ranges.get("month") as DashboardRange);
-    expect(within(geoSection()).getByTestId("geo-panel")).toBeTruthy();
-    expect(last(h.geoPanel)).toEqual({ traffic: TRAFFIC_COUNTRIES, leads: CRM_COUNTRIES });
+    const geo = within(geoSection());
+    expect(geo.getByText("Polska")).toBeTruthy();
+    fireEvent.click(geo.getByRole("button", { name: "Kontakty CRM" }));
+    expect(geo.getByRole("status").textContent).toContain("Wczytywanie...");
+    expect(geo.getByRole("status").style.minHeight).toBe(`${h.reserve.geo}px`);
+    fireEvent.click(geo.getByRole("button", { name: "Ruch" }));
+    expect(geo.getByText("Polska")).toBeTruthy();
   });
 
-  it("awaria kontaktów CRM nie gasi mapy: zostaje warstwa ruchu, kontakty są puste", () => {
-    // Warstwa CRM jest dodatkiem, nie warunkiem mapy (parytet z pulpitem):
-    // administrator widzi „skąd nas czytają" bez alertu, a `GeoPanel` dostaje
-    // pustą tablicę zamiast padać na `undefined.length`.
-    h.crm = failed();
+  it.each(["Ruch", "Kontakty CRM"] as const)(
+    "awaria warstwy %s pozwala ponowić tylko jej zapytanie i obejrzeć drugą warstwę",
+    (layer) => {
+      const broken = failed();
+      if (layer === "Ruch") h.traffic = broken;
+      else h.crm = broken;
+
+      render(<TrafficGeoDashboard />);
+      const geo = within(geoSection());
+      expect(geo.getByRole("button", { name: layer })).toHaveAccessibleDescription("Błąd odczytu");
+      expect(
+        geo.getByRole("button", { name: layer === "Ruch" ? "Kontakty CRM" : "Ruch" }),
+      ).toHaveAccessibleDescription("Dane dostępne");
+      fireEvent.click(geo.getByRole("button", { name: layer }));
+      expect(geo.getByRole("alert").textContent).toContain("Nie udało się wczytać danych.");
+      fireEvent.click(geo.getByRole("button", { name: "Spróbuj ponownie" }));
+      expect(broken.refetch).toHaveBeenCalledTimes(1);
+
+      const other = layer === "Ruch" ? h.crm : h.traffic;
+      expect(other.refetch).not.toHaveBeenCalled();
+      fireEvent.click(
+        geo.getByRole("button", { name: layer === "Ruch" ? "Kontakty CRM" : "Ruch" }),
+      );
+      expect(geo.getByText(layer === "Ruch" ? "Niemcy" : "Polska")).toBeTruthy();
+      expect(geo.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it("po nieudanym odświeżeniu oznacza nadal dostępne dane jako poprzedni odczyt", () => {
+    h.traffic = { ...failed(), data: { available: true, report: TRAFFIC_REPORT } };
+    render(<TrafficGeoDashboard />);
+    const geo = within(geoSection());
+
+    expect(geo.getByRole("alert")).toBeTruthy();
+    expect(geo.getByRole("status").textContent).toContain("ostatniego udanego odczytu");
+    expect(geo.getByText("Polska")).toBeTruthy();
+
+    fireEvent.click(geo.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(h.traffic.refetch).toHaveBeenCalledTimes(1);
+    expect(h.crm.refetch).not.toHaveBeenCalled();
+  });
+
+  it("brak źródła i pusty odczyt mają osobne komunikaty", () => {
+    h.traffic = answered({ countries: [] });
+    h.crm = answered({ countries: [] }, false);
     render(<TrafficGeoDashboard />);
 
-    expect(within(trafficSection()).getByTestId("traffic-panel")).toBeTruthy();
-    expect(geoSection().getAttribute("aria-busy")).toBeNull();
-    expect(within(geoSection()).getByTestId("geo-panel")).toBeTruthy();
-    expect(within(geoSection()).queryByRole("alert")).toBeNull();
-    expect(last(h.geoPanel)).toEqual({ traffic: TRAFFIC_COUNTRIES, leads: [] });
+    const geo = within(geoSection());
+    expect(geo.getByText("Brak danych geograficznych w tym okresie.")).toBeTruthy();
+    fireEvent.click(geo.getByRole("button", { name: "Kontakty CRM" }));
+    expect(geo.getByRole("status").textContent).toContain("Źródło jeszcze niedostępne");
+    expect(geo.queryByText("Brak danych geograficznych w tym okresie.")).toBeNull();
+    expect(geo.queryByRole("alert")).toBeNull();
   });
 });

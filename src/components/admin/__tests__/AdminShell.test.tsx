@@ -4,7 +4,7 @@
  *
  * CO TEN PLIK PRZYPINA (i dlaczego akurat to).
  *  1. TRZY NIEZALEŻNE DROGI DO TRYBU ZWINIĘTEGO. `compact` liczy się ze wzoru
- *     `((trasa edycji || wymuszenie) && brak extrasów) || styl "style-4"`, więc
+ *     w automacie trasa edycji bez extrasów lub styl "style-4" zwija pasek, więc
  *     każdy człon jest osobnym przypadkiem - razem z przypadkiem, w którym
  *     panel z własną nawigacją (extras) ODBIERA zwinięcie trasie edycji. Bez
  *     tego ostatniego dowodu regresja „edytor wyglądu zwija sobie sidebar
@@ -52,15 +52,6 @@
  * `ThemeProvider` (localStorage + klasa na <html>), cała warstwa
  * `@/lib/admin/adminNav` (budowa grup, wyszukiwarka, rozstrzyganie aktywnej
  * pozycji), `AdminSidebarExtrasProvider` oraz Radix Tooltip.
- *
- * ZNALEZISKA przypięte niżej jako `it.fails` (defekt istniejący; naprawa ma
- * być widoczna jako zmiana testu, nie cicha zmiana zachowania):
- *  * przycisk rozwijający sidebar w trybie zwiniętym nie ma ŻADNEJ dostępnej
- *    nazwy (bliźniaczy przycisk zwijania ma `title`);
- *  * `SidebarRowButton` nie przepuszcza propsów wstrzykiwanych przez Radix
- *    Slot, więc podpowiedzi w trybie zwiniętym nie działają dla motywu,
- *    języka i wylogowania - a to jedyny nośnik etykiety, gdy napis jest
- *    ukryty.
  *
  * ŚWIADOMIE POZA ZAKRESEM: `SidebarRowButton` i `SidebarExternalNavLink` jako
  * atomy (mają własne pliki testowe), zawartość ekranów panelu (`children` to
@@ -338,23 +329,44 @@ describe("AdminShell - tryby sidebara", () => {
     expect(searchBox()).toBeInTheDocument();
     expect(screen.getByText("New European Strategies", { exact: false })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: dict()("admin.sidebar.collapse") }),
+      screen.getByRole("button", { name: dict()("admin.sidebar.mode.label") }),
     ).toBeInTheDocument();
     expect(screen.getByText("treść ekranu")).toBeInTheDocument();
   });
 
-  it("przycisk zwijania przełącza szerokość i chowa wyszukiwarkę, a ponowny klik ją przywraca", () => {
+  it("wszystkie trzy tryby są dostępne spod tego samego przycisku", () => {
     renderShell({ pathname: "/admin" });
 
-    fireEvent.click(screen.getByRole("button", { name: dict()("admin.sidebar.collapse") }));
+    const control = screen.getByRole("button", { name: dict()("admin.sidebar.mode.label") });
+    fireEvent.click(control);
+    expect(screen.getByRole("radio", { name: dict()("admin.sidebar.mode.auto") })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: dict()("admin.sidebar.mode.collapsed") }));
     expect(sidebar().className).toContain("w-12");
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
 
-    const expander = sidebar().querySelectorAll("[data-sidebar-toggle]");
-    expect(expander).toHaveLength(1);
-    fireEvent.click(expander[0]);
+    fireEvent.click(screen.getByRole("radio", { name: dict()("admin.sidebar.mode.expanded") }));
     expect(sidebar().className).toContain("w-56");
     expect(searchBox()).toBeInTheDocument();
+    expect(control).toBeInTheDocument();
+  });
+
+  it.each([
+    { pathname: "/admin/posts/abc", themeOptions: undefined },
+    { pathname: "/admin", themeOptions: { sidebars: { style: "style-4" as const } } },
+  ])("pozwala rozwinąć pasek z domyślnie zwiniętego widoku ($pathname)", (options) => {
+    const { unmount } = renderShell(options);
+    fireEvent.click(screen.getByRole("button", { name: dict()("admin.sidebar.mode.label") }));
+    fireEvent.click(screen.getByRole("radio", { name: dict()("admin.sidebar.mode.expanded") }));
+    expect(sidebar()).toHaveAttribute("data-sidebar-expanded", "true");
+    expect(searchBox()).toBeInTheDocument();
+
+    unmount();
+    renderShell(options);
+    expect(searchBox()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: dict()("admin.sidebar.mode.label") }));
+    fireEvent.click(screen.getByRole("radio", { name: dict()("admin.sidebar.mode.auto") }));
+    expect(sidebar()).not.toHaveAttribute("data-sidebar-expanded");
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
   it("trasa edycji wpisu zwija sidebar bez klikania i zwęża kontener treści", () => {
@@ -1077,28 +1089,14 @@ describe("AdminShell - podpowiedzi w trybie zwiniętym", () => {
     expect(row).toHaveAttribute("title", dict()("admin.nav.posts"));
   });
 
-  it.fails(
-    "DEFEKT: przycisk rozwijający zwinięty sidebar nie ma żadnej dostępnej nazwy (bliźniaczy przycisk zwijania ma `title`)",
-    () => {
-      renderShell({ pathname: "/admin/posts/abc" });
+  it("przycisk motywu zachowuje dostępną nazwę i podpowiedź w zwiniętym pasku", () => {
+    renderShell({ pathname: "/admin/posts/abc" });
 
-      expect(
-        screen.getByRole("button", { name: dict()("admin.sidebar.expand") }),
-      ).toBeInTheDocument();
-    },
-  );
-
-  it.fails(
-    "DEFEKT: `SidebarRowButton` nie przepuszcza propsów Radix Slot, więc w trybie zwiniętym motyw/język/wylogowanie nie mają podpowiedzi (a napis jest ukryty)",
-    () => {
-      renderShell({ pathname: "/admin/posts/abc" });
-
-      expect(screen.getByRole("button", { name: dict()("admin.theme") })).toHaveAttribute(
-        "data-state",
-        "closed",
-      );
-    },
-  );
+    expect(screen.getByRole("button", { name: dict()("admin.theme") })).toHaveAttribute(
+      "data-state",
+      "closed",
+    );
+  });
 });
 
 describe("AdminShell - kontener treści", () => {

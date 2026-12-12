@@ -7,7 +7,6 @@ import {
   Moon,
   Sun,
   Globe,
-  PanelLeft,
   ChevronRight,
   ChevronDown,
   Search,
@@ -16,7 +15,16 @@ import {
 } from "@/lib/lucide-shim";
 import { useTheme } from "@/components/ThemeProvider";
 import { AdminLangBar } from "@/components/admin/AdminLangBar";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
+import { AdminSidebarModeControl } from "@/components/admin/AdminSidebarModeControl";
 import {
   buildAdminNavGroups,
   isCompactSidebarRoute,
@@ -42,6 +50,7 @@ import {
   adminSidebarWidthClass,
   isAdminSidebarCompact,
   isAdminThemeOptionsRoute,
+  type AdminSidebarMode,
 } from "@/components/admin/adminShellGeometry";
 
 import { resolveSetting, siteSettingsQueryOptions, useSiteSetting } from "@/lib/useSiteSetting";
@@ -49,6 +58,8 @@ import { useQuery } from "@tanstack/react-query";
 import {
   readRememberedSidebarStyle,
   rememberSidebarStyle,
+  readSidebarMode,
+  saveSidebarMode,
 } from "@/lib/admin/sidebarStylePreference";
 import { useClubPendingCounts } from "@/lib/clubs/useClubs";
 import { cn } from "@/lib/utils";
@@ -79,7 +90,7 @@ const SIDEBAR_LOGO_DEFAULTS: SidebarLogoCfg = {
   sidebars: { style: "style-1" },
 };
 
-type SidebarRowButtonProps = {
+type SidebarRowButtonProps = Omit<ComponentPropsWithRef<"button">, "children" | "onClick"> & {
   icon?: React.ComponentType<{ className?: string }>;
   label: ReactNode;
   title?: string;
@@ -101,12 +112,18 @@ export function SidebarRowButton({
   tone = "default",
   active = false,
   onClick,
+  className,
+  ...buttonProps
 }: SidebarRowButtonProps) {
   return (
     <button
+      {...buttonProps}
       type="button"
       onClick={onClick}
       title={compact ? undefined : title}
+      aria-label={
+        buttonProps["aria-label"] ?? (compact && typeof label === "string" ? label : undefined)
+      }
       data-sidebar="menu-button"
       className={cn(
         "w-full flex items-center py-1 rounded-md text-[13px] text-left transition",
@@ -117,6 +134,7 @@ export function SidebarRowButton({
             ? "border-l-2 border-brand bg-brand/10 text-brand font-medium"
             : "border-l-2 border-transparent hover:bg-muted text-foreground"),
         tone === "default" && "text-muted-foreground hover:bg-muted",
+        className,
       )}
     >
       {Icon && <Icon className="w-3 h-3 shrink-0" />}
@@ -165,6 +183,7 @@ export function SidebarExternalNavLink({
       target="_blank"
       rel="noopener noreferrer"
       title={title ?? (compact ? undefined : `${label} - ${hint}`)}
+      aria-label={compact ? `${label} - ${hint}` : rest["aria-label"]}
       data-sidebar="menu-button"
       data-external-link="true"
       className={cn(
@@ -262,6 +281,7 @@ function AdminNavRow({
       activeOptions={{ exact: true }}
       onClick={onNavigate}
       title={compact ? undefined : item.label}
+      aria-label={compact ? item.label : undefined}
       data-sidebar="menu-button"
       data-active={active ? "true" : "false"}
       className={cn(
@@ -301,6 +321,22 @@ export function AdminShell({
       <AdminShellInner hideSidebar={hideSidebar}>{children}</AdminShellInner>
     </AdminSidebarExtrasProvider>
   );
+}
+
+const NARROW_SIDEBAR_QUERY = "(max-width: 639px)";
+
+function subscribeToSidebarViewport(onChange: () => void) {
+  const query = window.matchMedia(NARROW_SIDEBAR_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function isNarrowSidebarViewport() {
+  return window.matchMedia(NARROW_SIDEBAR_QUERY).matches;
+}
+
+function isNarrowSidebarOnServer() {
+  return false;
 }
 
 function AdminShellInner({
@@ -363,16 +399,24 @@ function AdminShellInner({
 
   const isEditRoute = isCompactSidebarRoute(path);
   const isThemeOptions = isAdminThemeOptionsRoute(path);
-  const [forceCompact, setForceCompact] = useState(false);
-  // FORMUŁA ZWINIĘCIA MIESZKA W `adminShellGeometry` - ta sama, z której liczy
-  // ją szkielet SSR. Powłoka dokłada do niej dwa człony, których przed
-  // hydratacją nie ma: przycisk zwijania i slot `extras` podstron.
+  const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
+  const isNarrow = useSyncExternalStore(
+    subscribeToSidebarViewport,
+    isNarrowSidebarViewport,
+    isNarrowSidebarOnServer,
+  );
   const compact = isAdminSidebarCompact({
     isEditRoute,
+    isNarrow,
     style: sidebarStyle,
-    forceCompact,
+    mode: sidebarMode,
     hasExtras: Boolean(extras),
   });
+
+  function updateSidebarMode(mode: AdminSidebarMode) {
+    setSidebarMode(mode);
+    saveSidebarMode(mode);
+  }
 
   const groups = useMemo(
     () => buildAdminNavGroups({ t, isAdmin, isSuperAdmin, clubPending, roles }),
@@ -391,7 +435,7 @@ function AdminShellInner({
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
   const results = useMemo(() => searchAdminNav(groups, query), [groups, query]);
-  const searching = query.trim().length > 0;
+  const searching = !compact && query.trim().length > 0;
 
   // Grupy zwijane; stan trzymany lokalnie w przeglądarce, żeby układ panelu
   // przetrwał przeładowanie. Grupa z aktywną trasą jest zawsze rozwinięta.
@@ -429,10 +473,11 @@ function AdminShellInner({
   // wygrywał panel, a raz paleta.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      const field = searchRef.current;
+      if (field && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
+        field.focus();
+        field.select();
       }
     };
     window.addEventListener("keydown", onKey, { capture: true });
@@ -451,6 +496,7 @@ function AdminShellInner({
         <aside
           data-sidebar="sidebar"
           data-sidebar-style={sidebarStyle}
+          data-sidebar-expanded={!compact || undefined}
           style={{ viewTransitionName: "admin-sidebar" }}
           className={cn(
             adminSidebarWidthClass(compact),
@@ -460,7 +506,7 @@ function AdminShellInner({
         >
           <TooltipProvider delayDuration={0}>
             <div className={ADMIN_SIDEBAR_BRAND_BOX_CLASS}>
-              <div className={`flex items-center ${compact ? "justify-center" : "gap-2"}`}>
+              <div className={`flex items-center ${compact ? "flex-col gap-2" : "gap-2"}`}>
                 <SidebarTooltip label={t("admin.nav.dashboard")} compact={compact}>
                   <Link
                     to="/admin"
@@ -477,28 +523,12 @@ function AdminShellInner({
                     <SidebarBrand compact={compact} />
                   </Link>
                 </SidebarTooltip>
-                {!compact && (
-                  <button
-                    onClick={() => setForceCompact((s) => !s)}
-                    data-sidebar-toggle
-                    className="ml-auto text-muted-foreground hover:text-foreground shrink-0 bg-transparent hover:bg-transparent"
-                    title={t("admin.sidebar.collapse")}
-                  >
-                    <PanelLeft className="w-4 h-4 rotate-180 transition-transform" />
-                  </button>
-                )}
+                <AdminSidebarModeControl
+                  compact={compact}
+                  mode={sidebarMode}
+                  onChange={updateSidebarMode}
+                />
               </div>
-              {compact && (
-                <SidebarTooltip label={t("admin.sidebar.expand")} compact={compact}>
-                  <button
-                    onClick={() => setForceCompact((s) => !s)}
-                    data-sidebar-toggle
-                    className="mt-2 mx-auto flex text-muted-foreground hover:text-foreground bg-transparent hover:bg-transparent"
-                  >
-                    <PanelLeft className="w-4 h-4" />
-                  </button>
-                </SidebarTooltip>
-              )}
             </div>
             {!compact && (
               <div className={ADMIN_SIDEBAR_SEARCH_BOX_CLASS}>
@@ -640,6 +670,7 @@ function AdminShellInner({
                 <Link
                   to="/"
                   title={compact ? undefined : t("admin.viewSite")}
+                  aria-label={compact ? t("admin.viewSite") : undefined}
                   data-sidebar="menu-button"
                   className={`flex items-center py-1 rounded-md text-[13px] text-muted-foreground hover:bg-muted ${compact ? "justify-center px-0" : "gap-1.5 px-2"}`}
                 >
@@ -712,7 +743,10 @@ function SidebarBrand({ compact }: { compact: boolean }) {
     return iconSrc ? (
       <img src={iconSrc} alt="Logo" className="w-8 h-8 object-contain" />
     ) : (
-      <span className="text-base">New European Strategies</span>
+      <span className="font-semibold">
+        <span aria-hidden="true">NES</span>
+        <span className="sr-only">New European Strategies</span>
+      </span>
     );
   }
   return expandedSrc ? (

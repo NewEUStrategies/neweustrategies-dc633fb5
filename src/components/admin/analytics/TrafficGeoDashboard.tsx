@@ -60,19 +60,7 @@ export function TrafficGeoDashboard() {
         {traffic.data ? <TrafficPanel report={traffic.data.report} range={range} /> : null}
       </DashboardSection>
 
-      <DashboardSection
-        title={t("adminDashboard.geo.title")}
-        subtitle={t("adminDashboard.geo.subtitle")}
-        isPending={traffic.isPending || crm.isPending}
-        isError={traffic.isError}
-        onRetry={() => void traffic.refetch()}
-        pendingMinHeight={SECTION_RESERVE_PX.geo}
-      >
-        <GeoPanel
-          traffic={traffic.data?.report.countries ?? []}
-          leads={crm.data?.report.countries ?? []}
-        />
-      </DashboardSection>
+      <GeoPanel traffic={traffic} leads={crm} />
     </div>
   );
 }

@@ -68,47 +68,51 @@ function windowPayload(range: DashboardRange) {
 // dowolnie długo; okno rosnące trzeba odświeżać. `complete` mówi, które to które.
 const staleFor = (range: DashboardRange) => (range.complete ? 30 * 60_000 : 60_000);
 
-export function useTrafficQuery(range: DashboardRange) {
+export function useTrafficQuery(range: DashboardRange, enabled = true) {
   const fetch = useServerFn(getDashboardTraffic);
   const tenantId = useRequiredTenant();
   return useQuery({
     queryKey: dashboardQueryKey(tenantId, "traffic", range),
     queryFn: () => fetch({ data: windowPayload(range) }),
+    enabled,
     staleTime: staleFor(range),
   });
 }
 
-export function useCrmQuery(range: DashboardRange) {
+export function useCrmQuery(range: DashboardRange, enabled = true) {
   const fetch = useServerFn(getDashboardCrm);
   const tenantId = useRequiredTenant();
   return useQuery({
     queryKey: dashboardQueryKey(tenantId, "crm", range),
     queryFn: () => fetch({ data: windowPayload(range) }),
+    enabled,
     staleTime: staleFor(range),
   });
 }
 
-export function useMarketingQuery(range: DashboardRange) {
+export function useMarketingQuery(range: DashboardRange, enabled = true) {
   const fetch = useServerFn(getDashboardMarketing);
   const tenantId = useRequiredTenant();
   return useQuery({
     queryKey: dashboardQueryKey(tenantId, "marketing", range),
     queryFn: () => fetch({ data: windowPayload(range) }),
+    enabled,
     staleTime: staleFor(range),
   });
 }
 
-export function useAudienceQuery(range: DashboardRange) {
+export function useAudienceQuery(range: DashboardRange, enabled = true) {
   const fetch = useServerFn(getDashboardAudience);
   const tenantId = useRequiredTenant();
   return useQuery({
     queryKey: dashboardQueryKey(tenantId, "audience", range),
     queryFn: () => fetch({ data: windowPayload(range) }),
+    enabled,
     staleTime: staleFor(range),
   });
 }
 
-export function useContentQuery(range: DashboardRange) {
+export function useContentQuery(range: DashboardRange, enabled = true) {
   const fetch = useServerFn(getDashboardContent);
   const tenantId = useRequiredTenant();
   const { i18n } = useTranslation();
@@ -118,6 +122,7 @@ export function useContentQuery(range: DashboardRange) {
   return useQuery({
     queryKey: dashboardQueryKey(tenantId, "content", range, [lang]),
     queryFn: () => fetch({ data: { ...windowPayload(range), lang } }),
+    enabled,
     staleTime: staleFor(range),
   });
 }

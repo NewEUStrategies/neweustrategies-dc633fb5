@@ -8,6 +8,17 @@ const pl = {
     title: "Kokpit",
     subtitle: "Ruch, sprzedaż, marketing i społeczność w jednym miejscu.",
 
+    view: {
+      label: "Widok kokpitu",
+      management: "Zarządzanie",
+      editorial: "Redakcja",
+      marketing: "Marketing",
+      sales: "Sprzedaż",
+      chooseSections: "Sekcje kokpitu",
+      empty: "Wybierz sekcje kokpitu, aby dodać raporty do tego widoku.",
+      reset: "Przywróć domyślne sekcje",
+    },
+
     period: {
       label: "Okres",
       realtime: "Na żywo",
@@ -92,6 +103,16 @@ const pl = {
       mapTraffic: "Ruch wg kraju",
       mapLeads: "Kontakty wg kraju",
       source: { traffic: "Ruch", leads: "Kontakty CRM" },
+      sourceLabel: "Źródło danych mapy",
+      regionLabel: "Zasięg mapy",
+      status: {
+        pending: "Wczytywanie",
+        ready: "Dane dostępne",
+        empty: "Brak danych",
+        error: "Błąd odczytu",
+        unavailable: "Źródło niedostępne",
+      },
+      previousData: "Poniżej są dane z ostatniego udanego odczytu.",
       region: { europe: "Europa", world: "Świat" },
       unitSessions: " sesji",
       unitLeads: " kontaktów",
@@ -100,6 +121,7 @@ const pl = {
       noGeo: "Brak danych geograficznych w tym okresie.",
       noGeoHint:
         "Kraj zapisujemy od wdrożenia pomiaru - starsze zdarzenia go nie mają, więc długie okresy bywają uboższe niż krótkie.",
+      noLeadsHint: "W tym okresie żaden kontakt CRM nie ma zapisanego kraju.",
     },
 
     crm: {
@@ -247,6 +269,17 @@ const en = {
     title: "Dashboard",
     subtitle: "Traffic, sales, marketing and community in one place.",
 
+    view: {
+      label: "Dashboard view",
+      management: "Management",
+      editorial: "Editorial",
+      marketing: "Marketing",
+      sales: "Sales",
+      chooseSections: "Dashboard sections",
+      empty: "Choose dashboard sections to add reports to this view.",
+      reset: "Restore default sections",
+    },
+
     period: {
       label: "Period",
       realtime: "Live",
@@ -321,6 +354,16 @@ const en = {
       mapTraffic: "Traffic by country",
       mapLeads: "Contacts by country",
       source: { traffic: "Traffic", leads: "CRM contacts" },
+      sourceLabel: "Map data source",
+      regionLabel: "Map region",
+      status: {
+        pending: "Loading",
+        ready: "Data available",
+        empty: "No data",
+        error: "Read failed",
+        unavailable: "Source unavailable",
+      },
+      previousData: "The map shows data from the last successful request.",
       region: { europe: "Europe", world: "World" },
       unitSessions: " sessions",
       unitLeads: " contacts",
@@ -329,6 +372,7 @@ const en = {
       noGeo: "No geographic data in this period.",
       noGeoHint:
         "Country is recorded from the day measurement shipped - older events lack it, so long periods can look thinner than short ones.",
+      noLeadsHint: "No CRM contacts in this period have a recorded country.",
     },
 
     crm: {

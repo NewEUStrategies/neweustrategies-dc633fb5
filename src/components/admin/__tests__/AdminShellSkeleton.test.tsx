@@ -157,7 +157,9 @@ describe("wariant paska najemcy steruje geometrią szkieletu", () => {
 describe("selektory arkusza trafiają w szkielet", () => {
   /** Blok reguł dokładnie tego selektora wariantu (bez potomków). */
   function styleBlock(style: SidebarStyle): string {
-    const selector = `aside[data-sidebar="sidebar"][data-sidebar-style="${style}"] {`;
+    const selector =
+      `aside[data-sidebar="sidebar"][data-sidebar-style="${style}"]` +
+      (style === "style-4" ? ':not([data-sidebar-expanded="true"]) {' : " {");
     const at = SITE_CSS.indexOf(selector);
     if (at === -1) return "";
     const end = SITE_CSS.indexOf("}", at);

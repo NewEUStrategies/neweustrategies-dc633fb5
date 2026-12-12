@@ -22,6 +22,7 @@
 //     jedno przesunięcie w momencie zapisu, potem znów stabilnie.
 //   * Brak dostępu do `localStorage` (tryb prywatny, zablokowane dane witryny)
 //     to zejście do dzisiejszego zachowania, nigdy wyjątek.
+import type { AdminSidebarMode } from "@/components/admin/adminShellGeometry";
 import type { SidebarStyle } from "@/lib/builder/sidebarStyles";
 
 const STORAGE_KEY = "nes.admin.sidebar-style";
@@ -61,5 +62,25 @@ export function rememberSidebarStyle(style: SidebarStyle): void {
     window.localStorage.setItem(STORAGE_KEY, style);
   } catch {
     /* brak dostępu do storage - preferencja widoku nie jest warta wyjątku */
+  }
+}
+
+const MODE_KEY = "nes.admin.sidebar-mode";
+
+export function readSidebarMode(): AdminSidebarMode {
+  try {
+    const value = window.localStorage.getItem(MODE_KEY);
+    if (value === "expanded" || value === "collapsed") return value;
+  } catch {
+    // The browser may block access to storage.
+  }
+  return "auto";
+}
+
+export function saveSidebarMode(mode: AdminSidebarMode): void {
+  try {
+    window.localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // The choice still applies while the shell is mounted.
   }
 }
