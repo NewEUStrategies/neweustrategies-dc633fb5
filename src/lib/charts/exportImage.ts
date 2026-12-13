@@ -238,9 +238,10 @@ function svgZKluczem(
       const tusz = normalizujKolor(wpis.textColor) ?? "#000000";
       const probka = doc.createElementNS(SVG_NS, "rect");
       probka.setAttribute("x", String(x));
-      probka.setAttribute("y", String(y - KLUCZ.probka / 2));
+      const height = wpis.lineWidth ?? KLUCZ.probka;
+      probka.setAttribute("y", String(y - height / 2));
       probka.setAttribute("width", String(KLUCZ.probka));
-      probka.setAttribute("height", String(KLUCZ.probka));
+      probka.setAttribute("height", String(height));
       probka.setAttribute("fill", normalizujKolor(wpis.color) ?? tusz);
       grupa.appendChild(probka);
       if (wpis.kreskowanie) {
@@ -322,11 +323,8 @@ export interface WpisKlucza {
   color: string;
   /** Kolor NAPISU. Osobny, bo próbka i napis mają różne progi kontrastu. */
   textColor: string;
-  /**
-   * Kreskowanie próbki - linie `linia` co `odstep` px CSS (grubość `grubosc`)
-   * na tle `color`. Kartogram znaczy tak kraje bez danych; płaski kolor
-   * w pliku czytałby się jak jeszcze jedna klasa skali.
-   */
+  /** Grubość próbki liniowej, np. granicy państwa. */
+  lineWidth?: number;
   kreskowanie?: { linia: string; odstep: number; grubosc: number };
 }
 
@@ -474,7 +472,8 @@ export async function svgDoPng(
         let x = KLUCZ.marginesX;
         for (const wpis of wiersz) {
           ctx.fillStyle = wpis.color;
-          ctx.fillRect(x, y - KLUCZ.probka / 2, KLUCZ.probka, KLUCZ.probka);
+          const height = wpis.lineWidth ?? KLUCZ.probka;
+          ctx.fillRect(x, y - height / 2, KLUCZ.probka, height);
           if (wpis.kreskowanie) {
             const k = wpis.kreskowanie;
             ctx.save();

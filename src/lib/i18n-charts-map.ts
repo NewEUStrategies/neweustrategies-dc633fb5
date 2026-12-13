@@ -25,6 +25,32 @@ import i18n from "@/lib/i18n";
 
 const pl = {
   chartsMap: {
+    detail: {
+      drag: "Przeciągnij mapę lub użyj strzałek.",
+      open: "Wybierz państwo, aby zobaczyć regiony.",
+      navigation: "Nawigacja po mapie",
+      retry: "Spróbuj ponownie",
+      zoomIn: "Przybliż mapę",
+      zoomOut: "Oddal mapę",
+      reset: "Przywróć widok",
+      back: "Wróć do mapy",
+      regional: "Dane regionalne",
+      regionalHelp:
+        "Kolory pokazują wartości regionów. Szare pola oznaczają brak danych regionalnych.",
+      highlight: "Wyróżnienie autorskie ({{n}})",
+      border: "Granica państwa",
+      main: "Główna część kraju",
+      full: "Całe terytorium",
+      frame: "Zasięg mapy",
+      divisions: "Granice administracyjne",
+      neighbours: "Sąsiednie państwa",
+      national: "Dane krajowe",
+      outside: "Pozostałe kraje w tabeli ({{n}})",
+      separate: "Oddzielne kadry w różnych skalach geograficznych",
+      missing: "Brak podziału w źródle dla {{names}}",
+      help: "Kolor przedstawia wartość dla całego kraju. Najedź na region lub dotknij go, aby poznać nazwę.",
+      source: "Granice według Natural Earth, wersja 5.1.1",
+    },
     schemes: {
       blue: "niebieski",
       slate: "łupkowy",
@@ -38,16 +64,14 @@ const pl = {
       continuous: "skala ciągła",
     },
     table: {
+      division: "Region i państwo",
       country: "Kraj",
       value: "Wartość",
     },
     empty: "Brak danych mapy.",
     loadError: "Nie udało się wczytać mapy.",
-    // Kraj BEZ wartości - tooltip i legenda (próbka kreskowana).
+    // Kraj BEZ wartości - tooltip i legenda.
     noData: "brak danych",
-    // Ta sama pozycja w kluczu PNG: płótno eksportu maluje próbkę jednym
-    // kolorem, więc kreskowanie mówi słowami.
-    noDataHatched: "brak danych (kreskowanie)",
     // Przedział klasy w legendzie i w tooltipie. Słowami, nie łącznikiem:
     // „-5 - 3%" przy wartościach ujemnych czyta się jak odejmowanie.
     range: "od {{from}} do {{to}}",
@@ -58,6 +82,9 @@ const pl = {
       range: "Przedział",
     },
     legend: {
+      filter: "Filtruj",
+      minimum: "Wartość od",
+      reset: "Pokaż wszystko",
       label: "Legenda mapy",
       method: "Podział: {{method}}",
       midpoint: "Punkt środkowy: {{value}}",
@@ -69,7 +96,7 @@ const pl = {
     // o osiach i seriach, których kartogram nie ma.
     read: {
       elements:
-        "Każdy kraj ma kolor według swojej wartości. Kraje kreskowane nie mają danych. Pełne liczby, także dla regionów spoza mapy, są w tabeli danych pod mapą.",
+        "Każdy kraj ma kolor według swojej wartości. Szary kolor oznacza brak danych. Pełne liczby, także dla regionów spoza mapy, są w tabeli danych pod mapą.",
       coloursSequential:
         "Schemat: {{scheme}}. Im wyraźniej kolor odcina się od tła, tym wyższa wartość.",
       coloursDiverging:
@@ -91,6 +118,31 @@ const pl = {
 
 const en: typeof pl = {
   chartsMap: {
+    detail: {
+      drag: "Drag the map or use the arrow keys.",
+      open: "Select a country to see its regions.",
+      navigation: "Map navigation",
+      retry: "Try again",
+      zoomIn: "Zoom in",
+      zoomOut: "Zoom out",
+      reset: "Reset map",
+      back: "Back to map",
+      regional: "Regional data",
+      regionalHelp: "Colours represent regional values. Grey indicates missing regional data.",
+      highlight: "Author highlight ({{n}})",
+      border: "National border",
+      main: "Main area",
+      full: "Entire territory",
+      frame: "Map extent",
+      divisions: "Administrative boundaries",
+      neighbours: "Neighbouring countries",
+      national: "National data",
+      outside: "Other countries in the table ({{n}})",
+      separate: "Separate views at different geographic scales",
+      missing: "No subdivision data for {{names}}",
+      help: "Colours show country-level values. Hover over or tap a region to see its name.",
+      source: "Boundaries from Natural Earth, version 5.1.1",
+    },
     schemes: {
       blue: "Blue",
       slate: "Slate",
@@ -103,13 +155,13 @@ const en: typeof pl = {
       continuous: "Continuous scale",
     },
     table: {
+      division: "Region and country",
       country: "Country",
       value: "Value",
     },
     empty: "No map data.",
     loadError: "Map failed to load.",
     noData: "no data",
-    noDataHatched: "no data (hatched)",
     range: "{{from}} to {{to}}",
     tip: {
       value: "Value",
@@ -118,6 +170,9 @@ const en: typeof pl = {
       range: "Class range",
     },
     legend: {
+      filter: "Filter",
+      minimum: "Minimum value",
+      reset: "Show all",
       label: "Map legend",
       method: "Classes: {{method}}",
       midpoint: "Midpoint: {{value}}",
@@ -127,7 +182,7 @@ const en: typeof pl = {
     },
     read: {
       elements:
-        "Each country is coloured by its value. Hatched countries have no data. The full figures, including regions outside the map, are in the data table below the map.",
+        "Each country is coloured by its value. Grey indicates no data. The full figures, including regions outside the map, are in the data table below the map.",
       coloursSequential:
         "Scheme: {{scheme}}. The more a colour stands out from the background, the higher the value.",
       coloursDiverging:

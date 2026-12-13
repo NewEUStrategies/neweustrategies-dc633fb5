@@ -27,7 +27,7 @@
 // danymi), fokusowalności wyłącznie krajów Z DANYMI, obu języków na każdym
 // napisie i izolacji między przestrzeniami roboczymi.
 //
-// Reguły dołożone w PR2 (klasy, schematy, kreskowanie „brak danych", obrys
+// Reguły dołożone w PR2 (klasy, schematy, kolor „brak danych", obrys
 // dwutonowy, dotyk, meta panelu, eksport) mają własne pliki:
 // `choroplethMapSpec.test.tsx`, `mapLegend.test.tsx`,
 // `mapPublishedLook.test.tsx` i bramkę `mapOutlineContrast.test.ts`.
@@ -135,7 +135,10 @@ const tip = (root: HTMLElement): Element | null => root.querySelector(".neh-tool
 const legendBox = (root: HTMLElement): HTMLElement | null =>
   root.querySelector<HTMLElement>("span[aria-hidden].rounded-full")?.parentElement ?? null;
 
-function openTable(root: HTMLElement, name: RegExp | string = /dane|data/i): HTMLTableElement {
+function openTable(
+  root: HTMLElement,
+  name: RegExp | string = /pokaż dane|show data/i,
+): HTMLTableElement {
   fireEvent.click(within(root).getByRole("button", { name }));
   const table = root.querySelector("table");
   if (!table) throw new Error("brak tabeli danych");
@@ -447,37 +450,14 @@ describe("ChoroplethMap - kraje bez danych", () => {
     expect(kolejnosc).toEqual([false, false, true, true]);
   });
 
-  it("tło jest KRESKOWANE wzorem na tokenach --chart-map-nodata*, nie płaskim kolorem", async () => {
-    // PR2: kolor „brak danych" stoi blisko płyty (w ciemnym motywie
-    // --chart-map-nodata to 1,07:1 do karty), więc różnicę niesie
-    // KRESKOWANIE - wzór SVG, którego tło i linie idą z tokenów obu motywów.
-    // Tokeny muszą istnieć w obu blokach arkusza, a linie nie mogą mieć
-    // koloru karty.
-    const css = ["src/styles.css", "src/components/charts/charts.css"]
-      .map((path) => readFileSync(path, "utf8"))
-      .join("\n");
-    const light = css.slice(css.indexOf(":root,"), css.indexOf(".dark {"));
-    const dark = css.slice(css.indexOf(".dark {"), css.indexOf("@layer base"));
-    const token = (block: string, name: string): string =>
-      block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim() ?? "";
-    for (const block of [light, dark]) {
-      expect(token(block, "--chart-map-nodata")).toMatch(/^#[0-9a-f]{6}$/);
-      expect(token(block, "--chart-map-nodata-hatch")).toMatch(/^#[0-9a-f]{6}$/);
-      expect(token(block, "--chart-map-nodata-hatch")).not.toBe(token(block, "--card"));
-    }
-
+  it("kraje bez wartości mają jednolite szare wypełnienie i zapasowy kolor SVG", async () => {
     const { container } = await mapa(EUROPA);
-    const [tlo] = bgPaths(container);
-    const ref = /^url\(#([\w-]+)\)$/.exec(tlo.getAttribute("fill") ?? "");
-    expect(ref).not.toBeNull();
-    const wzor = container.querySelector(`pattern#${ref?.[1] ?? "brak"}`);
-    expect(wzor).not.toBeNull();
-    const style = [...(wzor?.querySelectorAll("rect") ?? [])].map((r) => r.getAttribute("style"));
-    expect(style).toEqual([
-      "fill: var(--chart-map-nodata);",
-      "fill: var(--chart-map-nodata-hatch);",
-    ]);
-    expect(tlo.getAttribute("fill-rule")).toBe("evenodd");
+    expect(container.querySelector("pattern")).toBeNull();
+    for (const tlo of bgPaths(container)) {
+      expect(tlo.getAttribute("fill")).toBe("#e2e6eb");
+      expect(tlo.style.fill).toBe("var(--chart-map-nodata)");
+      expect(tlo.getAttribute("fill-rule")).toBe("evenodd");
+    }
   });
 });
 
@@ -625,7 +605,9 @@ describe("ChoroplethMap - tooltip", () => {
     expect(tip(container)?.getAttribute("style")).toContain("translate(12px");
     // Próg odbicia to 0,6 szerokości kontenera = 432 px.
     fireEvent.pointerMove(pl, { clientX: 500, clientY: 20 });
-    expect(tip(container)?.getAttribute("style")).toContain("calc(-100% - 12px)");
+    await waitFor(() =>
+      expect(tip(container)?.getAttribute("style")).toContain("calc(-100% - 12px)"),
+    );
   });
 
   it("opuszczenie kraju chowa tooltip", async () => {

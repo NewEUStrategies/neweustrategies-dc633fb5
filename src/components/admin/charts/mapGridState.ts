@@ -9,7 +9,7 @@
 // wiersz rysunek pominie i dlaczego.
 //
 // PUSTA WARTOŚĆ TO BRAK DANYCH, nie zero: kraj bez liczby nie trafia do
-// danych, więc mapa kreskuje go jak każdy inny kraj bez wartości.
+// danych, więc mapa wyszarza go jak każdy inny kraj bez wartości.
 //
 // WARTOŚĆ, KTÓREJ CZYTNIK NIE ODCZYTA, NIE JEST LUKĄ. Napis w treści
 // („PL; 12%" w polu widgetu, „abc" w `data.values` bloku) siatka trzyma
@@ -318,10 +318,10 @@ export function resolveCountryEntry(text: string, index?: CountryIndex): string 
  * w parserze bloku (`parseMapValues`): kraj nieznany odpada pierwszy, potem
  * kraj powtórzony (wygrywa PIERWSZY wiersz z wartością). Dalej REGION przed
  * brakiem wartości: kraju spoza regionu nie ma na rysunku, więc nie będzie
- * też kreskowany - z wartością trafi do noty pod mapą (`outside`), bez
+ * też wyszarzony - z wartością trafi do noty pod mapą (`outside`), bez
  * wartości nie trafi nigdzie (`outsideNoValue`). Na końcu wartość: napis,
  * którego czytnik nie odczyta (`invalidValue`), albo jej brak (`noValue` -
- * kreskowanie jak brak danych).
+ * wyszarzenie jak brak danych).
  */
 export type MapRowStatus =
   | { kind: "ok" }

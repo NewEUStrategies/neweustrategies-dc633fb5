@@ -2,7 +2,7 @@
 // przeniesiony na mapę:
 //   1. komórka wartości trzyma SZKIC i zatwierdza go przez `parseImportedCell`;
 //      wpis, który liczbą nie jest, dostaje `aria-invalid` i zdanie, a pusta
-//      komórka to brak danych (kreskowanie), nie zero;
+//      komórka to brak danych (wyszarzenie), nie zero;
 //   2. komórki to natywne pola `<input>`;
 //   3. zakres wklejony w środek siatki trafia od komórki kotwicy JEDNYM
 //      `onChange`; cała tabela wklejona w pustą siatkę otwiera podgląd;
@@ -144,13 +144,11 @@ describe("komórka wartości - szkic i zatwierdzenie", () => {
     expect(screen.getByText(/To nie jest liczba/)).toBeInTheDocument();
   });
 
-  it("pusta komórka to brak danych - uwaga mówi o kreskowaniu", () => {
+  it("pusta komórka to brak danych - uwaga mówi o wyszarzeniu", () => {
     const { stan } = zamontuj();
     wpisz(pole("Polska - wartość"), "");
     expect(stan()[0]).toEqual({ id: "PL", value: null });
-    expect(
-      screen.getByText("Brak wartości - kraj będzie kreskowany jako brak danych."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Brak wartości. Kraj będzie wyszarzony.")).toBeInTheDocument();
   });
 });
 

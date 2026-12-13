@@ -6,8 +6,8 @@ import { GEO_ASSET_URL, type GeoAsset, type MapRegion } from "./types";
 export function geoAssetQueryOptions(region: MapRegion) {
   return {
     queryKey: ["public", "geo", region] as const,
-    queryFn: async (): Promise<GeoAsset> => {
-      const res = await fetch(GEO_ASSET_URL[region]);
+    queryFn: async ({ signal }: { signal?: AbortSignal } = {}): Promise<GeoAsset> => {
+      const res = await fetch(GEO_ASSET_URL[region], { signal });
       if (!res.ok) throw new Error(`geo asset ${region}: HTTP ${res.status}`);
       return (await res.json()) as GeoAsset;
     },

@@ -1117,7 +1117,7 @@ const pl = {
         },
         map: {
           elements:
-            "Każdy kraj jest pomalowany według swojej wartości; kraje bez danych są zakreskowane. Region i jednostkę podaje nagłówek.",
+            "Każdy kraj jest pomalowany według swojej wartości. Szary kolor oznacza brak danych. Region i jednostkę podaje nagłówek.",
           colors:
             "Kolor koduje wartość według skali w legendzie: ciemniejszy odcień to wyższa wartość, a w skali rozbieżnej kolory po dwóch stronach środka oznaczają spadek i wzrost.",
           interactions:
@@ -2022,7 +2022,7 @@ const en = {
         },
         map: {
           elements:
-            "Each country is coloured by its value; countries without data are hatched. The heading names the region and the unit.",
+            "Each country is coloured by its value. Grey indicates no data. The heading names the region and the unit.",
           colors:
             "Colour encodes the value on the scale in the legend: a darker shade is a higher value, and on a diverging scale the colours on either side of the midpoint mean decrease and increase.",
           interactions:

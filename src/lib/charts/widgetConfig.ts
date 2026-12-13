@@ -153,6 +153,9 @@ export function widgetMapConfig(content: Record<string, unknown>, lang: WidgetLa
     // Region przez parser - ta sama droga, co w bloku CMS; nieznany zapis
     // wraca do Europy.
     region: str(c, "region"),
+    divisionData: str(c, "divisionData"),
+    focusCountries: str(c, "focusCountries"),
+    showDivisions: c.showDivisions !== false && c.showDivisions !== "off",
     title: i18n(c, "title", lang),
     description: i18n(c, "description", lang),
     unit: str(c, "unit"),

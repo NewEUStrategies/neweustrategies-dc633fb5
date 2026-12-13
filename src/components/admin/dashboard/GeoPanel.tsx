@@ -17,6 +17,8 @@ import "@/lib/i18n-admin-dashboard";
 
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
+import { MapFocusPicker } from "@/components/admin/charts/MapFocusPicker";
+import { parseMapFocus } from "@/lib/charts/mapFocus";
 import { ChoroplethMap } from "@/components/charts/ChoroplethMap";
 import { chartLangFrom } from "@/lib/charts/format";
 import { defaultDataMapConfig } from "@/lib/charts/parse";
@@ -71,11 +73,16 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
   // słowa, więc pulpit, który startuje od niej, potrafi zataić, że jedna
   // trzecia ruchu przychodzi z Ameryki - a to jest dokładnie ta informacja,
   // dla której się na mapę patrzy.
+  const [focus, setFocus] = useState("");
+  const [showDivisions, setShowDivisions] = useState(true);
   const [region, setRegion] = useState<MapRegion>("world");
   const [source, setSource] = useState<GeoSource>("traffic");
 
   const layer = source === "traffic" ? traffic : leads;
-  const statuses = { traffic: layerStatus(traffic), leads: layerStatus(leads) };
+  const statuses: Record<GeoSource, ReturnType<typeof layerStatus>> = {
+    traffic: layerStatus(traffic),
+    leads: layerStatus(leads),
+  };
   const status = statuses[source];
   const hasPreviousData =
     status === "error" && layer.data?.available === true && layer.data.report.countries.length > 0;
@@ -97,22 +104,25 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
       // klas i podpisu dostają wartości domyślne (skala ciągła, ramp `blue`).
       ...defaultDataMapConfig(),
       region,
-      // Tytuł i opis puste: nagłówek rysuje karta sekcji, a rama silnika pomija
-      // swój własny dokładnie wtedy, gdy oba są puste.
-      title: "",
+      focusCountries: parseMapFocus(focus),
+      showDivisions,
+      title:
+        source === "traffic"
+          ? t("adminDashboard.traffic.colSessions")
+          : t("adminDashboard.crm.colLeads"),
       description: "",
       unit:
         source === "traffic"
           ? t("adminDashboard.geo.unitSessions")
           : t("adminDashboard.geo.unitLeads"),
-      values: rows.map((r) => ({ id: r.code, value: r.value })),
+      values: rows.filter((r) => r.value > 0).map((r) => ({ id: r.code, value: r.value })),
       showLegend: true,
       // Pulpit nie animuje: odświeża się sam, a mapa wjeżdżająca przy każdym
       // odświeżeniu czytałaby się jako zmiana danych.
       animate: false,
       source: "",
     }),
-    [region, source, rows, t],
+    [region, source, rows, t, focus, showDivisions],
   );
 
   return (
@@ -170,11 +180,14 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
               <button
                 key={value}
                 type="button"
-                onClick={() => setRegion(value)}
-                aria-pressed={region === value}
+                onClick={() => {
+                  setRegion(value);
+                  setFocus("");
+                }}
+                aria-pressed={!focus && region === value}
                 className={cn(
                   "min-h-8 rounded px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  region === value
+                  !focus && region === value
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                 )}
@@ -185,6 +198,15 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
           </div>
         </div>
 
+        {showMap && (
+          <MapFocusPicker
+            lang={lang}
+            value={focus}
+            showDivisions={showDivisions}
+            onFocusChange={setFocus}
+            onDivisionsChange={setShowDivisions}
+          />
+        )}
         {status !== "ready" && (
           <DashboardSection
             isPending={status === "pending"}
@@ -213,7 +235,13 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
         )}
         {showMap && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <ChoroplethMap config={config} lang={lang} className="my-0" />
+            <ChoroplethMap
+              dashboard
+              onFocusChange={setFocus}
+              config={config}
+              lang={lang}
+              className="my-0"
+            />
             <div className="min-w-0">
               <p className="mb-1 text-xs text-muted-foreground">
                 {t("adminDashboard.geo.countriesCounted")}: {formatCount(rows.length, lang)}

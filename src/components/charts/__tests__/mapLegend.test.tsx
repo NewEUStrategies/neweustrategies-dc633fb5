@@ -11,7 +11,7 @@
 //     liczby (jedna przy zdegenerowanej domenie);
 //   * SCHEMAT ROZBIEŻNY - punkt środkowy słowami, a w skali ciągłej także
 //     przystanek gradientu w jego POŁOŻENIU w domenie;
-//   * BRAK DANYCH - próbka kreskowana z tokenów, ta sama co na mapie.
+//   * BRAK DANYCH - próbka jednolita z tokenów, ta sama co na mapie.
 //
 // Farby próbek i paska jadą własnościami niestandardowymi (`--neh-map-swatch`,
 // `--neh-map-bar`) - patrz `paint()` w `MapLegend.tsx` - więc test czyta je
@@ -186,7 +186,7 @@ describe("schemat rozbieżny - punkt środkowy", () => {
 });
 
 describe("brak danych", () => {
-  it("próbka jest KRESKOWANA z tokenów - ten sam wzór co na mapie", () => {
+  it("próbka ma jednolity kolor kraju bez danych", () => {
     const scale = mapScale(WARTOSCI, "blue", 5, "quantile", null);
     const { container } = legenda(scale, { showNoData: true });
     const pozycja = container.querySelector<HTMLElement>("[data-map-nodata]");
@@ -195,9 +195,7 @@ describe("brak danych", () => {
       pozycja
         ?.querySelector<HTMLElement>(".neh-map-swatch")
         ?.style.getPropertyValue("--neh-map-swatch") ?? "";
-    expect(tlo).toContain("repeating-linear-gradient");
-    expect(tlo).toContain("var(--chart-map-nodata-hatch)");
-    expect(tlo).toContain("var(--chart-map-nodata)");
+    expect(tlo).toBe("var(--chart-map-nodata)");
   });
 
   it("bez krajów bez danych nie ma pozycji „brak danych” (EN: „no data”)", () => {

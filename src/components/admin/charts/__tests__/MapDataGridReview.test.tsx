@@ -8,7 +8,7 @@
 //   * Napis zapisany w treści, którego mapa nie odczyta, stoi w komórce
 //     z `aria-invalid`, zdaniem i uwagą wiersza, a zapis innego wiersza go
 //     nie kasuje.
-//   * Kraj spoza regionu bez wartości ma własną uwagę (nie „kreskowany").
+//   * Kraj spoza regionu bez wartości ma własną uwagę (nie „wyszarzony").
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -111,9 +111,9 @@ describe("napis zapisany w treści, którego mapa nie odczyta", () => {
       screen.getByText(/Mapa nie odczyta tej zapisanej wartości jako liczby/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Zapisana wartość nie jest liczbą, którą mapa odczyta/),
+      screen.getByText(/Mapa nie odczyta tej zapisanej wartości jako liczby/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Brak wartości - kraj będzie kreskowany/)).toBeNull();
+    expect(screen.queryByText(/Brak wartości. Kraj będzie wyszarzony/)).toBeNull();
   });
 
   it("zapis INNEGO wiersza oddaje napis bez zmian", () => {
@@ -148,6 +148,6 @@ describe("kraj spoza regionu bez wartości", () => {
         "Poza wybranym regionem i bez wartości - kraju nie będzie ani na rysunku, ani w nocie pod mapą.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/kreskowany/)).toBeNull();
+    expect(screen.queryByText(/wyszarzony/)).toBeNull();
   });
 });

@@ -7,11 +7,10 @@
 //     przyklejonego do klikniętego kraju;
 //   * pierścień akcentu z `charts.css` jest na mapie NAPRAWDĘ zneutralizowany
 //     (reguła `map.css` ustawia zwykłą krawędź, nie tylko `outline: none`);
-//   * KLUCZ PNG nie maluje „brak danych" kolorem linii kreskowania (czytał się
-//     jak środkowa klasa) - stoi średni ton wzoru i napis o kreskowaniu;
+//   * KLUCZ PNG ma ten sam jednolity kolor braku danych co mapa;
 //   * POWIĘKSZENIE ma notę o kodach spoza regionu, tak jak panel;
 //   * LEGENDA bez skali (żaden kod nie trafił na rysunek) zostaje z pozycją
-//     „brak danych", zamiast zniknąć razem z kluczem do kreskowania;
+//     „brak danych", także gdy cała mapa jest szara;
 //   * „JAK CZYTAĆ" nie obiecuje przedziału klasy skali ciągłej.
 //
 // Harness jak w `choroplethMapSpec.test.tsx`: atrapa zasobu geometrii,
@@ -61,7 +60,6 @@ vi.mock("@/lib/charts/exportImage", async (importOriginal) => ({
 
 const { ChoroplethMap } = await import("../ChoroplethMap");
 const { MapLegend } = await import("../MapLegend");
-const { MAP_HATCH, MAP_NODATA_KEY } = await import("../mapPaint");
 
 const KRAJE = ["PL", "DE", "FR", "CZ", "SK"] as const;
 const ksztalt = (id: string): string => {
@@ -215,43 +213,34 @@ describe("fokus i wskazanie - dwa stany", () => {
 
   it("pierścień akcentu z charts.css jest na mapie zneutralizowany, nie tylko bez outline", () => {
     const css = readFileSync("src/components/charts/map.css", "utf8");
-    const selektor = ".neh-chart .neh-map-canvas .neh-country:focus-visible {";
+    const selektor = ".neh-map-canvas .neh-map-countries .neh-country {";
     const start = css.indexOf(selektor);
     expect(start).toBeGreaterThanOrEqual(0);
     const regula = css.slice(start, css.indexOf("}", start));
     expect(regula).toMatch(/outline:\s*none;/);
     // Ta sama krawędź co kraj bez fokusu (`.neh-chart .neh-country` w charts.css).
     expect(regula).toMatch(/stroke:\s*var\(--card\);/);
-    expect(regula).toMatch(/stroke-width:\s*0\.6;/);
+    expect(regula).toContain("stroke-width: clamp(");
   });
 });
 
 describe("klucz PNG - pozycja „brak danych”", () => {
-  it("ma kreskowanie z tokenów (tło i linie próbki legendy) i napis o kreskowaniu", async () => {
+  it("ma jednolitą próbkę i ten sam podpis co legenda", async () => {
     await mapa(KLASY);
     fireEvent.click(screen.getByRole("button", { name: "Zapisz wykres jako PNG" }));
     await waitFor(() => expect(exportMocks.svgDoPng).toHaveBeenCalledTimes(1));
     const klucz = exportMocks.svgDoPng.mock.calls[0]?.[1].klucz ?? [];
     const brak = klucz.at(-1);
-    expect(brak?.label).toBe("brak danych (kreskowanie)");
-    // Rama przekłada wzór na kreskowanie wpisu klucza - ten sam odstęp
-    // i grubość co próbka legendy, nie płaski kolor udający klasę.
-    expect(brak?.kreskowanie).toMatchObject({
-      odstep: MAP_HATCH.swatchSpacingPx,
-      grubosc: MAP_HATCH.linePx,
-    });
-    // Rama rozwiązuje kolory sondą; sprawdzamy też wejście - same tokeny.
-    expect(MAP_NODATA_KEY.color).toBe("var(--chart-map-nodata)");
-    expect(MAP_NODATA_KEY.hatch.color).toBe("var(--chart-map-nodata-hatch)");
-    expect(JSON.stringify(MAP_NODATA_KEY)).not.toMatch(/#[0-9a-f]{3,8}/i);
+    expect(brak?.label).toBe("brak danych");
+    expect(brak?.kreskowanie).toBeUndefined();
   });
 
-  it("po angielsku napis też mówi o kreskowaniu", async () => {
+  it("po angielsku używa etykiety legendy", async () => {
     await mapa(KLASY, "en");
     fireEvent.click(screen.getByRole("button", { name: /png/i }));
     await waitFor(() => expect(exportMocks.svgDoPng).toHaveBeenCalledTimes(1));
     const klucz = exportMocks.svgDoPng.mock.calls[0]?.[1].klucz ?? [];
-    expect(klucz.at(-1)?.label).toBe("no data (hatched)");
+    expect(klucz.at(-1)?.label).toBe("no data");
   });
 });
 
@@ -272,7 +261,7 @@ describe("kody spoza regionu", () => {
     expect(dialog.querySelector("[data-note='outside']")?.textContent).toContain("XX");
   });
 
-  it("żaden kod na rysunku: mapa w całości kreskowana, a legenda ma „brak danych”", async () => {
+  it("żaden kod na rysunku: mapa w całości szara, a legenda ma „brak danych”", async () => {
     const { container } = await mapa({
       ...KLASY,
       scheme: "diverging",

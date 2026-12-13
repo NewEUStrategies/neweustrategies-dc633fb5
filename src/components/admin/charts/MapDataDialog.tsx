@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { ChoroplethMap } from "@/components/charts/ChoroplethMap";
 import { DataImportControl } from "@/components/admin/blocks/DataImportControl";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
+import { parseMapFocus, detailCountries } from "@/lib/charts/mapFocus";
 import { widgetMapConfig } from "@/lib/charts/widgetConfig";
 import type { MapRegion } from "@/lib/charts/types";
 import type { Json } from "@/lib/builder/types";
@@ -86,8 +87,13 @@ export function MapDataDialog({
 
   // Zasób regionu tylko przy otwartym oknie - zamknięty dialog nie dociąga
   // niczego (pole danych ma własny skorowidz do wklejki i importu).
-  const geo = useQuery({ ...geoAssetQueryOptions(region), enabled: open });
-  const countries = Array.isArray(geo.data?.countries) ? geo.data.countries : undefined;
+  const rawFocus = open ? content.focusCountries : undefined;
+  const focus = useMemo(() => parseMapFocus(rawFocus), [rawFocus]);
+  const geo = useQuery({ ...geoAssetQueryOptions(region), enabled: open && !focus.length });
+  const countries = useMemo(
+    () => (focus.length ? detailCountries(focus) : geo.data?.countries),
+    [focus, geo.data],
+  );
   const lookup = useMemo(() => mapCountryLookup(countries), [countries]);
 
   const wejscie = useRef(value);

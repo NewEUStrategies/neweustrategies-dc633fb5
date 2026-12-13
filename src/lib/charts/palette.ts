@@ -639,8 +639,8 @@ export const SLOTS_UNSAFE_ON_SURFACE_2: readonly number[] = [
  * (~11:1), a najwyższą gasnącą poniżej progu 3:1 dla obiektu graficznego.
  */
 export const SEQ_RAMP = {
-  light: { min: "#e0eaf2", max: "#00375f" },
-  dark: { min: "#1e2935", max: "#8fbef0" },
+  light: { min: "#a8cdea", max: "#00375f" },
+  dark: { min: "#1f486c", max: "#8fbef0" },
 } as const;
 
 /**
@@ -650,23 +650,13 @@ export const SEQ_RAMP = {
  *     tego schematu to `--chart-negative` i `--chart-positive`, czyli ta sama
  *     para, która na wykresach koduje znak - mapa rozbieżna mówi tym samym
  *     językiem, a para ma już zmierzoną rozdzielność dla daltonizmu.
- *   * `nodata` (`--chart-map-nodata`) - wypełnienie kraju BEZ danych. Leży
- *     POZA zakresem jasności wszystkich rampów (jaśniej od każdego końca
- *     minimalnego na jasnym motywie, ciemniej na ciemnym), więc nie zrówna
- *     się luminancją z ŻADNĄ klasą ani z żadnym punktem skali ciągłej, a nie
- *     tylko z pierwszą klasą. Kształt kraju bez danych niesie kreskowanie.
- *   * `nodataHatch` (`--chart-map-nodata-hatch`) - linie kreskowania. To one
- *     są nośnikiem STRUKTURALNYM różnicy „brak danych" wobec „mało": kolor
- *     wypełnienia stoi blisko płyty, a kreskowanie przeżywa druk w skali
- *     szarości i daltonizm.
+ * Szarość braku danych leży poza zakresem jasności wszystkich skal.
+ * Utrzymujemy odstęp także od neutralnego środka skali rozbieżnej.
  */
 export const MAP_NEUTRALS = {
-  light: { divMid: "#ebe8e5", nodata: "#fbfaf9", nodataHatch: "#b3ada7" },
-  dark: { divMid: "#2a2928", nodata: "#161514", nodataHatch: "#4f4b47" },
-} as const satisfies Record<
-  ChartThemeName,
-  { divMid: string; nodata: string; nodataHatch: string }
->;
+  light: { divMid: "#cfd0d2", nodata: "#e2e6eb" },
+  dark: { divMid: "#424346", nodata: "#272d34" },
+} as const satisfies Record<ChartThemeName, { divMid: string; nodata: string }>;
 
 /**
  * Kotwice jednej rampy w jednym motywie. `mid` ma wyłącznie rampa
@@ -684,19 +674,9 @@ export interface MapRampAnchors {
  * SEQ_RAMP wyżej (tokeny `--chart-map-{schemat}-min/max`), i jedyne źródło
  * hexów dla wypełnienia awaryjnego i eksportu (`MapScale.stopOf`).
  *
- * `blue` JEST SEQ_RAMP co do hexa, nie podobnym rampem: opublikowane mapy bez
- * zapisanego schematu dostają `blue` i nie mogą zmienić koloru. Pozostałe
- * rampy sekwencyjne są wyprowadzone w OKLCh tą samą regułą: koniec
- * maksymalny przy jasności, która daje próg grafiki na płycie z zapasem,
- * koniec minimalny przy jasności rampu niebieskiego (0,93 na jasnym, 0,28 na
- * ciemnym) i niskiej chromie - więc pierwsza klasa każdego rampu stoi tak
- * samo daleko od płyty i od koloru „brak danych".
- *
- *   * `slate` - ramp NEUTRALNY dla wskaźników bez wartościowania; koniec
- *     maksymalny to łupek główny (`--chart-s-main`) obu motywów.
- *   * `accent` - WYŁĄCZNIE rodzina pomarańczu marki: koniec jasnego motywu to
- *     wariant tekstowy akcentu #ab5517 (5,19:1), koniec ciemnego to sam akcent
- *     #fa9346 (8,51:1 na #0f0f0f); końce blade mają odcień akcentu (53°).
+ * Niebieska skala zachowuje wspólne kotwice z SEQ_RAMP. Pozostałe skale
+ * mają osobne końce, aby pierwsza klasa była odróżnialna od szarego tła.
+ * Pomarańcz na jasnej mapie jest głębszy, by utrzymać kontrast końców 4:1.
  *   * `diverging` - końce to tokeny znaku (`--chart-negative`,
  *     `--chart-positive`), środek `--chart-map-div-mid`; hexy są tu
  *     odwołaniami do CHART_SEMANTIC i MAP_NEUTRALS, nie kopiami.
@@ -710,12 +690,12 @@ export interface MapRampAnchors {
 export const MAP_RAMPS = {
   blue: SEQ_RAMP,
   slate: {
-    light: { min: "#e3e8f0", max: "#3e4c5e" },
-    dark: { min: "#22272e", max: "#a9b6c6" },
+    light: { min: "#bdccdc", max: "#3e4c5e" },
+    dark: { min: "#38444f", max: "#a9b6c6" },
   },
   accent: {
-    light: { min: "#ffe1cf", max: "#ab5517" },
-    dark: { min: "#3a2212", max: "#fa9346" },
+    light: { min: "#f7c5a7", max: "#984910" },
+    dark: { min: "#5f371c", max: "#fa9346" },
   },
   diverging: {
     light: {
@@ -756,9 +736,7 @@ export const MAP_DIVERGING_CVD_MIN = 30;
 
 /**
  * Minimalny kontrast luminancji między kolorem „brak danych" a pierwszą klasą
- * mapy. Kreskowanie jest nośnikiem strukturalnym, a ten próg jest drugim:
- * gdy kreskowanie zniknie (zbyt mały kraj, druk o niskiej rozdzielczości),
- * wypełnienia nadal się różnią.
+ * mapy, również po wydruku w skali szarości.
  */
 export const MAP_NODATA_CONTRAST_MIN = 1.15;
 
@@ -798,7 +776,7 @@ export const MAP_PLATE_CONTRAST_MIN = 1.15;
  * Najmniejsza różnica jasności OKLab między środkiem rampy rozbieżnej
  * a kolorem „brak danych". Oba są neutralną szarością, więc różni je
  * WYŁĄCZNIE jasność - kraj „dokładnie w punkcie środkowym" nie może
- * wyglądać jak kraj bez danych także tam, gdzie kreskowanie nie wybrzmi.
+ * wyglądać jak kraj bez danych.
  */
 export const MAP_DIV_MID_NODATA_DL_MIN = 0.05;
 

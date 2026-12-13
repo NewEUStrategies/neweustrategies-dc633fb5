@@ -448,7 +448,16 @@ export function isMapMethod(raw: unknown): raw is MapMethod {
   return typeof raw === "string" && (MAP_METHODS as readonly string[]).includes(raw);
 }
 
+export const DIVISION_COLORS = [3, 4, 8, 14, 20, 21] as const;
+export type DivisionColor = (typeof DIVISION_COLORS)[number];
+export type DivisionData = Record<string, { value: number; color?: DivisionColor }>;
+
 export interface DataMapConfig {
+  /** Natural Earth adm1_code. Never derive keys from labels or array order. */
+  divisionData?: DivisionData;
+  /** ISO-2 codes for one or two independently framed countries. */
+  focusCountries?: string[];
+  showDivisions?: boolean;
   region: MapRegion;
   title: string;
   description: string;
@@ -490,7 +499,18 @@ export interface DataMapConfig {
 }
 
 /** Kształt statycznego zasobu geometrii z public/geo/*.json. */
+export interface MapDivision {
+  id: string;
+  pl: string;
+  en: string;
+  d: string;
+}
+
 export interface GeoAssetCountry {
+  /** Osobny, dokładniejszy kadr, gdy odległe wyspy pomniejszają główną część kraju. */
+  main?: Pick<GeoAssetCountry, "d" | "context" | "divisions">;
+  context?: string;
+  divisions?: MapDivision[];
   id: string;
   pl: string;
   en: string;
@@ -526,25 +546,15 @@ export interface GeoAsset {
 /**
  * Adres zasobu geometrii per region. Wersja siedzi W NAZWIE PLIKU, więc zasób
  * nigdy nie twardnieje w cache'u - patrz `staleTime: Infinity` w `geoQuery.ts`.
- * Świat jedzie na 110m (mniej szczegółu wystarczy przy tej skali i oszczędza
- * setki kilobajtów), kontynenty na 50m.
- *
- * DLACZEGO EUROPA I ŚWIAT SĄ NA `.v2.`, A RESZTA NA `.v1.`. Numer w nazwie
- * jest JEDYNYM mechanizmem unieważnienia i działa tylko wtedy, gdy zmiana
- * TREŚCI pociąga zmianę NAZWY. Te dwa zasoby przeszły na inny upraszczacz
- * geometrii (Douglas-Peucker) i odzyskały Watykan, czyli zmieniły się co do
- * bajtu; zostawienie ich pod `.v1.` znaczyłoby, że przeglądarka albo CDN
- * z zapamiętaną kopią dalej serwuje STARĄ Europę - bez Watykanu, którego ta
- * zmiana miała przywrócić. Pięć nowych kontynentów rusza od `.v1.`, bo pod
- * tymi nazwami nigdy nic nie leżało. Reguła na przyszłość: zmieniasz treść
- * zasobu - podbijasz numer w nazwie; dokładasz nowy - zaczynasz od `.v1.`.
+ * Świat i kontynenty korzystają z 50m. Wersja 110m pomijała część państw.
+ * Po zmianie geometrii należy podbić numer w nazwie pliku.
  */
 export const GEO_ASSET_URL: Record<MapRegion, string> = {
   europe: "/geo/europe-50m.v2.json",
-  world: "/geo/world-110m.v2.json",
+  world: "/geo/world-50m.v2.json",
   africa: "/geo/africa-50m.v1.json",
   asia: "/geo/asia-50m.v1.json",
   "north-america": "/geo/north-america-50m.v1.json",
   "south-america": "/geo/south-america-50m.v1.json",
-  oceania: "/geo/oceania-50m.v1.json",
+  oceania: "/geo/oceania-50m.v2.json",
 };

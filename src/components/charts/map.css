@@ -1,7 +1,7 @@
 /* ============================================================
    Kartogram (mapa danych - src/components/charts/ChoroplethMap.tsx)
    ------------------------------------------------------------
-   Reguły mapy: legenda klas, kreskowanie „brak danych", obrys
+   Reguły mapy: legenda klas, jednolity kolor „brak danych", obrys
    najechania i fokusu. Te same zasady co w charts.css - w kodzie
    rysującym nie ma ani jednego hexa, kolory idą przez tokeny
    --chart-*, a geometria i typografia nie zależą od motywu.
@@ -27,23 +27,120 @@
 }
 .neh-map-outline-halo {
   stroke: var(--card);
-  stroke-width: 5px;
+  stroke-width: 4px;
 }
 .neh-map-outline-ink {
   stroke: var(--foreground);
   stroke-width: 2px;
 }
-/* Pierścień fokusu niesie nakładka - obrys ścieżki w kolorze akcentu
-   (charts.css) ginął na środku rampy (1,02:1 na jasnym motywie), więc tu
-   wraca do zwykłej krawędzi kraju (ta sama farba i grubość co bez fokusu),
-   a nie zostaje akcentem udającym wskaźnik. */
-.neh-chart .neh-map-canvas .neh-country:focus-visible {
+/* Wspólna grubość granic dla obu motywów i stanów fokusu. */
+.neh-map-canvas {
+  container-type: inline-size;
+}
+.neh-map-canvas .neh-map-countries .neh-country {
   outline: none;
   stroke: var(--card);
-  stroke-width: 0.6;
+  stroke-width: clamp(0.55px, 0.12cqi, 1.05px);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  cursor: help;
 }
-.neh-chart .neh-map-canvas .neh-country[data-nodata] {
-  cursor: default;
+.neh-map-panel-title {
+  fill: var(--foreground);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.neh-map-border,
+.neh-map-context {
+  pointer-events: none;
+  fill: none;
+  stroke-linejoin: round;
+  stroke: var(--foreground);
+  stroke-width: 1.6px;
+}
+.neh-map-context {
+  stroke: var(--chart-ink3);
+  stroke-width: 0.9px;
+  opacity: 0.58;
+}
+/* Jedna powierzchnia barwna dla całego kraju. Obszary przezroczyste
+   służą do wskazywania i pokazują wspólne granice regionów. */
+.neh-map-canvas .neh-map-panels .neh-map-area {
+  outline: none;
+  fill: none;
+  pointer-events: all;
+  stroke: var(--card);
+  stroke-width: clamp(0.6px, 0.16cqi, 1.15px);
+  stroke-linejoin: round;
+  cursor: help;
+}
+.neh-map-canvas .neh-tooltip {
+  min-width: min(11.5rem, calc(100% - 8px));
+  max-width: min(17rem, calc(100% - 8px));
+  border-radius: var(--chart-radius);
+}
+.neh-map-canvas .neh-tip-head {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.neh-map-canvas .neh-tooltip dl:first-of-type dd {
+  min-width: 0;
+  flex-shrink: 1;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: right;
+}
+.neh-map-canvas .neh-tip-facts {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+}
+.neh-map-canvas .neh-tip-source {
+  color: var(--chart-tip-mute);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@container (width < 400px) {
+  .neh-map-canvas .neh-tooltip {
+    min-width: min(9rem, calc(100% - 8px));
+  }
+  .neh-map-canvas .neh-tip-facts {
+    padding-top: 3px;
+    margin-top: 3px;
+  }
+}
+.neh-map-detail-key {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.neh-map-detail-key p {
+  margin: 0.25rem 0 0;
+}
+.neh-map-detail-key .neh-map-legend {
+  margin-block: 0.5rem;
+}
+.neh-map-line {
+  display: inline-block;
+  width: 1.375rem;
+  height: 2px;
+  background: var(--foreground);
+}
+.neh-map-line[data-kind="context"] {
+  height: 1px;
+  background: var(--chart-ink3);
+  opacity: 0.58;
+}
+.neh-map-line[data-kind="division"] {
+  height: 0.75rem;
+  border-radius: 2px;
+  background: linear-gradient(
+    to bottom,
+    var(--chart-ink3) 44%,
+    var(--card) 44% 56%,
+    var(--chart-ink3) 56%
+  );
 }
 
 /* LEGENDA - wiersz, który łamie się w wąskim widgecie: skala (gradient
@@ -96,4 +193,170 @@
 .neh-map-empty {
   border: 1px dashed var(--border);
   border-radius: var(--chart-radius);
+}
+
+.neh-map-extent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+}
+.neh-map-extent span {
+  font-weight: 600;
+  margin-inline-end: 0.25rem;
+}
+.neh-map-extent button {
+  min-height: 2rem;
+  padding-inline: 0.625rem;
+  border-radius: var(--chart-radius);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.neh-map-extent button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--card);
+}
+@media print {
+  .neh-map-extent {
+    display: none;
+  }
+}
+.neh-map-zoom,
+.neh-map-back {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  display: flex;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--chart-radius);
+  box-shadow: var(--chart-shadow);
+  color: var(--foreground);
+}
+.neh-map-back {
+  inset-inline-start: 0;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.75rem;
+  max-width: 55%;
+}
+.neh-map-zoom {
+  inset-inline-end: 0;
+}
+.neh-map-zoom button {
+  font-size: 1.125rem;
+  line-height: 1;
+  width: 2rem;
+  height: 2rem;
+}
+.neh-map-zoom button:disabled {
+  opacity: 0.35;
+}
+.neh-map-zoom button + button {
+  border-inline-start: 1px solid var(--border);
+}
+.neh-map-legend button,
+.neh-map-zoom button,
+.neh-map-back {
+  cursor: pointer;
+}
+.neh-map-legend button:disabled,
+.neh-map-zoom button:disabled {
+  cursor: default;
+}
+.neh-map-legend button {
+  min-height: 1.875rem;
+  border-radius: var(--chart-radius);
+  padding-inline: 0.375rem;
+  color: var(--foreground);
+}
+.neh-map-filter,
+.neh-map-legend button[aria-pressed="true"],
+.neh-map-legend button[aria-expanded="true"],
+.neh-map-legend button:not(:disabled):hover,
+.neh-map-zoom button:not(:disabled):hover,
+.neh-map-back:hover {
+  background: var(--muted);
+}
+.neh-map-legend button[aria-pressed="true"] {
+  outline: 1px solid var(--foreground);
+}
+.neh-map-threshold {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.neh-map-threshold input {
+  accent-color: var(--chart-1);
+  flex: 1;
+  min-width: 5rem;
+  max-width: 20rem;
+}
+.neh-map-canvas .neh-map-countries .neh-country[data-drill] {
+  cursor: zoom-in;
+}
+.neh-map-canvas svg[data-zoom]:not([data-zoom="1"]) .neh-country,
+.neh-map-canvas svg[data-zoom]:not([data-zoom="1"]) {
+  cursor: grab;
+}
+.neh-map-canvas svg[data-zoom] [data-dragging] .neh-country {
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .neh-map-view:not([data-dragging]) {
+    transition: transform 180ms ease-out;
+  }
+  .neh-map-canvas .neh-country {
+    transition: opacity 140ms ease;
+  }
+}
+@media print {
+  .neh-map-zoom,
+  .neh-map-back,
+  .neh-map-filter,
+  .neh-map-threshold {
+    display: none;
+  }
+}
+
+.neh-map-slot {
+  padding-bottom: 2.625rem;
+}
+.neh-map-zoom output {
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.neh-map-guide {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 0.875rem);
+  max-width: calc(100% - 10rem);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+@container (width < 490px) {
+  .neh-map-guide,
+  .neh-map-zoom output {
+    display: none;
+  }
+  .neh-map-back {
+    max-width: calc(100% - 6.5rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media print {
+  .neh-map-slot {
+    padding-bottom: 0;
+  }
+  .neh-map-guide {
+    display: none;
+  }
 }

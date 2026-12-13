@@ -75,6 +75,8 @@ interface ChartTooltipProps {
   x: number;
   y: number;
   containerWidth: number;
+  /** Nad mapą zostaw miejsce na wskazany region również na wąskim ekranie. */
+  avoidAnchor?: boolean;
   title: string;
   /** Dopisek pod tytułem - np. oznaczenie, że kategoria jest prognozą. */
   note?: string;
@@ -89,6 +91,7 @@ export function ChartTooltip({
   x,
   y,
   containerWidth,
+  avoidAnchor = false,
   title,
   note,
   rows,
@@ -107,7 +110,7 @@ export function ChartTooltip({
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
-  });
+  }, [visible, containerWidth, title, note, rows, facts, source]);
 
   const shownFacts = facts.filter((f) => f.label !== "" && f.value !== "");
   if (!visible || (rows.length === 0 && shownFacts.length === 0)) return null;
@@ -139,6 +142,11 @@ export function ChartTooltip({
     left = Math.min(Math.max(left, EDGE_PAD), Math.max(containerWidth - w - EDGE_PAD, EDGE_PAD));
     // Pion: wyśrodkowanie na kotwicy, zaciśnięte do wnętrza kontenera.
     let top = y - h / 2;
+    if (avoidAnchor && left < x + ANCHOR_GAP && left + w > x - ANCHOR_GAP) {
+      left = Math.max(EDGE_PAD, Math.min(x - w / 2, containerWidth - w - EDGE_PAD));
+      top =
+        y >= h + ANCHOR_GAP + EDGE_PAD || y > containerH / 2 ? y - h - ANCHOR_GAP : y + ANCHOR_GAP;
+    }
     top = Math.min(Math.max(top, EDGE_PAD), Math.max(containerH - h - EDGE_PAD, EDGE_PAD));
     style = {
       transform: `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`,
