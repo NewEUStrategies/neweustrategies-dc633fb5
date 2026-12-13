@@ -135,7 +135,10 @@ const tip = (root: HTMLElement): Element | null => root.querySelector(".neh-tool
 const legendBox = (root: HTMLElement): HTMLElement | null =>
   root.querySelector<HTMLElement>("span[aria-hidden].rounded-full")?.parentElement ?? null;
 
-function openTable(root: HTMLElement, name: RegExp | string = /dane|data/i): HTMLTableElement {
+function openTable(
+  root: HTMLElement,
+  name: RegExp | string = /pokaż dane|show data/i,
+): HTMLTableElement {
   fireEvent.click(within(root).getByRole("button", { name }));
   const table = root.querySelector("table");
   if (!table) throw new Error("brak tabeli danych");
@@ -602,7 +605,9 @@ describe("ChoroplethMap - tooltip", () => {
     expect(tip(container)?.getAttribute("style")).toContain("translate(12px");
     // Próg odbicia to 0,6 szerokości kontenera = 432 px.
     fireEvent.pointerMove(pl, { clientX: 500, clientY: 20 });
-    expect(tip(container)?.getAttribute("style")).toContain("calc(-100% - 12px)");
+    await waitFor(() =>
+      expect(tip(container)?.getAttribute("style")).toContain("calc(-100% - 12px)"),
+    );
   });
 
   it("opuszczenie kraju chowa tooltip", async () => {

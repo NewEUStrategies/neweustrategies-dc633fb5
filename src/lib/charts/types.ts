@@ -448,7 +448,13 @@ export function isMapMethod(raw: unknown): raw is MapMethod {
   return typeof raw === "string" && (MAP_METHODS as readonly string[]).includes(raw);
 }
 
+export const DIVISION_COLORS = [3, 4, 8, 14, 20, 21] as const;
+export type DivisionColor = (typeof DIVISION_COLORS)[number];
+export type DivisionData = Record<string, { value: number; color?: DivisionColor }>;
+
 export interface DataMapConfig {
+  /** Natural Earth adm1_code. Never derive keys from labels or array order. */
+  divisionData?: DivisionData;
   /** ISO-2 codes for one or two independently framed countries. */
   focusCountries?: string[];
   showDivisions?: boolean;
@@ -494,6 +500,7 @@ export interface DataMapConfig {
 
 /** Kształt statycznego zasobu geometrii z public/geo/*.json. */
 export interface MapDivision {
+  id: string;
   pl: string;
   en: string;
   d: string;
@@ -544,7 +551,7 @@ export interface GeoAsset {
  */
 export const GEO_ASSET_URL: Record<MapRegion, string> = {
   europe: "/geo/europe-50m.v2.json",
-  world: "/geo/world-50m.v1.json",
+  world: "/geo/world-50m.v2.json",
   africa: "/geo/africa-50m.v1.json",
   asia: "/geo/asia-50m.v1.json",
   "north-america": "/geo/north-america-50m.v1.json",

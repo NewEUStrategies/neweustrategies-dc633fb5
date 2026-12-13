@@ -190,6 +190,8 @@ export function DataMapBlock({ block, onChange }: Props) {
       <MapFocusPicker
         lang={docLang}
         value={block.data.focusCountries}
+        divisionData={block.data.divisionData}
+        onDivisionDataChange={(divisionData) => write({ divisionData: divisionData || undefined })}
         showDivisions={previewConfig.showDivisions !== false}
         onFocusChange={(focusCountries) => write({ focusCountries: focusCountries || undefined })}
         onDivisionsChange={(showDivisions) => write({ showDivisions })}

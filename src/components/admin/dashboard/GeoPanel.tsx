@@ -235,7 +235,13 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
         )}
         {showMap && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <ChoroplethMap dashboard config={config} lang={lang} className="my-0" />
+            <ChoroplethMap
+              dashboard
+              onFocusChange={setFocus}
+              config={config}
+              lang={lang}
+              className="my-0"
+            />
             <div className="min-w-0">
               <p className="mb-1 text-xs text-muted-foreground">
                 {t("adminDashboard.geo.countriesCounted")}: {formatCount(rows.length, lang)}

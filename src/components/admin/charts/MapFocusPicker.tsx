@@ -1,10 +1,14 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { MAP_DETAIL_CODES, parseMapFocus } from "@/lib/charts/mapFocus";
 import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 import { useChartEditorT, type EditorLang } from "./chartEditorI18n";
 import "@/lib/i18n-map-editor";
 
+const MapDivisionEditor = lazy(() => import("./MapDivisionEditor"));
+
 interface Props {
+  divisionData?: unknown;
+  onDivisionDataChange?: (data: string) => void;
   lang: EditorLang;
   value: unknown;
   showDivisions: boolean;
@@ -18,8 +22,11 @@ export function MapFocusPicker({
   showDivisions,
   onFocusChange,
   onDivisionsChange,
+  divisionData,
+  onDivisionDataChange,
 }: Props) {
   const t = useChartEditorT(lang);
+  const [editing, setEditing] = useState(false);
   const [first = "", second = ""] = parseMapFocus(value);
   const countries = useMemo(() => {
     const names = new Intl.DisplayNames([lang], { type: "region" });
@@ -76,6 +83,29 @@ export function MapFocusPicker({
             />
             {t("mapEditor.focus.divisions")}
           </label>
+          {showDivisions && onDivisionDataChange && (
+            <div className="w-full min-w-0">
+              <button
+                type="button"
+                className="min-h-9 rounded-[var(--chart-radius)] border border-border px-3 font-medium hover:bg-muted"
+                aria-expanded={editing}
+                onClick={() => setEditing((v) => !v)}
+              >
+                {t("mapEditor.focus.edit")}
+              </button>
+              {editing && (
+                <Suspense fallback={<p role="status">{t("mapEditor.focus.loading")}</p>}>
+                  <MapDivisionEditor
+                    key={first + "," + second}
+                    countries={[first, second].filter(Boolean)}
+                    lang={lang}
+                    raw={divisionData}
+                    onChange={onDivisionDataChange}
+                  />
+                </Suspense>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

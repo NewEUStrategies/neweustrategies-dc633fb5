@@ -7,7 +7,7 @@
 // build time from i18n-iso-countries, so no locale data ships to the client.
 //
 // Generuje SIEDEM zasobów:
-//   world-50m.v1.json           świat, Natural Earth I, bez Antarktydy
+//   world-50m.v2.json           świat, Natural Earth I, bez Antarktydy
 //   europe-50m.v2.json          LAEA (52, 10),    okno -25..50,5 / 34..72
 //   africa-50m.v1.json          LAEA (0, 15),     okno -26..58 / -35,5..37,5
 //   asia-50m.v1.json            LAEA (35, 100),   okno 25..191 / -11,5..82
@@ -492,6 +492,25 @@ function ringArea(ring: number[][]): number {
   return Math.abs(acc) / 2;
 }
 
+// Preserve the same rounded coordinate grid. The world overview contains
+// many small steps, which take fewer bytes as relative SVG line segments.
+// Only subtract after quantisation, or rounding error accumulates per vertex.
+function compactRing(ring: number[][], precision: number): string {
+  const scale = 10 ** precision;
+  let previousX = 0;
+  let previousY = 0;
+  const segments = ring.map(([x, y], i) => {
+    const nx = Math.round(Number(x.toFixed(precision)) * scale);
+    const ny = Math.round(Number(y.toFixed(precision)) * scale);
+    const dx = (nx - previousX) / scale;
+    const dy = (ny - previousY) / scale;
+    previousX = nx;
+    previousY = ny;
+    return (i === 0 ? "M" : i === 1 ? "l" : " ") + dx + " " + dy;
+  });
+  return segments.join("") + "Z";
+}
+
 function ringToPath(ring: number[][], precision = 1): string {
   let d = "";
   for (let i = 0; i < ring.length; i++) {
@@ -501,12 +520,18 @@ function ringToPath(ring: number[][], precision = 1): string {
   return d + "Z";
 }
 
-function polygonsToPath(polys: number[][][][], epsilon: number, precision: number): string {
+function polygonsToPath(
+  polys: number[][][][],
+  epsilon: number,
+  precision: number,
+  compact = false,
+): string {
+  const encode = compact ? compactRing : ringToPath;
   let d = "";
   for (const rings of polys) {
     for (const ring of rings) {
       const thin = simplifyRing(ring, epsilon);
-      if (thin.length >= 3) d += ringToPath(thin);
+      if (thin.length >= 3) d += encode(thin, 1);
     }
   }
   // FALLBACK: kraj MNIEJSZY OD PROGU UPRASZCZANIA znikał z zasobu bez śladu.
@@ -533,7 +558,7 @@ function polygonsToPath(polys: number[][][][], epsilon: number, precision: numbe
         }
       }
     }
-    if (best && best.length >= 3) d = ringToPath(best, precision);
+    if (best && best.length >= 3) d = encode(best, precision);
   }
   return d;
 }
@@ -619,7 +644,7 @@ function buildAsset(
     if (!polys) continue;
     const precise =
       projMeta.type === "naturalEarth1" || identity.id === "TV" || identity.id === "TK";
-    const d = polygonsToPath(polys, epsilon, precise ? 3 : 1);
+    const d = polygonsToPath(polys, epsilon, precise ? 3 : 1, projMeta.type === "naturalEarth1");
     if (!d) continue;
     const prev = byId.get(identity.id);
     if (prev) prev.d += d;
@@ -697,7 +722,7 @@ const worldFeatures = [...world50Features, ...supplement]
     ),
   }));
 emit(
-  "world-50m.v1.json",
+  "world-50m.v2.json",
   buildAsset(worldFeatures, naturalEarth1, { type: "naturalEarth1" }, 960, 0.4),
 );
 

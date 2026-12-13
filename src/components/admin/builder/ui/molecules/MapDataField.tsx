@@ -111,6 +111,8 @@ export function MapDataField({
         <MapFocusPicker
           lang={lang}
           value={rawFocus}
+          divisionData={content?.divisionData}
+          onDivisionDataChange={(data) => change("divisionData", data)}
           showDivisions={content?.showDivisions !== "off" && content?.showDivisions !== false}
           onFocusChange={(next) => change("focusCountries", next)}
           onDivisionsChange={(show) => change("showDivisions", show ? "on" : "off")}

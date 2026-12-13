@@ -21,6 +21,9 @@ import {
   type ChartKind,
   type ChartSeries,
   type DataMapConfig,
+  type DivisionData,
+  type DivisionColor,
+  DIVISION_COLORS,
   type MapDatum,
   type MapRegion,
 } from "./types";
@@ -392,9 +395,32 @@ export function parseMapClasses(raw: Json | undefined): number {
   return Math.max(MAP_CLASSES_MIN, Math.min(MAP_CLASSES_MAX, rounded));
 }
 
+export function parseDivisionData(raw: unknown): DivisionData {
+  if (typeof raw === "string") {
+    if (!raw || raw.length > 300_000) return {};
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  const result: DivisionData = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return result;
+  for (const [id, row] of Object.entries(raw)) {
+    if (!/^[A-Z0-9]{3}(?:-\d{1,8}|\+\d{2}\?)$/.test(id)) continue;
+    if (!row || typeof row !== "object" || !Number.isFinite(row.value)) continue;
+    const color = row.color as DivisionColor;
+    result[id] = DIVISION_COLORS.includes(color)
+      ? { value: row.value, color }
+      : { value: row.value };
+  }
+  return result;
+}
+
 export function parseDataMapConfig(data: Record<string, Json>): DataMapConfig {
   return {
     region: parseMapRegion(data.region),
+    divisionData: parseDivisionData(data.divisionData),
     focusCountries: parseMapFocus(data.focusCountries),
     showDivisions: data.showDivisions !== false && data.showDivisions !== "off",
     title: text(data.title),

@@ -26,6 +26,18 @@ import i18n from "@/lib/i18n";
 const pl = {
   chartsMap: {
     detail: {
+      drag: "Przeciągnij mapę lub użyj strzałek.",
+      open: "Wybierz państwo, aby zobaczyć regiony.",
+      navigation: "Nawigacja po mapie",
+      retry: "Spróbuj ponownie",
+      zoomIn: "Przybliż mapę",
+      zoomOut: "Oddal mapę",
+      reset: "Przywróć widok",
+      back: "Wróć do mapy",
+      regional: "Dane regionalne",
+      regionalHelp:
+        "Kolory pokazują wartości regionów. Szare pola oznaczają brak danych regionalnych.",
+      highlight: "Wyróżnienie autorskie ({{n}})",
       border: "Granica państwa",
       main: "Główna część kraju",
       full: "Całe terytorium",
@@ -52,6 +64,7 @@ const pl = {
       continuous: "skala ciągła",
     },
     table: {
+      division: "Region i państwo",
       country: "Kraj",
       value: "Wartość",
     },
@@ -69,6 +82,9 @@ const pl = {
       range: "Przedział",
     },
     legend: {
+      filter: "Filtruj",
+      minimum: "Wartość od",
+      reset: "Pokaż wszystko",
       label: "Legenda mapy",
       method: "Podział: {{method}}",
       midpoint: "Punkt środkowy: {{value}}",
@@ -103,6 +119,17 @@ const pl = {
 const en: typeof pl = {
   chartsMap: {
     detail: {
+      drag: "Drag the map or use the arrow keys.",
+      open: "Select a country to see its regions.",
+      navigation: "Map navigation",
+      retry: "Try again",
+      zoomIn: "Zoom in",
+      zoomOut: "Zoom out",
+      reset: "Reset map",
+      back: "Back to map",
+      regional: "Regional data",
+      regionalHelp: "Colours represent regional values. Grey indicates missing regional data.",
+      highlight: "Author highlight ({{n}})",
       border: "National border",
       main: "Main area",
       full: "Entire territory",
@@ -128,6 +155,7 @@ const en: typeof pl = {
       continuous: "Continuous scale",
     },
     table: {
+      division: "Region and country",
       country: "Country",
       value: "Value",
     },
@@ -142,6 +170,9 @@ const en: typeof pl = {
       range: "Class range",
     },
     legend: {
+      filter: "Filter",
+      minimum: "Minimum value",
+      reset: "Show all",
       label: "Map legend",
       method: "Classes: {{method}}",
       midpoint: "Midpoint: {{value}}",

@@ -143,9 +143,12 @@ export const MAP_INTERACTION_KEYS: Record<MapScale["kind"], string> = {
 };
 
 /** Odmiana jednostek kokpitu w etykietach i eksporcie. Zachowaj autorskie jednostki. */
+let polishPlurals: Intl.PluralRules | undefined;
+
 export function formatMapValue(value: number, lang: ChartLang, unit: string): string {
   if (lang === "pl" && (unit === " sesji" || unit === " kontaktów")) {
-    const form = new Intl.PluralRules("pl").select(value);
+    polishPlurals ??= new Intl.PluralRules("pl");
+    const form = polishPlurals.select(value);
     if (form === "one") unit = unit === " sesji" ? " sesja" : " kontakt";
     if (form === "few") unit = unit === " sesji" ? " sesje" : " kontakty";
   } else if (lang === "en" && value === 1 && (unit === " sessions" || unit === " contacts")) {

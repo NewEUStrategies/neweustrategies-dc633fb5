@@ -374,8 +374,8 @@ describe("obrys wskazania i fokusu - nakładka dwutonowa", () => {
     const g = obrys(container);
     expect(g).not.toBeNull();
     expect(g?.getAttribute("aria-hidden")).toBe("true");
-    // Ostatnie dziecko SVG - żaden sąsiad nie zamaluje obrysu.
-    expect(container.querySelector("svg.block")?.lastElementChild).toBe(g);
+    // Ostatnie dziecko przesuwanej warstwy SVG - żaden sąsiad nie zamaluje obrysu.
+    expect(container.querySelector("svg.block > .neh-map-view")?.lastElementChild).toBe(g);
     const paths = [...(g?.querySelectorAll("path") ?? [])];
     expect(paths.map((p) => p.getAttribute("class"))).toEqual([
       "neh-map-outline-halo",

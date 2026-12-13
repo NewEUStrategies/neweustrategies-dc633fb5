@@ -16,7 +16,7 @@ from shapely.geometry import shape
 
 SOURCE = Path(sys.argv[1])
 SHA256 = "efc59726337323058f9446210adc96673179cd344e053666ee3d28cb58ba2b05"
-DEST = Path("public/geo/adm1-v1")
+DEST = Path("public/geo/adm1-v2")
 WIDTH, HEIGHT = 1600, 1280
 MARGIN = 100
 
@@ -47,8 +47,17 @@ def svg_path(g, decimals=0):
     if len(points) < 2:
         return ""
     if g.is_ring:
-        return "M" + " ".join(points[:-1]) + "Z" if len(points) >= 4 else ""
-    return "M" + " ".join(points)
+        if len(points) < 4:
+            return ""
+        points.pop()
+    # Relative integer steps are lossless and compress repeated shared edges.
+    if not decimals:
+        xy = [tuple(map(int, point.split(","))) for point in points]
+        steps = [f"{x-a},{y-b}" for (a, b), (x, y) in zip(xy, xy[1:])]
+        path = points[0] + "l" + " ".join(steps)
+    else:
+        path = " ".join(points)
+    return "M" + path + ("Z" if g.is_ring else "")
 
 
 def main_cluster(records, projected, scale):
@@ -114,7 +123,7 @@ def panel(code, records, outlines, index, codes, *, full=True):
             pl, name = "Obwód kijowski", "Kyiv Oblast"
         d = svg_path(part, precision)
         if d and len(records) > 1:
-            divisions.append({"pl": pl, "en": name, "d": d})
+            divisions.append({"id": row.adm1_code, "pl": pl, "en": name, "d": d})
 
     # Clip lines, not polygons. Closing a clipped ring would draw a fictitious border.
     neighbours = []
