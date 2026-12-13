@@ -458,3 +458,5 @@
 - [x] Przeglądarka: rama 80% ekranu (1536 px przy 1920, 1152 przy 1440, 1024 przy 1280), pełna przy 1024 i 390 px, bez poziomego overflow; panel „Opcje motywu → Układ strony” pokazuje przełącznik, procent, maksimum, presety i podgląd bez błędów JS.
 - [x] Publikacja na `neweuropeanstrategies.com` zlecona.
 - [x] Produkcja potwierdzona po publikacji: `clamp(1024px, 80vw, 2048px)`, szerokości 1536/1152/1024 px przy oknach 1920/1440/1280, pełna przy 1024 i 390 px, bez overflow i błędów JS.
+- [x] PR 562 i 563: scalone w calosci (po 2 commity, drzewa identyczne z galeziami), bez migracji; poprawiono 5 testow kokpitu i blad typow po dodaniu listy wyboru kraju (477 testow PR przechodzi).
+- [ ] Weryfikacja bazy i wdrozenie 0440 (PR 561): blokada - hostowana baza wstrzymana (brak kredytow Cloud); po wznowieniu sprawdzic liczby obiektow i rejestr migracji.

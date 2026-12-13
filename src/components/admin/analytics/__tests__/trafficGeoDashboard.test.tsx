@@ -1,7 +1,7 @@
 // Ruch własny i niezależne warstwy mapy w warsztacie BI.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { DashboardPeriodId, DashboardRange } from "@/lib/admin/dashboard/period";
+import type { DashboardPeriodId } from "@/lib/admin/dashboard/period";
 
 interface QueryState {
   isPending: boolean;
@@ -67,6 +67,9 @@ vi.mock("@/components/charts/ChoroplethMap", () => ({
 
 import { realT } from "@/test/i18nReal";
 import { TrafficGeoDashboard } from "../TrafficGeoDashboard";
+
+// Nazwa kraju wystepuje tez w liscie wyboru kraju mapy - asercje dotycza wiersza rankingu.
+const ROW_ONLY = { ignore: "option, script, style" } as const;
 
 h.fixedT = realT("pl");
 
@@ -158,12 +161,12 @@ describe("TrafficGeoDashboard - niezależne warstwy mapy", () => {
     render(<TrafficGeoDashboard />);
 
     const geo = within(geoSection());
-    expect(geo.getByText("Polska")).toBeTruthy();
+    expect(geo.getByText("Polska", ROW_ONLY)).toBeTruthy();
     fireEvent.click(geo.getByRole("button", { name: "Kontakty CRM" }));
     expect(geo.getByRole("status").textContent).toContain("Wczytywanie...");
     expect(geo.getByRole("status").style.minHeight).toBe(`${h.reserve.geo}px`);
     fireEvent.click(geo.getByRole("button", { name: "Ruch" }));
-    expect(geo.getByText("Polska")).toBeTruthy();
+    expect(geo.getByText("Polska", ROW_ONLY)).toBeTruthy();
   });
 
   it.each(["Ruch", "Kontakty CRM"] as const)(
@@ -189,7 +192,7 @@ describe("TrafficGeoDashboard - niezależne warstwy mapy", () => {
       fireEvent.click(
         geo.getByRole("button", { name: layer === "Ruch" ? "Kontakty CRM" : "Ruch" }),
       );
-      expect(geo.getByText(layer === "Ruch" ? "Niemcy" : "Polska")).toBeTruthy();
+      expect(geo.getByText(layer === "Ruch" ? "Niemcy" : "Polska", ROW_ONLY)).toBeTruthy();
       expect(geo.queryByRole("alert")).toBeNull();
     },
   );
@@ -201,7 +204,7 @@ describe("TrafficGeoDashboard - niezależne warstwy mapy", () => {
 
     expect(geo.getByRole("alert")).toBeTruthy();
     expect(geo.getByRole("status").textContent).toContain("ostatniego udanego odczytu");
-    expect(geo.getByText("Polska")).toBeTruthy();
+    expect(geo.getByText("Polska", ROW_ONLY)).toBeTruthy();
 
     fireEvent.click(geo.getByRole("button", { name: "Spróbuj ponownie" }));
     expect(h.traffic.refetch).toHaveBeenCalledTimes(1);

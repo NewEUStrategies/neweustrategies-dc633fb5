@@ -91,6 +91,9 @@ import { rangeQuantumMs } from "@/lib/admin/dashboard/period";
 import { AdminDashboard } from "../AdminDashboard";
 import { useContentQuery, useDashboardRange } from "../useDashboardData";
 
+// Nazwa kraju wystepuje tez w liscie wyboru kraju mapy - asercje dotycza wiersza rankingu.
+const ROW_ONLY = { ignore: "option, script, style" } as const;
+
 h.fixedT = realT;
 
 const ok = <T,>(report: T) => Promise.resolve({ available: true, report });
@@ -163,7 +166,7 @@ describe("AdminDashboard - stany odczytu", () => {
     expect(screen.getByTestId("realtime").textContent).toBe("-|-");
     // Mapa dostaje kraje ruchu z odczytu RUCHU, a kontakty z odczytu CRM.
     const geo = within(section("Mapa pochodzenia"));
-    expect(geo.getByText("Polska")).toBeTruthy();
+    expect(geo.getByText("Polska", ROW_ONLY)).toBeTruthy();
     fireEvent.click(geo.getByRole("button", { name: "Kontakty CRM" }));
     expect(geo.getByText("Brak danych geograficznych w tym okresie.")).toBeTruthy();
 
