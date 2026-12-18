@@ -1,5 +1,6 @@
-import { Skeleton } from "@/components/ui/skeleton";
 import { errorCopy } from "@/lib/errorCopy";
+import { currentLang } from "@/lib/i18n/localeRuntime";
+import { RebuildWaitlistForm } from "./RebuildWaitlistForm";
 
 /**
  * Query-free SSR fallback. Composition of UI atoms, with no router/data logic.
@@ -23,6 +24,7 @@ export function HomeLoadingNotice({ onRetry }: { onRetry?: () => void }) {
         <p className="text-xl font-semibold text-foreground">{copy.homeLoading.title}</p>
         <p className="mt-2 text-sm text-muted-foreground">{copy.homeLoading.body}</p>
       </div>
+      <RebuildWaitlistForm lang={currentLang() === "en" ? "en" : "pl"} />
       {onRetry && (
         <button
           type="button"
@@ -32,14 +34,6 @@ export function HomeLoadingNotice({ onRetry }: { onRetry?: () => void }) {
           {copy.tryAgain}
         </button>
       )}
-      <div aria-hidden="true" className="mt-6 grid gap-4 md:grid-cols-3">
-        <Skeleton className="h-64 motion-reduce:animate-none md:col-span-2 md:h-80" />
-        <div className="space-y-4">
-          <Skeleton className="h-36 motion-reduce:animate-none" />
-          <Skeleton className="h-24 motion-reduce:animate-none" />
-          <Skeleton className="h-12 motion-reduce:animate-none" />
-        </div>
-      </div>
     </section>
   );
 }

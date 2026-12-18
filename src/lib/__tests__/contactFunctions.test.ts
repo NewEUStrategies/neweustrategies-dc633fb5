@@ -195,6 +195,8 @@ vi.mock("@/lib/server/rate-limit.server", () => ({
 }));
 
 import { submitContactMessage } from "@/lib/contact.functions";
+const owner = vi.hoisted(() => ({ notify: vi.fn().mockResolvedValue({ sent: true }) }));
+vi.mock("@lovable.dev/email-js", () => ({ notifyOwner: owner.notify }));
 import { NEWSLETTER_CONSENT_VERSION, newsletterConsentHtml } from "@/lib/newsletter/consentText";
 import { CONSENT_ENTRIES_MAX } from "@/lib/newsletter/consentLimits";
 import {
@@ -487,6 +489,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  owner.notify.mockClear();
   db().reset();
   h.request = request();
   h.requestThrows = false;

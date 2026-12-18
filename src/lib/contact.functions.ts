@@ -13,6 +13,7 @@ import {
   publicLeadEmailNorm,
 } from "@/lib/crm/publicFormLead";
 import { CONTACT_FIELD_LIMITS, contactTextSchema } from "@/lib/forms/contactLimits";
+import { REBUILD_WAITLIST_FORM_ID, rebuildWaitlistPayload } from "@/lib/forms/rebuildWaitlist";
 import { hasMeasurementDeclaration, sanitizeConsentEntries } from "@/lib/newsletter/consentText";
 import { CONSENT_ENTRIES_MAX } from "@/lib/newsletter/consentLimits";
 import { withDoiMeasurementSecret } from "@/lib/newsletter/confirmMeasurement";
@@ -237,6 +238,11 @@ function buildDoiEmail(
 export const submitContactMessage = createServerFn({ method: "POST" })
   .validator((data) => ContactInput.parse(data))
   .handler(async ({ data }) => {
+    const isRebuildWaitlist = data.formId === REBUILD_WAITLIST_FORM_ID;
+    if (isRebuildWaitlist) {
+      if (!data.consent) throw new Error("relaunch consent required");
+      Object.assign(data, rebuildWaitlistPayload({ email: data.email, consent: true, lang: data.lang }));
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Service-role INSERT bypasses RLS and its column DEFAULT resolves to the
@@ -450,6 +456,15 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       .single();
     if (error || !inserted) throw new Error(error?.message ?? "insert failed");
 
+    if (isRebuildWaitlist) {
+      const { notifyOwner } = await import("@lovable.dev/email-js");
+      const result = await notifyOwner(
+        { subject: "New European Strategies - zapis na listę oczekujących", text: `E-mail: ${data.email}\nJęzyk: ${data.lang}\n\n${data.message}`, replyTo: data.email },
+        { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `rebuild-waitlist-${inserted.id}` },
+      );
+      console.log("owner notification", JSON.stringify(result));
+    }
+
     // Push contact into CRM (append-only aliases so history is preserved).
     try {
       // Hybrid "custom" fields are the only place widgets can declare a
@@ -642,7 +657,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
         html: careerMail.reply.html,
         from: fromAddress,
       });
-    } else if (settings?.auto_reply_enabled !== false) {
+    } else if (!isRebuildWaitlist && settings?.auto_reply_enabled !== false) {
       const reply = buildAutoReply(data, settings);
       autoReplyResult = await sendEmail({
         to: data.email,
@@ -655,7 +670,7 @@ export const submitContactMessage = createServerFn({ method: "POST" })
     // 2) Admin notification
     const adminTo = (settings?.default_recipient as string | null) || null;
     let adminResult: { ok: boolean; error?: string } = { ok: false, error: "no_recipient" };
-    if (settings?.notify_admin_enabled !== false && adminTo) {
+    if (!isRebuildWaitlist && settings?.notify_admin_enabled !== false && adminTo) {
       const notice = careerMail ? careerMail.notice : buildAdminNotice(data);
       adminResult = await sendEmail({
         to: adminTo,

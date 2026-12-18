@@ -1362,7 +1362,7 @@ describe("/ - degradacja: awaria danych NIE jest tym samym co pustka", () => {
     // nie wyleczy się sama po powrocie backendu.
     expect(view.queryClient.getQueryData(["public", "home-page"])).toBeNull();
     expect(view.queryClient.getQueryData(["public", "home-mode"])).toBe("");
-    expect(screen.getByRole("status")).toHaveTextContent("Wczytujemy stronę główną");
+    expect(screen.getByRole("status")).toHaveTextContent("Strona jest w przebudowie");
     expect(screen.queryByText(/zajrzyj wkrótce/i)).toBeNull();
     expect(h.cacheControl.at(-1)).toContain("no-store");
   });

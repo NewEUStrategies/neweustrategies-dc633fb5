@@ -74,8 +74,8 @@ const COPY: Record<"pl" | "en", ErrorCopy> = {
     errorBody: "Coś poszło nie tak po naszej stronie. Odśwież stronę lub wróć na stronę główną.",
     tryAgain: "Spróbuj ponownie",
     homeLoading: {
-      title: "Wczytujemy stronę główną",
-      body: "Treść nie dotarła jeszcze z serwera. Spróbujemy pobrać ją ponownie. Możesz też ponowić wczytywanie przyciskiem poniżej.",
+      title: "Strona jest w przebudowie",
+      body: "Pracujemy nad nową odsłoną New European Strategies. Zostaw swój adres e-mail na liście oczekujących, aby otrzymać powiadomienie o ponownym uruchomieniu strony.",
     },
     goHome: "Strona główna",
     unauthorized: {
@@ -162,8 +162,8 @@ const COPY: Record<"pl" | "en", ErrorCopy> = {
     errorBody: "Something went wrong on our end. Try refreshing or head back home.",
     tryAgain: "Try again",
     homeLoading: {
-      title: "Loading the homepage",
-      body: "The content has not arrived from the server yet. We will try fetching it again. You can also retry using the button below.",
+      title: "Our website is being rebuilt",
+      body: "We're working on a new version of New European Strategies. Join the waitlist to receive an email when the website relaunches.",
     },
     goHome: "Go home",
     unauthorized: {
