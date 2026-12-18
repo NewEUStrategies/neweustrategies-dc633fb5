@@ -460,3 +460,5 @@
 - [x] Produkcja potwierdzona po publikacji: `clamp(1024px, 80vw, 2048px)`, szerokości 1536/1152/1024 px przy oknach 1920/1440/1280, pełna przy 1024 i 390 px, bez overflow i błędów JS.
 - [x] PR 562 i 563: scalone w calosci (po 2 commity, drzewa identyczne z galeziami), bez migracji; poprawiono 5 testow kokpitu i blad typow po dodaniu listy wyboru kraju (477 testow PR przechodzi).
 - [ ] Weryfikacja bazy i wdrozenie 0440 (PR 561): blokada - hostowana baza wstrzymana (brak kredytow Cloud); po wznowieniu sprawdzic liczby obiektow i rejestr migracji.
+- [x] PR 564 (aktualizacje bezpieczenstwa pakietow): scalony w calosci (merge 4d1a95f62, 5 commitow, drzewo identyczne z galezia), bez zmian bazy; 341 testow PR przechodzi, build OK.
+- [ ] Po wznowieniu bazy: zweryfikowac tabele/widoki/RPC i wdrozyc wpis 0440 (PR 561) wg runbooka.
