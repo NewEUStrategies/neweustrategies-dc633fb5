@@ -375,7 +375,18 @@ describe("measureIntrinsicSize - sondy układu", () => {
       "https://cdn.example.com/asset/67890",
       "data:image/svg+xml;utf8,%3Csvg%20viewBox%3D%220%200%20512%20128%22%2F%3E",
     ]) {
+      // Adres `data:` happy-dom 21 dekoduje SAM i SYNCHRONICZNIE przy ustawieniu
+      // `src` (przeglądarka: asynchronicznie), więc `load` sondy przychodzi przed
+      // `measure.load` - z rozmiarem emulatora (SVG z samym `viewBox`: 0×0), a nie
+      // przeglądarki (300×75). Rozmiar przeglądarki podajemy, zanim sonda dostanie `src`.
+      const natural = url.startsWith("data:")
+        ? [
+            vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(300),
+            vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(75),
+          ]
+        : [];
       const measure = startMeasure(url, widths(40, 4000));
+      for (const spy of natural) spy.mockRestore();
       measure.load(300, 75);
       await expect(measure.pending).resolves.toEqual(measured("300x75"));
     }

@@ -284,28 +284,42 @@ describe("AvatarGroup - kafel", () => {
   });
 
   it("zdjęcie, które się nie wczytało, ustępuje inicjałom", () => {
-    const { container } = render(
-      <AvatarGroup
-        items={[person("a", "Anna Nowak", { image: "https://example.org/a.jpg" })]}
-        label="Tu są"
-      />,
-    );
-    const img = container.querySelector("img");
-    expect(img).not.toBeNull();
-    fireEvent.error(img as HTMLImageElement);
-    expect(container.querySelector("img")).toBeNull();
-    expect(screen.getByText("AN")).toBeInTheDocument();
+    // Obraz w drodze (`complete === false`), jak w przeglądarce w chwili
+    // montażu - błąd przychodzi dopiero zdarzeniem. happy-dom 21 startuje `<img>`
+    // z `complete === true` przy `naturalWidth === 0`, czyli „już uszkodzony".
+    const inFlight = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
+    try {
+      const { container } = render(
+        <AvatarGroup
+          items={[person("a", "Anna Nowak", { image: "https://example.org/a.jpg" })]}
+          label="Tu są"
+        />,
+      );
+      const img = container.querySelector("img");
+      expect(img).not.toBeNull();
+      fireEvent.error(img as HTMLImageElement);
+      expect(container.querySelector("img")).toBeNull();
+      expect(screen.getByText("AN")).toBeInTheDocument();
+    } finally {
+      inFlight.mockRestore();
+    }
   });
 
   it("nowy adres zdjęcia po błędzie poprzedniego znów dostaje `<img>`", () => {
-    const withImage = (image: string) => [person("a", "Anna Nowak", { image })];
-    const { container, rerender } = render(
-      <AvatarGroup items={withImage("https://example.org/zly.jpg")} label="Tu są" />,
-    );
-    fireEvent.error(container.querySelector("img") as HTMLImageElement);
-    expect(container.querySelector("img")).toBeNull();
-    rerender(<AvatarGroup items={withImage("https://example.org/nowy.jpg")} label="Tu są" />);
-    expect(container.querySelector("img")).toHaveAttribute("src", "https://example.org/nowy.jpg");
+    // Obraz w drodze w chwili montażu - patrz test wyżej.
+    const inFlight = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
+    try {
+      const withImage = (image: string) => [person("a", "Anna Nowak", { image })];
+      const { container, rerender } = render(
+        <AvatarGroup items={withImage("https://example.org/zly.jpg")} label="Tu są" />,
+      );
+      fireEvent.error(container.querySelector("img") as HTMLImageElement);
+      expect(container.querySelector("img")).toBeNull();
+      rerender(<AvatarGroup items={withImage("https://example.org/nowy.jpg")} label="Tu są" />);
+      expect(container.querySelector("img")).toHaveAttribute("src", "https://example.org/nowy.jpg");
+    } finally {
+      inFlight.mockRestore();
+    }
   });
 
   it("tożsamość ukryta dostaje neutralny znacznik zamiast inicjałów", () => {

@@ -32,8 +32,20 @@ afterEach(() => {
  * klienta dostaje własny `<head>` i własną pamięć zasobów.
  */
 function freshDocument(): { doc: Document; host: HTMLDivElement } {
+  // Od happy-dom 21 ramka dostaje dokument tylko za zgodą (`enableIframePageLoading`,
+  // domyślnie wyłączone od poprawki SSRF GHSA-c8p4-j97h-3vg8) - bez niej nawet ramka
+  // bez `src` nie ma `about:blank`, który przeglądarka tworzy od razu. Zgoda tylko na
+  // czas wstawienia ramki BEZ adresu, więc nic nie wychodzi do sieci.
+  const settings = (window as unknown as { happyDOM: { settings: Record<string, unknown> } })
+    .happyDOM.settings;
+  const previous = settings.enableIframePageLoading;
+  settings.enableIframePageLoading = true;
   const frame = document.createElement("iframe");
-  document.body.appendChild(frame);
+  try {
+    document.body.appendChild(frame);
+  } finally {
+    settings.enableIframePageLoading = previous;
+  }
   const doc = frame.contentDocument!;
   const host = doc.createElement("div");
   doc.body.appendChild(host);

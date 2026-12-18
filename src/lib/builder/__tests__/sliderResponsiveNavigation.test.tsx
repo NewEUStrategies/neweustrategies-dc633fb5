@@ -80,6 +80,10 @@ describe("responsive slider navigation", () => {
   it.each(["editorial-hero", "cinematic-overlay", "split-feature", "minimal-strip"] as const)(
     "%s keeps full-width media and manual navigation without a width observer",
     (variant) => {
+      // Obraz w drodze (`complete === false`), jak w przeglądarce w chwili
+      // montażu: happy-dom 21 startuje `<img>` z `complete === true` przy
+      // `naturalWidth === 0`, co renderer bierze za martwy CDN i podmienia `src`.
+      vi.spyOn(window.HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
       const observer = observeWidths();
       const { container } = mount({ variant });
       expect(observer.subscriptions).toHaveLength(0);

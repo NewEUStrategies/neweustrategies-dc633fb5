@@ -463,26 +463,15 @@ describe("normalizeBuilderRichHtml - parytet serwera i przeglądarki", () => {
     expect(normalizeBuilderRichHtmlDom("<ul><li>Bez domknięcia")).toBe(
       "<ul><li>Bez domknięcia</li></ul>",
     );
-    // (2) Lista w `<p>`: HTML5 zamyka akapit przed `<ul>`, node-html-parser
-    //     nie. Gdy normalizacja usunie taką listę, tekst za nią zostaje na
-    //     serwerze w akapicie, a w przeglądarce poza nim. Pierwsze wejście
-    //     i tak pokazuje wersję serwera (React nie łata `innerHTML` przy
-    //     hydratacji) - różnicę widać przy nawigacji po kliencie
-    //     (szczegóły w `RichHtmlListView.tsx`, test w `richHtmlLoading.test.tsx`).
-    const inParagraph = "<p><ul><li>&nbsp;</li></ul>Treść</p>";
-    expect(browserForm(normalizeBuilderRichHtml(inParagraph))).toContain("<p>Treść</p>");
-    expect(browserForm(normalizeBuilderRichHtmlDom(inParagraph))).not.toContain("<p>Treść</p>");
+    // (2) Lista w `<p>` - od node-html-parser 9.0.22 już NIE jest różnicą:
+    //     parser zamyka akapit przed `<ul>` jak HTML5 (asercje w teście niżej).
     // (3) Lista w `<pre>`: node-html-parser czyta zawartość `<pre>` jako surowy
     //     tekst (blockTextElements), więc jej nie normalizuje; DOM widzi listę.
     const inPre = "<pre><ul><li>&nbsp;</li><li>Kod</li></ul></pre>";
     expect(normalizeBuilderRichHtml(inPre)).toBe(inPre);
     expect(normalizeBuilderRichHtmlDom(inPre)).toBe("<pre><ul><li>Kod</li></ul></pre>");
-    // (4) Poprawny HTML5 z pominiętym `</p>` przed listą: HTML5 zamyka akapit
-    //     przed `<ul>`, node-html-parser nie - po usunięciu pustej listy
-    //     serwer skleja tekst sprzed i zza niej w jeden akapit.
-    const omittedP = "<p>Intro<ul><li>&nbsp;</li></ul>Po";
-    expect(browserForm(normalizeBuilderRichHtml(omittedP))).toBe("<p>IntroPo</p>");
-    expect(normalizeBuilderRichHtmlDom(omittedP)).toBe("<p>Intro</p>Po");
+    // (4) Pominięty `</p>` przed listą - od node-html-parser 9.0.22 już NIE
+    //     jest różnicą (asercje w teście niżej).
     // (5) Poprawny HTML5 z pominiętymi `</p>`/`</li>` przed `</ol>`: serwer
     //     GUBI całą listę razem z tekstem (defekt sprzed bliźniaka DOM),
     //     przeglądarka domyka znaczniki wg HTML5. Przypadek z tabelą
@@ -491,5 +480,18 @@ describe("normalizeBuilderRichHtml - parytet serwera i przeglądarki", () => {
     const omittedLi = "<ol><li><p>A<p>B</ol>";
     expect(normalizeBuilderRichHtml(omittedLi)).toBe("");
     expect(normalizeBuilderRichHtmlDom(omittedLi)).toBe("<ol><li><p>A</p><p>B</p></li></ol>");
+  });
+
+  it("dawne różnice (2) i (4): od node-html-parser 9.0.22 oba silniki dają to samo drzewo", () => {
+    // node-html-parser 9.0.16 zamyka otwarty `<p>` przed elementem blokowym
+    // tak jak HTML5, więc serwer nie zostawia już tekstu zza usuniętej listy
+    // w akapicie (2) ani nie skleja akapitów wokół niej (4). Do 9.0.7 serwer
+    // dawał tu odpowiednio `<p>Treść</p>` i `<p>IntroPo</p>`.
+    const inParagraph = "<p><ul><li>&nbsp;</li></ul>Treść</p>";
+    expect(normalizeBuilderRichHtml(inParagraph)).toBe("<p></p>Treść");
+    sameTree(inParagraph);
+    const omittedP = "<p>Intro<ul><li>&nbsp;</li></ul>Po";
+    expect(normalizeBuilderRichHtml(omittedP)).toBe("<p>Intro</p>Po");
+    sameTree(omittedP);
   });
 });
