@@ -128,7 +128,13 @@ describe("TicketWalletButtons", () => {
 
     await act(async () => finish());
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.contexts[0]).toBe(apple.closest("form"));
+    // To ten formularz, w którym stoi przycisk Apple (inny go nie zawiera).
+    // Nie `toBe(apple.closest("form"))`: happy-dom 21 oddaje z `closest()` Proxy
+    // formularza, a metody wołane przez Proxy dostają jako `this` surowy element -
+    // w przeglądarce to jeden obiekt, w emulatorze dwa o tym samym HTML-u.
+    const submitted = submit.mock.contexts[0] as HTMLFormElement;
+    expect(submitted.tagName).toBe("FORM");
+    expect(submitted.contains(apple)).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

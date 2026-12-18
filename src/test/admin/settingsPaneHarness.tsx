@@ -627,7 +627,7 @@ export function mountSettingsPane(
  * Zwracamy `object` i czytamy z niego przez `Reflect`, więc żadne ogniwo tej
  * ścieżki nie jest zmyślone.
  */
-function happyDomFetchSettings(): object {
+function happyDomSettings(): object {
   const api: unknown = Reflect.get(globalThis, "happyDOM");
   if (api === null || typeof api !== "object") {
     throw new Error("test: brak kontrolera `happyDOM` - nie ma jak odciąć testu od sieci");
@@ -636,7 +636,11 @@ function happyDomFetchSettings(): object {
   if (settings === null || typeof settings !== "object") {
     throw new Error("test: brak `happyDOM.settings` - nie ma jak odciąć testu od sieci");
   }
-  const fetchSettings: unknown = Reflect.get(settings, "fetch");
+  return settings;
+}
+
+function happyDomFetchSettings(): object {
+  const fetchSettings: unknown = Reflect.get(happyDomSettings(), "fetch");
   if (fetchSettings === null || typeof fetchSettings !== "object") {
     throw new Error("test: brak `happyDOM.settings.fetch` - nie ma jak odciąć testu od sieci");
   }
@@ -658,7 +662,13 @@ function happyDomFetchSettings(): object {
  * gniazda. Ramka „ładuje się" normalnie, więc `onLoad` panelu odpala się jak
  * w przeglądarce i widać, co panel robi z dokumentem ramki.
  *
- * Zwraca funkcję przywracającą poprzedni interceptor - wołaj ją w `afterEach`.
+ * Od happy-dom 21 strony ramek ładują się tylko za zgodą
+ * (`enableIframePageLoading`, domyślnie wyłączone od poprawki SSRF
+ * GHSA-c8p4-j97h-3vg8) - bez niej ramka nie dostaje ŻADNEGO dokumentu. Zgodę
+ * dajemy na czas atrapy: każde żądanie i tak kończy się na interceptorze.
+ *
+ * Zwraca funkcję przywracającą poprzedni interceptor i poprzednią zgodę na
+ * ładowanie ramek - wołaj ją w `afterEach`.
  *
  * BRAK PUNKTU ZACZEPIENIA TO BŁĄD, NIE CICHA DEGRADACJA. Wcześniej funkcja
  * oddawała wtedy pustą „przywracarkę" i przechodziła dalej - czyli test, który
@@ -674,13 +684,17 @@ export function stubBrowserPageFetch(
   if (typeof Response === "undefined") {
     throw new Error("test: brak globalnego `Response` - nie ma czym odpowiedzieć na fetch okna");
   }
+  const settings = happyDomSettings();
   const previous: unknown = Reflect.get(fetchSettings, "interceptor");
+  const previousIframeLoading: unknown = Reflect.get(settings, "enableIframePageLoading");
   Reflect.set(fetchSettings, "interceptor", {
     beforeAsyncRequest: async () =>
       new Response(html, { status: 200, headers: { "content-type": "text/html" } }),
   });
+  Reflect.set(settings, "enableIframePageLoading", true);
   return () => {
     Reflect.set(fetchSettings, "interceptor", previous);
+    Reflect.set(settings, "enableIframePageLoading", previousIframeLoading);
   };
 }
 

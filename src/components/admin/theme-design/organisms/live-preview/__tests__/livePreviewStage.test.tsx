@@ -213,12 +213,13 @@ describe("LivePreviewStage - tryb ciemny", () => {
     // W trybie jasnym aktywna jest pierwsza pozycja, w ciemnym trzecia -
     // podgląd pokazujący zawsze tę samą pozycję nie mówiłby nic o stanie.
     // Pozycja AKTYWNA maluje tło tokenem `--td-ms-active-bg`, nieaktywne
-    // dostają wprost `transparent`. Środowisko testowe pomija deklaracje z
-    // `var()`, więc aktywną poznajemy po BRAKU zadeklarowanego tła.
+    // dostają wprost `transparent`. Aktywną poznajemy po TOKENIE w tle - od
+    // happy-dom 21 deklaracja z `var()` zostaje w stylu, jak w przeglądarce
+    // (wcześniej emulator ją pomijał i test szukał braku tła).
     const copy = getPreviewCopy("pl");
     const aktywna = (root: HTMLElement): string | null | undefined =>
-      Array.from(root.querySelectorAll<HTMLElement>("div.inline-flex > span")).find(
-        (el) => el.style.background === "",
+      Array.from(root.querySelectorAll<HTMLElement>("div.inline-flex > span")).find((el) =>
+        el.style.background.includes("--td-ms-active-bg"),
       )?.textContent;
 
     const jasny = stage("mode-switch", { isDark: false });

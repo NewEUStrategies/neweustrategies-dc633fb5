@@ -48,7 +48,7 @@
 // zmierzoną szerokość. Reguły responsywne (media queries, [data-device])
 // żyją wyłącznie w arkuszu i są weryfikowane jako tekst w siostrzanym
 // `sliderTypographyFidelity.test.tsx`, nie przez zmianę viewportu.
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -1015,6 +1015,21 @@ describe("slider - bramka ruchu (P3.5)", () => {
 });
 
 describe("slider network priority", () => {
+  // OBRAZ W DRODZE - stan jawny, jak `withLoadedImages` wyżej. happy-dom 21
+  // nie pobiera obrazów i każdy `<img>` startuje z `complete === true` przy
+  // `naturalWidth === 0`; renderer czyta to jako „martwy CDN" i podmienia `src`
+  // na zastępczy SVG, więc asercje o adresie mierzyłyby placeholder. W
+  // przeglądarce w chwili montażu obraz jest jeszcze pobierany (`complete === false`).
+  let inFlight: { mockRestore: () => void } | undefined;
+  beforeEach(() => {
+    inFlight = vi
+      .spyOn(window.HTMLImageElement.prototype, "complete", "get")
+      .mockReturnValue(false);
+  });
+  afterEach(() => {
+    inFlight?.mockRestore();
+  });
+
   it.each(["editorial-hero", "cinematic-overlay", "minimal-strip", "split-feature"] as const)(
     "%s requests a hidden full-size slide only when selected",
     (variant) => {
