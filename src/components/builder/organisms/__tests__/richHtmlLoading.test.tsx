@@ -20,6 +20,7 @@ const { RichHtmlView } = await import("../widget-view/RichHtmlView");
 const { RichHtmlListView } = await import("../widget-view/RichHtmlListView");
 const { RichHtmlContent } = await import("../widget-view/RichHtmlContent");
 const { normalizeBuilderRichHtml } = await import("@/lib/builder/normalizeRichHtml");
+const { normalizeBuilderRichHtmlDom } = await import("@/lib/builder/normalizeRichHtmlDom");
 
 beforeEach(() => vi.stubEnv("SSR", false));
 afterEach(() => {
@@ -56,12 +57,14 @@ it("hydrates the eager SSR list without replacing its DOM while the client chunk
 });
 
 it("keeps the server-normalized list where the browser twin would normalize differently", async () => {
-  // Lista w `<p>` to jedna ze znanych klas rozjazdu silników na wejściu
-  // niepoprawnym (normalizeRichHtml.test.ts, „ZNANE RÓŻNICE”): serwer zostawia
-  // „Treść” w akapicie, bliźniak DOM wynosi ją poza akapit. React 19 nie łata
-  // `dangerouslySetInnerHTML` przy hydratacji, więc pierwsze wejście zostaje
-  // przy HTML-u serwera - bez błędu i bez podmiany.
-  const html = "<p><ul><li>&nbsp;</li></ul>Treść</p><ul><li><ul><li>Punkt</li></ul></li></ul>";
+  // Lista w `<pre>` to jedna ze znanych klas rozjazdu silników
+  // (normalizeRichHtml.test.ts, „ZNANE RÓŻNICE” (3)): serwer czyta `<pre>` jako
+  // surowy tekst i zostawia pusty punkt, bliźniak DOM go usuwa. (Dawny przykład
+  // - lista w `<p>` - od node-html-parser 9.0.22 już się nie rozjeżdża.)
+  // React 19 nie łata `dangerouslySetInnerHTML` przy hydratacji, więc pierwsze
+  // wejście zostaje przy HTML-u serwera - bez błędu i bez podmiany.
+  const html =
+    "<pre><ul><li>&nbsp;</li><li>Kod</li></ul></pre><ul><li><ul><li>Punkt</li></ul></li></ul>";
   const container = document.createElement("div");
   container.innerHTML = renderToString(
     <Suspense fallback={<p>Loading list</p>}>
@@ -74,7 +77,8 @@ it("keeps the server-normalized list where the browser twin would normalize diff
   );
   const serverHtml = container.innerHTML;
   const serverContent = container.querySelector(".cms-rich-content")?.innerHTML;
-  expect(serverContent).toContain("<p>Treść</p>");
+  expect(serverContent).toContain("<pre><ul><li>&nbsp;</li><li>Kod</li></ul></pre>");
+  expect(normalizeBuilderRichHtmlDom(html)).toContain("<pre><ul><li>Kod</li></ul></pre>");
   const errors: unknown[] = [];
   const root = hydrateRoot(container, view(html), {
     onRecoverableError: (error) => errors.push(error),
