@@ -462,3 +462,8 @@
 - [ ] Weryfikacja bazy i wdrozenie 0440 (PR 561): blokada - hostowana baza wstrzymana (brak kredytow Cloud); po wznowieniu sprawdzic liczby obiektow i rejestr migracji.
 - [x] PR 564 (aktualizacje bezpieczenstwa pakietow): scalony w calosci (merge 4d1a95f62, 5 commitow, drzewo identyczne z galezia), bez zmian bazy; 341 testow PR przechodzi, build OK.
 - [ ] Po wznowieniu bazy: zweryfikowac tabele/widoki/RPC i wdrozyc wpis 0440 (PR 561) wg runbooka.
+
+## Przebudowa strony i lista oczekujących
+- [x] Komunikat przebudowy na awaryjnym ekranie strony głównej, PL/EN, formularz e-mail z osobną zgodą, bez zapisu do newslettera.
+- [x] Obsługa przez istniejące contact_messages (form_id homepage-rebuild-waitlist), powiadomienie właściciela po zapisie; testy 250 passed + 2 expected fail; przeglądarka potwierdza uczciwy błąd przy wstrzymanej bazie.
+- [ ] Uruchomienie i weryfikacja rzeczywistego zapisu oraz powiadomienia właściciela: czeka na wznowienie Lovable Cloud lub wskazanie zewnętrznego formularza przez właściciela. Nie potwierdzono dostarczenia e-maila ani wiersza w bazie.

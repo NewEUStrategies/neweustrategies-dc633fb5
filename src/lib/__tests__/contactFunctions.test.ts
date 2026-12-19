@@ -2419,3 +2419,19 @@ describe("formularz rekrutacyjny - zgody, poczta i minimalizacja (RODO)", () => 
     expect(fieldOf(insertedRow(), "consent")).toBe(true);
   });
 });
+
+describe("lista oczekujących na przebudowę", () => {
+  it("wymaga zgody przed zapisem", async () => {
+    planHappyPath();
+    await expect(submit({ formId: "homepage-rebuild-waitlist", consent: false })).rejects.toThrow("relaunch consent required");
+    expect(owner.notify).not.toHaveBeenCalled();
+  });
+  it("zapisuje oddzielne zgłoszenie i nie uruchamia newslettera ani autoodpowiedzi", async () => {
+    planHappyPath({ default_recipient: PII.adminInbox });
+    await submit({ formId: "homepage-rebuild-waitlist", newsletterOptIn: true });
+    expect(fieldOf(insertedRow(), "newsletter_opt_in")).toBe(false);
+    expect(fieldOf(insertedRow(), "form_id")).toBe("homepage-rebuild-waitlist");
+    expect(owner.notify).toHaveBeenCalledOnce();
+    expect(sentEmails()).toEqual([]);
+  });
+});

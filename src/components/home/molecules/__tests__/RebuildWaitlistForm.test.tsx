@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { RebuildWaitlistForm } from "../RebuildWaitlistForm";
 
@@ -27,11 +27,11 @@ it("shows success only after persistence and never opts into newsletter", async 
 });
 
 it("preserves the email and never claims success when Cloud is unavailable", async () => {
-  h.submit.mockRejectedValue(new Error("database paused"));
+  h.submit.mockResolvedValue({ ok: false });
   render(<RebuildWaitlistForm lang="pl" />);
   fireEvent.change(screen.getByLabelText("Adres e-mail"), { target: { value: "reader@example.org" } });
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.submit(screen.getByRole("form"));
+  await act(async () => { fireEvent.submit(screen.getByRole("form")); });
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać"));
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Adres e-mail")).toHaveValue("reader@example.org");
