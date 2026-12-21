@@ -291,8 +291,20 @@ function ClubThreadView() {
   });
   const toggleReplyReaction = useToggleClubReaction({ targetType: "reply", targetIds: replyIds });
   // Twarze: jedno zapytanie wsadowe na partię, tak samo jak liczniki.
-  const threadActorsQ = useClubReactionActors({ targetType: "thread", targetIds: threadIds });
-  const replyActorsQ = useClubReactionActors({ targetType: "reply", targetIds: replyIds });
+  // Gość nie dostaje nazwisk (RPC jest tylko dla zalogowanych), widzi liczniki.
+  // Klucz zapytania nie zna czytelnika, więc po wylogowaniu wynik z pamięci
+  // trzeba pominąć także przy renderze.
+  const signedIn = user !== null && user !== undefined;
+  const threadActorsQ = useClubReactionActors({
+    targetType: "thread",
+    targetIds: threadIds,
+    enabled: signedIn,
+  });
+  const replyActorsQ = useClubReactionActors({
+    targetType: "reply",
+    targetIds: replyIds,
+    enabled: signedIn,
+  });
 
   // Hooki kompozytora muszą być wywołane PRZED stanami loading/error/404.
   // Pierwszy render kończy się zwykle na szkielecie, a następny pokazuje wątek;
@@ -410,7 +422,7 @@ function ClubThreadView() {
     lockedAt: thread.locked_at,
     attributionMode: thread.attribution_mode,
     viewerId: user?.id ?? null,
-    signedIn: user !== null && user !== undefined,
+    signedIn,
   });
   const canGoAnonymous = caps.canGoAnonymous;
   // Czy ktoras z ZALADOWANYCH odpowiedzi nosi juz flage rozstrzygniecia -
@@ -590,7 +602,7 @@ function ClubThreadView() {
                   }
                 />
                 <ClubReactionAvatars
-                  actors={threadActorsQ.data?.get(thread.id) ?? []}
+                  actors={(signedIn ? threadActorsQ.data?.get(thread.id) : undefined) ?? []}
                   total={clubReactionTotal(threadReactionsQ.data?.get(thread.id) ?? [])}
                   size="sm"
                 />
@@ -782,7 +794,7 @@ function ClubThreadView() {
                       )
                     }
                     reactions={replyReactionsQ.data ?? new Map()}
-                    reactionActors={replyActorsQ.data ?? new Map()}
+                    reactionActors={(signedIn ? replyActorsQ.data : undefined) ?? new Map()}
                     onToggleReaction={(targetId, kind, active) =>
                       toggleReplyReaction.mutate({ targetId, kind, active })
                     }

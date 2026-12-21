@@ -145,6 +145,7 @@ const h = vi.hoisted(() => ({
   // --- reakcje ---
   tallyArgs: {} as Record<string, string[]>,
   actorArgs: {} as Record<string, string[]>,
+  actorEnabled: {} as Record<string, boolean | undefined>,
   threadTallies: undefined as unknown,
   replyTallies: undefined as unknown,
   threadActors: undefined as unknown,
@@ -265,8 +266,9 @@ vi.mock("@/lib/clubs/useClubs", () => ({
     h.tallyArgs[args.targetType] = args.targetIds;
     return { data: args.targetType === "thread" ? h.threadTallies : h.replyTallies };
   },
-  useClubReactionActors: (args: { targetType: string; targetIds: string[] }) => {
+  useClubReactionActors: (args: { targetType: string; targetIds: string[]; enabled?: boolean }) => {
     h.actorArgs[args.targetType] = args.targetIds;
+    h.actorEnabled[args.targetType] = args.enabled;
     return { data: args.targetType === "thread" ? h.threadActors : h.replyActors };
   },
   useToggleClubReaction: (args: { targetType: string }) => ({
@@ -826,6 +828,7 @@ beforeEach(() => {
   h.repliesArgs = null;
   h.tallyArgs = {};
   h.actorArgs = {};
+  h.actorEnabled = {};
   h.threadTallies = undefined;
   h.replyTallies = undefined;
   h.threadActors = undefined;
@@ -1102,6 +1105,20 @@ describe("strona wątku - argumenty zapytań", () => {
     expect(h.tallyArgs.reply).toEqual(["reply-a", "reply-b", "reply-c"]);
     expect(h.actorArgs.thread).toEqual([CLUB_IDS.thread]);
     expect(h.actorArgs.reply).toEqual(["reply-a", "reply-b", "reply-c"]);
+    expect(h.actorEnabled).toEqual({ thread: true, reply: true });
+  });
+
+  it("gość nie pobiera nazwisk reagujących i nie widzi tych z pamięci zapytań", async () => {
+    h.user = null;
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    h.threadActors = new Map([[CLUB_IDS.thread, [actor()]]]);
+    h.replyActors = new Map([["reply-a", [actor()]]]);
+    await mount();
+    expect(h.tallyArgs.reply).toEqual(["reply-a"]);
+    expect(h.actorEnabled).toEqual({ thread: false, reply: false });
+    const faces = screen.getAllByTestId("reaction-avatars");
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.map((el) => el.getAttribute("data-actors"))).toEqual(faces.map(() => "0"));
   });
 
   it("partia odpowiedzi jest PUSTA, dopóki zapytanie o odpowiedzi jest w locie", async () => {
