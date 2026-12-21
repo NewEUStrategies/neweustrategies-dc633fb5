@@ -449,18 +449,20 @@ SELECT public.admin_club_reply_create(pg_temp.id('mk.try-b'), 'W imieniu innej o
 SELECT is(pg_temp.has(1, 'mk', 'mk.try-a') || '/' || pg_temp.has(1, 'mk', 'mk.try-b'), 'false/false',
   'odpowiedź w imieniu osoby nie zdradza, czy to ona napisała wpis');
 
--- Skutek uboczny zapisu: redaktor pisze bez członkostwa, a pierwszy wpis - także
--- anonimowy - dopisuje go do składu z joined_at = chwila wpisu. Dwa takie same
--- kluby, wątek anonimowy sprzed 30 dni napisał raz redaktor 17, raz 20, potem
--- oboje podpisują po wpisie na ścianie. Lista ma być w obu klubach ta sama.
+-- Dane historyczne: do migracji 20261221120100 pierwszy wpis redaktora - także
+-- anonimowy - dopisywał go do składu z joined_at = chwila wpisu. Nowe wpisy
+-- chronione już tego nie robią (club_anonymity_masking_test), ale stare wiersze
+-- zostają, więc wstawiamy je tu wprost. Dwa takie same kluby, wątek anonimowy
+-- sprzed 30 dni napisał raz redaktor 17, raz 20, potem oboje podpisują po wpisie
+-- na ścianie. Lista ma być w obu klubach ta sama.
 SELECT pg_temp.club('ja', 'anonymous_allowed');
 SELECT pg_temp.club('jb', 'anonymous_allowed');
 SELECT pg_temp.thread('ja.anon', 'ja.g', 17, '30 days', '{"anon":true}');
 SELECT pg_temp.thread('jb.anon', 'jb.g', 20, '30 days', '{"anon":true}');
-UPDATE public.club_members m SET joined_at = t.created_at
+INSERT INTO public.club_members (club_id, user_id, tenant_id, role, status, invite_source, joined_at)
+SELECT t.club_id, t.author_id, t.tenant_id, 'member', 'active', 'auto', t.created_at
   FROM public.club_threads t
- WHERE t.id IN (pg_temp.id('ja.anon'), pg_temp.id('jb.anon'))
-   AND m.club_id = t.club_id AND m.user_id = t.author_id;
+ WHERE t.id IN (pg_temp.id('ja.anon'), pg_temp.id('jb.anon'));
 SELECT pg_temp.post(k || '.p17', k, NULL, 17, '2 days'), pg_temp.post(k || '.p20', k, NULL, 20, '1 day')
   FROM unnest(ARRAY['ja', 'jb']) k;
 SELECT is(
