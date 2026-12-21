@@ -18,10 +18,10 @@
 //    Regułę trzyma `visiblePanels()` - czysta funkcja, nie warunki rozsypane
 //    po JSX.
 //
-// 3) DYSKUSJA ZOSTAJE W TRASIE, nie wjeżdża do powłoki. Post otwierający,
-//    odpowiedzi i kompozytor są tym, po co czytelnik przyszedł, i mają się
-//    renderować bez czekania na cokolwiek z A28 - dlatego powłoka przyjmuje je
-//    jako `children`, a nie importuje.
+// 3) DYSKUSJA ZOSTAJE W TRASIE, nie wjeżdża do powłoki. Post otwierający stoi
+//    NAD belką zakładek i zostaje na ekranie w każdym panelu, a eksperci,
+//    odpowiedzi i kompozytor przychodzą jako `children`: mają się renderować
+//    bez czekania na cokolwiek z A28, więc powłoka ich nie importuje.
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ClubWorkspaceTabs, panelId, tabId } from "@/components/clubs/molecules/ClubWorkspaceTabs";
@@ -89,7 +89,7 @@ export function ClubThreadWorkspace({
   userId: string | null;
   summary: ClubWorkspaceSummary;
   canGoAnonymous: boolean;
-  /** Panel dyskusji - renderowany przez trasę, bez leniwego ładowania. */
+  /** Panel dyskusji (eksperci, odpowiedzi, kompozytor) - rysuje go trasa, bez leniwego ładowania. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -104,12 +104,14 @@ export function ClubThreadWorkspace({
   }, [panels, active]);
 
   return (
-    // `--club-ws-stack` = dolna krawędź belki zakładek (top-16 + jej wysokość).
+    // `--club-ws-stack` = dolna krawędź belki zakładek (wysokość nagłówka strony
+    // + wysokość belki). Nagłówek mierzy się sam: ma 107-123 px na telefonie,
+    // więc stałe `top-16` chowało pod nim całą belkę po przewinięciu.
     // Każdy pasek przyklejony WEWNĄTRZ panelu przykleja się do tej wartości,
     // a nie do własnej liczby - `position: sticky` nie układa się w stos sam
     // z siebie, więc bez jednego źródła prawdy dwa paski nachodzą na siebie
     // przy pierwszej zmianie wysokości którejkolwiek z nich.
-    <div className="mt-6 [--club-ws-stack:6.75rem] sm:[--club-ws-stack:7rem]">
+    <div className="mt-4 [--club-ws-stack:calc(var(--sticky-header-h,4rem)+2.75rem)] sm:[--club-ws-stack:calc(var(--sticky-header-h,4rem)+3rem)]">
       <ClubWorkspaceTabs panels={panels} active={active} summary={summary} onSelect={setActive} />
 
       <div
