@@ -541,6 +541,25 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     expect(view.search()).toEqual({});
   });
 
+  it("otwarty wątek oddaje na telefonie miejsce zakładek i linku do profilu", async () => {
+    // Wątek ma własną strzałkę powrotu; na ekranie 390x664 te dwa rzędy zabierały
+    // miejsce polu wiadomości. Od `md` układ się nie zmienia.
+    h.views = [zofiaThread()];
+    const profileRow = () =>
+      screen.getByRole("link", { name: chatPl.chat.backToProfile }).parentElement;
+
+    await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    expect(profileRow()).toHaveClass("hidden", "md:block");
+    expect(screen.getByRole("tablist")).toHaveClass("hidden", "md:inline-flex");
+    cleanup();
+
+    h.views = [];
+    await mountMessages("/messages");
+    expect(profileRow()).not.toHaveClass("hidden");
+    expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
+  });
+
   it("lista rozmów jest podpięta pod aktualizacje na żywo", async () => {
     h.views = [zofiaThread()];
     await mountMessages();

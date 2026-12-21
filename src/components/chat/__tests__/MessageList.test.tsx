@@ -108,12 +108,15 @@ class IntersectionObserverStub {
 }
 
 class ResizeObserverStub {
-  observe(): void {}
+  observe(element: Element): void {
+    resizeObserved.push(element);
+  }
   unobserve(): void {}
   disconnect(): void {}
 }
 
 let intersectionObservers: IntersectionObserverStub[] = [];
+let resizeObserved: Element[] = [];
 
 /** Ostatni żywy obserwator sentinela - strażnik zamiast rzutowania. */
 function lastIntersectionObserver(): IntersectionObserverStub {
@@ -247,6 +250,7 @@ function rowOf(container: HTMLElement, messageId: string): HTMLElement {
 
 beforeEach(() => {
   intersectionObservers = [];
+  resizeObserved = [];
   vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 });
@@ -702,6 +706,17 @@ describe("skok do wyniku wyszukiwania", () => {
     const onJumpHandled = vi.fn();
     renderList({ messages: [chatMessage({ id: "m-1" })], jumpToId: null, onJumpHandled });
     expect(onJumpHandled).not.toHaveBeenCalled();
+  });
+});
+
+describe("trzymanie dna", () => {
+  // Kontener maleje, gdy wysuwa się klawiatura albo pojawia dolny pasek. Treść
+  // ma wtedy ten sam rozmiar, więc obserwowanie samej treści zostawiłoby
+  // ostatnią wiadomość pod krawędzią.
+  it("pilnuje rozmiaru treści i samego kontenera", () => {
+    renderList({ messages: [chatMessage()] });
+    expect(resizeObserved).toContain(logContainer());
+    expect(resizeObserved).toContain(logContainer().firstElementChild);
   });
 });
 

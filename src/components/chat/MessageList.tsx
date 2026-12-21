@@ -366,7 +366,8 @@ export function MessageList(props: MessageListProps) {
   // Attachments (images) load asynchronously and grow the content AFTER the
   // scroll effects ran - a ResizeObserver keeps the bottom pin honest. It
   // yields while a smooth scroll is animating (the animation ends at the
-  // new scrollHeight anyway).
+  // new scrollHeight anyway). The scroller itself is observed too: it shrinks
+  // when the keyboard opens or the bottom dock appears.
   useEffect(() => {
     const el = scrollRef.current;
     const content = contentRef.current;
@@ -377,6 +378,7 @@ export function MessageList(props: MessageListProps) {
       }
     });
     observer.observe(content);
+    observer.observe(el);
     return () => observer.disconnect();
   }, []);
 

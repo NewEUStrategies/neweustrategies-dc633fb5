@@ -30,6 +30,7 @@ import { useMyExpertRequests } from "@/lib/chat/useExpertRequests";
 import { NotificationsCenter } from "@/components/notifications/NotificationsCenter";
 import { CommunityDisabled } from "@/components/community/CommunityDisabled";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
+import { useTopOffsetVar } from "@/lib/react/useTopOffsetVar";
 import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { useNicknames } from "@/lib/chat/nicknames";
@@ -155,6 +156,10 @@ function MessagesInner() {
   const [listFilter, setListFilter] = useState<ListFilter>("all");
   const [showArchived, setShowArchived] = useState(false);
   const unreadTotal = useChatUnreadTotal();
+  const shellRef = useTopOffsetVar("--chat-shell-top");
+  // Na telefonie otwarty wątek ma własną strzałkę powrotu, więc zakładki
+  // i link do profilu oddają miejsce wiadomościom.
+  const phoneThread = activeView === "chats" && !!selected;
   // Wyszukiwanie w TREŚCI wiadomości (FTS przez search_messages) obok
   // istniejącego filtra nazw rozmów - jedno pole, dwie sekcje wyników.
   const debouncedFilter = useDebouncedValue(filter, 220);
@@ -258,7 +263,7 @@ function MessagesInner() {
   return (
     <div className="container mx-auto max-w-page-[72rem] px-2 py-4 sm:px-4 sm:py-6">
       {/* Powrót do profilu - spójny z layoutem breadcrumbs, kompaktowy. */}
-      <div className="mb-3">
+      <div className={cn("mb-3", phoneThread && "hidden md:block")}>
         <Link
           to="/profile"
           className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]"
@@ -272,7 +277,10 @@ function MessagesInner() {
       <div
         role="tablist"
         aria-label={t("chat.messages")}
-        className="mb-3 inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-1 text-sm"
+        className={cn(
+          "mb-3 max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-1 text-sm",
+          phoneThread ? "hidden md:inline-flex" : "inline-flex",
+        )}
       >
         {viewTabs.map(({ id, label, icon: Icon, badge }) => (
           <button
@@ -301,7 +309,10 @@ function MessagesInner() {
           </button>
         ))}
       </div>
-      <div className="chat-inbox-shell flex h-[calc(100dvh-172px)] max-h-[960px] min-h-[560px] overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl">
+      <div
+        ref={shellRef}
+        className="chat-inbox-shell flex overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl"
+      >
         {activeView === "notifications" ? (
           <div className="w-full min-w-0">
             <NotificationsCenter mode="inbox" />
