@@ -11,12 +11,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubEnumSelect } from "@/components/clubs/molecules/ClubEnumSelect";
 import { ClubIconPicker } from "@/components/clubs/molecules/ClubIconPicker";
 import { ClubTopicSelect } from "@/components/clubs/molecules/ClubTopicSelect";
@@ -244,7 +244,7 @@ function ClubNewThread() {
 
   if (clubQ.isPending) {
     return (
-      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
+      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
         <div className="h-64 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
       </div>
     );
@@ -318,15 +318,8 @@ function ClubNewThread() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3 h-8 px-2">
-        <Link to="/club/$clubSlug" params={{ clubSlug }}>
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          {pickLocalized(club, "name", lang)}
-        </Link>
-      </Button>
-
-      <h1 className="mb-5 text-2xl font-semibold">{t("club.newThread")}</h1>
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
+      <ClubCompactHeader club={club} title={t("club.newThread")} className="mb-5" />
 
       <Card>
         <CardContent className="space-y-5 p-5">
