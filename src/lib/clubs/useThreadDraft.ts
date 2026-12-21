@@ -108,6 +108,10 @@ export function useThreadDraft(
     if (clubId === undefined || cleared.current) return;
     if (typeof window === "undefined") return;
     const empty = title.trim() === "" && body.trim() === "";
+    // Pasek wznowienia czeka na decyzje: pusty formularz znaczy wtedy "jeszcze
+    // nie wybral", a nie "skasowal". Usuniecie wpisu gubilo szkic kazdemu, kto
+    // wszedl na strone i wyszedl bez klikniecia. Kasuje dopiero `discard()`.
+    if (empty && restored !== null) return;
     const timer = window.setTimeout(() => {
       // Sprawdzenie MUSI być też tutaj, nie tylko przy planowaniu. `clear()`
       // po udanej publikacji przychodzi typowo w środku odliczania - timer
@@ -133,7 +137,7 @@ export function useThreadDraft(
       }
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [clubId, title, body]);
+  }, [clubId, title, body, restored]);
 
   const forget = useCallback(() => {
     if (clubId === undefined || typeof window === "undefined") return;
