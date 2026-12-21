@@ -376,9 +376,11 @@ AS $$
   ),
   -- Jedno okno, 7 dni: tyle, ile potrzebuja liczniki i kropka obecnosci.
   -- Okno 14-dniowe zywilo iskre, ktorej juz nie ma.
-  -- `named` = wpis stoi w klubie pod nazwiskiem. Liczniki (same liczby) biora
-  -- caly ruch, a kropka przy twarzy i kolejnosc twarzy - tylko wpisy podpisane.
-  -- Inaczej swiezy wpis z aliasem zapalal kropke przy nazwisku autora.
+  -- `named` = wpis stoi w klubie pod nazwiskiem. Kropka przy twarzy, kolejnosc
+  -- twarzy ORAZ liczniki aktywnych licza tylko wpisy podpisane. Swiezy wpis
+  -- z aliasem zapalal kropke przy nazwisku autora, a licznik z calego ruchu
+  -- mowil to samo inaczej: jedna kropka i "aktywni: 1" przy dwoch swiezych
+  -- wpisach znaczyly, ze alias nalezy do osoby z kropka.
   acts AS (
     SELECT t.author_id, t.created_at,
            (NOT t.is_anonymous
@@ -407,15 +409,15 @@ AS $$
        AND po.created_at > now() - interval '7 days'
   ),
   last_seen AS (
-    SELECT author_id, max(created_at) AS last_at,
-           max(created_at) FILTER (WHERE named) AS last_named_at
+    SELECT author_id, max(created_at) AS last_named_at
       FROM acts
+     WHERE named
      GROUP BY author_id
   ),
   roster AS (
     SELECT m.user_id, m.joined_at,
            public.club_effective_member_role(m.role, m.role_expires_at) AS club_role,
-           l.last_at, l.last_named_at
+           l.last_named_at
       FROM public.club_members m
       CROSS JOIN cap
       LEFT JOIN last_seen l ON l.author_id = m.user_id
@@ -427,8 +429,8 @@ AS $$
     SELECT
       count(*)::int AS members_total,
       count(*) FILTER (WHERE joined_at > now() - interval '7 days')::int AS new_7d,
-      count(*) FILTER (WHERE last_at > now() - interval '24 hours')::int AS active_24h,
-      count(*) FILTER (WHERE last_at IS NOT NULL)::int AS active_7d
+      count(*) FILTER (WHERE last_named_at > now() - interval '24 hours')::int AS active_24h,
+      count(*) FILTER (WHERE last_named_at IS NOT NULL)::int AS active_7d
     FROM roster
   ),
   visible AS (

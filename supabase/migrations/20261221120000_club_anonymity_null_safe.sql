@@ -150,7 +150,12 @@ AS $$
     -- Tozsamosci NIE ujawniamy takze wtedy, gdy sam watek jest anonimowy:
     -- klub moze byc 'attributed', a konkretny watek zalozony pod aliasem.
     (t.is_anonymous OR attr.mode = 'chatham'),
-    cap.can_read,
+    -- Ta sama bramka stanu, co w `club_thread_view`: ukryty, usuniety albo
+    -- czekajacy na akceptacje watek nie wychodzi tylnymi drzwiami przez
+    -- wyszukiwarke i panele przestrzeni roboczej.
+    (cap.can_read AND (t.status IN ('open', 'resolved', 'dormant', 'locked')
+                       OR cap.can_moderate
+                       OR (t.status = 'pending' AND t.author_id = auth.uid()))),
     -- Wklad do przestrzeni roboczej idzie ta sama bramka, co odpowiedz:
     -- kto moze sie wypowiedziec, ten moze wniesc zrodlo i zadac pytanie.
     (cap.can_reply AND t.locked_at IS NULL AND t.status NOT IN ('locked', 'hidden', 'deleted')),
@@ -643,7 +648,9 @@ AS $$
     FROM acc CROSS JOIN q
     JOIN public.club_replies r ON r.thread_id = acc.thread_id
     LEFT JOIN public.profiles pr ON pr.id = r.author_id
-    WHERE r.status IN ('visible', 'pending') AND r.search_vector @@ q.tsq
+    WHERE (r.status = 'visible'
+           OR (r.status = 'pending' AND (acc.can_moderate OR r.author_id = auth.uid())))
+      AND r.search_vector @@ q.tsq
 
     UNION ALL
 

@@ -23,7 +23,7 @@
 -- dostępem do działów), członek, autorka wątków, moderator, administrator.
 -- ============================================================================
 BEGIN;
-SELECT plan(66);
+SELECT plan(74);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -334,7 +334,7 @@ SELECT is(
   'true', 'świeży wpis podpisany zapala kropkę');
 SELECT is(
   (SELECT active_24h FROM public.club_roster_signal(current_setting('ca.club')::uuid)),
-  2, 'licznik bez nazwisk dalej liczy cały ruch');
+  1, 'licznik aktywnych liczy to samo co kropki - wpis z aliasem go nie podnosi');
 SELECT is(
   (SELECT string_agg(c->>'name', ',') FROM public.club_workspace_stats(current_setting('ca.club_signed')::uuid) s,
           jsonb_array_elements(s.top_contributors) c),
@@ -554,7 +554,50 @@ SELECT set_config('ca.t_nowy', (SELECT id::text FROM public.club_create_thread(
 SELECT is(pg_temp.author_of('nowy'), 'CA Admin:false', 'nowy wątek bierze już nowy tryb');
 
 -- ----------------------------------------------------------------------------
--- 13. Strażnik nawrotu: żadna funkcja czytająca wątki nie liczy trybu z dwóch
+-- 13. Stan wpisu: wyszukiwarka i panele wątku mają tę samą bramkę co wątek
+--     i lista odpowiedzi. Wpis czekający na akceptację widzi autor i moderacja,
+--     a ukryty wątek znika razem z przestrzenią roboczą.
+-- ----------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.search_hits() RETURNS integer LANGUAGE sql AS $$
+  SELECT count(*)::int FROM public.club_thread_search(current_setting('ca.t_sign')::uuid, 'reagującego')
+$$;
+UPDATE public.club_replies SET status = 'pending' WHERE thread_id = current_setting('ca.t_sign')::uuid;
+SELECT pg_temp.act_as(NULL);
+SET LOCAL ROLE anon;
+SELECT is(pg_temp.search_hits(), 0, 'gość nie znajduje odpowiedzi czekającej na akceptację');
+RESET ROLE;
+SELECT pg_temp.act_as(5);
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.search_hits(), 0, 'członek nie znajduje cudzej odpowiedzi czekającej na akceptację');
+RESET ROLE;
+SELECT pg_temp.act_as(3);
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.search_hits(), 1, 'autor znajduje swoją odpowiedź czekającą na akceptację');
+RESET ROLE;
+SELECT pg_temp.act_as(4);
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.search_hits(), 1, 'moderator znajduje odpowiedź czekającą na akceptację');
+RESET ROLE;
+UPDATE public.club_replies SET status = 'visible' WHERE thread_id = current_setting('ca.t_sign')::uuid;
+UPDATE public.club_threads SET status = 'hidden' WHERE id = current_setting('ca.t_sign')::uuid;
+SELECT pg_temp.act_as(5);
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.search_hits(), 0, 'członek nie przeszukuje ukrytego wątku');
+SELECT is(
+  (SELECT count(*)::int FROM public.club_thread_participants(current_setting('ca.t_sign')::uuid)),
+  0, 'członek nie widzi uczestników ukrytego wątku');
+RESET ROLE;
+SELECT pg_temp.act_as(4);
+SET LOCAL ROLE authenticated;
+SELECT is(pg_temp.search_hits(), 1, 'moderator dalej przeszukuje ukryty wątek');
+SELECT cmp_ok(
+  (SELECT count(*)::int FROM public.club_thread_participants(current_setting('ca.t_sign')::uuid)),
+  '>', 0, 'moderator dalej widzi uczestników ukrytego wątku');
+RESET ROLE;
+UPDATE public.club_threads SET status = 'open' WHERE id = current_setting('ca.t_sign')::uuid;
+
+-- ----------------------------------------------------------------------------
+-- 14. Strażnik nawrotu: żadna funkcja czytająca wątki nie liczy trybu z dwóch
 --    poziomów. Wyjątki: `club_create_thread` (tryb BAZOWY, od którego wątek
 --    wolno zaostrzyć), `club_activity_feed` (tryb działu dopełniany trybem
 --    wątku w CTE `picked`) i `event_discussions` (etykieta działu; maska
