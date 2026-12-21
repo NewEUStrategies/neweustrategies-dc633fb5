@@ -15,7 +15,7 @@
 -- `anon` / `authenticated`, i zwraca wynik albo "SQLSTATE komunikat".
 -- ============================================================================
 BEGIN;
-SELECT plan(82);
+SELECT plan(87);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -206,6 +206,29 @@ SELECT is(
 SELECT is(
   left(pg_temp.as_user(1, 'SELECT count(*)::text FROM public.club_cycles'), 5),
   '42501', 'nawet administrator nie czyta tabeli wprost');
+-- Klucz obcy bez indeksu czyta całą tabelę cykli przy KAŻDYM usuwanym wątku.
+SELECT is(
+  (SELECT COALESCE(string_agg(a.attname, ',' ORDER BY a.attname), '-')
+     FROM pg_constraint k
+     JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+    WHERE k.conrelid = 'public.club_cycles'::regclass AND k.contype = 'f'
+      AND k.confrelid IN ('public.club_threads'::regclass, 'public.club_documents'::regclass, 'public.club_events'::regclass)
+      AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indkey[0] = k.conkey[1])),
+  '-', 'usuwanie wątku, dokumentu i spotkania znajduje powiązane cykle po indeksie');
+-- Pasek cyklu jest na każdym wejściu do klubu. Koszt powyżej progu oznacza
+-- kompilację JIT całego zapytania (około 2 s zamiast kilkudziesięciu ms).
+CREATE FUNCTION pg_temp.list_cost() RETURNS numeric LANGUAGE plpgsql AS $$
+DECLARE
+  v_plan json;
+BEGIN
+  EXECUTE 'EXPLAIN (FORMAT JSON) ' || regexp_replace(regexp_replace(
+      (SELECT prosrc FROM pg_proc WHERE oid = 'public.club_cycles_list(uuid,integer)'::regprocedure),
+      '\mp_club_id\M', quote_literal(current_setting('cy.pub')) || '::uuid', 'g'), '\mp_limit\M', '100', 'g')
+    INTO v_plan;
+  RETURN (v_plan->0->'Plan'->>'Total Cost')::numeric;
+END $$;
+SELECT cmp_ok(pg_temp.list_cost(), '<', current_setting('jit_above_cost')::numeric / 10,
+  'lista cykli jest dla planisty krótkim zapytaniem, bez kompilacji JIT');
 
 -- ----------------------------------------------------------------------------
 -- 2. Kto zapisuje
@@ -393,6 +416,15 @@ SELECT is(
   '-,-,-,-', 'dokument, wątek i spotkanie z działu zamkniętego są niewidoczne spoza klubu');
 SELECT is(replace(pg_temp.links(5), ' WYCIEK', ''), 'TAJEMNICA działu,-,TAJEMNICA działu zamkniętego,TAJEMNICA działu',
   'członek klubu czyta dział zamknięty, a wyczyszczone powiązanie jest puste');
+UPDATE public.club_groups SET status = 'draft' WHERE id = current_setting('cy.g_closed')::uuid;
+SELECT is(
+  (SELECT string_agg(DISTINCT pg_temp.links(n), ' | ') FROM unnest(ARRAY[NULL, 7, 4, 5, 6]) n),
+  '-,-,-,-', 'dział w przygotowaniu nie zdradza członkom dokumentu, wątku ani spotkania');
+UPDATE public.club_groups SET status = 'active', opens_at = now() + interval '1 day' WHERE id = current_setting('cy.g_closed')::uuid;
+SELECT is(
+  (SELECT string_agg(DISTINCT pg_temp.links(n), ' | ') FROM unnest(ARRAY[NULL, 7, 4, 5, 6]) n),
+  '-,-,-,-', 'dział przed dniem otwarcia także');
+UPDATE public.club_groups SET opens_at = NULL WHERE id = current_setting('cy.g_closed')::uuid;
 
 -- ----------------------------------------------------------------------------
 -- 6. Zgoda na nazwisko
@@ -431,6 +463,13 @@ SELECT is(
             'Wskazana|' || pg_temp.uid(4), current_setting('cy.pub'), current_setting('cy.next'))), ',')
      FROM unnest(ARRAY[NULL, 7, 13]) n),
   'f:t:t', 'po zgodzie gość, obcy i redakcja nadal nie dostają nazwiska ani identyfikatora');
+INSERT INTO public.club_members (tenant_id, club_id, user_id, role, status)
+VALUES ('c7c00000-0000-0000-0000-0000000000a0', current_setting('cy.pub')::uuid, pg_temp.uid(7), 'member', 'pending'),
+       ('c7c00000-0000-0000-0000-0000000000a0', current_setting('cy.pub')::uuid, pg_temp.uid(12), 'moderator', 'invited');
+SELECT is(
+  concat_ws(' ', pg_temp.people(7, 'pub', 'next'), pg_temp.people(12, 'pub', 'next'), pg_temp.edit(12, 'pub', 'next', '{}')),
+  '-/-/f -/-/f 42501 clubs: forbidden', 'prośba o dostęp i zaproszenie, nawet na moderatora, to jeszcze nie członkostwo');
+DELETE FROM public.club_members WHERE club_id = current_setting('cy.pub')::uuid AND user_id IN (pg_temp.uid(7), pg_temp.uid(12));
 SELECT is(
   pg_temp.edit(3, 'pub', 'next', jsonb_build_object('title_pl', 'CY poprawiony', 'moderator_id', pg_temp.uid(4))) || ':' ||
   pg_temp.people(5, 'pub', 'next'),

@@ -18,6 +18,10 @@
 -- ---------------------------------------------------------------------------
 -- 1. Tabela
 -- ---------------------------------------------------------------------------
+-- Klucze obce biorą SHARE ROW EXCLUSIVE na `auth.users`, `tenants`, `clubs`, dokumentach,
+-- wątkach i spotkaniach. Bez limitu migracja czekałaby za dowolnie długą transakcją, a za
+-- nią stałby każdy zapis do tych tabel, w tym logowanie (RUNBOOK_MIGRACJE_LOVABLE, par. 6.2).
+SET lock_timeout = '5s';
 CREATE TABLE IF NOT EXISTS public.club_cycles (
   id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id               uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
@@ -68,6 +72,17 @@ CREATE INDEX IF NOT EXISTS club_cycles_club_idx
   ON public.club_cycles (club_id, starts_on DESC);
 CREATE INDEX IF NOT EXISTS club_cycles_tenant_idx
   ON public.club_cycles (tenant_id, club_id);
+-- Usunięcie wątku, dokumentu lub spotkania szuka powiązanych cykli RAZ NA WIERSZ. Bez
+-- indeksu usunięcie dużego działu albo klubu czyta całą tabelę cykli tysiące razy.
+CREATE INDEX IF NOT EXISTS club_cycles_thread_idx
+  ON public.club_cycles (thread_id) WHERE thread_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS club_cycles_event_idx
+  ON public.club_cycles (event_id) WHERE event_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS club_cycles_briefing_idx
+  ON public.club_cycles (briefing_document_id) WHERE briefing_document_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS club_cycles_outcome_idx
+  ON public.club_cycles (outcome_document_id) WHERE outcome_document_id IS NOT NULL;
+RESET lock_timeout;
 
 ALTER TABLE public.club_cycles ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.club_cycles FROM PUBLIC, anon, authenticated;
@@ -257,9 +272,13 @@ AS $function$
   WITH cap AS (
     -- `can_see_members` jest prawdą także dla zalogowanego spoza klubu
     -- publicznego, dlatego o nazwiska pytamy przez członkostwo.
+    -- `LIMIT 1` jest dla planisty: funkcja zawsze daje jeden wiersz, a szacowany
+    -- jest tysiąc. Z tysiąca wychodził milion wierszy wyniku, kompilacja JIT przy
+    -- każdym wejściu do klubu (około 2 s) i pełny odczyt wszystkich spotkań.
     SELECT c.can_read, c.can_moderate, c.can_manage,
            (c.can_read AND c.effective_role NOT IN ('non_member', 'banned')) AS is_member
       FROM public.club_capabilities(p_club_id, NULL, auth.uid()) c
+     LIMIT 1
   ),
   page AS (
     SELECT y.*,
