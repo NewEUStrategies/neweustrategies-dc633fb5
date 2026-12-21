@@ -58,7 +58,7 @@ export function ClubWorkspaceTab({
         <span
           aria-hidden="true"
           className={cn(
-            "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums",
+            "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none tabular-nums",
             active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
           )}
         >

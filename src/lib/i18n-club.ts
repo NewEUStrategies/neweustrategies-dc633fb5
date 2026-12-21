@@ -788,6 +788,8 @@ export const clubPl = {
     cannotPost: "Nie możesz zakładać tematów w tym klubie.",
     cannotReply: "Nie możesz odpowiadać w tym wątku.",
     backToClub: "Wróć do klubu",
+    contextLabel: "Klub, w którym toczy się rozmowa",
+    writeReply: "Napisz odpowiedź",
     group: "Dział tematyczny",
     allGroups: "Wszystkie działy",
     groupPanel: {
@@ -2819,6 +2821,8 @@ export const clubEn = {
     cannotPost: "You cannot start topics in this club.",
     cannotReply: "You cannot reply in this thread.",
     backToClub: "Back to the club",
+    contextLabel: "Club where this discussion takes place",
+    writeReply: "Write a reply",
     group: "Topic section",
     allGroups: "All sections",
     groupPanel: {

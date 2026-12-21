@@ -95,6 +95,21 @@ export function clubComposerHeadingKey(replyTarget: string | null): string {
   return replyTarget !== null ? "club.replyingTo" : "club.postReply";
 }
 
+/** Ile znaków cudzej wypowiedzi wchodzi do linii „komu odpowiadam”. */
+export const CLUB_REPLY_QUOTE_MAX = 160;
+
+/**
+ * Wypowiedź adresata w JEDNEJ linii. Skracamy treść, a nie tylko jej wygląd:
+ * `truncate` ucina widok, ale czytnik ekranu dostałby pełne 10 000 znaków przed
+ * polem. Liczymy punkty kodowe, żeby cięcie nie rozerwało emoji.
+ */
+export function clubReplyQuote(body: string): string {
+  const text = body.trim().replace(/\s+/g, " ");
+  const characters = Array.from(text);
+  if (characters.length <= CLUB_REPLY_QUOTE_MAX) return text;
+  return `${characters.slice(0, CLUB_REPLY_QUOTE_MAX).join("").trimEnd()}…`;
+}
+
 /**
  * Zdanie w miejscu kompozytora, gdy odpowiadać nie wolno.
  *

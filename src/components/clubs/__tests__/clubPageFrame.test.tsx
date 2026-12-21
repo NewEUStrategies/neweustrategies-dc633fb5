@@ -1,21 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { clubViewRow } from "@/test/clubs/fixtures";
+import { clubGroupRow, clubViewRow } from "@/test/clubs/fixtures";
 import { ClubPageFrame } from "../organisms/ClubPageFrame";
 const h = vi.hoisted(() => ({
   signedIn: true,
   loaded: true,
+  hydrated: true,
+  groups: [] as unknown[],
   navigate: vi.fn(),
   events: vi.fn(),
   meeting: vi.fn(),
+  context: vi.fn(),
 }));
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ session: h.signedIn ? { user: { id: "member" } } : null }),
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => h.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => h.navigate,
+  useHydrated: () => h.hydrated,
+}));
 vi.mock("@/lib/clubs/useClubs", () => ({
-  useClubGroups: () => ({ data: h.loaded ? [] : undefined }),
+  useClubGroups: () => ({ data: h.loaded ? h.groups : undefined }),
 }));
 vi.mock("@/lib/clubs/useClubWorkspace", () => ({
   useClubDocuments: () => ({ data: h.loaded ? { rows: [], total: 0 } : undefined }),
@@ -25,17 +31,17 @@ vi.mock("@/lib/clubs/useClubWorkspace", () => ({
   },
   useClubMilestones: () => ({ data: h.loaded ? [] : undefined }),
 }));
-vi.mock("@/components/Breadcrumbs", () => ({
-  Breadcrumbs: ({ items }: { items: { label: string }[] }) => (
-    <nav>{items.map((i) => i.label).join(" / ")}</nav>
-  ),
+vi.mock("@/components/clubs/molecules/ClubContextLine", () => ({
+  ClubContextLine: (props: Record<string, unknown>) => {
+    h.context(props);
+    return <nav>Club context</nav>;
+  },
 }));
-vi.mock("@/components/clubs/molecules/ClubHubIdentity", () => ({ ClubHubIdentity: () => null }));
 vi.mock("@/components/clubs/molecules/ClubHubRail", () => ({
   ClubHubRail: ({ onGroupChange }: { onGroupChange: () => void }) => (
     <button onClick={onGroupChange}>Change group</button>
   ),
-  ClubHubSectionBar: () => null,
+  ClubHubSectionBar: () => <nav>Sections</nav>,
 }));
 vi.mock("@/components/clubs/molecules/ClubMeetingPanel", () => ({
   ClubMeetingPanel: (props: Record<string, unknown>) => {
@@ -56,23 +62,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.signedIn = true;
   h.loaded = true;
+  h.hydrated = true;
+  h.groups = [];
 });
 describe("club detail frame", () => {
   it("keeps the event cursor stable and returns group navigation to the club", () => {
     const club = clubViewRow();
-    const { rerender } = render(
-      <ClubPageFrame club={club} trailingCrumb="Thread">
-        Content
-      </ClubPageFrame>,
-    );
+    const { rerender } = render(<ClubPageFrame club={club}>Content</ClubPageFrame>);
     const first = h.events.mock.calls[0][0].from;
-    rerender(
-      <ClubPageFrame club={club} trailingCrumb="Thread">
-        Updated content
-      </ClubPageFrame>,
-    );
+    rerender(<ClubPageFrame club={club}>Updated content</ClubPageFrame>);
     expect(h.events.mock.calls.at(-1)?.[0].from).toBe(first);
-    expect(screen.getByRole("navigation").textContent).toContain("Thread");
     fireEvent.click(screen.getByRole("button", { name: "Change group" }));
     expect(h.navigate).toHaveBeenCalledWith({
       to: "/club/$clubSlug",
@@ -81,28 +80,84 @@ describe("club detail frame", () => {
     });
     expect(screen.getByText("Updated content")).toBeTruthy();
   });
-  it.each([undefined, ""])(
-    "renders while data loads and gates member actions for visitors (%s)",
-    (trailingCrumb) => {
-      h.signedIn = false;
-      h.loaded = false;
-      render(
-        <ClubPageFrame
-          club={clubViewRow({ can_see_members: true, can_reply: true, can_manage: true })}
-          trailingCrumb={trailingCrumb}
-        >
-          Content
-        </ClubPageFrame>,
-      );
-      expect(h.meeting).toHaveBeenCalledWith(
-        expect.objectContaining({
-          events: [],
-          canSeeMembers: false,
-          canRsvp: false,
-          canManage: false,
-        }),
-      );
-      expect(screen.getByText("Content")).toBeTruthy();
-    },
-  );
+
+  it("renders while data loads and gates member actions for visitors", () => {
+    h.signedIn = false;
+    h.loaded = false;
+    render(
+      <ClubPageFrame
+        club={clubViewRow({ can_see_members: true, can_reply: true, can_manage: true })}
+      >
+        Content
+      </ClubPageFrame>,
+    );
+    expect(h.meeting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        events: [],
+        canSeeMembers: false,
+        canRsvp: false,
+        canManage: false,
+      }),
+    );
+    expect(screen.getByText("Content")).toBeTruthy();
+  });
+
+  it("keeps guest markup until hydration even when the session is already settled", () => {
+    const club = clubViewRow({ can_see_members: true, can_reply: true, can_manage: true });
+    h.hydrated = false;
+    const { rerender } = render(<ClubPageFrame club={club}>Content</ClubPageFrame>);
+    expect(h.meeting.mock.calls.at(-1)?.[0]).toMatchObject({ canRsvp: false, canManage: false });
+
+    h.hydrated = true;
+    rerender(<ClubPageFrame club={club}>Content</ClubPageFrame>);
+    expect(h.meeting.mock.calls.at(-1)?.[0]).toMatchObject({ canRsvp: true, canManage: true });
+  });
+
+  it("puts one context line above the content and the section bar below it", () => {
+    render(
+      <ClubPageFrame club={clubViewRow()}>
+        <h1>Thread title</h1>
+      </ClubPageFrame>,
+    );
+    const title = screen.getByRole("heading", { level: 1 });
+    const context = screen.getByText("Club context");
+    const sections = screen.getByText("Sections");
+    expect(context.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(sections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("describes the audience of the thread's section and the thread's own attribution rule", () => {
+    h.groups = [
+      clubGroupRow({ id: "open", visibility: "public" }),
+      clubGroupRow({ id: "closed", visibility: "private" }),
+    ];
+    render(
+      <ClubPageFrame
+        club={clubViewRow({ visibility: "public", attribution_mode: "attributed" })}
+        attributionMode="chatham"
+        groupId="closed"
+      >
+        Content
+      </ClubPageFrame>,
+    );
+    expect(h.context.mock.calls.at(-1)?.[0]).toMatchObject({
+      visibility: "private",
+      attributionMode: "chatham",
+    });
+  });
+
+  it.each([
+    ["groups are still loading", false, "closed"],
+    ["the section is not on the list", true, "removed"],
+    ["the page has no section", true, null],
+  ])("falls back to the club's visibility when %s", (_label, loaded, groupId) => {
+    h.loaded = loaded;
+    h.groups = [clubGroupRow({ id: "closed", visibility: "private" })];
+    render(
+      <ClubPageFrame club={clubViewRow({ visibility: "members" })} groupId={groupId}>
+        Content
+      </ClubPageFrame>,
+    );
+    expect(h.context.mock.calls.at(-1)?.[0]).toMatchObject({ visibility: "members" });
+  });
 });

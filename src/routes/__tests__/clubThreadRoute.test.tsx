@@ -204,6 +204,8 @@ const h = vi.hoisted(() => ({
   fieldTag: "textarea" as "textarea" | "input" | "unidentified",
   /** Przewinięcia okna zliczone przez atrapę `window.scrollTo`. */
   scrollTo: vi.fn(),
+  /** Przewinięcia do kompozytora: `id` elementu i przekazane opcje. */
+  scrollIntoView: vi.fn(),
 }));
 
 vi.mock("react-i18next", async () =>
@@ -228,7 +230,10 @@ vi.mock("@/lib/clubs/publicClub", () => ({
 }));
 // The route owns the thread; the club frame has its own integration tests.
 vi.mock("@/components/clubs/organisms/ClubPageFrame", () => ({
-  ClubPageFrame: ({ children }: { children: import("react").ReactNode }) => <>{children}</>,
+  ClubPageFrame: ({ children, ...rest }: { children: ReactNode }) => {
+    h.props.frame = rest;
+    return <>{children}</>;
+  },
 }));
 vi.mock("@/lib/clubs/useClubTopics", () => ({ useClubTopics: () => ({ topics: h.topics }) }));
 vi.mock("@/lib/clubs/useClubWorkspace", () => ({
@@ -504,6 +509,11 @@ vi.mock("@/components/clubs/molecules/ClubStanceBar", () => ({
 vi.mock("@/components/clubs/molecules/ClubNewRepliesBar", () => ({
   ClubNewRepliesBar: ({ count, onReveal }: { count: number; onReveal: () => void }) => (
     <button type="button" data-testid="new-replies" data-count={count} onClick={onReveal} />
+  ),
+}));
+vi.mock("@/components/clubs/molecules/ClubReplyJump", () => ({
+  ClubReplyJump: ({ onJump }: { onJump: () => void }) => (
+    <button type="button" data-testid="reply-jump" onClick={onJump} />
   ),
 }));
 vi.mock("@/components/clubs/molecules/ClubReportButton", () => ({
@@ -806,6 +816,12 @@ function typeReply(text: string): void {
 beforeEach(() => {
   cleanup();
   vi.stubGlobal("scrollTo", h.scrollTo);
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+    this: Element,
+    options,
+  ) {
+    h.scrollIntoView(this.id, options);
+  });
   h.lang = "pl";
   h.user = { id: CLUB_IDS.me };
   h.loaded = clubViewRow();
@@ -867,9 +883,11 @@ beforeEach(() => {
   h.props = {};
   h.fieldTag = "textarea";
   h.scrollTo.mockReset();
+  h.scrollIntoView.mockReset();
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -1073,6 +1091,35 @@ describe("strona wątku - cztery etapy wczytywania są ROZŁĄCZNE", () => {
     expect(screen.getByTestId("workspace")).toBeTruthy();
     expect(screen.getByTestId("club-thread-lead")).toBeTruthy();
   });
+
+  it("post otwierający stoi NAD przestrzenią roboczą i poza nią - nie znika przy zmianie zakładki", async () => {
+    h.thread = threadRow({ kind: "position" });
+    await mount();
+    const workspace = screen.getByTestId("workspace");
+    for (const node of [screen.getByTestId("club-thread-lead"), screen.getByTestId("stance-bar")]) {
+      expect(workspace.contains(node)).toBe(false);
+      expect(
+        node.compareDocumentPosition(workspace) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(workspace.contains(composerField())).toBe(true);
+  });
+
+  it("strona ma JEDEN nagłówek pierwszego poziomu i jest nim tytuł wątku", async () => {
+    await mount();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((node) => node.textContent)).toEqual([
+      "Ceny energii w pakiecie zimowym",
+    ]);
+  });
+
+  it("rama dostaje regułę autorstwa WĄTKU i jego dział, a nie tylko kartę klubu", async () => {
+    h.thread = threadRow({ attribution_mode: "chatham", group_id: CLUB_IDS.otherGroup });
+    await mount();
+    expect(h.props.frame).toMatchObject({
+      attributionMode: "chatham",
+      groupId: CLUB_IDS.otherGroup,
+    });
+  });
 });
 
 // ===========================================================================
@@ -1168,7 +1215,7 @@ describe("post otwierający - meta i autorstwo", () => {
     expect(screen.queryByText("club.hub.feed.pinned")).toBeNull();
   });
 
-  it("stan wątku jedzie plakietkami: rozstrzygnięty, zamknięty, poufny, przypięty, podpięty, poprawiony", async () => {
+  it("stan wątku jedzie plakietkami: rozstrzygnięty, zamknięty, przypięty, podpięty, poprawiony", async () => {
     h.thread = threadRow({
       status: "resolved",
       locked_at: clubIsoOffset(-60),
@@ -1180,7 +1227,8 @@ describe("post otwierający - meta i autorstwo", () => {
     await mount();
     expect(screen.getByText("club.threadStatus.resolved")).toBeTruthy();
     expect(screen.getByText("club.threadStatus.locked")).toBeTruthy();
-    expect(screen.getByText("club.attribution.chatham")).toBeTruthy();
+    // Reguła autorstwa NIE wraca na kartę: niesie ją linia kontekstu w ramie.
+    expect(screen.queryByText("club.attribution.chatham")).toBeNull();
     expect(screen.getByText("club.anchorType.eu_policy_item")).toBeTruthy();
     expect(screen.getByText("club.hub.feed.pinned")).toBeTruthy();
     expect(screen.getByText("club.edited")).toBeTruthy();
@@ -1779,6 +1827,47 @@ describe("odpowiedzi - wpis pojedynczy", () => {
     expect(screen.getByText("club.cancelReplyTo")).toBeTruthy();
   });
 
+  it("kliknięcie „Odpowiedz” PROWADZI do kompozytora: przewija i ustawia fokus w tym samym geście", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    // Bez `waitFor`: iOS otwiera klawiaturę tylko dla fokusu z uchwytu zdarzenia.
+    expect(h.scrollIntoView).toHaveBeenCalledWith("club-reply-composer", { block: "center" });
+    expect(document.activeElement).toBe(composerField());
+  });
+
+  it("kompozytor cytuje wypowiedź, na którą idzie odpowiedź", async () => {
+    h.replies = page([
+      replyRow({ id: "reply-a", author_name: "Jan Kowalski", body: "Pierwszy\n\nakapit." }),
+      replyRow({ id: "reply-b", author_name: "Anna Nowak", body: "Inny wpis." }),
+    ]);
+    await mount();
+    const composer = screen.getByTestId("composer-field").closest("section");
+    expect(composer?.textContent).not.toContain("Jan Kowalski");
+    fireEvent.click(screen.getAllByText("club.reply")[0]);
+    expect(composer?.textContent).toContain("Jan Kowalski: Pierwszy akapit.");
+    expect(composer?.textContent).not.toContain("Inny wpis.");
+    fireEvent.click(screen.getByText("club.cancelReplyTo"));
+    expect(composer?.textContent).not.toContain("Jan Kowalski");
+  });
+
+  it("cytat wypowiedzi anonimowej niesie PSEUDONIM, nigdy nazwisko", async () => {
+    h.replies = page([
+      replyRow({
+        id: "reply-a",
+        is_anonymous: true,
+        author_alias: "Uczestnik 7",
+        author_name: "Jan Kowalski",
+        body: "Wypowiedź bez podpisu.",
+      }),
+    ]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    const composer = screen.getByTestId("composer-field").closest("section");
+    expect(composer?.textContent).toContain("club.anonymousAuthor: Wypowiedź bez podpisu.");
+    expect(document.body.textContent).not.toContain("Jan Kowalski");
+  });
+
   it("zgłoszenie wpisu dotyczy odpowiedzi, nie wątku", async () => {
     h.replies = page([replyRow({ id: "reply-a" })]);
     await mount();
@@ -1978,6 +2067,39 @@ describe("kompozytor - brak prawa do odpowiedzi", () => {
     h.thread = threadRow({ can_reply: false, reason: "" });
     await mount();
     expect(screen.getByText("club.cannotReply")).toBeTruthy();
+  });
+});
+
+describe("kompozytor - droga do pola i zasady przed napisaniem", () => {
+  it("przycisk na telefonie prowadzi do pola i ZOSTAWIA wybranego adresata", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    composerField().blur();
+    fireEvent.click(screen.getByTestId("reply-jump"));
+    expect(document.activeElement).toBe(composerField());
+    expect(screen.getByText("club.replyingTo")).toBeTruthy();
+  });
+
+  it("bez prawa do odpowiedzi nie ma dokąd prowadzić", async () => {
+    h.thread = threadRow({ can_reply: false, reason: "locked" });
+    await mount();
+    expect(screen.queryByTestId("reply-jump")).toBeNull();
+  });
+
+  it("reguła Chatham House i premoderacja są powiedziane PRZY polu, gdy obowiązują w wątku", async () => {
+    h.thread = threadRow({ attribution_mode: "chatham", reason: "pre_moderation" });
+    await mount();
+    const composer = composerField().closest("section");
+    expect(composer?.textContent).toContain("club.attributionHint.chatham");
+    expect(composer?.textContent).toContain("club.reason.pre_moderation");
+  });
+
+  it("bez tych zasad pole nie ostrzega, także gdy premoderacja dotyczy INNEGO działu klubu", async () => {
+    h.club = clubViewRow({ reason: "pre_moderation" });
+    await mount();
+    expect(screen.queryByText("club.attributionHint.chatham")).toBeNull();
+    expect(screen.queryByText("club.reason.pre_moderation")).toBeNull();
   });
 });
 
@@ -2258,16 +2380,15 @@ describe("wejście z „Komentuj” - kursor ląduje w kompozytorze, widok zosta
 // ===========================================================================
 
 describe("strona wątku - język interfejsu", () => {
-  it("polski interfejs wybiera polską kolumnę nazwy klubu", async () => {
-    await mount();
-    expect(screen.getAllByRole("link")[0].textContent).toContain("Klub energetyczny");
-    expect(h.props.workspace.lang).toBe("pl");
-  });
-
-  it("angielski interfejs wybiera angielską kolumnę i przekazuje język w dół", async () => {
-    h.lang = "en";
-    await mount();
-    expect(screen.getAllByRole("link")[0].textContent).toContain("Energy club");
-    expect(h.props.workspace.lang).toBe("en");
-  });
+  // Nazwę klubu w języku interfejsu rysuje linia kontekstu w ramie - ma własny
+  // zakres w `clubContextHeaders.test.tsx`. Trasa podaje jej KARTĘ klubu.
+  it.each(["pl", "en"])(
+    "interfejs `%s` przekazuje język w dół, a ramie kartę klubu",
+    async (lang) => {
+      h.lang = lang;
+      await mount();
+      expect(h.props.frame.club).toBe(h.club);
+      expect(h.props.workspace.lang).toBe(lang);
+    },
+  );
 });
