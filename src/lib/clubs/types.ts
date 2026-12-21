@@ -763,15 +763,9 @@ export type ClubReportReason = (typeof CLUB_REPORT_REASONS)[number];
 /** Podpowiedz kotwicy dla kompozytora (RPC `club_anchor_suggest`). */
 export type ClubAnchorSuggestion = RowOf<Fn["club_anchor_suggest"]["Returns"]>;
 
-/** Rodzaje kotwic dopuszczane przez CHECK na `club_threads.anchor_type`. */
-export const CLUB_ANCHOR_TYPES = [
-  "eu_policy_item",
-  "post",
-  "event",
-  "research_program",
-  "club_thread",
-] as const;
-export type ClubAnchorType = (typeof CLUB_ANCHOR_TYPES)[number];
+// Rodzaje kotwic mieszkają w `anchorTypes.ts` (shell trasy kompozytora czyta je
+// w chunku wejściowym) - tu re-eksport dla reszty modułu.
+export { CLUB_ANCHOR_TYPES, type ClubAnchorType } from "./anchorTypes";
 
 /**
  * Etykieta autora gotowa do renderu. Sedno: komponent NIE decyduje o

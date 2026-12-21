@@ -46,6 +46,7 @@ import {
   postCommentKeys,
   reactionKeys,
   replyEditedKeys,
+  threadCreatedKeys,
   threadEditedKeys,
   threadReplyKeys,
   threadResolvedKeys,
@@ -85,6 +86,33 @@ describe("clubCardKeys - trzy strony tej samej karty", () => {
 
   it("nie uniewaznia karty INNEGO klubu przez klucz `club`", () => {
     expect(isPrefixOf(clubKeys.club(CLUB), clubKeys.club("club-2"))).toBe(false);
+  });
+});
+
+describe("nowy watek", () => {
+  const ARTICLE = { anchorType: "post", anchorId: "article-1" };
+
+  it("odswieza karte klubu i liste watkow pod przypietym artykulem - u KAZDEGO widza", () => {
+    const keys = threadCreatedKeys(CLUB, ARTICLE);
+
+    for (const card of clubCardKeys(CLUB)) expect(covers(keys, card)).toBe(true);
+    expect(covers(keys, clubKeys.anchorViewer("post", "article-1", "user-me", 3))).toBe(true);
+    expect(covers(keys, clubKeys.anchorViewer("post", "article-1", null, 3))).toBe(true);
+    expect(covers(keys, clubKeys.anchor("post", "article-2"))).toBe(false);
+  });
+
+  it("bez kompletnej kotwicy to sama karta klubu", () => {
+    const card = clubCardKeys(CLUB);
+
+    expect(threadCreatedKeys(CLUB, {})).toEqual(card);
+    expect(threadCreatedKeys(CLUB, { anchorType: null, anchorId: null })).toEqual(card);
+    expect(threadCreatedKeys(CLUB, { anchorType: "post", anchorId: null })).toEqual(card);
+  });
+
+  it("jest w rejestrze - inaczej omijalby inwarianty nizej", () => {
+    expect(clubInvalidationsForTest(CLUB, SLUG, THREAD, "post-1").threadCreatedKeys).toEqual(
+      threadCreatedKeys(CLUB, { anchorType: "post", anchorId: "post-1" }),
+    );
   });
 });
 

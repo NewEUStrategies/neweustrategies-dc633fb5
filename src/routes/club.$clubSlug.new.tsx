@@ -43,6 +43,8 @@ import type { ClubAttributionMode } from "@/lib/clubs/types";
 // Z `threadKinds`, nie z `types`: `validateSearch` zostaje w shellu trasy
 // (chunk wejściowy), a cały `types.ts` to 13 KB kodu klubowego dla każdego.
 import { CLUB_THREAD_KINDS, type ClubThreadKind } from "@/lib/clubs/threadKinds";
+// Z tego samego powodu z `anchorTypes`, modułu bez importów.
+import { parseThreadPrefill, type ThreadPrefillSearch } from "@/lib/clubs/anchorTypes";
 // Reguły kompozytora (progi pól, dziedziczenie atrybucji, widoczność pól,
 // payload mutacji) mieszkają w czystym module - patrz jego nagłówek.
 import {
@@ -83,7 +85,7 @@ export const Route = createFileRoute("/club/$clubSlug/new")({
   // użytkownika i nie ma prawa wywrócić kompozytora.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { kind?: ClubThreadKind; groupId?: string } => {
+  ): { kind?: ClubThreadKind; groupId?: string } & ThreadPrefillSearch => {
     const raw = search["kind"];
     const rawGroup = search["groupId"];
     const out: { kind?: ClubThreadKind; groupId?: string } = {};
@@ -93,7 +95,8 @@ export const Route = createFileRoute("/club/$clubSlug/new")({
     // Dział przychodzi z kompozytora na hubie; wartość spoza listy działów
     // formularz i tak zignoruje (wybór spada na pierwszy dozwolony dział).
     if (typeof rawGroup === "string" && rawGroup !== "") out.groupId = rawGroup;
-    return out;
+    // Materiał do omówienia przychodzi z bloku pod artykułem: kotwica i tytuł.
+    return Object.assign(out, parseThreadPrefill(search));
   },
   // Kartę klubu czyta RAZ loader UKŁADU `/club/$clubSlug`; tutaj zostaje sam
   // odczyt z cache'u na potrzeby nagłówka - zero round-tripów (F09).
@@ -129,7 +132,10 @@ function ClubNewThread() {
   // droplista należy do użytkownika i przeładowanie propsa nie ma prawa
   // cofnąć jego wyboru.
   const [kind, setKind] = useState<ClubThreadKind>(search.kind ?? "discussion");
-  const [title, setTitle] = useState("");
+  // Tytuł i kotwica z adresu też są wartościami POCZĄTKOWYMI - dalej należą
+  // do autora.
+  const prefillTitle = search.title ?? "";
+  const [title, setTitle] = useState(prefillTitle);
   const [body, setBody] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [lockReplies, setLockReplies] = useState(false);
@@ -145,7 +151,15 @@ function ClubNewThread() {
   // `policy.updated.v1` może obudzić wątek sprzed miesiąca. Do A18 nie było
   // żadnej ścieżki, która pozwalałaby ją ustawić, więc karta na stronie aktu
   // prawnego z definicji świeciła pustką.
-  const [anchor, setAnchor] = useState<ClubAnchorValue | null>(null);
+  const [anchor, setAnchor] = useState<ClubAnchorValue | null>(() =>
+    search.anchorType && search.anchorId
+      ? {
+          anchorType: search.anchorType,
+          anchorId: search.anchorId,
+          label: search.title ?? search.anchorId,
+        }
+      : null,
+  );
   // Klucz idempotencji per AKCJA, nie per proba: powstaje raz przy wejściu na
   // formularz i przeżywa podwójne kliknięcie oraz retry po timeoucie, więc oba
   // zwracają TEN SAM wątek zamiast zakładać drugi (V1 §6.3). `useState`
@@ -240,7 +254,10 @@ function ClubNewThread() {
 
   // Autozapis szkicu. Klucz per KLUB, więc równolegle rozpoczęte teksty w dwóch
   // klubach się nie nadpisują; zmiana działu w trakcie pisania nic nie gubi.
-  const draft = useThreadDraft(club?.id, title, body);
+  // Nietknięty tytuł z adresu NIE jest szkicem: podany wprost zasłoniłby
+  // niedokończony tekst z tego klubu i po chwili zapisał się na jego miejscu.
+  const prefillUntouched = prefillTitle !== "" && title === prefillTitle && body.trim() === "";
+  const draft = useThreadDraft(club?.id, prefillUntouched ? "" : title, body);
 
   if (clubQ.isPending) {
     return (

@@ -30,10 +30,10 @@ import {
 import { clubKeys } from "./queryKeys";
 import {
   CLUB_STALE_MS,
-  clubCardKeys,
   feedReplyKeys,
   invalidateKeys,
   replyEditedKeys,
+  threadCreatedKeys,
   threadEditedKeys,
   threadReplyKeys,
   threadResolvedKeys,
@@ -167,7 +167,7 @@ export function useCreateClubThread(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createClubThread,
-    onSuccess: () => invalidateKeys(qc, clubCardKeys(clubId)),
+    onSuccess: (_result, vars) => invalidateKeys(qc, threadCreatedKeys(clubId, vars)),
   });
 }
 
