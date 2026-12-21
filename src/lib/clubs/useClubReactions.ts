@@ -56,6 +56,9 @@ export function useClubReactions(params: {
  * Twarze osób, które zareagowały. Osobne zapytanie od liczników, bo licznik
  * odświeżamy optymistycznie po każdym kliknięciu, a lista twarzy jest cięższa
  * i wystarczy jej odświeżenie po potwierdzeniu serwera.
+ *
+ * Dla gościa wywołujący MUSI podać `enabled: false`: RPC ma EXECUTE tylko dla
+ * zalogowanych, bo gość nie dostaje nazwisk reagujących.
  */
 export function useClubReactionActors(params: {
   targetType: ClubReactionTarget;

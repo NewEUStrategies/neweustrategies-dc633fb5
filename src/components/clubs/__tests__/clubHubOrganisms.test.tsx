@@ -760,6 +760,16 @@ describe("ClubHub - kontrakt argumentów sześciu zapytań", () => {
     expect(h.reactionArgs?.targetType).toBe("thread");
     expect(h.reactionArgs?.targetIds).toEqual(["thread-1", "thread-2", "thread-3"]);
     expect(h.actorArgs?.targetIds).toEqual(["thread-1", "thread-2", "thread-3"]);
+    expect(h.actorArgs?.enabled).toBe(true);
+  });
+
+  it("gość widzi strumień i liczniki, ale nazwisk reagujących nie pobiera", () => {
+    fullData();
+    h.session = null;
+    mount();
+
+    expect(h.reactionArgs?.targetIds).toEqual(["thread-1", "thread-2", "thread-3"]);
+    expect(h.actorArgs?.enabled).toBe(false);
   });
 
   it("wszystkie ścieżki plików ze ściany podpisuje JEDNYM żądaniem, bez linków", () => {

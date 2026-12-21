@@ -419,9 +419,12 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   ]);
 
   const threadReactionsQ = useClubReactions({ targetType: "thread", targetIds: feedThreadIds });
+  // Gość nie dostaje nazwisk (RPC jest tylko dla zalogowanych); liczniki pod
+  // wpisem widzi dalej, bo przychodzą z `useClubReactions`.
   const threadActorsQ = useClubReactionActors({
     targetType: "thread",
     targetIds: feedThreadIds,
+    enabled: signedIn,
   });
   const toggleThreadReaction = useToggleClubReaction({
     targetType: "thread",
@@ -784,7 +787,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                     }}
                     onPostDelete={(postId) => deletePost.mutate(postId)}
                     threadReactions={threadReactionsQ.data}
-                    threadReactionActors={threadActorsQ.data}
+                    threadReactionActors={signedIn ? threadActorsQ.data : undefined}
                     reactionsPending={toggleThreadReaction.isPending}
                     canReact={signedIn && club.can_reply}
                     onThreadReact={(threadId, kind, active) =>

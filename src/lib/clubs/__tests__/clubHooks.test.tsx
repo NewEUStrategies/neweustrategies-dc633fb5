@@ -908,6 +908,18 @@ describe("reakcje", () => {
     expect(clubApiMock.fetchClubReactionActors).not.toHaveBeenCalled();
   });
 
+  it("twarze reagujących z `enabled: false` (gość) nie odpytują bazy mimo celów", async () => {
+    const { wrapper } = harness();
+
+    renderHook(
+      () => useClubReactionActors({ targetType: "thread", targetIds: [THREAD], enabled: false }),
+      { wrapper },
+    );
+
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clubApiMock.fetchClubReactionActors).not.toHaveBeenCalled();
+  });
+
   it("OPTYMISTYCZNIE dokłada reakcję do cache'u przed odpowiedzią bazy", async () => {
     const { wrapper, queryClient } = harness();
     const key = clubKeys.reactions("thread", [THREAD]);
