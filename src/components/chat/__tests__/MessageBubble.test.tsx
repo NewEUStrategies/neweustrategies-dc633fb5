@@ -235,6 +235,22 @@ describe("potwierdzenia odbioru", () => {
     expect(distinct.size).toBe(3);
   });
 
+  it("poza pomarańczowym dymkiem fajka bierze kolor dla neutralnej powierzchni", () => {
+    // Stopka zdjęcia bez podpisu i samych emoji leży wprost na tle rozmowy.
+    for (const message of [
+      chatMessage({ kind: "image", body: null, attachment_path: `${CHAT_IDS.tenant}/foto.png` }),
+      chatMessage({ body: "👍" }),
+    ]) {
+      const view = renderBubble({ mine: true, message, peerLastReadAt: isoOffset(1) });
+      const style = screen
+        .getByLabelText(t.receipt.read)
+        .querySelector("svg")
+        ?.getAttribute("style");
+      expect(style).toContain("--chat-tick-read-surface");
+      view.unmount();
+    }
+  });
+
   it("cudza wiadomość NIE pokazuje potwierdzeń (to stan mojego odczytu)", () => {
     renderBubble({ mine: false, peerLastReadAt: isoOffset(1), peerLastDeliveredAt: isoOffset(1) });
     for (const state of ["pending", "sent", "delivered", "read"] as const) {

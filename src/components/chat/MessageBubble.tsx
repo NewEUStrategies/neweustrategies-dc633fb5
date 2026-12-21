@@ -420,7 +420,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           ) : (
             <CheckCheck
               className="h-3 w-3"
-              style={{ color: "var(--chat-user-tick-read)" }}
+              style={{
+                color: onGradient ? "var(--chat-user-tick-read)" : "var(--chat-tick-read-surface)",
+              }}
+              strokeWidth={3}
               aria-hidden
             />
           )}

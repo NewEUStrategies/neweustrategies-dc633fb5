@@ -571,7 +571,11 @@ body {
   --chat-user-from: var(--brand);
   --chat-user-to: var(--brand);
   --chat-user-foreground: var(--brand-foreground);
-  --chat-user-tick-read: #7ee2ff;
+  /* Fajka "przeczytano" ma dwa podłoża, a jeden kolor nie obsłuży obu:
+     pomarańczowy dymek (3,9:1) i neutralną powierzchnię listy (8,7:1).
+     Pilnuje src/lib/chat/__tests__/tickContrast.test.ts. */
+  --chat-user-tick-read: #1e40af;
+  --chat-tick-read-surface: #1e40af;
   --cat-military: oklch(0.62 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
   --cat-transport: oklch(0.8 0.15 75);
@@ -1202,7 +1206,8 @@ body {
   --chat-user-from: var(--brand);
   --chat-user-to: var(--brand);
   --chat-user-foreground: var(--brand-foreground);
-  --chat-user-tick-read: #7ee2ff;
+  --chat-user-tick-read: #1e40af;
+  --chat-tick-read-surface: #7ee2ff;
 
   --cat-military: oklch(0.68 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
