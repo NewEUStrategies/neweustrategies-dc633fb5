@@ -525,7 +525,12 @@ export function WorkspaceDock() {
             bezwarunkowo - grupa narzędzi zostaje osobnym `role="toolbar"`
             z własną nazwą, co jest poprawnym zagnieżdżeniem. */}
         <nav aria-label={t("dock.workspace")} className="relative">
-          <MinimizedChats onOpenInbox={openInbox} />
+          <MinimizedChats
+            onOpenInbox={openInbox}
+            chatOnScreen={
+              state.open === "chat" || stripLangPrefix(pathname).pathname === "/messages"
+            }
+          />
           {/* Mobile: Home dokładnie na środku, po lewej Network i Czat,
             po prawej Zapisane i Klub - wszystkie jako rozwijane zakładki
             z odstępem 6px. */}

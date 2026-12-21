@@ -604,6 +604,28 @@ describe("szyna zminimalizowanych rozmów otwiera skrzynkę doku", () => {
     expect(await screen.findByTestId("panel-chat")).toBeInTheDocument();
   });
 
+  it("dymki telefonu znikają, gdy czat jest na ekranie - inaczej zasłaniają wysyłanie", async () => {
+    const bubbles = () => document.querySelectorAll("[data-mobile-minimized-chats] > button");
+    const pills = () => document.querySelectorAll("[data-desktop-minimized-chats] .wd-pill");
+    h.minimized = CHATS.slice(0, 2);
+    const { unmount } = renderDock();
+    expect(bubbles()).toHaveLength(2);
+    fireEvent.click(tab("chats"));
+    await screen.findByTestId("panel-chat");
+    expect(bubbles()).toHaveLength(0);
+    // Pigułki komputera leżą w samym pasku, więc zostają.
+    expect(pills()).toHaveLength(2);
+    unmount();
+
+    for (const pathname of ["/messages", "/en/messages"]) {
+      h.pathname = pathname;
+      const view = renderDock();
+      expect(bubbles()).toHaveLength(0);
+      expect(pills()).toHaveLength(2);
+      view.unmount();
+    }
+  });
+
   it("Escape zamyka otwarty panel narzędzia", async () => {
     renderDock();
     fireEvent.click(tab("todos"));
