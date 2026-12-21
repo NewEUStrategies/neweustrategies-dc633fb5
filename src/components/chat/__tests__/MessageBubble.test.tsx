@@ -468,6 +468,34 @@ describe("załączniki", () => {
   });
 });
 
+describe("adresy w treści", () => {
+  const URL_BODY = "Zobacz https://example.org/raport";
+
+  it("treść i podpis zdjęcia dają prawdziwy link", () => {
+    const view = renderBubble({ message: chatMessage({ body: URL_BODY }) });
+    expect(screen.getByRole("link").getAttribute("href")).toBe("https://example.org/raport");
+    view.unmount();
+
+    renderBubble({
+      message: chatMessage({
+        kind: "image",
+        body: URL_BODY,
+        attachment_path: `${CHAT_IDS.tenant}/foto.png`,
+      }),
+    });
+    expect(screen.getByRole("link").getAttribute("href")).toBe("https://example.org/raport");
+  });
+
+  it("cytat jest przyciskiem skoku, więc link w nim nie powstaje", () => {
+    const { container } = renderBubble({
+      message: chatMessage({ body: BODY, reply_to_id: "msg-0" }),
+      repliedMessage: chatMessage({ id: "msg-0", body: URL_BODY }),
+    });
+    expect(container.textContent).toContain(URL_BODY);
+    expect(container.querySelector("a")).toBeNull();
+  });
+});
+
 describe("wiadomość z samych emoji", () => {
   it("emoji renderuje się powiększone i BEZ dymka", () => {
     const { container } = renderBubble({ message: chatMessage({ body: "🎉" }) });

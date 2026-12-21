@@ -33,6 +33,7 @@ import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
+import { ChatMessageText } from "./ChatMessageText";
 
 export interface ReactorProfile {
   display_name: string;
@@ -494,7 +495,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 : undefined
             }
           >
-            <p style={mine ? { color: "var(--chat-user-foreground)" } : undefined}>{caption}</p>
+            <p style={mine ? { color: "var(--chat-user-foreground)" } : undefined}>
+              <ChatMessageText text={caption} />
+            </p>
             {metaLine(mine)}
           </div>
         ) : (
@@ -534,7 +537,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           className="whitespace-pre-wrap break-words text-[13px] font-normal leading-snug tracking-normal"
           style={mine ? { color: "var(--chat-user-foreground)" } : undefined}
         >
-          {message.body}
+          <ChatMessageText text={message.body ?? ""} />
         </p>
         {metaLine(mine)}
       </div>
