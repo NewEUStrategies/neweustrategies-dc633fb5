@@ -17,14 +17,17 @@
 --    i wyłącznie dla obecnych uczestników spoza par zablokowanych; adres
 --    `/messages?c=<rozmowa>&m=<wiadomość>` jest unikalny dla wiadomości;
 --    wzmianka przebija wyciszenie KRĘGU, ale nie globalny wyłącznik
---    powiadomień o wiadomościach (`enabled_message`); jedna osoba dostaje
---    jedno powiadomienie na wiadomość (wzmianka ZAMIAST zwykłego);
+--    powiadomień o wiadomościach (`enabled_message`) i najwyżej pięć razy na
+--    pięć minut - adres unikalny dla wiadomości zdejmuje dedup, który dotąd
+--    jako jedyny chronił wyciszonego przed serią; jedna osoba dostaje jedno
+--    powiadomienie na wiadomość (wzmianka ZAMIAST zwykłego);
 --  * `process_mentions` i `club_mention_visible_to` pozostają bez zmian;
 --  * `user_reports` dostaje opcjonalne wskazanie wiadomości i jej kopię,
 --    a zgłoszenia obsługuje ta sama kolejka moderacji co dotąd;
 --  * `report_user` i `club_report_content` szukają otwartego zgłoszenia tylko
 --    wśród zgłoszeń OSÓB - inaczej zgłoszona wiadomość połykałaby zgłoszenie
---    osoby albo wpisu w klubie.
+--    osoby albo wpisu w klubie. `club_report_content` wychodzi z wersji
+--    z 20261221120100 (wpis chroniony nie zdradza autora) - NIE z 20260808200000.
 --
 -- KOPIA TREŚCI A ROZMOWY ZNIKAJĄCE. Kopia zgłoszonej wiadomości ŚWIADOMIE
 -- przeżywa termin znikania i cofnięcie wysłania: bez niej autor usuwa dowód,
@@ -37,8 +40,11 @@
 -- zgadywania, których wierszy dotyczy.
 --
 -- IDEMPOTENTNA: CREATE OR REPLACE, DROP ... IF EXISTS, ADD COLUMN IF NOT EXISTS.
--- Blokady: DROP TRIGGER i ALTER TABLE biorą ACCESS EXCLUSIVE na chwilę (kolumny
--- są puste i bez wartości domyślnej, więc tabela nie jest przepisywana).
+-- BLOKADY: ALTER TABLE na `user_reports` (mała tabela, kolumny bez wartości
+-- domyślnej, więc bez przepisywania) i DROP TRIGGER na gorącej `messages` biorą
+-- ACCESS EXCLUSIVE do końca partii. DROP TRIGGER stoi na KOŃCU pliku, żeby
+-- trzymał czat najkrócej, a `lock_timeout` 5 s nie pozwala migracji ustawić się
+-- w kolejce przed czytelnikami czatu (55P03 = właściciel ponawia, RUNBOOK §6.2).
 
 -- ---------------------------------------------------------------------------
 -- 1. Powiadomienia o wiadomości: wzmianki w kręgu, potem zwykły rozdzielnik
@@ -99,21 +105,40 @@ BEGIN
   -- krawędzi w grafie, ani zdarzenia na szynie.
   IF v_kind = 'group' AND NEW.body IS NOT NULL AND position('@' in NEW.body) > 0 THEN
     BEGIN
-      SELECT string_agg(DISTINCT '@' || p.slug, ' ') INTO v_mentions
-        FROM regexp_matches(
-               NEW.body,
-               '(?:^|[^a-zA-Z0-9@._-])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,63})',
-               'g'
-             ) AS m
-        JOIN public.profiles p
-          ON p.slug = lower(m[1])
-         AND p.tenant_id = NEW.tenant_id
-        JOIN public.conversation_participants cp
-          ON cp.conversation_id = NEW.conversation_id
-         AND cp.user_id = p.id
-         AND cp.tenant_id = NEW.tenant_id
-       WHERE p.id <> NEW.sender_id
-         AND NOT public.is_blocked_pair(NEW.sender_id, p.id);
+      SELECT string_agg('@' || t.slug, ' ') INTO v_mentions
+        FROM (
+          SELECT p.slug
+            FROM regexp_matches(
+                   NEW.body,
+                   '(?:^|[^a-zA-Z0-9@._-])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,63})',
+                   'g'
+                 ) WITH ORDINALITY AS m(parts, n)
+            JOIN public.profiles p
+              ON p.slug = lower(m.parts[1])
+             AND p.tenant_id = NEW.tenant_id
+            JOIN public.conversation_participants cp
+              ON cp.conversation_id = NEW.conversation_id
+             AND cp.user_id = p.id
+             AND cp.tenant_id = NEW.tenant_id
+           WHERE p.id <> NEW.sender_id
+             AND NOT public.is_blocked_pair(NEW.sender_id, p.id)
+             -- Kto wyciszył krąg, dostaje najwyżej pięć wzmianek z niego na
+             -- pięć minut. Bez tego jedna osoba zasypuje wyciszonego tyloma
+             -- powiadomieniami, ile wyśle wiadomości.
+             AND (cp.muted_until IS NULL OR cp.muted_until <= now()
+                  OR (SELECT count(*) FROM public.notifications n
+                       WHERE n.user_id = cp.user_id
+                         AND n.tenant_id = cp.tenant_id
+                         AND n.created_at > now() - interval '5 minutes'
+                         AND n.kind = 'message'
+                         AND n.icon = 'at-sign'
+                         AND split_part(n.href, '&m=', 1) = v_href) < 5)
+           GROUP BY p.slug
+           -- `process_mentions` obsługuje dziesięć slugów bez ustalonej
+           -- kolejności, więc dziesięć PIERWSZYCH w treści wybieramy tutaj.
+           ORDER BY min(m.n)
+           LIMIT 10
+        ) t;
 
       IF v_mentions IS NOT NULL THEN
         PERFORM public.process_mentions(
@@ -169,10 +194,6 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.tg_messages_notify_recipients() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.tg_messages_notify_recipients() TO service_role;
-
--- Stary wyzwalacz wzmianek zastępuje blok powyżej.
-DROP TRIGGER IF EXISTS trg_messages_cohesion ON public.messages;
-DROP FUNCTION IF EXISTS public.tg_messages_cohesion();
 
 -- ---------------------------------------------------------------------------
 -- 2. Sprzątanie rozmów znikających obejmuje także powiadomienia o wzmiankach
@@ -254,6 +275,7 @@ GRANT EXECUTE ON FUNCTION public.chat_purge_expired_messages() TO service_role;
 -- ---------------------------------------------------------------------------
 -- Bez klucza obcego do messages: zgłoszenie musi przetrwać usunięcie wiersza
 -- wiadomości przez tryb znikający.
+SET lock_timeout = '5s';
 ALTER TABLE public.user_reports
   ADD COLUMN IF NOT EXISTS message_id uuid,
   ADD COLUMN IF NOT EXISTS conversation_id uuid,
@@ -360,7 +382,7 @@ BEGIN
      message_id, conversation_id, message_snapshot)
   VALUES (
     v_tenant, v_uid, v_msg.sender_id, p_reason,
-    NULLIF(left(btrim(COALESCE(p_details, '')), 1000), ''),
+    NULLIF(left(btrim(COALESCE(p_details, ''), E' \t\r\n'), 1000), ''),
     v_msg.id, v_msg.conversation_id,
     jsonb_strip_nulls(jsonb_build_object(
       'kind', v_msg.kind,
@@ -448,16 +470,17 @@ GRANT EXECUTE ON FUNCTION public.report_user(uuid, text, text) TO authenticated,
 -- ---------------------------------------------------------------------------
 -- 6. club_report_content: zgłoszona wiadomość nie połyka zgłoszenia wpisu
 -- ---------------------------------------------------------------------------
--- Jedyna zmiana wobec 20260808200000: `ur.message_id IS NULL` w szukaniu
+-- Jedyna zmiana wobec 20261221120100: `ur.message_id IS NULL` w szukaniu
 -- otwartego zgłoszenia pary. Bez niej wpis w klubie zgłoszony po wiadomości
 -- tej samej osoby nie trafiałby do kolejki, a wołający dostawałby identyfikator
--- zgłoszenia prywatnej wiadomości.
+-- zgłoszenia prywatnej wiadomości. Starsze ciało (20260808200000) oddawałoby
+-- zgłaszającemu autora wpisu z aliasem - kto kopiuje tę funkcję, kopiuje stąd.
 CREATE OR REPLACE FUNCTION public.club_report_content(p_target_type text, p_target_id uuid, p_reason text, p_details text DEFAULT NULL::text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_uid      uuid := auth.uid();
   v_tenant   uuid;
@@ -466,6 +489,7 @@ DECLARE
   v_author   uuid;
   v_caps     record;
   v_report   uuid;
+  v_hidden   boolean;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'clubs: authentication required' USING ERRCODE = '42501';
@@ -479,14 +503,23 @@ BEGIN
   END IF;
 
   IF p_target_type = 'thread' THEN
-    SELECT t.tenant_id, t.club_id, t.group_id, t.author_id
-      INTO v_tenant, v_club, v_group, v_author
-      FROM public.club_threads t WHERE t.id = p_target_id;
+    SELECT t.tenant_id, t.club_id, t.group_id, t.author_id,
+           t.is_anonymous
+           OR COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
+      INTO v_tenant, v_club, v_group, v_author, v_hidden
+      FROM public.club_threads t
+      JOIN public.club_groups g ON g.id = t.group_id
+      JOIN public.clubs c ON c.id = t.club_id
+     WHERE t.id = p_target_id;
   ELSE
-    SELECT r.tenant_id, r.club_id, t.group_id, r.author_id
-      INTO v_tenant, v_club, v_group, v_author
+    SELECT r.tenant_id, r.club_id, t.group_id, r.author_id,
+           r.is_anonymous
+           OR COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
+      INTO v_tenant, v_club, v_group, v_author, v_hidden
       FROM public.club_replies r
       JOIN public.club_threads t ON t.id = r.thread_id
+      JOIN public.club_groups g ON g.id = t.group_id
+      JOIN public.clubs c ON c.id = t.club_id
      WHERE r.id = p_target_id;
   END IF;
 
@@ -509,10 +542,16 @@ BEGIN
   -- Kolejka staffu. Wpis osierocony (autor usunal konto) nie ma kogo zglosic,
   -- ale nadal ma byc widoczny dla prowadzacych - dlatego dziennik nizej jest
   -- bezwarunkowy, a ten INSERT nie.
-  IF v_author IS NOT NULL THEN
+  -- Tak samo wpis z CHRONIONYM autorem: `user_reports` wiaze zgloszenie z osoba
+  -- (`reported_id`), a zglaszajacy czyta swoje zgloszenia w eksporcie danych.
+  -- Prowadzacy maja wpis w dzienniku klubu, a nazwisko - jak zawsze - wylacznie
+  -- przez `club_moderator_reveal_author`, ktore zostawia slad.
+  IF v_author IS NOT NULL AND NOT v_hidden THEN
     SELECT ur.id INTO v_report FROM public.user_reports ur
      WHERE ur.reporter_id = v_uid AND ur.reported_id = v_author AND ur.status = 'open'
-       AND ur.message_id IS NULL;
+       AND ur.message_id IS NULL
+       AND NOT public.club_report_hides_author(ur.reporter_id, ur.created_at)
+     LIMIT 1;
     IF v_report IS NULL THEN
       INSERT INTO public.user_reports (tenant_id, reporter_id, reported_id, reason, details)
       VALUES (v_tenant, v_uid, v_author, p_reason,
@@ -530,7 +569,7 @@ BEGIN
 
   RETURN v_report;
 END;
-$function$;
+$$;
 
 REVOKE ALL ON FUNCTION public.club_report_content(text, uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.club_report_content(text, uuid, text, text) TO authenticated, service_role;
@@ -555,44 +594,47 @@ CREATE FUNCTION public.admin_list_user_reports(
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+  -- Uprawnienia czytającego liczone RAZ, nie przy każdym wierszu kolejki.
+  WITH viewer AS MATERIALIZED (
+    SELECT p.id AS uid, p.tenant_id,
+           -- Te same role co polityki conversations_staff_read
+           -- i messages_staff_read. `is_staff()` obejmuje też autorów, którzy
+           -- prywatnych rozmów czytać nie mogą.
+           (public.has_role(p.id, 'admin'::public.app_role)
+             OR public.has_role(p.id, 'super_admin'::public.app_role)
+             OR public.has_role(p.id, 'editor'::public.app_role)) AS reads_messages
+      FROM public.profiles p
+     WHERE p.id = auth.uid()
+       AND public.is_staff()
+  )
   SELECT
     r.id,
     -- Osoba z redakcji, której dotyczy zgłoszenie, widzi sam fakt zgłoszenia.
-    -- Nie poznaje zgłaszającego: ani wprost, ani z dopisku, ani ze wskazania
-    -- wiadomości (w rozmowie dwóch osób wskazanie wiadomości JEST wskazaniem
-    -- osoby, która ją zgłosiła).
-    CASE WHEN v.is_subject THEN NULL ELSE r.reporter_id END AS reporter_id,
-    CASE WHEN v.is_subject THEN NULL
-         ELSE COALESCE(NULLIF(btrim(pr.display_name), ''), 'User') END AS reporter_name,
+    -- Nie poznaje zgłaszającego: ani wprost, ani z dopisku, ani z cudzej
+    -- notatki o rozstrzygnięciu, ani ze wskazania wiadomości (w rozmowie dwóch
+    -- osób wskazanie wiadomości JEST wskazaniem osoby, która ją zgłosiła).
+    CASE WHEN r.reported_id <> v.uid THEN r.reporter_id END AS reporter_id,
+    CASE WHEN r.reported_id <> v.uid
+         THEN COALESCE(NULLIF(btrim(pr.display_name), ''), 'User') END AS reporter_name,
     r.reported_id,
     COALESCE(NULLIF(btrim(pd.display_name), ''), 'User') AS reported_name,
     r.reason,
-    CASE WHEN v.is_subject THEN NULL ELSE r.details END AS details,
+    CASE WHEN r.reported_id <> v.uid THEN r.details END AS details,
     r.status,
     r.created_at,
     r.resolved_at,
-    r.resolution_note,
+    CASE WHEN r.reported_id <> v.uid OR r.resolved_by = v.uid THEN r.resolution_note END AS resolution_note,
     count(*) OVER () AS total_count,
-    CASE WHEN NOT v.is_subject THEN r.message_id END AS message_id,
-    -- Rozmowa i treść: te same role co polityki conversations_staff_read
-    -- i messages_staff_read. `is_staff()` obejmuje też autorów, którzy
-    -- prywatnych rozmów czytać nie mogą.
-    CASE WHEN NOT v.is_subject AND v.reads_messages THEN r.conversation_id END AS conversation_id,
-    CASE WHEN NOT v.is_subject AND v.reads_messages THEN r.message_snapshot END AS message_snapshot
-  FROM public.user_reports r
+    CASE WHEN r.reported_id <> v.uid THEN r.message_id END AS message_id,
+    CASE WHEN r.reported_id <> v.uid AND v.reads_messages THEN r.conversation_id END AS conversation_id,
+    CASE WHEN r.reported_id <> v.uid AND v.reads_messages THEN r.message_snapshot END AS message_snapshot
+  FROM viewer v
+  JOIN public.user_reports r ON r.tenant_id = v.tenant_id
   LEFT JOIN public.profiles pr ON pr.id = r.reporter_id
   LEFT JOIN public.profiles pd ON pd.id = r.reported_id
-  CROSS JOIN LATERAL (
-    SELECT r.reported_id = auth.uid() AS is_subject,
-           (public.has_role(auth.uid(), 'admin'::public.app_role)
-             OR public.has_role(auth.uid(), 'super_admin'::public.app_role)
-             OR public.has_role(auth.uid(), 'editor'::public.app_role)) AS reads_messages
-  ) v
-  WHERE auth.uid() IS NOT NULL
-    AND public.is_staff()
-    AND r.tenant_id = (SELECT p.tenant_id FROM public.profiles p WHERE p.id = auth.uid())
-    AND (COALESCE(btrim(p_status), '') = '' OR r.status = p_status)
-  ORDER BY r.created_at DESC
+  WHERE COALESCE(btrim(p_status), '') = '' OR r.status = p_status
+  -- `id` rozstrzyga remisy: strony kolejki nie gubią ani nie powtarzają wierszy.
+  ORDER BY r.created_at DESC, r.id DESC
   LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
   OFFSET GREATEST(COALESCE(p_offset, 0), 0)
 $function$;
@@ -601,4 +643,11 @@ REVOKE ALL ON FUNCTION public.admin_list_user_reports(text, integer, integer) FR
 GRANT EXECUTE ON FUNCTION public.admin_list_user_reports(text, integer, integer) TO authenticated, service_role;
 
 COMMENT ON FUNCTION public.admin_list_user_reports(text, integer, integer) IS
-  'Kolejka zgłoszeń najemcy dla redakcji. Rozmowa i kopia wiadomości tylko dla admin/super_admin/editor (jak messages_staff_read); osoba, której dotyczy zgłoszenie, nie widzi zgłaszającego, dopisku ani wskazania wiadomości.';
+  'Kolejka zgłoszeń najemcy dla redakcji. Rozmowa i kopia wiadomości tylko dla admin/super_admin/editor (jak messages_staff_read); osoba, której dotyczy zgłoszenie, nie widzi zgłaszającego, dopisku, cudzej notatki ani wskazania wiadomości.';
+
+-- ---------------------------------------------------------------------------
+-- 8. Stary wyzwalacz wzmianek (zastępuje go sekcja 1) - na końcu, patrz BLOKADY
+-- ---------------------------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_messages_cohesion ON public.messages;
+DROP FUNCTION IF EXISTS public.tg_messages_cohesion();
+RESET lock_timeout;

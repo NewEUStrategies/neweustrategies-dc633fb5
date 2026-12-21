@@ -10,6 +10,10 @@
 --   * ZWYKŁE POWIADOMIENIA NIE GINĄ: kto nie dostał wzmianki, dostaje zwykły
 --     wiersz - także jedenasta wspomniana osoba (limit 10 w `process_mentions`)
 --     i wszyscy, gdy obsługa wzmianek padnie. Nikt nie dostaje dwóch.
+--   * WYCISZENIE CHRONI PRZED SERIĄ: wzmianka przebija wyciszenie kręgu, ale
+--     najwyżej pięć razy na pięć minut.
+--   * WPIS CHRONIONY W KLUBIE nie zdradza autora zgłaszającemu także w wersji
+--     `club_report_content` z tej migracji (późniejszy plik wygrywa).
 --   * ZGŁOSZENIE NIE JEST WYROCZNIĄ: każdy powód niedostępności wiadomości daje
 --     ten sam komunikat, a zapis wymaga bycia uczestnikiem, który ją widzi.
 --   * KOPIA jest dowodem (przeżywa cofnięcie i tryb znikający), nie zawiera
@@ -20,7 +24,7 @@
 -- innego najemcy, osoba z pary zablokowanej, była członkini.
 -- ============================================================================
 BEGIN;
-SELECT plan(77);
+SELECT plan(86);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -272,12 +276,37 @@ SELECT is(pg_temp.deliveries(), 'Bartek:wzmianka, Grzegorz:zwykłe, Edyta:zwykł
 
 -- Limit dziesięciu wzmianek nie może nikomu zabrać powiadomienia.
 SELECT pg_temp.reset();
-SELECT pg_temp.send(8, 1, 'z', (SELECT string_agg('@wm-osoba' || i, ' ') FROM generate_series(13, 24) i));
+SELECT pg_temp.send(8, 1, 'z', (SELECT string_agg('@wm-osoba' || i, ' ' ORDER BY i DESC) FROM generate_series(13, 24) i));
 SELECT is(
   (SELECT format('%s osób, %s wierszy, %s wzmianek', count(DISTINCT user_id), count(*), count(*) FILTER (WHERE icon = 'at-sign'))
      FROM public.notifications WHERE tenant_id = 'c8000000-0000-0000-0000-0000000000a0'),
   '12 osób, 12 wierszy, 10 wzmianek',
   'dwanaście wspomnianych osób: każda dokładnie jedno powiadomienie, ponad limitem zwykłe');
+SELECT is(
+  (SELECT string_agg(p.n::text, ',' ORDER BY p.n) FROM public.notifications n JOIN _people p ON pg_temp.u(p.n) = n.user_id
+    WHERE n.icon = 'MessagesSquare'), '13,14',
+  'limit dziesięciu wzmianek bierze pierwsze w treści, a nie przypadkowe');
+
+-- Seria wzmianek: `created_at` podaje klient, więc strażnik 30 wiadomości na
+-- minutę jej nie zatrzyma. Wyciszona Celina i niewyciszony Grzegorz.
+SELECT pg_temp.reset();
+SELECT pg_temp.act_as(1);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.messages (conversation_id, sender_id, kind, body, created_at)
+SELECT 'c8c00000-0000-0000-0000-000000000001', 'c8000000-0000-0000-0000-000000000001', 'text',
+       'Seria ' || i || ' @wm-celina @wm-grzegorz', now() - interval '1 hour' FROM generate_series(1, 40) i;
+RESET ROLE;
+SELECT is(
+  (SELECT string_agg(x.name || ':' || x.c, ', ' ORDER BY x.n)
+     FROM (SELECT p.n, p.name, count(*) AS c FROM public.notifications n JOIN _people p ON pg_temp.u(p.n) = n.user_id
+            GROUP BY p.n, p.name) x),
+  'Bartek:40, Celina:5, Grzegorz:40, Edyta:40',
+  'seria: osoba z wyciszonym kręgiem dostaje pięć wzmianek, pozostali nie tracą żadnego powiadomienia');
+SELECT pg_temp.send(12, 1, 'd', 'Bez wzmianki');
+SELECT is(
+  (SELECT count(*)::int FROM public.notifications WHERE user_id = pg_temp.u(3)
+    AND href = '/messages?c=c8c00000-0000-0000-0000-000000000004'), 1,
+  'limit serii dotyczy jednego kręgu, a nie zwykłych powiadomień z innej rozmowy');
 
 -- Krąg znikający: żadna treść nie zostaje w powiadomieniach.
 SELECT pg_temp.reset();
@@ -330,14 +359,14 @@ SELECT is(
   'zgłoszenie wiadomości podnosi licznik otwartych zgłoszeń');
 SELECT is(pg_temp.deliveries(), '', 'zgłoszony niczego się nie dowiaduje');
 
-SELECT pg_temp.report(2, pg_temp.m(7), 'inappropriate', '   ');
+SELECT pg_temp.report(2, pg_temp.m(7), 'inappropriate', E' \n\t \r\n');
 SELECT is(
   (SELECT concat_ws(' ', string_agg(k, ',' ORDER BY k),
                     (SELECT r.details IS NULL AND r.message_snapshot::text NOT ILIKE '%sciezka%'
                        FROM public.user_reports r WHERE r.message_id = pg_temp.m(7)))
      FROM jsonb_object_keys((SELECT r.message_snapshot FROM public.user_reports r WHERE r.message_id = pg_temp.m(7))) k),
   'attachment_mime,attachment_name,attachment_size,body,conversation_kind,forwarded,kind,sent_at t',
-  'kopia załącznika: nazwa, typ i rozmiar, nigdy ścieżka pliku; pusty dopisek to NULL');
+  'kopia załącznika: nazwa, typ i rozmiar, nigdy ścieżka pliku; dopisek z samych białych znaków to NULL');
 SELECT ok(pg_temp.report(7, pg_temp.m(1), 'harassment') IS NOT NULL,
   'osoba, która zablokowała nadawczynię, nadal może zgłosić jej wiadomość');
 SELECT pg_temp.report(3, pg_temp.m(5), 'spam');
@@ -438,7 +467,7 @@ SELECT ok(pg_temp.report(9, pg_temp.m(39), 'spam') IS NOT NULL, 'po dobie limit 
 -- Wpis w klubie zgłoszony po wiadomości tej samej osoby trafia do kolejki.
 SELECT pg_temp.act_as(8);
 SELECT set_config('c8.club', public.admin_club_upsert(
-  '{"slug":"wm-klub","name_pl":"Klub","name_en":"Club","visibility":"public","status":"active","attribution_mode":"attributed","who_can_post":"members"}'::jsonb)::text, true);
+  '{"slug":"wm-klub","name_pl":"Klub","name_en":"Club","visibility":"public","status":"active","attribution_mode":"anonymous_allowed","who_can_post":"members"}'::jsonb)::text, true);
 SELECT set_config('c8.group', public.admin_club_group_upsert(jsonb_build_object(
   'club_id', current_setting('c8.club'), 'slug', 'wm-dzial', 'name_pl', 'Dział', 'name_en', 'Group', 'status', 'active'))::text, true);
 SELECT public.admin_club_member_upsert(current_setting('c8.club')::uuid, pg_temp.u(x.n), x.role, 'active', NULL)
@@ -452,6 +481,21 @@ SELECT is(
   (SELECT r.message_id IS NULL AND r.reported_id = pg_temp.u(2) FROM public.user_reports r
     WHERE r.id = current_setting('c8.entry')::uuid), true,
   'zgłoszenie wpisu w klubie nie ginie za otwartym zgłoszeniem wiadomości');
+
+-- Wpis poufny: ani identyfikator, ani eksport nie wskazują autora - także po
+-- własnym zgłoszeniu tej samej osoby (porównanie identyfikatorów).
+SELECT pg_temp.act_as(2);
+SELECT set_config('c8.hidden', (SELECT id::text FROM public.club_create_thread(
+  p_group_id => current_setting('c8.group')::uuid, p_title => 'Wątek poufny', p_body => 'Treść wątku poufnego.',
+  p_attribution_mode => 'chatham')), true);
+SELECT pg_temp.act_as(7);
+SELECT public.club_report_content('thread', current_setting('c8.hidden')::uuid, 'spam', NULL);
+SELECT is(
+  (SELECT count(*)::int FROM public.user_reports WHERE reporter_id = pg_temp.u(7) AND reported_id = pg_temp.u(2) AND message_id IS NULL), 0,
+  'zgłoszenie wpisu poufnego nie zapisuje pary zgłaszający - autor, którą oddałby eksport danych');
+SELECT pg_temp.report_person(7, 2);
+SELECT is(public.club_report_content('thread', current_setting('c8.hidden')::uuid, 'spam', NULL), NULL,
+  'i nie oddaje identyfikatora zgłoszenia osoby, z którym dałoby się je porównać');
 
 -- ----------------------------------------------------------------------------
 -- 4. Kolejka moderacji: kto widzi kopię i kto widzi zgłaszającego
@@ -482,6 +526,43 @@ SELECT is(
                      'reason', 'harassment', 'details', NULL, 'status', 'open', 'resolved_at', NULL, 'resolution_note', NULL,
                      'message_id', NULL, 'conversation_id', NULL, 'message_snapshot', NULL),
   'zgłoszona osoba z redakcji nie poznaje zgłaszającego, dopisku ani wskazanej wiadomości');
+
+-- Notatka o rozstrzygnięciu często nazywa zgłaszającego.
+SELECT pg_temp.send(51, 9, 'k', 'Druga wiadomość redaktorki');
+SELECT pg_temp.report(1, pg_temp.m(51), 'spam');
+SELECT pg_temp.act_as(8);
+SELECT public.admin_resolve_user_report(
+  (SELECT id FROM public.user_reports WHERE message_id = pg_temp.m(50)), 'resolved', 'Rozmowa z Anną');
+SELECT pg_temp.act_as(9);
+SELECT public.admin_resolve_user_report(
+  (SELECT id FROM public.user_reports WHERE message_id = pg_temp.m(51)), 'dismissed', 'Moja notatka');
+SELECT is(
+  (SELECT string_agg(COALESCE(q ->> 'resolution_note', '-'), ', ' ORDER BY q ->> 'status')
+     FROM pg_temp.queue(9, '') q WHERE q ->> 'reported_id' = pg_temp.u(9)::text),
+  'Moja notatka, -', 'zgłoszona osoba z redakcji widzi swoją notatkę, ale nie notatkę innej osoby');
+SELECT is(
+  (SELECT q ->> 'resolution_note' FROM pg_temp.queue(8, 'resolved') q WHERE q ->> 'message_id' = pg_temp.m(50)::text),
+  'Rozmowa z Anną', 'administrator nadal widzi notatkę o rozstrzygnięciu');
+
+-- Wiersze z jednej chwili (tu wszystkie z jednej transakcji) mają stałą kolejność.
+SELECT pg_temp.act_as(8);
+SELECT is(
+  (SELECT array_agg(l.id ORDER BY s.i) FROM generate_series(0, 60) s(i)
+    CROSS JOIN LATERAL public.admin_list_user_reports('', 1, s.i) l),
+  (SELECT array_agg(r.id ORDER BY r.created_at DESC, r.id DESC) FROM public.user_reports r
+    WHERE r.tenant_id = 'c8000000-0000-0000-0000-0000000000a0'),
+  'strony kolejki po jednym wierszu dają cały zbiór w stałej kolejności, bez powtórek');
+SET LOCAL track_functions = 'all';
+CREATE FUNCTION pg_temp.role_checks(p_limit integer) RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE
+  v_before bigint := COALESCE(pg_stat_get_xact_function_calls('public.has_role(uuid, public.app_role)'::regprocedure), 0);
+BEGIN
+  PERFORM public.admin_list_user_reports('', p_limit, 0);
+  RETURN pg_stat_get_xact_function_calls('public.has_role(uuid, public.app_role)'::regprocedure) - v_before;
+END $$;
+SELECT ok(pg_temp.role_checks(1) > 0 AND pg_temp.role_checks(100) = pg_temp.role_checks(1),
+  'liczba sprawdzeń roli nie zależy od liczby wierszy na stronie');
+RESET track_functions;
 
 -- ----------------------------------------------------------------------------
 -- 5. Sprzątanie rozmów znikających
