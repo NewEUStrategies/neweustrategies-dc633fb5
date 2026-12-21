@@ -83,6 +83,9 @@ const GATED_PREFIXES = [
   // isGated() dopasowuje po prefiksie z kropka, wiec "club" NIE obejmuje
   // "clubElements.*" - bez tego wpisu 95 kluczy stalo poza bramka.
   "clubElements",
+  // Blok „Dyskusja w klubie" pod artykułem ma własny słownik i prefiks, którego
+  // "club" nie obejmuje (dopasowanie po prefiksie z kropką).
+  "postClub",
   // Ujawnienie komercyjne: te napisy NIE są interfejsem, są treścią
   // OŚWIADCZENIA PRAWNEGO przy artykule. Brak polskiego brzmienia nie daje
   // „surowego klucza" do zauważenia w code review - daje polską stronę

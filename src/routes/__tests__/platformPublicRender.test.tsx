@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   layout: undefined as PostLayoutSettings | undefined,
   toc: {} as TocDefaults,
   allowAds: false,
+  clubsEnabled: false,
   session: null as object | null,
   unlocked: null as BodyParts | null,
   password: { body: null as BodyParts | null, verify: vi.fn(), loading: false },
@@ -211,6 +212,12 @@ vi.mock("@/components/PostFooterBars", () => ({
 vi.mock("@/components/comments/CommentsSection", () => ({
   CommentsSection: (p: Record<string, unknown>) => leaf("CommentsSection", p),
 }));
+vi.mock("@/components/post/PostClubDiscussionSlot", () => ({
+  PostClubDiscussionSlot: (p: Record<string, unknown>) => leaf("PostClubDiscussionSlot", p),
+}));
+vi.mock("@/lib/clubs/useClubsModule", () => ({
+  useClubsModule: () => ({ enabled: h.clubsEnabled, disabled: !h.clubsEnabled }),
+}));
 vi.mock("@/components/PostContentStyle", () => ({
   PostContentStyle: (p: Record<string, unknown>) => leaf("PostContentStyle", p),
 }));
@@ -263,6 +270,7 @@ beforeEach(() => {
   h.layout = defaultPostLayoutSettings();
   h.toc = TOC_DEFAULTS;
   h.allowAds = false;
+  h.clubsEnabled = false;
   h.session = null;
   h.unlocked = null;
   h.password.body = null;
@@ -715,6 +723,74 @@ describe("access decisions in the rendered public route", () => {
       expect(!!screen.queryByTestId("content")).toBe(reason === "ok");
     },
   );
+
+  // Blok „Dyskusja w klubie": wyłączony moduł klubów nie zostawia śladu, a kto
+  // nie może przeczytać tekstu, nie dostaje zaproszenia do rozmowy o nim.
+  describe("dyskusja w klubie pod artykułem", () => {
+    it("moduł klubów wyłączony: nie ma miejsca na blok", () => {
+      mount(article());
+      expect(screen.queryByTestId("PostClubDiscussionSlot")).toBeNull();
+      expect(screen.getByTestId("CommentsSection")).toBeTruthy();
+    });
+
+    it.each(["pl", "en"])("moduł włączony: blok stoi tuż przed komentarzami (%s)", (lang) => {
+      h.lang = lang;
+      h.clubsEnabled = true;
+      const data = article();
+      mount(data);
+      expect(prop("PostClubDiscussionSlot")).toMatchObject({
+        postId: data.item.id,
+        title: lang === "en" ? data.item.title_en : data.item.title_pl,
+        lang,
+        canStart: true,
+      });
+      expect(
+        screen
+          .getByTestId("PostClubDiscussionSlot")
+          .nextElementSibling?.contains(screen.getByTestId("CommentsSection")),
+      ).toBe(true);
+    });
+
+    it.each(["paid", "members", "password"] as const)(
+      "wpis za bramką %s: lista tak, zaproszenie nie",
+      (mode) => {
+        h.clubsEnabled = true;
+        mount(protectedArticle(mode));
+        expect(prop("PostClubDiscussionSlot").canStart).toBe(false);
+      },
+    );
+
+    it("wpis na hasło po odblokowaniu nadal bez zaproszenia", () => {
+      h.clubsEnabled = true;
+      h.password.body = {
+        content_pl: "<p>Odblokowane hasłem</p>",
+        content_en: null,
+        builder_data: null,
+        blocks_data: null,
+      };
+      mount(protectedArticle("password"));
+      expect(screen.getByTestId("content").textContent).toBe("Odblokowane hasłem");
+      expect(prop("PostClubDiscussionSlot").canStart).toBe(false);
+    });
+
+    it("odblokowany wpis płatny zaprasza jak publiczny", () => {
+      h.clubsEnabled = true;
+      h.unlocked = {
+        content_pl: "<p>Treść dla uprawnionych</p>",
+        content_en: null,
+        builder_data: null,
+        blocks_data: null,
+      };
+      mount(protectedArticle("paid"));
+      expect(prop("PostClubDiscussionSlot").canStart).toBe(true);
+    });
+
+    it("strona, która nie jest wpisem, nigdy nie dostaje bloku", () => {
+      h.clubsEnabled = true;
+      mount(page());
+      expect(screen.queryByTestId("PostClubDiscussionSlot")).toBeNull();
+    });
+  });
 
   // Odsłuch (karta mobilna + `listen` sidebaru, czyli TTS i wgrana narracja)
   // nie może ani wydać treści zza bramki, ani wisieć jako zepsuty przycisk:
