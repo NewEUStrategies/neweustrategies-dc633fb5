@@ -2,7 +2,15 @@
 // infinite upward pagination with scroll anchoring, delivery/read receipts,
 // disappearing-messages notice, scroll-to-bottom pill and the animated typing
 // indicator. Pure presentation: data arrives via props.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Timer } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,14 +18,19 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { wallpaperClass, type ChatWallpaperId } from "@/lib/chat/themes";
 import { crossesDay, dayLabel, sameGroup, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, PeerProfile, ReactionRow } from "@/lib/chat/types";
+import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
 import { MessageBubble } from "./MessageBubble";
+import { MessageTouchActions, type TouchActionsMode } from "./MessageTouchActions";
 
 // Stable empty-array identity so memoized bubbles without reactions never
 // see a "new" prop on unrelated updates.
 const NO_REACTIONS: ReactionRow[] = [];
 const NO_STARS: ReadonlySet<string> = new Set<string>();
+
+// Stuknięcie w kontrolkę wewnątrz dymka (link, zdjęcie, głosówka) należy do niej.
+const OWN_TAP = "a,button,audio,video,input,textarea,[role=button],[role=toolbar]";
 
 export interface MessageListProps {
   lang: ChatLang;
@@ -267,6 +280,76 @@ export function MessageList(props: MessageListProps) {
     !!peerLastReadAt &&
     new Date(peerLastReadAt).getTime() >= new Date(lastMine.created_at).getTime();
 
+  // Dotyk: rząd działań pod jednym dymkiem naraz. Stan żyje tutaj, a stuknięcia
+  // zbiera jeden handler na kontenerze, więc otwarcie nie renderuje dymków.
+  const [touchActions, setTouchActions] = useState<{ id: string; mode: TouchActionsMode } | null>(
+    null,
+  );
+  const touchRowRef = useRef<HTMLDivElement | null>(null);
+  const touchRowOpen = touchActions !== null;
+
+  const closeTouchActions = useCallback(() => {
+    const row = touchRowRef.current;
+    // Fokus z chowanego rzędu wraca na przełącznik; inaczej czytnik ekranu
+    // zaczyna od góry strony.
+    if (row?.contains(document.activeElement)) {
+      scrollRef.current
+        ?.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(row.id)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    setTouchActions(null);
+  }, []);
+  const toggleTouchActions = useCallback(
+    (id: string) => setTouchActions((open) => (open?.id === id ? null : { id, mode: "actions" })),
+    [],
+  );
+  const requestReactions = useCallback(
+    (message: ChatMessage) => setTouchActions({ id: message.id, mode: "react" }),
+    [],
+  );
+
+  const handleTap = (event: MouseEvent<HTMLDivElement>) => {
+    if (!isCoarsePointer()) return;
+    const { target } = event;
+    // Kliknięcia z portali (podgląd zdjęcia, menu) bąbelkują przez drzewo Reacta.
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+    if (target.closest(OWN_TAP)) return;
+    if (window.getSelection()?.isCollapsed === false) return;
+    const row = target.closest("[data-chat-bubble]")?.closest<HTMLElement>("[data-message-id]");
+    if (row?.dataset.messageId) toggleTouchActions(row.dataset.messageId);
+    else setTouchActions(null);
+  };
+
+  useEffect(() => {
+    if (touchActions && !byId.has(touchActions.id)) setTouchActions(null);
+  }, [touchActions, byId]);
+
+  // Pole wpisywania leży poza listą. Fokus w nim kończy wybór działania;
+  // `pointerdown` na zewnątrz nie nadaje się do tego, bo zwinięcie rzędu
+  // przesunęłoby listę przed kliknięciem i trafiło w inny dymek.
+  useEffect(() => {
+    if (!touchRowOpen) return;
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches("[data-chat-composer-input]")) {
+        setTouchActions(null);
+      }
+    };
+    document.addEventListener("focusin", onFocusIn);
+    return () => document.removeEventListener("focusin", onFocusIn);
+  }, [touchRowOpen]);
+
+  // Rząd pod ostatnim widocznym dymkiem wychodziłby poza kadr. Przewijamy tylko
+  // kontener (jak w `jumpToMessage`), a pin do dołu na chwilę odpuszcza, żeby
+  // stuknięty dymek został pod palcem.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const row = touchRowRef.current;
+    if (!touchActions || !el || !row) return;
+    smoothUntilRef.current = Math.max(smoothUntilRef.current, Date.now() + 120);
+    const hidden = row.getBoundingClientRect().bottom + 8 - el.getBoundingClientRect().bottom;
+    if (hidden > 0) el.scrollTop += hidden;
+  }, [touchActions]);
+
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
 
   const handleScroll = () => {
@@ -392,10 +475,12 @@ export function MessageList(props: MessageListProps) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
+          onClick={handleTap}
           className={cn(
             "h-full flex-1 overflow-y-auto overscroll-contain px-3 py-2",
             wallpaperClass(wallpaper),
           )}
+          style={{ WebkitTapHighlightColor: "transparent" }}
           role="log"
           aria-live="polite"
           aria-label={t("chat.messages")}
@@ -445,6 +530,12 @@ export function MessageList(props: MessageListProps) {
                 // their own prefers-reduced-motion kill switch).
                 const isFresh = seenIdsRef.current !== null && !seenIdsRef.current.has(message.id);
                 const inboundGroupRow = isGroup && !mine;
+                const rowReactions = reactions.get(message.id) ?? NO_REACTIONS;
+                const editable = canEdit(message);
+                const starred = starredIds.has(message.id);
+                const actionable = !message.deleted_at && !message.pending && !message.failed;
+                const touchMode = touchActions?.id === message.id ? touchActions.mode : null;
+                const touchRowId = `chat-actions-${message.id}`;
                 const bubble = (
                   <MessageBubble
                     message={message}
@@ -452,7 +543,7 @@ export function MessageList(props: MessageListProps) {
                     lang={lang}
                     groupStart={groupStart}
                     groupEnd={groupEnd}
-                    reactions={reactions.get(message.id) ?? NO_REACTIONS}
+                    reactions={rowReactions}
                     reactorProfiles={reactorProfiles}
                     myUserId={myUserId}
                     repliedMessage={replied}
@@ -465,10 +556,10 @@ export function MessageList(props: MessageListProps) {
                             : peerName
                         : undefined
                     }
-                    editable={canEdit(message)}
+                    editable={editable}
                     peerLastReadAt={peerLastReadAt}
                     peerLastDeliveredAt={peerLastDeliveredAt}
-                    starred={starredIds.has(message.id)}
+                    starred={starred}
                     onReact={onReact}
                     onReply={onReply}
                     onEdit={onEdit}
@@ -477,6 +568,7 @@ export function MessageList(props: MessageListProps) {
                     onRetryFailed={onRetryFailed}
                     onToggleStar={onToggleStar}
                     onForward={onForward}
+                    onRequestReactions={requestReactions}
                     onJumpToReply={jumpToMessage}
                   />
                 );
@@ -553,6 +645,44 @@ export function MessageList(props: MessageListProps) {
                     ) : (
                       bubble
                     )}
+                    {actionable && (
+                      // Klawiatura i czytnik ekranu na urządzeniu dotykowym:
+                      // jeden przełącznik zamiast bocznego rzędu przycisków.
+                      <div
+                        className={cn("relative hidden pointer-coarse:block", mine && "text-right")}
+                        aria-live="off"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleTouchActions(message.id)}
+                          aria-expanded={touchMode !== null}
+                          aria-controls={touchMode ? touchRowId : undefined}
+                          className="sr-only rounded-[6px] text-[11px] text-muted-foreground focus-visible:not-sr-only"
+                        >
+                          {t("chat.messageActions")}
+                        </button>
+                      </div>
+                    )}
+                    {actionable && touchMode && (
+                      <MessageTouchActions
+                        ref={touchRowRef}
+                        id={touchRowId}
+                        message={message}
+                        mine={mine}
+                        editable={editable}
+                        starred={starred}
+                        myReaction={rowReactions.find((r) => r.user_id === myUserId)?.emoji ?? null}
+                        mode={touchMode}
+                        onModeChange={(mode) => setTouchActions({ id: message.id, mode })}
+                        onClose={closeTouchActions}
+                        onReact={onReact}
+                        onReply={onReply}
+                        onEdit={onEdit}
+                        onDelete={onDelete}
+                        onToggleStar={onToggleStar}
+                        onForward={onForward}
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -586,6 +716,7 @@ export function MessageList(props: MessageListProps) {
             onClick={scrollToBottom}
             className={cn(
               "absolute bottom-3 right-3 z-[1] flex h-8 w-8 items-center justify-center rounded-full",
+              "pointer-coarse:min-h-11 pointer-coarse:min-w-11",
               "border border-border/60 bg-background/95 text-muted-foreground shadow-md backdrop-blur",
               "transition-colors hover:bg-muted hover:text-foreground",
               "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:duration-150",

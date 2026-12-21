@@ -685,6 +685,24 @@ describe("wysyłka w toku i nieudana", () => {
   });
 });
 
+describe("powierzchnia stuknięcia", () => {
+  it("znacznik `data-chat-bubble` nosi tylko dymek, na którym wolno działać", () => {
+    const view = renderBubble();
+    expect(screen.getByText(BODY).closest("[data-chat-bubble]")).not.toBeNull();
+    view.unmount();
+
+    for (const message of [
+      chatMessage({ body: BODY, pending: true }),
+      chatMessage({ body: BODY, failed: true }),
+      chatMessage({ body: BODY, deleted_at: isoOffset(1) }),
+    ]) {
+      const { container, unmount } = renderBubble({ mine: true, message });
+      expect(container.querySelector("[data-chat-bubble]")).toBeNull();
+      unmount();
+    }
+  });
+});
+
 describe("rząd akcji przy dymku", () => {
   it("odpowiedź woła handler z wiadomością", () => {
     const { props } = renderBubble();
@@ -843,6 +861,33 @@ describe("menu kontekstowe", () => {
     openContextMenu(screen.getByText(BODY));
     fireEvent.click(menuItem(t.react));
     expect(screen.getByRole("button", { name: "👍" })).toBeTruthy();
+  });
+
+  // Okienko reakcji kotwiczy się w bocznym rzędzie, a ten na dotyku jest ukryty.
+  it.each([
+    { pointer: "palcem", coarse: true },
+    { pointer: "myszą", coarse: false },
+  ])("„reaguj” wybrane $pointer trafia we właściwe miejsce", ({ coarse }) => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: coarse,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const onRequestReactions = vi.fn();
+    const { props } = renderBubble({ onRequestReactions });
+    openContextMenu(screen.getByText(BODY));
+    fireEvent.click(menuItem(t.react));
+    if (coarse) {
+      expect(onRequestReactions).toHaveBeenCalledWith(props.message);
+      expect(screen.queryByRole("button", { name: "👍" })).toBeNull();
+    } else {
+      expect(onRequestReactions).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "👍" })).toBeTruthy();
+    }
+    vi.unstubAllGlobals();
   });
 
   it("edycja i usuwanie pojawiają się w menu tylko wtedy, gdy wolno", () => {

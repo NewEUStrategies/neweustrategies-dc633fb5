@@ -160,7 +160,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
         <button
           type="button"
           onClick={onClose}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label={t("chat.mediaPanel.close")}
           title={t("chat.mediaPanel.close")}
         >

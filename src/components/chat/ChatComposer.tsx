@@ -366,7 +366,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <button
             type="button"
             onClick={onCancelEdit}
-            className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.cancelEdit")}
             title={t("chat.cancelEdit")}
           >
@@ -387,7 +387,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <button
             type="button"
             onClick={onClearReply}
-            className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.close")}
           >
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -432,7 +432,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <button
             type="button"
             onClick={clearStaged}
-            className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+            className="flex shrink-0 items-center justify-center rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.caption.remove")}
             title={t("chat.caption.remove")}
           >
@@ -528,7 +528,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <button
                     type="button"
                     className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      "flex h-8 w-8 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11",
                       emojiOpen && "bg-muted text-foreground",
                     )}
                     aria-label={t("chat.emoji")}
@@ -560,7 +560,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={!!uploading || !!staged}
-                  className="flex h-8 w-8 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                  className="flex h-8 w-8 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   aria-label={t("chat.attach")}
                   title={`${t("chat.attach")} (max ${formatBytes(30 * 1024 * 1024, lang)})`}
                 >
@@ -585,7 +585,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   type="button"
                   onClick={() => sendQuickEmoji()}
                   disabled={!!uploading}
-                  className="flex h-8 w-8 items-center justify-center rounded-[6px] text-base leading-none transition-colors hover:bg-muted disabled:opacity-40"
+                  className="flex h-8 w-8 items-center justify-center rounded-[6px] text-base leading-none transition-colors hover:bg-muted disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   aria-label={t("chat.quickEmojiSend", { emoji: quickEmoji })}
                   title={t("chat.quickEmojiSend", { emoji: quickEmoji })}
                 >
@@ -601,7 +601,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 type="button"
                 onClick={() => void recorder.start()}
                 disabled={!!uploading}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--chat-user-to)] transition-colors hover:bg-muted disabled:opacity-35"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--chat-user-to)] transition-colors hover:bg-muted disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label={t("chat.voice.record")}
                 title={t("chat.voice.record")}
               >
@@ -612,7 +612,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 type="button"
                 onClick={() => void submit()}
                 disabled={!text.trim() && !staged}
-                className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-35"
+                className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label={editing ? t("chat.saveEdit") : t("chat.send")}
                 title={editing ? t("chat.saveEdit") : t("chat.send")}
               >

@@ -27,10 +27,12 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { attachmentVariant } from "@/lib/chat/attachmentPresentation";
+import { copyMessage } from "@/lib/chat/copyMessage";
 import { QUICK_REACTIONS, isEmojiOnly } from "@/lib/chat/emojiQuick";
 import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
+import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
 import { ChatMessageText } from "./ChatMessageText";
@@ -69,6 +71,11 @@ export interface MessageBubbleProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  /**
+   * Dotyk: wybór reakcji otwiera rząd pod dymkiem (należy do listy), bo
+   * wyskakujące okno kotwiczy się w bocznym rzędzie, którego tam nie widać.
+   */
+  onRequestReactions?: (message: ChatMessage) => void;
   /** Scroll/jump to the quoted original message (if still in the loaded window). */
   onJumpToReply?: (messageId: string) => void;
 }
@@ -254,6 +261,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
     onRetryFailed,
     onToggleStar,
     onForward,
+    onRequestReactions,
     onJumpToReply,
   } = props;
   const { t } = useTranslation();
@@ -272,6 +280,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       className={cn(
         "flex items-center gap-0.5 self-center opacity-0 transition-opacity duration-150",
         "group-hover/msg:opacity-100 group-focus-within/msg:opacity-100",
+        // Na dotyku nie ma najechania: niewidoczny rząd zabierałby szerokość
+        // i przyjmował stuknięcia. Zastępuje go `MessageTouchActions`.
+        "pointer-coarse:hidden",
         reactOpen && "opacity-100",
       )}
     >
@@ -578,7 +589,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
         {!deleted && !message.pending && !message.failed ? (
           <ContextMenu>
             <ContextMenuTrigger asChild>
-              <div className={cn("max-w-full", mine ? "self-end" : "self-start")}>{content}</div>
+              <div data-chat-bubble className={cn("max-w-full", mine ? "self-end" : "self-start")}>
+                {content}
+              </div>
             </ContextMenuTrigger>
             <ContextMenuContent className={cn(mine ? "" : "")}>
               <ContextMenuItem onSelect={() => onReply(message)}>
@@ -587,8 +600,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               </ContextMenuItem>
               <ContextMenuItem
                 onSelect={() => {
-                  const text = message.body ?? "";
-                  if (text) void navigator.clipboard?.writeText(text);
+                  if (message.body) void copyMessage(message.body, t);
                 }}
                 disabled={!message.body}
               >
@@ -611,7 +623,13 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 </ContextMenuItem>
               )}
               <ContextMenuSeparator />
-              <ContextMenuItem onSelect={() => setReactOpen(true)} aria-label={t("chat.react")}>
+              <ContextMenuItem
+                onSelect={() => {
+                  if (onRequestReactions && isCoarsePointer()) onRequestReactions(message);
+                  else setReactOpen(true);
+                }}
+                aria-label={t("chat.react")}
+              >
                 <SmilePlus className="h-3.5 w-3.5" aria-hidden />
                 {t("chat.react")}
               </ContextMenuItem>
