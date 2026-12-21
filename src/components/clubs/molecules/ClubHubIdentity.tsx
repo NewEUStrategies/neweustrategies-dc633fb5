@@ -30,17 +30,10 @@ import { ClubCoverEditor } from "@/components/clubs/molecules/ClubCoverEditor";
 import { ClubCoverPositionEditor } from "@/components/clubs/molecules/ClubCoverPositionEditor";
 import { useClubTopics } from "@/lib/clubs/useClubTopics";
 import { clubCoverObjectPosition, normalizeClubCoverPositionY } from "@/lib/clubs/coverFrame";
+import { clubMonogram } from "@/lib/clubs/clubMonogram";
 import { clubKeys } from "@/lib/clubs/queryKeys";
 import type { ClubViewRow } from "@/lib/clubs/types";
 import { formatNumber, uiLang } from "@/lib/i18n/format";
-
-/** Monogram klubu - dwie litery nazwy. Stoi na okładce i bez niej. */
-function monogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0]?.[0] ?? "K";
-  const second = words[1]?.[0] ?? words[0]?.[1] ?? "";
-  return (first + second).toUpperCase();
-}
 
 export function ClubHubIdentity({
   club,
@@ -136,7 +129,7 @@ export function ClubHubIdentity({
           className="-mt-10 flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-border/60 bg-card text-2xl font-semibold text-primary shadow-sm sm:-mt-12 sm:h-24 sm:w-24 sm:text-3xl lg:h-28 lg:w-28 lg:text-4xl"
           aria-hidden="true"
         >
-          {monogram(name)}
+          {clubMonogram(name)}
           <Landmark className="h-4 w-4 text-primary/50 sm:h-5 sm:w-5" aria-hidden="true" />
         </div>
 
