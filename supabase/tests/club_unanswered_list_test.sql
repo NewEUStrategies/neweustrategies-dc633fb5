@@ -16,7 +16,8 @@
 --   5. ANONIMOWOŚĆ: wynik dla wierszy zamaskowanych NIE ZALEŻY od autora.
 --      Test podmienia autora na każdy rodzaj osoby (wołający, zablokowany, po
 --      odejściu, usunięte konto, nowa osoba, administrator, autor odpowiedzi)
---      i porównuje PEŁNY wynik trojga prowadzących bajt w bajt;
+--      i porównuje PEŁNY wynik trojga prowadzących bajt w bajt; osobno sprawdza
+--      skutek uboczny zapisu: autor dopisany do składu pierwszym wpisem;
 --   6. kolejność, oznaczenie nowej osoby, podpis, skrót treści i limit.
 --
 -- Wywołania idą rolą `authenticated` z tożsamością w `request.jwt.claims`.
@@ -24,7 +25,7 @@
 -- sekundy, ustawiając `created_at` wprost.
 -- ============================================================================
 BEGIN;
-SELECT plan(107);
+SELECT plan(112);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -37,23 +38,25 @@ VALUES ('cb000000-0000-0000-0000-0000000000a0', 'Club unanswered', 'club-unanswe
 -- 10 konto do usunięcia, 11 administrator najemcy B, 12 moderator po terminie
 -- roli, 13 zablokowany moderator, 14 moderator po odejściu, 15 nowa osoba bez
 -- nazwy, 16 członkostwo oczekujące, 17 redaktor (bez roli w klubie),
--- 18 nowy prowadzący, 19 nowy obserwator.
+-- 18 nowy prowadzący, 19 nowy obserwator, 20 drugi redaktor, 21 osoba przyjęta
+-- ze zgłoszenia, 22 konto bez profilu.
 CREATE FUNCTION pg_temp.uid(p_n integer) RETURNS uuid LANGUAGE sql AS $$
   SELECT ('cb000000-0000-0000-0000-0000000000' || lpad(p_n::text, 2, '0'))::uuid
 $$;
 INSERT INTO auth.users (id, email)
-SELECT pg_temp.uid(i), 'cu-' || i || '@test.local' FROM generate_series(1, 19) i;
+SELECT pg_temp.uid(i), 'cu-' || i || '@test.local' FROM generate_series(1, 22) i;
 INSERT INTO public.profiles (id, tenant_id, display_name, first_name, last_name, slug, avatar_url, hide_avatar, discoverable)
 SELECT pg_temp.uid(i),
        CASE WHEN i = 11 THEN 'cb000000-0000-0000-0000-0000000000b0' ELSE 'cb000000-0000-0000-0000-0000000000a0' END::uuid,
        CASE WHEN i IN (15, 19) THEN NULL ELSE 'CU ' || i END,
        CASE WHEN i = 19 THEN 'Olga' END, CASE WHEN i = 19 THEN 'Nowa' END,
        'cu-' || i, 'https://cdn.example/cu-' || i || '.png', i = 19, true
-  FROM generate_series(1, 19) i;
+  FROM generate_series(1, 22) i;
 INSERT INTO public.user_roles (user_id, role, tenant_id)
 VALUES (pg_temp.uid(1), 'admin', 'cb000000-0000-0000-0000-0000000000a0'),
        (pg_temp.uid(11), 'admin', 'cb000000-0000-0000-0000-0000000000b0'),
-       (pg_temp.uid(17), 'editor', 'cb000000-0000-0000-0000-0000000000a0');
+       (pg_temp.uid(17), 'editor', 'cb000000-0000-0000-0000-0000000000a0'),
+       (pg_temp.uid(20), 'editor', 'cb000000-0000-0000-0000-0000000000a0');
 
 CREATE FUNCTION pg_temp.act_as(p_n integer) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -446,6 +449,38 @@ SELECT public.admin_club_reply_create(pg_temp.id('mk.try-b'), 'W imieniu innej o
 SELECT is(pg_temp.has(1, 'mk', 'mk.try-a') || '/' || pg_temp.has(1, 'mk', 'mk.try-b'), 'false/false',
   'odpowiedź w imieniu osoby nie zdradza, czy to ona napisała wpis');
 
+-- Skutek uboczny zapisu: redaktor pisze bez członkostwa, a pierwszy wpis - także
+-- anonimowy - dopisuje go do składu z joined_at = chwila wpisu. Dwa takie same
+-- kluby, wątek anonimowy sprzed 30 dni napisał raz redaktor 17, raz 20, potem
+-- oboje podpisują po wpisie na ścianie. Lista ma być w obu klubach ta sama.
+SELECT pg_temp.club('ja', 'anonymous_allowed');
+SELECT pg_temp.club('jb', 'anonymous_allowed');
+SELECT pg_temp.thread('ja.anon', 'ja.g', 17, '30 days', '{"anon":true}');
+SELECT pg_temp.thread('jb.anon', 'jb.g', 20, '30 days', '{"anon":true}');
+UPDATE public.club_members m SET joined_at = t.created_at
+  FROM public.club_threads t
+ WHERE t.id IN (pg_temp.id('ja.anon'), pg_temp.id('jb.anon'))
+   AND m.club_id = t.club_id AND m.user_id = t.author_id;
+SELECT pg_temp.post(k || '.p17', k, NULL, 17, '2 days'), pg_temp.post(k || '.p20', k, NULL, 20, '1 day')
+  FROM unnest(ARRAY['ja', 'jb']) k;
+SELECT is(
+  (SELECT string_agg(i.k || ':' || (m.joined_at > now() - interval '30 days'), ' ' ORDER BY i.k, m.user_id)
+     FROM public.club_members m JOIN ids i ON i.id = m.club_id
+    WHERE i.k IN ('ja', 'jb') AND m.user_id IN (pg_temp.uid(17), pg_temp.uid(20))),
+  'ja:false ja:true jb:true jb:false', 'kontrola: data dołączenia redaktora to chwila jego pierwszego wpisu');
+CREATE FUNCTION pg_temp.signed_rows(p_club text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.act_as(3);
+  RETURN (SELECT string_agg(l.author_name || ':' || l.is_newcomer, ' ' ORDER BY l.ord)
+            FROM public.club_unanswered_list(pg_temp.id(p_club), 20) WITH ORDINALITY
+                 AS l(item_type, item_id, thread_slug, title, excerpt, g_pl, g_en, is_masked, author_name,
+                      author_avatar, is_newcomer, created_at, total_count, ord));
+END $$;
+SELECT is(pg_temp.signed_rows('ja'), pg_temp.signed_rows('jb'),
+  'wiersze podpisane nie zdradzają, kto napisał wątek anonimowy, którym dołączył do klubu');
+SELECT is(pg_temp.signed_rows('ja'), 'CU 17:false CU 20:false',
+  'redaktor dopisany do składu własnym wpisem nie jest nową osobą');
+
 -- Usunięcie konta, blokada w klubie i blokada prywatna: podpisany wpis znika
 -- albo zostaje według reguł, zamaskowany zostaje zawsze.
 SELECT pg_temp.club('rm', 'anonymous_allowed');
@@ -487,21 +522,33 @@ SELECT pg_temp.thread('ord.new-lead', 'ord.g', 18, '3 days');
 SELECT pg_temp.thread('ord.new-expired', 'ord.g', 12, '9 hours');
 SELECT pg_temp.thread('ord.behalf', 'ord.g', 6, '4 days', '{"on_behalf_by":1}');
 SELECT pg_temp.thread('ord.pending', 'ord.g', 16, '5 days');
--- Administrator dołącza do klubu automatycznie, własnym wpisem.
+-- Administrator dodany do składu ręcznie, przed chwilą.
+SELECT pg_temp.act_as(1);
+SELECT public.admin_club_member_upsert(pg_temp.id('ord'), pg_temp.uid(1), 'member', 'active', NULL);
 SELECT pg_temp.post('ord.admin', 'ord', NULL, 1, '6 days');
 SELECT ok(
-  (SELECT m.joined_at > now() - interval '1 day' FROM public.club_members m
+  (SELECT m.joined_at > now() - interval '1 day' AND m.invite_source = 'direct' FROM public.club_members m
     WHERE m.club_id = pg_temp.id('ord') AND m.user_id = pg_temp.uid(1)),
-  'kontrola: administrator jest w klubie od przed chwilą');
+  'kontrola: administrator jest w klubie od przed chwilą, nie dzięki własnemu wpisowi');
+-- Przyjęcie zgłoszenia zapisuje to samo źródło 'auto', co dopisanie autora wpisu.
+INSERT INTO public.club_applications (id, tenant_id, user_id, specialization_slug, club_id, first_name, email)
+VALUES ('cb000000-0000-0000-0000-0000000000e1', 'cb000000-0000-0000-0000-0000000000a0', pg_temp.uid(21),
+        'energia', pg_temp.id('ord'), 'Kandydat', 'cu-21@test.local');
+SELECT public.admin_club_application_set_status('cb000000-0000-0000-0000-0000000000e1', 'accepted', NULL);
+SELECT pg_temp.post('ord.new-accepted', 'ord', NULL, 21, '8 hours');
+SELECT is(
+  (SELECT m.invite_source || ':' || m.status FROM public.club_members m
+    WHERE m.club_id = pg_temp.id('ord') AND m.user_id = pg_temp.uid(21)),
+  'auto:active', 'kontrola: przyjęte zgłoszenie ma źródło auto');
 SELECT is(pg_temp.seen_by(3, 'ord'),
-  'ord.new-post,ord.new,ord.new-observer,ord.new-noname,ord.new-expired,'
+  'ord.new-post,ord.new,ord.new-observer,ord.new-noname,ord.new-expired,ord.new-accepted,'
   || 'ord.old,ord.admin,ord.pending,ord.behalf,ord.new-lead',
   'najpierw nowe osoby, w obu częściach od najdłużej czekających');
 SELECT is(
   (SELECT string_agg(i.k, ',' ORDER BY i.k) FROM public.club_unanswered_list(pg_temp.id('ord'), 20) l
      JOIN ids i ON i.id = l.item_id WHERE l.is_newcomer),
-  'ord.new,ord.new-expired,ord.new-noname,ord.new-observer,ord.new-post',
-  'nowa osoba: nie prowadzący, nie administrator, nie treść w czyimś imieniu, nie członkostwo oczekujące');
+  'ord.new,ord.new-accepted,ord.new-expired,ord.new-noname,ord.new-observer,ord.new-post',
+  'nowa osoba: także przyjęta ze zgłoszenia; nie prowadzący, nie administrator, nie treść w czyimś imieniu, nie członkostwo oczekujące');
 SELECT is(
   (SELECT string_agg(i.k || ':' || COALESCE(l.author_name, '-') || ':' || COALESCE(l.author_avatar, '-'), ' ' ORDER BY i.k)
      FROM public.club_unanswered_list(pg_temp.id('ord'), 20) l JOIN ids i ON i.id = l.item_id
@@ -515,6 +562,18 @@ SELECT is(
     WHERE i.k IN ('ord.new', 'ord.new-post')),
   'thread:cu-ord-new:Wątek ord.new:Dział ord.g:Group ord.g post:-:-:-:-',
   'wątek niesie slug, tytuł i dział, wpis ściany klubu - nie');
+
+-- Konto bez wiersza profilu: NULL w nazwie znaczy wyłącznie "zamaskowany".
+SELECT pg_temp.club('np', 'anonymous_allowed');
+SELECT pg_temp.thread('np.signed', 'np.g', 22, '2 days');
+SELECT pg_temp.thread('np.anon', 'np.g', 22, '1 day', '{"anon":true}');
+DELETE FROM public.profiles WHERE id = pg_temp.uid(22);
+SELECT pg_temp.act_as(3);
+SELECT is(
+  (SELECT string_agg(i.k || ':' || l.is_masked || ':' || COALESCE(l.author_name, 'NULL'), ' ' ORDER BY i.k)
+     FROM public.club_unanswered_list(pg_temp.id('np'), 20) l JOIN ids i ON i.id = l.item_id),
+  'np.anon:true:NULL np.signed:false:User',
+  'podpisany autor bez profilu to User, a NULL zostaje wyłącznie przy wierszu zamaskowanym');
 
 SELECT pg_temp.club('lim', 'attributed');
 SELECT pg_temp.post('lim.' || lpad(i::text, 2, '0'), 'lim', NULL, 4, (i || ' days')::interval) FROM generate_series(1, 22) i;

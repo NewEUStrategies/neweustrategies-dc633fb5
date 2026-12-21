@@ -31,9 +31,13 @@
 -- anonimowa odpowiedz napisal autor watku.
 --
 -- NOWA OSOBA = aktywny czlonek od mniej niz 30 dni, bez roli prowadzacego i bez
--- uprawnien administratora (autor wpisu dolacza do klubu automatycznie, wiec data
--- dolaczenia sama nie wystarcza). Nie "pierwszy wpis": liczenie pierwszych wpisow
--- zdradzaloby istnienie wpisow anonimowych.
+-- uprawnien administratora. Nie "pierwszy wpis": liczenie pierwszych wpisow
+-- zdradzaloby istnienie wpisow anonimowych. Z tego samego powodu odpadaja osoby
+-- dopisane przez club_autojoin_author (invite_source 'auto' bez invited_by): ich
+-- joined_at to chwila PIERWSZEGO wpisu, takze anonimowego, wiec znacznik gaslby
+-- dokladnie wtedy, gdy watek anonimowy konczy 30 dni i schodzi z listy. Ta droga
+-- trafia do skladu tylko redakcja, bo czlonek musi byc w klubie, zanim napisze.
+-- Zgloszenie przyjete przez administratora tez ma 'auto', ale z invited_by.
 --
 -- OKNO 4 h - 30 dni: swiezy wpis dostaje czas na naturalna odpowiedz, a martwe
 -- pozycje nie blokuja listy ulozonej od najdluzej czekajacych.
@@ -147,6 +151,7 @@ AS $$
              i.own_voice
              AND m.status = 'active'
              AND m.joined_at > now() - interval '30 days'
+             AND NOT (m.invite_source = 'auto' AND m.invited_by IS NULL)
              AND public.club_effective_member_role(m.role, m.role_expires_at) IN ('member', 'observer')
              AND NOT public.is_club_admin(i.signed_by),
              false
@@ -173,9 +178,9 @@ AS $$
          k.g_pl,
          k.g_en,
          k.masked,
-         -- Bez profilu (wiersz zamaskowany) NULL; profil bez nazwy to 'User', tak
-         -- samo jak w club_threads_list i club_posts_list.
-         CASE WHEN p.id IS NULL THEN NULL
+         -- NULL wylacznie w wierszu zamaskowanym. Podpisany bez nazwy albo bez
+         -- profilu to 'User', tak samo jak w club_threads_list i club_posts_list.
+         CASE WHEN k.masked THEN NULL
               ELSE COALESCE(NULLIF(btrim(p.display_name), ''),
                             NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), 'User')
          END,
