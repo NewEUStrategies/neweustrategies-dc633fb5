@@ -235,6 +235,19 @@ describe("potwierdzenia odbioru", () => {
     expect(distinct.size).toBe(3);
   });
 
+  it("godzina i „przekazano” na dymku biorą kolor tekstu dymka, nie szarość strony", () => {
+    // Motyw witryny koloruje `p` wprost: bez własnego koloru godzina w ciemnym
+    // motywie była jasnoszara na pomarańczowym tle.
+    renderBubble({ mine: true, message: chatMessage({ body: BODY, forwarded: true }) });
+    const time = screen.getByText(clockTime(BASE_ISO, "pl")).closest("p");
+    const forwarded = screen.getByText(t.forward.tag);
+    for (const line of [time, forwarded]) {
+      expect(line?.getAttribute("style")).toContain("--chat-user-foreground");
+      expect(line?.className).not.toContain("text-muted-foreground");
+      expect(line?.className).not.toContain("opacity-90");
+    }
+  });
+
   it("poza pomarańczowym dymkiem fajka bierze kolor dla neutralnej powierzchni", () => {
     // Stopka zdjęcia bez podpisu i samych emoji leży wprost na tle rozmowy.
     for (const message of [

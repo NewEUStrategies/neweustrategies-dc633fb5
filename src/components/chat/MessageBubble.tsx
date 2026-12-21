@@ -80,6 +80,10 @@ export interface MessageBubbleProps {
   onJumpToReply?: (messageId: string) => void;
 }
 
+// Kolor tekstu na gradiencie. Musi stać na każdym akapicie dymka z osobna:
+// motyw witryny koloruje `p` wprost, więc kolor z kontenera do nich nie dociera.
+const BUBBLE_INK = { color: "var(--chat-user-foreground)" };
+
 // Design standard: every label/image/box in chat uses a 6px corner radius
 // (matching the 6px avatars); grouped bubbles tighten the shared edge to 3px.
 function bubbleRadius(mine: boolean, groupStart: boolean, groupEnd: boolean): string {
@@ -396,8 +400,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       className={cn(
         "mt-0.5 flex items-center gap-1 text-[10px] font-normal leading-snug tabular-nums",
         mine ? "justify-end" : "",
-        onGradient ? "opacity-90" : "text-muted-foreground/70",
+        !onGradient && "text-muted-foreground/70",
       )}
+      style={onGradient ? BUBBLE_INK : undefined}
+      data-icon-inherit
     >
       <span>{timeTitle}</span>
       {message.edited_at && <span aria-hidden>·</span>}
@@ -433,17 +439,21 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   );
 
   // "Forwarded" marker (WhatsApp shows it above the content, italic + arrow).
-  const forwardedTag = message.forwarded ? (
-    <p
-      className={cn(
-        "mb-0.5 flex items-center gap-1 text-[10px] italic",
-        mine ? "justify-end text-muted-foreground/70" : "text-muted-foreground/70",
-      )}
-    >
-      <Forward className="h-3 w-3" aria-hidden />
-      {t("chat.forward.tag")}
-    </p>
-  ) : null;
+  const forwardedTag = (onGradient: boolean) =>
+    message.forwarded ? (
+      <p
+        className={cn(
+          "mb-0.5 flex items-center gap-1 text-[10px] italic",
+          mine && "justify-end",
+          !onGradient && "text-muted-foreground/70",
+        )}
+        style={onGradient ? BUBBLE_INK : undefined}
+        data-icon-inherit
+      >
+        <Forward className="h-3 w-3" aria-hidden />
+        {t("chat.forward.tag")}
+      </p>
+    ) : null;
 
   const caption = message.body?.trim() ? message.body : null;
 
@@ -489,7 +499,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       ) : null;
     content = (
       <div className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-        {forwardedTag}
+        {forwardedTag(false)}
         {media}
         {caption ? (
           <div
@@ -509,7 +519,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 : undefined
             }
           >
-            <p style={mine ? { color: "var(--chat-user-foreground)" } : undefined}>
+            <p style={mine ? BUBBLE_INK : undefined}>
               <ChatMessageText text={caption} />
             </p>
             {metaLine(mine)}
@@ -522,7 +532,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   } else if (emojiOnly) {
     content = (
       <div className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-        {forwardedTag}
+        {forwardedTag(false)}
         <div className="px-1 py-0.5 text-[2rem] leading-tight" title={timeTitle}>
           {message.body}
         </div>
@@ -546,10 +556,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
         )}
         style={bubbleStyle}
       >
-        {forwardedTag}
+        {forwardedTag(mine)}
         <p
           className="whitespace-pre-wrap break-words text-[13px] font-normal leading-snug tracking-normal"
-          style={mine ? { color: "var(--chat-user-foreground)" } : undefined}
+          style={mine ? BUBBLE_INK : undefined}
         >
           <ChatMessageText text={message.body ?? ""} />
         </p>

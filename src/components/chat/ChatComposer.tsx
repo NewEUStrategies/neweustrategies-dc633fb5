@@ -612,14 +612,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 type="button"
                 onClick={() => void submit()}
                 disabled={!text.trim() && !staged}
-                className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                style={{ color: "var(--chat-user-foreground)" }}
+                data-icon-inherit
                 aria-label={editing ? t("chat.saveEdit") : t("chat.send")}
                 title={editing ? t("chat.saveEdit") : t("chat.send")}
               >
                 {editing ? (
                   <Check className="h-4 w-4" aria-hidden />
                 ) : (
-                  <Send className="h-4 w-4 text-white" aria-hidden />
+                  <Send className="h-4 w-4" aria-hidden />
                 )}
                 <span className="hidden sm:inline">
                   {editing ? t("chat.saveEdit") : t("chat.send")}
