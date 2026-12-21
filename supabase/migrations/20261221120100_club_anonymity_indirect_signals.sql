@@ -5,6 +5,8 @@
 -- okrezne: znacznik "juz tu jest", dorobek i data ostatniego wpisu eksperta,
 -- kropka obecnosci oraz ranking autorow liczyly takze wpisy z aliasem, a
 -- przekroj klubu oddawal nazwe i ruch dzialu, ktorego czytelnik nie widzi.
+-- Dalej: liczniki osob (sekcja 3), zgloszenie wpisu (4), automatyczne
+-- dolaczenie autora (5) i poluzowanie trybu juz napisanych watkow (6).
 -- Osobny plik, bo lustro drizzle ma limit 46080 B na migracje.
 --
 -- Bez zmian schematu tabel i sygnatur. Idempotentna.
@@ -83,7 +85,12 @@ AS $$
     (SELECT count(*)::int FROM th, win WHERE th.created_at >= win.since),
     (SELECT count(*)::int FROM rp),
     (SELECT count(*)::int FROM rp, win WHERE rp.created_at >= win.since),
-    (SELECT count(DISTINCT author_id)::int FROM rp, win WHERE rp.created_at >= win.since),
+    -- Tyle osob, ile czytelnik widzi PODPISOW: nazwiska oraz aliasy per watek.
+    -- Liczba kont zdradzala, ze alias i nazwisko to jedna osoba (sekcja 3).
+    (SELECT count(DISTINCT CASE WHEN rp.is_anonymous OR rp.attribution = 'chatham'
+                                THEN rp.thread_id::text || rp.author_id::text
+                                ELSE rp.author_id::text END)::int
+       FROM rp, win WHERE rp.created_at >= win.since),
     (SELECT count(*)::int FROM th WHERE th.reply_count = 0),
     (SELECT round(
               percentile_cont(0.5) WITHIN GROUP (
@@ -474,3 +481,438 @@ $$;
 
 REVOKE ALL ON FUNCTION public.club_roster_signal(uuid, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.club_roster_signal(uuid, integer) TO authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 3. Liczniki osob: nazwiska i aliasy, nie konta
+-- ----------------------------------------------------------------------------
+-- Dwa wpisy w watku - jeden pod nazwiskiem, jeden z aliasem - i licznik
+-- "1 uczestnik" mowily gosciowi wprost, czyj jest alias. Licznik podaje teraz
+-- tyle osob, ile widac podpisow, wiec nie mowi nic ponad to, co juz widac. Alias
+-- jest inny w kazdym watku, dlatego liczymy go per watek: inaczej suma
+-- zdradzalaby, ze dwa aliasy z dwoch watkow to jedna osoba.
+CREATE OR REPLACE FUNCTION public.club_replies_sync_thread()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_thread  uuid := COALESCE(NEW.thread_id, OLD.thread_id);
+  v_chatham boolean;
+BEGIN
+  SELECT COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
+    INTO v_chatham
+    FROM public.club_threads t
+    JOIN public.club_groups g ON g.id = t.group_id
+    JOIN public.clubs c ON c.id = t.club_id
+   WHERE t.id = v_thread;
+  v_chatham := COALESCE(v_chatham, false);
+
+  UPDATE public.club_threads t
+     SET reply_count = sub.cnt,
+         participant_count = sub.participants,
+         last_reply_at = sub.last_at,
+         hotness = public.club_thread_hotness(
+           public.club_thread_quality_score(v_thread),
+           sub.cnt::int, sub.participants::int,
+           (SELECT count(*)::int FROM public.club_stances s WHERE s.thread_id = v_thread),
+           t.created_at)
+    FROM (
+      SELECT count(*)::int AS cnt,
+             -- Nazwiska + aliasy widoczne w tym watku, nie konta.
+             (count(DISTINCT r.author_id) FILTER (WHERE NOT (r.is_anonymous OR v_chatham))
+              + count(DISTINCT r.author_id) FILTER (WHERE r.is_anonymous OR v_chatham)
+             )::int AS participants,
+             max(r.created_at) AS last_at
+        FROM public.club_replies r
+       WHERE r.thread_id = v_thread AND r.status = 'visible'
+    ) sub
+   WHERE t.id = v_thread;
+
+  UPDATE public.clubs c SET last_activity_at = now()
+   WHERE c.id = (SELECT club_id FROM public.club_threads WHERE id = v_thread);
+  UPDATE public.club_groups g SET last_activity_at = now()
+   WHERE g.id = (SELECT group_id FROM public.club_threads WHERE id = v_thread);
+
+  RETURN NULL;
+END; $$;
+
+-- Przeliczenie zapisanych licznikow: wylacznie watki, w ktorych ktos pisal
+-- i pod nazwiskiem, i z aliasem - tylko tam stary licznik byl inny.
+UPDATE public.club_threads t
+   SET participant_count = f.faces
+  FROM (
+    SELECT r.thread_id, count(DISTINCT (r.author_id, r.is_anonymous))::int AS faces,
+           count(DISTINCT r.author_id)::int AS people
+      FROM public.club_replies r
+      JOIN public.club_threads tt ON tt.id = r.thread_id
+      JOIN public.club_groups g ON g.id = tt.group_id
+      JOIN public.clubs c ON c.id = tt.club_id
+     WHERE r.status = 'visible' AND r.author_id IS NOT NULL
+       AND COALESCE(tt.attribution_mode, g.attribution_mode, c.attribution_mode) <> 'chatham'
+     GROUP BY r.thread_id
+  ) f
+ WHERE f.thread_id = t.id AND f.faces <> f.people
+   AND t.participant_count IS DISTINCT FROM f.faces;
+
+CREATE OR REPLACE FUNCTION public.club_activity_series(p_club_id uuid, p_days integer DEFAULT 90)
+RETURNS TABLE(day date, threads integer, replies integer, participants integer)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  WITH caps AS (
+    SELECT * FROM public.club_capabilities(p_club_id, NULL, auth.uid())
+  ),
+  -- Dzial z wlasna widocznoscia liczy sie wylacznie temu, kto go czyta - tak
+  -- samo jak w `club_workspace_stats`, ktory stoi obok na tym samym ekranie.
+  gcap AS MATERIALIZED (
+    SELECT g.id AS gid, g.attribution_mode, cc.can_read
+      FROM public.club_groups g
+      CROSS JOIN LATERAL public.club_capabilities(p_club_id, g.id, auth.uid()) cc
+     WHERE g.club_id = p_club_id
+  ),
+  span AS (
+    SELECT generate_series(
+      (current_date - (GREATEST(1, LEAST(COALESCE(p_days, 90), 365)) - 1) * interval '1 day')::date,
+      current_date,
+      interval '1 day'
+    )::date AS day
+  ),
+  th AS (
+    SELECT t.created_at::date AS day, count(*)::int AS n
+      FROM public.club_threads t
+      JOIN gcap gc ON gc.gid = t.group_id AND gc.can_read
+      CROSS JOIN caps
+     WHERE t.club_id = p_club_id AND caps.can_read
+       AND t.status IN ('open', 'resolved', 'dormant', 'locked')
+       AND t.created_at >= current_date - (GREATEST(1, LEAST(COALESCE(p_days, 90), 365)) - 1) * interval '1 day'
+     GROUP BY 1
+  ),
+  rp AS (
+    SELECT r.created_at::date AS day,
+           count(*)::int AS n,
+           count(DISTINCT CASE
+             WHEN r.is_anonymous
+                  OR COALESCE(t.attribution_mode, gc.attribution_mode, c.attribution_mode) = 'chatham'
+             THEN r.thread_id::text || r.author_id::text
+             ELSE r.author_id::text END)::int AS people
+      FROM public.club_replies r
+      JOIN public.club_threads t ON t.id = r.thread_id
+      JOIN gcap gc ON gc.gid = t.group_id AND gc.can_read
+      JOIN public.clubs c ON c.id = r.club_id
+      CROSS JOIN caps
+     WHERE r.club_id = p_club_id AND caps.can_read
+       AND r.status = 'visible'
+       AND r.created_at >= current_date - (GREATEST(1, LEAST(COALESCE(p_days, 90), 365)) - 1) * interval '1 day'
+     GROUP BY 1
+  )
+  SELECT s.day,
+         COALESCE(th.n, 0),
+         COALESCE(rp.n, 0),
+         COALESCE(rp.people, 0)
+    FROM span s
+    LEFT JOIN th ON th.day = s.day
+    LEFT JOIN rp ON rp.day = s.day
+   WHERE EXISTS (SELECT 1 FROM caps WHERE caps.can_read)
+   ORDER BY s.day ASC
+$$;
+
+REVOKE ALL ON FUNCTION public.club_activity_series(uuid, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.club_activity_series(uuid, integer) TO anon, authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 4. Zgloszenie wpisu nie jest wyrocznia autora
+-- ----------------------------------------------------------------------------
+-- Kazdy czytajacy mogl zglosic wpis z aliasem, a potem odczytac jego autora
+-- z eksportu wlasnych danych. Sam zwrocony identyfikator tez zdradzal: dwa
+-- zgloszenia tej samej osoby oddawaly TO SAMO id, wiec wystarczylo porownac
+-- alias z dowolnym podpisanym wpisem.
+--
+-- Zgloszenia zapisane przed ta migracja niosa autora takze dla wpisow z aliasem.
+-- Danych nie ruszamy (kolejka staffu je zna), ale zglaszajacy juz go nie odczyta.
+-- Slad w dzienniku klubu powstal w tej samej transakcji, wiec ma ten sam
+-- `created_at`. Gdy celu juz nie ma, przyjmujemy, ze byl chroniony.
+CREATE OR REPLACE FUNCTION public.club_report_hides_author(p_reporter_id uuid, p_created_at timestamptz)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+      FROM public.club_moderation_log l
+      LEFT JOIN public.club_replies r ON l.target_type = 'reply' AND r.id = l.target_id
+      LEFT JOIN public.club_threads t
+             ON t.id = CASE WHEN l.target_type = 'thread' THEN l.target_id ELSE r.thread_id END
+      LEFT JOIN public.club_groups g ON g.id = t.group_id
+      LEFT JOIN public.clubs c ON c.id = t.club_id
+     WHERE l.action = 'report'
+       AND l.moderator_id = p_reporter_id
+       AND l.created_at = p_created_at
+       AND COALESCE(
+             COALESCE(r.is_anonymous, t.is_anonymous)
+             OR COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham',
+             true)
+  )
+$$;
+
+REVOKE ALL ON FUNCTION public.club_report_hides_author(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.club_report_hides_author(uuid, timestamptz) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.club_report_content(p_target_type text, p_target_id uuid, p_reason text, p_details text DEFAULT NULL::text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid      uuid := auth.uid();
+  v_tenant   uuid;
+  v_club     uuid;
+  v_group    uuid;
+  v_author   uuid;
+  v_caps     record;
+  v_report   uuid;
+  v_hidden   boolean;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'clubs: authentication required' USING ERRCODE = '42501';
+  END IF;
+  IF p_target_type NOT IN ('thread', 'reply') THEN
+    RAISE EXCEPTION 'clubs: invalid target' USING ERRCODE = '22023';
+  END IF;
+  IF p_reason IS NULL OR p_reason NOT IN
+     ('spam', 'harassment', 'impersonation', 'inappropriate', 'other') THEN
+    RAISE EXCEPTION 'clubs: invalid reason' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_target_type = 'thread' THEN
+    SELECT t.tenant_id, t.club_id, t.group_id, t.author_id,
+           t.is_anonymous
+           OR COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
+      INTO v_tenant, v_club, v_group, v_author, v_hidden
+      FROM public.club_threads t
+      JOIN public.club_groups g ON g.id = t.group_id
+      JOIN public.clubs c ON c.id = t.club_id
+     WHERE t.id = p_target_id;
+  ELSE
+    SELECT r.tenant_id, r.club_id, t.group_id, r.author_id,
+           r.is_anonymous
+           OR COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
+      INTO v_tenant, v_club, v_group, v_author, v_hidden
+      FROM public.club_replies r
+      JOIN public.club_threads t ON t.id = r.thread_id
+      JOIN public.club_groups g ON g.id = t.group_id
+      JOIN public.clubs c ON c.id = t.club_id
+     WHERE r.id = p_target_id;
+  END IF;
+
+  IF v_club IS NULL THEN
+    RAISE EXCEPTION 'clubs: forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  -- Zglaszac moze wylacznie ktos, kto ma prawo TO PRZECZYTAC. Bez tego
+  -- zgloszenie bylo by wyrocznia istnienia tresci w klubie zamknietym.
+  SELECT * INTO v_caps FROM public.club_capabilities(v_club, v_group, v_uid);
+  IF NOT COALESCE(v_caps.can_read, false) THEN
+    RAISE EXCEPTION 'clubs: forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  -- Zgloszenie wlasnego wpisu nie jest zgloszeniem.
+  IF v_author IS NOT NULL AND v_author = v_uid THEN
+    RAISE EXCEPTION 'clubs: invalid target' USING ERRCODE = '22023';
+  END IF;
+
+  -- Kolejka staffu. Wpis osierocony (autor usunal konto) nie ma kogo zglosic,
+  -- ale nadal ma byc widoczny dla prowadzacych - dlatego dziennik nizej jest
+  -- bezwarunkowy, a ten INSERT nie.
+  -- Tak samo wpis z CHRONIONYM autorem: `user_reports` wiaze zgloszenie z osoba
+  -- (`reported_id`), a zglaszajacy czyta swoje zgloszenia w eksporcie danych.
+  -- Prowadzacy maja wpis w dzienniku klubu, a nazwisko - jak zawsze - wylacznie
+  -- przez `club_moderator_reveal_author`, ktore zostawia slad.
+  IF v_author IS NOT NULL AND NOT v_hidden THEN
+    SELECT ur.id INTO v_report FROM public.user_reports ur
+     WHERE ur.reporter_id = v_uid AND ur.reported_id = v_author AND ur.status = 'open'
+       AND NOT public.club_report_hides_author(ur.reporter_id, ur.created_at)
+     LIMIT 1;
+    IF v_report IS NULL THEN
+      INSERT INTO public.user_reports (tenant_id, reporter_id, reported_id, reason, details)
+      VALUES (v_tenant, v_uid, v_author, p_reason,
+              NULLIF(btrim(COALESCE(p_details, '')), ''))
+      RETURNING id INTO v_report;
+    END IF;
+  END IF;
+
+  INSERT INTO public.club_moderation_log (
+    tenant_id, club_id, moderator_id, action, target_type, target_id, reason
+  ) VALUES (
+    v_tenant, v_club, v_uid, 'report', p_target_type, p_target_id,
+    p_reason || COALESCE(': ' || NULLIF(btrim(COALESCE(p_details, '')), ''), '')
+  );
+
+  RETURN v_report;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.club_report_content(text, uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.club_report_content(text, uuid, text, text) TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.user_reports_export_my_data(p_limit integer DEFAULT 2000)
+RETURNS TABLE(id uuid, reported_id uuid, reason text, details text, status text, created_at timestamp with time zone, resolved_at timestamp with time zone)
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_tenant uuid;
+  v_limit integer := greatest(1, least(COALESCE(p_limit, 2000), 5000));
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'auth_required: sign in to export your data';
+  END IF;
+  SELECT p.tenant_id INTO v_tenant FROM public.profiles p WHERE p.id = v_uid;
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'not_found: profile does not exist';
+  END IF;
+
+  RETURN QUERY
+    SELECT r.id,
+           CASE WHEN public.club_report_hides_author(r.reporter_id, r.created_at)
+                THEN NULL ELSE r.reported_id END,
+           r.reason, r.details, r.status, r.created_at, r.resolved_at
+      FROM public.user_reports r
+     WHERE r.reporter_id = v_uid
+       AND r.tenant_id = v_tenant
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT v_limit;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.user_reports_export_my_data(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.user_reports_export_my_data(integer) TO authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 5. Automatyczne dolaczenie autora: tylko od wpisu podpisanego
+-- ----------------------------------------------------------------------------
+-- Redakcja i administracja moga pisac bez czlonkostwa, a pierwszy wpis dopisywal
+-- je do skladu z `joined_at` rownym `created_at` wpisu co do mikrosekundy.
+-- Lista czlonkow obok wpisu z aliasem dawala wiec nazwisko. Dolaczenie nastapi
+-- przy pierwszym wpisie podpisanym. Wpis na scianie jest podpisany zawsze.
+CREATE OR REPLACE FUNCTION public.club_autojoin_author()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_hidden boolean := false;
+BEGIN
+  IF NEW.author_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  IF TG_TABLE_NAME = 'club_threads' THEN
+    SELECT x.hide_actor INTO v_hidden FROM public.club_thread_seam_context(NEW.id) x;
+  ELSIF TG_TABLE_NAME = 'club_replies' THEN
+    SELECT NEW.is_anonymous
+           OR COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
+      INTO v_hidden
+      FROM public.club_threads t
+      JOIN public.club_groups g ON g.id = t.group_id
+      JOIN public.clubs c ON c.id = t.club_id
+     WHERE t.id = NEW.thread_id;
+  ELSIF TG_TABLE_NAME = 'club_post_comments' THEN
+    SELECT x.hide_actor INTO v_hidden FROM public.club_post_seam_context(NEW.post_id) x;
+  END IF;
+  -- Brak kontekstu = nie wiemy, czy wpis jest chroniony, wiec nie dolaczamy.
+  IF v_hidden IS DISTINCT FROM false THEN
+    RETURN NULL;
+  END IF;
+
+  INSERT INTO public.club_members (club_id, user_id, tenant_id, role, status, invite_source)
+  SELECT NEW.club_id, NEW.author_id, c.tenant_id, 'member', 'active', 'auto'
+    FROM public.clubs c
+   WHERE c.id = NEW.club_id
+  ON CONFLICT (club_id, user_id) DO NOTHING;
+
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  -- Skladu nie ma prawa zabraknac tak, zeby wpis nie powstal.
+  RETURN NULL;
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 6. Obietnica dziala wstecz: watek napisany jako poufny zostaje poufny
+-- ----------------------------------------------------------------------------
+-- Watek zwykle DZIEDZICZY tryb. Przeniesienie do jawnego dzialu, usuniecie dzialu
+-- z przeniesieniem watkow albo poluzowanie trybu dzialu lub klubu podpisywalo
+-- nazwiskiem wszystkie wpisy zlozone wczesniej pod regula Chatham House.
+-- Teraz taki watek dostaje wlasny tryb 'chatham', a nowe watki biora juz tryb
+-- nowy. Wyzwalacze, a nie poprawka w trzech RPC: kazda nastepna droga zmiany
+-- dzialu lub trybu jest objeta od razu.
+CREATE OR REPLACE FUNCTION public.club_threads_keep_chatham()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_was  text;
+  v_will text;
+BEGIN
+  SELECT COALESCE(OLD.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_was
+    FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = OLD.group_id;
+  SELECT COALESCE(NEW.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_will
+    FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = NEW.group_id;
+  IF v_was = 'chatham' AND v_will IS DISTINCT FROM 'chatham' THEN
+    NEW.attribution_mode := 'chatham';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.club_mode_keep_chatham()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_club_mode text;
+BEGIN
+  IF TG_TABLE_NAME = 'clubs' THEN
+    IF OLD.attribution_mode = 'chatham' AND NEW.attribution_mode IS DISTINCT FROM 'chatham' THEN
+      UPDATE public.club_threads t SET attribution_mode = 'chatham'
+        FROM public.club_groups g
+       WHERE g.id = t.group_id AND t.club_id = NEW.id
+         AND t.attribution_mode IS NULL AND g.attribution_mode IS NULL;
+    END IF;
+  ELSE
+    SELECT c.attribution_mode INTO v_club_mode FROM public.clubs c WHERE c.id = NEW.club_id;
+    IF COALESCE(OLD.attribution_mode, v_club_mode) = 'chatham'
+       AND COALESCE(NEW.attribution_mode, v_club_mode) IS DISTINCT FROM 'chatham' THEN
+      UPDATE public.club_threads t SET attribution_mode = 'chatham'
+       WHERE t.group_id = NEW.id AND t.attribution_mode IS NULL;
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.club_threads_keep_chatham() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.club_mode_keep_chatham() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS club_threads_keep_chatham_tg ON public.club_threads;
+CREATE TRIGGER club_threads_keep_chatham_tg
+  BEFORE UPDATE OF group_id ON public.club_threads
+  FOR EACH ROW EXECUTE FUNCTION public.club_threads_keep_chatham();
+
+DROP TRIGGER IF EXISTS club_groups_keep_chatham_tg ON public.club_groups;
+CREATE TRIGGER club_groups_keep_chatham_tg
+  AFTER UPDATE OF attribution_mode ON public.club_groups
+  FOR EACH ROW EXECUTE FUNCTION public.club_mode_keep_chatham();
+
+DROP TRIGGER IF EXISTS clubs_keep_chatham_tg ON public.clubs;
+CREATE TRIGGER clubs_keep_chatham_tg
+  AFTER UPDATE OF attribution_mode ON public.clubs
+  FOR EACH ROW EXECUTE FUNCTION public.club_mode_keep_chatham();

@@ -17,11 +17,17 @@
 --  3. BRAMKA KLUBU ZAMIAST BRAMKI DZIALU. `club_reaction_actors`,
 --     `club_threads_list` bez wskazanego dzialu i (cz. 2)
 --     `club_workspace_stats` pytaly `club_capabilities(klub, NULL, ...)`.
+--  4. JEDEN WPIS, DWA PODPISY. W watku zalozonym pod aliasem lista odpowiedzi
+--     podpisuje jawna odpowiedz nazwiskiem, a `club_thread_search`
+--     i `club_thread_participants` dawaly tej samej odpowiedzi ALIAS autora.
+--     Zestawienie obu odpowiedzi (takze przez goscia) dawalo pare
+--     alias = nazwisko dla calego watku (sekcja 6).
 --
 -- ZASADA, ktorej pilnuje supabase/tests/club_anonymity_masking_test.sql:
 --   * tryb wpisu = COALESCE(watek, dzial, klub);
 --   * porownanie z ogladajacym wylacznie przez IS [NOT] DISTINCT FROM;
---   * prawo czytania liczone dla dzialu wpisu, nie dla samego klubu.
+--   * prawo czytania liczone dla dzialu wpisu, nie dla samego klubu;
+--   * jeden wpis ma w kazdym RPC ten sam podpis: nazwisko ALBO alias.
 --
 -- Bez zmian schematu tabel i sygnatur: klient dziala przed migracja i po niej.
 -- Idempotentna (CREATE OR REPLACE + pelne REVOKE/GRANT).
@@ -603,3 +609,191 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_club_moderation_queue(uuid, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_club_moderation_queue(uuid, integer, integer) TO authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 6. Przestrzen watku: ta sama odpowiedz ma wszedzie ten sam podpis
+-- ----------------------------------------------------------------------------
+-- Pytania i zrodla zostaja przy `hide_identity`: ich wlasne listy
+-- (`club_thread_questions_list`, `club_thread_documents_list`) tez jej uzywaja.
+CREATE OR REPLACE FUNCTION public.club_thread_search(p_thread_id uuid, p_query text, p_limit integer DEFAULT 30)
+RETURNS TABLE(section text, item_id uuid, title text, snippet text, occurred_at timestamp with time zone, author_label text, rank real)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  WITH acc AS (
+    SELECT * FROM public.club_thread_access(p_thread_id) WHERE can_read
+  ),
+  q AS (
+    SELECT websearch_to_tsquery('public.nes_polish', btrim(COALESCE(p_query, ''))) AS tsq
+  ),
+  hits AS (
+    SELECT
+      'reply'::text AS section, r.id AS item_id,
+      NULL::text AS title,
+      ts_headline('public.nes_polish', r.body, q.tsq,
+                  'MaxWords=28, MinWords=10, ShortWord=2, MaxFragments=1') AS snippet,
+      r.created_at AS occurred_at,
+      -- Tryb watku ORAZ flaga tej odpowiedzi, nie `hide_identity`: ta obejmuje
+      -- takze alias autora watku, a jawna odpowiedz stoi pod nazwiskiem.
+      CASE WHEN acc.attribution_mode = 'chatham' OR r.is_anonymous
+           THEN public.club_author_alias(acc.thread_id, r.author_id)
+           ELSE COALESCE(NULLIF(btrim(pr.display_name), ''), 'User') END AS author_label,
+      ts_rank(r.search_vector, q.tsq) AS rank
+    FROM acc CROSS JOIN q
+    JOIN public.club_replies r ON r.thread_id = acc.thread_id
+    LEFT JOIN public.profiles pr ON pr.id = r.author_id
+    WHERE r.status IN ('visible', 'pending') AND r.search_vector @@ q.tsq
+
+    UNION ALL
+
+    SELECT 'document', d.id, d.title,
+           ts_headline('public.nes_polish',
+                       COALESCE(d.description, d.source_label, d.title), q.tsq,
+                       'MaxWords=28, MinWords=10, ShortWord=2, MaxFragments=1'),
+           d.created_at,
+           CASE WHEN acc.hide_identity THEN NULL
+                ELSE COALESCE(NULLIF(btrim(pd.display_name), ''), 'User') END,
+           ts_rank(d.search_vector, q.tsq)
+    FROM acc CROSS JOIN q
+    JOIN public.club_thread_documents d ON d.thread_id = acc.thread_id
+    LEFT JOIN public.profiles pd ON pd.id = d.added_by
+    WHERE d.status = 'visible' AND d.search_vector @@ q.tsq
+
+    UNION ALL
+
+    SELECT 'milestone', m.id, m.title,
+           ts_headline('public.nes_polish', COALESCE(m.description, m.title), q.tsq,
+                       'MaxWords=28, MinWords=10, ShortWord=2, MaxFragments=1'),
+           m.starts_at, NULL,
+           ts_rank(m.search_vector, q.tsq)
+    FROM acc CROSS JOIN q
+    JOIN public.club_thread_milestones m ON m.thread_id = acc.thread_id
+    WHERE m.search_vector @@ q.tsq
+
+    UNION ALL
+
+    SELECT 'question', qq.id, NULL,
+           ts_headline('public.nes_polish', qq.body, q.tsq,
+                       'MaxWords=28, MinWords=10, ShortWord=2, MaxFragments=1'),
+           qq.created_at,
+           CASE WHEN acc.hide_identity OR qq.is_anonymous
+                THEN public.club_author_alias(acc.thread_id, qq.author_id)
+                ELSE COALESCE(NULLIF(btrim(pq.display_name), ''), 'User') END,
+           ts_rank(qq.search_vector, q.tsq)
+    FROM acc CROSS JOIN q
+    JOIN public.club_thread_questions qq ON qq.thread_id = acc.thread_id
+    LEFT JOIN public.profiles pq ON pq.id = qq.author_id
+    WHERE qq.status <> 'hidden' AND qq.search_vector @@ q.tsq
+  )
+  SELECT section, item_id, title, snippet, occurred_at, author_label, rank
+  FROM hits
+  -- Pusta fraza daje pusty tsquery, ktory nie dopasowuje niczego - zbior
+  -- wychodzi pusty bez zadnego warunku dodatkowego.
+  ORDER BY rank DESC, occurred_at DESC
+  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 30), 100))
+$$;
+
+REVOKE ALL ON FUNCTION public.club_thread_search(uuid, text, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.club_thread_search(uuid, text, integer) TO anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.club_thread_participants(p_thread_id uuid, p_limit integer DEFAULT 50)
+RETURNS TABLE(participant_key text, user_id uuid, display_name text, avatar_url text, profile_slug text, alias text, club_role text, is_thread_author boolean, reply_count integer, question_count integer, document_count integer, reactions_received integer, stance text, first_at timestamp with time zone, last_at timestamp with time zone)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  WITH acc AS (
+    SELECT * FROM public.club_thread_access(p_thread_id) WHERE can_read
+  ),
+  -- Wklad zbieramy z czterech zrodel, KAZDE ze swoja wlasna flaga anonimowosci.
+  -- Autor watku wchodzi z licznikiem wypowiedzi zero - inaczej osoba, ktora
+  -- otworzyla dyskusje i nie wrocila, znikalaby z listy uczestnikow wlasnej
+  -- dyskusji.
+  contributions AS (
+    SELECT
+      t.author_id AS uid,
+      (acc.hide_identity OR t.is_anonymous) AS anon,
+      true  AS author_post,
+      0 AS replies, 0 AS questions, 0 AS documents, 0 AS reactions,
+      t.created_at AS at
+      FROM acc JOIN public.club_threads t ON t.id = acc.thread_id
+     WHERE t.author_id IS NOT NULL
+    UNION ALL
+    -- Odpowiedz idzie za WLASNA flaga (i trybem chatham), tak jak podpisuje ja
+    -- `club_replies_list`. Z `hide_identity` jawna odpowiedz dokladala sie do
+    -- wiersza aliasu, a jej godzina i licznik wskazywaly nazwisko.
+    SELECT r.author_id, (acc.attribution_mode = 'chatham' OR r.is_anonymous), false,
+           1, 0, 0, r.reaction_count, r.created_at
+      FROM acc JOIN public.club_replies r ON r.thread_id = acc.thread_id
+     WHERE r.status IN ('visible', 'pending') AND r.author_id IS NOT NULL
+    UNION ALL
+    SELECT q.author_id, (acc.hide_identity OR q.is_anonymous), false,
+           0, 1, 0, 0, q.created_at
+      FROM acc JOIN public.club_thread_questions q ON q.thread_id = acc.thread_id
+     WHERE q.status <> 'hidden' AND q.author_id IS NOT NULL
+    UNION ALL
+    -- Zrodlo nie ma wlasnej flagi: wniesienie dokumentu nie jest aktem
+    -- anonimowym, wiec chowa je wylacznie tryb chatham calego watku.
+    SELECT d.added_by, acc.hide_identity, false,
+           0, 0, 1, 0, d.created_at
+      FROM acc JOIN public.club_thread_documents d ON d.thread_id = acc.thread_id
+     WHERE d.status = 'visible' AND d.added_by IS NOT NULL
+  ),
+  -- Grupowanie po (osoba, anonimowosc) - patrz naglowek sekcji. To jest
+  -- jedyny powod, dla ktorego `anon` jest w kluczu grupowania.
+  rolled AS (
+    SELECT
+      uid,
+      anon,
+      bool_or(author_post)  AS author_post,
+      sum(replies)::int     AS replies,
+      sum(questions)::int   AS questions,
+      sum(documents)::int   AS documents,
+      sum(reactions)::int   AS reactions,
+      min(at)               AS first_at,
+      max(at)               AS last_at
+    FROM contributions
+    GROUP BY uid, anon
+  )
+  SELECT
+    -- Klucz listy: identyfikator dla wierszy jawnych, alias dla anonimowych.
+    -- Identyfikator NIGDY nie trafia do klucza wiersza aliasowego - klucz idzie
+    -- do atrybutu w DOM, wiec byloby to ujawnienie przez tylne drzwi.
+    CASE WHEN rolled.anon
+         THEN 'alias:' || public.club_author_alias(acc.thread_id, rolled.uid)
+         ELSE 'user:' || rolled.uid::text END,
+    CASE WHEN rolled.anon THEN NULL ELSE rolled.uid END,
+    CASE WHEN rolled.anon THEN NULL
+         ELSE COALESCE(NULLIF(btrim(p.display_name), ''), 'User') END,
+    CASE WHEN rolled.anon OR p.hide_avatar THEN NULL ELSE p.avatar_url END,
+    CASE WHEN rolled.anon THEN NULL ELSE p.slug END,
+    CASE WHEN rolled.anon
+         THEN public.club_author_alias(acc.thread_id, rolled.uid) ELSE NULL END,
+    -- Rola takze pod ochrona - patrz naglowek sekcji.
+    CASE WHEN rolled.anon THEN NULL
+         ELSE public.club_effective_member_role(cm.role, cm.role_expires_at) END,
+    -- Znacznik autora laduje na tym wierszu, ktory NIESIE post otwierajacy -
+    -- jawnym albo aliasowym. Alias autora i tak stoi juz nad trescia watku,
+    -- wiec nie ujawnia niczego nowego.
+    rolled.author_post,
+    rolled.replies, rolled.questions, rolled.documents, rolled.reactions,
+    -- Stanowisko jest deklaracja IMIENNA (jedna na osobe i watek), wiec stoi
+    -- wylacznie przy wierszu jawnym - przy aliasie wiazaloby anonimowy wklad
+    -- z publiczna deklaracja tej samej osoby.
+    CASE WHEN rolled.anon THEN NULL ELSE st.stance END,
+    rolled.first_at,
+    rolled.last_at
+  FROM acc
+  JOIN rolled ON true
+  LEFT JOIN public.profiles p ON p.id = rolled.uid
+  LEFT JOIN public.club_members cm
+         ON cm.club_id = acc.club_id AND cm.user_id = rolled.uid AND cm.status = 'active'
+  LEFT JOIN public.club_stances st
+         ON st.thread_id = acc.thread_id AND st.user_id = rolled.uid
+  ORDER BY rolled.author_post DESC, rolled.replies DESC, rolled.last_at DESC
+  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 200))
+$$;
+
+REVOKE ALL ON FUNCTION public.club_thread_participants(uuid, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.club_thread_participants(uuid, integer) TO anon, authenticated, service_role;
