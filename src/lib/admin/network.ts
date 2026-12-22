@@ -7,7 +7,19 @@ import type { Database } from "@/integrations/supabase/types";
 
 type Fns = Database["public"]["Functions"];
 export type NetworkStats = Fns["admin_network_stats"]["Returns"][number];
-export type UserReportRow = Fns["admin_list_user_reports"]["Returns"][number];
+type GeneratedUserReportRow = Fns["admin_list_user_reports"]["Returns"][number];
+/** Zgłaszający i treść przychodzą jako NULL, gdy listę czyta osoba, której
+ *  zgłoszenie dotyczy. Kolumn wiadomości baza sprzed migracji nie zwraca. */
+type HiddenReportColumn = "reporter_id" | "reporter_name" | "details";
+type MessageReportColumn = "message_id" | "conversation_id" | "message_snapshot";
+export type UserReportRow = Omit<
+  GeneratedUserReportRow,
+  HiddenReportColumn | MessageReportColumn
+> & {
+  [K in HiddenReportColumn]: GeneratedUserReportRow[K] | null;
+} & {
+  [K in MessageReportColumn]?: GeneratedUserReportRow[K] | null;
+};
 
 export async function fetchNetworkStats(): Promise<NetworkStats | null> {
   const { data, error } = await supabase.rpc("admin_network_stats");
