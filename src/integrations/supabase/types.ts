@@ -24922,9 +24922,12 @@ export type Database = {
       }
       user_reports: {
         Row: {
+          conversation_id: string | null
           created_at: string
           details: string | null
           id: string
+          message_id: string | null
+          message_snapshot: Json | null
           reason: string
           reported_id: string
           reporter_id: string
@@ -24936,9 +24939,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          conversation_id?: string | null
           created_at?: string
           details?: string | null
           id?: string
+          message_id?: string | null
+          message_snapshot?: Json | null
           reason: string
           reported_id: string
           reporter_id: string
@@ -24949,9 +24955,12 @@ export type Database = {
           tenant_id: string
         }
         Update: {
+          conversation_id?: string | null
           created_at?: string
           details?: string | null
           id?: string
+          message_id?: string | null
+          message_snapshot?: Json | null
           reason?: string
           reported_id?: string
           reporter_id?: string
@@ -32131,9 +32140,12 @@ export type Database = {
       admin_list_user_reports: {
         Args: { p_limit?: number; p_offset?: number; p_status?: string }
         Returns: {
+          conversation_id: string
           created_at: string
           details: string
           id: string
+          message_id: string
+          message_snapshot: Json
           reason: string
           reported_id: string
           reported_name: string
@@ -32941,6 +32953,38 @@ export type Database = {
           id: string
           slug: string
           status: string
+        }[]
+      }
+      club_cycle_delete: { Args: { p_cycle_id: string }; Returns: boolean }
+      club_cycle_respond_role: {
+        Args: { p_accept: boolean; p_cycle_id: string }
+        Returns: boolean
+      }
+      club_cycle_upsert: {
+        Args: { p_club_id: string; p_payload: Json }
+        Returns: string
+      }
+      club_cycles_list: {
+        Args: { p_club_id: string; p_limit?: number }
+        Returns: {
+          briefing: Json
+          can_manage: boolean
+          closed_at: string
+          club_id: string
+          ends_on: string
+          event: Json
+          id: string
+          moderator: Json
+          my_role_pending: boolean
+          outcome: Json
+          question_en: string
+          question_pl: string
+          rapporteur: Json
+          starts_on: string
+          status: string
+          thread: Json
+          title_en: string
+          title_pl: string
         }[]
       }
       club_document_delete: {
@@ -34220,6 +34264,24 @@ export type Database = {
           label_en: string
           label_pl: string
           sort_order: number
+        }[]
+      }
+      club_unanswered_list: {
+        Args: { p_club_id: string; p_limit?: number }
+        Returns: {
+          author_avatar: string
+          author_name: string
+          created_at: string
+          excerpt: string
+          group_name_en: string
+          group_name_pl: string
+          is_masked: boolean
+          is_newcomer: boolean
+          item_id: string
+          item_type: string
+          thread_slug: string
+          title: string
+          total_count: number
         }[]
       }
       club_unreact: {
@@ -37709,6 +37771,10 @@ export type Database = {
       rename_group_conversation: {
         Args: { p_conversation_id: string; p_title: string }
         Returns: undefined
+      }
+      report_chat_message: {
+        Args: { p_details?: string; p_message_id: string; p_reason: string }
+        Returns: string
       }
       report_push_job: {
         Args: { p_dead?: boolean; p_id: number; p_ok: boolean }
