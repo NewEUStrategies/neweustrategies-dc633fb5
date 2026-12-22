@@ -15,7 +15,9 @@
 // w podglądzie celu, gdzie awatar stoi osobno.
 //
 // KIERUNEK. Pole czatu stoi na dole okna, więc tam lista otwiera się w górę
-// (`placement="top"`) i sama mierzy, ile ma miejsca.
+// (`placement="top"`) i sama mierzy, ile ma miejsca. Pole w treści strony
+// (`placement="auto"`) bywa wszędzie: lista staje po tej stronie, po której się
+// mieści.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Building2, UserRound } from "lucide-react";
@@ -38,7 +40,7 @@ export interface MentionSuggestionListProps {
   onHighlight: (index: number) => void;
   onChoose: (s: MentionSuggestion) => void;
   /** Strona pola, po której stoi lista (domyślnie pod nim). */
-  placement?: "bottom" | "top";
+  placement?: "bottom" | "top" | "auto";
   /** Nazwa listy dla czytnika ekranu; domyślna mówi o osobach i firmach. */
   label?: string;
 }
@@ -152,8 +154,8 @@ export function MentionSuggestionList({
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
-  const above = placement === "top";
-  const [measureRef, room] = useRoomAbove(above);
+  const [measureRef, room, roomAbove] = useRoomAbove(placement !== "bottom", placement === "auto");
+  const above = placement !== "bottom" && roomAbove;
   const listRef = useRef<HTMLUListElement | null>(null);
   const setList = useCallback(
     (node: HTMLUListElement | null) => {

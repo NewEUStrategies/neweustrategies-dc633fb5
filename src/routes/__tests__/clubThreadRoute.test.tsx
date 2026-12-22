@@ -1903,6 +1903,13 @@ describe("odpowiedzi - wpis pojedynczy", () => {
     expect(document.activeElement).toBe(composerField());
   });
 
+  it("karta kompozytora nie ucina listy osób otwartej po „@”", async () => {
+    await mount();
+    for (let node = composerField().parentElement; node !== null; node = node.parentElement) {
+      expect(node.className).not.toMatch(/(^| )overflow-hidden( |$)/);
+    }
+  });
+
   it("kompozytor cytuje wypowiedź, na którą idzie odpowiedź", async () => {
     h.replies = page([
       replyRow({ id: "reply-a", author_name: "Jan Kowalski", body: "Pierwszy\n\nakapit." }),

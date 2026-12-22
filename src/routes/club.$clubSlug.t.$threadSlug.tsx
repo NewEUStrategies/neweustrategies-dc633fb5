@@ -920,13 +920,17 @@ function ClubThreadView() {
             <section
               ref={composerRef}
               id="club-reply-composer"
-              className="mt-6 overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm focus-within:border-primary/40"
+              // Bez `overflow-hidden`: ucinało listę osób po „@" na krawędzi karty.
+              className="mt-6 rounded-xl border border-border/60 bg-card shadow-sm focus-within:border-primary/40"
               // Dolna belka członka nie należy do obszaru przewijania, więc bez
               // zapasu kompozytor dociągnięty do krawędzi stanąłby pod nią.
               style={{ scrollMarginBottom: "calc(var(--mbb-reserve, 0px) + 0.75rem)" }}
               onKeyDown={onComposerKeyDown}
             >
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-2">
+              <header
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-2"
+                style={{ borderTopLeftRadius: "inherit", borderTopRightRadius: "inherit" }}
+              >
                 <span
                   id="club-reply-heading"
                   className="inline-flex items-center gap-2 text-xs font-semibold text-foreground"
