@@ -52,7 +52,6 @@ function unconfirmedRows(
   fromServer: readonly ChatMessage[],
 ): ChatMessage[] {
   const delivered = new Set(fromServer.map((row) => row.id));
-  forgetUnsent(uid, (id) => delivered.has(id));
   const live = unsentRows(cached).filter((row) => !delivered.has(row.id));
   const known = new Set(live.map((row) => row.id));
   return [...live, ...storedUnsent(uid, conversationId).filter((row) => !known.has(row.id))];
@@ -86,6 +85,8 @@ export function useMessages(
       const { data, error } = await q;
       if (error) throw error;
       const rows = data ?? [];
+      // Także starsze strony: w żywym kręgu dostarczony wiersz bywa już za pierwszą.
+      if (user) forgetUnsent(user.id, (id) => rows.some((row) => row.id === id));
       const last = rows[rows.length - 1];
       return {
         rows: pageParam
@@ -164,9 +165,7 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
       return sent.data;
     },
     onMutate: async (input) => {
-      if (!user || !tenantId) {
-        return { tempId: "", conversationId: input.conversationId, reload: false };
-      }
+      if (!user) return { tempId: "", conversationId: input.conversationId, reload: false };
       const key = chatKeys.messages(user.id, input.conversationId);
       // Bez wczytanej historii nowa wiadomość staje się w pamięci całą rozmową,
       // a przerwany niżej odczyt sam nie wróci - w obu wypadkach historię trzeba
@@ -185,7 +184,9 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
       const optimistic: ChatMessage = {
         id: tempId,
         conversation_id: input.conversationId,
-        tenant_id: tenantId,
+        // Bez tenanta wysyłka się nie uda, ale pole jest już puste: treść musi zostać
+        // w dymku do ponowienia. Wiersz w bazie i tak stempluje serwer.
+        tenant_id: tenantId ?? "",
         sender_id: user.id,
         kind: input.kind,
         body: input.body ?? null,
@@ -231,13 +232,13 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
       const key = chatKeys.messages(user.id, ctx.conversationId);
       qc.setQueryData<MessagesData>(key, (old) => {
         if (!old) return old;
-        if (!keepFailed) return removeMessageFromCache(old, ctx.tempId);
         const pages = old.pages.map((page) => ({
           ...page,
-          // Wiersz bez `pending` potwierdził już kanał na żywo.
-          rows: page.rows.map((m) =>
-            m.id === ctx.tempId && m.pending ? { ...m, pending: false, failed: true } : m,
-          ),
+          rows: page.rows.flatMap((m) => {
+            // Wiersz bez `pending` potwierdził już kanał na żywo.
+            if (m.id !== ctx.tempId || !m.pending) return [m];
+            return keepFailed ? [{ ...m, pending: false, failed: true }] : [];
+          }),
         }));
         return { ...old, pages };
       });

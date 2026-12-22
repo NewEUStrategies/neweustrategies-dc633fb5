@@ -52,14 +52,16 @@ export function orderThreadMessages(
   pages: ReadonlyArray<MessagesPage> | undefined,
   nowMs: number,
 ): ChatMessage[] {
+  const rows = (pages ?? []).flatMap((page) => page.rows);
+  // Nieudana kopia stoi na pierwszej stronie; wiersz z bazy na starszej mówi, że doszła.
+  const saved = new Set(rows.filter((message) => !message.failed).map((message) => message.id));
   const seen = new Set<string>();
   const ordered: ChatMessage[] = [];
-  for (const page of pages ?? []) {
-    for (const message of page.rows) {
-      if (isExpired(message, nowMs) || seen.has(message.id)) continue;
-      seen.add(message.id);
-      ordered.push(message);
-    }
+  for (const message of rows) {
+    if (isExpired(message, nowMs) || seen.has(message.id)) continue;
+    if (message.failed && saved.has(message.id)) continue;
+    seen.add(message.id);
+    ordered.push(message);
   }
   return ordered.sort(compareByCreatedAtThenId);
 }

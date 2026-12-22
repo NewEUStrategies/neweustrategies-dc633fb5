@@ -72,6 +72,9 @@ function ForwardTargets({
   // `isPending` dojdzie do wiersza dopiero po renderze; drugi klik z tego samego
   // odruchu musi odbić się wcześniej, inaczej wiadomość poszłaby dwa razy.
   const lock = useRef(false);
+  // Id na rozmowę, nie na próbę: gdy pierwsza doszła, a zginęła tylko odpowiedź,
+  // ponowienie trafia w ten sam wiersz zamiast wysłać drugą kopię.
+  const ids = useRef<Record<string, string>>({});
   const list = useRef<HTMLDivElement>(null);
 
   const others = targets.filter((item) => item.id !== excludeConversationId);
@@ -84,6 +87,7 @@ function ForwardTargets({
     lock.current = true;
     try {
       await mutateAsync({
+        id: (ids.current[targetId] ??= crypto.randomUUID()),
         conversationId: targetId,
         kind: "text",
         body: message.body.slice(0, MAX_BODY_LENGTH),

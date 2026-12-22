@@ -74,7 +74,8 @@ import {
   useToggleReaction,
 } from "../useMessages";
 import { chatKeys } from "../keys";
-import type { MessagesData } from "../messageCache";
+import { upsertMessageInCache, type MessagesData } from "../messageCache";
+import { orderThreadMessages } from "../thread";
 
 type FromStub = ReturnType<typeof supabaseFromStub>;
 type RealtimeStub = ReturnType<typeof realtimeStub>;
@@ -486,6 +487,49 @@ describe("wysyłka a wczytywanie historii", () => {
     expect(failedRows(client)).toEqual([]);
   });
 
+  it("REGRESJA: wiersz, który doszedł, a wraca dopiero ze starszą stroną, zdejmuje nieudaną kopię", async () => {
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+    const sent = messageRow({
+      id: "moja-1",
+      sender_id: CHAT_IDS.me,
+      body: "ważna treść",
+      created_at: minutesAgo(100),
+    });
+    // Odpowiedź zginęła razem z kartą, a krąg dopisał w tym czasie całą stronę.
+    const kept = `nes.chat.unsent.${CHAT_IDS.me}`;
+    localStorage.setItem(kept, JSON.stringify([{ ...sent, pending: true }]));
+    const newer = Array.from({ length: 40 }, (_, i) =>
+      messageRow({ id: `n${i}`, created_at: minutesAgo(i) }),
+    );
+    db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
+      ok(chain.has("or") ? [sent] : newer)) as never);
+    const { result } = openWindow(makeClient());
+    const mine = () =>
+      orderThreadMessages(result.current.history.data?.pages, Date.now())
+        .filter((m) => m.id === "moja-1")
+        .map((m) => !!m.failed);
+    await waitFor(() => expect(mine()).toEqual([true]));
+
+    await act(async () => void (await result.current.history.fetchNextPage()));
+    await waitFor(() => expect(mine()).toEqual([false]));
+    expect(localStorage.getItem(kept)).toBeNull();
+  });
+
+  it("REGRESJA: bez wczytanego tenanta treść zostaje w nieudanym dymku, a nie znika", async () => {
+    respond(
+      () => fail("nie powinno wyjść"),
+      () => [],
+    );
+    h.auth.tenantId = null;
+    const client = makeClient();
+    const { result } = openWindow(client);
+    await waitFor(() => expect(result.current.history.isSuccess).toBe(true));
+    await act(async () => result.current.send.mutate({ ...input, id: "moja-1" }));
+    await waitFor(() => expect(result.current.send.isError).toBe(true));
+    expect(failedRows(client)).toEqual([["moja-1", "ważna treść"]]);
+    expect(localStorage.getItem(`nes.chat.unsent.${CHAT_IDS.me}`)).toContain("ważna treść");
+  });
+
   it("REGRESJA: ponowienie wiadomości, która doszła, kończy się tym samym wierszem", async () => {
     const sent = messageRow({ id: "moja-1", sender_id: CHAT_IDS.me, body: "ważna treść" });
     db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
@@ -544,6 +588,30 @@ describe("wysyłka a wczytywanie historii", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(bodies(client)).toEqual([]);
     expect(Object.keys(localStorage)).toEqual([]);
+  });
+
+  it("wiersz przekazania potwierdzony na żywo zostaje, choć odpowiedź zginęła", async () => {
+    const client = makeClient();
+    client.setQueryData<MessagesData>(messagesKey(), {
+      pages: [{ rows: [], nextCursor: null }],
+      pageParams: [null],
+    });
+    db().setResponse("messages", (() => {
+      // Kanał na żywo wyprzedził zerwaną odpowiedź.
+      client.setQueryData<MessagesData>(messagesKey(), (old) =>
+        upsertMessageInCache(
+          old,
+          messageRow({ id: "moja-1", sender_id: CHAT_IDS.me, body: "ważna treść" }),
+        ),
+      );
+      return fail("Failed to fetch");
+    }) as never);
+    const { result } = renderHook(() => useSendMessage({ keepFailed: false }), {
+      wrapper: wrapperFor(client),
+    });
+    await act(async () => result.current.mutate({ ...input, id: "moja-1" }));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(bodies(client)).toEqual(["ważna treść"]);
   });
 });
 
