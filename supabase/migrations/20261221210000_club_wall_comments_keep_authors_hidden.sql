@@ -82,6 +82,9 @@ BEGIN
       JOIN public.clubs c ON c.id = po.club_id
       LEFT JOIN public.club_groups g ON g.id = po.group_id
      WHERE po.id = pc.post_id AND pc.club_id = v_club
+       -- Usuniecie dzialu budzi wyzwalacz raz na wpis, wiec kazdy pyta tylko o siebie:
+       -- caly klub za kazdym razem to koszt rosnacy z kwadratem liczby wpisow.
+       AND (TG_TABLE_NAME <> 'club_posts' OR pc.post_id = NEW.id)
        AND pc.status = 'pending' AND NOT pc.under_chatham
        AND COALESCE(g.attribution_mode, c.attribution_mode) = 'chatham'
     RETURNING pc.id, pc.tenant_id
