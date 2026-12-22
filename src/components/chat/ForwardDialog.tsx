@@ -9,7 +9,7 @@
 // only on text bubbles.
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -46,14 +46,6 @@ export function ForwardDialog(props: ForwardTargetsProps) {
           </DialogDescription>
         </DialogHeader>
         <ForwardTargets {...props} />
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-3 top-3 after:absolute pointer-coarse:after:-inset-3.5 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label={t("chat.close")}
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
       </DialogContent>
     </Dialog>
   );

@@ -168,7 +168,7 @@ describe("AttachmentImage - zdjęcie w dymku", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeTruthy();
-    expect(screen.getByRole("button", { name: t.preview.close })).toBeTruthy();
+    expect(screen.getByTitle(t.preview.close)).toHaveAccessibleName(t.preview.close);
     // Pojedyncze zdjęcie to nie galeria - żadnych strzałek ani licznika.
     expect(screen.queryByRole("button", { name: t.preview.next })).toBeNull();
   });
@@ -678,7 +678,7 @@ describe("ImageLightbox - pełnoekranowy podgląd", () => {
     const onOpenChange = vi.fn();
     render(<ImageLightbox {...lightboxProps({ onOpenChange })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: t.preview.close }));
+    fireEvent.click(screen.getByTitle(t.preview.close));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -765,7 +765,7 @@ describe("PdfPreviewDialog - szybki podgląd PDF", () => {
     const onOpenChange = vi.fn();
     render(<PdfPreviewDialog {...pdfProps({ onOpenChange })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: t.preview.close }));
+    fireEvent.click(screen.getByTitle(t.preview.close));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

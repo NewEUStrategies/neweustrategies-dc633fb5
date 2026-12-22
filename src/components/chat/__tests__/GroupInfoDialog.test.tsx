@@ -425,7 +425,8 @@ describe("GroupInfoDialog - opis kręgu", () => {
   it("wyjście z edytora przyciskiem NIE zapisuje zmian", () => {
     renderDialog();
     fireEvent.change(startDescriptionEdit(), { target: { value: "Zmiana do porzucenia" } });
-    fireEvent.click(screen.getByRole("button", { name: t.close }));
+    // Przycisk z napisem; krzyżyk całego okna nazywa się tak samo.
+    fireEvent.click(screen.getByText(t.close, { selector: "button" }));
 
     expect(h.setDescription.calls).toEqual([]);
     expect(screen.getByText(t.group.descriptionEmpty)).toBeTruthy();
@@ -531,7 +532,8 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
-    fireEvent.click(screen.getByRole("button", { name: t.close }));
+    // Przycisk z napisem; krzyżyk całego okna nazywa się tak samo.
+    fireEvent.click(screen.getByText(t.close, { selector: "button" }));
 
     expect(h.addMembers.calls).toEqual([]);
     openInvitePanel();

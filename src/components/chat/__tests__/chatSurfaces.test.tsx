@@ -501,7 +501,7 @@ describe("ForwardDialog", () => {
     expect(screen.queryByText("Anna Nowak")).toBeNull();
   });
 
-  it("krzyżyk zamyka dialog", () => {
+  it("ma jeden krzyżyk, który zamyka dialog", () => {
     h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
     const onClose = vi.fn();
     renderForward({ onClose });

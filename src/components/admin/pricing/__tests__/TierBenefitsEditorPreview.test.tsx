@@ -67,7 +67,7 @@ describe("TierBenefitsEditor - podgląd benefitu", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "adminPricing.benefits.preview #2" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "common.close" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
