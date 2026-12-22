@@ -343,7 +343,9 @@ describe("QuickFixDialog - konflikt zapisu (40001)", () => {
     const conflict = await screen.findByTestId("quick-fix-conflict");
     expect(within(conflict).getByText(t("adminRevenue.fix.conflictGone"))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: t("adminRevenue.fix.apply") })).toBe(null);
-    expect(screen.getByRole("button", { name: t("adminRevenue.fix.close") })).toBeInTheDocument();
+    expect(
+      screen.getByText(t("adminRevenue.fix.close"), { selector: "button" }),
+    ).toBeInTheDocument();
   });
 });
 
