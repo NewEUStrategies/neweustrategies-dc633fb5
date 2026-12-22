@@ -100,7 +100,7 @@ function ParentRow({
 
         <span
           className={cn(
-            "min-w-0 flex-1 truncate text-sm font-semibold",
+            "min-w-0 flex-1 break-words text-sm font-semibold leading-snug",
             active ? "text-foreground" : "text-foreground/80",
           )}
         >
@@ -156,7 +156,7 @@ function SubRow({
           active ? cn("bg-muted/50", ACCENT_TEXT) : cn("text-muted-foreground", ACCENT_TEXT_HOVER),
         )}
       >
-        <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{name}</span>
+        <span className="min-w-0 flex-1 break-words leading-snug">{name}</span>
         {locked ? (
           <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : null}
@@ -275,7 +275,7 @@ export function ClubGroupTree({
             </div>
             <span
               className={cn(
-                "min-w-0 flex-1 truncate text-sm font-semibold",
+                "min-w-0 flex-1 text-sm font-semibold leading-snug",
                 activeGroupId === null ? "text-foreground" : "text-foreground/80",
               )}
             >
@@ -356,7 +356,7 @@ export function ClubGroupBar({
             <span className="min-w-0">{clubGroupName(group, lang)}</span>
             {/* Licznik stoi zawsze - na dotyku nie ma najechania, które
                 odsłaniało go w dawnym pasku. */}
-            <span className={cn(HUB_COUNT, "opacity-70")}>{group.thread_count}</span>
+            <span className={HUB_COUNT}>{group.thread_count}</span>
           </button>
         );
       })}

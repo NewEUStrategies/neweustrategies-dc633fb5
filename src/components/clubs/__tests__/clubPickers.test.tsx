@@ -145,9 +145,19 @@ vi.mock("@/components/ui/popover", async () => {
         </button>
       );
     },
-    PopoverContent: ({ children }: { children?: ReactNode }) => {
+    PopoverContent: ({
+      children,
+      "data-club-typography": typography,
+    }: {
+      children?: ReactNode;
+      "data-club-typography"?: string;
+    }) => {
       const ctx = react.useContext(PopoverCtx);
-      return ctx.open ? <div data-testid="popover-content">{children}</div> : null;
+      return ctx.open ? (
+        <div data-testid="popover-content" data-club-typography={typography}>
+          {children}
+        </div>
+      ) : null;
     },
   };
 });
@@ -238,6 +248,8 @@ describe("ClubIconPicker", () => {
     CLUB_THREAD_ICON_GROUPS.forEach((group) => {
       expect(screen.getByText(group.labelKey)).toBeVisible();
     });
+    // Portal stoi poza nakładką klubu - bez znacznika pismo schodzi do 11 px.
+    expect(screen.getByTestId("popover-content")).toHaveAttribute("data-club-typography");
     // Kolejność kafli to kolejność katalogu, a „bez ikony” stoi PRZED siatką -
     // pusty wybór jest pierwszą opcją, nie ukrytym przyciskiem czyszczenia.
     expect(

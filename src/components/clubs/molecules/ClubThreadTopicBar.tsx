@@ -32,9 +32,9 @@ import { countThreadTopics } from "@/lib/clubs/threadTopics";
 import { topicLabel, type ClubTopicOption } from "@/lib/clubs/topicCatalog";
 import type { ClubThreadListRow } from "@/lib/clubs/types";
 
-/** Licznik ma stopień pisma chipu - mniejszą wagę daje mu krycie, nie rozmiar. */
+/** Licznik ma stopień pisma i kolor chipu: przygaszony spadał poniżej 3:1. */
 function Count({ n }: { n: number }) {
-  return <span className={`${HUB_COUNT} opacity-70`}>{n}</span>;
+  return <span className={HUB_COUNT}>{n}</span>;
 }
 
 export function ClubThreadTopicBar({

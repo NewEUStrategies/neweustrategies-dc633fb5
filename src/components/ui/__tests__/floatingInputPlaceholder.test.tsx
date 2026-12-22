@@ -57,11 +57,14 @@ describe("FloatingInput renderuje placeholder z ustawień", () => {
     expect(ta.getAttribute("placeholder")).not.toBe(" ");
   });
 
-  it("FloatingTextarea łączy opis od wywołującego z opisem błędu", () => {
+  it.each([
+    ["FloatingInput", FloatingInput],
+    ["FloatingTextarea", FloatingTextarea],
+  ] as const)("%s łączy opis od wywołującego z opisem błędu", (_name, Field) => {
     const field = (error: string | null) => (
       <>
         <p id="hint">Komu odpowiadam</p>
-        <FloatingTextarea label="Wiadomość" aria-describedby="hint" error={error} />
+        <Field label="Wiadomość" aria-describedby="hint" error={error} />
       </>
     );
     const { rerender } = render(field(null));

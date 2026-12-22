@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { HUB_RAIL_STICKY } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubCover } from "@/components/clubs/atoms/ClubCover";
 import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
@@ -126,11 +127,14 @@ export function ClubWorkspaceLayout({
           między stroną klubu a jego podstroną. Poniżej `lg` szyna znika, a jej
           lista wraca jako pasek nad treścią. */}
       <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden lg:sticky lg:block lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]"
+        >
           <ClubWorkspaceRail club={club} />
         </aside>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
           <ClubHubSectionBar
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
@@ -146,7 +150,7 @@ export function ClubWorkspaceLayout({
           />
 
           {children(club)}
-        </main>
+        </div>
       </div>
     </div>
   );

@@ -38,6 +38,7 @@ import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
 import { newIdempotencyKey } from "@/lib/http/idempotency";
 import { useThreadDraft } from "@/lib/clubs/useThreadDraft";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDateTime, uiLang } from "@/lib/i18n/format";
 import type { ClubAttributionMode } from "@/lib/clubs/types";
 // Z `threadKinds`, nie z `types`: `validateSearch` zostaje w shellu trasy
@@ -259,7 +260,8 @@ function ClubNewThread() {
   // Nietknięty tytuł z adresu NIE jest szkicem: podany wprost zasłoniłby
   // niedokończony tekst z tego klubu i po chwili zapisał się na jego miejscu.
   const prefillUntouched = prefillTitle !== "" && title === prefillTitle && body.trim() === "";
-  const draft = useThreadDraft(club?.id, prefillUntouched ? "" : title, body);
+  const { user } = useAuth();
+  const draft = useThreadDraft(user?.id, club?.id, prefillUntouched ? "" : title, body);
 
   if (clubQ.isPending) {
     return (
@@ -408,10 +410,10 @@ function ClubNewThread() {
                 variant="outline"
                 className="h-8"
                 onClick={() => {
-                  if (draft.restored === null) return;
-                  setTitle(draft.restored.title);
-                  setBody(draft.restored.body);
-                  draft.discard();
+                  const found = draft.resume();
+                  if (found === null) return;
+                  setTitle(found.title);
+                  setBody(found.body);
                 }}
               >
                 {t("club.composer.draftRestore")}

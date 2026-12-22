@@ -51,6 +51,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { workspaceApiMock, resetWorkspaceApiMock } from "@/test/clubs/workspaceApiMock";
 import { CLUB_BASE_ISO, CLUB_IDS, clubIsoOffset } from "@/test/clubs/fixtures";
 import { CLUB_BASE_DAY, clubEventRow, clubMilestoneRow } from "@/test/clubs/hubFixtures";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import type { ClubEventUpsertInput } from "@/lib/clubs/workspaceTypes";
 import { ClubCalendar } from "@/components/clubs/organisms/ClubCalendar";
@@ -58,6 +59,8 @@ import { ClubSchedule } from "@/components/clubs/organisms/ClubSchedule";
 
 const h = vi.hoisted(() => ({
   toasts: [] as { level: "success" | "error"; key: string }[],
+  /** Zapytanie o cykle, które stoją nad etapami. */
+  cycles: { isPending: false },
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -72,6 +75,7 @@ vi.mock("@tanstack/react-router", async () => ({
   Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 vi.mock("@/lib/clubs/workspaceApi", () => workspaceApiMock);
+vi.mock("@/lib/clubs/useClubCycles", () => ({ useClubCycles: () => h.cycles }));
 
 // Radix AlertDialog nie działa pod happy-dom bez pełnego pointer API - atrapa
 // odsłania to samo, co niesie kontrakt: widoczność, akcję i zgłoszenie zmiany
@@ -184,6 +188,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(CLUB_BASE_ISO));
   h.toasts.length = 0;
+  h.cycles = { isPending: false };
   resetWorkspaceApiMock();
   workspaceApiMock.fetchClubEvents.mockResolvedValue([]);
   workspaceApiMock.fetchClubMilestones.mockResolvedValue([]);
@@ -787,6 +792,24 @@ describe("ClubSchedule - stany zapytania", () => {
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByText("club.schedule.empty")).toBeNull();
+  });
+
+  it("REGRESJA: etapy czekają na cykle, które staną nad nimi", async () => {
+    h.cycles = { isPending: true };
+    const { container, queryClient, rerender } = renderWithQueryClient(
+      <ClubSchedule clubId={CLUB_IDS.club} clubSlug={SLUG} />,
+    );
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByText("club.schedule.empty")).toBeNull();
+
+    h.cycles = { isPending: false };
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ClubSchedule clubId={CLUB_IDS.club} clubSlug={SLUG} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("club.schedule.empty")).toBeInTheDocument();
   });
 
   it("awaria odczytu pokazuje komunikat błędu i ponawia zapytanie", async () => {

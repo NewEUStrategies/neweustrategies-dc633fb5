@@ -79,6 +79,9 @@ export const Route = createFileRoute("/club/$clubSlug/members")({
   component: ClubMembersRoute,
 });
 
+/** Na telefonie jedna kolumna: w dwóch na nazwisko zostawało ok. 100 px. */
+const GRID = "grid gap-2 sm:grid-cols-2 lg:grid-cols-4";
+
 function ClubMembersRoute() {
   ensureClubI18n();
   const { t, i18n } = useTranslation();
@@ -124,7 +127,9 @@ function ClubMembersRoute() {
 
   if (clubQ.isPending) {
     return (
-      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
+      // Na pełną wysokość ekranu: przy samej zaślepce stopka wjeżdżała w środek
+      // i odskakiwała, gdy przyszła lista.
+      <div className="mx-auto min-h-screen w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
         <div className="h-64 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
       </div>
     );
@@ -217,6 +222,11 @@ function ClubMembersRoute() {
             </Link>
           </Button>
         </section>
+      ) : signalQ.isLoading ? (
+        <div
+          className="mb-5 h-48 animate-pulse rounded-lg bg-muted/50 sm:h-32"
+          aria-hidden="true"
+        />
       ) : null}
 
       {/* Brak uprawnienia nie jest błędem ani pustką: klub ma prawo nie
@@ -231,9 +241,10 @@ function ClubMembersRoute() {
       ) : membersQ.isError ? (
         <ClubErrorNotice onRetry={() => void membersQ.refetch()} />
       ) : membersQ.isPending ? (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-20 animate-pulse rounded-lg bg-muted/50" />
+        // Tyle kart i takiej wysokości, ile za chwilę stanie: stopka nie jedzie w dół.
+        <div className={GRID} aria-busy="true">
+          {Array.from({ length: Math.min(club.member_count, 12) }, (_, i) => (
+            <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/50" />
           ))}
         </div>
       ) : rows.length === 0 ? (
@@ -250,7 +261,7 @@ function ClubMembersRoute() {
             </p>
           ) : null}
 
-          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <ul className={GRID}>
             {views.map((view) => {
               const body = (
                 <>
@@ -262,7 +273,7 @@ function ClubMembersRoute() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-medium">{view.name}</span>
+                      <span className="min-w-0 break-words font-medium">{view.name}</span>
                       {view.verified ? (
                         <BadgeCheck
                           className="h-3.5 w-3.5 shrink-0 text-primary"

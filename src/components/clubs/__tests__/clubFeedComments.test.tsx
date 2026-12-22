@@ -37,7 +37,8 @@
 //     (`can_approve`), licznik w karcie poprawiany w miejscu.
 // 12. PRAWO GŁOSU W WĄTKU z widoku wątku (dział, blokada, powód) i z odmowy
 //     bazy; pusty podgląd moderatora nie mówi „nikt nie odpowiedział".
-// 13. SZKICE przeżywają odmontowanie sekcji; IME nie wysyła ani nie wybiera
+// 13. SZKICE przeżywają odmontowanie sekcji, a wysłany tekst nim nie zostaje,
+//     nawet gdy karta zniknęła przed odpowiedzią bazy; IME nie wysyła ani nie wybiera
 //     osoby; podpowiedź o @ jest linią pomocniczą pola; karta z fokusem stoi
 //     nad sąsiadką (lista @ nie chowa się pod następną kartą).
 //
@@ -62,6 +63,8 @@ const h = vi.hoisted(() => ({
   previews: {} as Record<string, ClubLinkPreview | null | undefined>,
   /** Adresy, o które kompozytor faktycznie zapytał. */
   previewAsked: [] as string[],
+  /** Zatrzask zapisu - pozwala wyjść z karty w trakcie wysyłki. */
+  gate: null as Promise<void> | null,
   /** Slugi ostatniego katalogu wzmianek sekcji. */
   directorySlugs: [] as readonly string[],
 }));
@@ -78,10 +81,19 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ),
   };
 });
-vi.mock(
-  "@/integrations/supabase/client",
-  async () => (await import("@/test/clubs/fixtures")).clubSupabaseMock,
-);
+vi.mock("@/integrations/supabase/client", async () => {
+  const { clubSupabaseMock } = await import("@/test/clubs/fixtures");
+  return {
+    supabase: {
+      ...clubSupabaseMock.supabase,
+      rpc: (name: string, args?: Record<string, unknown>) => {
+        const result = clubSupabaseMock.supabase.rpc(name, args);
+        const held = name === "club_reply" || name === "club_post_comment_create";
+        return h.gate === null || !held ? result : h.gate.then(() => result);
+      },
+    },
+  };
+});
 vi.mock("@/hooks/useDebouncedValue", () => ({
   useDebouncedValue: <T,>(value: T) => value,
 }));
@@ -116,6 +128,7 @@ import {
   clearFeedDrafts,
   postDraftKey,
   readFeedDraft,
+  threadDraftKey,
 } from "@/components/clubs/molecules/feedDrafts";
 import { ClubFeedThreadReplies } from "@/components/clubs/molecules/ClubFeedThreadReplies";
 import { ClubPostComposer } from "@/components/clubs/molecules/ClubPostComposer";
@@ -188,6 +201,15 @@ function type(node: HTMLTextAreaElement, value: string): void {
   fireEvent.select(node);
 }
 
+/** Zatrzymuje zapis w drodze; zwrócona funkcja oddaje odpowiedź bazy. */
+function hold(): () => void {
+  let release = (): void => undefined;
+  h.gate = new Promise<void>((resolve) => {
+    release = () => resolve();
+  });
+  return () => release();
+}
+
 function submitButton(): HTMLElement {
   return screen.getByTestId("club-feed-composer-submit");
 }
@@ -203,6 +225,7 @@ beforeEach(() => {
   h.previews = {};
   h.previewAsked = [];
   h.directorySlugs = [];
+  h.gate = null;
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
     return 0;
@@ -637,6 +660,56 @@ describe("ClubFeedComments - kompozytor", () => {
     fireEvent.click(submitButton());
     await waitFor(() => expect(field().value).toBe(""));
     expect(readFeedDraft(postDraftKey("post-1"))).toBe("");
+  });
+
+  // Callbacki `mutate` milkną po odmontowaniu - wysłany tekst wracał jako szkic.
+  it("REGRESJA: wyjście w trakcie wysyłki nie zostawia wysłanego tekstu jako szkicu", async () => {
+    const release = hold();
+    const first = renderComments();
+    await screen.findByText("club.comments.empty");
+    type(field(), "Wysłane przed wyjściem");
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE)).toHaveLength(1));
+    first.unmount();
+
+    // Powrót przed odpowiedzią: karta pokazuje tekst w drodze...
+    renderComments();
+    await screen.findByText("club.comments.empty");
+    expect(field().value).toBe("Wysłane przed wyjściem");
+    // ...i też go oddaje, gdy baza potwierdzi zapis.
+    await act(async () => release());
+    await waitFor(() => expect(field().value).toBe(""));
+    expect(readFeedDraft(postDraftKey("post-1"))).toBe("");
+    expect(h.toast.success).toHaveBeenCalledWith("club.comments.posted");
+  });
+
+  it("REGRESJA: dopisek z czasu wysyłki zostaje bez części już wysłanej", async () => {
+    const release = hold();
+    renderComments();
+    await screen.findByText("club.comments.empty");
+    type(field(), "Pierwszy komentarz.");
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE)).toHaveLength(1));
+    type(field(), "Pierwszy komentarz. Dopisek");
+    await act(async () => release());
+    await waitFor(() => expect(field().value).toBe("Dopisek"));
+  });
+
+  it("nowy tekst zaczęty po powrocie przeżywa potwierdzenie poprzedniego", async () => {
+    const release = hold();
+    const first = renderComments();
+    await screen.findByText("club.comments.empty");
+    type(field(), "Pierwszy");
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE)).toHaveLength(1));
+    first.unmount();
+    renderComments();
+    await screen.findByText("club.comments.empty");
+    type(field(), "Drugi, dopiero zaczęty");
+
+    await act(async () => release());
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("club.comments.posted"));
+    expect(field().value).toBe("Drugi, dopiero zaczęty");
   });
 
   it("podpowiedź o @ stoi pod polem jako linia pomocnicza (`aria-describedby`), placeholder jest krótki", async () => {
@@ -1145,6 +1218,26 @@ describe("ClubFeedThreadReplies - podgląd i odpowiedź z karty", () => {
     expect(call?.arg("p_parent_id")).toBeUndefined();
     expect(call?.arg("p_anonymous")).toBe(false);
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("club.replyQueued"));
+  });
+
+  it("REGRESJA: wyjście w trakcie wysyłki odpowiedzi czyści jej szkic", async () => {
+    const release = hold();
+    const { unmount } = renderReplies();
+    await screen.findAllByTestId("club-feed-reply");
+    type(
+      screen.getByRole("combobox", {
+        name: "club.comments.threadFieldLabel",
+      }) as HTMLTextAreaElement,
+      "Zgadzam się",
+    );
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(clubRpc.callsFor("club_reply")).toHaveLength(1));
+    unmount();
+    expect(readFeedDraft(threadDraftKey(CLUB_IDS.thread))).toBe("Zgadzam się");
+
+    await act(async () => release());
+    await waitFor(() => expect(readFeedDraft(threadDraftKey(CLUB_IDS.thread))).toBe(""));
+    expect(h.toast.success).toHaveBeenCalledWith("club.replyPosted");
   });
 
   it("zamknięty wątek: odmowa z bazy i zdanie zamiast kompozytora", async () => {

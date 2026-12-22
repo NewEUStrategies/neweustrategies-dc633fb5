@@ -394,6 +394,23 @@ describe("MentionSuggestionList - lista nad polem", () => {
     expect(list().style.maxHeight).toBe("min(16rem, 112px)");
   });
 
+  it.each([
+    // Pole na dole okna: pod nim nie ma miejsca, nad nim jest.
+    [600, "bottom-full"],
+    [100, "mt-1"],
+  ])("`placement=auto`, pole na %i px: lista dostaje `%s`", (y, side) => {
+    vi.stubGlobal("innerHeight", 700);
+    vi.stubGlobal("visualViewport", undefined);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, y, 300, 60),
+    );
+    renderList({ placement: "auto" });
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    expect(list()).toHaveClass(side);
+    expect(list().style.maxHeight).toMatch(/^min\(16rem, \d+px\)$/);
+  });
+
   it("własna nazwa zastępuje tę o osobach i firmach", () => {
     renderList({ label: "Członkowie kręgu" });
     expect(screen.getByRole("listbox", { name: "Członkowie kręgu" })).toBeInTheDocument();

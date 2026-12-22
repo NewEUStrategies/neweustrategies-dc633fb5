@@ -42,6 +42,10 @@ export function clubHoverActionClass(options?: {
   );
 }
 
+/** Dopełnienie akcji z samą ikoną: na dotyku pełne 44 na 44 px. */
+export const CLUB_HOVER_ICON_ONLY =
+  "justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+
 /**
  * Wnętrze akcji: ikona zawsze, etykieta na żądanie, licznik zawsze gdy > 0
  * (liczba jest informacją o dyskusji, nie o akcji - nie wolno jej chować).

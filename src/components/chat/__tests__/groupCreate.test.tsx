@@ -333,6 +333,7 @@ describe("okno otwarte z gotową nazwą i podpowiedzią", () => {
     for (const row of await screen.findAllByRole("checkbox")) expect(row).not.toBeChecked();
 
     fireEvent.click(await candidate("Zofia Testowa"));
+    expect(createButton()).toHaveClass("pointer-coarse:min-h-11");
     fireEvent.click(createButton());
     await waitFor(() => expect(rpcStub().callsFor("create_group_conversation")).toHaveLength(1));
     const call = rpcStub().lastCall("create_group_conversation");

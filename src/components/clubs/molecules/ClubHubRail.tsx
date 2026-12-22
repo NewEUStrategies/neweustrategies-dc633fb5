@@ -288,6 +288,15 @@ function ContentTiles({ clubSlug }: { clubSlug: string }) {
   );
 }
 
+/**
+ * Dalsze sekcje leżą za krawędzią telefonu: bez przewinięcia czytelnik nie
+ * widzi, gdzie jest. Każda sekcja to osobna trasa, więc wystarczy przy wejściu.
+ */
+function showActiveSection(bar: HTMLElement | null): void {
+  const active = bar?.querySelector<HTMLElement>("[data-status=active]");
+  if (bar && active) bar.scrollLeft = active.offsetLeft - bar.clientWidth / 3;
+}
+
 /** Poziomy wariant na telefon i tablet - ta sama lista, inny nośnik. */
 export function ClubHubSectionBar({
   clubSlug,
@@ -305,6 +314,7 @@ export function ClubHubSectionBar({
   const visible = visibleSections(canSeeMembers);
   return (
     <nav
+      ref={showActiveSection}
       aria-label={t("club.hub.sectionsLabel")}
       className={cn("-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]", className)}
     >

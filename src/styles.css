@@ -8526,6 +8526,8 @@ html.dark.club-navy body {
 /* Pola formularzy w module klubów: zamiast neutralnej szarości - granatowy
    gradient spójny z tłem Hubu (czytelny kontrast, złoty focus). */
 .dark.club-navy :is(input, textarea).input,
+.dark.club-navy input.platform-field,
+.dark.club-navy [role="dialog"] input.border-input,
 .dark.club-navy .input-group > .input {
   background-image: linear-gradient(
     180deg,
@@ -9486,13 +9488,15 @@ button,
 }
 
 /* iOS/Android: pole z tekstem poniżej 16px wymusza przybliżenie ekranu przy
-   fokusie. Na urządzeniach dotykowych pola wyszukiwania dostają 16px, więc
-   system nie powiększa strony; desktop zostaje przy kompaktowych 13px. */
+   fokusie. Na urządzeniach dotykowych pola wyszukiwania i pisanie w klubach
+   dostają 16px, więc system nie powiększa strony; desktop zostaje przy
+   kompaktowych rozmiarach. */
 @media (max-width: 767px), (pointer: coarse) {
   :is(.builder-search-widget, .search-page-form)
     .input-group
     > input.input.input.input[data-mobile-search-input][data-mobile-search-input],
   input[type="search"],
+  [data-club-typography] textarea.input.input.input,
   input[data-mobile-search-input][data-mobile-search-input][data-mobile-search-input] {
     font-size: 16px !important;
     -webkit-text-size-adjust: 100%;

@@ -155,6 +155,14 @@ describe("ClubGroupTree - struktura i liczniki", () => {
     expect(wszystkie).toHaveTextContent("6");
   });
 
+  it("REGRESJA: nazwa działu zawija się w wąskiej szynie zamiast ucinać", () => {
+    const { container } = render(
+      <ClubGroupTree groups={DZIALY} activeGroupId={null} onGroupChange={vi.fn()} />,
+    );
+    expect(screen.getByText("club.allGroups")).toBeVisible();
+    expect(container.querySelector(".truncate, .line-clamp-2")).toBeNull();
+  });
+
   it("poddział stoi WEWNĄTRZ wiersza rodzica, a trzeci poziom wewnątrz poddziału", () => {
     render(<ClubGroupTree groups={DZIALY} activeGroupId={null} onGroupChange={vi.fn()} />);
 

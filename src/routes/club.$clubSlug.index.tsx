@@ -39,16 +39,21 @@ import { parseClubThreadKind, type ClubThreadKind } from "@/lib/clubs/threadKind
 // innego niż uuid jest odcinane (`parseClubPostFocus`). `&reply=true` dokłada
 // „Odpowiedz" z listy prowadzącego: kursor staje od razu w polu komentarza,
 // tak jak `?reply=true` na stronie wątku. Bez wpisu nie znaczy nic.
+//
+// `?group=<uuid>` to dział kliknięty w szynie na stronie wątku. Hub ustawia nim
+// filtr i zdejmuje go z adresu.
 interface ClubHubSearch {
   tag?: string;
   kind?: ClubThreadKind;
   post?: string;
   reply?: true;
+  group?: string;
 }
 
 export const Route = createFileRoute("/club/$clubSlug/")({
   validateSearch: (raw: Record<string, unknown>): ClubHubSearch => {
     const post = parseClubPostFocus(raw.post);
+    const group = parseClubPostFocus(raw.group);
     return {
       ...(typeof raw.tag === "string" && raw.tag !== "" ? { tag: raw.tag.slice(0, 50) } : {}),
       ...(parseClubThreadKind(raw.kind)
@@ -56,6 +61,7 @@ export const Route = createFileRoute("/club/$clubSlug/")({
         : {}),
       ...(post !== null ? { post } : {}),
       ...(post !== null && (raw.reply === true || raw.reply === "true") ? { reply: true } : {}),
+      ...(group !== null ? { group } : {}),
     };
   },
   // Indeksowalność liczy się z WIDOCZNOŚCI klubu, a head() jest synchroniczne -
@@ -131,5 +137,7 @@ function ClubHubRoute() {
     );
   }
 
-  return <ClubHub club={club} />;
+  // Klucz: dział, fraza i tryb należą do klubu. Bez niego przejście do innego
+  // klubu pytało o jego wątki z działem poprzedniego i pokazywało pustkę.
+  return <ClubHub key={club.id} club={club} />;
 }

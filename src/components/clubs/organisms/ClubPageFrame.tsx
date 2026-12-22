@@ -14,6 +14,7 @@ import "@/lib/i18n-club";
 import { useMemo, useState, type ReactNode } from "react";
 import { useHydrated, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { HUB_RAIL_STICKY } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubContextLine } from "@/components/clubs/molecules/ClubContextLine";
 import { ClubHubRail, ClubHubSectionBar } from "@/components/clubs/molecules/ClubHubRail";
 import { ClubMeetingPanel } from "@/components/clubs/molecules/ClubMeetingPanel";
@@ -108,7 +109,10 @@ export function ClubPageFrame({
       />
 
       <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
-        <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden lg:sticky lg:block lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]"
+        >
           <ClubHubRail
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
@@ -117,8 +121,12 @@ export function ClubPageFrame({
             activeGroupId={null}
             // Dział wybrany z poziomu wątku wraca do strumienia klubu - to
             // tam ten filtr ma co odsiać.
-            onGroupChange={() => {
-              void navigate({ to: "/club/$clubSlug", params: { clubSlug }, search: {} });
+            onGroupChange={(group) => {
+              void navigate({
+                to: "/club/$clubSlug",
+                params: { clubSlug },
+                search: group === null ? {} : { group },
+              });
             }}
             counts={{
               threads: club.thread_count,
@@ -131,7 +139,7 @@ export function ClubPageFrame({
           />
         </aside>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
           {children}
           <ClubHubSectionBar
             clubSlug={clubSlug}
@@ -140,9 +148,12 @@ export function ClubPageFrame({
           />
           {/* Kontekst na telefonie i tablecie: POD treścią. */}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:hidden">{context}</div>
-        </main>
+        </div>
 
-        <aside className="hidden xl:sticky xl:top-20 xl:block xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden xl:sticky xl:block xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]"
+        >
           <div className="flex flex-col gap-3">{context}</div>
         </aside>
       </div>

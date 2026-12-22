@@ -52,7 +52,11 @@ function LinkSegment({ href, raw }: { href: string; raw: string }) {
           {raw}
         </a>
       </HoverCardTrigger>
-      <HoverCardContent className="w-80 p-0" data-testid="club-link-preview">
+      <HoverCardContent
+        data-club-typography=""
+        className="w-80 p-0"
+        data-testid="club-link-preview"
+      >
         {data?.image ? (
           <img
             src={data.image}

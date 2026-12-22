@@ -302,11 +302,11 @@ describe("ClubWorkspaceLayout - pięć stanów powierzchni klubu", () => {
   it("stan treści bez podtytułu i bez akcji nie rysuje tych bloków", async () => {
     clubApiMock.fetchClubBySlug.mockResolvedValue(clubViewRow());
 
-    renderLayout({ lead: "" });
+    const container = renderLayout({ lead: "" });
 
     await screen.findByTestId("tresc");
     // Pusty `lead` to brak podtytułu, nie pusty akapit.
-    expect(screen.getByRole("main").querySelectorAll("header p")).toHaveLength(0);
+    expect(container.querySelectorAll("header p")).toHaveLength(0);
     expect(screen.queryByRole("button")).toBeNull();
   });
 

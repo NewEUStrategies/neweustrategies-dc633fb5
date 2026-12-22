@@ -72,11 +72,13 @@ const h = vi.hoisted(() => ({
   lang: "pl" as string,
   session: { user: { id: "user-me" } } as { user: { id: string } } | null,
   /** Parametry adresu (`?tag=`) widziane przez hub. */
-  search: {} as { tag?: string; kind?: ClubThreadKind; post?: string },
+  search: {} as { tag?: string; kind?: ClubThreadKind; post?: string; group?: string },
   /** Slugi oddane katalogowi wzmianek strumienia. */
   directorySlugs: [] as readonly string[],
   navigate: vi.fn(),
   toastInfo: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
 
   // --- odpowiedzi zapytań (każde ma stan „w locie” przez `undefined`) -------
   groups: [] as unknown[] | undefined,
@@ -163,7 +165,9 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   };
 });
 
-vi.mock("sonner", () => ({ toast: { info: h.toastInfo, success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { info: h.toastInfo, success: h.toastSuccess, error: h.toastError },
+}));
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
@@ -604,10 +608,7 @@ function fullData(): void {
 
 function mount(overrides: Partial<ClubViewRow> = {}) {
   h.navigate.mockImplementation(
-    (options: {
-      search?:
-        { tag?: string; kind?: ClubThreadKind } | ((previous: typeof h.search) => typeof h.search);
-    }) => {
+    (options: { search?: typeof h.search | ((previous: typeof h.search) => typeof h.search) }) => {
       if (options.search) {
         h.search = typeof options.search === "function" ? options.search(h.search) : options.search;
       }
@@ -1279,12 +1280,60 @@ describe("ClubHub - `?tag=` jako kontrakt adresu", () => {
     expect(screen.getByLabelText("club.searchPlaceholder")).toHaveValue("");
   });
 
+  it("REGRESJA: tag zdjęty z adresu (Wstecz, rodzaj w szynie) zabiera swoją frazę", () => {
+    fullData();
+    h.search = { tag: "energetyka" };
+    const { rerender, queryClient } = mount();
+    const visit = (search: typeof h.search) => {
+      h.search = search;
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <ClubHub club={clubViewRow()} />
+        </QueryClientProvider>,
+      );
+    };
+    expect(h.searchArgs?.query).toBe("energetyka");
+    visit({});
+    expect(h.searchArgs?.query).toBe("");
+
+    // Fraza wpisana własnoręcznie po wejściu z tagu nie jest frazą tagu.
+    visit({ tag: "energetyka" });
+    fireEvent.change(screen.getByLabelText("club.searchPlaceholder"), {
+      target: { value: "gaz ziemny" },
+    });
+    visit({});
+    expect(h.searchArgs?.query).toBe("gaz ziemny");
+  });
+
   it("adres bez tagu nie rysuje chipa zawężenia", () => {
     fullData();
     h.search = {};
     mount();
 
     expect(screen.queryByText("club.inline.tagClear")).toBeNull();
+  });
+});
+
+describe("ClubHub - `?group=` z szyny na stronie wątku", () => {
+  const GROUP = "00000000-0000-4000-8000-0000000000a1";
+
+  it("REGRESJA: ustawia filtr działu i znika z adresu", () => {
+    fullData();
+    h.groups = [clubGroupRow({ id: GROUP })];
+    h.search = { group: GROUP, kind: "question" };
+    mount();
+    expect(h.threadArgs?.groupId).toBe(GROUP);
+    expect(screen.getByTestId("group-panel")).toBeInTheDocument();
+    const [target] = h.navigate.mock.calls[0];
+    expect(target).toMatchObject({ to: "/club/$clubSlug", replace: true });
+    expect(target.search({ group: GROUP, kind: "question" })).toEqual({ kind: "question" });
+  });
+
+  it("dział spoza klubu nie odsiewa strumienia", () => {
+    fullData();
+    h.search = { group: GROUP };
+    mount();
+    expect(h.threadArgs?.groupId).toBeNull();
   });
 });
 
@@ -1296,6 +1345,18 @@ describe("ClubHub - doładowanie kolejnej strony", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "club.loadMore" }));
     expect(h.fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("REGRESJA: w trybie „Wpisy” przycisk doładowuje ścianę, a nie wątki", () => {
+    fullData();
+    h.postsHasNextPage = true;
+    mount();
+    expect(screen.queryByRole("button", { name: "club.loadMore" })).toBeNull();
+    fireEvent.click(modeButton("posts"));
+    fireEvent.click(screen.getByRole("button", { name: "club.loadMore" }));
+
+    expect(h.fetchNextPosts).toHaveBeenCalledTimes(1);
+    expect(h.fetchNextPage).not.toHaveBeenCalled();
   });
 
   it("w trakcie doładowania przycisk jest zablokowany i mówi o tym", () => {
@@ -1379,12 +1440,15 @@ describe("ClubHub - ściana i reakcje", () => {
     expect(h.refetchPosts).toHaveBeenCalledTimes(1);
   });
 
-  it("usunięcie wpisu woła mutację usuwania", () => {
+  it("REGRESJA: odmowa usunięcia wpisu nie jest ciszą", () => {
     fullData();
     mount();
     fireEvent.click(screen.getAllByTestId("feed-delete")[0]);
 
-    expect(h.deleteMutate).toHaveBeenCalledWith("post-1");
+    expect(h.deleteMutate).toHaveBeenCalledWith("post-1", expect.anything());
+    const [, handlers] = h.deleteMutate.mock.calls[0];
+    handlers.onError();
+    expect(h.toastError).toHaveBeenCalledWith("club.post.deleteFailed");
   });
 
   it("reakcja na wątek jedzie z rodzajem i bieżącym stanem", () => {
@@ -1841,7 +1905,7 @@ describe("ClubHub - wpisy bez odpowiedzi", () => {
     ).toBeTruthy();
 
     const entry = await screen.findByTestId("unanswered-entry");
-    expect(screen.getByRole("main")).toContainElement(entry);
+    expect(entry.closest("aside")).toBeNull();
     expect(entry.compareDocumentPosition(screen.getByTestId("filters-group")) & AFTER).toBeTruthy();
     expect(
       entry.compareDocumentPosition(screen.getAllByTestId("feed-item")[0]!) & AFTER,
@@ -1881,6 +1945,18 @@ describe("ClubHub - dostępność warstwy czytania", () => {
     expect(violations, summarize(violations)).toEqual([]);
   });
 
+  it("nie dokłada drugiego <main> i trzyma obie szyny pod nagłówkiem strony", () => {
+    fullData();
+    const { container } = mount();
+
+    // Jedyne <main> strony daje `SiteChrome`.
+    expect(screen.queryByRole("main")).toBeNull();
+    const rails = Array.from(container.querySelectorAll("aside"));
+    expect(rails).toHaveLength(2);
+    // Stałe `top-20` chowało górę szyny pod nagłówkiem wyższym niż 80 px.
+    for (const rail of rails) expect(rail.style.top).toContain("var(--sticky-header-h, 4rem)");
+  });
+
   it("nagłówki schodzą po kolei: nazwa klubu to <h1>, grupy szyny to <h2>", () => {
     fullData();
     mount({ name_pl: "Klub Energetyczny" });
@@ -1889,9 +1965,8 @@ describe("ClubHub - dostępność warstwy czytania", () => {
     expect(within(railNav()).getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
     expect(within(railNav()).queryAllByRole("heading", { level: 3 })).toHaveLength(0);
     // Poniżej `lg` szyny nie ma - tytuły kart (<h3>) wiszą na nagłówku strumienia.
-    expect(
-      within(screen.getByRole("main")).getByRole("heading", { level: 2, name: STREAM_HEADING }),
-    ).toBeInTheDocument();
+    const stream = screen.getByRole("heading", { level: 2, name: STREAM_HEADING });
+    expect(stream.closest("aside")).toBeNull();
   });
 });
 

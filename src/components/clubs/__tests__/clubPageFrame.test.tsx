@@ -38,8 +38,11 @@ vi.mock("@/components/clubs/molecules/ClubContextLine", () => ({
   },
 }));
 vi.mock("@/components/clubs/molecules/ClubHubRail", () => ({
-  ClubHubRail: ({ onGroupChange }: { onGroupChange: () => void }) => (
-    <button onClick={onGroupChange}>Change group</button>
+  ClubHubRail: ({ onGroupChange }: { onGroupChange: (id: string | null) => void }) => (
+    <>
+      <button onClick={() => onGroupChange("group-1")}>Change group</button>
+      <button onClick={() => onGroupChange(null)}>All groups</button>
+    </>
   ),
   ClubHubSectionBar: () => <nav>Sections</nav>,
 }));
@@ -73,7 +76,13 @@ describe("club detail frame", () => {
     rerender(<ClubPageFrame club={club}>Updated content</ClubPageFrame>);
     expect(h.events.mock.calls.at(-1)?.[0].from).toBe(first);
     fireEvent.click(screen.getByRole("button", { name: "Change group" }));
-    expect(h.navigate).toHaveBeenCalledWith({
+    expect(h.navigate).toHaveBeenLastCalledWith({
+      to: "/club/$clubSlug",
+      params: { clubSlug: club.slug },
+      search: { group: "group-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "All groups" }));
+    expect(h.navigate).toHaveBeenLastCalledWith({
       to: "/club/$clubSlug",
       params: { clubSlug: club.slug },
       search: {},
@@ -111,6 +120,14 @@ describe("club detail frame", () => {
     h.hydrated = true;
     rerender(<ClubPageFrame club={club}>Content</ClubPageFrame>);
     expect(h.meeting.mock.calls.at(-1)?.[0]).toMatchObject({ canRsvp: true, canManage: true });
+  });
+
+  it("adds no second <main> and keeps both rails below the site header", () => {
+    const { container } = render(<ClubPageFrame club={clubViewRow()}>Content</ClubPageFrame>);
+    expect(screen.queryByRole("main")).toBeNull();
+    const rails = Array.from(container.querySelectorAll("aside"));
+    expect(rails).toHaveLength(2);
+    for (const rail of rails) expect(rail.style.top).toContain("var(--sticky-header-h, 4rem)");
   });
 
   it("puts one context line above the content and the section bar below it", () => {

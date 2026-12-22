@@ -59,6 +59,11 @@ function useFallbackId(prefix: string, provided?: string) {
   return provided ?? `${prefix}-${id}`;
 }
 
+/** Opis od wywołującego (podpowiedź, limit znaków) nie ginie, gdy dochodzi błąd. */
+function joinIds(...ids: (string | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
 export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputProps>(
   (
     {
@@ -70,6 +75,7 @@ export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputPro
       required,
       labelEditTarget,
       placeholder,
+      "aria-describedby": describedBy,
       ...rest
     },
     ref,
@@ -88,7 +94,7 @@ export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputPro
           required={required}
           placeholder={floatingPlaceholder(placeholder)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          aria-describedby={joinIds(describedBy, errorId)}
           className={cn("input", className)}
         />
         <label htmlFor={inputId} className="user-label" data-edit-target={labelEditTarget}>
@@ -142,8 +148,7 @@ export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTe
           rows={rows}
           placeholder={floatingPlaceholder(placeholder)}
           aria-invalid={error ? true : undefined}
-          // Opis od wywołującego (komu odpowiadam, limit znaków) nie ginie.
-          aria-describedby={[describedBy, errorId].filter(Boolean).join(" ") || undefined}
+          aria-describedby={joinIds(describedBy, errorId)}
           className={cn("input", className)}
         />
         <label htmlFor={inputId} className="user-label">

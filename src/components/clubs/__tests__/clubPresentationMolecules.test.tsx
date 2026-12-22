@@ -497,6 +497,24 @@ describe("ClubFollowButton - trzy stany obserwowania", () => {
     expect(screen.getByRole("button")).toBeDisabled();
   });
 
+  it("wariant minimalistyczny ma na dotyku pełne 44 px w obu wymiarach", () => {
+    render(
+      <ClubFollowButton
+        state={null}
+        pending={false}
+        disabled={false}
+        onChange={() => undefined}
+        compact
+      />,
+    );
+    // Rozmiar pod myszą (`h-7`) zostaje bez zmian.
+    expect(screen.getByRole("button")).toHaveClass(
+      "h-7",
+      "pointer-coarse:min-h-11",
+      "pointer-coarse:min-w-11",
+    );
+  });
+
   it("wariant minimalistyczny niesie nazwę w `aria-label` i też klika", () => {
     const onChange = vi.fn();
     const { rerender } = render(

@@ -8,13 +8,16 @@
 // pod całym strumieniem, który doładowuje się w trakcie przewijania, więc
 // prowadzący nigdy by do panelu nie doszedł - tam lista otwiera się
 // z przycisku obok „Filtrów", w rzędzie, który i tak stoi nad strumieniem.
+// W szynie stoją pierwsze trzy wpisy, bez zdania wstępu: pełna lista wypychała
+// najbliższe spotkanie poza ekran 800 i 900 px. Reszta rozwija się w miejscu,
+// a warstwa pokazuje od razu wszystko.
 //
 // MILCZY, GDY NIE MA CZEGO POKAZAĆ: ładowanie, pustka, awaria i baza przed
 // migracją wyglądają tak samo - to pomoc przy pracy, a nie ekran.
 //
 // WIERSZ ZAMASKOWANY nie dostaje inicjałów ani linku do profilu; baza nie
 // oddaje jego autora i interfejs nie ma go sugerować.
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Reply } from "lucide-react";
@@ -34,11 +37,13 @@ import { uiLang } from "@/lib/i18n/format";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { cn } from "@/lib/utils";
 
-const REPLY_LINK = cn(
+const PANEL_CONTROL = cn(
   HUB_CONTROL,
-  "ml-auto border-border/60 bg-card text-foreground transition-colors hover:border-primary/40 pointer-coarse:min-h-11",
+  "border-border/60 bg-card text-foreground transition-colors hover:border-primary/40 pointer-coarse:min-h-11",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 );
+
+const RAIL_ITEMS = 3;
 
 function UnansweredRow({
   item,
@@ -57,7 +62,7 @@ function UnansweredRow({
   const group = pickLocalized(item, "group_name", lang);
   const text = item.title ?? item.excerpt ?? t("club.hub.unanswered.attachmentPost");
   const reply = {
-    className: REPLY_LINK,
+    className: cn(PANEL_CONTROL, "ml-auto"),
     onClick: onFollow,
     "aria-label": t("club.hub.unanswered.replyAria", { title: text }),
   };
@@ -78,7 +83,11 @@ function UnansweredRow({
             <ClubFeedTime iso={item.createdAt} lang={lang} />
             {group !== "" ? ` · ${group}` : null}
           </p>
-          <p className="mt-1 line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere]">{text}</p>
+          {/* W szynie na niskim oknie (laptop 800 px) jeden wiersz: inaczej
+              najbliższe spotkanie pod spodem kończy się na samym nagłówku. */}
+          <p className="mt-1 line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere] xl:[@media(max-height:50rem)]:line-clamp-1">
+            {text}
+          </p>
           <div className="mt-1.5 flex items-center gap-2">
             {item.isNewcomer ? (
               <span className={cn(HUB_LABEL, HUB_LABEL_QUIET)}>
@@ -118,17 +127,24 @@ export function ClubUnansweredPanel({
   clubId,
   clubSlug,
   className,
+  showAll = false,
   onFollow,
 }: {
   clubId: string;
   clubSlug: string;
   className?: string;
+  /** Warstwa ma miejsce na całość; szyna dzieli ekran z innymi panelami. */
+  showAll?: boolean;
   /** Wejście w pozycję - warstwa na telefonie zamyka się razem z kliknięciem. */
   onFollow?: () => void;
 }) {
   const { t } = useTranslation();
   const { data } = useClubUnanswered(clubId);
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
   if (data === undefined || data.items.length === 0) return null;
+  const hidden = showAll ? 0 : Math.max(0, data.items.length - RAIL_ITEMS);
+  const items = hidden === 0 || expanded ? data.items : data.items.slice(0, RAIL_ITEMS);
 
   return (
     <ClubRailPanel
@@ -142,12 +158,27 @@ export function ClubUnansweredPanel({
         </span>
       }
     >
-      <p className="mb-2 text-xs text-muted-foreground">{t("club.hub.unanswered.lead")}</p>
-      <ul className="flex flex-col gap-2">
-        {data.items.map((item) => (
+      {showAll ? (
+        <p className="mb-2 text-xs text-muted-foreground">{t("club.hub.unanswered.lead")}</p>
+      ) : null}
+      <ul id={listId} className="flex flex-col gap-2">
+        {items.map((item) => (
           <UnansweredRow key={item.id} item={item} clubSlug={clubSlug} onFollow={onFollow} />
         ))}
       </ul>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded(!expanded)}
+          className={cn(PANEL_CONTROL, "mt-2 w-full justify-center")}
+        >
+          {expanded
+            ? t("club.hub.unanswered.less")
+            : t("club.hub.unanswered.more", { count: hidden })}
+        </button>
+      ) : null}
     </ClubRailPanel>
   );
 }
@@ -212,6 +243,7 @@ function UnansweredLayer({
           clubId={clubId}
           clubSlug={clubSlug}
           className="border-0 bg-transparent"
+          showAll
           onFollow={() => setOpen(false)}
         />
       </PopoverContent>

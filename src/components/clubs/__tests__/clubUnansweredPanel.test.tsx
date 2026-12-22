@@ -12,6 +12,7 @@
 // (5) Panel i przycisk na jednym ekranie to JEDNO zapytanie.
 // (6) WARSTWA NIE ODBIERA FOKUSU: wraca on na przycisk tylko wtedy, gdy
 //     naprawdę przepadł, a po opustoszeniu listy warstwa nie otwiera się sama.
+// (7) SZYNA POKAZUJE TRZY WPISY i rozwija resztę w miejscu; warstwa - wszystkie.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
@@ -50,6 +51,7 @@ import {
 } from "@/components/clubs/molecules/ClubUnansweredPanel";
 import { axeViolations, summarize } from "@/test/axe";
 import { clubKeys } from "@/lib/clubs/queryKeys";
+import { clubEn, clubPl } from "@/lib/i18n-club";
 import { CLUB_BASE_ISO, CLUB_IDS, clubRpc, resetClubRpc } from "@/test/clubs/fixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
@@ -193,6 +195,72 @@ describe("ClubUnansweredPanel - wiersze", () => {
 
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
+  });
+});
+
+describe("ClubUnansweredPanel - trzy pierwsze wpisy w szynie", () => {
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, i) => row({ item_id: `t${i}`, title: `Pytanie ${i + 1}` }));
+  const shown = () =>
+    items().map((item) => /Pytanie \d/.exec(item.textContent ?? "")?.[0] ?? item.textContent);
+
+  it("resztę rozwija przycisk, który mówi, ile jej jest, i trzyma fokus", async () => {
+    clubRpc.setData(RPC, rows(5));
+    const { container } = renderWithQueryClient(panel());
+
+    const button = await screen.findByRole("button", {
+      name: "club.hub.unanswered.more(count=2)",
+    });
+    expect(shown()).toEqual(["Pytanie 1", "Pytanie 2", "Pytanie 3"]);
+    expect(screen.queryByText("club.hub.unanswered.lead")).toBeNull();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveAttribute("aria-controls", screen.getByRole("list").id);
+
+    act(() => button.focus());
+    fireEvent.click(button);
+    expect(shown()).toHaveLength(5);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveTextContent("club.hub.unanswered.less");
+    const violations = await axeViolations(container);
+    expect(violations, summarize(violations)).toEqual([]);
+
+    fireEvent.click(button);
+    expect(shown()).toHaveLength(3);
+    expect(button).toHaveFocus();
+  });
+
+  it("trzy wpisy mieszczą się bez przycisku", async () => {
+    clubRpc.setData(RPC, rows(3));
+    renderWithQueryClient(panel());
+    await screen.findByRole("list");
+    expect(items()).toHaveLength(3);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("warstwa poniżej `xl` pokazuje od razu wszystkie", async () => {
+    clubRpc.setData(RPC, rows(5));
+    renderWithQueryClient(entry());
+    fireEvent.click(await screen.findByRole("button"));
+    const layer = await screen.findByRole("dialog");
+    expect(within(layer).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(layer).getByText("club.hub.unanswered.lead")).toBeInTheDocument();
+    expect(within(layer).queryByRole("button")).toBeNull();
+  });
+
+  it("przycisk odmienia liczbę po polsku i po angielsku", () => {
+    const pl = clubPl.club.hub.unanswered;
+    const en = clubEn.club.hub.unanswered;
+    expect([pl.more_one, pl.more_few, pl.more_many, pl.more_other]).toEqual([
+      "Pokaż jeszcze {{count}} wpis",
+      "Pokaż jeszcze {{count}} wpisy",
+      "Pokaż jeszcze {{count}} wpisów",
+      "Pokaż jeszcze {{count}} wpisów",
+    ]);
+    expect([en.more_one, en.more_other]).toEqual([
+      "Show {{count}} more post",
+      "Show {{count}} more posts",
+    ]);
   });
 });
 

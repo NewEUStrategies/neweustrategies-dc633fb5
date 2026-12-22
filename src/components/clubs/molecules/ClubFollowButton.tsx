@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Bell, BellOff, BellRing, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  CLUB_HOVER_ICON_ONLY,
   ClubHoverActionBody,
   clubHoverActionClass,
 } from "@/components/clubs/atoms/ClubHoverAction";
@@ -57,6 +58,7 @@ export function ClubFollowButton({
         className={clubHoverActionClass({
           active: state === "subscribed",
           disabled: pending || disabled,
+          className: CLUB_HOVER_ICON_ONLY,
         })}
       >
         <ClubHoverActionBody icon={pending ? Loader2 : Icon} label={label} />

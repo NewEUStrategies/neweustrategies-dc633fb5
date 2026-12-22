@@ -210,7 +210,7 @@ function StatCard({
   const body = (
     <>
       <span
-        className="relative z-10 text-[9px] font-bold uppercase tracking-[0.28em] transition-colors duration-300 group-hover:!text-[color:var(--cp-hover-ink)] group-focus-visible:!text-[color:var(--cp-hover-ink)]"
+        className="relative z-10 text-xs font-bold uppercase tracking-wide transition-colors duration-300 group-hover:!text-[color:var(--cp-hover-ink)] group-focus-visible:!text-[color:var(--cp-hover-ink)]"
         style={{ color: highlight ? "var(--cp-gold-ink)" : "var(--cp-muted)" }}
       >
         {label}

@@ -82,7 +82,10 @@ const h = vi.hoisted(() => ({
   groups: [] as unknown[],
   /** Zapytanie o działy w locie: `data` jeszcze nie istnieje. */
   groupsHang: false,
-  /** Identyfikator klubu, z jakim trasa poprosiła o autozapis szkicu. */
+  /** Zalogowane konto (`null` = gość). */
+  user: null as { id: string } | null,
+  /** Konto i klub, z jakimi trasa poprosiła o autozapis szkicu. */
+  draftUserId: undefined as string | undefined,
   draftClubId: undefined as string | undefined,
   /** Tytuł i treść, które trasa oddała autozapisowi w ostatnim renderze. */
   draftTitle: undefined as string | undefined,
@@ -90,6 +93,7 @@ const h = vi.hoisted(() => ({
   draftRestored: null as { title: string; body: string; savedAt: number } | null,
   draftSavedAt: null as number | null,
   draftDiscard: vi.fn(),
+  draftResume: vi.fn(),
   draftClear: vi.fn(),
   create: vi.fn<(vars: CreateThreadVars) => Promise<CreateThreadResult>>(),
   toastSuccess: vi.fn(),
@@ -105,8 +109,8 @@ vi.mock("@/lib/i18n-club", () => ({ ensureClubI18n: () => undefined }));
 // jest prawdą (klucz karty niesie WIDZA), a domyślny kontekst haka - bez
 // providera w drzewie testu - mówi „sesja w locie” bez końca. Widz jest
 // anonimowy, bo autorytet (`can_post_thread`, `can_moderate`) i tak przychodzi
-// z RPC `club_view`, a nie z sesji.
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null, loading: false }) }));
+// z RPC `club_view`, a nie z sesji; konto nazywa tylko test klucza szkicu.
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user, loading: false }) }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 // Klucz idempotencji jest LOSOWY w produkcji, a jego wartość jest przedmiotem
 // asercji (jeden klucz na akcję), więc atrapa liczy wywołania i numeruje klucze.
@@ -135,13 +139,20 @@ vi.mock("@/lib/clubs/api", async (importOriginal) => ({
   createClubThread: h.create,
 }));
 vi.mock("@/lib/clubs/useThreadDraft", () => ({
-  useThreadDraft: (clubId: string | undefined, title: string, body: string) => {
+  useThreadDraft: (
+    userId: string | undefined,
+    clubId: string | undefined,
+    title: string,
+    body: string,
+  ) => {
+    h.draftUserId = userId;
     h.draftClubId = clubId;
     h.draftTitle = title;
     h.draftBody = body;
     return {
       restored: h.draftRestored,
       savedAt: h.draftSavedAt,
+      resume: h.draftResume,
       discard: h.draftDiscard,
       clear: h.draftClear,
     };
@@ -402,12 +413,16 @@ beforeEach(() => {
   h.clubHangs = false;
   h.groups = [clubGroupRow()];
   h.groupsHang = false;
+  h.user = null;
+  h.draftUserId = undefined;
   h.draftClubId = undefined;
   h.draftTitle = undefined;
   h.draftBody = undefined;
   h.draftRestored = null;
   h.draftSavedAt = null;
   h.draftDiscard.mockReset();
+  h.draftResume.mockReset();
+  h.draftResume.mockImplementation(() => h.draftRestored);
   h.draftClear.mockReset();
   h.idempotencyCalls = 0;
   h.create
@@ -632,11 +647,13 @@ describe("droplista działów - tylko tam, gdzie wolno pisać", () => {
     expect(publishButton()).toBeDisabled();
   });
 
-  it("autozapis szkicu jest kluczowany KLUBEM, nie działem", async () => {
+  it("autozapis szkicu jest kluczowany OSOBĄ i KLUBEM, nie działem", async () => {
+    h.user = { id: "user-1" };
     await mount();
     await waitFor(() => {
       expect(h.draftClubId).toBe(CLUB_IDS.club);
     });
+    expect(h.draftUserId).toBe("user-1");
   });
 });
 
@@ -1192,7 +1209,9 @@ describe("szkic - pasek wznowienia i znacznik autozapisu", () => {
     fireEvent.click(screen.getByRole("button", { name: "club.composer.draftRestore" }));
     expect((titleField() as HTMLInputElement).value).toBe("Zaczęty tytuł");
     expect((bodyField() as HTMLTextAreaElement).value).toBe("Zaczęta treść");
-    expect(h.draftDiscard).toHaveBeenCalledTimes(1);
+    // Nie `discard`: tekst, który stał w polach, ma zostać w pasku.
+    expect(h.draftResume).toHaveBeenCalledTimes(1);
+    expect(h.draftDiscard).not.toHaveBeenCalled();
   });
 
   it("odrzucenie szkicu nie rusza pól - tekst w formularzu należy do autora", async () => {
