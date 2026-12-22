@@ -187,7 +187,7 @@ SELECT ok(
   'authenticated pisze, usuwa, moderuje (prawo sprawdza cialo) i pyta o podpowiedzi czlonkow');
 
 SELECT ok(
-  NOT has_function_privilege('authenticated', 'public.club_post_author_alias(uuid,uuid)', 'EXECUTE')
+  NOT has_function_privilege('authenticated', 'public.club_post_author_alias(uuid,uuid,boolean)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.club_user_can_read(uuid,uuid,uuid)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.club_link_snapshot_normalize(jsonb)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.club_post_seam_context(uuid)', 'EXECUTE')
@@ -197,7 +197,7 @@ SELECT ok(
 SELECT ok(
   EXISTS (
     SELECT 1 FROM unnest((SELECT proconfig FROM pg_proc
-                           WHERE oid = 'public.club_post_author_alias(uuid,uuid)'::regprocedure)) c
+                           WHERE oid = 'public.club_post_author_alias(uuid,uuid,boolean)'::regprocedure)) c
      WHERE c LIKE 'search_path=%extensions%'),
   'pseudonim komentarza (pgcrypto) ma extensions na search_path');
 
@@ -650,11 +650,11 @@ SELECT is(
 SELECT is(
   (SELECT author_alias FROM public.club_post_comments_list(current_setting('test.p2')::uuid, 10)
     WHERE id = current_setting('test.k2c')::uuid),
-  public.club_post_author_alias(current_setting('test.p2')::uuid, 'c9000000-0000-0000-0000-000000000003'),
+  public.club_post_author_alias(current_setting('test.p2')::uuid, 'c9000000-0000-0000-0000-000000000003', false),
   'chatham: pseudonim stabilny (ta sama funkcja per wpis)');
 SELECT isnt(
-  public.club_post_author_alias(current_setting('test.p2')::uuid, 'c9000000-0000-0000-0000-000000000003'),
-  public.club_post_author_alias(current_setting('test.p1')::uuid, 'c9000000-0000-0000-0000-000000000003'),
+  public.club_post_author_alias(current_setting('test.p2')::uuid, 'c9000000-0000-0000-0000-000000000003', false),
+  public.club_post_author_alias(current_setting('test.p1')::uuid, 'c9000000-0000-0000-0000-000000000003', false),
   'pseudonim tej samej osoby rozny pod roznymi wpisami');
 
 -- ----------------------------------------------------------------------------
