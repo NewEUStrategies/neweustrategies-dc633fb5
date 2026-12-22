@@ -66,6 +66,7 @@ const NOW_MS = Date.parse(CLUB_BASE_ISO);
 const LABELS: ModerationLogLabels = {
   action: (value) => `akcja:${value}`,
   target: (value) => `cel:${value}`,
+  hiddenReporter: "Zgłaszający ukryty",
 };
 
 function filters(overrides: Partial<ModerationLogFilterState> = {}): ModerationLogFilterState {
@@ -231,6 +232,19 @@ describe("filtr dziennika", () => {
     };
 
     expect(moderationLogHaystack(raw, LABELS)).not.toContain("null");
+  });
+
+  it("ukrytego zgłaszającego znajduje napis z ekranu, a nie słowo „null”", () => {
+    const rows = [
+      moderationLogRow({ id: "log-own", moderator_name: null, reason: "" }),
+      moderationLogRow({ id: "log-jan", moderator_name: "Jan" }),
+    ];
+    const found = (query: string) =>
+      filterModerationLog(rows, filters({ query }), LABELS).map((r) => r.id);
+
+    expect(found("ukryty")).toEqual(["log-own"]);
+    expect(found("null")).toEqual([]);
+    expect(found("jan")).toEqual(["log-jan"]);
   });
 });
 

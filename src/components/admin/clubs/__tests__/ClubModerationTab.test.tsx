@@ -1028,6 +1028,27 @@ describe("dziennik moderacji", () => {
     expect(screen.getAllByText("adminClubs.moderation.action.delete")).toHaveLength(2);
   });
 
+  it("zgłoszenie własnej wypowiedzi mówi, że zgłaszający jest ukryty, i dlaczego", () => {
+    h.log = [
+      moderationLogRow({ id: "l1", moderator_name: null }),
+      moderationLogRow({ id: "l2", moderator_name: "Jan Kowalski" }),
+    ];
+    panel();
+
+    // Dwa układy: tabela i karta. Powód jest w dymku i dla czytnika ekranu.
+    const hints = screen.getAllByTitle("adminClubs.moderation.reporterHiddenHint");
+    expect(hints).toHaveLength(2);
+    for (const hint of hints) {
+      expect(hint).toHaveTextContent("adminClubs.moderation.reporterHidden");
+      expect(hint.querySelector(".sr-only")).toHaveTextContent("reporterHiddenHint");
+    }
+
+    const search = screen.getByLabelText("adminClubs.moderation.logSearchPlaceholder");
+    fireEvent.change(search, { target: { value: "reporterHidden" } });
+    expect(screen.queryByText("Jan Kowalski")).toBeNull();
+    expect(screen.getAllByTitle("adminClubs.moderation.reporterHiddenHint")).toHaveLength(2);
+  });
+
   it("wpis BEZ powodu pokazuje kreskę w tabeli i nic w karcie", () => {
     h.log = [moderationLogRow({ id: "l1", reason: "" })];
     panel();

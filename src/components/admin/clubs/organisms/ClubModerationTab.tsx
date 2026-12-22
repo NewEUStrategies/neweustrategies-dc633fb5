@@ -474,6 +474,20 @@ function BannedMembersCard({ clubId }: { clubId: string }) {
 // ---------------------------------------------------------------------------
 // Dziennik moderacji
 // ---------------------------------------------------------------------------
+
+/** Osoba z wpisu; zgłoszenie własnej wypowiedzi czytającego przychodzi bez nazwiska. */
+function LogPerson({ name }: { name: string | null }) {
+  const { t } = useTranslation();
+  if (name !== null) return name;
+  const hint = t("adminClubs.moderation.reporterHiddenHint");
+  return (
+    <span className="font-normal text-muted-foreground" title={hint}>
+      {t("adminClubs.moderation.reporterHidden")}
+      <span className="sr-only">. {hint}</span>
+    </span>
+  );
+}
+
 function ModerationLogCard({ clubId }: { clubId: string }) {
   const { t, i18n } = useTranslation();
   const logQ = useClubModerationLog(clubId);
@@ -504,7 +518,11 @@ function ModerationLogCard({ clubId }: { clubId: string }) {
       filterModerationLog(
         inWindow,
         { action, target, query, period },
-        { action: label, target: (value: string) => targetLabel(value, t) },
+        {
+          action: label,
+          target: (value: string) => targetLabel(value, t),
+          hiddenReporter: t("adminClubs.moderation.reporterHidden"),
+        },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [inWindow, action, target, query, period, t],
@@ -624,7 +642,9 @@ function ModerationLogCard({ clubId }: { clubId: string }) {
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                         {formatDateTime(r.created_at, i18n.language)}
                       </TableCell>
-                      <TableCell className="text-sm">{r.moderator_name}</TableCell>
+                      <TableCell className="text-sm">
+                        <LogPerson name={r.moderator_name} />
+                      </TableCell>
                       <TableCell>
                         <ClubModerationLogBadge action={r.action} label={label(r.action)} />
                       </TableCell>
@@ -645,7 +665,9 @@ function ModerationLogCard({ clubId }: { clubId: string }) {
                 <li key={r.id} className="rounded-lg border border-border/60 p-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ClubModerationLogBadge action={r.action} label={label(r.action)} />
-                    <span className="text-sm font-medium">{r.moderator_name}</span>
+                    <span className="text-sm font-medium">
+                      <LogPerson name={r.moderator_name} />
+                    </span>
                     <span className="ml-auto text-xs text-muted-foreground">
                       {formatDateTime(r.created_at, i18n.language)}
                     </span>
