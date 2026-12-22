@@ -2470,6 +2470,7 @@ export type Database = {
       }
       club_events: {
         Row: {
+          agenda: Json
           all_day: boolean
           anchor_event_id: string | null
           capacity: number | null
@@ -2498,6 +2499,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agenda?: Json
           all_day?: boolean
           anchor_event_id?: string | null
           capacity?: number | null
@@ -2525,6 +2527,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agenda?: Json
           all_day?: boolean
           anchor_event_id?: string | null
           capacity?: number | null
@@ -33063,6 +33066,7 @@ export type Database = {
         Args: { _role: string; _role_expires_at: string }
         Returns: string
       }
+      club_event_agenda_normalize: { Args: { p_agenda: Json }; Returns: Json }
       club_event_attendees: {
         Args: { p_event_id: string; p_limit?: number }
         Returns: {
@@ -33088,6 +33092,7 @@ export type Database = {
       club_event_view: {
         Args: { p_club_id: string; p_slug: string }
         Returns: {
+          agenda: Json
           all_day: boolean
           anchor_event_id: string
           can_manage: boolean

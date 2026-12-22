@@ -12,6 +12,7 @@
 import { pickLocalized, type LocaleCode } from "@/lib/i18n/pickLocalized";
 
 import type { Database, Json } from "@/integrations/supabase/types";
+import type { ClubAgendaBlock } from "./meetingAgenda";
 
 type Fn = Database["public"]["Functions"];
 type RowOf<T> = T extends readonly (infer R)[] ? R : never;
@@ -150,23 +151,30 @@ export type ClubEventAttendeeRow = NullableCols<
   "avatar_url" | "profile_slug" | "headline"
 >;
 
-/** Pojedyncze spotkanie po slugu - ten sam kształt, co wiersz kalendarza. */
-export type ClubEventViewRow = NullableCols<
-  RowOf<Fn["club_event_view"]["Returns"]>,
-  | "group_id"
-  | "thread_id"
-  | "anchor_event_id"
-  | "description_pl"
-  | "description_en"
-  | "ends_at"
-  | "location"
-  | "meeting_url"
-  | "capacity"
-  | "my_rsvp"
-  | "thread_slug"
-  | "group_name_pl"
-  | "group_name_en"
->;
+/**
+ * Pojedyncze spotkanie po slugu: wiersz kalendarza i agenda. Baza sprzed migracji
+ * `20261221220000` nie zwraca pola `agenda` i to jest co innego niż pusta lista:
+ * nie wolno wtedy proponować edycji, bo wpisana agenda przepadłaby po cichu.
+ */
+export type ClubEventViewRow = Omit<
+  NullableCols<
+    RowOf<Fn["club_event_view"]["Returns"]>,
+    | "group_id"
+    | "thread_id"
+    | "anchor_event_id"
+    | "description_pl"
+    | "description_en"
+    | "ends_at"
+    | "location"
+    | "meeting_url"
+    | "capacity"
+    | "my_rsvp"
+    | "thread_slug"
+    | "group_name_pl"
+    | "group_name_en"
+  >,
+  "agenda"
+> & { agenda?: ClubAgendaBlock[] };
 
 export function toRsvpPresentState(value: string): ClubRsvpPresentState {
   return value === "maybe" ? "maybe" : "going";

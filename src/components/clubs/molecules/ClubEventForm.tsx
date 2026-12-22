@@ -11,13 +11,23 @@
 // CZAS: pola `datetime-local` / `date` niosą czas LOKALNY bez strefy, a do
 // bazy jedzie ISO ze strefą. Wydarzenie całodniowe kotwiczymy w POŁUDNIE, bo
 // północ po przeliczeniu na UTC wypada dzień wcześniej w całej Europie.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, Clock, Link as LinkIcon, MapPin, Type, Users } from "lucide-react";
+import {
+  CalendarDays,
+  Clock,
+  Link as LinkIcon,
+  ListOrdered,
+  MapPin,
+  Type,
+  Users,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ClubAgendaField } from "./ClubAgendaField";
 import { ClubDateTimeInput } from "./ClubDateTimeInput";
+import { ClubErrorNotice } from "./ClubErrorNotice";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -58,18 +68,52 @@ import {
   clubEventStartPreset,
   toLocalInputValue,
 } from "@/lib/clubs/workspaceForms";
+import { buildClubAgenda, clubAgendaDraft, type ClubAgendaDraft } from "@/lib/clubs/agendaForm";
 import { clubEventSlug } from "@/lib/clubs/eventSlug";
+import type { ClubAgendaBlock } from "@/lib/clubs/meetingAgenda";
+
+/** Pola, które formularz pokazuje. Ma je i wiersz kalendarza, i strona spotkania. */
+export type ClubEventFormInitial = Pick<
+  ClubEventRow,
+  | "id"
+  | "slug"
+  | "title_pl"
+  | "title_en"
+  | "description_pl"
+  | "description_en"
+  | "kind"
+  | "status"
+  | "all_day"
+  | "starts_at"
+  | "ends_at"
+  | "location"
+  | "meeting_url"
+  | "rsvp_enabled"
+  | "capacity"
+>;
 
 export function ClubEventForm({
   open,
   initial,
+  agenda,
+  onAgendaRetry,
+  focusAgenda,
   pending,
   onOpenChange,
   onSubmit,
 }: {
   open: boolean;
   /** `null` = nowe wydarzenie. */
-  initial: ClubEventRow | null;
+  initial: ClubEventFormInitial | null;
+  /**
+   * Agenda z bazy. `null` = baza jej jeszcze nie zna, `undefined` = odczyt trwa:
+   * w obu razach pól nie ma, bo wpisane bloki przepadłyby przy zapisie.
+   */
+  agenda?: ClubAgendaBlock[] | null;
+  /** Podane po nieudanym odczycie. Zapis reszty pól nie rusza wtedy agendy. */
+  onAgendaRetry?: () => void;
+  /** Otwarte z sekcji agendy, więc baza ją zna: okno staje na niej od razu. */
+  focusAgenda?: boolean;
   pending: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (input: ClubEventUpsertInput) => void;
@@ -97,6 +141,17 @@ export function ClubEventForm({
     initial?.capacity !== null && initial?.capacity !== undefined ? String(initial.capacity) : "",
   );
 
+  // `null` = nikt nie ruszył listy, więc zapis nie niesie klucza `agenda`
+  // i lista w bazie zostaje taka, jaka jest.
+  const [agendaEdit, setAgendaEdit] = useState<ClubAgendaDraft | null>(null);
+  const agendaDraft = agendaEdit ?? (agenda ? clubAgendaDraft(agenda) : null);
+  // Lista dochodzi po otwarciu okna i wydłuża sekcję, więc widok ustawia się wtedy
+  // drugi raz. Fokusu nie zabiera: kto zaczął wypełniać inne pole, zostaje przy nim.
+  const agendaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement === agendaRef.current) agendaRef.current?.scrollIntoView();
+  }, [agenda]);
+
   // Tytuł w drugim języku nie jest wymagany od kuratora - baza wymaga obu
   // (CHECK na długość), więc pusty przepisujemy z tego, który wpisano.
   // Reguły składania payloadu i przeliczania terminu mieszkają w
@@ -120,7 +175,10 @@ export function ClubEventForm({
 
   const submit = () => {
     if (invalid) return;
-    onSubmit(buildClubEventUpsert(draft, editing ? initial.id : null, Date.now()));
+    onSubmit({
+      ...buildClubEventUpsert(draft, editing ? initial.id : null, Date.now()),
+      ...(agendaEdit && { agenda: buildClubAgenda(agendaEdit) }),
+    });
   };
 
   // Presety terminu: kurator najczęściej ustawia "dziś/jutro 18:00" i domyka
@@ -140,7 +198,14 @@ export function ClubEventForm({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl lg:max-w-5xl">
+      <DialogContent
+        className="max-h-[92vh] overflow-y-auto sm:max-w-3xl lg:max-w-5xl"
+        onOpenAutoFocus={(event) => {
+          if (!focusAgenda) return;
+          event.preventDefault();
+          agendaRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-primary" aria-hidden />
@@ -359,6 +424,25 @@ export function ClubEventForm({
                 </Field>
               </div>
             </Section>
+
+            {/* Na końcu kolumny: agenda dochodzi po odczycie z bazy i nie może
+                przesunąć pól, które ktoś już wypełnia. */}
+            {agendaDraft !== null || onAgendaRetry || focusAgenda ? (
+              <div ref={agendaRef} tabIndex={-1} className="min-w-0 outline-none">
+                <Section
+                  icon={<ListOrdered className="h-4 w-4" aria-hidden />}
+                  title={t("club.agenda.title")}
+                >
+                  {agendaDraft !== null ? (
+                    <ClubAgendaField draft={agendaDraft} onChange={setAgendaEdit} />
+                  ) : onAgendaRetry ? (
+                    <ClubErrorNotice compact onRetry={onAgendaRetry} />
+                  ) : (
+                    <div className="h-24 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
+                  )}
+                </Section>
+              </div>
+            ) : null}
           </div>
 
           <aside className="lg:sticky lg:top-2 lg:self-start">

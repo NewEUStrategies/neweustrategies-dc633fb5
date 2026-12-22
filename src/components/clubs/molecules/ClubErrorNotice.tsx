@@ -50,7 +50,7 @@ export function ClubErrorNotice({
         <p className="max-w-md text-sm text-muted-foreground">{t("club.error.body")}</p>
       </div>
       {onRetry ? (
-        <Button size="sm" variant="outline" onClick={onRetry}>
+        <Button type="button" size="sm" variant="outline" onClick={onRetry}>
           <RotateCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
           {t("club.error.retry")}
         </Button>

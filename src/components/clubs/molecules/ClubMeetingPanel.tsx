@@ -30,15 +30,11 @@ import {
   clubEventToneClass,
 } from "@/components/clubs/atoms/ClubWorkspaceBadges";
 import { useClubEventAttendees } from "@/lib/clubs/useClubNetwork";
-import {
-  useClubEventRsvp,
-  useDeleteClubEvent,
-  useUpsertClubEvent,
-} from "@/lib/clubs/useClubWorkspace";
+import { useClubEventRsvp, useDeleteClubEvent } from "@/lib/clubs/useClubWorkspace";
 import { toEventKind, type ClubEventRow, type ClubRsvpState } from "@/lib/clubs/workspaceTypes";
 import { formatDate, uiLang } from "@/lib/i18n/format";
 import { MoreLink } from "@/components/clubs/molecules/ClubHubContext";
-import { ClubEventForm } from "@/components/clubs/molecules/ClubEventForm";
+import { ClubEventEditorLazy } from "@/components/clubs/molecules/ClubEventEditorLazy";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -131,7 +127,6 @@ export function ClubMeetingPanel({
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ClubEventRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const upsert = useUpsertClubEvent(clubId);
   const remove = useDeleteClubEvent(clubId);
 
   const attendeesQ = useClubEventAttendees({
@@ -149,23 +144,13 @@ export function ClubMeetingPanel({
 
   const form =
     canManage && formOpen ? (
-      <ClubEventForm
+      <ClubEventEditorLazy
         // Klucz przestawia stan formularza przy zmianie trybu: bez niego
         // "edytuj" po "dodaj" pokazałoby puste pola.
         key={editing?.id ?? "new"}
-        open={formOpen}
+        clubId={clubId}
         initial={editing}
-        pending={upsert.isPending}
-        onOpenChange={setFormOpen}
-        onSubmit={(input) =>
-          upsert.mutate(input, {
-            onSuccess: () => {
-              setFormOpen(false);
-              toast.success(t("club.eventForm.saved"));
-            },
-            onError: () => toast.error(t("club.eventForm.failed")),
-          })
-        }
+        onClose={() => setFormOpen(false)}
       />
     ) : null;
 
