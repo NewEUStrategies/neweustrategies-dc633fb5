@@ -448,7 +448,7 @@ export function ClubPostComposer({
             type="file"
             multiple
             accept={CLUB_POST_ACCEPT_ATTR}
-            className="sr-only"
+            hidden
             onChange={(event) => void handleFiles(event.target.files)}
           />
           {/* Szybkie wejścia jak w każdym kompozytorze publikacji: zdjęcie,

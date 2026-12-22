@@ -377,6 +377,8 @@ describe("ClubPostComposer - załączniki", () => {
     );
     const opened = vi.fn<() => void>();
     fileField(container).addEventListener("click", opened);
+    // Ukryte NAPRAWDĘ: wejście bez nazwy nie ma być przystankiem klawiatury.
+    expect(fileField(container)).not.toBeVisible();
 
     fireEvent.click(mediaButton());
 

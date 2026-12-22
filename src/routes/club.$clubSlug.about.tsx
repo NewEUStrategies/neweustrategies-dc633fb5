@@ -27,6 +27,7 @@ import {
   clubAboutAction,
   clubAboutErrorKey,
   clubAboutTermKeys,
+  clubJoinRequested,
   clubJoinToastKey,
   clubRulesAcceptVisible,
   myClubNotifyLevel,
@@ -108,6 +109,7 @@ function ClubAbout() {
     myStatus: club.my_status,
     joinPolicy: club.join_policy,
   });
+  const requested = clubJoinRequested({ myStatus: club.my_status, joinPolicy: club.join_policy });
 
   return (
     <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
@@ -133,7 +135,7 @@ function ClubAbout() {
       ) : null}
 
       {rules ? (
-        <Card id={CLUB_RULES_ANCHOR} className="mt-6 scroll-mt-24">
+        <Card id={CLUB_RULES_ANCHOR} className="mt-6">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <ScrollText className="h-4 w-4" />
@@ -200,15 +202,18 @@ function ClubAbout() {
               <p className="text-sm text-muted-foreground">{t(action.noticeKey)}</p>
             ) : (
               <Button
+                variant={requested ? "outline" : "default"}
                 disabled={joinM.isPending}
-                onClick={() =>
+                aria-disabled={requested || undefined}
+                onClick={() => {
+                  if (requested) return;
                   joinM.mutate(club.id, {
                     onSuccess: (status) => toast.success(t(clubJoinToastKey(status))),
                     onError: (error) => toast.error(t(clubAboutErrorKey(error))),
-                  })
-                }
+                  });
+                }}
               >
-                {t(action.labelKey)}
+                {t(requested ? "club.hub.identity.requestSent" : action.labelKey)}
               </Button>
             )}
           </CardContent>

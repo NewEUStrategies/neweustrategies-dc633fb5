@@ -859,6 +859,27 @@ describe("ClubHub - cztery stany danych", () => {
     expect(screen.getByText("club.hub.feed.empty.posts")).toBeInTheDocument();
   });
 
+  it("pustka pod porządkiem, który ODSIEWA wątki, nie udaje pustego klubu", () => {
+    h.threadPages = [{ rows: [] }];
+    mount();
+    fireEvent.click(modeButton("threads"));
+    fireEvent.change(screen.getByLabelText("club.sort.label"), { target: { value: "mine" } });
+
+    expect(screen.getByText("club.filters.empty")).toBeInTheDocument();
+    expect(screen.queryByText("club.hub.feed.empty.threads")).toBeNull();
+  });
+
+  it("zawężenie wątków nie tłumaczy pustki w trybie, którego nie dotyczy", () => {
+    h.threadPages = [{ rows: [] }];
+    h.postPages = [{ rows: [], total: 0 }];
+    mount();
+    fireEvent.click(screen.getByTestId("anchored-on"));
+    fireEvent.click(modeButton("posts"));
+
+    expect(screen.getByText("club.hub.feed.empty.posts")).toBeInTheDocument();
+    expect(screen.queryByText("club.filters.empty")).toBeNull();
+  });
+
   it("dane CZĘŚCIOWE: brak biblioteki i kalendarza nie odbiera huba", () => {
     h.threadPages = [{ rows: threadRows(2) }];
     h.documents = undefined;
@@ -996,6 +1017,34 @@ describe("ClubHub - sprzężenie zawężeń z trybem strumienia", () => {
     expect(h.search.kind).toBeUndefined();
     expect(h.search.post).toBe("wpis");
     expect(screen.getByTestId("filters-trigger")).toHaveFocus();
+  });
+
+  it("zdjęcie rodzaju zostawia czytelnika przy wątkach, a nie wrzuca go w poprzedni tryb", () => {
+    fullData();
+    const { rerender, queryClient } = mount();
+    const refresh = (): void =>
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <ClubHub club={clubViewRow()} />
+        </QueryClientProvider>,
+      );
+    fireEvent.click(modeButton("posts"));
+    // Kafelek szyny zmienia sam adres - tryb „wpisy” czeka pod spodem.
+    h.search = { kind: "question" };
+    refresh();
+    expect(modeButton("threads")).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: translateKey("club.filters.remove", { name: "club.kind.question" }),
+      }),
+    );
+    refresh();
+
+    expect(h.search.kind).toBeUndefined();
+    expect(modeButton("threads")).toHaveAttribute("aria-checked", "true");
+    // Bez trybu wątków przycisk „Filtry” znika, a z nim fokus po chipie.
+    expect(h.filters?.threadFilters).toBe(true);
   });
 
   it("liczniki trybów jadą z zapytań, które hub i tak wykonuje", () => {
@@ -1675,6 +1724,7 @@ describe("ClubHub - prawa szyna i granice uprawnień", () => {
 });
 
 describe("ClubHub - dostępność warstwy czytania", () => {
+  const STREAM_HEADING = "club.hub.feed.modeLabel";
   // `landmark-unique` jest tu ARTEFAKTEM ŚRODOWISKA, nie usterką: nawigacja
   // sekcji stoi w dwóch nośnikach (kolumna `lg:block`, pasek `lg:hidden`)
   // i w przeglądarce w danym momencie widoczny jest DOKŁADNIE jeden. happy-dom
@@ -1698,6 +1748,10 @@ describe("ClubHub - dostępność warstwy czytania", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Klub Energetyczny");
     expect(within(railNav()).getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
     expect(within(railNav()).queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    // Poniżej `lg` szyny nie ma - tytuły kart (<h3>) wiszą na nagłówku strumienia.
+    expect(
+      within(screen.getByRole("main")).getByRole("heading", { level: 2, name: STREAM_HEADING }),
+    ).toBeInTheDocument();
   });
 });
 

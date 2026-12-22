@@ -127,11 +127,14 @@ export function ClubCreatePanel(props: ClubCreatePanelProps) {
   };
 
   const collapse = (): void => {
-    // Fokus wraca na linię tylko wtedy, gdy był w chowanym formularzu -
-    // publikacja kończy się w tle i nie ma prawa wyrwać go z innego miejsca.
-    const holdsFocus = formRef.current?.contains(document.activeElement) === true;
+    // Fokus wraca na linię, gdy był w chowanym formularzu albo gdy nie ma go
+    // nikt: przeglądarka zdejmuje go z „Opublikuj" na czas wysyłki. Z innego
+    // miejsca publikacja w tle go nie wyrywa, a strony nie przewija.
+    const active = document.activeElement;
+    const reclaim =
+      active === null || active === document.body || formRef.current?.contains(active) === true;
     flushSync(() => setOpen(false));
-    if (holdsFocus) openerRef.current?.focus();
+    if (reclaim) openerRef.current?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {

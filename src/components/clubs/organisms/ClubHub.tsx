@@ -20,11 +20,11 @@
 // stronie „O klubie".
 //
 // STOPNIOWANIE. Poniżej `lg` znika lewa kolumna (jej nawigacja wraca jako
-// poziomy pasek nad strumieniem, a działy - w „Filtrach"), poniżej `xl` znika prawa (jej panele lądują
-// POD strumieniem, nie nad - na telefonie treść ma być pierwsza). To jest
-// świadomie inne niż "wszystko w jednej kolumnie w kolejności DOM": kontekst
-// wypchnięty nad strumień oznaczałby, że na telefonie pierwsze, co widać po
-// nagłówku, to pięć kafelków, a nie rozmowa.
+// poziomy pasek nad strumieniem, a działy - w „Filtrach"), poniżej `xl` znika
+// prawa (jej panele lądują POD strumieniem, nie nad - na telefonie treść ma
+// być pierwsza). To jest świadomie inne niż "wszystko w jednej kolumnie
+// w kolejności DOM": kontekst wypchnięty nad strumień oznaczałby, że na
+// telefonie pierwsze, co widać po nagłówku, to pięć kafelków, a nie rozmowa.
 //
 // DANE. Sześć zapytań, wszystkie już istniejące - hub niczego nie dokłada po
 // stronie bazy. Cztery z nich (dokumenty, kalendarz, harmonogram, pomiar) są
@@ -563,7 +563,13 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
     // miałyby czego odsiać.
     threadFilters: kind !== null || mode === "all" || mode === "threads",
     kind,
-    onKindChange: (next) => applyThreadFilter(() => setKind(next), next !== null),
+    // Rodzaj z adresu pokazuje wątki niezależnie od trybu. Zdjęty zostawia
+    // czytelnika przy nich - inaczej strumień wracałby do wpisów, a przycisk
+    // „Filtry" znikałby razem z fokusem.
+    onKindChange: (next) => {
+      applyThreadFilter(() => setKind(next), next !== null);
+      if (next === null && kind !== null && mode !== "all") setMode("threads");
+    },
     anchoredOnly,
     onAnchoredOnlyChange: (next) => applyThreadFilter(() => setAnchoredOnly(next), next),
     unreadOnly,
@@ -578,6 +584,15 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
     sorts: availableSorts,
     onSortChange: setSort,
   };
+
+  // „Moje", „Śledzone" i „Bez odpowiedzi" odsiewają wątki tak samo jak filtr.
+  const threadsNarrowed =
+    filterState.threadFilters &&
+    (kind !== null ||
+      anchoredOnly ||
+      topic !== null ||
+      (signedIn && unreadOnly) ||
+      sort !== DEFAULT_CLUB_SORT);
 
   return (
     <div className="mx-auto w-full max-w-page-[1600px] px-3 pb-5 pt-3 sm:px-5 lg:px-8">
@@ -644,6 +659,10 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
             preModerated={club.reason === "pre_moderation"}
             className="mb-2"
           />
+
+          {/* Tytuły kart to <h3>: poniżej `lg` nie ma szyny z jej <h2>, a powyżej
+              należałyby do ostatniego działu szyny. */}
+          <h2 className="sr-only">{t("club.hub.feed.modeLabel")}</h2>
 
           {/* Pasek sterowania strumieniem: fraza + „Filtry" (z porządkiem).
               Filtr trybu stoi osobno pod spodem, bo zmienia ŹRÓDŁO. */}
@@ -732,7 +751,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                   "nie ma jeszcze tematów" pod włączonym filtrem jest po
                   prostu nieprawdą i wypycha użytkownika z klubu, który ma
                   treść dwa kliknięcia dalej. */}
-              {kind !== null || anchoredOnly || topic !== null || (signedIn && unreadOnly)
+              {threadsNarrowed
                 ? t("club.filters.empty")
                 : mode === "all"
                   ? t("club.noThreads")

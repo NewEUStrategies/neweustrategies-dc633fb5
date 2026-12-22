@@ -15,6 +15,7 @@ export interface RouterLinkStubProps extends AnchorHTMLAttributes<HTMLAnchorElem
   params?: unknown;
   search?: unknown;
   hash?: unknown;
+  hashScrollIntoView?: unknown;
   replace?: unknown;
   preload?: unknown;
   activeProps?: unknown;
@@ -47,6 +48,7 @@ export function RouterLinkStub({
   // Router-only props must not leak onto the DOM element.
   search: _search,
   hash: _hash,
+  hashScrollIntoView: _hashScrollIntoView,
   replace: _replace,
   preload: _preload,
   activeProps: _activeProps,

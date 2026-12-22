@@ -506,6 +506,29 @@ describe("ClubCreatePanel - jedna linia zamiast otwartego formularza", () => {
     expect(screen.getByTestId("post-composer-stub")).not.toBeVisible();
   });
 
+  it("po publikacji fokus osierocony przez zablokowany przycisk wraca na linię", () => {
+    renderOpen(panelProps({}));
+    // Przeglądarka zdejmuje fokus z przycisku, który na czas wysyłki gaśnie.
+    act(() => field().blur());
+    expect(document.body).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "opublikuj" }));
+    expect(opener()).toHaveFocus();
+  });
+
+  it("publikacja w tle nie wyrywa fokusu z innego miejsca strony", () => {
+    render(
+      <>
+        <ClubCreatePanel {...panelProps({})} />
+        <input aria-label="szukaj" />
+      </>,
+    );
+    fireEvent.click(opener());
+    const search = screen.getByLabelText("szukaj");
+    act(() => search.focus());
+    fireEvent.click(screen.getByRole("button", { name: "opublikuj" }));
+    expect(search).toHaveFocus();
+  });
+
   it("Escape zwija pusty formularz, ale nie chowa zaczętego tekstu", () => {
     renderOpen(panelProps({}));
     fireEvent.change(field(), { target: { value: "ważne" } });

@@ -724,6 +724,16 @@ describe("dołączenie - komunikat musi mówić prawdę o skutku", () => {
     expect(h.toastSuccess).toHaveBeenCalledWith("club.joinRequested");
   });
 
+  it("wysłana prośba nie zachęca do wysłania drugiej", async () => {
+    h.club = clubViewRow({ my_status: "pending", join_policy: "request" });
+    await mount();
+    const state = button("club.hub.identity.requestSent");
+    expect(state).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(state);
+    expect(h.joinCalls).toEqual([]);
+    expect(screen.queryByText("club.requestJoin")).toBeNull();
+  });
+
   it("kod odmowy ze słownika dostaje własne zdanie", async () => {
     h.club = clubViewRow({ my_status: "left", join_policy: "request" });
     h.joinError = new Error("clubs: user is banned from this club");

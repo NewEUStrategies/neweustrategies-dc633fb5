@@ -12,11 +12,12 @@
 // SESJA DOPIERO PO HYDRATACJI. Serwer zna wyłącznie gościa, a przycisk wejścia
 // siedzi na samej górze strony - różnica między serwerem a pierwszym renderem
 // przebudowałaby cały układ pod nim.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useHydrated } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
+  Check,
   ChevronLeft,
   Ellipsis,
   Image as ImageIcon,
@@ -38,6 +39,7 @@ import {
   CLUB_RULES_ANCHOR,
   clubAboutAction,
   clubAboutErrorKey,
+  clubJoinRequested,
   clubJoinToastKey,
 } from "@/lib/clubs/aboutView";
 import { clubCoverObjectPosition, normalizeClubCoverPositionY } from "@/lib/clubs/coverFrame";
@@ -53,7 +55,8 @@ const MENU_ITEM = cn(
   HUB_LABEL_TEXT,
 );
 
-const JOIN = "club-accent order-1 sm:order-none";
+const JOIN_ROW = "order-1 sm:order-none";
+const JOIN = cn("club-accent", JOIN_ROW);
 
 export function ClubHubHeader({
   club,
@@ -73,6 +76,7 @@ export function ClubHubHeader({
   const joinM = useJoinClub();
   const leaveM = useLeaveClub();
   const [menuOpen, setMenuOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
 
   const clubSlug = club.slug;
   const name = pickLocalized(club, "name", lang);
@@ -83,6 +87,7 @@ export function ClubHubHeader({
     myStatus: club.my_status,
     joinPolicy: club.join_policy,
   });
+  const requested = clubJoinRequested({ myStatus: club.my_status, joinPolicy: club.join_policy });
   const closeMenu = (): void => setMenuOpen(false);
 
   return (
@@ -156,7 +161,12 @@ export function ClubHubHeader({
         </Button>
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>
-            <Button size="icon" variant="ghost" aria-label={t("club.hub.identity.moreActions")}>
+            <Button
+              ref={moreRef}
+              size="icon"
+              variant="ghost"
+              aria-label={t("club.hub.identity.moreActions")}
+            >
               <Ellipsis aria-hidden="true" />
             </Button>
           </PopoverTrigger>
@@ -193,6 +203,9 @@ export function ClubHubHeader({
                     to="/club/$clubSlug/about"
                     params={{ clubSlug }}
                     hash={CLUB_RULES_ANCHOR}
+                    // Router domyślnie nie przewija do fragmentu - bez tego
+                    // „Zasady klubu" lądowały na górze strony „O klubie".
+                    hashScrollIntoView
                     onClick={closeMenu}
                     className={MENU_ITEM}
                   >
@@ -206,6 +219,9 @@ export function ClubHubHeader({
                   <button
                     type="button"
                     onClick={() => {
+                      // Okno edycji oddaje fokus temu, kto miał go przy
+                      // otwarciu - pozycja menu zniknie, przycisk zostanie.
+                      moreRef.current?.focus({ preventScroll: true });
                       closeMenu();
                       onEdit();
                     }}
@@ -271,16 +287,22 @@ export function ClubHubHeader({
       ) : action?.kind === "join" ? (
         <Button
           size="sm"
-          className={JOIN}
+          variant={requested ? "outline" : "default"}
+          className={requested ? JOIN_ROW : JOIN}
           disabled={joinM.isPending}
-          onClick={() =>
+          // Wysłana prośba to ten sam przycisk bez czynności: `disabled`
+          // zabrałby fokus osobie, która właśnie go nacisnęła.
+          aria-disabled={requested || undefined}
+          onClick={() => {
+            if (requested) return;
             joinM.mutate(club.id, {
               onSuccess: (status) => toast.success(t(clubJoinToastKey(status))),
               onError: (error) => toast.error(t(clubAboutErrorKey(error))),
-            })
-          }
+            });
+          }}
         >
-          {t(action.labelKey)}
+          {requested ? <Check aria-hidden="true" /> : null}
+          {t(requested ? "club.hub.identity.requestSent" : action.labelKey)}
         </Button>
       ) : null}
     </header>

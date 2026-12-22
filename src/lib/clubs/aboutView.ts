@@ -112,6 +112,18 @@ export function clubAboutAction(input: ClubAboutActionInput): ClubAboutAction | 
   return { kind: "join", labelKey: input.joinPolicy === "open" ? "club.join" : "club.requestJoin" };
 }
 
+/**
+ * Prośba już leży u prowadzącego - wejście pokazuje STAN, nie zachętę do
+ * wysłania drugiej. Przy `open` prośba nie ma na co czekać: ponowne wejście
+ * wpuszcza od razu.
+ */
+export function clubJoinRequested(input: {
+  readonly myStatus: string | null;
+  readonly joinPolicy: string;
+}): boolean {
+  return input.myStatus === "pending" && input.joinPolicy !== "open";
+}
+
 export interface ClubRulesAcceptInput {
   readonly myStatus: string | null;
   readonly rulesAcceptedAt: string | null;

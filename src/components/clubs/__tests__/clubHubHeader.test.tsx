@@ -43,8 +43,13 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { RouterLinkStub } = await import("@/test/routerLinkStub");
   return {
     ...actual,
-    Link: (props: { hash?: string; search?: { next?: string } }) => (
-      <RouterLinkStub {...props} data-hash={props.hash} data-next={props.search?.next} />
+    Link: (props: { hash?: string; hashScrollIntoView?: boolean; search?: { next?: string } }) => (
+      <RouterLinkStub
+        {...props}
+        data-hash={props.hash}
+        data-hash-scroll={props.hashScrollIntoView}
+        data-next={props.search?.next}
+      />
     ),
   };
 });
@@ -162,10 +167,9 @@ describe("ClubHubHeader - gość", () => {
   it("w menu ma powrót do klubów, opis i zasady - bez czynności członka", async () => {
     mount({ ...OUTSIDER, can_moderate: true, can_manage: true, rules_pl: "Szanuj rozmówcę." });
     await openMenu();
-    expect(screen.getByRole("link", { name: "club.rules" })).toHaveAttribute(
-      "data-hash",
-      CLUB_RULES_ANCHOR,
-    );
+    const rules = screen.getByRole("link", { name: "club.rules" });
+    expect(rules).toHaveAttribute("data-hash", CLUB_RULES_ANCHOR);
+    expect(rules).toHaveAttribute("data-hash-scroll", "true");
     expect(screen.queryByText("club.leave")).toBeNull();
     expect(screen.queryByText("club.settings.action")).toBeNull();
     expect(screen.queryByText("club.hub.identity.editCover")).toBeNull();
@@ -184,6 +188,26 @@ describe("ClubHubHeader - wejście i wyjście", () => {
     fireEvent.click(screen.getByRole("button", { name: "club.join" }));
     expect(h.join.mock.calls[0][0]).toBe(CLUB_IDS.club);
     expect(h.success).toHaveBeenCalledExactlyOnceWith(toast);
+  });
+
+  it("wysłana prośba jest STANEM, nie zachętą do wysłania drugiej", () => {
+    signIn();
+    mount({ ...OUTSIDER, my_status: "pending", join_policy: "request" });
+
+    expect(screen.queryByRole("button", { name: "club.requestJoin" })).toBeNull();
+    const state = screen.getByRole("button", { name: "club.hub.identity.requestSent" });
+    // `aria-disabled`, nie `disabled`: przycisk właśnie kliknięty zachowuje fokus.
+    expect(state).toHaveAttribute("aria-disabled", "true");
+    expect(state).not.toBeDisabled();
+    fireEvent.click(state);
+    expect(h.join).not.toHaveBeenCalled();
+  });
+
+  it("czekający wchodzi od razu, gdy klub w międzyczasie otworzył wejście", () => {
+    signIn();
+    mount({ ...OUTSIDER, my_status: "pending", join_policy: "open" });
+    fireEvent.click(screen.getByRole("button", { name: "club.join" }));
+    expect(h.join.mock.calls[0][0]).toBe(CLUB_IDS.club);
   });
 
   it("odmowa wejścia dostaje zdanie, nie surowy tekst bazy", () => {
@@ -234,9 +258,19 @@ describe("ClubHubHeader - pozycje zależne od uprawnień", () => {
   it("zarządzający otwiera edycję danych, a menu ustępuje oknu", async () => {
     signIn();
     const { onEdit } = mount({ can_manage: true });
+    const more = screen.getByRole("button", { name: "club.hub.identity.moreActions" });
+    // Okno zapamiętuje fokus z chwili otwarcia i tam go oddaje: pozycja menu
+    // wtedy już nie istnieje, więc fokus spadłby na <body>.
+    let focusedOnOpen: Element | null = null;
+    onEdit.mockImplementation(() => {
+      focusedOnOpen = document.activeElement;
+    });
     await openMenu();
-    fireEvent.click(screen.getByRole("button", { name: "club.settings.action" }));
+    const edit = screen.getByRole("button", { name: "club.settings.action" });
+    edit.focus();
+    fireEvent.click(edit);
     expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(focusedOnOpen).toBe(more);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

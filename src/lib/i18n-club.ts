@@ -340,6 +340,7 @@ export const clubPl = {
         threads: "tematów",
         moreActions: "Więcej działań",
         editCover: "Zmień okładkę",
+        requestSent: "Prośba wysłana",
         cover: {
           add: "Dodaj okładkę",
           change: "Zmień okładkę",
@@ -2417,6 +2418,7 @@ export const clubEn = {
         threads: "topics",
         moreActions: "More actions",
         editCover: "Change the cover",
+        requestSent: "Request sent",
         cover: {
           add: "Add cover",
           change: "Change cover",
