@@ -4209,6 +4209,7 @@ export type Database = {
           attribution_mode: string | null
           author_id: string | null
           body: string
+          chatham_held: string[] | null
           chatham_since: string | null
           club_id: string
           created_at: string
@@ -4244,6 +4245,7 @@ export type Database = {
           attribution_mode?: string | null
           author_id?: string | null
           body: string
+          chatham_held?: string[] | null
           chatham_since?: string | null
           club_id: string
           created_at?: string
@@ -4278,6 +4280,7 @@ export type Database = {
           attribution_mode?: string | null
           author_id?: string | null
           body?: string
+          chatham_held?: string[] | null
           chatham_since?: string | null
           club_id?: string
           created_at?: string
@@ -34127,6 +34130,10 @@ export type Database = {
           snippet: string
           title: string
         }[]
+      }
+      club_thread_stays_chatham: {
+        Args: { p_since: string; p_thread: string }
+        Returns: boolean
       }
       club_thread_view: {
         Args: { p_club_id: string; p_slug: string }

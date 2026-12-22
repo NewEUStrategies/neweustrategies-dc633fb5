@@ -21,12 +21,14 @@
 --     przeniesieniu i po poluzowaniu trybu działu albo klubu.
 --   * ZAOSTRZENIE TRYBU: wpis, który stał już pod nazwiskiem, nie dostaje aliasu
 --     wspólnego z anonimowymi ani z nowymi wpisami tej samej osoby.
+--   * COFNIĘCIE POMYŁKI: zaostrzenie, pod którym nikt nic nie napisał, da się
+--     odwrócić razem z podpisami; wątek z nowym śladem zostaje poufny.
 --
 -- Role: gość (anon), obcy (zalogowany spoza klubu, czytelnik z ograniczonym
 -- dostępem do działów), członek, autorka wątków, moderator, administrator.
 -- ============================================================================
 BEGIN;
-SELECT plan(93);
+SELECT plan(100);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -749,7 +751,88 @@ SELECT is(
 RESET ROLE;
 
 -- ----------------------------------------------------------------------------
--- 15. Strażnik nawrotu: żadna funkcja czytająca wątki nie liczy trybu z dwóch
+-- 15. Cofnięcie pomyłki: administracja zaostrza tryb i zaraz wraca do dawnego.
+--     Wątek, w którym nikt nic nie zostawił, odzyskuje podpisy; wątek z nową
+--     odpowiedzią albo reakcją zostaje poufny.
+-- ----------------------------------------------------------------------------
+SELECT pg_temp.act_as(1);
+SELECT set_config('ca.club_u', public.admin_club_upsert(
+  '{"slug":"ca-cofany","name_pl":"CA cofany","name_en":"CA undone","visibility":"public","status":"active","attribution_mode":"anonymous_allowed","who_can_post":"members"}'::jsonb)::text, true);
+SELECT set_config('ca.g_' || k, public.admin_club_group_upsert(jsonb_build_object(
+         'club_id', current_setting('ca.club_u'), 'slug', 'ca-' || k, 'name_pl', 'CA ' || k, 'name_en', 'CA ' || k,
+         'status', 'active') || extra)::text, true)
+  FROM (VALUES ('uklub', '{}'::jsonb), ('udzial', '{}'::jsonb), ('ucel', '{"attribution_mode":"chatham"}'::jsonb)) v(k, extra);
+CREATE TEMP TABLE ca_u (k text PRIMARY KEY, grp text, status text, tid uuid);
+GRANT SELECT ON ca_u TO anon, authenticated;
+INSERT INTO ca_u (k, grp, status) VALUES
+  ('klub', 'uklub', 'open'), ('dzial', 'udzial', 'open'), ('przen', 'uklub', 'open'), ('czeka', 'uklub', 'pending'),
+  ('wpis', 'uklub', 'open'), ('reakcja', 'uklub', 'open'), ('stanowisko', 'uklub', 'open');
+WITH t AS (
+  INSERT INTO public.club_threads (tenant_id, club_id, group_id, author_id, slug, title, body, status, created_at)
+  SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_u')::uuid, current_setting('ca.g_' || grp)::uuid,
+         'ca000000-0000-0000-0000-000000000003', 'ca-u-' || k, 'CA cofany ' || k, 'Wpis pod nazwiskiem.', status, now() - interval '1 day'
+    FROM ca_u RETURNING id, slug)
+UPDATE ca_u SET tid = t.id FROM t WHERE t.slug = 'ca-u-' || k;
+-- Podpisana, anonimowa i dwie podpisane bez akceptacji (jedna doczeka się jej pod regułą).
+INSERT INTO public.club_replies (tenant_id, club_id, thread_id, author_id, body, is_anonymous, status, created_at)
+SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_u')::uuid, tid,
+       'ca000000-0000-0000-0000-000000000002', v.body, v.body = 'anonimowa', v.status, now() - interval '1 hour'
+  FROM ca_u CROSS JOIN (VALUES ('podpisana', 'visible'), ('anonimowa', 'visible'), ('czeka', 'pending'), ('przyjęta', 'pending')) v(body, status)
+ WHERE k <> 'czeka';
+
+SELECT public.admin_club_thread_move(tid, current_setting('ca.g_ucel')::uuid) FROM ca_u WHERE k = 'przen';
+SELECT public.admin_club_group_upsert(jsonb_build_object('id', current_setting('ca.g_udzial'), 'attribution_mode', 'chatham'));
+SELECT public.admin_club_upsert(jsonb_build_object('id', current_setting('ca.club_u'), 'attribution_mode', 'chatham'));
+SELECT is(
+  (SELECT count(*)::int FROM public.club_replies r JOIN ca_u ON tid = r.thread_id WHERE r.status = 'pending' AND NOT r.is_anonymous),
+  0, 'zaostrzenie daje alias każdej odpowiedzi bez akceptacji');
+UPDATE public.club_replies r SET status = 'visible' FROM ca_u WHERE tid = r.thread_id AND r.body = 'przyjęta';
+INSERT INTO public.club_replies (tenant_id, club_id, thread_id, author_id, body, created_at)
+SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_u')::uuid, tid,
+       'ca000000-0000-0000-0000-000000000005', 'poufna', clock_timestamp() FROM ca_u WHERE k = 'wpis';
+INSERT INTO public.club_reactions (tenant_id, club_id, target_type, target_id, user_id, kind, created_at)
+SELECT r.tenant_id, r.club_id, 'reply', r.id, 'ca000000-0000-0000-0000-000000000005', 'thanks', clock_timestamp()
+  FROM public.club_replies r JOIN ca_u ON tid = r.thread_id WHERE k = 'reakcja' AND r.body = 'podpisana';
+INSERT INTO public.club_stances (tenant_id, club_id, thread_id, user_id, stance, updated_at)
+SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_u')::uuid, tid,
+       'ca000000-0000-0000-0000-000000000005', 'oppose', clock_timestamp() FROM ca_u WHERE k = 'stanowisko';
+
+SELECT public.admin_club_thread_move(tid, current_setting('ca.g_uklub')::uuid) FROM ca_u WHERE k = 'przen';
+SELECT public.admin_club_group_upsert(jsonb_build_object('id', current_setting('ca.g_udzial'), 'attribution_mode', 'anonymous_allowed'));
+SELECT public.admin_club_upsert(jsonb_build_object('id', current_setting('ca.club_u'), 'attribution_mode', 'anonymous_allowed'));
+
+SELECT pg_temp.act_as(NULL);
+SET LOCAL ROLE anon;
+CREATE TEMP VIEW ca_uv AS
+SELECT z.k, l.author_name AS opening,
+       (SELECT string_agg(r.body || '=' || COALESCE(r.author_name, 'alias'), ',' ORDER BY r.body COLLATE "C")
+          FROM public.club_replies_list(z.tid) r) AS replies
+  FROM ca_u z JOIN public.club_threads_list(current_setting('ca.club_u')::uuid) l ON l.id = z.tid;
+SELECT is(
+  (SELECT string_agg(k || ':' || COALESCE(opening, '-'), ',' ORDER BY k) FROM ca_uv WHERE k IN ('klub', 'dzial', 'przen')),
+  'dzial:CA Reagujący,klub:CA Reagujący,przen:CA Reagujący',
+  'cofnięte zaostrzenie oddaje podpis pod wątkiem: tryb klubu, tryb działu, przeniesienie');
+SELECT is(
+  (SELECT string_agg(DISTINCT replies, ' | ') FROM ca_uv WHERE k IN ('klub', 'dzial', 'przen')),
+  'anonimowa=alias,podpisana=CA Autorka,przyjęta=alias',
+  'podpisana odpowiedź odzyskuje nazwisko, a pokazana już z aliasem i anonimowa go nie dostają');
+SELECT is(
+  (SELECT string_agg(k || ':' || COALESCE(opening, '-') || ':' || (replies ~ 'CA '), ',' ORDER BY k)
+     FROM ca_uv WHERE k IN ('wpis', 'reakcja', 'stanowisko')),
+  'reakcja:-:false,stanowisko:-:false,wpis:-:false',
+  'wątek, w którym ktoś coś zostawił pod regułą Chatham House, zostaje poufny');
+RESET ROLE;
+SELECT is(
+  (SELECT string_agg(DISTINCT k || ':' || r.is_anonymous, ',' ORDER BY k || ':' || r.is_anonymous)
+     FROM public.club_replies r JOIN ca_u ON tid = r.thread_id WHERE r.body = 'czeka'),
+  'dzial:false,klub:false,przen:false,reakcja:true,stanowisko:true,wpis:true',
+  'odpowiedź, która dalej czeka na akceptację, wyjdzie pod nazwiskiem jak przed pomyłką');
+SELECT is(
+  (SELECT t.is_anonymous || ':' || (t.chatham_since IS NULL) || ':' || (t.chatham_held IS NULL) FROM public.club_threads t JOIN ca_u ON tid = t.id WHERE k = 'czeka'),
+  'false:true:true', 'to samo dla wątku, który czeka na akceptację');
+
+-- ----------------------------------------------------------------------------
+-- 16. Strażnik nawrotu: żadna funkcja czytająca wątki nie liczy trybu z dwóch
 --    poziomów. Wyjątki: `club_create_thread` (tryb BAZOWY, od którego wątek
 --    wolno zaostrzyć), `club_activity_feed` (tryb działu dopełniany trybem
 --    wątku w CTE `picked`) i `event_discussions` (etykieta działu; maska
@@ -770,6 +853,12 @@ SELECT is(
      FROM pg_proc p CROSS JOIN LATERAL regexp_matches(p.prosrc, 'club_author_alias\(\s*[\w.]+\s*,\s*[\w.]+\s*\)', 'g') m
     WHERE p.pronamespace = 'public'::regnamespace),
   '-', 'każde wywołanie aliasu mówi, czy wpis był podpisany');
+-- Dwóch sesji pgTAP nie poprowadzi, więc pilnujemy kolejności: bez blokady klubu
+-- zmiana trybu działu i odpowiedź w jego wątku czekały na siebie nawzajem.
+SELECT ok(
+  (SELECT prosrc ~ 'FROM public\.clubs WHERE id = v_club_id FOR UPDATE;\s+UPDATE public\.club_groups'
+     FROM pg_proc WHERE oid = 'public.admin_club_group_upsert(jsonb)'::regprocedure),
+  'zapis działu blokuje wiersz klubu, zanim ruszy dział i jego wątki');
 
 SELECT * FROM finish();
 ROLLBACK;
