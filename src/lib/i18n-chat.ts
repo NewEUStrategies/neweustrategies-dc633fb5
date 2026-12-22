@@ -9,8 +9,6 @@ export const chatPl = {
   chat: {
     title: "Czat",
     messages: "Wiadomości",
-    openMessages: "Otwórz wiadomości",
-    seeAll: "Zobacz wszystkie w Wiadomościach",
     newMessage: "Nowa wiadomość",
     searchConversations: "Szukaj w rozmowach...",
     search: {
@@ -25,7 +23,6 @@ export const chatPl = {
     },
     searchPeoplePlaceholder: "Szukaj osób...",
     noConversations: "Brak rozmów. Znajdź osoby i rozpocznij pierwszą rozmowę.",
-    findPeople: "Znajdź osoby",
     conversationEmpty: "To początek Waszej rozmowy.",
     inputPlaceholder: "Napisz wiadomość...",
     send: "Wyślij",
@@ -55,13 +52,8 @@ export const chatPl = {
       addHint: "Kliknij, aby dołączyć swoją reakcję",
       you: "Ty",
       someone: "Ktoś",
-      andYou: "Ty i {{count}} innych",
       reactorsTitle: "Zareagowali z {{emoji}}",
       tooltip: "Zareagowali",
-      countLabel_one: "{{count}} reakcja",
-      countLabel_few: "{{count}} reakcje",
-      countLabel_many: "{{count}} reakcji",
-      countLabel_other: "{{count}} reakcji",
     },
     surfaceError: {
       title: "Nie udało się wyświetlić wątku",
@@ -127,8 +119,6 @@ export const chatPl = {
       someone: "Ktoś",
       open: "Otwórz rozmowę",
       emptyBody: "...",
-      newMessageFrom: "Nowa wiadomość od {{name}}",
-      pulseLabel: "Masz nowe nieprzeczytane wiadomości",
     },
     receipt: {
       pending: "Wysyłanie...",
@@ -254,9 +244,6 @@ export const chatPl = {
       emptyStarred: "Nie masz jeszcze wiadomości oznaczonych gwiazdką w tej rozmowie.",
       loading: "Wczytywanie...",
     },
-    open: "Otwórz czat",
-    notDiscoverableHint:
-      "Nie można rozpocząć rozmowy - ta osoba nie udostępnia profilu w wyszukiwarce.",
     startError: "Nie udało się otworzyć rozmowy. Spróbuj ponownie.",
     group: {
       circle: "Krąg",
@@ -335,7 +322,6 @@ export const chatPl = {
       openAria: "Otwórz podgląd rozmowy z botem",
       preview: "Zobacz jak wyglądają wiadomości i interakcja",
       subtitle: "Lokalny podgląd - dane nie są zapisywane",
-      notice: "To lokalny podgląd wątku. Wiadomości nie są zapisywane w bazie.",
       welcome:
         "Cześć! Jestem podglądowym botem. Napisz coś, a odpowiem echem - zobacz jak wyglądają dymki, timestampy i status wiadomości.",
       replies: {
@@ -379,7 +365,6 @@ export const chatPl = {
     retry: "Wyślij ponownie",
     typingTwo: "{{a}} i {{b}} piszą...",
     typingMany: "Kilka osób pisze...",
-    quickSend: "Wyślij szybką reakcję {{emoji}}",
     appearance: {
       title: "Personalizacja rozmowy",
       open: "Personalizuj rozmowę",
@@ -391,7 +376,6 @@ export const chatPl = {
       wallpaperSection: "Tapeta rozmowy",
       quickEmojiSection: "Szybka emotka",
       quickEmojiHint: "Jedno dotknięcie wysyła ją, gdy pole tekstu jest puste.",
-      saved: "Wygląd rozmowy zapisany",
       error: "Nie udało się zapisać wyglądu rozmowy. Spróbuj ponownie.",
       themes: {
         default: "Klasyczny",
@@ -429,23 +413,6 @@ export const chatPl = {
       travel: "Podróże i miejsca",
       objects: "Przedmioty",
     },
-    bot: {
-      name: "Bot testowy",
-      subtitle: "Symulator rozmowy (tylko lokalnie)",
-      intro: "To bot testowy - odpowiada natychmiast, wiadomości nie są zapisywane.",
-      modeEcho: "Echo",
-      modeEchoHint:
-        "Tryb Echo - bot powtarza dokładnie Twoją wiadomość. Przydatne do testów UI dymków i długich tekstów.",
-      modeVariants: "Warianty",
-      modeVariantsHint:
-        "Tryb Warianty - bot odpowiada losowo jedną z 3 predefiniowanych wiadomości (bez powtórki po sobie).",
-      clear: "Wyczyść rozmowę",
-      variants: [
-        "Rozumiem. Rozwiń proszę myśl.",
-        "Ciekawe. Co masz na myśli?",
-        "Zgadzam się - kontynuuj.",
-      ],
-    },
   },
   people: {
     title: "Osoby",
@@ -480,19 +447,13 @@ export const chatPl = {
     showMore: "Pokaż więcej",
     loadingMore: "Wczytywanie...",
     shownOfTotal: "Wyświetlono {{shown}} z {{total}}",
-    message: "Wiadomość",
     viewProfile: "Zobacz profil",
     membersOnlyTitle: "Wyszukiwarka osób jest dostępna po zalogowaniu",
     membersOnlyBody:
       "Zaloguj się lub utwórz konto, aby wyszukiwać innych użytkowników i rozpoczynać rozmowy.",
-    resultsCount_one: "{{count}} osoba",
-    resultsCount_few: "{{count}} osoby",
-    resultsCount_many: "{{count}} osób",
-    resultsCount_other: "{{count}} osób",
     discoverBannerTitle: "Twój profil jest niewidoczny w wyszukiwarce",
     discoverBannerBody:
       "Włącz widoczność, aby inni zarejestrowani użytkownicy mogli Cię znaleźć i napisać do Ciebie.",
-    discoverBannerCta: "Włącz widoczność",
     discoverBannerOnTitle: "Twój profil jest widoczny w wyszukiwarce",
     discoverBannerOnBody: "Inni zarejestrowani użytkownicy mogą Cię znaleźć i napisać do Ciebie.",
   },
@@ -555,8 +516,6 @@ export const chatEn = {
   chat: {
     title: "Chat",
     messages: "Messages",
-    openMessages: "Open messages",
-    seeAll: "See all in Messages",
     newMessage: "New message",
     searchConversations: "Search conversations...",
     search: {
@@ -571,7 +530,6 @@ export const chatEn = {
     },
     searchPeoplePlaceholder: "Search people...",
     noConversations: "No conversations yet. Find people and start your first chat.",
-    findPeople: "Find people",
     conversationEmpty: "This is the beginning of your conversation.",
     inputPlaceholder: "Type a message...",
     send: "Send",
@@ -599,11 +557,8 @@ export const chatEn = {
       addHint: "Click to add your reaction",
       you: "You",
       someone: "Someone",
-      andYou: "You and {{count}} others",
       reactorsTitle: "Reacted with {{emoji}}",
       tooltip: "Reacted",
-      countLabel_one: "{{count}} reaction",
-      countLabel_other: "{{count}} reactions",
     },
     surfaceError: {
       title: "This thread could not be displayed",
@@ -663,8 +618,6 @@ export const chatEn = {
       someone: "Someone",
       open: "Open conversation",
       emptyBody: "...",
-      newMessageFrom: "New message from {{name}}",
-      pulseLabel: "You have new unread messages",
     },
     receipt: {
       pending: "Sending...",
@@ -784,8 +737,6 @@ export const chatEn = {
       emptyStarred: "You have no starred messages in this conversation yet.",
       loading: "Loading...",
     },
-    open: "Open chat",
-    notDiscoverableHint: "Cannot start a conversation - this person's profile is not discoverable.",
     startError: "Could not open the conversation. Please try again.",
     group: {
       circle: "Circle",
@@ -855,7 +806,6 @@ export const chatEn = {
       openAria: "Open the demo bot conversation",
       preview: "See how messages and interactions look",
       subtitle: "Local preview - nothing is stored",
-      notice: "This is a local thread preview. Messages are not saved to the database.",
       welcome:
         "Hi! I'm a preview bot. Send anything and I'll echo it - so you can see how bubbles, timestamps and message status look.",
       replies: {
@@ -899,7 +849,6 @@ export const chatEn = {
     retry: "Send again",
     typingTwo: "{{a}} and {{b}} are typing...",
     typingMany: "Several people are typing...",
-    quickSend: "Send quick reaction {{emoji}}",
     appearance: {
       title: "Personalize conversation",
       open: "Personalize conversation",
@@ -912,7 +861,6 @@ export const chatEn = {
       wallpaperSection: "Conversation wallpaper",
       quickEmojiSection: "Quick emoji",
       quickEmojiHint: "One tap sends it whenever the text box is empty.",
-      saved: "Conversation appearance saved",
       error: "Could not save the conversation appearance. Please try again.",
       themes: {
         default: "Classic",
@@ -950,23 +898,6 @@ export const chatEn = {
       travel: "Travel & places",
       objects: "Objects",
     },
-    bot: {
-      name: "Test bot",
-      subtitle: "Conversation simulator (local only)",
-      intro: "This is a test bot - it replies instantly, messages are not stored.",
-      modeEcho: "Echo",
-      modeEchoHint:
-        "Echo mode - the bot repeats your message verbatim. Handy for testing bubble UI and long text.",
-      modeVariants: "Variants",
-      modeVariantsHint:
-        "Variants mode - the bot replies with one of 3 preset messages at random (no back-to-back repeats).",
-      clear: "Clear chat",
-      variants: [
-        "Got it. Please elaborate.",
-        "Interesting. What do you mean?",
-        "Agreed - keep going.",
-      ],
-    },
   },
   people: {
     title: "People",
@@ -1001,15 +932,11 @@ export const chatEn = {
     showMore: "Show more",
     loadingMore: "Loading...",
     shownOfTotal: "Showing {{shown}} of {{total}}",
-    message: "Message",
     viewProfile: "View profile",
     membersOnlyTitle: "People search is available after signing in",
     membersOnlyBody: "Sign in or create an account to search other users and start conversations.",
-    resultsCount_one: "{{count}} person",
-    resultsCount_other: "{{count}} people",
     discoverBannerTitle: "Your profile is hidden from the people search",
     discoverBannerBody: "Enable visibility so other registered users can find you and message you.",
-    discoverBannerCta: "Enable visibility",
     discoverBannerOnTitle: "Your profile is visible in the people search",
     discoverBannerOnBody: "Other registered users can find you and message you.",
   },

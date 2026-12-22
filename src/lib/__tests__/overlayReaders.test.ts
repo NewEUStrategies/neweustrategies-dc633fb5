@@ -136,9 +136,10 @@ const unreadCache = new Map<string, string[]>();
 function unreadLeaves(root: string): string[] {
   const cached = unreadCache.get(root);
   if (cached) return cached;
-  const usages = sources.flatMap(({ file, text }) =>
-    scanKeyUsage(file, text, { referencePrefixes: [root] }),
-  );
+  // Bez nazwy korzenia w pliku nie ma w nim ani klucza, ani `keyPrefix`.
+  const usages = sources
+    .filter(({ text }) => text.includes(root))
+    .flatMap(({ file, text }) => scanKeyUsage(file, text, { referencePrefixes: [root] }));
   const unread = leaves(branch(root), root).filter((leaf) => !usages.some((u) => reaches(u, leaf)));
   unreadCache.set(root, unread);
   return unread;
@@ -200,6 +201,12 @@ describe("`uploadArea` - wspólna kopia obszaru wgrywania", () => {
     const unread = unreadLeaves("uploadArea");
     expect(leaves(branch("uploadArea"), "uploadArea")).toContain("uploadArea.devices.tablet");
     expect(unread).not.toContain("uploadArea.devices.tablet");
+  });
+});
+
+describe("`i18n-chat` - pobiera go każda powierzchnia czatu", () => {
+  it.each(["chat", "people"])("`%s`: każdy klucz ma ekran, który go czyta", (root) => {
+    expect(unreadLeaves(root)).toEqual([]);
   });
 });
 

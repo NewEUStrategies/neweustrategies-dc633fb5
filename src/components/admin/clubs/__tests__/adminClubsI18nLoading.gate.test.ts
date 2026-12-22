@@ -16,7 +16,7 @@ import { describe, expect, it, vi } from "vitest";
 // Sprawdzamy literały słowników i graf plików, nie zachowanie `t()`.
 vi.mock("@/lib/i18n", () => ({ default: { addResourceBundle: () => undefined } }));
 
-import { maskComments, scanKeyUsage } from "@/lib/ci/i18nKeyUsage";
+import { scanKeyUsage } from "@/lib/ci/i18nKeyUsage";
 import type { ResourceTree } from "@/lib/ci/i18nParity";
 import { buildImportGraph } from "@/lib/ci/moduleImportGraph";
 import { clubEn, clubPl } from "@/lib/i18n-club";
@@ -85,9 +85,6 @@ const keysOf = new Map(
 );
 const allKeys = [...new Set([...keysOf.values()].flatMap((keys) => [...keys]))];
 
-/** Klucz sklejany poza `t()`: `labelKey: `club.planTier.${tier}``. */
-const TEMPLATE_REFERENCE = /`((?:club|adminClubs|clubGate|clubElements)\.[\w.]*)\$\{/g;
-
 /**
  * Klucze słowników, których dotyka plik: wprost, przez gałąź albo początek
  * nazwy. `unknown` to zapisy, którym żaden słownik nie daje tekstu PL i EN.
@@ -96,16 +93,13 @@ function keysRead(file: string): { keys: string[]; unknown: string[] } {
   const source = sources.get(file) as string;
   const keys = new Set<string>();
   const unknown: string[] = [];
-  const collect = (key: string, start: string): void => {
+  for (const { key, kind } of scanKeyUsage(file, source, { referencePrefixes: ROOTS })) {
+    if (!ROOTS.some((root) => key.startsWith(`${root}.`))) continue;
+    const start = kind === "partial" ? key : `${key}.`;
     const hit = allKeys.filter((known) => known === key || known.startsWith(start));
     for (const known of hit) keys.add(known);
     if (hit.length === 0) unknown.push(`${file}: ${key}`);
-  };
-  for (const { key, kind } of scanKeyUsage(file, source, { referencePrefixes: ROOTS })) {
-    if (!ROOTS.some((root) => key.startsWith(`${root}.`))) continue;
-    collect(key, kind === "partial" ? key : `${key}.`);
   }
-  for (const [, head] of maskComments(source).matchAll(TEMPLATE_REFERENCE)) collect(head, head);
   return { keys: [...keys], unknown };
 }
 
