@@ -382,6 +382,25 @@ describe("komentarze z karty strumienia", () => {
   });
 });
 
+describe("lista wątków pod artykułem", () => {
+  it("wisi pod prefiksem kotwicy, więc jedna inwalidacja obejmuje każdego widza", () => {
+    const anchor = clubKeys.anchor("post", "article-1");
+    expect(startsWith(clubKeys.anchorViewer("post", "article-1", null, 3), anchor)).toBe(true);
+    expect(startsWith(clubKeys.anchorViewer("post", "article-1", "user-1", 3), anchor)).toBe(true);
+    expect(startsWith(clubKeys.anchorViewer("post", "article-2", null, 3), anchor)).toBe(false);
+  });
+
+  it("gość, członek i rozmiar listy to osobne wpisy cache", () => {
+    const keys = [
+      clubKeys.anchorViewer("post", "article-1", null, 3),
+      clubKeys.anchorViewer("post", "article-1", "user-1", 3),
+      clubKeys.anchorViewer("post", "article-1", "user-2", 3),
+      clubKeys.anchorViewer("post", "article-1", "user-1", 5),
+    ];
+    expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
+  });
+});
+
 describe("rozłączność: filtr jest częścią klucza", () => {
   // Regresja historyczna, opisana w źródle w dwóch miejscach: rozmiar strony
   // POZA kluczem. Szyna prosiła o osiem ogłoszeń, pełna tablica o dwadzieścia

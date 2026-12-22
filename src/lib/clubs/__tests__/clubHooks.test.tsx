@@ -869,6 +869,26 @@ describe("mutacje wątku", () => {
     await waitFor(() => expect(sawKeys(invalidated, clubCardKeys(CLUB))).toBe(true));
   });
 
+  it("wątek przypięty do artykułu odświeża też listę pod tym artykułem", async () => {
+    const { wrapper, invalidated } = harness();
+    clubApiMock.createClubThread.mockResolvedValue({ id: "t", slug: "s", status: "published" });
+
+    const { result } = renderHook(() => useCreateClubThread(CLUB), { wrapper });
+    await result.current.mutateAsync({
+      groupId: "g1",
+      title: "T",
+      body: "B",
+      anchorType: "post",
+      anchorId: "article-1",
+    });
+
+    await waitFor(() =>
+      expect(
+        sawKeys(invalidated, [...clubCardKeys(CLUB), clubKeys.anchor("post", "article-1")]),
+      ).toBe(true),
+    );
+  });
+
   it("odpowiedź unieważnia listę odpowiedzi TEGO wątku i poddrzewo klubu", async () => {
     const { wrapper, invalidated } = harness();
     clubApiMock.replyToClubThread.mockResolvedValue({ id: "r1", queued: false });

@@ -40,6 +40,21 @@ export function clubCardKeys(clubId: string): readonly QueryKey[] {
   return [clubKeys.club(clubId), clubKeys.list(), clubKeys.bySlugAll()];
 }
 
+/**
+ * Nowy watek. Karta klubu (liczniki) ORAZ lista watkow pod materialem, do
+ * ktorego watek przypieto: `anchor(...)` nie wisi pod `club(clubId)`, wiec bez
+ * jawnego klucza artykul pokazywalby stara liste az do wygasniecia staleTime.
+ */
+export function threadCreatedKeys(
+  clubId: string,
+  anchor: { anchorType?: string | null; anchorId?: string | null },
+): readonly QueryKey[] {
+  const { anchorType, anchorId } = anchor;
+  return anchorType && anchorId
+    ? [...clubCardKeys(clubId), clubKeys.anchor(anchorType, anchorId)]
+    : clubCardKeys(clubId);
+}
+
 /** Zapis klubu z panelu: karta produktowa + cala lista panelu. */
 export function clubUpsertedKeys(clubId: string): readonly QueryKey[] {
   return [adminClubKeys.all, clubKeys.club(clubId), clubKeys.list()];
@@ -292,6 +307,7 @@ export function clubInvalidationsForTest(
 ): Record<string, readonly QueryKey[]> {
   return {
     clubCardKeys: clubCardKeys(clubId),
+    threadCreatedKeys: threadCreatedKeys(clubId, { anchorType: "post", anchorId: postId }),
     clubUpsertedKeys: clubUpsertedKeys(clubId),
     clubSettingsKeys: clubSettingsKeys(clubId),
     clubGroupsKeys: clubGroupsKeys(clubId),

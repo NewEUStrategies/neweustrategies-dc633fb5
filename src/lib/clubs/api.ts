@@ -37,7 +37,6 @@ import {
   type AdminClubModerationLogRow,
   type ClubActivityRow,
   type ClubActivitySort,
-  type ClubAnchorHit,
   type ClubAnchorSuggestion,
   type ClubAnchorType,
   type ClubReportReason,
@@ -58,7 +57,6 @@ import {
   type ClubMemberStatus,
   type ClubModerationAction,
   type ClubMemberUpsertInput,
-  type ClubMembershipRow,
   type ClubMyInvitationRow,
   type ClubReactionKind,
   type ClubReactionActor,
@@ -129,15 +127,11 @@ export async function fetchClubList(
 // fetchClubBySlug żyje w ./publicClub (jedyna funkcja potrzebna EAGER-owemu
 // loaderowi trasy huba) - re-eksport utrzymuje dotychczasowe API tego modułu.
 export { fetchClubBySlug } from "./publicClub";
+// Te dwie czyta też blok pod artykułem, który nie ma prawa ciągnąć całego api.
+export { fetchClubThreadsForAnchor, fetchMyClubMemberships } from "./anchorApi";
 
 export async function fetchClubGroups(clubId: string): Promise<ClubGroupRow[]> {
   const { data, error } = await supabase.rpc("club_groups_list", { p_club_id: clubId });
-  if (error) throw error;
-  return data ?? [];
-}
-
-export async function fetchMyClubMemberships(): Promise<ClubMembershipRow[]> {
-  const { data, error } = await supabase.rpc("club_my_memberships");
   if (error) throw error;
   return data ?? [];
 }
@@ -1115,25 +1109,6 @@ export async function fetchClubActivityFeed(params: {
     p_sort: params.sort,
     p_policy_area: params.policyArea ?? undefined,
     p_per_club: params.perClub ?? 3,
-  });
-  if (error) throw error;
-  return data ?? [];
-}
-
-/**
- * Watki powiazane z kotwica (akt prawny, wydarzenie, wpis). To jest szew
- * miedzymodulowy: strona aktu pyta klub o dyskusje na swoj temat, nie znajac
- * modelu klubu.
- */
-export async function fetchClubThreadsForAnchor(params: {
-  anchorType: string;
-  anchorId: string;
-  limit?: number;
-}): Promise<ClubAnchorHit[]> {
-  const { data, error } = await supabase.rpc("club_threads_for_anchor", {
-    p_anchor_type: params.anchorType,
-    p_anchor_id: params.anchorId,
-    p_limit: params.limit ?? 5,
   });
   if (error) throw error;
   return data ?? [];

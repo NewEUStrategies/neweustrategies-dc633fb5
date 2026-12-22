@@ -211,6 +211,11 @@ export const clubKeys = {
   searchAll: () => [...clubKeys.all, "search"] as const,
   anchor: (anchorType: string, anchorId: string) =>
     [...clubKeys.all, "anchor", anchorType, anchorId] as const,
+  /** Lista pod artykulem W KONTEKSCIE WIDZA: gosc i czlonek dostaja z tego
+   *  samego RPC rozne wiersze, wiec wynik jednego nie moze trafic do drugiego.
+   *  Potomek `anchor(...)`, zeby jedna inwalidacja objela kazdego widza. */
+  anchorViewer: (anchorType: string, anchorId: string, viewerId: string | null, limit: number) =>
+    [...clubKeys.anchor(anchorType, anchorId), "viewer", viewerId ?? "anon", limit] as const,
   /** Podpowiedzi kotwicy w kompozytorze - fraza i opcjonalne zawezenie typu. */
   anchorSuggest: (query: string, anchorType: string | null) =>
     [...clubKeys.all, "anchorSuggest", query, anchorType ?? "all"] as const,

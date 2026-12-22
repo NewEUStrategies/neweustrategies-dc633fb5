@@ -122,6 +122,67 @@ describe("odczyt", () => {
   });
 });
 
+describe("szkic czekający na decyzję", () => {
+  const OLD = { title: "Zaczęty temat", body: "Kilka akapitów" };
+
+  beforeEach(() => {
+    window.localStorage.setItem(KEY, JSON.stringify({ ...OLD, savedAt: Date.now() }));
+  });
+
+  it("REGRESJA: samo wejście na pusty formularz nie kasuje szkicu", () => {
+    const { result, unmount } = renderHook(() => useThreadDraft(CLUB, "", ""));
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS * 3));
+    expect(stored()?.body, "autor jeszcze nie wybrał").toBe(OLD.body);
+    expect(result.current.restored?.body).toBe(OLD.body);
+
+    // Wyjście bez decyzji: następne wejście proponuje ten sam tekst.
+    unmount();
+    expect(renderHook(() => useThreadDraft(CLUB, "", "")).result.current.restored?.title).toBe(
+      OLD.title,
+    );
+  });
+
+  it("przeżywa także klub, który rozwiązał się po pierwszym renderze", () => {
+    const { result, rerender } = renderHook(
+      ({ club }: { club: string | undefined }) => useThreadDraft(club, "", ""),
+      { initialProps: { club: undefined as string | undefined } },
+    );
+    rerender({ club: CLUB });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS * 3));
+    expect(result.current.restored?.title).toBe(OLD.title);
+    expect(stored()?.title).toBe(OLD.title);
+  });
+
+  it("REGRESJA: wymazany nowy tekst nie zajmuje miejsca szkicu, o który pyta pasek", () => {
+    const savedAt = stored()?.savedAt;
+    const { result, rerender } = renderHook(({ b }) => useThreadDraft(CLUB, "", b), {
+      initialProps: { b: "" },
+    });
+    rerender({ b: "tekst, z którego autor rezygnuje" });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(stored()?.body).toBe("tekst, z którego autor rezygnuje");
+
+    rerender({ b: "" });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(result.current.restored?.body, "pasek nadal proponuje stary tekst").toBe(OLD.body);
+    // Data zostaje pierwotna: wycofanie się nie przedłuża życia szkicu.
+    expect(stored()).toEqual({ ...OLD, savedAt });
+    expect(result.current.savedAt, "nic nowego nie jest zapisane").toBeNull();
+
+    act(() => result.current.discard());
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("po odrzuceniu pusty formularz nie zostawia niczego", () => {
+    const { result } = renderHook(() => useThreadDraft(CLUB, "", ""));
+    act(() => result.current.discard());
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS * 3));
+    expect(result.current.restored).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
 describe("czyszczenie", () => {
   it("`discard` kasuje pamięć i chowa pasek wznowienia", () => {
     window.localStorage.setItem(
