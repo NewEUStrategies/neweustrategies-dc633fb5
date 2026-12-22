@@ -36,7 +36,8 @@
 // - `ClubFace` to interfejs bez kodu wykonywalnego - dowodem jego kontraktu są
 //   fixture'y `face()` niżej, kompilowane przez `tsc`.
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Flame, Users } from "lucide-react";
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -447,6 +448,84 @@ describe("ClubSegmented - kontrakt grupy radiowej", () => {
     );
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
+  });
+});
+
+describe("ClubSegmented - klawiatura", () => {
+  const stops = () => screen.getAllByRole("radio").map((radio) => radio.tabIndex);
+
+  function Controlled({
+    start,
+    onChange,
+  }: {
+    start: StreamSource;
+    onChange: (next: StreamSource) => void;
+  }) {
+    const [value, setValue] = useState(start);
+    return (
+      <ClubSegmented
+        value={value}
+        options={SOURCES}
+        onChange={(next) => {
+          onChange(next);
+          setValue(next);
+        }}
+        ariaLabel="club.hub.source.label"
+      />
+    );
+  }
+
+  it("grupa ma jeden przystanek tabulatora - wybrany segment", () => {
+    render(<Controlled start="notices" onChange={() => {}} />);
+    expect(stops()).toEqual([-1, 0, -1]);
+  });
+
+  it.each<[string, StreamSource, StreamSource]>([
+    ["ArrowRight", "threads", "notices"],
+    ["ArrowDown", "notices", "people"],
+    ["ArrowRight", "people", "threads"],
+    ["ArrowLeft", "notices", "threads"],
+    ["ArrowUp", "threads", "people"],
+    ["Home", "people", "threads"],
+    ["End", "threads", "people"],
+  ])("%s z %s wybiera %s i przenosi tam fokus", (key, start, end) => {
+    const onChange = vi.fn<(next: StreamSource) => void>();
+    render(<Controlled start={start} onChange={onChange} />);
+    const from = screen.getByRole("radio", { checked: true });
+    act(() => from.focus());
+
+    // `false`: strona pod grupą nie przewija się razem ze strzałką.
+    expect(fireEvent.keyDown(from, { key })).toBe(false);
+    expect(onChange.mock.calls).toEqual([[end]]);
+    const target = screen.getByRole("radio", { checked: true });
+    expect(target).toHaveFocus();
+    expect(target.tabIndex).toBe(0);
+    expect(stops().filter((stop) => stop === 0)).toHaveLength(1);
+  });
+
+  it("nie wybiera drugi raz tego samego i nie zabiera skrótów przeglądarki", () => {
+    const onChange = vi.fn<(next: StreamSource) => void>();
+    render(<Controlled start="threads" onChange={onChange} />);
+    const first = screen.getByRole("radio", { checked: true });
+    fireEvent.keyDown(first, { key: "Home" });
+    expect(fireEvent.keyDown(first, { key: "ArrowLeft", altKey: true })).toBe(true);
+    expect(fireEvent.keyDown(first, { key: "Tab" })).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("bez wybranej wartości do grupy wchodzi się przez pierwszy segment", () => {
+    const onChange = vi.fn<(next: string) => void>();
+    render(
+      <ClubSegmented
+        value="nieznana"
+        options={SOURCES as ReadonlyArray<{ value: string; label: string }>}
+        onChange={onChange}
+        ariaLabel="club.hub.source.label"
+      />,
+    );
+    expect(stops()).toEqual([0, -1, -1]);
+    fireEvent.keyDown(segment("club.hub.source.threads"), { key: "ArrowRight" });
+    expect(onChange.mock.calls).toEqual([["notices"]]);
   });
 });
 

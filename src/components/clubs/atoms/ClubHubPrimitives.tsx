@@ -7,7 +7,7 @@
 // jest z innego systemu niż karta o narożniku 6 px i widać to natychmiast,
 // gdy stoją obok siebie.
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** Wspólna krawędź paneli. Wydzielona, bo powtarza się w ośmiu miejscach. */
@@ -134,7 +134,8 @@ export function ClubStatPill({
  * Przełącznik segmentowy - jedna kontrolka, kilka wykluczających się stanów.
  * Świadomie NIE jest to `<Tabs>` z biblioteki: te renderują panel na każdą
  * zakładkę, a tutaj panel jest jeden (strumień) i tylko jego ŹRÓDŁO się
- * zmienia. Radio-group jest tu poprawnym modelem dostępności.
+ * zmienia. Radio-group jest tu poprawnym modelem dostępności: jeden przystanek
+ * tabulatora, a strzałki, Home i End wybierają od razu.
  *
  * `dense` - pięć trybów huba w JEDNYM rzędzie telefonu: poniżej `sm` segmenty
  * dzielą szerokość po równo i oddają ikony oraz liczniki. Zawijanie do drugiego
@@ -155,16 +156,38 @@ export function ClubSegmented<T extends string>({
   dense?: boolean;
   className?: string;
 }) {
+  const current = options.findIndex((option) => option.value === value);
+  // Bez wybranej opcji fokus przyjmuje pierwsza - jak w natywnej grupie radiowej.
+  const stop = Math.max(current, 0);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    // Alt + strzałka to „wstecz" przeglądarki.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const last = options.length - 1;
+    let next: number;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = stop + 1;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = stop - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    else return;
+    event.preventDefault();
+    if (next < 0) next = last;
+    else if (next > last) next = 0;
+    if (next !== current) onChange(options[next].value);
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next].focus();
+  };
+
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
       // Zawijanie, nie przewijanie w bok: na telefonie ostatnie segmenty
       // znikały za krawędzią ekranu i nic nie sygnalizowało, że istnieją.
       className={cn("flex flex-wrap gap-1", className)}
     >
-      {options.map((option) => {
-        const active = option.value === value;
+      {options.map((option, index) => {
+        const active = index === current;
         const Icon = option.icon;
         return (
           <button
@@ -172,6 +195,7 @@ export function ClubSegmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={index === stop ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
               HUB_CONTROL,
