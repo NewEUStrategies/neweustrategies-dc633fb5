@@ -748,6 +748,18 @@ describe("PdfPreviewDialog - szybki podgląd PDF", () => {
     expect(screen.getByRole("dialog")).toHaveClass("[&>button]:hidden");
   });
 
+  it("REGRESJA: tabulator od „Zamknij” trafia w oba odnośniki, zanim wejdzie w ramkę PDF", () => {
+    // Fokus startuje na przycisku, a z ramki nie wraca na początek okna.
+    render(<PdfPreviewDialog {...pdfProps()} />);
+    const stops = screen.getByRole("dialog").querySelectorAll("button:not(:last-child), a, iframe");
+    expect([...stops].map((stop) => stop.getAttribute("title"))).toEqual([
+      t.preview.close,
+      t.preview.download,
+      t.preview.openInNewTab,
+      "raport-kwartalny.pdf",
+    ]);
+  });
+
   it("plik bez nazwy dostaje tytuł rodzajowy, nie puste okno", () => {
     render(<PdfPreviewDialog {...pdfProps({ name: null })} />);
 
