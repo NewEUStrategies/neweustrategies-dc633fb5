@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/clubs/api", () => clubApiMock);
+vi.mock("@/lib/clubs/adminApi", () => clubApiMock);
 // Karta klubu zalezy od tozsamosci widza (patrz `clubKeys.bySlugViewer`),
 // wiec hooki potrzebuja rozstrzygnietej sesji - inaczej zapytanie czeka.
 const authState = { user: { id: "user-1" } as { id: string } | null, loading: false };
@@ -78,26 +79,28 @@ import {
   useDeleteClubGroup,
   useRemoveClubMember,
   useReorderClubGroups,
-  useSetClubMemberRole,
   useUpsertClub,
   useUpsertClubGroup,
   useUpsertClubMember,
 } from "@/lib/clubs/useClubAdmin";
+import { useSetClubMemberRole } from "@/lib/clubs/useClubOwner";
 import {
   useAcceptClubRules,
-  useClubInviteLinks,
-  useClubInvitations,
-  useCreateClubInviteLink,
-  useInviteClubMember,
-  useInviteClubMemberByEmail,
   useJoinClub,
   useLeaveClub,
   useMyClubInvitations,
   useRedeemClubInviteLink,
   useRespondClubInvitation,
-  useRevokeClubInviteLink,
   useSetClubNotifyLevel,
 } from "@/lib/clubs/useClubInvites";
+import {
+  useClubInviteLinks,
+  useClubInvitations,
+  useCreateClubInviteLink,
+  useInviteClubMember,
+  useInviteClubMemberByEmail,
+  useRevokeClubInviteLink,
+} from "@/lib/clubs/useClubAdminInvites";
 import {
   useClubReplies,
   useClubThread,
@@ -119,17 +122,19 @@ import {
 } from "@/lib/clubs/useClubReactions";
 import type { ClubReactionTally } from "@/lib/clubs/types";
 import {
+  useClubAnchorSuggestions,
+  useClubSearch,
+  useMarkClubRead,
+} from "@/lib/clubs/useClubModeration";
+import {
   useAdminClubReplies,
   useAdminClubThreads,
   useBanClubMember,
-  useClubAnchorSuggestions,
   useClubModerationLog,
   useClubModerationQueue,
   useClubPendingCounts,
-  useClubSearch,
-  useMarkClubRead,
   useModerateClubTarget,
-} from "@/lib/clubs/useClubModeration";
+} from "@/lib/clubs/useClubAdminModeration";
 
 const CLUB = "club-1";
 const THREAD = "thread-1";

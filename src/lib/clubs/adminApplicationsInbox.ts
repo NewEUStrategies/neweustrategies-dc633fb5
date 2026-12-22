@@ -42,8 +42,8 @@ import type {
   ClubApplicationCrmRetryResult,
   ClubApplicationCrmStatus,
   ClubApplicationStatus,
-  ClubApplicationStatusError,
 } from "@/lib/clubs/applyApi";
+import type { ClubApplicationStatusError } from "@/lib/clubs/adminApplicationsApi";
 import type { ClubApplicationNotifyResult } from "@/lib/clubs/applicationNotify.functions";
 
 /** Pełny słownik statusów zgłoszenia - kolejność jest kolejnością na ekranie. */

@@ -45,7 +45,7 @@ import {
   useDeleteClubTopic,
   useSetClubTopicActive,
   useUpsertClubTopic,
-} from "@/lib/clubs/useClubTopics";
+} from "@/lib/clubs/useClubAdminTaxonomy";
 import type { ClubTopicAdminRow } from "@/lib/clubs/topicCatalog";
 import {
   catalogActiveCount,

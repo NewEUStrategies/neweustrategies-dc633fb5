@@ -53,33 +53,14 @@ import {
 } from "@/test/clubs/fixtures";
 import {
   acceptClubRules,
-  adminCreateClubReply,
-  adminCreateClubThread,
-  banClubMember,
-  bulkModerateClubTargets,
-  bulkSetClubMemberRole,
-  checkClubSlugAvailable,
-  createClubInviteLink,
   createClubThread,
-  deleteClubGroup,
   editClubReply,
   editClubThread,
-  fetchAdminClub,
-  fetchAdminClubGroups,
-  fetchAdminClubReplies,
-  fetchAdminClubStats,
-  fetchAdminClubThreads,
-  fetchAdminClubs,
   fetchClubActivityFeed,
   fetchClubAnchorSuggestions,
   fetchClubGroups,
-  fetchClubInvitations,
-  fetchClubInviteLinks,
   fetchClubList,
   fetchClubMembers,
-  fetchClubModerationLog,
-  fetchClubModerationQueue,
-  fetchClubPendingCounts,
   fetchClubReactionActors,
   fetchClubReactions,
   fetchClubReplies,
@@ -90,39 +71,60 @@ import {
   fetchMyClubInvitations,
   fetchMyClubMemberships,
   fetchMyThreadSubscription,
-  inviteClubMember,
-  inviteClubMemberByEmail,
-  inviteClubSegment,
   joinClub,
   leaveClub,
   markClubRead,
   proposeClub,
   fetchMyClubProposals,
   updateClubSettings,
-  moderateClubTarget,
-  moveClubThread,
-  previewClubCapabilities,
-  previewClubSegment,
   reactToClubTarget,
   redeemClubInviteLink,
-  removeClubMember,
-  reorderClubGroups,
   replyToClubThread,
   reportClubContent,
   resolveClubThread,
   respondClubInvitation,
-  revealClubAuthor,
-  revokeClubInviteLink,
   searchClubThreads,
   setClubMemberRole,
   setClubNotifyLevel,
   setClubStance,
   setClubThreadSubscription,
   unreactFromClubTarget,
+} from "@/lib/clubs/api";
+import {
+  adminCreateClubReply,
+  adminCreateClubThread,
+  banClubMember,
+  bulkModerateClubTargets,
+  bulkSetClubMemberRole,
+  checkClubSlugAvailable,
+  createClubInviteLink,
+  deleteClubGroup,
+  fetchAdminClub,
+  fetchAdminClubGroups,
+  fetchAdminClubReplies,
+  fetchAdminClubStats,
+  fetchAdminClubThreads,
+  fetchAdminClubs,
+  fetchClubInvitations,
+  fetchClubInviteLinks,
+  fetchClubModerationLog,
+  fetchClubModerationQueue,
+  fetchClubPendingCounts,
+  inviteClubMember,
+  inviteClubMemberByEmail,
+  inviteClubSegment,
+  moderateClubTarget,
+  moveClubThread,
+  previewClubCapabilities,
+  previewClubSegment,
+  removeClubMember,
+  reorderClubGroups,
+  revealClubAuthor,
+  revokeClubInviteLink,
   upsertClub,
   upsertClubGroup,
   upsertClubMember,
-} from "@/lib/clubs/api";
+} from "@/lib/clubs/adminApi";
 
 beforeEach(() => resetClubRpc());
 
@@ -1902,9 +1904,12 @@ describe("spójność kontraktu błędu w całym module", () => {
     await expect(run()).rejects.toThrow("odmowa bazy");
   });
 
-  it("lista przypadków pokrywa KAŻDĄ funkcję eksportowaną z api.ts", async () => {
-    const api = await import("@/lib/clubs/api");
-    const exported = Object.entries(api)
+  it("lista przypadków pokrywa KAŻDĄ funkcję eksportowaną z api.ts i adminApi.ts", async () => {
+    const [api, adminApi] = await Promise.all([
+      import("@/lib/clubs/api"),
+      import("@/lib/clubs/adminApi"),
+    ]);
+    const exported = Object.entries({ ...api, ...adminApi })
       .filter(([, value]) => typeof value === "function")
       .map(([name]) => name)
       .sort();

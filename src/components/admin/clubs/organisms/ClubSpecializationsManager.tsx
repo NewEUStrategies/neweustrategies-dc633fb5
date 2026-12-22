@@ -56,7 +56,7 @@ import {
   useDeleteClubSpecialization,
   useSetClubSpecializationActive,
   useUpsertClubSpecialization,
-} from "@/lib/clubs/useClubSpecializations";
+} from "@/lib/clubs/useClubAdminTaxonomy";
 import type { ClubSpecializationAdminRow } from "@/lib/clubs/specializationsApi";
 import {
   CLUB_SPECIALIZATION_ICON_NAMES,
