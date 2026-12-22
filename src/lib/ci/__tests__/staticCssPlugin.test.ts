@@ -215,6 +215,8 @@ describe("prawdziwy build Vite (klient i SSR, wspólna instancja wtyczki)", () =
     // Whitelist kolorów, przez który `globalColorsToCss` waliduje wartości
     // najemcy - moduł czysty, bez dalszych importów.
     "src/lib/builder/cssColor.ts": read("src/lib/builder/cssColor.ts"),
+    // Dobór czytelnego tekstu do tła `--accent` - też moduł bez importów.
+    "src/lib/a11y/contrast.ts": read("src/lib/a11y/contrast.ts"),
     "src/client.ts":
       'import { globalColorsToCss } from "./lib/builder/globalColors";\n' +
       "globalThis.__nesStaticCss = globalColorsToCss({});\n",

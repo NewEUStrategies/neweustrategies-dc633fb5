@@ -298,6 +298,14 @@ body {
      src/lib/ci/__tests__/horizontalPanGuard.test.ts. */
   touch-action: pan-y pinch-zoom;
 }
+/* Otwarta lista, menu albo okno blokuje przewijanie przez `overflow: hidden`
+   na body (react-remove-scroll). Korzeń ma własne `overflow-x`, więc body
+   stawało się wtedy osobnym kontenerem przewijania i na przewiniętej stronie
+   znikał nagłówek oraz każdy pasek `sticky`, a lista otwierała się poza
+   ekranem. `clip` przycina tak samo, ale kontenera przewijania nie tworzy. */
+html body[data-scroll-locked] {
+  overflow: clip !important;
+}
 
 @media (max-width: 767px) {
   [data-page-template="post"],
@@ -404,7 +412,7 @@ body {
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-foreground: var(--accent-ink, var(--accent-foreground));
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -8470,6 +8478,7 @@ html[data-mbb="on"] [data-site-shell] {
   --muted: #101c31;
   --muted-foreground: oklch(0.74 0.02 260);
   --accent: #16233b;
+  --accent-ink: initial;
   --border: oklch(0.85 0.04 260 / 14%);
   --input: oklch(0.85 0.04 260 / 16%);
 }

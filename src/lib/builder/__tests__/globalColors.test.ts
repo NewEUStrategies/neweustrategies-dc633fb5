@@ -273,6 +273,20 @@ describe("globalColorsToCss - wartości użytkownika", () => {
     for (const o of slot!.overrides ?? []) expect(out).toContain(`${o}: #abcdef;`);
   });
 
+  // Podświetlona pozycja listy i najechany przycisk mają tło `--accent`, które
+  // ten slot podmienia. Arkusz daje im w jasnym motywie prawie czarny tekst.
+  it("dobiera czytelny tekst do tła `--accent` w obu motywach", () => {
+    const inks = (css: string) => [...css.matchAll(/--accent-ink: ([^;]+);/g)].map((m) => m[1]);
+    expect(inks(globalColorsToCss({}))).toEqual(["#ffffff", "#ffffff"]);
+    expect(
+      inks(globalColorsToCss({ "dark-accent": { light: "#fde8d3", dark: "#141414" } })),
+    ).toEqual(["#000000", "#ffffff"]);
+    // Jasności zmiennej nie da się policzyć - zostaje kolor z arkusza.
+    expect(inks(globalColorsToCss({ "dark-accent": { light: "var(--brand)", dark: "" } }))[0]).toBe(
+      "var(--accent-foreground)",
+    );
+  });
+
   it("ignoruje wartość dark dla slotu bez `hasDark`", () => {
     // Slot bez `hasDark` ma JEDEN kolor na oba tryby - zapis z gałęzią dark
     // (np. pozostałość po zmianie katalogu) nie może się przecisnąć do CSS.

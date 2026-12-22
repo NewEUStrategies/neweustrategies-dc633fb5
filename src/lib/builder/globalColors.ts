@@ -5,6 +5,7 @@
 // `--ring`, `--card`, itd.) - dzięki temu kolor zmieniony w admin panelu
 // natychmiast wpływa na wygląd całej strony produkcyjnej (przyciski, linki,
 // tło, ramki, itd.).
+import { readableForeground } from "../a11y/contrast";
 import { safeWidgetColor } from "./cssColor";
 import { EMPTY_GLOBAL_COLORS, type GlobalColorsValue } from "./globalColorsValue";
 
@@ -864,6 +865,17 @@ function safeTypographyValue(raw: unknown): string {
 }
 
 /**
+ * Tekst na tle `--accent` (podświetlona pozycja listy i menu, najechany
+ * przycisk). Slot „Dark Accent" podmienia samo tło, a kolor tekstu z arkusza
+ * jest w jasnym motywie prawie czarny - domyślne #141414 dawało więc czarne
+ * litery na czarnym tle. Wartości, której jasności nie umiemy policzyć
+ * (np. `var(...)`), nie zgadujemy: zostaje kolor z arkusza.
+ */
+function accentInk(background: string): string {
+  return readableForeground(background, "var(--accent-foreground)");
+}
+
+/**
  * Buduje CSS dla globalnych kolorów - emituje:
  *  1) `--gc-<key>` na :root (light) i .dark (dark),
  *  2) `--gc-<key>-hover` dla slotów hoverable,
@@ -887,10 +899,12 @@ export function globalColorsToCss(value: GlobalColorsValue): string {
       if (light) {
         rootLines.push(`--gc-${slot.key}: ${light};`);
         for (const o of slot.overrides ?? []) rootLines.push(`${o}: ${light};`);
+        if (slot.key === "dark-accent") rootLines.push(`--accent-ink: ${accentInk(light)};`);
       }
       if (dark) {
         darkLines.push(`--gc-${slot.key}: ${dark};`);
         for (const o of slot.overrides ?? []) darkLines.push(`${o}: ${dark};`);
+        if (slot.key === "dark-accent") darkLines.push(`--accent-ink: ${accentInk(dark)};`);
       }
       if (isSlotHoverable(slot, group)) {
         const hLight = safeWidgetColor(v?.hoverLight) || slot.defaultHoverLight || light;
