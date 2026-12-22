@@ -8,8 +8,9 @@
 // pod całym strumieniem, który doładowuje się w trakcie przewijania, więc
 // prowadzący nigdy by do panelu nie doszedł - tam lista otwiera się
 // z przycisku obok „Filtrów", w rzędzie, który i tak stoi nad strumieniem.
-// W szynie stoją pierwsze trzy wpisy: pięć wypychało najbliższe spotkanie poza
-// ekran. Reszta rozwija się w miejscu, warstwa pokazuje od razu wszystkie.
+// W szynie stoją pierwsze trzy wpisy, bez zdania wstępu: pełna lista wypychała
+// najbliższe spotkanie poza ekran 800 i 900 px. Reszta rozwija się w miejscu,
+// a warstwa pokazuje od razu wszystko.
 //
 // MILCZY, GDY NIE MA CZEGO POKAZAĆ: ładowanie, pustka, awaria i baza przed
 // migracją wyglądają tak samo - to pomoc przy pracy, a nie ekran.
@@ -128,6 +129,7 @@ export function ClubUnansweredPanel({
   clubId: string;
   clubSlug: string;
   className?: string;
+  /** Warstwa ma miejsce na całość; szyna dzieli ekran z innymi panelami. */
   showAll?: boolean;
   /** Wejście w pozycję - warstwa na telefonie zamyka się razem z kliknięciem. */
   onFollow?: () => void;
@@ -152,7 +154,9 @@ export function ClubUnansweredPanel({
         </span>
       }
     >
-      <p className="mb-2 text-xs text-muted-foreground">{t("club.hub.unanswered.lead")}</p>
+      {showAll ? (
+        <p className="mb-2 text-xs text-muted-foreground">{t("club.hub.unanswered.lead")}</p>
+      ) : null}
       <ul id={listId} className="flex flex-col gap-2">
         {items.map((item) => (
           <UnansweredRow key={item.id} item={item} clubSlug={clubSlug} onFollow={onFollow} />

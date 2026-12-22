@@ -212,6 +212,7 @@ describe("ClubUnansweredPanel - trzy pierwsze wpisy w szynie", () => {
       name: "club.hub.unanswered.more(count=2)",
     });
     expect(shown()).toEqual(["Pytanie 1", "Pytanie 2", "Pytanie 3"]);
+    expect(screen.queryByText("club.hub.unanswered.lead")).toBeNull();
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveAttribute("aria-controls", screen.getByRole("list").id);
 
@@ -243,6 +244,7 @@ describe("ClubUnansweredPanel - trzy pierwsze wpisy w szynie", () => {
     fireEvent.click(await screen.findByRole("button"));
     const layer = await screen.findByRole("dialog");
     expect(within(layer).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(layer).getByText("club.hub.unanswered.lead")).toBeInTheDocument();
     expect(within(layer).queryByRole("button")).toBeNull();
   });
 
