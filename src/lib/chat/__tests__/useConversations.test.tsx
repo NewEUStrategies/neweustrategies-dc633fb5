@@ -462,6 +462,19 @@ describe("usePeerProfiles", () => {
     expect(result.current.data?.size).toBe(1);
   });
 
+  it("ponad 200 osób idzie w paczkach - inaczej baza nie oddaje ANI JEDNEJ nazwy", async () => {
+    // Tak zachowuje się RPC: pusta odpowiedź przy ponad 200 identyfikatorach.
+    h.rpc.mockImplementation((_name: string, args: { p_user_ids: string[] }) =>
+      ok(args.p_user_ids.length > 200 ? [] : args.p_user_ids.map((id) => peerProfile({ id }))),
+    );
+    const ids = Array.from({ length: 450 }, (_, i) => `user-${i}`);
+    const { result } = renderHook(() => usePeerProfiles(ids), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() => expect(result.current.data?.size).toBe(450));
+    expect(h.rpc).toHaveBeenCalledTimes(3);
+  });
+
   it("nie strzela do RPC dla pustej listy id", async () => {
     const client = makeClient();
     renderHook(() => usePeerProfiles([]), { wrapper: wrapperFor(client) });

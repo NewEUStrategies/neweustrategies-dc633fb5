@@ -19,6 +19,7 @@ import {
   chatMessage,
   conversationRow,
   conversationView,
+  groupConversationView,
   messageSearchHit,
   peerProfile,
   peerProfileMap,
@@ -34,8 +35,12 @@ const h = vi.hoisted(() => ({
   views: [] as ConversationView[],
   peers: null as unknown,
   sendCalls: [] as unknown[],
-  sendOutcome: { kind: "success" } as { kind: "success" } | { kind: "error" },
-  sendPending: false,
+  /** Odmowa w kształcie klienta Supabase: obiekt, nie `Error`. */
+  sendError: null as null | { message: string },
+  sendGate: null as null | Promise<void>,
+  conversationsState: {} as Record<string, unknown>,
+  peersState: {} as Record<string, unknown>,
+  peerCalls: [] as string[][],
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -58,21 +63,29 @@ vi.mock("@/lib/chat/useMessageSearch", async (importOriginal) => {
 });
 
 vi.mock("@/lib/chat/useConversations", () => ({
-  useConversations: () => ({ data: h.views }),
-  usePeerProfiles: () => ({ data: h.peers }),
+  useConversations: () => ({ data: h.views, ...h.conversationsState }),
+  usePeerProfiles: (ids: string[]) => {
+    h.peerCalls.push(ids);
+    return { data: h.peers, ...h.peersState };
+  },
   isMuted: () => false,
 }));
 
-vi.mock("@/lib/chat/useMessages", () => ({
-  useSendMessage: () => ({
-    isPending: h.sendPending,
-    mutate: (vars: unknown, options?: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
-      h.sendCalls.push(vars);
-      if (h.sendOutcome.kind === "success") options?.onSuccess?.();
-      else options?.onError?.(new Error("denied"));
-    },
-  }),
-}));
+vi.mock("@/lib/chat/useMessages", async () => {
+  const { useMutation } = await import("@tanstack/react-query");
+  return {
+    useSendMessage: () =>
+      useMutation({
+        mutationFn: async (vars: unknown) => {
+          h.sendCalls.push(vars);
+          await h.sendGate;
+          if (h.sendError) throw h.sendError;
+        },
+      }),
+  };
+});
+
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "user-me" } }) }));
 
 vi.mock("sonner", () => ({ toast: h.toast }));
 
@@ -106,8 +119,11 @@ beforeEach(() => {
   h.views = [];
   h.peers = peerProfileMap();
   h.sendCalls = [];
-  h.sendOutcome = { kind: "success" };
-  h.sendPending = false;
+  h.sendError = null;
+  h.sendGate = null;
+  h.conversationsState = {};
+  h.peersState = {};
+  h.peerCalls = [];
   h.toast.success.mockReset();
   h.toast.error.mockReset();
 });
@@ -265,6 +281,9 @@ describe("ForwardDialog", () => {
     );
   }
 
+  const target = (name: string) =>
+    screen.getByText(name).closest("button") ?? expect.unreachable(`brak wiersza ${name}`);
+
   it("zamknięty (brak wiadomości) nie renderuje dialogu", () => {
     renderForward({ message: null });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -295,6 +314,7 @@ describe("ForwardDialog", () => {
     renderForward({ onClose, onForwarded });
 
     fireEvent.click(screen.getByText("Anna Nowak").closest("button") as HTMLElement);
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith(chatPl.chat.forward.sent));
 
     expect(h.sendCalls).toEqual([
       {
@@ -304,18 +324,18 @@ describe("ForwardDialog", () => {
         forwarded: true,
       },
     ]);
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith(chatPl.chat.forward.sent));
     expect(onForwarded).toHaveBeenCalledWith("conv-target");
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("obcina bardzo długie ciało do limitu wiadomości", () => {
+  it("obcina bardzo długie ciało do limitu wiadomości", async () => {
     h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
     renderForward({
       message: chatMessage({ id: "m1", kind: "text", body: "x".repeat(9000) }),
     });
 
     fireEvent.click(screen.getByText("Anna Nowak").closest("button") as HTMLElement);
+    await waitFor(() => expect(h.sendCalls).toHaveLength(1));
     const body = (h.sendCalls[0] as { body: string }).body;
     expect(body).toHaveLength(8000);
   });
@@ -330,7 +350,7 @@ describe("ForwardDialog", () => {
 
   it("odmowa serwera daje komunikat błędu i NIE zamyka dialogu", async () => {
     h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
-    h.sendOutcome = { kind: "error" };
+    h.sendError = { message: "denied" };
     const onClose = vi.fn();
     renderForward({ onClose });
 
@@ -339,11 +359,89 @@ describe("ForwardDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("wysyłka w locie blokuje przyciski celów (bez podwójnego przekazania)", () => {
+  it("limit tempa ogłasza sama wysyłka - okno nie dokłada drugiego komunikatu", async () => {
     h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
-    h.sendPending = true;
+    h.sendError = { message: "chat: rate limited" };
     renderForward();
-    expect(screen.getByText("Anna Nowak").closest("button")).toBeDisabled();
+    fireEvent.click(target("Anna Nowak"));
+    await waitFor(() => expect(h.sendCalls).toHaveLength(1));
+    await act(async () => {});
+    expect(h.toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("podwójny klik wysyła raz, a fokus zostaje na wierszu także po odmowie", async () => {
+    let release: () => void = () => undefined;
+    h.sendGate = new Promise<void>((resolve) => (release = resolve));
+    h.sendError = { message: "denied" };
+    h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
+    renderForward();
+    const row = target("Anna Nowak");
+    row.focus();
+    fireEvent.click(row);
+    fireEvent.click(row);
+    // `disabled` gubi fokus, więc wiersz jest tylko ogłoszony jako niedostępny.
+    await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "true"));
+    expect(row).toBeEnabled();
+    release();
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "false"));
+    expect(row).toHaveFocus();
+    expect(h.sendCalls).toHaveLength(1);
+  });
+
+  it("rozmowa bez znanej nazwy nie ma wiersza - jedno dotknięcie wysłałoby w ciemno", () => {
+    h.views = [
+      conversationView({ conversation: conversationRow({ id: "conv-target" }) }),
+      conversationView({
+        conversation: conversationRow({ id: "conv-ghost" }),
+        peers: [{ ...conversationView().peers[0]!, user_id: "user-nieznany" }],
+      }),
+    ];
+    renderForward();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("...")).toBeNull();
+  });
+
+  it("o nazwy pyta tylko dla rozmów dwóch osób - krąg ma własny tytuł", () => {
+    h.views = [
+      conversationView({ conversation: conversationRow({ id: "conv-target" }) }),
+      groupConversationView({ conversation: { id: "conv-krag", title: "Krąg budżetowy" } }),
+    ];
+    renderForward();
+    expect(target("Krąg budżetowy")).toBeInTheDocument();
+    expect(h.peerCalls.at(-1)).toEqual([CHAT_IDS.peer]);
+  });
+
+  it("lista staje w komplecie: przed nazwami nie ma nawet kręgów", () => {
+    h.views = [
+      groupConversationView({ conversation: { id: "conv-krag", title: "Krąg budżetowy" } }),
+    ];
+    h.peers = undefined;
+    h.peersState = { isLoading: true };
+    renderForward();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryByText(chatPl.chat.forward.noTargets)).toBeNull();
+  });
+
+  it("awaria wczytania: jeden komunikat, a ponowienie pyta tylko o to, co zawiodło", () => {
+    const refetchPeers = vi.fn();
+    const refetchList = vi.fn();
+    h.peers = undefined;
+    h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
+    h.conversationsState = { refetch: refetchList };
+    h.peersState = { isLoadingError: true, refetch: refetchPeers };
+    renderForward();
+    expect(screen.getByRole("status")).toHaveTextContent(chatPl.chat.threadShare.loadError);
+    expect(screen.queryByText(chatPl.chat.forward.noTargets)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: chatPl.people.retry }));
+    expect(refetchPeers).toHaveBeenCalledTimes(1);
+    expect(refetchList).not.toHaveBeenCalled();
+  });
+
+  it("zamknięte okno nie pyta o rozmowy ani o nazwy", () => {
+    renderForward({ message: null });
+    expect(h.peerCalls).toHaveLength(0);
   });
 
   it("filtruje cele po nazwie rozstrzygniętej", () => {
