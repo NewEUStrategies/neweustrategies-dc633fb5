@@ -6,8 +6,8 @@
 // których nie widzisz" zdradzałoby istnienie klubu zamkniętego. Z tego samego
 // powodu nie ma szkieletu - mrugałby na większości artykułów.
 //
-// POJAWIA SIĘ RAZ. Dopóki którekolwiek zapytanie trwa, nie renderuje się nic,
-// więc komentarze pod spodem przesuwają się najwyżej jednorazowo.
+// POJAWIA SIĘ RAZ I JUŻ NIE ZNIKA. Dopóki którekolwiek zapytanie trwa, nie
+// renderuje się nic, więc komentarze pod spodem przesuwają się jednorazowo.
 //
 // WIDOCZNOŚCI NIE LICZYMY TUTAJ: listę filtruje `club_threads_for_anchor`,
 // a prawo do założenia wątku mówi `club_view.can_post_thread`.
@@ -99,10 +99,20 @@ function usePostClubDiscussion(postId: string, canStart: boolean) {
     !threadsQ.isPending &&
     !(asksForClubs && membershipsQ.isPending) &&
     clubQs.every((query) => !query.isPending);
+  // Nowe pytania zdarzają się też PO pokazaniu bloku: odblokowanie płatnego
+  // tekstu pyta o kluby, świeże członkostwo o kolejny klub. Znikający na ten
+  // czas blok gubiłby fokus i dwa razy przesuwał komentarze. Inny widz zaczyna
+  // od nowa, bo widzi inne wątki.
+  const [shownTo, setShownTo] = useState<string | null | undefined>(undefined);
+  if (settled && shownTo !== viewerId) setShownTo(viewerId);
   const clubs: ClubViewRow[] = [];
   for (const { data } of clubQs) if (data?.can_post_thread === true) clubs.push(data);
 
-  return { settled, threads: threadsQ.data ?? [], clubs };
+  return {
+    ready: settled || shownTo === viewerId,
+    threads: threadsQ.data ?? [],
+    clubs,
+  };
 }
 
 export function PostClubDiscussion({ postId, title, lang, canStart }: PostClubDiscussionProps) {
@@ -110,9 +120,9 @@ export function PostClubDiscussion({ postId, title, lang, canStart }: PostClubDi
   const t = (key: string, options?: Record<string, unknown>) =>
     translate(`postClub.${key}`, { ...options, lng: lang });
   const headingId = useId();
-  const { settled, threads, clubs } = usePostClubDiscussion(postId, canStart);
+  const { ready, threads, clubs } = usePostClubDiscussion(postId, canStart);
 
-  if (!settled || (threads.length === 0 && clubs.length === 0)) return null;
+  if (!ready || (threads.length === 0 && clubs.length === 0)) return null;
 
   return (
     <section aria-labelledby={headingId} className="mt-8 border-t border-border pt-6">

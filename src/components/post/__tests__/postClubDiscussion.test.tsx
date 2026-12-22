@@ -16,7 +16,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
 const h = vi.hoisted(() => ({
   user: null as { id: string } | null,
@@ -34,6 +34,7 @@ import {
   PostClubDiscussionSlot,
   type PostClubDiscussionProps,
 } from "@/components/post/PostClubDiscussionSlot";
+import { clubKeys } from "@/lib/clubs/queryKeys";
 import type { ClubMembershipRow } from "@/lib/clubs/types";
 import { CLUB_BASE_ISO, CLUB_IDS, clubRpc, clubViewRow, resetClubRpc } from "@/test/clubs/fixtures";
 import { clubAnchorHit } from "@/test/clubs/threadWorkspaceFixtures";
@@ -362,6 +363,78 @@ describe("członek klubu", () => {
 
     expect(await screen.findByText("Rynek mocy po 2030")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Rozpocznij dyskusję w klubie" })).toBeInTheDocument();
+  });
+
+  it("REGRESJA: odblokowanie tekstu dokłada zaproszenie, nie chowając wątków na czas pytań", async () => {
+    let answer: () => void = () => undefined;
+    clubRpc.setData(THREADS, [clubAnchorHit()]);
+    clubRights({ "klub-energetyczny": true });
+    clubRpc.setResponse(
+      MEMBERSHIPS,
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ data: [membership()], error: null });
+        }),
+    );
+    let unlock: () => void = () => undefined;
+    function Gated() {
+      const [unlocked, setUnlocked] = useState(false);
+      unlock = () => setUnlocked(true);
+      return block({ canStart: unlocked });
+    }
+
+    await mount(<Gated />);
+    const thread = await screen.findByRole("link", { name: "Rynek mocy po 2030" });
+    act(() => thread.focus());
+
+    act(() => unlock());
+    await waitFor(() => expect(clubRpc.callsFor(MEMBERSHIPS)).toHaveLength(1));
+    expect(thread).toHaveFocus();
+
+    await act(async () => answer());
+    expect(
+      await screen.findByRole("link", { name: "Rozpocznij dyskusję w klubie" }),
+    ).toBeInTheDocument();
+    expect(thread).toHaveFocus();
+  });
+
+  it("REGRESJA: nowe członkostwo nie chowa bloku, dopóki baza nie odpowie o tym klubie", async () => {
+    clubRpc.setData(THREADS, [clubAnchorHit()]);
+    clubRpc.setData(MEMBERSHIPS, [membership({ slug: "energia" })]);
+    clubRights({ energia: true });
+    const view = await mount(block());
+    const thread = await screen.findByRole("link", { name: "Rynek mocy po 2030" });
+
+    clubRpc.setData(MEMBERSHIPS, [
+      membership({ slug: "energia" }),
+      membership({ club_id: "b", slug: "cyfrowy" }),
+    ]);
+    clubRpc.setResponse(CLUB_VIEW, () => new Promise(() => undefined));
+    await act(async () => {
+      await view.queryClient.refetchQueries({ queryKey: clubKeys.memberships() });
+    });
+    await waitFor(() => expect(clubRpc.callsFor(CLUB_VIEW)).toHaveLength(2));
+
+    expect(thread).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Rozpocznij dyskusję w klubie" })).toBeInTheDocument();
+  });
+
+  it("zmiana widza zaczyna od nowa: cudze wątki nie zostają na czas pytania", async () => {
+    clubRpc.setData(THREADS, [clubAnchorHit()]);
+    let rerender: () => void = () => undefined;
+    function Host() {
+      const [, tick] = useState(0);
+      rerender = () => tick((n) => n + 1);
+      return block({ canStart: false });
+    }
+    const view = await mount(<Host />);
+    await screen.findByText("Rynek mocy po 2030");
+
+    clubRpc.setResponse(THREADS, () => new Promise(() => undefined));
+    h.user = { id: "11111111-2222-4333-8444-555555555555" };
+    act(() => rerender());
+    await waitFor(() => expect(clubRpc.callsFor(THREADS)).toHaveLength(2));
+    expect(view.main()).toBeEmptyDOMElement();
   });
 
   it.each([
