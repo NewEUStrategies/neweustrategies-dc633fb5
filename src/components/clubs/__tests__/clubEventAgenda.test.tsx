@@ -1,9 +1,8 @@
 // Agenda spotkania w interfejsie: sekcja na stronie, lista w formularzu
 // i kontener, który formularz ładuje i zapisuje.
 //
-// Radix `Dialog`, `Select` i `Switch` są podmienione na natywne odpowiedniki,
-// tak jak w `clubEventForm.test.tsx`; pola, przyciski i fokus są prawdziwe.
-import type { ReactNode } from "react";
+// Radix `Select` i `Switch` są podmienione na natywne odpowiedniki, tak jak
+// w `clubEventForm.test.tsx`. Okno zostaje prawdziwe, bo to ono ustawia fokus.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ClubEventUpsertInput } from "@/lib/clubs/workspaceTypes";
@@ -30,19 +29,6 @@ vi.mock("@/components/ui/select", async () =>
 vi.mock("@/components/ui/switch", async () =>
   (await import("@/test/reactStubs")).radixSwitchStub(await import("react")),
 );
-vi.mock("@/components/ui/dialog", async () => {
-  const react = await import("react");
-  const box = (props: { children?: ReactNode }) => react.createElement("div", null, props.children);
-  return {
-    Dialog: (props: { open: boolean; children?: ReactNode }) =>
-      props.open ? react.createElement("div", { role: "dialog" }, props.children) : null,
-    DialogContent: box,
-    DialogHeader: box,
-    DialogFooter: box,
-    DialogTitle: box,
-    DialogDescription: box,
-  };
-});
 
 import { ClubEventEditor } from "@/components/clubs/molecules/ClubEventEditor";
 import { ClubEventForm } from "@/components/clubs/molecules/ClubEventForm";
@@ -159,14 +145,63 @@ describe("ClubMeetingAgenda - strona spotkania", () => {
     expect(screen.queryByText(/club\.agenda\.overrun/)).not.toBeInTheDocument();
   });
 
-  it("prowadzący otwiera formularz tego spotkania od razu na agendzie", async () => {
-    renderAgenda({ agenda: [], can_manage: true });
-    fireEvent.click(screen.getByRole("button", { name: "club.agenda.add" }));
-    const add = await screen.findByRole("button", { name: "club.agenda.addBlock" });
-    expect(h.fetchAgenda).toHaveBeenCalledWith(NET_IDS.club, "trilog-gazowy");
-    // Fokus stoi na sekcji agendy, nie na pierwszym polu okna.
-    expect(document.activeElement).toContainElement(add);
-    expect(document.activeElement).not.toHaveAttribute("role", "dialog");
+  describe("prowadzący otwiera formularz tego spotkania, a sieć jest wolna", () => {
+    let answer: (blocks: ClubAgendaBlock[]) => void = () => undefined;
+
+    beforeEach(async () => {
+      h.fetchAgenda.mockReturnValue(
+        new Promise<ClubAgendaBlock[]>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      renderAgenda({ agenda: THREE, can_manage: true });
+      const open = screen.getByRole("button", { name: "club.agenda.edit" });
+      open.focus();
+      fireEvent.click(open);
+      await screen.findByRole("dialog");
+      expect(h.fetchAgenda).toHaveBeenCalledWith(NET_IDS.club, "trilog-gazowy");
+    });
+
+    const loaded = async () => {
+      answer(THREE);
+      return screen.findByRole("button", { name: "club.agenda.addBlock" });
+    };
+
+    it("okno od razu stoi na agendzie, mówi, że ją czyta, i oddaje fokus po zamknięciu", async () => {
+      const section = within(screen.getByRole("dialog"))
+        .getByRole("heading", { name: "club.agenda.title" })
+        .closest("section");
+      expect(document.activeElement).toBe(section?.parentElement);
+      expect(section?.querySelector('[aria-busy="true"]')).not.toBeNull();
+
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+      const add = await loaded();
+      // Lista wydłużyła sekcję, więc widok ustawia się na niej drugi raz.
+      expect(scroll.mock.contexts).toEqual([document.activeElement]);
+      expect(document.activeElement).toContainElement(add);
+      expect(section?.querySelector('[aria-busy="true"]')).toBeNull();
+      scroll.mockRestore();
+
+      fireEvent.click(screen.getByRole("button", { name: "club.eventForm.cancel" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "club.agenda.edit" })).toHaveFocus(),
+      );
+    });
+
+    it("spóźniona agenda nie wyrywa fokusu z pola, które ktoś już wypełnia", async () => {
+      const location = screen.getByLabelText("club.eventForm.location");
+      location.focus();
+      await loaded();
+      expect(location).toHaveFocus();
+    });
+  });
+
+  it("formularz z kalendarza zaczyna od tytułu, nie od agendy", async () => {
+    renderWithQueryClient(
+      <ClubEventEditor clubId={NET_IDS.club} initial={null} onClose={() => undefined} />,
+    );
+    await screen.findByRole("button", { name: "club.agenda.addBlock" });
+    expect(screen.getAllByLabelText("club.eventForm.titlePl")[0]).toHaveFocus();
   });
 });
 

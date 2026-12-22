@@ -26,23 +26,14 @@ const FIELDS = [
 
 export function ClubAgendaField({
   draft,
-  autoFocus,
   onChange,
 }: {
   draft: ClubAgendaDraft;
-  autoFocus?: boolean;
   onChange: (draft: ClubAgendaDraft) => void;
 }) {
   const { t } = useTranslation();
-  const rootRef = useRef<HTMLDivElement>(null);
   const focusRef = useRef("");
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    if (!autoFocus) return;
-    rootRef.current?.focus();
-    rootRef.current?.closest("section")?.scrollIntoView();
-  }, [autoFocus]);
 
   useEffect(() => {
     document.getElementById(focusRef.current)?.focus();
@@ -91,7 +82,7 @@ export function ClubAgendaField({
   };
 
   return (
-    <div ref={rootRef} tabIndex={-1} className="grid gap-3 outline-none">
+    <>
       <p className="text-xs text-muted-foreground">{t("club.agenda.hint")}</p>
       {draft.length > 0 ? (
         <ol role="list" className="grid gap-3">
@@ -159,7 +150,7 @@ export function ClubAgendaField({
                           <Input
                             id={id}
                             {...(minutes
-                              ? { type: "number", min: 1, max: 480 }
+                              ? { type: "number", inputMode: "numeric", min: 1, max: 480 }
                               : {
                                   maxLength: 200,
                                   required: needed,
@@ -205,6 +196,6 @@ export function ClubAgendaField({
       <p className="sr-only" aria-live="polite">
         {message}
       </p>
-    </div>
+    </>
   );
 }
