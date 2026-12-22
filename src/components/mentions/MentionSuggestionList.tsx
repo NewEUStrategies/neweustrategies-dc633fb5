@@ -226,16 +226,20 @@ export function MentionSuggestionList({
               "flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm pointer-coarse:h-11",
               // Obwódka, bo w ciemnym motywie tło akcentu prawie równa się tłu listy,
               // a z klawiatury trzeba widzieć, kogo wybierze Enter.
-              i === highlight
-                ? "bg-accent text-accent-foreground ring-1 ring-inset ring-foreground/30"
-                : "hover:bg-muted",
+              i === highlight ? "bg-accent ring-1 ring-inset ring-foreground/30" : "hover:bg-muted",
             )}
           >
             <HoverCard open={previewSlug === s.slug} openDelay={250}>
               <HoverCardTrigger asChild>
                 {/* Wysokość 44 px na dotyku niesie wnętrze: `[role="option"]` ma w
                     arkuszu własne min-height z !important. */}
-                <span className="flex min-w-0 flex-1 items-center gap-2 pointer-coarse:min-h-9">
+                <span
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center gap-2 pointer-coarse:min-h-9",
+                    // Na wierszu przegrywa z regułą `[role="option"]:hover` arkusza.
+                    i === highlight && "text-accent-foreground",
+                  )}
+                >
                   <SuggestionAvatar suggestion={s} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.name}</span>

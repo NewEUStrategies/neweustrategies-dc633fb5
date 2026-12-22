@@ -1,6 +1,7 @@
 // Textarea dzieli klasę `.input` z `Input` i `FloatingInput`, więc pierścień
 // ogniska, ramka i parzystość jasnego i ciemnego motywu są identyczne
 // w każdym formularzu.
+import { readFileSync } from "node:fs";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -31,6 +32,24 @@ describe("Textarea", () => {
     fireEvent.change(field, { target: { value: "Pierwszy wiersz\nDrugi wiersz" } });
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(field).toHaveValue("Pierwszy wiersz\nDrugi wiersz");
+  });
+
+  it("pole z podpowiedzią @wzmianek nie dostaje stałej wysokości ani pisma list rozwijanych", () => {
+    // role="combobox" na polu wielowierszowym łapał reguły list: w kręgu widać było
+    // jeden wiersz z pięciu, bo wysokość szła z `!important`.
+    const css = readFileSync("src/styles.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+      selector.includes('[role="combobox"]'),
+    );
+    expect(rules.length).toBeGreaterThan(1);
+    render(<textarea role="combobox" aria-label="Wiadomość" aria-expanded="false" />);
+    render(<button type="button" role="combobox" aria-label="Lista" aria-expanded="false" />);
+    const matching = (name: string) =>
+      rules.filter(([, selector]) =>
+        screen.getByRole("combobox", { name }).matches(selector.trim()),
+      );
+    expect(matching("Wiadomość")).toEqual([]);
+    expect(matching("Lista").length).toBeGreaterThan(1);
   });
 
   it("wystawia wyłączenie, wymagalność i błąd czytnikowi ekranu", () => {
