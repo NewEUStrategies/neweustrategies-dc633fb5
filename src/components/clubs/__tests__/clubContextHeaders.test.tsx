@@ -93,6 +93,12 @@ describe("ClubContextLine", () => {
     expect(screen.getByRole("link", { name: "club.title" })).toHaveAttribute("href", "/club");
   });
 
+  it("od `sm` zostaje jednym wierszem - długa nazwa się skraca, zamiast łamać linię", () => {
+    render(<ClubContextLine club={clubViewRow()} />);
+    expect(screen.getByRole("navigation").className).toContain("sm:flex-nowrap");
+    expect(screen.getByText("Klub energetyczny").className).toContain("truncate");
+  });
+
   it("nazwa klubu jedzie w języku interfejsu", () => {
     h.lang = "en-GB";
     render(<ClubContextLine club={clubViewRow()} />);

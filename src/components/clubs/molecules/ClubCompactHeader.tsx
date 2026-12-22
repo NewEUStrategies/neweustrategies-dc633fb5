@@ -34,7 +34,7 @@ export function ClubCompactHeader({
 
   return (
     <header className={cn("rounded-lg border border-border/60 bg-card p-4 sm:p-5", className)}>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
         <Link
           to="/club/$clubSlug"
           params={{ clubSlug: club.slug }}

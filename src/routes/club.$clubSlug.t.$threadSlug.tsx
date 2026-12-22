@@ -30,6 +30,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { useTranslation } from "react-i18next";
@@ -472,12 +473,28 @@ function ClubThreadView() {
   // wcześniej). Samo ustawienie adresata nie wystarcza: kompozytor stoi pod
   // całą listą, więc dotknięcie wyglądało na martwe. Wszystko dzieje się
   // SYNCHRONICZNIE w uchwycie zdarzenia, bo iOS otwiera klawiaturę wyłącznie
-  // dla fokusu ustawionego w trakcie gestu.
+  // dla fokusu ustawionego w trakcie gestu. Fokus BEZ `preventScroll`: pole jest
+  // już na ekranie, więc nic nie przeskakuje, a przeglądarka może je podnieść
+  // nad klawiaturę, która wysuwa się dopiero po fokusie.
   const openComposer = (replyId: string | null) => {
-    if (replyId !== null) setReplyTo(replyId);
+    // Cytat i jego opis dla czytnika ekranu muszą stać w DOM PRZED fokusem,
+    // a pozycja przewinięcia liczyć się już z jego wysokością.
+    if (replyId !== null) flushSync(() => setReplyTo(replyId));
     composerRef.current?.scrollIntoView?.({ block: "center" });
-    document.getElementById("club-reply-body")?.focus({ preventScroll: true });
+    document.getElementById("club-reply-body")?.focus();
   };
+
+  const isChatham = thread.attribution_mode === "chatham";
+  const isPreModerated = thread.reason === "pre_moderation";
+  // To, co wzrok widzi nad polem, czytnik ekranu dostaje jako jego opis:
+  // fokus ląduje od razu w polu, więc inaczej nikt by tego nie odczytał.
+  const composerDescription = [
+    replyTarget !== null && "club-reply-heading club-reply-target",
+    isChatham && "club-reply-attribution",
+    isPreModerated && "club-reply-moderation",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   // Wysyłka z klawiatury. Enter zostaje znakiem nowej linii - to jest pole
   // deliberacji, nie okno czatu, a wysłanie akapitu w połowie zdania jest tu
@@ -721,7 +738,7 @@ function ClubThreadView() {
               paski z tym samym `top` po prostu na siebie nachodzą. Offset przychodzi
               z `--club-ws-stack` ustawianego przez powłokę przestrzeni - jedna
               liczba na oba paski. */}
-            <div className="sticky top-[var(--club-ws-stack,4rem)] z-10 mb-3 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/85 px-1 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+            <div className="sticky top-[var(--club-ws-stack,4rem)] z-10 mb-3 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/95 px-1 py-2 backdrop-blur">
               <h2 className="flex items-center gap-2 text-sm font-semibold">
                 <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
                 {t("club.repliesCount", { count: thread.reply_count })}
@@ -777,7 +794,7 @@ function ClubThreadView() {
                     lang={lang}
                     clubSlug={clubSlug}
                     canResolve={caps.canResolve}
-                    canReact={thread.can_reply}
+                    canReply={thread.can_reply}
                     canModerate={thread.can_moderate}
                     threadLocked={thread.locked_at !== null}
                     myUserId={user?.id ?? null}
@@ -881,7 +898,10 @@ function ClubThreadView() {
               onKeyDown={onComposerKeyDown}
             >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-2">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+                <span
+                  id="club-reply-heading"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-foreground"
+                >
                   <MessageSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   {t(clubComposerHeadingKey(replyTo))}
                 </span>
@@ -901,7 +921,10 @@ function ClubThreadView() {
                 {/* Komu odpowiadam. Autor przez `toAuthorLabel`, więc wypowiedź
                     anonimowa cytuje pseudonim, nigdy nazwisko. */}
                 {replyTarget !== null ? (
-                  <p className="mb-3 truncate border-l-2 border-primary/40 pl-3 text-xs text-muted-foreground">
+                  <p
+                    id="club-reply-target"
+                    className="mb-3 truncate border-l-2 border-primary/40 pl-3 text-xs text-muted-foreground"
+                  >
                     <span className="font-semibold text-foreground">
                       {
                         toAuthorLabel(
@@ -918,13 +941,16 @@ function ClubThreadView() {
                 {/* Zasady mówi się PRZED napisaniem. `thread.reason` jest już
                     policzony dla DZIAŁU, a `club.reason` tylko dla klubu, więc
                     kłamałby w dziale z innym trybem moderacji. */}
-                {thread.attribution_mode === "chatham" ? (
-                  <p className="mb-3 text-xs text-muted-foreground">
+                {isChatham ? (
+                  <p id="club-reply-attribution" className="mb-3 text-xs text-muted-foreground">
                     {t("club.attributionHint.chatham")}
                   </p>
                 ) : null}
-                {thread.reason === "pre_moderation" ? (
-                  <p className="mb-3 text-xs text-brand-ink dark:text-brand">
+                {isPreModerated ? (
+                  <p
+                    id="club-reply-moderation"
+                    className="mb-3 text-xs font-medium text-foreground"
+                  >
                     {t("club.reason.pre_moderation")}
                   </p>
                 ) : null}
@@ -945,6 +971,7 @@ function ClubThreadView() {
                   lang={lang}
                   rows={4}
                   maxLength={CLUB_REPLY_BODY_MAX}
+                  describedBy={composerDescription || undefined}
                 />
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -1010,7 +1037,8 @@ interface ReplyBranchProps {
   /** Kontekst klubu - #tagi w odpowiedzi prowadzą do filtra tego klubu. */
   clubSlug: string;
   canResolve: boolean;
-  canReact: boolean;
+  /** Prawo głosu w wątku: reakcje i „Odpowiedz”. */
+  canReply: boolean;
   canModerate: boolean;
   threadLocked: boolean;
   myUserId: string | null;
@@ -1037,7 +1065,7 @@ function ReplyBranch(props: ReplyBranchProps) {
     lang,
     clubSlug,
     canResolve,
-    canReact,
+    canReply,
     canModerate,
     threadLocked,
     myUserId,
@@ -1147,7 +1175,7 @@ function ReplyBranch(props: ReplyBranchProps) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <ClubReactionBar
               tallies={reactions.get(reply.id) ?? []}
-              disabled={!canReact}
+              disabled={!canReply}
               variant="compact"
               onToggle={(kind, active) => onToggleReaction(reply.id, kind, active)}
             />
@@ -1165,8 +1193,9 @@ function ReplyBranch(props: ReplyBranchProps) {
         <div className="mt-1.5 flex flex-wrap gap-1 opacity-70 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100">
           {/* Poziom 2 nie dostaje przycisku "Odpowiedz": drzewo jest przycięte,
               a przycisk, który po cichu przypina odpowiedź gdzie indziej,
-              wprowadza w błąd. */}
-          {canReplyTo ? (
+              wprowadza w błąd. Bez prawa do odpowiedzi nie ma kompozytora,
+              więc przycisk prowadziłby donikąd - powód stoi pod dyskusją. */}
+          {canReply && canReplyTo ? (
             <Button
               size="sm"
               variant="ghost"

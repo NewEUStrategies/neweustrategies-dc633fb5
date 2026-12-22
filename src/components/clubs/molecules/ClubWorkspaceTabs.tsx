@@ -111,8 +111,8 @@ export function ClubWorkspaceTabs({
         // `--club-ws-stack` (ustawiane przez powłokę) i przykleja się PONIŻEJ,
         // więc jedna liczba opisuje oba paski i nie ma jak się rozjechać.
         "sticky z-20 flex h-11 w-full min-w-0 max-w-full snap-x snap-mandatory items-center gap-1 " +
-        "overflow-x-auto overscroll-x-contain border-b border-border/60 bg-background/85 px-2 backdrop-blur " +
-        "supports-[backdrop-filter]:bg-background/70 sm:h-12 sm:px-3 [contain:inline-size] " +
+        "overflow-x-auto overscroll-x-contain border-b border-border/60 bg-background/95 px-2 backdrop-blur " +
+        "sm:h-12 sm:px-3 [contain:inline-size] " +
         "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       }
     >

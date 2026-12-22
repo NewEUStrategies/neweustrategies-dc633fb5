@@ -37,7 +37,10 @@ export function ClubContextLine({
   return (
     <nav
       aria-label={t("club.contextLabel")}
-      className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-sm", className)}
+      className={cn(
+        "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:flex-nowrap",
+        className,
+      )}
     >
       <Link
         to="/club"
@@ -50,8 +53,9 @@ export function ClubContextLine({
         aria-hidden="true"
       />
       {/* Na telefonie nazwa bierze resztę wiersza, a znaczniki schodzą do
-          drugiego, gdy zostałoby jej kilka liter. Od `sm` znaczniki stoją
-          zaraz za nazwą, a nie przy przeciwnej krawędzi strony. */}
+          drugiego, gdy zostałoby jej kilka liter. Od `sm` linia się nie łamie:
+          znaczniki stoją zaraz za nazwą, a długa nazwa się skraca, zamiast
+          zepchnąć tytuł wątku o dwa wiersze niżej. */}
       <Link
         to="/club/$clubSlug"
         params={{ clubSlug: club.slug }}

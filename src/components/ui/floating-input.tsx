@@ -113,7 +113,18 @@ export interface FloatingTextareaProps extends React.TextareaHTMLAttributes<HTML
 
 export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTextareaProps>(
   (
-    { label, error, id, className, containerClassName, required, rows = 4, placeholder, ...rest },
+    {
+      label,
+      error,
+      id,
+      className,
+      containerClassName,
+      required,
+      rows = 4,
+      placeholder,
+      "aria-describedby": describedBy,
+      ...rest
+    },
     ref,
   ) => {
     const inputId = useFallbackId("fta", id);
@@ -131,7 +142,8 @@ export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTe
           rows={rows}
           placeholder={floatingPlaceholder(placeholder)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          // Opis od wywołującego (komu odpowiadam, limit znaków) nie ginie.
+          aria-describedby={[describedBy, errorId].filter(Boolean).join(" ") || undefined}
           className={cn("input", className)}
         />
         <label htmlFor={inputId} className="user-label">

@@ -565,15 +565,18 @@ vi.mock("@/components/mentions/MentionTextarea", () => ({
     value,
     onChange,
     maxLength,
+    describedBy,
   }: {
     id?: string;
     label: string;
     value: string;
     onChange: (next: string) => void;
     maxLength?: number;
+    describedBy?: string;
   }) => {
     const shared = {
       "aria-label": label,
+      "aria-describedby": describedBy,
       value,
       "data-testid": "composer-field",
       "data-max": String(maxLength ?? ""),
@@ -1851,6 +1854,31 @@ describe("odpowiedzi - wpis pojedynczy", () => {
     expect(composer?.textContent).not.toContain("Jan Kowalski");
   });
 
+  it("czytnik ekranu dostaje adresata jako opis pola, na które przeskakuje fokus", async () => {
+    h.replies = page([replyRow({ id: "reply-a", author_name: "Jan Kowalski", body: "Pierwszy." })]);
+    await mount();
+    expect(composerField()).not.toHaveAttribute("aria-describedby");
+    // Opis w chwili fokusu, nie po następnym renderze - czytnik czyta go raz.
+    const atFocus: string[] = [];
+    composerField().addEventListener("focus", (event) => {
+      const field = event.currentTarget;
+      const ids = field instanceof Element ? field.getAttribute("aria-describedby") : null;
+      for (const id of ids?.split(" ") ?? [])
+        atFocus.push(document.getElementById(id)?.textContent ?? "BRAK");
+    });
+    fireEvent.click(screen.getByText("club.reply"));
+    expect(atFocus).toEqual(["club.replyingTo", "Jan Kowalski: Pierwszy."]);
+  });
+
+  it("bez prawa do odpowiedzi nie ma przycisku „Odpowiedz” - prowadziłby donikąd", async () => {
+    h.thread = threadRow({ can_reply: false, reason: "locked" });
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    // Reszta akcji pod wypowiedzią zostaje (zgłoszenie wątku i odpowiedzi).
+    expect(screen.getAllByTestId("report")).toHaveLength(2);
+    expect(screen.queryByText("club.reply")).toBeNull();
+  });
+
   it("cytat wypowiedzi anonimowej niesie PSEUDONIM, nigdy nazwisko", async () => {
     h.replies = page([
       replyRow({
@@ -2093,6 +2121,9 @@ describe("kompozytor - droga do pola i zasady przed napisaniem", () => {
     const composer = composerField().closest("section");
     expect(composer?.textContent).toContain("club.attributionHint.chatham");
     expect(composer?.textContent).toContain("club.reason.pre_moderation");
+    expect(composerField()).toHaveAccessibleDescription(
+      "club.attributionHint.chatham club.reason.pre_moderation",
+    );
   });
 
   it("bez tych zasad pole nie ostrzega, także gdy premoderacja dotyczy INNEGO działu klubu", async () => {
