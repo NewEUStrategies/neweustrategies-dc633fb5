@@ -683,6 +683,18 @@ describe("ClubFeedComments - kompozytor", () => {
     expect(h.toast.success).toHaveBeenCalledWith("club.comments.posted");
   });
 
+  it("REGRESJA: dopisek z czasu wysyłki zostaje bez części już wysłanej", async () => {
+    const release = hold();
+    renderComments();
+    await screen.findByText("club.comments.empty");
+    type(field(), "Pierwszy komentarz.");
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE)).toHaveLength(1));
+    type(field(), "Pierwszy komentarz. Dopisek");
+    await act(async () => release());
+    await waitFor(() => expect(field().value).toBe("Dopisek"));
+  });
+
   it("nowy tekst zaczęty po powrocie przeżywa potwierdzenie poprzedniego", async () => {
     const release = hold();
     const first = renderComments();

@@ -27,6 +27,8 @@ import { useCallback, useSyncExternalStore, type Dispatch, type SetStateAction }
 const MAX_DRAFTS = 50;
 
 const drafts = new Map<string, string>();
+/** Zamiar autora obok szkicu - patrz `useDraftIntent`. Wypada razem z nim. */
+const intents = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -44,6 +46,15 @@ export function postDraftKey(postId: string): string {
 /** Klucz szkicu odpowiedzi z karty wątku. */
 export function threadDraftKey(threadId: string): string {
   return `thread:${threadId}`;
+}
+
+/**
+ * Klucz odpowiedzi pisanej na stronie wątku. Osobny od `threadDraftKey`: strona
+ * zna odpowiedź anonimową, a karta strumienia wysłałaby ten sam tekst
+ * z nazwiskiem.
+ */
+export function threadPageDraftKey(threadId: string): string {
+  return `page:${threadId}`;
 }
 
 /** Klucz szkicu wpisu na ścianę klubu; wątek dostaje własny, osobny szkic. */
@@ -68,6 +79,7 @@ export function writeFeedDraft(key: string, value: string): void {
     const oldest = drafts.keys().next().value;
     if (oldest === undefined) break;
     drafts.delete(oldest);
+    intents.delete(oldest);
   }
   listeners.forEach((listener) => listener());
 }
@@ -75,6 +87,7 @@ export function writeFeedDraft(key: string, value: string): void {
 /** Sprzątanie między testami - rejestr żyje tyle, co moduł. */
 export function clearFeedDrafts(): void {
   drafts.clear();
+  intents.clear();
 }
 
 /**
@@ -90,6 +103,39 @@ export function useFeedDraft(key: string): [string, Dispatch<SetStateAction<stri
   const setValue = useCallback(
     (next: SetStateAction<string>) =>
       writeFeedDraft(key, typeof next === "function" ? next(readFeedDraft(key)) : next),
+    [key],
+  );
+  return [value, setValue];
+}
+
+/**
+ * Co zostaje w polu po wysłaniu `sent`. Pole nie jest blokowane w trakcie
+ * wysyłki, więc dopisek z tego czasu ma przetrwać - ale bez wysłanej części,
+ * która inaczej poszłaby drugi raz.
+ */
+export function withoutSent(sent: string): (current: string) => string {
+  return (current) => (current.startsWith(sent) ? current.slice(sent.length).trimStart() : current);
+}
+
+/**
+ * Zamiar autora zapamiętany obok szkicu: dział, dla którego powstaje wpis, albo
+ * „anonimowo" przy odpowiedzi. Tekst, który wraca bez niego, poszedłby nie tam,
+ * gdzie miał, albo pod nazwiskiem.
+ */
+export function useDraftIntent(
+  key: string,
+): [string | undefined, (next: string | undefined) => void] {
+  const value = useSyncExternalStore(
+    subscribe,
+    () => intents.get(key),
+    () => undefined,
+  );
+  const setValue = useCallback(
+    (next: string | undefined) => {
+      if (next === undefined) intents.delete(key);
+      else intents.set(key, next);
+      listeners.forEach((listener) => listener());
+    },
     [key],
   );
   return [value, setValue];

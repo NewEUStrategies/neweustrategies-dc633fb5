@@ -32,9 +32,11 @@
 //
 // SZKIC POZA KOMPONENTEM (`useFeedDraft`, klucz klubu): panel pisania zwija się
 // do jednej linii, a hub znika przy wejściu w wątek - niewysłane zdanie ma
-// przetrwać jedno i drugie. Załączniki zostają w stanie lokalnym, bo trzymają
+// przetrwać jedno i drugie. Razem z nim przeżywa CEL (`useDraftIntent`): wpis
+// zaczęty w dziale zostaje jego wpisem, gdy filtr huba wróci do całego klubu,
+// a zdanie nad „Opublikuj" mówi, dokąd idzie. Załączniki zostają w stanie lokalnym, bo trzymają
 // adresy blob: tej karty; przeżywają zwinięcie, nie przeżywają wyjścia z huba.
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -57,7 +59,14 @@ import {
   ClubComposerLinkCard,
   ClubComposerLinkStatus,
 } from "@/components/clubs/molecules/ClubComposerLinkCard";
-import { clubPostDraftKey, useFeedDraft } from "@/components/clubs/molecules/feedDrafts";
+import { clubGroupName } from "@/components/clubs/molecules/ClubGroupTree";
+import {
+  clubPostDraftKey,
+  readFeedDraft,
+  useDraftIntent,
+  useFeedDraft,
+  withoutSent,
+} from "@/components/clubs/molecules/feedDrafts";
 import { useComposerLinkPreview } from "@/components/clubs/molecules/useComposerLinkPreview";
 import { useCreateClubPost } from "@/lib/clubs/useClubPosts";
 import { removeClubPostMedia, uploadClubPostMedia } from "@/lib/clubs/postsApi";
@@ -72,6 +81,7 @@ import {
   type ClubPostAttachment,
   type ClubPostMediaAttachment,
 } from "@/lib/clubs/postTypes";
+import type { ClubGroupRow } from "@/lib/clubs/types";
 import { uiLang } from "@/lib/i18n/format";
 import {
   CLUB_POST_IMAGE_FORMATS,
@@ -108,6 +118,7 @@ function revoke(url: string | undefined): void {
 export function ClubPostComposer({
   clubId,
   groupId,
+  groups = [],
   threadId = null,
   canPost,
   chromeless = false,
@@ -117,7 +128,10 @@ export function ClubPostComposer({
   className,
 }: {
   clubId: string;
+  /** Dział, który autor właśnie czyta - cel wpisu, dopóki pole jest puste. */
   groupId?: string | null;
+  /** Nazwy działów do zdania „Publikujesz w". */
+  groups?: readonly ClubGroupRow[];
   /** Ustawione na widoku wątku - wpis wchodzi wtedy także do tej rozmowy. */
   threadId?: string | null;
   canPost: boolean;
@@ -134,7 +148,8 @@ export function ClubPostComposer({
   const lang = uiLang(i18n.language);
   const create = useCreateClubPost(clubId);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [body, setBody] = useFeedDraft(clubPostDraftKey(clubId, threadId));
+  const draftKey = clubPostDraftKey(clubId, threadId);
+  const [body, setBody] = useFeedDraft(draftKey);
   const link = useComposerLinkPreview(body, canPost);
   const [media, setMedia] = useState<ClubPostMediaAttachment[]>([]);
   // Lokalne podglądy zdjęć (blob:) - zanim kubełek odda podpisany adres.
@@ -156,6 +171,23 @@ export function ClubPostComposer({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+
+  // Pierwsze słowo albo plik przypina wpis do działu, który autor wtedy czytał;
+  // puste pole znów idzie za filtrem. Pusty napis = cały klub.
+  const reading = groupId ?? "";
+  const [pinned, setPinned] = useDraftIntent(draftKey);
+  const target = dirty ? (pinned ?? reading) : reading;
+  useEffect(() => {
+    const next = dirty ? (pinned ?? reading) : undefined;
+    if (next !== pinned) setPinned(next);
+  }, [dirty, pinned, reading, setPinned]);
+  const place = (id: string): string => {
+    if (id === "") return t("club.post.wholeClub");
+    const group = groups.find((item) => item.id === id);
+    return group === undefined ? t("club.post.otherSection") : clubGroupName(group, lang);
+  };
+  const targetId = useId();
+  const showTarget = groups.length > 0 || target !== "";
 
   const release = (url: string | undefined): void => {
     if (url === undefined) return;
@@ -221,15 +253,22 @@ export function ClubPostComposer({
     // z huba w trakcie wysyłki zostawiałoby w rejestrze szkic wpisu, który już
     // stoi na ścianie - gotowy do wysłania drugi raz.
     void create
-      .mutateAsync({ groupId: groupId ?? null, threadId, body: trimmed, attachments })
+      .mutateAsync({
+        groupId: target === "" ? null : target,
+        threadId,
+        body: trimmed,
+        attachments,
+      })
       .then(
         () => {
-          setBody("");
+          setBody(withoutSent(body));
           setMedia([]);
           Object.values(previews).forEach(release);
           setPreviews({});
-          link.reset();
           toast.success(t("club.post.published"));
+          // Autor pisze już dalej - panel zostaje otwarty z jego tekstem.
+          if (readFeedDraft(draftKey) !== "") return;
+          link.reset();
           onPublished?.();
         },
         (error: unknown) => toast.error(t(clubPostErrorKey(error))),
@@ -435,6 +474,24 @@ export function ClubPostComposer({
         </ul>
       ) : null}
 
+      {showTarget ? (
+        <p className="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span id={targetId}>
+            {t("club.post.target")}{" "}
+            <span className="font-medium text-foreground">{place(target)}</span>
+          </span>
+          {target !== reading ? (
+            <button
+              type="button"
+              onClick={() => setPinned(reading)}
+              className="font-medium text-foreground underline underline-offset-2 pointer-coarse:min-h-11"
+            >
+              {t("club.post.retarget", { place: place(reading) })}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-0.5">
           <input
@@ -499,6 +556,7 @@ export function ClubPostComposer({
           size="sm"
           className="h-8 gap-1.5 rounded-lg px-3 text-xs"
           disabled={busy || (body.trim() === "" && media.length === 0)}
+          aria-describedby={showTarget ? targetId : undefined}
           onClick={submit}
         >
           {create.isPending ? (

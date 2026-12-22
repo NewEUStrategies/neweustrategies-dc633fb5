@@ -169,6 +169,13 @@ import {
   showsClubReplyCounter,
   CLUB_REPLY_BODY_MAX,
 } from "@/lib/clubs/threadComposer";
+import {
+  readFeedDraft,
+  threadPageDraftKey,
+  useDraftIntent,
+  useFeedDraft,
+  withoutSent,
+} from "@/components/clubs/molecules/feedDrafts";
 import { ensureClubI18n } from "@/lib/i18n-club";
 
 /**
@@ -222,6 +229,10 @@ export const Route = createFileRoute("/club/$clubSlug/t/$threadSlug")({
       fallbackPath: `/club/${params.clubSlug}/t/${params.threadSlug}`,
       club: loaderData?.club ?? null,
     }),
+  // Bez tego przejście z wątku do wątku niosło stan pierwszego: adresata
+  // odpowiedzi, otwarty edytor i zwinięte gałęzie. Tekst odpowiedzi i tak
+  // przeżywa - ma własny szkic (`threadPageDraftKey`).
+  remountDeps: ({ params }) => [params.clubSlug, params.threadSlug],
   component: ClubThreadView,
 });
 
@@ -246,8 +257,14 @@ function ClubThreadView() {
   const [replySort, setReplySort] = useState<ClubReplySort>("chronological");
   const repliesQ = useClubReplies({ threadId: thread?.id, sort: replySort });
 
-  const [body, setBody] = useState("");
-  const [anonymous, setAnonymous] = useState(false);
+  // Szkic należy do TEGO wątku i pamięta, że miał pójść anonimowo.
+  const draftKey = threadPageDraftKey(thread?.id ?? "");
+  const [body, setBody] = useFeedDraft(draftKey);
+  const [intent, setIntent] = useDraftIntent(draftKey);
+  // Bez czekającego tekstu wejście na wątek zaczyna od domyślnego podpisu.
+  useEffect(() => {
+    if (readFeedDraft(draftKey) === "") setIntent(undefined);
+  }, [draftKey, setIntent]);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   /** Ostatnia odpowiedź poszła do kolejki moderacji - patrz `submitReply`. */
   const [queued, setQueued] = useState(false);
@@ -435,46 +452,53 @@ function ClubThreadView() {
     signedIn,
   });
   const canGoAnonymous = caps.canGoAnonymous;
+  const anonymous = intent !== undefined;
+  // Tekst pisany jako anonimowy zostaje taki, nawet gdy prowadzący wyłączy
+  // w tym czasie anonimowość: przełącznik czeka na decyzję autora, zamiast
+  // zniknąć i puścić odpowiedź pod nazwiskiem.
+  const showsAnonymity = canGoAnonymous || anonymous;
   // Czy ktoras z ZALADOWANYCH odpowiedzi nosi juz flage rozstrzygniecia -
   // decyduje o tym, czy akcja to "oznacz", czy "przenies".
   const hasResolution = clubThreadHasResolution(deferred.rows);
 
   const submitReply = () => {
     if (!canSubmitClubReply(body, replyM.isPending)) return;
-    const trimmed = body.trim();
+    const parentId = replyTo;
     setQueued(false);
-    replyM.mutate(
-      { threadId: thread.id, body: trimmed, parentId: replyTo, anonymous },
-      {
-        onSuccess: (outcome) => {
-          setBody("");
-          setReplyTo(null);
-          // Własna odpowiedź nie czeka w kolejce "pokaż nowe" - ale przyjmujemy
-          // WYŁĄCZNIE ją. `reveal()` wpuściłby przy okazji każdy cudzy wpis,
-          // który dojechał w międzyczasie, czyli wstawił cudzą treść pod
-          // kursorem dokładnie w chwili, gdy autor sam coś wysyła.
-          //
-          // Dotyczy to TAKŻE wpisu w kolejce: `club_replies_list` oddaje autorowi
-          // jego własną odpowiedź o statusie `pending`, więc ona się na liście
-          // pojawi - i bez przyjęcia jej tutaj wpadłaby do licznika "N nowych
-          // odpowiedzi" jako cudza treść.
-          deferred.accept([outcome.id]);
-          // Autor wysłał odpowiedź w gałąź, którą sam wcześniej zwinął -
-          // zostawienie jej zwiniętej wyglądałoby jak zgubiona wypowiedź.
-          setCollapsedBranches((prev) => revealBranch(prev, replyTo));
-          if (outcome.queued) {
-            // Wpis jest widoczny dla autora, ale dla nikogo więcej - dopóki
-            // prowadzenie go nie zatwierdzi. Obiecywanie publikacji byłoby więc
-            // nieprawdą. Komunikat zostaje na ekranie, bo toast znika, a ta
-            // informacja musi przeżyć dłużej niż cztery sekundy.
-            setQueued(true);
-            toast.success(t("club.replyQueued"));
-            return;
-          }
-          toast.success(t("club.replyPosted"));
-        },
-        onError: () => toast.error(t("adminClubs.saveFailed")),
+    // Obietnica, nie callbacki `mutate`: te milkną, gdy autor wyjdzie z wątku
+    // w trakcie, a wysłany tekst zostałby wtedy szkicem do wysłania drugi raz.
+    void replyM.mutateAsync({ threadId: thread.id, body: body.trim(), parentId, anonymous }).then(
+      (outcome) => {
+        setBody(withoutSent(body));
+        // Dopisek z czasu wysyłki jest dalszym ciągiem - zostaje przy adresacie.
+        if (readFeedDraft(draftKey) === "") {
+          setReplyTo((current) => (current === parentId ? null : current));
+        }
+        // Własna odpowiedź nie czeka w kolejce "pokaż nowe" - ale przyjmujemy
+        // WYŁĄCZNIE ją. `reveal()` wpuściłby przy okazji każdy cudzy wpis,
+        // który dojechał w międzyczasie, czyli wstawił cudzą treść pod
+        // kursorem dokładnie w chwili, gdy autor sam coś wysyła.
+        //
+        // Dotyczy to TAKŻE wpisu w kolejce: `club_replies_list` oddaje autorowi
+        // jego własną odpowiedź o statusie `pending`, więc ona się na liście
+        // pojawi - i bez przyjęcia jej tutaj wpadłaby do licznika "N nowych
+        // odpowiedzi" jako cudza treść.
+        deferred.accept([outcome.id]);
+        // Autor wysłał odpowiedź w gałąź, którą sam wcześniej zwinął -
+        // zostawienie jej zwiniętej wyglądałoby jak zgubiona wypowiedź.
+        setCollapsedBranches((prev) => revealBranch(prev, parentId));
+        if (outcome.queued) {
+          // Wpis jest widoczny dla autora, ale dla nikogo więcej - dopóki
+          // prowadzenie go nie zatwierdzi. Obiecywanie publikacji byłoby więc
+          // nieprawdą. Komunikat zostaje na ekranie, bo toast znika, a ta
+          // informacja musi przeżyć dłużej niż cztery sekundy.
+          setQueued(true);
+          toast.success(t("club.replyQueued"));
+          return;
+        }
+        toast.success(t("club.replyPosted"));
       },
+      () => toast.error(t("adminClubs.saveFailed")),
     );
   };
 
@@ -1009,13 +1033,13 @@ function ClubThreadView() {
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="flex flex-wrap items-center gap-3">
-                    {canGoAnonymous ? (
+                    {showsAnonymity ? (
                       <div className="flex items-center gap-2">
                         <Switch
                           id="club-reply-anon"
                           checked={anonymous}
                           disabled={replyM.isPending}
-                          onCheckedChange={setAnonymous}
+                          onCheckedChange={(on) => setIntent(on ? "anonymous" : undefined)}
                         />
                         <Label htmlFor="club-reply-anon" className="text-xs">
                           {t("club.postAnonymously")}

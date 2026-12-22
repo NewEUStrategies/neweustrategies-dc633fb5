@@ -47,7 +47,7 @@ import {
   ClubFeedDiscussionNotice,
 } from "@/components/clubs/molecules/ClubFeedDiscussion";
 import { useComposerLinkPreview } from "@/components/clubs/molecules/useComposerLinkPreview";
-import { postDraftKey, useFeedDraft } from "@/components/clubs/molecules/feedDrafts";
+import { postDraftKey, useFeedDraft, withoutSent } from "@/components/clubs/molecules/feedDrafts";
 import {
   appendMentionToDraft,
   discussionDirectorySlugs,
@@ -127,9 +127,8 @@ export function ClubFeedComments({
     // Obietnica, nie callbacki `mutate`: te milkną, gdy karta zniknie w trakcie.
     void create.mutateAsync({ postId: post.id, body: sent, linkPreview: link.snapshot }).then(
       (outcome) => {
-        // Czyścimy TYLKO wtedy, gdy autor nie zaczął w międzyczasie kolejnej
-        // myśli - pole nie jest blokowane w trakcie wysyłki.
-        setDraft((current) => (current === sent ? "" : current));
+        // Bez `""`: autor mógł w międzyczasie zacząć kolejną myśl.
+        setDraft(withoutSent(sent));
         link.reset();
         toast.success(outcome.queued ? t("club.comments.queued") : t("club.comments.posted"));
       },

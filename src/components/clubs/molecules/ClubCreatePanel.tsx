@@ -282,6 +282,7 @@ function ClubCreateForm({
           <ClubPostComposer
             clubId={clubId}
             groupId={groupId}
+            groups={groups}
             canPost={canPost}
             chromeless
             textareaRef={fieldRef}

@@ -255,6 +255,7 @@ describe("ClubCreatePanel - zakładki", () => {
     expect(h.composers.at(-1)).toMatchObject({
       clubId: CLUB_IDS.club,
       groupId: CLUB_IDS.group,
+      groups: expect.any(Array),
       canPost: true,
       chromeless: true,
     });

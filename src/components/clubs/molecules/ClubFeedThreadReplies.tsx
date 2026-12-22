@@ -47,7 +47,7 @@ import {
   type ClubFeedDiscussionMode,
   type ClubThreadReplyRejection,
 } from "@/components/clubs/molecules/feedDiscussion";
-import { threadDraftKey, useFeedDraft } from "@/components/clubs/molecules/feedDrafts";
+import { threadDraftKey, useFeedDraft, withoutSent } from "@/components/clubs/molecules/feedDrafts";
 import { clubCommentErrorKey } from "@/lib/clubs/postTypes";
 import {
   CLUB_REPLY_BODY_MAX,
@@ -120,7 +120,7 @@ export function ClubFeedThreadReplies({
     // Obietnica, nie callbacki `mutate`: te milkną, gdy karta zniknie w trakcie.
     void send.mutateAsync({ threadId: thread.id, threadSlug: thread.slug, body: sent }).then(
       (outcome) => {
-        setDraft((current) => (current === sent ? "" : current));
+        setDraft(withoutSent(sent));
         toast.success(outcome.queued ? t("club.replyQueued") : t("club.replyPosted"));
       },
       (error: unknown) => {
