@@ -107,7 +107,7 @@ export function MessageSearchBar({
                 className="px-3 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
                 aria-live="polite"
               >
-                {t("chat.search.results", { count: total })}
+                {t("chat.search.results", { total })}
               </p>
               <ul className="pb-1">
                 {hits.map((hit) => (

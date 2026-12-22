@@ -209,6 +209,7 @@ describe("MessageSearchBar", () => {
     // pojawiają się w treści - i żaden HTML z bazy nie trafia do DOM-u.
     expect(screen.queryByText(/\[\[\[/)).toBeNull();
     expect(screen.getByText("polityka")).toBeTruthy();
+    expect(screen.getByText("Wyniki: 1")).toBeInTheDocument();
   });
 
   it("wzmianka w trafieniu pokazuje nazwę członka kręgu zamiast sluga", async () => {
