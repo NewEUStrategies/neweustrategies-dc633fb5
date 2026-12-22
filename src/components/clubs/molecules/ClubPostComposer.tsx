@@ -57,11 +57,7 @@ import {
   ClubComposerLinkCard,
   ClubComposerLinkStatus,
 } from "@/components/clubs/molecules/ClubComposerLinkCard";
-import {
-  clubPostDraftKey,
-  useFeedDraft,
-  writeFeedDraft,
-} from "@/components/clubs/molecules/feedDrafts";
+import { clubPostDraftKey, useFeedDraft } from "@/components/clubs/molecules/feedDrafts";
 import { useComposerLinkPreview } from "@/components/clubs/molecules/useComposerLinkPreview";
 import { useCreateClubPost } from "@/lib/clubs/useClubPosts";
 import { removeClubPostMedia, uploadClubPostMedia } from "@/lib/clubs/postsApi";
@@ -138,8 +134,7 @@ export function ClubPostComposer({
   const lang = uiLang(i18n.language);
   const create = useCreateClubPost(clubId);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const draftKey = clubPostDraftKey(clubId, threadId);
-  const [body, setBody] = useFeedDraft(draftKey);
+  const [body, setBody] = useFeedDraft(clubPostDraftKey(clubId, threadId));
   const link = useComposerLinkPreview(body, canPost);
   const [media, setMedia] = useState<ClubPostMediaAttachment[]>([]);
   // Lokalne podglądy zdjęć (blob:) - zanim kubełek odda podpisany adres.
@@ -229,7 +224,6 @@ export function ClubPostComposer({
       .mutateAsync({ groupId: groupId ?? null, threadId, body: trimmed, attachments })
       .then(
         () => {
-          writeFeedDraft(draftKey, "");
           setBody("");
           setMedia([]);
           Object.values(previews).forEach(release);

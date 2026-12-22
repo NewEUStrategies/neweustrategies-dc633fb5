@@ -124,18 +124,16 @@ export function ClubFeedComments({
   const submit = (): void => {
     if (!canSubmit) return;
     const sent = draft;
-    create.mutate(
-      { postId: post.id, body: sent, linkPreview: link.snapshot },
-      {
-        onSuccess: (outcome) => {
-          // Czyścimy TYLKO wtedy, gdy autor nie zaczął w międzyczasie kolejnej
-          // myśli - pole nie jest blokowane w trakcie wysyłki.
-          setDraft((current) => (current === sent ? "" : current));
-          link.reset();
-          toast.success(outcome.queued ? t("club.comments.queued") : t("club.comments.posted"));
-        },
-        onError: (error) => toast.error(t(clubCommentErrorKey(error))),
+    // Obietnica, nie callbacki `mutate`: te milkną, gdy karta zniknie w trakcie.
+    void create.mutateAsync({ postId: post.id, body: sent, linkPreview: link.snapshot }).then(
+      (outcome) => {
+        // Czyścimy TYLKO wtedy, gdy autor nie zaczął w międzyczasie kolejnej
+        // myśli - pole nie jest blokowane w trakcie wysyłki.
+        setDraft((current) => (current === sent ? "" : current));
+        link.reset();
+        toast.success(outcome.queued ? t("club.comments.queued") : t("club.comments.posted"));
       },
+      (error: unknown) => toast.error(t(clubCommentErrorKey(error))),
     );
   };
 

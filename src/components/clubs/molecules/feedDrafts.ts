@@ -11,17 +11,30 @@
 // z hubem przy wejściu w wątek - jego tekst wraca tą samą drogą, a panel
 // z czekającym szkicem startuje rozwinięty.
 //
+// REJESTR JEST ŹRÓDŁEM, karta go tylko pokazuje. Wysyłka kończy się czasem po
+// zniknięciu karty, która ją zaczęła - wyczyszczenie szkicu musi wtedy dotrzeć
+// do rejestru i do karty otwartej ponownie, inaczej wysłany tekst wraca jako
+// szkic gotowy do wysłania drugi raz.
+//
 // ZAKRES. Pamięć karty przeglądarki, bez `sessionStorage`: szkic ma przetrwać
 // przełączenie widoku, nie przeładowanie strony. Na serwerze rejestr się nie
-// zapełnia - zapis idzie wyłącznie z efektu, czyli po stronie klienta. Pusty
+// zapełnia - zapis idzie wyłącznie z obsługi zdarzeń po stronie klienta. Pusty
 // szkic znika z rejestru, a rejestr ma sufit, żeby długa sesja nie zbierała
 // porzuconych zdań bez końca.
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 
 /** Ile porzuconych szkiców pamiętamy naraz - najstarsze wypadają pierwsze. */
 const MAX_DRAFTS = 50;
 
 const drafts = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 /** Klucz szkicu komentarza pod wpisem ściany. */
 export function postDraftKey(postId: string): string {
@@ -49,14 +62,14 @@ export function hasFeedDraft(key: string): boolean {
 
 export function writeFeedDraft(key: string, value: string): void {
   drafts.delete(key);
-  if (value === "") return;
-  drafts.set(key, value);
+  if (value !== "") drafts.set(key, value);
   // `Map` pamięta kolejność wstawienia - pierwszy klucz to najdawniej pisany.
   while (drafts.size > MAX_DRAFTS) {
     const oldest = drafts.keys().next().value;
     if (oldest === undefined) break;
     drafts.delete(oldest);
   }
+  listeners.forEach((listener) => listener());
 }
 
 /** Sprzątanie między testami - rejestr żyje tyle, co moduł. */
@@ -65,13 +78,19 @@ export function clearFeedDrafts(): void {
 }
 
 /**
- * Szkic jak `useState`, ale z pamięcią poza kartą: start z rejestru, każda
- * zmiana wraca do rejestru. Wyczyszczenie po wysyłce (`""`) usuwa wpis.
+ * Szkic jak `useState`, ale z pamięcią poza kartą. Setter działa także po
+ * odmontowaniu; wyczyszczenie po wysyłce (`""`) usuwa wpis.
  */
 export function useFeedDraft(key: string): [string, Dispatch<SetStateAction<string>>] {
-  const [value, setValue] = useState(() => readFeedDraft(key));
-  useEffect(() => {
-    writeFeedDraft(key, value);
-  }, [key, value]);
+  const value = useSyncExternalStore(
+    subscribe,
+    () => readFeedDraft(key),
+    () => "",
+  );
+  const setValue = useCallback(
+    (next: SetStateAction<string>) =>
+      writeFeedDraft(key, typeof next === "function" ? next(readFeedDraft(key)) : next),
+    [key],
+  );
   return [value, setValue];
 }

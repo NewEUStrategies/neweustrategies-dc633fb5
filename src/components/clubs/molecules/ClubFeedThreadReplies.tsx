@@ -117,21 +117,19 @@ export function ClubFeedThreadReplies({
   const submit = (): void => {
     if (!canSubmit) return;
     const sent = draft;
-    send.mutate(
-      { threadId: thread.id, threadSlug: thread.slug, body: sent },
-      {
-        onSuccess: (outcome) => {
-          setDraft((current) => (current === sent ? "" : current));
-          toast.success(outcome.queued ? t("club.replyQueued") : t("club.replyPosted"));
-        },
-        onError: (error) => {
-          const key = clubCommentErrorKey(error);
-          // Baza wie lepiej niż widok sprzed chwili: zamknięty wątek albo brak
-          // prawa głosu zdejmuje kompozytor (szkic zostaje w rejestrze).
-          if (key === "club.comments.error.locked") setRejected("locked");
-          else if (key === "club.comments.error.forbidden") setRejected("readOnly");
-          toast.error(t(key));
-        },
+    // Obietnica, nie callbacki `mutate`: te milkną, gdy karta zniknie w trakcie.
+    void send.mutateAsync({ threadId: thread.id, threadSlug: thread.slug, body: sent }).then(
+      (outcome) => {
+        setDraft((current) => (current === sent ? "" : current));
+        toast.success(outcome.queued ? t("club.replyQueued") : t("club.replyPosted"));
+      },
+      (error: unknown) => {
+        const key = clubCommentErrorKey(error);
+        // Baza wie lepiej niż widok sprzed chwili: zamknięty wątek albo brak
+        // prawa głosu zdejmuje kompozytor (szkic zostaje w rejestrze).
+        if (key === "club.comments.error.locked") setRejected("locked");
+        else if (key === "club.comments.error.forbidden") setRejected("readOnly");
+        toast.error(t(key));
       },
     );
   };
