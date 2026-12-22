@@ -230,6 +230,8 @@ export function ClubMentionField({
           highlight={mention.highlight}
           onHighlight={mention.setHighlight}
           onChoose={mention.choose}
+          // Pole odpowiedzi stoi tuż nad dolnym paskiem albo klawiaturą.
+          placement="auto"
         />
       ) : null}
     </div>
