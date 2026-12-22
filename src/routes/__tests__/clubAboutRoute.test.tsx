@@ -447,7 +447,10 @@ describe("stany karty klubu - awaria, pustka, treść", () => {
   it("oczekiwanie pokazuje szkielet, a nie pustą stronę", async () => {
     h.clubPending = true;
     const { container } = await mount();
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    const skeleton = container.querySelector('[aria-busy="true"]');
+    expect(skeleton).not.toBeNull();
+    // Stopka nie wjeżdża w środek ekranu, żeby potem odskoczyć.
+    expect(skeleton?.parentElement).toHaveClass("min-h-screen");
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
