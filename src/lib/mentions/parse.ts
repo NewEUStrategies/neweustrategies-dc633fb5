@@ -38,6 +38,8 @@ const BOUNDARY_CHAR = /[^a-zA-Z0-9@._-]/;
 
 // Częściowy slug w trakcie pisania: dozwolone znaki sluga, dopuszczamy pustkę.
 const PARTIAL_SLUG = /^[a-zA-Z0-9_-]*$/;
+// To samo dla listy przeszukiwanej po NAZWISKU: "@Łu" ma podpowiedzieć Łukasza.
+const PARTIAL_NAME = /^[\p{L}\p{M}\p{N}_-]*$/u;
 
 /**
  * Dzieli treść na segmenty tekstu i wzmianek. Czyste, synchroniczne, bez I/O -
@@ -72,9 +74,14 @@ export function splitMentions(body: string | null | undefined): MentionSegment[]
  * Wykrywa wzmiankę pisaną AKTUALNIE pod kursorem: ostatnie „@" przed kursorem,
  * poprzedzone początkiem tekstu lub znakiem granicznym, po którym idą wyłącznie
  * dozwolone znaki sluga. Zwraca zakres do podmiany i częściowy query do
- * podpowiedzi, albo null, gdy kursor nie stoi w obrębie wzmianki.
+ * podpowiedzi, albo null, gdy kursor nie stoi w obrębie wzmianki. `byName`
+ * dopuszcza litery ze znakami diakrytycznymi - tekst i tak zastąpi slug.
  */
-export function findActiveMentionQuery(value: string, caret: number): ActiveMention | null {
+export function findActiveMentionQuery(
+  value: string,
+  caret: number,
+  byName = false,
+): ActiveMention | null {
   if (caret < 0 || caret > value.length) return null;
   const upto = value.slice(0, caret);
   const at = upto.lastIndexOf("@");
@@ -85,7 +92,7 @@ export function findActiveMentionQuery(value: string, caret: number): ActiveMent
   const query = upto.slice(at + 1);
   if (query.length >= MAX_SLUG_LEN) return null;
   // Spacja / znak spoza sluga kończy wzmiankę - kursor jest już poza nią.
-  if (!PARTIAL_SLUG.test(query)) return null;
+  if (!(byName ? PARTIAL_NAME : PARTIAL_SLUG).test(query)) return null;
   return { query, start: at, end: caret };
 }
 

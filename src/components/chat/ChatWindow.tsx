@@ -84,6 +84,7 @@ import { useBlockUser, useMyBlocks, useUnblockUser } from "@/lib/chat/useBlocks"
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
 import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePrefetchAttachmentUrls } from "@/lib/chat/attachments";
+import { memberMentionCandidates, mentionNameMap } from "@/lib/mentions/memberCandidates";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
@@ -145,10 +146,17 @@ export function ChatWindow(props: ChatWindowProps) {
   const conversationsQ = useConversations();
   const view = conversationsQ.data?.find((v) => v.conversation.id === conversationId);
   const peerIds = useMemo(() => (view ? view.peers.map((p) => p.user_id) : []), [view]);
-  const peersQ = usePeerProfiles(peerIds);
+  const isGroup = !!view && isGroupView(view);
+  const uid = user?.id;
+  // W kręgu także własny profil: bez własnego sluga nie da się wyróżnić
+  // wzmianki o sobie.
+  const profileIds = useMemo(
+    () => (isGroup && uid ? [...peerIds, uid] : peerIds),
+    [isGroup, uid, peerIds],
+  );
+  const peersQ = usePeerProfiles(profileIds);
   const nicknamesQ = useNicknames();
   const conversationNicknames = nicknamesQ.data?.get(conversationId);
-  const isGroup = !!view && isGroupView(view);
   const display = view
     ? conversationDisplay(view, peersQ.data, t("chat.group.circle"), conversationNicknames)
     : PENDING_DISPLAY;
@@ -173,6 +181,21 @@ export function ChatWindow(props: ChatWindowProps) {
         youLabel: t("chat.you"),
       }),
     [peersQ.data, user, t],
+  );
+
+  // Wzmianki istnieją tylko w kręgu; w rozmowie dwóch osób obie wartości są
+  // puste, więc zmemoizowane dymki nie dostają nowych propsów.
+  const mentionables = useMemo(
+    () =>
+      isGroup ? memberMentionCandidates(peerIds, peersQ.data, conversationNicknames) : undefined,
+    [isGroup, peerIds, peersQ.data, conversationNicknames],
+  );
+  const mentionNames = useMemo(
+    () =>
+      isGroup
+        ? mentionNameMap(memberMentionCandidates(profileIds, peersQ.data, conversationNicknames))
+        : undefined,
+    [isGroup, profileIds, peersQ.data, conversationNicknames],
   );
 
   // Wspólna personalizacja rozmowy (semantyka Messengera): motyw przekolorowuje
@@ -331,7 +354,6 @@ export function ChatWindow(props: ChatWindowProps) {
 
   // Stabilne handlery: MessageBubble jest zmemoizowany, więc te referencje nie
   // mogą zmieniać się co render - inaczej memo jest zniesione dla całego wątku.
-  const uid = user?.id;
   const { mutate: mutateReaction } = toggleReaction;
   const handleReact = useCallback(
     (message: ChatMessage, emoji: string, current: string | null) =>
@@ -563,6 +585,7 @@ export function ChatWindow(props: ChatWindowProps) {
           isGroup={isGroup}
           senderProfiles={isGroup ? peersQ.data : undefined}
           senderNicknames={conversationNicknames}
+          mentionNames={mentionNames}
           typingNames={typing.names}
           typingAvatarUrl={typing.avatarUrl}
           peerLastReadAt={peerLastReadAt}
@@ -599,6 +622,8 @@ export function ChatWindow(props: ChatWindowProps) {
           replyToAuthor={replyTo ? resolveAuthorName(replyTo.sender_id) : null}
           editing={editTarget}
           quickEmoji={quickEmoji}
+          mentionables={mentionables}
+          mentionNames={mentionNames}
           onClearReply={handleClearReply}
           onSend={handleSend}
           onSaveEdit={handleSaveEdit}

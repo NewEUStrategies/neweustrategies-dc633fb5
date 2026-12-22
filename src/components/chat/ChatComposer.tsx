@@ -1,7 +1,8 @@
 // Organism: message composer - auto-growing textarea, emoji picker,
 // attachments (images + documents, 30 MB) with upload progress, WhatsApp-style
 // voice notes (mic morphs into send as you type), reply bar, throttled typing
-// broadcast. Enter sends, Shift+Enter breaks the line.
+// broadcast. Enter sends, Shift+Enter breaks the line. In circles "@" suggests
+// members; while that list is open Enter picks a person and never sends.
 import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -50,10 +51,21 @@ import { formatVoiceDuration, useVoiceRecorder, type RecordedVoice } from "@/lib
 import type { SendMessageInput } from "@/lib/chat/useMessages";
 import type { ChatMessage } from "@/lib/chat/types";
 import type { ChatLang } from "@/lib/chat/time";
+import { plainMentionText } from "@/lib/chat/messageMentions";
+import type { MentionCandidate } from "@/lib/mentions/memberCandidates";
+import { useMentionAutocomplete } from "@/lib/mentions/useMentionAutocomplete";
 import { cn } from "@/lib/utils";
 import { VoiceRecordingBar, VoiceReview } from "./molecules/VoiceRecorderUi";
 // Lazy: the emoji dataset (~20 KB) loads only when the picker first opens.
 const EmojiPicker = lazy(() => import("./EmojiPicker").then((m) => ({ default: m.EmojiPicker })));
+// Lista podpowiedzi dochodzi dopiero po wpisaniu "@" w kręgu.
+const MentionSuggestionList = lazy(() =>
+  import("@/components/mentions/MentionSuggestionList").then((m) => ({
+    default: m.MentionSuggestionList,
+  })),
+);
+
+const NO_MENTIONABLES: readonly MentionCandidate[] = [];
 
 export interface ChatComposerProps {
   conversationId: string;
@@ -64,6 +76,10 @@ export interface ChatComposerProps {
   editing: ChatMessage | null;
   /** Conversation's one-tap emoji (personalized; sent when the box is empty). */
   quickEmoji?: string;
+  /** Osoby z kręgu do wspomnienia przez "@"; w rozmowie dwóch osób brak. */
+  mentionables?: readonly MentionCandidate[];
+  /** Slug -> nazwa, żeby cytat w pasku odpowiedzi brzmiał jak dymek. */
+  mentionNames?: ReadonlyMap<string, string>;
   onClearReply: () => void;
   onSend: (input: SendMessageInput) => void;
   onSaveEdit: (messageId: string, body: string) => void;
@@ -82,6 +98,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     replyToAuthor,
     editing,
     quickEmoji = DEFAULT_QUICK_EMOJI,
+    mentionables = NO_MENTIONABLES,
+    mentionNames,
     onClearReply,
     onSend,
     onSaveEdit,
@@ -114,21 +132,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTypingRef = useRef(0);
 
-  const clearStaged = () => {
-    setStaged((prev) => {
-      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-      return null;
-    });
-  };
-  // Never leak the object URL if the composer unmounts while staged.
+  const clearStaged = () => setStaged(null);
+  // Never leak the object URL: released on clear, swap and unmount. A state
+  // updater in the cleanup would not do - React may never run it after unmount.
+  const stagedPreviewUrl = staged?.previewUrl;
   useEffect(() => {
-    return () => {
-      setStaged((prev) => {
-        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-        return null;
-      });
-    };
-  }, []);
+    if (!stagedPreviewUrl) return;
+    return () => URL.revokeObjectURL(stagedPreviewUrl);
+  }, [stagedPreviewUrl]);
 
   const resize = () => {
     const el = textareaRef.current;
@@ -136,6 +147,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     el.style.height = "0px";
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   };
+
+  const canMention = mentionables.length > 0;
+  const mention = useMentionAutocomplete({
+    value: text,
+    onChange: (next) => {
+      setText(next);
+      requestAnimationFrame(resize);
+    },
+    lang,
+    enabled: canMention,
+    textareaRef,
+    candidates: mentionables,
+  });
+  const { dismiss: closeMentions } = mention;
 
   const emitTyping = () => {
     const now = Date.now();
@@ -148,6 +173,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Entering edit mode swaps the buffer for the message body; leaving it
   // restores whatever draft was in progress (never persists the edit buffer).
   useEffect(() => {
+    closeMentions();
     if (editing) {
       setTextState(editing.body ?? "");
       requestAnimationFrame(() => {
@@ -168,6 +194,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Dock surfaces can swap the conversation without remounting - reload the
   // target thread's draft (the previous thread's draft is already persisted).
   useEffect(() => {
+    closeMentions();
     if (editing) return;
     setTextState(uid ? getDraft(uid, conversationId) : "");
     requestAnimationFrame(resize);
@@ -333,7 +360,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? replyBar.preview.kind === "deleted"
         ? t("chat.deletedMessage")
         : replyBar.preview.kind === "body"
-          ? replyBar.preview.body
+          ? plainMentionText(replyBar.preview.body, mentionNames)
           : replyBar.preview.kind === "photo"
             ? t("chat.photo")
             : t("chat.file")
@@ -485,45 +512,80 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }}
           />
 
-          <textarea
-            data-chat-composer-input
-            ref={textareaRef}
-            value={text}
-            rows={1}
-            maxLength={MAX_BODY_LENGTH}
-            // Safari na iOS ignoruje `off` i pokazuje pasek kart, haseł oraz
-            // adresów. `one-time-code` wyłącza ten AutoFill bez zmiany klawiatury.
-            autoComplete="one-time-code"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            inputMode="text"
-            enterKeyHint="send"
-            data-form-type="other"
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            onChange={(e) => {
-              setText(e.target.value);
-              resize();
-              emitTyping();
-            }}
-            onKeyDown={(e) => {
-              const intent = composerKeyIntent(e, { editing: !!editing, staged: !!staged });
-              if (keyIntentPreventsDefault(intent)) e.preventDefault();
-              // Anulowanie edycji NIE może dobiec do handlera Escape okna
-              // w doku - inaczej wyjście z edycji zamyka całą rozmowę.
-              if (keyIntentStopsPropagation(intent)) e.stopPropagation();
-              if (intent === "send") void submit();
-              else if (intent === "cancel-edit") onCancelEdit();
-              else if (intent === "clear-staged") clearStaged();
-            }}
-            placeholder={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
-            aria-label={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
-            // Globalne 5rem dla pól wielowierszowych zabierałoby na telefonie miejsce
-            // wiadomościom; pole i tak rośnie z treścią (`resize`).
-            className="max-h-[120px] w-full resize-none border-none bg-transparent px-1 py-1 leading-relaxed shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0 pointer-coarse:min-h-11"
-          />
+          {/* `flex`, bo pole w zwykłym bloku dostaje pod spodem lukę linii. */}
+          <div className="relative flex">
+            <textarea
+              data-chat-composer-input
+              ref={mention.setTextarea}
+              value={text}
+              rows={1}
+              maxLength={MAX_BODY_LENGTH}
+              // Safari na iOS ignoruje `off` i pokazuje pasek kart, haseł oraz
+              // adresów. `one-time-code` wyłącza ten AutoFill bez zmiany klawiatury.
+              autoComplete="one-time-code"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              inputMode="text"
+              enterKeyHint="send"
+              data-form-type="other"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              {...(canMention ? mention.textareaProps : null)}
+              onChange={(e) => {
+                setText(e.target.value);
+                mention.handleValueChange(e.target);
+                resize();
+                emitTyping();
+              }}
+              onKeyDown={(e) => {
+                // Enter zatwierdzający konwersję IME (np. japoński) nie wysyła.
+                if (e.keyCode === 229) return;
+                if (canMention) {
+                  mention.textareaProps.onKeyDown(e);
+                  if (e.defaultPrevented) return;
+                  // Klawiatura telefonu potrafi zgłosić Enter w trakcie składania
+                  // słowa. Podpowiedzi go wtedy nie biorą, a otwarta lista i tak
+                  // nie może wysłać wiadomości.
+                  if (mention.open && e.key === "Enter") {
+                    e.preventDefault();
+                    const picked = mention.suggestions[mention.highlight];
+                    if (picked) mention.choose(picked);
+                    return;
+                  }
+                }
+                const intent = composerKeyIntent(e, { editing: !!editing, staged: !!staged });
+                if (keyIntentPreventsDefault(intent)) e.preventDefault();
+                // Anulowanie edycji NIE może dobiec do handlera Escape okna
+                // w doku - inaczej wyjście z edycji zamyka całą rozmowę.
+                if (keyIntentStopsPropagation(intent)) e.stopPropagation();
+                if (intent === "send") void submit();
+                else if (intent === "cancel-edit") onCancelEdit();
+                else if (intent === "clear-staged") clearStaged();
+              }}
+              onBlur={closeMentions}
+              placeholder={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
+              aria-label={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
+              // Globalne 5rem dla pól wielowierszowych zabierałoby na telefonie miejsce
+              // wiadomościom; pole i tak rośnie z treścią (`resize`).
+              className="max-h-[120px] w-full resize-none border-none bg-transparent px-1 py-1 leading-relaxed shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0 pointer-coarse:min-h-11"
+            />
+            {mention.open && (
+              <Suspense fallback={null}>
+                <MentionSuggestionList
+                  placement="top"
+                  label={t("chat.group.mentionListLabel")}
+                  listId={mention.listId}
+                  suggestions={mention.suggestions}
+                  isFetching={mention.isFetching}
+                  highlight={mention.highlight}
+                  onHighlight={mention.setHighlight}
+                  onChoose={mention.choose}
+                />
+              </Suspense>
+            )}
+          </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-0.5">

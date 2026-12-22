@@ -48,6 +48,8 @@ export interface MessageListProps {
   senderProfiles?: ReadonlyMap<string, PeerProfile>;
   /** This conversation's nicknames (user id -> nickname); wins over profiles. */
   senderNicknames?: ReadonlyMap<string, string>;
+  /** Krąg: slug -> nazwa członka. Referencja musi być stabilna (memo dymków). */
+  mentionNames?: ReadonlyMap<string, string>;
   /** Everyone currently typing (groups may have several at once). */
   typingNames?: string[];
   typingAvatarUrl?: string | null;
@@ -155,6 +157,7 @@ export function MessageList(props: MessageListProps) {
     isGroup = false,
     senderProfiles,
     senderNicknames,
+    mentionNames,
     typingNames,
     typingAvatarUrl,
     peerLastReadAt,
@@ -572,6 +575,7 @@ export function MessageList(props: MessageListProps) {
                     onRetryFailed={onRetryFailed}
                     onToggleStar={onToggleStar}
                     onForward={onForward}
+                    mentionNames={mentionNames}
                     onRequestReactions={requestReactions}
                     onJumpToReply={jumpToMessage}
                   />
@@ -685,7 +689,7 @@ export function MessageList(props: MessageListProps) {
                         onDelete={onDelete}
                         onToggleStar={onToggleStar}
                         onForward={onForward}
-                      />
+                          />
                     )}
                   </div>
                 );

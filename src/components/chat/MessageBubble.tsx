@@ -29,6 +29,7 @@ import {
 import { attachmentVariant } from "@/lib/chat/attachmentPresentation";
 import { copyMessage } from "@/lib/chat/copyMessage";
 import { QUICK_REACTIONS, isEmojiOnly } from "@/lib/chat/emojiQuick";
+import { plainMentionText } from "@/lib/chat/messageMentions";
 import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
@@ -71,6 +72,8 @@ export interface MessageBubbleProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  /** Krąg: slug -> nazwa członka, do wyróżnienia wzmianek w treści. */
+  mentionNames?: ReadonlyMap<string, string>;
   /**
    * Dotyk: wybór reakcji otwiera rząd pod dymkiem (należy do listy), bo
    * wyskakujące okno kotwiczy się w bocznym rzędzie, którego tam nie widać.
@@ -265,6 +268,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
     onRetryFailed,
     onToggleStar,
     onForward,
+    mentionNames,
     onRequestReactions,
     onJumpToReply,
   } = props;
@@ -278,6 +282,8 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   const timeTitle = clockTime(message.created_at, lang);
   const receipt: ReceiptState | null =
     mine && !deleted ? computeReceipt(message, peerLastReadAt, peerLastDeliveredAt) : null;
+
+  const mentionClassName = mine ? undefined : "bg-foreground/10";
 
   const actions = !deleted && !message.pending && !message.failed && (
     <div
@@ -520,7 +526,11 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             }
           >
             <p style={mine ? BUBBLE_INK : undefined}>
-              <ChatMessageText text={caption} />
+              <ChatMessageText
+                text={caption}
+                mentions={mentionNames}
+                mentionClassName={mentionClassName}
+              />
             </p>
             {metaLine(mine)}
           </div>
@@ -561,7 +571,11 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           className="whitespace-pre-wrap break-words text-[13px] font-normal leading-snug tracking-normal"
           style={mine ? BUBBLE_INK : undefined}
         >
-          <ChatMessageText text={message.body ?? ""} />
+          <ChatMessageText
+            text={message.body ?? ""}
+            mentions={mentionNames}
+            mentionClassName={mentionClassName}
+          />
         </p>
         {metaLine(mine)}
       </div>
@@ -594,8 +608,11 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             <span className="italic">
               {repliedMessage.deleted_at
                 ? t("chat.deletedMessage")
-                : (repliedMessage.body ??
-                  (repliedMessage.kind === "image" ? t("chat.photo") : t("chat.file")))}
+                : repliedMessage.body !== null
+                  ? plainMentionText(repliedMessage.body, mentionNames)
+                  : repliedMessage.kind === "image"
+                    ? t("chat.photo")
+                    : t("chat.file")}
             </span>
           </button>
         )}

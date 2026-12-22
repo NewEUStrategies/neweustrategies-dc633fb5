@@ -118,3 +118,63 @@ describe("menu kontekstowe", () => {
     },
   );
 });
+
+describe("wzmianki członków kręgu", () => {
+  const names = new Map([
+    ["anna-testowa", "Anna Testowa"],
+    ["jan-testowy", "Szef projektu"],
+  ]);
+  const mount = (text: string, mentions: ReadonlyMap<string, string> | undefined = names) =>
+    render(
+      <p>
+        <ChatMessageText text={text} mentions={mentions} />
+      </p>,
+    ).container.querySelector("p") as HTMLParagraphElement;
+  const marks = () =>
+    [...document.querySelectorAll("[data-mention]")].map((node) => node.textContent);
+
+  it("zamieniają @slug na nazwę, a interpunkcja zostaje na miejscu", () => {
+    const p = mount("Cześć @anna-testowa, i @jan-testowy!");
+    expect(p.textContent).toBe("Cześć @Anna Testowa, i @Szef projektu!");
+    expect(marks()).toEqual(["@Anna Testowa", "@Szef projektu"]);
+  });
+
+  it("wielkość liter w slugu nie ma znaczenia, jak w bazie", () => {
+    mount("@Anna-Testowa");
+    expect(marks()).toEqual(["@Anna Testowa"]);
+  });
+
+  it("stoją w jednej wiadomości obok linku, a adres pozostaje nietknięty", () => {
+    const p = mount("@anna-testowa zobacz https://example.org/@jan-testowy proszę");
+    expect(marks()).toEqual(["@Anna Testowa"]);
+    expect(link().getAttribute("href")).toBe("https://example.org/@jan-testowy");
+    expect(p.textContent).toBe("@Anna Testowa zobacz https://example.org/@jan-testowy proszę");
+  });
+
+  it.each([
+    "zwykły tekst",
+    "@ktos-spoza-kregu i a@example.org",
+    "adres e-mail anna-testowa@example.org",
+  ])("„%s” zostaje jednym węzłem tekstu", (text) => {
+    const p = mount(text);
+    expect(marks()).toEqual([]);
+    expect(p.childNodes).toHaveLength(1);
+    expect(p.textContent).toBe(text);
+  });
+
+  it("bez listy członków (rozmowa dwóch osób) nic nie jest wyróżnione", () => {
+    const text = "Cześć @anna-testowa";
+    const { container } = render(
+      <p>
+        <ChatMessageText text={text} />
+      </p>,
+    );
+    expect(marks()).toEqual([]);
+    expect(container.querySelector("p")?.childNodes).toHaveLength(1);
+  });
+
+  it("wzmianka jest tekstem: bez linku i bez przycisku w dymku", () => {
+    const p = mount("@anna-testowa");
+    expect(p.querySelector("a,button,[tabindex]")).toBeNull();
+  });
+});
