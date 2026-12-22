@@ -153,6 +153,27 @@ describe("szkic czekający na decyzję", () => {
     expect(stored()?.title).toBe(OLD.title);
   });
 
+  it("REGRESJA: wymazany nowy tekst nie zajmuje miejsca szkicu, o który pyta pasek", () => {
+    const savedAt = stored()?.savedAt;
+    const { result, rerender } = renderHook(({ b }) => useThreadDraft(CLUB, "", b), {
+      initialProps: { b: "" },
+    });
+    rerender({ b: "tekst, z którego autor rezygnuje" });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(stored()?.body).toBe("tekst, z którego autor rezygnuje");
+
+    rerender({ b: "" });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(result.current.restored?.body, "pasek nadal proponuje stary tekst").toBe(OLD.body);
+    // Data zostaje pierwotna: wycofanie się nie przedłuża życia szkicu.
+    expect(stored()).toEqual({ ...OLD, savedAt });
+    expect(result.current.savedAt, "nic nowego nie jest zapisane").toBeNull();
+
+    act(() => result.current.discard());
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
   it("po odrzuceniu pusty formularz nie zostawia niczego", () => {
     const { result } = renderHook(() => useThreadDraft(CLUB, "", ""));
     act(() => result.current.discard());

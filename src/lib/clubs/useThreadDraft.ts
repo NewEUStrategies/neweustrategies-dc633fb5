@@ -92,6 +92,8 @@ export function useThreadDraft(
   // `cleared` przezywa zmiany propsow: po udanej publikacji efekt nie moze
   // zapisac szkicu z pol, ktore dopiero za chwile wyczysci nawigacja.
   const cleared = useRef(false);
+  // Czy TEN formularz nadpisal juz wpis, o ktory pyta pasek wznowienia.
+  const overwrotePending = useRef(false);
 
   // Klub rozwiazuje sie asynchronicznie (najpierw slug, potem karta), wiec
   // szkic czasem trzeba doczytac PO pierwszym renderze - ale tylko raz i tylko
@@ -111,7 +113,7 @@ export function useThreadDraft(
     // Pasek wznowienia czeka na decyzje: pusty formularz znaczy wtedy "jeszcze
     // nie wybral", a nie "skasowal". Usuniecie wpisu gubilo szkic kazdemu, kto
     // wszedl na strone i wyszedl bez klikniecia. Kasuje dopiero `discard()`.
-    if (empty && restored !== null) return;
+    if (empty && restored !== null && !overwrotePending.current) return;
     const timer = window.setTimeout(() => {
       // Sprawdzenie MUSI być też tutaj, nie tylko przy planowaniu. `clear()`
       // po udanej publikacji przychodzi typowo w środku odliczania - timer
@@ -120,7 +122,11 @@ export function useThreadDraft(
       if (cleared.current) return;
       try {
         if (empty) {
-          window.localStorage.removeItem(keyFor(clubId));
+          if (restored === null) window.localStorage.removeItem(keyFor(clubId));
+          // Autor wycofal sie z nowego tekstu, a pasek nadal proponuje stary:
+          // w pamieci ma zostac ten proponowany, nie ten wymazany.
+          else window.localStorage.setItem(keyFor(clubId), JSON.stringify(restored));
+          overwrotePending.current = false;
           setSavedAt(null);
           return;
         }
@@ -129,6 +135,7 @@ export function useThreadDraft(
           keyFor(clubId),
           JSON.stringify({ title, body, savedAt: stamp }),
         );
+        overwrotePending.current = restored !== null;
         setSavedAt(stamp);
       } catch {
         // Brak miejsca albo zablokowany magazyn - autozapis jest wygoda,
