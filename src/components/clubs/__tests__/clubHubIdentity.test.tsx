@@ -31,7 +31,7 @@
 //  - AUTORYTETU: `can_moderate`, `can_post_thread` i `reason` pochodzą
 //    z SECURITY DEFINER RPC i mają pgTAP. Pasek je czyta, nie liczy.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   lang: "pl" as string,
@@ -183,7 +183,7 @@ describe("ClubHubIdentity - pas okładki", () => {
 
   // Podgląd w edytorze ma proporcję TEGO pasa, który widzi moderator - stała
   // 4:1 rozjeżdżała się z desktopem (pas 160/208 px przy płynnej szerokości).
-  it("edytor kadrowania mierzy pas okładki przy otwarciu", () => {
+  it("edytor kadrowania mierzy pas okładki przy otwarciu", async () => {
     const { container } = mount({
       can_moderate: true,
       cover_image_url: "https://obrazy.example/okladka.jpg",
@@ -202,7 +202,9 @@ describe("ClubHubIdentity - pas okładki", () => {
         y: 0,
       }) as DOMRect;
 
-    fireEvent.click(screen.getByRole("button", { name: "club.hub.identity.cover.position.open" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "club.hub.identity.cover.position.open" }),
+    );
 
     const page = screen.getByTestId("cover-preview-page");
     const [w, h = "1"] = page.style.aspectRatio.split("/");
@@ -216,24 +218,27 @@ describe("ClubHubIdentity - pas okładki", () => {
     expect(container.querySelector(".club-cover-placeholder")).not.toBeNull();
   });
 
-  it("edytor okładki widzi WYŁĄCZNIE moderacja i dostaje stan „ma okładkę”", () => {
+  it("edytor okładki widzi WYŁĄCZNIE moderacja i dostaje stan „ma okładkę”", async () => {
     mount({ can_moderate: true, cover_image_url: "https://obrazy.example/okladka.jpg" });
-    expect(screen.getByTestId("cover-editor")).toBeInTheDocument();
+    expect(await screen.findByTestId("cover-editor")).toBeInTheDocument();
     expect(h.cover).toEqual({ clubId: "club-1", hasCover: true });
   });
 
-  it("bez `can_moderate` edytora okładki nie ma wcale", () => {
+  it("bez `can_moderate` edytora okładki nie ma wcale", async () => {
     mount({ can_moderate: false });
+    // Moduł jest doładowywany: bez czekania test przeszedłby także z przyciskiem.
+    await act(() => import("@/components/clubs/molecules/ClubCoverTools"));
     expect(screen.queryByTestId("cover-editor")).toBeNull();
     expect(h.cover).toBeNull();
   });
 
-  it("udana zmiana okładki unieważnia CAŁE gniazdo kluczy klubu", () => {
+  it("udana zmiana okładki unieważnia CAŁE gniazdo kluczy klubu", async () => {
     const { queryClient } = mount({ can_moderate: true, cover_image_url: "" });
+    const editor = await screen.findByTestId("cover-editor");
     expect(h.cover).toEqual({ clubId: "club-1", hasCover: false });
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
-    fireEvent.click(screen.getByTestId("cover-editor"));
+    fireEvent.click(editor);
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: clubKeys.all });
   });

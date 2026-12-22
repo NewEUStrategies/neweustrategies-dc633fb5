@@ -252,4 +252,10 @@ describe("waga paczki", () => {
       /from "[^"]*\/(ClubHubIdentity|ClubCoverEditor|ClubCoverPositionEditor)"/,
     );
   });
+
+  it("wizytówka klubu dociąga edytory okładki przez import(), nie razem ze stroną", () => {
+    const source = readFileSync("src/components/clubs/molecules/ClubHubIdentity.tsx", "utf8");
+    expect(source).toMatch(/import\("[^"]*\/ClubCoverTools"\)/);
+    expect(source).not.toMatch(/from "[^"]*\/ClubCover(Tools|Editor|PositionEditor)"/);
+  });
 });

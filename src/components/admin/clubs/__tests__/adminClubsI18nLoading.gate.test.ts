@@ -190,8 +190,11 @@ describe("ekrany klubów mają teksty w słownikach, które same ładują", () =
     expect(missingOnScreen(route)).toEqual([]);
   });
 
-  it("strony publiczne nie czytają klucza ze słownika panelu ani z niezaładowanego", () => {
-    const broken = publicRoutes
+  // Także reszta panelu: podgląd w builderze czy kolejka moderacji może
+  // pokazać komponent klubu bez słownika, który ładuje ekran klubów.
+  it("żadna inna trasa nie czyta klucza ze słownika, którego nie ładuje", () => {
+    const broken = routes
+      .filter((route) => !adminClubRoutes.includes(route))
       .map((route) => [route, missingOnScreen(route)] as const)
       .filter(([, missing]) => missing.length > 0);
     expect(Object.fromEntries(broken)).toEqual({});
