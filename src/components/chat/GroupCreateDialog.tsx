@@ -1,7 +1,7 @@
 // Create a circle ("krąg"): title + multi-select members. The RPC filters
 // candidates server-side (tenant, blocks, allow_messages_from) and returns
 // the new conversation id, which we open immediately.
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -32,10 +32,11 @@ export function GroupCreateDialog({
   onCreated: (conversationId: string) => void;
   /** Nazwa wpisana na start; użytkownik może ją zmienić. */
   initialTitle?: string;
-  /** Zdanie pod polem nazwy - kontekst miejsca, z którego krąg powstaje. */
+  /** Zdania pod polem nazwy, każde w swoim wierszu - kontekst miejsca, z którego krąg powstaje. */
   hint?: string;
 }) {
   const { t } = useTranslation();
+  const hintId = useId();
   const [title, setTitle] = useState(initialTitle);
   const [selected, setSelected] = useState<ReadonlyMap<string, string>>(new Map());
   const createGroup = useCreateGroup();
@@ -103,7 +104,9 @@ export function GroupCreateDialog({
         }
       }}
     >
-      <DialogContent className="max-w-md gap-0 p-0">
+      {/* Przewija się tylko środek: na niskim ekranie okno wychodziło poza górną
+          i dolną krawędź razem z zamknięciem i przyciskiem „Utwórz krąg”. */}
+      <DialogContent className="flex max-h-[90dvh] max-w-md flex-col gap-0 p-0">
         <DialogHeader className="border-b border-border/60 px-4 py-3">
           <DialogTitle className="flex items-center gap-2 text-sm">
             <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
@@ -114,7 +117,7 @@ export function GroupCreateDialog({
           </DialogDescription>
         </DialogHeader>
         {/* `min-w-0`: długie nazwisko na liście rozpychało okno poza ekran telefonu. */}
-        <div className="flex min-w-0 flex-col gap-3 p-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4 pb-3">
           <label className="block">
             <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {t("chat.group.titleLabel")}
@@ -127,21 +130,28 @@ export function GroupCreateDialog({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("chat.group.titlePlaceholder")}
               aria-label={t("chat.group.titleLabel")}
+              aria-describedby={hint ? hintId : undefined}
               className="h-9 w-full rounded-[6px] border border-input bg-muted/40 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
-          {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+          {hint ? (
+            <p id={hintId} className="whitespace-pre-line text-xs text-muted-foreground">
+              {hint}
+            </p>
+          ) : null}
           <div>
             <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {t("chat.group.membersLabel")}
             </span>
             <GroupMemberPicker selected={selected} onToggle={toggle} />
           </div>
+        </div>
+        <div className="px-4 pb-4">
           <button
             type="button"
             disabled={!valid || createGroup.isPending}
             onClick={submit}
-            className="h-9 rounded-[6px] bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="h-9 w-full rounded-[6px] bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {t("chat.group.create")}
           </button>

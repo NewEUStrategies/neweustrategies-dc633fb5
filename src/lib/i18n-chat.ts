@@ -185,10 +185,12 @@ export const chatPl = {
       sent: "Wątek został wysłany.",
       openConversation: "Otwórz rozmowę",
       refused: "Nie można wysłać wiadomości do tej osoby.",
+      refusedCircle: "Nie można wysłać wiadomości do tego kręgu.",
       sendError: "Nie udało się wysłać wątku. Odnośnik jest zapisany jako szkic w tej rozmowie.",
       circleTitle: "Krąg roboczy",
       circleHint:
         "Nikogo z wątku nie dodajemy automatycznie. Wybierz osoby ze swojej sieci kontaktów. Członkowie kręgu widzą nawzajem swoje nazwiska.",
+      circleFirstMessage: "Pierwszą wiadomością będzie odnośnik do wątku.",
       circleHintChatham:
         "W tym wątku obowiązuje reguła Chatham House. Nie ujawniaj, kto brał w nim udział.",
       circleCreated: "Krąg został utworzony. Odnośnik do wątku jest pierwszą wiadomością.",
@@ -714,10 +716,12 @@ export const chatEn = {
       sent: "The thread has been sent.",
       openConversation: "Open conversation",
       refused: "A message cannot be sent to this person.",
+      refusedCircle: "A message cannot be sent to this circle.",
       sendError: "Could not send the thread. The link is saved as a draft in this conversation.",
       circleTitle: "Working circle",
       circleHint:
         "Nobody from the thread is added automatically. Choose people from your network. Circle members can see each other's names.",
+      circleFirstMessage: "The first message will be a link to the thread.",
       circleHintChatham:
         "This thread follows the Chatham House Rule. Do not reveal who took part in it.",
       circleCreated: "The circle has been created. The link to the thread is the first message.",

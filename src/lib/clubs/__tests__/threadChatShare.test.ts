@@ -86,6 +86,18 @@ describe("buildThreadShare - co wychodzi z klubu", () => {
     expect(share({ title: "🙂".repeat(90) }).circleTitle).toBe("🙂".repeat(40));
     expect(share({ title: "x" }).circleTitle).toBeNull();
   });
+
+  it("nazwa kręgu nie kończy się w pół słowa", () => {
+    const title =
+      "Czy wspólne zamówienia amunicji w ramach instrumentu SAFE wystarczą, aby odbudować zdolności?";
+    expect(share({ title }).circleTitle).toBe(
+      "Czy wspólne zamówienia amunicji w ramach instrumentu SAFE wystarczą, aby",
+    );
+    // Słowo, które mieści się w całości, zostaje; całość krótsza od limitu też.
+    const exact = `${"a".repeat(74)} pełne reszta`;
+    expect(share({ title: exact }).circleTitle).toBe(`${"a".repeat(74)} pełne`);
+    expect(share({ title: "Rezerwy i gotowość" }).circleTitle).toBe("Rezerwy i gotowość");
+  });
 });
 
 describe("effectiveThreadVisibility - dział decyduje tylko w klubie otwartym", () => {

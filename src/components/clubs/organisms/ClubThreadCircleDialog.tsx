@@ -45,12 +45,16 @@ export function ClubThreadCircleDialog({
       onClose={() => onOpenChange(false)}
       onCreated={(conversationId) => void onCreated(conversationId)}
       initialTitle={share.circleTitle ?? t("chat.threadShare.circleTitle")}
+      // Odnośnik wychodzi sam, bez podglądu, więc okno mówi o nim przed utworzeniem
+      // kręgu - a w miejscu zamkniętym także o tym, co ten adres zdradza.
       hint={[
         t("chat.threadShare.circleHint"),
+        t("chat.threadShare.circleFirstMessage"),
+        share.closed ? t("chat.threadShare.closedNotice") : "",
         chatham ? t("chat.threadShare.circleHintChatham") : "",
       ]
-        .join(" ")
-        .trim()}
+        .filter(Boolean)
+        .join("\n")}
     />
   );
 }

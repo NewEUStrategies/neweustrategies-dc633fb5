@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
-import { conversationDisplay } from "@/lib/chat/display";
+import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
 import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
 import type { ChatContactHit } from "@/lib/chat/types";
@@ -33,6 +33,10 @@ import { useThreadShareSend } from "@/lib/clubs/useThreadShareSend";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import "@/lib/i18n-chat";
+
+const NOTICE_ID = "club-thread-share-notice";
+/** Limit RPC: przy dłuższej liście baza nie oddaje ANI JEDNEJ nazwy. */
+const PEER_NAMES_MAX = 200;
 
 export function ClubThreadShareDialog({
   open,
@@ -76,7 +80,9 @@ export function ClubThreadShareDialog({
             {share.body}
           </p>
           {share.closed ? (
-            <p className="text-xs font-medium">{t("chat.threadShare.closedNotice")}</p>
+            <p id={NOTICE_ID} className="text-xs font-medium">
+              {t("chat.threadShare.closedNotice")}
+            </p>
           ) : null}
         </div>
         {/* Osobny komponent, bo znika razem z zawartością okna: każde otwarcie
@@ -106,23 +112,37 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
   const conversationsQ = useConversations();
   const peopleQ = usePeopleSearch(query, 30);
   const views = (conversationsQ.data ?? []).filter((view) => !view.me.archived_at);
-  const peersQ = usePeerProfiles(views.flatMap((view) => view.peers.map((peer) => peer.user_id)));
+  // Bez członków kręgów: krąg ma własny tytuł, a kilka dużych kręgów
+  // przekraczało limit i zabierało nazwy wszystkim rozmowom.
+  const peersQ = usePeerProfiles(
+    views
+      .flatMap((view) => (isGroupView(view) ? [] : view.peers.slice(0, 1)))
+      .slice(0, PEER_NAMES_MAX)
+      .map((peer) => peer.user_id),
+  );
+  // Jedno dotknięcie wysyła, więc lista staje dopiero w komplecie - wiersz
+  // dochodzący nad palcem oddałby wątek komuś innemu.
+  const settling = conversationsQ.isPending || peersQ.isLoading;
 
   const needle = input.trim().toLowerCase();
-  const conversations = views
+  const conversations = (settling ? [] : views)
     .map((view) => ({
       id: view.conversation.id,
       ...conversationDisplay(view, peersQ.data, t("chat.group.circle")),
     }))
+    // Rozmowa bez znanej nazwy to wysyłka w ciemno - nie ma jej na liście.
+    .filter((item) => item.isGroup || Boolean(peersQ.data?.get(item.peerId ?? "")?.display_name))
     .filter((item) => item.name.toLowerCase().includes(needle));
   // Kto ma już rozmowę widoczną na liście wyżej, nie potrzebuje drugiego wiersza.
   const listedPeers = new Set(conversations.map((item) => item.peerId));
-  const people = (peopleQ.data ?? []).filter((person) => !listedPeers.has(person.id));
+  const people = (settling ? [] : (peopleQ.data ?? [])).filter(
+    (person) => !listedPeers.has(person.id),
+  );
 
   // Błąd tylko wtedy, gdy nie ma czego pokazać - nieudane odświeżenie w tle
   // zostawia na ekranie poprzednią listę.
-  const failed = conversationsQ.isLoadingError || peopleQ.isLoadingError;
-  const loading = conversationsQ.isPending || peopleQ.isPending || query !== input;
+  const failed = [conversationsQ, peersQ, peopleQ].filter((q) => q.isLoadingError);
+  const loading = settling || peopleQ.isPending || query !== input;
   const nothing = conversations.length === 0 && people.length === 0;
 
   /** Rozmowa z osobą albo `null`, gdy serwer odmówił (powód już pokazany). */
@@ -148,7 +168,10 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
     }
   };
 
-  const shareTo = async (resolveConversation: () => Promise<string | null>): Promise<void> => {
+  const shareTo = async (
+    refusedText: string,
+    resolveConversation: () => Promise<string | null>,
+  ): Promise<void> => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -164,7 +187,7 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
         toast.success(t("chat.threadShare.sent"), { action });
         onClose();
       } else if (result.kind === "refused") {
-        toast.error(t("chat.threadShare.refused"));
+        toast.error(refusedText);
       } else if (result.kind === "generic") {
         toast.error(t("chat.threadShare.sendError"), { action });
         onClose();
@@ -190,6 +213,8 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
             onChange={(event) => setInput(event.target.value)}
             placeholder={t("chat.threadShare.searchPlaceholder")}
             aria-label={t("chat.threadShare.searchPlaceholder")}
+            // Fokus ląduje tu od razu, więc bez tego czytnik ekranu pominąłby ostrzeżenie.
+            aria-describedby={share.closed ? NOTICE_ID : undefined}
             className="h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
@@ -203,7 +228,14 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
                 name={item.name}
                 avatarUrl={item.avatarUrl}
                 disabled={busy}
-                onSelect={() => void shareTo(() => Promise.resolve(item.id))}
+                onSelect={() =>
+                  void shareTo(
+                    item.isGroup
+                      ? t("chat.threadShare.refusedCircle")
+                      : t("chat.threadShare.refused"),
+                    () => Promise.resolve(item.id),
+                  )
+                }
               />
             ))}
           </TargetSection>
@@ -217,23 +249,22 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
                 avatarUrl={person.avatar_url}
                 detail={[person.job_title, person.current_company].filter(Boolean).join(" - ")}
                 disabled={busy}
-                onSelect={() => void shareTo(() => startWith(person))}
+                onSelect={() =>
+                  void shareTo(t("chat.threadShare.refused"), () => startWith(person))
+                }
               />
             ))}
           </TargetSection>
         ) : null}
         <div role="status" className="text-center text-xs text-muted-foreground">
-          {failed ? (
+          {failed.length > 0 ? (
             <div className="flex flex-col items-center gap-2 p-4">
               <p>{t("chat.threadShare.loadError")}</p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  void conversationsQ.refetch();
-                  void peopleQ.refetch();
-                }}
+                onClick={() => failed.forEach((q) => void q.refetch())}
               >
                 {t("club.error.retry")}
               </Button>
@@ -279,9 +310,11 @@ function TargetRow({
     <li>
       <button
         type="button"
-        disabled={disabled}
+        // `aria-disabled`, bo `disabled` gubi fokus: po odmowie klawiatura
+        // i czytnik ekranu wypadałyby z listy. Drugi klik odbija `lock`.
+        aria-disabled={disabled}
         onClick={onSelect}
-        className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors hover:bg-muted/60 disabled:opacity-50"
+        className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors hover:bg-muted/60 aria-disabled:opacity-50"
       >
         <ChatAvatar name={name} avatarUrl={avatarUrl} size="sm" />
         <span className="min-w-0 flex-1">

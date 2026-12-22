@@ -337,6 +337,65 @@ describe("lista odbiorców", () => {
     expect(await screen.findByText("Zofia Kontakt")).toBeInTheDocument();
   });
 
+  it("rozmowa bez znanej nazwy nie staje na liście - „...” to wysyłka w ciemno", async () => {
+    rpc().setData("get_chat_peers", [EWA]);
+    await openShare();
+    expect(screen.getByText("Krąg budżetowy")).toBeInTheDocument();
+    expect(screen.queryByText("...")).toBeNull();
+    // Kręgi, kontakty i nic więcej: nieopisanej rozmowy z Anną nie da się wybrać.
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("duże kręgi nie zabierają nazw rozmowom: baza pyta o najwyżej 200 osób naraz", async () => {
+    // Tak zachowuje się RPC: ponad 200 identyfikatorów to pusta odpowiedź.
+    rpc().setResponse("get_chat_peers", (call) => {
+      const ids = call.arg("p_user_ids");
+      return ok(Array.isArray(ids) && ids.length > 200 ? [] : [ANNA]);
+    });
+    client.setQueryData(chatKeys.conversations(ME), [
+      direct("conv-anna", ANNA.id),
+      groupConversationView({
+        conversation: { id: "conv-duzy", title: "Duży krąg" },
+        peers: Array.from({ length: 250 }, (_, i) =>
+          participantRow({ conversation_id: "conv-duzy", user_id: `user-${i}` }),
+        ),
+      }),
+    ]);
+    await openShare();
+    expect(screen.getByText("Anna Rozmówczyni")).toBeInTheDocument();
+    expect(rpc().lastCall("get_chat_peers")?.arg("p_user_ids")).toEqual([ANNA.id]);
+  });
+
+  it("lista staje w komplecie: osoby nie wyprzedzają rozmów, które dopiero dostają nazwy", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    rpc().setResponse("get_chat_peers", async () => {
+      await gate;
+      return ok([ANNA]);
+    });
+    renderActions();
+    fireEvent.click(screen.getByRole("button", { name: SEND }));
+    await waitFor(() => expect(rpc().callsFor("search_chat_contacts")).toHaveLength(1), {
+      timeout: 5000,
+    });
+    await waitFor(() => expect(client.isFetching({ queryKey: ["chat", "people"] })).toBe(0));
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    release();
+    await screen.findByText("Anna Rozmówczyni");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("awaria nazw: rozmowy z osobami znikają, a ponowienie je przywraca", async () => {
+    rpc().setError("get_chat_peers", "Failed to fetch");
+    await openShare();
+    expect(screen.getByText(share.loadError)).toBeInTheDocument();
+    expect(screen.queryByText("...")).toBeNull();
+    rpc().setData("get_chat_peers", [ANNA]);
+    fireEvent.click(screen.getByRole("button", { name: clubPl.club.error.retry }));
+    expect(await screen.findByText("Anna Rozmówczyni")).toBeInTheDocument();
+    expect(screen.queryByText(share.loadError)).toBeNull();
+  });
+
   it("ponowne otwarcie zaczyna od pustego pola", async () => {
     await openShare();
     fireEvent.change(searchField(), { target: { value: "budż" } });
@@ -420,6 +479,27 @@ describe("odmowa i awaria wysyłki", () => {
     },
   );
 
+  it("odmowa w kręgu mówi o kręgu, a fokus zostaje na wybranym wierszu", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    setMessages(async () => {
+      await gate;
+      return refusal("chat: blocked");
+    });
+    await openShare();
+    const row = screen.getByRole("button", { name: /Krąg budżetowy/ });
+    row.focus();
+    fireEvent.click(row);
+    // `disabled` gubi fokus, więc wiersz w trakcie wysyłki jest tylko ogłoszony
+    // jako niedostępny.
+    await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "true"));
+    expect(row).toBeEnabled();
+    release();
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(share.refusedCircle));
+    await waitFor(() => expect(row).toHaveAttribute("aria-disabled", "false"));
+    expect(row).toHaveFocus();
+  });
+
   it("limit tempa mówi RAZ, zostawia okno i szkic", async () => {
     setMessages(() => refusal("chat: rate limited"));
     await openShare();
@@ -431,7 +511,10 @@ describe("odmowa i awaria wysyłki", () => {
     // Udana druga próba zabiera szkic - inaczej ktoś wyśle go jeszcze raz.
     setMessages(() => ok(messageRow({ sender_id: ME })));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Anna Rozmówczyni/ })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: /Anna Rozmówczyni/ })).toHaveAttribute(
+        "aria-disabled",
+        "false",
+      ),
     );
     fireEvent.click(screen.getByRole("button", { name: /Anna Rozmówczyni/ }));
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledTimes(1));
@@ -468,6 +551,8 @@ describe("prywatność miejsca zamkniętego", () => {
     expect(dialog.getByText(share.descriptionClosed)).toBeInTheDocument();
     expect(dialog.getByText(share.closedNotice)).toBeInTheDocument();
     expect(screen.getByRole("dialog")).not.toHaveTextContent(TITLE);
+    // Fokus staje od razu w polu, więc ostrzeżenie musi być jego opisem.
+    expect(searchField()).toHaveAccessibleDescription(share.closedNotice);
 
     fireEvent.click(screen.getByRole("button", { name: /Anna Rozmówczyni/ }));
     await waitFor(() => expect(sentMessages()).toHaveLength(1));
@@ -478,6 +563,7 @@ describe("prywatność miejsca zamkniętego", () => {
     await openShare({ groupId: "g-members" });
     expect(preview()).toBe(`${TITLE}\n${LINK}`);
     expect(screen.queryByText(share.closedNotice)).toBeNull();
+    expect(searchField()).not.toHaveAttribute("aria-describedby");
   });
 });
 
@@ -495,15 +581,25 @@ describe("krąg roboczy z wątku", () => {
     expect(titleField()).toHaveValue(TITLE);
     expect(candidate).not.toBeChecked();
     expect(create()).toBeDisabled();
-    expect(screen.getByRole("dialog")).toHaveTextContent(share.circleHint);
-    expect(screen.getByRole("dialog")).not.toHaveTextContent(share.circleHintChatham);
+    // Odnośnik wychodzi bez podglądu, więc okno zapowiada go przed utworzeniem kręgu.
+    expect(titleField()).toHaveAccessibleDescription(
+      `${share.circleHint}\n${share.circleFirstMessage}`,
+    );
     expect([...new Set(rpc().names())]).toEqual(["search_chat_contacts"]);
   });
 
   it("wątek zamknięty proponuje nazwę neutralną, Chatham dokłada przypomnienie", async () => {
     await openCircle({ clubVisibility: "secret", attributionMode: "chatham" });
     expect(titleField()).toHaveValue(share.circleTitle);
-    expect(screen.getByRole("dialog")).toHaveTextContent(share.circleHintChatham);
+    // Miejsce zamknięte: także tu trzeba wiedzieć, co zdradza sam adres.
+    expect(titleField()).toHaveAccessibleDescription(
+      [
+        share.circleHint,
+        share.circleFirstMessage,
+        share.closedNotice,
+        share.circleHintChatham,
+      ].join("\n"),
+    );
     expect(screen.getByRole("dialog")).not.toHaveTextContent(TITLE);
   });
 

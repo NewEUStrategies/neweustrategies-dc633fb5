@@ -72,6 +72,11 @@ function toCircleTitle(title: string): string | null {
     if (out.length + char.length > CIRCLE_TITLE_MAX) break;
     out += char;
   }
+  // Urwane w pół słowo wygląda w powiadomieniu jak literówka.
+  const lastSpace = out.lastIndexOf(" ");
+  if (out.length < title.length && title[out.length] !== " " && lastSpace > CIRCLE_TITLE_MAX / 2) {
+    out = out.slice(0, lastSpace);
+  }
   out = out.trim();
   return out.length < 2 ? null : out;
 }

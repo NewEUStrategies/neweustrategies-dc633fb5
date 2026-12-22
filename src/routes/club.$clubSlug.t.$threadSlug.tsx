@@ -652,6 +652,8 @@ function ClubThreadView() {
                   spadał sam do trzeciego. Bez danych autora, bo akcje mają
                   wyglądać tak samo dla każdego. */}
               <ClubThreadChatActions
+                // „Wstecz” do innego wątku nie może zostawić okna otwartego nad nim.
+                key={thread.id}
                 clubId={club.id}
                 clubSlug={clubSlug}
                 clubVisibility={club.visibility}

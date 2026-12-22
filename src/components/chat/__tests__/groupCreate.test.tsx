@@ -323,6 +323,17 @@ describe("okno otwarte z gotową nazwą i podpowiedzią", () => {
     expect(titleInput().value).toBe("Ceny energii");
   });
 
+  it("okno przewija się samo, gdy ekran jest niższy od treści", async () => {
+    renderDialog({ hint: "Pierwsze zdanie.\nDrugie zdanie." });
+    await candidate("Zofia Testowa");
+    // jsdom nie liczy układu; dowodem w pikselach jest przeglądarka (844x390).
+    // Przewija się środek, a „Utwórz krąg” zostaje poza nim, zawsze na ekranie.
+    expect(screen.getByRole("dialog").className).toContain("max-h-[90dvh]");
+    expect(titleInput().closest(".overflow-y-auto")).not.toBeNull();
+    expect(createButton().closest(".overflow-y-auto")).toBeNull();
+    expect(titleInput()).toHaveAccessibleDescription("Pierwsze zdanie.\nDrugie zdanie.");
+  });
+
   it("podpowiedź pojawia się tylko wtedy, gdy ją podano", async () => {
     const { unmount } = renderDialog({ hint: "Nikogo nie dodajemy automatycznie." });
     await candidate("Zofia Testowa");
