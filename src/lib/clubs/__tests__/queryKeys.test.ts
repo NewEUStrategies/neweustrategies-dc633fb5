@@ -164,6 +164,8 @@ describe("prefiksowość: unieważnienie klubu musi dosięgnąć jego gałęzi",
     ["postsAll", clubKeys.postsAll(CLUB)],
     ["postComments", clubKeys.postComments(CLUB, "post-1")],
     ["postCommentsPage", clubKeys.postCommentsPage(CLUB, "post-1", 3)],
+    ["unansweredAll", clubKeys.unansweredAll(CLUB)],
+    ["unanswered", clubKeys.unanswered(CLUB, 5)],
     ["events", clubKeys.events(CLUB, null, null, null)],
     ["eventsAll", clubKeys.eventsAll(CLUB)],
     ["event", clubKeys.event(CLUB, "slug")],
@@ -334,6 +336,14 @@ describe("komentarze z karty strumienia", () => {
       expect(startsWith(posts, clubKeys.postComments(CLUB, "post-1"))).toBe(false);
       expect(startsWith(clubKeys.postComments(CLUB, "post-1"), posts)).toBe(false);
     }
+  });
+
+  it("wpisy bez odpowiedzi: limit w kluczu, gałąź obok ściany i wątków, nie pod nimi", () => {
+    const key = clubKeys.unanswered(CLUB, 5);
+    expect(key).not.toEqual(clubKeys.unanswered(CLUB, 20));
+    expect(startsWith(key, clubKeys.unansweredAll(CLUB))).toBe(true);
+    expect(startsWith(key, clubKeys.postsAll(CLUB))).toBe(false);
+    expect(startsWith(key, clubKeys.threadsAll(CLUB))).toBe(false);
   });
 
   it("rozmiar strony komentarzy jest częścią klucza", () => {

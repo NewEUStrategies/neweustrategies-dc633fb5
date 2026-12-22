@@ -429,7 +429,7 @@ describe("useCreateClubPostComment / useDeleteClubPostComment", () => {
     });
   });
 
-  it("dodanie unieważnia WYŁĄCZNIE komentarze tego wpisu - nie ścianę", async () => {
+  it("dodanie unieważnia komentarze tego wpisu i listę wpisów bez odpowiedzi - nie ścianę", async () => {
     const { wrapper, invalidated } = harness();
     postsApiMock.createClubPostComment.mockResolvedValue({ id: "c9", queued: false });
     const { result } = renderHook(() => useCreateClubPostComment(CLUB), { wrapper });
@@ -437,7 +437,7 @@ describe("useCreateClubPostComment / useDeleteClubPostComment", () => {
     await result.current.mutateAsync({ postId: POST, body: "x" });
 
     expect(invalidated).toEqual([...postCommentKeys(CLUB, POST)]);
-    expect(invalidated).toEqual([clubKeys.postComments(CLUB, POST)]);
+    expect(invalidated).toEqual([clubKeys.postComments(CLUB, POST), clubKeys.unansweredAll(CLUB)]);
     expect(invalidated).not.toContainEqual(clubKeys.postsAll(CLUB));
   });
 
@@ -954,7 +954,7 @@ describe("useReplyFromFeed - odpowiedź z karty", () => {
     });
   });
 
-  it("unieważnia WYŁĄCZNIE odpowiedzi wątku i jego kartę - nie poddrzewo klubu", async () => {
+  it("unieważnia odpowiedzi wątku, jego kartę i listę wpisów bez odpowiedzi - nie poddrzewo klubu", async () => {
     const { wrapper, invalidated } = harness();
     clubApiMock.replyToClubThread.mockResolvedValue({ id: "r9", queued: false });
     const { result } = renderHook(() => useReplyFromFeed(CLUB), { wrapper });

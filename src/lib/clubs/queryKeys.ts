@@ -283,6 +283,13 @@ export const clubKeys = {
   postCommentsPage: (clubId: string, postId: string, pageSize: number) =>
     [...clubKeys.postComments(clubId, postId), pageSize] as const,
 
+  /** Wpisy bez odpowiedzi (lista prowadzacego) - prefiks wszystkich rozmiarow.
+   *  Obok `posts` i `postComments`, nie pod nimi: odpowiedz z karty odswieza
+   *  te liste bez ruszania sciany i watkow. Limit jest czescia klucza. */
+  unansweredAll: (clubId: string) => [...clubKeys.club(clubId), "unanswered"] as const,
+  unanswered: (clubId: string, limit: number) =>
+    [...clubKeys.unansweredAll(clubId), limit] as const,
+
   /** Podpisane adresy plikow wpisow. Poza galezia klubu, bo ten sam plik moze
    *  byc czytany z kilku ekranow, a podpis jest wspolny. */
   media: (pathsKey: string) => [...clubKeys.all, "media", pathsKey] as const,

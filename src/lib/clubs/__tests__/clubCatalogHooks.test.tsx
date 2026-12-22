@@ -404,6 +404,9 @@ describe("mutacje ściany wpisów", () => {
     await result.current.mutateAsync("p1");
 
     await waitFor(() => expect(invalidated).toContainEqual(clubKeys.postsAll(CLUB)));
+    // Usunięty wpis schodzi też z listy prowadzącego, bez ruszania całego klubu.
+    expect(invalidated).toContainEqual(clubKeys.unansweredAll(CLUB));
+    expect(invalidated).not.toContainEqual(clubKeys.club(CLUB));
   });
 
   it("polubienie NIE unieważnia niczego - przeładowanie ściany przewinęłoby ekran", async () => {

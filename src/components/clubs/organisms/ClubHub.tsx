@@ -123,6 +123,18 @@ const ClubSettingsDialog = lazy(() =>
   })),
 );
 
+// Lista wpisów bez odpowiedzi należy do prowadzących - czytelnik jej nie pobiera.
+const ClubUnansweredPanel = lazy(() =>
+  import("@/components/clubs/molecules/ClubUnansweredPanel").then((m) => ({
+    default: m.ClubUnansweredPanel,
+  })),
+);
+const ClubUnansweredEntry = lazy(() =>
+  import("@/components/clubs/molecules/ClubUnansweredPanel").then((m) => ({
+    default: m.ClubUnansweredEntry,
+  })),
+);
+
 /** Ile stron ściany (po 20 wpisów) doczytujemy w poszukiwaniu wpisu z `?post=`. */
 const POST_FOCUS_MAX_PAGES = 5;
 
@@ -161,6 +173,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const { session } = useAuth();
   const hydrated = useHydrated();
   const signedIn = hydrated && Boolean(session);
+  const moderates = signedIn && club.can_moderate;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mode, setMode] = useState<ClubFeedMode>("all");
@@ -321,6 +334,8 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const focusPostId = parseClubPostFocus(routeSearch.post);
   const [focusHandled, setFocusHandled] = useState<string | null>(null);
   const pendingFocus = focusPostId !== null && focusPostId !== focusHandled ? focusPostId : null;
+  // „Odpowiedz" z listy prowadzącego: karta stawia kursor w polu komentarza.
+  const focusReply = routeSearch.reply === true;
 
   // Wejście z powiadomienia zdejmuje LOKALNE zawężenia, pod którymi wpisu nie
   // byłoby w strumieniu: tryb bez wpisów, dział, frazę wyszukiwania.
@@ -505,6 +520,9 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   // odpowiada na pytania w takim porządku, w jakim realnie zapadają decyzje
   // członka think tanku:
   //
+  //   0. WPISY BEZ ODPOWIEDZI - tylko dla prowadzących i tylko, gdy coś czeka.
+  //      Stoją przed `context`, nie w nim: poniżej `xl` szyna leży pod
+  //      strumieniem, a tam tę samą listę otwiera przycisk obok „Filtrów".
   //   1. TABLICA "SZUKAM / OFERUJĘ" - jedyna powierzchnia, która daje POWÓD,
   //      żeby odezwać się do konkretnej osoby dziś. Stoi pierwsza, bo jest
   //      najsilniejszym mechanizmem sieciującym z całej szyny i jako jedyna
@@ -709,6 +727,11 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                 </button>
               ) : null}
             </div>
+            {moderates ? (
+              <Suspense fallback={null}>
+                <ClubUnansweredEntry clubId={club.id} clubSlug={clubSlug} />
+              </Suspense>
+            ) : null}
             {/* Wyszukiwanie zastępuje strumień, więc nie ma czego zawężać. */}
             {searching ? null : (
               <ClubStreamFilters state={filterState} triggerRef={filterTriggerRef} />
@@ -792,6 +815,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                     clubId={club.id}
                     signedIn={signedIn}
                     focusPostId={pendingFocus}
+                    focusReply={focusReply}
                   />
                 ))}
               </div>
@@ -820,7 +844,14 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
         </main>
 
         <aside className="hidden xl:sticky xl:top-20 xl:block xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]">
-          <div className="flex flex-col gap-3">{context}</div>
+          <div className="flex flex-col gap-3">
+            {moderates ? (
+              <Suspense fallback={null}>
+                <ClubUnansweredPanel clubId={club.id} clubSlug={clubSlug} />
+              </Suspense>
+            ) : null}
+            {context}
+          </div>
         </aside>
       </div>
     </div>

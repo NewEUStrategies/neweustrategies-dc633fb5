@@ -88,6 +88,7 @@ vi.mock("@/components/clubs/organisms/ClubPostCard", () => ({
     canComment,
     signedIn,
     focusComments,
+    focusReply,
     onLike,
     onDelete,
   }: {
@@ -98,6 +99,7 @@ vi.mock("@/components/clubs/organisms/ClubPostCard", () => ({
     canComment?: boolean;
     signedIn?: boolean;
     focusComments?: boolean;
+    focusReply?: boolean;
     onLike?: (postId: string) => void;
     onDelete?: (postId: string) => void;
   }) => (
@@ -110,6 +112,7 @@ vi.mock("@/components/clubs/organisms/ClubPostCard", () => ({
       data-can-comment={String(canComment)}
       data-signed-in={String(signedIn)}
       data-focus-comments={String(focusComments)}
+      data-focus-reply={String(focusReply)}
     >
       <button type="button" onClick={() => onLike?.(post.id)}>
         polub
@@ -590,6 +593,7 @@ describe("ClubFeedItem - wpis ściany", () => {
     // Bez podanej sesji karta zakłada gościa, a bez `?post=` nic się nie rozwija.
     expect(stub.getAttribute("data-signed-in")).toBe("false");
     expect(stub.getAttribute("data-focus-comments")).toBe("false");
+    expect(stub.getAttribute("data-focus-reply")).toBe("false");
   });
 
   it("sesja i wpis wskazany adresem (`?post=`) docierają do karty TEGO wpisu", () => {
@@ -600,6 +604,7 @@ describe("ClubFeedItem - wpis ściany", () => {
           clubSlug={CLUB_SLUG}
           signedIn
           focusPostId="post-1"
+          focusReply
         />
         <ClubFeedItem
           entry={{ kind: "post", key: "p:post-2", post: clubPostRow({ id: "post-2" }) }}
@@ -613,6 +618,7 @@ describe("ClubFeedItem - wpis ściany", () => {
     const [focused, other] = screen.getAllByTestId("club-post-card-stub");
     expect(focused?.getAttribute("data-signed-in")).toBe("true");
     expect(focused?.getAttribute("data-focus-comments")).toBe("true");
+    expect(focused?.getAttribute("data-focus-reply")).toBe("true");
     expect(other?.getAttribute("data-focus-comments")).toBe("false");
   });
 });
