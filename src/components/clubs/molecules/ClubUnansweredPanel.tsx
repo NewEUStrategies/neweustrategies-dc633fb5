@@ -26,7 +26,7 @@ import { ClubAuthorAvatar } from "@/components/clubs/atoms/ClubAuthorAvatar";
 import {
   ClubRailPanel,
   HUB_CONTROL,
-  HUB_COUNT,
+  HUB_COUNT_BADGE,
   HUB_LABEL,
   HUB_LABEL_QUIET,
 } from "@/components/clubs/atoms/ClubHubPrimitives";
@@ -152,7 +152,7 @@ export function ClubUnansweredPanel({
       icon={Reply}
       className={className}
       action={
-        <span className={cn(HUB_COUNT, "bg-primary/10 text-xs font-semibold text-foreground")}>
+        <span className={cn(HUB_COUNT_BADGE, "bg-primary/10 text-xs text-foreground")}>
           <span aria-hidden="true">{data.total}</span>
           <span className="sr-only">{t("club.hub.unanswered.count", { count: data.total })}</span>
         </span>
@@ -217,9 +217,7 @@ function UnansweredLayer({
       >
         <Reply className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">{t("club.hub.unanswered.title")}</span>
-        <span className={cn(HUB_COUNT, "bg-primary font-semibold text-primary-foreground")}>
-          {total}
-        </span>
+        <span className={cn(HUB_COUNT_BADGE, "bg-primary text-primary-foreground")}>{total}</span>
       </PopoverTrigger>
       <PopoverContent
         align="end"

@@ -30,7 +30,7 @@ const SIZES: Record<ClubTopicChipSize, string> = {
 
 const TONES = {
   quiet: "border-border/60 bg-muted/40 text-muted-foreground",
-  active: "border-primary bg-primary text-primary-foreground",
+  active: "border-transparent bg-primary text-primary-foreground",
   outline: "border-primary/40 bg-primary/5 text-foreground",
 } as const;
 

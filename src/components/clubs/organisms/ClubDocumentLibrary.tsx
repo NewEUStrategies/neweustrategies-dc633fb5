@@ -319,7 +319,7 @@ export function ClubDocumentLibrary({ clubId, clubSlug }: { clubId: string; club
           className={cn(
             "shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium leading-none transition-colors sm:text-xs",
             kind === null
-              ? "border-primary bg-primary text-primary-foreground"
+              ? "border-transparent bg-primary text-primary-foreground"
               : "border-border/60 bg-card text-muted-foreground hover:border-primary/40",
           )}
         >
@@ -337,7 +337,7 @@ export function ClubDocumentLibrary({ clubId, clubSlug }: { clubId: string; club
             className={cn(
               "shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium leading-none transition-colors sm:text-xs",
               kind === value
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-transparent bg-primary text-primary-foreground"
                 : "border-border/60 bg-card text-muted-foreground hover:border-primary/40",
             )}
           >

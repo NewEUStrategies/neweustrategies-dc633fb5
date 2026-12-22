@@ -246,6 +246,22 @@ describe("ClubSegmented - kontrakt grupy radiowej", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(SOURCES.length);
   });
 
+  it("REGRESJA: liczba stoi w linii z podpisem - bez własnej interlinii i odstępów", () => {
+    // Osobna wysokość linii podnosiła cyfrę o 1 px nad tekst, a odstęp pod tło,
+    // którego nie widać, odsuwał ją dalej niż ikonę.
+    render(
+      <ClubSegmented
+        value="threads"
+        options={SOURCES.map((option) => ({ ...option, count: 25 }))}
+        onChange={() => {}}
+        ariaLabel="club.hub.source.label"
+      />,
+    );
+    for (const count of screen.getAllByText("25")) {
+      expect(count.className).not.toMatch(/(^| )(leading-|p[xy]?-|text-)/);
+    }
+  });
+
   it.each(SOURCES)("kliknięcie w segment $value emituje DOKŁADNIE swoje id", (option) => {
     // Regresja, którą to łapie: przestawienie `key` albo domknięcie po zmiennej
     // pętli przełącza źródło strumienia na cudze, a etykieta zostaje ta sama.
@@ -367,7 +383,9 @@ describe("ClubSegmented - kontrakt grupy radiowej", () => {
     }
   });
 
-  it("licznik na segmencie AKTYWNYM ma inne tło niż na nieaktywnym", () => {
+  it("licznik wygląda tak samo na segmencie aktywnym i nieaktywnym - bez własnego tła", () => {
+    // Tło licznika było niewidoczne na nieaktywnym segmencie, a widoczne na
+    // aktywnym: ta sama liczba miała dwa wyglądy i pusty odstęp po bokach.
     render(
       <ClubSegmented
         value="threads"
@@ -381,8 +399,10 @@ describe("ClubSegmented - kontrakt grupy radiowej", () => {
     );
     const activeBadge = segment("club.hub.source.threads").querySelector("span.tabular-nums");
     const idleBadge = segment("club.hub.source.notices").querySelector("span.tabular-nums");
-    expect(activeBadge?.className).toContain("bg-primary-foreground/20");
-    expect(idleBadge?.className).toContain("bg-muted");
+    expect(activeBadge?.textContent).toBe("2");
+    expect(idleBadge?.textContent).toBe("3");
+    expect(activeBadge?.className).toBe(idleBadge?.className);
+    expect(activeBadge?.className).not.toContain("bg-");
   });
 
   it("lista jednoelementowa daje jeden zaznaczony segment", () => {

@@ -135,7 +135,7 @@ export function ClubBoardComposer({
             className={cn(
               "inline-flex h-7 flex-1 items-center justify-center rounded-lg border px-2 text-xs font-medium transition-colors",
               kind === value
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-transparent bg-primary text-primary-foreground"
                 : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
             )}
           >

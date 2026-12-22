@@ -89,7 +89,7 @@ function RsvpControls({
             className={cn(
               "inline-flex h-7 flex-1 items-center justify-center rounded-lg border px-1.5 text-[11px] font-medium transition-colors",
               active
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-transparent bg-primary text-primary-foreground"
                 : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
               // Dark: `--primary` to jasny popiel - pełne wypełnienie gasi
               // etykietę. Kontrast bierzemy z ramki i tła (ta sama decyzja,

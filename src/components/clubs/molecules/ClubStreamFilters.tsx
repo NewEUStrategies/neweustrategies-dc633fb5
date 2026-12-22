@@ -24,7 +24,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { HUB_CONTROL, HUB_COUNT } from "@/components/clubs/atoms/ClubHubPrimitives";
+import { HUB_CONTROL, HUB_COUNT_BADGE } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { clubGroupName } from "@/components/clubs/molecules/ClubGroupTree";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { uiLang } from "@/lib/i18n/format";
@@ -165,7 +165,7 @@ export function ClubStreamFilters({
         <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{t("club.filters.title")}</span>
         {active.length > 0 ? (
-          <span className={cn(HUB_COUNT, "bg-primary font-semibold text-primary-foreground")}>
+          <span className={cn(HUB_COUNT_BADGE, "bg-primary text-primary-foreground")}>
             {active.length}
           </span>
         ) : null}

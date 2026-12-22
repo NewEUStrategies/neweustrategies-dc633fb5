@@ -146,7 +146,7 @@ const TILE =
 // znikały na nim. Dlatego w dark mode aktywna ikona zostaje na ciemnej płycie
 // z wyraźną obwódką: kontrast robi ramka i tło kafla, a nie inwersja koloru.
 const TILE_CHIP =
-  "flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors group-hover/tile:text-foreground group-data-[status=active]/tile:border-primary group-data-[status=active]/tile:bg-primary group-data-[status=active]/tile:text-primary-foreground group-data-[status=active]/tile:shadow-sm dark:group-data-[status=active]/tile:bg-primary/15 dark:group-data-[status=active]/tile:text-foreground dark:group-data-[status=active]/tile:ring-1 dark:group-data-[status=active]/tile:ring-primary/50";
+  "relative flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors group-hover/tile:text-foreground group-data-[status=active]/tile:border-primary group-data-[status=active]/tile:bg-primary group-data-[status=active]/tile:text-primary-foreground group-data-[status=active]/tile:shadow-sm dark:group-data-[status=active]/tile:bg-primary/15 dark:group-data-[status=active]/tile:text-foreground dark:group-data-[status=active]/tile:ring-1 dark:group-data-[status=active]/tile:ring-primary/50";
 
 function SectionTile({
   to,
@@ -176,19 +176,20 @@ function SectionTile({
     >
       <span className={TILE_CHIP}>
         <Icon className="h-4 w-4" aria-hidden="true" />
+        {/* Liczba stoi w linii z ikoną, a ikona zostaje na osi kafla.
+            Jest OZDOBĄ DLA OKA, nie treścią dla czytnika: nazwa sekcji
+            zostaje jedyną nazwą dostępną linku, bo "Dokumenty 12" czytane na
+            głos brzmi jak nazwa dokumentu numer dwanaście. */}
+        {count !== undefined && count > 0 ? (
+          <span
+            aria-hidden="true"
+            className="absolute left-full top-1/2 ml-1 -translate-y-1/2 text-[10px] font-semibold leading-[1.2] tabular-nums text-muted-foreground group-data-[status=active]/tile:text-foreground"
+          >
+            {count > 99 ? "99+" : count}
+          </span>
+        ) : null}
       </span>
       <span className="line-clamp-2 w-full px-0.5">{label}</span>
-      {/* Liczba jest OZDOBĄ DLA OKA, nie treścią dla czytnika: nazwa sekcji
-          zostaje jedyną nazwą dostępną linku, bo "Dokumenty 12" czytane na
-          głos brzmi jak nazwa dokumentu numer dwanaście. */}
-      {count !== undefined && count > 0 ? (
-        <span
-          aria-hidden="true"
-          className="absolute right-1 top-1 rounded-md bg-muted px-1 text-[10px] font-semibold tabular-nums text-muted-foreground group-data-[status=active]/tile:bg-primary/15 group-data-[status=active]/tile:text-primary"
-        >
-          {count > 99 ? "99+" : count}
-        </span>
-      ) : null}
     </Link>
   );
 }

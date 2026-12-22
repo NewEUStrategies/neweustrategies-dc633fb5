@@ -41,18 +41,30 @@ describe("Pismo w klubach ma dolną granicę", () => {
   });
 });
 
+/** Komponenty klubów, w których występuje podany wzorzec. */
+function componentsWith(pattern: RegExp): string[] {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === "__tests__" ? [] : files(path);
+      return path.endsWith(".tsx") ? [path] : [];
+    });
+  return files(resolve(process.cwd(), "src/components/clubs")).filter((path) =>
+    pattern.test(readFileSync(path, "utf8")),
+  );
+}
+
 describe("Rozmiary poza skalą", () => {
   it("REGRESJA: w klubach nie ma pisma poniżej 10 px, którego skala nie podnosi", () => {
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) return entry.name === "__tests__" ? [] : files(path);
-        return path.endsWith(".tsx") ? [path] : [];
-      });
-    const small = files(resolve(process.cwd(), "src/components/clubs")).filter((path) =>
-      /text-\[\d(\.\d+)?px\]/.test(readFileSync(path, "utf8")),
-    );
-    expect(small).toEqual([]);
+    expect(componentsWith(/text-\[\d(\.\d+)?px\]/)).toEqual([]);
+  });
+});
+
+describe("Wybrany przycisk", () => {
+  it("REGRESJA: wypełniony przycisk nie ma ciemnej obwódki", () => {
+    // Wypełnienie `bg-primary` motyw maluje kolorem przycisku, a `border-primary`
+    // zostaje granatowy - wychodziła z tego ciemna ramka na pomarańczowym tle.
+    expect(componentsWith(/border-primary bg-primary text-primary-foreground/)).toEqual([]);
   });
 });
 

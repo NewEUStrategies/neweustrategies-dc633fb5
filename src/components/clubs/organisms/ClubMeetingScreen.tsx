@@ -226,7 +226,7 @@ export function ClubMeetingScreen({
                     className={cn(
                       "inline-flex h-9 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors",
                       active
-                        ? "border-primary bg-primary text-primary-foreground dark:bg-primary/15 dark:text-foreground"
+                        ? "border-transparent bg-primary text-primary-foreground dark:bg-primary/15 dark:text-foreground"
                         : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
                     )}
                   >

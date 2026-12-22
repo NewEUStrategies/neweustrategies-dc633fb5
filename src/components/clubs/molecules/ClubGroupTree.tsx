@@ -37,7 +37,7 @@ function ThreadCounter({ count, active }: { count: number; active: boolean }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold tabular-nums transition-opacity",
+        "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold leading-[1.2] tabular-nums transition-opacity",
         active
           ? "bg-[color-mix(in_oklab,var(--club-accent)_85%,var(--foreground))] text-background"
           : "bg-muted text-muted-foreground opacity-0 group-hover/row:opacity-100",
@@ -283,7 +283,7 @@ export function ClubGroupTree({
             </span>
             <span
               className={cn(
-                "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold tabular-nums",
+                "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold leading-[1.2] tabular-nums",
                 activeGroupId === null
                   ? "bg-foreground text-background"
                   : "bg-muted text-muted-foreground opacity-0 group-hover/row:opacity-100 transition-opacity",

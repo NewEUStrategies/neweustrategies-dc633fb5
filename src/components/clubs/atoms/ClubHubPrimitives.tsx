@@ -72,8 +72,15 @@ export const HUB_CONTROL = cn(
   HUB_LABEL_TEXT,
 );
 
-/** Licznik w kontrolce - ten sam stopień pisma, cyfry tabelaryczne. */
-export const HUB_COUNT = "rounded-lg px-1 leading-4 tabular-nums";
+/**
+ * Licznik w kontrolce - ten sam stopień pisma i ta sama WYSOKOŚĆ LINII, co
+ * podpis obok: własna interlinia (16 px) podnosiła cyfrę o 1 px nad tekst.
+ * Bez tła i bez odstępów, więc od podpisu dzieli go tyle, co podpis od ikony.
+ */
+export const HUB_COUNT = "tabular-nums";
+
+/** Licznik, który ma się rzucać w oczy: cyfra na własnym tle. */
+export const HUB_COUNT_BADGE = cn(HUB_COUNT, "rounded-lg px-1 font-semibold");
 
 /**
  * Panel szyny bocznej: nagłówek, opcjonalna akcja w rogu, treść.
@@ -213,7 +220,7 @@ export function ClubSegmented<T extends string>({
               "transition-colors",
               dense && "flex-1 justify-center px-1.5 sm:flex-none sm:justify-start sm:px-2",
               active
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-transparent bg-primary text-primary-foreground"
                 : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
             )}
           >
@@ -225,15 +232,7 @@ export function ClubSegmented<T extends string>({
             ) : null}
             <span>{option.label}</span>
             {option.count !== undefined && option.count > 0 ? (
-              <span
-                className={cn(
-                  HUB_COUNT,
-                  active ? "bg-primary-foreground/20" : "bg-muted",
-                  dense && "hidden sm:inline",
-                )}
-              >
-                {option.count}
-              </span>
+              <span className={cn(HUB_COUNT, dense && "hidden sm:inline")}>{option.count}</span>
             ) : null}
           </button>
         );
