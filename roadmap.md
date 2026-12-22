@@ -10,6 +10,7 @@
 - [ ] Odblokować budżet GitHub Actions (rozliczenia organizacji): zadania kończą się bez uruchomienia, więc `Required release checks` nie wydaje werdyktu. `plpgsql_check` na nowych funkcjach może sprawdzić tylko CI.
 - [ ] Wdrożyć wpisy dziennika 0441-0448 (z oczekującym 0440 z PR #561) jednym wyzwalaczem po zielonych kontrolach i eksporcie bazy, następnie `migrations:deploy-sql -- --verify --from 440`. Do tego czasu ujawnianie nazwisk reagujących gościom pozostaje w produkcji otwarte.
 - [ ] Sprawdzić na prawdziwym iPhonie i Androidzie: klawiatura ekranowa, długie przytrzymanie, menu linku.
+- [ ] Drobne, znane: tekst pisany pod regułą Chatham House w nowym wątku, komentarzu na ścianie i panelu pytań wychodzi z podpisem, gdy prowadzący w tym czasie cofnie regułę; `admin_club_thread_move` może zakleszczyć się ze zmianą trybu (brakuje blokady wiersza klubu).
 - [ ] Decyzje właściciela: usuwanie szkiców i niewysłanych wiadomości z urządzenia przy wylogowaniu; czas przechowywania kopii zgłoszonych wiadomości; `club_event_view` nie sprawdza progu planu (`min_tier_rank`), więc spotkanie dla wyższego planu otwiera się pod bezpośrednim adresem; powiązanie etapów harmonogramu z cyklem (`club_milestones.cycle_id`).
 
 ## Weryfikacja i wdrożenie PR #561
