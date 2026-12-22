@@ -74,7 +74,11 @@ export function ClubIconPicker({
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-3">
+      <PopoverContent
+        align="start"
+        data-club-typography=""
+        className="w-[min(22rem,calc(100vw-2rem))] p-3"
+      >
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t("club.iconPicker.label")}
         </p>

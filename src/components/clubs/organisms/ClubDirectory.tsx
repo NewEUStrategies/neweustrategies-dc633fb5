@@ -267,14 +267,14 @@ function PrestigeCard({ club, featured = false }: { club: ClubDirectoryCard; fea
         <div className="absolute left-4 top-4">
           {featured ? (
             <span
-              className="rounded-[3px] px-2 py-1 text-[8px] font-black uppercase tracking-[0.22em]"
+              className="rounded-[3px] px-2 py-1 text-xs font-black uppercase tracking-wide"
               style={{ background: "var(--cp-gold)", color: "var(--cp-gold-ink)" }}
             >
               {t("club.hub.activeNow")}
             </span>
           ) : (
             <span
-              className="rounded-[3px] border px-2 py-1 text-[8px] font-black uppercase tracking-[0.22em] backdrop-blur-md"
+              className="rounded-[3px] border px-2 py-1 text-xs font-black uppercase tracking-wide backdrop-blur-md"
               style={{
                 borderColor: "var(--cp-line)",
                 background: "var(--cp-panel)",
@@ -305,7 +305,7 @@ function PrestigeCard({ club, featured = false }: { club: ClubDirectoryCard; fea
 
         <div className="mt-auto pt-6">
           <div
-            className="flex items-center justify-between border-t pt-4 text-[9px] font-bold uppercase tracking-[0.18em]"
+            className="flex items-center justify-between border-t pt-4 text-xs font-bold uppercase tracking-wide"
             style={{ borderColor: "var(--cp-line)" }}
           >
             <span style={{ color: "var(--cp-ink)" }}>
@@ -317,7 +317,7 @@ function PrestigeCard({ club, featured = false }: { club: ClubDirectoryCard; fea
           </div>
 
           <span
-            className="mt-5 block w-full rounded-[3px] border py-3.5 text-center text-[9px] font-black uppercase tracking-[0.3em] transition-colors duration-300"
+            className="mt-5 block w-full rounded-[3px] border py-3.5 text-center text-xs font-black uppercase tracking-wide transition-colors duration-300"
             style={
               featured
                 ? {

@@ -8526,6 +8526,8 @@ html.dark.club-navy body {
 /* Pola formularzy w module klubów: zamiast neutralnej szarości - granatowy
    gradient spójny z tłem Hubu (czytelny kontrast, złoty focus). */
 .dark.club-navy :is(input, textarea).input,
+.dark.club-navy input.platform-field,
+.dark.club-navy [role="dialog"] input.border-input,
 .dark.club-navy .input-group > .input {
   background-image: linear-gradient(
     180deg,
@@ -9189,7 +9191,7 @@ h3 .cms-inline-status-icon {
    sizing. Covers shadcn/Radix Select (trigger + content + items), native
    selects, and custom droplist triggers such as TopicsDroplist.
 --------------------------------------------------------------------------- */
-[role="combobox"][role="combobox"],
+[role="combobox"][role="combobox"]:not(textarea),
 [data-slot="select-trigger"],
 [data-slot="select-trigger"] *,
 [role="option"][role="option"],
@@ -9203,9 +9205,10 @@ select:not([multiple]):not([size]) option,
   font-size: var(--fs-droplist) !important;
 }
 
-/* Shared axis for text, select and calendar fields. */
+/* Shared axis for text, select and calendar fields. Pole wielowierszowe z podpowiedzią
+   @wzmianek też ma role="combobox", ale rośnie z treścią. */
 [data-slot="select-trigger"],
-[role="combobox"]:not(.input),
+[role="combobox"]:not(.input, textarea),
 .platform-field {
   min-height: var(--form-field-height) !important;
   height: var(--form-field-height) !important;
@@ -9485,13 +9488,15 @@ button,
 }
 
 /* iOS/Android: pole z tekstem poniżej 16px wymusza przybliżenie ekranu przy
-   fokusie. Na urządzeniach dotykowych pola wyszukiwania dostają 16px, więc
-   system nie powiększa strony; desktop zostaje przy kompaktowych 13px. */
+   fokusie. Na urządzeniach dotykowych pola wyszukiwania i pisanie w klubach
+   dostają 16px, więc system nie powiększa strony; desktop zostaje przy
+   kompaktowych rozmiarach. */
 @media (max-width: 767px), (pointer: coarse) {
   :is(.builder-search-widget, .search-page-form)
     .input-group
     > input.input.input.input[data-mobile-search-input][data-mobile-search-input],
   input[type="search"],
+  [data-club-typography] textarea.input.input.input,
   input[data-mobile-search-input][data-mobile-search-input][data-mobile-search-input] {
     font-size: 16px !important;
     -webkit-text-size-adjust: 100%;

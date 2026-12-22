@@ -5,11 +5,19 @@
 // klasy w komponentach. Skasowana albo przeniesiona przed regułę wspólną
 // (ta sama specyficzność) po cichu przywraca 11 px - w kodzie komponentów nie
 // widać wtedy żadnej różnicy, dlatego pilnuje tego test.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+
+/** Reguły najwyższego poziomu, których selektor zawiera podany fragment. */
+function rulesWith(fragment: string): RegExpMatchArray[] {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+    selector.includes(fragment),
+  );
+}
 
 const CLUB_RULE = /^\[data-club-typography\]\[data-club-typography\] \{([^}]*)\}/m;
 
@@ -30,5 +38,68 @@ describe("Pismo w klubach ma dolną granicę", () => {
     // Po regule klubowej nikt już tych tokenów nie ustawia na nowo.
     const afterRule = css.slice(clubAt).replace(CLUB_RULE, "");
     expect(afterRule).not.toMatch(/--tt-fs-(xs|sm):/);
+  });
+});
+
+describe("Rozmiary poza skalą", () => {
+  it("REGRESJA: w klubach nie ma pisma poniżej 10 px, którego skala nie podnosi", () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name === "__tests__" ? [] : files(path);
+        return path.endsWith(".tsx") ? [path] : [];
+      });
+    const small = files(resolve(process.cwd(), "src/components/clubs")).filter((path) =>
+      /text-\[\d(\.\d+)?px\]/.test(readFileSync(path, "utf8")),
+    );
+    expect(small).toEqual([]);
+  });
+});
+
+describe("Pola w klubach", () => {
+  afterEach(() => {
+    document.documentElement.className = "";
+    document.body.innerHTML = "";
+  });
+
+  it("REGRESJA: pole odpowiedzi z podpowiedzią @wzmianek nie jest listą rozwijaną", () => {
+    // Lista ma 12 px z `!important`; pole pisania z takim pismem powiększa cały
+    // ekran iPhone'a przy każdym dotknięciu.
+    document.body.innerHTML =
+      '<textarea role="combobox"></textarea><button role="combobox"></button>';
+    const matching = (selector: string) =>
+      rulesWith('[role="combobox"]').filter(([, rule]) =>
+        document.querySelector(selector)?.matches(rule.trim()),
+      );
+    expect(matching("textarea")).toEqual([]);
+    expect(matching("button").length).toBeGreaterThan(1);
+  });
+
+  it("REGRESJA: pisanie w klubie na telefonie ma 16 px", () => {
+    // Reguła 12 px dla `.input-group` ma tę samą specyficzność - wygrywa późniejsza.
+    const small = css.indexOf(".input-group > :is(input, textarea, select).input.input.input {");
+    const phone = css.indexOf("[data-club-typography] textarea.input.input.input");
+    expect(small).toBeGreaterThan(0);
+    expect(phone).toBeGreaterThan(small);
+    const [rule] = rulesWith("[data-club-typography] textarea.input.input.input");
+    expect(rule[2]).toContain("font-size: 16px !important");
+  });
+
+  it("REGRESJA: w granatowym motywie data i wyszukiwarka okna mają tło pól klubu", () => {
+    document.documentElement.className = "dark club-navy";
+    document.body.innerHTML = `
+      <input type="date" class="platform-field border border-input" />
+      <div role="dialog"><input id="szukaj" class="border border-input bg-muted/40" /></div>
+      <select class="platform-field platform-select"></select>
+      <input id="obce" class="border border-input" />`;
+    const [rule] = rulesWith(".dark.club-navy .input-group > .input").filter(([, , body]) =>
+      body.includes("linear-gradient"),
+    );
+    const navy = (selector: string) => document.querySelector(selector)?.matches(rule[1].trim());
+    expect(navy("input[type=date]")).toBe(true);
+    expect(navy("#szukaj")).toBe(true);
+    // Strzałka listy jest tłem - gradient by ją zamalował.
+    expect(navy("select")).toBe(false);
+    expect(navy("#obce")).toBe(false);
   });
 });

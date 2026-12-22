@@ -796,6 +796,8 @@ describe("ClubPersonBadge - powód, żeby zagadać", () => {
     openBadge("Anna");
     expect(within(badgeTooltip()).getByText("Anna Kowalska")).toBeInTheDocument();
     expect(within(badgeTooltip()).getByText("Dyrektorka ds. energetyki")).toBeInTheDocument();
+    // Dymek stoi w portalu, poza nakładką klubu - bez znacznika schodzi do 11 px.
+    expect(badgeTooltip().closest("[data-club-typography]")).not.toBeNull();
   });
 
   it("rola w klubie pojawia się tylko wtedy, gdy jest inna niż domyślna", () => {
