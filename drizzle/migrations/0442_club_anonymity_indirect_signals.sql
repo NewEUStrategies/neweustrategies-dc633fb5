@@ -5,14 +5,14 @@
 -- check:migration-lanes pilnuje, ze jego SQL wykonywalny == zrodlo.
 
 -- ============================================================================
--- Kluby: sygnaly posrednie przy nazwisku i przekroj klubu (cz. 2 z 2)
+-- Kluby: sygnaly posrednie przy nazwisku i przekroj klubu (cz. 2 z 3)
 --
 -- Czesc 1 (20261221120000) chowa nazwisko przy wpisie. Ta czesc zamyka drogi
 -- okrezne: znacznik "juz tu jest", dorobek i data ostatniego wpisu eksperta,
 -- kropka obecnosci oraz ranking autorow liczyly takze wpisy z aliasem, a
 -- przekroj klubu oddawal nazwe i ruch dzialu, ktorego czytelnik nie widzi.
--- Dalej: liczniki osob (sekcja 3), zgloszenie wpisu (4), automatyczne
--- dolaczenie autora (5) i poluzowanie trybu juz napisanych watkow (6).
+-- Dalej: liczniki osob (sekcja 3), zgloszenie wpisu (4) i automatyczne
+-- dolaczenie autora (5). Zmiana trybu juz napisanych watkow stoi w cz. 3.
 -- Osobny plik, bo lustro drizzle ma limit 46080 B na migracje.
 --
 -- Bez zmian schematu tabel i sygnatur. Idempotentna.
@@ -69,7 +69,9 @@ AS $$
   rp AS (
     SELECT r.*,
            -- Tryb NAJBLIZSZY wpisowi: watek, dzial, klub - jak w club_replies_list.
-           COALESCE(t.attribution_mode, gc.attribution_mode, c.attribution_mode) AS attribution
+           COALESCE(t.attribution_mode, gc.attribution_mode, c.attribution_mode) AS attribution,
+           -- Podpisany przed zaostrzeniem: ma wlasny alias, wiec i wlasna sztuke.
+           COALESCE(NOT r.is_anonymous AND r.created_at <= t.chatham_since, false) AS was_open
       FROM public.club_replies r
       JOIN public.club_threads t ON t.id = r.thread_id
       JOIN gcap gc ON gc.gid = t.group_id AND gc.can_read
@@ -94,7 +96,7 @@ AS $$
     -- Tyle osob, ile czytelnik widzi PODPISOW: nazwiska oraz aliasy per watek.
     -- Liczba kont zdradzala, ze alias i nazwisko to jedna osoba (sekcja 3).
     (SELECT count(DISTINCT CASE WHEN rp.is_anonymous OR rp.attribution = 'chatham'
-                                THEN rp.thread_id::text || rp.author_id::text
+                                THEN rp.thread_id::text || rp.author_id::text || rp.was_open::text
                                 ELSE rp.author_id::text END)::int
        FROM rp, win WHERE rp.created_at >= win.since),
     (SELECT count(*)::int FROM th WHERE th.reply_count = 0),
@@ -506,9 +508,10 @@ AS $$
 DECLARE
   v_thread  uuid := COALESCE(NEW.thread_id, OLD.thread_id);
   v_chatham boolean;
+  v_since   timestamptz;
 BEGIN
-  SELECT COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham'
-    INTO v_chatham
+  SELECT COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham', t.chatham_since
+    INTO v_chatham, v_since
     FROM public.club_threads t
     JOIN public.club_groups g ON g.id = t.group_id
     JOIN public.clubs c ON c.id = t.club_id
@@ -528,7 +531,8 @@ BEGIN
       SELECT count(*)::int AS cnt,
              -- Nazwiska + aliasy widoczne w tym watku, nie konta.
              (count(DISTINCT r.author_id) FILTER (WHERE NOT (r.is_anonymous OR v_chatham))
-              + count(DISTINCT r.author_id) FILTER (WHERE r.is_anonymous OR v_chatham)
+              + count(DISTINCT (r.author_id, COALESCE(NOT r.is_anonymous AND r.created_at <= v_since, false)))
+                  FILTER (WHERE r.author_id IS NOT NULL AND (r.is_anonymous OR v_chatham))
              )::int AS participants,
              max(r.created_at) AS last_at
         FROM public.club_replies r
@@ -603,6 +607,7 @@ AS $$
              WHEN r.is_anonymous
                   OR COALESCE(t.attribution_mode, gc.attribution_mode, c.attribution_mode) = 'chatham'
              THEN r.thread_id::text || r.author_id::text
+                  || COALESCE(NOT r.is_anonymous AND r.created_at <= t.chatham_since, false)::text
              ELSE r.author_id::text END)::int AS people
       FROM public.club_replies r
       JOIN public.club_threads t ON t.id = r.thread_id
@@ -850,77 +855,3 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NULL;
 END;
 $$;
-
--- ----------------------------------------------------------------------------
--- 6. Obietnica dziala wstecz: watek napisany jako poufny zostaje poufny
--- ----------------------------------------------------------------------------
--- Watek zwykle DZIEDZICZY tryb. Przeniesienie do jawnego dzialu, usuniecie dzialu
--- z przeniesieniem watkow albo poluzowanie trybu dzialu lub klubu podpisywalo
--- nazwiskiem wszystkie wpisy zlozone wczesniej pod regula Chatham House.
--- Teraz taki watek dostaje wlasny tryb 'chatham', a nowe watki biora juz tryb
--- nowy. Wyzwalacze, a nie poprawka w trzech RPC: kazda nastepna droga zmiany
--- dzialu lub trybu jest objeta od razu.
-CREATE OR REPLACE FUNCTION public.club_threads_keep_chatham()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  v_was  text;
-  v_will text;
-BEGIN
-  SELECT COALESCE(OLD.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_was
-    FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = OLD.group_id;
-  SELECT COALESCE(NEW.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_will
-    FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = NEW.group_id;
-  IF v_was = 'chatham' AND v_will IS DISTINCT FROM 'chatham' THEN
-    NEW.attribution_mode := 'chatham';
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.club_mode_keep_chatham()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  v_club_mode text;
-BEGIN
-  IF TG_TABLE_NAME = 'clubs' THEN
-    IF OLD.attribution_mode = 'chatham' AND NEW.attribution_mode IS DISTINCT FROM 'chatham' THEN
-      UPDATE public.club_threads t SET attribution_mode = 'chatham'
-        FROM public.club_groups g
-       WHERE g.id = t.group_id AND t.club_id = NEW.id
-         AND t.attribution_mode IS NULL AND g.attribution_mode IS NULL;
-    END IF;
-  ELSE
-    SELECT c.attribution_mode INTO v_club_mode FROM public.clubs c WHERE c.id = NEW.club_id;
-    IF COALESCE(OLD.attribution_mode, v_club_mode) = 'chatham'
-       AND COALESCE(NEW.attribution_mode, v_club_mode) IS DISTINCT FROM 'chatham' THEN
-      UPDATE public.club_threads t SET attribution_mode = 'chatham'
-       WHERE t.group_id = NEW.id AND t.attribution_mode IS NULL;
-    END IF;
-  END IF;
-  RETURN NULL;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.club_threads_keep_chatham() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.club_mode_keep_chatham() FROM PUBLIC, anon, authenticated;
-
-DROP TRIGGER IF EXISTS club_threads_keep_chatham_tg ON public.club_threads;
-CREATE TRIGGER club_threads_keep_chatham_tg
-  BEFORE UPDATE OF group_id ON public.club_threads
-  FOR EACH ROW EXECUTE FUNCTION public.club_threads_keep_chatham();
-
-DROP TRIGGER IF EXISTS club_groups_keep_chatham_tg ON public.club_groups;
-CREATE TRIGGER club_groups_keep_chatham_tg
-  AFTER UPDATE OF attribution_mode ON public.club_groups
-  FOR EACH ROW EXECUTE FUNCTION public.club_mode_keep_chatham();
-
-DROP TRIGGER IF EXISTS clubs_keep_chatham_tg ON public.clubs;
-CREATE TRIGGER clubs_keep_chatham_tg
-  AFTER UPDATE OF attribution_mode ON public.clubs
-  FOR EACH ROW EXECUTE FUNCTION public.club_mode_keep_chatham();

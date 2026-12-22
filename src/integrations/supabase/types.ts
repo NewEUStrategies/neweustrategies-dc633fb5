@@ -4209,6 +4209,7 @@ export type Database = {
           attribution_mode: string | null
           author_id: string | null
           body: string
+          chatham_since: string | null
           club_id: string
           created_at: string
           edit_count: number
@@ -4243,6 +4244,7 @@ export type Database = {
           attribution_mode?: string | null
           author_id?: string | null
           body: string
+          chatham_since?: string | null
           club_id: string
           created_at?: string
           edit_count?: number
@@ -4276,6 +4278,7 @@ export type Database = {
           attribution_mode?: string | null
           author_id?: string | null
           body?: string
+          chatham_since?: string | null
           club_id?: string
           created_at?: string
           edit_count?: number
@@ -32853,7 +32856,7 @@ export type Database = {
       club_application_crm_sync: { Args: { p_id: string }; Returns: string }
       club_apply_submit: { Args: { p: Json }; Returns: string }
       club_author_alias: {
-        Args: { _author_id: string; _thread_id: string }
+        Args: { _author_id: string; _signed_at?: string; _thread_id: string }
         Returns: string
       }
       club_ban_member: {

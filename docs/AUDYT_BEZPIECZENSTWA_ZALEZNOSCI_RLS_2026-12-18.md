@@ -79,8 +79,9 @@ zaostrzony do Chatham w jawnym dziale ujawnia reagujących także zalogowanym.
 Do potwierdzenia na produkcji: czy istnieją publiczne kluby z działami
 Chatham lub działami o ograniczonej widoczności.
 Stan na 2026-12-21: poprawka jest w repozytorium (migracje
-`20261221120000_club_anonymity_null_safe` i
-`20261221120100_club_anonymity_indirect_signals`, test
+`20261221120000_club_anonymity_null_safe`,
+`20261221120100_club_anonymity_indirect_signals` i
+`20261221120200_club_mode_change_keeps_authors_hidden`, test
 `supabase/tests/club_anonymity_masking_test.sql`), ale nie jest wdrożona. Do
 czasu wdrożenia migracji luka w produkcji pozostaje otwarta: interfejs nie
 pobiera już nazwisk dla gościa, lecz funkcję nadal można wywołać bezpośrednio.
