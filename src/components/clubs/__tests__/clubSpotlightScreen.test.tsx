@@ -208,7 +208,9 @@ describe("ClubSpotlightScreen - osoba tygodnia", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Energetyka")).toBeInTheDocument();
     expect(screen.getByText("Transport")).toBeInTheDocument();
-    expect(screen.getByTestId("kontakt")).toHaveAttribute("data-user-id", NET_IDS.member);
+    const contact = screen.getByTestId("kontakt");
+    expect(contact).toHaveAttribute("data-user-id", NET_IDS.member);
+    expect(contact).toHaveAttribute("data-show-label", "true");
   });
 
   it("osoba bez profilu publicznego dostaje nagłówek, nie link, i nie dostaje przycisku profilu", async () => {

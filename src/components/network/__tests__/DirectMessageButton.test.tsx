@@ -4,7 +4,7 @@
 // zamiast rzucać 403 z bazy). Do tego trzy stany wizualne (aktywny / zamknięty
 // / w locie) i wyciszenie toasta, gdy dialog zapytania do eksperta otwiera bus.
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   NETWORK_IDS,
   PEER_NAME,
@@ -22,6 +22,7 @@ import {
   type MutationStub,
 } from "@/test/network/fixtures";
 import type { CurrentTier } from "@/lib/billing/tiers";
+import { EXPERT_GATE_SENTINELS } from "@/lib/chat/startConversationErrors";
 
 type StartChatVars = { peerId: string; peerName?: string | null; peerAvatar?: string | null };
 
@@ -80,13 +81,14 @@ function tierWith(chatEnabled: boolean): CurrentTier {
   };
 }
 
-function renderButton(props: { compact?: boolean; className?: string } = {}) {
+function renderButton(props: { compact?: boolean; showLabel?: boolean; className?: string } = {}) {
   return render(
     <DirectMessageButton
       userId={NETWORK_IDS.peer}
       displayName={PEER_NAME}
       displayAvatar="https://cdn.test/a.png"
       compact={props.compact}
+      showLabel={props.showLabel}
       className={props.className}
     />,
   );
@@ -313,8 +315,8 @@ describe("DirectMessageButton - start rozmowy", () => {
     });
   });
 
-  it("bramka eksperta z bazy: cisza w toastach (dialog zapytania idzie z busa)", () => {
-    h.startChat = failingMutation<StartChatVars, string>("chat: expert requires request");
+  it.each(EXPERT_GATE_SENTINELS)("%s: cisza w toastach (dialog idzie z busa)", (text) => {
+    h.startChat = failingMutation<StartChatVars, string>(text);
     renderButton();
     fireEvent.click(screen.getByRole("button", { name: activeAria() }));
     expect(h.toastError).not.toHaveBeenCalled();
@@ -336,12 +338,14 @@ describe("DirectMessageButton - start rozmowy", () => {
     expect(h.toastError).toHaveBeenCalledWith(k("directMessage.startError"));
   });
 
-  it("odrzucenie nie będące instancją Error: ogólny komunikat, bez fałszywej bramki", () => {
+  it("odmowa w kształcie, w jakim oddaje ją klient Supabase (zwykły obiekt), to nadal bramka", () => {
+    // `rpc()` zwraca błąd jako sparsowany JSON, nie jako `Error`. Sprawdzanie
+    // instancji gubiło powód i zamiast zachęty wychodził ogólny komunikat.
     h.startChat = failingMutation<StartChatVars, string>(structuralError("chat: tier disabled"));
     renderButton();
     fireEvent.click(screen.getByRole("button", { name: activeAria() }));
-    expect(h.toastError).toHaveBeenCalledWith(k("directMessage.startError"));
-    expect(screen.queryByText(k("directMessage.upgrade.title"))).not.toBeInTheDocument();
+    expect(screen.getByText(k("directMessage.upgrade.title"))).toBeInTheDocument();
+    expect(h.toastError).not.toHaveBeenCalled();
   });
 
   it("w locie: aria-busy, spinner, kursor oczekiwania i brak drugiego RPC", () => {
@@ -367,6 +371,28 @@ describe("DirectMessageButton - layout", () => {
     unmount();
     renderButton({ compact: true });
     expect(screen.getByRole("button", { name: activeAria() }).className).toContain("h-8 w-8");
+  });
+
+  it("showLabel: krótki podpis WIDOCZNY, nazwa dostępna bez zmian", () => {
+    renderButton({ compact: true, showLabel: true });
+    const button = screen.getByRole("button", { name: activeAria() });
+    const label = within(button).getByText(k("directMessage.short"));
+    expect(label.className).not.toContain("sr-only");
+    expect(button.className).toContain("h-8");
+    expect(button.className).not.toContain("w-8");
+  });
+
+  it("bez showLabel podpis zostaje wyłącznie dla czytnika ekranu", () => {
+    renderButton({ compact: true });
+    const button = screen.getByRole("button", { name: activeAria() });
+    expect(within(button).getByText(k("directMessage.button")).className).toContain("sr-only");
+  });
+
+  it("showLabel w locie: podpis mówi, że rozmowa się otwiera", () => {
+    h.startChat = pendingMutation<StartChatVars, string>();
+    renderButton({ showLabel: true });
+    const button = screen.getByRole("button", { name: busyAria() });
+    expect(within(button).getByText(k("directMessage.opening")).className).not.toContain("sr-only");
   });
 
   it("klik nie propaguje się do karty osoby pod przyciskiem", () => {

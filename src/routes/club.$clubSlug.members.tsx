@@ -15,6 +15,7 @@
 //
 // `noindex` bezwarunkowo, także w klubie `public`: nazwiska członków to nie
 // jest treść, która ma trafiać do wyszukiwarki - ta sama doktryna, co /people.
+import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ import {
 import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 import { ClubEnumSelect } from "@/components/clubs/molecules/ClubEnumSelect";
+import { MessageOrConnectButton } from "@/components/network/MessageOrConnectButton";
 import { useAuth } from "@/hooks/useAuth";
 import {
   activeMemberIds,
@@ -52,8 +54,10 @@ import { useClubBySlug, useClubMembers, useSetClubMemberRole } from "@/lib/clubs
 import { useClubRosterSignal } from "@/lib/clubs/useClubNetwork";
 import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
+import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { formatDateShort, formatNumber, uiLang, uiLocale } from "@/lib/i18n/format";
 import { ensureClubI18n } from "@/lib/i18n-club";
+import { useConnectionStatuses } from "@/lib/network/useConnections";
 
 // REGUŁY SKŁADU MIESZKAJĄ W `src/lib/clubs/memberRoster.ts`. Ta trasa ich nie
 // liczy: bramka widoczności, strona listy, zawężenie roli do słownika, zbiór
@@ -94,6 +98,18 @@ function ClubMembersRoute() {
   // w połowie ekranu.
   const signalQ = useClubRosterSignal(clubRosterSignalQuery(club));
   const setRoleM = useSetClubMemberRole(club?.id ?? "");
+  // Relacje z całą stroną składu jednym zapytaniem - przycisk bez podanego
+  // stanu pytałby o każdą osobę osobno.
+  const networkEnabled = useCommunityModules().connections_enabled;
+  const memberRows = membersQ.data?.rows;
+  const contactIds = useMemo(
+    () =>
+      user && networkEnabled
+        ? (memberRows ?? []).map((row) => row.user_id).filter((id) => id !== user.id)
+        : [],
+    [memberRows, networkEnabled, user],
+  );
+  const contactsQ = useConnectionStatuses(contactIds);
 
   // Prowadzący klubu zarządza rolami W KLUBIE - panel administracyjny jest dla
   // niego zamknięty (bramka `isAdmin` na trasie), więc bez tego `club_set_role`
@@ -134,7 +150,7 @@ function ClubMembersRoute() {
     );
   }
 
-  const rows = membersQ.data?.rows ?? [];
+  const rows = memberRows ?? [];
   const total = membersQ.data?.total ?? 0;
   const signal = signalQ.data ?? null;
   // Twarze przychodzą tą samą regułą widoczności profilu, co lista członków
@@ -271,21 +287,38 @@ function ClubMembersRoute() {
                 </>
               );
 
+              const contact = contactsQ.data?.get(view.userId);
+
               return (
-                <li key={view.userId} className="space-y-1.5">
+                // Karty w rzędzie mają wspólną wysokość, więc przyciski pod nimi
+                // stoją w jednej linii także przy nazwisku w dwóch wierszach.
+                <li key={view.userId} className="flex flex-col gap-1.5">
                   {view.profileSlug !== null ? (
                     <Link
                       to="/author/$slug"
                       params={{ slug: view.profileSlug }}
-                      className="flex items-center gap-3 rounded-lg border border-border/60 bg-card p-3 transition-colors hover:border-primary/40"
+                      className="flex flex-1 items-center gap-3 rounded-lg border border-border/60 bg-card p-3 transition-colors hover:border-primary/40"
                     >
                       {body}
                     </Link>
                   ) : (
-                    <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
+                    <div className="flex flex-1 items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
                       {body}
                     </div>
                   )}
+                  {/* Obok odnośnika, nigdy w nim. Bez znanej relacji (własny wiersz,
+                      zapytanie w drodze albo nieudane) przycisku po prostu nie ma. */}
+                  {contact !== undefined ? (
+                    <MessageOrConnectButton
+                      userId={view.userId}
+                      displayName={view.name}
+                      displayAvatar={view.avatarUrl}
+                      connectionState={contact}
+                      compact
+                      showLabel
+                      className="w-full"
+                    />
+                  ) : null}
                   {/* Zmiana WŁASNEJ roli nie ma sensu i jest jedyną, która mogłaby
                       odebrać prowadzącemu dostęp do tej kontrolki - stąd wyjątek
                       w `isRosterRowEditable`. */}

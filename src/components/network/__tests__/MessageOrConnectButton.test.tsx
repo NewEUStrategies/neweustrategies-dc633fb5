@@ -200,12 +200,13 @@ describe("MessageOrConnectButton - kiedy NIE pytamy o status", () => {
 });
 
 describe("MessageOrConnectButton - przekazanie wyglądu w dół", () => {
-  it("compact, iconOnly i className jadą do wybranej kontrolki", () => {
-    renderButton({ compact: true, iconOnly: true, className: "moja-klasa" });
+  it("compact, iconOnly, showLabel i className jadą do wybranej kontrolki", () => {
+    renderButton({ compact: true, iconOnly: true, showLabel: true, className: "moja-klasa" });
 
     expect(h.props.DirectMessageButton).toMatchObject({
       compact: true,
       iconOnly: true,
+      showLabel: true,
       className: "moja-klasa",
       displayName: PEER_NAME,
     });
@@ -214,10 +215,11 @@ describe("MessageOrConnectButton - przekazanie wyglądu w dół", () => {
   it("zaproszenie dostaje ten sam zestaw", () => {
     h.statuses = queryStub(statusMap({ [NETWORK_IDS.peer]: stateFor("none") }));
 
-    renderButton({ compact: true, iconOnly: true, className: "moja-klasa" });
+    renderButton({ compact: true, iconOnly: true, showLabel: true, className: "moja-klasa" });
 
     expect(h.props.ConnectButton).toMatchObject({
       compact: true,
+      showLabel: true,
       iconOnly: true,
       className: "moja-klasa",
       userId: NETWORK_IDS.peer,

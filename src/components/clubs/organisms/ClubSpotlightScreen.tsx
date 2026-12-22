@@ -260,6 +260,7 @@ export function ClubSpotlightScreen({
                   userId={current.user_id}
                   displayName={current.display_name}
                   displayAvatar={current.avatar_url}
+                  showLabel
                 />
                 {current.profile_slug !== null ? (
                   <Button asChild variant="outline" size="sm" className="rounded-lg">

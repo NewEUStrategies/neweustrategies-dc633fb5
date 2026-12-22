@@ -185,6 +185,7 @@ export function ClubExpertsScreen({
                         displayName={row.display_name}
                         displayAvatar={row.avatar_url}
                         compact
+                        showLabel
                       />
                     }
                   />

@@ -20,6 +20,8 @@ export interface MessageOrConnectButtonProps {
   compact?: boolean;
   /** Tylko ikona - do wąskich pigułek i kart w gridzie. */
   iconOnly?: boolean;
+  /** Widoczny podpis na każdej szerokości: „Napisz” albo stan zaproszenia. */
+  showLabel?: boolean;
   className?: string;
   /**
    * Opcjonalny, znany z góry status relacji (np. z batchowanego RPC).
@@ -34,6 +36,7 @@ export function MessageOrConnectButton({
   displayAvatar,
   compact,
   iconOnly,
+  showLabel,
   className,
   connectionState,
 }: MessageOrConnectButtonProps) {
@@ -58,7 +61,7 @@ export function MessageOrConnectButton({
         aria-hidden
         className={cn(
           "rounded-[6px] shrink-0 opacity-60 cursor-not-allowed",
-          compact || iconOnly ? "h-8 w-8" : "h-9 w-9",
+          compact || iconOnly || showLabel ? "h-8 w-8" : "h-9 w-9",
           className,
         )}
       >
@@ -75,6 +78,7 @@ export function MessageOrConnectButton({
         displayAvatar={displayAvatar}
         compact={compact}
         iconOnly={iconOnly}
+        showLabel={showLabel}
         className={className}
         connectionState={resolved}
       />
@@ -88,6 +92,7 @@ export function MessageOrConnectButton({
       state={resolved ?? undefined}
       compact={compact}
       iconOnly={iconOnly}
+      showLabel={showLabel}
       className={className}
     />
   );

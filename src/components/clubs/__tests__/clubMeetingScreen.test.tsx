@@ -262,7 +262,9 @@ describe("ClubMeetingScreen - dane pełne", () => {
     // Obecny ktoś inny: stanowisko, slug profilu i droga do rozmowy.
     expect(anna).toHaveAttribute("data-headline", "Analityk - NES");
     expect(anna).toHaveAttribute("data-slug", "anna-nowak");
-    expect(within(anna).getByTestId("kontakt")).toHaveAttribute("data-user-id", NET_IDS.member);
+    const contact = within(anna).getByTestId("kontakt");
+    expect(contact).toHaveAttribute("data-user-id", NET_IDS.member);
+    expect(contact).toHaveAttribute("data-show-label", "true");
     expect(anna).toHaveAttribute("data-meta", "brak");
 
     // Ja: podpis "to ja" zamiast przycisku wiadomości do siebie.

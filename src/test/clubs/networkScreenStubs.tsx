@@ -11,30 +11,34 @@
 // kolekcję pliku testowego.
 import type { ReactNode } from "react";
 
+interface MessageOrConnectStubProps {
+  userId: string;
+  displayName: string;
+  compact?: boolean;
+  showLabel?: boolean;
+  connectionState?: { status: string };
+}
+
 /** Fabryka atrapy `MessageOrConnectButton` dla fabryki `vi.mock`. */
 export function messageOrConnectStub(): {
-  MessageOrConnectButton: (props: {
-    userId: string;
-    displayName: string;
-    compact?: boolean;
-  }) => ReactNode;
+  MessageOrConnectButton: (props: MessageOrConnectStubProps) => ReactNode;
 } {
   return {
     MessageOrConnectButton: ({
       userId,
       displayName,
       compact,
-    }: {
-      userId: string;
-      displayName: string;
-      compact?: boolean;
-    }) => (
+      showLabel,
+      connectionState,
+    }: MessageOrConnectStubProps) => (
       <button
         type="button"
         data-testid="kontakt"
         data-user-id={userId}
         data-display-name={displayName}
         data-compact={String(compact === true)}
+        data-show-label={String(showLabel === true)}
+        data-connection-status={connectionState?.status ?? "brak"}
       >
         kontakt
       </button>
