@@ -72,7 +72,7 @@ $$;
 
 -- Komentarz, ktory czeka na akceptacje, nie wyszedl jeszcze pod nazwiskiem. Po
 -- zaostrzeniu przechodzi do puli chronionej: obok dawnych podpisow alias
--- wskazywalby autora. Ta sama regula, co w `club_threads_keep_chatham`.
+-- wskazywalby autora.
 CREATE OR REPLACE FUNCTION public.club_post_comments_keep_chatham()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER

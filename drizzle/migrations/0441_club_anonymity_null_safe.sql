@@ -61,7 +61,7 @@ RESET lock_timeout;
 COMMENT ON COLUMN public.club_threads.chatham_since IS
   'Chwila zaostrzenia watku do Chatham House. Wpisy podpisane do tej chwili byly publiczne pod nazwiskiem, wiec ich alias nie moze byc aliasem wpisow chronionych.';
 COMMENT ON COLUMN public.club_threads.chatham_held IS
-  'Podpisane wpisy bez akceptacji, ktorym zaostrzenie dalo alias. Cofniecie zmiany trybu oddaje im podpis, o ile dalej czekaja.';
+  'Podpisane wpisy, ktore w chwili zaostrzenia czekaly na akceptacje. Nie wyszly pod nazwiskiem, wiec maja alias z osobnej puli: nie laczy ich ani z dawnymi podpisami, ani z wpisami anonimowymi tej osoby.';
 
 -- `_signed_at` = `created_at` wpisu BEZ flagi anonimowosci; NULL = wpis anonimowy.
 -- DROP, bo dochodzi parametr, a dwie wersje obok siebie zapraszaja do wolania starej.
@@ -80,6 +80,8 @@ AS $$
 DECLARE
   v_tenant   uuid;
   v_since    timestamptz;
+  v_held     uuid[];
+  v_pool     text := '';
   v_salt     text;
   v_mac      bytea;
   v_bits     bigint;
@@ -91,7 +93,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  SELECT t.tenant_id, t.chatham_since INTO v_tenant, v_since
+  SELECT t.tenant_id, t.chatham_since, t.chatham_held INTO v_tenant, v_since, v_held
     FROM public.club_threads t WHERE t.id = _thread_id;
   IF v_tenant IS NULL THEN
     RETURN NULL;
@@ -104,9 +106,22 @@ BEGIN
     RETURN '?????';
   END IF;
 
+  -- Podpisany wpis, ktory czekal na akceptacje, nie wyszedl pod nazwiskiem, ale znaja
+  -- je moderatorzy i osoba w nim wspomniana. Trzecia pula: ani dawny podpis, ani alias
+  -- wpisow anonimowych. Chwila zaostrzenia w srodku: po cofnieciu alias staje sie jawny.
+  IF _signed_at <= v_since THEN
+    v_pool := CASE WHEN EXISTS (
+        SELECT 1 FROM public.club_replies r
+         WHERE r.id = ANY (v_held) AND r.author_id = _author_id AND r.created_at = _signed_at
+        UNION ALL
+        SELECT 1 FROM public.club_threads t
+         WHERE t.id = _thread_id AND t.id = ANY (v_held)
+           AND t.author_id = _author_id AND t.created_at = _signed_at)
+      THEN 'held:' || extract(epoch FROM v_since)::text || ':' ELSE 'signed:' END;
+  END IF;
+
   v_mac := extensions.hmac(
-    'v2:' || CASE WHEN _signed_at <= v_since THEN 'signed:' ELSE '' END
-          || _thread_id::text || ':' || _author_id::text,
+    'v2:' || v_pool || _thread_id::text || ':' || _author_id::text,
     v_salt, 'sha256');
 
   v_bits := (get_byte(v_mac, 0)::bigint << 32)

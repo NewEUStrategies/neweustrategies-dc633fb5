@@ -463,7 +463,10 @@ function ClubThreadView() {
   // Tekst pisany jako anonimowy zostaje taki, nawet gdy prowadzący wyłączy
   // w tym czasie anonimowość: przełącznik czeka na decyzję autora, zamiast
   // zniknąć i puścić odpowiedź pod nazwiskiem.
-  const showsAnonymity = canGoAnonymous || anonymous;
+  // To samo dotyczy tekstu pisanego pod regułą Chatham House, którą prowadzący
+  // właśnie cofa: przełącznika tam nie ma, ale zamiar jest zapamiętany.
+  const isChatham = thread.attribution_mode === "chatham";
+  const showsAnonymity = !isChatham && (canGoAnonymous || anonymous);
   // Czy ktoras z ZALADOWANYCH odpowiedzi nosi juz flage rozstrzygniecia -
   // decyduje o tym, czy akcja to "oznacz", czy "przenies".
   const hasResolution = clubThreadHasResolution(deferred.rows);
@@ -474,7 +477,8 @@ function ClubThreadView() {
     setQueued(false);
     // Obietnica, nie callbacki `mutate`: te milkną, gdy autor wyjdzie z wątku
     // w trakcie, a wysłany tekst zostałby wtedy szkicem do wysłania drugi raz.
-    void replyM.mutateAsync({ threadId: thread.id, body: body.trim(), parentId, anonymous }).then(
+    const vars = { threadId: thread.id, body: body.trim(), parentId };
+    void replyM.mutateAsync({ ...vars, anonymous: anonymous || isChatham }).then(
       (outcome) => {
         setBody(withoutSent(body));
         // Dopisek z czasu wysyłki jest dalszym ciągiem - zostaje przy adresacie.
@@ -505,7 +509,11 @@ function ClubThreadView() {
         }
         toast.success(t("club.replyPosted"));
       },
-      () => toast.error(t("adminClubs.saveFailed")),
+      () => {
+        toast.error(t("adminClubs.saveFailed"));
+        // Odmowa znaczy zwykle, że zasady wątku są już inne niż na ekranie.
+        void threadQ.refetch();
+      },
     );
   };
 
@@ -529,7 +537,6 @@ function ClubThreadView() {
     document.getElementById("club-reply-body")?.focus();
   };
 
-  const isChatham = thread.attribution_mode === "chatham";
   const isPreModerated = thread.reason === "pre_moderation";
   // To, co wzrok widzi nad polem, czytnik ekranu dostaje jako jego opis:
   // fokus ląduje od razu w polu, więc inaczej nikt by tego nie odczytał.
@@ -1027,6 +1034,7 @@ function ClubThreadView() {
                   value={body}
                   onChange={(next) => {
                     setBody(next);
+                    if (isChatham) setIntent("anonymous");
                     // Pisanie nowej odpowiedzi zdejmuje komunikat o poprzedniej:
                     // "czeka na zatwierdzenie" nad świeżym tekstem sugerowałoby,
                     // że to TEN wpis czeka.

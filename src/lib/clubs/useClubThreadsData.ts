@@ -349,6 +349,8 @@ export interface FeedReplyVars {
   /** Slug wątku - adres karty `thread(clubId, slug)` do unieważnienia. */
   threadSlug: string;
   body: string;
+  /** Karta pokazywała wątek pod regułą Chatham House - patrz `useReplyFromFeed`. */
+  anonymous?: boolean;
 }
 
 /**
@@ -381,8 +383,10 @@ function bumpReplyCount(
 }
 
 /**
- * Odpowiedź GŁÓWNA w wątku wysłana z karty strumienia (bez anonimowości -
+ * Odpowiedź GŁÓWNA w wątku wysłana z karty strumienia (bez wyboru anonimowości -
  * przełącznik i jego warunki zostają na stronie wątku, gdzie widać zasady).
+ * Pisana pod regułą Chatham House idzie jako anonimowa: gdy prowadzący właśnie
+ * cofnął regułę, baza odmówi, zamiast opublikować ją pod nazwiskiem.
  *
  * Różni się od `useReplyToThread` WYŁĄCZNIE skutkiem: zamiast poddrzewa klubu
  * unieważnia odpowiedzi tego wątku i jego kartę (`feedReplyKeys`), a licznik na
@@ -396,8 +400,8 @@ export function useReplyFromFeed(
 ): UseMutationResult<ClubReplyOutcome, Error, FeedReplyVars> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ threadId, body }) =>
-      replyToClubThread({ threadId, body: body.trim(), parentId: null, anonymous: false }),
+    mutationFn: ({ threadId, body, anonymous = false }) =>
+      replyToClubThread({ threadId, body: body.trim(), parentId: null, anonymous }),
     onSuccess: (outcome, vars) => {
       if (!outcome.queued) {
         qc.setQueriesData<InfiniteData<ClubThreadsPage>>(

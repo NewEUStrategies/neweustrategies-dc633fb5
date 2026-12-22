@@ -2492,6 +2492,24 @@ describe("kompozytor - anonimowość i licznik znaków", () => {
     expect(screen.queryByLabelText("club.postAnonymously")).toBeNull();
   });
 
+  it("cofnięcie reguły Chatham House w trakcie pisania nie puszcza tekstu pod nazwiskiem", async () => {
+    h.thread = threadRow({ attribution_mode: "chatham" });
+    await mount();
+    typeReply("Pisane pod regułą.");
+    expect(screen.queryByLabelText("club.postAnonymously")).toBeNull();
+    // Strona jeszcze nie wie o zmianie: baza ma odmówić, a nie podpisać.
+    h.replyFails = true;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    });
+    expect(h.replyCalls[0].anonymous).toBe(true);
+    expect(h.threadRefetch).toHaveBeenCalled();
+    // Po odświeżeniu decyduje autor: przełącznik stoi włączony.
+    h.thread = threadRow();
+    typeReply("Pisane pod regułą!");
+    expect(screen.getByLabelText("club.postAnonymously").getAttribute("aria-checked")).toBe("true");
+  });
+
   it("wysyłka w toku gasi przełącznik anonimowości", async () => {
     h.thread = threadRow({ attribution_mode: "anonymous_allowed" });
     h.replyPending = true;
