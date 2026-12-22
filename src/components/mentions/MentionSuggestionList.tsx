@@ -13,15 +13,20 @@
 // nazwiska czytają się jak literówka. Wcześniej wchodziła ikona I dwie
 // pierwsze litery naraz. Inicjały (prawdziwe, z `nameInitials`) zostają
 // w podglądzie celu, gdzie awatar stoi osobno.
-import { useState } from "react";
+//
+// KIERUNEK. Pole czatu stoi na dole okna, więc tam lista otwiera się w górę
+// (`placement="top"`) i sama mierzy, ile ma miejsca.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Building2, UserRound } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { nameInitials } from "@/lib/mentions/directory";
 import { useMentionProfile, type MentionProfilePreview } from "@/lib/mentions/useMentionProfile";
 import type { MentionSuggestion } from "@/lib/mentions/useMentionSuggestions";
+import { useRoomAbove } from "@/lib/react/useRoomAbove";
 import { ensureI18n } from "@/lib/i18n-mentions";
 import { uiLang } from "@/lib/i18n/format";
+import { cn } from "@/lib/utils";
 
 ensureI18n();
 
@@ -32,6 +37,10 @@ export interface MentionSuggestionListProps {
   highlight: number;
   onHighlight: (index: number) => void;
   onChoose: (s: MentionSuggestion) => void;
+  /** Strona pola, po której stoi lista (domyślnie pod nim). */
+  placement?: "bottom" | "top";
+  /** Nazwa listy dla czytnika ekranu; domyślna mówi o osobach i firmach. */
+  label?: string;
 }
 
 /**
@@ -137,16 +146,49 @@ export function MentionSuggestionList({
   highlight,
   onHighlight,
   onChoose,
+  placement = "bottom",
+  label,
 }: MentionSuggestionListProps) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
+  const above = placement === "top";
+  const [measureRef, room] = useRoomAbove(above);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const setList = useCallback(
+    (node: HTMLUListElement | null) => {
+      listRef.current = node;
+      return measureRef(node);
+    },
+    [measureRef],
+  );
+
+  // Strzałka schodzi poniżej widocznego kawałka listy. Przewijamy samą listę;
+  // `scrollIntoView` ruszyłby też stronę pod nią.
+  useEffect(() => {
+    const list = listRef.current;
+    const option = list?.children[highlight];
+    if (!list || !(option instanceof HTMLElement)) return;
+    const { offsetTop: top, offsetHeight: height } = option;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + height > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top + height - list.clientHeight;
+    }
+  }, [highlight, suggestions, room]);
+
   return (
     <ul
+      ref={setList}
       id={listId}
       role="listbox"
-      aria-label={t("mentions.listLabel")}
-      className="absolute left-0 right-0 z-50 mt-1 max-h-64 overflow-auto rounded-[8px] border border-border bg-popover p-1 shadow-lg"
+      aria-label={label ?? t("mentions.listLabel")}
+      // Chwycenie paska przewijania nie może zabrać polu fokusu.
+      onMouseDown={(e) => e.preventDefault()}
+      style={room === null ? undefined : { maxHeight: `min(16rem, ${room}px)` }}
+      className={cn(
+        "absolute left-0 right-0 z-50 max-h-64 overflow-auto rounded-[8px] border border-border bg-popover p-1 shadow-lg",
+        above ? "bottom-full mb-1" : "mt-1",
+      )}
     >
       {isFetching && suggestions.length === 0 ? (
         <li className="px-3 py-2 text-sm text-muted-foreground" aria-disabled>
@@ -169,13 +211,20 @@ export function MentionSuggestionList({
               setPreviewSlug(s.slug);
             }}
             onMouseLeave={() => setPreviewSlug((cur) => (cur === s.slug ? null : cur))}
-            className={`flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm ${
-              i === highlight ? "bg-accent text-accent-foreground" : "hover:bg-muted"
-            }`}
+            className={cn(
+              "flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm",
+              // Obwódka, bo w ciemnym motywie tło akcentu prawie równa się tłu listy,
+              // a z klawiatury trzeba widzieć, kogo wybierze Enter.
+              i === highlight
+                ? "bg-accent text-accent-foreground ring-1 ring-inset ring-foreground/30"
+                : "hover:bg-muted",
+            )}
           >
             <HoverCard open={previewSlug === s.slug} openDelay={250}>
               <HoverCardTrigger asChild>
-                <span className="flex min-w-0 flex-1 items-center gap-2">
+                {/* Wysokość 44 px na dotyku niesie wnętrze: `[role="option"]` ma w
+                    arkuszu własne min-height z !important. */}
+                <span className="flex min-w-0 flex-1 items-center gap-2 pointer-coarse:min-h-9">
                   <SuggestionAvatar suggestion={s} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.name}</span>
@@ -190,7 +239,13 @@ export function MentionSuggestionList({
                         nie mówi. Zostaje sam podpis, a gdy go nie ma, wiersz
                         domyka się na samej nazwie. */}
                     {s.subtitle ? (
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span
+                        className={cn(
+                          "block truncate text-xs",
+                          // Na tle podświetlenia przygaszony podpis był nieczytelny.
+                          i !== highlight && "text-muted-foreground",
+                        )}
+                      >
                         {s.subtitle}
                       </span>
                     ) : null}

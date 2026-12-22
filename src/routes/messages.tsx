@@ -4,6 +4,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   ArrowLeft,
@@ -33,6 +34,7 @@ import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useTopOffsetVar } from "@/lib/react/useTopOffsetVar";
 import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
+import { chatKeys } from "@/lib/chat/keys";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useOnlineUsers } from "@/lib/chat/presence";
 import {
@@ -58,8 +60,12 @@ type ListFilter = "all" | "unread" | "circles";
 
 interface MessagesSearch {
   c?: string;
+  /** Wiadomość do pokazania w rozmowie `c` (odnośnik z powiadomienia o wzmiance). */
+  m?: string;
   view?: MessagesView;
 }
+
+const MESSAGE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/messages")({
   // Auth-only inbox + noindex/robots-disallowed: SSR would render the AuthGate
@@ -70,6 +76,7 @@ export const Route = createFileRoute("/messages")({
   component: MessagesPage,
   validateSearch: (search: Record<string, unknown>): MessagesSearch => {
     const c = typeof search.c === "string" && search.c.length > 0 ? search.c : undefined;
+    const m = c && typeof search.m === "string" && MESSAGE_ID.test(search.m) ? search.m : undefined;
     const rawView = typeof search.view === "string" ? search.view : undefined;
     const view: MessagesView | undefined =
       rawView === "notifications"
@@ -81,7 +88,7 @@ export const Route = createFileRoute("/messages")({
             : rawView === "chats"
               ? "chats"
               : undefined;
-    return { c, view };
+    return { c, m, view };
   },
   head: () => ({
     meta: [{ title: "Wiadomości" }, { name: "robots", content: "noindex, nofollow" }],
@@ -100,8 +107,10 @@ function MessagesInner() {
   const { t, i18n } = useTranslation();
   const lang: ChatLang = i18n.language === "en" ? "en" : "pl";
   const { user } = useAuth();
-  const { c, view } = Route.useSearch();
+  const { c, m, view } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const qc = useQueryClient();
+  const uid = user?.id;
   // Gdy admin wylaczyl modul „Chat", trasa /messages nadal hostuje powiadomienia
   // i zgody, ale zakladka czatu jest ukryta, a widok „chats" (takze domyslny)
   // przekierowuje na powiadomienia - inaczej czat dzialalby przez bezposredni URL.
@@ -182,23 +191,45 @@ function MessagesInner() {
   // on desktop (never auto-open something the user deliberately archived).
   useEffect(() => {
     if (c) setSelected(c);
+    // Zużyty skok nie może wrócić, gdy adres odejdzie do innej rozmowy i z powrotem.
+    setJumpRequest((request) => (request?.convId === c ? request : null));
   }, [c]);
+  // Odnośnik do wiadomości działa raz: `m` znika z adresu, więc odświeżenie
+  // i powrót nie przewijają ponownie. Unieważnienie historii, bo wspomniana
+  // wiadomość bywa nowsza niż jej kopia w pamięci. Skok czeka na koniec
+  // nawigacji: router przenosi wtedy przewinięcie listy wiadomości do nowego
+  // wpisu historii i kasowałby skok rozpoczęty wcześniej.
+  useEffect(() => {
+    if (!c || !m) return;
+    void qc.invalidateQueries({ queryKey: chatKeys.messages(uid, c) });
+    jumpNonceRef.current += 1;
+    const request = { convId: c, id: m, nonce: jumpNonceRef.current };
+    void navigate({
+      search: (prev: MessagesSearch) => ({ ...prev, m: undefined }),
+      replace: true,
+      viewTransition: false,
+    }).then(() => setJumpRequest(request));
+  }, [c, m, uid, qc, navigate]);
   useEffect(() => {
     if (!selected && activeViews.length > 0 && window.matchMedia("(min-width: 768px)").matches) {
       setSelected(activeViews[0]?.conversation.id ?? null);
     }
   }, [activeViews, selected]);
 
-  const openConversation = (id: string) => {
+  const goToConversation = (id: string): Promise<void> => {
+    // Stary skok nie może wrócić przy ponownym otwarciu tej samej rozmowy.
+    setJumpRequest(null);
     setSelected(id);
     setMode("list");
-    void navigate({ search: { c: id }, replace: true });
+    return navigate({ search: { c: id }, replace: true });
   };
+  const openConversation = (id: string): void => void goToConversation(id);
 
+  // Skok po nawigacji, z tego samego powodu co przy odnośniku wyżej.
   const openMessageHit = (hit: MessageSearchHit) => {
     jumpNonceRef.current += 1;
-    setJumpRequest({ convId: hit.conversation_id, id: hit.id, nonce: jumpNonceRef.current });
-    openConversation(hit.conversation_id);
+    const request = { convId: hit.conversation_id, id: hit.id, nonce: jumpNonceRef.current };
+    void goToConversation(hit.conversation_id).then(() => setJumpRequest(request));
   };
 
   const normalizedFilter = filter.trim().toLowerCase();

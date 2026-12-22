@@ -361,3 +361,34 @@ describe("MentionSuggestionList - podgląd celu", () => {
     expect(within(card).queryByText("AE")).toBeNull();
   });
 });
+
+describe("MentionSuggestionList - lista nad polem", () => {
+  const list = () => screen.getByRole("listbox");
+
+  it("domyślnie stoi pod polem i nic nie mierzy", () => {
+    renderList();
+    expect(list()).toHaveClass("mt-1");
+    expect(list()).not.toHaveClass("bottom-full");
+    expect(list().style.maxHeight).toBe("");
+  });
+
+  it("`placement=top` otwiera ją w górę i ogranicza do wolnego miejsca", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 120));
+    renderList({ placement: "top" });
+    vi.restoreAllMocks();
+    expect(list()).toHaveClass("bottom-full");
+    expect(list()).not.toHaveClass("mt-1");
+    // Pole zaczyna się 120 px pod krawędzią okna, odstęp ma 8 px.
+    expect(list().style.maxHeight).toBe("min(16rem, 112px)");
+  });
+
+  it("własna nazwa zastępuje tę o osobach i firmach", () => {
+    renderList({ label: "Członkowie kręgu" });
+    expect(screen.getByRole("listbox", { name: "Członkowie kręgu" })).toBeInTheDocument();
+  });
+
+  it("naciśnięcie samej listy (pasek przewijania) nie zabiera polu fokusu", () => {
+    renderList();
+    expect(fireEvent.mouseDown(list())).toBe(false);
+  });
+});

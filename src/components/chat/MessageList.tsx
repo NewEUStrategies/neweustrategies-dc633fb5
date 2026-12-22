@@ -48,6 +48,8 @@ export interface MessageListProps {
   senderProfiles?: ReadonlyMap<string, PeerProfile>;
   /** This conversation's nicknames (user id -> nickname); wins over profiles. */
   senderNicknames?: ReadonlyMap<string, string>;
+  /** Krąg: slug -> nazwa członka. Referencja musi być stabilna (memo dymków). */
+  mentionNames?: ReadonlyMap<string, string>;
   /** Everyone currently typing (groups may have several at once). */
   typingNames?: string[];
   typingAvatarUrl?: string | null;
@@ -84,6 +86,7 @@ export interface MessageListProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  onReport?: (message: ChatMessage) => void;
   canEdit: (message: ChatMessage) => boolean;
   className?: string;
 }
@@ -155,6 +158,7 @@ export function MessageList(props: MessageListProps) {
     isGroup = false,
     senderProfiles,
     senderNicknames,
+    mentionNames,
     typingNames,
     typingAvatarUrl,
     peerLastReadAt,
@@ -178,6 +182,7 @@ export function MessageList(props: MessageListProps) {
     onRetryFailed,
     onToggleStar,
     onForward,
+    onReport,
     canEdit,
     className,
   } = props;
@@ -247,6 +252,10 @@ export function MessageList(props: MessageListProps) {
       const rowRect = row.getBoundingClientRect();
       const offset =
         rowRect.top - containerRect.top - (container.clientHeight - row.clientHeight) / 2;
+      // Pierwsze klatki skoku są jeszcze przy dnie, więc `handleScroll` włącza
+      // z powrotem trzymanie dna. W świeżo otwartym wątku ResizeObserver
+      // odzywa się właśnie wtedy i bez tej przerwy kasował cały skok.
+      if (!reducedMotion) smoothUntilRef.current = Date.now() + 400;
       container.scrollTo({
         top: container.scrollTop + offset,
         behavior: reducedMotion ? "auto" : "smooth",
@@ -568,6 +577,8 @@ export function MessageList(props: MessageListProps) {
                     onRetryFailed={onRetryFailed}
                     onToggleStar={onToggleStar}
                     onForward={onForward}
+                    onReport={onReport}
+                    mentionNames={mentionNames}
                     onRequestReactions={requestReactions}
                     onJumpToReply={jumpToMessage}
                   />
@@ -681,6 +692,7 @@ export function MessageList(props: MessageListProps) {
                         onDelete={onDelete}
                         onToggleStar={onToggleStar}
                         onForward={onForward}
+                        onReport={onReport}
                       />
                     )}
                   </div>

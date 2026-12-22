@@ -1,14 +1,22 @@
-// Atom: treść wiadomości z klikalnymi adresami.
+// Atom: treść wiadomości z klikalnymi adresami i wzmiankami członków kręgu.
 //
-// JEDYNE miejsce, w którym tekst wiadomości staje się węzłami - kolejne
-// rodzaje segmentów (np. wzmianki) dochodzą w `splitMessageLinks` i tutaj.
-// Zwraca fragment, więc akapit i jego styl należą do wywołującego. Zero
+// JEDYNE miejsce, w którym tekst wiadomości staje się węzłami: adresy dzieli
+// `splitMessageLinks`, a wzmianki w reszcie tekstu `splitKnownMentions`.
+// Wzmianka to sam tekst (bez linku i wizytówki), więc dymek nie pyta o profile,
+// a `@slug` spoza kręgu zostaje dokładnie taki, jak go wpisano. Zwraca fragment,
+// więc akapit i jego styl należą do wywołującego. Zero
 // `dangerouslySetInnerHTML`. Bez podglądów kart: wysyłałyby adresy z prywatnej
 // rozmowy do usługi pobierającej strony.
 import { Fragment, useMemo, type CSSProperties, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AppLink, toClientHref } from "@/components/atoms/AppLink";
-import { splitMessageLinks } from "@/lib/chat/messageLinks";
+import { splitMessageLinks, type MessageSegment } from "@/lib/chat/messageLinks";
+import {
+  splitKnownMentions,
+  type ChatMentionSegment,
+  type MentionNames,
+} from "@/lib/chat/messageMentions";
+import { cn } from "@/lib/utils";
 
 // Kolor dymka + zawsze widoczne podkreślenie: kontrast linku jest wtedy równy
 // kontrastowi treści na obu dymkach i w obu motywach.
@@ -55,13 +63,35 @@ function MessageLink({ href, raw }: { href: string; raw: string }) {
   );
 }
 
-export function ChatMessageText({ text }: { text: string }) {
-  const segments = useMemo(() => splitMessageLinks(text), [text]);
-  return segments.map((segment, index) =>
-    segment.kind === "text" ? (
-      <Fragment key={index}>{segment.text}</Fragment>
-    ) : (
-      <MessageLink key={index} href={segment.href} raw={segment.raw} />
-    ),
-  );
+export interface ChatMessageTextProps {
+  text: string;
+  /** Slug (małymi literami) -> nazwa członka kręgu; brak = bez wzmianek. */
+  mentions?: MentionNames;
+  /** Tło wzmianki; na kolorowym dymku zostaje bez, bo zabierałoby kontrast. */
+  mentionClassName?: string;
+}
+
+export function ChatMessageText({ text, mentions, mentionClassName }: ChatMessageTextProps) {
+  const segments = useMemo<Array<MessageSegment | ChatMentionSegment>>(() => {
+    const parts = splitMessageLinks(text);
+    if (!mentions?.size || !text.includes("@")) return parts;
+    return parts.flatMap<MessageSegment | ChatMentionSegment>((part) =>
+      part.kind === "text" ? splitKnownMentions(part.text, mentions) : part,
+    );
+  }, [text, mentions]);
+  return segments.map((segment, index) => {
+    if (segment.kind === "text") return <Fragment key={index}>{segment.text}</Fragment>;
+    if (segment.kind === "link") {
+      return <MessageLink key={index} href={segment.href} raw={segment.raw} />;
+    }
+    return (
+      <span
+        key={index}
+        data-mention
+        className={cn("rounded-[3px] px-0.5 font-semibold", mentionClassName)}
+      >
+        {`@${segment.name}`}
+      </span>
+    );
+  });
 }

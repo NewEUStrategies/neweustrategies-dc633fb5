@@ -38,7 +38,14 @@ import {
   updateCommunityModules,
   type CommunityModulesSettings,
 } from "@/lib/admin/community";
-import { fetchNetworkStats, fetchUserReports, resolveUserReport } from "@/lib/admin/network";
+import {
+  fetchNetworkStats,
+  fetchUserReports,
+  reportedMessageOf,
+  resolveUserReport,
+  type UserReportRow,
+} from "@/lib/admin/network";
+import { formatDateTime, formatDateTimeAttr } from "@/lib/i18n/format";
 
 export const Route = createFileRoute("/admin/community/")({
   head: () => ({ meta: [{ title: "Community · Admin" }] }),
@@ -390,11 +397,13 @@ function NetworkPanel() {
               {reports.map((r) => (
                 <li
                   key={r.id}
-                  className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-muted/30 p-3"
+                  // Na telefonie przyciski pod treścią: obok zostawiały jej 100 px.
+                  className="flex flex-col gap-3 rounded-lg border border-border/60 bg-muted/30 p-3 sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">
-                      {r.reporter_name} → {r.reported_name}
+                      {r.reporter_name ?? t("adminCommunity.overview.reporterHidden")} →{" "}
+                      {r.reported_name}
                       <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                         {r.reason}
                       </span>
@@ -402,6 +411,7 @@ function NetworkPanel() {
                     {r.details && (
                       <p className="mt-0.5 text-xs text-muted-foreground">{r.details}</p>
                     )}
+                    <ReportedMessageCopy row={r} />
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Button
@@ -428,6 +438,63 @@ function NetworkPanel() {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Kopia zgłoszonej wiadomości: sam tekst. Załącznik to tylko nazwa, bo dostęp
+ * do pliku mają wyłącznie uczestnicy rozmowy.
+ */
+function ReportedMessageCopy({ row }: { row: UserReportRow }) {
+  const { t, i18n } = useTranslation();
+  const message = reportedMessageOf(row);
+  if (!message) return null;
+  if (message.restricted) {
+    return (
+      <p className="mt-2 text-xs text-muted-foreground">
+        <span className="text-xs font-medium text-foreground">
+          {t("adminCommunity.overview.reportedMessage")}
+        </span>
+        {" · "}
+        {t("adminCommunity.overview.reportedMessageRestricted")}
+      </p>
+    );
+  }
+  const attachment =
+    message.kind === "audio"
+      ? t("adminCommunity.overview.reportedMessageVoice")
+      : message.attachmentName
+        ? t("adminCommunity.overview.reportedMessageAttachment", { name: message.attachmentName })
+        : null;
+  return (
+    <div className="mt-2 rounded-lg border border-border/60 bg-background p-3">
+      <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+        <span className="text-xs font-medium text-foreground">
+          {t("adminCommunity.overview.reportedMessage")}
+        </span>
+        {message.conversationKind && (
+          <span className="text-xs">
+            {t(
+              message.conversationKind === "group"
+                ? "adminCommunity.overview.reportedInCircle"
+                : "adminCommunity.overview.reportedInDirect",
+            )}
+          </span>
+        )}
+        {message.sentAt && (
+          <time className="text-xs" dateTime={formatDateTimeAttr(message.sentAt)}>
+            {t("adminCommunity.overview.reportedMessageSentAt", {
+              date: formatDateTime(message.sentAt, i18n.language),
+            })}
+          </time>
+        )}
+      </p>
+      {message.body && (
+        // Pełna treść, bez przycinania: na jej podstawie zapada decyzja.
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.body}</p>
+      )}
+      {attachment && <p className="mt-1 break-words text-xs text-muted-foreground">{attachment}</p>}
+    </div>
   );
 }
 

@@ -68,7 +68,13 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { pgError } from "@/test/supabaseChain";
-import { fetchNetworkStats, fetchUserReports, resolveUserReport } from "@/lib/admin/network";
+import {
+  fetchNetworkStats,
+  fetchUserReports,
+  reportedMessageOf,
+  resolveUserReport,
+  type UserReportRow,
+} from "@/lib/admin/network";
 
 const REPORT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
@@ -291,5 +297,77 @@ describe("sieć kontaktów - resolveUserReport", () => {
     const error = pgError("report not found", "P0002");
     h.rpcResults.set("admin_resolve_user_report", { data: null, error });
     await expect(resolveUserReport(REPORT_ID, "dismissed")).rejects.toBe(error);
+  });
+});
+
+describe("reportedMessageOf - kopia zgłoszonej wiadomości", () => {
+  const row = (over: Partial<UserReportRow> = {}): UserReportRow => ({
+    id: REPORT_ID,
+    reporter_id: "u-1",
+    reporter_name: "Osoba A",
+    reported_id: "u-2",
+    reported_name: "Osoba B",
+    reason: "spam",
+    details: null,
+    status: "open",
+    created_at: "2026-09-01T08:00:00Z",
+    resolved_at: "",
+    resolution_note: "",
+    total_count: 1,
+    ...over,
+  });
+  const withCopy = (message_snapshot: UserReportRow["message_snapshot"]) =>
+    reportedMessageOf(row({ message_id: "m-1", conversation_id: "c-1", message_snapshot }));
+
+  it.each([
+    ["baza sprzed migracji nie zwraca kolumn", {}],
+    ["zgłoszenie osoby", { message_id: null, conversation_id: null, message_snapshot: null }],
+  ])("%s: null", (_label, over) => {
+    expect(reportedMessageOf(row(over))).toBeNull();
+  });
+
+  it("tekst z kręgu", () => {
+    expect(
+      withCopy({
+        kind: "text",
+        body: "Treść",
+        sent_at: "2026-09-01T07:00:00Z",
+        conversation_kind: "group",
+      }),
+    ).toEqual({
+      restricted: false,
+      kind: "text",
+      body: "Treść",
+      attachmentName: null,
+      sentAt: "2026-09-01T07:00:00Z",
+      conversationKind: "group",
+    });
+  });
+
+  it("plik z rozmowy prywatnej ma nazwę, a nie treść", () => {
+    expect(
+      withCopy({ kind: "file", attachment_name: "raport.pdf", conversation_kind: "direct" }),
+    ).toMatchObject({ kind: "file", body: null, attachmentName: "raport.pdf" });
+  });
+
+  it("autor widzi, że chodzi o wiadomość, ale bez kopii", () => {
+    expect(withCopy(null)).toEqual({ restricted: true });
+  });
+
+  it.each([["tekst"], [7], [["a"]]])("kopia, która nie jest obiektem (%j), jest ukryta", (raw) => {
+    expect(withCopy(raw)).toEqual({ restricted: true });
+  });
+
+  it("nieznane i zepsute pola nie wywracają panelu", () => {
+    expect(
+      withCopy({ kind: "hologram", body: 5, sent_at: "wczoraj", conversation_kind: "inne" }),
+    ).toEqual({
+      restricted: false,
+      kind: "text",
+      body: null,
+      attachmentName: null,
+      sentAt: null,
+      conversationKind: null,
+    });
   });
 });

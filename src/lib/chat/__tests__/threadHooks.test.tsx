@@ -187,6 +187,33 @@ describe("useThreadJump", () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
+  it("żądanie przed wczytaniem historii czeka, zamiast od razu zgłosić porażkę", () => {
+    const onExhausted = vi.fn();
+    const params = {
+      ...baseParams,
+      request: { id: CHAT_IDS.message, nonce: 1 },
+      hasNextPage: false,
+      onExhausted,
+    };
+    // `isLoaded` musi być stabilne, stąd dwie stałe funkcje zamiast domknięć.
+    const missing = (): boolean => false;
+    const present = (): boolean => true;
+    const { result, rerender } = renderHook(
+      ({ loaded }: { loaded: boolean }) =>
+        useThreadJump({
+          ...params,
+          isLoadingLatest: !loaded,
+          isLoaded: loaded ? present : missing,
+        }),
+      { initialProps: { loaded: false } },
+    );
+    expect(onExhausted).not.toHaveBeenCalled();
+
+    rerender({ loaded: true });
+    expect(result.current.jumpTarget).toBe(CHAT_IDS.message);
+    expect(onExhausted).not.toHaveBeenCalled();
+  });
+
   it("cel JUŻ w oknie nie dociąga niczego", () => {
     const fetchNextPage = vi.fn();
     const { result } = renderHook(() =>

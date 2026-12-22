@@ -14,12 +14,13 @@
 // z `CHAT_IDS`, adresy w domenie `example.com`, treści zmyślone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceClock } from "@/test/time";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/attachments";
 import { __resetDraftsForTests, appendDraft, getDraft, setDraft } from "@/lib/chat/drafts";
+import type { MentionCandidate } from "@/lib/mentions/memberCandidates";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
 import type { RecordedVoice } from "@/lib/chat/voice";
 
@@ -740,5 +741,163 @@ describe("sesja anonimowa", () => {
     expect(textarea().value).toBe("");
     type("cokolwiek");
     expect(getDraft("user-inny", CHAT_IDS.conversation)).toBe("cudza wersja robocza");
+  });
+});
+
+describe("wzmianki w kręgu", () => {
+  const person = (slug: string, name: string): MentionCandidate => ({
+    kind: "person",
+    slug,
+    name,
+    avatarUrl: null,
+    logoUrl: null,
+    website: null,
+    subtitle: null,
+    verified: false,
+  });
+  const circle = [
+    person("anna-testowa", "Anna Testowa"),
+    person("lukasz-przykladowy", "Łukasz Przykładowy"),
+  ];
+  const list = () => screen.queryByRole("listbox", { name: t.group.mentionListLabel });
+  const openList = () => screen.findByRole("listbox", { name: t.group.mentionListLabel });
+  const enter = (init: KeyboardEventInit = {}) =>
+    fireEvent.keyDown(textarea(), { key: "Enter", ...init });
+
+  it("Enter przy otwartej liście wybiera osobę, a wysyła dopiero następny", async () => {
+    const { props } = renderComposer({ mentionables: circle });
+    type("Cześć @lu");
+    await openList();
+
+    enter();
+    expect(textarea().value).toBe("Cześć @lukasz-przykladowy ");
+    expect(props.onSend).not.toHaveBeenCalled();
+    expect(list()).toBeNull();
+
+    enter();
+    expect(props.onSend).toHaveBeenCalledTimes(1);
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "text", body: "Cześć @lukasz-przykladowy" }),
+    );
+  });
+
+  it("Enter zgłoszony w trakcie składania słowa na telefonie też nie wysyła", async () => {
+    const { props } = renderComposer({ mentionables: circle });
+    type("@an");
+    await openList();
+    enter({ isComposing: true });
+    expect(props.onSend).not.toHaveBeenCalled();
+    expect(textarea().value).toBe("@anna-testowa ");
+  });
+
+  it("Enter zatwierdzający konwersję IME (kod 229) nie wybiera i nie wysyła", async () => {
+    const { props } = renderComposer({ mentionables: circle });
+    type("@an");
+    await openList();
+    enter({ keyCode: 229 });
+    expect(textarea().value).toBe("@an");
+    expect(props.onSend).not.toHaveBeenCalled();
+  });
+
+  it("nikt nie pasuje: listy nie ma, a Enter wysyła wpisany tekst", () => {
+    const { props } = renderComposer({ mentionables: circle });
+    type("pytanie do @zespol");
+    expect(list()).toBeNull();
+    enter();
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "pytanie do @zespol" }),
+    );
+  });
+
+  it("Escape zamyka samą listę i nie dociera do okna wokół", async () => {
+    const onKeyDown = vi.fn();
+    render(
+      <div onKeyDown={onKeyDown}>
+        <ChatComposer {...composerProps({ mentionables: circle })} />
+      </div>,
+    );
+    type("@an");
+    await openList();
+    fireEvent.keyDown(textarea(), { key: "Escape" });
+    expect(list()).toBeNull();
+    expect(textarea().value).toBe("@an");
+    expect(onKeyDown).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(textarea(), { key: "Escape" });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  it("wybór palcem lub myszą wstawia osobę", async () => {
+    renderComposer({ mentionables: circle });
+    type("@");
+    const options = within(await openList()).getAllByRole("option");
+    expect(options).toHaveLength(2);
+    fireEvent.mouseDown(options[1] as HTMLElement);
+    expect(textarea().value).toBe("@lukasz-przykladowy ");
+  });
+
+  it("wyjście z pola zamyka listę", async () => {
+    renderComposer({ mentionables: circle });
+    type("@an");
+    await openList();
+    fireEvent.blur(textarea());
+    expect(list()).toBeNull();
+  });
+
+  it("pole mówi czytnikowi ekranu o liście", async () => {
+    renderComposer({ mentionables: circle });
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-expanded", "false");
+    type("@an");
+    const listbox = await openList();
+    const field = screen.getByRole("combobox", { name: t.inputPlaceholder });
+    expect(field).toHaveAttribute("aria-expanded", "true");
+    expect(field).toHaveAttribute("aria-controls", listbox.id);
+    const [first] = within(listbox).getAllByRole("option");
+    expect(field).toHaveAttribute("aria-activedescendant", first?.id);
+  });
+
+  it("podpowiada też w podpisie zdjęcia i przy edycji", async () => {
+    const { container, rerender } = renderComposer({ mentionables: circle });
+    pickFile(container, fileOfSize("wykres.png", "image/png", 2048));
+    type("@an");
+    await openList();
+
+    const editing = chatMessage({ id: "m-edit", body: "Treść" });
+    rerender(<ChatComposer {...composerProps({ mentionables: circle, editing })} />);
+    expect(list()).toBeNull();
+    type("Treść @lu");
+    await openList();
+    enter();
+    expect(textarea().value).toBe("Treść @lukasz-przykladowy ");
+  });
+
+  it.each([undefined, []])("bez członków kręgu pole zostaje zwykłym polem", (mentionables) => {
+    const { props } = renderComposer({ mentionables });
+    expect(screen.queryByRole("combobox")).toBeNull();
+    type("@an");
+    expect(list()).toBeNull();
+    enter();
+    expect(props.onSend).toHaveBeenCalledWith(expect.objectContaining({ body: "@an" }));
+  });
+
+  it("wczytany szkic z „@” nie otwiera listy sam z siebie", () => {
+    setDraft(CHAT_IDS.me, "inna-rozmowa", "@an");
+    const { rerender } = renderComposer({ mentionables: circle });
+    type("@lu");
+    rerender(
+      <ChatComposer {...composerProps({ mentionables: circle, conversationId: "inna-rozmowa" })} />,
+    );
+    expect(textarea().value).toBe("@an");
+    expect(list()).toBeNull();
+  });
+
+  it("cytat w pasku odpowiedzi pokazuje nazwę zamiast sluga", () => {
+    renderComposer({
+      mentionables: circle,
+      mentionNames: new Map([["anna-testowa", "Anna Testowa"]]),
+      replyTo: chatMessage({ body: "Pyta @anna-testowa" }),
+      replyToAuthor: "Osoba",
+    });
+    expect(screen.getByText("Pyta @Anna Testowa")).toBeTruthy();
   });
 });

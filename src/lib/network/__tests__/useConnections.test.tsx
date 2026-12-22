@@ -47,9 +47,11 @@ import {
   useCreateEventGroup,
   useMyConnections,
   useNetworkCounts,
+  useMessageReportsAvailable,
   useNetworkRealtime,
   usePolicyItemFollowers,
   useRemoveConnection,
+  useReportMessage,
   useReportUser,
   useRespondToConnectionRequest,
   useSendConnectionRequest,
@@ -479,6 +481,66 @@ describe("mutacje sieci", () => {
       p_user_id: "peer-1",
       p_reason: "spam",
       p_details: undefined,
+    });
+  });
+
+  it("zgłoszenie wiadomości wysyła samo jej id, powód i przycięty dopisek", async () => {
+    h.rpc.mockImplementation(() => ok("report-1"));
+    const { result } = renderHook(() => useReportMessage(), { wrapper: wrapperFor(makeClient()) });
+
+    await act(async () => {
+      const id = await result.current.mutateAsync({
+        messageId: "m-1",
+        reason: "harassment",
+        details: "  bo  ",
+      });
+      expect(id).toBe("report-1");
+    });
+    expect(h.rpc).toHaveBeenLastCalledWith("report_chat_message", {
+      p_message_id: "m-1",
+      p_reason: "harassment",
+      p_details: "bo",
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ messageId: "m-1", reason: "spam", details: "  " });
+    });
+    expect(h.rpc).toHaveBeenLastCalledWith("report_chat_message", {
+      p_message_id: "m-1",
+      p_reason: "spam",
+      p_details: undefined,
+    });
+  });
+
+  it.each([
+    ["PGRST202", false],
+    ["P0001", true],
+  ])("błąd %s: zgłaszanie wiadomości dostępne dalej = %s", async (code, available) => {
+    h.rpc.mockImplementation(() =>
+      Promise.resolve({ data: null, error: { message: "reports: rate limited", code } }),
+    );
+    const { result } = renderHook(
+      () => ({ report: useReportMessage(), available: useMessageReportsAvailable() }),
+      { wrapper: wrapperFor(makeClient()) },
+    );
+    expect(result.current.available).toBe(true);
+
+    await act(async () => {
+      // `code` dociera do dialogu: po nim odróżnia brak migracji od odmowy.
+      await expect(
+        result.current.report.mutateAsync({ messageId: "m-1", reason: "spam" }),
+      ).rejects.toMatchObject({ code });
+    });
+    await waitFor(() => expect(result.current.available).toBe(available));
+  });
+
+  it("odpowiedź bez id zgłoszenia jest błędem, a nie sukcesem", async () => {
+    h.rpc.mockImplementation(() => ok(null));
+    const { result } = renderHook(() => useReportMessage(), { wrapper: wrapperFor(makeClient()) });
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ messageId: "m-1", reason: "spam" }),
+      ).rejects.toThrow("reports: unexpected response");
     });
   });
 

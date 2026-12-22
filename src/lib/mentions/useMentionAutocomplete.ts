@@ -22,11 +22,14 @@ import {
   findActiveMentionQuery,
   type ActiveMention,
 } from "@/lib/mentions/parse";
+import { filterMentionCandidates, type MentionCandidate } from "@/lib/mentions/memberCandidates";
 import {
   useMentionSuggestions,
   type MentionSuggestion,
   type MentionSuggestionScope,
 } from "@/lib/mentions/useMentionSuggestions";
+
+const NO_SUGGESTIONS: MentionSuggestion[] = [];
 
 export interface UseMentionAutocompleteOptions {
   value: string;
@@ -38,6 +41,12 @@ export interface UseMentionAutocompleteOptions {
   textareaRef?: MutableRefObject<HTMLTextAreaElement | null>;
   /** Rozmowa w klubie: podpowiedzi obejmują wtedy także członków tego klubu. */
   scope?: MentionSuggestionScope | null;
+  /**
+   * Zamknięta lista osób (członkowie kręgu czatu). Podpowiedzi powstają wtedy
+   * na miejscu, bez RPC i bez opóźnienia, a szukać można też po nazwisku ze
+   * znakami diakrytycznymi. Referencja musi być stabilna.
+   */
+  candidates?: readonly MentionCandidate[];
 }
 
 export interface MentionTextareaAriaProps {
@@ -60,6 +69,8 @@ export interface UseMentionAutocompleteResult {
   highlight: number;
   setHighlight: (index: number) => void;
   choose: (s: MentionSuggestion) => void;
+  /** Chowa listę do następnej zmiany treści (Esc, wyjście z pola). */
+  dismiss: () => void;
   /** Podpiąć w onChange textarei (aktualizuje pozycję kursora i reset Esc). */
   handleValueChange: (el: HTMLTextAreaElement) => void;
   /** Ref-callback do textarei (spina ref wewnętrzny z zewnętrznym). */
@@ -74,6 +85,7 @@ export function useMentionAutocomplete({
   enabled = true,
   textareaRef,
   scope = null,
+  candidates,
 }: UseMentionAutocompleteOptions): UseMentionAutocompleteResult {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const listId = useId();
@@ -82,21 +94,28 @@ export function useMentionAutocomplete({
   // Esc chowa listę aż do kolejnej zmiany treści (bez natrętnego reopen).
   const [dismissed, setDismissed] = useState(false);
 
+  const local = candidates !== undefined;
   const active = useMemo<ActiveMention | null>(
-    () => (enabled ? findActiveMentionQuery(value, caret) : null),
-    [enabled, value, caret],
+    () => (enabled ? findActiveMentionQuery(value, caret, local) : null),
+    [enabled, value, caret, local],
   );
   // Debounce tylko częściowego query; brak aktywnej wzmianki wyłącza RPC natychmiast.
-  const debouncedQuery = useDebouncedValue(active?.query ?? "", 160);
-  const queryForHook = active ? debouncedQuery : null;
-  const { data: suggestions = [], isFetching } = useMentionSuggestions(queryForHook, lang, scope);
+  const debouncedQuery = useDebouncedValue(local ? "" : (active?.query ?? ""), 160);
+  const query = active ? (local ? active.query : debouncedQuery) : null;
+  const remote = useMentionSuggestions(local ? null : query, lang, scope);
+  const localSuggestions = useMemo(
+    () => (candidates && query !== null ? filterMentionCandidates(candidates, query) : []),
+    [candidates, query],
+  );
+  const suggestions = local ? localSuggestions : (remote.data ?? NO_SUGGESTIONS);
+  const isFetching = !local && remote.isFetching;
 
   const open = enabled && !dismissed && active !== null && (suggestions.length > 0 || isFetching);
 
   // Reset podświetlenia, gdy zmienia się zestaw podpowiedzi.
   useEffect(() => {
     setHighlight(0);
-  }, [queryForHook, suggestions.length]);
+  }, [query, suggestions.length]);
 
   const syncCaret = useCallback((el: HTMLTextAreaElement) => {
     setCaret(el.selectionStart ?? el.value.length);
@@ -115,6 +134,9 @@ export function useMentionAutocomplete({
       if (!active) return;
       const next = applyMentionSelection(value, active, s.slug);
       onChange(next.value);
+      // Razem z treścią, bo stary kursor stoi jeszcze w tokenie: lista zostawała
+      // otwarta o klatkę dłużej i szybki drugi Enter wybierał osobę ponownie.
+      setCaret(next.caret);
       setDismissed(false);
       // Po re-renderze przywróć fokus i kursor za wstawioną wzmianką.
       requestAnimationFrame(() => {
@@ -122,11 +144,12 @@ export function useMentionAutocomplete({
         if (!el) return;
         el.focus();
         el.setSelectionRange(next.caret, next.caret);
-        setCaret(next.caret);
       });
     },
     [active, onChange, value],
   );
+
+  const dismiss = useCallback(() => setDismissed(true), []);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -138,7 +161,8 @@ export function useMentionAutocomplete({
       if (!open || suggestions.length === 0) {
         if (e.key === "Escape" && open) {
           e.preventDefault();
-          setDismissed(true);
+          e.stopPropagation();
+          dismiss();
         }
         return;
       }
@@ -155,11 +179,13 @@ export function useMentionAutocomplete({
           choose(picked);
         }
       } else if (e.key === "Escape") {
+        // Ten Escape zamyka SAMĄ listę - okno czatu w doku też na niego czeka.
         e.preventDefault();
-        setDismissed(true);
+        e.stopPropagation();
+        dismiss();
       }
     },
-    [choose, highlight, open, suggestions],
+    [choose, dismiss, highlight, open, suggestions],
   );
 
   const handleValueChange = useCallback(
@@ -180,6 +206,7 @@ export function useMentionAutocomplete({
     highlight,
     setHighlight,
     choose,
+    dismiss,
     handleValueChange,
     setTextarea,
     textareaProps: {

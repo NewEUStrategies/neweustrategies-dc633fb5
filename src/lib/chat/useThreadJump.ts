@@ -51,6 +51,8 @@ export interface ThreadJumpParams {
    */
   readonly isLoaded: (messageId: string) => boolean;
   readonly hasNextPage: boolean;
+  /** Trwa pierwszy odczyt albo odświeżenie historii - za wcześnie na porażkę. */
+  readonly isLoadingLatest?: boolean;
   readonly isFetchingNextPage: boolean;
   readonly fetchNextPage: () => void;
   /** Wołane, gdy skok się nie udał - miejsce na komunikat dla użytkownika. */
@@ -59,6 +61,7 @@ export interface ThreadJumpParams {
 
 export function useThreadJump(params: ThreadJumpParams): ThreadJump {
   const { request, isLoaded, hasNextPage, isFetchingNextPage, fetchNextPage, onExhausted } = params;
+  const isLoadingLatest = params.isLoadingLatest === true;
   const [jumpTarget, setJumpTarget] = useState<string | null>(null);
   const pagesLeftRef = useRef(0);
 
@@ -82,6 +85,7 @@ export function useThreadJump(params: ThreadJumpParams): ThreadJump {
       targetId: jumpTarget,
       targetLoaded: !!jumpTarget && isLoaded(jumpTarget),
       hasNextPage,
+      isLoadingLatest,
       isFetchingNextPage,
       pagesLeft: pagesLeftRef.current,
     });
@@ -93,7 +97,15 @@ export function useThreadJump(params: ThreadJumpParams): ThreadJump {
     if (step !== "fetch") return;
     pagesLeftRef.current -= 1;
     fetchNextPage();
-  }, [jumpTarget, isLoaded, hasNextPage, isFetchingNextPage, fetchNextPage, onExhausted]);
+  }, [
+    jumpTarget,
+    isLoaded,
+    hasNextPage,
+    isLoadingLatest,
+    isFetchingNextPage,
+    fetchNextPage,
+    onExhausted,
+  ]);
 
   const onJumpHandled = useCallback(() => setJumpTarget(null), []);
   return { jumpTarget, onJumpHandled, startJump };

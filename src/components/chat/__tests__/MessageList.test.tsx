@@ -24,7 +24,7 @@
 // RODO: żadnych prawdziwych osób - nadawcy to identyfikatory z `CHAT_IDS`,
 // imiona zmyślone, treści zmyślone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { realT } from "@/test/i18nReal";
@@ -51,6 +51,8 @@ vi.mock("../MessageBubble", () => ({
     groupEnd: boolean;
     repliedAuthorName?: string;
     starred?: boolean;
+    mentionNames?: ReadonlyMap<string, string>;
+    onReport?: unknown;
   }) => (
     <div
       data-testid="bubble"
@@ -60,6 +62,8 @@ vi.mock("../MessageBubble", () => ({
       data-group-end={String(props.groupEnd)}
       data-replied-author={props.repliedAuthorName ?? ""}
       data-starred={String(props.starred === true)}
+      data-mentions={[...(props.mentionNames?.values() ?? [])].join(",")}
+      data-report={String(props.onReport !== undefined)}
     >
       {props.message.body}
     </div>
@@ -108,6 +112,9 @@ class IntersectionObserverStub {
 }
 
 class ResizeObserverStub {
+  constructor(callback: () => void) {
+    resizeCallbacks.push(callback);
+  }
   observe(element: Element): void {
     resizeObserved.push(element);
   }
@@ -117,6 +124,7 @@ class ResizeObserverStub {
 
 let intersectionObservers: IntersectionObserverStub[] = [];
 let resizeObserved: Element[] = [];
+let resizeCallbacks: Array<() => void> = [];
 
 /** Ostatni żywy obserwator sentinela - strażnik zamiast rzutowania. */
 function lastIntersectionObserver(): IntersectionObserverStub {
@@ -251,6 +259,7 @@ function rowOf(container: HTMLElement, messageId: string): HTMLElement {
 beforeEach(() => {
   intersectionObservers = [];
   resizeObserved = [];
+  resizeCallbacks = [];
   vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 });
@@ -488,6 +497,24 @@ describe("atrybucja nadawcy w kręgu", () => {
   });
 });
 
+describe("krąg - wzmianki i zgłoszenie", () => {
+  it("nazwy członków i zgłoszenie docierają do dymka", () => {
+    renderList({
+      messages: [chatMessage({ id: "m-1" })],
+      mentionNames: new Map([["anna-testowa", "Anna Testowa"]]),
+      onReport: vi.fn(),
+    });
+    expect(bubbles()[0]).toHaveAttribute("data-mentions", "Anna Testowa");
+    expect(bubbles()[0]).toHaveAttribute("data-report", "true");
+  });
+
+  it("bez nich dymek nie dostaje niczego", () => {
+    renderList({ messages: [chatMessage({ id: "m-1" })] });
+    expect(bubbles()[0]).toHaveAttribute("data-mentions", "");
+    expect(bubbles()[0]).toHaveAttribute("data-report", "false");
+  });
+});
+
 describe("cytat - kto jest autorem oryginału", () => {
   it('cytat WŁASNEJ wiadomości podpisuje się „Ty"', () => {
     renderList({
@@ -717,6 +744,30 @@ describe("trzymanie dna", () => {
     renderList({ messages: [chatMessage()] });
     expect(resizeObserved).toContain(logContainer());
     expect(resizeObserved).toContain(logContainer().firstElementChild);
+  });
+
+  // Wejście z powiadomienia o wzmiance: wątek otwiera się na dole i od razu
+  // skacze. Obserwator rozmiaru odzywa się w pierwszej klatce skoku, gdy lista
+  // jest jeszcze przy dnie - nie wolno mu jej tam przypiąć.
+  it.each([
+    ["trwa skok do wiadomości", "m-1", 690],
+    ["nie ma skoku", null, 1000],
+  ])("zmiana rozmiaru, gdy %s", (_label, jumpToId, expected) => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const props = listProps();
+    const { rerender } = render(<MessageList {...props} />);
+    now += 5000; // historia dochodzi po otwarciu okna
+    const messages = [chatMessage({ id: "m-1" }), chatMessage({ id: "m-2" })];
+    rerender(<MessageList {...props} messages={messages} jumpToId={jumpToId} />);
+
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 690 });
+    fireEvent.scroll(log);
+    now += 16;
+    act(() => resizeCallbacks.forEach((notify) => notify()));
+    expect(log.scrollTop).toBe(expected);
+    clock.mockRestore();
   });
 });
 

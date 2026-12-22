@@ -7,6 +7,7 @@ import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Copy,
+  Flag,
   Forward,
   Pencil,
   Reply,
@@ -40,6 +41,7 @@ export interface MessageTouchActionsProps {
   onDelete: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  onReport?: (message: ChatMessage) => void;
 }
 
 const BUTTON_CLASS =
@@ -90,6 +92,7 @@ export function MessageTouchActions({
   onDelete,
   onToggleStar,
   onForward,
+  onReport,
 }: MessageTouchActionsProps) {
   const { t } = useTranslation();
   const reacting = mode === "react";
@@ -196,6 +199,13 @@ export function MessageTouchActions({
                 label={t("chat.deleteMessage")}
                 className="text-destructive"
                 onClick={run(() => onDelete(message))}
+              />
+            )}
+            {!mine && onReport && (
+              <ActionButton
+                icon={Flag}
+                label={t("chat.reportMessage")}
+                onClick={run(() => onReport(message))}
               />
             )}
           </>

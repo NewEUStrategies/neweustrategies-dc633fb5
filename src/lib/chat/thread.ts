@@ -291,11 +291,14 @@ export function nextJumpStep(params: {
   readonly targetId: string | null;
   readonly targetLoaded: boolean;
   readonly hasNextPage: boolean;
+  /** Trwa odczyt najnowszej strony: wiadomość z powiadomienia może w niej być. */
+  readonly isLoadingLatest?: boolean;
   readonly isFetchingNextPage: boolean;
   readonly pagesLeft: number;
 }): JumpStep {
   if (!params.targetId) return "idle";
   if (params.targetLoaded) return "done";
+  if (params.isLoadingLatest) return "wait";
   if (!params.hasNextPage || params.pagesLeft <= 0) return "fail";
   if (params.isFetchingNextPage) return "wait";
   return "fetch";

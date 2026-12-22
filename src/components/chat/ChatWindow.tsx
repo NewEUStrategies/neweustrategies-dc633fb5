@@ -84,6 +84,8 @@ import { useBlockUser, useMyBlocks, useUnblockUser } from "@/lib/chat/useBlocks"
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
 import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePrefetchAttachmentUrls } from "@/lib/chat/attachments";
+import { memberMentionCandidates, mentionNameMap } from "@/lib/mentions/memberCandidates";
+import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
@@ -144,11 +146,21 @@ export function ChatWindow(props: ChatWindowProps) {
 
   const conversationsQ = useConversations();
   const view = conversationsQ.data?.find((v) => v.conversation.id === conversationId);
-  const peerIds = useMemo(() => (view ? view.peers.map((p) => p.user_id) : []), [view]);
-  const peersQ = usePeerProfiles(peerIds);
+  // Klucz tekstowy, bo wiersze uczestników zmieniają się z każdą wiadomością
+  // i odczytem: nowa tablica odświeżałaby nazwy wzmianek we wszystkich dymkach.
+  const peerKey = view ? view.peers.map((p) => p.user_id).join(",") : "";
+  const peerIds = useMemo(() => (peerKey ? peerKey.split(",") : []), [peerKey]);
+  const isGroup = !!view && isGroupView(view);
+  const uid = user?.id;
+  // W kręgu także własny profil: bez własnego sluga nie da się wyróżnić
+  // wzmianki o sobie.
+  const profileIds = useMemo(
+    () => (isGroup && uid ? [...peerIds, uid] : peerIds),
+    [isGroup, uid, peerIds],
+  );
+  const peersQ = usePeerProfiles(profileIds);
   const nicknamesQ = useNicknames();
   const conversationNicknames = nicknamesQ.data?.get(conversationId);
-  const isGroup = !!view && isGroupView(view);
   const display = view
     ? conversationDisplay(view, peersQ.data, t("chat.group.circle"), conversationNicknames)
     : PENDING_DISPLAY;
@@ -173,6 +185,21 @@ export function ChatWindow(props: ChatWindowProps) {
         youLabel: t("chat.you"),
       }),
     [peersQ.data, user, t],
+  );
+
+  // Wzmianki istnieją tylko w kręgu; w rozmowie dwóch osób obie wartości są
+  // puste, więc zmemoizowane dymki nie dostają nowych propsów.
+  const mentionables = useMemo(
+    () =>
+      isGroup ? memberMentionCandidates(peerIds, peersQ.data, conversationNicknames) : undefined,
+    [isGroup, peerIds, peersQ.data, conversationNicknames],
+  );
+  const mentionNames = useMemo(
+    () =>
+      isGroup
+        ? mentionNameMap(memberMentionCandidates(profileIds, peersQ.data, conversationNicknames))
+        : undefined,
+    [isGroup, profileIds, peersQ.data, conversationNicknames],
   );
 
   // Wspólna personalizacja rozmowy (semantyka Messengera): motyw przekolorowuje
@@ -296,6 +323,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const messageReportsAvailable = useMessageReportsAvailable();
 
   useEffect(() => {
     setReplyTo(null);
@@ -304,6 +333,7 @@ export function ChatWindow(props: ChatWindowProps) {
     setForwardTarget(null);
     setBlockDialogOpen(false);
     setReportDialogOpen(false);
+    setReportTarget(null);
     setGroupInfoOpen(false);
     setAppearanceOpen(false);
   }, [conversationId]);
@@ -323,6 +353,7 @@ export function ChatWindow(props: ChatWindowProps) {
     request: jumpRequest ?? null,
     isLoaded: isMessageLoaded,
     hasNextPage: !!messagesQ.hasNextPage,
+    isLoadingLatest: messagesQ.isFetching && !messagesQ.isFetchingNextPage,
     isFetchingNextPage: messagesQ.isFetchingNextPage,
     fetchNextPage: fetchOlderPage,
     onExhausted: handleJumpExhausted,
@@ -330,7 +361,6 @@ export function ChatWindow(props: ChatWindowProps) {
 
   // Stabilne handlery: MessageBubble jest zmemoizowany, więc te referencje nie
   // mogą zmieniać się co render - inaczej memo jest zniesione dla całego wątku.
-  const uid = user?.id;
   const { mutate: mutateReaction } = toggleReaction;
   const handleReact = useCallback(
     (message: ChatMessage, emoji: string, current: string | null) =>
@@ -350,6 +380,7 @@ export function ChatWindow(props: ChatWindowProps) {
   }, []);
   const handleDelete = useCallback((message: ChatMessage) => setDeleteTarget(message), []);
   const handleForward = useCallback((message: ChatMessage) => setForwardTarget(message), []);
+  const handleReport = useCallback((message: ChatMessage) => setReportTarget(message), []);
   const handleDiscardFailed = useCallback(
     (message: ChatMessage) => discardFailed(message.id),
     [discardFailed],
@@ -562,6 +593,7 @@ export function ChatWindow(props: ChatWindowProps) {
           isGroup={isGroup}
           senderProfiles={isGroup ? peersQ.data : undefined}
           senderNicknames={conversationNicknames}
+          mentionNames={mentionNames}
           typingNames={typing.names}
           typingAvatarUrl={typing.avatarUrl}
           peerLastReadAt={peerLastReadAt}
@@ -585,6 +617,7 @@ export function ChatWindow(props: ChatWindowProps) {
           onRetryFailed={handleRetryFailed}
           onToggleStar={handleToggleStar}
           onForward={handleForward}
+          onReport={messageReportsAvailable ? handleReport : undefined}
           canEdit={canEdit}
         />
       </ChatSurfaceBoundary>
@@ -598,6 +631,8 @@ export function ChatWindow(props: ChatWindowProps) {
           replyToAuthor={replyTo ? resolveAuthorName(replyTo.sender_id) : null}
           editing={editTarget}
           quickEmoji={quickEmoji}
+          mentionables={mentionables}
+          mentionNames={mentionNames}
           onClearReply={handleClearReply}
           onSend={handleSend}
           onSaveEdit={handleSaveEdit}
@@ -646,6 +681,8 @@ export function ChatWindow(props: ChatWindowProps) {
         onConfirmBlockToggle={handleConfirmBlockToggle}
         reportDialogOpen={reportDialogOpen}
         onReportDialogOpenChange={setReportDialogOpen}
+        reportTarget={reportTarget}
+        onReportTargetClose={() => setReportTarget(null)}
         groupInfoOpen={groupInfoOpen}
         onGroupInfoClose={() => setGroupInfoOpen(false)}
         onLeftGroup={onBack ?? onClose}

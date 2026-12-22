@@ -258,6 +258,21 @@ describe("zawartość rzędu", () => {
     expect(actionNames()).toEqual([L.react, L.reply, L.copyMessage, L.star.add, L.forward.action]);
   });
 
+  it("cudzą wiadomość da się zgłosić, własnej nie", () => {
+    const onReport = vi.fn();
+    renderList({ onReport });
+    fireEvent.click(screen.getByText(MINE));
+    expect(actionNames()).not.toContain(L.reportMessage);
+
+    fireEvent.click(screen.getByText(THEIRS));
+    expect(actionNames().at(-1)).toBe(L.reportMessage);
+    // 6 celów po 44 px mieści się w oknie 360 px; siódmy już by się nie zmieścił.
+    expect(actionNames()).toHaveLength(6);
+    fireEvent.click(action(L.reportMessage));
+    expect(onReport).toHaveBeenCalledWith(theirMessage);
+    expect(toolbar()).toBeNull();
+  });
+
   it("własna wiadomość dokłada edycję (tylko w oknie edycji) i usuwanie", () => {
     const view = renderList();
     fireEvent.click(screen.getByText(MINE));
