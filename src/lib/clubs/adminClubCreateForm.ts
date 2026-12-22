@@ -34,10 +34,8 @@
 // GRANICA WARSTW: zero Reacta, zero i18n, zero klienta Supabase. Wychodzą stąd
 // KLUCZE i18n oraz deskryptory, nigdy gotowy tekst.
 //
-// SŁOWNIK. Klucze `adminClubs.create.*` mieszkają w `i18n-club` (patrz nagłówek
-// `i18n-clubs-admin`: sekcja `create` została po stronie publicznej, bo woła ją
-// też trasa `/club/join/$token`), ale `adminClubs.fields.slugHint` jest już
-// w słowniku PANELU, który trzeba jawnie dociągnąć przez
+// SŁOWNIK. Klucze `adminClubs.create.*` i `adminClubs.fields.slugHint` mieszkają
+// w słowniku PANELU (`i18n-clubs-admin`), który trzeba jawnie dociągnąć przez
 // `ensureAdminClubsI18n()`. Moduł tego NIE robi i nie może - nie zna Reacta ani
 // i18next - i dlatego jest osiągalny WYŁĄCZNIE z komponentów panelu, które
 // `ensureAdminClubsI18n()` wołają. Ta granica jest pilnowana bramką

@@ -36,15 +36,10 @@
 // ten moduł mieszkają w `i18n-clubs-admin`, który trzeba jawnie dociągnąć przez
 // `ensureAdminClubsI18n()`. Moduł tego NIE robi i nie może - nie zna Reacta ani
 // i18next - więc jest osiągalny wyłącznie z organizmów panelu, które to wołają
-// (granicy pilnuje bramka `adminClubsI18nLoading.gate`). Klucze
-// `adminClubs.specializations.*` zostały w słowniku PUBLICZNYM, bo tę sekcję
-// woła także powierzchnia publiczna.
+// (granicy pilnuje bramka `adminClubsI18nLoading.gate`).
 import { isValidTopicKey, slugifyTopicKey, type ClubTopicAdminRow } from "./topicCatalog";
-import type { ClubTopicUpsertInput } from "./topicsApi";
-import type {
-  ClubSpecializationAdminRow,
-  ClubSpecializationUpsertInput,
-} from "./specializationsApi";
+import type { ClubSpecializationUpsertInput, ClubTopicUpsertInput } from "./adminTaxonomyApi";
+import type { ClubSpecializationAdminRow } from "./specializationsApi";
 import { clubSlugFromName } from "./types";
 
 // ---------------------------------------------------------------------------

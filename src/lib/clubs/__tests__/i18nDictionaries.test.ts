@@ -25,15 +25,21 @@ import { clubEn, clubPl } from "@/lib/i18n-club";
 import { adminClubsEn, adminClubsPl } from "@/lib/i18n-clubs-admin";
 import { CLUB_CYCLE_ERROR_FIELDS } from "../cycleForm";
 import { CLUB_CYCLE_STATUSES } from "../cycleTypes";
+import { CLUB_PLAN_TIERS } from "../planTiers";
 import {
   CLUB_ACCESS_REASONS,
+  CLUB_GROUP_STATUSES,
+  CLUB_INVITATION_STATUSES,
+  CLUB_INVITE_CHANNELS,
   CLUB_LOG_ACTIONS,
   CLUB_LOG_TARGETS,
   CLUB_MEMBER_ROLES,
   CLUB_MEMBER_STATUSES,
   CLUB_MODERATION_ACTIONS,
+  CLUB_MODERATION_MODES,
   CLUB_NOTIFY_LEVELS,
   CLUB_REACTION_KINDS,
+  CLUB_STATUSES,
   CLUB_THREAD_KINDS,
   CLUB_THREAD_STATUSES,
 } from "../types";
@@ -65,6 +71,22 @@ const DICTIONARIES: ReadonlyArray<{
   { label: "powody odmowy dostępu", prefix: "club.reason", codes: CLUB_ACCESS_REASONS },
   { label: "role członkowskie", prefix: "club.role", codes: CLUB_MEMBER_ROLES },
   { label: "statusy członkostwa", prefix: "club.memberStatus", codes: CLUB_MEMBER_STATUSES },
+  { label: "statusy klubu", prefix: "club.status", codes: CLUB_STATUSES },
+  { label: "statusy działu", prefix: "club.groupStatus", codes: CLUB_GROUP_STATUSES },
+  { label: "tryby moderacji", prefix: "club.moderation", codes: CLUB_MODERATION_MODES },
+  { label: "progi planu", prefix: "club.planTier", codes: CLUB_PLAN_TIERS },
+  { label: "opisy progów planu", prefix: "club.planTierHint", codes: CLUB_PLAN_TIERS },
+  {
+    label: "kanały zaproszeń",
+    prefix: "adminClubs.invitations.channelName",
+    codes: CLUB_INVITE_CHANNELS,
+  },
+  {
+    // `sent` i `failed` dokłada kanał e-mail (UNION z `user_invitations`).
+    label: "statusy zaproszeń",
+    prefix: "adminClubs.invitations.statusName",
+    codes: [...CLUB_INVITATION_STATUSES, "sent", "failed"],
+  },
   { label: "rodzaje tematów", prefix: "club.kind", codes: CLUB_THREAD_KINDS },
   { label: "statusy tematu", prefix: "club.threadStatus", codes: CLUB_THREAD_STATUSES },
   { label: "rodzaje reakcji", prefix: "club.reaction", codes: CLUB_REACTION_KINDS },
@@ -91,9 +113,9 @@ const DICTIONARIES: ReadonlyArray<{
 ];
 
 /**
- * `adminClubs.*` pochodzi z DWOCH plikow: publiczne szesc sekcji zostalo
- * w `i18n-club.ts`, a 35 adminowych wyszlo do `i18n-clubs-admin.ts`, zeby nie
- * jechaly w chunku wejsciowym. i18next scala je gleboko w czasie dzialania,
+ * `club.*` i `adminClubs.*` pochodza z DWOCH plikow: teksty publiczne sa
+ * w `i18n-club.ts`, a teksty samego panelu w `i18n-clubs-admin.ts`, zeby nie
+ * pobieral ich czytelnik. i18next scala je gleboko w czasie dzialania,
  * wiec test - ktory czyta SUROWE drzewa, nie zarejestrowany bundle - musi
  * zrobic to samo. Bez tego sekcje panelu wygladaja jak brakujace.
  */

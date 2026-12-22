@@ -1,10 +1,10 @@
-// Kluby - hooki WLASCICIELSKIE: zgloszenie klubu przez czlonka i edycja danych
-// klubu przez prowadzacego.
+// Kluby - hooki WLASCICIELSKIE: zgloszenie klubu przez czlonka, edycja danych
+// klubu i role czlonkow przez prowadzacego.
 //
 // DLACZEGO OSOBNY PLIK, A NIE `useClubAdmin.ts`. Tamten plik jest o PANELU:
 // kazdy jego hook wola RPC z bramka `is_club_admin`, wiec import z niego
 // wciaga do grafu widoku produktowego kolejke moderacji i katalog zaproszen.
-// Te dwie czynnosci sa produktowe - dzieja sie na /club i na stronie klubu,
+// Te czynnosci sa produktowe - dzieja sie na /club i na stronie klubu,
 // przez zwyklego czlonka i przez prowadzacego, ktory panelu nie widzi.
 //
 // ZESTAWY UNIEWAZNIEN wychodza z `clubInvalidations.ts` (`clubProposedKeys`,
@@ -21,6 +21,7 @@ import {
 import {
   fetchMyClubProposals,
   proposeClub,
+  setClubMemberRole,
   updateClubSettings,
   type ClubProposalInput,
   type ClubProposalResult,
@@ -30,10 +31,12 @@ import {
 import { clubKeys } from "./queryKeys";
 import {
   CLUB_STALE_MS,
+  clubCardKeys,
   clubOwnerSettingsKeys,
   clubProposedKeys,
   invalidateKeys,
 } from "./clubInvalidations";
+import type { ClubMemberRole } from "./types";
 
 /** Moje zgloszenia klubow. Wlaczane dopiero dla zalogowanego widza. */
 export function useMyClubProposals(enabled: boolean): UseQueryResult<ClubProposalRow[], Error> {
@@ -74,5 +77,25 @@ export function useUpdateClubSettings(
   return useMutation({
     mutationFn: (vars) => updateClubSettings({ clubId, patch: vars.patch }),
     onSuccess: () => invalidateKeys(qc, clubOwnerSettingsKeys(clubId)),
+  });
+}
+
+export interface SetClubRoleVars {
+  userId: string;
+  role: ClubMemberRole;
+  expiresAt?: string | null;
+}
+
+/**
+ * Zmiana roli czlonka Z POZIOMU KLUBU (prowadzacy), nie z panelu (administrator).
+ * Uniewaznia poddrzewo klubu, bo lista czlonkow i naglowek czytaja te sama role.
+ */
+export function useSetClubMemberRole(
+  clubId: string,
+): UseMutationResult<boolean, Error, SetClubRoleVars> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars) => setClubMemberRole({ clubId, ...vars }),
+    onSuccess: () => invalidateKeys(qc, clubCardKeys(clubId)),
   });
 }

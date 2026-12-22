@@ -56,7 +56,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 
 /** Domknięcia mutacji React Query, w kształcie, w jakim organizm je podaje. */
-/** Kształt wyniku `useRevealClubAuthor` (src/lib/clubs/api.ts revealClubAuthor). */
+/** Kształt wyniku `useRevealClubAuthor` (src/lib/clubs/adminApi.ts revealClubAuthor). */
 type RevealResult = { authorId: string; displayName: string; profileSlug: string | null };
 
 interface MutationHandlers<T> {

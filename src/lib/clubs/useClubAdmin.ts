@@ -11,9 +11,8 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { editClubReply, editClubThread } from "./api";
 import {
-  editClubReply,
-  editClubThread,
   fetchAdminClub,
   fetchAdminClubGroups,
   fetchAdminClubStats,
@@ -21,7 +20,6 @@ import {
   checkClubSlugAvailable,
   deleteClubGroup,
   inviteClubSegment,
-  setClubMemberRole,
   previewClubCapabilities,
   previewClubSegment,
   removeClubMember,
@@ -30,10 +28,9 @@ import {
   upsertClubGroup,
   upsertClubMember,
   type AdminClubsPage,
-} from "./api";
+} from "./adminApi";
 import { adminClubKeys, clubKeys } from "./queryKeys";
 import {
-  clubCardKeys,
   clubGroupsKeys,
   clubModerationKeys,
   clubSettingsKeys,
@@ -174,26 +171,6 @@ export function useUpsertClubMember(
   return useMutation({
     mutationFn: (input) => upsertClubMember({ ...input, clubId }),
     onSuccess: () => invalidateKeys(qc, clubSettingsKeys(clubId)),
-  });
-}
-
-export interface SetClubRoleVars {
-  userId: string;
-  role: ClubMemberRole;
-  expiresAt?: string | null;
-}
-
-/**
- * Zmiana roli czlonka Z POZIOMU KLUBU (prowadzacy), nie z panelu (administrator).
- * Uniewaznia poddrzewo klubu, bo lista czlonkow i naglowek czytaja te sama role.
- */
-export function useSetClubMemberRole(
-  clubId: string,
-): UseMutationResult<boolean, Error, SetClubRoleVars> {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (vars) => setClubMemberRole({ clubId, ...vars }),
-    onSuccess: () => invalidateKeys(qc, clubCardKeys(clubId)),
   });
 }
 

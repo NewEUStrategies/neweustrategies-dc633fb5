@@ -17,11 +17,10 @@
 // Edycja okładki stoi TUTAJ, a nie w panelu administracyjnym: zmienia ją
 // prowadzenie klubu, patrząc na to, co zmienia. Przycisk widzi wyłącznie ten,
 // kto ma `can_moderate` - baza i tak sprawdzi to po raz drugi.
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
 import { Landmark, MessagesSquare, PenLine, ShieldQuestion, Users2 } from "lucide-react";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { Badge } from "@/components/ui/badge";
@@ -29,14 +28,18 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ClubStatPill } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubTopicChip } from "@/components/clubs/atoms/ClubTopicChip";
-import { ClubCoverEditor } from "@/components/clubs/molecules/ClubCoverEditor";
-import { ClubCoverPositionEditor } from "@/components/clubs/molecules/ClubCoverPositionEditor";
 import { useClubTopics } from "@/lib/clubs/useClubTopics";
 import { clubCoverObjectPosition, normalizeClubCoverPositionY } from "@/lib/clubs/coverFrame";
 import { clubMonogram } from "@/lib/clubs/clubMonogram";
-import { clubKeys } from "@/lib/clubs/queryKeys";
 import type { ClubViewRow } from "@/lib/clubs/types";
 import { formatNumber, uiLang } from "@/lib/i18n/format";
+
+// Okładkę zmienia tylko prowadzenie klubu - czytelnik nie pobiera edytorów.
+const ClubCoverTools = lazy(() =>
+  import("@/components/clubs/molecules/ClubCoverTools").then((m) => ({
+    default: m.ClubCoverTools,
+  })),
+);
 
 export function ClubHubIdentity({
   club,
@@ -53,7 +56,6 @@ export function ClubHubIdentity({
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const { topics } = useClubTopics();
-  const queryClient = useQueryClient();
   // Pas okładki mierzy edytor kadrowania przy otwarciu: proporcja tego pasa
   // zmienia się z szerokością ekranu, więc stała w podglądzie kłamałaby.
   const coverFrameRef = useRef<HTMLDivElement>(null);
@@ -64,7 +66,6 @@ export function ClubHubIdentity({
       ? club.cover_image_url
       : null;
   const coverPositionY = normalizeClubCoverPositionY(club.cover_position_y);
-  const canEditCover = club.can_moderate === true;
 
   return (
     <header
@@ -109,22 +110,15 @@ export function ClubHubIdentity({
           className="club-cover-fade pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-32"
           aria-hidden="true"
         />
-        {canEditCover ? (
-          <div className="absolute right-2 top-2 flex flex-col items-end gap-1.5 sm:right-3 sm:top-3">
-            <ClubCoverEditor
-              clubId={club.id}
-              hasCover={coverUrl !== null}
-              onChanged={() => void queryClient.invalidateQueries({ queryKey: clubKeys.all })}
-            />
-            <ClubCoverPositionEditor
+        {club.can_moderate === true ? (
+          <Suspense fallback={null}>
+            <ClubCoverTools
               clubId={club.id}
               coverImageUrl={coverUrl}
               positionY={coverPositionY}
               frameRef={coverFrameRef}
-              canEdit={canEditCover}
-              onChanged={() => void queryClient.invalidateQueries({ queryKey: clubKeys.all })}
             />
-          </div>
+          </Suspense>
         ) : null}
       </div>
 

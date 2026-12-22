@@ -1,6 +1,6 @@
 // Discussion Club - hooki danych. MODUL ZGODNOSCI.
 //
-// Implementacja mieszka teraz w SZESCIU plikach domenowych, a ten zostaje
+// Implementacja mieszka teraz w plikach domenowych, a ten zostaje
 // jako jedno wejscie dla 29 konsumentow w `src/`. Podzial nastapil, bo plik
 // urosl do 1 258 linii i 70 hookow - jeden import z tego modulu wciagal do
 // grafu takze kolejke moderacji, katalog zaproszen i wyszukiwarke, niezaleznie
@@ -41,34 +41,42 @@ export {
   useModeratorEditThread,
   useRemoveClubMember,
   useReorderClubGroups,
-  useSetClubMemberRole,
   useUpsertClub,
   useUpsertClubGroup,
   useUpsertClubMember,
 } from "./useClubAdmin";
-export type { InviteSegmentVars, SetClubRoleVars } from "./useClubAdmin";
+export type { InviteSegmentVars } from "./useClubAdmin";
 
-// zaproszenia i samoobsluga czlonkostwa
+// zaproszenia w panelu
 export {
-  useAcceptClubRules,
   useClubInvitations,
   useClubInviteLinks,
   useCreateClubInviteLink,
   useInviteClubMember,
   useInviteClubMemberByEmail,
+  useRevokeClubInviteLink,
+} from "./useClubAdminInvites";
+export type { InviteByEmailVars, InviteMemberVars } from "./useClubAdminInvites";
+
+// samoobsluga czlonkostwa i odpowiedz na zaproszenie
+export {
+  useAcceptClubRules,
   useJoinClub,
   useLeaveClub,
   useMyClubInvitations,
   useRedeemClubInviteLink,
   useRespondClubInvitation,
-  useRevokeClubInviteLink,
   useSetClubNotifyLevel,
 } from "./useClubInvites";
-export type { InviteByEmailVars, InviteMemberVars } from "./useClubInvites";
 
-// zgloszenie klubu i edycja danych klubu przez prowadzacego
-export { useMyClubProposals, useProposeClub, useUpdateClubSettings } from "./useClubOwner";
-export type { UpdateClubSettingsVars } from "./useClubOwner";
+// zgloszenie klubu, edycja danych klubu i role czlonkow przez prowadzacego
+export {
+  useMyClubProposals,
+  useProposeClub,
+  useSetClubMemberRole,
+  useUpdateClubSettings,
+} from "./useClubOwner";
+export type { SetClubRoleVars, UpdateClubSettingsVars } from "./useClubOwner";
 
 // watki i odpowiedzi
 export {
@@ -97,7 +105,7 @@ export {
 } from "./useClubReactions";
 export type { ToggleReactionVars } from "./useClubReactions";
 
-// moderacja, koordynacja w panelu, wyszukiwanie
+// moderacja i koordynacja w panelu
 export {
   useAdminClubReplies,
   useAdminClubThreads,
@@ -106,16 +114,20 @@ export {
   useBanClubMember,
   useBulkModerateClub,
   useBulkSetClubMemberRole,
-  useClubAnchorSuggestions,
   useClubModerationLog,
   useClubModerationQueue,
   useClubPendingCounts,
+  useModerateClubTarget,
+  useMoveClubThread,
+  useRevealClubAuthor,
+} from "./useClubAdminModeration";
+export type { AdminThreadFilters, ModerateVars } from "./useClubAdminModeration";
+
+// wyszukiwanie, zgloszenia tresci, kotwice
+export {
+  useClubAnchorSuggestions,
   useClubSearch,
   useClubThreadsForAnchor,
   useMarkClubRead,
-  useModerateClubTarget,
-  useMoveClubThread,
   useReportClubContent,
-  useRevealClubAuthor,
 } from "./useClubModeration";
-export type { AdminThreadFilters, ModerateVars } from "./useClubModeration";

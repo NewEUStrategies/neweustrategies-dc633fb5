@@ -59,6 +59,7 @@ const { topicsApiMock, specializationsApiMock, postsApiMock, communityModules, l
 
 vi.mock("@/lib/clubs/topicsApi", () => topicsApiMock);
 vi.mock("@/lib/clubs/specializationsApi", () => specializationsApiMock);
+vi.mock("@/lib/clubs/adminTaxonomyApi", () => ({ ...topicsApiMock, ...specializationsApiMock }));
 vi.mock("@/lib/clubs/postsApi", () => postsApiMock);
 vi.mock("@/lib/community/useCommunityModules", () => ({
   useCommunityModules: () => communityModules.value,
@@ -72,23 +73,24 @@ vi.mock("@/lib/clubs/linkPreview.functions", () => ({
 
 import { CLUB_TOPIC_FALLBACK } from "@/lib/clubs/topicCatalog";
 import { clubKeys } from "@/lib/clubs/queryKeys";
+import { clubTopicKeys, useClubTopics } from "@/lib/clubs/useClubTopics";
 import {
-  clubTopicKeys,
   useAdminClubTopics,
-  useClubTopics,
   useDeleteClubTopic,
   useSetClubTopicActive,
   useUpsertClubTopic,
-} from "@/lib/clubs/useClubTopics";
+} from "@/lib/clubs/useClubAdminTaxonomy";
 import {
   clubSpecializationKeys,
-  useAdminClubSpecializations,
   useClubSpecializations,
   useClubsBySpecialization,
+} from "@/lib/clubs/useClubSpecializations";
+import {
+  useAdminClubSpecializations,
   useDeleteClubSpecialization,
   useSetClubSpecializationActive,
   useUpsertClubSpecialization,
-} from "@/lib/clubs/useClubSpecializations";
+} from "@/lib/clubs/useClubAdminTaxonomy";
 import {
   useClubMediaUrls,
   useClubPosts,

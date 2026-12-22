@@ -78,7 +78,7 @@ export const FEATURES_16 = [
     key: "clubs-api",
     name: "KLUBY: API i zapytania (klub, posty, wątki)",
     patterns: [
-      /^src\/lib\/clubs\/(api|applyApi|postsApi|networkApi|workspaceApi|topicsApi|specializationsApi|coverApi|threadWorkspaceApi)\.ts$/,
+      /^src\/lib\/clubs\/(api|adminApi|applyApi|adminApplicationsApi|postsApi|networkApi|workspaceApi|topicsApi|specializationsApi|adminTaxonomyApi|coverApi|threadWorkspaceApi|rpcPayload)\.ts$/,
       /^src\/lib\/clubs\/(queryKeys|clubInvalidations|publicClub|clubSemantic\.functions|linkPreview\.functions)/,
       /^src\/lib\/clubs\/use(Club|Thread)/,
     ],

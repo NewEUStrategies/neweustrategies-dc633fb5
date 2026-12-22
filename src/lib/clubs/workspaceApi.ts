@@ -6,7 +6,7 @@
 // pusty zbior nawet dla kuratora. To jest celowe - cala autoryzacja zyje
 // w SECURITY DEFINER, a nie w tym pliku.
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import { toJsonPayload } from "./rpcPayload";
 import type {
   ClubActivityPoint,
   ClubDocumentRow,
@@ -18,20 +18,6 @@ import type {
   ClubRsvpState,
   ClubWorkspaceStatsRow,
 } from "./workspaceTypes";
-
-/**
- * Wejscia mutacji ida do RPC jako jsonb. Konwersja przez JSON zamiast przez
- * `as unknown as Json`: obiekt patcha ma wylacznie pola serializowalne, wiec
- * przejscie jest poprawne typowo i - co wazniejsze - ODSIEWA `undefined`,
- * a wlasnie brak klucza znaczy w tym kontrakcie "nie ruszaj pola".
- *
- * `null` przezywa te droge nietkniety, bo `null` znaczy "wyczysc" i to jest
- * inna odpowiedz niz pominiecie.
- */
-function toJsonPayload(input: object): Json {
-  const parsed: unknown = JSON.parse(JSON.stringify(input));
-  return parsed as Json;
-}
 
 // ---------------------------------------------------------------------------
 // Biblioteka dokumentow

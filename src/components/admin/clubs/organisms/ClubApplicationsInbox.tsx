@@ -36,8 +36,8 @@ import {
   fetchAdminClubApplications,
   retryClubApplicationCrmSync,
   setClubApplicationStatus,
-  type ClubApplicationStatus,
-} from "@/lib/clubs/applyApi";
+} from "@/lib/clubs/adminApplicationsApi";
+import type { ClubApplicationStatus } from "@/lib/clubs/applyApi";
 import {
   isNotifiableStatus,
   notifyClubApplicationStatus,

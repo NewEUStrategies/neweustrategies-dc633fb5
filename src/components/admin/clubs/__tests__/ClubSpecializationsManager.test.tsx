@@ -37,10 +37,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type {
-  ClubSpecializationAdminRow,
-  ClubSpecializationUpsertInput,
-} from "@/lib/clubs/specializationsApi";
+import type { ClubSpecializationAdminRow } from "@/lib/clubs/specializationsApi";
+import type { ClubSpecializationUpsertInput } from "@/lib/clubs/adminTaxonomyApi";
 
 interface Wynik<T> {
   onSuccess: (value: T) => void;
@@ -190,7 +188,7 @@ vi.mock("@/components/ui/alert-dialog", () => {
     ),
   };
 });
-vi.mock("@/lib/clubs/useClubSpecializations", () => ({
+vi.mock("@/lib/clubs/useClubAdminTaxonomy", () => ({
   useAdminClubSpecializations: () => ({
     data: h.rows,
     isLoading: h.isLoading,

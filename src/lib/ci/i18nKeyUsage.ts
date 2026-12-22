@@ -467,8 +467,9 @@ export function scanTranslationCalls(file: string, rawSource: string): KeyUsage[
 
 /**
  * Gołe literały w kształcie klucza (stałe, mapy kodów błędów, propsy typu
- * `emptyKey="network.introductions.emptyBridge"`). Ograniczone do podanych
- * korzeni, żeby nie łapać ścieżek importów ani nazw pól.
+ * `emptyKey="network.introductions.emptyBridge"`) i klucze sklejane poza `t()`
+ * (`labelKey: `club.planTier.${tier}``). Ograniczone do podanych korzeni, żeby
+ * nie łapać ścieżek importów ani nazw pól.
  */
 export function scanKeyReferences(
   file: string,
@@ -496,6 +497,20 @@ export function scanKeyReferences(
     }
     match = literals.exec(source);
   }
+  for (const template of source.matchAll(/`[A-Za-z0-9_.]+\$\{/g)) {
+    const parsed = templateHead(template[0]);
+    if (parsed === null) continue;
+    if (!referencePrefixes.some((p) => `${parsed.head}.`.startsWith(`${p}.`))) continue;
+    out.push({
+      key: parsed.head,
+      kind: parsed.kind,
+      file,
+      line: lineOf(source, template.index),
+      defaultValue: null,
+      plural: false,
+      returnsObjects: false,
+    });
+  }
   return out;
 }
 
@@ -509,9 +524,10 @@ export function scanKeyUsage(
   const references = scanKeyReferences(file, source, options.referencePrefixes ?? []);
   const seen = new Set(calls.map((u) => `${u.kind}:${u.key}`));
   const extra = references.filter((u) => {
+    const id = `${u.kind}:${u.key}`;
     const literalDup = seen.has(`literal:${u.key}`) || seen.has(`prefix:${u.key}`);
-    if (literalDup || seen.has(`reference:${u.key}`)) return false;
-    seen.add(`reference:${u.key}`);
+    if (seen.has(id) || (u.kind === "reference" && literalDup)) return false;
+    seen.add(id);
     return true;
   });
   return [...calls, ...extra];
