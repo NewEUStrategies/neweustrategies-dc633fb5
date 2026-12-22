@@ -47,11 +47,17 @@ describe("geometria szkieletu panelu = geometria DockPanelShell", () => {
 });
 
 describe("geometria szkieletu skrzynki = geometria ChatSideDrawer", () => {
-  it.each(["w-[320px]", "max-w-[85vw]"])("`%s` jest w OBU plikach", (cls) => {
-    expect(drawerSource, `ChatSideDrawer zgubił ${cls}`).toContain(cls);
+  // Całe klasy, nie podciągi: `w-[320px]` siedzi też w `sm:w-[320px]`, więc
+  // szkielet węższy od skrzynki na telefonie przechodził niezauważony.
+  const drawerClass = /"wd-drawer ([^"]+)"/.exec(drawerSource)?.[1]?.split(/\s+/) ?? [];
+  const widthClasses = (classes: Iterable<string>): string[] =>
+    [...classes].filter((cls) => /^(?:[a-z-]+:)*(?:max-|min-)?w-/.test(cls)).sort();
+
+  it("szerokość jest identyczna na każdym progu, także na telefonie", () => {
     render(<DockDrawerSkeleton bottomOffset={40} />);
     const node = screen.getAllByRole("status")[0];
-    expect(node?.className, `szkielet skrzynki zgubił ${cls}`).toContain(cls);
+    expect(widthClasses(drawerClass)).toEqual(["sm:max-w-[85vw]", "sm:w-[320px]", "w-full"]);
+    expect(widthClasses(node?.classList ?? [])).toEqual(widthClasses(drawerClass));
   });
 
   it("odsunięcie od dołu jest przekazane, żeby szkielet nie wchodził pod pasek", () => {

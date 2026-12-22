@@ -36,7 +36,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { ClubTopicAdminRow } from "@/lib/clubs/topicCatalog";
-import type { ClubTopicUpsertInput } from "@/lib/clubs/topicsApi";
+import type { ClubTopicUpsertInput } from "@/lib/clubs/adminTaxonomyApi";
 
 /** Kształt drugiego argumentu `mutate` - tylko to, co organizm przekazuje. */
 interface Wynik<T> {
@@ -161,7 +161,7 @@ vi.mock("@/components/ui/alert-dialog", () => {
     ),
   };
 });
-vi.mock("@/lib/clubs/useClubTopics", () => ({
+vi.mock("@/lib/clubs/useClubAdminTaxonomy", () => ({
   useAdminClubTopics: () => ({
     data: h.rows,
     isLoading: h.isLoading,

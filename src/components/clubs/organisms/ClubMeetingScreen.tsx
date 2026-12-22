@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
+import { ClubMeetingAgenda } from "@/components/clubs/molecules/ClubMeetingAgenda";
 import { ClubPersonCard } from "@/components/clubs/molecules/ClubPersonCard";
 import {
   ClubEventKindIcon,
@@ -226,7 +227,7 @@ export function ClubMeetingScreen({
                     className={cn(
                       "inline-flex h-9 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors",
                       active
-                        ? "border-primary bg-primary text-primary-foreground dark:bg-primary/15 dark:text-foreground"
+                        ? "border-transparent bg-primary text-primary-foreground dark:bg-primary/15 dark:text-foreground"
                         : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
                     )}
                   >
@@ -238,6 +239,8 @@ export function ClubMeetingScreen({
           </div>
         ) : null}
       </section>
+
+      <ClubMeetingAgenda clubId={clubId} event={event} />
 
       {/* KTO BĘDZIE - powód istnienia tej strony. */}
       <section>
@@ -289,6 +292,7 @@ export function ClubMeetingScreen({
                               displayName={row.display_name}
                               displayAvatar={row.avatar_url}
                               compact
+                              showLabel
                             />
                           )
                         }

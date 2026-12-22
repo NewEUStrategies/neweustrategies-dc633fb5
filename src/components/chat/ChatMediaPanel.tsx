@@ -11,7 +11,9 @@ import { useAttachmentUrl, formatBytes } from "@/lib/chat/attachments";
 import { useConversationAttachments, type ChatAttachmentRow } from "@/lib/chat/useMessages";
 import { useStarredMessages, type StarredEntry } from "@/lib/chat/stars";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
+import { TOUCH_TAB } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
+import { ChatMessageText } from "./ChatMessageText";
 
 type Tab = "photos" | "files" | "starred";
 
@@ -20,6 +22,8 @@ interface Props {
   readonly enabled: boolean;
   readonly onClose: () => void;
   readonly className?: string;
+  /** Krąg: slug -> nazwa członka (oznaczone gwiazdką). */
+  readonly mentionNames?: ReadonlyMap<string, string>;
   /** Pre-supplied rows (bot mode: always empty). */
   readonly localRows?: ReadonlyArray<ChatAttachmentRow>;
 }
@@ -93,17 +97,26 @@ function FileRow({ row, lang }: { row: ChatAttachmentRow; lang: string }) {
   );
 }
 
-function StarredRow({ entry, lang }: { entry: StarredEntry; lang: ChatLang }) {
+function StarredRow({
+  entry,
+  lang,
+  mentionNames,
+}: {
+  entry: StarredEntry;
+  lang: ChatLang;
+  mentionNames?: ReadonlyMap<string, string>;
+}) {
   const { t } = useTranslation();
   const message = entry.message;
   if (!message) return null;
   const label =
-    message.kind === "text"
-      ? (message.body ?? "")
-      : message.kind === "audio"
-        ? t("chat.voice.message")
-        : (message.attachment_name ??
-          (message.kind === "image" ? t("chat.photo") : t("chat.file")));
+    message.kind === "text" ? (
+      <ChatMessageText text={message.body ?? ""} mentions={mentionNames} />
+    ) : message.kind === "audio" ? (
+      t("chat.voice.message")
+    ) : (
+      (message.attachment_name ?? (message.kind === "image" ? t("chat.photo") : t("chat.file")))
+    );
   return (
     <div className="rounded-[6px] border border-border/60 bg-background px-2.5 py-2">
       <p className="line-clamp-3 text-[12px] leading-snug">
@@ -125,6 +138,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
   enabled,
   onClose,
   className,
+  mentionNames,
   localRows,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -158,7 +172,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
         <button
           type="button"
           onClick={onClose}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label={t("chat.mediaPanel.close")}
           title={t("chat.mediaPanel.close")}
         >
@@ -176,6 +190,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
           aria-selected={tab === "photos"}
           onClick={() => setTab("photos")}
           className={cn(
+            TOUCH_TAB,
             "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors",
             tab === "photos"
               ? "bg-muted text-foreground"
@@ -192,6 +207,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
           aria-selected={tab === "files"}
           onClick={() => setTab("files")}
           className={cn(
+            TOUCH_TAB,
             "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors",
             tab === "files"
               ? "bg-muted text-foreground"
@@ -209,6 +225,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
             aria-selected={tab === "starred"}
             onClick={() => setTab("starred")}
             className={cn(
+              TOUCH_TAB,
               "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors",
               tab === "starred"
                 ? "bg-muted text-foreground"
@@ -233,7 +250,12 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
           ) : (
             <div className="flex flex-col gap-1.5">
               {starred.map((entry) => (
-                <StarredRow key={entry.message_id} entry={entry} lang={lang} />
+                <StarredRow
+                  key={entry.message_id}
+                  entry={entry}
+                  lang={lang}
+                  mentionNames={mentionNames}
+                />
               ))}
             </div>
           )

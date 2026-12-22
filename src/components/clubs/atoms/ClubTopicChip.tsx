@@ -22,15 +22,15 @@ const BASE =
   "inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-lg border font-medium leading-none transition-colors";
 
 const SIZES: Record<ClubTopicChipSize, string> = {
-  // Mobile schodzi o stopień niżej, ale nigdy poniżej 11 px - poniżej tej
-  // wartości etykieta przestaje być czytelna na telefonie.
+  // W klubie oba stopnie mają tę samą podłogę 12 px (`--tt-fs-xs`) - poniżej
+  // tej wartości etykieta przestaje być czytelna na telefonie.
   sm: "px-2 py-1 text-[11px]",
   md: "px-2.5 py-1 text-[11px] sm:text-xs",
 };
 
 const TONES = {
   quiet: "border-border/60 bg-muted/40 text-muted-foreground",
-  active: "border-primary bg-primary text-primary-foreground",
+  active: "border-transparent bg-primary text-primary-foreground",
   outline: "border-primary/40 bg-primary/5 text-foreground",
 } as const;
 

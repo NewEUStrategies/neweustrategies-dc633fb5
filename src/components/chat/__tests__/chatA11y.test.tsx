@@ -115,7 +115,7 @@ vi.mock("@/lib/chat/useMessages", async () => {
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: vi.fn() }),
-    useEditMessage: () => ({ mutate: vi.fn() }),
+    useEditMessage: () => ({ mutateAsync: vi.fn() }),
     useDeleteMessage: () => ({ mutate: vi.fn() }),
     useDiscardFailedMessage: () => vi.fn(),
     useToggleReaction: () => ({ mutate: vi.fn() }),
@@ -685,6 +685,32 @@ describe("ChatComposer - audyt axe i etykiety przycisków", () => {
     );
     fireEvent.change(textarea(), { target: { value: "Odpowiedź" } });
     await expectNoAxeViolations(container);
+  });
+
+  it("kompozytor kręgu z otwartą listą osób nie ma naruszeń axe", async () => {
+    const { container } = render(
+      <ChatComposer
+        {...composerProps({
+          mentionables: [
+            {
+              kind: "person",
+              slug: "anna-testowa",
+              name: "Anna Testowa",
+              avatarUrl: null,
+              logoUrl: null,
+              website: null,
+              subtitle: "Analityk",
+              verified: false,
+            },
+          ],
+        })}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "@an" } });
+    await screen.findByRole("listbox", { name: chatPl.chat.group.mentionListLabel });
+    // Rola `combobox` na polu wieloliniowym pochodzi ze wspólnego
+    // `useMentionAutocomplete` i jest zarejestrowana w teście komentarzy.
+    await expectNoAxeViolations(container, { "aria-allowed-role": { enabled: false } });
   });
 
   it("mikrofon, załącznik i emotka mają nazwę Z KLUCZA i18n oraz ikonę `aria-hidden`", () => {

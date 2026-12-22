@@ -228,24 +228,30 @@ export const eventInvalidationMap: Record<DomainEventType, InvalidationRule> = {
   // uniewaznia poddrzewa klubu (licznik poprawia w miejscu), bo odswiezona
   // lista „goracych" przestawialaby karty pod kursorem autora. Szyna dostarcza
   // zdarzenie wlasnie aktorowi, wiec bez tego wyjatku cofalaby te decyzje.
-  // Zostaja odpowiedzi watku - tanie i aktualne takze w innych kartach autora.
+  // Zostaja odpowiedzi watku - tanie i aktualne takze w innych kartach autora -
+  // oraz krotka lista wpisow bez odpowiedzi, z ktorej watek wlasnie zszedl.
   "club_reply.created.v1": (event, ctx) => {
     const repliesKey = clubKeys.repliesAll(eventPayloadText(event, "thread_id"));
-    return isOwnEvent(event, ctx) ? [repliesKey] : [...clubEventKeys(event), repliesKey];
+    return isOwnEvent(event, ctx)
+      ? [repliesKey, ...clubUnansweredKeys(event)]
+      : [...clubEventKeys(event), repliesKey];
   },
   "club_reply.status_changed.v1": (event) => [
     ...clubEventKeys(event),
     clubKeys.repliesAll(eventPayloadText(event, "thread_id")),
   ],
-  // Komentarz pod wpisem: WYLACZNIE komentarze tego wpisu. Nie sciana - jej
-  // przeladowanie wypycha z pierwszej strony karte, pod ktora czytelnik pisze
-  // (patrz `postCommentKeys`), a licznik w karcie poprawia mutacja w miejscu.
+  // Komentarz pod wpisem: komentarze tego wpisu i lista wpisow bez odpowiedzi.
+  // Nie sciana - jej przeladowanie wypycha z pierwszej strony karte, pod ktora
+  // czytelnik pisze (patrz `postCommentKeys`), a licznik w karcie poprawia
+  // mutacja w miejscu.
   // Uszkodzony payload degraduje do szerszego klucza (klub, potem caly modul),
   // ale nie przy wlasnym zdarzeniu - wtedy mutacja juz odswiezyla swoje.
   "club_post_comment.created.v1": (event, ctx) => {
     const clubId = eventPayloadText(event, "club_id");
     const postId = eventPayloadText(event, "post_id");
-    if (clubId !== "" && postId !== "") return [clubKeys.postComments(clubId, postId)];
+    if (clubId !== "" && postId !== "") {
+      return [clubKeys.postComments(clubId, postId), ...clubUnansweredKeys(event)];
+    }
     if (isOwnEvent(event, ctx)) return [];
     return clubId === "" ? [clubKeys.all] : [clubKeys.club(clubId)];
   },
@@ -257,6 +263,11 @@ export const eventInvalidationMap: Record<DomainEventType, InvalidationRule> = {
   // jeden klucz zamiast dwoch, bo licznik i lista i tak zmieniaja sie razem.
   "club_thread.document_added.v1": (event) => clubWorkspaceEventKeys(event),
   "club_thread.milestone_set.v1": (event) => clubWorkspaceEventKeys(event),
+  // Cykl pracy: WYLACZNIE cykle tego klubu, bo strumien od nich nie zalezy.
+  "club_cycle.changed.v1": (event) => {
+    const clubId = eventPayloadText(event, "club_id");
+    return clubId === "" ? [clubKeys.all] : [clubKeys.cycles(clubId)];
+  },
 
   // Event Builder. Kazde z tych zdarzen niesie `event_id`, wiec inwalidacja
   // schodzi do GALEZI JEDNEGO wydarzenia - organizator patrzacy na inne
@@ -686,6 +697,12 @@ function clubEventKeys(event: DomainEventRow): QueryKey[] {
   const keys: QueryKey[] = [clubKeys.all];
   if (clubId !== "") keys.push(clubKeys.club(clubId));
   return keys;
+}
+
+/** Lista wpisow bez odpowiedzi jednego klubu - bez szerokiego uniewaznienia. */
+function clubUnansweredKeys(event: DomainEventRow): QueryKey[] {
+  const clubId = eventPayloadText(event, "club_id");
+  return clubId === "" ? [] : [clubKeys.unansweredAll(clubId)];
 }
 
 /**

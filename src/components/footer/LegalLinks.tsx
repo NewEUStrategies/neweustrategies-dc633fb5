@@ -46,9 +46,9 @@ export interface LegalLinksProps {
 }
 
 // `pb-20` (5rem): listwa jest ostatnią treścią strony, a pływający przycisk
-// „Wróć na górę" (`BackToTop`: `fixed bottom-6 right-6 h-11 w-11`, widoczny na
-// każdej szerokości po przewinięciu) zajmuje pas 1,5-4,25rem od dołu ekranu
-// przy prawej krawędzi. Przy `pb-4` na telefonie (412 px, trzy wiersze) ostatni
+// „Wróć na górę" (`BackToTop`: 44 px, 1,5rem nad dołem albo nad paskiem członka,
+// widoczny na każdej szerokości po przewinięciu) zajmuje pas 1,5-4,25rem od dołu
+// treści przy prawej krawędzi. Przy `pb-4` na telefonie (412 px, trzy wiersze) ostatni
 // link wiersza (RODO/GDPR) stał pod przyciskiem nawet po przewinięciu do końca:
 // stuknięcie trafiało w przycisk, a fokus był zasłonięty (WCAG 2.4.11). 5rem =
 // 4,25rem pasa przycisku + 0,75rem luzu; obie miary w rem, więc zapas trzyma

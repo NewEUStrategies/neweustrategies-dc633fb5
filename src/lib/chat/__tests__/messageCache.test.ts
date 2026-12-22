@@ -163,6 +163,7 @@ describe("retrySendInput", () => {
       failed: true,
     });
     expect(retrySendInput(failed)).toEqual({
+      id: "pending-1",
       conversationId: "conv-1",
       kind: "text",
       body: "spróbuj jeszcze raz",
@@ -188,6 +189,7 @@ describe("retrySendInput", () => {
       body: null,
     };
     expect(retrySendInput(failed)).toEqual({
+      id: "pending-2",
       conversationId: "conv-1",
       kind: "audio",
       body: undefined,

@@ -6,6 +6,8 @@ import { Search, UserRoundSearch } from "lucide-react";
 import { toast } from "sonner";
 import { usePeopleSearch, useStartConversation } from "@/lib/chat/useConversations";
 import { useOnlineUsers } from "@/lib/chat/presence";
+import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
+import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
 import { ProfileBadges } from "@/components/profile/ProfileBadges";
 import { ChatAvatar } from "./ChatAvatar";
 
@@ -41,7 +43,7 @@ export function NewChatSearch({ onOpened }: { onOpened: (conversationId: string)
             onChange={(e) => setInput(e.target.value)}
             placeholder={t("chat.searchPeoplePlaceholder")}
             aria-label={t("chat.searchPeoplePlaceholder")}
-            className="h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>
@@ -65,30 +67,28 @@ export function NewChatSearch({ onOpened }: { onOpened: (conversationId: string)
                   type="button"
                   disabled={start.isPending}
                   onClick={() =>
-                    start.mutate(person.id, {
-                      onSuccess: (conversationId) => onOpened(conversationId),
-                      onError: (err) => {
-                        const msg = err instanceof Error ? err.message : "";
-                        // ExpertRequestDialog otwiera się z busa - nie duplikujemy toastem.
-                        if (msg.includes("chat: expert requires request")) return;
-                        if (msg.includes("chat: tier disabled")) {
-                          toast.error(t("expertRequest.chatGate.tierDisabledToast"), {
-                            action: {
-                              label: t("expertRequest.chatGate.openPricing"),
-                              onClick: () => {
-                                window.location.href = "/pricing";
-                              },
-                            },
-                          });
-                          return;
-                        }
-                        toast.error(
-                          msg.includes("not in your network")
-                            ? t("chat.notInNetwork")
-                            : t("chat.startError"),
-                        );
+                    start.mutate(
+                      {
+                        peerId: person.id,
+                        peerName: person.display_name,
+                        peerAvatar: person.avatar_url,
                       },
-                    })
+                      {
+                        onSuccess: (conversationId) => onOpened(conversationId),
+                        onError: (err) => {
+                          const kind = classifyStartConversationError(err);
+                          // ExpertRequestDialog otwiera się z busa - nie duplikujemy toastem.
+                          if (kind === "expertGate") return;
+                          if (kind === "tierDisabled") {
+                            toastChatTierUpsell(t);
+                            return;
+                          }
+                          toast.error(
+                            kind === "notInNetwork" ? t("chat.notInNetwork") : t("chat.startError"),
+                          );
+                        },
+                      },
+                    )
                   }
                   className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-muted/60 disabled:opacity-60"
                 >

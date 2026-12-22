@@ -79,7 +79,7 @@ export function ClubProposeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent data-club-fields="" className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("club.propose.title")}</DialogTitle>
           <DialogDescription>{t("club.propose.description")}</DialogDescription>

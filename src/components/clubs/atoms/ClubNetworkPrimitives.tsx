@@ -52,7 +52,8 @@ export function ClubPresenceAvatar({
   className?: string;
 }) {
   return (
-    <span className={cn("relative inline-flex shrink-0", className)}>
+    // `h-fit`: w rzędzie, który rozciąga dzieci, kropka zjeżdżała na dół karty.
+    <span className={cn("relative inline-flex h-fit shrink-0", className)}>
       <ClubAuthorAvatar name={name} avatarUrl={avatarUrl} size={size} />
       {active ? <ClubPresenceDot className="absolute -bottom-0.5 -right-0.5" /> : null}
     </span>
@@ -199,7 +200,7 @@ export function ClubPersonBadge({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-[15rem] px-2.5 py-2">
+      <TooltipContent side="bottom" data-club-typography="" className="max-w-[15rem] px-2.5 py-2">
         <p className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-popover-foreground">{name}</span>
           {roleLabel !== null ? (
@@ -208,7 +209,7 @@ export function ClubPersonBadge({
             </span>
           ) : null}
         </p>
-        {headline !== null ? <p className="mt-0.5 opacity-80">{headline}</p> : null}
+        {headline !== null ? <p className="mt-0.5 text-xs opacity-80">{headline}</p> : null}
         {topics.length > 0 ? (
           <p className="mt-1.5 flex flex-wrap gap-1">
             {topics.slice(0, 3).map((topic) => (
@@ -217,7 +218,7 @@ export function ClubPersonBadge({
           </p>
         ) : null}
         {statusLabel !== null ? (
-          <p className="mt-1.5 flex items-center gap-1 font-medium text-primary">
+          <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-primary">
             <Activity className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
             {statusLabel}
           </p>

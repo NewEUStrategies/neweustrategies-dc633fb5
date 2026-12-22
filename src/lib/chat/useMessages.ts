@@ -18,16 +18,19 @@ import {
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { expertRequestErrorMessage } from "./expertRequestErrors";
 import { chatKeys } from "./keys";
 import type { ChatMessage, MessageRow, ReactionRow } from "./types";
 import {
   upsertMessageInCache,
   seedMessageInCache,
   removeMessageFromCache,
+  unsentRows,
   type MessagesCursor,
   type MessagesPage,
   type MessagesData,
 } from "./messageCache";
+import { forgetUnsent, storedUnsent, storeUnsent } from "./unsentStore";
 import { toast } from "sonner";
 import i18n from "@/lib/i18n";
 
@@ -37,6 +40,22 @@ export type { MessagesCursor, MessagesPage } from "./messageCache";
 export { canEditMessage, EDIT_WINDOW_MS, retrySendInput } from "./messageCache";
 
 const PAGE_SIZE = 40;
+
+/**
+ * Wiersze bez potwierdzenia, które mają stanąć nad pierwszą stroną historii. Ten,
+ * którego id przyszło z bazy, jednak doszedł - zginęła tylko odpowiedź serwera.
+ */
+function unconfirmedRows(
+  uid: string,
+  conversationId: string,
+  cached: MessagesData | undefined,
+  fromServer: readonly ChatMessage[],
+): ChatMessage[] {
+  const delivered = new Set(fromServer.map((row) => row.id));
+  const live = unsentRows(cached).filter((row) => !delivered.has(row.id));
+  const known = new Set(live.map((row) => row.id));
+  return [...live, ...storedUnsent(uid, conversationId).filter((row) => !known.has(row.id))];
+}
 
 /** Newest-first pages; the UI flattens and reverses for display. */
 export function useMessages(
@@ -49,7 +68,7 @@ export function useMessages(
     enabled: enabled && !!user,
     staleTime: 30_000,
     initialPageParam: null as MessagesCursor | null,
-    queryFn: async ({ pageParam }): Promise<MessagesPage> => {
+    queryFn: async ({ pageParam, client, queryKey }): Promise<MessagesPage> => {
       let q = supabase
         .from("messages")
         .select("*")
@@ -66,9 +85,23 @@ export function useMessages(
       const { data, error } = await q;
       if (error) throw error;
       const rows = data ?? [];
+      // Także starsze strony: w żywym kręgu dostarczony wiersz bywa już za pierwszą.
+      if (user) forgetUnsent(user.id, (id) => rows.some((row) => row.id === id));
       const last = rows[rows.length - 1];
       return {
-        rows,
+        rows: pageParam
+          ? rows
+          : [
+              ...(user
+                ? unconfirmedRows(
+                    user.id,
+                    conversationId,
+                    client.getQueryData<MessagesData>(queryKey),
+                    rows,
+                  )
+                : []),
+              ...rows,
+            ],
         nextCursor:
           rows.length === PAGE_SIZE && last ? { createdAt: last.created_at, id: last.id } : null,
       };
@@ -78,6 +111,11 @@ export function useMessages(
 }
 
 export interface SendMessageInput {
+  /**
+   * Id nowego wiersza nadane przez okno rozmowy. Dzięki niemu ponowienie po
+   * zgubionej odpowiedzi serwera trafia w ten sam wiersz, zamiast wysłać drugi.
+   */
+  id?: string;
   conversationId: string;
   kind: "text" | "image" | "file" | "audio";
   /** Text body; doubles as an attachment caption for image/file/audio kinds. */
@@ -88,7 +126,11 @@ export interface SendMessageInput {
   forwarded?: boolean;
 }
 
-export function useSendMessage() {
+/**
+ * `keepFailed: false` dla wysyłki spoza okna rozmowy (przekazanie, wątek z klubu):
+ * ponawia się ją tam, skąd wyszła, więc nieudany dymek byłby drugą kopią do wysłania.
+ */
+export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } = {}) {
   const qc = useQueryClient();
   const { user, tenantId } = useAuth();
 
@@ -99,6 +141,7 @@ export function useSendMessage() {
       const { data, error } = await supabase
         .from("messages")
         .insert({
+          ...(input.id ? { id: input.id } : {}),
           conversation_id: input.conversationId,
           tenant_id: tenantId,
           sender_id: user.id,
@@ -114,12 +157,21 @@ export function useSendMessage() {
         })
         .select("*")
         .single();
-      if (error) throw error;
-      return data;
+      if (!error) return data;
+      if (error.code !== "23505" || !input.id) throw error;
+      // Poprzednia próba doszła, zginęła tylko odpowiedź.
+      const sent = await supabase.from("messages").select("*").eq("id", input.id).maybeSingle();
+      if (!sent.data) throw sent.error ?? error;
+      return sent.data;
     },
     onMutate: async (input) => {
-      if (!user || !tenantId) return { tempId: "", conversationId: input.conversationId };
+      if (!user) return { tempId: "", conversationId: input.conversationId, reload: false };
       const key = chatKeys.messages(user.id, input.conversationId);
+      // Bez wczytanej historii nowa wiadomość staje się w pamięci całą rozmową,
+      // a przerwany niżej odczyt sam nie wróci - w obu wypadkach historię trzeba
+      // doczytać po wysyłce.
+      const cached = qc.getQueryState(key);
+      const reload = !cached?.data || cached.isInvalidated || cached.fetchStatus !== "idle";
       // Cancel any in-flight fetch (initial history load or a background
       // refetch) BEFORE seeding the optimistic row. A brand-new conversation
       // has no cached history yet, so its first send races the initial
@@ -128,11 +180,13 @@ export function useSendMessage() {
       // server message the moment it lands - the bug that dropped the first
       // message of a freshly created thread.
       await qc.cancelQueries({ queryKey: key });
-      const tempId = `pending-${crypto.randomUUID()}`;
+      const tempId = input.id ?? crypto.randomUUID();
       const optimistic: ChatMessage = {
         id: tempId,
         conversation_id: input.conversationId,
-        tenant_id: tenantId,
+        // Bez tenanta wysyłka się nie uda, ale pole jest już puste: treść musi zostać
+        // w dymku do ponowienia. Wiersz w bazie i tak stempluje serwer.
+        tenant_id: tenantId ?? "",
         sender_id: user.id,
         kind: input.kind,
         body: input.body ?? null,
@@ -152,10 +206,13 @@ export function useSendMessage() {
         pending: true,
       };
       qc.setQueryData<MessagesData>(key, (old) => seedMessageInCache(old, optimistic));
-      return { tempId, conversationId: input.conversationId };
+      // Tylko z id: bez niego kopii nie da się rozpoznać w historii.
+      if (keepFailed && input.id) storeUnsent(user.id, optimistic);
+      return { tempId, conversationId: input.conversationId, reload };
     },
     onSuccess: (row, _input, ctx) => {
       if (!user || !ctx) return;
+      forgetUnsent(user.id, (id) => id === ctx.tempId);
       const key = chatKeys.messages(user.id, ctx.conversationId);
       qc.setQueryData<MessagesData>(key, (old) =>
         seedMessageInCache(old, row, { replaceId: ctx.tempId || undefined }),
@@ -167,8 +224,8 @@ export function useSendMessage() {
       // rate limited") as a specific toast, so the user understands why the
       // bubble flipped to failed. Any other error keeps the generic failed
       // state without a noisy toast (the bubble itself signals the retry).
-      const msg = err instanceof Error ? err.message : String(err ?? "");
-      if (/rate limited/i.test(msg)) {
+      // The insert rejects with a plain PostgREST object, not an `Error`.
+      if (/rate limited/i.test(expertRequestErrorMessage(err))) {
         toast.error(i18n.t("chat.rateLimited"));
       }
       if (!user || !ctx?.tempId) return;
@@ -177,12 +234,20 @@ export function useSendMessage() {
         if (!old) return old;
         const pages = old.pages.map((page) => ({
           ...page,
-          rows: page.rows.map((m) =>
-            m.id === ctx.tempId ? { ...m, pending: false, failed: true } : m,
-          ),
+          rows: page.rows.flatMap((m) => {
+            // Wiersz bez `pending` potwierdził już kanał na żywo.
+            if (m.id !== ctx.tempId || !m.pending) return [m];
+            return keepFailed ? [{ ...m, pending: false, failed: true }] : [];
+          }),
         }));
         return { ...old, pages };
       });
+    },
+    onSettled: (_row, _err, _input, ctx) => {
+      if (!user || !ctx?.tempId) return;
+      const queryKey = chatKeys.messages(user.id, ctx.conversationId);
+      // Odczyt zaczęty w trakcie wysyłki (powrót sieci) nie zna jej wyniku.
+      if (ctx.reload || qc.isFetching({ queryKey })) void qc.invalidateQueries({ queryKey });
     },
   });
 }
@@ -256,6 +321,7 @@ export function useDiscardFailedMessage(conversationId: string) {
   return useCallback(
     (messageId: string) => {
       if (!uid) return;
+      forgetUnsent(uid, (id) => id === messageId);
       const key = chatKeys.messages(uid, conversationId);
       qc.setQueryData<MessagesData>(key, (old) => removeMessageFromCache(old, messageId));
     },
@@ -539,6 +605,7 @@ export function useConversationChannel(
           if (!row?.id) return;
           const key = chatKeys.messages(uid, conversationId);
           qc.setQueryData<MessagesData>(key, (old) => (old ? upsertMessageInCache(old, row) : old));
+          if (row.sender_id === uid) forgetUnsent(uid, (id) => id === row.id);
           // No conversations invalidation here: the shared per-user list
           // channel already fires for the same message (participants bump).
         },

@@ -27,6 +27,7 @@ import {
 } from "@/lib/chat/attachments";
 import { usePeerProfiles } from "@/lib/chat/useConversations";
 import { useAuth } from "@/hooks/useAuth";
+import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
 import { ChatAvatar } from "./ChatAvatar";
 import { ChatSurfaceBoundary } from "./ChatSurfaceBoundary";
 import { MessageList } from "./MessageList";
@@ -172,6 +173,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
     previewUrl: string;
   } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useFieldAboveKeyboard(textareaRef);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const blobsRef = useRef<string[]>([]);
@@ -348,7 +350,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
           <button
             type="button"
             onClick={onBack}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.back")}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -380,7 +382,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
         <button
           type="button"
           onClick={() => setMediaHistoryOpen(true)}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label={t("chat.mediaHistory.open")}
           title={t("chat.mediaHistory.open")}
         >
@@ -443,7 +445,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             <button
               type="button"
               onClick={() => setReplyTo(null)}
-              className="shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t("chat.close")}
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -475,7 +477,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             <button
               type="button"
               onClick={clearStaged}
-              className="shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t("chat.close")}
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -502,7 +504,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={botTyping}
-            className="group/attach relative mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            className="group/attach relative mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.attach")}
           >
             <Paperclip className="h-[18px] w-[18px]" aria-hidden />
@@ -548,7 +550,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
           <button
             type="submit"
             disabled={(input.trim().length === 0 && !staged) || botTyping}
-            className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-all hover:brightness-110 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+            className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-all hover:brightness-110 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.send")}
             title={t("chat.send")}
           >

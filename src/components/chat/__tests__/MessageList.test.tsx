@@ -24,7 +24,8 @@
 // RODO: żadnych prawdziwych osób - nadawcy to identyfikatory z `CHAT_IDS`,
 // imiona zmyślone, treści zmyślone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { realT } from "@/test/i18nReal";
@@ -51,6 +52,8 @@ vi.mock("../MessageBubble", () => ({
     groupEnd: boolean;
     repliedAuthorName?: string;
     starred?: boolean;
+    mentionNames?: ReadonlyMap<string, string>;
+    onReport?: unknown;
   }) => (
     <div
       data-testid="bubble"
@@ -60,6 +63,8 @@ vi.mock("../MessageBubble", () => ({
       data-group-end={String(props.groupEnd)}
       data-replied-author={props.repliedAuthorName ?? ""}
       data-starred={String(props.starred === true)}
+      data-mentions={[...(props.mentionNames?.values() ?? [])].join(",")}
+      data-report={String(props.onReport !== undefined)}
     >
       {props.message.body}
     </div>
@@ -108,12 +113,19 @@ class IntersectionObserverStub {
 }
 
 class ResizeObserverStub {
-  observe(): void {}
+  constructor(callback: () => void) {
+    resizeCallbacks.push(callback);
+  }
+  observe(element: Element): void {
+    resizeObserved.push(element);
+  }
   unobserve(): void {}
   disconnect(): void {}
 }
 
 let intersectionObservers: IntersectionObserverStub[] = [];
+let resizeObserved: Element[] = [];
+let resizeCallbacks: Array<() => void> = [];
 
 /** Ostatni żywy obserwator sentinela - strażnik zamiast rzutowania. */
 function lastIntersectionObserver(): IntersectionObserverStub {
@@ -247,6 +259,8 @@ function rowOf(container: HTMLElement, messageId: string): HTMLElement {
 
 beforeEach(() => {
   intersectionObservers = [];
+  resizeObserved = [];
+  resizeCallbacks = [];
   vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 });
@@ -484,6 +498,24 @@ describe("atrybucja nadawcy w kręgu", () => {
   });
 });
 
+describe("krąg - wzmianki i zgłoszenie", () => {
+  it("nazwy członków i zgłoszenie docierają do dymka", () => {
+    renderList({
+      messages: [chatMessage({ id: "m-1" })],
+      mentionNames: new Map([["anna-testowa", "Anna Testowa"]]),
+      onReport: vi.fn(),
+    });
+    expect(bubbles()[0]).toHaveAttribute("data-mentions", "Anna Testowa");
+    expect(bubbles()[0]).toHaveAttribute("data-report", "true");
+  });
+
+  it("bez nich dymek nie dostaje niczego", () => {
+    renderList({ messages: [chatMessage({ id: "m-1" })] });
+    expect(bubbles()[0]).toHaveAttribute("data-mentions", "");
+    expect(bubbles()[0]).toHaveAttribute("data-report", "false");
+  });
+});
+
 describe("cytat - kto jest autorem oryginału", () => {
   it('cytat WŁASNEJ wiadomości podpisuje się „Ty"', () => {
     renderList({
@@ -705,6 +737,41 @@ describe("skok do wyniku wyszukiwania", () => {
   });
 });
 
+describe("trzymanie dna", () => {
+  // Kontener maleje, gdy wysuwa się klawiatura albo pojawia dolny pasek. Treść
+  // ma wtedy ten sam rozmiar, więc obserwowanie samej treści zostawiłoby
+  // ostatnią wiadomość pod krawędzią.
+  it("pilnuje rozmiaru treści i samego kontenera", () => {
+    renderList({ messages: [chatMessage()] });
+    expect(resizeObserved).toContain(logContainer());
+    expect(resizeObserved).toContain(logContainer().firstElementChild);
+  });
+
+  // Wejście z powiadomienia o wzmiance: wątek otwiera się na dole i od razu
+  // skacze. Obserwator rozmiaru odzywa się w pierwszej klatce skoku, gdy lista
+  // jest jeszcze przy dnie - nie wolno mu jej tam przypiąć.
+  it.each([
+    ["trwa skok do wiadomości", "m-1", 690],
+    ["nie ma skoku", null, 1000],
+  ])("zmiana rozmiaru, gdy %s", (_label, jumpToId, expected) => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const props = listProps();
+    const { rerender } = render(<MessageList {...props} />);
+    now += 5000; // historia dochodzi po otwarciu okna
+    const messages = [chatMessage({ id: "m-1" }), chatMessage({ id: "m-2" })];
+    rerender(<MessageList {...props} messages={messages} jumpToId={jumpToId} />);
+
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 690 });
+    fireEvent.scroll(log);
+    now += 16;
+    act(() => resizeCallbacks.forEach((notify) => notify()));
+    expect(log.scrollTop).toBe(expected);
+    clock.mockRestore();
+  });
+});
+
 describe('pigułka „przewiń na dół"', () => {
   it("pojawia się dopiero po odjechaniu od dna i znika po powrocie", () => {
     renderList({ messages: [chatMessage({ id: "m-1" })] });
@@ -751,6 +818,56 @@ describe('pigułka „przewiń na dół"', () => {
 
     expect(screen.getByLabelText(t("chat.unread", { count: 2 }))).toBeTruthy();
     expect(screen.getByLabelText(t("chat.unread", { count: 2 })).textContent).toBe("2");
+  });
+
+  it("własna wysyłka przewija na dół także z historii i nie liczy się jako nieprzeczytana", () => {
+    const old = chatMessage({ id: "m-1" });
+    const props = listProps({ messages: [old] });
+    const { rerender } = render(<MessageList {...props} />);
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(log);
+    const scrollTo = vi.spyOn(log, "scrollTo");
+
+    const sent = chatMessage({ id: "pending-1", sender_id: CHAT_IDS.me, pending: true });
+    rerender(<MessageList {...props} messages={[old, sent]} />);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 }));
+    expect(screen.queryByRole("button", { name: L.scrollToBottom })).toBeNull();
+    expect(screen.queryByLabelText(t("chat.unread", { count: 1 }))).toBeNull();
+  });
+
+  it("nieudana wysyłka na dnie odsłania „Wyślij ponownie”", () => {
+    const sent = chatMessage({ id: "pending-1", sender_id: CHAT_IDS.me, pending: true });
+    const props = listProps({ messages: [sent] });
+    const { rerender } = render(<MessageList {...props} />);
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1046, clientHeight: 300, scrollTop: 700 });
+    fireEvent.scroll(log);
+    const scrollTo = vi.spyOn(log, "scrollTo");
+    rerender(<MessageList {...props} messages={[{ ...sent, pending: false, failed: true }]} />);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1046 }));
+  });
+
+  it("własna wiadomość z innego urządzenia i starsze strony nie są nieprzeczytane", () => {
+    const last = chatMessage({ id: "m-9", created_at: agoIso(5000) });
+    const props = listProps({ messages: [last] });
+    const { rerender } = render(<MessageList {...props} />);
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(log);
+
+    // Skok do trafienia wyszukiwarki dociąga strony nad znaną historią.
+    const older = [
+      chatMessage({ id: "m-1", created_at: agoIso(9000) }),
+      chatMessage({ id: "m-2", created_at: agoIso(8000) }),
+    ];
+    const mine = chatMessage({ id: "m-10", sender_id: CHAT_IDS.me, created_at: agoIso(3000) });
+    rerender(<MessageList {...props} messages={[...older, last, mine]} />);
+    expect(screen.getByRole("button", { name: L.scrollToBottom }).textContent).toBe("");
+
+    const theirs = chatMessage({ id: "m-11", created_at: agoIso(1000) });
+    rerender(<MessageList {...props} messages={[...older, last, mine, theirs]} />);
+    expect(screen.getByLabelText(t("chat.unread", { count: 1 }))).toBeTruthy();
   });
 
   it("powrót na dno zeruje licznik nowych", () => {
@@ -822,9 +939,34 @@ describe("stopka - potwierdzenia odczytu", () => {
     expect(screen.getByText(L.seen)).toBeTruthy();
   });
 
+  it("telefon poziomo z klawiaturą: wiersz potwierdzenia oddaje miejsce wiadomościom", () => {
+    const phone = stubTouchScreen(844, 390);
+    const mine = chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(60_000) });
+    renderList({ messages: [mine], peerLastReadAt: agoIso(30_000) });
+
+    const row = () => screen.getByText(L.seen).parentElement;
+    expect(row()).not.toHaveClass("hidden");
+    phone.resize(844, 200);
+    expect(row()).toHaveClass("hidden");
+    vi.unstubAllGlobals();
+  });
+
   it("odczyt SPRZED ostatniej własnej wiadomości nie kłamie o wyświetleniu", () => {
     const mine = chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(30_000) });
     renderList({ messages: [mine], peerLastReadAt: agoIso(60_000) });
+
+    expect(screen.queryByText(L.seen)).toBeNull();
+  });
+
+  it("REGRESJA: pod nieudaną wiadomością nie ma „wyświetlone”", () => {
+    const failed = { sender_id: CHAT_IDS.me, failed: true, created_at: agoIso(60_000) };
+    renderList({
+      messages: [
+        chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(90_000) }),
+        chatMessage({ id: "m-2", ...failed }),
+      ],
+      peerLastReadAt: agoIso(30_000),
+    });
 
     expect(screen.queryByText(L.seen)).toBeNull();
   });

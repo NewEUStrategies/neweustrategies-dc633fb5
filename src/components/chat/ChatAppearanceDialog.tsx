@@ -133,13 +133,13 @@ function NicknameRow({
               if (e.key === "Escape") setEditing(false);
             }}
             aria-label={t("chat.appearance.nicknameEdit", { name: realName })}
-            className="h-8 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-8 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <button
             type="button"
             onClick={save}
             disabled={setNickname.isPending}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             aria-label={t("chat.appearance.nicknameSave")}
             title={t("chat.appearance.nicknameSave")}
           >
@@ -148,7 +148,7 @@ function NicknameRow({
           <button
             type="button"
             onClick={() => setEditing(false)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-border/60 text-muted-foreground transition-colors hover:bg-muted"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 border border-border/60 text-muted-foreground transition-colors hover:bg-muted"
             aria-label={t("chat.close")}
             title={t("chat.close")}
           >
@@ -173,7 +173,7 @@ function NicknameRow({
           <button
             type="button"
             onClick={startEdit}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label={t("chat.appearance.nicknameEdit", { name: realName })}
             title={t("chat.appearance.nicknameEdit", { name: realName })}
           >
@@ -273,10 +273,12 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
                         style={{
                           background:
                             "linear-gradient(135deg, var(--chat-user-from), var(--chat-user-to))",
+                          color: "var(--chat-user-foreground)",
                         }}
+                        data-icon-inherit
                         aria-hidden
                       >
-                        {active && <Check className="h-4 w-4 text-white" aria-hidden />}
+                        {active && <Check className="h-4 w-4" aria-hidden />}
                       </span>
                     </span>
                     <span className="w-full truncate text-center text-[10.5px] leading-tight text-muted-foreground">
@@ -352,7 +354,7 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
                     aria-checked={active}
                     onClick={() => pickQuickEmoji(emoji)}
                     className={cn(
-                      "flex h-9 w-9 items-center justify-center rounded-[6px] border text-lg leading-none transition-colors",
+                      "flex h-9 w-9 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 border text-lg leading-none transition-colors",
                       "motion-safe:transition-transform motion-safe:hover:scale-110",
                       active ? "border-ring bg-muted" : "border-border/60 hover:bg-muted/60",
                     )}

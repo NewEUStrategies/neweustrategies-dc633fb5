@@ -67,7 +67,13 @@ vi.mock("@/lib/clubs/postsApi", async (importOriginal) => {
 
 import { ClubPostComposer } from "@/components/clubs/molecules/ClubPostComposer";
 import { ClubInlineEditor } from "@/components/clubs/molecules/ClubInlineEditor";
-import { CLUB_IDS, clubRpc, resetClubRpc } from "@/test/clubs/fixtures";
+import {
+  clearFeedDrafts,
+  clubPostDraftKey,
+  readFeedDraft,
+} from "@/components/clubs/molecules/feedDrafts";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { CLUB_IDS, clubGroupRow, clubRpc, resetClubRpc } from "@/test/clubs/fixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { translateKey } from "@/test/i18nStub";
 
@@ -121,6 +127,9 @@ function typeBody(value: string): HTMLTextAreaElement {
 
 beforeEach(() => {
   resetClubRpc();
+  // Szkic wpisu żyje w rejestrze MODUŁU - bez sprzątania test dziedziczyłby
+  // tekst poprzedniego.
+  clearFeedDrafts();
   h.toast.success.mockReset();
   h.toast.error.mockReset();
   h.upload.mockReset();
@@ -262,6 +271,157 @@ describe("ClubPostComposer - payload wysyłki", () => {
   });
 });
 
+describe("ClubPostComposer - szkic poza komponentem", () => {
+  const KEY = clubPostDraftKey(CLUB_IDS.club);
+
+  it("niewysłane zdanie wraca po odmontowaniu, osobno dla klubu i dla wątku", () => {
+    const first = renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    typeBody("Pół zdania");
+    first.unmount();
+
+    const again = renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    expect(bodyField()).toHaveValue("Pół zdania");
+    again.unmount();
+
+    renderWithQueryClient(
+      <ClubPostComposer clubId={CLUB_IDS.club} threadId={CLUB_IDS.thread} canPost />,
+    );
+    expect(bodyField()).toHaveValue("");
+  });
+
+  // Callbacki `mutate` milkną po odmontowaniu: szkic wpisu, który JUŻ stoi na
+  // ścianie, czekałby wtedy gotowy do wysłania drugi raz.
+  it("wyjście z huba w trakcie wysyłki nie zostawia szkicu opublikowanego wpisu", async () => {
+    let open = (): void => undefined;
+    h.gate = new Promise<void>((resolve) => {
+      open = () => resolve();
+    });
+    const view = renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    typeBody("Wpis wysłany przed wyjściem");
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
+    view.unmount();
+    expect(readFeedDraft(KEY)).toBe("Wpis wysłany przed wyjściem");
+
+    open();
+    await waitFor(() => expect(readFeedDraft(KEY)).toBe(""));
+  });
+
+  it("mówi panelowi, czy jest co stracić, i zgłasza publikację", async () => {
+    const dirty = vi.fn<(value: boolean) => void>();
+    const published = vi.fn<() => void>();
+    renderWithQueryClient(
+      <ClubPostComposer
+        clubId={CLUB_IDS.club}
+        canPost
+        onDirtyChange={dirty}
+        onPublished={published}
+      />,
+    );
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    typeBody("   ");
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    typeBody("Coś do stracenia");
+    expect(dirty).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(published).toHaveBeenCalledTimes(1));
+    expect(dirty).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("ClubPostComposer - dokąd idzie wpis", () => {
+  const GROUPS = [
+    clubGroupRow({ name_pl: "Prawo" }),
+    clubGroupRow({ id: "group-2", name_pl: "Gaz" }),
+  ];
+  /** Kompozytor pod filtrem huba: `read` zmienia dział bez odmontowania. */
+  const mountComposer = (groupId: string | null) => {
+    const ui = (id: string | null) => (
+      <ClubPostComposer clubId={CLUB_IDS.club} groupId={id} groups={GROUPS} canPost />
+    );
+    const { queryClient, rerender, unmount } = renderWithQueryClient(ui(groupId));
+    const read = (id: string | null) =>
+      rerender(<QueryClientProvider client={queryClient}>{ui(id)}</QueryClientProvider>);
+    return { read, unmount };
+  };
+  const target = () => screen.getByText(/^club\.post\.target/).textContent;
+  const into = (place: string) => translateKey("club.post.target", { place });
+
+  it("puste pole idzie za czytanym działem, a przycisk mówi, dokąd publikuje", () => {
+    const { read } = mountComposer(CLUB_IDS.group);
+    expect(target()).toBe(into("Prawo"));
+    expect(publishButton()).toHaveAccessibleDescription(into("Prawo"));
+    read(null);
+    expect(target()).toBe(into("club.post.wholeClub"));
+  });
+
+  it("REGRESJA: wpis zaczęty w dziale zostaje w nim po zdjęciu filtra i po powrocie", async () => {
+    const first = mountComposer(CLUB_IDS.group);
+    typeBody("Uwaga tylko dla działu");
+    // „?post=" z powiadomienia i „Wszystkie działy" zdejmują filtr huba.
+    first.read(null);
+    expect(target()).toBe(into("Prawo"));
+    first.unmount();
+
+    mountComposer(null);
+    expect(bodyField()).toHaveValue("Uwaga tylko dla działu");
+    expect(target()).toBe(into("Prawo"));
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
+    expect(clubRpc.lastCall(CREATE_RPC)?.arg("p_group_id")).toBe(CLUB_IDS.group);
+
+    // Następny wpis zaczyna się tam, gdzie autor jest teraz.
+    await waitFor(() => expect(target()).toBe(into("club.post.wholeClub")));
+  });
+
+  it("wpis zaczęty w całym klubie zmienia dział dopiero na życzenie", async () => {
+    const { read } = mountComposer(null);
+    typeBody("Dla wszystkich");
+    read("group-2");
+    expect(target()).toBe(into("club.post.wholeClub"));
+    fireEvent.click(
+      screen.getByRole("button", { name: translateKey("club.post.retarget", { place: "Gaz" }) }),
+    );
+    expect(target()).toBe(into("Gaz"));
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
+    expect(clubRpc.lastCall(CREATE_RPC)?.arg("p_group_id")).toBe("group-2");
+  });
+
+  it("nazwa działu, którego nie ma na liście, nie udaje całego klubu", () => {
+    mountComposer("group-zamknieta");
+    expect(target()).toBe(into("club.post.otherSection"));
+  });
+
+  it("klub bez działów nie dostaje zdania o miejscu", () => {
+    renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    expect(screen.queryByText(/^club\.post\.target/)).toBeNull();
+  });
+});
+
+describe("ClubPostComposer - pisanie w trakcie wysyłki", () => {
+  it("REGRESJA: dopisek zostaje w polu, a panel się nie zwija", async () => {
+    let open = (): void => undefined;
+    h.gate = new Promise<void>((resolve) => {
+      open = () => resolve();
+    });
+    const published = vi.fn<() => void>();
+    renderWithQueryClient(
+      <ClubPostComposer clubId={CLUB_IDS.club} canPost onPublished={published} />,
+    );
+    typeBody("Pierwszy wpis.");
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
+    typeBody("Pierwszy wpis. I jeszcze jedno");
+    open();
+
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("club.post.published"));
+    expect(bodyField()).toHaveValue("I jeszcze jedno");
+    expect(published).not.toHaveBeenCalled();
+  });
+});
+
 describe("ClubPostComposer - załączniki", () => {
   it("wybrane pliki wgrywają się od razu i wchodzą na listę", async () => {
     h.upload
@@ -310,6 +470,8 @@ describe("ClubPostComposer - załączniki", () => {
     );
     const opened = vi.fn<() => void>();
     fileField(container).addEventListener("click", opened);
+    // Ukryte NAPRAWDĘ: wejście bez nazwy nie ma być przystankiem klawiatury.
+    expect(fileField(container)).not.toBeVisible();
 
     fireEvent.click(mediaButton());
 

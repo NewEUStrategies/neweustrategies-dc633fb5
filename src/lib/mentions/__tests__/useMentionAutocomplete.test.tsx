@@ -15,6 +15,8 @@
 //     bez niego kompozytor w klubie nie podpowiadałby członków klubu.
 // (6) IME: klawisz w trakcie konwersji (japoński, chiński) należy do edytora -
 //     Enter zatwierdza tekst, a nie wstawia podświetlonej osoby.
+// (7) ZAMKNIĘTA LISTA OSÓB (`candidates`, krąg czatu) nie pyta bazy, szuka po
+//     nazwisku ze znakami diakrytycznymi i wstawia ten sam `@slug `.
 //
 // Zapytanie RPC (`useMentionSuggestions`) i opóźnienie są atrapami - mają
 // własne testy; tu liczy się stan i klawiatura.
@@ -70,17 +72,24 @@ const OLA = person("ola-lis", "Ola Lis");
 function key(
   name: string,
   ime: { composing?: boolean; keyCode?: number } = {},
-): KeyboardEvent<HTMLTextAreaElement> & { prevented: boolean } {
+): KeyboardEvent<HTMLTextAreaElement> & { prevented: boolean; stopped: boolean } {
   const event = {
     key: name,
     keyCode: ime.keyCode ?? 0,
     nativeEvent: { isComposing: ime.composing === true },
     prevented: false,
+    stopped: false,
     preventDefault() {
       event.prevented = true;
     },
+    stopPropagation() {
+      event.stopped = true;
+    },
   };
-  return event as unknown as KeyboardEvent<HTMLTextAreaElement> & { prevented: boolean };
+  return event as unknown as KeyboardEvent<HTMLTextAreaElement> & {
+    prevented: boolean;
+    stopped: boolean;
+  };
 }
 
 /** Pole z wartością i kursorem na końcu - tak, jak zostawia je pisanie. */
@@ -257,6 +266,8 @@ describe("useMentionAutocomplete - klawiatura", () => {
     const event = key("Escape");
     act(() => result.current.textareaProps.onKeyDown(event));
     expect(event.prevented).toBe(true);
+    // Okno wokół pola też zamyka się na Escape - ten klawisz do niego nie dociera.
+    expect(event.stopped).toBe(true);
     expect(result.current.open).toBe(false);
 
     type("@jan");
@@ -294,6 +305,7 @@ describe("useMentionAutocomplete - klawiatura", () => {
       const event = key(name);
       act(() => result.current.textareaProps.onKeyDown(event));
       expect(event.prevented).toBe(false);
+      expect(event.stopped).toBe(false);
     }
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -366,5 +378,61 @@ describe("useMentionAutocomplete - zakres klubu", () => {
     type("@an");
 
     expect(state.scopes.at(-1)).toBeNull();
+  });
+});
+
+describe("useMentionAutocomplete - zamknięta lista osób", () => {
+  const LUKASZ = person("lukasz-przykladowy", "Łukasz Przykładowy");
+  const candidates = [ANNA, LUKASZ];
+
+  it("podpowiada z listy i ani razu nie pyta bazy", () => {
+    const { result, type } = setup({ candidates });
+    type("cc @lu");
+
+    expect(result.current.suggestions).toEqual([LUKASZ]);
+    expect(result.current.isFetching).toBe(false);
+    expect(state.queries.every((query) => query === null)).toBe(true);
+  });
+
+  it("po „@” z literą ze znakiem diakrytycznym lista nadal działa", () => {
+    const { result, type } = setup({ candidates });
+    type("@Łu");
+    expect(result.current.open).toBe(true);
+    expect(result.current.suggestions).toEqual([LUKASZ]);
+  });
+
+  it("bez `candidates` taka litera nadal kończy wzmiankę", () => {
+    const { result, type } = setup();
+    type("@Łu");
+    expect(result.current.open).toBe(false);
+  });
+
+  it.each(["Enter", "Tab"])("%s wstawia slug z odstępem", (name) => {
+    const { result, type, onChange } = setup({ candidates });
+    type("cc @Prz");
+    const event = key(name);
+    act(() => result.current.textareaProps.onKeyDown(event));
+
+    expect(event.prevented).toBe(true);
+    expect(onChange).toHaveBeenCalledWith("cc @lukasz-przykladowy ");
+  });
+
+  it("nikt nie pasuje: lista zamknięta, a Enter zostaje przy polu", () => {
+    const { result, type } = setup({ candidates });
+    type("@zzz");
+    expect(result.current.open).toBe(false);
+
+    const event = key("Enter");
+    act(() => result.current.textareaProps.onKeyDown(event));
+    expect(event.prevented).toBe(false);
+  });
+
+  it("`dismiss` chowa listę do następnej zmiany treści", () => {
+    const { result, type } = setup({ candidates });
+    type("@an");
+    act(() => result.current.dismiss());
+    expect(result.current.open).toBe(false);
+    type("@ann");
+    expect(result.current.open).toBe(true);
   });
 });

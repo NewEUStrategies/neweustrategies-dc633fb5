@@ -9,6 +9,7 @@ import {
   Check,
   CheckCheck,
   Clock,
+  Flag,
   Forward,
   Pencil,
   Reply,
@@ -27,12 +28,16 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { attachmentVariant } from "@/lib/chat/attachmentPresentation";
+import { copyMessage } from "@/lib/chat/copyMessage";
 import { QUICK_REACTIONS, isEmojiOnly } from "@/lib/chat/emojiQuick";
+import { plainMentionText } from "@/lib/chat/messageMentions";
 import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
+import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
+import { ChatMessageText } from "./ChatMessageText";
 
 export interface ReactorProfile {
   display_name: string;
@@ -60,7 +65,8 @@ export interface MessageBubbleProps {
   /** Caller starred this message (filled star + inverse action label). */
   starred?: boolean;
   onReact: (message: ChatMessage, emoji: string, current: string | null) => void;
-  onReply: (message: ChatMessage) => void;
+  /** Brak: w tej rozmowie nie da się pisać (zablokowany rozmówca). */
+  onReply?: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onDiscardFailed: (message: ChatMessage) => void;
@@ -68,9 +74,22 @@ export interface MessageBubbleProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  /** Zgłoszenie do moderacji; działanie jest tylko na cudzych wiadomościach. */
+  onReport?: (message: ChatMessage) => void;
+  /** Krąg: slug -> nazwa członka, do wyróżnienia wzmianek w treści. */
+  mentionNames?: ReadonlyMap<string, string>;
+  /**
+   * Dotyk: wybór reakcji otwiera rząd pod dymkiem (należy do listy), bo
+   * wyskakujące okno kotwiczy się w bocznym rzędzie, którego tam nie widać.
+   */
+  onRequestReactions?: (message: ChatMessage) => void;
   /** Scroll/jump to the quoted original message (if still in the loaded window). */
   onJumpToReply?: (messageId: string) => void;
 }
+
+// Kolor tekstu na gradiencie. Musi stać na każdym akapicie dymka z osobna:
+// motyw witryny koloruje `p` wprost, więc kolor z kontenera do nich nie dociera.
+const BUBBLE_INK = { color: "var(--chat-user-foreground)" };
 
 // Design standard: every label/image/box in chat uses a 6px corner radius
 // (matching the 6px avatars); grouped bubbles tighten the shared edge to 3px.
@@ -147,7 +166,7 @@ function ReactionChips({
   return (
     <div
       className={cn(
-        "-mt-2 flex flex-wrap gap-1 px-1 relative z-[1]",
+        "-mt-2 flex flex-wrap gap-1 px-1 relative z-[1] pointer-coarse:gap-y-3 pointer-coarse:pb-3",
         mine ? "justify-end" : "justify-start",
       )}
     >
@@ -171,7 +190,10 @@ function ReactionChips({
                 aria-pressed={isMine}
                 aria-label={ariaLabel}
                 className={cn(
-                  "chat-reaction-pop group/rx inline-flex items-center gap-1 rounded-full border bg-background/95 px-1.5 py-0.5 shadow-sm transition-all",
+                  // Pole dotyku rośnie tylko w dół, w odstęp zostawiony pod rzędem:
+                  // rozciągnięte w obie strony wchodziło na dymek i sąsiedni rząd.
+                  "relative after:absolute after:inset-x-0 after:top-0 pointer-coarse:min-h-8 pointer-coarse:after:-bottom-3",
+                  "chat-reaction-pop group/rx pointer-coarse:min-w-11 inline-flex items-center justify-center gap-1 rounded-full border bg-background/95 px-1.5 py-0.5 shadow-sm transition-all",
                   "hover:bg-muted motion-safe:hover:-translate-y-[1px] motion-safe:active:scale-95",
                   "dark:bg-background/70 backdrop-blur",
                   isMine
@@ -253,6 +275,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
     onRetryFailed,
     onToggleStar,
     onForward,
+    onReport,
+    mentionNames,
+    onRequestReactions,
     onJumpToReply,
   } = props;
   const { t } = useTranslation();
@@ -266,11 +291,19 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   const receipt: ReceiptState | null =
     mine && !deleted ? computeReceipt(message, peerLastReadAt, peerLastDeliveredAt) : null;
 
+  const report = mine ? undefined : onReport;
+  const mentionClassName = mine ? undefined : "bg-foreground/10";
+
   const actions = !deleted && !message.pending && !message.failed && (
     <div
       className={cn(
-        "flex items-center gap-0.5 self-center opacity-0 transition-opacity duration-150",
+        // W wąskim oknie doku rząd łamie się po trzy przyciski: w jednej linii
+        // zwężał każdy dymek i wychodził poza krawędź okna.
+        "flex min-w-20 flex-wrap items-center gap-0.5 self-center opacity-0 transition-opacity duration-150",
         "group-hover/msg:opacity-100 group-focus-within/msg:opacity-100",
+        // Na dotyku nie ma najechania: niewidoczny rząd zabierałby szerokość
+        // i przyjmował stuknięcia. Zastępuje go `MessageTouchActions`.
+        "pointer-coarse:hidden",
         reactOpen && "opacity-100",
       )}
     >
@@ -315,15 +348,17 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           </div>
         </PopoverContent>
       </Popover>
-      <button
-        type="button"
-        onClick={() => onReply(message)}
-        className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-        aria-label={t("chat.reply")}
-        title={t("chat.reply")}
-      >
-        <Reply className="h-3.5 w-3.5" aria-hidden />
-      </button>
+      {onReply && (
+        <button
+          type="button"
+          onClick={() => onReply(message)}
+          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label={t("chat.reply")}
+          title={t("chat.reply")}
+        >
+          <Reply className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
       {onToggleStar && (
         <button
           type="button"
@@ -374,6 +409,17 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
         </button>
       )}
+      {report && (
+        <button
+          type="button"
+          onClick={() => report(message)}
+          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label={t("chat.reportMessage")}
+          title={t("chat.reportMessage")}
+        >
+          <Flag className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
     </div>
   );
 
@@ -384,8 +430,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       className={cn(
         "mt-0.5 flex items-center gap-1 text-[10px] font-normal leading-snug tabular-nums",
         mine ? "justify-end" : "",
-        onGradient ? "opacity-90" : "text-muted-foreground/70",
+        !onGradient && "text-muted-foreground/70",
       )}
+      style={onGradient ? BUBBLE_INK : undefined}
+      data-icon-inherit
     >
       <span>{timeTitle}</span>
       {message.edited_at && <span aria-hidden>·</span>}
@@ -408,7 +456,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           ) : (
             <CheckCheck
               className="h-3 w-3"
-              style={{ color: "var(--chat-user-tick-read)" }}
+              style={{
+                color: onGradient ? "var(--chat-user-tick-read)" : "var(--chat-tick-read-surface)",
+              }}
+              strokeWidth={3}
               aria-hidden
             />
           )}
@@ -418,17 +469,21 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   );
 
   // "Forwarded" marker (WhatsApp shows it above the content, italic + arrow).
-  const forwardedTag = message.forwarded ? (
-    <p
-      className={cn(
-        "mb-0.5 flex items-center gap-1 text-[10px] italic",
-        mine ? "justify-end text-muted-foreground/70" : "text-muted-foreground/70",
-      )}
-    >
-      <Forward className="h-3 w-3" aria-hidden />
-      {t("chat.forward.tag")}
-    </p>
-  ) : null;
+  const forwardedTag = (onGradient: boolean) =>
+    message.forwarded ? (
+      <p
+        className={cn(
+          "mb-0.5 flex items-center gap-1 text-[10px] italic",
+          mine && "justify-end",
+          !onGradient && "text-muted-foreground/70",
+        )}
+        style={onGradient ? BUBBLE_INK : undefined}
+        data-icon-inherit
+      >
+        <Forward className="h-3 w-3" aria-hidden />
+        {t("chat.forward.tag")}
+      </p>
+    ) : null;
 
   const caption = message.body?.trim() ? message.body : null;
 
@@ -474,7 +529,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       ) : null;
     content = (
       <div className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-        {forwardedTag}
+        {forwardedTag(false)}
         {media}
         {caption ? (
           <div
@@ -494,7 +549,13 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 : undefined
             }
           >
-            <p style={mine ? { color: "var(--chat-user-foreground)" } : undefined}>{caption}</p>
+            <p style={mine ? BUBBLE_INK : undefined}>
+              <ChatMessageText
+                text={caption}
+                mentions={mentionNames}
+                mentionClassName={mentionClassName}
+              />
+            </p>
             {metaLine(mine)}
           </div>
         ) : (
@@ -505,7 +566,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   } else if (emojiOnly) {
     content = (
       <div className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-        {forwardedTag}
+        {forwardedTag(false)}
         <div className="px-1 py-0.5 text-[2rem] leading-tight" title={timeTitle}>
           {message.body}
         </div>
@@ -529,12 +590,16 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
         )}
         style={bubbleStyle}
       >
-        {forwardedTag}
+        {forwardedTag(mine)}
         <p
           className="whitespace-pre-wrap break-words text-[13px] font-normal leading-snug tracking-normal"
-          style={mine ? { color: "var(--chat-user-foreground)" } : undefined}
+          style={mine ? BUBBLE_INK : undefined}
         >
-          {message.body}
+          <ChatMessageText
+            text={message.body ?? ""}
+            mentions={mentionNames}
+            mentionClassName={mentionClassName}
+          />
         </p>
         {metaLine(mine)}
       </div>
@@ -555,37 +620,48 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             type="button"
             onClick={() => onJumpToReply?.(repliedMessage.id)}
             className={cn(
-              "mb-0.5 max-w-full truncate rounded-[6px] bg-muted/50 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              // Dymek zaczyna się 2 px niżej, więc 44 px daje wysokość, a nie zapas.
+              "relative after:absolute after:inset-x-0 pointer-coarse:min-h-10 pointer-coarse:after:-inset-y-0.5",
+              "mb-0.5 max-w-full rounded-[6px] bg-muted/50 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               mine ? "text-right self-end" : "text-left self-start",
             )}
             aria-label={t("chat.jumpToReplied")}
             title={t("chat.jumpToReplied")}
           >
-            <span className="font-medium">
-              {t("chat.replyToMessage")} {repliedAuthorName ?? ""}
-            </span>{" "}
-            <span className="italic">
-              {repliedMessage.deleted_at
-                ? t("chat.deletedMessage")
-                : (repliedMessage.body ??
-                  (repliedMessage.kind === "image" ? t("chat.photo") : t("chat.file")))}
+            {/* Ucinanie na wnętrzu - na przycisku obcięłoby też jego pole dotyku. */}
+            <span className="block truncate">
+              <span className="font-medium">
+                {t("chat.replyToMessage")} {repliedAuthorName ?? ""}
+              </span>{" "}
+              <span className="italic">
+                {repliedMessage.deleted_at
+                  ? t("chat.deletedMessage")
+                  : repliedMessage.body !== null
+                    ? plainMentionText(repliedMessage.body, mentionNames)
+                    : repliedMessage.kind === "image"
+                      ? t("chat.photo")
+                      : t("chat.file")}
+              </span>
             </span>
           </button>
         )}
         {!deleted && !message.pending && !message.failed ? (
           <ContextMenu>
             <ContextMenuTrigger asChild>
-              <div className={cn("max-w-full", mine ? "self-end" : "self-start")}>{content}</div>
+              <div data-chat-bubble className={cn("max-w-full", mine ? "self-end" : "self-start")}>
+                {content}
+              </div>
             </ContextMenuTrigger>
             <ContextMenuContent className={cn(mine ? "" : "")}>
-              <ContextMenuItem onSelect={() => onReply(message)}>
-                <Reply className="h-3.5 w-3.5" aria-hidden />
-                {t("chat.reply")}
-              </ContextMenuItem>
+              {onReply && (
+                <ContextMenuItem onSelect={() => onReply(message)}>
+                  <Reply className="h-3.5 w-3.5" aria-hidden />
+                  {t("chat.reply")}
+                </ContextMenuItem>
+              )}
               <ContextMenuItem
                 onSelect={() => {
-                  const text = message.body ?? "";
-                  if (text) void navigator.clipboard?.writeText(text);
+                  if (message.body) void copyMessage(message.body, t, mentionNames);
                 }}
                 disabled={!message.body}
               >
@@ -608,7 +684,13 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 </ContextMenuItem>
               )}
               <ContextMenuSeparator />
-              <ContextMenuItem onSelect={() => setReactOpen(true)} aria-label={t("chat.react")}>
+              <ContextMenuItem
+                onSelect={() => {
+                  if (onRequestReactions && isCoarsePointer()) onRequestReactions(message);
+                  else setReactOpen(true);
+                }}
+                aria-label={t("chat.react")}
+              >
                 <SmilePlus className="h-3.5 w-3.5" aria-hidden />
                 {t("chat.react")}
               </ContextMenuItem>
@@ -626,6 +708,15 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   {t("chat.deleteMessage")}
                 </ContextMenuItem>
+              )}
+              {report && (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onSelect={() => report(message)}>
+                    <Flag className="h-3.5 w-3.5" aria-hidden />
+                    {t("chat.reportMessage")}
+                  </ContextMenuItem>
+                </>
               )}
             </ContextMenuContent>
           </ContextMenu>
@@ -646,7 +737,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               <button
                 type="button"
                 onClick={() => onRetryFailed(message)}
-                className="font-medium underline underline-offset-2"
+                className="font-medium underline underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 {t("chat.retry")}
               </button>
@@ -654,7 +745,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             <button
               type="button"
               onClick={() => onDiscardFailed(message)}
-              className="underline underline-offset-2"
+              className="underline underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
               {t("chat.discard")}
             </button>

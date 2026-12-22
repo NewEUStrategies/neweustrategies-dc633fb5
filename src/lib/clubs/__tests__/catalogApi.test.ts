@@ -21,21 +21,23 @@ vi.mock(
 );
 
 import { CLUB_IDS, clubListRow, clubRpc, clubViewRow, resetClubRpc } from "@/test/clubs/fixtures";
+import { fetchActiveClubTopics } from "@/lib/clubs/topicsApi";
 import {
   deleteClubTopic,
-  fetchActiveClubTopics,
   fetchAdminClubTopics,
   setClubTopicActive,
   upsertClubTopic,
-} from "@/lib/clubs/topicsApi";
+} from "@/lib/clubs/adminTaxonomyApi";
+import {
+  fetchClubsBySpecialization,
+  fetchPublicClubSpecializations,
+} from "@/lib/clubs/specializationsApi";
 import {
   deleteClubSpecialization,
   fetchAdminClubSpecializations,
-  fetchClubsBySpecialization,
-  fetchPublicClubSpecializations,
   setClubSpecializationActive,
   upsertClubSpecialization,
-} from "@/lib/clubs/specializationsApi";
+} from "@/lib/clubs/adminTaxonomyApi";
 import { fetchClubBySlug } from "@/lib/clubs/publicClub";
 import {
   CLUB_TOPIC_ALL,

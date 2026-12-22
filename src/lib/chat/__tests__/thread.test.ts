@@ -439,6 +439,13 @@ describe("nextJumpStep", () => {
     expect(nextJumpStep({ ...base, isFetchingNextPage: true })).toBe("wait");
   });
 
+  it("czeka na odczyt najnowszej strony - wspomniana wiadomość może w niej być", () => {
+    const loading = { ...base, hasNextPage: false, isLoadingLatest: true };
+    expect(nextJumpStep(loading)).toBe("wait");
+    expect(nextJumpStep({ ...loading, targetLoaded: true })).toBe("done");
+    expect(nextJumpStep({ ...loading, isLoadingLatest: false })).toBe("fail");
+  });
+
   it("koniec historii kończy skok porażką (np. wiadomość znikła po TTL)", () => {
     expect(nextJumpStep({ ...base, hasNextPage: false })).toBe("fail");
   });
@@ -454,11 +461,13 @@ describe("nextJumpStep", () => {
 });
 
 describe("sendErrorMessageKey", () => {
-  it("tłumaczy trzy werdykty serwera, których dymek nie potrafi wyjaśnić", () => {
+  it("tłumaczy werdykty serwera, których dymek nie potrafi wyjaśnić", () => {
     expect(sendErrorMessageKey("chat: blocked")).toBe("chat.block.sendBlocked");
     expect(sendErrorMessageKey("recipient unavailable")).toBe("chat.recipientUnavailable");
-    expect(sendErrorMessageKey("chat: rate limited")).toBe("chat.rateLimited");
-    expect(sendErrorMessageKey("chat: upload rate limited")).toBe("chat.rateLimited");
+  });
+
+  it("limit tempa zostawia hakowi wysyłki - inaczej ten sam komunikat szedł dwa razy", () => {
+    expect(sendErrorMessageKey("chat: rate limited")).toBeNull();
   });
 
   it("dopasowuje FRAGMENT, bo PostgREST owija komunikat swoim kontekstem", () => {

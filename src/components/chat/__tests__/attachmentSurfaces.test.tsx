@@ -28,7 +28,8 @@
 // RODO: żadnych prawdziwych osób ani plików - ścieżki składane z `CHAT_IDS`,
 // nazwy plików i adresy zmyślone (domena `example.org`).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS } from "@/test/chat/fixtures";
@@ -69,6 +70,15 @@ import {
 } from "../AttachmentPreview";
 
 const t = chatPl.chat;
+
+/** Jedyny widoczny krzyżyk podglądu: wbudowany w okno (jego dziecko) chowa klasa `[&>button]:hidden`. */
+const previewClose = (dialog: HTMLElement) => {
+  const own = within(dialog)
+    .getAllByRole("button", { name: t.preview.close })
+    .filter((button) => button.parentElement !== dialog);
+  expect(own).toHaveLength(1);
+  return own[0]!;
+};
 
 const IMAGE_PATH = `${CHAT_IDS.tenant}/${CHAT_IDS.conversation}/${CHAT_IDS.me}/zdjecie.png`;
 const AUDIO_PATH = `${CHAT_IDS.tenant}/${CHAT_IDS.conversation}/${CHAT_IDS.me}/notatka.webm`;
@@ -167,7 +177,7 @@ describe("AttachmentImage - zdjęcie w dymku", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeTruthy();
-    expect(screen.getByRole("button", { name: t.preview.close })).toBeTruthy();
+    expect(previewClose(dialog)).toBeTruthy();
     // Pojedyncze zdjęcie to nie galeria - żadnych strzałek ani licznika.
     expect(screen.queryByRole("button", { name: t.preview.next })).toBeNull();
   });
@@ -254,6 +264,28 @@ describe("AttachmentAudio - notatka głosowa", () => {
 
     expect(mediaPause).toHaveBeenCalledTimes(1);
   });
+});
+
+it("odtwarzanie, pobieranie i podgląd mają pod palcem 44 px", () => {
+  h.url.data = PDF_URL;
+  const { container } = render(
+    <>
+      <AttachmentAudio path={AUDIO_PATH} duration={65} mine={false} />
+      <AttachmentFile
+        path={FILE_PATH}
+        name="raport.pdf"
+        mime="application/pdf"
+        size={2048}
+        mine={false}
+        lang="pl"
+      />
+    </>,
+  );
+  expect(container.querySelectorAll("button, a")).toHaveLength(3);
+  expect(smallTouchTargets(container)).toEqual([]);
+
+  render(<ImageLightbox {...lightboxProps({ images: GALLERY, index: 1 })} />);
+  expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
 });
 
 describe("AttachmentFile - chip pliku", () => {
@@ -492,6 +524,16 @@ describe("ImageLightbox - pełnoekranowy podgląd", () => {
     expect(screen.queryByText(fill(t.preview.counter, { index: 1, total: 1 }))).toBeNull();
   });
 
+  it("REGRESJA: pasek zawija się na telefonie, a przyciski nie chowają się pod wbudowane „Zamknij”", () => {
+    // 390 px mieści nazwę ALBO siedem przycisków po 44 px; układ sprawdza przeglądarka.
+    render(<ImageLightbox {...lightboxProps()} />);
+    const actions = screen.getByRole("button", { name: t.preview.zoomIn }).parentElement;
+    expect(actions).toHaveClass("flex-wrap");
+    expect(actions?.parentElement).toHaveClass("flex-wrap");
+    expect(actions).toContainElement(screen.getByRole("link", { name: t.preview.download }));
+    expect(screen.getByRole("dialog")).toHaveClass("[&>button]:hidden");
+  });
+
   it("galeria pokazuje pozycję zdjęcia i obie strzałki", () => {
     render(<ImageLightbox {...lightboxProps({ images: GALLERY, index: 1 })} />);
 
@@ -655,7 +697,7 @@ describe("ImageLightbox - pełnoekranowy podgląd", () => {
     const onOpenChange = vi.fn();
     render(<ImageLightbox {...lightboxProps({ onOpenChange })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: t.preview.close }));
+    fireEvent.click(previewClose(screen.getByRole("dialog")));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -710,6 +752,23 @@ describe("PdfPreviewDialog - szybki podgląd PDF", () => {
     expect(iframe?.getAttribute("title")).toBe("raport-kwartalny.pdf");
   });
 
+  it("REGRESJA: zamyka jeden przycisk - wbudowany stałby na własnym", () => {
+    render(<PdfPreviewDialog {...pdfProps()} />);
+    expect(screen.getByRole("dialog")).toHaveClass("[&>button]:hidden");
+  });
+
+  it("REGRESJA: tabulator od „Zamknij” trafia w oba odnośniki, zanim wejdzie w ramkę PDF", () => {
+    // Fokus startuje na przycisku, a z ramki nie wraca na początek okna.
+    render(<PdfPreviewDialog {...pdfProps()} />);
+    const stops = screen.getByRole("dialog").querySelectorAll("button:not(:last-child), a, iframe");
+    expect([...stops].map((stop) => stop.getAttribute("title"))).toEqual([
+      t.preview.close,
+      t.preview.download,
+      t.preview.openInNewTab,
+      "raport-kwartalny.pdf",
+    ]);
+  });
+
   it("plik bez nazwy dostaje tytuł rodzajowy, nie puste okno", () => {
     render(<PdfPreviewDialog {...pdfProps({ name: null })} />);
 
@@ -742,7 +801,7 @@ describe("PdfPreviewDialog - szybki podgląd PDF", () => {
     const onOpenChange = vi.fn();
     render(<PdfPreviewDialog {...pdfProps({ onOpenChange })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: t.preview.close }));
+    fireEvent.click(previewClose(screen.getByRole("dialog")));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

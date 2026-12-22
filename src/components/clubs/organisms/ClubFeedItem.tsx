@@ -207,10 +207,11 @@ function ThreadCard({
       <ClubFeedContext
         trailing={
           <>
+            {/* Sama pinezka: słowo zabierało etykietom drugi rząd na telefonie. */}
             {pinned ? (
-              <span className="inline-flex items-center gap-1 font-medium text-primary">
-                <Pin className="h-3 w-3" aria-hidden="true" />
-                {t("club.hub.feed.pinned")}
+              <span className="inline-flex text-primary" title={t("club.hub.feed.pinned")}>
+                <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">{t("club.hub.feed.pinned")}</span>
               </span>
             ) : null}
             <ClubThreadHeat thread={thread} />
@@ -223,11 +224,13 @@ function ThreadCard({
             <span className="sr-only">{t("club.hub.sources.unread")}</span>
           </span>
         ) : null}
-        {/* Kwadrat ikony ma wysokość etykiety obok i ten sam promień. */}
+        {/* Kwadrat ikony ma wysokość etykiety obok i ten sam promień. Na
+            telefonie rodzaj mówi słowo, a obszar stoi w samym temacie - tytuł
+            ma się zmieścić na pierwszym ekranie. */}
         <span
           aria-hidden="true"
           className={cn(
-            "grid place-items-center rounded-lg border [&_svg]:h-3.5 [&_svg]:w-3.5",
+            "hidden place-items-center rounded-lg border sm:grid [&_svg]:h-3.5 [&_svg]:w-3.5",
             HUB_LABEL_SQUARE,
             clubDossierIconBoxClass(tone),
           )}
@@ -262,7 +265,7 @@ function ThreadCard({
           catalog={topicsCatalog}
           size="sm"
           wrap
-          className={HUB_LABEL}
+          className={cn(HUB_LABEL, "hidden sm:inline-flex")}
           active={thread.topic !== "" && thread.topic === activeTopic}
           onSelect={onTopicSelect}
         />
@@ -607,6 +610,7 @@ export function ClubFeedItem({
   clubId,
   signedIn = false,
   focusPostId = null,
+  focusReply = false,
 }: {
   entry: ClubFeedEntry;
   clubSlug: string;
@@ -637,6 +641,8 @@ export function ClubFeedItem({
   signedIn?: boolean;
   /** Wpis wskazany adresem (`?post=`) - jego karta rozwija komentarze. */
   focusPostId?: string | null;
+  /** Wejście „Odpowiedz" - kursor w polu komentarza wskazanego wpisu. */
+  focusReply?: boolean;
 }) {
   if (entry.kind === "thread") {
     return (
@@ -675,6 +681,7 @@ export function ClubFeedItem({
         canComment={canReact}
         signedIn={signedIn}
         focusComments={focusPostId !== null && focusPostId === entry.post.id}
+        focusReply={focusReply}
       />
     );
   }

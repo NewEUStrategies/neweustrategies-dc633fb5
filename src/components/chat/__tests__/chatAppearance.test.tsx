@@ -29,6 +29,7 @@
 // RODO: osoby zmyślone, identyfikatory z `CHAT_IDS`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -359,6 +360,16 @@ describe("ChatAppearanceDialog - pseudonimy uczestników", () => {
     return screen.getByRole("textbox", { name: label });
   }
 
+  it("wybór wyglądu i edycja pseudonimu mają pod palcem 44 px", () => {
+    renderDialog();
+    // Kafle motywów i tapet niosą kółko z podpisem - są wyższe same z siebie.
+    expect(smallTouchTargets(radiogroup(appearance.quickEmojiSection))).toEqual([]);
+    const nicknames = screen.getByRole("list", { name: appearance.nicknamesSection });
+    expect(smallTouchTargets(nicknames)).toEqual([]);
+    startEdit("Anna Przykładowa");
+    expect(smallTouchTargets(nicknames)).toEqual([]);
+  });
+
   it("lista składu pokazuje wszystkich uczestników wraz z wołającym", () => {
     renderDialog();
     const rows = within(screen.getByRole("list", { name: appearance.nicknamesSection }))
@@ -498,6 +509,8 @@ describe("EmojiPicker - siatka i kategorie", () => {
       EMOJI_CATEGORIES.map((category) => t.emojiCategories[category.id]),
     );
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+    expect(smallTouchTargets(document.body)).toEqual([]);
+    expect(screen.getAllByRole("option")[0].className).toContain("pointer-coarse:h-11");
   });
 
   it("klik w emotkę woła onPick DOKŁADNIE tą emotką", () => {

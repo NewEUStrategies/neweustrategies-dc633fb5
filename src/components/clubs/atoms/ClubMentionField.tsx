@@ -216,7 +216,7 @@ export function ClubMentionField({
         }}
         className={cn(
           // `.input` niesie ramkę, fokus i kolory obu motywów - te same, co
-          // każde pole serwisu. Wysokość i typografia są klubowe: 13 px treści,
+          // każde pole serwisu. Wysokość i typografia są klubowe: 14 px treści,
           // jedna linia na start, bez uchwytu zmiany rozmiaru (rośnie sama).
           "input block min-h-10 w-full resize-none py-2 text-sm leading-5 [overflow-wrap:anywhere]",
           textareaClassName,
@@ -230,6 +230,8 @@ export function ClubMentionField({
           highlight={mention.highlight}
           onHighlight={mention.setHighlight}
           onChoose={mention.choose}
+          // Pole odpowiedzi stoi tuż nad dolnym paskiem albo klawiaturą.
+          placement="auto"
         />
       ) : null}
     </div>

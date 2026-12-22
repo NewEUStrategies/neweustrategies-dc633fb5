@@ -15,12 +15,12 @@
 //
 // `noindex` bezwarunkowo, także w klubie `public`: nazwiska członków to nie
 // jest treść, która ma trafiać do wyszukiwarki - ta sama doktryna, co /people.
+import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   Activity,
-  ArrowLeft,
   BadgeCheck,
   CalendarClock,
   CalendarPlus,
@@ -34,8 +34,10 @@ import {
   ClubPresenceAvatar,
   ClubSignalMetric,
 } from "@/components/clubs/atoms/ClubNetworkPrimitives";
+import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 import { ClubEnumSelect } from "@/components/clubs/molecules/ClubEnumSelect";
+import { MessageOrConnectButton } from "@/components/network/MessageOrConnectButton";
 import { useAuth } from "@/hooks/useAuth";
 import {
   activeMemberIds,
@@ -52,9 +54,10 @@ import { useClubBySlug, useClubMembers, useSetClubMemberRole } from "@/lib/clubs
 import { useClubRosterSignal } from "@/lib/clubs/useClubNetwork";
 import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
+import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { formatDateShort, formatNumber, uiLang, uiLocale } from "@/lib/i18n/format";
 import { ensureClubI18n } from "@/lib/i18n-club";
-import { pickLocalized } from "@/lib/i18n/pickLocalized";
+import { useConnectionStatuses } from "@/lib/network/useConnections";
 
 // REGUŁY SKŁADU MIESZKAJĄ W `src/lib/clubs/memberRoster.ts`. Ta trasa ich nie
 // liczy: bramka widoczności, strona listy, zawężenie roli do słownika, zbiór
@@ -76,6 +79,9 @@ export const Route = createFileRoute("/club/$clubSlug/members")({
   component: ClubMembersRoute,
 });
 
+/** Na telefonie jedna kolumna: w dwóch na nazwisko zostawało ok. 100 px. */
+const GRID = "grid gap-2 sm:grid-cols-2 lg:grid-cols-4";
+
 function ClubMembersRoute() {
   ensureClubI18n();
   const { t, i18n } = useTranslation();
@@ -95,6 +101,18 @@ function ClubMembersRoute() {
   // w połowie ekranu.
   const signalQ = useClubRosterSignal(clubRosterSignalQuery(club));
   const setRoleM = useSetClubMemberRole(club?.id ?? "");
+  // Relacje z całą stroną składu jednym zapytaniem - przycisk bez podanego
+  // stanu pytałby o każdą osobę osobno.
+  const networkEnabled = useCommunityModules().connections_enabled;
+  const memberRows = membersQ.data?.rows;
+  const contactIds = useMemo(
+    () =>
+      user && networkEnabled
+        ? (memberRows ?? []).map((row) => row.user_id).filter((id) => id !== user.id)
+        : [],
+    [memberRows, networkEnabled, user],
+  );
+  const contactsQ = useConnectionStatuses(contactIds);
 
   // Prowadzący klubu zarządza rolami W KLUBIE - panel administracyjny jest dla
   // niego zamknięty (bramka `isAdmin` na trasie), więc bez tego `club_set_role`
@@ -109,7 +127,9 @@ function ClubMembersRoute() {
 
   if (clubQ.isPending) {
     return (
-      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
+      // Na pełną wysokość ekranu: przy samej zaślepce stopka wjeżdżała w środek
+      // i odskakiwała, gdy przyszła lista.
+      <div className="mx-auto min-h-screen w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
         <div className="h-64 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
       </div>
     );
@@ -135,7 +155,7 @@ function ClubMembersRoute() {
     );
   }
 
-  const rows = membersQ.data?.rows ?? [];
+  const rows = memberRows ?? [];
   const total = membersQ.data?.total ?? 0;
   const signal = signalQ.data ?? null;
   // Twarze przychodzą tą samą regułą widoczności profilu, co lista członków
@@ -149,23 +169,13 @@ function ClubMembersRoute() {
   const truncation = rosterTruncation(rows.length, total);
 
   return (
-    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3 h-8 px-2">
-        <Link to="/club/$clubSlug" params={{ clubSlug }}>
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-          {pickLocalized(club, "name", lang)}
-        </Link>
-      </Button>
-
-      <header className="mb-5">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <Users2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          {t("club.roster.title")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("club.membersCount", { count: club.member_count })}
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
+      <ClubCompactHeader
+        club={club}
+        title={t("club.roster.title")}
+        lead={t("club.membersCount", { count: club.member_count })}
+        className="mb-5"
+      />
 
       {/* SYGNAŁ SKŁADU: cztery liczby o LUDZIACH. Iskra aktywności stała tu do
           A34 i wypadła razem z tą samą iskrą w szynie - wykres odpowiadał na
@@ -212,6 +222,11 @@ function ClubMembersRoute() {
             </Link>
           </Button>
         </section>
+      ) : signalQ.isLoading ? (
+        <div
+          className="mb-5 h-48 animate-pulse rounded-lg bg-muted/50 sm:h-32"
+          aria-hidden="true"
+        />
       ) : null}
 
       {/* Brak uprawnienia nie jest błędem ani pustką: klub ma prawo nie
@@ -226,9 +241,10 @@ function ClubMembersRoute() {
       ) : membersQ.isError ? (
         <ClubErrorNotice onRetry={() => void membersQ.refetch()} />
       ) : membersQ.isPending ? (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-20 animate-pulse rounded-lg bg-muted/50" />
+        // Tyle kart i takiej wysokości, ile za chwilę stanie: stopka nie jedzie w dół.
+        <div className={GRID} aria-busy="true">
+          {Array.from({ length: Math.min(club.member_count, 12) }, (_, i) => (
+            <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/50" />
           ))}
         </div>
       ) : rows.length === 0 ? (
@@ -245,7 +261,7 @@ function ClubMembersRoute() {
             </p>
           ) : null}
 
-          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <ul className={GRID}>
             {views.map((view) => {
               const body = (
                 <>
@@ -257,7 +273,7 @@ function ClubMembersRoute() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-medium">{view.name}</span>
+                      <span className="min-w-0 break-words font-medium">{view.name}</span>
                       {view.verified ? (
                         <BadgeCheck
                           className="h-3.5 w-3.5 shrink-0 text-primary"
@@ -282,21 +298,45 @@ function ClubMembersRoute() {
                 </>
               );
 
+              const contact = contactsQ.data?.get(view.userId);
+
               return (
-                <li key={view.userId} className="space-y-1.5">
+                // Karty w rzędzie mają wspólną wysokość, więc przyciski pod nimi
+                // stoją w jednej linii także przy nazwisku w dwóch wierszach.
+                <li key={view.userId} className="flex flex-col gap-1.5">
                   {view.profileSlug !== null ? (
                     <Link
                       to="/author/$slug"
                       params={{ slug: view.profileSlug }}
-                      className="flex items-center gap-3 rounded-lg border border-border/60 bg-card p-3 transition-colors hover:border-primary/40"
+                      className="flex flex-1 items-center gap-3 rounded-lg border border-border/60 bg-card p-3 transition-colors hover:border-primary/40"
                     >
                       {body}
                     </Link>
                   ) : (
-                    <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
+                    <div className="flex flex-1 items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
                       {body}
                     </div>
                   )}
+                  {/* Obok odnośnika, nigdy w nim. Bez znanej relacji (własny wiersz
+                      albo nieudane zapytanie) przycisku po prostu nie ma, a dopóki
+                      zapytanie trwa, stoi puste miejsce tej samej wysokości - inaczej
+                      dochodzące przyciski przesuwały karty pod palcem. */}
+                  {contact !== undefined ? (
+                    <MessageOrConnectButton
+                      userId={view.userId}
+                      displayName={view.name}
+                      displayAvatar={view.avatarUrl}
+                      connectionState={contact}
+                      compact
+                      showLabel
+                      className="w-full"
+                    />
+                  ) : contactsQ.isLoading && view.userId !== user?.id ? (
+                    <div
+                      className="h-8 animate-pulse rounded-lg bg-muted/50 pointer-coarse:min-h-11"
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   {/* Zmiana WŁASNEJ roli nie ma sensu i jest jedyną, która mogłaby
                       odebrać prowadzącemu dostęp do tej kontrolki - stąd wyjątek
                       w `isRosterRowEditable`. */}

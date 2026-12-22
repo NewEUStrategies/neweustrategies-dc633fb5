@@ -77,7 +77,7 @@ export function ClubReportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent data-club-fields="" className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("club.report.title")}</DialogTitle>
           <DialogDescription>{t("club.report.description")}</DialogDescription>

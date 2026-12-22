@@ -32,9 +32,18 @@ import { prefetchChatWindow } from "@/components/chat/chatWindowChunk";
 import "@/lib/i18n-chat";
 import "@/lib/i18n-dock";
 
-interface RailProps {
-  chats: readonly MinimizedChat[];
+interface MinimizedChatsProps {
   onOpenInbox: () => void;
+  /**
+   * Czat jest już na ekranie. Dymki telefonu wiszą NAD paskiem, czyli na polu
+   * wiadomości, i zasłaniałyby przycisk wysyłania; rozmowy zostają w magazynie.
+   * Znika też „+N”, bo skrzynka, którą otwiera, jest już otwarta.
+   */
+  chatOnScreen?: boolean;
+}
+
+interface RailProps extends MinimizedChatsProps {
+  chats: readonly MinimizedChat[];
 }
 
 /**
@@ -42,7 +51,7 @@ interface RailProps {
  * (dane zwykle są już w cache React Query), a zapisany URL służy tylko jako
  * zapas przy starcie sesji.
  */
-function MinimizedChatsRail({ chats, onOpenInbox }: RailProps) {
+function MinimizedChatsRail({ chats, onOpenInbox, chatOnScreen = false }: RailProps) {
   const { t } = useTranslation();
   const conversationsQ = useConversations();
   const views = useMemo(() => conversationsQ.data ?? [], [conversationsQ.data]);
@@ -67,7 +76,7 @@ function MinimizedChatsRail({ chats, onOpenInbox }: RailProps) {
 
   const visible = chats.slice(0, MINIMIZED_VISIBLE_LIMIT);
   const overflow = chats.length - visible.length;
-  const mobileVisible = chats.slice(0, MOBILE_MINIMIZED_VISIBLE_LIMIT);
+  const mobileVisible = chatOnScreen ? [] : chats.slice(0, MOBILE_MINIMIZED_VISIBLE_LIMIT);
 
   const restore = (id: string) => {
     minimizedChatsStore.restore(id);
@@ -165,7 +174,7 @@ function MinimizedChatsRail({ chats, onOpenInbox }: RailProps) {
             </button>
           </span>
         ))}
-        {overflow > 0 ? (
+        {overflow > 0 && !chatOnScreen ? (
           <button
             type="button"
             onClick={onOpenInbox}
@@ -186,8 +195,8 @@ function MinimizedChatsRail({ chats, onOpenInbox }: RailProps) {
  * (`useSyncExternalStore`), więc jest darmowy - dopiero za tą bramką montuje
  * się warstwa sieciowa.
  */
-export function MinimizedChats({ onOpenInbox }: { onOpenInbox: () => void }) {
+export function MinimizedChats(props: MinimizedChatsProps) {
   const { minimized } = useMinimizedChats();
   if (minimized.length === 0) return null;
-  return <MinimizedChatsRail chats={minimized} onOpenInbox={onOpenInbox} />;
+  return <MinimizedChatsRail chats={minimized} {...props} />;
 }

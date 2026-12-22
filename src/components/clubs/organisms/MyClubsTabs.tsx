@@ -103,5 +103,5 @@ export function MyClubsTabs({
 }
 
 function Count({ n }: { n: number }) {
-  return <span className="text-[10px] opacity-70">{n}</span>;
+  return <span className="text-[10px]">{n}</span>;
 }

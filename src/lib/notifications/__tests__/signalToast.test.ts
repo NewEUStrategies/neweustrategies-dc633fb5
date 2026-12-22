@@ -62,6 +62,7 @@ describe("signalToastFromRow", () => {
       title: EXPERT_PING_TITLE_EN,
       description: 'Anna is asking for your view on "Temat".',
       href: "/club/klub/t/temat",
+      createdAtMs: Date.parse(String(ping.created_at)),
     });
   });
   it("wzmianka po polsku bez treści", () => {

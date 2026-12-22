@@ -64,7 +64,8 @@ export interface ModerationLogEntry {
   action: string;
   target_type: string;
   target_id: string | null;
-  moderator_name: string;
+  /** `null`: zgłoszenie wypowiedzi czytającego - baza ukrywa zgłaszającego. */
+  moderator_name: string | null;
   reason: string | null;
   created_at: string;
 }
@@ -161,6 +162,8 @@ export function isModerationLogFiltered(state: ModerationLogFilterState): boolea
 export interface ModerationLogLabels {
   action: (value: string) => string;
   target: (value: string) => string;
+  /** Napis stojący w miejscu ukrytego zgłaszającego. */
+  hiddenReporter: string;
 }
 
 /** Siano jednego wiersza: pięć pól, po których da się szukać. */
@@ -169,7 +172,7 @@ export function moderationLogHaystack(
   labels: ModerationLogLabels,
 ): string {
   return [
-    row.moderator_name,
+    row.moderator_name ?? labels.hiddenReporter,
     row.reason ?? "",
     labels.action(row.action),
     labels.target(row.target_type),

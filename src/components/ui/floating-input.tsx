@@ -59,6 +59,11 @@ function useFallbackId(prefix: string, provided?: string) {
   return provided ?? `${prefix}-${id}`;
 }
 
+/** Opis od wywołującego (podpowiedź, limit znaków) nie ginie, gdy dochodzi błąd. */
+function joinIds(...ids: (string | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
 export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputProps>(
   (
     {
@@ -70,6 +75,7 @@ export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputPro
       required,
       labelEditTarget,
       placeholder,
+      "aria-describedby": describedBy,
       ...rest
     },
     ref,
@@ -88,7 +94,7 @@ export const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputPro
           required={required}
           placeholder={floatingPlaceholder(placeholder)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          aria-describedby={joinIds(describedBy, errorId)}
           className={cn("input", className)}
         />
         <label htmlFor={inputId} className="user-label" data-edit-target={labelEditTarget}>
@@ -113,7 +119,18 @@ export interface FloatingTextareaProps extends React.TextareaHTMLAttributes<HTML
 
 export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTextareaProps>(
   (
-    { label, error, id, className, containerClassName, required, rows = 4, placeholder, ...rest },
+    {
+      label,
+      error,
+      id,
+      className,
+      containerClassName,
+      required,
+      rows = 4,
+      placeholder,
+      "aria-describedby": describedBy,
+      ...rest
+    },
     ref,
   ) => {
     const inputId = useFallbackId("fta", id);
@@ -131,7 +148,7 @@ export const FloatingTextarea = React.forwardRef<HTMLTextAreaElement, FloatingTe
           rows={rows}
           placeholder={floatingPlaceholder(placeholder)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          aria-describedby={joinIds(describedBy, errorId)}
           className={cn("input", className)}
         />
         <label htmlFor={inputId} className="user-label">

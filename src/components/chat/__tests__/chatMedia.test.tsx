@@ -33,7 +33,9 @@
 // RODO: żadnych prawdziwych osób ani plików - identyfikatory z `CHAT_IDS`,
 // nazwy plików zmyślone, adresy w domenie `example.org`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { realT } from "@/test/i18nReal";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { BASE_ISO, CHAT_IDS, chatMessage, isoOffset, messageRow } from "@/test/chat/fixtures";
@@ -217,6 +219,8 @@ describe("ChatMediaPanel - boczny panel mediów", () => {
     renderPanel();
     expect(screen.getByRole("complementary", { name: t.mediaPanel.title })).toBeTruthy();
     expect(screen.getByRole("tablist", { name: t.mediaPanel.title })).toBeTruthy();
+    // Zakładki i zamknięcie panelu trafia się palcem.
+    expect(smallTouchTargets(document.body)).toEqual([]);
   });
 
   it("zanim lista wróci, widać komunikat ładowania, a NIE pustą siatkę", () => {
@@ -446,6 +450,14 @@ describe("ChatMediaPanel - zakładka gwiazdek", () => {
     expect(screen.getByText(clockTime(BASE_ISO, "pl"))).toBeTruthy();
   });
 
+  it("wzmianka w oznaczonej wiadomości pokazuje nazwę członka kręgu", () => {
+    h.attachments.data = [];
+    h.starred.data = [starred({ message: messageRow({ body: "@anna-nowak i @nieznana" }) })];
+    const { container } = renderPanel({ mentionNames: new Map([["anna-nowak", "Anna Nowak"]]) });
+    openStarredTab();
+    expect(container).toHaveTextContent("@Anna Nowak i @nieznana");
+  });
+
   it("oznaczona notatka głosowa i zdjęcie bez nazwy dostają etykietę zastępczą", () => {
     h.attachments.data = [];
     h.starred.data = [
@@ -570,7 +582,7 @@ describe("MediaHistoryDialog - otwarcie, zakładki i stany puste", () => {
 
   it("zamknięcie dialogu zgłasza się do okna rozmowy", () => {
     const { props } = renderHistory({ messages: [photoMessage(1)] });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: realT("pl")("common.close") }));
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });
 });
@@ -620,11 +632,18 @@ describe("MediaHistoryDialog - ImageTile", () => {
       h.urlByPath[pathOf(`zdjecie-${n}.png`)] = signedUrl(`zdjecie-${n}.png`);
     renderHistory({ messages: [photoMessage(1), photoMessage(2), photoMessage(3)] });
 
-    expect(screen.queryByRole("button", { name: t.preview.close })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "zdjecie-2.png" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "zdjecie-2.png" }));
 
-    expect(screen.getByRole("button", { name: t.preview.close })).toBeTruthy();
+    // Wbudowany krzyżyk okna chowa klasa, więc liczy się ten z paska podglądu.
+    const preview = screen.getByRole("dialog", { name: "zdjecie-2.png" });
+    expect(preview).toHaveClass("[&>button]:hidden");
+    expect(
+      within(preview)
+        .getAllByRole("button", { name: t.preview.close })
+        .filter((button) => button.parentElement !== preview),
+    ).toHaveLength(1);
     // Pobieranie z paska podglądu celuje w KLIKNIĘTE zdjęcie, nie w pierwsze.
     const download = screen.getByRole("link", { name: t.preview.download });
     expect(download.getAttribute("href")).toBe(signedUrl("zdjecie-2.png"));

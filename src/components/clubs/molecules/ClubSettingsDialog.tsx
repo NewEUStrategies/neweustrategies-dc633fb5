@@ -126,7 +126,7 @@ export function ClubSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent data-club-fields="" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("club.settings.title")}</DialogTitle>
           <DialogDescription>{t("club.settings.description")}</DialogDescription>

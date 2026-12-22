@@ -8,6 +8,7 @@
 import { useTranslation } from "react-i18next";
 import { ArrowDownToLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function ClubNewRepliesBar({
   count,
@@ -24,7 +25,10 @@ export function ClubNewRepliesBar({
   return (
     <div
       aria-live="polite"
-      className={`sticky top-2 z-10 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 backdrop-blur ${className ?? ""}`}
+      className={cn(
+        "sticky top-2 z-10 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 backdrop-blur",
+        className,
+      )}
     >
       <span className="text-sm font-medium">{t("club.newReplies", { count })}</span>
       <Button size="sm" variant="outline" className="h-7 gap-1.5 px-2 text-xs" onClick={onReveal}>

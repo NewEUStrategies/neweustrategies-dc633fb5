@@ -1,6 +1,6 @@
 // Prosty event-bus otwierający globalny ExpertRequestDialog. Wywoływany z
 // useStartConversation, gdy get_or_create_direct_conversation zwróci
-// `chat: expert requires request`, a także wprost z profilu eksperta.
+// `chat: expert requires inmail`, a także wprost z profilu eksperta.
 export interface ExpertRequestPrefill {
   recipientId: string;
   recipientName?: string | null;

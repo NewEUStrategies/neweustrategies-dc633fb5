@@ -71,6 +71,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/clubs/api", () => clubApiMock);
+vi.mock("@/lib/clubs/adminApi", () => clubApiMock);
 vi.mock("@/lib/clubs/clubSemantic.functions", () => ({
   CLUB_SEMANTIC_MIN_CHARS: 4,
   embedClubQuery: (...args: unknown[]) => clubApiMock.embedClubQuery(...args),
@@ -82,6 +83,12 @@ import { clubModerationKeys, clubOnlyKeys, clubSettingsKeys } from "@/lib/clubs/
 import { CLUB_MODERATION_ACTIONS } from "@/lib/clubs/types";
 import type { ClubSegmentRule } from "@/lib/clubs/types";
 import {
+  useClubAnchorSuggestions,
+  useClubSearch,
+  useClubThreadsForAnchor,
+  useReportClubContent,
+} from "@/lib/clubs/useClubModeration";
+import {
   useAdminClubReplies,
   useAdminClubThreads,
   useAdminCreateReply,
@@ -89,17 +96,13 @@ import {
   useBanClubMember,
   useBulkModerateClub,
   useBulkSetClubMemberRole,
-  useClubAnchorSuggestions,
   useClubModerationLog,
   useClubModerationQueue,
   useClubPendingCounts,
-  useClubSearch,
-  useClubThreadsForAnchor,
   useModerateClubTarget,
   useMoveClubThread,
-  useReportClubContent,
   useRevealClubAuthor,
-} from "@/lib/clubs/useClubModeration";
+} from "@/lib/clubs/useClubAdminModeration";
 import {
   useAdminClub,
   useAdminClubGroups,
@@ -117,9 +120,9 @@ const OTHER_CLUB = "club-2";
 const THREAD = "thread-1";
 const REPLY = "reply-1";
 
-const MODERATION_HOOKS_SRC = readFileSync("src/lib/clubs/useClubModeration.ts", "utf8");
+const MODERATION_HOOKS_SRC = readFileSync("src/lib/clubs/useClubAdminModeration.ts", "utf8");
 const ADMIN_HOOKS_SRC = readFileSync("src/lib/clubs/useClubAdmin.ts", "utf8");
-const API_SRC = readFileSync("src/lib/clubs/api.ts", "utf8");
+const API_SRC = readFileSync("src/lib/clubs/adminApi.ts", "utf8");
 const A5_SQL = readFileSync(
   "supabase/migrations/20260808095000_discussion_clubs_a5_moderation.sql",
   "utf8",

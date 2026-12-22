@@ -47,6 +47,8 @@ const h = vi.hoisted(() => ({
   lang: "pl" as string,
   /** Wejście reguły stanu aktywnego, zapisane per adres docelowy. */
   exactByTo: new Map<string, boolean>(),
+  /** Adres, który router oznaczyłby jako bieżący. */
+  activeTo: null as string | null,
 }));
 
 vi.mock("react-i18next", async () =>
@@ -73,7 +75,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
       if (typeof rest.to === "string" && activeOptions !== undefined) {
         h.exactByTo.set(rest.to, activeOptions.exact === true);
       }
-      return <RouterLinkStub {...rest} />;
+      const status = rest.to === h.activeTo ? "active" : undefined;
+      return <RouterLinkStub {...rest} data-status={status} />;
     },
   };
 });
@@ -167,12 +170,25 @@ describe("Spis treści klubu - widoczność sekcji", () => {
     for (const key of PEOPLE) {
       expect(names.some((name) => name.includes(`club.hub.sections.${key}`))).toBe(false);
     }
-    expect(container.querySelector("h3")).toBeNull();
+    expect(container.querySelector("h2, h3")).toBeNull();
   });
 
   it("poziomy pasek przy widocznym składzie pokazuje pełną dziewiątkę", () => {
     render(<ClubHubSectionBar clubSlug={SLUG} canSeeMembers />);
     expect(sectionLinkNames()).toHaveLength(8);
+  });
+});
+
+describe("Pasek sekcji na telefonie - bieżąca sekcja jest na ekranie", () => {
+  it("REGRESJA: pasek przewija się do sekcji, która leży za krawędzią", () => {
+    // Pasek 0-390, sekcja 813-964 (szerokości z telefonu 390 px).
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(813);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+    h.activeTo = "/club/$clubSlug/schedule";
+    render(<ClubHubSectionBar clubSlug={SLUG} canSeeMembers />);
+    expect(screen.getByRole("navigation").scrollLeft).toBe(813 - 130);
+    vi.restoreAllMocks();
+    h.activeTo = null;
   });
 });
 

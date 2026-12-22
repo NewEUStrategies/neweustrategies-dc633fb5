@@ -17,6 +17,11 @@
 // a wspolny klucz kazalby jednemu nadpisac drugi. Nie jest za to per GRUPA -
 // zmiana dzialu w trakcie pisania jest normalnym ruchem i nie moze gubic tresci.
 //
+// KLUCZ JEST TEZ PER OSOBA. `localStorage` przezywa wylogowanie, wiec na wspolnym
+// komputerze kolejny czlonek klubu dostawal cudzy, niewyslany tekst - byc moze
+// pisany jako anonimowy. Dawny klucz bez osoby jest kasowany, nie przejmowany:
+// nie wiadomo, czyj to tekst.
+//
 // SZKIC WYGASA. Tydzien to gorna granica sensownego "wroce do tego" - starszy
 // wpis czesciej dezorientuje ("skad to sie tu wzielo?"), niz pomaga. Wygasly
 // szkic jest kasowany przy odczycie, nie przez osobny job.
@@ -31,10 +36,24 @@ export interface ThreadDraft {
   title: string;
   body: string;
   savedAt: number;
+  /** Szkic, o który pasek wznowienia jeszcze pyta - czeka, aż autor zdecyduje. */
+  older?: ThreadDraft;
 }
 
-function keyFor(clubId: string): string {
-  return `${PREFIX}${clubId}`;
+/** `null`, dopoki nie wiadomo, czyj to szkic albo ktorego klubu. */
+function keyFor(userId: string | undefined, clubId: string | undefined): string | null {
+  return userId === undefined || clubId === undefined ? null : `${PREFIX}${userId}.${clubId}`;
+}
+
+function parseDraft(value: unknown): ThreadDraft | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const title = "title" in value && typeof value.title === "string" ? value.title : "";
+  const body = "body" in value && typeof value.body === "string" ? value.body : "";
+  const savedAt = "savedAt" in value && typeof value.savedAt === "number" ? value.savedAt : 0;
+  const older = ("older" in value ? parseDraft(value.older) : null) ?? undefined;
+  if (title.trim() === "" && body.trim() === "") return older ?? null;
+  if (savedAt <= 0 || Date.now() - savedAt > MAX_AGE_MS) return null;
+  return { title, body, savedAt, older };
 }
 
 /**
@@ -43,22 +62,14 @@ function keyFor(clubId: string): string {
  * zmieniony wpis, kolizja z inna wersja formatu) i wpis przeterminowany.
  * Kazdy z nich konczy sie `null`, a nie wyjatkiem w renderze.
  */
-function readDraft(clubId: string): ThreadDraft | null {
+function readDraft(key: string): ThreadDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(keyFor(clubId));
+    const raw = window.localStorage.getItem(key);
     if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const title = "title" in parsed && typeof parsed.title === "string" ? parsed.title : "";
-    const body = "body" in parsed && typeof parsed.body === "string" ? parsed.body : "";
-    const savedAt = "savedAt" in parsed && typeof parsed.savedAt === "number" ? parsed.savedAt : 0;
-    if (title.trim() === "" && body.trim() === "") return null;
-    if (savedAt <= 0 || Date.now() - savedAt > MAX_AGE_MS) {
-      window.localStorage.removeItem(keyFor(clubId));
-      return null;
-    }
-    return { title, body, savedAt };
+    const draft = parseDraft(JSON.parse(raw));
+    if (draft === null) window.localStorage.removeItem(key);
+    return draft;
   } catch {
     return null;
   }
@@ -69,9 +80,14 @@ export interface ThreadDraftHandle {
   restored: ThreadDraft | null;
   /** Znacznik ostatniego zapisu - interfejs pokazuje "zapisano o ...". */
   savedAt: number | null;
-  /** Odrzucenie szkicu: czysci pamiec i chowa pasek wznowienia. */
+  /**
+   * Wznowienie: oddaje szkic do wpisania w pola. Tekst, ktory juz w nich stoi,
+   * zajmuje jego miejsce w pasku - klikniecie niczego nie kasuje.
+   */
+  resume: () => ThreadDraft | null;
+  /** Odrzucenie szkicu: znika z pamieci, a pasek pyta o starszy (jesli jest). */
   discard: () => void;
-  /** Publikacja sie udala - szkic nie ma juz czego chronic. */
+  /** Publikacja sie udala. Zostaje tylko szkic, o ktory pasek nadal pyta. */
   clear: () => void;
 }
 
@@ -81,33 +97,44 @@ export interface ThreadDraftHandle {
  * renderze nadpisywalby to, co uzytkownik wlasnie pisze.
  */
 export function useThreadDraft(
+  userId: string | undefined,
   clubId: string | undefined,
   title: string,
   body: string,
 ): ThreadDraftHandle {
+  const key = keyFor(userId, clubId);
   const [restored, setRestored] = useState<ThreadDraft | null>(() =>
-    clubId === undefined ? null : readDraft(clubId),
+    key === null ? null : readDraft(key),
   );
   const [savedAt, setSavedAt] = useState<number | null>(null);
   // `cleared` przezywa zmiany propsow: po udanej publikacji efekt nie moze
   // zapisac szkicu z pol, ktore dopiero za chwile wyczysci nawigacja.
   const cleared = useRef(false);
+  // Czy TEN formularz nadpisal juz wpis, o ktory pyta pasek wznowienia.
+  const overwrotePending = useRef(false);
 
-  // Klub rozwiazuje sie asynchronicznie (najpierw slug, potem karta), wiec
-  // szkic czasem trzeba doczytac PO pierwszym renderze - ale tylko raz i tylko
-  // gdy formularz jest jeszcze pusty.
+  // Osoba i klub rozwiazuja sie asynchronicznie (sesja, slug, karta), wiec
+  // szkic czasem trzeba doczytac PO pierwszym renderze - ale tylko raz.
   const bootstrapped = useRef(false);
   useEffect(() => {
-    if (clubId === undefined || bootstrapped.current) return;
+    if (key === null || bootstrapped.current) return;
     bootstrapped.current = true;
-    if (title.trim() !== "" || body.trim() !== "") return;
-    setRestored(readDraft(clubId));
-  }, [clubId, title, body]);
+    setRestored(readDraft(key));
+    try {
+      window.localStorage.removeItem(`${PREFIX}${clubId}`);
+    } catch {
+      // jw.
+    }
+  }, [key, clubId]);
 
   useEffect(() => {
-    if (clubId === undefined || cleared.current) return;
+    if (key === null || cleared.current) return;
     if (typeof window === "undefined") return;
     const empty = title.trim() === "" && body.trim() === "";
+    // Pasek wznowienia czeka na decyzje: pusty formularz znaczy wtedy "jeszcze
+    // nie wybral", a nie "skasowal". Usuniecie wpisu gubilo szkic kazdemu, kto
+    // wszedl na strone i wyszedl bez klikniecia. Kasuje dopiero `discard()`.
+    if (empty && restored !== null && !overwrotePending.current) return;
     const timer = window.setTimeout(() => {
       // Sprawdzenie MUSI być też tutaj, nie tylko przy planowaniu. `clear()`
       // po udanej publikacji przychodzi typowo w środku odliczania - timer
@@ -116,15 +143,21 @@ export function useThreadDraft(
       if (cleared.current) return;
       try {
         if (empty) {
-          window.localStorage.removeItem(keyFor(clubId));
+          if (restored === null) window.localStorage.removeItem(key);
+          // Autor wycofal sie z nowego tekstu, a pasek nadal proponuje stary:
+          // w pamieci ma zostac ten proponowany, nie ten wymazany.
+          else window.localStorage.setItem(key, JSON.stringify(restored));
+          overwrotePending.current = false;
           setSavedAt(null);
           return;
         }
         const stamp = Date.now();
+        // Autor pominal pasek i pisze: stary szkic jedzie dalej obok nowego.
         window.localStorage.setItem(
-          keyFor(clubId),
-          JSON.stringify({ title, body, savedAt: stamp }),
+          key,
+          JSON.stringify({ title, body, savedAt: stamp, older: restored ?? undefined }),
         );
+        overwrotePending.current = restored !== null;
         setSavedAt(stamp);
       } catch {
         // Brak miejsca albo zablokowany magazyn - autozapis jest wygoda,
@@ -133,29 +166,40 @@ export function useThreadDraft(
       }
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [clubId, title, body]);
+  }, [key, title, body, restored]);
 
-  const forget = useCallback(() => {
-    if (clubId === undefined || typeof window === "undefined") return;
-    try {
-      window.localStorage.removeItem(keyFor(clubId));
-    } catch {
-      // jw.
-    }
-  }, [clubId]);
+  /** Pasek pyta dalej o `next` (albo znika), a pamiec mowi to samo co pasek. */
+  const propose = useCallback(
+    (next: ThreadDraft | undefined) => {
+      try {
+        if (key !== null) window.localStorage.removeItem(key);
+        if (key !== null && next !== undefined) {
+          window.localStorage.setItem(key, JSON.stringify(next));
+        }
+      } catch {
+        // jw.
+      }
+      overwrotePending.current = false;
+      setRestored(next ?? null);
+      setSavedAt(null);
+    },
+    [key],
+  );
 
-  const discard = useCallback(() => {
-    forget();
-    setRestored(null);
-    setSavedAt(null);
-  }, [forget]);
+  const discard = useCallback(() => propose(restored?.older), [propose, restored]);
+
+  const resume = useCallback(() => {
+    if (restored === null) return null;
+    const { older } = restored;
+    const typed = title.trim() !== "" || body.trim() !== "";
+    propose(typed ? { title, body, savedAt: Date.now(), older } : older);
+    return restored;
+  }, [propose, restored, title, body]);
 
   const clear = useCallback(() => {
     cleared.current = true;
-    forget();
-    setRestored(null);
-    setSavedAt(null);
-  }, [forget]);
+    propose(restored ?? undefined);
+  }, [propose, restored]);
 
-  return { restored, savedAt, discard, clear };
+  return { restored, savedAt, resume, discard, clear };
 }

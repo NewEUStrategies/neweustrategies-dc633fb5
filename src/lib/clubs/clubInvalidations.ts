@@ -40,6 +40,21 @@ export function clubCardKeys(clubId: string): readonly QueryKey[] {
   return [clubKeys.club(clubId), clubKeys.list(), clubKeys.bySlugAll()];
 }
 
+/**
+ * Nowy watek. Karta klubu (liczniki) ORAZ lista watkow pod materialem, do
+ * ktorego watek przypieto: `anchor(...)` nie wisi pod `club(clubId)`, wiec bez
+ * jawnego klucza artykul pokazywalby stara liste az do wygasniecia staleTime.
+ */
+export function threadCreatedKeys(
+  clubId: string,
+  anchor: { anchorType?: string | null; anchorId?: string | null },
+): readonly QueryKey[] {
+  const { anchorType, anchorId } = anchor;
+  return anchorType && anchorId
+    ? [...clubCardKeys(clubId), clubKeys.anchor(anchorType, anchorId)]
+    : clubCardKeys(clubId);
+}
+
 /** Zapis klubu z panelu: karta produktowa + cala lista panelu. */
 export function clubUpsertedKeys(clubId: string): readonly QueryKey[] {
   return [adminClubKeys.all, clubKeys.club(clubId), clubKeys.list()];
@@ -180,11 +195,13 @@ export function threadEditedKeys(clubId: string, _threadSlug: string): readonly 
  * odjezdza mu spod kursora - dokladnie to, czego zabrania doktryna
  * `useDeferredReplies` (nowa tresc nie przesuwa widoku bez zgody czytelnika).
  *
- * Zostaja dwa klucze:
+ * Zostaja trzy klucze:
  *   * prefiks odpowiedzi watku - obejmuje podglad w karcie (`replyPreview`)
  *     i strone watku, jesli jest w cache;
  *   * karta watku (`thread`) - liczniki i stan, z ktorych korzysta strona
- *     watku po przejsciu „Zobacz cala dyskusje".
+ *     watku po przejsciu „Zobacz cala dyskusje";
+ *   * wpisy bez odpowiedzi - osobna krotka lista prowadzacego, z ktorej watek
+ *     wlasnie schodzi. Zadnej karty strumienia nie przesuwa.
  *
  * Licznik odpowiedzi NA LISCIE poprawia hook punktowo (`setQueryData`), a nie
  * uniewaznienie - patrz `useReplyFromFeed`.
@@ -194,7 +211,11 @@ export function feedReplyKeys(
   threadSlug: string,
   threadId: string,
 ): readonly QueryKey[] {
-  return [clubKeys.repliesAll(threadId), clubKeys.thread(clubId, threadSlug)];
+  return [
+    clubKeys.repliesAll(threadId),
+    clubKeys.thread(clubId, threadSlug),
+    clubKeys.unansweredAll(clubId),
+  ];
 }
 
 /** Redakcja odpowiedzi - caly prefiks odpowiedzi watku. */
@@ -203,8 +224,9 @@ export function replyEditedKeys(threadId: string): readonly QueryKey[] {
 }
 
 /**
- * Nowy, usuniety albo zmoderowany komentarz wpisu sciany. JEDEN klucz -
- * komentarze TEGO wpisu, nie sciana.
+ * Nowy, usuniety albo zmoderowany komentarz wpisu sciany: komentarze TEGO
+ * wpisu i lista wpisow bez odpowiedzi (wpis z niej schodzi albo na nia wraca).
+ * Nie sciana.
  *
  * DLACZEGO NIE SCIANA. Odswiezenie sciany NIE jest niewinne, choc jej
  * kolejnosc nie zalezy od komentarzy. Hub wczytuje pierwsza strone wpisow, a
@@ -216,7 +238,12 @@ export function replyEditedKeys(threadId: string): readonly QueryKey[] {
  * (`useClubPosts.ts`), a komentarze innych wpisow zostaja nietkniete.
  */
 export function postCommentKeys(clubId: string, postId: string): readonly QueryKey[] {
-  return [clubKeys.postComments(clubId, postId)];
+  return [clubKeys.postComments(clubId, postId), clubKeys.unansweredAll(clubId)];
+}
+
+/** Usuniety wpis sciany: znika ze sciany i z listy wpisow bez odpowiedzi. */
+export function postDeletedKeys(clubId: string): readonly QueryKey[] {
+  return [clubKeys.postsAll(clubId), clubKeys.unansweredAll(clubId)];
 }
 
 /**
@@ -249,6 +276,14 @@ export function reactionKeys(
     clubKeys.reactions(targetType, targetIds),
     clubKeys.reactionActors(targetType, targetIds),
   ];
+}
+
+/**
+ * Zmiana cyklu pracy. SAME cykle: strumien, etapy i biblioteka nie zaleza od
+ * cyklu, wiec przeladowanie calego klubu ruszyloby karty pod kursorem czytelnika.
+ */
+export function clubCycleKeys(clubId: string): readonly QueryKey[] {
+  return [clubKeys.cycles(clubId)];
 }
 
 /**
@@ -292,6 +327,7 @@ export function clubInvalidationsForTest(
 ): Record<string, readonly QueryKey[]> {
   return {
     clubCardKeys: clubCardKeys(clubId),
+    threadCreatedKeys: threadCreatedKeys(clubId, { anchorType: "post", anchorId: postId }),
     clubUpsertedKeys: clubUpsertedKeys(clubId),
     clubSettingsKeys: clubSettingsKeys(clubId),
     clubGroupsKeys: clubGroupsKeys(clubId),
@@ -309,9 +345,11 @@ export function clubInvalidationsForTest(
     threadEditedKeys: threadEditedKeys(clubId, threadSlug),
     replyEditedKeys: replyEditedKeys(threadId),
     postCommentKeys: postCommentKeys(clubId, postId),
+    postDeletedKeys: postDeletedKeys(clubId),
     threadResolvedKeys: threadResolvedKeys(clubId, threadSlug, threadId),
     threadStanceKeys: threadStanceKeys(threadId),
     reactionKeys: reactionKeys("thread", [threadId]),
+    clubCycleKeys: clubCycleKeys(clubId),
     clubReadKeys: clubReadKeys(),
   };
 }

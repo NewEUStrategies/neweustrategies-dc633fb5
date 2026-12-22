@@ -688,7 +688,9 @@ describe("ClubExpertsScreen - karty i dorobek", () => {
     expect(card).toHaveTextContent(/club\.network\.experts\.lastActive/);
     // Odezwał się w ostatniej dobie - kropka obecności przy twarzy.
     expect(card).toHaveAttribute("data-active", "true");
-    expect(within(card).getByTestId("kontakt")).toHaveAttribute("data-user-id", NET_IDS.member);
+    const contact = within(card).getByTestId("kontakt");
+    expect(contact).toHaveAttribute("data-user-id", NET_IDS.member);
+    expect(contact).toHaveAttribute("data-show-label", "true");
   });
 
   it("osoba, która nigdy się nie odezwała, dostaje WŁASNY komunikat, nie datę zero", async () => {

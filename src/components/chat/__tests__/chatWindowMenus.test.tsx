@@ -20,6 +20,7 @@
 //   - reguły czyste (`thread`, `useThreadJump`, `messageCache`) - `lib/chat`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -34,6 +35,7 @@ import {
   peerProfile,
   peerProfileMap,
 } from "@/test/chat/fixtures";
+import { onOpenChatWindow } from "@/lib/chat/chatDockBus";
 import type { ChatMessage, ConversationView, PeerProfile } from "@/lib/chat/types";
 import type { ChatComposerProps } from "../ChatComposer";
 import type { MessageListProps } from "../MessageList";
@@ -61,6 +63,7 @@ interface MutationRecord {
 
 const h = vi.hoisted(() => ({
   views: [] as ConversationView[],
+  markRead: vi.fn(),
   peers: null as ReadonlyMap<string, PeerProfile> | null,
   nicknames: null as ReadonlyMap<string, ReadonlyMap<string, string>> | null,
   blocks: new Set<string>() as ReadonlySet<string>,
@@ -111,7 +114,7 @@ vi.mock("@/lib/chat/useConversations", () => ({
   useConversations: () => ({ data: h.views }),
   usePeerProfiles: () => ({ data: h.peers }),
   isMuted: (view: ConversationView) => !!view.me.muted_until,
-  useMarkConversationRead: () => ({ mutate: vi.fn() }),
+  useMarkConversationRead: () => ({ mutate: h.markRead }),
   useSetConversationPinned: () => ({ mutate: h.mutations.pin?.mutate ?? vi.fn() }),
   useSetConversationArchived: () => ({ mutate: h.mutations.archive?.mutate ?? vi.fn() }),
   useSetConversationMuted: () => ({ mutate: h.mutations.mute?.mutate ?? vi.fn() }),
@@ -131,7 +134,12 @@ vi.mock("@/lib/chat/useMessages", async () => {
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: h.mutations.send?.mutate ?? vi.fn() }),
-    useEditMessage: () => ({ mutate: h.mutations.edit?.mutate ?? vi.fn() }),
+    useEditMessage: () => ({
+      mutateAsync: (vars: unknown) =>
+        new Promise<void>((resolve, reject) =>
+          h.mutations.edit!.mutate(vars, { onSuccess: resolve, onError: reject }),
+        ),
+    }),
     useDeleteMessage: () => ({ mutate: h.mutations.remove?.mutate ?? vi.fn() }),
     useDiscardFailedMessage: () => h.discardFailed,
     useToggleReaction: () => ({ mutate: h.mutations.react?.mutate ?? vi.fn() }),
@@ -251,8 +259,27 @@ vi.mock("../ChatAppearanceDialog", () => ({
 }));
 
 vi.mock("@/components/network/ReportUserDialog", () => ({
-  ReportUserDialog: ({ open, userId }: { open: boolean; userId: string }) =>
-    open ? <div data-testid="report" data-user={userId} /> : null,
+  // Jeden komponent, dwa tryby: osoba (`userId`) albo wiadomość (`messageId`).
+  ReportUserDialog: (props: {
+    open: boolean;
+    userId?: string;
+    messageId?: string | null;
+    onOpenChange: (open: boolean) => void;
+  }) => {
+    if (!props.open) return null;
+    if (props.messageId === undefined) {
+      return <div data-testid="report" data-user={props.userId} />;
+    }
+    return (
+      <div data-testid="report-message" data-message={props.messageId ?? ""}>
+        <button
+          type="button"
+          data-testid="report-message-close"
+          onClick={() => props.onOpenChange(false)}
+        />
+      </div>
+    );
+  },
 }));
 
 vi.mock("../ForwardDialog", () => ({
@@ -267,6 +294,7 @@ vi.mock("../ForwardDialog", () => ({
   }) =>
     message ? (
       <div data-testid="forward" data-message={message.id} data-exclude={excludeConversationId}>
+        <p>{message.body}</p>
         <button type="button" data-testid="forward-close" onClick={onClose} />
       </div>
     ) : null,
@@ -274,8 +302,10 @@ vi.mock("../ForwardDialog", () => ({
 
 import { ChatWindow, type ChatWindowProps } from "../ChatWindow";
 
-function renderWindow(overrides: Partial<ChatWindowProps> = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderWindow(
+  overrides: Partial<ChatWindowProps> = {},
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const tree = (props: Partial<ChatWindowProps>) => (
     <QueryClientProvider client={client}>
       <ChatWindow conversationId={CHAT_IDS.conversation} variant="page" {...props} />
@@ -284,6 +314,7 @@ function renderWindow(overrides: Partial<ChatWindowProps> = {}) {
   const result = render(tree(overrides));
   return {
     ...result,
+    client,
     /** Ponowny render tego samego okna (zmiana propsów / świeża strona historii). */
     show: (next: Partial<ChatWindowProps>) => result.rerender(tree(next)),
   };
@@ -309,6 +340,8 @@ function requireHandler<A extends unknown[]>(
   return fn;
 }
 
+const reply = (message: ChatMessage) => requireHandler(listProps().onReply, "onReply")(message);
+
 /** Otwiera menu rozmowy i zwraca jego kontener. */
 function openMenu(): HTMLElement {
   fireEvent.click(screen.getByRole("button", { name: chatPl.chat.menu.title }));
@@ -330,6 +363,7 @@ beforeEach(() => {
   h.toast.error.mockReset();
   h.toast.success.mockReset();
   h.sendTyping.mockReset();
+  h.markRead.mockReset();
   h.discardFailed.mockReset();
   h.listProps = null;
   h.composerProps = null;
@@ -385,23 +419,23 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
 
   it("odpowiedź trafia do kompozytora RAZEM z nazwą autora cytowanej wiadomości", () => {
     renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "m1", sender_id: CHAT_IDS.peer })));
+    act(() => reply(chatMessage({ id: "m1", sender_id: CHAT_IDS.peer })));
     expect(composerProps().replyTo?.id).toBe("m1");
     expect(composerProps().replyToAuthor).toBe("Anna Nowak");
 
     // Cytat własnej wiadomości podpisuje się etykietą wołającego, nie nazwiskiem.
-    act(() => listProps().onReply(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
+    act(() => reply(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
     expect(composerProps().replyToAuthor).toBe(chatPl.chat.you);
   });
 
   it("edycja i odpowiedź WYPIERAJĄ się nawzajem - kompozytor ma jeden kontekst", () => {
     renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     act(() => listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
     expect(composerProps().editing?.id).toBe("moja");
     expect(composerProps().replyTo).toBeNull();
 
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     expect(composerProps().replyTo?.id).toBe("cytowana");
     expect(composerProps().editing).toBeNull();
   });
@@ -446,6 +480,7 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
     expect(h.discardFailed).toHaveBeenCalledWith("nieudana");
     expect(h.mutations.send?.calls).toEqual([
       {
+        id: "nieudana",
         conversationId: CHAT_IDS.conversation,
         kind: "image",
         body: "Wykres zużycia",
@@ -469,6 +504,16 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
     );
     expect(h.discardFailed).not.toHaveBeenCalled();
     expect(h.mutations.send?.calls).toEqual([]);
+  });
+
+  it("REGRESJA: własny dymek bez potwierdzenia nie blokuje odczytu wiadomości rozmówcy", () => {
+    h.views = [conversationView({ me: { unread_count: 1 } })];
+    h.messages = [
+      chatMessage({ id: "nieudana", sender_id: CHAT_IDS.me, failed: true }),
+      chatMessage({ id: "od-rozmowcy", created_at: isoOffset(-5) }),
+    ];
+    renderWindow();
+    expect(h.markRead).toHaveBeenCalledTimes(1);
   });
 
   it("gwiazdka woła mutację z docelowym stanem, a jej błąd nie zostaje niemy", () => {
@@ -505,10 +550,127 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
 describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
   it("zamknięcie cytatu zdejmuje odpowiedź z kompozytora", () => {
     renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     expect(composerProps().replyTo?.id).toBe("cytowana");
     act(() => composerProps().onClearReply());
     expect(composerProps().replyTo).toBeNull();
+  });
+
+  it("wysłany załącznik zdejmuje swój cytat, ale nie ten wybrany w trakcie wgrywania", () => {
+    renderWindow();
+    const first = chatMessage({ id: "cytowana" });
+    const second = chatMessage({ id: "nowsza" });
+    act(() => reply(second));
+    act(() => composerProps().onClearReply(first));
+    expect(composerProps().replyTo?.id).toBe("nowsza");
+    act(() => composerProps().onClearReply(second));
+    expect(composerProps().replyTo).toBeNull();
+  });
+
+  it("edycja, której nie udało się zapisać, wraca do pola z wpisaną poprawką", async () => {
+    renderWindow();
+    act(() =>
+      listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
+    );
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("Failed to fetch") };
+    // Kompozytor zamyka edycję od razu, a odmowa przychodzi później.
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => onCancelEdit());
+    await act(async () => onSaveEdit("moja", "po"));
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editError);
+    expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+  });
+
+  it.each([
+    ["pisze już następną wiadomość", () => (composerProps().busyRef!.current = true)],
+    ["odpowiada komuś", () => act(() => reply(chatMessage({ id: "cytowana" })))],
+  ])("REGRESJA: odmowa edycji nie przejmuje pola, gdy nadawca %s", async (_name, occupy) => {
+    renderWindow();
+    act(() =>
+      listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
+    );
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("Failed to fetch") };
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => onCancelEdit());
+    occupy();
+    await act(async () => onSaveEdit("moja", "po"));
+    expect(composerProps().editing).toBeNull();
+
+    // Poprawka czeka w komunikacie, dopóki nadawca sam po nią nie sięgnie.
+    const [message, options] = h.toast.error.mock.calls.at(-1)!;
+    expect(message).toBe(chatPl.chat.editError);
+    expect(options.action.label).toBe(chatPl.chat.editReopen);
+    expect(options.position).toBe("top-center");
+    act(() => options.action.onClick());
+    expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+    expect(composerProps().replyTo).toBeNull();
+  });
+
+  it("REGRESJA: odmowa po wyjściu z rozmowy mówi o sobie i oddaje poprawkę nowemu oknu", async () => {
+    const opened = vi.fn();
+    const stop = onOpenChatWindow(opened);
+    const { client, unmount } = renderWindow();
+    act(() =>
+      listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
+    );
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => onCancelEdit());
+    // Odpowiedź przychodzi dopiero po powrocie do listy.
+    let refuse: () => void = () => undefined;
+    h.mutations.edit = {
+      ...h.mutations.edit!,
+      mutate: (_vars, options) => (refuse = () => options?.onError?.(new Error("Failed to fetch"))),
+    };
+    act(() => onSaveEdit("moja", "po"));
+    unmount();
+    await act(async () => refuse());
+
+    const [message, options] = h.toast.error.mock.calls.at(-1)!;
+    expect(message).toBe(chatPl.chat.editError);
+    act(() => options.action.onClick());
+    expect(opened).toHaveBeenCalledWith({ conversationId: CHAT_IDS.conversation });
+    stop();
+
+    h.composerProps = null;
+    renderWindow({}, client);
+    expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+    // Raz odebrana nie wraca przy kolejnym otwarciu.
+    act(() => composerProps().onCancelEdit());
+    cleanup();
+    renderWindow({}, client);
+    expect(composerProps().editing).toBeNull();
+  });
+
+  it("REGRESJA: odmowa pierwszej z dwóch edycji w drodze też się odzywa", async () => {
+    renderWindow();
+    const refusals: Array<() => void> = [];
+    h.mutations.edit = {
+      ...h.mutations.edit!,
+      mutate: (_vars, options) =>
+        refusals.push(() => options?.onError?.(new Error("Failed to fetch"))),
+    };
+    for (const id of ["pierwsza", "druga"]) {
+      act(() => listProps().onEdit(chatMessage({ id, sender_id: CHAT_IDS.me, body: "przed" })));
+      const { onCancelEdit, onSaveEdit } = composerProps();
+      act(() => onCancelEdit());
+      act(() => onSaveEdit(id, "po"));
+    }
+    await act(async () => refusals[0]?.());
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editError);
+    expect(composerProps().editing?.id).toBe("pierwsza");
+  });
+
+  it("po oknie edycji serwer odmawia na stałe - pole nie wraca", async () => {
+    renderWindow();
+    act(() => listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("chat: edit denied") };
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    await act(async () => {
+      onCancelEdit();
+      onSaveEdit("moja", "po");
+    });
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editExpired);
+    expect(composerProps().editing).toBeNull();
   });
 
   it("rezygnacja z edycji zamyka tryb edycji", () => {
@@ -525,10 +687,13 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
       conversationView({ conversation: { id: CHAT_IDS.otherConversation } }),
     ];
     const { show } = renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     expect(composerProps().replyTo?.id).toBe("cytowana");
 
+    const field = screen.getByTestId("composer");
     show({ conversationId: CHAT_IDS.otherConversation });
+    // Nowe pole, bo wybrany plik i nagranie wyszłyby do kogoś innego.
+    expect(screen.getByTestId("composer")).not.toBe(field);
     expect(composerProps().conversationId).toBe(CHAT_IDS.otherConversation);
     expect(composerProps().replyTo).toBeNull();
     expect(composerProps().editing).toBeNull();
@@ -547,6 +712,15 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: chatPl.chat.deleteMessage }));
     expect(h.mutations.remove?.calls).toEqual(["m1"]);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("nieudane usunięcie mówi o sobie - inaczej wiadomość zostaje po cichu", async () => {
+    renderWindow();
+    h.mutations.remove!.outcome = { kind: "error", error: new Error("Failed to fetch") };
+    act(() => listProps().onDelete(chatMessage({ id: "m1" })));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: chatPl.chat.deleteMessage }));
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.deleteError);
   });
 
   it("rezygnacja z potwierdzenia zamyka dialog i NIE usuwa wiadomości", async () => {
@@ -570,6 +744,11 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
 
     fireEvent.click(screen.getByTestId("forward-close"));
     expect(screen.queryByTestId("forward")).toBeNull();
+  });
+
+  it("pozycje menu mają pod palcem 44 px", () => {
+    renderWindow();
+    expect(smallTouchTargets(openMenu())).toEqual([]);
   });
 
   it("informacje o kręgu otwierają się z MENU i zamykają własnym przyciskiem", () => {
@@ -724,6 +903,20 @@ describe("ChatWindow - ustawienia rozmowy, gdy serwer odmawia", () => {
 });
 
 describe("ChatWindow - nieudane zdjęcie blokady", () => {
+  it("bez pola do pisania nie ma też odpowiadania ani edycji", () => {
+    const created_at = new Date().toISOString();
+    const mine = chatMessage({ id: "moja", sender_id: CHAT_IDS.me, created_at });
+    const { unmount } = renderWindow();
+    expect(listProps().onReply).toBeDefined();
+    expect(listProps().canEdit(mine)).toBe(true);
+    unmount();
+
+    h.blocks = new Set([CHAT_IDS.peer]);
+    renderWindow();
+    expect(listProps().onReply).toBeUndefined();
+    expect(listProps().canEdit(mine)).toBe(false);
+  });
+
   it("odblokowanie z paska kompozytora, które padło, mówi o tym wprost", () => {
     h.blocks = new Set([CHAT_IDS.peer]);
     renderWindow();
@@ -821,5 +1014,121 @@ describe("ChatWindow - tyknięcie minuty", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(listProps().messages.map((m) => m.id)).toEqual(["trwala"]);
+  });
+});
+
+describe("ChatWindow - zgłoszenie wiadomości", () => {
+  const reported = () => screen.queryByTestId("report-message")?.dataset.message ?? null;
+
+  it.each([
+    ["w rozmowie dwóch osób", () => conversationView(), CHAT_IDS.conversation],
+    ["w kręgu", () => groupConversationView(), CHAT_IDS.group],
+  ])("%s otwiera dialog z TĄ wiadomością i daje się zamknąć", (_label, view, conversationId) => {
+    h.views = [view()];
+    renderWindow({ conversationId });
+    expect(reported()).toBeNull();
+
+    act(() => requireHandler(listProps().onReport, "onReport")(chatMessage({ id: "m-zla" })));
+    expect(reported()).toBe("m-zla");
+    // Zgłoszenie wiadomości nie otwiera przy okazji zgłoszenia osoby.
+    expect(screen.queryByTestId("report")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("report-message-close"));
+    expect(reported()).toBeNull();
+  });
+
+  it("zmiana rozmowy w tym samym oknie porzuca wybraną wiadomość", () => {
+    h.views = [
+      conversationView(),
+      conversationView({ conversation: { id: CHAT_IDS.otherConversation } }),
+    ];
+    const { show } = renderWindow();
+    act(() => requireHandler(listProps().onReport, "onReport")(chatMessage({ id: "m-zla" })));
+    show({ conversationId: CHAT_IDS.otherConversation });
+    expect(reported()).toBeNull();
+  });
+
+  it("handler jest stabilny - inaczej każdy render okna odświeżałby wszystkie dymki", () => {
+    const { show } = renderWindow();
+    const first = listProps().onReport;
+    show({ className: "inna" });
+    expect(listProps().onReport).toBe(first);
+  });
+
+  it("znika, gdy baza okazała się nie mieć tej funkcji", () => {
+    const { client } = renderWindow();
+    expect(listProps().onReport).toBeDefined();
+    act(() => client.setQueryData(["message-reports-available"], false));
+    return waitFor(() => expect(listProps().onReport).toBeUndefined());
+  });
+});
+
+describe("ChatWindow - wzmianki", () => {
+  const members = peerProfileMap([
+    peerProfile(),
+    peerProfile({ id: CHAT_IDS.peerTwo, display_name: "Jan Testowy", slug: "jan-testowy" }),
+    peerProfile({ id: CHAT_IDS.me, display_name: "Jan Przykładowy", slug: "jan-przykladowy" }),
+  ]);
+
+  it("w kręgu kompozytor dostaje członków bez siebie, a dymki także własną nazwę", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    renderWindow({ conversationId: CHAT_IDS.group });
+
+    expect(composerProps().mentionables?.map((m) => m.slug)).toEqual(["anna-nowak", "jan-testowy"]);
+    const names = listProps().mentionNames;
+    expect(names?.get("jan-testowy")).toBe("Jan Testowy");
+    expect(names?.get("jan-przykladowy")).toBe("Jan Przykładowy");
+    expect(composerProps().mentionNames).toBe(names);
+  });
+
+  it("pseudonim z tej rozmowy zastępuje nazwę", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    h.nicknames = new Map([[CHAT_IDS.group, new Map([[CHAT_IDS.peer, "Szefowa"]])]]);
+    renderWindow({ conversationId: CHAT_IDS.group });
+    expect(listProps().mentionNames?.get("anna-nowak")).toBe("Szefowa");
+    expect(composerProps().mentionables?.[0]?.name).toBe("Szefowa");
+  });
+
+  it("przekazanie dalej niesie prawdziwe nazwy, a nieznane wzmianki i adresy bez zmian", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    h.nicknames = new Map([[CHAT_IDS.group, new Map([[CHAT_IDS.peer, "Szefowa"]])]]);
+    renderWindow({ conversationId: CHAT_IDS.group });
+    act(() =>
+      requireHandler(
+        listProps().onForward,
+        "onForward",
+      )(
+        chatMessage({
+          id: "m1",
+          body: "@anna-nowak, @jan-przykladowy i @nieznana: https://example.org/@anna-nowak",
+        }),
+      ),
+    );
+    expect(within(screen.getByTestId("forward")).getByRole("paragraph").textContent).toBe(
+      "@Anna Nowak, @Jan Przykładowy i @nieznana: https://example.org/@anna-nowak",
+    );
+  });
+
+  it("w rozmowie dwóch osób nie ma wzmianek", () => {
+    h.peers = members;
+    renderWindow();
+    expect(composerProps().mentionables).toBeUndefined();
+    expect(listProps().mentionNames).toBeUndefined();
+  });
+
+  it("ponowny render oddaje te same referencje (memo dymków i listy)", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    const { show } = renderWindow({ conversationId: CHAT_IDS.group });
+    const { mentionNames } = listProps();
+    const { mentionables } = composerProps();
+    // Nowa wiadomość albo odczyt podmienia wiersz rozmowy, ale nie jej skład.
+    h.views = [groupConversationView({ me: { unread_count: 3 } })];
+    show({ conversationId: CHAT_IDS.group, className: "inna" });
+    expect(listProps().mentionNames).toBe(mentionNames);
+    expect(composerProps().mentionables).toBe(mentionables);
   });
 });

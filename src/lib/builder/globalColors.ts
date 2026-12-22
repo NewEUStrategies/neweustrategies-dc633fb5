@@ -5,6 +5,7 @@
 // `--ring`, `--card`, itd.) - dzięki temu kolor zmieniony w admin panelu
 // natychmiast wpływa na wygląd całej strony produkcyjnej (przyciski, linki,
 // tło, ramki, itd.).
+import { readableForeground } from "../a11y/contrast";
 import { safeWidgetColor } from "./cssColor";
 import { EMPTY_GLOBAL_COLORS, type GlobalColorsValue } from "./globalColorsValue";
 
@@ -661,7 +662,9 @@ export const GLOBAL_COLOR_GROUPS: GlobalColorGroup[] = [
         label: "Muted Text Color",
         description: "Kolor tekstu drugorzędnego (podpisy, meta).",
         hasDark: true,
-        defaultLight: "#6b7280",
+        // Ten sam odcień co wcześniejsze `#6b7280`, o ton ciemniejszy: na szarym tle
+        // etykiet, inicjałów i kalendarza tamten miał od 4,11:1 do 4,43:1.
+        defaultLight: "#646b78",
         defaultDark: "#9ca3af",
         overrides: ["--muted-foreground"],
         typography: true,
@@ -864,6 +867,17 @@ function safeTypographyValue(raw: unknown): string {
 }
 
 /**
+ * Tekst na tle `--accent` (podświetlona pozycja listy i menu, najechany
+ * przycisk). Slot „Dark Accent" podmienia samo tło, a kolor tekstu z arkusza
+ * jest w jasnym motywie prawie czarny - domyślne #141414 dawało więc czarne
+ * litery na czarnym tle. Wartości, której jasności nie umiemy policzyć
+ * (np. `var(...)`), nie zgadujemy: zostaje kolor z arkusza.
+ */
+function accentInk(background: string): string {
+  return readableForeground(background, "var(--accent-foreground)");
+}
+
+/**
  * Buduje CSS dla globalnych kolorów - emituje:
  *  1) `--gc-<key>` na :root (light) i .dark (dark),
  *  2) `--gc-<key>-hover` dla slotów hoverable,
@@ -887,10 +901,12 @@ export function globalColorsToCss(value: GlobalColorsValue): string {
       if (light) {
         rootLines.push(`--gc-${slot.key}: ${light};`);
         for (const o of slot.overrides ?? []) rootLines.push(`${o}: ${light};`);
+        if (slot.key === "dark-accent") rootLines.push(`--accent-ink: ${accentInk(light)};`);
       }
       if (dark) {
         darkLines.push(`--gc-${slot.key}: ${dark};`);
         for (const o of slot.overrides ?? []) darkLines.push(`${o}: ${dark};`);
+        if (slot.key === "dark-accent") darkLines.push(`--accent-ink: ${accentInk(dark)};`);
       }
       if (isSlotHoverable(slot, group)) {
         const hLight = safeWidgetColor(v?.hoverLight) || slot.defaultHoverLight || light;
@@ -986,6 +1002,9 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
       :where(header svg){color:var(--gc-header-icon, currentColor);}
       :where(header a, header button){color:var(--gc-header-icon, inherit);font-family:var(--gc-header-icon-font, inherit);font-size:var(--gc-header-icon-size, inherit);font-weight:var(--gc-header-icon-weight, inherit);font-style:var(--gc-header-icon-style, inherit);text-decoration:var(--gc-header-icon-decoration, inherit);}
       :where(header a:hover, header button:hover, header a:hover svg, header button:hover svg){color:var(--gc-header-icon-hover, var(--gc-header-icon, inherit));}
+      /* Przyciski z ciemnym tłem dopiero pod kursorem (ghost, outline): ta sama
+         zasada co przy wypełnionych, inaczej ikona znika w czarnym kwadracie. */
+      :where([class~="hover:bg-accent"]:hover svg){color:inherit;}
     }
     /* "Dark accent" intentionally NOT applied to article prose - titles,
        paragraphs and list items inside posts must keep the regular

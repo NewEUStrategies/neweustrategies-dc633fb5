@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { ClubInviteLinkView } from "@/lib/clubs/adminClubInvites";
 import { formatDateShort } from "@/lib/i18n/format";
+import { ensureAdminClubsI18n } from "@/lib/i18n-clubs-admin";
 
 export function ClubRosterInviteLinkRow({
   view,
@@ -27,6 +28,7 @@ export function ClubRosterInviteLinkRow({
   pending: boolean;
   onRevoke: () => void;
 }) {
+  ensureAdminClubsI18n();
   const { t } = useTranslation();
 
   return (

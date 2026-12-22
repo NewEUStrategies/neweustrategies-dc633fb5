@@ -1,6 +1,6 @@
 // Kadrowanie okładki klubu - JEDNO źródło dla każdej powierzchni, która ją rysuje.
 //
-// `clubs.cover_position_y` (0-100) zapisuje edytor w nagłówku klubu, ale przez
+// `clubs.cover_position_y` (0-100) zapisuje edytor na stronie „O klubie", ale przez
 // pierwszą wersję czytał je wyłącznie `ClubHubIdentity`. Bramka dostępu, karta
 // klubu zamkniętego, minisite, katalog i widżety buildera rysowały środek
 // kadru, więc moderator dostawał toast „Kadrowanie zapisane", a osoba spoza

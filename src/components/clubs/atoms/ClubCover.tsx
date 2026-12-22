@@ -17,7 +17,7 @@
 // (`podcasts.$show`): stonowane tło i ikona rodzaju treści.
 //
 // `positionY` to zapisany kadr (`clubs.cover_position_y`). Bez niego atom ciął
-// środek zdjęcia, podczas gdy nagłówek klubu respektował kadr - ta sama okładka
+// środek zdjęcia, podczas gdy wizytówka klubu respektowała kadr - ta sama okładka
 // wyglądała inaczej w bramce, minisite i katalogu niż tam, gdzie ją ustawiono.
 import { MessagesSquare } from "lucide-react";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";

@@ -361,7 +361,7 @@ cztery dotyczą tego samego: **klub nie pokazuje, co wyprodukował.**
 | **E0** | nazewnictwo: „Grupy" → „Działy tematyczne" (PL), „Groups" → „Topic sections" (EN), w hubie, panelu i katalogu elementów | nie                                        | **wdrożone** |
 | **E1** | rozdzielenie osi: chipy trybu pracy, filtry kotwicy i nieprzeczytanych, znacznik reżimu, panel reżimu w szynie          | nie                                        | **wdrożone** |
 | **E2** | „Dorobek": rozdzielenie `brief`, siedem rodzajów produktu, zakres biblioteki, panel dorobku w prawej kolumnie           | tak (A29)                                  | **wdrożone** |
-| **E3** | cykl kwartalny + standard spotkania (agenda, pytanie przewodnie, moderator, synteza, briefing → produkt)                | tak (`club_cycles`, kolumny `club_events`) | do decyzji   |
+| **E3** | cykl pracy klubu + standard spotkania (agenda, pytanie przewodnie, moderator, synteza, briefing → produkt)              | tak (`club_cycles`, kolumny `club_events`) | **część 2**  |
 | **E4** | klasy członkostwa, metryki jakości, test trzech pytań, tagowanie bazy wiedzy, czterostopniowa poufność                  | tak                                        | do decyzji   |
 
 ### Co dokładnie weszło (E0–E2)
@@ -405,6 +405,27 @@ a nie na `group_id` — dokładnie z tego powodu robi to też `admin_club_thread
   zerze**: klub bez ani jednego produktu ma to zobaczyć, bo to jest informacja o klubie,
   a nie brak danych do ukrycia.
 
+### Co weszło z E3 (cykl pracy klubu)
+
+- tabela `club_cycles`: pytanie przewodnie w dwóch językach, daty, stan (zaplanowany, w toku,
+  opracowanie wniosków, zakończony), osoba prowadząca, osoba opracowująca wnioski, materiał wprowadzający, spotkanie,
+  dyskusja i dokument końcowy;
+- hub pokazuje cykl jedną linią nad strumieniem (pytanie i data końca), a klub bez cyklu nie traci
+  na nim ani piksela. Karta cyklu, archiwum i formularz stoją na stronie harmonogramu;
+- osobę do roli zgłasza prowadzący, ale nazwisko widzą członkowie dopiero po jej zgodzie. Zgodę
+  można wycofać w każdej chwili, także po zamknięciu cyklu;
+- spotkanie ma agendę (`club_events.agenda`): do 20 bloków w kolejności, każdy z tytułem w jednym
+  lub dwóch językach i opcjonalną długością. Strona spotkania sama liczy godziny bloków z początku
+  spotkania i pokazuje je do pierwszego bloku bez długości. Prowadzący widzi ostrzeżenie, gdy bloki
+  są dłuższe niż spotkanie, a pustą agendę wypełnia jednym przyciskiem układem 120 minut:
+  otwarcie, pytanie przewodnie, wprowadzenie, dyskusja z moderatorem, synteza, rezultat, dalsze
+  kroki. Kalendarz pokazuje terminy bez agendy;
+- role i dokumenty stoją na cyklu, nie na spotkaniu. Kolumny `question_pl/en`, `moderator_id`,
+  `rapporteur_id`, `briefing_document_id` i `outcome_document_id` z par. 6 powtarzałyby to, co
+  spotkanie ma już przez cykl, do którego jest przypięte.
+
+**Zostaje do zrobienia w E3:** etapy harmonogramu przypięte do cyklu (`club_milestones.cycle_id`).
+
 ---
 
 ## 12. Decyzje, których nie podejmę bez Was
@@ -416,8 +437,12 @@ a nie na `group_id` — dokładnie z tego powodu robi to też `admin_club_thread
    i zmiana nazwy nie wymaga migracji.
 2. **Czy „Dorobek" jest widoczny publicznie** dla klubów `public`? Wytyczne §8 rozróżniają produkty
    zamknięte i publiczne — to jest decyzja o tym, czy klub jest też lejkiem pozyskania.
+   **Przyjęte przy cyklu:** dokument końcowy ma widoczność ustawioną na samym dokumencie, a cykl
+   jej nie poszerza.
 3. **Czy cykl jest kwartalny, czy dowiązany do procesu legislacyjnego?** Klub referencyjny deklaruje
    rytm procesu legislacyjnego, a wytyczne proponują kwartały. Kalendarz UE nie chodzi w kwartałach.
+   **Przyjęte:** daty ustala klub, a interfejs nie mówi o kwartałach. Cykl można zamknąć bez
+   dokumentu końcowego i archiwum mówi to wprost.
 4. **Kto jest „Radą programową" w modelu uprawnień?** Nowa rola, czy `lead` z klasą członkostwa
    „Founding"? Od tego zależy, czy §4 wymaga migracji.
 5. **Poziom poufności na materiale — czy dziedziczy z działu, czy jest ustawiany zawsze jawnie?**

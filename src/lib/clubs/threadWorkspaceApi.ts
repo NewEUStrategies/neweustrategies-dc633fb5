@@ -5,7 +5,7 @@
 // maja grantow dla klienta - cala autoryzacja siedzi w SECURITY DEFINER wokol
 // `club_thread_access`, a nie w tym pliku.
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import { toJsonPayload } from "./rpcPayload";
 import type {
   ClubThreadDocumentRow,
   ClubThreadInsightRow,
@@ -18,13 +18,6 @@ import type {
   ClubWorkspaceRow,
   ClubWorkspaceSearchRow,
 } from "./threadWorkspaceTypes";
-
-/** Patch jedzie do RPC jako jsonb. Przejscie przez JSON ODSIEWA `undefined`
- *  (czyli "nie ruszaj pola") i zostawia `null` (czyli "wyczysc"). */
-function toJsonPayload(input: object): Json {
-  const parsed: unknown = JSON.parse(JSON.stringify(input));
-  return parsed as Json;
-}
 
 function unwrap<T>(data: T[] | null, error: { message: string } | null): T[] {
   if (error !== null) throw new Error(error.message);

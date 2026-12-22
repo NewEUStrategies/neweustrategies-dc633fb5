@@ -699,6 +699,8 @@ describe("/profile/personality - quiz i szkic", () => {
         .filter((el) => el.getAttribute("aria-checked") === "true");
       expect(checked).toHaveLength(1);
       expect(checked[0]?.textContent).toContain("5");
+      // Wypełnienie i ramka biorą kolor z dwóch zmiennych - ramka ma się nie odcinać.
+      expect(checked[0]?.className).toContain("border-transparent bg-primary");
     });
     expect(window.localStorage.getItem(DRAFT_KEY)).toBe(JSON.stringify({ 1: 5 }));
   });

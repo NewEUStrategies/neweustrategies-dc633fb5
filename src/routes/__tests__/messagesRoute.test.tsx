@@ -45,6 +45,8 @@ import { chatPl } from "@/lib/i18n-chat";
 import { communityPl } from "@/lib/i18n-community";
 import { errorCopy } from "@/lib/errorCopy";
 import { realT } from "@/test/i18nReal";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { renderRoute, routeMeta, routeSearchValidator } from "@/test/routeHarness";
 import {
   CHAT_IDS,
@@ -97,6 +99,7 @@ interface ExpertRequestsInboxStubProps {
  */
 interface RouterProbe {
   history: { length: number };
+  subscribe: (event: "onRendered", listener: () => void) => () => void;
 }
 
 /** Zapytanie o zapytania eksperckie w kształcie, którego dotyka trasa. */
@@ -353,6 +356,16 @@ describe("trasa /messages - kontrakt adresu", () => {
     expect(validate({})).toEqual({});
   });
 
+  it("`m` (wiadomość z powiadomienia) przechodzi tylko z rozmową i tylko jako UUID", () => {
+    const c = "11111111-1111-4111-8111-111111111111";
+    const m = "22222222-2222-4222-8222-222222222222";
+    expect(validate({ c, m })).toEqual({ c, m });
+    expect(validate({ m })).toEqual({});
+    for (const bad of ["", "abc", `${m}x`, 7, "../admin"]) {
+      expect(validate({ c, m: bad })).toEqual({ c });
+    }
+  });
+
   it("`view` przyjmuje wyłącznie cztery znane widoki, reszta odpada do `undefined`", () => {
     for (const view of ["chats", "notifications", "consents", "requests"] as const) {
       expect(validate({ view })).toEqual({ view });
@@ -541,6 +554,72 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     expect(view.search()).toEqual({});
   });
 
+  it("otwarty wątek oddaje na telefonie miejsce zakładek i linku do profilu", async () => {
+    // Wątek ma własną strzałkę powrotu; na ekranie 390x664 te dwa rzędy zabierały
+    // miejsce polu wiadomości. Od `md` układ się nie zmienia.
+    h.views = [zofiaThread()];
+    const profileRow = () =>
+      screen.getByRole("link", { name: chatPl.chat.backToProfile }).parentElement;
+
+    await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    expect(profileRow()).toHaveClass("hidden", "md:block");
+    expect(screen.getByRole("tablist")).toHaveClass("hidden", "md:inline-flex");
+    cleanup();
+
+    h.views = [];
+    await mountMessages("/messages");
+    expect(profileRow()).not.toHaveClass("hidden");
+    expect(smallTouchTargets(document.body)).toEqual([]);
+    expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
+  });
+
+  it("REGRESJA: „Czaty” w dolnym pasku wraca na telefonie z wątku do listy", async () => {
+    stubTouchScreen(390, 664);
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+
+    // Zakładka doku to zwykły odnośnik do /messages.
+    await view.navigate("/messages");
+    await waitFor(() => expect(screen.queryByTestId("chat-window")).toBeNull());
+    expect(screen.getByRole("button", { name: /Jan Przykładowy/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("na pulpicie zdjęcie rozmowy z adresu zostawia ją obok listy", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    await view.navigate("/messages");
+    expect(screen.getByTestId("chat-window")).toBeInTheDocument();
+  });
+
+  it("telefon poziomo: czat staje na nagłówku strony, a przy klawiaturze zostaje sam wątek", async () => {
+    const phone = stubTouchScreen(844, 390);
+    h.views = [zofiaThread()];
+    await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    const tabs = screen.getByRole("tablist").parentElement;
+    const page = tabs?.parentElement;
+
+    expect(page).toHaveClass("fixed", "top-0");
+    // Pasek doku zostaje pod spodem: tędy wychodzi się ze strony.
+    expect(page?.style.bottom).toBe("var(--mbb-reserve, 0px)");
+    expect(tabs).not.toHaveClass("hidden");
+    // Bez tego `<main>` trzyma czat pod nagłówkiem strony.
+    expect(page?.querySelector("style")?.textContent).toContain("view-transition-name:none");
+
+    phone.resize(844, 200);
+    expect(page?.style.bottom).toBe("0px");
+    expect(tabs).toHaveClass("hidden");
+
+    phone.resize(390, 664);
+    expect(page).not.toHaveClass("fixed");
+    expect(page?.querySelector("style")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("lista rozmów jest podpięta pod aktualizacje na żywo", async () => {
     h.views = [zofiaThread()];
     await mountMessages();
@@ -724,6 +803,21 @@ describe("trasa /messages - wyszukiwanie w treści wiadomości", () => {
     expect(last?.enabled).toBe(true);
   });
 
+  it("wzmianka w trafieniu z kręgu pokazuje nazwę osoby z listy", async () => {
+    h.views = [circleThread()];
+    h.searchHits = [
+      messageSearchHit({
+        conversation_id: circleThread().conversation.id,
+        snippet: "[[[termin]]] zna @zofia-testowa",
+      }),
+    ];
+    await mountMessages();
+    fireEvent.change(filterInput(), { target: { value: "termin" } });
+    expect(screen.getByRole("region", { name: chatPl.chat.search.sectionTitle })).toHaveTextContent(
+      "termin zna @Zofia Testowa",
+    );
+  });
+
   it("poza zakładką czatu wyszukiwanie treści w ogóle nie rusza", async () => {
     await mountMessages("/messages?view=notifications");
 
@@ -743,8 +837,70 @@ describe("trasa /messages - wyszukiwanie w treści wiadomości", () => {
     fireEvent.click(within(section).getByRole("button"));
 
     await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
-    expect(h.chatWindow?.jumpRequest).toEqual({ id: "hit-1", nonce: 1 });
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toEqual({ id: "hit-1", nonce: 1 }));
     expect(view.search()).toEqual({ c: CHAT_IDS.otherConversation });
+  });
+});
+
+describe("trasa /messages - odnośnik do wiadomości", () => {
+  const M = "22222222-2222-4222-8222-222222222222";
+
+  it("przekazuje jeden skok i zdejmuje `m` z adresu bez wpisu w historii", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    const history = routerProbe().history;
+    await view.navigate(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+    const afterPush = history.length;
+
+    await waitFor(() => expect(view.search()).toEqual({ c: CHAT_IDS.otherConversation }));
+    expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation);
+    expect(h.chatWindow?.jumpRequest).toEqual({ id: M, nonce: 1 });
+    expect(history.length).toBe(afterPush);
+  });
+
+  // Na `onRendered` router przywraca przewinięcie listy wiadomości, więc skok
+  // rozpoczęty wcześniej kończyłby się z powrotem na dole.
+  it("skacze dopiero po zakończonej nawigacji", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    const atRendered: unknown[] = [];
+    routerProbe().subscribe("onRendered", () => atRendered.push(h.chatWindow?.jumpRequest ?? null));
+    await view.navigate(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toEqual({ id: M, nonce: 1 }));
+    expect(atRendered[0]).toBeNull();
+  });
+
+  it("ten sam odnośnik użyty ponownie skacze jeszcze raz", async () => {
+    h.views = [zofiaThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest?.nonce).toBe(1));
+    await view.navigate(`/messages?c=${CHAT_IDS.conversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toEqual({ id: M, nonce: 2 }));
+  });
+
+  it("wejście w rozmowę z listy nie powtarza starego skoku", async () => {
+    h.views = [zofiaThread(), janThread()];
+    await mountMessages(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: /Zofia Testowa/ }));
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.conversation));
+    fireEvent.click(screen.getByRole("button", { name: /Jan Przykładowy/ }));
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
+    expect(h.chatWindow?.jumpRequest).toBeNull();
+  });
+
+  it("odnośnik do innej rozmowy i z powrotem też go nie powtarza", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toBeTruthy());
+
+    await view.navigate(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.conversation));
+    await view.navigate(`/messages?c=${CHAT_IDS.otherConversation}`);
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
+    expect(h.chatWindow?.jumpRequest).toBeNull();
   });
 });
 

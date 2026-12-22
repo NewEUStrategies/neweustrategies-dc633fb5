@@ -1,4 +1,7 @@
-// Pasek tożsamości klubu - pierwsza rzecz, którą widać po wejściu.
+// Pasek tożsamości klubu - pełna wizytówka na stronie „O klubie".
+//
+// Hub ma niski nagłówek (`ClubHubHeader`): pas okładki spychał tam rozmowę pod
+// pierwszy ekran, a kto chce poznać klub albo zmienić zdjęcie, trafia tutaj.
 //
 // CO SIĘ ZMIENIŁO WOBEC POPRZEDNIEJ WERSJI. Okładka była TŁEM paska: zdjęcie
 // szło pod tekst, a nad nim leżały dwie warstwy przyciemnienia i rozmycia,
@@ -14,11 +17,10 @@
 // Edycja okładki stoi TUTAJ, a nie w panelu administracyjnym: zmienia ją
 // prowadzenie klubu, patrząc na to, co zmienia. Przycisk widzi wyłącznie ten,
 // kto ma `can_moderate` - baza i tak sprawdzi to po raz drugi.
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
 import { Landmark, MessagesSquare, PenLine, ShieldQuestion, Users2 } from "lucide-react";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { Badge } from "@/components/ui/badge";
@@ -26,35 +28,34 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ClubStatPill } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubTopicChip } from "@/components/clubs/atoms/ClubTopicChip";
-import { ClubCoverEditor } from "@/components/clubs/molecules/ClubCoverEditor";
-import { ClubCoverPositionEditor } from "@/components/clubs/molecules/ClubCoverPositionEditor";
 import { useClubTopics } from "@/lib/clubs/useClubTopics";
 import { clubCoverObjectPosition, normalizeClubCoverPositionY } from "@/lib/clubs/coverFrame";
-import { clubKeys } from "@/lib/clubs/queryKeys";
+import { clubMonogram } from "@/lib/clubs/clubMonogram";
 import type { ClubViewRow } from "@/lib/clubs/types";
 import { formatNumber, uiLang } from "@/lib/i18n/format";
 
-/** Monogram klubu - dwie litery nazwy. Stoi na okładce i bez niej. */
-function monogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0]?.[0] ?? "K";
-  const second = words[1]?.[0] ?? words[0]?.[1] ?? "";
-  return (first + second).toUpperCase();
-}
+// Okładkę zmienia tylko prowadzenie klubu - czytelnik nie pobiera edytorów.
+const ClubCoverTools = lazy(() =>
+  import("@/components/clubs/molecules/ClubCoverTools").then((m) => ({
+    default: m.ClubCoverTools,
+  })),
+);
 
 export function ClubHubIdentity({
   club,
   locale,
+  showAboutLink = true,
   className,
 }: {
   club: ClubViewRow;
   locale: string;
+  /** Na samej stronie „O klubie" link do niej prowadziłby donikąd. */
+  showAboutLink?: boolean;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const { topics } = useClubTopics();
-  const queryClient = useQueryClient();
   // Pas okładki mierzy edytor kadrowania przy otwarciu: proporcja tego pasa
   // zmienia się z szerokością ekranu, więc stała w podglądzie kłamałaby.
   const coverFrameRef = useRef<HTMLDivElement>(null);
@@ -65,7 +66,6 @@ export function ClubHubIdentity({
       ? club.cover_image_url
       : null;
   const coverPositionY = normalizeClubCoverPositionY(club.cover_position_y);
-  const canEditCover = club.can_moderate === true;
 
   return (
     <header
@@ -110,22 +110,15 @@ export function ClubHubIdentity({
           className="club-cover-fade pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-32"
           aria-hidden="true"
         />
-        {canEditCover ? (
-          <div className="absolute right-2 top-2 flex flex-col items-end gap-1.5 sm:right-3 sm:top-3">
-            <ClubCoverEditor
-              clubId={club.id}
-              hasCover={coverUrl !== null}
-              onChanged={() => void queryClient.invalidateQueries({ queryKey: clubKeys.all })}
-            />
-            <ClubCoverPositionEditor
+        {club.can_moderate === true ? (
+          <Suspense fallback={null}>
+            <ClubCoverTools
               clubId={club.id}
               coverImageUrl={coverUrl}
               positionY={coverPositionY}
               frameRef={coverFrameRef}
-              canEdit={canEditCover}
-              onChanged={() => void queryClient.invalidateQueries({ queryKey: clubKeys.all })}
             />
-          </div>
+          </Suspense>
         ) : null}
       </div>
 
@@ -136,7 +129,7 @@ export function ClubHubIdentity({
           className="-mt-10 flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-border/60 bg-card text-2xl font-semibold text-primary shadow-sm sm:-mt-12 sm:h-24 sm:w-24 sm:text-3xl lg:h-28 lg:w-28 lg:text-4xl"
           aria-hidden="true"
         >
-          {monogram(name)}
+          {clubMonogram(name)}
           <Landmark className="h-4 w-4 text-primary/50 sm:h-5 sm:w-5" aria-hidden="true" />
         </div>
 
@@ -177,23 +170,27 @@ export function ClubHubIdentity({
 
         {/* JEDNA akcja pierwszoplanowa. Wcześniej w tym miejscu stało siedem
             przycisków o równej wadze, czyli żaden nie był następnym krokiem. */}
-        <div className="flex w-full items-center gap-2 [&>*]:flex-1 sm:w-auto sm:shrink-0 sm:flex-wrap sm:pb-0.5 sm:[&>*]:flex-none">
-          {club.can_post_thread ? (
-            // Jedyne miejsce w klubie, gdzie wraca marka - reszta modułu jest
-            // neutralna, więc to CTA realnie prowadzi wzrok.
-            <Button asChild size="sm" className="club-accent rounded-lg">
-              <Link to="/club/$clubSlug/new" params={{ clubSlug: club.slug }}>
-                <PenLine className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {t("club.newThread")}
-              </Link>
-            </Button>
-          ) : null}
-          <Button asChild size="sm" variant="outline" className="rounded-lg">
-            <Link to="/club/$clubSlug/about" params={{ clubSlug: club.slug }}>
-              {t("club.about")}
-            </Link>
-          </Button>
-        </div>
+        {club.can_post_thread || showAboutLink ? (
+          <div className="flex w-full items-center gap-2 [&>*]:flex-1 sm:w-auto sm:shrink-0 sm:flex-wrap sm:pb-0.5 sm:[&>*]:flex-none">
+            {club.can_post_thread ? (
+              // Jedyne miejsce w klubie, gdzie wraca marka - reszta modułu jest
+              // neutralna, więc to CTA realnie prowadzi wzrok.
+              <Button asChild size="sm" className="club-accent rounded-lg">
+                <Link to="/club/$clubSlug/new" params={{ clubSlug: club.slug }}>
+                  <PenLine className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  {t("club.newThread")}
+                </Link>
+              </Button>
+            ) : null}
+            {showAboutLink ? (
+              <Button asChild size="sm" variant="outline" className="rounded-lg">
+                <Link to="/club/$clubSlug/about" params={{ clubSlug: club.slug }}>
+                  {t("club.about")}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Powód informacyjny mówi się PRZED napisaniem, nie po odrzuceniu wpisu. */}

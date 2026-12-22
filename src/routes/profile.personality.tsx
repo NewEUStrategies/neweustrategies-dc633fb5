@@ -532,7 +532,7 @@ function PersonalityRoute() {
                       className={
                         "flex-1 min-w-[64px] rounded-[6px] border px-2 py-2 text-xs transition " +
                         (active
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-transparent bg-primary text-primary-foreground"
                           : "border-border bg-background hover:bg-muted")
                       }
                     >

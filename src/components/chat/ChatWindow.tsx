@@ -28,6 +28,7 @@
 // jednostkowe, a organizm ma test renderujący oba warianty.
 import "@/lib/i18n-chat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Images, Minus, Search, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -42,6 +43,8 @@ import {
   useSetConversationPinned,
   useSetMessageTtl,
 } from "@/lib/chat/useConversations";
+import { openChatWindow } from "@/lib/chat/chatDockBus";
+import { chatKeys } from "@/lib/chat/keys";
 import { aggregatePeerReadState, conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useStarredIds, useToggleStar } from "@/lib/chat/stars";
@@ -84,8 +87,12 @@ import { useBlockUser, useMyBlocks, useUnblockUser } from "@/lib/chat/useBlocks"
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
 import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePrefetchAttachmentUrls } from "@/lib/chat/attachments";
+import { plainMentionText } from "@/lib/chat/messageMentions";
+import { memberMentionCandidates, mentionNameMap, viewMentionNames } from "@/lib/chat/viewMentions";
+import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BlockedComposerNotice } from "./BlockedComposerNotice";
@@ -144,11 +151,22 @@ export function ChatWindow(props: ChatWindowProps) {
 
   const conversationsQ = useConversations();
   const view = conversationsQ.data?.find((v) => v.conversation.id === conversationId);
-  const peerIds = useMemo(() => (view ? view.peers.map((p) => p.user_id) : []), [view]);
-  const peersQ = usePeerProfiles(peerIds);
+  // Klucz tekstowy, bo wiersze uczestników zmieniają się z każdą wiadomością
+  // i odczytem: nowa tablica odświeżałaby nazwy wzmianek we wszystkich dymkach.
+  const peerKey = view ? view.peers.map((p) => p.user_id).join(",") : "";
+  const peerIds = useMemo(() => (peerKey ? peerKey.split(",") : []), [peerKey]);
+  const isGroup = !!view && isGroupView(view);
+  const uid = user?.id;
+  // W kręgu także własny profil: bez własnego sluga nie da się wyróżnić
+  // wzmianki o sobie.
+  const profileIds = useMemo(
+    () => (isGroup && uid ? [...peerIds, uid] : peerIds),
+    [isGroup, uid, peerIds],
+  );
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
+  const peersQ = usePeerProfiles(profileIds);
   const nicknamesQ = useNicknames();
   const conversationNicknames = nicknamesQ.data?.get(conversationId);
-  const isGroup = !!view && isGroupView(view);
   const display = view
     ? conversationDisplay(view, peersQ.data, t("chat.group.circle"), conversationNicknames)
     : PENDING_DISPLAY;
@@ -173,6 +191,21 @@ export function ChatWindow(props: ChatWindowProps) {
         youLabel: t("chat.you"),
       }),
     [peersQ.data, user, t],
+  );
+
+  // Wzmianki istnieją tylko w kręgu; w rozmowie dwóch osób obie wartości są
+  // puste, więc zmemoizowane dymki nie dostają nowych propsów.
+  const mentionables = useMemo(
+    () =>
+      isGroup ? memberMentionCandidates(peerIds, peersQ.data, conversationNicknames) : undefined,
+    [isGroup, peerIds, peersQ.data, conversationNicknames],
+  );
+  const mentionNames = useMemo(
+    () =>
+      isGroup
+        ? mentionNameMap(memberMentionCandidates(profileIds, peersQ.data, conversationNicknames))
+        : undefined,
+    [isGroup, profileIds, peersQ.data, conversationNicknames],
   );
 
   // Wspólna personalizacja rozmowy (semantyka Messengera): motyw przekolorowuje
@@ -273,7 +306,9 @@ export function ChatWindow(props: ChatWindowProps) {
   usePrefetchAttachmentUrls(attachmentPaths);
 
   // Potwierdzenie odczytu - reguła i reaktywna widoczność karty żyją w hooku.
-  const lastMessage = messages[messages.length - 1];
+  // Własny dymek bez potwierdzenia stoi na końcu wątku i zasłaniałby odczyt
+  // wiadomości rozmówcy.
+  const lastMessage = messages.filter((m) => !m.pending && !m.failed).at(-1);
   const { mutate: mutateMarkRead } = markRead;
   useAutoMarkRead({
     conversationId,
@@ -296,6 +331,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const messageReportsAvailable = useMessageReportsAvailable();
 
   useEffect(() => {
     setReplyTo(null);
@@ -304,9 +341,25 @@ export function ChatWindow(props: ChatWindowProps) {
     setForwardTarget(null);
     setBlockDialogOpen(false);
     setReportDialogOpen(false);
+    setReportTarget(null);
     setGroupInfoOpen(false);
     setAppearanceOpen(false);
   }, [conversationId]);
+
+  // Odrzucona poprawka, po którą nadawca sięgnął z komunikatu już po wyjściu z rozmowy:
+  // tamto okno nie istnieje, więc przejmuje ją to, które otworzył na nowo.
+  const qc = useQueryClient();
+  const { data: returnedEdit } = useQuery<ChatMessage | null>({
+    queryKey: chatKeys.returnedEdit(uid, conversationId),
+    queryFn: () => null,
+    enabled: false,
+  });
+  useEffect(() => {
+    if (!returnedEdit) return;
+    setReplyTo(null);
+    setEditTarget(returnedEdit);
+    qc.setQueryData(chatKeys.returnedEdit(uid, conversationId), null);
+  }, [returnedEdit, qc, uid, conversationId]);
 
   // Skok do trafienia wyszukiwarki. Cel żyje w hooku (nie w MessageList), bo
   // dociąganie starszych stron aż do znalezienia wiadomości wymaga messagesQ;
@@ -323,6 +376,7 @@ export function ChatWindow(props: ChatWindowProps) {
     request: jumpRequest ?? null,
     isLoaded: isMessageLoaded,
     hasNextPage: !!messagesQ.hasNextPage,
+    isLoadingLatest: messagesQ.isFetching && !messagesQ.isFetchingNextPage,
     isFetchingNextPage: messagesQ.isFetchingNextPage,
     fetchNextPage: fetchOlderPage,
     onExhausted: handleJumpExhausted,
@@ -330,7 +384,6 @@ export function ChatWindow(props: ChatWindowProps) {
 
   // Stabilne handlery: MessageBubble jest zmemoizowany, więc te referencje nie
   // mogą zmieniać się co render - inaczej memo jest zniesione dla całego wątku.
-  const uid = user?.id;
   const { mutate: mutateReaction } = toggleReaction;
   const handleReact = useCallback(
     (message: ChatMessage, emoji: string, current: string | null) =>
@@ -350,6 +403,7 @@ export function ChatWindow(props: ChatWindowProps) {
   }, []);
   const handleDelete = useCallback((message: ChatMessage) => setDeleteTarget(message), []);
   const handleForward = useCallback((message: ChatMessage) => setForwardTarget(message), []);
+  const handleReport = useCallback((message: ChatMessage) => setReportTarget(message), []);
   const handleDiscardFailed = useCallback(
     (message: ChatMessage) => discardFailed(message.id),
     [discardFailed],
@@ -368,10 +422,14 @@ export function ChatWindow(props: ChatWindowProps) {
     [discardFailed, mutateSendForRetry],
   );
   const canEdit = useCallback(
-    (message: ChatMessage) => (uid ? canEditMessage(message, uid) : false),
-    [uid],
+    (message: ChatMessage) => (uid && !peerBlocked ? canEditMessage(message, uid) : false),
+    [uid, peerBlocked],
   );
-  const handleClearReply = useCallback(() => setReplyTo(null), []);
+  const handleClearReply = useCallback(
+    (sent?: ChatMessage) =>
+      setReplyTo((current) => (sent && current?.id !== sent.id ? current : null)),
+    [],
+  );
   const handleCancelEdit = useCallback(() => setEditTarget(null), []);
   const handleTyping = useCallback((typing?: boolean) => sendTyping(typing), [sendTyping]);
   const { mutate: mutateSend } = sendMessage;
@@ -380,15 +438,18 @@ export function ChatWindow(props: ChatWindowProps) {
       // Wysłana wiadomość zastępuje stan „pisze..." u rozmówcy - nadajemy jawne
       // zatrzymanie, żeby jego wskaźnik zgasł natychmiast.
       handleTyping(false);
-      mutateSend(input, {
-        onError: (err) => {
-          // Mutacja w swoim onError już przełączyła wiersz optymistyczny w stan
-          // nieudany; tutaj tylko tłumaczymy werdykt serwera (i milczymy, gdy
-          // dymek mówi już wszystko - patrz `sendErrorMessageKey`).
-          const key = sendErrorMessageKey(err.message);
-          if (key) toast.error(t(key));
+      mutateSend(
+        { ...input, id: crypto.randomUUID() },
+        {
+          onError: (err) => {
+            // Mutacja w swoim onError już przełączyła wiersz optymistyczny w stan
+            // nieudany; tutaj tylko tłumaczymy werdykt serwera (i milczymy, gdy
+            // dymek mówi już wszystko - patrz `sendErrorMessageKey`).
+            const key = sendErrorMessageKey(err.message);
+            if (key) toast.error(t(key));
+          },
         },
-      });
+      );
     },
     [mutateSend, handleTyping, t],
   );
@@ -402,11 +463,53 @@ export function ChatWindow(props: ChatWindowProps) {
     if (peerBlocked) mutateUnblock(peerId, { onError: () => toast.error(t("chat.block.error")) });
     else mutateBlock(peerId, { onError: () => toast.error(t("chat.block.error")) });
   }, [peerId, peerBlocked, mutateBlock, mutateUnblock, t]);
-  const { mutate: mutateEdit } = editMessage;
+  const { mutateAsync: mutateEdit } = editMessage;
+  // Zajętość pola w chwili ODMOWY, nie zapisu, stąd refy zamiast wartości z renderu.
+  const composerBusyRef = useRef(false);
+  const composerTakenRef = useRef(false);
+  composerTakenRef.current = !!replyTo || !!editTarget;
+  const shownRef = useRef(false);
+  useEffect(() => {
+    shownRef.current = true;
+    return () => void (shownRef.current = false);
+  }, []);
   const handleSaveEdit = useCallback(
-    (messageId: string, body: string) =>
-      mutateEdit({ messageId, body }, { onError: () => toast.error(t("chat.editExpired")) }),
-    [mutateEdit, t],
+    (messageId: string, body: string) => {
+      // `mutateAsync`, bo wywołania zwrotne `mutate` milkną po wyjściu z rozmowy i po
+      // następnej edycji - poprawka przepadałaby bez słowa.
+      mutateEdit({ messageId, body }).catch((err: Error) => {
+        if (err.message.includes("edit denied")) {
+          toast.error(t("chat.editExpired"));
+          return;
+        }
+        // Pole zamknęło edycję, zanim przyszła odpowiedź: poprawka wraca do zapisu.
+        // Nadawca mógł już pisać następną wiadomość - podmieniona pod palcami
+        // nadpisałaby starą, więc zajętego pola nie ruszamy bez jego zgody.
+        const reopen = () => {
+          const edit = editTarget && { ...editTarget, body, failed: true };
+          if (shownRef.current) {
+            setReplyTo(null);
+            setEditTarget(edit);
+            return;
+          }
+          qc.setQueryData(chatKeys.returnedEdit(uid, conversationId), edit);
+          openChatWindow({ conversationId });
+        };
+        if (!shownRef.current || composerBusyRef.current || composerTakenRef.current) {
+          toast.error(t("chat.editError"), {
+            action: { label: t("chat.editReopen"), onClick: reopen },
+            duration: 30_000,
+            // Na dole zasłoniłby na telefonie pole i „Wyślij".
+            position: "top-center",
+            classNames: { actionButton: "pointer-coarse:min-h-11" },
+          });
+          return;
+        }
+        toast.error(t("chat.editError"));
+        reopen();
+      });
+    },
+    [mutateEdit, t, editTarget, qc, uid, conversationId],
   );
   const { mutate: mutateToggleStar } = toggleStar;
   const handleToggleStar = useCallback(
@@ -421,8 +524,9 @@ export function ChatWindow(props: ChatWindowProps) {
   );
   const { mutate: mutateDeleteMessage } = deleteMessage;
   const handleConfirmDelete = useCallback(
-    (message: ChatMessage) => mutateDeleteMessage(message.id),
-    [mutateDeleteMessage],
+    (message: ChatMessage) =>
+      mutateDeleteMessage(message.id, { onError: () => toast.error(t("chat.deleteError")) }),
+    [mutateDeleteMessage, t],
   );
 
   // Akcje menu rozmowy (przypnij / archiwizuj / wycisz / wyczyść / TTL).
@@ -482,6 +586,15 @@ export function ChatWindow(props: ChatWindowProps) {
       nickname: conversationNicknames?.get(senderId) ?? null,
       profileName: peersQ.data?.get(senderId)?.display_name ?? null,
     });
+
+  // Odbiorca spoza kręgu nie zna ani slugów, ani pseudonimów z tej rozmowy.
+  const forwardMessage = forwardTarget && {
+    ...forwardTarget,
+    body: plainMentionText(
+      forwardTarget.body ?? "",
+      view && viewMentionNames(view, peersQ.data, undefined, myUserId),
+    ),
+  };
 
   const typing = typingDisplay({
     typingUserIds,
@@ -544,6 +657,7 @@ export function ChatWindow(props: ChatWindowProps) {
           conversationId={conversationId}
           lang={lang}
           resolveAuthorName={resolveAuthorName}
+          mentionNames={mentionNames}
           onJump={(hit) => startJump(hit.id)}
           onClose={() => setSearchOpen(false)}
         />
@@ -562,6 +676,7 @@ export function ChatWindow(props: ChatWindowProps) {
           isGroup={isGroup}
           senderProfiles={isGroup ? peersQ.data : undefined}
           senderNicknames={conversationNicknames}
+          mentionNames={mentionNames}
           typingNames={typing.names}
           typingAvatarUrl={typing.avatarUrl}
           peerLastReadAt={peerLastReadAt}
@@ -578,13 +693,14 @@ export function ChatWindow(props: ChatWindowProps) {
           loadingOlder={messagesQ.isFetchingNextPage || messagesQ.isLoading}
           onLoadOlder={handleLoadOlder}
           onReact={handleReact}
-          onReply={handleReply}
+          onReply={peerBlocked ? undefined : handleReply}
           onEdit={handleEdit}
           onDelete={handleDelete}
           onDiscardFailed={handleDiscardFailed}
           onRetryFailed={handleRetryFailed}
           onToggleStar={handleToggleStar}
           onForward={handleForward}
+          onReport={messageReportsAvailable ? handleReport : undefined}
           canEdit={canEdit}
         />
       </ChatSurfaceBoundary>
@@ -592,17 +708,23 @@ export function ChatWindow(props: ChatWindowProps) {
         <BlockedComposerNotice onUnblock={handleUnblock} pending={unblockUser.isPending} />
       ) : (
         <ChatComposer
+          // Wybrany plik i nagranie należą do jednej rozmowy; bez klucza po zmianie
+          // rozmowy wyszłyby do kogoś innego.
+          key={conversationId}
           conversationId={conversationId}
           lang={lang}
           replyTo={replyTo}
           replyToAuthor={replyTo ? resolveAuthorName(replyTo.sender_id) : null}
-          editing={editTarget}
+          editing={editTarget?.conversation_id === conversationId ? editTarget : null}
           quickEmoji={quickEmoji}
+          mentionables={mentionables}
+          mentionNames={mentionNames}
           onClearReply={handleClearReply}
           onSend={handleSend}
           onSaveEdit={handleSaveEdit}
           onCancelEdit={handleCancelEdit}
           onTyping={handleTyping}
+          busyRef={composerBusyRef}
           autoFocus={autoFocus}
         />
       )}
@@ -618,6 +740,7 @@ export function ChatWindow(props: ChatWindowProps) {
             conversationId={conversationId}
             enabled={mediaOpen}
             onClose={() => setMediaOpen(false)}
+            mentionNames={mentionNames}
             className={
               variant === "dock"
                 ? "w-[180px] shrink-0"
@@ -636,7 +759,7 @@ export function ChatWindow(props: ChatWindowProps) {
         deleteTarget={deleteTarget}
         onDeleteTargetChange={setDeleteTarget}
         onConfirmDelete={handleConfirmDelete}
-        forwardTarget={forwardTarget}
+        forwardTarget={forwardMessage}
         onForwardClose={() => setForwardTarget(null)}
         clearDialogOpen={clearDialogOpen}
         onClearDialogOpenChange={setClearDialogOpen}
@@ -646,6 +769,8 @@ export function ChatWindow(props: ChatWindowProps) {
         onConfirmBlockToggle={handleConfirmBlockToggle}
         reportDialogOpen={reportDialogOpen}
         onReportDialogOpenChange={setReportDialogOpen}
+        reportTarget={reportTarget}
+        onReportTargetClose={() => setReportTarget(null)}
         groupInfoOpen={groupInfoOpen}
         onGroupInfoClose={() => setGroupInfoOpen(false)}
         onLeftGroup={onBack ?? onClose}
@@ -655,7 +780,8 @@ export function ChatWindow(props: ChatWindowProps) {
     </>
   );
 
-  const header = (
+  // Klawiatura w poziomie zostawia ok. 200 px: na pole i wiadomości, bez nagłówka.
+  const header = keyboard ? null : (
     <ChatWindowHeader
       variant={variant}
       name={peerName}

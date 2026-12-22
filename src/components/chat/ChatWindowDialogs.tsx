@@ -54,6 +54,10 @@ export interface ChatWindowDialogsProps {
   reportDialogOpen: boolean;
   onReportDialogOpenChange: (open: boolean) => void;
 
+  /** Zgłoszenie jednej wiadomości - ten sam dialog, w rozmowie i w kręgu. */
+  reportTarget: ChatMessage | null;
+  onReportTargetClose: () => void;
+
   groupInfoOpen: boolean;
   onGroupInfoClose: () => void;
   /** Po wyjściu z kręgu wracamy na listę (page) albo zamykamy okno (dock). */
@@ -122,6 +126,14 @@ export function ChatWindowDialogs(props: ChatWindowDialogsProps) {
           onOpenChange={props.onReportDialogOpenChange}
         />
       )}
+
+      <ReportUserDialog
+        messageId={props.reportTarget?.id ?? null}
+        open={!!props.reportTarget}
+        onOpenChange={(open) => {
+          if (!open) props.onReportTargetClose();
+        }}
+      />
 
       {isGroup && view && (
         <GroupInfoDialog

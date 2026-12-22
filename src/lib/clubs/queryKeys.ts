@@ -211,6 +211,11 @@ export const clubKeys = {
   searchAll: () => [...clubKeys.all, "search"] as const,
   anchor: (anchorType: string, anchorId: string) =>
     [...clubKeys.all, "anchor", anchorType, anchorId] as const,
+  /** Lista pod artykulem W KONTEKSCIE WIDZA: gosc i czlonek dostaja z tego
+   *  samego RPC rozne wiersze, wiec wynik jednego nie moze trafic do drugiego.
+   *  Potomek `anchor(...)`, zeby jedna inwalidacja objela kazdego widza. */
+  anchorViewer: (anchorType: string, anchorId: string, viewerId: string | null, limit: number) =>
+    [...clubKeys.anchor(anchorType, anchorId), "viewer", viewerId ?? "anon", limit] as const,
   /** Podpowiedzi kotwicy w kompozytorze - fraza i opcjonalne zawezenie typu. */
   anchorSuggest: (query: string, anchorType: string | null) =>
     [...clubKeys.all, "anchorSuggest", query, anchorType ?? "all"] as const,
@@ -278,6 +283,13 @@ export const clubKeys = {
   postCommentsPage: (clubId: string, postId: string, pageSize: number) =>
     [...clubKeys.postComments(clubId, postId), pageSize] as const,
 
+  /** Wpisy bez odpowiedzi (lista prowadzacego) - prefiks wszystkich rozmiarow.
+   *  Obok `posts` i `postComments`, nie pod nimi: odpowiedz z karty odswieza
+   *  te liste bez ruszania sciany i watkow. Limit jest czescia klucza. */
+  unansweredAll: (clubId: string) => [...clubKeys.club(clubId), "unanswered"] as const,
+  unanswered: (clubId: string, limit: number) =>
+    [...clubKeys.unansweredAll(clubId), limit] as const,
+
   /** Podpisane adresy plikow wpisow. Poza galezia klubu, bo ten sam plik moze
    *  byc czytany z kilku ekranow, a podpis jest wspolny. */
   media: (pathsKey: string) => [...clubKeys.all, "media", pathsKey] as const,
@@ -295,6 +307,8 @@ export const clubKeys = {
   eventsAll: (clubId: string) => [...clubKeys.club(clubId), "events"] as const,
 
   clubMilestones: (clubId: string) => [...clubKeys.club(clubId), "milestones"] as const,
+  /** Cykle pracy klubu: biezacy, zaplanowane i zamkniete jednym odczytem. */
+  cycles: (clubId: string) => [...clubKeys.club(clubId), "cycles"] as const,
 
   /** Pomiar. Okno jest czescia klucza - 30 i 90 dni to dwa rozne wykresy. */
   activitySeries: (clubId: string, days: number) =>
@@ -366,6 +380,10 @@ export const clubKeys = {
    *  osobna od `events()` - ale nadal pod klubem, zeby RSVP uniewaznilo
    *  jednym wywolaniem takze kalendarz obok. */
   event: (clubId: string, slug: string) => [...clubKeys.club(clubId), "event", slug] as const,
+
+  /** Agenda czytana przez formularz spotkania; pusty slug = nowe spotkanie. */
+  eventAgenda: (clubId: string, slug: string) =>
+    [...clubKeys.club(clubId), "eventAgenda", slug] as const,
 
   /** Obecnosc na spotkaniu. Pod galezia KLUBU, bo wydarzenie do niego nalezy,
    *  a zmiana RSVP ma odswiezyc rowniez kalendarz obok. */

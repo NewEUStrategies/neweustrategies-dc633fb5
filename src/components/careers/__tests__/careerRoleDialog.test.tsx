@@ -126,14 +126,10 @@
 //   render, i sam fakt kolizji. Poprawką byłby klucz z indeksu (kolejność jest
 //   tu jedyną tożsamością punktu), ale to zmiana kodu produkcyjnego - poza
 //   zakresem tego pliku.
-// ZNALEZISKO 2 - trzecie wyjście okna mówi po angielsku. `DialogContent`
-//   z `src/components/ui/dialog.tsx` dokłada własny przycisk `×` z ZASZYTĄ
-//   nazwą `sr-only` „Close" (linia z `<span className="sr-only">Close</span>`).
-//   Na polskiej stronie kariery czytnik ekranu ogłasza więc trzy wyjścia,
-//   z czego jedno po angielsku - obok „Zamknij" ze słownika. Defekt mieszka
-//   w primitywie współdzielonym przez cały panel i całą stronę, nie w tym
-//   komponencie, więc test „ZNALEZISKO 2" asertuje stan istniejący (nazwa
-//   „Close" niezależna od języka i18n) i nazywa właściciela.
+// ZNALEZISKO 2 (NAPRAWIONE w primitywie) - trzecie wyjście okna mówiło po
+//   angielsku. `DialogContent` z `src/components/ui/dialog.tsx` dokłada własny
+//   przycisk `×`; jego nazwa `sr-only` była zaszyta, a dziś idzie ze wspólnego
+//   klucza `common.close`. Test „ZNALEZISKO 2" pilnuje nazwy w obu językach.
 //
 // ZNALEZISKO 3 - `aria-hidden` na ikonach jest NIEMIERZALNE w tej warstwie
 //   (ustalone rewizją, nie przez lekturę komponentu). `MetaChip` podaje
@@ -291,6 +287,14 @@ function otworz(role: CareerOffer | null, open = true) {
 /** Okno Radiksa ląduje w portalu na `document.body`, nie w kontenerze renderu. */
 function okno(): HTMLElement {
   return screen.getByRole("dialog");
+}
+
+/** „Zamknij" ze stopki; tak samo nazywa się `×` primitywu, dołożony po treści. */
+function przyciskZamknij(): HTMLElement {
+  const [stopka] = within(okno()).getAllByRole("button", {
+    name: pl("careers.roles.dialog.close"),
+  });
+  return stopka!;
 }
 
 /** Nagłówek okna (`DialogHeader`) - pierwszy blok treści. */
@@ -568,7 +572,7 @@ describe("CareerRoleDialog - treść oferty", () => {
     expect(w.getAllByRole("list")).toHaveLength(2);
     expect(w.queryAllByRole("listitem")).toHaveLength(0);
     // Puste okno nie może zamienić się w okno bez wyjścia.
-    expect(w.getByRole("button", { name: pl("careers.roles.dialog.close") })).toBeTruthy();
+    expect(przyciskZamknij()).toBeTruthy();
   });
 
   it("ZNALEZISKO 1: dwa identyczne punkty renderują się OBA, ale kluczem jest ich treść", () => {
@@ -630,7 +634,7 @@ describe("CareerRoleDialog - droga do formularza zgłoszenia", () => {
   it("„Zamknij” melduje zamknięcie i NIE zgłasza aplikacji", () => {
     const { dziennik, onApply } = otworz(ANALITYK);
 
-    fireEvent.click(screen.getByRole("button", { name: pl("careers.roles.dialog.close") }));
+    fireEvent.click(przyciskZamknij());
 
     expect(dziennik).toEqual([{ handler: "onOpenChange", open: false }]);
     expect(onApply).not.toHaveBeenCalled();
@@ -653,13 +657,9 @@ describe("CareerRoleDialog - droga do formularza zgłoszenia", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
-  it("ZNALEZISKO 2: przycisk `×` primitywu zamyka, ale nazywa się „Close” niezależnie od języka", async () => {
-    // Trzecie wyjście dokłada `DialogContent` z `src/components/ui/dialog.tsx`
-    // razem z zaszytym `<span className="sr-only">Close</span>`. Na polskiej
-    // stronie czytnik ekranu ogłasza więc dwa różne wyjścia: „Zamknij"
-    // ze słownika i angielskie „Close". Defekt należy do primitywu
-    // współdzielonego przez cały panel, nie do tego komponentu - test asertuje
-    // stan istniejący i pilnuje, że przycisk PRZYNAJMNIEJ zamyka.
+  it("ZNALEZISKO 2 (naprawione): przycisk `×` primitywu zamyka i mówi językiem strony", async () => {
+    // Trzecie wyjście dokłada `DialogContent` z `src/components/ui/dialog.tsx`;
+    // nazwę bierze ze wspólnego klucza `common.close`, nie z zaszytego napisu.
     const { onOpenChange, onApply } = otworz(ANALITYK);
 
     const nazwy = () =>
@@ -669,32 +669,26 @@ describe("CareerRoleDialog - droga do formularza zgłoszenia", () => {
     /** `×` primitywu jest OSTATNIM dzieckiem `DialogContent`, po `children`. */
     const krzyzyk = () => within(okno()).getAllByRole("button").at(-1) as HTMLElement;
 
-    // PL jest przypadkiem ROZSTRZYGAJĄCYM: obok „Zamknij" ze słownika stoi
-    // wyjście podpisane po angielsku.
+    // PL jest przypadkiem ROZSTRZYGAJĄCYM: zaszyte „Close" po angielsku nie
+    // różniłoby się od tłumaczenia.
     expect(nazwy()).toEqual([
       pl("careers.roles.dialog.close"),
       expect.stringContaining(pl("careers.roles.apply")),
-      "Close",
+      "Zamknij",
     ]);
-    expect(krzyzyk().textContent).not.toBe(pl("careers.roles.dialog.close"));
 
-    fireEvent.click(within(okno()).getByRole("button", { name: "Close" }));
+    fireEvent.click(krzyzyk());
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(onApply).not.toHaveBeenCalled();
 
-    // EN pokazuje, DLACZEGO defekt nie kłuje w oczy: napis `×` się NIE ZMIENIA,
-    // a napis ze słownika owszem („Zamknij" -> „Close"), więc oba wyjścia
-    // przypadkiem się zgadzają. Stała nazwa przy zmienionym języku to dowód,
-    // że nie przechodzi ona przez i18n.
+    // Ta sama nazwa idzie za zmianą języka.
     cleanup();
     await act(async () => {
       await i18n.changeLanguage("en");
     });
     otworz(ANALITYK);
     expect(krzyzyk().textContent).toBe("Close");
-    expect(realT("en")("careers.roles.dialog.close")).toBe("Close");
-    expect(pl("careers.roles.dialog.close")).not.toBe("Close");
   });
 
   it("nazwą dostępną CTA jest sam napis ze słownika - strzałka nie wnosi tekstu", () => {

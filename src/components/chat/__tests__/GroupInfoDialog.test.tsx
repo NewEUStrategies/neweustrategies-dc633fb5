@@ -28,6 +28,7 @@
 // RODO: wszystkie osoby są zmyślone, identyfikatory pochodzą z `CHAT_IDS`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -288,7 +289,10 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
 
   it("edycja startuje od aktualnej nazwy, nie od pustego pola", () => {
     renderDialog();
+    expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
     expect(startRename()).toHaveValue("Krąg energetyczny");
+    fireEvent.click(screen.getByRole("button", { name: t.group.descriptionLabel }));
+    expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
   });
 
   it("pusta nazwa i nazwa jednoznakowa są odrzucane BEZ dotykania serwera", () => {
@@ -421,7 +425,8 @@ describe("GroupInfoDialog - opis kręgu", () => {
   it("wyjście z edytora przyciskiem NIE zapisuje zmian", () => {
     renderDialog();
     fireEvent.change(startDescriptionEdit(), { target: { value: "Zmiana do porzucenia" } });
-    fireEvent.click(screen.getByRole("button", { name: t.close }));
+    // Przycisk z napisem; krzyżyk całego okna nazywa się tak samo.
+    fireEvent.click(screen.getByText(t.close, { selector: "button" }));
 
     expect(h.setDescription.calls).toEqual([]);
     expect(screen.getByText(t.group.descriptionEmpty)).toBeTruthy();
@@ -527,7 +532,8 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
-    fireEvent.click(screen.getByRole("button", { name: t.close }));
+    // Przycisk z napisem; krzyżyk całego okna nazywa się tak samo.
+    fireEvent.click(screen.getByText(t.close, { selector: "button" }));
 
     expect(h.addMembers.calls).toEqual([]);
     openInvitePanel();

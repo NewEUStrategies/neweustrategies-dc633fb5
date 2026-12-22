@@ -11,12 +11,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubEnumSelect } from "@/components/clubs/molecules/ClubEnumSelect";
 import { ClubIconPicker } from "@/components/clubs/molecules/ClubIconPicker";
 import { ClubTopicSelect } from "@/components/clubs/molecules/ClubTopicSelect";
@@ -38,11 +38,14 @@ import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
 import { newIdempotencyKey } from "@/lib/http/idempotency";
 import { useThreadDraft } from "@/lib/clubs/useThreadDraft";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDateTime, uiLang } from "@/lib/i18n/format";
 import type { ClubAttributionMode } from "@/lib/clubs/types";
 // Z `threadKinds`, nie z `types`: `validateSearch` zostaje w shellu trasy
 // (chunk wejściowy), a cały `types.ts` to 13 KB kodu klubowego dla każdego.
 import { CLUB_THREAD_KINDS, type ClubThreadKind } from "@/lib/clubs/threadKinds";
+// Z tego samego powodu z `anchorTypes`, modułu bez importów.
+import { parseThreadPrefill, type ThreadPrefillSearch } from "@/lib/clubs/anchorTypes";
 // Reguły kompozytora (progi pól, dziedziczenie atrybucji, widoczność pól,
 // payload mutacji) mieszkają w czystym module - patrz jego nagłówek.
 import {
@@ -83,17 +86,20 @@ export const Route = createFileRoute("/club/$clubSlug/new")({
   // użytkownika i nie ma prawa wywrócić kompozytora.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { kind?: ClubThreadKind; groupId?: string } => {
-    const raw = search["kind"];
+  ): { kind?: ClubThreadKind; groupId?: string } & ThreadPrefillSearch => {
     const rawGroup = search["groupId"];
-    const out: { kind?: ClubThreadKind; groupId?: string } = {};
-    if (typeof raw === "string" && (CLUB_THREAD_KINDS as readonly string[]).includes(raw)) {
-      out.kind = raw as ClubThreadKind;
-    }
-    // Dział przychodzi z kompozytora na hubie; wartość spoza listy działów
-    // formularz i tak zignoruje (wybór spada na pierwszy dozwolony dział).
-    if (typeof rawGroup === "string" && rawGroup !== "") out.groupId = rawGroup;
-    return out;
+    // Klucze są ZAWSZE obecne, także puste: router dokleja ten wynik do
+    // surowego adresu, więc pominięty klucz oddałby formularzowi wartość,
+    // którą tu odrzucamy - a nieznany rodzaj kończył się odmową bazy dopiero
+    // po napisaniu całego tekstu.
+    return {
+      kind: CLUB_THREAD_KINDS.find((kind) => kind === search["kind"]),
+      // Dział przychodzi z kompozytora na hubie; wartość spoza listy działów
+      // formularz i tak zignoruje (wybór spada na pierwszy dozwolony dział).
+      groupId: typeof rawGroup === "string" && rawGroup !== "" ? rawGroup : undefined,
+      // Materiał do omówienia przychodzi z bloku pod artykułem: kotwica i tytuł.
+      ...parseThreadPrefill(search),
+    };
   },
   // Kartę klubu czyta RAZ loader UKŁADU `/club/$clubSlug`; tutaj zostaje sam
   // odczyt z cache'u na potrzeby nagłówka - zero round-tripów (F09).
@@ -129,7 +135,10 @@ function ClubNewThread() {
   // droplista należy do użytkownika i przeładowanie propsa nie ma prawa
   // cofnąć jego wyboru.
   const [kind, setKind] = useState<ClubThreadKind>(search.kind ?? "discussion");
-  const [title, setTitle] = useState("");
+  // Tytuł i kotwica z adresu też są wartościami POCZĄTKOWYMI - dalej należą
+  // do autora.
+  const prefillTitle = search.title ?? "";
+  const [title, setTitle] = useState(prefillTitle);
   const [body, setBody] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [lockReplies, setLockReplies] = useState(false);
@@ -145,7 +154,15 @@ function ClubNewThread() {
   // `policy.updated.v1` może obudzić wątek sprzed miesiąca. Do A18 nie było
   // żadnej ścieżki, która pozwalałaby ją ustawić, więc karta na stronie aktu
   // prawnego z definicji świeciła pustką.
-  const [anchor, setAnchor] = useState<ClubAnchorValue | null>(null);
+  const [anchor, setAnchor] = useState<ClubAnchorValue | null>(() =>
+    search.anchorType && search.anchorId
+      ? {
+          anchorType: search.anchorType,
+          anchorId: search.anchorId,
+          label: search.title ?? search.anchorId,
+        }
+      : null,
+  );
   // Klucz idempotencji per AKCJA, nie per proba: powstaje raz przy wejściu na
   // formularz i przeżywa podwójne kliknięcie oraz retry po timeoucie, więc oba
   // zwracają TEN SAM wątek zamiast zakładać drugi (V1 §6.3). `useState`
@@ -240,11 +257,17 @@ function ClubNewThread() {
 
   // Autozapis szkicu. Klucz per KLUB, więc równolegle rozpoczęte teksty w dwóch
   // klubach się nie nadpisują; zmiana działu w trakcie pisania nic nie gubi.
-  const draft = useThreadDraft(club?.id, title, body);
+  // Nietknięty tytuł z adresu NIE jest szkicem: podany wprost zasłoniłby
+  // niedokończony tekst z tego klubu i po chwili zapisał się na jego miejscu.
+  const prefillUntouched = prefillTitle !== "" && title === prefillTitle && body.trim() === "";
+  const { user } = useAuth();
+  const draft = useThreadDraft(user?.id, club?.id, prefillUntouched ? "" : title, body);
 
   if (clubQ.isPending) {
     return (
-      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
+      // Na pełną wysokość ekranu, jak na liście członków: przy samej zaślepce
+      // stopka wjeżdżała w środek i odskakiwała, gdy przyszedł klub.
+      <div className="mx-auto min-h-screen w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
         <div className="h-64 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
       </div>
     );
@@ -318,15 +341,8 @@ function ClubNewThread() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3 h-8 px-2">
-        <Link to="/club/$clubSlug" params={{ clubSlug }}>
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-          {pickLocalized(club, "name", lang)}
-        </Link>
-      </Button>
-
-      <h1 className="mb-5 text-2xl font-semibold">{t("club.newThread")}</h1>
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
+      <ClubCompactHeader club={club} title={t("club.newThread")} className="mb-5" />
 
       <Card>
         <CardContent className="space-y-5 p-5">
@@ -396,10 +412,10 @@ function ClubNewThread() {
                 variant="outline"
                 className="h-8"
                 onClick={() => {
-                  if (draft.restored === null) return;
-                  setTitle(draft.restored.title);
-                  setBody(draft.restored.body);
-                  draft.discard();
+                  const found = draft.resume();
+                  if (found === null) return;
+                  setTitle(found.title);
+                  setBody(found.body);
                 }}
               >
                 {t("club.composer.draftRestore")}

@@ -249,7 +249,13 @@ export const DATA_ELEMENT_REGISTRY: readonly RegistryEntry[] = [
     name: "Szkice i koszyk",
     category: "necessary",
     kind: "localStorage",
-    match: ["nes:cart:*", "nes.chat.drafts.*", "nes.club.threadDraft.*", "nes.personality.draft.*"],
+    match: [
+      "nes:cart:*",
+      "nes.chat.drafts.*",
+      "nes.chat.unsent.*",
+      "nes.club.threadDraft.*",
+      "nes.personality.draft.*",
+    ],
     party_pl: PLATFORM_PL,
     party_en: PLATFORM_EN,
     purpose_pl:

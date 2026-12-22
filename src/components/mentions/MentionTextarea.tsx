@@ -93,6 +93,7 @@ export function MentionTextarea({
           highlight={mention.highlight}
           onHighlight={mention.setHighlight}
           onChoose={mention.choose}
+          placement="auto"
         />
       )}
     </div>

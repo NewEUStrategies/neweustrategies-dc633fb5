@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/clubs/api", () => clubApiMock);
+vi.mock("@/lib/clubs/adminApi", () => clubApiMock);
 // Karta klubu zalezy od tozsamosci widza (patrz `clubKeys.bySlugViewer`),
 // wiec hooki potrzebuja rozstrzygnietej sesji - inaczej zapytanie czeka.
 const authState = { user: { id: "user-1" } as { id: string } | null, loading: false };
@@ -78,26 +79,28 @@ import {
   useDeleteClubGroup,
   useRemoveClubMember,
   useReorderClubGroups,
-  useSetClubMemberRole,
   useUpsertClub,
   useUpsertClubGroup,
   useUpsertClubMember,
 } from "@/lib/clubs/useClubAdmin";
+import { useSetClubMemberRole } from "@/lib/clubs/useClubOwner";
 import {
   useAcceptClubRules,
-  useClubInviteLinks,
-  useClubInvitations,
-  useCreateClubInviteLink,
-  useInviteClubMember,
-  useInviteClubMemberByEmail,
   useJoinClub,
   useLeaveClub,
   useMyClubInvitations,
   useRedeemClubInviteLink,
   useRespondClubInvitation,
-  useRevokeClubInviteLink,
   useSetClubNotifyLevel,
 } from "@/lib/clubs/useClubInvites";
+import {
+  useClubInviteLinks,
+  useClubInvitations,
+  useCreateClubInviteLink,
+  useInviteClubMember,
+  useInviteClubMemberByEmail,
+  useRevokeClubInviteLink,
+} from "@/lib/clubs/useClubAdminInvites";
 import {
   useClubReplies,
   useClubThread,
@@ -119,17 +122,19 @@ import {
 } from "@/lib/clubs/useClubReactions";
 import type { ClubReactionTally } from "@/lib/clubs/types";
 import {
+  useClubAnchorSuggestions,
+  useClubSearch,
+  useMarkClubRead,
+} from "@/lib/clubs/useClubModeration";
+import {
   useAdminClubReplies,
   useAdminClubThreads,
   useBanClubMember,
-  useClubAnchorSuggestions,
   useClubModerationLog,
   useClubModerationQueue,
   useClubPendingCounts,
-  useClubSearch,
-  useMarkClubRead,
   useModerateClubTarget,
-} from "@/lib/clubs/useClubModeration";
+} from "@/lib/clubs/useClubAdminModeration";
 
 const CLUB = "club-1";
 const THREAD = "thread-1";
@@ -856,6 +861,28 @@ describe("useClubThread / useClubReplies", () => {
       limit: 50,
     });
   });
+
+  it("zmiana sortowania nie opróżnia listy, a inny wątek nie dostaje cudzych wpisów", async () => {
+    const { wrapper } = harness();
+    const first = { rows: [], total: 7 };
+    clubApiMock.fetchClubReplies.mockResolvedValueOnce(first);
+    // Druga i trzecia odpowiedź serwera nie nadchodzą - test ogląda sam okres czekania.
+    clubApiMock.fetchClubReplies.mockReturnValue(new Promise(() => undefined));
+
+    const { result, rerender } = renderHook(
+      (props: { threadId: string; sort: "chronological" | "best" }) => useClubReplies(props),
+      { wrapper, initialProps: { threadId: THREAD, sort: "chronological" } },
+    );
+    await waitFor(() => expect(result.current.data).toEqual(first));
+
+    rerender({ threadId: THREAD, sort: "best" });
+    expect(result.current.isPending).toBe(false);
+    expect(result.current.data).toEqual(first);
+
+    rerender({ threadId: "inny-watek", sort: "best" });
+    expect(result.current.isPending).toBe(true);
+    expect(result.current.data).toBeUndefined();
+  });
 });
 
 describe("mutacje wątku", () => {
@@ -867,6 +894,26 @@ describe("mutacje wątku", () => {
     await result.current.mutateAsync({ groupId: "g1", title: "T", body: "B" });
 
     await waitFor(() => expect(sawKeys(invalidated, clubCardKeys(CLUB))).toBe(true));
+  });
+
+  it("wątek przypięty do artykułu odświeża też listę pod tym artykułem", async () => {
+    const { wrapper, invalidated } = harness();
+    clubApiMock.createClubThread.mockResolvedValue({ id: "t", slug: "s", status: "published" });
+
+    const { result } = renderHook(() => useCreateClubThread(CLUB), { wrapper });
+    await result.current.mutateAsync({
+      groupId: "g1",
+      title: "T",
+      body: "B",
+      anchorType: "post",
+      anchorId: "article-1",
+    });
+
+    await waitFor(() =>
+      expect(
+        sawKeys(invalidated, [...clubCardKeys(CLUB), clubKeys.anchor("post", "article-1")]),
+      ).toBe(true),
+    );
   });
 
   it("odpowiedź unieważnia listę odpowiedzi TEGO wątku i poddrzewo klubu", async () => {
@@ -905,6 +952,18 @@ describe("reakcje", () => {
 
     await new Promise((r) => setTimeout(r, 0));
     expect(clubApiMock.fetchClubReactions).not.toHaveBeenCalled();
+    expect(clubApiMock.fetchClubReactionActors).not.toHaveBeenCalled();
+  });
+
+  it("twarze reagujących z `enabled: false` (gość) nie odpytują bazy mimo celów", async () => {
+    const { wrapper } = harness();
+
+    renderHook(
+      () => useClubReactionActors({ targetType: "thread", targetIds: [THREAD], enabled: false }),
+      { wrapper },
+    );
+
+    await new Promise((r) => setTimeout(r, 0));
     expect(clubApiMock.fetchClubReactionActors).not.toHaveBeenCalled();
   });
 

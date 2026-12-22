@@ -8,9 +8,10 @@
 // który ma już ~300 własnych testów - i wiązałoby test hooka z kształtem
 // argumentów RPC, który hooka nie dotyczy.
 //
-// Lista funkcji jest PEŁNA (wszystkie eksporty `api.ts`), bo `vi.mock`
-// zastępuje moduł w całości: brak jednej pozycji to `undefined is not
-// a function` w losowym teście, a nie czytelny błąd.
+// Lista funkcji jest PEŁNA (wszystkie eksporty `api.ts` i `adminApi.ts`), bo
+// `vi.mock` zastępuje moduł w całości: brak jednej pozycji to `undefined is not
+// a function` w losowym teście, a nie czytelny błąd. Test hooków panelu podaje
+// tę samą atrapę pod oboma modułami.
 import { vi } from "vitest";
 
 export const clubApiMock = {

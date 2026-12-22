@@ -36,22 +36,32 @@ import { parseClubThreadKind, type ClubThreadKind } from "@/lib/clubs/threadKind
 //
 // `?post=<uuid>` to adres powiadomienia o komentarzu lub wzmiance we wpisie
 // ściany: hub przewija do karty wpisu i rozwija jej komentarze. Cokolwiek
-// innego niż uuid jest odcinane (`parseClubPostFocus`).
+// innego niż uuid jest odcinane (`parseClubPostFocus`). `&reply=true` dokłada
+// „Odpowiedz" z listy prowadzącego: kursor staje od razu w polu komentarza,
+// tak jak `?reply=true` na stronie wątku. Bez wpisu nie znaczy nic.
+//
+// `?group=<uuid>` to dział kliknięty w szynie na stronie wątku. Hub ustawia nim
+// filtr i zdejmuje go z adresu.
 interface ClubHubSearch {
   tag?: string;
   kind?: ClubThreadKind;
   post?: string;
+  reply?: true;
+  group?: string;
 }
 
 export const Route = createFileRoute("/club/$clubSlug/")({
   validateSearch: (raw: Record<string, unknown>): ClubHubSearch => {
     const post = parseClubPostFocus(raw.post);
+    const group = parseClubPostFocus(raw.group);
     return {
       ...(typeof raw.tag === "string" && raw.tag !== "" ? { tag: raw.tag.slice(0, 50) } : {}),
       ...(parseClubThreadKind(raw.kind)
         ? { kind: parseClubThreadKind(raw.kind) ?? undefined }
         : {}),
       ...(post !== null ? { post } : {}),
+      ...(post !== null && (raw.reply === true || raw.reply === "true") ? { reply: true } : {}),
+      ...(group !== null ? { group } : {}),
     };
   },
   // Indeksowalność liczy się z WIDOCZNOŚCI klubu, a head() jest synchroniczne -
@@ -82,7 +92,7 @@ function ClubHubRoute() {
   // Skeleton ma KSZTAŁT huba, więc dojście danych nie przebudowuje układu.
   if (clubQ.isPending) {
     return (
-      <div className={`${SHELL} py-6`}>
+      <div className={`${SHELL} pb-5 pt-3`}>
         <ClubDetailSkeleton />
       </div>
     );
@@ -127,5 +137,7 @@ function ClubHubRoute() {
     );
   }
 
-  return <ClubHub club={club} />;
+  // Klucz: dział, fraza i tryb należą do klubu. Bez niego przejście do innego
+  // klubu pytało o jego wątki z działem poprzedniego i pokazywało pustkę.
+  return <ClubHub key={club.id} club={club} />;
 }

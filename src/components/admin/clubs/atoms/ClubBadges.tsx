@@ -15,6 +15,7 @@ import type {
   ClubStatus,
   ClubVisibility,
 } from "@/lib/clubs/types";
+import { ensureAdminClubsI18n } from "@/lib/i18n-clubs-admin";
 
 type Tone = "neutral" | "positive" | "attention" | "danger" | "info";
 
@@ -41,6 +42,7 @@ const CLUB_STATUS_TONE: Record<ClubStatus, Tone> = {
 };
 
 export function ClubStatusBadge({ status }: { status: ClubStatus }) {
+  ensureAdminClubsI18n();
   const { t } = useTranslation();
   return <ToneBadge tone={CLUB_STATUS_TONE[status]}>{t(`club.status.${status}`)}</ToneBadge>;
 }
@@ -54,6 +56,7 @@ const GROUP_STATUS_TONE: Record<ClubGroupStatus, Tone> = {
 };
 
 export function ClubGroupStatusBadge({ status }: { status: ClubGroupStatus }) {
+  ensureAdminClubsI18n();
   const { t } = useTranslation();
   return <ToneBadge tone={GROUP_STATUS_TONE[status]}>{t(`club.groupStatus.${status}`)}</ToneBadge>;
 }
@@ -83,6 +86,7 @@ const MEMBER_STATUS_TONE: Record<ClubMemberStatus, Tone> = {
 };
 
 export function ClubMemberStatusBadge({ status }: { status: ClubMemberStatus }) {
+  ensureAdminClubsI18n();
   const { t } = useTranslation();
   return (
     <ToneBadge tone={MEMBER_STATUS_TONE[status]}>{t(`club.memberStatus.${status}`)}</ToneBadge>

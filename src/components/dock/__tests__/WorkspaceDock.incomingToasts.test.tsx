@@ -606,11 +606,13 @@ describe("toast i jego akcja", () => {
     });
 
     // Magazyn sesji: rozmowa zeszła z szyny, druga została, skrzynka dostała
-    // prośbę o otwarcie - i oba rzędy paska rysują to samo.
+    // prośbę o otwarcie. Pasek rysuje tę drugą, a dymki telefonu ustępują
+    // otwartej skrzynce, bo leżałyby na jej polu wiadomości.
     const snapshot = minimizedChatsStore.getSnapshot();
     expect(snapshot.minimized.map((chat) => chat.id)).toEqual([otherId]);
     expect(snapshot.requested).toBe(conversationId);
-    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-desktop-minimized-chats] .wd-pill")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(0);
     const drawer = await screen.findByTestId("panel-chat");
     expect(drawer.getAttribute("data-active-conversation")).toBe(conversationId);
   });
@@ -638,29 +640,37 @@ describe("toast i jego akcja", () => {
     expect(snapshot.requested).toBeNull();
   });
 
-  it("na /messages z otwartą skrzynką doku akcja ją zamyka - zostaje JEDNO okno rozmów", async () => {
-    const conversationId = fresh("conv-page-drawer");
-    h.pathname = "/messages";
-    renderDock();
-
-    // Członek otworzył „Czaty” w doku na stronie rozmów.
-    const [chatsTab] = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-dock-tab="chats"]'),
-    );
-    if (!chatsTab) throw new Error("test: brak zakładki czatów");
-    fireEvent.click(chatsTab);
+  it("skrzynka otwarta wcześniej zamyka się po wejściu na /messages - zostaje JEDNO okno rozmów", async () => {
+    const { rerenderDock } = renderDock();
+    const chatsTab = () => document.querySelector<HTMLElement>('[data-dock-tab="chats"]');
+    fireEvent.click(chatsTab() ?? expect.unreachable("brak zakładki czatów"));
     expect(await screen.findByTestId("panel-chat")).toBeTruthy();
 
-    deliver(conversationId);
-    await waitFor(() => expect(h.toasts).toHaveLength(1));
-    await act(async () => {
-      h.toasts[0]?.options.action?.onClick();
-    });
-
-    expect(h.navigations).toEqual([{ to: "/messages", search: { c: conversationId } }]);
+    h.pathname = "/messages";
+    rerenderDock();
     await waitFor(() => expect(screen.queryByTestId("panel-chat")).toBeNull());
-    for (const tab of document.querySelectorAll('[data-dock-tab="chats"]')) {
-      expect(tab.getAttribute("aria-expanded")).toBe("false");
-    }
+    // Zakładka jest tu zwykłym linkiem: druga skrzynka nie ma skąd się otworzyć.
+    expect(chatsTab()?.tagName).toBe("A");
+    fireEvent.click(chatsTab()!);
+    expect(screen.queryByTestId("panel-chat")).toBeNull();
+  });
+
+  it("pigułka rozmowy na /messages przełącza stronę, zamiast otwierać skrzynkę", async () => {
+    const chats = ["conv-pill", "conv-pill-2", "conv-pill-3"].map((id) => fresh(id));
+    h.pathname = "/messages";
+    for (const id of chats) minimizedChatsStore.minimize({ id, name: id });
+    renderDock();
+    const rail = () =>
+      document.querySelector<HTMLElement>("[data-desktop-minimized-chats]") ??
+      expect.unreachable("brak szyny rozmów");
+    // „+N” otwiera skrzynkę, której tu nie ma.
+    expect(rail().textContent).not.toContain("+");
+    fireEvent.click(rail().querySelector("button")!);
+
+    expect(h.navigations).toEqual([{ to: "/messages", search: { c: chats[2] } }]);
+    expect(screen.queryByTestId("panel-chat")).toBeNull();
+    const snapshot = minimizedChatsStore.getSnapshot();
+    expect(snapshot.minimized.map((chat) => chat.id)).toEqual([chats[1], chats[0]]);
+    expect(snapshot.requested).toBeNull();
   });
 });

@@ -4,6 +4,7 @@
 // jest `useClubThreadsData`, a nie `useClubThreads`, zeby nie kolidowala
 // z hookiem `useClubThreads` przy imporcie po sciezce.
 import {
+  partialMatchKey,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -30,10 +31,10 @@ import {
 import { clubKeys } from "./queryKeys";
 import {
   CLUB_STALE_MS,
-  clubCardKeys,
   feedReplyKeys,
   invalidateKeys,
   replyEditedKeys,
+  threadCreatedKeys,
   threadEditedKeys,
   threadReplyKeys,
   threadResolvedKeys,
@@ -138,6 +139,15 @@ export function useClubReplies(params: {
     queryFn: () => fetchClubReplies({ threadId: threadId ?? "", sort, limit: pageSize }),
     staleTime: 10_000,
     enabled: Boolean(threadId),
+    // Zmiana sortowania zostawia na ekranie dotychczasową kolejność do czasu
+    // nadejścia nowej. Szkielet w jej miejscu skracał stronę o wysokość całej
+    // dyskusji i przewinięty czytelnik lądował przy stopce. Tylko w obrębie
+    // JEDNEGO wątku - inny wątek zaczyna od szkieletu, nie od cudzych wpisów.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery !== undefined &&
+      partialMatchKey(previousQuery.queryKey, clubKeys.repliesAll(threadId ?? ""))
+        ? previous
+        : undefined,
   });
 }
 
@@ -167,7 +177,7 @@ export function useCreateClubThread(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createClubThread,
-    onSuccess: () => invalidateKeys(qc, clubCardKeys(clubId)),
+    onSuccess: (_result, vars) => invalidateKeys(qc, threadCreatedKeys(clubId, vars)),
   });
 }
 
@@ -339,6 +349,8 @@ export interface FeedReplyVars {
   /** Slug wątku - adres karty `thread(clubId, slug)` do unieważnienia. */
   threadSlug: string;
   body: string;
+  /** Karta pokazywała wątek pod regułą Chatham House - patrz `useReplyFromFeed`. */
+  anonymous?: boolean;
 }
 
 /**
@@ -371,8 +383,10 @@ function bumpReplyCount(
 }
 
 /**
- * Odpowiedź GŁÓWNA w wątku wysłana z karty strumienia (bez anonimowości -
+ * Odpowiedź GŁÓWNA w wątku wysłana z karty strumienia (bez wyboru anonimowości -
  * przełącznik i jego warunki zostają na stronie wątku, gdzie widać zasady).
+ * Pisana pod regułą Chatham House idzie jako anonimowa: gdy prowadzący właśnie
+ * cofnął regułę, baza odmówi, zamiast opublikować ją pod nazwiskiem.
  *
  * Różni się od `useReplyToThread` WYŁĄCZNIE skutkiem: zamiast poddrzewa klubu
  * unieważnia odpowiedzi tego wątku i jego kartę (`feedReplyKeys`), a licznik na
@@ -386,8 +400,8 @@ export function useReplyFromFeed(
 ): UseMutationResult<ClubReplyOutcome, Error, FeedReplyVars> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ threadId, body }) =>
-      replyToClubThread({ threadId, body: body.trim(), parentId: null, anonymous: false }),
+    mutationFn: ({ threadId, body, anonymous = false }) =>
+      replyToClubThread({ threadId, body: body.trim(), parentId: null, anonymous }),
     onSuccess: (outcome, vars) => {
       if (!outcome.queued) {
         qc.setQueriesData<InfiniteData<ClubThreadsPage>>(

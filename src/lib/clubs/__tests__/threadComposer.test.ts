@@ -30,8 +30,10 @@ import {
   clubComposerHeadingKey,
   clubComposerKeyIntent,
   clubReplyBodyLength,
+  clubReplyQuote,
   showsClubReplyCounter,
   CLUB_REPLY_BODY_MAX,
+  CLUB_REPLY_QUOTE_MAX,
   CLUB_REPLY_COUNTER_RATIO,
 } from "@/lib/clubs/threadComposer";
 import { CLUB_IDS } from "@/test/clubs/fixtures";
@@ -160,6 +162,28 @@ describe("clubComposerHeadingKey", () => {
 
   it("z adresatem nagłówek mówi, że wpis pójdzie w GAŁĄŹ", () => {
     expect(clubComposerHeadingKey(CLUB_IDS.reply)).toBe("club.replyingTo");
+  });
+});
+
+// --- cytat adresata ---------------------------------------------------------
+
+describe("clubReplyQuote - jedna linia cudzej wypowiedzi", () => {
+  it("skleja akapity w jedno zdanie i przycina brzegi", () => {
+    expect(clubReplyQuote("  Pierwszy akapit.\n\n\tDrugi akapit. ")).toBe(
+      "Pierwszy akapit. Drugi akapit.",
+    );
+  });
+
+  it("wypowiedź na granicy limitu zostaje w całości, a dłuższa kończy się wielokropkiem", () => {
+    const full = "a".repeat(CLUB_REPLY_QUOTE_MAX);
+    expect(clubReplyQuote(full)).toBe(full);
+    expect(clubReplyQuote(`${full}b`)).toBe(`${full}…`);
+  });
+
+  it("cięcie nie zostawia spacji przed wielokropkiem ani połowy emoji", () => {
+    const head = "a".repeat(CLUB_REPLY_QUOTE_MAX - 1);
+    expect(clubReplyQuote(`${head} dalej`)).toBe(`${head}…`);
+    expect(clubReplyQuote(`${head}\u{1F600}dalej`)).toBe(`${head}\u{1F600}…`);
   });
 });
 

@@ -12,7 +12,8 @@
 // gdy czytelnik NIE MA prawa czytać treści: `ClubHubRoute` oddaje wtedy
 // `ClubAccessGate`, a ten zaczyna się od `ClubCover variant="banner"`
 // (`priority`, więc bez lazy) - pierwszy i największy obraz nad zgięciem.
-// Klub otwarty rysuje `ClubHub`, który obrazu nad zgięciem nie ma.
+// Klub otwarty rysuje `ClubHub`: z okładki zostaje tam miniatura 40-56 px
+// w nagłówku, wczytywana leniwie - nie jest elementem LCP.
 //
 // DLACZEGO NIE NA POZOSTAŁYCH POWIERZCHNIACH MODUŁU. Baner rysuje też
 // `ClubWorkspaceLayout` (karta klubu zamkniętego) i `ClubMinisite`, ale to są

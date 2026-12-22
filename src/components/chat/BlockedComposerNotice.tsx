@@ -23,7 +23,7 @@ export function BlockedComposerNotice({ onUnblock, pending }: BlockedComposerNot
         type="button"
         onClick={onUnblock}
         disabled={pending}
-        className="mt-1.5 rounded-[6px] border border-border/60 px-3 py-1 text-[12px] font-medium transition-colors hover:bg-muted disabled:opacity-50"
+        className="mt-1.5 rounded-[6px] border border-border/60 px-3 py-1 pointer-coarse:min-h-11 text-[12px] font-medium transition-colors hover:bg-muted disabled:opacity-50"
       >
         {t("chat.block.unblock")}
       </button>

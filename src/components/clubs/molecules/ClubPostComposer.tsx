@@ -29,7 +29,14 @@
 // ODMOWA PUBLIKACJI MÓWI ZDANIEM (`clubPostErrorKey`): limit wpisów, zbyt
 // szybkie publikowanie, karta linku odrzucona przez bazę, brak prawa - a nie
 // surowy komunikat bazy w dymku. Szkic zostaje.
-import { useEffect, useRef, useState } from "react";
+//
+// SZKIC POZA KOMPONENTEM (`useFeedDraft`, klucz klubu): panel pisania zwija się
+// do jednej linii, a hub znika przy wejściu w wątek - niewysłane zdanie ma
+// przetrwać jedno i drugie. Razem z nim przeżywa CEL (`useDraftIntent`): wpis
+// zaczęty w dziale zostaje jego wpisem, gdy filtr huba wróci do całego klubu,
+// a zdanie nad „Opublikuj" mówi, dokąd idzie. Załączniki zostają w stanie lokalnym, bo trzymają
+// adresy blob: tej karty; przeżywają zwinięcie, nie przeżywają wyjścia z huba.
+import { useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -52,6 +59,14 @@ import {
   ClubComposerLinkCard,
   ClubComposerLinkStatus,
 } from "@/components/clubs/molecules/ClubComposerLinkCard";
+import { clubGroupName } from "@/components/clubs/molecules/ClubGroupTree";
+import {
+  clubPostDraftKey,
+  readFeedDraft,
+  useDraftIntent,
+  useFeedDraft,
+  withoutSent,
+} from "@/components/clubs/molecules/feedDrafts";
 import { useComposerLinkPreview } from "@/components/clubs/molecules/useComposerLinkPreview";
 import { useCreateClubPost } from "@/lib/clubs/useClubPosts";
 import { removeClubPostMedia, uploadClubPostMedia } from "@/lib/clubs/postsApi";
@@ -66,6 +81,7 @@ import {
   type ClubPostAttachment,
   type ClubPostMediaAttachment,
 } from "@/lib/clubs/postTypes";
+import type { ClubGroupRow } from "@/lib/clubs/types";
 import { uiLang } from "@/lib/i18n/format";
 import {
   CLUB_POST_IMAGE_FORMATS,
@@ -102,25 +118,38 @@ function revoke(url: string | undefined): void {
 export function ClubPostComposer({
   clubId,
   groupId,
+  groups = [],
   threadId = null,
   canPost,
   chromeless = false,
+  textareaRef,
+  onDirtyChange,
+  onPublished,
   className,
 }: {
   clubId: string;
+  /** Dział, który autor właśnie czyta - cel wpisu, dopóki pole jest puste. */
   groupId?: string | null;
+  /** Nazwy działów do zdania „Publikujesz w". */
+  groups?: readonly ClubGroupRow[];
   /** Ustawione na widoku wątku - wpis wchodzi wtedy także do tej rozmowy. */
   threadId?: string | null;
   canPost: boolean;
   /** Bez własnej ramki - kompozytor stoi wtedy wewnątrz karty z zakładkami. */
   chromeless?: boolean;
+  /** Uchwyt pola - panel pisania stawia w nim kursor po rozwinięciu. */
+  textareaRef?: MutableRefObject<HTMLTextAreaElement | null>;
+  /** Czy jest co stracić (tekst, plik, wysyłka pliku) - Escape zwija tylko puste pole. */
+  onDirtyChange?: (dirty: boolean) => void;
+  onPublished?: () => void;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const create = useCreateClubPost(clubId);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [body, setBody] = useState("");
+  const draftKey = clubPostDraftKey(clubId, threadId);
+  const [body, setBody] = useFeedDraft(draftKey);
   const link = useComposerLinkPreview(body, canPost);
   const [media, setMedia] = useState<ClubPostMediaAttachment[]>([]);
   // Lokalne podglądy zdjęć (blob:) - zanim kubełek odda podpisany adres.
@@ -137,6 +166,25 @@ export function ClubPostComposer({
       created.clear();
     };
   }, []);
+
+  const dirty = body.trim() !== "" || media.length > 0 || uploading;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  // Pierwsze słowo albo plik przypina wpis do działu, który autor wtedy czytał;
+  // puste pole znów idzie za filtrem. Pusty napis = cały klub.
+  const reading = groupId ?? "";
+  const [pinned, setPinned] = useDraftIntent(draftKey);
+  const target = (dirty ? pinned : undefined) ?? reading;
+  useEffect(() => setPinned(dirty ? target : undefined), [dirty, target, setPinned]);
+  const place = (id: string): string => {
+    const group = groups.find((item) => item.id === id);
+    if (group !== undefined) return clubGroupName(group, lang);
+    return t(id === "" ? "club.post.wholeClub" : "club.post.otherSection");
+  };
+  const targetId = useId();
+  const showTarget = groups.length > 0 || target !== "";
 
   const release = (url: string | undefined): void => {
     if (url === undefined) return;
@@ -198,20 +246,30 @@ export function ClubPostComposer({
       link.snapshot !== null && media.length < CLUB_POST_MAX_ATTACHMENTS
         ? [...media, clubLinkSnapshotToAttachment(link.snapshot)]
         : media;
-    create.mutate(
-      { groupId: groupId ?? null, threadId, body: trimmed, attachments },
-      {
-        onSuccess: () => {
-          setBody("");
+    // Obietnica, nie callbacki `mutate`: te milkną po odmontowaniu, więc wyjście
+    // z huba w trakcie wysyłki zostawiałoby w rejestrze szkic wpisu, który już
+    // stoi na ścianie - gotowy do wysłania drugi raz.
+    void create
+      .mutateAsync({
+        groupId: target === "" ? null : target,
+        threadId,
+        body: trimmed,
+        attachments,
+      })
+      .then(
+        () => {
+          setBody(withoutSent(body));
           setMedia([]);
           Object.values(previews).forEach(release);
           setPreviews({});
-          link.reset();
           toast.success(t("club.post.published"));
+          // Autor pisze już dalej - panel zostaje otwarty z jego tekstem.
+          if (readFeedDraft(draftKey) !== "") return;
+          link.reset();
+          onPublished?.();
         },
-        onError: (error) => toast.error(t(clubPostErrorKey(error))),
-      },
-    );
+        (error: unknown) => toast.error(t(clubPostErrorKey(error))),
+      );
   };
 
   const busy = uploading || create.isPending;
@@ -245,6 +303,7 @@ export function ClubPostComposer({
       <ClubMentionField
         value={body}
         onChange={setBody}
+        textareaRef={textareaRef}
         lang={lang}
         clubId={clubId}
         label={t("club.post.placeholder")}
@@ -412,6 +471,21 @@ export function ClubPostComposer({
         </ul>
       ) : null}
 
+      {showTarget ? (
+        <p className="mt-2.5 text-xs text-foreground">
+          <span id={targetId}>{t("club.post.target", { place: place(target) })}</span>{" "}
+          {target !== reading ? (
+            <button
+              type="button"
+              onClick={() => setPinned(reading)}
+              className="font-medium underline underline-offset-2 pointer-coarse:min-h-11"
+            >
+              {t("club.post.retarget", { place: place(reading) })}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-0.5">
           <input
@@ -419,7 +493,7 @@ export function ClubPostComposer({
             type="file"
             multiple
             accept={CLUB_POST_ACCEPT_ATTR}
-            className="sr-only"
+            hidden
             onChange={(event) => void handleFiles(event.target.files)}
           />
           {/* Szybkie wejścia jak w każdym kompozytorze publikacji: zdjęcie,
@@ -476,6 +550,7 @@ export function ClubPostComposer({
           size="sm"
           className="h-8 gap-1.5 rounded-lg px-3 text-xs"
           disabled={busy || (body.trim() === "" && media.length === 0)}
+          aria-describedby={showTarget ? targetId : undefined}
           onClick={submit}
         >
           {create.isPending ? (

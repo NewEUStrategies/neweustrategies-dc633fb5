@@ -12,6 +12,7 @@
 // zmiana kolumny w migracji wychodzi na typach w KAŻDYM teście, który wiersza
 // używa, a nie dopiero w przeglądarce.
 import { CLUB_BASE_ISO, CLUB_IDS } from "@/test/clubs/fixtures";
+import type { ClubCycle } from "@/lib/clubs/cycleTypes";
 import type { ClubPostCommentRow, ClubPostRow } from "@/lib/clubs/postTypes";
 import type { ClubReplyRow } from "@/lib/clubs/types";
 import type { ClubDocumentRow, ClubEventRow, ClubMilestoneRow } from "@/lib/clubs/workspaceTypes";
@@ -108,6 +109,31 @@ export function clubMilestoneRow(overrides: Partial<ClubMilestoneRow> = {}): Clu
     thread_id: null,
     thread_slug: null,
     created_at: CLUB_BASE_ISO,
+    can_manage: false,
+    ...overrides,
+  };
+}
+
+/** Cykl pracy klubu po zawężeniu przez `parseClubCycle`. */
+export function clubCycleRow(overrides: Partial<ClubCycle> = {}): ClubCycle {
+  return {
+    id: "cycle-1",
+    club_id: CLUB_IDS.club,
+    title_pl: "Wspólne zakupy amunicji",
+    title_en: "Joint ammunition purchases",
+    question_pl: "Jak państwa regionu mają wspólnie zamawiać amunicję?",
+    question_en: "How can the countries of the region buy ammunition together?",
+    starts_on: "2026-07-01",
+    ends_on: "2099-09-30",
+    status: "active",
+    closed_at: null,
+    moderator: null,
+    rapporteur: null,
+    briefing: null,
+    outcome: null,
+    thread: null,
+    event: null,
+    my_role_pending: false,
     can_manage: false,
     ...overrides,
   };

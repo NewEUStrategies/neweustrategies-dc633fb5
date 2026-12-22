@@ -302,11 +302,11 @@ describe("ClubWorkspaceLayout - pięć stanów powierzchni klubu", () => {
   it("stan treści bez podtytułu i bez akcji nie rysuje tych bloków", async () => {
     clubApiMock.fetchClubBySlug.mockResolvedValue(clubViewRow());
 
-    renderLayout({ lead: "" });
+    const container = renderLayout({ lead: "" });
 
     await screen.findByTestId("tresc");
     // Pusty `lead` to brak podtytułu, nie pusty akapit.
-    expect(screen.getByRole("main").querySelectorAll("header p")).toHaveLength(0);
+    expect(container.querySelectorAll("header p")).toHaveLength(0);
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -405,6 +405,17 @@ describe("ClubThreadWorkspace - belka, wybór panelu i granica leniwego ładowan
     expect(screen.getByTestId("dyskusja")).toBeInTheDocument();
     expect(h.panel).toEqual({});
     expect(tab("discussion")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("belka i pasek pod nią liczą offset od ZMIERZONEJ wysokości nagłówka strony", () => {
+    // Stałe 64 px chowało belkę pod nagłówkiem, który na telefonie ma 107-123 px.
+    const { container } = render(workspace());
+    expect(screen.getByRole("tablist").getAttribute("style")).toContain(
+      "top: var(--sticky-header-h, 4rem)",
+    );
+    expect(container.firstElementChild?.className).toContain(
+      "[--club-ws-stack:calc(var(--sticky-header-h,4rem)+2.75rem)]",
+    );
   });
 
   it("panel dyskusji jest opisany zakładką, po której go wybrano", () => {

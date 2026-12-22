@@ -1,4 +1,4 @@
-// Bramka architektury po rozbiciu `useClubs.ts` na sześć modułów domenowych.
+// Bramka architektury po rozbiciu `useClubs.ts` na moduły domenowe.
 //
 // DLACZEGO OSOBNA BRAMKA. Podział trzyma się na jednym założeniu: `useClubs.ts`
 // jest MODUŁEM ZGODNOŚCI, a nie drugą implementacją. Gdyby ktoś kiedyś dopisał
@@ -15,6 +15,8 @@ import { join } from "node:path";
 import * as barrel from "@/lib/clubs/useClubs";
 import * as catalog from "@/lib/clubs/useClubCatalog";
 import * as admin from "@/lib/clubs/useClubAdmin";
+import * as adminInvites from "@/lib/clubs/useClubAdminInvites";
+import * as adminModeration from "@/lib/clubs/useClubAdminModeration";
 import * as invites from "@/lib/clubs/useClubInvites";
 import * as threads from "@/lib/clubs/useClubThreadsData";
 import * as reactions from "@/lib/clubs/useClubReactions";
@@ -24,6 +26,8 @@ import * as owner from "@/lib/clubs/useClubOwner";
 const DOMAIN_MODULES = {
   catalog,
   admin,
+  adminInvites,
+  adminModeration,
   invites,
   threads,
   reactions,
@@ -37,6 +41,8 @@ const DOMAIN_MODULES = {
 const HOOK_MODULE_FILES = [
   "useClubCatalog",
   "useClubAdmin",
+  "useClubAdminInvites",
+  "useClubAdminModeration",
   "useClubInvites",
   "useClubThreadsData",
   "useClubReactions",

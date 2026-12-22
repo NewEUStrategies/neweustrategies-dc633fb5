@@ -51,17 +51,19 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import { EMPTY_CLUB_APPLY, type ClubApplyValues } from "../applyValidation";
 import {
-  clubApplicationStatusErrorCode,
   clubApplyErrorCode,
-  fetchAdminClubApplicationCounts,
-  fetchAdminClubApplications,
   fetchMyClubApplications,
-  retryClubApplicationCrmSync,
-  setClubApplicationStatus,
   submitClubApplication,
   type ClubApplicationAdminRow,
   type ClubMyApplicationRow,
 } from "../applyApi";
+import {
+  clubApplicationStatusErrorCode,
+  fetchAdminClubApplicationCounts,
+  fetchAdminClubApplications,
+  retryClubApplicationCrmSync,
+  setClubApplicationStatus,
+} from "../adminApplicationsApi";
 
 /** Zgłoszenie z KAŻDYM polem wypełnione ROZPOZNAWALNĄ wartością. */
 const FILLED: ClubApplyValues = {

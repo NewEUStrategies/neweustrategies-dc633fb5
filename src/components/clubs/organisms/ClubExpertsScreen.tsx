@@ -89,7 +89,7 @@ export function ClubExpertsScreen({
               onClick={() => narrow(() => setTopic(topic === area.topic ? null : area.topic))}
             >
               <span className="truncate">{topicLabel(area.topic, lang, topics)}</span>
-              <span className="tabular-nums opacity-70">{area.people}</span>
+              <span className="tabular-nums">{area.people}</span>
             </ClubTopicFilterChip>
           ))}
         </div>
@@ -185,6 +185,7 @@ export function ClubExpertsScreen({
                         displayName={row.display_name}
                         displayAvatar={row.avatar_url}
                         compact
+                        showLabel
                       />
                     }
                   />

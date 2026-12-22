@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ClubEventForm } from "@/components/clubs/molecules/ClubEventForm";
+import { ClubEventEditorLazy } from "@/components/clubs/molecules/ClubEventEditorLazy";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,12 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import {
-  useClubEventRsvp,
-  useClubEvents,
-  useDeleteClubEvent,
-  useUpsertClubEvent,
-} from "@/lib/clubs/useClubWorkspace";
+import { useClubEventRsvp, useClubEvents, useDeleteClubEvent } from "@/lib/clubs/useClubWorkspace";
 import {
   CLUB_RSVP_STATES,
   isEventFull,
@@ -308,7 +303,6 @@ export function ClubCalendar({
     to: month.to.toISOString(),
   });
   const rsvp = useClubEventRsvp(clubId);
-  const upsert = useUpsertClubEvent(clubId);
   const remove = useDeleteClubEvent(clubId);
 
   const rows = useMemo(() => eventsQ.data ?? [], [eventsQ.data]);
@@ -533,21 +527,11 @@ export function ClubCalendar({
       </section>
 
       {canManage && formOpen ? (
-        <ClubEventForm
+        <ClubEventEditorLazy
           key={editing?.id ?? "new"}
-          open={formOpen}
+          clubId={clubId}
           initial={editing}
-          pending={upsert.isPending}
-          onOpenChange={setFormOpen}
-          onSubmit={(input) =>
-            upsert.mutate(input, {
-              onSuccess: () => {
-                setFormOpen(false);
-                toast.success(t("club.eventForm.saved"));
-              },
-              onError: () => toast.error(t("club.eventForm.failed")),
-            })
-          }
+          onClose={() => setFormOpen(false)}
         />
       ) : null}
 

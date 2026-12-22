@@ -128,6 +128,7 @@ vi.mock("@/components/mobile/bottomBar/LiveTabBadge", () => ({
   LiveTabBadge: () => null,
 }));
 
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import { WorkspaceDock } from "../WorkspaceDock";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
 import { minimizedChatsStore } from "@/lib/chat/minimizedChats";
@@ -205,6 +206,20 @@ describe("bramka gościa", () => {
     h.uid = null;
     const { container } = renderDock();
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("telefon trzymany poziomo", () => {
+  it("pasek znika na czas pisania i wraca po schowaniu klawiatury", () => {
+    const phone = stubTouchScreen(844, 390);
+    renderDock();
+    const bar = document.querySelector<HTMLElement>("[data-workspace-dock]");
+    expect(bar?.style.display).toBe("");
+    phone.resize(844, 200);
+    expect(bar?.style.display).toBe("none");
+    phone.resize(844, 390);
+    expect(bar?.style.display).toBe("");
+    vi.unstubAllGlobals();
   });
 });
 
@@ -602,6 +617,28 @@ describe("szyna zminimalizowanych rozmów otwiera skrzynkę doku", () => {
     expect(more?.textContent).toBe("+2");
     fireEvent.click(more as HTMLElement);
     expect(await screen.findByTestId("panel-chat")).toBeInTheDocument();
+  });
+
+  it("dymki telefonu znikają, gdy czat jest na ekranie - inaczej zasłaniają wysyłanie", async () => {
+    const bubbles = () => document.querySelectorAll("[data-mobile-minimized-chats] > button");
+    const pills = () => document.querySelectorAll("[data-desktop-minimized-chats] .wd-pill");
+    h.minimized = CHATS.slice(0, 2);
+    const { unmount } = renderDock();
+    expect(bubbles()).toHaveLength(2);
+    fireEvent.click(tab("chats"));
+    await screen.findByTestId("panel-chat");
+    expect(bubbles()).toHaveLength(0);
+    // Pigułki komputera leżą w samym pasku, więc zostają.
+    expect(pills()).toHaveLength(2);
+    unmount();
+
+    for (const pathname of ["/messages", "/en/messages"]) {
+      h.pathname = pathname;
+      const view = renderDock();
+      expect(bubbles()).toHaveLength(0);
+      expect(pills()).toHaveLength(2);
+      view.unmount();
+    }
   });
 
   it("Escape zamyka otwarty panel narzędzia", async () => {

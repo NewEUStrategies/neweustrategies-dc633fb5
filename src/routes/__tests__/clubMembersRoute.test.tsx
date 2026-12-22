@@ -23,6 +23,9 @@
 //   5. ZMIANA ROLI: prowadzący dostaje kontrolkę przy CUDZYCH wierszach i ani
 //      jednej roli podwyższonej w dropliście, a wynik mutacji ma widoczne oba
 //      końce (potwierdzenie i błąd).
+//   6. KONTAKT PRZY OSOBIE: relacje z całą stroną jadą JEDNYM zapytaniem bez
+//      własnego identyfikatora, a przycisk stoi obok odnośnika do profilu i nie
+//      pojawia się, dopóki relacja nie jest znana.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE.
 // - REGUŁ SKŁADU: bramka, strona, zawężenie roli, zbiór ról do wyboru,
@@ -58,6 +61,7 @@ const h = vi.hoisted(() => ({
   /** Argumenty, z jakimi trasa zawołała `useClubMembers`. */
   membersArgs: null as Record<string, unknown> | null,
   signal: null as unknown,
+  signalLoading: false,
   /** Argumenty, z jakimi trasa zawołała `useClubRosterSignal`. */
   signalArgs: null as Record<string, unknown> | null,
   user: null as { id: string } | null,
@@ -78,6 +82,12 @@ const h = vi.hoisted(() => ({
   fetchCalls: 0,
   /** Propsy każdego wyrenderowanego `ClubErrorNotice`. */
   notices: [] as { onRetry?: () => void }[],
+  /** Odpowiedź `useConnectionStatuses`; `undefined` = w drodze albo awaria. */
+  statuses: undefined as ReadonlyMap<string, unknown> | undefined,
+  statusesLoading: false,
+  /** Listy osób, o które trasa zapytała - po jednej na render. */
+  statusIds: [] as (readonly string[])[],
+  networkEnabled: true,
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -128,9 +138,21 @@ vi.mock("@/lib/clubs/useClubs", () => ({
 vi.mock("@/lib/clubs/useClubNetwork", () => ({
   useClubRosterSignal: (args: Record<string, unknown>) => {
     h.signalArgs = args;
-    return { data: h.signal };
+    return { data: h.signal, isLoading: h.signalLoading };
   },
 }));
+vi.mock("@/lib/network/useConnections", () => ({
+  useConnectionStatuses: (ids: readonly string[]) => {
+    h.statusIds.push(ids);
+    return { data: h.statuses, isLoading: h.statusesLoading };
+  },
+}));
+vi.mock("@/lib/community/useCommunityModules", () => ({
+  useCommunityModules: () => ({ connections_enabled: h.networkEnabled }),
+}));
+vi.mock("@/components/network/MessageOrConnectButton", async () =>
+  (await import("@/test/clubs/networkScreenStubs")).messageOrConnectStub(),
+);
 vi.mock("@/components/clubs/molecules/ClubErrorNotice", () => ({
   ClubErrorNotice: (props: { onRetry?: () => void }) => {
     h.notices.push(props);
@@ -236,6 +258,7 @@ beforeEach(() => {
   h.membersRefetch.mockReset();
   h.membersArgs = null;
   h.signal = null;
+  h.signalLoading = false;
   h.signalArgs = null;
   h.user = { id: CLUB_IDS.me };
   h.isAdmin = false;
@@ -249,6 +272,10 @@ beforeEach(() => {
   h.ukladZdegradowal = false;
   h.fetchCalls = 0;
   h.notices = [];
+  h.statuses = undefined;
+  h.statusesLoading = false;
+  h.statusIds = [];
+  h.networkEnabled = true;
 });
 
 // --- nagłówek i loader ------------------------------------------------------
@@ -364,7 +391,9 @@ describe("skład klubu - stany karty klubu są ROZŁĄCZNE", () => {
     h.clubPending = true;
     h.club = null;
     const { container } = await mount();
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    const skeleton = container.querySelector('[aria-busy="true"]');
+    // Stopka zostaje pod ekranem, zamiast wjechać i odskoczyć razem z listą.
+    expect(skeleton?.parentElement).toHaveClass("min-h-screen");
     expect(screen.queryByText("club.roster.title")).toBeNull();
   });
 
@@ -409,11 +438,34 @@ describe("skład klubu - stany listy członków", () => {
     expect(h.clubRefetch).not.toHaveBeenCalled();
   });
 
-  it("oczekiwanie na listę rysuje CZTERY zaślepki w siatce wierszy", async () => {
+  it("REGRESJA: zaślepek jest tyle, ilu członków (do dwunastu), w tej samej siatce co lista", async () => {
     h.membersPending = true;
-    const { container } = await mount();
-    expect(container.querySelectorAll('[aria-busy="true"] > div')).toHaveLength(4);
+    h.club = clubViewRow({ member_count: 5 });
+    const first = await mount();
+    const skeleton = first.container.querySelector('[aria-busy="true"]');
+    expect(skeleton?.children).toHaveLength(5);
     expect(screen.queryByRole("list")).toBeNull();
+    // 128 px: karta razem z przyciskiem, który dojdzie pod nią.
+    expect(skeleton?.children[0]).toHaveClass("h-32");
+    first.unmount();
+
+    h.club = clubViewRow({ member_count: 240 });
+    const second = await mount();
+    expect(second.container.querySelector('[aria-busy="true"]')?.children).toHaveLength(12);
+    second.unmount();
+
+    h.membersPending = false;
+    h.membersData = membersPage([clubMemberRow()], 1);
+    await mount();
+    expect(screen.getByRole("list").className).toBe(skeleton?.className);
+  });
+
+  it("REGRESJA: na telefonie jedna kolumna, a długie nazwisko zawija się zamiast ucinać", async () => {
+    h.membersData = membersPage([clubMemberRow()], 1);
+    await mount();
+    expect(screen.getByRole("list")).not.toHaveClass("grid-cols-2");
+    expect(screen.getByText("Anna Nowak")).toHaveClass("break-words");
+    expect(screen.getByText("Anna Nowak")).not.toHaveClass("truncate");
   });
 
   it("pusty skład mówi o pustce, a nie o braku uprawnienia", async () => {
@@ -539,6 +591,94 @@ describe("wiersz składu - co wolno pokazać przy nazwisku", () => {
   });
 });
 
+// --- kontakt przy osobie ------------------------------------------------------
+
+describe("kontakt przy osobie w składzie", () => {
+  const OTHER = "user-inny";
+  const status = (value: string) => ({
+    status: value,
+    connectionId: null,
+    canRequest: value === "none",
+    respondedAt: null,
+  });
+
+  beforeEach(() => {
+    h.membersData = membersPage(
+      [
+        clubMemberRow({ user_id: CLUB_IDS.me, display_name: "Moje Konto", slug: "moje-konto" }),
+        clubMemberRow({ user_id: CLUB_IDS.member, display_name: "Anna Nowak", slug: "anna-nowak" }),
+        clubMemberRow({ user_id: OTHER, display_name: "Jan Kowalski", slug: "" }),
+      ],
+      3,
+    );
+    h.statuses = new Map([
+      [CLUB_IDS.member, status("connected")],
+      [OTHER, status("none")],
+    ]);
+  });
+
+  it("relacje jadą JEDNĄ listą na całą stronę, bez własnego identyfikatora", async () => {
+    await mount();
+    expect(h.statusIds.length).toBeGreaterThan(0);
+    for (const ids of h.statusIds) expect(ids).toEqual([CLUB_IDS.member, OTHER]);
+    // Ta sama tablica przy każdym renderze - nowa zmieniałaby klucz zapytania.
+    expect(new Set(h.statusIds).size).toBe(1);
+  });
+
+  it("przycisk ma widoczny podpis i gotowy stan relacji, a przy własnym wierszu go nie ma", async () => {
+    await mount();
+    const buttons = screen.getAllByTestId("kontakt");
+    expect(buttons.map((button) => button.dataset.userId)).toEqual([CLUB_IDS.member, OTHER]);
+    expect(buttons.map((button) => button.dataset.connectionStatus)).toEqual(["connected", "none"]);
+    for (const button of buttons) {
+      expect(button).toHaveAttribute("data-show-label", "true");
+      expect(button).toHaveAttribute("data-compact", "true");
+    }
+  });
+
+  it("przycisk stoi OBOK odnośnika do profilu, nigdy w nim", async () => {
+    await mount();
+    for (const button of screen.getAllByTestId("kontakt")) {
+      expect(button.closest("a")).toBeNull();
+    }
+    expect(screen.getByRole("link", { name: /Anna Nowak/ })).toBeInTheDocument();
+  });
+
+  it("dopóki relacje nie są znane (w drodze albo awaria), nie ma żadnego przycisku", async () => {
+    h.statuses = undefined;
+    await mount();
+    expect(screen.getByText("Anna Nowak")).toBeInTheDocument();
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("w trakcie zapytania stoi puste miejsce na przycisk - przy każdym poza własnym wierszem", async () => {
+    h.statuses = undefined;
+    h.statusesLoading = true;
+    await mount();
+    const row = (name: string) => screen.getByText(name).closest("li");
+    for (const name of ["Anna Nowak", "Jan Kowalski"]) {
+      expect(row(name)?.querySelector("[aria-hidden='true'].h-8")).not.toBeNull();
+    }
+    expect(row("Moje Konto")?.querySelector("[aria-hidden='true'].h-8")).toBeNull();
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("wyłączona sieć kontaktów: trasa o nikogo nie pyta", async () => {
+    h.networkEnabled = false;
+    h.statuses = undefined;
+    await mount();
+    for (const ids of h.statusIds) expect(ids).toEqual([]);
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("gość oglądający jawny skład nie pyta o relacje, których nie ma", async () => {
+    h.user = null;
+    h.statuses = undefined;
+    await mount();
+    for (const ids of h.statusIds) expect(ids).toEqual([]);
+  });
+});
+
 // --- sygnał obecności ------------------------------------------------------
 
 describe("sygnał składu - „czy ktokolwiek tu jest” obok „kto należy”", () => {
@@ -555,10 +695,16 @@ describe("sygnał składu - „czy ktokolwiek tu jest” obok „kto należy”"
     ).toBe(`/club/${SLUG}/experts`);
   });
 
-  it("brak sygnału (zapytanie w locie) nie rysuje pustego paska liczb", async () => {
-    h.signal = null;
-    await mount();
+  it("sygnał w locie trzyma miejsce nad listą, a brak sygnału go nie zajmuje", async () => {
+    h.signalLoading = true;
+    const first = await mount();
     expect(screen.queryByText("club.network.roster.total")).toBeNull();
+    expect(first.container.querySelector('.animate-pulse[aria-hidden="true"]')).not.toBeNull();
+    first.unmount();
+
+    h.signalLoading = false;
+    const second = await mount();
+    expect(second.container.querySelector(".animate-pulse")).toBeNull();
   });
 
   it("bez uprawnienia pasek liczb nie pojawia się nawet z gotowym sygnałem", async () => {

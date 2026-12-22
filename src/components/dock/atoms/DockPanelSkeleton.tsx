@@ -103,8 +103,8 @@ export function DockPanelSkeleton({ rows = 6, className }: DockPanelSkeletonProp
 
 /**
  * Szkielet lewej szyny skrzynki czatu. Osobny, bo skrzynka nie jest oknem
- * w rogu - jest kolumną pełnej wysokości przy lewej krawędzi
- * (`w-[320px] max-w-[85vw]`, jak `ChatSideDrawer`).
+ * w rogu - jest kolumną pełnej wysokości przy lewej krawędzi, na telefonie
+ * na całą szerokość (`w-full sm:w-[320px] sm:max-w-[85vw]`, jak `ChatSideDrawer`).
  */
 export function DockDrawerSkeleton({ bottomOffset }: { bottomOffset: number }) {
   const { t } = useTranslation();
@@ -119,7 +119,7 @@ export function DockDrawerSkeleton({ bottomOffset }: { bottomOffset: number }) {
         aria-busy="true"
         data-dock-skeleton
         className={cn(
-          "pointer-events-auto flex h-full w-[320px] max-w-[85vw] flex-col border-r border-border/70",
+          "pointer-events-auto flex h-full w-full flex-col border-r border-border/70 sm:w-[320px] sm:max-w-[85vw]",
           "bg-card/95 shadow-xl backdrop-blur-md supports-[backdrop-filter]:bg-card/80",
           "animate-[route-skeleton-in_260ms_ease-out_140ms_both]",
         )}

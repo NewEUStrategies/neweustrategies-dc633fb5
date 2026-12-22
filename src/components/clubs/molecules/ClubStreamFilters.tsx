@@ -1,57 +1,56 @@
-// Molekuła: zawężenia strumienia, które NIE są działem.
+// Molekuła: zawężenia i kolejność strumienia za JEDNYM przyciskiem „Filtry".
 //
-// PO CO. Do tej pory jedynym widocznym wymiarem porządkującym był dział, więc
-// redakcja wyrażała nim wszystko, co miała do wyrażenia: format pracy
-// („Stanowiska klubu"), kotwicę („Akty prawne") i powierzchnię („Biblioteka").
-// Skutkiem był wątek stanowiskowy założony w „Debacie otwartej", którego nie
-// dało się znaleźć - mimo że `kind = 'position'` siedział w bazie od A3 i był
-// renderowany na wierszu.
+// PO CO. Nad strumieniem stały osobno: działy, porządek, rodzaje, „Więcej"
+// i obszary - na telefonie pięć rzędów kontrolek, zanim pojawił się pierwszy
+// temat. Czytelnik zawęża rzadko, a czyta zawsze, więc wybór chowa się za
+// przyciskiem, a na wierzchu zostaje wyłącznie to, co AKTUALNIE działa.
 //
-// Ta kontrolka oddaje trybowi pracy i kotwicy własne miejsce, dzięki czemu
-// dział może wreszcie znaczyć TEMAT i nic poza tym.
+// UKRYTE NIE ZNACZY CICHE. Przycisk niesie licznik, a każde czynne zawężenie
+// stoi nad strumieniem jako chip, który zdejmuje się jednym dotknięciem. Rząd
+// chipów istnieje tylko wtedy, gdy coś jest włączone.
 //
 // DLACZEGO OSOBNO OD `ClubSegmented` NAD STRUMIENIEM. Tamten przełącznik
 // zmienia ŹRÓDŁO (wątki / dokumenty / terminy), ten zawęża JEDNO źródło.
-// Dwie kontrolki o identycznym wyglądzie i różnym znaczeniu czytałyby się jak
-// jeden dwurzędowy filtr - dlatego tryb pracy jest cichy (obrys), a wybór
-// źródła zostaje mocny (wypełnienie).
+//
+// DZIAŁ jest wyjątkiem: od `lg` wybiera się go w szynie, a wybrany ma własny
+// panel z czyszczeniem - dlatego jego sekcja i chip stoją tylko poniżej `lg`,
+// choć do licznika wchodzi zawsze.
 //
 // Filtry idą do RPC, nie do przeglądarki: `club_threads_list` przyjmuje
 // `p_kind`, `p_anchored` i `p_unread_only` od migracji A26, a filtrowanie
 // strony kursorowej po jej pobraniu dawałoby niepełne strony.
-// KOMPAKTOWOŚĆ. Trzy rzędy chipów (rodzaje + przełączniki + czyszczenie)
-// zjadały nad strumieniem tyle pionu, co dwa wpisy. Widoczne zostają cztery
-// decyzje podejmowane realnie co dzień - „wszystkie", dyskusja, pytanie,
-// stanowisko - a rzadsze rodzaje i przełączniki stanu chowa piąty przycisk
-// „Więcej" z licznikiem, żeby ukryte zawężenie nigdy nie działało po cichu.
+import { lazy, Suspense, useState, type RefObject } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Check, Link2, MailOpen, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { HUB_CONTROL, HUB_COUNT } from "@/components/clubs/atoms/ClubHubPrimitives";
+import { HUB_CONTROL, HUB_COUNT_BADGE } from "@/components/clubs/atoms/ClubHubPrimitives";
+import { clubGroupName } from "@/components/clubs/molecules/ClubGroupTree";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CLUB_THREAD_KINDS, type ClubThreadKind } from "@/lib/clubs/types";
+import { uiLang } from "@/lib/i18n/format";
+import { topicLabel, type ClubTopicOption } from "@/lib/clubs/topicCatalog";
+import type {
+  ClubGroupRow,
+  ClubThreadKind,
+  ClubThreadListRow,
+  ClubThreadSort,
+} from "@/lib/clubs/types";
 
-// Geometria i stopień pisma kontrolki huba - ta sama co przełącznik źródła
-// i obszary nad strumieniem, więc trzy rzędy kontrolek mają jedną wysokość.
-const CHIP = cn(HUB_CONTROL, "transition-colors");
-const CHIP_OFF =
-  "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground";
-const CHIP_ON = "border-primary/40 bg-primary/10 text-primary";
+const ClubStreamFilterPanel = lazy(() =>
+  import("@/components/clubs/molecules/ClubStreamFilterPanel").then((m) => ({
+    default: m.ClubStreamFilterPanel,
+  })),
+);
 
-/** Rodzaje na wierzchu. Reszta żyje w „Więcej" - kolejność bierzemy z typu,
- *  żeby nowy rodzaj nie zniknął z UI tylko dlatego, że nie ma go na liście. */
-const PRIMARY_KINDS: ReadonlyArray<ClubThreadKind> = ["discussion", "question", "position"];
+/** Porządek domyślny - tylko odstępstwo od niego jest zawężeniem wartym chipa. */
+export const DEFAULT_CLUB_SORT: ClubThreadSort = "hot";
 
-export function ClubStreamFilters({
-  kind,
-  onKindChange,
-  anchoredOnly,
-  onAnchoredOnlyChange,
-  unreadOnly,
-  onUnreadOnlyChange,
-  canFilterUnread,
-  className,
-}: {
+export interface ClubStreamFilterState {
+  groups: readonly ClubGroupRow[];
+  groupId: string | null;
+  onGroupChange: (next: string | null) => void;
+  /** Dokumenty, terminy i wpisy nie mają rodzaju ani obszaru - zostaje sam dział. */
+  threadFilters: boolean;
   kind: ClubThreadKind | null;
   onKindChange: (next: ClubThreadKind | null) => void;
   anchoredOnly: boolean;
@@ -61,145 +60,190 @@ export function ClubStreamFilters({
   /** Nieprzeczytane liczą się z `last_read_at` wołającego - bez sesji filtr
    *  zwróciłby pustkę i sugerował, że klub jest pusty. */
   canFilterUnread: boolean;
+  topic: string | null;
+  onTopicChange: (next: string | null) => void;
+  /** Wątki CAŁEGO klubu - liczniki obszarów nie mówią o bieżącym zawężeniu. */
+  threads: readonly ClubThreadListRow[];
+  catalog: readonly ClubTopicOption[];
+  sort: ClubThreadSort;
+  sorts: readonly ClubThreadSort[];
+  onSortChange: (next: ClubThreadSort) => void;
+}
+
+interface ActiveFilter {
+  key: "group" | "kind" | "anchored" | "unread" | "topic" | "sort";
+  label: string;
+  clear: () => void;
+}
+
+function activeFilters(
+  state: ClubStreamFilterState,
+  t: TFunction,
+  lang: "pl" | "en",
+): readonly ActiveFilter[] {
+  const out: ActiveFilter[] = [];
+  const group = state.groups.find((row) => row.id === state.groupId);
+  if (group !== undefined) {
+    out.push({
+      key: "group",
+      label: clubGroupName(group, lang),
+      clear: () => state.onGroupChange(null),
+    });
+  }
+  if (!state.threadFilters) return out;
+  if (state.kind !== null) {
+    out.push({
+      key: "kind",
+      label: t(`club.kind.${state.kind}`),
+      clear: () => state.onKindChange(null),
+    });
+  }
+  if (state.anchoredOnly) {
+    out.push({
+      key: "anchored",
+      label: t("club.filters.anchorOnly"),
+      clear: () => state.onAnchoredOnlyChange(false),
+    });
+  }
+  if (state.canFilterUnread && state.unreadOnly) {
+    out.push({
+      key: "unread",
+      label: t("club.filters.unreadOnly"),
+      clear: () => state.onUnreadOnlyChange(false),
+    });
+  }
+  if (state.topic !== null) {
+    out.push({
+      key: "topic",
+      label: topicLabel(state.topic, lang, state.catalog),
+      clear: () => state.onTopicChange(null),
+    });
+  }
+  if (state.sort !== DEFAULT_CLUB_SORT) {
+    out.push({
+      key: "sort",
+      label: t(`club.sort.${state.sort}`),
+      clear: () => state.onSortChange(DEFAULT_CLUB_SORT),
+    });
+  }
+  return out;
+}
+
+/** Przycisk „Filtry" z licznikiem i warstwą wyboru. */
+export function ClubStreamFilters({
+  state,
+  triggerRef,
+}: {
+  state: ClubStreamFilterState;
+  /** Wspólny z rzędem chipów: po zdjęciu chipa fokus wraca na ten przycisk. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const active = activeFilters(state, t, uiLang(i18n.language));
+
+  // Bez wątków zostaje sam dział, a ten od `lg` wybiera się w szynie.
+  if (!state.threadFilters && state.groups.length === 0) return null;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        ref={triggerRef}
+        data-testid="club-filters-trigger"
+        aria-label={
+          active.length > 0 ? t("club.filters.openLabel", { count: active.length }) : undefined
+        }
+        className={cn(
+          HUB_CONTROL,
+          "px-3 transition-colors",
+          active.length > 0
+            ? "border-primary/40 bg-primary/10 text-primary"
+            : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
+          !state.threadFilters && "lg:hidden",
+        )}
+      >
+        <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>{t("club.filters.title")}</span>
+        {active.length > 0 ? (
+          <span className={cn(HUB_COUNT_BADGE, "bg-primary text-primary-foreground")}>
+            {active.length}
+          </span>
+        ) : null}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label={t("club.filters.title")}
+        // Portal wyprowadza warstwę poza powłokę klubu, więc skala pisma
+        // i neutralna paleta muszą przyjechać razem z nią.
+        data-club-typography=""
+        data-club-neutral=""
+        // Dolny margines zostawia miejsce na przyklejony pasek nawigacji.
+        collisionPadding={{ top: 8, bottom: 64, left: 12, right: 12 }}
+        className="flex w-[min(22rem,calc(100vw-2rem))] flex-col p-0"
+        style={{ maxHeight: "min(34rem, var(--radix-popover-content-available-height))" }}
+      >
+        {/* Zaślepka ma wysokość zbliżoną do treści: po niej Radix wybiera stronę,
+            po której warstwa się otworzy - niska zostawiała na telefonie pasek
+            wyboru wysoki na trzy chipy. */}
+        <Suspense fallback={<div className="h-80" aria-busy="true" />}>
+          <ClubStreamFilterPanel
+            state={state}
+            onClear={active.length > 0 ? () => active.forEach((item) => item.clear()) : null}
+            onDone={() => setOpen(false)}
+          />
+        </Suspense>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Czynne zawężenia nad strumieniem - każde zdejmuje się osobno. */
+export function ClubActiveFilterChips({
+  state,
+  triggerRef,
+  className,
+}: {
+  state: ClubStreamFilterState;
+  triggerRef: RefObject<HTMLButtonElement | null>;
   className?: string;
 }) {
-  const { t } = useTranslation();
-  const secondaryKinds = CLUB_THREAD_KINDS.filter((value) => !PRIMARY_KINDS.includes(value));
-  const hiddenKindActive = kind !== null && !PRIMARY_KINDS.includes(kind);
-  const hiddenCount =
-    (hiddenKindActive ? 1 : 0) + (anchoredOnly ? 1 : 0) + (canFilterUnread && unreadOnly ? 1 : 0);
-  const dirty = kind !== null || anchoredOnly || (canFilterUnread && unreadOnly);
+  const { t, i18n } = useTranslation();
+  const active = activeFilters(state, t, uiLang(i18n.language));
+  if (active.length === 0) return null;
 
   return (
     <div
       role="group"
-      aria-label={t("club.kind.label")}
-      // Zawijanie zamiast przewijania w bok: „Więcej" i czyszczenie filtrów
-      // nie mogą chować się za krawędzią ekranu telefonu.
-      className={cn("flex flex-wrap items-center gap-1", className)}
+      aria-label={t("club.filters.active")}
+      data-testid="club-active-filters"
+      className={cn(
+        "flex flex-wrap gap-1.5",
+        // Sam dział ma od `lg` własny panel - pusty rząd zostawiałby odstęp.
+        active.every((item) => item.key === "group") && "lg:hidden",
+        className,
+      )}
     >
-      <button
-        type="button"
-        aria-pressed={kind === null}
-        onClick={() => onKindChange(null)}
-        className={cn(CHIP, kind === null ? CHIP_ON : CHIP_OFF)}
-      >
-        <span>{t("club.allKinds")}</span>
-      </button>
-      {PRIMARY_KINDS.map((value) => {
-        const active = kind === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={active}
-            // Ponowne kliknięcie aktywnego rodzaju zdejmuje zawężenie:
-            // bez tego jedyną drogą powrotu jest osobny przycisk, którego
-            // użytkownik nie szuka, bo właśnie kliknął to, co chciał.
-            onClick={() => onKindChange(active ? null : value)}
-            className={cn(CHIP, active ? CHIP_ON : CHIP_OFF)}
-          >
-            <span>{t(`club.kind.${value}`)}</span>
-          </button>
-        );
-      })}
-
-      <Popover>
-        <PopoverTrigger
-          className={cn(CHIP, hiddenCount > 0 ? CHIP_ON : CHIP_OFF)}
-          aria-label={t("club.filters.moreLabel")}
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{t("club.filters.more")}</span>
-          {hiddenCount > 0 ? (
-            <span className={cn(HUB_COUNT, "bg-primary font-semibold text-primary-foreground")}>
-              {hiddenCount}
-            </span>
-          ) : null}
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-56 p-1.5">
-          <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("club.filters.kindHeading")}
-          </p>
-          {secondaryKinds.map((value) => {
-            const active = kind === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onKindChange(active ? null : value)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
-              >
-                <span className="truncate">{t(`club.kind.${value}`)}</span>
-                {active ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                ) : null}
-              </button>
-            );
-          })}
-
-          <p className="mt-1 border-t border-border/60 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("club.filters.stateHeading")}
-          </p>
-          <button
-            type="button"
-            aria-pressed={anchoredOnly}
-            onClick={() => onAnchoredOnlyChange(!anchoredOnly)}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
-          >
-            <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{t("club.filters.anchorOnly")}</span>
-            {anchoredOnly ? (
-              <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            ) : null}
-          </button>
-          {canFilterUnread ? (
-            <button
-              type="button"
-              aria-pressed={unreadOnly}
-              onClick={() => onUnreadOnlyChange(!unreadOnly)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
-            >
-              <MailOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{t("club.filters.unreadOnly")}</span>
-              {unreadOnly ? (
-                <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-              ) : null}
-            </button>
-          ) : null}
-
-          {dirty ? (
-            <button
-              type="button"
-              onClick={() => {
-                onKindChange(null);
-                onAnchoredOnlyChange(false);
-                onUnreadOnlyChange(false);
-              }}
-              className="mt-1 flex w-full items-center gap-2 rounded-md border-t border-border/60 px-2 py-1.5 pt-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{t("club.filters.clear")}</span>
-            </button>
-          ) : null}
-        </PopoverContent>
-      </Popover>
-
-      {dirty ? (
+      {active.map((item) => (
         <button
+          key={item.key}
           type="button"
+          aria-label={t("club.filters.remove", { name: item.label })}
           onClick={() => {
-            onKindChange(null);
-            onAnchoredOnlyChange(false);
-            onUnreadOnlyChange(false);
+            item.clear();
+            // Chip zaraz zniknie razem z fokusem - przenosimy go, zanim spadnie
+            // na początek strony.
+            triggerRef.current?.focus();
           }}
-          aria-label={t("club.filters.clear")}
-          className={cn(CHIP, CHIP_OFF, "w-7 justify-center px-0 py-0")}
+          className={cn(
+            HUB_CONTROL,
+            "border-primary/40 bg-primary/10 text-primary transition-colors hover:border-primary",
+            item.key === "group" && "lg:hidden",
+          )}
         >
+          <span className="min-w-0">{item.label}</span>
           <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </button>
-      ) : null}
+      ))}
     </div>
   );
 }

@@ -317,6 +317,66 @@ describe("ClubDossierKind", () => {
     expect(etykieta.className).toContain("uppercase");
   });
 
+  // Napis i tło chipu to dwie mieszanki tego samego odcienia, więc kontrast da
+  // się policzyć z samych klas: happy-dom nie liczy `color-mix`. Drugi składnik
+  // napisu to `--card-foreground`, bo `--foreground` nadpisują kolory globalne.
+  it.each([
+    ["jasny", "oklch(0.18 0 0)", [1, 1, 1]],
+    ["ciemny", "oklch(0.935 0.004 44)", [0.0588, 0.0588, 0.0588]],
+  ] as const)("napis ma co najmniej 4,5:1 dla każdego rodzaju wątku, motyw %s", (_m, ink, card) => {
+    render(<ClubDossierKind>WĄTEK</ClubDossierKind>);
+    const klasy = screen.getByText("WĄTEK").className;
+    const udzial = (wzor: RegExp) => Number(wzor.exec(klasy)?.[1]) / 100;
+    const tekst = udzial(
+      /text-\[color-mix\(in_oklab,var\(--dossier-tone\)_(\d+)%,var\(--card-foreground\)/,
+    );
+    const tlo = udzial(/bg-\[color-mix\(in_oklab,var\(--dossier-tone\)_(\d+)%/);
+
+    type Trojka = readonly [number, number, number];
+    const oklab = (kolor: string): Trojka => {
+      const [l, c, h] = (/oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/.exec(kolor) ?? [])
+        .slice(1)
+        .map(Number);
+      const kat = ((h ?? 0) * Math.PI) / 180;
+      return [l ?? NaN, (c ?? 0) * Math.cos(kat), (c ?? 0) * Math.sin(kat)];
+    };
+    /** OKLab -> liniowe sRGB, przycięte do gamutu ekranu. */
+    const liniowe = ([l, a, b]: Trojka): Trojka => {
+      const x = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+      const y = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+      const z = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+      const kanal = (v: number) => Math.min(1, Math.max(0, v));
+      return [
+        kanal(4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z),
+        kanal(-1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z),
+        kanal(-0.0041960863 * x - 0.7034186147 * y + 1.707614701 * z),
+      ];
+    };
+    const srgb = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+    const odwrotnie = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const jasnosc = ([r, g, b]: Trojka) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+    for (const rodzaj of [
+      "discussion",
+      "question",
+      "position",
+      "resource",
+      "announcement",
+      "poll",
+    ] as const) {
+      const ton = oklab(clubDossierToneColor(rodzaj));
+      const napis = oklab(ink);
+      const mieszanka = ton.map((v, i) => tekst * v + (1 - tekst) * napis[i]!) as unknown as Trojka;
+      const podklad = liniowe(ton).map((v, i) =>
+        odwrotnie(tlo * srgb(v) + (1 - tlo) * card[i]!),
+      ) as unknown as Trojka;
+      const [ciemniejszy, jasniejszy] = [jasnosc(liniowe(mieszanka)), jasnosc(podklad)].sort(
+        (a, b) => a - b,
+      );
+      expect((jasniejszy! + 0.05) / (ciemniejszy! + 0.05), rodzaj).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("bez `className` nie dokłada żadnej klasy z zewnątrz", () => {
     render(<ClubDossierKind>WĄTEK</ClubDossierKind>);
     expect(screen.getByText("WĄTEK").className).not.toContain("underline");
@@ -635,6 +695,21 @@ describe("ClubDossierRow - warianty i gałęzie", () => {
     const { container } = render(
       <ClubDossierRow tone="post" icon={<span>IK</span>} title={<span>TYTUŁ</span>} />,
     );
+    expect(maFragmentKlasy(container, "opacity-70")).toBe(false);
+  });
+
+  it("przy pełnej treści pas akcji nie jest przygaszony - podpisy muszą być czytelne bez najazdu", () => {
+    const { container } = render(
+      <ClubDossierRow
+        tone="question"
+        icon={<svg />}
+        title="Tytuł"
+        footer={<button type="button">AKCJA</button>}
+      >
+        <p>Treść wątku</p>
+      </ClubDossierRow>,
+    );
+    expect(screen.getByRole("button", { name: "AKCJA" })).toBeInTheDocument();
     expect(maFragmentKlasy(container, "opacity-70")).toBe(false);
   });
 

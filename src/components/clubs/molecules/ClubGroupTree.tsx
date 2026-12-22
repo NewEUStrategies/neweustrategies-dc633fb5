@@ -8,6 +8,7 @@ import { ChevronRight, LayoutGrid, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildClubGroupTree, clubGroupPath, type ClubGroupNode } from "@/lib/clubs/groupTree";
 import { ClubGroupIcon, clubGroupAccentVars } from "@/components/clubs/atoms/ClubGroupAccent";
+import { HUB_CONTROL, HUB_COUNT } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { uiLang } from "@/lib/i18n/format";
 import { pickLocalized, type LocaleCode } from "@/lib/i18n/pickLocalized";
 import type { ClubGroupRow } from "@/lib/clubs/types";
@@ -36,7 +37,7 @@ function ThreadCounter({ count, active }: { count: number; active: boolean }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold tabular-nums transition-opacity",
+        "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold leading-[1.2] tabular-nums transition-opacity",
         active
           ? "bg-[color-mix(in_oklab,var(--club-accent)_85%,var(--foreground))] text-background"
           : "bg-muted text-muted-foreground opacity-0 group-hover/row:opacity-100",
@@ -99,7 +100,7 @@ function ParentRow({
 
         <span
           className={cn(
-            "min-w-0 flex-1 truncate text-sm font-semibold",
+            "min-w-0 flex-1 break-words text-sm font-semibold leading-snug",
             active ? "text-foreground" : "text-foreground/80",
           )}
         >
@@ -155,7 +156,7 @@ function SubRow({
           active ? cn("bg-muted/50", ACCENT_TEXT) : cn("text-muted-foreground", ACCENT_TEXT_HOVER),
         )}
       >
-        <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{name}</span>
+        <span className="min-w-0 flex-1 break-words leading-snug">{name}</span>
         {locked ? (
           <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : null}
@@ -241,11 +242,10 @@ export function ClubGroupTree({
       );
     });
 
+  // Bez własnego nagłówka: tytuł „Działy tematyczne" niesie panel szyny,
+  // w którym drzewo stoi - drugi czytał się jak osobna sekcja.
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-        {t("club.groups")}
-      </h2>
       <ul className="flex flex-col gap-1 list-none">
         <li>
           <button
@@ -275,7 +275,7 @@ export function ClubGroupTree({
             </div>
             <span
               className={cn(
-                "min-w-0 flex-1 truncate text-sm font-semibold",
+                "min-w-0 flex-1 text-sm font-semibold leading-snug",
                 activeGroupId === null ? "text-foreground" : "text-foreground/80",
               )}
             >
@@ -283,7 +283,7 @@ export function ClubGroupTree({
             </span>
             <span
               className={cn(
-                "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold tabular-nums",
+                "shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-bold leading-[1.2] tabular-nums",
                 activeGroupId === null
                   ? "bg-foreground text-background"
                   : "bg-muted text-muted-foreground opacity-0 group-hover/row:opacity-100 transition-opacity",
@@ -299,7 +299,11 @@ export function ClubGroupTree({
   );
 }
 
-/** Wariant poziomy - na telefonie i tablecie, gdzie szyny nie ma wcale. */
+/**
+ * Wariant płaski - w warstwie „Filtry" na telefonie i tablecie, gdzie szyny nie
+ * ma wcale. Chipy ZAWIJAJĄ SIĘ: warstwa jest wąska, a przewijany w bok rząd
+ * chował dalsze działy za jej krawędzią.
+ */
 export function ClubGroupBar({
   groups,
   activeGroupId,
@@ -315,22 +319,20 @@ export function ClubGroupBar({
   const lang = uiLang(i18n.language);
   if (groups.length === 0) return null;
   return (
-    <nav
-      aria-label={t("club.groups")}
-      className={cn("-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]", className)}
-    >
+    <nav aria-label={t("club.groups")} className={cn("flex flex-wrap gap-1", className)}>
       <button
         type="button"
         aria-pressed={activeGroupId === null}
         onClick={() => onGroupChange(null)}
         className={cn(
-          "group/chip inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors",
+          HUB_CONTROL,
+          "transition-colors",
           activeGroupId === null
             ? "border-foreground/20 bg-muted/50 text-foreground"
             : "border-border/60 bg-transparent text-muted-foreground hover:bg-muted/50",
         )}
       >
-        <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+        <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {t("club.allGroups")}
       </button>
       {groups.map((group) => {
@@ -343,22 +345,18 @@ export function ClubGroupBar({
             onClick={() => onGroupChange(active ? null : group.id)}
             style={clubGroupAccentVars(group.accent_color)}
             className={cn(
-              "group/chip inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors",
+              HUB_CONTROL,
+              "transition-colors",
               active
                 ? "border-[color-mix(in_oklab,var(--club-accent)_40%,var(--border))] bg-[color-mix(in_oklab,var(--club-accent)_8%,var(--muted))] text-[color-mix(in_oklab,var(--club-accent)_40%,var(--foreground))]"
                 : "border-border/60 bg-transparent text-muted-foreground hover:bg-[color-mix(in_oklab,var(--club-accent)_5%,var(--muted))] hover:text-[color-mix(in_oklab,var(--club-accent)_60%,var(--foreground))]",
             )}
           >
             <ClubGroupIcon icon={group.icon} className="h-3.5 w-3.5" />
-            {clubGroupName(group, lang)}
-            <span
-              className={cn(
-                "tabular-nums transition-opacity",
-                active ? "opacity-100" : "opacity-0 group-hover/chip:opacity-100",
-              )}
-            >
-              {group.thread_count}
-            </span>
+            <span className="min-w-0">{clubGroupName(group, lang)}</span>
+            {/* Licznik stoi zawsze - na dotyku nie ma najechania, które
+                odsłaniało go w dawnym pasku. */}
+            <span className={HUB_COUNT}>{group.thread_count}</span>
           </button>
         );
       })}

@@ -1,6 +1,6 @@
 // Nagrywanie i odsłuch wiadomości głosowej. Nagranie nigdy nie wychodzi samo:
 // "stop" przenosi do odsłuchu, gdzie użytkownik wybiera Wyślij albo Usuń.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEventHandler } from "react";
 import { Pause, Play, Send, Trash2 } from "@/lib/lucide-shim";
 import { formatVoiceDuration, type RecordedVoice } from "@/lib/chat/voice";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,8 @@ function Equalizer({ active }: { active: boolean }) {
   );
 }
 
-const iconBtn = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors";
+const iconBtn =
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 export function VoiceRecordingBar({
   elapsed,
@@ -34,12 +35,12 @@ export function VoiceRecordingBar({
 }: {
   elapsed: string;
   onCancel: () => void;
-  onStop: () => void;
+  onStop: MouseEventHandler;
   labels: { recording: string; cancel: string; stop: string };
 }) {
   return (
     <div
-      className="voice-pill-enter flex h-10 items-center gap-2 rounded-full border border-input bg-card px-1.5"
+      className="voice-pill-enter flex min-h-10 items-center gap-2 rounded-full border border-input bg-card px-1.5"
       role="status"
       aria-label={labels.recording}
     >
@@ -79,7 +80,7 @@ export function VoiceReview({
 }: {
   voice: RecordedVoice;
   onDelete: () => void;
-  onSend: () => void;
+  onSend: MouseEventHandler;
   labels: { review: string; delete: string; send: string };
 }) {
   const url = useMemo(() => URL.createObjectURL(voice.file), [voice.file]);
@@ -99,7 +100,7 @@ export function VoiceReview({
 
   return (
     <div
-      className="voice-pill-enter flex h-10 items-center gap-2 rounded-full border border-input bg-card px-1.5"
+      className="voice-pill-enter flex min-h-10 items-center gap-2 rounded-full border border-input bg-card px-1.5"
       role="group"
       aria-label={labels.review}
     >

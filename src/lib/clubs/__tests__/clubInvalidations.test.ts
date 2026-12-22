@@ -27,6 +27,7 @@ import { adminClubKeys, clubKeys } from "@/lib/clubs/queryKeys";
 import {
   CLUB_STALE_MS,
   clubCardKeys,
+  clubCycleKeys,
   clubGroupsKeys,
   clubInvalidationsForTest,
   clubInvitationsKeys,
@@ -44,8 +45,10 @@ import {
   feedReplyKeys,
   invalidateKeys,
   postCommentKeys,
+  postDeletedKeys,
   reactionKeys,
   replyEditedKeys,
+  threadCreatedKeys,
   threadEditedKeys,
   threadReplyKeys,
   threadResolvedKeys,
@@ -85,6 +88,33 @@ describe("clubCardKeys - trzy strony tej samej karty", () => {
 
   it("nie uniewaznia karty INNEGO klubu przez klucz `club`", () => {
     expect(isPrefixOf(clubKeys.club(CLUB), clubKeys.club("club-2"))).toBe(false);
+  });
+});
+
+describe("nowy watek", () => {
+  const ARTICLE = { anchorType: "post", anchorId: "article-1" };
+
+  it("odswieza karte klubu i liste watkow pod przypietym artykulem - u KAZDEGO widza", () => {
+    const keys = threadCreatedKeys(CLUB, ARTICLE);
+
+    for (const card of clubCardKeys(CLUB)) expect(covers(keys, card)).toBe(true);
+    expect(covers(keys, clubKeys.anchorViewer("post", "article-1", "user-me", 3))).toBe(true);
+    expect(covers(keys, clubKeys.anchorViewer("post", "article-1", null, 3))).toBe(true);
+    expect(covers(keys, clubKeys.anchor("post", "article-2"))).toBe(false);
+  });
+
+  it("bez kompletnej kotwicy to sama karta klubu", () => {
+    const card = clubCardKeys(CLUB);
+
+    expect(threadCreatedKeys(CLUB, {})).toEqual(card);
+    expect(threadCreatedKeys(CLUB, { anchorType: null, anchorId: null })).toEqual(card);
+    expect(threadCreatedKeys(CLUB, { anchorType: "post", anchorId: null })).toEqual(card);
+  });
+
+  it("jest w rejestrze - inaczej omijalby inwarianty nizej", () => {
+    expect(clubInvalidationsForTest(CLUB, SLUG, THREAD, "post-1").threadCreatedKeys).toEqual(
+      threadCreatedKeys(CLUB, { anchorType: "post", anchorId: "post-1" }),
+    );
   });
 });
 
@@ -283,10 +313,10 @@ describe("skutki komentowania z karty strumienia", () => {
     );
   });
 
-  it("komentarz wpisu odświeża WYŁĄCZNIE komentarze tego wpisu (każdy rozmiar strony)", () => {
+  it("komentarz wpisu odświeża komentarze tego wpisu i listę wpisów bez odpowiedzi - nic więcej", () => {
     const keys = postCommentKeys(CLUB, "post-1");
 
-    expect(keys).toEqual([clubKeys.postComments(CLUB, "post-1")]);
+    expect(keys).toEqual([clubKeys.postComments(CLUB, "post-1"), clubKeys.unansweredAll(CLUB)]);
     expect(covers(keys, clubKeys.postCommentsPage(CLUB, "post-1", 3))).toBe(true);
     expect(covers(keys, clubKeys.postCommentsPage(CLUB, "post-1", 10))).toBe(true);
   });
@@ -318,11 +348,44 @@ describe("skutki komentowania z karty strumienia", () => {
     expect(covers(clubOnlyKeys(CLUB), clubKeys.postCommentsPage(CLUB, "post-1", 3))).toBe(true);
   });
 
-  it("oba skutki są w rejestrze - inaczej omijałyby inwarianty niżej", () => {
+  it("wpis schodzi z listy prowadzącego po odpowiedzi, komentarzu i usunięciu - bez ruszania strumienia", () => {
+    const effects = {
+      feedReplyKeys: feedReplyKeys(CLUB, SLUG, THREAD),
+      postCommentKeys: postCommentKeys(CLUB, "post-1"),
+      postDeletedKeys: postDeletedKeys(CLUB),
+    };
+    for (const [name, keys] of Object.entries(effects)) {
+      expect(covers(keys, clubKeys.unanswered(CLUB, 5)), name).toBe(true);
+      expect(covers(keys, clubKeys.unanswered("club-2", 5)), name).toBe(false);
+      expect(covers(keys, clubKeys.threadsAll(CLUB)), name).toBe(false);
+      expect(covers(keys, clubKeys.club(CLUB)), name).toBe(false);
+    }
+    // Odpowiedź ze strony wątku odświeża całe poddrzewo klubu, więc i tę listę.
+    expect(covers(threadReplyKeys(CLUB, SLUG, THREAD), clubKeys.unanswered(CLUB, 5))).toBe(true);
+    expect(covers(postDeletedKeys(CLUB), clubKeys.posts(CLUB, null, null))).toBe(true);
+  });
+
+  it("wszystkie trzy skutki są w rejestrze - inaczej omijałyby inwarianty niżej", () => {
     const registry = clubInvalidationsForTest(CLUB, SLUG, THREAD, "post-1");
 
     expect(registry.feedReplyKeys).toEqual(feedReplyKeys(CLUB, SLUG, THREAD));
     expect(registry.postCommentKeys).toEqual(postCommentKeys(CLUB, "post-1"));
+    expect(registry.postDeletedKeys).toEqual(postDeletedKeys(CLUB));
+  });
+});
+
+describe("clubCycleKeys", () => {
+  it("zmiana cyklu odswieza same cykle - nie strumien, etapy ani biblioteke", () => {
+    const keys = clubCycleKeys(CLUB);
+
+    expect(covers(keys, clubKeys.cycles(CLUB))).toBe(true);
+    expect(covers(keys, clubKeys.club(CLUB))).toBe(false);
+    expect(covers(keys, clubKeys.clubMilestones(CLUB))).toBe(false);
+    expect(covers(keys, clubKeys.documentsAll(CLUB))).toBe(false);
+  });
+
+  it("jest w rejestrze - inaczej omijalby inwarianty nizej", () => {
+    expect(clubInvalidationsForTest(CLUB, SLUG, THREAD).clubCycleKeys).toEqual(clubCycleKeys(CLUB));
   });
 });
 

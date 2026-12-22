@@ -262,7 +262,9 @@ describe("ClubMeetingScreen - dane pełne", () => {
     // Obecny ktoś inny: stanowisko, slug profilu i droga do rozmowy.
     expect(anna).toHaveAttribute("data-headline", "Analityk - NES");
     expect(anna).toHaveAttribute("data-slug", "anna-nowak");
-    expect(within(anna).getByTestId("kontakt")).toHaveAttribute("data-user-id", NET_IDS.member);
+    const contact = within(anna).getByTestId("kontakt");
+    expect(contact).toHaveAttribute("data-user-id", NET_IDS.member);
+    expect(contact).toHaveAttribute("data-show-label", "true");
     expect(anna).toHaveAttribute("data-meta", "brak");
 
     // Ja: podpis "to ja" zamiast przycisku wiadomości do siebie.
@@ -501,6 +503,20 @@ describe("ClubMeetingScreen - deklaracja obecności", () => {
     await waitFor(() => {
       for (const state of screen.getAllByRole("radio")) expect(state).toBeDisabled();
     });
+  });
+
+  it("agenda stoi między opisem spotkania a listą osób, a stara baza jej nie pokazuje", async () => {
+    given(eventViewRow({ agenda: [{ title_pl: "Otwarcie", title_en: null, minutes: 5 }] }));
+    const { unmount } = renderMeeting();
+    const agenda = await screen.findByRole("heading", { name: "club.agenda.title" });
+    const who = screen.getByRole("heading", { name: "club.network.meeting.whoTitle" });
+    expect(agenda.compareDocumentPosition(who)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    given(eventViewRow());
+    renderMeeting();
+    await screen.findByRole("heading", { name: "club.network.meeting.whoTitle" });
+    expect(screen.queryByText("club.agenda.title")).not.toBeInTheDocument();
   });
 
   it("termin spotkania jedzie z drugiego języka, gdy polski tytuł jest pusty", async () => {

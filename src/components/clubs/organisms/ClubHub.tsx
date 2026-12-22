@@ -14,12 +14,17 @@
 //     ich naprawdę żyje. Reszta kolumny jest skanowana wzrokiem, nie czytana,
 //     więc może być gęsta i też jest `sticky`.
 //
+// PIERWSZY EKRAN NALEŻY DO ROZMOWY. Nad strumieniem stoi tylko to, czego
+// trzeba przed czytaniem: niski nagłówek (`ClubHubHeader`), linia pisania
+// i jeden rząd z wyszukiwaniem i „Filtrami". Okładka z hasłem mieszka na
+// stronie „O klubie".
+//
 // STOPNIOWANIE. Poniżej `lg` znika lewa kolumna (jej nawigacja wraca jako
-// poziomy pasek nad strumieniem), poniżej `xl` znika prawa (jej panele lądują
-// POD strumieniem, nie nad - na telefonie treść ma być pierwsza). To jest
-// świadomie inne niż "wszystko w jednej kolumnie w kolejności DOM": kontekst
-// wypchnięty nad strumień oznaczałby, że na telefonie pierwsze, co widać po
-// nagłówku, to pięć kafelków, a nie rozmowa.
+// poziomy pasek nad strumieniem, a działy - w „Filtrach"), poniżej `xl` znika
+// prawa (jej panele lądują POD strumieniem, nie nad - na telefonie treść ma
+// być pierwsza). To jest świadomie inne niż "wszystko w jednej kolumnie
+// w kolejności DOM": kontekst wypchnięty nad strumień oznaczałby, że na
+// telefonie pierwsze, co widać po nagłówku, to pięć kafelków, a nie rozmowa.
 //
 // DANE. Sześć zapytań, wszystkie już istniejące - hub niczego nie dokłada po
 // stronie bazy. Cztery z nich (dokumenty, kalendarz, harmonogram, pomiar) są
@@ -38,8 +43,8 @@
 // AWARIA W TLE NIE ZDEJMUJE STRUMIENIA. Pełny komunikat błędu stoi tylko
 // wtedy, gdy nie ma czego pokazać. Nieudane odświeżenie albo doładowanie
 // zostawia karty - a z nimi rozwinięte rozmowy i szkice komentarzy.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHydrated, useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -49,18 +54,10 @@ import {
   MessagesSquare,
   Newspaper,
   Search,
-  Settings2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAuth } from "@/hooks/useAuth";
@@ -89,23 +86,30 @@ import {
   useToggleClubPostLike,
 } from "@/lib/clubs/useClubPosts";
 import { isMediaAttachment, parseClubPostAttachments } from "@/lib/clubs/postTypes";
-import { ClubSegmented, HUB_SURFACE } from "@/components/clubs/atoms/ClubHubPrimitives";
+import {
+  ClubSegmented,
+  HUB_RAIL_STICKY,
+  HUB_SURFACE,
+} from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubThreadListSkeleton } from "@/components/clubs/atoms/ClubSkeletons";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
-import { ClubHubIdentity } from "@/components/clubs/molecules/ClubHubIdentity";
+import { ClubHubHeader } from "@/components/clubs/molecules/ClubHubHeader";
 import { ClubHubRail, ClubHubSectionBar } from "@/components/clubs/molecules/ClubHubRail";
-import { ClubGroupBar } from "@/components/clubs/molecules/ClubGroupTree";
 import { ClubGroupPanel } from "@/components/clubs/molecules/ClubGroupPanel";
-import { ClubStreamFilters } from "@/components/clubs/molecules/ClubStreamFilters";
+import {
+  ClubActiveFilterChips,
+  ClubStreamFilters,
+  DEFAULT_CLUB_SORT,
+  type ClubStreamFilterState,
+} from "@/components/clubs/molecules/ClubStreamFilters";
 import { buildClubGroupTree, clubGroupPath } from "@/lib/clubs/groupTree";
-import { canEditClubSettings } from "@/lib/clubs/memberRoster";
 import { ClubCreatePanel } from "@/components/clubs/molecules/ClubCreatePanel";
 import { ClubFreshDocsPanel, ClubStagePanel } from "@/components/clubs/molecules/ClubHubContext";
 import { ClubBoardPanel } from "@/components/clubs/molecules/ClubBoardPanel";
 import { ClubMeetingPanel } from "@/components/clubs/molecules/ClubMeetingPanel";
 import { ClubRosterPanel } from "@/components/clubs/molecules/ClubRosterPanel";
 import { ClubSpotlightPanel } from "@/components/clubs/molecules/ClubSpotlightPanel";
-import { ClubThreadTopicBar } from "@/components/clubs/molecules/ClubThreadTopicBar";
+import { ClubCycleStrip } from "@/components/clubs/organisms/ClubCycleStrip";
 import { ClubFeedItem } from "@/components/clubs/organisms/ClubFeedItem";
 import { MentionDirectoryProvider } from "@/components/mentions/MentionDirectory";
 import { collectMentionSlugs, withAuthorSlugs } from "@/lib/mentions/directory";
@@ -115,10 +119,26 @@ import { ClubGlobalSearchResults } from "@/components/clubs/organisms/ClubGlobal
 import { buildClubSourceIndex } from "@/lib/clubs/threadSources";
 import { uiLang, uiLocale } from "@/lib/i18n/format";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
-import { ClubSettingsDialog } from "@/components/clubs/molecules/ClubSettingsDialog";
-import { Breadcrumbs } from "@/components/Breadcrumbs";
-import type { BreadcrumbItem } from "@/lib/breadcrumbs";
 import { parseClubThreadKind } from "@/lib/clubs/threadKinds";
+
+// Formularz danych klubu otwiera garstka osób - reszta go nie pobiera.
+const ClubSettingsDialog = lazy(() =>
+  import("@/components/clubs/molecules/ClubSettingsDialog").then((m) => ({
+    default: m.ClubSettingsDialog,
+  })),
+);
+
+// Lista wpisów bez odpowiedzi należy do prowadzących - czytelnik jej nie pobiera.
+const ClubUnansweredPanel = lazy(() =>
+  import("@/components/clubs/molecules/ClubUnansweredPanel").then((m) => ({
+    default: m.ClubUnansweredPanel,
+  })),
+);
+const ClubUnansweredEntry = lazy(() =>
+  import("@/components/clubs/molecules/ClubUnansweredPanel").then((m) => ({
+    default: m.ClubUnansweredEntry,
+  })),
+);
 
 /** Ile stron ściany (po 20 wpisów) doczytujemy w poszukiwaniu wpisu z `?post=`. */
 const POST_FOCUS_MAX_PAGES = 5;
@@ -152,23 +172,31 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const lang = uiLang(i18n.language);
   const locale = uiLocale(i18n.language);
   const clubSlug = club.slug;
-  const clubName = pickLocalized(club, "name", lang);
 
+  // Sesja obowiązuje DOPIERO po hydratacji: serwer renderuje hub gościa,
+  // a gotowa sesja z pamięci zmieniałaby pierwszy render i zrywała hydratację.
   const { session } = useAuth();
-  const signedIn = session !== null;
+  const hydrated = useHydrated();
+  const signedIn = hydrated && Boolean(session);
+  const moderates = signedIn && club.can_moderate;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mode, setMode] = useState<ClubFeedMode>("all");
-  const [groupId, setGroupId] = useState<string | null>(null);
-  const [sort, setSort] = useState<ClubThreadSort>("hot");
+  const navigate = useNavigate();
+  const routeSearch = useSearch({ strict: false });
+  const routeGroup = parseClubPostFocus(routeSearch.group);
+  const [groupId, setGroupId] = useState<string | null>(routeGroup);
+  const [sort, setSort] = useState<ClubThreadSort>(DEFAULT_CLUB_SORT);
   const [query, setQuery] = useState("");
   // Segmentacja #tagami: tag z URL-a (klik w #tag w treści) zasiewa frazę
   // wyszukiwania, więc strumień zawęża się do wątków i wpisów z tym tagiem.
-  const navigate = useNavigate();
-  const routeSearch = useSearch({ strict: false });
+  // Zdjęty z adresu („Wstecz", rodzaj w szynie) zabiera swoją frazę ze sobą -
+  // chyba że czytelnik wpisał już własną.
   const activeTag = typeof routeSearch.tag === "string" ? routeSearch.tag.trim() : "";
   useEffect(() => {
-    if (activeTag !== "") setQuery(activeTag);
+    if (activeTag === "") return;
+    setQuery(activeTag);
+    return () => setQuery((current) => (current === activeTag ? "" : current));
   }, [activeTag]);
   const clearTag = () => {
     setQuery("");
@@ -176,7 +204,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
       void navigate({ to: "/club/$clubSlug", params: { clubSlug }, search: {} });
     }
   };
-  // Trzy zawężenia, które NIE są działem - patrz `ClubStreamFilters`.
+  // Zawężenia, które NIE są działem - patrz `ClubStreamFilters`.
   const kind = parseClubThreadKind(routeSearch.kind);
   const setKind = (next: ClubThreadKind | null) => {
     void navigate({
@@ -185,6 +213,8 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
       search: (previous) => ({ ...previous, kind: next ?? undefined }),
     });
   };
+  // Rodzaj z adresu pokazuje wątki niezależnie od wybranego trybu.
+  const shownMode: ClubFeedMode = kind !== null ? "threads" : mode;
   const [anchoredOnly, setAnchoredOnly] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   // Obszar tematyczny - oś PROSTOPADŁA do działu (poziom "wybór tematu" między
@@ -263,14 +293,14 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const feed = useMemo(
     () =>
       buildClubFeed({
-        mode: kind !== null ? "threads" : mode,
+        mode: shownMode,
         threads,
         documents,
         events,
         milestones,
         posts,
       }),
-    [mode, kind, threads, documents, events, milestones, posts],
+    [shownMode, threads, documents, events, milestones, posts],
   );
 
   // Reakcje CAŁEJ widocznej partii wątków jednym zapytaniem - nigdy N+1.
@@ -316,6 +346,8 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const focusPostId = parseClubPostFocus(routeSearch.post);
   const [focusHandled, setFocusHandled] = useState<string | null>(null);
   const pendingFocus = focusPostId !== null && focusPostId !== focusHandled ? focusPostId : null;
+  // „Odpowiedz" z listy prowadzącego: karta stawia kursor w polu komentarza.
+  const focusReply = routeSearch.reply === true;
 
   // Wejście z powiadomienia zdejmuje LOKALNE zawężenia, pod którymi wpisu nie
   // byłoby w strumieniu: tryb bez wpisów, dział, frazę wyszukiwania.
@@ -419,9 +451,12 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   ]);
 
   const threadReactionsQ = useClubReactions({ targetType: "thread", targetIds: feedThreadIds });
+  // Gość nie dostaje nazwisk (RPC jest tylko dla zalogowanych); liczniki pod
+  // wpisem widzi dalej, bo przychodzą z `useClubReactions`.
   const threadActorsQ = useClubReactionActors({
     targetType: "thread",
     targetIds: feedThreadIds,
+    enabled: signedIn,
   });
   const toggleThreadReaction = useToggleClubReaction({
     targetType: "thread",
@@ -429,6 +464,19 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   });
 
   const groups = useMemo(() => groupsQ.data ?? [], [groupsQ.data]);
+  // Dział z adresu (szyna na stronie wątku) jest WEJŚCIEM: ustawia filtr i znika,
+  // bo dalej filtr należy do czytelnika. Dział spoza listy (usunięty, zamknięty)
+  // odsiałby wszystko bez słowa, więc go nie bierzemy.
+  useEffect(() => {
+    if (routeGroup === null || groupsQ.data === undefined) return;
+    setGroupId(groupsQ.data.some((group) => group.id === routeGroup) ? routeGroup : null);
+    void navigate({
+      to: "/club/$clubSlug",
+      params: { clubSlug },
+      search: (previous) => ({ ...previous, kind: kind ?? undefined, group: undefined }),
+      replace: true,
+    });
+  }, [routeGroup, groupsQ.data, navigate, clubSlug, kind]);
   const groupTree = useMemo(() => buildClubGroupTree(groups), [groups]);
   const groupPath = useMemo(() => clubGroupPath(groupTree, groupId), [groupTree, groupId]);
   const activeGroupNode = groupPath.length > 0 ? groupPath[groupPath.length - 1] : null;
@@ -459,14 +507,27 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   // już zadeklarował zamiar czytania dalej, więc kazanie mu celować w przycisk
   // jest podatkiem od tej deklaracji.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = threadsQ;
+  // Doładowuje się to, co stoi w strumieniu: „Wszystko" miesza ścianę z wątkami,
+  // więc ciągnie dalej każde z dwóch źródeł, które ma jeszcze stronę.
+  const { fetchNextPage: fetchNextThreads } = threadsQ;
+  const showsPosts = shownMode === "posts" || shownMode === "all";
+  const showsThreads = shownMode !== "posts";
+  const moreThreads = showsThreads && threadsQ.hasNextPage;
+  const morePosts = showsPosts && postsHasNext;
+  const hasNextPage = moreThreads || morePosts;
+  const isFetchingNextPage =
+    (showsThreads && threadsQ.isFetchingNextPage) || (showsPosts && postsFetchingNext);
+  const fetchNextPage = useCallback(() => {
+    if (moreThreads) void fetchNextThreads();
+    if (morePosts) void fetchNextPosts();
+  }, [moreThreads, morePosts, fetchNextThreads, fetchNextPosts]);
   useEffect(() => {
     const node = sentinelRef.current;
     if (node === null || !hasNextPage || isFetchingNextPage) return;
     if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+        if (entries.some((entry) => entry.isIntersecting)) fetchNextPage();
       },
       // Margines dolny: strona zaczyna się ładować, ZANIM czytelnik dobije do
       // krawędzi, więc lista rzadko kiedy w ogóle się zatrzymuje.
@@ -497,6 +558,9 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   // odpowiada na pytania w takim porządku, w jakim realnie zapadają decyzje
   // członka think tanku:
   //
+  //   0. WPISY BEZ ODPOWIEDZI - tylko dla prowadzących i tylko, gdy coś czeka.
+  //      Stoją przed `context`, nie w nim: poniżej `xl` szyna leży pod
+  //      strumieniem, a tam tę samą listę otwiera przycisk obok „Filtrów".
   //   1. TABLICA "SZUKAM / OFERUJĘ" - jedyna powierzchnia, która daje POWÓD,
   //      żeby odezwać się do konkretnej osoby dziś. Stoi pierwsza, bo jest
   //      najsilniejszym mechanizmem sieciującym z całej szyny i jako jedyna
@@ -547,37 +611,63 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
     </>
   );
 
-  const breadcrumbItems: BreadcrumbItem[] = [
-    { label: t("club.title"), href: "/club" },
-    { label: clubName },
-  ];
+  // Jeden stan dla przycisku „Filtry" i rzędu chipów - dwie kopie z czasem
+  // liczyłyby co innego.
+  const filterTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const filterState: ClubStreamFilterState = {
+    groups,
+    groupId,
+    onGroupChange: setGroupId,
+    // Zawężenia dotyczą WĄTKÓW - nad dokumentami, terminami i wpisami nie
+    // miałyby czego odsiać.
+    threadFilters: kind !== null || mode === "all" || mode === "threads",
+    kind,
+    // Rodzaj z adresu pokazuje wątki niezależnie od trybu. Zdjęty zostawia
+    // czytelnika przy nich - inaczej strumień wracałby do wpisów, a przycisk
+    // „Filtry" znikałby razem z fokusem.
+    onKindChange: (next) => {
+      applyThreadFilter(() => setKind(next), next !== null);
+      if (next === null && kind !== null && mode !== "all") setMode("threads");
+    },
+    anchoredOnly,
+    onAnchoredOnlyChange: (next) => applyThreadFilter(() => setAnchoredOnly(next), next),
+    unreadOnly,
+    onUnreadOnlyChange: (next) => applyThreadFilter(() => setUnreadOnly(next), next),
+    canFilterUnread: signedIn,
+    topic,
+    onTopicChange: (next) => applyThreadFilter(() => setTopic(next), next !== null),
+    // Liczniki obszarów jadą z WSZYSTKICH wątków klubu, nie z zawężonych.
+    threads: sourceThreads,
+    catalog: topicsCatalog,
+    sort,
+    sorts: availableSorts,
+    onSortChange: setSort,
+  };
+
+  // „Moje", „Śledzone" i „Bez odpowiedzi" odsiewają wątki tak samo jak filtr.
+  const threadsNarrowed =
+    filterState.threadFilters &&
+    (kind !== null ||
+      anchoredOnly ||
+      topic !== null ||
+      (signedIn && unreadOnly) ||
+      sort !== DEFAULT_CLUB_SORT);
 
   return (
-    <div className="mx-auto w-full max-w-page-[1600px] px-3 py-5 sm:px-5 lg:px-8">
-      <Breadcrumbs items={breadcrumbItems} className="mb-3" />
-      {/* Edycja danych klubu stoi PRZY kluby, nie w panelu: prowadzacy klubu
-          nie ma dostepu do panelu administracyjnego. */}
-      {canEditClubSettings(club) ? (
-        <div className="mb-2 flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 rounded-[6px]"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            {t("club.settings.action")}
-          </Button>
-        </div>
-      ) : null}
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 pb-5 pt-3 sm:px-5 lg:px-8">
       {settingsOpen ? (
-        <ClubSettingsDialog club={club} open={settingsOpen} onOpenChange={setSettingsOpen} />
+        <Suspense fallback={null}>
+          <ClubSettingsDialog club={club} open={settingsOpen} onOpenChange={setSettingsOpen} />
+        </Suspense>
       ) : null}
-      <ClubHubIdentity club={club} locale={locale} className="mb-4" />
+      <ClubHubHeader club={club} onEdit={() => setSettingsOpen(true)} className="mb-3" />
 
       <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
         {/* Lewa szyna: tylko od `lg`. Niżej jej nawigacja wraca paskiem. */}
-        <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden lg:sticky lg:block lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]"
+        >
           <ClubHubRail
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
@@ -599,18 +689,11 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
           />
         </aside>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
           <ClubHubSectionBar
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
-            className="mb-3 lg:hidden"
-          />
-
-          <ClubGroupBar
-            groups={groups}
-            activeGroupId={groupId}
-            onGroupChange={setGroupId}
-            className="mb-3 lg:hidden"
+            className="mb-2 lg:hidden"
           />
 
           {activeGroupNode !== null ? (
@@ -624,6 +707,9 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
           ) : null}
 
           <ClubCreatePanel
+            // Szkic i rozwinięcie należą do klubu - bez klucza przejście do
+            // innego klubu zostawiłoby w polu tekst poprzedniego.
+            key={club.id}
             clubSlug={clubSlug}
             clubId={club.id}
             groupId={groupId}
@@ -632,11 +718,16 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
             canPost={signedIn && club.can_reply}
             canPostThread={club.can_post_thread}
             whoCanPost={club.who_can_post}
-            className="mb-3"
+            preModerated={club.reason === "pre_moderation"}
+            className="mb-2"
           />
 
-          {/* Pasek sterowania strumieniem: fraza + porządek. Filtr trybu stoi
-              osobno pod spodem, bo zmienia ŹRÓDŁO, a nie kolejność. */}
+          {/* Tytuły kart to <h3>: poniżej `lg` nie ma szyny z jej <h2>, a powyżej
+              należałyby do ostatniego działu szyny. */}
+          <h2 className="sr-only">{t("club.hub.feed.modeLabel")}</h2>
+
+          {/* Pasek sterowania strumieniem: fraza + „Filtry" (z porządkiem).
+              Filtr trybu stoi osobno pod spodem, bo zmienia ŹRÓDŁO. */}
           {activeTag !== "" ? (
             <div className="mb-2 flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-[6px] bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
@@ -652,8 +743,9 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
             </div>
           ) : null}
 
-          <div className="mb-3 grid items-stretch gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
-            <div className="relative h-12 min-w-0">
+          {/* Wysokość pola ustawia motyw - przycisk rozciąga się do niego. */}
+          <div className="mb-2 flex items-stretch gap-2">
+            <div className="relative min-w-0 flex-1">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -663,7 +755,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("club.searchPlaceholder")}
                 aria-label={t("club.searchPlaceholder")}
-                className="h-12 min-h-12 rounded-[6px] py-0 pl-9 pr-9"
+                className="rounded-[6px] py-0 pl-9 pr-9"
               />
               {query !== "" ? (
                 <button
@@ -676,65 +768,45 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                 </button>
               ) : null}
             </div>
-            <Select value={sort} onValueChange={(value) => setSort(value as ClubThreadSort)}>
-              <SelectTrigger
-                aria-label={t("club.sort.label")}
-                className={cn(
-                  "h-12 min-h-12 items-center rounded-[6px] py-0 leading-none [&>svg]:self-center",
-                  searching && "hidden",
-                )}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {availableSorts.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {t(`club.sort.${value}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {moderates ? (
+              <Suspense fallback={null}>
+                <ClubUnansweredEntry clubId={club.id} clubSlug={clubSlug} />
+              </Suspense>
+            ) : null}
+            {/* Wyszukiwanie zastępuje strumień, więc nie ma czego zawężać. */}
+            {searching ? null : (
+              <ClubStreamFilters state={filterState} triggerRef={filterTriggerRef} />
+            )}
           </div>
 
           {!searching ? (
-            <ClubSegmented
-              value={kind !== null ? "threads" : mode}
-              options={feedOptions}
-              onChange={(next) => {
-                setMode(next);
-                if (kind !== null && next !== "threads") setKind(null);
-              }}
-              ariaLabel={t("club.hub.feed.modeLabel")}
-              className="mb-2"
-            />
-          ) : null}
-
-          {/* Zawężenia dotyczą WĄTKÓW, więc nie stoją nad strumieniem
-              dokumentów ani terminów - tam nie miałyby czego odsiać. */}
-          {!searching && (kind !== null || mode === "all" || mode === "threads") ? (
-            <ClubStreamFilters
-              kind={kind}
-              onKindChange={(next) => applyThreadFilter(() => setKind(next), next !== null)}
-              anchoredOnly={anchoredOnly}
-              onAnchoredOnlyChange={(next) => applyThreadFilter(() => setAnchoredOnly(next), next)}
-              unreadOnly={unreadOnly}
-              onUnreadOnlyChange={(next) => applyThreadFilter(() => setUnreadOnly(next), next)}
-              canFilterUnread={signedIn}
-              className="mb-3"
-            />
-          ) : null}
-
-          {/* Obszar tematyczny - poziom "wybór tematu" między działem
-              a wątkiem. Liczniki jadą z WSZYSTKICH wątków klubu (`sourceThreads`),
-              nie z bieżącego zawężenia - patrz nagłówek `ClubThreadTopicBar`. */}
-          {!searching && (mode === "all" || mode === "threads") ? (
-            <ClubThreadTopicBar
-              threads={sourceThreads}
-              catalog={topicsCatalog}
-              value={topic}
-              onChange={(next) => applyThreadFilter(() => setTopic(next), next !== null)}
-              className="mb-3"
-            />
+            <>
+              <ClubSegmented
+                value={shownMode}
+                options={feedOptions}
+                onChange={(next) => {
+                  setMode(next);
+                  if (kind !== null && next !== "threads") setKind(null);
+                }}
+                ariaLabel={t("club.hub.feed.modeLabel")}
+                dense
+                className="mb-2"
+              />
+              <ClubActiveFilterChips
+                state={filterState}
+                triggerRef={filterTriggerRef}
+                className="mb-2"
+              />
+              <ClubCycleStrip
+                // Przejście do innego klubu zaczyna od nowa: pasek znów czeka
+                // na jego strumień.
+                key={club.id}
+                clubId={club.id}
+                clubSlug={clubSlug}
+                streamReady={!threadsQ.isPending}
+                className="mb-2"
+              />
+            </>
           ) : null}
 
           {searching ? (
@@ -755,7 +827,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                   "nie ma jeszcze tematów" pod włączonym filtrem jest po
                   prostu nieprawdą i wypycha użytkownika z klubu, który ma
                   treść dwa kliknięcia dalej. */}
-              {kind !== null || anchoredOnly || topic !== null || (signedIn && unreadOnly)
+              {threadsNarrowed
                 ? t("club.filters.empty")
                 : mode === "all"
                   ? t("club.noThreads")
@@ -782,9 +854,14 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                         onSuccess: () => void postsQ.refetch(),
                       });
                     }}
-                    onPostDelete={(postId) => deletePost.mutate(postId)}
+                    onPostDelete={(postId) =>
+                      // Udane usunięcie widać: wpis znika ze ściany.
+                      deletePost.mutate(postId, {
+                        onError: () => toast.error(t("club.post.deleteFailed")),
+                      })
+                    }
                     threadReactions={threadReactionsQ.data}
-                    threadReactionActors={threadActorsQ.data}
+                    threadReactionActors={signedIn ? threadActorsQ.data : undefined}
                     reactionsPending={toggleThreadReaction.isPending}
                     canReact={signedIn && club.can_reply}
                     onThreadReact={(threadId, kind, active) =>
@@ -793,24 +870,25 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                     clubId={club.id}
                     signedIn={signedIn}
                     focusPostId={pendingFocus}
+                    focusReply={focusReply}
                   />
                 ))}
               </div>
             </MentionDirectoryProvider>
           )}
 
-          {/* Doładowanie dotyczy WĄTKÓW - konteksty przyjechały w całości. */}
-          {!searching && mode !== "documents" && mode !== "calendar" && threadsQ.hasNextPage ? (
+          {/* Doładowanie dotyczy wątków i wpisów - konteksty przyjechały w całości. */}
+          {!searching && shownMode !== "documents" && shownMode !== "calendar" && hasNextPage ? (
             <>
               <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
               <div className="mt-4 text-center">
                 <Button
                   variant="outline"
                   className="rounded-lg"
-                  disabled={threadsQ.isFetchingNextPage}
-                  onClick={() => void threadsQ.fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  onClick={fetchNextPage}
                 >
-                  {threadsQ.isFetchingNextPage ? t("club.loadingMore") : t("club.loadMore")}
+                  {isFetchingNextPage ? t("club.loadingMore") : t("club.loadMore")}
                 </Button>
               </div>
             </>
@@ -818,10 +896,20 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
 
           {/* Kontekst na telefonie i tablecie: POD strumieniem - patrz nagłówek. */}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:hidden">{context}</div>
-        </main>
+        </div>
 
-        <aside className="hidden xl:sticky xl:top-20 xl:block xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]">
-          <div className="flex flex-col gap-3">{context}</div>
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden xl:sticky xl:block xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]"
+        >
+          <div className="flex flex-col gap-3">
+            {moderates ? (
+              <Suspense fallback={null}>
+                <ClubUnansweredPanel clubId={club.id} clubSlug={clubSlug} />
+              </Suspense>
+            ) : null}
+            {context}
+          </div>
         </aside>
       </div>
     </div>

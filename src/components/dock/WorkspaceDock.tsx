@@ -89,6 +89,7 @@ import {
   visibleBottomBarItems,
   type MobileBottomBarConfig,
 } from "@/lib/mobileBottomBar/config";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { DockTabSeparator } from "./atoms/DockTabSeparator";
 import { DockDrawerSkeleton, DockPanelSkeleton } from "./atoms/DockPanelSkeleton";
@@ -207,8 +208,8 @@ export function WorkspaceDock() {
   // dawałaby dwa okna czatu naraz (strona z rozmową B, szuflada z A), każde
   // z własnymi kanałami pisania i odczytu. Tam szyna przełącza więc rozmowę
   // strony (`?c=<id>`, które trasa obsługuje), a pigułkę tej rozmowy zdejmuje.
-  // Skrzynkę otwartą wcześniej na tej stronie (zakładka „Czaty”) zamyka z tego
-  // samego powodu - inaczej po akcji zostałyby dwa okna rozmów.
+  // Z tego samego powodu zakładka „Czaty” jest tam zwykłym linkiem, a skrzynka
+  // otwarta na innej stronie zamyka się po przejściu na tę.
   const [pendingChat, setPendingChat] = useState<{ conversationId: string } | null>(null);
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
@@ -220,8 +221,12 @@ export function WorkspaceDock() {
   useIncomingSignalToasts(!!notificationPrefs || prefsQuery.isError, (href) => {
     void navigateRef.current({ href });
   });
-  const pathnameRef = useRef(pathname);
-  pathnameRef.current = pathname;
+  const onMessages = stripLangPrefix(pathname).pathname === "/messages";
+  const onMessagesRef = useRef(onMessages);
+  onMessagesRef.current = onMessages;
+  useEffect(() => {
+    if (onMessages && stateRef.current.open === "chat") dispatch({ type: "close" });
+  }, [onMessages]);
   useEffect(
     () =>
       onOpenChatWindow((request) => {
@@ -230,9 +235,8 @@ export function WorkspaceDock() {
         dismissIncomingChatToast(conversationId);
         const { minimized } = minimizedChatsStore.getSnapshot();
         const isMinimized = minimized.some((chat) => chat.id === conversationId);
-        if (stripLangPrefix(pathnameRef.current).pathname === "/messages") {
+        if (onMessagesRef.current) {
           if (isMinimized) minimizedChatsStore.remove(conversationId);
-          if (stateRef.current.open === "chat") dispatch({ type: "close" });
           void navigateRef.current({ to: "/messages", search: { c: conversationId } });
           return;
         }
@@ -329,6 +333,12 @@ export function WorkspaceDock() {
   const onChatPrefetch = useCallback(() => warm("chat"), [warm]);
 
   const openInbox = useCallback(() => {
+    if (onMessagesRef.current) {
+      const { requested } = minimizedChatsStore.getSnapshot();
+      minimizedChatsStore.clearRequest();
+      if (requested) void navigateRef.current({ to: "/messages", search: { c: requested } });
+      return;
+    }
     focus.capture();
     closingTool.current = "chat";
     dispatch({ type: "open", tool: "chat" });
@@ -375,7 +385,9 @@ export function WorkspaceDock() {
     if (state.open !== null && state.open !== "chat") setShownTool(state.open as MemberTool);
   }, [state.open]);
 
-  const offset = barHeight || FALLBACK_BAR_HEIGHT;
+  // Telefon poziomo z klawiaturą: pasek zabierałby czwartą część tego, co zostało.
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
+  const offset = keyboard ? 0 : barHeight || FALLBACK_BAR_HEIGHT;
 
   // Ostateczna bramka: dok to przestrzeń robocza członka; nawet jeśli ktoś
   // użyje komponentu poza SiteChrome, nie renderujemy go dla gości.
@@ -388,7 +400,8 @@ export function WorkspaceDock() {
     // Czat nie przenosi na osobną stronę - wysuwa skrzynkę z lewej krawędzi,
     // więc jest zakładką PANELU (przycisk + `aria-expanded`). Pozostałe skróty
     // to NAWIGACJA, czyli prawdziwe linki - patrz `ExpandableTab`.
-    if (item.id === "chats") {
+    // Na stronie wiadomości skrzynka byłaby drugim oknem tej samej rozmowy.
+    if (item.id === "chats" && !onMessages) {
       return (
         <ExpandableTab
           key={id}
@@ -501,6 +514,7 @@ export function WorkspaceDock() {
         data-workspace-dock
         className="wd-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur"
         style={{
+          display: keyboard ? "none" : undefined,
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
           // Nazwany snapshot View Transitions: bez niego pasek wchodzi do
           // migawki korzenia i jest przenikany przy KAŻDEJ nawigacji, choć
@@ -525,7 +539,10 @@ export function WorkspaceDock() {
             bezwarunkowo - grupa narzędzi zostaje osobnym `role="toolbar"`
             z własną nazwą, co jest poprawnym zagnieżdżeniem. */}
         <nav aria-label={t("dock.workspace")} className="relative">
-          <MinimizedChats onOpenInbox={openInbox} />
+          <MinimizedChats
+            onOpenInbox={openInbox}
+            chatOnScreen={state.open === "chat" || onMessages}
+          />
           {/* Mobile: Home dokładnie na środku, po lewej Network i Czat,
             po prawej Zapisane i Klub - wszystkie jako rozwijane zakładki
             z odstępem 6px. */}

@@ -163,7 +163,10 @@ export function ClubDossierKind({
         "text-[10px] leading-none",
         "bg-[color-mix(in_oklab,var(--dossier-tone)_12%,transparent)]",
         "border-[color-mix(in_oklab,var(--dossier-tone)_35%,transparent)]",
-        "text-[color-mix(in_oklab,var(--dossier-tone)_78%,var(--foreground))]",
+        // Domieszka to tekst KARTY, nie `--foreground`: ten bywa szary (globalne
+        // kolory, #374151) i pytanie albo materiał spadały w jasnym motywie do
+        // 2,7:1. Tak każdy rodzaj ma ponad 5:1 w obu motywach i zostaje barwny.
+        "text-[color-mix(in_oklab,var(--dossier-tone)_55%,var(--card-foreground))]",
         className,
       )}
     >
@@ -345,7 +348,7 @@ export function ClubDossierRow({
         ) : null}
 
         {excerpt !== undefined ? (
-          <div className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+          <div className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
             {excerpt}
           </div>
         ) : null}
@@ -357,7 +360,15 @@ export function ClubDossierRow({
         {footer !== undefined ? (
           // Akcje trzymają wysokość wiersza stałą: są zawsze w DOM, a zmienia
           // się tylko ich widoczność - inaczej lista skakałaby przy najeździe.
-          <div className="mt-3 opacity-70 transition-opacity group-hover/dossier:opacity-100 focus-within:opacity-100">
+          // Przygaszenie służy rytmowi listy. Przy pełnej treści (strona wątku)
+          // zostawiało podpisy z kontrastem 2,8:1, na dotyku na stałe.
+          <div
+            className={cn(
+              "mt-3",
+              children === undefined &&
+                "opacity-70 transition-opacity group-hover/dossier:opacity-100 focus-within:opacity-100",
+            )}
+          >
             {footer}
           </div>
         ) : null}

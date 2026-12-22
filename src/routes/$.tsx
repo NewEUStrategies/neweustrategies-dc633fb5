@@ -119,6 +119,8 @@ import { Paywall } from "@/components/Paywall";
 import { PostLayoutRenderer } from "@/components/PostLayoutRenderer";
 import { PostFooterBars } from "@/components/PostFooterBars";
 import { CommentsSection } from "@/components/comments/CommentsSection";
+import { PostClubDiscussionSlot } from "@/components/post/PostClubDiscussionSlot";
+import { useClubsModule } from "@/lib/clubs/useClubsModule";
 import { PostContentStyle } from "@/components/PostContentStyle";
 import { QuickViewInfoBar } from "@/components/post/QuickViewInfoBar";
 import { SidebarListenCard } from "@/components/audio/SidebarListenCard";
@@ -1345,6 +1347,7 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
   // jest bezpieczna. Anonim bez własnego limitu (rejestracyjna ściana) nie
   // wywołuje RPC - wariant "register" wynika z samych ustawień.
   const { session: authSession } = useAuth();
+  const clubsModule = useClubsModule();
   const { data: meterSettingsData } = useMeteringSettings();
   const meterSettings = meterSettingsData ?? null;
   const meterEligible =
@@ -2083,6 +2086,18 @@ function ResolvedPage({ data }: { data: ResolvedContent }) {
                       <NewsletterForm lang={lang} source={`post:${post.slug}`} />
                     </Suspense>
                   </div>
+                )}
+                {/* Klucz zeruje „już w kadrze" przy przejściu na inny artykuł.
+                    Kto nie może przeczytać tekstu, nie dostaje zaproszenia do
+                    rozmowy o nim; sama lista wątków zależy od klubu. */}
+                {clubsModule.enabled && (
+                  <PostClubDiscussionSlot
+                    key={post.id}
+                    postId={post.id}
+                    title={title}
+                    lang={lang}
+                    canStart={!showPaywall && accessRule?.mode !== "password"}
+                  />
                 )}
                 <div className="no-print">
                   <CommentsSection postId={post.id} lang={lang} />

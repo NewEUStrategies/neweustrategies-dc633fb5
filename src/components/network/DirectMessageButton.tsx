@@ -9,8 +9,8 @@
 //   `get_or_create_direct_conversation` w bazie, więc UI tylko szanuje
 //   deklarację, żeby nie serwować przycisku, który natychmiast rzuca 403.
 // - Aktywny (Plus/Pro/VIP+): startuje rozmowę i otwiera dock czatu. Gdy DB
-//   sygnalizuje "chat: expert requires request", `useStartConversation`
-//   otwiera globalny ExpertRequestDialog przez bus - tu tylko wyciszamy toast.
+//   sygnalizuje bramkę eksperta, `useStartConversation` otwiera globalny
+//   ExpertRequestDialog przez bus - tu tylko wyciszamy toast.
 import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
@@ -31,6 +31,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCurrentTier, tierHasFeature } from "@/lib/billing/tiers";
 import { useStartConversation } from "@/lib/chat/useConversations";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
+import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useConnectionStatuses, type ConnectionState } from "@/lib/network/useConnections";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,8 @@ export interface DirectMessageButtonProps {
   compact?: boolean;
   /** Tylko ikona - do wąskich pigułek i kart w gridzie. */
   iconOnly?: boolean;
+  /** Ikona z widocznym krótkim podpisem - karty osób, gdzie sama ikona ginie. */
+  showLabel?: boolean;
   className?: string;
   /**
    * Opcjonalny, znany z góry status relacji (np. z batchowanego RPC).
@@ -58,6 +61,7 @@ export function DirectMessageButton({
   displayAvatar,
   compact,
   iconOnly,
+  showLabel,
   className,
   connectionState,
 }: DirectMessageButtonProps) {
@@ -92,7 +96,7 @@ export function DirectMessageButton({
         aria-hidden
         className={cn(
           "rounded-[6px] shrink-0 opacity-60 cursor-not-allowed",
-          compact || iconOnly ? "h-8 w-8" : "h-9 w-9",
+          compact || iconOnly || showLabel ? "h-8 w-8" : "h-9 w-9",
           className,
         )}
       >
@@ -117,10 +121,10 @@ export function DirectMessageButton({
       {
         onSuccess: (conversationId) => openChatWindow({ conversationId }),
         onError: (err) => {
-          const msg = err instanceof Error ? err.message : "";
+          const kind = classifyStartConversationError(err);
           // ExpertRequestDialog otwiera się z busa - toast byłby duplikatem.
-          if (msg.includes("chat: expert requires request")) return;
-          if (msg.includes("chat: tier disabled")) {
+          if (kind === "expertGate") return;
+          if (kind === "tierDisabled") {
             setUpgradeOpen(true);
             return;
           }
@@ -146,7 +150,11 @@ export function DirectMessageButton({
     openChat();
   };
 
-  const label = isBusy ? t("directMessage.opening") : t("directMessage.button");
+  const label = isBusy
+    ? t("directMessage.opening")
+    : showLabel
+      ? t("directMessage.short")
+      : t("directMessage.button");
   const aria = isBusy
     ? t("directMessage.ariaBusy", { name: displayName })
     : t("directMessage.ariaLabel", { name: displayName });
@@ -165,7 +173,7 @@ export function DirectMessageButton({
             <Button
               type="button"
               variant="outline"
-              size="icon"
+              size={showLabel ? "sm" : "icon"}
               disabled={isBusy}
               aria-busy={isBusy}
               aria-disabled={isBusy}
@@ -174,7 +182,7 @@ export function DirectMessageButton({
               aria-label={aria}
               className={cn(
                 "rounded-[6px] shrink-0 transition-colors",
-                compact || iconOnly ? "h-8 w-8" : "h-9 w-9",
+                showLabel ? "h-8 gap-1.5 px-2.5" : compact || iconOnly ? "h-8 w-8" : "h-9 w-9",
                 !locked && !isBusy && "hover:bg-brand/10 hover:text-brand hover:border-brand/40",
                 locked && !isBusy && "text-muted-foreground hover:bg-muted/60",
                 isBusy && "cursor-wait opacity-80",
@@ -182,7 +190,7 @@ export function DirectMessageButton({
               )}
             >
               <Icon className={cn("h-4 w-4", isBusy && "animate-spin")} aria-hidden />
-              <span className="sr-only">{label}</span>
+              <span className={showLabel ? undefined : "sr-only"}>{label}</span>
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={6}>

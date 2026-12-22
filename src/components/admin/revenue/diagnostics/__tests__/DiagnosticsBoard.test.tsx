@@ -265,7 +265,7 @@ describe("DiagnosticsBoard - dialog naprawy z adresu (`?fix=`)", () => {
     expect(screen.queryByTestId("diagnostics-fix-gone")).toBe(null);
     expect(screen.getByRole("button", { name: /Cofnij/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: t("adminRevenue.fix.close") }));
+    fireEvent.click(screen.getByText(t("adminRevenue.fix.close"), { selector: "button" }));
     expect(onChange).toHaveBeenLastCalledWith({ fix: undefined });
     await waitFor(() => expect(screen.queryByTestId("quick-fix-dialog")).toBe(null));
   });

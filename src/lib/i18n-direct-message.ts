@@ -6,6 +6,7 @@ import i18n from "./i18n";
 export const directMessagePl = {
   directMessage: {
     button: "Napisz wiadomość",
+    short: "Napisz",
     opening: "Otwieram rozmowę…",
     ariaLabel: "Napisz wiadomość do {{name}}",
     ariaBusy: "Otwieranie rozmowy z {{name}}",
@@ -32,6 +33,7 @@ export const directMessagePl = {
 export const directMessageEn = {
   directMessage: {
     button: "Direct Message",
+    short: "Message",
     opening: "Opening chat…",
     ariaLabel: "Send a message to {{name}}",
     ariaBusy: "Opening chat with {{name}}",

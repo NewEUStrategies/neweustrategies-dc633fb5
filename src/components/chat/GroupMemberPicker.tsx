@@ -50,7 +50,7 @@ export function GroupMemberPicker(props: GroupMemberPickerProps) {
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("chat.searchPeoplePlaceholder")}
           aria-label={t("chat.searchPeoplePlaceholder")}
-          className="h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </label>
       <div className="mt-2 max-h-[220px] overflow-y-auto rounded-[6px] border border-border/60">

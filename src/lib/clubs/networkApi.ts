@@ -209,7 +209,8 @@ export async function fetchClubEvent(
     p_slug: slug,
   });
   if (error) throw error;
-  const rows = (data ?? []) as ClubEventViewRow[];
+  // `agenda` ma w generowanych typach postać `Json`; kształt bloków ustala baza.
+  const rows = (data ?? []) as unknown as ClubEventViewRow[];
   return rows[0] ?? null;
 }
 

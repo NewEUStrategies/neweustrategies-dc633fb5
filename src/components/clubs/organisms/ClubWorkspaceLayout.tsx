@@ -19,7 +19,9 @@ import { useTranslation } from "react-i18next";
 import { MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { HUB_RAIL_STICKY } from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubCover } from "@/components/clubs/atoms/ClubCover";
+import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 // Ta sama nawigacja, co w hubie. Wcześniej stały tu dwie różne kontrolki
 // (pigułki na podstronach, szyna w hubie), więc ten sam zestaw sekcji miał
@@ -125,43 +127,30 @@ export function ClubWorkspaceLayout({
           między stroną klubu a jego podstroną. Poniżej `lg` szyna znika, a jej
           lista wraca jako pasek nad treścią. */}
       <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden lg:sticky lg:block lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]"
+        >
           <ClubWorkspaceRail club={club} />
         </aside>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
           <ClubHubSectionBar
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
             className="mb-3 lg:hidden"
           />
 
-          <header className="mb-4 rounded-lg border border-border/60 bg-card p-4 sm:p-5">
-            {/* Nazwa klubu jako nadtytuł i link: powierzchnia robocza jest
-                WEWNĄTRZ klubu, więc droga powrotna musi być widoczna bez
-                szukania przycisku "wstecz". */}
-            <Link
-              to="/club/$clubSlug"
-              params={{ clubSlug }}
-              className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
-            >
-              {name}
-            </Link>
-            <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="text-xl font-semibold leading-tight sm:text-2xl">{title}</h1>
-                {lead !== undefined && lead !== "" ? (
-                  <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{lead}</p>
-                ) : null}
-              </div>
-              {actions !== undefined ? (
-                <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
-              ) : null}
-            </div>
-          </header>
+          <ClubCompactHeader
+            club={club}
+            title={title}
+            lead={lead}
+            actions={actions}
+            className="mb-4"
+          />
 
           {children(club)}
-        </main>
+        </div>
       </div>
     </div>
   );

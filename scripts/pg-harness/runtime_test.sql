@@ -565,10 +565,10 @@ SET request.jwt.claim.sub = 'a0000000-0000-0000-0000-000000000004';
 -- UWAGA: harness biegnie jako superuser, ktory omija granty. Wlasciwym testem
 -- jest wiec sprawdzenie SAMEGO GRANTU, nie proba wywolania.
 SELECT pg_temp.assert(
-  NOT has_function_privilege('authenticated','public.club_author_alias(uuid,uuid)','EXECUTE'),
+  NOT has_function_privilege('authenticated','public.club_author_alias(uuid,uuid,timestamptz)','EXECUTE'),
   'authenticated nie ma EXECUTE na aliasie');
 SELECT pg_temp.assert(
-  NOT has_function_privilege('anon','public.club_author_alias(uuid,uuid)','EXECUTE'),
+  NOT has_function_privilege('anon','public.club_author_alias(uuid,uuid,timestamptz)','EXECUTE'),
   'anon nie ma EXECUTE na aliasie');
 -- ...a projekcja NADAL zwraca alias, bo jest SECURITY DEFINER.
 SELECT pg_temp.assert(

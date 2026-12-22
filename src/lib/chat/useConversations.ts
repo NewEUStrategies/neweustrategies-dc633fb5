@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { subscribeToTable, type TableSubscriptionSpec } from "@/lib/realtime/tableChannelHub";
 import { chatKeys } from "./keys";
+import { classifyStartConversationError } from "./startConversationErrors";
 import type {
   ChatContactHit,
   ConversationRow,
@@ -211,6 +212,9 @@ export function useChatUnreadTotal(): number {
   return q.data ?? 0;
 }
 
+/** Limit RPC: przy dłuższej liście baza nie oddaje ANI JEDNEJ nazwy. */
+const PEER_BATCH = 200;
+
 /**
  * Safe profile cards (name, avatar, headline) for the given user ids.
  * Backed by the get_chat_peers RPC: resolvable only for yourself, users you
@@ -231,9 +235,16 @@ export function usePeerProfiles(
     // map while the widened set loads instead of blanking every name.
     placeholderData: (previous) => previous,
     queryFn: async (): Promise<ReadonlyMap<string, PeerProfile>> => {
-      const { data, error } = await supabase.rpc("get_chat_peers", { p_user_ids: ids });
-      if (error) throw error;
-      const map = new Map((data ?? []).map((p) => [p.id, p]));
+      const batches: string[][] = [];
+      for (let i = 0; i < ids.length; i += PEER_BATCH) batches.push(ids.slice(i, i + PEER_BATCH));
+      const rows = await Promise.all(
+        batches.map(async (batch) => {
+          const { data, error } = await supabase.rpc("get_chat_peers", { p_user_ids: batch });
+          if (error) throw error;
+          return data ?? [];
+        }),
+      );
+      const map = new Map(rows.flat().map((p) => [p.id, p]));
       if (ids.length > 1) {
         for (const [id, profile] of map) {
           qc.setQueryData(chatKeys.peers(user?.id, [id]), new Map([[id, profile]]));
@@ -275,8 +286,9 @@ export function usePeopleSearch(query: string, limit = 20): UseQueryResult<ChatC
  * Open (or create) the direct conversation with a peer.
  *
  * Serwer bramkuje kontakt (sieć + tier + status ekspert):
- *  - `chat: expert requires request` -> otwieramy globalny ExpertRequestDialog
- *    (bus w `expertRequestDialogBus`) zamiast toastu; UI od razu wie, że
+ *  - bramka eksperta (`chat: expert requires inmail`, dawniej `... request`)
+ *    -> otwieramy globalny ExpertRequestDialog (bus w
+ *    `expertRequestDialogBus`) zamiast toastu; UI od razu wie, że
  *    użytkownik z tierem Plus/Pro musi wysłać sformalizowane zapytanie do eksperta.
  *  - inne błędy propagujemy do callera (toast / komunikat kontekstowy).
  */
@@ -294,7 +306,7 @@ export function useStartConversation() {
       if (error) {
         // Serwer sygnalizuje bramkę ekspertów: otwórz dialog „Zapytanie do
         // eksperta" z prefillem odbiorcy zamiast pokazywać nagi błąd.
-        if ((error.message ?? "").includes("chat: expert requires request")) {
+        if (classifyStartConversationError(error) === "expertGate") {
           const { openExpertRequestDialog } = await import("./expertRequestDialogBus");
           openExpertRequestDialog({
             recipientId: peerId,

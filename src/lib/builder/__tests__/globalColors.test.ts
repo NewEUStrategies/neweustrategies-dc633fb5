@@ -17,6 +17,7 @@ import {
   type GlobalColorGroup,
   type GlobalColorsValue,
 } from "../globalColors";
+import { contrastRatio } from "@/lib/a11y/contrast";
 
 const ALL_SLOTS: ReadonlyArray<GlobalColorSlot> = GLOBAL_COLOR_GROUPS.flatMap((g) => g.slots);
 
@@ -43,6 +44,20 @@ describe("katalog kolorów globalnych - spójność", () => {
     // pierwszego i jeden z pickerów w panelu przestaje cokolwiek robić.
     const keys = ALL_SLOTS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("tekst drugorzędny ma 4,5:1 na każdym jasnym tle strony", () => {
+    const muted = ALL_SLOTS.find((s) => s.key === "body-text-muted")?.defaultLight ?? "";
+    const surfaces = ALL_SLOTS.filter(
+      (s) =>
+        s.defaultLight &&
+        s.overrides?.some((n) => ["--background", "--card", "--secondary"].includes(n)),
+    );
+    expect(surfaces).toHaveLength(3);
+    // Najciemniejsze tło zmierzone na stronie: dzień spoza miesiąca w kalendarzu klubu.
+    for (const background of [...surfaces.map((s) => s.defaultLight ?? ""), "#edede9"]) {
+      expect(contrastRatio(muted, background), background).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("każdy slot ma niepusty klucz i etykietę", () => {
@@ -216,6 +231,18 @@ describe("globalColorsToCss - struktura wyjścia", () => {
   });
 });
 
+describe("globalColorsToCss - ikony w przyciskach", () => {
+  // Reguły ikon mają zerową swoistość, więc rozstrzyga kolejność: ta dla
+  // przycisków z ciemnym tłem pod kursorem musi stać po globalnych i po
+  // nagłówkowych. Inaczej ikona „..." w nagłówku klubu znika w czarnym tle.
+  it("ikona przycisku z tłem `accent` pod kursorem bierze kolor tekstu", () => {
+    const out = globalColorsToCss(EMPTY_GLOBAL_COLORS);
+    const rule = out.indexOf(':where([class~="hover:bg-accent"]:hover svg){color:inherit;}');
+    expect(rule).toBeGreaterThan(out.indexOf("main button:hover svg"));
+    expect(rule).toBeGreaterThan(out.indexOf("header button:hover svg"));
+  });
+});
+
 describe("globalColorsToCss - wartości użytkownika", () => {
   const val = (v: GlobalColorsValue) => globalColorsToCss(v);
 
@@ -271,6 +298,20 @@ describe("globalColorsToCss - wartości użytkownika", () => {
     expect(slot).toBeDefined();
     const out = val({ [slot!.key]: { light: "#abcdef" } });
     for (const o of slot!.overrides ?? []) expect(out).toContain(`${o}: #abcdef;`);
+  });
+
+  // Podświetlona pozycja listy i najechany przycisk mają tło `--accent`, które
+  // ten slot podmienia. Arkusz daje im w jasnym motywie prawie czarny tekst.
+  it("dobiera czytelny tekst do tła `--accent` w obu motywach", () => {
+    const inks = (css: string) => [...css.matchAll(/--accent-ink: ([^;]+);/g)].map((m) => m[1]);
+    expect(inks(globalColorsToCss({}))).toEqual(["#ffffff", "#ffffff"]);
+    expect(
+      inks(globalColorsToCss({ "dark-accent": { light: "#fde8d3", dark: "#141414" } })),
+    ).toEqual(["#000000", "#ffffff"]);
+    // Jasności zmiennej nie da się policzyć - zostaje kolor z arkusza.
+    expect(inks(globalColorsToCss({ "dark-accent": { light: "var(--brand)", dark: "" } }))[0]).toBe(
+      "var(--accent-foreground)",
+    );
   });
 
   it("ignoruje wartość dark dla slotu bez `hasDark`", () => {

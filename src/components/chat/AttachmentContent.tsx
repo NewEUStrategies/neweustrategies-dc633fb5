@@ -20,6 +20,7 @@ import { useAttachmentUrl, formatBytes } from "@/lib/chat/attachments";
 import { fileIconKind, type FileIconKind } from "@/lib/chat/attachmentPresentation";
 import { formatVoiceDuration } from "@/lib/chat/voice";
 import type { ChatLang } from "@/lib/chat/time";
+import { TOUCH_BOX, TOUCH_ROW } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { ImageLightbox, PdfPreviewDialog } from "./AttachmentPreview";
 
@@ -145,6 +146,7 @@ export function AttachmentAudio({
         onClick={toggle}
         disabled={!urlQ.data}
         className={cn(
+          TOUCH_BOX,
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50",
           mine
             ? "bg-primary-foreground/15 hover:bg-primary-foreground/25"
@@ -264,7 +266,8 @@ export function AttachmentFile({
               onClick={() => setPdfOpen(true)}
               disabled={!urlQ.data}
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+                TOUCH_ROW,
+                "flex h-7 w-7 items-center justify-center rounded-full pointer-coarse:min-w-11 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
                 mine
                   ? "hover:bg-primary-foreground/20"
                   : "text-muted-foreground hover:bg-background hover:text-foreground",
@@ -285,6 +288,8 @@ export function AttachmentFile({
               if (!urlQ.data) e.preventDefault();
             }}
             className={cn(
+              // Obok podglądu PDF-a pole może rosnąć na boki tylko razem z przyciskiem.
+              isPdf ? cn(TOUCH_ROW, "pointer-coarse:min-w-11") : TOUCH_BOX,
               "flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               mine
                 ? "hover:bg-primary-foreground/20"

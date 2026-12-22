@@ -164,11 +164,15 @@ describe("prefiksowość: unieważnienie klubu musi dosięgnąć jego gałęzi",
     ["postsAll", clubKeys.postsAll(CLUB)],
     ["postComments", clubKeys.postComments(CLUB, "post-1")],
     ["postCommentsPage", clubKeys.postCommentsPage(CLUB, "post-1", 3)],
+    ["unansweredAll", clubKeys.unansweredAll(CLUB)],
+    ["unanswered", clubKeys.unanswered(CLUB, 5)],
     ["events", clubKeys.events(CLUB, null, null, null)],
     ["eventsAll", clubKeys.eventsAll(CLUB)],
     ["event", clubKeys.event(CLUB, "slug")],
+    ["eventAgenda", clubKeys.eventAgenda(CLUB, "slug")],
     ["eventAttendees", clubKeys.eventAttendees(CLUB, "event-1", 12)],
     ["clubMilestones", clubKeys.clubMilestones(CLUB)],
+    ["cycles", clubKeys.cycles(CLUB)],
     ["activitySeries", clubKeys.activitySeries(CLUB, 30)],
     ["workspaceStats", clubKeys.workspaceStats(CLUB, 30)],
     ["board", clubKeys.board(CLUB, null, null)],
@@ -336,6 +340,14 @@ describe("komentarze z karty strumienia", () => {
     }
   });
 
+  it("wpisy bez odpowiedzi: limit w kluczu, gałąź obok ściany i wątków, nie pod nimi", () => {
+    const key = clubKeys.unanswered(CLUB, 5);
+    expect(key).not.toEqual(clubKeys.unanswered(CLUB, 20));
+    expect(startsWith(key, clubKeys.unansweredAll(CLUB))).toBe(true);
+    expect(startsWith(key, clubKeys.postsAll(CLUB))).toBe(false);
+    expect(startsWith(key, clubKeys.threadsAll(CLUB))).toBe(false);
+  });
+
   it("rozmiar strony komentarzy jest częścią klucza", () => {
     expect(clubKeys.postCommentsPage(CLUB, "post-1", 3)).not.toEqual(
       clubKeys.postCommentsPage(CLUB, "post-1", 10),
@@ -379,6 +391,25 @@ describe("komentarze z karty strumienia", () => {
     expect(
       startsWith(clubKeys.adminThreads(CLUB, null, null, null, "", 0), clubKeys.threadsAll(CLUB)),
     ).toBe(false);
+  });
+});
+
+describe("lista wątków pod artykułem", () => {
+  it("wisi pod prefiksem kotwicy, więc jedna inwalidacja obejmuje każdego widza", () => {
+    const anchor = clubKeys.anchor("post", "article-1");
+    expect(startsWith(clubKeys.anchorViewer("post", "article-1", null, 3), anchor)).toBe(true);
+    expect(startsWith(clubKeys.anchorViewer("post", "article-1", "user-1", 3), anchor)).toBe(true);
+    expect(startsWith(clubKeys.anchorViewer("post", "article-2", null, 3), anchor)).toBe(false);
+  });
+
+  it("gość, członek i rozmiar listy to osobne wpisy cache", () => {
+    const keys = [
+      clubKeys.anchorViewer("post", "article-1", null, 3),
+      clubKeys.anchorViewer("post", "article-1", "user-1", 3),
+      clubKeys.anchorViewer("post", "article-1", "user-2", 3),
+      clubKeys.anchorViewer("post", "article-1", "user-1", 5),
+    ];
+    expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
   });
 });
 

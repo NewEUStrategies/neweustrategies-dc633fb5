@@ -82,11 +82,18 @@ const h = vi.hoisted(() => ({
   groups: [] as unknown[],
   /** Zapytanie o działy w locie: `data` jeszcze nie istnieje. */
   groupsHang: false,
-  /** Identyfikator klubu, z jakim trasa poprosiła o autozapis szkicu. */
+  /** Zalogowane konto (`null` = gość). */
+  user: null as { id: string } | null,
+  /** Konto i klub, z jakimi trasa poprosiła o autozapis szkicu. */
+  draftUserId: undefined as string | undefined,
   draftClubId: undefined as string | undefined,
+  /** Tytuł i treść, które trasa oddała autozapisowi w ostatnim renderze. */
+  draftTitle: undefined as string | undefined,
+  draftBody: undefined as string | undefined,
   draftRestored: null as { title: string; body: string; savedAt: number } | null,
   draftSavedAt: null as number | null,
   draftDiscard: vi.fn(),
+  draftResume: vi.fn(),
   draftClear: vi.fn(),
   create: vi.fn<(vars: CreateThreadVars) => Promise<CreateThreadResult>>(),
   toastSuccess: vi.fn(),
@@ -102,8 +109,8 @@ vi.mock("@/lib/i18n-club", () => ({ ensureClubI18n: () => undefined }));
 // jest prawdą (klucz karty niesie WIDZA), a domyślny kontekst haka - bez
 // providera w drzewie testu - mówi „sesja w locie” bez końca. Widz jest
 // anonimowy, bo autorytet (`can_post_thread`, `can_moderate`) i tak przychodzi
-// z RPC `club_view`, a nie z sesji.
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null, loading: false }) }));
+// z RPC `club_view`, a nie z sesji; konto nazywa tylko test klucza szkicu.
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user, loading: false }) }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 // Klucz idempotencji jest LOSOWY w produkcji, a jego wartość jest przedmiotem
 // asercji (jeden klucz na akcję), więc atrapa liczy wywołania i numeruje klucze.
@@ -132,11 +139,20 @@ vi.mock("@/lib/clubs/api", async (importOriginal) => ({
   createClubThread: h.create,
 }));
 vi.mock("@/lib/clubs/useThreadDraft", () => ({
-  useThreadDraft: (clubId: string | undefined) => {
+  useThreadDraft: (
+    userId: string | undefined,
+    clubId: string | undefined,
+    title: string,
+    body: string,
+  ) => {
+    h.draftUserId = userId;
     h.draftClubId = clubId;
+    h.draftTitle = title;
+    h.draftBody = body;
     return {
       restored: h.draftRestored,
       savedAt: h.draftSavedAt,
+      resume: h.draftResume,
       discard: h.draftDiscard,
       clear: h.draftClear,
     };
@@ -397,10 +413,16 @@ beforeEach(() => {
   h.clubHangs = false;
   h.groups = [clubGroupRow()];
   h.groupsHang = false;
+  h.user = null;
+  h.draftUserId = undefined;
   h.draftClubId = undefined;
+  h.draftTitle = undefined;
+  h.draftBody = undefined;
   h.draftRestored = null;
   h.draftSavedAt = null;
   h.draftDiscard.mockReset();
+  h.draftResume.mockReset();
+  h.draftResume.mockImplementation(() => h.draftRestored);
   h.draftClear.mockReset();
   h.idempotencyCalls = 0;
   h.create
@@ -456,11 +478,60 @@ describe("validateSearch - kontrakt linku z huba i z maila", () => {
     ).toEqual({ kind: "position", groupId: OTHER_GROUP });
   });
 
+  // Router skleja wynik walidacji z surowym adresem, więc sam `validate` nie
+  // dowodzi, że zła wartość nie dojdzie do formularza - dowodzi tego trasa.
+  it("REGRESJA: rodzaj spoza słownika nie dochodzi do wysyłki", async () => {
+    await mount(`${ENTRY}?kind=manifest`);
+    expect(selectByLabel("club.kind.label").value).toBe("discussion");
+    fireEvent.change(titleField(), { target: { value: "Tytuł tematu" } });
+    fireEvent.change(bodyField(), { target: { value: "Treść, która przechodzi próg." } });
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(lastPayload()).toMatchObject({ kind: "discussion" });
+  });
+
   it("identyfikator działu, którego nie ma, przechodzi walidację adresu", () => {
     // `validateSearch` nie zna listy działów (ta przychodzi z RPC), więc
     // martwy link degraduje do pierwszego dozwolonego działu, a nie do błędu.
     expect(validate({ groupId: "group-ktorego-nie-ma" })).toEqual({
       groupId: "group-ktorego-nie-ma",
+    });
+  });
+});
+
+/** Adres generowany przez blok „Dyskusja w klubie" pod artykułem. */
+const ARTICLE_ID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const ARTICLE_TITLE = "Rynek mocy po 2030 roku";
+const ARTICLE_ENTRY = `${ENTRY}?${new URLSearchParams({
+  anchorType: "post",
+  anchorId: ARTICLE_ID,
+  title: ARTICLE_TITLE,
+}).toString()}`;
+
+describe("validateSearch - podpowiedź z artykułu", () => {
+  const validate = routeSearchValidator(NewThreadRoute);
+
+  it("przepuszcza kotwicę i tytuł obok rodzaju i działu", () => {
+    expect(
+      validate({
+        kind: "question",
+        groupId: OTHER_GROUP,
+        anchorType: "post",
+        anchorId: ARTICLE_ID,
+        title: ARTICLE_TITLE,
+      }),
+    ).toEqual({
+      kind: "question",
+      groupId: OTHER_GROUP,
+      anchorType: "post",
+      anchorId: ARTICLE_ID,
+      title: ARTICLE_TITLE,
+    });
+  });
+
+  it("zła kotwica znika, a poprawny rodzaj zostaje", () => {
+    expect(validate({ kind: "question", anchorType: "post", anchorId: "nie-uuid" })).toEqual({
+      kind: "question",
     });
   });
 });
@@ -500,7 +571,10 @@ describe("bramka - kto widzi kompozytor", () => {
     h.ukladZdegradowal = true;
     h.clubHangs = true;
     await mountRaw();
-    expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
+    const skeleton = document.querySelector("[aria-busy='true']");
+    expect(skeleton).not.toBeNull();
+    // Stopka nie wjeżdża w środek ekranu, żeby potem odskoczyć.
+    expect(skeleton?.parentElement).toHaveClass("min-h-screen");
     expect(screen.queryByRole("button", { name: "club.publishThread" })).toBeNull();
   });
 
@@ -576,11 +650,13 @@ describe("droplista działów - tylko tam, gdzie wolno pisać", () => {
     expect(publishButton()).toBeDisabled();
   });
 
-  it("autozapis szkicu jest kluczowany KLUBEM, nie działem", async () => {
+  it("autozapis szkicu jest kluczowany OSOBĄ i KLUBEM, nie działem", async () => {
+    h.user = { id: "user-1" };
     await mount();
     await waitFor(() => {
       expect(h.draftClubId).toBe(CLUB_IDS.club);
     });
+    expect(h.draftUserId).toBe("user-1");
   });
 });
 
@@ -1030,6 +1106,95 @@ describe("wysyłka - walidacja, idempotencja, unieważnienie, nawigacja", () => 
   });
 });
 
+// --- 7a. podpowiedź z artykułu ----------------------------------------------
+
+describe("wejście z artykułu - kotwica i tytuł z adresu", () => {
+  it("wypełnia tytuł i kotwicę, a oba trafiają do mutacji", async () => {
+    await mount(ARTICLE_ENTRY);
+    expect((titleField() as HTMLInputElement).value).toBe(ARTICLE_TITLE);
+    expect(screen.getByTestId("anchor-label").textContent).toBe(ARTICLE_TITLE);
+
+    fireEvent.change(bodyField(), { target: { value: "Treść, która przechodzi próg." } });
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(lastPayload()).toMatchObject({
+      title: ARTICLE_TITLE,
+      anchorType: "post",
+      anchorId: ARTICLE_ID,
+    });
+  });
+
+  it("publikacja unieważnia listę wątków pod tym artykułem", async () => {
+    const rendered = await mount(ARTICLE_ENTRY);
+    const spy = vi.spyOn(rendered.queryClient, "invalidateQueries");
+    fireEvent.change(bodyField(), { target: { value: "Treść, która przechodzi próg." } });
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("club.threadCreated"));
+    expect(spy).toHaveBeenCalledWith({ queryKey: clubKeys.anchor("post", ARTICLE_ID) });
+  });
+
+  it("odjęcie kotwicy przez autora wysyła wątek bez kotwicy", async () => {
+    await mount(ARTICLE_ENTRY);
+    fireEvent.click(screen.getByRole("button", { name: "anchor-clear" }));
+    fireEvent.change(bodyField(), { target: { value: "Treść, która przechodzi próg." } });
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(lastPayload()).toMatchObject({ anchorType: null, anchorId: null });
+  });
+
+  it.each([
+    ["nieznany rodzaj", `anchorType=page&anchorId=${ARTICLE_ID}`],
+    ["identyfikator, który nie jest UUID", "anchorType=post&anchorId=rynek-mocy"],
+    ["połowa pary", `anchorId=${ARTICLE_ID}`],
+    ["tytuł, który nie jest napisem", "title=2030"],
+  ])("%s: formularz działa, tylko bez kotwicy", async (_label, query) => {
+    await mount(`${ENTRY}?${query}`);
+    expect(screen.getByTestId("anchor-label").textContent).toBe("");
+    expect((titleField() as HTMLInputElement).value).toBe("");
+  });
+
+  it("tytuł dłuższy niż pole jest skrócony, a nie odrzucony", async () => {
+    await mount(`${ENTRY}?title=${"a".repeat(260)}`);
+    expect((titleField() as HTMLInputElement).value).toBe("a".repeat(200));
+  });
+
+  it("rodzaj i dział z adresu działają razem z podpowiedzią", async () => {
+    h.groups = [clubGroupRow(), clubGroupRow({ id: OTHER_GROUP, slug: "drugi" })];
+    await mount(`${ARTICLE_ENTRY}&kind=question&groupId=${OTHER_GROUP}`);
+    expect(selectByLabel("club.kind.label").value).toBe("question");
+    expect(selectByLabel("club.group").value).toBe(OTHER_GROUP);
+    expect((titleField() as HTMLInputElement).value).toBe(ARTICLE_TITLE);
+  });
+
+  // Najdroższa pomyłka tego wejścia: podpowiedziany tytuł podany autozapisowi
+  // zasłoniłby niedokończony tekst z tego klubu i po 600 ms go nadpisał.
+  it("nietknięta podpowiedź NIE jest szkicem", async () => {
+    await mount(ARTICLE_ENTRY);
+    expect(h.draftTitle).toBe("");
+    expect(h.draftBody).toBe("");
+  });
+
+  it("zmieniony tytuł albo dopisana treść jadą do autozapisu w całości", async () => {
+    await mount(ARTICLE_ENTRY);
+    fireEvent.change(bodyField(), { target: { value: "Pierwsze zdanie" } });
+    expect(h.draftTitle).toBe(ARTICLE_TITLE);
+    expect(h.draftBody).toBe("Pierwsze zdanie");
+
+    fireEvent.change(bodyField(), { target: { value: "" } });
+    fireEvent.change(titleField(), { target: { value: `${ARTICLE_TITLE} - pytania` } });
+    expect(h.draftTitle).toBe(`${ARTICLE_TITLE} - pytania`);
+  });
+
+  it("wznowiony szkic zastępuje podpowiedziany tytuł", async () => {
+    h.draftRestored = { title: "Zaczęty tytuł", body: "Zaczęta treść", savedAt: DRAFT_STAMP };
+    await mount(ARTICLE_ENTRY);
+    fireEvent.click(screen.getByRole("button", { name: "club.composer.draftRestore" }));
+    expect((titleField() as HTMLInputElement).value).toBe("Zaczęty tytuł");
+    expect((bodyField() as HTMLTextAreaElement).value).toBe("Zaczęta treść");
+    expect(h.draftTitle).toBe("Zaczęty tytuł");
+  });
+});
+
 // --- 8. szkic --------------------------------------------------------------
 
 describe("szkic - pasek wznowienia i znacznik autozapisu", () => {
@@ -1047,7 +1212,9 @@ describe("szkic - pasek wznowienia i znacznik autozapisu", () => {
     fireEvent.click(screen.getByRole("button", { name: "club.composer.draftRestore" }));
     expect((titleField() as HTMLInputElement).value).toBe("Zaczęty tytuł");
     expect((bodyField() as HTMLTextAreaElement).value).toBe("Zaczęta treść");
-    expect(h.draftDiscard).toHaveBeenCalledTimes(1);
+    // Nie `discard`: tekst, który stał w polach, ma zostać w pasku.
+    expect(h.draftResume).toHaveBeenCalledTimes(1);
+    expect(h.draftDiscard).not.toHaveBeenCalled();
   });
 
   it("odrzucenie szkicu nie rusza pól - tekst w formularzu należy do autora", async () => {

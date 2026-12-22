@@ -60,6 +60,9 @@ export interface ClubFeedInput {
  */
 const SLOTS = { event: 2, documents: 5, milestone: 9 } as const;
 
+/** Strona list wątków i wpisów (`fetchClubThreads`, `useClubPosts`). */
+const PAGE = 20;
+
 /** Ile pozycji pokazuje karta paczki dokumentów. */
 const DOCUMENTS_IN_CARD = 3;
 
@@ -138,10 +141,14 @@ export function buildClubFeed(input: ClubFeedInput): ClubFeedEntry[] {
   // w porządku "gorące", który datą nie jest - przesortowanie jej po czasie
   // zniszczyłoby ranking, po który użytkownik przyszedł. Ta reguła zachowuje
   // WZGLĘDNĄ kolejność wątków i mimo to stawia świeży wpis na górze.
+  //
+  // Strona po stronie, bo hub doładowuje obie listy razem: dalsza strona dokłada
+  // się na końcu. Wpleciona między pokazane karty zepchnęłaby wątek, który ktoś
+  // właśnie czyta, a sama zostałaby nad nim niezauważona.
   const backbone: ClubFeedEntry[] = [];
   let postIndex = 0;
-  const pushPostsNewerThan = (stamp: string | null): void => {
-    while (postIndex < posts.length) {
+  const pushPostsNewerThan = (stamp: string | null, end: number): void => {
+    while (postIndex < posts.length && postIndex < end) {
       const post = posts[postIndex]!;
       if (stamp !== null && post.created_at <= stamp) break;
       backbone.push({ kind: "post", key: `p:${post.id}`, post });
@@ -149,11 +156,13 @@ export function buildClubFeed(input: ClubFeedInput): ClubFeedEntry[] {
     }
   };
 
-  threads.forEach((thread) => {
-    pushPostsNewerThan(thread.last_reply_at ?? thread.created_at);
-    backbone.push({ kind: "thread", key: `t:${thread.id}`, thread });
-  });
-  pushPostsNewerThan(null);
+  for (let end = PAGE; end - PAGE < Math.max(threads.length, posts.length); end += PAGE) {
+    threads.slice(end - PAGE, end).forEach((thread) => {
+      pushPostsNewerThan(thread.last_reply_at ?? thread.created_at, end);
+      backbone.push({ kind: "thread", key: `t:${thread.id}`, thread });
+    });
+    pushPostsNewerThan(null, end);
+  }
 
   const out: ClubFeedEntry[] = [];
   let placed = 0;

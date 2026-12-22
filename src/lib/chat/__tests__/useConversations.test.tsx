@@ -98,6 +98,7 @@ import {
   useStartConversation,
 } from "../useConversations";
 import { chatKeys } from "../keys";
+import { EXPERT_GATE_SENTINELS } from "../startConversationErrors";
 
 type FromStub = ReturnType<typeof supabaseFromStub>;
 const db = () => stubs.from as FromStub;
@@ -461,6 +462,19 @@ describe("usePeerProfiles", () => {
     expect(result.current.data?.size).toBe(1);
   });
 
+  it("ponad 200 osób idzie w paczkach - inaczej baza nie oddaje ANI JEDNEJ nazwy", async () => {
+    // Tak zachowuje się RPC: pusta odpowiedź przy ponad 200 identyfikatorach.
+    h.rpc.mockImplementation((_name: string, args: { p_user_ids: string[] }) =>
+      ok(args.p_user_ids.length > 200 ? [] : args.p_user_ids.map((id) => peerProfile({ id }))),
+    );
+    const ids = Array.from({ length: 450 }, (_, i) => `user-${i}`);
+    const { result } = renderHook(() => usePeerProfiles(ids), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() => expect(result.current.data?.size).toBe(450));
+    expect(h.rpc).toHaveBeenCalledTimes(3);
+  });
+
   it("nie strzela do RPC dla pustej listy id", async () => {
     const client = makeClient();
     renderHook(() => usePeerProfiles([]), { wrapper: wrapperFor(client) });
@@ -545,8 +559,8 @@ describe("useStartConversation", () => {
     });
   });
 
-  it("bramka eksperta otwiera DIALOG ZAPYTANIA, nie nagi błąd", async () => {
-    h.rpc.mockImplementation(() => rpcFail("chat: expert requires request"));
+  it.each(EXPERT_GATE_SENTINELS)("%s otwiera DIALOG ZAPYTANIA, nie nagi błąd", async (text) => {
+    h.rpc.mockImplementation(() => rpcFail(text));
     const client = makeClient();
     const { result } = renderHook(() => useStartConversation(), { wrapper: wrapperFor(client) });
 
@@ -566,7 +580,7 @@ describe("useStartConversation", () => {
   });
 
   it("bramka eksperta z samym id nie wymyśla nazwy rozmówcy", async () => {
-    h.rpc.mockImplementation(() => rpcFail("chat: expert requires request"));
+    h.rpc.mockImplementation(() => rpcFail("chat: expert requires inmail"));
     const client = makeClient();
     const { result } = renderHook(() => useStartConversation(), { wrapper: wrapperFor(client) });
 

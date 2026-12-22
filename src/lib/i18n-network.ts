@@ -192,6 +192,12 @@ export const networkPl = {
     reportSubmit: "Wyślij zgłoszenie",
     reportedToast: "Zgłoszenie przyjęte - dziękujemy",
     reportRateLimited: "Osiągnięto dzienny limit zgłoszeń - spróbuj jutro.",
+    reportMessageTitle: "Zgłoś wiadomość do moderacji",
+    reportMessageBody:
+      "Kopia tej wiadomości trafi do zespołu moderacji Twojej organizacji. Autor nie dowie się, kto ją zgłosił.",
+    reportMessageGone: "Ta wiadomość nie jest już dostępna, więc nie można jej zgłosić.",
+    reportMessageUnavailable:
+      "Zgłaszanie wiadomości nie jest jeszcze dostępne. Osobę możesz zgłosić z jej profilu.",
     allowConnectionsLabel: "Kto może wysłać Ci zaproszenie do sieci",
     allowConnectionsHint:
       "Egzekwowane po stronie serwera. \u201eTylko wspólny kontakt\u201d wymaga co najmniej jednej wspólnej osoby w sieci; \u201eNikt\u201d wyłącza nowe zaproszenia (istniejące połączenia zostają).",
@@ -461,6 +467,12 @@ export const networkEn = {
     reportSubmit: "Send report",
     reportedToast: "Report received - thank you",
     reportRateLimited: "You have reached the daily report limit - try again tomorrow.",
+    reportMessageTitle: "Report this message to moderation",
+    reportMessageBody:
+      "A copy of this message goes to your organization's moderation team. The author will not be told who reported it.",
+    reportMessageGone: "This message is no longer available, so it cannot be reported.",
+    reportMessageUnavailable:
+      "Reporting messages is not available yet. You can report the person from their profile.",
     allowConnectionsLabel: "Who can send you connection invitations",
     allowConnectionsHint:
       "Enforced server-side. \u201cMutual contact only\u201d requires at least one shared connection; \u201cNobody\u201d turns off new invitations (existing connections remain).",

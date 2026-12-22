@@ -44,7 +44,7 @@ export interface ChatWindowHeaderProps {
 }
 
 const CHROME_CLASS: Record<ChatWindowHeaderProps["variant"], string> = {
-  page: "flex items-center gap-1.5 border-b border-border/60 bg-card/80 px-2.5 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/70 sm:gap-2.5 sm:px-4 sm:py-3",
+  page: "flex items-center gap-1.5 border-b border-border/60 bg-card/80 px-2.5 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/70 sm:gap-2.5 sm:px-4 sm:py-3 pointer-coarse:gap-0.5 pointer-coarse:py-1",
   dock: "flex items-center gap-1.5 border-b border-border/60 bg-background px-3 py-2 shadow-sm",
 };
 
@@ -137,7 +137,7 @@ export function ChatWindowHeader(props: ChatWindowHeaderProps) {
       <button
         type="button"
         onClick={props.onOpenGroupInfo}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] text-left transition-colors hover:bg-muted/40"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] pointer-coarse:min-h-11 text-left transition-colors hover:bg-muted/40"
         aria-haspopup="dialog"
         aria-label={t("chat.group.info")}
         title={t("chat.group.info")}
@@ -186,7 +186,7 @@ export function ChatWindowHeader(props: ChatWindowHeaderProps) {
         <button
           type="button"
           onClick={props.onBack}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label={t("chat.messages")}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />

@@ -98,7 +98,9 @@ export function ClubQuestionCard({
                 <CornerDownRight className="h-3 w-3" aria-hidden="true" />
                 {/* Odpowiadający jest jawny TAKŻE w trybie chatham - odpowiedź
                     prowadzącego jest aktem oficjalnym, a anonimowa "odpowiedź
-                    klubu" nie zobowiązuje nikogo. */}
+                    klubu" nie zobowiązuje nikogo. Wyjątek: gdy odpowiada autor
+                    CHRONIONEGO wątku, baza oddaje NULL, bo nazwisko zdradzałoby,
+                    kto założył wątek. */}
                 {row.answered_by_name !== null
                   ? t("club.workspace.questions.answeredBy", { name: row.answered_by_name })
                   : t("club.workspace.questions.answer")}

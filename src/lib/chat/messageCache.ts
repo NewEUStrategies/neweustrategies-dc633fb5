@@ -64,7 +64,7 @@ export function upsertMessageInCache(
     const rows: ChatMessage[] = [];
     for (const current of page.rows) {
       if (current.id === message.id) {
-        rows.push({ ...current, ...message, pending: false });
+        rows.push({ ...current, ...message, pending: false, failed: false });
         found = true;
       } else if (replaceId && current.id === replaceId) {
         // The server row is (or just became) present elsewhere - drop the
@@ -108,6 +108,8 @@ export function upsertMessageInCache(
  * the storage path is reusable as-is). Null for rows that cannot be retried.
  */
 export interface RetrySendInput {
+  /** Id nieudanego wiersza: gdy tamta wysyłka jednak doszła, baza odrzuci drugą kopię. */
+  id: string;
   conversationId: string;
   kind: "text" | "image" | "file" | "audio";
   body?: string;
@@ -133,12 +135,22 @@ export function seedMessageInCache(
   return upsertMessageInCache(data, message, options) ?? singlePageData(message);
 }
 
+/**
+ * Wiersze, których baza nie zna: w drodze i nieudane. Ich treść żyje już tylko
+ * w pamięci (pole wyczyściło się przy wysyłce), więc odświeżenie historii musi
+ * je przenieść na nową stronę.
+ */
+export function unsentRows(data: MessagesData | undefined): ChatMessage[] {
+  return (data?.pages ?? []).flatMap((page) => page.rows.filter((m) => m.pending || m.failed));
+}
+
 export function retrySendInput(message: ChatMessage): RetrySendInput | null {
   if (!message.failed || message.deleted_at) return null;
   const kind = message.kind as RetrySendInput["kind"];
   if (kind === "text") {
     if (!message.body?.trim()) return null;
     return {
+      id: message.id,
       conversationId: message.conversation_id,
       kind,
       body: message.body,
@@ -148,6 +160,7 @@ export function retrySendInput(message: ChatMessage): RetrySendInput | null {
   }
   if (!message.attachment_path) return null;
   return {
+    id: message.id,
     conversationId: message.conversation_id,
     kind,
     body: message.body ?? undefined,

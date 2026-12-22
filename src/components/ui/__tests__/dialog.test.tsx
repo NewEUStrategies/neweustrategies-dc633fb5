@@ -15,9 +15,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../dialog";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../sheet";
+import i18n from "@/lib/i18n";
+import { realT } from "@/test/i18nReal";
 import { axeViolations } from "@/test/axe";
 
-afterEach(cleanup);
+const CLOSE = realT("pl")("common.close");
+
+afterEach(async () => {
+  cleanup();
+  await i18n.changeLanguage("pl");
+});
 
 function Sample({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   return (
@@ -84,12 +92,35 @@ describe("Dialog", () => {
   it("zamyka okno przyciskiem zamknięcia z nazwą dla czytnika ekranu", async () => {
     render(<Sample />);
     const { trigger } = open();
-    const close = screen.getByRole("button", { name: "Close" });
+    const close = screen.getByRole("button", { name: CLOSE });
     expect(close.querySelector("svg")).not.toBeNull();
     expect(close).toHaveClass("absolute", "right-4", "top-4", "focus:ring-2");
+    // 16 px ikony i po 14 px z każdej strony: 44 px pod palcem, bez zmiany wyglądu.
+    expect(close).toHaveClass("after:absolute", "pointer-coarse:after:-inset-3.5");
     fireEvent.click(close);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(trigger).toHaveFocus();
+  });
+
+  it.each([
+    ["pl", "Zamknij"],
+    ["en", "Close"],
+  ])("przycisk zamknięcia okna i arkusza mówi językiem strony: %s", async (lang, name) => {
+    await i18n.changeLanguage(lang);
+    const { unmount } = render(<Sample />);
+    open();
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <Sheet open>
+        <SheetContent>
+          <SheetTitle>Szczegóły</SheetTitle>
+          <SheetDescription>Opis</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
   it("zamyka okno kliknięciem w tło", async () => {

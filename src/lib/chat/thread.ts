@@ -52,14 +52,16 @@ export function orderThreadMessages(
   pages: ReadonlyArray<MessagesPage> | undefined,
   nowMs: number,
 ): ChatMessage[] {
+  const rows = (pages ?? []).flatMap((page) => page.rows);
+  // Nieudana kopia stoi na pierwszej stronie; wiersz z bazy na starszej mówi, że doszła.
+  const saved = new Set(rows.filter((message) => !message.failed).map((message) => message.id));
   const seen = new Set<string>();
   const ordered: ChatMessage[] = [];
-  for (const page of pages ?? []) {
-    for (const message of page.rows) {
-      if (isExpired(message, nowMs) || seen.has(message.id)) continue;
-      seen.add(message.id);
-      ordered.push(message);
-    }
+  for (const message of rows) {
+    if (isExpired(message, nowMs) || seen.has(message.id)) continue;
+    if (message.failed && saved.has(message.id)) continue;
+    seen.add(message.id);
+    ordered.push(message);
   }
   return ordered.sort(compareByCreatedAtThenId);
 }
@@ -291,11 +293,14 @@ export function nextJumpStep(params: {
   readonly targetId: string | null;
   readonly targetLoaded: boolean;
   readonly hasNextPage: boolean;
+  /** Trwa odczyt najnowszej strony: wiadomość z powiadomienia może w niej być. */
+  readonly isLoadingLatest?: boolean;
   readonly isFetchingNextPage: boolean;
   readonly pagesLeft: number;
 }): JumpStep {
   if (!params.targetId) return "idle";
   if (params.targetLoaded) return "done";
+  if (params.isLoadingLatest) return "wait";
   if (!params.hasNextPage || params.pagesLeft <= 0) return "fail";
   if (params.isFetchingNextPage) return "wait";
   return "fetch";
@@ -310,19 +315,18 @@ export function nextJumpStep(params: {
  * Cisza jest tu świadoma i jest regułą produktową, nie przeoczeniem: dymek
  * wiadomości sam przechodzi w stan „nie udało się wysłać" z akcją ponowienia,
  * więc toast dokłada wartość TYLKO wtedy, gdy tłumaczy przyczynę, której z
- * dymka nie da się odczytać - blokadę, niedostępność odbiorcy albo limit tempa.
+ * dymka nie da się odczytać - blokadę albo niedostępność odbiorcy. Limit tempa
+ * ogłasza już `useSendMessage`, dla każdego miejsca wysyłki.
  * Ogólny toast „coś nie wyszło" przy każdej awarii sieci to hałas nad
  * komunikatem, który już jest na ekranie.
  *
  * Dopasowanie idzie po FRAGMENCIE komunikatu serwera, bo te napisy pochodzą
  * z `RAISE EXCEPTION` w triggerach i RPC (`chat: blocked`,
- * `recipient unavailable`, `chat: rate limited`) i PostgREST owija je własnym
- * kontekstem.
+ * `recipient unavailable`) i PostgREST owija je własnym kontekstem.
  */
 export function sendErrorMessageKey(message: string): string | null {
   if (message.includes("chat: blocked")) return "chat.block.sendBlocked";
   if (message.includes("recipient unavailable")) return "chat.recipientUnavailable";
-  if (message.includes("rate limited")) return "chat.rateLimited";
   return null;
 }
 

@@ -261,7 +261,9 @@ describe("ClubInlineText - link z treści członka", () => {
 
   it("pyta o podgląd DOPIERO po otwarciu dymka i tylko dla swojego adresu", async () => {
     render(<ClubInlineText body={`a ${HREF} b`} />);
-    await openCard(linkNamed(HREF), "club-link-preview");
+    const card = await openCard(linkNamed(HREF), "club-link-preview");
+    // Dymek stoi w portalu, poza nakładką klubu - bez znacznika schodzi do 11 px.
+    expect(card).toHaveAttribute("data-club-typography");
 
     const enabled = state.linkCalls.filter((call) => call.enabled);
     expect(enabled.length).toBeGreaterThan(0);

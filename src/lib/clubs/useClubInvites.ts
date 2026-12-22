@@ -1,8 +1,8 @@
-// Kluby - hooki ZAPROSZEN i SAMOOBSLUGI CZLONKOSTWA.
+// Kluby - hooki SAMOOBSLUGI CZLONKOSTWA: dolaczenie, wyjscie, odpowiedz na
+// zaproszenie, realizacja linku i poziom powiadomien.
 //
-// Wydzielone z `useClubs.ts` - patrz naglowek `useClubCatalog.ts`. Trzy
-// sciezki wejscia (osoba z platformy, e-mail, link) plus dolaczenie, wyjscie,
-// odpowiedz na zaproszenie i poziom powiadomien.
+// Wydzielone z `useClubs.ts` - patrz naglowek `useClubCatalog.ts`. Wysylanie
+// zaproszen zyje w `useClubAdminInvites.ts`, ktory pobiera tylko panel.
 import {
   useMutation,
   useQuery,
@@ -12,65 +12,27 @@ import {
 } from "@tanstack/react-query";
 import {
   acceptClubRules,
-  createClubInviteLink,
-  fetchClubInvitations,
-  fetchClubInviteLinks,
   fetchMyClubInvitations,
-  inviteClubMember,
-  inviteClubMemberByEmail,
   joinClub,
   leaveClub,
   redeemClubInviteLink,
   respondClubInvitation,
-  revokeClubInviteLink,
   setClubNotifyLevel,
 } from "./api";
 import { clubKeys } from "./queryKeys";
 import {
   CLUB_STALE_MS,
   clubCardKeys,
-  clubInvitationsKeys,
-  clubInviteLinksKeys,
   clubMembershipKeys,
   clubMembershipsOnlyKeys,
-  clubOnlyKeys,
   clubTreeKeys,
   invalidateKeys,
 } from "./clubInvalidations";
-import type {
-  AdminClubInvitationRow,
-  AdminClubInviteLinkRow,
-  ClubInviteLinkInput,
-  ClubMemberRole,
-  ClubMyInvitationRow,
-  ClubNotifyLevel,
-} from "./types";
+import type { ClubMyInvitationRow, ClubNotifyLevel } from "./types";
 
 // ---------------------------------------------------------------------------
 // Etap A2: zaproszenia
 // ---------------------------------------------------------------------------
-
-export function useClubInvitations(
-  clubId: string | undefined,
-): UseQueryResult<AdminClubInvitationRow[], Error> {
-  return useQuery({
-    queryKey: clubKeys.invitations(clubId ?? ""),
-    queryFn: () => fetchClubInvitations(clubId ?? ""),
-    staleTime: 15_000,
-    enabled: Boolean(clubId),
-  });
-}
-
-export function useClubInviteLinks(
-  clubId: string | undefined,
-): UseQueryResult<AdminClubInviteLinkRow[], Error> {
-  return useQuery({
-    queryKey: clubKeys.inviteLinks(clubId ?? ""),
-    queryFn: () => fetchClubInviteLinks(clubId ?? ""),
-    staleTime: 15_000,
-    enabled: Boolean(clubId),
-  });
-}
 
 /** Zaproszenia skierowane do zalogowanego - zasila licznik w nawigacji. */
 export function useMyClubInvitations(enabled = true): UseQueryResult<ClubMyInvitationRow[], Error> {
@@ -79,55 +41,6 @@ export function useMyClubInvitations(enabled = true): UseQueryResult<ClubMyInvit
     queryFn: fetchMyClubInvitations,
     staleTime: CLUB_STALE_MS,
     enabled,
-  });
-}
-
-export interface InviteMemberVars {
-  userId: string;
-  role?: ClubMemberRole;
-  message?: string | null;
-}
-
-export function useInviteClubMember(
-  clubId: string,
-): UseMutationResult<string, Error, InviteMemberVars> {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (vars) => inviteClubMember({ ...vars, clubId }),
-    onSuccess: () => invalidateKeys(qc, clubOnlyKeys(clubId)),
-  });
-}
-
-export interface InviteByEmailVars {
-  email: string;
-  role?: Exclude<ClubMemberRole, "lead">;
-}
-
-export function useInviteClubMemberByEmail(
-  clubId: string,
-): UseMutationResult<string, Error, InviteByEmailVars> {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (vars) => inviteClubMemberByEmail({ ...vars, clubId }),
-    onSuccess: () => invalidateKeys(qc, clubInvitationsKeys(clubId)),
-  });
-}
-
-export function useCreateClubInviteLink(
-  clubId: string,
-): UseMutationResult<{ id: string; token: string }, Error, Omit<ClubInviteLinkInput, "clubId">> {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input) => createClubInviteLink({ ...input, clubId }),
-    onSuccess: () => invalidateKeys(qc, clubInviteLinksKeys(clubId)),
-  });
-}
-
-export function useRevokeClubInviteLink(clubId: string): UseMutationResult<boolean, Error, string> {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: revokeClubInviteLink,
-    onSuccess: () => invalidateKeys(qc, clubInviteLinksKeys(clubId)),
   });
 }
 

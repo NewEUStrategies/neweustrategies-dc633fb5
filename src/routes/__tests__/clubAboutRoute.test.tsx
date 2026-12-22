@@ -214,6 +214,11 @@ vi.mock("@/components/clubs/molecules/ClubEnumSelect", () => ({
   },
 }));
 
+// Edytor wysyła pliki do magazynu; tu liczy się, czy strona go podaje.
+vi.mock("@/components/clubs/molecules/ClubCoverEditor", () => ({
+  ClubCoverEditor: () => <div data-testid="ClubCoverEditor" />,
+}));
+
 vi.mock("@/components/clubs/molecules/ClubErrorNotice", () => ({
   ClubErrorNotice: (props: Record<string, unknown>) => {
     h.errorNotice = props;
@@ -226,7 +231,7 @@ import { renderRoute, type RouteMetaEntry } from "@/test/routeHarness";
 import { Route as AboutRoute } from "@/routes/club.$clubSlug.about";
 import { buildClubHead, toClubHeadSource } from "@/lib/clubs/clubHead";
 import { clubKeys } from "@/lib/clubs/queryKeys";
-import { clubAboutAction, clubAboutTermKeys } from "@/lib/clubs/aboutView";
+import { CLUB_RULES_ANCHOR, clubAboutAction, clubAboutTermKeys } from "@/lib/clubs/aboutView";
 import { CLUB_NOTIFY_LEVELS } from "@/lib/clubs/types";
 import { CLUB_BASE_ISO, CLUB_IDS, clubViewRow } from "@/test/clubs/fixtures";
 import type { ClubViewRow } from "@/lib/clubs/types";
@@ -442,7 +447,10 @@ describe("stany karty klubu - awaria, pustka, treść", () => {
   it("oczekiwanie pokazuje szkielet, a nie pustą stronę", async () => {
     h.clubPending = true;
     const { container } = await mount();
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    const skeleton = container.querySelector('[aria-busy="true"]');
+    expect(skeleton).not.toBeNull();
+    // Stopka nie wjeżdża w środek ekranu, żeby potem odskoczyć.
+    expect(skeleton?.parentElement).toHaveClass("min-h-screen");
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
@@ -487,6 +495,30 @@ describe("stany karty klubu - awaria, pustka, treść", () => {
     expect(back?.getAttribute("href")).toBe(`/club/${SLUG}`);
   });
 
+  it("wizytówka klubu stoi tutaj i nie linkuje do strony, na której stoi", async () => {
+    h.club = clubViewRow();
+    const { container } = await mount();
+    const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    expect(hrefs).not.toContain(`/club/${SLUG}/about`);
+  });
+
+  it("okładkę zmienia się na tej stronie - tylko z prawem moderacji", async () => {
+    h.club = clubViewRow({ can_moderate: true });
+    const { unmount } = await mount();
+    expect(await screen.findByTestId("ClubCoverEditor")).toBeTruthy();
+    unmount();
+
+    h.club = clubViewRow({ can_moderate: false });
+    await mount();
+    expect(screen.queryByTestId("ClubCoverEditor")).toBeNull();
+  });
+
+  it("zasady mają kotwicę, do której prowadzi menu huba", async () => {
+    h.club = clubViewRow({ rules_pl: "Szanuj rozmówcę." });
+    const { container } = await mount();
+    expect(container.querySelector(`#${CLUB_RULES_ANCHOR}`)).toHaveTextContent("Szanuj rozmówcę.");
+  });
+
   it("język interfejsu wybiera kolumnę nazwy i zasad", async () => {
     h.lang = "en";
     h.club = clubViewRow({
@@ -513,9 +545,11 @@ describe("warunki członkostwa - komplet przed wejściem", () => {
     });
     h.club = club;
     await mount();
-    for (const key of clubAboutTermKeys(club)) {
-      expect(screen.getByText(key)).toBeTruthy();
-    }
+    // Tryb Chatham nosi też wizytówka klubu nad warunkami - liczy się rząd
+    // warunków, więc czytamy go od pierwszego klucza.
+    const keys = clubAboutTermKeys(club);
+    const row = screen.getByText(keys[0]).parentElement;
+    expect(Array.from(row?.children ?? []).map((node) => node.textContent)).toEqual(keys);
   });
 
   it("opis klubu pokazuje się, gdy jest", async () => {
@@ -691,6 +725,16 @@ describe("dołączenie - komunikat musi mówić prawdę o skutku", () => {
     await mount();
     fireEvent.click(button("club.requestJoin"));
     expect(h.toastSuccess).toHaveBeenCalledWith("club.joinRequested");
+  });
+
+  it("wysłana prośba nie zachęca do wysłania drugiej", async () => {
+    h.club = clubViewRow({ my_status: "pending", join_policy: "request" });
+    await mount();
+    const state = button("club.hub.identity.requestSent");
+    expect(state).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(state);
+    expect(h.joinCalls).toEqual([]);
+    expect(screen.queryByText("club.requestJoin")).toBeNull();
   });
 
   it("kod odmowy ze słownika dostaje własne zdanie", async () => {

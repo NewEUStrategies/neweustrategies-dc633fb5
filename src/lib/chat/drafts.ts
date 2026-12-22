@@ -145,6 +145,36 @@ export function setDraft(uid: string, conversationId: string, text: string): voi
   notify();
 }
 
+const outsideListeners = new Set<(conversationId: string) => void>();
+
+/** Zapis spoza pola rozmowy; otwarte pole trzyma własny stan, więc słucha osobno. */
+function writeFromOutside(uid: string, conversationId: string, text: string): void {
+  setDraft(uid, conversationId, text);
+  for (const fn of [...outsideListeners]) fn(conversationId);
+}
+
+/**
+ * Dopisuje tekst do szkicu spoza pola rozmowy (nieudane wysłanie wątku z klubu).
+ * Istniejącego szkicu nie zastępuje ani nie powtarza.
+ */
+export function appendDraft(uid: string, conversationId: string, text: string): void {
+  const draft = getDraft(uid, conversationId);
+  if (draft.includes(text)) return;
+  writeFromOutside(uid, conversationId, draft.trim() === "" ? text : `${draft}\n${text}`);
+}
+
+/** Zdejmuje dopisek po udanej ponownej próbie, żeby nie poszedł drugi raz z pola. */
+export function removeFromDraft(uid: string, conversationId: string, text: string): void {
+  const draft = getDraft(uid, conversationId);
+  if (!draft.endsWith(text)) return;
+  writeFromOutside(uid, conversationId, draft.slice(0, -text.length).trimEnd());
+}
+
+export function onOutsideDraft(listener: (conversationId: string) => void): () => void {
+  outsideListeners.add(listener);
+  return () => void outsideListeners.delete(listener);
+}
+
 export function clearDraft(uid: string, conversationId: string): void {
   setDraft(uid, conversationId, "");
 }
@@ -164,4 +194,5 @@ export function __resetDraftsForTests(): void {
   currentUid = null;
   drafts = new Map();
   listeners.clear();
+  outsideListeners.clear();
 }

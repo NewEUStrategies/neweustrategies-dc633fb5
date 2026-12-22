@@ -60,7 +60,7 @@
 // - AUTORYTETU DOSTĘPU: `can_reply`, `can_moderate`, skrywanie `author_id` pod
 //   regułą Chatham House - to SECURITY DEFINER RPC z pgTAP. Trasa je CZYTA.
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ChangeEvent, ReactNode } from "react";
 import type {
   ClubReactionActor,
@@ -145,6 +145,7 @@ const h = vi.hoisted(() => ({
   // --- reakcje ---
   tallyArgs: {} as Record<string, string[]>,
   actorArgs: {} as Record<string, string[]>,
+  actorEnabled: {} as Record<string, boolean | undefined>,
   threadTallies: undefined as unknown,
   replyTallies: undefined as unknown,
   threadActors: undefined as unknown,
@@ -174,6 +175,8 @@ const h = vi.hoisted(() => ({
   replyOutcome: { id: "reply-new", queued: false },
   replyFails: false,
   replyCalls: [] as Record<string, unknown>[],
+  /** Wstrzymana odpowiedź serwera; bez niej wysyłka kończy się od razu. */
+  replyGate: undefined as Promise<void> | undefined,
 
   // --- rozstrzyganie ---
   resolveHookArgs: null as { clubId: string; threadSlug: string } | null,
@@ -204,6 +207,8 @@ const h = vi.hoisted(() => ({
   fieldTag: "textarea" as "textarea" | "input" | "unidentified",
   /** Przewinięcia okna zliczone przez atrapę `window.scrollTo`. */
   scrollTo: vi.fn(),
+  /** Przewinięcia do kompozytora: `id` elementu i przekazane opcje. */
+  scrollIntoView: vi.fn(),
 }));
 
 vi.mock("react-i18next", async () =>
@@ -228,7 +233,10 @@ vi.mock("@/lib/clubs/publicClub", () => ({
 }));
 // The route owns the thread; the club frame has its own integration tests.
 vi.mock("@/components/clubs/organisms/ClubPageFrame", () => ({
-  ClubPageFrame: ({ children }: { children: import("react").ReactNode }) => <>{children}</>,
+  ClubPageFrame: ({ children, ...rest }: { children: ReactNode }) => {
+    h.props.frame = rest;
+    return <>{children}</>;
+  },
 }));
 vi.mock("@/lib/clubs/useClubTopics", () => ({ useClubTopics: () => ({ topics: h.topics }) }));
 vi.mock("@/lib/clubs/useClubWorkspace", () => ({
@@ -265,8 +273,9 @@ vi.mock("@/lib/clubs/useClubs", () => ({
     h.tallyArgs[args.targetType] = args.targetIds;
     return { data: args.targetType === "thread" ? h.threadTallies : h.replyTallies };
   },
-  useClubReactionActors: (args: { targetType: string; targetIds: string[] }) => {
+  useClubReactionActors: (args: { targetType: string; targetIds: string[]; enabled?: boolean }) => {
     h.actorArgs[args.targetType] = args.targetIds;
+    h.actorEnabled[args.targetType] = args.enabled;
     return { data: args.targetType === "thread" ? h.threadActors : h.replyActors };
   },
   useToggleClubReaction: (args: { targetType: string }) => ({
@@ -302,13 +311,11 @@ vi.mock("@/lib/clubs/useClubs", () => ({
   useReplyToThread: (clubId: string, threadSlug: string) => {
     h.replyHookArgs = { clubId, threadSlug };
     return {
-      mutate: (
-        vars: Record<string, unknown>,
-        handlers?: MutationHandlers<{ id: string; queued: boolean }>,
-      ) => {
+      mutateAsync: async (vars: Record<string, unknown>) => {
         h.replyCalls.push(vars);
-        if (h.replyFails) handlers?.onError?.(new Error("club_reply padło"));
-        else handlers?.onSuccess?.(h.replyOutcome);
+        await h.replyGate;
+        if (h.replyFails) throw new Error("club_reply padło");
+        return h.replyOutcome;
       },
       isPending: h.replyPending,
       variables: h.replyVariables,
@@ -506,10 +513,21 @@ vi.mock("@/components/clubs/molecules/ClubNewRepliesBar", () => ({
     <button type="button" data-testid="new-replies" data-count={count} onClick={onReveal} />
   ),
 }));
+vi.mock("@/components/clubs/molecules/ClubReplyJump", () => ({
+  ClubReplyJump: ({ onJump }: { onJump: () => void }) => (
+    <button type="button" data-testid="reply-jump" onClick={onJump} />
+  ),
+}));
 vi.mock("@/components/clubs/molecules/ClubReportButton", () => ({
   ClubReportButton: ({ targetType, targetId }: { targetType: string; targetId: string }) => (
     <span data-testid="report" data-target-type={targetType} data-target-id={targetId} />
   ),
+}));
+vi.mock("@/components/clubs/molecules/ClubThreadChatActions", () => ({
+  ClubThreadChatActions: (props: Record<string, unknown>) => {
+    h.props.chatActions = props;
+    return <span data-testid="chat-actions" />;
+  },
 }));
 vi.mock("@/components/clubs/molecules/ClubInlineEditor", () => ({
   ClubInlineEditor: ({
@@ -555,15 +573,18 @@ vi.mock("@/components/mentions/MentionTextarea", () => ({
     value,
     onChange,
     maxLength,
+    describedBy,
   }: {
     id?: string;
     label: string;
     value: string;
     onChange: (next: string) => void;
     maxLength?: number;
+    describedBy?: string;
   }) => {
     const shared = {
       "aria-label": label,
+      "aria-describedby": describedBy,
       value,
       "data-testid": "composer-field",
       "data-max": String(maxLength ?? ""),
@@ -644,6 +665,7 @@ import { buildClubHead, toClubHeadSource } from "@/lib/clubs/clubHead";
 import { EMPTY_WORKSPACE_SUMMARY } from "@/lib/clubs/workspaceTypes";
 import { clubKeys } from "@/lib/clubs/queryKeys";
 import { CLUB_BASE_ISO, CLUB_IDS, clubIsoOffset, clubViewRow } from "@/test/clubs/fixtures";
+import { clearFeedDrafts } from "@/components/clubs/molecules/feedDrafts";
 import { Route as ThreadRoute } from "@/routes/club.$clubSlug.t.$threadSlug";
 
 const SLUG = "klub-energetyczny";
@@ -805,7 +827,14 @@ function typeReply(text: string): void {
 
 beforeEach(() => {
   cleanup();
+  clearFeedDrafts();
   vi.stubGlobal("scrollTo", h.scrollTo);
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+    this: Element,
+    options,
+  ) {
+    h.scrollIntoView(this.id, options);
+  });
   h.lang = "pl";
   h.user = { id: CLUB_IDS.me };
   h.loaded = clubViewRow();
@@ -826,6 +855,7 @@ beforeEach(() => {
   h.repliesArgs = null;
   h.tallyArgs = {};
   h.actorArgs = {};
+  h.actorEnabled = {};
   h.threadTallies = undefined;
   h.replyTallies = undefined;
   h.threadActors = undefined;
@@ -849,6 +879,7 @@ beforeEach(() => {
   h.replyOutcome = { id: "reply-new", queued: false };
   h.replyFails = false;
   h.replyCalls = [];
+  h.replyGate = undefined;
   h.resolveHookArgs = null;
   h.resolveFails = false;
   h.resolveCalls = [];
@@ -867,9 +898,11 @@ beforeEach(() => {
   h.props = {};
   h.fieldTag = "textarea";
   h.scrollTo.mockReset();
+  h.scrollIntoView.mockReset();
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -1073,6 +1106,35 @@ describe("strona wątku - cztery etapy wczytywania są ROZŁĄCZNE", () => {
     expect(screen.getByTestId("workspace")).toBeTruthy();
     expect(screen.getByTestId("club-thread-lead")).toBeTruthy();
   });
+
+  it("post otwierający stoi NAD przestrzenią roboczą i poza nią - nie znika przy zmianie zakładki", async () => {
+    h.thread = threadRow({ kind: "position" });
+    await mount();
+    const workspace = screen.getByTestId("workspace");
+    for (const node of [screen.getByTestId("club-thread-lead"), screen.getByTestId("stance-bar")]) {
+      expect(workspace.contains(node)).toBe(false);
+      expect(
+        node.compareDocumentPosition(workspace) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(workspace.contains(composerField())).toBe(true);
+  });
+
+  it("strona ma JEDEN nagłówek pierwszego poziomu i jest nim tytuł wątku", async () => {
+    await mount();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((node) => node.textContent)).toEqual([
+      "Ceny energii w pakiecie zimowym",
+    ]);
+  });
+
+  it("rama dostaje regułę autorstwa WĄTKU i jego dział, a nie tylko kartę klubu", async () => {
+    h.thread = threadRow({ attribution_mode: "chatham", group_id: CLUB_IDS.otherGroup });
+    await mount();
+    expect(h.props.frame).toMatchObject({
+      attributionMode: "chatham",
+      groupId: CLUB_IDS.otherGroup,
+    });
+  });
 });
 
 // ===========================================================================
@@ -1102,6 +1164,20 @@ describe("strona wątku - argumenty zapytań", () => {
     expect(h.tallyArgs.reply).toEqual(["reply-a", "reply-b", "reply-c"]);
     expect(h.actorArgs.thread).toEqual([CLUB_IDS.thread]);
     expect(h.actorArgs.reply).toEqual(["reply-a", "reply-b", "reply-c"]);
+    expect(h.actorEnabled).toEqual({ thread: true, reply: true });
+  });
+
+  it("gość nie pobiera nazwisk reagujących i nie widzi tych z pamięci zapytań", async () => {
+    h.user = null;
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    h.threadActors = new Map([[CLUB_IDS.thread, [actor()]]]);
+    h.replyActors = new Map([["reply-a", [actor()]]]);
+    await mount();
+    expect(h.tallyArgs.reply).toEqual(["reply-a"]);
+    expect(h.actorEnabled).toEqual({ thread: false, reply: false });
+    const faces = screen.getAllByTestId("reaction-avatars");
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.map((el) => el.getAttribute("data-actors"))).toEqual(faces.map(() => "0"));
   });
 
   it("partia odpowiedzi jest PUSTA, dopóki zapytanie o odpowiedzi jest w locie", async () => {
@@ -1168,7 +1244,7 @@ describe("post otwierający - meta i autorstwo", () => {
     expect(screen.queryByText("club.hub.feed.pinned")).toBeNull();
   });
 
-  it("stan wątku jedzie plakietkami: rozstrzygnięty, zamknięty, poufny, przypięty, podpięty, poprawiony", async () => {
+  it("stan wątku jedzie plakietkami: rozstrzygnięty, zamknięty, przypięty, podpięty, poprawiony", async () => {
     h.thread = threadRow({
       status: "resolved",
       locked_at: clubIsoOffset(-60),
@@ -1180,7 +1256,8 @@ describe("post otwierający - meta i autorstwo", () => {
     await mount();
     expect(screen.getByText("club.threadStatus.resolved")).toBeTruthy();
     expect(screen.getByText("club.threadStatus.locked")).toBeTruthy();
-    expect(screen.getByText("club.attribution.chatham")).toBeTruthy();
+    // Reguła autorstwa NIE wraca na kartę: niesie ją linia kontekstu w ramie.
+    expect(screen.queryByText("club.attribution.chatham")).toBeNull();
     expect(screen.getByText("club.anchorType.eu_policy_item")).toBeTruthy();
     expect(screen.getByText("club.hub.feed.pinned")).toBeTruthy();
     expect(screen.getByText("club.edited")).toBeTruthy();
@@ -1400,6 +1477,41 @@ describe("post otwierający - reakcje, obserwowanie, redakcja, zgłoszenie", () 
     expect(screen.queryByTestId("report")).toBeNull();
     expect(screen.queryByLabelText("club.editor.edit")).toBeNull();
     expect(h.props.workspace.userId).toBeNull();
+  });
+});
+
+describe("post otwierający - droga z wątku do czatu", () => {
+  it("dostaje klub, dział, wątek i regułę autorstwa", async () => {
+    h.thread = threadRow({ status: "open", attribution_mode: "chatham" });
+    await mount();
+    expect(h.props.chatActions).toEqual({
+      clubId: CLUB_IDS.club,
+      clubSlug: SLUG,
+      clubVisibility: "public",
+      groupId: CLUB_IDS.group,
+      threadSlug: THREAD,
+      threadTitle: "Ceny energii w pakiecie zimowym",
+      threadStatus: "open",
+      attributionMode: "chatham",
+    });
+  });
+
+  it("autor wątku anonimowego widzi DOKŁADNIE to samo, co każdy inny - i nic nie niesie autorstwa", async () => {
+    const masked = {
+      attribution_mode: "anonymous_allowed",
+      is_anonymous: true,
+      author_name: null,
+      author_alias: "A7",
+    };
+    h.thread = threadRow({ ...masked, author_id: null });
+    await mount();
+    const seenByOthers = h.props.chatActions;
+    cleanup();
+
+    h.thread = threadRow({ ...masked, author_id: CLUB_IDS.me });
+    await mount();
+    expect(h.props.chatActions).toEqual(seenByOthers);
+    expect(JSON.stringify(h.props.chatActions)).not.toMatch(/user-|A7|author/i);
   });
 });
 
@@ -1771,12 +1883,91 @@ describe("odpowiedzi - wpis pojedynczy", () => {
     expect(screen.getAllByText("club.reply").length).toBe(1);
   });
 
+  it("akcje odpowiedzi nie są przygaszone - 70 % krycia dawało kontrast 2,7:1", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    expect(screen.getByText("club.reply").parentElement?.className).not.toContain("opacity");
+  });
+
   it("kliknięcie „Odpowiedz” przestawia kompozytor na tryb gałęzi", async () => {
     h.replies = page([replyRow({ id: "reply-a" })]);
     await mount();
     fireEvent.click(screen.getByText("club.reply"));
     expect(screen.getByText("club.replyingTo")).toBeTruthy();
     expect(screen.getByText("club.cancelReplyTo")).toBeTruthy();
+  });
+
+  it("kliknięcie „Odpowiedz” PROWADZI do kompozytora: przewija i ustawia fokus w tym samym geście", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    // Bez `waitFor`: iOS otwiera klawiaturę tylko dla fokusu z uchwytu zdarzenia.
+    expect(h.scrollIntoView).toHaveBeenCalledWith("club-reply-composer", { block: "center" });
+    expect(document.activeElement).toBe(composerField());
+  });
+
+  it("karta kompozytora nie ucina listy osób otwartej po „@”", async () => {
+    await mount();
+    for (let node = composerField().parentElement; node !== null; node = node.parentElement) {
+      expect(node.className).not.toMatch(/(^| )overflow-hidden( |$)/);
+    }
+  });
+
+  it("kompozytor cytuje wypowiedź, na którą idzie odpowiedź", async () => {
+    h.replies = page([
+      replyRow({ id: "reply-a", author_name: "Jan Kowalski", body: "Pierwszy\n\nakapit." }),
+      replyRow({ id: "reply-b", author_name: "Anna Nowak", body: "Inny wpis." }),
+    ]);
+    await mount();
+    const composer = screen.getByTestId("composer-field").closest("section");
+    expect(composer?.textContent).not.toContain("Jan Kowalski");
+    fireEvent.click(screen.getAllByText("club.reply")[0]);
+    expect(composer?.textContent).toContain("Jan Kowalski: Pierwszy akapit.");
+    expect(composer?.textContent).not.toContain("Inny wpis.");
+    fireEvent.click(screen.getByText("club.cancelReplyTo"));
+    expect(composer?.textContent).not.toContain("Jan Kowalski");
+  });
+
+  it("czytnik ekranu dostaje adresata jako opis pola, na które przeskakuje fokus", async () => {
+    h.replies = page([replyRow({ id: "reply-a", author_name: "Jan Kowalski", body: "Pierwszy." })]);
+    await mount();
+    expect(composerField()).not.toHaveAttribute("aria-describedby");
+    // Opis w chwili fokusu, nie po następnym renderze - czytnik czyta go raz.
+    const atFocus: string[] = [];
+    composerField().addEventListener("focus", (event) => {
+      const field = event.currentTarget;
+      const ids = field instanceof Element ? field.getAttribute("aria-describedby") : null;
+      for (const id of ids?.split(" ") ?? [])
+        atFocus.push(document.getElementById(id)?.textContent ?? "BRAK");
+    });
+    fireEvent.click(screen.getByText("club.reply"));
+    expect(atFocus).toEqual(["club.replyingTo", "Jan Kowalski: Pierwszy."]);
+  });
+
+  it("bez prawa do odpowiedzi nie ma przycisku „Odpowiedz” - prowadziłby donikąd", async () => {
+    h.thread = threadRow({ can_reply: false, reason: "locked" });
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    // Reszta akcji pod wypowiedzią zostaje (zgłoszenie wątku i odpowiedzi).
+    expect(screen.getAllByTestId("report")).toHaveLength(2);
+    expect(screen.queryByText("club.reply")).toBeNull();
+  });
+
+  it("cytat wypowiedzi anonimowej niesie PSEUDONIM, nigdy nazwisko", async () => {
+    h.replies = page([
+      replyRow({
+        id: "reply-a",
+        is_anonymous: true,
+        author_alias: "Uczestnik 7",
+        author_name: "Jan Kowalski",
+        body: "Wypowiedź bez podpisu.",
+      }),
+    ]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    const composer = screen.getByTestId("composer-field").closest("section");
+    expect(composer?.textContent).toContain("club.anonymousAuthor: Wypowiedź bez podpisu.");
+    expect(document.body.textContent).not.toContain("Jan Kowalski");
   });
 
   it("zgłoszenie wpisu dotyczy odpowiedzi, nie wątku", async () => {
@@ -1981,6 +2172,42 @@ describe("kompozytor - brak prawa do odpowiedzi", () => {
   });
 });
 
+describe("kompozytor - droga do pola i zasady przed napisaniem", () => {
+  it("przycisk na telefonie prowadzi do pola i ZOSTAWIA wybranego adresata", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    composerField().blur();
+    fireEvent.click(screen.getByTestId("reply-jump"));
+    expect(document.activeElement).toBe(composerField());
+    expect(screen.getByText("club.replyingTo")).toBeTruthy();
+  });
+
+  it("bez prawa do odpowiedzi nie ma dokąd prowadzić", async () => {
+    h.thread = threadRow({ can_reply: false, reason: "locked" });
+    await mount();
+    expect(screen.queryByTestId("reply-jump")).toBeNull();
+  });
+
+  it("reguła Chatham House i premoderacja są powiedziane PRZY polu, gdy obowiązują w wątku", async () => {
+    h.thread = threadRow({ attribution_mode: "chatham", reason: "pre_moderation" });
+    await mount();
+    const composer = composerField().closest("section");
+    expect(composer?.textContent).toContain("club.attributionHint.chatham");
+    expect(composer?.textContent).toContain("club.reason.pre_moderation");
+    expect(composerField()).toHaveAccessibleDescription(
+      "club.attributionHint.chatham club.reason.pre_moderation",
+    );
+  });
+
+  it("bez tych zasad pole nie ostrzega, także gdy premoderacja dotyczy INNEGO działu klubu", async () => {
+    h.club = clubViewRow({ reason: "pre_moderation" });
+    await mount();
+    expect(screen.queryByText("club.attributionHint.chatham")).toBeNull();
+    expect(screen.queryByText("club.reason.pre_moderation")).toBeNull();
+  });
+});
+
 describe("kompozytor - wysyłka", () => {
   it("pusty i sam-spacjowy kompozytor ma wyłączony przycisk", async () => {
     await mount();
@@ -2004,7 +2231,7 @@ describe("kompozytor - wysyłka", () => {
         anonymous: false,
       },
     ]);
-    expect(h.toastSuccess).toHaveBeenCalledWith("club.replyPosted");
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("club.replyPosted"));
   });
 
   it("udana wysyłka czyści pole i zdejmuje adresata", async () => {
@@ -2014,7 +2241,58 @@ describe("kompozytor - wysyłka", () => {
     typeReply("Odpowiedź w gałęzi.");
     fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
     expect(h.replyCalls[0].parentId).toBe("reply-a");
+    await waitFor(() => expect(composerValue()).toBe(""));
     expect(screen.queryByText("club.replyingTo")).toBeNull();
+  });
+
+  it("REGRESJA: szkic wraca razem z adresatem, a puste pole zaczyna od całego wątku", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    const first = await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    typeReply("Odpowiedź w gałęzi.");
+    first.unmount();
+
+    const second = await mount();
+    expect(composerValue()).toBe("Odpowiedź w gałęzi.");
+    expect(screen.getByText("club.replyingTo")).toBeTruthy();
+    typeReply("");
+    second.unmount();
+
+    await mount();
+    expect(screen.queryByText("club.replyingTo")).toBeNull();
+  });
+
+  it("REGRESJA: dopisek z czasu wysyłki zostaje w polu, bez części już wysłanej", async () => {
+    let release = (): void => undefined;
+    h.replyGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    typeReply("Pierwsza odpowiedź.");
+    fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    typeReply("Pierwsza odpowiedź. Dopisek w trakcie.");
+    release();
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("club.replyPosted"));
+    expect(h.replyCalls[0].body).toBe("Pierwsza odpowiedź.");
+    expect(composerValue()).toBe("Dopisek w trakcie.");
+    // Dopisek jest dalszym ciągiem - adresat zostaje.
+    expect(screen.getByText("club.replyingTo")).toBeTruthy();
+  });
+
+  it("REGRESJA: wyjście w trakcie wysyłki nie zostawia wysłanego tekstu jako szkicu", async () => {
+    let release = (): void => undefined;
+    h.replyGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const first = await mount();
+    typeReply("Wysłane raz.");
+    fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    first.unmount();
+    release();
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("club.replyPosted"));
+    await mount();
     expect(composerValue()).toBe("");
   });
 
@@ -2034,7 +2312,7 @@ describe("kompozytor - wysyłka", () => {
     fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
     const bodies = () =>
       screen.getAllByTestId("prose").map((node) => node.getAttribute("data-body"));
-    expect(bodies()).toContain("Mój świeży wpis.");
+    await waitFor(() => expect(bodies()).toContain("Mój świeży wpis."));
     expect(bodies()).not.toContain("Cudzy świeży wpis.");
     expect(screen.getByTestId("new-replies").getAttribute("data-count")).toBe("1");
   });
@@ -2044,8 +2322,8 @@ describe("kompozytor - wysyłka", () => {
     await mount();
     typeReply("Zdanie do zatwierdzenia.");
     fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    expect(await screen.findByText("club.replyQueuedHint")).toBeTruthy();
     expect(h.toastSuccess).toHaveBeenCalledWith("club.replyQueued");
-    expect(screen.getByText("club.replyQueuedHint")).toBeTruthy();
   });
 
   it("pisanie nowej odpowiedzi ZDEJMUJE komunikat o poprzedniej", async () => {
@@ -2053,7 +2331,7 @@ describe("kompozytor - wysyłka", () => {
     await mount();
     typeReply("Pierwsze zdanie.");
     fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
-    expect(screen.getByText("club.replyQueuedHint")).toBeTruthy();
+    expect(await screen.findByText("club.replyQueuedHint")).toBeTruthy();
     typeReply("Drugie zdanie.");
     expect(screen.queryByText("club.replyQueuedHint")).toBeNull();
   });
@@ -2063,7 +2341,7 @@ describe("kompozytor - wysyłka", () => {
     await mount();
     typeReply("Zdanie, które nie doszło.");
     fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
-    expect(h.toastError).toHaveBeenCalledWith("adminClubs.saveFailed");
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("adminClubs.saveFailed"));
     expect(composerValue()).toBe("Zdanie, które nie doszło.");
   });
 
@@ -2174,6 +2452,64 @@ describe("kompozytor - anonimowość i licznik znaków", () => {
     expect(h.replyCalls[0].anonymous).toBe(true);
   });
 
+  it("REGRESJA: przejście do innego wątku nie niesie tekstu, podpisu ani adresata", async () => {
+    h.thread = threadRow({ attribution_mode: "anonymous_allowed" });
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    const rendered = await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    fireEvent.click(screen.getByLabelText("club.postAnonymously"));
+    typeReply("Tekst do wątku A.");
+
+    h.thread = threadRow({ id: "thread-b", slug: "temat-drugi" });
+    h.replies = page([]);
+    await act(() => rendered.navigate(`/club/${SLUG}/t/temat-drugi`));
+    expect(composerValue()).toBe("");
+    expect(screen.queryByLabelText("club.postAnonymously")).toBeNull();
+    expect(screen.queryByText("club.replyingTo")).toBeNull();
+    typeReply("Tekst do wątku B.");
+    fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    expect(h.replyCalls).toEqual([
+      { threadId: "thread-b", body: "Tekst do wątku B.", parentId: null, anonymous: false },
+    ]);
+
+    // Powrót oddaje niewysłany tekst razem z decyzją o podpisie.
+    h.thread = threadRow({ attribution_mode: "anonymous_allowed" });
+    await act(() => rendered.navigate(ENTRY));
+    expect(composerValue()).toBe("Tekst do wątku A.");
+    expect(screen.getByLabelText("club.postAnonymously").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("wyłączenie anonimowości w trakcie pisania nie puszcza tekstu pod nazwiskiem", async () => {
+    h.thread = threadRow({ attribution_mode: "anonymous_allowed" });
+    await mount();
+    fireEvent.click(screen.getByLabelText("club.postAnonymously"));
+    h.thread = threadRow();
+    typeReply("Zdanie bez podpisu.");
+    fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    expect(h.replyCalls[0].anonymous).toBe(true);
+    // Przełącznik zostaje, żeby autor mógł świadomie podpisać tekst.
+    fireEvent.click(screen.getByLabelText("club.postAnonymously"));
+    expect(screen.queryByLabelText("club.postAnonymously")).toBeNull();
+  });
+
+  it("cofnięcie reguły Chatham House w trakcie pisania nie puszcza tekstu pod nazwiskiem", async () => {
+    h.thread = threadRow({ attribution_mode: "chatham" });
+    await mount();
+    typeReply("Pisane pod regułą.");
+    expect(screen.queryByLabelText("club.postAnonymously")).toBeNull();
+    // Strona jeszcze nie wie o zmianie: baza ma odmówić, a nie podpisać.
+    h.replyFails = true;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "club.postReply" }));
+    });
+    expect(h.replyCalls[0].anonymous).toBe(true);
+    expect(h.threadRefetch).toHaveBeenCalled();
+    // Po odświeżeniu decyduje autor: przełącznik stoi włączony.
+    h.thread = threadRow();
+    typeReply("Pisane pod regułą!");
+    expect(screen.getByLabelText("club.postAnonymously").getAttribute("aria-checked")).toBe("true");
+  });
+
   it("wysyłka w toku gasi przełącznik anonimowości", async () => {
     h.thread = threadRow({ attribution_mode: "anonymous_allowed" });
     h.replyPending = true;
@@ -2258,16 +2594,15 @@ describe("wejście z „Komentuj” - kursor ląduje w kompozytorze, widok zosta
 // ===========================================================================
 
 describe("strona wątku - język interfejsu", () => {
-  it("polski interfejs wybiera polską kolumnę nazwy klubu", async () => {
-    await mount();
-    expect(screen.getAllByRole("link")[0].textContent).toContain("Klub energetyczny");
-    expect(h.props.workspace.lang).toBe("pl");
-  });
-
-  it("angielski interfejs wybiera angielską kolumnę i przekazuje język w dół", async () => {
-    h.lang = "en";
-    await mount();
-    expect(screen.getAllByRole("link")[0].textContent).toContain("Energy club");
-    expect(h.props.workspace.lang).toBe("en");
-  });
+  // Nazwę klubu w języku interfejsu rysuje linia kontekstu w ramie - ma własny
+  // zakres w `clubContextHeaders.test.tsx`. Trasa podaje jej KARTĘ klubu.
+  it.each(["pl", "en"])(
+    "interfejs `%s` przekazuje język w dół, a ramie kartę klubu",
+    async (lang) => {
+      h.lang = lang;
+      await mount();
+      expect(h.props.frame.club).toBe(h.club);
+      expect(h.props.workspace.lang).toBe(lang);
+    },
+  );
 });

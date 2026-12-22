@@ -215,6 +215,18 @@ describe("MentionSuggestionList - mysz", () => {
     expect(onHighlight).toHaveBeenCalledWith(1);
   });
 
+  it("kolor podświetlenia niesie wnętrze wiersza - na `li` wygrywa kolor z arkusza strony", () => {
+    // `main li:hover { color }` stoi poza warstwami, więc bije klasę na wierszu:
+    // pod myszą nazwa była ciemnoszara na czarnym tle.
+    renderList();
+    const row = screen.getByRole("option", { name: /Jan Kowalski/ });
+    expect(row.className).toContain("bg-accent");
+    expect(row.className).not.toContain("text-accent-foreground");
+    expect(row.firstElementChild?.className).toContain("text-accent-foreground");
+    const other = screen.getByRole("option", { name: /ACME/ });
+    expect(other.firstElementChild?.className).not.toContain("text-accent-foreground");
+  });
+
   it("podgląd celu dociąga profil DOPIERO po najechaniu i znika po zjechaniu", async () => {
     renderList();
     expect(state.profileCalls).toEqual([]);
@@ -359,5 +371,53 @@ describe("MentionSuggestionList - podgląd celu", () => {
     expect(card.querySelector("svg")).not.toBeNull();
     expect(within(card).getByText("mentions.organization")).toBeInTheDocument();
     expect(within(card).queryByText("AE")).toBeNull();
+  });
+});
+
+describe("MentionSuggestionList - lista nad polem", () => {
+  const list = () => screen.getByRole("listbox");
+
+  it("domyślnie stoi pod polem i nic nie mierzy", () => {
+    renderList();
+    expect(list()).toHaveClass("mt-1");
+    expect(list()).not.toHaveClass("bottom-full");
+    expect(list().style.maxHeight).toBe("");
+  });
+
+  it("`placement=top` otwiera ją w górę i ogranicza do wolnego miejsca", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 120));
+    renderList({ placement: "top" });
+    vi.restoreAllMocks();
+    expect(list()).toHaveClass("bottom-full");
+    expect(list()).not.toHaveClass("mt-1");
+    // Pole zaczyna się 120 px pod krawędzią okna, odstęp ma 8 px.
+    expect(list().style.maxHeight).toBe("min(16rem, 112px)");
+  });
+
+  it.each([
+    // Pole na dole okna: pod nim nie ma miejsca, nad nim jest.
+    [600, "bottom-full"],
+    [100, "mt-1"],
+  ])("`placement=auto`, pole na %i px: lista dostaje `%s`", (y, side) => {
+    vi.stubGlobal("innerHeight", 700);
+    vi.stubGlobal("visualViewport", undefined);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, y, 300, 60),
+    );
+    renderList({ placement: "auto" });
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    expect(list()).toHaveClass(side);
+    expect(list().style.maxHeight).toMatch(/^min\(16rem, \d+px\)$/);
+  });
+
+  it("własna nazwa zastępuje tę o osobach i firmach", () => {
+    renderList({ label: "Członkowie kręgu" });
+    expect(screen.getByRole("listbox", { name: "Członkowie kręgu" })).toBeInTheDocument();
+  });
+
+  it("naciśnięcie samej listy (pasek przewijania) nie zabiera polu fokusu", () => {
+    renderList();
+    expect(fireEvent.mouseDown(list())).toBe(false);
   });
 });
