@@ -4,7 +4,7 @@
 // czyli dokładnie ten rodzaj treści, którego skład klubu nie wypuszcza do
 // wyszukiwarki. Widoczność wewnątrz produktu rozstrzyga `can_see_members`
 // po stronie bazy - trasa niczego tu nie zgaduje.
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ClubWorkspaceLayout } from "@/components/clubs/organisms/ClubWorkspaceLayout";
 import { ClubExpertsScreen } from "@/components/clubs/organisms/ClubExpertsScreen";
@@ -34,6 +34,8 @@ function ClubExpertsRoute() {
   const locale = uiLocale(i18n.language);
   const { clubSlug } = Route.useParams();
   const { session } = useAuth();
+  // Serwer zna tylko gościa, a sesja bywa gotowa przed hydratacją tej trasy.
+  const signedIn = useHydrated() && session !== null;
 
   return (
     <ClubWorkspaceLayout
@@ -44,7 +46,7 @@ function ClubExpertsRoute() {
       {(club) => (
         <ClubExpertsScreen
           clubId={club.id}
-          canDeclare={session !== null && club.can_reply}
+          canDeclare={signedIn && club.can_reply}
           locale={locale}
         />
       )}

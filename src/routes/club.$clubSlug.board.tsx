@@ -6,7 +6,7 @@
 // KONKRETNĄ osobę razem z tym, czego jej brakuje. Wypuszczenie tego do
 // wyszukiwarki zamienia mechanizm sieciujący w źródło leadów dla obcych -
 // ta sama doktryna, co przy składzie klubu i /people.
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ClubWorkspaceLayout } from "@/components/clubs/organisms/ClubWorkspaceLayout";
 import { ClubBoardScreen } from "@/components/clubs/organisms/ClubBoardScreen";
@@ -34,6 +34,8 @@ function ClubBoardRoute() {
   const { t } = useTranslation();
   const { clubSlug } = Route.useParams();
   const { session } = useAuth();
+  // Serwer zna tylko gościa, a sesja bywa gotowa przed hydratacją tej trasy.
+  const signedIn = useHydrated() && session !== null;
 
   return (
     <ClubWorkspaceLayout
@@ -41,7 +43,7 @@ function ClubBoardRoute() {
       title={t("club.network.board.title")}
       lead={t("club.network.board.lead")}
     >
-      {(club) => <ClubBoardScreen clubId={club.id} canPost={session !== null && club.can_reply} />}
+      {(club) => <ClubBoardScreen clubId={club.id} canPost={signedIn && club.can_reply} />}
     </ClubWorkspaceLayout>
   );
 }

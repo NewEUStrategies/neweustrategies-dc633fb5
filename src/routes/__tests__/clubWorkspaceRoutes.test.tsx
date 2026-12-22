@@ -58,6 +58,7 @@ const h = vi.hoisted(() => ({
   club: null as unknown,
   /** Sesja widziana przez `useAuth` - `null` znaczy gość. */
   session: null as { user: { id: string } } | null,
+  hydrated: true,
   /** Karta klubu, którą loader UKŁADU zostawił w cache'u; `null` = brak wiersza. */
   loaded: null as unknown,
   /** Układ ZDEGRADOWAŁ (budżet 800 ms albo awaria RPC): po `removeQueries`
@@ -71,6 +72,10 @@ const h = vi.hoisted(() => ({
   organism: {} as Record<string, Record<string, unknown>>,
 }));
 
+vi.mock("@tanstack/react-router", async (importActual) => ({
+  ...(await importActual<typeof import("@tanstack/react-router")>()),
+  useHydrated: () => h.hydrated,
+}));
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("@/lib/i18n-club", () => ({ ensureClubI18n: () => undefined }));
 vi.mock("@/hooks/useAuth", () => ({
@@ -316,6 +321,7 @@ beforeEach(() => {
   cleanup();
   h.club = clubViewRow();
   h.session = { user: { id: CLUB_IDS.me } };
+  h.hydrated = true;
   h.loaded = clubViewRow();
   h.ukladZdegradowal = false;
   h.fetchCalls = 0;
@@ -621,6 +627,18 @@ describe("uprawnienia organizmów - koniunkcja sesji i pola z RPC", () => {
       h.session = null;
       h.club = clubViewRow({ can_reply: false });
       await mount(surface);
+      expect(h.organism[organism][prop]).toBe(false);
+    },
+  );
+
+  it.each(KONIUNKCJE.filter(({ nazwa }) => nazwa !== "spotkanie"))(
+    "$nazwa: przed hydratacją widok jest gościem, choć sesja jest już znana",
+    async ({ indeks, organism, prop }) => {
+      // Trasa bywa leniwa, więc sesja z pamięci zdąży przed nią. Pole
+      // kompozytora w pierwszym renderze rozjeżdżało się z HTML-em serwera.
+      h.hydrated = false;
+      h.club = clubViewRow({ can_reply: true });
+      await mount(POWIERZCHNIE[indeks]);
       expect(h.organism[organism][prop]).toBe(false);
     },
   );
