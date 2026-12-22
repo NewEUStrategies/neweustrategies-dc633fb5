@@ -103,6 +103,7 @@ beforeEach(() => {
   h.toastError.mockReset();
   db().reset();
   rt().reset();
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -333,7 +334,6 @@ describe("useSendMessage", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.failed).toBe(true);
     expect(rows[0]?.pending).toBe(false);
-    expect(rows[0]?.id.startsWith("pending-")).toBe(true);
   });
 
   it("tłumaczy limit tempa serwera na osobny komunikat, a inne błędy zostawia cicho", async () => {
@@ -452,15 +452,98 @@ describe("wysyłka a wczytywanie historii", () => {
     ]);
   });
 
+  const failedRows = (client: QueryClient) =>
+    (client.getQueryData<MessagesData>(messagesKey())?.pages ?? [])
+      .flatMap((p) => p.rows)
+      .filter((m) => m.failed)
+      .map((m) => [m.id, m.body]);
+  /** Wstawka odpowiada `insert`, a każdy odczyt historii - `history`. */
+  const respond = (insert: () => SupabaseResult, history: () => unknown[]) =>
+    db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
+      chain.has("insert") ? insert() : ok(history())) as never);
+
+  it("REGRESJA: zgubiona odpowiedź serwera nie zostawia nieudanej kopii ani drugiej wiadomości", async () => {
+    const old = messageRow({ id: "m1", body: "stara" });
+    const delivered: unknown[] = [];
+    respond(
+      () => {
+        // Baza zapisała wiersz pod id z okna, a odpowiedź przepadła po drodze.
+        delivered.push(messageRow({ id: "moja-1", sender_id: CHAT_IDS.me, body: "ważna treść" }));
+        return fail("Failed to fetch");
+      },
+      () => [...delivered, old],
+    );
+    const client = makeClient();
+    const { result } = openWindow(client);
+    await waitFor(() => expect(result.current.history.isSuccess).toBe(true));
+    await act(async () => result.current.send.mutate({ ...input, id: "moja-1" }));
+    await waitFor(() => expect(result.current.send.isError).toBe(true));
+    expect(db().lastChain("messages")?.argsOf("insert")?.[0]).toMatchObject({ id: "moja-1" });
+    expect(failedRows(client)).toEqual([["moja-1", "ważna treść"]]);
+
+    await act(async () => void (await client.invalidateQueries({ queryKey: messagesKey() })));
+    expect(bodies(client)).toEqual(["ważna treść", "stara"]);
+    expect(failedRows(client)).toEqual([]);
+  });
+
+  it("REGRESJA: ponowienie wiadomości, która doszła, kończy się tym samym wierszem", async () => {
+    const sent = messageRow({ id: "moja-1", sender_id: CHAT_IDS.me, body: "ważna treść" });
+    db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
+      chain.has("insert") ? fail("duplicate key value", "23505") : ok(sent)) as never);
+    const client = makeClient();
+    const { result } = renderHook(() => useSendMessage(), { wrapper: wrapperFor(client) });
+    await act(async () => void (await result.current.mutateAsync({ ...input, id: "moja-1" })));
+    expect(bodies(client)).toEqual(["ważna treść"]);
+    expect(failedRows(client)).toEqual([]);
+  });
+
+  it("REGRESJA: nieudana wiadomość przeżywa przeładowanie strony, a odrzucona nie", async () => {
+    const old = messageRow({ id: "m1", body: "stara" });
+    respond(
+      () => fail("Failed to fetch"),
+      () => [old],
+    );
+    const before = openWindow(makeClient());
+    await waitFor(() => expect(before.result.current.history.isSuccess).toBe(true));
+    await act(async () => before.result.current.send.mutate({ ...input, id: "moja-1" }));
+    await waitFor(() => expect(before.result.current.send.isError).toBe(true));
+    before.unmount();
+
+    const client = makeClient();
+    const after = openWindow(client);
+    await waitFor(() => expect(after.result.current.history.isSuccess).toBe(true));
+    expect(bodies(client)).toEqual(["ważna treść", "stara"]);
+    expect(failedRows(client)).toEqual([["moja-1", "ważna treść"]]);
+
+    const discard = renderHook(() => useDiscardFailedMessage(CHAT_IDS.conversation), {
+      wrapper: wrapperFor(client),
+    });
+    act(() => discard.result.current("moja-1"));
+    const reopened = makeClient();
+    openWindow(reopened);
+    await waitFor(() => expect(bodies(reopened)).toEqual(["stara"]));
+  });
+
+  it("potwierdzona wysyłka nie zostawia kopii w pamięci przeglądarki", async () => {
+    db().setResponse(
+      "messages",
+      ok(messageRow({ id: "moja-1", sender_id: CHAT_IDS.me, body: "ważna treść" })),
+    );
+    const { result } = renderHook(() => useSendMessage(), { wrapper: wrapperFor(makeClient()) });
+    await act(async () => void (await result.current.mutateAsync({ ...input, id: "moja-1" })));
+    expect(Object.keys(localStorage)).toEqual([]);
+  });
+
   it("wysyłka spoza okna rozmowy nie zostawia w niej nieudanego dymka", async () => {
     const client = makeClient();
     db().setResponse("messages", fail("chat: rate limited"));
     const { result } = renderHook(() => useSendMessage({ keepFailed: false }), {
       wrapper: wrapperFor(client),
     });
-    await act(async () => result.current.mutate(input));
+    await act(async () => result.current.mutate({ ...input, id: "moja-1" }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(bodies(client)).toEqual([]);
+    expect(Object.keys(localStorage)).toEqual([]);
   });
 });
 

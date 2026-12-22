@@ -958,6 +958,19 @@ describe("stopka - potwierdzenia odczytu", () => {
     expect(screen.queryByText(L.seen)).toBeNull();
   });
 
+  it("REGRESJA: pod nieudaną wiadomością nie ma „wyświetlone”", () => {
+    const failed = { sender_id: CHAT_IDS.me, failed: true, created_at: agoIso(60_000) };
+    renderList({
+      messages: [
+        chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(90_000) }),
+        chatMessage({ id: "m-2", ...failed }),
+      ],
+      peerLastReadAt: agoIso(30_000),
+    });
+
+    expect(screen.queryByText(L.seen)).toBeNull();
+  });
+
   it("brak potwierdzenia odczytu (wyłączone przez rozmówcę) nie pokazuje stopki", () => {
     renderList({
       messages: [chatMessage({ id: "m-1", sender_id: CHAT_IDS.me })],

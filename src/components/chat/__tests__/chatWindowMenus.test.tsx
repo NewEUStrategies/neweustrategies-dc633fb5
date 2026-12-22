@@ -62,6 +62,7 @@ interface MutationRecord {
 
 const h = vi.hoisted(() => ({
   views: [] as ConversationView[],
+  markRead: vi.fn(),
   peers: null as ReadonlyMap<string, PeerProfile> | null,
   nicknames: null as ReadonlyMap<string, ReadonlyMap<string, string>> | null,
   blocks: new Set<string>() as ReadonlySet<string>,
@@ -112,7 +113,7 @@ vi.mock("@/lib/chat/useConversations", () => ({
   useConversations: () => ({ data: h.views }),
   usePeerProfiles: () => ({ data: h.peers }),
   isMuted: (view: ConversationView) => !!view.me.muted_until,
-  useMarkConversationRead: () => ({ mutate: vi.fn() }),
+  useMarkConversationRead: () => ({ mutate: h.markRead }),
   useSetConversationPinned: () => ({ mutate: h.mutations.pin?.mutate ?? vi.fn() }),
   useSetConversationArchived: () => ({ mutate: h.mutations.archive?.mutate ?? vi.fn() }),
   useSetConversationMuted: () => ({ mutate: h.mutations.mute?.mutate ?? vi.fn() }),
@@ -353,6 +354,7 @@ beforeEach(() => {
   h.toast.error.mockReset();
   h.toast.success.mockReset();
   h.sendTyping.mockReset();
+  h.markRead.mockReset();
   h.discardFailed.mockReset();
   h.listProps = null;
   h.composerProps = null;
@@ -469,6 +471,7 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
     expect(h.discardFailed).toHaveBeenCalledWith("nieudana");
     expect(h.mutations.send?.calls).toEqual([
       {
+        id: "nieudana",
         conversationId: CHAT_IDS.conversation,
         kind: "image",
         body: "Wykres zużycia",
@@ -492,6 +495,16 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
     );
     expect(h.discardFailed).not.toHaveBeenCalled();
     expect(h.mutations.send?.calls).toEqual([]);
+  });
+
+  it("REGRESJA: własny dymek bez potwierdzenia nie blokuje odczytu wiadomości rozmówcy", () => {
+    h.views = [conversationView({ me: { unread_count: 1 } })];
+    h.messages = [
+      chatMessage({ id: "nieudana", sender_id: CHAT_IDS.me, failed: true }),
+      chatMessage({ id: "od-rozmowcy", created_at: isoOffset(-5) }),
+    ];
+    renderWindow();
+    expect(h.markRead).toHaveBeenCalledTimes(1);
   });
 
   it("gwiazdka woła mutację z docelowym stanem, a jej błąd nie zostaje niemy", () => {
@@ -553,12 +566,35 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
     h.mutations.edit!.outcome = { kind: "error", error: new Error("Failed to fetch") };
     // Kompozytor zamyka edycję od razu, a odmowa przychodzi później.
     const { onCancelEdit, onSaveEdit } = composerProps();
-    act(() => {
-      onCancelEdit();
-      onSaveEdit("moja", "po");
-    });
+    act(() => onCancelEdit());
+    act(() => onSaveEdit("moja", "po"));
     expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editError);
     expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+  });
+
+  it.each([
+    ["pisze już następną wiadomość", () => (composerProps().busyRef!.current = true)],
+    ["odpowiada komuś", () => act(() => reply(chatMessage({ id: "cytowana" })))],
+  ])("REGRESJA: odmowa edycji nie przejmuje pola, gdy nadawca %s", (_name, occupy) => {
+    renderWindow();
+    act(() =>
+      listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
+    );
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("Failed to fetch") };
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => onCancelEdit());
+    occupy();
+    act(() => onSaveEdit("moja", "po"));
+    expect(composerProps().editing).toBeNull();
+
+    // Poprawka czeka w komunikacie, dopóki nadawca sam po nią nie sięgnie.
+    const [message, options] = h.toast.error.mock.calls.at(-1)!;
+    expect(message).toBe(chatPl.chat.editError);
+    expect(options.action.label).toBe(chatPl.chat.editReopen);
+    expect(options.position).toBe("top-center");
+    act(() => options.action.onClick());
+    expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+    expect(composerProps().replyTo).toBeNull();
   });
 
   it("po oknie edycji serwer odmawia na stałe - pole nie wraca", () => {

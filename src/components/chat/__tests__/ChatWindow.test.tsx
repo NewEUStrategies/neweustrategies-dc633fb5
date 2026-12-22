@@ -622,8 +622,14 @@ describe("ChatWindow - kontrakt z kompozytorem", () => {
     onSend({ conversationId: CHAT_IDS.conversation, kind: "text", body: "hej" });
 
     expect(h.sendTyping).toHaveBeenCalledWith(false);
+    // Id nadaje okno: po zgubionej odpowiedzi serwera ponowienie trafia w ten sam wiersz.
     expect(h.mutations.send?.calls).toEqual([
-      { conversationId: CHAT_IDS.conversation, kind: "text", body: "hej" },
+      {
+        id: expect.any(String),
+        conversationId: CHAT_IDS.conversation,
+        kind: "text",
+        body: "hej",
+      },
     ]);
   });
 
