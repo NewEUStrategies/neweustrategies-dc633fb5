@@ -1,4 +1,5 @@
 // Publiczna powierzchnia wspólnego lewego panelu edytorów treści.
+export { ActionMenu } from "./ActionMenu";
 export { EditorLayout } from "./EditorLayout";
 export { ElementHeader } from "./ElementHeader";
 export {

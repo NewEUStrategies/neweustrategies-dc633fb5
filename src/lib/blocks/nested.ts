@@ -6,9 +6,27 @@
 import type { Block, Json } from "./types";
 import { toJson } from "@/lib/content-model/json";
 
+/** Pola `data`, w których kontenery trzymają bloki dzieci. */
+export type ChildKey = "children" | "left" | "right";
+export const CHILD_KEYS: readonly ChildKey[] = ["children", "left", "right"];
+
+const NO_LISTS: readonly ChildKey[] = [];
+const CONTAINER_LISTS: ReadonlyMap<string, readonly ChildKey[]> = new Map([
+  ["group", ["children"]],
+  ["row", ["children"]],
+  ["stack", ["children"]],
+  ["grid", ["children"]],
+  ["columns", ["left", "right"]],
+]);
+
+/** Listy dzieci kontenera w kolejności na stronie; pusta = blok nie jest kontenerem. */
+export function containerLists(type: string): readonly ChildKey[] {
+  return CONTAINER_LISTS.get(type) ?? NO_LISTS;
+}
+
 /** Bezpieczny odczyt tablicy bloków z pola data kontenera. */
-export function readChildBlocks(data: Record<string, Json>, key: string): Block[] {
-  const raw = data[key];
+export function readChildBlocks(data: Record<string, Json> | undefined, key: string): Block[] {
+  const raw = data?.[key];
   if (!Array.isArray(raw)) return [];
   const out: Block[] = [];
   for (const x of raw) {

@@ -2,13 +2,12 @@
 // można z nim zrobić. Ten sam układ dla sekcji, kolumny, widgetu i bloku -
 // dotąd część działań była tylko w menu prawego przycisku, a w edytorze bloków
 // tylko na pasku nad blokiem.
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-editor-panel";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { ActionMenu } from "./ActionMenu";
 import type { ElementAction, ElementCrumb, PanelIcon } from "./types";
 
 interface Props {
@@ -110,53 +109,18 @@ export function ElementHeader({
               <TooltipContent side="bottom">{action.label}</TooltipContent>
             </Tooltip>
           ))}
-          {overflow.length > 0 ? <MoreActions actions={overflow} /> : null}
+          {overflow.length > 0 ? (
+            <ActionMenu
+              label={t("editorPanel.options.more")}
+              actions={overflow}
+              align="end"
+              className="ml-auto"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </ActionMenu>
+          ) : null}
         </div>
       ) : null}
     </header>
-  );
-}
-
-function MoreActions({ actions }: { actions: readonly ElementAction[] }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const label = t("editorPanel.options.more");
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          title={label}
-          className="editor-panel-icon-button ml-auto"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="editor-panel w-64 p-1">
-        <ul>
-          {actions.map((action) => (
-            <li key={action.id}>
-              <button
-                type="button"
-                disabled={action.disabled}
-                aria-pressed={action.pressed}
-                onClick={() => {
-                  setOpen(false);
-                  action.onSelect();
-                }}
-                className={cn(
-                  "flex min-h-8 w-full items-center gap-2 rounded px-2 text-left hover:bg-muted disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  action.danger && "text-destructive",
-                )}
-              >
-                <action.icon className="h-4 w-4 shrink-0" />
-                <span className="text-[12px]">{action.label}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
   );
 }

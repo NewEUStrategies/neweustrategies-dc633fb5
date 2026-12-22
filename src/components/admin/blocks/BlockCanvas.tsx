@@ -1,6 +1,6 @@
-// Kanwa bloków z drag&drop (@dnd-kit), atomowymi akcjami i pisaniem płynącym
-// przez cały dokument (parytet z WordPress Gutenberg). Każda mutacja
-// przechodzi przez `onChange`, który u góry trafia w history hook (undo/redo).
+// Kanwa bloków: pisanie płynące przez cały dokument (parytet z WordPress
+// Gutenberg), zaznaczanie i schowek. Zmiany dokumentu robi `useBlockTree`,
+// a wynik przez `onChange` trafia u góry do historii (undo/redo).
 //
 // Zachowania Gutenberga:
 //   - Enter przenosi karetkę do nowego bloku, Backspace na pustym bloku wraca
@@ -13,51 +13,32 @@
 //     akapitu), Shift+Home/End, pisanie po zaznaczeniu wielu bloków,
 //   - schowek Ctrl+C/X/V przez `useBlockClipboard` (interop z WordPressem).
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from "react";
 import "@/lib/i18n-admin-blocks";
-import {
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import type { Block, BlocksDoc, BlockType } from "@/lib/blocks/types";
-import { newBlockId } from "@/lib/blocks/types";
-import { isTextEntryBlockType, requestBlockFocus } from "@/lib/blocks/focus";
+import { revealInView } from "@/components/admin/editor-panel/revealInView";
 import { regenerateBlockIds } from "@/lib/blocks/clipboard";
-import { htmlTextLength, innerInlineHtml, mergeInlineIntoHtml } from "@/lib/blocks/merge";
+import { blockElement } from "@/lib/blocks/focus";
 import { escapeInlineText } from "@/lib/blocks/inlineHtml";
+import { insertBlocks } from "@/lib/blocks/insertion";
 import { isEditableTarget } from "@/lib/blocks/selectionDom";
-import type { SelectionDirection } from "@/lib/blocks/crossSelection";
-import { toast } from "sonner";
-import { getTransformTargets, tableToChartProblems, transformBlock } from "@/lib/blocks/transforms";
-import { importProblemText } from "@/lib/charts/importProblems";
-import { useBlockClipboard } from "./hooks/useBlockClipboard";
-import { useCrossBlockSelection } from "./hooks/useCrossBlockSelection";
+import { newBlockId, type Block, type BlocksDoc } from "@/lib/blocks/types";
 import { BlockSelectionAnnouncer } from "./atoms/BlockSelectionAnnouncer";
-import { BlockEditRenderer, BlockWithToolbar } from "./BlockEditRenderer";
-import { BlockInserter } from "./BlockInserter";
+import { BlockTreeProvider, type BlockTreeContextValue } from "./BlockEditorContext";
+import { useBlockActions } from "./hooks/useBlockActions";
+import { useBlockClipboard } from "./hooks/useBlockClipboard";
+import { useBlockTransforms } from "./hooks/useBlockTransforms";
+import { useBlockTree } from "./hooks/useBlockTree";
+import { useCrossBlockSelection } from "./hooks/useCrossBlockSelection";
+import { useLibraryDrop } from "./hooks/useLibraryDrop";
 import { BlockAppender } from "./molecules/BlockAppender";
-import { SortableBlockItem, type BlockTransformOption } from "./molecules/SortableBlockItem";
-import { getBlockVariants } from "@/lib/blocks/variants";
-import { BLOCK_SPECS } from "@/lib/blocks/registry";
+import { BlockRows, SortableBlocks } from "./molecules/BlockRows";
 
 interface Props {
   doc: BlocksDoc;
   activeId: string | null;
   onSelect: (id: string | null) => void;
   onChange: (doc: BlocksDoc, immediate?: boolean) => void;
-  /** Zaznaczenie wielokrotne - kontrolowane przez rodzica (dzieli je List View). */
+  /** Zaznaczenie wielokrotne - kontrolowane przez rodzica (dzieli je „Struktura"). */
   selectedIds: readonly string[];
   onSelectedIdsChange: (ids: readonly string[]) => void;
 }
@@ -70,37 +51,33 @@ export function BlockCanvas({
   selectedIds,
   onSelectedIdsChange,
 }: Props) {
-  const { t } = useTranslation();
-  const blocks = doc.blocks;
-  const ids = useMemo(() => blocks.map((b) => b.id), [blocks]);
+  const { blocks } = doc;
   const rootRef = useRef<HTMLDivElement | null>(null);
-
-  // Zaznaczenie WIELU bloków (Ctrl/Cmd+A jak w Word) - stan kontrolowany
-  // przez rodzica (PostBlockEditor), bo dzieli go z List View w sidebarze.
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-
-  // Stable ref to current doc/blocks so callbacks don't churn.
-  const docRef = useRef(doc);
-  docRef.current = doc;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
   const selectedIdsRef = useRef(selectedIds);
   selectedIdsRef.current = selectedIds;
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
-  /**
-   * KAŻDA mutacja dokumentu przechodzi tędy: `docRef` jest aktualizowany
-   * OPTYMISTYCZNIE (nie dopiero przy re-renderze), więc sekwencyjne mutacje
-   * w jednym ticku się SKŁADAJĄ. Bez tego Enter-split gubił przycięcie bloku
-   * źródłowego: `deleteRange` -> onChange(przycięty), a `insertAt` czytał
-   * jeszcze stary `docRef` i nadpisywał dokument wersją sprzed przycięcia
-   * (ogon się duplikował).
-   */
-  const emitChange = useCallback(
-    (next: BlocksDoc, immediate?: boolean) => {
-      docRef.current = next;
-      onChange(next, immediate);
+  const tree = useBlockTree({
+    doc,
+    activeId,
+    onChange,
+    // Nowy albo przestawiony blok przejmuje zaznaczenie w całości: zostawione
+    // obok zaznaczenie wielu bloków byłoby celem następnego Delete.
+    onSelect: (id) => (id === null ? onSelect(null) : selection.anchorTo(id)),
+  });
+  const { docRef, write, ops } = tree;
+
+  /** Zastępuje zaznaczone bloki podanymi; pusta lista je usuwa. */
+  const replaceSelected = useCallback(
+    (replacement: readonly Block[]) => {
+      const selected = new Set(selectedIdsRef.current);
+      selectedIdsRef.current = [];
+      onSelectedIdsChange([]);
+      ops.replaceMany(selected, replacement);
     },
-    [onChange],
+    [ops, onSelectedIdsChange],
   );
 
   /**
@@ -109,27 +86,16 @@ export function BlockCanvas({
    * ZAESCAPOWANY (nigdy jako markup), więc `<`/`&` nie potrafią wstrzyknąć
    * HTML-a do dokumentu.
    */
-  const replaceSelectionWithParagraph = useCallback(
-    (typed: string) => {
-      const set = new Set(selectedIdsRef.current);
-      if (set.size < 2) return;
-      const arr = docRef.current.blocks;
-      const firstIdx = arr.findIndex((b) => set.has(b.id));
-      const kept = arr.filter((b) => !set.has(b.id));
-      const fresh: Block = {
-        id: newBlockId(),
-        type: "paragraph",
-        data: { html: typed ? `<p>${escapeInlineText(typed)}</p>` : "" },
-      };
-      const next = [...kept];
-      next.splice(firstIdx < 0 ? kept.length : firstIdx, 0, fresh);
-      emitChange({ ...docRef.current, blocks: next }, true);
-      selectedIdsRef.current = [];
-      onSelectedIdsChange([]);
-      onSelect(fresh.id);
-      requestBlockFocus(fresh.id, "end");
-    },
-    [emitChange, onSelect, onSelectedIdsChange],
+  const replaceSelectionWithText = useCallback(
+    (typed: string) =>
+      replaceSelected([
+        {
+          id: newBlockId(),
+          type: "paragraph",
+          data: { html: typed ? `<p>${escapeInlineText(typed)}</p>` : "" },
+        },
+      ]),
+    [replaceSelected],
   );
 
   // Jedyny właściciel zaznaczenia blokowego: klik z modyfikatorami, Shift+
@@ -141,18 +107,8 @@ export function BlockCanvas({
     selectedIdsRef,
     onSelectedIdsChange,
     onSelect,
-    replaceSelection: replaceSelectionWithParagraph,
+    replaceSelection: replaceSelectionWithText,
   });
-  const { clear: clearSelection, selectAll: selectAllBlocks } = selection;
-
-  const removeSelected = useCallback(() => {
-    const set = new Set(selectedIds);
-    if (set.size === 0) return;
-    const next = docRef.current.blocks.filter((b) => !set.has(b.id));
-    emitChange({ ...docRef.current, blocks: next.length ? next : [] }, true);
-    clearSelection();
-    onSelect(null);
-  }, [selectedIds, emitChange, onSelect, clearSelection]);
 
   /**
    * Ctrl+Shift+D (jak w WP): duplikuje zaznaczenie wielokrotne albo aktywny
@@ -160,28 +116,20 @@ export function BlockCanvas({
    * duplikowanym blokiem i przejmują zaznaczenie.
    */
   const duplicateSelection = useCallback((): boolean => {
-    const arr = docRef.current.blocks;
-    const chosenIds = selectedIdsRef.current.length
-      ? new Set(selectedIdsRef.current)
-      : activeIdRef.current
-        ? new Set([activeIdRef.current])
-        : null;
-    if (!chosenIds?.size) return false;
-    const chosen = arr.filter((b) => chosenIds.has(b.id));
-    if (!chosen.length) return false;
-    const copies = regenerateBlockIds(chosen);
-    const lastIdx = arr.reduce((acc, b, i) => (chosenIds.has(b.id) ? i : acc), -1);
-    const next = [...arr];
-    next.splice(lastIdx + 1, 0, ...copies);
-    emitChange({ ...docRef.current, blocks: next }, true);
-    if (copies.length === 1) {
-      clearSelection();
-      onSelect(copies[0].id);
-    } else {
-      selection.selectRange(copies[0].id, copies[copies.length - 1].id);
+    const selected = new Set(selectedIdsRef.current);
+    const chosen = docRef.current.blocks.filter((block) => selected.has(block.id));
+    const last = chosen[chosen.length - 1];
+    if (!last) {
+      if (!activeIdRef.current) return false;
+      ops.duplicate(activeIdRef.current);
+      return true;
     }
+    const copies = regenerateBlockIds(chosen);
+    write(insertBlocks(docRef.current.blocks, { place: "after", id: last.id }, copies));
+    if (copies.length === 1) selection.anchorTo(copies[0].id);
+    else selection.selectRange(copies[0].id, copies[copies.length - 1].id);
     return true;
-  }, [emitChange, onSelect, clearSelection, selection]);
+  }, [docRef, write, ops, selection]);
 
   /**
    * Klik w blok z modyfikatorami (jak w WP): Shift = zakres od kotwicy,
@@ -195,8 +143,8 @@ export function BlockCanvas({
    * Wyjątkiem są POLA FORMULARZA bloku (np. język bloku `code`): tam Shift+klik
    * ma zostać natywnym rozszerzeniem zaznaczenia w obrębie pola.
    */
-  const handleBlockClick = useCallback(
-    (id: string, e?: React.MouseEvent) => {
+  const onRowSelect = useCallback(
+    (id: string, e?: MouseEvent) => {
       const target = e?.target as HTMLElement | null;
       const inFormField = Boolean(target?.closest?.("input, textarea, select"));
       if (e?.shiftKey && !inFormField && selection.extendTo(id)) {
@@ -225,256 +173,50 @@ export function BlockCanvas({
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && !inEditable) {
         e.preventDefault();
-        selectAllBlocks();
+        selection.selectAll();
         return;
       }
-      if (selectedIds.length === 0) return;
+      if (selectedIdsRef.current.length === 0) return;
       if (e.key === "Escape") {
-        clearSelection();
+        selection.clear();
         return;
       }
       if ((e.key === "Delete" || e.key === "Backspace") && !inEditable) {
         e.preventDefault();
-        removeSelected();
+        replaceSelected([]);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selectAllBlocks, clearSelection, removeSelected, duplicateSelection, selectedIds.length]);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const insertAt = useCallback(
-    (idx: number, block: Block, immediate = true) => {
-      const next = [...docRef.current.blocks];
-      next.splice(idx, 0, block);
-      emitChange({ ...docRef.current, blocks: next }, immediate);
-      onSelect(block.id);
-      // Gutenberg-flow: po Enter / wstawieniu bloku tekstowego piszesz dalej
-      // bez klikania - karetka ląduje na początku świeżego bloku.
-      if (isTextEntryBlockType(block.type)) requestBlockFocus(block.id, "start");
-    },
-    [emitChange, onSelect],
-  );
-
-  const replaceBlock = useCallback(
-    (id: string, next: Block, immediate = false) => {
-      const updated = docRef.current.blocks.map((b) => (b.id === id ? next : b));
-      emitChange({ ...docRef.current, blocks: updated }, immediate);
-    },
-    [emitChange],
-  );
-
-  /** Replace a block in place with one or more new blocks (e.g. markdown transform). */
-  const replaceWith = useCallback(
-    (id: string, replacement: Block[]) => {
-      const idx = docRef.current.blocks.findIndex((b) => b.id === id);
-      if (idx < 0) return;
-      const next = [...docRef.current.blocks];
-      next.splice(idx, 1, ...replacement);
-      emitChange({ ...docRef.current, blocks: next }, true);
-      const last = replacement[replacement.length - 1];
-      onSelect(last?.id ?? null);
-      // Transformacja (markdown "## " / slash / wklejka) nie może gubić
-      // karetki - piszesz dalej na końcu ostatniego bloku zamiennika.
-      if (last && isTextEntryBlockType(last.type)) requestBlockFocus(last.id, "end");
-    },
-    [emitChange, onSelect],
-  );
-
-  /** Usuwa pusty blok (Backspace) i cofa karetkę na koniec sąsiada - jak w WP. */
-  const deleteEmptyAt = useCallback(
-    (idx: number) => {
-      const arr = docRef.current.blocks;
-      if (arr.length <= 1) return;
-      const neighbor = arr[idx - 1] ?? arr[idx + 1];
-      const next = arr.filter((_, i) => i !== idx);
-      emitChange({ ...docRef.current, blocks: next }, true);
-      if (neighbor) {
-        onSelect(neighbor.id);
-        if (isTextEntryBlockType(neighbor.type)) requestBlockFocus(neighbor.id, "end");
-      } else {
-        onSelect(null);
-      }
-    },
-    [emitChange, onSelect],
-  );
-
-  /**
-   * Backspace na początku niepustego akapitu/nagłówka scala go z poprzednim
-   * blokiem tekstowym; karetka ląduje dokładnie w punkcie złączenia - jak w WP.
-   * `false`, gdy scalenie nie ma sensu (brak poprzednika / typ nietekstowy) -
-   * wtedy edytor inline zostawia domyślne zachowanie przeglądarki.
-   */
-  const mergeWithPrevious = useCallback(
-    (idx: number): boolean => {
-      const arr = docRef.current.blocks;
-      const current = arr[idx];
-      const prev = arr[idx - 1];
-      if (!current || !prev) return false;
-      const incomingInner =
-        current.type === "paragraph"
-          ? innerInlineHtml(String(current.data.html ?? ""))
-          : current.type === "heading"
-            ? String(current.data.text ?? "")
-            : null;
-      if (incomingInner === null) return false;
-
-      let mergedPrev: Block | null = null;
-      let caretOffset = 0;
-      if (prev.type === "paragraph") {
-        const merged = mergeInlineIntoHtml(String(prev.data.html ?? ""), incomingInner);
-        mergedPrev = { ...prev, data: { ...prev.data, html: merged.html } };
-        caretOffset = merged.caretOffset;
-      } else if (prev.type === "heading") {
-        const prevText = String(prev.data.text ?? "");
-        caretOffset = htmlTextLength(prevText);
-        mergedPrev = { ...prev, data: { ...prev.data, text: `${prevText}${incomingInner}` } };
-      } else {
-        return false;
-      }
-
-      const next = arr
-        .filter((_, i) => i !== idx)
-        .map((b) => (b.id === prev.id && mergedPrev ? mergedPrev : b));
-      emitChange({ ...docRef.current, blocks: next }, true);
-      onSelect(prev.id);
-      requestBlockFocus(prev.id, caretOffset);
-      return true;
-    },
-    [emitChange, onSelect],
-  );
-
-  /**
-   * Fokus na najbliższy blok TEKSTOWY nad/pod wskazanym indeksem (strzałki na
-   * krawędziach treści). `false` gdy w tym kierunku nie ma już gdzie pisać.
-   */
-  const focusNeighborText = useCallback(
-    (idx: number, dir: -1 | 1): boolean => {
-      const arr = docRef.current.blocks;
-      for (let i = idx + dir; i >= 0 && i < arr.length; i += dir) {
-        if (isTextEntryBlockType(arr[i].type)) {
-          onSelect(arr[i].id);
-          requestBlockFocus(arr[i].id, dir < 0 ? "end" : "start");
-          return true;
-        }
-      }
-      return false;
-    },
-    [onSelect],
-  );
-
-  /** Wstawia wiele bloków pod wskazany indeks (wklejka ze schowka). */
-  const insertBlocksAt = useCallback(
-    (idx: number, incoming: Block[]) => {
-      if (!incoming.length) return;
-      const next = [...docRef.current.blocks];
-      next.splice(idx, 0, ...incoming);
-      emitChange({ ...docRef.current, blocks: next }, true);
-      const last = incoming[incoming.length - 1];
-      onSelect(last.id);
-      if (isTextEntryBlockType(last.type)) requestBlockFocus(last.id, "end");
-    },
-    [emitChange, onSelect],
-  );
-
-  const move = useCallback(
-    (idx: number, dir: -1 | 1) => {
-      const j = idx + dir;
-      const arr = docRef.current.blocks;
-      if (j < 0 || j >= arr.length) return;
-      const next = arrayMove(arr, idx, j);
-      emitChange({ ...docRef.current, blocks: next }, true);
-    },
-    [emitChange],
-  );
-
-  const duplicate = useCallback(
-    (idx: number) => {
-      const orig = docRef.current.blocks[idx];
-      if (!orig) return;
-      // Świeże id także w zagnieżdżeniach (columns/group) - kopia nie może
-      // współdzielić identyfikatorów z oryginałem.
-      const copy: Block = regenerateBlockIds([orig])[0];
-      const next = [...docRef.current.blocks];
-      next.splice(idx + 1, 0, copy);
-      emitChange({ ...docRef.current, blocks: next }, true);
-    },
-    [emitChange],
-  );
-
-  const remove = useCallback(
-    (idx: number) => {
-      const removed = docRef.current.blocks[idx];
-      const next = docRef.current.blocks.filter((_, i) => i !== idx);
-      emitChange({ ...docRef.current, blocks: next }, true);
-      if (activeId === removed?.id) onSelect(null);
-    },
-    [emitChange, onSelect, activeId],
-  );
-
-  const onDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const from = docRef.current.blocks.findIndex((b) => b.id === active.id);
-      const to = docRef.current.blocks.findIndex((b) => b.id === over.id);
-      if (from < 0 || to < 0) return;
-      emitChange({ ...docRef.current, blocks: arrayMove(docRef.current.blocks, from, to) }, true);
-    },
-    [emitChange],
-  );
+  }, [selection, duplicateSelection, replaceSelected]);
 
   // Schowek bloków (Ctrl+C/X/V, interop z WordPressem, wklejki Word/obrazy).
-  useBlockClipboard({
-    rootRef,
-    docRef,
-    activeIdRef,
-    selectedIdsRef,
-    onChange: emitChange,
-    onSelect,
-    clearSelection,
-    insertBlocksAt,
-  });
+  useBlockClipboard({ rootRef, tree, activeIdRef, selectedIdsRef, replaceSelected });
+  useLibraryDrop(rootRef, ops);
 
-  // Memoizowane pozycje menu „Przekształć w" - lista zależy wyłącznie od TYPU
-  // bloku i języka UI, więc jedna mapa obsługuje wszystkie bloki kanwy.
-  const transformOptionsFor = useMemo(() => {
-    const cache = new Map<BlockType, BlockTransformOption[]>();
-    return (block: Block): BlockTransformOption[] => {
-      const hit = cache.get(block.type);
-      if (hit) return hit;
-      const options = getTransformTargets(block).map((type) => ({
-        type,
-        label: t(`blocks.types.${type}`),
-        icon: BLOCK_SPECS[type].icon,
-      }));
-      cache.set(block.type, options);
-      return options;
-    };
-  }, [t]);
+  // Blok zaznaczony poza kanwą (struktura, okruszek, biblioteka) ma być widoczny.
+  useEffect(() => {
+    const row = activeId ? blockElement(activeId) : null;
+    if (row) revealInView(row);
+  }, [activeId]);
 
-  if (blocks.length === 0) {
-    // Pusty dokument jak w WP: wiersz „Wpisz / aby wybrać blok" + przycisk „+".
-    return (
-      <div ref={rootRef} data-block-canvas className="py-8">
-        <BlockAppender
-          onAppendParagraph={() =>
-            insertAt(0, { id: newBlockId(), type: "paragraph", data: { html: "" } })
-          }
-          onInsert={(b) => insertAt(0, b)}
-          onInsertBlocks={(list) => insertBlocksAt(0, list)}
-        />
-      </div>
-    );
-  }
+  const transforms = useBlockTransforms(ops);
+  const actions = useBlockActions(tree);
+  const context = useMemo<BlockTreeContextValue>(
+    () => ({
+      ops,
+      transforms,
+      actions,
+      onRowSelect,
+      onSelectAll: selection.selectAll,
+      onExtendSelection: selection.extendFromBlock,
+    }),
+    [ops, transforms, actions, onRowSelect, selection],
+  );
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+    <BlockTreeProvider value={context} activeId={activeId}>
+      <SortableBlocks blocks={blocks}>
         <div
           ref={rootRef}
           data-block-canvas
@@ -484,98 +226,11 @@ export function BlockCanvas({
           data-builder-renderer
           data-cms-content
         >
-          <BlockInserter
-            onInsert={(b) => insertAt(0, b)}
-            onInsertBlocks={(list) => insertBlocksAt(0, list)}
-          />
-          {blocks.map((b, idx) => {
-            const variants = getBlockVariants(b.type);
-            const currentVariant =
-              typeof b.data.variant === "string" ? (b.data.variant as string) : undefined;
-            return (
-              <div key={b.id} data-block-type={b.type}>
-                <SortableBlockItem
-                  id={b.id}
-                  index={idx}
-                  total={blocks.length}
-                  active={b.id === activeId}
-                  selected={selectedSet.has(b.id)}
-                  // Nazwa typu przez słownik (jak lista dokumentu i inserter) -
-                  // `spec.label` z rejestru jest wyłącznie polski. Typ spoza
-                  // rejestru zostaje surową nazwą, po której redaktor zgłosi problem.
-                  typeLabel={BLOCK_SPECS[b.type] ? t(`blocks.types.${b.type}`) : b.type}
-                  typeIcon={BLOCK_SPECS[b.type]?.icon}
-                  onSelect={(e) => handleBlockClick(b.id, e)}
-                  onMove={(dir) => move(idx, dir)}
-                  onDuplicate={() => duplicate(idx)}
-                  onRemove={() => remove(idx)}
-                  variants={variants}
-                  currentVariant={currentVariant}
-                  onVariantChange={(v) =>
-                    replaceBlock(b.id, { ...b, data: { ...b.data, variant: v } })
-                  }
-                  transforms={transformOptionsFor(b)}
-                  onTransform={(type) => {
-                    const replacement = transformBlock(b, type as BlockType);
-                    // Tabela -> wykres jest jedynym przekształceniem, które może
-                    // odmówić z powodu TREŚCI (tabela bez liczb) i które coś
-                    // traci po drodze (limity, komórki nieliczbowe). Menu liczy
-                    // cele po typie bloku, więc pozycji nie da się ukryć dla
-                    // jednej tabeli - odmowa i uwagi idą komunikatem.
-                    const tabelaWykres = b.type === "table" && type === "chart";
-                    if (!replacement) {
-                      if (tabelaWykres) toast.error(t("blocks.transform.tableNoNumbers"));
-                      return;
-                    }
-                    replaceWith(b.id, replacement);
-                    if (!tabelaWykres) return;
-                    const uwagi = tableToChartProblems(b).map((p) => importProblemText(p, t));
-                    if (uwagi.length > 0) {
-                      toast.message(t("blocks.transform.chartProblems"), {
-                        description: uwagi.join(" "),
-                      });
-                    }
-                  }}
-                >
-                  <BlockWithToolbar
-                    block={b}
-                    isActive={b.id === activeId}
-                    onChange={(n) => replaceBlock(b.id, n)}
-                  >
-                    <BlockEditRenderer
-                      block={b}
-                      isActive={b.id === activeId}
-                      onChange={(n) => replaceBlock(b.id, n)}
-                      onTransform={(replacement) => replaceWith(b.id, replacement)}
-                      onInsertAfter={(blk) => insertAt(idx + 1, blk)}
-                      onDeleteEmpty={() => deleteEmptyAt(idx)}
-                      onMergeWithPrevious={() => mergeWithPrevious(idx)}
-                      onFocusPrevious={() => focusNeighborText(idx, -1)}
-                      onFocusNext={() => focusNeighborText(idx, 1)}
-                      onSelectAllBlocks={selectAllBlocks}
-                      onExtendBlockSelection={(dir: SelectionDirection) =>
-                        selection.extendFromBlock(b.id, dir)
-                      }
-                    />
-                  </BlockWithToolbar>
-                </SortableBlockItem>
-                <BlockInserter
-                  onInsert={(blk) => insertAt(idx + 1, blk)}
-                  onInsertBlocks={(list) => insertBlocksAt(idx + 1, list)}
-                />
-              </div>
-            );
-          })}
-          <BlockAppender
-            onAppendParagraph={() =>
-              insertAt(blocks.length, { id: newBlockId(), type: "paragraph", data: { html: "" } })
-            }
-            onInsert={(b) => insertAt(blocks.length, b)}
-            onInsertBlocks={(list) => insertBlocksAt(blocks.length, list)}
-          />
+          <BlockRows blocks={blocks} selectedIds={selectedSet} />
+          <BlockAppender />
           <BlockSelectionAnnouncer count={selectedIds.length} />
         </div>
-      </SortableContext>
-    </DndContext>
+      </SortableBlocks>
+    </BlockTreeProvider>
   );
 }

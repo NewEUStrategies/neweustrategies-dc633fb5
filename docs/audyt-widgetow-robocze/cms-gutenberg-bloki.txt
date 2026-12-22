@@ -1,0 +1,1656 @@
+===== audyt:E działania edytora bloków coverage,findings
+COVERAGE: METODA. 26 plików testów roboczych (vitest + happy-dom) na HEAD bf5adbff, uruchamianych pojedynczo. Katalog src/__audit_tmp__/E usunięty, kopia testów: /tmp/claude-0/s/605091539559/scratchpad/E_tests. Montowane były prawdziwe komponenty: PostBlockEditor, PostContentEditor z usePostEditorForm (atrapy tylko dla sieci, autoryzacji, routera i paneli bocznych), Builder z RichTextEditor, publiczny BlocksRenderer i trasa post-tts. Klawiaturę odtworzono w kolejności przeglądarki (nasłuchy po kolei, praca Reacta między nimi). Fragmenty bez testu są oznaczone „(z lektury)”.
+
+PRZEGLĄDY PĘTLĄ. (1) Pasek ustawień dla 96 typów, 9 zmian na typ, porównanie HTML strony i kanwy; data-map oraz 21 typów kontekstowych, które w teście renderowały się pusto, ocenione z kodu. (2) 110 par „Przekształć w”. (3) Wyszukiwarka dla 101 typów w PL i EN, ze znakami diakrytycznymi i bez. (4) Panel: 65 kontrolek dla 12 typów; każda opcja 11 typów dedykowanych zmienia stronę zgodnie z nazwą. (5) Osiągalność ustawień 11 typów w kontenerze. (6) Koszt jednego znaku dla 10/50/100/300 bloków.
+
+DZIAŁA POPRAWNIE. Indeks wstawienia (plus między blokami, pusty kontener, menu „/” w kontenerze, wzorce cofane jednym krokiem), świeże id całego poddrzewa przy duplikacji, kopiuj-wklej bloków ze stylem i ukryciem, osobne kroki cofania dla przycisków paska, przyciski Cofnij i Ponów nad kanwą. Marginesy są przycinane do 0-400 (bramka). Akcji „kopiuj z drugiego języka” w edytorze bloków nie ma, jest tylko karta tłumaczenia AI w panelu dokumentu. Wklejony adres YouTube lub obrazu zostaje zwykłym linkiem; nie zgłaszam tego jako usterki.
+
+TYPY, DLA KTÓRYCH PANEL POKAZUJE TYLKO KONTROLKI WSPÓLNE, choć mają własne ustawienia w kanwie (88; panel sam informuje, że treść edytuje się w obszarze roboczym, więc to nie jest osobna usterka): paragraph, gallery, table, columns, liveblog, review, proscons, spoiler, faq, toc, newsletter, affiliate, xquote, compare, login-form, register-form, lost-password-form, reset-password-form, audio, cover, file, media-text, group, spacer, read-more, pullquote, preformatted, verse, details, row, stack, grid, buttons, social-icons, search, latest-posts, tag-cloud, categories-list, archives, calendar, post-title, post-date, post-author, post-excerpt, post-featured-image, post-terms, site-title, site-logo, navigation, post-navigation-link, query-loop, breadcrumbs, reading-time, share-buttons, post-views, author-bio, related-posts, post-stats, post-rating, loginout, more-posts, accordion, tabs, countdown, progress, poll, icon-box, stats-counter, testimonials, pricing-table, timeline, hero, cta-section, image-carousel, contact-form, map, team-grid, logo-grid, feature-grid, alert-banner, divider-text, step-list, comparison-table, banner-image, video-hero, chart, data-map, link-preview. Bez własnych ustawień: page-break, site-tagline.
+
+POMINIĘTE, BO PRZYJĘTE PRZEZ BRAMKI. Osobne konteksty przeciągania, lista dokumentu nie przenosi bloków do kontenerów, brak Shift+strzałki i Ctrl+A w kontenerach, nielimitowane zagnieżdżanie, zerowanie historii po zapisie wklejonych obrazów, poziomy H2-H5.
+
+NIE SPRAWDZONO. Prawdziwej przeglądarki (układ, nakładanie się pasków, realne opóźnienia), przeciągania wskaźnikiem, systemowego schowka i wklejek z prawdziwego Worda lub Google Docs (użyto przygotowanego HTML), IME, dotyku, czytników ekranu, okien encji inline (tylko lektura i istniejące bramki), zapisu w bazie.
+
+UWAGA ORGANIZACYJNA. Podczas mojego pomiaru wydajności (ok. 0,6 GB) jądro ubiło z braku pamięci proces tsc (8 GB) i proces node pid 3981 (ok. 3 GB), najpewniej serwer podglądu: port 127.0.0.1:5199 nie odpowiada. Nie były moje, więc ich nie uruchamiałem ponownie.
+
+# {
+ "id": "E-01",
+ "title": "Jedno Ctrl+Z w edytorze wpisu cofa całą sesję pisania, a autozapis utrwala stratę",
+ "area": "funkcjonalnosc",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/post-editor/hooks/usePostEditorForm.ts",
+ "line": 240,
+ "evidence": "Na jedno Ctrl+Z reagują dwa stosy: TipTap oraz nasłuch window formularza (:236-248), który nie sprawdza ani celu zdarzenia, ani defaultPrevented. Formularz scala wszystkie kolejne zmiany blocks_data w jeden krok (coalesceKey: String(k), :410), więc cofa cały dokument. Bramka usePostEditorForm.test.tsx:496 uzasadnia scalanie serii zmian w jednym polu, ale blocks_data to cały artykuł, a nie jedno pole. Test: trzy akapity napisane w sesji, jedno Ctrl+Z w tekście i dokument wraca do stanu z bazy („Wstęp z bazy.”), autozapis wysyła skasowaną wersję, a Cofnij i Ponów nad kanwą są nieaktywne. Po dopisaniu jednego znaku Ctrl+Y niczego już nie przywraca. Na kanwie: trzy duplikaty bloku znikają po jednym Ctrl+Z.",
+ "reproduction": "1. Otwórz wpis z edytorem bloków. 2. Napisz trzy akapity. 3. Naciśnij raz Ctrl+Z. Jest: znika wszystko, co powstało od otwarcia wpisu (lub od ostatniej zmiany innego pola), a po 1,5 s zapisuje się pusta wersja. Powinno: cofnąć się tylko ostatni krok, tak jak robi to przycisk Cofnij nad kanwą. Przycisk Cofnij w nagłówku wpisu woła to samo cofanie formularza (z lektury, PostEditorHeader.tsx:48).",
+ "fix": "W nasłuchu formularza pomijać zdarzenia już obsłużone i te z wnętrza edytora bloków, a cofanie treści zostawić historii bloków. Nie scalać blocks_data po samej nazwie pola (najwyżej w krótkim oknie czasu). Naprawiać razem z E-03, bo zdjęcie nasłuchu odsłoni błędny stos TipTapa. Ten sam nasłuch jest w admin.pages.$slug.tsx:223-238.",
+ "proof": "test"
+}
+
+# {
+ "id": "E-02",
+ "title": "Okno edytora bloków w builderze: Ctrl+Z gubi cały wpisany tekst i uruchamia ciągłą pętlę zapisów",
+ "area": "funkcjonalnosc",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/builder/ui/hooks/useBuilderShortcuts.ts",
+ "line": 90,
+ "evidence": "Skrót buildera działa także z pola tekstowego w oknie (:70-99), a edycje widgetu są scalone w jeden krok (coalesceKey `w:<id>`, useBuilderOperations.ts:188). Cofnięta wersja i wersja z okna wymieniają się potem w kółko: efekty w useLocalizedBlocksHistory.ts:50-72 porównują dokument po referencji, a builder przy każdym zapisie klonuje go przez JSON. Test na prawdziwym Builderze i RichTextEditor: w spoczynku 0 zapisów, po Ctrl+Z łącznie 9, 20, 32, 44 … 106 zapisów w 2 s (ok. 50 na sekundę) i ostrzeżenie Reacta „Maximum update depth exceeded”. Oba dopisane zdania znikają z zapisu, kanwa pokazuje inny tekst niż zapis, Ctrl+Y nie pomaga, a kolejne znaki nie trafiają do dokumentu.",
+ "reproduction": "1. Na stronie w builderze otwórz widget rich-text i edycję treści. 2. Dopisz dwa zdania. 3. Naciśnij Ctrl+Z w tekście. Jest: komunikat „Cofnięto: Edycja widgetu”, treść wraca do stanu sprzed otwarcia okna, a zapisy lecą bez końca aż do zamknięcia okna. Powinno: cofnąć się ostatnia zmiana w tekście.",
+ "fix": "W useBuilderShortcuts ignorować zdarzenia z otwartego okna modalnego oraz już obsłużone. W useLocalizedBlocksHistory rozpoznawać własne echo po treści, a nie po referencji, i wysyłać dokument w górę tylko po zmianie zrobionej w edytorze.",
+ "proof": "test",
+ "widgets": [
+  "rich-text"
+ ]
+}
+
+# {
+ "id": "E-03",
+ "title": "Po przełączeniu z PL na EN Ctrl+Z wstawia do wersji angielskiej polski akapit",
+ "area": "dzialanie",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Paragraph.tsx",
+ "line": 411,
+ "evidence": "Tłumaczenie AI kopiuje bloki PL do EN z tymi samymi id (translateSegments.ts, kopia blocks_pl), a kanwa nie jest kluczowana językiem (key={b.id}, BlockCanvas.tsx:496), więc oba języki dzielą jeden egzemplarz TipTapa. Podmiana treści przez setContent (:411) trafia do jego historii. Test z prawdziwym formularzem wpisu: w EN dopisano „ A”, dwa razy Ctrl+Z i kanwa EN pokazuje „Polski akapit”; po dopisaniu kropki dokument EN ma „Polski akapit.” i to wysyła autozapis. Ten sam mechanizm w samym PostBlockEditor: po scaleniu Backspace „alfa” i „beta” Ctrl+Z zostawia tylko „alfa”, a po podziale Enterem daje „alfabeta” oraz „beta”; dziś w edytorze wpisu przykrywa to E-01. Bramka zakłada, że zmiana języka zeruje historię, ale stos TipTapa zostaje. Nagłówek ma ten sam kod (z lektury, Heading.tsx:270).",
+ "reproduction": "1. Otwórz wpis z wersją EN z tłumaczenia AI. 2. Kliknij akapit w PL, przełącz na EN i kliknij ten sam akapit. 3. Naciśnij Ctrl+Z (po wcześniejszym pisaniu: dwa razy). 4. Dopisz znak. Jest: w wersji EN zapisuje się polski tekst. Powinno: Ctrl+Z nie wychodzi poza zmiany zrobione w EN.",
+ "fix": "Kluczować kanwę językiem, a zewnętrzne podmiany treści wykonywać transakcją z addToHistory: false i czyścić historię TipTapa po zmianach struktury. Docelowo kierować Ctrl+Z z tekstu do jednej historii dokumentu.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading"
+ ]
+}
+
+# {
+ "id": "E-04",
+ "title": "Skróty z okna edytora bloków wykonują się też na stronie za oknem: duplikat, wklejenie i usuwanie widgetu",
+ "area": "dzialanie",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/builder/ui/hooks/useBuilderShortcuts.ts",
+ "line": 107,
+ "evidence": "Po warunku isEditable (:107) skróty buildera działają dla każdego innego celu, także dla korzenia otwartego okna. Test na prawdziwym builderze: Ctrl+Shift+D duplikuje blok w oknie i cały widget na stronie (1 → 2, bo :143 nie wyklucza Shift). Ctrl+V jest przechwycone (:138-141), więc skopiowane bloki się nie wklejają, a na stronie przybywa trzeci widget. Ctrl+X oraz Delete po Ctrl+A otwierają pytanie „Usunąć widget?”; przy Delete bloki w oknie są już wtedy usunięte.",
+ "reproduction": "1. Otwórz edycję treści widgetu rich-text. 2. Kliknij blok i naciśnij Ctrl+Shift+D albo skopiuj bloki i naciśnij Ctrl+V. Jest: zmienia się strona za oknem, czego redaktor nie widzi, a wklejenie bloków nie działa. Powinno: skróty dotyczą wyłącznie okna.",
+ "fix": "Na początku obsługi w useBuilderShortcuts kończyć, gdy cel zdarzenia leży w oknie dialogowym albo okno edycji treści jest otwarte (ten sam warunek co w E-02). Dla Ctrl+D dodatkowo wymagać braku Shift.",
+ "proof": "test",
+ "widgets": [
+  "rich-text"
+ ]
+}
+
+# {
+ "id": "E-05",
+ "title": "Znaki & i < oraz twarda spacja w nagłówkach i punktach listy publikują się jako kod, np. „R&amp;D”",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/renderer/atoms.tsx",
+ "line": 105,
+ "evidence": "Edytor zapisuje HTML z TipTapa, czyli „Wydatki na R&amp;D”. Strona traktuje treść jako HTML tylko wtedy, gdy znajdzie w niej znacznik; bez znaczników wypisuje surowy napis: nagłówek w :105, punkt listy w :170. Test: czytelnik widzi „Wydatki na R&amp;D”, kotwica to wydatki-na-r-amp-d, w spisie treści jest to samo (toc/settings.ts:156). Twarda spacja daje „Rynek w&nbsp;Polsce”, a punkt listy „Procter &amp; Gamble oraz wzrost &lt; 5%”.",
+ "reproduction": "1. Wpisz nagłówek „Wydatki na R&D” bez formatowania. 2. Opublikuj wpis. Jest: w nagłówku i w spisie treści widać „R&amp;D”. Powinno: „R&D”.",
+ "fix": "Dekodować encje w gałęzi tekstowej nagłówka i listy, w spisie treści i przy liczeniu kotwic (wspólny helper inlineHtmlToText). Dotychczasowe kotwice z „-amp-” zachować jako alias. Dodać test z &, < i twardą spacją dla wszystkich pól TipTapa.",
+ "proof": "test",
+ "widgets": [
+  "heading",
+  "list"
+ ]
+}
+
+# {
+ "id": "E-06",
+ "title": "Blok ukryty na opublikowanej stronie wycieka do przypisów i spisu treści",
+ "area": "bezpieczenstwo",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/BlocksRenderer.tsx",
+ "line": 72,
+ "evidence": "Przypisy są zbierane ze wszystkich bloków (:72), a ukrycie sprawdza się dopiero przy rysowaniu (:90). Spis treści (toc/settings.ts:151) nie sprawdza go wcale. Test: mimo ukrytego akapitu i nagłówka na stronie widać „Przypisy [1] Poufne źródło: rozmowa z ministrem” oraz pozycję spisu „Ukryty rozdział: poufne” z martwym odnośnikiem, a pierwszy widoczny przypis dostaje numer [2]. Z lektury: pełny dokument z ukrytymi blokami trafia też do przeglądarki czytelnika (queries/public.ts:181).",
+ "reproduction": "1. Dodaj do akapitu przypis [fn]Poufne źródło[/fn] i włącz w panelu „Ukryj na opublikowanej stronie”. 2. Tak samo ukryj nagłówek H2. 3. Otwórz stronę ze spisem treści. Jest: treść przypisu i tytuł rozdziału są publiczne. Powinno: nic z ukrytych bloków nie jest widoczne.",
+ "fix": "Odfiltrować ukryte bloki raz i rekurencyjnie, przed numeracją przypisów, kotwicami i spisem treści (wspólny helper). Ten sam filtr zastosować przy publicznym ładowaniu dokumentu, żeby ukryta treść nie opuszczała serwera.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "toc"
+ ]
+}
+
+# {
+ "id": "E-07",
+ "title": "Odsłuch artykułu czyta na głos ukryte bloki i pomija wszystkie akapity",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/routes/api/public/post-tts.ts",
+ "line": 102,
+ "evidence": "blocksToText czyta dla akapitu pola text, content i quote (:96-104), a edytor zapisuje html, więc akapity dają pusty tekst. Nie ma też sprawdzenia ukrycia, a kontenery są pomijane (z lektury). Test: do lektora poszło „Rola Unii Europejskiej. Nagłówek widoczny R&D. TAJNY cytat w ukrytym bloku. TAJNY punkt w ukrytej liście”. Wpis z samych akapitów daje odsłuch samego tytułu, ze statusem 200. Istniejący test (-post-tts.test.ts:831) używa nieprawdziwego kształtu danych akapitu { text }, dlatego przechodzi.",
+ "reproduction": "1. Opublikuj wpis z kilkoma akapitami i jednym ukrytym cytatem. 2. Włącz odsłuch. Jest: słychać tytuł, nagłówki i ukryty cytat, bez akapitów. Powinno: cała widoczna treść i nic z ukrytej.",
+ "fix": "Czytać html akapitu, pomijać bloki ukryte i schodzić do kontenerów. Poprawić kształt danych w teście. Unieważnić ewentualne zapisane nagrania.",
+ "proof": "test",
+ "widgets": [
+  "paragraph"
+ ]
+}
+
+# {
+ "id": "E-08",
+ "title": "„Przekształć w…” na ukrytym bloku publikuje jego treść",
+ "area": "bezpieczenstwo",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/transforms.ts",
+ "line": 157,
+ "evidence": "transformBlock buduje nowy blok bez pola style, a kanwa wstawia wynik wprost (BlockCanvas.tsx:518-530). Pętla po wszystkich parach: 110 na 110 przekształceń gubi style. Test przez interfejs: ukryty akapit „Tajny komentarz redakcji” zamieniony na nagłówek jest widoczny na stronie publicznej. Giną też wyrównanie i marginesy.",
+ "reproduction": "1. Ukryj akapit w panelu. 2. Z menu typu bloku wybierz „Przekształć w” i Nagłówek. 3. Zapisz i otwórz stronę. Jest: treść staje się publiczna bez ostrzeżenia, a kanwa nie pokazuje różnicy (E-15). Powinno: blok pozostaje ukryty.",
+ "fix": "Przenosić style na każdy blok zwracany przez transformBlock, w jednym miejscu po instrukcji switch, i dodać test pętlą po wszystkich parach.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "list",
+  "quote",
+  "pullquote",
+  "code",
+  "preformatted",
+  "verse",
+  "callout",
+  "details",
+  "html"
+ ]
+}
+
+# {
+ "id": "E-09",
+ "title": "Klik w blok wewnątrz kontenera nie odznacza poprzedniego: panel i skróty zmieniają niewłaściwy blok",
+ "area": "dzialanie",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/molecules/NestedBlocksEditor.tsx",
+ "line": 302,
+ "evidence": "Blok w kontenerze zatrzymuje zdarzenie i zapisuje wybór lokalnie (:219, :301-304), więc activeId kanwy zostaje na poprzednim bloku. Test: aktywny akapit p1, potem klik w blok w grupie. Podświetlony jest blok w grupie, ale margines 77 z panelu zapisał się do p1, Ctrl+X wyciął p1, Ctrl+Shift+D zduplikował p1, a Alt+strzałka w dół przesunęła p1. W drugą stronę też: po kliknięciu lewej kolumny, prawej kolumny i akapitu poza nimi aktywne są trzy bloki i widać trzy paski narzędzi naraz.",
+ "reproduction": "1. Kliknij akapit. 2. Kliknij blok w kolumnie. 3. W panelu włącz „Ukryj na opublikowanej stronie”. Jest: ukrywa się akapit, a nie blok w kolumnie, i tak trafia na stronę. Powinno: panel i skróty dotyczą bloku podświetlonego.",
+ "fix": "Jeden stan zaznaczenia dla całego drzewa (id ze ścieżką) w PostBlockEditor, przekazany kontekstem do NestedBlocksEditor. Aktywny blok szukać i aktualizować rekurencyjnie.",
+ "proof": "test",
+ "widgets": [
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid"
+ ]
+}
+
+# {
+ "id": "E-10",
+ "title": "Lista wpisana z klawiatury rozpada się na osobne listy (1., 1., 1.), a „## ” tworzy nagłówek schowany w akapicie",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Paragraph.tsx",
+ "line": 116,
+ "evidence": "StarterKit ma włączone własne reguły wpisywania, które wygrywają ze skrótami edytora (:376). „## ”, „- ”, „1. ” i „> ” tworzą element wewnątrz bloku akapitu; poprawnie działają tylko „---” i „```”. Enter zawsze dzieli blok (:315-330), także w środku listy. Test: „1. Pierwszy krok”, Enter, „Drugi krok”, Enter, „Trzeci krok” daje trzy akapity z osobnymi listami numerowanymi po jednej pozycji. Po przycisku „Lista numerowana” w pasku jest tak samo. Nagłówek wpisany jako „## Rozdział” nie trafia do spisu treści. docs/OCENA_GUTENBERG_PARYTET_2026-08-01.md podaje te skróty jako działające.",
+ "reproduction": "1. W pustym akapicie wpisz „1. Pierwszy krok”, Enter, „Drugi krok”, Enter, „Trzeci krok”. 2. Otwórz stronę. Jest: trzy osobne listy, każda od numeru 1. Powinno: jedna lista 1., 2., 3.",
+ "fix": "Wyłączyć w StarterKit reguły wpisywania dla nagłówka, list i cytatu. Poprawić detectMarkdownShortcut: trimEnd() usuwa spację, więc samo „## ” nigdy nie pasuje. Przyciski list w pasku niech tworzą blok list, a Enter w pozycji listy niech obsługuje TipTap. Przygotować migrację istniejących akapitów z h2, h3, ol, ul i blockquote w środku.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "list",
+  "quote"
+ ]
+}
+
+# {
+ "id": "E-11",
+ "title": "Bloku w kontenerze nie da się ustawić w panelu: przycisk w kolumnie nie ma gdzie dostać linku, a blok HTML treści",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/PostBlockEditor.tsx",
+ "line": 132,
+ "evidence": "Aktywny blok jest szukany tylko na pierwszym poziomie (:132-134), więc dla dziecka zakładka „Blok” jest nieaktywna. Test 11 typów w grupie i lektura edytorów: poza panelem nie da się ustawić adresu i wariantu przycisku (na stronie wychodzi href=\"#\"), wariantu wyróżnienia i separatora, typu listy ani kodu bloku html. Podpowiedzi w kanwie odsyłają właśnie do panelu („link i wariant w panelu po prawej”). Dla każdego typu niedostępne są też wyrównanie szerokie i pełne, marginesy i ukrycie, choć strona je honoruje (renderer/registry.tsx:257). Ctrl+C i Ctrl+X nic nie robią, wklejone bloki lądują na końcu dokumentu (useBlockClipboard.ts:121-123), a prawy przycisk otwiera menu rodzica i „Usuń” kasuje całą grupę.",
+ "reproduction": "1. Wstaw kolumny, a w lewej przycisk „Pobierz raport”. 2. Kliknij go i szukaj pola adresu. Jest: panel „Blok” jest wyłączony, a przycisk publikuje się bez linku. Powinno: panel pokazuje ustawienia zaznaczonego bloku, także w kontenerze.",
+ "fix": "Szukać i aktualizować aktywny blok rekurencyjnie (razem z E-09). Schowek i menu kontekstowe mają działać na zaznaczonym dziecku, a wklejanie wstawiać bloki za nim, w tym samym kontenerze.",
+ "proof": "test",
+ "widgets": [
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid",
+  "button",
+  "callout",
+  "separator",
+  "list",
+  "html"
+ ]
+}
+
+# {
+ "id": "E-12",
+ "title": "Przekształcenia po cichu gubią autora cytatu, linki, pogrubienia i podział na akapity",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/transforms.ts",
+ "line": 179,
+ "evidence": "Test: cytat z autorem zamieniony na akapit traci „Jan Kowalski” (:179-185 nie czyta cite). Akapit z linkiem i pogrubieniem zamieniony na listę, cytat lub wyróżnienie zostaje gołym tekstem (:199-230). Akapit z dwoma <p> zamieniony na nagłówek daje treść „Pierwszy akapit.</p><p>Drugi akapit.”, bo wyrażenie w :82 zdejmuje tylko skrajne znaczniki. Lista zamieniona na cytat traci linki i poziomy. Nie ma żadnego komunikatu, choć zamiana tabeli na wykres o stratach ostrzega.",
+ "reproduction": "1. Wstaw cytat z autorem. 2. Przekształć go w akapit. Jest: autor znika bez śladu. Powinno: autor zostaje w treści albo pojawia się ostrzeżenie.",
+ "fix": "Dla celów przyjmujących formatowanie przenosić HTML inline zamiast czystego tekstu, dopisywać autora do treści, a akapity wielokrotne dzielić na osobne bloki. Przy nieuniknionej stracie pokazać komunikat, jak przy wykresie.",
+ "proof": "test",
+ "widgets": [
+  "quote",
+  "paragraph",
+  "list",
+  "callout",
+  "heading"
+ ]
+}
+
+# {
+ "id": "E-13",
+ "title": "Pasek ustawień 96 typów bloków: szerokość, odstęp, tło i kotwica nic nie robią",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/GenericWidgetToolbar.tsx",
+ "line": 80,
+ "evidence": "Pasek zapisuje data.align, width, padY, bg i anchor. Żaden render publiczny nie czyta czterech ostatnich jako ustawień bloku, a align czyta tylko 6 typów: buttons, social-icons, icon-box, hero, divider-text i video-hero. Pętla porównująca HTML strony przed zmianą i po niej: 89 typów bez żadnej różnicy, 6 reaguje tylko na wyrównanie, data-map oceniony z kodu. Kanwa też się nie zmienia, choć przycisk świeci jako wciśnięty. Kotwica jest już zarejestrowana jako it.fails (genericWidgetToolbar.test.tsx:495), pozostałe ustawienia nie. Pole kotwicy ma surową etykietę „id-bloku” (:236). Z lektury: tekstowe width nadpisuje liczbową szerokość w site-logo i link-preview.",
+ "reproduction": "1. Zaznacz cytat. 2. W pasku ustaw szerokość, duży odstęp i kolor tła. 3. Otwórz stronę. Jest: nic się nie zmieniło ani na stronie, ani w kanwie. Powinno: ustawienie działa albo przycisku nie ma.",
+ "fix": "Zostawić jeden mechanizm: style z panelu, stosowany we wspólnym opakowaniu bloku. Z paska usunąć ustawienia bez odbiorcy lub je zaimplementować, a wyrównanie pokazywać tylko typom, które je czytają. Etykietę „id-bloku” zastąpić zrozumiałym tekstem ze słownika.",
+ "proof": "test",
+ "widgets": [
+  "wszystkie typy poza paragraph, heading, image, video, audio"
+ ]
+}
+
+# {
+ "id": "E-14",
+ "title": "Pasek nagłówka: wyrównanie i „w spisie treści” nie działają, a H1 wypada ze spisu",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/HeadingWidgetToolbar.tsx",
+ "line": 236,
+ "evidence": "Wyrównanie zapisuje data.align (:233-253), którego renderHeading nie czyta. Test: „Środek” nie centruje nagłówka na stronie, a panel dalej pokazuje „Do lewej”. Przełącznik inToc (:276-282) nie ma żadnego odbiorcy, więc nagłówek zostaje w spisie. H1 (:134) publikuje się jako H2, lista poziomu w panelu jest wtedy pusta, a nagłówek znika ze spisu treści, który zaczyna się od poziomu 2. Stan wciśnięcia Pogrubienia (:152) nie nadąża za karetką.",
+ "reproduction": "1. Zaznacz nagłówek i kliknij „Środek” w pasku. 2. Wyłącz przycisk spisu treści. 3. Otwórz stronę. Jest: nagłówek po lewej i nadal w spisie. Powinno: wyśrodkowany i poza spisem.",
+ "fix": "Pisać wyrównanie do style.align (tak jak panel), uwzględnić inToc w extractHeadingsFromBlockList, usunąć H1 z paska lub obsłużyć go spójnie, a stan przycisków odświeżać po zmianie zaznaczenia.",
+ "proof": "test",
+ "widgets": [
+  "heading"
+ ]
+}
+
+# {
+ "id": "E-15",
+ "title": "Kanwa nie pokazuje ukrycia, wyrównania ani marginesów; dla 5 typów wyrównanie nie działa też na stronie",
+ "area": "ux",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockCanvas.tsx",
+ "line": 496,
+ "evidence": "Test: włączenie „Ukryj na opublikowanej stronie”, wyrównania i marginesów nie zmienia HTML kanwy, a wiersz na liście „Struktura dokumentu” jest identyczny dla bloku ukrytego i widocznego. Pole style czyta tylko strona publiczna. Dla separator, spacer, page-break, read-more i reset-password-form wyrównanie z panelu nie zmienia też strony (porównanie HTML).",
+ "reproduction": "1. Ukryj jeden z akapitów. 2. Kliknij inny blok i wróć do wpisu następnego dnia. Jest: nie widać, który blok jest ukryty, trzeba klikać każdy po kolei. Powinno: ukryty blok jest oznaczony w kanwie i na liście.",
+ "fix": "Dodać znacznik „Ukryty” i przygaszenie w SortableBlockItem i wierszu kontenera oraz ikonę w BlockListView. Wyrównanie i marginesy nakładać tym samym helperem co strona. Dla pięciu typów ukryć pole wyrównania albo je obsłużyć.",
+ "proof": "test",
+ "widgets": [
+  "separator",
+  "spacer",
+  "page-break",
+  "read-more",
+  "reset-password-form"
+ ]
+}
+
+# {
+ "id": "E-16",
+ "title": "Wklejenie kilku akapitów do akapitu ignoruje karetkę i zaznaczenie",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Paragraph.tsx",
+ "line": 189,
+ "evidence": "Gałąź wielu bloków (:152-195) zostawia cały bieżący akapit i dokłada wklejone bloki za nim, nie pytając o zaznaczenie. Test: karetka w środku „poczatek | koniec” i dwa akapity z Worda dają „poczatek koniec”, „wklejka 1”, „wklejka 2”. Wklejenie na zaznaczone „DOUSUNIECIA” zostawia to słowo w tekście. Zwykły tekst z pustymi liniami tworzy jeden blok z kilkoma <p> zamiast osobnych bloków.",
+ "reproduction": "1. Zaznacz zdanie w środku akapitu. 2. Wklej dwa akapity z Worda. Jest: zaznaczone zdanie zostaje, a wklejka ląduje pod całym akapitem. Powinno: wklejka zastępuje zaznaczenie, a reszta akapitu idzie za nią.",
+ "fix": "Dzielić akapit w miejscu zaznaczenia tak jak przy Enterze (:315-330): początek, wklejone bloki, ogon. Zwykły tekst z pustymi liniami prowadzić tą samą drogą.",
+ "proof": "test",
+ "widgets": [
+  "paragraph"
+ ]
+}
+
+# {
+ "id": "E-17",
+ "title": "Skopiowane bloki wklejone w nagłówku giną częściowo i bez komunikatu",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Heading.tsx",
+ "line": 133,
+ "evidence": "handlePaste nagłówka (:133-151) zna tylko parser Worda i nie woła parseBlocksFromClipboard, choć akapit to robi (Paragraph.tsx:152). Test: akapit, obraz i wyróżnienie „Uwaga!” wklejone w nagłówek dają tylko akapit i obraz. Te same bloki wklejone w akapicie pojawiają się w komplecie.",
+ "reproduction": "1. Zaznacz akapit, obraz i wyróżnienie, naciśnij Ctrl+C. 2. Ustaw karetkę w nagłówku i naciśnij Ctrl+V. Jest: brakuje wyróżnienia. Powinno: wszystkie bloki pod nagłówkiem.",
+ "fix": "Zacząć obsługę wklejania w nagłówku od parseBlocksFromClipboard i wstawiać bloki za nagłówkiem, wspólnym kodem z akapitem.",
+ "proof": "test",
+ "widgets": [
+  "heading",
+  "callout"
+ ]
+}
+
+# {
+ "id": "E-18",
+ "title": "Blok listy: Enter nie dzieli punktu, pusta pozycja nie kończy listy, a Tab więzi klawiaturę",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/ListBlock.tsx",
+ "line": 90,
+ "evidence": "Enter zawsze wstawia pustą pozycję niżej (:90-100). Test: karetka w środku „alfa beta” daje „alfa beta”, pustą pozycję i „gamma” zamiast podziału. Enter na pustej pozycji dodaje następną pustą zamiast wyjść z listy. Strzałka w dół nie przechodzi do kolejnej pozycji. Tab i Shift+Tab są zawsze przechwycone (:80-82), także gdy poziomu nie da się zmienić, więc klawiaturą nie da się opuścić listy (WCAG 2.1.2).",
+ "reproduction": "1. Wpisz listę i naciśnij Enter dwa razy, żeby pisać dalej zwykły tekst. Jest: przybywają puste punkty. Powinno: drugi Enter kończy listę nowym akapitem. 2. Naciskaj Tab w pierwszej pozycji. Jest: fokus nigdy nie wychodzi z listy.",
+ "fix": "Enter dzieli HTML pozycji w miejscu karetki, a na pustej pozycji kończy listę nowym akapitem (onInsertAfter). Tab przechwytywać tylko wtedy, gdy poziom faktycznie się zmienia. Dodać strzałki między pozycjami.",
+ "proof": "test",
+ "widgets": [
+  "list"
+ ]
+}
+
+# {
+ "id": "E-19",
+ "title": "Backspace na początku nagłówka pod pustym akapitem zamienia nagłówek w zwykły tekst",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockCanvas.tsx",
+ "line": 328,
+ "evidence": "mergeWithPrevious przyjmuje typ poprzedniego bloku także wtedy, gdy jest on pusty (:328-331). Test: akapit, pusty akapit i H2 „Ważny śródtytuł” z kotwicą; Backspace przed pierwszą literą zostawia akapit „Ważny śródtytuł”. Znikają poziom i kotwica, więc nagłówek wypada ze spisu treści. Bramki obejmują tylko niepusty akapit przed nagłówkiem oraz pusty akapit przed akapitem.",
+ "reproduction": "1. Zostaw pustą linię nad śródtytułem. 2. Ustaw karetkę na początku śródtytułu i naciśnij Backspace, żeby ją usunąć. Jest: śródtytuł staje się akapitem. Powinno: znika pusta linia, a nagłówek zostaje nagłówkiem.",
+ "fix": "Gdy poprzedni blok jest pustym akapitem, usuwać tylko jego i zostawiać bieżący blok bez zmian. To samo w NestedBlocksEditor.tsx:142.",
+ "proof": "test",
+ "widgets": [
+  "heading"
+ ]
+}
+
+# {
+ "id": "E-20",
+ "title": "Panel wstawiania bloku: fokus ginie, Escape i klik obok go nie zamykają, kilka paneli może być otwartych naraz",
+ "area": "ux",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockInserter.tsx",
+ "line": 75,
+ "evidence": "Plus między blokami i przycisk pierwszego bloku otwierają panel bez autoFocus (BlockCanvas.tsx:487, :562; NestedBlocksEditor.tsx:195, :254), a Escape obsługuje tylko pole wyszukiwania (:156-160). Test: po kliknięciu plusa fokus jest na BODY; Escape, klik poza panelem i klik w inny blok go nie zamykają; drugi plus otwiera drugi panel obok pierwszego. Po Escape w wyszukiwarce i po wstawieniu bloku nietekstowego fokus wraca na BODY. „Przeglądaj wszystko” usuwa przycisk, na którym stał fokus, więc strzałki i Escape przestają działać. W zakładce „Wzorce” aria-controls wskazuje nieistniejący element.",
+ "reproduction": "1. Kliknij plus między blokami. 2. Zacznij pisać nazwę bloku albo naciśnij Escape. Jest: nic się nie dzieje, trzeba kliknąć pole myszą, a panel zostaje otwarty. Powinno: kursor jest od razu w wyszukiwarce, a Escape zamyka panel i oddaje fokus przyciskowi.",
+ "fix": "Ustawiać fokus zawsze po otwarciu przez użytkownika, obsłużyć Escape na całym panelu, zamykać go po kliknięciu obok i trzymać jeden otwarty panel na kanwę. Po zamknięciu oddać fokus przyciskowi, a po wstawieniu nowemu blokowi.",
+ "proof": "test"
+}
+
+# {
+ "id": "E-21",
+ "title": "Wyszukiwarka bloków nie znajduje nazw bez polskich znaków ani w drugim języku, a Enter bywa wstawia inny blok",
+ "area": "i18n",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/search.ts",
+ "line": 10,
+ "evidence": "Filtr to zwykłe zawieranie w etykiecie języka interfejsu, typie i polskim opisie, w kolejności rejestru (:8-18). Pętla po 101 typach: żadnej z 23 polskich nazw ze znakami diakrytycznymi nie da się znaleźć bez nich („naglowek” daje 0 wyników). W polskim interfejsie nie działa 41 nazw angielskich, w angielskim 66 polskich. „Zdjęcie” i „film” dają 0 wyników. Dla 9 typów dokładna nazwa nie jest pierwszym wynikiem, więc Enter wstawia inny blok: „Kolumny” daje tabelę, „Plik” wideo, „Cover” formularz resetu hasła. Nazwę „Wiersz” mają dwa bloki: verse i row.",
+ "reproduction": "1. W pustym akapicie wpisz „/kolumny” i naciśnij Enter. Jest: wstawia się tabela. Powinny: kolumny. 2. Wpisz „/naglowek”. Jest: brak wyników. Powinien: nagłówek.",
+ "fix": "Porównywać tekst bez znaków diakrytycznych (także ł i l), przeszukiwać etykiety PL i EN oraz krótką listę synonimów, sortować od trafienia dokładnego przez początek nazwy do opisu. Rozróżnić nazwy verse i row.",
+ "proof": "test",
+ "widgets": [
+  "verse",
+  "row",
+  "columns",
+  "file",
+  "cover"
+ ]
+}
+
+# {
+ "id": "E-22",
+ "title": "Pisanie w polach panelu zapełnia historię cofania: jeden znak to jeden krok",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/PostBlockEditor.tsx",
+ "line": 144,
+ "evidence": "updateActive zapisuje zmianę natychmiast (:136-147), więc scalanie w oknie 400 ms nie działa, a stos ma limit 100 kroków (useBlocksHistory.ts:64). Test: usunięcie akapitu, potem 118 znaków w polu „Opis (alt)”. Zostaje 100 cofnięć, wszystkie tylko po jednej literze, i usuniętego akapitu nie da się odzyskać. Bramka mówi o osobnym kroku na zmianę ustawienia, ale tutaj krokiem jest każda litera.",
+ "reproduction": "1. Usuń akapit. 2. Wpisz w panelu obrazu dłuższy opis alternatywny (ponad 100 znaków). 3. Klikaj Cofnij. Jest: cofają się pojedyncze litery, a akapit nie wraca. Powinno: opis cofa się jednym lub kilkoma krokami, potem wraca akapit.",
+ "fix": "Dla pól tekstowych i liczbowych używać zapisu scalanego (blok i pole jako klucz), a zapis natychmiastowy zostawić dla list wyboru i przełączników.",
+ "proof": "test",
+ "widgets": [
+  "image",
+  "video",
+  "embed",
+  "button",
+  "quote",
+  "code",
+  "html",
+  "heading"
+ ]
+}
+
+# {
+ "id": "E-23",
+ "title": "Skróty edytora bloków działają podczas pisania w innych polach wpisu, np. w tytule",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/PostBlockEditor.tsx",
+ "line": 99,
+ "evidence": "Nasłuch window sprawdza pole tekstowe tylko dla Ctrl+Z. Alt+strzałki (:98-111), Ctrl+Y i Ctrl+Shift+Z (:114-126) działają z każdego pola na stronie, a Ctrl+Shift+D z nasłuchu dokumentu (BlockCanvas.tsx:221-224). Test z fokusem w polu tytułu: Ctrl+Y i Ctrl+Shift+Z zostały zablokowane i ponowiły zmianę w blokach (2 → 3 bloki), Alt+strzałka w dół przesunęła aktywny blok, a Ctrl+Shift+D go zduplikowało.",
+ "reproduction": "1. Kliknij blok, potem popraw tytuł wpisu. 2. W tytule naciśnij Ctrl+Y. Jest: tytuł się nie zmienia, a w treści wraca wcześniej cofnięta zmiana. Powinno: skrót dotyczy pola, w którym stoi kursor.",
+ "fix": "Reagować tylko na zdarzenia z wnętrza korzenia edytora lub z body, tak jak robi to canvasOwnsEvent dla schowka.",
+ "proof": "test"
+}
+
+# {
+ "id": "E-24",
+ "title": "Zaznaczenie bloków przechodzi między PL i EN: wklejenie lub Delete w EN niszczy tłumaczenie",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/PostBlockEditor.tsx",
+ "line": 173,
+ "evidence": "Przełącznik języka czyści activeId, ale nie selectedIds (:173-176). Test przy tych samych id (po tłumaczeniu AI): bloki zaznaczone i skopiowane w PL, przejście na EN i Ctrl+V. Bloki „One” i „Two” zostały zastąpione przez „Jeden” i „Dwa”. Delete po Ctrl+A w PL i zmianie języka usuwa wszystkie bloki EN. Przy różnych id komunikat nadal mówi „Zaznaczono 2 bloki.”, a wpisany znak dodaje akapit na końcu EN. Zmianę da się cofnąć przyciskiem Cofnij.",
+ "reproduction": "1. W PL zaznacz dwa bloki i naciśnij Ctrl+C. 2. Przełącz na EN i naciśnij Ctrl+V, żeby dokleić je do tłumaczenia. Jest: polskie bloki zastępują angielskie. Powinno: wklejają się obok, a zaznaczenie znika przy zmianie języka.",
+ "fix": "Przy zmianie języka czyścić selectedIds i kotwicę zaznaczenia. Kluczowanie kanwy językiem naprawia też E-03.",
+ "proof": "test"
+}
+
+# {
+ "id": "E-25",
+ "title": "Escape w oknie edytora treści zamyka całe okno zamiast menu lub zaznaczenia",
+ "area": "ux",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/builder/ui/organisms/widget-properties/RichTextEditor.tsx",
+ "line": 58,
+ "evidence": "Okno Radix obsługuje Escape przed edytorem bloków. Test: Escape przy otwartym menu „/”, w wyszukiwarce wstawiania bloku i przy zaznaczeniu wielu bloków zamyka za każdym razem całe okno edycji. Treść jest zapisywana na bieżąco, ale redaktor traci miejsce pracy.",
+ "reproduction": "1. Otwórz edycję treści widgetu rich-text. 2. W akapicie wpisz „/” i naciśnij Escape, żeby zamknąć menu. Jest: zamyka się całe okno. Powinno: znika tylko menu.",
+ "fix": "W DialogContent dodać onEscapeKeyDown z preventDefault(), gdy otwarte jest menu, panel wstawiania lub zaznaczenie. Stan powinien udostępniać PostBlockEditor.",
+ "proof": "test",
+ "widgets": [
+  "rich-text"
+ ]
+}
+
+# {
+ "id": "E-26",
+ "title": "Usunięcie lub edycja przypisu pod kanwą kasuje historię cofania",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/post-editor/organisms/PostContentEditor.tsx",
+ "line": 87,
+ "evidence": "Panel przypisów zapisuje dokument prosto do formularza (:83-88), a useLocalizedBlocksHistory traktuje to jak podmianę z zewnątrz i zeruje stosy (:50-57). Test: duplikat bloku, potem „Usuń przypis nr 1”, które nie pyta o potwierdzenie. Przycisk Cofnij jest nieaktywny, więc nie da się nim przywrócić ani przypisu, ani wcześniejszych zmian. Działa tylko globalne Ctrl+Z, które cofnęło też duplikat bloku (E-01).",
+ "reproduction": "1. Zmień coś w treści. 2. Pod kanwą kliknij kosz przy przypisie. 3. Spróbuj kliknąć Cofnij. Jest: przycisk wyszarzony. Powinno: przypis wraca, a starsze kroki są nadal dostępne.",
+ "fix": "Prowadzić zmiany z panelu przypisów przez historię edytora bloków (history.setDoc) zamiast przez zapis pola formularza.",
+ "proof": "test",
+ "widgets": [
+  "paragraph"
+ ]
+}
+
+# {
+ "id": "E-27",
+ "title": "Pola panelu i treści bloków nie mają nazw dla czytnika ekranu",
+ "area": "a11y",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockSidebar.tsx",
+ "line": 270,
+ "evidence": "Etykiety stoją obok kontrolek bez powiązania htmlFor i id (między innymi :270, :308, :493, :517, :529). Przegląd panelu dla 12 typów: 53 z 65 kontrolek nie ma nazwy dostępnej, ma ją tylko przełącznik „Ukryj na opublikowanej stronie”. Bez nazwy są też pola tekstowe akapitu i nagłówka, pozycje listy i pola obrazu w kanwie. Uwaga w blockSidebar.test.tsx:175 tylko opisuje ten stan, nie uzasadnia go.",
+ "reproduction": "1. Zaznacz obraz i przejdź klawiszem Tab po polach panelu z włączonym czytnikiem ekranu. Jest: pola adresu, opisu alternatywnego i linku nie mają nazwy, więc nie wiadomo, co wpisać. Powinno: każde pole ogłasza swoją etykietę.",
+ "fix": "Powiązać etykiety z polami przez useId (wspólny komponent pola panelu). Dodać aria-label polom TipTapa, pozycjom listy i polom obrazu, najlepiej z nazwą typu bloku i numerem pozycji.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "image",
+  "list",
+  "quote",
+  "embed",
+  "video",
+  "callout",
+  "button",
+  "separator",
+  "code",
+  "html"
+ ]
+}
+
+# {
+ "id": "E-28",
+ "title": "Przenoszenie i akcje na blokach są bez myszy niewidoczne, nieme albo niedostępne",
+ "area": "a11y",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/molecules/SortableBlockItem.tsx",
+ "line": 212,
+ "evidence": "Uchwyt przeciągania i plus między blokami są przezroczyste i pojawiają się tylko pod kursorem (:212, NestedBlocksEditor.tsx:316, BlockInserter.tsx:226). Pasek akcji bloku w kontenerze ma klasy hidden i group-hover (NestedBlocksEditor.tsx:323), więc z klawiatury nie istnieje. dnd-kit nie dostał polskich komunikatów (BlockCanvas.tsx:476): test odczytuje angielską instrukcję i „Draggable item b_1a2b3c was moved over droppable area b_1a2b3c.”. Po przesunięciu, duplikacji i usunięciu bloku nie ma komunikatu, a po usunięciu z paska fokus spada na BODY. W menu „Przekształć w” strzałki nie przenoszą fokusu.",
+ "reproduction": "1. Przejdź klawiszem Tab do bloku w kolumnie i spróbuj go usunąć lub przesunąć. Jest: żadnego przycisku nie da się osiągnąć. 2. Usuń blok z paska klawiszem Enter. Jest: fokus wraca na początek strony, bez informacji o usunięciu. Powinno: akcje są dostępne, ogłaszane, a fokus przechodzi na sąsiedni blok.",
+ "fix": "Pokazywać uchwyty i paski także przy fokusie (focus-visible, group-focus-within), jak już robi BlockListView. Przekazać do DndContext polskie i angielskie komunikaty z nazwą typu i pozycją. Dodać ogłoszenia akcji i przenosić fokus na sąsiada po usunięciu.",
+ "proof": "test"
+}
+
+# {
+ "id": "E-29",
+ "title": "Pisanie zwalnia wraz z długością wpisu, bo każdy znak przerysowuje wszystkie bloki",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockCanvas.tsx",
+ "line": 491,
+ "evidence": "W katalogu edytora bloków nie ma ani jednego React.memo. Każdy znak przerysowuje wszystkie wiersze i jeszcze raz po echu z formularza (2 zatwierdzenia na znak). Mediana na znak, build deweloperski Reacta: 46 ms przy 10 blokach, 276 ms przy 100, 865 ms przy 300. Build produkcyjny: 89, 170 i 637 ms. Pomiary w happy-dom na współdzielonej, obciążonej maszynie, więc to górne granice. Profil przy 100 blokach: 30% react-dom, 32% inne biblioteki, 14% odśmiecanie, 9% kod aplikacji, tylko 2% emulator DOM, więc koszt nie jest artefaktem testu. Wzrost jest liniowy.",
+ "reproduction": "1. Otwórz wpis z ponad 100 blokami i pisz szybko w dowolnym akapicie. Jest: koszt każdego znaku rośnie z liczbą bloków, przy długich wpisach litery będą się spóźniać (w prawdziwej przeglądarce nie mierzono). Powinno: koszt znaku nie zależy od długości wpisu.",
+ "fix": "Opakować wiersz i edytor bloku w React.memo ze stabilnymi funkcjami po id, a pasek i panel wstawiania montować tylko dla aktywnego wiersza. Dodać test budżetu renderów całej kanwy, wzorem toolbarRenderBudget.test.tsx.",
+ "proof": "test"
+}
+
+# {
+ "id": "E-30",
+ "title": "Zaznaczanie bloków: Delete na jednym bloku nic nie robi, a prawy przycisk gubi zaznaczenie wielu",
+ "area": "ux",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockCanvas.tsx",
+ "line": 231,
+ "evidence": "Delete i Backspace działają dopiero przy niepustym selectedIds (:231-239), a zwykły klik ustawia tylko activeId. Test: aktywny separator, a Delete, Enter i strzałka nie zmieniają niczego. Prawy przycisk na jednym z czterech zaznaczonych bloków czyści zaznaczenie (SortableBlockItem.tsx:193) i „Usuń” kasuje tylko ten jeden. Przy zaznaczeniu wielu bloków Alt+strzałka nie działa, a panel pisze „Wybierz blok…”, więc operacje zbiorcze są dostępne tylko skrótami.",
+ "reproduction": "1. Kliknij separator i naciśnij Delete. Jest: nic się nie dzieje. Powinno: separator znika. 2. Zaznacz cztery bloki, kliknij jeden prawym przyciskiem i wybierz „Usuń”. Jest: znika jeden. Powinno: znikają wszystkie zaznaczone.",
+ "fix": "Traktować aktywny blok nietekstowy jako zaznaczenie jednoelementowe. Prawy przycisk w obrębie zaznaczenia niech je zachowuje. W panelu przy wielu blokach pokazać ich liczbę i akcje zbiorcze.",
+ "proof": "test",
+ "widgets": [
+  "separator"
+ ]
+}
+
+# {
+ "id": "E-31",
+ "title": "Polskie teksty w angielskim interfejsie edytora bloków",
+ "area": "i18n",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/molecules/SlashMenu.tsx",
+ "line": 63,
+ "evidence": "Opisy typów są w rejestrze tylko po polsku. Test w EN: menu „/” pokazuje „Paragraph” z opisem „Tekst z formatowaniem inline.”, a panel wstawiania ma te opisy w dymkach (BlockInserter.tsx:389). Panel opcji po poprawce z 2026-10-18 już je w EN ukrywa. Po polsku zostaje też 9 z 11 nazw kolorów nagłówka (HeadingWidgetToolbar.tsx:27-38), tekst „Pozycja listy…” (ListBlock.tsx:149) oraz, z lektury, etykiety „slug-nagłówka” (HeadingWidgetToolbar.tsx:264) i „id-bloku” (GenericWidgetToolbar.tsx:236).",
+ "reproduction": "1. Ustaw angielski język panelu. 2. W pustym akapicie wpisz „/”. Jest: angielskie nazwy z polskimi opisami. Powinno: wszystko po angielsku.",
+ "fix": "Przenieść opisy typów, nazwy kolorów i te etykiety do słownika PL i EN. Do tego czasu nie pokazywać opisów poza polskim interfejsem, tak jak w panelu opcji.",
+ "proof": "test",
+ "widgets": [
+  "heading",
+  "list"
+ ]
+}
+
+# {
+ "id": "E-32",
+ "title": "Okno edytora treści w builderze zawsze otwiera wersję polską",
+ "area": "i18n",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/builder/ui/organisms/widget-properties/RichTextEditor.tsx",
+ "line": 37,
+ "evidence": "Komponent dostaje język z buildera, ale go nie używa (:37), a edytor zawsze startuje od „pl” (useLocalizedBlocksHistory.ts:33). Test: builder ustawiony na EN, a okno pokazuje bloki PL. Fokus po otwarciu stoi na przycisku „Zamknij”, a okno nie ma opisu dla czytnika ekranu.",
+ "reproduction": "1. Przełącz builder na EN i otwórz edycję treści widgetu. 2. Zacznij pisać po angielsku. Jest: tekst trafia do wersji polskiej, jeśli redaktor nie zauważy przełącznika. Powinno: okno otwiera się w języku buildera.",
+ "fix": "Przekazać język buildera do PostBlockEditor jako początkowy, ustawić fokus na pierwszym bloku i dodać DialogDescription.",
+ "proof": "test",
+ "widgets": [
+  "rich-text"
+ ]
+}
+
+# {
+ "id": "E-33",
+ "title": "Widok kodu gubi ukrycie, wyrównanie i marginesy oraz podwaja znacznik <p>",
+ "area": "funkcja",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/gutenberg.ts",
+ "line": 440,
+ "evidence": "Eksport akapitu dokłada <p> do treści, która już go ma (:440), i nie zapisuje pola style. Test: ukryty akapit „Tajne” daje „<p><p>Tajne</p></p>”, a po wczytaniu z powrotem jest zwykłym, widocznym akapitem. Komentarz w CodeViewDialog obiecuje pełną przenośność treści. Zwykłe kopiowanie bloków (Ctrl+C) zachowuje wszystko.",
+ "reproduction": "1. We wpisie z ukrytym akapitem otwórz widok kodu i skopiuj całość. 2. Wklej ją do innego wpisu. Jest: ukryty akapit jest widoczny, bez wyrównania i marginesów. Powinno: bloki odtwarzają się bez zmian.",
+ "fix": "Zapisywać style w atrybutach komentarza wp: i odczytywać je w parseGutenberg. Nie dodawać <p>, gdy treść już go zawiera, a akapit wielokrotny eksportować jako osobne bloki.",
+ "proof": "test",
+ "widgets": [
+  "paragraph"
+ ]
+}
+===== audyt:D bloki: specyfikacja, edycja, renderer coverage,findings
+COVERAGE: ZAKRES I METODA. Wszystkie 101 typów z BLOCK_SPECS przemiecione skryptami vitest/happy-dom, a wątpliwe miejsca powtórzone w prawdziwym Chrome:
+- create() -> schemat -> edytor -> strona publiczna PL i EN;
+- każda kontrolka edytorów i pasków narzędzi kontra publiczny HTML (zapis klucza i jego odczyt);
+- style.align / marginTop / marginBottom / hidden na wierzchu dokumentu i w kontenerach;
+- 120 przekształceń bloków; eksport i ponowny import 101 typów;
+- realistyczny markup WordPressa dla wklejki, WXR i WordPress.com; wklejka z Worda, Google Docs i stron www;
+- 7629 renderów wartości brzegowych, 1690 renderów złośliwych adresów i HTML-a, adresy bez schematu;
+- nowe linie i znaki < > & w każdym polu; wpisywanie znak po znaku w 294 polach;
+- zapytania i stany puste bloków z danymi, dwie instancje i dwa dokumenty na jednej stronie, render bez kontekstu wpisu, renderToString po prefetchu;
+- skan polskich i angielskich napisów wpisanych na sztywno.
+Geometrię mierzono w Chrome przy 360, 390, 768, 1280, 1440 i 1920 px na skompilowanym CSS. Endpoint audio uruchomiono przez prawdziwy handler z atrapą dostawcy. Funkcje indeksu wyszukiwarki uruchomiono z migracji na jednorazowym lokalnym Postgresie 16 (już usunięty). Przeczytano istniejące bramki. Zachowania z zapisanym uzasadnieniem pominięto, np. post-stats bez wyświetleń, ocena tylko w localStorage i pozycje bez tytułu.
+
+PROOF. `test` = zachowanie odtworzone skryptem lub w Chrome; `reading` = tylko lektura kodu. Gdy w jednym ustaleniu część pochodzi z lektury, jest to napisane w evidence.
+
+NIE SPRAWDZONO:
+- prawdziwej bazy, RLS i izolacji najemców (zapytania tylko na atrapie; wyzwalacz zgód w D-01 tylko przeczytany);
+- importu z żywego WordPressa;
+- czytników ekranu i trybu ciemnego;
+- menu „/” i części BlockInserter (poza opisami);
+- wszystkich 17 rodzajów wykresu: chart i data-map przemiecione na danych domyślnych, edytory przeczytane;
+- dwóch wcześniejszych audytów z docs/ (nie czytano).
+
+ŚCIEŻKI. Pole `file` ma ścieżkę bezwzględną. Pozostałe pliki podano nazwą lub końcówką ścieżki w /home/user/neweustrategies-dc633fb5. Pliki śledzone nietknięte, katalog src/__audit_tmp__/D usunięty.
+
+# {
+ "id": "D-01",
+ "title": "Formularz kontaktowy bez pola zgody zapisuje zgodę RODO, której nikt nie wyraził",
+ "area": "bezpieczenstwo",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/MarketingContactFormView.tsx",
+ "line": 75,
+ "evidence": "`useState(!requireConsent)` daje `consent=true`, gdy redaktor wyłączy wymaganie zgody (MarketingBlocks.tsx:376-384), a `consents` jest wtedy `undefined` (l. 103-105). Test: zero pól wyboru, w ładunku `consent: true`. Z lektury: serwer zapisuje tę wartość (contact.functions.ts:440), a wyzwalacz `contact_messages_to_lead` (migracja 20261012180900, l. 299-310) dopisuje do `crm_consent_log` wiersz `rodo`, `given=true`, ze zdaniem „Wyrażam zgodę na przetwarzanie moich danych osobowych…”, IP i user-agentem. Fałszywe `true` omija też politykę najemcy, w której zgoda jest wymagana (migracja 20260706195647:159). Ta sama wada jest w ContactFormView.tsx:340 (widget buildera). Komentarz w src/components/pages/ContactForm.tsx:8-13 opisuje identyczny, już naprawiony błąd (art. 7 ust. 1 RODO). Bramka marketingContactFormView.test.tsx:85 utrwala `consent:true` bez uzasadnienia.",
+ "reproduction": "1. Wstaw blok „Formularz kontaktowy” i wyłącz wymaganie zgody. 2. Opublikuj i wyślij formularz jako gość; nie ma żadnego pola wyboru. 3. Wiadomość ma `consent=true`, a rejestr zgód CRM dostaje dowód zgody. Powinno być: brak pola = brak zgody w rejestrze.",
+ "fix": "W obu widokach wysyłać `consent: requireConsent && consent` i poprawić bramkę. Jednocześnie rozstrzygnąć politykę: przy `consent=false` serwer odrzuci formularz (`policy_violation:required:consent`). Albo zablokować przełącznik, gdy polityka najemcy wymaga zgody, albo zwolnić z niej formularz bez pola tak jak rekrutacyjny (contact.functions.ts:264-285), zapisując `false`.",
+ "proof": "test",
+ "widgets": [
+  "contact-form"
+ ]
+}
+
+# {
+ "id": "D-02",
+ "title": "Przypis z ukrytego bloku jest publikowany w sekcji „Przypisy”",
+ "area": "funkcjonalnosc",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/renderer/footnotes.ts",
+ "line": 102,
+ "evidence": "`precomputeFootnotes` przechodzi wszystkie bloki bez sprawdzenia `style.hidden` (wywołanie BlocksRenderer.tsx:72), a ukrywanie działa dopiero przy renderze (l. 90). Test: ukryty akapit z `[fn]POUFNA TREŚĆ[/fn]` między dwoma jawnymi. W sekcji przypisów widać „[2] POUFNA TREŚĆ”, tekst ma numery 1 i 3, a link powrotny prowadzi donikąd. Przełącznik nazywa się „Ukryj na opublikowanej stronie”. Poprawny wzorzec: bodyStartText.ts:53.",
+ "reproduction": "1. Dodaj akapit z przypisem. 2. W panelu bloku włącz „Ukryj na opublikowanej stronie”. 3. Opublikuj. Czytelnik widzi treść ukrytego przypisu i dziurę w numeracji. Powinno być: ani przypisu, ani zużytego numeru.",
+ "fix": "Na początku pętli pomijać `b.style?.hidden`, także w rekurencji po kontenerach i przy źródłach wykresów. Dodać bramkę: ukryty blok nie zużywa numeru.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "quote",
+  "list",
+  "table",
+  "html",
+  "spoiler",
+  "chart",
+  "data-map"
+ ]
+}
+
+# {
+ "id": "D-03",
+ "title": "Spis treści pokazuje ukryte nagłówki, a pomija nagłówki w kontenerach i H1",
+ "area": "funkcjonalnosc",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/toc/settings.ts",
+ "line": 152,
+ "evidence": "`extractHeadingsFromBlockList` bierze każdy blok `heading` z listy najwyższego poziomu i nie sprawdza `style.hidden`. Test: ukryty nagłówek jest pozycją spisu z linkiem do nieistniejącej kotwicy, nawet gdy jest jedyny. Dotyczy bloku `toc` i spisu w treści wpisu (InlineToc.tsx:25, gdy włączone `showInBody`). Nagłówki w grupie, kolumnach i siatce nie trafiają do spisu; komentarz anchors.ts:86-91 tylko stwierdza ten stan. H1 jest publikowany jako `<h2>` (renderer/atoms.tsx:71), ale spis traktuje go jako poziom 1 i pomija.",
+ "reproduction": "1. Dodaj blok „Spis treści”, dwa nagłówki H2 i trzeci H2 „ROBOCZE” z włączonym ukryciem, a jeden nagłówek włóż do grupy. 2. Opublikuj. Spis pokazuje „ROBOCZE” (klik nic nie robi), a nagłówka z grupy nie ma.",
+ "fix": "Pomijać `b.style?.hidden`, schodzić rekurencyjnie do kontenerów i liczyć poziom tak samo jak renderer (minimum 2). `resolveBlockAnchors` musi objąć ten sam zbiór, żeby kotwice się zgadzały.",
+ "proof": "test",
+ "widgets": [
+  "toc",
+  "heading"
+ ]
+}
+
+# {
+ "id": "D-04",
+ "title": "Przekształcenie bloku gubi `style`: ukryty blok staje się publiczny",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/transforms.ts",
+ "line": 157,
+ "evidence": "`transformBlock` buduje nowe bloki bez pola `style` we wszystkich gałęziach (l. 166-253); BlockCanvas.tsx:519 wstawia wynik wprost. Test: w 120 przekształceniach `style` zachowało się 0 razy. Przepada ukrycie, wyrównanie i marginesy.",
+ "reproduction": "1. Ukryj akapit przełącznikiem „Ukryj na opublikowanej stronie”. 2. Z menu bloku wybierz przekształcenie na „Cytat”. 3. Zapisz. Treść, która miała być niewidoczna, jest na stronie, a edytor nie daje żadnego znaku.",
+ "fix": "Przenosić `block.style` na każdy blok wynikowy (przy podziale listy na akapity na wszystkie; margines górny tylko na pierwszy, dolny na ostatni). Dodać bramkę w pętli po wszystkich parach typów.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "list",
+  "quote",
+  "pullquote",
+  "callout",
+  "details",
+  "code",
+  "preformatted",
+  "verse",
+  "html",
+  "table"
+ ]
+}
+
+# {
+ "id": "D-05",
+ "title": "Wersja audio artykułu pomija wszystkie akapity i czyta na głos ukryte bloki",
+ "area": "dzialanie",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/routes/api/public/post-tts.ts",
+ "line": 95,
+ "evidence": "`blocksToText` czyta z akapitu `text || content || quote` (l. 95-103), a akapit zapisuje tekst w `data.html` (create() daje `{\"html\":\"\"}`). Test przez prawdziwy handler: nagłówek i dwa akapity -> do syntezy idzie „Tytuł. Wnioski”; same akapity -> sam tytuł albo stara treść z `content_pl`. Nie ma sprawdzenia `style.hidden`: „POUFNY NAGŁÓWEK”, „POUFNY CYTAT” i „POUFNY HTML” trafiły do nagrania. Bloki z grup i kolumn są pomijane, a w cytacie zostaje dosłowne `[fn]…[/fn]`. Bramka -post-tts.test.ts:831 podaje akapit w nieistniejącym kształcie `{text}` i sprawdza tylko nagłówek.",
+ "reproduction": "1. Napisz w CMS Gutenberg wpis: nagłówek i kilka akapitów. 2. Opublikuj i na stronie włącz odsłuch. Lektor czyta tytuł i śródtytuły, bez treści artykułu. Powinien czytać cały widoczny tekst.",
+ "fix": "Dla `paragraph` czytać `data.html`, pomijać `style.hidden`, schodzić do kontenerów i usuwać `[fn]…[/fn]`. Najlepiej jedna wspólna funkcja „widoczny tekst dokumentu” (wzorzec: bodyStartText.ts). W bramce użyć danych z `BLOCK_SPECS.*.create()`.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "quote",
+  "list",
+  "html",
+  "faq",
+  "group",
+  "columns"
+ ]
+}
+
+# {
+ "id": "D-06",
+ "title": "Wklejka z Google Docs zlewa cały dokument w jeden akapit",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/wordPaste.ts",
+ "line": 895,
+ "evidence": "Docs owija cały schowek w `<b id=\"docs-internal-guid-…\" style=\"font-weight:normal\">`. `convertChildren` traktuje to jako element inline na poziomie bloku (l. 895-902) i robi z niego jeden `paragraph(inlineHtml(child))`. Test: nagłówek, akapit, lista zagnieżdżona i tabela -> jeden akapit ze sklejonymi słowami („Nagłówek GDocsGruby zwykły … JedenJeden.jeden”). Chrome potwierdza strukturę: dzieci body to `B#docs-internal-guid…` i `BR`. Bramka wordPaste.test.ts:217 ma w tym owinięciu tylko jeden `<p>`.",
+ "reproduction": "1. W Google Docs zaznacz nagłówek, dwa akapity i listę, skopiuj. 2. Wklej na kanwę albo w pusty akapit. Powstaje jeden akapit bez nagłówków, list i podziału. Powinny powstać osobne bloki.",
+ "fix": "Gdy element inline zawiera elementy blokowe (p, h1-h6, ul, ol, table, div, figure), rozwinąć go rekurencyjnie przez `convertChildren`. Dodać bramkę z prawdziwym, wieloblokowym schowkiem Docs.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "list",
+  "table"
+ ]
+}
+
+# {
+ "id": "D-07",
+ "title": "Import list z WordPressa 6.1+ niszczy listy",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/gutenberg.ts",
+ "line": 209,
+ "evidence": "`openAgainRe` kończy się na `\\\\b`, więc dla `list` pasuje też `wp:list-item`. Licznik zagnieżdżeń rozjeżdża się i blok listy zamyka się za wcześnie. Test na markupie z `wp:list-item`: pusta lista `<ul></ul>`, a pozycje jako akapity z zawartością `<li>Drugi</li>`; tekst pozycji nadrzędnej z podlistą ginie. Dotyczy wklejki bloków WP i importu WXR, bez ostrzeżenia.",
+ "reproduction": "1. W WordPressie 6.1+ skopiuj blok listy z podlistą albo wyeksportuj wpis do WXR. 2. Wklej lub zaimportuj. Na stronie jest pusta lista i luźne akapity, część tekstu znika.",
+ "fix": "Zastąpić `\\\\b` przez `(?![a-z0-9-])`, a `core/list` budować z całego wnętrza razem z `wp:list-item` i poziomami zagnieżdżenia. Dodać bramkę na markupie WP 6.1+.",
+ "proof": "test",
+ "widgets": [
+  "list"
+ ]
+}
+
+# {
+ "id": "D-08",
+ "title": "Import z WordPress.com gubi osadzone filmy",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/migrate.ts",
+ "line": 233,
+ "evidence": "`<figure>` bez `<img>` staje się blokiem `html` z całym `<figure>` (l. 215-233), a sanitizer usuwa z niego `<iframe>`. Test i Chrome: z filmu YouTube z podpisem zostaje na stronie tylko „Podpis filmu”. Funkcja `standaloneIframeBlock` (l. 166) istnieje, ale w tej gałęzi nie jest używana. Ścieżka: wordpress-import.functions.ts:1161 -> `parseGutenberg` -> `htmlToBlocks`.",
+ "reproduction": "1. Zaimportuj z WordPress.com wpis z osadzonym filmem w bloku „Osadź”. 2. Otwórz stronę. Filmu nie ma, został sam podpis, a import nie zgłasza straty.",
+ "fix": "W gałęzi `figure` wykrywać `<iframe>`, `<video>` i `<audio>`, zwracać blok `embed`, `video` lub `audio` i przenosić `figcaption` do podpisu. Dodać bramkę na wyrenderowanym HTML-u WordPressa.",
+ "proof": "test",
+ "widgets": [
+  "embed",
+  "video",
+  "audio"
+ ]
+}
+
+# {
+ "id": "D-09",
+ "title": "Import WordPressa: przyciski znikają, a treść spoza komentarzy `wp:` przepada",
+ "area": "funkcja",
+ "severity": "P1",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/gutenberg.ts",
+ "line": 401,
+ "evidence": "`core/buttons` i `core/button` zwracają `{href, text, variant}` (l. 397-401), a edytor i renderer czytają `label`; bez etykiety nic nie jest publikowane. Dwa przyciski w jednym `wp:buttons` zlewają się w jeden. `parseGutenberg` (l. 415-427) bierze tylko tokeny z komentarzy, więc klasyczny HTML między blokami znika po cichu, gdy wpis ma choć jeden blok. Wszystko potwierdzone testem. Bramka gutenberg.branches.test.ts:566 utrwala klucz `text` bez uzasadnienia.",
+ "reproduction": "1. Zaimportuj wpis z dwoma przyciskami i akapitem w klasycznym HTML-u między blokami. 2. Na stronie nie ma przycisków ani tego akapitu, a import nie ostrzega.",
+ "fix": "Zapisywać `label` i tworzyć osobny przycisk na każdy `wp:button` (blok `buttons`). W tokenizerze zamieniać tekst między tokenami na bloki przez `htmlToBlocks`. Poprawić bramkę i dodać test treści mieszanej.",
+ "proof": "test",
+ "widgets": [
+  "button",
+  "buttons",
+  "html",
+  "paragraph"
+ ]
+}
+
+# {
+ "id": "D-10",
+ "title": "Wyszukiwarka znajduje wpisy po treści ukrytych bloków i po nazwach technicznych",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/supabase/migrations/20260628211642_1cb94da6-305b-4a09-a5b1-e39885a2c8ef.sql",
+ "line": 9,
+ "evidence": "`nes_jsonb_text` zbiera każdy napis z `blocks_data`: bloki ukryte, typy, identyfikatory, adresy i nazwy wariantów. Test na lokalnym Postgresie 16 z funkcjami z migracji: „Kowalskiego” z ukrytego cytatu znajduje wpis. „lista”, „image”, „video”, „quote”, „button” i „default” znajdują każdy wpis z takim blokiem, a „paragraph” każdy wpis z akapitem. Fragment wyniku nie cytuje ukrytej treści, ale samo trafienie zdradza, że słowo jest we wpisie.",
+ "reproduction": "1. Ukryj w opublikowanym wpisie blok z nazwiskiem i wyszukaj to nazwisko na stronie. Wpis jest w wynikach. 2. Wyszukaj „lista”. Dostajesz wszystkie wpisy z blokiem listy, także niezwiązane z tematem.",
+ "fix": "Nową migracją dodać funkcję, która pomija bloki z `style.hidden=true` i klucze strukturalne (`id`, `type`, `variant`, `url`, `href`, `src`…, jak STRUCTURAL_KEYS w readingTime.ts), a potem przeliczyć `search_vector`.",
+ "proof": "test"
+}
+
+# {
+ "id": "D-11",
+ "title": "Pozostałe ciche straty przy imporcie WordPressa i wklejce z sieci",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/gutenberg.ts",
+ "line": 315,
+ "evidence": "Test na typowym markupie. `stripTags` nie dekoduje encji: nagłówek pokazuje dosłowne „Tom &amp;amp; Jerry”, a kotwica brzmi `tom-amp-jerry`. Kod, `preformatted` i `verse` tracą podziały wierszy (l. 329-335, 354-362). Ginie link obrazka (l. 349), podpisy i linki galerii (268-283), obraz cover i media-text oraz tytuł `details` (251-265). Wideo, audio i plik stają się gołym adresem (370-394), odstęp widoczną linią (363-365), H5 i H6 nagłówkiem H4 (314). W wyrenderowanym HTML-u (`htmlToBlocks`) sklejają się akapity cytatu z autorem i listy zagnieżdżone, a linki w pozycjach list przepadają. Wklejka z sieci gubi `<iframe>` i skleja `details`.",
+ "reproduction": "1. Zaimportuj wpis z nagłówkiem „Tom & Jerry”, kodem w 3 wierszach, obrazkiem z linkiem i galerią z podpisami. 2. Porównaj ze stroną: widać encję, kod w jednym wierszu, brak linku i podpisów.",
+ "fix": "Dekodować encje po `stripTags`, dla kodu i wiersza zachować znaki nowej linii, mapować `wp:gallery`, `wp:cover`, `wp:media-text`, `wp:details`, `wp:video`, `wp:audio`, `wp:file` i `wp:spacer` na własne typy bloków. Każdą stratę wpisać do raportu importu.",
+ "proof": "test",
+ "widgets": [
+  "heading",
+  "code",
+  "preformatted",
+  "verse",
+  "image",
+  "gallery",
+  "cover",
+  "media-text",
+  "details",
+  "video",
+  "audio",
+  "file",
+  "spacer",
+  "quote",
+  "list"
+ ]
+}
+
+# {
+ "id": "D-12",
+ "title": "Widok kodu obiecuje odtworzenie treści, a 90 ze 101 typów bloków przepada",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/gutenberg.ts",
+ "line": 481,
+ "evidence": "Opis mówi „wklejenie jej do edytora bloków odtwarza treść” (i18n-admin-blocks.ts:105 i :793). Nieobsłużony typ zapisuje pusty blok `wp:html`, bo ma dane w innych kluczach niż `html`. Test eksport -> import: 5 typów bez zmian (akapit, obraz, prosta lista, cytat, html), 6 zmienionych, 90 pustych. Formatowanie w nagłówku i pozycji listy wraca jako dosłowne `&lt;strong&gt;` (l. 446, 454). Przycisk traci etykietę (`text` zamiast `label`), kod język i wiersze, obraz link, szerokość i źródło, spoiler ukrycie treści. Bramka gutenberg.branches.test.ts:720 nazywa to „bezstratnością serializacji”.",
+ "reproduction": "1. Zbuduj wpis z FAQ, tabelą, przyciskiem i listą z pogrubieniem. 2. „Widok kodu” -> kopiuj -> wklej w nowym wpisie. FAQ i tabela znikają, przycisk jest pusty, lista pokazuje znaczniki HTML.",
+ "fix": "Dołączać do eksportu bezstratny zapis bloków (ten sam znacznik, którego używa clipboard.ts) i czytać go przed markupem WP. Jeśli nie, uczciwie wypisać w oknie bloki, których eksport nie obejmuje. Poprawić bramkę.",
+ "proof": "test"
+}
+
+# {
+ "id": "D-13",
+ "title": "Przekształcenia bloków tracą treść i publikują surowe `[fn]`",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/transforms.ts",
+ "line": 187,
+ "evidence": "Test wszystkich par:
+- autor cytatu (`cite`) ginie przy każdej zmianie, nawet cytat <-> cytat wyróżniony;
+- linki i pogrubienia giną przy zmianie na listę, cytat, ramkę i szczegóły;
+- lista traci poziomy, `start` i numerowanie;
+- dwuakapitowy akapit -> nagłówek publikuje `<h2 id=\"pierwszy-akapitdrugi-akapit\">Pierwszy akapit<p>Drugi akapit</p></h2>`;
+- HTML -> nagłówek wkłada `<ul>` do `<h2>`; nagłówek traci kotwicę;
+- akapit z przypisem zmieniony na cytat wyróżniony, ramkę, szczegóły, wiersz lub preformatted pokazuje czytelnikowi dosłowne „[fn]Zob. raport 2025.[/fn]”.",
+ "reproduction": "1. Wpisz cytat z autorem, zmień go na „Cytat wyróżniony” i z powrotem: autora nie ma. 2. Akapit z przypisem zmień na ramkę i opublikuj: na stronie widać znaczniki [fn].",
+ "fix": "Przenosić `cite`, HTML inline, poziomy listy i kotwicę tam, gdzie cel je obsługuje. Przy zmianie na nagłówek dzielić na kilka bloków. Dla celów bez obsługi przypisów usuwać `[fn]` z komunikatem albo nie oferować przekształcenia.",
+ "proof": "test",
+ "widgets": [
+  "quote",
+  "pullquote",
+  "paragraph",
+  "heading",
+  "list",
+  "callout",
+  "details",
+  "verse",
+  "preformatted",
+  "html"
+ ]
+}
+
+# {
+ "id": "D-14",
+ "title": "Kolor tekstu, zakreślacz i wyrównanie akapitu oraz nagłówka widać tylko w edytorze",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/WordStyleToolbar.tsx",
+ "line": 339,
+ "evidence": "Pasek zapisuje kolor (l. 339), zakreślenie (l. 363) i wyrównanie (l. 455-476) jako `style=\"…\"` w HTML-u akapitu (rozszerzenia: edit/Paragraph.tsx:123-125). Publiczny sanitizer usuwa atrybut `style`. Wyrównanie nagłówka trafia do `data.align` (HeadingWidgetToolbar.tsx:233-253), którego `renderHeading` (renderer/atoms.tsx:68-108) nie czyta. Test i Chrome: w kanwie widać efekt, na stronie zwykły tekst wyrównany do lewej, a zakreślenie ma domyślny kolor `<mark>`.",
+ "reproduction": "1. Zaznacz fragment, ustaw czerwony kolor i niebieskie zakreślenie, wyśrodkuj akapit i nagłówek. 2. Opublikuj. Na stronie nie ma koloru, wybranego zakreślenia ani wyśrodkowania.",
+ "fix": "Przepuszczać przez sanitizer zamkniętą listę: `color` i `background-color` sprawdzone przez `safeCssColor` oraz `text-align`, albo mapować je na klasy. W `renderHeading` honorować `data.align`. Dodać bramkę: każda opcja paska zmienia publiczny HTML.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading"
+ ]
+}
+
+# {
+ "id": "D-15",
+ "title": "Przełącznik „W spisie treści” nic nie robi, a przycisk H1 publikuje H2",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/HeadingWidgetToolbar.tsx",
+ "line": 279,
+ "evidence": "Przycisk zapisuje `data.inToc`, ale nikt go nie czyta (grep; test: nagłówek z `inToc:false` nadal jest w spisie). Pasek oferuje H1 (l. 134), a renderer podnosi poziom do 2 (renderer/atoms.tsx:71), więc H1 i H2 dają ten sam `<h2>`. Bramka headingWidgetToolbar.test.tsx:452-467 sprawdza tylko zapis klucza.",
+ "reproduction": "1. Wyłącz „W spisie treści” przy nagłówku i opublikuj: nagłówek dalej jest w spisie. 2. Ustaw H1: na stronie jest H2, a nagłówek wypada ze spisu (D-03).",
+ "fix": "W `extractHeadingsFromBlockList` pomijać `data.inToc === false`. Usunąć H1 z paska (tytuł strony jest już H1) albo opisać go jako H2. Bramka ma sprawdzać spis treści, nie sam zapis.",
+ "proof": "test",
+ "widgets": [
+  "heading",
+  "toc"
+ ]
+}
+
+# {
+ "id": "D-16",
+ "title": "Każdy link wstawiony w edytorze, także wewnętrzny, dostaje `nofollow`",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Paragraph.tsx",
+ "line": 117,
+ "evidence": "`Link.configure` podaje tylko klasę, więc zostają domyślne wartości TipTapa: `target=\"_blank\"` i `rel=\"noopener noreferrer nofollow\"`. Test: link do `/analizy/raport` w akapicie i nagłówku publikuje się z `nofollow`. HTML z serwera ma `target=\"_blank\"`, a przeglądarkowa polityka sanitizera go usuwa, więc zachowanie linku zależy od miejsca renderu. Okno linku (WordStyleToolbar.tsx:192-204) nie daje wyboru.",
+ "reproduction": "1. Zaznacz tekst, wstaw link do innego artykułu serwisu, opublikuj. 2. W źródle strony link ma `nofollow`: wyszukiwarki nie przekazują wartości linkom wewnętrznym i źródłom, a redaktor o tym nie wie.",
+ "fix": "Ustawić w `HTMLAttributes` `rel: null` i `target: null`; w oknie linku dodać opcje „Otwórz w nowej karcie” i „nofollow / sponsorowany”, a `rel` składać przy renderze jednakowo na serwerze i w przeglądarce. Zdecydować o już zapisanych linkach.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading"
+ ]
+}
+
+# {
+ "id": "D-17",
+ "title": "Adres wpisany bez `https://` daje martwy link albo element znika",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/WordStyleToolbar.tsx",
+ "line": 203,
+ "evidence": "Żadne pole adresu w edytorze bloków nie sprawdza ani nie uzupełnia schematu. Test z `www.example.org/raport`: link tekstowy, recenzja, produkt, hero, CTA, cennik, siatka funkcji, baner i karta ikony publikują adres względny (404). Przycisk, przyciski, link obrazka, link logotypu, plik, osadzenie, wideo, audio, okładka, ikony społecznościowe i profile zespołu tracą link albo znikają bez komunikatu. `link-preview` zamienia `/kontakt` w `https:///kontakt`. `redakcja@example.org` nie staje się `mailto:`.",
+ "reproduction": "1. W przycisku wpisz `www.example.org`. 2. Opublikuj: przycisk nie jest linkiem. 3. W akapicie wstaw link `example.org`: prowadzi do nieistniejącej podstrony serwisu.",
+ "fix": "Jedna wspólna normalizacja przy zatwierdzaniu pola: domena -> `https://…`, adres e-mail -> `mailto:`, ścieżki `/` i `#` bez zmian, reszta z błędem przy polu. Użyć jej w oknie linku i we wszystkich polach URL.",
+ "proof": "test",
+ "widgets": [
+  "paragraph",
+  "heading",
+  "button",
+  "buttons",
+  "image",
+  "video",
+  "audio",
+  "embed",
+  "file",
+  "cover",
+  "logo-grid",
+  "social-icons",
+  "team-grid",
+  "review",
+  "affiliate",
+  "hero",
+  "cta-section",
+  "pricing-table",
+  "feature-grid",
+  "alert-banner",
+  "banner-image",
+  "video-hero",
+  "icon-box",
+  "link-preview"
+ ]
+}
+
+# {
+ "id": "D-18",
+ "title": "Pasek ogólny widgetu: wyrównanie, szerokość, odstęp, tło i kotwica nie działają na stronie",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/GenericWidgetToolbar.tsx",
+ "line": 91,
+ "evidence": "Pasek (l. 91-172) pokazuje się przy każdym typie bez własnego paska (BlockEditRenderer.tsx:135), a komentarz l. 4-5 twierdzi, że renderery czytają te pola. Test: w 86 z 95 typów wszystkie 10 przycisków zmienia tylko `data`, nie stronę. `bg` nie czyta żaden renderer. Wyrównanie w pełni działa tylko w `buttons`, `social-icons` i `divider-text`; w icon-box, hero i video-hero „Do prawej” daje środek. W `site-logo` „Wąski” nadpisuje liczbową szerokość (240 -> 120 px). Ustawień nie da się wyczyścić. Sama kotwica jest już odnotowana jako `it.fails` (genericWidgetToolbar.test.tsx:495).",
+ "reproduction": "1. Wstaw licznik statystyk lub FAQ. 2. Kliknij „Do prawej”, „Wąski”, „Odstęp LG” i wybierz tło. 3. Opublikuj: strona się nie zmieniła.",
+ "fix": "Albo wspólna otoczka w `BlocksRenderer`, która czyta `align`, `width`, `padY`, `bg` i `anchor`, z możliwością wyzerowania, albo pokazywać tylko opcje obsługiwane przez dany typ. Bramka: każdy pokazany przycisk zmienia publiczny HTML.",
+ "proof": "test"
+}
+
+# {
+ "id": "D-19",
+ "title": "Bloki w kolumnach, grupach i siatkach nie mają panelu ustawień",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/PostBlockEditor.tsx",
+ "line": 133,
+ "evidence": "`activeBlock` jest szukany tylko wśród bloków najwyższego poziomu. Test: po kliknięciu bloku zagnieżdżonego panel jest pusty. Zagnieżdżony HTML pokazuje podpowiedź „edytuj surowy HTML w panelu „Blok” po prawej”, której nie da się wykonać. Nie można ustawić linku i wariantu przycisku (zostaje „#”), adresu, opisu alternatywnego i linku obrazka, okładki wideo, wariantu ramki i separatora, marginesów ani ukrycia.",
+ "reproduction": "1. Wstaw kolumny, w lewej dodaj przycisk. 2. Kliknij go i poszukaj pola linku: panel nic nie pokazuje. Przycisk publikuje się z linkiem „#”.",
+ "fix": "Szukać aktywnego bloku w całym drzewie (tree.ts i nested.ts mają potrzebne funkcje) i zapisywać zmianę pod jego ścieżką.",
+ "proof": "test",
+ "widgets": [
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid",
+  "button",
+  "image",
+  "html",
+  "video",
+  "callout",
+  "separator"
+ ]
+}
+
+# {
+ "id": "D-20",
+ "title": "Okładka: pole adresu znika po pierwszym znaku, brak nakładki i wysokości",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Cover.tsx",
+ "line": 20,
+ "evidence": "Jedyne pole adresu stoi w gałęzi `if (!url)` (l. 20-29) i zapisuje każdy znak, więc po „h” zostaje odmontowane. Test: `url:\"h\"`, pole nie istnieje, na stronie nic. Wartości `overlay` i `minHeight` (l. 17-18) nie mają żadnej kontrolki. Wklejenie całego adresu działa, ale potem nie można go zmienić.",
+ "reproduction": "1. Wstaw „Okładkę” i zacznij wpisywać adres obrazu. 2. Po pierwszej literze pole znika. Zostaje usunięcie bloku i wstawienie od nowa.",
+ "fix": "Trzymać pole adresu widoczne także przy wypełnionym `url` i zapisywać je po zatwierdzeniu (`MediaUrlDraftInput`, wybór z biblioteki). Dodać suwak nakładki i pole wysokości.",
+ "proof": "test",
+ "widgets": [
+  "cover"
+ ]
+}
+
+# {
+ "id": "D-21",
+ "title": "Siatka ma zawsze 3 kolumny",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/Group.tsx",
+ "line": 42,
+ "evidence": "Renderer czyta `columns` od 1 do 6 (renderer/organisms.tsx:109), create() ustawia 3 (registry.tsx:671), a edytor grupy, wspólny dla siatki, daje tylko tło i odstęp (l. 42-58). Test: żadna kontrolka edytora, paska ani panelu nie zmienia `columns`. Podobnie `columns` i `minLevel` bloku „Spis treści” są czytane, ale nie mają kontrolki.",
+ "reproduction": "1. Wstaw „Siatkę” i dodaj 4 bloki. 2. Szukaj liczby kolumn: nie ma jej. Na stronie układ 3 + 1.",
+ "fix": "Dodać wybór 1-6 kolumn w edytorze siatki i te same kolumny w podglądzie; uzupełnić brakujące kontrolki spisu treści.",
+ "proof": "test",
+ "widgets": [
+  "grid",
+  "toc"
+ ]
+}
+
+# {
+ "id": "D-22",
+ "title": "Hero i hero wideo nie są wyśrodkowane w pionie",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/MarketingViews.tsx",
+ "line": 80,
+ "evidence": "Warstwa treści ma `h-full` i `justify-center`, ale rodzic ma tylko `min-h` (l. 23-27), więc wysokość procentowa się nie liczy i tekst przykleja się do góry. To samo w ConversionViews.tsx:375. Chrome, 1440 px, wysokość „lg”: hero 92 px nad treścią i 443 px pod nią, hero wideo 47 i 487 px. Przy 360 px: 66/349 i 24/429.",
+ "reproduction": "1. Wstaw „Hero” z tytułem i przyciskiem, wysokość duża. 2. Otwórz stronę: treść stoi u góry, a dolna połowa jest pusta.",
+ "fix": "Nadać sekcji `flex` lub `grid`, a warstwie treści `flex-1` albo `min-h-[inherit]` zamiast `h-full`. Sprawdzić w Chrome wszystkie wysokości.",
+ "proof": "test",
+ "widgets": [
+  "hero",
+  "video-hero"
+ ]
+}
+
+# {
+ "id": "D-23",
+ "title": "Baner obrazkowy obcina na telefonie przycisk i tytuł",
+ "area": "ux",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/ConversionViews.tsx",
+ "line": 249,
+ "evidence": "Sekcja ma sztywne proporcje i `overflow-hidden`, a treść może być wyższa. Chrome, 360 px, 21:9 (domyślne): ramka 328×141 px. Przycisk o wysokości 40 px jest ucięty o 17 px przy krótkim tekście, a przy średnim niewidoczny. Przy 3:1 ucięte 33-59 px razem z tytułem, przy 16:9 22 px, przy 4:3 dobrze.",
+ "reproduction": "1. Wstaw „Baner obrazkowy” z tytułem, opisem i przyciskiem. 2. Otwórz stronę na telefonie: przycisk jest ucięty albo go nie ma.",
+ "fix": "Na wąskich ekranach zamiast sztywnej proporcji użyć minimalnej wysokości i pozwolić sekcji rosnąć (np. `min-h` + `md:aspect-*`).",
+ "proof": "test",
+ "widgets": [
+  "banner-image"
+ ]
+}
+
+# {
+ "id": "D-24",
+ "title": "Wyrównanie „Szerokie” zwęża blok, a „Pełna szerokość” zwykle nic nie zmienia",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/renderer/data.ts",
+ "line": 91,
+ "evidence": "`wide` to `max-w-5xl`, a kolumna wpisu jest szersza; komentarz w styles.css (ok. l. 5001-5005) mówi, że bloki mają ją wypełniać. Chrome: przy 1440 px kolumna ma 1175 px, obraz „szeroki” 1008 px; przy 1920 px 1528 i 1152 px. `full` zmienia tylko bloki tekstowe (850 -> 1175 px), nie obrazy, galerie i osadzenia.",
+ "reproduction": "1. Wstaw obraz i ustaw w panelu wyrównanie „Szerokie”. 2. Na dużym ekranie jest węższy niż bez ustawienia. 3. „Pełna szerokość” nie robi różnicy.",
+ "fix": "Zdefiniować obie szerokości względem kolumny artykułu: `wide` = pełna kolumna, `full` = wyjście poza kolumnę. Pokazać to samo w kanwie.",
+ "proof": "test",
+ "widgets": [
+  "image",
+  "gallery",
+  "video",
+  "embed",
+  "table"
+ ]
+}
+
+# {
+ "id": "D-25",
+ "title": "Dwa dokumenty na stronie: kliknięcie przypisu i spisu treści prowadzi do pierwszego artykułu",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/BlocksRenderer.tsx",
+ "line": 144,
+ "evidence": "Numeracja startuje od 1 w każdym dokumencie (l. 64), a identyfikatory `fn-1`, `fnref-1`, `footnotes-heading` (l. 136) i kotwice nagłówków nie mają przedrostka. Cel jest szukany przez `document.getElementById` (footnotes/navigation.ts:21). Test: kliknięcie [1] w drugim wpisie przenosi do „Przypis PIERWSZEGO wpisu”, a link spisu treści do nagłówka pierwszego. Komentarz footnotes.ts:250-262 sam nazywa taki stan szkodliwym.",
+ "reproduction": "1. Otwórz wpis z przypisami i przewiń do automatycznie doczytanego następnego wpisu. 2. Kliknij w nim [1]: strona wraca do przypisu poprzedniego artykułu. To samo przy dwóch widgetach „Tekst” na jednej stronie.",
+ "fix": "Dodać przedrostek dokumentu (np. `useId` albo id wpisu) do identyfikatorów przypisów i nagłówków, a cel szukać w obrębie `<article>`. Pierwszy dokument strony zostawić bez przedrostka, żeby zapisane linki działały.",
+ "proof": "test",
+ "widgets": [
+  "toc",
+  "heading",
+  "paragraph"
+ ]
+}
+
+# {
+ "id": "D-26",
+ "title": "W doczytanym następnym wpisie i w podglądzie znikają bloki zależne od wpisu",
+ "area": "zaleznosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/post/AutoLoadNextPost.tsx",
+ "line": 313,
+ "evidence": "`ContentRenderer` nie dostaje tu kontekstu bieżącego wpisu; w preview.$token.tsx:125 brakuje też `postId`. Test na prawdziwym `ContentRenderer`: tytuł, data, autor, zajawka, obraz wyróżniający, kategorie, sąsiedni wpis, czas czytania, bio autora i statystyki nie publikują nic, a okruszki to samo „Strona główna”. W podglądzie pusta jest też relacja na żywo (renderer/organisms.tsx:132).",
+ "reproduction": "1. Wstaw do wpisu blok „O autorze” i „Data wpisu”. 2. Otwórz link podglądu dla recenzenta: bloków nie ma, jest pusto bez komunikatu. 3. To samo w artykule doczytanym po przewinięciu.",
+ "fix": "Budować kontekst wpisu (id, slug, tytuły, daty, autor, kategorie, czas czytania) jedną wspólną funkcją i przekazywać go w obu miejscach, w podglądzie razem z `postId`.",
+ "proof": "test",
+ "widgets": [
+  "post-title",
+  "post-date",
+  "post-author",
+  "post-excerpt",
+  "post-featured-image",
+  "post-terms",
+  "post-navigation-link",
+  "reading-time",
+  "author-bio",
+  "post-stats",
+  "breadcrumbs",
+  "liveblog"
+ ]
+}
+
+# {
+ "id": "D-27",
+ "title": "Bloki z danymi w kolumnach i grupach nie mają treści w HTML-u z serwera",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/queries/blocks.ts",
+ "line": 799,
+ "evidence": "Prefetch przechodzi tylko `doc.blocks` i nie schodzi do kontenerów (wywołanie: $.tsx:741). Test: `latest-posts` na wierzchu daje zapytanie, w grupie i kolumnach żadnego. Po `renderToString` w kontenerze: najnowsze wpisy, kategorie i archiwa to „…”, a chmura tagów, nawigacja, pętla, więcej wpisów i sąsiedni wpis są puste. Z lektury: widget „Tekst” buildera nie jest prefetchowany wcale.",
+ "reproduction": "1. Wstaw „Najnowsze wpisy” do kolumny i opublikuj. 2. Zobacz źródło strony: listy nie ma, pojawia się dopiero po uruchomieniu skryptów i przesuwa treść. Wyszukiwarki widzą pusty blok.",
+ "fix": "Przejść drzewo rekurencyjnie (`left`, `right`, `children`), pomijając ukryte bloki, i objąć dokumenty z widgetu „Tekst”. Zachować limit równoległych zapytań pilnowany przez `check:ssr-budgets`.",
+ "proof": "test",
+ "widgets": [
+  "latest-posts",
+  "categories-list",
+  "archives",
+  "tag-cloud",
+  "navigation",
+  "query-loop",
+  "more-posts",
+  "post-navigation-link"
+ ]
+}
+
+# {
+ "id": "D-28",
+ "title": "„O autorze” z wybranym autorem pokazuje najpierw autora wpisu",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/PostContextViews.tsx",
+ "line": 124,
+ "evidence": "Gdy profil wskazany w bloku nie jest jeszcze wczytany, widok spada na `ctx.author` (l. 124), a prefetch rozgrzewa tylko autora wpisu (queries/blocks.ts:870-874). Test: HTML z serwera „Jan Autor”, po wczytaniu „Anna Nowak”. Z lektury: gdy profil wybranej osoby nie jest publiczny, błędny autor zostaje na stałe.",
+ "reproduction": "1. We wpisie Jana wstaw „O autorze” i wybierz Annę. 2. Otwórz stronę: przez chwilę, a w źródle strony zawsze, widać Jana.",
+ "fix": "Przy ustawionym `authorId` nie używać autora wpisu jako zastępstwa (szkielet albo nic) i dodać profil wskazany w bloku do prefetchu.",
+ "proof": "test",
+ "widgets": [
+  "author-bio"
+ ]
+}
+
+# {
+ "id": "D-29",
+ "title": "„Licznik wyświetleń wpisu” zawsze pokazuje „0 wyświetleń”",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/PostUtilityViews.tsx",
+ "line": 190,
+ "evidence": "`viewCount` jest tylko w typie kontekstu (postContext.tsx:70) i w danych przykładowych edytora (postContextPreview.ts:60); żadna trasa go nie ustawia (grep). Test: na stronie „0 wyświetleń”, a w edytorze przykładowa liczba. Komentarz FoxizExtraViews.tsx:117-119 podaje odwrotną zasadę: bez danych nic nie pokazywać. Bramka shareButtonsHydration.test.tsx utrwala zero bez uzasadnienia.",
+ "reproduction": "1. Wstaw blok „Wyświetlenia” (opis: „Licznik wyświetleń wpisu.”). 2. Opublikuj: każdy wpis, także popularny, ma „0 wyświetleń”.",
+ "fix": "Podać prawdziwą liczbę (istnieje tabela `post_views`) w kontekście wpisu albo nie renderować bloku, gdy liczby nie ma. Do tego czasu usunąć blok z listy wstawiania.",
+ "proof": "test",
+ "widgets": [
+  "post-views"
+ ]
+}
+
+# {
+ "id": "D-30",
+ "title": "Martwe opcje bloków dynamicznych",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/TagCloudView.tsx",
+ "line": 35,
+ "evidence": "Test i lektura:
+- `tag-cloud`: „Pokaż liczbę” renderuje `{showCount ? \"\" : \"\"}`, a wielkość czcionki wynika z hasza nazwy (l. 14-20), choć opis obiecuje „proporcjonalny rozmiar” (registry.tsx:726);
+- `categories-list`: `showCount` nigdy nie działa, bo zapytanie daje `count: 0` (queries/blocks.ts:215), a `hierarchical` nikt nie czyta;
+- `reading-time`: `wpm` jest pomijane na stronie wpisu (PostUtilityViews.tsx:154-158), wbrew komentarzowi l. 148-149;
+- `navigation`: `menuKey` trafia tylko do `aria-label`, menu to zawsze kategorie (NavLoopViews.tsx:38-44);
+- `read-more`: `text` nie jest publikowany.",
+ "reproduction": "1. Wstaw „Chmurę tagów” i zaznacz „Pokaż liczbę”: nic się nie zmienia. 2. W „Nawigacji” wybierz inne menu: na stronie dalej kategorie.",
+ "fix": "Doliczać liczbę wpisów w zapytaniach i od niej uzależnić rozmiar tagu, zbudować drzewo kategorii, honorować `wpm` i podłączyć prawdziwe menu, albo usunąć opcje, które nie będą działać.",
+ "proof": "test",
+ "widgets": [
+  "tag-cloud",
+  "categories-list",
+  "reading-time",
+  "navigation",
+  "read-more"
+ ]
+}
+
+# {
+ "id": "D-31",
+ "title": "„Podział strony” i „Więcej” nie mają żadnego działania",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/renderer/atoms.tsx",
+ "line": 403,
+ "evidence": "Oba bloki renderują pusty, ukryty `div` (l. 403-410). Nikt nie czyta `data-page-break` ani `data-read-more` (grep po src). Lista bloków obiecuje „Dzieli wpis na strony (paginacja).” (registry.tsx:592) i „Granica zajawki (Read More).” (registry.tsx:600).",
+ "reproduction": "1. Wstaw „Podział strony” w połowie długiego wpisu i opublikuj: wpis jest nadal na jednej stronie. 2. Wstaw „Więcej”: zajawka na liście się nie zmienia.",
+ "fix": "Dodać paginację (`?strona=n`) i skracanie zajawki do znacznika albo wycofać oba bloki z listy wstawiania, zostawiając renderer dla starych wpisów.",
+ "proof": "reading",
+ "widgets": [
+  "page-break",
+  "read-more"
+ ]
+}
+
+# {
+ "id": "D-32",
+ "title": "Pola liczbowe zmieniają wpisywaną liczbę",
+ "area": "ux",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/LatestPosts.tsx",
+ "line": 45,
+ "evidence": "Puste pole od razu wraca do wartości domyślnej, więc kolejne cyfry dopisują się do niej, a wynik jest przycinany. Test 294 pól i Chrome, po skasowaniu zawartości (wpisane -> wynik):
+- najnowsze wpisy 12 -> 50;
+- pętla 12 -> 24 (NavLoopBlocks.tsx:113);
+- powiązane 6 -> 12 (PostContextBlocks.tsx:687);
+- więcej wpisów 6 -> 12 (FoxizExtraBlocks.tsx:175);
+- chmura tagów 12 -> 200 (TagCloud.tsx:40-43);
+- logo 200 -> 480 (ContextBlocks.tsx:241);
+- czas czytania 180 -> 220180 (PostUtilityBlocks.tsx:77);
+- reset hasła 12 -> 64 (ResetPasswordForm.tsx:90), czyli hasło musi mieć 64 znaki.
+Zaznaczenie całości i pisanie działa.",
+ "reproduction": "1. W „Najnowszych wpisach” skasuj liczbę klawiszem Backspace i wpisz 12. 2. W polu i na stronie jest 50.",
+ "fix": "Użyć gotowego `ClampedNumberInput` (jest już w MarketingBlocks.tsx i PresentationBlocks.tsx): własny szkic podczas pisania, przycięcie i wartość domyślna dopiero po opuszczeniu pola.",
+ "proof": "test",
+ "widgets": [
+  "latest-posts",
+  "query-loop",
+  "related-posts",
+  "more-posts",
+  "tag-cloud",
+  "site-logo",
+  "reading-time",
+  "reset-password-form"
+ ]
+}
+
+# {
+ "id": "D-33",
+ "title": "Blok „Zaloguj / Wyloguj” domyślnie prowadzi do strony 404",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/registry.tsx",
+ "line": 986,
+ "evidence": "Domyślny `loginHref` to `/auth` (także renderer/organisms.tsx:432, FoxizExtraViews.tsx:268, FoxizExtraBlocks.tsx:124). Istnieją tylko trasy `/auth/activate` i `/auth/callback`. Lokalny podgląd: `/auth` -> 404, `/login` -> 200. Bramka foxizExtraViews.test.tsx:237 oczekuje `/auth` bez uzasadnienia.",
+ "reproduction": "1. Wstaw blok bez zmiany ustawień i opublikuj. 2. Jako gość kliknij „Zaloguj”: strona 404.",
+ "fix": "Zmienić wartość domyślną na `/login` we wszystkich czterech miejscach, a zapisane `/auth` traktować przy renderze jak `/login`. Poprawić bramkę.",
+ "proof": "test",
+ "widgets": [
+  "loginout"
+ ]
+}
+
+# {
+ "id": "D-34",
+ "title": "Formularze kont: domyślne linki wracają na tę samą stronę, „Zapamiętaj mnie” nic nie robi",
+ "area": "funkcja",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/registry.tsx",
+ "line": 443,
+ "evidence": "Domyślne `?mode=signup`, `?mode=reset` i `?mode=signin` (l. 443-444, 472, 494; AuthFormBlocks.tsx:553, 578, 1074, 1174) działają tylko na `/login`. Test z prawdziwym routerem: na `/strefa/logowanie` link „Załóż konto” daje `/strefa/logowanie/?mode=signup`, czyli ten sam formularz. Menu konta poprawnie używa `/login?mode=signup`. Z lektury: stan `remember` (AuthFormBlocks.tsx:426, 546) nie jest używany przy logowaniu.",
+ "reproduction": "1. Zbuduj własną stronę logowania z blokiem formularza. 2. Kliknij „Nie pamiętasz hasła?”: ta sama strona, nic się nie dzieje. 3. Odznacz „Zapamiętaj mnie”: sesja zachowuje się tak samo.",
+ "fix": "Domyślne adresy zmienić na `/login?mode=…`, a zapisane wartości zaczynające się od `?mode=` rozwijać do `/login` poza stroną logowania. Pole „Zapamiętaj mnie” podłączyć do trwałości sesji albo usunąć.",
+ "proof": "test",
+ "widgets": [
+  "login-form",
+  "register-form",
+  "lost-password-form"
+ ]
+}
+
+# {
+ "id": "D-35",
+ "title": "Recenzja bez kryteriów publikuje ocenę „0.0 / 10”",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/ReviewBlockView.tsx",
+ "line": 47,
+ "evidence": "Bez kryteriów średnia wynosi 0 i jest pokazywana jako ocena (l. 71); z tytułem trafia też do JSON-LD jako `ratingValue:\"0.0\"` (l. 57). Test: nowy blok na stronie to „0.0 / 10 Ocena ogólna”. Z lektury: JSON-LD nie ma `itemReviewed` ani `author`, których wyszukiwarki wymagają dla recenzji.",
+ "reproduction": "1. Wstaw „Recenzję”, wpisz tytuł i podsumowanie, nie dodawaj kryteriów. 2. Opublikuj: produkt ma ocenę 0,0, a wyszukiwarka dostaje ją w danych strukturalnych.",
+ "fix": "Bez kryteriów nie pokazywać pola oceny i nie emitować `reviewRating`; pustego bloku nie renderować. Uzupełnić `itemReviewed` i `author`.",
+ "proof": "test",
+ "widgets": [
+  "review"
+ ]
+}
+
+# {
+ "id": "D-36",
+ "title": "Przykładowe wartości nowych bloków trafiają na stronę, także angielską",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/blocks/registry.tsx",
+ "line": 233,
+ "evidence": "Test: create() -> render publiczny pokazuje treść przykładową. Przycisk „Kliknij” (l. 233), przyciski „Button” (683), wyszukiwarka „Szukaj…” (707) także na stronie EN, licznik „100+ / 50K / 99%”, cennik „Basic 0 / Pro 49” (1131), porównanie „Basic / Pro / Enterprise” (1361), „Sekcja 1/2”, postęp 50% (1058), mapa z Warszawą (1243), wykres „Seria A/B” (1437) i mapa danych ze zmyślonymi liczbami. Edytor nie odróżnia ich od treści redaktora.",
+ "reproduction": "1. Wstaw „Mapę danych” albo „Cennik” i zapisz bez uzupełnienia. 2. Na stronie są zmyślone liczby i ceny, na wersji EN polskie napisy.",
+ "fix": "Przykłady trzymać jako podpowiedzi pól albo oznaczać blok jako przykładowy (`demo`) do pierwszej edycji: nie publikować go, w kanwie pokazać plakietkę i ostrzec przed publikacją. Domyślne etykiety brać ze słownika języka dokumentu.",
+ "proof": "test",
+ "widgets": [
+  "button",
+  "buttons",
+  "search",
+  "stats-counter",
+  "pricing-table",
+  "comparison-table",
+  "accordion",
+  "tabs",
+  "progress-bar",
+  "map",
+  "chart",
+  "data-map"
+ ]
+}
+
+# {
+ "id": "D-37",
+ "title": "Tekst między „<” a „>” znika z opisów",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/sanitizePure.ts",
+ "line": 66,
+ "evidence": "`htmlToPlainText` usuwa wszystko między znakami `<` i `>`, a jest stosowane do zwykłych pól tekstowych (PresentationViews.tsx:493 i :589, ConversionViews.tsx:71 i :94, DataSocialViews.tsx:144). Test: „Wzrost < 5% & spadek > 3%” publikuje się jako „Wzrost 3%”.",
+ "reproduction": "1. W opisie planu, osi czasu, kroku lub w bio zespołu wpisz „Wzrost < 5% i spadek > 3%”. 2. Opublikuj: zdanie ma inny sens niż wpisane, bez ostrzeżenia.",
+ "fix": "Usuwać tylko prawdziwe znaczniki (`<` i litera lub `/`), a dla wartości bez znaczników zwracać tekst bez zmian. Dodać bramkę na nierówności.",
+ "proof": "test",
+ "widgets": [
+  "pricing-table",
+  "timeline",
+  "step-list",
+  "team-grid"
+ ]
+}
+
+# {
+ "id": "D-38",
+ "title": "Treść zamkniętych sekcji akordeonu i FAQ nie istnieje w HTML-u strony",
+ "area": "dzialanie",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/InteractiveViews.tsx",
+ "line": 98,
+ "evidence": "Treść jest renderowana tylko przy `isOpen` (l. 98-103), tak samo w FaqBlockView.tsx:60. Test renderu serwerowego: w HTML-u jest wyłącznie pierwsza, otwarta sekcja. Treści nie ma dla wyszukiwarek (FAQ ma ją tylko w JSON-LD), wyszukiwania w przeglądarce, wydruku i bez JavaScriptu. Bramka interactiveViews.test.tsx:48-53 opisuje ten stan bez uzasadnienia.",
+ "reproduction": "1. Opublikuj FAQ z pięcioma pytaniami. 2. Wydrukuj stronę albo szukaj w niej słowa z trzeciej odpowiedzi: odpowiedzi nie ma.",
+ "fix": "Zawsze renderować treść i ukrywać ją atrybutem `hidden=\"until-found\"` (z obsługą `beforematch`), a w stylach druku pokazywać wszystko.",
+ "proof": "test",
+ "widgets": [
+  "accordion",
+  "faq"
+ ]
+}
+
+# {
+ "id": "D-39",
+ "title": "Podziały wierszy giną w kilkunastu polach, a „markdown” w akordeonie nie działa",
+ "area": "funkcjonalnosc",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/InteractiveViews.tsx",
+ "line": 101,
+ "evidence": "Test: tekst w dwóch wierszach w polu wielowierszowym publikuje się w jednym w 17 polach, m.in. quote.text, pullquote.text, xquote.text, newsletter.description, affiliate.description, treść accordion i tabs, icon-box.description, testimonials.quote, hero i video-hero.subtitle, cta-section.description, contact-form.description, feature-grid.description, alert-banner.message, banner-image.description. Etykieta „Treść (HTML / markdown)” (i18n-admin-blocks.ts:2052, :3047) obiecuje markdown, a `**Ważne**` publikuje się z gwiazdkami.",
+ "reproduction": "1. W treści akordeonu wpisz dwa akapity rozdzielone pustym wierszem i `**Ważne**`. 2. Na stronie jest jeden ciąg z gwiazdkami.",
+ "fix": "W polach zwykłego tekstu dodać `whitespace-pre-line` (jak w ramce i osi czasu). Treść akordeonu i zakładek przepuścić przez istniejący parser z markdown.ts albo zmienić etykietę i zamieniać nowe linie na akapity.",
+ "proof": "test",
+ "widgets": [
+  "accordion",
+  "tabs",
+  "quote",
+  "pullquote",
+  "xquote",
+  "hero",
+  "video-hero",
+  "cta-section",
+  "testimonials",
+  "icon-box",
+  "alert-banner",
+  "banner-image",
+  "feature-grid",
+  "newsletter",
+  "affiliate",
+  "contact-form"
+ ]
+}
+
+# {
+ "id": "D-40",
+ "title": "Karuzela: niewidoczne slajdy są w kolejności Tab i nie ma przycisku pauzy",
+ "area": "a11y",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/MarketingViews.tsx",
+ "line": 325,
+ "evidence": "Test: linki nieaktywnych slajdów leżą w kontenerze `aria-hidden` (l. 325-332) i nadal przyjmują fokus, bo ukrywa je tylko przezroczystość. Autoodtwarzanie zatrzymuje wyłącznie najechanie myszą (l. 299-300): fokus klawiatury i dotyk go nie wstrzymują i nie ma przycisku zatrzymania (WCAG 2.2.2). Kropki nawigacji mają 6×6 px.",
+ "reproduction": "1. Opublikuj karuzelę z trzema slajdami z linkami i autoodtwarzaniem. 2. Przechodź Tabem: fokus znika na niewidocznych linkach. 3. Na telefonie nie da się zatrzymać zmiany slajdów ani trafić w kropkę.",
+ "fix": "Nieaktywnym slajdom dać `inert` albo `visibility:hidden`, wstrzymywać przy fokusie i dotyku, dodać przycisk pauzy oraz pole dotyku kropek co najmniej 24×24 px.",
+ "proof": "test",
+ "widgets": [
+  "image-carousel"
+ ]
+}
+
+# {
+ "id": "D-41",
+ "title": "Porównywarka zdjęć blokuje przewijanie strony na telefonie",
+ "area": "ux",
+ "severity": "P2",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/CompareSlider.tsx",
+ "line": 35,
+ "evidence": "Cały obszar ma `touch-none`, czyli `touch-action:none`. Chrome z emulacją dotyku: pole 328×185 px na ekranie 360 px, pionowe przeciągnięcie nie przewija strony.",
+ "reproduction": "1. Otwórz na telefonie wpis z porównywarką. 2. Przewiń kciukiem, zaczynając na zdjęciu: strona stoi, rusza się suwak.",
+ "fix": "Zmienić `touch-none` na `touch-pan-y`, żeby poziomy gest przesuwał suwak, a pionowy stronę.",
+ "proof": "test",
+ "widgets": [
+  "compare"
+ ]
+}
+
+# {
+ "id": "D-42",
+ "title": "Polecany produkt: pusty szary kwadrat bez zdjęcia, bez tytułu znika cała karta",
+ "area": "ux",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/AffiliateBlockView.tsx",
+ "line": 41,
+ "evidence": "Bez `image` renderuje się `<div class=\"bg-muted aspect-square\">` (l. 41); Chrome przy 360 px: puste pole 326×326 px nad treścią. Bez tytułu komponent zwraca `null` (l. 23), choć opis, cena i link są wypełnione, a edytor tego nie mówi. Oba przypadki sprawdzone testem.",
+ "reproduction": "1. Wstaw produkt bez zdjęcia i otwórz na telefonie: pierwszy ekran to szary kwadrat. 2. Skasuj tytuł: cała karta znika.",
+ "fix": "Bez zdjęcia nie rezerwować kolumny obrazu. W edytorze oznaczyć tytuł jako wymagany.",
+ "proof": "test",
+ "widgets": [
+  "affiliate"
+ ]
+}
+
+# {
+ "id": "D-43",
+ "title": "Wariant „Split” formularzy konta wygląda tak samo jak „Karta”",
+ "area": "ux",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/edit/LoginForm.tsx",
+ "line": 73,
+ "evidence": "`readAuthVariant` zamienia `split` na `card` (authFormSettings.ts:30-33, z adnotacją, że taki układ nigdy nie istniał), ale lista dalej oferuje „Split (z brand panelem)”; to samo w RegisterForm.tsx:90. Test: HTML obu wariantów jest identyczny.",
+ "reproduction": "1. W formularzu logowania wybierz „Split (z brand panelem)”. 2. Ani podgląd, ani strona się nie zmieniają.",
+ "fix": "Usunąć opcję z obu list, zostawiając alias dla starych danych, albo zbudować obiecany układ.",
+ "proof": "test",
+ "widgets": [
+  "login-form",
+  "register-form"
+ ]
+}
+
+# {
+ "id": "D-44",
+ "title": "Przycisk „Zaokrąglenie” obrazka pokazuje odwrotny stan",
+ "area": "ux",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/MediaWidgetToolbar.tsx",
+ "line": 192,
+ "evidence": "Pasek liczy stan jako `Boolean(d.rounded)`, czyli wyłączony przy braku klucza, a strona domyślnie zaokrągla (`bool(block.data, \"rounded\", true)`, renderer/molecules.tsx:110). Test: pierwsze kliknięcie zapisuje `true` i nic nie zmienia.",
+ "reproduction": "1. Wstaw obraz: rogi są zaokrąglone, przycisk wygląda na wyłączony. 2. Kliknij: przycisk się włącza, obraz bez zmian. Dopiero drugie kliknięcie działa.",
+ "fix": "Czytać stan przez `d.rounded !== false` i przełączać względem tej wartości. Sprawdzić pozostałe przełączniki paska pod kątem wartości domyślnych.",
+ "proof": "test",
+ "widgets": [
+  "image"
+ ]
+}
+
+# {
+ "id": "D-45",
+ "title": "Wyrównanie i marginesy z panelu nie działają dla części bloków i w kontenerach",
+ "area": "funkcjonalnosc",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/BlocksRenderer.tsx",
+ "line": 94,
+ "evidence": "Marginesy nakłada tylko pętla najwyższego poziomu (l. 94-102), a `BlockView` dla dzieci już nie. Test: `marginTop` i `marginBottom` bloku w kolumnach, grupie, rzędzie, stosie i siatce nie mają efektu (np. po przeniesieniu do grupy bloku z ustawionym odstępem). `style.align` ignorują separator, odstęp, podział strony i „Więcej”, choć panel je pokazuje.",
+ "reproduction": "1. Ustaw akapitowi margines górny 40 px. 2. Przenieś go do grupy: odstęp na stronie znika. 3. Wyrównaj separator do prawej: bez zmiany.",
+ "fix": "Przenieść obsługę marginesów do `BlockView`, wspólnego dla obu poziomów, i nie pokazywać wyrównania typom, które go nie używają.",
+ "proof": "test",
+ "widgets": [
+  "separator",
+  "spacer",
+  "page-break",
+  "read-more",
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid"
+ ]
+}
+
+# {
+ "id": "D-46",
+ "title": "Dwa takie same formularze na stronie mają powtórzone identyfikatory pól",
+ "area": "a11y",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/AuthFormBlocks.tsx",
+ "line": 1072,
+ "evidence": "Test dwóch instancji: rejestracja powtarza `reg-first-name`, `reg-email`, `reg-password` i sześć dalszych, odzyskiwanie hasła `lost-email`. Z lektury: logowanie ma stałe `auth-email` i `auth-password`. Etykieta drugiego formularza wskazuje pole pierwszego.",
+ "reproduction": "1. Umieść formularz rejestracji w treści i drugi raz na dole strony. 2. Kliknij etykietę „E-mail” w dolnym: kursor trafia do górnego.",
+ "fix": "Budować identyfikatory z `useId()`, jak robi to edytor ResetPasswordForm.tsx.",
+ "proof": "test",
+ "widgets": [
+  "register-form",
+  "lost-password-form",
+  "login-form"
+ ]
+}
+
+# {
+ "id": "D-47",
+ "title": "Uszkodzony blok w kontenerze usuwa cały kontener, a brak `data` wywraca artykuł",
+ "area": "dzialanie",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/renderer/footnotes.ts",
+ "line": 157,
+ "evidence": "Bezpieczne parsowanie obejmuje tylko najwyższy poziom. Test: dziecko z nieznanym `type` -> `BLOCK_RENDERERS[block.type] is not a function` i zamiast całej grupy nic. Dziecko bez `data` -> wyjątek w `precomputeFootnotes` poza granicą błędu pojedynczego bloku, więc nie renderuje się żaden blok. Sytuacja rzadka: wymaga danych z importu, ręcznej edycji JSON albo wycofania typu bloku.",
+ "reproduction": "1. Zapisz dokument z grupą, w której jedno dziecko ma typ nieznany tej wersji. 2. Otwórz stronę: znika cała grupa. 3. Usuń dziecku pole `data`: znika cały artykuł.",
+ "fix": "Walidować dzieci tak samo jak bloki najwyższego poziomu (w `readBlocksArray` pomijać wadliwe i uzupełniać `data`), a brak renderera traktować jako pusty blok z diagnostyką w edytorze.",
+ "proof": "test",
+ "widgets": [
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid"
+ ]
+}
+
+# {
+ "id": "D-48",
+ "title": "Kilkanaście pól adresów omija `safeUrl` i przepuszcza `data:` oraz `vbscript:`",
+ "area": "bezpieczenstwo",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/ReviewBlockView.tsx",
+ "line": 71,
+ "evidence": "Test 1690 renderów: recenzja, produkt, linki formularzy kont, zaloguj/wyloguj, karta ikony, cennik, hero (oba przyciski), CTA, zespół, siatka funkcji, baner ostrzeżenia, baner obrazkowy i hero wideo wstawiają `data:text/html,…` i `vbscript:` do `href`. `javascript:` blokuje dopiero React. Przycisk, obraz i plik używają `safeUrl`. Skutek dla czytelnika jest ograniczony, bo współczesne przeglądarki nie otwierają `data:` z linku; problemem jest niejednolita ochrona.",
+ "reproduction": "1. W polu linku recenzji wpisz `data:text/html,<b>x</b>`. 2. W HTML-u strony adres jest bez zmian; ten sam adres w przycisku jest odrzucony.",
+ "fix": "Przepuścić wszystkie `href` i `src` widoków przez `safeUrl`, najlepiej wewnątrz `AppLink`. Dodać bramkę w pętli po polach URL wszystkich typów.",
+ "proof": "test",
+ "widgets": [
+  "review",
+  "affiliate",
+  "login-form",
+  "register-form",
+  "lost-password-form",
+  "loginout",
+  "icon-box",
+  "pricing-table",
+  "hero",
+  "cta-section",
+  "team-grid",
+  "feature-grid",
+  "alert-banner",
+  "banner-image",
+  "video-hero"
+ ]
+}
+
+# {
+ "id": "D-49",
+ "title": "Ukryte limity i kolejność bloków z danymi",
+ "area": "dzialanie",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/lib/queries/blocks.ts",
+ "line": 233,
+ "evidence": "Archiwa liczą miesiące tylko z 500 najnowszych wpisów (l. 233), więc starsze miesiące znikają, a skrajny ma zaniżoną liczbę. Nawigacja bierze 20 kategorii ułożonych po `name_pl` także na stronie EN (l. 288-290). Test: literówka w slugu kategorii daje na stronie pusty blok bez ostrzeżenia w edytorze. Limity ustalone z lektury.",
+ "reproduction": "1. W serwisie z ponad 500 wpisami wstaw „Archiwa”: brak najstarszych miesięcy. 2. Otwórz stronę EN z „Nawigacją”: kolejność według polskich nazw. 3. W „Najnowszych wpisach” wpisz błędny slug: pusto bez komunikatu.",
+ "fix": "Liczyć miesiące po stronie bazy (RPC z grupowaniem), sortować po nazwie w języku strony, a slug wybierać z listy kategorii zamiast wpisywać.",
+ "proof": "test",
+ "widgets": [
+  "archives",
+  "navigation",
+  "latest-posts",
+  "query-loop"
+ ]
+}
+
+# {
+ "id": "D-50",
+ "title": "Polskie i angielskie napisy wpisane na sztywno",
+ "area": "i18n",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/admin/blocks/BlockInserter.tsx",
+ "line": 389,
+ "evidence": "Panel EN pokazuje polskie opisy bloków w dymkach (BlockInserter.tsx:389), a wyszukiwanie po opisie działa tylko po polsku (search.ts:16). Po polsku są też kolory nagłówka i „slug-nagłówka” (HeadingWidgetToolbar.tsx:27-39, 264), „id-bloku” (GenericWidgetToolbar.tsx:236), „Pozycja listy…” (ListBlock.tsx:149) i kalendarz odliczania (AdminDatePicker.tsx ma domyślnie `lang=\"pl\"`, InteractiveBlocks.tsx:201 nie podaje języka). Panel PL ma warianty „Border”, „Plain”, „Split”, „Inline” (variants.ts:12-55). Strona publiczna: „Zdjęcie N” w galerii EN (GalleryBlock.tsx:130), `aria-label=\"breadcrumbs\"` i widoczne „[breadcrumbs]” przy pustych okruszkach (PostUtilityViews.tsx:84-91).",
+ "reproduction": "1. Przełącz panel na angielski, otwórz listę bloków i najedź na pozycję: polski opis. 2. Szukaj „photo comparison”: brak trafień po opisie. 3. Na stronie EN czytnik ekranu czyta w galerii „Zdjęcie 1”.",
+ "fix": "Przenieść opisy bloków, warianty, kolory i podpowiedzi do słownika i szukać po opisie w języku panelu. Kalendarzowi i galerii przekazywać język, a pustych okruszków nie renderować.",
+ "proof": "test",
+ "widgets": [
+  "heading",
+  "list",
+  "quote",
+  "author-bio",
+  "countdown",
+  "gallery",
+  "breadcrumbs"
+ ]
+}
+
+# {
+ "id": "D-51",
+ "title": "Hero i hero wideo dodają drugi nagłówek H1 na stronie",
+ "area": "a11y",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/blocks/MarketingViews.tsx",
+ "line": 96,
+ "evidence": "Tytuł hero jest zawsze `<h1>` (l. 96), tak samo w ConversionViews.tsx:381, a strona wpisu i podglądu ma już własny H1 z tytułem. Edytor nie daje wyboru poziomu. Pozostałe bloki używają H2.",
+ "reproduction": "1. Wstaw „Hero” do wpisu i opublikuj. 2. Strona ma dwa H1, a przy dwóch hero trzy: zaburzona hierarchia dla czytników ekranu i narzędzi SEO.",
+ "fix": "Domyślnie renderować H2, a H1 tylko wtedy, gdy strona nie pokazuje tytułu; dodać wybór poziomu w edytorze.",
+ "proof": "reading",
+ "widgets": [
+  "hero",
+  "video-hero"
+ ]
+}
+
+# {
+ "id": "D-52",
+ "title": "„Etykiety wartości” nie działają na domyślnym wykresie i edytor nie mówi dlaczego",
+ "area": "ux",
+ "severity": "P3",
+ "file": "/home/user/neweustrategies-dc633fb5/src/components/charts/CartesianChart.tsx",
+ "line": 1436,
+ "evidence": "Etykiety nad słupkami rysują się tylko przy jednej serii i bez skumulowania (l. 1436-1438). Powód jest zapisany w kodzie („ściana liczb”), ale formularz o nim nie informuje. Nowy wykres ma dwie serie (registry.tsx:1437), więc zaznaczenie pola w DataVizBlocks.tsx nic nie zmienia. Test: publiczny HTML bez różnicy.",
+ "reproduction": "1. Wstaw „Wykres” i zaznacz „Etykiety wartości”. 2. Ani podgląd, ani strona się nie zmieniają. 3. Po usunięciu drugiej serii etykiety się pojawiają.",
+ "fix": "Przy kilku seriach lub skumulowaniu wyłączać pole i podawać powód obok, tak jak formularz robi z innymi ostrzeżeniami.",
+ "proof": "test",
+ "widgets": [
+  "chart"
+ ]
+}

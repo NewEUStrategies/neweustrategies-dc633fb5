@@ -15,6 +15,9 @@
  */
 export type CaretPlacement = "start" | "end" | number;
 
+/** Karetka w treści albo `"block"` - fokus na samym bloku, który treści nie ma. */
+export type FocusPlacement = CaretPlacement | "block";
+
 const EDITABLE_SELECTOR = [
   '[contenteditable="true"]',
   "textarea",
@@ -49,6 +52,14 @@ function setCaretAtTextOffset(editable: HTMLElement, offset: number): void {
   selection.addRange(range);
 }
 
+/** Element bloku w kanwie; `null`, gdy jeszcze (albo już) go nie ma. */
+export function blockElement(blockId: string): HTMLElement | null {
+  // Id bloków to `b_[a-z0-9]+`; CSS.escape defensywnie, z fallbackiem dla
+  // środowisk testowych bez implementacji.
+  const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(blockId) : blockId;
+  return document.querySelector<HTMLElement>(`[data-block-id="${escaped}"]`);
+}
+
 /**
  * Ustawia fokus + karetkę w edytowalnym elemencie bloku. `false` gdy bloku
  * (lub jego pola tekstowego) jeszcze nie ma w DOM - wołający ponawia.
@@ -57,13 +68,14 @@ function setCaretAtTextOffset(editable: HTMLElement, offset: number): void {
  * polami - np. `code` ma input języka PRZED textarea kodu - wskazują nim
  * właściwe pole), dopiero potem heurystyka "pierwszy edytowalny w poddrzewie".
  */
-export function focusBlockEditable(blockId: string, pos: CaretPlacement): boolean {
+export function focusBlockEditable(blockId: string, pos: FocusPlacement): boolean {
   if (typeof document === "undefined") return true;
-  // Id bloków to `b_[a-z0-9]+`; CSS.escape defensywnie, z fallbackiem dla
-  // środowisk testowych bez implementacji.
-  const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(blockId) : blockId;
-  const host = document.querySelector<HTMLElement>(`[data-block-id="${escaped}"]`);
+  const host = blockElement(blockId);
   if (!host) return false;
+  if (pos === "block") {
+    host.focus();
+    return true;
+  }
   const marked = host.querySelector<HTMLElement>("[data-block-editable]");
   const scope = marked ?? host;
   const editable = scope.matches(EDITABLE_SELECTOR)
@@ -104,7 +116,7 @@ const PENDING_FOCUS_TTL_MS = 800;
 
 interface PendingFocus {
   id: string;
-  pos: CaretPlacement;
+  pos: FocusPlacement;
   until: number;
 }
 
@@ -117,7 +129,7 @@ interface PendingFocus {
 let pendingFocus: PendingFocus | null = null;
 
 /** Ponawia fokus przez kilka klatek, aż świeżo wstawiony blok się zamontuje. */
-export function requestBlockFocus(blockId: string, pos: CaretPlacement): void {
+export function requestBlockFocus(blockId: string, pos: FocusPlacement): void {
   if (typeof window === "undefined") return;
   pendingFocus = { id: blockId, pos, until: Date.now() + PENDING_FOCUS_TTL_MS };
   let attempts = 0;

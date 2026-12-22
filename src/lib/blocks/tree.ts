@@ -1,10 +1,66 @@
-// Spłaszczone drzewo bloków dla List View (drzewo wszystkich bloków jak w
-// WordPress Gutenberg). Zagnieżdżenia: group/row/stack/grid trzymają dzieci
-// w `children`, columns w `left`/`right`. Czyste funkcje - testowalne bez DOM.
+// Drzewo bloków dokumentu: droga do bloku, zmiana listy, w której leży, i widok
+// spłaszczony dla „Struktury". Czyste funkcje - testowalne bez DOM.
 
 import type { Block } from "./types";
-import { readChildBlocks } from "./nested";
+import { CHILD_KEYS, readChildBlocks, withChildBlocks } from "./nested";
 import { blocksToPlainText } from "./clipboard";
+
+/** Droga od bloku najwyższego poziomu do `id`, z nim na końcu; pusta = nie ma go. */
+export function blockPath(blocks: readonly Block[], id: string | null): readonly Block[] {
+  if (id === null) return [];
+  for (const block of blocks) {
+    if (block.id === id) return [block];
+    for (const key of CHILD_KEYS) {
+      const rest = blockPath(readChildBlocks(block.data, key), id);
+      if (rest.length > 0) return [block, ...rest];
+    }
+  }
+  return [];
+}
+
+/** Wszystkie bloki w kolejności czytania: kontener, potem jego dzieci. */
+export function blocksInOrder(blocks: readonly Block[]): Block[] {
+  return blocks.flatMap((block) => [
+    block,
+    ...CHILD_KEYS.flatMap((key) => blocksInOrder(readChildBlocks(block.data, key))),
+  ]);
+}
+
+/** Lista, w której leży blok `id`, i jego miejsce na niej. */
+export function blockSiblings(
+  blocks: Block[],
+  id: string,
+): { siblings: Block[]; index: number } | null {
+  let found: { siblings: Block[]; index: number } | null = null;
+  editSiblings(blocks, id, (siblings, index) => {
+    found = { siblings, index };
+    return siblings;
+  });
+  return found;
+}
+
+/**
+ * Zmienia listę, w której leży blok `id` - dokument albo dzieci kontenera na
+ * dowolnej głębokości. Bloki poza drogą do niego zachowują tożsamość, a gdy nic
+ * się nie zmieniło, wraca TA SAMA tablica (nie ma czego zapisywać w historii).
+ */
+export function editSiblings(
+  blocks: Block[],
+  id: string,
+  edit: (siblings: Block[], index: number) => Block[],
+): Block[] {
+  const index = blocks.findIndex((block) => block.id === id);
+  if (index >= 0) return edit(blocks, index);
+  for (const [at, block] of blocks.entries()) {
+    for (const key of CHILD_KEYS) {
+      const children = readChildBlocks(block.data, key);
+      const next = editSiblings(children, id, edit);
+      if (next === children) continue;
+      return blocks.map((b, i) => (i === at ? withChildBlocks(block, key, next) : b));
+    }
+  }
+  return blocks;
+}
 
 export interface BlockTreeRow {
   id: string;
@@ -17,7 +73,6 @@ export interface BlockTreeRow {
   snippet: string;
 }
 
-const CHILD_KEYS = ["children", "left", "right"] as const;
 const MAX_SNIPPET = 48;
 
 /** Krótki podgląd treści bloku do etykiety wiersza List View. */

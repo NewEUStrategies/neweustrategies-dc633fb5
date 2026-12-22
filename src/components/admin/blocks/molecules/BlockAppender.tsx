@@ -1,67 +1,26 @@
-// Dolny appender jak w WordPressie: wiersz-zachęta „Wpisz / aby wybrać blok"
-// (klik = nowy akapit z karetką, w nim działa `/`) + przycisk „+" otwierający
-// szybki inserter. Używany pod ostatnim blokiem ORAZ jako stan pustego
-// dokumentu - dokładnie jak appender Gutenberga.
-
-import { useState } from "react";
+// Koniec dokumentu (i pusty dokument): wiersz „Wpisz / aby wybrać blok", który
+// zaczyna nowy akapit, i „+" z listą bloków.
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
-import type { Block } from "@/lib/blocks/types";
-import { Plus } from "@/lib/lucide-shim";
+import { newBlockId } from "@/lib/blocks/types";
+import { useBlockTreeContext } from "../BlockEditorContext";
 import { BlockInserter } from "../BlockInserter";
 
-interface Props {
-  /** Klik w zachętę - nowy pusty akapit (fokus ustawia wołający). */
-  onAppendParagraph: () => void;
-  /** Wybór z insertera - wstawienie wskazanego bloku. */
-  onInsert: (block: Block) => void;
-  /** Wstawienie wielu bloków (wzorce z zakładki Wzorce). */
-  onInsertBlocks?: (blocks: Block[]) => void;
-}
-
-export function BlockAppender({ onAppendParagraph, onInsert, onInsertBlocks }: Props) {
+export function BlockAppender() {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const { ops } = useBlockTreeContext();
   return (
-    <div className="mt-1 pl-8 pr-3">
-      {open ? (
-        <BlockInserter
-          variant="controlled"
-          open
-          autoFocus
-          onOpenChange={setOpen}
-          onInsert={(b) => {
-            setOpen(false);
-            onInsert(b);
-          }}
-          onInsertBlocks={
-            onInsertBlocks
-              ? (list) => {
-                  setOpen(false);
-                  onInsertBlocks(list);
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onAppendParagraph}
-            className="flex-1 text-left py-2 text-sm text-muted-foreground/60 cursor-text select-none"
-          >
-            {t("blocks.slash.hint")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label={t("blocks.addBlock")}
-            className="w-6 h-6 shrink-0 rounded bg-foreground text-background flex items-center justify-center shadow hover:opacity-90 transition-opacity"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+    <div className="mt-1 flex items-center gap-2 pl-8 pr-3">
+      <button
+        type="button"
+        onClick={() =>
+          ops.insert(null, [{ id: newBlockId(), type: "paragraph", data: { html: "" } }])
+        }
+        className="min-h-9 flex-1 cursor-text select-none rounded text-left text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t("blocks.slash.hint")}
+      </button>
+      <BlockInserter variant="append" point={null} />
     </div>
   );
 }
