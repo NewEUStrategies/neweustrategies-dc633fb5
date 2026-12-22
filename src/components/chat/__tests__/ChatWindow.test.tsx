@@ -109,7 +109,12 @@ vi.mock("@/lib/chat/useMessages", async () => {
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: h.mutations.send?.mutate ?? vi.fn() }),
-    useEditMessage: () => ({ mutate: h.mutations.edit?.mutate ?? vi.fn() }),
+    useEditMessage: () => ({
+      mutateAsync: (vars: unknown) =>
+        new Promise<void>((resolve, reject) =>
+          h.mutations.edit!.mutate(vars, { onSuccess: resolve, onError: reject }),
+        ),
+    }),
     useDeleteMessage: () => ({ mutate: h.mutations.remove?.mutate ?? vi.fn() }),
     useDiscardFailedMessage: () => h.discardFailed,
     useToggleReaction: () => ({ mutate: h.mutations.react?.mutate ?? vi.fn() }),
@@ -655,11 +660,11 @@ describe("ChatWindow - kontrakt z kompozytorem", () => {
     expect(h.toast.error).not.toHaveBeenCalled();
   });
 
-  it("zapis edycji z wygasłym oknem daje komunikat o wygaśnięciu", () => {
+  it("zapis edycji z wygasłym oknem daje komunikat o wygaśnięciu", async () => {
     renderWindow();
     h.mutations.edit!.outcome = { kind: "error", error: new Error("chat: edit denied") };
     const onSaveEdit = h.composerProps?.onSaveEdit as (id: string, body: string) => void;
-    onSaveEdit("m1", "poprawione");
+    await act(async () => onSaveEdit("m1", "poprawione"));
     expect(h.mutations.edit?.calls).toEqual([{ messageId: "m1", body: "poprawione" }]);
     expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editExpired);
   });

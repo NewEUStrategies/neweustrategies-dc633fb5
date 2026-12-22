@@ -342,6 +342,17 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="flex items-center gap-1.5 border-b border-border/60 bg-card px-3 py-2">
           <span className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm">{title}</span>
+          {/* W kodzie przed odnośnikami: fokus startuje tutaj, a z ramki PDF tabulator nie
+              wraca na początek okna, więc odnośniki przed przyciskiem omijałby zawsze. */}
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="order-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t("chat.preview.close")}
+            title={t("chat.preview.close")}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
           {url && (
             <>
               <a
@@ -365,15 +376,6 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
               </a>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={t("chat.preview.close")}
-            title={t("chat.preview.close")}
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
         </div>
         <div className="min-h-0 flex-1 bg-muted">
           {url ? (

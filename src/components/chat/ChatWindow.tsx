@@ -28,6 +28,7 @@
 // jednostkowe, a organizm ma test renderujący oba warianty.
 import "@/lib/i18n-chat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Images, Minus, Search, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -42,6 +43,8 @@ import {
   useSetConversationPinned,
   useSetMessageTtl,
 } from "@/lib/chat/useConversations";
+import { openChatWindow } from "@/lib/chat/chatDockBus";
+import { chatKeys } from "@/lib/chat/keys";
 import { aggregatePeerReadState, conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useStarredIds, useToggleStar } from "@/lib/chat/stars";
@@ -343,6 +346,21 @@ export function ChatWindow(props: ChatWindowProps) {
     setAppearanceOpen(false);
   }, [conversationId]);
 
+  // Odrzucona poprawka, po którą nadawca sięgnął z komunikatu już po wyjściu z rozmowy:
+  // tamto okno nie istnieje, więc przejmuje ją to, które otworzył na nowo.
+  const qc = useQueryClient();
+  const { data: returnedEdit } = useQuery<ChatMessage | null>({
+    queryKey: chatKeys.returnedEdit(uid, conversationId),
+    queryFn: () => null,
+    enabled: false,
+  });
+  useEffect(() => {
+    if (!returnedEdit) return;
+    setReplyTo(null);
+    setEditTarget(returnedEdit);
+    qc.setQueryData(chatKeys.returnedEdit(uid, conversationId), null);
+  }, [returnedEdit, qc, uid, conversationId]);
+
   // Skok do trafienia wyszukiwarki. Cel żyje w hooku (nie w MessageList), bo
   // dociąganie starszych stron aż do znalezienia wiadomości wymaga messagesQ;
   // MessageList tylko przewija, gdy id już jest w oknie.
@@ -445,44 +463,53 @@ export function ChatWindow(props: ChatWindowProps) {
     if (peerBlocked) mutateUnblock(peerId, { onError: () => toast.error(t("chat.block.error")) });
     else mutateBlock(peerId, { onError: () => toast.error(t("chat.block.error")) });
   }, [peerId, peerBlocked, mutateBlock, mutateUnblock, t]);
-  const { mutate: mutateEdit } = editMessage;
+  const { mutateAsync: mutateEdit } = editMessage;
   // Zajętość pola w chwili ODMOWY, nie zapisu, stąd refy zamiast wartości z renderu.
   const composerBusyRef = useRef(false);
   const composerTakenRef = useRef(false);
   composerTakenRef.current = !!replyTo || !!editTarget;
+  const shownRef = useRef(false);
+  useEffect(() => {
+    shownRef.current = true;
+    return () => void (shownRef.current = false);
+  }, []);
   const handleSaveEdit = useCallback(
-    (messageId: string, body: string) =>
-      mutateEdit(
-        { messageId, body },
-        {
-          onError: (err) => {
-            if (err.message.includes("edit denied")) {
-              toast.error(t("chat.editExpired"));
-              return;
-            }
-            // Pole zamknęło edycję, zanim przyszła odpowiedź: poprawka wraca do zapisu.
-            // Nadawca mógł już pisać następną wiadomość - podmieniona pod palcami
-            // nadpisałaby starą, więc zajętego pola nie ruszamy bez jego zgody.
-            const reopen = () => {
-              setReplyTo(null);
-              setEditTarget(editTarget && { ...editTarget, body, failed: true });
-            };
-            if (composerBusyRef.current || composerTakenRef.current) {
-              toast.error(t("chat.editError"), {
-                action: { label: t("chat.editReopen"), onClick: reopen },
-                duration: 30_000,
-                // Na dole zasłoniłby na telefonie pole i „Wyślij".
-                position: "top-center",
-                classNames: { actionButton: "pointer-coarse:min-h-11" },
-              });
-              return;
-            }
-            toast.error(t("chat.editError"));
-            reopen();
-          },
-        },
-      ),
-    [mutateEdit, t, editTarget],
+    (messageId: string, body: string) => {
+      // `mutateAsync`, bo wywołania zwrotne `mutate` milkną po wyjściu z rozmowy i po
+      // następnej edycji - poprawka przepadałaby bez słowa.
+      mutateEdit({ messageId, body }).catch((err: Error) => {
+        if (err.message.includes("edit denied")) {
+          toast.error(t("chat.editExpired"));
+          return;
+        }
+        // Pole zamknęło edycję, zanim przyszła odpowiedź: poprawka wraca do zapisu.
+        // Nadawca mógł już pisać następną wiadomość - podmieniona pod palcami
+        // nadpisałaby starą, więc zajętego pola nie ruszamy bez jego zgody.
+        const reopen = () => {
+          const edit = editTarget && { ...editTarget, body, failed: true };
+          if (shownRef.current) {
+            setReplyTo(null);
+            setEditTarget(edit);
+            return;
+          }
+          qc.setQueryData(chatKeys.returnedEdit(uid, conversationId), edit);
+          openChatWindow({ conversationId });
+        };
+        if (!shownRef.current || composerBusyRef.current || composerTakenRef.current) {
+          toast.error(t("chat.editError"), {
+            action: { label: t("chat.editReopen"), onClick: reopen },
+            duration: 30_000,
+            // Na dole zasłoniłby na telefonie pole i „Wyślij".
+            position: "top-center",
+            classNames: { actionButton: "pointer-coarse:min-h-11" },
+          });
+          return;
+        }
+        toast.error(t("chat.editError"));
+        reopen();
+      });
+    },
+    [mutateEdit, t, editTarget, qc, uid, conversationId],
   );
   const { mutate: mutateToggleStar } = toggleStar;
   const handleToggleStar = useCallback(

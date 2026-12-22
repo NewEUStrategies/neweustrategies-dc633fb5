@@ -115,7 +115,7 @@ vi.mock("@/lib/chat/useMessages", async () => {
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: vi.fn() }),
-    useEditMessage: () => ({ mutate: vi.fn() }),
+    useEditMessage: () => ({ mutateAsync: vi.fn() }),
     useDeleteMessage: () => ({ mutate: vi.fn() }),
     useDiscardFailedMessage: () => vi.fn(),
     useToggleReaction: () => ({ mutate: vi.fn() }),

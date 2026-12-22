@@ -351,6 +351,7 @@ describe("ForwardDialog", () => {
 
     expect(h.sendCalls).toEqual([
       {
+        id: expect.any(String),
         conversationId: "conv-target",
         kind: "text",
         body: "Treść do przekazania",
@@ -390,6 +391,23 @@ describe("ForwardDialog", () => {
     fireEvent.click(screen.getByText("Anna Nowak").closest("button") as HTMLElement);
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.forward.error));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("REGRESJA: ponowienie do tej samej rozmowy niesie to samo id, do innej - nowe", async () => {
+    const circle = (id: string, title: string) =>
+      conversationView({ conversation: conversationRow({ id, kind: "group", title }) });
+    h.views = [circle("c-1", "Krąg pierwszy"), circle("c-2", "Krąg drugi")];
+    // Wiadomość doszła, przepadła tylko odpowiedź serwera.
+    h.sendError = { message: "Failed to fetch" };
+    renderForward();
+    for (const [index, name] of ["Krąg pierwszy", "Krąg pierwszy", "Krąg drugi"].entries()) {
+      fireEvent.click(target(name));
+      await waitFor(() => expect(h.toast.error).toHaveBeenCalledTimes(index + 1));
+    }
+    const [first, again, other] = h.sendCalls.map((call) => (call as { id?: string }).id);
+    expect(first).toEqual(expect.any(String));
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
   });
 
   it("REGRESJA: nowa wiadomość nie przestawia listy pod palcem", () => {
