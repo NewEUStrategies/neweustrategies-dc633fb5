@@ -27,6 +27,7 @@ import { adminClubKeys, clubKeys } from "@/lib/clubs/queryKeys";
 import {
   CLUB_STALE_MS,
   clubCardKeys,
+  clubCycleKeys,
   clubGroupsKeys,
   clubInvalidationsForTest,
   clubInvitationsKeys,
@@ -370,6 +371,21 @@ describe("skutki komentowania z karty strumienia", () => {
     expect(registry.feedReplyKeys).toEqual(feedReplyKeys(CLUB, SLUG, THREAD));
     expect(registry.postCommentKeys).toEqual(postCommentKeys(CLUB, "post-1"));
     expect(registry.postDeletedKeys).toEqual(postDeletedKeys(CLUB));
+  });
+});
+
+describe("clubCycleKeys", () => {
+  it("zmiana cyklu odswieza same cykle - nie strumien, etapy ani biblioteke", () => {
+    const keys = clubCycleKeys(CLUB);
+
+    expect(covers(keys, clubKeys.cycles(CLUB))).toBe(true);
+    expect(covers(keys, clubKeys.club(CLUB))).toBe(false);
+    expect(covers(keys, clubKeys.clubMilestones(CLUB))).toBe(false);
+    expect(covers(keys, clubKeys.documentsAll(CLUB))).toBe(false);
+  });
+
+  it("jest w rejestrze - inaczej omijalby inwarianty nizej", () => {
+    expect(clubInvalidationsForTest(CLUB, SLUG, THREAD).clubCycleKeys).toEqual(clubCycleKeys(CLUB));
   });
 });
 

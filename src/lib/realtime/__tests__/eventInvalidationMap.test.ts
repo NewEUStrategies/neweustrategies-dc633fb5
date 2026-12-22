@@ -277,6 +277,27 @@ describe("kluby - echo własnej mutacji i komentarze wpisu", () => {
   });
 });
 
+describe("cykl pracy klubu", () => {
+  const cycle = (payload: Record<string, string>): DomainEventRow => ({
+    ...eventOf("club_cycle.changed.v1"),
+    payload,
+  });
+
+  it("odświeża wyłącznie cykle klubu, bo strumień od nich nie zależy", () => {
+    const keys = invalidationKeysFor(cycle({ club_id: "c1", status: "active", op: "update" }), {
+      userId: "u1",
+    });
+    expect(keys).toEqual([clubKeys.cycles("c1")]);
+    expect(keys).not.toContainEqual(clubKeys.club("c1"));
+  });
+
+  it("bez club_id degraduje do całego modułu klubów", () => {
+    expect(invalidationKeysFor(cycle({ status: "active" }), { userId: "u1" })).toEqual([
+      clubKeys.all,
+    ]);
+  });
+});
+
 describe("club workspace events", () => {
   const types = ["club_thread.document_added.v1", "club_thread.milestone_set.v1"] as const;
 

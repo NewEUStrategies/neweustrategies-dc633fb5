@@ -89,6 +89,8 @@ const h = vi.hoisted(() => ({
   documents: undefined as { rows: unknown[]; total: number } | undefined,
   events: undefined as unknown[] | undefined,
   milestones: undefined as unknown[] | undefined,
+  /** Cykle pracy: `undefined` = odpowiedź w drodze. */
+  cycles: undefined as { available: boolean; rows: unknown[] } | undefined,
   postPages: undefined as { rows: unknown[]; total: number }[] | undefined,
   postsHasNextPage: false,
   postsFetchingNextPage: false,
@@ -245,6 +247,11 @@ vi.mock("@/lib/clubs/useClubWorkspace", () => ({
     return { data: h.events };
   },
   useClubMilestones: () => ({ data: h.milestones }),
+}));
+
+vi.mock("@/lib/clubs/useClubCycles", () => ({
+  useClubCycles: () => ({ data: h.cycles }),
+  useRespondClubCycleRole: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/lib/clubs/useClubPosts", () => ({
@@ -568,6 +575,7 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { axeViolations, summarize } from "@/test/axe";
 import { CLUB_IDS, clubGroupRow, clubThreadListRow, clubViewRow } from "@/test/clubs/fixtures";
 import {
+  clubCycleRow,
   clubDocumentRow,
   clubEventRow,
   clubMilestoneRow,
@@ -649,6 +657,7 @@ afterEach(() => {
   h.documents = undefined;
   h.events = undefined;
   h.milestones = undefined;
+  h.cycles = undefined;
   h.postPages = undefined;
   h.searchHits = undefined;
   h.searchPending = false;
@@ -804,6 +813,56 @@ describe("ClubHub - kontrakt argumentów sześciu zapytań", () => {
     fullData();
     mount({ reason: "pre_moderation" });
     expect(h.createPanel?.preModerated).toBe(true);
+  });
+});
+
+describe("ClubHub - pasek cyklu pracy", () => {
+  it("klub bez cyklu nie dostaje nic, także prowadzący: dodawanie stoi w harmonogramie", () => {
+    fullData();
+    h.cycles = { available: true, rows: [] };
+    mount({ can_moderate: true });
+    expect(screen.queryByTestId("club-cycle-strip")).toBeNull();
+    expect(screen.queryByRole("button", { name: "club.cycle.add" })).toBeNull();
+  });
+
+  it("stoi tuż nad strumieniem i wchodzi razem z nim, a wyszukiwanie go chowa", () => {
+    fullData();
+    h.cycles = { available: true, rows: [clubCycleRow()] };
+    mount();
+    const strip = screen.getByTestId("club-cycle-strip");
+    expect(strip.nextElementSibling?.contains(screen.getAllByTestId("feed-item")[0])).toBe(true);
+    expect(within(strip).getByRole("link")).toHaveAttribute(
+      "href",
+      "/club/klub-energetyczny/schedule",
+    );
+
+    fireEvent.change(screen.getByRole("textbox", { name: "club.searchPlaceholder" }), {
+      target: { value: "amunicja" },
+    });
+    expect(screen.queryByTestId("club-cycle-strip")).toBeNull();
+  });
+
+  it("w następnym klubie pasek znów czeka na strumień", () => {
+    fullData();
+    h.cycles = { available: true, rows: [clubCycleRow()] };
+    const { rerender, queryClient } = mount();
+    expect(screen.getByTestId("club-cycle-strip")).toBeInTheDocument();
+    h.threadsPending = true;
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ClubHub club={clubViewRow({ id: "club-other" })} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByTestId("club-cycle-strip")).toBeNull();
+  });
+
+  it("przed kartami wątków paska nie ma - inaczej przesunąłby je po namalowaniu", () => {
+    fullData();
+    h.cycles = { available: true, rows: [clubCycleRow()] };
+    h.threadsPending = true;
+    mount();
+    expect(screen.getByTestId("thread-skeleton")).toBeInTheDocument();
+    expect(screen.queryByTestId("club-cycle-strip")).toBeNull();
   });
 });
 

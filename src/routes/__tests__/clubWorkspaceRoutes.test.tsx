@@ -121,6 +121,9 @@ function organismStub(name: string) {
 vi.mock("@/components/clubs/organisms/ClubCalendar", () => ({
   ClubCalendar: organismStub("ClubCalendar"),
 }));
+vi.mock("@/components/clubs/organisms/ClubCycleSection", () => ({
+  ClubCycleSection: organismStub("ClubCycleSection"),
+}));
 vi.mock("@/components/clubs/organisms/ClubSchedule", () => ({
   ClubSchedule: organismStub("ClubSchedule"),
 }));
@@ -525,6 +528,31 @@ describe("uprawnienia organizmów - koniunkcja sesji i pola z RPC", () => {
   it("harmonogram dostaje identyfikator i slug klubu", async () => {
     await mount(POWIERZCHNIE[1]);
     expect(h.organism.ClubSchedule).toMatchObject({ clubId: CLUB_IDS.club, clubSlug: SLUG });
+  });
+
+  it("cykle nad harmonogramem: edycja wymaga sesji i prawa moderacji naraz", async () => {
+    // `can_moderate`, nie `can_manage`: to drugie ma tylko administrator, więc
+    // schowałoby formularz przed prowadzącymi, dla których powstał.
+    const cases = [
+      { session: true, can_moderate: true, expected: true },
+      { session: true, can_moderate: false, expected: false },
+      { session: false, can_moderate: true, expected: false },
+      { session: false, can_moderate: false, expected: false },
+    ];
+    for (const { session, can_moderate, expected } of cases) {
+      h.session = session ? { user: { id: CLUB_IDS.me } } : null;
+      h.club = clubViewRow({ can_moderate, can_manage: false });
+      await mount(POWIERZCHNIE[1]);
+      expect(h.organism.ClubCycleSection).toEqual({
+        clubId: CLUB_IDS.club,
+        clubSlug: SLUG,
+        canManage: expected,
+      });
+      const cycles = screen.getByTestId("ClubCycleSection");
+      const schedule = screen.getByTestId("ClubSchedule");
+      expect(cycles.compareDocumentPosition(schedule)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      cleanup();
+    }
   });
 
   it("biblioteka dostaje identyfikator i slug klubu", async () => {

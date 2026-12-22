@@ -3,10 +3,12 @@
 // Indeksowalność warunkowa (patrz `buildClubHead`). Harmonogram klubu `public`
 // mówi, czym ten klub się zajmuje i w jakim rytmie - to jest dokładnie ta
 // treść, która ma dowozić ruch.
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ClubWorkspaceLayout } from "@/components/clubs/organisms/ClubWorkspaceLayout";
+import { ClubCycleSection } from "@/components/clubs/organisms/ClubCycleSection";
 import { ClubSchedule } from "@/components/clubs/organisms/ClubSchedule";
+import { useAuth } from "@/hooks/useAuth";
 import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
 import { ensureClubI18n } from "@/lib/i18n-club";
@@ -28,6 +30,8 @@ function ClubScheduleRoute() {
   ensureClubI18n();
   const { t } = useTranslation();
   const { clubSlug } = Route.useParams();
+  const { session } = useAuth();
+  const signedIn = useHydrated() && Boolean(session);
 
   return (
     <ClubWorkspaceLayout
@@ -35,7 +39,18 @@ function ClubScheduleRoute() {
       title={t("club.schedule.title")}
       lead={t("club.schedule.lead")}
     >
-      {(club) => <ClubSchedule clubId={club.id} clubSlug={clubSlug} />}
+      {(club) => (
+        <div className="space-y-6">
+          <ClubCycleSection
+            // Otwarty formularz należy do klubu, z którego pochodzi cykl.
+            key={club.id}
+            clubId={club.id}
+            clubSlug={clubSlug}
+            canManage={signedIn && club.can_moderate === true}
+          />
+          <ClubSchedule clubId={club.id} clubSlug={clubSlug} />
+        </div>
+      )}
     </ClubWorkspaceLayout>
   );
 }

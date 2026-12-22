@@ -32,6 +32,7 @@ const h = vi.hoisted(() => ({
   leave: vi.fn<(clubId: string, handlers?: MutationHandlers) => void>(),
   success: vi.fn(),
   error: vi.fn(),
+  cycles: { available: true, rows: [] } as { available: boolean; rows: unknown[] } | undefined,
 }));
 
 vi.mock("react-i18next", async () =>
@@ -60,6 +61,8 @@ vi.mock("@/lib/clubs/useClubs", () => ({
   useJoinClub: () => ({ mutate: h.join, isPending: false }),
   useLeaveClub: () => ({ mutate: h.leave, isPending: false }),
 }));
+
+vi.mock("@/lib/clubs/useClubCycles", () => ({ useClubCycles: () => ({ data: h.cycles }) }));
 
 vi.mock("sonner", () => ({ toast: { success: h.success, error: h.error } }));
 
@@ -253,6 +256,11 @@ describe("ClubHubHeader - pozycje zależne od uprawnień", () => {
       "/club/klub-energetyczny/about",
     );
     expect(screen.queryByText("club.settings.action")).toBeNull();
+    // Dodawanie cyklu stoi w harmonogramie - menu tylko tam prowadzi.
+    expect(screen.getByRole("link", { name: "club.cycle.title" })).toHaveAttribute(
+      "href",
+      "/club/klub-energetyczny/schedule",
+    );
   });
 
   it("zarządzający otwiera edycję danych, a menu ustępuje oknu", async () => {
@@ -278,7 +286,12 @@ describe("ClubHubHeader - pozycje zależne od uprawnień", () => {
     signIn();
     mount({ can_moderate: false, can_manage: false, rules_pl: " ", rules_en: "" });
     await openMenu();
-    for (const key of ["club.hub.identity.editCover", "club.settings.action", "club.rules"]) {
+    for (const key of [
+      "club.hub.identity.editCover",
+      "club.settings.action",
+      "club.rules",
+      "club.cycle.title",
+    ]) {
       expect(screen.queryByText(key)).toBeNull();
     }
   });

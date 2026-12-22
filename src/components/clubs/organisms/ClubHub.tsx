@@ -105,6 +105,7 @@ import { ClubBoardPanel } from "@/components/clubs/molecules/ClubBoardPanel";
 import { ClubMeetingPanel } from "@/components/clubs/molecules/ClubMeetingPanel";
 import { ClubRosterPanel } from "@/components/clubs/molecules/ClubRosterPanel";
 import { ClubSpotlightPanel } from "@/components/clubs/molecules/ClubSpotlightPanel";
+import { ClubCycleStrip } from "@/components/clubs/organisms/ClubCycleStrip";
 import { ClubFeedItem } from "@/components/clubs/organisms/ClubFeedItem";
 import { MentionDirectoryProvider } from "@/components/mentions/MentionDirectory";
 import { collectMentionSlugs, withAuthorSlugs } from "@/lib/mentions/directory";
@@ -754,6 +755,15 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
               <ClubActiveFilterChips
                 state={filterState}
                 triggerRef={filterTriggerRef}
+                className="mb-2"
+              />
+              <ClubCycleStrip
+                // Przejście do innego klubu zaczyna od nowa: pasek znów czeka
+                // na jego strumień.
+                key={club.id}
+                clubId={club.id}
+                clubSlug={clubSlug}
+                streamReady={!threadsQ.isPending}
                 className="mb-2"
               />
             </>
