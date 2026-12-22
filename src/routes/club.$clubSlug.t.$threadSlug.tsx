@@ -1137,7 +1137,7 @@ function ReplyBranch(props: ReplyBranchProps) {
     <DiscussionItem value={reply.id}>
       <div
         className={
-          "group/reply rounded-lg border p-3 transition-colors sm:p-4 " +
+          "rounded-lg border p-3 transition-colors sm:p-4 " +
           (reply.is_resolution
             ? "border-emerald-500/40 bg-emerald-500/5"
             : "border-border/60 bg-card hover:border-primary/30")
@@ -1216,10 +1216,9 @@ function ReplyBranch(props: ReplyBranchProps) {
           </div>
         </div>
 
-        {/* Akcje wyciszone do momentu najechania/fokusu: przy trzydziestu
-            odpowiedziach cztery przyciski pod każdą to ściana szumu, ale
-            ukrywanie ich zupełnie łamie klawiaturę - stąd opacity, nie hidden. */}
-        <div className="mt-1.5 flex flex-wrap gap-1 opacity-70 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100">
+        {/* Akcje bez przygaszenia: krycie 70 % zostawiało podpisy z kontrastem
+            2,7:1 każdemu, kto akurat nie trzyma kursora nad odpowiedzią. */}
+        <div className="mt-1.5 flex flex-wrap gap-1">
           {/* Poziom 2 nie dostaje przycisku "Odpowiedz": drzewo jest przycięte,
               a przycisk, który po cichu przypina odpowiedź gdzie indziej,
               wprowadza w błąd. Bez prawa do odpowiedzi nie ma kompozytora,

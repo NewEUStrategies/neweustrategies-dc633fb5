@@ -356,7 +356,7 @@ export function ClubGroupBar({
             <span className="min-w-0">{clubGroupName(group, lang)}</span>
             {/* Licznik stoi zawsze - na dotyku nie ma najechania, które
                 odsłaniało go w dawnym pasku. */}
-            <span className={cn(HUB_COUNT, "opacity-70")}>{group.thread_count}</span>
+            <span className={HUB_COUNT}>{group.thread_count}</span>
           </button>
         );
       })}

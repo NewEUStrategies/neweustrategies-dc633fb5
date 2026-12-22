@@ -50,7 +50,7 @@ describe("ClubThreadTopicBar", () => {
   });
 
   it("pokazuje chip na obszar z liczbą wątków i chip 'wszystkie' z sumą", () => {
-    render(
+    const { container } = render(
       <ClubThreadTopicBar
         threads={[thread("energy"), thread("energy"), thread("cybersecurity")]}
         catalog={CATALOG}
@@ -62,6 +62,8 @@ describe("ClubThreadTopicBar", () => {
     expect(screen.getByText("Cyberbezpieczeństwo")).toBeInTheDocument();
     const all = screen.getByRole("button", { name: /club.hub.allTopics/ });
     expect(all).toHaveTextContent("3");
+    // Przygaszony licznik miał w jasnym motywie kontrast poniżej 3:1.
+    expect(container.querySelector("[class*='opacity-']")).toBeNull();
   });
 
   it("zawęża kliknięciem i zdejmuje ponownym kliknięciem tego samego obszaru", () => {

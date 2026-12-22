@@ -335,6 +335,11 @@ describe("członek klubu", () => {
       "Rozpocznij dyskusję w klubie: Klub cyfrowy",
     ]);
     expect(linkUrl(links[1]).pathname).toBe("/club/cyfrowy/new");
+    // Poza klubem `--primary` to pomarańcz marki (2,3:1 na bieli), więc monogram
+    // przynosi własny, neutralny zakres koloru.
+    for (const item of links) {
+      expect(item.querySelector("[aria-hidden]")).toHaveAttribute("data-club-neutral");
+    }
     expect(linkUrl(links[1]).searchParams.get("title")).toBe(TITLE);
 
     fireEvent.click(toggle);

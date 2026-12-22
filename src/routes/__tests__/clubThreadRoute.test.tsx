@@ -1880,6 +1880,12 @@ describe("odpowiedzi - wpis pojedynczy", () => {
     expect(screen.getAllByText("club.reply").length).toBe(1);
   });
 
+  it("akcje odpowiedzi nie są przygaszone - 70 % krycia dawało kontrast 2,7:1", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    await mount();
+    expect(screen.getByText("club.reply").parentElement?.className).not.toContain("opacity");
+  });
+
   it("kliknięcie „Odpowiedz” przestawia kompozytor na tryb gałęzi", async () => {
     h.replies = page([replyRow({ id: "reply-a" })]);
     await mount();
