@@ -163,9 +163,10 @@ export function ClubDossierKind({
         "text-[10px] leading-none",
         "bg-[color-mix(in_oklab,var(--dossier-tone)_12%,transparent)]",
         "border-[color-mix(in_oklab,var(--dossier-tone)_35%,transparent)]",
-        // Przy 78 % odcienia jasne rodzaje (pytanie, materiał) miały w jasnym
-        // motywie kontrast 2,7:1; przy 55 % każdy ma ponad 5:1 w obu motywach.
-        "text-[color-mix(in_oklab,var(--dossier-tone)_55%,var(--foreground))]",
+        // Domieszka to tekst KARTY, nie `--foreground`: ten bywa szary (globalne
+        // kolory, #374151) i pytanie albo materiał spadały w jasnym motywie do
+        // 2,7:1. Tak każdy rodzaj ma ponad 5:1 w obu motywach i zostaje barwny.
+        "text-[color-mix(in_oklab,var(--dossier-tone)_55%,var(--card-foreground))]",
         className,
       )}
     >

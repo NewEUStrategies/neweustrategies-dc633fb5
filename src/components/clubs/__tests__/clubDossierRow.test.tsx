@@ -318,7 +318,8 @@ describe("ClubDossierKind", () => {
   });
 
   // Napis i tło chipu to dwie mieszanki tego samego odcienia, więc kontrast da
-  // się policzyć z samych klas: happy-dom nie liczy `color-mix`.
+  // się policzyć z samych klas: happy-dom nie liczy `color-mix`. Drugi składnik
+  // napisu to `--card-foreground`, bo `--foreground` nadpisują kolory globalne.
   it.each([
     ["jasny", "oklch(0.18 0 0)", [1, 1, 1]],
     ["ciemny", "oklch(0.935 0.004 44)", [0.0588, 0.0588, 0.0588]],
@@ -326,7 +327,9 @@ describe("ClubDossierKind", () => {
     render(<ClubDossierKind>WĄTEK</ClubDossierKind>);
     const klasy = screen.getByText("WĄTEK").className;
     const udzial = (wzor: RegExp) => Number(wzor.exec(klasy)?.[1]) / 100;
-    const tekst = udzial(/text-\[color-mix\(in_oklab,var\(--dossier-tone\)_(\d+)%/);
+    const tekst = udzial(
+      /text-\[color-mix\(in_oklab,var\(--dossier-tone\)_(\d+)%,var\(--card-foreground\)/,
+    );
     const tlo = udzial(/bg-\[color-mix\(in_oklab,var\(--dossier-tone\)_(\d+)%/);
 
     type Trojka = readonly [number, number, number];
