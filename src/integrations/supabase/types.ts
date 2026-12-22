@@ -3229,6 +3229,7 @@ export type Database = {
           post_id: string
           status: string
           tenant_id: string
+          under_chatham: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -3243,6 +3244,7 @@ export type Database = {
           post_id: string
           status?: string
           tenant_id: string
+          under_chatham: boolean
           updated_at?: string
         }
         Update: {
@@ -3256,6 +3258,7 @@ export type Database = {
           post_id?: string
           status?: string
           tenant_id?: string
+          under_chatham?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -33523,7 +33526,7 @@ export type Database = {
         Returns: undefined
       }
       club_post_author_alias: {
-        Args: { _author_id: string; _post_id: string }
+        Args: { _author_id: string; _post_id: string; _signed: boolean }
         Returns: string
       }
       club_post_comment_create: {

@@ -281,9 +281,11 @@ export function isClubPostCommentStatus(value: unknown): value is ClubPostCommen
 /**
  * Wiersz `club_post_comments_list`.
  *
- * Pola autora są NULL-ami w trybie Chatham House - wtedy `author_alias` niesie
- * stabilny pseudonim per wpis. Komponent renderuje autora WYŁĄCZNIE przez
- * `toAuthorLabel` (`types.ts`), więc decyzja o anonimowości zostaje w bazie.
+ * Pola autora są NULL-ami, gdy reguła Chatham House obowiązuje teraz albo
+ * obowiązywała, gdy komentarz powstał - wtedy `author_alias` niesie stabilny
+ * pseudonim per wpis. Po zmianie trybu klubu jedna lista miesza więc nazwiska
+ * i pseudonimy. Komponent renderuje autora WYŁĄCZNIE przez `toAuthorLabel`
+ * (`types.ts`), więc decyzja o anonimowości zostaje w bazie.
  */
 export interface ClubPostCommentRow {
   id: string;
