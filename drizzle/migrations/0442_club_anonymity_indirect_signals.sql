@@ -71,7 +71,9 @@ AS $$
            -- Tryb NAJBLIZSZY wpisowi: watek, dzial, klub - jak w club_replies_list.
            COALESCE(t.attribution_mode, gc.attribution_mode, c.attribution_mode) AS attribution,
            -- Podpisany przed zaostrzeniem: ma wlasny alias, wiec i wlasna sztuke.
-           COALESCE(NOT r.is_anonymous AND r.created_at <= t.chatham_since, false) AS was_open
+           -- Wpis, ktory wtedy czekal na akceptacje, ma jeszcze inny (`chatham_held`).
+           COALESCE(NOT r.is_anonymous AND r.created_at <= t.chatham_since, false) AS was_open,
+           COALESCE(r.id = ANY (t.chatham_held), false) AS was_held
       FROM public.club_replies r
       JOIN public.club_threads t ON t.id = r.thread_id
       JOIN gcap gc ON gc.gid = t.group_id AND gc.can_read
@@ -96,7 +98,7 @@ AS $$
     -- Tyle osob, ile czytelnik widzi PODPISOW: nazwiska oraz aliasy per watek.
     -- Liczba kont zdradzala, ze alias i nazwisko to jedna osoba (sekcja 3).
     (SELECT count(DISTINCT CASE WHEN rp.is_anonymous OR rp.attribution = 'chatham'
-                                THEN rp.thread_id::text || rp.author_id::text || rp.was_open::text
+                                THEN rp.thread_id::text || rp.author_id::text || rp.was_open::text || rp.was_held::text
                                 ELSE rp.author_id::text END)::int
        FROM rp, win WHERE rp.created_at >= win.since),
     (SELECT count(*)::int FROM th WHERE th.reply_count = 0),
@@ -509,9 +511,10 @@ DECLARE
   v_thread  uuid := COALESCE(NEW.thread_id, OLD.thread_id);
   v_chatham boolean;
   v_since   timestamptz;
+  v_held    uuid[];
 BEGIN
-  SELECT COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham', t.chatham_since
-    INTO v_chatham, v_since
+  SELECT COALESCE(t.attribution_mode, g.attribution_mode, c.attribution_mode) = 'chatham', t.chatham_since, t.chatham_held
+    INTO v_chatham, v_since, v_held
     FROM public.club_threads t
     JOIN public.club_groups g ON g.id = t.group_id
     JOIN public.clubs c ON c.id = t.club_id
@@ -531,7 +534,8 @@ BEGIN
       SELECT count(*)::int AS cnt,
              -- Nazwiska + aliasy widoczne w tym watku, nie konta.
              (count(DISTINCT r.author_id) FILTER (WHERE NOT (r.is_anonymous OR v_chatham))
-              + count(DISTINCT (r.author_id, COALESCE(NOT r.is_anonymous AND r.created_at <= v_since, false)))
+              + count(DISTINCT (r.author_id, COALESCE(NOT r.is_anonymous AND r.created_at <= v_since, false),
+                                COALESCE(r.id = ANY (v_held), false)))
                   FILTER (WHERE r.author_id IS NOT NULL AND (r.is_anonymous OR v_chatham))
              )::int AS participants,
              max(r.created_at) AS last_at
@@ -608,6 +612,7 @@ AS $$
                   OR COALESCE(t.attribution_mode, gc.attribution_mode, c.attribution_mode) = 'chatham'
              THEN r.thread_id::text || r.author_id::text
                   || COALESCE(NOT r.is_anonymous AND r.created_at <= t.chatham_since, false)::text
+                  || COALESCE(r.id = ANY (t.chatham_held), false)::text
              ELSE r.author_id::text END)::int AS people
       FROM public.club_replies r
       JOIN public.club_threads t ON t.id = r.thread_id

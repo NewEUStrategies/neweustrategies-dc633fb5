@@ -71,7 +71,6 @@ AS $$
 DECLARE
   v_was  text;
   v_will text;
-  v_held uuid[];
 BEGIN
   SELECT COALESCE(OLD.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_was
     FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = OLD.group_id;
@@ -83,33 +82,22 @@ BEGIN
     ELSE
       NEW.chatham_since := NULL;
     END IF;
-  ELSIF v_will = 'chatham' AND v_was IS DISTINCT FROM 'chatham' THEN
+  ELSIF v_will = 'chatham' AND v_was IS DISTINCT FROM 'chatham'
+     AND NEW.group_id IS DISTINCT FROM OLD.group_id THEN
+    -- Tylko przeniesienie. Przy poluzowaniu trybu klub ma tu juz nowy tryb, a przesunieta
+    -- chwila zaostrzenia wlozylaby poufne wpisy do puli tych, ktore wyszly z nazwiskiem.
     -- Zegar, a nie now(): wpis z transakcji zaczetej przed nasza tez byl podpisany.
     NEW.chatham_since := clock_timestamp();
   END IF;
 
-  -- Wpis, ktory czeka na akceptacje, nie wyszedl jeszcze pod nazwiskiem. Zostaje
-  -- wiec anonimowy - w puli `signed` stalby obok wpisow o znanym autorze.
-  IF NEW.chatham_since IS NULL AND OLD.chatham_since IS NOT NULL THEN
-    -- Zaakceptowane w miedzyczasie wyszly juz z aliasem wspolnym dla anonimowych
-    -- wpisow tej osoby, wiec nazwisko przy nich wskazaloby je wszystkie.
-    NEW.is_anonymous := NEW.is_anonymous
-      AND NOT (NEW.status = 'pending' AND NEW.id = ANY (COALESCE(OLD.chatham_held, '{}')));
-    UPDATE public.club_replies r SET is_anonymous = false
-     WHERE r.id = ANY (OLD.chatham_held) AND r.thread_id = NEW.id AND r.status = 'pending';
-    NEW.chatham_held := NULL;
-  ELSIF NEW.chatham_since IS DISTINCT FROM OLD.chatham_since THEN
-    WITH held AS (
-      UPDATE public.club_replies r SET is_anonymous = true
-       WHERE r.thread_id = NEW.id AND r.status = 'pending' AND NOT r.is_anonymous
-      RETURNING r.id
-    )
-    SELECT array_agg(held.id) INTO v_held FROM held;
-    IF NEW.status = 'pending' AND NOT NEW.is_anonymous THEN
-      NEW.is_anonymous := true;
-      v_held := array_append(v_held, NEW.id);
-    END IF;
-    NEW.chatham_held := v_held;
+  -- Podpisane wpisy, ktore czekaja na akceptacje, biora alias z osobnej puli
+  -- (`club_author_alias`). Lista, a nie zmiana wpisow: cofniecie oddaje im podpis samo,
+  -- a akceptacja, ktora trzyma juz odpowiedz i czeka na watek, nie zakleszcza sie z nami.
+  IF NEW.chatham_since IS DISTINCT FROM OLD.chatham_since THEN
+    NEW.chatham_held := CASE WHEN NEW.chatham_since IS NOT NULL THEN
+      (SELECT array_agg(r.id) FROM public.club_replies r
+        WHERE r.thread_id = NEW.id AND r.status = 'pending' AND NOT r.is_anonymous)
+      || CASE WHEN NEW.status = 'pending' AND NOT NEW.is_anonymous THEN ARRAY[NEW.id] END END;
   END IF;
   RETURN NEW;
 END;
@@ -320,14 +308,16 @@ STABLE SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
   WITH acc AS (
-    SELECT a.*, t.is_anonymous AS thread_anonymous, t.chatham_since, t.created_at AS thread_at
+    SELECT a.*, t.is_anonymous AS thread_anonymous, t.chatham_since, t.chatham_held,
+           t.created_at AS thread_at
       FROM public.club_thread_access(p_thread_id) a
       JOIN public.club_threads t ON t.id = a.thread_id
      WHERE a.can_read
   ),
   -- Wklad zbieramy z czterech zrodel, KAZDE ze swoja wlasna flaga anonimowosci.
   -- `signed` = wklad zlozony bez aliasu; po zaostrzeniu trybu taki sprzed zmiany
-  -- dostaje wlasny wiersz, bo czytelnicy znaja jego nazwisko.
+  -- dostaje wlasny wiersz, bo czytelnicy znaja jego nazwisko. `held` = podpisany,
+  -- ale czekal wtedy na akceptacje: trzeci alias, wiec trzeci wiersz.
   -- Autor watku wchodzi z licznikiem wypowiedzi zero - inaczej osoba, ktora
   -- otworzyla dyskusje i nie wrocila, znikalaby z listy uczestnikow wlasnej
   -- dyskusji.
@@ -336,6 +326,7 @@ AS $$
       acc.author_id AS uid,
       acc.hide_identity AS anon,
       NOT acc.thread_anonymous AS signed,
+      COALESCE(acc.thread_id = ANY (acc.chatham_held), false) AS held,
       true  AS author_post,
       0 AS replies, 0 AS questions, 0 AS documents, 0 AS reactions,
       acc.thread_at AS at
@@ -347,7 +338,8 @@ AS $$
     -- wiersza aliasu, a jej godzina i licznik wskazywaly nazwisko.
     -- Odpowiedz czekajaca na akceptacje liczy sie jej autorowi i moderacji, tak
     -- jak w `club_thread_search`; inaczej gosc poznawal nazwisko i godzine.
-    SELECT r.author_id, (acc.attribution_mode = 'chatham' OR r.is_anonymous), NOT r.is_anonymous, false,
+    SELECT r.author_id, (acc.attribution_mode = 'chatham' OR r.is_anonymous), NOT r.is_anonymous,
+           COALESCE(r.id = ANY (acc.chatham_held), false), false,
            1, 0, 0, r.reaction_count, r.created_at
       FROM acc JOIN public.club_replies r ON r.thread_id = acc.thread_id
      WHERE (r.status = 'visible'
@@ -355,14 +347,14 @@ AS $$
        AND r.author_id IS NOT NULL
     UNION ALL
     SELECT q.author_id, (acc.hide_identity OR q.is_anonymous),
-           NOT (acc.thread_anonymous OR q.is_anonymous), false,
+           NOT (acc.thread_anonymous OR q.is_anonymous), false, false,
            0, 1, 0, 0, q.created_at
       FROM acc JOIN public.club_thread_questions q ON q.thread_id = acc.thread_id
      WHERE q.status <> 'hidden' AND q.author_id IS NOT NULL
     UNION ALL
     -- Zrodlo nie ma wlasnej flagi: wniesienie dokumentu nie jest aktem
     -- anonimowym, wiec chowa je wylacznie tryb chatham calego watku.
-    SELECT d.added_by, acc.hide_identity, NOT acc.thread_anonymous, false,
+    SELECT d.added_by, acc.hide_identity, NOT acc.thread_anonymous, false, false,
            0, 0, 1, 0, d.created_at
       FROM acc JOIN public.club_thread_documents d ON d.thread_id = acc.thread_id
      WHERE d.status = 'visible' AND d.added_by IS NOT NULL
@@ -374,6 +366,7 @@ AS $$
       uid,
       anon,
       (anon AND signed AND COALESCE(at <= (SELECT acc.chatham_since FROM acc), false)) AS was_open,
+      held,
       bool_or(author_post)  AS author_post,
       sum(replies)::int     AS replies,
       sum(questions)::int   AS questions,
@@ -382,7 +375,7 @@ AS $$
       min(at)               AS first_at,
       max(at)               AS last_at
     FROM contributions
-    GROUP BY 1, 2, 3
+    GROUP BY 1, 2, 3, 4
   ),
   -- `first_at` wiersza `was_open` lezy przed zaostrzeniem, wiec wybiera osobna pule.
   rolled AS (
@@ -559,3 +552,100 @@ COMMENT ON FUNCTION public.admin_club_group_upsert(jsonb) IS
 
 REVOKE ALL ON FUNCTION public.admin_club_group_upsert(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_club_group_upsert(jsonb) TO authenticated, service_role;
+
+-- To samo od strony moderacji: akceptacja i ukrycie blokuja odpowiedz albo watek,
+-- a licznik na koncu klub. Bez wiersza klubu na poczatku czekaly na zmiane trybu, a ona
+-- na nie. Cialo z 20260808095000 z jedna zmiana: blokada klubu przed UPDATE.
+CREATE OR REPLACE FUNCTION public.club_moderate(
+  p_target_type text,
+  p_target_id   uuid,
+  p_action      text,
+  p_reason      text DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid   uuid := auth.uid();
+  v_club  uuid;
+  v_group uuid;
+  v_caps  record;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'clubs: authentication required' USING ERRCODE = '42501';
+  END IF;
+  IF p_target_type NOT IN ('thread', 'reply') THEN
+    RAISE EXCEPTION 'clubs: invalid target type' USING ERRCODE = '22023';
+  END IF;
+  IF p_action NOT IN ('approve','hide','delete','lock','unlock','pin','unpin') THEN
+    RAISE EXCEPTION 'clubs: invalid moderation action %', p_action USING ERRCODE = '22023';
+  END IF;
+  -- Przypiecie i zamkniecie dotycza WATKU; odpowiedzi da sie tylko
+  -- zatwierdzic, ukryc albo usunac.
+  IF p_target_type = 'reply' AND p_action IN ('lock','unlock','pin','unpin') THEN
+    RAISE EXCEPTION 'clubs: action not applicable to a reply' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_target_type = 'thread' THEN
+    SELECT club_id, group_id INTO v_club, v_group FROM public.club_threads WHERE id = p_target_id;
+  ELSE
+    SELECT t.club_id, t.group_id INTO v_club, v_group
+      FROM public.club_replies r JOIN public.club_threads t ON t.id = r.thread_id
+     WHERE r.id = p_target_id;
+  END IF;
+  IF v_club IS NULL THEN
+    RAISE EXCEPTION 'clubs: not found' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_caps FROM public.club_capabilities(v_club, v_group, v_uid);
+  IF NOT COALESCE(v_caps.can_moderate, false) THEN
+    RAISE EXCEPTION 'clubs: forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM 1 FROM public.clubs WHERE id = v_club FOR KEY SHARE;
+
+  IF p_target_type = 'thread' THEN
+    UPDATE public.club_threads SET
+      status = CASE p_action
+                 WHEN 'approve' THEN 'open'
+                 WHEN 'hide'    THEN 'hidden'
+                 WHEN 'delete'  THEN 'deleted'
+                 WHEN 'lock'    THEN 'locked'
+                 WHEN 'unlock'  THEN 'open'
+                 ELSE status END,
+      locked_at = CASE p_action
+                    WHEN 'lock'   THEN now()
+                    WHEN 'unlock' THEN NULL
+                    ELSE locked_at END,
+      pinned_at = CASE p_action
+                    WHEN 'pin'   THEN now()
+                    WHEN 'unpin' THEN NULL
+                    ELSE pinned_at END
+    WHERE id = p_target_id;
+  ELSE
+    UPDATE public.club_replies SET
+      status = CASE p_action
+                 WHEN 'approve' THEN 'visible'
+                 WHEN 'hide'    THEN 'hidden'
+                 WHEN 'delete'  THEN 'deleted'
+                 ELSE status END
+    WHERE id = p_target_id;
+  END IF;
+
+  INSERT INTO public.club_moderation_log (
+    tenant_id, club_id, moderator_id, action, target_type, target_id, reason
+  )
+  SELECT c.tenant_id, v_club, v_uid, p_action, p_target_type, p_target_id,
+         NULLIF(btrim(COALESCE(p_reason, '')), '')
+    FROM public.clubs c WHERE c.id = v_club;
+
+  RETURN true;
+END;
+$$;
+
+COMMENT ON FUNCTION public.club_moderate(text, uuid, text, text) IS
+  'Akcja moderacyjna na tresci. Kazda zostawia slad w club_moderation_log; przypiecie i zamkniecie dotycza wylacznie watku.';
+
+REVOKE ALL ON FUNCTION public.club_moderate(text, uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.club_moderate(text, uuid, text, text) TO authenticated, service_role;

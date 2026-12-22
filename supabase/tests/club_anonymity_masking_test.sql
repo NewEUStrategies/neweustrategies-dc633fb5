@@ -28,7 +28,7 @@
 -- dostępem do działów), członek, autorka wątków, moderator, administrator.
 -- ============================================================================
 BEGIN;
-SELECT plan(100);
+SELECT plan(102);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -660,7 +660,9 @@ SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_z')::uui
 -- Podpisana odpowiedź, która w chwili zaostrzenia czeka na akceptację.
 SELECT set_config('ca.z_pending', (SELECT reply_id::text FROM ca_z, public.club_reply(tid, 'Czekała na akceptację', NULL, false) WHERE k = 'klub'), true);
 UPDATE public.club_replies SET created_at = now() - interval '1 hour' WHERE club_id = current_setting('ca.club_z')::uuid;
-UPDATE public.club_replies SET status = 'pending' WHERE id = current_setting('ca.z_pending')::uuid;
+-- Własna chwila, bo alias rozpoznaje wpis po autorze i czasie, a transakcja testu stoi.
+UPDATE public.club_replies SET status = 'pending', created_at = now() - interval '50 minutes'
+ WHERE id = current_setting('ca.z_pending')::uuid;
 
 SELECT pg_temp.act_as(1);
 SELECT public.admin_club_thread_move(tid, current_setting('ca.g_zcel')::uuid) FROM ca_z WHERE k = 'przen';
@@ -693,8 +695,9 @@ SELECT is(
   (SELECT string_agg(k || ':' || (fresh = opening) || ':' || (fresh <> signed), ',' ORDER BY k) FROM ca_za WHERE k <> 'jawny'),
   'dzial:true:true,klub:true:true,przen:true:true',
   'odpowiedź napisana już pod regułą Chatham House nie łączy się z dawnym podpisem');
-SELECT is(pg_temp.reply_alias('z_pending'), (SELECT opening FROM ca_za WHERE k = 'klub'),
-  'odpowiedź zaakceptowana po zaostrzeniu nigdy nie była podpisana, więc zostaje w puli anonimowej');
+SELECT ok(
+  (SELECT pg_temp.reply_alias('z_pending') NOT IN (opening, signed) FROM ca_za WHERE k = 'klub'),
+  'odpowiedź zaakceptowana po zaostrzeniu ma trzeci alias: nie wskazuje ani dawnego podpisu, ani wpisów anonimowych');
 SELECT is(
   (SELECT string_agg(k || ':' || (participant_count = faces), ',' ORDER BY k) FROM ca_za WHERE k <> 'jawny'),
   'dzial:true,klub:true,przen:true', 'licznik osób w wątku nadal równa się liczbie widocznych podpisów');
@@ -750,6 +753,19 @@ SELECT is(
   0, 'panel podaje te same aliasy co lista odpowiedzi');
 RESET ROLE;
 
+-- Poluzowanie: wątki z poufnym wpisem zostają poufne z tą samą chwilą zaostrzenia.
+SELECT pg_temp.act_as(1);
+SELECT public.admin_club_group_upsert(jsonb_build_object('id', current_setting('ca.g_zdzial'), 'attribution_mode', 'attributed'));
+SELECT public.admin_club_group_upsert(jsonb_build_object('id', current_setting('ca.g_zcel'), 'attribution_mode', 'attributed'));
+SELECT public.admin_club_upsert(jsonb_build_object('id', current_setting('ca.club_z'), 'attribution_mode', 'attributed'));
+SELECT pg_temp.act_as(NULL);
+SET LOCAL ROLE anon;
+SELECT is(
+  (SELECT string_agg(k || ':' || names || ':' || (fresh = opening) || ':' || (fresh <> signed), ',' ORDER BY k) FROM ca_za WHERE k <> 'jawny'),
+  'dzial:0:true:true,klub:0:true:true,przen:0:true:true',
+  'poluzowanie trybu nie zrównuje aliasu poufnej odpowiedzi z aliasem dawnego podpisu');
+RESET ROLE;
+
 -- ----------------------------------------------------------------------------
 -- 15. Cofnięcie pomyłki: administracja zaostrza tryb i zaraz wraca do dawnego.
 --     Wątek, w którym nikt nic nie zostawił, odzyskuje podpisy; wątek z nową
@@ -776,16 +792,22 @@ UPDATE ca_u SET tid = t.id FROM t WHERE t.slug = 'ca-u-' || k;
 -- Podpisana, anonimowa i dwie podpisane bez akceptacji (jedna doczeka się jej pod regułą).
 INSERT INTO public.club_replies (tenant_id, club_id, thread_id, author_id, body, is_anonymous, status, created_at)
 SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_u')::uuid, tid,
-       'ca000000-0000-0000-0000-000000000002', v.body, v.body = 'anonimowa', v.status, now() - interval '1 hour'
-  FROM ca_u CROSS JOIN (VALUES ('podpisana', 'visible'), ('anonimowa', 'visible'), ('czeka', 'pending'), ('przyjęta', 'pending')) v(body, status)
+       'ca000000-0000-0000-0000-000000000002', v.body, v.body = 'anonimowa', v.status, now() - v.age * interval '1 minute'
+  FROM ca_u CROSS JOIN (VALUES ('podpisana', 'visible', 60), ('anonimowa', 'visible', 59), ('czeka', 'pending', 58), ('przyjęta', 'pending', 57)) v(body, status, age)
  WHERE k <> 'czeka';
 
 SELECT public.admin_club_thread_move(tid, current_setting('ca.g_ucel')::uuid) FROM ca_u WHERE k = 'przen';
 SELECT public.admin_club_group_upsert(jsonb_build_object('id', current_setting('ca.g_udzial'), 'attribution_mode', 'chatham'));
 SELECT public.admin_club_upsert(jsonb_build_object('id', current_setting('ca.club_u'), 'attribution_mode', 'chatham'));
-SELECT is(
-  (SELECT count(*)::int FROM public.club_replies r JOIN ca_u ON tid = r.thread_id WHERE r.status = 'pending' AND NOT r.is_anonymous),
-  0, 'zaostrzenie daje alias każdej odpowiedzi bez akceptacji');
+-- Moderator znał autorkę czekającej odpowiedzi przed zaostrzeniem i pozna ją po cofnięciu.
+CREATE FUNCTION pg_temp.moderator_sees() RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(DISTINCT COALESCE(w.author_name, '-') || ':' || COALESCE(w.author_alias = a.author_alias, false), ',')
+    FROM ca_u z CROSS JOIN LATERAL public.club_replies_list(z.tid) w
+    JOIN LATERAL public.club_replies_list(z.tid) a ON a.body = 'anonimowa'
+   WHERE w.body = 'czeka' AND z.k IN ('klub', 'dzial', 'przen')
+$$;
+SELECT is(pg_temp.moderator_sees(), '-:false',
+  'zaostrzenie chowa autorkę czekającej odpowiedzi, a jej alias nie jest aliasem wpisu anonimowego tej osoby');
 UPDATE public.club_replies r SET status = 'visible' FROM ca_u WHERE tid = r.thread_id AND r.body = 'przyjęta';
 INSERT INTO public.club_replies (tenant_id, club_id, thread_id, author_id, body, created_at)
 SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_u')::uuid, tid,
@@ -814,18 +836,16 @@ SELECT is(
   'cofnięte zaostrzenie oddaje podpis pod wątkiem: tryb klubu, tryb działu, przeniesienie');
 SELECT is(
   (SELECT string_agg(DISTINCT replies, ' | ') FROM ca_uv WHERE k IN ('klub', 'dzial', 'przen')),
-  'anonimowa=alias,podpisana=CA Autorka,przyjęta=alias',
-  'podpisana odpowiedź odzyskuje nazwisko, a pokazana już z aliasem i anonimowa go nie dostają');
+  'anonimowa=alias,podpisana=CA Autorka,przyjęta=CA Autorka',
+  'podpisane odpowiedzi odzyskują nazwisko, także przyjęta w międzyczasie, a anonimowa go nie dostaje');
 SELECT is(
   (SELECT string_agg(k || ':' || COALESCE(opening, '-') || ':' || (replies ~ 'CA '), ',' ORDER BY k)
      FROM ca_uv WHERE k IN ('wpis', 'reakcja', 'stanowisko')),
   'reakcja:-:false,stanowisko:-:false,wpis:-:false',
   'wątek, w którym ktoś coś zostawił pod regułą Chatham House, zostaje poufny');
 RESET ROLE;
-SELECT is(
-  (SELECT string_agg(DISTINCT k || ':' || r.is_anonymous, ',' ORDER BY k || ':' || r.is_anonymous)
-     FROM public.club_replies r JOIN ca_u ON tid = r.thread_id WHERE r.body = 'czeka'),
-  'dzial:false,klub:false,przen:false,reakcja:true,stanowisko:true,wpis:true',
+SELECT pg_temp.act_as(1);
+SELECT is(pg_temp.moderator_sees(), 'CA Autorka:false',
   'odpowiedź, która dalej czeka na akceptację, wyjdzie pod nazwiskiem jak przed pomyłką');
 SELECT is(
   (SELECT t.is_anonymous || ':' || (t.chatham_since IS NULL) || ':' || (t.chatham_held IS NULL) FROM public.club_threads t JOIN ca_u ON tid = t.id WHERE k = 'czeka'),
@@ -859,6 +879,10 @@ SELECT ok(
   (SELECT prosrc ~ 'FROM public\.clubs WHERE id = v_club_id FOR UPDATE;\s+UPDATE public\.club_groups'
      FROM pg_proc WHERE oid = 'public.admin_club_group_upsert(jsonb)'::regprocedure),
   'zapis działu blokuje wiersz klubu, zanim ruszy dział i jego wątki');
+SELECT ok(
+  (SELECT prosrc ~ 'FROM public\.clubs WHERE id = v_club FOR KEY SHARE;\s+IF p_target_type = ''thread'' THEN\s+UPDATE public\.club_threads'
+     FROM pg_proc WHERE oid = 'public.club_moderate(text, uuid, text, text)'::regprocedure),
+  'akceptacja i ukrycie zaczynają od wiersza klubu, tak jak zmiana trybu');
 
 SELECT * FROM finish();
 ROLLBACK;
