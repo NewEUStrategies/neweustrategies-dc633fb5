@@ -314,7 +314,7 @@ SELECT is(
 SELECT is(
   (SELECT string_agg((pg_temp.sig(NULL, w, w || '_czeka') = pg_temp.sig(NULL, w, w || '_nowy'))::text, ',')
      FROM (VALUES ('kzw'), ('kzd'), ('kzu')) v(w)),
-  'true,true,true', 'komentarz z kolejki należy do puli chronionej, tak jak nowe');
+  'false,false,false', 'moderator znał autorkę komentarza z kolejki, więc jego alias nie wskazuje jej nowych komentarzy');
 
 -- ----------------------------------------------------------------------------
 -- 7. Strażnik nawrotu
