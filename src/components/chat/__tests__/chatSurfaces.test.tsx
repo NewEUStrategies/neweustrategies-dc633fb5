@@ -193,6 +193,14 @@ describe("MessageSearchBar", () => {
     expect(screen.getByText("polityka")).toBeTruthy();
   });
 
+  it("wzmianka w trafieniu pokazuje nazwę członka kręgu zamiast sluga", async () => {
+    vi.useFakeTimers();
+    h.hits = [messageSearchHit({ snippet: "Pytanie do @[[[marek]]]-kowalski" })];
+    renderBar({ mentionNames: new Map([["marek-kowalski", "Marek Kowalski"]]) });
+    await typeAndSettle("marek");
+    expect(screen.getByText("@Marek Kowalski").tagName).toBe("MARK");
+  });
+
   it("klik w trafienie zgłasza skok z całym wierszem", async () => {
     vi.useFakeTimers();
     const hit = messageSearchHit();

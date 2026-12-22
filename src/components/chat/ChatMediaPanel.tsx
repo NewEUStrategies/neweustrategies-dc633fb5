@@ -21,6 +21,8 @@ interface Props {
   readonly enabled: boolean;
   readonly onClose: () => void;
   readonly className?: string;
+  /** Krąg: slug -> nazwa członka (oznaczone gwiazdką). */
+  readonly mentionNames?: ReadonlyMap<string, string>;
   /** Pre-supplied rows (bot mode: always empty). */
   readonly localRows?: ReadonlyArray<ChatAttachmentRow>;
 }
@@ -94,13 +96,21 @@ function FileRow({ row, lang }: { row: ChatAttachmentRow; lang: string }) {
   );
 }
 
-function StarredRow({ entry, lang }: { entry: StarredEntry; lang: ChatLang }) {
+function StarredRow({
+  entry,
+  lang,
+  mentionNames,
+}: {
+  entry: StarredEntry;
+  lang: ChatLang;
+  mentionNames?: ReadonlyMap<string, string>;
+}) {
   const { t } = useTranslation();
   const message = entry.message;
   if (!message) return null;
   const label =
     message.kind === "text" ? (
-      <ChatMessageText text={message.body ?? ""} />
+      <ChatMessageText text={message.body ?? ""} mentions={mentionNames} />
     ) : message.kind === "audio" ? (
       t("chat.voice.message")
     ) : (
@@ -127,6 +137,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
   enabled,
   onClose,
   className,
+  mentionNames,
   localRows,
 }: Props) {
   const { t, i18n } = useTranslation();
@@ -235,7 +246,12 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
           ) : (
             <div className="flex flex-col gap-1.5">
               {starred.map((entry) => (
-                <StarredRow key={entry.message_id} entry={entry} lang={lang} />
+                <StarredRow
+                  key={entry.message_id}
+                  entry={entry}
+                  lang={lang}
+                  mentionNames={mentionNames}
+                />
               ))}
             </div>
           )

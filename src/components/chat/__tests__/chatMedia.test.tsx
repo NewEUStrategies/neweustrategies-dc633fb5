@@ -446,6 +446,14 @@ describe("ChatMediaPanel - zakładka gwiazdek", () => {
     expect(screen.getByText(clockTime(BASE_ISO, "pl"))).toBeTruthy();
   });
 
+  it("wzmianka w oznaczonej wiadomości pokazuje nazwę członka kręgu", () => {
+    h.attachments.data = [];
+    h.starred.data = [starred({ message: messageRow({ body: "@anna-nowak i @nieznana" }) })];
+    const { container } = renderPanel({ mentionNames: new Map([["anna-nowak", "Anna Nowak"]]) });
+    openStarredTab();
+    expect(container).toHaveTextContent("@Anna Nowak i @nieznana");
+  });
+
   it("oznaczona notatka głosowa i zdjęcie bez nazwy dostają etykietę zastępczą", () => {
     h.attachments.data = [];
     h.starred.data = [

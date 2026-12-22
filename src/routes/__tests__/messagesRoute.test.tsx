@@ -754,6 +754,21 @@ describe("trasa /messages - wyszukiwanie w treści wiadomości", () => {
     expect(last?.enabled).toBe(true);
   });
 
+  it("wzmianka w trafieniu z kręgu pokazuje nazwę osoby z listy", async () => {
+    h.views = [circleThread()];
+    h.searchHits = [
+      messageSearchHit({
+        conversation_id: circleThread().conversation.id,
+        snippet: "[[[termin]]] zna @zofia-testowa",
+      }),
+    ];
+    await mountMessages();
+    fireEvent.change(filterInput(), { target: { value: "termin" } });
+    expect(screen.getByRole("region", { name: chatPl.chat.search.sectionTitle })).toHaveTextContent(
+      "termin zna @Zofia Testowa",
+    );
+  });
+
   it("poza zakładką czatu wyszukiwanie treści w ogóle nie rusza", async () => {
     await mountMessages("/messages?view=notifications");
 

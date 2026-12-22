@@ -116,6 +116,26 @@ describe("podgląd ostatniej wiadomości", () => {
     expect(screen.getByText(`${chatPl.chat.you}: Do zobaczenia`)).toBeTruthy();
   });
 
+  it("wzmianka w kręgu pokazuje nazwę osoby, także czytelnika, a nieznany slug zostaje", () => {
+    const view = groupConversationView({
+      conversation: {
+        last_message_kind: "text",
+        last_message_preview: "@anna-nowak i @ja-sam, @nieznana-osoba",
+        last_message_sender: null,
+      },
+    });
+    const profiles = peerProfileMap([
+      peerProfile({ slug: "anna-nowak" }),
+      peerProfile({ id: CHAT_IDS.me, slug: "ja-sam", display_name: "Ja Testowy" }),
+    ]);
+    renderItem({ view, profiles });
+    expect(screen.getByText("@Anna Nowak i @Ja Testowy, @nieznana-osoba")).toBeTruthy();
+    cleanup();
+    // Skracanie liczy znaki nazwy - ucięty slug nie byłby już wzmianką.
+    renderItem({ view, profiles, previewChars: 9 });
+    expect(screen.getByText("@Anna Now…")).toBeTruthy();
+  });
+
   it("w kręgu podgląd prefiksuje nazwą nadawcy", () => {
     renderItem({
       view: groupConversationView({

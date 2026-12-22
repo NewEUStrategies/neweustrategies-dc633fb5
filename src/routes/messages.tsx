@@ -35,8 +35,10 @@ import { useTopOffsetVar } from "@/lib/react/useTopOffsetVar";
 import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { chatKeys } from "@/lib/chat/keys";
+import { snippetMentionText } from "@/lib/chat/messageMentions";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useOnlineUsers } from "@/lib/chat/presence";
+import { listPeerIds, viewMentionNames } from "@/lib/chat/viewMentions";
 import {
   splitArchived,
   useChatListRealtime,
@@ -152,10 +154,7 @@ function MessagesInner() {
   const conversationsQ = useConversations();
   const nicknamesQ = useNicknames();
   const views = useMemo(() => conversationsQ.data ?? [], [conversationsQ.data]);
-  const peerIds = useMemo(
-    () => [...new Set(views.flatMap((v) => v.peers.map((p) => p.user_id)))],
-    [views],
-  );
+  const peerIds = useMemo(() => (uid ? listPeerIds(views, uid) : []), [views, uid]);
   const peersQ = usePeerProfiles(peerIds);
 
   const [selected, setSelected] = useState<string | null>(c ?? null);
@@ -618,7 +617,16 @@ function MessagesInner() {
                                       </span>
                                     </span>
                                     <SearchSnippet
-                                      text={hit.snippet ?? ""}
+                                      text={snippetMentionText(
+                                        hit.snippet ?? "",
+                                        hitView &&
+                                          viewMentionNames(
+                                            hitView,
+                                            peersQ.data,
+                                            nicknamesQ.data?.get(hit.conversation_id),
+                                            user.id,
+                                          ),
+                                      )}
                                       className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground"
                                     />
                                   </button>

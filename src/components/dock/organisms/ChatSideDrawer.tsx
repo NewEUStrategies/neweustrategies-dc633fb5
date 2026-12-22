@@ -45,6 +45,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useOnlineUsers } from "@/lib/chat/presence";
+import { listPeerIds } from "@/lib/chat/viewMentions";
 import {
   splitArchived,
   useChatListRealtime,
@@ -150,10 +151,8 @@ export function ChatSideDrawer({
   // grupy otwarty W ŚRODKU skrzynki.
 
   const { active } = useMemo(() => splitArchived(conversationsQ.data ?? []), [conversationsQ.data]);
-  const peerIds = useMemo(
-    () => [...new Set(active.flatMap((view) => view.peers.map((peer) => peer.user_id)))],
-    [active],
-  );
+  const uid = user?.id;
+  const peerIds = useMemo(() => (uid ? listPeerIds(active, uid) : []), [active, uid]);
   const peersQ = usePeerProfiles(peerIds);
 
   // Filtrowanie w niskim priorytecie - pisanie w wyszukiwarce pozostaje płynne.

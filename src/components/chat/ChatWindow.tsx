@@ -575,6 +575,7 @@ export function ChatWindow(props: ChatWindowProps) {
           conversationId={conversationId}
           lang={lang}
           resolveAuthorName={resolveAuthorName}
+          mentionNames={mentionNames}
           onJump={(hit) => startJump(hit.id)}
           onClose={() => setSearchOpen(false)}
         />
@@ -653,6 +654,7 @@ export function ChatWindow(props: ChatWindowProps) {
             conversationId={conversationId}
             enabled={mediaOpen}
             onClose={() => setMediaOpen(false)}
+            mentionNames={mentionNames}
             className={
               variant === "dock"
                 ? "w-[180px] shrink-0"

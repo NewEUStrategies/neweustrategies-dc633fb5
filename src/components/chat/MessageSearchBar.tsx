@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2, Search, X } from "lucide-react";
 import { SearchSnippet } from "@/components/search/SearchSnippet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { snippetMentionText } from "@/lib/chat/messageMentions";
 import { relTime, type ChatLang } from "@/lib/chat/time";
 import {
   MESSAGE_SEARCH_MIN_CHARS,
@@ -21,6 +22,8 @@ export interface MessageSearchBarProps {
   lang: ChatLang;
   /** Nazwa autora trafienia (nickname per rozmowa wygrywa z profilem). */
   resolveAuthorName: (senderId: string) => string;
+  /** Krąg: slug -> nazwa członka. */
+  mentionNames?: ReadonlyMap<string, string>;
   onJump: (hit: MessageSearchHit) => void;
   onClose: () => void;
   className?: string;
@@ -30,6 +33,7 @@ export function MessageSearchBar({
   conversationId,
   lang,
   resolveAuthorName,
+  mentionNames,
   onJump,
   onClose,
   className,
@@ -122,7 +126,7 @@ export function MessageSearchBar({
                         </span>
                       </span>
                       <SearchSnippet
-                        text={hit.snippet ?? ""}
+                        text={snippetMentionText(hit.snippet ?? "", mentionNames)}
                         className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground"
                       />
                     </button>
