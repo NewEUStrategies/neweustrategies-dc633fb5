@@ -37,6 +37,7 @@ interface MinimizedChatsProps {
   /**
    * Czat jest już na ekranie. Dymki telefonu wiszą NAD paskiem, czyli na polu
    * wiadomości, i zasłaniałyby przycisk wysyłania; rozmowy zostają w magazynie.
+   * Znika też „+N”, bo skrzynka, którą otwiera, jest już otwarta.
    */
   chatOnScreen?: boolean;
 }
@@ -173,7 +174,7 @@ function MinimizedChatsRail({ chats, onOpenInbox, chatOnScreen = false }: RailPr
             </button>
           </span>
         ))}
-        {overflow > 0 ? (
+        {overflow > 0 && !chatOnScreen ? (
           <button
             type="button"
             onClick={onOpenInbox}
