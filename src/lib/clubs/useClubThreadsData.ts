@@ -4,6 +4,7 @@
 // jest `useClubThreadsData`, a nie `useClubThreads`, zeby nie kolidowala
 // z hookiem `useClubThreads` przy imporcie po sciezce.
 import {
+  partialMatchKey,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -138,6 +139,15 @@ export function useClubReplies(params: {
     queryFn: () => fetchClubReplies({ threadId: threadId ?? "", sort, limit: pageSize }),
     staleTime: 10_000,
     enabled: Boolean(threadId),
+    // Zmiana sortowania zostawia na ekranie dotychczasową kolejność do czasu
+    // nadejścia nowej. Szkielet w jej miejscu skracał stronę o wysokość całej
+    // dyskusji i przewinięty czytelnik lądował przy stopce. Tylko w obrębie
+    // JEDNEGO wątku - inny wątek zaczyna od szkieletu, nie od cudzych wpisów.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery !== undefined &&
+      partialMatchKey(previousQuery.queryKey, clubKeys.repliesAll(threadId ?? ""))
+        ? previous
+        : undefined,
   });
 }
 

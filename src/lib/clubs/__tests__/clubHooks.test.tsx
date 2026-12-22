@@ -856,6 +856,28 @@ describe("useClubThread / useClubReplies", () => {
       limit: 50,
     });
   });
+
+  it("zmiana sortowania nie opróżnia listy, a inny wątek nie dostaje cudzych wpisów", async () => {
+    const { wrapper } = harness();
+    const first = { rows: [], total: 7 };
+    clubApiMock.fetchClubReplies.mockResolvedValueOnce(first);
+    // Druga i trzecia odpowiedź serwera nie nadchodzą - test ogląda sam okres czekania.
+    clubApiMock.fetchClubReplies.mockReturnValue(new Promise(() => undefined));
+
+    const { result, rerender } = renderHook(
+      (props: { threadId: string; sort: "chronological" | "best" }) => useClubReplies(props),
+      { wrapper, initialProps: { threadId: THREAD, sort: "chronological" } },
+    );
+    await waitFor(() => expect(result.current.data).toEqual(first));
+
+    rerender({ threadId: THREAD, sort: "best" });
+    expect(result.current.isPending).toBe(false);
+    expect(result.current.data).toEqual(first);
+
+    rerender({ threadId: "inny-watek", sort: "best" });
+    expect(result.current.isPending).toBe(true);
+    expect(result.current.data).toBeUndefined();
+  });
 });
 
 describe("mutacje wątku", () => {
