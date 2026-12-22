@@ -33,6 +33,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ClubMark } from "@/components/clubs/atoms/ClubMark";
 import { ClubRegimeBadges } from "@/components/clubs/atoms/ClubRegimeBadges";
 import { HUB_LABEL_TEXT, HUB_SURFACE } from "@/components/clubs/atoms/ClubHubPrimitives";
+import { ClubCycleMenuItem } from "@/components/clubs/molecules/ClubCycleMenuItem";
 import { useAuth } from "@/hooks/useAuth";
 import { loginSearch } from "@/lib/access/paywallLinks";
 import {
@@ -244,6 +245,14 @@ export function ClubHubHeader({
                     {t("club.hub.identity.editCover")}
                   </Link>
                 </li>
+              ) : null}
+              {signedIn && club.can_moderate ? (
+                <ClubCycleMenuItem
+                  clubId={club.id}
+                  clubSlug={clubSlug}
+                  onSelect={closeMenu}
+                  className={MENU_ITEM}
+                />
               ) : null}
               {action?.kind === "membership" ? (
                 <li>
