@@ -13,13 +13,15 @@
 //
 // Wejście "Zgłoś" stoi przy KAŻDYM wpisie - wątku i odpowiedzi (V1 §7).
 //
-// Od A28 widok jest PRZESTRZENIĄ ROBOCZĄ, nie samą dyskusją: pod postem
-// otwierającym stoi belka zakładek, a dyskusja jest jedną z nich - pierwszą
-// i domyślną. Reszta (uczestnicy, źródła, harmonogram, pytania, głosowania,
-// powiązania, dane, szukanie) mieszka w `ClubThreadWorkspace` i ładuje się
-// leniwie, panel po panelu. Trasa celowo NIE oddaje dyskusji do powłoki:
-// post, odpowiedzi i kompozytor mają się renderować bez czekania na cokolwiek
-// z A28, więc jadą jako `children`.
+// Od A28 widok jest PRZESTRZENIĄ ROBOCZĄ, nie samą dyskusją. Kolejność: linia
+// kontekstu klubu (`ClubPageFrame`), post otwierający z sondażem albo
+// stanowiskami, belka zakładek, a pod nią dyskusja - pierwsza i domyślna
+// zakładka. Post stoi NAD belką, więc tytuł jest pierwszą rzeczą na ekranie
+// i nie znika, gdy czytelnik otworzy dokumenty albo pytania. Reszta paneli
+// (uczestnicy, źródła, harmonogram, pytania, głosowania, powiązania, dane,
+// szukanie) mieszka w `ClubThreadWorkspace` i ładuje się leniwie. Trasa celowo
+// NIE oddaje dyskusji do powłoki: eksperci, odpowiedzi i kompozytor mają się
+// renderować bez czekania na cokolwiek z A28, więc jadą jako `children`.
 import {
   lazy,
   Suspense,
@@ -28,12 +30,12 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   CheckCircle2,
   Link2,
   Loader2,
@@ -107,6 +109,7 @@ import { ClubInlineEditor } from "@/components/clubs/molecules/ClubInlineEditor"
 import { ClubStanceBar } from "@/components/clubs/molecules/ClubStanceBar";
 
 import { ClubNewRepliesBar } from "@/components/clubs/molecules/ClubNewRepliesBar";
+import { ClubReplyJump } from "@/components/clubs/molecules/ClubReplyJump";
 import { ClubReportButton } from "@/components/clubs/molecules/ClubReportButton";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 import { ClubAuthorAvatar } from "@/components/clubs/atoms/ClubAuthorAvatar";
@@ -160,6 +163,7 @@ import {
   clubComposerHeadingKey,
   clubComposerKeyIntent,
   clubReplyBodyLength,
+  clubReplyQuote,
   showsClubReplyCounter,
   CLUB_REPLY_BODY_MAX,
 } from "@/lib/clubs/threadComposer";
@@ -344,10 +348,14 @@ function ClubThreadView() {
   if (stage === "loading") {
     return (
       <div
-        className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8"
+        className="mx-auto w-full max-w-page-[1600px] px-3 pb-5 pt-2 sm:px-5 lg:px-8"
         aria-busy="true"
       >
-        <Shimmer className="mb-4 h-8 w-48" />
+        {/* Wysokość linii kontekstu (na dotyku 44 px) - post nie podskakuje,
+            gdy wątek dojdzie. */}
+        <div className="mb-3 flex items-center pointer-coarse:min-h-11">
+          <Shimmer className="h-7 w-48" />
+        </div>
         <div className="rounded-xl border border-border/60 bg-card p-5">
           <Shimmer className="h-4 w-24" />
           <Shimmer className="mt-3 h-7 w-3/4" />
@@ -468,11 +476,38 @@ function ClubThreadView() {
     );
   };
 
-  // Wejście z "Komentuj" w strumieniu: kursor ląduje w kompozytorze. Efekt
-  // czeka na `thread`, bo kompozytor renderuje się dopiero po odpowiedzi RPC -
-  // fokus ustawiany od razu po montażu trafiałby w pustkę. `scrollIntoView`
-  // z `block: "center"` zamiast `focus()` bez przewinięcia: samo ustawienie
-  // fokusu w polu poza ekranem daje wrażenie, że link nic nie zrobił.
+  // Adresat wskazany przyciskiem „Odpowiedz” - `null`, gdy moderacja zdjęła
+  // jego wpis w trakcie pisania.
+  const replyTarget = deferred.rows.find((row) => row.id === replyTo) ?? null;
+
+  // Droga do pola odpowiedzi: z „Odpowiedz” pod wypowiedzią (z adresatem)
+  // i z przycisku na telefonie (`null` nie zdejmuje adresata wybranego
+  // wcześniej). Samo ustawienie adresata nie wystarcza: kompozytor stoi pod
+  // całą listą, więc dotknięcie wyglądało na martwe. Wszystko dzieje się
+  // SYNCHRONICZNIE w uchwycie zdarzenia, bo iOS otwiera klawiaturę wyłącznie
+  // dla fokusu ustawionego w trakcie gestu. Fokus BEZ `preventScroll`: pole jest
+  // już na ekranie, więc nic nie przeskakuje, a przeglądarka może je podnieść
+  // nad klawiaturę, która wysuwa się dopiero po fokusie.
+  const openComposer = (replyId: string | null) => {
+    // Cytat i jego opis dla czytnika ekranu muszą stać w DOM PRZED fokusem,
+    // a pozycja przewinięcia liczyć się już z jego wysokością.
+    if (replyId !== null) flushSync(() => setReplyTo(replyId));
+    composerRef.current?.scrollIntoView?.({ block: "center" });
+    document.getElementById("club-reply-body")?.focus();
+  };
+
+  const isChatham = thread.attribution_mode === "chatham";
+  const isPreModerated = thread.reason === "pre_moderation";
+  // To, co wzrok widzi nad polem, czytnik ekranu dostaje jako jego opis:
+  // fokus ląduje od razu w polu, więc inaczej nikt by tego nie odczytał.
+  const composerDescription = [
+    replyTarget !== null && "club-reply-heading club-reply-target",
+    isChatham && "club-reply-attribution",
+    isPreModerated && "club-reply-moderation",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   // Wysyłka z klawiatury. Enter zostaje znakiem nowej linii - to jest pole
   // deliberacji, nie okno czatu, a wysłanie akapitu w połowie zdania jest tu
   // kosztowniejsze niż jedno kliknięcie więcej.
@@ -492,13 +527,191 @@ function ClubThreadView() {
     // wszystkie @wzmianki w treści i wszystkich autorów w bylinach. Bez niego
     // każda wzmianka pytałaby osobno.
     <MentionDirectoryProvider slugs={mentionSlugs} lang={lang}>
-      <ClubPageFrame club={club} trailingCrumb={thread.title}>
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3 h-8 px-2">
-          <Link to="/club/$clubSlug" params={{ clubSlug }}>
-            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            {pickLocalized(club, "name", lang)}
-          </Link>
-        </Button>
+      <ClubPageFrame
+        club={club}
+        attributionMode={thread.attribution_mode}
+        groupId={thread.group_id}
+      >
+        {/* --- post otwierający --- */}
+        {/* Post otwierający mówi tym samym językiem, co wiersz dossier w
+          strumieniu: grzbiet rodzaju po lewej, ikona rodzaju w kwadracie,
+          meta wersalikami nad tytułem. Inaczej ten sam wątek wyglądałby
+          inaczej na hubie i na własnej stronie. */}
+        <ClubDossierRow
+          testId="club-thread-lead"
+          tone={threadTone}
+          pinned={thread.pinned_at !== null}
+          titleStyle="headline"
+          icon={<ClubThreadKindIcon kind={thread.kind} icon={threadIcon} />}
+          meta={
+            <>
+              <ClubDossierKind className="text-xs">{t(`club.kind.${thread.kind}`)}</ClubDossierKind>
+              {thread.status === "resolved" ? (
+                <Badge className="rounded-lg bg-emerald-600 px-1.5 py-0 text-xs hover:bg-emerald-600">
+                  {t("club.threadStatus.resolved")}
+                </Badge>
+              ) : null}
+              {thread.locked_at !== null ? (
+                <Badge variant="outline" className="gap-1 text-xs">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  {t("club.threadStatus.locked")}
+                </Badge>
+              ) : null}
+              {/* Reguły Chatham House tu nie ma: mówi o niej linia kontekstu
+                  tuż nad kartą. */}
+              {/* Obszar tematyczny wątku - wyraźniejszy chip-label na stronie wątku. */}
+              <ClubTopicChip
+                topic={thread.topic}
+                lang={lang}
+                catalog={topicCatalog}
+                size="sm"
+                tone="outline"
+              />
+              {thread.anchor_type !== null ? (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  <Link2 className="h-3 w-3" aria-hidden="true" />
+                  {t(`club.anchorType.${thread.anchor_type}`)}
+                </Badge>
+              ) : null}
+              {thread.pinned_at !== null ? (
+                <span className="inline-flex items-center gap-1 text-primary">
+                  <Pin className="h-3 w-3" aria-hidden="true" />
+                  {t("club.hub.feed.pinned")}
+                </span>
+              ) : null}
+            </>
+          }
+          title={
+            <h1 className="text-2xl font-bold leading-tight sm:text-3xl [overflow-wrap:anywhere]">
+              {thread.title}
+            </h1>
+          }
+          byline={
+            <>
+              <ClubAuthorAvatar
+                name={author.name}
+                avatarUrl={author.avatarUrl}
+                size="sm"
+                muted={author.kind !== "named"}
+              />
+              <ClubAuthorIdentity
+                author={author}
+                nameClassName="truncate font-semibold text-foreground"
+              />
+              <span aria-hidden="true">·</span>
+              <time dateTime={formatDateTimeAttr(thread.created_at)}>
+                {formatDateTime(thread.created_at, lang)}
+              </time>
+              {thread.edited_at !== null ? <span>{t("club.edited")}</span> : null}
+            </>
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 pt-2.5">
+              <ClubReactionBar
+                tallies={threadReactionsQ.data?.get(thread.id) ?? []}
+                disabled={!thread.can_reply || toggleThreadReaction.isPending}
+                variant="full"
+                labels="hover"
+                onToggle={(kind, active) =>
+                  toggleThreadReaction.mutate({ targetId: thread.id, kind, active })
+                }
+              />
+              <ClubReactionAvatars
+                actors={(signedIn ? threadActorsQ.data?.get(thread.id) : undefined) ?? []}
+                total={clubReactionTotal(threadReactionsQ.data?.get(thread.id) ?? [])}
+                size="sm"
+              />
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                {caps.canEdit && editing !== "thread" ? (
+                  <button
+                    type="button"
+                    onClick={() => setEditing("thread")}
+                    aria-label={t("club.editor.edit")}
+                    className={clubHoverActionClass()}
+                  >
+                    <ClubHoverActionBody icon={Pencil} label={t("club.editor.edit")} />
+                  </button>
+                ) : null}
+                {caps.canReport ? (
+                  <ClubReportButton targetType="thread" targetId={thread.id} />
+                ) : null}
+                <ClubFollowButton
+                  compact
+                  state={subscriptionQ.data ?? null}
+                  pending={setSubscriptionM.isPending}
+                  disabled={subscriptionQ.isPending}
+                  onChange={(next) =>
+                    setSubscriptionM.mutate(next, {
+                      onError: () => toast.error(t("adminClubs.saveFailed")),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          }
+        >
+          {editing === "thread" ? (
+            <ClubInlineEditor
+              idPrefix="club-thread-edit"
+              initialTitle={thread.title}
+              initialBody={thread.body}
+              showReason={!caps.isMine}
+              pending={editThreadM.isPending}
+              onCancel={() => setEditing(null)}
+              onSave={(patch) =>
+                editThreadM.mutate(
+                  { threadId: thread.id, ...patch },
+                  {
+                    onSuccess: () => {
+                      setEditing(null);
+                      toast.success(t("club.editor.saved"));
+                    },
+                    onError: () => toast.error(t("adminClubs.saveFailed")),
+                  },
+                )
+              }
+            />
+          ) : (
+            <ClubProse className="max-w-none" body={thread.body} clubSlug={clubSlug} />
+          )}
+        </ClubDossierRow>
+
+        {/* --- sondaż (wyłącznie wątek typu "sondaż") ---
+        Rodzaj `poll` był do A20 samą etykietą: model dopuszczał go od A3,
+        specyfikacja obiecywała reużycie `polls`, a krawędzi między wątkiem
+        a ankietą nie było. Teraz jest kolumna `poll_id` i to samo
+        głosowanie, co na /polls - z anti-anchoringiem włącznie. */}
+        {thread.kind === "poll" && thread.poll_id !== null ? (
+          <div className="mt-4">
+            <Suspense
+              fallback={
+                <div className="h-40 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
+              }
+            >
+              <ClubThreadPoll pollId={thread.poll_id} lang={lang} userId={user?.id ?? null} />
+            </Suspense>
+          </div>
+        ) : null}
+
+        {/* --- stanowiska (wyłącznie wątek typu "stanowisko") --- */}
+        {isPosition ? (
+          <div className="mt-4">
+            <ClubStanceBar
+              rows={stanceQ.data ?? []}
+              disabled={!thread.can_reply}
+              pending={setStanceM.isPending}
+              onSet={(stance) =>
+                setStanceM.mutate(
+                  { stance },
+                  {
+                    onSuccess: () => toast.success(t("club.stance.saved")),
+                    onError: () => toast.error(t("adminClubs.saveFailed")),
+                  },
+                )
+              }
+            />
+          </div>
+        ) : null}
 
         {/* --- przestrzeń robocza ---
           Belka zakładek + panele A28. Dyskusja jedzie jako `children`, więc
@@ -511,193 +724,6 @@ function ClubThreadView() {
           summary={workspaceQ.data ?? EMPTY_WORKSPACE_SUMMARY}
           canGoAnonymous={canGoAnonymous}
         >
-          {/* --- post otwierający --- */}
-          {/* Post otwierający mówi tym samym językiem, co wiersz dossier w
-            strumieniu: grzbiet rodzaju po lewej, ikona rodzaju w kwadracie,
-            meta wersalikami nad tytułem. Inaczej ten sam wątek wyglądałby
-            inaczej na hubie i na własnej stronie. */}
-          <ClubDossierRow
-            testId="club-thread-lead"
-            tone={threadTone}
-            pinned={thread.pinned_at !== null}
-            titleStyle="headline"
-            icon={<ClubThreadKindIcon kind={thread.kind} icon={threadIcon} />}
-            meta={
-              <>
-                <ClubDossierKind className="text-[10px]">
-                  {t(`club.kind.${thread.kind}`)}
-                </ClubDossierKind>
-                {thread.status === "resolved" ? (
-                  <Badge className="rounded-lg bg-emerald-600 px-1.5 py-0 text-[10px] hover:bg-emerald-600">
-                    {t("club.threadStatus.resolved")}
-                  </Badge>
-                ) : null}
-                {thread.locked_at !== null ? (
-                  <Badge variant="outline" className="gap-1 text-[10px]">
-                    <Lock className="h-3 w-3" aria-hidden="true" />
-                    {t("club.threadStatus.locked")}
-                  </Badge>
-                ) : null}
-                {thread.attribution_mode === "chatham" ? (
-                  <Badge variant="outline" className="gap-1 text-[10px]">
-                    <ShieldQuestion className="h-3 w-3" aria-hidden="true" />
-                    {t("club.attribution.chatham")}
-                  </Badge>
-                ) : null}
-                {/* Obszar tematyczny wątku - wyraźniejszy chip-label na stronie wątku. */}
-                <ClubTopicChip
-                  topic={thread.topic}
-                  lang={lang}
-                  catalog={topicCatalog}
-                  size="sm"
-                  tone="outline"
-                />
-                {thread.anchor_type !== null ? (
-                  <Badge variant="secondary" className="gap-1 text-[10px]">
-                    <Link2 className="h-3 w-3" aria-hidden="true" />
-                    {t(`club.anchorType.${thread.anchor_type}`)}
-                  </Badge>
-                ) : null}
-                {thread.pinned_at !== null ? (
-                  <span className="inline-flex items-center gap-1 text-primary">
-                    <Pin className="h-3 w-3" aria-hidden="true" />
-                    {t("club.hub.feed.pinned")}
-                  </span>
-                ) : null}
-              </>
-            }
-            title={
-              <h1 className="text-2xl font-bold leading-tight sm:text-3xl [overflow-wrap:anywhere]">
-                {thread.title}
-              </h1>
-            }
-            byline={
-              <>
-                <ClubAuthorAvatar
-                  name={author.name}
-                  avatarUrl={author.avatarUrl}
-                  size="sm"
-                  muted={author.kind !== "named"}
-                />
-                <ClubAuthorIdentity
-                  author={author}
-                  nameClassName="truncate font-semibold text-foreground"
-                />
-                <span aria-hidden="true">·</span>
-                <time dateTime={formatDateTimeAttr(thread.created_at)}>
-                  {formatDateTime(thread.created_at, lang)}
-                </time>
-                {thread.edited_at !== null ? <span>{t("club.edited")}</span> : null}
-              </>
-            }
-            footer={
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 pt-2.5">
-                <ClubReactionBar
-                  tallies={threadReactionsQ.data?.get(thread.id) ?? []}
-                  disabled={!thread.can_reply || toggleThreadReaction.isPending}
-                  variant="full"
-                  labels="hover"
-                  onToggle={(kind, active) =>
-                    toggleThreadReaction.mutate({ targetId: thread.id, kind, active })
-                  }
-                />
-                <ClubReactionAvatars
-                  actors={(signedIn ? threadActorsQ.data?.get(thread.id) : undefined) ?? []}
-                  total={clubReactionTotal(threadReactionsQ.data?.get(thread.id) ?? [])}
-                  size="sm"
-                />
-                <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                  {caps.canEdit && editing !== "thread" ? (
-                    <button
-                      type="button"
-                      onClick={() => setEditing("thread")}
-                      aria-label={t("club.editor.edit")}
-                      className={clubHoverActionClass()}
-                    >
-                      <ClubHoverActionBody icon={Pencil} label={t("club.editor.edit")} />
-                    </button>
-                  ) : null}
-                  {caps.canReport ? (
-                    <ClubReportButton targetType="thread" targetId={thread.id} />
-                  ) : null}
-                  <ClubFollowButton
-                    compact
-                    state={subscriptionQ.data ?? null}
-                    pending={setSubscriptionM.isPending}
-                    disabled={subscriptionQ.isPending}
-                    onChange={(next) =>
-                      setSubscriptionM.mutate(next, {
-                        onError: () => toast.error(t("adminClubs.saveFailed")),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            }
-          >
-            {editing === "thread" ? (
-              <ClubInlineEditor
-                idPrefix="club-thread-edit"
-                initialTitle={thread.title}
-                initialBody={thread.body}
-                showReason={!caps.isMine}
-                pending={editThreadM.isPending}
-                onCancel={() => setEditing(null)}
-                onSave={(patch) =>
-                  editThreadM.mutate(
-                    { threadId: thread.id, ...patch },
-                    {
-                      onSuccess: () => {
-                        setEditing(null);
-                        toast.success(t("club.editor.saved"));
-                      },
-                      onError: () => toast.error(t("adminClubs.saveFailed")),
-                    },
-                  )
-                }
-              />
-            ) : (
-              <ClubProse className="max-w-none" body={thread.body} clubSlug={clubSlug} />
-            )}
-          </ClubDossierRow>
-
-          {/* --- sondaż (wyłącznie wątek typu "sondaż") ---
-          Rodzaj `poll` był do A20 samą etykietą: model dopuszczał go od A3,
-          specyfikacja obiecywała reużycie `polls`, a krawędzi między wątkiem
-          a ankietą nie było. Teraz jest kolumna `poll_id` i to samo
-          głosowanie, co na /polls - z anti-anchoringiem włącznie. */}
-          {thread.kind === "poll" && thread.poll_id !== null ? (
-            <div className="mt-4">
-              <Suspense
-                fallback={
-                  <div className="h-40 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
-                }
-              >
-                <ClubThreadPoll pollId={thread.poll_id} lang={lang} userId={user?.id ?? null} />
-              </Suspense>
-            </div>
-          ) : null}
-
-          {/* --- stanowiska (wyłącznie wątek typu "stanowisko") --- */}
-          {isPosition ? (
-            <div className="mt-4">
-              <ClubStanceBar
-                rows={stanceQ.data ?? []}
-                disabled={!thread.can_reply}
-                pending={setStanceM.isPending}
-                onSet={(stance) =>
-                  setStanceM.mutate(
-                    { stance },
-                    {
-                      onSuccess: () => toast.success(t("club.stance.saved")),
-                      onError: () => toast.error(t("adminClubs.saveFailed")),
-                    },
-                  )
-                }
-              />
-            </div>
-          ) : null}
-
           {/* --- eksperci tego wątku ---
           Stoi MIĘDZY postem otwierającym a dyskusją, bo dokładnie w tym
           miejscu czytelnik zadaje pytanie, na które ten panel odpowiada:
@@ -721,10 +747,10 @@ function ClubThreadView() {
           <section className="mt-6">
             {/* Pasek przykleja się POD belką zakładek, nie do tej samej krawędzi:
               `position: sticky` nie układa się w stos sam z siebie, więc dwa
-              paski z `top-16` po prostu na siebie nachodzą. Offset przychodzi
+              paski z tym samym `top` po prostu na siebie nachodzą. Offset przychodzi
               z `--club-ws-stack` ustawianego przez powłokę przestrzeni - jedna
               liczba na oba paski. */}
-            <div className="sticky top-[var(--club-ws-stack,4rem)] z-10 mb-3 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/85 px-1 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+            <div className="sticky top-[var(--club-ws-stack,4rem)] z-10 mb-3 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/95 px-1 py-2 backdrop-blur">
               <h2 className="flex items-center gap-2 text-sm font-semibold">
                 <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
                 {t("club.repliesCount", { count: thread.reply_count })}
@@ -746,9 +772,15 @@ function ClubThreadView() {
                   </SelectContent>
                 </Select>
               ) : null}
+              {/* W TYM SAMYM przyklejonym wierszu, nie pod nim: osobny pasek
+                  sticky chował się za nagłówkiem strony i belką zakładek,
+                  czyli dokładnie wtedy, gdy przychodziły nowe wpisy. */}
+              <ClubNewRepliesBar
+                count={deferred.pendingCount}
+                onReveal={deferred.reveal}
+                className="mb-0 basis-full"
+              />
             </div>
-
-            <ClubNewRepliesBar count={deferred.pendingCount} onReveal={deferred.reveal} />
 
             {repliesQ.isPending ? (
               <ClubThreadListSkeleton count={3} />
@@ -774,7 +806,7 @@ function ClubThreadView() {
                     lang={lang}
                     clubSlug={clubSlug}
                     canResolve={caps.canResolve}
-                    canReact={thread.can_reply}
+                    canReply={thread.can_reply}
                     canModerate={thread.can_moderate}
                     threadLocked={thread.locked_at !== null}
                     myUserId={user?.id ?? null}
@@ -798,7 +830,7 @@ function ClubThreadView() {
                     onToggleReaction={(targetId, kind, active) =>
                       toggleReplyReaction.mutate({ targetId, kind, active })
                     }
-                    onReply={setReplyTo}
+                    onReply={openComposer}
                     hasResolution={hasResolution}
                     onResolve={(replyId) =>
                       resolveM.mutate(
@@ -857,6 +889,10 @@ function ClubThreadView() {
             </div>
           ) : null}
 
+          {thread.can_reply ? (
+            <ClubReplyJump composerRef={composerRef} onJump={() => openComposer(null)} />
+          ) : null}
+
           {/* --- kompozytor ---
             Skrót Ctrl/Cmd + Enter DALEJ działa (patrz `onComposerKeyDown`), ale
             znika z ekranu: plakietka klawiszy stała w miejscu, w którym oko
@@ -868,10 +904,16 @@ function ClubThreadView() {
               ref={composerRef}
               id="club-reply-composer"
               className="mt-6 overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm focus-within:border-primary/40"
+              // Dolna belka członka nie należy do obszaru przewijania, więc bez
+              // zapasu kompozytor dociągnięty do krawędzi stanąłby pod nią.
+              style={{ scrollMarginBottom: "calc(var(--mbb-reserve, 0px) + 0.75rem)" }}
               onKeyDown={onComposerKeyDown}
             >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-2">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+                <span
+                  id="club-reply-heading"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-foreground"
+                >
                   <MessageSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   {t(clubComposerHeadingKey(replyTo))}
                 </span>
@@ -888,6 +930,42 @@ function ClubThreadView() {
               </header>
 
               <div className="p-4">
+                {/* Komu odpowiadam. Autor przez `toAuthorLabel`, więc wypowiedź
+                    anonimowa cytuje pseudonim, nigdy nazwisko. */}
+                {replyTarget !== null ? (
+                  <p
+                    id="club-reply-target"
+                    className="mb-3 truncate border-l-2 border-primary/40 pl-3 text-xs text-muted-foreground"
+                  >
+                    <span className="font-semibold text-foreground">
+                      {
+                        toAuthorLabel(
+                          replyTarget,
+                          t("club.anonymousAuthor"),
+                          t("club.deletedAuthor"),
+                        ).name
+                      }
+                    </span>
+                    {": "}
+                    {clubReplyQuote(replyTarget.body)}
+                  </p>
+                ) : null}
+                {/* Zasady mówi się PRZED napisaniem. `thread.reason` jest już
+                    policzony dla DZIAŁU, a `club.reason` tylko dla klubu, więc
+                    kłamałby w dziale z innym trybem moderacji. */}
+                {isChatham ? (
+                  <p id="club-reply-attribution" className="mb-3 text-xs text-muted-foreground">
+                    {t("club.attributionHint.chatham")}
+                  </p>
+                ) : null}
+                {isPreModerated ? (
+                  <p
+                    id="club-reply-moderation"
+                    className="mb-3 text-xs font-medium text-foreground"
+                  >
+                    {t("club.reason.pre_moderation")}
+                  </p>
+                ) : null}
                 {/* Wzmianki: ten sam komponent i ten sam parser, co w komentarzach.
                 Backend obsługuje `club_reply` w `process_mentions` od A12, więc
                 bez podpowiedzi w polu jedyną drogą było wpisanie sluga z pamięci. */}
@@ -905,6 +983,7 @@ function ClubThreadView() {
                   lang={lang}
                   rows={4}
                   maxLength={CLUB_REPLY_BODY_MAX}
+                  describedBy={composerDescription || undefined}
                 />
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -970,7 +1049,8 @@ interface ReplyBranchProps {
   /** Kontekst klubu - #tagi w odpowiedzi prowadzą do filtra tego klubu. */
   clubSlug: string;
   canResolve: boolean;
-  canReact: boolean;
+  /** Prawo głosu w wątku: reakcje i „Odpowiedz”. */
+  canReply: boolean;
   canModerate: boolean;
   threadLocked: boolean;
   myUserId: string | null;
@@ -997,7 +1077,7 @@ function ReplyBranch(props: ReplyBranchProps) {
     lang,
     clubSlug,
     canResolve,
-    canReact,
+    canReply,
     canModerate,
     threadLocked,
     myUserId,
@@ -1063,23 +1143,23 @@ function ReplyBranch(props: ReplyBranchProps) {
                   w mapę sporu. Baza zwraca je wyłącznie w wątku `position` i
                   wyłącznie przy autorstwie jawnym. */}
               {reply.author_stance !== null ? (
-                <Badge variant="outline" className="text-[11px]">
+                <Badge variant="outline" className="text-xs">
                   {t(`club.stance.${reply.author_stance}`)}
                 </Badge>
               ) : null}
               {reply.is_resolution ? (
-                <Badge className="gap-1 bg-emerald-500/15 text-[11px] text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300">
+                <Badge className="gap-1 bg-emerald-500/15 text-xs text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300">
                   <CheckCircle2 className="h-3 w-3" />
                   {t("club.resolution")}
                 </Badge>
               ) : null}
               {reply.status === "pending" ? (
-                <Badge variant="outline" className="text-[11px] text-brand-ink dark:text-brand">
+                <Badge variant="outline" className="text-xs text-brand-ink dark:text-brand">
                   {t("club.threadStatus.pending")}
                 </Badge>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {formatDateTime(reply.created_at, lang)}
               {reply.edited_at !== null ? ` \u00b7 ${t("club.edited")}` : ""}
             </p>
@@ -1107,7 +1187,7 @@ function ReplyBranch(props: ReplyBranchProps) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <ClubReactionBar
               tallies={reactions.get(reply.id) ?? []}
-              disabled={!canReact}
+              disabled={!canReply}
               variant="compact"
               onToggle={(kind, active) => onToggleReaction(reply.id, kind, active)}
             />
@@ -1122,11 +1202,12 @@ function ReplyBranch(props: ReplyBranchProps) {
         {/* Akcje wyciszone do momentu najechania/fokusu: przy trzydziestu
             odpowiedziach cztery przyciski pod każdą to ściana szumu, ale
             ukrywanie ich zupełnie łamie klawiaturę - stąd opacity, nie hidden. */}
-        <div className="mt-1.5 flex flex-wrap gap-1 opacity-70 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100">
+        <div className="mt-1.5 flex flex-wrap gap-1 opacity-70 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100 [@media(hover:none)]:opacity-100">
           {/* Poziom 2 nie dostaje przycisku "Odpowiedz": drzewo jest przycięte,
               a przycisk, który po cichu przypina odpowiedź gdzie indziej,
-              wprowadza w błąd. */}
-          {canReplyTo ? (
+              wprowadza w błąd. Bez prawa do odpowiedzi nie ma kompozytora,
+              więc przycisk prowadziłby donikąd - powód stoi pod dyskusją. */}
+          {canReply && canReplyTo ? (
             <Button
               size="sm"
               variant="ghost"

@@ -7,18 +7,20 @@ import "@/lib/i18n-club";
 // same dwie szyny, a w środku - zamiast kompozytora i strumienia - stawia
 // treść przekazaną w `children`. Dzięki temu wątek otwiera się DOKŁADNIE
 // w miejscu, w którym stała lista, a kontekst klubu zostaje na ekranie.
+//
+// Nad treścią stoi JEDEN wiersz (`ClubContextLine`), nie okruszki z pełnym
+// nagłówkiem klubu: hero z okładką spychał tytuł wątku pod dolną krawędź
+// ekranu. Z tego samego powodu pasek sekcji na telefonie stoi POD treścią.
 import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useHydrated, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ClubHubIdentity } from "@/components/clubs/molecules/ClubHubIdentity";
+import { ClubContextLine } from "@/components/clubs/molecules/ClubContextLine";
 import { ClubHubRail, ClubHubSectionBar } from "@/components/clubs/molecules/ClubHubRail";
 import { ClubMeetingPanel } from "@/components/clubs/molecules/ClubMeetingPanel";
 import { ClubBoardPanel } from "@/components/clubs/molecules/ClubBoardPanel";
 import { ClubRosterPanel } from "@/components/clubs/molecules/ClubRosterPanel";
 import { ClubSpotlightPanel } from "@/components/clubs/molecules/ClubSpotlightPanel";
 import { ClubFreshDocsPanel, ClubStagePanel } from "@/components/clubs/molecules/ClubHubContext";
-import { Breadcrumbs } from "@/components/Breadcrumbs";
-import type { BreadcrumbItem } from "@/lib/breadcrumbs";
 import { useAuth } from "@/hooks/useAuth";
 import { useClubGroups } from "@/lib/clubs/useClubs";
 import { useClubDocuments, useClubEvents, useClubMilestones } from "@/lib/clubs/useClubWorkspace";
@@ -36,22 +38,27 @@ function localToday(): string {
 
 export function ClubPageFrame({
   club,
-  /** Ostatni okruszek - np. tytuł wątku. */
-  trailingCrumb,
+  attributionMode,
+  groupId = null,
   children,
 }: {
   club: ClubViewRow;
-  trailingCrumb?: string;
+  /** Tryb autorstwa EFEKTYWNY w otwartym wątku; bez niego obowiązuje klubowy. */
+  attributionMode?: string;
+  /** Dział wątku - bywa widoczny dla węższego grona niż klub. */
+  groupId?: string | null;
   children: ReactNode;
 }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const locale = uiLocale(i18n.language);
   const navigate = useNavigate();
   const { session } = useAuth();
-  const signedIn = session !== null;
+  // Sesja z magazynu bywa znana przed hydratacją - pierwszy render musi być
+  // taki sam jak HTML gościa z serwera.
+  const hydrated = useHydrated();
+  const signedIn = hydrated && session !== null;
   const clubSlug = club.slug;
-  const clubName = pickLocalized(club, "name", lang);
 
   const groupsQ = useClubGroups(club.id);
   const documentsQ = useClubDocuments({ clubId: club.id, groupId: null, limit: 6 });
@@ -63,6 +70,9 @@ export function ClubPageFrame({
   const documents = useMemo(() => documentsQ.data?.rows ?? [], [documentsQ.data]);
   const events = useMemo(() => eventsQ.data ?? [], [eventsQ.data]);
   const milestones = useMemo(() => milestonesQ.data ?? [], [milestonesQ.data]);
+  // Dopóki działy nie doszły, stoi widoczność klubu: równa albo SZERSZA niż
+  // działu, więc znacznik nigdy nie obiecuje węższego grona, niż jest naprawdę.
+  const visibility = groups.find((group) => group.id === groupId)?.visibility ?? club.visibility;
 
   const context = (
     <>
@@ -88,17 +98,14 @@ export function ClubPageFrame({
     </>
   );
 
-  const breadcrumbItems: BreadcrumbItem[] = [
-    { label: t("club.title"), href: "/club" },
-    ...(trailingCrumb !== undefined && trailingCrumb !== ""
-      ? [{ label: clubName, href: `/club/${clubSlug}` }, { label: trailingCrumb }]
-      : [{ label: clubName }]),
-  ];
-
   return (
-    <div className="mx-auto w-full max-w-page-[1600px] px-3 py-5 sm:px-5 lg:px-8">
-      <Breadcrumbs items={breadcrumbItems} className="mb-3" />
-      <ClubHubIdentity club={club} locale={locale} className="mb-4" />
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 pb-5 pt-2 sm:px-5 lg:px-8">
+      <ClubContextLine
+        club={club}
+        visibility={visibility}
+        attributionMode={attributionMode}
+        className="mb-3"
+      />
 
       <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
         <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]">
@@ -125,12 +132,12 @@ export function ClubPageFrame({
         </aside>
 
         <main className="min-w-0">
+          {children}
           <ClubHubSectionBar
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
-            className="mb-3 lg:hidden"
+            className="mt-6 lg:hidden"
           />
-          {children}
           {/* Kontekst na telefonie i tablecie: POD treścią. */}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:hidden">{context}</div>
         </main>

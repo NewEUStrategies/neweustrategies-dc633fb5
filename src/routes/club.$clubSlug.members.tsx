@@ -20,7 +20,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   Activity,
-  ArrowLeft,
   BadgeCheck,
   CalendarClock,
   CalendarPlus,
@@ -34,6 +33,7 @@ import {
   ClubPresenceAvatar,
   ClubSignalMetric,
 } from "@/components/clubs/atoms/ClubNetworkPrimitives";
+import { ClubCompactHeader } from "@/components/clubs/molecules/ClubCompactHeader";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 import { ClubEnumSelect } from "@/components/clubs/molecules/ClubEnumSelect";
 import { useAuth } from "@/hooks/useAuth";
@@ -54,7 +54,6 @@ import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
 import { formatDateShort, formatNumber, uiLang, uiLocale } from "@/lib/i18n/format";
 import { ensureClubI18n } from "@/lib/i18n-club";
-import { pickLocalized } from "@/lib/i18n/pickLocalized";
 
 // REGUŁY SKŁADU MIESZKAJĄ W `src/lib/clubs/memberRoster.ts`. Ta trasa ich nie
 // liczy: bramka widoczności, strona listy, zawężenie roli do słownika, zbiór
@@ -109,7 +108,7 @@ function ClubMembersRoute() {
 
   if (clubQ.isPending) {
     return (
-      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
+      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
         <div className="h-64 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
       </div>
     );
@@ -149,23 +148,13 @@ function ClubMembersRoute() {
   const truncation = rosterTruncation(rows.length, total);
 
   return (
-    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3 h-8 px-2">
-        <Link to="/club/$clubSlug" params={{ clubSlug }}>
-          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-          {pickLocalized(club, "name", lang)}
-        </Link>
-      </Button>
-
-      <header className="mb-5">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <Users2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          {t("club.roster.title")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("club.membersCount", { count: club.member_count })}
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-6">
+      <ClubCompactHeader
+        club={club}
+        title={t("club.roster.title")}
+        lead={t("club.membersCount", { count: club.member_count })}
+        className="mb-5"
+      />
 
       {/* SYGNAŁ SKŁADU: cztery liczby o LUDZIACH. Iskra aktywności stała tu do
           A34 i wypadła razem z tą samą iskrą w szynie - wykres odpowiadał na

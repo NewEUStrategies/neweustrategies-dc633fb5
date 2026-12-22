@@ -57,6 +57,21 @@ describe("FloatingInput renderuje placeholder z ustawień", () => {
     expect(ta.getAttribute("placeholder")).not.toBe(" ");
   });
 
+  it("FloatingTextarea łączy opis od wywołującego z opisem błędu", () => {
+    const field = (error: string | null) => (
+      <>
+        <p id="hint">Komu odpowiadam</p>
+        <FloatingTextarea label="Wiadomość" aria-describedby="hint" error={error} />
+      </>
+    );
+    const { rerender } = render(field(null));
+    expect(screen.getByLabelText("Wiadomość")).toHaveAccessibleDescription("Komu odpowiadam");
+    rerender(field("Za długie"));
+    expect(screen.getByLabelText("Wiadomość")).toHaveAccessibleDescription(
+      "Komu odpowiadam Za długie",
+    );
+  });
+
   it("nie gubi pozostałych atrybutów pola", () => {
     render(<FloatingInput label="Telefon" placeholder="+48 ..." type="tel" required />);
     const input = screen.getByLabelText("Telefon");
