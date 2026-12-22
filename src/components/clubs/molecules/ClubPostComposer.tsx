@@ -29,7 +29,12 @@
 // ODMOWA PUBLIKACJI MÓWI ZDANIEM (`clubPostErrorKey`): limit wpisów, zbyt
 // szybkie publikowanie, karta linku odrzucona przez bazę, brak prawa - a nie
 // surowy komunikat bazy w dymku. Szkic zostaje.
-import { useEffect, useRef, useState } from "react";
+//
+// SZKIC POZA KOMPONENTEM (`useFeedDraft`, klucz klubu): panel pisania zwija się
+// do jednej linii, a hub znika przy wejściu w wątek - niewysłane zdanie ma
+// przetrwać jedno i drugie. Załączniki zostają w stanie lokalnym, bo trzymają
+// adresy blob: tej karty; przeżywają zwinięcie, nie przeżywają wyjścia z huba.
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -52,6 +57,11 @@ import {
   ClubComposerLinkCard,
   ClubComposerLinkStatus,
 } from "@/components/clubs/molecules/ClubComposerLinkCard";
+import {
+  clubPostDraftKey,
+  useFeedDraft,
+  writeFeedDraft,
+} from "@/components/clubs/molecules/feedDrafts";
 import { useComposerLinkPreview } from "@/components/clubs/molecules/useComposerLinkPreview";
 import { useCreateClubPost } from "@/lib/clubs/useClubPosts";
 import { removeClubPostMedia, uploadClubPostMedia } from "@/lib/clubs/postsApi";
@@ -105,6 +115,9 @@ export function ClubPostComposer({
   threadId = null,
   canPost,
   chromeless = false,
+  textareaRef,
+  onDirtyChange,
+  onPublished,
   className,
 }: {
   clubId: string;
@@ -114,13 +127,19 @@ export function ClubPostComposer({
   canPost: boolean;
   /** Bez własnej ramki - kompozytor stoi wtedy wewnątrz karty z zakładkami. */
   chromeless?: boolean;
+  /** Uchwyt pola - panel pisania stawia w nim kursor po rozwinięciu. */
+  textareaRef?: MutableRefObject<HTMLTextAreaElement | null>;
+  /** Czy jest co stracić (tekst, plik, wysyłka pliku) - Escape zwija tylko puste pole. */
+  onDirtyChange?: (dirty: boolean) => void;
+  onPublished?: () => void;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const create = useCreateClubPost(clubId);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [body, setBody] = useState("");
+  const draftKey = clubPostDraftKey(clubId, threadId);
+  const [body, setBody] = useFeedDraft(draftKey);
   const link = useComposerLinkPreview(body, canPost);
   const [media, setMedia] = useState<ClubPostMediaAttachment[]>([]);
   // Lokalne podglądy zdjęć (blob:) - zanim kubełek odda podpisany adres.
@@ -137,6 +156,11 @@ export function ClubPostComposer({
       created.clear();
     };
   }, []);
+
+  const dirty = body.trim() !== "" || media.length > 0 || uploading;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const release = (url: string | undefined): void => {
     if (url === undefined) return;
@@ -198,20 +222,24 @@ export function ClubPostComposer({
       link.snapshot !== null && media.length < CLUB_POST_MAX_ATTACHMENTS
         ? [...media, clubLinkSnapshotToAttachment(link.snapshot)]
         : media;
-    create.mutate(
-      { groupId: groupId ?? null, threadId, body: trimmed, attachments },
-      {
-        onSuccess: () => {
+    // Obietnica, nie callbacki `mutate`: te milkną po odmontowaniu, więc wyjście
+    // z huba w trakcie wysyłki zostawiałoby w rejestrze szkic wpisu, który już
+    // stoi na ścianie - gotowy do wysłania drugi raz.
+    void create
+      .mutateAsync({ groupId: groupId ?? null, threadId, body: trimmed, attachments })
+      .then(
+        () => {
+          writeFeedDraft(draftKey, "");
           setBody("");
           setMedia([]);
           Object.values(previews).forEach(release);
           setPreviews({});
           link.reset();
           toast.success(t("club.post.published"));
+          onPublished?.();
         },
-        onError: (error) => toast.error(t(clubPostErrorKey(error))),
-      },
-    );
+        (error: unknown) => toast.error(t(clubPostErrorKey(error))),
+      );
   };
 
   const busy = uploading || create.isPending;
@@ -245,6 +273,7 @@ export function ClubPostComposer({
       <ClubMentionField
         value={body}
         onChange={setBody}
+        textareaRef={textareaRef}
         lang={lang}
         clubId={clubId}
         label={t("club.post.placeholder")}

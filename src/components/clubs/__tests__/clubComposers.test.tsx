@@ -67,6 +67,11 @@ vi.mock("@/lib/clubs/postsApi", async (importOriginal) => {
 
 import { ClubPostComposer } from "@/components/clubs/molecules/ClubPostComposer";
 import { ClubInlineEditor } from "@/components/clubs/molecules/ClubInlineEditor";
+import {
+  clearFeedDrafts,
+  clubPostDraftKey,
+  readFeedDraft,
+} from "@/components/clubs/molecules/feedDrafts";
 import { CLUB_IDS, clubRpc, resetClubRpc } from "@/test/clubs/fixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { translateKey } from "@/test/i18nStub";
@@ -121,6 +126,9 @@ function typeBody(value: string): HTMLTextAreaElement {
 
 beforeEach(() => {
   resetClubRpc();
+  // Szkic wpisu żyje w rejestrze MODUŁU - bez sprzątania test dziedziczyłby
+  // tekst poprzedniego.
+  clearFeedDrafts();
   h.toast.success.mockReset();
   h.toast.error.mockReset();
   h.upload.mockReset();
@@ -259,6 +267,65 @@ describe("ClubPostComposer - payload wysyłki", () => {
 
     open();
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("club.post.published"));
+  });
+});
+
+describe("ClubPostComposer - szkic poza komponentem", () => {
+  const KEY = clubPostDraftKey(CLUB_IDS.club);
+
+  it("niewysłane zdanie wraca po odmontowaniu, osobno dla klubu i dla wątku", () => {
+    const first = renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    typeBody("Pół zdania");
+    first.unmount();
+
+    const again = renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    expect(bodyField()).toHaveValue("Pół zdania");
+    again.unmount();
+
+    renderWithQueryClient(
+      <ClubPostComposer clubId={CLUB_IDS.club} threadId={CLUB_IDS.thread} canPost />,
+    );
+    expect(bodyField()).toHaveValue("");
+  });
+
+  // Callbacki `mutate` milkną po odmontowaniu: szkic wpisu, który JUŻ stoi na
+  // ścianie, czekałby wtedy gotowy do wysłania drugi raz.
+  it("wyjście z huba w trakcie wysyłki nie zostawia szkicu opublikowanego wpisu", async () => {
+    let open = (): void => undefined;
+    h.gate = new Promise<void>((resolve) => {
+      open = () => resolve();
+    });
+    const view = renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
+    typeBody("Wpis wysłany przed wyjściem");
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
+    view.unmount();
+    expect(readFeedDraft(KEY)).toBe("Wpis wysłany przed wyjściem");
+
+    open();
+    await waitFor(() => expect(readFeedDraft(KEY)).toBe(""));
+  });
+
+  it("mówi panelowi, czy jest co stracić, i zgłasza publikację", async () => {
+    const dirty = vi.fn<(value: boolean) => void>();
+    const published = vi.fn<() => void>();
+    renderWithQueryClient(
+      <ClubPostComposer
+        clubId={CLUB_IDS.club}
+        canPost
+        onDirtyChange={dirty}
+        onPublished={published}
+      />,
+    );
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    typeBody("   ");
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    typeBody("Coś do stracenia");
+    expect(dirty).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(published).toHaveBeenCalledTimes(1));
+    expect(dirty).toHaveBeenLastCalledWith(false);
   });
 });
 
