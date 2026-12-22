@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceClock } from "@/test/time";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
@@ -248,6 +249,7 @@ describe("morfowanie przycisku i szybka emotka", () => {
     expect(screen.getByRole("status", { name: t.voice.recording })).toBeTruthy();
     expect(screen.getByText("1:05")).toBeTruthy();
     expect(screen.queryByLabelText(t.inputPlaceholder)).toBeNull();
+    expect(smallTouchTargets(document.body)).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: t.voice.cancel }));
     expect(h.recorder.cancel).toHaveBeenCalledTimes(1);
@@ -596,6 +598,7 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
     });
     expect(h.uploads).toHaveLength(0);
     expect(props.onSend).not.toHaveBeenCalled();
+    expect(smallTouchTargets(document.body)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: t.voice.delete }));
     expect(screen.queryByRole("button", { name: t.voice.send })).toBeNull();
     expect(h.uploads).toHaveLength(0);

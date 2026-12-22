@@ -509,6 +509,8 @@ describe("EmojiPicker - siatka i kategorie", () => {
       EMOJI_CATEGORIES.map((category) => t.emojiCategories[category.id]),
     );
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+    expect(smallTouchTargets(document.body)).toEqual([]);
+    expect(screen.getAllByRole("option")[0].className).toContain("pointer-coarse:h-11");
   });
 
   it("klik w emotkę woła onPick DOKŁADNIE tą emotką", () => {
