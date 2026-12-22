@@ -86,6 +86,7 @@ vi.mock("sonner", () => ({
 
 import { supabaseRpcStub } from "@/test/supabase/rpc";
 import { subscribeExpertRequestDialog } from "@/lib/chat/expertRequestDialogBus";
+import { EXPERT_GATE_SENTINELS } from "@/lib/chat/startConversationErrors";
 import { NewChatSearch } from "../NewChatSearch";
 import { DemoBotListItem } from "../DemoBotListItem";
 
@@ -417,12 +418,12 @@ describe("NewChatSearch - otwieranie rozmowy", () => {
     expect(action.label).toBe(gateDict.openPricing);
   });
 
-  it("bramka eksperta MILCZY toastem - dialog zapytania otwiera się z busa", async () => {
+  it.each(EXPERT_GATE_SENTINELS)("%s MILCZY toastem - dialog otwiera się z busa", async (text) => {
     contactsByQuery({ Zofia: [ZOFIA] });
-    rpcStub().setError("get_or_create_direct_conversation", "chat: expert requires request");
-    const prefills: Array<string | null> = [];
+    rpcStub().setError("get_or_create_direct_conversation", text);
+    const prefills: unknown[] = [];
     const unsubscribe = subscribeExpertRequestDialog((prefill) => {
-      prefills.push(prefill?.recipientId ?? null);
+      prefills.push(prefill);
     });
     try {
       renderSearch();
@@ -430,7 +431,15 @@ describe("NewChatSearch - otwieranie rozmowy", () => {
       typePhrase("Zofia");
       fireEvent.click(await personRow("Zofia Testowa"));
 
-      await waitFor(() => expect(prefills).toContain(ZOFIA.id));
+      // Z nazwą osoby - dialog bez niej nie mówi, do kogo jest zapytanie.
+      await waitFor(() =>
+        expect(prefills).toContainEqual(
+          expect.objectContaining({
+            recipientId: ZOFIA.id,
+            recipientName: ZOFIA.display_name,
+          }),
+        ),
+      );
       // Toast obok otwartego dialogu to podwójny komunikat o tej samej rzeczy.
       expect(h.toastError).toHaveLength(0);
     } finally {

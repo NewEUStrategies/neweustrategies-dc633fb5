@@ -98,6 +98,7 @@ import {
   useStartConversation,
 } from "../useConversations";
 import { chatKeys } from "../keys";
+import { EXPERT_GATE_SENTINELS } from "../startConversationErrors";
 
 type FromStub = ReturnType<typeof supabaseFromStub>;
 const db = () => stubs.from as FromStub;
@@ -545,8 +546,8 @@ describe("useStartConversation", () => {
     });
   });
 
-  it("bramka eksperta otwiera DIALOG ZAPYTANIA, nie nagi błąd", async () => {
-    h.rpc.mockImplementation(() => rpcFail("chat: expert requires request"));
+  it.each(EXPERT_GATE_SENTINELS)("%s otwiera DIALOG ZAPYTANIA, nie nagi błąd", async (text) => {
+    h.rpc.mockImplementation(() => rpcFail(text));
     const client = makeClient();
     const { result } = renderHook(() => useStartConversation(), { wrapper: wrapperFor(client) });
 
@@ -566,7 +567,7 @@ describe("useStartConversation", () => {
   });
 
   it("bramka eksperta z samym id nie wymyśla nazwy rozmówcy", async () => {
-    h.rpc.mockImplementation(() => rpcFail("chat: expert requires request"));
+    h.rpc.mockImplementation(() => rpcFail("chat: expert requires inmail"));
     const client = makeClient();
     const { result } = renderHook(() => useStartConversation(), { wrapper: wrapperFor(client) });
 

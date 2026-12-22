@@ -18,6 +18,7 @@ import {
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { expertRequestErrorMessage } from "./expertRequestErrors";
 import { chatKeys } from "./keys";
 import type { ChatMessage, MessageRow, ReactionRow } from "./types";
 import {
@@ -167,8 +168,8 @@ export function useSendMessage() {
       // rate limited") as a specific toast, so the user understands why the
       // bubble flipped to failed. Any other error keeps the generic failed
       // state without a noisy toast (the bubble itself signals the retry).
-      const msg = err instanceof Error ? err.message : String(err ?? "");
-      if (/rate limited/i.test(msg)) {
+      // The insert rejects with a plain PostgREST object, not an `Error`.
+      if (/rate limited/i.test(expertRequestErrorMessage(err))) {
         toast.error(i18n.t("chat.rateLimited"));
       }
       if (!user || !ctx?.tempId) return;
