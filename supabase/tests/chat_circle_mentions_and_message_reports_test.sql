@@ -16,6 +16,8 @@
 --     `club_report_content` z tej migracji (późniejszy plik wygrywa).
 --   * ZGŁOSZENIE NIE JEST WYROCZNIĄ: każdy powód niedostępności wiadomości daje
 --     ten sam komunikat, a zapis wymaga bycia uczestnikiem, który ją widzi.
+--   * DZIENNIK KLUBU nie oddaje zgłoszonej osobie z redakcji nazwiska ani
+--     dopisku, które ukrywa przed nią kolejka zgłoszeń.
 --   * KOPIA jest dowodem (przeżywa cofnięcie i tryb znikający), nie zawiera
 --     ścieżki pliku i czytają ją wyłącznie role, które czytają wiadomości.
 --
@@ -24,7 +26,7 @@
 -- innego najemcy, osoba z pary zablokowanej, była członkini.
 -- ============================================================================
 BEGIN;
-SELECT plan(86);
+SELECT plan(90);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -543,6 +545,34 @@ SELECT is(
 SELECT is(
   (SELECT q ->> 'resolution_note' FROM pg_temp.queue(8, 'resolved') q WHERE q ->> 'message_id' = pg_temp.m(50)::text),
   'Rozmowa z Anną', 'administrator nadal widzi notatkę o rozstrzygnięciu');
+
+-- Dziennik moderacji klubu: ten sam zgłaszający, o jedną zakładkę dalej.
+SELECT pg_temp.act_as(8);
+SELECT set_config('c8.adm_thread', (SELECT id::text FROM public.club_create_thread(
+  p_group_id => current_setting('c8.group')::uuid, p_title => 'Wątek admina', p_body => 'Treść wątku administratora.')), true);
+SELECT set_config('c8.adm_reply', (SELECT reply_id::text FROM public.club_reply(
+  current_setting('c8.thread')::uuid, 'Odpowiedź administratora', NULL, false)), true);
+SELECT pg_temp.act_as(1);
+SELECT public.club_report_content('thread', current_setting('c8.adm_thread')::uuid, 'harassment', 'Dopisek: boję się'),
+       public.club_report_content('reply', current_setting('c8.adm_reply')::uuid, 'spam', 'Drugi dopisek');
+CREATE FUNCTION pg_temp.club_log(p_who integer) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.act_as(p_who);
+  RETURN (SELECT string_agg(concat_ws('/', l.target_type, COALESCE(l.moderator_name, '-'), l.reason), ', ' ORDER BY l.target_type DESC)
+            FROM public.admin_club_moderation_log(current_setting('c8.club')::uuid, 100) l
+           WHERE l.target_id IN (current_setting('c8.adm_thread')::uuid, current_setting('c8.adm_reply')::uuid));
+END $$;
+SELECT is(pg_temp.club_log(8), 'thread/-/harassment, reply/-/spam',
+  'dziennik klubu nie mówi administratorowi, kto i z jakim dopiskiem zgłosił JEGO wpis');
+INSERT INTO public.user_roles (user_id, role, tenant_id)
+VALUES (pg_temp.u(24), 'admin', 'c8000000-0000-0000-0000-0000000000a0');
+SELECT is(pg_temp.club_log(24), 'thread/Anna/harassment: Dopisek: boję się, reply/Anna/spam: Drugi dopisek',
+  'drugi administrator widzi zgłaszającą i dopisek, więc zgłoszenie ma kto rozpatrzyć');
+SELECT is(
+  (SELECT string_agg(COALESCE(l.moderator_name, '-'), ',') FROM public.admin_club_moderation_log(current_setting('c8.club')::uuid, 100) l
+    WHERE l.target_id = current_setting('c8.thread')::uuid AND l.action = 'report'),
+  'Anna', 'zgłoszenie cudzego wpisu zostaje w dzienniku bez zmian');
+SELECT is(pg_temp.club_log(1), NULL, 'osoba bez uprawnień administratora nadal nie widzi dziennika');
 
 -- Wiersze z jednej chwili (tu wszystkie z jednej transakcji) mają stałą kolejność.
 SELECT pg_temp.act_as(8);

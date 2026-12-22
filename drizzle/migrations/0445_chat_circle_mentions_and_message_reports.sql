@@ -33,7 +33,9 @@
 --  * `report_user` i `club_report_content` szukają otwartego zgłoszenia tylko
 --    wśród zgłoszeń OSÓB - inaczej zgłoszona wiadomość połykałaby zgłoszenie
 --    osoby albo wpisu w klubie. `club_report_content` wychodzi z wersji
---    z 20261221120100 (wpis chroniony nie zdradza autora) - NIE z 20260808200000.
+--    z 20261221120100 (wpis chroniony nie zdradza autora) - NIE z 20260808200000;
+--  * kolejka zgłoszeń i dziennik moderacji klubu nie mówią osobie z redakcji,
+--    kto zgłosił JĄ samą.
 --
 -- KOPIA TREŚCI A ROZMOWY ZNIKAJĄCE. Kopia zgłoszonej wiadomości ŚWIADOMIE
 -- przeżywa termin znikania i cofnięcie wysłania: bez niej autor usuwa dowód,
@@ -650,6 +652,46 @@ GRANT EXECUTE ON FUNCTION public.admin_list_user_reports(text, integer, integer)
 
 COMMENT ON FUNCTION public.admin_list_user_reports(text, integer, integer) IS
   'Kolejka zgłoszeń najemcy dla redakcji. Rozmowa i kopia wiadomości tylko dla admin/super_admin/editor (jak messages_staff_read); osoba, której dotyczy zgłoszenie, nie widzi zgłaszającego, dopisku, cudzej notatki ani wskazania wiadomości.';
+
+-- Dziennik klubu niesie zgłaszającego i dopisek przy każdym zgłoszeniu wątku
+-- i odpowiedzi, o jedną zakładkę dalej niż kolejka. Ta sama ochrona: autor
+-- zgłoszonego wpisu widzi fakt i kategorię, bez nazwiska (NULL) i bez dopisku.
+CREATE OR REPLACE FUNCTION public.admin_club_moderation_log(
+  p_club_id uuid, p_limit integer DEFAULT 100
+)
+RETURNS TABLE (
+  id uuid, action text, target_type text, target_id uuid,
+  moderator_name text, reason text, created_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT l.id, l.action, l.target_type, l.target_id,
+         CASE WHEN about.me THEN NULL
+              ELSE COALESCE(NULLIF(btrim(p.display_name), ''), 'User') END,
+         -- `club_report_content` zapisuje "kategoria: dopisek".
+         CASE WHEN about.me THEN split_part(l.reason, ':', 1) ELSE l.reason END,
+         l.created_at
+    FROM public.club_moderation_log l
+    JOIN public.clubs c ON c.id = l.club_id
+    LEFT JOIN public.profiles p ON p.id = l.moderator_id
+   CROSS JOIN LATERAL (
+     SELECT l.action = 'report' AND (
+              EXISTS (SELECT 1 FROM public.club_threads t
+                       WHERE l.target_type = 'thread' AND t.id = l.target_id AND t.author_id = auth.uid())
+              OR EXISTS (SELECT 1 FROM public.club_replies r
+                          WHERE l.target_type = 'reply' AND r.id = l.target_id AND r.author_id = auth.uid())
+            ) AS me
+   ) about
+   WHERE l.club_id = p_club_id
+     AND public.is_club_admin(auth.uid())
+     AND c.tenant_id = public.current_tenant_id()
+   ORDER BY l.created_at DESC
+   LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 500)
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_club_moderation_log(uuid, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_club_moderation_log(uuid, integer) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 8. Stary wyzwalacz wzmianek (zastępuje go sekcja 1) - na końcu, patrz BLOKADY
