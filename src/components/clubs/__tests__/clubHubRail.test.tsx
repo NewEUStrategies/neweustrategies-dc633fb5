@@ -182,14 +182,11 @@ describe("Spis treści klubu - widoczność sekcji", () => {
 describe("Pasek sekcji na telefonie - bieżąca sekcja jest na ekranie", () => {
   it("REGRESJA: pasek przewija się do sekcji, która leży za krawędzią", () => {
     // Pasek 0-390, sekcja 813-964 (szerokości z telefonu 390 px).
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: Element,
-    ) {
-      return this.tagName === "NAV" ? new DOMRect(0, 0, 390, 44) : new DOMRect(813, 0, 151, 44);
-    });
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(813);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
     h.activeTo = "/club/$clubSlug/schedule";
     render(<ClubHubSectionBar clubSlug={SLUG} canSeeMembers />);
-    expect(screen.getByRole("navigation").scrollLeft).toBeCloseTo(813 + 151 / 2 - 390 / 2);
+    expect(screen.getByRole("navigation").scrollLeft).toBe(813 - 130);
     vi.restoreAllMocks();
     h.activeTo = null;
   });

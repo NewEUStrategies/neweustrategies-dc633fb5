@@ -445,8 +445,8 @@ describe("skład klubu - stany listy członków", () => {
     const skeleton = first.container.querySelector('[aria-busy="true"]');
     expect(skeleton?.children).toHaveLength(5);
     expect(screen.queryByRole("list")).toBeNull();
-    // Każda ma pod kartą miejsce na przycisk, który dojdzie razem z nią.
-    expect(skeleton?.children[0].children).toHaveLength(2);
+    // 128 px: karta razem z przyciskiem, który dojdzie pod nią.
+    expect(skeleton?.children[0]).toHaveClass("h-32");
     first.unmount();
 
     h.club = clubViewRow({ member_count: 240 });

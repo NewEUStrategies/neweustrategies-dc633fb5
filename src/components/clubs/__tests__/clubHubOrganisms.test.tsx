@@ -1440,7 +1440,7 @@ describe("ClubHub - ściana i reakcje", () => {
     expect(h.refetchPosts).toHaveBeenCalledTimes(1);
   });
 
-  it("REGRESJA: usunięcie wpisu mówi, czy się udało - odmowa nie jest ciszą", () => {
+  it("REGRESJA: odmowa usunięcia wpisu nie jest ciszą", () => {
     fullData();
     mount();
     fireEvent.click(screen.getAllByTestId("feed-delete")[0]);
@@ -1449,8 +1449,6 @@ describe("ClubHub - ściana i reakcje", () => {
     const [, handlers] = h.deleteMutate.mock.calls[0];
     handlers.onError();
     expect(h.toastError).toHaveBeenCalledWith("club.post.deleteFailed");
-    handlers.onSuccess();
-    expect(h.toastSuccess).toHaveBeenCalledWith("club.post.deleted");
   });
 
   it("reakcja na wątek jedzie z rodzajem i bieżącym stanem", () => {

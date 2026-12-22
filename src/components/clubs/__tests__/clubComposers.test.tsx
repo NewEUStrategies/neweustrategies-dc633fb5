@@ -345,14 +345,15 @@ describe("ClubPostComposer - dokąd idzie wpis", () => {
       rerender(<QueryClientProvider client={queryClient}>{ui(id)}</QueryClientProvider>);
     return { read, unmount };
   };
-  const target = () => screen.getByText("club.post.target").textContent;
+  const target = () => screen.getByText(/^club\.post\.target/).textContent;
+  const into = (place: string) => translateKey("club.post.target", { place });
 
   it("puste pole idzie za czytanym działem, a przycisk mówi, dokąd publikuje", () => {
     const { read } = mountComposer(CLUB_IDS.group);
-    expect(target()).toBe("club.post.target Prawo");
-    expect(publishButton()).toHaveAccessibleDescription("club.post.target Prawo");
+    expect(target()).toBe(into("Prawo"));
+    expect(publishButton()).toHaveAccessibleDescription(into("Prawo"));
     read(null);
-    expect(target()).toBe("club.post.target club.post.wholeClub");
+    expect(target()).toBe(into("club.post.wholeClub"));
   });
 
   it("REGRESJA: wpis zaczęty w dziale zostaje w nim po zdjęciu filtra i po powrocie", async () => {
@@ -360,29 +361,29 @@ describe("ClubPostComposer - dokąd idzie wpis", () => {
     typeBody("Uwaga tylko dla działu");
     // „?post=" z powiadomienia i „Wszystkie działy" zdejmują filtr huba.
     first.read(null);
-    expect(target()).toBe("club.post.target Prawo");
+    expect(target()).toBe(into("Prawo"));
     first.unmount();
 
     mountComposer(null);
     expect(bodyField()).toHaveValue("Uwaga tylko dla działu");
-    expect(target()).toBe("club.post.target Prawo");
+    expect(target()).toBe(into("Prawo"));
     fireEvent.click(publishButton());
     await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
     expect(clubRpc.lastCall(CREATE_RPC)?.arg("p_group_id")).toBe(CLUB_IDS.group);
 
     // Następny wpis zaczyna się tam, gdzie autor jest teraz.
-    await waitFor(() => expect(target()).toBe("club.post.target club.post.wholeClub"));
+    await waitFor(() => expect(target()).toBe(into("club.post.wholeClub")));
   });
 
   it("wpis zaczęty w całym klubie zmienia dział dopiero na życzenie", async () => {
     const { read } = mountComposer(null);
     typeBody("Dla wszystkich");
     read("group-2");
-    expect(target()).toBe("club.post.target club.post.wholeClub");
+    expect(target()).toBe(into("club.post.wholeClub"));
     fireEvent.click(
       screen.getByRole("button", { name: translateKey("club.post.retarget", { place: "Gaz" }) }),
     );
-    expect(target()).toBe("club.post.target Gaz");
+    expect(target()).toBe(into("Gaz"));
     fireEvent.click(publishButton());
     await waitFor(() => expect(clubRpc.callsFor(CREATE_RPC)).toHaveLength(1));
     expect(clubRpc.lastCall(CREATE_RPC)?.arg("p_group_id")).toBe("group-2");
@@ -390,12 +391,12 @@ describe("ClubPostComposer - dokąd idzie wpis", () => {
 
   it("nazwa działu, którego nie ma na liście, nie udaje całego klubu", () => {
     mountComposer("group-zamknieta");
-    expect(target()).toBe("club.post.target club.post.otherSection");
+    expect(target()).toBe(into("club.post.otherSection"));
   });
 
   it("klub bez działów nie dostaje zdania o miejscu", () => {
     renderWithQueryClient(<ClubPostComposer clubId={CLUB_IDS.club} canPost />);
-    expect(screen.queryByText("club.post.target")).toBeNull();
+    expect(screen.queryByText(/^club\.post\.target/)).toBeNull();
   });
 });
 

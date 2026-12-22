@@ -232,7 +232,7 @@ export const Route = createFileRoute("/club/$clubSlug/t/$threadSlug")({
   // Bez tego przejście z wątku do wątku niosło stan pierwszego: adresata
   // odpowiedzi, otwarty edytor i zwinięte gałęzie. Tekst odpowiedzi i tak
   // przeżywa - ma własny szkic (`threadPageDraftKey`).
-  remountDeps: ({ params }) => [params.clubSlug, params.threadSlug],
+  remountDeps: ({ params }) => params,
   component: ClubThreadView,
 });
 

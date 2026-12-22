@@ -176,15 +176,12 @@ export function ClubPostComposer({
   // puste pole znów idzie za filtrem. Pusty napis = cały klub.
   const reading = groupId ?? "";
   const [pinned, setPinned] = useDraftIntent(draftKey);
-  const target = dirty ? (pinned ?? reading) : reading;
-  useEffect(() => {
-    const next = dirty ? (pinned ?? reading) : undefined;
-    if (next !== pinned) setPinned(next);
-  }, [dirty, pinned, reading, setPinned]);
+  const target = (dirty ? pinned : undefined) ?? reading;
+  useEffect(() => setPinned(dirty ? target : undefined), [dirty, target, setPinned]);
   const place = (id: string): string => {
-    if (id === "") return t("club.post.wholeClub");
     const group = groups.find((item) => item.id === id);
-    return group === undefined ? t("club.post.otherSection") : clubGroupName(group, lang);
+    if (group !== undefined) return clubGroupName(group, lang);
+    return t(id === "" ? "club.post.wholeClub" : "club.post.otherSection");
   };
   const targetId = useId();
   const showTarget = groups.length > 0 || target !== "";
@@ -475,16 +472,13 @@ export function ClubPostComposer({
       ) : null}
 
       {showTarget ? (
-        <p className="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span id={targetId}>
-            {t("club.post.target")}{" "}
-            <span className="font-medium text-foreground">{place(target)}</span>
-          </span>
+        <p className="mt-2.5 text-xs text-foreground">
+          <span id={targetId}>{t("club.post.target", { place: place(target) })}</span>{" "}
           {target !== reading ? (
             <button
               type="button"
               onClick={() => setPinned(reading)}
-              className="font-medium text-foreground underline underline-offset-2 pointer-coarse:min-h-11"
+              className="font-medium underline underline-offset-2 pointer-coarse:min-h-11"
             >
               {t("club.post.retarget", { place: place(reading) })}
             </button>

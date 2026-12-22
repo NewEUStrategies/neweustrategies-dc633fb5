@@ -244,10 +244,7 @@ function ClubMembersRoute() {
         // Tyle kart i takiej wysokości, ile za chwilę stanie: stopka nie jedzie w dół.
         <div className={GRID} aria-busy="true">
           {Array.from({ length: Math.min(club.member_count, 12) }, (_, i) => (
-            <div key={i} className="animate-pulse space-y-1.5">
-              <div className="h-24 rounded-lg bg-muted/50" />
-              <div className="h-8 rounded-lg bg-muted/50 pointer-coarse:min-h-11" />
-            </div>
+            <div key={i} className="h-32 animate-pulse rounded-lg bg-muted/50" />
           ))}
         </div>
       ) : rows.length === 0 ? (

@@ -193,12 +193,10 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   // Zdjęty z adresu („Wstecz", rodzaj w szynie) zabiera swoją frazę ze sobą -
   // chyba że czytelnik wpisał już własną.
   const activeTag = typeof routeSearch.tag === "string" ? routeSearch.tag.trim() : "";
-  const seededTagRef = useRef("");
   useEffect(() => {
-    const previous = seededTagRef.current;
-    seededTagRef.current = activeTag;
-    if (activeTag !== "") setQuery(activeTag);
-    else if (previous !== "") setQuery((current) => (current === previous ? "" : current));
+    if (activeTag === "") return;
+    setQuery(activeTag);
+    return () => setQuery((current) => (current === activeTag ? "" : current));
   }, [activeTag]);
   const clearTag = () => {
     setQuery("");
@@ -846,8 +844,8 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                       });
                     }}
                     onPostDelete={(postId) =>
+                      // Udane usunięcie widać: wpis znika ze ściany.
                       deletePost.mutate(postId, {
-                        onSuccess: () => toast.success(t("club.post.deleted")),
                         onError: () => toast.error(t("club.post.deleteFailed")),
                       })
                     }
