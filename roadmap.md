@@ -1,5 +1,17 @@
 # Roadmap
 
+## Wzmocnienie czatu i klubów dyskusyjnych, PR #565 (2026-12-22)
+
+- [x] Anonimowość w klubach: tryb podpisu liczony trzema poziomami (wątek, dział, klub), gość nie dostaje nazwisk reagujących, zmiana trybu w obie strony nie wskazuje autora w wątkach ani w komentarzach pod wpisami ściany (`20261221120000`-`120200`, `20261221210000`).
+- [x] Czat na telefonie: pole nad dolnym paskiem, działania po stuknięciu, nieudana wysyłka i edycja nie gubią tekstu ani nie wysyłają go drugi raz.
+- [x] Układ klubu i wątku: klub zaczyna się od rozmów, wątek od tytułu; dyskusja w klubie pod artykułem; z klubu do rozmowy i kręgu.
+- [x] Wpisy bez odpowiedzi dla prowadzących (`20261221150000`), wzmianki i zgłaszanie wiadomości w czacie (`20261221180000`), cykl pracy klubu (`20261221200000`), agenda spotkania (`20261221220000`).
+- [x] Lżejszy kod: strony klubów i czatu nie pobierają tekstów ani modułów panelu administratora. Limitów rozmiaru nie zmieniono.
+- [ ] Odblokować budżet GitHub Actions (rozliczenia organizacji): zadania kończą się bez uruchomienia, więc `Required release checks` nie wydaje werdyktu. `plpgsql_check` na nowych funkcjach może sprawdzić tylko CI.
+- [ ] Wdrożyć wpisy dziennika 0441-0448 (z oczekującym 0440 z PR #561) jednym wyzwalaczem po zielonych kontrolach i eksporcie bazy, następnie `migrations:deploy-sql -- --verify --from 440`. Do tego czasu ujawnianie nazwisk reagujących gościom pozostaje w produkcji otwarte.
+- [ ] Sprawdzić na prawdziwym iPhonie i Androidzie: klawiatura ekranowa, długie przytrzymanie, menu linku.
+- [ ] Decyzje właściciela: usuwanie szkiców i niewysłanych wiadomości z urządzenia przy wylogowaniu; czas przechowywania kopii zgłoszonych wiadomości; `club_event_view` nie sprawdza progu planu (`min_tier_rank`), więc spotkanie dla wyższego planu otwiera się pod bezpośrednim adresem; powiązanie etapów harmonogramu z cyklem (`club_milestones.cycle_id`).
+
 ## Weryfikacja i wdrożenie PR #561
 
 - [x] Potwierdzić pełną integrację: merge `0b8033d02`, wszystkie trzy commity gałęzi (`2ea9cf7e0`, `ce8eb6f64`, `38e23a675`) obecne w HEAD; drzewo scalenia identyczne z końcem gałęzi; 25 zmienionych plików.
