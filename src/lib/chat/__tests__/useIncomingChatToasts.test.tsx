@@ -109,6 +109,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   };
 });
 
+import { useIncomingSignalToasts } from "@/lib/notifications/useIncomingSignalToasts";
 import {
   dismissIncomingChatToast,
   onIncomingChatMessage,
@@ -945,6 +946,77 @@ describe("jeden toast na rozmowę i sprzątanie", () => {
     expect(h.dismissed).toEqual([`chat-incoming:${conversationId}`]);
     expect(realtime().liveChannels(channelPrefix(CHAT_IDS.me))).toHaveLength(0);
     expect(realtime().liveChannels(channelPrefix(CHAT_IDS.peerTwo))).toHaveLength(1);
+  });
+});
+
+// Oba haki stoją obok siebie w `WorkspaceDock` i dzielą okienko rozmowy. Wiersz
+// powiadomienia powstaje w transakcji wiadomości, więc ma ten sam czas.
+describe("wzmianka w kręgu i zwykły toast tej samej rozmowy", () => {
+  const MENTION = "Zofia wspomniał(a) o Tobie";
+
+  function renderBoth(): void {
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    renderHook(() => {
+      useIncomingChatToasts();
+      useIncomingSignalToasts(true, vi.fn());
+    });
+  }
+
+  function mention(conversationId: string, createdAt: string): void {
+    const [channel] = realtime().liveChannels(`hub:public|notifications|*|user_id=eq.${h.uid}:`);
+    act(() => {
+      channel?.emitPostgres("notifications", {
+        eventType: "INSERT",
+        new: {
+          id: fresh("n"),
+          user_id: h.uid,
+          kind: "message",
+          icon: "at-sign",
+          href: `/messages?c=${conversationId}&m=00000000-0000-4000-8000-000000000001`,
+          read_at: null,
+          title_pl: MENTION,
+          title_en: "Zofia mentioned you",
+          created_at: createdAt,
+        },
+      });
+    });
+  }
+
+  it("toast o tej samej wiadomości przychodzi później i nie nadpisuje wzmianki", async () => {
+    const conversationId = fresh("conv-mention");
+    const rung = vi.fn();
+    const stop = onIncomingChatMessage(rung);
+    renderBoth();
+    mention(conversationId, deliver({ conversationId, unread: 1 }));
+    await waitFor(() => expect(rung).toHaveBeenCalledTimes(1));
+    stop();
+    expect(h.toasts.map((call) => call.title)).toEqual([MENTION]);
+  });
+
+  it("następna wiadomość z tej rozmowy ma już zwykły toast", async () => {
+    const conversationId = fresh("conv-mention-next");
+    renderBoth();
+    mention(conversationId, deliver({ conversationId, unread: 1 }));
+    await settle();
+    deliver({ conversationId, unread: 2, body: "Druga" });
+    await waitFor(() => expect(h.toasts.at(-1)?.options.description).toBe("Druga"));
+  });
+
+  it("w wyciszonym kręgu otwarcie albo przeczytanie rozmowy zdejmuje samą wzmiankę", () => {
+    const opened = fresh("conv-mention-open");
+    const read = fresh("conv-mention-read");
+    renderBoth();
+    for (const conversationId of [opened, read]) {
+      mention(
+        conversationId,
+        deliver({ conversationId, unread: 1, mutedUntil: minutesFromNow(60) }),
+      );
+    }
+    expect(h.toasts).toHaveLength(2);
+
+    dismissIncomingChatToast(opened);
+    emitParticipant({ conversation_id: read, unread_count: 0, updated_at: nextIso() });
+    expect(h.dismissed).toEqual([`chat-incoming:${opened}`, `chat-incoming:${read}`]);
   });
 });
 

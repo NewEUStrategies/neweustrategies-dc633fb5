@@ -12,13 +12,13 @@
 //
 // WZMIANKA W CZACIE ma drugie źródło okienek (`useIncomingChatToasts`), więc
 // dzieli z nim identyfikator per rozmowa: kolejne okienko zastępuje poprzednie,
-// a przy otwartej rozmowie nie pojawia się żadne.
+// o jednej wiadomości mówi wzmianka, a przy otwartej rozmowie nie ma żadnego.
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import i18n from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { incomingChatToastId, isConversationFocused } from "@/lib/chat/useIncomingChatToasts";
+import { claimIncomingChatToast, isConversationFocused } from "@/lib/chat/useIncomingChatToasts";
 import { subscribeToTable } from "@/lib/realtime/tableChannelHub";
 import { signalToastFromRow, type SignalNotificationRow } from "./signalToast";
 
@@ -68,7 +68,9 @@ export function useIncomingSignalToasts(enabled: boolean, onOpen: (href: string)
           const href = content.href;
           const conversationId = conversationIdOf(href);
           if (conversationId && isConversationFocused(conversationId)) return;
-          const id = conversationId ? incomingChatToastId(conversationId) : content.toastId;
+          const id = conversationId
+            ? claimIncomingChatToast(conversationId, content.createdAtMs)
+            : content.toastId;
           toastIds.add(id);
           toast(content.title, {
             id,

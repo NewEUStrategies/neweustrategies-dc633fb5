@@ -147,6 +147,8 @@ const peerCache = new Map<string, { profile: PeerProfile | null; at: number }>()
 const peerInflight = new Map<string, Promise<PeerProfile | null>>();
 /** Identyfikatory toastów, które ta sesja pokazała i jeszcze nie zniknęły. */
 const shownToasts = new Set<string>();
+/** Czas (ms) wiadomości, o której mówi okienko wzmianki tej rozmowy. */
+const mentionAt = new Map<string, number>();
 
 function remember<V>(map: Map<string, V>, key: string, value: V): void {
   map.delete(key);
@@ -160,6 +162,19 @@ function remember<V>(map: Map<string, V>, key: string, value: V): void {
 /** Jeden toast na rozmowę: wiadomość i wzmianka z tej rozmowy zastępują się. */
 export function incomingChatToastId(conversationId: string): string {
   return `chat-incoming:${conversationId}`;
+}
+
+/**
+ * Okienko wzmianki zajmuje miejsce toasta tej rozmowy: otwarcie albo przeczytanie
+ * rozmowy je zdejmuje, a toast o TEJ SAMEJ wiadomości go nie nadpisuje.
+ * Powiadomienie i wiadomość powstają w jednej transakcji, więc mają ten sam czas,
+ * a toast czeka na odczyty i bez tego prawie zawsze przychodziłby ostatni.
+ */
+export function claimIncomingChatToast(conversationId: string, atMs: number): string {
+  const id = incomingChatToastId(conversationId);
+  shownToasts.add(id);
+  remember(mentionAt, conversationId, atMs);
+  return id;
 }
 
 /**
@@ -315,7 +330,7 @@ async function announce(
   if ((baselines.get(conversationId)?.unread ?? 0) <= 0) return;
   const message: IncomingChatMessage = { conversationId, senderId, at };
   window.dispatchEvent(new CustomEvent<IncomingChatMessage>(INCOMING_EVENT, { detail: message }));
-  showToast(conversation, peer);
+  if (mentionAt.get(conversationId) !== atMs) showToast(conversation, peer);
 }
 
 /**
@@ -395,6 +410,7 @@ function closeSession(): void {
   shownToasts.clear();
   baselines.clear();
   handledAt.clear();
+  mentionAt.clear();
   runs.clear();
   peerCache.clear();
   peerInflight.clear();

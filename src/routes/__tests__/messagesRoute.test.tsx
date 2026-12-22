@@ -826,6 +826,18 @@ describe("trasa /messages - odnośnik do wiadomości", () => {
     await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
     expect(h.chatWindow?.jumpRequest).toBeNull();
   });
+
+  it("odnośnik do innej rozmowy i z powrotem też go nie powtarza", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toBeTruthy());
+
+    await view.navigate(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.conversation));
+    await view.navigate(`/messages?c=${CHAT_IDS.otherConversation}`);
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
+    expect(h.chatWindow?.jumpRequest).toBeNull();
+  });
 });
 
 describe("trasa /messages - wątek demonstracyjny", () => {

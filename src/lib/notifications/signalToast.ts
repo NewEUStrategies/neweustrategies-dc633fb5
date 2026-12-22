@@ -68,6 +68,8 @@ export interface SignalToastContent {
   description: string | null;
   /** Wyłącznie ścieżka wewnętrzna; obcy adres = okienko bez akcji. */
   href: string | null;
+  /** Czas powstania w ms - ten sam, co czas wiadomości, której dotyczy wzmianka. */
+  createdAtMs: number;
 }
 
 export function signalToastFromRow(input: {
@@ -101,5 +103,6 @@ export function signalToastFromRow(input: {
     title: pickTitle(text, input.lang),
     description: pickBody(text, input.lang),
     href: href && isInternalHref(href) ? href : null,
+    createdAtMs: createdAt,
   };
 }

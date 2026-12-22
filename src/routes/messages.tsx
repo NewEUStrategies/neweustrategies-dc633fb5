@@ -191,6 +191,8 @@ function MessagesInner() {
   // on desktop (never auto-open something the user deliberately archived).
   useEffect(() => {
     if (c) setSelected(c);
+    // Zużyty skok nie może wrócić, gdy adres odejdzie do innej rozmowy i z powrotem.
+    setJumpRequest((request) => (request?.convId === c ? request : null));
   }, [c]);
   // Odnośnik do wiadomości działa raz: `m` znika z adresu, więc odświeżenie
   // i powrót nie przewijają ponownie. Unieważnienie historii, bo wspomniana
