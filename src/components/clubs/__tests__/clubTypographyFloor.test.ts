@@ -100,7 +100,22 @@ describe("Pola w klubach", () => {
     const phone = css.slice(
       css.indexOf("@media (max-width: 767px), (pointer: coarse) {\n  :is(.builder"),
     );
-    expect(phone).toMatch(/^[^{]+\{[^@]*\[data-club-typography\] \{\s*--fs-input: 16px;/);
+    expect(phone).toMatch(
+      /^[^{]+\{[^@]*\[data-club-typography\],\s*\[data-club-fields\] :is\(input, textarea\) \{\s*--fs-input: 16px;/,
+    );
+  });
+
+  it("REGRESJA: okna klubu z polami stoją poza powłoką, więc niosą własny znacznik", () => {
+    const root = resolve(process.cwd(), "src/components/clubs");
+    const dialogs = ["atoms", "molecules", "organisms"]
+      .flatMap((dir) => readdirSync(join(root, dir)).map((file) => join(root, dir, file)))
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => readFileSync(file, "utf8"))
+      .filter(
+        (source) => /<DialogContent\s/.test(source) && /<(Input|Textarea|input)\s/.test(source),
+      );
+    expect(dialogs.length).toBeGreaterThan(4);
+    expect(dialogs.filter((source) => !source.includes('data-club-fields=""'))).toEqual([]);
   });
 
   it("REGRESJA: w granatowym motywie data i wyszukiwarka okna mają tło pól klubu", () => {

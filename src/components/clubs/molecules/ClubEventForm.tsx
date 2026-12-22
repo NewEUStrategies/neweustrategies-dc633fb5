@@ -199,6 +199,7 @@ export function ClubEventForm({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        data-club-fields=""
         className="max-h-[92vh] overflow-y-auto sm:max-w-3xl lg:max-w-5xl"
         onOpenAutoFocus={(event) => {
           if (!focusAgenda) return;

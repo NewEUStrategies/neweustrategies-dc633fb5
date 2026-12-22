@@ -296,6 +296,25 @@ describe("buildClubFeed - przeplot wpisów ściany z wątkami", () => {
     expect(feed.map((entry) => entry.key)).toEqual(["t:t1", "p:p1", "p:p2"]);
   });
 
+  it("REGRESJA: doładowana strona staje na końcu, zamiast rozpychać pokazane karty", () => {
+    const threads = Array.from({ length: 25 }, (_, i) => datedThread(`t${i}`, -i * 600));
+    const posts = Array.from({ length: 45 }, (_, i) => datedPost(`p${i}`, -i * 60 - 1));
+    const keys = (threadCount: number, postCount: number): string[] =>
+      buildClubFeed({
+        ...EMPTY,
+        mode: "all",
+        threads: threads.slice(0, threadCount),
+        posts: posts.slice(0, postCount),
+      }).map((entry) => entry.key);
+
+    const first = keys(20, 20);
+    const second = keys(25, 40);
+    const third = keys(25, 45);
+    expect(second.slice(0, first.length)).toEqual(first);
+    expect(third.slice(0, second.length)).toEqual(second);
+    expect(new Set(third).size).toBe(70);
+  });
+
   it("wpis RÓWNOCZESNY z wątkiem ustępuje wątkowi - remis rozstrzyga się raz", () => {
     // Warunek jest `<=`, więc równy znacznik znaczy „nie wyprzedzaj".
     // Gdyby był `<`, wpis i wątek z tą samą sekundą potrafiłyby zamieniać się

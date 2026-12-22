@@ -45,6 +45,7 @@ export function ClubThreadShareDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        data-club-fields=""
         className="flex max-h-[85vh] max-w-md flex-col gap-0 p-0"
         onOpenAutoFocus={(event) => {
           // Na dotyku fokus w polu od razu wysuwa klawiaturę, która zasłania
