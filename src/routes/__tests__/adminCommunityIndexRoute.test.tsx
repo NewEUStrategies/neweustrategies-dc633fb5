@@ -157,7 +157,9 @@ vi.mock("@/lib/admin/community", () => ({
 }));
 
 // Granica danych numer dwa: metryki sieci kontaktów i kolejka zgłoszeń.
-vi.mock("@/lib/admin/network", () => ({
+// `reportedMessageOf` zostaje PRAWDZIWE: to czysty parser kopii wiadomości.
+vi.mock("@/lib/admin/network", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/network")>()),
   fetchNetworkStats: async (...args: unknown[]): Promise<NetworkStats | null> => {
     h.networkArgs.push(args);
     if (h.networkFails) throw new Error("test: odczyt metryk sieci odrzucony");
@@ -870,6 +872,78 @@ describe("pulpit społeczności - kolejka zgłoszeń użytkowników", () => {
     h.reportsFails = true;
     await mountOverview();
     expect(await screen.findByText(t("adminCommunity.overview.noOpenReports"))).toBeInTheDocument();
+  });
+});
+
+describe("pulpit społeczności - zgłoszona wiadomość", () => {
+  const o = (key: string, options?: Record<string, unknown>) =>
+    t(`adminCommunity.overview.${key}`, options);
+  const messageReport = (
+    message_snapshot: UserReportRow["message_snapshot"],
+    over: Partial<UserReportRow> = {},
+  ) => userReport({ message_id: "msg-1", conversation_id: "conv-1", message_snapshot, ...over });
+
+  it("pokazuje treść, miejsce i godzinę wysłania", async () => {
+    h.reports = [
+      messageReport({
+        kind: "text",
+        body: "Fikcyjna treść zgłoszonej wiadomości",
+        sent_at: "2026-08-30T07:15:00.000Z",
+        conversation_kind: "group",
+      }),
+    ];
+    await mountOverview();
+    expect(await screen.findByText("Fikcyjna treść zgłoszonej wiadomości")).toBeInTheDocument();
+    expect(screen.getByText(o("reportedMessage"))).toBeInTheDocument();
+    expect(screen.getByText(o("reportedInCircle"))).toBeInTheDocument();
+    expect(document.querySelector("time")).toHaveAttribute("datetime", "2026-08-30T07:15:00.000Z");
+  });
+
+  it("znacznik HTML w treści zostaje tekstem, a adres nie jest linkiem", async () => {
+    const body = '<img src=x onerror="alert(1)"> https://example.org';
+    h.reports = [messageReport({ kind: "text", body, conversation_kind: "direct" })];
+    await mountOverview();
+    const text = await screen.findByText(body);
+    expect(text.querySelector("img,a")).toBeNull();
+    expect(screen.getByText(o("reportedInDirect"))).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "plik",
+      { kind: "file", attachment_name: "raport.pdf" },
+      o("reportedMessageAttachment", { name: "raport.pdf" }),
+    ],
+    ["nagranie", { kind: "audio", attachment_duration: 12 }, o("reportedMessageVoice")],
+  ])("%s: sama nazwa, bez linku do pliku", async (_label, snapshot, text) => {
+    h.reports = [messageReport(snapshot)];
+    await mountOverview();
+    const label = await screen.findByText(text);
+    expect(label.closest("li")?.querySelector("a")).toBeNull();
+  });
+
+  it("rola bez prawa do treści dostaje wyjaśnienie zamiast pustego miejsca", async () => {
+    h.reports = [messageReport(null, { conversation_id: null })];
+    await mountOverview();
+    expect(await screen.findByText(new RegExp(o("reportedMessageRestricted")))).toBeInTheDocument();
+  });
+
+  it("zgłoszenie dotyczące czytającego nie zdradza, kto je wysłał", async () => {
+    h.reports = [
+      userReport({
+        reporter_id: null,
+        reporter_name: null,
+        details: null,
+        message_id: null,
+        conversation_id: null,
+        message_snapshot: null,
+      }),
+    ];
+    await mountOverview();
+    expect(await screen.findByText(`${o("reporterHidden")} → Bogdan Zmyślony`)).toBeInTheDocument();
+    // Dla tej osoby baza ukrywa też sam fakt, że chodzi o wiadomość.
+    expect(screen.queryByText(o("reportedMessage"))).toBeNull();
+    expect(screen.queryByText(new RegExp(o("reportedMessageRestricted")))).toBeNull();
   });
 });
 
