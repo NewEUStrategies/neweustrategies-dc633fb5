@@ -174,6 +174,53 @@ describe("szkic czekający na decyzję", () => {
     expect(window.localStorage.getItem(KEY)).toBeNull();
   });
 
+  it("REGRESJA: autor pomija pasek i pisze - stary szkic czeka obok nowego", () => {
+    const first = renderHook(({ b }) => useThreadDraft(CLUB, "", b), { initialProps: { b: "" } });
+    first.rerender({ b: "Nowy tekst" });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(stored()).toMatchObject({ body: "Nowy tekst", older: OLD });
+    expect(first.result.current.restored?.body, "pasek nadal pyta o stary").toBe(OLD.body);
+    first.unmount();
+
+    // Następne wejście: najpierw nowszy, a po decyzji o nim - stary.
+    const { result } = renderHook(() => useThreadDraft(CLUB, "", ""));
+    expect(result.current.restored?.body).toBe("Nowy tekst");
+    act(() => result.current.discard());
+    expect(result.current.restored?.body).toBe(OLD.body);
+    expect(stored()?.body).toBe(OLD.body);
+    act(() => result.current.discard());
+    expect(result.current.restored).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("wznowienie oddaje szkic, a tekst z pól zajmuje jego miejsce w pasku", () => {
+    const { result, rerender } = renderHook(({ tt, b }) => useThreadDraft(CLUB, tt, b), {
+      initialProps: { tt: "", b: "Nowy tekst" },
+    });
+    let found: ReturnType<typeof result.current.resume> = null;
+    act(() => {
+      found = result.current.resume();
+    });
+    expect(found).toMatchObject(OLD);
+    rerender({ tt: OLD.title, b: OLD.body });
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    expect(result.current.restored?.body).toBe("Nowy tekst");
+    expect(stored()).toMatchObject({ ...OLD, older: { body: "Nowy tekst" } });
+  });
+
+  it("wznowienie z pustego formularza chowa pasek", () => {
+    const { result } = renderHook(() => useThreadDraft(CLUB, "", ""));
+    act(() => void result.current.resume());
+    expect(result.current.restored).toBeNull();
+  });
+
+  it("wysłanie nowego tekstu kasuje także stary szkic", () => {
+    const { result } = renderHook(() => useThreadDraft(CLUB, "", "Nowy tekst"));
+    act(() => void vi.advanceTimersByTime(DEBOUNCE_MS));
+    act(() => result.current.clear());
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
   it("po odrzuceniu pusty formularz nie zostawia niczego", () => {
     const { result } = renderHook(() => useThreadDraft(CLUB, "", ""));
     act(() => result.current.discard());

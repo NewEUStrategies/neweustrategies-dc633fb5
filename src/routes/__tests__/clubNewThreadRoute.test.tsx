@@ -90,6 +90,7 @@ const h = vi.hoisted(() => ({
   draftRestored: null as { title: string; body: string; savedAt: number } | null,
   draftSavedAt: null as number | null,
   draftDiscard: vi.fn(),
+  draftResume: vi.fn(),
   draftClear: vi.fn(),
   create: vi.fn<(vars: CreateThreadVars) => Promise<CreateThreadResult>>(),
   toastSuccess: vi.fn(),
@@ -142,6 +143,7 @@ vi.mock("@/lib/clubs/useThreadDraft", () => ({
     return {
       restored: h.draftRestored,
       savedAt: h.draftSavedAt,
+      resume: h.draftResume,
       discard: h.draftDiscard,
       clear: h.draftClear,
     };
@@ -408,6 +410,8 @@ beforeEach(() => {
   h.draftRestored = null;
   h.draftSavedAt = null;
   h.draftDiscard.mockReset();
+  h.draftResume.mockReset();
+  h.draftResume.mockImplementation(() => h.draftRestored);
   h.draftClear.mockReset();
   h.idempotencyCalls = 0;
   h.create
@@ -1192,7 +1196,9 @@ describe("szkic - pasek wznowienia i znacznik autozapisu", () => {
     fireEvent.click(screen.getByRole("button", { name: "club.composer.draftRestore" }));
     expect((titleField() as HTMLInputElement).value).toBe("Zaczęty tytuł");
     expect((bodyField() as HTMLTextAreaElement).value).toBe("Zaczęta treść");
-    expect(h.draftDiscard).toHaveBeenCalledTimes(1);
+    // Nie `discard`: tekst, który stał w polach, ma zostać w pasku.
+    expect(h.draftResume).toHaveBeenCalledTimes(1);
+    expect(h.draftDiscard).not.toHaveBeenCalled();
   });
 
   it("odrzucenie szkicu nie rusza pól - tekst w formularzu należy do autora", async () => {

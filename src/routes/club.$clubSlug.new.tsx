@@ -408,10 +408,10 @@ function ClubNewThread() {
                 variant="outline"
                 className="h-8"
                 onClick={() => {
-                  if (draft.restored === null) return;
-                  setTitle(draft.restored.title);
-                  setBody(draft.restored.body);
-                  draft.discard();
+                  const found = draft.resume();
+                  if (found === null) return;
+                  setTitle(found.title);
+                  setBody(found.body);
                 }}
               >
                 {t("club.composer.draftRestore")}

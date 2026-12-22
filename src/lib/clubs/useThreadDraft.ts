@@ -31,10 +31,23 @@ export interface ThreadDraft {
   title: string;
   body: string;
   savedAt: number;
+  /** Szkic, o który pasek wznowienia jeszcze pyta - czeka, aż autor zdecyduje. */
+  older?: ThreadDraft;
 }
 
 function keyFor(clubId: string): string {
   return `${PREFIX}${clubId}`;
+}
+
+function parseDraft(value: unknown): ThreadDraft | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const title = "title" in value && typeof value.title === "string" ? value.title : "";
+  const body = "body" in value && typeof value.body === "string" ? value.body : "";
+  const savedAt = "savedAt" in value && typeof value.savedAt === "number" ? value.savedAt : 0;
+  const older = ("older" in value ? parseDraft(value.older) : null) ?? undefined;
+  if (title.trim() === "" && body.trim() === "") return older ?? null;
+  if (savedAt <= 0 || Date.now() - savedAt > MAX_AGE_MS) return null;
+  return { title, body, savedAt, older };
 }
 
 /**
@@ -48,17 +61,9 @@ function readDraft(clubId: string): ThreadDraft | null {
   try {
     const raw = window.localStorage.getItem(keyFor(clubId));
     if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const title = "title" in parsed && typeof parsed.title === "string" ? parsed.title : "";
-    const body = "body" in parsed && typeof parsed.body === "string" ? parsed.body : "";
-    const savedAt = "savedAt" in parsed && typeof parsed.savedAt === "number" ? parsed.savedAt : 0;
-    if (title.trim() === "" && body.trim() === "") return null;
-    if (savedAt <= 0 || Date.now() - savedAt > MAX_AGE_MS) {
-      window.localStorage.removeItem(keyFor(clubId));
-      return null;
-    }
-    return { title, body, savedAt };
+    const draft = parseDraft(JSON.parse(raw));
+    if (draft === null) window.localStorage.removeItem(keyFor(clubId));
+    return draft;
   } catch {
     return null;
   }
@@ -69,7 +74,12 @@ export interface ThreadDraftHandle {
   restored: ThreadDraft | null;
   /** Znacznik ostatniego zapisu - interfejs pokazuje "zapisano o ...". */
   savedAt: number | null;
-  /** Odrzucenie szkicu: czysci pamiec i chowa pasek wznowienia. */
+  /**
+   * Wznowienie: oddaje szkic do wpisania w pola. Tekst, ktory juz w nich stoi,
+   * zajmuje jego miejsce w pasku - klikniecie niczego nie kasuje.
+   */
+  resume: () => ThreadDraft | null;
+  /** Odrzucenie szkicu: znika z pamieci, a pasek pyta o starszy (jesli jest). */
   discard: () => void;
   /** Publikacja sie udala - szkic nie ma juz czego chronic. */
   clear: () => void;
@@ -131,9 +141,10 @@ export function useThreadDraft(
           return;
         }
         const stamp = Date.now();
+        // Autor pominal pasek i pisze: stary szkic jedzie dalej obok nowego.
         window.localStorage.setItem(
           keyFor(clubId),
-          JSON.stringify({ title, body, savedAt: stamp }),
+          JSON.stringify({ title, body, savedAt: stamp, older: restored ?? undefined }),
         );
         overwrotePending.current = restored !== null;
         setSavedAt(stamp);
@@ -155,11 +166,33 @@ export function useThreadDraft(
     }
   }, [clubId]);
 
-  const discard = useCallback(() => {
-    forget();
-    setRestored(null);
-    setSavedAt(null);
-  }, [forget]);
+  /** Pasek pyta dalej o `next` (albo znika), a pamiec mowi to samo co pasek. */
+  const propose = useCallback(
+    (next: ThreadDraft | undefined) => {
+      forget();
+      if (clubId !== undefined && next !== undefined) {
+        try {
+          window.localStorage.setItem(keyFor(clubId), JSON.stringify(next));
+        } catch {
+          // jw.
+        }
+      }
+      overwrotePending.current = false;
+      setRestored(next ?? null);
+      setSavedAt(null);
+    },
+    [clubId, forget],
+  );
+
+  const discard = useCallback(() => propose(restored?.older), [propose, restored]);
+
+  const resume = useCallback(() => {
+    if (restored === null) return null;
+    const { older } = restored;
+    const typed = title.trim() !== "" || body.trim() !== "";
+    propose(typed ? { title, body, savedAt: Date.now(), older } : older);
+    return restored;
+  }, [propose, restored, title, body]);
 
   const clear = useCallback(() => {
     cleared.current = true;
@@ -168,5 +201,5 @@ export function useThreadDraft(
     setSavedAt(null);
   }, [forget]);
 
-  return { restored, savedAt, discard, clear };
+  return { restored, savedAt, resume, discard, clear };
 }
