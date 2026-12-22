@@ -306,8 +306,10 @@ function ClubMembersRoute() {
                       {body}
                     </div>
                   )}
-                  {/* Obok odnośnika, nigdy w nim. Bez znanej relacji (własny wiersz,
-                      zapytanie w drodze albo nieudane) przycisku po prostu nie ma. */}
+                  {/* Obok odnośnika, nigdy w nim. Bez znanej relacji (własny wiersz
+                      albo nieudane zapytanie) przycisku po prostu nie ma, a dopóki
+                      zapytanie trwa, stoi puste miejsce tej samej wysokości - inaczej
+                      dochodzące przyciski przesuwały karty pod palcem. */}
                   {contact !== undefined ? (
                     <MessageOrConnectButton
                       userId={view.userId}
@@ -317,6 +319,11 @@ function ClubMembersRoute() {
                       compact
                       showLabel
                       className="w-full"
+                    />
+                  ) : contactsQ.isLoading && view.userId !== user?.id ? (
+                    <div
+                      className="h-8 animate-pulse rounded-lg bg-muted/50 pointer-coarse:min-h-11"
+                      aria-hidden="true"
                     />
                   ) : null}
                   {/* Zmiana WŁASNEJ roli nie ma sensu i jest jedyną, która mogłaby

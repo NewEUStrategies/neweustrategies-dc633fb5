@@ -267,6 +267,15 @@ describe("ConnectButton - stan none (zaproszenie)", () => {
     expect(label.closest("button")?.className).toContain("h-8");
   });
 
+  it("widoczne „Wysłano” należy do nazwy przycisku - bez tego sterowanie głosem go nie znajdzie", () => {
+    renderButton({ state: stateFor("pending_out"), compact: true, showLabel: true });
+    expect(
+      screen.getByRole("button", {
+        name: `${k("network.pendingOut")}. ${k("network.withdraw")}: ${PEER_NAME}`,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("na liście z podpisami zaproszenie jest obrysowane, a w pojedynczym miejscu wypełnione", () => {
     const invite = () =>
       screen.getByRole("button", { name: `${k("network.connect")}: ${PEER_NAME}` });

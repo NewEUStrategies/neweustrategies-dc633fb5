@@ -357,7 +357,15 @@ export function ClubDossierRow({
         {footer !== undefined ? (
           // Akcje trzymają wysokość wiersza stałą: są zawsze w DOM, a zmienia
           // się tylko ich widoczność - inaczej lista skakałaby przy najeździe.
-          <div className="mt-3 opacity-70 transition-opacity group-hover/dossier:opacity-100 focus-within:opacity-100">
+          // Przygaszenie służy rytmowi listy. Przy pełnej treści (strona wątku)
+          // zostawiało podpisy z kontrastem 2,8:1, na dotyku na stałe.
+          <div
+            className={cn(
+              "mt-3",
+              children === undefined &&
+                "opacity-70 transition-opacity group-hover/dossier:opacity-100 focus-within:opacity-100",
+            )}
+          >
             {footer}
           </div>
         ) : null}

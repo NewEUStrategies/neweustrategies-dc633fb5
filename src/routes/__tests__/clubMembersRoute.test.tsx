@@ -83,6 +83,7 @@ const h = vi.hoisted(() => ({
   notices: [] as { onRetry?: () => void }[],
   /** Odpowiedź `useConnectionStatuses`; `undefined` = w drodze albo awaria. */
   statuses: undefined as ReadonlyMap<string, unknown> | undefined,
+  statusesLoading: false,
   /** Listy osób, o które trasa zapytała - po jednej na render. */
   statusIds: [] as (readonly string[])[],
   networkEnabled: true,
@@ -142,7 +143,7 @@ vi.mock("@/lib/clubs/useClubNetwork", () => ({
 vi.mock("@/lib/network/useConnections", () => ({
   useConnectionStatuses: (ids: readonly string[]) => {
     h.statusIds.push(ids);
-    return { data: h.statuses };
+    return { data: h.statuses, isLoading: h.statusesLoading };
   },
 }));
 vi.mock("@/lib/community/useCommunityModules", () => ({
@@ -270,6 +271,7 @@ beforeEach(() => {
   h.fetchCalls = 0;
   h.notices = [];
   h.statuses = undefined;
+  h.statusesLoading = false;
   h.statusIds = [];
   h.networkEnabled = true;
 });
@@ -619,6 +621,18 @@ describe("kontakt przy osobie w składzie", () => {
     h.statuses = undefined;
     await mount();
     expect(screen.getByText("Anna Nowak")).toBeInTheDocument();
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("w trakcie zapytania stoi puste miejsce na przycisk - przy każdym poza własnym wierszem", async () => {
+    h.statuses = undefined;
+    h.statusesLoading = true;
+    await mount();
+    const row = (name: string) => screen.getByText(name).closest("li");
+    for (const name of ["Anna Nowak", "Jan Kowalski"]) {
+      expect(row(name)?.querySelector("[aria-hidden='true'].h-8")).not.toBeNull();
+    }
+    expect(row("Moje Konto")?.querySelector("[aria-hidden='true'].h-8")).toBeNull();
     expect(screen.queryByTestId("kontakt")).toBeNull();
   });
 

@@ -209,7 +209,9 @@ export function ConnectButton({
           disabled={busy}
           className={cn("gap-1.5 text-muted-foreground", sizeClass, iconHoverClass, className)}
           title={iconOnly ? t("network.pendingOut") : t("network.pendingOutHint")}
-          aria-label={`${t("network.withdraw")}: ${displayName}`}
+          // Widoczny podpis należy do nazwy przycisku - sterowanie głosem szuka
+          // tego słowa, które widać.
+          aria-label={`${showLabel ? `${t("network.pendingOut")}. ` : ""}${t("network.withdraw")}: ${displayName}`}
           onClick={() => setConfirm("withdraw")}
         >
           <Clock className="h-3.5 w-3.5" aria-hidden />
