@@ -120,26 +120,20 @@ export function ClubDirectorySkeleton({
   );
 }
 
-/** Nagłówek klubu: baner, tytuł, akcje i pasek liczników. */
+/** Nagłówek huba: miniatura, ścieżka, nazwa i jeden rząd liczb. */
 export function ClubHeaderSkeleton() {
   return (
-    <header className="mb-5" aria-busy="true">
-      <Shimmer className="mb-3 aspect-[5/1] w-full rounded-lg sm:aspect-[6/1]" />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          <Shimmer className="h-7 w-2/3 max-w-md" />
-          <Shimmer className="h-4 w-full max-w-xl" />
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Shimmer className="h-8 w-24" />
-          <Shimmer className="h-8 w-20" />
-          <Shimmer className="h-8 w-28" />
-        </div>
-      </div>
-      <div className="mt-3 flex gap-3">
+    <header
+      className="mb-3 flex items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2.5 sm:px-4"
+      aria-busy="true"
+    >
+      <Shimmer className="h-10 w-10 shrink-0 sm:h-14 sm:w-14" />
+      <div className="min-w-0 flex-1 space-y-2">
         <Shimmer className="h-3 w-24" />
-        <Shimmer className="h-3 w-24" />
+        <Shimmer className="h-5 w-2/3 max-w-md" />
+        <Shimmer className="h-3 w-1/2 max-w-xs" />
       </div>
+      <Shimmer className="h-9 w-9 shrink-0" />
     </header>
   );
 }
@@ -170,11 +164,13 @@ export function ClubDetailSkeleton() {
   return (
     <>
       <ClubHeaderSkeleton />
-      <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto]">
-        <Shimmer className="h-10 w-full" />
-        <Shimmer className="h-10 w-full" />
-        <Shimmer className="h-10 w-24" />
+      {/* Linia pisania, fraza z „Filtrami", przełącznik źródeł. */}
+      <Shimmer className="mb-2 h-10 w-full" />
+      <div className="mb-2 flex gap-2">
+        <Shimmer className="h-9 min-w-0 flex-1" />
+        <Shimmer className="h-9 w-20 shrink-0" />
       </div>
+      <Shimmer className="mb-2 h-10 w-full" />
       <ClubThreadListSkeleton />
     </>
   );

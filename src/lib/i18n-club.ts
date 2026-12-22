@@ -338,6 +338,8 @@ export const clubPl = {
       identity: {
         members: "członków",
         threads: "tematów",
+        moreActions: "Więcej działań",
+        editCover: "Zmień okładkę",
         cover: {
           add: "Dodaj okładkę",
           change: "Zmień okładkę",
@@ -389,6 +391,8 @@ export const clubPl = {
         kindLabel: "Rodzaj wypowiedzi",
         continueThread: "Przejdź do wątku",
         start: "Przejdź do kompozytora",
+        collapse: "Zwiń",
+        modeLabel: "Rodzaj publikacji",
       },
 
       feed: {
@@ -751,11 +755,14 @@ export const clubPl = {
       anchorNone: "Bez kotwicy",
       unreadOnly: "Tylko nieprzeczytane",
       clear: "Wyczyść filtry",
-      more: "Więcej",
-      moreLabel: "Pozostałe zawężenia",
       kindHeading: "Rodzaj wypowiedzi",
       stateHeading: "Stan",
       empty: "Żaden wątek nie pasuje do wybranych zawężeń.",
+      openLabel: "Filtry, aktywne: {{count}}",
+      active: "Aktywne filtry",
+      remove: "Usuń filtr: {{name}}",
+      done: "Gotowe",
+      sortHeading: "Kolejność",
     },
     iconPicker: {
       label: "Ikona tematu",
@@ -2408,6 +2415,8 @@ export const clubEn = {
       identity: {
         members: "members",
         threads: "topics",
+        moreActions: "More actions",
+        editCover: "Change the cover",
         cover: {
           add: "Add cover",
           change: "Change cover",
@@ -2459,6 +2468,8 @@ export const clubEn = {
         kindLabel: "Kind of contribution",
         continueThread: "Open the thread",
         start: "Open the composer",
+        collapse: "Collapse",
+        modeLabel: "Type of post",
       },
       feed: {
         modeLabel: "Stream contents",
@@ -2782,11 +2793,14 @@ export const clubEn = {
       anchorNone: "Without an anchor",
       unreadOnly: "Unread only",
       clear: "Clear filters",
-      more: "More",
-      moreLabel: "Remaining filters",
       kindHeading: "Kind of contribution",
       stateHeading: "State",
       empty: "No thread matches the selected filters.",
+      openLabel: "Filters, active: {{count}}",
+      active: "Active filters",
+      remove: "Remove filter: {{name}}",
+      done: "Done",
+      sortHeading: "Order",
     },
     iconPicker: {
       label: "Topic icon",

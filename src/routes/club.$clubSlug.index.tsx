@@ -82,7 +82,7 @@ function ClubHubRoute() {
   // Skeleton ma KSZTAŁT huba, więc dojście danych nie przebudowuje układu.
   if (clubQ.isPending) {
     return (
-      <div className={`${SHELL} py-6`}>
+      <div className={`${SHELL} pb-5 pt-3`}>
         <ClubDetailSkeleton />
       </div>
     );

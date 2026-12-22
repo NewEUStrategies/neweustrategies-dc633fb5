@@ -17,12 +17,12 @@ export const HUB_SURFACE = "rounded-lg border border-border/60 bg-card";
 //
 // Przycisk w całym serwisie bierze rozmiar z tokenu `--fs-button` (globalny
 // atom w `styles.css`, z `!important`), a ten sam chip wyrenderowany jako
-// `<span>` brał go ze skali typografii klubu (`text-[11px]` -> 11 px). Dział
-// klikalny obok statycznego rodzaju miał więc inną wysokość i inny stopień
-// pisma niż jego sąsiad, a podpis akcji-linku był większy niż podpis
-// akcji-przycisku. Etykiety i kontrolki huba mówią teraz JEDNYM rozmiarem -
-// rozmiarem przycisku - bez względu na to, jakim elementem są, więc zmiana
-// tokenu w panelu motywu przesuwa je wszystkie razem.
+// `<span>` brał go ze skali typografii klubu (`text-[11px]`, dziś co najmniej
+// 12 px). Dział klikalny obok statycznego rodzaju miał więc inną wysokość
+// i inny stopień pisma niż jego sąsiad, a podpis akcji-linku był większy niż
+// podpis akcji-przycisku. Etykiety i kontrolki huba mówią teraz JEDNYM
+// rozmiarem - rozmiarem przycisku - bez względu na to, jakim elementem są,
+// więc zmiana tokenu w panelu motywu przesuwa je wszystkie razem.
 
 /** Stopień pisma każdej etykiety i kontrolki huba. */
 export const HUB_LABEL_TEXT = "text-[length:var(--fs-button)] font-medium leading-[1.2]";
@@ -51,12 +51,13 @@ export const HUB_LABEL_SQUARE =
 export const HUB_LABEL_QUIET = "border-border/60 bg-muted/40 text-muted-foreground";
 
 /**
- * Kontrolka nad strumieniem (przełącznik źródła, filtr, obszar): 28 px.
+ * Kontrolka nad strumieniem (przełącznik źródła, filtr, obszar): 28 px,
+ * a pod palcem 36 px - kciuk nie trafia w niższy chip obok drugiego.
  * Rzędy kontrolek ZAWIJAJĄ SIĘ zamiast przewijać w bok - przewijany pasek
  * chował ostatnie pozycje za krawędzią ekranu i nic nie mówiło, że tam są.
  */
 export const HUB_CONTROL = cn(
-  "inline-flex min-h-7 max-w-full shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left",
+  "inline-flex min-h-7 max-w-full shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left pointer-coarse:min-h-9",
   HUB_LABEL_TEXT,
 );
 
@@ -134,18 +135,24 @@ export function ClubStatPill({
  * Świadomie NIE jest to `<Tabs>` z biblioteki: te renderują panel na każdą
  * zakładkę, a tutaj panel jest jeden (strumień) i tylko jego ŹRÓDŁO się
  * zmienia. Radio-group jest tu poprawnym modelem dostępności.
+ *
+ * `dense` - pięć trybów huba w JEDNYM rzędzie telefonu: poniżej `sm` segmenty
+ * dzielą szerokość po równo i oddają ikony oraz liczniki. Zawijanie do drugiego
+ * rzędu spychało pierwszy temat o kolejne 32 px.
  */
 export function ClubSegmented<T extends string>({
   value,
   options,
   onChange,
   ariaLabel,
+  dense = false,
   className,
 }: {
   value: T;
   options: ReadonlyArray<{ value: T; label: string; icon?: LucideIcon; count?: number }>;
   onChange: (next: T) => void;
   ariaLabel: string;
+  dense?: boolean;
   className?: string;
 }) {
   return (
@@ -169,17 +176,27 @@ export function ClubSegmented<T extends string>({
             className={cn(
               HUB_CONTROL,
               "transition-colors",
+              dense && "flex-1 justify-center px-1.5 sm:flex-none sm:justify-start sm:px-2",
               active
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
             )}
           >
             {Icon !== undefined ? (
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Icon
+                className={cn("h-3.5 w-3.5 shrink-0", dense && "hidden sm:block")}
+                aria-hidden="true"
+              />
             ) : null}
             <span>{option.label}</span>
             {option.count !== undefined && option.count > 0 ? (
-              <span className={cn(HUB_COUNT, active ? "bg-primary-foreground/20" : "bg-muted")}>
+              <span
+                className={cn(
+                  HUB_COUNT,
+                  active ? "bg-primary-foreground/20" : "bg-muted",
+                  dense && "hidden sm:inline",
+                )}
+              >
                 {option.count}
               </span>
             ) : null}

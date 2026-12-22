@@ -1,5 +1,5 @@
 // Nawigacja po DZIAŁACH klubu: drzewo w szynie (`ClubGroupTree`), pasek
-// poziomy na telefonie (`ClubGroupBar`) i panel wybranego działu
+// płaski w warstwie „Filtry” (`ClubGroupBar`) i panel wybranego działu
 // (`ClubGroupPanel`).
 //
 // CO TEN PLIK DOWODZI.
@@ -141,6 +141,11 @@ describe("clubGroupName i clubGroupDescription", () => {
 // ---------------------------------------------------------------------------
 
 describe("ClubGroupTree - struktura i liczniki", () => {
+  it("drzewo nie ma WŁASNEGO nagłówka - tytuł niesie panel szyny, w którym stoi", () => {
+    render(<ClubGroupTree groups={DZIALY} activeGroupId={null} onGroupChange={vi.fn()} />);
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
   it("wpis „wszystkie działy” niesie SUMĘ wątków całego drzewa", () => {
     render(<ClubGroupTree groups={DZIALY} activeGroupId={null} onGroupChange={vi.fn()} />);
 
@@ -305,6 +310,8 @@ describe("ClubGroupBar", () => {
     expect(within(pasek).getAllByRole("button")).toHaveLength(DZIALY.length + 1);
     // 3, a nie 4: pasek nie sumuje gałęzi, bo nie pokazuje hierarchii.
     expect(screen.getByRole("button", { name: /^Cyber/ })).toHaveTextContent("3");
+    // Chipy zawijają się w warstwie „Filtry" - rząd przewijany w bok chował działy.
+    expect(pasek).toHaveClass("flex-wrap");
   });
 
   it("chip nieaktywny zawęża, a chip aktywny zdejmuje zawężenie", () => {

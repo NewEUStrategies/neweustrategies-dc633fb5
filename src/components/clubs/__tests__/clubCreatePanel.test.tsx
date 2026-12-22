@@ -19,11 +19,16 @@
 //     parametrem `kind`, a wybór istniejącego wątku prowadzi do TEGO wątku
 //     i chowa rodzaj (dopisanie się do rozmowy jest odpowiedzią).
 //  6. Nazwa działu jest w JĘZYKU INTERFEJSU.
+//  7. ZWINIĘCIE DO JEDNEJ LINII: sam fokus nie otwiera formularza, kliknięcie
+//     otwiera go i stawia kursor w polu, a tekst przeżywa zwinięcie, zmianę
+//     zakładki i odmontowanie huba. Czekający szkic otwiera panel od razu.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE.
 //  - KOMPOZYTORA WPISU: `ClubPostComposer` ma własny plik
 //    (`clubComposers.test.tsx`) i tutaj stoi w atrapie - sprawdzamy WYŁĄCZNIE
-//    kontrakt kompozycji (klub, dział, prawo, wariant bez ramki).
+//    kontrakt kompozycji (klub, dział, prawo, wariant bez ramki). Atrapa ma
+//    PRAWDZIWE pole i prawdziwy rejestr szkiców, bo fokus i trwałość tekstu
+//    są obietnicą panelu, a nie kompozytora.
 //  - LOKALIZACJI nazwy działu: reguła jest w `pickLocalized`/`clubGroupName`;
 //    tutaj dowodzimy tylko, że panel podaje język interfejsu.
 //  - PEŁNEGO kompozytora wątku: żyje na trasie /new, panel jest wyborem MIEJSCA.
@@ -32,8 +37,8 @@
 // wyboru stoi w natywnym `<select>`; `Link` routera zapisuje swoje `to`,
 // `params` i `search`, bo to one są tu kontraktem, a nie sam napis na guziku.
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { MutableRefObject, ReactNode } from "react";
 import type { ClubGroupRow, ClubThreadListRow } from "@/lib/clubs/types";
 
 const h = vi.hoisted(() => ({
@@ -75,17 +80,46 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   };
 });
 
-vi.mock("@/components/clubs/molecules/ClubPostComposer", () => ({
-  ClubPostComposer: (props: {
-    clubId: string;
-    groupId?: string | null;
-    canPost: boolean;
-    chromeless?: boolean;
-  }) => {
-    h.composers.push(props);
-    return <div data-testid="post-composer-stub" />;
-  },
-}));
+vi.mock("@/components/clubs/molecules/ClubPostComposer", async () => {
+  const react = await import("react");
+  const { clubPostDraftKey, useFeedDraft } =
+    await import("@/components/clubs/molecules/feedDrafts");
+  return {
+    ClubPostComposer: (props: {
+      clubId: string;
+      groupId?: string | null;
+      canPost: boolean;
+      chromeless?: boolean;
+      textareaRef?: MutableRefObject<HTMLTextAreaElement | null>;
+      onDirtyChange?: (dirty: boolean) => void;
+      onPublished?: () => void;
+    }) => {
+      h.composers.push(props);
+      const [body, setBody] = useFeedDraft(clubPostDraftKey(props.clubId));
+      const { onDirtyChange } = props;
+      react.useEffect(() => onDirtyChange?.(body !== ""), [onDirtyChange, body]);
+      return (
+        <div data-testid="post-composer-stub">
+          <textarea
+            aria-label="treść wpisu"
+            ref={props.textareaRef}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setBody("");
+              props.onPublished?.();
+            }}
+          >
+            opublikuj
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 // Lista wyboru: natywny `<select>`. Etykietą jest tu `<span>`, nie `<label>`,
 // więc pole znajdujemy po roli - dokładnie tak, jak widzi je czytnik ekranu.
@@ -115,6 +149,11 @@ vi.mock("@/components/ui/select", async () => {
 });
 
 import { ClubCreatePanel } from "@/components/clubs/molecules/ClubCreatePanel";
+import {
+  clearFeedDrafts,
+  clubPostDraftKey,
+  writeFeedDraft,
+} from "@/components/clubs/molecules/feedDrafts";
 import { CLUB_IDS, clubGroupRow, clubThreadListRow } from "@/test/clubs/fixtures";
 import { translateKey } from "@/test/i18nStub";
 
@@ -163,7 +202,26 @@ beforeEach(() => {
   h.composers.length = 0;
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearFeedDrafts();
+});
+
+const opener = (): HTMLElement =>
+  screen.getByRole("button", { name: translateKey("club.hub.composer.placeholder") });
+
+/** Panel startuje zwinięty - formularz sprawdzamy po świadomym otwarciu. */
+function renderOpen(props: ReturnType<typeof panelProps>) {
+  const view = render(<ClubCreatePanel {...props} />);
+  fireEvent.click(opener());
+  return view;
+}
+
+const field = (): HTMLTextAreaElement => {
+  const el = screen.getByLabelText("treść wpisu");
+  if (!(el instanceof HTMLTextAreaElement)) throw new Error("brak pola wpisu");
+  return el;
+};
 
 describe("ClubCreatePanel - bramka pisania", () => {
   it("gdy nikt nic nie napisze, panel schodzi do jednej linii o członkach", () => {
@@ -191,12 +249,10 @@ describe("ClubCreatePanel - bramka pisania", () => {
 
 describe("ClubCreatePanel - zakładki", () => {
   it("piszący startuje na wpisie, a kompozytor dostaje klub, dział i wariant bez ramki", () => {
-    render(
-      <ClubCreatePanel {...panelProps({ groupId: CLUB_IDS.group, className: "moja-klasa" })} />,
-    );
+    renderOpen(panelProps({ groupId: CLUB_IDS.group, className: "moja-klasa" }));
     expect(tab("post")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("post-composer-stub")).toBeInTheDocument();
-    expect(h.composers.at(-1)).toEqual({
+    expect(h.composers.at(-1)).toMatchObject({
       clubId: CLUB_IDS.club,
       groupId: CLUB_IDS.group,
       canPost: true,
@@ -206,7 +262,7 @@ describe("ClubCreatePanel - zakładki", () => {
   });
 
   it("bez prawa do wpisu panel startuje na dyskusji, a zakładka wpisu jest wyszarzona", () => {
-    render(<ClubCreatePanel {...panelProps({ canPost: false })} />);
+    renderOpen(panelProps({ canPost: false }));
     expect(tab("thread")).toHaveAttribute("aria-selected", "true");
     expect(tab("post")).toBeDisabled();
     expect(screen.queryByTestId("post-composer-stub")).toBeNull();
@@ -214,17 +270,19 @@ describe("ClubCreatePanel - zakładki", () => {
   });
 
   it("kliknięcie zakładki przełącza formę w obie strony", () => {
-    render(<ClubCreatePanel {...panelProps({})} />);
+    renderOpen(panelProps({}));
     fireEvent.click(tab("thread"));
-    expect(screen.queryByTestId("post-composer-stub")).toBeNull();
+    // Kompozytor CHOWA SIĘ, nie znika - odmontowany gubił tekst i pliki.
+    expect(screen.getByTestId("post-composer-stub")).not.toBeVisible();
     expect(targetSelect()).toBeInTheDocument();
 
     fireEvent.click(tab("post"));
-    expect(screen.getByTestId("post-composer-stub")).toBeInTheDocument();
+    expect(screen.getByTestId("post-composer-stub")).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
   it("odebrane prawo do wpisu przestawia otwartą zakładkę na dyskusję", () => {
-    const { rerender } = render(<ClubCreatePanel {...panelProps({})} />);
+    const { rerender } = renderOpen(panelProps({}));
     expect(screen.getByTestId("post-composer-stub")).toBeInTheDocument();
 
     rerender(<ClubCreatePanel {...panelProps({ canPost: false })} />);
@@ -234,7 +292,7 @@ describe("ClubCreatePanel - zakładki", () => {
   });
 
   it("odebrane prawo do tematów pokazuje zdanie „zamknięte” wewnątrz zakładki", () => {
-    const { rerender } = render(<ClubCreatePanel {...panelProps({ canPost: false })} />);
+    const { rerender } = renderOpen(panelProps({ canPost: false }));
     expect(targetSelect()).toBeInTheDocument();
 
     rerender(
@@ -270,14 +328,14 @@ describe("ClubCreatePanel - lista celów", () => {
   ];
 
   it("pusta lista celów zostawia sam nowy wątek, bez nagłówków sekcji", () => {
-    render(<ClubCreatePanel {...panelProps({ canPost: false })} />);
+    renderOpen(panelProps({ canPost: false }));
     expect(Array.from(targetSelect().options).map((option) => option.value)).toEqual(["new"]);
     expect(screen.queryByText(translateKey("club.hub.create.groupsHeading"))).toBeNull();
     expect(screen.queryByText(translateKey("club.hub.create.threadsHeading"))).toBeNull();
   });
 
   it("dział bez prawa zakładania tematu NIE jest do wyboru", () => {
-    render(<ClubCreatePanel {...panelProps({ canPost: false, groups, threads })} />);
+    renderOpen(panelProps({ canPost: false, groups, threads }));
     expect(Array.from(targetSelect().options).map((option) => option.value)).toEqual([
       "new",
       `g:${CLUB_IDS.group}`,
@@ -298,7 +356,7 @@ describe("ClubCreatePanel - lista celów", () => {
         title: `Temat ${index}`,
       }),
     );
-    render(<ClubCreatePanel {...panelProps({ canPost: false, threads: many })} />);
+    renderOpen(panelProps({ canPost: false, threads: many }));
     const values = Array.from(targetSelect().options).map((option) => option.value);
     expect(values).toHaveLength(31);
     expect(values.at(-1)).toBe("t:temat-29");
@@ -306,7 +364,7 @@ describe("ClubCreatePanel - lista celów", () => {
 
   it("nazwa działu idzie za językiem interfejsu", () => {
     h.lang = "en";
-    render(<ClubCreatePanel {...panelProps({ canPost: false, groups })} />);
+    renderOpen(panelProps({ canPost: false, groups }));
     expect(screen.getByText("Discussions")).toBeInTheDocument();
     expect(screen.queryByText("Dyskusje")).toBeNull();
   });
@@ -317,7 +375,7 @@ describe("ClubCreatePanel - adres docelowy", () => {
   const threads: readonly ClubThreadListRow[] = [clubThreadListRow()];
 
   it("bez aktywnego działu celem jest nowy wątek, a adres nie niesie działu", () => {
-    render(<ClubCreatePanel {...panelProps({ canPost: false, groups, threads })} />);
+    renderOpen(panelProps({ canPost: false, groups, threads }));
     expect(targetSelect().value).toBe("new");
     expect(screen.getByText(translateKey("club.hub.create.start"))).toBeInTheDocument();
     expect(lastLink()).toEqual({
@@ -328,17 +386,13 @@ describe("ClubCreatePanel - adres docelowy", () => {
   });
 
   it("aktywny dział jest domyślnym celem i jedzie parametrem adresu", () => {
-    render(
-      <ClubCreatePanel
-        {...panelProps({ canPost: false, groupId: CLUB_IDS.group, groups, threads })}
-      />,
-    );
+    renderOpen(panelProps({ canPost: false, groupId: CLUB_IDS.group, groups, threads }));
     expect(targetSelect().value).toBe(`g:${CLUB_IDS.group}`);
     expect(lastLink().search).toEqual({ kind: "discussion", groupId: CLUB_IDS.group });
   });
 
   it("wybrany rodzaj wypowiedzi jedzie parametrem adresu", () => {
-    render(<ClubCreatePanel {...panelProps({ canPost: false })} />);
+    renderOpen(panelProps({ canPost: false }));
     const position = screen.getByRole("button", { name: translateKey("club.kind.position") });
     expect(position).toHaveAttribute("aria-pressed", "false");
 
@@ -354,7 +408,7 @@ describe("ClubCreatePanel - adres docelowy", () => {
   });
 
   it("wybór istniejącego wątku chowa rodzaj i prowadzi do TEGO wątku", () => {
-    render(<ClubCreatePanel {...panelProps({ canPost: false, threads })} />);
+    renderOpen(panelProps({ canPost: false, threads }));
     fireEvent.change(targetSelect(), { target: { value: "t:temat-pierwszy" } });
 
     expect(screen.queryByRole("button", { name: translateKey("club.kind.position") })).toBeNull();
@@ -369,9 +423,7 @@ describe("ClubCreatePanel - adres docelowy", () => {
 
   it("wątek zdjęty z listy w trakcie sesji wraca do zakładania nowego", () => {
     const drugi = clubThreadListRow({ id: "thread-2", slug: "temat-drugi", title: "Temat drugi" });
-    const { rerender } = render(
-      <ClubCreatePanel {...panelProps({ canPost: false, threads: [...threads, drugi] })} />,
-    );
+    const { rerender } = renderOpen(panelProps({ canPost: false, threads: [...threads, drugi] }));
     fireEvent.change(targetSelect(), { target: { value: "t:temat-drugi" } });
     expect(screen.getByText(translateKey("club.hub.create.continueThread"))).toBeInTheDocument();
 
@@ -388,5 +440,93 @@ describe("ClubCreatePanel - adres docelowy", () => {
       params: { clubSlug: CLUB_SLUG },
       search: { kind: "discussion" },
     });
+  });
+});
+
+describe("ClubCreatePanel - jedna linia zamiast otwartego formularza", () => {
+  const collapseButton = (): HTMLElement =>
+    screen.getByRole("button", { name: translateKey("club.hub.create.collapse") });
+
+  it("startuje zwinięty i sam fokus go nie otwiera", () => {
+    render(<ClubCreatePanel {...panelProps({})} />);
+    expect(opener()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("tablist")).toBeNull();
+
+    act(() => opener().focus());
+
+    expect(opener()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("post-composer-stub")).toBeNull();
+  });
+
+  it("otwarcie stawia kursor w polu wpisu", () => {
+    renderOpen(panelProps({}));
+    expect(field()).toHaveFocus();
+    expect(screen.getByRole("tablist")).toHaveAccessibleName(
+      translateKey("club.hub.create.modeLabel"),
+    );
+  });
+
+  it("tekst przeżywa zwinięcie i zmianę zakładki, a fokus wraca na linię", () => {
+    renderOpen(panelProps({}));
+    fireEvent.change(field(), { target: { value: "pół zdania" } });
+    fireEvent.click(tab("thread"));
+    fireEvent.click(tab("post"));
+    expect(field().value).toBe("pół zdania");
+
+    act(() => collapseButton().focus());
+    fireEvent.click(collapseButton());
+    expect(opener()).toHaveFocus();
+    expect(screen.getByTestId("post-composer-stub")).not.toBeVisible();
+
+    fireEvent.click(opener());
+    expect(field().value).toBe("pół zdania");
+  });
+
+  it("tekst przeżywa wyjście z huba, a panel wraca z nim rozwinięty", () => {
+    const { unmount } = renderOpen(panelProps({}));
+    fireEvent.change(field(), { target: { value: "wrócę do tego" } });
+    unmount();
+
+    render(<ClubCreatePanel {...panelProps({})} />);
+    expect(field()).toBeVisible();
+    expect(field().value).toBe("wrócę do tego");
+  });
+
+  it("szkic innego klubu nie otwiera panelu", () => {
+    writeFeedDraft(clubPostDraftKey("inny-klub"), "cudzy tekst");
+    render(<ClubCreatePanel {...panelProps({})} />);
+    expect(opener()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("publikacja zwija panel", () => {
+    renderOpen(panelProps({}));
+    fireEvent.change(field(), { target: { value: "gotowe" } });
+    fireEvent.click(screen.getByRole("button", { name: "opublikuj" }));
+    expect(opener()).toBeVisible();
+    expect(screen.getByTestId("post-composer-stub")).not.toBeVisible();
+  });
+
+  it("Escape zwija pusty formularz, ale nie chowa zaczętego tekstu", () => {
+    renderOpen(panelProps({}));
+    fireEvent.change(field(), { target: { value: "ważne" } });
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(field()).toBeVisible();
+
+    fireEvent.change(field(), { target: { value: "" } });
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(field()).not.toBeVisible();
+    expect(opener()).toHaveFocus();
+  });
+
+  it("bez prawa do wpisu otwarcie prowadzi od razu do wyboru miejsca", () => {
+    renderOpen(panelProps({ canPost: false }));
+    expect(targetSelect()).toBeVisible();
+  });
+
+  it("klub sprawdzający wpisy mówi o tym nad polem, przed wysłaniem", () => {
+    const props = { ...panelProps({}), preModerated: true };
+    render(<ClubCreatePanel {...props} />);
+    fireEvent.click(opener());
+    expect(screen.getByText(translateKey("club.reason.pre_moderation"))).toBeVisible();
   });
 });

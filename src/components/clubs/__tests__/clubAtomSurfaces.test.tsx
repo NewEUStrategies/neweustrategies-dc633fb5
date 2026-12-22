@@ -211,13 +211,14 @@ describe("ClubDirectorySkeleton - kształt wybranego układu huba", () => {
 });
 
 describe("ClubHeaderSkeleton - nagłówek klubu", () => {
-  it("rysuje pas okładki, tytuł z opisem, trzy akcje i dwa liczniki", () => {
+  it("rysuje miniaturę, ścieżkę, nazwę, rząd liczb i menu - bez pasa okładki", () => {
     const { container } = render(<ClubHeaderSkeleton />);
     const root = container.firstElementChild;
     expect(root?.tagName).toBe("HEADER");
     expect(root?.getAttribute("aria-busy")).toBe("true");
-    expect(shimmers(container)).toHaveLength(8);
-    expect(container.querySelectorAll('[class*="aspect-[5/1]"]')).toHaveLength(1);
+    expect(shimmers(container)).toHaveLength(5);
+    // Nagłówek huba jest niski: pas okładki zajmował cały pierwszy ekran.
+    expect(container.querySelectorAll('[class*="aspect-"]')).toHaveLength(0);
   });
 });
 
@@ -247,12 +248,13 @@ describe("ClubThreadListSkeleton - lista wątków", () => {
 });
 
 describe("ClubDetailSkeleton - cała strona klubu przy pierwszym pobraniu", () => {
-  it("składa nagłówek, pasek narzędzi i domyślną listę wątków", () => {
+  it("składa nagłówek, linię pisania, szukanie z filtrami, tryby i listę wątków", () => {
     const { container } = render(<ClubDetailSkeleton />);
     expect(container.querySelectorAll("header")).toHaveLength(1);
-    // Nagłówek (8) + trzy pola paska narzędzi + pięć kart wątku po 5 pasków.
-    expect(shimmers(container)).toHaveLength(36);
-    expect(cards(container)).toHaveLength(5);
+    // Nagłówek (5) + pisanie, fraza, filtry, tryby + pięć kart po 5 pasków.
+    expect(shimmers(container)).toHaveLength(34);
+    // Karta nagłówka + pięć kart wątku.
+    expect(cards(container)).toHaveLength(6);
     // Dwa niezależne obszary zajętości: nagłówek i lista.
     expect(busyRegions(container)).toHaveLength(2);
   });
