@@ -463,6 +463,18 @@ describe("validateSearch - kontrakt linku z huba i z maila", () => {
     ).toEqual({ kind: "position", groupId: OTHER_GROUP });
   });
 
+  // Router skleja wynik walidacji z surowym adresem, więc sam `validate` nie
+  // dowodzi, że zła wartość nie dojdzie do formularza - dowodzi tego trasa.
+  it("REGRESJA: rodzaj spoza słownika nie dochodzi do wysyłki", async () => {
+    await mount(`${ENTRY}?kind=manifest`);
+    expect(selectByLabel("club.kind.label").value).toBe("discussion");
+    fireEvent.change(titleField(), { target: { value: "Tytuł tematu" } });
+    fireEvent.change(bodyField(), { target: { value: "Treść, która przechodzi próg." } });
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(lastPayload()).toMatchObject({ kind: "discussion" });
+  });
+
   it("identyfikator działu, którego nie ma, przechodzi walidację adresu", () => {
     // `validateSearch` nie zna listy działów (ta przychodzi z RPC), więc
     // martwy link degraduje do pierwszego dozwolonego działu, a nie do błędu.

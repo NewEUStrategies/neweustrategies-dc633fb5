@@ -86,17 +86,19 @@ export const Route = createFileRoute("/club/$clubSlug/new")({
   validateSearch: (
     search: Record<string, unknown>,
   ): { kind?: ClubThreadKind; groupId?: string } & ThreadPrefillSearch => {
-    const raw = search["kind"];
     const rawGroup = search["groupId"];
-    const out: { kind?: ClubThreadKind; groupId?: string } = {};
-    if (typeof raw === "string" && (CLUB_THREAD_KINDS as readonly string[]).includes(raw)) {
-      out.kind = raw as ClubThreadKind;
-    }
-    // Dział przychodzi z kompozytora na hubie; wartość spoza listy działów
-    // formularz i tak zignoruje (wybór spada na pierwszy dozwolony dział).
-    if (typeof rawGroup === "string" && rawGroup !== "") out.groupId = rawGroup;
-    // Materiał do omówienia przychodzi z bloku pod artykułem: kotwica i tytuł.
-    return Object.assign(out, parseThreadPrefill(search));
+    // Klucze są ZAWSZE obecne, także puste: router dokleja ten wynik do
+    // surowego adresu, więc pominięty klucz oddałby formularzowi wartość,
+    // którą tu odrzucamy - a nieznany rodzaj kończył się odmową bazy dopiero
+    // po napisaniu całego tekstu.
+    return {
+      kind: CLUB_THREAD_KINDS.find((kind) => kind === search["kind"]),
+      // Dział przychodzi z kompozytora na hubie; wartość spoza listy działów
+      // formularz i tak zignoruje (wybór spada na pierwszy dozwolony dział).
+      groupId: typeof rawGroup === "string" && rawGroup !== "" ? rawGroup : undefined,
+      // Materiał do omówienia przychodzi z bloku pod artykułem: kotwica i tytuł.
+      ...parseThreadPrefill(search),
+    };
   },
   // Kartę klubu czyta RAZ loader UKŁADU `/club/$clubSlug`; tutaj zostaje sam
   // odczyt z cache'u na potrzeby nagłówka - zero round-tripów (F09).
