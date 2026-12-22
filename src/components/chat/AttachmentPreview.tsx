@@ -133,14 +133,15 @@ export function ImageLightbox({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-[96vw] gap-0 border-none bg-black/90 p-0 shadow-none sm:max-w-[92vw]"
+        // Pasek ma własne „Zamknij"; wbudowane stało na przycisku pobierania.
+        className="max-w-[96vw] gap-0 border-none bg-black/90 p-0 shadow-none sm:max-w-[92vw] [&>button]:hidden"
         aria-label={t("chat.preview.title")}
       >
         <DialogTitle className="sr-only">{name}</DialogTitle>
 
-        {/* Toolbar */}
-        <div className="flex items-center gap-1.5 border-b border-white/10 bg-black/50 px-2.5 py-2 text-white">
-          <span className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
+        {/* Pasek: na telefonie nazwa i przyciski 44 px stoją w dwóch rzędach. */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 bg-black/50 px-2.5 py-2 text-white">
+          <span className="min-w-40 flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
           {total > 1 && (
             <span
               className="mr-1 shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-[11px] tabular-nums"
@@ -152,58 +153,63 @@ export function ImageLightbox({
               })}
             </span>
           )}
-          <ToolbarButton
-            onClick={() => setZoom((z) => zoomBy(z, -ZOOM_STEP))}
-            disabled={zoom <= MIN_ZOOM}
-            label={t("chat.preview.zoomOut")}
-          >
-            <ZoomOut className="h-4 w-4" aria-hidden />
-          </ToolbarButton>
-          <span className="w-10 shrink-0 text-center text-[11px] tabular-nums text-white/70">
-            {Math.round(zoom * 100)}%
-          </span>
-          <ToolbarButton
-            onClick={() => setZoom((z) => zoomBy(z, ZOOM_STEP))}
-            disabled={zoom >= MAX_ZOOM}
-            label={t("chat.preview.zoomIn")}
-          >
-            <ZoomIn className="h-4 w-4" aria-hidden />
-          </ToolbarButton>
-          <ToolbarButton
-            onClick={() => {
-              setZoom(1);
-              setOffset({ x: 0, y: 0 });
-            }}
-            disabled={zoom === 1 && offset.x === 0 && offset.y === 0}
-            label={t("chat.preview.reset")}
-          >
-            <Maximize2 className="h-4 w-4" aria-hidden />
-          </ToolbarButton>
-          <ToolbarButton onClick={() => setRotation(nextRotation)} label={t("chat.preview.rotate")}>
-            <RotateCw className="h-4 w-4" aria-hidden />
-          </ToolbarButton>
-          {current?.url && (
-            <>
-              <ToolbarLink
-                href={current.url}
-                download={current.name ?? undefined}
-                label={t("chat.preview.download")}
-              >
-                <Download className="h-4 w-4" aria-hidden />
-              </ToolbarLink>
-              <ToolbarLink
-                href={current.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                label={t("chat.preview.openInNewTab")}
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden />
-              </ToolbarLink>
-            </>
-          )}
-          <ToolbarButton onClick={() => onOpenChange(false)} label={t("chat.preview.close")}>
-            <X className="h-4 w-4" aria-hidden />
-          </ToolbarButton>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 pointer-coarse:gap-0">
+            <ToolbarButton
+              onClick={() => setZoom((z) => zoomBy(z, -ZOOM_STEP))}
+              disabled={zoom <= MIN_ZOOM}
+              label={t("chat.preview.zoomOut")}
+            >
+              <ZoomOut className="h-4 w-4" aria-hidden />
+            </ToolbarButton>
+            <span className="w-10 shrink-0 text-center text-[11px] tabular-nums text-white/70 pointer-coarse:hidden">
+              {Math.round(zoom * 100)}%
+            </span>
+            <ToolbarButton
+              onClick={() => setZoom((z) => zoomBy(z, ZOOM_STEP))}
+              disabled={zoom >= MAX_ZOOM}
+              label={t("chat.preview.zoomIn")}
+            >
+              <ZoomIn className="h-4 w-4" aria-hidden />
+            </ToolbarButton>
+            <ToolbarButton
+              onClick={() => {
+                setZoom(1);
+                setOffset({ x: 0, y: 0 });
+              }}
+              disabled={zoom === 1 && offset.x === 0 && offset.y === 0}
+              label={t("chat.preview.reset")}
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden />
+            </ToolbarButton>
+            <ToolbarButton
+              onClick={() => setRotation(nextRotation)}
+              label={t("chat.preview.rotate")}
+            >
+              <RotateCw className="h-4 w-4" aria-hidden />
+            </ToolbarButton>
+            {current?.url && (
+              <>
+                <ToolbarLink
+                  href={current.url}
+                  download={current.name ?? undefined}
+                  label={t("chat.preview.download")}
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                </ToolbarLink>
+                <ToolbarLink
+                  href={current.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  label={t("chat.preview.openInNewTab")}
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden />
+                </ToolbarLink>
+              </>
+            )}
+            <ToolbarButton onClick={() => onOpenChange(false)} label={t("chat.preview.close")}>
+              <X className="h-4 w-4" aria-hidden />
+            </ToolbarButton>
+          </div>
         </div>
 
         {/* Canvas */}
@@ -330,7 +336,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex h-[88vh] max-h-[88vh] max-w-[96vw] flex-col gap-0 p-0 sm:max-w-[92vw]"
+        className="flex h-[88vh] max-h-[88vh] max-w-[96vw] flex-col gap-0 p-0 sm:max-w-[92vw] [&>button]:hidden"
         aria-label={title}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
@@ -341,7 +347,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
               <a
                 href={url}
                 download={name ?? undefined}
-                className="inline-flex h-8 items-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={t("chat.preview.download")}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden />
@@ -351,7 +357,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={t("chat.preview.openInNewTab")}
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />

@@ -515,6 +515,16 @@ describe("ImageLightbox - pełnoekranowy podgląd", () => {
     expect(screen.queryByText(fill(t.preview.counter, { index: 1, total: 1 }))).toBeNull();
   });
 
+  it("REGRESJA: pasek zawija się na telefonie, a przyciski nie chowają się pod wbudowane „Zamknij”", () => {
+    // 390 px mieści nazwę ALBO siedem przycisków po 44 px; układ sprawdza przeglądarka.
+    render(<ImageLightbox {...lightboxProps()} />);
+    const actions = screen.getByRole("button", { name: t.preview.zoomIn }).parentElement;
+    expect(actions).toHaveClass("flex-wrap");
+    expect(actions?.parentElement).toHaveClass("flex-wrap");
+    expect(actions).toContainElement(screen.getByRole("link", { name: t.preview.download }));
+    expect(screen.getByRole("dialog")).toHaveClass("[&>button]:hidden");
+  });
+
   it("galeria pokazuje pozycję zdjęcia i obie strzałki", () => {
     render(<ImageLightbox {...lightboxProps({ images: GALLERY, index: 1 })} />);
 
@@ -731,6 +741,11 @@ describe("PdfPreviewDialog - szybki podgląd PDF", () => {
     const iframe = document.querySelector("iframe");
     expect(iframe?.getAttribute("src")).toBe(`${PDF_URL}#toolbar=1&navpanes=0`);
     expect(iframe?.getAttribute("title")).toBe("raport-kwartalny.pdf");
+  });
+
+  it("REGRESJA: zamyka jeden przycisk - wbudowany stałby na własnym", () => {
+    render(<PdfPreviewDialog {...pdfProps()} />);
+    expect(screen.getByRole("dialog")).toHaveClass("[&>button]:hidden");
   });
 
   it("plik bez nazwy dostaje tytuł rodzajowy, nie puste okno", () => {

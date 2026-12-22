@@ -199,8 +199,15 @@ function MessagesInner() {
 
   // Deep link (?c=...) wins; afterwards default to the newest active thread
   // on desktop (never auto-open something the user deliberately archived).
+  // „Czaty" w dolnym pasku zdejmują `c` z adresu, a na telefonie lista i wątek
+  // się wykluczają - otwarta rozmowa musi wtedy ustąpić liście.
+  const addressed = useRef(c);
   useEffect(() => {
     if (c) setSelected(c);
+    else if (addressed.current && !window.matchMedia("(min-width: 768px)").matches) {
+      setSelected(null);
+    }
+    addressed.current = c;
     // Zużyty skok nie może wrócić, gdy adres odejdzie do innej rozmowy i z powrotem.
     setJumpRequest((request) => (request?.convId === c ? request : null));
   }, [c]);

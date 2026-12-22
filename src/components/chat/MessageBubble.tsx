@@ -35,7 +35,6 @@ import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
-import { TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
 import { ChatMessageText } from "./ChatMessageText";
@@ -167,7 +166,7 @@ function ReactionChips({
   return (
     <div
       className={cn(
-        "-mt-2 flex flex-wrap gap-1 px-1 relative z-[1]",
+        "-mt-2 flex flex-wrap gap-1 px-1 relative z-[1] pointer-coarse:gap-y-3 pointer-coarse:pb-3",
         mine ? "justify-end" : "justify-start",
       )}
     >
@@ -191,7 +190,9 @@ function ReactionChips({
                 aria-pressed={isMine}
                 aria-label={ariaLabel}
                 className={cn(
-                  TOUCH_ROW,
+                  // Pole dotyku rośnie tylko w dół, w odstęp zostawiony pod rzędem:
+                  // rozciągnięte w obie strony wchodziło na dymek i sąsiedni rząd.
+                  "relative after:absolute after:inset-x-0 after:top-0 pointer-coarse:min-h-8 pointer-coarse:after:-bottom-3",
                   "chat-reaction-pop group/rx pointer-coarse:min-w-11 inline-flex items-center justify-center gap-1 rounded-full border bg-background/95 px-1.5 py-0.5 shadow-sm transition-all",
                   "hover:bg-muted motion-safe:hover:-translate-y-[1px] motion-safe:active:scale-95",
                   "dark:bg-background/70 backdrop-blur",
@@ -619,7 +620,8 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             type="button"
             onClick={() => onJumpToReply?.(repliedMessage.id)}
             className={cn(
-              TOUCH_TAB,
+              // Dymek zaczyna się 2 px niżej, więc 44 px daje wysokość, a nie zapas.
+              "relative after:absolute after:inset-x-0 pointer-coarse:min-h-10 pointer-coarse:after:-inset-y-0.5",
               "mb-0.5 max-w-full rounded-[6px] bg-muted/50 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               mine ? "text-right self-end" : "text-left self-start",
             )}
