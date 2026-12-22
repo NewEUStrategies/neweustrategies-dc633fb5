@@ -103,7 +103,7 @@ describe("ClubUnansweredPanel - kiedy go nie ma", () => {
     ["awaria", () => clubRpc.setError(RPC, "odmowa", "42501")],
   ])("%s: ani panelu, ani przycisku, jedno zapytanie", async (_name, arrange) => {
     arrange();
-    const { container } = renderWithQueryClient(
+    const { container, queryClient } = renderWithQueryClient(
       <>
         {panel()}
         {entry()}
@@ -112,8 +112,10 @@ describe("ClubUnansweredPanel - kiedy go nie ma", () => {
     // Ładowanie wygląda tak samo jak pustka.
     expect(container).toBeEmptyDOMElement();
 
-    await waitFor(() => expect(clubRpc.callsFor(RPC)).toHaveLength(1));
-    await Promise.resolve();
+    // Dopiero PO odpowiedzi: wcześniej pusto jest zawsze i test nic nie mówi.
+    const state = () => queryClient.getQueryState(clubKeys.unanswered(CLUB_IDS.club, 5));
+    await waitFor(() => expect(state()?.status).toMatch(/success|error/));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(container).toBeEmptyDOMElement();
     expect(clubRpc.callsFor(RPC)).toHaveLength(1);
   });
