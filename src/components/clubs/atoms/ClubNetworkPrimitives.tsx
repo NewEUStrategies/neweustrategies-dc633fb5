@@ -52,7 +52,8 @@ export function ClubPresenceAvatar({
   className?: string;
 }) {
   return (
-    <span className={cn("relative inline-flex shrink-0", className)}>
+    // `h-fit`: w rzędzie, który rozciąga dzieci, kropka zjeżdżała na dół karty.
+    <span className={cn("relative inline-flex h-fit shrink-0", className)}>
       <ClubAuthorAvatar name={name} avatarUrl={avatarUrl} size={size} />
       {active ? <ClubPresenceDot className="absolute -bottom-0.5 -right-0.5" /> : null}
     </span>

@@ -99,6 +99,7 @@ import {
 } from "@/lib/clubs/useClubs";
 import { useDeferredReplies } from "@/lib/clubs/useDeferredReplies";
 import {
+  CLUB_HOVER_ICON_ONLY,
   ClubHoverActionBody,
   clubHoverActionClass,
 } from "@/components/clubs/atoms/ClubHoverAction";
@@ -628,7 +629,7 @@ function ClubThreadView() {
                     type="button"
                     onClick={() => setEditing("thread")}
                     aria-label={t("club.editor.edit")}
-                    className={clubHoverActionClass()}
+                    className={clubHoverActionClass({ className: CLUB_HOVER_ICON_ONLY })}
                   >
                     <ClubHoverActionBody icon={Pencil} label={t("club.editor.edit")} />
                   </button>

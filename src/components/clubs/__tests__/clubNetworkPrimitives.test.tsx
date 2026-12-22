@@ -477,6 +477,15 @@ describe("ClubPresenceAvatar - twarz plus sygnał obecności", () => {
     expect(dot.className).toContain("-right-0.5");
   });
 
+  // Karta eksperta rozciąga dzieci na całą wysokość; bez własnej wysokości
+  // opakowania kropka stała w rogu karty, a nie twarzy.
+  it("opakowanie ma wysokość twarzy także w rozciągającym rzędzie", () => {
+    const { container } = render(
+      <ClubPresenceAvatar name="Anna Kowalska" avatarUrl={null} active />,
+    );
+    expect(container.firstElementChild).toHaveClass("h-fit");
+  });
+
   it("nieaktywna osoba NIE dostaje kropki - brak sygnału to też stan", () => {
     render(<ClubPresenceAvatar name="Anna Kowalska" avatarUrl={null} active={false} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
