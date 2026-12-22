@@ -140,7 +140,10 @@ export function ClubEventForm({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl lg:max-w-5xl">
+      <DialogContent
+        data-club-fields=""
+        className="max-h-[92vh] overflow-y-auto sm:max-w-3xl lg:max-w-5xl"
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-primary" aria-hidden />

@@ -176,6 +176,7 @@ export function ClubCycleDialog({
       }}
     >
       <DialogContent
+        data-club-fields=""
         className="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
         onCloseAutoFocus={(event) => {
           if (opener?.isConnected === true) return;

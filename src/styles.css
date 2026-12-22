@@ -9503,8 +9503,10 @@ button,
   }
 
   /* Zmienna, a nie rozmiar: reguła 12 px dla pól jednowierszowych ma łańcuch
-     `:not()`, którego klasa pola nie przebija. */
-  [data-club-typography] {
+     `:not()`, którego klasa pola nie przebija. Okna klubu stoją w portalu, poza
+     jego powłoką. */
+  [data-club-typography],
+  [data-club-fields] :is(input, textarea) {
     --fs-input: 16px;
   }
 
