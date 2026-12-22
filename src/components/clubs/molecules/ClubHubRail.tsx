@@ -27,6 +27,7 @@
 import { Link } from "@tanstack/react-router";
 import { uiLang } from "@/lib/i18n/format";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CalendarDays,
@@ -303,8 +304,19 @@ export function ClubHubSectionBar({
   // której i tak brakuje. Kolejność zostaje pogrupowana, więc sąsiedztwo
   // niesie tę samą informację, co nagłówek w kolumnie.
   const visible = visibleSections(canSeeMembers);
+  // Dalsze sekcje leżą za krawędzią telefonu: bez przewinięcia czytelnik nie
+  // widzi, gdzie jest. Każda sekcja to osobna trasa, więc wystarczy raz.
+  const barRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    const active = bar?.querySelector("[data-status=active]")?.getBoundingClientRect();
+    if (!bar || !active) return;
+    const box = bar.getBoundingClientRect();
+    bar.scrollLeft += active.left + active.width / 2 - (box.left + box.width / 2);
+  }, []);
   return (
     <nav
+      ref={barRef}
       aria-label={t("club.hub.sectionsLabel")}
       className={cn("-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]", className)}
     >

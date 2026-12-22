@@ -87,6 +87,8 @@ describe("Dialog", () => {
     const close = screen.getByRole("button", { name: "Close" });
     expect(close.querySelector("svg")).not.toBeNull();
     expect(close).toHaveClass("absolute", "right-4", "top-4", "focus:ring-2");
+    // 16 px ikony i po 14 px z każdej strony: 44 px pod palcem, bez zmiany wyglądu.
+    expect(close).toHaveClass("after:absolute", "pointer-coarse:after:-inset-3.5");
     fireEvent.click(close);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(trigger).toHaveFocus();

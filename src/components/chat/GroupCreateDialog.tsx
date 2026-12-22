@@ -151,7 +151,7 @@ export function GroupCreateDialog({
             type="button"
             disabled={!valid || createGroup.isPending}
             onClick={submit}
-            className="h-9 w-full rounded-[6px] bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {t("chat.group.create")}
           </button>

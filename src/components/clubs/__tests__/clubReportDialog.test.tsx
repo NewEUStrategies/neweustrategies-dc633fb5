@@ -52,7 +52,11 @@ vi.mock("@/lib/i18n-club", () => ({ ensureClubI18n: h.ensureI18n }));
 vi.mock("@/components/ui/dialog", () => ({
   Dialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
     open === true ? <div>{children}</div> : null,
-  DialogContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  DialogContent: ({ className, children }: { className?: string; children?: ReactNode }) => (
+    <div role="dialog" className={className}>
+      {children}
+    </div>
+  ),
   DialogHeader: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   DialogFooter: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
@@ -178,6 +182,8 @@ describe("ClubReportDialog - powierzchnia okna", () => {
     expect(options).toEqual([...CLUB_REPORT_REASONS]);
     expect(reasonSelect().value).toBe("inappropriate");
     expect(screen.getByText(`0 / 1000`)).toBeInTheDocument();
+    // Telefon poziomo jest niższy od formularza: okno ma się przewijać.
+    expect(screen.getByRole("dialog").className).toMatch(/max-h-\[90dvh\].*overflow-y-auto/);
   });
 
   it("anulowanie zamyka okno i nie wysyła zgłoszenia", () => {
