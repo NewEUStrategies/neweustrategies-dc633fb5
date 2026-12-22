@@ -1841,7 +1841,7 @@ describe("ClubHub - wpisy bez odpowiedzi", () => {
     ).toBeTruthy();
 
     const entry = await screen.findByTestId("unanswered-entry");
-    expect(screen.getByRole("main")).toContainElement(entry);
+    expect(entry.closest("aside")).toBeNull();
     expect(entry.compareDocumentPosition(screen.getByTestId("filters-group")) & AFTER).toBeTruthy();
     expect(
       entry.compareDocumentPosition(screen.getAllByTestId("feed-item")[0]!) & AFTER,
@@ -1881,6 +1881,18 @@ describe("ClubHub - dostępność warstwy czytania", () => {
     expect(violations, summarize(violations)).toEqual([]);
   });
 
+  it("nie dokłada drugiego <main> i trzyma obie szyny pod nagłówkiem strony", () => {
+    fullData();
+    const { container } = mount();
+
+    // Jedyne <main> strony daje `SiteChrome`.
+    expect(screen.queryByRole("main")).toBeNull();
+    const rails = Array.from(container.querySelectorAll("aside"));
+    expect(rails).toHaveLength(2);
+    // Stałe `top-20` chowało górę szyny pod nagłówkiem wyższym niż 80 px.
+    for (const rail of rails) expect(rail.style.top).toContain("var(--sticky-header-h, 4rem)");
+  });
+
   it("nagłówki schodzą po kolei: nazwa klubu to <h1>, grupy szyny to <h2>", () => {
     fullData();
     mount({ name_pl: "Klub Energetyczny" });
@@ -1889,9 +1901,8 @@ describe("ClubHub - dostępność warstwy czytania", () => {
     expect(within(railNav()).getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
     expect(within(railNav()).queryAllByRole("heading", { level: 3 })).toHaveLength(0);
     // Poniżej `lg` szyny nie ma - tytuły kart (<h3>) wiszą na nagłówku strumienia.
-    expect(
-      within(screen.getByRole("main")).getByRole("heading", { level: 2, name: STREAM_HEADING }),
-    ).toBeInTheDocument();
+    const stream = screen.getByRole("heading", { level: 2, name: STREAM_HEADING });
+    expect(stream.closest("aside")).toBeNull();
   });
 });
 

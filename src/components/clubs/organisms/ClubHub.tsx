@@ -86,7 +86,11 @@ import {
   useToggleClubPostLike,
 } from "@/lib/clubs/useClubPosts";
 import { isMediaAttachment, parseClubPostAttachments } from "@/lib/clubs/postTypes";
-import { ClubSegmented, HUB_SURFACE } from "@/components/clubs/atoms/ClubHubPrimitives";
+import {
+  ClubSegmented,
+  HUB_RAIL_STICKY,
+  HUB_SURFACE,
+} from "@/components/clubs/atoms/ClubHubPrimitives";
 import { ClubThreadListSkeleton } from "@/components/clubs/atoms/ClubSkeletons";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 import { ClubHubHeader } from "@/components/clubs/molecules/ClubHubHeader";
@@ -627,7 +631,10 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
         {/* Lewa szyna: tylko od `lg`. Niżej jej nawigacja wraca paskiem. */}
-        <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden lg:sticky lg:block lg:overflow-y-auto lg:overscroll-contain lg:pr-1 [scrollbar-width:thin]"
+        >
           <ClubHubRail
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
@@ -649,7 +656,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
           />
         </aside>
 
-        <main className="min-w-0">
+        <div className="min-w-0">
           <ClubHubSectionBar
             clubSlug={clubSlug}
             canSeeMembers={club.can_see_members}
@@ -851,9 +858,12 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
 
           {/* Kontekst na telefonie i tablecie: POD strumieniem - patrz nagłówek. */}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:hidden">{context}</div>
-        </main>
+        </div>
 
-        <aside className="hidden xl:sticky xl:top-20 xl:block xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]">
+        <aside
+          style={HUB_RAIL_STICKY}
+          className="hidden xl:sticky xl:block xl:overflow-y-auto xl:overscroll-contain xl:pl-1 [scrollbar-width:thin]"
+        >
           <div className="flex flex-col gap-3">
             {moderates ? (
               <Suspense fallback={null}>

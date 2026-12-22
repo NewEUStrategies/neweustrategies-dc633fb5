@@ -113,6 +113,14 @@ describe("club detail frame", () => {
     expect(h.meeting.mock.calls.at(-1)?.[0]).toMatchObject({ canRsvp: true, canManage: true });
   });
 
+  it("adds no second <main> and keeps both rails below the site header", () => {
+    const { container } = render(<ClubPageFrame club={clubViewRow()}>Content</ClubPageFrame>);
+    expect(screen.queryByRole("main")).toBeNull();
+    const rails = Array.from(container.querySelectorAll("aside"));
+    expect(rails).toHaveLength(2);
+    for (const rail of rails) expect(rail.style.top).toContain("var(--sticky-header-h, 4rem)");
+  });
+
   it("puts one context line above the content and the section bar below it", () => {
     render(
       <ClubPageFrame club={clubViewRow()}>

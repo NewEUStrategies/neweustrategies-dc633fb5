@@ -13,6 +13,17 @@ import { cn } from "@/lib/utils";
 /** Wspólna krawędź paneli. Wydzielona, bo powtarza się w ośmiu miejscach. */
 export const HUB_SURFACE = "rounded-lg border border-border/60 bg-card";
 
+/**
+ * Szyna boczna klubu stoi 1 rem pod nagłówkiem strony. Wysokość nagłówka zna
+ * tylko on sam (`Header` publikuje `--sticky-header-h`): stałe `top-20` chowało
+ * górę szyny, gdy nagłówek był wyższy niż 80 px. Dół kończy się nad paskiem
+ * członka.
+ */
+export const HUB_RAIL_STICKY: CSSProperties = {
+  top: "calc(var(--sticky-header-h, 4rem) + 1rem)",
+  maxHeight: "calc(100vh - var(--sticky-header-h, 4rem) - 1rem - var(--mbb-reserve, 1rem))",
+};
+
 // JEDNA SKALA ETYKIET I KONTROLEK.
 //
 // Przycisk w całym serwisie bierze rozmiar z tokenu `--fs-button` (globalny
