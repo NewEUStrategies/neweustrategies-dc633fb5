@@ -59,6 +59,23 @@ export interface ParticipantRegistration {
   eventStartsAt: string | null;
   eventEndsAt: string | null;
   eventTimezone: string | null;
+  /**
+   * `draft` | `published` | `cancelled`. Odwołanie wydarzenia nie zamyka zgłoszeń
+   * nieopłaconych, więc tylko stąd wiadomo, że nie ma już za co płacić.
+   * `null` = starsza baza bez tego pola, czyli „nie wiadomo".
+   */
+  eventStatus: string | null;
+  /**
+   * Zgłoszenie zamknęło odwołanie całego wydarzenia, a nie decyzja o tej osobie
+   * (`closed_by_event`). Oba przypadki mają w bazie ten sam status `cancelled`.
+   * Starsza baza pola nie zna - wtedy `false`, czyli zwykłe „anulowane".
+   */
+  closedByEvent: boolean;
+  /**
+   * Skąd wzięło się zgłoszenie (`event_registrations.source`), np.
+   * `self_registration`, `organizer`, `package_invitation`. `null` = starsza baza.
+   */
+  source: string | null;
   orderStatus: string | null;
   amountCents: number | null;
   refundedCents: number;
@@ -160,6 +177,9 @@ function parseRegistration(raw: unknown): ParticipantRegistration | null {
     eventStartsAt: text(row, "event_starts_at"),
     eventEndsAt: text(row, "event_ends_at"),
     eventTimezone: text(row, "event_timezone"),
+    eventStatus: text(row, "event_status"),
+    closedByEvent: bool(row, "closed_by_event", false),
+    source: text(row, "source"),
     orderStatus: text(row, "order_status"),
     amountCents: int(row, "amount_cents"),
     refundedCents: int(row, "refunded_amount_cents") ?? 0,

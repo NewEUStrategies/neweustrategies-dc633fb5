@@ -3,10 +3,9 @@
 // WŁASNEJ widoczności.
 //
 // WZORZEC: docs/zrzuty/swapcard-2026-08-23/39-preview-speakers-grid.png, lewa
-// kolumna - karta „Moja widoczność / Jesteś widoczny dla innych uczestników”
-// stoi OBOK listy, nie w ustawieniach konta. Człowiek podejmuje tę decyzję
-// dokładnie wtedy, gdy widzi, co ona znaczy: patrząc na listę, na której sam
-// się znajduje.
+// kolumna - karta „Moja widoczność” z przełącznikiem stoi OBOK listy, nie
+// w ustawieniach konta. Człowiek podejmuje tę decyzję dokładnie wtedy, gdy
+// widzi, co ona znaczy: patrząc na listę, na której sam się znajduje.
 //
 // TEN KOMPONENT NIE FILTRUJE LISTY I NIE MOŻE ZACZĄĆ.
 // Kto wychodzi z `event_attendees`, decyduje SQL: zgoda platformowa
@@ -58,7 +57,11 @@ import {
   type AttendeeEntry,
   type AttendeeGroupCount,
 } from "@/lib/events/publicEventApi";
-import { useEventAttendees, useEventAttendeeVisibility } from "@/lib/events/usePublicEvent";
+import {
+  publicEventKeys,
+  useEventAttendees,
+  useEventAttendeeVisibility,
+} from "@/lib/events/usePublicEvent";
 import { usePublicEventDirectory } from "@/lib/events/usePublicEventDirectory";
 import {
   fetchEventSpeakerSessions,
@@ -70,6 +73,7 @@ import {
   EventGroupTags,
   eventGroupName,
 } from "@/components/events/participant/atoms/EventGroupTags";
+import { OwnVisibilityArea } from "@/components/events/participant/molecules/AccountVisibilityNotice";
 import { EventOrgLogo } from "@/components/events/public/atoms/EventOrgLogo";
 import {
   DirectoryCompanyTrigger,
@@ -132,7 +136,7 @@ export function EventAttendeesList({
   // program bywa publikowany później niż lista i nie może wymusić
   // przeładowania stronicowanej listy uczestników.
   const speakerSessions = useQuery({
-    queryKey: ["event", slug, "speaker-sessions"],
+    queryKey: publicEventKeys.speakerSessions(slug, user?.id ?? "anon"),
     queryFn: () => fetchEventSpeakerSessions(slug),
     enabled: enabled && signedIn,
     staleTime: 5 * 60 * 1000,
@@ -205,12 +209,18 @@ export function EventAttendeesList({
             title={t("eventFront.attendees.signInTitle")}
             body={t("eventFront.attendees.signInBody")}
           />
-        ) : attendees.isLoading && kept.current === null ? (
-          <div className="space-y-3" aria-busy="true">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
+        ) : attendees.isPending && kept.current === null ? (
+          // BRAK ODPOWIEDZI TO NIE ODPOWIEDŹ. `isPending`, nie `isLoading`: bez
+          // sieci zapytanie czeka wstrzymane, a pusta stała poniżej mówiłaby
+          // wtedy widocznemu kontu, że jest ukryte. `idle` = nikt nie pyta
+          // (`enabled={false}`), więc szkielet kręciłby się bez końca.
+          attendees.fetchStatus !== "idle" && (
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          )
         ) : attendees.isError ? (
           <p className="rounded-[6px] border border-border/70 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
             {publicEventErrorMessage(attendees.error)}
@@ -223,18 +233,31 @@ export function EventAttendeesList({
         ) : (
           <>
             {/* WŁASNA WIDOCZNOŚĆ STOI PRZED LISTĄ i wraca także przy Chatham
-                House: karta musi umieć powiedzieć „jesteś na liście”, nawet gdy
-                tej listy nikt nie zobaczy. */}
-            <VisibilityCard
-              listed={data.myListed}
-              discoverable={data.myDiscoverable}
-              pending={visibility.isPending}
-              onChange={(next) =>
-                visibility.mutate(next, {
-                  onError: (error) => toast.error(publicEventErrorMessage(error)),
-                })
-              }
-            />
+                House: przełącznik decyduje tam o liczbie, nie o nazwisku.
+                KARTY O KONCIE PRZY CHATHAM HOUSE NIE MA: nazwisk i tak nie
+                zobaczy nikt, więc prosiłaby o zgodę na cały serwis w zamian za
+                listę, która nie istnieje. */}
+            {(data.myDiscoverable || data.blocked !== "chatham_house") && (
+              <OwnVisibilityArea
+                discoverable={data.myDiscoverable}
+                accountElsewhere={data.myAccountElsewhere}
+              >
+                <VisibilityCard
+                  listed={data.myListed}
+                  hint={
+                    data.blocked === "chatham_house"
+                      ? t("eventFront.attendees.listedHintChatham")
+                      : t("eventFront.attendees.listedHint")
+                  }
+                  pending={visibility.isPending}
+                  onChange={(next) =>
+                    visibility.mutate(next, {
+                      onError: (error) => toast.error(publicEventErrorMessage(error)),
+                    })
+                  }
+                />
+              </OwnVisibilityArea>
+            )}
 
             {data.blocked === "chatham_house" ? (
               <>
@@ -380,36 +403,24 @@ function NoticeCard({ title, body }: { title: string; body: string }) {
  *
  * DWIE DŹWIGNIE, JEDEN PRZEŁĄCZNIK - i to jest świadome. Ten przełącznik
  * ustawia decyzję PER WYDARZENIE (`directory_opt_out`). Zgoda platformowa
- * (`profiles.discoverable`) zapadła w profilu i strona wydarzenia nie ma prawa
- * jej rozszerzać za człowieka: gdy jest wyłączona, przełącznik jest wyłączony
- * i podpisany zdaniem, które mówi, gdzie to zmienić. Cichy przełącznik bez
- * efektu byłby gorszy od jego braku.
+ * (`profiles.discoverable`) obejmuje cały serwis, więc ma osobną kartę
+ * (`OwnVisibilityArea`), która mówi o skutkach przed kliknięciem. Gdy konto
+ * jest ukryte, stoi TAMTA karta zamiast tej: cichy przełącznik bez efektu byłby
+ * gorszy od jego braku.
  */
 function VisibilityCard({
   listed,
-  discoverable,
+  hint,
   pending,
   onChange,
 }: {
   listed: boolean;
-  discoverable: boolean;
+  /** Skutek przełącznika - inny, gdy wydarzenie w ogóle nie pokazuje nazwisk. */
+  hint: string;
   pending: boolean;
   onChange: (next: boolean) => void;
 }) {
   const { t } = useTranslation();
-
-  if (!discoverable) {
-    return (
-      <div className="rounded-[6px] border border-border/70 bg-card px-4 py-3">
-        <p className="text-sm font-medium text-foreground">
-          {t("eventFront.attendees.profileHiddenLabel")}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("eventFront.attendees.profileHiddenHint")}
-        </p>
-      </div>
-    );
-  }
 
   return (
     <label className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[6px] border border-border/70 bg-card px-4 py-3">
@@ -418,9 +429,7 @@ function VisibilityCard({
         <span className="block text-sm font-medium text-foreground">
           {t("eventFront.attendees.listedLabel")}
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          {t("eventFront.attendees.listedHint")}
-        </span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
       </span>
       {/* Stan słowem, nie plakietką: obok przełącznika plakietka byłaby drugą
           kontrolką do kliknięcia, a to jest tylko podpis. */}
@@ -518,7 +527,7 @@ function GroupCounts({
         {t("eventFront.attendees.groupsHeading")}
       </p>
       <p className="mt-1.5 font-display text-lg font-semibold tabular-nums text-foreground">
-        {t("eventFront.attendees.count", { count: total })}
+        {t("eventFront.attendees.groupCount", { count: total })}
       </p>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-border/70 pt-3 text-sm tabular-nums text-foreground/80">
         {groups.map((group) => (

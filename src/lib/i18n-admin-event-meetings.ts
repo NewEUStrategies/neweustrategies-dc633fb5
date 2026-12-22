@@ -381,6 +381,29 @@ export const adminEventMeetingsPl = {
         "Nikt nie zadeklarował dostępności - giełda nie zaproponuje żadnego terminu.",
       readinessNoTables:
         "Nie ma ani jednego stolika - terminy będą proponowane bez miejsca spotkania.",
+      readinessReach: "Osoby z włączoną widocznością: {{listed}} z {{eligible}}",
+      reachAccountHidden_one: "{{count}} osoba ma wyłączoną widoczność konta",
+      reachAccountHidden_few: "{{count}} osoby mają wyłączoną widoczność konta",
+      reachAccountHidden_many: "{{count}} osób ma wyłączoną widoczność konta",
+      reachAccountHidden_other: "{{count}} osoby ma wyłączoną widoczność konta",
+      reachOptedOut_one: "{{count}} osoba ukryła się na liście uczestników tego wydarzenia",
+      reachOptedOut_few: "{{count}} osoby ukryły się na liście uczestników tego wydarzenia",
+      reachOptedOut_many: "{{count}} osób ukryło się na liście uczestników tego wydarzenia",
+      reachOptedOut_other: "{{count}} osoby ukryło się na liście uczestników tego wydarzenia",
+      reachNoAccount_one: "{{count}} osoba nie ma konta w tym serwisie powiązanego ze zgłoszeniem",
+      reachNoAccount_few:
+        "{{count}} osoby nie mają konta w tym serwisie powiązanego ze zgłoszeniem",
+      reachNoAccount_many: "{{count}} osób nie ma konta w tym serwisie powiązanego ze zgłoszeniem",
+      reachNoAccount_other:
+        "{{count}} osoby nie ma konta w tym serwisie powiązanego ze zgłoszeniem",
+      directoryNarrowed:
+        "To liczba osób z włączoną widocznością. O tym, kogo zobaczy konkretny uczestnik, decyduje jeszcze reguła giełdy i ustawienia jego grupy.",
+      readinessNobodyListed:
+        "W katalogu nie można znaleźć nikogo. Spotkania możesz umówić ręcznie.",
+      readinessVisibilityOff:
+        "Widoczność konta jest domyślnie wyłączona i każdy uczestnik włącza ją samodzielnie na stronie wydarzenia. Nie możesz zrobić tego za uczestników, ale możesz im o tym przypomnieć.",
+      chathamNotice:
+        "Zasada Chatham House jest włączona: uczestnicy nie widzą katalogu i nie mogą zapraszać się nawzajem. Spotkania może nadal umawiać organizator.",
 
       saveAction: "Zapisz konfigurację",
       cancelAction: "Anuluj",
@@ -933,6 +956,23 @@ export const adminEventMeetingsEn = {
       readinessNoAvailability: "Nobody declared availability - the exchange will offer no slot.",
       readinessNoTables:
         "There is no table at all - slots will be offered without a meeting place.",
+      readinessReach: "People with visibility on: {{listed}} of {{eligible}}",
+      reachAccountHidden_one: "{{count}} person has account visibility turned off",
+      reachAccountHidden_other: "{{count}} people have account visibility turned off",
+      reachOptedOut_one: "{{count}} person chose to hide from this event's attendee list",
+      reachOptedOut_other: "{{count}} people chose to hide from this event's attendee list",
+      reachNoAccount_one:
+        "{{count}} person has no account on this site linked to their registration",
+      reachNoAccount_other:
+        "{{count}} people have no account on this site linked to their registration",
+      directoryNarrowed:
+        "This is the number of people with visibility on. Who a given attendee sees also depends on the exchange rule and their group settings.",
+      readinessNobodyListed:
+        "Nobody can be found in the directory. You can arrange meetings manually.",
+      readinessVisibilityOff:
+        "Account visibility is off by default and each attendee turns it on themselves on the event page. You cannot do it for them, but you can remind them.",
+      chathamNotice:
+        "The Chatham House rule is on: attendees do not see the directory and cannot invite each other. The organiser can still arrange meetings.",
 
       saveAction: "Save the configuration",
       cancelAction: "Cancel",

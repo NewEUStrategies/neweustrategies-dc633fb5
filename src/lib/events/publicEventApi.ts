@@ -298,8 +298,14 @@ export interface AttendeeDirectory {
   myRegistrationId: string | null;
   /** Czy JA jestem widoczny dla innych: `myDiscoverable && !myOptOut`. */
   myListed: boolean;
-  /** Dźwignia PLATFORMOWA (`profiles.discoverable`) - poza tą stroną. */
+  /** Dźwignia PLATFORMOWA (`profiles.discoverable`) - dotyczy całego serwisu. */
   myDiscoverable: boolean;
+  /**
+   * Zapis jest podpięty pod konto z INNEGO serwisu, więc na tę listę nie wejdzie
+   * przy żadnym ustawieniu. `false` znaczy też „baza tego nie podała" (starsza
+   * wersja RPC) - ekran nie może wtedy twierdzić, że konto jest gdzie indziej.
+   */
+  myAccountElsewhere: boolean;
   /** Dźwignia TEGO ZAPISU (`event_registrations.directory_opt_out`). */
   myOptOut: boolean;
   totalCount: number;
@@ -320,6 +326,7 @@ export const EMPTY_ATTENDEE_DIRECTORY: AttendeeDirectory = {
   myRegistrationId: null,
   myListed: false,
   myDiscoverable: false,
+  myAccountElsewhere: false,
   myOptOut: false,
   totalCount: 0,
   rows: [],
@@ -403,6 +410,7 @@ export function parseAttendeeDirectory(value: unknown): AttendeeDirectory {
     myRegistrationId: text(row.my_registration_id),
     myListed: row.my_listed === true,
     myDiscoverable: row.my_discoverable === true,
+    myAccountElsewhere: row.my_account_elsewhere === true,
     myOptOut: row.my_opt_out === true,
     totalCount: nullableInt(row.total_count) ?? 0,
     rows,
@@ -443,9 +451,9 @@ export async function fetchEventAttendees(input: {
  * tamten moduł wciąga do chunka strony wydarzenia całą nakładkę i18n giełdy
  * spotkań, a unieważnia inne klucze cache niż ta strona.
  *
- * `profiles.discoverable` NIE JEST tu ruszane. Zgoda platformowa zapadła
- * w profilu i strona wydarzenia nie ma prawa jej rozszerzać za człowieka -
- * może tylko powiedzieć, że jest wyłączona.
+ * `profiles.discoverable` NIE JEST tu ruszane. Zgoda platformowa obejmuje cały
+ * serwis, więc ma osobny zapis i osobną kartę, która mówi o skutkach przed
+ * kliknięciem (`OwnVisibilityArea`).
  */
 export async function setEventAttendeeVisibility(input: {
   slug: string;

@@ -116,6 +116,17 @@ describe("event_attendees - odczyt kształtu", () => {
     expect(parsed.myOptOut).toBe(false);
   });
 
+  it("konto z innego serwisu wymaga jawnego `true` - brak pola niczego nie twierdzi", () => {
+    // Starsza wersja RPC nie oddaje `my_account_elsewhere`. Odczytanie braku jako
+    // „tak" mówiłoby każdemu, że jego konto należy do innego serwisu.
+    const czytaj = (value: object) => api.parseAttendeeDirectory(value).myAccountElsewhere;
+    expect(czytaj({ my_account_elsewhere: true })).toBe(true);
+    expect(czytaj({ my_account_elsewhere: false })).toBe(false);
+    expect(czytaj({})).toBe(false);
+    expect(czytaj({ my_account_elsewhere: null })).toBe(false);
+    expect(czytaj({ my_account_elsewhere: "true" })).toBe(false);
+  });
+
   it("wiersz bez identyfikatora zapisu albo bez nazwy WYPADA", () => {
     const parsed = api.parseAttendeeDirectory({
       rows: [

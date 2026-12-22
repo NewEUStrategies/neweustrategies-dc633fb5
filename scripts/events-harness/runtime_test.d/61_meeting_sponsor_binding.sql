@@ -65,6 +65,13 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('61a00000-0000-0000-0000-0000000000ad', 'admin');
 INSERT INTO public.profiles (id, tenant_id) VALUES
   ('61a00000-0000-0000-0000-0000000000ad', '11111111-1111-1111-1111-111111111111');
+-- P1-P4 stoja na imiennej liscie (`discoverable`): od 20261222170100 uczestnik
+-- zaprasza tylko osoby z listy, a ten plik sprawdza sponsora, nie widocznosc.
+INSERT INTO public.profiles (id, tenant_id, discoverable)
+SELECT u.id, '11111111-1111-1111-1111-111111111111', true
+  FROM auth.users u
+ WHERE u.email IN ('msb.p1@example.org', 'msb.p2@example.org',
+                   'msb.p3@example.org', 'msb.p4@example.org');
 
 INSERT INTO public.events
   (id, tenant_id, slug, title_pl, title_en, starts_at, status, registration_mode, registration_flow)

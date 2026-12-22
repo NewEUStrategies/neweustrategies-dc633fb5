@@ -454,19 +454,20 @@ export const chatPl = {
       "Zaloguj się lub utwórz konto, aby wyszukiwać innych użytkowników i rozpoczynać rozmowy.",
     discoverBannerTitle: "Twój profil jest niewidoczny w wyszukiwarce",
     discoverBannerBody:
-      "Włącz widoczność, aby inni zarejestrowani użytkownicy mogli Cię znaleźć i napisać do Ciebie.",
+      "Włącz widoczność, aby zalogowani użytkownicy mogli Cię znaleźć i zaprosić do sieci kontaktów. Prywatną rozmowę na czacie zaczną dopiero, gdy przyjmiesz zaproszenie. Ustawienie działa w całym serwisie: pojawisz się też na listach uczestników wydarzeń, w giełdzie spotkań, w klubach, w dossier i na tablicy kontrybutorów.",
     discoverBannerOnTitle: "Twój profil jest widoczny w wyszukiwarce",
-    discoverBannerOnBody: "Inni zarejestrowani użytkownicy mogą Cię znaleźć i napisać do Ciebie.",
+    discoverBannerOnBody:
+      "Zalogowani użytkownicy mogą Cię znaleźć i zaprosić do sieci kontaktów. Prywatną rozmowę na czacie zaczną dopiero, gdy przyjmiesz zaproszenie. Ustawienie działa w całym serwisie: widać Cię też na listach uczestników wydarzeń, w giełdzie spotkań, w klubach, w dossier i na tablicy kontrybutorów.",
   },
   profilePrivacy: {
     section: "Prywatność i widoczność",
-    discoverableLabel: "Widoczność w wewnętrznej wyszukiwarce osób",
+    discoverableLabel: "Widoczność konta w serwisie",
     discoverableHint:
-      "Ty decydujesz: po włączeniu Twój profil (imię i nazwisko lub nazwa, zdjęcie, stanowisko, firma) będzie indeksowany w wewnętrznej wyszukiwarce osób i widoczny dla innych zarejestrowanych użytkowników, którzy będą mogli napisać do Ciebie na czacie.",
+      "Ty decydujesz, czy Twój profil jest widoczny w całym serwisie. Po włączeniu zalogowani użytkownicy znajdą Cię w wyszukiwarce osób i zobaczą Twój profil: imię i nazwisko, zdjęcie, stanowisko, firmę oraz inne podane informacje, na przykład opis, lokalizację i linki. Będą mogli zaprosić Cię do sieci kontaktów. Prywatną rozmowę na czacie zaczną dopiero, gdy przyjmiesz zaproszenie. Pojawisz się na listach uczestników wydarzeń, w których bierzesz udział, z wyjątkiem tych, na których masz wyłączoną widoczność. Jeśli udostępniasz uczestnikom e-mail lub telefon, zobaczą je przy Twoim nazwisku. Tam, gdzie działa giełda spotkań, uczestnicy będą mogli zaprosić Cię na spotkanie. Mogą Cię też zobaczyć osoby przeglądające kluby, do których należysz, i dossier, które obserwujesz. Jeśli masz punkty za aktywność, pojawisz się na tablicy kontrybutorów razem z ich źródłami, na przykład udziałem w wydarzeniach, komentarzami i głosami w ankietach.",
     discoverableOn: "Profil widoczny dla zalogowanych użytkowników",
     discoverableOff: "Profil ukryty - nikt nie znajdzie Cię w wyszukiwarce",
     externalNote:
-      "To ustawienie dotyczy wyłącznie wyszukiwarki WEWNĘTRZNEJ. O tym, czy Twój profil jest osiągalny poza platformą, decyduje publiczna obecność (rola redakcyjna, odznaka eksperta, publiczny profil autorski lub prelegenta, opublikowane materiały) - poniżej pokazujemy faktyczny stan, nie ogólną obietnicę.",
+      "To ustawienie dotyczy widoczności WEWNĄTRZ platformy, dla zalogowanych użytkowników. O tym, czy Twój profil jest osiągalny poza platformą, decyduje publiczna obecność (rola redakcyjna, odznaka eksperta, publiczny profil autorski lub prelegenta, opublikowane materiały) - poniżej pokazujemy faktyczny stan, nie ogólną obietnicę.",
     exposureLoading: "Sprawdzamy widoczność Twojego profilu poza platformą...",
     exposureUnknownTitle: "Nie udało się teraz ustalić widoczności zewnętrznej",
     exposureUnknownBody:
@@ -938,19 +939,21 @@ export const chatEn = {
     membersOnlyTitle: "People search is available after signing in",
     membersOnlyBody: "Sign in or create an account to search other users and start conversations.",
     discoverBannerTitle: "Your profile is hidden from the people search",
-    discoverBannerBody: "Enable visibility so other registered users can find you and message you.",
+    discoverBannerBody:
+      "Turn on visibility so signed-in users can find you and invite you to their contact network. They can start a private chat with you only after you accept. The setting works across the whole site: you will also appear on event attendee lists, in the meeting exchange, in clubs, in dossiers and on the contributor board.",
     discoverBannerOnTitle: "Your profile is visible in the people search",
-    discoverBannerOnBody: "Other registered users can find you and message you.",
+    discoverBannerOnBody:
+      "Signed-in users can find you and invite you to their contact network. They can start a private chat with you only after you accept. The setting works across the whole site: you also appear on event attendee lists, in the meeting exchange, in clubs, in dossiers and on the contributor board.",
   },
   profilePrivacy: {
     section: "Privacy & visibility",
-    discoverableLabel: "Visibility in the internal people search",
+    discoverableLabel: "Account visibility on this site",
     discoverableHint:
-      "You decide: when enabled, your profile (name, photo, job title, company) is indexed by the internal people search and visible to other registered users, who can then message you in chat.",
+      "You decide whether your profile is visible across the whole site. When it is on, signed-in users will find you in the people search and see your profile: name, photo, job title, company and other details you have added, such as your bio, location and links. They will be able to invite you to their contact network. They can start a private chat with you only after you accept. You will appear on the attendee lists of the events you take part in, except those where your visibility is turned off. If you share your e-mail or phone with attendees, they will see it next to your name. Where the meeting exchange is running, participants will be able to invite you to a meeting. People browsing the clubs you belong to and the dossiers you follow may also see you. If you have activity points, you will appear on the contributor board together with their sources, for example event attendance, comments and poll votes.",
     discoverableOn: "Profile visible to signed-in users",
     discoverableOff: "Profile hidden - nobody can find you in the search",
     externalNote:
-      "This setting covers the INTERNAL people search only. Whether your profile is reachable outside the platform depends on your public presence (editorial role, expert badge, public author or speaker profile, published material) - the actual state is shown below, instead of a blanket promise.",
+      "This setting controls visibility INSIDE the platform, for signed-in users. Whether your profile is reachable outside the platform depends on your public presence (editorial role, expert badge, public author or speaker profile, published material) - the actual state is shown below, instead of a blanket promise.",
     exposureLoading: "Checking how visible your profile is outside the platform...",
     exposureUnknownTitle: "External visibility could not be determined right now",
     exposureUnknownBody:

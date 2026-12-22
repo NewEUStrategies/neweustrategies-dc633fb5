@@ -7,8 +7,9 @@
 //
 // BLOKADY SĄ STOPNIOWANE, NIE BINARNE. Każdy powód ma inne następne działanie:
 // „giełda wyłączona" znaczy czekaj, „nie jesteś zapisany" znaczy zapisz się,
-// „twoja grupa nie widzi listy" znaczy napisz do organizatora. Jeden komunikat
-// „brak dostępu" kasowałby tę różnicę.
+// „twoja grupa nie widzi listy" znaczy napisz do organizatora, a Chatham House
+// znaczy, że nazwisk nie zobaczy nikt. Jeden komunikat „brak dostępu" kasowałby
+// tę różnicę.
 //
 // STAN ROZMOWY ZMIENIA PRZYCISK. Kto ma z nami żywe zaproszenie albo przyjęte
 // spotkanie, nie dostaje „Zaproś" - dostaje odnośnik do terminarza. Bez tego
@@ -22,6 +23,7 @@ export const DIRECTORY_BLOCKS = [
   "exchange_rule_closed",
   "requester_not_participating",
   "directory_hidden",
+  "chatham_house",
 ] as const;
 export type DirectoryBlock = (typeof DIRECTORY_BLOCKS)[number];
 
@@ -62,6 +64,17 @@ export interface MeetingDirectory {
   myRegistrationId: string | null;
   /** Uczestnik wypisał się z katalogu - jego własna decyzja, nie organizatora. */
   optedOut: boolean;
+  /**
+   * Zgoda platformowa wołającego (`profiles.discoverable`). `null` = baza jej nie
+   * podała (starsza wersja RPC): stan NIEZNANY, a nie „ukryty" - ekran nie może
+   * wtedy twierdzić, że konto jest ukryte.
+   */
+  myDiscoverable: boolean | null;
+  /**
+   * Zapis jest podpięty pod konto z INNEGO serwisu, więc widoczności na tej liście
+   * nie da żadne ustawienie. `false` znaczy też „baza tego nie podała".
+   */
+  myAccountElsewhere: boolean;
   totalCount: number;
   rows: DirectoryEntry[];
   /** Grupy, które w ogóle mogą się umawiać - do filtra listy. */
@@ -73,6 +86,8 @@ export const EMPTY_DIRECTORY: MeetingDirectory = {
   scope: "none",
   myRegistrationId: null,
   optedOut: false,
+  myDiscoverable: null,
+  myAccountElsewhere: false,
   totalCount: 0,
   rows: [],
   groups: [],
@@ -127,6 +142,8 @@ export function parseMeetingDirectory(value: Json | null): MeetingDirectory {
     scope: scopeOf(row.scope),
     myRegistrationId: text(row.my_registration_id),
     optedOut: row.directory_opt_out === true,
+    myDiscoverable: typeof row.my_discoverable === "boolean" ? row.my_discoverable : null,
+    myAccountElsewhere: row.my_account_elsewhere === true,
     totalCount:
       typeof row.total_count === "number" && Number.isFinite(row.total_count)
         ? Math.trunc(row.total_count)

@@ -25,7 +25,11 @@
 // wypełniają tory: B pod sekcją płatności (oferta, przekazanie, zwrot),
 // A pod kanałami (przypomnienia), C nad dziennikiem płatności (ankieta,
 // certyfikat). Linie montażu gniazd są nietykalne dla torów.
-import { useState } from "react";
+//
+// KARTA MA KOTWICĘ (`registrationCardId`). „Opłać bilet" z „Moich wydarzeń"
+// prowadzi do konkretnego zgłoszenia, a lista bywa długa. Karty powstają dopiero
+// po odpowiedzi bazy, więc do wskazanej przewija panel, nie przeglądarka.
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -41,6 +45,16 @@ import {
   type ParticipantRegistration,
 } from "@/lib/events/participantTicketsApi";
 import type { RegistrationPreferencesData } from "@/lib/events/registrationChannelsApi";
+import {
+  canPay,
+  isActiveRegistration,
+  paymentBadgeKey,
+  paymentStateKey,
+  registrationCardId,
+  registrationLabelKey,
+  registrationReasonKey,
+  registrationStateKey,
+} from "@/lib/events/registrationState";
 import {
   registrationPreferencesKey,
   useParticipantSmsAvailable,
@@ -63,23 +77,6 @@ const QUERY_KEY = ["profile", "event-registrations"] as const;
 /** Stany, w których bilet działa przy bramce (jak `event_ticket_wallet_payload`). */
 const WALLET_STATUSES: ReadonlySet<string> = new Set(["approved", "attended"]);
 const WALLET_PAYMENTS: ReadonlySet<string> = new Set(["paid", "not_required"]);
-
-function statusKey(status: string): string {
-  if (status === "approved" || status === "confirmed") return "approved";
-  if (status === "waitlist" || status === "waitlisted") return "waitlist";
-  if (status === "cancelled" || status === "canceled") return "cancelled";
-  if (status === "rejected") return "rejected";
-  if (status === "pending") return "pending";
-  return "unknown";
-}
-
-/** Płatność gościa opłaconego zamówieniem prowadzącego - po samym `payment_status`. */
-function sharedPaymentLabel(paymentStatus: string | null, t: (key: string) => string): string {
-  if (paymentStatus === "refunded") return t("participantTickets.payment.refunded");
-  if (paymentStatus === "partially_refunded") return t("participantTickets.payment.partial");
-  if (paymentStatus === "paid") return t("participantTickets.payment.paidByGroup");
-  return t("participantTickets.payment.unpaid");
-}
 
 function money(cents: number | null, currency: string | null, locale: string): string {
   if (cents === null) return "-";
@@ -134,39 +131,30 @@ function RegistrationCard({ item }: { item: ParticipantRegistration }) {
   // Wyłączyć SMS można zawsze; włączyć - tylko gdy platforma je wysyła.
   const smsLocked = !item.notifySms && !smsAvailable;
 
-  const fullyRefunded =
-    item.amountCents !== null && item.amountCents > 0 && item.refundedCents >= item.amountCents;
-  const partiallyRefunded = item.refundedCents > 0 && !fullyRefunded;
-
-  // Gość grupy (płaci prowadzący) nie dostaje z bazy kwoty zamówienia - pusta
-  // kwota NIE znaczy tu „bezpłatne", tylko „opłacone cudzym zamówieniem".
-  const paymentLabel = item.paymentShared
-    ? sharedPaymentLabel(item.paymentStatus, t)
-    : item.amountCents === null || item.amountCents === 0
-      ? t("participantTickets.payment.free")
-      : fullyRefunded
-        ? t("participantTickets.payment.refunded")
-        : partiallyRefunded
-          ? t("participantTickets.payment.partial")
-          : item.paymentStatus === "paid"
-            ? t("participantTickets.payment.paid")
-            : t("participantTickets.payment.unpaid");
-
-  const reasonSentence = item.cancelledAt
-    ? t("participantTickets.reason.cancelled", {
-        date: new Date(item.cancelledAt).toLocaleString(locale),
-      })
-    : fullyRefunded
-      ? t("participantTickets.reason.refunded")
-      : partiallyRefunded
-        ? t("participantTickets.reason.partial")
-        : t("participantTickets.reason.none");
+  // Jedna chwila dla napisu stanu i dla kasy: inaczej karta mogłaby naraz mówić
+  // „nieopłacone przed rozpoczęciem" i przyjmować wpłatę.
+  const now = new Date();
+  const state = registrationStateKey(item);
+  const paymentBadge = paymentBadgeKey(item);
+  const reason = registrationReasonKey(item);
+  // Cena biletu przy zamkniętym i nieopłaconym zgłoszeniu wyglądałaby jak wpłata,
+  // o której zwrocie karta milczy. Nic nie wpłynęło, więc zostaje kreska.
+  const neverPaid = paymentStateKey(item) === "unpaid" && !isActiveRegistration(item);
+  const cardId = registrationCardId(item.registrationId);
+  const titleId = `${cardId}-title`;
 
   return (
-    <article className="space-y-4 rounded-[6px] border border-border bg-card p-4">
+    <article
+      id={cardId}
+      tabIndex={-1}
+      aria-labelledby={titleId}
+      className="space-y-4 rounded-[6px] border border-border bg-card p-4"
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-foreground">{title}</h2>
+          <h2 id={titleId} className="truncate text-base font-semibold text-foreground">
+            {title}
+          </h2>
           {item.eventStartsAt !== null && (
             <p className="text-sm text-muted-foreground">
               {new Date(item.eventStartsAt).toLocaleString(locale)}
@@ -175,9 +163,11 @@ function RegistrationCard({ item }: { item: ParticipantRegistration }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">
-            {t(`participantTickets.status.${statusKey(item.status)}`)}
+            {t(`participantTickets.status.${registrationLabelKey(item, now)}`)}
           </Badge>
-          <Badge variant="outline">{paymentLabel}</Badge>
+          {paymentBadge !== null && (
+            <Badge variant="outline">{t(`participantTickets.payment.${paymentBadge}`)}</Badge>
+          )}
           <Link
             to="/events/$slug"
             params={{ slug: item.eventSlug }}
@@ -196,7 +186,7 @@ function RegistrationCard({ item }: { item: ParticipantRegistration }) {
             {t("participantTickets.payment.amount")}
           </dt>
           <dd className="text-sm text-foreground">
-            {money(item.amountCents, item.currency, locale)}
+            {money(neverPaid ? null : item.amountCents, item.currency, locale)}
           </dd>
         </div>
         {item.refundedCents > 0 && (
@@ -221,7 +211,7 @@ function RegistrationCard({ item }: { item: ParticipantRegistration }) {
         )}
       </dl>
 
-      {WALLET_STATUSES.has(item.status) && WALLET_PAYMENTS.has(item.paymentStatus ?? "") && (
+      {WALLET_STATUSES.has(state) && WALLET_PAYMENTS.has(item.paymentStatus ?? "") && (
         <p className="text-xs text-muted-foreground">{t("eventWallet.profileHint")}</p>
       )}
 
@@ -229,33 +219,38 @@ function RegistrationCard({ item }: { item: ParticipantRegistration }) {
           z tym NIC zrobić: jedyną drogą do zapłaty był ekran potwierdzenia,
           który uczestnik dawno zamknął, więc płacił, zapisując się DRUGI RAZ -
           co produkuje zduplikowane wiersze, o które rozbija się dopasowanie
-          wpłaty. Warunek jest zawężony do stanów, w których zapłata ma sens:
-          zgłoszenie odwołane albo odrzucone kasy nie potrzebuje. */}
-      {item.paymentStatus === "unpaid" &&
-        item.status !== "cancelled" &&
-        item.status !== "rejected" && (
-          <section className="rounded-[6px] border border-brand/50 bg-brand/5 p-3">
-            <h3 className="text-sm font-semibold text-foreground">
-              {t("participantTickets.payment.unpaid")}
-            </h3>
-            <RegistrationPayAction
-              registrationId={item.registrationId}
-              eventId={item.eventId}
-              ticketTypeId={item.ticketTypeId}
-              amountCents={item.amountCents}
-              currency={item.currency}
-              returnPath="/profile/tickets"
-              intent="resume"
-            />
-          </section>
-        )}
+          wpłaty. Warunek (`canPay`) jest zawężony do stanów, w których kasa
+          przyjmie wpłatę: bez zgłoszeń zamkniętych, wydarzeń odwołanych
+          i takich, które już się zaczęły. */}
+      {canPay(item, now) && (
+        <section className="rounded-[6px] border border-brand/50 bg-brand/5 p-3">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t("participantTickets.payment.unpaid")}
+          </h3>
+          <RegistrationPayAction
+            registrationId={item.registrationId}
+            eventId={item.eventId}
+            ticketTypeId={item.ticketTypeId}
+            amountCents={item.amountCents}
+            currency={item.currency}
+            returnPath="/profile/tickets"
+            intent="resume"
+          />
+        </section>
+      )}
       <RegistrationCardActionsSlot item={item} />
 
       <section className="rounded-[6px] border border-border/60 bg-muted/30 p-3">
         <h3 className="text-sm font-semibold text-foreground">
           {t("participantTickets.reason.title")}
         </h3>
-        <p className="text-sm text-muted-foreground">{reasonSentence}</p>
+        <p className="text-sm text-muted-foreground">
+          {reason === "cancelled" && item.cancelledAt !== null
+            ? t("participantTickets.reason.cancelled", {
+                date: new Date(item.cancelledAt).toLocaleString(locale),
+              })
+            : t(`participantTickets.reason.${reason}`)}
+        </p>
         {/* Stan zwrotu zamknietego zgloszenia (takze zamknietego odwolaniem
             calego wydarzenia, przeglad R45) - baza oddaje go tylko dla
             zgloszen zamknietych i tylko z wlasnego zamowienia uczestnika. */}
@@ -382,6 +377,23 @@ export function ParticipantTicketsPanel({
     select: (rows: ParticipantRegistration[]) =>
       slugFilter === undefined ? rows : rows.filter((row) => row.eventSlug === slugFilter),
   });
+
+  // Karta wskazana kotwicą adresu: przewinięcie i fokus, żeby czytnik ogłosił
+  // właściwe zgłoszenie, a Tab szedł dalej od niego. RAZ na wejście - lista
+  // odświeża się po każdym zapisie kanałów i nie może wtedy porywać ekranu.
+  // Skok zamiast animacji: nie ma czego wyłączać osobie, która ogranicza ruch.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current || !query.isSuccess) return;
+    const hash = window.location.hash.slice(1);
+    const card = query.data.some((item) => registrationCardId(item.registrationId) === hash)
+      ? document.getElementById(hash)
+      : null;
+    if (card === null) return;
+    landed.current = true;
+    card.scrollIntoView({ block: "start", behavior: "instant" });
+    card.focus({ preventScroll: true });
+  }, [query.isSuccess, query.data]);
 
   return (
     <div className="space-y-6">

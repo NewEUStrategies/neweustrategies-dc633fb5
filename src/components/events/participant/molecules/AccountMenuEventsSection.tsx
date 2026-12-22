@@ -14,6 +14,7 @@ import { CalendarDays, Ticket } from "lucide-react";
 
 import { fetchMyRegistrations } from "@/lib/events/participantTicketsApi";
 import { groupMyEvents } from "@/lib/events/myEventsGrouping";
+import { isActiveRegistration } from "@/lib/events/registrationState";
 import { uiLang } from "@/lib/i18n/format";
 import { ensureI18n } from "@/lib/i18n-cart";
 
@@ -37,11 +38,16 @@ export function AccountMenuEventsSection({ onNavigate }: { onNavigate: () => voi
     staleTime: 60_000,
   });
 
-  const upcoming = groupMyEvents(data ?? [], new Date()).upcoming;
+  // Najpierw to, co trwa: w dniu wydarzenia skrót jest potrzebny najbardziej.
+  // Zgłoszenie odrzucone lub odwołane nie prowadzi już na żadne wydarzenie.
+  const { current, upcoming } = groupMyEvents(
+    (data ?? []).filter(isActiveRegistration),
+    new Date(),
+  );
   // Jedno wydarzenie może mieć kilka zgłoszeń (np. bilet + warsztat) - w menu
   // pokazujemy je raz, bo skrót prowadzi do panelu wydarzenia, nie do biletu.
   const seen = new Set<string>();
-  const rows = upcoming
+  const rows = [...current, ...upcoming]
     .filter((item) => (seen.has(item.eventSlug) ? false : (seen.add(item.eventSlug), true)))
     .slice(0, MAX_ITEMS);
 

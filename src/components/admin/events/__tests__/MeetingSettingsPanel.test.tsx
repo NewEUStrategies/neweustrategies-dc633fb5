@@ -34,7 +34,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type { MeetingRuleGroup, MeetingSettings } from "@/lib/events/meetingsApi";
+import type {
+  MeetingDirectoryReach,
+  MeetingRuleGroup,
+  MeetingSettings,
+} from "@/lib/events/meetingsApi";
 import type { MeetingSettingsInput } from "@/lib/events/meetingsApi";
 
 const h = vi.hoisted(() => ({
@@ -215,13 +219,18 @@ function settings(overrides: Partial<MeetingSettings> = {}): MeetingSettings {
     seats_count: 8,
     participants_count: 30,
     with_availability_count: 12,
+    directoryReach: null,
     ...overrides,
   };
 }
 
-function panel(row: MeetingSettings | undefined = settings()) {
+function panel(row: MeetingSettings | undefined = settings(), chathamHouse?: boolean) {
   h.data = row;
-  return render(<MeetingSettingsPanel eventId={EVENT_ID} />);
+  return render(<MeetingSettingsPanel eventId={EVENT_ID} chathamHouse={chathamHouse} />);
+}
+
+function reach(overrides: Partial<MeetingDirectoryReach> = {}): MeetingDirectoryReach {
+  return { eligible: 0, listed: 0, accountHidden: 0, optedOut: 0, noAccount: 0, ...overrides };
 }
 
 /** Pole formularza po kluczu etykiety - dokładnie tak, jak znajduje je czytnik. */
@@ -770,6 +779,191 @@ describe("MeetingSettingsPanel - gotowość giełdy", () => {
     panel(settings({ tables_count: 0, with_availability_count: 0 }));
     expect(screen.getByText(`${S}readinessNoAvailability`)).toBeTruthy();
     expect(screen.getByText(`${S}readinessNoTables`)).toBeTruthy();
+  });
+});
+
+describe("MeetingSettingsPanel - czytelność ważnych zdań", () => {
+  // Marka jako kolor napisu ma na jasnym tle kontrast ok. 2:1. Zdanie, które
+  // tłumaczy pustą giełdę, było przez to bledsze od zwykłych podpowiedzi.
+  it.each([
+    ["chathamNotice", {}, true],
+    ["readinessNoAvailability", { with_availability_count: 0 }, false],
+    ["readinessNoTables", { tables_count: 0 }, false],
+    ["readinessNobodyListed", { directoryReach: reach({ eligible: 8, accountHidden: 8 }) }, false],
+    ["readinessVisibilityOff", { directoryReach: reach({ eligible: 8, accountHidden: 8 }) }, false],
+  ] satisfies [string, Partial<MeetingSettings>, boolean][])(
+    "%s: napis w kolorze tekstu, pomarańcz tylko na ikonie, ramce i tle",
+    (klucz, nadpisania, chathamHouse) => {
+      panel(settings(nadpisania), chathamHouse);
+
+      const zdanie = screen.getByText(`${S}${klucz}`);
+      const ramka = zdanie.closest(".border");
+      expect(ramka).toHaveClass("text-foreground", "border-brand/40", "bg-brand/5");
+      for (let node: Element | null = zdanie; node !== ramka; node = node?.parentElement ?? null) {
+        expect(node?.getAttribute("class") ?? "").not.toMatch(/brand/);
+      }
+      const ikona = ramka?.querySelector("svg");
+      expect(ikona).toHaveClass("text-brand-ink");
+      expect(ikona).toHaveAttribute("aria-hidden", "true");
+    },
+  );
+});
+
+describe("MeetingSettingsPanel - zasięg katalogu", () => {
+  /** Wszystko, co panel mówi o zasięgu: liczba, powody, zastrzeżenie i ostrzeżenie. */
+  function oZasiegu(): string[] {
+    return [...document.querySelectorAll("li, p")]
+      .filter((node) => node.querySelector("li, p") === null)
+      .map((node) => node.textContent ?? "")
+      .filter((text) =>
+        /\.(readinessReach|reach[A-Z]|directoryNarrowed|readinessNobodyListed|readinessVisibilityOff)/.test(
+          text,
+        ),
+      );
+  }
+
+  it("pokazuje, ilu uczestników da się znaleźć, i każdy powód z własną liczbą", () => {
+    panel(
+      settings({
+        directoryReach: reach({
+          eligible: 30,
+          listed: 5,
+          accountHidden: 18,
+          optedOut: 3,
+          noAccount: 4,
+        }),
+      }),
+    );
+
+    const wiersz = screen.getByText(`${S}readinessReach(eligible=30,listed=5)`);
+    // Powody należą do liczby, którą tłumaczą, więc stoją w jej wierszu.
+    expect(
+      within(wiersz)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      `${S}reachAccountHidden(count=18)`,
+      `${S}reachOptedOut(count=3)`,
+      `${S}reachNoAccount(count=4)`,
+    ]);
+    expect(screen.queryByText(`${S}readinessNobodyListed`)).toBeNull();
+  });
+
+  it.each([
+    ["accountHidden", "reachAccountHidden"],
+    ["optedOut", "reachOptedOut"],
+    ["noAccount", "reachNoAccount"],
+  ] as const)("powód zerowy znika - zostaje samo %s", (pole, klucz) => {
+    panel(settings({ directoryReach: reach({ eligible: 6, listed: 4, [pole]: 2 }) }));
+
+    expect(oZasiegu().filter((text) => text.startsWith(`${S}reach`))).toEqual([
+      `${S}${klucz}(count=2)`,
+    ]);
+  });
+
+  it("gdy widać wszystkich, zostaje liczba z zastrzeżeniem - bez powodów i bez pustej listy", () => {
+    panel(settings({ directoryReach: reach({ eligible: 6, listed: 6 }) }));
+
+    const wiersz = screen.getByText(`${S}readinessReach(eligible=6,listed=6)`);
+    expect(wiersz.querySelector("ul")).toBeNull();
+    expect(oZasiegu()).toEqual([`${S}directoryNarrowed`]);
+  });
+
+  it("uczestnicy są, a nie widać nikogo - panel ostrzega i mówi, skąd to się bierze", () => {
+    panel(settings({ directoryReach: reach({ eligible: 8, accountHidden: 8 }) }));
+
+    expect(screen.getByText(`${S}readinessReach(eligible=8,listed=0)`)).toBeTruthy();
+    expect(screen.getByText(`${S}reachAccountHidden(count=8)`)).toBeTruthy();
+    expect(screen.getByText(`${S}readinessNobodyListed`)).toBeTruthy();
+    expect(screen.getByText(`${S}readinessVisibilityOff`)).toBeTruthy();
+  });
+
+  // Przypomnienie o widoczności konta nie pomoże osobom, które konta nie mają
+  // albo same wypisały się z listy - organizator wysłałby je na darmo.
+  it.each([
+    ["nikt nie ma konta", { noAccount: 8 }],
+    ["wszyscy wypisali się z listy", { optedOut: 8 }],
+  ])("%s: ostrzeżenie zostaje, rada o widoczności konta znika", (_nazwa, powod) => {
+    panel(settings({ directoryReach: reach({ eligible: 8, ...powod }) }));
+
+    expect(screen.getByText(`${S}readinessNobodyListed`)).toBeTruthy();
+    expect(screen.queryByText(`${S}readinessVisibilityOff`)).toBeNull();
+  });
+
+  it("choć jedno ukryte konto wśród innych powodów - rada wraca", () => {
+    panel(settings({ directoryReach: reach({ eligible: 8, noAccount: 7, accountHidden: 1 }) }));
+
+    expect(screen.getByText(`${S}readinessVisibilityOff`)).toBeTruthy();
+  });
+
+  // Liczba mówi, kto ma włączoną widoczność. Co zobaczy konkretna osoba, zależy
+  // jeszcze od reguły giełdy i ustawień grup - bez tego zdania „3 z 3" stało nad
+  // katalogiem, w którym nikt nikogo nie widział.
+  //
+  // Zdanie stoi także przy ustawieniach startowych: grupa partnerów widzi tylko
+  // siebie, a panel nie dostaje z bazy, która grupa ma ograniczony wgląd w listę.
+  it.each([
+    [
+      "ustawienia startowe",
+      { visibility: "everyone" as const, available_groups: [group({ group_id: "grp-delegaci" })] },
+    ],
+    ["reguła węższa niż „każdy z każdym”", { visibility: "groups" as const }],
+  ])("%s: panel mówi, że liczba nie jest widokiem uczestnika", (_nazwa, ustawienia) => {
+    panel(settings({ directoryReach: reach({ eligible: 3, listed: 3 }), ...ustawienia }));
+
+    expect(oZasiegu()).toContain(`${S}directoryNarrowed`);
+    // Zdanie należy do liczby, którą zastrzega, więc stoi w jej wierszu.
+    const wiersz = screen.getByText(`${S}directoryNarrowed`).closest("li");
+    expect(wiersz?.textContent).toContain(`${S}readinessReach(eligible=3,listed=3)`);
+  });
+
+  it("gdy nie widać nikogo, nie ma czego zastrzegać - mówi o tym samo ostrzeżenie", () => {
+    panel(
+      settings({
+        visibility: "groups",
+        directoryReach: reach({ eligible: 3, optedOut: 3 }),
+      }),
+    );
+
+    expect(screen.queryByText(`${S}directoryNarrowed`)).toBeNull();
+    expect(screen.getByText(`${S}readinessNobodyListed`)).toBeTruthy();
+  });
+
+  it("wydarzenie bez uczestników nie ostrzega - nie ma kogo pokazać", () => {
+    panel(settings({ directoryReach: reach() }));
+
+    expect(screen.getByText(`${S}readinessReach(eligible=0,listed=0)`)).toBeTruthy();
+    expect(screen.queryByText(`${S}readinessNobodyListed`)).toBeNull();
+  });
+
+  it("baza nie podała zasięgu - panel milczy o nim, a gotowość zostaje", () => {
+    panel(settings({ directoryReach: null }));
+
+    expect(oZasiegu()).toEqual([]);
+    expect(screen.getByText(`${S}readinessParticipants(count=30)`)).toBeTruthy();
+  });
+
+  it("zasada Chatham House zastępuje liczby i ostrzeżenie jednym zdaniem", () => {
+    // Katalog jest wtedy zamknięty dla wszystkich. Rada „przypomnij uczestnikom
+    // o widoczności" wysłałaby organizatora po coś, co niczego nie zmieni.
+    panel(settings({ directoryReach: reach({ eligible: 8, accountHidden: 8 }) }), true);
+
+    expect(screen.getByText(`${S}chathamNotice`)).toBeTruthy();
+    expect(oZasiegu()).toEqual([]);
+    // Stoliki i dostępność nadal mają znaczenie: spotkania układa organizator.
+    expect(screen.getByText(`${S}readinessTables(count=4)`)).toBeTruthy();
+  });
+
+  it("zdanie o Chatham House nie zależy od tego, czy baza podała zasięg", () => {
+    panel(settings({ directoryReach: null }), true);
+    expect(screen.getByText(`${S}chathamNotice`)).toBeTruthy();
+  });
+
+  it.each([false, undefined])("bez zasady (%s) o Chatham House nie ma mowy", (chathamHouse) => {
+    panel(settings({ directoryReach: reach({ eligible: 6, listed: 4 }) }), chathamHouse);
+
+    expect(screen.queryByText(`${S}chathamNotice`)).toBeNull();
+    expect(screen.getByText(`${S}readinessReach(eligible=6,listed=4)`)).toBeTruthy();
   });
 });
 

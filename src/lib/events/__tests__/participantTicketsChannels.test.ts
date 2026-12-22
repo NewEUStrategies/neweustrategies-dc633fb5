@@ -529,10 +529,10 @@ describe("fetchMyRegistrations", () => {
   });
 
   // Karta rozstrzyga „zwrócone" kontra „częściowo zwrócone" porównaniem
-  // `refundedCents >= amountCents` i `refundedCents > 0`
-  // (`ParticipantTicketsPanel.tsx:69-71`). Zwrot sparsowany na `null` zamiast
-  // na 0 wywróciłby oba warunki i zamówienie bez zwrotu wyglądałoby jak
-  // zwrócone w całości.
+  // `refundedCents >= amountCents` i `refundedCents > 0` (`paymentStateKey`
+  // w `registrationState.ts`). Zwrot sparsowany na `null` zamiast na 0
+  // wywróciłby oba warunki i zamówienie bez zwrotu wyglądałoby jak zwrócone
+  // w całości.
   it("brak zwrotu to 0, a nie null - inaczej karta pomyli zwrot z jego brakiem", async () => {
     const bezKlucza = wiersz();
     delete bezKlucza.refunded_amount_cents;
@@ -545,8 +545,7 @@ describe("fetchMyRegistrations", () => {
   });
 
   // Brak zamówienia to inna odpowiedź niż zamówienie na zero złotych: bez
-  // kwoty karta pokazuje kreskę i nie proponuje zapłaty, a `awaitsPayment`
-  // (`myEventsGrouping.ts:32-36`) właśnie po `null` rozpoznaje zapis bez kasy.
+  // kwoty karta pokazuje kreskę, a „0,00 zł" mówiłoby „nic nie płacisz".
   it("zgłoszenie bez zamówienia zostawia kwotę jako null, nie jako zero", async () => {
     rpc().setData("event_my_registrations", {
       registrations: [
@@ -593,6 +592,63 @@ describe("fetchMyRegistrations", () => {
     expect(stary.refundState).toBeNull();
   });
 
+  // Odwołanie wydarzenia nie zamyka nieopłaconych zgłoszeń, więc bez tego pola
+  // karta proponowała zapłatę, której kasa odmawia. Starsza baza pola nie ma:
+  // to „nie wiadomo", a nie „opublikowane" ani „odwołane".
+  it("event_status: stan wydarzenia przechodzi, brak pola to null", async () => {
+    rpc().setData("event_my_registrations", {
+      registrations: [
+        wiersz({ registration_id: "r-odwolane", event_status: "cancelled" }),
+        wiersz({ registration_id: "r-stara-baza" }),
+        wiersz({ registration_id: "r-zepsute", event_status: 1 }),
+      ],
+    });
+
+    const [odwolane, staraBaza, zepsute] = await api.fetchMyRegistrations();
+
+    expect(odwolane.eventStatus).toBe("cancelled");
+    expect(staraBaza.eventStatus).toBeNull();
+    expect(zepsute.eventStatus).toBeNull();
+  });
+
+  // Odwołanie wydarzenia zamyka opłacone zgłoszenia statusem `cancelled`, takim
+  // samym jak rezygnacja. Baza bez tego pola nie wie, które to które - karta
+  // zostaje wtedy przy „anulowane", zamiast obwieszczać odwołanie wydarzenia.
+  it("closed_by_event: tylko jawne `true` mówi o odwołaniu wydarzenia", async () => {
+    rpc().setData("event_my_registrations", {
+      registrations: [
+        wiersz({ registration_id: "r-z-wydarzeniem", closed_by_event: true }),
+        wiersz({ registration_id: "r-rezygnacja", closed_by_event: false }),
+        wiersz({ registration_id: "r-stara-baza" }),
+        wiersz({ registration_id: "r-zepsute", closed_by_event: "true" }),
+      ],
+    });
+
+    expect((await api.fetchMyRegistrations()).map((item) => item.closedByEvent)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  // Po źródle karta odróżnia miejsce z pakietu firmy od biletu bezpłatnego.
+  it("source: źródło zgłoszenia przechodzi, brak pola to „nie wiadomo”", async () => {
+    rpc().setData("event_my_registrations", {
+      registrations: [
+        wiersz({ registration_id: "r-pakiet", source: "package_invitation" }),
+        wiersz({ registration_id: "r-stara-baza" }),
+        wiersz({ registration_id: "r-zepsute", source: 7 }),
+      ],
+    });
+
+    expect((await api.fetchMyRegistrations()).map((item) => item.source)).toEqual([
+      "package_invitation",
+      null,
+      null,
+    ]);
+  });
+
   // OPT-OUT NA ODCZYCIE POCZTY, OPT-IN SMS-A. Zgłoszenie sprzed wprowadzenia
   // przełączników nie ma tych pól: e-mail czyta się jako „wysyłamy" (domyślne
   // `false` wyciszyłoby powiadomienia o pieniądzach bez decyzji), a SMS jako
@@ -630,9 +686,9 @@ describe("fetchMyRegistrations", () => {
 
   // Zgłoszenie bez stanu nie istnieje w bazie (`status` ma NOT NULL i CHECK),
   // ale odpowiedź, w której tego pola zabrakło, nie może wygasić plakietki:
-  // `statusKey()` w panelu (`ParticipantTicketsPanel.tsx:32-39`) oddaje wtedy
-  // „unknown", a warunki „można jeszcze zapłacić" porównują się z konkretnymi
-  // stanami. `pending` jest jedynym bezpiecznym domysłem - zapis czeka.
+  // `registrationStateKey` oddaje wtedy „unknown", a `canPay` porównuje się
+  // z konkretnymi stanami. `pending` jest jedynym bezpiecznym domysłem - zapis
+  // czeka.
   it("brak stanu zgłoszenia czyta się jako `pending`, a nie jako pusty napis", async () => {
     const bezStanu = wiersz();
     delete bezStanu.status;
