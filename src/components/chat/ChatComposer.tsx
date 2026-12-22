@@ -46,7 +46,7 @@ import {
   uploadErrorKey,
   uploadLooksLikeImage,
 } from "@/lib/chat/composerRules";
-import { clearDraft, getDraft, onDraftAppended, setDraft } from "@/lib/chat/drafts";
+import { appendDraft, clearDraft, getDraft, onOutsideDraft, setDraft } from "@/lib/chat/drafts";
 import { DEFAULT_QUICK_EMOJI } from "@/lib/chat/themes";
 import { formatVoiceDuration, useVoiceRecorder, type RecordedVoice } from "@/lib/chat/voice";
 import type { SendMessageInput } from "@/lib/chat/useMessages";
@@ -81,7 +81,8 @@ export interface ChatComposerProps {
   mentionables?: readonly MentionCandidate[];
   /** Slug -> nazwa, żeby cytat w pasku odpowiedzi brzmiał jak dymek. */
   mentionNames?: ReadonlyMap<string, string>;
-  onClearReply: () => void;
+  /** Z argumentem: tylko gdy nadal wybrana jest ta wiadomość. */
+  onClearReply: (sent?: ChatMessage) => void;
   onSend: (input: SendMessageInput) => void;
   onSaveEdit: (messageId: string, body: string) => void;
   onCancelEdit: () => void;
@@ -123,11 +124,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [uploading, setUploading] = useState<{ name: string; percent: number } | null>(null);
   // A picked attachment waits here so the user can add a caption before it is
   // uploaded+sent (WhatsApp flow). previewUrl is an object URL for images.
-  const [staged, setStaged] = useState<{
+  const [picked, setPicked] = useState<{
     file: File;
     kind: AttachmentKind;
     previewUrl: string | null;
   } | null>(null);
+  // Wgrywany plik schodzi z pola, ale nie z pamięci: po błędzie wraca do ponowienia.
+  const staged = uploading ? null : picked;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useFieldAboveKeyboard(textareaRef);
   // Telefon poziomo: pole i narzędzia w jednym rzędzie, bo wysokość należy się
@@ -137,10 +140,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTypingRef = useRef(0);
 
-  const clearStaged = () => setStaged(null);
+  const clearStaged = () => setPicked(null);
   // Adres podglądu zwalnia sprzątanie efektu: po usunięciu, zamianie i odmontowaniu.
   // Aktualizator stanu tego nie gwarantuje - po odmontowaniu React go nie wywoła.
-  const stagedPreviewUrl = staged?.previewUrl;
+  const stagedPreviewUrl = picked?.previewUrl;
   useEffect(() => {
     if (!stagedPreviewUrl) return;
     return () => URL.revokeObjectURL(stagedPreviewUrl);
@@ -213,11 +216,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Szkic dopisany spoza pola (nieudane wysłanie wątku z klubu) ma być widać od
-  // razu - inaczej pierwszy wpisany znak zapisałby się na nim i go skasował.
+  // Szkic zmieniony spoza pola (wątek z klubu, podpis pod nieudanym plikiem) ma być
+  // widać od razu - inaczej pierwszy wpisany znak zapisałby się na nim i go skasował.
   useEffect(() => {
     if (!uid || editing) return;
-    return onDraftAppended((id) => {
+    return onOutsideDraft((id) => {
       if (id !== conversationId) return;
       closeMentions();
       setTextState(getDraft(uid, conversationId));
@@ -233,8 +236,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       toast.error(t(decision.messageKey));
       return;
     }
-    clearStaged();
-    setStaged({
+    setPicked({
       file,
       kind: decision.kind,
       previewUrl: decision.needsPreviewUrl ? URL.createObjectURL(file) : null,
@@ -269,7 +271,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!staged || !user || !tenantId) return;
       const { file, kind } = staged;
       const caption = plan.caption; // DB caps captions at 2000
-      clearStaged();
       setText("");
       if (uid) clearDraft(uid, conversationId);
       requestAnimationFrame(resize);
@@ -289,9 +290,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           attachment: uploaded,
           replyToId: replyTo?.id ?? null,
         });
-        onClearReply();
+        clearStaged();
+        if (replyTo) onClearReply(replyTo);
       } catch (err) {
         toast.error(t(uploadErrorKey(err)));
+        if (caption) appendDraft(user.id, conversationId, text.trim());
       } finally {
         setUploading(null);
       }
@@ -349,9 +352,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         attachment: { ...uploaded, duration: voice.durationSeconds },
         replyToId: replyTo?.id ?? null,
       });
-      onClearReply();
+      if (replyTo) onClearReply(replyTo);
     } catch {
       toast.error(t("chat.uploadFailed"));
+      setPendingVoice(voice);
     } finally {
       setUploading(null);
     }
@@ -433,7 +437,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
           <button
             type="button"
-            onClick={onClearReply}
+            onClick={() => onClearReply()}
             className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.close")}
           >
@@ -457,7 +461,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </div>
       )}
 
-      {staged && !uploading && (
+      {staged && (
         <div className="mb-1.5 flex items-center gap-2.5 rounded-[6px] bg-muted/60 px-2.5 py-2">
           {staged.previewUrl ? (
             <img

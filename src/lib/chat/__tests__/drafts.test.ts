@@ -8,8 +8,9 @@ import {
   clearDraft,
   draftSnapshot,
   getDraft,
-  onDraftAppended,
+  onOutsideDraft,
   pruneDrafts,
+  removeFromDraft,
   setDraft,
   subscribeDrafts,
   type ChatDraft,
@@ -35,7 +36,7 @@ describe("chat drafts", () => {
 
   it("dopisek dokleja się do szkicu raz i zawiadamia tylko o swojej rozmowie", () => {
     const appended: string[] = [];
-    const stop = onDraftAppended((id) => appended.push(id));
+    const stop = onOutsideDraft((id) => appended.push(id));
     appendDraft("u1", "c1", "odnośnik");
     expect(getDraft("u1", "c1")).toBe("odnośnik");
     setDraft("u1", "c1", "moja myśl");
@@ -47,6 +48,24 @@ describe("chat drafts", () => {
     stop();
     appendDraft("u1", "c2", "odnośnik");
     expect(appended).toHaveLength(2);
+  });
+
+  it("zdjęcie dopisku zostawia własny tekst i zawiadamia otwarte pole", () => {
+    const changed: string[] = [];
+    appendDraft("u1", "c1", "odnośnik");
+    setDraft("u1", "c2", "moja myśl");
+    appendDraft("u1", "c2", "odnośnik");
+    onOutsideDraft((id) => changed.push(id));
+    removeFromDraft("u1", "c1", "odnośnik");
+    removeFromDraft("u1", "c2", "odnośnik");
+    expect(getDraft("u1", "c1")).toBe("");
+    expect(getDraft("u1", "c2")).toBe("moja myśl");
+    expect(changed).toEqual(["c1", "c2"]);
+    // Dopisek zmieniony przez człowieka jest już jego tekstem.
+    setDraft("u1", "c1", "odnośnik i dalej");
+    removeFromDraft("u1", "c1", "odnośnik");
+    expect(getDraft("u1", "c1")).toBe("odnośnik i dalej");
+    expect(changed).toHaveLength(2);
   });
 
   it("clears a draft (empty text = delete)", () => {

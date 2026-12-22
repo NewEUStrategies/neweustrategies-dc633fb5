@@ -21,7 +21,13 @@ import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/attachments";
-import { __resetDraftsForTests, appendDraft, getDraft, setDraft } from "@/lib/chat/drafts";
+import {
+  __resetDraftsForTests,
+  appendDraft,
+  getDraft,
+  removeFromDraft,
+  setDraft,
+} from "@/lib/chat/drafts";
 import type { MentionCandidate } from "@/lib/mentions/memberCandidates";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
 import type { RecordedVoice } from "@/lib/chat/voice";
@@ -323,6 +329,17 @@ describe("wysyłka tekstu", () => {
       "Zaczęta myśl\nhttps://example.com/club/a/t/b!",
     );
   });
+
+  it("dopisek wysłany z innego okna znika z otwartego pola - Enter nie wyśle go drugi raz", () => {
+    const { props } = renderComposer();
+    act(() => appendDraft(CHAT_IDS.me, CHAT_IDS.conversation, "https://example.com/club/a/t/b"));
+    act(() =>
+      removeFromDraft(CHAT_IDS.me, CHAT_IDS.conversation, "https://example.com/club/a/t/b"),
+    );
+    expect(textarea().value).toBe("");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    expect(props.onSend).not.toHaveBeenCalled();
+  });
 });
 
 describe("throttling broadcastu „pisze…”", () => {
@@ -515,6 +532,40 @@ describe("załączniki", () => {
     expect(h.toast.error).toHaveBeenCalledWith(t.uploadFailed);
   });
 
+  it("nieudany plik wraca z podpisem i cytatem, a ponowienie wysyła komplet", async () => {
+    h.uploadOutcome = { kind: "reject", error: new Error("chat-attachment:network") };
+    const replyTo = chatMessage({ id: "cytowana" });
+    const { container, props } = renderComposer({ replyTo });
+    pickFile(container, fileOfSize("wykres.png", "image/png", 2048));
+    type("Podpis pod wykresem");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.send }));
+    });
+    expect(screen.getByText("wykres.png")).toBeInTheDocument();
+    expect(textarea().value).toBe("Podpis pod wykresem");
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe("Podpis pod wykresem");
+    // Podgląd czeka razem z plikiem, więc jego adres nie może być zwolniony.
+    expect(revokedObjectUrls).toHaveLength(0);
+    expect(props.onClearReply).not.toHaveBeenCalled();
+
+    h.uploadOutcome = { kind: "resolve" };
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.send }));
+    });
+    expect(props.onSend).toHaveBeenCalledTimes(1);
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "image",
+        body: "Podpis pod wykresem",
+        replyToId: "cytowana",
+      }),
+    );
+    expect(props.onClearReply).toHaveBeenCalledWith(replyTo);
+    expect(screen.queryByText("wykres.png")).toBeNull();
+    expect(textarea().value).toBe("");
+    expect(revokedObjectUrls).toEqual(createdObjectUrls);
+  });
+
   it("zdjęcie załącznika przed wysyłką zwalnia obiektowy URL", () => {
     const { container } = renderComposer();
     pickFile(container, fileOfSize("wykres.png", "image/png", 2048));
@@ -607,7 +658,8 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
   it("zakończone nagranie leci jako wiadomość `audio` z DŁUGOŚCIĄ", async () => {
     h.recorder.state = "recording";
     h.recorder.finish = vi.fn(async () => recordedVoice(4096, 7));
-    const { props } = renderComposer();
+    const replyTo = chatMessage({ id: "cytowana" });
+    const { props } = renderComposer({ replyTo });
 
     await stopAndSend();
 
@@ -618,7 +670,7 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
         attachment: expect.objectContaining({ duration: 7 }),
       }),
     );
-    expect(props.onClearReply).toHaveBeenCalled();
+    expect(props.onClearReply).toHaveBeenCalledWith(replyTo);
   });
 
   it("PUSTE nagranie nie wysyła niczego", async () => {
@@ -653,6 +705,13 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
 
     expect(h.toast.error).toHaveBeenCalledWith(t.uploadFailed);
     await waitFor(() => expect(screen.queryByText("42%")).toBeNull());
+
+    // Nagranie wraca do odsłuchu - drugi raz nie da się go powiedzieć tak samo.
+    h.uploadOutcome = { kind: "resolve" };
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.voice.send }));
+    });
+    expect(h.uploads.map((call) => call.file.name)).toEqual(["voice-1.webm", "voice-1.webm"]);
   });
 
   it("OSIĄGNIĘTY LIMIT DŁUGOŚCI przechodzi do odsłuchu - wysyłka dopiero po kliknięciu", async () => {
