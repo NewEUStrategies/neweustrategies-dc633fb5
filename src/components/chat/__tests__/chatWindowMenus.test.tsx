@@ -35,6 +35,7 @@ import {
   peerProfile,
   peerProfileMap,
 } from "@/test/chat/fixtures";
+import { onOpenChatWindow } from "@/lib/chat/chatDockBus";
 import type { ChatMessage, ConversationView, PeerProfile } from "@/lib/chat/types";
 import type { ChatComposerProps } from "../ChatComposer";
 import type { MessageListProps } from "../MessageList";
@@ -133,7 +134,12 @@ vi.mock("@/lib/chat/useMessages", async () => {
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: h.mutations.send?.mutate ?? vi.fn() }),
-    useEditMessage: () => ({ mutate: h.mutations.edit?.mutate ?? vi.fn() }),
+    useEditMessage: () => ({
+      mutateAsync: (vars: unknown) =>
+        new Promise<void>((resolve, reject) =>
+          h.mutations.edit!.mutate(vars, { onSuccess: resolve, onError: reject }),
+        ),
+    }),
     useDeleteMessage: () => ({ mutate: h.mutations.remove?.mutate ?? vi.fn() }),
     useDiscardFailedMessage: () => h.discardFailed,
     useToggleReaction: () => ({ mutate: h.mutations.react?.mutate ?? vi.fn() }),
@@ -295,8 +301,10 @@ vi.mock("../ForwardDialog", () => ({
 
 import { ChatWindow, type ChatWindowProps } from "../ChatWindow";
 
-function renderWindow(overrides: Partial<ChatWindowProps> = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderWindow(
+  overrides: Partial<ChatWindowProps> = {},
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const tree = (props: Partial<ChatWindowProps>) => (
     <QueryClientProvider client={client}>
       <ChatWindow conversationId={CHAT_IDS.conversation} variant="page" {...props} />
@@ -558,7 +566,7 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
     expect(composerProps().replyTo).toBeNull();
   });
 
-  it("edycja, której nie udało się zapisać, wraca do pola z wpisaną poprawką", () => {
+  it("edycja, której nie udało się zapisać, wraca do pola z wpisaną poprawką", async () => {
     renderWindow();
     act(() =>
       listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
@@ -567,7 +575,7 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
     // Kompozytor zamyka edycję od razu, a odmowa przychodzi później.
     const { onCancelEdit, onSaveEdit } = composerProps();
     act(() => onCancelEdit());
-    act(() => onSaveEdit("moja", "po"));
+    await act(async () => onSaveEdit("moja", "po"));
     expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editError);
     expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
   });
@@ -575,7 +583,7 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
   it.each([
     ["pisze już następną wiadomość", () => (composerProps().busyRef!.current = true)],
     ["odpowiada komuś", () => act(() => reply(chatMessage({ id: "cytowana" })))],
-  ])("REGRESJA: odmowa edycji nie przejmuje pola, gdy nadawca %s", (_name, occupy) => {
+  ])("REGRESJA: odmowa edycji nie przejmuje pola, gdy nadawca %s", async (_name, occupy) => {
     renderWindow();
     act(() =>
       listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
@@ -584,7 +592,7 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
     const { onCancelEdit, onSaveEdit } = composerProps();
     act(() => onCancelEdit());
     occupy();
-    act(() => onSaveEdit("moja", "po"));
+    await act(async () => onSaveEdit("moja", "po"));
     expect(composerProps().editing).toBeNull();
 
     // Poprawka czeka w komunikacie, dopóki nadawca sam po nią nie sięgnie.
@@ -597,12 +605,66 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
     expect(composerProps().replyTo).toBeNull();
   });
 
-  it("po oknie edycji serwer odmawia na stałe - pole nie wraca", () => {
+  it("REGRESJA: odmowa po wyjściu z rozmowy mówi o sobie i oddaje poprawkę nowemu oknu", async () => {
+    const opened = vi.fn();
+    const stop = onOpenChatWindow(opened);
+    const { client, unmount } = renderWindow();
+    act(() =>
+      listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
+    );
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => onCancelEdit());
+    // Odpowiedź przychodzi dopiero po powrocie do listy.
+    let refuse: () => void = () => undefined;
+    h.mutations.edit = {
+      ...h.mutations.edit!,
+      mutate: (_vars, options) => (refuse = () => options?.onError?.(new Error("Failed to fetch"))),
+    };
+    act(() => onSaveEdit("moja", "po"));
+    unmount();
+    await act(async () => refuse());
+
+    const [message, options] = h.toast.error.mock.calls.at(-1)!;
+    expect(message).toBe(chatPl.chat.editError);
+    act(() => options.action.onClick());
+    expect(opened).toHaveBeenCalledWith({ conversationId: CHAT_IDS.conversation });
+    stop();
+
+    h.composerProps = null;
+    renderWindow({}, client);
+    expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+    // Raz odebrana nie wraca przy kolejnym otwarciu.
+    act(() => composerProps().onCancelEdit());
+    cleanup();
+    renderWindow({}, client);
+    expect(composerProps().editing).toBeNull();
+  });
+
+  it("REGRESJA: odmowa pierwszej z dwóch edycji w drodze też się odzywa", async () => {
+    renderWindow();
+    const refusals: Array<() => void> = [];
+    h.mutations.edit = {
+      ...h.mutations.edit!,
+      mutate: (_vars, options) =>
+        refusals.push(() => options?.onError?.(new Error("Failed to fetch"))),
+    };
+    for (const id of ["pierwsza", "druga"]) {
+      act(() => listProps().onEdit(chatMessage({ id, sender_id: CHAT_IDS.me, body: "przed" })));
+      const { onCancelEdit, onSaveEdit } = composerProps();
+      act(() => onCancelEdit());
+      act(() => onSaveEdit(id, "po"));
+    }
+    await act(async () => refusals[0]?.());
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editError);
+    expect(composerProps().editing?.id).toBe("pierwsza");
+  });
+
+  it("po oknie edycji serwer odmawia na stałe - pole nie wraca", async () => {
     renderWindow();
     act(() => listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
     h.mutations.edit!.outcome = { kind: "error", error: new Error("chat: edit denied") };
     const { onCancelEdit, onSaveEdit } = composerProps();
-    act(() => {
+    await act(async () => {
       onCancelEdit();
       onSaveEdit("moja", "po");
     });

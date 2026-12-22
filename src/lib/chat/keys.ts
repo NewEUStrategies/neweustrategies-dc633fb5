@@ -5,6 +5,8 @@ export const chatKeys = {
   conversations: (uid: string | undefined) => ["chat", "conversations", uid ?? "anon"] as const,
   messages: (uid: string | undefined, conversationId: string) =>
     ["chat", "messages", uid ?? "anon", conversationId] as const,
+  returnedEdit: (uid: string | undefined, conversationId: string) =>
+    ["chat", "returned-edit", uid ?? "anon", conversationId] as const,
   reactions: (uid: string | undefined, conversationId: string) =>
     ["chat", "reactions", uid ?? "anon", conversationId] as const,
   peers: (uid: string | undefined, userIds: ReadonlyArray<string>) =>
