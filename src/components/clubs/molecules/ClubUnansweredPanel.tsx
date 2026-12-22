@@ -83,7 +83,11 @@ function UnansweredRow({
             <ClubFeedTime iso={item.createdAt} lang={lang} />
             {group !== "" ? ` · ${group}` : null}
           </p>
-          <p className="mt-1 line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere]">{text}</p>
+          {/* W szynie na niskim oknie (laptop 800 px) jeden wiersz: inaczej
+              najbliższe spotkanie pod spodem kończy się na samym nagłówku. */}
+          <p className="mt-1 line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere] xl:[@media(max-height:50rem)]:line-clamp-1">
+            {text}
+          </p>
           <div className="mt-1.5 flex items-center gap-2">
             {item.isNewcomer ? (
               <span className={cn(HUB_LABEL, HUB_LABEL_QUIET)}>
