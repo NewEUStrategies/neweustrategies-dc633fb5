@@ -58,8 +58,13 @@ import { useMobileRouteDismiss } from "@/lib/chat/useMobileRouteDismiss";
 import type { ChatLang } from "@/lib/chat/time";
 import type { DockPresenceState } from "@/lib/dock/dockMotion";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
-import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/react/useLowTouchScreen";
-import { TOUCH_BOX, TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchTarget";
+import {
+  LANDSCAPE_KEYBOARD,
+  TOUCH_BOX,
+  TOUCH_ROW,
+  TOUCH_TAB,
+  useLowTouchScreen,
+} from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import "@/lib/i18n-dock";
 

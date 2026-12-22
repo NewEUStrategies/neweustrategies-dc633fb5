@@ -20,7 +20,7 @@ import { useAttachmentUrl, formatBytes } from "@/lib/chat/attachments";
 import { fileIconKind, type FileIconKind } from "@/lib/chat/attachmentPresentation";
 import { formatVoiceDuration } from "@/lib/chat/voice";
 import type { ChatLang } from "@/lib/chat/time";
-import { TOUCH_BOX, TOUCH_ROW } from "@/lib/ui/touchTarget";
+import { TOUCH_BOX, TOUCH_ROW } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { ImageLightbox, PdfPreviewDialog } from "./AttachmentPreview";
 

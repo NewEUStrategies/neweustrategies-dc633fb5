@@ -84,11 +84,11 @@ import { useBlockUser, useMyBlocks, useUnblockUser } from "@/lib/chat/useBlocks"
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
 import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePrefetchAttachmentUrls } from "@/lib/chat/attachments";
-import { memberMentionCandidates, mentionNameMap } from "@/lib/mentions/memberCandidates";
+import { memberMentionCandidates, mentionNameMap } from "@/lib/chat/viewMentions";
 import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
-import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/react/useLowTouchScreen";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BlockedComposerNotice } from "./BlockedComposerNotice";

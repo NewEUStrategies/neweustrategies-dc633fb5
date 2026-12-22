@@ -35,7 +35,7 @@ import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
-import { TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchTarget";
+import { TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
 import { ChatMessageText } from "./ChatMessageText";

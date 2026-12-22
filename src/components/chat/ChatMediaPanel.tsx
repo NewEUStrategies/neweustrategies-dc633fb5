@@ -11,7 +11,7 @@ import { useAttachmentUrl, formatBytes } from "@/lib/chat/attachments";
 import { useConversationAttachments, type ChatAttachmentRow } from "@/lib/chat/useMessages";
 import { useStarredMessages, type StarredEntry } from "@/lib/chat/stars";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
-import { TOUCH_TAB } from "@/lib/ui/touchTarget";
+import { TOUCH_TAB } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { ChatMessageText } from "./ChatMessageText";
 

@@ -586,6 +586,8 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     // Pasek doku zostaje pod spodem: tędy wychodzi się ze strony.
     expect(page?.style.bottom).toBe("var(--mbb-reserve, 0px)");
     expect(tabs).not.toHaveClass("hidden");
+    // Bez tego `<main>` trzyma czat pod nagłówkiem strony.
+    expect(page?.querySelector("style")?.textContent).toContain("view-transition-name:none");
 
     phone.resize(844, 200);
     expect(page?.style.bottom).toBe("0px");
@@ -593,6 +595,7 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
 
     phone.resize(390, 664);
     expect(page).not.toHaveClass("fixed");
+    expect(page?.querySelector("style")).toBeNull();
     vi.unstubAllGlobals();
   });
 

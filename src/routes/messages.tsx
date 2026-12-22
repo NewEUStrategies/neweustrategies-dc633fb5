@@ -2,7 +2,7 @@
 // content is gated by AuthGate and the route is noindex + robots-disallowed,
 // so nothing here is visible to anonymous visitors or crawlers.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,8 +34,10 @@ import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import {
   LANDSCAPE_KEYBOARD,
   LANDSCAPE_PHONE,
+  TOUCH_ROW,
+  TOUCH_TAB,
   useLowTouchScreen,
-} from "@/lib/react/useLowTouchScreen";
+} from "@/lib/ui/touchScreen";
 import { useTopOffsetVar } from "@/lib/react/useTopOffsetVar";
 import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
@@ -60,7 +62,6 @@ import {
 } from "@/lib/chat/useMessageSearch";
 import { SearchSnippet } from "@/components/search/SearchSnippet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchTarget";
 import { cn } from "@/lib/utils";
 
 type MessagesView = "chats" | "notifications" | "consents" | "requests";
@@ -178,16 +179,6 @@ function MessagesInner() {
   // czat staje na nagłówku i sięga od góry do paska doku.
   const landscape = useLowTouchScreen(LANDSCAPE_PHONE) && activeView === "chats";
   const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD) && landscape;
-  const pageRef = useRef<HTMLDivElement | null>(null);
-  // Nazwa przejścia widoku robi z `<main>` osobną warstwę pod nagłówkiem i czat
-  // nie wyszedłby ponad niego żadnym `z-index`.
-  useLayoutEffect(() => {
-    const main = landscape ? pageRef.current?.closest("main") : null;
-    if (!main) return undefined;
-    const name = main.style.getPropertyValue("view-transition-name");
-    main.style.setProperty("view-transition-name", "none");
-    return () => main.style.setProperty("view-transition-name", name);
-  }, [landscape]);
   // Wyszukiwanie w TREŚCI wiadomości (FTS przez search_messages) obok
   // istniejącego filtra nazw rozmów - jedno pole, dwie sekcje wyników.
   const debouncedFilter = useDebouncedValue(filter, 220);
@@ -312,7 +303,6 @@ function MessagesInner() {
 
   return (
     <div
-      ref={pageRef}
       className={
         landscape
           ? "fixed inset-x-0 top-0 z-40 flex flex-col bg-background"
@@ -327,6 +317,9 @@ function MessagesInner() {
           : undefined
       }
     >
+      {/* Nazwa przejścia widoku robi z `<main>` osobną warstwę pod nagłówkiem
+          i czat nie wyszedłby ponad niego żadnym `z-index`. */}
+      {landscape ? <style>{"#main-content{view-transition-name:none!important}"}</style> : null}
       <div
         className={landscape ? (keyboard ? "hidden" : "flex items-center gap-2 px-1") : undefined}
       >

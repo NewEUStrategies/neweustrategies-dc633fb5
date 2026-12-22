@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook } from "@testing-library/react";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
-import { LANDSCAPE_KEYBOARD, LANDSCAPE_PHONE, useLowTouchScreen } from "../useLowTouchScreen";
+import { LANDSCAPE_KEYBOARD, LANDSCAPE_PHONE, useLowTouchScreen } from "../touchScreen";
 
 const read = () =>
   renderHook(() => [useLowTouchScreen(LANDSCAPE_PHONE), useLowTouchScreen(LANDSCAPE_KEYBOARD)]);

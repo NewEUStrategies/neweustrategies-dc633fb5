@@ -26,7 +26,7 @@ import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePeerProfiles, useSetGroupDescription } from "@/lib/chat/useConversations";
 import { useAddGroupMembers, useLeaveGroup, useRenameGroup } from "@/lib/chat/useGroups";
 import type { ConversationView } from "@/lib/chat/types";
-import { TOUCH_BOX } from "@/lib/ui/touchTarget";
+import { TOUCH_BOX } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
 import { GroupMemberPicker } from "./GroupMemberPicker";

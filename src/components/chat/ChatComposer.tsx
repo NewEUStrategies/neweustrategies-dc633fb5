@@ -21,11 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/hooks/useAuth";
 import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
-import {
-  LANDSCAPE_KEYBOARD,
-  LANDSCAPE_PHONE,
-  useLowTouchScreen,
-} from "@/lib/react/useLowTouchScreen";
+import { LANDSCAPE_KEYBOARD, LANDSCAPE_PHONE, useLowTouchScreen } from "@/lib/ui/touchScreen";
 import "@/lib/i18n-chat";
 import {
   ATTACHMENT_ACCEPT,

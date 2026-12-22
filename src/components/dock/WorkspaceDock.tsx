@@ -89,7 +89,7 @@ import {
   visibleBottomBarItems,
   type MobileBottomBarConfig,
 } from "@/lib/mobileBottomBar/config";
-import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/react/useLowTouchScreen";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { DockTabSeparator } from "./atoms/DockTabSeparator";
 import { DockDrawerSkeleton, DockPanelSkeleton } from "./atoms/DockPanelSkeleton";
