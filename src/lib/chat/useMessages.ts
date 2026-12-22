@@ -25,6 +25,7 @@ import {
   upsertMessageInCache,
   seedMessageInCache,
   removeMessageFromCache,
+  unsentRows,
   type MessagesCursor,
   type MessagesPage,
   type MessagesData,
@@ -50,7 +51,7 @@ export function useMessages(
     enabled: enabled && !!user,
     staleTime: 30_000,
     initialPageParam: null as MessagesCursor | null,
-    queryFn: async ({ pageParam }): Promise<MessagesPage> => {
+    queryFn: async ({ pageParam, client, queryKey }): Promise<MessagesPage> => {
       let q = supabase
         .from("messages")
         .select("*")
@@ -69,7 +70,9 @@ export function useMessages(
       const rows = data ?? [];
       const last = rows[rows.length - 1];
       return {
-        rows,
+        rows: pageParam
+          ? rows
+          : [...unsentRows(client.getQueryData<MessagesData>(queryKey)), ...rows],
         nextCursor:
           rows.length === PAGE_SIZE && last ? { createdAt: last.created_at, id: last.id } : null,
       };
@@ -89,7 +92,11 @@ export interface SendMessageInput {
   forwarded?: boolean;
 }
 
-export function useSendMessage() {
+/**
+ * `keepFailed: false` dla wysyłki spoza okna rozmowy (przekazanie, wątek z klubu):
+ * ponawia się ją tam, skąd wyszła, więc nieudany dymek byłby drugą kopią do wysłania.
+ */
+export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } = {}) {
   const qc = useQueryClient();
   const { user, tenantId } = useAuth();
 
@@ -119,8 +126,15 @@ export function useSendMessage() {
       return data;
     },
     onMutate: async (input) => {
-      if (!user || !tenantId) return { tempId: "", conversationId: input.conversationId };
+      if (!user || !tenantId) {
+        return { tempId: "", conversationId: input.conversationId, reload: false };
+      }
       const key = chatKeys.messages(user.id, input.conversationId);
+      // Bez wczytanej historii nowa wiadomość staje się w pamięci całą rozmową,
+      // a przerwany niżej odczyt sam nie wróci - w obu wypadkach historię trzeba
+      // doczytać po wysyłce.
+      const cached = qc.getQueryState(key);
+      const reload = !cached?.data || cached.isInvalidated || cached.fetchStatus !== "idle";
       // Cancel any in-flight fetch (initial history load or a background
       // refetch) BEFORE seeding the optimistic row. A brand-new conversation
       // has no cached history yet, so its first send races the initial
@@ -153,7 +167,7 @@ export function useSendMessage() {
         pending: true,
       };
       qc.setQueryData<MessagesData>(key, (old) => seedMessageInCache(old, optimistic));
-      return { tempId, conversationId: input.conversationId };
+      return { tempId, conversationId: input.conversationId, reload };
     },
     onSuccess: (row, _input, ctx) => {
       if (!user || !ctx) return;
@@ -176,6 +190,7 @@ export function useSendMessage() {
       const key = chatKeys.messages(user.id, ctx.conversationId);
       qc.setQueryData<MessagesData>(key, (old) => {
         if (!old) return old;
+        if (!keepFailed) return removeMessageFromCache(old, ctx.tempId);
         const pages = old.pages.map((page) => ({
           ...page,
           rows: page.rows.map((m) =>
@@ -184,6 +199,12 @@ export function useSendMessage() {
         }));
         return { ...old, pages };
       });
+    },
+    onSettled: (_row, _err, _input, ctx) => {
+      if (!user || !ctx?.tempId) return;
+      const queryKey = chatKeys.messages(user.id, ctx.conversationId);
+      // Odczyt zaczęty w trakcie wysyłki (powrót sieci) nie zna jej wyniku.
+      if (ctx.reload || qc.isFetching({ queryKey })) void qc.invalidateQueries({ queryKey });
     },
   });
 }
