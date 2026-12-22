@@ -67,6 +67,11 @@ const MentionSuggestionList = lazy(() =>
 );
 
 const NO_MENTIONABLES: readonly MentionCandidate[] = [];
+/**
+ * Mikrofon staje w miejscu „Wyślij", więc drugie stuknięcie z tego samego odruchu
+ * włączałoby nagrywanie. `event.detail` nie wystarcza: na telefonie zostaje 1.
+ */
+const DOUBLE_TAP_MS = 500;
 
 export interface ChatComposerProps {
   conversationId: string;
@@ -139,6 +144,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTypingRef = useRef(0);
+  const pressedSendAt = useRef(0);
 
   const clearStaged = () => setPicked(null);
   // Adres podglądu zwalnia sprzątanie efektu: po usunięciu, zamianie i odmontowaniu.
@@ -697,7 +703,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               // it for send.
               <button
                 type="button"
-                onClick={() => void recorder.start()}
+                onClick={() => {
+                  if (Date.now() - pressedSendAt.current > DOUBLE_TAP_MS) void recorder.start();
+                }}
                 disabled={!!uploading}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--chat-user-to)] transition-colors hover:bg-muted disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label={t("chat.voice.record")}
@@ -708,7 +716,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ) : (
               <button
                 type="button"
-                onClick={() => void submit()}
+                onClick={() => {
+                  pressedSendAt.current = Date.now();
+                  void submit();
+                }}
                 disabled={!text.trim() && !staged}
                 className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 style={{ color: "var(--chat-user-foreground)" }}

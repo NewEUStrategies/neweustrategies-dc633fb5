@@ -266,6 +266,23 @@ describe("morfowanie przycisku i szybka emotka", () => {
     fireEvent.click(screen.getByRole("button", { name: t.voice.record }));
     expect(h.recorder.start).toHaveBeenCalledTimes(1);
   });
+
+  it("drugie stuknięcie w „Wyślij” nie włącza mikrofonu, który stanął w tym miejscu", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    renderComposer();
+    type("Dzień dobry");
+    fireEvent.click(screen.getByRole("button", { name: t.send }));
+
+    now.mockReturnValue(10_150);
+    fireEvent.click(screen.getByRole("button", { name: t.voice.record }));
+    expect(h.recorder.start).not.toHaveBeenCalled();
+
+    // Świadome naciśnięcie chwilę później działa od razu.
+    now.mockReturnValue(10_600);
+    fireEvent.click(screen.getByRole("button", { name: t.voice.record }));
+    expect(h.recorder.start).toHaveBeenCalledTimes(1);
+    now.mockRestore();
+  });
 });
 
 describe("wysyłka tekstu", () => {
