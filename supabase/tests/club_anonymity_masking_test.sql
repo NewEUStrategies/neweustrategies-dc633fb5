@@ -1,5 +1,6 @@
 -- ============================================================================
--- pgTAP: tożsamość chroniona w klubach (migracje 20261221120000 i 20261221120100).
+-- pgTAP: tożsamość chroniona w klubach (migracje 20261221120000,
+-- 20261221120100 i 20261221120200).
 --
 -- Co przybija:
 --   * LOGIKĘ TRÓJWARTOŚCIOWĄ: `user_id <> auth.uid()` dawało gościowi NULL,
@@ -18,12 +19,14 @@
 --     dołączenia do klubu nie wskazują autora aliasu.
 --   * OBIETNICĘ WSTECZ: wątek napisany jako poufny zostaje poufny po
 --     przeniesieniu i po poluzowaniu trybu działu albo klubu.
+--   * ZAOSTRZENIE TRYBU: wpis, który stał już pod nazwiskiem, nie dostaje aliasu
+--     wspólnego z anonimowymi ani z nowymi wpisami tej samej osoby.
 --
 -- Role: gość (anon), obcy (zalogowany spoza klubu, czytelnik z ograniczonym
 -- dostępem do działów), członek, autorka wątków, moderator, administrator.
 -- ============================================================================
 BEGIN;
-SELECT plan(74);
+SELECT plan(93);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -526,6 +529,12 @@ SELECT set_config('ca.g_' || k, public.admin_club_group_upsert(jsonb_build_objec
 SELECT set_config('ca.t_' || k, (SELECT id::text FROM public.club_create_thread(
          p_group_id => current_setting('ca.g_' || k)::uuid, p_title => 'CA dziedziczy ' || k, p_body => 'Treść wątku ' || k || '.')), true)
   FROM (VALUES ('dzi'), ('del')) v(k);
+CREATE FUNCTION pg_temp.reply_alias(p_reply text) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT l.author_alias FROM public.club_replies r
+   CROSS JOIN LATERAL public.club_replies_list(r.thread_id) l
+   WHERE r.id = current_setting('ca.' || p_reply)::uuid AND l.id = r.id
+$$;
+SELECT set_config('ca.alias_chat', pg_temp.reply_alias('r_chat'), true);
 SELECT public.admin_club_thread_move(current_setting('ca.t_chat')::uuid, current_setting('ca.g_open')::uuid);
 SELECT public.admin_club_group_delete(current_setting('ca.g_del')::uuid, current_setting('ca.g_jaw')::uuid);
 SELECT set_config('ca.t_zost', (SELECT id::text FROM public.club_threads
@@ -544,6 +553,8 @@ SELECT is(pg_temp.author_of('chat'), '-:true', 'przeniesienie do jawnego działu
 SELECT is(
   (SELECT count(*)::int FROM public.club_replies_list(current_setting('ca.t_chat')::uuid) WHERE author_name IS NOT NULL),
   0, 'odpowiedzi w przeniesionym wątku też zostają bez nazwisk');
+SELECT is(pg_temp.reply_alias('r_chat'), current_setting('ca.alias_chat'),
+  'wątek poufny od początku zachowuje dotychczasowe aliasy');
 SELECT is(pg_temp.author_of('del'), '-:true', 'usunięcie działu z przeniesieniem wątków nie odsłania autorki');
 SELECT is(pg_temp.author_of('zost'), '-:true', 'poluzowanie trybu działu nie odsłania starych wątków');
 SELECT is(pg_temp.author_of('dzi'), '-:true', 'poluzowanie trybu klubu nie odsłania starych wątków');
@@ -561,22 +572,31 @@ SELECT is(pg_temp.author_of('nowy'), 'CA Admin:false', 'nowy wątek bierze już 
 CREATE FUNCTION pg_temp.search_hits() RETURNS integer LANGUAGE sql AS $$
   SELECT count(*)::int FROM public.club_thread_search(current_setting('ca.t_sign')::uuid, 'reagującego')
 $$;
+CREATE FUNCTION pg_temp.faces() RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(p.display_name || ':' || p.reply_count, ',' ORDER BY p.display_name)
+         || '/' || (SELECT w.participant_count FROM public.club_thread_workspace(current_setting('ca.t_sign')::uuid) w)
+    FROM public.club_thread_participants(current_setting('ca.t_sign')::uuid) p
+$$;
 UPDATE public.club_replies SET status = 'pending' WHERE thread_id = current_setting('ca.t_sign')::uuid;
 SELECT pg_temp.act_as(NULL);
 SET LOCAL ROLE anon;
 SELECT is(pg_temp.search_hits(), 0, 'gość nie znajduje odpowiedzi czekającej na akceptację');
+SELECT is(pg_temp.faces(), 'CA Moderator:0/1', 'gość nie widzi na liście uczestników autora odpowiedzi bez akceptacji');
 RESET ROLE;
 SELECT pg_temp.act_as(5);
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.search_hits(), 0, 'członek nie znajduje cudzej odpowiedzi czekającej na akceptację');
+SELECT is(pg_temp.faces(), 'CA Moderator:0/1', 'członek też go tam nie widzi');
 RESET ROLE;
 SELECT pg_temp.act_as(3);
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.search_hits(), 1, 'autor znajduje swoją odpowiedź czekającą na akceptację');
+SELECT is(pg_temp.faces(), 'CA Moderator:0,CA Reagujący:1/2', 'autor widzi siebie wśród uczestników od razu');
 RESET ROLE;
 SELECT pg_temp.act_as(4);
 SET LOCAL ROLE authenticated;
 SELECT is(pg_temp.search_hits(), 1, 'moderator znajduje odpowiedź czekającą na akceptację');
+SELECT is(pg_temp.faces(), 'CA Moderator:0,CA Reagujący:1/2', 'moderator widzi go wśród uczestników');
 RESET ROLE;
 UPDATE public.club_replies SET status = 'visible' WHERE thread_id = current_setting('ca.t_sign')::uuid;
 UPDATE public.club_threads SET status = 'hidden' WHERE id = current_setting('ca.t_sign')::uuid;
@@ -597,7 +617,139 @@ RESET ROLE;
 UPDATE public.club_threads SET status = 'open' WHERE id = current_setting('ca.t_sign')::uuid;
 
 -- ----------------------------------------------------------------------------
--- 14. Strażnik nawrotu: żadna funkcja czytająca wątki nie liczy trybu z dwóch
+-- 14. Zaostrzenie trybu: wpis podpisany traci nazwisko, ale czytelnicy je
+--     pamiętają, więc jego alias nie może wskazać innych wpisów tej osoby.
+--     Trzy drogi: tryb klubu, tryb działu, przeniesienie wątku.
+-- ----------------------------------------------------------------------------
+SELECT pg_temp.act_as(1);
+SELECT set_config('ca.club_z', public.admin_club_upsert(
+  '{"slug":"ca-zaostrzany","name_pl":"CA zaostrzany","name_en":"CA tightened","visibility":"public","status":"active","attribution_mode":"anonymous_allowed","who_can_post":"members"}'::jsonb)::text, true);
+SELECT set_config('ca.g_' || k, public.admin_club_group_upsert(jsonb_build_object(
+         'club_id', current_setting('ca.club_z'), 'slug', 'ca-' || k, 'name_pl', 'CA ' || k, 'name_en', 'CA ' || k,
+         'status', 'active') || extra)::text, true)
+  FROM (VALUES ('zklub', '{}'::jsonb), ('zdzial', '{}'::jsonb), ('zcel', '{"attribution_mode":"chatham"}'::jsonb)) v(k, extra);
+SELECT public.admin_club_member_upsert(current_setting('ca.club_z')::uuid, ('ca000000-0000-0000-0000-00000000000' || n)::uuid, 'member', 'active', NULL)
+  FROM (VALUES (2), (3)) v(n);
+UPDATE public.club_threads SET created_at = now() - interval '2 days';
+UPDATE public.club_replies SET created_at = now() - interval '2 days' WHERE created_at > now() - interval '2 days';
+
+-- W każdym wątku: wpis otwierający autorki (2) z aliasem i jej odpowiedź
+-- podpisana. Wątek `jawny` otwiera reagujący (3) pod nazwiskiem, a autorka
+-- dokłada tam pytanie i źródło pod nazwiskiem oraz odpowiedź z aliasem.
+CREATE TEMP TABLE ca_z (k text PRIMARY KEY, grp text, tid uuid, signed uuid, fresh uuid);
+GRANT SELECT ON ca_z TO anon, authenticated;
+SELECT pg_temp.act_as(2);
+INSERT INTO ca_z (k, grp, tid)
+SELECT v.k, v.grp, (SELECT id FROM public.club_create_thread(p_group_id => current_setting('ca.g_' || v.grp)::uuid,
+         p_title => 'CA zaostrzany ' || v.k, p_body => 'Wpis otwierający z aliasem.', p_anonymous => true))
+  FROM (VALUES ('klub', 'zklub'), ('dzial', 'zdzial'), ('przen', 'zklub')) v(k, grp);
+UPDATE ca_z SET signed = (SELECT reply_id FROM public.club_reply(tid, 'Zaostrzany wpis podpisany', NULL, false));
+SELECT pg_temp.act_as(3);
+INSERT INTO ca_z (k, grp, tid)
+SELECT 'jawny', 'zklub', (SELECT id FROM public.club_create_thread(p_group_id => current_setting('ca.g_zklub')::uuid,
+         p_title => 'CA zaostrzany jawny', p_body => 'Wpis otwierający pod nazwiskiem.'));
+SELECT set_config('ca.z_jawny_3', (SELECT reply_id::text FROM ca_z, public.club_reply(tid, 'Anonimowo od założyciela', NULL, true) WHERE k = 'jawny'), true);
+SELECT pg_temp.act_as(2);
+SELECT set_config('ca.z_jawny_2', (SELECT reply_id::text FROM ca_z, public.club_reply(tid, 'Zaostrzany wpis anonimowy', NULL, true) WHERE k = 'jawny'), true);
+SELECT public.club_thread_question_ask(tid, 'Zaostrzany znak zapytania?') FROM ca_z WHERE k = 'jawny';
+INSERT INTO public.club_thread_documents (tenant_id, club_id, thread_id, added_by, title, url)
+SELECT 'ca000000-0000-0000-0000-0000000000a0', current_setting('ca.club_z')::uuid, tid,
+       'ca000000-0000-0000-0000-000000000002', 'Źródło autorki', 'https://example.org/z' FROM ca_z WHERE k = 'jawny';
+-- Podpisana odpowiedź, która w chwili zaostrzenia czeka na akceptację.
+SELECT set_config('ca.z_pending', (SELECT reply_id::text FROM ca_z, public.club_reply(tid, 'Czekała na akceptację', NULL, false) WHERE k = 'klub'), true);
+UPDATE public.club_replies SET created_at = now() - interval '1 hour' WHERE club_id = current_setting('ca.club_z')::uuid;
+UPDATE public.club_replies SET status = 'pending' WHERE id = current_setting('ca.z_pending')::uuid;
+
+SELECT pg_temp.act_as(1);
+SELECT public.admin_club_thread_move(tid, current_setting('ca.g_zcel')::uuid) FROM ca_z WHERE k = 'przen';
+SELECT public.admin_club_group_upsert(jsonb_build_object('id', current_setting('ca.g_zdzial'), 'attribution_mode', 'chatham'));
+SELECT public.admin_club_upsert(jsonb_build_object('id', current_setting('ca.club_z'), 'attribution_mode', 'chatham'));
+UPDATE public.club_replies SET status = 'visible' WHERE id = current_setting('ca.z_pending')::uuid;
+-- Nowe odpowiedzi autorki, już pod regułą Chatham House. Czas transakcji testu
+-- stoi, więc przesuwamy je za chwilę zaostrzenia i prosimy o przeliczenie licznika.
+SELECT pg_temp.act_as(2);
+UPDATE ca_z SET fresh = (SELECT reply_id FROM public.club_reply(tid, 'Zaostrzany wpis nowy', NULL, false)) WHERE k <> 'jawny';
+UPDATE public.club_replies SET created_at = clock_timestamp() WHERE id IN (SELECT fresh FROM ca_z);
+UPDATE public.club_replies SET status = status WHERE id IN (SELECT fresh FROM ca_z);
+
+SELECT pg_temp.act_as(NULL);
+SET LOCAL ROLE anon;
+CREATE TEMP VIEW ca_za AS
+SELECT z.k, th.author_alias AS opening,
+       max(r.author_alias) FILTER (WHERE r.id = z.signed) AS signed,
+       max(r.author_alias) FILTER (WHERE r.id = z.fresh) AS fresh,
+       count(r.author_name) AS names, count(DISTINCT r.author_alias)::int AS faces, th.participant_count
+  FROM ca_z z
+  JOIN public.club_threads_list(current_setting('ca.club_z')::uuid) th ON th.id = z.tid
+ CROSS JOIN LATERAL public.club_replies_list(z.tid) r
+ GROUP BY z.k, th.author_alias, th.participant_count;
+SELECT is(
+  (SELECT string_agg(k || ':' || names || ':' || (signed <> opening), ',' ORDER BY k) FROM ca_za WHERE k <> 'jawny'),
+  'dzial:0:true,klub:0:true,przen:0:true',
+  'po zaostrzeniu dawna podpisana odpowiedź nie ma aliasu anonimowego wpisu tej osoby');
+SELECT is(
+  (SELECT string_agg(k || ':' || (fresh = opening) || ':' || (fresh <> signed), ',' ORDER BY k) FROM ca_za WHERE k <> 'jawny'),
+  'dzial:true:true,klub:true:true,przen:true:true',
+  'odpowiedź napisana już pod regułą Chatham House nie łączy się z dawnym podpisem');
+SELECT is(pg_temp.reply_alias('z_pending'), (SELECT opening FROM ca_za WHERE k = 'klub'),
+  'odpowiedź zaakceptowana po zaostrzeniu nigdy nie była podpisana, więc zostaje w puli anonimowej');
+SELECT is(
+  (SELECT string_agg(k || ':' || (participant_count = faces), ',' ORDER BY k) FROM ca_za WHERE k <> 'jawny'),
+  'dzial:true,klub:true,przen:true', 'licznik osób w wątku nadal równa się liczbie widocznych podpisów');
+SELECT is(
+  (SELECT string_agg((p.alias = a.opening) || ':' || (p.alias = a.signed) || ':' || p.is_thread_author || ':' || p.reply_count, ','
+                     ORDER BY p.is_thread_author DESC)
+     FROM ca_z z JOIN ca_za a USING (k) CROSS JOIN LATERAL public.club_thread_participants(z.tid) p WHERE z.k = 'dzial'),
+  'true:false:true:1,false:true:false:1', 'uczestnicy: dawny podpis stoi w osobnym wierszu');
+
+-- Wątek otwarty pod nazwiskiem: założyciel, pytanie i źródło autorki.
+SELECT isnt((SELECT opening FROM ca_za WHERE k = 'jawny'), pg_temp.reply_alias('z_jawny_3'),
+  'wpis otwierający podpisany przed zaostrzeniem nie wskazuje anonimowej odpowiedzi założyciela');
+SELECT is(
+  (SELECT string_agg(DISTINCT x.alias, ',') FROM ca_z z
+    CROSS JOIN LATERAL (
+      SELECT v.author_alias AS alias FROM public.club_threads_list(current_setting('ca.club_z')::uuid) l
+       CROSS JOIN LATERAL public.club_thread_view(current_setting('ca.club_z')::uuid, l.slug) v WHERE l.id = z.tid
+      UNION ALL SELECT f.author_alias FROM public.club_activity_feed(30, 'new', NULL, 10) f WHERE f.thread_id = z.tid
+      UNION ALL SELECT p.alias FROM public.club_thread_participants(z.tid) p WHERE p.is_thread_author) x
+    WHERE z.k = 'jawny'),
+  (SELECT opening FROM ca_za WHERE k = 'jawny'), 'lista, widok, strumień i uczestnicy podają ten sam alias wpisu otwierającego');
+SELECT is(
+  (SELECT string_agg((p.alias = pg_temp.reply_alias('z_jawny_2')) || ':' || p.reply_count || ':' || p.question_count || ':' || p.document_count, ','
+                     ORDER BY p.reply_count DESC, p.question_count)
+     FROM ca_z z CROSS JOIN LATERAL public.club_thread_participants(z.tid) p
+    WHERE z.k = 'jawny' AND NOT p.is_thread_author AND p.alias <> pg_temp.reply_alias('z_jawny_3')),
+  'true:1:0:0,false:0:1:1', 'podpisane pytanie i źródło nie dokładają się do anonimowej odpowiedzi tej osoby');
+SELECT is(
+  (SELECT string_agg(DISTINCT s.section || ':' || (s.author_label = COALESCE(r.author_alias, q.author_alias)), ',')
+     FROM ca_z z CROSS JOIN LATERAL public.club_thread_search(z.tid, 'zaostrzany', 100) s
+     LEFT JOIN LATERAL public.club_replies_list(z.tid) r ON r.id = s.item_id
+     LEFT JOIN LATERAL public.club_thread_questions_list(z.tid) q ON q.id = s.item_id
+    WHERE s.section IN ('reply', 'question')),
+  'question:true,reply:true', 'szukanie podaje te same aliasy co listy odpowiedzi i pytań');
+SELECT is(
+  (SELECT q.author_alias = p.alias FROM ca_z z
+    CROSS JOIN LATERAL public.club_thread_questions_list(z.tid) q
+    CROSS JOIN LATERAL public.club_thread_participants(z.tid) p WHERE z.k = 'jawny' AND p.question_count = 1),
+  true, 'lista pytań podaje alias z puli dawnych podpisów');
+SELECT is(
+  (SELECT active_participants FROM public.club_workspace_stats(current_setting('ca.club_z')::uuid, 30)),
+  (SELECT sum(faces)::int FROM ca_za), 'przekrój klubu liczy aktywnych widocznymi podpisami także po zaostrzeniu');
+SELECT is(
+  (SELECT sum(participants)::int FROM public.club_activity_series(current_setting('ca.club_z')::uuid, 30)),
+  (SELECT sum(faces)::int FROM ca_za), 'wykres dzienny liczy tak samo');
+RESET ROLE;
+SELECT pg_temp.act_as(1);
+SET LOCAL ROLE authenticated;
+SELECT is(
+  (SELECT count(*)::int FROM public.club_replies_list((SELECT tid FROM ca_z WHERE k = 'klub')) l
+     JOIN public.admin_club_replies((SELECT tid FROM ca_z WHERE k = 'klub')) a USING (id)
+    WHERE a.author_alias IS DISTINCT FROM l.author_alias),
+  0, 'panel podaje te same aliasy co lista odpowiedzi');
+RESET ROLE;
+
+-- ----------------------------------------------------------------------------
+-- 15. Strażnik nawrotu: żadna funkcja czytająca wątki nie liczy trybu z dwóch
 --    poziomów. Wyjątki: `club_create_thread` (tryb BAZOWY, od którego wątek
 --    wolno zaostrzyć), `club_activity_feed` (tryb działu dopełniany trybem
 --    wątku w CTE `picked`) i `event_discussions` (etykieta działu; maska
@@ -611,6 +763,13 @@ SELECT is(
       AND p.prosrc ~* 'coalesce\(\s*\w+\.attribution_mode\s*,\s*\w+\.attribution_mode\s*\)'
       AND p.proname NOT IN ('club_create_thread', 'club_activity_feed', 'event_discussions')),
   '-', 'tryb podpisu wątku ma zawsze trzy poziomy');
+-- Alias bez trzeciego argumentu znaczy „wpis anonimowy": pominięty przy wpisie
+-- podpisanym łączyłby po zaostrzeniu dawny podpis z resztą wpisów tej osoby.
+SELECT is(
+  (SELECT COALESCE(string_agg(DISTINCT p.proname, ','), '-')
+     FROM pg_proc p CROSS JOIN LATERAL regexp_matches(p.prosrc, 'club_author_alias\(\s*[\w.]+\s*,\s*[\w.]+\s*\)', 'g') m
+    WHERE p.pronamespace = 'public'::regnamespace),
+  '-', 'każde wywołanie aliasu mówi, czy wpis był podpisany');
 
 SELECT * FROM finish();
 ROLLBACK;

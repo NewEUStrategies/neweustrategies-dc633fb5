@@ -3107,21 +3107,28 @@
       "idx": 443,
       "version": "7",
       "when": 1796374438979,
-      "tag": "0443_club_unanswered_list",
+      "tag": "0443_club_mode_change_keeps_authors_hidden",
       "breakpoints": true
     },
     {
       "idx": 444,
       "version": "7",
       "when": 1796374498979,
-      "tag": "0444_chat_circle_mentions_and_message_reports",
+      "tag": "0444_club_unanswered_list",
       "breakpoints": true
     },
     {
       "idx": 445,
       "version": "7",
       "when": 1796374558979,
-      "tag": "0445_club_cycles",
+      "tag": "0445_chat_circle_mentions_and_message_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 446,
+      "version": "7",
+      "when": 1796374618979,
+      "tag": "0446_club_cycles",
       "breakpoints": true
     }
   ]

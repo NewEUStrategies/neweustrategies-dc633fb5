@@ -5,9 +5,9 @@
 -- check:migration-lanes pilnuje, ze jego SQL wykonywalny == zrodlo.
 
 -- ============================================================================
--- Kluby: tozsamosc chroniona nie wychodzi z RPC (cz. 1 z 2)
+-- Kluby: tozsamosc chroniona nie wychodzi z RPC (cz. 1 z 3)
 --
--- Trzy bledy tej samej rodziny, potwierdzone na bazie z kompletem migracji:
+-- Bledy tej samej rodziny, potwierdzone na bazie z kompletem migracji:
 --
 --  1. LOGIKA TROJWARTOSCIOWA. `club_reaction_actors` maskowala reagujacych
 --     warunkiem `user_id <> auth.uid()`. Gosc nie ma auth.uid(), warunek dawal
@@ -27,17 +27,100 @@
 --     podpisuje jawna odpowiedz nazwiskiem, a `club_thread_search`
 --     i `club_thread_participants` dawaly tej samej odpowiedzi ALIAS autora.
 --     Zestawienie obu odpowiedzi (takze przez goscia) dawalo pare
---     alias = nazwisko dla calego watku (sekcja 6).
+--     alias = nazwisko dla calego watku (sekcja 6 i cz. 3).
+--  5. ZAOSTRZENIE TRYBU. Alias zalezal tylko od pary (watek, osoba). Po przejsciu
+--     na Chatham House wpis dotad podpisany dostawal wiec ten sam alias, co
+--     anonimowe wpisy tej osoby i jej nowe wpisy poufne. Kto pamietal podpis,
+--     znal autora wszystkich (sekcja 0; wyzwalacze i lista odpowiedzi w cz. 3).
 --
 -- ZASADA, ktorej pilnuje supabase/tests/club_anonymity_masking_test.sql:
 --   * tryb wpisu = COALESCE(watek, dzial, klub);
 --   * porownanie z ogladajacym wylacznie przez IS [NOT] DISTINCT FROM;
 --   * prawo czytania liczone dla dzialu wpisu, nie dla samego klubu;
---   * jeden wpis ma w kazdym RPC ten sam podpis: nazwisko ALBO alias.
+--   * jeden wpis ma w kazdym RPC ten sam podpis: nazwisko ALBO alias;
+--   * wpis, ktory kiedys stal pod nazwiskiem, ma alias z osobnej puli.
 --
--- Bez zmian schematu tabel i sygnatur: klient dziala przed migracja i po niej.
+-- Jedna nowa kolumna (`club_threads.chatham_since`), sygnatury RPC klienta bez
+-- zmian: klient dziala przed migracja i po niej.
 -- Idempotentna (CREATE OR REPLACE + pelne REVOKE/GRANT).
 -- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- 0. Alias: osobna pula dla wpisow, ktore staly juz pod nazwiskiem
+-- ----------------------------------------------------------------------------
+-- NULL = watek nigdy nie zostal zaostrzony (takze: poufny od poczatku), wiec
+-- wszystkie dotychczasowe aliasy zostaja bez zmian. Czas wpisuja wyzwalacze z cz. 3.
+-- `club_threads` czyta kazda strona klubu, a ACCESS EXCLUSIVE trwa do konca partii
+-- (szesc plikow, ok. 0,2 s bez danych), stad limit czekania: 55P03 = ponowienie.
+SET lock_timeout = '5s';
+ALTER TABLE public.club_threads ADD COLUMN IF NOT EXISTS chatham_since timestamptz;
+RESET lock_timeout;
+
+COMMENT ON COLUMN public.club_threads.chatham_since IS
+  'Chwila zaostrzenia watku do Chatham House. Wpisy podpisane do tej chwili byly publiczne pod nazwiskiem, wiec ich alias nie moze byc aliasem wpisow chronionych.';
+
+-- `_signed_at` = `created_at` wpisu BEZ flagi anonimowosci; NULL = wpis anonimowy.
+-- DROP, bo dochodzi parametr, a dwie wersje obok siebie zapraszaja do wolania starej.
+DROP FUNCTION IF EXISTS public.club_author_alias(uuid, uuid);
+CREATE OR REPLACE FUNCTION public.club_author_alias(
+  _thread_id uuid,
+  _author_id uuid,
+  _signed_at timestamptz DEFAULT NULL
+)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_tenant   uuid;
+  v_since    timestamptz;
+  v_salt     text;
+  v_mac      bytea;
+  v_bits     bigint;
+  v_alphabet text := '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  v_out      text := '';
+  v_i        integer;
+BEGIN
+  IF _author_id IS NULL OR _thread_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT t.tenant_id, t.chatham_since INTO v_tenant, v_since
+    FROM public.club_threads t WHERE t.id = _thread_id;
+  IF v_tenant IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  -- Funkcja jest STABLE, wiec soli tu nie zakladamy; brak soli znaczy tylko,
+  -- ze tenant nie mial jeszcze zadnej rozmowy.
+  SELECT s.salt INTO v_salt FROM public.club_anonymity_salts s WHERE s.tenant_id = v_tenant;
+  IF v_salt IS NULL THEN
+    RETURN '?????';
+  END IF;
+
+  v_mac := extensions.hmac(
+    'v2:' || CASE WHEN _signed_at <= v_since THEN 'signed:' ELSE '' END
+          || _thread_id::text || ':' || _author_id::text,
+    v_salt, 'sha256');
+
+  v_bits := (get_byte(v_mac, 0)::bigint << 32)
+          | (get_byte(v_mac, 1)::bigint << 24)
+          | (get_byte(v_mac, 2)::bigint << 16)
+          | (get_byte(v_mac, 3)::bigint << 8)
+          |  get_byte(v_mac, 4)::bigint;
+
+  FOR v_i IN 0..4 LOOP
+    v_out := v_out || substr(v_alphabet, 1 + ((v_bits >> (35 - v_i * 5)) & 31)::int, 1);
+  END LOOP;
+
+  RETURN v_out;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.club_author_alias(uuid, uuid, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.club_author_alias(uuid, uuid, timestamptz) TO service_role;
 
 -- ----------------------------------------------------------------------------
 -- 1. Reagujacy: maska odporna na NULL, bramka dzialu, bez EXECUTE dla goscia
@@ -315,7 +398,7 @@ AS $function$
          ELSE p.avatar_url END,
     CASE WHEN k.is_anonymous OR k.attribution = 'chatham' THEN NULL ELSE p.slug END,
     CASE WHEN k.is_anonymous OR k.attribution = 'chatham'
-         THEN public.club_author_alias(k.id, k.author_id) ELSE NULL END,
+         THEN public.club_author_alias(k.id, k.author_id, CASE WHEN NOT k.is_anonymous THEN k.created_at END) ELSE NULL END,
     NULLIF(btrim(pa.display_name), ''),
     k.reply_count, k.participant_count, k.reaction_count,
     COALESCE((SELECT count(*)::int FROM public.club_reactions rx
@@ -346,7 +429,7 @@ AS $function$
   ranked AS (SELECT k.*, row_number() OVER (PARTITION BY k.club_id ORDER BY CASE WHEN p_sort = 'hot' THEN k.hotness END DESC NULLS LAST, CASE WHEN p_sort = 'hot' THEN NULL ELSE COALESCE(k.last_reply_at, k.created_at) END DESC NULLS LAST, k.t_id DESC) AS rn FROM picked k)
   SELECT k.t_id, k.t_slug, k.title, k.kind, k.status, left(k.body, 200), k.club_id, k.club_slug, k.club_pl, k.club_en, k.policy_area, k.cover_image_url, k.cover_position_y, k.group_pl, k.group_en, k.is_anonymous,
     CASE WHEN k.is_anonymous OR k.thread_attribution = 'chatham' THEN NULL ELSE COALESCE(NULLIF(btrim(p.display_name), ''), NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), 'User') END,
-    CASE WHEN k.is_anonymous OR k.thread_attribution = 'chatham' THEN public.club_author_alias(k.t_id, k.author_id) ELSE NULL END,
+    CASE WHEN k.is_anonymous OR k.thread_attribution = 'chatham' THEN public.club_author_alias(k.t_id, k.author_id, CASE WHEN NOT k.is_anonymous THEN k.created_at END) ELSE NULL END,
     k.reply_count, k.participant_count, k.last_reply_at, k.created_at
   FROM ranked k LEFT JOIN public.profiles p ON p.id = k.author_id WHERE k.rn <= (SELECT per_club FROM lim) ORDER BY CASE WHEN p_sort = 'hot' THEN k.hotness END DESC NULLS LAST, CASE WHEN p_sort = 'hot' THEN NULL ELSE COALESCE(k.last_reply_at, k.created_at) END DESC NULLS LAST, k.t_id DESC LIMIT (SELECT n FROM lim)
 $function$;
@@ -412,14 +495,18 @@ AS $$
     CASE WHEN acc.hide_identity OR q.is_anonymous OR p.hide_avatar THEN NULL
          ELSE p.avatar_url END,
     CASE WHEN acc.hide_identity OR q.is_anonymous THEN NULL ELSE p.slug END,
+    -- W watku zalozonym pod aliasem pytanie nie bylo podpisane nigdy.
     CASE WHEN acc.hide_identity OR q.is_anonymous
-         THEN public.club_author_alias(acc.thread_id, q.author_id) ELSE NULL END,
+         THEN public.club_author_alias(acc.thread_id, q.author_id,
+                CASE WHEN NOT (q.is_anonymous OR t.is_anonymous) THEN q.created_at END)
+         ELSE NULL END,
     q.created_at,
     -- Na pytanie odpowiada moderacja albo autor watku: to jego dyskusja
     -- i on jest adresatem pytan, nawet gdy nie moderuje klubu.
     (acc.can_moderate OR (acc.author_id IS NOT NULL AND acc.author_id = auth.uid())),
     (acc.can_moderate OR (q.author_id IS NOT NULL AND q.author_id = auth.uid()))
   FROM acc
+  JOIN public.club_threads t ON t.id = acc.thread_id
   JOIN public.club_thread_questions q ON q.thread_id = acc.thread_id
   LEFT JOIN public.profiles p ON p.id = q.author_id
   LEFT JOIN public.profiles pa ON pa.id = q.answered_by
@@ -542,7 +629,9 @@ AS $$
     -- Alias pozwala moderatorowi sledzic, kto z kim polemizuje, nie mowiac mu
     -- KTO to jest. Dokladnie ten sam alias, co widzi czytelnik.
     CASE WHEN r.is_anonymous OR r.attr = 'chatham'
-         THEN public.club_author_alias(r.thread_id, r.raw_author) ELSE NULL END,
+         THEN public.club_author_alias(r.thread_id, r.raw_author,
+                CASE WHEN NOT r.is_anonymous THEN r.created_at END)
+         ELSE NULL END,
     r.reaction_count, r.created_at, r.edited_at,
     count(*) OVER () AS total_count
   FROM rows r
@@ -626,6 +715,7 @@ GRANT EXECUTE ON FUNCTION public.admin_club_moderation_queue(uuid, integer, inte
 -- ----------------------------------------------------------------------------
 -- Pytania i zrodla zostaja przy `hide_identity`: ich wlasne listy
 -- (`club_thread_questions_list`, `club_thread_documents_list`) tez jej uzywaja.
+-- Druga polowa tej poprawki, `club_thread_participants`, stoi w cz. 3.
 CREATE OR REPLACE FUNCTION public.club_thread_search(p_thread_id uuid, p_query text, p_limit integer DEFAULT 30)
 RETURNS TABLE(section text, item_id uuid, title text, snippet text, occurred_at timestamp with time zone, author_label text, rank real)
 LANGUAGE sql
@@ -648,7 +738,8 @@ AS $$
       -- Tryb watku ORAZ flaga tej odpowiedzi, nie `hide_identity`: ta obejmuje
       -- takze alias autora watku, a jawna odpowiedz stoi pod nazwiskiem.
       CASE WHEN acc.attribution_mode = 'chatham' OR r.is_anonymous
-           THEN public.club_author_alias(acc.thread_id, r.author_id)
+           THEN public.club_author_alias(acc.thread_id, r.author_id,
+                  CASE WHEN NOT r.is_anonymous THEN r.created_at END)
            ELSE COALESCE(NULLIF(btrim(pr.display_name), ''), 'User') END AS author_label,
       ts_rank(r.search_vector, q.tsq) AS rank
     FROM acc CROSS JOIN q
@@ -691,10 +782,12 @@ AS $$
                        'MaxWords=28, MinWords=10, ShortWord=2, MaxFragments=1'),
            qq.created_at,
            CASE WHEN acc.hide_identity OR qq.is_anonymous
-                THEN public.club_author_alias(acc.thread_id, qq.author_id)
+                THEN public.club_author_alias(acc.thread_id, qq.author_id,
+                       CASE WHEN NOT (qq.is_anonymous OR tq.is_anonymous) THEN qq.created_at END)
                 ELSE COALESCE(NULLIF(btrim(pq.display_name), ''), 'User') END,
            ts_rank(qq.search_vector, q.tsq)
     FROM acc CROSS JOIN q
+    JOIN public.club_threads tq ON tq.id = acc.thread_id
     JOIN public.club_thread_questions qq ON qq.thread_id = acc.thread_id
     LEFT JOIN public.profiles pq ON pq.id = qq.author_id
     WHERE qq.status <> 'hidden' AND qq.search_vector @@ q.tsq
@@ -709,104 +802,3 @@ $$;
 
 REVOKE ALL ON FUNCTION public.club_thread_search(uuid, text, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.club_thread_search(uuid, text, integer) TO anon, authenticated, service_role;
-
-CREATE OR REPLACE FUNCTION public.club_thread_participants(p_thread_id uuid, p_limit integer DEFAULT 50)
-RETURNS TABLE(participant_key text, user_id uuid, display_name text, avatar_url text, profile_slug text, alias text, club_role text, is_thread_author boolean, reply_count integer, question_count integer, document_count integer, reactions_received integer, stance text, first_at timestamp with time zone, last_at timestamp with time zone)
-LANGUAGE sql
-STABLE SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-  WITH acc AS (
-    SELECT * FROM public.club_thread_access(p_thread_id) WHERE can_read
-  ),
-  -- Wklad zbieramy z czterech zrodel, KAZDE ze swoja wlasna flaga anonimowosci.
-  -- Autor watku wchodzi z licznikiem wypowiedzi zero - inaczej osoba, ktora
-  -- otworzyla dyskusje i nie wrocila, znikalaby z listy uczestnikow wlasnej
-  -- dyskusji.
-  contributions AS (
-    SELECT
-      t.author_id AS uid,
-      (acc.hide_identity OR t.is_anonymous) AS anon,
-      true  AS author_post,
-      0 AS replies, 0 AS questions, 0 AS documents, 0 AS reactions,
-      t.created_at AS at
-      FROM acc JOIN public.club_threads t ON t.id = acc.thread_id
-     WHERE t.author_id IS NOT NULL
-    UNION ALL
-    -- Odpowiedz idzie za WLASNA flaga (i trybem chatham), tak jak podpisuje ja
-    -- `club_replies_list`. Z `hide_identity` jawna odpowiedz dokladala sie do
-    -- wiersza aliasu, a jej godzina i licznik wskazywaly nazwisko.
-    SELECT r.author_id, (acc.attribution_mode = 'chatham' OR r.is_anonymous), false,
-           1, 0, 0, r.reaction_count, r.created_at
-      FROM acc JOIN public.club_replies r ON r.thread_id = acc.thread_id
-     WHERE r.status IN ('visible', 'pending') AND r.author_id IS NOT NULL
-    UNION ALL
-    SELECT q.author_id, (acc.hide_identity OR q.is_anonymous), false,
-           0, 1, 0, 0, q.created_at
-      FROM acc JOIN public.club_thread_questions q ON q.thread_id = acc.thread_id
-     WHERE q.status <> 'hidden' AND q.author_id IS NOT NULL
-    UNION ALL
-    -- Zrodlo nie ma wlasnej flagi: wniesienie dokumentu nie jest aktem
-    -- anonimowym, wiec chowa je wylacznie tryb chatham calego watku.
-    SELECT d.added_by, acc.hide_identity, false,
-           0, 0, 1, 0, d.created_at
-      FROM acc JOIN public.club_thread_documents d ON d.thread_id = acc.thread_id
-     WHERE d.status = 'visible' AND d.added_by IS NOT NULL
-  ),
-  -- Grupowanie po (osoba, anonimowosc) - patrz naglowek sekcji. To jest
-  -- jedyny powod, dla ktorego `anon` jest w kluczu grupowania.
-  rolled AS (
-    SELECT
-      uid,
-      anon,
-      bool_or(author_post)  AS author_post,
-      sum(replies)::int     AS replies,
-      sum(questions)::int   AS questions,
-      sum(documents)::int   AS documents,
-      sum(reactions)::int   AS reactions,
-      min(at)               AS first_at,
-      max(at)               AS last_at
-    FROM contributions
-    GROUP BY uid, anon
-  )
-  SELECT
-    -- Klucz listy: identyfikator dla wierszy jawnych, alias dla anonimowych.
-    -- Identyfikator NIGDY nie trafia do klucza wiersza aliasowego - klucz idzie
-    -- do atrybutu w DOM, wiec byloby to ujawnienie przez tylne drzwi.
-    CASE WHEN rolled.anon
-         THEN 'alias:' || public.club_author_alias(acc.thread_id, rolled.uid)
-         ELSE 'user:' || rolled.uid::text END,
-    CASE WHEN rolled.anon THEN NULL ELSE rolled.uid END,
-    CASE WHEN rolled.anon THEN NULL
-         ELSE COALESCE(NULLIF(btrim(p.display_name), ''), 'User') END,
-    CASE WHEN rolled.anon OR p.hide_avatar THEN NULL ELSE p.avatar_url END,
-    CASE WHEN rolled.anon THEN NULL ELSE p.slug END,
-    CASE WHEN rolled.anon
-         THEN public.club_author_alias(acc.thread_id, rolled.uid) ELSE NULL END,
-    -- Rola takze pod ochrona - patrz naglowek sekcji.
-    CASE WHEN rolled.anon THEN NULL
-         ELSE public.club_effective_member_role(cm.role, cm.role_expires_at) END,
-    -- Znacznik autora laduje na tym wierszu, ktory NIESIE post otwierajacy -
-    -- jawnym albo aliasowym. Alias autora i tak stoi juz nad trescia watku,
-    -- wiec nie ujawnia niczego nowego.
-    rolled.author_post,
-    rolled.replies, rolled.questions, rolled.documents, rolled.reactions,
-    -- Stanowisko jest deklaracja IMIENNA (jedna na osobe i watek), wiec stoi
-    -- wylacznie przy wierszu jawnym - przy aliasie wiazaloby anonimowy wklad
-    -- z publiczna deklaracja tej samej osoby.
-    CASE WHEN rolled.anon THEN NULL ELSE st.stance END,
-    rolled.first_at,
-    rolled.last_at
-  FROM acc
-  JOIN rolled ON true
-  LEFT JOIN public.profiles p ON p.id = rolled.uid
-  LEFT JOIN public.club_members cm
-         ON cm.club_id = acc.club_id AND cm.user_id = rolled.uid AND cm.status = 'active'
-  LEFT JOIN public.club_stances st
-         ON st.thread_id = acc.thread_id AND st.user_id = rolled.uid
-  ORDER BY rolled.author_post DESC, rolled.replies DESC, rolled.last_at DESC
-  LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 200))
-$$;
-
-REVOKE ALL ON FUNCTION public.club_thread_participants(uuid, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.club_thread_participants(uuid, integer) TO anon, authenticated, service_role;
