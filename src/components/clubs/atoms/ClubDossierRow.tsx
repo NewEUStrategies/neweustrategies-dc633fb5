@@ -345,7 +345,7 @@ export function ClubDossierRow({
         ) : null}
 
         {excerpt !== undefined ? (
-          <div className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+          <div className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
             {excerpt}
           </div>
         ) : null}

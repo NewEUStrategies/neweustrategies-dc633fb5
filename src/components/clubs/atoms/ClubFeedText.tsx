@@ -23,7 +23,7 @@
 //
 // „…WIĘCEJ" MÓWI TYM SAMYM STOPNIEM CO TEKST. Typografia leży na opakowaniu,
 // a przycisk ją dziedziczy (`[font-size:inherit]!` - globalny atom przycisku
-// wymuszał 12 px pod tekstem 13 px, więc dopisek wyglądał na przyklejony).
+// wymuszał 12 px pod tekstem 14 px, więc dopisek wyglądał na przyklejony).
 //
 // FOKUS W UKRYTEJ CZĘŚCI. Pudełko jest `overflow: clip`, nie `hidden`: Tab
 // na link poniżej trzeciej linii nie przewija go już w środku, a wejście
