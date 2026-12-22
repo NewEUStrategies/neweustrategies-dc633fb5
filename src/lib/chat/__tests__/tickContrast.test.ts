@@ -67,6 +67,16 @@ describe("wysokość skrzynki rozmów", () => {
     expect(rule?.declarations.get("min-height")).toContain("var(--mbb-reserve");
   });
 
+  it("z otwartą klawiaturą mieści nagłówek rozmowy i pole z cytatem", () => {
+    // 54 px nagłówka + 185 px pola pod palcem (cytat, tekst, narzędzia) + ramka.
+    // Niższa powłoka przycinała rząd z przyciskiem wysyłania.
+    const floor = shellRules()
+      .find((r) => r.declarations.has("min-height"))
+      ?.declarations.get("min-height");
+    const rem = Number(/^max\(\s*([\d.]+)rem,/.exec(floor ?? "")?.[1]);
+    expect(rem * 16).toBeGreaterThanOrEqual(54 + 185 + 2);
+  });
+
   it("trasa nie wpisuje już wysokości na sztywno", () => {
     const route = read("src/routes/messages.tsx");
     expect(route).not.toContain("100dvh-172px");

@@ -22,11 +22,18 @@ export function useTopOffsetVar(
       if (typeof ResizeObserver === "undefined") return undefined;
       // Po przewinięciu nagłówek zwęża się przez ~460 ms i przesuwa treść;
       // pomiar w tym czasie zmieniałby wysokość powłoki w każdej klatce.
-      const observer = new ResizeObserver(() => {
+      const measureAtTop = () => {
         if (window.scrollY <= 0) measure();
-      });
+      };
+      const observer = new ResizeObserver(measureAtTop);
       observer.observe(document.body);
-      return () => observer.disconnect();
+      // Otwarcie wątku z przewiniętej listy chowa zakładki, a router dopiero
+      // potem wraca na górę. Bez tego nasłuchu zostawałaby stara wysokość.
+      window.addEventListener("scroll", measureAtTop, { passive: true });
+      return () => {
+        observer.disconnect();
+        window.removeEventListener("scroll", measureAtTop);
+      };
     },
     [varName],
   );

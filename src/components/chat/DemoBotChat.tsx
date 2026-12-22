@@ -27,6 +27,7 @@ import {
 } from "@/lib/chat/attachments";
 import { usePeerProfiles } from "@/lib/chat/useConversations";
 import { useAuth } from "@/hooks/useAuth";
+import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
 import { ChatAvatar } from "./ChatAvatar";
 import { ChatSurfaceBoundary } from "./ChatSurfaceBoundary";
 import { MessageList } from "./MessageList";
@@ -172,6 +173,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
     previewUrl: string;
   } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useFieldAboveKeyboard(textareaRef);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const blobsRef = useRef<string[]>([]);

@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/hooks/useAuth";
+import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
 import "@/lib/i18n-chat";
 import {
   ATTACHMENT_ACCEPT,
@@ -109,6 +110,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     previewUrl: string | null;
   } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useFieldAboveKeyboard(textareaRef);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTypingRef = useRef(0);
 
@@ -518,7 +520,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }}
             placeholder={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
             aria-label={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
-            className="max-h-[120px] w-full resize-none border-none bg-transparent px-1 py-1 leading-relaxed shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0"
+            // Globalne 5rem dla pól wielowierszowych zabierałoby na telefonie miejsce
+            // wiadomościom; pole i tak rośnie z treścią (`resize`).
+            className="max-h-[120px] w-full resize-none border-none bg-transparent px-1 py-1 leading-relaxed shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0 pointer-coarse:min-h-11"
           />
 
           <div className="flex items-center justify-between gap-2">

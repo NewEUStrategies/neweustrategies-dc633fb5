@@ -5333,10 +5333,16 @@ textarea::placeholder {
   position: relative;
   /* Od zmierzonej góry (`useTopOffsetVar`) do paska doku: `--mbb-reserve`
      zawiera już bezpieczny obszar. Podłoga nie przekracza miejsca między
-     nagłówkiem a dokiem, więc pole wiadomości nigdy nie wchodzi pod pasek. */
+     nagłówkiem a dokiem, więc pole wiadomości nigdy nie wchodzi pod pasek.
+     Wyjątek 16rem: z otwartą klawiaturą tego miejsca jest mniej, niż zajmują
+     nagłówek rozmowy i pole z cytatem; wtedy przewija się strona, bo przycięta
+     powłoka chowałaby przycisk wysyłania. */
   height: calc(100dvh - var(--chat-shell-top, 172px) - var(--mbb-reserve, 16px));
   max-height: 960px;
-  min-height: min(22rem, calc(100dvh - var(--sticky-header-h, 96px) - var(--mbb-reserve, 16px)));
+  min-height: max(
+    16rem,
+    min(22rem, calc(100dvh - var(--sticky-header-h, 96px) - var(--mbb-reserve, 16px)))
+  );
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--border) 85%, var(--brand) 15%),
     0 28px 80px -24px color-mix(in oklab, var(--foreground) 16%, transparent),

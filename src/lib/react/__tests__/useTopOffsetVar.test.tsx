@@ -83,10 +83,32 @@ describe("useTopOffsetVar", () => {
     expect(getByTestId("shell").style.getPropertyValue("--test-top")).toBe("120px");
   });
 
-  it("odpięcie rozłącza obserwatora, a jego brak nie wywraca pomiaru", () => {
+  it("zmiana układu w trakcie przewinięcia dochodzi do głosu po powrocie na górę", () => {
+    // Otwarcie wątku z przewiniętej listy: zakładki znikają, obserwator milczy,
+    // a router przewija stronę na górę już bez zmiany rozmiaru `body`.
+    top = 227;
+    const { getByTestId } = render(<Shell />);
+    setScroll(157);
+    top = -19;
+    resize?.();
+    window.dispatchEvent(new Event("scroll"));
+    expect(getByTestId("shell").style.getPropertyValue("--test-top")).toBe("227px");
+    setScroll(0);
+    top = 138;
+    window.dispatchEvent(new Event("scroll"));
+    expect(getByTestId("shell").style.getPropertyValue("--test-top")).toBe("138px");
+  });
+
+  it("odpięcie rozłącza obserwatora i nasłuch, a brak obserwatora nie wywraca pomiaru", () => {
     top = 10;
-    render(<Shell />).unmount();
+    const { getByTestId: detached, unmount } = render(<Shell />);
+    const node = detached("shell");
+    unmount();
     expect(disconnect).toHaveBeenCalledTimes(1);
+    top = 40;
+    window.dispatchEvent(new Event("scroll"));
+    expect(node.style.getPropertyValue("--test-top")).toBe("10px");
+    top = 10;
 
     vi.stubGlobal("ResizeObserver", undefined);
     const { getByTestId } = render(<Shell />);
