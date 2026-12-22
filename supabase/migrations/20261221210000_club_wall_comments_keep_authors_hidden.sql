@@ -18,8 +18,8 @@
 -- w calosci, razem z nowymi odpowiedziami. Wpis sciany ma jawnego autora i nie ma
 -- wlasnego trybu, wiec nowy komentarz bierze tryb, ktory klub pokazuje dzisiaj.
 --
--- Komentarze sprzed tej migracji dostaja tryb z chwili jej wykonania: wczesniejszych
--- zmian trybu nikt nie zapisal. Bez zmian sygnatur RPC klienta. Idempotentna.
+-- Komentarze sprzed tej migracji dostaja tryb zapisany w zdarzeniu o ich powstaniu,
+-- a bez zdarzenia - tryb z chwili migracji. Bez zmian sygnatur RPC klienta. Idempotentna.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -32,8 +32,15 @@
 SET lock_timeout = '5s';
 ALTER TABLE public.club_post_comments ADD COLUMN IF NOT EXISTS under_chatham boolean;
 
+-- Zdarzenie o nowym komentarzu ma aktora tylko wtedy, gdy regula nie obowiazywala,
+-- wiec tryb sprzed wczesniejszych zmian da sie odtworzyc. Zdarzen nie ma klub tajny,
+-- a po 90 dniach nikt: wtedy zostaje tryb biezacy.
 UPDATE public.club_post_comments pc
-   SET under_chatham = (COALESCE(g.attribution_mode, c.attribution_mode) = 'chatham')
+   SET under_chatham = COALESCE(
+         (SELECT bool_and(e.actor_id IS NULL) FROM public.domain_events e
+           WHERE e.tenant_id = pc.tenant_id AND e.aggregate_type = 'club_post_comment'
+             AND e.aggregate_id = pc.id::text AND e.event_type = 'club_post_comment.created.v1'),
+         COALESCE(g.attribution_mode, c.attribution_mode) = 'chatham')
   FROM public.club_posts po
   JOIN public.clubs c ON c.id = po.club_id
   LEFT JOIN public.club_groups g ON g.id = po.group_id
