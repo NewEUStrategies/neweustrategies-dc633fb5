@@ -80,6 +80,9 @@ export const DOMAIN_EVENT_TYPES = [
   // domain_events czyta caly staff tenantu.
   "club_thread.document_added.v1",
   "club_thread.milestone_set.v1",
+  // Cykl pracy klubu (migracja 20261221200000). Payload: club_id, status,
+  // previous_status, op - bez tytulu, pytania i nazwisk. Klub tajny nie emituje.
+  "club_cycle.changed.v1",
   // Event Builder: gielda spotkan 1-1 (20260823190000), obsluga na miejscu
   // (20260823180000) i sponsorzy (20260823160000). Payload kazdego z nich
   // niesie `event_id`, wiec regula inwalidacji trafia w GALAZ JEDNEGO
@@ -315,6 +318,7 @@ export const DOMAIN_AGGREGATE_TYPES = [
   "club_thread",
   "club_reply",
   "club_member",
+  "club_cycle",
   "event_meeting",
   "event_scanner_device",
   "event_sponsor",

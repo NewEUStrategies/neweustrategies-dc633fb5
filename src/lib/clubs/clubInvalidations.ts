@@ -267,6 +267,14 @@ export function reactionKeys(
 }
 
 /**
+ * Zmiana cyklu pracy. SAME cykle: strumien, etapy i biblioteka nie zaleza od
+ * cyklu, wiec przeladowanie calego klubu ruszyloby karty pod kursorem czytelnika.
+ */
+export function clubCycleKeys(clubId: string): readonly QueryKey[] {
+  return [clubKeys.cycles(clubId)];
+}
+
+/**
  * Oznaczenie klubu jako przeczytanego. Plakietka licznika zyje POZA drzewem
  * klubow (`pendingCounterKeys`), wiec bez niej kropka przy zakladce zostawala
  * po wyczyszczeniu nieprzeczytanych.
@@ -328,6 +336,7 @@ export function clubInvalidationsForTest(
     threadResolvedKeys: threadResolvedKeys(clubId, threadSlug, threadId),
     threadStanceKeys: threadStanceKeys(threadId),
     reactionKeys: reactionKeys("thread", [threadId]),
+    clubCycleKeys: clubCycleKeys(clubId),
     clubReadKeys: clubReadKeys(),
   };
 }

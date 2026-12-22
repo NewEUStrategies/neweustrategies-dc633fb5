@@ -257,6 +257,11 @@ export const eventInvalidationMap: Record<DomainEventType, InvalidationRule> = {
   // jeden klucz zamiast dwoch, bo licznik i lista i tak zmieniaja sie razem.
   "club_thread.document_added.v1": (event) => clubWorkspaceEventKeys(event),
   "club_thread.milestone_set.v1": (event) => clubWorkspaceEventKeys(event),
+  // Cykl pracy: WYLACZNIE cykle tego klubu, bo strumien od nich nie zalezy.
+  "club_cycle.changed.v1": (event) => {
+    const clubId = eventPayloadText(event, "club_id");
+    return clubId === "" ? [clubKeys.all] : [clubKeys.cycles(clubId)];
+  },
 
   // Event Builder. Kazde z tych zdarzen niesie `event_id`, wiec inwalidacja
   // schodzi do GALEZI JEDNEGO wydarzenia - organizator patrzacy na inne

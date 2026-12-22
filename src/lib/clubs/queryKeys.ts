@@ -300,6 +300,8 @@ export const clubKeys = {
   eventsAll: (clubId: string) => [...clubKeys.club(clubId), "events"] as const,
 
   clubMilestones: (clubId: string) => [...clubKeys.club(clubId), "milestones"] as const,
+  /** Cykle pracy klubu: biezacy, zaplanowane i zamkniete jednym odczytem. */
+  cycles: (clubId: string) => [...clubKeys.club(clubId), "cycles"] as const,
 
   /** Pomiar. Okno jest czescia klucza - 30 i 90 dni to dwa rozne wykresy. */
   activitySeries: (clubId: string, days: number) =>
