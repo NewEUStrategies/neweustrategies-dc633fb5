@@ -81,8 +81,10 @@ import {
 import { AdminCatalogListState } from "@/components/admin/molecules/AdminCatalogListState";
 import { AdminCatalogRow } from "@/components/admin/molecules/AdminCatalogRow";
 import { AdminCatalogToolbar } from "@/components/admin/molecules/AdminCatalogToolbar";
+import { ensureAdminClubsI18n } from "@/lib/i18n-clubs-admin";
 
 export function ClubSpecializationsManager() {
+  ensureAdminClubsI18n();
   const { t } = useTranslation();
   const listQ = useAdminClubSpecializations();
   const upsert = useUpsertClubSpecialization();

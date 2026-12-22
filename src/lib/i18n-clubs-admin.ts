@@ -12,20 +12,177 @@
 // `ensureI18n()` chroni przed eager WYKONANIEM w grafie bootowania - nie przed
 // hoistowaniem przez wspoldzielenie. To dwa rozne mechanizmy.
 //
-// 35 z 41 sekcji `adminClubs` obsluguje wylacznie panel, wiec jada tutaj. Szesc
-// zostalo w `i18n-club.ts`, bo wola je powierzchnia publiczna: `saved`,
-// `saveFailed`, `specializations`, `invitations`, `layout`, `create` (np. trasa
-// `/club/join/$token` renderuje `adminClubs.invitations.error.*`).
+// Tutaj jest wszystko, co czyta wylacznie panel: `adminClubs.*` oraz kilka galezi
+// `club.*` (statusy klubu, dzialu i czlonka, tryby moderacji). W `i18n-club.ts`
+// zostaly tylko te `adminClubs.*`, ktore pokazuje strona publiczna: `saved`,
+// `saveFailed`, `layout`, `invitations.error` i `create.error`.
 //
 // PRZESTRZEN NAZW SIE NIE ZMIENIA. `addResourceBundle` scala GLEBOKO (4. i 5.
-// argument), wiec `adminClubs.*` pochodzi z dwoch plikow i ANI JEDNO wywolanie
+// argument), wiec te same galezie pochodza z dwoch plikow i ANI JEDNO wywolanie
 // `t()` nie wymagalo zmiany. Cena: komponent panelu musi zawolac
 // `ensureAdminClubsI18n()`, inaczej renderuje gole klucze - i tego pilnuje bramka
 // `src/components/admin/clubs/__tests__/adminClubsI18nLoading.gate.test.ts`.
 import i18n from "./i18n";
 
 export const adminClubsPl = {
+  club: {
+    // --- słowa wspólne z `i18n-club.ts`, których publiczna strona nie używa ---
+    retry: "Spróbuj ponownie",
+    members: "Członkowie",
+    planTierHint: {
+      free: "Dostęp bez wymagań planu.",
+      plus: "Wymaga progu Członek lub wyższego.",
+      pro: "Wymaga progu Członek Pro lub wyższego.",
+      vip: "Wymaga rangi 25: Rada Instytutu i Zespół.",
+      corporate: "Wymaga progu Enterprise lub wyższego.",
+      partner: "Wymaga progu Partner Instytucjonalny lub wyższego.",
+      partner_general: "Wymaga progu Partner Strategiczny lub wyższego.",
+      presidents_circle: "Wymaga progu Krąg Założycieli.",
+    },
+    moderation: {
+      post: "Moderacja po publikacji",
+      pre: "Premoderacja wszystkiego",
+      trusted: "Premoderacja nowych kont",
+    },
+    memberStatus: {
+      active: "Aktywny",
+      pending: "Oczekuje",
+      invited: "Zaproszony",
+      banned: "Zablokowany",
+      left: "Odszedł",
+    },
+    status: {
+      draft: "Wersja robocza",
+      active: "Aktywny",
+      archived: "Zarchiwizowany",
+    },
+    groupStatus: {
+      draft: "Wersja robocza",
+      scheduled: "Zaplanowany",
+      active: "Aktywny",
+      frozen: "Zamrożony",
+      archived: "Zarchiwizowany",
+    },
+    inheritedFromClub: "Dziedziczone z klubu",
+    // Znacznik publikacji w czyimś imieniu. Zawsze widoczny przy wpisie -
+    // decyzja produktowa: wprowadzenie treści przez redakcję jest jawne.
+    postedOnBehalf: "wprowadzone przez: {{name}}",
+    topic: {
+      hint: "Ułatwia znalezienie rozmowy - obszar filtruje listę tematów i kluby na hubie.",
+    },
+  },
   adminClubs: {
+    specializations: {
+      title: "Specjalizacje klubów",
+      subtitle:
+        "Najwyższy poziom taksonomii. Każda specjalizacja ma własną stronę publiczną i to po niej wchodzi się do katalogu klubów.",
+      add: "Dodaj specjalizację",
+      activeSummary: "Aktywne: {{active}} z {{total}}",
+      loading: "Wczytywanie katalogu…",
+      empty: "Katalog jest pusty.",
+      system: "Systemowa",
+      disabled: "Wyłączona",
+      usage: "kluby: {{clubs}}",
+      order: "Kolejność",
+      icon: "Ikona",
+      slug: "Adres (slug)",
+      slugHint:
+        "Adres jest częścią URL-a strony specjalizacji. Po zmianie kluby zostają przepięte automatycznie.",
+      labelPl: "Nazwa (PL)",
+      labelEn: "Nazwa (EN)",
+      leadPl: "Zajawka na kafel (PL)",
+      leadEn: "Zajawka na kafel (EN)",
+      descPl: "Opis na stronie (PL)",
+      descEn: "Opis na stronie (EN)",
+      activeLabel: "Widoczna publicznie",
+      preview: "Podgląd strony",
+      edit: "Edytuj",
+      delete: "Usuń",
+      cancel: "Anuluj",
+      save: "Zapisz",
+      saved: "Zapisano specjalizację.",
+      deleted: "Usunięto specjalizację.",
+      deleteTitle: "Usunąć specjalizację?",
+      deleteBody: "Tej operacji nie można cofnąć. Usunąć można tylko specjalizację bez klubów.",
+      dialogCreate: "Nowa specjalizacja",
+      dialogEdit: "Edycja specjalizacji",
+      dialogHint: "Teksty PL i EN trafiają wprost na stronę publiczną i do metadanych.",
+      toggleAria: "Przełącz widoczność specjalizacji {{name}}",
+      errors: {
+        labels: "Podaj nazwę w obu językach.",
+        slug: "Adres musi mieć co najmniej 3 znaki.",
+        duplicate: "Taki adres już istnieje.",
+        inUse: "Specjalizacja jest przypisana do klubów - najpierw je przepnij.",
+      },
+    },
+    // Pozostałe klucze `invitations.*` i `create.*` (błędy) są w `i18n-club.ts`,
+    // bo pokazuje je także strona publiczna.
+    invitations: {
+      send: "Wyślij zaproszenie",
+      sent: "Zaproszenie wysłane",
+      modePerson: "Osoba z platformy",
+      modeEmail: "Adres e-mail",
+      emailLabel: "Adres e-mail",
+      emailPlaceholder: "osoba@instytucja.eu",
+      emailHint:
+        "Osoba spoza platformy dostanie zaproszenie z magic linkiem i po akceptacji trafi od razu do klubu.",
+      messageLabel: "Wiadomość do zaproszenia (opcjonalnie)",
+      links: "Linki zapraszające",
+      createLink: "Utwórz link",
+      linkCreated: "Link utworzony",
+      linkCopied: "Link skopiowany",
+      linkLabel: "Etykieta",
+      linkLabelPlaceholder: "Konferencja Bruksela 09.2026",
+      linkUnnamed: "Bez etykiety",
+      linkMaxUses: "Limit użyć",
+      uses: "Użycia",
+      copy: "Kopiuj",
+      tokenOnceHint:
+        "Ten link widzisz tylko teraz - skopiuj go. Później zostaje etykieta i licznik użyć.",
+      noLinks: "Ten klub nie ma jeszcze linków zapraszających.",
+      revokeLink: "Unieważnij link",
+      revoked: "Unieważniony",
+      activeLink: "Aktywny",
+      revokeConfirmTitle: "Unieważnić ten link?",
+      revokeConfirmBody:
+        "Osoby, które już weszły, zostają w klubie. Nowe wejścia przez ten link będą odrzucane.",
+      history: "Historia zaproszeń",
+      noHistory: "Nie wysłano jeszcze żadnego zaproszenia.",
+      recipient: "Adresat",
+      channel: "Kanał",
+      inviter: "Zapraszający",
+      channelName: {
+        direct: "Bezpośrednie",
+        email: "E-mail",
+        link: "Link",
+        segment: "Segment",
+      },
+      statusName: {
+        pending: "Oczekuje",
+        accepted: "Przyjęte",
+        declined: "Odrzucone",
+        expired: "Wygasłe",
+        revoked: "Unieważnione",
+        // Kanał e-mail dokłada dwa własne stany z `user_invitations`: lista
+        // w panelu robi UNION obu źródeł, więc słownik musi pokryć oba enumy.
+        sent: "Wysłane",
+        failed: "Niedostarczone",
+      },
+    },
+    create: {
+      title: "Nowy klub dyskusyjny",
+      hint: "Pytamy tylko o to, co trudno zmienić później. Resztę ustawisz w edytorze.",
+      namePlaceholder: "np. Bezpieczeństwo energetyczne",
+      nameEnHint: "Puste = ta sama nazwa co polska.",
+      taglinePlaceholder: "Jedno zdanie o tym, po co ten klub istnieje",
+      slugChecking: "Sprawdzam adres...",
+      slugFree: "Ten adres jest wolny.",
+      slugTaken: "Ten adres jest już zajęty w tym tenancie. Wybierz inny.",
+      draftNote:
+        "Klub powstaje jako wersja robocza - nikt poza administracją go nie zobaczy, dopóki go nie opublikujesz.",
+      submit: "Utwórz klub",
+      done: "Klub utworzony",
+    },
     applications: {
       title: "Zgłoszenia do klubów",
       lead: "Wnioski z formularza /club/apply. Każde zgłoszenie ma potwierdzoną warstwę członkostwa i trafia do CRM.",
@@ -600,7 +757,157 @@ export const adminClubsPl = {
 // Parytetu pilnuje `check:i18n-parity`, ktora normalizuje sufiksy mnogie -
 // nie system typow, ktory ich nie rozumie.
 export const adminClubsEn = {
+  club: {
+    retry: "Try again",
+    members: "Members",
+    planTierHint: {
+      free: "No plan requirement.",
+      plus: "Requires the Member tier or higher.",
+      pro: "Requires the Member Pro tier or higher.",
+      vip: "Requires rank 25: Institute Council and Team.",
+      corporate: "Requires the Enterprise tier or higher.",
+      partner: "Requires the Institutional Partner tier or higher.",
+      partner_general: "Requires the Strategic Partner tier or higher.",
+      presidents_circle: "Requires the Founders' Circle tier.",
+    },
+    moderation: {
+      post: "Moderate after publishing",
+      pre: "Pre-moderate everything",
+      trusted: "Pre-moderate new accounts",
+    },
+    memberStatus: {
+      active: "Active",
+      pending: "Pending",
+      invited: "Invited",
+      banned: "Banned",
+      left: "Left",
+    },
+    status: {
+      draft: "Draft",
+      active: "Active",
+      archived: "Archived",
+    },
+    groupStatus: {
+      draft: "Draft",
+      scheduled: "Scheduled",
+      active: "Active",
+      frozen: "Frozen",
+      archived: "Archived",
+    },
+    inheritedFromClub: "Inherited from club",
+    postedOnBehalf: "posted by: {{name}}",
+    topic: {
+      hint: "Makes the conversation findable - the area filters both the thread list and the clubs on the hub.",
+    },
+  },
   adminClubs: {
+    specializations: {
+      title: "Club specialisations",
+      subtitle:
+        "The top level of the taxonomy. Each specialisation has its own public page and is the way into the club directory.",
+      add: "Add specialisation",
+      activeSummary: "Active: {{active}} of {{total}}",
+      loading: "Loading catalogue…",
+      empty: "The catalogue is empty.",
+      system: "System",
+      disabled: "Disabled",
+      usage: "clubs: {{clubs}}",
+      order: "Order",
+      icon: "Icon",
+      slug: "Slug",
+      slugHint:
+        "The slug is part of the specialisation page URL. Clubs are re-pointed automatically after a change.",
+      labelPl: "Name (PL)",
+      labelEn: "Name (EN)",
+      leadPl: "Card lead (PL)",
+      leadEn: "Card lead (EN)",
+      descPl: "Page description (PL)",
+      descEn: "Page description (EN)",
+      activeLabel: "Publicly visible",
+      preview: "Preview page",
+      edit: "Edit",
+      delete: "Delete",
+      cancel: "Cancel",
+      save: "Save",
+      saved: "Specialisation saved.",
+      deleted: "Specialisation deleted.",
+      deleteTitle: "Delete specialisation?",
+      deleteBody: "This cannot be undone. Only a specialisation with no clubs can be deleted.",
+      dialogCreate: "New specialisation",
+      dialogEdit: "Edit specialisation",
+      dialogHint: "PL and EN copy goes straight to the public page and its metadata.",
+      toggleAria: "Toggle visibility of specialisation {{name}}",
+      errors: {
+        labels: "Provide a name in both languages.",
+        slug: "The slug needs at least 3 characters.",
+        duplicate: "That slug already exists.",
+        inUse: "The specialisation is assigned to clubs - re-point them first.",
+      },
+    },
+    invitations: {
+      send: "Send invitation",
+      sent: "Invitation sent",
+      modePerson: "Person on the platform",
+      modeEmail: "Email address",
+      emailLabel: "Email address",
+      emailPlaceholder: "person@institution.eu",
+      emailHint:
+        "Someone outside the platform gets a magic-link invitation and lands straight in the club after accepting.",
+      messageLabel: "Message with the invitation (optional)",
+      links: "Invite links",
+      createLink: "Create link",
+      linkCreated: "Link created",
+      linkCopied: "Link copied",
+      linkLabel: "Label",
+      linkLabelPlaceholder: "Brussels conference 09.2026",
+      linkUnnamed: "No label",
+      linkMaxUses: "Use limit",
+      uses: "Uses",
+      copy: "Copy",
+      tokenOnceHint:
+        "You can see this link only now - copy it. Afterwards only the label and use counter remain.",
+      noLinks: "This club has no invite links yet.",
+      revokeLink: "Revoke link",
+      revoked: "Revoked",
+      activeLink: "Active",
+      revokeConfirmTitle: "Revoke this link?",
+      revokeConfirmBody:
+        "People who already joined stay in the club. New entries through this link will be rejected.",
+      history: "Invitation history",
+      noHistory: "No invitation has been sent yet.",
+      recipient: "Recipient",
+      channel: "Channel",
+      inviter: "Invited by",
+      channelName: {
+        direct: "Direct",
+        email: "Email",
+        link: "Link",
+        segment: "Segment",
+      },
+      statusName: {
+        pending: "Pending",
+        accepted: "Accepted",
+        declined: "Declined",
+        expired: "Expired",
+        revoked: "Revoked",
+        sent: "Sent",
+        failed: "Not delivered",
+      },
+    },
+    create: {
+      title: "New discussion club",
+      hint: "We only ask for what is hard to change later. The rest lives in the editor.",
+      namePlaceholder: "e.g. Energy security",
+      nameEnHint: "Empty = the same name as the Polish one.",
+      taglinePlaceholder: "One sentence on why this club exists",
+      slugChecking: "Checking the address...",
+      slugFree: "This address is free.",
+      slugTaken: "This address is already taken in this tenant. Pick another.",
+      draftNote:
+        "The club starts as a draft - nobody outside the admin team sees it until you publish.",
+      submit: "Create club",
+      done: "Club created",
+    },
     applications: {
       title: "Club applications",
       lead: "Submissions from /club/apply. Each application carries a verified membership tier and lands in the CRM.",
