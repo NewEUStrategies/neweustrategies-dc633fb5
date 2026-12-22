@@ -161,7 +161,14 @@ export function ClubCycleDocumentField({
             <Button type="button" size="sm" disabled={add.isPending} onClick={submit}>
               {t("club.cycle.form.documentAdd")}
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={closeLink}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              // Dokument jest już w drodze do biblioteki - nie ma czego anulować.
+              disabled={add.isPending}
+              onClick={closeLink}
+            >
               {t("club.eventForm.cancel")}
             </Button>
           </div>

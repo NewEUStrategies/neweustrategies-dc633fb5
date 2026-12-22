@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   remove: vi.fn(),
   save: vi.fn(),
   addDocument: vi.fn(),
+  addPending: false,
   refetch: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -58,7 +59,7 @@ vi.mock("@/lib/clubs/useClubWorkspace", () => ({
   useClubMilestones: () => ({ data: [], isPending: h.milestonesPending }),
   useClubDocuments: () => ({ data: { rows: h.documents, total: h.documents.length } }),
   useClubEvents: () => ({ data: [] }),
-  useUpsertClubDocument: () => ({ mutate: h.addDocument, isPending: false }),
+  useUpsertClubDocument: () => ({ mutate: h.addDocument, isPending: h.addPending }),
 }));
 vi.mock("@/lib/clubs/useClubs", () => ({
   useClubMembers: () => ({ data: { rows: h.members, total: h.members.length } }),
@@ -98,6 +99,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.userId = "user-me";
   h.cycles = { data: undefined, isPending: true, isError: false };
+  h.addPending = false;
   h.milestonesPending = false;
   h.documents = [];
   h.members = [];
@@ -547,6 +549,15 @@ describe("ClubCycleDialog", () => {
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Nie udało się zapisać zmian.");
     enter();
     expect(h.addDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it('dokumentu w drodze do biblioteki nie da się już „anulować"', async () => {
+    h.addPending = true;
+    const dialog = await open([clubCycleRow({ can_manage: true })], /^Edytuj cykl/);
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Dodaj link do dokumentu" })[1]);
+    const [linkCancel, formCancel] = within(dialog).getAllByRole("button", { name: "Anuluj" });
+    expect(linkCancel).toBeDisabled();
+    expect(formCancel).toBeEnabled();
   });
 
   it("odmowa bazy mówi, co zrobić", async () => {
