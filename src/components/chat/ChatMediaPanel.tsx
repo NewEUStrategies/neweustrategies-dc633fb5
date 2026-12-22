@@ -12,6 +12,7 @@ import { useConversationAttachments, type ChatAttachmentRow } from "@/lib/chat/u
 import { useStarredMessages, type StarredEntry } from "@/lib/chat/stars";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import { cn } from "@/lib/utils";
+import { ChatMessageText } from "./ChatMessageText";
 
 type Tab = "photos" | "files" | "starred";
 
@@ -98,12 +99,13 @@ function StarredRow({ entry, lang }: { entry: StarredEntry; lang: ChatLang }) {
   const message = entry.message;
   if (!message) return null;
   const label =
-    message.kind === "text"
-      ? (message.body ?? "")
-      : message.kind === "audio"
-        ? t("chat.voice.message")
-        : (message.attachment_name ??
-          (message.kind === "image" ? t("chat.photo") : t("chat.file")));
+    message.kind === "text" ? (
+      <ChatMessageText text={message.body ?? ""} />
+    ) : message.kind === "audio" ? (
+      t("chat.voice.message")
+    ) : (
+      (message.attachment_name ?? (message.kind === "image" ? t("chat.photo") : t("chat.file")))
+    );
   return (
     <div className="rounded-[6px] border border-border/60 bg-background px-2.5 py-2">
       <p className="line-clamp-3 text-[12px] leading-snug">
@@ -158,7 +160,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
         <button
           type="button"
           onClick={onClose}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label={t("chat.mediaPanel.close")}
           title={t("chat.mediaPanel.close")}
         >

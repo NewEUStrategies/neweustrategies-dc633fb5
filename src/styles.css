@@ -571,7 +571,11 @@ body {
   --chat-user-from: var(--brand);
   --chat-user-to: var(--brand);
   --chat-user-foreground: var(--brand-foreground);
-  --chat-user-tick-read: #7ee2ff;
+  /* Fajka "przeczytano" ma dwa podłoża, a jeden kolor nie obsłuży obu:
+     pomarańczowy dymek (3,9:1) i neutralną powierzchnię listy (8,7:1).
+     Pilnuje src/lib/chat/__tests__/tickContrast.test.ts. */
+  --chat-user-tick-read: #1e40af;
+  --chat-tick-read-surface: #1e40af;
   --cat-military: oklch(0.62 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
   --cat-transport: oklch(0.8 0.15 75);
@@ -1202,7 +1206,8 @@ body {
   --chat-user-from: var(--brand);
   --chat-user-to: var(--brand);
   --chat-user-foreground: var(--brand-foreground);
-  --chat-user-tick-read: #7ee2ff;
+  --chat-user-tick-read: #1e40af;
+  --chat-tick-read-surface: #7ee2ff;
 
   --cat-military: oklch(0.68 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
@@ -5136,70 +5141,78 @@ textarea::placeholder {
    Każdy motyw nadpisuje wyłącznie tokeny --chat-user-* w poddrzewie okna
    rozmowy (klasa na korzeniu ChatWindow), więc wszystkie powierzchnie -
    dymki, ticki, tapeta, flash cytatu - przebarwiają się spójnie i za darmo.
-   Ciemniejszy stop gradientu trzyma kontrast >= 4.5:1 z białym tekstem w OBU
-   trybach; lista dozwolonych id lustrzana z conversations_theme_check
-   (pilnuje test src/lib/chat/__tests__/themes.test.ts). */
+   Tekst motywu jest biały (dymek marki ma ciemny), a OBA stopy gradientu
+   trzymają z nim kontrast >= 4.5:1 w obu trybach; lista dozwolonych id
+   lustrzana z conversations_theme_check (obu rzeczy pilnuje test
+   src/lib/chat/__tests__/themes.test.ts). */
 .chat-theme-ocean {
-  --chat-user-from: #5aa7f0;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #2475d3;
   --chat-user-to: #1e6fd0;
   --chat-user-tick-read: #b5e6ff;
 }
 .dark .chat-theme-ocean {
-  --chat-user-from: #4a94dd;
+  --chat-user-from: #3076c5;
   --chat-user-to: #1a5db1;
 }
 .chat-theme-forest {
-  --chat-user-from: #4fbf85;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #208557;
   --chat-user-to: #177a4e;
   --chat-user-tick-read: #b9f7d4;
 }
 .dark .chat-theme-forest {
-  --chat-user-from: #46ab79;
+  --chat-user-from: #28845a;
   --chat-user-to: #136843;
 }
 .chat-theme-sunset {
-  --chat-user-from: #f98a8a;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #d03f52;
   --chat-user-to: #c93248;
   --chat-user-tick-read: #ffe0a3;
 }
 .dark .chat-theme-sunset {
-  --chat-user-from: #e97e7e;
+  --chat-user-from: #c64b57;
   --chat-user-to: #b02b3e;
 }
 .chat-theme-orchid {
-  --chat-user-from: #b18cf2;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #8b57dd;
   --chat-user-to: #7a3fd4;
   --chat-user-tick-read: #ecd9ff;
 }
 .dark .chat-theme-orchid {
-  --chat-user-from: #a07ede;
+  --chat-user-from: #885ecf;
   --chat-user-to: #6a35bd;
 }
 .chat-theme-rose {
-  --chat-user-from: #f48fb9;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #ca3f7f;
   --chat-user-to: #c02b70;
   --chat-user-tick-read: #ffd6e7;
 }
 .dark .chat-theme-rose {
-  --chat-user-from: #e082aa;
+  --chat-user-from: #bf4b80;
   --chat-user-to: #a82562;
 }
 .chat-theme-graphite {
-  --chat-user-from: #8a919c;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #6e7580;
   --chat-user-to: #3f4650;
   --chat-user-tick-read: #a5e3ff;
 }
 .dark .chat-theme-graphite {
-  --chat-user-from: #7d848f;
+  --chat-user-from: #6e7580;
   --chat-user-to: #333a44;
 }
 .chat-theme-midnight {
-  --chat-user-from: #6d7fd6;
+  --chat-user-foreground: #ffffff;
+  --chat-user-from: #5e6fc6;
   --chat-user-to: #2b3a8f;
   --chat-user-tick-read: #bcc9ff;
 }
 .dark .chat-theme-midnight {
-  --chat-user-from: #5f70c2;
+  --chat-user-from: #5e6fc1;
   --chat-user-to: #25327c;
 }
 
@@ -5318,6 +5331,18 @@ textarea::placeholder {
    subtelny blask w tonacji marki i gradientowe akcenty. */
 .chat-inbox-shell {
   position: relative;
+  /* Od zmierzonej góry (`useTopOffsetVar`) do paska doku: `--mbb-reserve`
+     zawiera już bezpieczny obszar. Podłoga nie przekracza miejsca między
+     nagłówkiem a dokiem, więc pole wiadomości nigdy nie wchodzi pod pasek.
+     Wyjątek 16rem: z otwartą klawiaturą tego miejsca jest mniej, niż zajmują
+     nagłówek rozmowy i pole z cytatem; wtedy przewija się strona, bo przycięta
+     powłoka chowałaby przycisk wysyłania. */
+  height: calc(100dvh - var(--chat-shell-top, 172px) - var(--mbb-reserve, 16px));
+  max-height: 960px;
+  min-height: max(
+    16rem,
+    min(22rem, calc(100dvh - var(--sticky-header-h, 96px) - var(--mbb-reserve, 16px)))
+  );
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--border) 85%, var(--brand) 15%),
     0 28px 80px -24px color-mix(in oklab, var(--foreground) 16%, transparent),
@@ -5333,6 +5358,11 @@ textarea::placeholder {
       color-mix(in oklab, var(--chat-user-from, var(--brand)) 7%, transparent) 0%,
       transparent 50%
     );
+}
+/* Przeglądarka, przewijając do pola z fokusem, ma zostawić nad dokiem także
+   rząd narzędzi pod polem. */
+.chat-inbox-shell [data-chat-composer-input] {
+  scroll-margin-bottom: calc(var(--mbb-reserve, 0px) + 3.5rem);
 }
 
 @keyframes chat-row-in-kf {

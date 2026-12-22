@@ -21,6 +21,7 @@ import {
   wallpaperDbValue,
   wallpaperLabelKey,
 } from "../themes";
+import { contrastRatio } from "@/lib/a11y/contrast";
 import { chatEn, chatPl } from "../../i18n-chat";
 
 // Ścieżki względem korzenia repo (tak jak brandContrast.test.ts).
@@ -74,6 +75,27 @@ describe("chat themes registry", () => {
       expect(css, `styles.css: brak .dark .chat-theme-${id}`).toMatch(
         new RegExp(`^\\.dark \\.chat-theme-${id} \\{`, "m"),
       );
+    }
+  });
+
+  it("biały tekst i fajka odczytu są czytelne na obu stopach każdego motywu", () => {
+    const token = (selector: string, name: string) =>
+      new RegExp(`^${selector.replaceAll(".", "\\.")} \\{[^}]*${name}: (#[\\da-f]{6});`, "m").exec(
+        css,
+      )?.[1] ?? "";
+    for (const id of DB_CHAT_THEMES) {
+      const light = `.chat-theme-${id}`;
+      // Tekst i fajkę deklaruje jasny blok; ciemny podmienia tylko gradient.
+      const ink = token(light, "--chat-user-foreground");
+      const tick = token(light, "--chat-user-tick-read");
+      for (const block of [light, `.dark ${light}`]) {
+        const from = token(block, "--chat-user-from");
+        const to = token(block, "--chat-user-to");
+        expect(contrastRatio(ink, from), `${block}: jaśniejszy stop`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(ink, to), `${block}: ciemniejszy stop`).toBeGreaterThanOrEqual(4.5);
+        // Fajka stoi w prawym dolnym rogu, czyli przy ciemniejszym stopie.
+        expect(contrastRatio(tick, to), `${block}: fajka`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 

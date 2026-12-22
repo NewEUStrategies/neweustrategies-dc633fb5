@@ -69,12 +69,12 @@ export function MessageSearchBar({
           }}
           placeholder={t("chat.search.inConversation")}
           aria-label={t("chat.search.inConversation")}
-          className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-8 text-[13px] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-8 text-[13px] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:pr-11"
         />
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:right-0"
           aria-label={t("chat.search.close")}
           title={t("chat.search.close")}
         >

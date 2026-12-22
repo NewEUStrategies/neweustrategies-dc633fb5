@@ -165,7 +165,8 @@ export function ConversationListItem(props: ConversationListItemProps) {
                 {listReceipt === "read" ? (
                   <CheckCheck
                     className="h-3 w-3 shrink-0"
-                    style={{ color: "var(--chat-user-tick-read)" }}
+                    style={{ color: "var(--chat-tick-read-surface)" }}
+                    strokeWidth={3}
                     aria-label={t("chat.receipt.read")}
                   />
                 ) : listReceipt === "delivered" ? (

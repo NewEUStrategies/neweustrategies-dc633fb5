@@ -606,11 +606,13 @@ describe("toast i jego akcja", () => {
     });
 
     // Magazyn sesji: rozmowa zeszła z szyny, druga została, skrzynka dostała
-    // prośbę o otwarcie - i oba rzędy paska rysują to samo.
+    // prośbę o otwarcie. Pasek rysuje tę drugą, a dymki telefonu ustępują
+    // otwartej skrzynce, bo leżałyby na jej polu wiadomości.
     const snapshot = minimizedChatsStore.getSnapshot();
     expect(snapshot.minimized.map((chat) => chat.id)).toEqual([otherId]);
     expect(snapshot.requested).toBe(conversationId);
-    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-desktop-minimized-chats] .wd-pill")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(0);
     const drawer = await screen.findByTestId("panel-chat");
     expect(drawer.getAttribute("data-active-conversation")).toBe(conversationId);
   });

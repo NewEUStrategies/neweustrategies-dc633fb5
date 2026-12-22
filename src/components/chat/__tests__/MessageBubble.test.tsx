@@ -235,6 +235,35 @@ describe("potwierdzenia odbioru", () => {
     expect(distinct.size).toBe(3);
   });
 
+  it("godzina i „przekazano” na dymku biorą kolor tekstu dymka, nie szarość strony", () => {
+    // Motyw witryny koloruje `p` wprost: bez własnego koloru godzina w ciemnym
+    // motywie była jasnoszara na pomarańczowym tle.
+    renderBubble({ mine: true, message: chatMessage({ body: BODY, forwarded: true }) });
+    const time = screen.getByText(clockTime(BASE_ISO, "pl")).closest("p");
+    const forwarded = screen.getByText(t.forward.tag);
+    for (const line of [time, forwarded]) {
+      expect(line?.getAttribute("style")).toContain("--chat-user-foreground");
+      expect(line?.className).not.toContain("text-muted-foreground");
+      expect(line?.className).not.toContain("opacity-90");
+    }
+  });
+
+  it("poza pomarańczowym dymkiem fajka bierze kolor dla neutralnej powierzchni", () => {
+    // Stopka zdjęcia bez podpisu i samych emoji leży wprost na tle rozmowy.
+    for (const message of [
+      chatMessage({ kind: "image", body: null, attachment_path: `${CHAT_IDS.tenant}/foto.png` }),
+      chatMessage({ body: "👍" }),
+    ]) {
+      const view = renderBubble({ mine: true, message, peerLastReadAt: isoOffset(1) });
+      const style = screen
+        .getByLabelText(t.receipt.read)
+        .querySelector("svg")
+        ?.getAttribute("style");
+      expect(style).toContain("--chat-tick-read-surface");
+      view.unmount();
+    }
+  });
+
   it("cudza wiadomość NIE pokazuje potwierdzeń (to stan mojego odczytu)", () => {
     renderBubble({ mine: false, peerLastReadAt: isoOffset(1), peerLastDeliveredAt: isoOffset(1) });
     for (const state of ["pending", "sent", "delivered", "read"] as const) {
@@ -468,6 +497,34 @@ describe("załączniki", () => {
   });
 });
 
+describe("adresy w treści", () => {
+  const URL_BODY = "Zobacz https://example.org/raport";
+
+  it("treść i podpis zdjęcia dają prawdziwy link", () => {
+    const view = renderBubble({ message: chatMessage({ body: URL_BODY }) });
+    expect(screen.getByRole("link").getAttribute("href")).toBe("https://example.org/raport");
+    view.unmount();
+
+    renderBubble({
+      message: chatMessage({
+        kind: "image",
+        body: URL_BODY,
+        attachment_path: `${CHAT_IDS.tenant}/foto.png`,
+      }),
+    });
+    expect(screen.getByRole("link").getAttribute("href")).toBe("https://example.org/raport");
+  });
+
+  it("cytat jest przyciskiem skoku, więc link w nim nie powstaje", () => {
+    const { container } = renderBubble({
+      message: chatMessage({ body: BODY, reply_to_id: "msg-0" }),
+      repliedMessage: chatMessage({ id: "msg-0", body: URL_BODY }),
+    });
+    expect(container.textContent).toContain(URL_BODY);
+    expect(container.querySelector("a")).toBeNull();
+  });
+});
+
 describe("wiadomość z samych emoji", () => {
   it("emoji renderuje się powiększone i BEZ dymka", () => {
     const { container } = renderBubble({ message: chatMessage({ body: "🎉" }) });
@@ -657,6 +714,24 @@ describe("wysyłka w toku i nieudana", () => {
   });
 });
 
+describe("powierzchnia stuknięcia", () => {
+  it("znacznik `data-chat-bubble` nosi tylko dymek, na którym wolno działać", () => {
+    const view = renderBubble();
+    expect(screen.getByText(BODY).closest("[data-chat-bubble]")).not.toBeNull();
+    view.unmount();
+
+    for (const message of [
+      chatMessage({ body: BODY, pending: true }),
+      chatMessage({ body: BODY, failed: true }),
+      chatMessage({ body: BODY, deleted_at: isoOffset(1) }),
+    ]) {
+      const { container, unmount } = renderBubble({ mine: true, message });
+      expect(container.querySelector("[data-chat-bubble]")).toBeNull();
+      unmount();
+    }
+  });
+});
+
 describe("rząd akcji przy dymku", () => {
   it("odpowiedź woła handler z wiadomością", () => {
     const { props } = renderBubble();
@@ -815,6 +890,33 @@ describe("menu kontekstowe", () => {
     openContextMenu(screen.getByText(BODY));
     fireEvent.click(menuItem(t.react));
     expect(screen.getByRole("button", { name: "👍" })).toBeTruthy();
+  });
+
+  // Okienko reakcji kotwiczy się w bocznym rzędzie, a ten na dotyku jest ukryty.
+  it.each([
+    { pointer: "palcem", coarse: true },
+    { pointer: "myszą", coarse: false },
+  ])("„reaguj” wybrane $pointer trafia we właściwe miejsce", ({ coarse }) => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: coarse,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const onRequestReactions = vi.fn();
+    const { props } = renderBubble({ onRequestReactions });
+    openContextMenu(screen.getByText(BODY));
+    fireEvent.click(menuItem(t.react));
+    if (coarse) {
+      expect(onRequestReactions).toHaveBeenCalledWith(props.message);
+      expect(screen.queryByRole("button", { name: "👍" })).toBeNull();
+    } else {
+      expect(onRequestReactions).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "👍" })).toBeTruthy();
+    }
+    vi.unstubAllGlobals();
   });
 
   it("edycja i usuwanie pojawiają się w menu tylko wtedy, gdy wolno", () => {

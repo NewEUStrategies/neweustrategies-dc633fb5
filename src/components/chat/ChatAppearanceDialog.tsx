@@ -273,10 +273,12 @@ export function ChatAppearanceDialog({ view, open, onClose }: ChatAppearanceDial
                         style={{
                           background:
                             "linear-gradient(135deg, var(--chat-user-from), var(--chat-user-to))",
+                          color: "var(--chat-user-foreground)",
                         }}
+                        data-icon-inherit
                         aria-hidden
                       >
-                        {active && <Check className="h-4 w-4 text-white" aria-hidden />}
+                        {active && <Check className="h-4 w-4" aria-hidden />}
                       </span>
                     </span>
                     <span className="w-full truncate text-center text-[10.5px] leading-tight text-muted-foreground">

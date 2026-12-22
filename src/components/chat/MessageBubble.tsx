@@ -27,12 +27,15 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { attachmentVariant } from "@/lib/chat/attachmentPresentation";
+import { copyMessage } from "@/lib/chat/copyMessage";
 import { QUICK_REACTIONS, isEmojiOnly } from "@/lib/chat/emojiQuick";
 import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
+import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
+import { ChatMessageText } from "./ChatMessageText";
 
 export interface ReactorProfile {
   display_name: string;
@@ -68,9 +71,18 @@ export interface MessageBubbleProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  /**
+   * Dotyk: wybór reakcji otwiera rząd pod dymkiem (należy do listy), bo
+   * wyskakujące okno kotwiczy się w bocznym rzędzie, którego tam nie widać.
+   */
+  onRequestReactions?: (message: ChatMessage) => void;
   /** Scroll/jump to the quoted original message (if still in the loaded window). */
   onJumpToReply?: (messageId: string) => void;
 }
+
+// Kolor tekstu na gradiencie. Musi stać na każdym akapicie dymka z osobna:
+// motyw witryny koloruje `p` wprost, więc kolor z kontenera do nich nie dociera.
+const BUBBLE_INK = { color: "var(--chat-user-foreground)" };
 
 // Design standard: every label/image/box in chat uses a 6px corner radius
 // (matching the 6px avatars); grouped bubbles tighten the shared edge to 3px.
@@ -253,6 +265,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
     onRetryFailed,
     onToggleStar,
     onForward,
+    onRequestReactions,
     onJumpToReply,
   } = props;
   const { t } = useTranslation();
@@ -271,6 +284,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       className={cn(
         "flex items-center gap-0.5 self-center opacity-0 transition-opacity duration-150",
         "group-hover/msg:opacity-100 group-focus-within/msg:opacity-100",
+        // Na dotyku nie ma najechania: niewidoczny rząd zabierałby szerokość
+        // i przyjmował stuknięcia. Zastępuje go `MessageTouchActions`.
+        "pointer-coarse:hidden",
         reactOpen && "opacity-100",
       )}
     >
@@ -384,8 +400,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       className={cn(
         "mt-0.5 flex items-center gap-1 text-[10px] font-normal leading-snug tabular-nums",
         mine ? "justify-end" : "",
-        onGradient ? "opacity-90" : "text-muted-foreground/70",
+        !onGradient && "text-muted-foreground/70",
       )}
+      style={onGradient ? BUBBLE_INK : undefined}
+      data-icon-inherit
     >
       <span>{timeTitle}</span>
       {message.edited_at && <span aria-hidden>·</span>}
@@ -408,7 +426,10 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           ) : (
             <CheckCheck
               className="h-3 w-3"
-              style={{ color: "var(--chat-user-tick-read)" }}
+              style={{
+                color: onGradient ? "var(--chat-user-tick-read)" : "var(--chat-tick-read-surface)",
+              }}
+              strokeWidth={3}
               aria-hidden
             />
           )}
@@ -418,17 +439,21 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   );
 
   // "Forwarded" marker (WhatsApp shows it above the content, italic + arrow).
-  const forwardedTag = message.forwarded ? (
-    <p
-      className={cn(
-        "mb-0.5 flex items-center gap-1 text-[10px] italic",
-        mine ? "justify-end text-muted-foreground/70" : "text-muted-foreground/70",
-      )}
-    >
-      <Forward className="h-3 w-3" aria-hidden />
-      {t("chat.forward.tag")}
-    </p>
-  ) : null;
+  const forwardedTag = (onGradient: boolean) =>
+    message.forwarded ? (
+      <p
+        className={cn(
+          "mb-0.5 flex items-center gap-1 text-[10px] italic",
+          mine && "justify-end",
+          !onGradient && "text-muted-foreground/70",
+        )}
+        style={onGradient ? BUBBLE_INK : undefined}
+        data-icon-inherit
+      >
+        <Forward className="h-3 w-3" aria-hidden />
+        {t("chat.forward.tag")}
+      </p>
+    ) : null;
 
   const caption = message.body?.trim() ? message.body : null;
 
@@ -474,7 +499,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       ) : null;
     content = (
       <div className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-        {forwardedTag}
+        {forwardedTag(false)}
         {media}
         {caption ? (
           <div
@@ -494,7 +519,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 : undefined
             }
           >
-            <p style={mine ? { color: "var(--chat-user-foreground)" } : undefined}>{caption}</p>
+            <p style={mine ? BUBBLE_INK : undefined}>
+              <ChatMessageText text={caption} />
+            </p>
             {metaLine(mine)}
           </div>
         ) : (
@@ -505,7 +532,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   } else if (emojiOnly) {
     content = (
       <div className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-        {forwardedTag}
+        {forwardedTag(false)}
         <div className="px-1 py-0.5 text-[2rem] leading-tight" title={timeTitle}>
           {message.body}
         </div>
@@ -529,12 +556,12 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
         )}
         style={bubbleStyle}
       >
-        {forwardedTag}
+        {forwardedTag(mine)}
         <p
           className="whitespace-pre-wrap break-words text-[13px] font-normal leading-snug tracking-normal"
-          style={mine ? { color: "var(--chat-user-foreground)" } : undefined}
+          style={mine ? BUBBLE_INK : undefined}
         >
-          {message.body}
+          <ChatMessageText text={message.body ?? ""} />
         </p>
         {metaLine(mine)}
       </div>
@@ -575,7 +602,9 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
         {!deleted && !message.pending && !message.failed ? (
           <ContextMenu>
             <ContextMenuTrigger asChild>
-              <div className={cn("max-w-full", mine ? "self-end" : "self-start")}>{content}</div>
+              <div data-chat-bubble className={cn("max-w-full", mine ? "self-end" : "self-start")}>
+                {content}
+              </div>
             </ContextMenuTrigger>
             <ContextMenuContent className={cn(mine ? "" : "")}>
               <ContextMenuItem onSelect={() => onReply(message)}>
@@ -584,8 +613,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               </ContextMenuItem>
               <ContextMenuItem
                 onSelect={() => {
-                  const text = message.body ?? "";
-                  if (text) void navigator.clipboard?.writeText(text);
+                  if (message.body) void copyMessage(message.body, t);
                 }}
                 disabled={!message.body}
               >
@@ -608,7 +636,13 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                 </ContextMenuItem>
               )}
               <ContextMenuSeparator />
-              <ContextMenuItem onSelect={() => setReactOpen(true)} aria-label={t("chat.react")}>
+              <ContextMenuItem
+                onSelect={() => {
+                  if (onRequestReactions && isCoarsePointer()) onRequestReactions(message);
+                  else setReactOpen(true);
+                }}
+                aria-label={t("chat.react")}
+              >
                 <SmilePlus className="h-3.5 w-3.5" aria-hidden />
                 {t("chat.react")}
               </ContextMenuItem>
