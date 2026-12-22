@@ -507,16 +507,27 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   // już zadeklarował zamiar czytania dalej, więc kazanie mu celować w przycisk
   // jest podatkiem od tej deklaracji.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  // Doładowuje się to, co stoi w strumieniu: w trybie „Wpisy" ściana, a nie wątki.
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } =
-    shownMode === "posts" ? postsQ : threadsQ;
+  // Doładowuje się to, co stoi w strumieniu: „Wszystko" miesza ścianę z wątkami,
+  // więc ciągnie dalej każde z dwóch źródeł, które ma jeszcze stronę.
+  const { fetchNextPage: fetchNextThreads } = threadsQ;
+  const showsPosts = shownMode === "posts" || shownMode === "all";
+  const showsThreads = shownMode !== "posts";
+  const moreThreads = showsThreads && threadsQ.hasNextPage;
+  const morePosts = showsPosts && postsHasNext;
+  const hasNextPage = moreThreads || morePosts;
+  const isFetchingNextPage =
+    (showsThreads && threadsQ.isFetchingNextPage) || (showsPosts && postsFetchingNext);
+  const fetchNextPage = useCallback(() => {
+    if (moreThreads) void fetchNextThreads();
+    if (morePosts) void fetchNextPosts();
+  }, [moreThreads, morePosts, fetchNextThreads, fetchNextPosts]);
   useEffect(() => {
     const node = sentinelRef.current;
     if (node === null || !hasNextPage || isFetchingNextPage) return;
     if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+        if (entries.some((entry) => entry.isIntersecting)) fetchNextPage();
       },
       // Margines dolny: strona zaczyna się ładować, ZANIM czytelnik dobije do
       // krawędzi, więc lista rzadko kiedy w ogóle się zatrzymuje.
@@ -875,7 +886,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                   variant="outline"
                   className="rounded-lg"
                   disabled={isFetchingNextPage}
-                  onClick={() => void fetchNextPage()}
+                  onClick={fetchNextPage}
                 >
                   {isFetchingNextPage ? t("club.loadingMore") : t("club.loadMore")}
                 </Button>
