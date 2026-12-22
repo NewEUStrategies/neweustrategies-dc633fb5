@@ -186,6 +186,7 @@ function directory(over: Partial<AttendeeDirectory> = {}): AttendeeDirectory {
     myRegistrationId: "reg-wolajacy",
     myListed: true,
     myDiscoverable: true,
+    myAccountElsewhere: false,
     myOptOut: false,
     totalCount: 1,
     rows: [entry({ registrationId: "reg-1", name: "Marta Kowalik" })],
@@ -840,7 +841,7 @@ describe("EventAttendeesList - karta osoby i powierzchnie obok listy", () => {
     expect(
       screen.getByText(/Partnerzy.*eventFront\.attendees\.groupCount/, { exact: false }),
     ).toBeInTheDocument();
-    expect(screen.getByText('eventFront.attendees.count:{"count":80}')).toBeInTheDocument();
+    expect(screen.getByText('eventFront.attendees.groupCount:{"count":80}')).toBeInTheDocument();
   });
 
   it("siatka rysowana bez mapy paneli nie udaje, że nikt nie jest prelegentem", async () => {

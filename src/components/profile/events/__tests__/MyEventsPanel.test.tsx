@@ -12,12 +12,15 @@
 //     się na „bieżących”, bo to jedyny moment z pilną sprawą (wejście, agenda,
 //     kod QR). Gdy nic nie trwa - na „nadchodzących”.
 //
-//  3. NIEOPŁACONE ZGŁOSZENIE MA DROGĘ DO KASY. Plakietka „nieopłacone” bez
-//     przycisku to ślepy zaułek; odnośnik prowadzi na stronę wydarzenia
-//     z kotwicą `#tickets`, czyli tam, gdzie da się zapłacić.
+//  3. NIEOPŁACONE ZGŁOSZENIE MA DROGĘ DO KASY, ALE TYLKO DZIAŁAJĄCĄ. Przycisk
+//     prowadzi do karty na „Moich zgłoszeniach" i znika tam, gdzie kasa
+//     odmówi: po starcie, przy odmowie, rezygnacji i odwołanym wydarzeniu.
 //
-//  4. BEZPŁATNE NIE JEST NIEOPŁACONE. Zapis bez kwoty ma własną plakietkę -
-//     inaczej każdy darmowy udział straszy uczestnika długiem, którego nie ma.
+//  4. STAN ZAPISU I PŁATNOŚĆ TO DWIE PLAKIETKI, KTÓRE SIĘ NIE POWTARZAJĄ.
+//     „Czeka na opłatę” stoi samo; przy zamkniętym zgłoszeniu płatność widać
+//     tylko wtedy, gdy pieniądze wpłynęły. Kolor ostrzegawczy znaczy „zrób coś”
+//     albo „nie idziesz”, więc zaległość po starcie jest neutralna. Napis na
+//     czerwieni zostaje w kolorze tekstu - biały był na niej nieczytelny.
 //
 //  5. KAŻDY WIERSZ PROWADZI DO SWOJEGO WYDARZENIA. Odnośniki mają podstawiony
 //     slug TEGO wiersza; wspólny adres wysyłałby uczestnika na cudzy panel.
@@ -25,8 +28,10 @@
 //  6. PUSTY KOSZYK KALENDARZA MA SWOJE ZDANIE. „Brak nadchodzących” i „brak
 //     minionych” to dwa różne komunikaty, bo znaczą co innego.
 //
-// CZEGO ŚWIADOMIE NIE DUBLUJE. (1) Reguły podziału na koszyki (`groupMyEvents`,
-// `awaitsPayment`) - mają własny plik testowy w `src/lib/events/__tests__/`.
+// CZEGO ŚWIADOMIE NIE DUBLUJE. (1) Reguł podziału na koszyki (`groupMyEvents`)
+// i stanów zgłoszenia (`registrationState`) - mają własne pliki testowe
+// w `src/lib/events/__tests__/`. Napisy PL/EN i pełny adres przycisku zapłaty
+// sprawdza `MyEventsPanel.labels.test.tsx` na prawdziwym słowniku i routerze.
 // (2) Osi płatności i kanałów powiadomień - to „Moje zgłoszenia”
 // (`ParticipantTicketsPanel`) i jego własny plik.
 //
@@ -36,6 +41,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import type { ParticipantRegistration } from "@/lib/events/participantTicketsApi";
+import { makeParticipantRegistration } from "@/test/events/participantFixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { axeViolations, summarize } from "@/test/axe";
 
@@ -119,36 +125,37 @@ function zaIle(ms: number): string {
 }
 
 function zapis(over: Partial<ParticipantRegistration> = {}): ParticipantRegistration {
-  return {
-    registrationId: "11111111-1111-4111-8111-111111111111",
-    eventId: "22222222-2222-4222-8222-222222222222",
-    ticketTypeId: "33333333-3333-4333-8333-333333333333",
-    status: "confirmed",
-    paymentStatus: "paid",
+  return makeParticipantRegistration({
     createdAt: zaIle(-30 * DOBA),
-    cancelledAt: null,
     paidAt: zaIle(-30 * DOBA),
-    waitlistPosition: null,
-    promotedAt: null,
-    notifyEmail: true,
-    notifySms: false,
-    participantReason: null,
-    decisionSource: null,
     eventSlug: "kongres-cee",
     eventTitlePl: "Kongres CEE 2026",
     eventTitleEn: "CEE Congress 2026",
     eventStartsAt: zaIle(14 * DOBA),
     eventEndsAt: zaIle(15 * DOBA),
-    eventTimezone: "Europe/Warsaw",
-    orderStatus: "paid",
-    amountCents: 15000,
-    refundedCents: 0,
-    currency: "PLN",
-    paymentShared: false,
-    refundState: null,
-    webhooks: [],
     ...over,
-  };
+  });
+}
+
+/** Zwykła kolejność „najpierw zapłata”: zapis przyjęty warunkowo, bez wpłaty. */
+function nieoplacony(over: Partial<ParticipantRegistration> = {}): ParticipantRegistration {
+  return zapis({
+    status: "pending",
+    paymentStatus: "unpaid",
+    orderStatus: null,
+    paidAt: null,
+    ...over,
+  });
+}
+
+/**
+ * Czerwona plakietka: ramka i tło, napis w kolorze tekstu. Biały napis wariantu
+ * `destructive` ma na tej czerwieni kontrast poniżej 4,5:1.
+ */
+function oczekujCzerwieni(plakietka: HTMLElement): void {
+  expect(plakietka).toHaveClass("border-destructive/40", "bg-destructive/10", "text-foreground");
+  expect(plakietka).not.toHaveClass("bg-destructive");
+  expect(plakietka).not.toHaveClass("text-destructive-foreground");
 }
 
 beforeEach(() => {
@@ -242,44 +249,217 @@ describe("MyEventsPanel - domyślna zakładka", () => {
 
 describe("MyEventsPanel - wiersz zgłoszenia", () => {
   it("nieopłacone zgłoszenie dostaje DROGĘ DO KASY, a nie samą plakietkę", async () => {
-    h.pobierz.mockResolvedValue([
-      zapis({ paymentStatus: "unpaid", orderStatus: "pending", paidAt: null }),
-    ]);
+    h.pobierz.mockResolvedValue([nieoplacony()]);
     renderWithQueryClient(<MyEventsPanel />);
 
-    expect(await screen.findByText("myEvents.unpaid")).toBeTruthy();
+    oczekujCzerwieni(await screen.findByText("myEvents.status.awaitingPayment"));
+    // Jedna plakietka: „czeka na opłatę” i „nieopłacone” to to samo zdanie.
+    expect(screen.queryByText("myEvents.payment.unpaid")).toBeNull();
+    // Panel wydarzenia stoi za progiem członkostwa, więc kasa jest w profilu.
+    // Kotwicę karty sprawdza plik `labels` na prawdziwym routerze.
     const kasa = screen.getByRole("link", { name: /myEvents\.payNow/ });
-    // Przycisk prowadzi na stronę TEGO wydarzenia; kotwicę `#tickets` niesie
-    // osobna właściwość routera, której wspólna atrapa `<Link>` nie przepisuje
-    // do `href` - dowód na sam adres docelowy zostaje tu, dowód na kotwicę
-    // należy do testu strony wydarzenia.
-    expect(kasa.getAttribute("href")).toBe("/events/kongres-cee");
-    expect(screen.queryByText("myEvents.paid")).toBeNull();
+    expect(kasa.getAttribute("href")).toBe("/profile/tickets");
+  });
+
+  it("przyjęte, ale nieopłacone: stan zapisu, zaległość i droga do kasy", async () => {
+    h.pobierz.mockResolvedValue([nieoplacony({ status: "approved" })]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    const stan = await screen.findByText("myEvents.status.approved");
+    expect(stan.className).not.toContain("bg-destructive");
+    oczekujCzerwieni(screen.getByText("myEvents.payment.unpaid"));
+    expect(screen.getByRole("link", { name: /myEvents\.payNow/ })).toBeTruthy();
+  });
+
+  // Organizator może wpuścić osobę bez wpłaty, a plakietki bywają wydawane dzień
+  // wcześniej. Kasa nadal przyjmuje wtedy pieniądze, więc droga do niej zostaje.
+  it("obecność odnotowana przed startem nie odbiera drogi do kasy", async () => {
+    h.pobierz.mockResolvedValue([nieoplacony({ status: "attended" })]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    expect(await screen.findByText("myEvents.status.attended")).toBeTruthy();
+    oczekujCzerwieni(screen.getByText("myEvents.payment.unpaid"));
+    expect(screen.getByRole("link", { name: /myEvents\.payNow/ })).toBeTruthy();
+  });
+
+  it("starsza baza bez stanu wydarzenia nadal prowadzi do kasy", async () => {
+    h.pobierz.mockResolvedValue([nieoplacony({ eventStatus: null })]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    expect(await screen.findByRole("link", { name: /myEvents\.payNow/ })).toBeTruthy();
   });
 
   it("opłacone zgłoszenie NIE pokazuje przycisku zapłaty", async () => {
     renderWithQueryClient(<MyEventsPanel />);
 
-    expect(await screen.findByText("myEvents.paid")).toBeTruthy();
+    expect(await screen.findByText("myEvents.status.approved")).toBeTruthy();
+    const platnosc = screen.getByText("myEvents.payment.paid");
+    expect(platnosc.className).not.toContain("bg-destructive");
     expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
+  });
+
+  it("opłacone zgłoszenie u organizatora to „czeka na decyzję” i „opłacone”", async () => {
+    h.pobierz.mockResolvedValue([zapis({ status: "pending" })]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    expect(await screen.findByText("myEvents.status.pending")).toBeTruthy();
+    expect(screen.getByText("myEvents.payment.paid")).toBeTruthy();
   });
 
   it("zapis bezpłatny ma WŁASNĄ plakietkę - zero nie jest długiem", async () => {
     h.pobierz.mockResolvedValue([
-      zapis({ amountCents: 0, paymentStatus: null, orderStatus: null, paidAt: null }),
+      zapis({ amountCents: null, paymentStatus: "not_required", orderStatus: null, paidAt: null }),
     ]);
     renderWithQueryClient(<MyEventsPanel />);
 
-    expect(await screen.findByText("myEvents.free")).toBeTruthy();
-    expect(screen.queryByText("myEvents.unpaid")).toBeNull();
+    expect(await screen.findByText("myEvents.payment.free")).toBeTruthy();
+    expect(screen.queryByText("myEvents.payment.unpaid")).toBeNull();
     expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
   });
 
-  it("zgłoszenie bez kwoty (starszy backend) też jest bezpłatne, a nie zadłużone", async () => {
+  // Bilet z puli planu i wpłata odnotowana przez organizatora nie mają
+  // zamówienia, więc nie mają kwoty - „bezpłatne” byłoby nieprawdą.
+  it("opłacone bez kwoty to „opłacone”, a nie „bezpłatne”", async () => {
+    h.pobierz.mockResolvedValue([zapis({ amountCents: null, orderStatus: null })]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    expect(await screen.findByText("myEvents.payment.paid")).toBeTruthy();
+    expect(screen.queryByText("myEvents.payment.free")).toBeNull();
+  });
+
+  it("bez stanu płatności stoi sam stan zapisu - ekran nie zgaduje", async () => {
     h.pobierz.mockResolvedValue([zapis({ amountCents: null, paymentStatus: null })]);
     renderWithQueryClient(<MyEventsPanel />);
 
-    expect(await screen.findByText("myEvents.free")).toBeTruthy();
+    expect(await screen.findByText("myEvents.status.approved")).toBeTruthy();
+    expect(screen.queryByText(/myEvents\.payment\./)).toBeNull();
+  });
+
+  const BEZ_KASY: ReadonlyArray<readonly [string, Partial<ParticipantRegistration>, string]> = [
+    ["odrzucone", { status: "rejected" }, "rejected"],
+    ["anulowane", { status: "cancelled", cancelledAt: zaIle(-DOBA) }, "cancelled"],
+    ["wydarzenie odwołane", { eventStatus: "cancelled" }, "eventCancelled"],
+    [
+      "zamknięte razem z wydarzeniem",
+      { status: "cancelled", cancelledAt: zaIle(-DOBA), closedByEvent: true },
+      "eventCancelled",
+    ],
+  ];
+  it.each(BEZ_KASY)(
+    "%s i nieopłacone: ostrzega stan, a płatność milczy i nie ma „zapłać”",
+    async (_nazwa, over, stan) => {
+      h.pobierz.mockResolvedValue([nieoplacony(over)]);
+      renderWithQueryClient(<MyEventsPanel />);
+
+      oczekujCzerwieni(await screen.findByText(`myEvents.status.${stan}`));
+      expect(screen.queryByText(/myEvents\.payment\./)).toBeNull();
+      expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
+    },
+  );
+
+  it("zamknięte zgłoszenie bez opłaty nie dopisuje „bezpłatne”", async () => {
+    h.pobierz.mockResolvedValue([
+      zapis({ status: "rejected", paymentStatus: "not_required", amountCents: null }),
+    ]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    expect(await screen.findByText("myEvents.status.rejected")).toBeTruthy();
+    expect(screen.queryByText(/myEvents\.payment\./)).toBeNull();
+  });
+
+  const PIENIADZE: ReadonlyArray<readonly [string, Partial<ParticipantRegistration>, string]> = [
+    ["opłacone", { paymentStatus: "paid" }, "paid"],
+    ["opłacone przez grupę", { paymentShared: true, amountCents: null }, "paidByGroup"],
+    ["zwrócone", { paymentStatus: "refunded" }, "refunded"],
+    ["zwrócone częściowo", { refundedCents: 3000 }, "partiallyRefunded"],
+  ];
+  it.each(PIENIADZE)(
+    "anulowane, ale %s: widać, co stało się z pieniędzmi",
+    async (_nazwa, over, platnosc) => {
+      h.pobierz.mockResolvedValue([
+        zapis({ status: "cancelled", cancelledAt: zaIle(-DOBA), ...over }),
+      ]);
+      renderWithQueryClient(<MyEventsPanel />);
+
+      expect(await screen.findByText("myEvents.status.cancelled")).toBeTruthy();
+      expect(screen.getByText(`myEvents.payment.${platnosc}`)).toBeTruthy();
+    },
+  );
+
+  it("lista rezerwowa mówi o zaległości neutralnie i nie proponuje zapłaty", async () => {
+    h.pobierz.mockResolvedValue([nieoplacony({ status: "waitlist", waitlistPosition: 4 })]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    expect(await screen.findByText("myEvents.status.waitlist")).toBeTruthy();
+    const platnosc = screen.getByText("myEvents.payment.unpaid");
+    expect(platnosc.className).not.toContain("bg-destructive");
+    expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
+  });
+
+  it("wydarzenie, które TRWA, nie proponuje zapłaty, której kasa już nie przyjmie", async () => {
+    h.pobierz.mockResolvedValue([
+      nieoplacony({ eventStartsAt: zaIle(-GODZINA), eventEndsAt: zaIle(GODZINA) }),
+    ]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    // „Czeka na opłatę" zostałoby na ekranie jak dług, którego nie da się spłacić.
+    const stan = await screen.findByText("myEvents.status.paymentClosed");
+    expect(stan.className).not.toContain("destructive");
+    expect(screen.queryByText("myEvents.status.awaitingPayment")).toBeNull();
+    expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
+  });
+
+  it("minione i nigdy nieopłacone mówi, że opłaty nie było przed startem", async () => {
+    h.pobierz.mockResolvedValue([
+      nieoplacony({ eventStartsAt: zaIle(-30 * DOBA), eventEndsAt: zaIle(-29 * DOBA) }),
+    ]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    await screen.findByTestId("zakladki");
+    fireEvent.click(screen.getByRole("tab", { name: "myEvents.tabs.past" }));
+
+    const stan = await screen.findByText("myEvents.status.paymentClosed");
+    expect(stan.className).not.toContain("destructive");
+    expect(screen.queryByText(/myEvents\.payment\./)).toBeNull();
+    expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
+  });
+
+  // Za miejsce z pakietu płaci firma: uczestnik nic tu nie zrobi, więc plakietki
+  // są neutralne, a „bezpłatne" i „czeka na decyzję" byłyby nieprawdą.
+  it("miejsce z nieopłaconego pakietu czeka na firmę, nie na decyzję ani na uczestnika", async () => {
+    h.pobierz.mockResolvedValue([
+      nieoplacony({
+        source: "package_invitation",
+        paymentStatus: "not_required",
+        amountCents: null,
+      }),
+    ]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    const stan = await screen.findByText("myEvents.status.awaitingCompany");
+    expect(stan.className).not.toContain("destructive");
+    expect(screen.getByText("myEvents.payment.companyPackage").className).not.toContain(
+      "destructive",
+    );
+    expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
+  });
+
+  it("minione i nieopłacone: neutralna plakietka, bez przycisku zapłaty", async () => {
+    h.pobierz.mockResolvedValue([
+      nieoplacony({
+        status: "attended",
+        eventStartsAt: zaIle(-30 * DOBA),
+        eventEndsAt: zaIle(-29 * DOBA),
+      }),
+    ]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    await screen.findByTestId("zakladki");
+    fireEvent.click(screen.getByRole("tab", { name: "myEvents.tabs.past" }));
+
+    expect(await screen.findByText("myEvents.status.attended")).toBeTruthy();
+    expect(screen.getByText("myEvents.payment.unpaid").className).not.toContain("bg-destructive");
+    expect(screen.queryByRole("link", { name: /myEvents\.payNow/ })).toBeNull();
   });
 
   it("oba odnośniki wiersza prowadzą do SLUGU TEGO wydarzenia", async () => {
@@ -293,6 +473,23 @@ describe("MyEventsPanel - wiersz zgłoszenia", () => {
     expect(
       within(wiersz).getByRole("link", { name: "myEvents.myPanel" }).getAttribute("href"),
     ).toBe("/events/forum-baltyckie/me");
+  });
+
+  // Układ zależy od miejsca na liście, nie od szerokości okna: obok rozwiniętego
+  // menu profilu przyciski schodzą pod tekst, zamiast ściskać tytuł do zera.
+  // happy-dom nie liczy układu, więc dowodem są klasy, które go ustalają.
+  it("tytuł ma zagwarantowaną szerokość, a przyciski mogą zejść pod niego", async () => {
+    h.pobierz.mockResolvedValue([nieoplacony()]);
+    renderWithQueryClient(<MyEventsPanel />);
+
+    const wiersz = await screen.findByRole("listitem");
+    expect(wiersz).toHaveClass("sm:flex-row", "sm:flex-wrap");
+    const tekst = screen.getByText("Kongres CEE 2026").parentElement;
+    expect(tekst).toHaveClass("sm:min-w-[12rem]", "sm:flex-1");
+    // `shrink-0` wypychałoby przyciski poza kartę na wąskiej liście.
+    const przyciski = screen.getByRole("link", { name: "myEvents.openEvent" }).parentElement;
+    expect(przyciski).toHaveClass("flex-wrap");
+    expect(przyciski).not.toHaveClass("shrink-0");
   });
 
   it("brak tytułu w obu językach cofa się do SLUGU, a nie do pustego wiersza", async () => {
@@ -332,13 +529,10 @@ describe("MyEventsPanel - dostępność", () => {
   it("lista wydarzeń nie ma naruszeń axe", async () => {
     h.pobierz.mockResolvedValue([
       zapis(),
-      zapis({
+      nieoplacony({
         registrationId: "44444444-4444-4444-8444-444444444444",
         eventSlug: "forum-baltyckie",
         eventTitlePl: "Forum Bałtyckie",
-        paymentStatus: "unpaid",
-        orderStatus: "pending",
-        paidAt: null,
       }),
     ]);
     const { container } = renderWithQueryClient(<MyEventsPanel />);

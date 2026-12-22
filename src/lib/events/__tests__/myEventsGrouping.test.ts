@@ -1,39 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { awaitsPayment, bucketOf, groupMyEvents } from "@/lib/events/myEventsGrouping";
+import { bucketOf, groupMyEvents } from "@/lib/events/myEventsGrouping";
 import type { ParticipantRegistration } from "@/lib/events/participantTicketsApi";
+import { makeParticipantRegistration } from "@/test/events/participantFixtures";
 
 function registration(overrides: Partial<ParticipantRegistration> = {}): ParticipantRegistration {
-  const base: ParticipantRegistration = {
-    registrationId: "r1",
-    eventId: "e1",
-    ticketTypeId: "t1",
-    status: "approved",
-    paymentStatus: "paid",
-    createdAt: null,
-    cancelledAt: null,
-    paidAt: null,
-    waitlistPosition: null,
-    promotedAt: null,
-    notifyEmail: true,
-    notifySms: false,
-    participantReason: null,
-    decisionSource: null,
-    eventSlug: "szczyt",
-    eventTitlePl: "Szczyt",
-    eventTitleEn: "Summit",
+  return makeParticipantRegistration({
     eventStartsAt: "2026-10-01T09:00:00.000Z",
     eventEndsAt: null,
-    eventTimezone: "Europe/Warsaw",
-    orderStatus: "paid",
-    amountCents: 19900,
-    refundedCents: 0,
-    currency: "PLN",
-    paymentShared: false,
-    refundState: null,
-    webhooks: [],
-  };
-  return { ...base, ...overrides };
+    ...overrides,
+  });
 }
 
 const NOW = new Date("2026-09-01T00:00:00.000Z");
@@ -81,29 +57,31 @@ describe("myEventsGrouping", () => {
     expect(bucketOf(registration({ eventStartsAt: "2026-08-25T20:00:00.000Z" }), NOW)).toBe("past");
   });
 
-  it("do zapłaty jest tylko żywe zgłoszenie z kwotą i bez opłacenia", () => {
-    expect(awaitsPayment(registration({ paymentStatus: "unpaid", orderStatus: "pending" }))).toBe(
-      true,
+  it("wydarzenie bez czytelnej daty stoi na końcu nadchodzących, nie w archiwum", () => {
+    const groups = groupMyEvents(
+      [
+        registration({ registrationId: "bez-daty", eventStartsAt: null }),
+        registration({ registrationId: "zepsuta", eventStartsAt: "wkrótce" }),
+        registration({ registrationId: "z-data" }),
+      ],
+      NOW,
     );
-    expect(awaitsPayment(registration())).toBe(false);
-    expect(awaitsPayment(registration({ amountCents: 0 }))).toBe(false);
-    expect(
-      awaitsPayment(
-        registration({
-          paymentStatus: "unpaid",
-          orderStatus: "pending",
-          cancelledAt: "2026-08-01T00:00:00.000Z",
-        }),
-      ),
-    ).toBe(false);
+    expect(groups.upcoming.map((entry) => entry.registrationId)).toEqual([
+      "z-data",
+      "bez-daty",
+      "zepsuta",
+    ]);
+    expect(groups.past).toEqual([]);
   });
-});
 
-describe("isFreeRegistration", () => {
-  it("never treats an unpaid registration without an order amount as free", async () => {
-    const { isFreeRegistration, awaitsPayment } = await import("../myEventsGrouping");
-    const item = registration({ paymentStatus: "unpaid", orderStatus: null, amountCents: null });
-    expect(awaitsPayment(item)).toBe(true);
-    expect(isFreeRegistration(item)).toBe(false);
+  it("trwające rosnąco: pierwsze to, które zaczęło się najwcześniej", () => {
+    const groups = groupMyEvents(
+      [
+        registration({ registrationId: "pozniej", eventStartsAt: "2026-08-31T20:00:00.000Z" }),
+        registration({ registrationId: "wczesniej", eventStartsAt: "2026-08-31T08:00:00.000Z" }),
+      ],
+      NOW,
+    );
+    expect(groups.current.map((entry) => entry.registrationId)).toEqual(["wczesniej", "pozniej"]);
   });
 });

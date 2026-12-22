@@ -27,12 +27,12 @@ z ORYGINALNEJ migracji, bo inaczej test przechodziłby na fikcji.
 
 Czego brakuje i co to znaczy:
 
-| Brak                  | Skutek                                                                                                                                         |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pgvector`            | funkcje semantyczne jadą na atrapie typu (domyślnie; `--no-vector-stub` ją wyłącza); sprawdzamy składnię i widoczność, nie jakość wyszukiwania |
-| `pg_cron`             | harmonogram wołamy ręcznie, nie sprawdzamy planowania                                                                                          |
-| `pgtap`               | asercje są gołym SQL-em, nie planem TAP                                                                                                        |
-| konfiguracja `polish` | **nie istnieje też w standardowym PostgreSQL 16** - i to jest ustalenie, nie ograniczenie harnessu                                             |
+| Brak                  | Skutek                                                                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `pgvector` w CI       | bez pakietu `postgresql-16-pgvector` funkcje semantyczne jadą na atrapie typu; sprawdzamy składnię i widoczność, nie jakość wyszukiwania |
+| `pg_cron`             | harmonogram wołamy ręcznie, nie sprawdzamy planowania                                                                                    |
+| `pgtap`               | asercje są gołym SQL-em, nie planem TAP                                                                                                  |
+| konfiguracja `polish` | **nie istnieje też w standardowym PostgreSQL 16** - i to jest ustalenie, nie ograniczenie harnessu                                       |
 
 ## Użycie
 
@@ -40,7 +40,13 @@ Czego brakuje i co to znaczy:
 bun run scripts/pg-harness/run.sh                      # migracje modułu + testy
 bun run scripts/pg-harness/run.sh --keep               # zostaw bazę do ręcznego grzebania
 bun run scripts/pg-harness/run.sh --only 2026080809    # tylko migracje z tym prefiksem
+bun run scripts/pg-harness/run.sh --vector-stub        # atrapa typu wektorowego, jak w CI
+bun run scripts/pg-harness/run.sh --no-vector-stub     # tylko prawdziwy pgvector, inaczej błąd
 ```
+
+Bez flagi skrypt sam wybiera: zainstalowany pgvector włącza jako rozszerzenie (typ
+`vector(768)`, operator `<=>` i indeks HNSW są prawdziwe), a gdy pakietu nie ma, stawia
+atrapę. Pierwsza linia po `harness: OK` mówi, na czym jechał przebieg.
 
 Skrypt stawia instancję na `/tmp/nespg`, wykonuje harness, potem migracje
 w kolejności, potem `runtime_test.sql`.

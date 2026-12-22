@@ -13,7 +13,9 @@
 //
 // WŁASNA WIDOCZNOŚĆ JEST OBOK LISTY, NIE W USTAWIENIACH KONTA. Uczestnik
 // podejmuje tę decyzję dokładnie wtedy, gdy widzi, co ona znaczy - patrząc na
-// listę, na której sam się znajduje.
+// listę, na której sam się znajduje. Gdy konto jest UKRYTE albo należy do innego
+// serwisu, przełącznik wydarzenia nie ma skutku - `OwnVisibilityArea` stawia
+// wtedy w jego miejscu wyjaśnienie.
 import { useState } from "react";
 import { CalendarPlus, Loader2, Search, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -43,6 +45,7 @@ import {
   useSetDirectoryVisibility,
 } from "@/lib/events/useMyMeetings";
 import { MeetingInviteDialog } from "@/components/events/meetings/MeetingInviteDialog";
+import { OwnVisibilityArea } from "@/components/events/participant/molecules/AccountVisibilityNotice";
 import { ensureI18n as ensureEventMeetingsI18n } from "@/lib/i18n-event-meetings";
 
 ensureEventMeetingsI18n();
@@ -123,30 +126,35 @@ export function ParticipantDirectoryPanel({
       </header>
 
       {/* --------------------------------------------------- własna widoczność */}
-      <label className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5">
-        <Switch
-          checked={!data.optedOut}
-          disabled={visibility.isPending}
-          onCheckedChange={(next) =>
-            visibility.mutate(next, {
-              onError: (error) => toast.error(t(meetingErrorI18nKey(error))),
-            })
-          }
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm text-foreground">
-            {t("eventMeetings.participant.directory.listedLabel")}
+      <OwnVisibilityArea
+        discoverable={data.myDiscoverable}
+        accountElsewhere={data.myAccountElsewhere}
+      >
+        <label className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5">
+          <Switch
+            checked={!data.optedOut}
+            disabled={visibility.isPending}
+            onCheckedChange={(next) =>
+              visibility.mutate(next, {
+                onError: (error) => toast.error(t(meetingErrorI18nKey(error))),
+              })
+            }
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm text-foreground">
+              {t("eventMeetings.participant.directory.listedLabel")}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {t("eventMeetings.participant.directory.listedHint")}
+            </span>
           </span>
-          <span className="block text-xs text-muted-foreground">
-            {t("eventMeetings.participant.directory.listedHint")}
-          </span>
-        </span>
-        <Badge variant={data.optedOut ? "outline" : "secondary"}>
-          {data.optedOut
-            ? t("eventMeetings.participant.directory.listedOff")
-            : t("eventMeetings.participant.directory.listedOn")}
-        </Badge>
-      </label>
+          <Badge variant={data.optedOut ? "outline" : "secondary"}>
+            {data.optedOut
+              ? t("eventMeetings.participant.directory.listedOff")
+              : t("eventMeetings.participant.directory.listedOn")}
+          </Badge>
+        </label>
+      </OwnVisibilityArea>
 
       {/* ------------------------------------------------------------ filtry */}
       <div className="flex flex-wrap items-center gap-2">

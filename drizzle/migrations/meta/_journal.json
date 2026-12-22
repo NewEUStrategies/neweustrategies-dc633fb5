@@ -3144,6 +3144,41 @@
       "when": 1796374738979,
       "tag": "0448_club_event_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 449,
+      "version": "7",
+      "when": 1796374798979,
+      "tag": "0449_event_directories_consent_and_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 450,
+      "version": "7",
+      "when": 1796374858979,
+      "tag": "0450_event_meeting_contact_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 451,
+      "version": "7",
+      "when": 1796374918979,
+      "tag": "0451_event_registrations_status_and_directory_reach",
+      "breakpoints": true
+    },
+    {
+      "idx": 452,
+      "version": "7",
+      "when": 1796374978979,
+      "tag": "0452_search_autosuggest_public_presence",
+      "breakpoints": true
+    },
+    {
+      "idx": 453,
+      "version": "7",
+      "when": 1796375038979,
+      "tag": "0453_event_speaker_contact_participants_only",
+      "breakpoints": true
     }
   ]
 }

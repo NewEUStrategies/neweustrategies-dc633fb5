@@ -4,6 +4,16 @@
 // The pl/en objects are exported so the parity test can verify both trees
 // stay structurally identical (same rule as the core locale files).
 import i18n from "./i18n";
+import { accountVisibilityEn, accountVisibilityPl } from "./i18n-account-visibility";
+
+/**
+ * Opis zgody w profilu: te same zdania o skutkach, co na karcie przy listach
+ * wydarzenia. Jedno źródło, bo to jedna zgoda - kopia rozjechałaby się przy
+ * pierwszej poprawce i ktoś zgadzałby się na co innego, niż działa.
+ */
+function consentHint(intro: string, effects: Readonly<Record<string, string>>): string {
+  return [intro, ...Object.values(effects)].join(" ");
+}
 
 export const chatPl = {
   chat: {
@@ -454,19 +464,22 @@ export const chatPl = {
       "Zaloguj się lub utwórz konto, aby wyszukiwać innych użytkowników i rozpoczynać rozmowy.",
     discoverBannerTitle: "Twój profil jest niewidoczny w wyszukiwarce",
     discoverBannerBody:
-      "Włącz widoczność, aby inni zarejestrowani użytkownicy mogli Cię znaleźć i napisać do Ciebie.",
+      "Włącz widoczność, aby zalogowani użytkownicy mogli Cię znaleźć i zaprosić do sieci kontaktów. Prywatną rozmowę na czacie zaczną dopiero, gdy przyjmiesz zaproszenie. Ustawienie działa w całym serwisie: pojawisz się też na listach uczestników wydarzeń, w giełdzie spotkań, w klubach, w dossier i na tablicy kontrybutorów.",
     discoverBannerOnTitle: "Twój profil jest widoczny w wyszukiwarce",
-    discoverBannerOnBody: "Inni zarejestrowani użytkownicy mogą Cię znaleźć i napisać do Ciebie.",
+    discoverBannerOnBody:
+      "Zalogowani użytkownicy mogą Cię znaleźć i zaprosić do sieci kontaktów. Prywatną rozmowę na czacie zaczną dopiero, gdy przyjmiesz zaproszenie. Ustawienie działa w całym serwisie: widać Cię też na listach uczestników wydarzeń, w giełdzie spotkań, w klubach, w dossier i na tablicy kontrybutorów.",
   },
   profilePrivacy: {
     section: "Prywatność i widoczność",
-    discoverableLabel: "Widoczność w wewnętrznej wyszukiwarce osób",
-    discoverableHint:
-      "Ty decydujesz: po włączeniu Twój profil (imię i nazwisko lub nazwa, zdjęcie, stanowisko, firma) będzie indeksowany w wewnętrznej wyszukiwarce osób i widoczny dla innych zarejestrowanych użytkowników, którzy będą mogli napisać do Ciebie na czacie.",
+    discoverableLabel: "Widoczność konta w serwisie",
+    discoverableHint: consentHint(
+      "Ty decydujesz, czy Twój profil jest widoczny w całym serwisie. Oto, co daje włączenie widoczności.",
+      accountVisibilityPl.accountVisibility.effects,
+    ),
     discoverableOn: "Profil widoczny dla zalogowanych użytkowników",
     discoverableOff: "Profil ukryty - nikt nie znajdzie Cię w wyszukiwarce",
     externalNote:
-      "To ustawienie dotyczy wyłącznie wyszukiwarki WEWNĘTRZNEJ. O tym, czy Twój profil jest osiągalny poza platformą, decyduje publiczna obecność (rola redakcyjna, odznaka eksperta, publiczny profil autorski lub prelegenta, opublikowane materiały) - poniżej pokazujemy faktyczny stan, nie ogólną obietnicę.",
+      "To ustawienie dotyczy widoczności WEWNĄTRZ platformy, dla zalogowanych użytkowników. O tym, czy Twój profil jest osiągalny poza platformą, decyduje publiczna obecność (rola redakcyjna, odznaka eksperta, publiczny profil autorski lub prelegenta, opublikowane materiały) - poniżej pokazujemy faktyczny stan, nie ogólną obietnicę.",
     exposureLoading: "Sprawdzamy widoczność Twojego profilu poza platformą...",
     exposureUnknownTitle: "Nie udało się teraz ustalić widoczności zewnętrznej",
     exposureUnknownBody:
@@ -938,19 +951,23 @@ export const chatEn = {
     membersOnlyTitle: "People search is available after signing in",
     membersOnlyBody: "Sign in or create an account to search other users and start conversations.",
     discoverBannerTitle: "Your profile is hidden from the people search",
-    discoverBannerBody: "Enable visibility so other registered users can find you and message you.",
+    discoverBannerBody:
+      "Turn on visibility so signed-in users can find you and invite you to their contact network. They can start a private chat with you only after you accept. The setting works across the whole site: you will also appear on event attendee lists, in the meeting exchange, in clubs, in dossiers and on the contributor board.",
     discoverBannerOnTitle: "Your profile is visible in the people search",
-    discoverBannerOnBody: "Other registered users can find you and message you.",
+    discoverBannerOnBody:
+      "Signed-in users can find you and invite you to their contact network. They can start a private chat with you only after you accept. The setting works across the whole site: you also appear on event attendee lists, in the meeting exchange, in clubs, in dossiers and on the contributor board.",
   },
   profilePrivacy: {
     section: "Privacy & visibility",
-    discoverableLabel: "Visibility in the internal people search",
-    discoverableHint:
-      "You decide: when enabled, your profile (name, photo, job title, company) is indexed by the internal people search and visible to other registered users, who can then message you in chat.",
+    discoverableLabel: "Account visibility on this site",
+    discoverableHint: consentHint(
+      "You decide whether your profile is visible across the whole site. Here is what turning it on does.",
+      accountVisibilityEn.accountVisibility.effects,
+    ),
     discoverableOn: "Profile visible to signed-in users",
     discoverableOff: "Profile hidden - nobody can find you in the search",
     externalNote:
-      "This setting covers the INTERNAL people search only. Whether your profile is reachable outside the platform depends on your public presence (editorial role, expert badge, public author or speaker profile, published material) - the actual state is shown below, instead of a blanket promise.",
+      "This setting controls visibility INSIDE the platform, for signed-in users. Whether your profile is reachable outside the platform depends on your public presence (editorial role, expert badge, public author or speaker profile, published material) - the actual state is shown below, instead of a blanket promise.",
     exposureLoading: "Checking how visible your profile is outside the platform...",
     exposureUnknownTitle: "External visibility could not be determined right now",
     exposureUnknownBody:

@@ -670,7 +670,7 @@ export const eventFrontPl = {
       searchLabel: "Szukaj uczestnika",
       allGroups: "Wszyscy",
       empty:
-        "Nikt jeszcze nie włączył widoczności na tym wydarzeniu. Możesz być pierwszy - przełącznik jest wyżej.",
+        "Na liście nie ma jeszcze nikogo. Pojawiają się na niej tylko osoby z widocznym kontem, które nie wyłączyły widoczności na tym wydarzeniu.",
       emptyFiltered: "Nikt na liście nie odpowiada temu zapytaniu.",
       loading: "Odświeżamy listę…",
       prevPage: "Poprzednie",
@@ -682,21 +682,20 @@ export const eventFrontPl = {
       notRegisteredBody: "Listę uczestników pokazujemy tylko osobom zapisanym na to wydarzenie.",
       chathamTitle: "To spotkanie działa w regule Chatham House",
       chathamBody:
-        "Nazwisk nie pokazujemy - ani na tej stronie, ani nikomu innemu. Możemy powiedzieć, ilu was będzie i w jakich grupach.",
-      groupsHeading: "Kto będzie na sali",
+        "Uczestnicy nie widzą listy nazwisk. Podajemy tylko liczbę osób z widocznym kontem, które nie ukryły się na tym wydarzeniu, w podziale na grupy.",
+      groupsHeading: "Widoczni uczestnicy według grup",
       groupCount_one: "{{count}} osoba",
       groupCount_few: "{{count}} osoby",
       groupCount_many: "{{count}} osób",
       groupCount_other: "{{count}} osób",
-      visibilityHeading: "Moja widoczność",
-      listedLabel: "Jesteś widoczny dla innych uczestników",
+      listedLabel: "Widoczność na liście uczestników",
       listedHint:
-        "Pokazujemy imię, nazwisko, stanowisko i firmę. Nigdy adresu poczty ani telefonu.",
-      listedOn: "Widoczny",
-      listedOff: "Ukryty",
-      profileHiddenLabel: "Twój profil jest ukryty w całym serwisie",
-      profileHiddenHint:
-        "Dopóki w ustawieniach profilu masz wyłączoną widoczność, nie pokażemy Cię na żadnej liście uczestników - także po włączeniu przełącznika tutaj.",
+        "Po włączeniu uczestnicy tego wydarzenia widzą Twoją wizytówkę: imię i nazwisko, zdjęcie, stanowisko, firmę oraz informacje z profilu, takie jak opis i linki. Adres e-mail i telefon tylko wtedy, gdy udostępnisz je w swoim profilu na wydarzenie.",
+      // Przy Chatham House listy nazwisk nie ma, a wypisanie się nadal zmienia liczbę.
+      listedHintChatham:
+        "Dopóki obowiązuje reguła Chatham House, uczestnicy nie widzą listy nazwisk. Przełącznik decyduje teraz tylko o tym, czy liczymy Cię w podsumowaniu.",
+      listedOn: "Włączona",
+      listedOff: "Wyłączona",
     },
 
     // ---------------------------------------------------------------------
@@ -1335,7 +1334,7 @@ export const eventFrontEn = {
       searchLabel: "Search attendees",
       allGroups: "Everyone",
       empty:
-        "Nobody has turned visibility on for this event yet. You can be the first - the switch is above.",
+        "There is nobody on the list yet. It only includes people whose account is visible and who have not turned their visibility off for this event.",
       emptyFiltered: "Nobody on the list matches this search.",
       loading: "Refreshing the list…",
       prevPage: "Previous",
@@ -1347,18 +1346,17 @@ export const eventFrontEn = {
       notRegisteredBody: "We only show the attendee list to people registered for this event.",
       chathamTitle: "This meeting runs under the Chatham House Rule",
       chathamBody:
-        "We do not show names - not here and not to anyone else. We can tell you how many of you there will be, and in which groups.",
-      groupsHeading: "Who will be in the room",
+        "Attendees do not see a list of names. We only give the number of people with a visible account who have not hidden themselves at this event, broken down by group.",
+      groupsHeading: "Visible attendees by group",
       groupCount_one: "{{count}} person",
       groupCount_other: "{{count}} people",
-      visibilityHeading: "My visibility",
-      listedLabel: "You are visible to other attendees",
-      listedHint: "We show your name, job title and company. Never your email or phone.",
-      listedOn: "Visible",
-      listedOff: "Hidden",
-      profileHiddenLabel: "Your profile is hidden across the site",
-      profileHiddenHint:
-        "While visibility is off in your profile settings, we will not show you on any attendee list - even with the switch here turned on.",
+      listedLabel: "Visibility on the attendee list",
+      listedHint:
+        "When this is on, attendees of this event see your card: name, photo, job title, company and profile details such as your bio and links. Your e-mail and phone only if you share them in your event profile.",
+      listedHintChatham:
+        "While the Chatham House Rule applies, attendees do not see a list of names. For now the switch only decides whether we count you in the summary.",
+      listedOn: "On",
+      listedOff: "Off",
     },
 
     // ---------------------------------------------------------------------

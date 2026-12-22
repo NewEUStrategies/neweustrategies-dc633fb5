@@ -464,6 +464,22 @@ describe("blok zapisów - kontrolka powstaje TYLKO tam, gdzie zapis ma szansę p
     expect(h.toastOk).toEqual(["community.events.toastGoing"]);
   });
 
+  it("zapis odświeża otwartą wcześniej kartę prelegenta - uczestnik widzi na niej kontakt", async () => {
+    h.user = USER;
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    try {
+      await renderOverview();
+      await act(async () => {
+        fireEvent.click(within(blokZapisow()).getByRole("button"));
+      });
+      await waitFor(() =>
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: ["event-speaker-detail", EVENT_ID] }),
+      );
+    } finally {
+      invalidate.mockRestore();
+    }
+  });
+
   it("zapisany klika PONOWNIE i to WYCOFUJE zapis, a nie zapisuje drugi raz", async () => {
     // Ten sam przycisk w dwóch stanach. Bez cofnięcia uczestnik nie ma z tej
     // strony żadnej drogi wypisania się - a miejsce zostaje zajęte.

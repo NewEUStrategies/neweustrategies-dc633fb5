@@ -126,7 +126,7 @@ afterEach(() => {
 
 describe("klucze pamieci podrecznej", () => {
   it("widz jest w kluczu tam, gdzie baza personalizuje odpowiedz", () => {
-    // Cztery zapytania oddaja co innego gosciowi i co innego zalogowanemu.
+    // Te zapytania oddaja co innego gosciowi i co innego zalogowanemu.
     // Wspolna szuflada znaczy: program bez wlasnych zapisow zaraz po
     // zalogowaniu albo pozycje menu partnera widoczne dla goscia po wylogowaniu.
     for (const build of [
@@ -134,6 +134,7 @@ describe("klucze pamieci podrecznej", () => {
       publicEventKeys.menu,
       publicEventKeys.agenda,
       publicEventKeys.discussions,
+      publicEventKeys.speakerSessions,
     ]) {
       expect(build(SLUG, ANON)).not.toEqual(build(SLUG, USER));
       expect(build(SLUG, USER).slice(0, 2)).toEqual(publicEventKeys.event(SLUG));
@@ -165,6 +166,15 @@ describe("klucze pamieci podrecznej", () => {
     // o pustym identyfikatorze trafialyby do jednej szuflady.
     expect(base).toContain("all");
     expect(base.slice(0, 2)).toEqual(publicEventKeys.event(SLUG));
+  });
+
+  it("mapa paneli stoi pod prefiksem listy uczestnikow, ale nie w jej szufladzie", () => {
+    // Wspolny prefiks gasi ja razem z lista (`ownVisibilityInvalidation.test.tsx`);
+    // wspolna szuflada podalaby liscie mape zamiast wierszy.
+    const lista = publicEventKeys.attendees(SLUG, USER, "", null, 0);
+    const panele = publicEventKeys.speakerSessions(SLUG, USER);
+    expect(panele.slice(0, 3)).toEqual(lista.slice(0, 3));
+    expect(publicEventKeys.attendees(SLUG, "speaker-sessions", USER, null, 0)).not.toEqual(panele);
   });
 
   it("zakladki wisza poza galezia wydarzenia, bo dotycza wielu wydarzen naraz", () => {

@@ -46,7 +46,7 @@
 // worldMapGeo.test.ts`; tutaj sprawdzamy WYŁĄCZNIE, co komponent z tym robi.
 //
 // RODO: nazwiska w etykietach są zmyślone, adresy zdjęć wskazują na example.com.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import type { MapArc } from "@/lib/maps/worldMapGeo";
@@ -67,7 +67,8 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({
 // Atrapa to adres `data:`, który happy-dom wczytuje bez sieci: render klienta wstawia
 // `<link precedence>` do `<head>`, a React odrzuca obietnicę arkusza (`_p`) przy błędzie
 // wczytania bez obsługi - adres wskazujący na nieistniejący plik dawał „Unhandled Rejection"
-// w przebiegu suity (CI na da9fde7).
+// w przebiegu suity (CI na da9fde7). Samo `data:` nie wystarcza: happy-dom domyślnie
+// zgłasza błąd dla KAŻDEGO arkusza, więc plik włącza ich wczytywanie (`beforeAll` niżej).
 const WORLD_MAP_CSS_URL = "data:text/css,.nes-world-map%7B%7D";
 vi.mock("@/components/maps/world-map.css?url", () => ({
   default: "data:text/css,.nes-world-map%7B%7D",
@@ -90,6 +91,24 @@ const EQUATOR = { lat: 0.0, lng: 10.0 };
 const oneArc: MapArc[] = [
   { start: { ...BRUSSELS, label: "Bruksela" }, end: { ...WARSAW, label: "Warszawa" } },
 ];
+
+/** Ustawienia przeglądarki happy-dom; brak kontrolera ma dać czytelny błąd, nie ciszę. */
+function happyDomSettings(): object {
+  const api: unknown = Reflect.get(window, "happyDOM");
+  const settings: unknown = typeof api === "object" && api ? Reflect.get(api, "settings") : null;
+  if (typeof settings !== "object" || !settings) throw new Error("brak `happyDOM.settings`");
+  return settings;
+}
+
+const cssLoadingBefore: unknown = Reflect.get(happyDomSettings(), "enableCSSFileLoading");
+
+beforeAll(() => {
+  Reflect.set(happyDomSettings(), "enableCSSFileLoading", true);
+});
+
+afterAll(() => {
+  Reflect.set(happyDomSettings(), "enableCSSFileLoading", cssLoadingBefore);
+});
 
 afterEach(() => {
   cleanup();

@@ -256,7 +256,7 @@ export function EventMeetingsSettingsSection({ row }: { row: AdminEventDetailRow
   ensureMeetingsI18n();
   return (
     <ModuleScreen titleKey="adminEventMeetings.nav.settings">
-      <MeetingSettingsPanel key={row.id} eventId={row.id} />
+      <MeetingSettingsPanel key={row.id} eventId={row.id} chathamHouse={row.chatham_house} />
     </ModuleScreen>
   );
 }

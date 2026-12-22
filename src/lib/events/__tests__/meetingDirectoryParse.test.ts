@@ -221,6 +221,28 @@ describe("naglowek katalogu", () => {
     expect(parseMeetingDirectory({}).optedOut).toBe(false);
   });
 
+  it("stan widocznosci konta przechodzi doslownie, a jego BRAK zostaje nieznany", () => {
+    // Starsza wersja RPC nie oddaje `my_discoverable`. Odczytanie braku jako
+    // „ukryte" kazaloby ekranowi twierdzic, ze widoczne konto jest ukryte.
+    expect(parseMeetingDirectory({ my_discoverable: true }).myDiscoverable).toBe(true);
+    expect(parseMeetingDirectory({ my_discoverable: false }).myDiscoverable).toBe(false);
+    expect(parseMeetingDirectory({}).myDiscoverable).toBeNull();
+    expect(parseMeetingDirectory({ my_discoverable: null }).myDiscoverable).toBeNull();
+    expect(parseMeetingDirectory({ my_discoverable: "false" }).myDiscoverable).toBeNull();
+  });
+
+  it("konto z innego serwisu wymaga jawnego `true` - brak pola niczego nie twierdzi", () => {
+    // Starsza wersja RPC nie oddaje `my_account_elsewhere`. Odczytanie braku jako
+    // „tak" mowiloby kazdemu, ze jego konto nalezy do innego serwisu.
+    const czytaj = (value: Parameters<typeof parseMeetingDirectory>[0]) =>
+      parseMeetingDirectory(value).myAccountElsewhere;
+    expect(czytaj({ my_account_elsewhere: true })).toBe(true);
+    expect(czytaj({ my_account_elsewhere: false })).toBe(false);
+    expect(czytaj({})).toBe(false);
+    expect(czytaj({ my_account_elsewhere: null })).toBe(false);
+    expect(czytaj({ my_account_elsewhere: "true" })).toBe(false);
+  });
+
   it("wlasny identyfikator zapisu jest wyluskiwany, bo bez niego nie ma zaproszen", () => {
     expect(parseMeetingDirectory({ my_registration_id: REG_A }).myRegistrationId).toBe(REG_A);
     expect(parseMeetingDirectory({ my_registration_id: "" }).myRegistrationId).toBeNull();

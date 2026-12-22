@@ -105,12 +105,24 @@ describe("PublicExposureNotice", () => {
     // Regresja, którą ten test zamyka: `profilePrivacy.externalNote` twierdził
     // „nigdy nie jest widoczny (...) poza platformą" mimo publicznego widoku
     // profiles_public i mimo publicznych hubów /author/$slug.
+    //
+    // Zdanie mówi, GDZIE działa przełącznik, i nie wylicza list: zamknięte
+    // „wyłącznie" przestaje być prawdą przy pierwszej nowej liście, która czyta
+    // tę samą zgodę. O widoczności poza platformą decyduje co innego.
     await i18n.changeLanguage("pl");
-    expect(i18n.t("profilePrivacy.externalNote")).not.toContain("nigdy");
-    expect(i18n.t("profilePrivacy.externalNote")).toContain("WEWNĘTRZNEJ");
+    expect(i18n.t("profilePrivacy.externalNote")).not.toMatch(/nigdy|wyłącznie/i);
+    expect(i18n.t("profilePrivacy.externalNote")).toContain(
+      "WEWNĄTRZ platformy, dla zalogowanych użytkowników",
+    );
+    expect(i18n.t("profilePrivacy.externalNote")).toMatch(/poza platformą, decyduje publiczna/);
 
     await i18n.changeLanguage("en");
-    expect(i18n.t("profilePrivacy.externalNote")).not.toContain("never");
-    expect(i18n.t("profilePrivacy.externalNote")).toContain("INTERNAL");
+    expect(i18n.t("profilePrivacy.externalNote")).not.toMatch(/\b(never|only)\b/i);
+    expect(i18n.t("profilePrivacy.externalNote")).toContain(
+      "INSIDE the platform, for signed-in users",
+    );
+    expect(i18n.t("profilePrivacy.externalNote")).toMatch(
+      /outside the platform depends on your public presence/,
+    );
   });
 });

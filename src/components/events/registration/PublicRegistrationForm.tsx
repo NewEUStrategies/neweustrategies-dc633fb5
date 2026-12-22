@@ -328,6 +328,8 @@ export function PublicRegistrationForm({ slug }: { slug: string }) {
       });
       trackAdsGoal("event_registration");
       if (outcome.kind === "registered") {
+        // Uczestnik widzi na karcie prelegenta e-mail i telefon, gość ich nie widzi.
+        void queryClient.invalidateQueries({ queryKey: ["event-speaker-detail"] });
         setResult(outcome.result);
         return;
       }
