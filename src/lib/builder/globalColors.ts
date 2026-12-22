@@ -662,7 +662,9 @@ export const GLOBAL_COLOR_GROUPS: GlobalColorGroup[] = [
         label: "Muted Text Color",
         description: "Kolor tekstu drugorzędnego (podpisy, meta).",
         hasDark: true,
-        defaultLight: "#6b7280",
+        // Ten sam odcień co wcześniejsze `#6b7280`, o ton ciemniejszy: na szarym tle
+        // etykiet, inicjałów i kalendarza tamten miał od 4,11:1 do 4,43:1.
+        defaultLight: "#646b78",
         defaultDark: "#9ca3af",
         overrides: ["--muted-foreground"],
         typography: true,
