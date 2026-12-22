@@ -123,8 +123,8 @@ describe("BlockInserter - paleta dwustopniowa", () => {
     fireEvent.click(screen.getByRole("button", { name: t("blocks.inserter.browseAll") }));
     const lista = screen.getByRole("listbox");
     expect(within(lista).getAllByRole("option").length).toBeGreaterThan(6);
-    expect(screen.getByText(t("blocks.categories.layout"))).toBeInTheDocument();
-    expect(screen.getByText(t("blocks.categories.media"))).toBeInTheDocument();
+    expect(screen.getByText(t("editorPanel.categories.layout"))).toBeInTheDocument();
+    expect(screen.getByText(t("editorPanel.categories.media"))).toBeInTheDocument();
   });
 
   it("zapytanie zawęża wyniki i chowa przycisk pełnej biblioteki", () => {

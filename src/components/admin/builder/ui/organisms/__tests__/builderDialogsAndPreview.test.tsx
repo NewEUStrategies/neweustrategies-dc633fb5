@@ -8,11 +8,13 @@
 //  2. HISTORIA SZABLONU - rewizje sekcji. Najnowsza jest „bieżąca" i NIE ma
 //     przywracania (przywracanie jej do siebie samej tworzyłoby puste
 //     rewizje), pozostałe mają oba działania.
-//  3. PODGLĄD ŻYWY WIDGETU - miniatura w panelu właściwości. Zwinięcie jest
-//     zapamiętywane w `localStorage`, a wymuszony hover działa TYLKO dla
-//     widgetów, w których w ogóle da się go pokazać.
+//  3. PODGLĄD ŻYWY WIDGETU - miniatura w opcjach widgetu, domyślnie zwinięta.
+//     Rozwinięcie jest zapamiętywane w przeglądarce, a wymuszony hover działa
+//     TYLKO dla widgetów, w których w ogóle da się go pokazać.
+import type { ComponentProps } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { resetPanelSections } from "@/components/admin/editor-panel/panelSections";
 import type { SectionNode, WidgetNode } from "@/lib/builder/types";
 import type { TemplateRevision } from "@/lib/builder/templates";
 import EmptyContainerPickerBox from "../EmptyContainerPickerBox";
@@ -232,39 +234,38 @@ describe("WidgetLivePreview", () => {
     content: {},
   });
 
-  it("domyślnie jest rozwinięty i pokazuje widok widgetu", () => {
+  /** Podgląd z rozwiniętą grupą - domyślnie jest zwinięta (kanwa stoi obok). */
+  const renderOpen = (props: Partial<ComponentProps<typeof WidgetLivePreview>> = {}) => {
+    const view = render(
+      <WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" {...props} />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    return view;
+  };
+
+  beforeEach(() => resetPanelSections());
+
+  it("domyślnie jest zwinięty, a po rozwinięciu pokazuje widok widgetu", () => {
     render(<WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />);
+    expect(screen.queryByTestId("widok-widgetu")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
     expect(screen.getByTestId("widok-widgetu").textContent).toBe("text/pl");
   });
 
-  it("zwinięcie zapamiętuje się w pamięci przeglądarki", () => {
-    const { unmount } = render(
-      <WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />,
-    );
-    fireEvent.click(screen.getByRole("button", { expanded: true }));
-    expect(screen.queryByTestId("widok-widgetu")).toBeNull();
-    expect(window.localStorage.getItem("builder.widget-live-preview.open")).toBe("0");
-    unmount();
-    // Kolejne otwarcie panelu ma pamiętać wybór redaktora.
-    render(<WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />);
-    expect(screen.queryByTestId("widok-widgetu")).toBeNull();
-  });
-
-  it("zapisana zgoda przywraca podgląd rozwinięty", () => {
-    window.localStorage.setItem("builder.widget-live-preview.open", "1");
+  it("rozwinięcie zapamiętuje się w pamięci przeglądarki", () => {
+    renderOpen().unmount();
+    // Nowa karta: stan modułu przepada, zostaje magazyn przeglądarki.
+    resetPanelSections();
     render(<WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />);
     expect(screen.getByTestId("widok-widgetu")).toBeTruthy();
   });
 
   it("wymuszony hover jest tylko dla widgetów, w których da się go pokazać", () => {
-    const { unmount } = render(
-      <WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />,
-    );
+    renderOpen().unmount();
     expect(screen.queryByText("builder.widgetProps.hoverPreview")).toBeNull();
-    unmount();
-    render(
-      <WidgetLivePreview widget={widget("social-icons")} lang="pl" device="mobile" mode="light" />,
-    );
+    resetPanelSections();
+    localStorage.clear();
+    renderOpen({ widget: widget("social-icons"), device: "mobile" });
     const toggle = screen.getByText("builder.widgetProps.hoverPreview").closest("button");
     if (!toggle) throw new Error("test: brak przełącznika hoveru");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
@@ -273,9 +274,12 @@ describe("WidgetLivePreview", () => {
   });
 
   it("wymuszony hover znaczy scenę tym samym atrybutem co strona publiczna", () => {
-    const { container } = render(
-      <WidgetLivePreview widget={widget("social-icons")} lang="en" device="tablet" mode="dark" />,
-    );
+    const { container } = renderOpen({
+      widget: widget("social-icons"),
+      lang: "en",
+      device: "tablet",
+      mode: "dark",
+    });
     fireEvent.click(screen.getByText("builder.widgetProps.hoverPreview"));
     const stage = container.querySelector<HTMLElement>(
       '[data-builder-renderer="widget-props-preview"]',
@@ -289,9 +293,7 @@ describe("WidgetLivePreview", () => {
   it("scena niesie znacznik typografii motywu, jak renderer kanwy i strony", () => {
     // Bez znacznika nagłówki bez własnej typografii widgetu dostawały w panelu
     // `revert` z arkusza admina zamiast rozmiaru z kanwy.
-    const { container } = render(
-      <WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />,
-    );
+    const { container } = renderOpen();
     const stage = container.querySelector<HTMLElement>(
       '[data-builder-renderer="widget-props-preview"]',
     );
@@ -299,9 +301,7 @@ describe("WidgetLivePreview", () => {
   });
 
   it("tryb ciemny maluje scenę ciemnym tłem", () => {
-    const { container } = render(
-      <WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="dark" />,
-    );
+    const { container } = renderOpen({ mode: "dark" });
     const stage = container.querySelector<HTMLElement>(
       '[data-builder-renderer="widget-props-preview"]',
     );
@@ -316,7 +316,7 @@ describe("WidgetLivePreview", () => {
     const setItem = vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
       throw new Error("storage zablokowany");
     });
-    render(<WidgetLivePreview widget={widget()} lang="pl" device="desktop" mode="light" />);
+    renderOpen();
     // Tryb prywatny blokuje `localStorage`. Zapamiętanie zwinięcia jest
     // wygodą, a nie warunkiem działania panelu.
     expect(screen.getByTestId("widok-widgetu")).toBeTruthy();
@@ -327,9 +327,8 @@ describe("WidgetLivePreview", () => {
   });
 
   it("zwinięcie ukrywa też przełącznik hoveru", () => {
-    render(
-      <WidgetLivePreview widget={widget("social-icons")} lang="pl" device="desktop" mode="light" />,
-    );
+    renderOpen({ widget: widget("social-icons") });
+    expect(screen.getByText("builder.widgetProps.hoverPreview")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { expanded: true }));
     expect(screen.queryByText("builder.widgetProps.hoverPreview")).toBeNull();
   });

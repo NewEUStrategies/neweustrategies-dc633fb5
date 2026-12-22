@@ -109,13 +109,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Twitter as XIcon } from "@/lib/icons/brandIcons";
+import type { ElementCategory } from "@/lib/content-model/elementCategories";
 
 export interface BlockSpec {
   type: BlockType;
   label: string;
   description: string;
   icon: LucideIcon;
-  category: "text" | "media" | "layout" | "dynamic" | "widgets" | "forms" | "marketing" | "data";
+  /** Wspólna taksonomia obu edytorów - patrz `content-model/elementCategories`. */
+  category: ElementCategory;
   /** Tworzy domyślną instancję bloku. */
   create: () => Block;
 }
@@ -126,7 +128,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Akapit",
     description: "Tekst z formatowaniem inline.",
     icon: Type,
-    category: "text",
+    category: "basic",
     create: () => ({ id: newBlockId(), type: "paragraph", data: { html: "" } }),
   },
   heading: {
@@ -134,7 +136,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Nagłówek",
     description: "H2, H3 lub H4 z opcjonalnym anchorem.",
     icon: HeadingIcon,
-    category: "text",
+    category: "basic",
     create: () => ({ id: newBlockId(), type: "heading", data: { level: 2, text: "", anchor: "" } }),
   },
   image: {
@@ -142,7 +144,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Obraz",
     description: "Pojedynczy obraz z podpisem.",
     icon: ImageIcon,
-    category: "media",
+    category: "basic",
     create: () => ({
       id: newBlockId(),
       type: "image",
@@ -154,7 +156,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Lista",
     description: "Lista numerowana lub punktowana.",
     icon: ListIcon,
-    category: "text",
+    category: "basic",
     create: () => ({ id: newBlockId(), type: "list", data: { ordered: false, items: [""] } }),
   },
   quote: {
@@ -162,7 +164,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Cytat",
     description: "Wyróżniony cytat z opcjonalnym autorem.",
     icon: QuoteIcon,
-    category: "text",
+    category: "basic",
     create: () => ({ id: newBlockId(), type: "quote", data: { text: "", cite: "" } }),
   },
   code: {
@@ -170,12 +172,12 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Kod",
     description: "Blok kodu z podświetlaniem.",
     icon: CodeIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({ id: newBlockId(), type: "code", data: { lang: "ts", code: "" } }),
   },
   embed: {
     type: "embed",
-    label: "Embed",
+    label: "Osadzenie",
     description: "YouTube, Vimeo, X - z URL.",
     icon: PlaySquare,
     category: "media",
@@ -202,12 +204,12 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Separator",
     description: "Linia rozdzielająca.",
     icon: Minus,
-    category: "layout",
+    category: "basic",
     create: () => ({ id: newBlockId(), type: "separator", data: { variant: "line" } }),
   },
   callout: {
     type: "callout",
-    label: "Callout",
+    label: "Ramka informacyjna",
     description: "Info / warning / success / danger.",
     icon: AlertCircle,
     category: "text",
@@ -218,7 +220,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Tabela",
     description: "Wiersze i kolumny.",
     icon: TableIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({ id: newBlockId(), type: "table", data: { rows: [[""]], header: false } }),
   },
   button: {
@@ -226,7 +228,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Przycisk",
     description: "Etykieta + link.",
     icon: MousePointer2,
-    category: "layout",
+    category: "basic",
     create: () => ({
       id: newBlockId(),
       type: "button",
@@ -246,15 +248,15 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "HTML",
     description: "Surowy HTML (sanitizowany).",
     icon: FileCode,
-    category: "widgets",
+    category: "text",
     create: () => ({ id: newBlockId(), type: "html", data: { html: "" } }),
   },
   liveblog: {
     type: "liveblog",
-    label: "Live Blog",
+    label: "Relacja na żywo",
     description: "Wpisy na żywo z auto-odświeżaniem (timestamped).",
     icon: RadioIcon,
-    category: "widgets",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "liveblog",
@@ -263,7 +265,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   review: {
     type: "review",
-    label: "Recenzja (Review Box)",
+    label: "Recenzja",
     description: "Ocena z paskami kryteriów + CTA (Foxiz-style).",
     icon: StarIcon,
     category: "marketing",
@@ -301,10 +303,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   spoiler: {
     type: "spoiler",
-    label: "Spoiler / Rozwijany",
+    label: "Spoiler",
     description: "Ukryty blok, otwierany po kliknięciu.",
     icon: SpoilerIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({
       id: newBlockId(),
       type: "spoiler",
@@ -316,7 +318,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "FAQ",
     description: "Lista pytań i odpowiedzi (schema.org FAQPage).",
     icon: FaqIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({
       id: newBlockId(),
       type: "faq",
@@ -331,7 +333,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Spis treści",
     description: "Auto-generowany z nagłówków H2/H3.",
     icon: TocIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({
       id: newBlockId(),
       type: "toc",
@@ -340,7 +342,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   newsletter: {
     type: "newsletter",
-    label: "Newsletter (inline)",
+    label: "Newsletter",
     description: "Formularz zapisu osadzony w treści wpisu.",
     icon: MailIcon,
     category: "forms",
@@ -375,10 +377,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   xquote: {
     type: "xquote",
-    label: "X Quote (Click-to-Tweet)",
+    label: "Cytat do udostępnienia (X)",
     description: "Wyróżniony cytat w stylu X/Twittera z udostępnianiem.",
     icon: XIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({
       id: newBlockId(),
       type: "xquote",
@@ -387,10 +389,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   compare: {
     type: "compare",
-    label: "Before / After",
+    label: "Przed i po",
     description: "Slider porównujący dwa obrazy.",
     icon: CompareIcon,
-    category: "widgets",
+    category: "media",
     create: () => ({
       id: newBlockId(),
       type: "compare",
@@ -407,7 +409,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Podgląd linku",
     description: "Linki z opcjonalnym podglądem strony po najechaniu.",
     icon: LinkPreviewIcon,
-    category: "widgets",
+    category: "text",
     create: () => ({
       id: newBlockId(),
       type: "link-preview",
@@ -478,7 +480,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "lost-password-form": {
     type: "lost-password-form",
-    label: "Reset hasła (zapomniałem)",
+    label: "Odzyskiwanie hasła",
     description: "Formularz wysyłki linku resetującego hasło.",
     icon: LostPasswordIcon,
     category: "forms",
@@ -524,7 +526,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   // ===== Gutenberg core - batch 1 =====
   audio: {
     type: "audio",
-    label: "Plik dźwiękowy",
+    label: "Dźwięk",
     description: "Odtwarzacz audio (mp3, ogg, wav).",
     icon: AudioIcon,
     category: "media",
@@ -580,10 +582,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   spacer: {
     type: "spacer",
-    label: "Odstęp",
+    label: "Odstęp pionowy",
     description: "Pusta przestrzeń pionowa.",
     icon: SpacerIcon,
-    category: "layout",
+    category: "basic",
     create: () => ({ id: newBlockId(), type: "spacer", data: { height: 40 } }),
   },
   "page-break": {
@@ -591,15 +593,15 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Podział strony",
     description: "Dzieli wpis na strony (paginacja).",
     icon: PageBreakIcon,
-    category: "layout",
+    category: "text",
     create: () => ({ id: newBlockId(), type: "page-break", data: {} }),
   },
   "read-more": {
     type: "read-more",
-    label: "Więcej",
+    label: "Czytaj dalej",
     description: "Granica zajawki (Read More).",
     icon: MoreIcon,
-    category: "layout",
+    category: "text",
     create: () => ({ id: newBlockId(), type: "read-more", data: { text: "Czytaj dalej" } }),
   },
   pullquote: {
@@ -612,7 +614,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   preformatted: {
     type: "preformatted",
-    label: "Wstępnie sformatowany",
+    label: "Tekst preformatowany",
     description: "Zachowuje spacje i nowe linie (<pre>).",
     icon: PreformattedIcon,
     category: "text",
@@ -673,10 +675,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   buttons: {
     type: "buttons",
-    label: "Przyciski",
+    label: "Grupa przycisków",
     description: "Grupa przycisków w jednej linii.",
     icon: ButtonsIcon,
-    category: "layout",
+    category: "basic",
     create: () => ({
       id: newBlockId(),
       type: "buttons",
@@ -685,10 +687,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "social-icons": {
     type: "social-icons",
-    label: "Ikony społeczności",
+    label: "Ikony społecznościowe",
     description: "Linki do mediów społecznościowych.",
     icon: SocialIcon,
-    category: "layout",
+    category: "site",
     create: () => ({
       id: newBlockId(),
       type: "social-icons",
@@ -697,10 +699,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   search: {
     type: "search",
-    label: "Wyszukiwarka",
+    label: "Formularz wyszukiwania",
     description: "Formularz wyszukiwania witryny.",
     icon: SearchIcon,
-    category: "layout",
+    category: "forms",
     create: () => ({
       id: newBlockId(),
       type: "search",
@@ -712,7 +714,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Najnowsze wpisy",
     description: "Lista lub siatka ostatnich publikacji.",
     icon: LatestPostsIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "latest-posts",
@@ -722,18 +724,18 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   // ===== Gutenberg core - batch 3 (taxonomy + widgets) =====
   "tag-cloud": {
     type: "tag-cloud",
-    label: "Chmura tagów",
+    label: "Tagi",
     description: "Lista tagów z proporcjonalnym rozmiarem.",
     icon: TagCloudIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({ id: newBlockId(), type: "tag-cloud", data: { count: 30, showCount: false } }),
   },
   "categories-list": {
     type: "categories-list",
-    label: "Lista kategorii",
+    label: "Kategorie",
     description: "Lista kategorii lub dropdown.",
     icon: CategoriesIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "categories-list",
@@ -742,10 +744,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   archives: {
     type: "archives",
-    label: "Archiwa",
+    label: "Archiwum",
     description: "Archiwa miesięczne (lista lub dropdown).",
     icon: ArchivesIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "archives",
@@ -757,7 +759,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Kalendarz",
     description: "Kalendarz publikacji w danym miesiącu.",
     icon: CalendarIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({ id: newBlockId(), type: "calendar", data: { month: "" } }),
   },
   // ===== Phase 2 - theme/post (Query) blocks =====
@@ -766,7 +768,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Tytuł wpisu",
     description: "Dynamiczny tytuł bieżącego wpisu.",
     icon: PostTitleIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({ id: newBlockId(), type: "post-title", data: { level: 1 } }),
   },
   "post-date": {
@@ -774,7 +776,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Data wpisu",
     description: "Data publikacji (lub aktualizacji).",
     icon: PostDateIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "post-date",
@@ -786,7 +788,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Autor wpisu",
     description: "Awatar, imię i (opcjonalnie) bio.",
     icon: PostAuthorIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "post-author",
@@ -798,15 +800,15 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Zajawka wpisu",
     description: "Krótki opis (excerpt).",
     icon: PostExcerptIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({ id: newBlockId(), type: "post-excerpt", data: { showMore: false } }),
   },
   "post-featured-image": {
     type: "post-featured-image",
-    label: "Obraz wyróżniony",
+    label: "Okładka wpisu",
     description: "Cover wpisu z proporcjami.",
     icon: PostFeaturedIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "post-featured-image",
@@ -815,26 +817,26 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "post-terms": {
     type: "post-terms",
-    label: "Taksonomie wpisu",
+    label: "Kategorie i tagi wpisu",
     description: "Kategorie lub tagi powiązane z wpisem.",
     icon: PostTermsIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({ id: newBlockId(), type: "post-terms", data: { taxonomy: "categories" } }),
   },
   "site-title": {
     type: "site-title",
-    label: "Tytuł witryny",
+    label: "Nazwa witryny",
     description: "Nazwa witryny z site_settings.",
     icon: SiteTitleIcon,
-    category: "dynamic",
+    category: "site",
     create: () => ({ id: newBlockId(), type: "site-title", data: { level: 1 } }),
   },
   "site-tagline": {
     type: "site-tagline",
-    label: "Slogan witryny",
+    label: "Hasło witryny",
     description: "Tagline witryny.",
     icon: SiteTaglineIcon,
-    category: "dynamic",
+    category: "site",
     create: () => ({ id: newBlockId(), type: "site-tagline", data: {} }),
   },
   "site-logo": {
@@ -842,15 +844,15 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Logo witryny",
     description: "Logo z linkiem do strony głównej.",
     icon: SiteLogoIcon,
-    category: "dynamic",
+    category: "site",
     create: () => ({ id: newBlockId(), type: "site-logo", data: { width: 120 } }),
   },
   navigation: {
     type: "navigation",
-    label: "Nawigacja",
+    label: "Menu nawigacyjne",
     description: "Menu nawigacyjne (mega menu / linki).",
     icon: NavigationIcon,
-    category: "layout",
+    category: "site",
     create: () => ({
       id: newBlockId(),
       type: "navigation",
@@ -859,10 +861,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "post-navigation-link": {
     type: "post-navigation-link",
-    label: "Poprzedni / Następny wpis",
+    label: "Poprzedni lub następny wpis",
     description: "Link do poprzedniego lub następnego wpisu.",
     icon: PostNavIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "post-navigation-link",
@@ -871,10 +873,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "query-loop": {
     type: "query-loop",
-    label: "Pętla zapytań",
+    label: "Pętla wpisów",
     description: "Lista wpisów wg filtrów (kategoria, limit, sortowanie).",
     icon: QueryLoopIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "query-loop",
@@ -894,7 +896,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Okruszki",
     description: "Ścieżka nawigacji do bieżącej strony.",
     icon: BreadcrumbsIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "breadcrumbs",
@@ -906,15 +908,15 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Czas czytania",
     description: "Szacowany czas czytania wpisu.",
     icon: ReadingTimeIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({ id: newBlockId(), type: "reading-time", data: { wpm: 220, prefix: "" } }),
   },
   "share-buttons": {
     type: "share-buttons",
-    label: "Udostępnij",
+    label: "Przyciski udostępniania",
     description: "Przyciski udostępniania w social media.",
     icon: ShareIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "share-buttons",
@@ -923,18 +925,18 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "post-views": {
     type: "post-views",
-    label: "Wyświetlenia",
+    label: "Licznik wyświetleń",
     description: "Licznik wyświetleń wpisu.",
     icon: ViewsIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({ id: newBlockId(), type: "post-views", data: { suffix: "" } }),
   },
   "author-bio": {
     type: "author-bio",
-    label: "Bio autora",
+    label: "Karta autora",
     description: "Karta autora z avatarem, bio i linkami.",
     icon: AuthorBioIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "author-bio",
@@ -946,7 +948,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Powiązane wpisy",
     description: "Sugerowane wpisy z tej samej kategorii.",
     icon: RelatedIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "related-posts",
@@ -956,10 +958,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   // ===== Phase 3 - Foxiz/Ruby custom =====
   "post-stats": {
     type: "post-stats",
-    label: "Pasek meta wpisu",
+    label: "Metadane wpisu",
     description: "Data, autor, kategoria, czas, wyświetlenia w jednej linii.",
     icon: StatsIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({
       id: newBlockId(),
       type: "post-stats",
@@ -968,18 +970,18 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "post-rating": {
     type: "post-rating",
-    label: "Ocena czytelnika",
+    label: "Ocena wpisu",
     description: "5 lub 10 gwiazdek do oceny wpisu.",
     icon: RatingIcon,
-    category: "dynamic",
+    category: "post",
     create: () => ({ id: newBlockId(), type: "post-rating", data: { max: 5, label: "" } }),
   },
   loginout: {
     type: "loginout",
-    label: "Zaloguj / Wyloguj",
+    label: "Zaloguj / wyloguj",
     description: "Dynamiczny link logowania / awatar + wyloguj.",
     icon: LoginOutIcon,
-    category: "dynamic",
+    category: "forms",
     create: () => ({
       id: newBlockId(),
       type: "loginout",
@@ -988,10 +990,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "more-posts": {
     type: "more-posts",
-    label: "Polecane wpisy (pasek)",
+    label: "Więcej wpisów",
     description: "Siatka miniaturek - najnowsze, popularne lub z kategorii.",
     icon: MorePostsIcon,
-    category: "dynamic",
+    category: "content",
     create: () => ({
       id: newBlockId(),
       type: "more-posts",
@@ -1039,7 +1041,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Odliczanie",
     description: "Licznik do wybranej daty (kampanie, premiery).",
     icon: CountdownIcon,
-    category: "widgets",
+    category: "community",
     create: () => ({
       id: newBlockId(),
       type: "countdown",
@@ -1051,7 +1053,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Pasek postępu",
     description: "Wskaźnik wypełnienia z etykietą.",
     icon: ProgressIcon,
-    category: "widgets",
+    category: "data",
     create: () => ({
       id: newBlockId(),
       type: "progress",
@@ -1063,7 +1065,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Ankieta",
     description: "Osadź ankietę społeczności w treści (głosowanie na żywo).",
     icon: PollIcon,
-    category: "widgets",
+    category: "community",
     create: () => ({
       id: newBlockId(),
       type: "poll",
@@ -1075,7 +1077,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Karta z ikoną",
     description: "Ikona, tytuł, opis i opcjonalny link.",
     icon: IconBoxIcon,
-    category: "layout",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "icon-box",
@@ -1084,10 +1086,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "stats-counter": {
     type: "stats-counter",
-    label: "Liczniki / statystyki",
+    label: "Liczniki i statystyki",
     description: "Animowane liczby z etykietami.",
     icon: StatsCounterIcon,
-    category: "widgets",
+    category: "data",
     create: () => ({
       id: newBlockId(),
       type: "stats-counter",
@@ -1103,7 +1105,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   testimonials: {
     type: "testimonials",
-    label: "Opinie / Testimoniale",
+    label: "Opinie",
     description: "Karty opinii z oceną, awatarami.",
     icon: TestimonialsIcon,
     category: "marketing",
@@ -1118,7 +1120,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "pricing-table": {
     type: "pricing-table",
-    label: "Tabela cenowa",
+    label: "Cennik",
     description: "Plany cenowe z funkcjami i CTA.",
     icon: PricingIcon,
     category: "marketing",
@@ -1156,7 +1158,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Oś czasu",
     description: "Lista wydarzeń z datami.",
     icon: TimelineIcon,
-    category: "marketing",
+    category: "data",
     create: () => ({
       id: newBlockId(),
       type: "timeline",
@@ -1165,10 +1167,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   hero: {
     type: "hero",
-    label: "Sekcja Hero",
+    label: "Sekcja powitalna (hero)",
     description: "Duża sekcja powitalna z tytułem, podtytułem i CTA.",
     icon: HeroIcon,
-    category: "layout",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "hero",
@@ -1189,10 +1191,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "cta-section": {
     type: "cta-section",
-    label: "Sekcja CTA",
+    label: "Wezwanie do działania",
     description: "Wyróżniony blok z wezwaniem do działania.",
     icon: CtaIcon,
-    category: "layout",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "cta-section",
@@ -1236,7 +1238,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Mapa",
     description: "Interaktywna mapa OpenStreetMap.",
     icon: MapIconLucide,
-    category: "media",
+    category: "data",
     create: () => ({
       id: newBlockId(),
       type: "map",
@@ -1245,10 +1247,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "team-grid": {
     type: "team-grid",
-    label: "Siatka zespołu",
+    label: "Zespół",
     description: "Karty członków zespołu z awatarami i opisem.",
     icon: TeamIcon,
-    category: "layout",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "team-grid",
@@ -1265,7 +1267,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Siatka logotypów",
     description: "Logotypy klientów lub partnerów w siatce.",
     icon: LogoGridIcon,
-    category: "media",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "logo-grid",
@@ -1277,7 +1279,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Siatka funkcji",
     description: "Lista funkcji / cech z ikonami i opisem.",
     icon: FeatureGridIcon,
-    category: "layout",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "feature-grid",
@@ -1296,7 +1298,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "alert-banner": {
     type: "alert-banner",
-    label: "Banner alertu",
+    label: "Baner alertu",
     description: "Komunikat info / success / warning / danger z CTA.",
     icon: AlertBannerIcon,
     category: "marketing",
@@ -1319,7 +1321,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Separator z tekstem",
     description: "Linia rozdzielająca z opcjonalnym tekstem.",
     icon: DividerTextIcon,
-    category: "layout",
+    category: "text",
     create: () => ({
       id: newBlockId(),
       type: "divider-text",
@@ -1331,7 +1333,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     label: "Lista kroków",
     description: "Jak to działa - kroki ponumerowane (pionowo lub poziomo).",
     icon: StepListIcon,
-    category: "layout",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "step-list",
@@ -1369,10 +1371,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "banner-image": {
     type: "banner-image",
-    label: "Banner z obrazem",
+    label: "Baner z obrazem",
     description: "Szeroki baner promocyjny z tytułem i CTA na obrazie.",
     icon: BannerImageIcon,
-    category: "media",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "banner-image",
@@ -1392,10 +1394,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   },
   "video-hero": {
     type: "video-hero",
-    label: "Hero z tłem wideo",
+    label: "Sekcja powitalna z wideo",
     description: "Sekcja powitalna z autoodtwarzanym tłem wideo.",
     icon: VideoHeroIcon,
-    category: "media",
+    category: "marketing",
     create: () => ({
       id: newBlockId(),
       type: "video-hero",

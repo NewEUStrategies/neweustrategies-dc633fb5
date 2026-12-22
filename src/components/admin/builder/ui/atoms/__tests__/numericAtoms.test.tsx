@@ -277,40 +277,37 @@ describe("StepperInput - jednostki", () => {
 });
 
 describe("SidesInput", () => {
-  const cell = (label: string): HTMLInputElement => {
-    const el = document.querySelector<HTMLInputElement>(`input[placeholder="${label}"]`);
-    if (!el) throw new Error(`test: brak pola ${label}`);
-    return el;
-  };
+  const cell = (side: string, unit = "px") =>
+    screen.getByLabelText<HTMLInputElement>(`builder.common.${side} (${unit})`);
 
   it("rysuje cztery strony z jednostką", () => {
     render(<SidesInput value={{ top: 1, right: 2, bottom: 3, left: 4 }} onChange={vi.fn()} />);
-    expect(cell("T").value).toBe("1");
-    expect(cell("R").value).toBe("2");
-    expect(cell("B").value).toBe("3");
-    expect(cell("L").value).toBe("4");
-    expect(screen.getByText("top (px)")).toBeInTheDocument();
+    expect(cell("top").value).toBe("1");
+    expect(cell("right").value).toBe("2");
+    expect(cell("bottom").value).toBe("3");
+    expect(cell("left").value).toBe("4");
+    expect(screen.getByText("builder.common.top (px)")).toBeInTheDocument();
   });
 
   it("pokazuje własną jednostkę", () => {
     render(<SidesInput value={{}} onChange={vi.fn()} suffix="%" />);
-    expect(screen.getByText("left (%)")).toBeInTheDocument();
+    expect(cell("left", "%")).toBeInTheDocument();
   });
 
   it("bez wartości pokazuje cztery puste pola", () => {
     render(<SidesInput onChange={vi.fn()} />);
-    for (const k of ["T", "R", "B", "L"]) expect(cell(k).value).toBe("");
+    for (const side of ["top", "right", "bottom", "left"]) expect(cell(side).value).toBe("");
   });
 
   it.each([
-    ["top", "T", 5],
-    ["right", "R", 6],
-    ["bottom", "B", 7],
-    ["left", "L", 8],
-  ])("zapisuje stronę %s zachowując pozostałe", (side, label, next) => {
+    ["top", 5],
+    ["right", 6],
+    ["bottom", 7],
+    ["left", 8],
+  ])("zapisuje stronę %s zachowując pozostałe", (side, next) => {
     const onChange = vi.fn<(v: BoxSides) => void>();
     render(<SidesInput value={{ top: 1, right: 1, bottom: 1, left: 1 }} onChange={onChange} />);
-    fireEvent.change(cell(label), { target: { value: String(next) } });
+    fireEvent.change(cell(side), { target: { value: String(next) } });
     // Zapis MUSI być scalający - inaczej ustawienie góry zerowałoby resztę.
     expect(onChange).toHaveBeenLastCalledWith({
       top: 1,
@@ -324,9 +321,9 @@ describe("SidesInput", () => {
   it("zero jest wartością, pustka jest brakiem wartości", () => {
     const onChange = vi.fn<(v: BoxSides) => void>();
     render(<SidesInput value={{ top: 4 }} onChange={onChange} />);
-    fireEvent.change(cell("T"), { target: { value: "0" } });
+    fireEvent.change(cell("top"), { target: { value: "0" } });
     expect(onChange).toHaveBeenLastCalledWith({ top: 0 });
-    fireEvent.change(cell("T"), { target: { value: "" } });
+    fireEvent.change(cell("top"), { target: { value: "" } });
     expect(onChange).toHaveBeenLastCalledWith({ top: undefined });
   });
 });

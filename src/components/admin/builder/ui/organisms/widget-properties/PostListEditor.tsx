@@ -15,7 +15,8 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { PropField, CollapsibleSection as Collapsible, ColorField } from "../../atoms";
+import { PanelSection } from "@/components/admin/editor-panel";
+import { PropField, ColorField } from "../../atoms";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { IndexColorPreview } from "./IndexColorPreview";
 import { DisplayLivePreview } from "./DisplayLivePreview";
@@ -191,7 +192,10 @@ function CarouselSection({
   const autoplay = carouselAutoplayEnabled(c);
   const autoplayIntervalMs = carouselAutoplayIntervalMs(c);
   return (
-    <Collapsible title={t("builder.postListEditor.carouselTitle")} defaultOpen>
+    <PanelSection
+      id="content.postList.carouselTitle"
+      title={t("builder.postListEditor.carouselTitle")}
+    >
       <div className="space-y-2">
         <PropField
           label={t("builder.postListEditor.autoplay")}
@@ -230,7 +234,7 @@ function CarouselSection({
           </PropField>
         )}
       </div>
-    </Collapsible>
+    </PanelSection>
   );
 }
 
@@ -347,7 +351,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
   return (
     <div className="space-y-2">
       {/* ── Display ─────────────────────────────────────────── */}
-      <Collapsible title={t("builder.postListEditor.display")} defaultOpen>
+      <PanelSection id="content.postList.display" title={t("builder.postListEditor.display")}>
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.postListEditor.variant")}>
             <Select value={variant} onValueChange={(v) => setContent("variant", v)}>
@@ -504,14 +508,17 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
           </div>
         )}
         <DisplayLivePreview c={c} lang={lang} />
-      </Collapsible>
+      </PanelSection>
       {/* anchor */}
 
       {/* ── Carousel ───────────────────────────────────────── */}
       {widgetType === "carousel" && <CarouselSection c={c} setContent={setContent} />}
 
       {/* ── Query ──────────────────────────────────────────── */}
-      <Collapsible title={t("builder.postListEditor.queryFilters")} defaultOpen>
+      <PanelSection
+        id="content.postList.queryFilters"
+        title={t("builder.postListEditor.queryFilters")}
+      >
         <div className="space-y-2">
           <PropField label={t("builder.postListEditor.catsInclude")}>
             <TaxonomyPicker
@@ -613,10 +620,14 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             </PropField>
           </div>
         </div>
-      </Collapsible>
+      </PanelSection>
 
       {/* ── Behaviour ──────────────────────────────────────── */}
-      <Collapsible title={t("builder.postListEditor.behaviour")} defaultOpen={false}>
+      <PanelSection
+        id="content.postList.behaviour"
+        title={t("builder.postListEditor.behaviour")}
+        defaultOpen={false}
+      >
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-xs">
             <input
@@ -640,10 +651,10 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             {t("builder.postListEditor.behaviourHint")}
           </div>
         </div>
-      </Collapsible>
+      </PanelSection>
 
       {/* ── Sort / paging ──────────────────────────────────── */}
-      <Collapsible title={t("builder.postListEditor.sortPaging")} defaultOpen>
+      <PanelSection id="content.postList.sortPaging" title={t("builder.postListEditor.sortPaging")}>
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.postListEditor.sortBy")}>
             <Select value={orderBy} onValueChange={(v) => setContent("orderBy", v)}>
@@ -717,7 +728,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
               })
             : t("builder.postListEditor.counting")}
         </div>
-      </Collapsible>
+      </PanelSection>
 
       <PerPostThumbnailsSection c={c} lang={lang} setContent={setContent} />
 
@@ -726,7 +737,10 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
           No duplicates here. */}
 
       {(variant === "numbered" || variant === "ranked") && (
-        <Collapsible title={t("builder.postListEditor.numberingTitle")} defaultOpen>
+        <PanelSection
+          id="content.postList.numberingTitle"
+          title={t("builder.postListEditor.numberingTitle")}
+        >
           <div className="grid grid-cols-2 gap-2">
             <PropField label={t("builder.postListEditor.sizePx")}>
               <Input
@@ -827,7 +841,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             indexSizePx={num(c, "indexSizePx", 52)}
             indexWeight={str(c, "indexWeight", "800")}
           />
-        </Collapsible>
+        </PanelSection>
       )}
     </div>
   );
@@ -994,7 +1008,8 @@ function PerPostThumbnailsSection({ c, lang, setContent }: Props) {
   });
 
   return (
-    <Collapsible
+    <PanelSection
+      id="content.postList.rankPreview"
       title={
         isRanked
           ? t("builder.postListEditor.rankPreview")
@@ -1112,6 +1127,6 @@ function PerPostThumbnailsSection({ c, lang, setContent }: Props) {
             );
           })}
       </div>
-    </Collapsible>
+    </PanelSection>
   );
 }

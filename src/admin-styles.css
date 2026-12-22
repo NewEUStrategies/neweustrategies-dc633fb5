@@ -112,7 +112,25 @@
   text-transform: var(--tt-h5, none);
 }
 
-.block-canvas :is(input, textarea, [contenteditable="true"]) {
+/* Pisanie na kanwie bloków ma wyglądać jak strona, więc pola TEKSTOWE nie mają
+   tła ani ramki. Pól wyboru, suwaków, próbek koloru i plików reguła nie może
+   dotykać: bez `appearance` pole wyboru było niewidoczne (nie dało się go
+   znaleźć ani zobaczyć jego stanu), a z suwaka zostawał sam uchwyt.
+   `[data-block-preview]` to podgląd gotowego widgetu - tam obowiązuje wygląd
+   strony publicznej. */
+.block-canvas
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [data-block-preview] *
+    ),
+    textarea:not([data-block-preview] *),
+    [contenteditable="true"]
+  ) {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -195,48 +213,6 @@
   border: 0 !important;
   box-shadow: none !important;
   outline: none !important;
-}
-.wp-compact {
-  font-size: 11px;
-  line-height: 1.35;
-}
-.wp-compact label {
-  font-size: 10px;
-  letter-spacing: 0.01em;
-}
-.wp-compact .text-xs {
-  font-size: 11px;
-}
-.wp-compact :is(input, textarea, select),
-.wp-compact button[role="combobox"] {
-  height: 26px;
-  font-size: 11px;
-  padding-block: 2px;
-  padding-inline: 6px;
-}
-.wp-compact textarea {
-  height: auto;
-  min-height: 56px;
-  padding-block: 6px;
-}
-.wp-compact h4 {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-}
-.wp-compact .space-y-4 > * + * {
-  margin-top: 0.6rem;
-}
-.wp-compact .space-y-3 > * + * {
-  margin-top: 0.45rem;
-}
-.wp-compact .space-y-2 > * + * {
-  margin-top: 0.3rem;
-}
-.wp-compact section {
-  padding-top: 0.45rem;
-}
-.wp-compact .grid {
-  gap: 0.4rem;
 }
 .cms-builder-compact {
   font-size: 11px;
@@ -532,7 +508,6 @@
 }
 .admin-compact .cf-shell textarea,
 .cms-builder-compact .cf-shell textarea,
-.wp-compact .cf-shell textarea,
 .block-canvas .cf-shell textarea {
   min-height: unset !important;
   height: auto !important;
@@ -547,8 +522,7 @@
   line-height: 1.5 !important;
 }
 .admin-compact .block-canvas textarea,
-.cms-builder-compact .block-canvas textarea,
-.wp-compact .block-canvas textarea {
+.cms-builder-compact .block-canvas textarea {
   min-height: unset !important;
   height: auto !important;
   max-height: none !important;
@@ -595,6 +569,189 @@
 }
 .block-canvas div[data-block-type="paragraph"] .ProseMirror br {
   line-height: inherit;
+}
+
+/* ==========================================================================
+   Wspólny lewy panel edytorów treści (`components/admin/editor-panel`):
+   biblioteka widgetów, opcje zaznaczonego elementu, struktura dokumentu.
+
+   JEDNA SKALA PISMA w obu edytorach. Do tej pory ten sam formularz miał
+   w builderze 9-10,5 px, a w edytorze bloków 11-13 px. Tu: treść i pola
+   12 px, objaśnienia 11 px i nigdy mniej - klasy `text-[8px]`...`text-[10px]`
+   z edytorów list są podnoszone do tego minimum.
+
+   Panel bywa też arkuszem (`Sheet`) renderowanym POZA `[data-admin-shell]`,
+   dlatego rozmiary stoją na `.editor-panel`, a nie na powłoce admina.
+   Ramka widgetu (`[data-w-id]`, „Podgląd") i tytuł wpisu są wyłączone - mają
+   wyglądać jak na stronie publicznej.
+   ========================================================================== */
+.editor-panel {
+  --fs-input: 12px;
+  --fs-label: 12px;
+  --fs-droplist: 12px;
+  --fs-button: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.editor-panel :where(p, li, label, h4):where(:not([data-w-id] *, .cms-post-title *)),
+.editor-panel :is(.text-xs, .text-\[12px\]):where(:not([data-w-id] *, .cms-post-title *)) {
+  font-size: 12px !important;
+}
+.editor-panel :where(span:not([class*="text-"])):where(:not([data-w-id] *, .cms-post-title *)) {
+  font-size: inherit !important;
+}
+.editor-panel :is(.text-sm, .text-\[13px\]):where(:not([data-w-id] *, .cms-post-title *)) {
+  font-size: 13px !important;
+}
+.editor-panel
+  :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]):where(
+    :not([data-w-id] *, .cms-post-title *)
+  ) {
+  font-size: 11px !important;
+  line-height: 1.4;
+}
+.editor-panel
+  :is(h4, label, .uppercase[class*="tracking-"]):where(:not([data-w-id] *, .cms-post-title *)) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.editor-panel h4:where(:not([data-w-id] *, .cms-post-title *)) {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.editor-panel
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+    select,
+    [role="combobox"]
+  ):where(:not([data-w-id] *)) {
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
+}
+@media (pointer: coarse) {
+  .editor-panel
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+      select,
+      [role="combobox"]
+    ):where(:not([data-w-id] *)) {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+.editor-panel textarea:not([data-w-id] *) {
+  height: auto !important;
+  min-height: 64px !important;
+  max-height: none !important;
+  resize: vertical !important;
+  overflow: auto !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+  padding-block: 6px !important;
+  line-height: 1.5 !important;
+}
+/* Kod (własny CSS, HTML) nie może się zawijać w środku reguły. */
+.editor-panel textarea.font-mono:not([data-w-id] *) {
+  min-height: 96px !important;
+  white-space: pre !important;
+}
+/* `.admin-compact` narzuca kartom z ramką odstęp 12 px; w panelu karty mają
+   odstęp zapisany w swoich klasach. */
+.editor-panel [class*="rounded-lg"][class*="border"]:where(:not([data-w-id] *)) {
+  padding: revert-layer;
+}
+.editor-panel-icon-button {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.editor-panel-icon-button:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.editor-panel-icon-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.editor-panel-icon-button:disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+/* Aktywna zakładka: tekst w kolorze treści i pasek marki. Pomarańczowy napis
+   na jasnym tle (dotychczasowy wygląd) nie osiągał kontrastu 4,5:1. */
+.editor-panel-option-tab {
+  position: relative;
+}
+.editor-panel-option-tab[data-state="active"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 6px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+/* Przełącznik segmentowy opcji (`SegmentedControl`). */
+.editor-panel-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--muted);
+}
+.editor-panel-segments[data-columns="2"] {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.editor-panel-segments > button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 26px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.editor-panel-segments > button:hover {
+  color: var(--foreground);
+}
+.editor-panel-segments > button[aria-pressed="true"] {
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.editor-panel-segments > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+}
+/* Pole, do którego redaktor przeskoczył z kanwy, i jego cel na kanwie. */
+.cms-panel-field-focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.cms-preview-field-focus {
+  outline: 2px solid var(--brand) !important;
+  outline-offset: 3px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--brand) 25%, transparent);
 }
 
 /* ==========================================================================

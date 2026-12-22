@@ -1,106 +1,86 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import type {
-  BuilderDocument,
-  SectionNode,
-  ColumnNode,
-  InnerSectionNode,
-  WidgetNode,
-} from "@/lib/builder/types";
-import { newId } from "@/lib/builder/types";
-import {
-  cloneSection,
-  cloneColumn,
-  cloneInner,
-  cloneWidget,
-  columnForCanvasId,
-  findWidget,
-  findSection,
-  findColumn,
-  findInner,
-} from "@/lib/builder/operations";
 import { copyToClipboard, readClipboard, type ClipEnvelope } from "@/lib/builder/clipboard";
+import { pasteClip } from "@/lib/builder/insertion";
+import { nodePath } from "@/lib/builder/nodePath";
+import { findWidget } from "@/lib/builder/operations";
+import type { BuilderDocument, WidgetNode } from "@/lib/builder/types";
 import type { Selection } from "../organisms/builder";
-import { safeParseBuilderDoc } from "@/lib/builder/schema";
 
 interface Params {
   doc: BuilderDocument;
   selection: Selection;
-  focusedColumn: ColumnNode | null;
-  update: (mut: (d: BuilderDocument) => void) => void;
+  setSelection: (selection: Selection) => void;
+  /** Kilka zaznaczonych widgetów; mają pierwszeństwo przed `selection`. */
+  multiSelection: ReadonlySet<string>;
+  update: (mut: (d: BuilderDocument) => void, opts?: { label?: string }) => void;
 }
 
-export function useBuilderClipboard({ doc, selection, focusedColumn, update }: Params) {
+/** Co skopiować: zaznaczone widgety w kolejności dokumentu albo jeden element. */
+function selectionEnvelope(
+  doc: BuilderDocument,
+  selection: Selection,
+  multiSelection: ReadonlySet<string>,
+): ClipEnvelope | null {
+  if (multiSelection.size > 0) {
+    const nodes: WidgetNode[] = [];
+    for (const id of widgetOrder(doc)) {
+      const widget = multiSelection.has(id) ? findWidget(doc, id)?.widget : null;
+      if (widget) nodes.push(widget);
+    }
+    return nodes.length > 0 ? { kind: "widgets", nodes } : null;
+  }
+  const ref = nodePath(doc, selection.kind, selection.id).at(-1);
+  // Rodzaj i węzeł pochodzą z JEDNEGO `NodeRef`, więc para jest zgodna.
+  return ref ? ({ kind: ref.kind, node: ref.node } as ClipEnvelope) : null;
+}
+
+function widgetOrder(doc: BuilderDocument): string[] {
+  return doc.sections.flatMap((section) =>
+    section.children.flatMap((child) =>
+      (child.kind === "inner-section" ? child.columns : [child]).flatMap((column) =>
+        column.children.map((widget) => widget.id),
+      ),
+    ),
+  );
+}
+
+export function useBuilderClipboard({
+  doc,
+  selection,
+  setSelection,
+  multiSelection,
+  update,
+}: Params) {
   const { t } = useTranslation();
-  const copySelection = useCallback(() => {
-    if (!selection.id || !selection.kind) return;
-    const map = {
-      section: () => findSection(doc, selection.id!),
-      "inner-section": () => findInner(doc, selection.id!),
-      column: () => findColumn(doc, selection.id!),
-      widget: () => findWidget(doc, selection.id!)?.widget ?? null,
-    } as const;
-    const node = map[selection.kind]?.();
-    if (!node) return;
+  // Schowek żyje w `sessionStorage`, o którego zmianie React nie wie - bez stanu
+  // „Wklej" w opcjach elementu zostawałoby wyłączone zaraz po skopiowaniu.
+  const [hasClipboard, setHasClipboard] = useState(() => readClipboard() !== null);
+  const copySelection = useCallback((): boolean => {
+    const envelope = selectionEnvelope(doc, selection, multiSelection);
+    if (!envelope) return false;
     // Pełny albo zablokowany `sessionStorage` (tryb prywatny, limit) - bez
     // komunikatu redaktor wkleiłby później NIC i nie wiedziałby dlaczego.
-    if (!copyToClipboard({ kind: selection.kind, node } as ClipEnvelope)) {
-      toast.error(t("builder.ops.copyFailed"));
-    }
-  }, [selection, doc, t]);
+    const copied = copyToClipboard(envelope);
+    setHasClipboard(copied);
+    if (!copied) toast.error(t("builder.ops.copyFailed"));
+    return copied;
+  }, [selection, multiSelection, doc, t]);
 
   const pasteFromClipboard = useCallback(() => {
-    const env = readClipboard();
-    if (!env) return;
-    update((d) => {
-      const safeD = safeParseBuilderDoc(d);
-      d.version = safeD.version;
-      d.sections = safeD.sections;
-      if (env.kind === "section") {
-        const cloned = cloneSection(env.node as SectionNode);
-        const i =
-          selection.kind === "section" && selection.id
-            ? d.sections.findIndex((s) => s?.id === selection.id)
-            : -1;
-        if (i >= 0) d.sections.splice(i + 1, 0, cloned);
-        else d.sections.push(cloned);
-      } else if (env.kind === "widget") {
-        const cloned = cloneWidget(env.node as WidgetNode);
-        const colId = focusedColumn?.id;
-        if (!colId) return;
-        // `columnForCanvasId`, a nie `findColumn`: kolumna w ognisku wywodzi się
-        // z zaznaczenia, a to niesie identyfikator PODANY PRZEZ KANWĘ - bywa nim
-        // identyfikator sekcji wewnętrznej, którego żadna kolumna nie dopasuje.
-        // Wklejenie widgetu kończyło się wtedy ciszą.
-        const col = columnForCanvasId(d, colId);
-        if (col) {
-          if (!Array.isArray(col.children)) col.children = [];
-          col.children.push(cloned);
-        }
-      } else if (env.kind === "column") {
-        const cloned = cloneColumn(env.node as ColumnNode);
-        if (selection.kind === "section" && selection.id) {
-          const s = d.sections.find((x) => x?.id === selection.id);
-          if (s) {
-            if (!Array.isArray(s.children)) s.children = [];
-            s.children.push(cloned);
-          }
-        } else {
-          d.sections.push({ id: newId(), kind: "section", children: [cloned] });
-        }
-      } else if (env.kind === "inner-section") {
-        const cloned = cloneInner(env.node as InnerSectionNode);
-        if (selection.kind === "section" && selection.id) {
-          const s = d.sections.find((x) => x?.id === selection.id);
-          if (s) {
-            if (!Array.isArray(s.children)) s.children = [];
-            s.children.push(cloned);
-          }
-        }
-      }
-    });
-  }, [selection, focusedColumn, update]);
+    const clip = readClipboard();
+    if (!clip) return;
+    // Rzutowanie: kompilator nie widzi przypisania z wnętrza `update`.
+    let pasted = null as Selection | null;
+    update(
+      (d) => {
+        pasted = pasteClip(d, clip, selection);
+      },
+      { label: t("builder.ops.pasted") },
+    );
+    if (pasted) setSelection(pasted);
+  }, [selection, setSelection, update, t]);
 
-  return { copySelection, pasteFromClipboard };
+  return { copySelection, pasteFromClipboard, hasClipboard };
 }

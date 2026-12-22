@@ -10,7 +10,8 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { PropField, ColorField, ItemFrame, CollapsibleSection as Collapsible } from "../../atoms";
+import { PanelSection } from "@/components/admin/editor-panel";
+import { PropField, ColorField, ItemFrame } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { ListShell } from "./ListShell";
@@ -98,7 +99,6 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
           value={value}
           min={range.min}
           max={range.max}
-          ariaLabel={label}
           onCommit={(v) => {
             if (v !== undefined && v !== value) setContent(key, v as Json);
           }}
@@ -119,11 +119,10 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* Data source */}
-      <div className="space-y-2 border border-border rounded-md p-2 bg-background">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {t("builder.ratedListEditor.dataSource")}
-        </div>
+      <PanelSection
+        id="content.ratedList.dataSource"
+        title={t("builder.ratedListEditor.dataSource")}
+      >
         <PropField label={t("builder.ratedListEditor.sourceLabel")}>
           <Select value={source} onValueChange={(v) => setContent("source", v as Json)}>
             <SelectTrigger className="h-8 text-xs">
@@ -153,21 +152,21 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             {t("builder.ratedListEditor.ratingDynamicHint")}
           </p>
         )}
-      </div>
+      </PanelSection>
 
       {source === "dynamic" && (
-        <div className="space-y-2 border border-border rounded-md p-2 bg-background">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Query Settings
-          </div>
-          <PropField label="Categories Filter">
+        <PanelSection
+          id="content.ratedList.query"
+          title={t("builder.ratedListEditor.querySettings")}
+        >
+          <PropField label={t("builder.ratedListEditor.categoriesFilter")}>
             <TaxonomyPicker
               mode="categories"
               value={txt("categoriesFilter")}
               onChange={(v) => setContent("categoriesFilter", v as Json)}
             />
           </PropField>
-          <PropField label="Exclude Categories">
+          <PropField label={t("builder.ratedListEditor.excludeCategories")}>
             <TaxonomyPicker
               mode="categories"
               value={txt("excludeCategories")}
@@ -175,14 +174,14 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               placeholder={t("builder.ratedListEditor.excludeNone")}
             />
           </PropField>
-          <PropField label="Tags Filter">
+          <PropField label={t("builder.ratedListEditor.tagsFilter")}>
             <TaxonomyPicker
               mode="tags"
               value={txt("tagsFilter")}
               onChange={(v) => setContent("tagsFilter", v as Json)}
             />
           </PropField>
-          <PropField label="Exclude Tags">
+          <PropField label={t("builder.ratedListEditor.excludeTags")}>
             <TaxonomyPicker
               mode="tags"
               value={txt("excludeTags")}
@@ -190,7 +189,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               placeholder={t("builder.ratedListEditor.excludeNone")}
             />
           </PropField>
-          <PropField label="Post Format">
+          <PropField label={t("builder.ratedListEditor.postFormat")}>
             <Select
               value={txt("postFormatFilter") || "all"}
               onValueChange={(v) => setContent("postFormatFilter", v as Json)}
@@ -200,11 +199,11 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("builder.ratedListEditor.fmtAll")}</SelectItem>
-                <SelectItem value="standard">Standard</SelectItem>
+                <SelectItem value="standard">{t("builder.ratedListEditor.fmtStandard")}</SelectItem>
                 <SelectItem value="video">{t("builder.ratedListEditor.fmtVideo")}</SelectItem>
                 <SelectItem value="gallery">{t("builder.ratedListEditor.fmtGallery")}</SelectItem>
                 <SelectItem value="quote">{t("builder.ratedListEditor.fmtQuote")}</SelectItem>
-                <SelectItem value="audio">Audio</SelectItem>
+                <SelectItem value="audio">{t("builder.ratedListEditor.fmtAudio")}</SelectItem>
                 <SelectItem value="link">Link</SelectItem>
               </SelectContent>
             </Select>
@@ -217,7 +216,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               placeholder={t("builder.ratedListEditor.authorFilterPh")}
             />
           </PropField>
-          <PropField label="Post IDs Filter (UUID, csv)">
+          <PropField label={t("builder.ratedListEditor.postIdsFilter")}>
             <Input
               value={txt("postIdsFilter")}
               onChange={(e) => setContent("postIdsFilter", e.target.value as Json)}
@@ -225,7 +224,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               placeholder="uuid1,uuid2"
             />
           </PropField>
-          <PropField label="Exclude Post IDs (UUID, csv)">
+          <PropField label={t("builder.ratedListEditor.excludePostIds")}>
             <Input
               value={txt("excludePostIds")}
               onChange={(e) => setContent("excludePostIds", e.target.value as Json)}
@@ -234,7 +233,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             />
           </PropField>
           <div className="grid grid-cols-2 gap-2">
-            <PropField label="Order By">
+            <PropField label={t("builder.ratedListEditor.orderBy")}>
               <Select
                 value={txt("orderBy") || "last_published"}
                 onValueChange={(v) => setContent("orderBy", v as Json)}
@@ -256,20 +255,23 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
                 </SelectContent>
               </Select>
             </PropField>
-            {numberProp("Number of Posts", "numberOfPosts")}
-            {numberProp("Post Offset", "postOffset")}
+            {numberProp(t("builder.ratedListEditor.numberOfPosts"), "numberOfPosts")}
+            {numberProp(t("builder.ratedListEditor.postOffset"), "postOffset")}
           </div>
-        </div>
+        </PanelSection>
       )}
 
       {/* ===== STYLE ===== */}
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pt-2">
+      <p className="px-3 pt-3 text-[12px] font-semibold text-muted-foreground">
         {t("builder.ratedListEditor.elementStyle")}
-      </div>
+      </p>
 
-      <Collapsible title={t("builder.ratedListEditor.indexCounter")} defaultOpen>
+      <PanelSection
+        id="content.ratedList.indexCounter"
+        title={t("builder.ratedListEditor.indexCounter")}
+      >
         <div className="grid grid-cols-2 gap-2">
-          <PropField label="Font">
+          <PropField label={t("builder.typographyControl.fontFamily")}>
             <Select value={numFont} onValueChange={(v) => setContent("numberFont", v as Json)}>
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
@@ -337,9 +339,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             className="h-6"
           />
         </PropField>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.entryCategory")}>
+      <PanelSection
+        id="content.ratedList.entryCategory"
+        title={t("builder.ratedListEditor.entryCategory")}
+        defaultOpen={false}
+      >
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
@@ -386,11 +392,15 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             checked={bool("categoryUppercase", true)}
             onChange={(e) => setContent("categoryUppercase", e.target.checked as Json)}
           />
-          UPPERCASE
+          {t("builder.ratedListEditor.uppercase")}
         </label>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.postTitle")}>
+      <PanelSection
+        id="content.ratedList.postTitle"
+        title={t("builder.ratedListEditor.postTitle")}
+        defaultOpen={false}
+      >
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.ratedListEditor.colorLight")}>
             <ColorField
@@ -404,7 +414,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               onChange={(v) => setContent("titleColorDark", (v ?? "") as Json)}
             />
           </PropField>
-          <PropField label="Hover">
+          <PropField label={t("builder.ratedListEditor.hover")}>
             <ColorField
               value={txt("titleHoverColor", "")}
               onChange={(v) => setContent("titleHoverColor", (v ?? "") as Json)}
@@ -428,7 +438,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               </SelectContent>
             </Select>
           </PropField>
-          <PropField label="Font">
+          <PropField label={t("builder.typographyControl.fontFamily")}>
             <Select
               value={txt("titleFont", "display")}
               onValueChange={(v) => setContent("titleFont", v as Json)}
@@ -445,11 +455,11 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             </Select>
           </PropField>
         </div>
-      </Collapsible>
+      </PanelSection>
 
       {/* Otwarta domyślnie: mieszka tu wspólna kontrolka autora, a jest to
           jedno z najczęściej zmienianych ustawień listy. */}
-      <Collapsible title={t("builder.ratedListEditor.entryMeta")} defaultOpen>
+      <PanelSection id="content.ratedList.entryMeta" title={t("builder.ratedListEditor.entryMeta")}>
         {/* Autor: WSPÓLNA kontrolka buildera (te same klucze, co post-lista i
             slider) - dwie niezależne osie widoczności plus oba rozmiary. */}
         <AuthorDisplayControl c={c} lang={lang} setContent={setContent} />
@@ -476,9 +486,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
           </PropField>
           {numberProp(t("builder.ratedListEditor.sizePx"), "metaSizePx")}
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.excerptSection")}>
+      <PanelSection
+        id="content.ratedList.excerptSection"
+        title={t("builder.ratedListEditor.excerptSection")}
+        defaultOpen={false}
+      >
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
@@ -503,9 +517,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
           {/* Excerpt size: managed in the "Style" → Typography tab (.cms-post-excerpt). */}
           {numberProp(t("builder.ratedListEditor.excerptLines"), "excerptLines")}
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.readMoreSection")}>
+      <PanelSection
+        id="content.ratedList.readMoreSection"
+        title={t("builder.ratedListEditor.readMoreSection")}
+        defaultOpen={false}
+      >
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
@@ -535,9 +553,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             />
           </PropField>
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.bookmark")}>
+      <PanelSection
+        id="content.ratedList.bookmark"
+        title={t("builder.ratedListEditor.bookmark")}
+        defaultOpen={false}
+      >
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
@@ -564,9 +586,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
           </PropField>
           {numberProp(t("builder.ratedListEditor.sizePx"), "bookmarkSizePx")}
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.postFormatIcon")}>
+      <PanelSection
+        id="content.ratedList.postFormatIcon"
+        title={t("builder.ratedListEditor.postFormatIcon")}
+        defaultOpen={false}
+      >
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
@@ -589,9 +615,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             />
           </PropField>
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.colorSchemeSection")}>
+      <PanelSection
+        id="content.ratedList.colorSchemeSection"
+        title={t("builder.ratedListEditor.colorSchemeSection")}
+        defaultOpen={false}
+      >
         <PropField label={t("builder.ratedListEditor.scheme")}>
           <Select
             value={txt("colorScheme", "auto")}
@@ -607,28 +637,40 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             </SelectContent>
           </Select>
         </PropField>
-      </Collapsible>
+      </PanelSection>
 
       {/* ===== LAYOUT ===== */}
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pt-2">
+      <p className="px-3 pt-3 text-[12px] font-semibold text-muted-foreground">
         {t("builder.ratedListEditor.layout")}
-      </div>
+      </p>
 
-      <Collapsible title={t("builder.ratedListEditor.columnsSection")}>
+      <PanelSection
+        id="content.ratedList.columnsSection"
+        title={t("builder.ratedListEditor.columnsSection")}
+        defaultOpen={false}
+      >
         <div className="grid grid-cols-3 gap-2">
-          {numberProp("Desktop", "columnsDesktop")}
+          {numberProp(t("builder.visibility.desktop"), "columnsDesktop")}
           {/* Ten sam default co w rendererze: min(desktop, 2). Inaczej panel
               pokazywalby 1 kolumne, a kanwa rysowala 2. */}
-          {numberProp("Tablet", "columnsTablet", Math.min(ranged("columnsDesktop"), 2))}
-          {numberProp("Mobile", "columnsMobile")}
+          {numberProp(
+            t("builder.visibility.tablet"),
+            "columnsTablet",
+            Math.min(ranged("columnsDesktop"), 2),
+          )}
+          {numberProp(t("builder.visibility.mobile"), "columnsMobile")}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {numberProp("Column gap (px)", "columnGapPx")}
-          {numberProp("Row gap (px)", "rowGapPx")}
+          {numberProp(t("builder.ratedListEditor.columnGap"), "columnGapPx")}
+          {numberProp(t("builder.ratedListEditor.rowGap"), "rowGapPx")}
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.gridBorders")}>
+      <PanelSection
+        id="content.ratedList.gridBorders"
+        title={t("builder.ratedListEditor.gridBorders")}
+        defaultOpen={false}
+      >
         <PropField label={t("builder.ratedListEditor.mode")}>
           <Select
             value={txt("gridBorders", "none")}
@@ -653,9 +695,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
           </PropField>
           {numberProp(t("builder.ratedListEditor.widthPx"), "gridBorderWidthPx")}
         </div>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={t("builder.ratedListEditor.spacing")}>
+      <PanelSection
+        id="content.ratedList.spacing"
+        title={t("builder.ratedListEditor.spacing")}
+        defaultOpen={false}
+      >
         <PropField
           label={t("builder.ratedListEditor.itemSpacing", { val: num("itemSpacingPx", 28) })}
         >
@@ -682,9 +728,13 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             className="h-6"
           />
         </PropField>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title="Scrolling Mode">
+      <PanelSection
+        id="content.ratedList.scrolling"
+        title={t("builder.ratedListEditor.scrollingMode")}
+        defaultOpen={false}
+      >
         <PropField label={t("builder.ratedListEditor.mode")}>
           <Select
             value={txt("scrollingMode", "none")}
@@ -696,7 +746,9 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             <SelectContent>
               <SelectItem value="none">{t("builder.ratedListEditor.scrollNone")}</SelectItem>
               <SelectItem value="scroll">{t("builder.ratedListEditor.scrollScroll")}</SelectItem>
-              <SelectItem value="loadmore">Load more</SelectItem>
+              <SelectItem value="loadmore">
+                {t("builder.ratedListEditor.scrollLoadMore")}
+              </SelectItem>
               <SelectItem value="carousel">
                 {t("builder.ratedListEditor.scrollCarousel")}
               </SelectItem>
@@ -707,7 +759,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
           numberProp(t("builder.ratedListEditor.maxHeight"), "scrollMaxHeightPx")}
         {txt("scrollingMode", "none") === "loadmore" &&
           numberProp(t("builder.ratedListEditor.perPage"), "pageSize")}
-      </Collapsible>
+      </PanelSection>
 
       {source === "manual" && (
         <ListShell
@@ -790,7 +842,6 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
                       max={RATING.max}
                       step={RATING.step}
                       precision={RATING.precision}
-                      ariaLabel={t("builder.ratedListEditor.rating")}
                       onCommit={(v) => {
                         if (v !== undefined && v !== asNum(it.rating, 0)) upd(i, { rating: v });
                       }}
@@ -804,7 +855,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
                       placeholder="2025-01-15"
                     />
                   </PropField>
-                  <PropField label="Format">
+                  <PropField label={t("builder.ratedListEditor.postFormat")}>
                     <Select
                       value={asStr(it.format) || "standard"}
                       onValueChange={(v) => upd(i, { format: v })}
@@ -813,7 +864,9 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="standard">Standard</SelectItem>
+                        <SelectItem value="standard">
+                          {t("builder.ratedListEditor.fmtStandard")}
+                        </SelectItem>
                         <SelectItem value="video">
                           {t("builder.ratedListEditor.fmtVideo")}
                         </SelectItem>
@@ -823,7 +876,9 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
                         <SelectItem value="quote">
                           {t("builder.ratedListEditor.fmtQuote")}
                         </SelectItem>
-                        <SelectItem value="audio">Audio</SelectItem>
+                        <SelectItem value="audio">
+                          {t("builder.ratedListEditor.fmtAudio")}
+                        </SelectItem>
                         <SelectItem value="link">Link</SelectItem>
                       </SelectContent>
                     </Select>

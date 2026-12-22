@@ -19,9 +19,8 @@ export function NumberInput({
   step?: number;
   suffix?: string;
   placeholder?: string;
-  /** Etykieta dla technologii asystujących. `PropField` rysuje etykietę
-   *  wizualną, ale nie wiąże jej z kontrolką, więc bez tego pole jest dla
-   *  czytnika ekranu bezimienne. */
+  /** Nazwa dla czytnika ekranu, gdy pole stoi poza `PropField` albo obok
+   *  drugiego pola pod tą samą etykietą. */
   ariaLabel?: string;
 }) {
   const bump = (delta: number) => {

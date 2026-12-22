@@ -554,10 +554,8 @@ describe("EventScheduleEditor - przenoszenie i edycja prelegentów sesji", () =>
   });
 
   it("usunięcie prelegenta zostawia pozostałych", () => {
-    const { container, days } = renderEditor({ days: [twoSpeakers()] });
-    const removes = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => (b.textContent ?? "").trim() === "Usuń",
-    );
+    const { days } = renderEditor({ days: [twoSpeakers()] });
+    const removes = screen.getAllByRole("button", { name: "Usuń" });
     fireEvent.click(removes[0]!);
     expect(subListOf(days, "speakers").map((s) => s.name)).toEqual(["Drugi Prelegent"]);
   });

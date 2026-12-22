@@ -38,6 +38,8 @@ interface Props {
   selection: Selection;
   setSelection: (s: Selection) => void;
   updateWidget: (id: string, mut: (w: WidgetNode) => void) => void;
+  /** Pokazuje panel opcji (bywa zwinięty) ZANIM zostanie wskazane w nim pole. */
+  onOpenPanel?: () => void;
 }
 
 interface Target {
@@ -81,7 +83,13 @@ function sameRect(a: Rects["el"], b: Rects["el"]) {
   );
 }
 
-export function InlineSizeToolbar({ doc, selection, setSelection, updateWidget }: Props) {
+export function InlineSizeToolbar({
+  doc,
+  selection,
+  setSelection,
+  updateWidget,
+  onOpenPanel,
+}: Props) {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
   const [target, setTarget] = useState<Target | null>(null);
@@ -262,6 +270,7 @@ export function InlineSizeToolbar({ doc, selection, setSelection, updateWidget }
   function openInPanel() {
     const active = targetRef.current;
     if (!active) return;
+    onOpenPanel?.();
     window.dispatchEvent(new CustomEvent(FOCUS_SIZE_FIELD_EVENT, { detail: { key: active.key } }));
   }
 

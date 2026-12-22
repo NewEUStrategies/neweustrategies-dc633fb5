@@ -415,9 +415,8 @@ describe("MegaMenuEditor - pola karty wyróżnionej", () => {
 
   it("procenty wpisane w pola liczbowe zapisują się na właściwej osi", () => {
     const { written } = renderEditor(MegaMenuEditor, withFeatured());
-    const x = document.querySelector<HTMLInputElement>('input[placeholder="X%"]');
-    const y = document.querySelector<HTMLInputElement>('input[placeholder="Y%"]');
-    if (!x || !y) throw new Error("test: brak pól punktu centralnego");
+    const x = screen.getByLabelText<HTMLInputElement>("X (%)");
+    const y = screen.getByLabelText<HTMLInputElement>("Y (%)");
     expect(x.value).toBe("40");
     expect(y.value).toBe("60");
     fireEvent.change(x, { target: { value: "10" } });
@@ -428,8 +427,8 @@ describe("MegaMenuEditor - pola karty wyróżnionej", () => {
 
   it("punkt centralny bez zapisanych wartości startuje ze środka kadru", () => {
     renderEditor(MegaMenuEditor, withFeatured({ title_pl: "Tytuł" }));
-    expect(document.querySelector<HTMLInputElement>('input[placeholder="X%"]')?.value).toBe("50");
-    expect(document.querySelector<HTMLInputElement>('input[placeholder="Y%"]')?.value).toBe("50");
+    expect(screen.getByLabelText<HTMLInputElement>("X (%)").value).toBe("50");
+    expect(screen.getByLabelText<HTMLInputElement>("Y (%)").value).toBe("50");
   });
 
   it("kolor tła podkładki zdjęty z pola wraca do wartości domyślnej", () => {

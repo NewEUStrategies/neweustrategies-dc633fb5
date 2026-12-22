@@ -2,6 +2,7 @@ import * as React from "react";
 import * as SwitchPrimitives from "@radix-ui/react-switch";
 
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 
 /**
  * Platform switch.
@@ -30,6 +31,7 @@ const Switch = React.forwardRef<
       className,
     )}
     {...props}
+    aria-labelledby={useFieldLabel(props)}
     ref={ref}
   >
     <SwitchPrimitives.Thumb

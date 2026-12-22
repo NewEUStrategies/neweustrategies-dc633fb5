@@ -25,6 +25,10 @@ import { ShapeEditor } from "../ShapeEditor";
 import { TypographyEditor } from "../TypographyEditor";
 import { MotionControl } from "../MotionControl";
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -453,10 +457,10 @@ describe("MotionControl", () => {
     renderMotion();
     expect(selectWithOption("rubber").value).toBe("none");
     expect(selectWithOption("spring").value).toBe("ease-out");
-    // Etykiety domyślnych opcji są tłumaczone, pozostałe zostają angielskie
-    // (nazwy własne efektów) - to celowa asymetria katalogu presetów.
-    expect(screen.getByText("builder.motion.presetNone")).toBeInTheDocument();
-    expect(screen.getByText("builder.motion.easingEaseOutDefault")).toBeInTheDocument();
+    // Każda pozycja ma nazwę ze słownika - surowe „slide-up" nic nie mówiło.
+    expect(screen.getByText("builder.motion.presets.none")).toBeInTheDocument();
+    expect(screen.getByText("builder.motion.presets.slide-up")).toBeInTheDocument();
+    expect(screen.getByText("builder.motion.easings.ease-out")).toBeInTheDocument();
   });
 
   it("zapisuje preset i krzywą", () => {
@@ -484,32 +488,39 @@ describe("MotionControl", () => {
     expect(screen.queryByText("builder.motion.distance") !== null).toBe(visible);
   });
 
+  const amount = (key: string) => screen.getByLabelText(`builder.motion.${key}`);
+
   it("zapisuje czas trwania, opóźnienie i dystans", () => {
     const { last } = renderMotion({ animation: "slide-up" });
-    fireEvent.change(numberInput(0), { target: { value: "800" } });
+    fireEvent.change(amount("duration"), { target: { value: "800" } });
     expect(last()?.animationDuration).toBe(800);
-    fireEvent.change(numberInput(1), { target: { value: "150" } });
+    fireEvent.change(amount("delay"), { target: { value: "150" } });
     expect(last()?.animationDelay).toBe(150);
-    fireEvent.change(numberInput(2), { target: { value: "48" } });
+    fireEvent.change(amount("distance"), { target: { value: "48" } });
     expect(last()?.animationDistance).toBe(48);
   });
 
   it.each([
-    ["czas trwania", 0, "animationDuration"],
-    ["opóźnienie", 1, "animationDelay"],
-    ["dystans", 2, "animationDistance"],
-  ] as const)("odrzuca wartość ujemną: %s", (_label, index, key) => {
+    ["duration", "animationDuration"],
+    ["delay", "animationDelay"],
+    ["distance", "animationDistance"],
+  ] as const)("wartość ujemna w polu „%s” nie trafia do dokumentu", (key, stored) => {
     const { last } = renderMotion({ animation: "slide-up" });
-    fireEvent.change(numberInput(index), { target: { value: "-1" } });
-    expect(last()?.[key]).toBeUndefined();
+    fireEvent.change(amount(key), { target: { value: "-1" } });
+    fireEvent.blur(amount(key));
+    expect(last()?.[stored] ?? 0).toBeGreaterThanOrEqual(0);
   });
 
-  it("wyczyszczenie pola czasu zapisuje zero - ten sam wzorzec co w HoverControl", () => {
-    // Kontrola dodatnia do udokumentowanego błędu (`Number("") === 0`):
-    // przypina stan faktyczny, więc naprawa w produkcji od razu tu zaświeci.
-    const { last } = renderMotion({ animation: "fade", animationDuration: 600 });
-    fireEvent.change(numberInput(0), { target: { value: "" } });
-    expect(last()?.animationDuration).toBe(0);
+  it("wyczyszczenie pola czasu wraca do domyślnych 600 ms, a nie zapisuje zera", () => {
+    // Zero oznaczało animację bez czasu trwania - efekt po prostu znikał.
+    const { last } = renderMotion({ animation: "fade", animationDuration: 900 });
+    const duration = amount("duration");
+    fireEvent.focus(duration);
+    fireEvent.change(duration, { target: { value: "" } });
+    fireEvent.blur(duration);
+    expect(last()).not.toHaveProperty("animationDuration", 0);
+    expect(last()?.animationDuration).toBeUndefined();
+    expect(duration).toHaveAttribute("placeholder", "600");
   });
 
   it("odtwarzanie raz jest domyślnie włączone i daje się wyłączyć", () => {

@@ -1,6 +1,5 @@
-// Column properties: width per device, padding/margin, background, border,
-// vertical alignment, HTML tag, advanced (id/class/hide on).
-// Composed from atomic-design molecules - shares vocabulary with WidgetProperties.
+// Opcje kolumny: „Układ / Styl / Zaawansowane" wspólnego panelu edytorów.
+import { useState } from "react";
 import type {
   ColumnNode,
   Device,
@@ -10,8 +9,13 @@ import type {
   Themed,
 } from "@/lib/builder/types";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Sun, Moon, Undo as RotateCcw } from "@/lib/lucide-shim";
+import {
+  OptionTabs,
+  PanelSection,
+  SegmentedControl,
+  StyleContextBar,
+} from "@/components/admin/editor-panel";
+import { Undo as RotateCcw } from "@/lib/lucide-shim";
 import { pickMode } from "@/lib/builder/themed";
 import { setMode as setThemedMode, isModeOverridden, resetMode } from "@/lib/builder/themedWrites";
 import { PropField } from "../atoms/PropField";
@@ -19,9 +23,7 @@ import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
 
 import { ColorField } from "../atoms/ColorField";
 import { SpacingControl } from "../molecules/SpacingControl";
-import { MotionControl } from "../molecules/MotionControl";
-import { VisibilityControl } from "../molecules/VisibilityControl";
-import { AccessControl } from "../molecules/AccessControl";
+import { AdvancedSections } from "./AdvancedSections";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
@@ -31,6 +33,9 @@ interface Props {
   mode?: Mode;
   onModeChange?: (m: Mode) => void;
   onChange: (mut: (c: ColumnNode) => void) => void;
+  /** Zakładka opcji trzymana przez edytor - ta sama przy kolejnych elementach. */
+  tab?: string;
+  onTabChange?: (tab: string) => void;
 }
 
 export function ColumnProperties({
@@ -39,8 +44,11 @@ export function ColumnProperties({
   mode = "light",
   onModeChange,
   onChange,
+  tab,
+  onTabChange,
 }: Props) {
   const { t } = useTranslation();
+  const [ownTab, setOwnTab] = useState("layout");
   const cp = (k: string, o?: Record<string, unknown>) => t(`builder.columnProps.${k}`, o);
   const setStyle = (mut: (s: CommonStyle) => void) =>
     onChange((c) => {
@@ -84,243 +92,147 @@ export function ColumnProperties({
       else (s[key] as Themed<string> | undefined) = next;
     });
 
+  const minHeight = parseInt(String(column.style?.minHeight ?? ""), 10);
+  const borderRadius =
+    typeof column.style?.borderRadius === "string" ? column.style.borderRadius : "";
+  const hasSpacing = [column.style?.padding, column.style?.margin].some(
+    (sides) => !!sides && Object.keys(sides).length > 0,
+  );
+
   return (
-    <Tabs defaultValue="layout">
-      <TabsList className="grid grid-cols-3 w-full h-8">
-        <TabsTrigger value="layout" className="text-xs">
-          {cp("tabLayout")}
-        </TabsTrigger>
-        <TabsTrigger value="style" className="text-xs">
-          {cp("tabStyle")}
-        </TabsTrigger>
-        <TabsTrigger value="advanced" className="text-xs">
-          {cp("tabAdvanced")}
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent value="layout" className="space-y-3 mt-3">
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-          {cp("editing", { device })}
-        </div>
-        <PropField label={cp("width")} hint={cp("widthHint")}>
-          <ClampedNumberInput
-            value={currentSpan}
-            min={1}
-            max={12}
-            ariaLabel={String(cp("width"))}
-            onCommit={(v) => setSpan(v ?? 12)}
-          />
-        </PropField>
-        <PropField label={cp("minHeight")} hint={cp("minHeightHint")}>
-          <ClampedNumberInput
-            value={
-              column.style?.minHeight
-                ? (parseInt(String(column.style.minHeight), 10) ?? undefined)
-                : undefined
-            }
-            min={0}
-            max={2000}
-            allowEmpty
-            placeholder="auto"
-            ariaLabel={String(cp("minHeight"))}
-            onCommit={(v) =>
-              setStyle((s) => {
-                s.minHeight = v === undefined ? undefined : `${v}px`;
-              })
-            }
-          />
-        </PropField>
-
-        <PropField label={cp("hAlign")}>
-          <div className="flex gap-1">
-            {(
-              [
-                { v: "start", label: cp("start") },
-                { v: "center", label: t("builder.common.center") },
-                { v: "end", label: cp("end") },
-              ] as const
-            ).map((o) => {
-              const active = (column.contentAlign ?? "start") === o.v;
-              return (
-                <button
-                  key={o.v}
-                  type="button"
-                  onClick={() =>
-                    onChange((c) => {
-                      c.contentAlign = o.v;
-                    })
-                  }
-                  className={`flex-1 h-8 text-xs rounded border ${active ? "bg-brand text-brand-foreground border-brand" : "border-border hover:bg-muted"}`}
-                >
-                  {o.label}
-                </button>
-              );
-            })}
-          </div>
-        </PropField>
-        <PropField label={cp("vAlign")}>
-          <div className="flex gap-1">
-            {(
-              [
-                { v: "start", label: t("builder.common.top") },
-                { v: "center", label: t("builder.common.center") },
-                { v: "end", label: t("builder.common.bottom") },
-                { v: "stretch", label: cp("stretch") },
-              ] as const
-            ).map((o) => {
-              const active = (column.verticalAlign ?? "start") === o.v;
-              return (
-                <button
-                  key={o.v}
-                  type="button"
-                  onClick={() =>
-                    onChange((c) => {
-                      c.verticalAlign = o.v;
-                    })
-                  }
-                  className={`flex-1 h-8 text-xs rounded border ${active ? "bg-brand text-brand-foreground border-brand" : "border-border hover:bg-muted"}`}
-                >
-                  {o.label}
-                </button>
-              );
-            })}
-          </div>
-        </PropField>
-      </TabsContent>
-
-      <TabsContent value="style" className="space-y-4 mt-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-            Edytujesz: {device}
-          </div>
-          <div
-            className="inline-flex items-center rounded border border-border bg-muted p-0.5"
-            role="group"
-            aria-label={cp("mode")}
-          >
-            {(
-              [
-                ["light", Sun, cp("modeLight")],
-                ["dark", Moon, cp("modeDark")],
-              ] as const
-            ).map(([m, Icon, label]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => onModeChange?.(m)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] rounded-sm transition ${
-                  mode === m
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+    <OptionTabs
+      value={tab ?? ownTab}
+      onValueChange={onTabChange ?? setOwnTab}
+      tabs={[
+        {
+          id: "layout",
+          label: t("editorPanel.options.layout"),
+          content: (
+            <>
+              <StyleContextBar device={device} />
+              <div className="space-y-3 p-3">
+                <PropField label={cp("width")} hint={cp("widthHint")}>
+                  <ClampedNumberInput
+                    value={currentSpan}
+                    min={1}
+                    max={12}
+                    onCommit={(v) => setSpan(v ?? 12)}
+                  />
+                </PropField>
+                <PropField label={cp("minHeight")} hint={cp("minHeightHint")}>
+                  <ClampedNumberInput
+                    value={Number.isNaN(minHeight) ? undefined : minHeight}
+                    min={0}
+                    max={2000}
+                    allowEmpty
+                    placeholder="auto"
+                    onCommit={(v) =>
+                      setStyle((s) => {
+                        s.minHeight = v === undefined ? undefined : `${v}px`;
+                      })
+                    }
+                  />
+                </PropField>
+                <PropField label={cp("hAlign")}>
+                  <SegmentedControl
+                    label={cp("hAlign")}
+                    value={column.contentAlign ?? "start"}
+                    onChange={(align) =>
+                      onChange((c) => {
+                        c.contentAlign = align;
+                      })
+                    }
+                    options={[
+                      { value: "start", label: cp("start") },
+                      { value: "center", label: t("builder.common.center") },
+                      { value: "end", label: cp("end") },
+                    ]}
+                  />
+                </PropField>
+                <PropField label={cp("vAlign")}>
+                  <SegmentedControl
+                    label={cp("vAlign")}
+                    value={column.verticalAlign ?? "start"}
+                    onChange={(align) =>
+                      onChange((c) => {
+                        c.verticalAlign = align;
+                      })
+                    }
+                    options={[
+                      { value: "start", label: t("builder.common.top") },
+                      { value: "center", label: t("builder.common.center") },
+                      { value: "end", label: t("builder.common.bottom") },
+                      { value: "stretch", label: cp("stretch") },
+                    ]}
+                  />
+                </PropField>
+              </div>
+            </>
+          ),
+        },
+        {
+          id: "style",
+          label: t("editorPanel.options.style"),
+          content: (
+            <>
+              <StyleContextBar device={device} mode={mode} onModeChange={onModeChange} />
+              <PanelSection
+                id="style.colors"
+                title={mode === "dark" ? cp("colorsDark") : cp("colorsLight")}
+                modified={isOver("bgColor") || isOver("textColor")}
               >
-                <Icon className="w-3 h-3" />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <section className="space-y-2">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {mode === "dark" ? cp("colorsDark") : cp("colorsLight")}
-          </h4>
-          <ThemedColorRow
-            label={cp("bg")}
-            value={getColor("bgColor")}
-            onChange={(v) => setColor("bgColor", v)}
-            overridden={isOver("bgColor")}
-            onReset={() => resetColor("bgColor")}
-          />
-          <ThemedColorRow
-            label={cp("text")}
-            value={getColor("textColor")}
-            onChange={(v) => setColor("textColor", v)}
-            overridden={isOver("textColor")}
-            onReset={() => resetColor("textColor")}
-          />
-        </section>
-
-        <section className="space-y-2 pt-2 border-t border-border">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {cp("spacing")}
-          </h4>
-          <SpacingControl style={column.style} device={device} onChange={setStyle} />
-        </section>
-
-        <section className="space-y-2 pt-2 border-t border-border">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {cp("dimensions")}
-          </h4>
-          <PropField label="Border radius">
-            <Input
-              value={
-                typeof column.style?.borderRadius === "string" ? column.style.borderRadius : ""
-              }
-              placeholder="8px"
-              onChange={(e) =>
-                setStyle((s) => {
-                  s.borderRadius = e.target.value || undefined;
-                })
-              }
-              className="h-8 text-xs"
+                <ThemedColorRow
+                  label={cp("bg")}
+                  value={getColor("bgColor")}
+                  onChange={(v) => setColor("bgColor", v)}
+                  overridden={isOver("bgColor")}
+                  onReset={() => resetColor("bgColor")}
+                />
+                <ThemedColorRow
+                  label={cp("text")}
+                  value={getColor("textColor")}
+                  onChange={(v) => setColor("textColor", v)}
+                  overridden={isOver("textColor")}
+                  onReset={() => resetColor("textColor")}
+                />
+              </PanelSection>
+              <PanelSection id="style.spacing" title={cp("spacing")} modified={hasSpacing}>
+                <SpacingControl style={column.style} device={device} onChange={setStyle} />
+              </PanelSection>
+              <PanelSection
+                id="style.radius"
+                title={t("builder.widgetProps.cornerRounding")}
+                defaultOpen={false}
+                modified={borderRadius !== ""}
+              >
+                <PropField label={t("builder.widgetProps.radiusPx")}>
+                  <Input
+                    value={borderRadius}
+                    placeholder="8px"
+                    onChange={(e) =>
+                      setStyle((s) => {
+                        s.borderRadius = e.target.value || undefined;
+                      })
+                    }
+                  />
+                </PropField>
+              </PanelSection>
+            </>
+          ),
+        },
+        {
+          id: "advanced",
+          label: t("editorPanel.options.advanced"),
+          content: (
+            <AdvancedSections
+              value={column.advanced}
+              onChange={setAdvanced}
+              accessNote={cp("accessNote")}
             />
-          </PropField>
-        </section>
-      </TabsContent>
-
-      <TabsContent value="advanced" className="space-y-4 mt-3">
-        <section className="space-y-2">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {cp("identifiers")}
-          </h4>
-          <PropField label="HTML ID">
-            <Input
-              value={column.advanced?.htmlId ?? ""}
-              onChange={(e) =>
-                setAdvanced((a) => {
-                  a.htmlId = e.target.value || undefined;
-                })
-              }
-              className="h-8 text-xs"
-            />
-          </PropField>
-          <PropField label="CSS class">
-            <Input
-              value={column.advanced?.cssClass ?? ""}
-              onChange={(e) =>
-                setAdvanced((a) => {
-                  a.cssClass = e.target.value || undefined;
-                })
-              }
-              className="h-8 text-xs"
-            />
-          </PropField>
-        </section>
-
-        <section className="space-y-2 pt-2 border-t border-border">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Motion
-          </h4>
-          <MotionControl value={column.advanced} onChange={setAdvanced} />
-        </section>
-
-        <section className="space-y-2 pt-2 border-t border-border">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {cp("visibility")}
-          </h4>
-          <VisibilityControl value={column.advanced} onChange={setAdvanced} />
-        </section>
-
-        <section className="space-y-2 pt-2 border-t border-border">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {cp("access")}
-          </h4>
-          <AccessControl value={column.advanced} onChange={setAdvanced} />
-          <p className="text-[10px] text-muted-foreground">{cp("accessNote")}</p>
-        </section>
-      </TabsContent>
-    </Tabs>
+          ),
+        },
+      ]}
+    />
   );
 }
 

@@ -7,9 +7,10 @@
 // Etykiety idą WYŁĄCZNIE przez słownik (`blocks.editors.adminControls.*`):
 // i18next na brakującym kluczu oddaje sam klucz (napis prawdziwy), więc
 // fallback `ac(k) || "…"` nigdy nie wchodził i redaktor widział surowe klucze.
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FieldLabelContext } from "@/components/ui/fieldLabel";
 import { Input } from "@/components/ui/input";
 import { RotateCcw } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
@@ -137,6 +138,8 @@ export function AdminColorPicker({
 }: AdminColorPickerProps) {
   const i18n = useBlocksI18n();
   const ac = (k: string, o?: Record<string, unknown>) => i18n.editor("adminControls", k, o);
+  const swatchId = useId();
+  const fieldLabel = useContext(FieldLabelContext);
   const v = (value ?? "").trim();
   const transparent = isTransparent(v);
   const hasOverride = v.length > 0;
@@ -178,7 +181,10 @@ export function AdminColorPicker({
         <PopoverTrigger asChild>
           <button
             type="button"
+            id={swatchId}
             aria-label={ariaLabel ?? ac("pickColor")}
+            // „Kolor tekstu, Wybierz kolor" - sam przycisk nie mówi, którego pola.
+            aria-labelledby={fieldLabel ? `${fieldLabel} ${swatchId}` : undefined}
             className={cn(
               "h-8 w-8 shrink-0 rounded-md border border-border overflow-hidden ring-offset-background transition hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               showInherited && "border-dashed",
@@ -246,6 +252,7 @@ export function AdminColorPicker({
                       if (isHex(next)) onChange(expandHex(next));
                     }}
                     className="h-8 text-xs font-mono uppercase pl-5"
+                    aria-label="HEX"
                     spellCheck={false}
                   />
                 </div>
@@ -263,6 +270,7 @@ export function AdminColorPicker({
                         type="number"
                         min={0}
                         max={255}
+                        aria-label={`RGB: ${k.toUpperCase()}`}
                         value={rgb[k]}
                         onChange={(e) => {
                           const n = Math.max(0, Math.min(255, Number(e.target.value) || 0));
@@ -291,6 +299,7 @@ export function AdminColorPicker({
                         type="number"
                         min={0}
                         max={k === "h" ? 360 : 100}
+                        aria-label={`HSL: ${k.toUpperCase()}`}
                         value={hsl[k]}
                         onChange={(e) => {
                           const n = Math.max(

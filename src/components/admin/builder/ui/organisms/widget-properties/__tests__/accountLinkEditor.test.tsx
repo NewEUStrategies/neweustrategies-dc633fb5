@@ -14,7 +14,7 @@
 //     panelu; nagłówek pokazuje wtedy surowy rodzaj.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { Json, WidgetNode } from "@/lib/builder/types";
@@ -219,20 +219,13 @@ describe("AccountLinkEditor - przenoszenie w obrębie sekcji", () => {
 
   it("dodanie pozycji dopisuje ją do BIEŻĄCEJ sekcji", () => {
     const { container, items } = renderEditor({ items: [] });
-    const add = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
-      (b.textContent ?? "").trim().startsWith("+"),
-    );
-    if (!add) throw new Error("test: brak przycisku dodawania");
-    fireEvent.click(add);
+    fireEvent.click(within(container).getByRole("button", { name: "common.add" }));
     expect(items()[0]?.section).toBe("guest");
   });
 
   it("usunięcie pozycji zabiera właściwą, nie pierwszą z listy", () => {
     const { container, items } = renderEditor(twoInGuest);
-    const removes = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-      (b) => (b.textContent ?? "").trim() === "builder.common.delete",
-    );
-    if (removes.length < 2) throw new Error("test: brak przycisków usuwania");
+    const removes = within(container).getAllByRole("button", { name: "builder.common.delete" });
     fireEvent.click(removes[1]!);
     expect(items().map((x) => x.id)).toEqual(["i1", "i3"]);
   });

@@ -360,7 +360,7 @@ function ColumnEditor({
                         set("featured", { ...featured, focalX: Number(e.target.value) })
                       }
                       className="h-7 text-xs"
-                      placeholder="X%"
+                      aria-label="X (%)"
                     />
                     <Input
                       type="number"
@@ -371,7 +371,7 @@ function ColumnEditor({
                         set("featured", { ...featured, focalY: Number(e.target.value) })
                       }
                       className="h-7 text-xs"
-                      placeholder="Y%"
+                      aria-label="Y (%)"
                     />
                   </div>
                 </PropField>

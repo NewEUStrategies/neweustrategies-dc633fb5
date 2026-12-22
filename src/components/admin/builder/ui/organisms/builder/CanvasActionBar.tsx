@@ -19,7 +19,7 @@ export function CanvasActionBar({
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
-  const hasSel = !!selection.id && selection.kind !== null && selection.kind !== "inner-section";
+  const hasSel = !!selection.id && selection.kind !== null;
   const kindLabel =
     selection.kind === "section"
       ? t("builder.chrome.kindSection")
@@ -27,7 +27,7 @@ export function CanvasActionBar({
         ? t("builder.chrome.kindColumn")
         : selection.kind === "widget"
           ? t("builder.chrome.kindWidget")
-          : "";
+          : t("builder.chrome.kindInnerSection");
   return (
     <div className="sticky top-0 z-30 mb-2 flex items-center gap-1 px-2 py-1.5 bg-card/95 backdrop-blur border border-border rounded-md shadow-sm">
       <button

@@ -113,7 +113,7 @@ describe("accordion renderer - warianty są realnie rysowane", () => {
 describe("AccordionEditor - nowa pozycja ma oba języki", () => {
   it.each(["pl", "en"] as const)("seeds q_pl/q_en and a_pl/a_en when adding in %s", (lang) => {
     const { calls } = renderEditor({ items: [] }, lang);
-    fireEvent.click(screen.getByRole("button", { name: /\+/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
 
     const items = itemsFrom(calls);
     expect(items).toHaveLength(1);
@@ -128,7 +128,7 @@ describe("AccordionEditor - nowa pozycja ma oba języki", () => {
 
   it("renders the freshly added item in both languages", () => {
     const { calls } = renderEditor({ items: [] }, "en");
-    fireEvent.click(screen.getByRole("button", { name: /\+/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
     const items = itemsFrom(calls);
     cleanup();
 
@@ -148,7 +148,7 @@ describe("AccordionEditor - nowa pozycja ma oba języki", () => {
   it("keeps existing items untouched when appending", () => {
     const existing = { q_pl: "Stare", q_en: "Old", a_pl: "A", a_en: "A" };
     const { calls } = renderEditor({ items: [existing] }, "pl");
-    fireEvent.click(screen.getByRole("button", { name: /\+/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
     const items = itemsFrom(calls);
     expect(items).toHaveLength(2);
     expect(items[0]).toEqual(existing);

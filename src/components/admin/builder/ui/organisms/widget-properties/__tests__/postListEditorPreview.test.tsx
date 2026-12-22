@@ -24,6 +24,10 @@ import { PostListEditor } from "../PostListEditor";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();

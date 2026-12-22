@@ -263,14 +263,6 @@ export function removeSection(d: BuilderDocument, id: string): void {
   d.sections = d.sections.filter((s) => s?.id !== id);
 }
 
-export function moveSection(d: BuilderDocument, id: string, dir: -1 | 1): void {
-  const i = d.sections.findIndex((s) => s?.id === id);
-  if (i < 0) return;
-  const j = i + dir;
-  if (j < 0 || j >= d.sections.length) return;
-  [d.sections[i], d.sections[j]] = [d.sections[j], d.sections[i]];
-}
-
 export function duplicateSection(d: BuilderDocument, id: string): void {
   const i = d.sections.findIndex((s) => s?.id === id);
   if (i < 0) return;
@@ -326,6 +318,61 @@ export function moveSectionTo(
   return "moved";
 }
 
+type Sibling = { id: string; tabId?: string } | null | undefined;
+
+/** Lista, w której leży węzeł, i jego miejsce na niej - dla każdego rodzaju węzła. */
+function siblingsOf(d: BuilderDocument, id: string): { list: Sibling[]; index: number } | null {
+  const lists: Array<Sibling[] | undefined> = [d.sections];
+  for (const section of d.sections) {
+    lists.push(section?.children);
+    for (const child of section?.children ?? []) {
+      if (child?.kind === "inner-section") lists.push(child.columns);
+    }
+  }
+  for (const column of eachColumn(d)) lists.push(column.children);
+  for (const list of lists) {
+    const index = (list ?? []).findIndex((node) => node?.id === id);
+    if (list && index >= 0) return { list, index };
+  }
+  return null;
+}
+
+/**
+ * Najbliższe miejsce w kierunku `dir`, na którym przesunięcie BĘDZIE WIDAĆ:
+ * w sekcji z zakładkami sąsiad z listy może należeć do innej zakładki, a zamiana
+ * z nim niczego by na ekranie nie zmieniła.
+ */
+function stepTarget(at: { list: Sibling[]; index: number }, dir: -1 | 1): number {
+  const tabId = at.list[at.index]?.tabId;
+  for (let i = at.index + dir; i >= 0 && i < at.list.length; i += dir) {
+    const node = at.list[i];
+    if (node && (!tabId || !node.tabId || node.tabId === tabId)) return i;
+  }
+  return -1;
+}
+
+/** W które strony da się jeszcze przesunąć węzeł (`moveByStep`). */
+export function moveRange(d: BuilderDocument, id: string): { earlier: boolean; later: boolean } {
+  const at = siblingsOf(d, id);
+  return {
+    earlier: !!at && stepTarget(at, -1) >= 0,
+    later: !!at && stepTarget(at, 1) >= 0,
+  };
+}
+
+/**
+ * Przesuń węzeł o jedno miejsce wśród rodzeństwa. Jedyna droga zmiany
+ * kolejności bez przeciągania - dla klawiatury i dotyku (WCAG 2.2, 2.5.7).
+ */
+export function moveByStep(d: BuilderDocument, id: string, dir: -1 | 1): MoveOutcome {
+  const at = siblingsOf(d, id);
+  if (!at) return "rejected";
+  const target = stepTarget(at, dir);
+  if (target < 0) return "unchanged";
+  [at.list[at.index], at.list[target]] = [at.list[target], at.list[at.index]];
+  return "moved";
+}
+
 export function addInnerSection(d: BuilderDocument, sectionId: string): void {
   const s = d.sections.find((x) => x?.id === sectionId);
   if (s) {
@@ -373,6 +420,22 @@ export function duplicateColumn(d: BuilderDocument, colId: string): void {
   }
 }
 
+export function removeInnerSection(d: BuilderDocument, id: string): void {
+  for (const s of d.sections) {
+    if (!s) continue;
+    s.children = (s.children ?? []).filter((c) => !(c?.kind === "inner-section" && c.id === id));
+  }
+}
+
+export function duplicateInnerSection(d: BuilderDocument, id: string): void {
+  for (const s of d.sections) {
+    const index = (s?.children ?? []).findIndex((c) => c?.kind === "inner-section" && c.id === id);
+    if (index < 0) continue;
+    s.children.splice(index + 1, 0, cloneInner(s.children[index] as InnerSectionNode));
+    return;
+  }
+}
+
 export function removeWidget(d: BuilderDocument, wid: string): void {
   // Czyścimy WSZYSTKIE kolumny, a nie tylko pierwsze trafienie: gdyby drzewo
   // niosło ten sam identyfikator dwa razy (zduplikowana rewizja, import),
@@ -407,7 +470,7 @@ export function duplicateWidget(d: BuilderDocument, wid: string): void {
  * dołożoną niepotrzebnie; nigdy nie kosztuje zniknięcia treści ani zmiany
  * publiczności - a drugi kierunek pomyłki kosztowałby oba.
  */
-const isColumnVisibleToEditor = (c: ColumnNode | null | undefined): c is ColumnNode =>
+export const isColumnVisibleToEditor = (c: ColumnNode | null | undefined): c is ColumnNode =>
   !!c && !c.advanced?.access;
 
 /**
@@ -416,14 +479,10 @@ const isColumnVisibleToEditor = (c: ColumnNode | null | undefined): c is ColumnN
  * `data-col-id` bywa identyfikatorem SEKCJI WEWNĘTRZNEJ, nie kolumny), ale
  * zatrzymuje się na tym, co w dokumencie JUŻ JEST.
  *
- * Czystość nie jest tu ozdobnikiem, tylko warunkiem użycia: `focusedColumn`
- * w `useBuilderOperations` to `useMemo` liczony na ŻYWYM dokumencie, poza
- * cyklem „głęboka kopia -> mutacja -> historia". Dołożenie kolumny stamtąd
- * dopisałoby węzeł do dokumentu, którego nikt nie zapisał do historii - zmiana
- * bez kroku „Cofnij", niewidoczna dla autozapisu i gubiona przy następnym
- * renderze. Dlatego sekcja wewnętrzna BEZ ANI JEDNEJ kolumny daje tutaj `null`;
- * zakładanie kolumny zostaje wyłącznie po stronie upuszczeń (`columnForDrop`),
- * które i tak mutują kopię roboczą.
+ * Czystość jest warunkiem użycia: szukanie kolumny do edycji nie może przy
+ * okazji dopisać węzła do dokumentu. Dlatego sekcja wewnętrzna BEZ ANI JEDNEJ
+ * kolumny daje tutaj `null`; zakładanie kolumny zostaje po stronie upuszczeń
+ * (`columnForDrop`) i wstawiania (`insertion.ts`), które mutują kopię roboczą.
  */
 export function columnForCanvasId(d: BuilderDocument, colId: string): ColumnNode | null {
   const column = findColumn(d, colId);
@@ -436,6 +495,16 @@ export function columnForCanvasId(d: BuilderDocument, colId: string): ColumnNode
   // dobrej kolumny. Kliknięcie i upuszczenie MUSZĄ celować w to samo miejsce -
   // rozjazd między nimi jest dokładnie tym, co ta zmiana likwiduje.
   return (inner.columns ?? []).find(isColumnVisibleToEditor) ?? null;
+}
+
+/**
+ * Rodzaj węzła pod `data-col-id` kanwy: kolumna albo - gdy atrybut stoi na
+ * SLOCIE sekcji wewnętrznej - ta sekcja. Zaznaczenie musi nazwać go prawdziwie:
+ * od rodzaju zależą opcje w panelu, kopiowanie i ukrywanie, a „kolumna"
+ * z identyfikatorem sekcji wewnętrznej nie pasowała do niczego.
+ */
+export function canvasSlotKind(d: BuilderDocument, slotId: string): "column" | "inner-section" {
+  return !findColumn(d, slotId) && findInner(d, slotId) ? "inner-section" : "column";
 }
 
 /**
@@ -461,9 +530,8 @@ export function columnForCanvasId(d: BuilderDocument, colId: string): ColumnNode
  * Wybór najbliższej kolumny wymagałby geometrii wskaźnika, której ta warstwa nie zna
  * i znać nie powinna; `moveWidgetToSection` bierze pierwszą kolumnę od zawsze.
  *
- * TYLKO DLA UPUSZCZEŃ - bo MUTUJE (zakłada kolumnę). Ścieżki, które jedynie
- * odczytują dokument (kolumna w ognisku, panel właściwości, wklejanie), biorą
- * czysty `columnForCanvasId` powyżej.
+ * TYLKO DLA UPUSZCZEŃ - bo MUTUJE (zakłada kolumnę). Ścieżki, które szukają
+ * kolumny do edycji, biorą czysty `columnForCanvasId` powyżej.
  */
 function columnForDrop(d: BuilderDocument, colId: string): ColumnNode | null {
   const existing = columnForCanvasId(d, colId);

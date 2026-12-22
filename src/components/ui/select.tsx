@@ -3,6 +3,7 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "@/lib/lucide-shim";
 
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 
 const Select = SelectPrimitive.Root;
 
@@ -20,6 +21,7 @@ const SelectTrigger = React.forwardRef<
       className,
     )}
     {...props}
+    aria-labelledby={useFieldLabel(props)}
   >
     {children}
     <SelectPrimitive.Icon asChild>

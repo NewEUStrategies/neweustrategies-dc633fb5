@@ -1,6 +1,7 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuilderDocument, Device, WidgetType } from "@/lib/builder/types";
+import { nodePath } from "@/lib/builder/nodePath";
 import { WIDGET_MAP } from "@/lib/builder/registry";
 import { parseGlobalWidgetData, type GlobalWidgetData } from "@/lib/builder/globalWidgets";
 import {
@@ -10,7 +11,9 @@ import {
 import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { SectionDropZone } from "./SectionDropZone";
 import { WidgetResizeOverlay } from "./WidgetResizeOverlay";
+import { canvasNodeAt } from "./canvasNode";
 import type { Selection } from "./types";
+import { useRevealSelection } from "./useRevealSelection";
 import { isKnownWidgetType, safeParseBuilderDoc } from "@/lib/builder/schema";
 import { SECTION_STRUCTURE_MIME } from "@/lib/builder/dndMime";
 import "@/lib/i18n-builder";
@@ -138,6 +141,17 @@ export function VisualCanvas({
   const { t } = useTranslation();
   const safeDoc = safeParseBuilderDoc(doc);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  useRevealSelection(rootRef, selection);
+  // Zakładka kontenera, w której leży zaznaczony element.
+  const [container, child] = nodePath(safeDoc, selection.kind, selection.id);
+  const revealSectionId = container?.kind === "section" ? container.node.id : null;
+  const revealTabId =
+    child?.kind === "column" || child?.kind === "inner-section" ? child.node.tabId : undefined;
+  const revealTab = useMemo(
+    () =>
+      revealSectionId && revealTabId ? { sectionId: revealSectionId, tabId: revealTabId } : null,
+    [revealSectionId, revealTabId],
+  );
   const dragRef = useRef<{ kind: "widget" | "section"; id: string } | null>(null);
   const autoScrollSpeedRef = useRef(0);
   const autoScrollRafRef = useRef<number | null>(null);
@@ -175,45 +189,21 @@ export function VisualCanvas({
       e.stopPropagation();
       return;
     }
-    const el = e.target as HTMLElement;
-    const w = el.closest("[data-widget-id]") as HTMLElement | null;
-    if (w?.dataset.widgetId) {
-      const id = w.dataset.widgetId;
-      if (e.shiftKey && onMultiSelectionChange) {
-        onMultiSelectionChange(new Set([id]), "add");
-        setSelection({ kind: null, id: null });
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && onMultiSelectionChange) {
-        onMultiSelectionChange(new Set([id]), "toggle");
-        setSelection({ kind: null, id: null });
-        return;
+    const node = canvasNodeAt(doc, e.target as Element);
+    if (node) {
+      if (node.kind === "widget" && onMultiSelectionChange) {
+        const mode = e.shiftKey ? "add" : e.metaKey || e.ctrlKey ? "toggle" : null;
+        if (mode) {
+          onMultiSelectionChange(new Set([node.id]), mode);
+          setSelection({ kind: null, id: null });
+          return;
+        }
       }
       // Regular click clears any active multi-selection so users don't have
       // to hit Escape before editing a single widget.
-      if (multi.size > 0 && onMultiSelectionChange) {
-        onMultiSelectionChange(EMPTY_SET, "replace");
-      }
-      setSelection({ kind: "widget", id });
-      return;
+      if (multi.size > 0) onMultiSelectionChange?.(EMPTY_SET, "replace");
     }
-    const c = el.closest("[data-col-id]") as HTMLElement | null;
-    if (c?.dataset.colId) {
-      if (multi.size > 0 && onMultiSelectionChange) {
-        onMultiSelectionChange(EMPTY_SET, "replace");
-      }
-      setSelection({ kind: "column", id: c.dataset.colId });
-      return;
-    }
-    const s = el.closest("[data-sec-id]") as HTMLElement | null;
-    if (s?.dataset.secId) {
-      if (multi.size > 0 && onMultiSelectionChange) {
-        onMultiSelectionChange(EMPTY_SET, "replace");
-      }
-      setSelection({ kind: "section", id: s.dataset.secId });
-      return;
-    }
-    setSelection({ kind: null, id: null });
+    setSelection(node ?? { kind: null, id: null });
   };
 
   const justMarqueedRef = useRef(false);
@@ -369,7 +359,8 @@ export function VisualCanvas({
     cols.forEach((c: HTMLElement) => {
       c.classList.toggle(
         "is-selected",
-        c.dataset.colId === selection.id && selection.kind === "column",
+        c.dataset.colId === selection.id &&
+          (selection.kind === "column" || selection.kind === "inner-section"),
       );
     });
     sections.forEach((s: HTMLElement) => {
@@ -1085,6 +1076,7 @@ export function VisualCanvas({
       <style dangerouslySetInnerHTML={{ __html: ringCss }} />
       <div style={frameStyle}>
         <BuilderEmptyPickerProvider
+          revealTab={revealTab}
           box={EmptyContainerPickerBox}
           onPick={(sectionId, tabId, spans) => {
             if (tabId) onInsertSectionToTab?.(sectionId, tabId, spans);

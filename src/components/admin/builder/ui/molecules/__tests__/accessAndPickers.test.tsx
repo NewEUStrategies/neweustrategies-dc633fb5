@@ -423,12 +423,15 @@ describe("ConfirmDeleteDialog", () => {
 
   it.each([
     ["section", "builder.confirmDelete.sectionTitle", "builder.confirmDelete.sectionDesc"],
+    [
+      "inner-section",
+      "builder.confirmDelete.innerSectionTitle",
+      "builder.confirmDelete.innerSectionDesc",
+    ],
     ["column", "builder.confirmDelete.columnTitle", "builder.confirmDelete.columnDesc"],
     ["widget", "builder.confirmDelete.widgetTitle", "builder.confirmDelete.widgetDesc"],
   ] as const)("dla rodzaju %s pokazuje właściwy komunikat", (kind, title, desc) => {
-    render(
-      <ConfirmDeleteDialog pending={{ kind, id: "x1" }} onCancel={vi.fn()} onConfirm={vi.fn()} />,
-    );
+    render(<ConfirmDeleteDialog pending={{ kind }} onCancel={vi.fn()} onConfirm={vi.fn()} />);
     expect(screen.getByText(title)).toBeInTheDocument();
     expect(screen.getByText(desc)).toBeInTheDocument();
   });
@@ -436,11 +439,7 @@ describe("ConfirmDeleteDialog", () => {
   it("potwierdzenie woła onConfirm", () => {
     const onConfirm = vi.fn();
     render(
-      <ConfirmDeleteDialog
-        pending={{ kind: "widget", id: "x1" }}
-        onCancel={vi.fn()}
-        onConfirm={onConfirm}
-      />,
+      <ConfirmDeleteDialog pending={{ kind: "widget" }} onCancel={vi.fn()} onConfirm={onConfirm} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "builder.common.delete" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -449,11 +448,7 @@ describe("ConfirmDeleteDialog", () => {
   it("anulowanie woła onCancel", () => {
     const onCancel = vi.fn();
     render(
-      <ConfirmDeleteDialog
-        pending={{ kind: "widget", id: "x1" }}
-        onCancel={onCancel}
-        onConfirm={vi.fn()}
-      />,
+      <ConfirmDeleteDialog pending={{ kind: "widget" }} onCancel={onCancel} onConfirm={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "builder.common.cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -462,11 +457,7 @@ describe("ConfirmDeleteDialog", () => {
   it("zamknięcie dialogu klawiszem Escape woła onCancel", () => {
     const onCancel = vi.fn();
     render(
-      <ConfirmDeleteDialog
-        pending={{ kind: "section", id: "s1" }}
-        onCancel={onCancel}
-        onConfirm={vi.fn()}
-      />,
+      <ConfirmDeleteDialog pending={{ kind: "section" }} onCancel={onCancel} onConfirm={vi.fn()} />,
     );
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onCancel).toHaveBeenCalled();

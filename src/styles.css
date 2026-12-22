@@ -1817,17 +1817,6 @@ html body[data-scroll-locked] {
 /* MARTWY KOD USUNIĘTY 2026-09-21: `.section-rule` - klasy nie wypisuje
    żaden komponent ani dokument buildera. */
 
-/* -----------------------------------------------------------------------
- * Widget Properties panel - compact density
- * Scoped to `.wp-compact` so it doesn't bleed into the rest of the admin.
- * Goal: small fonts, short rows, tight spacing so the panel surfaces more
- * controls without scrolling. Every change still lives in design tokens.
- * ----------------------------------------------------------------------- */
-
-/* Compact CMS Builder UI - smaller fonts and tighter spacing across the whole builder shell. */
-/* Canvas content must render identically to the public site - neutralize ALL
-   .cms-builder-compact overrides (fonts, spacing, paddings) inside the live preview. */
-
 .post-list-numbered-index.post-list-numbered-index.post-list-numbered-index {
   position: absolute;
   left: 0;

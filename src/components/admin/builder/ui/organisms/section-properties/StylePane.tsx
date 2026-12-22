@@ -1,7 +1,7 @@
 // Organism: Section Style tab (background, overlay, border, shape dividers, typography).
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { SectionNode, Device } from "@/lib/builder/types";
-import { CollapsibleDetails as Collapsible } from "../../atoms";
+import { PanelSection } from "@/components/admin/editor-panel";
 import {
   BackgroundEditor,
   OverlayEditor,
@@ -9,12 +9,12 @@ import {
   ShapeEditor,
   TypographyEditor,
 } from "../../molecules";
+import { hasSettings } from "./hasSettings";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
 type Mut = (mut: (s: SectionNode) => void) => void;
 const ensure = <T extends object>(v: T | undefined): T => v ?? ({} as T);
-
 export function StylePane({
   section,
   device,
@@ -27,8 +27,12 @@ export function StylePane({
   const { t } = useTranslation();
   const sp = (k: string) => t(`builder.stylePane.${k}`);
   return (
-    <div className="space-y-5">
-      <Collapsible title={sp("background")}>
+    <>
+      <PanelSection
+        id="section.background"
+        title={sp("background")}
+        modified={hasSettings(section.background) || hasSettings(section.backgroundHover)}
+      >
         <Tabs defaultValue="normal">
           <TabsList className="grid grid-cols-2 w-full h-7">
             <TabsTrigger value="normal" className="text-xs">
@@ -61,9 +65,14 @@ export function StylePane({
             />
           </TabsContent>
         </Tabs>
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={sp("overlay")}>
+      <PanelSection
+        id="section.overlay"
+        title={sp("overlay")}
+        defaultOpen={false}
+        modified={hasSettings(section.overlay)}
+      >
         <OverlayEditor
           value={section.overlay}
           onChange={(mut) =>
@@ -73,9 +82,14 @@ export function StylePane({
             })
           }
         />
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={sp("border")}>
+      <PanelSection
+        id="section.border"
+        title={sp("border")}
+        defaultOpen={false}
+        modified={hasSettings(section.border)}
+      >
         <BorderEditor
           value={section.border}
           onChange={(mut) =>
@@ -85,9 +99,14 @@ export function StylePane({
             })
           }
         />
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={sp("shapeTop")}>
+      <PanelSection
+        id="section.shapeTop"
+        title={sp("shapeTop")}
+        defaultOpen={false}
+        modified={hasSettings(section.shapeDividerTop)}
+      >
         <ShapeEditor
           value={section.shapeDividerTop}
           onChange={(mut) =>
@@ -97,8 +116,13 @@ export function StylePane({
             })
           }
         />
-      </Collapsible>
-      <Collapsible title={sp("shapeBottom")}>
+      </PanelSection>
+      <PanelSection
+        id="section.shapeBottom"
+        title={sp("shapeBottom")}
+        defaultOpen={false}
+        modified={hasSettings(section.shapeDividerBottom)}
+      >
         <ShapeEditor
           value={section.shapeDividerBottom}
           onChange={(mut) =>
@@ -108,9 +132,14 @@ export function StylePane({
             })
           }
         />
-      </Collapsible>
+      </PanelSection>
 
-      <Collapsible title={sp("typography")}>
+      <PanelSection
+        id="section.typography"
+        title={sp("typography")}
+        defaultOpen={false}
+        modified={hasSettings(section.typography)}
+      >
         <TypographyEditor
           value={section.typography}
           device={device}
@@ -121,7 +150,7 @@ export function StylePane({
             })
           }
         />
-      </Collapsible>
-    </div>
+      </PanelSection>
+    </>
   );
 }

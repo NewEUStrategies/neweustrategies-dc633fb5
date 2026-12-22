@@ -44,6 +44,10 @@ const probe = vi.hoisted(() => ({
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/lib/media/measureIntrinsicSize", () => ({
   measureIntrinsicSize: (url: string) => {
     probe.calls.push(url);
@@ -114,9 +118,9 @@ import { WidgetProperties } from "../WidgetProperties";
 
 const LIGHT_SLOT = "builder.imageEditor.slotLight";
 const NOT_STORED = "builder.imageEditor.sizeNotStored";
-const TAB_CONTENT = "builder.widgetProps.tabContent";
-const TAB_STYLE = "builder.widgetProps.tabStyle";
-const TAB_ADVANCED = "builder.widgetProps.tabAdvanced";
+const TAB_CONTENT = "editorPanel.options.content";
+const TAB_STYLE = "editorPanel.options.style";
+const TAB_ADVANCED = "editorPanel.options.advanced";
 const NO_RATIO = "no-ratio";
 
 const PHOTO = "https://cdn.example.test/panel.jpg";

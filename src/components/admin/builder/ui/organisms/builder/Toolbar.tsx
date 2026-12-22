@@ -32,7 +32,7 @@ export function Toolbar({
     <div className="border-b border-border p-2 flex items-center justify-between gap-2 bg-card">
       <EditorLangSwitch lang={lang} onLangChange={onLangChange} />
       <div className="flex items-center gap-2">
-        <div className="flex gap-1">
+        <div className="flex gap-1" role="group" aria-label={t("builder.chrome.previewDevice")}>
           {(
             [
               ["desktop", Monitor],
@@ -42,10 +42,13 @@ export function Toolbar({
           ).map(([d, Icon]) => (
             <button
               key={d}
+              type="button"
               onClick={() => setDevice(d)}
               data-active={device === d}
+              aria-pressed={device === d}
+              aria-label={t(`builder.visibility.${d}`)}
               className="cms-tb-btn"
-              title={d}
+              title={t(`builder.visibility.${d}`)}
             >
               <Icon />
             </button>
@@ -60,8 +63,10 @@ export function Toolbar({
           ).map(([m, Icon, title, label]) => (
             <button
               key={m}
+              type="button"
               onClick={() => setMode(m)}
               data-active={mode === m}
+              aria-pressed={mode === m}
               className="cms-mode-switch__btn"
               title={title}
             >

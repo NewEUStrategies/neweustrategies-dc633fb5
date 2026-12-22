@@ -68,7 +68,7 @@ export function SectionTabsBar({
             variant === "underline-dot" ||
             variant === "underline-thick" ||
             variant === "underline-gradient"
-              ? "1px solid var(--border, hsl(var(--border)))"
+              ? "1px solid var(--border)"
               : undefined,
           padding: variant === "segmented" ? 3 : undefined,
           background:
@@ -180,7 +180,7 @@ export function SectionTabsBar({
             break;
           case "bordered":
             variantStyle = {
-              border: `1px solid ${active ? activeColor : "var(--border, hsl(var(--border)))"}`,
+              border: `1px solid ${active ? activeColor : "var(--border)"}`,
               borderRadius: 8,
               background: active
                 ? `color-mix(in oklab, ${activeColor} 6%, transparent)`
@@ -197,12 +197,8 @@ export function SectionTabsBar({
             break;
           case "boxed-top":
             variantStyle = {
-              borderLeft: active
-                ? "1px solid var(--border, hsl(var(--border)))"
-                : "1px solid transparent",
-              borderRight: active
-                ? "1px solid var(--border, hsl(var(--border)))"
-                : "1px solid transparent",
+              borderLeft: active ? "1px solid var(--border)" : "1px solid transparent",
+              borderRight: active ? "1px solid var(--border)" : "1px solid transparent",
               borderBottom: "1px solid transparent",
               borderRadius: "8px 8px 0 0",
               background: active ? "var(--background, transparent)" : "transparent",

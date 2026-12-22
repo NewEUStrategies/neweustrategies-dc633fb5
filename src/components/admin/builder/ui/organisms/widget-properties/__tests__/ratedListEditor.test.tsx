@@ -22,6 +22,10 @@ import { RatedListView } from "@/components/builder/organisms/widget-view/RatedL
 // warstwy rozwijanej) w ogole sie nie renderuja.
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => db.current.from(table) },
 }));
@@ -61,7 +65,7 @@ function openSection(match: RegExp): HTMLElement {
   );
   expect(button, `nie znaleziono sekcji ${String(match)}`).toBeTruthy();
   fireEvent.click(button as HTMLElement);
-  return (button as HTMLElement).parentElement as HTMLElement;
+  return (button as HTMLElement).closest("[data-panel-section]") as HTMLElement;
 }
 
 beforeEach(() => {
@@ -103,10 +107,7 @@ describe("RatedListEditor - link recznej pozycji", () => {
 
   it("seeds a fresh item with an empty href instead of an undefined key", () => {
     const { calls } = renderEditor({ source: "manual", items: [] });
-    const add = Array.from(document.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").startsWith("+"),
-    );
-    fireEvent.click(add as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
     expect(itemsFrom(calls).at(-1)).toHaveProperty("href", "");
   });
 
@@ -156,13 +157,13 @@ describe("RatedListEditor - ocena tylko dla listy recznej", () => {
 describe("RatedListEditor - domyslne kolumny zgodne z rendererem", () => {
   /** Desktop / Tablet / Mobile - pola liczbowe sekcji "Columns" po nazwie dostepnej. */
   const columnInputs = (section: HTMLElement) =>
-    ["Desktop", "Tablet", "Mobile"].map(
+    ["Komputer", "Tablet", "Telefon"].map(
       (name) => (within(section).getByRole("textbox", { name }) as HTMLInputElement).value,
     );
 
   it("shows min(desktop, 2) for an unset tablet column count", () => {
     renderEditor({ source: "manual", items: [], columnsDesktop: 4 });
-    const [desktop, tablet, mobile] = columnInputs(openSection(/Columns/i));
+    const [desktop, tablet, mobile] = columnInputs(openSection(/Kolumny/i));
     expect(desktop).toBe("4");
     expect(tablet).toBe("2");
     expect(mobile).toBe("1");
@@ -170,12 +171,12 @@ describe("RatedListEditor - domyslne kolumny zgodne z rendererem", () => {
 
   it("keeps an explicitly stored tablet column count", () => {
     renderEditor({ source: "manual", items: [], columnsDesktop: 4, columnsTablet: 3 });
-    expect(columnInputs(openSection(/Columns/i))[1]).toBe("3");
+    expect(columnInputs(openSection(/Kolumny/i))[1]).toBe("3");
   });
 
   it("reads counts stored as strings by older documents", () => {
     renderEditor({ source: "manual", items: [], columnsDesktop: "3" });
-    const values = columnInputs(openSection(/Columns/i));
+    const values = columnInputs(openSection(/Kolumny/i));
     expect(values[0]).toBe("3");
     expect(values[1]).toBe("2");
   });
@@ -212,18 +213,18 @@ describe("RatedListEditor - panel zapytania zrodla dynamicznego", () => {
 
   it("blok zapytania pojawia sie dopiero dla zrodla dynamicznego", () => {
     const manual = renderEditor({ source: "manual", items: [] });
-    expect(manual.container.textContent).not.toContain("Query Settings");
+    expect(manual.container.textContent).not.toContain("Które wpisy pokazać");
     cleanup();
 
     renderEditor(DYNAMIC);
-    expect(screen.getByText("Query Settings")).toBeTruthy();
+    expect(screen.getByText("Które wpisy pokazać")).toBeTruthy();
   });
 
   it.each([
-    ["Categories Filter", "categoriesFilter"],
-    ["Exclude Categories", "excludeCategories"],
-    ["Tags Filter", "tagsFilter"],
-    ["Exclude Tags", "excludeTags"],
+    ["Tylko z kategorii", "categoriesFilter"],
+    ["Bez kategorii", "excludeCategories"],
+    ["Tylko z tagami", "tagsFilter"],
+    ["Bez tagów", "excludeTags"],
   ])("zdjecie ostatniej pozycji z listy „%s” zapisuje PUSTY filtr", async (label, key) => {
     const { calls } = renderEditor(DYNAMIC);
     // Etykiety taksonomii przychodza z bazy - bez nich nie ma czego odznaczyc,
@@ -241,9 +242,17 @@ describe("RatedListEditor - panel zapytania zrodla dynamicznego", () => {
   });
 
   it.each([
-    ["Author Filter (nazwy autorów, csv)", "authorFilter", "Nowa Osoba"],
-    ["Post IDs Filter (UUID, csv)", "postIdsFilter", "33333333-3333-3333-3333-333333333333"],
-    ["Exclude Post IDs (UUID, csv)", "excludePostIds", "44444444-4444-4444-4444-444444444444"],
+    ["Autorzy (po przecinku)", "authorFilter", "Nowa Osoba"],
+    [
+      "Tylko te wpisy (identyfikatory po przecinku)",
+      "postIdsFilter",
+      "33333333-3333-3333-3333-333333333333",
+    ],
+    [
+      "Bez tych wpisów (identyfikatory po przecinku)",
+      "excludePostIds",
+      "44444444-4444-4444-4444-444444444444",
+    ],
   ])("pole „%s” zapisuje sie pod klucz %s", (label, key, value) => {
     const { calls } = renderEditor(DYNAMIC);
     fireEvent.change(fieldUnder(label), { target: { value } });
@@ -252,8 +261,8 @@ describe("RatedListEditor - panel zapytania zrodla dynamicznego", () => {
 
   it("liczba wpisow i przesuniecie maja WLASNE wartosci zapasowe", () => {
     const { calls } = renderEditor(DYNAMIC);
-    const count = fieldUnder("Number of Posts");
-    const offset = fieldUnder("Post Offset");
+    const count = fieldUnder("Liczba wpisów");
+    const offset = fieldUnder("Pomiń pierwsze wpisy");
     expect(count.value).toBe("6");
     expect(offset.value).toBe("2");
 
@@ -300,7 +309,7 @@ describe("RatedListEditor - wartosci graniczne suwakow i pol liczbowych", () => 
     // Wypelnienie ma zapisana wartosc niezerowa - inaczej suwak juz stoi na
     // zerze i zdarzenie zmiany w ogole nie dochodzi do panelu.
     const { calls } = renderEditor({ source: "manual", items: [], itemPaddingPx: 12 });
-    const section = openSection(/Spacing/i);
+    const section = openSection(/Odstępy/i);
     const sliders = Array.from(section.querySelectorAll<HTMLInputElement>('input[type="range"]'));
     expect(sliders).toHaveLength(2);
     fireEvent.change(sliders[0], { target: { value: "0" } });
@@ -325,7 +334,7 @@ describe("RatedListEditor - wartosci graniczne suwakow i pol liczbowych", () => 
 
 // ── Tryb przewijania: pola zalezne od wybranego trybu ───────────────────────
 //
-// Sekcja „Scrolling Mode" pokazuje ROZNE pole dla kazdego trybu: wysokosc
+// Sekcja „Przewijanie" pokazuje ROZNE pole dla kazdego trybu: wysokosc
 // ramki dla przewijania, rozmiar strony dla doladowania, a dla karuzeli
 // i trybu wylaczonego - zadnego. Pole widoczne w zlym trybie zapisuje
 // ustawienie, ktorego renderer w tym trybie nie czyta.
@@ -341,7 +350,7 @@ describe("RatedListEditor - tryb przewijania listy", () => {
     ["loadmore", 1],
   ])("tryb „%s” pokazuje %i pol dodatkowych", (mode, count) => {
     renderEditor({ source: "manual", items: [], scrollingMode: mode });
-    expect(numbersIn(openSection(/Scrolling Mode/i))).toHaveLength(count);
+    expect(numbersIn(openSection(/Przewijanie/i))).toHaveLength(count);
   });
 
   it("tryb przewijania zapisuje maksymalna wysokosc, a zero domyka sie do 120 px", () => {
@@ -351,7 +360,7 @@ describe("RatedListEditor - tryb przewijania listy", () => {
       scrollingMode: "scroll",
       scrollMaxHeightPx: 500,
     });
-    const [height] = numbersIn(openSection(/Scrolling Mode/i));
+    const [height] = numbersIn(openSection(/Przewijanie/i));
     expect(height.value).toBe("500");
     fireEvent.focus(height);
     fireEvent.change(height, { target: { value: "720" } });
@@ -370,7 +379,7 @@ describe("RatedListEditor - tryb przewijania listy", () => {
       scrollingMode: "loadmore",
       pageSize: 8,
     });
-    const [size] = numbersIn(openSection(/Scrolling Mode/i));
+    const [size] = numbersIn(openSection(/Przewijanie/i));
     expect(size.value).toBe("8");
     fireEvent.focus(size);
     fireEvent.change(size, { target: { value: "12" } });

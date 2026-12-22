@@ -100,10 +100,10 @@ const entry = (title: string, over: Row = {}): Row => ({
 afterEach(cleanup);
 
 describe("TimelineEditor - dodawanie pozycji", () => {
-  it("pusta oś pokazuje stan pusty, a „+ Dodaj” seeduje pełny wpis", () => {
+  it("pusta oś pokazuje stan pusty, a „Dodaj” seeduje pełny wpis", () => {
     const { entries } = renderEditor({});
     expect(screen.getByText("Lista jest pusta.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "+ Dodaj" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
     expect(entries()).toEqual([entry("Nowe wydarzenie", { title_en: "New event" })]);
   });
 

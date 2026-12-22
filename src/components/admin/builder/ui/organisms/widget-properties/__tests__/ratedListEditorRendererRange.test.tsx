@@ -19,6 +19,10 @@ import { RatedListEditor } from "../RatedListEditor";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => db.current.from(table) },
 }));
@@ -55,7 +59,7 @@ function section(title: RegExp): HTMLElement {
     .find((b) => b.hasAttribute("aria-expanded") && title.test(b.textContent ?? ""));
   if (!toggle) throw new Error(`test: brak sekcji ${String(title)}`);
   if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
-  return toggle.parentElement as HTMLElement;
+  return toggle.closest("[data-panel-section]") as HTMLElement;
 }
 
 /** Pole spod etykiety `PropField` (etykieta i kontrolka są rodzeństwem). */
@@ -77,15 +81,15 @@ afterEach(cleanup);
 describe("RatedListEditor - panel pokazuje wartość domkniętą jak w rendererze", () => {
   it.each([
     // [sekcja, etykieta, klucz, zapis, co rysuje renderer]
-    [/Index Counter/, "Rozmiar (px)", "numberSizePx", 500, "240"],
-    [/Entry Category/, "Rozmiar (px)", "categorySizePx", 2, "8"],
-    [/Entry Meta/, "Rozmiar (px)", "metaSizePx", 99, "20"],
-    [/Excerpt/, "Linie (clamp)", "excerptLines", 40, "10"],
-    [/Bookmark/, "Rozmiar (px)", "bookmarkSizePx", 64, "32"],
-    [/Columns/, "Desktop", "columnsDesktop", 12, "6"],
-    [/Columns/, "Mobile", "columnsMobile", 5, "3"],
-    [/Columns/, "Column gap (px)", "columnGapPx", 400, "120"],
-    [/Grid Borders/, "Grubość (px)", "gridBorderWidthPx", 30, "8"],
+    [/Numeracja/, "Rozmiar (px)", "numberSizePx", 500, "240"],
+    [/Kategoria nad tytułem/, "Rozmiar (px)", "categorySizePx", 2, "8"],
+    [/Autor i data/, "Rozmiar (px)", "metaSizePx", 99, "20"],
+    [/Zajawka/, "Liczba linii", "excerptLines", 40, "10"],
+    [/Zakładka/, "Rozmiar (px)", "bookmarkSizePx", 64, "32"],
+    [/Kolumny/, "Komputer", "columnsDesktop", 12, "6"],
+    [/Kolumny/, "Telefon", "columnsMobile", 5, "3"],
+    [/Kolumny/, "Odstęp kolumn (px)", "columnGapPx", 400, "120"],
+    [/Linie między pozycjami/, "Grubość (px)", "gridBorderWidthPx", 30, "8"],
   ])(
     "%s / „%s”: %s=%s pokazuje %s, bez zapisu przy renderze",
     (title, label, key, stored, drawn) => {
@@ -97,16 +101,18 @@ describe("RatedListEditor - panel pokazuje wartość domkniętą jak w rendererz
 
   it("tryb dynamiczny: liczba wpisów i przesunięcie domknięte jak w zapytaniu", () => {
     renderEditor({ source: "dynamic", numberOfPosts: 90, postOffset: -4 });
-    const box = screen.getByText("Query Settings").parentElement as HTMLElement;
-    expect(fieldIn(box, "Number of Posts").value).toBe("50");
-    expect(fieldIn(box, "Post Offset").value).toBe("0");
+    const box = screen
+      .getByText("Które wpisy pokazać")
+      .closest("[data-panel-section]") as HTMLElement;
+    expect(fieldIn(box, "Liczba wpisów").value).toBe("50");
+    expect(fieldIn(box, "Pomiń pierwsze wpisy").value).toBe("0");
   });
 });
 
 describe("RatedListEditor - zapis domknięty przy wyjściu z pola", () => {
   it("rozmiar numeru spoza zakresu: nic w trakcie pisania, klamra przy wyjściu", () => {
     const { writesOf } = renderEditor({ source: "manual", items: [], numberSizePx: 52 });
-    const size = fieldIn(section(/Index Counter/), "Rozmiar (px)");
+    const size = fieldIn(section(/Numeracja/), "Rozmiar (px)");
     fireEvent.focus(size);
     fireEvent.change(size, { target: { value: "500" } });
     expect(size.value).toBe("500");
@@ -118,8 +124,10 @@ describe("RatedListEditor - zapis domknięty przy wyjściu z pola", () => {
 
   it("przesunięcie ujemne ląduje jako zero - zapytanie i tak bierze `max(0, …)`", () => {
     const { writesOf } = renderEditor({ source: "dynamic", postOffset: 2 });
-    const box = screen.getByText("Query Settings").parentElement as HTMLElement;
-    const offset = fieldIn(box, "Post Offset");
+    const box = screen
+      .getByText("Które wpisy pokazać")
+      .closest("[data-panel-section]") as HTMLElement;
+    const offset = fieldIn(box, "Pomiń pierwsze wpisy");
     fireEvent.focus(offset);
     fireEvent.change(offset, { target: { value: "-3" } });
     fireEvent.keyDown(offset, { key: "Enter" });
@@ -133,7 +141,7 @@ describe("RatedListEditor - zapis domknięty przy wyjściu z pola", () => {
       scrollingMode: "scroll",
       scrollMaxHeightPx: 500,
     });
-    const height = fieldIn(section(/Scrolling Mode/), "Max wysokość (px)");
+    const height = fieldIn(section(/Przewijanie/), "Maksymalna wysokość (px)");
     fireEvent.focus(height);
     fireEvent.change(height, { target: { value: "" } });
     expect(height.value).toBe("");

@@ -177,7 +177,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
               stroke={circleColor || "currentColor"}
               strokeWidth={circleThickness}
               vectorEffect="non-scaling-stroke"
-              style={circleColor ? undefined : { color: "hsl(var(--border))" }}
+              style={circleColor ? undefined : { color: "var(--border)" }}
             />
           ) : (
             <path
@@ -186,7 +186,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
               stroke={circleColor || "currentColor"}
               strokeWidth={circleThickness}
               vectorEffect="non-scaling-stroke"
-              style={circleColor ? undefined : { color: "hsl(var(--border))" }}
+              style={circleColor ? undefined : { color: "var(--border)" }}
             />
           )}
         </svg>
@@ -223,10 +223,10 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
           const iconName = it.icon || "star";
           const label = loc(it as Record<string, unknown>, "label", lang) || `#${i + 1}`;
 
-          const bg = isActive ? activeBg || "hsl(var(--primary))" : itemBg || "hsl(var(--card))";
+          const bg = isActive ? activeBg || "var(--primary)" : itemBg || "var(--card)";
           const fg = isActive
-            ? activeColor || "hsl(var(--primary-foreground))"
-            : itemColor || "hsl(var(--primary))";
+            ? activeColor || "var(--primary-foreground)"
+            : itemColor || "var(--primary)";
 
           const btnStyle: CSSProperties = {
             position: "absolute",
@@ -236,12 +236,12 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
             height: itemSize,
             background: bg,
             color: fg,
-            borderColor: circleColor || "hsl(var(--border))",
+            borderColor: circleColor || "var(--border)",
             transform: `translate(-50%, -50%) scale(${isActive ? activeScale : 1})`,
             transition:
               "transform 300ms cubic-bezier(.2,.8,.2,1), background-color 220ms ease, color 220ms ease, box-shadow 220ms ease",
             boxShadow: isActive
-              ? `0 10px 24px -8px color-mix(in oklab, ${activeBg || "hsl(var(--primary))"} 55%, transparent), 0 0 0 4px color-mix(in oklab, ${activeBg || "hsl(var(--primary))"} 18%, transparent)`
+              ? `0 10px 24px -8px color-mix(in oklab, ${activeBg || "var(--primary)"} 55%, transparent), 0 0 0 4px color-mix(in oklab, ${activeBg || "var(--primary)"} 18%, transparent)`
               : "0 1px 2px rgba(0,0,0,.06)",
             zIndex: isActive ? 2 : 1,
           };
@@ -258,7 +258,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
                   data-motion-loop=""
                   className="absolute inset-0 rounded-full animate-ping"
                   style={{
-                    background: activeBg || "hsl(var(--primary))",
+                    background: activeBg || "var(--primary)",
                     opacity: 0.35,
                   }}
                 />

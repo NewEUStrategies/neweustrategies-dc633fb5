@@ -461,7 +461,7 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider[data-hide-cover="true"] .eh-card-media img,
 .eh-slider[data-hide-cover="true"] [data-thumb-strip] img { visibility: hidden; }
 .eh-slider[data-hide-cover="true"] .eh-card-media,
-.eh-slider[data-hide-cover="true"] [data-thumb-strip] button { background: hsl(var(--muted)); }
+.eh-slider[data-hide-cover="true"] [data-thumb-strip] button { background: var(--muted); }
 
 /* Side arrow buttons - base (position + transitions). Visual style comes from
    .eh-nav-<variant> modifier + inline CSS vars (--nav-bg / --nav-arrow / --nav-size / --nav-radius). */

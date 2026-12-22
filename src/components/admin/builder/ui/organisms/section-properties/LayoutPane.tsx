@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type {
-  SectionNode,
   SectionLayout,
   ContentWidth,
   ColumnsGap,
@@ -21,21 +20,23 @@ import { Row, NumberInput } from "../../atoms";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
-type Mut = (mut: (s: SectionNode) => void) => void;
-const ensure = <T extends object>(v: T | undefined): T => v ?? ({} as T);
+interface Props {
+  layout: SectionLayout | undefined;
+  onChange: (mut: (layout: SectionLayout) => void) => void;
+  /**
+   * Sekcja wewnętrzna: leży w kolumnie rodzica, więc nie rozciąga się na ekran
+   * i zawsze jest zwykłym blokiem - tych dwóch pól renderer dla niej nie czyta.
+   */
+  nested?: boolean;
+}
 
-export function LayoutPane({ section, onChange }: { section: SectionNode; onChange: Mut }) {
+export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
   const { t } = useTranslation();
   const lp = (k: string) => t(`builder.layoutPane.${k}`);
-  const L = section.layout ?? {};
-  const setL = (mut: (l: SectionLayout) => void) =>
-    onChange((s) => {
-      s.layout = ensure(s.layout);
-      mut(s.layout!);
-    });
+  const L = layout ?? {};
 
   return (
-    <>
+    <div className="space-y-3 p-3">
       <Row label={lp("contentWidth")} hint={lp("contentWidthHint")}>
         <Select
           value={L.contentWidth ?? "boxed"}
@@ -246,40 +247,44 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
         </Select>
       </Row>
 
-      <Row label={lp("stretch")} hint={lp("stretchHint")}>
-        <Switch
-          checked={!!L.stretch}
-          onCheckedChange={(v) =>
-            setL((l) => {
-              l.stretch = v;
-            })
-          }
-        />
-      </Row>
+      {nested ? null : (
+        <>
+          <Row label={lp("stretch")} hint={lp("stretchHint")}>
+            <Switch
+              checked={!!L.stretch}
+              onCheckedChange={(v) =>
+                setL((l) => {
+                  l.stretch = v;
+                })
+              }
+            />
+          </Row>
 
-      <Row label={lp("htmlTag")}>
-        <Select
-          value={L.htmlTag ?? "section"}
-          onValueChange={(v) =>
-            setL((l) => {
-              l.htmlTag = v as HtmlTag;
-            })
-          }
-        >
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(
-              ["div", "section", "header", "footer", "main", "article", "aside", "nav"] as const
-            ).map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Row>
-    </>
+          <Row label={lp("htmlTag")}>
+            <Select
+              value={L.htmlTag ?? "section"}
+              onValueChange={(v) =>
+                setL((l) => {
+                  l.htmlTag = v as HtmlTag;
+                })
+              }
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(
+                  ["div", "section", "header", "footer", "main", "article", "aside", "nav"] as const
+                ).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        </>
+      )}
+    </div>
   );
 }

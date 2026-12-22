@@ -165,9 +165,9 @@ describe("SpeakersEditor - organizacja wpisu ręcznego", () => {
     expect(screen.getByText("builder.speakersEditor.organizationHint")).toBeInTheDocument();
   });
 
-  it("„+ dodaj” seeduje klucz afiliacji, a nie zostawia pozycji bez pola", () => {
+  it("„Dodaj” seeduje klucz afiliacji, a nie zostawia pozycji bez pola", () => {
     const { calls } = renderEditor({ speakers: [] });
-    fireEvent.click(screen.getByRole("button", { name: /\+/ }));
+    fireEvent.click(screen.getByRole("button", { name: "common.add" }));
     expect(speakersFrom(calls)[0]).toHaveProperty("organization", "");
   });
 

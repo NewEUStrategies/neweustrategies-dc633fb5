@@ -19,6 +19,10 @@ import type { SectionNode } from "@/lib/builder/types";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
 import { SectionProperties } from "../SectionProperties";
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
@@ -89,11 +93,11 @@ const openTab = (key: string) => fireEvent.click(tab(key));
 describe("SectionProperties - zakładki panelu", () => {
   it("startuje na układzie i przełącza się na każdą pozostałą", () => {
     renderPanel();
-    expect(tab("builder.columnProps.tabLayout")).toHaveAttribute("data-state", "active");
+    expect(tab("editorPanel.options.layout")).toHaveAttribute("data-state", "active");
     for (const key of [
-      "builder.columnProps.tabStyle",
-      "builder.sectionProps.tabTabs",
-      "builder.columnProps.tabAdvanced",
+      "editorPanel.options.style",
+      "editorPanel.options.sectionTabs",
+      "editorPanel.options.advanced",
     ]) {
       openTab(key);
       expect(tab(key)).toHaveAttribute("data-state", "active");
@@ -102,8 +106,8 @@ describe("SectionProperties - zakładki panelu", () => {
 
   it("zakładka stylu pokazuje edytowane urządzenie", () => {
     renderPanel(sectionOf(), "mobile");
-    openTab("builder.columnProps.tabStyle");
-    expect(screen.getByText("builder.columnProps.editing(device=mobile)")).toBeInTheDocument();
+    openTab("editorPanel.options.style");
+    expect(screen.getByText("editorPanel.context.mobile")).toBeInTheDocument();
   });
 });
 
@@ -179,21 +183,21 @@ describe("TabsPane - zakładki sekcji", () => {
 
   it("wyłączone zakładki nie pokazują żadnych ustawień", () => {
     renderPanel();
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     expect(screen.getByText("builder.tabsPane.enable")).toBeInTheDocument();
     expect(screen.queryByText("builder.tabsPane.orientation")).toBeNull();
   });
 
   it("włączenie zakładek odsłania ich ustawienia", () => {
     const { node } = renderPanel();
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getByRole("switch"));
     expect(JSON.stringify(node()?.tabs ?? {})).toContain("true");
   });
 
   it("dodanie zakładki dokłada pozycję do listy", () => {
     const { node } = renderPanel(withTabs([{ id: "t1", label_pl: "Jedna", label_en: "One" }]));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const add = screen.getByRole("button", { name: /builder.tabsPane.addTab/ });
     fireEvent.click(add);
     expect((node()?.tabs?.items ?? []).length).toBe(2);
@@ -206,7 +210,7 @@ describe("TabsPane - zakładki sekcji", () => {
       label_en: `T${i}`,
     }));
     renderPanel(withTabs(many));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     // Dziesięć zakładek to limit - jedenasta nie zmieściłaby się na pasku
     // i psułaby układ nagłówka sekcji.
     expect(screen.getByRole("button", { name: /builder.tabsPane.addTab/ })).toBeDisabled();
@@ -214,7 +218,7 @@ describe("TabsPane - zakładki sekcji", () => {
 
   it("etykiety zakładki zapisują się w obu językach", () => {
     const { node } = renderPanel(withTabs([{ id: "t1", label_pl: "Jedna", label_en: "One" }]));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const pl = document.querySelector<HTMLInputElement>(
       'input[placeholder="builder.tabsPane.labelPl"]',
     );
@@ -236,7 +240,7 @@ describe("TabsPane - zakładki sekcji", () => {
         { id: "t2", label_pl: "Druga", label_en: "Second" },
       ]),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getAllByLabelText("builder.tabsPane.removeTab")[0]);
     const items = node()?.tabs?.items ?? [];
     expect(items).toHaveLength(1);
@@ -253,7 +257,7 @@ describe("TabsPane - zakładki sekcji", () => {
         { id: "t2", label_pl: "Druga", label_en: "Second" },
       ]),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getAllByLabelText(aria)[index]);
     expect((node()?.tabs?.items ?? []).map((t) => t.id)).toEqual(expected);
   });
@@ -265,7 +269,7 @@ describe("TabsPane - zakładki sekcji", () => {
         { id: "t2", label_pl: "Druga", label_en: "Second" },
       ]),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getAllByLabelText("builder.tabsPane.moveUp")[0]);
     fireEvent.click(screen.getAllByLabelText("builder.tabsPane.moveDown").at(-1)!);
     for (const node of seen) {
@@ -275,7 +279,7 @@ describe("TabsPane - zakładki sekcji", () => {
 
   it("ikona zakładki zapisuje się w jej pozycji", () => {
     const { node } = renderPanel(withTabs([{ id: "t1", label_pl: "Jedna", label_en: "One" }]));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.change(screen.getByLabelText("ikona zakładki"), { target: { value: "star" } });
     expect(JSON.stringify(node()?.tabs ?? {})).toContain("star");
   });
@@ -295,7 +299,7 @@ describe("TabsPane - zakładki sekcji", () => {
       ],
     } as unknown as SectionNode);
     const { node } = renderPanel(withChildren);
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     expect(screen.getByText("builder.tabsPane.childAssign")).toBeInTheDocument();
     expect(screen.getByText("builder.tabsPane.columnN(n=1)")).toBeInTheDocument();
     expect(screen.getByText("builder.tabsPane.innerSecN(n=2)")).toBeInTheDocument();
@@ -321,7 +325,7 @@ describe("TabsPane - zakładki sekcji", () => {
         tabs: { enabled: true, items: [{ id: "t1", label_pl: "A", label_en: "A" }] },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     expect(screen.getByText("builder.tabsPane.noColumns")).toBeInTheDocument();
   });
 
@@ -337,7 +341,7 @@ describe("TabsPane - zakładki sekcji", () => {
         },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const defaults = Array.from(document.querySelectorAll<HTMLSelectElement>("select")).filter(
       (s) => s.querySelector('option[value="t2"]') && !s.querySelector('option[value="__all__"]'),
     );
@@ -352,14 +356,14 @@ describe("TabsPane - zakładki sekcji", () => {
         tabs: { enabled: true, items: [{ id: "t-bez-nazwy" }] },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     // Pusta pozycja na liście wyboru byłaby nieklikalna dla redakcji.
     expect(screen.getAllByText("t-bez-nazwy").length).toBeGreaterThan(0);
   });
 
   it("wariant, orientacja i kolor akcentu zapisują się w konfiguracji", () => {
     const { node } = renderPanel(withTabs([{ id: "t1", label_pl: "Jedna", label_en: "One" }]));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.change(selectWithOption("vertical"), { target: { value: "vertical" } });
     fireEvent.change(selectWithOption("pills"), { target: { value: "pills" } });
     const json = JSON.stringify(node()?.tabs ?? {});
@@ -368,15 +372,16 @@ describe("TabsPane - zakładki sekcji", () => {
   });
 });
 
-describe("AdvancedPane - identyfikatory sekcji", () => {
+describe("AdvancedSections - identyfikatory sekcji", () => {
   it("HTML ID i klasa CSS zapisują się w węźle", () => {
     const { node } = renderPanel();
-    openTab("builder.columnProps.tabAdvanced");
-    const htmlId = screen.getByText("HTML ID").parentElement?.querySelector("input");
-    const cssClass = screen.getByText("CSS class").parentElement?.querySelector("input");
-    if (!htmlId || !cssClass) throw new Error("test: brak pól identyfikatorów");
-    fireEvent.change(htmlId, { target: { value: "sekcja-hero" } });
-    fireEvent.change(cssClass, { target: { value: "moja-klasa" } });
+    openTab("editorPanel.options.advanced");
+    fireEvent.change(screen.getByLabelText("builder.widgetProps.htmlId"), {
+      target: { value: "sekcja-hero" },
+    });
+    fireEvent.change(screen.getByLabelText("builder.widgetProps.cssClass"), {
+      target: { value: "moja-klasa" },
+    });
     const json = JSON.stringify(node() ?? {});
     expect(json).toContain("sekcja-hero");
     expect(json).toContain("moja-klasa");
@@ -386,10 +391,10 @@ describe("AdvancedPane - identyfikatory sekcji", () => {
     const { node } = renderPanel(
       sectionOf({ advanced: { htmlId: "sekcja-hero" } } as Partial<SectionNode>),
     );
-    openTab("builder.columnProps.tabAdvanced");
-    const htmlId = screen.getByText("HTML ID").parentElement?.querySelector("input");
-    if (!htmlId) throw new Error("test: brak pola identyfikatora");
-    fireEvent.change(htmlId, { target: { value: "" } });
+    openTab("editorPanel.options.advanced");
+    fireEvent.change(screen.getByLabelText("builder.widgetProps.htmlId"), {
+      target: { value: "" },
+    });
     expect(JSON.stringify(node()?.advanced ?? {})).not.toContain("sekcja-hero");
   });
 });
@@ -397,7 +402,7 @@ describe("AdvancedPane - identyfikatory sekcji", () => {
 describe("StylePane - edytory stylu sekcji", () => {
   it("pokazuje tło, nakładkę, ramkę, przerywniki i typografię", () => {
     renderPanel();
-    openTab("builder.columnProps.tabStyle");
+    openTab("editorPanel.options.style");
     // Wszystkie pięć edytorów ma własne testy - tutaj pilnujemy, że panel
     // sekcji faktycznie je wpina (i to dla właściwego urządzenia).
     expect(screen.getAllByText(/builder.background.type/).length).toBeGreaterThan(0);
@@ -408,7 +413,7 @@ describe("StylePane - edytory stylu sekcji", () => {
 
   it("zapis w edytorze tła trafia do TŁA sekcji, nie do stylu", () => {
     const { node } = renderPanel();
-    openTab("builder.columnProps.tabStyle");
+    openTab("editorPanel.options.style");
     fireEvent.change(selectWithOption("slideshow"), { target: { value: "classic" } });
     // Tło sekcji to osobne pole węzła (`background`), a nie część `style` -
     // renderer czyta je oddzielnie razem z wariantem `backgroundHover`.
@@ -457,10 +462,10 @@ describe("panele sekcji - przejazd po wszystkich kontrolkach", () => {
   } as Partial<SectionNode>);
 
   it.each([
-    ["układ", "builder.columnProps.tabLayout"],
-    ["styl", "builder.columnProps.tabStyle"],
-    ["zakładki", "builder.sectionProps.tabTabs"],
-    ["zaawansowane", "builder.columnProps.tabAdvanced"],
+    ["układ", "editorPanel.options.layout"],
+    ["styl", "editorPanel.options.style"],
+    ["zakładki", "editorPanel.options.sectionTabs"],
+    ["zaawansowane", "editorPanel.options.advanced"],
   ])("zakładka %s: każda kontrolka zapisuje wartość zdefiniowaną", (_label, key) => {
     const { container, seen } = renderPanel(SECTION_WITH_TABS);
     openTab(key);
@@ -474,7 +479,7 @@ describe("panele sekcji - przejazd po wszystkich kontrolkach", () => {
 
   it("wewnętrzne zakładki stylu (zwykły / hover) mają osobne zapisy", () => {
     const { container, node } = renderPanel();
-    openTab("builder.columnProps.tabStyle");
+    openTab("editorPanel.options.style");
     // Tło „hover” jest osobnym polem węzła - bez przejścia na tę zakładkę
     // połowa edytora tła nie istnieje w DOM.
     const inner = screen
@@ -489,7 +494,7 @@ describe("panele sekcji - przejazd po wszystkich kontrolkach", () => {
 
   it("przerywnik górny i dolny zapisują się osobno", () => {
     const { node, container } = renderPanel();
-    openTab("builder.columnProps.tabStyle");
+    openTab("editorPanel.options.style");
     const shapes = Array.from(container.querySelectorAll<HTMLSelectElement>("select")).filter((s) =>
       s.querySelector('option[value="waves"]'),
     );
@@ -518,7 +523,7 @@ describe("TabsPane - wygląd paska i przypisanie kolumn", () => {
 
   const open = (section: SectionNode = withTabs2()) => {
     const r = renderPanel(section);
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     return r;
   };
 
@@ -531,7 +536,7 @@ describe("TabsPane - wygląd paska i przypisanie kolumn", () => {
         ],
       }),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getByRole("switch"));
     const cfg = node()?.tabs;
     expect((cfg?.items ?? []).length).toBe(2);
@@ -548,7 +553,7 @@ describe("TabsPane - wygląd paska i przypisanie kolumn", () => {
         tabs: { enabled: false, items: [{ id: "t9", label_pl: "Stara", label_en: "Old" }] },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getByRole("switch"));
     expect((node()?.tabs?.items ?? []).map((i) => i.id)).toEqual(["t9"]);
   });
@@ -748,7 +753,7 @@ describe("TabsPane - kontrola rozmiaru czcionki na żywo", () => {
 
   it("bez paska na stronie mówi, że nie ma czego mierzyć", async () => {
     renderPanel(withTabs2());
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     await pump();
     expect(screen.getByText("builder.tabsPane.noTabsToMeasure")).toBeInTheDocument();
     expect(screen.getByLabelText("builder.tabsPane.fontSyncAria")).not.toBeChecked();
@@ -757,7 +762,7 @@ describe("TabsPane - kontrola rozmiaru czcionki na żywo", () => {
   it("zgodny rozmiar na pasku daje potwierdzenie", async () => {
     mountBar(["14px", "14px"]);
     renderPanel(withTabs2());
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     await pump();
     // To jest samokontrola panelu: ustawienie ma NAPRAWDĘ dojść do paska.
     expect(screen.getByText("builder.tabsPane.fontSyncOk")).toBeInTheDocument();
@@ -768,7 +773,7 @@ describe("TabsPane - kontrola rozmiaru czcionki na żywo", () => {
   it("rozjechany rozmiar jest zgłaszany jako błąd", async () => {
     mountBar(["14px", "22px"]);
     renderPanel(withTabs2());
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     await pump();
     expect(screen.getByText("builder.tabsPane.fontNotSync")).toBeInTheDocument();
     expect(screen.getByLabelText("builder.tabsPane.fontSyncAria")).not.toBeChecked();
@@ -811,7 +816,7 @@ describe("Panele sekcji - domknięcie pól liczbowych i czyszczenia", () => {
     const { node } = renderPanel(
       sectionOf({ advanced: { cssClass: "moja-klasa", customCss: ".x{color:red}" } }),
     );
-    openTab("builder.columnProps.tabAdvanced");
+    openTab("editorPanel.options.advanced");
     const fields = [
       document.querySelector<HTMLInputElement>('input[value="moja-klasa"]'),
       document.querySelector<HTMLTextAreaElement>("textarea"),
@@ -829,7 +834,7 @@ describe("Panele sekcji - domknięcie pól liczbowych i czyszczenia", () => {
         tabs: { enabled: true, items: [{ id: "t1", label_pl: "Jedna" }] },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const numbers = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
     const iconButtons = Array.from(
       numbers[0]?.parentElement?.querySelectorAll<HTMLButtonElement>("button") ?? [],
@@ -858,7 +863,7 @@ describe("Panele sekcji - domknięcie pól liczbowych i czyszczenia", () => {
         },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     // Picker koloru schowany jest w popoverze - najpierw trigger, potem pole.
     const triggers = screen.getAllByRole("button", { name: "builder.tabsPane.tabColor" });
     expect(triggers.length).toBe(2);
@@ -881,7 +886,7 @@ describe("Panele sekcji - domknięcie pól liczbowych i czyszczenia", () => {
         },
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const defaultSelect = selectWithOption("t1");
     const labels = Array.from(defaultSelect.querySelectorAll("option")).map((o) => o.textContent);
     // Lista wyboru zakładki domyślnej nie może pokazywać pustych pozycji.
@@ -894,7 +899,7 @@ describe("TabsPane - sekcje o niepełnym kształcie", () => {
     // Dokumenty z importu i starsze zapisy potrafią nie mieć wcale klucza
     // `children` - panel musi to przeżyć, bo inaczej pada cały edytor.
     const { node } = renderPanel(sectionOf({ children: undefined }));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getByRole("switch"));
     expect((node()?.tabs?.items ?? []).length).toBe(2);
   });
@@ -907,7 +912,7 @@ describe("TabsPane - sekcje o niepełnym kształcie", () => {
         ],
       }),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getByRole("switch"));
     // Ręczne przypisanie redakcji jest ważniejsze niż zasiew.
     expect(node()?.children?.[0]?.tabId).toBe("obca");
@@ -926,14 +931,14 @@ describe("TabsPane - sekcje o niepełnym kształcie", () => {
         children: [{ id: "c1", kind: "column", span: { desktop: 12 }, children: [], tabId: "t1" }],
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     fireEvent.click(screen.getAllByLabelText("builder.tabsPane.removeTab")[1]!);
     expect(node()?.children?.[0]?.tabId).toBe("t1");
   });
 
   it("zakładki włączone bez ani jednej pozycji nie wybierają domyślnej", () => {
     renderPanel(sectionOf({ tabs: { enabled: true, items: [] } } as Partial<SectionNode>));
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const defaultSelect = Array.from(document.querySelectorAll<HTMLSelectElement>("select")).find(
       (sel) => sel.querySelectorAll("option").length === 0,
     );
@@ -955,7 +960,7 @@ describe("TabsPane - sekcje o niepełnym kształcie", () => {
         children: [{ id: "c1", kind: "column", span: { desktop: 12 }, children: [] }],
       } as Partial<SectionNode>),
     );
-    openTab("builder.sectionProps.tabTabs");
+    openTab("editorPanel.options.sectionTabs");
     const assign = Array.from(document.querySelectorAll<HTMLSelectElement>("select")).find((sel) =>
       sel.querySelector('option[value="__all__"]'),
     );

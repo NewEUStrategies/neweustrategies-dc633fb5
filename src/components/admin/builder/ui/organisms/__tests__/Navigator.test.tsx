@@ -11,7 +11,7 @@
 //     nawigatora - to jedyne miejsce, z którego da się jeszcze naprawić
 //     zepsutą stronę.
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { BuilderDocument, ColumnNode, SectionNode, WidgetNode } from "@/lib/builder/types";
 import { Navigator } from "../Navigator";
 
@@ -56,6 +56,7 @@ function renderNavigator(
       doc={doc}
       selection={selection}
       device={device}
+      lang="pl"
       onSelect={onSelect}
       onToggleHidden={onToggleHidden}
     />,
@@ -78,26 +79,47 @@ const FULL: BuilderDocument = {
   ],
 };
 
+const item = (name: string | RegExp) => screen.getByRole("treeitem", { name });
+const names = () => screen.getAllByRole("treeitem").map((row) => row.getAttribute("aria-label"));
+
 describe("Navigator - drzewo", () => {
   it("pusty dokument pokazuje komunikat, nie puste drzewo", () => {
     renderNavigator({ version: 1, sections: [] });
     expect(screen.getByText("builder.navigator.empty")).toBeInTheDocument();
   });
 
-  it("pokazuje wszystkie poziomy hierarchii", () => {
+  it("pokazuje wszystkie poziomy hierarchii, w kolejności dokumentu", () => {
     renderNavigator(FULL);
-    expect(screen.getByText("builder.navigator.section(n=1)")).toBeInTheDocument();
-    expect(screen.getByText("builder.navigator.section(n=2)")).toBeInTheDocument();
-    expect(screen.getByText("builder.navigator.innerSection")).toBeInTheDocument();
-    // Kolumny są numerowane po rozpiętości - liczy się, że są.
-    expect(screen.getAllByText(/builder.navigator.column/).length).toBeGreaterThan(0);
+    expect(names()).toEqual([
+      "builder.navigator.section(n=1)",
+      "builder.navigator.column(n=1,span=12)",
+      "Nagłówek",
+      "Przycisk",
+      "builder.navigator.innerSection(n=1)",
+      "builder.navigator.column(n=1,span=12)",
+      "Tekst",
+      "builder.navigator.column(n=2,span=12)",
+      "builder.navigator.section(n=2)",
+      "builder.navigator.column(n=1,span=12)",
+    ]);
+    expect(
+      screen.getAllByRole("treeitem").map((row) => Number(row.getAttribute("aria-level"))),
+    ).toEqual([1, 2, 3, 3, 2, 3, 4, 3, 1, 2]);
   });
 
-  it("widgety pokazują swoje etykiety z rejestru", () => {
-    renderNavigator(FULL);
-    // Etykieta z rejestru, nie surowy typ - redakcja nie zna nazw typów.
-    expect(screen.getByText("Nagłówek")).toBeInTheDocument();
-    expect(screen.getAllByText(/Przycisk|Tekst/).length).toBeGreaterThan(0);
+  it("widget pokazuje nazwę z rejestru i fragment treści w języku edycji", () => {
+    renderNavigator({
+      version: 1,
+      sections: [
+        sec("s1", [
+          col("c1", [
+            { ...w("w1", "heading"), content: { text_pl: "Nasz zespół", text_en: "Our team" } },
+          ]),
+        ]),
+      ],
+    });
+    // Etykieta z rejestru, nie surowy typ; trzy nagłówki rozróżnia treść.
+    expect(item("Nagłówek: Nasz zespół")).toHaveTextContent("Nasz zespół");
   });
 
   it("widget nieznanego typu jest odsiewany przez sanityzację dokumentu", () => {
@@ -113,21 +135,60 @@ describe("Navigator - drzewo", () => {
     expect(container.textContent).not.toContain("nie-ma-takiego");
   });
 
-  it("zwinięcie sekcji ukrywa jej zawartość", () => {
-    const { container } = renderNavigator(FULL);
-    const before = container.querySelectorAll("button").length;
-    // Strzałka zwijania to pierwszy przycisk wiersza (drugi to „oko").
-    const toggle = container.querySelector("button");
-    if (!toggle) throw new Error("test: brak przycisku zwijania");
-    fireEvent.click(toggle);
-    expect(container.querySelectorAll("button").length).toBeLessThan(before);
+  it("zwinięcie sekcji ukrywa jej zawartość, a rozwinięcie przywraca", () => {
+    renderNavigator(FULL);
+    const all = names().length;
+    const first = item("builder.navigator.section(n=1)");
+    const toggle = () => within(first).getByRole("button", { name: /collapseNode|expandNode/ });
+    fireEvent.click(toggle());
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(names()).toHaveLength(all - 7);
+    fireEvent.click(toggle());
+    expect(names()).toHaveLength(all);
+  });
+
+  it("zaznaczenie na stronie rozwija zwiniętych przodków", () => {
+    const view = renderNavigator(FULL);
+    fireEvent.click(
+      within(item("builder.navigator.section(n=1)")).getByRole("button", { name: /collapseNode/ }),
+    );
+    expect(screen.queryByRole("treeitem", { name: "Nagłówek" })).toBeNull();
+    view.rerender(
+      <Navigator
+        doc={FULL}
+        selection={{ kind: "widget", id: "w1" }}
+        device="desktop"
+        lang="pl"
+        onSelect={vi.fn()}
+        onToggleHidden={vi.fn()}
+      />,
+    );
+    // Element wybrany na kanwie nie może być niewidoczny w strukturze.
+    expect(item("Nagłówek")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("w kolejności Tab jest jeden wiersz: zaznaczony, a bez zaznaczenia pierwszy", () => {
+    const tabStops = () =>
+      screen
+        .getAllByRole("treeitem")
+        .filter((row) => row.tabIndex === 0)
+        .map((row) => row.getAttribute("data-structure-row"));
+    const view = renderNavigator(FULL);
+    expect(tabStops()).toEqual(["s1"]);
+    view.unmount();
+    renderNavigator(FULL, { kind: "widget", id: "w3" });
+    expect(tabStops()).toEqual(["w3"]);
   });
 });
 
 describe("Navigator - wybór węzła", () => {
   it.each([
     ["sekcja", "builder.navigator.section(n=1)", { kind: "section", id: "s1" }],
-    ["sekcja wewnętrzna", "builder.navigator.innerSection", { kind: "inner-section", id: "i1" }],
+    [
+      "sekcja wewnętrzna",
+      "builder.navigator.innerSection(n=1)",
+      { kind: "inner-section", id: "i1" },
+    ],
     ["widget", "Nagłówek", { kind: "widget", id: "w1" }],
   ] as const)("klik w %s zgłasza rodzaj i identyfikator", (_label, text, expected) => {
     const { onSelect } = renderNavigator(FULL);
@@ -143,59 +204,52 @@ describe("Navigator - wybór węzła", () => {
 
   it("zaznaczony węzeł jest wyróżniony", () => {
     renderNavigator(FULL, { kind: "widget", id: "w1" });
-    const row = screen.getByText("Nagłówek").parentElement;
-    expect(row?.className).toContain("bg-brand");
+    expect(item("Nagłówek")).toHaveAttribute("aria-selected", "true");
+    expect(item("Przycisk")).toHaveAttribute("aria-selected", "false");
   });
 
   it("zaznaczenie innego rodzaju o tym samym identyfikatorze nie wyróżnia węzła", () => {
     renderNavigator(FULL, { kind: "column", id: "s1" });
-    const row = screen.getByText("builder.navigator.section(n=1)").parentElement;
     // Rodzaj jest częścią tożsamości - sekcja „s1” i kolumna „s1” to dwa różne
     // węzły (identyfikatory bywają współdzielone po importach).
-    expect(row?.className).not.toContain("bg-brand");
+    expect(item("builder.navigator.section(n=1)")).toHaveAttribute("aria-selected", "false");
   });
 });
 
 describe("Navigator - ukrywanie na urządzeniu", () => {
-  it("przełącznik przy sekcji zgłasza jej rodzaj", () => {
-    const { onToggleHidden } = renderNavigator(FULL);
-    const toggles = screen.getAllByTitle("builder.navigator.hide");
-    fireEvent.click(toggles[0]);
-    expect(onToggleHidden).toHaveBeenCalledWith("s1", "section");
+  const eye = (row: HTMLElement) =>
+    within(row).getByRole("button", { name: /editorPanel\.structure\.(hide|show)Node/ });
+
+  it.each([
+    ["sekcja", "builder.navigator.section(n=1)", ["s1", "section"]],
+    ["sekcja wewnętrzna", "builder.navigator.innerSection(n=1)", ["i1", "inner-section"]],
+    ["widget", "Nagłówek", ["w1", "widget"]],
+  ] as const)("przełącznik zgłasza id i rodzaj: %s", (_label, name, expected) => {
+    const { onSelect, onToggleHidden } = renderNavigator(FULL);
+    fireEvent.click(eye(item(name)));
+    expect(onToggleHidden).toHaveBeenCalledWith(...expected);
+    // Zatrzymanie propagacji - inaczej ukrycie sekcji przestawiałoby panel
+    // właściwości na tę sekcję.
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("sekcja ukryta na bieżącym urządzeniu ma przełącznik pokazywania", () => {
+  it("ukrycie jest PER URZĄDZENIE i widać je po stanie przełącznika", () => {
     const doc: BuilderDocument = {
       version: 1,
       sections: [
         { ...sec("s1", [col("c1", [])]), advanced: { hideOn: { mobile: true } } } as SectionNode,
       ],
     };
+    const section = "builder.navigator.section(n=1)";
     const mobile = renderNavigator(doc, { kind: null, id: null }, "mobile");
-    expect(screen.getAllByTitle("builder.navigator.show").length).toBeGreaterThan(0);
+    expect(eye(item(section))).toHaveAttribute("aria-pressed", "true");
+    expect(eye(item(section))).toHaveAccessibleName(
+      `editorPanel.structure.showNode(name=${section})`,
+    );
     mobile.unmount();
 
-    // Na desktopie ta sama sekcja jest widoczna - ukrycie jest PER URZĄDZENIE.
     renderNavigator(doc, { kind: null, id: null }, "desktop");
-    expect(screen.queryAllByTitle("builder.navigator.show")).toHaveLength(0);
-  });
-
-  it("przełącznik przy widgecie zgłasza rodzaj widgetu", () => {
-    const { onToggleHidden } = renderNavigator(FULL);
-    const toggles = screen.getAllByTitle("builder.navigator.hide");
-    fireEvent.click(toggles[toggles.length - 1]);
-    expect(onToggleHidden).toHaveBeenCalledWith(expect.any(String), expect.any(String));
-    const [, kind] = onToggleHidden.mock.calls[0];
-    expect(["section", "column", "widget", "inner-section"]).toContain(kind);
-  });
-
-  it("klik w przełącznik nie zmienia zaznaczenia", () => {
-    const { onSelect, onToggleHidden } = renderNavigator(FULL);
-    fireEvent.click(screen.getAllByTitle("builder.navigator.hide")[0]);
-    // Zatrzymanie propagacji - inaczej ukrycie sekcji przestawiałoby panel
-    // właściwości na tę sekcję.
-    expect(onToggleHidden).toHaveBeenCalled();
-    expect(onSelect).not.toHaveBeenCalled();
+    expect(eye(item(section))).toHaveAttribute("aria-pressed", "false");
   });
 });
 
@@ -239,7 +293,7 @@ describe("Navigator - dokument uszkodzony", () => {
   ])("znosi dokument: %s", (_label, doc) => {
     // Nawigator to jedyne miejsce, z którego da się jeszcze naprawić zepsutą
     // stronę - awaria tutaj zamyka redakcji ostatnie wyjście.
-    const { container } = renderNavigator(doc as unknown as BuilderDocument);
-    expect(container.textContent).toContain("builder.navigator.title");
+    renderNavigator(doc as unknown as BuilderDocument);
+    expect(screen.queryByRole("tree") ?? screen.getByText("builder.navigator.empty")).toBeVisible();
   });
 });

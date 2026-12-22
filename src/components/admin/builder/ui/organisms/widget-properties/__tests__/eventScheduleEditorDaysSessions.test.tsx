@@ -167,9 +167,9 @@ describe("EventScheduleEditor - ustawienia widgetu", () => {
 });
 
 describe("EventScheduleEditor - dni", () => {
-  it("„+ Dodaj” dopisuje dzień z numerem i pustą listą sesji", () => {
+  it("„Dodaj” dopisuje dzień z numerem i pustą listą sesji", () => {
     const { days } = renderEditor({ days: [day()] });
-    fireEvent.click(button("+ common.add"));
+    fireEvent.click(button("common.add"));
     expect(days()).toHaveLength(2);
     expect(days()[0]).toEqual(day());
     expect(days()[1]).toMatchObject({

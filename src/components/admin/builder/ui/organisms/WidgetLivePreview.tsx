@@ -1,20 +1,20 @@
-// Live preview of the currently edited widget - rendered inside the
-// properties sidebar so color/gradient/icon/variant changes are visible
-// immediately, without hunting for the widget on the canvas.
+// Live preview of the currently edited widget inside the options panel. Collapsed
+// by default: the canvas next to the panel already shows the widget, and the
+// preview used to push the fields below the fold. It stays useful where the
+// panel covers the canvas (narrow screens) and for widgets far down the page.
 //
 // Reuses the canonical WidgetView so the miniatura is byte-identical to
 // what the canvas paints; wraps it in BuilderModeProvider so the editor's
 // light/dark toggle drives the preview too.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Eye, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
+import { PanelSection } from "@/components/admin/editor-panel";
 import { cn } from "@/lib/utils";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import type { Device, Mode, WidgetNode } from "@/lib/builder/types";
 import { SOCIAL_HOVER_PREVIEW_ATTR } from "@/components/builder/organisms/widget-view/socialHover";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
-
-const STORAGE_KEY = "builder.widget-live-preview.open";
 
 /**
  * Widgety, których wygląd po najechaniu da się w podglądzie WYMUSIĆ.
@@ -27,16 +27,6 @@ const STORAGE_KEY = "builder.widget-live-preview.open";
  */
 const HOVER_PREVIEWABLE = new Set(["social-icons"]);
 
-function readInitialOpen(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    const v = window.localStorage.getItem(STORAGE_KEY);
-    return v == null ? true : v === "1";
-  } catch {
-    return true;
-  }
-}
-
 interface Props {
   widget: WidgetNode;
   lang: "pl" | "en";
@@ -46,17 +36,8 @@ interface Props {
 
 export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState<boolean>(readInitialOpen);
   const [hover, setHover] = useState(false);
   const canPreviewHover = HOVER_PREVIEWABLE.has(widget.type);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, open ? "1" : "0");
-    } catch {
-      /* storage unavailable - preference is best-effort only */
-    }
-  }, [open]);
 
   const stageStyle: CSSProperties = {
     background:
@@ -67,61 +48,46 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
   };
 
   return (
-    <section
-      className="mb-2 rounded-md border border-border/70 bg-muted/20"
-      aria-label={t("builder.widgetProps.livePreview")}
+    <PanelSection
+      id="widget.preview"
+      title={t("builder.widgetProps.livePreview")}
+      defaultOpen={false}
     >
-      <div className="flex items-center gap-1 pr-1.5">
+      {canPreviewHover ? (
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex flex-1 items-center justify-between px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
-          aria-expanded={open}
-        >
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <Eye className="h-3 w-3" />
-            {t("builder.widgetProps.livePreview")}
-          </span>
-          <ChevronDown className={cn("h-3 w-3 transition-transform", open ? "" : "-rotate-90")} />
-        </button>
-        {open && canPreviewHover && (
-          <button
-            type="button"
-            onClick={() => setHover((v) => !v)}
-            aria-pressed={hover}
-            title={t("builder.widgetProps.hoverPreviewHint")}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] uppercase tracking-wider transition",
-              hover
-                ? "border-brand bg-brand/10 text-foreground"
-                : "border-border text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <MousePointerClick className="h-3 w-3" />
-            {t("builder.widgetProps.hoverPreview")}
-          </button>
-        )}
-      </div>
-      {open && (
-        <div
+          onClick={() => setHover((v) => !v)}
+          aria-pressed={hover}
+          title={t("builder.widgetProps.hoverPreviewHint")}
           className={cn(
-            "cms-widget max-h-[280px] overflow-auto rounded-b-md border-t border-border/60 p-3",
-            mode === "dark" ? "dark" : "light",
+            "inline-flex min-h-7 items-center gap-1 rounded border px-2 transition",
+            hover
+              ? "border-brand bg-brand/10 text-foreground"
+              : "border-border text-muted-foreground hover:text-foreground",
           )}
-          style={stageStyle}
-          data-builder-renderer="widget-props-preview"
-          data-device={device}
-          // Ten sam znacznik typografii motywu co renderer kanwy i strony:
-          // bez niego nagłówki bez własnej typografii widgetu dostawały tu
-          // `revert` z panelu (18,72 px) zamiast rozmiaru z kanwy (26 px).
-          data-theme-typography
-          {...(canPreviewHover && hover ? { [SOCIAL_HOVER_PREVIEW_ATTR]: "1" } : null)}
         >
-          <BuilderModeProvider mode={mode}>
-            <WidgetView node={widget} lang={lang} device={device} editable={false} />
-          </BuilderModeProvider>
-        </div>
-      )}
-    </section>
+          <MousePointerClick className="h-3.5 w-3.5" />
+          {t("builder.widgetProps.hoverPreview")}
+        </button>
+      ) : null}
+      <div
+        className={cn(
+          "cms-widget max-h-[280px] overflow-auto rounded-md border border-border p-3",
+          mode === "dark" ? "dark" : "light",
+        )}
+        style={stageStyle}
+        data-builder-renderer="widget-props-preview"
+        data-device={device}
+        // Ten sam znacznik typografii motywu co renderer kanwy i strony:
+        // bez niego nagłówki bez własnej typografii widgetu dostawały tu
+        // `revert` z panelu (18,72 px) zamiast rozmiaru z kanwy (26 px).
+        data-theme-typography
+        {...(canPreviewHover && hover ? { [SOCIAL_HOVER_PREVIEW_ATTR]: "1" } : null)}
+      >
+        <BuilderModeProvider mode={mode}>
+          <WidgetView node={widget} lang={lang} device={device} editable={false} />
+        </BuilderModeProvider>
+      </div>
+    </PanelSection>
   );
 }

@@ -14,6 +14,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
+import "@/lib/i18n-editor-panel";
+import { ELEMENT_CATEGORIES } from "@/lib/content-model/elementCategories";
 import { BLOCK_SPECS, type BlockSpec } from "@/lib/blocks/registry";
 import type { Block, BlockType } from "@/lib/blocks/types";
 import { searchBlockSpecs } from "@/lib/blocks/search";
@@ -106,16 +108,7 @@ export function BlockInserter({
   );
 
   const categories = useMemo(
-    (): Array<{ id: BlockSpec["category"]; label: string }> => [
-      { id: "text", label: t("blocks.categories.text") },
-      { id: "media", label: t("blocks.categories.media") },
-      { id: "layout", label: t("blocks.categories.layout") },
-      { id: "dynamic", label: t("blocks.categories.dynamic") },
-      { id: "widgets", label: t("blocks.categories.widgets") },
-      { id: "forms", label: t("blocks.categories.forms") },
-      { id: "marketing", label: t("blocks.categories.marketing") },
-      { id: "data", label: t("blocks.categories.data") },
-    ],
+    () => ELEMENT_CATEGORIES.map((id) => ({ id, label: t(`editorPanel.categories.${id}`) })),
     [t],
   );
 

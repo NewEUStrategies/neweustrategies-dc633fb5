@@ -274,6 +274,13 @@ export interface EmptyContainerPickerBoxProps {
 interface EmptyContainerPickerValue {
   readonly onPick: EmptyContainerPicker;
   readonly Box: ComponentType<EmptyContainerPickerBoxProps>;
+  /** Zakładka z elementem zaznaczonym w edytorze - ma być otwarta. */
+  readonly revealTab: BuilderRevealTab | null;
+}
+
+export interface BuilderRevealTab {
+  sectionId: string;
+  tabId: string;
 }
 
 const EmptyContainerPickerContext = createContext<EmptyContainerPickerValue | null>(null);
@@ -281,14 +288,19 @@ const EmptyContainerPickerContext = createContext<EmptyContainerPickerValue | nu
 export function BuilderEmptyPickerProvider({
   onPick,
   box,
+  revealTab = null,
   children,
 }: {
   onPick: EmptyContainerPicker;
   /** Komponent boksu - dostarcza go kanwa buildera, patrz `VisualCanvas`. */
   box: ComponentType<EmptyContainerPickerBoxProps>;
+  revealTab?: BuilderRevealTab | null;
   children: ReactNode;
 }) {
-  const value = useMemo<EmptyContainerPickerValue>(() => ({ onPick, Box: box }), [onPick, box]);
+  const value = useMemo<EmptyContainerPickerValue>(
+    () => ({ onPick, Box: box, revealTab }),
+    [onPick, box, revealTab],
+  );
   return (
     <EmptyContainerPickerContext.Provider value={value}>
       {children}
@@ -1240,6 +1252,16 @@ const RenderSection = memo(function RenderSection({
   }, [tabsEnabled, tabsCfg, activeTabId]);
 
   const emptyPicker = useContext(EmptyContainerPickerContext);
+  // Kanwa: element zaznaczony w strukturze bywa w innej zakładce niż otwarta.
+  const revealTabId =
+    emptyPicker?.revealTab?.sectionId === section.id ? emptyPicker.revealTab.tabId : null;
+  useEffect(() => {
+    if (!revealTabId) return;
+    if (tabTransitionTimerRef.current) clearTimeout(tabTransitionTimerRef.current);
+    setActiveTabId(revealTabId);
+    setDisplayTabId(revealTabId);
+    setTabPhase("in");
+  }, [revealTabId]);
   const allChildren = (Array.isArray(section.children) ? section.children : []).filter(
     (c): c is ColumnNode | InnerSectionNode =>
       !!c && !hiddenOnDevice(c.advanced, device) && evaluateAccess(c.advanced?.access, accessCtx),

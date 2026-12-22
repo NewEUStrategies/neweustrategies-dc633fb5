@@ -1,5 +1,5 @@
-// POWŁOKA buildera (`Builder.tsx`): układ dwupanelowy, przełączanie panelu
-// właściwości, historia, menu kontekstowe, potwierdzenia usuwania i akcje
+// POWŁOKA buildera (`Builder.tsx`): wspólny lewy panel (Widgety | Opcje +
+// Struktura), historia, menu kontekstowe, potwierdzenia usuwania i akcje
 // zbiorcze.
 //
 // Ten plik NIE symuluje przeciągania po kanwie - kanwa ma własne testy
@@ -34,7 +34,7 @@ type CanvasProps = ComponentProps<typeof VisualCanvas>;
 const canvas = vi.hoisted(() => ({ props: null as unknown }));
 const typography = vi.hoisted(() => ({ cleared: 0 }));
 const toasts = vi.hoisted(() => ({ messages: [] as string[] }));
-const clipboard = vi.hoisted(() => ({ value: null as unknown }));
+const clipboard = vi.hoisted(() => ({ value: null as unknown, blocked: false }));
 const theme = vi.hoisted(() => ({ value: "light" }));
 const prompts = vi.hoisted(() => ({ answer: null as string | null }));
 
@@ -75,7 +75,9 @@ vi.mock("@/lib/builder/clipboard", () => ({
   // bo od jego zawartości zależy dostępność wklejania w menu.
   readClipboard: () => clipboard.value,
   copyToClipboard: (env: unknown) => {
+    if (clipboard.blocked) return false;
     clipboard.value = env;
+    return true;
   },
 }));
 // Warstwa danych: powłoka nie odpytuje bazy sama, ale operacje (szablony,
@@ -185,6 +187,9 @@ vi.mock("../SectionProperties", () => ({
       />
     </div>
   ),
+  InnerSectionProperties: ({ section }: { section: { id: string } }) => (
+    <div data-testid="panel-sekcji-wewnetrznej">{section.id}</div>
+  ),
 }));
 vi.mock("../ColumnProperties", () => ({
   ColumnProperties: ({ onChange }: { onChange: (mut: (c: ColumnNode) => void) => void }) => (
@@ -233,7 +238,9 @@ vi.mock("../ui/organisms/builder", async (importOriginal) => {
                     )}
                   </div>
                 ) : (
-                  <div key={child.id} data-inner-id={child.id} />
+                  // Slot sekcji wewnętrznej renderer stempluje tak samo jak
+                  // kolumnę - rodzaj rozstrzyga dopiero dokument.
+                  <div key={child.id} data-col-id={child.id} />
                 ),
               )}
             </div>
@@ -329,8 +336,11 @@ beforeEach(() => {
   typography.cleared = 0;
   toasts.messages = [];
   clipboard.value = null;
+  clipboard.blocked = false;
   theme.value = "light";
   prompts.answer = null;
+  // Panel pamięta zakładkę, szerokość i strukturę między wejściami do edytora.
+  localStorage.clear();
 });
 
 describe("Builder - lewy panel", () => {
@@ -351,34 +361,61 @@ describe("Builder - lewy panel", () => {
     expect(screen.queryByTestId("biblioteka")).toBeNull();
   });
 
-  it("sekcja wewnętrzna nie ma panelu, tylko podpowiedź", () => {
+  it("sekcja wewnętrzna ma własne opcje", () => {
     mount();
     act(() => canvasProps().setSelection({ kind: "inner-section", id: "i1" }));
-    // Sekcja wewnętrzna kontenera nie ma jeszcze własnych właściwości -
-    // panel musi to powiedzieć, a nie pokazać pustkę.
     expect(screen.queryByTestId("panel-sekcji")).toBeNull();
-    expect(screen.getByText("builder.chrome.innerSectionHint")).toBeTruthy();
+    expect(screen.getByTestId("panel-sekcji-wewnetrznej")).toHaveTextContent("i1");
   });
 
-  it("zamknięcie panelu wraca do biblioteki", () => {
+  it("zakładki przełączają bibliotekę i opcje bez utraty zaznaczenia", () => {
     mount();
     act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
-    fireEvent.click(screen.getByTitle("builder.chrome.close"));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "editorPanel.tabs.library" }));
     expect(screen.getByTestId("biblioteka")).toBeTruthy();
+    expect(canvasProps().selection).toEqual({ kind: "widget", id: "w1" });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "editorPanel.tabs.options" }));
+    expect(screen.getByTestId("panel-widgetu")).toBeTruthy();
   });
 
-  it("zwinięcie panelu zostawia tylko pionowy pasek", () => {
+  it("zakładka opcji bez zaznaczenia mówi, co zrobić, zamiast być pusta", () => {
     mount();
-    fireEvent.click(screen.getByTitle("builder.chrome.collapsePanel"));
-    expect(screen.queryByTestId("biblioteka")).toBeNull();
-    fireEvent.click(screen.getByTitle("builder.chrome.expandPanel"));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "editorPanel.tabs.options" }));
+    expect(screen.getByText("editorPanel.options.emptyTitle")).toBeTruthy();
+    fireEvent.click(screen.getByText("editorPanel.options.toLibrary"));
     expect(screen.getByTestId("biblioteka")).toBeTruthy();
   });
 
-  it("nawigator jest domyślnie schowany i rozwija się przyciskiem", () => {
+  it("strzałka w nagłówku opcji odznacza element i wraca do biblioteki", () => {
+    mount();
+    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.options.toLibrary" }));
+    expect(screen.getByTestId("biblioteka")).toBeTruthy();
+    expect(canvasProps().selection).toEqual({ kind: null, id: null });
+  });
+
+  it("okruszki prowadzą do elementu nadrzędnego", () => {
+    mount();
+    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
+    const path = screen.getByRole("navigation", { name: "editorPanel.options.path" });
+    fireEvent.click(within(path).getByRole("button", { name: "builder.navigator.section(n=1)" }));
+    expect(screen.getByTestId("panel-sekcji")).toBeTruthy();
+    expect(canvasProps().selection).toEqual({ kind: "section", id: "s1" });
+  });
+
+  it("zwinięcie panelu zostawia pasek ikon, a ikona otwiera od razu właściwą zakładkę", () => {
+    mount();
+    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
+    fireEvent.click(screen.getByTitle("editorPanel.collapse"));
+    expect(screen.queryByTestId("panel-widgetu")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.tabs.library" }));
+    expect(screen.getByTestId("biblioteka")).toBeTruthy();
+  });
+
+  it("struktura jest domyślnie schowana i rozwija się przyciskiem", () => {
     mount();
     expect(screen.queryByTestId("nawigator")).toBeNull();
-    fireEvent.click(screen.getByText("Nawigator"));
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.structure.title" }));
     expect(screen.getByTestId("nawigator")).toBeTruthy();
   });
 
@@ -386,6 +423,17 @@ describe("Builder - lewy panel", () => {
     const { last } = mount();
     fireEvent.click(screen.getByTestId("dodaj-naglowek"));
     expect(widgetIds(last()).length).toBe(3);
+  });
+
+  it("wstawiony widget jest zaznaczony, a panel pokazuje jego opcje", () => {
+    const { last } = mount();
+    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "editorPanel.tabs.library" }));
+    fireEvent.click(screen.getByTestId("dodaj-naglowek"));
+    // Nowy widget stoi ZARAZ ZA zaznaczonym - tak, jak zapowiada biblioteka.
+    const inserted = widgetIds(last())[1]!;
+    expect(widgetIds(last())).toEqual(["w1", inserted, "w2"]);
+    expect(screen.getByTestId("panel-widgetu")).toHaveTextContent(inserted);
   });
 });
 
@@ -442,6 +490,11 @@ describe("Builder - usuwanie za potwierdzeniem", () => {
   it.each([
     ["sekcja", { kind: "section", id: "s1" }, "builder.confirmDelete.sectionTitle"],
     ["kolumna", { kind: "column", id: "c1" }, "builder.confirmDelete.columnTitle"],
+    [
+      "sekcja wewnętrzna",
+      { kind: "inner-section", id: "i1" },
+      "builder.confirmDelete.innerSectionTitle",
+    ],
   ] as const)("usunięcie %s ma własne pytanie", (_label, selection, title) => {
     mount();
     act(() => canvasProps().setSelection(selection));
@@ -626,7 +679,7 @@ describe("Builder - wiring kanwy", () => {
 
   it("zmiana urządzenia w pasku narzędzi jedzie do kanwy", () => {
     mount();
-    fireEvent.click(screen.getByTitle("mobile"));
+    fireEvent.click(screen.getByTitle("builder.visibility.mobile"));
     expect(canvasProps().device).toBe("mobile");
   });
 });
@@ -657,21 +710,6 @@ describe("Builder - zapis z paneli i skróty klawiszowe", () => {
     act(() => canvasProps().setSelection({ kind: "column", id: "c1" }));
     fireEvent.click(screen.getByTestId("zapis-z-panelu-kolumny"));
     expect(firstColumn(last())?.span?.desktop).toBe(6);
-  });
-
-  it("powrót strzałką w nagłówku panelu wraca do biblioteki", () => {
-    mount();
-    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
-    fireEvent.click(screen.getByText("builder.chrome.widgets"));
-    expect(screen.getByTestId("biblioteka")).toBeTruthy();
-  });
-
-  it("zwinięcie panelu działa też przy otwartych właściwościach", () => {
-    mount();
-    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
-    fireEvent.click(screen.getByTitle("builder.chrome.collapsePanel"));
-    expect(screen.queryByTestId("panel-widgetu")).toBeNull();
-    expect(screen.getByTitle("builder.chrome.expandPanel")).toBeTruthy();
   });
 
   it("Ctrl+Z bez historii nie woła cofania na próżno", () => {
@@ -708,13 +746,28 @@ describe("Builder - zapis z paneli i skróty klawiszowe", () => {
     expect(screen.getByTestId("nawigator")).toBeTruthy();
   });
 
-  it("kopiowanie zbiorcze duplikuje zaznaczone widgety", () => {
+  it("kopiowanie zbiorcze trafia do schowka, a wklejenie wstawia cały zestaw", () => {
     const { last } = mount();
-    act(() => canvasProps().onMultiSelectionChange?.(new Set(["w1"]), "replace"));
+    act(() => canvasProps().onMultiSelectionChange?.(new Set(["w1", "w2"]), "replace"));
     fireEvent.click(screen.getByTitle("builder.bulk.copyTitle"));
-    // Schowak niesie JEDEN węzeł, więc kopia zbiorcza działa jak duplikowanie
-    // na miejscu - i tak wygląda wynik wklejenia.
-    expect(widgetIds(last()).length).toBe(3);
+    // Dotąd „Kopiuj" od razu duplikowało widgety w miejscu.
+    expect(last()).toBeNull();
+    expect(toasts.messages).toEqual(["builder.ops.copied"]);
+    fireEvent.keyDown(window, { key: "v", ctrlKey: true });
+    expect(widgetIds(last())).toHaveLength(4);
+    expect(new Set(widgetIds(last())).size).toBe(4);
+  });
+
+  it("nieudane kopiowanie nie udaje sukcesu, a wycięcie niczego nie usuwa", () => {
+    clipboard.blocked = true;
+    const { last } = mount();
+    act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
+    fireEvent.keyDown(window, { key: "c", ctrlKey: true });
+    expect(toasts.messages).toEqual(["builder.ops.copyFailed"]);
+    fireEvent.keyDown(window, { key: "x", ctrlKey: true });
+    // Bez kopii wycięcie byłoby zwykłą utratą treści.
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(last()).toBeNull();
   });
 });
 
@@ -725,10 +778,10 @@ describe("Builder - działania menu kontekstowego", () => {
 
   it("prawy klik w sekcję wewnętrzną otwiera jej menu", () => {
     mount();
-    openMenu("data-inner-id", "i1");
+    openMenu("data-col-id", "i1");
     expect(screen.getByText("builder.contextMenu.kindInnerSection")).toBeTruthy();
     fireEvent.click(screen.getByText("builder.contextMenu.properties"));
-    expect(screen.getByText("builder.chrome.innerSectionHint")).toBeTruthy();
+    expect(screen.getByTestId("panel-sekcji-wewnetrznej")).toBeTruthy();
   });
 
   it("właściwości z menu otwierają panel zaznaczonego węzła", () => {
@@ -768,7 +821,7 @@ describe("Builder - działania menu kontekstowego", () => {
   it.each([
     ["kolumna", "data-col-id", "c1"],
     ["widget", "data-widget-id", "w1"],
-    ["sekcja wewnętrzna", "data-inner-id", "i1"],
+    ["sekcja wewnętrzna", "data-col-id", "i1"],
   ])("ukrycie %s z menu zapisuje się per urządzenie", (_label, attr, id) => {
     const { last } = mount();
     openMenu(attr, id);
@@ -820,7 +873,7 @@ describe("Builder - pozostałe gałęzie powłoki", () => {
     ["mobile", "max-w-[390px]"],
   ])("ramka kanwy dla %s ma własną szerokość", (device, cls) => {
     mount();
-    fireEvent.click(screen.getByTitle(device));
+    fireEvent.click(screen.getByTitle(`builder.visibility.${device}`));
     expect(document.querySelector(`[data-tour="builder-canvas"]`)?.className).toContain(cls);
   });
 
@@ -932,7 +985,7 @@ describe("Builder - pozostałe gałęzie powłoki", () => {
 
   it("kopiowanie z menu sekcji wewnętrznej nie rusza dokumentu", () => {
     const { last } = mount();
-    fireEvent.contextMenu(node("data-inner-id", "i1"), { clientX: 5, clientY: 5 });
+    fireEvent.contextMenu(node("data-col-id", "i1"), { clientX: 5, clientY: 5 });
     fireEvent.click(screen.getByText("builder.contextMenu.copy"));
     expect(last()).toBeNull();
   });
@@ -1067,13 +1120,24 @@ describe("Builder - menu kontekstowe: pełne przejście po działaniach", () => 
   it.each([
     ["sekcja", "data-sec-id", "s2"],
     ["kolumna", "data-col-id", "c1"],
-    ["sekcja wewnętrzna", "data-inner-id", "i1"],
   ])("wklejenie ze schowka w menu %s dokłada widget", (_label, attr, id) => {
     clipboard.value = { kind: "widget", node: wgt("wx"), version: 1 };
     const { last } = mount({ value: AB_DOC });
     openMenu(attr, id);
     fireEvent.click(screen.getByText("builder.contextMenu.paste"));
     expect(widgetIds(last()).length).toBe(2);
+  });
+
+  it("wklejenie w pustej sekcji wewnętrznej zostaje w niej, w nowej kolumnie", () => {
+    clipboard.value = { kind: "widget", node: wgt("wx"), version: 1 };
+    const { last } = mount({ value: AB_DOC });
+    openMenu("data-col-id", "i1");
+    fireEvent.click(screen.getByText("builder.contextMenu.paste"));
+    // Dotąd widget lądował w pierwszej kolumnie dokumentu, poza sekcją.
+    expect(last()?.sections[0]?.children[1]).toMatchObject({
+      id: "i1",
+      columns: [{ children: [{ kind: "widget" }] }],
+    });
   });
 
   it("wklejenie w pustym miejscu kanwy dokłada widget", () => {
@@ -1123,27 +1187,28 @@ describe("Builder - domknięcie gałęzi historii i wycinania", () => {
     expect(screen.getByText(title)).toBeTruthy();
   });
 
-  it("wycięcie sekcji wewnętrznej nie ma jeszcze usuwania", () => {
+  it("wycięcie sekcji wewnętrznej usuwa ją, a nie sekcję-rodzica", () => {
     const { last } = mount();
     act(() => canvasProps().setSelection({ kind: "inner-section", id: "i1" }));
     fireEvent.keyDown(window, { key: "x", ctrlKey: true });
-    // Sekcja wewnętrzna nie ma operacji usuwania - wycięcie musi być bez
-    // skutku, a nie usuwać sekcji-rodzica.
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(last()).toBeNull();
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("builder.confirmDelete.innerSectionTitle");
+    fireEvent.click(within(dialog).getByText("builder.common.delete"));
+    expect(last()?.sections.map((section) => section.id)).toEqual(["s1", "s2"]);
+    expect(last()?.sections[1]?.children).toEqual([]);
+    expect(clipboard.value).toMatchObject({ kind: "inner-section", node: { id: "i1" } });
   });
 
-  it("operacja zbiorcza bez etykiety ma własny komunikat cofnięcia", () => {
+  it("cofnięcie operacji zbiorczej mówi, co cofnięto", () => {
     const { last } = mount();
     act(() => canvasProps().onMultiSelectionChange?.(new Set(["w1", "w2"]), "replace"));
     fireEvent.click(screen.getByTitle("builder.bulk.duplicateTitle"));
     expect(widgetIds(last()).length).toBe(4);
     fireEvent.click(screen.getAllByTitle("builder.chrome.undoTitle")[0]!);
-    // Zduplikowanie zbiorcze leci przez `update` BEZ etykiety, więc komunikat
-    // jest ogólny - to inna gałąź niż operacje opisane nazwą.
-    expect(toasts.messages).toContain("builder.chrome.undone");
+    const label = "builder.ops.duplicatedWidgets";
+    expect(toasts.messages).toContain(`builder.chrome.undoneLabel(label=${label})`);
     fireEvent.click(screen.getAllByTitle("builder.chrome.redoTitle")[0]!);
-    expect(toasts.messages).toContain("builder.chrome.redone");
+    expect(toasts.messages).toContain(`builder.chrome.redoneLabel(label=${label})`);
     expect(widgetIds(last()).length).toBe(4);
   });
 });

@@ -124,7 +124,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 p-3">
       <Row label={tp("enable")} hint={tp("enableHint")}>
         <Switch checked={!!cfg.enabled} onCheckedChange={toggleEnabled} />
       </Row>

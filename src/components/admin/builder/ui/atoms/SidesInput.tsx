@@ -1,6 +1,11 @@
-// Atom: 4-side box editor (top/right/bottom/left) for spacing/border.
+// Atom: cztery strony jednej wartości (odstęp, grubość ramki, zaokrąglenie).
+import { useTranslation } from "react-i18next";
+import { useFieldLabel } from "@/components/ui/fieldLabel";
 import { Input } from "@/components/ui/input";
 import type { BoxSides } from "@/lib/builder/types";
+import "@/lib/i18n-builder";
+
+const SIDES = ["top", "right", "bottom", "left"] as const;
 
 export function SidesInput({
   value,
@@ -11,24 +16,36 @@ export function SidesInput({
   onChange: (v: BoxSides) => void;
   suffix?: string;
 }) {
-  const v = value ?? {};
-  const upd = (k: keyof BoxSides, n: number | undefined) => onChange({ ...v, [k]: n });
+  const { t } = useTranslation();
+  // Pola nazywają się „Góra", „Prawo"… - czego dotyczą, mówi nazwa grupy.
+  const fieldLabel = useFieldLabel();
   return (
-    <div className="grid grid-cols-4 gap-1.5">
-      {(["top", "right", "bottom", "left"] as const).map((k) => (
-        <div key={k}>
-          <Input
-            type="number"
-            value={v[k] ?? ""}
-            placeholder={k[0].toUpperCase()}
-            onChange={(e) => upd(k, e.target.value === "" ? undefined : Number(e.target.value))}
-            className="h-8 text-xs"
-          />
-          <div className="text-[9px] text-muted-foreground text-center mt-0.5">
-            {k} ({suffix})
+    <div role="group" aria-labelledby={fieldLabel} className="grid grid-cols-4 gap-1.5">
+      {SIDES.map((side) => {
+        const name = `${t(`builder.common.${side}`)} (${suffix})`;
+        return (
+          <div key={side} className="min-w-0">
+            <Input
+              type="number"
+              aria-label={name}
+              value={value?.[side] ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  [side]: e.target.value === "" ? undefined : Number(e.target.value),
+                })
+              }
+              className="h-8 px-2 text-xs"
+            />
+            <div
+              aria-hidden
+              className="mt-0.5 truncate text-center text-[10px] text-muted-foreground"
+            >
+              {name}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -2569,7 +2569,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     { key: "badge", type: "i18nText", label: "Etykieta (badge)" },
     { key: "title", type: "i18nText", label: "Tytuł" },
     { key: "excerpt", type: "i18nText", label: "Zajawka (opcjonalna)" },
-    { key: "image", type: "image", label: "Obrazek", hint: "Wklej URL lub wgraj plik z dysku." },
+    { key: "image", type: "image", label: "Obraz", hint: "Wklej URL lub wgraj plik z dysku." },
     {
       key: "imageHover",
       type: "select",

@@ -224,44 +224,38 @@ describe("VisibilityControl", () => {
     return { last: () => applied.at(-1) };
   }
 
-  it.each([
-    ["Desktop", "desktop"],
-    ["Tablet", "tablet"],
-    ["Mobile", "mobile"],
-  ] as const)("ukrywa widget na urządzeniu %s", (label, key) => {
+  const device = (key: string) => screen.getByRole("button", { name: `builder.visibility.${key}` });
+
+  it.each(["desktop", "tablet", "mobile"] as const)("ukrywa widget na urządzeniu %s", (key) => {
     const { last } = renderVisibility();
-    fireEvent.click(screen.getByRole("button", { name: label }));
+    fireEvent.click(device(key));
     expect(last()?.hideOn?.[key]).toBe(true);
   });
 
   it("ponowny klik przywraca widoczność", () => {
     const { last } = renderVisibility({ hideOn: { tablet: true } });
-    fireEvent.click(screen.getByRole("button", { name: "Tablet" }));
+    fireEvent.click(device("tablet"));
     expect(last()?.hideOn?.tablet).toBe(false);
   });
 
   it("ukrycie jednego urządzenia nie rusza pozostałych", () => {
     const { last } = renderVisibility({ hideOn: { mobile: true } });
-    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+    fireEvent.click(device("desktop"));
     expect(last()?.hideOn).toEqual({ mobile: true, desktop: true });
   });
 
-  it("tytuł przycisku opisuje stan i urządzenie", () => {
+  it("przycisk mówi stan słowem i wciśnięciem, nie samym kolorem", () => {
     renderVisibility({ hideOn: { desktop: true } });
-    expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute(
-      "title",
-      "builder.visibility.hiddenOn(device=Desktop)",
-    );
-    expect(screen.getByRole("button", { name: "Tablet" })).toHaveAttribute(
-      "title",
-      "builder.visibility.visibleOn(device=Tablet)",
-    );
+    expect(device("desktop")).toHaveTextContent("builder.visibility.hidden");
+    expect(device("desktop")).toHaveAttribute("aria-pressed", "false");
+    expect(device("tablet")).toHaveTextContent("builder.visibility.visible");
+    expect(device("tablet")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("brak zapisu zaawansowanego to stan w pełni widoczny", () => {
     renderVisibility();
-    for (const label of ["Desktop", "Tablet", "Mobile"]) {
-      expect(screen.getByRole("button", { name: label }).className).toContain("bg-muted/30");
+    for (const key of ["desktop", "tablet", "mobile"]) {
+      expect(device(key)).toHaveAttribute("aria-pressed", "true");
     }
   });
 });

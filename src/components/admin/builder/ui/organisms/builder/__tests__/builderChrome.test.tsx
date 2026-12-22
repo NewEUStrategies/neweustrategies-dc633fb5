@@ -58,14 +58,18 @@ describe("Toolbar", () => {
     ["telefon", "mobile"],
   ] as const)("wybór urządzenia %s zgłasza zmianę", (_label, device) => {
     const props = toolbar();
-    fireEvent.click(screen.getByTitle(device));
+    fireEvent.click(screen.getByRole("button", { name: `builder.visibility.${device}` }));
     expect(props.setDevice).toHaveBeenCalledWith(device);
   });
 
   it("aktywne urządzenie jest oznaczone, pozostałe nie", () => {
     toolbar({ device: "tablet" });
-    expect(screen.getByTitle("tablet").getAttribute("data-active")).toBe("true");
-    expect(screen.getByTitle("desktop").getAttribute("data-active")).toBe("false");
+    const button = (device: string) =>
+      screen.getByRole("button", { name: `builder.visibility.${device}` });
+    expect(button("tablet")).toHaveAttribute("data-active", "true");
+    expect(button("tablet")).toHaveAttribute("aria-pressed", "true");
+    expect(button("desktop")).toHaveAttribute("data-active", "false");
+    expect(button("desktop")).toHaveAttribute("aria-pressed", "false");
   });
 
   it.each([
@@ -124,6 +128,7 @@ describe("CanvasActionBar", () => {
     ["sekcja", "section", "builder.chrome.kindSection"],
     ["kolumna", "column", "builder.chrome.kindColumn"],
     ["widget", "widget", "builder.chrome.kindWidget"],
+    ["sekcja wewnętrzna", "inner-section", "builder.chrome.kindInnerSection"],
   ] as const)("usuwanie nazywa rodzaj zaznaczenia: %s", (_label, kind, kindKey) => {
     const props = bar({ selection: { kind, id: "x1" } });
     const button = screen.getByTitle("builder.chrome.deleteSelTitle");
@@ -136,15 +141,12 @@ describe("CanvasActionBar", () => {
   it.each([
     ["brak zaznaczenia", { kind: null, id: null }],
     ["zaznaczenie bez identyfikatora", { kind: "widget", id: null }],
-    ["sekcja wewnętrzna", { kind: "inner-section", id: "s9" }],
   ] as const)("usuwanie jest wyłączone: %s", (_label, selection) => {
     const props = bar({ selection });
     const button = screen.getByTitle("builder.chrome.deleteSelTitle");
     expect(button).toBeDisabled();
     expect(button.textContent).toContain("builder.chrome.nothingSelected");
     fireEvent.click(button);
-    // Sekcja wewnętrzna kontenera nie ma własnej operacji usuwania - kliknięcie
-    // musi być bez skutku, a nie usuwać rodzica.
     expect(props.onDelete).not.toHaveBeenCalled();
   });
 
@@ -174,8 +176,7 @@ describe("ChromeFrame", () => {
     expect(screen.getByText("treść podglądu")).toBeTruthy();
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/admin/chrome/header");
-    // Etykieta w przycisku jest zapisana małymi literami w zdaniu.
-    expect(link.textContent).toContain("Edytuj nagłówek");
+    expect(link).toHaveTextContent("builder.chrome.editFrame(label=Nagłówek)");
   });
 
   it("kliknięcie w ramkę nie przechodzi do kanwy pod nią", () => {

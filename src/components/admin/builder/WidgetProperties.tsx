@@ -1,10 +1,6 @@
-// Widget properties panel: Content / Style / Advanced tabs.
-// Composed from atomic-design molecules:
-//   - SpacingControl     -> padding / margin / align
-//   - TypographyControl  -> font family/size/weight/style/decoration
-//   - MotionControl      -> enter animation preset + duration/delay
-//   - VisibilityControl  -> per-device hide
-//   - ColorField         -> bg / text colors with native picker
+// Opcje widgetu: zakładki „Treść / Styl / Zaawansowane" wspólnego panelu
+// edytorów (`components/admin/editor-panel`). Nagłówek z nazwą i działaniami
+// rysuje edytor (`ElementHeader`) - taki sam dla sekcji, kolumny i bloku.
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
@@ -20,7 +16,6 @@ import type {
   Themed,
   HoverStyle,
 } from "@/lib/builder/types";
-import { WIDGETS } from "@/lib/builder/registry";
 import { contentPatchMutation } from "@/lib/builder/contentPatch";
 import { pickMode, pickShared } from "@/lib/builder/themed";
 import {
@@ -32,26 +27,19 @@ import {
 } from "@/lib/builder/themedWrites";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 import { broadcastWidgetTypography } from "@/lib/builder/liveTypographyBroadcast";
-import {
-  Sun,
-  Moon,
-  Undo as RotateCcw,
-  Globe,
-  Link2Off,
-  Minus,
-  Plus,
-  MoveVertical,
-  FileText,
-  Palette,
-  SlidersHorizontal,
-} from "@/lib/lucide-shim";
+import { Undo as RotateCcw, Globe, Link2Off, Minus, Plus, MoveVertical } from "@/lib/lucide-shim";
 import { useGlobalWidgetMeta } from "@/lib/builder/globalWidgetsAdmin";
 import { needsSharedAuthorControl, widgetAuthorDisplayDefaults } from "@/lib/builder/authorDisplay";
 
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  OptionTabs,
+  PanelSection,
+  SegmentedControl,
+  StyleContextBar,
+  setPanelSectionOpen,
+} from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectTrigger,
@@ -63,12 +51,10 @@ import { PropField, ColorField, StepperInput } from "./ui/atoms";
 import { PositionAnchor } from "./ui/atoms/PositionAnchor";
 import { SpacingControl } from "./ui/molecules/SpacingControl";
 import { TypographyControl } from "./ui/molecules/TypographyControl";
-import { MotionControl } from "./ui/molecules/MotionControl";
-import { VisibilityControl } from "./ui/molecules/VisibilityControl";
-import { AccessControl } from "./ui/molecules/AccessControl";
 import { HoverControl } from "./ui/molecules/HoverControl";
 import { SchemaFieldControl } from "./ui/molecules/SchemaFieldControl";
 import { AuthorDisplayControl } from "./ui/molecules/AuthorDisplayControl";
+import { AdvancedSections } from "./ui/organisms/AdvancedSections";
 import { WidgetLivePreview } from "./ui/organisms/WidgetLivePreview";
 import { LinkPicker } from "./ui/molecules/LinkPicker";
 
@@ -87,7 +73,7 @@ import {
   type WidgetWidthMode,
   type DesktopHeight,
 } from "@/lib/builder/widgetPanelValues";
-import { useAdminLang, useBuilderLabel } from "@/lib/builder/labelsEn";
+import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import {
   EDIT_TARGET_META,
   FOCUS_SIZE_FIELD_EVENT,
@@ -146,6 +132,9 @@ interface Props {
    * (bez zwijania z poprzednią edycją tego widgetu) - patrz `setContentPatch`.
    */
   onChange: (mut: (w: WidgetNode) => void, opts?: { coalesce?: boolean }) => void;
+  /** Zakładka opcji trzymana przez edytor - ta sama przy kolejnych elementach. */
+  tab?: string;
+  onTabChange?: (tab: string) => void;
 }
 
 export function WidgetProperties({
@@ -155,11 +144,14 @@ export function WidgetProperties({
   mode = "light",
   onModeChange,
   onChange,
+  tab,
+  onTabChange,
 }: Props) {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
-  const md = () =>
-    mode === "dark" ? t("builder.widgetProps.modeDark") : t("builder.widgetProps.modeLight");
+  /** Nazwa z trybem, którego dotyczy ustawienie, np. „Kolory (jasny)". */
+  const withMode = (label: string) =>
+    `${label} (${t(`builder.widgetProps.${mode === "dark" ? "modeDark" : "modeLight"}`)})`;
   const setContent = (k: string, v: Json) =>
     onChange((w) => {
       w.content = w.content ?? {};
@@ -328,8 +320,6 @@ export function WidgetProperties({
   // Resolve inherited colors from the actually rendered widget DOM (global colors cascade).
   const inherited = useInheritedColors(widget.id, mode, widget.style);
 
-  const widgetLabel = bl(WIDGETS.find((w) => w.type === widget.type)?.label) ?? widget.type;
-
   const highlightPreviewTarget = (key: string) => {
     if (typeof document === "undefined") return;
     const root = document.querySelector<HTMLElement>(
@@ -345,7 +335,9 @@ export function WidgetProperties({
     });
   };
 
-  const [activeTab, setActiveTab] = useState<string>("content");
+  const [ownTab, setOwnTab] = useState("content");
+  const activeTab = tab ?? ownTab;
+  const setActiveTab = onTabChange ?? setOwnTab;
 
   // Effective (computed) px per size key, measured from the live canvas DOM.
   // Shown as the stepper placeholder so the CURRENT font size is always
@@ -353,13 +345,14 @@ export function WidgetProperties({
   const sizeFields = FORM_SIZE_FIELDS[widget.type];
   const effectiveSizes = useEffectiveSizes(widget.id, sizeFields, widget.content);
 
-  // Bridge from the canvas InlineSizeToolbar's "Panel" button: reveal the
-  // Style tab and flash the matching stepper.
+  // Przycisk „Panel" na pasku rozmiaru w kanwie: otwórz „Styl", rozwiń grupę
+  // rozmiarów i pokaż odpowiadające pole.
   useEffect(() => {
     const onFocusField = (e: Event) => {
       const key = (e as CustomEvent<{ key?: string }>).detail?.key;
       if (!key) return;
       setActiveTab("style");
+      setPanelSectionOpen("style.formSizes", true);
       window.requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(
           `[data-field-key="${escapeAttrSelector(key)}"]`,
@@ -372,727 +365,565 @@ export function WidgetProperties({
     };
     window.addEventListener(FOCUS_SIZE_FIELD_EVENT, onFocusField);
     return () => window.removeEventListener(FOCUS_SIZE_FIELD_EVENT, onFocusField);
-  }, []);
+  }, [setActiveTab]);
+
+  // Kropka „zmienione" przy grupach, których warunek jest dłuższy niż pole.
+  const hasTypography = Object.keys(getThemedTypography() ?? {}).length > 0;
+  const hasSpacing =
+    [widget.style?.padding, widget.style?.margin].some(
+      (sides) => !!sides && Object.keys(sides).length > 0,
+    ) ||
+    !!widget.style?.align ||
+    !!widget.style?.selfJustify ||
+    !!widget.style?.selfAlign;
+  const hasInnerLayout =
+    widget.advanced?.contentMaxWidth !== undefined ||
+    widget.advanced?.contentGap !== undefined ||
+    !!widget.advanced?.contentAlign;
+
+  const preview = <WidgetLivePreview widget={widget} lang={lang} device={device} mode={mode} />;
 
   return (
-    <div className="wp-compact min-w-0">
-      <style>{`.cms-preview-field-focus{outline:2px solid var(--brand) !important;outline-offset:3px;border-radius:4px;box-shadow:0 0 0 4px color-mix(in oklab, var(--brand) 25%, transparent);transition:outline-color .15s, box-shadow .15s;}
-.cms-panel-field-focus{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px;transition:outline-color .2s;}
-.wp-seg{display:inline-flex;width:100%;border:1px solid hsl(var(--border));border-radius:6px;overflow:hidden;background:hsl(var(--background));}
-.wp-seg > button{flex:1;min-width:0;height:26px;padding:0 8px;font-size:11px;line-height:1;font-weight:500;color:hsl(var(--muted-foreground));background:transparent;border:0;border-left:1px solid hsl(var(--border));transition:background-color .15s,color .15s;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;}
-.wp-seg > button:first-child{border-left:0;}
-.wp-seg > button:hover{background:hsl(var(--muted));color:hsl(var(--foreground));}
-.wp-seg > button[data-active="true"]{background:color-mix(in oklab, var(--brand) 12%, transparent);color:var(--brand);font-weight:600;}
-.wp-seg.wp-seg-grid{display:grid;grid-template-columns:1fr 1fr;}
-.wp-seg.wp-seg-grid > button:nth-child(2n+1){border-left:0;}
-.wp-seg.wp-seg-grid > button:nth-child(n+3){border-top:1px solid hsl(var(--border));}
-.wp-panel-content>section{border-radius:6px;border:1px solid hsl(var(--border));background:hsl(var(--card));padding:10px;box-shadow:0 1px 2px hsl(var(--foreground)/.025);}
-.wp-panel-content>section>h4{display:flex;align-items:center;min-height:22px;margin:-2px -2px 8px;padding:0 2px;border-bottom:1px solid hsl(var(--border)/.7);font-size:10px;font-weight:700;letter-spacing:.04em;color:hsl(var(--foreground));}
-.wp-compact label{letter-spacing:0;}
-.wp-compact input,.wp-compact textarea,.wp-compact [role="combobox"]{border-radius:6px;}`}</style>
-
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <div className="mb-2 overflow-hidden rounded-md border border-border bg-card shadow-sm">
-          <div className="flex items-center justify-between gap-2 border-l-[3px] border-l-brand px-2.5 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand/10 text-brand">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[9px] font-semibold uppercase text-muted-foreground">
-                  {lang === "en" ? "Widget settings" : "Ustawienia widgetu"}
-                </div>
-                <div className="truncate text-[12px] font-semibold text-foreground">
-                  {widgetLabel}
-                </div>
-              </div>
-            </div>
-            <div
-              className="wp-seg !w-auto shrink-0"
-              role="group"
-              aria-label={t("builder.widgetProps.block") + " / " + t("builder.widgetProps.inline")}
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  setAdvanced((a) => {
-                    a.layout = undefined;
-                  })
-                }
-                data-active={(widget.advanced?.layout ?? "block") === "block"}
-                title={t("builder.widgetProps.blockLayoutTitle")}
-              >
-                {t("builder.widgetProps.block")}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setAdvanced((a) => {
-                    a.layout = "inline";
-                  })
-                }
-                data-active={widget.advanced?.layout === "inline"}
-                title={t("builder.widgetProps.inlineLayoutTitle")}
-              >
-                {t("builder.widgetProps.inline")}
-              </button>
-            </div>
-          </div>
-          {widget.globalId && (
-            <div className="px-2.5 pb-2">
-              <GlobalWidgetBanner
-                globalId={widget.globalId}
-                onUnlink={() =>
-                  onChange((w) => {
-                    delete w.globalId;
-                  })
-                }
-              />
-            </div>
-          )}
-          <TabsList className="grid h-9 w-full grid-cols-3 rounded-none border-t border-border bg-muted/30 p-1">
-            <TabsTrigger
-              value="content"
-              className="h-7 gap-1.5 rounded-[4px] text-[10.5px] font-semibold"
-            >
-              <FileText className="h-3 w-3" />
-              {t("builder.widgetProps.tabContent")}
-            </TabsTrigger>
-            <TabsTrigger
-              value="style"
-              className="h-7 gap-1.5 rounded-[4px] text-[10.5px] font-semibold"
-            >
-              <Palette className="h-3 w-3" />
-              {t("builder.widgetProps.tabStyle")}
-            </TabsTrigger>
-            <TabsTrigger
-              value="advanced"
-              className="h-7 gap-1.5 rounded-[4px] text-[10.5px] font-semibold"
-            >
-              <SlidersHorizontal className="h-3 w-3" />
-              {t("builder.widgetProps.tabAdvanced")}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        <WidgetLivePreview widget={widget} lang={lang} device={device} mode={mode} />
-
-        <TabsContent value="content" className="wp-panel-content mt-2 space-y-2">
-          <WidgetContentFields
-            widget={widget}
-            lang={lang}
-            setContent={setContent}
-            setContentPatch={setContentPatch}
-            imageCapture={imageCapture}
+    <OptionTabs
+      value={activeTab}
+      onValueChange={setActiveTab}
+      notice={
+        widget.globalId ? (
+          <GlobalWidgetBanner
+            globalId={widget.globalId}
+            onUnlink={() =>
+              onChange((w) => {
+                delete w.globalId;
+              })
+            }
           />
-        </TabsContent>
+        ) : null
+      }
+      tabs={[
+        {
+          id: "content",
+          label: t("editorPanel.options.content"),
+          content: (
+            <>
+              {preview}
+              <WidgetContentFields
+                widget={widget}
+                lang={lang}
+                setContent={setContent}
+                setContentPatch={setContentPatch}
+                imageCapture={imageCapture}
+              />
+            </>
+          ),
+        },
+        {
+          id: "style",
+          label: t("editorPanel.options.style"),
+          content: (
+            <>
+              <StyleContextBar device={device} mode={mode} onModeChange={onModeChange} />
+              {preview}
+              <PanelSection
+                id="style.typography"
+                title={t("builder.widgetProps.typography")}
+                modified={hasTypography}
+              >
+                <TypographyControl
+                  value={getThemedTypography()}
+                  device={device}
+                  onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
+                />
+              </PanelSection>
 
-        <TabsContent value="style" className="wp-panel-content mt-2 space-y-2">
-          {/* Light / Dark mode tabs - synced with global preview switcher */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              {t("builder.widgetProps.editingDevice", { device })}
-            </div>
-            <div
-              className="inline-flex items-center rounded border border-border bg-muted p-0.5"
-              role="group"
-              aria-label={t("builder.widgetProps.mode")}
-            >
-              {(
-                [
-                  ["light", Sun, t("builder.chrome.light")],
-                  ["dark", Moon, t("builder.chrome.dark")],
-                ] as const
-              ).map(([m, Icon, label]) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => onModeChange?.(m)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] rounded-sm transition ${
-                    mode === m
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+              {sizeFields && (
+                <PanelSection
+                  id="style.formSizes"
+                  title={t("builder.widgetProps.formSizes")}
+                  hint={t("builder.widgetProps.formSizesHint")}
+                  modified={sizeFields.some((f) => typeof widget.content?.[f.key] === "number")}
                 >
-                  <Icon className="w-3 h-3" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {sizeFields.map((f) => {
+                      const meta = EDIT_TARGET_META[f.key];
+                      const raw = (widget.content as Record<string, Json> | undefined)?.[f.key];
+                      const v = typeof raw === "number" ? raw : "";
+                      return (
+                        <div key={f.key} data-field-key={f.key}>
+                          <FormElementSizeField
+                            label={bl(meta.label)}
+                            value={v}
+                            min={meta.min}
+                            max={meta.max}
+                            effectivePx={effectiveSizes[f.key] ?? meta.fallbackPx}
+                            onPreview={() => highlightPreviewTarget(f.key)}
+                            onChange={(next) => {
+                              setOptionalNumberContent(f.key, next);
+                              highlightPreviewTarget(f.key);
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </PanelSection>
+              )}
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.typography")}
-            </h4>
+              <PanelSection
+                id="style.colors"
+                title={withMode(t("builder.widgetProps.colors"))}
+                modified={isOverridden("bgColor") || isOverridden("textColor")}
+              >
+                <ThemedColorField
+                  label={t("builder.widgetProps.bg")}
+                  value={getColor("bgColor")}
+                  onChange={(v) => setColor("bgColor", v)}
+                  overridden={isOverridden("bgColor")}
+                  onReset={() => resetColor("bgColor")}
+                  placeholderHint={t("builder.widgetProps.inheritGlobal")}
+                  inheritedValue={derivedColor("bgColor") ?? inherited.bgColor}
+                />
+                <ThemedColorField
+                  label={t("builder.widgetProps.text")}
+                  value={getColor("textColor")}
+                  onChange={(v) => setColor("textColor", v)}
+                  overridden={isOverridden("textColor")}
+                  onReset={() => resetColor("textColor")}
+                  placeholderHint={t("builder.widgetProps.inheritGlobal")}
+                  inheritedValue={derivedColor("textColor") ?? inherited.textColor}
+                />
+              </PanelSection>
 
-            <TypographyControl
-              value={getThemedTypography()}
-              device={device}
-              onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
-            />
-          </section>
+              <PanelSection
+                id="style.icons"
+                title={withMode(t("builder.widgetProps.icons"))}
+                hint={t("builder.widgetProps.iconsHint")}
+                defaultOpen={false}
+                modified={
+                  isOverridden("iconColor") ||
+                  isOverridden("iconHoverColor") ||
+                  isOverridden("iconActiveColor")
+                }
+              >
+                <ThemedColorField
+                  label={t("builder.widgetProps.iconDefault")}
+                  value={getColor("iconColor")}
+                  onChange={(v) => setColor("iconColor", v)}
+                  overridden={isOverridden("iconColor")}
+                  onReset={() => resetColor("iconColor")}
+                  placeholderHint={t("builder.widgetProps.iconInheritText")}
+                  inheritedValue={derivedColor("iconColor")}
+                />
+                <ThemedColorField
+                  label={t("builder.widgetProps.iconHover")}
+                  value={getColor("iconHoverColor")}
+                  onChange={(v) => setColor("iconHoverColor", v)}
+                  overridden={isOverridden("iconHoverColor")}
+                  onReset={() => resetColor("iconHoverColor")}
+                  placeholderHint={t("builder.widgetProps.iconInheritDefault")}
+                  inheritedValue={derivedColor("iconHoverColor")}
+                />
+                <ThemedColorField
+                  label={t("builder.widgetProps.iconActive")}
+                  value={getColor("iconActiveColor")}
+                  onChange={(v) => setColor("iconActiveColor", v)}
+                  overridden={isOverridden("iconActiveColor")}
+                  onReset={() => resetColor("iconActiveColor")}
+                  placeholderHint={t("builder.widgetProps.iconInheritHover")}
+                  inheritedValue={derivedColor("iconActiveColor")}
+                />
+              </PanelSection>
 
-          {sizeFields && (
-            <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-              <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                {t("builder.widgetProps.formSizes")}
-              </h4>
-              <p className="text-[10px] text-muted-foreground -mt-1">
-                {t("builder.widgetProps.formSizesHint")}
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {sizeFields.map((f) => {
-                  const meta = EDIT_TARGET_META[f.key];
-                  const raw = (widget.content as Record<string, Json> | undefined)?.[f.key];
-                  const v = typeof raw === "number" ? raw : "";
-                  return (
-                    <div key={f.key} data-field-key={f.key}>
-                      <FormElementSizeField
-                        label={bl(meta.label)}
-                        value={v}
-                        min={meta.min}
-                        max={meta.max}
-                        effectivePx={effectiveSizes[f.key] ?? meta.fallbackPx}
-                        onPreview={() => highlightPreviewTarget(f.key)}
-                        onChange={(next) => {
-                          setOptionalNumberContent(f.key, next);
-                          highlightPreviewTarget(f.key);
-                        }}
+              {widget.type === "dark-featured-card" && (
+                <PanelSection id="style.badge" title={t("builder.widgetProps.badgeLabel")}>
+                  <div className="grid grid-cols-2 gap-2">
+                    <PropField label={t("builder.widgetProps.variant")}>
+                      <Select
+                        value={(widget.content?.badgeVariant as string) || "solid-red"}
+                        onValueChange={(v) => setContent("badgeVariant", v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[
+                            { v: "solid-red", l: t("builder.widgetProps.badgeSolidRed") },
+                            { v: "solid-brand", l: t("builder.widgetProps.badgeSolidBrand") },
+                            { v: "solid-dark", l: t("builder.widgetProps.badgeSolidDark") },
+                            { v: "outline", l: t("builder.widgetProps.badgeOutline") },
+                            { v: "ghost", l: t("builder.widgetProps.badgeGhost") },
+                            { v: "gradient", l: "Gradient" },
+                          ].map((o) => (
+                            <SelectItem key={o.v} value={o.v} className="text-xs">
+                              {o.l}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </PropField>
+                    <PropField label={t("builder.widgetProps.rounding")}>
+                      <Select
+                        value={(widget.content?.badgeRadius as string) || "none"}
+                        onValueChange={(v) => setContent("badgeRadius", v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[
+                            { v: "none", l: t("builder.widgetProps.radiusNone") },
+                            { v: "sm", l: t("builder.widgetProps.radiusSm") },
+                            { v: "md", l: t("builder.widgetProps.radiusMd") },
+                            { v: "lg", l: t("builder.widgetProps.radiusLg") },
+                            { v: "full", l: "Pill" },
+                          ].map((o) => (
+                            <SelectItem key={o.v} value={o.v} className="text-xs">
+                              {o.l}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </PropField>
+                    <PropField label={t("builder.widgetProps.size")}>
+                      <Select
+                        value={(widget.content?.badgeSize as string) || "xs"}
+                        onValueChange={(v) => setContent("badgeSize", v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[
+                            { v: "xs", l: "XS" },
+                            { v: "sm", l: "S" },
+                            { v: "md", l: "M" },
+                          ].map((o) => (
+                            <SelectItem key={o.v} value={o.v} className="text-xs">
+                              {o.l}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </PropField>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <PropField label={t("builder.widgetProps.badgeBg")}>
+                      <ColorField
+                        value={(widget.content?.badgeBg as string) || ""}
+                        onChange={(v) => setContent("badgeBg", v || "")}
                       />
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+                    </PropField>
+                    <PropField label={t("builder.widgetProps.badgeText")}>
+                      <ColorField
+                        value={(widget.content?.badgeText as string) || ""}
+                        onChange={(v) => setContent("badgeText", v || "")}
+                      />
+                    </PropField>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {t("builder.widgetProps.badgeHint")}
+                  </div>
+                </PanelSection>
+              )}
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.colors")} ({md()})
-            </h4>
-            <ThemedColorField
-              label={t("builder.widgetProps.bg")}
-              value={getColor("bgColor")}
-              onChange={(v) => setColor("bgColor", v)}
-              overridden={isOverridden("bgColor")}
-              onReset={() => resetColor("bgColor")}
-              placeholderHint={t("builder.widgetProps.inheritGlobal")}
-              inheritedValue={derivedColor("bgColor") ?? inherited.bgColor}
-            />
-            <ThemedColorField
-              label={t("builder.widgetProps.text")}
-              value={getColor("textColor")}
-              onChange={(v) => setColor("textColor", v)}
-              overridden={isOverridden("textColor")}
-              onReset={() => resetColor("textColor")}
-              placeholderHint={t("builder.widgetProps.inheritGlobal")}
-              inheritedValue={derivedColor("textColor") ?? inherited.textColor}
-            />
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {lang === "en" ? "Icons" : "Ikony"} ({md()})
-            </h4>
-            <p className="text-[10px] text-muted-foreground -mt-1">
-              {lang === "en"
-                ? "Colors for SVG icons: default, hover, and active (current page)."
-                : "Kolory ikon SVG: domyślny, po najechaniu i aktywny (bieżąca strona)."}
-            </p>
-            <ThemedColorField
-              label={lang === "en" ? "Default" : "Domyślny"}
-              value={getColor("iconColor")}
-              onChange={(v) => setColor("iconColor", v)}
-              overridden={isOverridden("iconColor")}
-              onReset={() => resetColor("iconColor")}
-              placeholderHint={
-                lang === "en" ? "inherits from text color" : "dziedziczy z koloru tekstu"
-              }
-              inheritedValue={derivedColor("iconColor")}
-            />
-            <ThemedColorField
-              label={lang === "en" ? "Hover" : "Po najechaniu"}
-              value={getColor("iconHoverColor")}
-              onChange={(v) => setColor("iconHoverColor", v)}
-              overridden={isOverridden("iconHoverColor")}
-              onReset={() => resetColor("iconHoverColor")}
-              placeholderHint={lang === "en" ? "inherits from default" : "dziedziczy z domyślnego"}
-              inheritedValue={derivedColor("iconHoverColor")}
-            />
-            <ThemedColorField
-              label={lang === "en" ? "Active (current page)" : "Aktywny (bieżąca strona)"}
-              value={getColor("iconActiveColor")}
-              onChange={(v) => setColor("iconActiveColor", v)}
-              overridden={isOverridden("iconActiveColor")}
-              onReset={() => resetColor("iconActiveColor")}
-              placeholderHint={lang === "en" ? "inherits from hover" : "dziedziczy z hover"}
-              inheritedValue={derivedColor("iconActiveColor")}
-            />
-          </section>
-
-          {widget.type === "dark-featured-card" && (
-            <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-              <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                {t("builder.widgetProps.badgeLabel")}
-              </h4>
-              <div className="grid grid-cols-2 gap-2">
-                <PropField label={t("builder.widgetProps.variant")}>
-                  <Select
-                    value={(widget.content?.badgeVariant as string) || "solid-red"}
-                    onValueChange={(v) => setContent("badgeVariant", v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[
-                        { v: "solid-red", l: t("builder.widgetProps.badgeSolidRed") },
-                        { v: "solid-brand", l: t("builder.widgetProps.badgeSolidBrand") },
-                        { v: "solid-dark", l: t("builder.widgetProps.badgeSolidDark") },
-                        { v: "outline", l: t("builder.widgetProps.badgeOutline") },
-                        { v: "ghost", l: t("builder.widgetProps.badgeGhost") },
-                        { v: "gradient", l: "Gradient" },
-                      ].map((o) => (
-                        <SelectItem key={o.v} value={o.v} className="text-xs">
-                          {o.l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </PropField>
-                <PropField label={t("builder.widgetProps.rounding")}>
-                  <Select
-                    value={(widget.content?.badgeRadius as string) || "none"}
-                    onValueChange={(v) => setContent("badgeRadius", v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[
-                        { v: "none", l: t("builder.widgetProps.radiusNone") },
-                        { v: "sm", l: t("builder.widgetProps.radiusSm") },
-                        { v: "md", l: t("builder.widgetProps.radiusMd") },
-                        { v: "lg", l: t("builder.widgetProps.radiusLg") },
-                        { v: "full", l: "Pill" },
-                      ].map((o) => (
-                        <SelectItem key={o.v} value={o.v} className="text-xs">
-                          {o.l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </PropField>
-                <PropField label={t("builder.widgetProps.size")}>
-                  <Select
-                    value={(widget.content?.badgeSize as string) || "xs"}
-                    onValueChange={(v) => setContent("badgeSize", v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[
-                        { v: "xs", l: "XS" },
-                        { v: "sm", l: "S" },
-                        { v: "md", l: "M" },
-                      ].map((o) => (
-                        <SelectItem key={o.v} value={o.v} className="text-xs">
-                          {o.l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </PropField>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <PropField label={t("builder.widgetProps.badgeBg")}>
-                  <ColorField
-                    value={(widget.content?.badgeBg as string) || ""}
-                    onChange={(v) => setContent("badgeBg", v || "")}
+              <PanelSection
+                id="style.radius"
+                title={t("builder.widgetProps.cornerRounding")}
+                defaultOpen={false}
+                modified={getFlatStr("borderRadius") !== ""}
+              >
+                <PropField label={t("builder.widgetProps.radiusPx")}>
+                  <StepperInput
+                    value={getFlatStr("borderRadius")}
+                    placeholder="8px"
+                    min={0}
+                    onChange={(v) => setFlatStr("borderRadius", v ?? "")}
                   />
                 </PropField>
-                <PropField label={t("builder.widgetProps.badgeText")}>
-                  <ColorField
-                    value={(widget.content?.badgeText as string) || ""}
-                    onChange={(v) => setContent("badgeText", v || "")}
-                  />
-                </PropField>
-              </div>
-              <div className="text-[10px] text-muted-foreground">
-                {t("builder.widgetProps.badgeHint")}
-              </div>
-            </section>
-          )}
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.cornerRounding")}
-            </h4>
-            <PropField label={t("builder.widgetProps.radiusPx")}>
-              <StepperInput
-                value={getFlatStr("borderRadius")}
-                placeholder="8px"
-                min={0}
-                onChange={(v) => setFlatStr("borderRadius", v ?? "")}
-              />
-            </PropField>
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.border")}
-            </h4>
-            <div className="grid grid-cols-2 gap-2">
-              <PropField label={t("builder.widgetProps.style")}>
-                <Select
-                  value={getFlatBorderStyle()}
-                  onValueChange={(v) =>
-                    setFlatBorderStyle(v === "none" ? undefined : (v as CommonStyle["borderStyle"]))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      { v: "none", l: t("builder.widgetProps.radiusNone") },
-                      { v: "solid", l: t("builder.widgetProps.borderSolid") },
-                      { v: "dashed", l: t("builder.widgetProps.borderDashed") },
-                      { v: "dotted", l: t("builder.widgetProps.borderDotted") },
-                      { v: "double", l: t("builder.widgetProps.borderDouble") },
-                    ].map((o) => (
-                      <SelectItem key={o.v} value={o.v} className="text-xs">
-                        {o.l}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </PropField>
-              <PropField label={t("builder.widgetProps.thickness")}>
-                <StepperInput
-                  value={getFlatStr("borderWidth")}
-                  placeholder="1px"
-                  min={0}
-                  onChange={(v) => setFlatStr("borderWidth", v ?? "")}
-                />
-              </PropField>
-            </div>
-            <ThemedColorField
-              label={`${t("builder.widgetProps.color")} (${md()})`}
-              value={getColor("borderColor")}
-              onChange={(v) => setColor("borderColor", v)}
-              overridden={isOverridden("borderColor")}
-              onReset={() => resetColor("borderColor")}
-              placeholderHint={t("builder.widgetProps.inheritGlobal")}
-              inheritedValue={derivedColor("borderColor") ?? inherited.borderColor}
-            />
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Hover ({md()})
-            </h4>
-
-            <HoverControl value={hoverValue} onChange={onHoverChange} />
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.spacing")}
-            </h4>
-            <SpacingControl style={widget.style} device={device} onChange={setStyle} />
-            <PropField label={t("builder.widgetProps.cellPosition")}>
-              <PositionAnchor
-                justify={widget.style?.selfJustify}
-                align={widget.style?.selfAlign}
-                onChange={({ justify, align }) =>
-                  setStyle((s) => {
-                    s.selfJustify = justify;
-                    s.selfAlign = align;
-                  })
-                }
-              />
-            </PropField>
-          </section>
-        </TabsContent>
-
-        <TabsContent value="advanced" className="wp-panel-content mt-2 space-y-2">
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.identifiers")}
-            </h4>
-            <PropField label="HTML ID">
-              <Input
-                value={widget.advanced?.htmlId ?? ""}
-                onChange={(e) =>
-                  setAdvanced((a) => {
-                    a.htmlId = e.target.value || undefined;
-                  })
-                }
-                className="h-8 text-xs"
-              />
-            </PropField>
-            <PropField label="CSS class">
-              <Input
-                value={widget.advanced?.cssClass ?? ""}
-                onChange={(e) =>
-                  setAdvanced((a) => {
-                    a.cssClass = e.target.value || undefined;
-                  })
-                }
-                className="h-8 text-xs"
-              />
-            </PropField>
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.widgetWidth")}
-            </h4>
-            <div
-              className="wp-seg wp-seg-grid"
-              role="group"
-              aria-label={t("builder.widgetProps.widgetWidth")}
-            >
-              {(
-                [
-                  ["full", t("builder.widgetProps.widthFull")],
-                  ["percent", t("builder.widgetProps.widthPercent")],
-                  ["px", t("builder.widgetProps.widthPixels")],
-                  ["wrapped", t("builder.widgetProps.widthWrapped")],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  data-active={widgetWidthMode === value}
-                  onClick={() => setWidgetWidthMode(value)}
-                  aria-pressed={widgetWidthMode === value}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {(widgetWidthMode === "percent" || widgetWidthMode === "px") && (
-              <PropField
-                label={
-                  widgetWidthMode === "percent"
-                    ? t("builder.widgetProps.widthPercentValue")
-                    : t("builder.widgetProps.widthPixelValue")
-                }
+              <PanelSection
+                id="style.border"
+                title={t("builder.widgetProps.border")}
+                defaultOpen={false}
+                modified={getFlatBorderStyle() !== "none" || isOverridden("borderColor")}
               >
-                <StepperInput
-                  value={String(widgetWidthValue)}
-                  min={widgetWidthMode === "percent" ? 1 : 8}
-                  max={widgetWidthMode === "percent" ? 100 : 4000}
-                  onChange={(value) => {
-                    const numeric = typeof value === "number" ? value : Number(value);
-                    if (!Number.isFinite(numeric)) return;
-                    if (widgetWidthMode === "percent") {
-                      const percent = Math.max(1, Math.min(100, numeric));
-                      setWidgetWidth(`${percent}%`);
-                    } else {
-                      setWidgetWidth(Math.max(8, Math.min(4000, numeric)));
-                    }
-                  }}
-                />
-              </PropField>
-            )}
-            <p className="text-[10px] text-muted-foreground">
-              {t("builder.widgetProps.widthDeviceHint", { device })}
-            </p>
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.positionRelative")}
-            </h4>
-            <div className="wp-seg" role="group">
-              <button
-                type="button"
-                data-active={(widget.advanced?.layout ?? "block") === "block"}
-                onClick={() =>
-                  setAdvanced((a) => {
-                    a.layout = undefined;
-                  })
-                }
-                title={t("builder.widgetProps.blockLayoutTitle")}
-              >
-                {t("builder.widgetProps.blockFull")}
-              </button>
-              <button
-                type="button"
-                data-active={widget.advanced?.layout === "inline"}
-                onClick={() =>
-                  setAdvanced((a) => {
-                    a.layout = "inline";
-                  })
-                }
-                title={t("builder.widgetProps.inlineLayoutTitle")}
-              >
-                {t("builder.widgetProps.inlineRow")}
-              </button>
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              {t("builder.widgetProps.adjacentHint")}
-            </p>
-          </section>
-
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.contentInside")}
-            </h4>
-            <PropField label={t("builder.widgetProps.maxContentWidth")}>
-              <Input
-                type="number"
-                min={0}
-                placeholder={t("builder.widgetProps.fullWidth")}
-                value={
-                  typeof widget.advanced?.contentMaxWidth === "number"
-                    ? widget.advanced.contentMaxWidth
-                    : ""
-                }
-                onChange={(e) =>
-                  setAdvanced((a) => {
-                    const n = e.target.value === "" ? undefined : Number(e.target.value);
-                    a.contentMaxWidth = n && n > 0 ? n : undefined;
-                  })
-                }
-                className="h-8 text-xs"
-              />
-            </PropField>
-            <PropField label={t("builder.widgetProps.contentAlign")}>
-              <div className="wp-seg" role="group">
-                {(["start", "center", "end"] as const).map((v) => {
-                  const active = (widget.advanced?.contentAlign ?? "start") === v;
-                  return (
-                    <button
-                      key={v}
-                      type="button"
-                      data-active={active}
-                      onClick={() =>
-                        setAdvanced((a) => {
-                          a.contentAlign = v === "start" ? undefined : v;
-                        })
+                <div className="grid grid-cols-2 gap-2">
+                  <PropField label={t("builder.widgetProps.style")}>
+                    <Select
+                      value={getFlatBorderStyle()}
+                      onValueChange={(v) =>
+                        setFlatBorderStyle(
+                          v === "none" ? undefined : (v as CommonStyle["borderStyle"]),
+                        )
                       }
                     >
-                      {v === "start"
-                        ? t("builder.common.left")
-                        : v === "center"
-                          ? t("builder.common.center")
-                          : t("builder.common.right")}
-                    </button>
-                  );
-                })}
-              </div>
-            </PropField>
-            <PropField label={t("builder.widgetProps.itemGap")}>
-              <Input
-                type="number"
-                min={0}
-                placeholder={t("builder.widgetProps.defaultPh")}
-                value={
-                  typeof widget.advanced?.contentGap === "number" ? widget.advanced.contentGap : ""
-                }
-                onChange={(e) =>
-                  setAdvanced((a) => {
-                    const n = e.target.value === "" ? undefined : Number(e.target.value);
-                    a.contentGap = typeof n === "number" && n >= 0 ? n : undefined;
-                  })
-                }
-                className="h-8 text-xs"
-              />
-            </PropField>
-            <p className="text-[10px] text-muted-foreground">
-              {t("builder.widgetProps.contentInsideHint")}
-            </p>
-          </section>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          { v: "none", l: t("builder.widgetProps.radiusNone") },
+                          { v: "solid", l: t("builder.widgetProps.borderSolid") },
+                          { v: "dashed", l: t("builder.widgetProps.borderDashed") },
+                          { v: "dotted", l: t("builder.widgetProps.borderDotted") },
+                          { v: "double", l: t("builder.widgetProps.borderDouble") },
+                        ].map((o) => (
+                          <SelectItem key={o.v} value={o.v} className="text-xs">
+                            {o.l}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </PropField>
+                  <PropField label={t("builder.widgetProps.thickness")}>
+                    <StepperInput
+                      value={getFlatStr("borderWidth")}
+                      placeholder="1px"
+                      min={0}
+                      onChange={(v) => setFlatStr("borderWidth", v ?? "")}
+                    />
+                  </PropField>
+                </div>
+                <ThemedColorField
+                  label={withMode(t("builder.widgetProps.color"))}
+                  value={getColor("borderColor")}
+                  onChange={(v) => setColor("borderColor", v)}
+                  overridden={isOverridden("borderColor")}
+                  onReset={() => resetColor("borderColor")}
+                  placeholderHint={t("builder.widgetProps.inheritGlobal")}
+                  inheritedValue={derivedColor("borderColor") ?? inherited.borderColor}
+                />
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.dimensions")}
-            </h4>
-            <p className="text-[10px] text-muted-foreground -mt-1">
-              {t("builder.widgetProps.dimensionsHint")}
-            </p>
-            <WidgetHeightControl
-              value={readDesktopHeight(widget.advanced?.height)}
-              onChange={(next) =>
-                setAdvanced((a) => {
-                  a.height = writeDesktopHeight(a.height, next);
-                })
-              }
-              disabledReason={(() => {
-                if (widget.type !== "image") return undefined;
-                const r = typeof widget.content?.ratio === "string" ? widget.content.ratio : "";
-                if (!r || r === "auto") return undefined;
-                return t("builder.widgetProps.dimensionsRatioLock", {
-                  ratio: r,
-                });
-              })()}
-            />
-          </section>
+              <PanelSection
+                id="style.hover"
+                title={withMode(t("builder.widgetProps.hover"))}
+                defaultOpen={false}
+                modified={!!widget.style?.hover}
+              >
+                <HoverControl value={hoverValue} onChange={onHoverChange} />
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Motion
-            </h4>
-            <MotionControl value={widget.advanced} onChange={setAdvanced} />
-          </section>
+              <PanelSection
+                id="style.spacing"
+                title={t("builder.widgetProps.spacing")}
+                modified={hasSpacing}
+              >
+                <SpacingControl style={widget.style} device={device} onChange={setStyle} />
+                <PropField label={t("builder.widgetProps.cellPosition")}>
+                  <PositionAnchor
+                    justify={widget.style?.selfJustify}
+                    align={widget.style?.selfAlign}
+                    onChange={({ justify, align }) =>
+                      setStyle((s) => {
+                        s.selfJustify = justify;
+                        s.selfAlign = align;
+                      })
+                    }
+                  />
+                </PropField>
+              </PanelSection>
+            </>
+          ),
+        },
+        {
+          id: "advanced",
+          label: t("editorPanel.options.advanced"),
+          content: (
+            <>
+              <PanelSection
+                id="advanced.width"
+                title={t("builder.widgetProps.widgetWidth")}
+                modified={widgetWidthMode !== "full"}
+              >
+                <SegmentedControl
+                  label={t("builder.widgetProps.widgetWidth")}
+                  columns={2}
+                  value={widgetWidthMode}
+                  onChange={setWidgetWidthMode}
+                  options={[
+                    { value: "full", label: t("builder.widgetProps.widthFull") },
+                    { value: "percent", label: t("builder.widgetProps.widthPercent") },
+                    { value: "px", label: t("builder.widgetProps.widthPixels") },
+                    { value: "wrapped", label: t("builder.widgetProps.widthWrapped") },
+                  ]}
+                />
+                {(widgetWidthMode === "percent" || widgetWidthMode === "px") && (
+                  <PropField
+                    label={
+                      widgetWidthMode === "percent"
+                        ? t("builder.widgetProps.widthPercentValue")
+                        : t("builder.widgetProps.widthPixelValue")
+                    }
+                  >
+                    <StepperInput
+                      value={String(widgetWidthValue)}
+                      min={widgetWidthMode === "percent" ? 1 : 8}
+                      max={widgetWidthMode === "percent" ? 100 : 4000}
+                      onChange={(value) => {
+                        const numeric = typeof value === "number" ? value : Number(value);
+                        if (!Number.isFinite(numeric)) return;
+                        if (widgetWidthMode === "percent") {
+                          const percent = Math.max(1, Math.min(100, numeric));
+                          setWidgetWidth(`${percent}%`);
+                        } else {
+                          setWidgetWidth(Math.max(8, Math.min(4000, numeric)));
+                        }
+                      }}
+                    />
+                  </PropField>
+                )}
+                <p className="text-[10px] text-muted-foreground">
+                  {t("builder.widgetProps.widthDeviceHint", {
+                    device: t(`builder.devices.${device}`),
+                  })}
+                </p>
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.visibility")}
-            </h4>
-            <VisibilityControl value={widget.advanced} onChange={setAdvanced} />
-          </section>
+              <PanelSection
+                id="advanced.position"
+                title={t("builder.widgetProps.positionRelative")}
+                modified={widget.advanced?.layout === "inline"}
+              >
+                <SegmentedControl
+                  label={t("builder.widgetProps.positionRelative")}
+                  value={widget.advanced?.layout ?? "block"}
+                  onChange={(layout) =>
+                    setAdvanced((a) => {
+                      a.layout = layout === "inline" ? "inline" : undefined;
+                    })
+                  }
+                  options={[
+                    {
+                      value: "block",
+                      label: t("builder.widgetProps.blockFull"),
+                      title: t("builder.widgetProps.blockLayoutTitle"),
+                    },
+                    {
+                      value: "inline",
+                      label: t("builder.widgetProps.inlineRow"),
+                      title: t("builder.widgetProps.inlineLayoutTitle"),
+                    },
+                  ]}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  {t("builder.widgetProps.adjacentHint")}
+                </p>
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.access")}
-            </h4>
-            <AccessControl value={widget.advanced} onChange={setAdvanced} />
-          </section>
+              <PanelSection
+                id="advanced.contentInside"
+                title={t("builder.widgetProps.contentInside")}
+                defaultOpen={false}
+                modified={hasInnerLayout}
+              >
+                <PropField label={t("builder.widgetProps.maxContentWidth")}>
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder={t("builder.widgetProps.fullWidth")}
+                    value={
+                      typeof widget.advanced?.contentMaxWidth === "number"
+                        ? widget.advanced.contentMaxWidth
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setAdvanced((a) => {
+                        const n = e.target.value === "" ? undefined : Number(e.target.value);
+                        a.contentMaxWidth = n && n > 0 ? n : undefined;
+                      })
+                    }
+                    className="h-8 text-xs"
+                  />
+                </PropField>
+                <PropField label={t("builder.widgetProps.contentAlign")}>
+                  <SegmentedControl
+                    label={t("builder.widgetProps.contentAlign")}
+                    value={widget.advanced?.contentAlign ?? "start"}
+                    onChange={(align) =>
+                      setAdvanced((a) => {
+                        a.contentAlign = align === "start" ? undefined : align;
+                      })
+                    }
+                    options={[
+                      { value: "start", label: t("builder.common.left") },
+                      { value: "center", label: t("builder.common.center") },
+                      { value: "end", label: t("builder.common.right") },
+                    ]}
+                  />
+                </PropField>
+                <PropField label={t("builder.widgetProps.itemGap")}>
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder={t("builder.widgetProps.defaultPh")}
+                    value={
+                      typeof widget.advanced?.contentGap === "number"
+                        ? widget.advanced.contentGap
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setAdvanced((a) => {
+                        const n = e.target.value === "" ? undefined : Number(e.target.value);
+                        a.contentGap = typeof n === "number" && n >= 0 ? n : undefined;
+                      })
+                    }
+                    className="h-8 text-xs"
+                  />
+                </PropField>
+                <p className="text-[10px] text-muted-foreground">
+                  {t("builder.widgetProps.contentInsideHint")}
+                </p>
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("builder.widgetProps.widgetLink")}
-            </h4>
-            <p className="text-[10px] text-muted-foreground -mt-1">
-              {t("builder.widgetProps.widgetLinkHint")}
-            </p>
-            <LinkPicker
-              value={widget.advanced?.link}
-              lang={lang}
-              onChange={(link) =>
-                setAdvanced((a) => {
-                  a.link = link;
-                })
-              }
-            />
-          </section>
+              <PanelSection
+                id="advanced.height"
+                title={t("builder.widgetProps.dimensions")}
+                hint={t("builder.widgetProps.dimensionsHint")}
+                defaultOpen={false}
+                modified={readDesktopHeight(widget.advanced?.height) !== undefined}
+              >
+                <WidgetHeightControl
+                  value={readDesktopHeight(widget.advanced?.height)}
+                  onChange={(next) =>
+                    setAdvanced((a) => {
+                      a.height = writeDesktopHeight(a.height, next);
+                    })
+                  }
+                  disabledReason={(() => {
+                    if (widget.type !== "image") return undefined;
+                    const r = typeof widget.content?.ratio === "string" ? widget.content.ratio : "";
+                    if (!r || r === "auto") return undefined;
+                    return t("builder.widgetProps.dimensionsRatioLock", {
+                      ratio: r,
+                    });
+                  })()}
+                />
+              </PanelSection>
 
-          <section className="space-y-2 rounded-md border border-border p-2 bg-muted/20">
-            <h4 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Custom CSS
-            </h4>
-            <Textarea
-              rows={4}
-              value={widget.advanced?.customCss ?? ""}
-              onChange={(e) =>
-                setAdvanced((a) => {
-                  a.customCss = e.target.value || undefined;
-                })
-              }
-              className="text-xs font-mono"
-              placeholder=".my-class { color: red; }"
-            />
-          </section>
-        </TabsContent>
-      </Tabs>
-    </div>
+              <PanelSection
+                id="advanced.link"
+                title={t("builder.widgetProps.widgetLink")}
+                hint={t("builder.widgetProps.widgetLinkHint")}
+                defaultOpen={false}
+                modified={!!widget.advanced?.link}
+              >
+                <LinkPicker
+                  value={widget.advanced?.link}
+                  lang={lang}
+                  onChange={(link) =>
+                    setAdvanced((a) => {
+                      a.link = link;
+                    })
+                  }
+                />
+              </PanelSection>
+              <AdvancedSections value={widget.advanced} onChange={setAdvanced} customCss />
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -1148,29 +979,26 @@ function WidgetHeightControl({
             />
           </div>
         </div>
-        <div className="wp-seg" role="group">
-          {(
-            [
-              ["auto", t("builder.widgetProps.dimensionsAuto"), undefined as DesktopHeight],
-              [
-                "fixed",
-                t("builder.widgetProps.dimensionsFixed"),
-                typeof value === "number" ? value : 480,
-              ],
-              ["hug", t("builder.widgetProps.dimensionsHug"), "auto" as DesktopHeight],
-            ] as const
-          ).map(([key, label, target]) => {
-            const active =
-              (key === "auto" && value === undefined) ||
-              (key === "fixed" && typeof value === "number") ||
-              (key === "hug" && isAuto);
-            return (
-              <button key={key} type="button" data-active={active} onClick={() => onChange(target)}>
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label={t("builder.widgetProps.dimensions")}
+          value={isAuto ? "hug" : typeof value === "number" ? "fixed" : "auto"}
+          onChange={(next) =>
+            onChange(
+              next === "hug"
+                ? "auto"
+                : next === "fixed"
+                  ? typeof value === "number"
+                    ? value
+                    : 480
+                  : undefined,
+            )
+          }
+          options={[
+            { value: "auto", label: t("builder.widgetProps.dimensionsAuto") },
+            { value: "fixed", label: t("builder.widgetProps.dimensionsFixed") },
+            { value: "hug", label: t("builder.widgetProps.dimensionsHug") },
+          ]}
+        />
         {typeof value === "number" && (
           <PropField label={t("builder.widgetProps.dimensionsDesktopPx")}>
             <div className="flex items-center gap-1">
@@ -1449,7 +1277,6 @@ export function WidgetContentFields({
 }) {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
-  const adminLang = useAdminLang();
   const c = widget.content;
 
   // Prezentacja autora: JEDNA kontrolka dla wszystkich widgetów z bylinem,
@@ -1458,53 +1285,42 @@ export function WidgetContentFields({
   // zdjęcia oraz niezależne chowanie obu osi są edytowalne w KAŻDYM takim
   // widgecie, a nie tylko w sliderze.
   const authorSection = needsSharedAuthorControl(widget.type) ? (
-    <section className="space-y-2 rounded-md border border-border/70 bg-muted/20 p-2">
-      <h4 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        {t("builder.authorDisplay.section")}
-      </h4>
+    <PanelSection id="content.author" title={t("builder.authorDisplay.section")}>
       <AuthorDisplayControl
         c={c}
         lang={lang}
         setContent={setContent}
         defaults={widgetAuthorDisplayDefaults(widget.type, c)}
       />
-    </section>
+    </PanelSection>
   ) : null;
 
   // Custom (list-style) editors for complex widgets. Fields of the widget's
   // schema that the custom editor does NOT claim are rendered below it, so a
   // schema entry can never be silently swallowed by the custom branch.
+  const fields = (list: ReadonlyArray<SchemaField>) =>
+    list.map((f) => (
+      <SchemaFieldControl
+        key={f.key}
+        field={f}
+        lang={lang}
+        content={c}
+        setContent={setContent}
+        setContentPatch={setContentPatch}
+      />
+    ));
   const custom = customContentEditor(widget, lang, setContent, imageCapture);
   if (custom) {
     const leftover = unhandledSchemaFields(widget.type);
-    if (leftover.length === 0)
-      return (
-        <>
-          {custom}
-          {authorSection}
-        </>
-      );
     return (
       <>
-        {custom}
+        <div className="space-y-3 border-b border-border p-3">{custom}</div>
         {authorSection}
-        <section className="space-y-2 rounded-md border border-border/70 bg-muted/20 p-2">
-          <h4 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            {adminLang === "en" ? "Other settings" : "Pozostałe ustawienia"}
-          </h4>
-          <div className="space-y-2">
-            {leftover.map((f) => (
-              <SchemaFieldControl
-                key={f.key}
-                field={f}
-                lang={lang}
-                content={c}
-                setContent={setContent}
-                setContentPatch={setContentPatch}
-              />
-            ))}
-          </div>
-        </section>
+        {leftover.length > 0 ? (
+          <PanelSection id="content.other" title={t("builder.widgetProps.otherSettings")}>
+            {fields(leftover)}
+          </PanelSection>
+        ) : null}
       </>
     );
   }
@@ -1514,9 +1330,9 @@ export function WidgetContentFields({
   if (!schema || schema.length === 0) {
     return (
       authorSection ?? (
-        <div className="text-xs text-muted-foreground">
+        <p className="p-3 text-xs text-muted-foreground">
           {t("builder.widgetProps.noEditableFields")}
-        </div>
+        </p>
       )
     );
   }
@@ -1531,53 +1347,38 @@ export function WidgetContentFields({
   return (
     <>
       {authorSection}
-      {groups.map((g, gi) => {
-        const body = (
-          <div className="space-y-2">
-            {g.fields.map((f) => (
-              <SchemaFieldControl
-                key={f.key}
-                field={f}
-                lang={lang}
-                content={c}
-                setContent={setContent}
-                setContentPatch={setContentPatch}
-              />
-            ))}
+      {groups.map((g, gi) =>
+        g.name ? (
+          <PanelSection key={`g-${gi}`} id={`content.${g.name}`} title={bl(g.name)}>
+            {fields(g.fields)}
+          </PanelSection>
+        ) : (
+          <div key={`g-${gi}`} className="space-y-3 border-b border-border p-3">
+            {fields(g.fields)}
           </div>
-        );
-        if (!g.name) return <div key={`g-${gi}`}>{body}</div>;
-        return (
-          <section
-            key={`g-${gi}`}
-            className="space-y-2 rounded-md border border-border/70 bg-muted/20 p-2"
-          >
-            <h4 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {bl(g.name)}
-            </h4>
-            {body}
-          </section>
-        );
-      })}
+        ),
+      )}
 
       {widget.type === "heading" ? (
-        <HeadingFallbackPreview
-          titleWeight={typeof c.titleWeight === "string" ? c.titleWeight : ""}
-          subtitleWeight={typeof c.subtitleWeight === "string" ? c.subtitleWeight : ""}
-          sizePx={typeof c.sizePx === "number" ? c.sizePx : 0}
-          subtitleSizePx={typeof c.subtitleSizePx === "number" ? c.subtitleSizePx : 0}
-          sizePreset={typeof c.sizePreset === "string" ? c.sizePreset : ""}
-          titleSample={
-            ((typeof c[`text_${lang}`] === "string" && c[`text_${lang}`]) as string) ||
-            (typeof c.text_pl === "string" ? (c.text_pl as string) : "") ||
-            t("builder.widgetProps.sampleHeading")
-          }
-          subtitleSample={
-            ((typeof c[`subtitle_${lang}`] === "string" && c[`subtitle_${lang}`]) as string) ||
-            (typeof c.subtitle_pl === "string" ? (c.subtitle_pl as string) : "") ||
-            t("builder.widgetProps.sampleSubtitle")
-          }
-        />
+        <div className="p-3">
+          <HeadingFallbackPreview
+            titleWeight={typeof c.titleWeight === "string" ? c.titleWeight : ""}
+            subtitleWeight={typeof c.subtitleWeight === "string" ? c.subtitleWeight : ""}
+            sizePx={typeof c.sizePx === "number" ? c.sizePx : 0}
+            subtitleSizePx={typeof c.subtitleSizePx === "number" ? c.subtitleSizePx : 0}
+            sizePreset={typeof c.sizePreset === "string" ? c.sizePreset : ""}
+            titleSample={
+              ((typeof c[`text_${lang}`] === "string" && c[`text_${lang}`]) as string) ||
+              (typeof c.text_pl === "string" ? (c.text_pl as string) : "") ||
+              t("builder.widgetProps.sampleHeading")
+            }
+            subtitleSample={
+              ((typeof c[`subtitle_${lang}`] === "string" && c[`subtitle_${lang}`]) as string) ||
+              (typeof c.subtitle_pl === "string" ? (c.subtitle_pl as string) : "") ||
+              t("builder.widgetProps.sampleSubtitle")
+            }
+          />
+        </div>
       ) : null}
     </>
   );
@@ -1795,7 +1596,7 @@ function GlobalWidgetBanner({ globalId, onUnlink }: { globalId: string; onUnlink
   const { t } = useTranslation();
   const meta = useGlobalWidgetMeta(globalId);
   return (
-    <div className="mb-2 px-2 py-1.5 rounded border border-brand/50 bg-brand/10 space-y-1">
+    <div className="space-y-1 rounded-md border border-brand/50 bg-brand/10 px-2.5 py-2">
       <div className="flex items-center gap-1.5 text-[11px] font-medium text-brand-ink dark:text-brand">
         <Globe className="w-3.5 h-3.5 shrink-0" />
         <span className="truncate">{meta?.name ?? t("builder.widgetProps.globalWidget")}</span>

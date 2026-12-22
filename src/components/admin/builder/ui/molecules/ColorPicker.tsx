@@ -65,7 +65,7 @@ export function ColorPicker({
     ? { background: value }
     : {
         backgroundImage:
-          "conic-gradient(from 45deg, hsl(var(--muted)) 0 25%, hsl(var(--background)) 0 50%, hsl(var(--muted)) 0 75%, hsl(var(--background)) 0)",
+          "conic-gradient(from 45deg, var(--muted) 0 25%, var(--background) 0 50%, var(--muted) 0 75%, var(--background) 0)",
         backgroundSize: "10px 10px",
       };
 

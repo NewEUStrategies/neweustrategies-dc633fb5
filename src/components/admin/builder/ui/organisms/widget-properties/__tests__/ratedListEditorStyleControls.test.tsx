@@ -26,6 +26,10 @@ import { RatedListEditor } from "../RatedListEditor";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => db.current.from(table) },
 }));
@@ -58,7 +62,7 @@ function section(title: RegExp): HTMLElement {
     .find((b) => b.hasAttribute("aria-expanded") && title.test(b.textContent ?? ""));
   if (!toggle) throw new Error(`test: brak sekcji ${String(title)}`);
   if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
-  return toggle.parentElement as HTMLElement;
+  return toggle.closest("[data-panel-section]") as HTMLElement;
 }
 
 function fieldIn(box: HTMLElement, label: string): HTMLInputElement & HTMLSelectElement {
@@ -78,13 +82,13 @@ afterEach(cleanup);
 
 describe("RatedListEditor - przełączniki widoczności", () => {
   it.each([
-    [/Entry Category/, "Pokazuj kategorię nad tytułem", "showCategory", false],
-    [/Entry Category/, "UPPERCASE", "categoryUppercase", true],
-    [/Entry Meta/, "Pokazuj datę publikacji", "showDate", false],
-    [/Excerpt/, "Pokazuj zajawkę", "showExcerpt", true],
-    [/Read More/, "Pokazuj „Czytaj więcej”", "showReadMore", false],
-    [/Bookmark/, "Pokazuj ikonę zakładki", "showBookmark", false],
-    [/Post Format/, "Pokazuj ikonę formatu (wideo / galeria itd.)", "showPostFormat", false],
+    [/Kategoria nad tytułem/, "Pokazuj kategorię nad tytułem", "showCategory", false],
+    [/Kategoria nad tytułem/, "Wielkie litery", "categoryUppercase", true],
+    [/Autor i data/, "Pokazuj datę publikacji", "showDate", false],
+    [/Zajawka/, "Pokazuj zajawkę", "showExcerpt", true],
+    [/Czytaj więcej/, "Pokazuj „Czytaj więcej”", "showReadMore", false],
+    [/Zakładka/, "Pokazuj ikonę zakładki", "showBookmark", false],
+    [/Ikona formatu/, "Pokazuj ikonę formatu (wideo / galeria itd.)", "showPostFormat", false],
   ])(
     "„%s / %s” bez zapisu stoi jak w rendererze i zapisuje odwrotność",
     (title, label, key, def) => {
@@ -108,11 +112,14 @@ describe("RatedListEditor - przełączniki widoczności", () => {
   it("wartość logiczna zapisana napisem w starszej treści jest czytana jak w rendererze", () => {
     renderEditor({ source: "manual", items: [], showExcerpt: "false", showDate: "true" });
     expect(
-      (within(section(/Excerpt/)).getByLabelText("Pokazuj zajawkę") as HTMLInputElement).checked,
+      (within(section(/Zajawka/)).getByLabelText("Pokazuj zajawkę") as HTMLInputElement).checked,
     ).toBe(false);
     expect(
-      (within(section(/Entry Meta/)).getByLabelText("Pokazuj datę publikacji") as HTMLInputElement)
-        .checked,
+      (
+        within(section(/Autor i data/)).getByLabelText(
+          "Pokazuj datę publikacji",
+        ) as HTMLInputElement
+      ).checked,
     ).toBe(true);
   });
 });
@@ -123,17 +130,17 @@ describe("RatedListEditor - pola liczbowe sekcji stylu i układu", () => {
   // (odstęp 0 px i ramka bez grubości to świadomy wybór), minimum renderera
   // tam, gdzie zero nie jest rozmiarem.
   const FIELDS = [
-    [/Index Counter/, "Rozmiar (px)", "numberSizePx", 60, "80", 80, 12],
-    [/Entry Category/, "Rozmiar (px)", "categorySizePx", 12, "14", 14, 8],
-    [/Entry Meta/, "Rozmiar (px)", "metaSizePx", 10, "13", 13, 8],
-    [/Excerpt/, "Linie (clamp)", "excerptLines", 4, "5", 5, 1],
-    [/Bookmark/, "Rozmiar (px)", "bookmarkSizePx", 18, "20", 20, 10],
-    [/Columns/, "Desktop", "columnsDesktop", 4, "3", 3, 1],
-    [/Columns/, "Tablet", "columnsTablet", 3, "2", 2, 1],
-    [/Columns/, "Mobile", "columnsMobile", 2, "3", 3, 1],
-    [/Columns/, "Column gap (px)", "columnGapPx", 7, "32", 32, 0],
-    [/Columns/, "Row gap (px)", "rowGapPx", 7, "40", 40, 0],
-    [/Grid Borders/, "Grubość (px)", "gridBorderWidthPx", 7, "2", 2, 0],
+    [/Numeracja/, "Rozmiar (px)", "numberSizePx", 60, "80", 80, 12],
+    [/Kategoria nad tytułem/, "Rozmiar (px)", "categorySizePx", 12, "14", 14, 8],
+    [/Autor i data/, "Rozmiar (px)", "metaSizePx", 10, "13", 13, 8],
+    [/Zajawka/, "Liczba linii", "excerptLines", 4, "5", 5, 1],
+    [/Zakładka/, "Rozmiar (px)", "bookmarkSizePx", 18, "20", 20, 10],
+    [/Kolumny/, "Komputer", "columnsDesktop", 4, "3", 3, 1],
+    [/Kolumny/, "Tablet", "columnsTablet", 3, "2", 2, 1],
+    [/Kolumny/, "Telefon", "columnsMobile", 2, "3", 3, 1],
+    [/Kolumny/, "Odstęp kolumn (px)", "columnGapPx", 7, "32", 32, 0],
+    [/Kolumny/, "Odstęp wierszy (px)", "rowGapPx", 7, "40", 40, 0],
+    [/Linie między pozycjami/, "Grubość (px)", "gridBorderWidthPx", 7, "2", 2, 0],
   ] as const;
 
   it.each(FIELDS)(
@@ -168,37 +175,37 @@ describe("RatedListEditor - pola liczbowe sekcji stylu i układu", () => {
 
   it("bez zapisu pola pokazują wartości domyślne renderera", () => {
     renderEditor({ source: "manual", items: [] });
-    expect(fieldIn(section(/Index Counter/), "Rozmiar (px)").value).toBe("52");
-    expect(fieldIn(section(/Entry Category/), "Rozmiar (px)").value).toBe("11");
-    expect(fieldIn(section(/Columns/), "Column gap (px)").value).toBe("24");
-    expect(fieldIn(section(/Columns/), "Row gap (px)").value).toBe("28");
-    expect(fieldIn(section(/Grid Borders/), "Grubość (px)").value).toBe("1");
+    expect(fieldIn(section(/Numeracja/), "Rozmiar (px)").value).toBe("52");
+    expect(fieldIn(section(/Kategoria nad tytułem/), "Rozmiar (px)").value).toBe("11");
+    expect(fieldIn(section(/Kolumny/), "Odstęp kolumn (px)").value).toBe("24");
+    expect(fieldIn(section(/Kolumny/), "Odstęp wierszy (px)").value).toBe("28");
+    expect(fieldIn(section(/Linie między pozycjami/), "Grubość (px)").value).toBe("1");
   });
 
   it("etykieta przezroczystości pokazuje procent bieżącej wartości", () => {
     renderEditor({ source: "manual", items: [], numberOpacity: 0.35 });
-    expect(within(section(/Index Counter/)).getByText("Przezroczystość (35%)")).toBeTruthy();
+    expect(within(section(/Numeracja/)).getByText("Przezroczystość (35%)")).toBeTruthy();
   });
 
   it("etykiety suwaków odstępu i wypełnienia pokazują bieżącą wartość", () => {
     renderEditor({ source: "manual", items: [], itemSpacingPx: 12 });
-    const box = section(/Spacing/);
+    const box = section(/Odstępy/);
     expect(within(box).getByText("Odstęp między pozycjami (px) - 12")).toBeTruthy();
-    expect(within(box).getByText("Padding wewnątrz pozycji (px) - 0")).toBeTruthy();
+    expect(within(box).getByText("Margines wewnętrzny pozycji (px) - 0")).toBeTruthy();
   });
 });
 
 describe("RatedListEditor - listy wyboru i kolory", () => {
   it.each([
-    [/Index Counter/, "Font", "numberFont", "display", "serif"],
-    [/Index Counter/, "Grubość", "numberWeight", "700", "900"],
-    [/Index Counter/, "Pozycja", "numberPosition", "behind", "top"],
-    [/Entry Category/, "Grubość", "categoryWeight", "700", "500"],
-    [/Post Title/, "Grubość", "titleWeight", "700", "400"],
-    [/Post Title/, "Font", "titleFont", "display", "mono"],
-    [/Text Color Scheme/, "Schemat", "colorScheme", "auto", "dark"],
-    [/Grid Borders/, "Tryb", "gridBorders", "none", "between"],
-    [/Scrolling Mode/, "Tryb", "scrollingMode", "none", "carousel"],
+    [/Numeracja/, "Krój pisma", "numberFont", "display", "serif"],
+    [/Numeracja/, "Grubość", "numberWeight", "700", "900"],
+    [/Numeracja/, "Pozycja", "numberPosition", "behind", "top"],
+    [/Kategoria nad tytułem/, "Grubość", "categoryWeight", "700", "500"],
+    [/Tytuł wpisu/, "Grubość", "titleWeight", "700", "400"],
+    [/Tytuł wpisu/, "Krój pisma", "titleFont", "display", "mono"],
+    [/Schemat kolorów/, "Schemat", "colorScheme", "auto", "dark"],
+    [/Linie między pozycjami/, "Tryb", "gridBorders", "none", "between"],
+    [/Przewijanie/, "Tryb", "scrollingMode", "none", "carousel"],
   ])("%s / „%s” pokazuje %s domyślnie i zapisuje wybór pod %s", (title, label, key, def, pick) => {
     const { last } = renderEditor({ source: "manual", items: [] });
     const select = fieldIn(section(title), label);
@@ -208,24 +215,24 @@ describe("RatedListEditor - listy wyboru i kolory", () => {
   });
 
   it.each([
-    [/Index Counter/, "Kolor (light)", "numberColor"],
-    [/Index Counter/, "Kolor (dark)", "numberColorDark"],
-    [/Entry Category/, "Kolor tekstu", "categoryColor"],
-    [/Entry Category/, "Kolor (dark)", "categoryColorDark"],
-    [/Post Title/, "Kolor (light)", "titleColor"],
-    [/Post Title/, "Kolor (dark)", "titleColorDark"],
-    [/Post Title/, "Hover", "titleHoverColor"],
-    [/Entry Meta/, "Kolor (light)", "metaColor"],
-    [/Entry Meta/, "Kolor (dark)", "metaColorDark"],
-    [/Excerpt/, "Kolor (light)", "excerptColor"],
-    [/Excerpt/, "Kolor (dark)", "excerptColorDark"],
-    [/Read More/, "Kolor (light)", "readMoreColor"],
-    [/Read More/, "Kolor (dark)", "readMoreColorDark"],
-    [/Bookmark/, "Kolor", "bookmarkColor"],
-    [/Bookmark/, "Kolor (dark)", "bookmarkColorDark"],
-    [/Post Format/, "Kolor ikony", "postFormatColor"],
-    [/Post Format/, "Kolor (dark)", "postFormatColorDark"],
-    [/Grid Borders/, "Kolor", "gridBorderColor"],
+    [/Numeracja/, "Kolor (jasny tryb)", "numberColor"],
+    [/Numeracja/, "Kolor (ciemny tryb)", "numberColorDark"],
+    [/Kategoria nad tytułem/, "Kolor tekstu", "categoryColor"],
+    [/Kategoria nad tytułem/, "Kolor (ciemny tryb)", "categoryColorDark"],
+    [/Tytuł wpisu/, "Kolor (jasny tryb)", "titleColor"],
+    [/Tytuł wpisu/, "Kolor (ciemny tryb)", "titleColorDark"],
+    [/Tytuł wpisu/, "Kolor po najechaniu", "titleHoverColor"],
+    [/Autor i data/, "Kolor (jasny tryb)", "metaColor"],
+    [/Autor i data/, "Kolor (ciemny tryb)", "metaColorDark"],
+    [/Zajawka/, "Kolor (jasny tryb)", "excerptColor"],
+    [/Zajawka/, "Kolor (ciemny tryb)", "excerptColorDark"],
+    [/Czytaj więcej/, "Kolor (jasny tryb)", "readMoreColor"],
+    [/Czytaj więcej/, "Kolor (ciemny tryb)", "readMoreColorDark"],
+    [/Zakładka/, "Kolor", "bookmarkColor"],
+    [/Zakładka/, "Kolor (ciemny tryb)", "bookmarkColorDark"],
+    [/Ikona formatu/, "Kolor ikony", "postFormatColor"],
+    [/Ikona formatu/, "Kolor (ciemny tryb)", "postFormatColorDark"],
+    [/Linie między pozycjami/, "Kolor", "gridBorderColor"],
   ])("%s / „%s” zapisuje kolor pod %s, a wyczyszczony - PUSTY napis", (title, label, key) => {
     const { last } = renderEditor({ source: "manual", items: [], [key]: "#101010" });
     const field = fieldIn(section(title), label);
@@ -238,7 +245,7 @@ describe("RatedListEditor - listy wyboru i kolory", () => {
 
   it("tekst „Czytaj więcej” ma domyślną wartość wersji językowej i zapisuje się pod jej kluczem", () => {
     const { last } = renderEditor({ source: "manual", items: [] }, "en");
-    const field = fieldIn(section(/Read More/), "Tekst (EN)");
+    const field = fieldIn(section(/Czytaj więcej/), "Tekst (EN)");
     expect(field.value).toBe("Read more");
     fireEvent.change(field, { target: { value: "Continue" } });
     expect(last("readMoreText_en")).toBe("Continue");
@@ -246,9 +253,11 @@ describe("RatedListEditor - listy wyboru i kolory", () => {
 
   it("tryb dynamiczny: format wpisów i kolejność zapisują wybraną opcję", () => {
     const { last } = renderEditor({ source: "dynamic" });
-    const box = screen.getByText("Query Settings").parentElement as HTMLElement;
-    const format = fieldIn(box, "Post Format");
-    const order = fieldIn(box, "Order By");
+    const box = screen
+      .getByText("Które wpisy pokazać")
+      .closest("[data-panel-section]") as HTMLElement;
+    const format = fieldIn(box, "Format wpisu");
+    const order = fieldIn(box, "Kolejność");
     expect(format.value).toBe("all");
     expect(order.value).toBe("last_published");
     fireEvent.change(format, { target: { value: "video" } });
@@ -285,7 +294,7 @@ describe("RatedListEditor - pozycje listy ręcznej", () => {
     ["Zajawka (EN)", "excerpt_en", "Short lead"],
     ["Kategoria (EN)", "category_en", "Analysis"],
     ["Autor", "author", "Jan Nowak"],
-    ["Data (YYYY-MM-DD)", "date", "2026-10-01"],
+    ["Data (RRRR-MM-DD)", "date", "2026-10-01"],
   ])("pole „%s” drugiej pozycji zapisuje %s, nie ruszając pierwszej", (label, key, value) => {
     const { items } = renderEditor({ source: "manual", items: [item(1), item(2)] }, "en");
     const row = box(2);
@@ -298,7 +307,7 @@ describe("RatedListEditor - pozycje listy ręcznej", () => {
 
   it("format pozycji: brak zapisu to „standard”, wybór zapisuje się w pozycji", () => {
     const { items } = renderEditor({ source: "manual", items: [item(1)] });
-    const select = fieldIn(box(1), "Format");
+    const select = fieldIn(box(1), "Format wpisu");
     expect(select.value).toBe("standard");
     fireEvent.change(select, { target: { value: "gallery" } });
     expect(items()[0]).toEqual(item(1, { format: "gallery" }));
