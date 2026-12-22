@@ -86,6 +86,7 @@ export interface MessageListProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  onReport?: (message: ChatMessage) => void;
   canEdit: (message: ChatMessage) => boolean;
   className?: string;
 }
@@ -181,6 +182,7 @@ export function MessageList(props: MessageListProps) {
     onRetryFailed,
     onToggleStar,
     onForward,
+    onReport,
     canEdit,
     className,
   } = props;
@@ -575,6 +577,7 @@ export function MessageList(props: MessageListProps) {
                     onRetryFailed={onRetryFailed}
                     onToggleStar={onToggleStar}
                     onForward={onForward}
+                    onReport={onReport}
                     mentionNames={mentionNames}
                     onRequestReactions={requestReactions}
                     onJumpToReply={jumpToMessage}
@@ -689,7 +692,8 @@ export function MessageList(props: MessageListProps) {
                         onDelete={onDelete}
                         onToggleStar={onToggleStar}
                         onForward={onForward}
-                          />
+                        onReport={onReport}
+                      />
                     )}
                   </div>
                 );

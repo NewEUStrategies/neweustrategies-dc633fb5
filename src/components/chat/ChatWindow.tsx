@@ -85,6 +85,7 @@ import { useNotificationPreferences } from "@/lib/notifications/useNotifications
 import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePrefetchAttachmentUrls } from "@/lib/chat/attachments";
 import { memberMentionCandidates, mentionNameMap } from "@/lib/mentions/memberCandidates";
+import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
@@ -319,6 +320,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const messageReportsAvailable = useMessageReportsAvailable();
 
   useEffect(() => {
     setReplyTo(null);
@@ -327,6 +330,7 @@ export function ChatWindow(props: ChatWindowProps) {
     setForwardTarget(null);
     setBlockDialogOpen(false);
     setReportDialogOpen(false);
+    setReportTarget(null);
     setGroupInfoOpen(false);
     setAppearanceOpen(false);
   }, [conversationId]);
@@ -373,6 +377,7 @@ export function ChatWindow(props: ChatWindowProps) {
   }, []);
   const handleDelete = useCallback((message: ChatMessage) => setDeleteTarget(message), []);
   const handleForward = useCallback((message: ChatMessage) => setForwardTarget(message), []);
+  const handleReport = useCallback((message: ChatMessage) => setReportTarget(message), []);
   const handleDiscardFailed = useCallback(
     (message: ChatMessage) => discardFailed(message.id),
     [discardFailed],
@@ -609,6 +614,7 @@ export function ChatWindow(props: ChatWindowProps) {
           onRetryFailed={handleRetryFailed}
           onToggleStar={handleToggleStar}
           onForward={handleForward}
+          onReport={messageReportsAvailable ? handleReport : undefined}
           canEdit={canEdit}
         />
       </ChatSurfaceBoundary>
@@ -672,6 +678,8 @@ export function ChatWindow(props: ChatWindowProps) {
         onConfirmBlockToggle={handleConfirmBlockToggle}
         reportDialogOpen={reportDialogOpen}
         onReportDialogOpenChange={setReportDialogOpen}
+        reportTarget={reportTarget}
+        onReportTargetClose={() => setReportTarget(null)}
         groupInfoOpen={groupInfoOpen}
         onGroupInfoClose={() => setGroupInfoOpen(false)}
         onLeftGroup={onBack ?? onClose}

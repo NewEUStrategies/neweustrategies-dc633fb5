@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { pendingCounterKeys } from "@/lib/counters/keys";
 import { subscribeToTable } from "@/lib/realtime/tableChannelHub";
+import { isMigrationPending } from "@/lib/supabase/migrationPending";
 import type { Database } from "@/integrations/supabase/types";
 import { networkKeys } from "./keys";
 import { readDegree, type ConnectionBridge, type ConnectionDegree } from "./degree";
@@ -390,6 +391,50 @@ export function useReportUser(): UseMutationResult<
       });
       if (error) throw error;
       return data as string;
+    },
+  });
+}
+
+const MESSAGE_REPORTS_AVAILABLE = ["message-reports-available"] as const;
+
+/**
+ * Czy baza zna zgłaszanie wiadomości. Prawda, dopóki próba nie pokaże, że
+ * migracji jeszcze nie ma; wtedy działanie znika z czatu do odświeżenia strony.
+ */
+export function useMessageReportsAvailable(): boolean {
+  return useQuery({
+    queryKey: MESSAGE_REPORTS_AVAILABLE,
+    queryFn: () => true,
+    initialData: true,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  }).data;
+}
+
+/**
+ * Zgłoszenie jednej wiadomości czatu. Klient podaje tylko jej id: autora,
+ * organizację i kopię treści ustala baza, tam też są deduplikacja i limit.
+ */
+export function useReportMessage(): UseMutationResult<
+  string,
+  Error,
+  { messageId: string; reason: string; details?: string }
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ messageId, reason, details }) => {
+      const { data, error } = await supabase.rpc("report_chat_message", {
+        p_message_id: messageId,
+        p_reason: reason,
+        p_details: details?.trim() || undefined,
+      });
+      // Oryginalny obiekt, bo dialog rozpoznaje brak migracji po `code`.
+      if (error) throw error;
+      if (typeof data !== "string") throw new Error("reports: unexpected response");
+      return data;
+    },
+    onError: (error) => {
+      if (isMigrationPending(error)) qc.setQueryData(MESSAGE_REPORTS_AVAILABLE, false);
     },
   });
 }

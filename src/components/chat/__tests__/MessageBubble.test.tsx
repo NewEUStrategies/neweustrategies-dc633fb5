@@ -945,3 +945,76 @@ describe("menu kontekstowe", () => {
     expect(screen.queryByRole("menuitem", { name: t.star.add })).toBeNull();
   });
 });
+
+describe("zgłoszenie wiadomości", () => {
+  const reportButton = () => screen.queryByRole("button", { name: t.reportMessage });
+
+  it("na cudzej wiadomości stoi w rzędzie i w menu, i oddaje TĘ wiadomość", () => {
+    const message = chatMessage({ id: "msg-zla", body: BODY });
+    const onReport = vi.fn();
+    renderBubble({ message, onReport });
+
+    fireEvent.click(reportButton() as HTMLElement);
+    expect(onReport).toHaveBeenLastCalledWith(message);
+
+    openContextMenu(screen.getByText(BODY));
+    fireEvent.click(menuItem(t.reportMessage));
+    expect(onReport).toHaveBeenCalledTimes(2);
+  });
+
+  it.each<[string, Partial<MessageBubbleProps>]>([
+    ["własna", { mine: true }],
+    ["cofnięta", { message: chatMessage({ body: null, deleted_at: BASE_ISO }) }],
+    ["nieudana", { message: chatMessage({ body: BODY, failed: true }) }],
+    ["bez handlera", { onReport: undefined }],
+  ])("%s wiadomość nie ma czym się zgłosić", (_label, over) => {
+    renderBubble({ onReport: vi.fn(), ...over });
+    expect(reportButton()).toBeNull();
+  });
+
+  it("własna wiadomość nie ma tej pozycji także w menu", () => {
+    renderBubble({ mine: true, onReport: vi.fn() });
+    openContextMenu(screen.getByText(BODY));
+    expect(screen.queryByRole("menuitem", { name: t.reportMessage })).toBeNull();
+  });
+});
+
+describe("wzmianki członków kręgu", () => {
+  const mentionNames = new Map([["anna-testowa", "Anna Testowa"]]);
+  const mark = () => document.querySelector("[data-mention]");
+  const RAW = "Pytanie do @anna-testowa";
+
+  it("treść i podpis zdjęcia pokazują nazwę", () => {
+    renderBubble({ message: chatMessage({ body: RAW }), mentionNames });
+    expect(mark()?.textContent).toBe("@Anna Testowa");
+    cleanup();
+    renderBubble({
+      message: chatMessage({ kind: "image", body: RAW, attachment_path: "t/foto.png" }),
+      mentionNames,
+    });
+    expect(mark()?.textContent).toBe("@Anna Testowa");
+  });
+
+  it("tło wzmianki ma tylko neutralny dymek, geometria jest wspólna", () => {
+    renderBubble({ message: chatMessage({ body: RAW }), mentionNames });
+    const theirs = mark()?.className.split(" ") ?? [];
+    cleanup();
+    renderBubble({ message: chatMessage({ body: RAW }), mentionNames, mine: true });
+    const mine = mark()?.className.split(" ") ?? [];
+    expect(theirs.filter((name) => !mine.includes(name))).toEqual(["bg-foreground/10"]);
+    expect(mine.filter((name) => !theirs.includes(name))).toEqual([]);
+  });
+
+  it("kopiowanie oddaje treść tak, jak ją wysłano", () => {
+    renderBubble({ message: chatMessage({ body: RAW }), mentionNames });
+    openContextMenu(mark() as Element);
+    fireEvent.click(menuItem(t.copyMessage));
+    expect(clipboardWrite).toHaveBeenCalledWith(RAW);
+  });
+
+  it("cytat pokazuje nazwę jako zwykły tekst", () => {
+    renderBubble({ repliedMessage: chatMessage({ id: "cytat", body: RAW }), mentionNames });
+    expect(screen.getByText("Pytanie do @Anna Testowa")).toBeTruthy();
+    expect(mark()).toBeNull();
+  });
+});

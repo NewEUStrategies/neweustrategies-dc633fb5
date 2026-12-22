@@ -251,8 +251,27 @@ vi.mock("../ChatAppearanceDialog", () => ({
 }));
 
 vi.mock("@/components/network/ReportUserDialog", () => ({
-  ReportUserDialog: ({ open, userId }: { open: boolean; userId: string }) =>
-    open ? <div data-testid="report" data-user={userId} /> : null,
+  // Jeden komponent, dwa tryby: osoba (`userId`) albo wiadomość (`messageId`).
+  ReportUserDialog: (props: {
+    open: boolean;
+    userId?: string;
+    messageId?: string | null;
+    onOpenChange: (open: boolean) => void;
+  }) => {
+    if (!props.open) return null;
+    if (props.messageId === undefined) {
+      return <div data-testid="report" data-user={props.userId} />;
+    }
+    return (
+      <div data-testid="report-message" data-message={props.messageId ?? ""}>
+        <button
+          type="button"
+          data-testid="report-message-close"
+          onClick={() => props.onOpenChange(false)}
+        />
+      </div>
+    );
+  },
 }));
 
 vi.mock("../ForwardDialog", () => ({
@@ -284,6 +303,7 @@ function renderWindow(overrides: Partial<ChatWindowProps> = {}) {
   const result = render(tree(overrides));
   return {
     ...result,
+    client,
     /** Ponowny render tego samego okna (zmiana propsów / świeża strona historii). */
     show: (next: Partial<ChatWindowProps>) => result.rerender(tree(next)),
   };
@@ -821,5 +841,98 @@ describe("ChatWindow - tyknięcie minuty", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(listProps().messages.map((m) => m.id)).toEqual(["trwala"]);
+  });
+});
+
+describe("ChatWindow - zgłoszenie wiadomości", () => {
+  const reported = () => screen.queryByTestId("report-message")?.dataset.message ?? null;
+
+  it.each([
+    ["w rozmowie dwóch osób", () => conversationView(), CHAT_IDS.conversation],
+    ["w kręgu", () => groupConversationView(), CHAT_IDS.group],
+  ])("%s otwiera dialog z TĄ wiadomością i daje się zamknąć", (_label, view, conversationId) => {
+    h.views = [view()];
+    renderWindow({ conversationId });
+    expect(reported()).toBeNull();
+
+    act(() => requireHandler(listProps().onReport, "onReport")(chatMessage({ id: "m-zla" })));
+    expect(reported()).toBe("m-zla");
+    // Zgłoszenie wiadomości nie otwiera przy okazji zgłoszenia osoby.
+    expect(screen.queryByTestId("report")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("report-message-close"));
+    expect(reported()).toBeNull();
+  });
+
+  it("zmiana rozmowy w tym samym oknie porzuca wybraną wiadomość", () => {
+    h.views = [
+      conversationView(),
+      conversationView({ conversation: { id: CHAT_IDS.otherConversation } }),
+    ];
+    const { show } = renderWindow();
+    act(() => requireHandler(listProps().onReport, "onReport")(chatMessage({ id: "m-zla" })));
+    show({ conversationId: CHAT_IDS.otherConversation });
+    expect(reported()).toBeNull();
+  });
+
+  it("handler jest stabilny - inaczej każdy render okna odświeżałby wszystkie dymki", () => {
+    const { show } = renderWindow();
+    const first = listProps().onReport;
+    show({ className: "inna" });
+    expect(listProps().onReport).toBe(first);
+  });
+
+  it("znika, gdy baza okazała się nie mieć tej funkcji", () => {
+    const { client } = renderWindow();
+    expect(listProps().onReport).toBeDefined();
+    act(() => client.setQueryData(["message-reports-available"], false));
+    return waitFor(() => expect(listProps().onReport).toBeUndefined());
+  });
+});
+
+describe("ChatWindow - wzmianki", () => {
+  const members = peerProfileMap([
+    peerProfile(),
+    peerProfile({ id: CHAT_IDS.peerTwo, display_name: "Jan Testowy", slug: "jan-testowy" }),
+    peerProfile({ id: CHAT_IDS.me, display_name: "Jan Przykładowy", slug: "jan-przykladowy" }),
+  ]);
+
+  it("w kręgu kompozytor dostaje członków bez siebie, a dymki także własną nazwę", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    renderWindow({ conversationId: CHAT_IDS.group });
+
+    expect(composerProps().mentionables?.map((m) => m.slug)).toEqual(["anna-nowak", "jan-testowy"]);
+    const names = listProps().mentionNames;
+    expect(names?.get("jan-testowy")).toBe("Jan Testowy");
+    expect(names?.get("jan-przykladowy")).toBe("Jan Przykładowy");
+    expect(composerProps().mentionNames).toBe(names);
+  });
+
+  it("pseudonim z tej rozmowy zastępuje nazwę", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    h.nicknames = new Map([[CHAT_IDS.group, new Map([[CHAT_IDS.peer, "Szefowa"]])]]);
+    renderWindow({ conversationId: CHAT_IDS.group });
+    expect(listProps().mentionNames?.get("anna-nowak")).toBe("Szefowa");
+    expect(composerProps().mentionables?.[0]?.name).toBe("Szefowa");
+  });
+
+  it("w rozmowie dwóch osób nie ma wzmianek", () => {
+    h.peers = members;
+    renderWindow();
+    expect(composerProps().mentionables).toBeUndefined();
+    expect(listProps().mentionNames).toBeUndefined();
+  });
+
+  it("ponowny render oddaje te same referencje (memo dymków i listy)", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    const { show } = renderWindow({ conversationId: CHAT_IDS.group });
+    const { mentionNames } = listProps();
+    const { mentionables } = composerProps();
+    show({ conversationId: CHAT_IDS.group, className: "inna" });
+    expect(listProps().mentionNames).toBe(mentionNames);
+    expect(composerProps().mentionables).toBe(mentionables);
   });
 });

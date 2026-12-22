@@ -9,6 +9,7 @@ import {
   Check,
   CheckCheck,
   Clock,
+  Flag,
   Forward,
   Pencil,
   Reply,
@@ -72,6 +73,8 @@ export interface MessageBubbleProps {
   onRetryFailed?: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
   onForward?: (message: ChatMessage) => void;
+  /** Zgłoszenie do moderacji; działanie jest tylko na cudzych wiadomościach. */
+  onReport?: (message: ChatMessage) => void;
   /** Krąg: slug -> nazwa członka, do wyróżnienia wzmianek w treści. */
   mentionNames?: ReadonlyMap<string, string>;
   /**
@@ -268,6 +271,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
     onRetryFailed,
     onToggleStar,
     onForward,
+    onReport,
     mentionNames,
     onRequestReactions,
     onJumpToReply,
@@ -283,12 +287,15 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
   const receipt: ReceiptState | null =
     mine && !deleted ? computeReceipt(message, peerLastReadAt, peerLastDeliveredAt) : null;
 
+  const report = mine ? undefined : onReport;
   const mentionClassName = mine ? undefined : "bg-foreground/10";
 
   const actions = !deleted && !message.pending && !message.failed && (
     <div
       className={cn(
-        "flex items-center gap-0.5 self-center opacity-0 transition-opacity duration-150",
+        // W wąskim oknie doku rząd łamie się po trzy przyciski: w jednej linii
+        // zwężał każdy dymek i wychodził poza krawędź okna.
+        "flex min-w-20 flex-wrap items-center gap-0.5 self-center opacity-0 transition-opacity duration-150",
         "group-hover/msg:opacity-100 group-focus-within/msg:opacity-100",
         // Na dotyku nie ma najechania: niewidoczny rząd zabierałby szerokość
         // i przyjmował stuknięcia. Zastępuje go `MessageTouchActions`.
@@ -394,6 +401,17 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           title={t("chat.deleteMessage")}
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
+      {report && (
+        <button
+          type="button"
+          onClick={() => report(message)}
+          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label={t("chat.reportMessage")}
+          title={t("chat.reportMessage")}
+        >
+          <Flag className="h-3.5 w-3.5" aria-hidden />
         </button>
       )}
     </div>
@@ -677,6 +695,15 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   {t("chat.deleteMessage")}
                 </ContextMenuItem>
+              )}
+              {report && (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onSelect={() => report(message)}>
+                    <Flag className="h-3.5 w-3.5" aria-hidden />
+                    {t("chat.reportMessage")}
+                  </ContextMenuItem>
+                </>
               )}
             </ContextMenuContent>
           </ContextMenu>
