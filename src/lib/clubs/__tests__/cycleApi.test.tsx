@@ -1,7 +1,7 @@
 // Kontrakt RPC cykli: nazwy, argumenty i okno "kod przed migracją".
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -113,6 +113,23 @@ describe("hooki", () => {
 
     renderHook(() => useClubCycles(CLUB), { wrapper });
     expect(reads()).toBe(2);
+  });
+
+  it("mutacja trwa do świeżej listy, więc drugie kliknięcie nie trafia w starą", async () => {
+    clubRpc.setData("club_cycle_respond_role", true);
+    const { queryClient, wrapper } = harness();
+    let refreshed = () => {};
+    vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+      () => new Promise<void>((resolve) => (refreshed = resolve)),
+    );
+    const { result } = renderHook(() => useRespondClubCycleRole(CLUB), { wrapper });
+    act(() => result.current.mutate({ cycleId: "cycle-1", accept: true }));
+    await waitFor(() => expect(queryClient.invalidateQueries).toHaveBeenCalled());
+    // Zapis już się udał, ale przyciski rysuje jeszcze stara lista.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(result.current.isPending).toBe(true);
+    refreshed();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
   it("odpowiedź na rolę odświeża cykle, nie cały klub", async () => {

@@ -3,7 +3,7 @@
 // Reszta (osoby, materiały, archiwum, edycja) stoi na stronie harmonogramu.
 // Klub bez cyklu, błąd odczytu i baza bez tych funkcji nie rysują NIC: pasek
 // jest dodatkiem do strumienia, więc jego brak nie ma prawa zająć miejsca.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ChevronRight } from "lucide-react";
@@ -36,6 +36,7 @@ export function ClubCycleStrip({
   const cyclesQ = useClubCycles(clubId);
   const [released, setReleased] = useState(streamReady);
   if (streamReady && !released) setReleased(true);
+  const linkRef = useRef<HTMLAnchorElement>(null);
 
   const cycle = pickCurrentCycle(cyclesQ.data?.rows ?? []);
   if (cycle === null || !released) return null;
@@ -56,6 +57,7 @@ export function ClubCycleStrip({
       className={cn(HUB_SURFACE, className)}
     >
       <Link
+        ref={linkRef}
         to="/club/$clubSlug/schedule"
         params={{ clubSlug }}
         className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm leading-5 transition-colors hover:bg-muted/40"
@@ -71,7 +73,7 @@ export function ClubCycleStrip({
             {" · "}
             {cycle.status === "planned" ? `${t("club.cycle.status.planned")} · ` : ""}
             {isCycleOverdue(cycle, today) ? (
-              <span className="text-destructive">{t("club.schedule.overdue")}</span>
+              <span className="font-medium text-foreground">{t("club.schedule.overdue")}</span>
             ) : (
               t("club.cycle.strip.until", { date: until })
             )}
@@ -87,6 +89,7 @@ export function ClubCycleStrip({
       <ClubCycleConsent
         clubId={clubId}
         cycle={cycle}
+        homeRef={linkRef}
         compact
         className="border-t border-border/60 px-3 py-2"
       />

@@ -408,7 +408,7 @@ a nie na `group_id` — dokładnie z tego powodu robi to też `admin_club_thread
 ### Co weszło z E3 (cykl pracy klubu)
 
 - tabela `club_cycles`: pytanie przewodnie w dwóch językach, daty, stan (zaplanowany, w toku,
-  zakończony), osoba prowadząca, osoba opracowująca wnioski, materiał wprowadzający, spotkanie,
+  opracowanie wniosków, zakończony), osoba prowadząca, osoba opracowująca wnioski, materiał wprowadzający, spotkanie,
   dyskusja i dokument końcowy;
 - hub pokazuje cykl jedną linią nad strumieniem (pytanie i data końca), a klub bez cyklu nie traci
   na nim ani piksela. Karta cyklu, archiwum i formularz stoją na stronie harmonogramu;

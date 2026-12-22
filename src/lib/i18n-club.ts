@@ -1987,6 +1987,8 @@ export const clubPl = {
         notMember: "Wybrana osoba nie jest już członkiem tego klubu.",
         personUnavailable: "Nie można zaproponować roli tej osobie.",
         linkGone: "Wybrany dokument, dyskusja lub spotkanie nie należy do tego klubu.",
+        linkPending:
+          "Ten link nie został jeszcze dodany. Dodaj go albo anuluj, a potem zapisz cykl.",
         url: "Podaj pełny adres zaczynający się od https://.",
         save: "Nie udało się zapisać zmian. Spróbuj ponownie.",
       },
@@ -4035,6 +4037,7 @@ export const clubEn = {
         notMember: "The selected person is no longer a member of this club.",
         personUnavailable: "This person cannot be offered a role.",
         linkGone: "The selected document, discussion or meeting does not belong to this club.",
+        linkPending: "This link has not been added yet. Add it or cancel, then save the cycle.",
         url: "Enter a full address starting with https://.",
         save: "The changes could not be saved. Please try again.",
       },

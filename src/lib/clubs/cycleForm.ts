@@ -101,6 +101,7 @@ export type ClubCycleErrorField =
   | "notMember"
   | "personUnavailable"
   | "linkGone"
+  | "linkPending"
   | "url"
   | "save";
 
@@ -125,6 +126,17 @@ export function clubCycleFormErrors(draft: ClubCycleDraft): ClubCycleFormErrors 
   if (!isDate(draft.startsOn) || !isDate(draft.endsOn)) errors.dates = "dates";
   else if (draft.endsOn < draft.startsOn) errors.dates = "range";
   return errors;
+}
+
+/** Pole, do którego ma trafić fokus po nieudanym zapisie; `null` = szkic jest dobry. */
+export function firstInvalidCycleField(draft: ClubCycleDraft): keyof ClubCycleDraft | null {
+  const errors = clubCycleFormErrors(draft);
+  const title = bothLanguages(draft.titlePl, draft.titleEn);
+  const question = bothLanguages(draft.questionPl, draft.questionEn);
+  if (errors.title) return within(title.pl, 2, 200) ? "titleEn" : "titlePl";
+  if (errors.question) return within(question.pl, 10, 400) ? "questionEn" : "questionPl";
+  if (errors.dates) return isDate(draft.startsOn) ? "endsOn" : "startsOn";
+  return null;
 }
 
 /**
@@ -206,10 +218,26 @@ export function clubCycleErrorKey(error: unknown): ClubCycleErrorField {
 
 export type CycleDocumentRole = "briefing" | "outcome";
 
-/** Tylko pełny adres https: `http:` i `javascript:` nie trafiają do biblioteki. */
+/** Link wpisany w formularzu, ale jeszcze niedodany do biblioteki. */
+export interface CycleLinkDraft {
+  title: string;
+  url: string;
+}
+
+/** Czy ktoś zaczął wpisywać link: zapis cyklu nie może go po cichu zgubić. */
+export function isLinkPending(link: CycleLinkDraft | null): boolean {
+  return link !== null && (link.title.trim() !== "" || link.url.trim() !== "");
+}
+
+/**
+ * Tylko pełny adres https: `http:` i `javascript:` nie trafiają do biblioteki.
+ * Ukośniki sprawdzamy osobno, bo `https:strona.pl` jest dla `URL` poprawne,
+ * a w odnośniku prowadzi w głąb NASZEJ strony.
+ */
 export function isHttpsAddress(value: string): boolean {
+  const address = value.trim();
   try {
-    return new URL(value.trim()).protocol === "https:";
+    return /^https:\/\//i.test(address) && new URL(address).protocol === "https:";
   } catch {
     return false;
   }

@@ -42,6 +42,8 @@ function ClubScheduleRoute() {
       {(club) => (
         <div className="space-y-6">
           <ClubCycleSection
+            // Otwarty formularz należy do klubu, z którego pochodzi cykl.
+            key={club.id}
             clubId={club.id}
             clubSlug={clubSlug}
             canManage={signedIn && club.can_moderate === true}

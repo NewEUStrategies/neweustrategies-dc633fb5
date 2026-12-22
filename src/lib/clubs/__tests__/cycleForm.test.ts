@@ -9,8 +9,10 @@ import {
   clubCycleFormErrors,
   CYCLE_HIDDEN_PERSON,
   EMPTY_CYCLE_DRAFT,
+  firstInvalidCycleField,
   hasCycleChanges,
   isHttpsAddress,
+  isLinkPending,
   type ClubCycleDraft,
 } from "@/lib/clubs/cycleForm";
 import { clubCycleRow } from "@/test/clubs/hubFixtures";
@@ -55,6 +57,21 @@ describe("clubCycleFormErrors", () => {
 
   it("liczy znaki tak jak baza, a nie jednostki UTF-16", () => {
     expect(clubCycleFormErrors({ ...VALID, titlePl: "🙂".repeat(200) })).toEqual({});
+  });
+});
+
+describe("firstInvalidCycleField", () => {
+  it.each([
+    [EMPTY_CYCLE_DRAFT, "titlePl"],
+    [{ ...VALID, titleEn: "A" }, "titleEn"],
+    [{ ...VALID, questionPl: "Krótko" }, "questionPl"],
+    [{ ...VALID, questionEn: "Too short" }, "questionEn"],
+    [{ ...VALID, startsOn: "" }, "startsOn"],
+    [{ ...VALID, endsOn: "" }, "endsOn"],
+    [{ ...VALID, endsOn: "2026-09-30" }, "endsOn"],
+    [VALID, null],
+  ])("wskazuje pole do poprawki (%#)", (draft, field) => {
+    expect(firstInvalidCycleField(draft)).toBe(field);
   });
 });
 
@@ -157,9 +174,25 @@ describe("clubCycleErrorKey", () => {
 describe("link do dokumentu", () => {
   it("przyjmuje tylko pełny adres https", () => {
     expect(isHttpsAddress("https://example.org/a.pdf")).toBe(true);
-    for (const address of ["http://example.org", "javascript:alert(1)", "example.org", "", " "]) {
+    for (const address of [
+      "http://example.org",
+      "javascript:alert(1)",
+      "example.org",
+      // Dla `URL` poprawne, ale jako odnośnik prowadzi w głąb naszej strony.
+      "https:example.org",
+      "https://",
+      "",
+      " ",
+    ]) {
       expect(isHttpsAddress(address), address).toBe(false);
     }
+  });
+
+  it("rozpoznaje link wpisany, ale niedodany", () => {
+    expect(isLinkPending(null)).toBe(false);
+    expect(isLinkPending({ title: " ", url: "" })).toBe(false);
+    expect(isLinkPending({ title: "", url: "https://e.org" })).toBe(true);
+    expect(isLinkPending({ title: "Raport", url: "" })).toBe(true);
   });
 
   it("buduje wpis biblioteki z poprawnym slugiem i rodzajem zależnym od roli", () => {

@@ -735,6 +735,9 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                 className="mb-2"
               />
               <ClubCycleStrip
+                // Przejście do innego klubu zaczyna od nowa: pasek znów czeka
+                // na jego strumień.
+                key={club.id}
                 clubId={club.id}
                 clubSlug={clubSlug}
                 streamReady={!threadsQ.isPending}

@@ -2,7 +2,7 @@
 //
 // Osobno od `ClubSchedule`, bo tamten kończy się wcześniej przy błędzie
 // i pustej liście etapów, a cykl istnieje niezależnie od etapów.
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -50,6 +50,10 @@ export function ClubCycleSection({
   // `null` = nowy cykl, `undefined` = formularz zamknięty.
   const [editing, setEditing] = useState<ClubCycle | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<ClubCycle | null>(null);
+  // Fokus po usunięciu cyklu i po zapisie, który przeniósł kartę do innej
+  // części: przycisku, który otworzył okno, już wtedy nie ma.
+  const addRef = useRef<HTMLButtonElement>(null);
+  const deletedRef = useRef(false);
 
   if (milestonesQ.isPending || cyclesQ.isPending) return null;
   if (cyclesQ.data === undefined) {
@@ -85,7 +89,7 @@ export function ClubCycleSection({
           {t("club.cycle.title")}
         </h2>
         {canManage ? (
-          <Button size="sm" variant="outline" onClick={() => setEditing(null)}>
+          <Button ref={addRef} size="sm" variant="outline" onClick={() => setEditing(null)}>
             <Plus aria-hidden="true" />
             {t("club.cycle.add")}
           </Button>
@@ -107,8 +111,14 @@ export function ClubCycleSection({
 
       {closed.length > 0 ? (
         // Rozwinięte tylko wtedy, gdy nic nie trwa: inaczej pod ręką mają być
-        // bieżący cykl i etapy, a nie to, co klub już skończył.
-        <details open={closed.length === rows.length && closed.length <= ARCHIVE_OPEN_MAX}>
+        // bieżący cykl i etapy, a nie to, co klub już skończył. Wyjątek: ktoś
+        // przyszedł z powiadomienia i pytanie o zgodę czeka w zamkniętym cyklu.
+        <details
+          open={
+            closed.some((cycle) => cycle.my_role_pending) ||
+            (closed.length === rows.length && closed.length <= ARCHIVE_OPEN_MAX)
+          }
+        >
           <summary className="cursor-pointer py-2 text-sm font-semibold">
             {t("club.cycle.archive")} ({closed.length})
           </summary>
@@ -125,6 +135,7 @@ export function ClubCycleSection({
           <ClubCycleDialog
             clubId={clubId}
             initial={editing}
+            fallbackFocusRef={addRef}
             onClose={() => setEditing(undefined)}
           />
         </Suspense>
@@ -136,7 +147,14 @@ export function ClubCycleSection({
           if (!open) setDeleting(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            if (!deletedRef.current) return;
+            deletedRef.current = false;
+            event.preventDefault();
+            addRef.current?.focus({ preventScroll: true });
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("club.cycle.form.deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("club.cycle.form.deleteLead")}</AlertDialogDescription>
@@ -144,8 +162,11 @@ export function ClubCycleSection({
           <AlertDialogFooter>
             <AlertDialogCancel>{t("club.eventForm.cancel")}</AlertDialogCancel>
             <AlertDialogAction
+              // Do czasu świeżej listy usunięty cykl jeszcze na niej stoi.
+              disabled={remove.isPending}
               onClick={() => {
                 if (deleting === null) return;
+                deletedRef.current = true;
                 remove.mutate(deleting.id, {
                   onSuccess: () => toast.success(t("club.cycle.form.deleted")),
                   onError: () => toast.error(t("club.cycle.error.save")),

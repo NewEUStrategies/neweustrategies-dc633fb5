@@ -43,11 +43,12 @@ function useCycleMutation<TInput, TResult>(
   return useMutation({
     mutationFn,
     // Po błędzie też: "klub ma już trwający cykl" znaczy, że lista jest stara.
-    onSettled: () => {
-      for (const queryKey of clubCycleKeys(clubId)) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
-    },
+    // Zwrócona obietnica trzyma `isPending` do świeżej listy. Bez niej przyciski
+    // odżywały na starych danych i drugie kliknięcie kończyło się błędem.
+    onSettled: () =>
+      Promise.all(
+        clubCycleKeys(clubId).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      ),
   });
 }
 

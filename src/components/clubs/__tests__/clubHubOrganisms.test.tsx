@@ -828,6 +828,20 @@ describe("ClubHub - pasek cyklu pracy", () => {
     expect(screen.queryByTestId("club-cycle-strip")).toBeNull();
   });
 
+  it("w następnym klubie pasek znów czeka na strumień", () => {
+    fullData();
+    h.cycles = { available: true, rows: [clubCycleRow()] };
+    const { rerender, queryClient } = mount();
+    expect(screen.getByTestId("club-cycle-strip")).toBeInTheDocument();
+    h.threadsPending = true;
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ClubHub club={clubViewRow({ id: "club-other" })} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByTestId("club-cycle-strip")).toBeNull();
+  });
+
   it("przed kartami wątków paska nie ma - inaczej przesunąłby je po namalowaniu", () => {
     fullData();
     h.cycles = { available: true, rows: [clubCycleRow()] };

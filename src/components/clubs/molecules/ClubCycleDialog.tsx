@@ -3,7 +3,7 @@
 //
 // Zapis wysyła wyłącznie zmienione pola - reguła i jej powód są w
 // `lib/clubs/cycleForm`.
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,11 +28,15 @@ import {
   clubCycleErrorKey,
   clubCycleFormErrors,
   CYCLE_HIDDEN_PERSON,
+  firstInvalidCycleField,
   hasCycleChanges,
+  isLinkPending,
   withCurrentOption,
   type ClubCycleDraft,
   type ClubCycleErrorField,
   type ClubCycleOption,
+  type CycleDocumentRole,
+  type CycleLinkDraft,
 } from "@/lib/clubs/cycleForm";
 import {
   CLUB_CYCLE_STATUSES,
@@ -48,14 +52,20 @@ import { pickLocalized } from "@/lib/i18n/pickLocalized";
 
 const FORM_ID = "club-cycle-form";
 
+/** Fokus na polu, które wymaga poprawki; okno samo przewija się do niego. */
+const focusField = (key: string): void => document.getElementById(`club-cycle-${key}`)?.focus();
+
 export function ClubCycleDialog({
   clubId,
   initial,
+  fallbackFocusRef,
   onClose,
 }: {
   clubId: string;
   /** `null` = nowy cykl. */
   initial: ClubCycle | null;
+  /** Cel fokusu, gdy zapis przeniósł kartę i przycisku otwierającego już nie ma. */
+  fallbackFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -63,6 +73,12 @@ export function ClubCycleDialog({
   const [draft, setDraft] = useState<ClubCycleDraft>(() => clubCycleDraft(initial));
   // Błędy pól dopiero po próbie zapisu: puste pole nowego cyklu to nie pomyłka.
   const [attempted, setAttempted] = useState(false);
+  const [links, setLinks] = useState<Record<CycleDocumentRole, CycleLinkDraft | null>>({
+    briefing: null,
+    outcome: null,
+  });
+  const [heldBy, setHeldBy] = useState<CycleDocumentRole | null>(null);
+  const [opener] = useState(() => document.activeElement);
   const save = useUpsertClubCycle(clubId);
   const membersQ = useClubMembers({ clubId, status: "active", limit: 100 });
   const threadsQ = useClubThreads({ clubId, sort: "new" });
@@ -80,8 +96,15 @@ export function ClubCycleDialog({
     );
 
   const submit = (): void => {
+    if (save.isPending) return;
     setAttempted(true);
-    if (Object.keys(clubCycleFormErrors(draft)).length > 0) return;
+    // Na telefonie błędne pole stoi kilka ekranów nad przyciskiem zapisu.
+    const invalid = firstInvalidCycleField(draft);
+    if (invalid !== null) return focusField(invalid);
+    // Wpisany, a niedodany link przepadłby razem z zamknięciem okna.
+    const waiting = (["briefing", "outcome"] as const).find((role) => isLinkPending(links[role]));
+    setHeldBy(waiting ?? null);
+    if (waiting !== undefined) return focusField(`${waiting}-title`);
     const input = buildClubCycleUpsert(draft, initial);
     if (!hasCycleChanges(input)) {
       onClose();
@@ -94,6 +117,15 @@ export function ClubCycleDialog({
       },
     });
   };
+
+  const linkField = (role: CycleDocumentRole) => ({
+    link: links[role],
+    onLinkChange: (link: CycleLinkDraft | null) => {
+      setLinks((current) => ({ ...current, [role]: link }));
+      setHeldBy(null);
+    },
+    held: heldBy === role,
+  });
 
   const members: readonly ClubCycleOption[] = (membersQ.data?.rows ?? []).map((row) => ({
     value: row.user_id,
@@ -143,7 +175,14 @@ export function ClubCycleDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+        onCloseAutoFocus={(event) => {
+          if (opener?.isConnected === true) return;
+          event.preventDefault();
+          fallbackFocusRef.current?.focus({ preventScroll: true });
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(initial === null ? "club.cycle.form.createTitle" : "club.cycle.form.editTitle")}
@@ -262,6 +301,7 @@ export function ClubCycleDialog({
             current={initial?.briefing ?? null}
             value={draft.briefingId}
             onChange={(value) => set("briefingId", value)}
+            {...linkField("briefing")}
           />
           <div className="min-w-0 space-y-2">
             <ClubCycleDocumentField
@@ -270,6 +310,7 @@ export function ClubCycleDialog({
               current={initial?.outcome ?? null}
               value={draft.outcomeId}
               onChange={(value) => set("outcomeId", value)}
+              {...linkField("outcome")}
             />
             <p className="text-xs text-muted-foreground">{t("club.cycle.form.chathamReminder")}</p>
           </div>

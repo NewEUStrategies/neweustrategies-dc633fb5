@@ -2,7 +2,7 @@
 //
 // Klub nie ma osobnego ekranu dodawania dokumentów, więc bez tego pola linku
 // do dokumentu końcowego nie dałoby się w ogóle uzupełnić.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import {
   isHttpsAddress,
   withCurrentOption,
   type CycleDocumentRole,
+  type CycleLinkDraft,
 } from "@/lib/clubs/cycleForm";
 import type { ClubCycleDocument } from "@/lib/clubs/cycleTypes";
 import { useClubDocuments, useUpsertClubDocument } from "@/lib/clubs/useClubWorkspace";
@@ -29,6 +30,9 @@ export function ClubCycleDocumentField({
   current,
   value,
   onChange,
+  link,
+  onLinkChange,
+  held,
 }: {
   clubId: string;
   role: CycleDocumentRole;
@@ -36,6 +40,11 @@ export function ClubCycleDocumentField({
   current: ClubCycleDocument | null;
   value: string;
   onChange: (id: string) => void;
+  /** Wpisywany link; stan trzyma formularz, bo zapis cyklu nie może go zgubić. */
+  link: CycleLinkDraft | null;
+  onLinkChange: (link: CycleLinkDraft | null) => void;
+  /** Zapis cyklu zatrzymał się na tym niedodanym linku. */
+  held: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -43,10 +52,10 @@ export function ClubCycleDocumentField({
   const add = useUpsertClubDocument(clubId);
   // Dodany dokument jest wybrany od razu, zanim lista zdąży się odświeżyć.
   const [added, setAdded] = useState<Choice | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("");
   const [error, setError] = useState<"title" | "url" | "save" | null>(null);
+  // Ref, nie `isPending`: ten zmienia się dopiero z następnym renderem, a drugi
+  // Enter w tej przerwie dodałby do biblioteki drugi taki sam dokument.
+  const busyRef = useRef(false);
 
   const documents: readonly Choice[] = documentsQ.data?.rows ?? [];
   const known = [...documents, current, added].filter((row) => row !== null);
@@ -55,17 +64,30 @@ export function ClubCycleDocumentField({
   const label = (row: Choice) => ({ value: row.id, label: pickLocalized(row, "title", lang) });
 
   const id = `club-cycle-${role}`;
+  const shown = error ?? (held ? "linkPending" : null);
+
+  /** Pola znikają, więc fokus wraca na listę, w której dokument już stoi. */
+  const closeLink = (): void => {
+    setError(null);
+    onLinkChange(null);
+    document.getElementById(id)?.focus();
+  };
 
   const submit = (): void => {
-    const input = buildCycleDocumentUpsert(title, url, role);
+    if (link === null || busyRef.current) return;
+    const input = buildCycleDocumentUpsert(link.title, link.url, role);
     if (input === null) {
-      setError(isHttpsAddress(url) ? "title" : "url");
+      setError(isHttpsAddress(link.url) ? "title" : "url");
       return;
     }
     setError(null);
+    busyRef.current = true;
     add.mutate(input, {
+      onSettled: () => {
+        busyRef.current = false;
+      },
       onSuccess: (documentId) => {
-        const name = title.trim();
+        const name = link.title.trim();
         setAdded({
           id: documentId,
           title_pl: name,
@@ -74,9 +96,7 @@ export function ClubCycleDocumentField({
           visibility: "club",
         });
         onChange(documentId);
-        setAdding(false);
-        setTitle("");
-        setUrl("");
+        closeLink();
         toast.success(t("club.cycle.form.documentSaved"));
       },
       onError: () => setError("save"),
@@ -99,7 +119,7 @@ export function ClubCycleDocumentField({
         <p className="text-xs text-muted-foreground">{t("club.cycle.form.documentHidden")}</p>
       ) : null}
 
-      {adding ? (
+      {link !== null ? (
         <div
           className="space-y-2 rounded-lg border border-border/60 p-3"
           // Enter w tych polach dodaje dokument, a nie zapisuje cały cykl.
@@ -112,9 +132,13 @@ export function ClubCycleDocumentField({
           <Label htmlFor={`${id}-title`}>{t("club.cycle.form.documentTitle")}</Label>
           <Input
             id={`${id}-title`}
+            // Pola pojawiają się po kliknięciu „Dodaj link", więc fokus należy do nich.
+            autoFocus
             maxLength={200}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            aria-invalid={error === "title"}
+            aria-describedby={shown === null ? undefined : `${id}-error`}
+            value={link.title}
+            onChange={(event) => onLinkChange({ ...link, title: event.target.value })}
           />
           <Label htmlFor={`${id}-url`}>{t("club.cycle.form.documentUrl")}</Label>
           <Input
@@ -122,26 +146,33 @@ export function ClubCycleDocumentField({
             type="url"
             inputMode="url"
             placeholder="https://"
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            aria-invalid={error === "url"}
+            aria-describedby={shown === null ? undefined : `${id}-error`}
+            value={link.url}
+            onChange={(event) => onLinkChange({ ...link, url: event.target.value })}
           />
           <p className="text-xs text-muted-foreground">{t("club.cycle.form.documentAudience")}</p>
-          {error !== null ? (
-            <p role="alert" className="text-xs text-destructive">
-              {t(`club.cycle.error.${error}`)}
+          {shown !== null ? (
+            <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+              {t(`club.cycle.error.${shown}`)}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" disabled={add.isPending} onClick={submit}>
               {t("club.cycle.form.documentAdd")}
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>
+            <Button type="button" size="sm" variant="ghost" onClick={closeLink}>
               {t("club.eventForm.cancel")}
             </Button>
           </div>
         </div>
       ) : (
-        <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(true)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => onLinkChange({ title: "", url: "" })}
+        >
           <Plus aria-hidden="true" />
           {t("club.cycle.form.documentAdd")}
         </Button>

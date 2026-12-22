@@ -174,6 +174,34 @@ describe("ClubCycleStrip", () => {
     expect(h.toastError).toHaveBeenCalledWith("Nie udało się zapisać zmian. Spróbuj ponownie.");
   });
 
+  it("po odpowiedzi fokus zostaje w pasku, a z innego miejsca go nie wyrywa", () => {
+    give([clubCycleRow({ rapporteur: me(false), my_role_pending: true })]);
+    render(
+      <>
+        {strip()}
+        <input aria-label="gdzie indziej" />
+      </>,
+    );
+    const yes = screen.getByRole("button", { name: "Zgadzam się" });
+    const answer = () => {
+      fireEvent.click(yes);
+      return h.respond.mock.calls.at(-1)?.[1];
+    };
+
+    act(() => yes.focus());
+    act(() => answer().onSuccess());
+    expect(screen.getByRole("link")).toHaveFocus();
+
+    // Przeglądarka zdejmuje fokus z przycisku na czas zapisu.
+    act(() => screen.getByRole("link").blur());
+    act(() => answer().onError());
+    expect(screen.getByRole("link")).toHaveFocus();
+
+    act(() => screen.getByRole("textbox").focus());
+    act(() => answer().onSuccess());
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
   it("przyjęta rola nie dokłada na stronie klubu żadnych przycisków", () => {
     give([clubCycleRow({ moderator: me(true) })]);
     render(strip());
@@ -310,6 +338,34 @@ describe("ClubCycleSection", () => {
     expect(archive()).not.toHaveAttribute("open");
   });
 
+  it("pytanie o zgodę w zamkniętym cyklu otwiera archiwum", () => {
+    give([
+      clubCycleRow({ id: "a" }),
+      clubCycleRow({ id: "b", status: "closed", moderator: me(false), my_role_pending: true }),
+    ]);
+    render(section());
+    expect(screen.getByText(/^Zakończone cykle/).closest("details")).toHaveAttribute("open");
+  });
+
+  it("po wycofaniu zgody fokus idzie na kartę, a po rezygnacji wraca na przycisk", async () => {
+    give([clubCycleRow({ moderator: me(true) })]);
+    render(section());
+    const withdraw = screen.getByRole("button", { name: "Wycofaj zgodę" });
+    const confirm = async (name: string) => {
+      act(() => withdraw.focus());
+      fireEvent.click(withdraw);
+      const dialog = await screen.findByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name }));
+    };
+    await confirm("Anuluj");
+    await waitFor(() => expect(withdraw).toHaveFocus());
+    expect(h.respond).not.toHaveBeenCalled();
+    await confirm("Wycofaj zgodę");
+    await waitFor(() =>
+      expect(screen.getByRole("article", { name: "Wspólne zakupy amunicji" })).toHaveFocus(),
+    );
+  });
+
   it("wycofanie zgody działa także po zamknięciu i wymaga potwierdzenia", async () => {
     give([clubCycleRow({ status: "closed", moderator: me(true) })]);
     render(section());
@@ -335,6 +391,8 @@ describe("ClubCycleSection", () => {
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Usuń" }));
     expect(h.remove).toHaveBeenCalledWith("p", expect.anything());
+    // Przycisk usuwania zniknie razem z kartą.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Dodaj cykl" })).toHaveFocus());
   });
 });
 
@@ -376,8 +434,11 @@ describe("ClubCycleDialog", () => {
       "Podaj datę początku i datę końca.",
     ]);
     expect(h.save).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Tytuł (PL)")).toHaveFocus();
 
     type("Tytuł (PL)", "Zakupy");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+    expect(screen.getByLabelText("Pytanie przewodnie (PL)")).toHaveFocus();
     type("Pytanie przewodnie (PL)", "Jak kupować razem?");
     type("Początek", "2026-10-01");
     type("Koniec", "2026-12-31");
@@ -426,6 +487,66 @@ describe("ClubCycleDialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz" }));
     expect(h.save).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("po zapisie, który przeniósł kartę, fokus nie spada na początek strony", async () => {
+    const running = clubCycleRow({ can_manage: true });
+    give([running]);
+    const { rerender } = render(section(true));
+    const edit = screen.getByRole("button", { name: /^Edytuj cykl/ });
+    act(() => edit.focus());
+    fireEvent.click(edit);
+    const dialog = await screen.findByRole("dialog");
+    type("Stan", "closed");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+    expect(h.save.mock.calls[0][0]).toEqual({ id: "cycle-1", status: "closed" });
+    give([{ ...running, status: "closed" }]);
+    rerender(section(true));
+    expect(edit).not.toBeInTheDocument();
+    act(() => h.save.mock.calls[0][1].onSuccess());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Dodaj cykl" })).toHaveFocus());
+  });
+
+  it("wpisany, a niedodany link zatrzymuje zapis, zamiast przepaść", async () => {
+    const dialog = await open([clubCycleRow({ can_manage: true })], /^Edytuj cykl/);
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Dodaj link do dokumentu" })[1]);
+    expect(screen.getByLabelText("Tytuł dokumentu")).toHaveFocus();
+    type("Adres dokumentu (https)", "https://e.org/a");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "Ten link nie został jeszcze dodany.",
+    );
+    expect(screen.getByLabelText("Tytuł dokumentu")).toHaveFocus();
+    expect(h.save).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    // Puste pola niczego nie gubią, a „Anuluj" przy linku oddaje fokus liście.
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Anuluj" })[0]);
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Dokument końcowy")).toHaveFocus();
+    type("Koniec", "2099-12-31");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+    expect(h.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("drugi Enter przed odpowiedzią nie dodaje drugiego takiego samego dokumentu", async () => {
+    const dialog = await open([clubCycleRow({ can_manage: true })], /^Edytuj cykl/);
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Dodaj link do dokumentu" })[1]);
+    type("Tytuł dokumentu", "Wnioski");
+    type("Adres dokumentu (https)", "https://e.org/a");
+    const enter = () =>
+      fireEvent.keyDown(screen.getByLabelText("Adres dokumentu (https)"), { key: "Enter" });
+    enter();
+    enter();
+    expect(h.addDocument).toHaveBeenCalledTimes(1);
+    // Po odmowie można spróbować jeszcze raz.
+    act(() => {
+      h.addDocument.mock.calls[0][1].onError();
+      h.addDocument.mock.calls[0][1].onSettled();
+    });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Nie udało się zapisać zmian.");
+    enter();
+    expect(h.addDocument).toHaveBeenCalledTimes(2);
   });
 
   it("odmowa bazy mówi, co zrobić", async () => {
