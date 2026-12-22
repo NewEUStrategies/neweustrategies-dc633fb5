@@ -21,7 +21,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { clubKeys } from "./queryKeys";
-import { invalidateKeys, postCommentKeys } from "./clubInvalidations";
+import { invalidateKeys, postCommentKeys, postDeletedKeys } from "./clubInvalidations";
 import {
   CLUB_POST_COMMENT_PAGE_SIZE,
   clubCommentCountDelta,
@@ -93,9 +93,7 @@ export function useDeleteClubPost(clubId: string): UseMutationResult<boolean, Er
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (postId) => deleteClubPost(postId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: clubKeys.postsAll(clubId) });
-    },
+    onSuccess: () => invalidateKeys(queryClient, postDeletedKeys(clubId)),
   });
 }
 

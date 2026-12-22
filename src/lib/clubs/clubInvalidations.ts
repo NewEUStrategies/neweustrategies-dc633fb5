@@ -195,11 +195,13 @@ export function threadEditedKeys(clubId: string, _threadSlug: string): readonly 
  * odjezdza mu spod kursora - dokladnie to, czego zabrania doktryna
  * `useDeferredReplies` (nowa tresc nie przesuwa widoku bez zgody czytelnika).
  *
- * Zostaja dwa klucze:
+ * Zostaja trzy klucze:
  *   * prefiks odpowiedzi watku - obejmuje podglad w karcie (`replyPreview`)
  *     i strone watku, jesli jest w cache;
  *   * karta watku (`thread`) - liczniki i stan, z ktorych korzysta strona
- *     watku po przejsciu „Zobacz cala dyskusje".
+ *     watku po przejsciu „Zobacz cala dyskusje";
+ *   * wpisy bez odpowiedzi - osobna krotka lista prowadzacego, z ktorej watek
+ *     wlasnie schodzi. Zadnej karty strumienia nie przesuwa.
  *
  * Licznik odpowiedzi NA LISCIE poprawia hook punktowo (`setQueryData`), a nie
  * uniewaznienie - patrz `useReplyFromFeed`.
@@ -209,7 +211,11 @@ export function feedReplyKeys(
   threadSlug: string,
   threadId: string,
 ): readonly QueryKey[] {
-  return [clubKeys.repliesAll(threadId), clubKeys.thread(clubId, threadSlug)];
+  return [
+    clubKeys.repliesAll(threadId),
+    clubKeys.thread(clubId, threadSlug),
+    clubKeys.unansweredAll(clubId),
+  ];
 }
 
 /** Redakcja odpowiedzi - caly prefiks odpowiedzi watku. */
@@ -218,8 +224,9 @@ export function replyEditedKeys(threadId: string): readonly QueryKey[] {
 }
 
 /**
- * Nowy, usuniety albo zmoderowany komentarz wpisu sciany. JEDEN klucz -
- * komentarze TEGO wpisu, nie sciana.
+ * Nowy, usuniety albo zmoderowany komentarz wpisu sciany: komentarze TEGO
+ * wpisu i lista wpisow bez odpowiedzi (wpis z niej schodzi albo na nia wraca).
+ * Nie sciana.
  *
  * DLACZEGO NIE SCIANA. Odswiezenie sciany NIE jest niewinne, choc jej
  * kolejnosc nie zalezy od komentarzy. Hub wczytuje pierwsza strone wpisow, a
@@ -231,7 +238,12 @@ export function replyEditedKeys(threadId: string): readonly QueryKey[] {
  * (`useClubPosts.ts`), a komentarze innych wpisow zostaja nietkniete.
  */
 export function postCommentKeys(clubId: string, postId: string): readonly QueryKey[] {
-  return [clubKeys.postComments(clubId, postId)];
+  return [clubKeys.postComments(clubId, postId), clubKeys.unansweredAll(clubId)];
+}
+
+/** Usuniety wpis sciany: znika ze sciany i z listy wpisow bez odpowiedzi. */
+export function postDeletedKeys(clubId: string): readonly QueryKey[] {
+  return [clubKeys.postsAll(clubId), clubKeys.unansweredAll(clubId)];
 }
 
 /**
@@ -325,6 +337,7 @@ export function clubInvalidationsForTest(
     threadEditedKeys: threadEditedKeys(clubId, threadSlug),
     replyEditedKeys: replyEditedKeys(threadId),
     postCommentKeys: postCommentKeys(clubId, postId),
+    postDeletedKeys: postDeletedKeys(clubId),
     threadResolvedKeys: threadResolvedKeys(clubId, threadSlug, threadId),
     threadStanceKeys: threadStanceKeys(threadId),
     reactionKeys: reactionKeys("thread", [threadId]),

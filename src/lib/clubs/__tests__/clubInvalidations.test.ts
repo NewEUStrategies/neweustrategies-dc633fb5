@@ -44,6 +44,7 @@ import {
   feedReplyKeys,
   invalidateKeys,
   postCommentKeys,
+  postDeletedKeys,
   reactionKeys,
   replyEditedKeys,
   threadCreatedKeys,
@@ -311,10 +312,10 @@ describe("skutki komentowania z karty strumienia", () => {
     );
   });
 
-  it("komentarz wpisu odświeża WYŁĄCZNIE komentarze tego wpisu (każdy rozmiar strony)", () => {
+  it("komentarz wpisu odświeża komentarze tego wpisu i listę wpisów bez odpowiedzi - nic więcej", () => {
     const keys = postCommentKeys(CLUB, "post-1");
 
-    expect(keys).toEqual([clubKeys.postComments(CLUB, "post-1")]);
+    expect(keys).toEqual([clubKeys.postComments(CLUB, "post-1"), clubKeys.unansweredAll(CLUB)]);
     expect(covers(keys, clubKeys.postCommentsPage(CLUB, "post-1", 3))).toBe(true);
     expect(covers(keys, clubKeys.postCommentsPage(CLUB, "post-1", 10))).toBe(true);
   });
@@ -346,11 +347,29 @@ describe("skutki komentowania z karty strumienia", () => {
     expect(covers(clubOnlyKeys(CLUB), clubKeys.postCommentsPage(CLUB, "post-1", 3))).toBe(true);
   });
 
-  it("oba skutki są w rejestrze - inaczej omijałyby inwarianty niżej", () => {
+  it("wpis schodzi z listy prowadzącego po odpowiedzi, komentarzu i usunięciu - bez ruszania strumienia", () => {
+    const effects = {
+      feedReplyKeys: feedReplyKeys(CLUB, SLUG, THREAD),
+      postCommentKeys: postCommentKeys(CLUB, "post-1"),
+      postDeletedKeys: postDeletedKeys(CLUB),
+    };
+    for (const [name, keys] of Object.entries(effects)) {
+      expect(covers(keys, clubKeys.unanswered(CLUB, 5)), name).toBe(true);
+      expect(covers(keys, clubKeys.unanswered("club-2", 5)), name).toBe(false);
+      expect(covers(keys, clubKeys.threadsAll(CLUB)), name).toBe(false);
+      expect(covers(keys, clubKeys.club(CLUB)), name).toBe(false);
+    }
+    // Odpowiedź ze strony wątku odświeża całe poddrzewo klubu, więc i tę listę.
+    expect(covers(threadReplyKeys(CLUB, SLUG, THREAD), clubKeys.unanswered(CLUB, 5))).toBe(true);
+    expect(covers(postDeletedKeys(CLUB), clubKeys.posts(CLUB, null, null))).toBe(true);
+  });
+
+  it("wszystkie trzy skutki są w rejestrze - inaczej omijałyby inwarianty niżej", () => {
     const registry = clubInvalidationsForTest(CLUB, SLUG, THREAD, "post-1");
 
     expect(registry.feedReplyKeys).toEqual(feedReplyKeys(CLUB, SLUG, THREAD));
     expect(registry.postCommentKeys).toEqual(postCommentKeys(CLUB, "post-1"));
+    expect(registry.postDeletedKeys).toEqual(postDeletedKeys(CLUB));
   });
 });
 

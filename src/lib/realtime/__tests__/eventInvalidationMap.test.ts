@@ -197,15 +197,24 @@ describe("kluby - echo własnej mutacji i komentarze wpisu", () => {
     payload,
   });
 
-  it("club_reply.created: WŁASNA odpowiedź odświeża tylko odpowiedzi wątku - nie klub", () => {
+  it("club_reply.created: WŁASNA odpowiedź odświeża odpowiedzi wątku i wpisy bez odpowiedzi - nie klub", () => {
     // Mutacja z karty już odświeżyła swoje; poddrzewo klubu przestawiłoby
     // „gorące” karty pod kursorem autora.
     const keys = invalidationKeysFor(reply("u1", { club_id: "c1", thread_id: "t1" }), {
       userId: "u1",
     });
-    expect(keys).toEqual([["clubs", "replies", "t1"]]);
+    expect(keys).toEqual([
+      ["clubs", "replies", "t1"],
+      ["clubs", "club", "c1", "unanswered"],
+    ]);
     expect(keys).not.toContainEqual(["clubs"]);
     expect(keys).not.toContainEqual(["clubs", "club", "c1"]);
+  });
+
+  it("club_reply.created: własna odpowiedź bez `club_id` zostaje przy odpowiedziach wątku", () => {
+    expect(invalidationKeysFor(reply("u1", { thread_id: "t1" }), { userId: "u1" })).toEqual([
+      ["clubs", "replies", "t1"],
+    ]);
   });
 
   it("club_reply.created: cudza albo anonimowa odpowiedź dalej odświeża klub", () => {
@@ -223,10 +232,13 @@ describe("kluby - echo własnej mutacji i komentarze wpisu", () => {
     ).toEqual([["clubs"], ["clubs", "club", "c1"], ["clubs", "replies", "t1"]]);
   });
 
-  it("club_post_comment.created: wyłącznie komentarze TEGO wpisu - nie ściana", () => {
+  it("club_post_comment.created: komentarze TEGO wpisu i wpisy bez odpowiedzi - nie ściana", () => {
     const event = comment("u2", { club_id: "c1", post_id: "p1", status: "visible" });
     const keys = invalidationKeysFor(event, { userId: "u1" });
-    expect(keys).toEqual([["clubs", "club", "c1", "postComments", "p1"]]);
+    expect(keys).toEqual([
+      ["clubs", "club", "c1", "postComments", "p1"],
+      ["clubs", "club", "c1", "unanswered"],
+    ]);
     // Prefiks rzeczywiście sięga stron komentarzy wpisu...
     const page = clubKeys.postCommentsPage("c1", "p1", 3);
     expect(page.slice(0, 5)).toEqual(["clubs", "club", "c1", "postComments", "p1"]);
@@ -235,12 +247,13 @@ describe("kluby - echo własnej mutacji i komentarze wpisu", () => {
     expect(clubKeys.postCommentsPage("c1", "p2", 3).slice(0, 5)).not.toEqual(keys[0]);
   });
 
-  it("club_post_comment.created: własny komentarz też odświeża tylko swoją rozmowę", () => {
+  it("club_post_comment.created: własny komentarz odświeża to samo, co cudzy - bez ściany i klubu", () => {
     // Inne karty autora dostają świeżą listę; ta, w której pisał, tanio powtarza
     // jedno zapytanie.
     const event = comment("u1", { club_id: "c1", post_id: "p1", status: "visible" });
     expect(invalidationKeysFor(event, { userId: "u1" })).toEqual([
       ["clubs", "club", "c1", "postComments", "p1"],
+      ["clubs", "club", "c1", "unanswered"],
     ]);
   });
 
