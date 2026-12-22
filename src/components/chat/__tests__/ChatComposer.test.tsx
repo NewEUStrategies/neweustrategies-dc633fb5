@@ -439,6 +439,25 @@ describe("pasek odpowiedzi i tryb edycji", () => {
   });
 });
 
+it("mówi oknu, czy pole zajmuje nowa wiadomość - edycja się nie liczy", async () => {
+  const busyRef = { current: false };
+  const { container, rerender, props } = renderComposer({ busyRef });
+  expect(busyRef.current).toBe(false);
+  type("Nowa");
+  expect(busyRef.current).toBe(true);
+  type("  ");
+  expect(busyRef.current).toBe(false);
+  pickFile(container, fileOfSize("raport.pdf", "application/pdf", 2048));
+  expect(busyRef.current).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: t.caption.remove }));
+  expect(busyRef.current).toBe(false);
+
+  const editing = chatMessage({ id: "msg-edit", body: "Stara treść", sender_id: CHAT_IDS.me });
+  rerender(<ChatComposer {...props} editing={editing} />);
+  await waitFor(() => expect(textarea().value).toBe("Stara treść"));
+  expect(busyRef.current).toBe(false);
+});
+
 describe("załączniki", () => {
   it("plik ponad 30 MB pokazuje błąd i NIE startuje przesyłania", () => {
     const { container } = renderComposer();

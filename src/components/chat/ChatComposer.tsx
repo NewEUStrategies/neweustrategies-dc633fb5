@@ -3,7 +3,7 @@
 // voice notes (mic morphs into send as you type), reply bar, throttled typing
 // broadcast. Enter sends, Shift+Enter breaks the line. In circles "@" suggests
 // members; while that list is open Enter picks a person and never sends.
-import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Check,
@@ -87,6 +87,8 @@ export interface ChatComposerProps {
   onSaveEdit: (messageId: string, body: string) => void;
   onCancelEdit: () => void;
   onTyping: () => void;
+  /** Czy pole zajmuje nowa wiadomość: tekst, plik albo nagranie. */
+  busyRef?: RefObject<boolean>;
   autoFocus?: boolean;
 }
 
@@ -107,6 +109,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onSaveEdit,
     onCancelEdit,
     onTyping,
+    busyRef,
     autoFocus,
   } = props;
   const { t } = useTranslation();
@@ -369,6 +372,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       toast.error(kind === "denied" ? t("chat.voice.micDenied") : t("chat.voice.unsupported")),
   });
   const recording = recorder.state !== "idle";
+  useEffect(() => {
+    if (!busyRef) return;
+    busyRef.current =
+      !editing && (text.trim() !== "" || !!picked || !!uploading || recording || !!pendingVoice);
+  });
 
   // Stany wyliczone przez czyste reguły - JSX niżej wyłącznie je maluje.
   const replyBar = replyBarState({ editing: !!editing, replyTo, replyToAuthor });

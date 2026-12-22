@@ -25,8 +25,9 @@ function visibleBand(element: HTMLElement): { top: number; bottom: number } {
     const style = getComputedStyle(node);
     if (style.position === "fixed") fixed = true;
     if (node !== document.body && node !== document.documentElement) {
-      // Stopka strony maluje się nad wszystkim, co wystaje z `<main>`.
-      if (CLIPS.test(style.overflowY) || node.tagName === "MAIN") {
+      // Stopka strony maluje się nad wszystkim, co wystaje z `<main>` - poza warstwą
+      // `fixed`, której układ strony już nie przycina.
+      if (CLIPS.test(style.overflowY) || (node.tagName === "MAIN" && !fixed)) {
         const box = node.getBoundingClientRect();
         top = Math.max(top, box.top);
         bottom = Math.min(bottom, box.bottom);

@@ -1349,14 +1349,39 @@ describe("ClubHub - doładowanie kolejnej strony", () => {
 
   it("REGRESJA: w trybie „Wpisy” przycisk doładowuje ścianę, a nie wątki", () => {
     fullData();
+    h.hasNextPage = true;
     h.postsHasNextPage = true;
     mount();
-    expect(screen.queryByRole("button", { name: "club.loadMore" })).toBeNull();
     fireEvent.click(modeButton("posts"));
     fireEvent.click(screen.getByRole("button", { name: "club.loadMore" }));
 
     expect(h.fetchNextPosts).toHaveBeenCalledTimes(1);
     expect(h.fetchNextPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ściana", false, true],
+    ["wątki", true, false],
+    ["oba źródła", true, true],
+  ])(
+    "REGRESJA: „Wszystko” miesza dwa źródła i doładowuje to, które ma dalszy ciąg: %s",
+    (_name, moreThreads, morePosts) => {
+      fullData();
+      h.hasNextPage = moreThreads;
+      h.postsHasNextPage = morePosts;
+      mount();
+      fireEvent.click(screen.getByRole("button", { name: "club.loadMore" }));
+      expect(h.fetchNextPage).toHaveBeenCalledTimes(moreThreads ? 1 : 0);
+      expect(h.fetchNextPosts).toHaveBeenCalledTimes(morePosts ? 1 : 0);
+    },
+  );
+
+  it("sama ściana z dalszym ciągiem nie zostawia przycisku nad listą wątków", () => {
+    fullData();
+    h.postsHasNextPage = true;
+    mount();
+    fireEvent.click(modeButton("threads"));
+    expect(screen.queryByRole("button", { name: "club.loadMore" })).toBeNull();
   });
 
   it("w trakcie doładowania przycisk jest zablokowany i mówi o tym", () => {

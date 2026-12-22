@@ -57,6 +57,11 @@ export function threadPageDraftKey(threadId: string): string {
   return `page:${threadId}`;
 }
 
+/** Klucz zamiaru „komu odpowiadam" - osobny, bo pod kluczem szkicu stoi już podpis. */
+export function replyTargetKey(draftKey: string): string {
+  return `${draftKey}:to`;
+}
+
 /** Klucz szkicu wpisu na ścianę klubu; wątek dostaje własny, osobny szkic. */
 export function clubPostDraftKey(clubId: string, threadId: string | null = null): string {
   return threadId === null ? `club:${clubId}` : `club:${clubId}:${threadId}`;
@@ -80,6 +85,7 @@ export function writeFeedDraft(key: string, value: string): void {
     if (oldest === undefined) break;
     drafts.delete(oldest);
     intents.delete(oldest);
+    intents.delete(replyTargetKey(oldest));
   }
   listeners.forEach((listener) => listener());
 }
@@ -117,17 +123,21 @@ export function withoutSent(sent: string): (current: string) => string {
   return (current) => (current.startsWith(sent) ? current.slice(sent.length).trimStart() : current);
 }
 
+export function readDraftIntent(key: string): string | undefined {
+  return intents.get(key);
+}
+
 /**
  * Zamiar autora zapamiętany obok szkicu: dział, dla którego powstaje wpis, albo
- * „anonimowo" przy odpowiedzi. Tekst, który wraca bez niego, poszedłby nie tam,
- * gdzie miał, albo pod nazwiskiem.
+ * „anonimowo" i adresat przy odpowiedzi. Tekst, który wraca bez niego, poszedłby
+ * nie tam, gdzie miał, albo pod nazwiskiem.
  */
 export function useDraftIntent(
   key: string,
 ): [string | undefined, (next: string | undefined) => void] {
   const value = useSyncExternalStore(
     subscribe,
-    () => intents.get(key),
+    () => readDraftIntent(key),
     () => undefined,
   );
   const setValue = useCallback(

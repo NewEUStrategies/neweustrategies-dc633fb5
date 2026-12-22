@@ -273,16 +273,19 @@ describe("MessageSearchBar", () => {
 describe("ForwardDialog", () => {
   const source = CHAT_IDS.conversation;
 
-  function renderForward(overrides: Partial<React.ComponentProps<typeof ForwardDialog>> = {}) {
-    return withClient(
+  const forwardClient = new QueryClient();
+  const forwardTree = (overrides: Partial<React.ComponentProps<typeof ForwardDialog>> = {}) => (
+    <QueryClientProvider client={forwardClient}>
       <ForwardDialog
         message={chatMessage({ id: "m1", kind: "text", body: "Treść do przekazania" })}
         excludeConversationId={source}
         onClose={() => {}}
         {...overrides}
-      />,
-    );
-  }
+      />
+    </QueryClientProvider>
+  );
+  const renderForward = (overrides: Partial<React.ComponentProps<typeof ForwardDialog>> = {}) =>
+    render(forwardTree(overrides));
 
   const target = (name: string) =>
     screen.getByText(name).closest("button") ?? expect.unreachable(`brak wiersza ${name}`);
@@ -387,6 +390,26 @@ describe("ForwardDialog", () => {
     fireEvent.click(screen.getByText("Anna Nowak").closest("button") as HTMLElement);
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.forward.error));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("REGRESJA: nowa wiadomość nie przestawia listy pod palcem", () => {
+    const circle = (id: string, title: string) =>
+      conversationView({ conversation: conversationRow({ id, kind: "group", title }) });
+    const [first, second, third] = [
+      circle("c-1", "Krąg pierwszy"),
+      circle("c-2", "Krąg drugi"),
+      circle("c-3", "Krąg trzeci"),
+    ];
+    h.views = [first, second];
+    const { rerender } = renderForward();
+    const names = () =>
+      screen.getAllByText(/^Krąg (pierwszy|drugi|trzeci)$/).map((row) => row.textContent);
+    expect(names()).toEqual(["Krąg pierwszy", "Krąg drugi"]);
+
+    // Skrzynka stawia na górze rozmowę z najnowszą wiadomością.
+    h.views = [third, second, first];
+    rerender(forwardTree());
+    expect(names()).toEqual(["Krąg pierwszy", "Krąg drugi", "Krąg trzeci"]);
   });
 
   it("limit tempa ogłasza sama wysyłka - okno nie dokłada drugiego komunikatu", async () => {

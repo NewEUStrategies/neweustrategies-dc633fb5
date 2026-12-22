@@ -170,7 +170,9 @@ import {
   CLUB_REPLY_BODY_MAX,
 } from "@/lib/clubs/threadComposer";
 import {
+  readDraftIntent,
   readFeedDraft,
+  replyTargetKey,
   threadPageDraftKey,
   useDraftIntent,
   useFeedDraft,
@@ -257,15 +259,20 @@ function ClubThreadView() {
   const [replySort, setReplySort] = useState<ClubReplySort>("chronological");
   const repliesQ = useClubReplies({ threadId: thread?.id, sort: replySort });
 
-  // Szkic należy do TEGO wątku i pamięta, że miał pójść anonimowo.
+  // Szkic należy do TEGO wątku i pamięta, że miał pójść anonimowo i do kogo.
   const draftKey = threadPageDraftKey(thread?.id ?? "");
   const [body, setBody] = useFeedDraft(draftKey);
   const [intent, setIntent] = useDraftIntent(draftKey);
-  // Bez czekającego tekstu wejście na wątek zaczyna od domyślnego podpisu.
+  const targetKey = replyTargetKey(draftKey);
+  const [target, setReplyTo] = useDraftIntent(targetKey);
+  const replyTo = target ?? null;
+  // Bez czekającego tekstu wejście na wątek zaczyna od domyślnego podpisu
+  // i odpowiedzi do całego wątku.
   useEffect(() => {
-    if (readFeedDraft(draftKey) === "") setIntent(undefined);
-  }, [draftKey, setIntent]);
-  const [replyTo, setReplyTo] = useState<string | null>(null);
+    if (readFeedDraft(draftKey) !== "") return;
+    setIntent(undefined);
+    setReplyTo(undefined);
+  }, [draftKey, setIntent, setReplyTo]);
   /** Ostatnia odpowiedź poszła do kolejki moderacji - patrz `submitReply`. */
   const [queued, setQueued] = useState(false);
   // Redakcja: `"thread"` albo id odpowiedzi. Jeden stan, bo w danej chwili
@@ -471,8 +478,8 @@ function ClubThreadView() {
       (outcome) => {
         setBody(withoutSent(body));
         // Dopisek z czasu wysyłki jest dalszym ciągiem - zostaje przy adresacie.
-        if (readFeedDraft(draftKey) === "") {
-          setReplyTo((current) => (current === parentId ? null : current));
+        if (readFeedDraft(draftKey) === "" && readDraftIntent(targetKey) === target) {
+          setReplyTo(undefined);
         }
         // Własna odpowiedź nie czeka w kolejce "pokaż nowe" - ale przyjmujemy
         // WYŁĄCZNIE ją. `reveal()` wpuściłby przy okazji każdy cudzy wpis,
@@ -542,7 +549,7 @@ function ClubThreadView() {
     if (intent === "ignore") return;
     event.preventDefault();
     if (intent === "submit") submitReply();
-    else setReplyTo(null);
+    else setReplyTo(undefined);
   };
 
   // Wątek NIE jest osobną, pełnoekranową stroną: otwiera się w środkowej
@@ -967,7 +974,7 @@ function ClubThreadView() {
                     size="sm"
                     variant="ghost"
                     className="h-6 px-2 text-xs"
-                    onClick={() => setReplyTo(null)}
+                    onClick={() => setReplyTo(undefined)}
                   >
                     {t("club.cancelReplyTo")}
                   </Button>

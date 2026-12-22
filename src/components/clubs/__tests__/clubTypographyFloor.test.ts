@@ -87,14 +87,20 @@ describe("Pola w klubach", () => {
     expect(matching("button").length).toBeGreaterThan(1);
   });
 
-  it("REGRESJA: pisanie w klubie na telefonie ma 16 px", () => {
-    // Reguła 12 px dla `.input-group` ma tę samą specyficzność - wygrywa późniejsza.
-    const small = css.indexOf(".input-group > :is(input, textarea, select).input.input.input {");
-    const phone = css.indexOf("[data-club-typography] textarea.input.input.input");
-    expect(small).toBeGreaterThan(0);
-    expect(phone).toBeGreaterThan(small);
-    const [rule] = rulesWith("[data-club-typography] textarea.input.input.input");
-    expect(rule[2]).toContain("font-size: 16px !important");
+  it("REGRESJA: pisanie w klubie na telefonie ma 16 px - pola jednowierszowe też", () => {
+    // Rozmiar pól niosą dwie reguły z `!important`; obie czytają jedną zmienną.
+    const field = rulesWith("input").filter(([, , body]) =>
+      body.includes("--fs-input) !important"),
+    );
+    expect(field.map(([, selector]) => selector.trim().slice(0, 14))).toEqual([
+      "input:not([typ",
+      ".input-group >",
+    ]);
+    expect(field[0][1]).toMatch(/,\s*textarea,/);
+    const phone = css.slice(
+      css.indexOf("@media (max-width: 767px), (pointer: coarse) {\n  :is(.builder"),
+    );
+    expect(phone).toMatch(/^[^{]+\{[^@]*\[data-club-typography\] \{\s*--fs-input: 16px;/);
   });
 
   it("REGRESJA: w granatowym motywie data i wyszukiwarka okna mają tło pól klubu", () => {

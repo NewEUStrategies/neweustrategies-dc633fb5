@@ -302,7 +302,9 @@ export function ChatWindow(props: ChatWindowProps) {
   usePrefetchAttachmentUrls(attachmentPaths);
 
   // Potwierdzenie odczytu - reguła i reaktywna widoczność karty żyją w hooku.
-  const lastMessage = messages[messages.length - 1];
+  // Własny dymek bez potwierdzenia stoi na końcu wątku i zasłaniałby odczyt
+  // wiadomości rozmówcy.
+  const lastMessage = messages.filter((m) => !m.pending && !m.failed).at(-1);
   const { mutate: mutateMarkRead } = markRead;
   useAutoMarkRead({
     conversationId,
@@ -417,15 +419,18 @@ export function ChatWindow(props: ChatWindowProps) {
       // Wysłana wiadomość zastępuje stan „pisze..." u rozmówcy - nadajemy jawne
       // zatrzymanie, żeby jego wskaźnik zgasł natychmiast.
       handleTyping(false);
-      mutateSend(input, {
-        onError: (err) => {
-          // Mutacja w swoim onError już przełączyła wiersz optymistyczny w stan
-          // nieudany; tutaj tylko tłumaczymy werdykt serwera (i milczymy, gdy
-          // dymek mówi już wszystko - patrz `sendErrorMessageKey`).
-          const key = sendErrorMessageKey(err.message);
-          if (key) toast.error(t(key));
+      mutateSend(
+        { ...input, id: crypto.randomUUID() },
+        {
+          onError: (err) => {
+            // Mutacja w swoim onError już przełączyła wiersz optymistyczny w stan
+            // nieudany; tutaj tylko tłumaczymy werdykt serwera (i milczymy, gdy
+            // dymek mówi już wszystko - patrz `sendErrorMessageKey`).
+            const key = sendErrorMessageKey(err.message);
+            if (key) toast.error(t(key));
+          },
         },
-      });
+      );
     },
     [mutateSend, handleTyping, t],
   );
@@ -440,6 +445,10 @@ export function ChatWindow(props: ChatWindowProps) {
     else mutateBlock(peerId, { onError: () => toast.error(t("chat.block.error")) });
   }, [peerId, peerBlocked, mutateBlock, mutateUnblock, t]);
   const { mutate: mutateEdit } = editMessage;
+  // Zajętość pola w chwili ODMOWY, nie zapisu, stąd refy zamiast wartości z renderu.
+  const composerBusyRef = useRef(false);
+  const composerTakenRef = useRef(false);
+  composerTakenRef.current = !!replyTo || !!editTarget;
   const handleSaveEdit = useCallback(
     (messageId: string, body: string) =>
       mutateEdit(
@@ -450,11 +459,25 @@ export function ChatWindow(props: ChatWindowProps) {
               toast.error(t("chat.editExpired"));
               return;
             }
-            toast.error(t("chat.editError"));
             // Pole zamknęło edycję, zanim przyszła odpowiedź: poprawka wraca do zapisu.
-            setEditTarget(
-              (current) => current ?? (editTarget && { ...editTarget, body, failed: true }),
-            );
+            // Nadawca mógł już pisać następną wiadomość - podmieniona pod palcami
+            // nadpisałaby starą, więc zajętego pola nie ruszamy bez jego zgody.
+            const reopen = () => {
+              setReplyTo(null);
+              setEditTarget(editTarget && { ...editTarget, body, failed: true });
+            };
+            if (composerBusyRef.current || composerTakenRef.current) {
+              toast.error(t("chat.editError"), {
+                action: { label: t("chat.editReopen"), onClick: reopen },
+                duration: 30_000,
+                // Na dole zasłoniłby na telefonie pole i „Wyślij".
+                position: "top-center",
+                classNames: { actionButton: "pointer-coarse:min-h-11" },
+              });
+              return;
+            }
+            toast.error(t("chat.editError"));
+            reopen();
           },
         },
       ),
@@ -664,6 +687,7 @@ export function ChatWindow(props: ChatWindowProps) {
           onSaveEdit={handleSaveEdit}
           onCancelEdit={handleCancelEdit}
           onTyping={handleTyping}
+          busyRef={composerBusyRef}
           autoFocus={autoFocus}
         />
       )}

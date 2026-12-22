@@ -34,8 +34,8 @@
 --   * jeden wpis ma w kazdym RPC ten sam podpis: nazwisko ALBO alias;
 --   * wpis, ktory kiedys stal pod nazwiskiem, ma alias z osobnej puli.
 --
--- Jedna nowa kolumna (`club_threads.chatham_since`), sygnatury RPC klienta bez
--- zmian: klient dziala przed migracja i po niej.
+-- Dwie nowe kolumny (`club_threads.chatham_since`, `chatham_held`), sygnatury RPC
+-- klienta bez zmian: klient dziala przed migracja i po niej.
 -- Idempotentna (CREATE OR REPLACE + pelne REVOKE/GRANT).
 -- ============================================================================
 
@@ -47,11 +47,15 @@
 -- `club_threads` czyta kazda strona klubu, a ACCESS EXCLUSIVE trwa do konca partii
 -- (szesc plikow, ok. 0,2 s bez danych), stad limit czekania: 55P03 = ponowienie.
 SET lock_timeout = '5s';
-ALTER TABLE public.club_threads ADD COLUMN IF NOT EXISTS chatham_since timestamptz;
+ALTER TABLE public.club_threads
+  ADD COLUMN IF NOT EXISTS chatham_since timestamptz,
+  ADD COLUMN IF NOT EXISTS chatham_held uuid[];
 RESET lock_timeout;
 
 COMMENT ON COLUMN public.club_threads.chatham_since IS
   'Chwila zaostrzenia watku do Chatham House. Wpisy podpisane do tej chwili byly publiczne pod nazwiskiem, wiec ich alias nie moze byc aliasem wpisow chronionych.';
+COMMENT ON COLUMN public.club_threads.chatham_held IS
+  'Podpisane wpisy bez akceptacji, ktorym zaostrzenie dalo alias. Cofniecie zmiany trybu oddaje im podpis, o ile dalej czekaja.';
 
 -- `_signed_at` = `created_at` wpisu BEZ flagi anonimowosci; NULL = wpis anonimowy.
 -- DROP, bo dochodzi parametr, a dwie wersje obok siebie zapraszaja do wolania starej.

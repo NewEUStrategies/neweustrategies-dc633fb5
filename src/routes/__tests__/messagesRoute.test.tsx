@@ -574,6 +574,27 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
   });
 
+  it("REGRESJA: „Czaty” w dolnym pasku wraca na telefonie z wątku do listy", async () => {
+    stubTouchScreen(390, 664);
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+
+    // Zakładka doku to zwykły odnośnik do /messages.
+    await view.navigate("/messages");
+    await waitFor(() => expect(screen.queryByTestId("chat-window")).toBeNull());
+    expect(screen.getByRole("button", { name: /Jan Przykładowy/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("na pulpicie zdjęcie rozmowy z adresu zostawia ją obok listy", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    await view.navigate("/messages");
+    expect(screen.getByTestId("chat-window")).toBeInTheDocument();
+  });
+
   it("telefon poziomo: czat staje na nagłówku strony, a przy klawiaturze zostaje sam wątek", async () => {
     const phone = stubTouchScreen(844, 390);
     h.views = [zofiaThread()];

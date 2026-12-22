@@ -6,6 +6,10 @@
 -- podpisywalo nazwiskiem wszystkie wpisy zlozone wczesniej pod regula Chatham House.
 -- Teraz taki watek dostaje wlasny tryb 'chatham', a nowe watki biora juz tryb nowy.
 --
+-- COFNIECIE POMYLKI. Watek zaostrzony przed chwila, w ktorym od tej pory nikt nic nie
+-- zostawil, nie ma czego chronic: wszystkie jego wpisy powstaly pod dawnym trybem.
+-- Po powrocie do niego odzyskuje podpisy, zamiast zostac anonimowy na zawsze.
+--
 -- ZAOSTRZENIE. Wpis dotad podpisany traci nazwisko, ale czytelnicy je pamietaja.
 -- Z aliasem wspolnym dla osoby i watku wskazywal wiec autora jej anonimowych wpisow
 -- z tego watku oraz wszystkich, ktore dopisze juz pod regula Chatham House. Watek
@@ -23,6 +27,36 @@
 -- ----------------------------------------------------------------------------
 -- Wyzwalacze, a nie poprawka w trzech RPC: kazda nastepna droga zmiany dzialu lub
 -- trybu jest objeta od razu.
+
+-- Czy poluzowany watek zostaje poufny. `p_since` NULL = poufny od poczatku. Liczy sie
+-- kazdy slad, ktory klub pokazuje z osoba, a pod regula Chatham House bez niej: takze
+-- poprawka, stanowisko i reakcja.
+CREATE OR REPLACE FUNCTION public.club_thread_stays_chatham(p_thread uuid, p_since timestamptz)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+  SELECT p_since IS NULL
+      OR EXISTS (SELECT 1 FROM public.club_threads t
+                  WHERE t.id = p_thread AND t.edited_at > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_replies r
+                  WHERE r.thread_id = p_thread AND GREATEST(r.created_at, r.edited_at) > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_thread_questions q
+                  WHERE q.thread_id = p_thread AND GREATEST(q.created_at, q.answered_at) > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_thread_documents d
+                  WHERE d.thread_id = p_thread AND d.created_at > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_thread_milestones m
+                  WHERE m.thread_id = p_thread AND m.created_at > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_stances s
+                  WHERE s.thread_id = p_thread AND s.updated_at > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_reactions x
+                  WHERE x.target_type = 'thread' AND x.target_id = p_thread AND x.created_at > p_since)
+      OR EXISTS (SELECT 1 FROM public.club_replies r
+                   JOIN public.club_reactions x ON x.target_type = 'reply' AND x.target_id = r.id
+                  WHERE r.thread_id = p_thread AND x.created_at > p_since)
+$$;
+
 CREATE OR REPLACE FUNCTION public.club_threads_keep_chatham()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -31,13 +65,18 @@ AS $$
 DECLARE
   v_was  text;
   v_will text;
+  v_held uuid[];
 BEGIN
   SELECT COALESCE(OLD.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_was
     FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = OLD.group_id;
   SELECT COALESCE(NEW.attribution_mode, g.attribution_mode, c.attribution_mode) INTO v_will
     FROM public.club_groups g JOIN public.clubs c ON c.id = g.club_id WHERE g.id = NEW.group_id;
   IF v_was = 'chatham' AND v_will IS DISTINCT FROM 'chatham' THEN
-    NEW.attribution_mode := 'chatham';
+    IF public.club_thread_stays_chatham(OLD.id, OLD.chatham_since) THEN
+      NEW.attribution_mode := 'chatham';
+    ELSE
+      NEW.chatham_since := NULL;
+    END IF;
   ELSIF v_will = 'chatham' AND v_was IS DISTINCT FROM 'chatham' THEN
     -- Zegar, a nie now(): wpis z transakcji zaczetej przed nasza tez byl podpisany.
     NEW.chatham_since := clock_timestamp();
@@ -45,10 +84,26 @@ BEGIN
 
   -- Wpis, ktory czeka na akceptacje, nie wyszedl jeszcze pod nazwiskiem. Zostaje
   -- wiec anonimowy - w puli `signed` stalby obok wpisow o znanym autorze.
-  IF NEW.chatham_since IS DISTINCT FROM OLD.chatham_since THEN
-    NEW.is_anonymous := NEW.is_anonymous OR NEW.status = 'pending';
-    UPDATE public.club_replies r SET is_anonymous = true
-     WHERE r.thread_id = NEW.id AND r.status = 'pending' AND NOT r.is_anonymous;
+  IF NEW.chatham_since IS NULL AND OLD.chatham_since IS NOT NULL THEN
+    -- Zaakceptowane w miedzyczasie wyszly juz z aliasem wspolnym dla anonimowych
+    -- wpisow tej osoby, wiec nazwisko przy nich wskazaloby je wszystkie.
+    NEW.is_anonymous := NEW.is_anonymous
+      AND NOT (NEW.status = 'pending' AND NEW.id = ANY (COALESCE(OLD.chatham_held, '{}')));
+    UPDATE public.club_replies r SET is_anonymous = false
+     WHERE r.id = ANY (OLD.chatham_held) AND r.thread_id = NEW.id AND r.status = 'pending';
+    NEW.chatham_held := NULL;
+  ELSIF NEW.chatham_since IS DISTINCT FROM OLD.chatham_since THEN
+    WITH held AS (
+      UPDATE public.club_replies r SET is_anonymous = true
+       WHERE r.thread_id = NEW.id AND r.status = 'pending' AND NOT r.is_anonymous
+      RETURNING r.id
+    )
+    SELECT array_agg(held.id) INTO v_held FROM held;
+    IF NEW.status = 'pending' AND NOT NEW.is_anonymous THEN
+      NEW.is_anonymous := true;
+      v_held := array_append(v_held, NEW.id);
+    END IF;
+    NEW.chatham_held := v_held;
   END IF;
   RETURN NEW;
 END;
@@ -64,7 +119,10 @@ DECLARE
 BEGIN
   IF TG_TABLE_NAME = 'clubs' THEN
     IF OLD.attribution_mode = 'chatham' AND NEW.attribution_mode IS DISTINCT FROM 'chatham' THEN
-      UPDATE public.club_threads t SET attribution_mode = 'chatham'
+      UPDATE public.club_threads t
+         SET (attribution_mode, chatham_since) = (
+               SELECT CASE WHEN k.stays THEN 'chatham' END, CASE WHEN k.stays THEN t.chatham_since END
+                 FROM public.club_thread_stays_chatham(t.id, t.chatham_since) k(stays))
         FROM public.club_groups g
        WHERE g.id = t.group_id AND t.club_id = NEW.id
          AND t.attribution_mode IS NULL AND g.attribution_mode IS NULL;
@@ -78,7 +136,10 @@ BEGIN
     SELECT c.attribution_mode INTO v_club_mode FROM public.clubs c WHERE c.id = NEW.club_id;
     IF COALESCE(OLD.attribution_mode, v_club_mode) = 'chatham'
        AND COALESCE(NEW.attribution_mode, v_club_mode) IS DISTINCT FROM 'chatham' THEN
-      UPDATE public.club_threads t SET attribution_mode = 'chatham'
+      UPDATE public.club_threads t
+         SET (attribution_mode, chatham_since) = (
+               SELECT CASE WHEN k.stays THEN 'chatham' END, CASE WHEN k.stays THEN t.chatham_since END
+                 FROM public.club_thread_stays_chatham(t.id, t.chatham_since) k(stays))
        WHERE t.group_id = NEW.id AND t.attribution_mode IS NULL;
     ELSIF COALESCE(NEW.attribution_mode, v_club_mode) = 'chatham'
        AND COALESCE(OLD.attribution_mode, v_club_mode) IS DISTINCT FROM 'chatham' THEN
@@ -90,6 +151,8 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.club_thread_stays_chatham(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.club_thread_stays_chatham(uuid, timestamptz) TO service_role;
 REVOKE ALL ON FUNCTION public.club_threads_keep_chatham() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.club_mode_keep_chatham() FROM PUBLIC, anon, authenticated;
 
@@ -361,3 +424,132 @@ $$;
 
 REVOKE ALL ON FUNCTION public.club_thread_participants(uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.club_thread_participants(uuid, integer) TO anon, authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 3. Zapis dzialu nie zakleszcza sie z odpowiedziami w jego watkach
+-- ----------------------------------------------------------------------------
+-- Cialo z 20260808091000 z jedna zmiana: blokada wiersza klubu przed UPDATE.
+CREATE OR REPLACE FUNCTION public.admin_club_group_upsert(p_payload jsonb)
+RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid     uuid := auth.uid();
+  v_tenant  uuid := public.current_tenant_id();
+  v_id      uuid := NULLIF(p_payload->>'id', '')::uuid;
+  v_club_id uuid := NULLIF(p_payload->>'club_id', '')::uuid;
+  v_exists  boolean;
+BEGIN
+  IF NOT public.is_club_admin(v_uid) THEN
+    RAISE EXCEPTION 'clubs: forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  -- Klub musi nalezec do tenanta wolajacego. Bez tego sprawdzenia admin
+  -- tenanta A dopisalby grupe do klubu tenanta B, podajac samo club_id.
+  IF v_id IS NOT NULL THEN
+    SELECT g.club_id INTO v_club_id
+      FROM public.club_groups g
+      JOIN public.clubs c ON c.id = g.club_id
+     WHERE g.id = v_id AND c.tenant_id = v_tenant;
+    IF v_club_id IS NULL THEN
+      RAISE EXCEPTION 'clubs: not found' USING ERRCODE = '42501';
+    END IF;
+  ELSE
+    SELECT true INTO v_exists FROM public.clubs
+     WHERE id = v_club_id AND tenant_id = v_tenant;
+    IF NOT COALESCE(v_exists, false) THEN
+      RAISE EXCEPTION 'clubs: not found' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  IF v_id IS NULL THEN
+    IF NULLIF(btrim(p_payload->>'slug'), '') IS NULL
+       OR NULLIF(btrim(p_payload->>'name_pl'), '') IS NULL THEN
+      RAISE EXCEPTION 'clubs: slug and name_pl are required' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO public.club_groups (
+      tenant_id, club_id, slug, name_pl, name_en,
+      description_pl, description_en, icon, accent_color, sort_order,
+      visibility, who_can_post, moderation_mode, min_tier_rank, attribution_mode,
+      opens_at, closes_at, status, anchor_type, anchor_id, created_by
+    ) VALUES (
+      v_tenant, v_club_id,
+      btrim(p_payload->>'slug'),
+      btrim(p_payload->>'name_pl'),
+      COALESCE(NULLIF(btrim(p_payload->>'name_en'), ''), btrim(p_payload->>'name_pl')),
+      NULLIF(btrim(p_payload->>'description_pl'), ''),
+      NULLIF(btrim(p_payload->>'description_en'), ''),
+      NULLIF(btrim(p_payload->>'icon'), ''),
+      NULLIF(btrim(p_payload->>'accent_color'), ''),
+      COALESCE((p_payload->>'sort_order')::integer,
+               (SELECT COALESCE(max(sort_order), -1) + 1
+                  FROM public.club_groups WHERE club_id = v_club_id)),
+      -- NULL = dziedzicz z klubu. Pusty string tez znaczy dziedzicz, bo
+      -- droplista "dziedziczone" wysyla wlasnie pusta wartosc.
+      NULLIF(p_payload->>'visibility', ''),
+      NULLIF(p_payload->>'who_can_post', ''),
+      NULLIF(p_payload->>'moderation_mode', ''),
+      (p_payload->>'min_tier_rank')::integer,
+      NULLIF(p_payload->>'attribution_mode', ''),
+      (NULLIF(p_payload->>'opens_at', ''))::timestamptz,
+      (NULLIF(p_payload->>'closes_at', ''))::timestamptz,
+      COALESCE(NULLIF(p_payload->>'status', ''), 'draft'),
+      NULLIF(p_payload->>'anchor_type', ''),
+      NULLIF(btrim(p_payload->>'anchor_id'), ''),
+      v_uid
+    )
+    RETURNING id INTO v_id;
+  ELSE
+    -- Zmiana trybu dzialu blokuje jego wiersz, a potem watki; odpowiedz blokuje watek,
+    -- a potem dzial. Klucz obcy odpowiedzi czeka na ten wiersz klubu, zanim ruszy watek.
+    PERFORM 1 FROM public.clubs WHERE id = v_club_id FOR UPDATE;
+
+    UPDATE public.club_groups SET
+      slug             = COALESCE(NULLIF(btrim(p_payload->>'slug'), ''), slug),
+      name_pl          = COALESCE(NULLIF(btrim(p_payload->>'name_pl'), ''), name_pl),
+      name_en          = COALESCE(NULLIF(btrim(p_payload->>'name_en'), ''), name_en),
+      description_pl   = CASE WHEN p_payload ? 'description_pl'
+                              THEN NULLIF(btrim(p_payload->>'description_pl'), '') ELSE description_pl END,
+      description_en   = CASE WHEN p_payload ? 'description_en'
+                              THEN NULLIF(btrim(p_payload->>'description_en'), '') ELSE description_en END,
+      icon             = CASE WHEN p_payload ? 'icon'
+                              THEN NULLIF(btrim(p_payload->>'icon'), '') ELSE icon END,
+      accent_color     = CASE WHEN p_payload ? 'accent_color'
+                              THEN NULLIF(btrim(p_payload->>'accent_color'), '') ELSE accent_color END,
+      sort_order       = COALESCE((p_payload->>'sort_order')::integer, sort_order),
+      visibility       = CASE WHEN p_payload ? 'visibility'
+                              THEN NULLIF(p_payload->>'visibility', '') ELSE visibility END,
+      who_can_post     = CASE WHEN p_payload ? 'who_can_post'
+                              THEN NULLIF(p_payload->>'who_can_post', '') ELSE who_can_post END,
+      moderation_mode  = CASE WHEN p_payload ? 'moderation_mode'
+                              THEN NULLIF(p_payload->>'moderation_mode', '') ELSE moderation_mode END,
+      min_tier_rank    = CASE WHEN p_payload ? 'min_tier_rank'
+                              THEN (p_payload->>'min_tier_rank')::integer ELSE min_tier_rank END,
+      attribution_mode = CASE WHEN p_payload ? 'attribution_mode'
+                              THEN NULLIF(p_payload->>'attribution_mode', '') ELSE attribution_mode END,
+      opens_at         = CASE WHEN p_payload ? 'opens_at'
+                              THEN (NULLIF(p_payload->>'opens_at', ''))::timestamptz ELSE opens_at END,
+      closes_at        = CASE WHEN p_payload ? 'closes_at'
+                              THEN (NULLIF(p_payload->>'closes_at', ''))::timestamptz ELSE closes_at END,
+      status           = COALESCE(NULLIF(p_payload->>'status', ''), status),
+      anchor_type      = CASE WHEN p_payload ? 'anchor_type'
+                              THEN NULLIF(p_payload->>'anchor_type', '') ELSE anchor_type END,
+      anchor_id        = CASE WHEN p_payload ? 'anchor_id'
+                              THEN NULLIF(btrim(p_payload->>'anchor_id'), '') ELSE anchor_id END
+    WHERE id = v_id;
+  END IF;
+
+  RETURN v_id;
+EXCEPTION
+  WHEN unique_violation THEN
+    RAISE EXCEPTION 'clubs: slug already taken' USING ERRCODE = '23505';
+END;
+$$;
+
+COMMENT ON FUNCTION public.admin_club_group_upsert(jsonb) IS
+  'Tworzy albo aktualizuje grupe. NULL/pusty string w kolumnie ustawienia = dziedzicz z klubu (droplista "dziedziczone" wysyla pusta wartosc).';
+
+REVOKE ALL ON FUNCTION public.admin_club_group_upsert(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_club_group_upsert(jsonb) TO authenticated, service_role;

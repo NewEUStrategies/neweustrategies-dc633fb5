@@ -379,6 +379,19 @@ describe("cytat odpowiedzi", () => {
     expect(onJumpToReply).toHaveBeenCalledWith("msg-oryginal");
   });
 
+  it("REGRESJA: pole dotyku cytatu nie zabiera góry dymka", () => {
+    renderBubble({
+      repliedMessage: chatMessage({ id: "msg-oryginal", body: "Pytanie o termin" }),
+      onJumpToReply: vi.fn(),
+    });
+    // 40 px przycisku i po 2 px zapasu: tyle ma odstęp nad dymkiem.
+    expect(screen.getByRole("button", { name: t.jumpToReplied })).toHaveClass(
+      "pointer-coarse:min-h-10",
+      "pointer-coarse:after:-inset-y-0.5",
+      "mb-0.5",
+    );
+  });
+
   it("cytat pokazuje autora i treść oryginału", () => {
     renderBubble({
       repliedMessage: chatMessage({ id: "msg-oryginal", body: "Pytanie o termin" }),
@@ -597,6 +610,16 @@ describe("reakcje", () => {
     renderBubble({ reactions: mixed, reactorProfiles: profiles });
     expect(chip("❤️").getAttribute("aria-pressed")).toBe("true");
     expect(chip("👍").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("REGRESJA: pole dotyku chipa rośnie w dół, w odstęp rzędu, a nie na dymek", () => {
+    renderBubble({ reactions: [reactionRow({ emoji: "👍" })] });
+    const target = chip("👍");
+    // 32 px przycisku i 12 px odstępu pod nim; w górę i w bok nic nie wystaje.
+    expect(target).toHaveClass("pointer-coarse:min-h-8", "pointer-coarse:min-w-11");
+    expect(target).toHaveClass("after:top-0", "after:inset-x-0", "pointer-coarse:after:-bottom-3");
+    expect(target.className).not.toMatch(/after:-(inset|top)/);
+    expect(target.parentElement).toHaveClass("pointer-coarse:gap-y-3", "pointer-coarse:pb-3");
   });
 
   it("klik chipa niesie AKTUALNĄ własną reakcję, żeby dało się ją przełączyć", () => {

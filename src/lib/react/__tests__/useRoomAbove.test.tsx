@@ -165,6 +165,20 @@ describe("useRoomAbove - pole w środku strony (`orBelow`)", () => {
     expect([side(), room()]).toEqual(["nad", "192"]);
   });
 
+  it("REGRESJA: warstwa `fixed` wychodzi z `<main>`, więc jej on nie ogranicza", () => {
+    // Czat na telefonie poziomo staje na nagłówku i na stopce strony.
+    render(
+      <main data-top="107" data-height="30">
+        <div style={{ position: "fixed" }}>
+          <div data-anchor data-top="273">
+            <Layer />
+          </div>
+        </div>
+      </main>,
+    );
+    expect(room()).toBe("265");
+  });
+
   it("liczy pas nad klawiaturą telefonu, a nie całe okno", () => {
     // Klawiatura zasłania dół okna: widać pas 340 px, pole stoi tuż nad nią.
     vi.stubGlobal(

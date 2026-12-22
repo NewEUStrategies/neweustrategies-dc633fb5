@@ -280,7 +280,10 @@ export function MessageList(props: MessageListProps) {
   const lastMine = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
-      if (m && m.sender_id === myUserId && !m.pending) return m;
+      if (!m || m.sender_id !== myUserId || m.pending) continue;
+      // Potwierdzenie stoi pod ostatnim dymkiem, więc pod nieudanym mówiłoby
+      // o wiadomości, której rozmówca nie dostał.
+      return m.failed ? undefined : m;
     }
     return undefined;
   }, [messages, myUserId]);

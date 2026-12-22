@@ -9496,11 +9496,16 @@ button,
     .input-group
     > input.input.input.input[data-mobile-search-input][data-mobile-search-input],
   input[type="search"],
-  [data-club-typography] textarea.input.input.input,
   input[data-mobile-search-input][data-mobile-search-input][data-mobile-search-input] {
     font-size: 16px !important;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+
+  /* Zmienna, a nie rozmiar: reguła 12 px dla pól jednowierszowych ma łańcuch
+     `:not()`, którego klasa pola nie przebija. */
+  [data-club-typography] {
+    --fs-input: 16px;
   }
 
   input[type="search"]::-webkit-search-decoration,
