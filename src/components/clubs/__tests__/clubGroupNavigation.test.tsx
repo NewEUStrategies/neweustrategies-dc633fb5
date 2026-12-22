@@ -160,7 +160,7 @@ describe("ClubGroupTree - struktura i liczniki", () => {
       <ClubGroupTree groups={DZIALY} activeGroupId={null} onGroupChange={vi.fn()} />,
     );
     expect(screen.getByText("club.allGroups")).toBeVisible();
-    expect(container.querySelector(".truncate")).toBeNull();
+    expect(container.querySelector(".truncate, .line-clamp-2")).toBeNull();
   });
 
   it("poddział stoi WEWNĄTRZ wiersza rodzica, a trzeci poziom wewnątrz poddziału", () => {

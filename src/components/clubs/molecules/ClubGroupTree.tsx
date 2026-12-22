@@ -100,7 +100,7 @@ function ParentRow({
 
         <span
           className={cn(
-            "line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug",
+            "min-w-0 flex-1 break-words text-sm font-semibold leading-snug",
             active ? "text-foreground" : "text-foreground/80",
           )}
         >
@@ -156,7 +156,7 @@ function SubRow({
           active ? cn("bg-muted/50", ACCENT_TEXT) : cn("text-muted-foreground", ACCENT_TEXT_HOVER),
         )}
       >
-        <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{name}</span>
+        <span className="min-w-0 flex-1 break-words leading-snug">{name}</span>
         {locked ? (
           <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : null}
