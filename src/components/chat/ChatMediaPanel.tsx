@@ -11,6 +11,7 @@ import { useAttachmentUrl, formatBytes } from "@/lib/chat/attachments";
 import { useConversationAttachments, type ChatAttachmentRow } from "@/lib/chat/useMessages";
 import { useStarredMessages, type StarredEntry } from "@/lib/chat/stars";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
+import { TOUCH_TAB } from "@/lib/ui/touchTarget";
 import { cn } from "@/lib/utils";
 import { ChatMessageText } from "./ChatMessageText";
 
@@ -189,6 +190,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
           aria-selected={tab === "photos"}
           onClick={() => setTab("photos")}
           className={cn(
+            TOUCH_TAB,
             "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors",
             tab === "photos"
               ? "bg-muted text-foreground"
@@ -205,6 +207,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
           aria-selected={tab === "files"}
           onClick={() => setTab("files")}
           className={cn(
+            TOUCH_TAB,
             "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors",
             tab === "files"
               ? "bg-muted text-foreground"
@@ -222,6 +225,7 @@ export const ChatMediaPanel = memo(function ChatMediaPanel({
             aria-selected={tab === "starred"}
             onClick={() => setTab("starred")}
             className={cn(
+              TOUCH_TAB,
               "inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors",
               tab === "starred"
                 ? "bg-muted text-foreground"

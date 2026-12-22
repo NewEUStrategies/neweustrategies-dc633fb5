@@ -52,7 +52,7 @@ export function ForwardDialog(props: ForwardTargetsProps) {
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="absolute right-3 top-3 after:absolute pointer-coarse:after:-inset-3.5 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={t("chat.close")}
         >
           <X className="h-4 w-4" aria-hidden />
@@ -126,7 +126,7 @@ function ForwardTargets({
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t("chat.searchConversations")}
             aria-label={t("chat.searchConversations")}
-            className="h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>

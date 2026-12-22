@@ -10,6 +10,7 @@
 //   BlockedComposerNotice - blokada mutacji w locie.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { Images, Minus, Search } from "lucide-react";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -171,6 +172,7 @@ describe("ChatWindowHeader", () => {
     );
     const identity = screen.getByRole("button", { name: chatPl.chat.group.info });
     expect(identity.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(identity).toHaveClass("pointer-coarse:min-h-11");
     fireEvent.click(identity);
     expect(onOpenGroupInfo).toHaveBeenCalled();
   });
@@ -184,7 +186,8 @@ describe("ChatWindowHeader", () => {
     const { container } = withTooltips(
       <ChatWindowHeader {...headerProps({ slug: "anna-nowak" })} />,
     );
-    expect(container.querySelector('a[href="/people/anna-nowak"]')).not.toBeNull();
+    const profile = container.querySelector('a[href="/people/anna-nowak"]');
+    expect(profile).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11");
   });
 
   it("bez sluga avatar nie jest linkiem", () => {
@@ -274,6 +277,7 @@ describe("BlockedComposerNotice", () => {
     const onUnblock = vi.fn();
     render(<BlockedComposerNotice onUnblock={onUnblock} pending={false} />);
     expect(screen.getByText(chatPl.chat.block.composerNotice)).toBeTruthy();
+    expect(smallTouchTargets(document.body)).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: chatPl.chat.block.unblock }));
     expect(onUnblock).toHaveBeenCalledTimes(1);

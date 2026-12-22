@@ -20,6 +20,7 @@
 //   - reguły czyste (`thread`, `useThreadJump`, `messageCache`) - `lib/chat`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -590,6 +591,11 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
 
     fireEvent.click(screen.getByTestId("forward-close"));
     expect(screen.queryByTestId("forward")).toBeNull();
+  });
+
+  it("pozycje menu mają pod palcem 44 px", () => {
+    renderWindow();
+    expect(smallTouchTargets(openMenu())).toEqual([]);
   });
 
   it("informacje o kręgu otwierają się z MENU i zamykają własnym przyciskiem", () => {

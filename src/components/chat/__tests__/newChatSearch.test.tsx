@@ -30,6 +30,7 @@
 // RODO: wszystkie osoby zmyślone, adresy wyłącznie w domenie `example.com`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import "@/lib/i18n-expert-request";
@@ -272,6 +273,7 @@ describe("NewChatSearch - zapytanie do wyszukiwarki odbiorców", () => {
 
     expect(await screen.findByText("Zofia Testowa")).toBeInTheDocument();
     expect(screen.getByText("Analityczka - Instytut Przykładowy")).toBeInTheDocument();
+    expect(smallTouchTargets(document.body)).toEqual([]);
   });
 
   it("osoba bez roli i firmy NIE dostaje pustego, wiszącego podpisu", async () => {

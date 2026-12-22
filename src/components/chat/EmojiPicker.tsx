@@ -26,7 +26,11 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
   const active = EMOJI_CATEGORIES.find((c) => c.id === category) ?? EMOJI_CATEGORIES[0];
 
   const renderGrid = (emojis: ReadonlyArray<EmojiEntry>) => (
-    <div className="grid grid-cols-8 gap-0.5 p-2" role="listbox" aria-label={t("chat.emoji")}>
+    <div
+      className="grid grid-cols-8 gap-0.5 p-2 pointer-coarse:grid-cols-6"
+      role="listbox"
+      aria-label={t("chat.emoji")}
+    >
       {emojis.map((entry) => (
         <button
           key={entry.e}
@@ -34,7 +38,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
           role="option"
           aria-selected={false}
           onClick={() => onPick(entry.e)}
-          className="flex h-8 w-8 items-center justify-center rounded-[6px] text-lg leading-none hover:bg-muted/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-8 w-8 items-center justify-center rounded-[6px] pointer-coarse:h-11 pointer-coarse:min-w-11 text-lg leading-none hover:bg-muted/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={entry.k.split(" ").slice(0, 2).join(" ")}
         >
           {entry.e}
@@ -57,7 +61,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("chat.emojiSearch")}
             aria-label={t("chat.emojiSearch")}
-            className="h-9 w-full rounded-[6px] border border-input bg-background !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 w-full rounded-[6px] border border-input bg-background !pl-[42px] pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
           />
         </label>
       </div>
@@ -98,7 +102,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
               title={t(`chat.emojiCategories.${c.id}`)}
               onClick={() => setCategory(c.id)}
               className={cn(
-                "flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-sm leading-none transition-colors",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-sm leading-none transition-colors",
                 c.id === category ? "bg-muted" : "opacity-60 hover:opacity-100 hover:bg-muted/60",
               )}
             >

@@ -26,6 +26,7 @@ import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePeerProfiles, useSetGroupDescription } from "@/lib/chat/useConversations";
 import { useAddGroupMembers, useLeaveGroup, useRenameGroup } from "@/lib/chat/useGroups";
 import type { ConversationView } from "@/lib/chat/types";
+import { TOUCH_BOX } from "@/lib/ui/touchTarget";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
 import { GroupMemberPicker } from "./GroupMemberPicker";
@@ -170,13 +171,13 @@ export function GroupInfoDialog({
                       if (e.key === "Escape") setRenaming(false);
                     }}
                     aria-label={t("chat.group.rename")}
-                    className="h-7 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-7 pointer-coarse:min-h-11 min-w-0 flex-1 rounded-[6px] border border-input bg-muted/40 px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                   <button
                     type="button"
                     onClick={saveRename}
                     disabled={renameGroup.isPending}
-                    className="h-7 shrink-0 rounded-[6px] bg-primary px-2.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="h-7 pointer-coarse:min-h-11 shrink-0 rounded-[6px] bg-primary px-2.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     {t("chat.group.renameSave")}
                   </button>
@@ -188,7 +189,10 @@ export function GroupInfoDialog({
                     <button
                       type="button"
                       onClick={startRename}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className={cn(
+                        TOUCH_BOX,
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      )}
                       aria-label={t("chat.group.rename")}
                       title={t("chat.group.rename")}
                     >
@@ -213,7 +217,10 @@ export function GroupInfoDialog({
                   <button
                     type="button"
                     onClick={startDescriptionEdit}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    className={cn(
+                      TOUCH_BOX,
+                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    )}
                     aria-label={t("chat.group.descriptionLabel")}
                     title={t("chat.group.descriptionLabel")}
                   >
@@ -240,7 +247,7 @@ export function GroupInfoDialog({
                     <button
                       type="button"
                       onClick={() => setEditingDescription(false)}
-                      className="h-8 rounded-[6px] border border-border/60 px-3 text-[12px] font-medium transition-colors hover:bg-muted"
+                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] border border-border/60 px-3 text-[12px] font-medium transition-colors hover:bg-muted"
                     >
                       {t("chat.close")}
                     </button>
@@ -248,7 +255,7 @@ export function GroupInfoDialog({
                       type="button"
                       onClick={saveDescription}
                       disabled={setDescription.isPending}
-                      className="h-8 rounded-[6px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       {t("chat.group.descriptionSave")}
                     </button>
@@ -314,7 +321,7 @@ export function GroupInfoDialog({
                         setInviting(false);
                         setInvitees(new Map());
                       }}
-                      className="h-8 rounded-[6px] border border-border/60 px-3 text-[12px] font-medium transition-colors hover:bg-muted"
+                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] border border-border/60 px-3 text-[12px] font-medium transition-colors hover:bg-muted"
                     >
                       {t("chat.close")}
                     </button>
@@ -322,7 +329,7 @@ export function GroupInfoDialog({
                       type="button"
                       disabled={invitees.size === 0 || addMembers.isPending}
                       onClick={submitInvites}
-                      className="h-8 rounded-[6px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                      className="h-8 pointer-coarse:min-h-11 rounded-[6px] bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       {t("chat.group.addMembers")}
                     </button>
@@ -332,7 +339,7 @@ export function GroupInfoDialog({
                 <button
                   type="button"
                   onClick={() => setInviting(true)}
-                  className="flex h-9 items-center justify-center gap-2 rounded-[6px] border border-border/60 text-[12px] font-medium transition-colors hover:bg-muted"
+                  className="flex h-9 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-[6px] border border-border/60 text-[12px] font-medium transition-colors hover:bg-muted"
                 >
                   <UserRoundPlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                   {t("chat.group.addMembers")}
@@ -344,7 +351,7 @@ export function GroupInfoDialog({
               onClick={() => setLeaveOpen(true)}
               disabled={leaveGroup.isPending}
               className={cn(
-                "flex h-9 items-center justify-center gap-2 rounded-[6px] border border-border/60 text-[12px] font-medium",
+                "flex h-9 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-[6px] border border-border/60 text-[12px] font-medium",
                 "text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50",
               )}
             >

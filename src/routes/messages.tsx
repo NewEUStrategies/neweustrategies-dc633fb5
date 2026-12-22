@@ -60,6 +60,7 @@ import {
 } from "@/lib/chat/useMessageSearch";
 import { SearchSnippet } from "@/components/search/SearchSnippet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchTarget";
 import { cn } from "@/lib/utils";
 
 type MessagesView = "chats" | "notifications" | "consents" | "requests";
@@ -333,7 +334,10 @@ function MessagesInner() {
         <div className={cn("mb-3", phoneThread && "hidden md:block", landscape && "mb-0")}>
           <Link
             to="/profile"
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]"
+            className={cn(
+              TOUCH_ROW,
+              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]",
+            )}
             aria-label={t("chat.backToProfile")}
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
@@ -358,7 +362,8 @@ function MessagesInner() {
               aria-selected={activeView === id}
               onClick={() => setActiveView(id)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium transition-all",
+                TOUCH_ROW,
+                "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 pointer-coarse:min-h-9 font-medium transition-all",
                 activeView === id
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
@@ -438,7 +443,7 @@ function MessagesInner() {
                   <button
                     type="button"
                     onClick={() => setGroupCreateOpen(true)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-safe:transition-transform motion-safe:hover:scale-105"
+                    className="inline-flex h-9 w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-safe:transition-transform motion-safe:hover:scale-105"
                     aria-haspopup="dialog"
                     aria-label={t("chat.group.new")}
                     title={t("chat.group.new")}
@@ -449,7 +454,7 @@ function MessagesInner() {
                     type="button"
                     onClick={() => setMode(mode === "new" ? "list" : "new")}
                     className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors motion-safe:transition-transform motion-safe:hover:scale-105",
+                      "inline-flex h-9 w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-md transition-colors motion-safe:transition-transform motion-safe:hover:scale-105",
                       mode === "new"
                         ? "bg-[var(--brand)] text-white hover:opacity-90"
                         : "bg-background text-foreground shadow-sm hover:bg-muted",
@@ -482,7 +487,7 @@ function MessagesInner() {
                         onChange={(e) => setFilter(e.target.value)}
                         placeholder={t("chat.searchConversations")}
                         aria-label={t("chat.searchConversations")}
-                        className="h-10 w-full rounded-md border border-input bg-background !pl-[42px] pr-4 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="h-10 pointer-coarse:min-h-11 w-full rounded-md border border-input bg-background !pl-[42px] pr-4 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </label>
                   </div>
@@ -490,7 +495,7 @@ function MessagesInner() {
                   <div
                     role="radiogroup"
                     aria-label={t("chat.filters.label")}
-                    className="flex items-center gap-1 px-2.5 pb-2"
+                    className="flex items-center gap-1 px-2.5 pb-2 pointer-coarse:pb-3"
                   >
                     {(
                       [
@@ -506,7 +511,8 @@ function MessagesInner() {
                         aria-checked={listFilter === id}
                         onClick={() => setListFilter(id)}
                         className={cn(
-                          "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                          TOUCH_TAB,
+                          "rounded-md px-2.5 py-1 pointer-coarse:min-w-11 text-[11px] font-medium transition-colors",
                           listFilter === id
                             ? "bg-[var(--brand)]/15 text-brand-ink"
                             : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -536,7 +542,7 @@ function MessagesInner() {
                         onClick={() => setShowArchived((v) => !v)}
                         aria-expanded={showArchived}
                         className={cn(
-                          "mb-1 flex w-full items-center gap-2 rounded-[6px] px-2 py-2 text-left text-[12px] font-medium transition-colors",
+                          "mb-1 flex w-full items-center gap-2 rounded-[6px] px-2 py-2 pointer-coarse:min-h-11 text-left text-[12px] font-medium transition-colors",
                           showArchived ? "bg-muted text-foreground" : "hover:bg-muted/60",
                         )}
                       >
@@ -577,7 +583,7 @@ function MessagesInner() {
                           <button
                             type="button"
                             onClick={() => setMode("new")}
-                            className="mt-1 rounded-md bg-[var(--brand)] px-3 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
+                            className="mt-1 rounded-md bg-[var(--brand)] px-3 py-1.5 pointer-coarse:min-h-11 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
                           >
                             {t("chat.newMessage")}
                           </button>
@@ -747,7 +753,7 @@ function MessagesInner() {
                     <button
                       type="button"
                       onClick={() => setMode("new")}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-4 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-4 py-2 pointer-coarse:min-h-11 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
                     >
                       <SquarePen className="h-3.5 w-3.5" aria-hidden />
                       {t("chat.emptyHero.cta")}
@@ -755,7 +761,7 @@ function MessagesInner() {
                     <button
                       type="button"
                       onClick={() => setGroupCreateOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-4 py-2 text-[13px] font-medium shadow-sm transition-colors hover:bg-muted"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-4 py-2 pointer-coarse:min-h-11 text-[13px] font-medium shadow-sm transition-colors hover:bg-muted"
                       aria-haspopup="dialog"
                     >
                       <UsersRound className="h-3.5 w-3.5" aria-hidden />

@@ -11,6 +11,7 @@
 //                      z listy celów, obcięcie długiego ciała.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -293,6 +294,7 @@ describe("ForwardDialog", () => {
     h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
     renderForward();
     expect(screen.getByText("Treść do przekazania")).toBeTruthy();
+    expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
   });
 
   it("WYKLUCZA rozmowę źródłową i archiwum z listy celów", () => {

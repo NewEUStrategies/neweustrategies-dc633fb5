@@ -223,7 +223,7 @@ export function MentionSuggestionList({
             }}
             onMouseLeave={() => setPreviewSlug((cur) => (cur === s.slug ? null : cur))}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm",
+              "flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm pointer-coarse:h-11",
               // Obwódka, bo w ciemnym motywie tło akcentu prawie równa się tłu listy,
               // a z klawiatury trzeba widzieć, kogo wybierze Enter.
               i === highlight

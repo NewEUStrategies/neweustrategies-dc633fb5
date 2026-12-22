@@ -43,6 +43,7 @@
 // energetyczny"), a nie z wymyślonych na miejscu - żadnych prawdziwych osób.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/test/i18nReal";
@@ -895,6 +896,17 @@ describe("nawigacja na telefonie", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(minimizedChatsStore.getSnapshot().minimized).toHaveLength(0);
+  });
+
+  it("lista i pasek rozmowy mają pod palcem 44 px", async () => {
+    h.views = [conversationView()];
+    renderDrawer();
+    expect(smallTouchTargets(frame())).toEqual([]);
+    fireEvent.click(rowFor(ANNA.display_name));
+    await screen.findByTestId("chat-window");
+    const bar = screen.getByTitle(dockPl.dock.chat.minimize).parentElement as HTMLElement;
+    expect(bar.querySelectorAll("button").length).toBeGreaterThan(2);
+    expect(smallTouchTargets(bar)).toEqual([]);
   });
 
   it("telefon poziomo z klawiaturą: pasek rozmowy oddaje miejsce wiadomościom", async () => {

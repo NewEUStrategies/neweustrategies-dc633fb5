@@ -137,7 +137,7 @@ export function ChatWindowHeader(props: ChatWindowHeaderProps) {
       <button
         type="button"
         onClick={props.onOpenGroupInfo}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] text-left transition-colors hover:bg-muted/40"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] pointer-coarse:min-h-11 text-left transition-colors hover:bg-muted/40"
         aria-haspopup="dialog"
         aria-label={t("chat.group.info")}
         title={t("chat.group.info")}

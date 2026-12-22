@@ -46,6 +46,7 @@ import { communityPl } from "@/lib/i18n-community";
 import { errorCopy } from "@/lib/errorCopy";
 import { realT } from "@/test/i18nReal";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { renderRoute, routeMeta, routeSearchValidator } from "@/test/routeHarness";
 import {
   CHAT_IDS,
@@ -569,6 +570,7 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     h.views = [];
     await mountMessages("/messages");
     expect(profileRow()).not.toHaveClass("hidden");
+    expect(smallTouchTargets(document.body)).toEqual([]);
     expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
   });
 

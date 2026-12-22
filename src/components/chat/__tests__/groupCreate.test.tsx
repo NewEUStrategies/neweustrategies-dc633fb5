@@ -34,6 +34,7 @@
 // RODO: wszystkie osoby zmyślone, adresy w domenie `example.com`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import "@/lib/i18n-expert-request";
@@ -270,6 +271,7 @@ describe("otwarcie i zamknięcie okna tworzenia kręgu", () => {
     expect(await candidate("Zofia Testowa")).toBeInTheDocument();
     // Pusty formularz nie ma czego zapisać.
     expect(createButton()).toBeDisabled();
+    expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
   });
 
   it("Escape zamyka okno i NIE woła żadnej mutacji (rezygnacja nic nie kosztuje)", async () => {

@@ -63,7 +63,7 @@ export interface ConversationMenuProps {
 }
 
 const ITEM_CLASS =
-  "flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-muted";
+  "flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 pointer-coarse:min-h-11 text-left text-[12px] transition-colors hover:bg-muted";
 const HEADING_CLASS =
   "px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground";
 const ICON_CLASS = "h-3.5 w-3.5 text-muted-foreground";
@@ -102,7 +102,8 @@ export function ConversationMenu(props: ConversationMenuProps) {
         side="bottom"
         align="end"
         sideOffset={4}
-        className="w-60 rounded-[6px] border-border/60 bg-popover p-1.5 shadow-xl"
+        className="w-60 overflow-y-auto rounded-[6px] border-border/60 bg-popover p-1.5 shadow-xl"
+        style={{ maxHeight: "var(--radix-popover-content-available-height)" }}
       >
         <div role="menu" aria-label={t("chat.menu.title")} className="flex flex-col">
           {isGroup && (

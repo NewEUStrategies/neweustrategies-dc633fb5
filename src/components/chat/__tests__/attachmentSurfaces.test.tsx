@@ -29,6 +29,7 @@
 // nazwy plików i adresy zmyślone (domena `example.org`).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS } from "@/test/chat/fixtures";
@@ -254,6 +255,28 @@ describe("AttachmentAudio - notatka głosowa", () => {
 
     expect(mediaPause).toHaveBeenCalledTimes(1);
   });
+});
+
+it("odtwarzanie, pobieranie i podgląd mają pod palcem 44 px", () => {
+  h.url.data = PDF_URL;
+  const { container } = render(
+    <>
+      <AttachmentAudio path={AUDIO_PATH} duration={65} mine={false} />
+      <AttachmentFile
+        path={FILE_PATH}
+        name="raport.pdf"
+        mime="application/pdf"
+        size={2048}
+        mine={false}
+        lang="pl"
+      />
+    </>,
+  );
+  expect(container.querySelectorAll("button, a")).toHaveLength(3);
+  expect(smallTouchTargets(container)).toEqual([]);
+
+  render(<ImageLightbox {...lightboxProps({ images: GALLERY, index: 1 })} />);
+  expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
 });
 
 describe("AttachmentFile - chip pliku", () => {

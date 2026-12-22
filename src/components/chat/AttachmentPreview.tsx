@@ -235,7 +235,7 @@ export function ImageLightbox({
               <button
                 type="button"
                 onClick={() => changeIndex(-1)}
-                className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 aria-label={t("chat.preview.prev")}
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden />
@@ -243,7 +243,7 @@ export function ImageLightbox({
               <button
                 type="button"
                 onClick={() => changeIndex(1)}
-                className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 aria-label={t("chat.preview.next")}
               >
                 <ChevronRight className="h-5 w-5" aria-hidden />
@@ -275,7 +275,7 @@ function ToolbarButton({
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
       )}
     >
       {children}
@@ -306,7 +306,7 @@ function ToolbarLink({
       rel={rel}
       aria-label={label}
       title={label}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
     >
       {children}
     </a>
@@ -341,7 +341,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
               <a
                 href={url}
                 download={name ?? undefined}
-                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 items-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={t("chat.preview.download")}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden />
@@ -351,7 +351,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 items-center gap-1 rounded-md px-2 pointer-coarse:min-h-11 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={t("chat.preview.openInNewTab")}
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -362,7 +362,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("chat.preview.close")}
             title={t("chat.preview.close")}
           >

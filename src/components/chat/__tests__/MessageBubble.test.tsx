@@ -25,6 +25,7 @@
 // nazwy zmyślone ("Zofia Testowa", "Jan Przykładowy"), treści zmyślone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -348,6 +349,24 @@ describe("wiadomość cofnięta (nagrobek)", () => {
     expect(screen.getByText(t.deletedMessage)).toBeTruthy();
     expect(screen.queryByText("🎉")).toBeNull();
   });
+});
+
+it("cytat, reakcje i ponowienie wysyłki mają pod palcem 44 px", () => {
+  const { container } = renderBubble({
+    mine: true,
+    message: chatMessage({ body: BODY, failed: true }),
+    repliedMessage: chatMessage({ id: "msg-oryginal", body: "Pytanie o termin" }),
+    repliedAuthorName: "Zofia Testowa",
+    onRetryFailed: vi.fn(),
+    onDiscardFailed: vi.fn(),
+  });
+  expect(screen.getByRole("button", { name: t.jumpToReplied })).toBeInTheDocument();
+  expect(smallTouchTargets(container)).toEqual([]);
+  cleanup();
+
+  const rated = renderBubble({ reactions: [reactionRow()] });
+  expect(rated.container.querySelector("[data-emoji]")).not.toBeNull();
+  expect(smallTouchTargets(rated.container)).toEqual([]);
 });
 
 describe("cytat odpowiedzi", () => {
