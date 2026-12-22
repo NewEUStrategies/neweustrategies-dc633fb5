@@ -133,8 +133,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const lastTypingRef = useRef(0);
 
   const clearStaged = () => setStaged(null);
-  // Never leak the object URL: released on clear, swap and unmount. A state
-  // updater in the cleanup would not do - React may never run it after unmount.
+  // Adres podglądu zwalnia sprzątanie efektu: po usunięciu, zamianie i odmontowaniu.
+  // Aktualizator stanu tego nie gwarantuje - po odmontowaniu React go nie wywoła.
   const stagedPreviewUrl = staged?.previewUrl;
   useEffect(() => {
     if (!stagedPreviewUrl) return;

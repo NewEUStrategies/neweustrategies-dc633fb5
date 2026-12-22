@@ -18,11 +18,14 @@ export function foldForMatch(text: string): string {
 
 function matches(candidate: MentionCandidate, needle: string): boolean {
   if (candidate.slug.toLowerCase().startsWith(needle)) return true;
-  return [candidate.name, ...(candidate.aliases ?? [])].some((name) =>
-    foldForMatch(name)
-      .split(/[^\p{L}\p{N}]+/u)
-      .some((word) => word.startsWith(needle)),
-  );
+  return [candidate.name, ...(candidate.aliases ?? [])].some((name) => {
+    const folded = foldForMatch(name);
+    // Od początku słowa do końca nazwy, nie do końca słowa: "nowak-k" ma nadal
+    // pasować do "Nowak-Kowalska".
+    return [...folded.matchAll(/[\p{L}\p{N}]+/gu)].some((word) =>
+      folded.startsWith(needle, word.index),
+    );
+  });
 }
 
 /** Osoby pasujące do tekstu po "@"; pusty tekst oddaje początek listy. */

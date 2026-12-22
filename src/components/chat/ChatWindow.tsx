@@ -146,7 +146,10 @@ export function ChatWindow(props: ChatWindowProps) {
 
   const conversationsQ = useConversations();
   const view = conversationsQ.data?.find((v) => v.conversation.id === conversationId);
-  const peerIds = useMemo(() => (view ? view.peers.map((p) => p.user_id) : []), [view]);
+  // Klucz tekstowy, bo wiersze uczestników zmieniają się z każdą wiadomością
+  // i odczytem: nowa tablica odświeżałaby nazwy wzmianek we wszystkich dymkach.
+  const peerKey = view ? view.peers.map((p) => p.user_id).join(",") : "";
+  const peerIds = useMemo(() => (peerKey ? peerKey.split(",") : []), [peerKey]);
   const isGroup = !!view && isGroupView(view);
   const uid = user?.id;
   // W kręgu także własny profil: bez własnego sluga nie da się wyróżnić

@@ -62,6 +62,7 @@ describe("filterMentionCandidates", () => {
     ["Łu", "lukasz-przykladowy", "ten sam początek ze znakami"],
     ["PRZY", "lukasz-przykladowy", "początek nazwiska, wielkość liter bez znaczenia"],
     ["now", "anna-testowa", "drugi człon nazwiska po łączniku"],
+    ["Testowa-N", "anna-testowa", "nazwisko dwuczłonowe pisane dalej za łącznik"],
     ["anna-t", "anna-testowa", "początek sluga"],
   ])("„%s” znajduje %s (%s)", (query, slug) => {
     expect(slugs(filterMentionCandidates(members(), query))).toEqual([slug]);

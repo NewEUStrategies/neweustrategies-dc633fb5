@@ -94,6 +94,11 @@ describe("ReportUserDialog", () => {
     expect(screen.getByText(k("network.reportBody"))).toBeInTheDocument();
   });
 
+  it("z klawiaturą na małym telefonie treść się przewija, więc tytuł i krzyżyk nie wychodzą poza ekran", () => {
+    renderDialog();
+    expect(screen.getByRole("dialog").className).toMatch(/max-h-\[90dvh\].*overflow-y-auto/);
+  });
+
   it("słownik powodów jest domknięty i zgodny z CHECK-iem bazy", () => {
     renderDialog();
     openReasonList();

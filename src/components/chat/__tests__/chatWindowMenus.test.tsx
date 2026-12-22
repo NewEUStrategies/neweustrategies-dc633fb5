@@ -931,6 +931,8 @@ describe("ChatWindow - wzmianki", () => {
     const { show } = renderWindow({ conversationId: CHAT_IDS.group });
     const { mentionNames } = listProps();
     const { mentionables } = composerProps();
+    // Nowa wiadomość albo odczyt podmienia wiersz rozmowy, ale nie jej skład.
+    h.views = [groupConversationView({ me: { unread_count: 3 } })];
     show({ conversationId: CHAT_IDS.group, className: "inna" });
     expect(listProps().mentionNames).toBe(mentionNames);
     expect(composerProps().mentionables).toBe(mentionables);
