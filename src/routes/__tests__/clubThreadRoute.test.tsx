@@ -2245,6 +2245,23 @@ describe("kompozytor - wysyłka", () => {
     expect(screen.queryByText("club.replyingTo")).toBeNull();
   });
 
+  it("REGRESJA: szkic wraca razem z adresatem, a puste pole zaczyna od całego wątku", async () => {
+    h.replies = page([replyRow({ id: "reply-a" })]);
+    const first = await mount();
+    fireEvent.click(screen.getByText("club.reply"));
+    typeReply("Odpowiedź w gałęzi.");
+    first.unmount();
+
+    const second = await mount();
+    expect(composerValue()).toBe("Odpowiedź w gałęzi.");
+    expect(screen.getByText("club.replyingTo")).toBeTruthy();
+    typeReply("");
+    second.unmount();
+
+    await mount();
+    expect(screen.queryByText("club.replyingTo")).toBeNull();
+  });
+
   it("REGRESJA: dopisek z czasu wysyłki zostaje w polu, bez części już wysłanej", async () => {
     let release = (): void => undefined;
     h.replyGate = new Promise((resolve) => {
