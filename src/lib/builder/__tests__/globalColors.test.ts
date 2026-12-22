@@ -55,7 +55,7 @@ describe("katalog kolorów globalnych - spójność", () => {
     );
     expect(surfaces).toHaveLength(3);
     // Najciemniejsze tło zmierzone na stronie: dzień spoza miesiąca w kalendarzu klubu.
-    for (const background of [...surfaces.map((s) => s.defaultLight ?? ""), "#ecece8"]) {
+    for (const background of [...surfaces.map((s) => s.defaultLight ?? ""), "#edede9"]) {
       expect(contrastRatio(muted, background), background).toBeGreaterThanOrEqual(4.5);
     }
   });
