@@ -45,26 +45,27 @@
 //  - REGUŁ DOSTĘPU (`hubAccess`, `gateView`, `capabilityMatrix`): mają własne
 //    testy na czystych funkcjach oraz pgTAP. Hub czyta `can_*` z wiersza
 //    `club_view`, nie liczy ich.
-//  - MOLEKUŁ I ORGANIZMÓW POTOMNYCH: `ClubStreamFilters`, `ClubThreadTopicBar`,
-//    `ClubCreatePanel`, `ClubGroupPanel`, `ClubFeedItem`, `ClubGlobalSearch`,
+//  - MOLEKUŁ I ORGANIZMÓW POTOMNYCH: `ClubStreamFilters`, `ClubCreatePanel`,
+//    `ClubGroupPanel`, `ClubFeedItem`, `ClubGlobalSearch`,
 //    panele szyny o ludziach - wszystkie mają własne pliki i stoją tu
 //    w atrapach. Sprawdzamy WYŁĄCZNIE kontrakt wpięcia i to, czy hub reaguje
 //    na ich zgłoszenia.
-//  - `ClubHubRail`, `ClubHubIdentity` i panele `ClubHubContext` NIE są
+//  - `ClubHubRail`, `ClubHubHeader` i panele `ClubHubContext` NIE są
 //    zamockowane: to ta sama warstwa co hub i mają własne pliki
-//    (`clubHubRail.test.tsx`, `clubHubIdentity.test.tsx`,
+//    (`clubHubRail.test.tsx`, `clubHubHeader.test.tsx`,
 //    `clubHubContext.test.tsx`) - tutaj dowodzimy tylko, że hub podaje im
 //    liczby, które i tak pobrał, i że szyna stoi w obu nośnikach.
 //  - `groupTree`, `threadSources`, `postTypes`: czyste moduły z własnymi testami.
 //
-// Radix `Select` nie działa pod happy-dom bez pełnego API wskaźnika, więc
-// porządek stoi w natywnym `<select>`; `Link` routera jedzie przez
+// Radix nie otwiera warstw pod happy-dom bez pełnego API wskaźnika, więc
+// porządek stoi w natywnym `<select>` atrapy filtrów; `Link` routera jedzie przez
 // `RouterLinkStub`. Determinizm: `useDebouncedValue` zastąpiony tożsamością
 // (produkcja używa `setTimeout`), a etap harmonogramu jest bez terminu, żeby
 // panel nie porównywał się z DZISIEJSZĄ datą systemową.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+import type { ClubStreamFilterState } from "@/components/clubs/molecules/ClubStreamFilters";
 import type { ClubReactionKind, ClubThreadKind } from "@/lib/clubs/types";
 
 const h = vi.hoisted(() => ({
@@ -116,9 +117,10 @@ const h = vi.hoisted(() => ({
   likeMutate: vi.fn(),
   deleteMutate: vi.fn(),
   reactMutate: vi.fn(),
+  joinMutate: vi.fn(),
+  leaveMutate: vi.fn(),
 
   // --- propsy zapisane przez atrapy ---------------------------------------
-  sortTrigger: null as { label?: string; className?: string } | null,
   filters: null as Record<string, unknown> | null,
   topicBar: null as Record<string, unknown> | null,
   createPanel: null as Record<string, unknown> | null,
@@ -143,9 +145,15 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { RouterLinkStub } = await import("@/test/routerLinkStub");
   return {
     ...actual,
-    Link: ({ activeOptions: _activeOptions, ...rest }: { activeOptions?: unknown }) => (
-      <RouterLinkStub {...rest} />
-    ),
+    // `search` odnośnika zostaje widoczny: kafelek rodzaju w szynie i chip nad
+    // strumieniem mają mówić o tym samym `?kind=`.
+    Link: ({
+      activeOptions: _activeOptions,
+      ...rest
+    }: {
+      activeOptions?: unknown;
+      search?: { kind?: string };
+    }) => <RouterLinkStub {...rest} data-search-kind={rest.search?.kind} />,
     useNavigate: () => h.navigate,
     useSearch: () => h.search,
   };
@@ -221,6 +229,8 @@ vi.mock("@/lib/clubs/useClubs", () => ({
     return { data: undefined };
   },
   useToggleClubReaction: () => ({ mutate: h.reactMutate, isPending: h.togglePending }),
+  useJoinClub: () => ({ mutate: h.joinMutate, isPending: false }),
+  useLeaveClub: () => ({ mutate: h.leaveMutate, isPending: false }),
 }));
 
 vi.mock("@/lib/clubs/useClubWorkspace", () => ({
@@ -256,45 +266,8 @@ vi.mock("@/lib/clubs/useClubPosts", () => ({
   },
 }));
 
-// Radix Select -> natywny `<select>`. Wyzwalacz zapisuje swoje propsy, bo to
-// jego klasa mówi, czy porządek schował się pod wyszukiwaniem.
-vi.mock("@/components/ui/select", () => ({
-  Select: ({
-    value,
-    onValueChange,
-    children,
-  }: {
-    value: string;
-    onValueChange: (next: string) => void;
-    children?: ReactNode;
-  }) => (
-    <select
-      aria-label="club.sort.label"
-      value={value}
-      onChange={(event) => onValueChange(event.target.value)}
-    >
-      {children}
-    </select>
-  ),
-  SelectTrigger: (props: { "aria-label"?: string; className?: string; children?: ReactNode }) => {
-    h.sortTrigger = { label: props["aria-label"], className: props.className };
-    return null;
-  },
-  SelectValue: () => null,
-  SelectContent: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  SelectItem: ({ value, children }: { value: string; children?: ReactNode }) => (
-    <option value={value}>{children}</option>
-  ),
-}));
-
 vi.mock("@/components/clubs/molecules/ClubGroupTree", () => ({
-  ClubGroupBar: (props: { onGroupChange: (groupId: string | null) => void }) => (
-    <div data-testid="group-bar">
-      <button type="button" data-testid="bar-pick" onClick={() => props.onGroupChange(h.groupId)}>
-        bar
-      </button>
-    </div>
-  ),
+  clubGroupName: (group: { name_pl: string }) => group.name_pl,
   ClubGroupTree: (props: { onGroupChange: (groupId: string | null) => void }) => (
     <div data-testid="group-tree">
       <button type="button" data-testid="tree-pick" onClick={() => props.onGroupChange(h.groupId)}>
@@ -323,75 +296,66 @@ vi.mock("@/components/clubs/molecules/ClubGroupPanel", () => ({
   },
 }));
 
-vi.mock("@/components/clubs/molecules/ClubStreamFilters", () => ({
-  ClubStreamFilters: (props: {
-    kind: ClubThreadKind | null;
-    onKindChange: (next: ClubThreadKind | null) => void;
-    anchoredOnly: boolean;
-    onAnchoredOnlyChange: (next: boolean) => void;
-    unreadOnly: boolean;
-    onUnreadOnlyChange: (next: boolean) => void;
-    canFilterUnread: boolean;
-  }) => {
-    h.filters = {
-      kind: props.kind,
-      anchoredOnly: props.anchoredOnly,
-      unreadOnly: props.unreadOnly,
-      canFilterUnread: props.canFilterUnread,
-    };
-    return (
-      <div data-testid="stream-filters">
-        <button type="button" data-testid="kind-on" onClick={() => props.onKindChange("question")}>
-          k+
+// Warstwa „Filtry” stoi w atrapie (Radix nie otwiera jej pod happy-dom), ale
+// rząd chipów jest PRAWDZIWY: to on mówi czytelnikowi, co hub właśnie zawęża.
+vi.mock("@/components/clubs/molecules/ClubStreamFilters", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/clubs/molecules/ClubStreamFilters")>();
+  return {
+    ...actual,
+    ClubStreamFilters: ({
+      state,
+      triggerRef,
+    }: {
+      state: ClubStreamFilterState;
+      triggerRef: RefObject<HTMLButtonElement | null>;
+    }) => {
+      h.filters = {
+        kind: state.kind,
+        anchoredOnly: state.anchoredOnly,
+        unreadOnly: state.unreadOnly,
+        canFilterUnread: state.canFilterUnread,
+        threadFilters: state.threadFilters,
+        groupCount: state.groups.length,
+      };
+      h.topicBar = { threadCount: state.threads.length, value: state.topic };
+      const button = (id: string, onClick: () => void) => (
+        <button type="button" data-testid={id} onClick={onClick}>
+          {id}
         </button>
-        <button type="button" data-testid="kind-off" onClick={() => props.onKindChange(null)}>
-          k-
-        </button>
-        <button
-          type="button"
-          data-testid="anchored-on"
-          onClick={() => props.onAnchoredOnlyChange(true)}
-        >
-          a+
-        </button>
-        <button
-          type="button"
-          data-testid="anchored-off"
-          onClick={() => props.onAnchoredOnlyChange(false)}
-        >
-          a-
-        </button>
-        <button
-          type="button"
-          data-testid="unread-on"
-          onClick={() => props.onUnreadOnlyChange(true)}
-        >
-          u+
-        </button>
-      </div>
-    );
-  },
-}));
-
-vi.mock("@/components/clubs/molecules/ClubThreadTopicBar", () => ({
-  ClubThreadTopicBar: (props: {
-    threads: readonly unknown[];
-    value: string | null;
-    onChange: (next: string | null) => void;
-  }) => {
-    h.topicBar = { threadCount: props.threads.length, value: props.value };
-    return (
-      <div data-testid="topic-bar">
-        <button type="button" data-testid="topic-on" onClick={() => props.onChange("energy")}>
-          t+
-        </button>
-        <button type="button" data-testid="topic-off" onClick={() => props.onChange(null)}>
-          t-
-        </button>
-      </div>
-    );
-  },
-}));
+      );
+      return (
+        <div data-testid="stream-filters">
+          <button type="button" ref={triggerRef} data-testid="filters-trigger">
+            filtry
+          </button>
+          {button("filters-group", () => state.onGroupChange(h.groupId))}
+          {button("kind-on", () => state.onKindChange("question"))}
+          {button("kind-off", () => state.onKindChange(null))}
+          {button("anchored-on", () => state.onAnchoredOnlyChange(true))}
+          {button("anchored-off", () => state.onAnchoredOnlyChange(false))}
+          {button("unread-on", () => state.onUnreadOnlyChange(true))}
+          {button("topic-on", () => state.onTopicChange("energy"))}
+          {button("topic-off", () => state.onTopicChange(null))}
+          <select
+            aria-label="club.sort.label"
+            value={state.sort}
+            onChange={(event) => {
+              const next = state.sorts.find((value) => value === event.target.value);
+              if (next !== undefined) state.onSortChange(next);
+            }}
+          >
+            {state.sorts.map((value) => (
+              <option key={value} value={value}>
+                {`club.sort.${value}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    },
+  };
+});
 
 vi.mock("@/components/clubs/molecules/ClubCreatePanel", () => ({
   ClubCreatePanel: (props: {
@@ -401,6 +365,7 @@ vi.mock("@/components/clubs/molecules/ClubCreatePanel", () => ({
     canPost: boolean;
     canPostThread: boolean;
     whoCanPost: string;
+    preModerated?: boolean;
   }) => {
     h.createPanel = {
       clubId: props.clubId,
@@ -409,6 +374,7 @@ vi.mock("@/components/clubs/molecules/ClubCreatePanel", () => ({
       canPost: props.canPost,
       canPostThread: props.canPostThread,
       whoCanPost: props.whoCanPost,
+      preModerated: props.preModerated,
     };
     return <div data-testid="create-panel" />;
   },
@@ -582,7 +548,8 @@ vi.mock("@/components/clubs/molecules/ClubCoverEditor", () => ({
   ClubCoverEditor: () => <div data-testid="cover-editor" />,
 }));
 
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToString } from "react-dom/server";
 import { ClubHub } from "@/components/clubs/organisms/ClubHub";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { axeViolations, summarize } from "@/test/axe";
@@ -647,7 +614,7 @@ function modeButton(mode: string): HTMLElement {
  */
 function railNav(): HTMLElement {
   const navs = screen.getAllByRole("navigation", { name: "club.hub.sectionsLabel" });
-  const column = navs.find((nav) => nav.querySelector("h3") !== null);
+  const column = navs.find((nav) => nav.querySelector("h2") !== null);
   if (column === undefined) throw new Error("kolumna sekcji nie została wyrenderowana");
   return column;
 }
@@ -675,7 +642,6 @@ afterEach(() => {
   h.searchError = false;
   h.reactions = undefined;
   h.togglePending = false;
-  h.sortTrigger = null;
   h.filters = null;
   h.topicBar = null;
   h.createPanel = null;
@@ -708,7 +674,7 @@ describe("ClubHub - kontrakt argumentów sześciu zapytań", () => {
   it("PEŁNA lista wątków klubu jedzie bez działu i w porządku „new”, także po wybraniu działu", () => {
     fullData();
     mount();
-    fireEvent.click(screen.getByTestId("bar-pick"));
+    fireEvent.click(screen.getByTestId("filters-group"));
 
     expect(h.sourceArgs).toEqual({ clubId: CLUB_IDS.club, sort: "new" });
   });
@@ -816,7 +782,14 @@ describe("ClubHub - kontrakt argumentów sześciu zapytań", () => {
       canPost: true,
       canPostThread: true,
       whoCanPost: "members",
+      preModerated: false,
     });
+  });
+
+  it("klub z moderacją wstępną mówi o niej kompozytorowi, nie dopiero po wysyłce", () => {
+    fullData();
+    mount({ reason: "pre_moderation" });
+    expect(h.createPanel?.preModerated).toBe(true);
   });
 });
 
@@ -896,6 +869,27 @@ describe("ClubHub - cztery stany danych", () => {
     expect(screen.getByText("club.hub.feed.empty.posts")).toBeInTheDocument();
   });
 
+  it("pustka pod porządkiem, który ODSIEWA wątki, nie udaje pustego klubu", () => {
+    h.threadPages = [{ rows: [] }];
+    mount();
+    fireEvent.click(modeButton("threads"));
+    fireEvent.change(screen.getByLabelText("club.sort.label"), { target: { value: "mine" } });
+
+    expect(screen.getByText("club.filters.empty")).toBeInTheDocument();
+    expect(screen.queryByText("club.hub.feed.empty.threads")).toBeNull();
+  });
+
+  it("zawężenie wątków nie tłumaczy pustki w trybie, którego nie dotyczy", () => {
+    h.threadPages = [{ rows: [] }];
+    h.postPages = [{ rows: [], total: 0 }];
+    mount();
+    fireEvent.click(screen.getByTestId("anchored-on"));
+    fireEvent.click(modeButton("posts"));
+
+    expect(screen.getByText("club.hub.feed.empty.posts")).toBeInTheDocument();
+    expect(screen.queryByText("club.filters.empty")).toBeNull();
+  });
+
   it("dane CZĘŚCIOWE: brak biblioteki i kalendarza nie odbiera huba", () => {
     h.threadPages = [{ rows: threadRows(2) }];
     h.documents = undefined;
@@ -953,7 +947,7 @@ describe("ClubHub - sprzężenie zawężeń z trybem strumienia", () => {
     expect(h.threadArgs?.anchored).toBe(true);
   });
 
-  it("obszar tematyczny z paska jedzie do RPC i też przestawia tryb", () => {
+  it("obszar tematyczny z warstwy „Filtry” jedzie do RPC i też przestawia tryb", () => {
     fullData();
     mount();
     // Liczniki obszarów jadą z PEŁNEJ listy klubu (4 wątki), nie z bieżącego
@@ -986,13 +980,81 @@ describe("ClubHub - sprzężenie zawężeń z trybem strumienia", () => {
     expect(h.threadArgs?.groupId).toBe(CLUB_IDS.group);
   });
 
-  it("zawężenia i pasek obszarów NIE stoją nad dokumentami ani kalendarzem", () => {
+  it("nad dokumentami, terminami i wpisami zostaje sam dział - zawężenia dotyczą wątków", () => {
     fullData();
     mount();
-    fireEvent.click(modeButton("documents"));
+    expect(h.filters?.threadFilters).toBe(true);
 
-    expect(screen.queryByTestId("stream-filters")).toBeNull();
-    expect(screen.queryByTestId("topic-bar")).toBeNull();
+    for (const mode of ["documents", "calendar", "posts"]) {
+      fireEvent.click(modeButton(mode));
+      expect(h.filters?.threadFilters).toBe(false);
+      expect(h.filters?.groupCount).toBe(1);
+    }
+    fireEvent.click(modeButton("threads"));
+    expect(h.filters?.threadFilters).toBe(true);
+  });
+
+  it("`?kind=` z adresu pokazuje chip tego samego rodzaju, który niesie kafelek szyny", () => {
+    fullData();
+    h.search = { kind: "question" };
+    mount();
+
+    expect(modeButton("threads")).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("button", {
+        name: translateKey("club.filters.remove", { name: "club.kind.question" }),
+      }),
+    ).toBeInTheDocument();
+    // Stan aktywny kafelka dokłada `Link` routera - z tej samej wartości.
+    expect(
+      screen
+        .getAllByRole("link", { name: "club.hub.contentKinds.question" })
+        .every((tile) => tile.dataset.searchKind === "question"),
+    ).toBe(true);
+  });
+
+  it("zdjęcie chipa rodzaju czyści TYLKO `kind` - reszta adresu zostaje", () => {
+    fullData();
+    h.search = { kind: "question", post: "wpis" };
+    mount();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: translateKey("club.filters.remove", { name: "club.kind.question" }),
+      }),
+    );
+
+    expect(h.search.kind).toBeUndefined();
+    expect(h.search.post).toBe("wpis");
+    expect(screen.getByTestId("filters-trigger")).toHaveFocus();
+  });
+
+  it("zdjęcie rodzaju zostawia czytelnika przy wątkach, a nie wrzuca go w poprzedni tryb", () => {
+    fullData();
+    const { rerender, queryClient } = mount();
+    const refresh = (): void =>
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <ClubHub club={clubViewRow()} />
+        </QueryClientProvider>,
+      );
+    fireEvent.click(modeButton("posts"));
+    // Kafelek szyny zmienia sam adres - tryb „wpisy” czeka pod spodem.
+    h.search = { kind: "question" };
+    refresh();
+    expect(modeButton("threads")).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: translateKey("club.filters.remove", { name: "club.kind.question" }),
+      }),
+    );
+    refresh();
+
+    expect(h.search.kind).toBeUndefined();
+    expect(modeButton("threads")).toHaveAttribute("aria-checked", "true");
+    // Bez trybu wątków przycisk „Filtry” znika, a z nim fokus po chipie.
+    expect(h.filters?.threadFilters).toBe(true);
   });
 
   it("liczniki trybów jadą z zapytań, które hub i tak wykonuje", () => {
@@ -1030,7 +1092,7 @@ describe("ClubHub - wyszukiwanie zastępuje strumień", () => {
     expect(screen.queryByTestId("search-results")).toBeNull();
   });
 
-  it("fraza od dwóch znaków ZASTĘPUJE strumień i chowa przełącznik trybu oraz porządek", () => {
+  it("fraza od dwóch znaków ZASTĘPUJE strumień i chowa przełącznik trybu oraz filtry", () => {
     fullData();
     h.searchHits = [{ id: "hit-1" }];
     mount();
@@ -1041,7 +1103,8 @@ describe("ClubHub - wyszukiwanie zastępuje strumień", () => {
     expect(screen.getByTestId("search-results")).toBeInTheDocument();
     expect(screen.queryByTestId("feed-item")).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
-    expect(h.sortTrigger?.className).toContain("hidden");
+    expect(screen.queryByTestId("stream-filters")).toBeNull();
+    expect(screen.queryByTestId("club-active-filters")).toBeNull();
     expect(h.searchPanel).toEqual({
       hitCount: 1,
       pending: false,
@@ -1080,17 +1143,6 @@ describe("ClubHub - wyszukiwanie zastępuje strumień", () => {
     fullData();
     mount();
     expect(screen.queryByRole("button", { name: "club.searchClear" })).toBeNull();
-  });
-
-  it("pole wyszukiwania i sortowanie mają tę samą jawną wysokość", () => {
-    fullData();
-    mount();
-
-    expect(screen.getByLabelText("club.searchPlaceholder")).toHaveClass("h-12", "min-h-12");
-    expect(h.sortTrigger?.className).toContain("h-12");
-    expect(h.sortTrigger?.className).toContain("min-h-12");
-    expect(h.sortTrigger?.className).toContain("items-center");
-    expect(h.sortTrigger?.className).toContain("[&>svg]:self-center");
   });
 
   it("porządek bez sesji nie oferuje tych, które wymagają sesji", () => {
@@ -1649,10 +1701,10 @@ describe("ClubHub - prawa szyna i granice uprawnień", () => {
   it("dział, którego nie ma w drzewie, nie rysuje panelu działu", () => {
     fullData();
     // Klub bez działów: kolumna nie rysuje drzewa wcale, więc wybór przychodzi
-    // z paska poziomego - a `clubGroupPath` nie ma czego znaleźć.
+    // z warstwy „Filtry” - a `clubGroupPath` nie ma czego znaleźć.
     h.groups = [];
     mount();
-    fireEvent.click(screen.getByTestId("bar-pick"));
+    fireEvent.click(screen.getByTestId("filters-group"));
 
     expect(screen.queryByTestId("group-panel")).toBeNull();
     expect(h.threadArgs?.groupId).toBe(CLUB_IDS.group);
@@ -1667,6 +1719,12 @@ describe("ClubHub - prawa szyna i granice uprawnień", () => {
     expect(h.groupPanel?.documentCount).toBe(0);
   });
 
+  it("„Działy tematyczne” mają JEDEN nagłówek - tytuł panelu, w którym stoi drzewo", () => {
+    fullData();
+    mount();
+    expect(screen.getAllByRole("heading", { name: "club.groups" })).toHaveLength(1);
+  });
+
   it("pasek sekcji na telefonie stoi obok kolumny, nie zamiast niej", () => {
     fullData();
     mount();
@@ -1676,14 +1734,13 @@ describe("ClubHub - prawa szyna i granice uprawnień", () => {
 });
 
 describe("ClubHub - dostępność warstwy czytania", () => {
+  const STREAM_HEADING = "club.hub.feed.modeLabel";
   // `landmark-unique` jest tu ARTEFAKTEM ŚRODOWISKA, nie usterką: nawigacja
   // sekcji stoi w dwóch nośnikach (kolumna `lg:block`, pasek `lg:hidden`)
   // i w przeglądarce w danym momencie widoczny jest DOKŁADNIE jeden. happy-dom
   // nie liczy CSS-u, więc axe widzi oba i zgłasza dwie identyczne etykiety.
-  // `heading-order` to usterka PRAWDZIWA - pinuje ją osobny test poniżej.
   const ENV_RULES = {
     "landmark-unique": { enabled: false },
-    "heading-order": { enabled: false },
   };
 
   it("pełny hub nie ma naruszeń dostępności", async () => {
@@ -1694,20 +1751,35 @@ describe("ClubHub - dostępność warstwy czytania", () => {
     expect(violations, summarize(violations)).toEqual([]);
   });
 
-  // PRAWDZIWY BŁĄD, świadomie zapięty jako `it.fails`, a nie ukryty: pasek
-  // tożsamości daje `<h1>`, a siatka sekcji w szynie wchodzi od razu z `<h3>`
-  // (nagłówki grup „klub / ludzie / praca”) - między nimi nie ma żadnego
-  // `<h2>`, bo panel szyny z siatką jest bez tytułu. Czytnik ekranu dostaje
-  // w spisie nagłówków dziurę o jeden poziom. Naprawa należy do właściciela
-  // `ClubHubRail` (poziom nagłówka grupy albo tytuł panelu) i jest zmianą
-  // SEMANTYKI, więc nie robimy jej pod test.
-  it.fails("kolejność nagłówków w szynie sekcji przeskakuje z <h1> na <h3>", async () => {
+  it("nagłówki schodzą po kolei: nazwa klubu to <h1>, grupy szyny to <h2>", () => {
     fullData();
-    const { container } = mount();
+    mount({ name_pl: "Klub Energetyczny" });
 
-    const violations = await axeViolations(container, {
-      "landmark-unique": { enabled: false },
-    });
-    expect(violations, summarize(violations)).toEqual([]);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Klub Energetyczny");
+    expect(within(railNav()).getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
+    expect(within(railNav()).queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    // Poniżej `lg` szyny nie ma - tytuły kart (<h3>) wiszą na nagłówku strumienia.
+    expect(
+      within(screen.getByRole("main")).getByRole("heading", { level: 2, name: STREAM_HEADING }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("ClubHub - pierwszy render jest renderem gościa", () => {
+  it("serwer i hydratacja nie widzą sesji, choć klient już ją ma", () => {
+    fullData();
+    const html = renderToString(
+      <QueryClientProvider client={new QueryClient()}>
+        <ClubHub club={clubViewRow({ my_status: "", join_policy: "open" })} />
+      </QueryClientProvider>,
+    );
+
+    // Gość widzi wejście do klubu, a nic z jego menu nie zależy od sesji.
+    expect(html).toContain("club.join");
+    expect(html).toContain("/login");
+    expect(h.createPanel?.canPost).toBe(false);
+    expect(h.filters?.canFilterUnread).toBe(false);
+    expect(h.meeting?.canRsvp).toBe(false);
+    expect(h.feedItem?.signedIn).toBe(false);
   });
 });

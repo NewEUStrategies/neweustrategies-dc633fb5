@@ -1,4 +1,7 @@
-// Pasek tożsamości klubu - pierwsza rzecz, którą widać po wejściu.
+// Pasek tożsamości klubu - pełna wizytówka na stronie „O klubie".
+//
+// Hub ma niski nagłówek (`ClubHubHeader`): pas okładki spychał tam rozmowę pod
+// pierwszy ekran, a kto chce poznać klub albo zmienić zdjęcie, trafia tutaj.
 //
 // CO SIĘ ZMIENIŁO WOBEC POPRZEDNIEJ WERSJI. Okładka była TŁEM paska: zdjęcie
 // szło pod tekst, a nad nim leżały dwie warstwy przyciemnienia i rozmycia,
@@ -38,10 +41,13 @@ import { formatNumber, uiLang } from "@/lib/i18n/format";
 export function ClubHubIdentity({
   club,
   locale,
+  showAboutLink = true,
   className,
 }: {
   club: ClubViewRow;
   locale: string;
+  /** Na samej stronie „O klubie" link do niej prowadziłby donikąd. */
+  showAboutLink?: boolean;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
@@ -170,23 +176,27 @@ export function ClubHubIdentity({
 
         {/* JEDNA akcja pierwszoplanowa. Wcześniej w tym miejscu stało siedem
             przycisków o równej wadze, czyli żaden nie był następnym krokiem. */}
-        <div className="flex w-full items-center gap-2 [&>*]:flex-1 sm:w-auto sm:shrink-0 sm:flex-wrap sm:pb-0.5 sm:[&>*]:flex-none">
-          {club.can_post_thread ? (
-            // Jedyne miejsce w klubie, gdzie wraca marka - reszta modułu jest
-            // neutralna, więc to CTA realnie prowadzi wzrok.
-            <Button asChild size="sm" className="club-accent rounded-lg">
-              <Link to="/club/$clubSlug/new" params={{ clubSlug: club.slug }}>
-                <PenLine className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {t("club.newThread")}
-              </Link>
-            </Button>
-          ) : null}
-          <Button asChild size="sm" variant="outline" className="rounded-lg">
-            <Link to="/club/$clubSlug/about" params={{ clubSlug: club.slug }}>
-              {t("club.about")}
-            </Link>
-          </Button>
-        </div>
+        {club.can_post_thread || showAboutLink ? (
+          <div className="flex w-full items-center gap-2 [&>*]:flex-1 sm:w-auto sm:shrink-0 sm:flex-wrap sm:pb-0.5 sm:[&>*]:flex-none">
+            {club.can_post_thread ? (
+              // Jedyne miejsce w klubie, gdzie wraca marka - reszta modułu jest
+              // neutralna, więc to CTA realnie prowadzi wzrok.
+              <Button asChild size="sm" className="club-accent rounded-lg">
+                <Link to="/club/$clubSlug/new" params={{ clubSlug: club.slug }}>
+                  <PenLine className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  {t("club.newThread")}
+                </Link>
+              </Button>
+            ) : null}
+            {showAboutLink ? (
+              <Button asChild size="sm" variant="outline" className="rounded-lg">
+                <Link to="/club/$clubSlug/about" params={{ clubSlug: club.slug }}>
+                  {t("club.about")}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Powód informacyjny mówi się PRZED napisaniem, nie po odrzuceniu wpisu. */}

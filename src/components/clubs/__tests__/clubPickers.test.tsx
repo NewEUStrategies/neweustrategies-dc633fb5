@@ -9,13 +9,14 @@
 //     wariant ma ten sam typ), ani wzrokowo (ikona i etykieta pochodzą z tej
 //     samej mapy). Dlatego siatka ikon jest przeklikana KOMPLETNIE, po jednej
 //     asercji na każdą nazwę z katalogu, a chipy rodzajów - po jednej na rodzaj.
-//  2. PONOWNE KLIKNIĘCIE AKTYWNEGO ZAWĘŻENIA JE ZDEJMUJE (chipy strumienia),
+//  2. PONOWNE KLIKNIĘCIE AKTYWNEGO ZAWĘŻENIA JE ZDEJMUJE (warstwa „Filtry”),
 //     a ponowne kliknięcie aktywnej ikony ustawia tę samą ikonę - to dwie różne
 //     reguły produktu i obie są tu zapisane wprost.
 //  3. SORTOWANIE/FILTR WYMAGAJĄCY SESJI NIE JEST OFEROWANY GOŚCIOWI. Bez sesji
 //     „tylko nieprzeczytane” nie ma jak się policzyć (`last_read_at` wołającego),
 //     więc przycisku nie ma, a wartość `unreadOnly = true` przyniesiona z adresu
-//     NIE liczy się ani do licznika ukrytych zawężeń, ani do stanu „są zawężenia”.
+//     NIE liczy się ani do licznika na przycisku „Filtry”, ani do rzędu chipów.
+//     Licznik i chipy pochodzą z jednej listy: ile chipów, tyle na przycisku.
 //  4. KOTWICA: próg dwóch znaków, komplet stanów zapytania (W LOCIE, PEŁNE,
 //     PUSTE, AWARIA), zawężenie do jednego typu encji oraz DOKŁADNY kształt
 //     emisji (`anchorType`/`anchorId`/`label`) - kampania segmentowa buduje
@@ -40,13 +41,14 @@
 //  - Samego debounce'a (`useDebouncedValue`) - ma własny test; tutaj jest
 //    zamieniony na przejście wprost, bo test nie wolno oprzeć na zegarze.
 //  - Słownika `CLUB_THREAD_KINDS` i `CLUB_THREAD_SORTS` - `clubTypes.test.ts`.
-//    Sortowania listy wątków NIE ma w tej kontrolce (zawęża rodzaj i stan, nie
-//    porządek), więc reguła `CLUB_THREAD_SORTS_REQUIRING_SESSION` jest tu
-//    obecna wyłącznie jako jej odpowiednik dla filtra nieprzeczytanych.
+//    Które porządki wolno pokazać gościowi, rozstrzyga hub - tu wchodzi już
+//    gotowa lista `sorts`.
+//  - Zamykania warstwy klawiszem Escape i powrotu fokusu - to Radix, sprawdzony
+//    w przeglądarce, a nie w atrapie poniżej.
 //  - Istnienia kluczy i18n - pilnują bramki słownikowe.
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useRef, type ReactNode } from "react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   /** Język interfejsu widziany przez atrapę i18n - przestawialny w teście. */
@@ -155,15 +157,30 @@ import {
   ClubAnchorPicker,
   type ClubAnchorValue,
 } from "@/components/clubs/molecules/ClubAnchorPicker";
-import { ClubStreamFilters } from "@/components/clubs/molecules/ClubStreamFilters";
+import {
+  ClubActiveFilterChips,
+  ClubStreamFilters,
+  DEFAULT_CLUB_SORT,
+  type ClubStreamFilterState,
+} from "@/components/clubs/molecules/ClubStreamFilters";
+import { CLUB_TOPIC_FALLBACK } from "@/lib/clubs/topicCatalog";
 import { CLUB_THREAD_ICON_GROUPS, CLUB_THREAD_ICONS } from "@/lib/clubs/threadIcons";
 import {
   CLUB_THREAD_KINDS,
   type ClubAnchorSuggestion,
+  type ClubGroupRow,
   type ClubThreadKind,
+  type ClubThreadListRow,
+  type ClubThreadSort,
 } from "@/lib/clubs/types";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { clubRpc, resetClubRpc } from "@/test/clubs/fixtures";
+import {
+  CLUB_IDS,
+  clubGroupRow,
+  clubRpc,
+  clubThreadListRow,
+  resetClubRpc,
+} from "@/test/clubs/fixtures";
 
 beforeEach(() => {
   resetClubRpc();
@@ -512,213 +529,206 @@ describe("ClubAnchorPicker - wyszukiwanie", () => {
 // --- ClubStreamFilters ------------------------------------------------------
 
 describe("ClubStreamFilters", () => {
-  const PRIMARY: ReadonlyArray<ClubThreadKind> = ["discussion", "question", "position"];
-  const SECONDARY = CLUB_THREAD_KINDS.filter((kind) => !PRIMARY.includes(kind));
+  const GROUPS: readonly ClubGroupRow[] = [
+    clubGroupRow(),
+    clubGroupRow({ id: CLUB_IDS.otherGroup, slug: "analizy", name_pl: "Analizy" }),
+  ];
+  const TOPICS = CLUB_TOPIC_FALLBACK;
+  const THREADS: readonly ClubThreadListRow[] = [
+    clubThreadListRow({ id: "w1", topic: "energy" }),
+    clubThreadListRow({ id: "w2", topic: "transport" }),
+  ];
 
-  function renderFilters(
-    over: {
-      kind?: ClubThreadKind | null;
-      anchoredOnly?: boolean;
-      unreadOnly?: boolean;
-      canFilterUnread?: boolean;
-      className?: string;
-    } = {},
-  ) {
-    const onKindChange = vi.fn<(next: ClubThreadKind | null) => void>();
-    const onAnchoredOnlyChange = vi.fn<(next: boolean) => void>();
-    const onUnreadOnlyChange = vi.fn<(next: boolean) => void>();
-    renderWithQueryClient(
-      <ClubStreamFilters
-        kind={over.kind ?? null}
-        onKindChange={onKindChange}
-        anchoredOnly={over.anchoredOnly ?? false}
-        onAnchoredOnlyChange={onAnchoredOnlyChange}
-        unreadOnly={over.unreadOnly ?? false}
-        onUnreadOnlyChange={onUnreadOnlyChange}
-        canFilterUnread={over.canFilterUnread ?? true}
-        className={over.className}
-      />,
+  function filterState(over: Partial<ClubStreamFilterState> = {}) {
+    return {
+      groups: GROUPS,
+      groupId: null,
+      onGroupChange: vi.fn<(next: string | null) => void>(),
+      threadFilters: true,
+      kind: null,
+      onKindChange: vi.fn<(next: ClubThreadKind | null) => void>(),
+      anchoredOnly: false,
+      onAnchoredOnlyChange: vi.fn<(next: boolean) => void>(),
+      unreadOnly: false,
+      onUnreadOnlyChange: vi.fn<(next: boolean) => void>(),
+      canFilterUnread: true,
+      topic: null,
+      onTopicChange: vi.fn<(next: string | null) => void>(),
+      threads: THREADS,
+      catalog: TOPICS,
+      sort: DEFAULT_CLUB_SORT,
+      sorts: ["hot", "new", "top"],
+      onSortChange: vi.fn<(next: ClubThreadSort) => void>(),
+      ...over,
+    } satisfies ClubStreamFilterState;
+  }
+
+  /** Wszystko naraz: dział, rodzaj, dwa stany, obszar i porządek. */
+  const EVERYTHING = {
+    groupId: CLUB_IDS.group,
+    kind: "poll",
+    anchoredOnly: true,
+    unreadOnly: true,
+    topic: "energy",
+    sort: "new",
+  } as const satisfies Partial<ClubStreamFilterState>;
+
+  function Harness({ state }: { state: ClubStreamFilterState }) {
+    const triggerRef = useRef<HTMLButtonElement | null>(null);
+    return (
+      <>
+        <ClubStreamFilters state={state} triggerRef={triggerRef} />
+        <ClubActiveFilterChips state={state} triggerRef={triggerRef} className="mt-4" />
+      </>
     );
-    return { onKindChange, onAnchoredOnlyChange, onUnreadOnlyChange };
   }
 
-  /** Otwiera warstwę „Więcej” - rzadkie rodzaje i przełączniki stanu żyją tam. */
-  function openMore(): void {
-    fireEvent.click(screen.getByRole("button", { name: "club.filters.moreLabel" }));
+  function renderFilters<T extends ClubStreamFilterState>(state: T): T {
+    renderWithQueryClient(<Harness state={state} />);
+    return state;
   }
 
-  it("jest grupą z etykietą i podaje własną klasę dalej", () => {
-    renderFilters({ className: "mt-4" });
+  const trigger = (): HTMLElement => screen.getByTestId("club-filters-trigger");
 
-    const group = screen.getByRole("group", { name: "club.kind.label" });
-    expect(group).toHaveClass("mt-4");
+  /** Zawartość warstwy jest dociągana dopiero przy otwarciu. */
+  async function openPanel(): Promise<void> {
+    fireEvent.click(trigger());
+    await screen.findByRole("button", { name: "club.filters.done" });
+  }
+
+  const chips = (): HTMLElement[] =>
+    screen.queryByTestId("club-active-filters") === null
+      ? []
+      : within(screen.getByTestId("club-active-filters")).getAllByRole("button");
+
+  it("bez zawężeń zostaje sam przycisk: bez licznika i bez rzędu chipów", () => {
+    renderFilters(filterState());
+    expect(trigger()).toHaveAccessibleName("club.filters.title");
+    expect(trigger().className).toContain("border-border/60");
+    expect(chips()).toHaveLength(0);
   });
 
-  it("rząd ZAWIJA się (nic nie chowa się za krawędzią), a chipy mają wysokość kontrolki", () => {
-    renderFilters({ kind: "question" });
+  it("licznik przycisku równa się liczbie chipów nad strumieniem", () => {
+    renderFilters(filterState(EVERYTHING));
+    expect(chips()).toHaveLength(6);
+    expect(trigger()).toHaveAccessibleName("club.filters.openLabel(count=6)");
+    expect(trigger()).toHaveTextContent("6");
+    // Ukryte zawężenie nie może działać po cichu - przycisk jest zapalony.
+    expect(trigger().className).toContain("border-primary/40");
+    expect(screen.getByTestId("club-active-filters")).toHaveClass("mt-4");
+  });
 
-    const group = screen.getByRole("group", { name: "club.kind.label" });
-    expect(group).toHaveClass("flex-wrap");
-    expect(group.className).not.toContain("overflow-x-auto");
-    for (const name of ["club.allKinds", "club.kind.question", "club.filters.moreLabel"]) {
-      const chip = screen.getByRole("button", { name });
-      expect(chip).toHaveClass("min-h-7", "text-[length:var(--fs-button)]");
-      expect(chip.innerHTML).not.toContain("whitespace-nowrap");
+  it.each([
+    ["Dyskusje", "onGroupChange", null],
+    ["club.kind.poll", "onKindChange", null],
+    ["club.filters.anchorOnly", "onAnchoredOnlyChange", false],
+    ["club.filters.unreadOnly", "onUnreadOnlyChange", false],
+    ["Energetyka", "onTopicChange", null],
+    ["club.sort.new", "onSortChange", DEFAULT_CLUB_SORT],
+  ] as const)("chip „%s” zdejmuje WYŁĄCZNIE swoje zawężenie", (name, setter, cleared) => {
+    const state = renderFilters(filterState(EVERYTHING));
+    fireEvent.click(screen.getByRole("button", { name: `club.filters.remove(name=${name})` }));
+
+    const setters = [
+      "onGroupChange",
+      "onKindChange",
+      "onAnchoredOnlyChange",
+      "onUnreadOnlyChange",
+      "onTopicChange",
+      "onSortChange",
+    ] as const;
+    for (const key of setters) {
+      if (key === setter) expect(state[key]).toHaveBeenCalledExactlyOnceWith(cleared);
+      else expect(state[key]).not.toHaveBeenCalled();
     }
+    // Chip zniknie razem z fokusem - przejmuje go przycisk „Filtry”.
+    expect(trigger()).toHaveFocus();
   });
 
-  it("bez zawężenia wciśnięty jest chip „wszystkie”, a przycisku czyszczenia nie ma", () => {
-    renderFilters();
+  it("GOŚĆ nie dostaje filtra nieprzeczytanych ani śladu po nim w liczniku", async () => {
+    renderFilters(filterState({ canFilterUnread: false, unreadOnly: true }));
+    expect(chips()).toHaveLength(0);
+    expect(trigger()).toHaveAccessibleName("club.filters.title");
 
-    expect(screen.getByRole("button", { name: "club.allKinds" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.queryByRole("button", { name: "club.filters.clear" })).toBeNull();
-  });
-
-  it("chip „wszystkie” emituje `null` także wtedy, gdy zawężenie było ustawione", () => {
-    const { onKindChange } = renderFilters({ kind: "question" });
-
-    fireEvent.click(screen.getByRole("button", { name: "club.allKinds" }));
-
-    expect(onKindChange).toHaveBeenCalledTimes(1);
-    expect(onKindChange).toHaveBeenCalledWith(null);
-  });
-
-  it.each(PRIMARY)("chip rodzaju „%s” emituje DOKŁADNIE ten rodzaj", (kind) => {
-    const { onKindChange } = renderFilters();
-
-    fireEvent.click(screen.getByRole("button", { name: `club.kind.${kind}` }));
-
-    expect(onKindChange).toHaveBeenCalledTimes(1);
-    expect(onKindChange).toHaveBeenCalledWith(kind);
-  });
-
-  it.each(PRIMARY)("ponowne kliknięcie AKTYWNEGO rodzaju „%s” zdejmuje zawężenie", (kind) => {
-    const { onKindChange } = renderFilters({ kind });
-
-    const chip = screen.getByRole("button", { name: `club.kind.${kind}` });
-    expect(chip).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(chip);
-
-    expect(onKindChange).toHaveBeenCalledWith(null);
-  });
-
-  it("rzadkie rodzaje NIE stoją na wierzchu - dopiero warstwa „Więcej” je pokazuje", () => {
-    renderFilters();
-
-    SECONDARY.forEach((kind) => {
-      expect(screen.queryByRole("button", { name: `club.kind.${kind}` })).toBeNull();
-    });
-
-    openMore();
-
-    expect(screen.getByText("club.filters.kindHeading")).toBeVisible();
-    expect(screen.getByText("club.filters.stateHeading")).toBeVisible();
-    SECONDARY.forEach((kind) => {
-      expect(screen.getByRole("button", { name: `club.kind.${kind}` })).toBeVisible();
-    });
-  });
-
-  it.each(SECONDARY)(
-    "rzadki rodzaj „%s” emituje DOKŁADNIE ten rodzaj, a aktywny zdejmuje",
-    (kind) => {
-      const first = renderFilters();
-      openMore();
-
-      fireEvent.click(screen.getByRole("button", { name: `club.kind.${kind}` }));
-      expect(first.onKindChange).toHaveBeenCalledTimes(1);
-      expect(first.onKindChange).toHaveBeenCalledWith(kind);
-
-      cleanup();
-      const second = renderFilters({ kind });
-      openMore();
-
-      const active = screen.getByRole("button", { name: `club.kind.${kind}` });
-      expect(active).toHaveAttribute("aria-pressed", "true");
-      fireEvent.click(active);
-      expect(second.onKindChange).toHaveBeenCalledWith(null);
-    },
-  );
-
-  it("przełącznik kotwicy przestawia się w OBIE strony", () => {
-    const off = renderFilters();
-    openMore();
-    fireEvent.click(screen.getByRole("button", { name: "club.filters.anchorOnly" }));
-    expect(off.onAnchoredOnlyChange).toHaveBeenCalledWith(true);
-
-    cleanup();
-    const on = renderFilters({ anchoredOnly: true });
-    openMore();
-    const active = screen.getByRole("button", { name: "club.filters.anchorOnly" });
-    expect(active).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(active);
-    expect(on.onAnchoredOnlyChange).toHaveBeenCalledWith(false);
-  });
-
-  it("przełącznik nieprzeczytanych przestawia się w OBIE strony, gdy jest sesja", () => {
-    const off = renderFilters({ canFilterUnread: true });
-    openMore();
-    fireEvent.click(screen.getByRole("button", { name: "club.filters.unreadOnly" }));
-    expect(off.onUnreadOnlyChange).toHaveBeenCalledWith(true);
-
-    cleanup();
-    const on = renderFilters({ canFilterUnread: true, unreadOnly: true });
-    openMore();
-    const active = screen.getByRole("button", { name: "club.filters.unreadOnly" });
-    expect(active).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(active);
-    expect(on.onUnreadOnlyChange).toHaveBeenCalledWith(false);
-  });
-
-  it("GOŚĆ nie dostaje filtra nieprzeczytanych ani śladu po nim w liczniku i w czyszczeniu", () => {
-    renderFilters({ canFilterUnread: false, unreadOnly: true });
-
-    expect(screen.queryByRole("button", { name: "club.filters.clear" })).toBeNull();
-    openMore();
-
+    await openPanel();
     expect(screen.queryByRole("button", { name: "club.filters.unreadOnly" })).toBeNull();
-    expect(screen.queryByText("1")).toBeNull();
+    expect(screen.getByRole("button", { name: "club.filters.anchorOnly" })).toBeVisible();
   });
 
-  it("licznik ukrytych zawężeń liczy rzadki rodzaj i OBA przełączniki stanu", () => {
-    renderFilters({ kind: "poll", anchoredOnly: true, unreadOnly: true, canFilterUnread: true });
+  it.each(CLUB_THREAD_KINDS)("warstwa: rodzaj „%s” włącza się i zdejmuje", async (kind) => {
+    const off = renderFilters(filterState());
+    await openPanel();
+    const chip = screen.getByRole("button", { name: `club.kind.${kind}` });
+    expect(chip).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(chip);
+    expect(off.onKindChange).toHaveBeenCalledExactlyOnceWith(kind);
 
-    const more = screen.getByRole("button", { name: "club.filters.moreLabel" });
-    expect(more).toHaveTextContent("3");
-    // Ukryte zawężenie nie może działać po cichu - wyzwalacz jest zapalony.
-    expect(more.className).toContain("border-primary/40");
+    cleanup();
+    const on = renderFilters(filterState({ kind }));
+    await openPanel();
+    const active = screen.getByRole("button", { name: `club.kind.${kind}` });
+    expect(active).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(active);
+    expect(on.onKindChange).toHaveBeenCalledExactlyOnceWith(null);
   });
 
-  it("zawężenie WIDOCZNE na wierzchu nie podbija licznika warstwy „Więcej”", () => {
-    renderFilters({ kind: "discussion" });
+  it("warstwa: przełączniki stanu, obszar, dział i porządek emitują swoją wartość", async () => {
+    const state = renderFilters(filterState({ anchoredOnly: true }));
+    await openPanel();
 
-    const more = screen.getByRole("button", { name: "club.filters.moreLabel" });
-    expect(more).not.toHaveTextContent("1");
-    expect(more.className).toContain("border-border/60");
+    fireEvent.click(screen.getByRole("button", { name: "club.filters.anchorOnly" }));
+    expect(state.onAnchoredOnlyChange).toHaveBeenCalledExactlyOnceWith(false);
+    fireEvent.click(screen.getByRole("button", { name: "club.filters.unreadOnly" }));
+    expect(state.onUnreadOnlyChange).toHaveBeenCalledExactlyOnceWith(true);
+    fireEvent.click(screen.getByRole("button", { name: /^Transport/ }));
+    expect(state.onTopicChange).toHaveBeenCalledExactlyOnceWith("transport");
+    fireEvent.click(screen.getByRole("button", { name: /^Analizy/ }));
+    expect(state.onGroupChange).toHaveBeenCalledExactlyOnceWith(CLUB_IDS.otherGroup);
+    const order = screen.getByRole("radiogroup", { name: "club.filters.sortHeading" });
+    fireEvent.click(within(order).getByRole("radio", { name: "club.sort.top" }));
+    expect(state.onSortChange).toHaveBeenCalledExactlyOnceWith("top");
   });
 
-  it("czyszczenie z warstwy „Więcej” zeruje WSZYSTKIE trzy zawężenia", () => {
-    const handlers = renderFilters({ kind: "poll", anchoredOnly: true, unreadOnly: true });
-    openMore();
-
-    // W warstwie i na wierzchu stoją dwa równoważne przyciski czyszczenia.
-    const [inLayer] = screen.getAllByRole("button", { name: "club.filters.clear" });
-    fireEvent.click(inLayer);
-
-    expect(handlers.onKindChange).toHaveBeenCalledWith(null);
-    expect(handlers.onAnchoredOnlyChange).toHaveBeenCalledWith(false);
-    expect(handlers.onUnreadOnlyChange).toHaveBeenCalledWith(false);
-  });
-
-  it("chip czyszczenia obok filtrów zeruje WSZYSTKIE trzy zawężenia", () => {
-    const handlers = renderFilters({ anchoredOnly: true });
-
+  it("„Wyczyść filtry” zeruje komplet i oddaje fokus przyciskowi „Gotowe”", async () => {
+    const state = renderFilters(filterState(EVERYTHING));
+    await openPanel();
     fireEvent.click(screen.getByRole("button", { name: "club.filters.clear" }));
 
-    expect(handlers.onKindChange).toHaveBeenCalledWith(null);
-    expect(handlers.onAnchoredOnlyChange).toHaveBeenCalledWith(false);
-    expect(handlers.onUnreadOnlyChange).toHaveBeenCalledWith(false);
+    expect(state.onGroupChange).toHaveBeenCalledWith(null);
+    expect(state.onKindChange).toHaveBeenCalledWith(null);
+    expect(state.onAnchoredOnlyChange).toHaveBeenCalledWith(false);
+    expect(state.onUnreadOnlyChange).toHaveBeenCalledWith(false);
+    expect(state.onTopicChange).toHaveBeenCalledWith(null);
+    expect(state.onSortChange).toHaveBeenCalledWith(DEFAULT_CLUB_SORT);
+    expect(screen.getByRole("button", { name: "club.filters.done" })).toHaveFocus();
+  });
+
+  it("bez zawężeń warstwa nie proponuje czyszczenia, a „Gotowe” ją zamyka", async () => {
+    renderFilters(filterState());
+    await openPanel();
+    expect(screen.queryByRole("button", { name: "club.filters.clear" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "club.filters.done" }));
+    expect(screen.queryByTestId("popover-content")).toBeNull();
+  });
+
+  it("nad dokumentami i terminami zostaje sam dział - reszta nie miałaby czego odsiać", async () => {
+    renderFilters(filterState({ ...EVERYTHING, threadFilters: false }));
+    expect(chips().map((chip) => chip.getAttribute("aria-label"))).toEqual([
+      "club.filters.remove(name=Dyskusje)",
+    ]);
+    // Od `lg` dział wybiera się w szynie, więc przycisk i chip znikają.
+    expect(trigger()).toHaveClass("lg:hidden");
+    expect(screen.getByTestId("club-active-filters")).toHaveClass("lg:hidden");
+
+    await openPanel();
+    expect(screen.queryByRole("button", { name: "club.kind.question" })).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Analizy/ })).toBeVisible();
+  });
+
+  it("bez wątków i bez działów nie ma czego zawężać - przycisku nie ma", () => {
+    renderFilters(filterState({ threadFilters: false, groups: [] }));
+    expect(screen.queryByTestId("club-filters-trigger")).toBeNull();
   });
 });

@@ -244,12 +244,12 @@ export function ClubFeedSocialRow({ left, right }: { left?: ReactNode; right?: R
  * albo przełącznik sekcji w karcie. ROZMIAR SIEDZI NA PODPISIE
  * (`CLUB_FEED_COUNTER_LABEL`), nie na elemencie: globalny atom przycisku
  * wymusza na `<button>` `--fs-button` (`!important`), więc licznik-przycisk
- * miał 12 px obok 11 px kropki i „3 uczestników" w tym samym rzędzie.
+ * miał inny stopień niż kropka i „3 uczestników" w tym samym rzędzie.
  */
 export const CLUB_FEED_COUNTER =
   "rounded-sm transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Podpis licznika - stopień pisma pasa liczników (11 px w skali klubu). */
+/** Podpis licznika - stopień pisma pasa liczników (12 px w skali klubu). */
 export const CLUB_FEED_COUNTER_LABEL = "text-xs";
 
 /** Pas akcji: włos wcięty jak treść, pod nim równe kolumny przycisków. */

@@ -7935,6 +7935,13 @@ html[data-mbb="on"] [data-site-shell] {
   font-size: var(--tt-fs-base);
   line-height: var(--lh-body, 1.6);
 }
+/* Kluby czyta się długo i na telefonie: podpis od 12 px, treść od 14 px.
+   Panel motywu może oba podnieść, nie obniżyć. Musi stać PO regule wspólnej
+   (ta sama specyficzność). */
+[data-club-typography][data-club-typography] {
+  --tt-fs-xs: max(12px, calc(var(--fs-small, 13px) - 1px));
+  --tt-fs-sm: max(14px, var(--fs-small, 13px));
+}
 :is([data-theme-typography], [data-club-typography]):is(
     [data-theme-typography],
     [data-club-typography]

@@ -82,7 +82,7 @@ export function ClubCoverEditor({
         ref={inputRef}
         type="file"
         accept={CLUB_COVER_ACCEPT_ATTR}
-        className="sr-only"
+        hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
           // Reset wartości: bez tego wybranie TEGO SAMEGO pliku po nieudanym

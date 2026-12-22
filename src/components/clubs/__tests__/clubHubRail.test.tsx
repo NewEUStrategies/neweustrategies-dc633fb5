@@ -167,7 +167,7 @@ describe("Spis treści klubu - widoczność sekcji", () => {
     for (const key of PEOPLE) {
       expect(names.some((name) => name.includes(`club.hub.sections.${key}`))).toBe(false);
     }
-    expect(container.querySelector("h3")).toBeNull();
+    expect(container.querySelector("h2, h3")).toBeNull();
   });
 
   it("poziomy pasek przy widocznym składzie pokazuje pełną dziewiątkę", () => {

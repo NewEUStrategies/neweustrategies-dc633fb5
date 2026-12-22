@@ -221,9 +221,9 @@ function SectionTiles({
         if (items.length === 0) return null;
         return (
           <div key={group}>
-            <h3 className="mb-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="mb-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
               {t(`club.hub.sectionGroups.${group satisfies SectionGroup}`)}
-            </h3>
+            </h2>
             <div className="grid grid-cols-2 gap-1.5">
               {items.map((section) => (
                 <SectionTile
@@ -257,9 +257,9 @@ function ContentTiles({ clubSlug }: { clubSlug: string }) {
   ] as const;
   return (
     <div className="mb-2.5">
-      <h3 className="mb-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <h2 className="mb-1.5 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
         {t("club.hub.sectionGroups.content")}
-      </h3>
+      </h2>
       <div className="grid grid-cols-2 gap-1.5">
         {orderedKinds
           .filter((kind) => CLUB_THREAD_KINDS.includes(kind))
@@ -306,7 +306,7 @@ export function ClubHubSectionBar({
   return (
     <nav
       aria-label={t("club.hub.sectionsLabel")}
-      className={cn("-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]", className)}
+      className={cn("-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]", className)}
     >
       {visible.map((section) => {
         const Icon = section.icon;

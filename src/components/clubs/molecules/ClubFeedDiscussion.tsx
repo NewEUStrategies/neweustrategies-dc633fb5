@@ -8,7 +8,7 @@
 // pierwszej poprawce - dokładnie z tego powodu karty strumienia mają jedną
 // powłokę (`ClubFeedCard`).
 //
-// TYPOGRAFIA KLUBU: nazwisko i treść 13 px (`text-sm`), czas i firma 11 px
+// TYPOGRAFIA KLUBU: nazwisko i treść 14 px (`text-sm`), czas i firma 12 px
 // (`text-xs`), akcje stopniem kontrolek (`--fs-button`). Nic nie jest
 // ucinane - nazwisko, firma i tytuł linku zawijają się do kolejnej linii.
 //
@@ -388,7 +388,7 @@ export function ClubFeedDiscussionComposer({
         </Button>
       </div>
       {/* Linia pomocnicza pod polem: podpowiedź o @ po lewej, licznik
-          znaków (dopiero blisko limitu) po prawej - jeden rząd 11 px. */}
+          znaków (dopiero blisko limitu) po prawej - jeden rząd 12 px. */}
       <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
         <p
           id={hintId}

@@ -33,6 +33,7 @@ import {
   clubAboutAction,
   clubAboutErrorKey,
   clubAboutTermKeys,
+  clubJoinRequested,
   clubJoinToastKey,
   clubRulesAcceptVisible,
   myClubNotifyLevel,
@@ -214,6 +215,18 @@ describe("clubAboutAction - co wolno zrobić na tej stronie", () => {
       expect(typeof readKey(clubPl, key), `PL: ${key}`).toBe("string");
       expect(typeof readKey(clubEn, key), `EN: ${key}`).toBe("string");
     }
+  });
+});
+
+describe("clubJoinRequested - prośba, która już leży u prowadzącego", () => {
+  it.each([
+    ["pending", "request", true],
+    ["pending", "open", false],
+    ["left", "request", false],
+    ["active", "request", false],
+    [null, "request", false],
+  ] as const)("status %s przy wejściu %s -> %s", (myStatus, joinPolicy, expected) => {
+    expect(clubJoinRequested({ myStatus, joinPolicy })).toBe(expected);
   });
 });
 

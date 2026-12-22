@@ -34,6 +34,9 @@
 // CZYTAJĄ.
 import { toClubInviteError, toClubNotifyLevel, type ClubNotifyLevel } from "./types";
 
+/** Kotwica karty zasad - trafia do niej menu w nagłówku huba. */
+export const CLUB_RULES_ANCHOR = "zasady";
+
 /** Status członkostwa, który znaczy „jestem w tym klubie". */
 const ACTIVE_STATUS = "active";
 
@@ -107,6 +110,18 @@ export function clubAboutAction(input: ClubAboutActionInput): ClubAboutAction | 
     return { kind: "inviteOnly", noticeKey: "adminClubs.invitations.error.invitation_required" };
   }
   return { kind: "join", labelKey: input.joinPolicy === "open" ? "club.join" : "club.requestJoin" };
+}
+
+/**
+ * Prośba już leży u prowadzącego - wejście pokazuje STAN, nie zachętę do
+ * wysłania drugiej. Przy `open` prośba nie ma na co czekać: ponowne wejście
+ * wpuszcza od razu.
+ */
+export function clubJoinRequested(input: {
+  readonly myStatus: string | null;
+  readonly joinPolicy: string;
+}): boolean {
+  return input.myStatus === "pending" && input.joinPolicy !== "open";
 }
 
 export interface ClubRulesAcceptInput {

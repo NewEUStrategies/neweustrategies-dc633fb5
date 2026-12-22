@@ -1,5 +1,5 @@
-// Szkice rozmów w kartach strumienia (komentarz wpisu, odpowiedź z karty
-// wątku) - poza drzewem Reacta.
+// Szkice pisane w hubie klubu (komentarz wpisu, odpowiedź z karty wątku, wpis
+// na ścianę) - poza drzewem Reacta.
 //
 // DLACZEGO NIE STAN KARTY. Hub podmienia cały strumień na wyniki
 // wyszukiwania, szkielet albo komunikat: klik w #tag w komentarzu, chip działu
@@ -7,6 +7,9 @@
 // znikał wtedy bez słowa - razem z rozwiniętą sekcją - choć autor napisał już
 // pół zdania. Rejestr modułowy przeżywa odmontowanie karty: po powrocie
 // strumienia karta odzyskuje szkic (i sama rozwija rozmowę, w której czeka).
+// Panel pisania nad strumieniem zwija się do jednej linii i znika razem
+// z hubem przy wejściu w wątek - jego tekst wraca tą samą drogą, a panel
+// z czekającym szkicem startuje rozwinięty.
 //
 // ZAKRES. Pamięć karty przeglądarki, bez `sessionStorage`: szkic ma przetrwać
 // przełączenie widoku, nie przeładowanie strony. Na serwerze rejestr się nie
@@ -28,6 +31,11 @@ export function postDraftKey(postId: string): string {
 /** Klucz szkicu odpowiedzi z karty wątku. */
 export function threadDraftKey(threadId: string): string {
   return `thread:${threadId}`;
+}
+
+/** Klucz szkicu wpisu na ścianę klubu; wątek dostaje własny, osobny szkic. */
+export function clubPostDraftKey(clubId: string, threadId: string | null = null): string {
+  return threadId === null ? `club:${clubId}` : `club:${clubId}:${threadId}`;
 }
 
 export function readFeedDraft(key: string): string {
