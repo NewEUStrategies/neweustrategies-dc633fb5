@@ -167,6 +167,36 @@ export const chatPl = {
       error: "Nie udało się przekazać wiadomości.",
       noTargets: "Brak innych rozmów, do których można przekazać.",
     },
+    threadShare: {
+      title: "Wyślij wątek w wiadomości",
+      description:
+        "Odbiorca otrzyma tytuł wątku i odnośnik. Nie dołączamy treści wypowiedzi ani nazwisk.",
+      descriptionClosed:
+        "Odbiorca otrzyma tylko odnośnik. Wątek otworzą wyłącznie osoby, które mają dostęp do klubu.",
+      closedNotice:
+        "Uwaga: adres wątku zawiera nazwę klubu i słowa z tytułu. Wysyłaj go tylko zaufanym osobom.",
+      searchPlaceholder: "Szukaj rozmowy lub osoby",
+      conversations: "Rozmowy",
+      people: "Osoby z sieci kontaktów",
+      noMatches: "Nie znaleziono rozmowy ani osoby o tej nazwie.",
+      empty:
+        "Nie masz jeszcze rozmów ani kontaktów. Najpierw dodaj kogoś do swojej sieci kontaktów.",
+      loadError: "Nie udało się wczytać listy. Spróbuj ponownie.",
+      sent: "Wątek został wysłany.",
+      openConversation: "Otwórz rozmowę",
+      refused: "Nie można wysłać wiadomości do tej osoby.",
+      refusedCircle: "Nie można wysłać wiadomości do tego kręgu.",
+      sendError: "Nie udało się wysłać wątku. Odnośnik jest zapisany jako szkic w tej rozmowie.",
+      circleTitle: "Krąg roboczy",
+      circleHint:
+        "Nikogo z wątku nie dodajemy automatycznie. Wybierz osoby ze swojej sieci kontaktów. Członkowie kręgu widzą nawzajem swoje nazwiska.",
+      circleFirstMessage: "Pierwszą wiadomością będzie odnośnik do wątku.",
+      circleHintChatham:
+        "W tym wątku obowiązuje reguła Chatham House. Nie ujawniaj, kto brał w nim udział.",
+      circleCreated: "Krąg został utworzony. Odnośnik do wątku jest pierwszą wiadomością.",
+      circleSendError:
+        "Krąg został utworzony, ale nie udało się wysłać odnośnika. Jest zapisany jako szkic.",
+    },
     uploadRateLimited: "Zbyt wiele przesłanych plików - odczekaj chwilę.",
     unreadDivider_one: "{{count}} nieprzeczytana wiadomość",
     unreadDivider_few: "{{count}} nieprzeczytane wiadomości",
@@ -668,6 +698,35 @@ export const chatEn = {
       sent: "Message forwarded",
       error: "Could not forward the message.",
       noTargets: "No other conversations to forward to.",
+    },
+    threadShare: {
+      title: "Send this thread in a message",
+      description:
+        "The recipient will get the thread title and a link. We do not include any post text or names.",
+      descriptionClosed:
+        "The recipient will get the link only. The thread opens only for people who have access to the club.",
+      closedNotice:
+        "Please note: the thread address contains the club name and words from the title. Send it only to people you trust.",
+      searchPlaceholder: "Search for a conversation or a person",
+      conversations: "Conversations",
+      people: "People in your network",
+      noMatches: "No conversation or person matches this name.",
+      empty: "You have no conversations or contacts yet. Add someone to your network first.",
+      loadError: "Could not load the list. Please try again.",
+      sent: "The thread has been sent.",
+      openConversation: "Open conversation",
+      refused: "A message cannot be sent to this person.",
+      refusedCircle: "A message cannot be sent to this circle.",
+      sendError: "Could not send the thread. The link is saved as a draft in this conversation.",
+      circleTitle: "Working circle",
+      circleHint:
+        "Nobody from the thread is added automatically. Choose people from your network. Circle members can see each other's names.",
+      circleFirstMessage: "The first message will be a link to the thread.",
+      circleHintChatham:
+        "This thread follows the Chatham House Rule. Do not reveal who took part in it.",
+      circleCreated: "The circle has been created. The link to the thread is the first message.",
+      circleSendError:
+        "The circle has been created, but the link could not be sent. It is saved as a draft.",
     },
     uploadRateLimited: "Too many uploads - please wait a moment.",
     unreadDivider_one: "{{count}} unread message",

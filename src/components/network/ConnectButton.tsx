@@ -26,6 +26,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
+import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
+import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
 import { useStartConversation } from "@/lib/chat/useConversations";
 import {
   NO_CONNECTION,
@@ -56,6 +58,8 @@ export interface ConnectButtonProps {
   compact?: boolean;
   /** Wariant „tylko ikona" (h-8 w-8) - do gęstych pasków akcji na profilu. */
   iconOnly?: boolean;
+  /** Podpis widoczny także na telefonie - `compact` chowa go tam domyślnie. */
+  showLabel?: boolean;
   className?: string;
 }
 
@@ -65,6 +69,7 @@ export function ConnectButton({
   state,
   compact,
   iconOnly,
+  showLabel,
   className,
 }: ConnectButtonProps) {
   const { t } = useTranslation();
@@ -101,7 +106,12 @@ export function ConnectButton({
 
   const busy = send.isPending || respond.isPending || cancel.isPending || remove.isPending;
   const size = iconOnly ? "icon" : compact ? "sm" : "default";
-  const iconOnlyClass = iconOnly ? "h-8 w-8 shrink-0" : "";
+  // Z podpisem ta sama wysokość, co „Napisz” z `DirectMessageButton` obok.
+  const sizeClass = iconOnly ? "h-8 w-8 shrink-0" : showLabel ? "h-8" : "";
+  const labelClass = cn(compact && !showLabel && "hidden sm:inline");
+  // Na liście osób zaproszenie powtarza się przy większości wierszy - pełne
+  // wypełnienie robiło z niej ścianę koloru, głośniejszą od samych nazwisk.
+  const calmInvite = iconOnly || (compact && showLabel);
   // Wspólny hover dla akcji ikonowych na pasku profilu - miękkie tło brandu +
   // wybarwienie ikony, żeby wszystkie CTA reagowały tak samo.
   const iconHoverClass = iconOnly
@@ -142,10 +152,10 @@ export function ConnectButton({
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant={iconOnly ? "outline" : "default"}
+            variant={calmInvite ? "outline" : "default"}
             size={size}
             disabled={busy}
-            className={cn("group gap-1.5", iconOnlyClass, iconHoverClass, className)}
+            className={cn("group gap-1.5", sizeClass, iconHoverClass, className)}
             aria-label={`${t("network.connect")}: ${displayName}`}
             title={iconOnly ? t("network.connect") : undefined}
           >
@@ -154,7 +164,7 @@ export function ConnectButton({
               aria-hidden
             />
             {!iconOnly && (
-              <span className={cn(compact && "hidden sm:inline")}>
+              <span className={labelClass}>
                 {compact ? t("network.connectShort") : t("network.connect")}
               </span>
             )}
@@ -197,15 +207,15 @@ export function ConnectButton({
           variant="outline"
           size={size}
           disabled={busy}
-          className={cn("gap-1.5 text-muted-foreground", iconOnlyClass, iconHoverClass, className)}
+          className={cn("gap-1.5 text-muted-foreground", sizeClass, iconHoverClass, className)}
           title={iconOnly ? t("network.pendingOut") : t("network.pendingOutHint")}
-          aria-label={`${t("network.withdraw")}: ${displayName}`}
+          // Widoczny podpis należy do nazwy przycisku - sterowanie głosem szuka
+          // tego słowa, które widać.
+          aria-label={`${showLabel ? `${t("network.pendingOut")}. ` : ""}${t("network.withdraw")}: ${displayName}`}
           onClick={() => setConfirm("withdraw")}
         >
           <Clock className="h-3.5 w-3.5" aria-hidden />
-          {!iconOnly && (
-            <span className={cn(compact && "hidden sm:inline")}>{t("network.pendingOut")}</span>
-          )}
+          {!iconOnly && <span className={labelClass}>{t("network.pendingOut")}</span>}
         </Button>
 
         <ConfirmDialog
@@ -234,7 +244,7 @@ export function ConnectButton({
             type="button"
             size={size}
             disabled={busy}
-            className={cn("gap-1.5", iconOnlyClass)}
+            className={cn("gap-1.5", sizeClass)}
             aria-label={`${t("network.accept")}: ${displayName}`}
             title={iconOnly ? t("network.accept") : undefined}
             onClick={() => {
@@ -249,16 +259,14 @@ export function ConnectButton({
             }}
           >
             <Check className="h-3.5 w-3.5" aria-hidden />
-            {!iconOnly && (
-              <span className={cn(compact && "hidden sm:inline")}>{t("network.accept")}</span>
-            )}
+            {!iconOnly && <span className={labelClass}>{t("network.accept")}</span>}
           </Button>
           <Button
             type="button"
             variant="ghost"
             size={size}
             disabled={busy}
-            className={cn("gap-1 text-muted-foreground", iconOnlyClass)}
+            className={cn("gap-1 text-muted-foreground", sizeClass)}
             aria-label={`${t("network.decline")}: ${displayName}`}
             title={iconOnly ? t("network.decline") : undefined}
             onClick={() => setConfirm("decline")}
@@ -299,7 +307,7 @@ export function ConnectButton({
             disabled={busy}
             className={cn(
               "gap-1.5 transition-colors hover:bg-brand/10 hover:text-brand hover:border-brand/40 [&_svg]:transition-colors",
-              iconOnlyClass,
+              sizeClass,
               iconHoverClass,
               className,
             )}
@@ -310,9 +318,7 @@ export function ConnectButton({
               className="h-3.5 w-3.5 text-emerald-600 group-hover:text-brand dark:text-emerald-400"
               aria-hidden
             />
-            {!iconOnly && (
-              <span className={cn(compact && "hidden sm:inline")}>{t("network.connected")}</span>
-            )}
+            {!iconOnly && <span className={labelClass}>{t("network.connected")}</span>}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-56 p-1.5">
@@ -322,28 +328,21 @@ export function ConnectButton({
             className="flex w-full items-center gap-2 rounded-[4px] px-2.5 py-2 text-sm hover:bg-muted disabled:opacity-50"
             onClick={() => {
               setConnectedOpen(false);
-              // Forma obiektowa (nie samo id): przy odmowie „expert requires
-              // request" useStartConversation otwiera ExpertRequestDialog przez
-              // bus i bierze z niej prefill odbiorcy. Wersja z gołym id
-              // otwierała ten dialog bez nazwy osoby.
+              // Forma obiektowa (nie samo id): przy bramce eksperta
+              // useStartConversation otwiera ExpertRequestDialog przez bus
+              // i bierze z niej prefill odbiorcy. Wersja z gołym id otwierała
+              // ten dialog bez nazwy osoby.
               startChat.mutate(
                 { peerId: userId, peerName: displayName },
                 {
                   onSuccess: (conversationId) => openChatWindow({ conversationId }),
                   onError: (err) => {
-                    const msg = err instanceof Error ? err.message : "";
+                    const kind = classifyStartConversationError(err);
                     // ExpertRequestDialog otwiera się z busa (useStartConversation) -
                     // toast byłby duplikatem tej samej informacji.
-                    if (msg.includes("chat: expert requires request")) return;
-                    if (msg.includes("chat: tier disabled")) {
-                      toast.error(t("expertRequest.chatGate.tierDisabledToast"), {
-                        action: {
-                          label: t("expertRequest.chatGate.openPricing"),
-                          onClick: () => {
-                            window.location.href = "/pricing";
-                          },
-                        },
-                      });
+                    if (kind === "expertGate") return;
+                    if (kind === "tierDisabled") {
+                      toastChatTierUpsell(t);
                       return;
                     }
                     toast.error(t("network.startError"));

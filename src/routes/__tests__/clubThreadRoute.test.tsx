@@ -523,6 +523,12 @@ vi.mock("@/components/clubs/molecules/ClubReportButton", () => ({
     <span data-testid="report" data-target-type={targetType} data-target-id={targetId} />
   ),
 }));
+vi.mock("@/components/clubs/molecules/ClubThreadChatActions", () => ({
+  ClubThreadChatActions: (props: Record<string, unknown>) => {
+    h.props.chatActions = props;
+    return <span data-testid="chat-actions" />;
+  },
+}));
 vi.mock("@/components/clubs/molecules/ClubInlineEditor", () => ({
   ClubInlineEditor: ({
     idPrefix,
@@ -1468,6 +1474,41 @@ describe("post otwierający - reakcje, obserwowanie, redakcja, zgłoszenie", () 
     expect(screen.queryByTestId("report")).toBeNull();
     expect(screen.queryByLabelText("club.editor.edit")).toBeNull();
     expect(h.props.workspace.userId).toBeNull();
+  });
+});
+
+describe("post otwierający - droga z wątku do czatu", () => {
+  it("dostaje klub, dział, wątek i regułę autorstwa", async () => {
+    h.thread = threadRow({ status: "open", attribution_mode: "chatham" });
+    await mount();
+    expect(h.props.chatActions).toEqual({
+      clubId: CLUB_IDS.club,
+      clubSlug: SLUG,
+      clubVisibility: "public",
+      groupId: CLUB_IDS.group,
+      threadSlug: THREAD,
+      threadTitle: "Ceny energii w pakiecie zimowym",
+      threadStatus: "open",
+      attributionMode: "chatham",
+    });
+  });
+
+  it("autor wątku anonimowego widzi DOKŁADNIE to samo, co każdy inny - i nic nie niesie autorstwa", async () => {
+    const masked = {
+      attribution_mode: "anonymous_allowed",
+      is_anonymous: true,
+      author_name: null,
+      author_alias: "A7",
+    };
+    h.thread = threadRow({ ...masked, author_id: null });
+    await mount();
+    const seenByOthers = h.props.chatActions;
+    cleanup();
+
+    h.thread = threadRow({ ...masked, author_id: CLUB_IDS.me });
+    await mount();
+    expect(h.props.chatActions).toEqual(seenByOthers);
+    expect(JSON.stringify(h.props.chatActions)).not.toMatch(/user-|A7|author/i);
   });
 });
 

@@ -32,6 +32,7 @@ import {
   type MutationStub,
   type QueryStub,
 } from "@/test/network/fixtures";
+import { EXPERT_GATE_SENTINELS } from "@/lib/chat/startConversationErrors";
 import type { ConnectionState } from "@/lib/network/useConnections";
 
 type StatusesStub = QueryStub<ReadonlyMap<string, ConnectionState>>;
@@ -119,16 +120,18 @@ function resolved(state: ConnectionState): void {
 interface RenderOptions {
   state?: ConnectionState;
   compact?: boolean;
+  showLabel?: boolean;
   iconOnly?: boolean;
 }
 
-function renderButton({ state, compact, iconOnly }: RenderOptions = {}) {
+function renderButton({ state, compact, showLabel, iconOnly }: RenderOptions = {}) {
   return renderWithQueryClient(
     <ConnectButton
       userId={NETWORK_IDS.peer}
       displayName={PEER_NAME}
       state={state}
       compact={compact}
+      showLabel={showLabel}
       iconOnly={iconOnly}
     />,
   );
@@ -250,6 +253,38 @@ describe("ConnectButton - stan none (zaproszenie)", () => {
     const label = screen.getByText(k("network.connectShort"));
     expect(label.className).toContain("hidden");
     expect(label.className).toContain("sm:inline");
+  });
+
+  it.each([
+    ["none", "network.connectShort"],
+    ["pending_out", "network.pendingOut"],
+    ["pending_in", "network.accept"],
+    ["connected", "network.connected"],
+  ] as const)("showLabel (%s): podpis widoczny także na telefonie, wysokość h-8", (status, key) => {
+    renderButton({ state: stateFor(status), compact: true, showLabel: true });
+    const label = screen.getByText(k(key));
+    expect(label.className).not.toContain("hidden");
+    expect(label.closest("button")?.className).toContain("h-8");
+  });
+
+  it("widoczne „Wysłano” należy do nazwy przycisku - bez tego sterowanie głosem go nie znajdzie", () => {
+    renderButton({ state: stateFor("pending_out"), compact: true, showLabel: true });
+    expect(
+      screen.getByRole("button", {
+        name: `${k("network.pendingOut")}. ${k("network.withdraw")}: ${PEER_NAME}`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("na liście z podpisami zaproszenie jest obrysowane, a w pojedynczym miejscu wypełnione", () => {
+    const invite = () =>
+      screen.getByRole("button", { name: `${k("network.connect")}: ${PEER_NAME}` });
+    const { unmount } = renderButton({ state: connectionState(), compact: true, showLabel: true });
+    expect(invite().className).toContain("bg-background");
+    expect(invite().className).not.toContain("bg-primary");
+    unmount();
+    renderButton({ state: connectionState(), showLabel: true });
+    expect(invite().className).toContain("bg-primary");
   });
 
   it("wariant iconOnly: bez tekstu, kwadrat h-8 w-8, tooltip w title", () => {
@@ -500,8 +535,8 @@ describe("ConnectButton - stan connected (w sieci)", () => {
     expect(h.openChatWindow).toHaveBeenCalledWith({ conversationId: NETWORK_IDS.conversation });
   });
 
-  it("bramka eksperta: żaden toast (dialog zapytania otwiera się z busa)", () => {
-    h.startChat = failingMutation<StartChatVars, string>("chat: expert requires request");
+  it.each(EXPERT_GATE_SENTINELS)("%s: żaden toast (dialog otwiera się z busa)", (text) => {
+    h.startChat = failingMutation<StartChatVars, string>(text);
     renderButton({ state: stateFor("connected") });
     clickMain(connectedName());
     fireEvent.click(screen.getByRole("button", { name: k("network.messageAction") }));
@@ -531,14 +566,15 @@ describe("ConnectButton - stan connected (w sieci)", () => {
     expect(h.toastError).toHaveBeenCalledWith(k("network.startError"));
   });
 
-  it("odrzucenie nie będące instancją Error: nie udaje bramki, leci ogólny komunikat", () => {
-    // Gałąź obronna `err instanceof Error` - inaczej wzorzec „chat: tier
-    // disabled" z obcego obiektu otwierałby toast bramki bez podstaw.
+  it("odmowa jako zwykły obiekt (tak oddaje ją klient Supabase) jest rozpoznana tak samo", () => {
     h.startChat = failingMutation<StartChatVars, string>(structuralError("chat: tier disabled"));
     renderButton({ state: stateFor("connected") });
     clickMain(connectedName());
     fireEvent.click(screen.getByRole("button", { name: k("network.messageAction") }));
-    expect(h.toastError).toHaveBeenCalledWith(k("network.startError"));
+    expect(h.toastError).toHaveBeenCalledWith(
+      k("expertRequest.chatGate.tierDisabledToast"),
+      expect.anything(),
+    );
   });
 
   it("start rozmowy w locie: akcja wiadomości zablokowana", () => {

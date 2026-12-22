@@ -1139,6 +1139,10 @@ export const clubPl = {
       retry: "Spróbuj ponownie",
     },
     repliesTruncated: "Pokazano {{shown}} z {{total}} odpowiedzi.",
+    chatBridge: {
+      send: "Wyślij w wiadomości",
+      circle: "Utwórz krąg roboczy",
+    },
     report: {
       action: "Zgłoś",
       title: "Zgłoś wpis do moderacji",
@@ -3154,6 +3158,10 @@ export const clubEn = {
       retry: "Try again",
     },
     repliesTruncated: "Showing {{shown}} of {{total}} replies.",
+    chatBridge: {
+      send: "Send in a message",
+      circle: "Create a working circle",
+    },
     report: {
       action: "Report",
       title: "Report this post",

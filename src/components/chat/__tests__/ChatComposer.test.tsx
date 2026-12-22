@@ -19,7 +19,7 @@ import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/attachments";
-import { __resetDraftsForTests, getDraft, setDraft } from "@/lib/chat/drafts";
+import { __resetDraftsForTests, appendDraft, getDraft, setDraft } from "@/lib/chat/drafts";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
 import type { RecordedVoice } from "@/lib/chat/voice";
 
@@ -305,6 +305,19 @@ describe("wysyłka tekstu", () => {
     setDraft(CHAT_IDS.me, CHAT_IDS.conversation, "niedokończone zdanie");
     renderComposer();
     expect(textarea().value).toBe("niedokończone zdanie");
+  });
+
+  it("tekst dopisany do szkicu spoza pola widać w otwartej rozmowie i kolejny znak go nie kasuje", async () => {
+    renderComposer();
+    type("Zaczęta myśl");
+    act(() => appendDraft(CHAT_IDS.me, "inna-rozmowa", "cudzy dopisek"));
+    expect(textarea().value).toBe("Zaczęta myśl");
+    act(() => appendDraft(CHAT_IDS.me, CHAT_IDS.conversation, "https://example.com/club/a/t/b"));
+    expect(textarea().value).toBe("Zaczęta myśl\nhttps://example.com/club/a/t/b");
+    type(`${textarea().value}!`);
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe(
+      "Zaczęta myśl\nhttps://example.com/club/a/t/b!",
+    );
   });
 });
 

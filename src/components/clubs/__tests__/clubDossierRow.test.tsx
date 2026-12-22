@@ -638,6 +638,21 @@ describe("ClubDossierRow - warianty i gałęzie", () => {
     expect(maFragmentKlasy(container, "opacity-70")).toBe(false);
   });
 
+  it("przy pełnej treści pas akcji nie jest przygaszony - podpisy muszą być czytelne bez najazdu", () => {
+    const { container } = render(
+      <ClubDossierRow
+        tone="question"
+        icon={<svg />}
+        title="Tytuł"
+        footer={<button type="button">AKCJA</button>}
+      >
+        <p>Treść wątku</p>
+      </ClubDossierRow>,
+    );
+    expect(screen.getByRole("button", { name: "AKCJA" })).toBeInTheDocument();
+    expect(maFragmentKlasy(container, "opacity-70")).toBe(false);
+  });
+
   it("`footer` zostaje w DOM przy braku najazdu - inaczej klawiatura go nie osiągnie", () => {
     const { container } = render(
       <ClubDossierRow

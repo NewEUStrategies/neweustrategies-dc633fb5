@@ -23,6 +23,9 @@
 //   5. ZMIANA ROLI: prowadzący dostaje kontrolkę przy CUDZYCH wierszach i ani
 //      jednej roli podwyższonej w dropliście, a wynik mutacji ma widoczne oba
 //      końce (potwierdzenie i błąd).
+//   6. KONTAKT PRZY OSOBIE: relacje z całą stroną jadą JEDNYM zapytaniem bez
+//      własnego identyfikatora, a przycisk stoi obok odnośnika do profilu i nie
+//      pojawia się, dopóki relacja nie jest znana.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE.
 // - REGUŁ SKŁADU: bramka, strona, zawężenie roli, zbiór ról do wyboru,
@@ -78,6 +81,12 @@ const h = vi.hoisted(() => ({
   fetchCalls: 0,
   /** Propsy każdego wyrenderowanego `ClubErrorNotice`. */
   notices: [] as { onRetry?: () => void }[],
+  /** Odpowiedź `useConnectionStatuses`; `undefined` = w drodze albo awaria. */
+  statuses: undefined as ReadonlyMap<string, unknown> | undefined,
+  statusesLoading: false,
+  /** Listy osób, o które trasa zapytała - po jednej na render. */
+  statusIds: [] as (readonly string[])[],
+  networkEnabled: true,
 }));
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -131,6 +140,18 @@ vi.mock("@/lib/clubs/useClubNetwork", () => ({
     return { data: h.signal };
   },
 }));
+vi.mock("@/lib/network/useConnections", () => ({
+  useConnectionStatuses: (ids: readonly string[]) => {
+    h.statusIds.push(ids);
+    return { data: h.statuses, isLoading: h.statusesLoading };
+  },
+}));
+vi.mock("@/lib/community/useCommunityModules", () => ({
+  useCommunityModules: () => ({ connections_enabled: h.networkEnabled }),
+}));
+vi.mock("@/components/network/MessageOrConnectButton", async () =>
+  (await import("@/test/clubs/networkScreenStubs")).messageOrConnectStub(),
+);
 vi.mock("@/components/clubs/molecules/ClubErrorNotice", () => ({
   ClubErrorNotice: (props: { onRetry?: () => void }) => {
     h.notices.push(props);
@@ -249,6 +270,10 @@ beforeEach(() => {
   h.ukladZdegradowal = false;
   h.fetchCalls = 0;
   h.notices = [];
+  h.statuses = undefined;
+  h.statusesLoading = false;
+  h.statusIds = [];
+  h.networkEnabled = true;
 });
 
 // --- nagłówek i loader ------------------------------------------------------
@@ -536,6 +561,94 @@ describe("wiersz składu - co wolno pokazać przy nazwisku", () => {
     const names = screen.getAllByRole("listitem").map((item) => item.textContent ?? "");
     expect(names[0]).toContain("Zofia Lis");
     expect(names[1]).toContain("Anna Nowak");
+  });
+});
+
+// --- kontakt przy osobie ------------------------------------------------------
+
+describe("kontakt przy osobie w składzie", () => {
+  const OTHER = "user-inny";
+  const status = (value: string) => ({
+    status: value,
+    connectionId: null,
+    canRequest: value === "none",
+    respondedAt: null,
+  });
+
+  beforeEach(() => {
+    h.membersData = membersPage(
+      [
+        clubMemberRow({ user_id: CLUB_IDS.me, display_name: "Moje Konto", slug: "moje-konto" }),
+        clubMemberRow({ user_id: CLUB_IDS.member, display_name: "Anna Nowak", slug: "anna-nowak" }),
+        clubMemberRow({ user_id: OTHER, display_name: "Jan Kowalski", slug: "" }),
+      ],
+      3,
+    );
+    h.statuses = new Map([
+      [CLUB_IDS.member, status("connected")],
+      [OTHER, status("none")],
+    ]);
+  });
+
+  it("relacje jadą JEDNĄ listą na całą stronę, bez własnego identyfikatora", async () => {
+    await mount();
+    expect(h.statusIds.length).toBeGreaterThan(0);
+    for (const ids of h.statusIds) expect(ids).toEqual([CLUB_IDS.member, OTHER]);
+    // Ta sama tablica przy każdym renderze - nowa zmieniałaby klucz zapytania.
+    expect(new Set(h.statusIds).size).toBe(1);
+  });
+
+  it("przycisk ma widoczny podpis i gotowy stan relacji, a przy własnym wierszu go nie ma", async () => {
+    await mount();
+    const buttons = screen.getAllByTestId("kontakt");
+    expect(buttons.map((button) => button.dataset.userId)).toEqual([CLUB_IDS.member, OTHER]);
+    expect(buttons.map((button) => button.dataset.connectionStatus)).toEqual(["connected", "none"]);
+    for (const button of buttons) {
+      expect(button).toHaveAttribute("data-show-label", "true");
+      expect(button).toHaveAttribute("data-compact", "true");
+    }
+  });
+
+  it("przycisk stoi OBOK odnośnika do profilu, nigdy w nim", async () => {
+    await mount();
+    for (const button of screen.getAllByTestId("kontakt")) {
+      expect(button.closest("a")).toBeNull();
+    }
+    expect(screen.getByRole("link", { name: /Anna Nowak/ })).toBeInTheDocument();
+  });
+
+  it("dopóki relacje nie są znane (w drodze albo awaria), nie ma żadnego przycisku", async () => {
+    h.statuses = undefined;
+    await mount();
+    expect(screen.getByText("Anna Nowak")).toBeInTheDocument();
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("w trakcie zapytania stoi puste miejsce na przycisk - przy każdym poza własnym wierszem", async () => {
+    h.statuses = undefined;
+    h.statusesLoading = true;
+    await mount();
+    const row = (name: string) => screen.getByText(name).closest("li");
+    for (const name of ["Anna Nowak", "Jan Kowalski"]) {
+      expect(row(name)?.querySelector("[aria-hidden='true'].h-8")).not.toBeNull();
+    }
+    expect(row("Moje Konto")?.querySelector("[aria-hidden='true'].h-8")).toBeNull();
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("wyłączona sieć kontaktów: trasa o nikogo nie pyta", async () => {
+    h.networkEnabled = false;
+    h.statuses = undefined;
+    await mount();
+    for (const ids of h.statusIds) expect(ids).toEqual([]);
+    expect(screen.queryByTestId("kontakt")).toBeNull();
+  });
+
+  it("gość oglądający jawny skład nie pyta o relacje, których nie ma", async () => {
+    h.user = null;
+    h.statuses = undefined;
+    await mount();
+    for (const ids of h.statusIds) expect(ids).toEqual([]);
   });
 });
 

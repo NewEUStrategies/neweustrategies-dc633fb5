@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { subscribeToTable, type TableSubscriptionSpec } from "@/lib/realtime/tableChannelHub";
 import { chatKeys } from "./keys";
+import { classifyStartConversationError } from "./startConversationErrors";
 import type {
   ChatContactHit,
   ConversationRow,
@@ -275,8 +276,9 @@ export function usePeopleSearch(query: string, limit = 20): UseQueryResult<ChatC
  * Open (or create) the direct conversation with a peer.
  *
  * Serwer bramkuje kontakt (sieć + tier + status ekspert):
- *  - `chat: expert requires request` -> otwieramy globalny ExpertRequestDialog
- *    (bus w `expertRequestDialogBus`) zamiast toastu; UI od razu wie, że
+ *  - bramka eksperta (`chat: expert requires inmail`, dawniej `... request`)
+ *    -> otwieramy globalny ExpertRequestDialog (bus w
+ *    `expertRequestDialogBus`) zamiast toastu; UI od razu wie, że
  *    użytkownik z tierem Plus/Pro musi wysłać sformalizowane zapytanie do eksperta.
  *  - inne błędy propagujemy do callera (toast / komunikat kontekstowy).
  */
@@ -294,7 +296,7 @@ export function useStartConversation() {
       if (error) {
         // Serwer sygnalizuje bramkę ekspertów: otwórz dialog „Zapytanie do
         // eksperta" z prefillem odbiorcy zamiast pokazywać nagi błąd.
-        if ((error.message ?? "").includes("chat: expert requires request")) {
+        if (classifyStartConversationError(error) === "expertGate") {
           const { openExpertRequestDialog } = await import("./expertRequestDialogBus");
           openExpertRequestDialog({
             recipientId: peerId,
