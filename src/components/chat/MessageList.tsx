@@ -30,7 +30,7 @@ const NO_REACTIONS: ReactionRow[] = [];
 const NO_STARS: ReadonlySet<string> = new Set<string>();
 
 // Stuknięcie w kontrolkę wewnątrz dymka (link, zdjęcie, głosówka) należy do niej.
-const OWN_TAP = "a,button,audio,video,input,textarea,[role=button],[role=toolbar]";
+const OWN_TAP = "a,button,audio,video,input,textarea,[role=button],[id^=chat-actions-]";
 
 export interface MessageListProps {
   lang: ChatLang;

@@ -102,16 +102,16 @@ function renderList(overrides: Partial<MessageListProps> = {}) {
   return { ...view, props };
 }
 
-const toolbar = () => screen.queryByRole("toolbar", { name: L.messageActions });
-const openToolbar = () => screen.getByRole("toolbar", { name: L.messageActions });
-const action = (name: string) => within(openToolbar()).getByRole("button", { name });
+const actions = () => screen.queryByRole("group", { name: L.messageActions });
+const openActions = () => screen.getByRole("group", { name: L.messageActions });
+const action = (name: string) => within(openActions()).getByRole("button", { name });
 const actionNames = () =>
-  within(openToolbar())
+  within(openActions())
     .getAllByRole("button")
     .map((button) => button.getAttribute("aria-label"));
 /** Wiadomość, pod którą stoi rząd. */
 const openFor = () =>
-  toolbar()?.closest<HTMLElement>("[data-message-id]")?.dataset.messageId ?? null;
+  actions()?.closest<HTMLElement>("[data-message-id]")?.dataset.messageId ?? null;
 
 beforeEach(() => {
   coarse = true;
@@ -148,24 +148,24 @@ afterEach(() => {
 describe("stuknięcie w dymek", () => {
   it("otwiera rząd tej jednej wiadomości, a drugie stuknięcie go zamyka", () => {
     renderList();
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
 
     fireEvent.click(screen.getByText(THEIRS));
     expect(openFor()).toBe("m-their");
 
     fireEvent.click(screen.getByText(THEIRS));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("w innym dymku przenosi rząd, a w pustym miejscu go zamyka", () => {
     renderList();
     fireEvent.click(screen.getByText(THEIRS));
     fireEvent.click(screen.getByText(MINE));
-    expect(screen.getAllByRole("toolbar")).toHaveLength(1);
+    expect(screen.getAllByRole("group")).toHaveLength(1);
     expect(openFor()).toBe("m-mine");
 
     fireEvent.click(screen.getByRole("log"));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("w link, zdjęcie albo głosówkę należy do nich, nie do rzędu", () => {
@@ -188,11 +188,11 @@ describe("stuknięcie w dymek", () => {
       once: true,
     });
     fireEvent.click(screen.getByRole("link"));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Zdjęcie testowe" }));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
     fireEvent.click(screen.getByTestId("audio"));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("w podgląd zdjęcia narysowany w portalu nie rusza rzędu", () => {
@@ -216,14 +216,14 @@ describe("stuknięcie w dymek", () => {
     vi.spyOn(selection, "isCollapsed", "get").mockReturnValue(false);
     vi.spyOn(window, "getSelection").mockReturnValue(selection);
     fireEvent.click(screen.getByText(THEIRS));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("myszą nie otwiera niczego - tam działa rząd po najechaniu", () => {
     coarse = false;
     renderList();
     fireEvent.click(screen.getByText(THEIRS));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("wysyłana, nieudana i cofnięta wiadomość nie mają rzędu ani przełącznika", () => {
@@ -236,7 +236,7 @@ describe("stuknięcie w dymek", () => {
     });
     for (const text of ["W locie", "Nieudana", L.deletedMessage]) {
       fireEvent.click(screen.getByText(text));
-      expect(toolbar()).toBeNull();
+      expect(actions()).toBeNull();
     }
     expect(screen.queryByRole("button", { name: L.messageActions })).toBeNull();
   });
@@ -246,7 +246,7 @@ describe("stuknięcie w dymek", () => {
     const before = new Map(h.textRenders);
     fireEvent.click(screen.getByText(THEIRS));
     fireEvent.click(screen.getByText(MINE));
-    expect(toolbar()).not.toBeNull();
+    expect(actions()).not.toBeNull();
     expect(h.textRenders).toEqual(before);
   });
 });
@@ -270,7 +270,7 @@ describe("zawartość rzędu", () => {
     expect(actionNames()).toHaveLength(6);
     fireEvent.click(action(L.reportMessage));
     expect(onReport).toHaveBeenCalledWith(theirMessage);
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("własna wiadomość dokłada edycję (tylko w oknie edycji) i usuwanie", () => {
@@ -298,7 +298,7 @@ describe("zawartość rzędu", () => {
   it("każdy przycisk ma cel 44 px", () => {
     renderList();
     fireEvent.click(screen.getByText(MINE));
-    for (const button of within(openToolbar()).getAllByRole("button")) {
+    for (const button of within(openActions()).getAllByRole("button")) {
       expect(button.className).toContain("h-11");
       expect(button.className).toContain("w-11");
     }
@@ -320,7 +320,7 @@ describe("działania", () => {
     fireEvent.click(action(name));
     expect(props[handler]).toHaveBeenCalledTimes(1);
     expect(props[handler]).toHaveBeenCalledWith(...args);
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("kopiowanie potwierdza skutek, a przy odmowie przeglądarki mówi o niej", async () => {
@@ -329,7 +329,7 @@ describe("działania", () => {
     fireEvent.click(action(L.copyMessage));
     expect(clipboardWrite).toHaveBeenCalledWith(THEIRS);
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith(L.messageCopied));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
 
     clipboardWrite.mockRejectedValueOnce(new Error("odmowa"));
     fireEvent.click(screen.getByText(THEIRS));
@@ -351,7 +351,7 @@ describe("działania", () => {
     fireEvent.click(action("❤️"));
     expect(props.onReact).toHaveBeenCalledTimes(1);
     expect(props.onReact).toHaveBeenCalledWith(theirMessage, "❤️", "👍");
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("z emotek da się wrócić do działań bez wybierania", () => {
@@ -389,7 +389,7 @@ describe("przycisk powrotu na dół", () => {
     expect(action(L.deleteMessage)).toBeInTheDocument();
     expect(down()).toBeNull();
     fireEvent.click(screen.getByText(MINE));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
     expect(down()).toBeInTheDocument();
   });
 });
@@ -421,7 +421,7 @@ describe("zamykanie bez wyboru", () => {
     renderList();
     fireEvent.click(screen.getByText(THEIRS));
     fireEvent.focusIn(screen.getByLabelText("Pole testowe"));
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 
   it("Escape chowa rząd, oddaje fokus przełącznikowi i nie zamyka okna rozmowy", () => {
@@ -435,12 +435,12 @@ describe("zamykanie bez wyboru", () => {
     const toggle = screen.getAllByRole("button", { name: L.messageActions })[0];
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(toggle.getAttribute("aria-controls")).toBe(openToolbar().id);
+    expect(toggle.getAttribute("aria-controls")).toBe(openActions().id);
 
     const reply = action(L.reply);
     reply.focus();
     fireEvent.keyDown(reply, { key: "Escape" });
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
     expect(document.activeElement).toBe(toggle);
     expect(onKeyDown).not.toHaveBeenCalled();
   });
@@ -449,6 +449,6 @@ describe("zamykanie bez wyboru", () => {
     const { rerender } = render(<MessageList {...listProps()} />);
     fireEvent.click(screen.getByText(THEIRS));
     rerender(<MessageList {...listProps({ messages: [mineMessage] })} />);
-    expect(toolbar()).toBeNull();
+    expect(actions()).toBeNull();
   });
 });

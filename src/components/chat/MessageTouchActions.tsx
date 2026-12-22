@@ -112,7 +112,7 @@ export function MessageTouchActions({
       <div
         ref={ref}
         id={id}
-        role="toolbar"
+        role="group"
         aria-label={t("chat.messageActions")}
         // Historia jest dziennikiem `aria-live` - rząd nie jest nową wiadomością.
         aria-live="off"
