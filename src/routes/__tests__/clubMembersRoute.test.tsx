@@ -61,6 +61,7 @@ const h = vi.hoisted(() => ({
   /** Argumenty, z jakimi trasa zawołała `useClubMembers`. */
   membersArgs: null as Record<string, unknown> | null,
   signal: null as unknown,
+  signalLoading: false,
   /** Argumenty, z jakimi trasa zawołała `useClubRosterSignal`. */
   signalArgs: null as Record<string, unknown> | null,
   user: null as { id: string } | null,
@@ -137,7 +138,7 @@ vi.mock("@/lib/clubs/useClubs", () => ({
 vi.mock("@/lib/clubs/useClubNetwork", () => ({
   useClubRosterSignal: (args: Record<string, unknown>) => {
     h.signalArgs = args;
-    return { data: h.signal };
+    return { data: h.signal, isLoading: h.signalLoading };
   },
 }));
 vi.mock("@/lib/network/useConnections", () => ({
@@ -257,6 +258,7 @@ beforeEach(() => {
   h.membersRefetch.mockReset();
   h.membersArgs = null;
   h.signal = null;
+  h.signalLoading = false;
   h.signalArgs = null;
   h.user = { id: CLUB_IDS.me };
   h.isAdmin = false;
@@ -389,7 +391,9 @@ describe("skład klubu - stany karty klubu są ROZŁĄCZNE", () => {
     h.clubPending = true;
     h.club = null;
     const { container } = await mount();
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    const skeleton = container.querySelector('[aria-busy="true"]');
+    // Stopka zostaje pod ekranem, zamiast wjechać i odskoczyć razem z listą.
+    expect(skeleton?.parentElement).toHaveClass("min-h-screen");
     expect(screen.queryByText("club.roster.title")).toBeNull();
   });
 
@@ -434,11 +438,34 @@ describe("skład klubu - stany listy członków", () => {
     expect(h.clubRefetch).not.toHaveBeenCalled();
   });
 
-  it("oczekiwanie na listę rysuje CZTERY zaślepki w siatce wierszy", async () => {
+  it("REGRESJA: zaślepek jest tyle, ilu członków (do dwunastu), w tej samej siatce co lista", async () => {
     h.membersPending = true;
-    const { container } = await mount();
-    expect(container.querySelectorAll('[aria-busy="true"] > div')).toHaveLength(4);
+    h.club = clubViewRow({ member_count: 5 });
+    const first = await mount();
+    const skeleton = first.container.querySelector('[aria-busy="true"]');
+    expect(skeleton?.children).toHaveLength(5);
     expect(screen.queryByRole("list")).toBeNull();
+    // Każda ma pod kartą miejsce na przycisk, który dojdzie razem z nią.
+    expect(skeleton?.children[0].children).toHaveLength(2);
+    first.unmount();
+
+    h.club = clubViewRow({ member_count: 240 });
+    const second = await mount();
+    expect(second.container.querySelector('[aria-busy="true"]')?.children).toHaveLength(12);
+    second.unmount();
+
+    h.membersPending = false;
+    h.membersData = membersPage([clubMemberRow()], 1);
+    await mount();
+    expect(screen.getByRole("list").className).toBe(skeleton?.className);
+  });
+
+  it("REGRESJA: na telefonie jedna kolumna, a długie nazwisko zawija się zamiast ucinać", async () => {
+    h.membersData = membersPage([clubMemberRow()], 1);
+    await mount();
+    expect(screen.getByRole("list")).not.toHaveClass("grid-cols-2");
+    expect(screen.getByText("Anna Nowak")).toHaveClass("break-words");
+    expect(screen.getByText("Anna Nowak")).not.toHaveClass("truncate");
   });
 
   it("pusty skład mówi o pustce, a nie o braku uprawnienia", async () => {
@@ -668,10 +695,16 @@ describe("sygnał składu - „czy ktokolwiek tu jest” obok „kto należy”"
     ).toBe(`/club/${SLUG}/experts`);
   });
 
-  it("brak sygnału (zapytanie w locie) nie rysuje pustego paska liczb", async () => {
-    h.signal = null;
-    await mount();
+  it("sygnał w locie trzyma miejsce nad listą, a brak sygnału go nie zajmuje", async () => {
+    h.signalLoading = true;
+    const first = await mount();
     expect(screen.queryByText("club.network.roster.total")).toBeNull();
+    expect(first.container.querySelector('.animate-pulse[aria-hidden="true"]')).not.toBeNull();
+    first.unmount();
+
+    h.signalLoading = false;
+    const second = await mount();
+    expect(second.container.querySelector(".animate-pulse")).toBeNull();
   });
 
   it("bez uprawnienia pasek liczb nie pojawia się nawet z gotowym sygnałem", async () => {

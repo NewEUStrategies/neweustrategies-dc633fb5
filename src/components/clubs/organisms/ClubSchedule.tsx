@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { CalendarRange, Link2, ListChecks, TriangleAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useClubCycles } from "@/lib/clubs/useClubCycles";
 import { useClubMilestones } from "@/lib/clubs/useClubWorkspace";
 import {
   isMilestoneOverdue,
@@ -147,11 +148,14 @@ function MilestoneItem({
 export function ClubSchedule({ clubId, clubSlug }: { clubId: string; clubSlug: string }) {
   const { t } = useTranslation();
   const milestonesQ = useClubMilestones(clubId);
+  // Cykle stoją NAD etapami (`ClubCycleSection`): dochodząc później, zepchnęłyby
+  // gotową listę pod palcem. Błąd też kończy czekanie.
+  const cyclesQ = useClubCycles(clubId);
   const rows = useMemo(() => milestonesQ.data ?? [], [milestonesQ.data]);
   const today = localToday();
 
   if (milestonesQ.isError) return <ClubErrorNotice onRetry={() => void milestonesQ.refetch()} />;
-  if (milestonesQ.isPending) return <ClubScheduleSkeleton />;
+  if (milestonesQ.isPending || cyclesQ.isPending) return <ClubScheduleSkeleton />;
 
   if (rows.length === 0) {
     return (
