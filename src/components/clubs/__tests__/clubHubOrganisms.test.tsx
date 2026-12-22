@@ -380,6 +380,15 @@ vi.mock("@/components/clubs/molecules/ClubCreatePanel", () => ({
   },
 }));
 
+vi.mock("@/components/clubs/molecules/ClubUnansweredPanel", () => ({
+  ClubUnansweredPanel: (props: { clubId: string; clubSlug: string }) => (
+    <div data-testid="unanswered-panel" data-club={`${props.clubId} ${props.clubSlug}`} />
+  ),
+  ClubUnansweredEntry: (props: { clubId: string; clubSlug: string }) => (
+    <div data-testid="unanswered-entry" data-club={`${props.clubId} ${props.clubSlug}`} />
+  ),
+}));
+
 vi.mock("@/components/clubs/molecules/ClubMeetingPanel", () => ({
   ClubMeetingPanel: (props: {
     events: readonly unknown[];
@@ -1733,6 +1742,47 @@ describe("ClubHub - prawa szyna i granice uprawnień", () => {
   });
 });
 
+describe("ClubHub - wpisy bez odpowiedzi", () => {
+  const AFTER = Node.DOCUMENT_POSITION_FOLLOWING;
+
+  it("prowadzący: panel otwiera prawą szynę, a wejście stoi przed „Filtrami”", async () => {
+    fullData();
+    mount({ can_moderate: true, slug: "klub-energetyczny" });
+
+    // Jeden panel: poniżej `xl` szyna leży pod strumieniem i nikt by go tam nie
+    // znalazł, więc tam prowadzi przycisk nad strumieniem.
+    const [panel, ...copies] = await screen.findAllByTestId("unanswered-panel");
+    expect(copies).toHaveLength(0);
+    expect(panel).toHaveAttribute("data-club", `${CLUB_IDS.club} klub-energetyczny`);
+    const rail = panel!.closest("aside");
+    expect(rail).not.toBeNull();
+    expect(
+      panel!.compareDocumentPosition(within(rail!).getByTestId("meeting-panel")) & AFTER,
+    ).toBeTruthy();
+
+    const entry = await screen.findByTestId("unanswered-entry");
+    expect(screen.getByRole("main")).toContainElement(entry);
+    expect(entry.compareDocumentPosition(screen.getByTestId("filters-group")) & AFTER).toBeTruthy();
+    expect(
+      entry.compareDocumentPosition(screen.getAllByTestId("feed-item")[0]!) & AFTER,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["członek bez roli prowadzącego", { can_moderate: false }, true],
+    ["gość", { can_moderate: true }, false],
+  ])("%s nie dostaje ani panelu, ani wejścia", async (_name, overrides, session) => {
+    fullData();
+    if (!session) h.session = null;
+    mount(overrides);
+
+    // Leniwy moduł miałby czas dojechać - brak nie jest skutkiem wyścigu.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId("unanswered-panel")).toBeNull();
+    expect(screen.queryByTestId("unanswered-entry")).toBeNull();
+  });
+});
+
 describe("ClubHub - dostępność warstwy czytania", () => {
   const STREAM_HEADING = "club.hub.feed.modeLabel";
   // `landmark-unique` jest tu ARTEFAKTEM ŚRODOWISKA, nie usterką: nawigacja
@@ -1770,7 +1820,7 @@ describe("ClubHub - pierwszy render jest renderem gościa", () => {
     fullData();
     const html = renderToString(
       <QueryClientProvider client={new QueryClient()}>
-        <ClubHub club={clubViewRow({ my_status: "", join_policy: "open" })} />
+        <ClubHub club={clubViewRow({ my_status: "", join_policy: "open", can_moderate: true })} />
       </QueryClientProvider>,
     );
 
@@ -1781,5 +1831,6 @@ describe("ClubHub - pierwszy render jest renderem gościa", () => {
     expect(h.filters?.canFilterUnread).toBe(false);
     expect(h.meeting?.canRsvp).toBe(false);
     expect(h.feedItem?.signedIn).toBe(false);
+    expect(html).not.toContain("unanswered-");
   });
 });
