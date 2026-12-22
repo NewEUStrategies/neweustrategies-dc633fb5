@@ -15,7 +15,6 @@ import {
   ExternalLink,
   Maximize2,
   RotateCw,
-  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -133,25 +132,27 @@ export function ImageLightbox({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-[96vw] gap-0 border-none bg-black/90 p-0 shadow-none sm:max-w-[92vw]"
+        className="max-w-[96vw] gap-0 border-none bg-black/90 p-0 text-white shadow-none sm:max-w-[92vw]"
         aria-label={t("chat.preview.title")}
       >
         <DialogTitle className="sr-only">{name}</DialogTitle>
 
-        {/* Toolbar */}
-        <div className="flex items-center gap-1.5 border-b border-white/10 bg-black/50 px-2.5 py-2 text-white">
-          <span className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
-          {total > 1 && (
-            <span
-              className="mr-1 shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-[11px] tabular-nums"
-              aria-live="polite"
-            >
-              {t("chat.preview.counter", {
-                index: clamped + 1,
-                total,
-              })}
-            </span>
-          )}
+        {/* Zamyka krzyżyk samego okna: na telefonie obok nazwy, szerzej za narzędziami. */}
+        <div className="flex flex-wrap items-center justify-end gap-0.5 border-b border-white/10 bg-black/50 px-2.5 py-2 sm:flex-nowrap sm:gap-1.5">
+          <div className="flex h-9 w-full min-w-0 items-center gap-1.5 pr-8 sm:h-auto sm:flex-1">
+            <span className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
+            {total > 1 && (
+              <span
+                className="shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-[11px] tabular-nums"
+                aria-live="polite"
+              >
+                {t("chat.preview.counter", {
+                  index: clamped + 1,
+                  total,
+                })}
+              </span>
+            )}
+          </div>
           <ToolbarButton
             onClick={() => setZoom((z) => zoomBy(z, -ZOOM_STEP))}
             disabled={zoom <= MIN_ZOOM}
@@ -201,9 +202,7 @@ export function ImageLightbox({
               </ToolbarLink>
             </>
           )}
-          <ToolbarButton onClick={() => onOpenChange(false)} label={t("chat.preview.close")}>
-            <X className="h-4 w-4" aria-hidden />
-          </ToolbarButton>
+          <span className="hidden w-8 shrink-0 sm:block" />
         </div>
 
         {/* Canvas */}
@@ -334,7 +333,7 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
         aria-label={title}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
-        <div className="flex items-center gap-1.5 border-b border-border/60 bg-card px-3 py-2">
+        <div className="flex min-h-12 items-center gap-1.5 border-b border-border/60 bg-card py-2 pl-3 pr-12">
           <span className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm">{title}</span>
           {url && (
             <>
@@ -359,15 +358,6 @@ export function PdfPreviewDialog({ open, onOpenChange, url, name }: PdfPreviewDi
               </a>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={t("chat.preview.close")}
-            title={t("chat.preview.close")}
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
         </div>
         <div className="min-h-0 flex-1 bg-muted">
           {url ? (

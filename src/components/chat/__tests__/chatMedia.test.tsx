@@ -637,10 +637,7 @@ describe("MediaHistoryDialog - ImageTile", () => {
     fireEvent.click(screen.getByRole("button", { name: "zdjecie-2.png" }));
 
     const preview = within(screen.getByRole("dialog", { name: "zdjecie-2.png" }));
-    expect(preview.getAllByRole("button", { name: t.preview.close })[0]).toHaveAttribute(
-      "title",
-      t.preview.close,
-    );
+    expect(preview.getByRole("button", { name: realT("pl")("common.close") })).toBeTruthy();
     // Pobieranie z paska podglądu celuje w KLIKNIĘTE zdjęcie, nie w pierwsze.
     const download = screen.getByRole("link", { name: t.preview.download });
     expect(download.getAttribute("href")).toBe(signedUrl("zdjecie-2.png"));
