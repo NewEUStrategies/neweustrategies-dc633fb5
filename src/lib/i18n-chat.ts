@@ -107,6 +107,8 @@ export const chatPl = {
     saveEdit: "Zapisz zmiany",
     cancelEdit: "Anuluj edycję",
     editExpired: "Edycja możliwa tylko przez 5 minut od wysłania.",
+    editError: "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+    deleteError: "Nie udało się usunąć wiadomości. Spróbuj ponownie.",
     rateLimited: "Zwolnij - za dużo wiadomości na raz.",
     recipientUnavailable: "Ta osoba nie przyjmuje teraz wiadomości.",
     block: {
@@ -641,6 +643,8 @@ export const chatEn = {
     saveEdit: "Save changes",
     cancelEdit: "Cancel editing",
     editExpired: "Messages can only be edited within 5 minutes of sending.",
+    editError: "Could not save the change. Please try again.",
+    deleteError: "Could not delete the message. Please try again.",
     rateLimited: "Slow down - too many messages at once.",
     recipientUnavailable: "This person is not accepting messages right now.",
     block: {

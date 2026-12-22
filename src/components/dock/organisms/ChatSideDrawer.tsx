@@ -45,6 +45,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useOnlineUsers } from "@/lib/chat/presence";
+import { listPeerIds } from "@/lib/chat/viewMentions";
 import {
   splitArchived,
   useChatListRealtime,
@@ -57,6 +58,13 @@ import { useMobileRouteDismiss } from "@/lib/chat/useMobileRouteDismiss";
 import type { ChatLang } from "@/lib/chat/time";
 import type { DockPresenceState } from "@/lib/dock/dockMotion";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
+import {
+  LANDSCAPE_KEYBOARD,
+  TOUCH_BOX,
+  TOUCH_ROW,
+  TOUCH_TAB,
+  useLowTouchScreen,
+} from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import "@/lib/i18n-dock";
 
@@ -150,10 +158,9 @@ export function ChatSideDrawer({
   // grupy otwarty W ŚRODKU skrzynki.
 
   const { active } = useMemo(() => splitArchived(conversationsQ.data ?? []), [conversationsQ.data]);
-  const peerIds = useMemo(
-    () => [...new Set(active.flatMap((view) => view.peers.map((peer) => peer.user_id)))],
-    [active],
-  );
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
+  const uid = user?.id;
+  const peerIds = useMemo(() => (uid ? listPeerIds(active, uid) : []), [active, uid]);
   const peersQ = usePeerProfiles(peerIds);
 
   // Filtrowanie w niskim priorytecie - pisanie w wyszukiwarce pozostaje płynne.
@@ -287,7 +294,10 @@ export function ChatSideDrawer({
           <Link
             to="/messages"
             onClick={onClose}
-            className="rounded-md px-2 py-1 text-[11px] font-medium text-primary hover:underline"
+            className={cn(
+              TOUCH_ROW,
+              "rounded-md px-2 py-1 text-[11px] font-medium text-primary hover:underline",
+            )}
           >
             {t("dock.chat.openAll")}
           </Link>
@@ -296,7 +306,10 @@ export function ChatSideDrawer({
             onClick={selected ? () => setInboxCollapsed(true) : onClose}
             aria-label={t(selected ? "dock.chat.hideInbox" : "dock.close")}
             title={t(selected ? "dock.chat.hideInbox" : "dock.close")}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn(
+              TOUCH_BOX,
+              "rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -313,7 +326,7 @@ export function ChatSideDrawer({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("dock.chat.searchPlaceholder")}
               aria-label={t("dock.chat.searchPlaceholder")}
-              className="w-full rounded-md border border-input bg-background py-1.5 pl-8 pr-2 text-sm"
+              className="w-full rounded-md border border-input bg-background py-1.5 pl-8 pr-2 pointer-coarse:min-h-11 text-sm"
             />
           </label>
           <div className="mt-2 flex items-center gap-1.5">
@@ -322,6 +335,7 @@ export function ChatSideDrawer({
               onClick={() => setTab("chats")}
               aria-pressed={tab === "chats"}
               className={cn(
+                TOUCH_TAB,
                 "flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium",
                 tab === "chats"
                   ? "bg-primary/10 text-primary"
@@ -336,6 +350,7 @@ export function ChatSideDrawer({
               onClick={() => setTab("new")}
               aria-pressed={tab === "new"}
               className={cn(
+                TOUCH_TAB,
                 "flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium",
                 tab === "new"
                   ? "bg-primary/10 text-primary"
@@ -351,6 +366,7 @@ export function ChatSideDrawer({
                 onClick={() => setTab("requests")}
                 aria-pressed={tab === "requests"}
                 className={cn(
+                  TOUCH_TAB,
                   "flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium",
                   tab === "requests"
                     ? "bg-primary/10 text-primary"
@@ -372,7 +388,10 @@ export function ChatSideDrawer({
               onPointerEnter={prefetchGroupCreateDialog}
               onPointerDown={prefetchGroupCreateDialog}
               onFocus={prefetchGroupCreateDialog}
-              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted"
+              className={cn(
+                TOUCH_TAB,
+                "flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted",
+              )}
             >
               <UsersRound className="h-3.5 w-3.5" aria-hidden />
               {t("chat.group.create")}
@@ -425,14 +444,20 @@ export function ChatSideDrawer({
           data-mobile-chat-conversation
           className="wd-panel pointer-events-auto flex h-full w-full min-w-0 flex-col bg-background/95 shadow-lg backdrop-blur-md supports-[backdrop-filter]:bg-background/85 sm:w-[380px] sm:max-w-[90vw] sm:border-r sm:border-border/70"
         >
-          <div className="flex items-center gap-1 border-b border-border/70 px-2 py-1">
+          <div
+            className={cn(
+              "flex items-center gap-1 border-b border-border/70 px-2 py-1 pointer-coarse:py-0",
+              // Zostaje ok. 200 px: na pole i wiadomości.
+              keyboard && "hidden",
+            )}
+          >
             <button
               type="button"
               onClick={() => setInboxCollapsed((collapsed) => !collapsed)}
               aria-label={t(inboxCollapsed ? "dock.chat.showInbox" : "dock.chat.hideInbox")}
               aria-expanded={!inboxCollapsed}
               title={t(inboxCollapsed ? "dock.chat.showInbox" : "dock.chat.hideInbox")}
-              className="hidden rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
+              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 hidden items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
             >
               {inboxCollapsed ? (
                 <PanelLeftOpen className="h-4 w-4" aria-hidden />
@@ -448,7 +473,7 @@ export function ChatSideDrawer({
               onClick={minimizeSelected}
               aria-label={t("dock.chat.minimize")}
               title={t("dock.chat.minimize")}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <Minus className="h-4 w-4" aria-hidden />
             </button>
@@ -457,7 +482,7 @@ export function ChatSideDrawer({
               onClick={closeSelected}
               aria-label={t("dock.chat.closeConversation")}
               title={t("dock.chat.closeConversation")}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="h-4 w-4" aria-hidden />
             </button>

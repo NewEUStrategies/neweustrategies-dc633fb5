@@ -15,11 +15,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceClock } from "@/test/time";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/attachments";
-import { __resetDraftsForTests, appendDraft, getDraft, setDraft } from "@/lib/chat/drafts";
+import {
+  __resetDraftsForTests,
+  appendDraft,
+  getDraft,
+  removeFromDraft,
+  setDraft,
+} from "@/lib/chat/drafts";
 import type { MentionCandidate } from "@/lib/mentions/memberCandidates";
 import type { UploadedAttachment } from "@/lib/chat/attachments";
 import type { RecordedVoice } from "@/lib/chat/voice";
@@ -247,6 +255,7 @@ describe("morfowanie przycisku i szybka emotka", () => {
     expect(screen.getByRole("status", { name: t.voice.recording })).toBeTruthy();
     expect(screen.getByText("1:05")).toBeTruthy();
     expect(screen.queryByLabelText(t.inputPlaceholder)).toBeNull();
+    expect(smallTouchTargets(document.body)).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: t.voice.cancel }));
     expect(h.recorder.cancel).toHaveBeenCalledTimes(1);
@@ -319,6 +328,17 @@ describe("wysyłka tekstu", () => {
     expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe(
       "Zaczęta myśl\nhttps://example.com/club/a/t/b!",
     );
+  });
+
+  it("dopisek wysłany z innego okna znika z otwartego pola - Enter nie wyśle go drugi raz", () => {
+    const { props } = renderComposer();
+    act(() => appendDraft(CHAT_IDS.me, CHAT_IDS.conversation, "https://example.com/club/a/t/b"));
+    act(() =>
+      removeFromDraft(CHAT_IDS.me, CHAT_IDS.conversation, "https://example.com/club/a/t/b"),
+    );
+    expect(textarea().value).toBe("");
+    fireEvent.keyDown(textarea(), { key: "Enter" });
+    expect(props.onSend).not.toHaveBeenCalled();
   });
 });
 
@@ -512,6 +532,40 @@ describe("załączniki", () => {
     expect(h.toast.error).toHaveBeenCalledWith(t.uploadFailed);
   });
 
+  it("nieudany plik wraca z podpisem i cytatem, a ponowienie wysyła komplet", async () => {
+    h.uploadOutcome = { kind: "reject", error: new Error("chat-attachment:network") };
+    const replyTo = chatMessage({ id: "cytowana" });
+    const { container, props } = renderComposer({ replyTo });
+    pickFile(container, fileOfSize("wykres.png", "image/png", 2048));
+    type("Podpis pod wykresem");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.send }));
+    });
+    expect(screen.getByText("wykres.png")).toBeInTheDocument();
+    expect(textarea().value).toBe("Podpis pod wykresem");
+    expect(getDraft(CHAT_IDS.me, CHAT_IDS.conversation)).toBe("Podpis pod wykresem");
+    // Podgląd czeka razem z plikiem, więc jego adres nie może być zwolniony.
+    expect(revokedObjectUrls).toHaveLength(0);
+    expect(props.onClearReply).not.toHaveBeenCalled();
+
+    h.uploadOutcome = { kind: "resolve" };
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.send }));
+    });
+    expect(props.onSend).toHaveBeenCalledTimes(1);
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "image",
+        body: "Podpis pod wykresem",
+        replyToId: "cytowana",
+      }),
+    );
+    expect(props.onClearReply).toHaveBeenCalledWith(replyTo);
+    expect(screen.queryByText("wykres.png")).toBeNull();
+    expect(textarea().value).toBe("");
+    expect(revokedObjectUrls).toEqual(createdObjectUrls);
+  });
+
   it("zdjęcie załącznika przed wysyłką zwalnia obiektowy URL", () => {
     const { container } = renderComposer();
     pickFile(container, fileOfSize("wykres.png", "image/png", 2048));
@@ -595,6 +649,7 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
     });
     expect(h.uploads).toHaveLength(0);
     expect(props.onSend).not.toHaveBeenCalled();
+    expect(smallTouchTargets(document.body)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: t.voice.delete }));
     expect(screen.queryByRole("button", { name: t.voice.send })).toBeNull();
     expect(h.uploads).toHaveLength(0);
@@ -603,7 +658,8 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
   it("zakończone nagranie leci jako wiadomość `audio` z DŁUGOŚCIĄ", async () => {
     h.recorder.state = "recording";
     h.recorder.finish = vi.fn(async () => recordedVoice(4096, 7));
-    const { props } = renderComposer();
+    const replyTo = chatMessage({ id: "cytowana" });
+    const { props } = renderComposer({ replyTo });
 
     await stopAndSend();
 
@@ -614,7 +670,7 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
         attachment: expect.objectContaining({ duration: 7 }),
       }),
     );
-    expect(props.onClearReply).toHaveBeenCalled();
+    expect(props.onClearReply).toHaveBeenCalledWith(replyTo);
   });
 
   it("PUSTE nagranie nie wysyła niczego", async () => {
@@ -649,6 +705,13 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
 
     expect(h.toast.error).toHaveBeenCalledWith(t.uploadFailed);
     await waitFor(() => expect(screen.queryByText("42%")).toBeNull());
+
+    // Nagranie wraca do odsłuchu - drugi raz nie da się go powiedzieć tak samo.
+    h.uploadOutcome = { kind: "resolve" };
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.voice.send }));
+    });
+    expect(h.uploads.map((call) => call.file.name)).toEqual(["voice-1.webm", "voice-1.webm"]);
   });
 
   it("OSIĄGNIĘTY LIMIT DŁUGOŚCI przechodzi do odsłuchu - wysyłka dopiero po kliknięciu", async () => {
@@ -732,6 +795,32 @@ describe("wstawianie emotki z pickera", () => {
   });
 });
 
+describe("telefon trzymany poziomo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const row = () => textarea().parentElement?.parentElement;
+
+  it("pole i narzędzia stoją w jednym rzędzie", () => {
+    const phone = stubTouchScreen(844, 390);
+    renderComposer();
+    expect(row()).toHaveClass("items-end");
+    expect(row()).not.toHaveClass("flex-col");
+    expect(textarea().parentElement).toHaveClass("flex-1");
+
+    phone.resize(390, 664);
+    expect(row()).toHaveClass("flex-col");
+  });
+
+  it("przy klawiaturze długi tekst nie zabiera miejsca wiadomościom", () => {
+    const phone = stubTouchScreen(844, 390);
+    renderComposer();
+    expect(textarea()).toHaveClass("max-h-[120px]");
+    phone.resize(844, 200);
+    expect(textarea()).toHaveClass("max-h-14");
+    expect(row()).toHaveClass("py-0");
+    expect(row()?.parentElement).toHaveClass("py-1");
+  });
+});
+
 describe("sesja anonimowa", () => {
   it("bez zalogowanego użytkownika pole startuje puste i nie zapisuje wersji roboczej", () => {
     h.auth.user = null;
@@ -745,6 +834,18 @@ describe("sesja anonimowa", () => {
 });
 
 describe("wzmianki w kręgu", () => {
+  /** Odległość pola od góry okna - happy-dom nie liczy układu. */
+  let fieldTop = 400;
+  beforeEach(() => {
+    fieldTop = 400;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, fieldTop),
+    );
+  });
+  afterEach(() => {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore();
+  });
+
   const person = (slug: string, name: string): MentionCandidate => ({
     kind: "person",
     slug,
@@ -779,6 +880,22 @@ describe("wzmianki w kręgu", () => {
     expect(props.onSend).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "text", body: "Cześć @lukasz-przykladowy" }),
     );
+  });
+
+  it("lista bez miejsca nad polem znika, a Enter wysyła wiadomość", async () => {
+    fieldTop = 20;
+    const { props } = renderComposer({ mentionables: circle });
+    type("Cześć @lu");
+    await waitFor(() => expect(textarea()).toHaveAttribute("aria-expanded", "false"));
+    expect(list()).toBeNull();
+
+    enter();
+    expect(props.onSend).toHaveBeenCalledWith(expect.objectContaining({ body: "Cześć @lu" }));
+
+    // Gdy miejsce wróci (klawiatura schowana), następna litera znów podpowiada.
+    fieldTop = 400;
+    type("@an");
+    expect(await openList()).toBeInTheDocument();
   });
 
   it("Enter zgłoszony w trakcie składania słowa na telefonie też nie wysyła", async () => {

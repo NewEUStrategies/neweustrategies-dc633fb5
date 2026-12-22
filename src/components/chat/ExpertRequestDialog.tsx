@@ -1,7 +1,7 @@
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
 // ExpertRequestDialog - sformalizowane „Zapytanie do eksperta".
 // Otwierany globalnie przez `expertRequestDialogBus` gdy serwer zwróci
-// `chat: expert requires request`; można też odpalać wprost w profilu
+// `chat: expert requires inmail`; można też odpalać wprost w profilu
 // eksperta (ExpertRequestButton) lub w wynikach wyszukiwania.
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";

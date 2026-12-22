@@ -133,6 +133,15 @@ export function seedMessageInCache(
   return upsertMessageInCache(data, message, options) ?? singlePageData(message);
 }
 
+/**
+ * Wiersze, których baza nie zna: w drodze i nieudane. Ich treść żyje już tylko
+ * w pamięci (pole wyczyściło się przy wysyłce), więc odświeżenie historii musi
+ * je przenieść na nową stronę.
+ */
+export function unsentRows(data: MessagesData | undefined): ChatMessage[] {
+  return (data?.pages ?? []).flatMap((page) => page.rows.filter((m) => m.pending || m.failed));
+}
+
 export function retrySendInput(message: ChatMessage): RetrySendInput | null {
   if (!message.failed || message.deleted_at) return null;
   const kind = message.kind as RetrySendInput["kind"];

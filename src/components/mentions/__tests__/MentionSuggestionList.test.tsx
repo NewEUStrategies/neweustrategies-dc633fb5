@@ -215,6 +215,18 @@ describe("MentionSuggestionList - mysz", () => {
     expect(onHighlight).toHaveBeenCalledWith(1);
   });
 
+  it("kolor podświetlenia niesie wnętrze wiersza - na `li` wygrywa kolor z arkusza strony", () => {
+    // `main li:hover { color }` stoi poza warstwami, więc bije klasę na wierszu:
+    // pod myszą nazwa była ciemnoszara na czarnym tle.
+    renderList();
+    const row = screen.getByRole("option", { name: /Jan Kowalski/ });
+    expect(row.className).toContain("bg-accent");
+    expect(row.className).not.toContain("text-accent-foreground");
+    expect(row.firstElementChild?.className).toContain("text-accent-foreground");
+    const other = screen.getByRole("option", { name: /ACME/ });
+    expect(other.firstElementChild?.className).not.toContain("text-accent-foreground");
+  });
+
   it("podgląd celu dociąga profil DOPIERO po najechaniu i znika po zjechaniu", async () => {
     renderList();
     expect(state.profileCalls).toEqual([]);

@@ -32,3 +32,20 @@ export function plainMentionText(text: string, names: MentionNames | undefined):
     .map((segment) => (segment.kind === "text" ? segment.text : `@${segment.name}`))
     .join("");
 }
+
+// Trafienie wyszukiwarki zakreśla słowa znakami [[[ ]]], także w środku sluga
+// ("@[[[anna]]]-nowak"). Granica przed "@" jak we wzorcu wzmianki.
+const SNIPPET_MENTION = /(^|[^a-zA-Z0-9@._-])(@(?:[a-zA-Z0-9_-]|\[{3}|\]{3})+)/g;
+
+/** Fragment z wyszukiwarki z nazwami zamiast slugów; zakreślenie obejmuje całą nazwę. */
+export function snippetMentionText(snippet: string, names: MentionNames | undefined): string {
+  if (!names?.size || !snippet.includes("@")) return snippet;
+  return snippet.replace(SNIPPET_MENTION, (match, before: string, raw: string) => {
+    const opened = raw.split("[[[").length;
+    if (opened !== raw.split("]]]").length) return match;
+    const slug = raw.replace(/\[{3}|\]{3}/g, "");
+    const name = plainMentionText(slug, names);
+    if (name === slug) return match;
+    return `${before}${opened > 1 ? `[[[${name}]]]` : name}`;
+  });
+}

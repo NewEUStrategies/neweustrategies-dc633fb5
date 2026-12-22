@@ -361,6 +361,109 @@ describe("useSendMessage", () => {
   });
 });
 
+describe("wysyłka a wczytywanie historii", () => {
+  const input = {
+    conversationId: CHAT_IDS.conversation,
+    kind: "text",
+    body: "ważna treść",
+  } as const;
+  const bodies = (client: QueryClient) =>
+    client
+      .getQueryData<MessagesData>(messagesKey())
+      ?.pages.flatMap((p) => p.rows.map((m) => m.body)) ?? [];
+
+  function openWindow(client: QueryClient) {
+    return renderHook(
+      () => ({ history: useMessages(CHAT_IDS.conversation, true), send: useSendMessage() }),
+      { wrapper: wrapperFor(client) },
+    );
+  }
+
+  it("nieudana wiadomość zostaje po odświeżeniu historii, a odrzucona już nie wraca", async () => {
+    db().setResponse("messages", ok([messageRow({ id: "m1", body: "stara" })]));
+    const client = makeClient();
+    const { result } = openWindow(client);
+    await waitFor(() => expect(result.current.history.isSuccess).toBe(true));
+
+    db().setResponse("messages", fail("chat: rate limited"));
+    await act(async () => result.current.send.mutate(input));
+    await waitFor(() => expect(result.current.send.isError).toBe(true));
+
+    db().setResponse("messages", ok([messageRow({ id: "m1", body: "stara" })]));
+    await act(async () => void (await client.invalidateQueries({ queryKey: messagesKey() })));
+    expect(bodies(client)).toEqual(["ważna treść", "stara"]);
+
+    const failed = client.getQueryData<MessagesData>(messagesKey())?.pages[0]?.rows[0];
+    const discard = renderHook(() => useDiscardFailedMessage(CHAT_IDS.conversation), {
+      wrapper: wrapperFor(client),
+    });
+    act(() => discard.result.current(failed!.id));
+    await act(async () => void (await client.invalidateQueries({ queryKey: messagesKey() })));
+    expect(bodies(client)).toEqual(["stara"]);
+  });
+
+  it("wysłanie do rozmowy bez wczytanej historii dociąga ją, zamiast zostać całą rozmową", async () => {
+    const history = [messageRow({ id: "m1", body: "stara" })];
+    const sent = messageRow({ id: "server-1", sender_id: CHAT_IDS.me, body: "ważna treść" });
+    const client = makeClient();
+    // Rozmowa nieotwarta: wiadomość przekazana z innego okna.
+    db().setResponse("messages", ok(sent));
+    const outside = renderHook(() => useSendMessage(), { wrapper: wrapperFor(client) });
+    await act(async () => void (await outside.result.current.mutateAsync(input)));
+    expect(client.getQueryState(messagesKey())?.isInvalidated).toBe(true);
+
+    db().setResponse("messages", ok([sent, ...history]));
+    const { result } = openWindow(client);
+    await waitFor(() => expect(bodies(client)).toEqual(["ważna treść", "stara"]));
+    await waitFor(() => expect(result.current.history.isFetching).toBe(false));
+
+    // Rozmowa wczytana: wysyłka nie pyta o nią od nowa.
+    db().setResponse("messages", ok(sent));
+    await act(async () => void (await result.current.send.mutateAsync(input)));
+    expect(client.getQueryState(messagesKey())?.isInvalidated).toBe(false);
+  });
+
+  it("odczyt zaczęty w trakcie wysyłki (powrót sieci) nie przykrywa jej wyniku", async () => {
+    const old = messageRow({ id: "m1", body: "stara" });
+    const sent = messageRow({ id: "server-1", sender_id: CHAT_IDS.me, body: "ważna treść" });
+    db().setResponse("messages", ok([old]));
+    const client = makeClient();
+    const { result } = openWindow(client);
+    await waitFor(() => expect(result.current.history.isSuccess).toBe(true));
+
+    let finishInsert: (value: SupabaseResult) => void = () => undefined;
+    let finishStaleRead: (value: SupabaseResult) => void = () => undefined;
+    const insert = new Promise<SupabaseResult>((resolve) => (finishInsert = resolve));
+    const reads = [new Promise<SupabaseResult>((resolve) => (finishStaleRead = resolve))];
+    db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
+      chain.has("insert") ? insert : (reads.shift() ?? ok([sent, old]))) as never);
+    act(() => result.current.send.mutate(input));
+    await waitFor(() => expect(db().lastChain("messages")?.has("insert")).toBe(true));
+    await act(async () => void client.invalidateQueries({ queryKey: messagesKey() }));
+    expect(reads).toHaveLength(0);
+
+    await act(async () => finishInsert(ok(sent)));
+    await act(async () => finishStaleRead(ok([old])));
+    await waitFor(() => expect(result.current.history.isFetching).toBe(false));
+    const rows = client.getQueryData<MessagesData>(messagesKey())?.pages[0]?.rows ?? [];
+    expect(rows.map((m) => [m.id, !!m.pending])).toEqual([
+      ["server-1", false],
+      ["m1", false],
+    ]);
+  });
+
+  it("wysyłka spoza okna rozmowy nie zostawia w niej nieudanego dymka", async () => {
+    const client = makeClient();
+    db().setResponse("messages", fail("chat: rate limited"));
+    const { result } = renderHook(() => useSendMessage({ keepFailed: false }), {
+      wrapper: wrapperFor(client),
+    });
+    await act(async () => result.current.mutate(input));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(bodies(client)).toEqual([]);
+  });
+});
+
 describe("useEditMessage / useDeleteMessage", () => {
   it("edycja aktualizuje wyłącznie treść i łata wiersz W MIEJSCU", async () => {
     const client = makeClient();

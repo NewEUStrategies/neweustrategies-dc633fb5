@@ -45,6 +45,8 @@ import { chatPl } from "@/lib/i18n-chat";
 import { communityPl } from "@/lib/i18n-community";
 import { errorCopy } from "@/lib/errorCopy";
 import { realT } from "@/test/i18nReal";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { renderRoute, routeMeta, routeSearchValidator } from "@/test/routeHarness";
 import {
   CHAT_IDS,
@@ -568,7 +570,33 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     h.views = [];
     await mountMessages("/messages");
     expect(profileRow()).not.toHaveClass("hidden");
+    expect(smallTouchTargets(document.body)).toEqual([]);
     expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
+  });
+
+  it("telefon poziomo: czat staje na nagłówku strony, a przy klawiaturze zostaje sam wątek", async () => {
+    const phone = stubTouchScreen(844, 390);
+    h.views = [zofiaThread()];
+    await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    const tabs = screen.getByRole("tablist").parentElement;
+    const page = tabs?.parentElement;
+
+    expect(page).toHaveClass("fixed", "top-0");
+    // Pasek doku zostaje pod spodem: tędy wychodzi się ze strony.
+    expect(page?.style.bottom).toBe("var(--mbb-reserve, 0px)");
+    expect(tabs).not.toHaveClass("hidden");
+    // Bez tego `<main>` trzyma czat pod nagłówkiem strony.
+    expect(page?.querySelector("style")?.textContent).toContain("view-transition-name:none");
+
+    phone.resize(844, 200);
+    expect(page?.style.bottom).toBe("0px");
+    expect(tabs).toHaveClass("hidden");
+
+    phone.resize(390, 664);
+    expect(page).not.toHaveClass("fixed");
+    expect(page?.querySelector("style")).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("lista rozmów jest podpięta pod aktualizacje na żywo", async () => {
@@ -752,6 +780,21 @@ describe("trasa /messages - wyszukiwanie w treści wiadomości", () => {
     // `null` = szukamy po wszystkich rozmowach, nie tylko po otwartej.
     expect(last?.conversationId).toBeNull();
     expect(last?.enabled).toBe(true);
+  });
+
+  it("wzmianka w trafieniu z kręgu pokazuje nazwę osoby z listy", async () => {
+    h.views = [circleThread()];
+    h.searchHits = [
+      messageSearchHit({
+        conversation_id: circleThread().conversation.id,
+        snippet: "[[[termin]]] zna @zofia-testowa",
+      }),
+    ];
+    await mountMessages();
+    fireEvent.change(filterInput(), { target: { value: "termin" } });
+    expect(screen.getByRole("region", { name: chatPl.chat.search.sectionTitle })).toHaveTextContent(
+      "termin zna @Zofia Testowa",
+    );
   });
 
   it("poza zakładką czatu wyszukiwanie treści w ogóle nie rusza", async () => {

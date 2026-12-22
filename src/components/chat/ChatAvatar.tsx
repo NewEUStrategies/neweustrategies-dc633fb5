@@ -55,7 +55,11 @@ export function ChatAvatar({
   );
   if (!to) return avatar;
   return (
-    <Link to={to} className="inline-block" aria-label={`${name} profile`}>
+    <Link
+      to={to}
+      className="inline-flex items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+      aria-label={`${name} profile`}
+    >
       {avatar}
     </Link>
   );

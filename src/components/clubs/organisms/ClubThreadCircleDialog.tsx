@@ -30,9 +30,10 @@ export function ClubThreadCircleDialog({
   const onCreated = async (conversationId: string): Promise<void> => {
     const result = await send(conversationId, share.body);
     if (result.ok) toast.success(t("chat.threadShare.circleCreated"));
-    else toast.error(t("chat.threadShare.circleSendError"));
-    // Krąg już istnieje, więc otwiera się w obu wypadkach - po nieudanej
-    // wysyłce odnośnik czeka w polu wiadomości jako szkic.
+    else if (result.kind === "refused") toast.error(t("chat.threadShare.refusedCircle"));
+    else if (result.kind === "generic") toast.error(t("chat.threadShare.circleSendError"));
+    // `rateLimited` ogłasza już `useSendMessage`. Krąg istnieje, więc otwiera się
+    // zawsze - poza odmową odnośnik czeka w polu wiadomości jako szkic.
     openChatWindow({ conversationId });
   };
 

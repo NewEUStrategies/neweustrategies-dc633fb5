@@ -19,6 +19,7 @@ import { wallpaperClass, type ChatWallpaperId } from "@/lib/chat/themes";
 import { crossesDay, dayLabel, sameGroup, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, PeerProfile, ReactionRow } from "@/lib/chat/types";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
 import { MessageBubble } from "./MessageBubble";
@@ -30,7 +31,7 @@ const NO_REACTIONS: ReactionRow[] = [];
 const NO_STARS: ReadonlySet<string> = new Set<string>();
 
 // Stuknięcie w kontrolkę wewnątrz dymka (link, zdjęcie, głosówka) należy do niej.
-const OWN_TAP = "a,button,audio,video,input,textarea,[role=button],[role=toolbar]";
+const OWN_TAP = "a,button,audio,video,input,textarea,[role=button],[id^=chat-actions-]";
 
 export interface MessageListProps {
   lang: ChatLang;
@@ -79,7 +80,7 @@ export interface MessageListProps {
   loadingOlder: boolean;
   onLoadOlder: () => void;
   onReact: (message: ChatMessage, emoji: string, current: string | null) => void;
-  onReply: (message: ChatMessage) => void;
+  onReply?: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onDiscardFailed: (message: ChatMessage) => void;
@@ -188,8 +189,7 @@ export function MessageList(props: MessageListProps) {
   } = props;
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  // Scroll-to-bottom pill visibility mirrors the stick-to-bottom heuristic.
-  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const [pillShown, setPillShown] = useState(false);
   // New messages that arrived while the user was scrolled up (pill badge).
   const [newCount, setNewCount] = useState(0);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -312,6 +312,7 @@ export function MessageList(props: MessageListProps) {
     (id: string) => setTouchActions((open) => (open?.id === id ? null : { id, mode: "actions" })),
     [],
   );
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
   const requestReactions = useCallback(
     (message: ChatMessage) => setTouchActions({ id: message.id, mode: "react" }),
     [],
@@ -359,6 +360,21 @@ export function MessageList(props: MessageListProps) {
     if (hidden > 0) el.scrollTop += hidden;
   }, [touchActions]);
 
+  // Przycisk „na dół”: z dala od dna i nie na rzędzie działań - rząd własnej
+  // wiadomości dosuwa się pod niego i zakryty byłby kosz. Rząd przewinięty poza
+  // kadr nie może jednak chować licznika nowych wiadomości.
+  const syncPill = useCallback((el: HTMLElement) => {
+    const row = touchRowRef.current?.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    const covered = !!row && row.top < box.bottom && row.bottom > box.top;
+    // Looser than the stick threshold so it never flickers while
+    // smooth-scrolling the last few pixels.
+    setPillShown(!covered && el.scrollHeight - el.scrollTop - el.clientHeight > 240);
+  }, []);
+  useLayoutEffect(() => {
+    if (scrollRef.current) syncPill(scrollRef.current);
+  }, [touchActions, syncPill]);
+
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
 
   const handleScroll = () => {
@@ -366,9 +382,7 @@ export function MessageList(props: MessageListProps) {
     if (!el) return;
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
     stickToBottomRef.current = distance < 80;
-    // Pill threshold is looser than the stick threshold so it never flickers
-    // while smooth-scrolling the last few pixels.
-    setAwayFromBottom(distance > 240);
+    syncPill(el);
     if (distance < 80) setNewCount(0);
   };
 
@@ -376,7 +390,7 @@ export function MessageList(props: MessageListProps) {
     const el = scrollRef.current;
     if (!el) return;
     stickToBottomRef.current = true;
-    setAwayFromBottom(false);
+    setPillShown(false);
     setNewCount(0);
     if (!reducedMotion) smoothUntilRef.current = Date.now() + 400;
     el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion ? "auto" : "smooth" });
@@ -410,11 +424,15 @@ export function MessageList(props: MessageListProps) {
   //  - first non-empty render lands at the bottom INSTANTLY (no animation),
   //  - older pages prepending above keep the viewport anchored,
   //  - fresh messages scroll down smoothly while the user is pinned to the
-  //    bottom (instant under prefers-reduced-motion).
+  //    bottom (instant under prefers-reduced-motion),
+  //  - an own message being sent always scrolls down: it is the answer to the tap,
+  //  - otherwise only other people's rows BELOW the last known one are new -
+  //    older pages loaded by a search jump are not.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    if (seenIdsRef.current === null) {
+    const known = seenIdsRef.current;
+    if (known === null) {
       if (messages.length > 0) {
         seenIdsRef.current = new Set(messages.map((m) => m.id));
         // Open at the first unread message (WhatsApp) when there are unreads
@@ -433,19 +451,25 @@ export function MessageList(props: MessageListProps) {
       }
       return;
     }
-    if (prevHeightRef.current !== null && messages.length > prevCountRef.current) {
+    if (messages.some((m) => m.pending && !known.has(m.id))) {
+      scrollToBottom();
+    } else if (prevHeightRef.current !== null && messages.length > prevCountRef.current) {
       el.scrollTop += el.scrollHeight - prevHeightRef.current;
       prevHeightRef.current = null;
-    } else if (messages.length !== prevCountRef.current && stickToBottomRef.current) {
-      if (!reducedMotion) smoothUntilRef.current = Date.now() + 400;
-      el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion ? "auto" : "smooth" });
-    } else if (messages.length > prevCountRef.current && !stickToBottomRef.current) {
+    } else if (stickToBottomRef.current) {
+      // Nieudany dymek rośnie o „Wyślij ponownie” - bez tego odnośnik zostaje pod krawędzią.
+      if (messages.length !== prevCountRef.current || messages.at(-1)?.failed) scrollToBottom();
+    } else {
       // New arrivals while scrolled up feed the pill badge.
-      setNewCount((n) => n + (messages.length - prevCountRef.current));
+      let arrived = 0;
+      for (let i = messages.length - 1; i >= 0 && !known.has(messages[i].id); i--) {
+        if (messages[i].sender_id !== myUserId) arrived++;
+      }
+      setNewCount((n) => n + arrived);
     }
     prevCountRef.current = messages.length;
-    for (const m of messages) seenIdsRef.current.add(m.id);
-  }, [messages, reducedMotion, firstUnreadId, unreadCount]);
+    for (const m of messages) known.add(m.id);
+  }, [messages, myUserId, scrollToBottom, firstUnreadId, unreadCount]);
 
   // Typing bubble appearing/disappearing keeps the pin too.
   useEffect(() => {
@@ -700,7 +724,13 @@ export function MessageList(props: MessageListProps) {
               })}
             </div>
 
-            <div className="mt-1 flex min-h-[18px] items-center justify-end pr-0.5">
+            {/* Przy klawiaturze w poziomie stan wysyłki mówi już sam dymek. */}
+            <div
+              className={cn(
+                "mt-1 flex min-h-[18px] items-center justify-end pr-0.5",
+                keyboard && "hidden",
+              )}
+            >
               {lastMine?.pending ? (
                 <span className="text-[10px] text-muted-foreground">{t("chat.sending")}</span>
               ) : seen ? (
@@ -722,9 +752,7 @@ export function MessageList(props: MessageListProps) {
           </div>
         </div>
 
-        {/* Rząd działań własnej wiadomości dosuwa się do dołu listy, czyli pod ten
-            przycisk; zakryty byłby kosz. */}
-        {awayFromBottom && !touchRowOpen && (
+        {pillShown && (
           <button
             type="button"
             onClick={scrollToBottom}

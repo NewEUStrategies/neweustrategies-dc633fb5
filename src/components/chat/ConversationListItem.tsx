@@ -8,11 +8,13 @@ import { useTranslation } from "react-i18next";
 import { BellOff, Check, CheckCheck, Pin } from "lucide-react";
 import { aggregatePeerReadState, conversationDisplay } from "@/lib/chat/display";
 import { draftSnapshot, subscribeDrafts } from "@/lib/chat/drafts";
+import { plainMentionText } from "@/lib/chat/messageMentions";
 import { computeReceipt } from "@/lib/chat/receipts";
 import { isMuted } from "@/lib/chat/useConversations";
 import { relTime, type ChatLang } from "@/lib/chat/time";
 import { truncatePreview } from "@/lib/chat/preview";
 import type { ConversationView, PeerProfile } from "@/lib/chat/types";
+import { viewMentionNames } from "@/lib/chat/viewMentions";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
 
@@ -71,12 +73,16 @@ export function ConversationListItem(props: ConversationListItemProps) {
     getServerDraft,
   );
 
+  const withNames = (text: string): string =>
+    text.includes("@")
+      ? plainMentionText(text, viewMentionNames(view, profiles, nicknames, myUserId))
+      : text;
   let preview = "";
-  if (c.last_message_kind === "text" && c.last_message_preview)
-    preview = previewChars
-      ? truncatePreview(c.last_message_preview, previewChars)
-      : c.last_message_preview;
-  else if (c.last_message_kind === "image") preview = t("chat.photo");
+  if (c.last_message_kind === "text" && c.last_message_preview) {
+    // Nazwy przed skróceniem, bo ucięty slug nie jest już wzmianką.
+    preview = withNames(c.last_message_preview);
+    if (previewChars) preview = truncatePreview(preview, previewChars);
+  } else if (c.last_message_kind === "image") preview = t("chat.photo");
   else if (c.last_message_kind === "file") preview = t("chat.file");
   else if (c.last_message_kind === "audio") preview = t("chat.voice.message");
   else if (c.last_message_kind === "deleted") preview = t("chat.deletedMessage");
@@ -158,7 +164,7 @@ export function ConversationListItem(props: ConversationListItemProps) {
             {showDraft ? (
               <span className="truncate">
                 <span className="font-medium italic text-brand-ink">{t("chat.draftLabel")}</span>{" "}
-                <span className="italic">{draft}</span>
+                <span className="italic">{withNames(draft)}</span>
               </span>
             ) : (
               <>

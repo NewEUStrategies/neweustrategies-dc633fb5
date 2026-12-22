@@ -35,6 +35,7 @@ import { computeReceipt, type ReceiptState } from "@/lib/chat/receipts";
 import { clockTime, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, ReactionRow } from "@/lib/chat/types";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
+import { TOUCH_ROW, TOUCH_TAB } from "@/lib/ui/touchScreen";
 import { cn } from "@/lib/utils";
 import { AttachmentAudio, AttachmentFile, AttachmentImage } from "./AttachmentContent";
 import { ChatMessageText } from "./ChatMessageText";
@@ -65,7 +66,8 @@ export interface MessageBubbleProps {
   /** Caller starred this message (filled star + inverse action label). */
   starred?: boolean;
   onReact: (message: ChatMessage, emoji: string, current: string | null) => void;
-  onReply: (message: ChatMessage) => void;
+  /** Brak: w tej rozmowie nie da się pisać (zablokowany rozmówca). */
+  onReply?: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onDiscardFailed: (message: ChatMessage) => void;
@@ -189,7 +191,8 @@ function ReactionChips({
                 aria-pressed={isMine}
                 aria-label={ariaLabel}
                 className={cn(
-                  "chat-reaction-pop group/rx inline-flex items-center gap-1 rounded-full border bg-background/95 px-1.5 py-0.5 shadow-sm transition-all",
+                  TOUCH_ROW,
+                  "chat-reaction-pop group/rx pointer-coarse:min-w-11 inline-flex items-center justify-center gap-1 rounded-full border bg-background/95 px-1.5 py-0.5 shadow-sm transition-all",
                   "hover:bg-muted motion-safe:hover:-translate-y-[1px] motion-safe:active:scale-95",
                   "dark:bg-background/70 backdrop-blur",
                   isMine
@@ -344,15 +347,17 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
           </div>
         </PopoverContent>
       </Popover>
-      <button
-        type="button"
-        onClick={() => onReply(message)}
-        className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-        aria-label={t("chat.reply")}
-        title={t("chat.reply")}
-      >
-        <Reply className="h-3.5 w-3.5" aria-hidden />
-      </button>
+      {onReply && (
+        <button
+          type="button"
+          onClick={() => onReply(message)}
+          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          aria-label={t("chat.reply")}
+          title={t("chat.reply")}
+        >
+          <Reply className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
       {onToggleStar && (
         <button
           type="button"
@@ -614,23 +619,27 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             type="button"
             onClick={() => onJumpToReply?.(repliedMessage.id)}
             className={cn(
-              "mb-0.5 max-w-full truncate rounded-[6px] bg-muted/50 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              TOUCH_TAB,
+              "mb-0.5 max-w-full rounded-[6px] bg-muted/50 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               mine ? "text-right self-end" : "text-left self-start",
             )}
             aria-label={t("chat.jumpToReplied")}
             title={t("chat.jumpToReplied")}
           >
-            <span className="font-medium">
-              {t("chat.replyToMessage")} {repliedAuthorName ?? ""}
-            </span>{" "}
-            <span className="italic">
-              {repliedMessage.deleted_at
-                ? t("chat.deletedMessage")
-                : repliedMessage.body !== null
-                  ? plainMentionText(repliedMessage.body, mentionNames)
-                  : repliedMessage.kind === "image"
-                    ? t("chat.photo")
-                    : t("chat.file")}
+            {/* Ucinanie na wnętrzu - na przycisku obcięłoby też jego pole dotyku. */}
+            <span className="block truncate">
+              <span className="font-medium">
+                {t("chat.replyToMessage")} {repliedAuthorName ?? ""}
+              </span>{" "}
+              <span className="italic">
+                {repliedMessage.deleted_at
+                  ? t("chat.deletedMessage")
+                  : repliedMessage.body !== null
+                    ? plainMentionText(repliedMessage.body, mentionNames)
+                    : repliedMessage.kind === "image"
+                      ? t("chat.photo")
+                      : t("chat.file")}
+              </span>
             </span>
           </button>
         )}
@@ -642,10 +651,12 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               </div>
             </ContextMenuTrigger>
             <ContextMenuContent className={cn(mine ? "" : "")}>
-              <ContextMenuItem onSelect={() => onReply(message)}>
-                <Reply className="h-3.5 w-3.5" aria-hidden />
-                {t("chat.reply")}
-              </ContextMenuItem>
+              {onReply && (
+                <ContextMenuItem onSelect={() => onReply(message)}>
+                  <Reply className="h-3.5 w-3.5" aria-hidden />
+                  {t("chat.reply")}
+                </ContextMenuItem>
+              )}
               <ContextMenuItem
                 onSelect={() => {
                   if (message.body) void copyMessage(message.body, t);
@@ -724,7 +735,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               <button
                 type="button"
                 onClick={() => onRetryFailed(message)}
-                className="font-medium underline underline-offset-2"
+                className="font-medium underline underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 {t("chat.retry")}
               </button>
@@ -732,7 +743,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
             <button
               type="button"
               onClick={() => onDiscardFailed(message)}
-              className="underline underline-offset-2"
+              className="underline underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
               {t("chat.discard")}
             </button>

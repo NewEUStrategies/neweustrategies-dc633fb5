@@ -30,6 +30,9 @@ import { cn } from "@/lib/utils";
 
 ensureI18n();
 
+/** Najmniejsza widoczna pozycja (px): tyle, żeby dało się przeczytać nazwę. */
+const ONE_OPTION = 36;
+
 export interface MentionSuggestionListProps {
   listId: string;
   suggestions: MentionSuggestion[];
@@ -39,6 +42,8 @@ export interface MentionSuggestionListProps {
   onChoose: (s: MentionSuggestion) => void;
   /** Strona pola, po której stoi lista (domyślnie pod nim). */
   placement?: "bottom" | "top";
+  /** Nad polem nie ma miejsca nawet na jedną pozycję: Enter wybierałby w ciemno. */
+  onNoRoom?: () => void;
   /** Nazwa listy dla czytnika ekranu; domyślna mówi o osobach i firmach. */
   label?: string;
 }
@@ -147,6 +152,7 @@ export function MentionSuggestionList({
   onHighlight,
   onChoose,
   placement = "bottom",
+  onNoRoom,
   label,
 }: MentionSuggestionListProps) {
   const { t, i18n } = useTranslation();
@@ -162,6 +168,11 @@ export function MentionSuggestionList({
     },
     [measureRef],
   );
+
+  const cramped = room !== null && room < ONE_OPTION;
+  useEffect(() => {
+    if (cramped) onNoRoom?.();
+  }, [cramped, onNoRoom]);
 
   // Strzałka schodzi poniżej widocznego kawałka listy. Przewijamy samą listę;
   // `scrollIntoView` ruszyłby też stronę pod nią.
@@ -212,19 +223,23 @@ export function MentionSuggestionList({
             }}
             onMouseLeave={() => setPreviewSlug((cur) => (cur === s.slug ? null : cur))}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm",
+              "flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm pointer-coarse:h-11",
               // Obwódka, bo w ciemnym motywie tło akcentu prawie równa się tłu listy,
               // a z klawiatury trzeba widzieć, kogo wybierze Enter.
-              i === highlight
-                ? "bg-accent text-accent-foreground ring-1 ring-inset ring-foreground/30"
-                : "hover:bg-muted",
+              i === highlight ? "bg-accent ring-1 ring-inset ring-foreground/30" : "hover:bg-muted",
             )}
           >
             <HoverCard open={previewSlug === s.slug} openDelay={250}>
               <HoverCardTrigger asChild>
                 {/* Wysokość 44 px na dotyku niesie wnętrze: `[role="option"]` ma w
                     arkuszu własne min-height z !important. */}
-                <span className="flex min-w-0 flex-1 items-center gap-2 pointer-coarse:min-h-9">
+                <span
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center gap-2 pointer-coarse:min-h-9",
+                    // Na wierszu przegrywa z regułą `[role="option"]:hover` arkusza.
+                    i === highlight && "text-accent-foreground",
+                  )}
+                >
                   <SuggestionAvatar suggestion={s} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.name}</span>

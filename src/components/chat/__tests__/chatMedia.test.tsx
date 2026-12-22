@@ -34,6 +34,7 @@
 // nazwy plików zmyślone, adresy w domenie `example.org`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { BASE_ISO, CHAT_IDS, chatMessage, isoOffset, messageRow } from "@/test/chat/fixtures";
@@ -217,6 +218,8 @@ describe("ChatMediaPanel - boczny panel mediów", () => {
     renderPanel();
     expect(screen.getByRole("complementary", { name: t.mediaPanel.title })).toBeTruthy();
     expect(screen.getByRole("tablist", { name: t.mediaPanel.title })).toBeTruthy();
+    // Zakładki i zamknięcie panelu trafia się palcem.
+    expect(smallTouchTargets(document.body)).toEqual([]);
   });
 
   it("zanim lista wróci, widać komunikat ładowania, a NIE pustą siatkę", () => {
@@ -444,6 +447,14 @@ describe("ChatMediaPanel - zakładka gwiazdek", () => {
 
     expect(screen.getByText("Ustalenia z narady")).toBeTruthy();
     expect(screen.getByText(clockTime(BASE_ISO, "pl"))).toBeTruthy();
+  });
+
+  it("wzmianka w oznaczonej wiadomości pokazuje nazwę członka kręgu", () => {
+    h.attachments.data = [];
+    h.starred.data = [starred({ message: messageRow({ body: "@anna-nowak i @nieznana" }) })];
+    const { container } = renderPanel({ mentionNames: new Map([["anna-nowak", "Anna Nowak"]]) });
+    openStarredTab();
+    expect(container).toHaveTextContent("@Anna Nowak i @nieznana");
   });
 
   it("oznaczona notatka głosowa i zdjęcie bez nazwy dostają etykietę zastępczą", () => {

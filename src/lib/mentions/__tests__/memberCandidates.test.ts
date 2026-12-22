@@ -2,12 +2,8 @@
 // i budowanie listy są czyste, więc tabela przypadków stoi tutaj; klawiaturę
 // i wstawianie sprawdza `useMentionAutocomplete.test.tsx`.
 import { describe, expect, it } from "vitest";
-import {
-  filterMentionCandidates,
-  memberMentionCandidates,
-  mentionNameMap,
-  type MentionCandidate,
-} from "@/lib/mentions/memberCandidates";
+import { memberMentionCandidates, mentionNameMap } from "@/lib/chat/viewMentions";
+import { filterMentionCandidates, type MentionCandidate } from "@/lib/mentions/memberCandidates";
 
 interface Profile {
   display_name: string | null;

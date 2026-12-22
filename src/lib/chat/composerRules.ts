@@ -246,8 +246,9 @@ export function composerSubmitPlan(ctx: ComposerSubmitContext): ComposerSubmitPl
   if (ctx.editing) {
     const previous = (ctx.editing.body ?? "").trim();
     // Zapis BEZ zmiany treści to nie zapis - kolumna `edited_at` nie może
-    // kłamać, że wiadomość była poprawiana.
-    if (body && body !== previous) {
+    // kłamać, że wiadomość była poprawiana. Wyjątkiem jest poprawka, która wróciła
+    // po nieudanym zapisie (`failed`): baza jej jeszcze nie ma.
+    if (body && (body !== previous || ctx.editing.failed)) {
       return { kind: "save-edit", messageId: ctx.editing.id, body: body.slice(0, MAX_BODY_LENGTH) };
     }
     return { kind: "cancel-edit" };

@@ -8,8 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
-import { ChatAvatar } from "@/components/chat/ChatAvatar";
-import { Button } from "@/components/ui/button";
+import { TargetRow, TargetsStatus } from "@/components/chat/ConversationTargets";
 import {
   Dialog,
   DialogContent,
@@ -18,16 +17,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
-import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
 import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
 import type { ChatContactHit } from "@/lib/chat/types";
-import {
-  useConversations,
-  usePeerProfiles,
-  usePeopleSearch,
-  useStartConversation,
-} from "@/lib/chat/useConversations";
+import { usePeopleSearch, useStartConversation } from "@/lib/chat/useConversations";
+import { useConversationTargets } from "@/lib/chat/useConversationTargets";
 import type { ThreadShare } from "@/lib/clubs/threadChatShare";
 import { useThreadShareSend } from "@/lib/clubs/useThreadShareSend";
 import { ensureI18n as ensureExpertRequestI18n } from "@/lib/i18n-expert-request";
@@ -35,8 +29,6 @@ import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
 import "@/lib/i18n-chat";
 
 const NOTICE_ID = "club-thread-share-notice";
-/** Limit RPC: przy dłuższej liście baza nie oddaje ANI JEDNEJ nazwy. */
-const PEER_NAMES_MAX = 200;
 
 export function ClubThreadShareDialog({
   open,
@@ -109,39 +101,17 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
 
   const start = useStartConversation();
   const { send } = useThreadShareSend();
-  const conversationsQ = useConversations();
+  const { targets, settling, queries } = useConversationTargets(t("chat.group.circle"));
   const peopleQ = usePeopleSearch(query, 30);
-  const views = (conversationsQ.data ?? []).filter((view) => !view.me.archived_at);
-  // Bez członków kręgów: krąg ma własny tytuł, a kilka dużych kręgów
-  // przekraczało limit i zabierało nazwy wszystkim rozmowom.
-  const peersQ = usePeerProfiles(
-    views
-      .flatMap((view) => (isGroupView(view) ? [] : view.peers.slice(0, 1)))
-      .slice(0, PEER_NAMES_MAX)
-      .map((peer) => peer.user_id),
-  );
-  // Jedno dotknięcie wysyła, więc lista staje dopiero w komplecie - wiersz
-  // dochodzący nad palcem oddałby wątek komuś innemu.
-  const settling = conversationsQ.isPending || peersQ.isLoading;
 
   const needle = input.trim().toLowerCase();
-  const conversations = (settling ? [] : views)
-    .map((view) => ({
-      id: view.conversation.id,
-      ...conversationDisplay(view, peersQ.data, t("chat.group.circle")),
-    }))
-    // Rozmowa bez znanej nazwy to wysyłka w ciemno - nie ma jej na liście.
-    .filter((item) => item.isGroup || Boolean(peersQ.data?.get(item.peerId ?? "")?.display_name))
-    .filter((item) => item.name.toLowerCase().includes(needle));
+  const conversations = targets.filter((item) => item.name.toLowerCase().includes(needle));
   // Kto ma już rozmowę widoczną na liście wyżej, nie potrzebuje drugiego wiersza.
   const listedPeers = new Set(conversations.map((item) => item.peerId));
   const people = (settling ? [] : (peopleQ.data ?? [])).filter(
     (person) => !listedPeers.has(person.id),
   );
 
-  // Błąd tylko wtedy, gdy nie ma czego pokazać - nieudane odświeżenie w tle
-  // zostawia na ekranie poprzednią listę.
-  const failed = [conversationsQ, peersQ, peopleQ].filter((q) => q.isLoadingError);
   const loading = settling || peopleQ.isPending || query !== input;
   const nothing = conversations.length === 0 && people.length === 0;
 
@@ -215,7 +185,7 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
             aria-label={t("chat.threadShare.searchPlaceholder")}
             // Fokus ląduje tu od razu, więc bez tego czytnik ekranu pominąłby ostrzeżenie.
             aria-describedby={share.closed ? NOTICE_ID : undefined}
-            className="h-9 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 pointer-coarse:min-h-11 w-full rounded-[6px] border border-input bg-muted/40 !pl-[42px] pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>
@@ -256,29 +226,18 @@ function ShareTargets({ share, onClose }: { share: ThreadShare; onClose: () => v
             ))}
           </TargetSection>
         ) : null}
-        <div role="status" className="text-center text-xs text-muted-foreground">
-          {failed.length > 0 ? (
-            <div className="flex flex-col items-center gap-2 p-4">
-              <p>{t("chat.threadShare.loadError")}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => failed.forEach((q) => void q.refetch())}
-              >
-                {t("club.error.retry")}
-              </Button>
-            </div>
-          ) : nothing ? (
-            <p className="p-4">
-              {loading
+        <TargetsStatus
+          queries={[...queries, peopleQ]}
+          message={
+            !nothing
+              ? null
+              : loading
                 ? t("common.loading")
                 : needle === ""
                   ? t("chat.threadShare.empty")
-                  : t("chat.threadShare.noMatches")}
-            </p>
-          ) : null}
-        </div>
+                  : t("chat.threadShare.noMatches")
+          }
+        />
       </div>
     </>
   );
@@ -290,40 +249,5 @@ function TargetSection({ title, children }: { title: string; children: ReactNode
       <h3 className="px-2 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{title}</h3>
       <ul className="flex flex-col gap-0.5">{children}</ul>
     </section>
-  );
-}
-
-function TargetRow({
-  name,
-  avatarUrl,
-  detail = "",
-  disabled,
-  onSelect,
-}: {
-  name: string;
-  avatarUrl: string | null;
-  detail?: string;
-  disabled: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        // `aria-disabled`, bo `disabled` gubi fokus: po odmowie klawiatura
-        // i czytnik ekranu wypadałyby z listy. Drugi klik odbija `lock`.
-        aria-disabled={disabled}
-        onClick={onSelect}
-        className="flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-left transition-colors hover:bg-muted/60 aria-disabled:opacity-50"
-      >
-        <ChatAvatar name={name} avatarUrl={avatarUrl} size="sm" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{name}</span>
-          {detail !== "" ? (
-            <span className="block truncate text-xs text-muted-foreground">{detail}</span>
-          ) : null}
-        </span>
-      </button>
-    </li>
   );
 }

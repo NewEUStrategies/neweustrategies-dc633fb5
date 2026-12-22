@@ -461,11 +461,13 @@ describe("nextJumpStep", () => {
 });
 
 describe("sendErrorMessageKey", () => {
-  it("tłumaczy trzy werdykty serwera, których dymek nie potrafi wyjaśnić", () => {
+  it("tłumaczy werdykty serwera, których dymek nie potrafi wyjaśnić", () => {
     expect(sendErrorMessageKey("chat: blocked")).toBe("chat.block.sendBlocked");
     expect(sendErrorMessageKey("recipient unavailable")).toBe("chat.recipientUnavailable");
-    expect(sendErrorMessageKey("chat: rate limited")).toBe("chat.rateLimited");
-    expect(sendErrorMessageKey("chat: upload rate limited")).toBe("chat.rateLimited");
+  });
+
+  it("limit tempa zostawia hakowi wysyłki - inaczej ten sam komunikat szedł dwa razy", () => {
+    expect(sendErrorMessageKey("chat: rate limited")).toBeNull();
   });
 
   it("dopasowuje FRAGMENT, bo PostgREST owija komunikat swoim kontekstem", () => {

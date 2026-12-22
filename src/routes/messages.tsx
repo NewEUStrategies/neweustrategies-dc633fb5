@@ -31,12 +31,21 @@ import { useMyExpertRequests } from "@/lib/chat/useExpertRequests";
 import { NotificationsCenter } from "@/components/notifications/NotificationsCenter";
 import { CommunityDisabled } from "@/components/community/CommunityDisabled";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
+import {
+  LANDSCAPE_KEYBOARD,
+  LANDSCAPE_PHONE,
+  TOUCH_ROW,
+  TOUCH_TAB,
+  useLowTouchScreen,
+} from "@/lib/ui/touchScreen";
 import { useTopOffsetVar } from "@/lib/react/useTopOffsetVar";
 import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
 import { chatKeys } from "@/lib/chat/keys";
+import { snippetMentionText } from "@/lib/chat/messageMentions";
 import { useNicknames } from "@/lib/chat/nicknames";
 import { useOnlineUsers } from "@/lib/chat/presence";
+import { listPeerIds, viewMentionNames } from "@/lib/chat/viewMentions";
 import {
   splitArchived,
   useChatListRealtime,
@@ -152,10 +161,7 @@ function MessagesInner() {
   const conversationsQ = useConversations();
   const nicknamesQ = useNicknames();
   const views = useMemo(() => conversationsQ.data ?? [], [conversationsQ.data]);
-  const peerIds = useMemo(
-    () => [...new Set(views.flatMap((v) => v.peers.map((p) => p.user_id)))],
-    [views],
-  );
+  const peerIds = useMemo(() => (uid ? listPeerIds(views, uid) : []), [views, uid]);
   const peersQ = usePeerProfiles(peerIds);
 
   const [selected, setSelected] = useState<string | null>(c ?? null);
@@ -169,6 +175,10 @@ function MessagesInner() {
   // Na telefonie otwarty wątek ma własną strzałkę powrotu, więc zakładki
   // i link do profilu oddają miejsce wiadomościom.
   const phoneThread = activeView === "chats" && !!selected;
+  // Telefon poziomo: nagłówek strony z dokiem zabierały niemal cały ekran, więc
+  // czat staje na nagłówku i sięga od góry do paska doku.
+  const landscape = useLowTouchScreen(LANDSCAPE_PHONE) && activeView === "chats";
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD) && landscape;
   // Wyszukiwanie w TREŚCI wiadomości (FTS przez search_messages) obok
   // istniejącego filtra nazw rozmów - jedno pole, dwie sekcje wyników.
   const debouncedFilter = useDebouncedValue(filter, 220);
@@ -292,57 +302,85 @@ function MessagesInner() {
   ];
 
   return (
-    <div className="container mx-auto max-w-page-[72rem] px-2 py-4 sm:px-4 sm:py-6">
-      {/* Powrót do profilu - spójny z layoutem breadcrumbs, kompaktowy. */}
-      <div className={cn("mb-3", phoneThread && "hidden md:block")}>
-        <Link
-          to="/profile"
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]"
-          aria-label={t("chat.backToProfile")}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-          {t("chat.backToProfile")}
-        </Link>
-      </div>
-      {/* Segmentowane taby widoków: pigułka z aktywnym tłem i licznikami. */}
+    <div
+      className={
+        landscape
+          ? "fixed inset-x-0 top-0 z-40 flex flex-col bg-background"
+          : "container mx-auto max-w-page-[72rem] px-2 py-4 sm:px-4 sm:py-6"
+      }
+      style={
+        landscape
+          ? {
+              bottom: keyboard ? 0 : "var(--mbb-reserve, 0px)",
+              padding: "0 env(safe-area-inset-right) 0 env(safe-area-inset-left)",
+            }
+          : undefined
+      }
+    >
+      {/* Nazwa przejścia widoku robi z `<main>` osobną warstwę pod nagłówkiem
+          i czat nie wyszedłby ponad niego żadnym `z-index`. */}
+      {landscape ? <style>{"#main-content{view-transition-name:none!important}"}</style> : null}
       <div
-        role="tablist"
-        aria-label={t("chat.messages")}
-        className={cn(
-          "mb-3 max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-1 text-sm",
-          phoneThread ? "hidden md:inline-flex" : "inline-flex",
-        )}
+        className={landscape ? (keyboard ? "hidden" : "flex items-center gap-2 px-1") : undefined}
       >
-        {viewTabs.map(({ id, label, icon: Icon, badge }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={activeView === id}
-            onClick={() => setActiveView(id)}
+        {/* Powrót do profilu - spójny z layoutem breadcrumbs, kompaktowy. */}
+        <div className={cn("mb-3", phoneThread && "hidden md:block", landscape && "mb-0")}>
+          <Link
+            to="/profile"
             className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium transition-all",
-              activeView === id
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
+              TOUCH_ROW,
+              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]",
             )}
+            aria-label={t("chat.backToProfile")}
           >
-            <Icon className="h-3.5 w-3.5" aria-hidden />
-            {label}
-            {!!badge && badge > 0 && (
-              <span
-                className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-md bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
-                aria-label={t("chat.unread", { count: badge })}
-              >
-                {badge > 99 ? "99+" : badge}
-              </span>
-            )}
-          </button>
-        ))}
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+            {t("chat.backToProfile")}
+          </Link>
+        </div>
+        {/* Segmentowane taby widoków: pigułka z aktywnym tłem i licznikami. */}
+        <div
+          role="tablist"
+          aria-label={t("chat.messages")}
+          className={cn(
+            "mb-3 max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-1 text-sm",
+            phoneThread ? "hidden md:inline-flex" : "inline-flex",
+            landscape && "mb-0",
+          )}
+        >
+          {viewTabs.map(({ id, label, icon: Icon, badge }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeView === id}
+              onClick={() => setActiveView(id)}
+              className={cn(
+                TOUCH_ROW,
+                "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 pointer-coarse:min-h-9 font-medium transition-all",
+                activeView === id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden />
+              {label}
+              {!!badge && badge > 0 && (
+                <span
+                  className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-md bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
+                  aria-label={t("chat.unread", { count: badge })}
+                >
+                  {badge > 99 ? "99+" : badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       <div
         ref={shellRef}
         className="chat-inbox-shell flex overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl"
+        // Wprost w stylu, bo wysokość powłoki nadaje arkusz spoza warstw Tailwinda.
+        style={landscape ? { flex: 1, height: "auto", minHeight: 0, borderRadius: 0 } : undefined}
       >
         {activeView === "notifications" ? (
           <div className="w-full min-w-0">
@@ -398,7 +436,7 @@ function MessagesInner() {
                   <button
                     type="button"
                     onClick={() => setGroupCreateOpen(true)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-safe:transition-transform motion-safe:hover:scale-105"
+                    className="inline-flex h-9 w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-safe:transition-transform motion-safe:hover:scale-105"
                     aria-haspopup="dialog"
                     aria-label={t("chat.group.new")}
                     title={t("chat.group.new")}
@@ -409,7 +447,7 @@ function MessagesInner() {
                     type="button"
                     onClick={() => setMode(mode === "new" ? "list" : "new")}
                     className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors motion-safe:transition-transform motion-safe:hover:scale-105",
+                      "inline-flex h-9 w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-md transition-colors motion-safe:transition-transform motion-safe:hover:scale-105",
                       mode === "new"
                         ? "bg-[var(--brand)] text-white hover:opacity-90"
                         : "bg-background text-foreground shadow-sm hover:bg-muted",
@@ -442,7 +480,7 @@ function MessagesInner() {
                         onChange={(e) => setFilter(e.target.value)}
                         placeholder={t("chat.searchConversations")}
                         aria-label={t("chat.searchConversations")}
-                        className="h-10 w-full rounded-md border border-input bg-background !pl-[42px] pr-4 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="h-10 pointer-coarse:min-h-11 w-full rounded-md border border-input bg-background !pl-[42px] pr-4 text-sm shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </label>
                   </div>
@@ -450,7 +488,7 @@ function MessagesInner() {
                   <div
                     role="radiogroup"
                     aria-label={t("chat.filters.label")}
-                    className="flex items-center gap-1 px-2.5 pb-2"
+                    className="flex items-center gap-1 px-2.5 pb-2 pointer-coarse:pb-3"
                   >
                     {(
                       [
@@ -466,7 +504,8 @@ function MessagesInner() {
                         aria-checked={listFilter === id}
                         onClick={() => setListFilter(id)}
                         className={cn(
-                          "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                          TOUCH_TAB,
+                          "rounded-md px-2.5 py-1 pointer-coarse:min-w-11 text-[11px] font-medium transition-colors",
                           listFilter === id
                             ? "bg-[var(--brand)]/15 text-brand-ink"
                             : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -496,7 +535,7 @@ function MessagesInner() {
                         onClick={() => setShowArchived((v) => !v)}
                         aria-expanded={showArchived}
                         className={cn(
-                          "mb-1 flex w-full items-center gap-2 rounded-[6px] px-2 py-2 text-left text-[12px] font-medium transition-colors",
+                          "mb-1 flex w-full items-center gap-2 rounded-[6px] px-2 py-2 pointer-coarse:min-h-11 text-left text-[12px] font-medium transition-colors",
                           showArchived ? "bg-muted text-foreground" : "hover:bg-muted/60",
                         )}
                       >
@@ -537,7 +576,7 @@ function MessagesInner() {
                           <button
                             type="button"
                             onClick={() => setMode("new")}
-                            className="mt-1 rounded-md bg-[var(--brand)] px-3 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
+                            className="mt-1 rounded-md bg-[var(--brand)] px-3 py-1.5 pointer-coarse:min-h-11 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
                           >
                             {t("chat.newMessage")}
                           </button>
@@ -618,7 +657,16 @@ function MessagesInner() {
                                       </span>
                                     </span>
                                     <SearchSnippet
-                                      text={hit.snippet ?? ""}
+                                      text={snippetMentionText(
+                                        hit.snippet ?? "",
+                                        hitView &&
+                                          viewMentionNames(
+                                            hitView,
+                                            peersQ.data,
+                                            nicknamesQ.data?.get(hit.conversation_id),
+                                            user.id,
+                                          ),
+                                      )}
                                       className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground"
                                     />
                                   </button>
@@ -698,7 +746,7 @@ function MessagesInner() {
                     <button
                       type="button"
                       onClick={() => setMode("new")}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-4 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-4 py-2 pointer-coarse:min-h-11 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 motion-safe:transition-transform motion-safe:hover:scale-[1.03]"
                     >
                       <SquarePen className="h-3.5 w-3.5" aria-hidden />
                       {t("chat.emptyHero.cta")}
@@ -706,7 +754,7 @@ function MessagesInner() {
                     <button
                       type="button"
                       onClick={() => setGroupCreateOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-4 py-2 text-[13px] font-medium shadow-sm transition-colors hover:bg-muted"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-4 py-2 pointer-coarse:min-h-11 text-[13px] font-medium shadow-sm transition-colors hover:bg-muted"
                       aria-haspopup="dialog"
                     >
                       <UsersRound className="h-3.5 w-3.5" aria-hidden />

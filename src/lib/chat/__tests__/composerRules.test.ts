@@ -363,6 +363,15 @@ describe("composerSubmitPlan", () => {
     });
   });
 
+  it("poprawka po nieudanym zapisie da się zapisać bez zmieniania jej jeszcze raz", () => {
+    const editing = chatMessage({ id: "msg-edit", body: "Poprawiona treść", failed: true });
+    expect(composerSubmitPlan({ ...empty, editing, text: "Poprawiona treść" })).toEqual({
+      kind: "save-edit",
+      messageId: "msg-edit",
+      body: "Poprawiona treść",
+    });
+  });
+
   it("wyczyszczenie pola w edycji NIE kasuje wiadomości - to wyjście z trybu", () => {
     const editing = chatMessage({ id: "msg-edit", body: "Stara treść" });
     expect(composerSubmitPlan({ ...empty, editing, text: "" })).toEqual({ kind: "cancel-edit" });

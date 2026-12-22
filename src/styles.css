@@ -9189,7 +9189,7 @@ h3 .cms-inline-status-icon {
    sizing. Covers shadcn/Radix Select (trigger + content + items), native
    selects, and custom droplist triggers such as TopicsDroplist.
 --------------------------------------------------------------------------- */
-[role="combobox"][role="combobox"],
+[role="combobox"][role="combobox"]:not(textarea),
 [data-slot="select-trigger"],
 [data-slot="select-trigger"] *,
 [role="option"][role="option"],
@@ -9203,9 +9203,10 @@ select:not([multiple]):not([size]) option,
   font-size: var(--fs-droplist) !important;
 }
 
-/* Shared axis for text, select and calendar fields. */
+/* Shared axis for text, select and calendar fields. Pole wielowierszowe z podpowiedzią
+   @wzmianek też ma role="combobox", ale rośnie z treścią. */
 [data-slot="select-trigger"],
-[role="combobox"]:not(.input),
+[role="combobox"]:not(.input, textarea),
 .platform-field {
   min-height: var(--form-field-height) !important;
   height: var(--form-field-height) !important;

@@ -32,8 +32,10 @@
 // tutaj sprawdzamy wyłącznie mapowanie ich werdyktów na komunikaty.
 //
 // RODO: wszystkie osoby zmyślone, adresy w domenie `example.com`.
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { smallTouchTargets } from "@/test/touchTargets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import "@/lib/i18n-expert-request";
@@ -164,6 +166,30 @@ function renderDialog(overrides: Partial<GroupCreateDialogProps> = {}) {
   return { ...view, props, client, reopen };
 }
 
+it("okno otwarte przyciskiem staje na nazwie, a po zamknięciu oddaje fokus temu przyciskowi", async () => {
+  // `autoFocus` przenosił fokus, zanim okno zapamiętało, skąd je otwarto.
+  const client = newClient();
+  function Opener() {
+    const [open, setOpen] = useState(false);
+    return (
+      <QueryClientProvider client={client}>
+        <button type="button" onClick={() => setOpen(true)}>
+          Otwórz krąg
+        </button>
+        <GroupCreateDialog open={open} onClose={() => setOpen(false)} onCreated={() => undefined} />
+      </QueryClientProvider>
+    );
+  }
+  render(<Opener />);
+  const opener = screen.getByRole("button", { name: "Otwórz krąg" });
+  opener.focus();
+  fireEvent.click(opener);
+  const name = await screen.findByLabelText(t.group.titleLabel);
+  await waitFor(() => expect(name).toHaveFocus());
+  fireEvent.keyDown(name, { key: "Escape" });
+  await waitFor(() => expect(opener).toHaveFocus());
+});
+
 function renderPicker(
   overrides: Partial<GroupMemberPickerProps> = {},
   seed?: (client: QueryClient) => void,
@@ -270,6 +296,7 @@ describe("otwarcie i zamknięcie okna tworzenia kręgu", () => {
     expect(await candidate("Zofia Testowa")).toBeInTheDocument();
     // Pusty formularz nie ma czego zapisać.
     expect(createButton()).toBeDisabled();
+    expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
   });
 
   it("Escape zamyka okno i NIE woła żadnej mutacji (rezygnacja nic nie kosztuje)", async () => {
