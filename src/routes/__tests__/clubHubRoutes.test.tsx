@@ -38,7 +38,7 @@
 // - AUTORYTETU: `can_read`, `my_status`, `visibility` pochodzą z SECURITY
 //   DEFINER RPC i mają pgTAP. Trasa je czyta, nie liczy.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import type { ClubThreadListRow, ClubViewRow } from "@/lib/clubs/types";
 
 const h = vi.hoisted(() => ({
@@ -306,6 +306,11 @@ describe("hub klubu - `?post=` jako adres powiadomienia o wpisie", () => {
     expect(validate({ post: POST_ID, reply })).toEqual({ post: POST_ID });
   });
 
+  it("`group` przechodzi na tych samych zasadach: sam uuid", () => {
+    expect(validate({ group: POST_ID.toUpperCase() })).toEqual({ group: POST_ID });
+    expect(validate({ group: "dział" })).toEqual({});
+  });
+
   it("przechodzi przez adres trasy", async () => {
     const rendered = await mountHub(`/club/${SLUG}?post=${POST_ID}`);
     expect(rendered.search()).toEqual({ post: POST_ID });
@@ -431,6 +436,17 @@ describe("hub klubu - cztery stany karty klubu są ROZŁĄCZNE", () => {
     expect(screen.getByTestId("ClubHub")).toBeTruthy();
     expect(h.organism.ClubHub.club).toBe(club);
     expect(screen.queryByTestId("ClubAccessGate")).toBeNull();
+  });
+
+  it("REGRESJA: następny klub dostaje własny hub, bez filtrów poprzedniego", async () => {
+    const rendered = await mountHub();
+    const node = screen.getByTestId("ClubHub");
+    await act(() => rendered.navigate(`/club/${SLUG}?tag=korytarz`));
+    expect(screen.getByTestId("ClubHub"), "ten sam klub zachowuje stan").toBe(node);
+
+    h.club = clubViewRow({ id: "club-2", slug: "drugi-klub" });
+    await act(() => rendered.navigate("/club/drugi-klub"));
+    expect(screen.getByTestId("ClubHub")).not.toBe(node);
   });
 
   it("oczekiwanie WYPRZEDZA awarię - kolejność warunków w trasie ma znaczenie", async () => {

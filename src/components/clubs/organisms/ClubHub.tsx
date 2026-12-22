@@ -182,16 +182,23 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mode, setMode] = useState<ClubFeedMode>("all");
-  const [groupId, setGroupId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const routeSearch = useSearch({ strict: false });
+  const routeGroup = parseClubPostFocus(routeSearch.group);
+  const [groupId, setGroupId] = useState<string | null>(routeGroup);
   const [sort, setSort] = useState<ClubThreadSort>(DEFAULT_CLUB_SORT);
   const [query, setQuery] = useState("");
   // Segmentacja #tagami: tag z URL-a (klik w #tag w treści) zasiewa frazę
   // wyszukiwania, więc strumień zawęża się do wątków i wpisów z tym tagiem.
-  const navigate = useNavigate();
-  const routeSearch = useSearch({ strict: false });
+  // Zdjęty z adresu („Wstecz", rodzaj w szynie) zabiera swoją frazę ze sobą -
+  // chyba że czytelnik wpisał już własną.
   const activeTag = typeof routeSearch.tag === "string" ? routeSearch.tag.trim() : "";
+  const seededTagRef = useRef("");
   useEffect(() => {
+    const previous = seededTagRef.current;
+    seededTagRef.current = activeTag;
     if (activeTag !== "") setQuery(activeTag);
+    else if (previous !== "") setQuery((current) => (current === previous ? "" : current));
   }, [activeTag]);
   const clearTag = () => {
     setQuery("");
@@ -208,6 +215,8 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
       search: (previous) => ({ ...previous, kind: next ?? undefined }),
     });
   };
+  // Rodzaj z adresu pokazuje wątki niezależnie od wybranego trybu.
+  const shownMode: ClubFeedMode = kind !== null ? "threads" : mode;
   const [anchoredOnly, setAnchoredOnly] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   // Obszar tematyczny - oś PROSTOPADŁA do działu (poziom "wybór tematu" między
@@ -286,14 +295,14 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const feed = useMemo(
     () =>
       buildClubFeed({
-        mode: kind !== null ? "threads" : mode,
+        mode: shownMode,
         threads,
         documents,
         events,
         milestones,
         posts,
       }),
-    [mode, kind, threads, documents, events, milestones, posts],
+    [shownMode, threads, documents, events, milestones, posts],
   );
 
   // Reakcje CAŁEJ widocznej partii wątków jednym zapytaniem - nigdy N+1.
@@ -457,6 +466,19 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   });
 
   const groups = useMemo(() => groupsQ.data ?? [], [groupsQ.data]);
+  // Dział z adresu (szyna na stronie wątku) jest WEJŚCIEM: ustawia filtr i znika,
+  // bo dalej filtr należy do czytelnika. Dział spoza listy (usunięty, zamknięty)
+  // odsiałby wszystko bez słowa, więc go nie bierzemy.
+  useEffect(() => {
+    if (routeGroup === null || groupsQ.data === undefined) return;
+    setGroupId(groupsQ.data.some((group) => group.id === routeGroup) ? routeGroup : null);
+    void navigate({
+      to: "/club/$clubSlug",
+      params: { clubSlug },
+      search: (previous) => ({ ...previous, kind: kind ?? undefined, group: undefined }),
+      replace: true,
+    });
+  }, [routeGroup, groupsQ.data, navigate, clubSlug, kind]);
   const groupTree = useMemo(() => buildClubGroupTree(groups), [groups]);
   const groupPath = useMemo(() => clubGroupPath(groupTree, groupId), [groupTree, groupId]);
   const activeGroupNode = groupPath.length > 0 ? groupPath[groupPath.length - 1] : null;
@@ -487,7 +509,9 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   // już zadeklarował zamiar czytania dalej, więc kazanie mu celować w przycisk
   // jest podatkiem od tej deklaracji.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = threadsQ;
+  // Doładowuje się to, co stoi w strumieniu: w trybie „Wpisy" ściana, a nie wątki.
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } =
+    shownMode === "posts" ? postsQ : threadsQ;
   useEffect(() => {
     const node = sentinelRef.current;
     if (node === null || !hasNextPage || isFetchingNextPage) return;
@@ -749,7 +773,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
           {!searching ? (
             <>
               <ClubSegmented
-                value={kind !== null ? "threads" : mode}
+                value={shownMode}
                 options={feedOptions}
                 onChange={(next) => {
                   setMode(next);
@@ -821,7 +845,12 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                         onSuccess: () => void postsQ.refetch(),
                       });
                     }}
-                    onPostDelete={(postId) => deletePost.mutate(postId)}
+                    onPostDelete={(postId) =>
+                      deletePost.mutate(postId, {
+                        onSuccess: () => toast.success(t("club.post.deleted")),
+                        onError: () => toast.error(t("club.post.deleteFailed")),
+                      })
+                    }
                     threadReactions={threadReactionsQ.data}
                     threadReactionActors={signedIn ? threadActorsQ.data : undefined}
                     reactionsPending={toggleThreadReaction.isPending}
@@ -839,18 +868,18 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
             </MentionDirectoryProvider>
           )}
 
-          {/* Doładowanie dotyczy WĄTKÓW - konteksty przyjechały w całości. */}
-          {!searching && mode !== "documents" && mode !== "calendar" && threadsQ.hasNextPage ? (
+          {/* Doładowanie dotyczy wątków i wpisów - konteksty przyjechały w całości. */}
+          {!searching && shownMode !== "documents" && shownMode !== "calendar" && hasNextPage ? (
             <>
               <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
               <div className="mt-4 text-center">
                 <Button
                   variant="outline"
                   className="rounded-lg"
-                  disabled={threadsQ.isFetchingNextPage}
-                  onClick={() => void threadsQ.fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  onClick={() => void fetchNextPage()}
                 >
-                  {threadsQ.isFetchingNextPage ? t("club.loadingMore") : t("club.loadMore")}
+                  {isFetchingNextPage ? t("club.loadingMore") : t("club.loadMore")}
                 </Button>
               </div>
             </>

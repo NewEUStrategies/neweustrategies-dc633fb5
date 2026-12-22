@@ -121,8 +121,12 @@ export function ClubPageFrame({
             activeGroupId={null}
             // Dział wybrany z poziomu wątku wraca do strumienia klubu - to
             // tam ten filtr ma co odsiać.
-            onGroupChange={() => {
-              void navigate({ to: "/club/$clubSlug", params: { clubSlug }, search: {} });
+            onGroupChange={(group) => {
+              void navigate({
+                to: "/club/$clubSlug",
+                params: { clubSlug },
+                search: group === null ? {} : { group },
+              });
             }}
             counts={{
               threads: club.thread_count,
