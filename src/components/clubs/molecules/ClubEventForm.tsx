@@ -13,11 +13,21 @@
 // północ po przeliczeniu na UTC wypada dzień wcześniej w całej Europie.
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, Clock, Link as LinkIcon, MapPin, Type, Users } from "lucide-react";
+import {
+  CalendarDays,
+  Clock,
+  Link as LinkIcon,
+  ListOrdered,
+  MapPin,
+  Type,
+  Users,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ClubAgendaField } from "./ClubAgendaField";
 import { ClubDateTimeInput } from "./ClubDateTimeInput";
+import { ClubErrorNotice } from "./ClubErrorNotice";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -58,18 +68,51 @@ import {
   clubEventStartPreset,
   toLocalInputValue,
 } from "@/lib/clubs/workspaceForms";
+import { buildClubAgenda, clubAgendaDraft, type ClubAgendaDraft } from "@/lib/clubs/agendaForm";
 import { clubEventSlug } from "@/lib/clubs/eventSlug";
+import type { ClubAgendaBlock } from "@/lib/clubs/meetingAgenda";
+
+/** Pola, które formularz pokazuje. Ma je i wiersz kalendarza, i strona spotkania. */
+export type ClubEventFormInitial = Pick<
+  ClubEventRow,
+  | "id"
+  | "slug"
+  | "title_pl"
+  | "title_en"
+  | "description_pl"
+  | "description_en"
+  | "kind"
+  | "status"
+  | "all_day"
+  | "starts_at"
+  | "ends_at"
+  | "location"
+  | "meeting_url"
+  | "rsvp_enabled"
+  | "capacity"
+>;
 
 export function ClubEventForm({
   open,
   initial,
+  agenda,
+  onAgendaRetry,
+  focusAgenda,
   pending,
   onOpenChange,
   onSubmit,
 }: {
   open: boolean;
   /** `null` = nowe wydarzenie. */
-  initial: ClubEventRow | null;
+  initial: ClubEventFormInitial | null;
+  /**
+   * Agenda z bazy. `null` = baza jej jeszcze nie zna, `undefined` = odczyt trwa:
+   * w obu razach sekcji nie ma, bo wpisane bloki przepadłyby przy zapisie.
+   */
+  agenda?: ClubAgendaBlock[] | null;
+  /** Podane po nieudanym odczycie. Zapis reszty pól nie rusza wtedy agendy. */
+  onAgendaRetry?: () => void;
+  focusAgenda?: boolean;
   pending: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (input: ClubEventUpsertInput) => void;
@@ -97,6 +140,11 @@ export function ClubEventForm({
     initial?.capacity !== null && initial?.capacity !== undefined ? String(initial.capacity) : "",
   );
 
+  // `null` = nikt nie ruszył listy, więc zapis nie niesie klucza `agenda`
+  // i lista w bazie zostaje taka, jaka jest.
+  const [agendaEdit, setAgendaEdit] = useState<ClubAgendaDraft | null>(null);
+  const agendaDraft = agendaEdit ?? (agenda ? clubAgendaDraft(agenda) : null);
+
   // Tytuł w drugim języku nie jest wymagany od kuratora - baza wymaga obu
   // (CHECK na długość), więc pusty przepisujemy z tego, który wpisano.
   // Reguły składania payloadu i przeliczania terminu mieszkają w
@@ -120,7 +168,10 @@ export function ClubEventForm({
 
   const submit = () => {
     if (invalid) return;
-    onSubmit(buildClubEventUpsert(draft, editing ? initial.id : null, Date.now()));
+    onSubmit({
+      ...buildClubEventUpsert(draft, editing ? initial.id : null, Date.now()),
+      ...(agendaEdit && { agenda: buildClubAgenda(agendaEdit) }),
+    });
   };
 
   // Presety terminu: kurator najczęściej ustawia "dziś/jutro 18:00" i domyka
@@ -359,6 +410,25 @@ export function ClubEventForm({
                 </Field>
               </div>
             </Section>
+
+            {/* Na końcu kolumny: agenda dochodzi po odczycie z bazy i nie może
+                przesunąć pól, które ktoś już wypełnia. */}
+            {agendaDraft !== null || onAgendaRetry ? (
+              <Section
+                icon={<ListOrdered className="h-4 w-4" aria-hidden />}
+                title={t("club.agenda.title")}
+              >
+                {agendaDraft !== null ? (
+                  <ClubAgendaField
+                    draft={agendaDraft}
+                    autoFocus={focusAgenda}
+                    onChange={setAgendaEdit}
+                  />
+                ) : (
+                  <ClubErrorNotice compact onRetry={onAgendaRetry} />
+                )}
+              </Section>
+            ) : null}
           </div>
 
           <aside className="lg:sticky lg:top-2 lg:self-start">

@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
+import { ClubMeetingAgenda } from "@/components/clubs/molecules/ClubMeetingAgenda";
 import { ClubPersonCard } from "@/components/clubs/molecules/ClubPersonCard";
 import {
   ClubEventKindIcon,
@@ -238,6 +239,8 @@ export function ClubMeetingScreen({
           </div>
         ) : null}
       </section>
+
+      <ClubMeetingAgenda clubId={clubId} event={event} />
 
       {/* KTO BĘDZIE - powód istnienia tej strony. */}
       <section>

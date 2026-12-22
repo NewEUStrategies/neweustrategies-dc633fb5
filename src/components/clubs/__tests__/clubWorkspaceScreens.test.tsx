@@ -75,6 +75,7 @@ vi.mock("@tanstack/react-router", async () => ({
   Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 vi.mock("@/lib/clubs/workspaceApi", () => workspaceApiMock);
+vi.mock("@/lib/clubs/agendaApi", () => ({ fetchClubEventAgenda: async () => null }));
 vi.mock("@/lib/clubs/useClubCycles", () => ({ useClubCycles: () => h.cycles }));
 
 // Radix AlertDialog nie działa pod happy-dom bez pełnego pointer API - atrapa
@@ -657,9 +658,12 @@ describe("ClubCalendar - pasek kuratorski", () => {
     fireEvent.click(
       await waitFor(() => screen.getByRole("button", { name: /club.eventForm.createTitle/ })),
     );
-    expect(screen.getByTestId("formularz-wydarzenia")).toHaveAttribute("data-initial", "nowe");
+    expect(await screen.findByTestId("formularz-wydarzenia")).toHaveAttribute(
+      "data-initial",
+      "nowe",
+    );
 
-    fireEvent.click(screen.getByTestId("formularz-zapisz"));
+    fireEvent.click(await screen.findByTestId("formularz-zapisz"));
     await waitFor(() =>
       expect(workspaceApiMock.upsertClubEvent).toHaveBeenCalledWith(CLUB_IDS.club, {
         title_pl: "Nowy termin",
@@ -678,7 +682,7 @@ describe("ClubCalendar - pasek kuratorski", () => {
     fireEvent.click(
       await waitFor(() => screen.getByRole("button", { name: /club.eventForm.createTitle/ })),
     );
-    fireEvent.click(screen.getByTestId("formularz-zapisz"));
+    fireEvent.click(await screen.findByTestId("formularz-zapisz"));
 
     await waitFor(() =>
       expect(h.toasts).toEqual([{ level: "error", key: "club.eventForm.failed" }]),
@@ -693,7 +697,10 @@ describe("ClubCalendar - pasek kuratorski", () => {
     fireEvent.click(
       await waitFor(() => screen.getByRole("button", { name: /club.eventForm.edit/ })),
     );
-    expect(screen.getByTestId("formularz-wydarzenia")).toHaveAttribute("data-initial", "e-kurator");
+    expect(await screen.findByTestId("formularz-wydarzenia")).toHaveAttribute(
+      "data-initial",
+      "e-kurator",
+    );
 
     fireEvent.click(screen.getByTestId("formularz-zamknij"));
     expect(screen.queryByTestId("formularz-wydarzenia")).toBeNull();

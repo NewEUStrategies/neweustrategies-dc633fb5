@@ -67,6 +67,7 @@ vi.mock(
   "@/lib/clubs/workspaceApi",
   async () => (await import("@/test/clubs/workspaceApiMock")).workspaceApiMock,
 );
+vi.mock("@/lib/clubs/agendaApi", () => ({ fetchClubEventAgenda: async () => null }));
 
 // Formularz terminu: atrapa wypisuje TRYB (klucz), stan wysyłki i daje dwa
 // przyciski - jeden zgłasza ładunek, drugi zamknięcie okna.
@@ -249,14 +250,14 @@ describe("ClubMeetingPanel - klub bez terminów", () => {
     expect(networkApiMock.fetchClubEventAttendees).not.toHaveBeenCalled();
   });
 
-  it("kuratorowi panel ZOSTAJE i daje jedyną drogę do dodania terminu z huba", () => {
+  it("kuratorowi panel ZOSTAJE i daje jedyną drogę do dodania terminu z huba", async () => {
     renderPanel({ events: [], canManage: true });
 
     expect(screen.getByText("club.network.meeting.emptyManage")).toBeInTheDocument();
     expect(screen.queryByTestId("formularz")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /club\.eventForm\.createTitle/ }));
-    const formularz = screen.getByTestId("formularz");
+    const formularz = await screen.findByTestId("formularz");
     expect(formularz).toHaveAttribute("data-tryb", "nowy");
     expect(formularz).toHaveAttribute("data-open", "true");
 
@@ -269,7 +270,7 @@ describe("ClubMeetingPanel - klub bez terminów", () => {
     renderPanel({ events: [], canManage: true });
 
     fireEvent.click(screen.getByRole("button", { name: /club\.eventForm\.createTitle/ }));
-    fireEvent.click(screen.getByTestId("formularz-zapisz"));
+    fireEvent.click(await screen.findByTestId("formularz-zapisz"));
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("club.eventForm.saved"));
     expect(workspaceApiMock.upsertClubEvent).toHaveBeenCalledWith(CLUB_IDS.club, {
@@ -515,11 +516,11 @@ describe("ClubMeetingPanel - kurator", () => {
     expect(screen.queryByTestId("potwierdzenie")).not.toBeInTheDocument();
   });
 
-  it("„edytuj” podaje formularzowi TEN termin, a „dodaj” przestawia go na pusty", () => {
+  it("„edytuj” podaje formularzowi TEN termin, a „dodaj” przestawia go na pusty", async () => {
     renderPanel({ canManage: true });
 
     fireEvent.click(screen.getByRole("button", { name: /club\.eventForm\.edit/ }));
-    expect(screen.getByTestId("formularz")).toHaveAttribute("data-tryb", "event-1");
+    expect(await screen.findByTestId("formularz")).toHaveAttribute("data-tryb", "event-1");
 
     // Klucz formularza zależy od trybu: „dodaj” po „edytuj” nie może pokazać
     // wypełnionych pól poprzedniego terminu.
@@ -532,7 +533,7 @@ describe("ClubMeetingPanel - kurator", () => {
     renderPanel({ canManage: true });
 
     fireEvent.click(screen.getByRole("button", { name: /club\.eventForm\.edit/ }));
-    fireEvent.click(screen.getByTestId("formularz-zapisz"));
+    fireEvent.click(await screen.findByTestId("formularz-zapisz"));
 
     await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("club.eventForm.failed"));
     expect(workspaceApiMock.upsertClubEvent).toHaveBeenCalledWith(CLUB_IDS.club, {
@@ -548,7 +549,7 @@ describe("ClubMeetingPanel - kurator", () => {
     renderPanel({ canManage: true });
 
     fireEvent.click(screen.getByRole("button", { name: /club\.eventForm\.edit/ }));
-    fireEvent.click(screen.getByTestId("formularz-zapisz"));
+    fireEvent.click(await screen.findByTestId("formularz-zapisz"));
     await waitFor(() =>
       expect(screen.getByTestId("formularz")).toHaveAttribute("data-pending", "true"),
     );

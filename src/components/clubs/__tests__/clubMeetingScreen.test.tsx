@@ -505,6 +505,20 @@ describe("ClubMeetingScreen - deklaracja obecności", () => {
     });
   });
 
+  it("agenda stoi między opisem spotkania a listą osób, a stara baza jej nie pokazuje", async () => {
+    given(eventViewRow({ agenda: [{ title_pl: "Otwarcie", title_en: null, minutes: 5 }] }));
+    const { unmount } = renderMeeting();
+    const agenda = await screen.findByRole("heading", { name: "club.agenda.title" });
+    const who = screen.getByRole("heading", { name: "club.network.meeting.whoTitle" });
+    expect(agenda.compareDocumentPosition(who)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    given(eventViewRow());
+    renderMeeting();
+    await screen.findByRole("heading", { name: "club.network.meeting.whoTitle" });
+    expect(screen.queryByText("club.agenda.title")).not.toBeInTheDocument();
+  });
+
   it("termin spotkania jedzie z drugiego języka, gdy polski tytuł jest pusty", async () => {
     given(eventViewRow({ title_pl: "   " }));
     renderMeeting();

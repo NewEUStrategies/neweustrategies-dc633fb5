@@ -381,6 +381,10 @@ export const clubKeys = {
    *  jednym wywolaniem takze kalendarz obok. */
   event: (clubId: string, slug: string) => [...clubKeys.club(clubId), "event", slug] as const,
 
+  /** Agenda czytana przez formularz spotkania; pusty slug = nowe spotkanie. */
+  eventAgenda: (clubId: string, slug: string) =>
+    [...clubKeys.club(clubId), "eventAgenda", slug] as const,
+
   /** Obecnosc na spotkaniu. Pod galezia KLUBU, bo wydarzenie do niego nalezy,
    *  a zmiana RSVP ma odswiezyc rowniez kalendarz obok. */
   /** Limit w kluczu z tego samego powodu, co przy tablicy: panel spotkania

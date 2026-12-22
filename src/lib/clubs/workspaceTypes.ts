@@ -9,6 +9,7 @@
 // kontraktu, bo droplista z wartoscia spoza CHECK-a to blad, ktory widac
 // dopiero przy zapisie - czyli po stracie tego, co uzytkownik wpisal.
 import type { Database, Json } from "@/integrations/supabase/types";
+import type { ClubAgendaBlock } from "./meetingAgenda";
 
 // ---------------------------------------------------------------------------
 // Slowniki
@@ -308,6 +309,8 @@ export interface ClubEventUpsertInput {
   group_id?: string | null;
   thread_id?: string | null;
   anchor_event_id?: string | null;
+  /** Brak klucza = agenda bez zmian, pusta lista = usunięta. */
+  agenda?: ClubAgendaBlock[];
 }
 
 export interface ClubMilestoneUpsertInput {
