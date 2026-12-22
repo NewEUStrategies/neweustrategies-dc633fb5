@@ -67,7 +67,7 @@ const pl = {
       registration: "Moja rejestracja",
     },
     profileHint:
-      "Tak widzą Cię inni uczestnicy w katalogu wydarzenia. Zmiany zapisują się w kartotece tego wydarzenia.",
+      "Tak widzą Cię inni uczestnicy w katalogu wydarzenia. Zmiany obowiązują na wszystkich wydarzeniach w tym serwisie.",
     profileFormAria: "Formularz mojego profilu na wydarzenie",
     profileSaved: "Profil na wydarzenie zapisany.",
     profileSaveError: "Nie udało się zapisać profilu. Spróbuj ponownie.",
@@ -128,7 +128,7 @@ const pl = {
       identityHint: "Zdjęcie i podpis, który zobaczą inni uczestnicy.",
       contact: "Dane kontaktowe",
       contactHint:
-        "Kontakt jest domyślnie prywatny. Pokazujemy go w katalogu dopiero po włączeniu przełącznika.",
+        "Kontakt jest domyślnie prywatny. Przełączniki działają na wszystkich wydarzeniach w tym serwisie: po włączeniu kontakt widzą tylko uczestnicy wydarzeń, w których bierzesz udział. Jeśli występujesz, może być też na Twojej karcie prelegenta.",
       social: "Media społecznościowe",
       socialHint: "Wklej pełne adresy zaczynające się od https://.",
       about: "O mnie, czego szukam i co oferuję",
@@ -297,7 +297,7 @@ const en: typeof pl = {
       registration: "My registration",
     },
     profileHint:
-      "This is how other attendees see you in the event directory. Changes are saved to this event's record.",
+      "This is how other attendees see you in the event directory. Changes apply to all events on this site.",
     profileFormAria: "My event profile form",
     profileSaved: "Event profile saved.",
     profileSaveError: "Could not save your profile. Please try again.",
@@ -355,7 +355,7 @@ const en: typeof pl = {
       identityHint: "The photo and byline other attendees will see.",
       contact: "Contact details",
       contactHint:
-        "Contact details stay private by default. They appear in the directory only once you switch them on.",
+        "Contact details stay private by default. The switches apply to all events on this site: once on, only attendees of the events you take part in see them. If you are speaking, they may also be on your speaker card.",
       social: "Social media",
       socialHint: "Paste full addresses starting with https://.",
       about: "About me, what I seek and what I offer",

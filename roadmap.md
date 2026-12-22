@@ -8,8 +8,8 @@
 - [x] Podpowiedzi wyszukiwarki pokazują niezalogowanym tylko osoby z publiczną obecnością (`20261222170300`).
 - [x] `WorldMap.test.tsx` nie zostawia już nieobsłużonego błędu (happy-dom domyślnie nie wczytuje arkuszy), a `check:pg-harness` włącza zainstalowany pgvector zamiast padać na `vector(768)`; atrapa typu zostaje dla CI i pod flagą `--vector-stub`.
 - [x] Budżet paczki `public` 2980 -> 2990 decyzją właściciela, z pomiarem obu drzew w kronice `scripts/check-bundle-size.ts`.
-- [ ] Wdrożyć wpisy dziennika 0449-0452 (razem z oczekującymi 0440-0448) jednym wyzwalaczem wg runbooka, następnie `migrations:deploy-sql -- --verify --from 440`. Do tego czasu giełda na produkcji nadal pokazuje ukryte konta i ignoruje blokady.
-- [ ] Decyzja właściciela: `event_speaker_detail` oddaje niezalogowanym e-mail i telefon prelegenta, który włączył „Pokaż uczestnikom".
+- [ ] Wdrożyć wpisy dziennika 0449-0453 (razem z oczekującymi 0440-0448) jednym wyzwalaczem wg runbooka, następnie `migrations:deploy-sql -- --verify --from 440`. Do tego czasu giełda na produkcji nadal pokazuje ukryte konta i ignoruje blokady.
+- [x] Decyzją właściciela e-mail i telefon na karcie prelegenta widzi tylko uczestnik tego wydarzenia (potwierdzone zgłoszenie albo zapis jednym kliknięciem), bez blokady z prelegentem (`20261222170400`). Do wdrożenia wpisu 0453 produkcja nadal oddaje je niezalogowanym.
 - [ ] Drobne, znane: `search_people`, `connection_suggestions`, `policy_item_followers` i `get_contributor_leaderboard` zwracają zdjęcie mimo `hide_avatar`, a tablica kontrybutorów przy braku nazwy pokazuje początek adresu e-mail; komunikat o dziennym limicie podaje liczbę spotkań drugiej osoby.
 - [ ] Czerwone już na `main` przed tym pakietem: `format:check`, `lint` (6 plików) i cztery pliki vitest: `bannedDirtyOrange.gate`, `previewAuthStorage`, `dataVizWidgets`, `sectionHeightEstimateDataViz`.
 

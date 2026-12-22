@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { fail, ok, type supabaseFromStub } from "@/test/supabase/chain";
 import { myMeetingKeys } from "@/lib/events/useMyMeetings";
+import { speakerDetailQueryOptions } from "@/lib/events/speakerDetail";
 import { publicEventKeys } from "@/lib/events/usePublicEvent";
 
 const h = vi.hoisted(() => ({ from: null as unknown }));
@@ -36,6 +37,8 @@ const LISTY = [
   myMeetingKeys.directory("kongres", "", null, 0),
   myMeetingKeys.list("kongres", "all"),
   myMeetingKeys.slots("kongres", "r-2"),
+  // Blokada odbiera karcie prelegenta e-mail i telefon.
+  speakerDetailQueryOptions("e-1", "sp-1", false, "u-1").queryKey,
 ];
 const PROGRAM = publicEventKeys.agenda("kongres", "u-1");
 

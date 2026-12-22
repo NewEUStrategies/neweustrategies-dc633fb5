@@ -213,6 +213,8 @@ function EventOverview() {
     // Zapis czyni z gościa uczestnika, a to OTWIERA sekcje zamknięte regułą
     // `registered` - bez tego program pojawiłby się dopiero po odświeżeniu.
     void qc.invalidateQueries({ queryKey: publicEventKeys.sections(slug, user?.id ?? "anon") });
+    // Uczestnik widzi na karcie prelegenta e-mail i telefon, gość ich nie widzi.
+    void qc.invalidateQueries({ queryKey: ["event-speaker-detail", eventId] });
   };
 
   // Potwierdzenie mailowe bezpłatnego RSVP - serwer sam weryfikuje status,

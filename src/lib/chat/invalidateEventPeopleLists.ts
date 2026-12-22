@@ -6,7 +6,8 @@
 //
 // GASNĄ TYLKO LISTY I GIEŁDA. Mapa paneli prelegentów stoi pod prefiksem listy
 // i gaśnie razem z nią, a program, menu i partnerzy od tych decyzji nie zależą.
-// Obie decyzje obejmują cały serwis, więc gasną listy KAŻDEGO wydarzenia.
+// Obie decyzje obejmują cały serwis, więc gasną listy KAŻDEGO wydarzenia. Karta
+// prelegenta gaśnie z nimi: blokada odbiera jej e-mail i telefon.
 import type { QueryClient } from "@tanstack/react-query";
 
 export async function invalidateEventPeopleLists(qc: QueryClient): Promise<void> {
@@ -16,5 +17,6 @@ export async function invalidateEventPeopleLists(qc: QueryClient): Promise<void>
         queryKey[0] === "public-event-surface" && queryKey[2] === "attendees",
     }),
     qc.invalidateQueries({ queryKey: ["event-meetings-mine"] }),
+    qc.invalidateQueries({ queryKey: ["event-speaker-detail"] }),
   ]);
 }
