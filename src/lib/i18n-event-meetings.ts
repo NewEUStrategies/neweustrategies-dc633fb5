@@ -127,7 +127,8 @@ export const eventMeetingsPl = {
         searchPlaceholder: "Szukaj po nazwisku albo firmie",
         allGroups: "Wszystkie grupy",
         loading: "Wczytywanie listy uczestników…",
-        empty: "Nikt jeszcze nie pasuje do tych kryteriów.",
+        empty:
+          "Nie ma tu nikogo, kogo możesz teraz zaprosić. To, kogo widzisz, zależy od reguły giełdy i ustawień Twojej grupy, a osoby z ukrytym kontem lub wyłączoną widocznością na tym wydarzeniu nie trafiają na listę.",
         emptyFiltered: "Żaden uczestnik nie pasuje do wyszukiwania.",
         // BEZ SUFIKSÓW LICZBY MNOGIEJ - ten słownik ma własną bramkę
         // (`src/lib/__tests__/i18nEventMeetings.test.ts`) wymagającą DOKŁADNIE
@@ -148,17 +149,19 @@ export const eventMeetingsPl = {
         openMeetings: "Zobacz moje spotkania",
         prevPage: "Poprzednia strona",
         nextPage: "Następna strona",
-        listedLabel: "Jestem widoczny na liście uczestników",
+        listedLabel: "Widoczność na liście uczestników",
         listedHint:
           "Wyłączenie ukrywa Cię przed innymi uczestnikami. Nadal możesz zapraszać i odpowiadać na zaproszenia.",
-        listedOn: "Jesteś widoczny",
-        listedOff: "Jesteś ukryty",
+        listedOn: "Włączona",
+        listedOff: "Wyłączona",
         blocks: {
           meetingsDisabled: "Organizator nie uruchomił jeszcze giełdy spotkań.",
           exchangeRuleClosed: "Organizator zamknął umawianie rozmów na tym wydarzeniu.",
           requesterNotParticipating: "Zapisz się na wydarzenie, żeby zobaczyć listę uczestników.",
           directoryHidden:
             "Twoja grupa uczestników nie ma wglądu w listę. Napisz do organizatora, jeśli to pomyłka.",
+          chathamHouse:
+            "To wydarzenie działa w regule Chatham House, dlatego giełda nie pokazuje nazwisk. Rozmowę może umówić dla Ciebie organizator.",
         },
       },
       heading: "Giełda spotkań 1-1",
@@ -403,7 +406,8 @@ export const eventMeetingsEn = {
         searchPlaceholder: "Search by name or company",
         allGroups: "All groups",
         loading: "Loading the participant list…",
-        empty: "Nobody matches these criteria yet.",
+        empty:
+          "There is nobody here you can invite right now. Who you see depends on the exchange rule and your group settings, and people with a hidden account or with visibility turned off for this event are not listed.",
         emptyFiltered: "No participant matches your search.",
         count: "Participants: {{count}}",
         hasAvailability: "Availability declared",
@@ -419,17 +423,19 @@ export const eventMeetingsEn = {
         openMeetings: "See my meetings",
         prevPage: "Previous page",
         nextPage: "Next page",
-        listedLabel: "I am visible in the participant list",
+        listedLabel: "Visibility on the participant list",
         listedHint:
           "Turning this off hides you from other participants. You can still invite and answer invitations.",
-        listedOn: "You are visible",
-        listedOff: "You are hidden",
+        listedOn: "On",
+        listedOff: "Off",
         blocks: {
           meetingsDisabled: "The organiser has not opened the meeting exchange yet.",
           exchangeRuleClosed: "The organiser closed meeting requests for this event.",
           requesterNotParticipating: "Register for the event to see the participant list.",
           directoryHidden:
             "Your participant group cannot see the list. Write to the organiser if that is a mistake.",
+          chathamHouse:
+            "This event runs under the Chatham House Rule, so the exchange does not show names. The organiser can arrange a meeting for you.",
         },
       },
       heading: "1-1 meeting exchange",

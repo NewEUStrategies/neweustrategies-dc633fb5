@@ -8,7 +8,7 @@
 //
 // PODZIAŁ NA NADCHODZĄCE/MINIONE LICZY CZYSTA FUNKCJA (`groupMyEvents`) -
 // testowalna bez sieci i bez DOM.
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -22,7 +22,14 @@ import {
   fetchMyRegistrations,
   type ParticipantRegistration,
 } from "@/lib/events/participantTicketsApi";
-import { awaitsPayment, isFreeRegistration, groupMyEvents } from "@/lib/events/myEventsGrouping";
+import { groupMyEvents } from "@/lib/events/myEventsGrouping";
+import {
+  canPay,
+  isActiveRegistration,
+  paymentBadgeKey,
+  registrationCardId,
+  registrationLabelKey,
+} from "@/lib/events/registrationState";
 import { uiLang } from "@/lib/i18n/format";
 import { ensureI18n } from "@/lib/i18n-cart";
 
@@ -30,7 +37,29 @@ ensureI18n();
 
 const QUERY_KEY = ["profile", "event-registrations"] as const;
 
-function EventRow({ item }: { item: ParticipantRegistration }) {
+/**
+ * Plakietka „zrób coś" albo „nie idziesz". Wariant `destructive` ma biały napis,
+ * który na tej czerwieni nie sięga kontrastu 4,5:1, więc czerwień niosą ramka
+ * i tło, a napis zostaje w kolorze tekstu.
+ */
+function RowBadge({
+  alert,
+  variant,
+  children,
+}: {
+  alert: boolean;
+  variant: "secondary" | "outline";
+  children: ReactNode;
+}) {
+  if (!alert) return <Badge variant={variant}>{children}</Badge>;
+  return (
+    <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-foreground">
+      {children}
+    </Badge>
+  );
+}
+
+function EventRow({ item, now }: { item: ParticipantRegistration; now: Date }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const locale = lang === "en" ? "en-GB" : "pl-PL";
@@ -41,23 +70,36 @@ function EventRow({ item }: { item: ParticipantRegistration }) {
       : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
           new Date(item.eventStartsAt),
         );
-  const unpaid = awaitsPayment(item);
-  const free = isFreeRegistration(item);
+  const label = registrationLabelKey(item, now);
+  // Zapisany na listę rezerwową zwykle nie ma jeszcze miejsca, więc skrótu do
+  // kasy tu nie ma - ten przypadek obsługuje karta zgłoszenia.
+  const payable = canPay(item, now) && item.status !== "waitlist";
+  const active = isActiveRegistration(item);
+  const payment = paymentBadgeKey(item);
 
   return (
-    <li className="flex flex-col gap-3 rounded-[6px] border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 space-y-1">
+    // `flex-wrap`, bo o miejscu decyduje szerokość listy, a nie okna: obok
+    // rozwiniętego menu profilu trzy przyciski zabierały cały wiersz i tytuł znikał.
+    <li className="flex flex-col gap-3 rounded-[6px] border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1 sm:min-w-[12rem] sm:flex-1">
         <p className="truncate text-sm font-semibold text-foreground">{title}</p>
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
           {when}
         </p>
-        <Badge variant={unpaid ? "destructive" : "secondary"} className="rounded-[6px]">
-          {free ? t("myEvents.free") : unpaid ? t("myEvents.unpaid") : t("myEvents.paid")}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <RowBadge alert={!active || (label === "awaitingPayment" && payable)} variant="secondary">
+            {t(`myEvents.status.${label}`)}
+          </RowBadge>
+          {payment !== null && (
+            <RowBadge alert={payment === "unpaid" && payable} variant="outline">
+              {t(`myEvents.payment.${payment}`)}
+            </RowBadge>
+          )}
+        </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button asChild size="sm" variant="outline">
           <Link to="/events/$slug" params={{ slug: item.eventSlug }}>
             {t("myEvents.openEvent")}
@@ -68,9 +110,12 @@ function EventRow({ item }: { item: ParticipantRegistration }) {
             {t("myEvents.myPanel")}
           </Link>
         </Button>
-        {unpaid && (
+        {payable && (
           <Button asChild size="sm">
-            <Link to="/events/$slug" params={{ slug: item.eventSlug }} hash="tickets">
+            {/* Prosto do karty zgłoszenia na „Moich zgłoszeniach". Panel wydarzenia
+                ma tę samą kasę, ale stoi za progiem członkostwa: osobie bez
+                odpowiedniego poziomu pokazałby cennik zamiast zapłaty. */}
+            <Link to="/profile/tickets" hash={registrationCardId(item.registrationId)}>
               <Ticket className="mr-2 h-4 w-4" aria-hidden="true" />
               {t("myEvents.payNow")}
             </Link>
@@ -81,7 +126,15 @@ function EventRow({ item }: { item: ParticipantRegistration }) {
   );
 }
 
-function Group({ items, emptyLabel }: { items: ParticipantRegistration[]; emptyLabel: string }) {
+function Group({
+  items,
+  now,
+  emptyLabel,
+}: {
+  items: ParticipantRegistration[];
+  now: Date;
+  emptyLabel: string;
+}) {
   if (items.length === 0) {
     return (
       <p className="rounded-[6px] border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
@@ -92,7 +145,7 @@ function Group({ items, emptyLabel }: { items: ParticipantRegistration[]; emptyL
   return (
     <ul className="space-y-3">
       {items.map((item) => (
-        <EventRow key={item.registrationId} item={item} />
+        <EventRow key={item.registrationId} item={item} now={now} />
       ))}
     </ul>
   );
@@ -101,7 +154,12 @@ function Group({ items, emptyLabel }: { items: ParticipantRegistration[]; emptyL
 export function MyEventsPanel() {
   const { t } = useTranslation();
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: fetchMyRegistrations });
-  const groups = useMemo(() => groupMyEvents(query.data ?? [], new Date()), [query.data]);
+  // Jedna chwila dla koszyków i dla przycisku zapłaty - inaczej wiersz
+  // z „nadchodzących" mógłby mieć regułę wydarzenia, które już trwa.
+  const { groups, now } = useMemo(() => {
+    const at = new Date();
+    return { groups: groupMyEvents(query.data ?? [], at), now: at };
+  }, [query.data]);
 
   return (
     <div className="space-y-6">
@@ -137,13 +195,13 @@ export function MyEventsPanel() {
             <TabsTrigger value="past">{t("myEvents.tabs.past")}</TabsTrigger>
           </TabsList>
           <TabsContent value="upcoming">
-            <Group items={groups.upcoming} emptyLabel={t("myEvents.emptyUpcoming")} />
+            <Group items={groups.upcoming} now={now} emptyLabel={t("myEvents.emptyUpcoming")} />
           </TabsContent>
           <TabsContent value="current">
-            <Group items={groups.current} emptyLabel={t("myEvents.emptyCurrent")} />
+            <Group items={groups.current} now={now} emptyLabel={t("myEvents.emptyCurrent")} />
           </TabsContent>
           <TabsContent value="past">
-            <Group items={groups.past} emptyLabel={t("myEvents.emptyPast")} />
+            <Group items={groups.past} now={now} emptyLabel={t("myEvents.emptyPast")} />
           </TabsContent>
         </Tabs>
       )}

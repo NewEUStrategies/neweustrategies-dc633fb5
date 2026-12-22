@@ -277,6 +277,31 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 );
 
 -- ----------------------------------------------------------------------------
+-- Blokady miedzy kontami
+--
+-- `event_attendees`, `event_meeting_directory` i zaproszenia gieldy pytaja o pare
+-- przez `is_blocked_pair` (20261222170000, 20261222170100). Kolumna `tenant_id`
+-- jest w produkcji NOT NULL i nie ma wartosci domyslnej - atrapa tez jej wymaga,
+-- zeby test nie zapisal wiersza, ktorego baza by nie przyjela.
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.user_blocks (
+  blocker_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  blocked_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  tenant_id  uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id)
+);
+
+CREATE FUNCTION public.is_blocked_pair(_a uuid, _b uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.user_blocks
+                  WHERE (blocker_id = _a AND blocked_id = _b)
+                     OR (blocker_id = _b AND blocked_id = _a))
+$$;
+REVOKE ALL ON FUNCTION public.is_blocked_pair(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_blocked_pair(uuid, uuid) TO service_role;
+
+-- ----------------------------------------------------------------------------
 -- Warstwy czlonkostwa
 --
 -- Modul czyta z nich TRZY rzeczy: range (`has_tier_rank`), ceche

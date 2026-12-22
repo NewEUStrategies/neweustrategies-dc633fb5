@@ -214,7 +214,14 @@ export function useMeetingDirectory(
   });
 }
 
-/** Wlasna obecnosc w katalogu; po zmianie lista i stan gieldy sa nieaktualne. */
+/**
+ * Wlasna obecnosc w katalogu; po zmianie lista i stan gieldy sa nieaktualne.
+ *
+ * LISTA UCZESTNIKOW NA STRONIE WYDARZENIA CZYTA TE SAMA KOLUMNE
+ * (`directory_opt_out`), wiec gasnie razem z katalogiem - lustro
+ * `useEventAttendeeVisibility`. Literal prefiksu, a nie import `publicEventKeys`:
+ * sasiedni modul wciagnalby do chunka gieldy cala powierzchnie strony wydarzenia.
+ */
 export function useSetDirectoryVisibility(
   slug: string,
 ): UseMutationResult<boolean, Error, boolean> {
@@ -223,6 +230,7 @@ export function useSetDirectoryVisibility(
     mutationFn: (listed: boolean) => setMeetingDirectoryVisibility({ eventSlug: slug, listed }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: myMeetingKeys.event(slug) });
+      void qc.invalidateQueries({ queryKey: ["public-event-surface", slug, "attendees"] });
     },
   });
 }

@@ -346,6 +346,21 @@ describe("EventStudioModuleSections - dane, ktore panel dostaje osobno", () => {
     expect(montaz("sponsorBoard")?.timezone).toBe("Europe/London");
   });
 
+  it.each([true, false])(
+    "ustawienia giełdy dostają zasadę Chatham House z wydarzenia (%s)",
+    (chathamHouse) => {
+      // Zasadę ustawia się na innym ekranie studia; bez tej właściwości panel
+      // giełdy obiecywałby katalog, którego uczestnik nie zobaczy.
+      render(
+        <S.EventMeetingsSettingsSection
+          row={adminEventDetailRow({ chatham_house: chathamHouse })}
+        />,
+      );
+
+      expect(montaz("meetingSettings")?.chathamHouse).toBe(chathamHouse);
+    },
+  );
+
   it("otwarte pasmo trzyma TRASA, nie ekran - `?track=` wraca po odswiezeniu", () => {
     const otwarte: (string | null)[] = [];
     render(

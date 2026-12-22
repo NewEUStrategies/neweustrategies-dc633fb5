@@ -45,6 +45,7 @@ const SETTINGS: MeetingSettings = {
   seats_count: 8,
   participants_count: 40,
   with_availability_count: 12,
+  directoryReach: null,
 };
 
 function draft(overrides: Partial<MeetingSettingsDraft> = {}): MeetingSettingsDraft {

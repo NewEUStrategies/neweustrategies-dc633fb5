@@ -187,7 +187,8 @@ export const adminCommunityEventsPl = {
         phonePlaceholder: "+48 …",
         socialUrl: "Profil zawodowy (adres)",
         socialUrlPlaceholder: "https://www.linkedin.com/in/…",
-        contactHint: "Telefon i adres poczty zostają w panelu. Nie ma ich na stronie publicznej.",
+        contactHint:
+          "Niezalogowani nie zobaczą telefonu ani adresu poczty. Uczestnicy wydarzenia zobaczą je tylko wtedy, gdy ta osoba sama włączy to w swoim profilu.",
         isPublic: "Pokaż opis sceniczny na karcie",
         // Etykieta NIE brzmi „profil publiczny", bo `is_public` nie ukrywa
         // osoby: projekcja bierze nazwisko i zdjęcie bez tego warunku,
@@ -438,7 +439,8 @@ export const adminCommunityEventsEn = {
         phonePlaceholder: "+48 …",
         socialUrl: "Professional profile (URL)",
         socialUrlPlaceholder: "https://www.linkedin.com/in/…",
-        contactHint: "Phone and email stay in the admin panel. They are not on the public page.",
+        contactHint:
+          "Signed-out visitors will not see the phone or email. Event attendees will see them only if this person switches that on in their profile.",
         isPublic: "Show the stage description on the card",
         isPublicHint:
           "Turning this off keeps the name, photo and job title on the card, and hides the stage headline and bio.",

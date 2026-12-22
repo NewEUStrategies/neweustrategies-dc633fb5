@@ -67,6 +67,13 @@ export const publicEventKeys = {
   // pola pokazałby cudzy wynik z cache.
   attendees: (slug: string, viewer: string, q: string, groupId: string | null, offset: number) =>
     [...publicEventKeys.event(slug), "attendees", viewer, q, groupId ?? "all", offset] as const,
+  // PANELE PRELEGENTÓW POD PREFIKSEM LISTY, bo mapa gaśnie z tego samego powodu:
+  // `event_attendee_sessions` oddaje identyfikator zgłoszenia tylko osoby, którą
+  // widz ma na liście. Pod własnym kluczem prelegent po włączeniu widoczności
+  // stałby na liście bez podpisu, aż minie `staleTime`. Widz w kluczu, bo o tym,
+  // kogo widać, decydują też blokady między dwiema osobami.
+  speakerSessions: (slug: string, viewer: string) =>
+    [...publicEventKeys.event(slug), "attendees", "speaker-sessions", viewer] as const,
   // DYSKUSJE: widz w kluczu, bo `club_capabilities` liczy dostęp per człowiek -
   // gość widzi wątki klubu publicznego, członek widzi też wątki grupy zamkniętej.
   discussions: (slug: string, viewer: string) =>

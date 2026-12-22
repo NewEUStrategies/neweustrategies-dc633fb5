@@ -1238,6 +1238,17 @@ describe("PublicRegistrationForm - po udanym zapisie", () => {
     expect(h.checkout).not.toHaveBeenCalled();
   });
 
+  it("przyjety zapis odswieza karte prelegenta - uczestnik widzi na niej kontakt", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    try {
+      await submitHappyPath();
+      expect(await screen.findByText(MANAGE_TOKEN)).toBeInTheDocument();
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["event-speaker-detail"] });
+    } finally {
+      invalidate.mockRestore();
+    }
+  });
+
   it("zapis bez klucza samoobslugi tez rysuje potwierdzenie i nie wola poczty", async () => {
     await submitHappyPath({ manage_token: null });
 

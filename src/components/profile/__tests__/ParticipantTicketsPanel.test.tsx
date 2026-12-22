@@ -11,8 +11,9 @@
 //    w `payments_apply_event_ticket_outcome`.
 // 2. KASA DOSTAJE KOMPLET IDENTYFIKATORÓW z wiersza karty
 //    (`registration_id`, `event_id`, `ticket_type_id`), a nie zgaduje ich.
-// 3. STAN, W KTÓRYM PŁACENIE NIE MA SENSU, NIE POKAZUJE KASY: opłacone,
-//    odwołane, odrzucone, bezpłatne.
+// 3. STAN, W KTÓRYM KASA ODMÓWI, NIE POKAZUJE KASY: opłacone, odwołane,
+//    odrzucone, bezpłatne, wydarzenie odwołane, trwające albo minione. Lista
+//    rezerwowa kasę MA - baza przyjmie wpłatę, gdy zwolni się miejsce.
 // 4. GROSZE SĄ GROSZAMI. `amount_cents` dzieli się przez 100 i dostaje walutę
 //    ze SWOJEGO wiersza - pomyłka o dwa rzędy wielkości wygląda na ekranie
 //    jak zwykła kwota.
@@ -43,6 +44,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 
 import type { RegistrationCardSlotProps } from "@/components/events/participant/slots/slotTypes";
 import type { ParticipantRegistration } from "@/lib/events/participantTicketsApi";
+import { makeParticipantRegistration } from "@/test/events/participantFixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { axeViolations, summarize } from "@/test/axe";
 
@@ -161,37 +163,30 @@ async function confirmEnabled(): Promise<HTMLElement> {
   return button;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Czas WZGLĘDEM TERAZ - karta sama pyta o „teraz", a po starcie kasa znika. */
+function fromNow(ms: number): string {
+  return new Date(Date.now() + ms).toISOString();
+}
+
 function registration(over: Partial<ParticipantRegistration> = {}): ParticipantRegistration {
-  return {
+  return makeParticipantRegistration({
     registrationId: REGISTRATION_ID,
     eventId: EVENT_ID,
     ticketTypeId: TICKET_ID,
     status: "pending",
     paymentStatus: "unpaid",
-    createdAt: "2026-08-01T10:00:00.000Z",
-    cancelledAt: null,
     paidAt: null,
-    waitlistPosition: null,
-    promotedAt: null,
-    notifyEmail: true,
-    notifySms: false,
-    participantReason: null,
-    decisionSource: null,
     eventSlug: "kongres-cee",
     eventTitlePl: "Kongres CEE 2026",
     eventTitleEn: "CEE Congress 2026",
-    eventStartsAt: "2026-09-15T08:00:00.000Z",
+    eventStartsAt: fromNow(30 * DAY_MS),
     eventEndsAt: null,
-    eventTimezone: "Europe/Warsaw",
     orderStatus: "pending",
     amountCents: 15000,
-    refundedCents: 0,
-    currency: "PLN",
-    paymentShared: false,
-    refundState: null,
-    webhooks: [],
     ...over,
-  };
+  });
 }
 
 beforeEach(() => {
@@ -285,19 +280,47 @@ describe("ParticipantTicketsPanel - powrót do kasy", () => {
     });
   });
 
-  it("bez `event_id` ze starszego backendu przycisk jest MARTWY", async () => {
-    fetchRegistrations.mockResolvedValue([registration({ eventId: null, ticketTypeId: null })]);
+  // Baza sprzed `event_id` nie da kasie kompletu identyfikatorów, więc karta nie
+  // pokazuje martwego przycisku - stan „czeka na opłatę" nadal stoi w nagłówku.
+  it.each([
+    ["wydarzenia", { eventId: null }],
+    ["wejściówki", { ticketTypeId: null }],
+  ])("bez identyfikatora %s nie ma czym zapłacić, więc nie ma kasy", async (_name, over) => {
+    fetchRegistrations.mockResolvedValue([registration(over)]);
     renderWithQueryClient(<ParticipantTicketsPanel />);
 
-    const button = await screen.findByRole("button", { name: "eventRegistration.payment.resume" });
-    expect(button).toBeDisabled();
+    expect(await screen.findByText("participantTickets.status.awaitingPayment")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "eventRegistration.payment.resume" })).toBeNull();
+    expect(checkout).not.toHaveBeenCalled();
   });
+
+  const zKasa: ReadonlyArray<readonly [string, Partial<ParticipantRegistration>]> = [
+    ["przyjęte przed wpłatą", { status: "approved" }],
+    ["szkic", { status: "draft" }],
+    ["lista rezerwowa", { status: "waitlist", waitlistPosition: 2 }],
+    ["wiersz ze starszej bazy bez stanu wydarzenia", { eventStatus: null }],
+    ["obecność odnotowana jeszcze przed startem", { status: "attended" }],
+  ];
+
+  for (const [label, over] of zKasa) {
+    it(`zgłoszenie nieopłacone (${label}) ma drogę do kasy`, async () => {
+      fetchRegistrations.mockResolvedValue([registration(over)]);
+      renderWithQueryClient(<ParticipantTicketsPanel />);
+
+      expect(
+        await screen.findByRole("button", { name: "eventRegistration.payment.resume" }),
+      ).toBeEnabled();
+    });
+  }
 
   const bezKasy: ReadonlyArray<readonly [string, Partial<ParticipantRegistration>]> = [
     ["opłacone", { paymentStatus: "paid", status: "approved" }],
     ["odwołane", { status: "cancelled", cancelledAt: "2026-08-10T10:00:00.000Z" }],
     ["odrzucone", { status: "rejected" }],
     ["bezpłatne", { paymentStatus: "not_required", amountCents: 0 }],
+    ["na odwołane wydarzenie", { eventStatus: "cancelled" }],
+    ["na wydarzenie, które trwa", { eventStartsAt: fromNow(-60 * 60 * 1000) }],
+    ["na wydarzenie minione", { eventStartsAt: fromNow(-30 * DAY_MS) }],
   ];
 
   for (const [label, over] of bezKasy) {
@@ -353,6 +376,151 @@ describe("ParticipantTicketsPanel - stan i pieniądze", () => {
     expect(screen.queryByText("participantTickets.payment.free")).toBeNull();
   });
 
+  // Kwoty zamówienia nie ma też bez udziału grupy: bilet z puli planu i wpłata
+  // odnotowana przez organizatora rozliczają zgłoszenie bez zamówienia.
+  it("opłacone bez zamówienia to „opłacone”, a kwota zostaje kreską", async () => {
+    fetchRegistrations.mockResolvedValue([
+      registration({
+        status: "approved",
+        paymentStatus: "paid",
+        amountCents: null,
+        orderStatus: null,
+      }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    expect(await screen.findByText("participantTickets.payment.paid")).toBeInTheDocument();
+    expect(screen.queryByText("participantTickets.payment.free")).toBeNull();
+    const amount = screen.getByText("participantTickets.payment.amount").nextElementSibling;
+    expect(amount?.textContent).toBe("-");
+  });
+
+  it("bez stanu płatności karta nie zgaduje i nie pisze „nieopłacone”", async () => {
+    fetchRegistrations.mockResolvedValue([
+      registration({ status: "approved", paymentStatus: null, amountCents: null }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    expect(await screen.findByText("participantTickets.status.approved")).toBeInTheDocument();
+    for (const key of ["free", "paid", "unpaid"]) {
+      expect(screen.queryByText(`participantTickets.payment.${key}`)).toBeNull();
+    }
+  });
+
+  // Zwrot znany tylko ze stanu zgłoszenia (gość grupy nie widzi kwot) mówi to
+  // samo w plakietce i w sekcji powodu.
+  it.each([
+    ["refunded", "refunded", "refunded"],
+    ["partially_refunded", "partiallyRefunded", "partial"],
+  ])("gość grupy ze stanem %s: plakietka i powód są zgodne", async (paymentStatus, badge, why) => {
+    fetchRegistrations.mockResolvedValue([
+      registration({ status: "approved", paymentStatus, amountCents: null, paymentShared: true }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    expect(await screen.findByText(`participantTickets.payment.${badge}`)).toBeInTheDocument();
+    expect(screen.getByText(`participantTickets.reason.${why}`)).toBeInTheDocument();
+  });
+
+  // Cena biletu stoi w wierszu także po odmowie i po odwołaniu wydarzenia. Bez
+  // plakietki „nieopłacone" czytałoby się ją jak pobraną wpłatę bez zwrotu.
+  it.each([
+    ["odrzucone", { status: "rejected" }],
+    ["wydarzenie odwołane", { eventStatus: "cancelled" }],
+    ["anulowane", { status: "cancelled", cancelledAt: "2026-08-10T10:00:00.000Z" }],
+  ] satisfies [string, Partial<ParticipantRegistration>][])(
+    "%s: kwoty nie widać, gdy nikt nie zapłacił, a widać, gdy pieniądze wpłynęły",
+    async (_name, closed) => {
+      fetchRegistrations.mockResolvedValue([
+        registration({ registrationId: "r-bez-wplaty", ...closed }),
+        registration({ registrationId: "r-z-wplata", paymentStatus: "paid", ...closed }),
+      ]);
+      renderWithQueryClient(<ParticipantTicketsPanel />);
+
+      const amounts = (await screen.findAllByText("participantTickets.payment.amount")).map(
+        (label) => label.nextElementSibling?.textContent,
+      );
+      expect(amounts).toEqual(["-", expect.stringMatching(/^150,00\szł$/)]);
+    },
+  );
+
+  it("czynne i nieopłacone zgłoszenie nadal pokazuje, ile kosztuje bilet", async () => {
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    const label = await screen.findByText("participantTickets.payment.amount");
+    expect(label.nextElementSibling?.textContent).toMatch(/^150,00\szł$/);
+  });
+
+  // Częściowy zwrot przy wydarzeniu, którego nie będzie, obiecywał „miejsce
+  // pozostaje zarezerwowane". Odrzucony gość grupy czytał to samo zdanie.
+  it("częściowy zwrot nie obiecuje miejsca, którego już nie ma", async () => {
+    const partial = { paymentStatus: "partially_refunded", amountCents: null, paymentShared: true };
+    fetchRegistrations.mockResolvedValue([
+      registration({ registrationId: "r-czynne", ...partial, status: "approved" }),
+      registration({ registrationId: "r-odrzucone", ...partial, status: "rejected" }),
+      registration({
+        registrationId: "r-odwolane",
+        ...partial,
+        status: "attended",
+        eventStatus: "cancelled",
+      }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    const reasons = (await screen.findAllByText("participantTickets.reason.title")).map(
+      (title) => title.nextElementSibling?.textContent,
+    );
+    expect(reasons).toEqual([
+      "participantTickets.reason.partial",
+      "participantTickets.reason.partialClosed",
+      "participantTickets.reason.eventCancelled",
+    ]);
+  });
+
+  // Opłacone zgłoszenie baza zamyka razem z wydarzeniem i stawia mu datę
+  // anulowania. Zdanie „zgłoszenie anulowane <data>" mówiłoby o tej osobie.
+  it("zamknięte z wydarzeniem: powodem jest odwołanie, chyba że pieniądze już wróciły", async () => {
+    const closed = {
+      status: "cancelled",
+      cancelledAt: "2026-08-10T10:00:00.000Z",
+      eventStatus: "cancelled",
+      closedByEvent: true,
+    };
+    fetchRegistrations.mockResolvedValue([
+      registration({ registrationId: "r-oplacone", ...closed, paymentStatus: "paid" }),
+      registration({ registrationId: "r-zwrocone", ...closed, paymentStatus: "refunded" }),
+      registration({
+        registrationId: "r-rezygnacja",
+        ...closed,
+        closedByEvent: false,
+        paymentStatus: "paid",
+      }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    const reasons = (await screen.findAllByText("participantTickets.reason.title")).map(
+      (title) => title.nextElementSibling?.textContent,
+    );
+    expect(reasons).toEqual([
+      "participantTickets.reason.eventCancelled",
+      "participantTickets.reason.refunded",
+      expect.stringMatching(/^participantTickets\.reason\.cancelled\(date=.+\)$/),
+    ]);
+    expect(screen.getAllByText("participantTickets.status.eventCancelled")).toHaveLength(2);
+    expect(screen.getAllByText("participantTickets.status.cancelled")).toHaveLength(1);
+  });
+
+  // Odwołanie wydarzenia zostawia nieopłacone zgłoszenie otwarte. „Brak
+  // anulowania" pod plakietką „wydarzenie odwołane" przeczyłoby samo sobie.
+  it("odwołane wydarzenie: stan i powód mówią o odwołaniu", async () => {
+    fetchRegistrations.mockResolvedValue([registration({ eventStatus: "cancelled" })]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    expect(await screen.findByText("participantTickets.status.eventCancelled")).toBeInTheDocument();
+    expect(screen.getByText("participantTickets.reason.eventCancelled")).toBeInTheDocument();
+    expect(screen.queryByText("participantTickets.reason.none")).toBeNull();
+  });
+
   // Przegląd R45: zgłoszenie zamknięte odwołaniem wydarzenia (albo rezygnacją)
   // pokazuje stan zwrotu ze zlecenia - uczestnik wie, że pieniądze wracają.
   it("zamknięte zgłoszenie pokazuje stan zwrotu; bez stanu - żadnego zdania", async () => {
@@ -397,6 +565,71 @@ describe("ParticipantTicketsPanel - stan i pieniądze", () => {
     expect(screen.getAllByText(/participantTickets\.reason\.participantReason/)).toHaveLength(1);
   });
 
+  it("źródło decyzji stoi tylko wtedy, gdy baza je podała", async () => {
+    fetchRegistrations.mockResolvedValue([
+      registration({ registrationId: "r-org", status: "approved", decisionSource: "organizer" }),
+      registration({ registrationId: "r-brak", status: "approved" }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    expect(
+      await screen.findByText("participantTickets.reason.source(source=organizer)"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/participantTickets\.reason\.source/)).toHaveLength(1);
+  });
+
+  it("brak tytułu cofa się do sluga, a kwota bez waluty jest w złotych", async () => {
+    fetchRegistrations.mockResolvedValue([
+      registration({
+        eventTitlePl: null,
+        paymentStatus: "paid",
+        amountCents: 9900,
+        currency: null,
+      }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    expect(await screen.findByRole("heading", { name: "kongres-cee" })).toBeInTheDocument();
+    expect(screen.getByText(/99,00\szł/)).toBeInTheDocument();
+  });
+
+  // Dziennik operatora jest dowodem w sporze o pieniądze: wpis bez daty ma
+  // kreskę, a ponowienia widać tylko tam, gdzie naprawdę były.
+  it("dziennik płatności: data albo kreska, ponowienia tylko gdy były", async () => {
+    fetchRegistrations.mockResolvedValue([
+      registration({
+        webhooks: [
+          {
+            id: "wh-1",
+            eventType: "checkout.session.completed",
+            status: "processed",
+            occurredAt: "2026-08-01T09:11:00.000Z",
+            processedAt: null,
+            retryCount: 0,
+          },
+          {
+            id: "wh-2",
+            eventType: "charge.refunded",
+            status: "failed",
+            occurredAt: null,
+            processedAt: null,
+            retryCount: 2,
+          },
+        ],
+      }),
+    ]);
+    renderWithQueryClient(<ParticipantTicketsPanel />);
+
+    const paid = (await screen.findByText("checkout.session.completed")).closest("li");
+    expect(paid?.textContent).toContain("2026");
+    expect(paid?.textContent).not.toContain("participantTickets.webhooks.retries");
+    const refunded = screen.getByText("charge.refunded").closest("li");
+    expect(refunded?.textContent).toBe(
+      "charge.refunded-failed · participantTickets.webhooks.retries: 2",
+    );
+    expect(screen.queryByText("participantTickets.webhooks.empty")).toBeNull();
+  });
+
   it("ważny bilet mówi, skąd dodać przepustkę do portfela; nieważny - nie", async () => {
     fetchRegistrations.mockResolvedValue([
       registration({ registrationId: "r-paid", status: "approved", paymentStatus: "paid" }),
@@ -404,6 +637,14 @@ describe("ParticipantTicketsPanel - stan i pieniądze", () => {
       registration({ registrationId: "r-unpaid", status: "approved", paymentStatus: "unpaid" }),
       registration({ registrationId: "r-null", status: "approved", paymentStatus: null }),
       registration({ registrationId: "r-cancel", status: "cancelled", paymentStatus: "paid" }),
+      registration({
+        registrationId: "r-odwolane",
+        // Bez „przyjęte" wiersz odpadałby już na stanie zgłoszenia i nie mówiłby
+        // nic o odwołanym wydarzeniu.
+        status: "approved",
+        paymentStatus: "paid",
+        eventStatus: "cancelled",
+      }),
     ]);
     renderWithQueryClient(<ParticipantTicketsPanel />);
 
@@ -548,13 +789,12 @@ describe("ParticipantTicketsPanel - kanały powiadomień", () => {
     const switches = await screen.findAllByRole("switch");
     await waitFor(() => expect(switches[1]).not.toBeDisabled());
     fireEvent.click(switches[1] as HTMLElement);
-    fireEvent.click(await screen.findByText("participantTickets.channels.smsConsent.cancel"));
+    // Oba przyciski okna czekają na podpowiedź numeru - wcześniejszy klik
+    // trafiłby w nieaktywny przycisk i niczego by nie dowiódł.
+    await confirmEnabled();
+    fireEvent.click(screen.getByText("participantTickets.channels.smsConsent.cancel"));
 
-    await waitFor(() =>
-      expect(
-        screen.queryByText("participantTickets.channels.smsConsent.body(hint=200)"),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(setChannels).not.toHaveBeenCalled();
   });
 

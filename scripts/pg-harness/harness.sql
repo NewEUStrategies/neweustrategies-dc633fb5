@@ -25,9 +25,8 @@ LANGUAGE sql VOLATILE AS $$ SELECT public.gen_random_bytes($1) $$;
 CREATE OR REPLACE FUNCTION extensions.hmac(text, text, text) RETURNS bytea
 LANGUAGE sql IMMUTABLE AS $$ SELECT public.hmac($1, $2, $3) $$;
 
--- pgvector NIE jest dostepny w tym obrazie. Podstawiamy domene nad tablica
--- liczb: wystarczy, by sprawdzic skladnie i typy funkcji A6. Indeks HNSW
--- i operator <=> nie zadzialaja, wiec A6 uruchamiamy z podmieniona sciezka.
+-- Typ zastepczy, bo pgvector bywa niedostepny (np. w CI). `run.sh` zaraz po tym
+-- pliku podmienia go na prawdziwe rozszerzenie albo na atrape z operatorem <=>.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'vector') THEN

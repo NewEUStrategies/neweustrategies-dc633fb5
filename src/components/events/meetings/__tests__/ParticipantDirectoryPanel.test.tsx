@@ -26,6 +26,16 @@
 //     filtra" prowadzą do dwóch różnych działań; jedno zdanie na oba każe
 //     uczestnikowi uznać giełdę za martwą.
 //
+//  6. UKRYTE KONTO TO NIE WYPISANIE SIĘ Z WYDARZENIA. Przy `myDiscoverable:
+//     false` przełącznik wydarzenia nie ma skutku, więc zastępuje go karta
+//     włączająca widoczność konta. `null` (baza stanu konta nie podała) NIE
+//     znaczy „ukryte" - zostaje przełącznik. Konto z INNEGO serwisu dostaje samo
+//     wyjaśnienie, bo żaden przycisk na tym ekranie nic by nie zmienił.
+//
+//  7. PO WŁĄCZENIU KONTA FOKUS NIE GINIE. Karta znika razem z klikniętym
+//     przyciskiem - klawiatura ma trafić na przełącznik, który ją zastąpił,
+//     a nie na początek strony.
+//
 // CZEGO ŚWIADOMIE NIE DUBLUJE. Parsowania odpowiedzi RPC i składania podpisów
 // (`meetingDirectory.ts`) - ma własny plik
 // `src/lib/events/__tests__/meetingDirectory.test.ts`. Tutaj liczy się to, co
@@ -43,6 +53,9 @@ import {
   type DirectoryEntry,
   type MeetingDirectory,
 } from "@/lib/events/meetingDirectory";
+import { fail, ok, supabaseFromStub, type SupabaseResult } from "@/test/supabase/chain";
+
+const db = supabaseFromStub();
 
 const h = vi.hoisted(() => ({
   directory: vi.fn(),
@@ -119,8 +132,13 @@ vi.mock("@/lib/events/meetingsApi", async (importOriginal) => ({
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: () => Promise.resolve({ data: null, error: null }) },
+  supabase: {
+    rpc: () => Promise.resolve({ data: null, error: null }),
+    from: (table: string) => db.from(table),
+  },
 }));
+
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u-ja" } }) }));
 
 const { ParticipantDirectoryPanel } =
   await import("@/components/events/meetings/ParticipantDirectoryPanel");
@@ -186,6 +204,7 @@ const szukajka = () => screen.getByLabelText("eventMeetings.fields.search");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.reset();
   h.directory.mockResolvedValue(directory());
   h.visibility.mockResolvedValue(true);
   h.invite.mockResolvedValue({});
@@ -217,6 +236,7 @@ describe("ParticipantDirectoryPanel - zanim lista w ogóle powstanie", () => {
     ["exchange_rule_closed", "exchangeRuleClosed"],
     ["requester_not_participating", "requesterNotParticipating"],
     ["directory_hidden", "directoryHidden"],
+    ["chatham_house", "chathamHouse"],
   ])("BLOKADA %s ma WŁASNE zdanie, nie wspólny brak dostępu", async (block, klucz) => {
     // Każdy powód prowadzi do innego następnego kroku; wspólny komunikat
     // zamieniłby ekran w ślepy zaułek.
@@ -307,6 +327,137 @@ describe("ParticipantDirectoryPanel - własna obecność w katalogu", () => {
     fireEvent.click(przelacznik());
 
     expect(await screen.findByText(`${KAT}.loading`)).toBeInTheDocument();
+  });
+});
+
+describe("ParticipantDirectoryPanel - ukryte konto", () => {
+  const karta = () => screen.queryByRole("region", { name: "accountVisibility.title" });
+
+  it("UKRYTE konto dostaje kartę włączenia widoczności ZAMIAST przełącznika, a zapraszać może nadal", async () => {
+    h.directory.mockResolvedValue(directory({ myDiscoverable: false }));
+    renderPanel();
+    await poczekajNaListe();
+
+    expect(karta()).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByText(`${KAT}.listedOn`)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${KAT}.invite` })).toBeEnabled();
+  });
+
+  it.each([
+    ["widoczne", true],
+    ["nieznane (starsza wersja bazy)", null],
+  ])("konto %s zostawia zwykły przełącznik wydarzenia", async (_opis, myDiscoverable) => {
+    h.directory.mockResolvedValue(directory({ myDiscoverable }));
+    renderPanel();
+    await poczekajNaListe();
+
+    expect(przelacznik()).toBeChecked();
+    expect(karta()).not.toBeInTheDocument();
+  });
+
+  it("po włączeniu konta wraca przełącznik wydarzenia - wypisany pozostaje wypisany", async () => {
+    db.setResponse("profiles", ok(null));
+    h.directory
+      .mockResolvedValueOnce(directory({ myDiscoverable: false, optedOut: true }))
+      .mockResolvedValue(directory({ myDiscoverable: true, optedOut: true }));
+    renderPanel();
+    await poczekajNaListe();
+    fireEvent.click(screen.getByRole("button", { name: "accountVisibility.turnOn" }));
+
+    expect(await screen.findByRole("switch")).not.toBeChecked();
+    expect(karta()).not.toBeInTheDocument();
+    expect(db.lastChain("profiles")?.argsOf("update")).toEqual([{ discoverable: true }]);
+    expect(db.lastChain("profiles")?.argsOf("eq")).toEqual(["id", "u-ja"]);
+    await waitFor(() => expect(h.success).toHaveBeenCalledWith("accountVisibility.saved"));
+    // Decyzja o tym wydarzeniu jest osobna - klik w kartę jej nie cofa.
+    expect(h.visibility).not.toHaveBeenCalled();
+  });
+
+  it("ODMOWA włączenia konta wraca zdaniem i zostawia kartę na miejscu", async () => {
+    db.setResponse("profiles", fail("denied"));
+    h.directory.mockResolvedValue(directory({ myDiscoverable: false }));
+    renderPanel();
+    await poczekajNaListe();
+    fireEvent.click(screen.getByRole("button", { name: "accountVisibility.turnOn" }));
+
+    await waitFor(() => expect(h.error).toHaveBeenCalledWith("accountVisibility.saveError"));
+    expect(karta()).toBeInTheDocument();
+  });
+
+  it("konto z INNEGO SERWISU dostaje wyjaśnienie bez przycisku i bez przełącznika", async () => {
+    h.directory.mockResolvedValue(directory({ myDiscoverable: false, myAccountElsewhere: true }));
+    renderPanel();
+    await poczekajNaListe();
+
+    expect(
+      screen.getByRole("region", { name: "accountVisibility.elsewhere.title" }),
+    ).toHaveTextContent("accountVisibility.elsewhere.body");
+    expect(karta()).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "accountVisibility.turnOn" })).toBeNull();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  /** Klik z klawiatury: przycisk karty ma fokus, zanim zadziała. */
+  function wlaczKonto(): HTMLElement {
+    const button = screen.getByRole("button", { name: "accountVisibility.turnOn" });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    return button;
+  }
+
+  it("po włączeniu konta FOKUS przechodzi na obszar, w którym zamiast karty stoi przełącznik", async () => {
+    db.setResponse("profiles", ok(null));
+    h.directory
+      .mockResolvedValueOnce(directory({ myDiscoverable: false }))
+      .mockResolvedValue(directory({ myDiscoverable: true }));
+    renderPanel();
+    await poczekajNaListe();
+    wlaczKonto();
+
+    await screen.findByRole("switch");
+    const obszar = screen.getByRole("group", { name: "accountVisibility.area" });
+    await waitFor(() => expect(document.activeElement).toBe(obszar));
+    expect(obszar.contains(przelacznik())).toBe(true);
+  });
+
+  it("po ODMOWIE fokus zostaje na przycisku, z którego można ponowić", async () => {
+    db.setResponse("profiles", fail("denied"));
+    h.directory.mockResolvedValue(directory({ myDiscoverable: false }));
+    renderPanel();
+    await poczekajNaListe();
+    const button = wlaczKonto();
+
+    await waitFor(() => expect(h.error).toHaveBeenCalledWith("accountVisibility.saveError"));
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("kto w trakcie zapisu przeszedł do WYSZUKIWARKI, zostaje w niej", async () => {
+    const zapis = new Promise<(value: SupabaseResult) => void>((wyszlo) => {
+      db.setResponse("profiles", () => new Promise<SupabaseResult>((resolve) => wyszlo(resolve)));
+    });
+    h.directory
+      .mockResolvedValueOnce(directory({ myDiscoverable: false }))
+      .mockResolvedValue(directory({ myDiscoverable: true }));
+    renderPanel();
+    await poczekajNaListe();
+    wlaczKonto();
+    szukajka().focus();
+
+    (await zapis)(ok(null));
+    await waitFor(() => expect(h.success).toHaveBeenCalledWith("accountVisibility.saved"));
+    expect(await screen.findByRole("switch")).toBeInTheDocument();
+    expect(document.activeElement).toBe(szukajka());
+  });
+
+  it("przy Chatham House nie rysuje wierszy ani karty, nawet gdyby baza je oddała", async () => {
+    h.directory.mockResolvedValue(directory({ blocked: "chatham_house", myDiscoverable: false }));
+    renderPanel();
+
+    expect(await screen.findByText(`${KAT}.blocks.chathamHouse`)).toBeInTheDocument();
+    expect(screen.queryByText("Anna Kowalska")).not.toBeInTheDocument();
+    expect(karta()).not.toBeInTheDocument();
   });
 });
 

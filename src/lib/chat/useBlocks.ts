@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { invalidateEventPeopleLists } from "@/lib/chat/invalidateEventPeopleLists";
 
 /** Key includes the user id - same rule as chatKeys, no cross-account leaks. */
 const blocksKey = (uid: string | undefined) => ["chat", "blocks", uid ?? "anon"] as const;
@@ -59,6 +60,8 @@ export function useBlockUser(): UseMutationResult<void, Error, string> {
     onSuccess: (_data, peerId) => {
       qc.setQueryData<BlockSet>(blocksKey(user?.id), (old) => patchBlockSet(old, peerId, true));
       void qc.invalidateQueries({ queryKey: blocksKey(user?.id) });
+      // A block hides the pair on event lists and closes their open invitations.
+      void invalidateEventPeopleLists(qc);
     },
   });
 }
@@ -80,6 +83,7 @@ export function useUnblockUser(): UseMutationResult<void, Error, string> {
     onSuccess: (_data, peerId) => {
       qc.setQueryData<BlockSet>(blocksKey(user?.id), (old) => patchBlockSet(old, peerId, false));
       void qc.invalidateQueries({ queryKey: blocksKey(user?.id) });
+      void invalidateEventPeopleLists(qc);
     },
   });
 }

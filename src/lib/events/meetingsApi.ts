@@ -135,6 +135,18 @@ export interface MeetingRuleGroup {
   can_lead_retrieval: boolean;
 }
 
+/**
+ * Zasieg katalogu gieldy: ilu uczestnikow da sie w nim znalezc i dlaczego reszty
+ * nie ma. Kategorie sie wykluczaja, wiec cztery ostatnie sumuja sie do `eligible`.
+ */
+export interface MeetingDirectoryReach {
+  eligible: number;
+  listed: number;
+  accountHidden: number;
+  optedOut: number;
+  noAccount: number;
+}
+
 /** Odpowiedz `admin_event_meeting_settings_get` - jeden do jednego z RPC. */
 export interface MeetingSettings {
   configured: boolean;
@@ -163,6 +175,8 @@ export interface MeetingSettings {
   seats_count: number;
   participants_count: number;
   with_availability_count: number;
+  /** `null` = baza nie podala zasiegu; ekran nic o nim nie mowi. */
+  directoryReach: MeetingDirectoryReach | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +227,12 @@ function optionalInt(source: Bag, key: string): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+/** Liczba osob: calkowita i nieujemna. Wszystko inne to brak odpowiedzi. */
+function headcount(source: Bag, key: string): number | null {
+  const value = source[key];
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
 function textList(source: Bag, key: string): string[] {
   const value = source[key];
   return Array.isArray(value)
@@ -245,6 +265,30 @@ function ruleGroups(value: unknown): MeetingRuleGroup[] {
     });
   }
   return out;
+}
+
+/**
+ * Zasieg czytamy W CALOSCI ALBO WCALE. Starsza funkcja bazy nie zna tego klucza,
+ * a zero w miejscu braku mowiloby organizatorowi „nikogo nie da sie znalezc".
+ */
+function directoryReach(value: unknown): MeetingDirectoryReach | null {
+  const row = bag(value);
+  if (row === null) return null;
+  const eligible = headcount(row, "eligible");
+  const listed = headcount(row, "listed");
+  const accountHidden = headcount(row, "account_hidden");
+  const optedOut = headcount(row, "opted_out");
+  const noAccount = headcount(row, "no_account");
+  if (
+    eligible === null ||
+    listed === null ||
+    accountHidden === null ||
+    optedOut === null ||
+    noAccount === null
+  ) {
+    return null;
+  }
+  return { eligible, listed, accountHidden, optedOut, noAccount };
 }
 
 /**
@@ -282,6 +326,7 @@ export function parseMeetingSettings(value: unknown, eventId: string): MeetingSe
       seats_count: 0,
       participants_count: 0,
       with_availability_count: 0,
+      directoryReach: null,
     };
   }
   const fromRow = text(row, "event_id");
@@ -312,6 +357,7 @@ export function parseMeetingSettings(value: unknown, eventId: string): MeetingSe
     seats_count: int(row, "seats_count", 0),
     participants_count: int(row, "participants_count", 0),
     with_availability_count: int(row, "with_availability_count", 0),
+    directoryReach: directoryReach(row.directory_reach),
   };
 }
 

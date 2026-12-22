@@ -2,6 +2,7 @@
 // admina. Jeden moduł, bo obie powierzchnie mówią o tym samym zdarzeniu:
 // wyniku płatności przeniesionym na zgłoszenie.
 import i18n from "@/lib/i18n";
+import { registrationLabelsEn, registrationLabelsPl } from "@/lib/events/registrationLabels";
 
 export const participantTicketsPl = {
   participantTickets: {
@@ -9,24 +10,11 @@ export const participantTicketsPl = {
     lead: "Status każdego zapisu na wydarzenie, historia zdarzeń płatności oraz powód anulowania lub zwrotu. Tu też decydujesz, czy o zmianach mamy pisać mailem, SMS-em, czy wcale.",
     empty: "Nie masz jeszcze żadnego zgłoszenia na wydarzenie.",
     loadError: "Nie udało się wczytać zgłoszeń. Odśwież stronę.",
-    status: {
-      label: "Status zgłoszenia",
-      approved: "Potwierdzone",
-      pending: "Czeka na decyzję",
-      waitlist: "Lista rezerwowa",
-      cancelled: "Anulowane",
-      rejected: "Odrzucone",
-      unknown: "Nieznany",
-    },
+    // Karta ma nad stanem własny nagłówek, więc „Status nieznany" powtarzałoby słowo.
+    status: { label: "Status zgłoszenia", ...registrationLabelsPl.status, unknown: "Nieznany" },
     payment: {
       label: "Płatność",
-      paid: "Opłacone",
-      unpaid: "Nieopłacone",
-      refunded: "Zwrócone",
-      partial: "Zwrot częściowy",
-      free: "Bezpłatne",
-      // Gość grupy: płaci osoba zapisująca grupę (kwoty zamówienia nie pokazujemy).
-      paidByGroup: "Opłacone przez osobę zapisującą grupę",
+      ...registrationLabelsPl.payment,
       amount: "Kwota",
       refundedAmount: "Kwota zwrotu",
     },
@@ -43,8 +31,10 @@ export const participantTicketsPl = {
     reason: {
       title: "Powód anulowania / zwrotu",
       cancelled: "Zgłoszenie anulowane {{date}}.",
-      refunded: "Płatność zwrócona w całości - miejsce zostało zwolnione.",
+      refunded: "Płatność zwrócona w całości.",
       partial: "Zwrócono część kwoty - miejsce pozostaje zarezerwowane.",
+      partialClosed: "Zwrócono część kwoty.",
+      eventCancelled: "Organizator odwołał to wydarzenie.",
       none: "Brak anulowania i zwrotu dla tego zgłoszenia.",
       // REG-06: WYŁĄCZNIE powód napisany dla uczestnika (`participant_reason`),
       // nigdy wewnętrzna notatka organizatora.
@@ -165,23 +155,10 @@ export const participantTicketsEn = {
     lead: "Status of every event registration, the payment event history, and the exact reason for a cancellation or refund. You also decide here whether we write by email, SMS, or not at all.",
     empty: "You have no event registrations yet.",
     loadError: "Could not load your registrations. Refresh the page.",
-    status: {
-      label: "Registration status",
-      approved: "Confirmed",
-      pending: "Awaiting decision",
-      waitlist: "Waiting list",
-      cancelled: "Cancelled",
-      rejected: "Rejected",
-      unknown: "Unknown",
-    },
+    status: { label: "Registration status", ...registrationLabelsEn.status, unknown: "Unknown" },
     payment: {
       label: "Payment",
-      paid: "Paid",
-      unpaid: "Unpaid",
-      refunded: "Refunded",
-      partial: "Partially refunded",
-      free: "Free",
-      paidByGroup: "Paid by the person who registered the group",
+      ...registrationLabelsEn.payment,
       amount: "Amount",
       refundedAmount: "Refunded amount",
     },
@@ -197,8 +174,10 @@ export const participantTicketsEn = {
     reason: {
       title: "Cancellation / refund reason",
       cancelled: "Registration cancelled on {{date}}.",
-      refunded: "Payment fully refunded - the seat was released.",
+      refunded: "Payment fully refunded.",
       partial: "Part of the amount was refunded - your seat stays reserved.",
+      partialClosed: "Part of the amount was refunded.",
+      eventCancelled: "The organiser cancelled this event.",
       none: "No cancellation or refund for this registration.",
       participantReason: "Reason given by the organiser: {{reason}}",
       source: "Decision source: {{source}}",

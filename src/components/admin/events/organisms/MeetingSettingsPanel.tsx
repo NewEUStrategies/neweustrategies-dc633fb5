@@ -19,10 +19,19 @@ import { TimeInput } from "@/components/ui/time-input";
 // domyślnie strefa wydarzenia) - tej samej, w której baza liczy dzień giełdy.
 // Pod każdym polem stoi nazwa strefy albo zdanie o luce/zakładce zmiany czasu
 // (klasa OPS-15; dawniej pola czytała strefa przeglądarki).
+//
+// ZASIĘG KATALOGU JEST CZĘŚCIĄ GOTOWOŚCI. Giełda z włączonym przełącznikiem,
+// stolikami i dostępnością nadal stoi pusta, gdy nikt nie włączył widoczności
+// konta - a organizator nie widzi tego na żadnym innym ekranie. Przy zasadzie
+// Chatham House katalogu nie ma wcale, więc zamiast liczb stoi samo zdanie.
+//
+// LICZBA MÓWI O WIDOCZNOŚCI, NIE O TYM, CO KTO ZOBACZY. Katalog zależy jeszcze od
+// oglądającego (reguła giełdy, wgląd jego grupy w listę), a grupa partnerów jest
+// zawężona już w ustawieniach startowych, więc zdanie o tym stoi pod liczbą zawsze.
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
+import { AlertTriangle, Info, Loader2, Plus, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -41,7 +50,11 @@ import { adminMeetingFailure } from "@/lib/events/adminMeetingErrors";
 import { eventLocalInputHint } from "@/lib/events/eventLocalInput";
 import { uiLang } from "@/lib/i18n/format";
 import { ensureI18n as ensureAdminEventsI18n } from "@/lib/i18n-admin-events";
-import { MEETING_VISIBILITIES, type MeetingRuleGroup } from "@/lib/events/meetingsApi";
+import {
+  MEETING_VISIBILITIES,
+  type MeetingDirectoryReach,
+  type MeetingRuleGroup,
+} from "@/lib/events/meetingsApi";
 import {
   draftFromSettings,
   settingsInputFromDraft,
@@ -69,7 +82,58 @@ function groupName(group: MeetingRuleGroup, lang: "pl" | "en"): string {
   return lang === "en" ? group.name_en || group.name_pl : group.name_pl || group.name_en;
 }
 
-export function MeetingSettingsPanel({ eventId }: { eventId: string }) {
+/**
+ * Ważne zdanie o giełdzie. Pomarańcz niosą ikona, ramka i tło, a napis zostaje
+ * w kolorze tekstu: marka na jasnym tle ma kontrast ok. 2:1 i zdanie, które
+ * tłumaczy pustą giełdę, byłoby bledsze od zwykłych podpowiedzi.
+ */
+function ExchangeNotice({
+  icon: Icon = AlertTriangle,
+  lines,
+}: {
+  icon?: LucideIcon;
+  lines: readonly string[];
+}) {
+  return (
+    <div className="flex items-start gap-1.5 rounded-[6px] border border-brand/40 bg-brand/5 p-3 text-xs text-foreground">
+      <Icon
+        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink dark:text-brand"
+        aria-hidden="true"
+      />
+      <div className="space-y-1">
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Dlaczego reszty nie widać. Zero pomijamy: „0 osób nie ma konta" nic nie wnosi. */
+function ReachReasons({ reach }: { reach: MeetingDirectoryReach }) {
+  const { t } = useTranslation();
+  const reasons = [
+    { key: "reachAccountHidden", count: reach.accountHidden },
+    { key: "reachOptedOut", count: reach.optedOut },
+    { key: "reachNoAccount", count: reach.noAccount },
+  ].filter(({ count }) => count > 0);
+  if (reasons.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-1 pl-4">
+      {reasons.map(({ key, count }) => (
+        <li key={key}>{t(`adminEventMeetings.settings.${key}`, { count })}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function MeetingSettingsPanel({
+  eventId,
+  chathamHouse = false,
+}: {
+  eventId: string;
+  chathamHouse?: boolean;
+}) {
   ensureAdminEventsI18n();
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -121,6 +185,8 @@ export function MeetingSettingsPanel({ eventId }: { eventId: string }) {
   // kompilatora, ktory nie widzi zwiazku miedzy `draft` a `settingsQ.data`.
   const settings = settingsQ.data;
   if (settings === undefined) return null;
+
+  const reach = chathamHouse ? null : settings.directoryReach;
 
   const patch = (next: Partial<MeetingSettingsDraft>) =>
     setDraft((prev) => (prev === null ? prev : { ...prev, ...next }));
@@ -177,6 +243,10 @@ export function MeetingSettingsPanel({ eventId }: { eventId: string }) {
           onCheckedChange={(next) => patch({ isEnabled: next })}
         />
       </div>
+
+      {chathamHouse ? (
+        <ExchangeNotice icon={Info} lines={[t("adminEventMeetings.settings.chathamNotice")]} />
+      ) : null}
 
       <AdminFormSection
         title={t("adminEventMeetings.settings.gridSection")}
@@ -475,17 +545,38 @@ export function MeetingSettingsPanel({ eventId }: { eventId: string }) {
               count: settings.with_availability_count,
             })}
           </li>
+          {reach === null ? null : (
+            <li>
+              {t("adminEventMeetings.settings.readinessReach", {
+                listed: reach.listed,
+                eligible: reach.eligible,
+              })}
+              <ReachReasons reach={reach} />
+              {/* Przy zerze widocznych mówi o tym ostrzeżenie niżej. */}
+              {reach.listed > 0 ? (
+                <p className="mt-1">{t("adminEventMeetings.settings.directoryNarrowed")}</p>
+              ) : null}
+            </li>
+          )}
         </ul>
         {settings.with_availability_count > 0 ? null : (
-          <p className="text-xs text-brand-ink dark:text-brand">
-            {t("adminEventMeetings.settings.readinessNoAvailability")}
-          </p>
+          <ExchangeNotice lines={[t("adminEventMeetings.settings.readinessNoAvailability")]} />
         )}
         {settings.tables_count > 0 ? null : (
-          <p className="text-xs text-brand-ink dark:text-brand">
-            {t("adminEventMeetings.settings.readinessNoTables")}
-          </p>
+          <ExchangeNotice lines={[t("adminEventMeetings.settings.readinessNoTables")]} />
         )}
+        {reach !== null && reach.eligible > 0 && reach.listed === 0 ? (
+          <ExchangeNotice
+            lines={[
+              t("adminEventMeetings.settings.readinessNobodyListed"),
+              // Rada o widoczności konta pomaga tylko osobom, które mają konto
+              // i trzymają je ukryte. Bez konta albo po wypisaniu się nic nie zmieni.
+              ...(reach.accountHidden > 0
+                ? [t("adminEventMeetings.settings.readinessVisibilityOff")]
+                : []),
+            ]}
+          />
+        ) : null}
       </AdminFormSection>
 
       {errors.length === 0 ? null : (

@@ -5,7 +5,7 @@
 // PL/EN pilnuje osobna bramka słowników), więc asercje czytają klucze - a klucz
 // jest tym, co realnie decyduje, KTÓRE zdanie zobaczy czytelnik.
 //
-// PIĘĆ RZECZY, KTÓRE MUSZĄ TRZYMAĆ:
+// RZECZY, KTÓRE MUSZĄ TRZYMAĆ:
 // 1. gość NIE PYTA BAZY i dostaje zaproszenie do zalogowania (RPC ma REVOKE
 //    dla `anon`, więc zapytanie byłoby błędem uprawnień, nie pustą listą),
 // 2. niezapisany dostaje zdanie „zapisz się”, a nie pustą listę,
@@ -13,18 +13,32 @@
 //    i skład grup - to jest cała treść tej reguły na froncie,
 // 4. przełącznik wysyła DOKŁADNIE stan docelowy (`true`/`false`), bo RPC
 //    przyjmuje `listed`, a nie „przełącz”,
-// 5. wyłączona widoczność profilu ZABIERA przełącznik i mówi, gdzie ją włączyć
-//    - cichy przełącznik bez efektu byłby gorszy od jego braku,
-// 6. karta otwiera OKNO profilu osoby, a nazwa firmy - okno instytucji z osobami
+// 5. ukryte konto ZABIERA przełącznik i stawia kartę, która włącza widoczność
+//    konta - cichy przełącznik bez efektu byłby gorszy od jego braku. Wypisania
+//    się z wydarzenia karta nie rusza, a przy Chatham House nie pojawia się wcale.
+//    Konto z innego serwisu dostaje samo wyjaśnienie - przycisk nic by nie dał,
+// 6. BRAK ODPOWIEDZI TO NIE ODPOWIEDŹ: bez sieci zostaje szkielet, a nie zdanie
+//    o ukrytym koncie i pustej liście,
+// 7. po włączeniu konta fokus i podpis prelegenta są od razu na miejscu,
+// 8. karta otwiera OKNO profilu osoby, a nazwa firmy - okno instytucji z osobami
 //    z tej firmy; nazwy przycisków niosą nazwisko i nazwę firmy.
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import type { AttendeeDirectory } from "@/lib/events/publicEventApi";
+import type { SpeakerSessionEntry } from "@/lib/events/participantTicketsApi";
+import { fail, ok, supabaseFromStub, type SupabaseResult } from "@/test/supabase/chain";
+
+const db = supabaseFromStub();
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { from: (table: string) => db.from(table) },
+}));
 
 const fetchAttendees = vi.fn<() => Promise<AttendeeDirectory>>();
 const setVisibility = vi.fn<(input: { slug: string; listed: boolean }) => Promise<boolean>>();
+const fetchSpeakerSessions = vi.fn<() => Promise<Map<string, SpeakerSessionEntry[]>>>();
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -79,6 +93,13 @@ vi.mock("@/lib/events/publicEventApi", async () => {
   };
 });
 
+vi.mock("@/lib/events/participantTicketsApi", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/events/participantTicketsApi")>(
+    "@/lib/events/participantTicketsApi",
+  );
+  return { ...actual, fetchEventSpeakerSessions: () => fetchSpeakerSessions() };
+});
+
 // Identyfikator wydarzenia dla katalogu okien - bez sieci; `null` wyłącza też
 // zapytanie o prelegentów (czeka na identyfikator).
 vi.mock("@/lib/community/publicQueries", async () => {
@@ -129,6 +150,7 @@ function directory(over: Partial<AttendeeDirectory> = {}): AttendeeDirectory {
     myRegistrationId: "r1",
     myListed: true,
     myDiscoverable: true,
+    myAccountElsewhere: false,
     myOptOut: false,
     totalCount: 1,
     rows: [
@@ -162,22 +184,24 @@ function directory(over: Partial<AttendeeDirectory> = {}): AttendeeDirectory {
   };
 }
 
-function renderList() {
+function renderList(enabled = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <EventAttendeesList slug="kongres" />
+      <EventAttendeesList slug="kongres" enabled={enabled} />
     </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.reset();
   authState.user = { id: "u1" };
   fetchAttendees.mockResolvedValue(directory());
   setVisibility.mockResolvedValue(true);
+  fetchSpeakerSessions.mockResolvedValue(new Map());
 });
 
 describe("EventAttendeesList", () => {
@@ -225,8 +249,9 @@ describe("EventAttendeesList", () => {
 
     expect(await screen.findByText("eventFront.attendees.chathamTitle")).toBeInTheDocument();
     expect(screen.getByText("eventFront.attendees.groupsHeading")).toBeInTheDocument();
-    // Liczba WYCHODZI - to jedyna rzecz, którą reguła pozwala powiedzieć.
-    expect(screen.getByText('eventFront.attendees.count:{"count":120}')).toBeInTheDocument();
+    // Liczba WYCHODZI - to jedyna rzecz, którą reguła pozwala powiedzieć. Bez słów „na
+    // liście", bo tej listy tu nie ma.
+    expect(screen.getByText('eventFront.attendees.groupCount:{"count":120}')).toBeInTheDocument();
     // Nazwiska, wyszukiwarki i listy nie ma.
     expect(screen.queryByText("Anna Adamska")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("eventFront.attendees.searchLabel")).not.toBeInTheDocument();
@@ -242,14 +267,105 @@ describe("EventAttendeesList", () => {
     expect(setVisibility).toHaveBeenCalledWith({ slug: "kongres", listed: false });
   });
 
-  it("wyłączona widoczność profilu zabiera przełącznik i mówi, gdzie ją włączyć", async () => {
+  it("ukryte konto dostaje kartę z włączeniem widoczności zamiast przełącznika, a listę widzi nadal", async () => {
+    fetchAttendees.mockResolvedValue(directory({ myDiscoverable: false, myListed: false }));
+    renderList();
+
+    expect(
+      await screen.findByRole("region", { name: "accountVisibility.title" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    // Własne ukrycie nie zabiera wglądu w listę osób, które się pokazały.
+    expect(screen.getByText("Anna Adamska")).toBeInTheDocument();
+  });
+
+  it("po włączeniu konta wraca przełącznik wydarzenia - wypisany pozostaje wypisany", async () => {
+    db.setResponse("profiles", ok(null));
+    fetchAttendees
+      .mockResolvedValueOnce(
+        directory({ myDiscoverable: false, myListed: false, myOptOut: true, rows: [] }),
+      )
+      .mockResolvedValue(
+        directory({ myDiscoverable: true, myListed: false, myOptOut: true, rows: [] }),
+      );
+    renderList();
+
+    fireEvent.click(await screen.findByRole("button", { name: "accountVisibility.turnOn" }));
+
+    expect(await screen.findByRole("switch")).not.toBeChecked();
+    expect(screen.queryByRole("region", { name: "accountVisibility.title" })).toBeNull();
+    expect(db.lastChain("profiles")?.argsOf("update")).toEqual([{ discoverable: true }]);
+    expect(db.lastChain("profiles")?.argsOf("eq")).toEqual(["id", "u1"]);
+    // Wypisanie się z tego wydarzenia to osobna decyzja i klik w kartę jej nie cofa.
+    expect(setVisibility).not.toHaveBeenCalled();
+  });
+
+  it("przy Chatham House nie prosi o zgodę na cały serwis w zamian za listę, której nie ma", async () => {
     fetchAttendees.mockResolvedValue(
-      directory({ myDiscoverable: false, myListed: false, rows: [], totalCount: 0 }),
+      directory({
+        blocked: "chatham_house",
+        chathamHouse: true,
+        myDiscoverable: false,
+        myListed: false,
+        rows: [],
+      }),
     );
     renderList();
 
-    expect(await screen.findByText("eventFront.attendees.profileHiddenLabel")).toBeInTheDocument();
+    expect(await screen.findByText("eventFront.attendees.chathamTitle")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "accountVisibility.title" })).toBeNull();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("przy Chatham House widoczne konto nadal ma swój przełącznik", async () => {
+    fetchAttendees.mockResolvedValue(
+      directory({ blocked: "chatham_house", chathamHouse: true, rows: [] }),
+    );
+    renderList();
+
+    expect(await screen.findByRole("switch")).toBeChecked();
+    // Nazwisk nikt nie zobaczy, więc zdanie o wizytówce przeczyłoby karcie obok.
+    expect(screen.getByText("eventFront.attendees.listedHintChatham")).toBeInTheDocument();
+    expect(screen.queryByText("eventFront.attendees.listedHint")).not.toBeInTheDocument();
+  });
+
+  it("bez Chatham House przełącznik mówi, co uczestnicy zobaczą", async () => {
+    renderList();
+
+    expect(await screen.findByText("eventFront.attendees.listedHint")).toBeInTheDocument();
+    expect(screen.queryByText("eventFront.attendees.listedHintChatham")).not.toBeInTheDocument();
+  });
+
+  it("konto z innego serwisu dostaje wyjaśnienie bez przycisku i bez przełącznika", async () => {
+    fetchAttendees.mockResolvedValue(
+      directory({ myDiscoverable: false, myListed: false, myAccountElsewhere: true }),
+    );
+    renderList();
+
+    const karta = await screen.findByRole("region", { name: "accountVisibility.elsewhere.title" });
+    expect(karta).toHaveTextContent("accountVisibility.elsewhere.body");
+    expect(screen.queryByRole("button", { name: "accountVisibility.turnOn" })).toBeNull();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    // Udział w wydarzeniu jest bez zmian, więc i wgląd w listę zostaje.
+    expect(screen.getByText("Anna Adamska")).toBeInTheDocument();
+  });
+
+  it("przy Chatham House nie mówi o koncie z innego serwisu - listy i tak nie ma", async () => {
+    fetchAttendees.mockResolvedValue(
+      directory({
+        blocked: "chatham_house",
+        chathamHouse: true,
+        myDiscoverable: false,
+        myListed: false,
+        myAccountElsewhere: true,
+        rows: [],
+      }),
+    );
+    renderList();
+
+    expect(await screen.findByText("eventFront.attendees.chathamTitle")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "accountVisibility.area" })).toBeNull();
+    expect(screen.queryByText("accountVisibility.elsewhere.title")).not.toBeInTheDocument();
   });
 
   it("grupa z zerem osób nie jest filtrem - klikać w nią nie ma po co", async () => {
@@ -259,6 +375,129 @@ describe("EventAttendeesList", () => {
     // Dwie grupy w odpowiedzi, jedna z zerem - filtry nie pokazują ani jednej,
     // bo po odrzuceniu pustej zostaje jedna, a jedna grupa to nie wybór.
     expect(screen.queryByText("eventFront.attendees.allGroups")).not.toBeInTheDocument();
+  });
+});
+
+describe("EventAttendeesList - zanim baza odpowie", () => {
+  // Stan sieci jest globalny dla pliku - zostawiony wyłączony wstrzymałby
+  // zapytania wszystkich następnych testów.
+  afterEach(() => onlineManager.setOnline(true));
+
+  const szkielet = (container: HTMLElement) => container.querySelector('[aria-busy="true"]');
+
+  it("bez sieci zostaje szkielet, a nie wieść, że widoczne konto jest ukryte", async () => {
+    onlineManager.setOnline(false);
+    const { container } = renderList();
+
+    expect(szkielet(container)).not.toBeNull();
+    expect(fetchAttendees).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "accountVisibility.title" })).toBeNull();
+    expect(screen.queryByText("eventFront.attendees.empty")).not.toBeInTheDocument();
+
+    // Sieć wróciła: zapytanie rusza samo i lista wchodzi w miejsce szkieletu.
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText("Anna Adamska")).toBeInTheDocument();
+    expect(szkielet(container)).toBeNull();
+  });
+
+  it("lista, której nikt nie pobiera, nie kręci szkieletem bez końca i niczego nie twierdzi", () => {
+    const { container } = renderList(false);
+
+    expect(fetchAttendees).not.toHaveBeenCalled();
+    expect(szkielet(container)).toBeNull();
+    expect(screen.queryByRole("region", { name: "accountVisibility.title" })).toBeNull();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByText("eventFront.attendees.empty")).not.toBeInTheDocument();
+  });
+
+  it("gość bez sieci dostaje zaproszenie do zalogowania, a nie szkielet", () => {
+    authState.user = null;
+    onlineManager.setOnline(false);
+    const { container } = renderList();
+
+    expect(screen.getByText("eventFront.attendees.signInTitle")).toBeInTheDocument();
+    expect(szkielet(container)).toBeNull();
+  });
+});
+
+describe("EventAttendeesList - po włączeniu widoczności konta", () => {
+  const ukryte = () => directory({ myDiscoverable: false, myListed: false, rows: [] });
+
+  /** Klik z klawiatury w przycisk karty: fokus stoi na nim, zanim zadziała. */
+  async function wlaczKonto(): Promise<HTMLElement> {
+    const button = await screen.findByRole("button", { name: "accountVisibility.turnOn" });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    return button;
+  }
+
+  it("fokus przechodzi na obszar, w którym zamiast karty stoi przełącznik", async () => {
+    db.setResponse("profiles", ok(null));
+    fetchAttendees.mockResolvedValueOnce(ukryte()).mockResolvedValue(directory());
+    renderList();
+    await wlaczKonto();
+
+    const przelacznik = await screen.findByRole("switch");
+    const obszar = screen.getByRole("group", { name: "accountVisibility.area" });
+    await waitFor(() => expect(document.activeElement).toBe(obszar));
+    expect(obszar.contains(przelacznik)).toBe(true);
+  });
+
+  it("ODMOWA zapisu zostawia kartę, a fokus na przycisku do ponowienia", async () => {
+    db.setResponse("profiles", fail("denied"));
+    fetchAttendees.mockResolvedValue(ukryte());
+    renderList();
+    const button = await wlaczKonto();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("accountVisibility.saveError"));
+    expect(button).toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("kto w trakcie zapisu przeszedł do wyszukiwarki, zostaje w niej", async () => {
+    const zapis = new Promise<(value: SupabaseResult) => void>((wyszlo) => {
+      db.setResponse("profiles", () => new Promise<SupabaseResult>((resolve) => wyszlo(resolve)));
+    });
+    fetchAttendees.mockResolvedValueOnce(ukryte()).mockResolvedValue(directory());
+    renderList();
+    await wlaczKonto();
+    const szukajka = screen.getByLabelText("eventFront.attendees.searchLabel");
+    szukajka.focus();
+
+    (await zapis)(ok(null));
+    expect(await screen.findByRole("switch")).toBeInTheDocument();
+    expect(await screen.findByText("Anna Adamska")).toBeInTheDocument();
+    expect(document.activeElement).toBe(szukajka);
+  });
+
+  it("prelegent pojawia się na liście od razu z podpisem o swoich panelach", async () => {
+    // Dopóki konto jest ukryte, baza nie oddaje jego zgłoszenia w mapie paneli.
+    // Mapa trzymana w pamięci przez pięć minut zostawiłaby kartę bez podpisu.
+    db.setResponse("profiles", ok(null));
+    fetchAttendees.mockResolvedValueOnce(ukryte()).mockResolvedValue(directory());
+    fetchSpeakerSessions.mockResolvedValueOnce(new Map()).mockResolvedValue(
+      new Map([
+        [
+          "r1",
+          [
+            {
+              sessionId: "ses-1",
+              titlePl: "Panel otwarcia",
+              titleEn: "Opening panel",
+              startsAt: null,
+              endsAt: null,
+              role: "speaker",
+            },
+          ],
+        ],
+      ]),
+    );
+    renderList();
+    await wlaczKonto();
+
+    expect(await screen.findByText("Anna Adamska")).toBeInTheDocument();
+    expect(await screen.findByText(/eventFront\.directory\.kind\.speaker/)).toBeInTheDocument();
   });
 });
 

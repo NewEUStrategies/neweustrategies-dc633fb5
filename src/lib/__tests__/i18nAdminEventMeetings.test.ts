@@ -15,6 +15,7 @@
 // (np. „Nie znaleziono tego wydarzenia." obok żywego „Nie znaleziono tego
 // spotkania."), ładowana do magazynu przy każdym wejściu do panelu.
 import { describe, expect, it } from "vitest";
+import i18n from "@/lib/i18n";
 import { adminEventMeetingsEn, adminEventMeetingsPl } from "@/lib/i18n-admin-event-meetings";
 import { MEETING_ERROR_KEYS, meetingErrorI18nKey } from "@/lib/events/meetingsErrors";
 import { adminMeetingFailure } from "@/lib/events/adminMeetingErrors";
@@ -61,6 +62,100 @@ describe("i18n-admin-event-meetings - błędy uczestnika nie mieszkają w nakła
       // Klucz spoza kontraktu bazy jest nieosiągalny; klucz z kontraktu
       // byłby kolizją z właścicielem (patrz `i18nOverlayIntegrity.gate.test.ts`).
       expect(keys).toEqual([]);
+    },
+  );
+});
+
+describe("i18n-admin-event-meetings - zasięg katalogu i Chatham House", () => {
+  const SETTINGS = "adminEventMeetings.settings";
+  const zdanie = (lang: "pl" | "en", key: string, params: Record<string, number> = {}) =>
+    i18n.getFixedT(lang)(`${SETTINGS}.${key}`, params);
+
+  it("liczba widocznych ma obie wartości w obu językach", () => {
+    const params = { listed: 5, eligible: 30 };
+    // O włączonej widoczności, nie o katalogu: tam każdy widzi co innego.
+    expect(zdanie("pl", "readinessReach", params)).toBe("Osoby z włączoną widocznością: 5 z 30");
+    expect(zdanie("en", "readinessReach", params)).toBe("People with visibility on: 5 of 30");
+  });
+
+  it.each([
+    ["reachAccountHidden", 1, "1 osoba ma wyłączoną widoczność konta"],
+    ["reachAccountHidden", 3, "3 osoby mają wyłączoną widoczność konta"],
+    ["reachAccountHidden", 12, "12 osób ma wyłączoną widoczność konta"],
+    ["reachAccountHidden", 22, "22 osoby mają wyłączoną widoczność konta"],
+    ["reachOptedOut", 1, "1 osoba ukryła się na liście uczestników tego wydarzenia"],
+    ["reachOptedOut", 4, "4 osoby ukryły się na liście uczestników tego wydarzenia"],
+    ["reachOptedOut", 5, "5 osób ukryło się na liście uczestników tego wydarzenia"],
+    // Baza liczy brak POWIĄZANIA: osoba dopisana przez organizatora mogła mieć
+    // konto od dawna, także w innym serwisie tej samej platformy.
+    ["reachNoAccount", 1, "1 osoba nie ma konta w tym serwisie powiązanego ze zgłoszeniem"],
+    ["reachNoAccount", 2, "2 osoby nie mają konta w tym serwisie powiązanego ze zgłoszeniem"],
+    ["reachNoAccount", 21, "21 osób nie ma konta w tym serwisie powiązanego ze zgłoszeniem"],
+  ])("pl: %s przy liczbie %i odmienia się poprawnie", (key, count, expected) => {
+    expect(zdanie("pl", key, { count })).toBe(expected);
+  });
+
+  it.each([
+    ["reachAccountHidden", 1, "1 person has account visibility turned off"],
+    ["reachAccountHidden", 2, "2 people have account visibility turned off"],
+    ["reachOptedOut", 1, "1 person chose to hide from this event's attendee list"],
+    ["reachOptedOut", 2, "2 people chose to hide from this event's attendee list"],
+    ["reachNoAccount", 1, "1 person has no account on this site linked to their registration"],
+    ["reachNoAccount", 2, "2 people have no account on this site linked to their registration"],
+  ])("en: %s przy liczbie %i ma właściwą formę", (key, count, expected) => {
+    expect(zdanie("en", key, { count })).toBe(expected);
+  });
+
+  it("ostrzeżenie mówi, co organizator może zrobić zawsze - i nie zgaduje powodu", () => {
+    expect(zdanie("pl", "readinessNobodyListed")).toMatch(/nie można znaleźć nikogo.*ręcznie/);
+    expect(zdanie("en", "readinessNobodyListed")).toMatch(/Nobody can be found.*manually/);
+    // Powód zależy od liczb, więc stoi w osobnym zdaniu.
+    expect(zdanie("pl", "readinessNobodyListed")).not.toMatch(/widoczno|domyślnie/i);
+    expect(zdanie("en", "readinessNobodyListed")).not.toMatch(/visibility|default/i);
+  });
+
+  it("zdanie o widoczności konta mówi, kto ją włącza i co może zrobić organizator", () => {
+    expect(zdanie("pl", "readinessVisibilityOff")).toMatch(
+      /domyślnie wyłączona.*samodzielnie na stronie wydarzenia.*przypomnieć/,
+    );
+    expect(zdanie("en", "readinessVisibilityOff")).toMatch(
+      /off by default.*themselves on the event page.*remind them/,
+    );
+  });
+
+  it("zastrzeżenie przy liczbie nazywa regułę tak, jak pole w tym samym panelu", () => {
+    for (const lang of ["pl", "en"] as const) {
+      const pole = zdanie(lang, "visibilityLabel").toLowerCase();
+      expect(zdanie(lang, "directoryNarrowed").toLowerCase()).toContain(pole);
+    }
+    expect(zdanie("pl", "directoryNarrowed")).toMatch(
+      /z włączoną widocznością.*ustawienia jego grupy/,
+    );
+    expect(zdanie("en", "directoryNarrowed")).toMatch(/visibility on.*their group settings/);
+  });
+
+  it("zdanie o Chatham House mówi o katalogu, zaproszeniach i organizatorze", () => {
+    expect(zdanie("pl", "chathamNotice")).toMatch(
+      /Chatham House.*nie widzą katalogu.*nie mogą zapraszać.*organizator/,
+    );
+    expect(zdanie("en", "chathamNotice")).toMatch(
+      /Chatham House.*do not see the directory.*cannot invite.*organiser/,
+    );
+  });
+
+  it.each(["pl", "en"] as const)(
+    "%s: żadne zdanie o zasięgu nie zdradza, że użytkownicy mogą się blokować",
+    (lang) => {
+      const settings = branch(BUNDLES[lang], SETTINGS);
+      const texts = Object.entries(settings as Record<string, string>)
+        .filter(([key]) =>
+          /^(reach|directoryNarrowed|readiness(Reach|NobodyListed|VisibilityOff)|chathamNotice)/.test(
+            key,
+          ),
+        )
+        .map(([, text]) => text);
+      expect(texts.length).toBeGreaterThan(5);
+      expect(texts.join(" ")).not.toMatch(/blok|block/i);
     },
   );
 });

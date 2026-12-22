@@ -14,8 +14,9 @@
 //  3. SEKCJA JEST SKRÓTEM, NIE LISTĄ. Najwyżej trzy pozycje; po resztę prowadzi
 //     odnośnik do historii wydarzeń w profilu.
 //
-//  4. MINIONE WYDARZENIA TU NIE WCHODZĄ. Menu odpowiada na pytanie „gdzie mam
-//     być”, a nie „gdzie byłem”.
+//  4. TRWAJĄCE STOI PIERWSZE, A ZAMKNIĘTE NIE WCHODZI WCALE. Menu odpowiada na
+//     pytanie „gdzie mam być”: w dniu wydarzenia skrót jest potrzebny najbardziej,
+//     a minione, odrzucone, anulowane i odwołane nie prowadzą już nigdzie.
 //
 //  5. KLIKNIĘCIE ZAMYKA PANEL. Bez wywołania `onNavigate` popover menu konta
 //     zostaje otwarty nad nową stroną.
@@ -23,9 +24,10 @@
 // CZEGO ŚWIADOMIE NIE DUBLUJE. Reguły podziału na koszyki (`groupMyEvents`)
 // i warstwy odczytu (`fetchMyRegistrations`) - mają własne pliki testowe.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 
 import type { ParticipantRegistration } from "@/lib/events/participantTicketsApi";
+import { makeParticipantRegistration } from "@/test/events/participantFixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { axeViolations, summarize } from "@/test/axe";
 
@@ -62,36 +64,38 @@ function zaIle(ms: number): string {
 }
 
 function zapis(over: Partial<ParticipantRegistration> = {}): ParticipantRegistration {
-  return {
-    registrationId: "11111111-1111-4111-8111-111111111111",
-    eventId: "22222222-2222-4222-8222-222222222222",
-    ticketTypeId: null,
-    status: "confirmed",
-    paymentStatus: "paid",
-    createdAt: zaIle(-10 * DOBA),
-    cancelledAt: null,
-    paidAt: zaIle(-10 * DOBA),
-    waitlistPosition: null,
-    promotedAt: null,
-    notifyEmail: true,
-    notifySms: false,
-    participantReason: null,
-    decisionSource: null,
+  return makeParticipantRegistration({
     eventSlug: "kongres-cee",
     eventTitlePl: "Kongres CEE 2026",
     eventTitleEn: "CEE Congress 2026",
     eventStartsAt: zaIle(7 * DOBA),
     eventEndsAt: zaIle(8 * DOBA),
-    eventTimezone: "Europe/Warsaw",
-    orderStatus: "paid",
-    amountCents: 0,
-    refundedCents: 0,
-    currency: "PLN",
-    paymentShared: false,
-    refundState: null,
-    webhooks: [],
     ...over,
-  };
+  });
+}
+
+/** Wydarzenie w toku: zaczęło się wczoraj, kończy się jutro. */
+const TRWA = { eventStartsAt: zaIle(-DOBA), eventEndsAt: zaIle(DOBA) };
+
+/** Adresy skrótów w kolejności na ekranie, bez końcowego odnośnika do profilu. */
+function skroty(): (string | null)[] {
+  return screen
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href"))
+    .slice(0, -1);
+}
+
+/**
+ * Czeka, aż odpowiedź bazy DOTRZE do menu. Samo wywołanie zapytania nie
+ * wystarcza: w tej chwili sekcja jest pusta niezależnie od tego, co pokaże.
+ */
+async function poOdpowiedzi(
+  queryClient: ReturnType<typeof renderWithQueryClient>["queryClient"],
+  wierszy: number,
+): Promise<void> {
+  await waitFor(() =>
+    expect(queryClient.getQueryData(["account-menu", "my-events"])).toHaveLength(wierszy),
+  );
 }
 
 beforeEach(() => {
@@ -103,14 +107,14 @@ beforeEach(() => {
 describe("AccountMenuEventsSection", () => {
   it("bez nadchodzących wydarzeń NIE rysuje niczego - także separatora", async () => {
     h.pobierz.mockResolvedValue([]);
-    const { container } = renderWithQueryClient(
+    const { container, queryClient } = renderWithQueryClient(
       <AccountMenuEventsSection onNavigate={h.zamknij} />,
     );
 
     // Pusta od pierwszej klatki i taka ZOSTAJE po odpowiedzi bazy.
     expect(container.textContent).toBe("");
-    await vi.waitFor(() => expect(h.pobierz).toHaveBeenCalled());
-    expect(container.textContent).toBe("");
+    await poOdpowiedzi(queryClient, 0);
+    expect(container.innerHTML).toBe("");
     expect(container.querySelectorAll("a")).toHaveLength(0);
   });
 
@@ -118,11 +122,11 @@ describe("AccountMenuEventsSection", () => {
     h.pobierz.mockResolvedValue([
       zapis({ eventStartsAt: zaIle(-30 * DOBA), eventEndsAt: zaIle(-29 * DOBA) }),
     ]);
-    const { container } = renderWithQueryClient(
+    const { container, queryClient } = renderWithQueryClient(
       <AccountMenuEventsSection onNavigate={h.zamknij} />,
     );
 
-    await vi.waitFor(() => expect(h.pobierz).toHaveBeenCalled());
+    await poOdpowiedzi(queryClient, 1);
     expect(container.querySelectorAll("a")).toHaveLength(0);
   });
 
@@ -166,6 +170,79 @@ describe("AccountMenuEventsSection", () => {
     expect(screen.getByRole("link", { name: "myEvents.manageTickets" }).getAttribute("href")).toBe(
       "/profile/events",
     );
+  });
+
+  it("wydarzenie, które TRWA, stoi PRZED najbliższym nadchodzącym", async () => {
+    h.pobierz.mockResolvedValue([
+      zapis({ registrationId: "r-jutro", eventSlug: "jutro", eventStartsAt: zaIle(DOBA) }),
+      zapis({ registrationId: "r-trwa", eventSlug: "trwa", ...TRWA }),
+      zapis({ registrationId: "r-za-tydzien", eventSlug: "za-tydzien" }),
+    ]);
+    renderWithQueryClient(<AccountMenuEventsSection onNavigate={h.zamknij} />);
+
+    await screen.findAllByRole("link");
+    expect(skroty()).toEqual(["/events/trwa/me", "/events/jutro/me", "/events/za-tydzien/me"]);
+  });
+
+  it("trwające zajmuje miejsce w limicie trzech pozycji, a nie dokłada czwartej", async () => {
+    h.pobierz.mockResolvedValue([
+      ...["a", "b", "c"].map((slug, index) =>
+        zapis({
+          registrationId: `r-${slug}`,
+          eventSlug: slug,
+          eventStartsAt: zaIle((index + 1) * DOBA),
+        }),
+      ),
+      zapis({ registrationId: "r-trwa", eventSlug: "trwa", ...TRWA }),
+    ]);
+    renderWithQueryClient(<AccountMenuEventsSection onNavigate={h.zamknij} />);
+
+    await screen.findAllByRole("link");
+    expect(skroty()).toEqual(["/events/trwa/me", "/events/a/me", "/events/b/me"]);
+  });
+
+  it("odrzucone, anulowane i odwołane wydarzenie nie zajmują miejsca w skrócie", async () => {
+    h.pobierz.mockResolvedValue([
+      zapis({ registrationId: "r-1", eventSlug: "odrzucone", status: "rejected" }),
+      zapis({ registrationId: "r-2", eventSlug: "anulowane", status: "cancelled" }),
+      zapis({ registrationId: "r-3", eventSlug: "wycofane", cancelledAt: zaIle(-DOBA) }),
+      zapis({ registrationId: "r-4", eventSlug: "odwolane", eventStatus: "cancelled" }),
+      zapis({ registrationId: "r-5", eventSlug: "odwolane-w-toku", status: "rejected", ...TRWA }),
+      zapis({
+        registrationId: "r-7",
+        eventSlug: "zamkniete-z-wydarzeniem",
+        status: "cancelled",
+        cancelledAt: zaIle(-DOBA),
+        eventStatus: "cancelled",
+        closedByEvent: true,
+      }),
+      zapis({ registrationId: "r-6", eventSlug: "czeka-na-oplate", status: "pending" }),
+    ]);
+    renderWithQueryClient(<AccountMenuEventsSection onNavigate={h.zamknij} />);
+
+    await screen.findAllByRole("link");
+    expect(skroty()).toEqual(["/events/czeka-na-oplate/me"]);
+  });
+
+  it("anulowany bilet nie zabiera wiersza drugiemu, żywemu zgłoszeniu na to wydarzenie", async () => {
+    h.pobierz.mockResolvedValue([
+      zapis({ registrationId: "r-stare", status: "cancelled" }),
+      zapis({ registrationId: "r-nowe" }),
+    ]);
+    renderWithQueryClient(<AccountMenuEventsSection onNavigate={h.zamknij} />);
+
+    await screen.findAllByRole("link");
+    expect(skroty()).toEqual(["/events/kongres-cee/me"]);
+  });
+
+  it("same zamknięte zgłoszenia = brak sekcji, a nie pusty nagłówek", async () => {
+    h.pobierz.mockResolvedValue([zapis({ status: "rejected" })]);
+    const { container, queryClient } = renderWithQueryClient(
+      <AccountMenuEventsSection onNavigate={h.zamknij} />,
+    );
+
+    await poOdpowiedzi(queryClient, 1);
+    expect(container.textContent).toBe("");
   });
 
   it("kliknięcie w skrót ZAMYKA panel menu", async () => {

@@ -159,6 +159,13 @@ const KONFIGURACJA = {
   seats_count: 12,
   participants_count: 340,
   with_availability_count: 96,
+  directory_reach: {
+    eligible: 340,
+    listed: 41,
+    account_hidden: 250,
+    opted_out: 9,
+    no_account: 40,
+  },
 };
 
 describe("fetchMeetingSettings", () => {
@@ -212,6 +219,94 @@ describe("fetchMeetingSettings", () => {
       // zapisac zmian, a to jest wlasnie ten przypadek.
       expect(ustawienia.event_id).toBe(EVENT_ID);
     }
+  });
+
+  it("zasieg katalogu przechodzi w calosci, a zero zostaje zerem", async () => {
+    rpc().setData("admin_event_meeting_settings_get", KONFIGURACJA);
+    expect((await api.fetchMeetingSettings(EVENT_ID)).directoryReach).toEqual({
+      eligible: 340,
+      listed: 41,
+      accountHidden: 250,
+      optedOut: 9,
+      noAccount: 40,
+    });
+
+    // Prawdziwe zero z bazy MUSI dojsc: to z niego bierze sie ostrzezenie
+    // „w katalogu nie mozna znalezc nikogo".
+    const puste = { eligible: 0, listed: 0, account_hidden: 0, opted_out: 0, no_account: 0 };
+    rpc().setData("admin_event_meeting_settings_get", { ...KONFIGURACJA, directory_reach: puste });
+    expect((await api.fetchMeetingSettings(EVENT_ID)).directoryReach).toEqual({
+      eligible: 0,
+      listed: 0,
+      accountHidden: 0,
+      optedOut: 0,
+      noAccount: 0,
+    });
+  });
+
+  it("baza sprzed migracji nie zna zasiegu - wychodzi `null`, a nie zera", async () => {
+    // Zera kazalyby ekranowi ostrzec „nikogo nie da sie znalezc" na gieldzie,
+    // na ktorej stara funkcja wciaz pokazuje wszystkich.
+    const stara: Record<string, unknown> = { ...KONFIGURACJA };
+    delete stara.directory_reach;
+    rpc().setData("admin_event_meeting_settings_get", stara);
+    const ustawienia = await api.fetchMeetingSettings(EVENT_ID);
+    expect(ustawienia.directoryReach).toBeNull();
+    // Reszta konfiguracji czyta sie bez zmian.
+    expect(ustawienia).toMatchObject({ configured: true, tables_count: 12 });
+
+    rpc().setData("admin_event_meeting_settings_get", null);
+    expect((await api.fetchMeetingSettings(EVENT_ID)).directoryReach).toBeNull();
+  });
+
+  it.each(["eligible", "listed", "account_hidden", "opted_out", "no_account"])(
+    "zasieg z nieczytelnym `%s` odpada w calosci",
+    async (klucz) => {
+      for (const wartosc of [undefined, null, "4", -1, 2.5, Number.NaN, Infinity]) {
+        rpc().setData("admin_event_meeting_settings_get", {
+          ...KONFIGURACJA,
+          directory_reach: { ...KONFIGURACJA.directory_reach, [klucz]: wartosc },
+        });
+        const { directoryReach } = await api.fetchMeetingSettings(EVENT_ID);
+        expect(directoryReach, `${klucz}=${String(wartosc)}`).toBeNull();
+      }
+    },
+  );
+
+  it.each([[[]], ["340"], [340], [true]])(
+    "zasieg, ktory nie jest obiektem (%j), odpada",
+    async (wartosc) => {
+      rpc().setData("admin_event_meeting_settings_get", {
+        ...KONFIGURACJA,
+        directory_reach: wartosc,
+      });
+      await expect(api.fetchMeetingSettings(EVENT_ID)).resolves.toMatchObject({
+        directoryReach: null,
+      });
+    },
+  );
+
+  it("zapis oddaje swiezy zasieg ta sama droga, co odczyt", async () => {
+    rpc().setData("admin_event_meeting_settings_save", KONFIGURACJA);
+    const zapisane = await api.saveMeetingSettings({
+      eventId: EVENT_ID,
+      isEnabled: true,
+      timezone: "Europe/Warsaw",
+      slotMinutes: 20,
+      breakMinutes: 5,
+      dayStartTime: "09:00",
+      dayEndTime: "17:00",
+      meetingDays: ["2026-10-12"],
+      invitesOpenAt: null,
+      invitesCloseAt: null,
+      inviteExpiresAfterHours: 72,
+      maxInvitesPerPerson: null,
+      maxMeetingsPerDay: null,
+      visibility: "everyone",
+      introPl: "",
+      introEn: "",
+    });
+    expect(zapisane.directoryReach).toMatchObject({ eligible: 340, listed: 41 });
   });
 
   it("puste `event_id` w odpowiedzi nie zabiera ekranowi mozliwosci zapisu", async () => {
