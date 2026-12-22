@@ -103,6 +103,8 @@ interface GroupCreateDialogProps {
   open: boolean;
   onClose: () => void;
   onCreated: (conversationId: string) => void;
+  initialTitle?: string;
+  hint?: string;
 }
 
 /** Dwie kandydatki z tenanta wołającego - domyślna odpowiedź katalogu. */
@@ -293,6 +295,43 @@ describe("otwarcie i zamknięcie okna tworzenia kręgu", () => {
     expect(titleInput().value).toBe("");
     expect(selectionSummary()).toBe("");
     expect(createButton()).toBeDisabled();
+  });
+});
+
+describe("okno otwarte z gotową nazwą i podpowiedzią", () => {
+  it("nazwa startowa stoi w polu i jedzie do zapisu, a osób nadal nikt nie wybrał", async () => {
+    renderDialog({ initialTitle: "Ceny energii" });
+    expect(titleInput().value).toBe("Ceny energii");
+    expect(createButton()).toBeDisabled();
+    for (const row of await screen.findAllByRole("checkbox")) expect(row).not.toBeChecked();
+
+    fireEvent.click(await candidate("Zofia Testowa"));
+    fireEvent.click(createButton());
+    await waitFor(() => expect(rpcStub().callsFor("create_group_conversation")).toHaveLength(1));
+    const call = rpcStub().lastCall("create_group_conversation");
+    expect(call?.arg("p_title")).toBe("Ceny energii");
+    expect(call?.arg("p_member_ids")).toEqual([ZOFIA.id]);
+  });
+
+  it("zmieniona nazwa po zamknięciu wraca do startowej, nie do pustej", async () => {
+    const { reopen } = renderDialog({ initialTitle: "Ceny energii" });
+    await candidate("Zofia Testowa");
+    fireEvent.change(titleInput(), { target: { value: "Porzucona nazwa" } });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    reopen(false);
+    reopen(true);
+    expect(titleInput().value).toBe("Ceny energii");
+  });
+
+  it("podpowiedź pojawia się tylko wtedy, gdy ją podano", async () => {
+    const { unmount } = renderDialog({ hint: "Nikogo nie dodajemy automatycznie." });
+    await candidate("Zofia Testowa");
+    expect(screen.getByText("Nikogo nie dodajemy automatycznie.")).toBeInTheDocument();
+    unmount();
+    renderDialog();
+    await candidate("Zofia Testowa");
+    expect(screen.queryByText("Nikogo nie dodajemy automatycznie.")).toBeNull();
+    expect(titleInput().value).toBe("");
   });
 });
 

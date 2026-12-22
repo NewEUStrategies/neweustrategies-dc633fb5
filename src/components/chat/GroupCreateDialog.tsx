@@ -12,25 +12,36 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { expertRequestErrorMessage } from "@/lib/chat/expertRequestErrors";
+import { toastChatTierUpsell } from "@/lib/chat/tierUpsellToast";
 import { useCreateGroup } from "@/lib/chat/useGroups";
 import { GroupMemberPicker } from "./GroupMemberPicker";
 
+// Krąg może startować z wątku klubu (nazwa i podpowiedź z zewnątrz), ale
+// celowo NIE MA propa na osoby wybrane z góry: podpowiedź „ci brali udział”
+// ujawniałaby skład rozmowy prowadzonej anonimowo albo pod Chatham House.
 export function GroupCreateDialog({
   open,
   onClose,
   onCreated,
+  initialTitle = "",
+  hint,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: (conversationId: string) => void;
+  /** Nazwa wpisana na start; użytkownik może ją zmienić. */
+  initialTitle?: string;
+  /** Zdanie pod polem nazwy - kontekst miejsca, z którego krąg powstaje. */
+  hint?: string;
 }) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
   const [selected, setSelected] = useState<ReadonlyMap<string, string>>(new Map());
   const createGroup = useCreateGroup();
 
   const reset = () => {
-    setTitle("");
+    setTitle(initialTitle);
     setSelected(new Map());
   };
 
@@ -64,21 +75,13 @@ export function GroupCreateDialog({
           onCreated(conversationId);
         },
         onError: (err) => {
-          const msg = err instanceof Error ? err.message : "";
+          // Klient Supabase oddaje zwykły obiekt, nie `Error` - sprawdzanie
+          // instancji gubiło powód odmowy i zawsze zostawał ogólny komunikat.
+          const msg = expertRequestErrorMessage(err);
           // Czat grupowy (kręgi) też wymaga progu Plus - Essential dostaje
           // upsell do /pricing zamiast nagiego błędu (spójnie z DM).
           if (msg.includes("chat: tier disabled")) {
-            // Korzeń `expertRequest`, nie `inmail`: bramka progu czatu ma jeden
-            // słownik dla wszystkich wejść (DirectMessageButton, ConnectButton,
-            // NewChatSearch) i tylko ten korzeń istnieje.
-            toast.error(t("expertRequest.chatGate.tierDisabledToast"), {
-              action: {
-                label: t("expertRequest.chatGate.openPricing"),
-                onClick: () => {
-                  window.location.href = "/pricing";
-                },
-              },
-            });
+            toastChatTierUpsell(t);
             return;
           }
           if (msg.includes("invalid group title")) toast.error(t("chat.group.titleInvalid"));
@@ -110,7 +113,8 @@ export function GroupCreateDialog({
             {t("chat.group.createHint")}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-3 p-4">
+        {/* `min-w-0`: długie nazwisko na liście rozpychało okno poza ekran telefonu. */}
+        <div className="flex min-w-0 flex-col gap-3 p-4">
           <label className="block">
             <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {t("chat.group.titleLabel")}
@@ -126,6 +130,7 @@ export function GroupCreateDialog({
               className="h-9 w-full rounded-[6px] border border-input bg-muted/40 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
+          {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
           <div>
             <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {t("chat.group.membersLabel")}

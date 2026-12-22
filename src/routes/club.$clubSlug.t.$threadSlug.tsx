@@ -111,6 +111,7 @@ import { ClubStanceBar } from "@/components/clubs/molecules/ClubStanceBar";
 import { ClubNewRepliesBar } from "@/components/clubs/molecules/ClubNewRepliesBar";
 import { ClubReplyJump } from "@/components/clubs/molecules/ClubReplyJump";
 import { ClubReportButton } from "@/components/clubs/molecules/ClubReportButton";
+import { ClubThreadChatActions } from "@/components/clubs/molecules/ClubThreadChatActions";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
 import { ClubAuthorAvatar } from "@/components/clubs/atoms/ClubAuthorAvatar";
 import { ClubAuthorIdentity } from "@/components/clubs/atoms/ClubAuthorIdentity";
@@ -647,6 +648,19 @@ function ClubThreadView() {
                   }
                 />
               </div>
+              {/* Osobny wiersz: w jednej grupie z „Zgłoś” dzwonek obserwowania
+                  spadał sam do trzeciego. Bez danych autora, bo akcje mają
+                  wyglądać tak samo dla każdego. */}
+              <ClubThreadChatActions
+                clubId={club.id}
+                clubSlug={clubSlug}
+                clubVisibility={club.visibility}
+                groupId={thread.group_id}
+                threadSlug={thread.slug}
+                threadTitle={thread.title}
+                threadStatus={thread.status}
+                attributionMode={thread.attribution_mode}
+              />
             </div>
           }
         >
