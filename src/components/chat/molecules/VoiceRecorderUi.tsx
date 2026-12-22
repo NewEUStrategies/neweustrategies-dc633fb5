@@ -1,6 +1,6 @@
 // Nagrywanie i odsłuch wiadomości głosowej. Nagranie nigdy nie wychodzi samo:
 // "stop" przenosi do odsłuchu, gdzie użytkownik wybiera Wyślij albo Usuń.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEventHandler } from "react";
 import { Pause, Play, Send, Trash2 } from "@/lib/lucide-shim";
 import { formatVoiceDuration, type RecordedVoice } from "@/lib/chat/voice";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ export function VoiceRecordingBar({
 }: {
   elapsed: string;
   onCancel: () => void;
-  onStop: () => void;
+  onStop: MouseEventHandler;
   labels: { recording: string; cancel: string; stop: string };
 }) {
   return (
@@ -80,7 +80,7 @@ export function VoiceReview({
 }: {
   voice: RecordedVoice;
   onDelete: () => void;
-  onSend: () => void;
+  onSend: MouseEventHandler;
   labels: { review: string; delete: string; send: string };
 }) {
   const url = useMemo(() => URL.createObjectURL(voice.file), [voice.file]);

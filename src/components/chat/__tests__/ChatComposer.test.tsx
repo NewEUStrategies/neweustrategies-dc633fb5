@@ -171,6 +171,12 @@ function pickFile(container: HTMLElement, file: File): void {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+/** Świadome naciśnięcie, a nie drugie stuknięcie z tego samego odruchu. */
+function aMomentLater(): void {
+  const now = performance.now();
+  vi.spyOn(performance, "now").mockReturnValue(now + 600);
+}
+
 let createdObjectUrls: string[] = [];
 let revokedObjectUrls: string[] = [];
 
@@ -263,6 +269,34 @@ describe("morfowanie przycisku i szybka emotka", () => {
 
   it("mikrofon startuje nagrywanie", () => {
     renderComposer();
+    fireEvent.click(screen.getByRole("button", { name: t.voice.record }));
+    expect(h.recorder.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("drugie stuknięcie w „Zapisz” nie wysyła szkicu, który wrócił do pola", async () => {
+    setDraft(CHAT_IDS.me, CHAT_IDS.conversation, "Niedokończony szkic");
+    const editing = chatMessage({ id: "msg-edit", body: "Stara treść", sender_id: CHAT_IDS.me });
+    const { props, rerender } = renderComposer({ editing });
+    fireEvent.click(screen.getByRole("button", { name: t.saveEdit }));
+    rerender(<ChatComposer {...props} editing={null} />);
+    expect(textarea().value).toBe("Niedokończony szkic");
+
+    fireEvent.click(screen.getByRole("button", { name: t.send }));
+    expect(props.onSend).not.toHaveBeenCalled();
+  });
+
+  it("drugie stuknięcie w „Wyślij” nie włącza mikrofonu, który stanął w tym miejscu", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    renderComposer();
+    type("Dzień dobry");
+    fireEvent.click(screen.getByRole("button", { name: t.send }));
+
+    now.mockReturnValue(10_150);
+    fireEvent.click(screen.getByRole("button", { name: t.voice.record }));
+    expect(h.recorder.start).not.toHaveBeenCalled();
+
+    // Świadome naciśnięcie chwilę później działa od razu.
+    now.mockReturnValue(10_600);
     fireEvent.click(screen.getByRole("button", { name: t.voice.record }));
     expect(h.recorder.start).toHaveBeenCalledTimes(1);
   });
@@ -407,6 +441,7 @@ describe("pasek odpowiedzi i tryb edycji", () => {
     expect(props.onSaveEdit).not.toHaveBeenCalled();
     expect(props.onCancelEdit).toHaveBeenCalledTimes(1);
 
+    aMomentLater();
     type("Nowa treść");
     fireEvent.click(screen.getByRole("button", { name: t.saveEdit }));
     expect(props.onSaveEdit).toHaveBeenCalledWith("msg-edit", "Nowa treść");
@@ -568,6 +603,7 @@ describe("załączniki", () => {
     expect(props.onClearReply).not.toHaveBeenCalled();
 
     h.uploadOutcome = { kind: "resolve" };
+    aMomentLater();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: t.send }));
     });
@@ -646,6 +682,7 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: t.voice.stop }));
     });
+    aMomentLater();
     const send = screen.queryByRole("button", { name: t.voice.send });
     if (send) {
       await act(async () => {
@@ -672,6 +709,25 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
     fireEvent.click(screen.getByRole("button", { name: t.voice.delete }));
     expect(screen.queryByRole("button", { name: t.voice.send })).toBeNull();
     expect(h.uploads).toHaveLength(0);
+  });
+
+  it("drugie stuknięcie w STOP nie wysyła nagrania, którego nikt nie odsłuchał", async () => {
+    h.recorder.state = "recording";
+    h.recorder.finish = vi.fn(async () => recordedVoice(4096, 7));
+    renderComposer();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.voice.stop }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.voice.send }));
+    });
+    expect(h.uploads).toHaveLength(0);
+
+    aMomentLater();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t.voice.send }));
+    });
+    expect(h.uploads).toHaveLength(1);
   });
 
   it("zakończone nagranie leci jako wiadomość `audio` z DŁUGOŚCIĄ", async () => {
@@ -727,6 +783,7 @@ describe("notatki głosowe - to, co kompozytor robi z nagraniem", () => {
 
     // Nagranie wraca do odsłuchu - drugi raz nie da się go powiedzieć tak samo.
     h.uploadOutcome = { kind: "resolve" };
+    aMomentLater();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: t.voice.send }));
     });

@@ -70,6 +70,9 @@ function renderDialog(
 const openSheet = (label = "Otwórz arkusz") =>
   fireEvent.click(screen.getByRole("button", { name: label }));
 
+/** „Zamknij" ze stopki; krzyżyk okna nazywa się tak samo, ale nie ma napisu. */
+const footerClose = () => screen.getByText("Zamknij", { selector: "button" });
+
 /** Komórki liczbowe: pola z wyrównaniem do prawej (kolumny serii). */
 const numberCells = (): HTMLInputElement[] =>
   Array.from(document.querySelectorAll<HTMLInputElement>("input.text-right"));
@@ -161,7 +164,7 @@ describe("ChartDataSpreadsheetDialog - wczytanie CSV", () => {
   it("ponowne otwarcie wczytuje wartość z zewnątrz", () => {
     renderDialog();
     openSheet();
-    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    fireEvent.click(footerClose());
     openSheet();
     // Rehydracja przy otwarciu - inaczej arkusz pokazywałby stan z poprzedniej
     // sesji edycji, mimo że treść widgetu zmieniła się w innym polu.
@@ -223,7 +226,7 @@ describe("ChartDataSpreadsheetDialog - edycja i zapis", () => {
     );
     const { rerender } = render(view(CSV));
     openSheet();
-    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    fireEvent.click(footerClose());
     rerender(view("; Eksport; Import\n2023; 7; 5\n2024; 12; 8"));
     openSheet();
     expect(numberCells()[0]).toHaveValue("7");
@@ -282,7 +285,7 @@ describe("ChartDataSpreadsheetDialog - edycja i zapis", () => {
     const { onChange } = renderDialog();
     openSheet();
     fireEvent.change(textCells()[2], { target: { value: "2022" } });
-    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    fireEvent.click(footerClose());
     expect(onChange).toHaveBeenLastCalledWith("; Eksport; Import\n2022; 10; 5\n2024; 12; 8");
   });
 

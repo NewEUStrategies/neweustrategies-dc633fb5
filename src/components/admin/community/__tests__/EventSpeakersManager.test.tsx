@@ -901,7 +901,7 @@ describe("EventSpeakersManager - profil sceniczny", () => {
 
   it("„Zamknij” wychodzi bez zapisu", async () => {
     await openProfile();
-    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    fireEvent.click(screen.getByText("Zamknij", { selector: "button" }));
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Zapisz profil" })).toBeNull());
     expect(upsertAdminSpeakerProfile).not.toHaveBeenCalled();

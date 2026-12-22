@@ -78,7 +78,9 @@ function ClubAbout() {
 
   if (clubQ.isPending) {
     return (
-      <div className="mx-auto w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
+      // Na pełną wysokość ekranu, jak na liście członków: przy samej zaślepce
+      // stopka wjeżdżała w środek i odskakiwała, gdy przyszedł klub.
+      <div className="mx-auto min-h-screen w-full max-w-page-[1600px] px-3 sm:px-5 lg:px-8 py-8">
         <div className="h-64 animate-pulse rounded-lg bg-muted/50" aria-busy="true" />
       </div>
     );

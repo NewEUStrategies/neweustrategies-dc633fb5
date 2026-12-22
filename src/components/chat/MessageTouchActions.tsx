@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { copyMessage } from "@/lib/chat/copyMessage";
 import { QUICK_REACTIONS } from "@/lib/chat/emojiQuick";
+import type { MentionNames } from "@/lib/chat/messageMentions";
 import type { ChatMessage } from "@/lib/chat/types";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,8 @@ export interface MessageTouchActionsProps {
   mine: boolean;
   editable: boolean;
   starred: boolean;
+  /** Krąg: slug -> nazwa członka, do kopii treści. */
+  mentionNames?: MentionNames;
   myReaction: string | null;
   mode: TouchActionsMode;
   onModeChange: (mode: TouchActionsMode) => void;
@@ -82,6 +85,7 @@ export function MessageTouchActions({
   mine,
   editable,
   starred,
+  mentionNames,
   myReaction,
   mode,
   onModeChange,
@@ -170,7 +174,7 @@ export function MessageTouchActions({
               <ActionButton
                 icon={Copy}
                 label={t("chat.copyMessage")}
-                onClick={run(() => void copyMessage(body, t))}
+                onClick={run(() => void copyMessage(body, t, mentionNames))}
               />
             )}
             {onToggleStar && (

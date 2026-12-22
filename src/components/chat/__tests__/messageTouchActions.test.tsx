@@ -347,6 +347,16 @@ describe("działania", () => {
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(L.messageCopyFailed));
   });
 
+  it("w kręgu kopiuje nazwy zamiast slugów", () => {
+    renderList({
+      messages: [chatMessage({ id: "m-at", sender_id: CHAT_IDS.peer, body: "Do @anna-testowa" })],
+      mentionNames: new Map([["anna-testowa", "Anna Testowa"]]),
+    });
+    fireEvent.click(screen.getByText("Do @anna-testowa"));
+    fireEvent.click(action(L.copyMessage));
+    expect(clipboardWrite).toHaveBeenCalledWith("Do @Anna Testowa");
+  });
+
   it("reakcja podmienia rząd na sześć emotek i niesie własną dotychczasową", () => {
     const { props } = renderList({
       reactions: new Map([

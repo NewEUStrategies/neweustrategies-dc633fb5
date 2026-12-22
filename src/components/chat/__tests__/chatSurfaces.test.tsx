@@ -524,10 +524,11 @@ describe("ForwardDialog", () => {
     expect(screen.queryByText("Anna Nowak")).toBeNull();
   });
 
-  it("krzyżyk zamyka dialog", () => {
+  it("ma jeden krzyżyk, który zamyka dialog", () => {
     h.views = [conversationView({ conversation: conversationRow({ id: "conv-target" }) })];
     const onClose = vi.fn();
     renderForward({ onClose });
+    expect(document.querySelectorAll("button svg.lucide-x")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: chatPl.chat.close }));
     expect(onClose).toHaveBeenCalled();
   });

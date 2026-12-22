@@ -1,7 +1,7 @@
 // Atom: treść wiadomości z klikalnymi adresami i wzmiankami członków kręgu.
 //
-// JEDYNE miejsce, w którym tekst wiadomości staje się węzłami: adresy dzieli
-// `splitMessageLinks`, a wzmianki w reszcie tekstu `splitKnownMentions`.
+// JEDYNE miejsce, w którym tekst wiadomości staje się węzłami: na adresy
+// i wzmianki dzieli go `splitMessageText`.
 // Wzmianka to sam tekst (bez linku i wizytówki), więc dymek nie pyta o profile,
 // a `@slug` spoza kręgu zostaje dokładnie taki, jak go wpisano. Zwraca fragment,
 // więc akapit i jego styl należą do wywołującego. Zero
@@ -10,12 +10,7 @@
 import { Fragment, useMemo, type CSSProperties, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AppLink, toClientHref } from "@/components/atoms/AppLink";
-import { splitMessageLinks, type MessageSegment } from "@/lib/chat/messageLinks";
-import {
-  splitKnownMentions,
-  type ChatMentionSegment,
-  type MentionNames,
-} from "@/lib/chat/messageMentions";
+import { splitMessageText, type MentionNames } from "@/lib/chat/messageMentions";
 import { cn } from "@/lib/utils";
 
 // Kolor dymka + zawsze widoczne podkreślenie: kontrast linku jest wtedy równy
@@ -72,13 +67,7 @@ export interface ChatMessageTextProps {
 }
 
 export function ChatMessageText({ text, mentions, mentionClassName }: ChatMessageTextProps) {
-  const segments = useMemo<Array<MessageSegment | ChatMentionSegment>>(() => {
-    const parts = splitMessageLinks(text);
-    if (!mentions?.size || !text.includes("@")) return parts;
-    return parts.flatMap<MessageSegment | ChatMentionSegment>((part) =>
-      part.kind === "text" ? splitKnownMentions(part.text, mentions) : part,
-    );
-  }, [text, mentions]);
+  const segments = useMemo(() => splitMessageText(text, mentions), [text, mentions]);
   return segments.map((segment, index) => {
     if (segment.kind === "text") return <Fragment key={index}>{segment.text}</Fragment>;
     if (segment.kind === "link") {

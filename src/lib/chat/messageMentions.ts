@@ -1,11 +1,13 @@
 // Wzmianki w treści czatu: z `@slug` członka kręgu powstaje jego nazwa.
 // Slug spoza kręgu nie jest tu wzmianką i zostaje w tekście bez zmian.
 import { splitMentions } from "@/lib/mentions/parse";
+import { splitMessageLinks, type MessageSegment } from "./messageLinks";
 
 /** Slug (małymi literami) -> nazwa członka kręgu. */
 export type MentionNames = ReadonlyMap<string, string>;
 
 export type ChatMentionSegment = { kind: "text"; text: string } | { kind: "mention"; name: string };
+export type ChatTextSegment = MessageSegment | ChatMentionSegment;
 
 /** Tekst -> tekst i wzmianki znanych osób; nieznane sklejają się z tekstem. */
 export function splitKnownMentions(text: string, names: MentionNames): ChatMentionSegment[] {
@@ -25,11 +27,22 @@ export function splitKnownMentions(text: string, names: MentionNames): ChatMenti
   return out;
 }
 
-/** Treść z nazwami zamiast slugów, dla cytatów w jednej linii. */
+/** Treść wiadomości: adresy zostają całe (`/@slug` w adresie to nie wzmianka), reszta z nazwami. */
+export function splitMessageText(text: string, names: MentionNames | undefined): ChatTextSegment[] {
+  const parts = splitMessageLinks(text);
+  if (!names?.size || !text.includes("@")) return parts;
+  return parts.flatMap<ChatTextSegment>((part) =>
+    part.kind === "text" ? splitKnownMentions(part.text, names) : part,
+  );
+}
+
+/** Treść z nazwami zamiast slugów: cytat, podgląd, kopia i wiadomość przekazana dalej. */
 export function plainMentionText(text: string, names: MentionNames | undefined): string {
   if (!names?.size || !text.includes("@")) return text;
-  return splitKnownMentions(text, names)
-    .map((segment) => (segment.kind === "text" ? segment.text : `@${segment.name}`))
+  return splitMessageText(text, names)
+    .map((part) =>
+      part.kind === "text" ? part.text : part.kind === "link" ? part.raw : `@${part.name}`,
+    )
     .join("");
 }
 

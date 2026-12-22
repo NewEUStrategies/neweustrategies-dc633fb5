@@ -193,8 +193,7 @@ async function clickOverlay() {
 }
 
 function closeButton(): HTMLElement {
-  // DialogPrimitive.Close nazywa się dostępnie przez <span class="sr-only">Close</span>.
-  return screen.getByRole("button", { name: "Close" });
+  return screen.getByRole("button", { name: t("common.close") });
 }
 
 function fillSignin(email = EMAIL, password = PASSWORD) {

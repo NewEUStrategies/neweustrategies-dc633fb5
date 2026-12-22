@@ -17,6 +17,7 @@ import {
   type GlobalColorGroup,
   type GlobalColorsValue,
 } from "../globalColors";
+import { contrastRatio } from "@/lib/a11y/contrast";
 
 const ALL_SLOTS: ReadonlyArray<GlobalColorSlot> = GLOBAL_COLOR_GROUPS.flatMap((g) => g.slots);
 
@@ -43,6 +44,20 @@ describe("katalog kolorów globalnych - spójność", () => {
     // pierwszego i jeden z pickerów w panelu przestaje cokolwiek robić.
     const keys = ALL_SLOTS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("tekst drugorzędny ma 4,5:1 na każdym jasnym tle strony", () => {
+    const muted = ALL_SLOTS.find((s) => s.key === "body-text-muted")?.defaultLight ?? "";
+    const surfaces = ALL_SLOTS.filter(
+      (s) =>
+        s.defaultLight &&
+        s.overrides?.some((n) => ["--background", "--card", "--secondary"].includes(n)),
+    );
+    expect(surfaces).toHaveLength(3);
+    // Najciemniejsze tło zmierzone na stronie: dzień spoza miesiąca w kalendarzu klubu.
+    for (const background of [...surfaces.map((s) => s.defaultLight ?? ""), "#edede9"]) {
+      expect(contrastRatio(muted, background), background).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("każdy slot ma niepusty klucz i etykietę", () => {

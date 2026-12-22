@@ -28,7 +28,7 @@
 // RODO: żadnych prawdziwych osób ani plików - ścieżki składane z `CHAT_IDS`,
 // nazwy plików i adresy zmyślone (domena `example.org`).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -70,6 +70,15 @@ import {
 } from "../AttachmentPreview";
 
 const t = chatPl.chat;
+
+/** Jedyny widoczny krzyżyk podglądu: wbudowany w okno (jego dziecko) chowa klasa `[&>button]:hidden`. */
+const previewClose = (dialog: HTMLElement) => {
+  const own = within(dialog)
+    .getAllByRole("button", { name: t.preview.close })
+    .filter((button) => button.parentElement !== dialog);
+  expect(own).toHaveLength(1);
+  return own[0]!;
+};
 
 const IMAGE_PATH = `${CHAT_IDS.tenant}/${CHAT_IDS.conversation}/${CHAT_IDS.me}/zdjecie.png`;
 const AUDIO_PATH = `${CHAT_IDS.tenant}/${CHAT_IDS.conversation}/${CHAT_IDS.me}/notatka.webm`;
@@ -168,7 +177,7 @@ describe("AttachmentImage - zdjęcie w dymku", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeTruthy();
-    expect(screen.getByRole("button", { name: t.preview.close })).toBeTruthy();
+    expect(previewClose(dialog)).toBeTruthy();
     // Pojedyncze zdjęcie to nie galeria - żadnych strzałek ani licznika.
     expect(screen.queryByRole("button", { name: t.preview.next })).toBeNull();
   });
@@ -688,7 +697,7 @@ describe("ImageLightbox - pełnoekranowy podgląd", () => {
     const onOpenChange = vi.fn();
     render(<ImageLightbox {...lightboxProps({ onOpenChange })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: t.preview.close }));
+    fireEvent.click(previewClose(screen.getByRole("dialog")));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -780,7 +789,7 @@ describe("PdfPreviewDialog - szybki podgląd PDF", () => {
     const onOpenChange = vi.fn();
     render(<PdfPreviewDialog {...pdfProps({ onOpenChange })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: t.preview.close }));
+    fireEvent.click(previewClose(screen.getByRole("dialog")));
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

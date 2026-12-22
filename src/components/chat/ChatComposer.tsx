@@ -3,7 +3,16 @@
 // voice notes (mic morphs into send as you type), reply bar, throttled typing
 // broadcast. Enter sends, Shift+Enter breaks the line. In circles "@" suggests
 // members; while that list is open Enter picks a person and never sends.
-import { lazy, memo, Suspense, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Check,
@@ -67,6 +76,7 @@ const MentionSuggestionList = lazy(() =>
 );
 
 const NO_MENTIONABLES: readonly MentionCandidate[] = [];
+const DOUBLE_TAP_MS = 500;
 
 export interface ChatComposerProps {
   conversationId: string;
@@ -142,6 +152,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTypingRef = useRef(0);
+  const pressedAt = useRef(-DOUBLE_TAP_MS);
+  /**
+   * Przyciski po prawej zajmują jedno miejsce: po „Wyślij" staje tam mikrofon, po
+   * zapisie poprawki „Wyślij" ze szkicem, a po stopie wysłanie nagrania. Drugie
+   * stuknięcie z tego samego odruchu trafiałoby w następny, więc nic nie robi.
+   * `event.detail` nie wystarcza: na telefonie zostaje 1. Czas bierzemy ze zdarzenia,
+   * bo wolny telefon obsługuje drugie stuknięcie z opóźnieniem.
+   */
+  const press = (action: () => void) => (event: MouseEvent) => {
+    if (event.timeStamp - pressedAt.current < DOUBLE_TAP_MS) return;
+    pressedAt.current = event.timeStamp;
+    action();
+  };
 
   const clearStaged = () => setPicked(null);
   // Adres podglądu zwalnia sprzątanie efektu: po usunięciu, zamianie i odmontowaniu.
@@ -504,11 +527,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <VoiceReview
           voice={pendingVoice}
           onDelete={() => setPendingVoice(null)}
-          onSend={() => {
+          onSend={press(() => {
             const v = pendingVoice;
             setPendingVoice(null);
             void sendVoice(v);
-          }}
+          })}
           labels={{
             review: t("chat.voice.review"),
             delete: t("chat.voice.delete"),
@@ -519,7 +542,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <VoiceRecordingBar
           elapsed={formatVoiceDuration(recorder.elapsed)}
           onCancel={() => recorder.cancel()}
-          onStop={() => void recorder.finish().then((v) => setPendingVoice(v))}
+          onStop={press(() => void recorder.finish().then((v) => setPendingVoice(v)))}
           labels={{
             recording: t("chat.voice.recording"),
             cancel: t("chat.voice.cancel"),
@@ -705,7 +728,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               // it for send.
               <button
                 type="button"
-                onClick={() => void recorder.start()}
+                onClick={press(() => void recorder.start())}
                 disabled={!!uploading}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--chat-user-to)] transition-colors hover:bg-muted disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label={t("chat.voice.record")}
@@ -716,7 +739,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ) : (
               <button
                 type="button"
-                onClick={() => void submit()}
+                onClick={press(() => void submit())}
                 disabled={!text.trim() && !staged}
                 className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--chat-user-to)] px-3 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 style={{ color: "var(--chat-user-foreground)" }}

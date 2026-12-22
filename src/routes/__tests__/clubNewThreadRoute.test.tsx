@@ -571,7 +571,10 @@ describe("bramka - kto widzi kompozytor", () => {
     h.ukladZdegradowal = true;
     h.clubHangs = true;
     await mountRaw();
-    expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
+    const skeleton = document.querySelector("[aria-busy='true']");
+    expect(skeleton).not.toBeNull();
+    // Stopka nie wjeżdża w środek ekranu, żeby potem odskoczyć.
+    expect(skeleton?.parentElement).toHaveClass("min-h-screen");
     expect(screen.queryByRole("button", { name: "club.publishThread" })).toBeNull();
   });
 

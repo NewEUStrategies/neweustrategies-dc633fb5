@@ -661,7 +661,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               )}
               <ContextMenuItem
                 onSelect={() => {
-                  if (message.body) void copyMessage(message.body, t);
+                  if (message.body) void copyMessage(message.body, t, mentionNames);
                 }}
                 disabled={!message.body}
               >

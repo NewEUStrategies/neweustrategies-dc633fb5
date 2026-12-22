@@ -296,7 +296,7 @@ describe("JourneySettingsDialog - redaktor", () => {
       screen.queryByRole("button", { name: t("adminJourneys.engineSettings.save") }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: t("adminJourneys.common.close") }),
+      screen.getByText(t("adminJourneys.common.close"), { selector: "button" }),
     ).toBeInTheDocument();
     const violations = await axeViolations(screen.getByRole("dialog"));
     expect(violations, summarize(violations)).toEqual([]);

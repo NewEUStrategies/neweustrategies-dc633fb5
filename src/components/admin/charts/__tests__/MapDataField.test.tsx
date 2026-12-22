@@ -172,7 +172,7 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
     })) as HTMLInputElement;
     wartosc.focus();
     fireEvent.change(wartosc, { target: { value: "5" } });
-    fireEvent.click(within(okno).getByRole("button", { name: "Zamknij" }));
+    fireEvent.click(within(okno).getByText("Zamknij", { selector: "button" }));
     expect(setContentPatch).toHaveBeenCalledWith({ data: "PL; 5\nDE; 30" });
   });
 
@@ -210,7 +210,7 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
     fireEvent.change(nowy, { target: { value: "Francja" } });
     fireEvent.blur(nowy);
     expect(setContentPatch).toHaveBeenLastCalledWith({ data: "PL; 12\nDE; 30\nFR;" });
-    fireEvent.click(within(okno).getByRole("button", { name: "Zamknij" }));
+    fireEvent.click(within(okno).getByText("Zamknij", { selector: "button" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     okno = await otworz();
     expect(

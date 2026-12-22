@@ -922,7 +922,7 @@ describe("dwa układy tej samej listy", () => {
     fireEvent.click(screen.getAllByText("Pierwszy")[1]!);
     expect(screen.getByRole("dialog")).toBeTruthy();
 
-    fireEvent.click(within(screen.getByRole("dialog")).getByText("Close"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("common.close"));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(buttons("adminClubs.threads.open")[1]!);

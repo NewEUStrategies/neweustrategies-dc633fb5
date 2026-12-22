@@ -709,6 +709,7 @@ export function MessageList(props: MessageListProps) {
                         mine={mine}
                         editable={editable}
                         starred={starred}
+                        mentionNames={mentionNames}
                         myReaction={rowReactions.find((r) => r.user_id === myUserId)?.emoji ?? null}
                         mode={touchMode}
                         onModeChange={(mode) => setTouchActions({ id: message.id, mode })}

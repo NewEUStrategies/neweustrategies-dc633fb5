@@ -1113,7 +1113,12 @@ export type ClubActivityRow = RowOf<Fn["club_activity_feed"]["Returns"]>;
 export const CLUB_ACTIVITY_SORTS = ["new", "hot"] as const;
 export type ClubActivitySort = (typeof CLUB_ACTIVITY_SORTS)[number];
 export type AdminClubModerationItem = RowOf<Fn["admin_club_moderation_queue"]["Returns"]>;
-export type AdminClubModerationLogRow = RowOf<Fn["admin_club_moderation_log"]["Returns"]>;
+/** `moderator_name` jest puste, gdy wpis to zgloszenie wypowiedzi czytajacego:
+ *  baza nie mowi mu wtedy, kto go zglosil. */
+export type AdminClubModerationLogRow = NullableCols<
+  RowOf<Fn["admin_club_moderation_log"]["Returns"]>,
+  "moderator_name"
+>;
 
 /** Akcje moderacyjne dostepne z panelu. `restore` idzie osobnym RPC, bo musi
  *  wiedziec, DO JAKIEGO statusu wrocic - a to zalezy od rodzaju celu. */
