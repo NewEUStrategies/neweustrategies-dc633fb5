@@ -9,7 +9,7 @@
 //
 // CZEGO TU NIE MA I DLACZEGO. Anonimowości: przełącznik ma warunki, które
 // widać dopiero na stronie wątku (tryb atrybucji działu), więc z karty idzie
-// zawsze odpowiedź jawna. Karty linku: `club_reply` nie przechowuje migawki
+// odpowiedź jawna - chyba że wątek stoi pod regułą Chatham House. Karty linku: `club_reply` nie przechowuje migawki
 // podglądu, a karta w kompozytorze obiecywałaby coś, czego czytelnicy nie
 // zobaczą - adres w treści i tak stanie się linkiem z podglądem po najechaniu.
 //
@@ -117,8 +117,10 @@ export function ClubFeedThreadReplies({
   const submit = (): void => {
     if (!canSubmit) return;
     const sent = draft;
+    const anonymous = view.data?.attribution_mode === "chatham";
+    const vars = { threadId: thread.id, threadSlug: thread.slug, body: sent, anonymous };
     // Obietnica, nie callbacki `mutate`: te milkną, gdy karta zniknie w trakcie.
-    void send.mutateAsync({ threadId: thread.id, threadSlug: thread.slug, body: sent }).then(
+    void send.mutateAsync(vars).then(
       (outcome) => {
         setDraft(withoutSent(sent));
         toast.success(outcome.queued ? t("club.replyQueued") : t("club.replyPosted"));
@@ -130,6 +132,7 @@ export function ClubFeedThreadReplies({
         if (key === "club.comments.error.locked") setRejected("locked");
         else if (key === "club.comments.error.forbidden") setRejected("readOnly");
         toast.error(t(key));
+        void view.refetch();
       },
     );
   };

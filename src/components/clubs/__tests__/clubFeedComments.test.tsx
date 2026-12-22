@@ -1220,6 +1220,25 @@ describe("ClubFeedThreadReplies - podgląd i odpowiedź z karty", () => {
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("club.replyQueued"));
   });
 
+  it("odpowiedź z karty pokazanej pod regułą Chatham House nie wyjdzie pod nazwiskiem", async () => {
+    clubRpc.setData("club_thread_view", [threadView({ attribution_mode: "chatham" })]);
+    clubRpc.setError("club_reply", "clubs: anonymous posting disabled");
+    renderReplies();
+    await screen.findAllByTestId("club-feed-reply");
+    type(
+      screen.getByRole("combobox", {
+        name: "club.comments.threadFieldLabel",
+      }) as HTMLTextAreaElement,
+      "Pisane pod regułą",
+    );
+    const reads = clubRpc.callsFor("club_thread_view").length;
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(clubRpc.callsFor("club_reply")).toHaveLength(1));
+    expect(clubRpc.lastCall("club_reply")?.arg("p_anonymous")).toBe(true);
+    await waitFor(() => expect(clubRpc.callsFor("club_thread_view").length).toBeGreaterThan(reads));
+    expect(readFeedDraft(threadDraftKey(CLUB_IDS.thread))).toBe("Pisane pod regułą");
+  });
+
   it("REGRESJA: wyjście w trakcie wysyłki odpowiedzi czyści jej szkic", async () => {
     const release = hold();
     const { unmount } = renderReplies();
