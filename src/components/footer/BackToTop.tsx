@@ -6,12 +6,12 @@ interface Props {
   thresholdPx?: number;
 }
 
-/** Czy system prosi o ograniczenie ruchu. Brak `matchMedia` (SSR) = brak prośby. */
-function prefersReducedMotion(): boolean {
+/** Brak `matchMedia` (SSR) = warunek niespełniony. */
+function mediaMatches(query: string): boolean {
   return (
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    window.matchMedia(query).matches
   );
 }
 
@@ -20,10 +20,19 @@ export function BackToTop({ thresholdPx = 400 }: Props) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setShow(window.scrollY > thresholdPx);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    // Na dotyku pisanie otwiera klawiaturę i zostaje wąski pas strony: przycisk
+    // zasłaniałby w nim pole i listę osób po „@".
+    const update = () =>
+      setShow(
+        window.scrollY > thresholdPx &&
+          !(document.activeElement?.tagName === "TEXTAREA" && mediaMatches("(pointer: coarse)")),
+      );
+    update();
+    const events = ["scroll", "focusin", "focusout"];
+    for (const name of events) window.addEventListener(name, update, { passive: true });
+    return () => {
+      for (const name of events) window.removeEventListener(name, update);
+    };
   }, [thresholdPx]);
 
   // Płynne przewijanie jest ANIMACJĄ przez całą wysokość dokumentu - dokładnie
@@ -32,7 +41,10 @@ export function BackToTop({ thresholdPx = 400 }: Props) {
   // przejazd jest objawowy, a nie „mniej ładny". Bez zgłoszonej preferencji
   // zachowanie zostaje bez zmian.
   const onClick = () => {
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    window.scrollTo({
+      top: 0,
+      behavior: mediaMatches("(prefers-reduced-motion: reduce)") ? "auto" : "smooth",
+    });
   };
 
   return (

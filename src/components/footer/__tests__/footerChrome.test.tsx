@@ -10,7 +10,7 @@
 //   * szkielet nagłówka trzyma wysokość paska przed hydracją - inaczej treść
 //     podskakuje pod kursorem czytelnika (CLS).
 import { describe, expect, it, afterEach, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import "@/lib/i18n";
 import { realT } from "@/test/i18nReal";
 import { RouterLinkStub } from "@/test/routerLinkStub";
@@ -167,6 +167,36 @@ describe("BackToTop", () => {
     const button = screen.getByRole("button", { name: realT("pl")("footer.back_to_top") });
     expect(button.style.bottom).toBe("calc(var(--mbb-reserve, 0px) + 1.5rem)");
     expect(button.className).not.toMatch(/(^| )bottom-/);
+  });
+
+  it("na dotyku schodzi z drogi, gdy czytelnik pisze, i wraca po pisaniu", () => {
+    const originalMatch = window.matchMedia;
+    let coarse = true;
+    window.matchMedia = ((query: string) => ({
+      matches: coarse && query === "(pointer: coarse)",
+      media: query,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(
+        <>
+          <textarea aria-label="Odpowiedź" />
+          <BackToTop />
+        </>,
+      );
+      const button = screen.getByRole("button", { name: realT("pl")("footer.back_to_top") });
+      const field = screen.getByRole("textbox");
+      scrollTo(500);
+      act(() => field.focus());
+      expect(button.className).toContain("opacity-0");
+      act(() => field.blur());
+      expect(button.className).toContain("opacity-100");
+      // Mysz nie ma klawiatury na ekranie - tam nic się nie zmienia.
+      coarse = false;
+      act(() => field.focus());
+      expect(button.className).toContain("opacity-100");
+    } finally {
+      window.matchMedia = originalMatch;
+    }
   });
 
   it("kliknięcie przewija na samą górę", () => {
