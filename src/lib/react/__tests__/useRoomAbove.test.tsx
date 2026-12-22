@@ -154,6 +154,17 @@ describe("useRoomAbove - pole w środku strony (`orBelow`)", () => {
     expect([side(), room()]).toEqual(["nad", "192"]);
   });
 
+  it("nie wychodzi z `<main>`, bo stopka strony maluje się nad nim", () => {
+    render(
+      <main data-top="100" data-height="450">
+        <div data-anchor data-top="300" data-height="100">
+          <Layer orBelow />
+        </div>
+      </main>,
+    );
+    expect([side(), room()]).toEqual(["nad", "192"]);
+  });
+
   it("liczy pas nad klawiaturą telefonu, a nie całe okno", () => {
     // Klawiatura zasłania dół okna: widać pas 340 px, pole stoi tuż nad nią.
     vi.stubGlobal(
