@@ -3221,6 +3221,7 @@ export type Database = {
         Row: {
           author_id: string | null
           body: string
+          chatham_held: boolean
           club_id: string
           created_at: string
           edited_at: string | null
@@ -3236,6 +3237,7 @@ export type Database = {
         Insert: {
           author_id?: string | null
           body: string
+          chatham_held?: boolean
           club_id: string
           created_at?: string
           edited_at?: string | null
@@ -3250,6 +3252,7 @@ export type Database = {
         Update: {
           author_id?: string | null
           body?: string
+          chatham_held?: boolean
           club_id?: string
           created_at?: string
           edited_at?: string | null

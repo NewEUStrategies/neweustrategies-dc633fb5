@@ -37,6 +37,7 @@
 -- ktore czyta kazda strona klubu (55P03 = ponowienie).
 SET lock_timeout = '5s';
 ALTER TABLE public.club_post_comments ADD COLUMN IF NOT EXISTS under_chatham boolean;
+ALTER TABLE public.club_post_comments ADD COLUMN IF NOT EXISTS chatham_held boolean NOT NULL DEFAULT false;
 
 -- Zdarzenie o nowym komentarzu ma aktora tylko wtedy, gdy regula nie obowiazywala,
 -- wiec tryb sprzed wczesniejszych zmian da sie odtworzyc. Zdarzen nie ma klub tajny,
@@ -57,6 +58,9 @@ ALTER TABLE public.club_post_comments ALTER COLUMN under_chatham SET NOT NULL;
 COMMENT ON COLUMN public.club_post_comments.under_chatham IS
   'Komentarz powstal pod regula Chatham House (albo czekal na akceptacje, gdy zaczela obowiazywac), wiec autor zostaje ukryty takze po zmianie trybu. false = stal pod nazwiskiem.';
 
+COMMENT ON COLUMN public.club_post_comments.chatham_held IS
+  'Komentarz czekal na akceptacje pod nazwiskiem, gdy zaczela obowiazywac regula Chatham House. Moderatorzy znaja autora, wiec alias ma osobna pule.';
+
 CREATE OR REPLACE FUNCTION public.club_post_comments_stamp_mode()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
@@ -71,8 +75,8 @@ END;
 $$;
 
 -- Komentarz, ktory czeka na akceptacje, nie wyszedl jeszcze pod nazwiskiem. Po
--- zaostrzeniu przechodzi do puli chronionej: obok dawnych podpisow alias
--- wskazywalby autora.
+-- zaostrzeniu jest wiec chroniony, ale ma trzecia pule aliasow: obok dawnych podpisow
+-- alias wskazywalby autora wszystkim, a obok nowych komentarzy - moderatorom.
 CREATE OR REPLACE FUNCTION public.club_post_comments_keep_chatham()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
@@ -90,7 +94,7 @@ BEGIN
   -- Zdarzenie o nowym komentarzu zapisalo aktora, bo tryb byl wtedy jawny. Szyne
   -- czyta cala redakcja, wiec aktor laczylby alias z nazwiskiem.
   WITH kept AS (
-    UPDATE public.club_post_comments pc SET under_chatham = true
+    UPDATE public.club_post_comments pc SET under_chatham = true, chatham_held = true
       FROM public.club_posts po
       JOIN public.clubs c ON c.id = po.club_id
       LEFT JOIN public.club_groups g ON g.id = po.group_id
@@ -178,7 +182,7 @@ BEGIN
   END IF;
 
   v_mac := extensions.hmac(
-    'post:v1:' || CASE WHEN _signed THEN 'signed:' ELSE '' END
+    'post:v1:' || CASE _signed WHEN true THEN 'signed:' WHEN false THEN '' ELSE 'held:' END
                || _post_id::text || ':' || _author_id::text,
     v_salt, 'sha256');
 
@@ -197,7 +201,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.club_post_author_alias(uuid, uuid, boolean) IS
-  'Pseudonim Chatham House w komentarzach wpisu: HMAC-SHA256 z sola najemcy, zakres post:v1:<wpis>. Stabilny pod jednym wpisem, rozny miedzy wpisami i wzgledem pseudonimow watkow. _signed = komentarz stal pod nazwiskiem, wiec bierze osobna pule.';
+  'Pseudonim Chatham House w komentarzach wpisu: HMAC-SHA256 z sola najemcy, zakres post:v1:<wpis>. Stabilny pod jednym wpisem, rozny miedzy wpisami i wzgledem pseudonimow watkow. _signed = komentarz stal pod nazwiskiem, wiec bierze osobna pule; NULL = czekal wtedy na akceptacje (chatham_held), pula trzecia.';
 
 REVOKE ALL ON FUNCTION public.club_post_author_alias(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.club_post_author_alias(uuid, uuid, boolean) TO service_role;
@@ -265,7 +269,8 @@ AS $$
     CASE WHEN v.hide_author OR p.hide_avatar THEN NULL ELSE p.avatar_url END,
     CASE WHEN v.hide_author THEN NULL ELSE p.slug END,
     CASE WHEN v.hide_author
-         THEN public.club_post_author_alias(v.post_id, v.author_id, NOT v.under_chatham) ELSE NULL END,
+         THEN public.club_post_author_alias(v.post_id, v.author_id,
+                CASE WHEN NOT v.chatham_held THEN NOT v.under_chatham END) ELSE NULL END,
     v.created_at, v.edited_at,
     (auth.uid() IS NOT NULL AND (v.author_id = auth.uid() OR cap.can_moderate)),
     (v.status = 'pending' AND auth.uid() IS NOT NULL AND COALESCE(cap.can_moderate, false)),
