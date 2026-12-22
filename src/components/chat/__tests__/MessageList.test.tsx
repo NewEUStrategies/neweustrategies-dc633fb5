@@ -820,6 +820,56 @@ describe('pigułka „przewiń na dół"', () => {
     expect(screen.getByLabelText(t("chat.unread", { count: 2 })).textContent).toBe("2");
   });
 
+  it("własna wysyłka przewija na dół także z historii i nie liczy się jako nieprzeczytana", () => {
+    const old = chatMessage({ id: "m-1" });
+    const props = listProps({ messages: [old] });
+    const { rerender } = render(<MessageList {...props} />);
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(log);
+    const scrollTo = vi.spyOn(log, "scrollTo");
+
+    const sent = chatMessage({ id: "pending-1", sender_id: CHAT_IDS.me, pending: true });
+    rerender(<MessageList {...props} messages={[old, sent]} />);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 }));
+    expect(screen.queryByRole("button", { name: L.scrollToBottom })).toBeNull();
+    expect(screen.queryByLabelText(t("chat.unread", { count: 1 }))).toBeNull();
+  });
+
+  it("nieudana wysyłka na dnie odsłania „Wyślij ponownie”", () => {
+    const sent = chatMessage({ id: "pending-1", sender_id: CHAT_IDS.me, pending: true });
+    const props = listProps({ messages: [sent] });
+    const { rerender } = render(<MessageList {...props} />);
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1046, clientHeight: 300, scrollTop: 700 });
+    fireEvent.scroll(log);
+    const scrollTo = vi.spyOn(log, "scrollTo");
+    rerender(<MessageList {...props} messages={[{ ...sent, pending: false, failed: true }]} />);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1046 }));
+  });
+
+  it("własna wiadomość z innego urządzenia i starsze strony nie są nieprzeczytane", () => {
+    const last = chatMessage({ id: "m-9", created_at: agoIso(5000) });
+    const props = listProps({ messages: [last] });
+    const { rerender } = render(<MessageList {...props} />);
+    const log = logContainer();
+    setScrollGeometry(log, { scrollHeight: 1000, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(log);
+
+    // Skok do trafienia wyszukiwarki dociąga strony nad znaną historią.
+    const older = [
+      chatMessage({ id: "m-1", created_at: agoIso(9000) }),
+      chatMessage({ id: "m-2", created_at: agoIso(8000) }),
+    ];
+    const mine = chatMessage({ id: "m-10", sender_id: CHAT_IDS.me, created_at: agoIso(3000) });
+    rerender(<MessageList {...props} messages={[...older, last, mine]} />);
+    expect(screen.getByRole("button", { name: L.scrollToBottom }).textContent).toBe("");
+
+    const theirs = chatMessage({ id: "m-11", created_at: agoIso(1000) });
+    rerender(<MessageList {...props} messages={[...older, last, mine, theirs]} />);
+    expect(screen.getByLabelText(t("chat.unread", { count: 1 }))).toBeTruthy();
+  });
+
   it("powrót na dno zeruje licznik nowych", () => {
     const props = listProps({ messages: [chatMessage({ id: "m-1" })] });
     const { rerender } = render(<MessageList {...props} />);

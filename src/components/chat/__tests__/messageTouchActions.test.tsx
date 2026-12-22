@@ -285,6 +285,16 @@ describe("zawartość rzędu", () => {
     expect(actionNames()).toContain(L.deleteMessage);
   });
 
+  it("bez prawa pisania nie ma „odpowiedz” ani w rzędzie, ani w menu przytrzymania", () => {
+    renderList({ onReply: undefined });
+    expect(screen.queryByRole("button", { name: L.reply })).toBeNull();
+    fireEvent.click(screen.getByText(THEIRS));
+    expect(actionNames()).toEqual([L.react, L.copyMessage, L.star.add, L.forward.action]);
+    fireEvent.contextMenu(screen.getByText(THEIRS));
+    expect(screen.getByRole("menuitem", { name: L.copyMessage })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: L.reply })).toBeNull();
+  });
+
   it("załącznika nie da się przekazać, a bez podpisu także skopiować", () => {
     renderList({
       messages: [
@@ -373,7 +383,15 @@ describe("działania", () => {
 });
 
 describe("przycisk powrotu na dół", () => {
-  it("znika na czas otwartego rzędu, bo stoi nad jego ostatnim działaniem", () => {
+  it("znika, dopóki otwarty rząd jest w kadrze - stoi nad jego ostatnim działaniem", () => {
+    let rowTop = 250;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.getAttribute("role") === "log"
+        ? new DOMRect(0, 0, 360, 300)
+        : new DOMRect(0, rowTop, 264, 44);
+    });
     renderList();
     const log = screen.getByRole("log");
     for (const [name, value] of [
@@ -387,6 +405,14 @@ describe("przycisk powrotu na dół", () => {
     expect(down()).toBeInTheDocument();
     fireEvent.click(screen.getByText(MINE));
     expect(action(L.deleteMessage)).toBeInTheDocument();
+    expect(down()).toBeNull();
+    // Rząd odjechał za krawędź listy: bez przycisku nie byłoby widać nowych wiadomości.
+    rowTop = 700;
+    fireEvent.scroll(log);
+    expect(actions()).toBeInTheDocument();
+    expect(down()).toBeInTheDocument();
+    rowTop = 250;
+    fireEvent.scroll(log);
     expect(down()).toBeNull();
     fireEvent.click(screen.getByText(MINE));
     expect(actions()).toBeNull();
@@ -439,7 +465,9 @@ describe("zamykanie bez wyboru", () => {
 
     const reply = action(L.reply);
     reply.focus();
-    fireEvent.keyDown(reply, { key: "Escape" });
+    // Szuflada doku słucha na dokumencie, czyli tam gdzie React, i ustępuje tylko
+    // `defaultPrevented` - samo zatrzymanie propagacji jej nie powstrzyma.
+    expect(fireEvent.keyDown(reply, { key: "Escape" })).toBe(false);
     expect(actions()).toBeNull();
     expect(document.activeElement).toBe(toggle);
     expect(onKeyDown).not.toHaveBeenCalled();

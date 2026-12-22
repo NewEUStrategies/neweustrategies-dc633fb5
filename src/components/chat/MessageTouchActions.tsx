@@ -36,7 +36,7 @@ export interface MessageTouchActionsProps {
   onModeChange: (mode: TouchActionsMode) => void;
   onClose: () => void;
   onReact: (message: ChatMessage, emoji: string, current: string | null) => void;
-  onReply: (message: ChatMessage) => void;
+  onReply?: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onToggleStar?: (message: ChatMessage, starred: boolean) => void;
@@ -120,7 +120,9 @@ export function MessageTouchActions({
         data-icon-inherit
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
-          // Escape w oknie rozmowy zamyka całe okno.
+          // Escape w oknie rozmowy zamyka całe okno, a w doku - szufladę: ta słucha na
+          // dokumencie, razem z Reactem, i ustępuje tylko `defaultPrevented`.
+          event.preventDefault();
           event.stopPropagation();
           onClose();
         }}
@@ -157,11 +159,13 @@ export function MessageTouchActions({
           ))
         ) : (
           <>
-            <ActionButton
-              icon={Reply}
-              label={t("chat.reply")}
-              onClick={run(() => onReply(message))}
-            />
+            {onReply && (
+              <ActionButton
+                icon={Reply}
+                label={t("chat.reply")}
+                onClick={run(() => onReply(message))}
+              />
+            )}
             {body && (
               <ActionButton
                 icon={Copy}
