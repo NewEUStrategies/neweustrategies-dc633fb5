@@ -710,7 +710,9 @@ export function MessageList(props: MessageListProps) {
           </div>
         </div>
 
-        {awayFromBottom && (
+        {/* Rząd działań własnej wiadomości dosuwa się do dołu listy, czyli pod ten
+            przycisk; zakryty byłby kosz. */}
+        {awayFromBottom && !touchRowOpen && (
           <button
             type="button"
             onClick={scrollToBottom}

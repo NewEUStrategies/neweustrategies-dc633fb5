@@ -8,7 +8,7 @@
 // happy-dom nie ładuje arkusza, więc elementy z `pointer-coarse:hidden` są tu
 // osiągalne. Dlatego każda asercja szuka przycisku W RZĘDZIE, nigdy w całym oknie.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -354,6 +354,50 @@ describe("działania", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: L.react }));
     await waitFor(() => expect(openFor()).toBe("m-their"));
     expect(actionNames()).toEqual([L.react, ...QUICK_REACTIONS]);
+  });
+});
+
+describe("przycisk powrotu na dół", () => {
+  it("znika na czas otwartego rzędu, bo stoi nad jego ostatnim działaniem", () => {
+    renderList();
+    const log = screen.getByRole("log");
+    for (const [name, value] of [
+      ["scrollHeight", 1000],
+      ["clientHeight", 300],
+    ] as const) {
+      Object.defineProperty(log, name, { value, configurable: true });
+    }
+    fireEvent.scroll(log);
+    const down = () => screen.queryByRole("button", { name: L.scrollToBottom });
+    expect(down()).toBeInTheDocument();
+    fireEvent.click(screen.getByText(MINE));
+    expect(action(L.deleteMessage)).toBeInTheDocument();
+    expect(down()).toBeNull();
+    fireEvent.click(screen.getByText(MINE));
+    expect(toolbar()).toBeNull();
+    expect(down()).toBeInTheDocument();
+  });
+});
+
+describe("przytrzymanie palca", () => {
+  const hold = (element: HTMLElement) => {
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(element, { pointerType: "touch" });
+      act(() => vi.advanceTimersByTime(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("na treści otwiera menu wiadomości, a na linku zostawia menu przeglądarki", () => {
+    renderList({
+      messages: [chatMessage({ id: "m-link", body: "Zobacz https://example.org/raport" })],
+    });
+    hold(screen.getByRole("link"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    hold(screen.getByText(/^Zobacz/));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 });
 

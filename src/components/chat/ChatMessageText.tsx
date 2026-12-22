@@ -5,7 +5,7 @@
 // Zwraca fragment, więc akapit i jego styl należą do wywołującego. Zero
 // `dangerouslySetInnerHTML`. Bez podglądów kart: wysyłałyby adresy z prywatnej
 // rozmowy do usługi pobierającej strony.
-import { Fragment, useMemo, type MouseEvent } from "react";
+import { Fragment, useMemo, type CSSProperties, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AppLink, toClientHref } from "@/components/atoms/AppLink";
 import { splitMessageLinks } from "@/lib/chat/messageLinks";
@@ -22,14 +22,22 @@ function appRoute(href: string): string | null {
   return /\.[a-z0-9]+$/i.test(path.replace(/[?#].*$/, "")) ? null : path;
 }
 
-// Menu kontekstowe wiadomości nie może zasłonić menu przeglądarki dla linku.
-const keepLinkMenu = (event: MouseEvent) => event.stopPropagation();
+// Na linku ma działać menu przeglądarki (kopiuj, otwórz), nie menu wiadomości.
+// Radix otwiera swoje także z `pointerdown` (przytrzymanie palca) i wyłącza na
+// dymku systemowe menu iOS, a to ustawienie się dziedziczy.
+const keepLinkMenu = (event: SyntheticEvent) => event.stopPropagation();
+const LINK_PROPS = {
+  className: LINK_CLASS,
+  style: { WebkitTouchCallout: "default" } satisfies CSSProperties,
+  onContextMenu: keepLinkMenu,
+  onPointerDown: keepLinkMenu,
+};
 
 function MessageLink({ href, raw }: { href: string; raw: string }) {
   const { t } = useTranslation();
   if (appRoute(href)) {
     return (
-      <AppLink href={href} preload="none" className={LINK_CLASS} onContextMenu={keepLinkMenu}>
+      <AppLink href={href} preload="none" {...LINK_PROPS}>
         {raw}
       </AppLink>
     );
@@ -39,9 +47,8 @@ function MessageLink({ href, raw }: { href: string; raw: string }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer nofollow ugc"
-      className={LINK_CLASS}
       aria-label={`${raw} (${t("chat.linkNewTab")})`}
-      onContextMenu={keepLinkMenu}
+      {...LINK_PROPS}
     >
       {raw}
     </a>

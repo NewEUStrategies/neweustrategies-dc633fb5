@@ -103,13 +103,18 @@ describe("menu kontekstowe", () => {
     "na linku %s zostaje menu przeglądarki, nie menu wiadomości",
     (url) => {
       const onContextMenu = vi.fn();
+      const onPointerDown = vi.fn();
       render(
-        <div onContextMenu={onContextMenu}>
+        <div onContextMenu={onContextMenu} onPointerDown={onPointerDown}>
           <ChatMessageText text={`Tekst ${url}`} />
         </div>,
       );
       fireEvent.contextMenu(link());
       expect(onContextMenu).not.toHaveBeenCalled();
+      // Menu wiadomości otwiera się też z przytrzymania palca, liczonego od
+      // `pointerdown` na dymku.
+      fireEvent.pointerDown(link(), { pointerType: "touch" });
+      expect(onPointerDown).not.toHaveBeenCalled();
     },
   );
 });
