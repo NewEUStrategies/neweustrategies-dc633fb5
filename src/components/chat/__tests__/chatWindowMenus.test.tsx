@@ -287,6 +287,7 @@ vi.mock("../ForwardDialog", () => ({
   }) =>
     message ? (
       <div data-testid="forward" data-message={message.id} data-exclude={excludeConversationId}>
+        <p>{message.body}</p>
         <button type="button" data-testid="forward-close" onClick={onClose} />
       </div>
     ) : null,
@@ -990,6 +991,27 @@ describe("ChatWindow - wzmianki", () => {
     renderWindow({ conversationId: CHAT_IDS.group });
     expect(listProps().mentionNames?.get("anna-nowak")).toBe("Szefowa");
     expect(composerProps().mentionables?.[0]?.name).toBe("Szefowa");
+  });
+
+  it("przekazanie dalej niesie prawdziwe nazwy, a nieznane wzmianki i adresy bez zmian", () => {
+    h.views = [groupConversationView()];
+    h.peers = members;
+    h.nicknames = new Map([[CHAT_IDS.group, new Map([[CHAT_IDS.peer, "Szefowa"]])]]);
+    renderWindow({ conversationId: CHAT_IDS.group });
+    act(() =>
+      requireHandler(
+        listProps().onForward,
+        "onForward",
+      )(
+        chatMessage({
+          id: "m1",
+          body: "@anna-nowak, @jan-przykladowy i @nieznana: https://example.org/@anna-nowak",
+        }),
+      ),
+    );
+    expect(within(screen.getByTestId("forward")).getByRole("paragraph").textContent).toBe(
+      "@Anna Nowak, @Jan Przykładowy i @nieznana: https://example.org/@anna-nowak",
+    );
   });
 
   it("w rozmowie dwóch osób nie ma wzmianek", () => {

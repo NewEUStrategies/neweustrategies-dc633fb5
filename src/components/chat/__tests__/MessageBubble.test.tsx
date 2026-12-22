@@ -1024,11 +1024,11 @@ describe("wzmianki członków kręgu", () => {
     expect(mine.filter((name) => !theirs.includes(name))).toEqual([]);
   });
 
-  it("kopiowanie oddaje treść tak, jak ją wysłano", () => {
+  it("kopiowanie oddaje treść tak, jak ją widać: z nazwą zamiast sluga", () => {
     renderBubble({ message: chatMessage({ body: RAW }), mentionNames });
     openContextMenu(mark() as Element);
     fireEvent.click(menuItem(t.copyMessage));
-    expect(clipboardWrite).toHaveBeenCalledWith(RAW);
+    expect(clipboardWrite).toHaveBeenCalledWith("Pytanie do @Anna Testowa");
   });
 
   it("cytat pokazuje nazwę jako zwykły tekst", () => {

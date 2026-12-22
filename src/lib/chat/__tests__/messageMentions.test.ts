@@ -16,6 +16,12 @@ describe("plainMentionText", () => {
     );
   });
 
+  it("nie rusza adresu, w którym jest slug", () => {
+    expect(plainMentionText("https://example.org/@anna-testowa i @anna-testowa", names)).toBe(
+      "https://example.org/@anna-testowa i @Anna Testowa",
+    );
+  });
+
   it.each([undefined, new Map<string, string>()])("bez nazw oddaje tekst bez zmian", (empty) => {
     expect(plainMentionText("@anna-testowa", empty)).toBe("@anna-testowa");
   });

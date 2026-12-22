@@ -84,7 +84,8 @@ import { useBlockUser, useMyBlocks, useUnblockUser } from "@/lib/chat/useBlocks"
 import { useNotificationPreferences } from "@/lib/notifications/useNotifications";
 import { useOnlineUsers } from "@/lib/chat/presence";
 import { usePrefetchAttachmentUrls } from "@/lib/chat/attachments";
-import { memberMentionCandidates, mentionNameMap } from "@/lib/chat/viewMentions";
+import { plainMentionText } from "@/lib/chat/messageMentions";
+import { memberMentionCandidates, mentionNameMap, viewMentionNames } from "@/lib/chat/viewMentions";
 import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
@@ -536,6 +537,15 @@ export function ChatWindow(props: ChatWindowProps) {
       profileName: peersQ.data?.get(senderId)?.display_name ?? null,
     });
 
+  // Odbiorca spoza kręgu nie zna ani slugów, ani pseudonimów z tej rozmowy.
+  const forwardMessage = forwardTarget && {
+    ...forwardTarget,
+    body: plainMentionText(
+      forwardTarget.body ?? "",
+      view && viewMentionNames(view, peersQ.data, undefined, myUserId),
+    ),
+  };
+
   const typing = typingDisplay({
     typingUserIds,
     isGroup,
@@ -698,7 +708,7 @@ export function ChatWindow(props: ChatWindowProps) {
         deleteTarget={deleteTarget}
         onDeleteTargetChange={setDeleteTarget}
         onConfirmDelete={handleConfirmDelete}
-        forwardTarget={forwardTarget}
+        forwardTarget={forwardMessage}
         onForwardClose={() => setForwardTarget(null)}
         clearDialogOpen={clearDialogOpen}
         onClearDialogOpenChange={setClearDialogOpen}
