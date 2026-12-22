@@ -4,6 +4,10 @@
 -- migratora Drizzle platformy Lovable (drizzle.config.ts); bramka
 -- check:migration-lanes pilnuje, ze jego SQL wykonywalny == zrodlo.
 
+-- pg-harness: exclude
+-- (harness klubow nie ma tabel `messages`, `conversations` i `user_reports`;
+-- `club_report_content` i `admin_club_moderation_log` z tego pliku sprawdza pgTAP)
+--
 -- Kręgi (rozmowy grupowe): wzmianki @osoba oraz zgłoszenie pojedynczej
 -- wiadomości do moderacji najemcy.
 --
