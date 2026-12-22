@@ -3130,6 +3130,13 @@
       "when": 1796374618979,
       "tag": "0446_club_cycles",
       "breakpoints": true
+    },
+    {
+      "idx": 447,
+      "version": "7",
+      "when": 1796374678979,
+      "tag": "0447_club_event_agenda",
+      "breakpoints": true
     }
   ]
 }
