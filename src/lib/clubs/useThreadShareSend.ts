@@ -6,20 +6,13 @@
 // wisiałby na liście rozmów bez drogi wysłania.
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { getDraft, setDraft } from "@/lib/chat/drafts";
+import { appendDraft, getDraft, setDraft } from "@/lib/chat/drafts";
 import { chatKeys } from "@/lib/chat/keys";
 import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
 import { useSendMessage } from "@/lib/chat/useMessages";
 
 export type ThreadShareSendResult =
   { ok: true } | { ok: false; kind: "rateLimited" | "refused" | "generic" };
-
-/** Dopisuje treść do szkicu; istniejącego tekstu nie zastępuje i nie powtarza. */
-function appendDraft(uid: string, conversationId: string, body: string): void {
-  const draft = getDraft(uid, conversationId);
-  if (draft.includes(body)) return;
-  setDraft(uid, conversationId, draft.trim() === "" ? body : `${draft}\n${body}`);
-}
 
 /** Po udanej ponownej próbie szkic z poprzedniej nie może zostać do wysłania drugi raz. */
 function dropDraft(uid: string, conversationId: string, body: string): void {

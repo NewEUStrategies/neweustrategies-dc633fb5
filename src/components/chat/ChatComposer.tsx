@@ -44,7 +44,7 @@ import {
   uploadErrorKey,
   uploadLooksLikeImage,
 } from "@/lib/chat/composerRules";
-import { clearDraft, getDraft, setDraft } from "@/lib/chat/drafts";
+import { clearDraft, getDraft, onDraftAppended, setDraft } from "@/lib/chat/drafts";
 import { DEFAULT_QUICK_EMOJI } from "@/lib/chat/themes";
 import { formatVoiceDuration, useVoiceRecorder, type RecordedVoice } from "@/lib/chat/voice";
 import type { SendMessageInput } from "@/lib/chat/useMessages";
@@ -180,6 +180,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     textareaRef.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Szkic dopisany spoza pola (nieudane wysłanie wątku z klubu) ma być widać od
+  // razu - inaczej pierwszy wpisany znak zapisałby się na nim i go skasował.
+  useEffect(() => {
+    if (!uid || editing) return;
+    return onDraftAppended((id) => {
+      if (id !== conversationId) return;
+      setTextState(getDraft(uid, conversationId));
+      requestAnimationFrame(resize);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId, uid, editing?.id]);
 
   // Validate + stage a picked file (upload happens on send, with the caption).
   const stageFile = (file: File) => {

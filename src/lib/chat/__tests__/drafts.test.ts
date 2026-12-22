@@ -4,9 +4,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetDraftsForTests,
+  appendDraft,
   clearDraft,
   draftSnapshot,
   getDraft,
+  onDraftAppended,
   pruneDrafts,
   setDraft,
   subscribeDrafts,
@@ -29,6 +31,22 @@ describe("chat drafts", () => {
     expect(getDraft("u1", "c1")).toBe("w trakcie pisania");
     expect(getDraft("u1", "c2")).toBe("inny wątek");
     expect(getDraft("u1", "c3")).toBe("");
+  });
+
+  it("dopisek dokleja się do szkicu raz i zawiadamia tylko o swojej rozmowie", () => {
+    const appended: string[] = [];
+    const stop = onDraftAppended((id) => appended.push(id));
+    appendDraft("u1", "c1", "odnośnik");
+    expect(getDraft("u1", "c1")).toBe("odnośnik");
+    setDraft("u1", "c1", "moja myśl");
+    appendDraft("u1", "c1", "odnośnik");
+    appendDraft("u1", "c1", "odnośnik");
+    expect(getDraft("u1", "c1")).toBe("moja myśl\nodnośnik");
+    // Zwykłe pisanie nie idzie tym kanałem - pole samo wie, co ma w środku.
+    expect(appended).toEqual(["c1", "c1"]);
+    stop();
+    appendDraft("u1", "c2", "odnośnik");
+    expect(appended).toHaveLength(2);
   });
 
   it("clears a draft (empty text = delete)", () => {

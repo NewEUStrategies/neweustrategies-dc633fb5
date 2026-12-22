@@ -145,6 +145,25 @@ export function setDraft(uid: string, conversationId: string, text: string): voi
   notify();
 }
 
+const appendListeners = new Set<(conversationId: string) => void>();
+
+/**
+ * Dopisuje tekst do szkicu spoza pola rozmowy (nieudane wysłanie wątku z klubu).
+ * Istniejącego szkicu nie zastępuje ani nie powtarza. Otwarte pole dowiaduje się
+ * osobnym kanałem: trzyma własny stan i pierwszym znakiem skasowałoby dopisek.
+ */
+export function appendDraft(uid: string, conversationId: string, text: string): void {
+  const draft = getDraft(uid, conversationId);
+  if (draft.includes(text)) return;
+  setDraft(uid, conversationId, draft.trim() === "" ? text : `${draft}\n${text}`);
+  for (const fn of [...appendListeners]) fn(conversationId);
+}
+
+export function onDraftAppended(listener: (conversationId: string) => void): () => void {
+  appendListeners.add(listener);
+  return () => void appendListeners.delete(listener);
+}
+
 export function clearDraft(uid: string, conversationId: string): void {
   setDraft(uid, conversationId, "");
 }
@@ -164,4 +183,5 @@ export function __resetDraftsForTests(): void {
   currentUid = null;
   drafts = new Map();
   listeners.clear();
+  appendListeners.clear();
 }
