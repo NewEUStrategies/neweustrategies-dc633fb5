@@ -1,71 +1,55 @@
-// Markdown shortcut detector for the Paragraph block.
-// Converts a paragraph whose plain text matches a shortcut into a new block.
-// Pure, deterministic, no DOM dependency - safe for SSR / tests.
-
-import type { Block } from "./types";
+// Skróty znane z WordPressa: znacznik wpisany na początku akapitu zamienia go
+// w inny blok, a reszta akapitu zostaje jego treścią. Czysty moduł, bez DOM.
+import { BLOCK_SPECS } from "./registry";
+import { transformBlock } from "./transforms";
+import type { Block, BlockType, Json } from "./types";
 import { newBlockId } from "./types";
 
-export type MarkdownTransform =
-  | { kind: "heading"; level: 2 | 3 | 4; text: string }
-  | { kind: "quote"; text: string }
-  | { kind: "list"; ordered: boolean; first: string }
-  | { kind: "separator" }
-  | { kind: "code" };
+export interface MarkdownShortcut {
+  type: BlockType;
+  data?: Record<string, Json>;
+}
 
-const PATTERNS: Array<(t: string) => MarkdownTransform | null> = [
-  (t) =>
-    /^#{1}\s+(.*)$/.test(t) ? { kind: "heading", level: 2, text: t.replace(/^#\s+/, "") } : null,
-  (t) =>
-    /^#{2}\s+(.*)$/.test(t) ? { kind: "heading", level: 2, text: t.replace(/^##\s+/, "") } : null,
-  (t) =>
-    /^#{3}\s+(.*)$/.test(t) ? { kind: "heading", level: 3, text: t.replace(/^###\s+/, "") } : null,
-  (t) =>
-    /^#{4}\s+(.*)$/.test(t) ? { kind: "heading", level: 4, text: t.replace(/^####\s+/, "") } : null,
-  (t) => (/^>\s+(.*)$/.test(t) ? { kind: "quote", text: t.replace(/^>\s+/, "") } : null),
-  (t) =>
-    /^[-*]\s+(.*)$/.test(t)
-      ? { kind: "list", ordered: false, first: t.replace(/^[-*]\s+/, "") }
-      : null,
-  (t) =>
-    /^1\.\s+(.*)$/.test(t)
-      ? { kind: "list", ordered: true, first: t.replace(/^1\.\s+/, "") }
-      : null,
-  (t) => (/^-{3,}\s*$/.test(t) ? { kind: "separator" } : null),
-  (t) => (/^```\s*$/.test(t) ? { kind: "code" } : null),
+const MARKERS: readonly [RegExp, (match: RegExpExecArray) => MarkdownShortcut][] = [
+  // H1 to tytuł wpisu, a nagłówki bloków sięgają H5.
+  [
+    /^(#{1,6})\s$/,
+    (match) => ({
+      type: "heading",
+      data: { level: Math.min(5, Math.max(2, match[1].length)) },
+    }),
+  ],
+  [/^>\s$/, () => ({ type: "quote" })],
+  [/^[-*]\s$/, () => ({ type: "list" })],
+  [/^1[.)]\s$/, () => ({ type: "list", data: { ordered: true } })],
+  [/^-{3}$/, () => ({ type: "separator" })],
+  [/^`{3}$/, () => ({ type: "code" })],
 ];
 
-export function detectMarkdownShortcut(plain: string): MarkdownTransform | null {
-  const t = plain.replace(/\u00A0/g, " ").trimEnd();
-  for (const fn of PATTERNS) {
-    const r = fn(t);
-    if (r) return r;
+/** Skrót z tekstu między początkiem akapitu a karetką. */
+export function markdownShortcut(before: string): MarkdownShortcut | null {
+  const text = before.replace(/\u00A0/g, " ");
+  for (const [pattern, shortcut] of MARKERS) {
+    const match = pattern.exec(text);
+    if (match) return shortcut(match);
   }
   return null;
 }
 
-export function shortcutToBlock(t: MarkdownTransform): Block {
-  switch (t.kind) {
-    case "heading":
-      return {
-        id: newBlockId(),
-        type: "heading",
-        data: { level: t.level, text: t.text, anchor: "" },
-      };
-    case "quote":
-      return { id: newBlockId(), type: "quote", data: { text: t.text, cite: "" } };
-    case "list":
-      return { id: newBlockId(), type: "list", data: { ordered: t.ordered, items: [t.first] } };
-    case "separator":
-      return { id: newBlockId(), type: "separator", data: { variant: "line" } };
-    case "code":
-      return { id: newBlockId(), type: "code", data: { lang: "ts", code: "" } };
+/** Bloki w miejsce akapitu; `html` = jego treść bez znacznika. */
+export function applyMarkdownShortcut(
+  paragraph: Block,
+  { type, data }: MarkdownShortcut,
+  html: string,
+): Block[] {
+  // Linia nie ma treści - pisanie toczy się dalej w akapicie pod nią.
+  if (type === "separator") {
+    return [
+      BLOCK_SPECS.separator.create(),
+      { id: newBlockId(), type: "paragraph", data: { html } },
+    ];
   }
-}
-
-/** Strip a single trailing HTML paragraph wrapper if present. */
-export function htmlToPlain(html: string): string {
-  if (typeof document === "undefined") return html.replace(/<[^>]*>/g, "");
-  const tmp = document.createElement("div");
-  tmp.innerHTML = html;
-  return tmp.textContent ?? "";
+  const [first, ...rest] = transformBlock({ ...paragraph, data: { html } }, type) ?? [];
+  if (!first) return [paragraph];
+  return [{ ...first, data: { ...first.data, ...data } }, ...rest];
 }

@@ -21,7 +21,7 @@ function rowAt(root: Element, target: Element | null, y: number): Element | null
   if (inside && root.contains(inside)) return inside.querySelector(":scope > [data-block-id]");
   // Poza blokami (margines, wiersz „Wpisz /"): ostatni blok zaczynający się wyżej.
   const rows = Array.from(root.querySelectorAll(":scope > [data-block-type] > [data-block-id]"));
-  return rows.findLast((row) => row.getBoundingClientRect().top <= y) ?? rows[0] ?? null;
+  return rows.reverse().find((row) => row.getBoundingClientRect().top <= y) ?? rows.at(-1) ?? null;
 }
 
 function dropTarget(root: Element, e: DragEvent): DropTarget {

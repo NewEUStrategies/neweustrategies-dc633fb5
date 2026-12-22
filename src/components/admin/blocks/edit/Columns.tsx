@@ -1,32 +1,21 @@
-// Dwie kolumny z PEŁNĄ edycją dzieci ("Etap 1b: nested editor") - każda
-// kolumna to mini-kanwa z tym samym dyspozytorem edytorów co top-level.
-// Kształt danych ({left, right}) pozostaje zgodny z rendererem publicznym.
+// Dwie kolumny w kanwie, obok siebie jak na stronie. Każda jest tą samą listą
+// bloków co dokument.
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
 import type { Block } from "@/lib/blocks/types";
-import { readChildBlocks, withChildBlocks } from "@/lib/blocks/nested";
 import { NestedBlocksEditor } from "../molecules/NestedBlocksEditor";
 
-interface Props {
-  block: Block;
-  onChange: (next: Block) => void;
-}
+const SIDES = ["left", "right"] as const;
 
-type Side = "left" | "right";
-
-export function ColumnsBlock({ block, onChange }: Props) {
+export function ColumnsBlock({ block }: { block: Block }) {
   const bt = useBlocksI18n();
-  const sides: Side[] = ["left", "right"];
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-      {sides.map((side) => (
-        <div key={side} className="rounded-md border border-dashed border-border p-2 min-h-[80px]">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
-            {bt.editor("columns", side)}
-          </p>
+    <div data-block-container className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {SIDES.map((side) => (
+        <div key={side} role="group" aria-label={bt.editor("columns", side)} className="min-w-0">
           <NestedBlocksEditor
-            blocks={readChildBlocks(block.data, side)}
-            onChange={(next) => onChange(withChildBlocks(block, side, next))}
+            container={block}
+            list={side}
             emptyLabel={bt.editor("columns", "emptyColumn")}
           />
         </div>

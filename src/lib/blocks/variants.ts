@@ -4,6 +4,7 @@
 
 export interface BlockVariantOption {
   key: string;
+  /** Klucz słownika z nazwą. */
   label: string;
 }
 
@@ -11,18 +12,18 @@ export interface BlockVariantOption {
 // block.data.variant. Blok bez wpisu = brak toolbara wariantów.
 export const BLOCK_VARIANTS: Record<string, BlockVariantOption[]> = {
   "author-bio": [
-    { key: "card", label: "Karta" },
-    { key: "split", label: "Split" },
-    { key: "inline", label: "Inline" },
-    { key: "profile", label: "Karta profilu" },
+    { key: "card", label: "blockForm.card" },
+    { key: "split", label: "blockForm.authorSplit" },
+    { key: "inline", label: "blockForm.authorInline" },
+    { key: "profile", label: "blockForm.authorProfile" },
   ],
 
   // Cytat: warianty spójne z rendererem `renderQuote` i edytorem `QuoteBlock`.
   quote: [
-    { key: "default", label: "Border" },
-    { key: "plain", label: "Plain" },
-    { key: "card", label: "Karta" },
-    { key: "minimal", label: "Minimal" },
+    { key: "default", label: "blockForm.quoteLine" },
+    { key: "plain", label: "blockForm.quoteMark" },
+    { key: "card", label: "blockForm.card" },
+    { key: "minimal", label: "blockForm.minimal" },
   ],
   // Szybkie przełączanie rodzaju wykresu. Toolbar zapisuje data.variant;
   // parseChartConfig czyta variant z pierwszeństwem nad kind (o ile variant
@@ -36,23 +37,23 @@ export const BLOCK_VARIANTS: Record<string, BlockVariantOption[]> = {
   // więc toolbar pokazywał sześć wariantów i żaden nie był aktywny.
   // Zgodności pilnuje bramka `src/lib/charts/__tests__/chartKinds.test.ts`.
   chart: [
-    { key: "bar", label: "Kolumny" },
-    { key: "bar-horizontal", label: "Słupki" },
-    { key: "line", label: "Linia" },
-    { key: "area", label: "Pole" },
-    { key: "pie", label: "Kołowy" },
-    { key: "donut", label: "Pierścień" },
-    { key: "waterfall", label: "Wodospad" },
-    { key: "histogram", label: "Histogram" },
-    { key: "boxplot", label: "Boxplot" },
-    { key: "beeswarm", label: "Rój (beeswarm)" },
-    { key: "scatter", label: "Punktowy" },
-    { key: "heatmap", label: "Mapa ciepła" },
-    { key: "tornado", label: "Tornado" },
-    { key: "fan", label: "Wachlarz" },
-    { key: "index-base", label: "Indeks (baza = 100)" },
-    { key: "percent-stacked", label: "Stos 100%" },
-    { key: "small-multiples", label: "Małe panele" },
+    { key: "bar", label: "blocks.editors.chart.kinds.bar" },
+    { key: "bar-horizontal", label: "blocks.editors.chart.kinds.barHorizontal" },
+    { key: "line", label: "blocks.editors.chart.kinds.line" },
+    { key: "area", label: "blocks.editors.chart.kinds.area" },
+    { key: "pie", label: "blocks.editors.chart.kinds.pie" },
+    { key: "donut", label: "blocks.editors.chart.kinds.donut" },
+    { key: "waterfall", label: "blocks.editors.chart.kinds.waterfall" },
+    { key: "histogram", label: "blocks.editors.chart.kinds.histogram" },
+    { key: "boxplot", label: "blocks.editors.chart.kinds.boxplot" },
+    { key: "beeswarm", label: "blocks.editors.chart.kinds.beeswarm" },
+    { key: "scatter", label: "blocks.editors.chart.kinds.scatter" },
+    { key: "heatmap", label: "blocks.editors.chart.kinds.heatmap" },
+    { key: "tornado", label: "blocks.editors.chart.kinds.tornado" },
+    { key: "fan", label: "blocks.editors.chart.kinds.fan" },
+    { key: "index-base", label: "blocks.editors.chart.kinds.indexBase" },
+    { key: "percent-stacked", label: "blocks.editors.chart.kinds.percentStacked" },
+    { key: "small-multiples", label: "blocks.editors.chart.kinds.smallMultiples" },
   ],
 };
 

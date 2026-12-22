@@ -44,8 +44,11 @@ const strip = (html: string): string =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-/** Tekst źródłowy bloku - wspólny punkt wyjścia dla większości transformacji. */
-function sourceText(block: Block): string {
+/**
+ * Tekst źródłowy bloku - wspólny punkt wyjścia dla większości transformacji.
+ * Autor cytatu jest częścią tekstu, chyba że cel ma dla niego własne pole.
+ */
+function sourceText(block: Block, withCite = true): string {
   switch (block.type) {
     case "paragraph":
     case "html":
@@ -58,6 +61,9 @@ function sourceText(block: Block): string {
     }
     case "quote":
     case "pullquote":
+      return [strip(String(block.data.text ?? "")), withCite && strip(String(block.data.cite ?? ""))]
+        .filter(Boolean)
+        .join("\n");
     case "callout":
     case "verse":
       return strip(String(block.data.text ?? ""));
@@ -82,9 +88,25 @@ function sourceInlineHtml(block: Block): string {
       return String(block.data.html ?? "").replace(/^<p[^>]*>|<\/p>\s*$/gi, "");
     case "heading":
       return String(block.data.text ?? "");
+    case "list":
+      return listItems(block).join("<br>");
     default:
       return escapeInlineText(sourceText(block)).replace(/\n/g, "<br>");
   }
+}
+
+/** Pozycje listy: HTML inline, więc z pogrubieniami i linkami. */
+function listItems(block: Block): string[] {
+  const items = Array.isArray(block.data.items) ? block.data.items : [];
+  return items.map(String).filter((item) => strip(item).length > 0);
+}
+
+/** Wiersze bloku jako HTML inline - każdy staje się pozycją listy. */
+function inlineLines(block: Block): string[] {
+  return sourceInlineHtml(block)
+    .split(/<br\s*\/?>|<\/(?:p|div|li|h[1-6])>/i)
+    .map((line) => line.replace(/<\/?(?:p|div|ul|ol|li|h[1-6]|blockquote)\b[^>]*>/gi, "").trim())
+    .filter((line) => strip(line).length > 0);
 }
 
 const textLines = (block: Block): string[] =>
@@ -153,8 +175,26 @@ function tableToChart(block: Block): Block | null {
   };
 }
 
-/** Buduje blok docelowy z treści źródła. `null` = transformacja nieobsługiwana. */
+/**
+ * Buduje blok docelowy z treści źródła. `null` = transformacja nieobsługiwana.
+ * Ustawienia położenia (wyrównanie, odstępy, ukrycie) przechodzą na nowy blok:
+ * bez tego blok ukryty na stronie pojawiał się na niej po przekształceniu.
+ */
 export function transformBlock(block: Block, to: BlockType): Block[] | null {
+  const next = convertBlock(block, to);
+  if (!next || !block.style) return next;
+  const { marginTop, marginBottom, ...shared } = block.style;
+  return next.map((item, index) => {
+    const style = {
+      ...shared,
+      ...(index === 0 && marginTop !== undefined ? { marginTop } : {}),
+      ...(index === next.length - 1 && marginBottom !== undefined ? { marginBottom } : {}),
+    };
+    return Object.keys(style).length > 0 ? { ...item, style } : item;
+  });
+}
+
+function convertBlock(block: Block, to: BlockType): Block[] | null {
   if (block.type === to) return null;
   if (block.type === "table") {
     const chart = to === "chart" ? tableToChart(block) : null;
@@ -167,11 +207,11 @@ export function transformBlock(block: Block, to: BlockType): Block[] | null {
     case "paragraph": {
       // Lista -> osobny akapit z każdej pozycji (jak w Gutenbergu).
       if (block.type === "list") {
-        const items = Array.isArray(block.data.items) ? (block.data.items as Json[]) : [];
-        const blocks = items
-          .map((i) => String(i))
-          .filter((s) => strip(s).length > 0)
-          .map((s) => ({ id: newBlockId(), type: "paragraph" as const, data: { html: s } }));
+        const blocks = listItems(block).map((html) => ({
+          id: newBlockId(),
+          type: "paragraph" as const,
+          data: { html },
+        }));
         return blocks.length
           ? blocks
           : [{ id: newBlockId(), type: "paragraph", data: { html: "" } }];
@@ -197,12 +237,12 @@ export function transformBlock(block: Block, to: BlockType): Block[] | null {
         },
       ];
     case "list": {
-      const lines = textLines(block);
+      const lines = inlineLines(block);
       return [
         {
           id: newBlockId(),
           type: "list",
-          data: { ordered: false, items: (lines.length ? lines : [""]) as Json },
+          data: { ordered: false, items: lines.length ? lines : [""] },
         },
       ];
     }
@@ -212,13 +252,7 @@ export function transformBlock(block: Block, to: BlockType): Block[] | null {
         {
           id: newBlockId(),
           type: to,
-          data: {
-            text,
-            cite: String(
-              (block.data.cite as string | undefined) ??
-                (to === "quote" || to === "pullquote" ? "" : ""),
-            ),
-          },
+          data: { text: sourceText(block, false), cite: String(block.data.cite ?? "") },
         },
       ];
     case "code":

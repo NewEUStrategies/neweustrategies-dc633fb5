@@ -23,6 +23,7 @@ import { insertBlocks } from "@/lib/blocks/insertion";
 import { isEditableTarget } from "@/lib/blocks/selectionDom";
 import { newBlockId, type Block, type BlocksDoc } from "@/lib/blocks/types";
 import { BlockSelectionAnnouncer } from "./atoms/BlockSelectionAnnouncer";
+import { CanvasBlocksContext } from "./BlockCanvasPreview";
 import { BlockTreeProvider, type BlockTreeContextValue } from "./BlockEditorContext";
 import { useBlockActions } from "./hooks/useBlockActions";
 import { useBlockClipboard } from "./hooks/useBlockClipboard";
@@ -226,7 +227,9 @@ export function BlockCanvas({
           data-builder-renderer
           data-cms-content
         >
-          <BlockRows blocks={blocks} selectedIds={selectedSet} />
+          <CanvasBlocksContext.Provider value={blocks}>
+            <BlockRows blocks={blocks} selectedIds={selectedSet} />
+          </CanvasBlocksContext.Provider>
           <BlockAppender />
           <BlockSelectionAnnouncer count={selectedIds.length} />
         </div>

@@ -13,11 +13,13 @@ import {
   isTextEntryBlockType,
   requestBlockFocus,
   type CaretPlacement,
+  type FocusPlacement,
 } from "@/lib/blocks/focus";
 import { insertBlocks, type InsertionPoint } from "@/lib/blocks/insertion";
 import { htmlTextLength, innerInlineHtml, mergeInlineIntoHtml } from "@/lib/blocks/merge";
 import { blockPath, blockSiblings, blocksInOrder, editSiblings } from "@/lib/blocks/tree";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
+import type { CaretTarget } from "../edit/textEditing";
 
 export interface BlockTreeOps {
   insert: (
@@ -27,7 +29,7 @@ export interface BlockTreeOps {
   ) => void;
   replace: (id: string, next: Block, immediate?: boolean) => void;
   /** Podmiana na jeden lub wiele bloków (markdown, slash, przekształcenie, wklejka). */
-  replaceWith: (id: string, replacement: readonly Block[]) => void;
+  replaceWith: (id: string, replacement: readonly Block[], caret?: CaretTarget) => void;
   /** Podmiana wielu bloków dokumentu jednym krokiem historii; pusta lista je usuwa. */
   replaceMany: (ids: ReadonlySet<string>, replacement: readonly Block[]) => void;
   /** Backspace na pustym bloku: znika, a karetka wraca na koniec poprzedniego. */
@@ -107,7 +109,7 @@ export function useBlockTree({ doc, activeId, onChange, onSelect }: Args): Block
     const edit = (id: string, change: (siblings: Block[], index: number) => Block[]) =>
       write(editSiblings(read(), id, change));
 
-    const place = (block: Block, caret: CaretPlacement) => {
+    const place = (block: Block, caret: FocusPlacement) => {
       select(block.id);
       requestBlockFocus(block.id, isTextEntryBlockType(block.type) ? caret : "block");
     };
@@ -133,14 +135,15 @@ export function useBlockTree({ doc, activeId, onChange, onSelect }: Args): Block
           immediate,
         );
       },
-      replaceWith(id, replacement) {
+      replaceWith(id, replacement, caret) {
         edit(id, (siblings, index) => [
           ...siblings.slice(0, index),
           ...replacement,
           ...siblings.slice(index + 1),
         ]);
         const last = replacement[replacement.length - 1];
-        if (last) place(last, "end");
+        const target = replacement.find((block) => block.id === caret?.id) ?? last;
+        if (target) place(target, caret?.at ?? "end");
         else select(null);
       },
       replaceMany(ids, replacement) {

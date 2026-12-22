@@ -17,14 +17,19 @@ interface Props {
 
 export function PanelField({ label, hint, inline, children }: Props) {
   const labelId = useId();
-  return (
-    <div className={inline ? "flex items-center justify-between gap-2" : "min-w-0 space-y-1"}>
+  const field = (
+    <>
       <Label id={labelId} className="text-xs text-muted-foreground">
         {label}
       </Label>
       <div className="min-w-0">
         <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
       </div>
+    </>
+  );
+  return (
+    <div className="min-w-0 space-y-1">
+      {inline ? <div className="flex items-center justify-between gap-2">{field}</div> : field}
       {hint ? <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p> : null}
     </div>
   );

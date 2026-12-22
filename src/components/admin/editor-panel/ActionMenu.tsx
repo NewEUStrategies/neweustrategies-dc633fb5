@@ -1,6 +1,6 @@
 // Lista działań pod przyciskiem: „Więcej działań" w nagłówku opcji
 // i „Przekształć w" na pasku bloku.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import type { ElementAction } from "./types";
@@ -11,13 +11,24 @@ interface Props {
   actions: readonly ElementAction[];
   align?: "start" | "end";
   titled?: boolean;
+  /** Działanie samo ustawia fokus (np. w tekście), więc nie wraca on do przycisku. */
+  keepFocus?: boolean;
   className?: string;
   /** Zawartość przycisku. */
   children: ReactNode;
 }
 
-export function ActionMenu({ label, actions, align, titled, className, children }: Props) {
+export function ActionMenu({
+  label,
+  actions,
+  align,
+  titled,
+  keepFocus,
+  className,
+  children,
+}: Props) {
   const [open, setOpen] = useState(false);
+  const picked = useRef(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -32,6 +43,10 @@ export function ActionMenu({ label, actions, align, titled, className, children 
       </PopoverTrigger>
       <PopoverContent
         align={align}
+        onCloseAutoFocus={(e) => {
+          if (keepFocus && picked.current) e.preventDefault();
+          picked.current = false;
+        }}
         // Zdarzenia Reacta idą przez portal do przodków w drzewie komponentów:
         // bez tego klik w listę zaznaczałby blok, nad którym stoi pasek.
         onClick={(e) => e.stopPropagation()}
@@ -48,6 +63,7 @@ export function ActionMenu({ label, actions, align, titled, className, children 
                 disabled={action.disabled}
                 aria-pressed={action.pressed}
                 onClick={() => {
+                  picked.current = true;
                   setOpen(false);
                   action.onSelect();
                 }}

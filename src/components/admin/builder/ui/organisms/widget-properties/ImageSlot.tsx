@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IMAGE_MIME, VIDEO_MIME, uploadAndRegisterMedia } from "@/lib/media/upload";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Upload, X, AlertCircle, FileImage, FolderOpen, Images } from "lucide-react";
+import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UploadArea } from "@/components/ui/upload-area";
@@ -31,7 +32,7 @@ let widgetsFolderEnsured = false;
 
 interface Props {
   label: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   value: string;
   onChange: (v: string) => void;
   hint?: string;
@@ -199,35 +200,45 @@ export function ImageSlot({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {icon}
-        {label}
-      </div>
-      <div className="flex items-center gap-2">
-        <Input
-          value={value}
-          placeholder={t("builder.imageSlot.urlPlaceholder")}
-          onChange={(e) => {
-            setError(null);
-            onChange(e.target.value);
-          }}
-          aria-invalid={urlError ? true : undefined}
-          className={`h-8 text-xs flex-1 ${urlError ? "border-destructive focus-visible:ring-destructive" : ""}`}
-        />
-        {value && (
-          <button
-            type="button"
-            onClick={() => {
+      <PanelField
+        label={
+          icon ? (
+            <span className="inline-flex items-center gap-1.5">
+              {icon}
+              {label}
+            </span>
+          ) : (
+            label
+          )
+        }
+      >
+        <div className="flex items-center gap-1.5">
+          <Input
+            value={value}
+            placeholder={t("builder.imageSlot.urlPlaceholder")}
+            onChange={(e) => {
               setError(null);
-              onChange("");
+              onChange(e.target.value);
             }}
-            className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-border hover:bg-muted text-muted-foreground"
-            title={t("builder.common.delete")}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
+            aria-invalid={urlError ? true : undefined}
+            className={`h-8 min-w-0 flex-1 text-xs ${urlError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+          />
+          {value ? (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                onChange("");
+              }}
+              aria-label={t("builder.common.delete")}
+              title={t("builder.common.delete")}
+              className="editor-panel-icon-button shrink-0 border border-border"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+      </PanelField>
       <UploadArea
         size="sm"
         title={t("uploadArea.image.title")}
@@ -274,7 +285,7 @@ export function ImageSlot({
         title={t("builder.imageSlot.pickFromLibrary")}
       />
       {recommendedSize && (
-        <div className="text-[10px] text-muted-foreground">
+        <div className="text-[11px] leading-snug text-muted-foreground">
           {t("builder.imageSlot.recommendedSize", {
             width: recommendedSize.width,
             height: recommendedSize.height,
@@ -282,16 +293,19 @@ export function ImageSlot({
         </div>
       )}
       {sizeNotice && (
-        <div className="flex items-start gap-1 text-[10px] text-brand-ink dark:text-brand">
+        <div className="flex items-start gap-1 text-[11px] leading-snug text-brand-ink dark:text-brand">
           <AlertCircle className="w-3 h-3 mt-[1px] shrink-0" />
           <span>{sizeNotice}</span>
         </div>
       )}
       {hint && !urlError && !error && (
-        <div className="text-[10px] text-muted-foreground">{hint}</div>
+        <div className="text-[11px] leading-snug text-muted-foreground">{hint}</div>
       )}
       {urlError && (
-        <div className="flex items-start gap-1 text-[10px] text-destructive" role="alert">
+        <div
+          className="flex items-start gap-1 text-[11px] leading-snug text-destructive"
+          role="alert"
+        >
           <AlertCircle className="w-3 h-3 mt-[1px] shrink-0" />
           <span>{urlError}</span>
         </div>

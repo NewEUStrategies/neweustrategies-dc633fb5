@@ -1,72 +1,119 @@
-// Menu slash 1:1 z WordPress Gutenberg: "/" pisze się DO akapitu, a lista
-// pod karetką filtruje się dalszym tekstem ("/nag" -> Nagłówek). Nawigacja
-// strzałkami/Enter jest routowana z TipTapa przez rodzica (Paragraph) -
-// komponent jest czysto prezentacyjny, więc nie walczy o fokus z edytorem.
-
-import { useEffect, useId } from "react";
+// Menu „/": blok wybiera się bez odrywania rąk od klawiatury. „/" i dalszy tekst
+// piszą się DO akapitu i filtrują listę, a fokus zostaje w tekście - dlatego
+// strzałki i Enter przychodzą tu z edytora (`onKeyDown`).
+import { useEffect, useId, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
-import type { BlockSpec } from "@/lib/blocks/registry";
 import type { BlockType } from "@/lib/blocks/types";
+import { searchElements } from "@/lib/content-model/elementSearch";
+import { cn } from "@/lib/utils";
+import { useBlockCatalog } from "../hooks/useBlockCatalog";
 
-interface Props {
-  specs: readonly BlockSpec[];
-  activeIndex: number;
-  onPick: (spec: BlockSpec) => void;
-  onHover: (index: number) => void;
+const MAX_RESULTS = 9;
+
+export interface SlashMenuHandle {
+  /** `true` = klawisz obsłużony przez menu. */
+  onKeyDown: (event: KeyboardEvent) => boolean;
 }
 
-export function SlashMenu({ specs, activeIndex, onPick, onHover }: Props) {
+interface Props {
+  ref: Ref<SlashMenuHandle>;
+  query: string;
+  /** Pole tekstowe z fokusem - czytnik ekranu dowiaduje się z niego o wyborze. */
+  input: HTMLElement;
+  onPick: (type: BlockType) => void;
+  onClose: () => void;
+}
+
+export function SlashMenu({ ref, query, input, onPick, onClose }: Props) {
   const { t } = useTranslation();
   const listId = useId();
-  const labelFor = (type: BlockType): string => t(`blocks.types.${type}`);
+  const catalog = useBlockCatalog();
+  const results = useMemo(
+    () => searchElements(catalog, query).slice(0, MAX_RESULTS),
+    [catalog, query],
+  );
+  // Wybór należy do zapytania: nowa litera zaczyna od pierwszego wyniku.
+  const [choice, setChoice] = useState({ query, index: 0 });
+  const index = choice.query === query ? Math.min(choice.index, results.length - 1) : 0;
+  const active = results[index];
+  const optionId = active ? `${listId}-${active.id}` : undefined;
 
-  // Aktywna pozycja zawsze w widoku listy.
+  useImperativeHandle(ref, () => ({
+    onKeyDown(event) {
+      switch (event.key) {
+        case "ArrowDown":
+        case "ArrowUp": {
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          const next = Math.max(0, Math.min(results.length - 1, index + step));
+          setChoice({ query, index: next });
+          return true;
+        }
+        case "Enter":
+          if (event.shiftKey) return false;
+          if (active) onPick(active.id);
+          return true;
+        case "Escape":
+          // Wpisany tekst zostaje w akapicie, jak w WordPressie.
+          onClose();
+          return true;
+        default:
+          return false;
+      }
+    },
+  }));
+
   useEffect(() => {
-    const spec = specs[activeIndex];
-    if (!spec) return;
-    document.getElementById(`${listId}-slash-${spec.type}`)?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, specs, listId]);
+    input.setAttribute("aria-controls", listId);
+    return () => input.removeAttribute("aria-controls");
+  }, [input, listId]);
+
+  useEffect(() => {
+    if (!optionId) return;
+    input.setAttribute("aria-activedescendant", optionId);
+    document.getElementById(optionId)?.scrollIntoView({ block: "nearest" });
+    return () => input.removeAttribute("aria-activedescendant");
+  }, [input, optionId]);
 
   return (
     <div
+      id={listId}
       role="listbox"
       aria-label={t("blocks.inserter.resultsLabel")}
-      className="absolute left-0 top-full z-50 mt-1 w-72 max-h-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
+      // Fokus zostaje w akapicie: jego utrata zamknęłaby menu przed kliknięciem.
+      onMouseDown={(e) => e.preventDefault()}
+      className="editor-panel absolute left-0 top-full z-50 mt-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
     >
-      {specs.length === 0 ? (
-        <p className="px-2 py-2 text-xs text-muted-foreground italic">{t("blocks.noResults")}</p>
-      ) : (
-        specs.map((spec, i) => {
-          const Icon = spec.icon;
-          const active = i === activeIndex;
-          return (
-            <button
-              key={spec.type}
-              id={`${listId}-slash-${spec.type}`}
-              type="button"
-              role="option"
-              aria-selected={active}
-              // TipTap trzyma fokus w akapicie - mousedown nie może go kraść,
-              // inaczej wybór z myszy zamykałby menu przed kliknięciem.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onPick(spec)}
-              onMouseEnter={() => onHover(i)}
-              className={`w-full flex items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors ${
-                active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0">
-                <span className="block leading-tight">{labelFor(spec.type)}</span>
-                <span className="block text-[11px] leading-tight text-muted-foreground truncate">
-                  {spec.description}
-                </span>
+      {results.length === 0 ? (
+        <p className="px-2 py-2 text-[12px] text-muted-foreground">{t("blocks.noResults")}</p>
+      ) : null}
+      {results.map(({ id, label, icon: Icon, description }, i) => (
+        <div
+          key={id}
+          id={`${listId}-${id}`}
+          role="option"
+          aria-selected={i === index}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPick(id);
+          }}
+          onMouseEnter={() => setChoice({ query, index: i })}
+          className={cn(
+            "flex min-h-9 cursor-pointer items-center gap-2 rounded px-2 py-1",
+            i === index && "bg-muted",
+          )}
+        >
+          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0">
+            <span className="block text-[13px] leading-tight">{label}</span>
+            {description ? (
+              <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                {description}
               </span>
-            </button>
-          );
-        })
-      )}
+            ) : null}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

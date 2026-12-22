@@ -1,115 +1,61 @@
-// Nagłówek (H1-H5) w CMS builderze - edycja przez TipTap, dzięki czemu działa
-// pogrubienie / kursywa / kolor zaznaczenia (toolbar widgetu), a treść jest
-// renderowana w PRAWDZIWYM znaczniku `.cms-h{level}`, więc podgląd bierze
-// globalne rozmiary fontów z panelu admina (--fs-h1…--fs-h6) dokładnie tak
-// samo jak strona publiczna.
-import { useEditor, EditorContent } from "@tiptap/react";
-import { getHTMLFromFragment } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
-import { TextStyle } from "@tiptap/extension-text-style";
-import { Color } from "@tiptap/extension-color";
-import Superscript from "@tiptap/extension-superscript";
-import Subscript from "@tiptap/extension-subscript";
+// Nagłówek (H2-H5) - TipTap w PRAWDZIWYM znaczniku `.cms-h{level}`, więc kanwa
+// bierze rozmiary fontów z panelu motywu (--fs-h2…--fs-h5) tak samo jak strona.
 import { useEffect, useRef } from "react";
+import type { Editor } from "@tiptap/core";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { Color } from "@tiptap/extension-color";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import { TextStyle } from "@tiptap/extension-text-style";
+import StarterKit from "@tiptap/starter-kit";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
-import type { Block, Json } from "@/lib/blocks/types";
-import { newBlockId } from "@/lib/blocks/types";
-import type { SelectionDirection } from "@/lib/blocks/crossSelection";
-import { safeCssColor, stripParagraphWrapper, toParagraphDoc } from "@/lib/blocks/inlineHtml";
+import { alignClass, num } from "@/components/blocks/renderer/data";
 import { reapplyPendingBlockFocus } from "@/lib/blocks/focus";
-import { looksLikeRichPaste, parseWordHtml, parseWordInlineHtml } from "@/lib/blocks/wordPaste";
-import { HeadingWidgetToolbar } from "../HeadingWidgetToolbar";
+import { safeCssColor, stripParagraphWrapper, toParagraphDoc } from "@/lib/blocks/inlineHtml";
+import type { Block } from "@/lib/blocks/types";
+import { cn } from "@/lib/utils";
+import { ToolbarDivider } from "../atoms/ToolbarButton";
+import { BlockToolbarControls } from "../molecules/BlockToolbarSlot";
+import { TextToolbar } from "../molecules/TextToolbar";
 import { readText } from "./dataVizShared";
+import {
+  NO_OWN_HISTORY,
+  onTextKeyDown,
+  pasteIntoText,
+  syncContent,
+  type TextBlock,
+  type TextBlockProps,
+} from "./textEditing";
 
-/**
- * Poziom nagłówka z treści bloku: liczba albo napis liczbowy (import
- * WordPressa zapisuje część liczb jako napisy), zaokrąglona i ścięta do 1-5.
- * Wszystko inne - np. `"h2"` - to domyślne 2, tak samo jak w renderze
- * publicznym (`num(..., 2)`). Bez strażnika `Number("h2")` dawało `NaN`,
- * którego klamra nie ścina (`Math.max(NaN, 1)` to `NaN`), więc podgląd
- * dostawał klasę `cms-hNaN` (bez rozmiaru fontu), a pasek narzędzi czytał
- * z `data-heading-level` poziom „NaN".
- */
-function readLevel(raw: Json | undefined): number {
-  const n =
-    typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
-  return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), 5) : 2;
+/** H1 to tytuł wpisu - strona publikuje taki blok jako H2, więc nie ma go tutaj. */
+export const HEADING_LEVELS = [2, 3, 4, 5] as const;
+
+/** Poziom czytany jak w `renderHeading`: wartość nieliczbowa to 2. */
+export function headingLevel(block: Block): number {
+  return Math.min(5, Math.max(2, Math.round(num(block.data, "level", 2))));
 }
 
-interface Props {
-  block: Block;
-  isActive?: boolean;
-  onChange: (next: Block) => void;
-  onTransform?: (replacement: Block[]) => void;
-  onInsertAfter?: (block: Block) => void;
-  onDeleteEmpty?: () => void;
-  /** Backspace na początku niepustego nagłówka - scalenie z poprzednim (WP). */
-  onMergeWithPrevious?: () => boolean;
-  /** Strzałka w górę/lewo na początku treści - fokus na poprzedni blok. */
-  onFocusPrevious?: () => boolean;
-  /** Strzałka w dół/prawo na końcu treści - fokus na następny blok. */
-  onFocusNext?: () => boolean;
-  /** Ctrl/Cmd+A przy już zaznaczonej całej treści bloku - eskalacja do dokumentu. */
-  onSelectAllBlocks?: () => void;
-  /** Shift+strzałka na krawędzi treści - zaznaczenie w poprzek bloków (WP). */
-  onExtendBlockSelection?: (dir: SelectionDirection) => boolean;
-}
+const withHtml = (block: Block, html: string): Block => ({
+  ...block,
+  data: { ...block.data, text: stripParagraphWrapper(html) },
+});
 
-export function HeadingBlock({
-  block,
-  isActive,
-  onChange,
-  onTransform,
-  onInsertAfter,
-  onDeleteEmpty,
-  onMergeWithPrevious,
-  onFocusPrevious,
-  onFocusNext,
-  onSelectAllBlocks,
-  onExtendBlockSelection,
-}: Props) {
+export function HeadingBlock(props: TextBlockProps) {
+  const { block, isActive, onChange } = props;
   const bt = useBlocksI18n();
-  const level = readLevel(block.data.level);
+  const level = headingLevel(block);
   // `readText`, nie `String()`: obiekt (treść per język po migracji) dawał
-  // w polu edycji literalne „[object Object]", które pierwsze naciśnięcie
-  // klawisza utrwalało w dokumencie jako treść nagłówka.
-  const text = readText(block.data.text);
-  const align = String(block.data.align ?? "left");
+  // w polu literalne „[object Object]", utrwalane pierwszym naciśnięciem klawisza.
+  const html = readText(block.data.text);
   const color = safeCssColor(block.data.color);
+  const text = useRef<TextBlock>({ props, withHtml });
+  text.current.props = props;
 
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const handlersRef = useRef({
-    onTransform,
-    onInsertAfter,
-    onDeleteEmpty,
-    onMergeWithPrevious,
-    onFocusPrevious,
-    onFocusNext,
-    onSelectAllBlocks,
-    onExtendBlockSelection,
-  });
-  handlersRef.current = {
-    onTransform,
-    onInsertAfter,
-    onDeleteEmpty,
-    onMergeWithPrevious,
-    onFocusPrevious,
-    onFocusNext,
-    onSelectAllBlocks,
-    onExtendBlockSelection,
-  };
-  const blockRef = useRef(block);
-  blockRef.current = block;
-
-  const alignClass =
-    align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left";
-
-  const editor = useEditor({
+  const editor: Editor | null = useEditor({
     extensions: [
       StarterKit.configure({
+        ...NO_OWN_HISTORY,
         heading: false,
         codeBlock: false,
         blockquote: false,
@@ -117,180 +63,95 @@ export function HeadingBlock({
         orderedList: false,
         listItem: false,
         horizontalRule: false,
+        link: { openOnClick: false, HTMLAttributes: { target: null, rel: null } },
       }),
-      Underline,
       TextStyle,
       Color,
       Superscript,
       Subscript,
     ],
-    content: toParagraphDoc(text),
+    content: toParagraphDoc(html),
     editorProps: {
       attributes: {
         class: "outline-none focus:outline-none min-h-[1em]",
         "data-inline": "true",
       },
-      handlePaste: (_view, event) => {
-        const rich = event.clipboardData?.getData("text/html") ?? "";
-        if (!looksLikeRichPaste(rich)) return false;
-        const ed = editor;
-        const transform = handlersRef.current.onTransform;
-        const blocks = parseWordHtml(rich);
-        // Wklejenie wielu bloków z Worda w nagłówek: pierwszy fragment zostaje
-        // nagłówkiem, reszta staje się osobnymi blokami (Word-like).
-        if (transform && blocks.length > 1) {
-          event.preventDefault();
-          transform([blockRef.current, ...blocks.slice(blocks[0]?.type === "heading" ? 1 : 0)]);
-          return true;
-        }
-        const inline = parseWordInlineHtml(rich);
-        if (!inline || !ed) return false;
-        event.preventDefault();
-        ed.commands.insertContent(inline);
-        return true;
-      },
-      handleKeyDown: (view, event) => {
-        const ed = editor;
-        if (!ed) return false;
-
-        // Ctrl/Cmd+A: pierwsze naciśnięcie zaznacza treść nagłówka, drugie
-        // (gdy już wszystko zaznaczone) - wszystkie bloki dokumentu, jak w Word.
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
-          const { from, to } = ed.state.selection;
-          const docSize = ed.state.doc.content.size;
-          if (from <= 1 && to >= docSize - 1 && handlersRef.current.onSelectAllBlocks) {
-            event.preventDefault();
-            ed.commands.blur();
-            handlersRef.current.onSelectAllBlocks();
-            return true;
-          }
-          return false;
-        }
-
-        // Shift+strzałka na krawędzi treści -> ESKALACJA do zaznaczenia
-        // BLOKOWEGO w poprzek bloków (parytet z WP).
-        if (event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
-          const extend = handlersRef.current.onExtendBlockSelection;
-          if (extend) {
-            const sel = ed.state.selection;
-            const atDocStart = sel.from <= 1;
-            const atDocEnd = sel.to >= ed.state.doc.content.size - 1;
-            const back =
-              (event.key === "ArrowUp" && view.endOfTextblock("up")) ||
-              (event.key === "ArrowLeft" && atDocStart);
-            const forward =
-              (event.key === "ArrowDown" && view.endOfTextblock("down")) ||
-              (event.key === "ArrowRight" && atDocEnd);
-            if ((back && extend(-1)) || (forward && extend(1))) {
-              event.preventDefault();
-              return true;
-            }
-          }
-        }
-
-        // Strzałki na krawędziach treści -> sąsiedni blok (płynne pisanie WP).
-        if (!event.shiftKey && ed.state.selection.empty) {
-          const sel = ed.state.selection;
-          const handlers = handlersRef.current;
-          const atDocStart = sel.from <= 1;
-          const atDocEnd = sel.to >= ed.state.doc.content.size - 1;
-          if (
-            handlers.onFocusPrevious &&
-            ((event.key === "ArrowUp" && view.endOfTextblock("up")) ||
-              (event.key === "ArrowLeft" && atDocStart))
-          ) {
-            if (handlers.onFocusPrevious()) {
-              event.preventDefault();
-              return true;
-            }
-          }
-          if (
-            handlers.onFocusNext &&
-            ((event.key === "ArrowDown" && view.endOfTextblock("down")) ||
-              (event.key === "ArrowRight" && atDocEnd))
-          ) {
-            if (handlers.onFocusNext()) {
-              event.preventDefault();
-              return true;
-            }
-          }
-        }
-
-        // Enter -> podział jak w WP: treść za kursorem przechodzi do NOWEGO
-        // akapitu pod nagłówkiem, nagłówek zatrzymuje część przed kursorem.
-        if (event.key === "Enter" && !event.shiftKey && handlersRef.current.onInsertAfter) {
-          event.preventDefault();
-          const { state } = ed;
-          const { from, to } = state.selection;
-          const end = state.doc.content.size;
-          const tailFragment = state.doc.slice(to, end).content;
-          const tailHtml = getHTMLFromFragment(tailFragment, state.schema);
-          const tail = /^\s*(<p>(\s|<br\s*\/?>)*<\/p>)?\s*$/i.test(tailHtml) ? "" : tailHtml;
-          if (from < end) ed.chain().focus().deleteRange({ from, to: end }).run();
-          handlersRef.current.onInsertAfter({
-            id: newBlockId(),
-            type: "paragraph",
-            data: { html: tail },
-          });
-          return true;
-        }
-
-        if (event.key === "Backspace" && ed.isEmpty && handlersRef.current.onDeleteEmpty) {
-          event.preventDefault();
-          handlersRef.current.onDeleteEmpty();
-          return true;
-        }
-
-        // Backspace na POCZĄTKU niepustego nagłówka -> scal z poprzednim.
-        if (
-          event.key === "Backspace" &&
-          !ed.isEmpty &&
-          ed.state.selection.empty &&
-          ed.state.selection.from <= 1 &&
-          handlersRef.current.onMergeWithPrevious
-        ) {
-          if (handlersRef.current.onMergeWithPrevious()) {
-            event.preventDefault();
-            return true;
-          }
-        }
-        return false;
-      },
+      handlePaste: (_view, event) => !!editor && pasteIntoText(editor, event, text.current),
+      handleKeyDown: (view, event) => !!editor && onTextKeyDown(editor, view, event, text.current),
     },
     onUpdate: ({ editor: ed }) => {
-      const next = stripParagraphWrapper(ed.getHTML());
-      const current = blockRef.current;
-      onChangeRef.current({ ...current, data: { ...current.data, text: next } });
+      const { block: current, onChange: change } = text.current.props;
+      change(withHtml(current, ed.getHTML()));
     },
   });
 
-  // Po synchronizacji treści przywracamy oczekujący fokus (scalenie/undo) -
-  // `setContent` mapuje selekcję na koniec dokumentu.
   useEffect(() => {
-    if (editor && text !== stripParagraphWrapper(editor.getHTML())) {
-      editor.commands.setContent(toParagraphDoc(text), { emitUpdate: false });
+    if (editor && html !== stripParagraphWrapper(editor.getHTML())) {
+      syncContent(editor, toParagraphDoc(html));
       reapplyPendingBlockFocus(block.id);
     }
-  }, [text, editor, block.id]);
+  }, [html, editor, block.id]);
 
   if (!editor) return null;
 
-  const isEmpty = editor.isEmpty;
+  /**
+   * Zaznaczenie koloruje się w tekście, a bez niego kolor dostaje cały blok
+   * (`data.color`) - tak samo czyta to strona.
+   */
+  const setColor = (value: string | null) => {
+    const set = (patch: Block["data"]) =>
+      onChange({ ...block, data: { ...block.data, ...patch } });
+    if (editor.state.selection.empty) {
+      set({ color: value ?? "" });
+      editor.commands.focus();
+    } else if (value) {
+      editor.chain().focus().setColor(value).run();
+    } else {
+      // „Wyczyść kolor" obiecuje brak koloru, a nagłówek może mieć go w obu
+      // miejscach. Jeden zapis: drugi, z `onUpdate`, nadpisałby pierwszy.
+      editor.chain().focus().unsetColor().setMeta("preventUpdate", true).run();
+      set({ color: "", text: stripParagraphWrapper(editor.getHTML()) });
+    }
+  };
 
   return (
     <div className="relative">
-      {isActive && <HeadingWidgetToolbar block={block} onChange={onChange} editor={editor} />}
+      {isActive ? (
+        <BlockToolbarControls>
+          <div role="group" aria-label={bt.t("blocks.settings.level")} className="flex">
+            {HEADING_LEVELS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={item === level}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (item !== level) onChange({ ...block, data: { ...block.data, level: item } });
+                }}
+                className={cn(
+                  "editor-panel-icon-button text-[12px] font-semibold",
+                  item === level && "bg-muted text-foreground",
+                )}
+              >
+                H{item}
+              </button>
+            ))}
+          </div>
+          <ToolbarDivider />
+          <TextToolbar editor={editor} blockColor={color} onColor={setColor} />
+        </BlockToolbarControls>
+      ) : null}
       <div
-        className={`cms-h${level} ${alignClass} relative`}
+        className={cn(`cms-h${level} relative`, alignClass(block))}
         style={color ? { color } : undefined}
         data-heading-level={level}
       >
         <EditorContent editor={editor} data-block-editable="true" />
-        {isEmpty && (
+        {editor.isEmpty ? (
           <span className="pointer-events-none absolute inset-0 select-none opacity-40">
             {bt.editor("heading", "placeholder", { level })}
           </span>
-        )}
+        ) : null}
       </div>
     </div>
   );

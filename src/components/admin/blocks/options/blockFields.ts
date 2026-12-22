@@ -2,11 +2,12 @@
 // Elementor. Formularz składa `BlockForm`, więc każdy blok ma te same kontrolki,
 // etykiety i odstępy, a nowy blok nie wymaga pisania formularza.
 //
-// `label`, `hint`, `placeholder` i etykiety opcji to KLUCZE słownika. Wartość
-// domyślna jest tą, którą przyjmuje strona, gdy pola nie ma w dokumencie -
-// panel nie może pokazywać innej niż rysuje renderer.
+// Napisy to klucze `blockForm.*` (`@/lib/i18n-block-forms`). Wartość domyślna
+// jest tą, którą przyjmuje strona, gdy pola nie ma w dokumencie - panel nie może
+// pokazywać innej niż rysuje renderer.
 import type { ComponentType } from "react";
 import type { Block, Json } from "@/lib/blocks/types";
+import type { BlockFormText } from "@/lib/i18n-block-forms";
 
 export type BlockData = Record<string, Json>;
 
@@ -15,19 +16,27 @@ export interface BlockFormProps {
   onChange: (next: Block) => void;
 }
 
+export type OptionTabId = "content" | "style" | "advanced";
+
 interface FieldBase {
   key: string;
-  label: string;
-  hint?: string;
-  /** Pole ma sens tylko przy tych danych (np. kolor wybranego wariantu). */
-  when?: (data: BlockData) => boolean;
+  label: BlockFormText;
+  hint?: BlockFormText;
+  /** Zakładka opcji; bez niej pole należy do treści. */
+  tab?: Exclude<OptionTabId, "content">;
   /** Tytuł zwijanej grupy; pola bez grupy stoją na początku. */
-  group?: string;
+  group?: BlockFormText;
+  /** Pole ma sens tylko przy tych danych (np. numer początkowy listy numerowanej). */
+  when?: (data: BlockData) => boolean;
+  /** Klucze, które przesłaniałyby nową wartość (np. typ zapisany przy każdej pozycji). */
+  clears?: readonly string[];
 }
 
+type OptionValue = string | number | boolean;
+
 export interface BlockFieldOption {
-  value: string;
-  label: string;
+  value: OptionValue;
+  label: BlockFormText;
 }
 
 export type BlockField = FieldBase &
@@ -35,13 +44,18 @@ export type BlockField = FieldBase &
     | { type: "text"; placeholder?: string; default?: string }
     | { type: "textarea"; placeholder?: string; rows?: number; mono?: boolean }
     /** Link: podpowiada strony i wpisy serwisu. */
-    | { type: "link"; placeholder?: string }
-    /** Obraz: wgranie, biblioteka mediów albo adres. */
-    | { type: "image" }
+    | { type: "link" }
+    /**
+     * Obraz: wgranie, biblioteka mediów albo adres. `measured` zapisuje obok
+     * wymiary pliku (`width`, `height`), żeby strona rezerwowała na niego miejsce.
+     */
+    | { type: "image"; measured?: boolean }
     /** Adres pliku (wideo, dźwięk, dokument), także z biblioteki mediów. */
     | { type: "file"; placeholder?: string }
     | { type: "icon" }
     | { type: "color" }
+    /** Nazwany kolor z palety motywu (`BLOCK_PALETTE_KEYS`). */
+    | { type: "palette" }
     | { type: "date"; time?: boolean }
     | { type: "switch"; default: boolean }
     | {
@@ -55,11 +69,13 @@ export type BlockField = FieldBase &
       }
     | {
         type: "select";
-        default: string;
+        default: OptionValue;
         options: readonly BlockFieldOption[];
-        /** Dane przechowują liczbę (np. poziom nagłówka). */
-        numeric?: boolean;
+        /** Wszystkie opcje widoczne naraz, jako przyciski - do czterech krótkich. */
+        segments?: boolean;
       }
+    /** Do lewej / do środka / do prawej. */
+    | { type: "align"; default: "left" | "center" }
     /** Lista napisów, jeden w wierszu. */
     | { type: "lines"; rows?: number }
     | {
@@ -67,8 +83,8 @@ export type BlockField = FieldBase &
         /** Pole pozycji, którego treść nazywa ją na zwiniętej liście. */
         titleKey: string;
         fields: readonly BlockField[];
-        /** Nowa pozycja; `t` tłumaczy na język TREŚCI, nie panelu. */
-        create: (t: (key: string) => string) => BlockData;
+        /** Nowa pozycja jest PUSTA: przykładowe teksty trafiały na stronę. */
+        create: () => BlockData;
         max?: number;
       }
   );

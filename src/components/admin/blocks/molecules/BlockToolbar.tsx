@@ -10,6 +10,7 @@ import { ChevronDown } from "lucide-react";
 import { ActionMenu } from "@/components/admin/editor-panel";
 import type { PanelIcon } from "@/components/admin/editor-panel/types";
 import { cn } from "@/lib/utils";
+import { ToolbarButton } from "../atoms/ToolbarButton";
 import type { BlockMenu } from "./blockMenu";
 
 /** Dłuższa lista (rodzaje wykresu) nie mieści się nad blokiem - jest w opcjach. */
@@ -21,17 +22,23 @@ interface Position {
   top: number;
 }
 
-/** Nad blokiem, do prawej; pod nim, gdy u góry ekranu nie ma już miejsca. */
+/** Nad blokiem, od jego lewej; pod nim, gdy u góry ekranu nie ma już miejsca. */
 function placeToolbar(row: DOMRect, bar: DOMRect): Position {
-  const right = Math.min(row.right - 4, window.innerWidth - EDGE);
-  const left = Math.max(EDGE, right - bar.width);
+  const left = Math.max(EDGE, Math.min(row.left, window.innerWidth - EDGE - bar.width));
   return {
     left: left - row.left,
     top: row.top < bar.height + EDGE ? row.height + 4 : -bar.height - 4,
   };
 }
 
-export function BlockToolbar({ icon: Icon, menu }: { icon?: PanelIcon; menu: BlockMenu }) {
+interface Props {
+  icon?: PanelIcon;
+  menu: BlockMenu;
+  /** Miejsce na przyciski edytora tekstu (`BlockToolbarControls`). */
+  slotRef: (node: HTMLElement | null) => void;
+}
+
+export function BlockToolbar({ icon: Icon, menu, slotRef }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<Position>({ left: 0, top: 0 });
@@ -76,6 +83,7 @@ export function BlockToolbar({ icon: Icon, menu }: { icon?: PanelIcon; menu: Blo
             icon,
             onSelect: () => menu.onTransform(type),
           }))}
+          keepFocus
           className="!w-auto gap-0.5 px-1.5"
         >
           {Icon ? <Icon className="h-4 w-4" /> : null}
@@ -107,26 +115,12 @@ export function BlockToolbar({ icon: Icon, menu }: { icon?: PanelIcon; menu: Blo
           })}
         </div>
       ) : null}
+      <div ref={slotRef} className="contents" />
       {menu
         .actions()
         .filter((action) => !action.overflow)
-        .map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            aria-label={action.label}
-            aria-pressed={action.pressed}
-            title={action.label}
-            disabled={action.disabled}
-            onClick={action.onSelect}
-            className={cn(
-              "editor-panel-icon-button",
-              action.pressed && "bg-muted text-foreground",
-              action.danger && "hover:!bg-destructive/10 hover:!text-destructive",
-            )}
-          >
-            <action.icon className="h-4 w-4" />
-          </button>
+        .map(({ id, onSelect, overflow: _overflow, ...action }) => (
+          <ToolbarButton key={id} onClick={onSelect} {...action} />
         ))}
     </div>
   );

@@ -3,6 +3,7 @@
 import { memo, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
+import "@/lib/i18n-block-forms";
 import {
   DndContext,
   KeyboardSensor,
@@ -159,7 +160,10 @@ const BlockRow = memo(function BlockRow({ block, active, selected, nested }: Row
           actions: () => actions(id),
           transforms: transforms.options(block),
           onTransform: (next) => transforms.apply(block, next),
-          variants: getBlockVariants(type) ?? [],
+          variants: (getBlockVariants(type) ?? []).map((variant) => ({
+            ...variant,
+            label: t(variant.label),
+          })),
           variant: typeof block.data?.variant === "string" ? block.data.variant : undefined,
           onVariantChange: (variant) =>
             ops.replace(id, { ...block, data: { ...block.data, variant } }, true),
@@ -171,7 +175,7 @@ const BlockRow = memo(function BlockRow({ block, active, selected, nested }: Row
           block={block}
           isActive={active}
           onChange={(next) => ops.replace(id, next)}
-          onTransform={(replacement) => ops.replaceWith(id, replacement)}
+          onTransform={(replacement, caret) => ops.replaceWith(id, replacement, caret)}
           onInsertAfter={(next) => ops.insert({ place: "after", id }, [next], "start")}
           onDeleteEmpty={() => ops.deleteEmpty(id)}
           onMergeWithPrevious={() => ops.mergeWithPrevious(id)}

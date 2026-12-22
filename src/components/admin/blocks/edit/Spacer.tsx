@@ -1,51 +1,22 @@
-import type { Block } from "@/lib/blocks/types";
-import { useBlocksI18n } from "@/lib/blocks/i18n";
+// Odstęp w kanwie: na stronie to puste miejsce, więc tutaj ma obrys i podaną
+// wysokość. Wartość ustawia się w opcjach po lewej.
 import { num } from "@/components/blocks/renderer/data";
+import type { Block } from "@/lib/blocks/types";
 
-interface Props {
-  block: Block;
-  onChange: (next: Block) => void;
-}
+export const SPACER_HEIGHT = { min: 4, max: 400, default: 40 } as const;
 
-/** Zakres suwaka - etykieta i podgląd pokazują wartość, którą suwak umie przedstawić. */
-const HEIGHT_MIN = 8;
-const HEIGHT_MAX = 400;
-const HEIGHT_DEFAULT = 40;
-
-export function SpacerBlock({ block, onChange }: Props) {
-  const i18n = useBlocksI18n();
-  const label = i18n.editor("spacer", "heightLabel");
-  // Wysokość czyta TEN SAM `num`, co render publiczny (`renderSpacer`): napis,
-  // którego `Number()` nie przeczyta („wysoko", „33,5"), to wartość domyślna,
-  // a liczba spoza zakresu - najbliższy kraniec suwaka. Wcześniej
-  // `Number("wysoko")` dawało `NaN` i w podglądzie (element bez wysokości),
-  // i w etykiecie („NaNpx"), a suwak stał w pozycji domyślnej przeglądarki -
-  // dwie różne wartości tego samego pola naraz.
+export function SpacerBlock({ block }: { block: Block }) {
+  // Ten sam odczyt co `renderSpacer`: wartość nieliczbowa to domyślna.
   const height = Math.min(
-    HEIGHT_MAX,
-    Math.max(HEIGHT_MIN, num(block.data, "height", HEIGHT_DEFAULT)),
+    SPACER_HEIGHT.max,
+    Math.max(SPACER_HEIGHT.min, num(block.data, "height", SPACER_HEIGHT.default)),
   );
   return (
-    <div className="group relative">
-      <div
-        className="w-full bg-muted/40 border border-dashed border-border rounded transition-colors group-hover:bg-muted/60"
-        style={{ height }}
-      />
-      <div className="flex items-center gap-2 mt-1 text-xs">
-        <label className="text-muted-foreground">{label}</label>
-        <input
-          type="range"
-          aria-label={label}
-          min={HEIGHT_MIN}
-          max={HEIGHT_MAX}
-          value={height}
-          onChange={(e) =>
-            onChange({ ...block, data: { ...block.data, height: Number(e.target.value) } })
-          }
-          className="flex-1"
-        />
-        <span className="font-mono w-12 text-right">{height}px</span>
-      </div>
+    <div
+      className="flex items-center justify-center overflow-hidden rounded border border-dashed border-border bg-muted/40 text-[12px] text-muted-foreground"
+      style={{ height }}
+    >
+      {height >= 20 ? `${height} px` : null}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { BlockContextMenu } from "./BlockContextMenu";
 import type { BlockMenu } from "./blockMenu";
 import { BlockToolbar } from "./BlockToolbar";
+import { BlockToolbarSlotProvider } from "./BlockToolbarSlot";
 
 interface Props {
   id: string;
@@ -56,6 +57,7 @@ export function SortableBlockItem({
   });
   const rowRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState("");
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   const dragLabel = t("blocks.actions.dragNamed", { name: label });
 
   return (
@@ -115,7 +117,7 @@ export function SortableBlockItem({
           >
             <GripVertical className="h-4 w-4" />
           </button>
-          {active ? <BlockToolbar icon={icon} menu={menu} /> : null}
+          {active ? <BlockToolbar icon={icon} menu={menu} slotRef={setToolbarSlot} /> : null}
           <div
             data-block-hidden={hidden || undefined}
             // W polu tekstowym prawy przycisk zostaje przeglądarce: tam są
@@ -124,7 +126,7 @@ export function SortableBlockItem({
               if (isEditableTarget(e.target)) e.stopPropagation();
             }}
           >
-            {children}
+            <BlockToolbarSlotProvider value={toolbarSlot}>{children}</BlockToolbarSlotProvider>
           </div>
         </div>
       </ContextMenuTrigger>
