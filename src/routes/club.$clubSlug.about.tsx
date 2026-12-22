@@ -1,9 +1,10 @@
-// /club/$clubSlug/about - zasady, dołączenie, poziom powiadomień.
+// /club/$clubSlug/about - wizytówka klubu (z edycją okładki), zasady,
+// dołączenie, poziom powiadomień.
 //
 // Zasady pokazujemy PRZED wejściem, nie po. To nie jest uprzejmość: przy
 // usunięciu konta treść zostaje w klubie (anonimizacja autorstwa, V1 §7),
 // a to wymaga zgody wyrażonej wcześniej, nie domniemanej później.
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ArrowLeft, ScrollText } from "lucide-react";
@@ -22,6 +23,7 @@ import {
 import { ClubEnumSelect } from "@/components/clubs/molecules/ClubEnumSelect";
 import { CLUB_NOTIFY_LEVELS } from "@/lib/clubs/types";
 import {
+  CLUB_RULES_ANCHOR,
   clubAboutAction,
   clubAboutErrorKey,
   clubAboutTermKeys,
@@ -30,10 +32,11 @@ import {
   myClubNotifyLevel,
 } from "@/lib/clubs/aboutView";
 import { ClubErrorNotice } from "@/components/clubs/molecules/ClubErrorNotice";
+import { ClubHubIdentity } from "@/components/clubs/molecules/ClubHubIdentity";
 import { buildClubHead } from "@/lib/clubs/clubHead";
 import { clubHeadLoader } from "@/lib/clubs/clubHeadLoader";
 import { ensureClubI18n } from "@/lib/i18n-club";
-import { uiLang } from "@/lib/i18n/format";
+import { uiLang, uiLocale } from "@/lib/i18n/format";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 
 export const Route = createFileRoute("/club/$clubSlug/about")({
@@ -54,7 +57,11 @@ function ClubAbout() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const { clubSlug } = Route.useParams();
+  // Serwer zna tylko gościa - sesja z pamięci przed hydratacją zmieniałaby
+  // pierwszy render (karta akcji) i zrywała hydratację.
   const { session } = useAuth();
+  const hydrated = useHydrated();
+  const signedIn = hydrated && Boolean(session);
 
   const clubQ = useClubBySlug(clubSlug);
   const club = clubQ.data ?? null;
@@ -65,7 +72,7 @@ function ClubAbout() {
   // Poziom powiadomień, panel akcji i lista warunków członkostwa mieszkają
   // w `lib/clubs/aboutView` - tam jest też zapisane, dlaczego każda z tych
   // reguł jest regułą (m.in. defekt literału "digest" w tej kontrolce).
-  const membershipsQ = useMyClubMemberships(Boolean(session));
+  const membershipsQ = useMyClubMemberships(signedIn);
   const myNotifyLevel = myClubNotifyLevel(membershipsQ.data, club?.id);
 
   if (clubQ.isPending) {
@@ -97,7 +104,7 @@ function ClubAbout() {
   const rules = pickLocalized(club, "rules", lang);
   const description = pickLocalized(club, "description", lang);
   const action = clubAboutAction({
-    signedIn: Boolean(session),
+    signedIn,
     myStatus: club.my_status,
     joinPolicy: club.join_policy,
   });
@@ -111,7 +118,7 @@ function ClubAbout() {
         </Link>
       </Button>
 
-      <h1 className="text-3xl font-semibold">{pickLocalized(club, "name", lang)}</h1>
+      <ClubHubIdentity club={club} locale={uiLocale(i18n.language)} showAboutLink={false} />
 
       <div className="mt-3 flex flex-wrap gap-2">
         {clubAboutTermKeys(club).map((key) => (
@@ -126,7 +133,7 @@ function ClubAbout() {
       ) : null}
 
       {rules ? (
-        <Card className="mt-6">
+        <Card id={CLUB_RULES_ANCHOR} className="mt-6 scroll-mt-24">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <ScrollText className="h-4 w-4" />

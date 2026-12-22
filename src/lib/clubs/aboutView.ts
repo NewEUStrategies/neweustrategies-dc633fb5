@@ -34,6 +34,9 @@
 // CZYTAJĄ.
 import { toClubInviteError, toClubNotifyLevel, type ClubNotifyLevel } from "./types";
 
+/** Kotwica karty zasad - trafia do niej menu w nagłówku huba. */
+export const CLUB_RULES_ANCHOR = "zasady";
+
 /** Status członkostwa, który znaczy „jestem w tym klubie". */
 const ACTIVE_STATUS = "active";
 
