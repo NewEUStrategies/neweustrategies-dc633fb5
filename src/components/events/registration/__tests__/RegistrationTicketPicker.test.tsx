@@ -211,6 +211,16 @@ describe("karta biletu w języku widza", () => {
     expect(screen.queryByText("Bilet standardowy")).not.toBeInTheDocument();
   });
 
+  it("REGRESJA: kropka wybranego biletu ma kolor wydarzenia i nie ma ramki", () => {
+    // Klasę `bg-primary` motyw podmienia na kolor przycisków serwisu, a ramka
+    // zostawała w kolorze wydarzenia: granatowy obrys na pomarańczowej kropce.
+    wybor({ value: "t-standard" });
+
+    const kropka = karta("Bilet standardowy").querySelector('span[aria-hidden="true"]');
+    expect(kropka).toHaveClass("border-transparent", "bg-[var(--primary)]");
+    expect(kropka).not.toHaveClass("bg-primary");
+  });
+
   it("bilet bez opisu i korzyści nie rysuje pustych bloków", () => {
     wybor();
 

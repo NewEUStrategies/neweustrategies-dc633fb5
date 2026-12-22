@@ -44,7 +44,7 @@ export function CareerFormStepper({
                   <span
                     className={cn(
                       "flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border text-xs font-bold tabular-nums transition-colors duration-300",
-                      done && "border-primary bg-primary text-primary-foreground",
+                      done && "border-transparent bg-primary text-primary-foreground",
                       isCurrent && "border-primary bg-primary/10 text-primary",
                       !done && !isCurrent && "border-border/80 text-muted-foreground",
                     )}

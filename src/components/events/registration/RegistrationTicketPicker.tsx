@@ -242,11 +242,16 @@ export function RegistrationTicketPicker({
                     disabled={!selectable}
                     onChange={() => onChange(ticket.id)}
                   />
+                  {/* Kolor akcji wydarzenia wprost, nie klasą `bg-primary`: globalna
+                      reguła podmienia ją na kolor przycisków serwisu i kropka
+                      miała wtedy ciemną ramkę na pomarańczowym tle. */}
                   <span
                     aria-hidden="true"
                     className={[
                       "h-4 w-4 shrink-0 rounded-full border",
-                      checked ? "border-primary bg-primary" : "border-muted-foreground/50",
+                      checked
+                        ? "border-transparent bg-[var(--primary)]"
+                        : "border-muted-foreground/50",
                     ].join(" ")}
                   />
                   {name}
