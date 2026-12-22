@@ -128,6 +128,7 @@ vi.mock("@/components/mobile/bottomBar/LiveTabBadge", () => ({
   LiveTabBadge: () => null,
 }));
 
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import { WorkspaceDock } from "../WorkspaceDock";
 import { openChatWindow } from "@/lib/chat/chatDockBus";
 import { minimizedChatsStore } from "@/lib/chat/minimizedChats";
@@ -205,6 +206,20 @@ describe("bramka gościa", () => {
     h.uid = null;
     const { container } = renderDock();
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("telefon trzymany poziomo", () => {
+  it("pasek znika na czas pisania i wraca po schowaniu klawiatury", () => {
+    const phone = stubTouchScreen(844, 390);
+    renderDock();
+    const bar = document.querySelector<HTMLElement>("[data-workspace-dock]");
+    expect(bar?.style.display).toBe("");
+    phone.resize(844, 200);
+    expect(bar?.style.display).toBe("none");
+    phone.resize(844, 390);
+    expect(bar?.style.display).toBe("");
+    vi.unstubAllGlobals();
   });
 });
 

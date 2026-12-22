@@ -25,6 +25,7 @@
 // imiona zmyślone, treści zmyślone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { realT } from "@/test/i18nReal";
@@ -886,6 +887,18 @@ describe("stopka - potwierdzenia odczytu", () => {
     renderList({ messages: [mine], peerLastReadAt: agoIso(30_000) });
 
     expect(screen.getByText(L.seen)).toBeTruthy();
+  });
+
+  it("telefon poziomo z klawiaturą: wiersz potwierdzenia oddaje miejsce wiadomościom", () => {
+    const phone = stubTouchScreen(844, 390);
+    const mine = chatMessage({ id: "m-1", sender_id: CHAT_IDS.me, created_at: agoIso(60_000) });
+    renderList({ messages: [mine], peerLastReadAt: agoIso(30_000) });
+
+    const row = () => screen.getByText(L.seen).parentElement;
+    expect(row()).not.toHaveClass("hidden");
+    phone.resize(844, 200);
+    expect(row()).toHaveClass("hidden");
+    vi.unstubAllGlobals();
   });
 
   it("odczyt SPRZED ostatniej własnej wiadomości nie kłamie o wyświetleniu", () => {

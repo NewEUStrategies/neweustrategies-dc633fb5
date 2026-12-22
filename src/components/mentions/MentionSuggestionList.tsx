@@ -30,6 +30,9 @@ import { cn } from "@/lib/utils";
 
 ensureI18n();
 
+/** Najmniejsza widoczna pozycja (px): tyle, żeby dało się przeczytać nazwę. */
+const ONE_OPTION = 36;
+
 export interface MentionSuggestionListProps {
   listId: string;
   suggestions: MentionSuggestion[];
@@ -39,6 +42,8 @@ export interface MentionSuggestionListProps {
   onChoose: (s: MentionSuggestion) => void;
   /** Strona pola, po której stoi lista (domyślnie pod nim). */
   placement?: "bottom" | "top";
+  /** Nad polem nie ma miejsca nawet na jedną pozycję: Enter wybierałby w ciemno. */
+  onNoRoom?: () => void;
   /** Nazwa listy dla czytnika ekranu; domyślna mówi o osobach i firmach. */
   label?: string;
 }
@@ -147,6 +152,7 @@ export function MentionSuggestionList({
   onHighlight,
   onChoose,
   placement = "bottom",
+  onNoRoom,
   label,
 }: MentionSuggestionListProps) {
   const { t, i18n } = useTranslation();
@@ -162,6 +168,11 @@ export function MentionSuggestionList({
     },
     [measureRef],
   );
+
+  const cramped = room !== null && room < ONE_OPTION;
+  useEffect(() => {
+    if (cramped) onNoRoom?.();
+  }, [cramped, onNoRoom]);
 
   // Strzałka schodzi poniżej widocznego kawałka listy. Przewijamy samą listę;
   // `scrollIntoView` ruszyłby też stronę pod nią.

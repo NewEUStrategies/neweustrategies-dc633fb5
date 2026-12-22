@@ -15,6 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceClock } from "@/test/time";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
@@ -732,6 +733,32 @@ describe("wstawianie emotki z pickera", () => {
   });
 });
 
+describe("telefon trzymany poziomo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const row = () => textarea().parentElement?.parentElement;
+
+  it("pole i narzędzia stoją w jednym rzędzie", () => {
+    const phone = stubTouchScreen(844, 390);
+    renderComposer();
+    expect(row()).toHaveClass("items-end");
+    expect(row()).not.toHaveClass("flex-col");
+    expect(textarea().parentElement).toHaveClass("flex-1");
+
+    phone.resize(390, 664);
+    expect(row()).toHaveClass("flex-col");
+  });
+
+  it("przy klawiaturze długi tekst nie zabiera miejsca wiadomościom", () => {
+    const phone = stubTouchScreen(844, 390);
+    renderComposer();
+    expect(textarea()).toHaveClass("max-h-[120px]");
+    phone.resize(844, 200);
+    expect(textarea()).toHaveClass("max-h-14");
+    expect(row()).toHaveClass("py-0");
+    expect(row()?.parentElement).toHaveClass("py-1");
+  });
+});
+
 describe("sesja anonimowa", () => {
   it("bez zalogowanego użytkownika pole startuje puste i nie zapisuje wersji roboczej", () => {
     h.auth.user = null;
@@ -745,6 +772,18 @@ describe("sesja anonimowa", () => {
 });
 
 describe("wzmianki w kręgu", () => {
+  /** Odległość pola od góry okna - happy-dom nie liczy układu. */
+  let fieldTop = 400;
+  beforeEach(() => {
+    fieldTop = 400;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, fieldTop),
+    );
+  });
+  afterEach(() => {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore();
+  });
+
   const person = (slug: string, name: string): MentionCandidate => ({
     kind: "person",
     slug,
@@ -779,6 +818,22 @@ describe("wzmianki w kręgu", () => {
     expect(props.onSend).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "text", body: "Cześć @lukasz-przykladowy" }),
     );
+  });
+
+  it("lista bez miejsca nad polem znika, a Enter wysyła wiadomość", async () => {
+    fieldTop = 20;
+    const { props } = renderComposer({ mentionables: circle });
+    type("Cześć @lu");
+    await waitFor(() => expect(textarea()).toHaveAttribute("aria-expanded", "false"));
+    expect(list()).toBeNull();
+
+    enter();
+    expect(props.onSend).toHaveBeenCalledWith(expect.objectContaining({ body: "Cześć @lu" }));
+
+    // Gdy miejsce wróci (klawiatura schowana), następna litera znów podpowiada.
+    fieldTop = 400;
+    type("@an");
+    expect(await openList()).toBeInTheDocument();
   });
 
   it("Enter zgłoszony w trakcie składania słowa na telefonie też nie wysyła", async () => {

@@ -62,7 +62,13 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
         </label>
       </div>
 
-      <div className="h-[216px] overflow-y-auto overscroll-contain">
+      <div
+        className="h-[216px] overflow-y-auto overscroll-contain"
+        // Telefon poziomo nie ma tylu pikseli nad polem; 8rem to szukanie i zakładki.
+        style={{
+          maxHeight: "calc(var(--radix-popover-content-available-height, 100dvh) - 8rem)",
+        }}
+      >
         {hits ? (
           hits.length > 0 ? (
             renderGrid(hits)
@@ -78,7 +84,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
 
       {!hits && (
         <div
-          className="flex items-center justify-between border-t border-border/60 px-1.5 py-1"
+          className="flex items-center justify-between overflow-x-auto border-t border-border/60 px-1.5 py-1"
           role="tablist"
           aria-label={t("chat.emoji")}
         >
@@ -92,7 +98,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
               title={t(`chat.emojiCategories.${c.id}`)}
               onClick={() => setCategory(c.id)}
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-[6px] text-sm leading-none transition-colors",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-sm leading-none transition-colors",
                 c.id === category ? "bg-muted" : "opacity-60 hover:opacity-100 hover:bg-muted/60",
               )}
             >

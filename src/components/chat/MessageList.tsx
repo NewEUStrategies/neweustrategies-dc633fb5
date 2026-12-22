@@ -19,6 +19,7 @@ import { wallpaperClass, type ChatWallpaperId } from "@/lib/chat/themes";
 import { crossesDay, dayLabel, sameGroup, type ChatLang } from "@/lib/chat/time";
 import type { ChatMessage, PeerProfile, ReactionRow } from "@/lib/chat/types";
 import { isCoarsePointer } from "@/lib/react/isCoarsePointer";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/react/useLowTouchScreen";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./ChatAvatar";
 import { MessageBubble } from "./MessageBubble";
@@ -312,6 +313,7 @@ export function MessageList(props: MessageListProps) {
     (id: string) => setTouchActions((open) => (open?.id === id ? null : { id, mode: "actions" })),
     [],
   );
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
   const requestReactions = useCallback(
     (message: ChatMessage) => setTouchActions({ id: message.id, mode: "react" }),
     [],
@@ -700,7 +702,13 @@ export function MessageList(props: MessageListProps) {
               })}
             </div>
 
-            <div className="mt-1 flex min-h-[18px] items-center justify-end pr-0.5">
+            {/* Przy klawiaturze w poziomie stan wysyłki mówi już sam dymek. */}
+            <div
+              className={cn(
+                "mt-1 flex min-h-[18px] items-center justify-end pr-0.5",
+                keyboard && "hidden",
+              )}
+            >
               {lastMine?.pending ? (
                 <span className="text-[10px] text-muted-foreground">{t("chat.sending")}</span>
               ) : seen ? (

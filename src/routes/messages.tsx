@@ -2,7 +2,7 @@
 // content is gated by AuthGate and the route is noindex + robots-disallowed,
 // so nothing here is visible to anonymous visitors or crawlers.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -31,6 +31,11 @@ import { useMyExpertRequests } from "@/lib/chat/useExpertRequests";
 import { NotificationsCenter } from "@/components/notifications/NotificationsCenter";
 import { CommunityDisabled } from "@/components/community/CommunityDisabled";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
+import {
+  LANDSCAPE_KEYBOARD,
+  LANDSCAPE_PHONE,
+  useLowTouchScreen,
+} from "@/lib/react/useLowTouchScreen";
 import { useTopOffsetVar } from "@/lib/react/useTopOffsetVar";
 import { useAuth } from "@/hooks/useAuth";
 import { conversationDisplay, isGroupView } from "@/lib/chat/display";
@@ -168,6 +173,20 @@ function MessagesInner() {
   // Na telefonie otwarty wątek ma własną strzałkę powrotu, więc zakładki
   // i link do profilu oddają miejsce wiadomościom.
   const phoneThread = activeView === "chats" && !!selected;
+  // Telefon poziomo: nagłówek strony z dokiem zabierały niemal cały ekran, więc
+  // czat staje na nagłówku i sięga od góry do paska doku.
+  const landscape = useLowTouchScreen(LANDSCAPE_PHONE) && activeView === "chats";
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD) && landscape;
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  // Nazwa przejścia widoku robi z `<main>` osobną warstwę pod nagłówkiem i czat
+  // nie wyszedłby ponad niego żadnym `z-index`.
+  useLayoutEffect(() => {
+    const main = landscape ? pageRef.current?.closest("main") : null;
+    if (!main) return undefined;
+    const name = main.style.getPropertyValue("view-transition-name");
+    main.style.setProperty("view-transition-name", "none");
+    return () => main.style.setProperty("view-transition-name", name);
+  }, [landscape]);
   // Wyszukiwanie w TREŚCI wiadomości (FTS przez search_messages) obok
   // istniejącego filtra nazw rozmów - jedno pole, dwie sekcje wyników.
   const debouncedFilter = useDebouncedValue(filter, 220);
@@ -291,57 +310,79 @@ function MessagesInner() {
   ];
 
   return (
-    <div className="container mx-auto max-w-page-[72rem] px-2 py-4 sm:px-4 sm:py-6">
-      {/* Powrót do profilu - spójny z layoutem breadcrumbs, kompaktowy. */}
-      <div className={cn("mb-3", phoneThread && "hidden md:block")}>
-        <Link
-          to="/profile"
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]"
-          aria-label={t("chat.backToProfile")}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-          {t("chat.backToProfile")}
-        </Link>
-      </div>
-      {/* Segmentowane taby widoków: pigułka z aktywnym tłem i licznikami. */}
+    <div
+      ref={pageRef}
+      className={
+        landscape
+          ? "fixed inset-x-0 top-0 z-40 flex flex-col bg-background"
+          : "container mx-auto max-w-page-[72rem] px-2 py-4 sm:px-4 sm:py-6"
+      }
+      style={
+        landscape
+          ? {
+              bottom: keyboard ? 0 : "var(--mbb-reserve, 0px)",
+              padding: "0 env(safe-area-inset-right) 0 env(safe-area-inset-left)",
+            }
+          : undefined
+      }
+    >
       <div
-        role="tablist"
-        aria-label={t("chat.messages")}
-        className={cn(
-          "mb-3 max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-1 text-sm",
-          phoneThread ? "hidden md:inline-flex" : "inline-flex",
-        )}
+        className={landscape ? (keyboard ? "hidden" : "flex items-center gap-2 px-1") : undefined}
       >
-        {viewTabs.map(({ id, label, icon: Icon, badge }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={activeView === id}
-            onClick={() => setActiveView(id)}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium transition-all",
-              activeView === id
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
-            )}
+        {/* Powrót do profilu - spójny z layoutem breadcrumbs, kompaktowy. */}
+        <div className={cn("mb-3", phoneThread && "hidden md:block", landscape && "mb-0")}>
+          <Link
+            to="/profile"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--brand)]/10 hover:text-[var(--brand)]"
+            aria-label={t("chat.backToProfile")}
           >
-            <Icon className="h-3.5 w-3.5" aria-hidden />
-            {label}
-            {!!badge && badge > 0 && (
-              <span
-                className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-md bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
-                aria-label={t("chat.unread", { count: badge })}
-              >
-                {badge > 99 ? "99+" : badge}
-              </span>
-            )}
-          </button>
-        ))}
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+            {t("chat.backToProfile")}
+          </Link>
+        </div>
+        {/* Segmentowane taby widoków: pigułka z aktywnym tłem i licznikami. */}
+        <div
+          role="tablist"
+          aria-label={t("chat.messages")}
+          className={cn(
+            "mb-3 max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border/60 bg-muted/40 p-1 text-sm",
+            phoneThread ? "hidden md:inline-flex" : "inline-flex",
+            landscape && "mb-0",
+          )}
+        >
+          {viewTabs.map(({ id, label, icon: Icon, badge }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeView === id}
+              onClick={() => setActiveView(id)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium transition-all",
+                activeView === id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden />
+              {label}
+              {!!badge && badge > 0 && (
+                <span
+                  className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-md bg-[var(--brand)] px-1 text-[10px] font-semibold leading-none text-white"
+                  aria-label={t("chat.unread", { count: badge })}
+                >
+                  {badge > 99 ? "99+" : badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       <div
         ref={shellRef}
         className="chat-inbox-shell flex overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl"
+        // Wprost w stylu, bo wysokość powłoki nadaje arkusz spoza warstw Tailwinda.
+        style={landscape ? { flex: 1, height: "auto", minHeight: 0, borderRadius: 0 } : undefined}
       >
         {activeView === "notifications" ? (
           <div className="w-full min-w-0">

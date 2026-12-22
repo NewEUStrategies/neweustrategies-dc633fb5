@@ -21,6 +21,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/hooks/useAuth";
 import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
+import {
+  LANDSCAPE_KEYBOARD,
+  LANDSCAPE_PHONE,
+  useLowTouchScreen,
+} from "@/lib/react/useLowTouchScreen";
 import "@/lib/i18n-chat";
 import {
   ATTACHMENT_ACCEPT,
@@ -129,6 +134,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useFieldAboveKeyboard(textareaRef);
+  // Telefon poziomo: pole i narzędzia w jednym rzędzie, bo wysokość należy się
+  // wiadomościom.
+  const landscape = useLowTouchScreen(LANDSCAPE_PHONE);
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTypingRef = useRef(0);
 
@@ -398,7 +407,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
 
   return (
-    <div className="border-t border-border/60 bg-card px-2 pb-2 pt-1.5">
+    <div className={cn("border-t border-border/60 bg-card px-2 pb-2 pt-1.5", keyboard && "py-1")}>
       {replyBar.kind === "editing" && (
         <div className="mb-1.5 flex items-center justify-between gap-2 rounded-[6px] bg-muted/60 px-2.5 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
@@ -512,7 +521,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ) : (
         // Card-style composer: pełnej szerokości pole tekstowe, a pod nim pasek
         // narzędzi (emoji + załącznik po lewej, mikrofon/wyślij po prawej).
-        <div className="flex w-full flex-col gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors">
+        <div
+          className={cn(
+            "flex w-full gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors",
+            landscape ? "items-end" : "flex-col",
+            keyboard && "py-0",
+          )}
+        >
           <input
             ref={fileInputRef}
             type="file"
@@ -526,7 +541,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           />
 
           {/* `flex`, bo pole w zwykłym bloku dostaje pod spodem lukę linii. */}
-          <div className="relative flex">
+          <div className={cn("relative flex", landscape && "min-w-0 flex-1")}>
             <textarea
               data-chat-composer-input
               ref={mention.setTextarea}
@@ -582,7 +597,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               aria-label={staged ? t("chat.caption.placeholder") : t("chat.inputPlaceholder")}
               // Globalne 5rem dla pól wielowierszowych zabierałoby na telefonie miejsce
               // wiadomościom; pole i tak rośnie z treścią (`resize`).
-              className="max-h-[120px] w-full resize-none border-none bg-transparent px-1 py-1 leading-relaxed shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0 pointer-coarse:min-h-11"
+              className={cn(
+                "max-h-[120px] w-full resize-none border-none bg-transparent px-1 py-1 leading-relaxed shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0 pointer-coarse:min-h-11",
+                keyboard && "max-h-14",
+              )}
             />
             {mention.open && (
               <Suspense fallback={null}>
@@ -595,12 +613,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   highlight={mention.highlight}
                   onHighlight={mention.setHighlight}
                   onChoose={mention.choose}
+                  onNoRoom={mention.dismiss}
                 />
               </Suspense>
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="flex items-center gap-0.5">
               <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
                 <PopoverTrigger asChild>
@@ -702,7 +721,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 ) : (
                   <Send className="h-4 w-4" aria-hidden />
                 )}
-                <span className="hidden sm:inline">
+                <span className={cn("hidden", !landscape && "sm:inline")}>
                   {editing ? t("chat.saveEdit") : t("chat.send")}
                 </span>
               </button>

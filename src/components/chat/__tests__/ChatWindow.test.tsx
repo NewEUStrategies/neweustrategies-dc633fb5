@@ -16,6 +16,7 @@
 // renderuje ich wnętrzności po raz drugi.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
@@ -309,6 +310,18 @@ describe("ChatWindow - nagłówek wątku bezpośredniego", () => {
     renderWindow();
     expect(screen.queryByRole("button", { name: chatPl.chat.messages })).toBeNull();
   });
+});
+
+it("telefon poziomo z klawiaturą: nagłówek wątku oddaje miejsce wiadomościom", () => {
+  const phone = stubTouchScreen(844, 390);
+  renderWindow();
+  const menu = () => screen.queryByRole("button", { name: chatPl.chat.menu.title });
+  expect(menu()).toBeInTheDocument();
+  phone.resize(844, 200);
+  expect(menu()).toBeNull();
+  phone.resize(844, 390);
+  expect(menu()).toBeInTheDocument();
+  vi.unstubAllGlobals();
 });
 
 describe("ChatWindow - nagłówek kręgu", () => {

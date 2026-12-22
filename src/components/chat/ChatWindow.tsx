@@ -88,6 +88,7 @@ import { memberMentionCandidates, mentionNameMap } from "@/lib/mentions/memberCa
 import { useMessageReportsAvailable } from "@/lib/network/useConnections";
 import type { ChatLang } from "@/lib/chat/time";
 import type { ChatMessage } from "@/lib/chat/types";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/react/useLowTouchScreen";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BlockedComposerNotice } from "./BlockedComposerNotice";
@@ -158,6 +159,7 @@ export function ChatWindow(props: ChatWindowProps) {
     () => (isGroup && uid ? [...peerIds, uid] : peerIds),
     [isGroup, uid, peerIds],
   );
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
   const peersQ = usePeerProfiles(profileIds);
   const nicknamesQ = useNicknames();
   const conversationNicknames = nicknamesQ.data?.get(conversationId);
@@ -694,7 +696,8 @@ export function ChatWindow(props: ChatWindowProps) {
     </>
   );
 
-  const header = (
+  // Klawiatura w poziomie zostawia ok. 200 px: na pole i wiadomości, bez nagłówka.
+  const header = keyboard ? null : (
     <ChatWindowHeader
       variant={variant}
       name={peerName}

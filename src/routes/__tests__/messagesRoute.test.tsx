@@ -45,6 +45,7 @@ import { chatPl } from "@/lib/i18n-chat";
 import { communityPl } from "@/lib/i18n-community";
 import { errorCopy } from "@/lib/errorCopy";
 import { realT } from "@/test/i18nReal";
+import { stubTouchScreen } from "@/test/lowTouchScreen";
 import { renderRoute, routeMeta, routeSearchValidator } from "@/test/routeHarness";
 import {
   CHAT_IDS,
@@ -569,6 +570,28 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     await mountMessages("/messages");
     expect(profileRow()).not.toHaveClass("hidden");
     expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
+  });
+
+  it("telefon poziomo: czat staje na nagłówku strony, a przy klawiaturze zostaje sam wątek", async () => {
+    const phone = stubTouchScreen(844, 390);
+    h.views = [zofiaThread()];
+    await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
+    const tabs = screen.getByRole("tablist").parentElement;
+    const page = tabs?.parentElement;
+
+    expect(page).toHaveClass("fixed", "top-0");
+    // Pasek doku zostaje pod spodem: tędy wychodzi się ze strony.
+    expect(page?.style.bottom).toBe("var(--mbb-reserve, 0px)");
+    expect(tabs).not.toHaveClass("hidden");
+
+    phone.resize(844, 200);
+    expect(page?.style.bottom).toBe("0px");
+    expect(tabs).toHaveClass("hidden");
+
+    phone.resize(390, 664);
+    expect(page).not.toHaveClass("fixed");
+    vi.unstubAllGlobals();
   });
 
   it("lista rozmów jest podpięta pod aktualizacje na żywo", async () => {

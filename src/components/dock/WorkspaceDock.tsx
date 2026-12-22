@@ -89,6 +89,7 @@ import {
   visibleBottomBarItems,
   type MobileBottomBarConfig,
 } from "@/lib/mobileBottomBar/config";
+import { LANDSCAPE_KEYBOARD, useLowTouchScreen } from "@/lib/react/useLowTouchScreen";
 import { cn } from "@/lib/utils";
 import { DockTabSeparator } from "./atoms/DockTabSeparator";
 import { DockDrawerSkeleton, DockPanelSkeleton } from "./atoms/DockPanelSkeleton";
@@ -375,7 +376,9 @@ export function WorkspaceDock() {
     if (state.open !== null && state.open !== "chat") setShownTool(state.open as MemberTool);
   }, [state.open]);
 
-  const offset = barHeight || FALLBACK_BAR_HEIGHT;
+  // Telefon poziomo z klawiaturą: pasek zabierałby czwartą część tego, co zostało.
+  const keyboard = useLowTouchScreen(LANDSCAPE_KEYBOARD);
+  const offset = keyboard ? 0 : barHeight || FALLBACK_BAR_HEIGHT;
 
   // Ostateczna bramka: dok to przestrzeń robocza członka; nawet jeśli ktoś
   // użyje komponentu poza SiteChrome, nie renderujemy go dla gości.
@@ -501,6 +504,7 @@ export function WorkspaceDock() {
         data-workspace-dock
         className="wd-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur"
         style={{
+          display: keyboard ? "none" : undefined,
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
           // Nazwany snapshot View Transitions: bez niego pasek wchodzi do
           // migawki korzenia i jest przenikany przy KAŻDEJ nawigacji, choć
