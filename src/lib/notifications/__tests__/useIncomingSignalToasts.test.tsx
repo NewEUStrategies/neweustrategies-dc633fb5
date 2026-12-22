@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableChangeHandler } from "@/lib/realtime/tableChannelHub";
 
 const UID = "b0000000-0000-0000-0000-00000000000b";
@@ -36,6 +36,7 @@ vi.mock("@/lib/realtime/tableChannelHub", () => ({
   },
 }));
 
+import { incomingChatToastId } from "@/lib/chat/useIncomingChatToasts";
 import { useIncomingSignalToasts } from "../useIncomingSignalToasts";
 
 function insert(row: Record<string, unknown>) {
@@ -108,5 +109,87 @@ describe("useIncomingSignalToasts", () => {
     unmount();
     expect(hub.unsubscribed).toBe(1);
     expect(sonner.dismiss).toHaveBeenCalledWith("signal:n-2");
+  });
+});
+
+describe("wzmianka w kręgu czatu", () => {
+  const CONV = "00000000-0000-4000-8000-000000000502";
+  const mention = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    user_id: UID,
+    kind: "message",
+    icon: "at-sign",
+    href: `/messages?c=${CONV}&m=00000000-0000-4000-8000-000000000001`,
+    read_at: null,
+    title_pl: "Anna wspomniał(a) o Tobie",
+    title_en: "Anna mentioned you",
+    body_pl: null,
+    body_en: null,
+    created_at: new Date().toISOString(),
+    ...over,
+  });
+  const options = (call: number) =>
+    sonner.toast.mock.calls[call]?.[1] as {
+      id: string;
+      description?: string;
+      action: { onClick: () => void };
+    };
+
+  beforeEach(() => {
+    hub.handlers = [];
+    sonner.toast.mockReset();
+    sonner.dismiss.mockReset();
+    document.body.innerHTML = "";
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("dzieli okienko ze zwykłą wiadomością z tej samej rozmowy", () => {
+    const onOpen = vi.fn();
+    renderHook(() => useIncomingSignalToasts(true, onOpen));
+    insert(mention("n-1"));
+
+    expect(options(0).id).toBe(incomingChatToastId(CONV));
+    // Klucz musi być obecny: sonner scala okienka i zostawiłby stary podgląd.
+    expect(Object.keys(options(0))).toContain("description");
+    expect(options(0).description).toBeUndefined();
+    options(0).action.onClick();
+    expect(onOpen).toHaveBeenCalledWith(mention("n-1").href);
+  });
+
+  it("druga wzmianka z tej rozmowy pokazuje się znowu, powtórzony wiersz nie", () => {
+    renderHook(() => useIncomingSignalToasts(true, vi.fn()));
+    insert(mention("n-1"));
+    insert(mention("n-1"));
+    insert(mention("n-2"));
+    expect(sonner.toast).toHaveBeenCalledTimes(2);
+  });
+
+  it("milczy, gdy użytkownik właśnie patrzy na tę rozmowę", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    document.body.innerHTML = `<div data-active-conversation="${CONV}"></div>`;
+    renderHook(() => useIncomingSignalToasts(true, vi.fn()));
+    insert(mention("n-1"));
+    expect(sonner.toast).not.toHaveBeenCalled();
+
+    // Prośba o zdanie w klubie nie ma związku z otwartą rozmową.
+    insert({ ...ping, created_at: new Date().toISOString() });
+    expect(sonner.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["wzmianka w klubie", "/club/klub/t/temat?c=1"],
+    ["adres bez rozmowy", "/messages"],
+    ["brak adresu", null],
+  ])("%s zostaje przy okienku na powiadomienie", (_label, href) => {
+    renderHook(() => useIncomingSignalToasts(true, vi.fn()));
+    insert(mention("n-9", { href }));
+    expect(options(0).id).toBe("signal:n-9");
+  });
+
+  it("odmontowanie chowa także okienko rozmowy", () => {
+    const { unmount } = renderHook(() => useIncomingSignalToasts(true, vi.fn()));
+    insert(mention("n-1"));
+    unmount();
+    expect(sonner.dismiss).toHaveBeenCalledWith(incomingChatToastId(CONV));
   });
 });

@@ -247,6 +247,10 @@ export function MessageList(props: MessageListProps) {
       const rowRect = row.getBoundingClientRect();
       const offset =
         rowRect.top - containerRect.top - (container.clientHeight - row.clientHeight) / 2;
+      // Pierwsze klatki skoku są jeszcze przy dnie, więc `handleScroll` włącza
+      // z powrotem trzymanie dna. W świeżo otwartym wątku ResizeObserver
+      // odzywa się właśnie wtedy i bez tej przerwy kasował cały skok.
+      if (!reducedMotion) smoothUntilRef.current = Date.now() + 400;
       container.scrollTo({
         top: container.scrollTop + offset,
         behavior: reducedMotion ? "auto" : "smooth",

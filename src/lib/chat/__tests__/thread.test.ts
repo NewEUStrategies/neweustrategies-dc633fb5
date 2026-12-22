@@ -439,6 +439,13 @@ describe("nextJumpStep", () => {
     expect(nextJumpStep({ ...base, isFetchingNextPage: true })).toBe("wait");
   });
 
+  it("czeka na odczyt najnowszej strony - wspomniana wiadomość może w niej być", () => {
+    const loading = { ...base, hasNextPage: false, isLoadingLatest: true };
+    expect(nextJumpStep(loading)).toBe("wait");
+    expect(nextJumpStep({ ...loading, targetLoaded: true })).toBe("done");
+    expect(nextJumpStep({ ...loading, isLoadingLatest: false })).toBe("fail");
+  });
+
   it("koniec historii kończy skok porażką (np. wiadomość znikła po TTL)", () => {
     expect(nextJumpStep({ ...base, hasNextPage: false })).toBe("fail");
   });

@@ -323,6 +323,7 @@ export function ChatWindow(props: ChatWindowProps) {
     request: jumpRequest ?? null,
     isLoaded: isMessageLoaded,
     hasNextPage: !!messagesQ.hasNextPage,
+    isLoadingLatest: messagesQ.isFetching && !messagesQ.isFetchingNextPage,
     isFetchingNextPage: messagesQ.isFetchingNextPage,
     fetchNextPage: fetchOlderPage,
     onExhausted: handleJumpExhausted,

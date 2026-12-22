@@ -157,7 +157,8 @@ function remember<V>(map: Map<string, V>, key: string, value: V): void {
   }
 }
 
-function toastIdFor(conversationId: string): string {
+/** Jeden toast na rozmowę: wiadomość i wzmianka z tej rozmowy zastępują się. */
+export function incomingChatToastId(conversationId: string): string {
   return `chat-incoming:${conversationId}`;
 }
 
@@ -166,7 +167,7 @@ function toastIdFor(conversationId: string): string {
  * otwierania rozmów (otwarta rozmowa nie potrzebuje już powiadomienia).
  */
 export function dismissIncomingChatToast(conversationId: string): void {
-  const id = toastIdFor(conversationId);
+  const id = incomingChatToastId(conversationId);
   if (!shownToasts.delete(id)) return;
   toast.dismiss(id);
 }
@@ -181,7 +182,8 @@ function isCurrent(uid: string, gen: number): boolean {
   return subscribedUid === uid && generation === gen;
 }
 
-function isConversationFocused(conversationId: string): boolean {
+/** Czy użytkownik właśnie patrzy na tę rozmowę. */
+export function isConversationFocused(conversationId: string): boolean {
   if (typeof document === "undefined") return false;
   if (!document.hasFocus()) return false;
   if (document.visibilityState !== "visible") return false;
@@ -260,7 +262,7 @@ function resolvePeer(senderId: string): Promise<PeerProfile | null> {
 
 function showToast(conversation: ConversationPreview, peer: PeerProfile | null): void {
   const conversationId = conversation.id;
-  const id = toastIdFor(conversationId);
+  const id = incomingChatToastId(conversationId);
   const sender = peer?.display_name?.trim() || i18n.t("chat.incoming.someone");
   // W kręgu odbiorca musi wiedzieć, GDZIE odpisać, nie tylko kto napisał.
   const title =

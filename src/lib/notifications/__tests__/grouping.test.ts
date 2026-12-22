@@ -65,6 +65,19 @@ describe("groupNotifications", () => {
     expect(groups[0].key).toBe("n:c");
   });
 
+  it("keeps a chat mention as its own row next to the conversation group", () => {
+    const groups = groupNotifications(
+      [
+        n({ id: "m", href: `/messages?c=${CONV}&m=00000000-0000-4000-8000-000000000001` }),
+        n({ id: "a", href: `/messages?c=${CONV}` }),
+        n({ id: "b", href: `/messages?c=${CONV}` }),
+      ],
+      { groupByConversation: true },
+    );
+    expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([["m"], ["a", "b"]]);
+    expect(groups[0]?.isConversation).toBe(false);
+  });
+
   it("does not collapse when groupByConversation is false", () => {
     const groups = groupNotifications(
       [n({ id: "a", href: `/messages?c=${CONV}` }), n({ id: "b", href: `/messages?c=${CONV}` })],

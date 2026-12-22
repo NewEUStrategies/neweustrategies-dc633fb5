@@ -97,6 +97,7 @@ interface ExpertRequestsInboxStubProps {
  */
 interface RouterProbe {
   history: { length: number };
+  subscribe: (event: "onRendered", listener: () => void) => () => void;
 }
 
 /** Zapytanie o zapytania eksperckie w kształcie, którego dotyka trasa. */
@@ -351,6 +352,16 @@ describe("trasa /messages - kontrakt adresu", () => {
     // Wartość spoza typu (np. `?c=1&c=2` daje tablicę) też odpada.
     expect(validate({ c: 42 })).toEqual({});
     expect(validate({})).toEqual({});
+  });
+
+  it("`m` (wiadomość z powiadomienia) przechodzi tylko z rozmową i tylko jako UUID", () => {
+    const c = "11111111-1111-4111-8111-111111111111";
+    const m = "22222222-2222-4222-8222-222222222222";
+    expect(validate({ c, m })).toEqual({ c, m });
+    expect(validate({ m })).toEqual({});
+    for (const bad of ["", "abc", `${m}x`, 7, "../admin"]) {
+      expect(validate({ c, m: bad })).toEqual({ c });
+    }
   });
 
   it("`view` przyjmuje wyłącznie cztery znane widoki, reszta odpada do `undefined`", () => {
@@ -762,8 +773,58 @@ describe("trasa /messages - wyszukiwanie w treści wiadomości", () => {
     fireEvent.click(within(section).getByRole("button"));
 
     await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
-    expect(h.chatWindow?.jumpRequest).toEqual({ id: "hit-1", nonce: 1 });
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toEqual({ id: "hit-1", nonce: 1 }));
     expect(view.search()).toEqual({ c: CHAT_IDS.otherConversation });
+  });
+});
+
+describe("trasa /messages - odnośnik do wiadomości", () => {
+  const M = "22222222-2222-4222-8222-222222222222";
+
+  it("przekazuje jeden skok i zdejmuje `m` z adresu bez wpisu w historii", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    const history = routerProbe().history;
+    await view.navigate(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+    const afterPush = history.length;
+
+    await waitFor(() => expect(view.search()).toEqual({ c: CHAT_IDS.otherConversation }));
+    expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation);
+    expect(h.chatWindow?.jumpRequest).toEqual({ id: M, nonce: 1 });
+    expect(history.length).toBe(afterPush);
+  });
+
+  // Na `onRendered` router przywraca przewinięcie listy wiadomości, więc skok
+  // rozpoczęty wcześniej kończyłby się z powrotem na dole.
+  it("skacze dopiero po zakończonej nawigacji", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    const atRendered: unknown[] = [];
+    routerProbe().subscribe("onRendered", () => atRendered.push(h.chatWindow?.jumpRequest ?? null));
+    await view.navigate(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toEqual({ id: M, nonce: 1 }));
+    expect(atRendered[0]).toBeNull();
+  });
+
+  it("ten sam odnośnik użyty ponownie skacze jeszcze raz", async () => {
+    h.views = [zofiaThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest?.nonce).toBe(1));
+    await view.navigate(`/messages?c=${CHAT_IDS.conversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toEqual({ id: M, nonce: 2 }));
+  });
+
+  it("wejście w rozmowę z listy nie powtarza starego skoku", async () => {
+    h.views = [zofiaThread(), janThread()];
+    await mountMessages(`/messages?c=${CHAT_IDS.otherConversation}&m=${M}`);
+    await waitFor(() => expect(h.chatWindow?.jumpRequest).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: /Zofia Testowa/ }));
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.conversation));
+    fireEvent.click(screen.getByRole("button", { name: /Jan Przykładowy/ }));
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
+    expect(h.chatWindow?.jumpRequest).toBeNull();
   });
 });
 
