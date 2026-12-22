@@ -23,6 +23,7 @@ vi.mock("@/lib/i18n", () => ({
 
 import { clubEn, clubPl } from "@/lib/i18n-club";
 import { adminClubsEn, adminClubsPl } from "@/lib/i18n-clubs-admin";
+import { CLUB_CYCLE_ERROR_FIELDS } from "../cycleForm";
 import { CLUB_CYCLE_STATUSES } from "../cycleTypes";
 import {
   CLUB_ACCESS_REASONS,
@@ -68,6 +69,7 @@ const DICTIONARIES: ReadonlyArray<{
   { label: "statusy tematu", prefix: "club.threadStatus", codes: CLUB_THREAD_STATUSES },
   { label: "rodzaje reakcji", prefix: "club.reaction", codes: CLUB_REACTION_KINDS },
   { label: "stany cyklu pracy", prefix: "club.cycle.status", codes: CLUB_CYCLE_STATUSES },
+  { label: "błędy cyklu pracy", prefix: "club.cycle.error", codes: CLUB_CYCLE_ERROR_FIELDS },
   { label: "poziomy powiadomień", prefix: "club.notify", codes: CLUB_NOTIFY_LEVELS },
   {
     label: "akcje moderacyjne",

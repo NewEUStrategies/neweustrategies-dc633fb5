@@ -92,18 +92,21 @@ function bothLanguages(pl: string, en: string): { pl: string; en: string } {
   return { pl: a || b, en: b || a };
 }
 
-export type ClubCycleErrorField =
-  | "title"
-  | "question"
-  | "dates"
-  | "range"
-  | "current"
-  | "notMember"
-  | "personUnavailable"
-  | "linkGone"
-  | "linkPending"
-  | "url"
-  | "save";
+/** Końcówki kluczy `club.cycle.error.*`; komplet w obu językach pilnuje test. */
+export const CLUB_CYCLE_ERROR_FIELDS = [
+  "title",
+  "question",
+  "dates",
+  "range",
+  "current",
+  "notMember",
+  "personUnavailable",
+  "linkGone",
+  "linkPending",
+  "url",
+  "save",
+] as const;
+export type ClubCycleErrorField = (typeof CLUB_CYCLE_ERROR_FIELDS)[number];
 
 export type ClubCycleFormErrors = Partial<
   Record<"title" | "question" | "dates", ClubCycleErrorField>
