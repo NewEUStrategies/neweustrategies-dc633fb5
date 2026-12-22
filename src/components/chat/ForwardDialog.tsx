@@ -9,7 +9,6 @@
 // only on text bubbles.
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import {
   Dialog,
@@ -19,8 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
-import { chatKeys } from "@/lib/chat/keys";
 import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
 import { useConversationTargets } from "@/lib/chat/useConversationTargets";
 import { useSendMessage } from "@/lib/chat/useMessages";
@@ -69,11 +66,9 @@ function ForwardTargets({
   onForwarded,
 }: ForwardTargetsProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
   const [filter, setFilter] = useState("");
   const { targets, settling, queries } = useConversationTargets(t("chat.group.circle"));
-  const { mutateAsync, isPending } = useSendMessage();
+  const { mutateAsync, isPending } = useSendMessage({ keepFailed: false });
   // `isPending` dojdzie do wiersza dopiero po renderze; drugi klik z tego samego
   // odruchu musi odbić się wcześniej, inaczej wiadomość poszłaby dwa razy.
   const lock = useRef(false);
@@ -106,9 +101,6 @@ function ForwardTargets({
     } finally {
       lock.current = false;
     }
-    // Wysyłka do rozmowy bez wczytanej historii zasiewa w pamięci samą nową
-    // wiadomość - bez unieważnienia okno pokazałoby ją jako całą rozmowę.
-    void queryClient.invalidateQueries({ queryKey: chatKeys.messages(user?.id, targetId) });
   };
 
   return (
@@ -122,7 +114,6 @@ function ForwardTargets({
           <input
             type="text"
             value={filter}
-            autoFocus
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t("chat.searchConversations")}
             aria-label={t("chat.searchConversations")}

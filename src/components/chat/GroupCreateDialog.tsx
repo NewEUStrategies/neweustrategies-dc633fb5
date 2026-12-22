@@ -125,7 +125,6 @@ export function GroupCreateDialog({
             <input
               type="text"
               value={title}
-              autoFocus
               maxLength={80}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("chat.group.titlePlaceholder")}

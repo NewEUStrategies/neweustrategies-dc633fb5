@@ -9,6 +9,7 @@
 //                      id rozmowy ŹRÓDŁOWEJ, więc storage RLS nie wpuściłby
 //                      odbiorcy), wykluczenie rozmowy źródłowej i archiwum
 //                      z listy celów, obcięcie długiego ciała.
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
@@ -288,6 +289,32 @@ describe("ForwardDialog", () => {
   it("zamknięty (brak wiadomości) nie renderuje dialogu", () => {
     renderForward({ message: null });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("staje na szukaniu, a po zamknięciu oddaje fokus przyciskowi, który je otworzył", async () => {
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Otwórz przekazanie
+          </button>
+          <ForwardDialog
+            message={open ? chatMessage({ id: "m1", kind: "text", body: "Treść" }) : null}
+            excludeConversationId={source}
+            onClose={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    withClient(<Opener />);
+    const opener = screen.getByRole("button", { name: "Otwórz przekazanie" });
+    opener.focus();
+    fireEvent.click(opener);
+    const search = screen.getByLabelText(chatPl.chat.searchConversations);
+    await waitFor(() => expect(search).toHaveFocus());
+    fireEvent.keyDown(search, { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("pokazuje przekazywaną treść w opisie dialogu", () => {
