@@ -641,4 +641,18 @@ describe("krąg roboczy z wątku", () => {
     expect(h.toastError).toHaveBeenCalledWith(share.circleSendError);
     expect(getDraft(ME, "conv-krag")).toBe(`${TITLE}\n${LINK}`);
   });
+
+  it.each([
+    // Limit tempa ogłasza wysyłka; szkic czeka w otwartym kręgu.
+    ["limit tempa", "chat: rate limited", chatPl.chat.rateLimited, `${TITLE}\n${LINK}`],
+    // Przy odmowie szkicu nie ma, więc komunikat nie może o nim mówić.
+    ["odmowa", "chat: blocked", share.refusedCircle, ""],
+  ])("%s przy pierwszej wiadomości: jeden komunikat", async (_name, error, text, draft) => {
+    setMessages(() => refusal(error));
+    fireEvent.click(await openCircle());
+    fireEvent.click(create());
+    await waitFor(() => expect(opened).toEqual(["conv-krag"]));
+    expect(h.toastError.mock.calls.map(([message]) => message)).toEqual([text]);
+    expect(getDraft(ME, "conv-krag")).toBe(draft);
+  });
 });

@@ -27,7 +27,7 @@ export function useThreadShareSend() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const uid = user?.id;
-  const { mutateAsync, isPending } = useSendMessage();
+  const { mutateAsync } = useSendMessage();
 
   // `mutateAsync`, bo wywołania zwrotne `mutate` milkną po odmontowaniu okna,
   // a wynik ma dojść także wtedy, gdy użytkownik zdążył je zamknąć.
@@ -47,5 +47,5 @@ export function useThreadShareSend() {
     return result;
   };
 
-  return { send, isPending };
+  return { send };
 }
