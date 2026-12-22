@@ -330,6 +330,8 @@ function requireHandler<A extends unknown[]>(
   return fn;
 }
 
+const reply = (message: ChatMessage) => requireHandler(listProps().onReply, "onReply")(message);
+
 /** Otwiera menu rozmowy i zwraca jego kontener. */
 function openMenu(): HTMLElement {
   fireEvent.click(screen.getByRole("button", { name: chatPl.chat.menu.title }));
@@ -406,23 +408,23 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
 
   it("odpowiedź trafia do kompozytora RAZEM z nazwą autora cytowanej wiadomości", () => {
     renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "m1", sender_id: CHAT_IDS.peer })));
+    act(() => reply(chatMessage({ id: "m1", sender_id: CHAT_IDS.peer })));
     expect(composerProps().replyTo?.id).toBe("m1");
     expect(composerProps().replyToAuthor).toBe("Anna Nowak");
 
     // Cytat własnej wiadomości podpisuje się etykietą wołającego, nie nazwiskiem.
-    act(() => listProps().onReply(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
+    act(() => reply(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
     expect(composerProps().replyToAuthor).toBe(chatPl.chat.you);
   });
 
   it("edycja i odpowiedź WYPIERAJĄ się nawzajem - kompozytor ma jeden kontekst", () => {
     renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     act(() => listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
     expect(composerProps().editing?.id).toBe("moja");
     expect(composerProps().replyTo).toBeNull();
 
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     expect(composerProps().replyTo?.id).toBe("cytowana");
     expect(composerProps().editing).toBeNull();
   });
@@ -526,10 +528,50 @@ describe("ChatWindow - intencje wręczone liście wiadomości", () => {
 describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
   it("zamknięcie cytatu zdejmuje odpowiedź z kompozytora", () => {
     renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     expect(composerProps().replyTo?.id).toBe("cytowana");
     act(() => composerProps().onClearReply());
     expect(composerProps().replyTo).toBeNull();
+  });
+
+  it("wysłany załącznik zdejmuje swój cytat, ale nie ten wybrany w trakcie wgrywania", () => {
+    renderWindow();
+    const first = chatMessage({ id: "cytowana" });
+    const second = chatMessage({ id: "nowsza" });
+    act(() => reply(second));
+    act(() => composerProps().onClearReply(first));
+    expect(composerProps().replyTo?.id).toBe("nowsza");
+    act(() => composerProps().onClearReply(second));
+    expect(composerProps().replyTo).toBeNull();
+  });
+
+  it("edycja, której nie udało się zapisać, wraca do pola z wpisaną poprawką", () => {
+    renderWindow();
+    act(() =>
+      listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me, body: "przed" })),
+    );
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("Failed to fetch") };
+    // Kompozytor zamyka edycję od razu, a odmowa przychodzi później.
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => {
+      onCancelEdit();
+      onSaveEdit("moja", "po");
+    });
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editError);
+    expect(composerProps().editing).toMatchObject({ id: "moja", body: "po", failed: true });
+  });
+
+  it("po oknie edycji serwer odmawia na stałe - pole nie wraca", () => {
+    renderWindow();
+    act(() => listProps().onEdit(chatMessage({ id: "moja", sender_id: CHAT_IDS.me })));
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("chat: edit denied") };
+    const { onCancelEdit, onSaveEdit } = composerProps();
+    act(() => {
+      onCancelEdit();
+      onSaveEdit("moja", "po");
+    });
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.editExpired);
+    expect(composerProps().editing).toBeNull();
   });
 
   it("rezygnacja z edycji zamyka tryb edycji", () => {
@@ -546,10 +588,13 @@ describe("ChatWindow - kompozytor traci kontekst tylko na żądanie", () => {
       conversationView({ conversation: { id: CHAT_IDS.otherConversation } }),
     ];
     const { show } = renderWindow();
-    act(() => listProps().onReply(chatMessage({ id: "cytowana" })));
+    act(() => reply(chatMessage({ id: "cytowana" })));
     expect(composerProps().replyTo?.id).toBe("cytowana");
 
+    const field = screen.getByTestId("composer");
     show({ conversationId: CHAT_IDS.otherConversation });
+    // Nowe pole, bo wybrany plik i nagranie wyszłyby do kogoś innego.
+    expect(screen.getByTestId("composer")).not.toBe(field);
     expect(composerProps().conversationId).toBe(CHAT_IDS.otherConversation);
     expect(composerProps().replyTo).toBeNull();
     expect(composerProps().editing).toBeNull();
@@ -568,6 +613,15 @@ describe("ChatWindow - warstwy modalne mają drogę powrotną", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: chatPl.chat.deleteMessage }));
     expect(h.mutations.remove?.calls).toEqual(["m1"]);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("nieudane usunięcie mówi o sobie - inaczej wiadomość zostaje po cichu", async () => {
+    renderWindow();
+    h.mutations.remove!.outcome = { kind: "error", error: new Error("Failed to fetch") };
+    act(() => listProps().onDelete(chatMessage({ id: "m1" })));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: chatPl.chat.deleteMessage }));
+    expect(h.toast.error).toHaveBeenCalledWith(chatPl.chat.deleteError);
   });
 
   it("rezygnacja z potwierdzenia zamyka dialog i NIE usuwa wiadomości", async () => {
@@ -750,6 +804,20 @@ describe("ChatWindow - ustawienia rozmowy, gdy serwer odmawia", () => {
 });
 
 describe("ChatWindow - nieudane zdjęcie blokady", () => {
+  it("bez pola do pisania nie ma też odpowiadania ani edycji", () => {
+    const created_at = new Date().toISOString();
+    const mine = chatMessage({ id: "moja", sender_id: CHAT_IDS.me, created_at });
+    const { unmount } = renderWindow();
+    expect(listProps().onReply).toBeDefined();
+    expect(listProps().canEdit(mine)).toBe(true);
+    unmount();
+
+    h.blocks = new Set([CHAT_IDS.peer]);
+    renderWindow();
+    expect(listProps().onReply).toBeUndefined();
+    expect(listProps().canEdit(mine)).toBe(false);
+  });
+
   it("odblokowanie z paska kompozytora, które padło, mówi o tym wprost", () => {
     h.blocks = new Set([CHAT_IDS.peer]);
     renderWindow();

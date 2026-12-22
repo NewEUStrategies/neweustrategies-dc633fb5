@@ -401,10 +401,14 @@ export function ChatWindow(props: ChatWindowProps) {
     [discardFailed, mutateSendForRetry],
   );
   const canEdit = useCallback(
-    (message: ChatMessage) => (uid ? canEditMessage(message, uid) : false),
-    [uid],
+    (message: ChatMessage) => (uid && !peerBlocked ? canEditMessage(message, uid) : false),
+    [uid, peerBlocked],
   );
-  const handleClearReply = useCallback(() => setReplyTo(null), []);
+  const handleClearReply = useCallback(
+    (sent?: ChatMessage) =>
+      setReplyTo((current) => (sent && current?.id !== sent.id ? current : null)),
+    [],
+  );
   const handleCancelEdit = useCallback(() => setEditTarget(null), []);
   const handleTyping = useCallback((typing?: boolean) => sendTyping(typing), [sendTyping]);
   const { mutate: mutateSend } = sendMessage;
@@ -438,8 +442,23 @@ export function ChatWindow(props: ChatWindowProps) {
   const { mutate: mutateEdit } = editMessage;
   const handleSaveEdit = useCallback(
     (messageId: string, body: string) =>
-      mutateEdit({ messageId, body }, { onError: () => toast.error(t("chat.editExpired")) }),
-    [mutateEdit, t],
+      mutateEdit(
+        { messageId, body },
+        {
+          onError: (err) => {
+            if (err.message.includes("edit denied")) {
+              toast.error(t("chat.editExpired"));
+              return;
+            }
+            toast.error(t("chat.editError"));
+            // Pole zamknęło edycję, zanim przyszła odpowiedź: poprawka wraca do zapisu.
+            setEditTarget(
+              (current) => current ?? (editTarget && { ...editTarget, body, failed: true }),
+            );
+          },
+        },
+      ),
+    [mutateEdit, t, editTarget],
   );
   const { mutate: mutateToggleStar } = toggleStar;
   const handleToggleStar = useCallback(
@@ -454,8 +473,9 @@ export function ChatWindow(props: ChatWindowProps) {
   );
   const { mutate: mutateDeleteMessage } = deleteMessage;
   const handleConfirmDelete = useCallback(
-    (message: ChatMessage) => mutateDeleteMessage(message.id),
-    [mutateDeleteMessage],
+    (message: ChatMessage) =>
+      mutateDeleteMessage(message.id, { onError: () => toast.error(t("chat.deleteError")) }),
+    [mutateDeleteMessage, t],
   );
 
   // Akcje menu rozmowy (przypnij / archiwizuj / wycisz / wyczyść / TTL).
@@ -613,7 +633,7 @@ export function ChatWindow(props: ChatWindowProps) {
           loadingOlder={messagesQ.isFetchingNextPage || messagesQ.isLoading}
           onLoadOlder={handleLoadOlder}
           onReact={handleReact}
-          onReply={handleReply}
+          onReply={peerBlocked ? undefined : handleReply}
           onEdit={handleEdit}
           onDelete={handleDelete}
           onDiscardFailed={handleDiscardFailed}
@@ -628,11 +648,14 @@ export function ChatWindow(props: ChatWindowProps) {
         <BlockedComposerNotice onUnblock={handleUnblock} pending={unblockUser.isPending} />
       ) : (
         <ChatComposer
+          // Wybrany plik i nagranie należą do jednej rozmowy; bez klucza po zmianie
+          // rozmowy wyszłyby do kogoś innego.
+          key={conversationId}
           conversationId={conversationId}
           lang={lang}
           replyTo={replyTo}
           replyToAuthor={replyTo ? resolveAuthorName(replyTo.sender_id) : null}
-          editing={editTarget}
+          editing={editTarget?.conversation_id === conversationId ? editTarget : null}
           quickEmoji={quickEmoji}
           mentionables={mentionables}
           mentionNames={mentionNames}

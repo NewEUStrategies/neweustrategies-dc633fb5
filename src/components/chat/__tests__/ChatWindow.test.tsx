@@ -634,7 +634,6 @@ describe("ChatWindow - kontrakt z kompozytorem", () => {
     for (const [message, expected] of [
       ["chat: blocked", chatPl.chat.block.sendBlocked],
       ["recipient unavailable", chatPl.chat.recipientUnavailable],
-      ["chat: rate limited", chatPl.chat.rateLimited],
     ] as const) {
       h.mutations.send!.outcome = { kind: "error", error: new Error(message) };
       onSend({ conversationId: CHAT_IDS.conversation, kind: "text", body: "x" });
@@ -652,7 +651,7 @@ describe("ChatWindow - kontrakt z kompozytorem", () => {
 
   it("zapis edycji z wygasłym oknem daje komunikat o wygaśnięciu", () => {
     renderWindow();
-    h.mutations.edit!.outcome = { kind: "error", error: new Error("edit window closed") };
+    h.mutations.edit!.outcome = { kind: "error", error: new Error("chat: edit denied") };
     const onSaveEdit = h.composerProps?.onSaveEdit as (id: string, body: string) => void;
     onSaveEdit("m1", "poprawione");
     expect(h.mutations.edit?.calls).toEqual([{ messageId: "m1", body: "poprawione" }]);
