@@ -22,7 +22,8 @@
 // z fokusem w polu. Gość i członek bez prawa głosu w dziale też ją rozwijają -
 // czytają komentarze i dostają powód zamiast kompozytora, nie martwy przycisk.
 // Adres powiadomienia (`?post=<id>`) rozwija komentarze tej karty sam
-// (`focusComments`), bez kradzieży fokusu.
+// (`focusComments`), bez kradzieży fokusu. Kursor staje w polu dopiero przy
+// `&reply=true` (`focusReply`) - tam czytelnik wybrał „Odpowiedz".
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -303,6 +304,7 @@ export function ClubPostCard({
   canComment = true,
   signedIn = false,
   focusComments = false,
+  focusReply = false,
   /** Ukrywa plakietkę wątku tam, gdzie wątek JEST kontekstem ekranu. */
   hideThreadLink = false,
   index = 0,
@@ -324,6 +326,8 @@ export function ClubPostCard({
   signedIn?: boolean;
   /** Wpis wskazany adresem - komentarze rozwijają się same. */
   focusComments?: boolean;
+  /** Razem z `focusComments`: czytelnik wybrał „Odpowiedz", więc kursor idzie w pole. */
+  focusReply?: boolean;
   hideThreadLink?: boolean;
   /** Pozycja w strumieniu - kaskada wejścia. */
   index?: number;
@@ -374,12 +378,15 @@ export function ClubPostCard({
   // Wejście z powiadomienia (karta już stała w strumieniu, zmienił się adres):
   // rozwinięcie BEZ fokusu - czytelnik przyszedł czytać, a fokus w polu
   // otwierałby klawiaturę na telefonie.
+  // Wyjątkiem jest „Odpowiedz" (`focusReply`): tam pole jest celem.
   useEffect(() => {
     if (!focusComments) return;
     setComments((current) =>
-      current.open && current.mounted ? current : { ...current, open: true, mounted: true },
+      current.open && current.mounted && !focusReply
+        ? current
+        : { open: true, mounted: true, focusKey: current.focusKey + (focusReply ? 1 : 0) },
     );
-  }, [focusComments]);
+  }, [focusComments, focusReply]);
   const commentCount = Math.max(0, post.comment_count);
 
   return (

@@ -20,7 +20,8 @@
 //     i ZOSTAJE po zwinięciu (szkic nie przepada). Tryb sekcji jest iloczynem
 //     sesji, prawa głosu w klubie i `post.can_comment` (prawo w dziale) - gość
 //     i członek bez głosu też rozwijają sekcję, ale bez kompozytora.
-//     Wpis wskazany adresem (`focusComments`) rozwija się sam, bez fokusu.
+//     Wpis wskazany adresem (`focusComments`) rozwija się sam, bez fokusu;
+//     z „Odpowiedz" (`focusReply`) prosi o kursor w polu.
 //     Sama sekcja (lista, kompozytor, usuwanie) ma własny plik:
 //     `clubFeedComments.test.tsx` - tutaj jest ATRAPĄ wypisującą propsy.
 // (4) TREŚĆ JEST TEKSTEM, NIE HTML-em. Adresy w treści stają się linkami
@@ -463,6 +464,39 @@ describe("ClubPostCard - komentarze w karcie", () => {
     );
     expect(screen.getByTestId("club-post-comment").getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByTestId("club-feed-comments-stub")).toBeTruthy();
+  });
+
+  it("„Odpowiedz” (`focusReply`) prosi o kursor w polu - także gdy rozmowa była już rozwinięta", () => {
+    const card = (focus: boolean) => (
+      <ClubPostCard
+        post={clubPostRow()}
+        clubSlug={CLUB_SLUG}
+        mediaUrls={{}}
+        signedIn
+        focusComments={focus}
+        focusReply={focus}
+      />
+    );
+    const focusKey = () =>
+      screen.getByTestId("club-feed-comments-stub").getAttribute("data-focus-key");
+
+    // Karta spoza pierwszej strony staje w strumieniu od razu ze wskazaniem.
+    const { rerender } = render(card(true));
+    expect(focusKey()).toBe("1");
+
+    // Zdjęcie wskazania z adresu nie rusza fokusu, a druga wizyta prosi znowu.
+    rerender(card(false));
+    expect(focusKey()).toBe("1");
+    rerender(card(true));
+    expect(focusKey()).toBe("2");
+    expect(screen.getByTestId("club-post-comment").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("sama intencja odpowiedzi bez wskazania tego wpisu niczego nie rozwija", () => {
+    render(
+      <ClubPostCard post={clubPostRow()} clubSlug={CLUB_SLUG} mediaUrls={{}} signedIn focusReply />,
+    );
+    expect(screen.queryByTestId("club-feed-comments-stub")).toBeNull();
   });
 });
 

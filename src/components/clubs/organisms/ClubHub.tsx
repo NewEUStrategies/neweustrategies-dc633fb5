@@ -334,6 +334,8 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
   const focusPostId = parseClubPostFocus(routeSearch.post);
   const [focusHandled, setFocusHandled] = useState<string | null>(null);
   const pendingFocus = focusPostId !== null && focusPostId !== focusHandled ? focusPostId : null;
+  // „Odpowiedz" z listy prowadzącego: karta stawia kursor w polu komentarza.
+  const focusReply = routeSearch.reply === true;
 
   // Wejście z powiadomienia zdejmuje LOKALNE zawężenia, pod którymi wpisu nie
   // byłoby w strumieniu: tryb bez wpisów, dział, frazę wyszukiwania.
@@ -813,6 +815,7 @@ export function ClubHub({ club }: { club: ClubViewRow }) {
                     clubId={club.id}
                     signedIn={signedIn}
                     focusPostId={pendingFocus}
+                    focusReply={focusReply}
                   />
                 ))}
               </div>

@@ -98,7 +98,7 @@ function UnansweredRow({
               <Link
                 to="/club/$clubSlug"
                 params={{ clubSlug }}
-                search={{ post: item.id }}
+                search={{ post: item.id, reply: true }}
                 // Hub sam przewija do karty wpisu - powrót na górę strony
                 // przerywałby to przewijanie.
                 resetScroll={false}
@@ -154,17 +154,31 @@ export function ClubUnansweredPanel({
 
 /** Wejście poniżej `xl`: licznik w rzędzie wyszukiwania, lista w warstwie. */
 export function ClubUnansweredEntry({ clubId, clubSlug }: { clubId: string; clubSlug: string }) {
+  const { data } = useClubUnanswered(clubId);
+  // Stan otwarcia mieszka niżej: gdy lista opustoszeje, znika razem z warstwą,
+  // więc następny czekający wpis nie otworzy jej sam i nie zabierze fokusu.
+  if (data === undefined || data.items.length === 0) return null;
+  return <UnansweredLayer clubId={clubId} clubSlug={clubSlug} total={data.total} />;
+}
+
+function UnansweredLayer({
+  clubId,
+  clubSlug,
+  total,
+}: {
+  clubId: string;
+  clubSlug: string;
+  total: number;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const { data } = useClubUnanswered(clubId);
-  if (data === undefined || data.items.length === 0) return null;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={triggerRef}
-        aria-label={t("club.hub.unanswered.count", { count: data.total })}
+        aria-label={t("club.hub.unanswered.count", { count: total })}
         className={cn(
           HUB_CONTROL,
           "border-border/60 bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground xl:hidden",
@@ -173,7 +187,7 @@ export function ClubUnansweredEntry({ clubId, clubSlug }: { clubId: string; club
         <Reply className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline">{t("club.hub.unanswered.title")}</span>
         <span className={cn(HUB_COUNT, "bg-primary font-semibold text-primary-foreground")}>
-          {data.total}
+          {total}
         </span>
       </PopoverTrigger>
       <PopoverContent
@@ -183,12 +197,14 @@ export function ClubUnansweredEntry({ clubId, clubSlug }: { clubId: string; club
         data-club-typography=""
         data-club-neutral=""
         collisionPadding={{ top: 8, bottom: 64, left: 12, right: 12 }}
-        className="w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-0"
+        className="w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain p-0"
         style={{ maxHeight: "min(34rem, var(--radix-popover-content-available-height))" }}
         onCloseAutoFocus={(event) => {
-          // Zwykły powrót fokusu przewinąłby stronę z powrotem do przycisku,
-          // gdy hub właśnie jedzie do karty wybranego wpisu.
           event.preventDefault();
+          // Fokus stoi już gdzie indziej: w polu dotkniętym obok warstwy albo
+          // w komentarzu wybranego wpisu. Przycisk by go odebrał.
+          if (document.activeElement !== null && document.activeElement !== document.body) return;
+          // Bez przewijania - hub właśnie jedzie do karty wybranego wpisu.
           triggerRef.current?.focus({ preventScroll: true });
         }}
       >

@@ -36,11 +36,14 @@ import { parseClubThreadKind, type ClubThreadKind } from "@/lib/clubs/threadKind
 //
 // `?post=<uuid>` to adres powiadomienia o komentarzu lub wzmiance we wpisie
 // ściany: hub przewija do karty wpisu i rozwija jej komentarze. Cokolwiek
-// innego niż uuid jest odcinane (`parseClubPostFocus`).
+// innego niż uuid jest odcinane (`parseClubPostFocus`). `&reply=true` dokłada
+// „Odpowiedz" z listy prowadzącego: kursor staje od razu w polu komentarza,
+// tak jak `?reply=true` na stronie wątku. Bez wpisu nie znaczy nic.
 interface ClubHubSearch {
   tag?: string;
   kind?: ClubThreadKind;
   post?: string;
+  reply?: true;
 }
 
 export const Route = createFileRoute("/club/$clubSlug/")({
@@ -52,6 +55,7 @@ export const Route = createFileRoute("/club/$clubSlug/")({
         ? { kind: parseClubThreadKind(raw.kind) ?? undefined }
         : {}),
       ...(post !== null ? { post } : {}),
+      ...(post !== null && (raw.reply === true || raw.reply === "true") ? { reply: true } : {}),
     };
   },
   // Indeksowalność liczy się z WIDOCZNOŚCI klubu, a head() jest synchroniczne -

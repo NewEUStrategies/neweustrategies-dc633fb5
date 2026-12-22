@@ -131,6 +131,8 @@ const h = vi.hoisted(() => ({
   feedItem: null as Record<string, unknown> | null,
   /** Wpisy, których karta DOSTAŁA wskazanie `?post=` (rozwija wtedy komentarze). */
   focusedPosts: [] as string[],
+  /** Intencja „Odpowiedz" oddana karcie wskazanego wpisu. */
+  focusedReply: undefined as boolean | undefined,
   searchPanel: null as Record<string, unknown> | null,
   /** Identyfikator działu, którym sterują atrapy list. */
   groupId: "group-1",
@@ -449,6 +451,7 @@ vi.mock("@/components/clubs/organisms/ClubFeedItem", () => ({
     clubId?: string;
     signedIn?: boolean;
     focusPostId?: string | null;
+    focusReply?: boolean;
     reactionsPending?: boolean;
     threadReactions?: ReadonlyMap<string, unknown[]>;
     onSourceSelect?: (groupId: string | null) => void;
@@ -467,6 +470,7 @@ vi.mock("@/components/clubs/organisms/ClubFeedItem", () => ({
     };
     if (props.entry.post !== undefined && props.entry.post.id === props.focusPostId) {
       h.focusedPosts.push(props.entry.post.id);
+      h.focusedReply = props.focusReply;
     }
     return (
       <div
@@ -660,6 +664,7 @@ afterEach(() => {
   h.roster = null;
   h.feedItem = null;
   h.focusedPosts = [];
+  h.focusedReply = undefined;
   h.postsHasNextPage = false;
   h.postsFetchingNextPage = false;
   h.postsError = false;
@@ -1476,6 +1481,22 @@ describe("ClubHub - rozmowa w kartach i wejście z powiadomienia", () => {
     cleanup();
     mount();
     expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["powiadomienie", {}, false],
+    ["„Odpowiedz” z listy prowadzącego", { reply: true }, true],
+  ])("%s: karta dostaje intencję odpowiedzi tylko z adresu", (_name, extra, expected) => {
+    stubScroll();
+    fullData();
+    h.postPages = [{ rows: [clubPostRow({ id: POST_ID })], total: 1 }];
+    h.search = { post: POST_ID, ...extra };
+    mount();
+
+    expect(h.focusedPosts).toContain(POST_ID);
+    expect(h.focusedReply).toBe(expected);
+    // Po wizycie z adresu schodzą oba parametry - odświeżenie nie kradnie fokusu.
+    expect(h.search).toEqual({});
   });
 
   it("wejście z powiadomienia zdejmuje lokalne zawężenia (tryb, dział, fraza), pod którymi wpisu nie ma", () => {

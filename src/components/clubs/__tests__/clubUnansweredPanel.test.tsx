@@ -8,10 +8,12 @@
 // (3) WIERSZ ZAMASKOWANY nie zdradza niczego o autorze: podpis „autor
 //     anonimowy", bez inicjałów i bez znacznika nowej osoby.
 // (4) LINKI prowadzą prosto do pisania: wątek z `reply: true`, wpis ściany
-//     z `post: id` i bez powrotu na górę strony.
+//     z `post: id` i `reply: true`, bez powrotu na górę strony.
 // (5) Panel i przycisk na jednym ekranie to JEDNO zapytanie.
+// (6) WARSTWA NIE ODBIERA FOKUSU: wraca on na przycisk tylko wtedy, gdy
+//     naprawdę przepadł, a po opustoszeniu listy warstwa nie otwiera się sama.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
@@ -27,10 +29,15 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
       search,
       resetScroll,
       ...rest
-    }: AnchorHTMLAttributes<HTMLAnchorElement> & { search?: unknown; resetScroll?: boolean }) => (
+    }: AnchorHTMLAttributes<HTMLAnchorElement> & {
+      search?: Record<string, string>;
+      resetScroll?: boolean;
+    }) => (
       <RouterLinkStub
         {...rest}
-        data-search={JSON.stringify(search)}
+        // Zapis adresu, nie JSON: cudzysłowy w atrybucie wywracają selektory axe
+        // pod happy-dom.
+        data-search={new URLSearchParams(search).toString()}
         data-reset-scroll={String(resetScroll)}
       />
     ),
@@ -42,6 +49,7 @@ import {
   ClubUnansweredPanel,
 } from "@/components/clubs/molecules/ClubUnansweredPanel";
 import { axeViolations, summarize } from "@/test/axe";
+import { clubKeys } from "@/lib/clubs/queryKeys";
 import { CLUB_BASE_ISO, CLUB_IDS, clubRpc, resetClubRpc } from "@/test/clubs/fixtures";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
@@ -160,11 +168,11 @@ describe("ClubUnansweredPanel - wiersze", () => {
 
     const thread = link("Czy rezerwy wystarczą?");
     expect(thread).toHaveAttribute("href", `/club/${SLUG}/t/temat-1`);
-    expect(thread).toHaveAttribute("data-search", JSON.stringify({ reply: true }));
+    expect(thread).toHaveAttribute("data-search", "reply=true");
 
     const wall = link("Pierwsze zdanie.");
     expect(wall).toHaveAttribute("href", `/club/${SLUG}`);
-    expect(wall).toHaveAttribute("data-search", JSON.stringify({ post: "post-1" }));
+    expect(wall).toHaveAttribute("data-search", "post=post-1&reply=true");
     expect(wall).toHaveAttribute("data-reset-scroll", "false");
   });
 
@@ -219,5 +227,57 @@ describe("ClubUnansweredEntry - wejście poniżej `xl`", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(focus).toHaveBeenCalled());
     expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it("dotknięcie pola obok zamyka warstwę i ZOSTAWIA fokus w tym polu", async () => {
+    clubRpc.setData(RPC, [post()]);
+    renderWithQueryClient(
+      <>
+        <input aria-label="szukaj" />
+        {entry()}
+      </>,
+    );
+    fireEvent.click(await screen.findByRole("button"));
+    await screen.findByRole("dialog");
+    // Radix zakłada nasłuch „obok warstwy" w następnym zadaniu.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    const field = screen.getByLabelText("szukaj");
+    fireEvent.pointerDown(field);
+    fireEvent.click(field);
+    act(() => field.focus());
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Oddanie fokusu przez Radix też jest osobnym zadaniem.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(field).toHaveFocus();
+  });
+
+  it("lista opustoszała pod otwartą warstwą: kolejny wpis przywraca przycisk, nie warstwę", async () => {
+    clubRpc.setData(RPC, [post()]);
+    const { queryClient } = renderWithQueryClient(entry());
+    fireEvent.click(await screen.findByRole("button"));
+    await screen.findByRole("dialog");
+    const refresh = () =>
+      act(() => queryClient.invalidateQueries({ queryKey: clubKeys.unansweredAll(CLUB_IDS.club) }));
+
+    clubRpc.setData(RPC, []);
+    await refresh();
+    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    clubRpc.setData(RPC, [post({ item_id: "post-2" })]);
+    await refresh();
+    expect(await screen.findByRole("button")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("otwarta warstwa nie ma naruszeń dostępności", async () => {
+    clubRpc.setData(RPC, [row({ is_newcomer: true }), post({ is_masked: true })]);
+    renderWithQueryClient(entry());
+    fireEvent.click(await screen.findByRole("button"));
+
+    const violations = await axeViolations(await screen.findByRole("dialog"));
+    expect(violations, summarize(violations)).toEqual([]);
   });
 });

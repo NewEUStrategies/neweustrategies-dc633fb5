@@ -296,6 +296,16 @@ describe("hub klubu - `?post=` jako adres powiadomienia o wpisie", () => {
     expect(validate({ post })).toEqual({});
   });
 
+  it.each([true, "true"])("`reply` = %s zostaje tylko razem z wpisem", (reply) => {
+    expect(validate({ post: POST_ID, reply })).toEqual({ post: POST_ID, reply: true });
+    expect(validate({ reply })).toEqual({});
+    expect(validate({ post: "post-1", reply })).toEqual({});
+  });
+
+  it.each([false, "nie", 0, null])("`reply` = %s jest odcinane", (reply) => {
+    expect(validate({ post: POST_ID, reply })).toEqual({ post: POST_ID });
+  });
+
   it("przechodzi przez adres trasy", async () => {
     const rendered = await mountHub(`/club/${SLUG}?post=${POST_ID}`);
     expect(rendered.search()).toEqual({ post: POST_ID });

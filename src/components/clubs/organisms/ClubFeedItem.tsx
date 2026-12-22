@@ -610,6 +610,7 @@ export function ClubFeedItem({
   clubId,
   signedIn = false,
   focusPostId = null,
+  focusReply = false,
 }: {
   entry: ClubFeedEntry;
   clubSlug: string;
@@ -640,6 +641,8 @@ export function ClubFeedItem({
   signedIn?: boolean;
   /** Wpis wskazany adresem (`?post=`) - jego karta rozwija komentarze. */
   focusPostId?: string | null;
+  /** Wejście „Odpowiedz" - kursor w polu komentarza wskazanego wpisu. */
+  focusReply?: boolean;
 }) {
   if (entry.kind === "thread") {
     return (
@@ -678,6 +681,7 @@ export function ClubFeedItem({
         canComment={canReact}
         signedIn={signedIn}
         focusComments={focusPostId !== null && focusPostId === entry.post.id}
+        focusReply={focusReply}
       />
     );
   }
