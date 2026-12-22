@@ -1000,6 +1000,9 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
       :where(header svg){color:var(--gc-header-icon, currentColor);}
       :where(header a, header button){color:var(--gc-header-icon, inherit);font-family:var(--gc-header-icon-font, inherit);font-size:var(--gc-header-icon-size, inherit);font-weight:var(--gc-header-icon-weight, inherit);font-style:var(--gc-header-icon-style, inherit);text-decoration:var(--gc-header-icon-decoration, inherit);}
       :where(header a:hover, header button:hover, header a:hover svg, header button:hover svg){color:var(--gc-header-icon-hover, var(--gc-header-icon, inherit));}
+      /* Przyciski z ciemnym tłem dopiero pod kursorem (ghost, outline): ta sama
+         zasada co przy wypełnionych, inaczej ikona znika w czarnym kwadracie. */
+      :where([class~="hover:bg-accent"]:hover svg){color:inherit;}
     }
     /* "Dark accent" intentionally NOT applied to article prose - titles,
        paragraphs and list items inside posts must keep the regular

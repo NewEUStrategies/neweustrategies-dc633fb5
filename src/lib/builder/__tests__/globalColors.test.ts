@@ -216,6 +216,18 @@ describe("globalColorsToCss - struktura wyjścia", () => {
   });
 });
 
+describe("globalColorsToCss - ikony w przyciskach", () => {
+  // Reguły ikon mają zerową swoistość, więc rozstrzyga kolejność: ta dla
+  // przycisków z ciemnym tłem pod kursorem musi stać po globalnych i po
+  // nagłówkowych. Inaczej ikona „..." w nagłówku klubu znika w czarnym tle.
+  it("ikona przycisku z tłem `accent` pod kursorem bierze kolor tekstu", () => {
+    const out = globalColorsToCss(EMPTY_GLOBAL_COLORS);
+    const rule = out.indexOf(':where([class~="hover:bg-accent"]:hover svg){color:inherit;}');
+    expect(rule).toBeGreaterThan(out.indexOf("main button:hover svg"));
+    expect(rule).toBeGreaterThan(out.indexOf("header button:hover svg"));
+  });
+});
+
 describe("globalColorsToCss - wartości użytkownika", () => {
   const val = (v: GlobalColorsValue) => globalColorsToCss(v);
 
