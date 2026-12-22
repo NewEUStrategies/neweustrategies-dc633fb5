@@ -162,6 +162,13 @@ describe("BackToTop", () => {
     expect(button.className).toContain("opacity-0");
   });
 
+  it("stoi nad dolnym paskiem członka, a bez paska - tam, gdzie dotąd", () => {
+    render(<BackToTop />);
+    const button = screen.getByRole("button", { name: realT("pl")("footer.back_to_top") });
+    expect(button.style.bottom).toBe("calc(var(--mbb-reserve, 0px) + 1.5rem)");
+    expect(button.className).not.toMatch(/(^| )bottom-/);
+  });
+
   it("kliknięcie przewija na samą górę", () => {
     const scrollSpy = vi.fn();
     const original = window.scrollTo;
