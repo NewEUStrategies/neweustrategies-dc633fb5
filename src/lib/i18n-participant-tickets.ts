@@ -2,6 +2,7 @@
 // admina. Jeden moduł, bo obie powierzchnie mówią o tym samym zdarzeniu:
 // wyniku płatności przeniesionym na zgłoszenie.
 import i18n from "@/lib/i18n";
+import { registrationLabelsEn, registrationLabelsPl } from "@/lib/events/registrationLabels";
 
 export const participantTicketsPl = {
   participantTickets: {
@@ -9,33 +10,11 @@ export const participantTicketsPl = {
     lead: "Status każdego zapisu na wydarzenie, historia zdarzeń płatności oraz powód anulowania lub zwrotu. Tu też decydujesz, czy o zmianach mamy pisać mailem, SMS-em, czy wcale.",
     empty: "Nie masz jeszcze żadnego zgłoszenia na wydarzenie.",
     loadError: "Nie udało się wczytać zgłoszeń. Odśwież stronę.",
-    status: {
-      label: "Status zgłoszenia",
-      draft: "Zgłoszenie nieukończone",
-      awaitingPayment: "Czeka na opłatę",
-      paymentClosed: "Nieopłacone przed rozpoczęciem",
-      paymentPaused: "Płatność wstrzymana przez organizatora",
-      awaitingCompany: "Czeka na opłacenie pakietu przez firmę",
-      pending: "Czeka na decyzję",
-      waitlist: "Lista rezerwowa",
-      approved: "Potwierdzone",
-      attended: "Obecność odnotowana",
-      noShow: "Nieobecność odnotowana",
-      rejected: "Odrzucone",
-      cancelled: "Anulowane",
-      eventCancelled: "Wydarzenie odwołane",
-      unknown: "Nieznany",
-    },
+    // Karta ma nad stanem własny nagłówek, więc „Status nieznany" powtarzałoby słowo.
+    status: { label: "Status zgłoszenia", ...registrationLabelsPl.status, unknown: "Nieznany" },
     payment: {
       label: "Płatność",
-      paid: "Opłacone",
-      unpaid: "Nieopłacone",
-      refunded: "Zwrócone",
-      partiallyRefunded: "Zwrot częściowy",
-      free: "Bezpłatne",
-      companyPackage: "W pakiecie firmy",
-      // Gość grupy: płaci osoba zapisująca grupę (kwoty zamówienia nie pokazujemy).
-      paidByGroup: "Opłacone przez osobę zapisującą grupę",
+      ...registrationLabelsPl.payment,
       amount: "Kwota",
       refundedAmount: "Kwota zwrotu",
     },
@@ -176,32 +155,10 @@ export const participantTicketsEn = {
     lead: "Status of every event registration, the payment event history, and the exact reason for a cancellation or refund. You also decide here whether we write by email, SMS, or not at all.",
     empty: "You have no event registrations yet.",
     loadError: "Could not load your registrations. Refresh the page.",
-    status: {
-      label: "Registration status",
-      draft: "Registration not finished",
-      awaitingPayment: "Awaiting payment",
-      paymentClosed: "Not paid before the event started",
-      paymentPaused: "Payment paused by the organiser",
-      awaitingCompany: "Waiting for the company to pay for the package",
-      pending: "Awaiting decision",
-      waitlist: "Waiting list",
-      approved: "Confirmed",
-      attended: "Attendance recorded",
-      noShow: "Absence recorded",
-      rejected: "Rejected",
-      cancelled: "Cancelled",
-      eventCancelled: "Event cancelled",
-      unknown: "Unknown",
-    },
+    status: { label: "Registration status", ...registrationLabelsEn.status, unknown: "Unknown" },
     payment: {
       label: "Payment",
-      paid: "Paid",
-      unpaid: "Unpaid",
-      refunded: "Refunded",
-      partiallyRefunded: "Partially refunded",
-      free: "Free",
-      companyPackage: "Included in a company package",
-      paidByGroup: "Paid by the person who registered the group",
+      ...registrationLabelsEn.payment,
       amount: "Amount",
       refundedAmount: "Refunded amount",
     },

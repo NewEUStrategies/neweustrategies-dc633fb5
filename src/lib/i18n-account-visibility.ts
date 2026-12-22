@@ -5,8 +5,8 @@
 // w obu pozwoliłaby zdaniom o ZGODZIE rozjechać się między ekranami.
 //
 // ZAKRES ZGODY JEST TEN SAM, CO W PROFILU. `profilePrivacy.discoverableHint`
-// w `i18n-chat.ts` powtarza zdania `effects` słowo w słowo i pilnuje tego test -
-// zmiana skutku włączenia widoczności wymaga poprawki w obu miejscach.
+// w `i18n-chat.ts` składa się z tych samych zdań `effects`, w tej kolejności, więc
+// każde musi być czytelne także samo, bez wprowadzenia z karty.
 //
 // CZAT: „PRYWATNA ROZMOWA", NIE „WIADOMOŚĆ". Do kręgu (czat grupowy) może dodać
 // także osoba spoza sieci kontaktów, niezależnie od tej zgody.

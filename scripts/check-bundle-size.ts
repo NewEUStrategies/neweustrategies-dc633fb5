@@ -2335,7 +2335,19 @@ const FROZEN_BUDGET_KB = {
   // 60,2 KB (2,0%), czyli tuż nad progiem ostrzeżenia `HEADROOM_WARN_PCT`.
   // Koszt: wzrost do ~60 KB przejdzie bez czerwonej bramki - kronika
   // i raport ruchów nadal go pokażą.
-  public: 2980,
+  // Ratchet 2980 -> 2990 (2026-12-22, widoczność i blokady w module wydarzeń),
+  // decyzją właściciela („Jeśli trzeba - podnieś limity"). Oba drzewa na tym
+  // samym hoście: baza bf5adbff9 2975,4 (z 60,2 KB zapasu zostało 4,6, zjedzone
+  // przed tą zmianą), gałąź 2982,2, czyli +6,8:
+  //   +2,9  karta i słownik zgody na widoczność konta na listach wydarzenia
+  //   +1,2  registrationState + registrationLabels: jedna reguła i jedne nazwy
+  //         stanu zgłoszenia (netto po myEventsGrouping)
+  //   +0,6  włączenie widoczności i odświeżenie list po blokadzie
+  //   +2,1  drobne: giełda spotkań, słowniki, trasy, skrót w menu konta
+  // Zdjęte wcześniej: powtórzone zdania zgody i nazwy stanów (-0,2; gzip i tak
+  // składał powtórzenia w obrębie jednego chunku). Zapas 7,8 KB, runner mierzył
+  // 2026-12-03 to samo co host (2919,8 i 2919,7).
+  public: 2990,
   // gzip JS łącznie z kodem tylko adminowym. Zmierzone NA RUNNERZE 2026-08-19
   // (run 2397 i 2408, identycznie): 3892,0 przy 790 plikach.
   // Floor 3893, NIE 3892 - i to nie zapas, tylko granica zaokrąglenia.

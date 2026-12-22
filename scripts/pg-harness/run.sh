@@ -6,17 +6,28 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PGDIR="${PG_HARNESS_DIR:-/tmp/nespg}"
-PREFIX="${1:-}"
+PREFIX=""
 KEEP=0
-VECTOR_STUB=1
-for arg in "$@"; do
-  case "$arg" in
+# auto  - pgvector, jesli jest zainstalowany; inaczej atrapa typu,
+# stub  - zawsze atrapa: tak jedzie CI, wiec tym trybem odtwarza sie jego wynik,
+# real  - wylacznie pgvector; brak rozszerzenia konczy przebieg bledem.
+VECTOR_MODE=auto
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     --keep) KEEP=1 ;;
-    --only) shift; PREFIX="${1:-}" ;;
-    --no-vector-stub) VECTOR_STUB=0 ;;
+    --only)
+      [ "$#" -ge 2 ] || { echo "--only wymaga prefiksu nazwy migracji." >&2; exit 2; }
+      PREFIX="$2"
+      shift
+      ;;
+    --vector-stub) VECTOR_MODE=stub ;;
+    --no-vector-stub) VECTOR_MODE=real ;;
+    # Nieznana flaga nie moze zostac prefiksem: nie pasowalaby do zadnego pliku.
+    -*) echo "Nieznany argument: $1" >&2; exit 2 ;;
+    *) PREFIX="$1" ;;
   esac
+  shift
 done
-[ "${PREFIX:-}" = "--keep" ] && PREFIX=""
 
 PGBIN=""
 for d in /usr/lib/postgresql/*/bin; do [ -x "$d/initdb" ] && PGBIN="$d"; done
@@ -55,7 +66,22 @@ SQL
 psql -q -d nes -v ON_ERROR_STOP=1 -f "$HERE/harness.sql" >/dev/null
 echo "harness: OK"
 
-if [ "$VECTOR_STUB" -eq 1 ] && ! psql -tAc "SELECT 1 FROM pg_available_extensions WHERE name='vector'" -d nes | grep -q 1; then
+# `harness.sql` stawia pod nazwa `extensions.vector` domene zastepcza. Znika w obu
+# galeziach: domena nie przyjmuje modyfikatora `vector(768)`, wiec zostawiona przy
+# zainstalowanym pgvectorze wywracala pierwsza migracje z kolumna wektorowa.
+VECTOR_AVAILABLE="$(psql -tAc "SELECT count(*) FROM pg_available_extensions WHERE name='vector'" -d nes)"
+if [ "$VECTOR_MODE" = real ] && [ "$VECTOR_AVAILABLE" -eq 0 ]; then
+  echo "Brak pgvector, a --no-vector-stub zabrania atrapy. Zainstaluj postgresql-16-pgvector." >&2
+  exit 2
+fi
+if [ "$VECTOR_MODE" != stub ] && [ "$VECTOR_AVAILABLE" -gt 0 ]; then
+  psql -q -d nes -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
+DROP DOMAIN IF EXISTS extensions.vector CASCADE;
+CREATE EXTENSION vector WITH SCHEMA extensions;
+SQL
+  echo "pgvector: $(psql -tAc "SELECT extversion FROM pg_extension WHERE extname='vector'" -d nes) (prawdziwy typ i indeks HNSW)"
+  STUB=0
+else
   psql -q -d nes -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
 DROP DOMAIN IF EXISTS extensions.vector CASCADE;
 CREATE DOMAIN extensions.vector AS double precision[];
@@ -63,10 +89,8 @@ CREATE OR REPLACE FUNCTION extensions.vec_dist(a extensions.vector, b extensions
 RETURNS double precision LANGUAGE sql IMMUTABLE AS $f$ SELECT 0.0::double precision $f$;
 CREATE OPERATOR extensions.<=> (LEFTARG=extensions.vector, RIGHTARG=extensions.vector, FUNCTION=extensions.vec_dist);
 SQL
-  echo "pgvector niedostepny - uzyto atrapy typu (wyniki semantyczne NIE sa miarodajne)"
+  echo "pgvector: atrapa typu (wyniki semantyczne NIE sa miarodajne)"
   STUB=1
-else
-  STUB=0
 fi
 
 # Wybor migracji po TRESCI, nie po nazwie pliku.

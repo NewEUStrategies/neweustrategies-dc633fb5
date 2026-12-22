@@ -4,6 +4,16 @@
 // The pl/en objects are exported so the parity test can verify both trees
 // stay structurally identical (same rule as the core locale files).
 import i18n from "./i18n";
+import { accountVisibilityEn, accountVisibilityPl } from "./i18n-account-visibility";
+
+/**
+ * Opis zgody w profilu: te same zdania o skutkach, co na karcie przy listach
+ * wydarzenia. Jedno źródło, bo to jedna zgoda - kopia rozjechałaby się przy
+ * pierwszej poprawce i ktoś zgadzałby się na co innego, niż działa.
+ */
+function consentHint(intro: string, effects: Readonly<Record<string, string>>): string {
+  return [intro, ...Object.values(effects)].join(" ");
+}
 
 export const chatPl = {
   chat: {
@@ -462,8 +472,10 @@ export const chatPl = {
   profilePrivacy: {
     section: "Prywatność i widoczność",
     discoverableLabel: "Widoczność konta w serwisie",
-    discoverableHint:
-      "Ty decydujesz, czy Twój profil jest widoczny w całym serwisie. Po włączeniu zalogowani użytkownicy znajdą Cię w wyszukiwarce osób i zobaczą Twój profil: imię i nazwisko, zdjęcie, stanowisko, firmę oraz inne podane informacje, na przykład opis, lokalizację i linki. Będą mogli zaprosić Cię do sieci kontaktów. Prywatną rozmowę na czacie zaczną dopiero, gdy przyjmiesz zaproszenie. Pojawisz się na listach uczestników wydarzeń, w których bierzesz udział, z wyjątkiem tych, na których masz wyłączoną widoczność. Jeśli udostępniasz uczestnikom e-mail lub telefon, zobaczą je przy Twoim nazwisku. Tam, gdzie działa giełda spotkań, uczestnicy będą mogli zaprosić Cię na spotkanie. Mogą Cię też zobaczyć osoby przeglądające kluby, do których należysz, i dossier, które obserwujesz. Jeśli masz punkty za aktywność, pojawisz się na tablicy kontrybutorów razem z ich źródłami, na przykład udziałem w wydarzeniach, komentarzami i głosami w ankietach.",
+    discoverableHint: consentHint(
+      "Ty decydujesz, czy Twój profil jest widoczny w całym serwisie. Oto, co daje włączenie widoczności.",
+      accountVisibilityPl.accountVisibility.effects,
+    ),
     discoverableOn: "Profil widoczny dla zalogowanych użytkowników",
     discoverableOff: "Profil ukryty - nikt nie znajdzie Cię w wyszukiwarce",
     externalNote:
@@ -948,8 +960,10 @@ export const chatEn = {
   profilePrivacy: {
     section: "Privacy & visibility",
     discoverableLabel: "Account visibility on this site",
-    discoverableHint:
-      "You decide whether your profile is visible across the whole site. When it is on, signed-in users will find you in the people search and see your profile: name, photo, job title, company and other details you have added, such as your bio, location and links. They will be able to invite you to their contact network. They can start a private chat with you only after you accept. You will appear on the attendee lists of the events you take part in, except those where your visibility is turned off. If you share your e-mail or phone with attendees, they will see it next to your name. Where the meeting exchange is running, participants will be able to invite you to a meeting. People browsing the clubs you belong to and the dossiers you follow may also see you. If you have activity points, you will appear on the contributor board together with their sources, for example event attendance, comments and poll votes.",
+    discoverableHint: consentHint(
+      "You decide whether your profile is visible across the whole site. Here is what turning it on does.",
+      accountVisibilityEn.accountVisibility.effects,
+    ),
     discoverableOn: "Profile visible to signed-in users",
     discoverableOff: "Profile hidden - nobody can find you in the search",
     externalNote:
