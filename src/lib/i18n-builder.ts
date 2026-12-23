@@ -305,9 +305,9 @@ const pl = {
       vaBetween: "Odstęp pomiędzy",
       vaAround: "Odstęp wokół",
       vaEvenly: "Równomiernie",
-      stretch: "Sekcja rozciągania",
+      stretch: "Rozciągnij sekcję",
       stretchHint:
-        "Rozciąga sekcję na pełną szerokość okna (100vw), także poza ramę strony z Opcji motywu.",
+        "Na stronie sekcja sięga krawędzi okna, także poza ramę z Opcji motywu. W edytorze i we wpisie z panelem bocznym wypełnia swoją kolumnę.",
       htmlTag: "Znacznik HTML",
     },
     tabsPane: {
@@ -1900,7 +1900,7 @@ const en: typeof pl = {
       vaEvenly: "Evenly",
       stretch: "Stretch section",
       stretchHint:
-        "Stretches the section to full window width (100vw), also beyond the page frame set in Theme options.",
+        "On the page the section reaches the window edges, also beyond the frame set in Theme options. In the editor and in posts with a sidebar it fills its column.",
       htmlTag: "HTML tag",
     },
     tabsPane: {

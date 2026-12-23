@@ -221,7 +221,8 @@ export function Editable({
   if (!showToolbar) return editableEl;
 
   return (
-    <span className="relative block w-full max-w-full">
+    // Bez `w-full`: krótki tekst ma stać tam, gdzie na stronie (domyślnie na środku).
+    <span className="relative block max-w-full">
       {editableEl}
       {focused && (
         <span

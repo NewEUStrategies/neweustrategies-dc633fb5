@@ -62,6 +62,7 @@ import {
   columnSpacing,
   columnSpacingCss,
   sectionCustomCss,
+  stretchHostStyle,
 } from "@/lib/builder/sectionStyles";
 import { UsedPostIdsProvider } from "@/lib/builder/usedPostIds";
 import { BlocksAuthoringProvider } from "@/components/blocks/renderer/authoring";
@@ -496,6 +497,7 @@ export function BuilderRenderer({
           data-builder-renderer
           data-debug={debug ? "1" : "0"}
           data-device={effectiveDevice}
+          style={stretchHostStyle(safeDoc, deviceFromWindow)}
           {...lcpRootAttributes(lcpRootId, lcpIds)}
         >
           <LcpCandidatesProvider widgetIds={lcpIds ?? NO_LCP_CANDIDATES}>

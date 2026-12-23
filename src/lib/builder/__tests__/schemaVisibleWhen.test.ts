@@ -189,6 +189,13 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "divider",
+    keys: ["thickness"],
+    why: "grubosc fali wynika z proporcji rysunku, w pozostalych wariantach z pola",
+    visible: [{}, { variant: "line" }, { variant: "gradient" }, { variant: "space" }],
+    hidden: [{ variant: "wave" }],
+  },
+  {
+    widget: "divider",
     keys: ["widthPct"],
     why: "szerokosc linii wszedzie POZA wariantem samego odstepu",
     visible: [{}, { variant: "line" }, { variant: "gradient" }],

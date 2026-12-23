@@ -172,7 +172,7 @@ export function RelationNetwork({ config, lang, className }: Props) {
             width={width}
             height={layout.height}
             viewBox={`0 0 ${width} ${layout.height}`}
-            className="block nes-network"
+            className="block overflow-visible nes-network"
             role="img"
             aria-label={config.title || undefined}
           >

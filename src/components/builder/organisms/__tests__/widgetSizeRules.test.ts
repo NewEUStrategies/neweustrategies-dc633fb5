@@ -41,6 +41,14 @@ describe("rozmiar elementów w treści z CMS Elementor", () => {
     }
   });
 
+  it("obok panelu bocznego sekcja rozciągnięta zostaje w kolumnie artykułu", () => {
+    const sidebar = RULES.filter((rule) =>
+      rule.selectors.includes('[data-layout-sidebar="true"]'),
+    ).find((rule) => rule.declarations.has("--nes-stretch"));
+    expect(sidebar?.declarations.get("--nes-stretch")).toBe("50%");
+    expect(sidebar?.context).toEqual(["@media (min-width: 1024px)"]);
+  });
+
   it.each([
     ["src/components/builder/organisms/widget-view/PostListView.tsx", 2],
     ["src/components/builder/organisms/widget-view/SimpleWidgets.tsx", 3],

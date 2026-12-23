@@ -16,6 +16,7 @@ import { WidgetResizeOverlay } from "./WidgetResizeOverlay";
 import { CANVAS_TOOLS } from "./canvasTools";
 import { canvasNodeAt } from "./canvasNode";
 import type { Selection } from "./types";
+import { useDevicePreviewCss } from "./useDevicePreviewCss";
 import { useRevealSelection } from "./useRevealSelection";
 import { isKnownWidgetType, safeParseBuilderDoc } from "@/lib/builder/schema";
 import { SECTION_STRUCTURE_MIME } from "@/lib/builder/dndMime";
@@ -146,6 +147,7 @@ export function VisualCanvas({
   const safeDoc = safeParseBuilderDoc(doc);
   const rootRef = useRef<HTMLDivElement | null>(null);
   useRevealSelection(rootRef, selection);
+  useDevicePreviewCss(device);
   // Zakładka kontenera, w której leży zaznaczony element.
   const path = nodePath(safeDoc, selection.kind, selection.id);
   const [container, child] = path;
@@ -1026,22 +1028,6 @@ export function VisualCanvas({
       outline-offset:2px;
       border-radius:3px;
     }
-    [data-visual-canvas] img{max-width:100% !important;}
-    [data-visual-canvas] img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not([data-fill-image]){height:auto;object-fit:contain;}
-    [data-visual-canvas] img[data-fill-image]{width:100%;height:100%;}
-    [data-visual-canvas] video,
-    [data-visual-canvas] iframe,
-    [data-visual-canvas] svg{max-width:100% !important;height:auto;}
-    [data-visual-canvas] *{max-width:100%;min-width:0;}
-    /* Mobile: cap every widget to the column width but DON'T force 100% so inline widgets (logo, lang, buttons) keep intrinsic sizes */
-    [data-visual-canvas][data-device="mobile"] [data-widget-id]{max-width:100% !important;}
-    [data-visual-canvas][data-device="mobile"] [data-widget-id][data-widget-layout="block"]{width:var(--widget-phone-width,100%) !important;}
-    [data-visual-canvas][data-device="mobile"] img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not([data-fill-image]),
-    [data-visual-canvas][data-device="mobile"] svg:not([class*="h-"]){max-width:100% !important;height:auto !important;object-fit:contain !important;}
-    [data-visual-canvas][data-device="mobile"] img[class*="object-cover"],
-    [data-visual-canvas][data-device="mobile"] img[class*="object-fill"]{max-width:100% !important;}
-    [data-visual-canvas][data-device="mobile"] img[data-fill-image]{max-width:100% !important;width:100% !important;height:100% !important;}
-    [data-visual-canvas][data-device="tablet"] [data-widget-id]{max-width:100% !important;}
     /* Divider/spacer have ~2px intrinsic height which makes them un-clickable
        and "invisible" on the canvas. Give them a real hit target + a persistent
        outline in the builder so they don't appear to vanish after blur. */
@@ -1080,6 +1066,7 @@ export function VisualCanvas({
     <div
       data-visual-canvas
       data-device={device}
+      data-preview-device={device === "desktop" ? undefined : device}
       onClickCapture={onClickCapture}
       onPointerDown={onCanvasPointerDown}
       onPointerMove={onCanvasPointerMove}

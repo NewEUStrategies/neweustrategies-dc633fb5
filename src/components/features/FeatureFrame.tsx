@@ -50,7 +50,7 @@ export function FeatureFrame({
             )}
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>
-          {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-2">{toolbar}</div>}
+          {toolbar && <div className="flex max-w-full flex-wrap items-center gap-2">{toolbar}</div>}
         </figcaption>
       )}
 

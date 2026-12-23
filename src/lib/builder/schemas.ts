@@ -706,6 +706,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 400,
       default: 2,
       hint: "W wariancie „tylko odstęp” to wysokość pustego miejsca.",
+      visibleWhen: (c) => c.variant !== "wave",
       tab: "style",
     },
     {

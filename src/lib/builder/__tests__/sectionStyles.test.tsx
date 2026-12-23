@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   OWN_SURFACE,
   sectionWrapperStyle,
+  stretchHostStyle,
   sectionContainerStyle,
   columnsRowStyle,
   backgroundLayerStyle,
@@ -19,6 +20,8 @@ import {
   COLUMN_SAFE_AREA_PX,
 } from "../sectionStyles";
 import type {
+  BuilderDocument,
+  InnerSectionNode,
   SectionNode,
   BackgroundSettings,
   OverlaySettings,
@@ -52,14 +55,32 @@ describe("sectionWrapperStyle", () => {
     expect(css.height).toBeUndefined();
   });
 
-  it("`stretch` wypycha sekcję na całą szerokość okna", () => {
-    // Ujemne marginesy `calc(50% - 50vw)` wyrywają sekcję z kontenera - bez
-    // zdjęcia `maxWidth` nie zadziałałyby.
+  it("`stretch` wypycha sekcję do krawędzi okna", () => {
+    // Szerokość wynika z marginesów, więc kontener może je zmniejszyć do zera
+    // (`--nes-stretch: 50%`). `none`, bo sekcja ma klasę `max-w-full`: z limitem
+    // 100% sekcja przesuwała się w lewo i traciła pierwszą kolumnę.
     const css = sectionWrapperStyle(section({ layout: { stretch: true } }));
-    expect(css.width).toBe("100vw");
-    expect(css.maxWidth).toBeUndefined();
-    expect(css.marginLeft).toBe("calc(50% - 50vw)");
-    expect(css.marginRight).toBe("calc(50% - 50vw)");
+    expect(css.width).toBe("auto");
+    expect(css.maxWidth).toBe("none");
+    expect(css.marginLeft).toBe("calc(50% - var(--nes-stretch, 50vw))");
+    expect(css.marginRight).toBe(css.marginLeft);
+  });
+
+  it("sekcja wewnętrzna nie wychodzi z kolumny, choć ma zapisane `stretch`", () => {
+    const inner = { ...section({ layout: { stretch: true } }), kind: "inner-section" };
+    const css = sectionWrapperStyle(inner as unknown as InnerSectionNode);
+    expect(css.width).toBe("100%");
+    expect(css.marginLeft).toBeUndefined();
+  });
+
+  it("renderer przepuszcza sekcję rozciągniętą na stronie, a w ramce trzyma ją w środku", () => {
+    const doc = (stretch: boolean): BuilderDocument => ({
+      version: 1,
+      sections: [section(), section({ layout: { stretch } })],
+    });
+    expect(stretchHostStyle(doc(true), true)).toEqual({ overflowX: "visible" });
+    expect(stretchHostStyle(doc(true), false)).toEqual({ "--nes-stretch": "50%" });
+    expect(stretchHostStyle(doc(false), true)).toBeUndefined();
   });
 
   it("`overflow: hidden` jest przenoszone, inne wartości nie", () => {

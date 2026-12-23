@@ -56,6 +56,22 @@ describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => 
     expect(leaking).toEqual([]);
   });
 
+  // REGRESJA 4: „wszystkie pola w panelu mają 12 px” obejmowało pola widgetów,
+  // więc wyszukiwarka w podglądzie telefonu miała 12 px, a na telefonie 16 px.
+  it("wymuszony rozmiar pól, etykiet i przycisków panelu omija obie kanwy", () => {
+    const forced = parseCssRules(ADMIN_CSS)
+      .filter(({ declarations }) => /var\(--fs-/.test(declarations.get("font-size") ?? ""))
+      .flatMap((rule) => rule.selectors)
+      .map((selector) => selector.replace(/\s+/g, " "))
+      .filter((selector) => selector.startsWith("[data-admin-shell] "));
+    expect(forced.length).toBeGreaterThanOrEqual(5);
+    for (const selector of forced) {
+      expect(selector).toMatch(
+        /:where\( ?:not\(\[data-w-id\] \*, \[data-block-preview\] \*\) ?\)$/,
+      );
+    }
+  });
+
   // REGRESJA 3: `height: auto !important` na polach kanwy bloków kasowało wysokość
   // dobraną do treści (`AutoGrowTextarea`), więc z cytatu na cztery wiersze
   // redaktor widział jeden.

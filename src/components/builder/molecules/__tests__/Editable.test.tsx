@@ -490,6 +490,13 @@ describe("Editable - pasek formatowania", () => {
     expect(pasek()).toBeNull();
   });
 
+  it("opakowanie z paskiem nie rozciąga krótkiego tekstu", () => {
+    // Na stronie krótki tekst stoi na środku kolumny; pełna szerokość opakowania
+    // przesuwała go w kanwie do lewej krawędzi.
+    const { el } = renderEditable(bogateWielowierszowe);
+    expect(el().parentElement?.classList.contains("w-full")).toBe(false);
+  });
+
   it.each([
     ["wielowierszowość bez trybu bogatego", { html: false, multiline: true }],
     ["ani tryb bogaty, ani wielowierszowość", { html: false, multiline: false }],

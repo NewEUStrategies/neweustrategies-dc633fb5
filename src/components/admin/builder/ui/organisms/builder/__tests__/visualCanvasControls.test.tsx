@@ -22,6 +22,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import type { BuilderDocument } from "@/lib/builder/types";
 import { SECTION_STRUCTURE_MIME } from "@/lib/builder/dndMime";
+import { parseCssRules } from "@/test/cssRules";
 import {
   CANVAS_DOC,
   canvasNode as node,
@@ -729,6 +730,24 @@ describe("VisualCanvas - gałęzie drzewa renderowania", () => {
     const frame = canvas.querySelector<HTMLElement>("div[style]");
     expect(canvas.getAttribute("data-device")).toBe(device);
     expect(frame?.style.width).toBe(width);
+    // Po tym atrybucie `devicePreviewCss` poznaje ramkę, w której liczy reguły strony.
+    expect(canvas.getAttribute("data-preview-device")).toBe(device === "desktop" ? null : device);
+  });
+
+  it("styl kanwy nie zmienia rozmiarów treści", () => {
+    // Kanwa miała własną kopię reguł strony (`height: auto`, `min-width: 0`), więc
+    // mapa i film miały w niej 150 px wysokości, a karta relacji 2 px szerokości.
+    const { canvas } = renderCanvas();
+    const rules = parseCssRules(canvas.querySelector("style")?.textContent ?? "");
+    expect(rules.length).toBeGreaterThan(10);
+    const resizing = rules
+      .filter(({ declarations }) =>
+        ["width", "height", "min-width", "max-width"].some((name) => declarations.has(name)),
+      )
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => /\b(?:img|video|iframe|svg)\b|\*/.test(selector))
+      .filter((selector) => !selector.includes("[data-section-inserter]"));
+    expect(resizing).toEqual([]);
   });
 
   it.each([

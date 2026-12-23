@@ -316,6 +316,17 @@ describe("treść strony i wpisu: urządzenie z okna (`deviceFromWindow`)", () =
     expect(urzadzenie(container)).toBe("desktop");
   });
 
+  it("sekcja rozciągnięta wychodzi poza kolumnę tylko w treści strony", () => {
+    const rozciagnieta = doc([section("s", [column("c", [])])]);
+    rozciagnieta.sections[0].layout = { stretch: true };
+    const styl = (page: boolean) =>
+      renderWithQueryClient(
+        <BuilderRenderer doc={rozciagnieta} lang="pl" deviceFromWindow={page} />,
+      ).container.querySelector<HTMLElement>("[data-builder-renderer]")?.style;
+    expect(styl(true)?.overflowX).toBe("visible");
+    expect(styl(false)?.getPropertyValue("--nes-stretch")).toBe("50%");
+  });
+
   it("bez tej właściwości (popup, podgląd w panelu) nadal liczy się kontener", () => {
     zmienOkno(1600);
     const { container } = renderWithQueryClient(

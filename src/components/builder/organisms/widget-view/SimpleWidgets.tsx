@@ -492,11 +492,11 @@ export function renderSimpleWidget(
         );
       }
       if (variant === "wave") {
+        // Wysokość z proporcji rysunku: fala skaluje się razem z szerokością.
         return wrap(
           <svg
             viewBox="0 0 200 8"
-            preserveAspectRatio="none"
-            className={color ? "h-3" : "h-3 text-border"}
+            className={color ? "h-auto" : "h-auto text-border"}
             style={{ ...widthStyle, ...(color ? { color } : {}) }}
           >
             <path

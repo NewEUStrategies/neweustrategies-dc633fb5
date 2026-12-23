@@ -4,6 +4,7 @@
 // always matches the published output.
 import type { CSSProperties, ReactElement } from "react";
 import type {
+  BuilderDocument,
   SectionNode,
   InnerSectionNode,
   Device,
@@ -66,6 +67,27 @@ const VALIGN_FLEX: Partial<Record<VerticalAlign, CSSProperties>> = {
   "space-evenly": { alignItems: "stretch", justifyContent: "space-evenly" },
 };
 
+/**
+ * Ujemny margines sekcji rozciągniętej: od środka kolumny treści do krawędzi
+ * okna. Gdzie nie ma dokąd wyjść (kanwa, popup, wpis z panelem bocznym),
+ * `--nes-stretch` ma 50% i margines wynosi zero.
+ */
+const STRETCH_MARGIN = "calc(50% - var(--nes-stretch, 50vw))";
+
+/**
+ * Styl renderera z sekcją rozciągniętą. Renderer przycina wszystko, co wystaje
+ * w poziomie, więc bez tego sekcja wysuwałaby treść poza widoczny obszar.
+ */
+export function stretchHostStyle(
+  doc: BuilderDocument,
+  pageContent: boolean,
+): CSSProperties | undefined {
+  if (!doc.sections.some((section) => section.layout?.stretch)) return undefined;
+  if (pageContent) return { overflowX: "visible" };
+  const inside: CSSProperties & Record<"--nes-stretch", string> = { "--nes-stretch": "50%" };
+  return inside;
+}
+
 /** CSS for the wrapper <section>. Stretch, min-height, overflow, vertical align. */
 export function sectionWrapperStyle(node: SectionNode | InnerSectionNode): CSSProperties {
   const L = node.layout;
@@ -75,11 +97,11 @@ export function sectionWrapperStyle(node: SectionNode | InnerSectionNode): CSSPr
     maxWidth: "100%",
     boxSizing: "border-box",
   };
-  if (L?.stretch) {
-    css.width = "100vw";
-    css.maxWidth = undefined;
-    css.marginLeft = "calc(50% - 50vw)";
-    css.marginRight = "calc(50% - 50vw)";
+  if (L?.stretch && node.kind === "section") {
+    css.width = "auto";
+    css.maxWidth = "none"; // sekcja ma klasę `max-w-full`
+    css.marginLeft = STRETCH_MARGIN;
+    css.marginRight = STRETCH_MARGIN;
   }
   if (L?.overflow === "hidden") css.overflow = "hidden";
   if (L?.height === "fit-screen") {

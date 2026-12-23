@@ -673,33 +673,38 @@
   height: 14px;
 }
 
-/* Admin panel: wymuszenie na wszystkich polach i etykietach w podstronach /admin. */
+/* Admin panel: wymuszenie na wszystkich polach, etykietach i przyciskach
+   w podstronach /admin. Poza widgetami w kanwie i podglądem bloków: tam
+   obowiązuje rozmiar ze strony (na telefonie pole ma 16 px, nie 12). */
 [data-admin-shell]
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(
     [type="submit"]
-  ):not([type="button"]),
-[data-admin-shell] textarea {
+  ):not([type="button"]):where(:not([data-w-id] *, [data-block-preview] *)),
+[data-admin-shell] textarea:where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: var(--fs-input) !important;
 }
 
-[data-admin-shell] label,
-[data-admin-shell] .input-group > .user-label {
+[data-admin-shell]
+  :is(label, .input-group > .user-label):where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: var(--fs-label) !important;
 }
 
-[data-admin-shell] [role="combobox"],
-[data-admin-shell] [data-slot="select-trigger"],
-[data-admin-shell] [data-slot="select-item"] {
+[data-admin-shell]
+  :is([role="combobox"], [data-slot="select-trigger"], [data-slot="select-item"]):where(
+    :not([data-w-id] *, [data-block-preview] *)
+  ) {
   font-size: var(--fs-droplist) !important;
 }
 
-/* Admin panel: reinforce the 12px button rule on all admin pages. */
-[data-admin-shell] button,
-[data-admin-shell] [role="button"],
-[data-admin-shell] input[type="submit"],
-[data-admin-shell] input[type="button"],
-[data-admin-shell] input[type="reset"],
-[data-admin-shell] [data-slot="button"] {
+[data-admin-shell]
+  :is(
+    button,
+    [role="button"],
+    input[type="submit"],
+    input[type="button"],
+    input[type="reset"],
+    [data-slot="button"]
+  ):where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: var(--fs-button) !important;
 }
 
