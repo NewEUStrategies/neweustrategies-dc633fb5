@@ -5,7 +5,11 @@ import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useS
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
-import { BlocksAuthoringProvider, BlockView, precomputeFootnotes } from "@/components/blocks/renderer";
+import {
+  BlocksAuthoringProvider,
+  BlockView,
+  precomputeFootnotes,
+} from "@/components/blocks/renderer";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { createCounter } from "@/lib/footnotes";
 import type { Block } from "@/lib/blocks/types";
@@ -20,7 +24,8 @@ const NO_BLOCKS: readonly Block[] = [];
 export const CanvasBlocksContext = createContext<readonly Block[]>(NO_BLOCKS);
 
 /** Ślad, że blok coś narysował, choć nie ma w nim tekstu (obraz, szkielet…). */
-const VISIBLE = "img,picture,video,audio,iframe,svg,canvas,input,hr,[aria-busy],[class*='animate-']";
+const VISIBLE =
+  "img,picture,video,audio,iframe,svg,canvas,input,hr,[aria-busy],[class*='animate-']";
 
 /** Czy pod podglądem nic nie widać (pusty blok albo brak danych na stronie). */
 function useNothingDrawn(): [React.RefObject<HTMLDivElement | null>, boolean] {

@@ -35,8 +35,7 @@ export function insertBlocks(
   const atEnd = [...blocks, ...incoming];
   if (!point) return atEnd;
   const next = editSiblings(blocks, point.id, (siblings, index) => {
-    const key =
-      point.place === "inside" ? (point.list ?? targetList(siblings[index])) : undefined;
+    const key = point.place === "inside" ? (point.list ?? targetList(siblings[index])) : undefined;
     if (key) {
       return siblings.map((block, i) =>
         i === index

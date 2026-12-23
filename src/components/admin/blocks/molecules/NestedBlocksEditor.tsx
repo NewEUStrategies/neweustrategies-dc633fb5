@@ -22,14 +22,7 @@ interface Props {
   emptyLabel?: string;
 }
 
-export function NestedBlocksEditor({
-  container,
-  list,
-  flow,
-  className,
-  style,
-  emptyLabel,
-}: Props) {
+export function NestedBlocksEditor({ container, list, flow, className, style, emptyLabel }: Props) {
   const { t } = useTranslation();
   const blocks = readChildBlocks(container.data, list);
   if (blocks.length === 0) {

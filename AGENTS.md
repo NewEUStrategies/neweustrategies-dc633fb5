@@ -36,6 +36,7 @@
 
 - Resolve per-widget dark accents from CMS content `accentColorDark`, falling back to existing accent inversion, so instance-specific colors never override all section labels.
 
+- Build the left panel of both content editors (CMS Elementor, CMS Gutenberg) only from `src/components/admin/editor-panel`: content in "Treść", looks in "Styl"; labels from one vocabulary; a field's empty state shows the constant the renderer uses; per-device values resolve through `deviceValue.ts` (smaller screens inherit from desktop, never the reverse) and addresses through `linkAddress.ts`; keep the registry-wide fidelity and parity gates exhaustive, so no option is saved without effect or means different things in the two editors.
 - Share widget typography, spacing, dimensions, borders, shadows and interaction geometry across light/dark; vary only colors and theme media to prevent layout shifts.
 - Emit image intrinsic size only as plain `width`/`height` attributes resolved by the rendered URL (`theme_options.logo.intrinsic`, widget `srcIntrinsic`/`srcDarkIntrinsic`) through the shared `intrinsicSize` helper; never as inline `aspect-ratio`, computed CSS width or `ratio`, so unknown or stale sizes keep today's markup and geometry.
 - Render minimized chats from the shared session-backed store, with a maximum of three avatar bubbles on mobile and compact pills on desktop, so restoration state stays consistent across responsive surfaces.

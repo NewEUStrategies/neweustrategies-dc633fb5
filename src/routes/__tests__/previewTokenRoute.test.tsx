@@ -22,6 +22,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import type { CurrentPostCtx } from "@/lib/content-model/postContext";
+import type { PostSurroundings } from "@/lib/content/currentPostContext";
 import type { PreviewPostPayload } from "@/lib/content/previewTokens.functions";
 import { renderRoute } from "@/test/routeHarness";
 import { freezeClock } from "@/test/time";
@@ -29,7 +30,10 @@ import { freezeClock } from "@/test/time";
 const h = vi.hoisted(() => ({
   lang: "pl",
   fetchPreviewPost: vi.fn(),
-  fetchPostSurroundings: vi.fn(async () => ({ author: null, crumbs: [] as unknown[] })),
+  fetchPostSurroundings: vi.fn(async (): Promise<PostSurroundings> => ({
+    author: null,
+    crumbs: [],
+  })),
   contentProps: null as { currentPostCtx?: CurrentPostCtx } | null,
 }));
 

@@ -1,5 +1,15 @@
 # Roadmap
 
+## Audyt widgetów i wspólny panel CMS Elementor i CMS Gutenberg, PR #567 (2026-12-23)
+
+- [x] Oba edytory mają jeden lewy panel: menu widgetów, opcje w zakładkach Treść, Styl i Zaawansowane oraz strukturę, z tymi samymi polami, nazwami i skrótami (`src/components/admin/editor-panel`).
+- [x] Audyt 98 widgetów i 101 typów bloków: 128 usterek, z czego 124 naprawione, 3 naprawione częściowo, 1 wymaga migracji. Lista, metoda i wyniki: `docs/AUDYT_WIDGETOW_ELEMENTOR_GUTENBERG_2026-12-22.md`.
+- [x] Testy przechodzą po całych rejestrach obu edytorów: opcja musi zmieniać stronę, a wartość domyślna w panelu musi być tą, której używa strona.
+- [ ] Przed wdrożeniem obejrzeć najważniejsze strony. Zaczną działać ustawienia kolumn, sekcji i widgetów, które strona dotąd ignorowała, a rozmiary ustawione tylko w podglądzie telefonu lub tabletu przestaną zmieniać komputer (punkt 7 raportu).
+- [ ] Przejrzeć ręcznie zapisane wcześniej karty autorów i zespołu: mogą nadal pokazywać prywatny adres e-mail.
+- [ ] Osobna migracja: wyszukiwarka wpisów czytająca ukryte bloki (D-10), archiwa powyżej 500 wpisów (D-49) i wyzwalacz `contact_messages_to_lead`, który przy pustym imieniu czyści nazwisko w CRM.
+- [ ] Odblokować budżet GitHub Actions: kontrole PR nie startują, więc wyniki w raporcie pochodzą z przebiegu lokalnego.
+
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)
 
 - [x] Lista uczestników i katalog giełdy spotkań pokazują ten sam zbiór osób: konto widoczne, bez wypisania się i bez blokady; Chatham House zamyka katalog giełdy (`20261222170000`).

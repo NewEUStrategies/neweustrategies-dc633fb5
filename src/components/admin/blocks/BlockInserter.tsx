@@ -116,13 +116,7 @@ export function BlockInserter({ point, variant, near = false }: Props) {
   );
 }
 
-function BlockPalette({
-  point,
-  onDone,
-}: {
-  point: InsertionPoint | null;
-  onDone: () => void;
-}) {
+function BlockPalette({ point, onDone }: { point: InsertionPoint | null; onDone: () => void }) {
   const { t } = useTranslation();
   const { ops } = useBlockTreeContext();
   const browse = useBrowseBlocks();
