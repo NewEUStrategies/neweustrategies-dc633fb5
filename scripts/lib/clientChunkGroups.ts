@@ -81,6 +81,8 @@
 // chunku wejściowego bazy w `reports/chunk-inventory.json` (`BUNDLE_INVENTORY=1`).
 import type { Rolldown } from "vite";
 
+import { isAdminOnlyIcon } from "./adminIcons.ts";
+
 type Group = Rolldown.CodeSplittingGroup;
 type Test = (id: string) => boolean;
 
@@ -281,6 +283,15 @@ export const CLIENT_CHUNK_GROUPS: readonly Group[] = [
   // wyłącznie reszta -> boot (ikony niebootowe importują `createLucideIcon` z `-boot`).
   boot(group("vendor-lucide-boot", CHUNK_PRIORITY.boot, LUCIDE_RE, ["$initial"])),
   boot(group("vendor-radix-boot", CHUNK_PRIORITY.boot, isRadixFamily, ["$initial"])),
+  // Ikony, po które nie sięga żaden moduł czytelnika (biblioteka widgetów, trasy /admin), w osobnym
+  // pliku - wybiera przed resztą rodziny (remis priorytetów rozstrzyga kolejność). Obie części
+  // importują wyłącznie `-boot`, więc są od siebie niezależne. Reguła: scripts/lib/adminIcons.ts.
+  {
+    debugName: "vendor-lucide-admin",
+    name: (id, ctx) => (isAdminOnlyIcon(id, ctx) ? "vendor-lucide-admin" : null),
+    test: LUCIDE_RE,
+    priority: CHUNK_PRIORITY.family,
+  },
   group("vendor-lucide", CHUNK_PRIORITY.family, LUCIDE_RE),
   group("vendor-radix", CHUNK_PRIORITY.family, isRadixFamily),
   // Ciężkie kontrolki nie są potrzebne nagłówkowi publicznemu - poza wspólnym chunkiem

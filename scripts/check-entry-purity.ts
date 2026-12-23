@@ -565,6 +565,7 @@ function main(): void {
   // jako bezpiecznik na wypadek nowego klienckiego importera jszip.
   const LAZY_CHUNKS = [
     "vendor-lucide",
+    "vendor-lucide-admin",
     "vendor-radix",
     "vendor-sonner",
     "vendor-jszip",

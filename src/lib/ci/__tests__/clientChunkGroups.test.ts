@@ -35,6 +35,7 @@ import { dirname, join, resolve } from "node:path";
 import { build, type Rolldown } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { barrelIcons } from "../../../../scripts/lib/adminIcons";
 import {
   CHUNK_PRIORITY,
   CLIENT_CHUNK_GROUPS,
@@ -57,6 +58,8 @@ const nameOf = (group: Group): string => {
  * konstrukcji i build fikstury.
  */
 const APP_INITIAL = "app-initial";
+/** Ikony tylko dla panelu: ta sama rodzina co `vendor-lucide`, ale `name` pyta graf o użycie. */
+const ADMIN_ICONS = "vendor-lucide-admin";
 const PATH_GROUPS = CLIENT_CHUNK_GROUPS.filter((group) => nameOf(group) !== APP_INITIAL);
 
 function matches(group: Group, id: string): boolean {
@@ -233,7 +236,10 @@ describe("clientChunkGroups - konstrukcja grup", () => {
         getModuleInfo: () => ({ isEntry }) as Rolldown.ModuleInfo,
       });
       expect(group.name("/repo/x.js", ctx(true)), nameOf(group)).toBeNull();
-      expect(group.name("/repo/x.js", ctx(false)), nameOf(group)).toBe(nameOf(group));
+      // Grupa ikon panelu bierze wyłącznie ikony, dla których graf wykluczył czytelnika.
+      expect(group.name("/repo/x.js", ctx(false)), nameOf(group)).toBe(
+        nameOf(group) === ADMIN_ICONS ? null : nameOf(group),
+      );
     }
   });
 
@@ -242,8 +248,12 @@ describe("clientChunkGroups - konstrukcja grup", () => {
     expect(tagged.map(nameOf)).toEqual(["vendor-lucide-boot", "vendor-radix-boot"]);
     for (const boot of tagged) {
       const rest = PATH_GROUPS.filter((g) => g.test === boot.test && g !== boot);
-      expect(rest.map(nameOf), nameOf(boot)).toEqual([nameOf(boot).replace(/-boot$/, "")]);
-      expect(boot.priority!).toBeGreaterThan(rest[0]!.priority!);
+      const family = nameOf(boot).replace(/-boot$/, "");
+      // Ikony panelu wybierają przed resztą rodziny, inaczej grupa zawsze byłaby pusta.
+      expect(rest.map(nameOf), nameOf(boot)).toEqual(
+        family === "vendor-lucide" ? [ADMIN_ICONS, family] : [family],
+      );
+      for (const other of rest) expect(boot.priority!).toBeGreaterThan(other.priority!);
     }
   });
 
@@ -304,6 +314,15 @@ describe("clientChunkGroups - konstrukcja grup", () => {
 
 describe("clientChunkGroups - zasada priorytetów na zainstalowanym grafie", () => {
   const packages = installedPackages();
+
+  it("barrel zainstalowanego lucide-react daje się czytać (inaczej ikony panelu wracają do czytelnika)", () => {
+    const barrel = join(NODE_MODULES, "lucide-react/dist/esm/lucide-react.mjs");
+    const icons = barrelIcons(barrel, readFileSync(barrel, "utf8"));
+    expect(new Set(icons.values()).size).toBeGreaterThan(1500);
+    // Aliasy jednej ikony wskazują ten sam, istniejący moduł.
+    expect(icons.get("Trash2")).toBe(icons.get("LucideTrash2"));
+    expect(existsSync(icons.get("Trash2")!)).toBe(true);
+  });
 
   it("pakiety grup importują wyłącznie grupy o WYŻSZYM priorytecie", () => {
     const violations: string[] = [];
@@ -467,15 +486,18 @@ const FILES: Record<string, string> = {
     "import * as index from './icons/index.js';\nexport { index as icons };\n" +
     "export { default as Check, default as CheckIcon } from './icons/check.js';\n" +
     "export { default as Trash2 } from './icons/trash-2.js';\n" +
+    "export { default as LucidePuzzle, default as Puzzle } from './icons/puzzle.js';\n" +
     "export { default as Unused } from './icons/unused.js';\n" +
     "export { default as createLucideIcon } from './createLucideIcon.js';\n" +
     "export { default as Icon } from './Icon.js';\n",
   "node_modules/lucide-react/dist/esm/icons/index.js":
     "export { default as Check } from './check.js';\n" +
     "export { default as Trash2 } from './trash-2.js';\n" +
+    "export { default as Puzzle } from './puzzle.js';\n" +
     "export { default as Unused } from './unused.js';\n",
   "node_modules/lucide-react/dist/esm/icons/check.js": icon("lucide-check"),
   "node_modules/lucide-react/dist/esm/icons/trash-2.js": icon("lucide-trash-2"),
+  "node_modules/lucide-react/dist/esm/icons/puzzle.js": icon("lucide-puzzle"),
   "node_modules/lucide-react/dist/esm/icons/unused.js": icon("lucide-unused"),
   "node_modules/lucide-react/dist/esm/createLucideIcon.js":
     "import { createElement } from 'react';\nimport Icon from './Icon.js';\n" +
@@ -525,6 +547,7 @@ const FILES: Record<string, string> = {
     "  globalThis.__fixture = [link, Check, Slot, DynamicIcon, routeOptions,\n" +
     '    () => import("./components/footer/LegalLinks.tsx"),\n' +
     '    () => import("./routes/lazy.js"),\n' +
+    '    () => import("./routes/admin.widgets.tsx?tsr-split=component"),\n' +
     '    () => import("./components/ui/sonner.tsx")];\n' +
     "}\n",
   "src/lib/icons/DynamicIcon.tsx":
@@ -545,6 +568,13 @@ const FILES: Record<string, string> = {
     'import { ClubThreadKindIcon } from "../components/clubs/atoms/ClubThreadKindIcon.tsx";\n' +
     'import { clean } from "../lib/sanitize.ts";\n' +
     "export default () => [Trash2, Dialog, ClubThreadKindIcon, clean];\n",
+  // Trasa panelu: komponent wydzielony przez router (`?tsr-split`) i moduł, który ładuje tylko on.
+  // `Puzzle` zna wyłącznie panel, `Trash2` także czytelnik.
+  "src/routes/admin.widgets.tsx":
+    'import { Library } from "../components/admin/Library.js";\nexport default () => Library;\n',
+  "src/components/admin/Library.js":
+    'import { LucidePuzzle as Icon, Trash2 } from "lucide-react";\n' +
+    "export const Library = () => [Icon, Trash2];\n",
   // Rodzina leniwa POD `app-initial`: moduł grupy importuje kod bootu (`DynamicIcon`) i pakiet
   // rodziny (dompurify) - kod bootu ma zostać w `app-initial`, pakiet jechać z grupą.
   "src/lib/sanitize.ts":
@@ -681,6 +711,17 @@ describe("clientChunkGroups - prawdziwy build Vite 8 / Rolldown", () => {
     for (const chunk of built.chunks) {
       expect(chunk.code, chunk.fileName).not.toContain("lucide-unused");
     }
+  });
+
+  it("ikona, po którą sięga tylko trasa /admin, jedzie w chunku panelu", () => {
+    expect(built.ownerOf("/icons/puzzle.js")).toBe(ADMIN_ICONS);
+    expect(built.byName.get(ADMIN_ICONS)!.moduleIds).toHaveLength(1);
+    // Chunk czytelnika nie wie o ikonach panelu, a panel bierze wspólną ikonę z chunku czytelnika.
+    const importers = built.chunks
+      .filter((chunk) => chunk.imports.some((file) => nameOfFile(built, file) === ADMIN_ICONS))
+      .flatMap((chunk) => chunk.moduleIds);
+    expect(importers.length).toBeGreaterThan(0);
+    for (const id of importers) expect(id).toMatch(/\/admin[./]/);
   });
 
   it("radix: część bootowa = domknięcie statyczne z wejścia, reszta osobno", () => {

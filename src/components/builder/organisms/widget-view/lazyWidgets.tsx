@@ -78,7 +78,7 @@ import {
 } from "@/lib/performance/hydrationIsland";
 import { hasStoredAuthSession } from "@/integrations/supabase/sessionHint";
 
-import type { Editable as EditableImpl } from "../../molecules/Editable";
+import { useCanvasTools, type CanvasTools } from "../../inlineEditContext";
 
 import type { NewsletterForm as NewsletterFormImpl } from "@/components/NewsletterForm";
 import type { NewsletterDialog as NewsletterDialogImpl } from "./NewsletterDialog";
@@ -675,13 +675,12 @@ const SectionLabelWidgetViewLazy = serverReadingWidgets
     ) as ComponentType<ComponentProps<typeof SectionLabelWidgetViewImpl>>);
 export const SectionLabelWidgetView = withSuspense(SectionLabelWidgetViewLazy);
 
-// Kanwowy click-to-edit: renderuje się WYŁĄCZNIE przy canEdit (kanwa buildera);
-// statyczny import w WidgetView wciągał go (wtedy razem z node-html-parserem)
-// do chunku wejściowego każdej strony publicznej.
-const EditableLazy = lazy(() =>
-  import("../../molecules/Editable").then((m) => ({ default: m.Editable })),
-) as ComponentType<ComponentProps<typeof EditableImpl>>;
-export const Editable = withSuspense(EditableLazy);
+// Kanwowy click-to-edit: komponent podaje kanwa (`CanvasTools`), więc kod strony
+// nie zna go nawet przez `import()`. Renderuje się WYŁĄCZNIE przy canEdit.
+export function Editable(props: ComponentProps<CanvasTools["Editable"]>) {
+  const Tool = useCanvasTools()?.Editable;
+  return Tool ? <Tool {...props} /> : null;
+}
 
 // --- 2026-08-31: dwa statyczne importy rozstrzygniete jako PRZEOCZENIA ------
 // Przeglad wszystkich 96 renderowalnych typow widgetow (71 leniwych / 25

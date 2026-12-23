@@ -27,16 +27,7 @@ import { useTranslation } from "react-i18next";
 import { editFieldLink } from "@/lib/builder/editFieldLink";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { normalizeBuilderRichHtmlDom } from "@/lib/builder/normalizeRichHtmlDom";
-// i18n-overlay-imports: pomijamy @/lib/i18n-builder (waga chunka - powód niżej)
-// BEZ side-effectowego `import "@/lib/i18n-builder"` - ta sama zasada, co w
-// `widget-view/resizeWrappers.tsx`. Moduł leży w EAGER-owej ścieżce publicznego
-// chrome (WidgetView <- BuilderRenderer <- Header/Footer), a słownik buildera
-// waży ~101 KB źródła. Dopóki ten import tu był, każdy anonimowy czytelnik
-// pobierał w chunku wejściowym komplet ciągów edytora, których nigdy nie
-// zobaczy: `Editable` renderuje się WYŁĄCZNIE przy `canEdit = editable &&
-// onContentChange` (WidgetView.tsx), czyli w kanwie buildera - a chunk kanwy
-// (Toolbar, WidgetProperties, Navigator, WidgetLibrary) rejestruje ten słownik
-// przy inicjalizacji modułu, zanim cokolwiek się wyrenderuje.
+import "@/lib/i18n-builder";
 
 interface Props {
   as?: ElementType;

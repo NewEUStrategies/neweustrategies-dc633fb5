@@ -23,6 +23,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import "@/test/i18nReal";
+import { CANVAS_TOOLS } from "@/components/admin/builder/ui/organisms/builder/canvasTools";
 import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { COLUMN_SAFE_AREA_PX } from "@/lib/builder/sectionStyles";
 import { __resetBuilderDebugForTests } from "@/lib/builder/builderDebug";
@@ -363,7 +364,7 @@ describe("edycja inline (kontekst kanwy buildera)", () => {
   it("Z kontekstem treść staje się edytowalna, a zmiana wraca z identyfikatorem widgetu", () => {
     const onContentChange = vi.fn();
     const { container } = renderWithQueryClient(
-      <InlineEditProvider onContentChange={onContentChange}>
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
         <BuilderRenderer doc={dokument} lang="pl" />
       </InlineEditProvider>,
     );
@@ -383,7 +384,7 @@ describe("edycja inline (kontekst kanwy buildera)", () => {
   it("zmiana na tę samą wartość nie budzi zapisu", () => {
     const onContentChange = vi.fn();
     const { container } = renderWithQueryClient(
-      <InlineEditProvider onContentChange={onContentChange}>
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
         <BuilderRenderer doc={dokument} lang="pl" />
       </InlineEditProvider>,
     );

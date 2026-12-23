@@ -5,6 +5,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CANVAS_TOOLS } from "@/components/admin/builder/ui/organisms/builder/canvasTools";
+import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 import type { WidgetNode, WidgetType, WidgetContent } from "@/lib/builder/types";
 
@@ -53,13 +55,15 @@ function renderEditable(type: WidgetType, content: WidgetContent) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={qc}>
-      <WidgetView
-        node={node}
-        lang="pl"
-        device="desktop"
-        editable
-        onContentChange={onContentChange}
-      />
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
+        <WidgetView
+          node={node}
+          lang="pl"
+          device="desktop"
+          editable
+          onContentChange={onContentChange}
+        />
+      </InlineEditProvider>
     </QueryClientProvider>,
   );
   return { ...utils, onContentChange };

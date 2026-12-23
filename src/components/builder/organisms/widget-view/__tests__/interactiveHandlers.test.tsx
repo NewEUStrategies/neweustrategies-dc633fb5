@@ -1,10 +1,12 @@
 // Coverage for the interactive handlers that need synthetic DOM events:
-// pointer-drag resize (ResizableBox / ResizableImageWrap), document-level
+// pointer-drag resize (ResizableBox / ResizableImage), document-level
 // outside-click / Escape listeners, the image onError logo fallback, and the
 // posts-sourced slider.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CANVAS_TOOLS } from "@/components/admin/builder/ui/organisms/builder/canvasTools";
+import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 import { ResizableBox } from "../SimpleWidgets";
 import type { WidgetNode, WidgetType, WidgetContent } from "@/lib/builder/types";
@@ -48,13 +50,15 @@ function widget(type: WidgetType, content: WidgetContent, editable = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={qc}>
-      <WidgetView
-        node={node}
-        lang="pl"
-        device="desktop"
-        editable={editable}
-        onContentChange={editable ? onContentChange : undefined}
-      />
+      <InlineEditProvider onContentChange={onContentChange} tools={CANVAS_TOOLS}>
+        <WidgetView
+          node={node}
+          lang="pl"
+          device="desktop"
+          editable={editable}
+          onContentChange={editable ? onContentChange : undefined}
+        />
+      </InlineEditProvider>
     </QueryClientProvider>,
   );
   return { ...utils, onContentChange };
@@ -75,9 +79,9 @@ describe("ResizableBox", () => {
   it("commits new dimensions after a pointer drag and shows the live badge", () => {
     const onCommit = vi.fn();
     const { container } = render(
-      <ResizableBox enabled widthPx={100} heightPx={40} onCommit={onCommit}>
+      <CANVAS_TOOLS.ResizableBox widthPx={100} heightPx={40} onCommit={onCommit}>
         <button type="button">x</button>
-      </ResizableBox>,
+      </CANVAS_TOOLS.ResizableBox>,
     );
     const handle = container.querySelector('[role="slider"]')!;
     fireEvent.pointerDown(handle, { clientX: 0, clientY: 0, pointerId: 1 });

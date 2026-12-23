@@ -13,6 +13,7 @@ import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { UsedPostIdsProvider } from "@/lib/builder/usedPostIds";
 import { SectionDropZone } from "./SectionDropZone";
 import { WidgetResizeOverlay } from "./WidgetResizeOverlay";
+import { CANVAS_TOOLS } from "./canvasTools";
 import { canvasNodeAt } from "./canvasNode";
 import type { Selection } from "./types";
 import { useRevealSelection } from "./useRevealSelection";
@@ -1136,7 +1137,7 @@ export function VisualCanvas({
             return (
               <UsedPostIdsProvider doc={safeDoc}>
                 {onWidgetContentChange ? (
-                  <InlineEditProvider onContentChange={onWidgetContentChange}>
+                  <InlineEditProvider onContentChange={onWidgetContentChange} tools={CANVAS_TOOLS}>
                     {body}
                   </InlineEditProvider>
                 ) : (
