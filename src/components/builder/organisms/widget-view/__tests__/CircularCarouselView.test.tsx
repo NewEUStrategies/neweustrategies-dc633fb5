@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import "@/test/i18nReal";
+import "@/lib/i18n-builder";
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { CircularCarouselView } from "../CircularCarouselView";
 
 const content = {
@@ -86,8 +89,15 @@ describe("CircularCarouselView", () => {
     expect(screen.queryByRole("button", { name: "Przejdź do karty 1" })).toBeNull();
   });
 
-  it("shows an empty state without items", () => {
-    render(<CircularCarouselView c={{}} lang="pl" paused />);
+  it("bez kart czytelnik nie widzi nic, a redaktor podpowiedź", () => {
+    const { container, unmount } = render(<CircularCarouselView c={{}} lang="pl" paused />);
+    expect(container.innerHTML).toBe("");
+    unmount();
+    render(
+      <BuilderModeProvider mode="light">
+        <CircularCarouselView c={{}} lang="pl" paused />
+      </BuilderModeProvider>,
+    );
     expect(screen.getByText("Dodaj karty w panelu widgetu.")).toBeTruthy();
   });
 });

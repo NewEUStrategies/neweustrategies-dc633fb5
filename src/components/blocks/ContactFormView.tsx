@@ -498,7 +498,7 @@ export function ContactFormView({
             <style
               dangerouslySetInnerHTML={{
                 __html: hardenStyleCss(
-                  `@media(max-width:640px){[data-cf-id="${formId}"] .cf-bg--image{background-image:url("${bgImageMobile}")}}`,
+                  `@media(max-width:767px){[data-cf-id="${formId}"] .cf-bg--image{background-image:url("${bgImageMobile}")}}`,
                 ),
               }}
             />
@@ -514,18 +514,25 @@ export function ContactFormView({
 
       <form onSubmit={onSubmit} data-cf-id={formId} className="cf-inner relative" noValidate>
         {(iconUrl || title || subtitle) && (
-          <header className="space-y-2 mb-4">
+          <header className="mb-4">
             {iconUrl && (
               <img
                 src={iconUrl}
                 alt=""
                 width={48}
                 height={48}
-                className="rounded-md object-cover"
+                className={`rounded-md object-cover ${title || subtitle ? "mb-2" : ""}`.trim()}
               />
             )}
             {title && <h3 className="cf-title text-xl font-semibold leading-tight">{title}</h3>}
-            {subtitle && <p className="cf-subtitle text-sm opacity-80">{subtitle}</p>}
+            {subtitle && (
+              <p
+                className={`cf-subtitle text-sm opacity-80 ${title ? "mt-2" : ""}`.trim()}
+                data-typography-gap-target={title ? "" : undefined}
+              >
+                {subtitle}
+              </p>
+            )}
           </header>
         )}
 

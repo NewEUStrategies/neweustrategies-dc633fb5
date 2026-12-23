@@ -45,7 +45,7 @@ import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
 import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss } from "@/lib/sanitizePure";
-import { hoverCss } from "@/lib/builder/hoverCss";
+import { hoverCss, inheritTextColorCss } from "@/lib/builder/hoverCss";
 import {
   cssAttributeValue,
   normalizeTypographyGapPx,
@@ -350,10 +350,7 @@ export function useWidgetFrame({
     const sel = `[data-w-id="${node.id}"]`;
     const rules: string[] = [];
     if (widgetTextColor) {
-      rules.push(
-        `${sel}, ${sel} *:not(svg):not(path):not([data-keep-color]) { color: ${widgetTextColor} !important; }`,
-      );
-      rules.push(`${sel} svg:not([data-keep-color]) { color: ${widgetTextColor}; }`);
+      rules.push(`${sel}{color:${widgetTextColor} !important}${inheritTextColorCss(sel)}`);
     }
     if (widgetBgColor) {
       rules.push(`${sel} { background: ${widgetBgColor} !important; }`);
@@ -877,7 +874,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const hasTitle = Boolean(text.trim() || Icon);
       if (!canEdit && !hasTitle && !subtitle) return wrap(null);
       const block = (
-        <div className="space-y-1">
+        <div>
           {href && hasTitle ? (
             <LinkOrText href={href} target={target} className="hover:opacity-80 transition">
               {titleRow}
@@ -886,7 +883,11 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
             titleRow
           ) : null}
           {subtitle && (
-            <p className="text-muted-foreground" style={subtitleStyle}>
+            <p
+              className="text-muted-foreground"
+              style={subtitleStyle}
+              data-typography-gap-target={hasTitle || canEdit ? "" : undefined}
+            >
               {subtitle}
             </p>
           )}
@@ -1200,7 +1201,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           data-own-color={variant !== "card" || textColor ? "" : undefined}
         >
           <div className={layoutCls}>
-            <div className="space-y-1">
+            <div>
               {canEdit ? (
                 <Editable
                   as="h3"
@@ -1212,7 +1213,14 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
               ) : (
                 title && <h3 className="font-display text-2xl">{title}</h3>
               )}
-              {subtitle && <p className="text-sm opacity-80">{subtitle}</p>}
+              {subtitle && (
+                <p
+                  className={`text-sm opacity-80 ${title || canEdit ? "mt-1" : ""}`.trim()}
+                  data-typography-gap-target={title || canEdit ? "" : undefined}
+                >
+                  {subtitle}
+                </p>
+              )}
             </div>
             {canEdit || cta.trim() ? ctaBtn : null}
           </div>

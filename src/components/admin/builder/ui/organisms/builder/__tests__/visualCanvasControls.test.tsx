@@ -707,6 +707,16 @@ describe("VisualCanvas - zabicie nawigacji w kanwie", () => {
     expect(h.setSelection).toHaveBeenCalledWith({ kind: "widget", id: "w1" });
   });
 
+  it("ramka mapy albo filmu przepuszcza klik, bo zdarzenie z niej nie wychodzi", () => {
+    const { canvas } = renderCanvas();
+    const through = parseCssRules(canvas.querySelector("style")?.textContent ?? "")
+      .filter(({ declarations }) => declarations.get("pointer-events") === "none")
+      .flatMap((rule) => rule.selectors);
+    for (const tag of ["a", "button", "iframe"]) {
+      expect(through).toContain(`[data-visual-canvas] ${tag}`);
+    }
+  });
+
   it.each([
     ["strefa wstawiania", "[data-section-inserter] button"],
     ["chrome buildera", "[data-builder-chrome]"],

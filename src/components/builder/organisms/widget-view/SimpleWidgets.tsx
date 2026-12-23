@@ -1,10 +1,9 @@
 // Read-only widget renderers (no inline editing). Returns null when the
 // widget type isn't handled here - caller falls through to the main switch.
 import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import type { WidgetNode, WidgetTypography } from "@/lib/builder/types";
 import { galleryImages } from "@/lib/builder/galleryImages";
-import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
@@ -109,12 +108,6 @@ function WithGlobalSocials({
   render: (links: GlobalSocialLinks) => ReactElement;
 }): ReactElement {
   return render(useGlobalSocialLinks());
-}
-
-/** Czego brakuje widgetowi - zdanie dla redaktora w kanwie, na stronie nic. */
-function EmptyWidgetHint({ reason, style }: { reason: string; style?: CSSProperties }) {
-  const { t } = useTranslation();
-  return <CanvasHint style={style}>{t(`builder.canvasHint.${reason}`)}</CanvasHint>;
 }
 
 // BRAMKA RUCHU (P3.5, `lib/performance/motionGate`). Ruch w pętli i autoplay
@@ -552,7 +545,7 @@ export function renderSimpleWidget(
       const needsResponsive = hTablet !== hDesktop || hMobile !== hTablet;
       const responsiveCss = needsResponsive
         ? `@media (max-width:1023px){.${uid}{height:${hTablet}px !important;}}` +
-          `@media (max-width:640px){.${uid}{height:${hMobile}px !important;}}`
+          `@media (max-width:767px){.${uid}{height:${hMobile}px !important;}}`
         : "";
 
       const baseStyle: CSSProperties = {
@@ -1031,7 +1024,7 @@ export function renderSimpleWidget(
       const showYear = asBool(c.showYear, true);
       const brand = getStr(c, "brand");
       return (
-        <div className="text-xs text-muted-foreground text-center">
+        <div className="text-xs text-muted-foreground text-center" data-typography-role="title">
           {/* Rok w STREFIE SERWISU, nie w strefie maszyny - patrz siteYear(). */}
           {showYear && `© ${siteYear()} `}
           {brand}

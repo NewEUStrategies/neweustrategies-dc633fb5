@@ -643,6 +643,84 @@ describe("WidgetProperties - kolory dziedziczone z kanwy", () => {
   });
 });
 
+describe("WidgetProperties - wspólne ustawienia tylko tam, gdzie coś zmienią", () => {
+  /** Widget na kanwie narysowany z podanego HTML; zwraca jego ramkę. */
+  const draw = (html: string): HTMLElement => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div data-visual-canvas><div data-widget-id="w1"><div data-w-id="w1">${html}</div></div></div>`,
+    );
+    return document.querySelector<HTMLElement>("[data-visual-canvas] [data-w-id]")!;
+  };
+  const openStyleTab = () => fireEvent.click(tab("editorPanel.options.style"));
+  const ICON = '<svg stroke="currentColor"></svg>';
+  const TYPOGRAPHY = "builder.widgetProps.typography";
+  const TEXT_COLOR = "builder.widgetProps.text";
+  const ICON_COLOR = "builder.widgetProps.iconDefault";
+  const ICON_ACTIVE = "builder.widgetProps.iconActive";
+  const visible = () =>
+    [TYPOGRAPHY, TEXT_COLOR, ICON_COLOR, ICON_ACTIVE].filter((key) => screen.queryByText(key));
+
+  it.each([
+    ["obraz bez podpisu", '<img alt="">', []],
+    ["sam napis", "<p>napis</p>", [TYPOGRAPHY, TEXT_COLOR]],
+    ["sama ikona", ICON, [ICON_COLOR]],
+    ["ikona w odnośniku", `<a>${ICON}</a>`, [ICON_COLOR, ICON_ACTIVE]],
+  ])("%s", (_name, html, expected) => {
+    draw(html);
+    renderPanel(widgetOf({ type: "image" }));
+    openStyleTab();
+    expect(visible()).toEqual(expected);
+  });
+
+  it("pola wracają, gdy widget dorysuje napis", async () => {
+    const frame = draw('<img alt="">');
+    renderPanel(widgetOf({ type: "image" }));
+    openStyleTab();
+    expect(visible()).toEqual([]);
+    frame.insertAdjacentHTML("beforeend", "<figcaption>podpis</figcaption>");
+    await pumpFrame();
+    await pumpFrame();
+    expect(visible()).toEqual([TYPOGRAPHY, TEXT_COLOR]);
+  });
+
+  it("zapisane ustawienie zostaje widoczne, żeby dało się je zdjąć", () => {
+    draw('<img alt="">');
+    renderPanel(
+      widgetOf({
+        type: "image",
+        style: {
+          textColor: "#111111",
+          iconActiveColor: "#222222",
+          typography: { fontWeight: "700" },
+        },
+      }),
+    );
+    openStyleTab();
+    expect(visible()).toEqual([TYPOGRAPHY, TEXT_COLOR, ICON_COLOR, ICON_ACTIVE]);
+  });
+
+  it("widget bez elementu na kanwie pokazuje wszystkie ustawienia", () => {
+    renderPanel(widgetOf({ type: "image" }));
+    openStyleTab();
+    expect(visible()).toEqual([TYPOGRAPHY, TEXT_COLOR, ICON_COLOR, ICON_ACTIVE]);
+  });
+
+  it("kolor tekstu po najechaniu znika razem z napisem i ikonami", () => {
+    const hover = { transitionMs: 200 };
+    const frame = draw('<img alt="">');
+    const { unmount } = renderPanel(widgetOf({ type: "image", style: { hover } }));
+    openStyleTab();
+    expect(screen.queryByText("builder.hover.text")).toBeNull();
+    expect(screen.getByText("builder.hover.bg")).toBeTruthy();
+    unmount();
+    frame.innerHTML = ICON;
+    renderPanel(widgetOf({ type: "image", style: { hover } }));
+    openStyleTab();
+    expect(screen.getByText("builder.hover.text")).toBeTruthy();
+  });
+});
+
 describe("WidgetProperties - sekcje zależne od typu widgetu", () => {
   it("karta wyróżniona ma ustawienia plakietki w zakładce „Styl”", () => {
     const { node } = renderPanel(widgetOf({ type: "dark-featured-card" }));

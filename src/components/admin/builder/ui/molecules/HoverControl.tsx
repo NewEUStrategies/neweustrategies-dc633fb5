@@ -11,10 +11,12 @@ import "@/lib/i18n-builder";
 
 interface Props {
   value: HoverStyle | undefined;
+  /** Widget rysuje napis albo ikonę, więc kolor tekstu coś w nim zmieni. */
+  colorsText?: boolean;
   onChange: (next: HoverStyle | undefined) => void;
 }
 
-export function HoverControl({ value, onChange }: Props) {
+export function HoverControl({ value, colorsText = true, onChange }: Props) {
   const { t } = useTranslation();
   const v = value ?? {};
   const set = (patch: Partial<HoverStyle>) => onChange({ ...v, ...patch });
@@ -38,13 +40,15 @@ export function HoverControl({ value, onChange }: Props) {
               onChange={(bgColor) => set({ bgColor })}
             />
           </PropField>
-          <PropField label={t("builder.hover.text")}>
-            <ColorField
-              value={v.textColor}
-              placeholder={t("builder.hover.same")}
-              onChange={(textColor) => set({ textColor })}
-            />
-          </PropField>
+          {colorsText || v.textColor ? (
+            <PropField label={t("builder.hover.text")}>
+              <ColorField
+                value={v.textColor}
+                placeholder={t("builder.hover.same")}
+                onChange={(textColor) => set({ textColor })}
+              />
+            </PropField>
+          ) : null}
           <PropField label={t("builder.hover.scale")} inline>
             <ClampedNumberInput
               // W treści stoi mnożnik CSS, a redaktor myśli procentami.

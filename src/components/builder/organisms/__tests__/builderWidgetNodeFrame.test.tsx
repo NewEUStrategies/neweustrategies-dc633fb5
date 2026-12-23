@@ -289,16 +289,18 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
     expect(phone({ width: 320 })).toBe("");
   });
 
-  it("arkusz telefonu ustępuje tej szerokości w każdym widoku", () => {
-    const source = [
-      "src/styles.css",
-      "src/components/admin/builder/ui/organisms/builder/VisualCanvas.tsx",
-    ]
-      .map((path) => readFileSync(path, "utf8"))
-      .join("\n");
-    const widths = [...source.matchAll(/\[data-widget-layout="block"\]\s*\{\s*width:\s*([^;]+);/g)];
-    expect(widths.map(([, value]) => value.replace(/\s/g, ""))).toEqual(
-      Array(3).fill("var(--widget-phone-width,100%)!important"),
+  it("arkusz telefonu ustępuje tej szerokości, a kanwa bierze regułę z tego arkusza", () => {
+    const widths = (path: string) =>
+      [
+        ...readFileSync(path, "utf8").matchAll(
+          /\[data-widget-layout="block"\]\s*\{\s*width:\s*([^;]+);/g,
+        ),
+      ].map(([, value]) => value.replace(/\s/g, ""));
+    expect(new Set(widths("src/styles.css"))).toEqual(
+      new Set(["var(--widget-phone-width,100%)!important"]),
+    );
+    expect(widths("src/components/admin/builder/ui/organisms/builder/VisualCanvas.tsx")).toEqual(
+      [],
     );
   });
 

@@ -433,6 +433,7 @@ export function RatedListView({
                 {showExcerpt && it.excerpt && (
                   <p
                     className="rl-exc cms-post-excerpt mt-2"
+                    data-typography-gap-target=""
                     style={{
                       display: "-webkit-box",
                       WebkitLineClamp: excerptLines,

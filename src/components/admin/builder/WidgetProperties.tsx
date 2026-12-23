@@ -1,7 +1,7 @@
 // Opcje widgetu: zakładki „Treść / Styl / Zaawansowane" wspólnego panelu
 // edytorów (`components/admin/editor-panel`). Nagłówek z nazwą i działaniami
 // rysuje edytor (`ElementHeader`) - taki sam dla sekcji, kolumny i bloku.
-import { useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import type {
@@ -71,9 +71,8 @@ import {
   escapeAttrSelector,
   formSizeKeys,
   measureEditTargetPx,
-  measureTypography,
-  type MeasuredTypography,
 } from "@/lib/builder/editTargets";
+import { drawnWidget, measureDrawnStyle, type DrawnStyle } from "@/lib/builder/drawnStyle";
 import {
   AccordionEditor,
   TabsEditor,
@@ -309,7 +308,7 @@ export function WidgetProperties({
 
   // Resolve inherited colors from the actually rendered widget DOM (global colors cascade).
   const inherited = useInheritedColors(widget.id, mode, widget.style);
-  const drawnTypography = useMeasuredTypography(widget, device);
+  const drawn = useDrawnStyle(widget, device);
 
   const highlightPreviewTarget = (key: string) => {
     if (typeof document === "undefined") return;
@@ -361,8 +360,16 @@ export function WidgetProperties({
     return () => window.removeEventListener(FOCUS_SIZE_FIELD_EVENT, onFocusField);
   }, [setActiveTab]);
 
+  // Wspólne ustawienie, które w tym widgecie niczego nie zmieni, znika z panelu.
+  // Dopóki kanwa go nie narysuje, widać wszystkie.
+  const drawsText = !TEXTLESS_WIDGETS.has(widget.type) && drawn.targets?.text !== false;
+  const drawsIcons = drawn.targets?.icons !== false;
+  const drawsActiveIcons = drawn.targets?.activeIcons !== false;
+
   // Kropka „zmienione" przy grupach, których warunek jest dłuższy niż pole.
   const hasTypography = Object.keys(getThemedTypography() ?? {}).length > 0;
+  const hasIconColors =
+    isOverridden("iconColor") || isOverridden("iconHoverColor") || isOverridden("iconActiveColor");
   const hasSpacing =
     [widget.style?.padding, widget.style?.margin].some(
       (sides) => !!sides && Object.keys(sides).length > 0,
@@ -458,7 +465,7 @@ export function WidgetProperties({
                 </PanelSection>
               )}
 
-              {TEXTLESS_WIDGETS.has(widget.type) ? null : (
+              {drawsText || (hasTypography && !TEXTLESS_WIDGETS.has(widget.type)) ? (
                 <PanelSection
                   id="style.typography"
                   title={t("builder.widgetProps.typography")}
@@ -467,11 +474,11 @@ export function WidgetProperties({
                   <TypographyControl
                     value={getThemedTypography()}
                     device={device}
-                    measured={drawnTypography}
+                    measured={drawn}
                     onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
                   />
                 </PanelSection>
-              )}
+              ) : null}
 
               <PanelSection
                 id="style.colors"
@@ -487,56 +494,58 @@ export function WidgetProperties({
                   placeholderHint={t("builder.widgetProps.inheritGlobal")}
                   inheritedValue={derivedColor("bgColor") ?? inherited.bgColor}
                 />
-                <ThemedColorField
-                  label={t("builder.widgetProps.text")}
-                  value={getColor("textColor")}
-                  onChange={(v) => setColor("textColor", v)}
-                  overridden={isOverridden("textColor")}
-                  onReset={() => resetColor("textColor")}
-                  placeholderHint={t("builder.widgetProps.inheritGlobal")}
-                  inheritedValue={derivedColor("textColor") ?? inherited.textColor}
-                />
+                {drawsText || isOverridden("textColor") ? (
+                  <ThemedColorField
+                    label={t("builder.widgetProps.text")}
+                    value={getColor("textColor")}
+                    onChange={(v) => setColor("textColor", v)}
+                    overridden={isOverridden("textColor")}
+                    onReset={() => resetColor("textColor")}
+                    placeholderHint={t("builder.widgetProps.inheritGlobal")}
+                    inheritedValue={derivedColor("textColor") ?? inherited.textColor}
+                  />
+                ) : null}
               </PanelSection>
 
-              <PanelSection
-                id="style.icons"
-                title={withMode(t("builder.widgetProps.icons"))}
-                hint={t("builder.widgetProps.iconsHint")}
-                defaultOpen={false}
-                modified={
-                  isOverridden("iconColor") ||
-                  isOverridden("iconHoverColor") ||
-                  isOverridden("iconActiveColor")
-                }
-              >
-                <ThemedColorField
-                  label={t("builder.widgetProps.iconDefault")}
-                  value={getColor("iconColor")}
-                  onChange={(v) => setColor("iconColor", v)}
-                  overridden={isOverridden("iconColor")}
-                  onReset={() => resetColor("iconColor")}
-                  placeholderHint={t("builder.widgetProps.iconInheritText")}
-                  inheritedValue={derivedColor("iconColor")}
-                />
-                <ThemedColorField
-                  label={t("builder.widgetProps.iconHover")}
-                  value={getColor("iconHoverColor")}
-                  onChange={(v) => setColor("iconHoverColor", v)}
-                  overridden={isOverridden("iconHoverColor")}
-                  onReset={() => resetColor("iconHoverColor")}
-                  placeholderHint={t("builder.widgetProps.iconInheritDefault")}
-                  inheritedValue={derivedColor("iconHoverColor")}
-                />
-                <ThemedColorField
-                  label={t("builder.widgetProps.iconActive")}
-                  value={getColor("iconActiveColor")}
-                  onChange={(v) => setColor("iconActiveColor", v)}
-                  overridden={isOverridden("iconActiveColor")}
-                  onReset={() => resetColor("iconActiveColor")}
-                  placeholderHint={t("builder.widgetProps.iconInheritHover")}
-                  inheritedValue={derivedColor("iconActiveColor")}
-                />
-              </PanelSection>
+              {drawsIcons || hasIconColors ? (
+                <PanelSection
+                  id="style.icons"
+                  title={withMode(t("builder.widgetProps.icons"))}
+                  hint={t("builder.widgetProps.iconsHint")}
+                  defaultOpen={false}
+                  modified={hasIconColors}
+                >
+                  <ThemedColorField
+                    label={t("builder.widgetProps.iconDefault")}
+                    value={getColor("iconColor")}
+                    onChange={(v) => setColor("iconColor", v)}
+                    overridden={isOverridden("iconColor")}
+                    onReset={() => resetColor("iconColor")}
+                    placeholderHint={t("builder.widgetProps.iconInheritText")}
+                    inheritedValue={derivedColor("iconColor")}
+                  />
+                  <ThemedColorField
+                    label={t("builder.widgetProps.iconHover")}
+                    value={getColor("iconHoverColor")}
+                    onChange={(v) => setColor("iconHoverColor", v)}
+                    overridden={isOverridden("iconHoverColor")}
+                    onReset={() => resetColor("iconHoverColor")}
+                    placeholderHint={t("builder.widgetProps.iconInheritDefault")}
+                    inheritedValue={derivedColor("iconHoverColor")}
+                  />
+                  {drawsActiveIcons || isOverridden("iconActiveColor") ? (
+                    <ThemedColorField
+                      label={t("builder.widgetProps.iconActive")}
+                      value={getColor("iconActiveColor")}
+                      onChange={(v) => setColor("iconActiveColor", v)}
+                      overridden={isOverridden("iconActiveColor")}
+                      onReset={() => resetColor("iconActiveColor")}
+                      placeholderHint={t("builder.widgetProps.iconInheritHover")}
+                      inheritedValue={derivedColor("iconActiveColor")}
+                    />
+                  ) : null}
+                </PanelSection>
+              ) : null}
 
               <PanelSection
                 id="style.radius"
@@ -614,7 +623,11 @@ export function WidgetProperties({
                 defaultOpen={false}
                 modified={!!widget.style?.hover}
               >
-                <HoverControl value={hoverValue} onChange={onHoverChange} />
+                <HoverControl
+                  value={hoverValue}
+                  colorsText={drawsText || drawsIcons}
+                  onChange={onHoverChange}
+                />
               </PanelSection>
 
               <PanelSection
@@ -879,14 +892,33 @@ function useEffectiveSizes(
   return sizes;
 }
 
-/** Typografia widgetu zmierzona na kanwie po każdej zmianie, która ją rusza. */
-function useMeasuredTypography(widget: WidgetNode, device: Device): MeasuredTypography {
-  const [measured, setMeasured] = useState<MeasuredTypography>({});
+/** Co widget rysuje teraz na kanwie; mierzone po każdej zmianie rysunku. */
+function useDrawnStyle(widget: WidgetNode, device: Device): DrawnStyle {
+  const { id, style, content } = widget;
+  const [drawn, setDrawn] = useState<DrawnStyle>({});
+  const measure = useCallback(() => {
+    const next = measureDrawnStyle(id);
+    setDrawn((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
+  }, [id]);
+  // Przed malowaniem: po wybraniu widgetu nie migają pola, które zaraz znikną.
+  useLayoutEffect(measure, [measure]);
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setMeasured(measureTypography(widget.id)));
-    return () => window.cancelAnimationFrame(frame);
-  }, [widget.id, widget.style, widget.content, device]);
-  return measured;
+    let frame = 0;
+    const schedule = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(measure);
+    };
+    schedule();
+    // Listy wpisów, mapy i formularze dochodzą po pobraniu danych.
+    const element = drawnWidget(id);
+    const observer = new MutationObserver(schedule);
+    if (element) observer.observe(element, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
+  }, [measure, id, style, content, device]);
+  return drawn;
 }
 
 // Reads the actually-rendered widget element (data-widget-id="...") and returns

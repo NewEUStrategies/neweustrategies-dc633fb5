@@ -11,8 +11,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
+import type { StyleTargets } from "@/lib/builder/drawnStyle";
 import type { WidgetTypography } from "@/lib/builder/types";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
+import { enterNumber } from "@/test/numberField";
 import { TypographyControl } from "../TypographyControl";
 
 vi.mock("react-i18next", async () => {
@@ -410,6 +412,86 @@ describe("TypographyControl - puste pole mówi, co rysuje strona", () => {
     renderTypography();
     expect(field(ARIA.title).placeholder).toBe("auto");
     expect(field(ARIA.lineHeight).placeholder).toBe("auto");
+  });
+});
+
+describe("TypographyControl - tylko pola, które w widgecie coś zmienią", () => {
+  const ALL: StyleTargets = {
+    text: true,
+    align: true,
+    lineHeight: true,
+    sizes: ["title", "description"],
+    gap: true,
+    icons: false,
+    activeIcons: false,
+  };
+  const renderTargets = (targets: Partial<StyleTargets>, value: WidgetTypography = {}) => {
+    const onChange = vi.fn();
+    render(
+      <TypographyControl
+        value={value}
+        device="desktop"
+        measured={{ title: 24, description: 15, targets: { ...ALL, ...targets } }}
+        onChange={onChange}
+      />,
+    );
+    return onChange;
+  };
+  const shown = (aria: string) => screen.queryByLabelText(aria) !== null;
+  const TEXT = "builder.typographyControl.textSizeAria";
+  const TEXT_MOBILE = "builder.typographyControl.textSizeMobileAria";
+  const SIZES = "builder.typographyControl.sizes";
+  const ALIGN = "builder.typographyControl.textAlign";
+
+  it("tytuł z opisem: oba rozmiary, odstęp, wyrównanie i interlinia", () => {
+    renderTargets({});
+    for (const aria of [ARIA.title, ARIA.titleMobile, ARIA.desc, ARIA.gap, ARIA.lineHeight]) {
+      expect(shown(aria), aria).toBe(true);
+    }
+    expect(screen.getByText("builder.typographyControl.sizesHint")).toBeTruthy();
+    expect(screen.getByText(ALIGN)).toBeTruthy();
+  });
+
+  it("jeden rodzaj napisu: jeden wiersz „Tekst”, bez podpowiedzi o dwóch rozmiarach", () => {
+    const onChange = renderTargets({ sizes: ["title"], gap: false });
+    expect(shown(ARIA.title) || shown(ARIA.desc) || shown(ARIA.gap)).toBe(false);
+    expect(shown(TEXT_MOBILE)).toBe(true);
+    expect(field(TEXT).placeholder).toBe("24");
+    expect(screen.queryByText("builder.typographyControl.sizesHint")).toBeNull();
+    enterNumber(field(TEXT), "30");
+    expect(onChange).toHaveBeenLastCalledWith({
+      fontSize: { desktop: "30px", tablet: "30px", mobile: "30px" },
+    });
+  });
+
+  it("sama zajawka zapisuje rozmiar opisu, bo tylko on na nią działa", () => {
+    const onChange = renderTargets({ sizes: ["description"], gap: false });
+    expect(field(TEXT).placeholder).toBe("15");
+    enterNumber(field(TEXT), "18");
+    expect(onChange).toHaveBeenLastCalledWith({
+      descriptionFontSize: { desktop: "18px", tablet: "18px", mobile: "18px" },
+    });
+  });
+
+  it("napisy o stałym rozmiarze i układzie zostawiają krój, grubość i styl", () => {
+    renderTargets({ sizes: [], gap: false, align: false, lineHeight: false });
+    expect(screen.queryByText(SIZES)).toBeNull();
+    expect(screen.queryByText(ALIGN)).toBeNull();
+    expect(shown(ARIA.gap) || shown(ARIA.lineHeight)).toBe(false);
+    expect(screen.getByLabelText("stos czcionek")).toBeTruthy();
+    expect(shown(ARIA.letterSpacing)).toBe(true);
+  });
+
+  it("zapisana wartość zostaje widoczna, choć widget jej teraz nie używa", () => {
+    const size = { desktop: "20px", tablet: "20px", mobile: "20px" };
+    renderTargets(
+      { sizes: [], gap: false, align: false, lineHeight: false },
+      { descriptionFontSize: size, titleDescriptionGapPx: 0, textAlign: "center", lineHeight: "2" },
+    );
+    expect(field(TEXT).value).toBe("20");
+    expect(field(ARIA.gap).value).toBe("0");
+    expect(shown(ARIA.lineHeight)).toBe(true);
+    expect(screen.getByText(ALIGN)).toBeTruthy();
   });
 });
 

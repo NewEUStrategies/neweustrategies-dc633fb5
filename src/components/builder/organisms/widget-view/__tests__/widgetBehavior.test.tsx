@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { parseCssRules } from "@/test/cssRules";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 import { FILL_COLUMN_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
 import { __openMotionGateForTests, __resetMotionGateForTests } from "@/lib/performance/motionGate";
@@ -758,6 +759,29 @@ describe("newsletter (static variants)", () => {
 });
 
 describe("WidgetView style + advanced layers", () => {
+  // Kolor tekstu wpisany wprost każdemu elementowi obejmował też okrąg w ikonie,
+  // więc lupa z osobnym kolorem ikony miała uchwyt w jednym kolorze, a szkło w drugim.
+  it("kolor tekstu idzie z ramki dziedziczeniem, więc cała ikona ma swój kolor", () => {
+    const { container } = renderNode(
+      "icon",
+      { name: "search" },
+      { style: { textColor: "#ff0000", iconColor: "#0000ff" } },
+    );
+    const rules = parseCssRules(
+      [...container.querySelectorAll("style")].map((style) => style.textContent).join("\n"),
+    ).filter((rule) => rule.declarations.has("color"));
+    const icon = container.querySelector("svg")!;
+    const shapes = [...icon.children];
+    expect(shapes.some((shape) => shape.tagName.toLowerCase() === "circle")).toBe(true);
+    const colorsOf = (element: Element) =>
+      rules
+        .filter((rule) => rule.selectors.some((selector) => element.matches(selector)))
+        .map((rule) => rule.declarations.get("color"));
+    expect(colorsOf(icon)).toContain("#0000ff !important");
+    for (const shape of shapes) expect(colorsOf(shape)).not.toContain("#ff0000 !important");
+    expect(colorsOf(container.querySelector("[data-w-id]")!)).toContain("#ff0000 !important");
+  });
+
   it("applies id/class, scoped css, color overrides, typography and motion", () => {
     const { container } = renderNode(
       "heading",

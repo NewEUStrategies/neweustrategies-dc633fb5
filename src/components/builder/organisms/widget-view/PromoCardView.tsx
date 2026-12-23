@@ -24,6 +24,7 @@
 // różne daty dla tego samego wieczoru i React wyrzuciłby całe drzewo.
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import type { WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl } from "@/lib/sanitizePure";
@@ -167,9 +168,7 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
     // czytelnika, więc ma iść za ustawieniem edytora.
     return (
       <section className="cms-promo-card">
-        <p className="rounded-[6px] border border-dashed border-border/70 p-8 text-center text-sm text-muted-foreground">
-          {t("promoCard.builderEmpty")}
-        </p>
+        <CanvasHint>{t("promoCard.builderEmpty")}</CanvasHint>
       </section>
     );
   }

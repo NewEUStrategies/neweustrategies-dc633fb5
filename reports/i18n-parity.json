@@ -146,7 +146,7 @@
     "builder.chrome.scopeMenu",
     "builder.chrome.scopePopup",
     "builder.circularCarouselEditor.href",
-    "builder.columnProps.start",
+    "builder.common.autoAlign",
     "builder.contextMenu.kindWidget",
     "builder.devices.tablet",
     "builder.iconPicker.media",

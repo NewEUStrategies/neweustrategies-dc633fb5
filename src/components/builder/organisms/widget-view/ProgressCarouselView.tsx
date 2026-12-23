@@ -7,6 +7,7 @@ import type { WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl } from "@/lib/sanitizePure";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import {
   ProgressSlider,
   SliderBtn,
@@ -23,11 +24,6 @@ const RATIO_CLASS: Record<string, string> = {
   "3/2": "aspect-[3/2]",
   "1/1": "aspect-square",
   "21/9": "aspect-[21/9]",
-};
-
-const EMPTY_TEXT: Record<Lang, string> = {
-  pl: "Dodaj slajdy w panelu widgetu.",
-  en: "Add slides in the widget panel.",
 };
 
 export function ProgressCarouselView({
@@ -49,13 +45,7 @@ export function ProgressCarouselView({
 
   const style = accent ? ({ "--progress-carousel-accent": accent } as CSSProperties) : undefined;
 
-  if (items.length === 0) {
-    return (
-      <div className="rounded-[6px] border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        {EMPTY_TEXT[lang]}
-      </div>
-    );
-  }
+  if (items.length === 0) return <EmptyWidgetHint reason="slidesEmpty" />;
 
   return (
     <div style={style} className="w-full">

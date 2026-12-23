@@ -5,6 +5,7 @@
 // pochodzą ze słownika edytora (`builder.canvasHint.*` w `i18n-builder.ts`)
 // i idą za językiem panelu, nie strony.
 import type { CSSProperties, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 
 interface Props {
@@ -25,4 +26,10 @@ export function CanvasHint({ children, className = "", style }: Props) {
       {children}
     </p>
   );
+}
+
+/** Czego brakuje widgetowi: zdanie `builder.canvasHint.<reason>`, na stronie nic. */
+export function EmptyWidgetHint({ reason, style }: { reason: string; style?: CSSProperties }) {
+  const { t } = useTranslation();
+  return <CanvasHint style={style}>{t(`builder.canvasHint.${reason}`)}</CanvasHint>;
 }

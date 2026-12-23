@@ -1000,16 +1000,17 @@ export function JoinUsForm({
         <div>
           <h3
             id={headingId}
-            className={cn("font-display mb-2", !titleSize && "text-2xl")}
+            className={cn("font-display", !titleSize && "text-2xl")}
             style={titleStyle}
             data-edit-target="titleSize"
           >
             {heading}
           </h3>
           <p
-            className="font-sans text-muted-foreground mb-4"
+            className="font-sans text-muted-foreground mt-2 mb-4"
             style={descStyle}
             data-edit-target="descriptionSize"
+            data-typography-gap-target=""
           >
             {description}
           </p>
@@ -1085,23 +1086,26 @@ export function JoinUsForm({
             data-own-color=""
             className="relative flex h-full flex-col justify-end gap-3 p-6 sm:p-8 text-white"
           >
-            <h3
-              id={headingId}
-              className={cn("font-display drop-shadow-md", !titleSize && "text-2xl")}
-              style={titleStyle}
-              data-edit-target="titleSize"
-            >
-              {heading}
-            </h3>
-            {description && (
-              <p
-                className="font-sans text-white/90 drop-shadow"
-                style={descStyle}
-                data-edit-target="descriptionSize"
+            <div>
+              <h3
+                id={headingId}
+                className={cn("font-display drop-shadow-md", !titleSize && "text-2xl")}
+                style={titleStyle}
+                data-edit-target="titleSize"
               >
-                {description}
-              </p>
-            )}
+                {heading}
+              </h3>
+              {description && (
+                <p
+                  className="font-sans text-white/90 drop-shadow mt-3"
+                  style={descStyle}
+                  data-edit-target="descriptionSize"
+                  data-typography-gap-target=""
+                >
+                  {description}
+                </p>
+              )}
+            </div>
             <ul
               className="join-us-perks flex flex-col gap-2 font-sans text-white/95"
               style={perkStyle}
@@ -1129,7 +1133,7 @@ export function JoinUsForm({
       {disabledNotice}
       <h3
         id={headingId}
-        className={cn("font-display mb-2", !titleSize && "text-2xl")}
+        className={cn("font-display", !description && "mb-2", !titleSize && "text-2xl")}
         style={titleStyle}
         data-edit-target="titleSize"
       >
@@ -1137,9 +1141,10 @@ export function JoinUsForm({
       </h3>
       {description && (
         <p
-          className="font-sans text-muted-foreground mb-4"
+          className="font-sans text-muted-foreground mt-2 mb-4"
           style={descStyle}
           data-edit-target="descriptionSize"
+          data-typography-gap-target=""
         >
           {description}
         </p>

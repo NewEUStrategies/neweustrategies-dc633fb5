@@ -1012,6 +1012,9 @@ export function VisualCanvas({
     }
     [data-visual-canvas] a{pointer-events:none}
     [data-visual-canvas] button{pointer-events:none}
+    /* Klik w ramkę (mapa, film, osadzony wpis) nie wychodzi poza nią, więc
+       takiego widgetu nie dałoby się zaznaczyć ani przeciągnąć. */
+    [data-visual-canvas] iframe{pointer-events:none}
     [data-visual-canvas] [data-section-inserter] button,
     [data-visual-canvas] [data-section-inserter] a,
     [data-visual-canvas] [data-builder-chrome],

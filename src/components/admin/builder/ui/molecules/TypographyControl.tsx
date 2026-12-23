@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
-import type { MeasuredTypography } from "@/lib/builder/editTargets";
+import type { DrawnStyle, SizeField } from "@/lib/builder/drawnStyle";
 import { PropField } from "../atoms/PropField";
 import { FontPicker } from "@/components/admin/settings/FontPicker";
 import { normalizeTypographyGapPx } from "@/lib/builder/liveTypography";
@@ -24,10 +24,14 @@ interface Props {
   value: WidgetTypography | undefined;
   device: Device;
   onChange: (next: WidgetTypography) => void;
-  /** To, co element rysuje teraz na kanwie w podglądzie `device`. */
-  measured?: MeasuredTypography;
+  /**
+   * To, co element rysuje teraz na kanwie w podglądzie `device`. Pole, które
+   * w nim niczego nie zmieni, znika, chyba że trzyma zapisaną wartość.
+   */
+  measured?: DrawnStyle;
 }
 
+const SIZE_KEYS = { title: "fontSize", description: "descriptionFontSize" } as const;
 const SIZE_ROW = "grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 text-xs";
 const TEXT_ALIGNMENTS = ["auto", "left", "center", "right", "justify"] as const;
 const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"];
@@ -236,10 +240,10 @@ export function TypographyControl({ value, device, onChange, measured = {} }: Pr
       },
     };
   };
-  const titleSize = bindSize("fontSize", "desktop");
-  const titleSizeMobile = bindSize("fontSize", "mobile");
-  const descSize = bindSize("descriptionFontSize", "desktop");
-  const descSizeMobile = bindSize("descriptionFontSize", "mobile");
+  const { targets } = measured;
+  const sizes = (["title", "description"] as const).filter(
+    (field) => !targets || targets.sizes.includes(field) || v[SIZE_KEYS[field]] !== undefined,
+  );
 
   const renderSizeInput = (
     current: string,
@@ -304,13 +308,16 @@ export function TypographyControl({ value, device, onChange, measured = {} }: Pr
     );
   };
 
-  /** Rozmiar tytułu albo opisu: komputer i telefon obok siebie. */
-  const sizeRow = (text: "title" | "desc", desktop: DecimalBinding, mobile: DecimalBinding) => {
-    const drawn = text === "title" ? measured.title : measured.description;
+  /** Rozmiar tytułu, opisu albo jedynego tekstu: komputer i telefon obok siebie. */
+  const sizeRow = (field: SizeField) => {
+    const desktop = bindSize(SIZE_KEYS[field], "desktop");
+    const mobile = bindSize(SIZE_KEYS[field], "mobile");
+    const drawn = measured[field];
+    const text = sizes.length === 1 ? "text" : field === "title" ? "title" : "desc";
     // Telefon bez własnego rozmiaru bierze go z komputera.
     const inherited = Number(desktop.text) || undefined;
     return (
-      <div className={SIZE_ROW}>
+      <div key={field} className={SIZE_ROW}>
         <span>{t(`builder.typographyControl.${text}Size`)}</span>
         {renderSizeInput(
           desktop.text,
@@ -368,43 +375,50 @@ export function TypographyControl({ value, device, onChange, measured = {} }: Pr
         <FontPicker value={v.fontFamily} onChange={(stack) => set({ fontFamily: stack })} />
       </PropField>
 
-      <div className="space-y-2">
-        <div className={SIZE_ROW}>
-          <span className="font-medium">{t("builder.typographyControl.sizes")}</span>
-          <span className="text-muted-foreground">
-            {t("builder.typographyControl.desktopGroup")}
-          </span>
-          <span className="text-muted-foreground">
-            {t("builder.typographyControl.mobileGroup")}
-          </span>
+      {sizes.length > 0 ? (
+        <div className="space-y-2">
+          <div className={SIZE_ROW}>
+            <span className="font-medium">{t("builder.typographyControl.sizes")}</span>
+            <span className="text-muted-foreground">
+              {t("builder.typographyControl.desktopGroup")}
+            </span>
+            <span className="text-muted-foreground">
+              {t("builder.typographyControl.mobileGroup")}
+            </span>
+          </div>
+          {sizes.map(sizeRow)}
+          {sizes.length > 1 ? (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              {t("builder.typographyControl.sizesHint")}
+            </p>
+          ) : null}
         </div>
-        {sizeRow("title", titleSize, titleSizeMobile)}
-        {sizeRow("desc", descSize, descSizeMobile)}
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          {t("builder.typographyControl.sizesHint")}
-        </p>
-      </div>
+      ) : null}
 
-      <PropField label={t("builder.typographyControl.gap")} inline>
-        <div className="w-[5.5rem]">
-          {renderSizeInput(
-            gap.text,
-            gap.onType,
-            t("builder.typographyControl.gapAria"),
-            undefined,
-            gap.unit,
-            4,
-            gap,
-          )}
-        </div>
-      </PropField>
+      {!targets || targets.gap || gapPx !== undefined ? (
+        <PropField label={t("builder.typographyControl.gap")} inline>
+          <div className="w-[5.5rem]">
+            {renderSizeInput(
+              gap.text,
+              gap.onType,
+              t("builder.typographyControl.gapAria"),
+              undefined,
+              gap.unit,
+              4,
+              gap,
+            )}
+          </div>
+        </PropField>
+      ) : null}
 
-      <AlignField
-        label={t("builder.typographyControl.textAlign")}
-        value={v.textAlign ?? "auto"}
-        options={TEXT_ALIGNMENTS}
-        onChange={(textAlign) => set({ textAlign: textAlign === "auto" ? undefined : textAlign })}
-      />
+      {!targets || targets.align || v.textAlign ? (
+        <AlignField
+          label={t("builder.typographyControl.textAlign")}
+          value={v.textAlign ?? "auto"}
+          options={TEXT_ALIGNMENTS}
+          onChange={(textAlign) => set({ textAlign: textAlign === "auto" ? undefined : textAlign })}
+        />
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2">
         <PropField label={t("builder.typographyControl.weight")}>
@@ -442,17 +456,19 @@ export function TypographyControl({ value, device, onChange, measured = {} }: Pr
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.typographyControl.lineHeight")}>
-          {renderSizeInput(
-            lineHeight.text,
-            lineHeight.onType,
-            t("builder.typographyControl.lineHeightAria"),
-            measured.lineHeight,
-            lineHeight.unit,
-            1,
-            lineHeight,
-          )}
-        </PropField>
+        {!targets || targets.lineHeight || v.lineHeight ? (
+          <PropField label={t("builder.typographyControl.lineHeight")}>
+            {renderSizeInput(
+              lineHeight.text,
+              lineHeight.onType,
+              t("builder.typographyControl.lineHeightAria"),
+              measured.lineHeight,
+              lineHeight.unit,
+              1,
+              lineHeight,
+            )}
+          </PropField>
+        ) : null}
         <PropField label={t("builder.typographyControl.letterSpacing")}>
           {renderSizeInput(
             letterSpacing.text,

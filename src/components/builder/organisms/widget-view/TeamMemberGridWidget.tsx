@@ -40,6 +40,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { XIcon } from "@/components/atoms/XIcon";
 import { WidgetMediaImage } from "@/components/atoms/WidgetMediaImage";
+import { EmptyWidgetHint } from "@/components/builder/atoms/CanvasHint";
 import {
   Facebook,
   Linkedin,
@@ -138,20 +139,8 @@ export function TeamMemberGridWidget({
     ["--tg-accent" as string]: accent,
   };
 
-  if (members.length === 0) {
-    // Na stronie publicznej pusty zespół to brak sekcji, a nie pusta ramka.
-    // W kanwie redaktor musi wiedzieć, GDZIE wpisać osoby - stąd podpowiedź.
-    if (!editable) return null;
-    return (
-      <div
-        className="cms-team-grid rounded-[var(--tg-radius)] border border-dashed border-border/60 bg-muted/20 p-6 text-center text-xs text-muted-foreground"
-        style={rootStyle}
-        data-team-grid-empty
-      >
-        {t("teamGrid.empty")}
-      </div>
-    );
-  }
+  // Na stronie publicznej pusty zespół to brak sekcji, a nie pusta ramka.
+  if (members.length === 0) return <EmptyWidgetHint reason="teamEmpty" />;
 
   const openMember = (index: number, trigger: HTMLButtonElement) => {
     // W kanwie okno się nie otwiera - właściwości ustawia panel boczny (ten sam

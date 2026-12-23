@@ -360,11 +360,16 @@ export function NewsletterForm({
 
   return (
     <section className={containerCls} aria-labelledby={headingId}>
-      <h3 id={headingId} className="font-display text-2xl mb-2">
+      <h3 id={headingId} className={`font-display text-2xl ${description ? "" : "mb-2"}`.trim()}>
         {heading}
       </h3>
       {description && (
-        <p className="text-sm text-muted-foreground mb-4 whitespace-pre-line">{description}</p>
+        <p
+          className="text-sm text-muted-foreground mt-2 mb-4 whitespace-pre-line"
+          data-typography-gap-target=""
+        >
+          {description}
+        </p>
       )}
       {state === "ok" ? (
         (() => {

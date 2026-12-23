@@ -4,6 +4,7 @@
 import type { WidgetType } from "./types";
 
 export const TEXTLESS_WIDGETS: ReadonlySet<WidgetType> = new Set<WidgetType>([
+  "divider",
   "icon",
   "map",
   "spacer",

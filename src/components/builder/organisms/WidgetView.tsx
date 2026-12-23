@@ -517,7 +517,14 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
             </div>
           )}
           {title && <h3 className="mt-4 font-display text-2xl font-bold">{title}</h3>}
-          {excerpt && <p className="mt-2 text-sm opacity-70">{excerpt}</p>}
+          {excerpt && (
+            <p
+              className="mt-2 text-sm opacity-70"
+              data-typography-gap-target={title ? "" : undefined}
+            >
+              {excerpt}
+            </p>
+          )}
         </div>
       );
       return wrap(

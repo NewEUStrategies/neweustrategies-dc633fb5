@@ -59,6 +59,7 @@ export function TeamMemberWidget({
 
   const photo = safeImageUrl(getStr(c, "photo") || getStr(c, "image"));
   const name = getStr(c, "name");
+  const cardName = name || (lang === "pl" ? "Członek zespołu" : "Team member");
   const position = localized(cRaw, "position", lang);
   const programLabel = localized(cRaw, "programLabel", lang);
   const bio = localized(cRaw, "bio", lang);
@@ -101,7 +102,7 @@ export function TeamMemberWidget({
         ref={triggerRef}
         type="button"
         onClick={openModal}
-        aria-label={name || "Team member"}
+        aria-label={cardName}
         className="cms-team-member group relative block w-full overflow-hidden rounded-xl border border-border/40 bg-[color:var(--surface-2,#0b1220)] text-white text-left aspect-[3/4] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand)]/60"
         style={cardStyle}
         data-team-member-id={node.id}
@@ -185,7 +186,7 @@ export function TeamMemberWidget({
             triggerRef.current?.focus();
           }}
         >
-          <DialogTitle className="sr-only">{name || "Team member"}</DialogTitle>
+          <DialogTitle className="sr-only">{cardName}</DialogTitle>
           <DialogDescription className="sr-only">
             {position || (lang === "pl" ? "Karta osoby" : "Team member card")}
           </DialogDescription>
