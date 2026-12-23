@@ -459,7 +459,7 @@ describe("pollBlockQueryOptions", () => {
 // ---------------------------------------------------------------------------
 
 describe("blockCategoriesQueryOptions", () => {
-  it("sortuje i etykietuje po języku strony (pl)", async () => {
+  it("etykietuje po języku strony (pl)", async () => {
     baza().setResponse(
       "categories",
       ok([{ slug: "europa", name_pl: "Europa", name_en: "Europe" }]),
@@ -467,17 +467,31 @@ describe("blockCategoriesQueryOptions", () => {
     const wynik = await klient().fetchQuery(blockCategoriesQueryOptions("pl"));
     // Bez zmyślonego `count: 0` - liczby niesie osobne zapytanie, na żądanie.
     expect(wynik).toEqual([{ label: "Europa", href: "/category/europa" }]);
-    expect(lancuch("categories").argsOf("order")).toEqual(["name_pl"]);
   });
 
-  it("sortuje i etykietuje po języku strony (en)", async () => {
+  it("etykietuje po języku strony (en)", async () => {
     baza().setResponse(
       "categories",
       ok([{ slug: "europa", name_pl: "Europa", name_en: "Europe" }]),
     );
     const wynik = await klient().fetchQuery(blockCategoriesQueryOptions("en"));
     expect(wynik[0]?.label).toBe("Europe");
-    expect(lancuch("categories").argsOf("order")).toEqual(["name_en"]);
+  });
+
+  it("układa kategorie według nazw, które widać na stronie", async () => {
+    baza().setResponse(
+      "categories",
+      ok([
+        { slug: "zdrowie", name_pl: "Zdrowie", name_en: "Health" },
+        { slug: "bez-en", name_pl: "Kultura", name_en: null },
+        { slug: "swiat", name_pl: "Świat", name_en: "World" },
+        { slug: "sport", name_pl: "Sport", name_en: "Sport" },
+      ]),
+    );
+    const nazwy = async (lang: "pl" | "en") =>
+      (await klient().fetchQuery(blockCategoriesQueryOptions(lang))).map((r) => r.label);
+    expect(await nazwy("en")).toEqual(["Health", "Kultura", "Sport", "World"]);
+    expect(await nazwy("pl")).toEqual(["Kultura", "Sport", "Świat", "Zdrowie"]);
   });
 
   it("zapada się name_en -> name_pl -> slug, żeby menu nie miało pustych pozycji", async () => {
@@ -490,7 +504,7 @@ describe("blockCategoriesQueryOptions", () => {
       ]),
     );
     const wynik = await klient().fetchQuery(blockCategoriesQueryOptions("en"));
-    expect(wynik.map((r) => r.label)).toEqual(["Tylko polska", "Only english", "bez-nazwy"]);
+    expect(wynik.map((r) => r.label)).toEqual(["bez-nazwy", "Only english", "Tylko polska"]);
   });
 
   it("odmowa bazy rzuca, a `data: null` daje pustą listę", async () => {
@@ -521,7 +535,25 @@ describe("blockArchivesQueryOptions", () => {
     expect(wynik[0]?.label).toBe("czerwiec 2026");
     const c = lancuch("posts");
     expect(c.argsOf("not")).toEqual(["published_at", "is", null]);
-    expect(c.argsOf("limit")).toEqual([500]);
+    expect(baza().chainsFor("posts")).toHaveLength(1);
+  });
+
+  it("liczy wszystkie wpisy, także ponad jedną porcję odczytu", async () => {
+    const daty = [
+      ...Array.from({ length: 700 }, () => "2026-06-15T09:00:00.000Z"),
+      ...Array.from({ length: 501 }, () => "2019-01-10T09:00:00.000Z"),
+    ];
+    baza().setResponse("posts", (zapytanie) => {
+      const [od, po] = zapytanie.argsOf("range") as [number, number];
+      const data = daty.slice(od, po + 1).map((published_at) => ({ published_at }));
+      return { data, error: null, count: daty.length };
+    });
+    const wynik = await klient().fetchQuery(blockArchivesQueryOptions("pl"));
+    expect(wynik.map((r) => [r.label, r.count])).toEqual([
+      ["czerwiec 2026", 700],
+      ["styczeń 2019", 501],
+    ]);
+    expect(baza().chainsFor("posts")).toHaveLength(3);
   });
 
   it("formatuje etykietę w języku strony", async () => {

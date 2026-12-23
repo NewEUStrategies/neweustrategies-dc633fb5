@@ -204,15 +204,16 @@ export const blockCategoriesQueryOptions = (lang: Lang) =>
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     queryFn: async (): Promise<TaxonomyItem[]> => {
-      const { data, error } = await supabase
-        .from("categories")
-        .select("slug, name_pl, name_en")
-        .order(lang === "en" ? "name_en" : "name_pl");
+      const { data, error } = await supabase.from("categories").select("slug, name_pl, name_en");
       if (error) throw error;
-      return (data ?? []).map((c) => ({
-        label: (lang === "en" ? c.name_en : c.name_pl) || c.name_pl || c.name_en || c.slug,
-        href: categoryHref(c.slug),
-      }));
+      // Kolejność nazw, które widać: baza sortująca po `name_en` odsyłała kategorie
+      // bez tłumaczenia (pokazywane po polsku) na koniec listy.
+      return (data ?? [])
+        .map((c) => ({
+          label: (lang === "en" ? c.name_en : c.name_pl) || c.name_pl || c.name_en || c.slug,
+          href: categoryHref(c.slug),
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label, lang));
     },
   });
 
@@ -240,23 +241,41 @@ export const categoryPostCountsQueryOptions = () =>
     },
   });
 
+/** Porcja dat na zapytanie; poniżej limitu wierszy odpowiedzi PostgREST (1000). */
+const ARCHIVE_PAGE = 500;
+
+/** Daty WSZYSTKICH opublikowanych wpisów: pierwsza porcja mówi, ile jest reszty. */
+async function publishedDates(): Promise<{ published_at: string | null }[]> {
+  const read = async (page: number) => {
+    const { data, error, count } = await supabase
+      .from("posts")
+      .select("published_at", { count: "exact" })
+      .eq("status", "published")
+      .is("deleted_at", null)
+      .not("published_at", "is", null)
+      .order("published_at", { ascending: false })
+      .order("id")
+      .range(page * ARCHIVE_PAGE, (page + 1) * ARCHIVE_PAGE - 1);
+    if (error) throw error;
+    return { rows: data ?? [], count: count ?? 0 };
+  };
+  const first = await read(0);
+  const pages = Array.from(
+    { length: Math.ceil(first.count / ARCHIVE_PAGE) },
+    (_, page) => page,
+  ).slice(1);
+  const rest = await Promise.all(pages.map(read));
+  return [first, ...rest].flatMap((page) => page.rows);
+}
+
 export const blockArchivesQueryOptions = (lang: Lang) =>
   queryOptions({
     queryKey: ["public", "blocks", "archives", lang] as const,
     staleTime: STALE_TIME,
     gcTime: GC_TIME,
     queryFn: async (): Promise<TaxonomyItem[]> => {
-      const { data, error } = await supabase
-        .from("posts")
-        .select("published_at")
-        .eq("status", "published")
-        .is("deleted_at", null)
-        .not("published_at", "is", null)
-        .order("published_at", { ascending: false })
-        .limit(500);
-      if (error) throw error;
       const grouped = new Map<string, number>();
-      for (const r of data ?? []) {
+      for (const r of await publishedDates()) {
         if (!r.published_at) continue;
         const d = new Date(r.published_at);
         if (!Number.isFinite(d.getTime())) continue;
