@@ -51,9 +51,22 @@ describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => 
       .map((selector) => selector.replace(/\s+/g, " "))
       .filter((selector) => /^\.admin-compact ./.test(selector) && !EDITOR_ONLY.test(selector))
       .filter(
-        (selector) => !/:not\(\[data-w-id\] \*, \[data-block-(?:view|preview)\] \*/.test(selector),
+        (selector) =>
+          !/:not\(\[data-w-id\] \*, (?:\[data-block-(?:view|preview)\]|\.block-canvas) \*/.test(
+            selector,
+          ),
       );
     expect(leaking).toEqual([]);
+  });
+
+  // REGRESJA 5: rząd, stos i siatka w CMS Gutenberg miały na kanwie odstępy panelu
+  // (10 zamiast 16 px między blokami), więc układ kontenera nie zgadzał się ze stroną.
+  it("ciasne odstępy panelu nie zwężają kontenerów na kanwie bloków", () => {
+    const gaps = parseCssRules(ADMIN_CSS)
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => /^\.admin-compact \.(?:gap|space-[xy])-\d/.test(selector));
+    expect(gaps.length).toBeGreaterThanOrEqual(4);
+    for (const selector of gaps) expect(selector).toContain(".block-canvas *");
   });
 
   // REGRESJA 4: „wszystkie pola w panelu mają 12 px” obejmowało pola widgetów,

@@ -3,7 +3,7 @@ import "@/lib/i18n-admin-blocks";
 import { displayText } from "@/lib/content-model/displayText";
 import { toJson } from "@/lib/content-model/json";
 import type { Block } from "@/lib/blocks/types";
-import { bool } from "@/components/blocks/renderer/data";
+import { blockClass, bool } from "@/components/blocks/renderer/data";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Plus, Trash2 } from "lucide-react";
@@ -78,7 +78,7 @@ export function TableBlockEdit({ block, onChange }: Props) {
   };
 
   return (
-    <div className="space-y-2">
+    <div className={cn("space-y-2", blockClass(block))}>
       <div className="flex items-center gap-3 text-xs">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -99,17 +99,20 @@ export function TableBlockEdit({ block, onChange }: Props) {
                 {row.map((cell, c) => {
                   const Cell = header && r === 0 ? "th" : "td";
                   return (
-                    <Cell key={c} className="border border-border p-0 align-top">
+                    <Cell
+                      key={c}
+                      className={cn(
+                        "border border-border p-0 align-top",
+                        aligns[r]?.[c] === "center" && "text-center",
+                        aligns[r]?.[c] === "right" && "text-right",
+                      )}
+                    >
                       <AutoGrowTextarea
                         singleLine
                         value={cell}
                         aria-label={bt.editor("table", "cell", { row: r + 1, col: c + 1 })}
                         onChange={(e) => updateCell(r, c, e.target.value)}
-                        className={cn(
-                          "block w-full px-3 py-2 focus:bg-accent/40",
-                          aligns[r]?.[c] === "center" && "text-center",
-                          aligns[r]?.[c] === "right" && "text-right",
-                        )}
+                        className="block w-full px-3 py-2 focus:bg-accent/40"
                       />
                     </Cell>
                   );

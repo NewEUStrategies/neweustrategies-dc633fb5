@@ -1,8 +1,10 @@
+import { blockClass } from "@/components/blocks/renderer/data";
 import type { Block } from "@/lib/blocks/types";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { isHighlightableLang } from "@/lib/code/highlight";
 import "@/lib/i18n-admin-blocks";
 import { displayText } from "@/lib/content-model/displayText";
+import { cn } from "@/lib/utils";
 import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
@@ -19,7 +21,7 @@ export function CodeBlock({ block, onChange }: Props) {
   const lang = displayText(block.data.lang);
   const highlightable = isHighlightableLang(lang);
   return (
-    <div className="code-block">
+    <div className={cn("code-block", blockClass(block))}>
       <div className="code-block-bar">
         <div className="code-block-lang flex items-center gap-2">
           <input
@@ -57,7 +59,6 @@ export function CodeBlock({ block, onChange }: Props) {
             spellCheck={false}
             data-block-editable="true"
             wrap="off"
-            rows={3}
             style={{ overflowX: "auto" }}
             className="block w-full p-0"
           />

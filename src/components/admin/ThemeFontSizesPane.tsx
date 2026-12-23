@@ -153,9 +153,16 @@ export function ThemeFontSizesPane() {
         {/* FORM */}
         <div className="space-y-6">
           <section className="rounded-lg border border-border p-4 space-y-4">
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              {isPL ? "Nagłówki H1-H6" : "Headings H1-H6"}
-            </h4>
+            <div>
+              <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                {isPL ? "Nagłówki H1-H6" : "Headings H1-H6"}
+              </h4>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {isPL
+                  ? "W treści z CMS Gutenberg pierwszeństwo ma rozmiar i grubość wpisane w Global Colors → Headings. Puste pole tam oznacza wartości stąd."
+                  : "In CMS Gutenberg content, a size and weight set in Global Colors → Headings take priority. An empty field there means the values from here."}
+              </p>
+            </div>
             <div className="space-y-4">
               {HEADING_LEVELS.map((level) => (
                 <div key={level} className="rounded-md border border-border/60 bg-muted/20 p-3">
@@ -301,8 +308,8 @@ export function ThemeFontSizesPane() {
               </h4>
               <p className="mt-1 text-xs text-muted-foreground">
                 {isPL
-                  ? "Rytm pionowy wpisu. Te same wartości obowiązują w Gutenberg builderze - Enter tworzy nowy akapit z identycznym odstępem jak na froncie."
-                  : "Vertical rhythm of an article. The same values apply in the Gutenberg builder - Enter creates a paragraph with the exact front-end spacing."}
+                  ? "Rytm pionowy wpisu. Te same wartości obowiązują w Gutenberg builderze - Enter tworzy nowy akapit z identycznym odstępem jak na froncie. Nagłówek H2 we wpisie ma stały odstęp."
+                  : "Vertical rhythm of an article. The same values apply in the Gutenberg builder - Enter creates a paragraph with the exact front-end spacing. An H2 in a post keeps a fixed distance."}
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">

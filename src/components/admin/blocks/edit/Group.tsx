@@ -2,7 +2,8 @@
 // stronie (`renderGroup`/`renderRowStackGrid`). Tło, odstęp i liczbę kolumn
 // ustawia się w opcjach po lewej.
 import type { Block } from "@/lib/blocks/types";
-import { num, str } from "@/components/blocks/renderer/data";
+import { blockClass, num, str } from "@/components/blocks/renderer/data";
+import { cn } from "@/lib/utils";
 import { NestedBlocksEditor } from "../molecules/NestedBlocksEditor";
 
 const LAYOUT_CLASSES: Record<string, string> = {
@@ -20,7 +21,7 @@ export function GroupBlock({ block }: { block: Block }) {
   return (
     <div
       data-block-container
-      className="rounded-lg"
+      className={cn("rounded-lg", blockClass(block))}
       style={{ padding, backgroundColor: str(data, "background") || undefined }}
     >
       <NestedBlocksEditor

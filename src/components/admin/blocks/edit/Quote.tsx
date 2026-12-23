@@ -2,7 +2,7 @@ import type { Block } from "@/lib/blocks/types";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 import { blockPaletteVar } from "@/lib/blocks/variants";
-import { str } from "@/components/blocks/renderer/data";
+import { blockClass, str } from "@/components/blocks/renderer/data";
 import { displayText } from "@/lib/content-model/displayText";
 import { cn } from "@/lib/utils";
 import "@/lib/i18n-admin-blocks";
@@ -69,7 +69,7 @@ export function QuoteBlock({ block, onChange }: Props) {
 
   return (
     <blockquote
-      className={`min-w-0 max-w-full ${wrapperClass}`}
+      className={cn("min-w-0 max-w-full", wrapperClass, blockClass(block))}
       style={wrapperStyle}
       data-quote-variant={variant}
     >
@@ -92,22 +92,22 @@ export function QuoteBlock({ block, onChange }: Props) {
             placeholder={i18n.editor("quote", "textPh")}
             onChange={(e) => set({ text: e.target.value })}
             data-quote-field="text"
-            className={cn(
-              "cms-quote-text block w-full p-0",
-              variant === "minimal" && "text-center",
-            )}
+            className="cms-quote-text block w-full p-0"
           />
         </p>
       </div>
-      <div className="text-sm text-muted-foreground not-italic">
-        <AutoGrowTextarea
-          singleLine
-          value={cite}
-          placeholder={i18n.editor("quote", "citePh")}
-          onChange={(e) => set({ cite: e.target.value })}
-          data-quote-field="cite"
-          className={cn("cms-quote-cite block w-full p-0", variant === "minimal" && "text-center")}
-        />
+      {/* Podpis to na stronie tekst w wierszu cytatu, więc ma jego wysokość. */}
+      <div className="grid min-h-[1lh] items-center">
+        <div className="text-sm text-muted-foreground not-italic">
+          <AutoGrowTextarea
+            singleLine
+            value={cite}
+            placeholder={i18n.editor("quote", "citePh")}
+            onChange={(e) => set({ cite: e.target.value })}
+            data-quote-field="cite"
+            className="cms-quote-cite block w-full p-0"
+          />
+        </div>
       </div>
     </blockquote>
   );

@@ -93,8 +93,10 @@ export function SortableBlockItem({
             onSelect();
           }}
           className={cn(
-            "block-row group/row relative scroll-mt-24 rounded-sm",
-            nested ? "py-1 pl-6 pr-1" : "py-2 pl-8 pr-3",
+            // Bez odstępów w pionie: marginesy bloków zlewają się przez wiersz jak na stronie,
+            // a ramkę i pole kliknięcia nad i pod blokiem daje `::before` (`admin-styles.css`).
+            "block-row group/row relative scroll-mt-24",
+            nested ? "pl-6 pr-1" : "pl-8 pr-3",
             isDragging && "opacity-45",
           )}
         >
@@ -125,7 +127,7 @@ export function SortableBlockItem({
             </span>
           ) : null}
           <div
-            className={hidden ? "opacity-40" : undefined}
+            className={cn("relative", hidden && "opacity-40")}
             // W polu tekstowym prawy przycisk zostaje przeglądarce: tam są
             // podpowiedzi pisowni.
             onContextMenu={(e) => {

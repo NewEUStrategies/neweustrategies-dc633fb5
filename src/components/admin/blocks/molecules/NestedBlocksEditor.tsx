@@ -37,7 +37,12 @@ export function NestedBlocksEditor({ container, list, flow, className, style, em
   }
   return (
     <SortableBlocks blocks={blocks} flow={flow}>
-      <div data-nested-canvas className={cn(!className && "space-y-0.5", className)} style={style}>
+      <div
+        data-nested-canvas
+        data-block-flow={className ? undefined : ""}
+        className={cn("relative", className)}
+        style={style}
+      >
         <BlockRows blocks={blocks} nested />
       </div>
     </SortableBlocks>

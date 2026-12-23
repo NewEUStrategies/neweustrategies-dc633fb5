@@ -10,7 +10,7 @@ export function BlockAppender() {
   const { t } = useTranslation();
   const { ops } = useBlockTreeContext();
   return (
-    <div className="mt-1 flex items-center gap-2 pl-8 pr-3">
+    <div className="mt-5 flex items-center gap-2 pl-8 pr-3">
       <button
         type="button"
         onClick={() =>

@@ -111,10 +111,10 @@ describe("położenie paska", () => {
   };
 
   it.each([
-    ["nad blokiem, od jego lewej", { left: 100, top: 300 }, "0px -40px"],
-    ["pod blokiem przy górnej krawędzi ekranu", { left: 100, top: 20 }, "0px 84px"],
-    ["nie wychodzi za lewą krawędź", { left: -20, top: 300 }, "28px -40px"],
-    ["nie wychodzi za prawą krawędź", { left: window.innerWidth - 50, top: 300 }, "-158px -40px"],
+    ["nad blokiem, od jego lewej", { left: 100, top: 300 }, "0px -48px"],
+    ["pod blokiem przy górnej krawędzi ekranu", { left: 100, top: 20 }, "0px 92px"],
+    ["nie wychodzi za lewą krawędź", { left: -20, top: 300 }, "28px -48px"],
+    ["nie wychodzi za prawą krawędź", { left: window.innerWidth - 50, top: 300 }, "-158px -48px"],
   ])("%s", (_name, place, expected) => {
     row = { ...row, ...place };
     mountCanvas(three(), { active: "s1" });
@@ -126,7 +126,7 @@ describe("położenie paska", () => {
     mountCanvas(three(), { active: "s1" });
     row = { ...row, top: 10 };
     fireEvent.scroll(window);
-    expect(position()).toBe("0px 84px");
+    expect(position()).toBe("0px 92px");
   });
 });
 

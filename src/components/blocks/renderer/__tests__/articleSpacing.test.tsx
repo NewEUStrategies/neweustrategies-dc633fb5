@@ -16,7 +16,7 @@ import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { newBlockId, toJson } from "@/lib/content-model/json";
 import { FONT_SIZES_DEFAULTS, fontSizesToCss } from "@/lib/theme/fontSizes";
-import { parseCssRules } from "@/test/cssRules";
+import { parseCssRules, specificity, specificityAbove } from "@/test/cssRules";
 
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 
@@ -169,5 +169,46 @@ describe("odstępy artykułu w środku bloku", () => {
     </div>`;
     const texts = document.querySelectorAll("h2, h3, p, ul, blockquote");
     expect(spaced(document.body, "h2, h3, p, ul, blockquote")).toHaveLength(texts.length);
+  });
+});
+
+// REGRESJA: kontrakt list miał większą wagę niż reguła z ustawienia „Listy”, więc pod listą we
+// wpisie stało zawsze 0,85em, a lista zagnieżdżona dostawała odstęp listy głównej.
+describe("odstęp listy", () => {
+  /** Niewarstwowa deklaracja o największej wadze; przy równej wadze - późniejsza. */
+  const strongest = (element: Element, ...names: string[]) =>
+    RULES.filter(({ context }) => context.length === 0)
+      .flatMap(({ selectors, declarations }) =>
+        names.flatMap((name) => {
+          const value = declarations.get(name);
+          return value === undefined
+            ? []
+            : selectors
+                .filter((selector) => element.matches(selector))
+                .map((selector) => ({ weight: specificity(selector), value }));
+        }),
+      )
+      .reduce((best, rule) => (specificityAbove(best.weight, rule.weight) ? best : rule)).value;
+
+  const mountLists = () => {
+    const root = mount([
+      text("Akapit"),
+      sample("list", { items: ["Punkt", "Podpunkt"], levels: [1, 2] }),
+    ]);
+    return root.querySelectorAll(".cms-content-list");
+  };
+
+  it("pod listą obowiązuje ustawienie „Listy”", () => {
+    const [list] = mountLists();
+    expect(strongest(list, "margin-bottom", "margin-block")).toBe(
+      "0.85em var(--cms-list-gap, 0.85em)",
+    );
+    expect(strongest(list, "--cms-list-gap")).toBe("var(--sp-list)");
+  });
+
+  it("lista w liście zostaje przy swojej pozycji", () => {
+    const [, nested] = mountLists();
+    expect(nested.parentElement?.tagName).toBe("LI");
+    expect(strongest(nested, "margin-bottom", "margin-block")).toBe("0.4rem 0.15rem");
   });
 });

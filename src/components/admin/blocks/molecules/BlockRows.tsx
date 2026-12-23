@@ -1,6 +1,6 @@
 // Lista bloków - ta sama w dokumencie i w kontenerze na dowolnej głębokości:
 // te same skróty, pasek, menu, wstawianie i przeciąganie.
-import { memo, type KeyboardEvent, type ReactNode } from "react";
+import { memo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import "@/lib/i18n-block-forms";
@@ -18,7 +18,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { blockSpacing, hasOwnTop } from "@/components/blocks/renderer/data";
+import { blockSpacing } from "@/components/blocks/renderer/data";
 import { isTextEntryBlockType } from "@/lib/blocks/focus";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { newBlockId, type Block } from "@/lib/blocks/types";
@@ -92,7 +92,7 @@ export function BlockRows({ blocks, selectedIds = NONE, nested = false }: RowsPr
           active={block.id === activeId}
           selected={selectedIds.has(block.id)}
           nested={nested}
-          yields={hasOwnTop(rowSpaced(blocks[index + 1]))}
+          nextTop={blocks[index + 1]?.style?.marginTop}
         />
       ))}
     </>
@@ -107,15 +107,17 @@ interface RowProps {
   active: boolean;
   selected: boolean;
   nested: boolean;
-  /** Następny wiersz ma własny odstęp z góry. */
-  yields: boolean;
+  /** Odstęp z góry wpisany w następnym bloku - ten oddaje mu swój margines. */
+  nextTop?: number;
 }
 
-/** Blok, któremu odstęp daje wiersz kanwy. Podgląd rysuje odstęp sam (kod strony). */
-const rowSpaced = (block: Block | undefined): Block | undefined =>
-  block && !isPreviewedBlock(block.type) ? block : undefined;
+/** Odstęp pod blokiem, gdy wpisano go w opcjach (`blockSpacing`): „+" staje w jego środku. */
+function gapBelow({ style }: Block, nextTop?: number): CSSProperties | undefined {
+  const set = [style?.marginBottom, nextTop].filter((value) => value != null);
+  return set.length ? ({ "--block-gap": `${Math.max(...set)}px` } as CSSProperties) : undefined;
+}
 
-const BlockRow = memo(function BlockRow({ block, active, selected, nested, yields }: RowProps) {
+const BlockRow = memo(function BlockRow({ block, active, selected, nested, nextTop }: RowProps) {
   const { t } = useTranslation();
   const { ops, transforms, actions, onRowSelect, onSelectAll, onExtendSelection } =
     useBlockTreeContext();
@@ -153,8 +155,14 @@ const BlockRow = memo(function BlockRow({ block, active, selected, nested, yield
     e.stopPropagation();
   };
 
+  const spacing = blockSpacing(block, nextTop != null);
   return (
-    <div data-block-type={type} {...blockSpacing(rowSpaced(block) ?? {}, yields)}>
+    <div
+      data-block-type={type}
+      {...spacing}
+      style={{ ...spacing?.style, ...gapBelow(block, nextTop) }}
+      className="relative"
+    >
       <SortableBlockItem
         id={id}
         label={label}

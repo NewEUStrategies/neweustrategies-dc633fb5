@@ -83,14 +83,8 @@ function contentAreaCss(s: PostLayoutSettings): string {
 /* Tylko akapity - odstępy list i cytatów pochodzą z tokenów motywu
    (--sp-list / --sp-blockquote), żeby nie było dwóch źródeł prawdy. */
 .post-content p, .blocks-content p${ARTICLE_TEXT_ONLY}, .single-post-content p { margin-bottom: ${s.paragraph_spacing_rem || 1.5}rem; }
-/* Kanwa bloków: Enter tworzy nowy blok akapitu, a odstęp między akapitami ma
-   być IDENTYCZNY z odstępem na stronie (paragraph_spacing_rem). Sąsiednie
-   wiersze kanwy mają już 2 x 0,5rem własnego odstępu. */
 :root { --cms-paragraph-spacing: ${s.paragraph_spacing_rem || 1.5}rem; }
 ${BLOCK_SPACING_CSS}
-.block-canvas > [data-block-type="paragraph"] + :is([data-block-type="paragraph"], [data-block-type="list"], [data-block-type="html"]) {
-  margin-top: max(0px, var(--cms-paragraph-spacing) - 1rem);
-}
 .post-content ul:not(.cms-content-list):where(:not([role="list"])), .blocks-content ul:not(.cms-content-list):where(:not([role="list"])), .single-post-content ul:not(.cms-content-list):where(:not([role="list"])) { list-style: ${s.list_style || "disc"}; padding-left: 1.5rem; }
 .post-content ol:not(.cms-content-list):where(:not([role="list"])), .blocks-content ol:not(.cms-content-list):where(:not([role="list"])), .single-post-content ol:not(.cms-content-list):where(:not([role="list"])) { padding-left: 1.5rem; }
 .cms-content-list,

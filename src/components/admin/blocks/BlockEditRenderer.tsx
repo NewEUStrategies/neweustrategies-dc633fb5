@@ -66,12 +66,11 @@ export function BlockEditRenderer(props: BlockEditorProps) {
   // przez łańcuch prototypów oddałby funkcję zamiast edytora.
   const Editor = Object.hasOwn(INLINE_EDITORS, type) ? INLINE_EDITORS[type] : undefined;
   if (Editor) {
+    // Element bloku stoi w tym samym miejscu co w podglądzie: na tym opierają się odstępy kanwy.
     // `data-block-view`: tekst bloku ma wygląd strony, nie zwartego panelu.
     // Kontener go nie ma - rysuje wiersze kanwy, a te oznaczają się same.
-    return containerLists(type).length > 0 ? (
-      <Editor {...props} />
-    ) : (
-      <div data-block-view>
+    return (
+      <div data-block-view={containerLists(type).length > 0 ? undefined : ""}>
         <Editor {...props} />
       </div>
     );

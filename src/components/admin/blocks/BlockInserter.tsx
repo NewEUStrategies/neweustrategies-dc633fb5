@@ -92,8 +92,11 @@ export function BlockInserter({ point, variant, near = false }: Props) {
     <div
       data-block-inserter
       className={cn(
-        // W wierszu i siatce miejsce przed pierwszym blokiem zajmuje cały rząd.
-        "group/insert relative col-span-full -my-1 flex h-3 basis-full items-center justify-center",
+        // Poza układem, żeby nie rozsuwać bloków: w środku odstępu, przed pierwszym nad nim.
+        "group/insert absolute inset-x-0 z-10 flex h-3 items-center justify-center",
+        point?.place === "before"
+          ? "bottom-full"
+          : "top-[calc(100%+var(--block-gap)/2)] -translate-y-1/2",
         "before:absolute before:inset-x-3 before:top-1/2 before:h-px before:bg-brand before:opacity-0 before:transition-opacity hover:before:opacity-100",
         open && "before:opacity-100",
       )}

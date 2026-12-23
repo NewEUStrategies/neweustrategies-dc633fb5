@@ -60,7 +60,7 @@ export function BlockCanvasPreview({ block }: { block: Block }) {
         {block.type === "toc" ? <WithDocument block={block} /> : <PublicBlock block={block} />}
       </div>
       {nothing ? (
-        <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[13px] text-muted-foreground">
+        <p className="my-4 rounded-md border border-dashed border-border px-3 py-4 text-center text-[13px] text-muted-foreground">
           {t("blocks.preview.empty", { name })}
         </p>
       ) : null}
@@ -83,9 +83,13 @@ const PublicBlock = memo(function PublicBlock({
   const { t } = useTranslation();
   const lang = useBlockEditorLang();
   const postId = useCurrentPostCtx()?.id;
-  // Blok ukryty na stronie redaktor nadal widzi - przygaszony przez wiersz.
+  // Blok ukryty na stronie redaktor nadal widzi - przygaszony przez wiersz. Wiersz niesie też
+  // odstępy z opcji.
   const shown = useMemo<Block>(
-    () => (block.style?.hidden ? { ...block, style: { ...block.style, hidden: false } } : block),
+    () => ({
+      ...block,
+      style: { ...block.style, hidden: false, marginTop: undefined, marginBottom: undefined },
+    }),
     [block],
   );
   const fnHtml = useMemo(() => {

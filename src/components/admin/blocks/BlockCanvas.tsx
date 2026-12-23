@@ -223,8 +223,10 @@ export function BlockCanvas({
         <div
           ref={rootRef}
           data-block-canvas
+          data-block-flow
           tabIndex={-1}
-          className="block-canvas prose space-y-0.5 outline-none"
+          // Górny margines mieści ramkę pierwszego bloku i „+" nad nim.
+          className="block-canvas prose relative mt-4 outline-none"
         >
           <CanvasBlocksContext.Provider value={blocks}>
             <BlockRows blocks={blocks} selectedIds={selectedSet} />

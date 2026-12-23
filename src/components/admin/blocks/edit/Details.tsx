@@ -1,6 +1,8 @@
+import { blockClass } from "@/components/blocks/renderer/data";
 import type { Block } from "@/lib/blocks/types";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { displayText } from "@/lib/content-model/displayText";
+import { cn } from "@/lib/utils";
 import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
@@ -13,7 +15,10 @@ export function DetailsBlock({ block, onChange }: Props) {
   const summary = displayText(block.data.summary);
   const body = displayText(block.data.body);
   return (
-    <details open className="rounded-md border border-border bg-muted/20 text-sm">
+    <details
+      open
+      className={cn("my-4 rounded-md border border-border bg-muted/20 text-sm", blockClass(block))}
+    >
       <summary className="cursor-pointer px-4 py-3 font-medium outline-none">
         <AutoGrowTextarea
           singleLine
@@ -37,7 +42,6 @@ export function DetailsBlock({ block, onChange }: Props) {
         <AutoGrowTextarea
           value={body}
           placeholder={i18n.editor("details", "contentPh")}
-          rows={2}
           onChange={(e) => onChange({ ...block, data: { ...block.data, body: e.target.value } })}
           className="block w-full p-0"
         />

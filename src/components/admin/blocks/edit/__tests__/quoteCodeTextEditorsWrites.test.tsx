@@ -45,6 +45,15 @@ import { VerseBlock } from "../Verse";
 const t = realT("pl");
 const ed = (grupa: string, klucz: string) => t(`blocks.editors.${grupa}.${klucz}`);
 
+/** Przeglądarka: 20 px na wiersz wpisanego tekstu. */
+function wysokoscWierszy() {
+  vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockImplementation(function (
+    this: HTMLTextAreaElement,
+  ) {
+    return 20 * this.value.split("\n").length;
+  });
+}
+
 function blok(type: BlockType, data: Record<string, Json>): Block {
   return { id: `blk-${type}`, type, data };
 }
@@ -61,6 +70,7 @@ function pole(container: HTMLElement, placeholder: string): HTMLInputElement {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await i18n.changeLanguage("pl");
 });
 
@@ -132,33 +142,38 @@ describe("wyróżniony cytat i callout", () => {
   });
 
   it("callout: wpis zapisuje `text` z zachowaniem wariantu, a pole rośnie z liczbą linii", () => {
+    wysokoscWierszy();
     const start = blok("callout", { variant: "warning", text: "a\nb\nc" });
     const { container, changes } = renderEditor(CalloutBlock, start);
     const tekst = container.querySelector("textarea") as HTMLTextAreaElement;
-    expect(tekst.getAttribute("rows")).toBe("3");
+    expect(tekst.style.height).toBe("60px");
     fireEvent.change(tekst, { target: { value: "Uwaga" } });
     expect(changes).toEqual([poZapisie(start, { text: "Uwaga" })]);
   });
 });
 
 describe("tekst sformatowany, wiersz i szczegóły", () => {
-  it("tekst sformatowany pokazuje co najmniej 2 wiersze, a dłuższy tekst - wszystkie", () => {
+  // REGRESJA: pole miało co najmniej 2 wiersze, więc krótki tekst zajmował na kanwie
+  // o jeden pusty wiersz więcej niż na stronie i odsuwał następny blok.
+  it("tekst sformatowany ma tyle wierszy, ile tekst", () => {
+    wysokoscWierszy();
     const krotki = renderEditor(PreformattedBlock, blok("preformatted", {}));
-    expect(krotki.container.querySelector("textarea")?.getAttribute("rows")).toBe("2");
+    expect(krotki.container.querySelector("textarea")?.style.height).toBe("20px");
     const start = blok("preformatted", { text: "1\n2\n3\n4\n5" });
     const { container, changes } = renderEditor(PreformattedBlock, start);
     const tekst = container.querySelector("textarea") as HTMLTextAreaElement;
-    expect(tekst.getAttribute("rows")).toBe("5");
+    expect(tekst.style.height).toBe("100px");
     fireEvent.change(tekst, { target: { value: "  wcięcie\n" } });
     // Spacje i entery to cała treść tego bloku - zapis ich nie przycina.
     expect(changes).toEqual([poZapisie(start, { text: "  wcięcie\n" })]);
   });
 
-  it("wiersz pokazuje co najmniej 2 linie i zapisuje tekst pod `text`", () => {
+  it("wiersz ma tyle linii, ile tekst, i zapisuje go pod `text`", () => {
+    wysokoscWierszy();
     const start = blok("verse", { text: "zwrotka" });
     const { container, changes } = renderEditor(VerseBlock, start);
     const tekst = container.querySelector("textarea") as HTMLTextAreaElement;
-    expect(tekst.getAttribute("rows")).toBe("2");
+    expect(tekst.style.height).toBe("20px");
     fireEvent.change(tekst, { target: { value: "a\nb" } });
     expect(changes).toEqual([poZapisie(start, { text: "a\nb" })]);
   });

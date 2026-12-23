@@ -80,6 +80,93 @@
   margin-top: var(--cms-paragraph-spacing);
 }
 
+/* Odstępy między blokami jak na stronie (`styles.css`, `fontSizes.ts`, `ContentAreaStyle`).
+   Wiersz kanwy nie dokłada własnego miejsca, więc marginesy elementów bloków zlewają się przez
+   niego tak samo jak we wpisie. Reguły strony patrzą na SĄSIEDNIE elementy, a na kanwie każdy
+   stoi w opakowaniu `[data-block-type] > .block-row > div > div`, dlatego są tu zapisane dla
+   wierszy. `data-block-flow`: kanwa, kolumna i grupa; wiersz, stos i siatka mają `gap`. */
+@layer components {
+  [data-block-flow] > [data-block-type] > .block-row > div > div > .cms-block {
+    margin-block: var(--cms-paragraph-spacing);
+  }
+  [data-block-flow]
+    > :is([data-block-inserter]:first-child, [data-block-type="heading"]:has(h2, h3, h4))
+    + [data-block-type]
+    > .block-row
+    > div
+    > div
+    > .cms-block {
+    margin-top: 0;
+  }
+  [data-block-flow] > [data-block-type]:last-child > .block-row > div > div > .cms-block {
+    margin-bottom: 0;
+  }
+}
+[data-block-flow]
+  > :is(
+    [data-block-type="paragraph"],
+    [data-block-type="html"],
+    [data-block-type="read-more"],
+    [data-block-type="page-break"]
+  )
+  + :is([data-block-type="paragraph"], [data-block-type="html"]) {
+  margin-top: var(--cms-paragraph-spacing);
+}
+.block-canvas [data-block-view]:not([data-block-preview]) > :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--sp-heading-top);
+  margin-bottom: var(--sp-heading-bottom);
+}
+[data-reading="article"] .block-canvas [data-block-view]:not([data-block-preview]) > h2 {
+  margin-top: 2em;
+  margin-bottom: 0.6em;
+}
+.block-canvas [data-block-view]:not([data-block-preview]) > blockquote {
+  margin-block: var(--sp-blockquote);
+}
+/* Odstęp wpisany w opcjach stoi na wierszu i zastępuje margines samego bloku. */
+.block-canvas
+  :is(
+    [data-block-spacing~="top"],
+    [data-block-spacing~="bottom"] + [data-block-type]:not([data-block-spacing~="top"])
+  )
+  > .block-row
+  > div
+  > div
+  > * {
+  margin-top: 0 !important;
+}
+.block-canvas
+  :is([data-block-spacing~="bottom"], [data-block-spacing~="yield"])
+  > .block-row
+  > div
+  > div
+  > *,
+.block-canvas
+  :is([data-block-spacing~="bottom"], [data-block-spacing~="yield"])
+  > .block-row
+  [data-block-preview]
+  > [data-block-type]
+  > p:last-child {
+  margin-bottom: 0 !important;
+}
+/* Odstęp pod blokiem - w jego środku stoi „+". Wpisany w opcjach podaje wiersz (`BlockRows`). */
+.block-canvas [data-block-type] {
+  --block-gap: var(--cms-paragraph-spacing);
+}
+.block-canvas [data-block-type="heading"] {
+  --block-gap: var(--sp-heading-bottom);
+}
+.block-canvas [data-block-type]:has(+ [data-block-type="heading"]) {
+  --block-gap: var(--sp-heading-top);
+}
+.block-canvas [data-block-type="spacer"],
+.block-canvas [data-block-type]:has(+ [data-block-type="spacer"]) {
+  --block-gap: 0px;
+}
+.block-canvas [data-nested-canvas]:not([data-block-flow]) > [data-block-type] {
+  --block-gap: 1rem;
+}
+
 /* Pisanie na kanwie bloków ma wyglądać jak strona, więc pola TEKSTOWE nie mają
    tła ani ramki. Pól wyboru, suwaków, próbek koloru i plików reguła nie może
    dotykać: bez `appearance` pole wyboru było niewidoczne (nie dało się go
@@ -132,6 +219,7 @@
   height: auto;
   min-height: 0;
   color: inherit;
+  text-align: inherit;
   font: inherit !important;
 }
 .block-canvas[data-multi-selecting="true"] {
@@ -288,16 +376,16 @@
   [class*="rounded-lg"][class*="border"]:where(:not([data-w-id] *, [data-block-preview] *)) {
   padding: 0.75rem;
 }
-.admin-compact .space-y-6 > * + *:where(:not([data-w-id] *, [data-block-preview] *)) {
+.admin-compact .space-y-6 > * + *:where(:not([data-w-id] *, .block-canvas *)) {
   margin-top: 1rem;
 }
-.admin-compact .space-y-4 > * + *:where(:not([data-w-id] *, [data-block-preview] *)) {
+.admin-compact .space-y-4 > * + *:where(:not([data-w-id] *, .block-canvas *)) {
   margin-top: 0.625rem;
 }
-.admin-compact .gap-6:where(:not([data-w-id] *, [data-block-preview] *)) {
+.admin-compact .gap-6:where(:not([data-w-id] *, .block-canvas *)) {
   gap: 0.875rem;
 }
-.admin-compact .gap-4:where(:not([data-w-id] *, [data-block-preview] *)) {
+.admin-compact .gap-4:where(:not([data-w-id] *, .block-canvas *)) {
   gap: 0.625rem;
 }
 .admin-compact table:where(:not([data-w-id] *, [data-block-view] *)) {
@@ -356,18 +444,27 @@
 /* Zaznaczenie bloku wygląda jak zaznaczenie widgetu w CMS Elementor
    (`VisualCanvas`): przerywany obrys pod kursorem, pełny na zaznaczonym. */
 .block-canvas .block-row {
+  outline: none;
+}
+/* Ramka, tło zaznaczenia i pole kliknięcia: 8 px nad i pod blokiem, bez rozsuwania wierszy.
+   Treść wiersza (`relative`) stoi na nim, więc klik w tekst trafia w tekst. */
+.block-canvas .block-row::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+  border-radius: var(--radius-sm);
   outline: 1px dashed transparent;
   /* Do środka: kolumna tekstu obcina to, co wystaje poza jej krawędź. */
   outline-offset: -2px;
   transition: outline-color 0.15s ease;
 }
-.block-canvas .block-row:where(:hover:not(:has(.block-row:hover))) {
+.block-canvas .block-row:where(:hover:not(:has(.block-row:hover)))::before {
   outline-color: color-mix(in oklab, var(--brand) 50%, transparent);
 }
-.block-canvas .block-row:is([data-active], [data-block-selected], :focus-visible) {
+.block-canvas .block-row:is([data-active], [data-block-selected], :focus-visible)::before {
   outline: 2px solid var(--brand);
 }
-.block-canvas .block-row[data-block-selected] {
+.block-canvas .block-row[data-block-selected]::before {
   background: color-mix(in oklab, var(--brand) 8%, transparent);
 }
 /* Miejsce, w które trafi blok przeciągany z biblioteki. */
@@ -376,7 +473,7 @@
   outline: 2px dashed var(--brand);
   outline-offset: 4px;
 }
-.block-canvas .block-row:is([data-drop-line="before"], [data-drop-line="after"])::before {
+.block-canvas .block-row:is([data-drop-line="before"], [data-drop-line="after"])::after {
   content: "";
   position: absolute;
   inset-inline: 0;
@@ -385,11 +482,11 @@
   background: var(--brand);
   pointer-events: none;
 }
-.block-canvas .block-row[data-drop-line="before"]::before {
-  top: -4px;
+.block-canvas .block-row[data-drop-line="before"]::after {
+  top: -10px;
 }
-.block-canvas .block-row[data-drop-line="after"]::before {
-  bottom: -4px;
+.block-canvas .block-row[data-drop-line="after"]::after {
+  bottom: -10px;
 }
 
 /* ==========================================================================
@@ -1295,7 +1392,7 @@ aside[data-sidebar="sidebar"],
   --cms-list-marker-col: 1.65rem;
   --cms-list-lh: var(--lh-body, 1.65);
   --cms-list-accent: #fa9346;
-  margin: 0;
+  margin: 0.85em 0 var(--sp-list);
   padding: 0;
   list-style: none;
   color: var(--foreground);

@@ -4956,6 +4956,35 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h6, uppercase);
 }
 
+/* Nagłówek w treści bez rozmiaru z Global Colors bierze go stąd; bez tego wyglądał jak akapit.
+   Waga (0,0,1): klasa rozmiaru na tytule karty dalej wygrywa. */
+@layer utilities {
+  :where(.blocks-content, .single-post-content, .block-canvas) h1 {
+    font-size: var(--gc-h1-size, var(--fs-h1));
+    font-weight: var(--gc-h1-weight, var(--fw-h1));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h2 {
+    font-size: var(--gc-h2-size, var(--fs-h2));
+    font-weight: var(--gc-h2-weight, var(--fw-h2));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h3 {
+    font-size: var(--gc-h3-size, var(--fs-h3));
+    font-weight: var(--gc-h3-weight, var(--fw-h3));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h4 {
+    font-size: var(--gc-h4-size, var(--fs-h4));
+    font-weight: var(--gc-h4-weight, var(--fw-h4));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h5 {
+    font-size: var(--gc-h5-size, var(--fs-h5));
+    font-weight: var(--gc-h5-weight, var(--fw-h5));
+  }
+  :where(.blocks-content, .single-post-content, .block-canvas) h6 {
+    font-size: var(--gc-h6-size, var(--fs-h6));
+    font-weight: var(--gc-h6-weight, var(--fw-h6));
+  }
+}
+
 [data-builder-renderer] .prose :is(p, li),
 [data-builder-renderer] :is(p, li),
 .cms-post-content p,
@@ -4964,6 +4993,10 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
 [data-builder-renderer] .prose {
   font-size: var(--fs-body, 1rem);
   line-height: var(--lh-body, 1.65);
+}
+/* Rozmiar tekstu z ustawień motywu nie spłaszcza wariantów cytatu ani nie odróżnia listy od akapitu. */
+:is([data-builder-renderer] .prose, :root) :is(p.cms-quote-text, .cms-content-list > li) {
+  font-size: inherit;
 }
 /* Text widget renders bare text + <br> inside .prose (no <p>). Ensure the
  * widget wrapper itself carries the theme body size so raw text inherits it,
@@ -8901,7 +8934,7 @@ sup.fn-ref {
   --cms-list-marker-col: 1.65rem;
   --cms-list-lh: var(--lh-body, 1.65);
   --cms-list-accent: #fa9346;
-  margin-block: 0.85em;
+  margin-block: 0.85em var(--cms-list-gap, 0.85em);
   padding: 0 !important;
   list-style: none !important;
 }
@@ -9135,7 +9168,9 @@ sup.fn-ref {
 }
 .cms-rich-content
   li
-  > :is(ul, ol):not(.task-list):not(.contains-task-list):where(:not([role="list"])) {
+  > :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  ) {
   grid-column: 2;
   width: 100%;
   margin-block: 0.4rem 0.15rem;

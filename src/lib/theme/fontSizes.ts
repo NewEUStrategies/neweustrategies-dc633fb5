@@ -244,10 +244,7 @@ function lineHeightRulesCss(): string {
   return [
     `.post-content.post-content :is(p,li),`,
     `.blocks-content.blocks-content :is(p,li),`,
-    `.single-post-content.single-post-content :is(p,li),`,
-    `.block-canvas > [data-block-type="paragraph"],`,
-    `.block-canvas > [data-block-type="paragraph"] :is(p,div,li),`,
-    `.block-canvas > [data-block-type="list"] :is(p,li)`,
+    `.single-post-content.single-post-content :is(p,li)`,
     `{line-height:var(--lh-body);}`,
     `.post-content.post-content blockquote,`,
     `.blocks-content.blocks-content blockquote,`,
@@ -260,31 +257,22 @@ function lineHeightRulesCss(): string {
 /**
  * Reguły odstępów treści. Podwojona specyficzność klas, żeby wygrać z
  * <ContentAreaStyle/> (margin-bottom list/cytatów) niezależnie od kolejności
- * montowania <style> w <head>. Canvas buildera dostaje te same wartości,
- * więc edytor i front mają identyczny rytm pionowy.
+ * montowania <style> w <head>. Kanwa bloków czyta te same zmienne w `admin-styles.css`.
  */
 function spacingRulesCss(): string {
   return [
     `.post-content.post-content :is(h1,h2,h3,h4,h5,h6),`,
     `.blocks-content.blocks-content :is(h1,h2,h3,h4,h5,h6)${ARTICLE_TEXT_ONLY},`,
-    `.single-post-content.single-post-content :is(h1,h2,h3,h4,h5,h6),`,
-    `.block-canvas > [data-block-type="heading"]`,
+    `.single-post-content.single-post-content :is(h1,h2,h3,h4,h5,h6)`,
     `{margin-top:var(--sp-heading-top);margin-bottom:var(--sp-heading-bottom);}`,
     `.post-content.post-content :is(ul,ol),`,
     `.blocks-content.blocks-content :is(ul,ol)${ARTICLE_TEXT_ONLY},`,
-    `.single-post-content.single-post-content :is(ul,ol),`,
-    `.block-canvas > [data-block-type="list"]`,
-    `{margin-bottom:var(--sp-list);}`,
+    `.single-post-content.single-post-content :is(ul,ol)`,
+    // Kontrakt list (`.cms-rich-content`) ma większą wagę, więc czyta odstęp ze zmiennej.
+    `{--cms-list-gap:var(--sp-list);margin-bottom:var(--sp-list);}`,
     `.post-content.post-content blockquote,`,
     `.blocks-content.blocks-content blockquote${ARTICLE_TEXT_ONLY},`,
-    `.single-post-content.single-post-content blockquote,`,
-    `.block-canvas > [data-block-type="quote"]`,
+    `.single-post-content.single-post-content blockquote`,
     `{margin-top:var(--sp-blockquote);margin-bottom:var(--sp-blockquote);}`,
-    // Canvas: margines niesie wrapper bloku (jedno źródło prawdy), więc
-    // wewnętrzne ul/ol/blockquote nie mogą dokładać drugiego odstępu -
-    // inaczej edytor rozjeżdża się z frontem o wartość prose.
-    `.block-canvas > [data-block-type="list"] :is(ul,ol),`,
-    `.block-canvas > [data-block-type="quote"] blockquote`,
-    `{margin-top:0;margin-bottom:0;}`,
   ].join("");
 }

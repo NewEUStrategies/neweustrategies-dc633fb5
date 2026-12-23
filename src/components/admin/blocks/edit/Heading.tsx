@@ -109,7 +109,7 @@ export function HeadingBlock(props: BlockEditorProps) {
   };
 
   return (
-    <div className="relative">
+    <>
       {isActive ? (
         <BlockToolbarControls>
           <div role="group" aria-label={bt.t("blocks.settings.level")} className="flex">
@@ -147,6 +147,6 @@ export function HeadingBlock(props: BlockEditorProps) {
           </span>
         ) : null}
       </Tag>
-    </div>
+    </>
   );
 }

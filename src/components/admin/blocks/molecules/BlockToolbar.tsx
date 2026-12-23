@@ -16,6 +16,8 @@ import type { BlockMenu } from "./blockMenu";
 /** Dłuższa lista (rodzaje wykresu) nie mieści się nad blokiem - jest w opcjach. */
 const MAX_TOOLBAR_VARIANTS = 5;
 const EDGE = 8;
+/** Ramka zaznaczenia wystaje 8 px nad i pod blok, a pasek stoi 4 px od niej. */
+const GAP = 12;
 
 interface Position {
   left: number;
@@ -27,7 +29,7 @@ function placeToolbar(row: DOMRect, bar: DOMRect): Position {
   const left = Math.max(EDGE, Math.min(row.left, window.innerWidth - EDGE - bar.width));
   return {
     left: left - row.left,
-    top: row.top < bar.height + EDGE ? row.height + 4 : -bar.height - 4,
+    top: row.top < bar.height + EDGE + GAP ? row.height + GAP : -bar.height - GAP,
   };
 }
 
