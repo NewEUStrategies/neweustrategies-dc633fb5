@@ -12,7 +12,7 @@ export function enterNumber(field: Element, value: string): void {
   fireEvent.blur(field);
 }
 
-export const NUMBER_FIELD = 'input[role="spinbutton"]';
+const NUMBER_FIELD = 'input[role="spinbutton"]';
 
 export const numberFields = (root: ParentNode = document): HTMLInputElement[] =>
   Array.from(root.querySelectorAll<HTMLInputElement>(NUMBER_FIELD));

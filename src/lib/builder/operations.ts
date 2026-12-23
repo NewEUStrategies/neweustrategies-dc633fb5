@@ -251,10 +251,6 @@ export function addSectionToContainer(
   section.children.push(newInnerSection(colsOrSpans));
 }
 
-export function insertSectionNode(d: BuilderDocument, section: SectionNode): void {
-  d.sections.push(section);
-}
-
 export function insertContainerAt(d: BuilderDocument, index: number, withTabs: boolean): void {
   d.sections.splice(index, 0, newContainerSection(withTabs));
 }

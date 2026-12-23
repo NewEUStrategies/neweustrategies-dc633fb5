@@ -21,7 +21,7 @@ import type { SliderConfig, SliderItem } from "@/lib/builder/sliderVariants";
 import type { WidgetContent, WidgetTypography } from "@/lib/builder/types";
 
 /** Slajd zapisany w dokumencie, ze wszystkimi polami, które zna panel. */
-export function storedSlide(raw: Record<string, unknown>): SliderItem {
+function storedSlide(raw: Record<string, unknown>): SliderItem {
   return {
     image: asStr(raw.image),
     postId: asStr(raw.postId) || undefined,

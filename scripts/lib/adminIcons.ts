@@ -59,7 +59,7 @@ function reach(start: string, next: (id: string) => readonly string[]): Set<stri
 }
 
 /** Id ikon, po które sięga kod czytelnika; `null`, gdy nie da się tego ustalić. */
-export function readerIcons(graph: ModuleGraph, barrelId: string): ReadonlySet<string> | null {
+function readerIcons(graph: ModuleGraph, barrelId: string): ReadonlySet<string> | null {
   const barrel = graph.getModuleInfo(barrelId);
   const icons = barrelIcons(barrelId, barrel?.code ?? "");
   if (!barrel || icons.size === 0) return null;

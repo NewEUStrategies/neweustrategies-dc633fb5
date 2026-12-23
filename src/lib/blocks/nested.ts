@@ -30,7 +30,7 @@ const isRecord = (value: Json | undefined): value is Record<string, Json> =>
  * więc dziecko bez `data` (import, ręczna edycja JSON-a) dostaje pustą treść:
  * wcześniej jego brak wywracał cały artykuł.
  */
-export function readBlocks(raw: Json | undefined): Block[] {
+function readBlocks(raw: Json | undefined): Block[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item) => {
     if (!isRecord(item) || typeof item.type !== "string" || !("id" in item)) return [];

@@ -54,7 +54,7 @@ export function MenuSelect({ value, onChange }: PickerProps) {
 }
 
 /** Miesiąc i rok z "YYYY-MM"; `null` dla pustej albo uszkodzonej wartości. */
-export function readMonth(value: string): { year: number; month: number } | null {
+function readMonth(value: string): { year: number; month: number } | null {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
   return match ? { year: Number(match[1]), month: Number(match[2]) } : null;
 }

@@ -1,6 +1,6 @@
 // Warianty widgetu „Newsletter": jedno źródło dla renderera, panelu i prefetchu.
 
-export const NEWSLETTER_VARIANTS = ["icon-only", "icon", "inline", "card", "minimal"] as const;
+const NEWSLETTER_VARIANTS = ["icon-only", "icon", "inline", "card", "minimal"] as const;
 export type NewsletterVariant = (typeof NEWSLETTER_VARIANTS)[number];
 
 /** Wariant widgetu bez zapisanego wyboru - tak wyglądał od początku. */

@@ -3,7 +3,7 @@
 import { num } from "@/components/blocks/renderer/data";
 import type { Block } from "@/lib/blocks/types";
 
-export const SPACER_HEIGHT = { min: 4, max: 400, default: 40 } as const;
+const SPACER_HEIGHT = { min: 4, max: 400, default: 40 } as const;
 
 export function SpacerBlock({ block }: { block: Block }) {
   // Ten sam odczyt co `renderSpacer`: wartość nieliczbowa to domyślna.

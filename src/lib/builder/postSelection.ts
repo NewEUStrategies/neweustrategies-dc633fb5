@@ -11,7 +11,7 @@ export const RANDOM_POOL_SIZE = 1000;
 type IdPage = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
 /** `count` różnych elementów w losowej kolejności (Fisher-Yates). */
-export function pickRandom<T>(items: readonly T[], count: number): T[] {
+function pickRandom<T>(items: readonly T[], count: number): T[] {
   const pool = [...items];
   const size = Math.min(Math.max(0, count), pool.length);
   for (let i = 0; i < size; i += 1) {

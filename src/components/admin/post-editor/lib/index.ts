@@ -25,4 +25,3 @@ export {
   isScheduledInPast,
   type SeoSaveDecision,
 } from "./editorGates";
-export { historyShortcut, type HistoryAction, type HistoryKeyEvent } from "./historyShortcut";
