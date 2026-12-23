@@ -5,45 +5,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
 import { AppLink } from "@/components/atoms/AppLink";
-import {
-  Star,
-  Zap,
-  Shield,
-  Rocket,
-  Heart,
-  Check,
-  Trophy,
-  Target,
-  Globe,
-  Lightbulb,
-  Sparkles,
-  Gauge,
-  Info,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Info, CheckCircle2, AlertTriangle, XCircle, X, type LucideIcon } from "lucide-react";
+import { blockIcon } from "./blockIcons";
 import "@/lib/i18n-public";
 
 /** Język treści bloku - napisy interfejsu idą w nim, nie w języku panelu. */
 type Lang = "pl" | "en";
-
-const FEATURE_ICON_MAP: Record<string, LucideIcon> = {
-  star: Star,
-  zap: Zap,
-  shield: Shield,
-  rocket: Rocket,
-  heart: Heart,
-  check: Check,
-  trophy: Trophy,
-  target: Target,
-  globe: Globe,
-  lightbulb: Lightbulb,
-  sparkles: Sparkles,
-  gauge: Gauge,
-};
 
 const COLS_CLS: Record<number, string> = {
   2: "grid-cols-1 sm:grid-cols-2",
@@ -351,7 +318,7 @@ export function FeatureGridView({
       ) : null}
       <ul role="list" className={`not-prose grid gap-6 ${gridCls}`}>
         {list.map((f, idx) => {
-          const Icon = FEATURE_ICON_MAP[f.icon] ?? Star;
+          const Icon = blockIcon(f.icon);
           const inner = (
             <div className={`${itemCls} h-full flex flex-col gap-3`}>
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">

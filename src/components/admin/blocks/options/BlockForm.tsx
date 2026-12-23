@@ -1,5 +1,5 @@
 // Formularz opcji bloku z listy pól (`blockFields.ts`).
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import "@/lib/i18n-admin-blocks";
@@ -9,31 +9,35 @@ import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel"
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
-import { LucideIconPicker } from "@/components/admin/builder/ui/molecules/LucideIconPicker";
 import { PageUrlAutocomplete } from "@/components/admin/builder/ui/molecules/PageUrlAutocomplete";
+import { RichHtmlField } from "@/components/admin/builder/ui/molecules/RichHtmlField";
 import { ImageSlot } from "@/components/admin/builder/ui/organisms/widget-properties/ImageSlot";
 import { LineListTextarea } from "@/components/admin/builder/ui/organisms/widget-properties/LineListTextarea";
+import { ExpertPicker } from "@/components/admin/experts/ExpertPicker";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
 import { bool, num, objList, str, strList } from "@/components/blocks/renderer/data";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { BLOCK_PALETTE_KEYS, blockPaletteVar } from "@/lib/blocks/variants";
 import { linkAddress } from "@/lib/content/linkAddress";
+import { readAuthFlag } from "@/lib/content-model/authFormSettings";
 import { toJson } from "@/lib/content-model/json";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import type { Json } from "@/lib/blocks/types";
 import { AdminColorPicker } from "../AdminColorPicker";
 import { AdminDatePicker, AdminDateTimePicker } from "../AdminDatePicker";
 import { useBlockEditorLang } from "../BlockEditorContext";
-import type { BlockData, BlockField } from "./blockFields";
+import type { BlockData, BlockField, BlockFieldOption } from "./blockFields";
+import {
+  CategorySelect,
+  ChecksField,
+  ChoiceSelect,
+  IconField,
+  MenuSelect,
+  MonthSelect,
+  type Choice,
+} from "./pickers";
 
 interface FormProps {
   fields: readonly BlockField[];
@@ -41,20 +45,29 @@ interface FormProps {
   onChange: (next: BlockData) => void;
 }
 
+/** Dane całego bloku - dla granicy pola pozycji, która od nich zależy. */
+const FormDataContext = createContext<BlockData>({});
+
 /** Napis z zasobu `blockForm.*`. */
 function useFormText(): (key: BlockFormText) => string {
   const { t } = useTranslation();
   return (key) => t(`blockForm.${key}`);
 }
 
+const localizedKey = (key: string, lang: "pl" | "en"): string =>
+  key.replace("{lang}", lang).replace("{Lang}", lang === "en" ? "En" : "Pl");
+
+const visibleFields = (fields: readonly BlockField[], data: BlockData) =>
+  fields.filter((field) => !field.when || field.when(data));
+
 /** Pola jednej zakładki: najpierw bez grupy, potem zwijane grupy. */
 export function BlockForm({ fields, ...props }: FormProps) {
   const text = useFormText();
-  const shown = fields.filter((field) => !field.when || field.when(props.data));
+  const shown = visibleFields(fields, props.data);
   const groups = [...new Set(shown.flatMap((field) => field.group ?? []))];
   const main = shown.filter((field) => !field.group);
   return (
-    <>
+    <FormDataContext.Provider value={props.data}>
       {main.length > 0 ? (
         <div className="space-y-3 px-3 py-3">
           <Fields fields={main} {...props} />
@@ -65,7 +78,7 @@ export function BlockForm({ fields, ...props }: FormProps) {
           <Fields fields={shown.filter((field) => field.group === group)} {...props} />
         </PanelSection>
       ))}
-    </>
+    </FormDataContext.Provider>
   );
 }
 
@@ -92,14 +105,19 @@ function Field({
   const { t } = useTranslation();
   const text = useFormText();
   const lang = useBlockEditorLang();
-  const { key } = field;
+  const block = useContext(FormDataContext);
+  const key = localizedKey(field.key, lang);
   const label = text(field.label);
   const hint = field.hint ? text(field.hint) : undefined;
-  const set = (value: Json) =>
-    patch({
-      ...Object.fromEntries((field.clears ?? []).map((name) => [name, null])),
-      [key]: value,
-    });
+  const set = (value: Json) => {
+    const cleared = (field.clears ?? []).filter((name) => data[name] != null);
+    patch({ ...Object.fromEntries(cleared.map((name) => [name, null])), [key]: value });
+  };
+  const choices = (options: readonly BlockFieldOption[]): Choice[] =>
+    options.map((option) => ({
+      value: String(option.value),
+      label: option.label ? text(option.label) : (option.name ?? ""),
+    }));
   const wrap = (control: ReactNode, inline = false) => (
     <PanelField label={label} hint={hint} inline={inline}>
       {control}
@@ -146,8 +164,17 @@ function Field({
           <FileUrl value={str(data, key)} placeholder={field.placeholder} onChange={set} />
         </FixAddress>,
       );
+    case "richtext":
+      return wrap(
+        <RichHtmlField
+          value={str(data, key)}
+          rows={field.rows ?? 4}
+          ariaLabel={label}
+          onChange={set}
+        />,
+      );
     case "icon":
-      return wrap(<LucideIconPicker value={str(data, key)} onChange={(name) => set(name ?? "")} />);
+      return <IconField label={label} value={str(data, key)} onChange={set} />;
     case "color":
       return wrap(
         <AdminColorPicker
@@ -165,22 +192,62 @@ function Field({
         <Picker value={str(data, key)} onChange={(date) => set(date ?? "")} aria-label={label} />,
       );
     }
+    case "month":
+      return wrap(<MonthSelect value={str(data, key)} onChange={set} />);
+    case "category":
+      return wrap(<CategorySelect value={str(data, key)} lang={lang} onChange={set} />);
+    case "menu":
+      return wrap(<MenuSelect value={str(data, key)} onChange={set} />);
+    case "person":
+      return wrap(
+        <ExpertPicker
+          lang={lang}
+          value={str(data, key)}
+          noneLabel={text("postAuthor")}
+          onSelect={(person) => set(person.id)}
+          onClear={() => set("")}
+        />,
+      );
     case "switch":
-      return wrap(<Switch checked={bool(data, key, field.default)} onCheckedChange={set} />, true);
+      return wrap(
+        <Switch
+          checked={
+            field.aliases
+              ? readAuthFlag(data, [key, ...field.aliases], field.default)
+              : bool(data, key, field.default)
+          }
+          onCheckedChange={set}
+        />,
+        true,
+      );
     case "number": {
-      const value = num(data, key, field.default ?? Number.NaN);
+      const per = field.per ?? 1;
+      const value = num(data, key, field.default ?? Number.NaN) / per;
+      const max = typeof field.max === "function" ? field.max(block) : field.max;
       return wrap(
         <ClampedNumberInput
           value={Number.isFinite(value) ? value : undefined}
-          min={field.min}
-          max={field.max}
+          min={field.min / per}
+          max={max === undefined ? undefined : max / per}
           step={field.step}
           precision={field.precision}
           allowEmpty={field.default === undefined}
-          onCommit={(next) => set(next ?? null)}
+          onCommit={(next) => set(next === undefined ? null : Math.round(next * per * 1e6) / 1e6)}
           className="w-24"
         />,
         true,
+      );
+    }
+    case "checks": {
+      const stored = strList(data, key);
+      return (
+        <ChecksField
+          label={label}
+          hint={hint}
+          value={stored.length > 0 ? stored : field.default}
+          options={choices(field.options)}
+          onChange={(next) => set(next)}
+        />
       );
     }
     case "align":
@@ -188,15 +255,12 @@ function Field({
         <AlignField
           label={label}
           value={str(data, key, field.default)}
-          options={["left", "center", "right"]}
+          options={field.options ?? ["left", "center", "right"]}
           onChange={set}
         />
       );
     case "select": {
-      const options = field.options.map((option) => ({
-        value: String(option.value),
-        label: text(option.label),
-      }));
+      const options = choices(field.options);
       const stored = String(data[key] ?? "");
       const value = options.some((option) => option.value === stored)
         ? stored
@@ -208,20 +272,7 @@ function Field({
           <SegmentedControl label={label} value={value} options={options} onChange={pick} />,
         );
       }
-      return wrap(
-        <Select value={value} onValueChange={pick}>
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>,
-      );
+      return wrap(<ChoiceSelect value={value} options={options} onChange={pick} />);
     }
     case "lines":
       return wrap(
@@ -232,25 +283,38 @@ function Field({
           className="text-xs"
         />,
       );
-    case "list":
+    case "object": {
+      const stored = data[key];
+      const value: BlockData =
+        stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+      return <Fields fields={visibleFields(field.fields, value)} data={value} onChange={set} />;
+    }
+    case "list": {
+      const titleField = field.fields.find((part) => part.key === field.titleKey);
+      const titleOf = (item: BlockData) => {
+        const title = str(item, localizedKey(field.titleKey, lang));
+        if (titleField?.type !== "select") return title;
+        return choices(titleField.options).find((option) => option.value === title)?.label ?? title;
+      };
       return (
         <ItemList
           label={label}
           items={objList(data, key, (item) => item)}
           onChange={(items) => set(toJson(items))}
-          titleOf={(item) => str(item, field.titleKey)}
+          titleOf={titleOf}
           create={field.create}
           max={field.max}
         >
           {(item, onItemChange) => (
             <Fields
-              fields={field.fields.filter((part) => !part.when || part.when(item))}
+              fields={visibleFields(field.fields, item)}
               data={item}
               onChange={onItemChange}
             />
           )}
         </ItemList>
       );
+    }
   }
 }
 

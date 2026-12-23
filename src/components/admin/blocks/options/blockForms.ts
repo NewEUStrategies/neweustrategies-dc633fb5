@@ -1,44 +1,18 @@
 // Opcje każdego bloku w lewym panelu. Lista pól (`BLOCK_FIELDS`) wystarcza prawie
-// zawsze; `BLOCK_EDITORS` jest dla bloków, których danych nie da się tak opisać
-// (arkusz wykresu, mapa) i dla formularzy jeszcze nieprzeniesionych na pola.
+// zawsze; `BLOCK_EDITORS` dokłada własną kontrolkę tam, gdzie danych nie da się
+// tak opisać: arkusz wykresu, mapa, tabela porównawcza, wybór ankiety.
 import type { BlockType } from "@/lib/blocks/types";
-import { AffiliateBlock } from "../edit/Affiliate";
-import { ArchivesBlock } from "../edit/Archives";
-import { CalendarBlock } from "../edit/Calendar";
-import { CategoriesListBlock } from "../edit/CategoriesList";
-import { CompareBlock } from "../edit/Compare";
-import { PostAuthorBlock, PostDateBlock, PostExcerptBlock, PostFeaturedImageBlock, PostTermsBlock, PostTitleBlock, SiteLogoBlock, SiteTaglineBlock, SiteTitleBlock } from "../edit/ContextBlocks";
-import { BannerImageBlock, ComparisonTableBlock, StepListBlock, VideoHeroBlock } from "../edit/ConversionBlocks";
-import { AlertBannerBlock, DividerTextBlock, FeatureGridBlock, LogoGridBlock, TeamGridBlock } from "../edit/DataSocialBlocks";
 import { ChartBlock, DataMapBlock } from "../edit/DataVizBlocks";
-import { FaqBlock } from "../edit/Faq";
-import { LoginOutBlock, MorePostsBlock, PostRatingBlock, PostStatsBlock } from "../edit/FoxizExtraBlocks";
-import { AccordionBlock, CountdownBlock, ProgressBlock, TabsBlock } from "../edit/InteractiveBlocks";
-import { LatestPostsBlock } from "../edit/LatestPosts";
-import { LinkPreviewBlock } from "../edit/LinkPreviewBlock";
-import { LiveBlogBlock } from "../edit/LiveBlog";
-import { LoginFormBlock } from "../edit/LoginForm";
-import { LostPasswordFormBlock } from "../edit/LostPasswordForm";
-import { ContactFormBlock, CtaSectionBlock, HeroBlock, ImageCarouselBlock, MapBlock } from "../edit/MarketingBlocks";
-import { NavigationBlock, PostNavigationLinkBlock, QueryLoopBlock } from "../edit/NavLoopBlocks";
-import { NewsletterBlock } from "../edit/Newsletter";
-import { PollBlockEdit } from "../edit/Poll";
-import { AuthorBioBlock, RelatedPostsBlock } from "../edit/PostContextBlocks";
-import { BreadcrumbsBlock, PostViewsBlock, ReadingTimeBlock, ShareButtonsBlock } from "../edit/PostUtilityBlocks";
-import { IconBoxBlock, PricingTableBlock, StatsCounterBlock, TestimonialsBlock, TimelineBlock } from "../edit/PresentationBlocks";
-import { ProsConsBlock } from "../edit/ProsCons";
-import { RegisterFormBlock } from "../edit/RegisterForm";
-import { ResetPasswordFormBlock } from "../edit/ResetPasswordForm";
-import { ReviewBlock } from "../edit/Review";
-import { SearchBlock } from "../edit/Search";
-import { SocialIconsBlock } from "../edit/SocialIcons";
-import { SpoilerBlock } from "../edit/Spoiler";
-import { TagCloudBlock } from "../edit/TagCloud";
-import { TocBlock } from "../edit/Toc";
-import { XQuoteBlock } from "../edit/XQuote";
 import type { BlockEditor, BlockField } from "./blockFields";
+import { ComparisonTableEditor } from "./editors/ComparisonTableEditor";
+import { LiveBlogEntries } from "./editors/LiveBlogEntries";
+import { PollEditor } from "./editors/PollEditor";
+import * as community from "./forms/community";
+import * as content from "./forms/content";
 import * as layout from "./forms/layout";
+import * as marketing from "./forms/marketing";
 import * as media from "./forms/media";
+import * as site from "./forms/site";
 import * as text from "./forms/text";
 
 export const BLOCK_FIELDS: Partial<Record<BlockType, readonly BlockField[]>> = {
@@ -68,77 +42,82 @@ export const BLOCK_FIELDS: Partial<Record<BlockType, readonly BlockField[]>> = {
   separator: layout.SEPARATOR,
   button: layout.BUTTON,
   buttons: layout.BUTTONS,
+
+  accordion: content.ACCORDION,
+  tabs: content.TABS,
+  faq: content.FAQ,
+  spoiler: content.SPOILER,
+  toc: content.TOC,
+  "step-list": content.STEP_LIST,
+  timeline: content.TIMELINE,
+  proscons: content.PROS_CONS,
+  xquote: content.X_QUOTE,
+  "divider-text": content.DIVIDER_TEXT,
+  "link-preview": content.LINK_PREVIEW,
+  "alert-banner": content.ALERT_BANNER,
+
+  hero: marketing.HERO,
+  "video-hero": marketing.VIDEO_HERO,
+  "banner-image": marketing.BANNER_IMAGE,
+  "cta-section": marketing.CTA_SECTION,
+  "icon-box": marketing.ICON_BOX,
+  "feature-grid": marketing.FEATURE_GRID,
+  "pricing-table": marketing.PRICING_TABLE,
+  testimonials: marketing.TESTIMONIALS,
+  "team-grid": marketing.TEAM_GRID,
+  "logo-grid": marketing.LOGO_GRID,
+  "image-carousel": marketing.IMAGE_CAROUSEL,
+  compare: marketing.COMPARE,
+  "stats-counter": marketing.STATS_COUNTER,
+  progress: marketing.PROGRESS,
+  countdown: marketing.COUNTDOWN,
+  review: marketing.REVIEW,
+  affiliate: marketing.AFFILIATE,
+  "comparison-table": marketing.COMPARISON_TABLE,
+
+  "latest-posts": site.LATEST_POSTS,
+  "query-loop": site.QUERY_LOOP,
+  "related-posts": site.RELATED_POSTS,
+  "more-posts": site.MORE_POSTS,
+  "tag-cloud": site.TAG_CLOUD,
+  "categories-list": site.TAXONOMY_LIST,
+  archives: site.TAXONOMY_LIST,
+  calendar: site.CALENDAR,
+  navigation: site.NAVIGATION,
+  breadcrumbs: site.BREADCRUMBS,
+  search: site.SEARCH,
+  "share-buttons": site.SHARE_BUTTONS,
+  "social-icons": site.SOCIAL_ICONS,
+  "post-title": site.TITLE,
+  "site-title": site.TITLE,
+  "site-logo": site.SITE_LOGO,
+  "post-date": site.POST_DATE,
+  "post-author": site.POST_AUTHOR,
+  "post-excerpt": site.POST_EXCERPT,
+  "post-featured-image": site.POST_FEATURED_IMAGE,
+  "post-terms": site.POST_TERMS,
+  "post-navigation-link": site.POST_NAVIGATION_LINK,
+  "reading-time": site.READING_TIME,
+  "post-views": site.POST_VIEWS,
+  "post-stats": site.POST_STATS,
+  "post-rating": site.POST_RATING,
+  "author-bio": site.AUTHOR_BIO,
+  liveblog: site.LIVEBLOG,
+
+  newsletter: community.NEWSLETTER,
+  "contact-form": community.CONTACT_FORM,
+  map: community.MAP,
+  "login-form": community.LOGIN_FORM,
+  "register-form": community.REGISTER_FORM,
+  "lost-password-form": community.LOST_PASSWORD_FORM,
+  "reset-password-form": community.RESET_PASSWORD_FORM,
+  loginout: community.LOGIN_OUT,
 };
 
 export const BLOCK_EDITORS: Partial<Record<BlockType, BlockEditor>> = {
-  accordion: AccordionBlock,
-  affiliate: AffiliateBlock,
-  "alert-banner": AlertBannerBlock,
-  archives: ArchivesBlock,
-  "author-bio": AuthorBioBlock,
-  "banner-image": BannerImageBlock,
-  breadcrumbs: BreadcrumbsBlock,
-  calendar: CalendarBlock,
-  "categories-list": CategoriesListBlock,
   chart: ChartBlock,
-  compare: CompareBlock,
-  "comparison-table": ComparisonTableBlock,
-  "contact-form": ContactFormBlock,
-  countdown: CountdownBlock,
-  "cta-section": CtaSectionBlock,
   "data-map": DataMapBlock,
-  "divider-text": DividerTextBlock,
-  faq: FaqBlock,
-  "feature-grid": FeatureGridBlock,
-  hero: HeroBlock,
-  "icon-box": IconBoxBlock,
-  "image-carousel": ImageCarouselBlock,
-  "latest-posts": LatestPostsBlock,
-  "link-preview": LinkPreviewBlock,
-  liveblog: LiveBlogBlock,
-  "login-form": LoginFormBlock,
-  loginout: LoginOutBlock,
-  "logo-grid": LogoGridBlock,
-  "lost-password-form": LostPasswordFormBlock,
-  map: MapBlock,
-  "more-posts": MorePostsBlock,
-  navigation: NavigationBlock,
-  newsletter: NewsletterBlock,
-  poll: PollBlockEdit,
-  "post-author": PostAuthorBlock,
-  "post-date": PostDateBlock,
-  "post-excerpt": PostExcerptBlock,
-  "post-featured-image": PostFeaturedImageBlock,
-  "post-navigation-link": PostNavigationLinkBlock,
-  "post-rating": PostRatingBlock,
-  "post-stats": PostStatsBlock,
-  "post-terms": PostTermsBlock,
-  "post-title": PostTitleBlock,
-  "post-views": PostViewsBlock,
-  "pricing-table": PricingTableBlock,
-  progress: ProgressBlock,
-  proscons: ProsConsBlock,
-  "query-loop": QueryLoopBlock,
-  "reading-time": ReadingTimeBlock,
-  "register-form": RegisterFormBlock,
-  "related-posts": RelatedPostsBlock,
-  "reset-password-form": ResetPasswordFormBlock,
-  review: ReviewBlock,
-  search: SearchBlock,
-  "share-buttons": ShareButtonsBlock,
-  "site-logo": SiteLogoBlock,
-  "site-tagline": SiteTaglineBlock,
-  "site-title": SiteTitleBlock,
-  "social-icons": SocialIconsBlock,
-  spoiler: SpoilerBlock,
-  "stats-counter": StatsCounterBlock,
-  "step-list": StepListBlock,
-  tabs: TabsBlock,
-  "tag-cloud": TagCloudBlock,
-  "team-grid": TeamGridBlock,
-  testimonials: TestimonialsBlock,
-  timeline: TimelineBlock,
-  toc: TocBlock,
-  "video-hero": VideoHeroBlock,
-  xquote: XQuoteBlock,
+  "comparison-table": ComparisonTableEditor,
+  poll: PollEditor,
+  liveblog: LiveBlogEntries,
 };

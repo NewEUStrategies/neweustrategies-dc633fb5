@@ -94,12 +94,12 @@ function Tabs({
           optionTab(
             "content",
             <>
+              {content}
               {Editor ? (
                 <div className="px-3 py-3">
                   <Editor block={block} onChange={onChange} />
                 </div>
               ) : null}
-              {content}
             </>,
           ),
         ]

@@ -19,6 +19,10 @@ export interface BlockFormProps {
 export type OptionTabId = "content" | "style" | "advanced";
 
 interface FieldBase {
+  /**
+   * Klucz w danych bloku. `{lang}` (pl/en) i `{Lang}` (Pl/En) oznaczają pole
+   * trzymane osobno dla każdego języka - panel pokazuje język edytowanej wersji.
+   */
   key: string;
   label: BlockFormText;
   hint?: BlockFormText;
@@ -33,36 +37,57 @@ interface FieldBase {
 }
 
 type OptionValue = string | number | boolean;
+type Alignment = "left" | "center" | "right";
 
-export interface BlockFieldOption {
-  value: OptionValue;
-  label: BlockFormText;
-}
+/** `name` = nazwa własna (X, LinkedIn, 3:2), której się nie tłumaczy. */
+export type BlockFieldOption = { value: OptionValue } & (
+  { label: BlockFormText; name?: never } | { name: string; label?: never }
+);
+
+/** Granica zależna od reszty bloku, np. ocena nie wyższa niż skala recenzji. */
+export type FieldLimit = number | ((data: BlockData) => number);
 
 export type BlockField = FieldBase &
   (
     | { type: "text"; placeholder?: string; default?: string }
     | { type: "textarea"; placeholder?: string; rows?: number; mono?: boolean }
+    /** Tekst z pogrubieniem, listami i linkami - ten sam edytor co w CMS Elementor. */
+    | { type: "richtext"; rows?: number }
     /** Link: podpowiada strony i wpisy serwisu. */
     | { type: "link" }
     /** Obraz: wgranie, biblioteka mediów albo adres. */
     | { type: "image" }
     /** Adres pliku (wideo, dźwięk, dokument), także z biblioteki mediów. */
     | { type: "file"; placeholder?: string }
+    /** Jedna z ikon, które umie narysować strona (`BLOCK_ICONS`). */
     | { type: "icon" }
     | { type: "color" }
     /** Nazwany kolor z palety motywu (`BLOCK_PALETTE_KEYS`). */
     | { type: "palette" }
     | { type: "date"; time?: boolean }
-    | { type: "switch"; default: boolean }
+    /** Miesiąc i rok; pusty = bieżący. */
+    | { type: "month" }
+    /** Kategoria wpisów (adres, nie identyfikator); pusta = wszystkie. */
+    | { type: "category" }
+    /** Menu z „Wygląd → Menu". */
+    | { type: "menu" }
+    /** Osoba z bazy ekspertów; pusta = autor wpisu. */
+    | { type: "person" }
+    /**
+     * `aliases` = starsze klucze tego samego ustawienia, czytane gdy brak `key`.
+     * Formularze konta (także z pustą listą) przyjmują też zapis „0"/„1".
+     */
+    | { type: "switch"; default: boolean; aliases?: readonly string[] }
     | {
         type: "number";
         min: number;
-        max?: number;
+        max?: FieldLimit;
         step?: number;
         precision?: number;
         /** Brak = pole może być puste. */
         default?: number;
+        /** Ile jednostek dokumentu ma jednostka w polu: 1000 = sekundy z milisekund. */
+        per?: number;
       }
     | {
         type: "select";
@@ -71,10 +96,14 @@ export type BlockField = FieldBase &
         /** Wszystkie opcje widoczne naraz, jako przyciski - do czterech krótkich. */
         segments?: boolean;
       }
+    /** Kilka opcji naraz; strona nie zna pustego zestawu, więc ostatnia zostaje. */
+    | { type: "checks"; options: readonly BlockFieldOption[]; default: readonly string[] }
     /** Do lewej / do środka / do prawej. */
-    | { type: "align"; default: "left" | "center" }
+    | { type: "align"; default: Alignment; options?: readonly Alignment[] }
     /** Lista napisów, jeden w wierszu. */
     | { type: "lines"; rows?: number }
+    /** Pola trzymane w obiekcie pod jednym kluczem. */
+    | { type: "object"; fields: readonly BlockField[] }
     | {
         type: "list";
         /** Pole pozycji, którego treść nazywa ją na zwiniętej liście. */

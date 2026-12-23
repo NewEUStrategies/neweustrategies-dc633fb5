@@ -6,51 +6,14 @@ import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
 import { useRevealOnScroll, type RevealState } from "@/hooks/useRevealOnScroll";
 import { AppLink } from "@/components/atoms/AppLink";
-import {
-  Star,
-  Heart,
-  Zap,
-  Shield,
-  Trophy,
-  Rocket,
-  Sparkles,
-  Check,
-  Clock,
-  Globe,
-  Users,
-  Award,
-  Gem,
-  Flame,
-  Leaf,
-  Target,
-  ChevronRight,
-  type LucideIcon,
-} from "lucide-react";
+import { Star, Check, ChevronRight } from "lucide-react";
 import { clampAnimationMs, STATS_COUNTER_DURATION_RANGE } from "@/lib/blocks/animationRanges";
+import { blockIcon } from "./blockIcons";
 import { BlockSliderArrow } from "./BlockSliderArrow";
 import "@/lib/i18n-public";
 
 /** Język treści bloku - napisy interfejsu idą w nim, nie w języku panelu. */
 type Lang = "pl" | "en";
-
-const ICON_MAP: Record<string, LucideIcon> = {
-  star: Star,
-  heart: Heart,
-  zap: Zap,
-  shield: Shield,
-  trophy: Trophy,
-  rocket: Rocket,
-  sparkles: Sparkles,
-  check: Check,
-  clock: Clock,
-  globe: Globe,
-  users: Users,
-  award: Award,
-  gem: Gem,
-  flame: Flame,
-  leaf: Leaf,
-  target: Target,
-};
 
 // ===== Icon Box =====
 
@@ -73,7 +36,7 @@ export function IconBoxView({
   align = "center",
   cls,
 }: IconBoxProps) {
-  const Icon = ICON_MAP[icon] ?? Star;
+  const Icon = blockIcon(icon);
   const isCenter = align === "center";
   return (
     <div
