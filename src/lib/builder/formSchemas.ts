@@ -431,8 +431,10 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
         type: "select",
         default: "left",
         label: "Wyrównanie przycisku",
+        hint: "Automatycznie: po prawej, obok zgód; na telefonie pod nimi, do lewej.",
         options: [
-          { value: "left", label: "do lewej" },
+          { value: "left", label: "automatycznie" },
+          { value: "start", label: "do lewej" },
           { value: "center", label: "do środka" },
           { value: "right", label: "do prawej" },
           { value: "full", label: "na całą szerokość" },

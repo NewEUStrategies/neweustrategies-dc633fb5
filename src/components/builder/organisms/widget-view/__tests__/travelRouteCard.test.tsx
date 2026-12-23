@@ -189,6 +189,22 @@ describe("ustawienia panelu mają skutek w DOM", () => {
     expect(overlayVar("--trc-overlay-alpha")).toBe("25%");
   });
 
+  it("teksty karty mają jeden kolor, czytelny na kolorze nakładki", () => {
+    const ink = (overlayColor?: string) => {
+      const { container, unmount } = draw({ ...BASE, ...(overlayColor ? { overlayColor } : {}) });
+      const { style } = card(container);
+      const color = style.color || style.getPropertyValue("color");
+      // Tytuł i napisy na karcie biorą barwę z tej zmiennej.
+      expect(style.getPropertyValue("--own-color")).toBe(color);
+      expect(card(container).className).not.toContain("text-white");
+      unmount();
+      return color;
+    };
+    expect(ink()).toBe("var(--brand-foreground)");
+    expect(ink("#123456")).toMatch(/#fff/i);
+    expect(ink("#ffe08a")).toBe("#000000");
+  });
+
   it("odrzuca kolor, którego nie da się bezpiecznie wstawić do CSS", () => {
     draw({ ...BASE, overlayColor: "red; background:url(javascript:1)" });
     expect(overlayVar("--trc-overlay-color")).toBe("var(--brand)");

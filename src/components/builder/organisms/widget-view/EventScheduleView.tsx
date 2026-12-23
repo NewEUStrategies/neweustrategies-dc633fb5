@@ -5,10 +5,11 @@
 // (userId -> speaker_profiles/CRM przez RPC get_public_speakers); klik na
 // prelegenta z profilem otwiera SpeakerProfileDialog. i18n PL/EN, dark/light
 // przez tokeny, 6px rounding, akcent przez --speakers-accent.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl, safeUrl } from "@/lib/sanitizePure";
 import { Clock, MapPin, ShieldCheck } from "@/lib/lucide-shim";
@@ -245,7 +246,15 @@ function DayTab({
   );
 }
 
-export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventScheduleView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const days = useMemo(() => parseScheduleDays(c), [c]);
   const profileIds = useMemo(() => collectProfileSpeakerIds(days), [days]);
@@ -254,7 +263,6 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
   const columns: 1 | 2 = asNum(c.columns, 2) <= 1 ? 1 : 2;
   const heading = locStr(c, "heading", lang);
   const intro = locStr(c, "intro", lang);
-  const accent = getStr(c, "accentColor");
 
   const [activeDayId, setActiveDayId] = useState<string>("");
   const activeDay = days.find((d) => d.id === activeDayId) ?? (days.length > 0 ? days[0] : null);
@@ -274,9 +282,7 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
     fallback: SpeakerDialogFallback;
   } | null>(null);
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   if (days.length === 0) {
     return <CanvasHint>{t("builder.eventHints.schedule")}</CanvasHint>;

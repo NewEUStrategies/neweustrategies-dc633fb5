@@ -419,6 +419,7 @@ describe("TypographyControl - tylko pola, które w widgecie coś zmienią", () =
   const ALL: StyleTargets = {
     text: true,
     align: true,
+    frameAlign: true,
     lineHeight: true,
     sizes: ["title", "description"],
     gap: true,

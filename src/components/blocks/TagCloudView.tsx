@@ -28,7 +28,7 @@ export function TagCloudView({ count, lang }: Props) {
         <AppLink
           key={t.slug}
           href={`/tag/${t.slug}`}
-          className={`inline-flex items-center px-2 py-1 rounded-md bg-muted hover:bg-primary hover:text-primary-foreground transition-colors ${sizeFor(t.slug)}`}
+          className={`inline-flex items-center px-2 py-1 rounded-md bg-muted hover:bg-brand hover:text-brand-foreground transition-colors ${sizeFor(t.slug)}`}
         >
           #{t.name}
         </AppLink>

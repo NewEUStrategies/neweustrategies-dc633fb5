@@ -556,7 +556,9 @@ export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={it.platform || "social"}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-muted hover:bg-primary hover:text-primary-foreground transition-colors"
+            // Kafelek, nie odnośnik w tekście: bez `cms-button` znak brał kolor
+            // linków, który pod kursorem zlewał się z tłem.
+            className="cms-button inline-flex items-center justify-center w-10 h-10 rounded-full bg-muted hover:bg-brand hover:text-brand-foreground transition-colors"
           >
             {/* Ikona wgrana w bibliotece ikon ma pierwszeństwo przed glifem w kodzie. */}
             <BrandIcon name={platform || "rss"} fallback={Icon} className={sizeCls} alt="" />

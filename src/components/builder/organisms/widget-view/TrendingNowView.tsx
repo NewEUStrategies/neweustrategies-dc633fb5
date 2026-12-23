@@ -122,7 +122,10 @@ export function TrendingNowView({
       className="flex w-full items-stretch gap-0 overflow-hidden rounded-2xl shadow-[0_18px_40px_-28px_color-mix(in_oklab,var(--foreground)_60%,transparent)]"
       style={{ fontFamily: "var(--font-display)" }}
     >
-      <span className="flex shrink-0 items-center gap-2 rounded-l-2xl bg-[linear-gradient(135deg,var(--brand),color-mix(in_oklab,var(--brand)_65%,white))] px-5 text-[13px] font-black uppercase tracking-[0.14em] text-brand-foreground">
+      <span
+        data-icon-inherit=""
+        className="flex shrink-0 items-center gap-2 rounded-l-2xl bg-[linear-gradient(135deg,var(--brand),color-mix(in_oklab,var(--brand)_65%,white))] px-5 text-[13px] font-black uppercase tracking-[0.14em] text-brand-foreground"
+      >
         <Flame className="h-4 w-4 shrink-0" aria-hidden />
         <span className="whitespace-nowrap">{badge}</span>
       </span>

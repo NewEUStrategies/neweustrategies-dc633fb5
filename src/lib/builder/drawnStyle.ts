@@ -37,6 +37,8 @@ export interface StyleTargets {
   /** Jest napis bez własnego wyrównania albo interlinii w środku widgetu. */
   align: boolean;
   lineHeight: boolean;
+  /** Napis bierze wyrównanie z ramki, czyli z „Wyrównania zawartości”. */
+  frameAlign: boolean;
   /** Najmniejszy zestaw pól rozmiaru, który obejmuje wszystkie napisy. */
   sizes: readonly SizeField[];
   /** Opis pod tytułem: działa „Odstęp między tytułem a opisem”. */
@@ -111,8 +113,11 @@ export function styleTargets(frame: Element): StyleTargets | null {
   let text = false;
   let align = false;
   let lineHeight = false;
+  let frameAlign = false;
+  const frameTextAlign = window.getComputedStyle(frame).textAlign;
   for (const element of textHolders(frame)) {
     text = true;
+    frameAlign ||= window.getComputedStyle(element).textAlign === frameTextAlign;
     if (closestIn(frame, element, EXEMPT)) continue;
     kinds.add(sizeOf(element, frame));
     // Te ustawienia dostaje ramka i wskazane znaczniki; `div` tylko je dziedziczy.
@@ -138,6 +143,7 @@ export function styleTargets(frame: Element): StyleTargets | null {
     text,
     align,
     lineHeight,
+    frameAlign,
     sizes: both
       ? ["title", "description"]
       : excerpt

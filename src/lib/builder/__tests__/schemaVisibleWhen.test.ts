@@ -1008,10 +1008,17 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "section-label",
-    keys: ["action", "href", "actionSize", "actionColor"],
+    keys: ["action", "href", "actionColor"],
     why: "ustawienia linku znikaja razem z nim",
     visible: [{}, { showAction: true }],
     hidden: [{ showAction: false }],
+  },
+  {
+    widget: "section-label",
+    keys: ["actionSize"],
+    why: "w wariancie domyslnym rozmiar linku przypina arkusz",
+    visible: [{ variant: "left-bar" }],
+    hidden: [{}, { variant: "left-bar", showAction: false }],
   },
   {
     widget: "section-label",
@@ -1048,6 +1055,13 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     visible: [{}, { variant: "left-bar" }],
     hidden: [{ variant: "badge-filled" }],
   },
+  ...(["animated-heading", "text-rotate"] as const).map((widget): VisibilityCase => ({
+    widget,
+    keys: ["align"],
+    why: "widget wyrównuje wspólne „Wyrównanie zawartości”; dawny wybór zostaje do cofnięcia",
+    visible: [{ align: "center" }, { align: "right" }],
+    hidden: [{}, { align: "" }, { align: "left" }],
+  })),
   {
     widget: "animated-heading",
     keys: ["highlight"],

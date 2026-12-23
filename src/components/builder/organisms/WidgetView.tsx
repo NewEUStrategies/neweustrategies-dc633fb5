@@ -178,19 +178,19 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
     case "trending-now":
       return wrap(<TrendingNowView c={c} lang={lang} widgetId={node.id} />);
     case "event-schedule":
-      return wrap(<EventScheduleView c={c} lang={lang} />);
+      return wrap(<EventScheduleView c={c} lang={lang} mode={effectiveMode} />);
     case "event-list":
-      return wrap(<EventsListView c={c} lang={lang} />);
+      return wrap(<EventsListView c={c} lang={lang} mode={effectiveMode} />);
     case "event-countdown":
-      return wrap(<EventCountdownView c={c} lang={lang} />);
+      return wrap(<EventCountdownView c={c} lang={lang} mode={effectiveMode} />);
     case "event-countdown-card":
-      return wrap(<EventCountdownCardView c={c} lang={lang} />);
+      return wrap(<EventCountdownCardView c={c} lang={lang} mode={effectiveMode} />);
     case "purchase-confirmation":
       return wrap(<PurchaseConfirmationView c={c} lang={lang} />);
     case "meeting-booking":
-      return wrap(<MeetingBookingView c={c} lang={lang} />);
+      return wrap(<MeetingBookingView c={c} lang={lang} mode={effectiveMode} />);
     case "event-sponsors":
-      return wrap(<EventSponsorsView c={c} lang={lang} />);
+      return wrap(<EventSponsorsView c={c} lang={lang} mode={effectiveMode} />);
     case "chart":
       return wrap(<ChartWidgetView node={node} lang={lang} />);
     case "data-map":

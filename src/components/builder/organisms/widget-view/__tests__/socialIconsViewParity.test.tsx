@@ -102,4 +102,30 @@ describe("social-icons - stan spoczynku nie zależy od tokenu widgetu", () => {
       expect(container.className || container.innerHTML).toContain("text-foreground");
     }
   });
+
+  // Trzy tła kafelka, na których ikona albo sam kafelek były niewidoczne.
+  it("ikona i kafelek odróżniają się od siebie i od strony", () => {
+    const tiles = (content: WidgetContent) =>
+      [
+        ...paint({ ...LINKS, layout: "list", ...content }, false).querySelectorAll<HTMLElement>(
+          `.${SB_CHIP}`,
+        ),
+      ].map(({ style }) => ({ ink: style.color, tile: style.backgroundColor }));
+    expect(tiles({ bgMode: "contrast" })).toHaveLength(4);
+    for (const { ink, tile } of tiles({ bgMode: "contrast" })) {
+      expect(tile).toBe("var(--foreground)");
+      expect(ink).toBe("var(--background)");
+    }
+    // Własny wybór koloru ikony wygrywa z dopasowaniem do kafelka.
+    for (const { ink } of tiles({
+      bgMode: "contrast",
+      colorMode: "custom",
+      customColor: "#123456",
+    }))
+      expect(ink).toMatch(/#123456|rgb\(18, 52, 86\)/);
+    // Newsletter nie ma koloru sieci, więc bez tła nie dostaje białej ikony.
+    const newsletter = tiles({ bgMode: "official", newsletter: "https://example.org/n" }).at(-1)!;
+    expect(newsletter.tile).toBe("");
+    expect(newsletter.ink).not.toMatch(/fff|255/);
+  });
 });

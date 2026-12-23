@@ -29,16 +29,23 @@ const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
 const look = (fields: readonly SchemaField[], group?: string): SchemaField[] =>
   fields.map((field) => ({ ...field, tab: "style", ...(group ? { group } : {}) }));
 
-const ALIGN: SchemaField = {
+/**
+ * Dawne własne wyrównanie. Ustawia tylko wiersze tekstu, który się łamie, więc
+ * jeden wiersz stał tam, gdzie ramka, bez względu na wybór. Nowe widgety mają
+ * jedno, wspólne „Wyrównanie zawartości”; zapisany wybór zostaje do cofnięcia.
+ */
+const SAVED_ALIGN: SchemaField = {
   key: "align",
   type: "select",
-  label: "Wyrównanie",
+  label: "Wyrównanie wierszy",
+  hint: "Działa, gdy tekst ma kilka wierszy. Cały widget przesuwa „Wyrównanie zawartości”.",
   options: [
     { value: "left", label: "do lewej" },
     { value: "center", label: "do środka" },
     { value: "right", label: "do prawej" },
   ],
   default: "left",
+  visibleWhen: (c) => c.align === "center" || c.align === "right",
 };
 
 /* ── Etykieta sekcji ─────────────────────────────────────────────────────── */
@@ -78,7 +85,8 @@ const LABEL_IGNORES: Record<SectionLabelVariant, readonly string[]> = {
   "split-rule-duo": ["gapY", ...NUMBER],
   "ticker-strip": ["showRule", "gapY", ...NUMBER, ...CATEGORY],
   "underline-sweep": ["showRule", ...NUMBER, ...CATEGORY],
-  "kinetic-signal-notch": ["gapY", ...NUMBER, ...CATEGORY],
+  // Rozmiar linku przypina tu arkusz (`.nes-kinetic-action`).
+  "kinetic-signal-notch": ["gapY", "actionSize", ...NUMBER, ...CATEGORY],
 };
 
 const labelDraws = (setting: string) => (c: Content) =>
@@ -191,7 +199,9 @@ export const SECTION_LABEL_SCHEMA: ReadonlyArray<SchemaField> = [
   ),
   ...look(
     [
-      px("actionSize", "Rozmiar (px)", { visibleWhen: labelLinks }),
+      px("actionSize", "Rozmiar (px)", {
+        visibleWhen: (c) => labelLinks(c) && labelDraws("actionSize")(c),
+      }),
       { key: "actionColor", type: "color", label: "Kolor tekstu", visibleWhen: labelLinks },
     ],
     "Tekst linku",
@@ -294,7 +304,7 @@ export const ANIMATED_HEADING_SCHEMA: ReadonlyArray<SchemaField> = [
       options: ANIMATED_SHAPES,
       inherited: (c) => ({ default: resolveAnimatedHeadingShape("", c.mode) }),
     },
-    ALIGN,
+    SAVED_ALIGN,
   ]),
   ...look(
     [
@@ -361,7 +371,7 @@ export const TEXT_ROTATE_SCHEMA: ReadonlyArray<SchemaField> = [
     default: "h2",
     hint: LEVEL_HINT,
   },
-  ...look([ALIGN]),
+  ...look([SAVED_ALIGN]),
   ...look(
     [
       { key: "color", type: "color", label: "Kolor tekstu" },

@@ -126,6 +126,7 @@ export function TeamMemberWidget({
         {!photo && (
           <span
             aria-hidden
+            data-icon-inherit=""
             className="absolute inset-0 flex items-center justify-center text-white/30"
           >
             <UserIcon className="h-16 w-16" />

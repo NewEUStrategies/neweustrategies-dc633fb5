@@ -274,7 +274,8 @@ export interface AnimatedHeadingConfig {
   delayMs?: number; // initial delay
   loop?: boolean; // for shape: replay; for rotate: cycle infinitely
   tag?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-  align?: "left" | "center" | "right";
+  /** `inherit`: wiersze układa ramka widgetu („Wyrównanie zawartości”). */
+  align?: "left" | "center" | "right" | "inherit";
   // Hiperłącza per segment nagłówka (własny URL lub encja platformy:
   // wpis, strona, kategoria, tag, plik mediów).
   /** Link obejmujący cały nagłówek - wyklucza linki per segment. */

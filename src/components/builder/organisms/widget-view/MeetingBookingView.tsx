@@ -8,11 +8,12 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // Dane per-uzytkownik (booked_by_me/is_mine) - wylacznie po stronie klienta,
 // bez SSR-prefetchu i wspolnego cache (patrz naglowek meetingsQuery.ts).
 // i18n PL/EN, dark/light przez tokeny, 6px rounding, akcent --speakers-accent.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { useAuth } from "@/hooks/useAuth";
 import { AppLink } from "@/components/atoms/AppLink";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
@@ -249,14 +250,21 @@ function HostManagePanel({
   );
 }
 
-export function MeetingBookingView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function MeetingBookingView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const qc = useQueryClient();
 
   const heading = locStr(c, "heading", lang);
   const intro = locStr(c, "intro", lang);
-  const accent = getStr(c, "accentColor");
   const allowHostManage = getBool(c, "allowHostManage", true);
   const showHost = getBool(c, "showHost", true);
   const input = meetingSlotsInput(c);
@@ -324,9 +332,7 @@ export function MeetingBookingView({ c, lang }: { c: WidgetContent; lang: Lang }
 
   const pending = bookM.isPending || cancelM.isPending || createM.isPending || deleteM.isPending;
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   if (!configured) {
     return <CanvasHint>{t("builder.eventHints.meeting")}</CanvasHint>;

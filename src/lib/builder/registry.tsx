@@ -138,7 +138,6 @@ export const WIDGETS: WidgetDef[] = [
       mode: "highlight",
       shape: "underline",
       tag: "h2",
-      align: "left",
       textBefore_pl: "Dołącz",
       textBefore_en: "Join",
       highlight_pl: "do nas",
@@ -181,7 +180,6 @@ export const WIDGETS: WidgetDef[] = [
     icon: RefreshCw,
     defaults: () => ({
       tag: "h2",
-      align: "left",
       before_pl: "Buduj",
       before_en: "Build",
       after_pl: "z nami.",

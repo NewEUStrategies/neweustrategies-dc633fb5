@@ -765,13 +765,33 @@ describe("contact-form: warianty wyglądu i widoczność pól", () => {
     },
   );
 
-  it.each(["left", "center", "right", "full", "nieznane"])(
+  it.each(["left", "start", "center", "right", "full", "nieznane"])(
     "wyrównanie przycisku %s renderuje przycisk",
     (buttonAlign) => {
       const { container } = render(<ContactFormView data={{ buttonAlign }} lang="pl" />);
       expect(container.querySelector("button.cf-submit")).toBeTruthy();
     },
   );
+
+  // Obok zgód przycisk stoi po prawej bez względu na wybór, więc „do środka”
+  // i „na całą szerokość” działały tylko na telefonie.
+  it("przycisk obok zgód stoi tylko tam, gdzie wyrównanie na to pozwala", () => {
+    const row = (buttonAlign?: string) => {
+      const { container, unmount } = render(
+        <ContactFormView data={buttonAlign ? { buttonAlign } : {}} lang="pl" />,
+      );
+      const wrap = container.querySelector("button.cf-submit")!.parentElement!;
+      const found = { row: wrap.parentElement!.className, wrap: wrap.className };
+      unmount();
+      return found;
+    };
+    for (const beside of [undefined, "left", "right"])
+      expect(row(beside).row).toContain("sm:flex-row");
+    for (const own of ["start", "center", "full"]) {
+      expect(row(own).row).not.toContain("sm:");
+      expect(row(own).wrap).not.toContain("sm:");
+    }
+  });
 
   it.each(["bottom", "inline-right"])(
     "pozycja przycisku %s renderuje przycisk",

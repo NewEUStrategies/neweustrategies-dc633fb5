@@ -64,7 +64,10 @@ import { valueOnDevice } from "@/lib/builder/deviceValue";
 import { widgetWidthMode } from "@/lib/builder/widgetPanelValues";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import { TEXTLESS_WIDGETS } from "@/lib/builder/textlessWidgets";
-import { FIT_CONTENT_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
+import {
+  FIT_CONTENT_WIDGETS,
+  keepsFullWidth,
+} from "@/components/builder/organisms/widget-view/frame";
 import {
   EDIT_TARGET_META,
   FOCUS_SIZE_FIELD_EVENT,
@@ -365,6 +368,8 @@ export function WidgetProperties({
   const drawsText = !TEXTLESS_WIDGETS.has(widget.type) && drawn.targets?.text !== false;
   const drawsIcons = drawn.targets?.icons !== false;
   const drawsActiveIcons = drawn.targets?.activeIcons !== false;
+  const alignable =
+    !keepsFullWidth(widget.type) || (drawsText && drawn.targets?.frameAlign !== false);
 
   // Kropka „zmienione" przy grupach, których warunek jest dłuższy niż pole.
   const hasTypography = Object.keys(getThemedTypography() ?? {}).length > 0;
@@ -652,7 +657,12 @@ export function WidgetProperties({
                     }
                   />
                 </PropField>
-                <SpacingControl style={widget.style} device={device} onChange={setStyle} />
+                <SpacingControl
+                  style={widget.style}
+                  device={device}
+                  alignable={alignable}
+                  onChange={setStyle}
+                />
               </PanelSection>
             </>
           ),

@@ -21,7 +21,8 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl } from "@/lib/sanitizePure";
 import {
@@ -135,14 +136,21 @@ function speakerRowToItem(row: PublicSpeakerRow, lang: Lang): SpeakerItem {
   };
 }
 
-export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
+export function SpeakersWidget({
+  node,
+  lang,
+  mode = "light",
+}: {
+  node: WidgetNode;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const c = (node.content ?? {}) as WidgetContent;
   const cRaw = c as unknown as Record<string, unknown>;
 
   const heading = loc(cRaw, "heading", lang);
   const columns = Math.round(asNumInRange(cRaw.columns, 3, 2, 4));
-  const accent = getStr(c, "accentColor") || "var(--brand)";
 
   const enableSearch = asBool(cRaw.enableSearch, true);
   const enableSort = asBool(cRaw.enableSort, true);
@@ -295,7 +303,9 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
         ? "sm:grid-cols-2 lg:grid-cols-4"
         : "sm:grid-cols-2 lg:grid-cols-3";
 
-  const accentStyle: CSSProperties = { ["--speakers-accent" as string]: accent };
+  const accentStyle =
+    eventAccentStyle(c.accentColor, mode) ??
+    ({ "--speakers-accent": "var(--brand)" } as CSSProperties);
   const allLabel = lang === "pl" ? "Wszyscy" : "All";
   const bookmarkedLabel = lang === "pl" ? "Zapisani" : "Saved";
 
@@ -445,7 +455,7 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
           )}
           {enableSort && (
             <label className="flex items-center gap-2">
-              <span className="cms-meta text-muted-foreground">
+              <span className="cms-meta shrink-0 text-muted-foreground">
                 {lang === "pl" ? "Sortuj:" : "Sort:"}
               </span>
               <PlatformSelect
@@ -590,7 +600,7 @@ function FilterChip({
       className={
         "inline-flex items-center gap-1.5 rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-all duration-200 " +
         (active
-          ? "bg-[color:var(--speakers-accent)] text-white shadow-sm shadow-[color:var(--speakers-accent)]/25 scale-[1.02]"
+          ? "bg-[color:var(--speakers-accent)] text-[color:var(--brand-foreground,white)] shadow-sm shadow-[color:var(--speakers-accent)]/25 scale-[1.02]"
           : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground")
       }
     >
@@ -600,7 +610,7 @@ function FilterChip({
         <span
           className={
             "rounded-full px-1.5 text-[10px] font-semibold tabular-nums " +
-            (active ? "bg-white/20 text-white" : "bg-background/80 text-muted-foreground")
+            (active ? "bg-white/20 text-inherit" : "bg-background/80 text-muted-foreground")
           }
         >
           {count}
@@ -672,7 +682,7 @@ function SpeakerCard({
       className={
         "absolute right-2 top-2 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all duration-200 " +
         (bookmarked
-          ? "bg-[color:var(--speakers-accent)] text-white shadow-md"
+          ? "bg-[color:var(--speakers-accent)] text-[color:var(--brand-foreground,white)] shadow-md"
           : "bg-background/80 text-foreground/80 hover:bg-background hover:text-[color:var(--speakers-accent)]")
       }
     >

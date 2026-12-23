@@ -221,7 +221,9 @@ export function ContactFormView({
   );
 
   const columns = Math.max(1, Math.min(3, num(data, "columns", 2)));
-  const buttonAlign = s(data, "buttonAlign", "left") as "left" | "center" | "right" | "full";
+  // `left` to zapis domyślny: przycisk obok zgód, a na telefonie pod nimi.
+  const buttonAlign = s(data, "buttonAlign", "left") as
+    "left" | "start" | "center" | "right" | "full";
   const buttonPosition = s(data, "buttonPosition", "bottom") as "bottom" | "inline-right";
   const buttonVariant = s(data, "buttonVariant", "solid") as
     "solid" | "outline" | "ghost" | "gradient";
@@ -837,10 +839,17 @@ export function ContactFormView({
           // Zgody wyśrodkowane w pionie względem wysokości przycisku, gdy
           // przycisk stoi pod formularzem; inaczej zostają samodzielnym blokiem.
           if (buttonPosition === "bottom") {
+            // Obok zgód przycisk stoi zawsze po prawej, więc pozostałe
+            // wyrównania dostają własny wiersz pod zgodami.
+            const beside = buttonAlign === "left" || buttonAlign === "right";
             return (
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                {consentBlock ?? <span />}
-                <div className={`${buttonWrapCls} sm:shrink-0`}>{submitButton}</div>
+              <div
+                className={`mt-4 flex flex-col gap-3 ${beside ? "sm:flex-row sm:items-center sm:justify-between sm:gap-4" : ""}`}
+              >
+                {consentBlock ?? (beside ? <span /> : null)}
+                <div className={`${buttonWrapCls} ${beside ? "sm:shrink-0" : ""}`}>
+                  {submitButton}
+                </div>
               </div>
             );
           }

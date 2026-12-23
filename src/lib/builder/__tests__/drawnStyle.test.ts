@@ -115,6 +115,13 @@ describe("styleTargets - które wspólne ustawienia mają skutek", () => {
     expect(reachable).toMatchObject({ align: true, lineHeight: true });
   });
 
+  it("„Wyrównanie zawartości” przesuwa tylko napis, który bierze wyrównanie z ramki", () => {
+    expect(targets(`<p>podpis</p>`).frameAlign).toBe(true);
+    expect(targets(`<p style="text-align:center">podpis</p>`).frameAlign).toBe(false);
+    // Wystarczy jeden taki napis.
+    expect(targets(`<p style="text-align:center">a</p><p>b</p>`).frameAlign).toBe(true);
+  });
+
   it("pole formularza liczy się jak napis, ukryte - nie", () => {
     expect(targets(`<input placeholder="e-mail">`).text).toBe(true);
     expect(targets(`<input type="hidden"><img alt="">`).text).toBe(false);
@@ -124,6 +131,7 @@ describe("styleTargets - które wspólne ustawienia mają skutek", () => {
     expect(targets(`<img alt="">`)).toEqual({
       text: false,
       align: false,
+      frameAlign: false,
       lineHeight: false,
       sizes: [],
       gap: false,

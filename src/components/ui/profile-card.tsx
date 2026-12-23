@@ -162,8 +162,11 @@ function SocialRow({
               aria-label={itemLabel}
               title={itemLabel}
               style={{ width: size, height: size }}
+              // Kolor linków i ikon z ustawień wyglądu wygrywał z klasami kafelka:
+              // ikona miała barwę zbliżoną do jego tła.
+              data-icon-inherit=""
               className={cn(
-                "inline-flex items-center justify-center overflow-hidden transition-transform duration-200",
+                "cms-button inline-flex items-center justify-center overflow-hidden transition-transform duration-200",
                 "motion-safe:hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 solid
                   ? "bg-foreground text-background hover:bg-foreground/85"

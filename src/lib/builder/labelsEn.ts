@@ -723,6 +723,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Odstęp wierszy (px)": "Row gap (px)",
   "Odsunięty od krawędzi, mocno zaokrąglony, miękki cień.":
     "Detached from the edge, heavily rounded, soft shadow.",
+  automatycznie: "automatic",
   "Odtwarzaj automatycznie": "Play automatically",
   "Odtwarzaj w pętli": "Play in a loop",
   "Odzyskiwanie hasła": "Password recovery",
@@ -1282,6 +1283,11 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   Wyrównanie: "Alignment",
   "Wyrównanie na telefonie": "Alignment on phones",
   "Wyrównanie przycisku": "Button alignment",
+  "Automatycznie: po prawej, obok zgód; na telefonie pod nimi, do lewej.":
+    "Automatic: on the right, next to the consents; on phones below them, to the left.",
+  "Wyrównanie wierszy": "Line alignment",
+  "Działa, gdy tekst ma kilka wierszy. Cały widget przesuwa „Wyrównanie zawartości”.":
+    "Works when the text has several lines. “Content alignment” moves the whole widget.",
   "Wyrównanie treści": "Content alignment",
   "Wyróżniona kolumna": "Highlighted column",
   "Wyróżniony odcinek": "Featured episode",

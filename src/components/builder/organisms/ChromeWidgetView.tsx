@@ -81,6 +81,8 @@ import {
   hiddenOnDevice,
   COMPACT_WIDGET_TYPES,
   FILL_COLUMN_WIDGETS,
+  MEDIA_WIDGETS,
+  keepsFullWidth,
   getStr,
   getNum,
   NEWSLETTER_ICON_LABEL,
@@ -405,12 +407,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
   );
 
   const isImage = node.type === "image";
-  const isMedia =
-    isImage ||
-    node.type === "slider" ||
-    node.type === "video" ||
-    node.type === "gallery" ||
-    node.type === "map";
+  const isMedia = MEDIA_WIDGETS.has(node.type);
   const resolvedFrameHeight = getWidgetFrameStyle(node, device).height;
   const fillsExplicitFrameHeight =
     resolvedFrameHeight !== undefined && resolvedFrameHeight !== "auto";
@@ -491,7 +488,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         // with absolutely positioned children. Shrink-to-content collapses
         // that box until an image/text arrives, shifting everything below it.
         // Explicit contentMaxWidth is still handled by innerShellStyle above.
-        width: isSearchButton || isMedia || fillsColumn ? "100%" : "auto",
+        width: keepsFullWidth(node.type) ? "100%" : "auto",
         maxWidth: "100%",
         minWidth: 0,
         display: "flex",

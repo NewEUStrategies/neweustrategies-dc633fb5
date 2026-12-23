@@ -208,7 +208,8 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
               ...(buttonTextColor ? { color: buttonTextColor } : null),
             }}
             className={
-              "inline-flex items-center justify-center rounded-[6px] px-5 py-2.5 text-sm font-semibold " +
+              // `cms-button`: bez niej napis brał kolor linków, czyli barwę tła.
+              "cms-button inline-flex items-center justify-center rounded-[6px] px-5 py-2.5 text-sm font-semibold " +
               "bg-[color:var(--brand)] text-[color:var(--brand-foreground,white)] shadow-sm " +
               "transition-opacity duration-200 hover:opacity-90 " +
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"

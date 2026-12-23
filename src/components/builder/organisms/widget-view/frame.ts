@@ -41,6 +41,24 @@ export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
   "video",
   "web-stories-carousel",
 ]);
+/** Kadr bierze szerokość z ramki, a wysokość z własnych proporcji. */
+export const MEDIA_WIDGETS: ReadonlySet<string> = new Set([
+  "image",
+  "slider",
+  "video",
+  "gallery",
+  "map",
+]);
+/**
+ * Treść zostaje na całą szerokość ramki także po wybraniu „Wyrównania
+ * zawartości”, więc to ustawienie przesuwa w niej najwyżej napisy.
+ */
+export const keepsFullWidth = (type: string): boolean =>
+  MEDIA_WIDGETS.has(type) ||
+  FILL_COLUMN_WIDGETS.has(type) ||
+  type === "search-button" ||
+  type === "divider" ||
+  type === "spacer";
 export const COMPACT_WIDGET_MIN_HEIGHT = 0;
 export const COMPACT_ICON_BOX_SIZE = 40;
 export const COMPACT_WIDGET_TYPES = new Set([

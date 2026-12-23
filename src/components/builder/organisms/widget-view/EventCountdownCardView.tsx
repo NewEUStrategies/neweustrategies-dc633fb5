@@ -4,10 +4,10 @@
 // SSR-safe: serwer i pierwszy render klienta pokazuja placeholdery ("--"),
 // tick startuje po montazu - zero rozjazdu hydratacji. i18n PL/EN, dark/light
 // przez tokeny motywu, 6px rounding, animacje respektuja prefers-reduced-motion.
-import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { safeUrl } from "@/lib/sanitize";
 import { AppLink } from "@/components/atoms/AppLink";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
@@ -59,7 +59,15 @@ function UnitTile({
   );
 }
 
-export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventCountdownCardView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const showSeconds = getBool(c, "showSeconds", true);
   const showAttendees = getBool(c, "showAttendees", true);
@@ -69,7 +77,6 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
   // Edytor odliczania oferuje rozmiar md/lg takze dla wariantu kartowego -
   // wczesniej kafelki mialy sztywna wysokosc, wiec wybor nic nie zmienial.
   const tileSize = asOneOf<CountdownCardSize>(c.size, COUNTDOWN_CARD_SIZES, "md");
-  const accent = getStr(c, "accentColor");
   const manualImage = safeUrl(getStr(c, "image"), "");
   const manualAttendees = Math.max(0, Math.round(getNum(c, "attendees", 0)));
   const liveDefault = lang === "pl" ? "Wydarzenie trwa!" : "Event started!";
@@ -131,9 +138,7 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
           ? "Zarezerwuj miejsce"
           : "Reserve your spot";
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--ecc-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   const units = [
     { value: parts ? String(parts.days) : "--", label: labels.days },
@@ -174,7 +179,7 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
             className="absolute inset-0 bg-gradient-to-t from-[color:var(--brand-ink,#01112F)]/70 via-transparent to-transparent"
           />
           {soon ? (
-            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--ecc-accent,var(--brand))] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--brand-foreground,white)] shadow-sm">
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--brand-foreground,white)] shadow-sm">
               <Clock aria-hidden className="h-3 w-3" />
               {lang === "pl" ? "Już wkrótce!" : "Starts soon!"}
             </span>
@@ -244,8 +249,11 @@ export function EventCountdownCardView({ c, lang }: { c: WidgetContent; lang: La
         {href ? (
           <AppLink
             href={href}
+            // Bez tych dwóch znaczników napis brał kolor linków (barwę tła),
+            // a strzałka kolor ikon.
+            data-icon-inherit=""
             className={
-              "inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[color:var(--ecc-accent,var(--brand))] px-4 py-2.5 text-sm font-semibold text-[color:var(--brand-foreground,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ecc-accent,var(--brand))]/50 " +
+              "cms-button inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))] px-4 py-2.5 text-sm font-semibold text-[color:var(--brand-foreground,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50 " +
               (enableAnimations
                 ? "transition-transform duration-200 hover:opacity-90 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98]"
                 : "hover:opacity-90")

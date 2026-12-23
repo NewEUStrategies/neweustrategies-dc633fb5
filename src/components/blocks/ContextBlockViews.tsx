@@ -197,7 +197,7 @@ export function PostTermsView({ taxonomy, cls }: { taxonomy: "categories" | "tag
         <li key={it.slug}>
           <AppLink
             href={`${prefix}${it.slug}`}
-            className="inline-flex items-center px-2 py-1 rounded-md bg-muted text-xs hover:bg-primary hover:text-primary-foreground transition-colors"
+            className="inline-flex items-center px-2 py-1 rounded-md bg-muted text-xs hover:bg-brand hover:text-brand-foreground transition-colors"
           >
             {taxonomy === "tags" ? `#${it.name}` : it.name}
           </AppLink>

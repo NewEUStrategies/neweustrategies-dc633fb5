@@ -42,6 +42,10 @@ const CHANGED = (variant: string): WidgetContent => ({
   accentColor: "#123456",
 });
 
+/** HTML niesie tu wybrany rozmiar, ale przypina go arkusz (`!important`). */
+const pinned = (variant: string, key: string): boolean =>
+  variant === "kinetic-signal-notch" && key === "actionSize";
+
 const html = (content: WidgetContent) =>
   renderToStaticMarkup(<SectionLabelRender {...readSectionLabelProps(content, "pl")} />);
 
@@ -55,6 +59,7 @@ describe("ustawienia etykiety sekcji zależą od wariantu", () => {
     const start = { ...START, variant };
     const changed = CHANGED(variant);
     const drawn = fields.filter(({ key, type }) => {
+      if (pinned(variant, key)) return false;
       const stored = type === "i18nText" ? `${key}_pl` : key;
       return html({ ...start, [stored]: changed[key] }) !== html(start);
     });

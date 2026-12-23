@@ -3,9 +3,9 @@
 // serwer i pierwszy render klienta pokazuja placeholdery ("--"), tick startuje
 // po montazu - zero rozjazdu hydratacji. Trzy fazy (przed, w trakcie, po)
 // rozstrzyga `useEventCountdown`. i18n PL/EN, dark/light przez tokeny.
-import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { AppLink } from "@/components/atoms/AppLink";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { ArrowRight } from "@/lib/lucide-shim";
@@ -32,11 +32,18 @@ function UnitTile({ value, label, large }: { value: string; label: string; large
   );
 }
 
-export function EventCountdownView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventCountdownView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const showSeconds = getBool(c, "showSeconds", true);
   const large = (getStr(c, "size") || "md") === "lg";
-  const accent = getStr(c, "accentColor");
   const liveDefault = lang === "pl" ? "Wydarzenie trwa!" : "The event is live!";
   const { title, phase, parts, href, ctaLabel, phaseText, hidden, hint } = useEventCountdown(
     c,
@@ -44,9 +51,7 @@ export function EventCountdownView({ c, lang }: { c: WidgetContent; lang: Lang }
     { liveDefault },
   );
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   // Czytelnik nie dostaje instrukcji dla redaktora: bez daty (albo po
   // wydarzeniu, gdy tak ustawiono) widget jest dla niego niewidoczny.
@@ -100,7 +105,8 @@ export function EventCountdownView({ c, lang }: { c: WidgetContent; lang: Lang }
       {href && (ctaLabel || started) && (
         <AppLink
           href={href}
-          className="inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))] px-4 py-2 text-sm font-semibold text-[color:var(--brand-foreground,white)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50"
+          data-icon-inherit=""
+          className="cms-button inline-flex items-center gap-1.5 rounded-[6px] bg-[color:var(--speakers-accent,var(--brand))] px-4 py-2 text-sm font-semibold text-[color:var(--brand-foreground,white)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent,var(--brand))]/50"
         >
           {ctaLabel || t("eventWidgets.viewEvent", { lng: lang })}
           <ArrowRight aria-hidden className="h-4 w-4" />

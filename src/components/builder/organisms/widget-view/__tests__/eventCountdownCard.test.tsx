@@ -128,7 +128,7 @@ describe("EventCountdownCardView - tryb custom", () => {
     );
     // Akcent wpięty przez zmienną CSS.
     const section = container.querySelector("section") as HTMLElement;
-    expect(section.getAttribute("style")).toContain("--ecc-accent: #ff5500");
+    expect(section.getAttribute("style")).toContain("--speakers-accent: #ff5500");
   });
 
   it("shows the 'starts soon' badge under 24h and the default reserve CTA", () => {

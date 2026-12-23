@@ -3,9 +3,10 @@
 // logotypow o rozmiarze zaleznym od rangi (lg/md/sm), opcjonalnymi opisami
 // i linkami. Logotypy moga byc wyszarzone do hovera (spójnie z logo-cloud).
 // i18n PL/EN, dark/light przez tokeny, 6px rounding, akcent --speakers-accent.
-import { useMemo, type CSSProperties } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Handshake } from "@/lib/lucide-shim";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
@@ -96,19 +97,24 @@ function SponsorCard({
   return body;
 }
 
-export function EventSponsorsView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventSponsorsView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const heading =
     getStr(c, `heading_${lang}`) || getStr(c, "heading_pl") || getStr(c, "heading_en");
   const intro = getStr(c, `intro_${lang}`) || getStr(c, "intro_pl") || getStr(c, "intro_en");
-  const accent = getStr(c, "accentColor");
   const grayscale = getBool(c, "grayscale", true);
   const tiers = useMemo(() => parseSponsorTiers(c), [c]);
   const visibleTiers = tiers.filter((t) => t.sponsors.length > 0);
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   if (visibleTiers.length === 0) {
     return <CanvasHint>{t("builder.eventHints.sponsors")}</CanvasHint>;

@@ -10,7 +10,7 @@
 //     inaczej ponowne otwarcie panelu pokazuje inne wartości niż zapisane.
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import type { AdvancedSettings, CommonStyle, HoverStyle } from "@/lib/builder/types";
 import { MutableHost, selectWithOption, optionValues } from "@/test/builder/panels";
 import { enterNumber } from "@/test/numberField";
@@ -253,6 +253,19 @@ describe("SpacingControl - wyrównanie", () => {
     expect(last()?.align).toEqual({ desktop: "center", tablet: "center", mobile: "center" });
     fireEvent.click(side("auto"));
     expect(last()).not.toHaveProperty("align");
+  });
+
+  it("nie pokazuje wyrównania, które nic nie przesunie, ale zapisane da się cofnąć", () => {
+    const label = "builder.spacing.align";
+    const draw = (style?: CommonStyle) =>
+      render(
+        <SpacingControl style={style} device="desktop" alignable={false} onChange={() => {}} />,
+      );
+    draw();
+    expect(screen.queryByText(label)).toBeNull();
+    cleanup();
+    draw({ align: { desktop: "center" } });
+    expect(screen.getByText(label)).toBeInTheDocument();
   });
 });
 

@@ -332,6 +332,7 @@ const DIVIDER_DEFAULT_THICKNESS = 2;
 // element, którego panel nigdy nie oferował.
 const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
 const TEXT_ROTATE_TAGS = [...HEADING_TAGS, "span"] as const;
+const SIDES = ["left", "center", "right"] as const;
 
 // Wpisy repeaterów (oś czasu, logo, plany) z importu albo ręcznej edycji JSON
 // mogą zawierać `null`/liczby - czytanie `entry.x` z takiego wpisu wywracało
@@ -375,7 +376,7 @@ export function renderSimpleWidget(
       const thickness = asNumInRange(c.thickness, DIVIDER_DEFAULT_THICKNESS, 1, 400);
       const color = safeWidgetColor(c.color);
       const widthPct = asNumInRange(c.widthPct, 100, 10, 100);
-      const align = asOneOf(c.align, ["left", "center", "right"] as const, "center");
+      const align = asOneOf(c.align, SIDES, "center");
       const alignStyle: CSSProperties =
         align === "center"
           ? { marginLeft: "auto", marginRight: "auto" }
@@ -683,7 +684,8 @@ export function renderSimpleWidget(
       const resolveBg = (k: string, active: boolean): string | undefined => {
         if (!active && showEmpty) return undefined;
         if (bgMode === "none") return undefined;
-        if (bgMode === "subtle") return "var(--muted)";
+        // `--muted` ma w jasnym motywie barwę strony: kafelka nie było widać.
+        if (bgMode === "subtle") return "color-mix(in oklab, var(--foreground) 8%, transparent)";
         if (bgMode === "brand") return "var(--brand, currentColor)";
         if (bgMode === "official") return SOCIAL_OFFICIAL_COLORS[k];
         if (bgMode === "contrast") return "var(--foreground)";
@@ -711,13 +713,16 @@ export function renderSimpleWidget(
       // ikony należy do stanu HOVER (patrz socialHover.ts), nie do spoczynku.
       const chipStyle = (k: string, active: boolean): CSSProperties => {
         const bg = resolveBg(k, active);
-        const onContrast = bgMode === "official" && active;
+        // Newsletter nie ma koloru sieci: bez tła biała ikona znikała na stronie.
+        const onContrast = bgMode === "official" && active && Boolean(bg);
+        // Kafelek w kolorze tekstu: ikona bez własnej barwy zlewała się z nim.
+        const inkOnBg = bgMode === "contrast" && active ? "var(--background)" : undefined;
         return {
           ...linkStyle,
           // Na kontrastowym tle marki ikona musi być biała, żeby nie zniknęła.
           // Tryb „oficjalne kolory marek" daje kolor SUROWY - rozjaśniany
           // przestawał być kolorem YouTube'a czy Facebooka, a to obiecuje nazwa.
-          color: onContrast ? "#fff" : active ? resolveColor(k) : undefined,
+          color: onContrast ? "#fff" : active ? (resolveColor(k) ?? inkOnBg) : undefined,
           backgroundColor: bg,
         };
       };
@@ -1270,7 +1275,7 @@ export function renderSimpleWidget(
         // nagłówka, a ten moduł siedzi w chunku wejściowym.
         shape: getStr(c, "shape") as AnimatedHeadingShape,
         tag: asOneOf(c.tag, HEADING_TAGS, "h2"),
-        align: (getStr(c, "align") || "left") as "left" | "center" | "right",
+        align: node.style?.align ? "inherit" : asOneOf(c.align, SIDES, "left"),
         textBefore: getStr(c, `textBefore_${lang}`) || getStr(c, "textBefore_pl"),
         textAfter: getStr(c, `textAfter_${lang}`) || getStr(c, "textAfter_pl"),
         highlight: getStr(c, `highlight_${lang}`) || getStr(c, "highlight_pl"),
@@ -1298,7 +1303,7 @@ export function renderSimpleWidget(
               .filter(Boolean)
           : [];
       const trTag = asOneOf(c.tag, TEXT_ROTATE_TAGS, "h2");
-      const trAlign = (getStr(c, "align") || "left") as "left" | "center" | "right";
+      const trAlign = asOneOf(c.align, SIDES, "left");
       const splitBy = (getStr(c, "splitBy") || "characters") as "characters" | "words" | "lines";
       const staggerFrom = (getStr(c, "staggerFrom") || "first") as "first" | "last" | "center";
       const before = getStr(c, `before_${lang}`) || getStr(c, "before_pl");
@@ -1314,8 +1319,13 @@ export function renderSimpleWidget(
       const loop = asBool(c.loop, true);
       const auto = asBool(c.auto, true);
       const Tag = trTag;
-      const alignCls =
-        trAlign === "center" ? "text-center" : trAlign === "right" ? "text-right" : "text-left";
+      const alignCls = node.style?.align
+        ? ""
+        : trAlign === "center"
+          ? "text-center"
+          : trAlign === "right"
+            ? "text-right"
+            : "text-left";
       const safeTexts = texts.length ? texts : [""];
       return (
         <Tag className={`m-0 font-semibold ${alignCls}`} style={color ? { color } : undefined}>
@@ -1553,7 +1563,7 @@ export function renderSimpleWidget(
       return <AuthorProfileCardWidget node={node} lang={lang} />;
     }
     case "speakers": {
-      return <SpeakersWidget node={node} lang={lang} />;
+      return <SpeakersWidget node={node} lang={lang} mode={theme === "dark" ? "dark" : "light"} />;
     }
     case "interactive-circle": {
       return <InteractiveCircleWidget node={node} lang={lang} />;

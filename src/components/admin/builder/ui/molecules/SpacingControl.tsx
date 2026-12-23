@@ -12,6 +12,8 @@ import "@/lib/i18n-builder";
 interface Props {
   style: CommonStyle | undefined;
   device: Device;
+  /** Czy „Wyrównanie zawartości” coś tu przesunie; zapisane widać zawsze. */
+  alignable?: boolean;
   onChange: (mut: (s: CommonStyle) => void) => void;
 }
 
@@ -120,22 +122,24 @@ function SideInputs({
   );
 }
 
-export function SpacingControl({ style, onChange }: Props) {
+export function SpacingControl({ style, alignable = true, onChange }: Props) {
   const { t } = useTranslation();
 
   return (
     <div className="space-y-3">
-      <AlignField
-        label={t("builder.spacing.align")}
-        value={pickUnified(style?.align) ?? "auto"}
-        options={ALIGNMENTS}
-        onChange={(align) =>
-          onChange((s) => {
-            if (align === "auto") delete s.align;
-            else s.align = setAllDevices<Align>(align);
-          })
-        }
-      />
+      {alignable || pickUnified(style?.align) ? (
+        <AlignField
+          label={t("builder.spacing.align")}
+          value={pickUnified(style?.align) ?? "auto"}
+          options={ALIGNMENTS}
+          onChange={(align) =>
+            onChange((s) => {
+              if (align === "auto") delete s.align;
+              else s.align = setAllDevices<Align>(align);
+            })
+          }
+        />
+      ) : null}
       <PropField label={t("builder.spacing.padding")}>
         <SideInputs
           value={style?.padding}

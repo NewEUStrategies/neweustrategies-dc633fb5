@@ -40,6 +40,8 @@ import {
   TRAVEL_ROUTE_CARD_DEFAULTS,
   TRAVEL_ROUTE_LIKE_COLOR,
 } from "@/lib/builder/travelRouteCard";
+import { readableForeground } from "@/lib/a11y/contrast";
+import { ownColor } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
 
 export interface TravelRouteCardLabels {
@@ -178,6 +180,10 @@ export function TravelRouteCard({
     minHeight: `${Math.max(120, minHeight)}px`,
     borderRadius: `${Math.max(0, radius)}px`,
     ...(maxWidth > 0 ? { maxWidth: `${maxWidth}px` } : null),
+    // Biały tekst wzorca ginął na jasnej nakładce, a taką jest kolor marki.
+    ...ownColor(
+      overlayColor ? readableForeground(overlayColor, "#ffffff") : "var(--brand-foreground)",
+    ),
   };
 
   return (
@@ -186,7 +192,7 @@ export function TravelRouteCard({
       data-own-color=""
       style={frameStyle}
       className={cn(
-        "relative isolate flex w-full items-end overflow-hidden p-6 text-white shadow-lg",
+        "relative isolate flex w-full items-end overflow-hidden p-6 shadow-lg",
         animate && "trc-rise",
         hoverLift && "trc-lift",
         className,
@@ -261,7 +267,7 @@ export function TravelRouteCard({
                 href && "pointer-events-auto",
                 liked
                   ? "trc-pill-liked"
-                  : "bg-white/20 text-white backdrop-blur-sm hover:bg-white/30",
+                  : "bg-white/20 text-inherit backdrop-blur-sm hover:bg-white/30",
               )}
               style={{ "--trc-like-color": accent } as CSSProperties}
             >

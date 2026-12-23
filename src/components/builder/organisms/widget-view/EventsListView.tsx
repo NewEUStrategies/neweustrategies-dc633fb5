@@ -8,11 +8,12 @@
 // serwer i klient renderuja identyczny tekst niezaleznie od strefy runtime'u;
 // chip odliczania zalezy od "teraz", wiec pojawia sie dopiero po montazu
 // (wzorzec EventCountdownView - zero rozjazdu hydratacji).
-import { useMemo, type CSSProperties } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { WidgetContent } from "@/lib/builder/types";
+import { eventAccentStyle } from "@/lib/builder/eventAccent";
+import type { Mode, WidgetContent } from "@/lib/builder/types";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
@@ -195,7 +196,15 @@ function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }:
   );
 }
 
-export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+export function EventsListView({
+  c,
+  lang,
+  mode = "light",
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  mode?: Mode;
+}) {
   const { t } = useTranslation();
   const heading = locStr(c, "heading", lang);
   const emptyText =
@@ -207,7 +216,6 @@ export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const showCountdown = getBool(c, "showCountdown", true);
   const showKindBadge = getBool(c, "showKindBadge", true);
   const showRsvpCount = getBool(c, "showRsvpCount", false);
-  const accent = getStr(c, "accentColor");
 
   const eventsQ = useQuery(eventsListQueryOptions(c, lang));
   const rows = useMemo(() => eventsQ.data ?? [], [eventsQ.data]);
@@ -233,9 +241,7 @@ export function EventsListView({ c, lang }: { c: WidgetContent; lang: Lang }) {
     return <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>;
   }
 
-  const accentStyle: CSSProperties | undefined = accent
-    ? { ["--speakers-accent" as string]: accent }
-    : undefined;
+  const accentStyle = eventAccentStyle(c.accentColor, mode);
 
   const gridClass =
     columns === 2
