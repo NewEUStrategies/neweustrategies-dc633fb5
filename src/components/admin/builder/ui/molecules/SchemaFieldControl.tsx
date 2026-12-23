@@ -16,6 +16,7 @@ import { shownOption } from "@/lib/builder/shownOption";
 import {
   fieldNumber,
   fieldSwitch,
+  oldValueKeys,
   storedNumber,
   storedValue,
   withInherited,
@@ -175,7 +176,7 @@ function SchemaFieldInput({
   field,
   lang,
   content,
-  setContent,
+  setContent: writeKey,
   setContentPatch,
   describedBy,
 }: Props & {
@@ -198,8 +199,16 @@ function SchemaFieldInput({
   const patchContent =
     setContentPatch ??
     ((patch: ContentPatch) => {
-      for (const [key, value] of Object.entries(patch)) setContent(key, value ?? null);
+      for (const [key, value] of Object.entries(patch)) writeKey(key, value ?? null);
     });
+  const setContent = (key: string, value: Json) => {
+    // Bez tego wyczyszczone pole od razu pokazywało wartość ze starego klucza,
+    // więc nie dało się jej usunąć ani z panelu, ani ze strony.
+    const old = value === "" ? oldValueKeys(field, content, key) : [];
+    if (old.length === 0) writeKey(key, value);
+    else
+      patchContent({ [key]: value, ...Object.fromEntries(old.map((name) => [name, undefined])) });
+  };
   /** Pole tekstu z przyciskiem wstawiania znaczników, gdy strona je rozumie. */
   const withTags = (control: ReactNode, insert: (tag: string) => void) =>
     field.dynamicTags ? (

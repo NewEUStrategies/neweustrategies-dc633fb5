@@ -1,6 +1,6 @@
 // Pisanie płynące przez dokument: klawisze, które zmieniają liczbę bloków, nie
 // mogą po drodze zgubić ani powielić tekstu.
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Block } from "@/lib/blocks/types";
 import {
@@ -164,8 +164,24 @@ describe("pisanie przy zaznaczonych blokach", () => {
   });
 });
 
-describe("wyrównanie zapisane w HTML-u akapitu", () => {
-  it("zostaje po dopisaniu tekstu", () => {
+describe("dawna i importowana treść akapitu przy dopisywaniu tekstu", () => {
+  it("obraz w tekście zostaje razem z linkiem i wymiarami", () => {
+    const image =
+      '<img src="/a.jpg" srcset="/a-300.jpg 300w" alt="" width="300" height="200" class="alignleft">';
+    const canvas = mountCanvas(
+      [{ id: "p1", type: "paragraph", data: { html: `<a href="/x">${image}</a> Tekst` } }],
+      { active: "p1" },
+    );
+    act(() => {
+      textField("p1").editor.commands.setTextSelection(8);
+    });
+    typeText("p1", "!");
+    const [html] = texts(canvas.blocks);
+    expect(html).toContain(`${image}</a> Tekst!`);
+    expect(html).toContain('href="/x"');
+  });
+
+  it("zostają różne wyrównania w jednym bloku", () => {
     const canvas = mountCanvas(
       [
         {

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { Extension, getHTMLFromFragment, type Editor } from "@tiptap/core";
+import { Extension, getHTMLFromFragment, Node, type Editor } from "@tiptap/core";
 import { Color } from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import Subscript from "@tiptap/extension-subscript";
@@ -62,6 +62,23 @@ const SavedTextAlign = Extension.create({
   ],
 });
 
+const IMAGE_ATTRIBUTES = ["src", "srcset", "sizes", "alt", "title", "width", "height", "class"];
+
+/**
+ * Obraz w tekście przychodzi z importu (`<p><img class="alignleft"> Tekst</p>`).
+ * Bez tego węzła znikał po dopisaniu jednej litery.
+ */
+const SavedImage = Node.create({
+  name: "savedImage",
+  group: "inline",
+  inline: true,
+  atom: true,
+  addAttributes: () =>
+    Object.fromEntries(IMAGE_ATTRIBUTES.map((name) => [name, { default: null }])),
+  parseHTML: () => [{ tag: "img[src]" }],
+  renderHTML: ({ HTMLAttributes }) => ["img", HTMLAttributes],
+});
+
 export function ParagraphBlock(props: BlockEditorProps) {
   const { block, isActive } = props;
   const { t } = useTranslation();
@@ -98,6 +115,7 @@ export function ParagraphBlock(props: BlockEditorProps) {
       Subscript,
       Superscript,
       SavedTextAlign,
+      SavedImage,
       // Odwołania do encji inline (firma / osoba). Rejestrowane ZAWSZE - bez
       // węzła TipTap zamieniłby `<span data-nes-entity>` na zwykły tekst
       // i odwołanie zniknęłoby z treści przy pierwszej edycji akapitu.

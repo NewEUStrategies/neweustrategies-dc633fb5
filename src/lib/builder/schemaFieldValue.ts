@@ -32,6 +32,18 @@ export function storedValue(
   return legacy.find((value) => !isEmpty(value)) ?? own;
 }
 
+/** Stare klucze, z których wyczyszczone pole `key` dalej brałoby wartość. */
+export function oldValueKeys(
+  field: Pick<SchemaField, "key" | "legacyKeys">,
+  content: Record<string, unknown>,
+  key: string,
+): string[] {
+  const suffix = key.slice(field.key.length);
+  return (field.legacyKeys ?? [])
+    .map((legacy) => `${legacy}${suffix}`)
+    .filter((legacy) => !isEmpty(content[legacy]));
+}
+
 /** Pole z domyślną wartością i kolorem policzonymi z reszty ustawień. */
 export const withInherited = (field: SchemaField, content: Record<string, unknown>): SchemaField =>
   field.inherited ? { ...field, ...field.inherited(content) } : field;

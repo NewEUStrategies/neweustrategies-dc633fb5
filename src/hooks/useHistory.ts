@@ -42,6 +42,12 @@ export interface HistoryEntry<T> {
   label?: string;
 }
 
+interface Timeline<T> {
+  past: HistoryEntry<T>[];
+  present: T;
+  future: HistoryEntry<T>[];
+}
+
 export interface SetOptions {
   label?: string;
   coalesceKey?: string;
@@ -75,12 +81,29 @@ export function useHistory<T>(initial: T, options?: UseHistoryOptions<T>): Histo
   const isEqual = options?.isEqual ?? defaultIsEqual;
   const syncExternal = options?.syncExternal ?? false;
 
-  const [past, setPast] = useState<HistoryEntry<T>[]>([]);
-  const [present, setPresent] = useState<T>(initial);
-  const [future, setFuture] = useState<HistoryEntry<T>[]>([]);
+  const [timeline, setTimeline] = useState<Timeline<T>>({ past: [], present: initial, future: [] });
+  // The newest timeline, readable before React re-renders. Changes made in one
+  // event build on each other, and `onChange` runs in that event: called from a
+  // state updater it updated the parent WHILE this component was rendering.
+  const latest = useRef(timeline);
   const lastExternal = useRef<T>(initial);
   const coalesceKeyRef = useRef<string | null>(null);
   const lastSetAtRef = useRef(0);
+
+  const show = useCallback((next: Timeline<T>) => {
+    latest.current = next;
+    setTimeline(next);
+  }, []);
+  /** Shows a committed state and mirrors it to the consumer. */
+  const commit = useCallback(
+    (next: Timeline<T>, coalesceKey: string | null) => {
+      coalesceKeyRef.current = coalesceKey;
+      lastExternal.current = next.present;
+      show(next);
+      onChange?.(next.present);
+    },
+    [onChange, show],
+  );
 
   // External value change (e.g. autosave refresh) - reset present without
   // recording a history entry. Opt-in via `syncExternal`.
@@ -88,98 +111,85 @@ export function useHistory<T>(initial: T, options?: UseHistoryOptions<T>): Histo
     if (!syncExternal) return;
     if (!isEqual(initial, lastExternal.current)) {
       lastExternal.current = initial;
-      setPresent(initial);
       coalesceKeyRef.current = null;
+      show({ ...latest.current, present: initial });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, syncExternal]);
 
   const set = useCallback(
     (next: T | ((prev: T) => T), opts?: SetOptions) => {
-      setPresent((prevPresent) => {
-        const resolved = typeof next === "function" ? (next as (p: T) => T)(prevPresent) : next;
-        const key = opts?.coalesceKey ?? null;
-        const label = opts?.label;
-        const now = Date.now();
-        const coalesced =
-          key !== null &&
-          coalesceKeyRef.current === key &&
-          now - lastSetAtRef.current <= COALESCE_MS;
-        lastSetAtRef.current = now;
-
-        setPast((p) => {
-          if (coalesced && p.length > 0) {
-            // Update the existing top entry's label if a newer one was
-            // provided, but keep the snapshot untouched so undo returns to
-            // the pre-run state.
-            if (label) {
-              const copy = p.slice();
-              copy[copy.length - 1] = { ...copy[copy.length - 1], label };
-              return copy;
-            }
-            return p;
-          }
-          const entry: HistoryEntry<T> = { value: prevPresent, label };
-          const np = [...p, entry];
-          return np.length > MAX_HISTORY ? np.slice(np.length - MAX_HISTORY) : np;
-        });
-        coalesceKeyRef.current = key;
-        setFuture([]);
-        lastExternal.current = resolved;
-        onChange?.(resolved);
-        return resolved;
-      });
+      const { past, present } = latest.current;
+      const resolved = typeof next === "function" ? (next as (p: T) => T)(present) : next;
+      const key = opts?.coalesceKey ?? null;
+      const label = opts?.label;
+      const now = Date.now();
+      const top = past.at(-1);
+      const coalesced =
+        top !== undefined &&
+        key !== null &&
+        coalesceKeyRef.current === key &&
+        now - lastSetAtRef.current <= COALESCE_MS;
+      lastSetAtRef.current = now;
+      commit(
+        {
+          // A coalesced edit keeps the snapshot from before the run, so undo
+          // returns to it, and takes over only a newer label.
+          past: coalesced
+            ? [...past.slice(0, -1), { value: top.value, label: label ?? top.label }]
+            : [...past, { value: present, label }].slice(-MAX_HISTORY),
+          present: resolved,
+          future: [],
+        },
+        key,
+      );
     },
-    [onChange],
+    [commit],
   );
 
   const undo = useCallback(() => {
-    setPast((p) => {
-      if (p.length === 0) return p;
-      const prev = p[p.length - 1];
-      setPresent((currentPresent) => {
-        setFuture((f) => [{ value: currentPresent, label: prev.label }, ...f]);
-        lastExternal.current = prev.value;
-        coalesceKeyRef.current = null;
-        onChange?.(prev.value);
-        return prev.value;
-      });
-      return p.slice(0, -1);
-    });
-  }, [onChange]);
+    const { past, present, future } = latest.current;
+    const previous = past.at(-1);
+    if (!previous) return;
+    commit(
+      {
+        past: past.slice(0, -1),
+        present: previous.value,
+        future: [{ value: present, label: previous.label }, ...future],
+      },
+      null,
+    );
+  }, [commit]);
 
   const redo = useCallback(() => {
-    setFuture((f) => {
-      if (f.length === 0) return f;
-      const next = f[0];
-      setPresent((currentPresent) => {
-        setPast((p) => {
-          const np = [...p, { value: currentPresent, label: next.label }];
-          return np.length > MAX_HISTORY ? np.slice(np.length - MAX_HISTORY) : np;
-        });
-        lastExternal.current = next.value;
-        coalesceKeyRef.current = null;
-        onChange?.(next.value);
-        return next.value;
-      });
-      return f.slice(1);
-    });
-  }, [onChange]);
+    const { past, present, future } = latest.current;
+    const [next, ...rest] = future;
+    if (!next) return;
+    commit(
+      {
+        past: [...past, { value: present, label: next.label }].slice(-MAX_HISTORY),
+        present: next.value,
+        future: rest,
+      },
+      null,
+    );
+  }, [commit]);
 
-  const reset = useCallback((next: T) => {
-    coalesceKeyRef.current = null;
-    lastExternal.current = next;
-    setPast([]);
-    setFuture([]);
-    setPresent(next);
-  }, []);
+  const reset = useCallback(
+    (next: T) => {
+      coalesceKeyRef.current = null;
+      lastExternal.current = next;
+      show({ past: [], present: next, future: [] });
+    },
+    [show],
+  );
 
   const clear = useCallback(() => {
     coalesceKeyRef.current = null;
-    setPast([]);
-    setFuture([]);
-  }, []);
+    show({ ...latest.current, past: [], future: [] });
+  }, [show]);
 
+  const { past, present, future } = timeline;
   return {
     state: present,
     set,
@@ -189,7 +199,7 @@ export function useHistory<T>(initial: T, options?: UseHistoryOptions<T>): Histo
     canRedo: future.length > 0,
     reset,
     clear,
-    lastLabel: past.length > 0 ? (past[past.length - 1].label ?? null) : null,
-    nextLabel: future.length > 0 ? (future[0].label ?? null) : null,
+    lastLabel: past.at(-1)?.label ?? null,
+    nextLabel: future[0]?.label ?? null,
   };
 }

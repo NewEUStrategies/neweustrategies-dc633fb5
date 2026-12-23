@@ -290,6 +290,18 @@ describe("SchemaFieldControl - klucze historyczne", () => {
     expect(screen.getByDisplayValue("Stara")).toBeInTheDocument();
   });
 
+  it("wyczyszczenie pola usuwa też wartość ze starego klucza", () => {
+    const { written } = renderField(
+      { key: "lead", type: "i18nText", label: "Zajawka", legacyKeys: ["intro", "teaser"] },
+      { intro_pl: "Zajawka PL", intro_en: "Lead EN" },
+    );
+    fireEvent.change(screen.getByDisplayValue("Zajawka PL"), { target: { value: "" } });
+    expect(written).toEqual([
+      ["lead_pl", ""],
+      ["intro_pl", null],
+    ]);
+  });
+
   it("alias pola językowego dostaje ten sam sufiks języka", () => {
     renderField(
       { key: "lead", type: "i18nText", label: "Zajawka", legacyKeys: ["intro"] },
