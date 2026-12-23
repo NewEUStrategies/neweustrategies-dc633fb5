@@ -246,6 +246,12 @@ export async function prefetchBlockQueries(
   const options = blockQueryOptionsList(doc, lang, ctx);
   if (options.length === 0) return { degraded: false };
   await Promise.allSettled(options.map((opts) => prefetchBlockDataQuery(queryClient, opts)));
+  // Nawigacja z kluczem, pod którym nie ma menu, pokazuje kategorie - a to widać dopiero po odpowiedzi.
+  const missing = (opts: BlockDataQuery) =>
+    opts.queryKey[0] === "menu-with-items" && queryClient.getQueryData(opts.queryKey) === null;
+  if (options.some(missing)) {
+    await prefetchBlockDataQuery(queryClient, blockNavigationQueryOptions());
+  }
   return {
     degraded: options.some((opts) => !hasSsrQueryData(queryClient, opts.queryKey)),
   };

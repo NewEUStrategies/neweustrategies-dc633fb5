@@ -114,6 +114,7 @@ import {
 } from "@/test/supabaseChain";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
 import { newsletterInlineSettingsQueryOptions } from "@/hooks/useNewsletterSettings";
+import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import { postHref } from "@/lib/routing/postHref";
 import { resetPostParentPageRead } from "@/lib/routing/postParentPageRead";
 import { blockQueryOptionsList, prefetchBlockQueries } from "@/lib/blocks/prefetch";
@@ -1854,6 +1855,19 @@ describe("prefetchBlockQueries", () => {
     expect(qc.getQueryData(blockTagsQueryOptions(12).queryKey)).toEqual([
       { slug: "ue", name: "UE" },
     ]);
+  });
+
+  it("nawigacja z kluczem, pod którym nie ma menu, rozgrzewa kategorie", async () => {
+    const kategorie = [{ id: "c1", slug: "analizy", name_pl: "Analizy", name_en: null }];
+    baza().setResponse("categories", ok(kategorie));
+    const qc = klient();
+    qc.setQueryData(menuWithItemsQueryOptions("wpisane-recznie").queryKey, null);
+    await prefetchBlockQueries(
+      qc,
+      dokument([{ id: "n", type: "navigation", data: { menuKey: "wpisane-recznie" } }]),
+      "pl",
+    );
+    expect(qc.getQueryData(blockNavigationQueryOptions().queryKey)).toEqual(kategorie);
   });
 
   it("przenosi kontekst wpisu do kluczy zależnych od bieżącej treści", async () => {

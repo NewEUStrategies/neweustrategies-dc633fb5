@@ -188,6 +188,14 @@ describe("NavigationView", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("klucz, pod którym nie ma menu, pokazuje kategorie, a nie pustkę", async () => {
+    h.menu = null;
+    h.nav = [{ id: "c1", slug: "analizy", name_pl: "Analizy", name_en: "Analyses" }];
+    view(<NavigationView menuKey="wpisane-recznie" layout="horizontal" lang="pl" cls="" />);
+    await screen.findByRole("navigation", { name: "Kategorie" });
+    expect(linkNames()).toEqual(["Analizy"]);
+  });
+
   it("PUSTE menu nie renderuje pustego landmarku nawigacji", async () => {
     const { container } = view(
       <NavigationView menuKey="primary" layout="horizontal" lang="pl" cls="" />,

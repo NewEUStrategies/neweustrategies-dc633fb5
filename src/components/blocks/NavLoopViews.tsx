@@ -52,7 +52,7 @@ interface NavigationProps {
   cls: string;
 }
 
-/** Menu wybrane w „Wygląd → Menu"; bez wyboru - kategorie serwisu. */
+/** Menu wybrane w „Wygląd → Menu"; bez wyboru i bez takiego menu - kategorie serwisu. */
 export function NavigationView({ menuKey, ...rest }: NavigationProps) {
   const key = navigationMenuKey(menuKey);
   return key ? <MenuNavigation menuKey={key} {...rest} /> : <CategoryNavigation {...rest} />;
@@ -73,6 +73,8 @@ function CategoryNavigation({ lang, ...rest }: Omit<NavigationProps, "menuKey">)
 function MenuNavigation({ menuKey, lang, ...rest }: NavigationProps) {
   const { data: menu } = useQuery(menuWithItemsQueryOptions(menuKey));
   const { session } = useAuth();
+  // Klucz wpisany kiedyś ręcznie albo menu usunięte z serwisu: kategorie, jak pokazuje panel.
+  if (menu === null) return <CategoryNavigation lang={lang} {...rest} />;
   const items = filterMenuItemsForViewer(menu?.items ?? [], Boolean(session));
   const toLink = (node: SiteMenuNode): NavLink => {
     const href = menuItemHref(node);
