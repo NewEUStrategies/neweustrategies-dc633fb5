@@ -1,7 +1,5 @@
 // Operacje na dzieciach bloków kontenerowych (group/row/stack/grid: `children`,
-// columns: `left`/`right`). Kształt danych jest IDENTYCZNY z tym, co czyta
-// renderer publiczny (`readBlocksArray`), więc front renderuje zagnieżdżenia
-// bez żadnej migracji. Czyste funkcje - testowalne bez DOM.
+// columns: `left`/`right`) - te same dla edytora i dla strony. Czyste funkcje.
 
 import type { Block, Json } from "./types";
 import { toJson } from "@/lib/content-model/json";
@@ -24,17 +22,24 @@ export function containerLists(type: string): readonly ChildKey[] {
   return CONTAINER_LISTS.get(type) ?? NO_LISTS;
 }
 
-/** Bezpieczny odczyt tablicy bloków z pola data kontenera. */
-export function readChildBlocks(data: Record<string, Json> | undefined, key: string): Block[] {
-  const raw = data?.[key];
+const isRecord = (value: Json | undefined): value is Record<string, Json> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * Bloki z pola kontenera. Schemat dokumentu sprawdza tylko najwyższy poziom,
+ * więc dziecko bez `data` (import, ręczna edycja JSON-a) dostaje pustą treść:
+ * wcześniej jego brak wywracał cały artykuł.
+ */
+export function readBlocks(raw: Json | undefined): Block[] {
   if (!Array.isArray(raw)) return [];
-  const out: Block[] = [];
-  for (const x of raw) {
-    if (x && typeof x === "object" && !Array.isArray(x) && "type" in x && "id" in x) {
-      out.push(x as unknown as Block);
-    }
-  }
-  return out;
+  return raw.flatMap((item) => {
+    if (!isRecord(item) || typeof item.type !== "string" || !("id" in item)) return [];
+    return [(isRecord(item.data) ? item : { ...item, data: {} }) as unknown as Block];
+  });
+}
+
+export function readChildBlocks(data: Record<string, Json> | undefined, key: string): Block[] {
+  return readBlocks(data?.[key]);
 }
 
 /** Nowy blok kontenera z podmienioną tablicą dzieci pod wskazanym kluczem. */

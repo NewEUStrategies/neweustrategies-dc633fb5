@@ -78,8 +78,8 @@ export function SlashMenu({ ref, query, input, onPick, onClose }: Props) {
   return (
     <div
       id={listId}
-      role="listbox"
-      aria-label={t("blocks.inserter.resultsLabel")}
+      role={active ? "listbox" : "status"}
+      aria-label={active ? t("blocks.inserter.resultsLabel") : undefined}
       // Fokus zostaje w akapicie: jego utrata zamknęłaby menu przed kliknięciem.
       onMouseDown={(e) => e.preventDefault()}
       className="editor-panel absolute left-0 top-full z-50 mt-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"

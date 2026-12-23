@@ -1,6 +1,7 @@
 // Publiczne renderery dla Phase 4 batch 13 (konwersja / SEO).
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { displayText } from "@/lib/content-model/displayText";
 import { htmlToPlainText } from "@/lib/sanitize";
 import { firstFrameVideoSrc, useGatedVideoAutoplay } from "@/lib/performance/motionGate";
 
@@ -43,7 +44,7 @@ export function StepListView({
   const list: StepLite[] = (Array.isArray(items) ? items : [])
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
-      return { title: String(o.title ?? ""), description: String(o.description ?? "") };
+      return { title: displayText(o.title), description: displayText(o.description) };
     })
     .filter((s) => s.title);
   if (list.length === 0) return null;
@@ -142,11 +143,11 @@ export function ComparisonTableView({
   const { t } = useTranslation();
   const yes = t("blocksUi.comparisonYes", { lng: lang });
   const no = t("blocksUi.comparisonNo", { lng: lang });
-  const cols: string[] = (Array.isArray(columns) ? columns : []).map((c) => String(c ?? ""));
+  const cols: string[] = (Array.isArray(columns) ? columns : []).map(displayText);
   const rowList = (Array.isArray(rows) ? rows : []).map((r) => {
     const o = (r ?? {}) as Record<string, Json>;
     const vs = Array.isArray(o.values) ? (o.values as Json[]) : [];
-    return { feature: String(o.feature ?? ""), values: vs.map((v) => String(v ?? "")) };
+    return { feature: displayText(o.feature), values: vs.map(displayText) };
   });
   if (cols.length === 0 || rowList.length === 0) return null;
 

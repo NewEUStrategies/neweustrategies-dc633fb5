@@ -16,28 +16,29 @@ export interface CaretTarget {
   at: FocusPlacement;
 }
 
-export interface TextBlockProps {
+/** Wszystko, co edytor bloku dostaje od kanwy; część używają tylko bloki tekstowe. */
+export interface BlockEditorProps {
   block: Block;
-  isActive?: boolean;
+  isActive: boolean;
   onChange: (next: Block) => void;
-  onTransform?: (replacement: Block[], caret?: CaretTarget) => void;
-  onInsertAfter?: (block: Block) => void;
-  onDeleteEmpty?: () => void;
+  onTransform: (replacement: Block[], caret?: CaretTarget) => void;
+  onInsertAfter: (block: Block) => void;
+  onDeleteEmpty: () => void;
   /** Backspace na początku niepustego bloku - scalenie z poprzednim (WP). */
-  onMergeWithPrevious?: () => boolean;
+  onMergeWithPrevious: () => boolean;
   /** Strzałka w górę/lewo na początku treści - fokus na poprzedni blok. */
-  onFocusPrevious?: () => boolean;
+  onFocusPrevious: () => boolean;
   /** Strzałka w dół/prawo na końcu treści - fokus na następny blok. */
-  onFocusNext?: () => boolean;
+  onFocusNext: () => boolean;
   /** Ctrl/Cmd+A przy zaznaczonej całej treści bloku - eskalacja do dokumentu. */
-  onSelectAllBlocks?: () => void;
+  onSelectAllBlocks: () => void;
   /** Shift+strzałka na krawędzi treści - zaznaczenie w poprzek bloków (WP). */
-  onExtendBlockSelection?: (dir: SelectionDirection) => boolean;
+  onExtendBlockSelection: (dir: SelectionDirection) => boolean;
 }
 
 export interface TextBlock {
   /** Aktualne propsy: edytor TipTap zapamiętuje funkcje z pierwszego renderu. */
-  props: TextBlockProps;
+  props: BlockEditorProps;
   /** Ten sam blok z inną treścią. */
   withHtml: (block: Block, html: string) => Block;
 }
@@ -60,15 +61,19 @@ const paragraph = (html: string): Block => ({
   data: { html },
 });
 
-/** Bloki w miejscu karetki: zastępują zaznaczenie, a reszta tekstu idzie za nimi. */
+/**
+ * Bloki w miejscu karetki: zastępują zaznaczenie, a reszta tekstu idzie za nimi.
+ * Bieżący blok trzyma początek tekstu, a gdy wszystko jest za karetką - całość:
+ * nagłówek, przed którym coś wklejono, nie może stać się akapitem.
+ */
 function insertAtCaret(editor: Editor, { props, withHtml }: TextBlock, blocks: Block[]): void {
   const last = blocks[blocks.length - 1];
-  if (!last || !props.onTransform) return;
+  if (!last) return;
   const { head, tail } = aroundSelection(editor);
-  props.onTransform(
-    [...(head ? [withHtml(props.block, head)] : []), ...blocks, ...(tail ? [paragraph(tail)] : [])],
-    { id: last.id, at: "end" },
-  );
+  const { block, onTransform } = props;
+  const before = head ? [withHtml(block, head)] : [];
+  const after = head ? paragraph(tail) : withHtml(block, tail);
+  onTransform([...before, ...blocks, ...(tail ? [after] : [])], { id: last.id, at: "end" });
 }
 
 /**
@@ -81,17 +86,16 @@ export function pasteIntoText(editor: Editor, event: ClipboardEvent, text: TextB
   if (!data) return false;
   const html = data.getData("text/html");
   const plain = data.getData("text/plain");
-  const canSplit = !!text.props.onTransform;
 
   const own = parseBlocksFromClipboard(html, plain);
-  if (own?.length && canSplit) {
+  if (own?.length) {
     event.preventDefault();
     insertAtCaret(editor, text, own);
     return true;
   }
 
   const images = Array.from(data.files).filter((file) => file.type.startsWith("image/"));
-  if (images.length && canSplit) {
+  if (images.length > 0) {
     event.preventDefault();
     void filesToImageBlocks(images).then((blocks) => insertAtCaret(editor, text, blocks));
     return true;
@@ -99,7 +103,7 @@ export function pasteIntoText(editor: Editor, event: ClipboardEvent, text: TextB
 
   const blocks = foreignBlocks(html, plain);
   const [only] = blocks;
-  if (canSplit && (blocks.length > 1 || (only && only.type !== "paragraph"))) {
+  if (blocks.length > 1 || (only && only.type !== "paragraph")) {
     event.preventDefault();
     insertAtCaret(editor, text, blocks);
     return true;
@@ -131,7 +135,7 @@ export function onTextKeyDown(
 
   // Pierwsze Ctrl+A zaznacza treść bloku, drugie - wszystkie bloki (jak Word).
   if (command && key.toLowerCase() === "a") {
-    if (!atStart || !atEnd || !props.onSelectAllBlocks) return false;
+    if (!atStart || !atEnd) return false;
     editor.commands.blur();
     props.onSelectAllBlocks();
     return done(true);
@@ -152,33 +156,37 @@ export function onTextKeyDown(
       (key === "ArrowRight" && atEnd);
     if (shiftKey) {
       const extend = props.onExtendBlockSelection;
-      return done(!!extend && ((back && extend(-1)) || (forward && extend(1))));
+      return done((back && extend(-1)) || (forward && extend(1)));
     }
-    return done((back && !!props.onFocusPrevious?.()) || (forward && !!props.onFocusNext?.()));
+    return done((back && props.onFocusPrevious()) || (forward && props.onFocusNext()));
   }
 
-  // Enter dzieli blok: tekst za karetką przechodzi do nowego akapitu. W liście
-  // zapisanej w akapicie (dawna treść) dzieli jej pozycję.
+  // Enter dzieli blok: tekst za karetką przechodzi do nowego akapitu, a przed
+  // całym tekstem powstaje pusty wiersz NAD blokiem. W liście zapisanej
+  // w akapicie (dawna treść) dzieli jej pozycję.
   if (key === "Enter" && !shiftKey) {
     if (editor.isActive("listItem")) return false;
+    const { block } = props;
     const { head, tail } = aroundSelection(editor);
-    if (tail && props.onTransform) {
-      const next = paragraph(tail);
-      props.onTransform([withHtml(props.block, head), next], { id: next.id, at: "start" });
+    if (!tail) {
+      if (!selection.empty) editor.commands.deleteSelection();
+      props.onInsertAfter(paragraph(""));
       return done(true);
     }
-    if (!props.onInsertAfter) return false;
-    if (!selection.empty) editor.commands.deleteSelection();
-    props.onInsertAfter(paragraph(""));
+    const next = head ? paragraph(tail) : withHtml(block, tail);
+    props.onTransform([head ? withHtml(block, head) : paragraph(""), next], {
+      id: next.id,
+      at: "start",
+    });
     return done(true);
   }
 
   if (key === "Backspace" && !shiftKey && !command) {
     if (editor.isEmpty) {
-      props.onDeleteEmpty?.();
-      return done(!!props.onDeleteEmpty);
+      props.onDeleteEmpty();
+      return done(true);
     }
-    if (selection.empty && atStart) return done(!!props.onMergeWithPrevious?.());
+    if (selection.empty && atStart) return done(props.onMergeWithPrevious());
   }
   return false;
 }

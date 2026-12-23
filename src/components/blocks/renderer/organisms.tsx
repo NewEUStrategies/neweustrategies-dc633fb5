@@ -13,7 +13,8 @@
 // wstrzykiwać tenanta do kluczy - patrz renderer/tenant.tsx.
 
 import type { BlockRenderer } from "./context";
-import { bool, num, readBlocksArray, str, strList } from "./data";
+import { bool, num, str, strList } from "./data";
+import { readChildBlocks } from "@/lib/blocks/nested";
 import { readAccountHref } from "@/lib/content-model/accountLinks";
 import type { CurrentPostAuthor } from "@/lib/content-model/postContext";
 import { readProfileCardStyle } from "@/lib/content-model/profileCardStyle";
@@ -51,8 +52,8 @@ import { PostStatsView, PostRatingView, LoginOutView, MorePostsView } from "../F
 
 /** Dwie kolumny z blokami (responsywne 1 -> 2 kolumny). */
 export const renderColumns: BlockRenderer = ({ block, cls, renderChild }) => {
-  const left = readBlocksArray(block.data.left);
-  const right = readBlocksArray(block.data.right);
+  const left = readChildBlocks(block.data, "left");
+  const right = readChildBlocks(block.data, "right");
   return (
     <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 not-prose ${cls}`}>
       <div className="prose dark:prose-invert max-w-none">{left.map((b) => renderChild(b))}</div>
@@ -65,7 +66,7 @@ export const renderColumns: BlockRenderer = ({ block, cls, renderChild }) => {
 export const renderGroup: BlockRenderer = ({ block, cls, renderChild }) => {
   const bg = str(block.data, "background");
   const padding = Math.min(120, Math.max(0, num(block.data, "padding", 16)));
-  const children = readBlocksArray(block.data.children);
+  const children = readChildBlocks(block.data, "children");
   const layout = str(block.data, "layout", "group");
   const layoutCls =
     layout === "row"
@@ -104,7 +105,7 @@ const GRID_LG_COLS = [
 export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChild }) => {
   const bg = str(block.data, "background");
   const padding = Math.min(120, Math.max(0, num(block.data, "padding", 0)));
-  const children = readBlocksArray(block.data.children);
+  const children = readChildBlocks(block.data, "children");
   // Zaokrąglenie: ułamek (np. „2.5" z ręcznie edytowanego JSON-a) dawał klasę
   // `lg:grid-cols-2.5`, której nie ma - siatka spadała wtedy do 2 kolumn.
   const cols = Math.min(6, Math.max(1, Math.round(num(block.data, "columns", 3))));

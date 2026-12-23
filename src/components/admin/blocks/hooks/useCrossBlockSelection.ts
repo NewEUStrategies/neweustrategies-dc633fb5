@@ -41,6 +41,7 @@ import {
 } from "@/lib/blocks/selectionDom";
 import { toggleInSelection } from "@/lib/blocks/selection";
 import { blockPath } from "@/lib/blocks/tree";
+import { ownsShortcut } from "@/components/admin/editor-panel/shortcutScope";
 import { canvasOwnsEvent, useCanvasStack, type CanvasRef } from "./canvasStack";
 
 /** Atrybut kanwy na czas przeciągania - CSS gasi natywne podświetlenie tekstu. */
@@ -309,7 +310,7 @@ export function useCrossBlockSelection(args: UseCrossBlockSelectionArgs): BlockS
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (!ownsShortcut(event, rootRef.current)) return;
       if (isEditableTarget(event.target)) return; // edytory inline mają swoją obsługę
       if (!ownsKeyboard(event.target)) return;
 

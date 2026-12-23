@@ -16,27 +16,23 @@
 // AKAPIT pod nim, wklejenie wielu bloków z Worda zostawia pierwszy fragment
 // jako nagłówek), a nikt tego nie sprawdzał.
 //
-// NOTA O KARETCE - KONIECZNA DO ODCZYTU ASERCJI. happy-dom nie liczy layoutu,
-// więc ProseMirror nie umie tu przestawić karetki (mapowanie selekcji z DOM-u
-// i `endOfTextblock` potrzebują prawdziwych prostokątów). Świeżo zamontowana
-// instancja ma selekcję na POCZĄTKU dokumentu bloku i taka zostaje. Każdy
-// przypadek niżej jest więc opisany dla gałęzi KARETKA-NA-POCZĄTKU - i to
-// właśnie ta gałąź niesie scalanie, usuwanie pustego bloku, wyjście strzałką
-// w lewo i eskalację zaznaczenia w tył. Świadomie NIE udajemy karetki
-// sztucznym `Range`: asercja wyglądałaby na dowód o karetce, a mierzyłaby stan
-// domyślny (ta sama decyzja i to samo uzasadnienie, co w pliku kanwy).
+// KARETKA stoi po zamontowaniu na POCZĄTKU treści. Inne miejsce ustawia
+// `karetka()` wprost w edytorze TipTap: happy-dom nie liczy layoutu, więc
+// zaznaczenia nie da się tu przestawić z DOM-u.
 //
 // GRANICE. Wszystkie fabryki `vi.mock` niesie moduł wspólny tabeli (`sonner`,
 // Radix `Select`/`Switch`, `<Link>` routera, klient Supabase, `fetch`),
 // dlatego jego import jest PIERWSZY. i18n PRAWDZIWE. Żadnej atrapy TipTapa,
 // `@/lib/blocks/*` ani komponentów rodzeństwa - to warstwy pod testem.
 import { describe, expect, it, vi } from "vitest";
+import type { Editor } from "@tiptap/core";
 import { fireEvent } from "@testing-library/react";
 
 import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block } from "@/lib/blocks/types";
 import { HeadingBlock } from "../Heading";
 import { ParagraphBlock } from "../Paragraph";
+import type { BlockEditorProps } from "../textEditing";
 
 function naglowek(text: string, level = 2): Block {
   return { id: "h1", type: "heading", data: { text, level } };
@@ -52,6 +48,17 @@ function pole(container: HTMLElement): HTMLElement {
   if (!(el instanceof HTMLElement)) throw new Error("brak pola edycji");
   return el;
 }
+
+/** Zaznaczenie w treści, liczone od 1; bez `to` - sama karetka. */
+function karetka(el: HTMLElement, from: number, to = from): void {
+  (el as HTMLElement & { editor: Editor }).editor.commands.setTextSelection({ from, to });
+}
+
+const nowyAkapit = (html: string) => ({
+  id: expect.any(String),
+  type: "paragraph",
+  data: { html },
+});
 
 /**
  * Zdarzenie wklejenia z podanym schowkiem. `fireEvent.paste` w happy-dom nie
@@ -71,9 +78,9 @@ function wklej(el: HTMLElement, dane: { html?: string; plain?: string; files?: F
 /** Handlery przekazywane edytorowi - każdy policzalny. */
 function handlery() {
   return {
-    onChange: vi.fn(),
-    onTransform: vi.fn(),
-    onInsertAfter: vi.fn(),
+    onChange: vi.fn<BlockEditorProps["onChange"]>(),
+    onTransform: vi.fn<BlockEditorProps["onTransform"]>(),
+    onInsertAfter: vi.fn<BlockEditorProps["onInsertAfter"]>(),
     onDeleteEmpty: vi.fn(),
     onMergeWithPrevious: vi.fn(() => true),
     onFocusPrevious: vi.fn(() => true),
@@ -83,22 +90,15 @@ function handlery() {
   };
 }
 
-/**
- * Nadpisania zestawu handlerów. `undefined` jest tu ZNACZĄCE: tak wygląda
- * edytor osadzony bez danego uchwytu (np. akapit w bloku zagnieżdżonym nie
- * dostaje `onExtendBlockSelection`), a to inna gałąź niż uchwyt, który
- * ODMAWIA. Oba stany muszą mieć dowód, więc typ dopuszcza brak wartości.
- */
 type Handlery = ReturnType<typeof handlery>;
-type Nadpisania = { [K in keyof Handlery]?: Handlery[K] | undefined };
 
-function zamontujNaglowek(block: Block, nadpisz: Nadpisania = {}) {
+function zamontujNaglowek(block: Block, nadpisz: Partial<Handlery> = {}) {
   const h: Handlery = { ...handlery(), ...nadpisz };
   const view = renderEditor((props) => <HeadingBlock {...props} {...h} />, block);
   return { ...view, h, pole: pole(view.container) };
 }
 
-function zamontujAkapit(block: Block, nadpisz: Nadpisania = {}) {
+function zamontujAkapit(block: Block, nadpisz: Partial<Handlery> = {}) {
   const h: Handlery = { ...handlery(), ...nadpisz };
   const view = renderEditor((props) => <ParagraphBlock {...props} {...h} />, block);
   return { ...view, h, pole: pole(view.container) };
@@ -129,13 +129,9 @@ describe("nagłówek - montowanie i poziom", () => {
     expect(container.textContent).not.toContain("undefined");
   });
 
-  it("wyrównanie z danych bloku trafia na kontener treści", () => {
-    const { container } = zamontujNaglowek({
-      id: "h1",
-      type: "heading",
-      data: { text: "T", level: 2, align: "center" },
-    });
-    expect(container.querySelector("[data-heading-level]")?.className).toContain("center");
+  it("wyrównanie z opcji bloku trafia na kontener treści, jak na stronie", () => {
+    const { container } = zamontujNaglowek({ ...naglowek("T"), style: { align: "center" } });
+    expect(container.querySelector("[data-heading-level]")?.className).toContain("text-center");
   });
 
   it("kolor spoza dziedziny CSS jest ODRZUCANY, a nie wstawiany w styl", () => {
@@ -152,16 +148,31 @@ describe("nagłówek - montowanie i poziom", () => {
 });
 
 describe("nagłówek - klawiatura", () => {
-  it("Enter tworzy AKAPIT pod nagłówkiem i przenosi do niego ogon treści", () => {
-    // Parytet z WordPressem: Enter w nagłówku nie tworzy drugiego nagłówka.
-    // Karetka stoi na początku, więc do nowego akapitu idzie cała treść.
+  it("Enter w środku dzieli nagłówek: początek nim zostaje, reszta idzie do akapitu", () => {
     const { h, pole } = zamontujNaglowek(naglowek("Tytuł sekcji"));
+    karetka(pole, 7);
     fireEvent.keyDown(pole, { key: "Enter" });
-    expect(h.onInsertAfter).toHaveBeenCalledTimes(1);
-    const nowy = h.onInsertAfter.mock.calls[0][0] as Block;
-    expect(nowy.type).toBe("paragraph");
-    expect(String(nowy.data.html)).toContain("Tytuł sekcji");
-    expect(nowy.id).not.toBe("h1");
+    const [bloki, cel] = h.onTransform.mock.calls[0];
+    expect(bloki).toEqual([naglowek("Tytuł"), nowyAkapit("<p>sekcji</p>")]);
+    expect(cel).toEqual({ id: bloki[1].id, at: "start" });
+  });
+
+  it("Enter przed całym tekstem daje pusty wiersz NAD nagłówkiem, który zostaje sobą", () => {
+    const { h, pole } = zamontujNaglowek(naglowek("Tytuł sekcji", 3));
+    fireEvent.keyDown(pole, { key: "Enter" });
+    expect(h.onTransform).toHaveBeenCalledExactlyOnceWith(
+      [nowyAkapit(""), naglowek("Tytuł sekcji", 3)],
+      { id: "h1", at: "start" },
+    );
+    expect(h.onInsertAfter).not.toHaveBeenCalled();
+  });
+
+  it("Enter z zaznaczonym końcem treści usuwa go i zaczyna pusty akapit pod spodem", () => {
+    const { h, pole } = zamontujNaglowek(naglowek("Tytuł sekcji"));
+    karetka(pole, 6, 13);
+    fireEvent.keyDown(pole, { key: "Enter" });
+    expect(h.onChange).toHaveBeenLastCalledWith(naglowek("Tytuł"));
+    expect(h.onInsertAfter).toHaveBeenCalledExactlyOnceWith(nowyAkapit(""));
   });
 
   it("Shift+Enter NIE tworzy nowego bloku (miękki łamany wiersz)", () => {
@@ -242,7 +253,7 @@ describe("nagłówek - klawiatura", () => {
     const { h, pole } = zamontujNaglowek(naglowek(""));
     fireEvent.keyDown(pole, { key: "Enter" });
     expect(h.onInsertAfter).toHaveBeenCalledTimes(1);
-    const nowy = h.onInsertAfter.mock.calls[0][0] as Block;
+    const nowy = h.onInsertAfter.mock.calls[0][0];
     expect(nowy.data.html).toBe("");
   });
 
@@ -303,34 +314,27 @@ describe("nagłówek - klawiatura", () => {
     expect(h.onDeleteEmpty).not.toHaveBeenCalled();
     expect(container.querySelector("[data-heading-level]")?.textContent).toContain("Tytuł");
   });
-
-  it("BEZ uchwytu zaznaczenia w poprzek bloków Shift+strzałka nie rusza dokumentu", () => {
-    // Nagłówek osadzony bez `onExtendBlockSelection` (np. w bloku
-    // zagnieżdżonym) nie ma prawa awaryjnie przeskoczyć na sąsiedni blok -
-    // gałąź zaznaczenia blokowego po prostu nie istnieje.
-    const { h, pole } = zamontujNaglowek(naglowek("Tytuł"), {
-      onExtendBlockSelection: undefined,
-    });
-    fireEvent.keyDown(pole, { key: "ArrowLeft", shiftKey: true });
-    expect(h.onFocusPrevious).not.toHaveBeenCalled();
-    expect(h.onFocusNext).not.toHaveBeenCalled();
-    expect(h.onInsertAfter).not.toHaveBeenCalled();
-  });
 });
 
 describe("nagłówek - wklejanie", () => {
-  it("wklejenie WIELU bloków z Worda zostawia nagłówek i dokłada resztę jako bloki", () => {
+  it.each([
+    ["przed tekstem", 1, [], [naglowek("Tytuł")]],
+    ["w środku", 3, [naglowek("Ty")], [nowyAkapit("<p>tuł</p>")]],
+    ["za tekstem", 6, [naglowek("Tytuł")], []],
+  ])("kilka bloków z Worda %s: nagłówek zostaje nagłówkiem", (_gdzie, pozycja, przed, za) => {
     const { h, pole } = zamontujNaglowek(naglowek("Tytuł"));
+    karetka(pole, pozycja);
     wklej(pole, {
-      html: '<html><body><h2 class="MsoNormal">Nowy tytuł</h2><p class="MsoNormal">Akapit pierwszy</p><p class="MsoNormal">Akapit drugi</p></body></html>',
-      plain: "Nowy tytuł\nAkapit pierwszy\nAkapit drugi",
+      html: '<html><body><h2 class="MsoNormal">Sekcja</h2><p class="MsoNormal">Pierwszy</p></body></html>',
+      plain: "Sekcja\nPierwszy",
     });
-    expect(h.onTransform).toHaveBeenCalledTimes(1);
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
-    // Pierwszy element to WCIĄŻ ten sam nagłówek (to samo `id`) - redaktor nie
-    // traci bloku, w którym stoi.
-    expect(bloki[0].id).toBe("h1");
-    expect(bloki.length).toBeGreaterThan(1);
+    const [bloki, cel] = h.onTransform.mock.calls[0];
+    const wklejone = [
+      expect.objectContaining({ type: "heading" }),
+      expect.objectContaining({ type: "paragraph" }),
+    ];
+    expect(bloki).toEqual([...przed, ...wklejone, ...za]);
+    expect(cel).toEqual({ id: bloki[przed.length + 1].id, at: "end" });
   });
 
   it("wklejenie zwykłego tekstu (bez znaczników) NIE przekształca bloku", () => {
@@ -339,23 +343,20 @@ describe("nagłówek - wklejanie", () => {
     expect(h.onTransform).not.toHaveBeenCalled();
   });
 
-  it("wklejenie kilku AKAPITÓW (bez nagłówka na czele) zachowuje WSZYSTKIE", () => {
-    // Gałąź `blocks[0].type !== "heading"`: gdy schowek nie zaczyna się od
-    // nagłówka, nie ma czego „zużyć" na bieżący blok, więc żaden akapit nie
-    // może wypaść. Przy pomyłce w tym warunku redaktor traci pierwszy akapit.
+  it("wklejenie kilku AKAPITÓW zachowuje WSZYSTKIE", () => {
     const { h, pole } = zamontujNaglowek(naglowek("Tytuł"));
     wklej(pole, {
       html: '<html><body><p class="MsoNormal">Pierwszy</p><p class="MsoNormal">Drugi</p></body></html>',
       plain: "Pierwszy\nDrugi",
     });
     expect(h.onTransform).toHaveBeenCalledTimes(1);
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
-    expect(bloki[0].id).toBe("h1");
+    const [bloki] = h.onTransform.mock.calls[0];
     expect(bloki).toHaveLength(3);
-    expect(bloki.slice(1).map((b) => String(b.data.html))).toEqual([
+    expect(bloki.slice(0, 2).map((b) => String(b.data.html))).toEqual([
       expect.stringContaining("Pierwszy"),
       expect.stringContaining("Drugi"),
     ]);
+    expect(bloki[2]).toEqual(naglowek("Tytuł"));
   });
 
   it("wklejenie JEDNEGO akapitu z Worda wchodzi w TREŚĆ nagłówka, bez nowych bloków", () => {
@@ -370,8 +371,8 @@ describe("nagłówek - wklejanie", () => {
     expect(container.querySelector("[data-heading-level]")?.textContent).toContain("Grubo");
     expect(container.querySelector("[data-heading-level] strong")).not.toBeNull();
     // Zapis do dokumentu niesie znacznik, a nie sam tekst.
-    const zapis = h.onChange.mock.calls.at(-1)?.[0] as Block;
-    expect(String(zapis.data.text)).toContain("<strong>");
+    const zapis = h.onChange.mock.calls.at(-1)?.[0];
+    expect(String(zapis?.data.text)).toContain("<strong>");
   });
 
   it("wklejenie samego PUSTEGO akapitu nie kasuje tytułu i nie robi bloków", () => {
@@ -383,33 +384,20 @@ describe("nagłówek - wklejanie", () => {
     expect(h.onTransform).not.toHaveBeenCalled();
     expect(container.querySelector("[data-heading-level]")?.textContent).toContain("Tytuł");
   });
-
-  it("BEZ uchwytu przekształcenia wiele bloków wchodzi w nagłówek jako jeden wiersz", () => {
-    // Nagłówek osadzony bez `onTransform` (blok zagnieżdżony) nie może utworzyć
-    // rodzeństwa, więc struktura schowka spłaszcza się do treści nagłówka.
-    // Alternatywą byłoby ciche zgubienie wklejki.
-    const { container, pole } = zamontujNaglowek(naglowek(""), { onTransform: undefined });
-    wklej(pole, {
-      html: '<html><body><p class="MsoNormal">Pierwszy</p><p class="MsoNormal">Drugi</p></body></html>',
-      plain: "Pierwszy\nDrugi",
-    });
-    const tresc = container.querySelector("[data-heading-level]")?.textContent ?? "";
-    expect(tresc).toContain("Pierwszy");
-    expect(tresc).toContain("Drugi");
-  });
 });
 
 describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
   // Kanwa ma własne dowody na Enter/Backspace/strzałki (patrz nagłówek pliku).
   // Tutaj są gałęzie, których kanwa NIE dotyka: menu ukośnika, skrót
   // markdownowy i wklejanie w trzech odmianach.
-  it("Enter dzieli akapit i cały ogon idzie do NOWEGO akapitu", () => {
-    const { h, pole } = zamontujAkapit(akapit("<p>alfa beta</p>"));
+  it("Enter dzieli akapit razem z formatowaniem po obu stronach", () => {
+    const { h, pole } = zamontujAkapit(akapit("<p>alfa <strong>beta gamma</strong></p>"));
+    karetka(pole, 11);
     fireEvent.keyDown(pole, { key: "Enter" });
-    expect(h.onInsertAfter).toHaveBeenCalledTimes(1);
-    const nowy = h.onInsertAfter.mock.calls[0][0] as Block;
-    expect(nowy.type).toBe("paragraph");
-    expect(String(nowy.data.html)).toContain("alfa beta");
+    expect(h.onTransform.mock.calls[0][0]).toEqual([
+      akapit("<p>alfa <strong>beta </strong></p>"),
+      nowyAkapit("<p><strong>gamma</strong></p>"),
+    ]);
   });
 
   it("Backspace na PUSTYM akapicie usuwa blok", () => {
@@ -438,7 +426,7 @@ describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
       plain: "Pierwszy\nDrugi\nTrzeci",
     });
     expect(h.onTransform).toHaveBeenCalledTimes(1);
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
+    const bloki = h.onTransform.mock.calls[0][0];
     expect(bloki.length).toBeGreaterThan(1);
   });
 
@@ -467,7 +455,7 @@ describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
       plain: "Pierwszy\nDrugi",
     });
     expect(h.onTransform).toHaveBeenCalledTimes(1);
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
+    const bloki = h.onTransform.mock.calls[0][0];
     expect(bloki.length).toBeGreaterThanOrEqual(2);
     expect(bloki.every((b) => typeof b.type === "string" && b.id)).toBe(true);
   });
@@ -480,9 +468,8 @@ describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
       html: "<!-- wp:paragraph --><p>Wklejone</p><!-- /wp:paragraph -->",
       plain: "Wklejone",
     });
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
-    expect(bloki[0].id).toBe("p1");
-    expect(String(bloki[0].data.html)).toContain("już napisane");
+    const bloki = h.onTransform.mock.calls[0][0];
+    expect(bloki.at(-1)).toEqual(akapit("<p>już napisane</p>"));
   });
 
   it("wklejenie PLIKU graficznego ze schowka tworzy blok obrazu", async () => {
@@ -492,7 +479,7 @@ describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
     const plik = new File([new Uint8Array([1, 2, 3])], "zrzut.png", { type: "image/png" });
     wklej(pole, { files: [plik] });
     await vi.waitFor(() => expect(h.onTransform).toHaveBeenCalledTimes(1));
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
+    const bloki = h.onTransform.mock.calls[0][0];
     expect(bloki.some((b) => b.type === "image")).toBe(true);
     const obraz = bloki.find((b) => b.type === "image");
     expect(String(obraz?.data.url)).toMatch(/^data:image\//);
@@ -508,9 +495,8 @@ describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
     const plik = new File([new Uint8Array([1, 2, 3])], "zrzut.png", { type: "image/png" });
     wklej(pole, { files: [plik] });
     await vi.waitFor(() => expect(h.onTransform).toHaveBeenCalledTimes(1));
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
-    expect(bloki[0].id).toBe("p1");
-    expect(String(bloki[0].data.html)).toContain("już napisane");
+    const bloki = h.onTransform.mock.calls[0][0];
+    expect(bloki.at(-1)).toEqual(akapit("<p>już napisane</p>"));
     expect(bloki.some((b) => b.type === "image")).toBe(true);
   });
 
@@ -548,9 +534,8 @@ describe("akapit - klawiatura i wklejanie na poziomie samego edytora", () => {
       plain: "Sekcja\nPierwszy",
     });
     expect(h.onTransform).toHaveBeenCalledTimes(1);
-    const bloki = h.onTransform.mock.calls[0][0] as Block[];
-    expect(bloki[0].id).toBe("p1");
-    expect(String(bloki[0].data.html)).toContain("już napisane");
+    const bloki = h.onTransform.mock.calls[0][0];
+    expect(bloki.at(-1)).toEqual(akapit("<p>już napisane</p>"));
     expect(bloki.length).toBeGreaterThan(2);
   });
 
@@ -655,14 +640,5 @@ describe("akapit - strzałki, Ctrl+A i eskalacja zaznaczenia", () => {
     expect(h.onFocusNext).toHaveBeenCalledTimes(1);
     expect(h.onInsertAfter).not.toHaveBeenCalled();
     expect(h.onDeleteEmpty).not.toHaveBeenCalled();
-  });
-
-  it("BEZ uchwytu zaznaczenia w poprzek bloków Shift+strzałka nie rusza dokumentu", () => {
-    const { h, pole } = zamontujAkapit(akapit("<p>alfa</p>"), {
-      onExtendBlockSelection: undefined,
-    });
-    fireEvent.keyDown(pole, { key: "ArrowLeft", shiftKey: true });
-    expect(h.onFocusPrevious).not.toHaveBeenCalled();
-    expect(h.onInsertAfter).not.toHaveBeenCalled();
   });
 });

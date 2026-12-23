@@ -1,12 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
+  CHILD_KEYS,
   blocksInOrder,
   childBlocks,
   containerLists,
   readChildBlocks,
   withChildBlocks,
 } from "@/lib/blocks/nested";
-import { IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
+import { BLOCK_SPECS, IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
 import type { Block, Json } from "@/lib/blocks/types";
 
 const child = (id: string): Block => ({ id, type: "paragraph", data: { html: id } });
@@ -22,6 +23,16 @@ describe("readChildBlocks / withChildBlocks", () => {
     expect(readChildBlocks({}, "children")).toEqual([]);
     expect(readChildBlocks({ children: "nie tablica" }, "children")).toEqual([]);
     expect(readChildBlocks(undefined, "children")).toEqual([]);
+  });
+
+  it("dziecko bez treści dostaje pustą, a poprawne zostaje tym samym obiektem", () => {
+    const good = child("a") as unknown as Json;
+    const read = readChildBlocks(
+      { children: [good, { id: "b", type: "list" }, { id: "c", type: { pl: "x" }, data: {} }] },
+      "children",
+    );
+    expect(read[0]).toBe(good);
+    expect(read.slice(1)).toEqual([{ id: "b", type: "list", data: {} }]);
   });
 
   it("writes children under the requested key without touching other data", () => {
@@ -41,10 +52,12 @@ describe("kontenery", () => {
   });
 
   it("zna każdy zarejestrowany blok, który trzyma dzieci", () => {
-    const containers = IMPLEMENTED_BLOCKS.filter(
-      ({ create }) => containerLists(create().type).length > 0,
-    ).map(({ type }) => type);
-    expect(containers.sort()).toEqual(["columns", "grid", "group", "row", "stack"]);
+    const holding = IMPLEMENTED_BLOCKS.filter((type) => {
+      const { data } = BLOCK_SPECS[type].create();
+      return CHILD_KEYS.some((key) => Array.isArray(data[key]));
+    });
+    expect(holding.length).toBeGreaterThan(0);
+    expect(holding).toEqual(IMPLEMENTED_BLOCKS.filter((type) => containerLists(type).length > 0));
   });
 
   it("kolejność czytania: kontener, lewa kolumna, prawa, reszta dokumentu", () => {

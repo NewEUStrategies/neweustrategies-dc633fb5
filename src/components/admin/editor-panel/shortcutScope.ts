@@ -1,4 +1,4 @@
-// Do kogo należy skrót klawiszowy.
+// Do kogo należy skrót klawiszowy (albo zdarzenie schowka).
 //
 // Edytory słuchają klawiatury na `window`, więc dostają też klawisze wciśnięte
 // w oknie NAD nimi: Delete w oknie wyboru obrazu usuwał zaznaczony widget,
@@ -21,7 +21,7 @@ const FIELD = 'input, textarea, select, [contenteditable="true"]';
  * kroku dokumentu. Pole POZA edytorem (tytuł wpisu, SEO) ma swojego właściciela:
  * Ctrl+Z w tytule nie może cofać treści, a Delete usuwać zaznaczonego elementu.
  */
-export function ownsShortcut(event: KeyboardEvent, root: Element | null): boolean {
+export function ownsShortcut(event: Event, root: Element | null): boolean {
   if (event.defaultPrevented) return false;
   const target = event.target instanceof Element ? event.target : null;
   const dialog = target?.closest('[role="dialog"], [role="alertdialog"]');

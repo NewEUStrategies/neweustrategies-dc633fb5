@@ -8,6 +8,7 @@
 import { useMemo, useRef } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { keepFocusAfterMove } from "@/components/admin/editor-panel/keepFocus";
+import { str } from "@/components/blocks/renderer/data";
 import { regenerateBlockIds } from "@/lib/blocks/clipboard";
 import {
   blockElement,
@@ -66,20 +67,20 @@ export interface BlockTree {
 function mergedPrevious(prev: Block, current: Block): { block: Block; caret: number } | null {
   const incoming =
     current.type === "paragraph"
-      ? innerInlineHtml(String(current.data.html ?? ""))
+      ? innerInlineHtml(str(current.data, "html"))
       : current.type === "heading"
-        ? String(current.data.text ?? "")
+        ? str(current.data, "text")
         : null;
   if (incoming === null) return null;
   if (prev.type === "paragraph") {
-    const merged = mergeInlineIntoHtml(String(prev.data.html ?? ""), incoming);
+    const merged = mergeInlineIntoHtml(str(prev.data, "html"), incoming);
     return {
       block: { ...prev, data: { ...prev.data, html: merged.html } },
       caret: merged.caretOffset,
     };
   }
   if (prev.type === "heading") {
-    const text = String(prev.data.text ?? "");
+    const text = str(prev.data, "text");
     return {
       block: { ...prev, data: { ...prev.data, text: `${text}${incoming}` } },
       caret: htmlTextLength(text),
@@ -89,7 +90,7 @@ function mergedPrevious(prev: Block, current: Block): { block: Block; caret: num
 }
 
 const isEmptyParagraph = (block: Block): boolean =>
-  block.type === "paragraph" && innerInlineHtml(String(block.data.html ?? "")) === "";
+  block.type === "paragraph" && innerInlineHtml(str(block.data, "html")) === "";
 
 export function useBlockTree({ doc, activeId, onChange, onSelect }: Args): BlockTree {
   // Dokument aktualizuje się tu OPTYMISTYCZNIE, przed renderem rodzica, więc

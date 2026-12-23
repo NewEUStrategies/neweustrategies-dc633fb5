@@ -1,5 +1,6 @@
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
+import { displayText } from "@/lib/content-model/displayText";
 import { toJson } from "@/lib/content-model/json";
 import type { Block } from "@/lib/blocks/types";
 import { bool } from "@/components/blocks/renderer/data";
@@ -14,7 +15,7 @@ interface Props {
 function readRows(block: Block): string[][] {
   const raw = block.data.rows;
   if (!Array.isArray(raw)) return [[""]];
-  return raw.map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? "")) : [""]));
+  return raw.map((r) => (Array.isArray(r) ? r.map(displayText) : [""]));
 }
 
 /** Metadane komórek z importu (spans/aligns) - trzymane równolegle do `rows`. */

@@ -9,6 +9,7 @@ import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { jsonList, num, objList, str } from "@/components/blocks/renderer/data";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { displayText } from "@/lib/content-model/displayText";
 import { toJson } from "@/lib/content-model/json";
 import type { Json } from "@/lib/blocks/types";
 import type { BlockFormProps } from "../blockFields";
@@ -25,18 +26,17 @@ interface Row {
 }
 
 const NO_COLUMN = -1;
-const cellText = (value: Json | undefined): string => String(value ?? "");
 
 export function ComparisonTableEditor({ block, onChange }: BlockFormProps) {
   const { t } = useTranslation();
   const { data } = block;
   const columns = jsonList(data, "columns").map((name, from): Column => ({
-    name: cellText(name),
+    name: displayText(name),
     from,
   }));
   const rows = objList(data, "rows", (row): Row => {
     const values = jsonList(row, "values");
-    return { feature: str(row, "feature"), values: columns.map((_, i) => cellText(values[i])) };
+    return { feature: str(row, "feature"), values: columns.map((_, i) => displayText(values[i])) };
   });
   const featured = num(data, "featuredIndex", NO_COLUMN);
 

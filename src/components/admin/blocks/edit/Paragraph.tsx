@@ -12,6 +12,7 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
+import { str } from "@/components/blocks/renderer/data";
 import { reapplyPendingBlockFocus } from "@/lib/blocks/focus";
 import { applyMarkdownShortcut, markdownShortcut } from "@/lib/blocks/markdown";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
@@ -27,7 +28,7 @@ import {
   pasteIntoText,
   syncContent,
   type TextBlock,
-  type TextBlockProps,
+  type BlockEditorProps,
 } from "./textEditing";
 
 const withHtml = (block: Block, html: string): Block => ({
@@ -43,16 +44,20 @@ const withHtml = (block: Block, html: string): Block => ({
  */
 const INPUT_RULES = ["bold", "italic", "strike", "code"];
 
-export function ParagraphBlock(props: TextBlockProps) {
-  const { block, isActive = false } = props;
+export function ParagraphBlock(props: BlockEditorProps) {
+  const { block, isActive } = props;
   const { t } = useTranslation();
-  const html = String(block.data.html ?? "");
+  const html = str(block.data, "html");
   const text = useRef<TextBlock>({ props, withHtml });
   text.current.props = props;
 
   const [slashQuery, setSlashQuery] = useState<string | null>(null);
+  // Szybsze pisanie niż render: „n" w „/n" musi wiedzieć, że menu już jest otwarte.
   const slashOpen = useRef(false);
-  slashOpen.current = slashQuery !== null;
+  const showSlashMenu = (query: string | null) => {
+    slashOpen.current = query !== null;
+    setSlashQuery(query);
+  };
   const slashMenu = useRef<SlashMenuHandle>(null);
 
   const editor: Editor | null = useEditor({
@@ -101,7 +106,7 @@ export function ParagraphBlock(props: TextBlockProps) {
       const { doc, selection, schema } = ed.state;
       const typed = doc.content.size > transaction.before.content.size;
 
-      if (typed && onTransform && doc.childCount === 1 && selection.empty) {
+      if (typed && doc.childCount === 1 && selection.empty) {
         const shortcut = markdownShortcut(doc.textBetween(0, selection.from, " "));
         if (shortcut) {
           const rest = doc.slice(selection.from, doc.content.size).content;
@@ -113,14 +118,14 @@ export function ParagraphBlock(props: TextBlockProps) {
       if (slashOpen.current || typed) {
         const query = parseSlashQuery(ed.getText());
         // Menu otwiera samo „/", a zamknięte przez Escape nie wraca przy pisaniu.
-        if (slashOpen.current || query === "") setSlashQuery(query);
+        if (slashOpen.current || query === "") showSlashMenu(query);
       }
     },
   });
 
   // Klik w inny blok zamyka menu.
   useEffect(() => {
-    if (!isActive) setSlashQuery(null);
+    if (!isActive) showSlashMenu(null);
   }, [isActive]);
 
   // Zmiana z zewnątrz (cofnięcie, przekształcenie). Fokus, który czekał na tę
@@ -150,15 +155,15 @@ export function ParagraphBlock(props: TextBlockProps) {
         </p>
       ) : null}
 
-      {slashQuery !== null && props.onTransform ? (
+      {slashQuery !== null ? (
         <SlashMenu
           ref={slashMenu}
           query={slashQuery}
           input={editor.view.dom}
-          onClose={() => setSlashQuery(null)}
+          onClose={() => showSlashMenu(null)}
           onPick={(type) => {
-            setSlashQuery(null);
-            text.current.props.onTransform?.([BLOCK_SPECS[type].create()]);
+            showSlashMenu(null);
+            text.current.props.onTransform([BLOCK_SPECS[type].create()]);
           }}
         />
       ) : null}

@@ -15,6 +15,7 @@ import {
 import { Facebook, Instagram, Youtube, Linkedin, Github } from "@/lib/icons/brandIcons";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { formatIntrinsicSize, parseIntrinsicSize } from "@/lib/media/intrinsicSize";
+import { displayText } from "@/lib/content-model/displayText";
 import { parseEmbedUrl, isIframeEmbed } from "@/lib/blocks/embed";
 import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
@@ -414,12 +415,6 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
 // Tabela
 // ---------------------------------------------------------------------------
 
-/** Tekst komórki tabeli: napis bez zmian, liczba / wartość logiczna jako tekst, reszta pusto. */
-function cellText(c: unknown): string {
-  if (typeof c === "string") return c;
-  return typeof c === "number" || typeof c === "boolean" ? String(c) : "";
-}
-
 /**
  * Tabela z opcjonalnym wierszem nagłówka (komórki mogą nieść przypisy).
  * Obsługuje metadane z importu Worda / Excela: `spans` (`[colSpan, rowSpan]`
@@ -430,7 +425,7 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
   // Komórka to tekst; liczby / wartości logiczne (import arkusza) zamieniamy na
   // tekst, a obiekt lub tablica (uszkodzone dane) daje pustą komórkę zamiast
   // dosłownego „[object Object]" w publikacji.
-  const rows: string[][] = rowsRaw.map((r) => (Array.isArray(r) ? r.map(cellText) : []));
+  const rows: string[][] = rowsRaw.map((r) => (Array.isArray(r) ? r.map(displayText) : []));
   const header = bool(block.data, "header", false);
   if (rows.length === 0) return null;
   const spansRaw = Array.isArray(block.data.spans) ? block.data.spans : [];

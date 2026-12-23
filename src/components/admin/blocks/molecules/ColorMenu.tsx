@@ -1,6 +1,6 @@
 // Kolor tekstu i zakreślacz na pasku bloku: nazwane próbki, własny kolor
 // i powrót do domyślnego.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import type { PanelIcon } from "@/components/admin/editor-panel/types";
@@ -50,6 +50,31 @@ interface Props {
   onPick: (color: string | null) => void;
 }
 
+/**
+ * Próbnik przeglądarki. Reactowe `onChange` strzela przy każdym ruchu myszy,
+ * a pierwszy taki zapis oddawał fokus tekstowi i zamykał próbnik w pół wyboru.
+ * Natywne `change` przychodzi raz, po zatwierdzeniu koloru.
+ */
+function CustomColor({ value = "", onPick }: { value?: string; onPick: (color: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(onPick);
+  latest.current = onPick;
+  useEffect(() => {
+    const el = input.current;
+    const commit = () => el && latest.current(el.value);
+    el?.addEventListener("change", commit);
+    return () => el?.removeEventListener("change", commit);
+  }, []);
+  return (
+    <input
+      ref={input}
+      type="color"
+      defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : "#111111"}
+      className="h-7 w-9 cursor-pointer rounded border border-border bg-transparent p-0.5"
+    />
+  );
+}
+
 export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -72,6 +97,7 @@ export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
         </button>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={label}
         align="start"
         // Wybór koloru oddaje fokus tekstowi (`onPick`), a nie przyciskowi.
         onCloseAutoFocus={(e) => e.preventDefault()}
@@ -97,12 +123,7 @@ export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
         </div>
         <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-2 text-[12px]">
-            <input
-              type="color"
-              value={/^#[0-9a-f]{6}$/i.test(value ?? "") ? value : "#111111"}
-              onChange={(e) => onPick(e.target.value)}
-              className="h-7 w-9 cursor-pointer rounded border border-border bg-transparent p-0.5"
-            />
+            <CustomColor value={value} onPick={pick} />
             {t("blocks.toolbar.colorCustom")}
           </label>
           <button

@@ -212,9 +212,8 @@ describe("adaptery list treści i taksonomii", () => {
   });
 
   it("chmura tagów, kategorie, archiwa i kalendarz dostają opcje z bloku", () => {
-    expect(propsOf("tag-cloud", { count: "12", showCount: true }, "TagCloudView")).toEqual({
+    expect(propsOf("tag-cloud", { count: "12" }, "TagCloudView")).toEqual({
       count: 12,
-      showCount: true,
       lang: "en",
     });
     expect(propsOf("categories-list", { layout: "dropdown" }, "TaxonomyListView")).toMatchObject({

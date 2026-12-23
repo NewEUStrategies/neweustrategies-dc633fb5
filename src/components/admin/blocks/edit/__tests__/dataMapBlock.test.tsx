@@ -7,8 +7,7 @@
 //   * odniesienia mapy: pochodzenie liczb, źródła, podpis, data danych, `n`,
 //     trzy zdania - te same klocki co przy wykresie (`dataVizShared`);
 //   * nowa mapa z rejestru startuje od klas (niebieski, 5 klas, kwantyle),
-//     a treść bez tych kluczy zostaje skalą ciągłą (wygląd opublikowany);
-//   * niezmienniki tabeli edytorów (`defineBlockEditMatrix`) dla tego bloku.
+//     a treść bez tych kluczy zostaje skalą ciągłą (wygląd opublikowany).
 //
 // GRANICE. Mocki i render niesie moduł wspólny tabeli edytorów, dlatego jego
 // import jest PIERWSZY. Zasób geometrii serwuje `installWidgetGateFetch`
@@ -16,7 +15,7 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
-import { defineBlockEditMatrix, renderEditor } from "./blockEditMatrix.shared";
+import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, Json } from "@/lib/blocks/types";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { parseDataMapConfig } from "@/lib/charts/parse";
@@ -167,5 +166,3 @@ describe("odniesienia mapy", () => {
     expect(screen.getByRole("combobox", { name: "Pochodzenie liczb" })).toBeInTheDocument();
   });
 });
-
-defineBlockEditMatrix([["DataMapBlock", DataMapBlock, "data-map"]]);

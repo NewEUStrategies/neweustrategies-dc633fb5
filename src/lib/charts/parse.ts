@@ -88,7 +88,7 @@ export function parseChartSeries(raw: Json | undefined, categoriesCount: number)
     );
     const slotRaw = num(o.colorSlot);
     out.push({
-      name: String(o.name ?? ""),
+      name: text(o.name),
       values,
       colorSlot:
         slotRaw !== null && slotRaw >= 1 && slotRaw <= MAX_COLOR_SLOT
@@ -102,7 +102,7 @@ export function parseChartSeries(raw: Json | undefined, categoriesCount: number)
 export function parseChartConfig(data: Record<string, Json>): ChartConfig {
   const categories = (Array.isArray(data.categories) ? data.categories : [])
     .slice(0, MAX_CATEGORIES)
-    .map((c) => String(c ?? ""));
+    .map(text);
   const heightRaw = num(data.height);
   // `variant` (toolbar szybkiego przełączania w edytorze bloków) ma
   // pierwszeństwo nad `kind`, ale WYŁĄCZNIE gdy jest znanym rodzajem wykresu.
@@ -206,7 +206,7 @@ export function parseChartBand(raw: Json | undefined): ChartBand | null {
   const a = num(o.min);
   const b = num(o.max);
   if (a === null || b === null) return null;
-  const sourceId = String(o.sourceId ?? "").trim();
+  const sourceId = text(o.sourceId).trim();
   return {
     min: Math.min(a, b),
     max: Math.max(a, b),
@@ -233,20 +233,20 @@ export function parseChartSources(raw: Json | undefined): ChartSource[] {
   const seen = new Set<string>();
   for (const item of raw.slice(0, MAX_CHART_SOURCES)) {
     const o = asRecord(item);
-    const title = String(o.title ?? "").trim();
-    const url = String(o.url ?? "").trim();
+    const title = text(o.title).trim();
+    const url = text(o.url).trim();
     if (title === "" && url === "") continue;
-    let id = String(o.id ?? "").trim() || `s${out.length + 1}`;
+    let id = text(o.id).trim() || `s${out.length + 1}`;
     while (seen.has(id)) id = `${id}-${out.length + 1}`;
     seen.add(id);
     out.push({
       id,
-      author: String(o.author ?? "").trim(),
+      author: text(o.author).trim(),
       title,
-      container: String(o.container ?? "").trim(),
-      publisher: String(o.publisher ?? "").trim(),
-      published: String(o.published ?? "").trim(),
-      accessed: String(o.accessed ?? "").trim(),
+      container: text(o.container).trim(),
+      publisher: text(o.publisher).trim(),
+      published: text(o.published).trim(),
+      accessed: text(o.accessed).trim(),
       url,
       reliability: isReliability(o.reliability) ? o.reliability : null,
     });
@@ -263,16 +263,16 @@ export function parseChartSources(raw: Json | undefined): ChartSource[] {
  */
 export function parseChartMetric(raw: Json | undefined): ChartMetric | null {
   const o = asRecord(raw);
-  const name = String(o.name ?? "").trim();
+  const name = text(o.name).trim();
   if (!name) return null;
   return {
     name,
-    expansion: String(o.expansion ?? "").trim(),
-    formula: String(o.formula ?? "").trim(),
-    measures: String(o.measures ?? "").trim(),
-    reading: String(o.reading ?? "").trim(),
-    levers: String(o.levers ?? "").trim(),
-    caution: String(o.caution ?? "").trim(),
+    expansion: text(o.expansion).trim(),
+    formula: text(o.formula).trim(),
+    measures: text(o.measures).trim(),
+    reading: text(o.reading).trim(),
+    levers: text(o.levers).trim(),
+    caution: text(o.caution).trim(),
   };
 }
 

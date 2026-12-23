@@ -1,4 +1,5 @@
 // Publiczne renderery dla Phase 4 batch 12 (data + social proof).
+import { displayText } from "@/lib/content-model/displayText";
 import { htmlToPlainText, safeUrl } from "@/lib/sanitize";
 
 import { useState } from "react";
@@ -53,14 +54,14 @@ export function TeamGridView({
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
       return {
-        name: String(o.name ?? ""),
-        role: String(o.role ?? ""),
-        bio: String(o.bio ?? ""),
-        avatar: String(o.avatar ?? ""),
-        href: String(o.href ?? ""),
+        name: displayText(o.name),
+        role: displayText(o.role),
+        bio: displayText(o.bio),
+        avatar: displayText(o.avatar),
+        href: displayText(o.href),
         // Link zewnętrzny z danych bloku: ten sam filtr schematu co logo
         // (`safeUrl`) - `javascript:`/`data:` nie tworzą linku profilu.
-        social: safeUrl(String(o.social ?? ""), ""),
+        social: safeUrl(displayText(o.social), ""),
       };
     })
     .filter((m) => m.name);
@@ -194,9 +195,9 @@ export function LogoGridView({
       // Ten sam filtr schematu co pozostałe linki bloków: `javascript:` z
       // importu nie trafia do `href`, logo zostaje wtedy bez linku.
       return {
-        url: String(o.url ?? ""),
-        alt: String(o.alt ?? ""),
-        href: safeUrl(String(o.href ?? ""), ""),
+        url: displayText(o.url),
+        alt: displayText(o.alt),
+        href: safeUrl(displayText(o.href), ""),
       };
     })
     .filter((l) => l.url);
@@ -288,10 +289,10 @@ export function FeatureGridView({
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
       return {
-        icon: String(o.icon ?? "star"),
-        title: String(o.title ?? ""),
-        description: String(o.description ?? ""),
-        href: String(o.href ?? ""),
+        icon: displayText(o.icon ?? "star"),
+        title: displayText(o.title),
+        description: displayText(o.description),
+        href: displayText(o.href),
       };
     })
     .filter((f) => f.title);

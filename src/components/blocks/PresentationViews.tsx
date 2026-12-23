@@ -1,4 +1,5 @@
 // Publiczne renderery dla Phase 4 batch 10 (prezentacyjne).
+import { displayText } from "@/lib/content-model/displayText";
 import { htmlToPlainText } from "@/lib/sanitize";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -181,11 +182,11 @@ export function StatsCounterView({
     if (!Array.isArray(items)) return [];
     return items.map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
-      const value = String(o.value ?? "");
+      const value = displayText(o.value);
       return {
         value,
-        label: String(o.label ?? ""),
-        suffix: String(o.suffix ?? ""),
+        label: displayText(o.label),
+        suffix: displayText(o.suffix),
         countable: parseCountable(value),
       };
     });
@@ -244,10 +245,10 @@ function parseTestimonials(items: Json[] | undefined): TestimonialLite[] {
   return items.map((i) => {
     const o = (i ?? {}) as Record<string, Json>;
     return {
-      quote: String(o.quote ?? ""),
-      author: String(o.author ?? ""),
-      role: String(o.role ?? ""),
-      avatar: String(o.avatar ?? ""),
+      quote: displayText(o.quote),
+      author: displayText(o.author),
+      role: displayText(o.role),
+      avatar: displayText(o.avatar),
       rating: Math.max(0, Math.min(5, Number(o.rating ?? 0))),
     };
   });
@@ -391,13 +392,13 @@ function parsePlans(raw: Json[] | undefined): PricingPlanLite[] {
     const o = (i ?? {}) as Record<string, Json>;
     const feats = readFeatures(o.features);
     return {
-      name: String(o.name ?? ""),
-      price: String(o.price ?? ""),
-      period: String(o.period ?? ""),
-      description: String(o.description ?? ""),
+      name: displayText(o.name),
+      price: displayText(o.price),
+      period: displayText(o.period),
+      description: displayText(o.description),
       features: feats,
-      ctaLabel: String(o.ctaLabel ?? ""),
-      ctaHref: String(o.ctaHref ?? ""),
+      ctaLabel: displayText(o.ctaLabel),
+      ctaHref: displayText(o.ctaHref),
       featured: o.featured === true,
     };
   });
@@ -522,9 +523,9 @@ export function TimelineView({ items, cls }: TimelineProps) {
     return items.map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
       return {
-        date: String(o.date ?? ""),
-        title: String(o.title ?? ""),
-        description: String(o.description ?? ""),
+        date: displayText(o.date),
+        title: displayText(o.title),
+        description: displayText(o.description),
       };
     });
   }, [items]);

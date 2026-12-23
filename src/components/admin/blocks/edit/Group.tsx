@@ -21,7 +21,7 @@ export function GroupBlock({ block }: { block: Block }) {
     <div
       data-block-container
       className="rounded-lg"
-      style={{ padding, background: str(data, "background") || undefined }}
+      style={{ padding, backgroundColor: str(data, "background") || undefined }}
     >
       <NestedBlocksEditor
         container={block}

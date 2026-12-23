@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { displayText } from "@/lib/content-model/displayText";
 import type { Json } from "@/lib/blocks/types";
 import { parseCountdownTarget } from "@/lib/events/countdown";
 import { sanitizeHtml } from "@/lib/sanitize";
@@ -41,7 +42,7 @@ function parseItems(raw: Json[] | undefined, key: "title" | "label"): ItemLite[]
   if (!Array.isArray(raw)) return [];
   return raw.map((i) => {
     const o = (i ?? {}) as Record<string, Json>;
-    return { label: String(o[key] ?? ""), body: String(o.body ?? "") };
+    return { label: displayText(o[key]), body: displayText(o.body) };
   });
 }
 

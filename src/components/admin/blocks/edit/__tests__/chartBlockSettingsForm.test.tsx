@@ -21,7 +21,6 @@
 // warstwa, z którą forma ma się zgadzać. i18n PRAWDZIWE (polski panel).
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
 
 import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, Json } from "@/lib/blocks/types";
@@ -224,30 +223,21 @@ describe("pola liczbowe nie zapisują NaN", () => {
     // Pole sterowane samą liczbą zjadałoby znaki w trakcie pisania („2,50"
     // wracałoby jako „2.5"); szkic ustępuje tylko treści, która mówi już co
     // innego niż on.
-    const { changes, rerender, queryClient } = renderEditor(
-      ChartBlock,
-      wykres({ target: { value: 5 } }),
-    );
-    const zamontuj = (b: Block) =>
-      rerender(
-        <QueryClientProvider client={queryClient}>
-          <ChartBlock block={b} onChange={(next) => changes.push(next)} />
-        </QueryClientProvider>,
-      );
+    const { changes, show } = renderEditor(ChartBlock, wykres({ target: { value: 5 } }));
     const cel = () => pole("Linia celu - wartość (puste = brak)");
     fireEvent.change(cel(), { target: { value: "2,50" } });
     const zapis = changes.at(-1);
     if (!zapis) throw new Error("brak zapisu celu");
     expect(zapis.data.target).toEqual({ value: 2.5 });
 
-    zamontuj(zapis);
+    show(zapis);
     expect(cel().value).toBe("2,50");
 
-    zamontuj(wykres({ target: { value: 7 } }));
+    show(wykres({ target: { value: 7 } }));
     expect(cel().value).toBe("7");
 
     // Cofnięcie do bloku BEZ celu czyści pole - nie zostawia starej liczby.
-    zamontuj(wykres());
+    show(wykres());
     expect(cel().value).toBe("");
   });
 

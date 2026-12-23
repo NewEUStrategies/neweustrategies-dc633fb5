@@ -25,7 +25,7 @@ import {
   pasteIntoText,
   syncContent,
   type TextBlock,
-  type TextBlockProps,
+  type BlockEditorProps,
 } from "./textEditing";
 
 /** H1 to tytuł wpisu - strona publikuje taki blok jako H2, więc nie ma go tutaj. */
@@ -41,7 +41,7 @@ const withHtml = (block: Block, html: string): Block => ({
   data: { ...block.data, text: stripParagraphWrapper(html) },
 });
 
-export function HeadingBlock(props: TextBlockProps) {
+export function HeadingBlock(props: BlockEditorProps) {
   const { block, isActive, onChange } = props;
   const bt = useBlocksI18n();
   const level = headingLevel(block);
@@ -99,8 +99,7 @@ export function HeadingBlock(props: TextBlockProps) {
    * (`data.color`) - tak samo czyta to strona.
    */
   const setColor = (value: string | null) => {
-    const set = (patch: Block["data"]) =>
-      onChange({ ...block, data: { ...block.data, ...patch } });
+    const set = (patch: Block["data"]) => onChange({ ...block, data: { ...block.data, ...patch } });
     if (editor.state.selection.empty) {
       set({ color: value ?? "" });
       editor.commands.focus();

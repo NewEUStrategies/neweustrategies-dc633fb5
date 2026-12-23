@@ -8,7 +8,7 @@
 //
 // CO MA TU DOWÓD
 //  * klamrowanie DZIAŁA dla wejść liczbowych spoza zakresu (poziom nagłówka
-//    99 -> 5, -3 -> 1; poziom zagnieżdżenia listy 7 -> 6, -1 -> 1),
+//    99 -> 5, -3 -> 2; poziom zagnieżdżenia listy 7 -> 6, -1 -> 1),
 //  * klamrowanie DZIAŁA także dla wejść, które nie są liczbami - wartość
 //    nieczytelna wraca do domyślnej, a nie do `NaN`. Do 2026-10-18 były to
 //    zarejestrowane defekty (`it.fails`): `Math.min(Math.max(Number(x),1),5)`
@@ -33,11 +33,12 @@
 // Supabase i `fetch`. Wszystkie fabryki `vi.mock` niesie moduł wspólny tabeli,
 // dlatego jego import jest PIERWSZY. i18n jest PRAWDZIWE.
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { CHART_HEIGHT_DEFAULT, CHART_HEIGHT_MAX } from "@/lib/charts/parse";
+import { BlockView } from "@/components/blocks/renderer";
 import { HeadingBlock } from "../Heading";
 import { SpacerBlock } from "../Spacer";
 import { ChartBlock } from "../DataVizBlocks";
@@ -58,14 +59,14 @@ describe("klamrowanie liczb - to, co DZIAŁA", () => {
     expect(el?.className).toContain("cms-h5");
   });
 
-  it("nagłówek z poziomem -3 renderuje się jako H1 (dolny limit)", () => {
+  it("nagłówek z poziomem -3 renderuje się jako H2 (dolny limit, jak na stronie)", () => {
     const { container } = renderEditor(
       HeadingBlock,
       block("heading", { level: -3, text: "Tytuł" }),
     );
     expect(
       container.querySelector("[data-heading-level]")?.getAttribute("data-heading-level"),
-    ).toBe("1");
+    ).toBe("2");
   });
 
   it('nagłówek z poziomem jako NAPIS liczbowy „4" jest przyjęty', () => {
@@ -93,15 +94,6 @@ describe("klamrowanie liczb - to, co DZIAŁA", () => {
     // `"trzy"` nie jest liczbą, więc strażnik typu odrzuca ją do wartości 1 -
     // dokładnie tego brakuje w nagłówku (defekt niżej).
     expect(levels[2]).toBe("1");
-  });
-
-  it("suwak wysokości odstępu przyjmuje wartość z zakresu i pokazuje ją w px", () => {
-    const { container } = renderEditor(SpacerBlock, block("spacer", { height: 120 }));
-    expect(container.textContent).toContain("120px");
-    const suwak = container.querySelector<HTMLInputElement>('input[type="range"]');
-    expect(suwak?.min).toBe("8");
-    expect(suwak?.max).toBe("400");
-    expect(suwak?.value).toBe("120");
   });
 });
 
@@ -142,32 +134,19 @@ describe("koercja niepoprawnych wartości - NAPRAWIONE DEFEKTY", () => {
     expect(changes).toEqual([]);
   });
 
-  it('odstęp z wysokością „wysoko" pokazuje domyślne 40 px - etykieta i suwak zgodnie', () => {
-    // NAPRAWIONE 2026-10-18 (był `it.fails`): `Number("wysoko")` = `NaN` szło
-    // i do `style={{ height }}` (podgląd bez wysokości), i do etykiety obok
-    // suwaka („NaNpx"), a suwak stał w pozycji domyślnej przeglądarki - dwie
-    // różne wartości tego samego pola naraz.
-    const { container } = renderEditor(SpacerBlock, block("spacer", { height: "wysoko" }));
-    expect(container.textContent).not.toContain("NaN");
-    expect(container.textContent).toContain("40px");
-    expect(screen.getByRole<HTMLInputElement>("slider").value).toBe("40");
-  });
-
-  it('odstęp z wysokością „33,5" (przecinek) pokazuje domyślne 40 px, jak strona', () => {
-    // Render publiczny czyta napis przez `Number()` (`num` z `renderer/data.ts`),
-    // więc „33,5" to dla niego NIE liczba i rysuje domyślne 40 px. Panel czyta
-    // tą samą funkcją - pokazanie 33,5 px obiecywałoby odstęp, którego nie ma.
-    const { container } = renderEditor(SpacerBlock, block("spacer", { height: "33,5" }));
-    expect(container.textContent).toContain("40px");
-    expect(screen.getByRole<HTMLInputElement>("slider").value).toBe("40");
-  });
-
-  it("odstęp spoza zakresu suwaka pokazuje najbliższy kraniec, a nie liczbę spoza suwaka", () => {
-    const duzy = renderEditor(SpacerBlock, block("spacer", { height: 5000 }));
-    expect(duzy.container.textContent).toContain("400px");
-    duzy.unmount();
-    const ujemny = renderEditor(SpacerBlock, block("spacer", { height: -20 }));
-    expect(ujemny.container.textContent).toContain("8px");
+  it.each([
+    [120, 120],
+    ["wysoko", 40],
+    // Strona czyta napis przez `Number()`, więc przecinek to dla niej nie liczba.
+    ["33,5", 40],
+    [5000, 400],
+    [-20, 4],
+  ] as const)("odstęp z wysokością %j ma w kanwie %i px, tyle co na stronie", (height, px) => {
+    const odstep = block("spacer", { height });
+    const kanwa = renderEditor(SpacerBlock, odstep).container.firstElementChild;
+    const strona = render(<BlockView block={odstep} fnHtml={new Map()} />).container
+      .firstElementChild;
+    for (const el of [kanwa, strona]) expect((el as HTMLElement).style.height).toBe(`${px}px`);
   });
 
   it('wykres z wysokością „wysoko" pokazuje domyślne 320 px, które narysuje parser', () => {

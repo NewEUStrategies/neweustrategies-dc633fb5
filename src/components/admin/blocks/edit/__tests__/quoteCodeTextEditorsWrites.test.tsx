@@ -295,7 +295,7 @@ describe("akapit - skrót markdown wpisany w treść", () => {
     });
   }
 
-  it("„---” w pustym akapicie zamienia blok w separator liniowy", () => {
+  it("„---” w pustym akapicie daje separator i pusty akapit do dalszego pisania", () => {
     const onTransform = vi.fn();
     const { container } = renderEditor(
       (props) => <ParagraphBlock {...props} onTransform={onTransform} />,
@@ -303,10 +303,10 @@ describe("akapit - skrót markdown wpisany w treść", () => {
     );
     wpisz(container.querySelector('[contenteditable="true"]') as HTMLElement, "---");
     expect(onTransform).toHaveBeenCalledTimes(1);
-    const [zamiana] = onTransform.mock.calls[0] as [Block[]];
-    expect(zamiana).toHaveLength(1);
-    expect(zamiana[0]).toMatchObject({ type: "separator", data: { variant: "line" } });
-    expect(zamiana[0].id).toBeTruthy();
+    expect(onTransform.mock.calls[0][0]).toMatchObject([
+      { id: expect.any(String), type: "separator", data: { variant: "line" } },
+      { id: expect.any(String), type: "paragraph", data: { html: "<p></p>" } },
+    ]);
   });
 
   it("zwykły tekst NIE uruchamia przekształcenia", () => {

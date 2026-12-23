@@ -255,7 +255,9 @@ export function BlockView({
 }: BlockViewProps): ReactNode {
   const { t } = useTranslation();
   const authoring = useBlocksAuthoring();
-  if (block.style?.hidden) return null;
+  // Zagnieżdżony blok nieznanego typu (zapis z nowszego wdrożenia) znika sam,
+  // zamiast zabierać ze sobą cały kontener.
+  if (block.style?.hidden || !Object.hasOwn(BLOCK_RENDERERS, block.type)) return null;
   const list = allBlocks ?? [];
   const ctx: BlockRenderContext = {
     block,

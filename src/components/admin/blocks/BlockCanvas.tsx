@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from "react";
 import "@/lib/i18n-admin-blocks";
 import { revealInView } from "@/components/admin/editor-panel/revealInView";
+import { ownsShortcut } from "@/components/admin/editor-panel/shortcutScope";
 import { regenerateBlockIds } from "@/lib/blocks/clipboard";
 import { blockElement } from "@/lib/blocks/focus";
 import { escapeInlineText } from "@/lib/blocks/inlineHtml";
@@ -166,6 +167,7 @@ export function BlockCanvas({
   // Strzałki i pisanie po zaznaczeniu obsługuje `useCrossBlockSelection`.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!ownsShortcut(e, rootRef.current)) return;
       const inEditable = isEditableTarget(e.target);
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "d") {
         // Działa też podczas pisania (duplikuje aktywny blok) - parytet z WP.

@@ -8,8 +8,9 @@ import { renderEditor, type BlockEditor } from "./blockEditMatrix.shared";
 
 import { fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { containerLists } from "@/lib/blocks/nested";
 import { BLOCK_SPECS, IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
-import type { Block, BlockStyle, BlockType, Json } from "@/lib/blocks/types";
+import type { BlockStyle, BlockType, Json } from "@/lib/blocks/types";
 import { INLINE_EDITORS } from "../../BlockEditRenderer";
 import { BlockForm } from "../../options/BlockForm";
 import { BLOCK_EDITORS, BLOCK_FIELDS } from "../../options/blockForms";
@@ -146,7 +147,8 @@ describe.each(IMPLEMENTED_BLOCKS)("%s", (type) => {
     const { container, changes } = mount(type, filledData(type));
     const editable = container.querySelector("input, textarea, select, button");
     useEveryControl(container);
-    if (editable) expect(changes.length).toBeGreaterThan(0);
+    // Przyciski kontenera zmieniają dokument działaniami na drzewie, nie zapisem bloku.
+    if (editable && containerLists(type).length === 0) expect(changes.length).toBeGreaterThan(0);
     for (const next of changes) {
       expect(next).toMatchObject({ id: `blk-${type}`, type });
       expect(isRecord(next.data)).toBe(true);

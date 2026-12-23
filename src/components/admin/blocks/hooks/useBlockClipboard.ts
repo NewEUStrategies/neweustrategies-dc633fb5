@@ -36,6 +36,7 @@ import {
   TABLE_PASTE_BLOCK_TYPES,
   dispatchBlockTablePaste,
 } from "@/components/admin/charts/blockTablePaste";
+import { ownsShortcut } from "@/components/admin/editor-panel/shortcutScope";
 import { foreignBlocks, writeBlocks } from "../blockClipboard";
 import { canvasOwnsEvent, useCanvasStack, type CanvasRef } from "./canvasStack";
 import type { BlockTree } from "./useBlockTree";
@@ -97,7 +98,9 @@ export function useBlockClipboard({
     const shouldHandle = (e: ClipboardEvent): boolean =>
       // Pola tekstowe mają własną obsługę wklejania (TipTap), a zdarzenia
       // spoza kanwy trafiają do kanwy wierzchniej (arbitraż zagnieżdżeń).
-      !isEditableTarget(e.target) && canvasOwnsEvent(rootRef, e.target);
+      !isEditableTarget(e.target) &&
+      canvasOwnsEvent(rootRef, e.target) &&
+      ownsShortcut(e, rootRef.current);
 
     const onCopyOrCut = (e: ClipboardEvent) => {
       if (!shouldHandle(e)) return;

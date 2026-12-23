@@ -1,16 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Block, Json } from "@/lib/blocks/types";
-import {
-  alignClass,
-  bool,
-  jsonList,
-  num,
-  objList,
-  readBlocksArray,
-  slugify,
-  str,
-  strList,
-} from "../data";
+import { alignClass, bool, jsonList, num, objList, slugify, str, strList } from "../data";
 
 const data = (o: Record<string, Json>): Record<string, Json> => o;
 
@@ -53,17 +43,6 @@ describe("renderer/data typed Json readers", () => {
       (o) => str(o, "label"),
     );
     expect(out).toEqual(["one", "two"]);
-  });
-
-  it("readBlocksArray narrows only well-formed block objects", () => {
-    const raw: Json = [
-      { id: "b1", type: "paragraph", data: { html: "x" } },
-      { nope: true },
-      "string",
-    ];
-    const blocks = readBlocksArray(raw);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0].id).toBe("b1");
   });
 });
 

@@ -66,20 +66,6 @@ export function objList<T>(
   return out;
 }
 
-/** Wyciąga zagnieżdżone bloki (children / left / right) z pola Json. */
-export function readBlocksArray(raw: Json | undefined): Block[] {
-  if (!Array.isArray(raw)) return [];
-  const out: Block[] = [];
-  for (const x of raw) {
-    if (x && typeof x === "object" && !Array.isArray(x) && "type" in x && "id" in x) {
-      // Kształt bloku został już zweryfikowany przez safeParseBlocks na wejściu
-      // dokumentu; tu jedynie zawężamy Json -> Block bez utraty bezpieczeństwa.
-      out.push(x as unknown as Block);
-    }
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------------------
 // Pomocniki prezentacyjne
 // ---------------------------------------------------------------------------

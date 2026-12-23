@@ -42,6 +42,7 @@ export function ActionMenu({
         </button>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={label}
         align={align}
         onCloseAutoFocus={(e) => {
           if (keepFocus && picked.current) e.preventDefault();

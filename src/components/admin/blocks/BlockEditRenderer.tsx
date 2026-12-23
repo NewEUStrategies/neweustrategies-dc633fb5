@@ -29,14 +29,11 @@ import { QuoteBlock } from "./edit/Quote";
 import { ReadMoreBlock } from "./edit/ReadMore";
 import { SpacerBlock } from "./edit/Spacer";
 import { TableBlockEdit } from "./edit/Table";
-import type { TextBlockProps } from "./edit/textEditing";
+import type { BlockEditorProps } from "./edit/textEditing";
 import { VerseBlock } from "./edit/Verse";
 
-/** Wszystko, co edytor bloku dostaje od kanwy; część używają tylko bloki tekstowe. */
-export type BlockEditRendererProps = Required<TextBlockProps>;
-
 /** Bloki edytowane wprost w kanwie. */
-export const INLINE_EDITORS: Partial<Record<BlockType, ComponentType<BlockEditRendererProps>>> = {
+export const INLINE_EDITORS: Partial<Record<BlockType, ComponentType<BlockEditorProps>>> = {
   paragraph: ParagraphBlock,
   heading: HeadingBlock,
   list: ListBlockEdit,
@@ -63,7 +60,7 @@ export function isPreviewedBlock(type: BlockType): boolean {
   return !Object.hasOwn(INLINE_EDITORS, type);
 }
 
-export function BlockEditRenderer(props: BlockEditRendererProps) {
+export function BlockEditRenderer(props: BlockEditorProps) {
   const { type } = props.block;
   // Tylko WŁASNE klucze: typ bloku przychodzi z bazy, a `constructor` czytany
   // przez łańcuch prototypów oddałby funkcję zamiast edytora.
