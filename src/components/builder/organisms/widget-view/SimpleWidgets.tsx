@@ -25,7 +25,7 @@ import {
   type Lang,
 } from "./frame";
 import { asBool, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
-import { realHref } from "@/lib/content/linkAddress";
+import { linkAddress, realHref } from "@/lib/content/linkAddress";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { SOCIAL_OFFICIAL_COLOR } from "@/lib/builder/socialBrand";
 import { localizedPath } from "@/lib/i18n/localePath";
@@ -592,7 +592,6 @@ export function renderSimpleWidget(
       const bgMode = asOneOf(c.bgMode, SOCIAL_BG_MODES, "none");
       const customBgColor = safeWidgetColor(c.customBgColor);
       const shape = asStr(c.shape) || "md";
-      const themeAdapt = asStr(c.themeAdapt) || "auto";
 
       const OFFICIAL: Record<string, string> = SOCIAL_OFFICIAL_COLOR;
 
@@ -663,17 +662,6 @@ export function renderSimpleWidget(
                   ? "rounded-none"
                   : "rounded-md";
 
-      const themeCls =
-        themeAdapt === "force-light"
-          ? "[color-scheme:light]"
-          : themeAdapt === "force-dark"
-            ? "[color-scheme:dark]"
-            : "";
-
-      // Jawny wybór koloru wygrywa z adaptacją motywu. `themeAdapt` opisuje, co
-      // robić z kolorem DZIEDZICZONYM (tryb "inherit"), a nie unieważniać wybór
-      // redakcji - przy domyślnym `auto` opcje "ciemne"/"jasne" były no-opem
-      // (zawsze currentColor), więc kontrolka wyglądała na zepsutą.
       // Per-platforma: redakcja może nadpisać kolor ikony pojedynczego wiersza
       // (klucz `colorFacebook`, `colorX`, ...). Pusty = wspólny `colorMode`.
       const capKey = (k: string): string => `${k.charAt(0).toUpperCase()}${k.slice(1)}`;
@@ -739,7 +727,9 @@ export function renderSimpleWidget(
         altKeys: string[] | undefined,
         globalLinks: GlobalSocialLinks,
       ): string => {
-        const own = getStr(c, k) || (altKeys?.map((ak) => getStr(c, ak)).find(Boolean) ?? "");
+        const own = linkAddress(
+          getStr(c, k) || (altKeys?.map((ak) => getStr(c, ak)).find(Boolean) ?? ""),
+        );
         return resolveSocialHref(own, globalLinks, k, linksSource);
       };
 
@@ -778,6 +768,12 @@ export function renderSimpleWidget(
       // samego, którego używa samodzielny widget „Newsletter".
       const MailIcon = SocialMailIcon;
 
+      // Bez własnego adresu - publiczna strona "Dołącz do newslettera"; wersja EN
+      // dostaje prefiks językowy tej samej strony.
+      const newsletterHref =
+        linkAddress(getStr(c, "newsletterUrl")) ||
+        localizedPath("/dolacz-do-newslettera", lang === "en" ? "en" : "pl");
+
       const renderSocials = (globalLinks: GlobalSocialLinks): ReactElement => {
         if (layout === "list") {
           // CTA są tłumaczone (PL/EN); pole w panelu nadal nadpisuje domyślną
@@ -792,11 +788,6 @@ export function renderSimpleWidget(
             newsletter: { pl: "Subskrybuj", en: "Subscribe" },
           };
 
-          // Domyślnie kierujemy na publiczną stronę "Dołącz do newslettera";
-          // wersja EN dostaje prefiks językowy tej samej strony.
-          const newsletterHref =
-            getStr(c, "newsletterUrl") ||
-            localizedPath("/dolacz-do-newslettera", lang === "en" ? "en" : "pl");
           const listItems: Array<{
             k: string;
             altKeys?: string[];
@@ -895,7 +886,7 @@ export function renderSimpleWidget(
           return (
             <>
               <div
-                className={`flex w-full flex-col text-foreground ${themeCls} ${hoverScope}`}
+                className={`flex w-full flex-col text-foreground ${hoverScope}`}
                 style={{ ...compactRowStyle, gap: `${gap}px` }}
               >
                 {rows}
@@ -909,9 +900,6 @@ export function renderSimpleWidget(
         // platformy społecznościowe: ten sam rozmiar, kształt, tło i hover.
         // Wcześniej rendrował się wyłącznie w układzie „lista", więc redakcja
         // musiała dokładać osobny widget newslettera, który wyglądał inaczej.
-        const rowNewsletterHref =
-          getStr(c, "newsletterUrl") ||
-          localizedPath("/dolacz-do-newslettera", lang === "en" ? "en" : "pl");
         const rowItems: Array<{
           k: string;
           altKeys?: string[];
@@ -925,15 +913,15 @@ export function renderSimpleWidget(
             k: "newsletter",
             Cmp: MailIcon,
             label: "Newsletter",
-            href: rowNewsletterHref,
-            external: /^https?:/i.test(rowNewsletterHref),
+            href: newsletterHref,
+            external: /^https?:/i.test(newsletterHref),
           });
         }
 
         return (
           <>
             <div
-              className={`flex flex-wrap items-center text-foreground ${themeCls} ${hoverScope}`}
+              className={`flex flex-wrap items-center text-foreground ${hoverScope}`}
               style={{ ...compactRowStyle, gap: `${gap}px` }}
             >
               {rowItems.map(({ k, altKeys, Cmp, label, href: fixedHref, external }) => {

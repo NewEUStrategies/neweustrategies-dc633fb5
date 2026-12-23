@@ -21,6 +21,7 @@ import { createMediaFolder, registerMediaUpload, updateMediaMeta } from "@/lib/m
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { isImageOversized, isImageTooSmall, type PixelSize } from "@/lib/media/recommendedSize";
+import { cn } from "@/lib/utils";
 import "@/lib/i18n-builder";
 
 /** Folder biblioteki, w którym lądują uploady z inspektora buildera. */
@@ -46,7 +47,11 @@ interface Props {
    * kontrolka zachowuje się dokładnie jak wcześniej (zero zapytań o wymiary).
    */
   recommendedSize?: PixelSize | null;
+  /** Tło miniatury: grafika z przezroczystością ma być widać tak, jak na stronie. */
+  backdrop?: "light" | "dark";
 }
+
+const BACKDROP = { light: "bg-white", dark: "bg-neutral-950" };
 
 // Obsługiwane formaty tła:
 // - statyczne obrazy: JPG, PNG, WEBP, AVIF
@@ -86,6 +91,7 @@ export function ImageSlot({
   hint,
   maxSizeMb = 8,
   recommendedSize = null,
+  backdrop,
 }: Props) {
   const { t } = useTranslation();
   const [uploading, setUploading] = useState(false);
@@ -263,7 +269,10 @@ export function ImageSlot({
             <img
               src={mediaRenderUrl(value)}
               alt=""
-              className="max-h-24 max-w-full rounded-[6px] border border-border/60 object-contain"
+              className={cn(
+                "max-h-24 max-w-full rounded-[6px] border border-border/60 object-contain",
+                backdrop && BACKDROP[backdrop],
+              )}
             />
           ) : undefined
         }

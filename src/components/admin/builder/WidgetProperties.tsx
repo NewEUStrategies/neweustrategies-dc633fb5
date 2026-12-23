@@ -52,7 +52,7 @@ import { PositionAnchor } from "./ui/atoms/PositionAnchor";
 import { SpacingControl } from "./ui/molecules/SpacingControl";
 import { TypographyControl } from "./ui/molecules/TypographyControl";
 import { HoverControl } from "./ui/molecules/HoverControl";
-import { SchemaFieldControl } from "./ui/molecules/SchemaFieldControl";
+import { SchemaFields, SchemaGroups } from "./ui/organisms/SchemaFields";
 import { AuthorDisplayControl } from "./ui/molecules/AuthorDisplayControl";
 import { AdvancedSections } from "./ui/organisms/AdvancedSections";
 import { WidgetLivePreview } from "./ui/organisms/WidgetLivePreview";
@@ -1276,7 +1276,6 @@ export function WidgetContentFields({
   imageCapture?: ImageIntrinsicCapture;
 }) {
   const { t } = useTranslation();
-  const bl = useBuilderLabel();
   const c = widget.content;
 
   // Prezentacja autora: JEDNA kontrolka dla wszystkich widgetów z bylinem,
@@ -1298,17 +1297,7 @@ export function WidgetContentFields({
   // Custom (list-style) editors for complex widgets. Fields of the widget's
   // schema that the custom editor does NOT claim are rendered below it, so a
   // schema entry can never be silently swallowed by the custom branch.
-  const fields = (list: ReadonlyArray<SchemaField>) =>
-    list.map((f) => (
-      <SchemaFieldControl
-        key={f.key}
-        field={f}
-        lang={lang}
-        content={c}
-        setContent={setContent}
-        setContentPatch={setContentPatch}
-      />
-    ));
+  const schemaProps = { content: c, lang, setContent, setContentPatch };
   const custom = customContentEditor(widget, lang, setContent, updateContent, imageCapture);
   if (custom) {
     const leftover = unhandledSchemaFields(widget.type);
@@ -1318,7 +1307,7 @@ export function WidgetContentFields({
         {authorSection}
         {leftover.length > 0 ? (
           <PanelSection id="content.other" title={t("builder.widgetProps.otherSettings")}>
-            {fields(leftover)}
+            <SchemaFields fields={leftover} {...schemaProps} />
           </PanelSection>
         ) : null}
       </>
@@ -1336,14 +1325,6 @@ export function WidgetContentFields({
       )
     );
   }
-  // Group fields by their `group` label, preserving declaration order.
-  const groups: Array<{ name: string | null; fields: typeof schema }> = [];
-  for (const f of schema) {
-    const gname = f.group ?? null;
-    const last = groups[groups.length - 1];
-    if (last && last.name === gname) last.fields = [...last.fields, f];
-    else groups.push({ name: gname, fields: [f] });
-  }
   return (
     <>
       {authorSection}
@@ -1352,17 +1333,7 @@ export function WidgetContentFields({
           <DonationsModuleNote />
         </div>
       ) : null}
-      {groups.map((g, gi) =>
-        g.name ? (
-          <PanelSection key={`g-${gi}`} id={`content.${g.name}`} title={bl(g.name)}>
-            {fields(g.fields)}
-          </PanelSection>
-        ) : (
-          <div key={`g-${gi}`} className="space-y-3 border-b border-border p-3">
-            {fields(g.fields)}
-          </div>
-        ),
-      )}
+      <SchemaGroups fields={schema} {...schemaProps} />
 
       {widget.type === "heading" ? (
         <div className="p-3">

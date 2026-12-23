@@ -58,7 +58,7 @@ export function ChoiceSelect({
 }
 
 /** Wybrana pozycja, której nie ma już na liście, zostaje widoczna pod swoim adresem. */
-function withStored(options: Choice[], stored: string): Choice[] {
+export function withStored(options: Choice[], stored: string): Choice[] {
   return !stored || options.some((option) => option.value === stored)
     ? options
     : [...options, { value: stored, label: stored }];

@@ -71,28 +71,37 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     ],
   },
   { key: "title", type: "i18nText", label: "Tytuł" },
-  { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+  { key: "description", type: "i18nText", label: "Opis" },
   {
     key: "data",
     type: "chartData",
     label: "Dane",
     rows: 6,
-    hint: 'Arkusz otwiera się w popupie z podglądem wykresu. Format tekstowy: pierwszy wiersz "; Nazwa serii; Nazwa serii", kolejne "Kategoria; wartość; wartość" (separator ";", przecinek dziesiętny dozwolony). Zakres wklejony z Excela albo Arkuszy Google zamienia się na ten format.',
+    hint: "Arkusz otwiera się w osobnym oknie z podglądem wykresu. Można też pisać tutaj: pierwszy wiersz to „; Nazwa serii; Nazwa serii”, a kolejne „Kategoria; wartość; wartość”. Zakres wklejony z Excela albo Arkuszy Google zamieni się sam.",
     note: (c) => (isSampleChart(chartDataOf(c)) ? SAMPLE_DATA_KEY : null),
   },
-  { key: "unit", type: "text", label: "Jednostka (np. %, mld EUR)" },
+  { key: "unit", type: "text", label: "Jednostka", placeholder: "np. %, mld EUR" },
   {
     key: "stacked",
     type: "select",
     default: "off",
-    label: "Skumulowany (stacked)",
+    label: "Skumulowany",
     options: [
       { value: "off", label: "nie" },
       { value: "on", label: "tak" },
     ],
     visibleWhen: (c) => capsOfKind(c.kind).stacking,
+    group: "Wygląd",
   },
-  { key: "height", type: "number", label: "Wysokość (px)", min: 160, max: 640, step: 10 },
+  {
+    key: "height",
+    type: "number",
+    label: "Wysokość (px)",
+    min: 160,
+    max: 640,
+    step: 10,
+    group: "Wygląd",
+  },
   {
     key: "showLegend",
     type: "select",
@@ -103,6 +112,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "off", label: "nie" },
     ],
     visibleWhen: (c) => capsOfKind(c.kind).legend,
+    group: "Wygląd",
   },
   {
     key: "showGrid",
@@ -115,6 +125,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     ],
     // Tarcza i mapa ciepła nie mają osi wartości, więc nie ma czego kreskować.
     visibleWhen: (c) => capsOfKind(c.kind).grid,
+    group: "Wygląd",
   },
   {
     key: "showValues",
@@ -135,16 +146,18 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       });
       return limit === null ? null : VALUE_LABELS_LIMIT_KEYS[limit];
     },
+    group: "Wygląd",
   },
   {
     key: "animate",
     type: "select",
     default: "on",
-    label: "Animacja wejścia",
+    label: "Animuj pojawianie się",
     options: [
       { value: "on", label: "tak" },
       { value: "off", label: "nie" },
     ],
+    group: "Wygląd",
   },
   { key: "source", type: "i18nText", label: "Źródło danych" },
   { key: "caption", type: "i18nText", label: "Podpis pod wykresem" },
@@ -161,7 +174,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     group: CHART_REFERENCE_GROUP,
     options: CHART_PALETTE_OPTIONS,
     default: "focus",
-    hint: "Akcent + neutralne: seria wyróżniona w akcencie, pozostałe jako tło porównania. Kategorialna: każda seria we własnym kolorze - dla serii równorzędnych.",
+    hint: "Akcent i odcienie neutralne wyróżniają jedną serię na tle pozostałych. Paleta kategorialna daje własny kolor każdej serii.",
     // Mostek, mapa ciepła i tornado kodują kolorem znak albo wartość
     // (`KIND_CAPS.palette` = false) - wybór palety nie zmienia tam rysunku.
     visibleWhen: (c) => capsOfKind(c.kind).palette,
@@ -172,7 +185,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Kierunek wskaźnika",
     group: CHART_REFERENCE_GROUP,
     options: CHART_DIRECTION_OPTIONS,
-    hint: "Rozstrzyga, które wyjście poza pasmo optimum jest dobrą wiadomością - kolor statusu i zmiany w tooltipie.",
+    hint: "Decyduje, czy wartość poza pasmem optimum jest dobrą, czy złą wiadomością.",
     visibleWhen: (c) => capsOfKind(c.kind).direction,
   },
   {
@@ -181,15 +194,15 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Pochodzenie liczb",
     group: CHART_REFERENCE_GROUP,
     options: CHART_PROVENANCE_OPTIONS,
-    hint: "Litera przy podtytule mówi czytelnikowi, czy liczba jest pomiarem, wyliczeniem, benchmarkiem czy szacunkiem.",
+    hint: "Litera przy opisie mówi czytelnikowi, czy liczba jest pomiarem, wyliczeniem czy szacunkiem.",
   },
   {
     key: "target",
     type: "text",
-    label: "Linia celu (wartość)",
+    label: "Linia celu",
     group: CHART_REFERENCE_GROUP,
     placeholder: "np. 25",
-    hint: "Puste = bez linii celu. Wartość rysuje się przerywaną linią „cel X”.",
+    hint: "Przerywana linia „cel X”. Puste = bez linii.",
     visibleWhen: drawsTarget,
   },
   {
@@ -204,7 +217,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     type: "text",
     label: "Pasmo optimum - do",
     group: CHART_REFERENCE_GROUP,
-    hint: "Pasmo rysuje się tylko ze źródłem (tytuł albo adres niżej). Bez źródła wykres pokaże „brak benchmarku”.",
+    hint: "Pasmo rysuje się tylko ze źródłem - podaj tytuł albo adres poniżej.",
     visibleWhen: drawsBand,
   },
   {
@@ -225,9 +238,9 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "bandSourceContainer",
     type: "text",
-    label: "Całość (czasopismo, serwis, seria)",
+    label: "Czasopismo, serwis albo seria",
     group: CHART_REFERENCE_GROUP,
-    hint: "Puste = dzieło samodzielne (raport, książka) - tytuł idzie kursywą.",
+    hint: "Puste przy raporcie albo książce.",
     visibleWhen: showsBandSource,
   },
   {
@@ -255,11 +268,12 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     // `text`, nie `url`: pole `url` podpowiada STRONY SERWISU i bibliotekę
     // mediów, a źródło benchmarku to adres zewnętrzny.
     key: "bandSourceUrl",
-    type: "text",
-    label: "Adres źródła (URL)",
+    type: "url",
+    label: "Adres źródła",
     group: CHART_REFERENCE_GROUP,
-    placeholder: "https://",
+    placeholder: "https://…",
     visibleWhen: showsBandSource,
+    address: "external",
   },
   {
     key: "bandSourceReliability",
@@ -278,7 +292,6 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     type: "chartSeriesColors",
     label: "Kolory serii",
     group: CHART_COLORS_GROUP,
-    hint: "Próbka pokazuje kolor, którym seria jest narysowana. Kolor wybierasz z próbek palety.",
     visibleWhen: (c) => chartColorsBySeries(c.kind),
   },
   {
@@ -286,7 +299,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     type: "chartAccent",
     label: "Seria wyróżniona",
     group: CHART_COLORS_GROUP,
-    hint: "Seria w akcencie marki; pozostałe są tłem porównania. W palecie kategorialnej seria zachowuje swój kolor, a wyróżnia ją linia ciągła i znacznik koła. Domyślnie pierwsza seria.",
+    hint: "Pozostałe serie są tłem. Domyślnie pierwsza.",
     // W OBU PALETACH. Ranga serii wyróżnionej steruje też kształtem (linia
     // ciągła, znacznik koła; przerywanie i kreskowanie dalszych serii), więc
     // pole ukryte pod paletą kategorialną zostawiało zapisany wybór, który
@@ -301,7 +314,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     type: "chartAccent",
     label: "Wycinek wyróżniony",
     group: CHART_COLORS_GROUP,
-    hint: "Wycinek w akcencie marki (w palecie kategorialnej - z obrysem); nigdy nie trafia do „Pozostałe”. Domyślnie największy wycinek.",
+    hint: "Domyślnie największy wycinek.",
     visibleWhen: (c) => chartColorsByCategory(c.kind),
   },
   // ---- System wykresów / uczciwość (PR2) ----
@@ -327,7 +340,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "sampleSize",
     type: "number",
-    label: "n - liczba obserwacji",
+    label: "Liczba obserwacji (n)",
     group: CHART_HONESTY_GROUP,
     min: 1,
     step: 1,
@@ -342,7 +355,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "notesHidden",
     type: "i18nText",
-    label: "Czego NIE pokazuje",
+    label: "Czego nie pokazuje",
     group: CHART_HONESTY_GROUP,
   },
   // ---- System wykresów / prognoza (PR2) ----

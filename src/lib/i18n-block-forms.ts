@@ -82,11 +82,6 @@ export const blockFormPl = {
     // Położenie
     position: "Położenie i odstępy",
     align: "Wyrównanie",
-    left: "Do lewej",
-    center: "Do środka",
-    right: "Do prawej",
-    wide: "Szerzej niż tekst",
-    full: "Cała kolumna",
     marginTop: "Odstęp nad blokiem (px)",
     marginBottom: "Odstęp pod blokiem (px)",
     imageSide: "Strona obrazu",
@@ -502,11 +497,6 @@ export const blockFormEn: { blockForm: Record<BlockFormText, string> } = {
 
     position: "Position and spacing",
     align: "Alignment",
-    left: "Left",
-    center: "Centre",
-    right: "Right",
-    wide: "Wider than text",
-    full: "Whole column",
     marginTop: "Space above the block (px)",
     marginBottom: "Space below the block (px)",
     imageSide: "Image side",

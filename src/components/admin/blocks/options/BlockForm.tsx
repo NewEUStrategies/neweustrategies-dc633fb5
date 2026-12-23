@@ -1,33 +1,24 @@
 // Formularz opcji bloku z listy pól (`blockFields.ts`).
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import "@/lib/i18n-admin-blocks";
 import "@/lib/i18n-builder";
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  AlignVerticalSpaceAround,
-  FolderOpen,
-  GalleryVertical,
-} from "lucide-react";
 import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
+import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
-import { PageUrlAutocomplete } from "@/components/admin/builder/ui/molecules/PageUrlAutocomplete";
 import { RichHtmlField } from "@/components/admin/builder/ui/molecules/RichHtmlField";
 import { ImageSlot } from "@/components/admin/builder/ui/organisms/widget-properties/ImageSlot";
 import { LineListTextarea } from "@/components/admin/builder/ui/organisms/widget-properties/LineListTextarea";
 import { ExpertPicker } from "@/components/admin/experts/ExpertPicker";
-import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
 import { bool, num, objList, str, strList } from "@/components/blocks/renderer/data";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { BLOCK_PALETTE_KEYS, blockPaletteVar } from "@/lib/blocks/variants";
-import { linkAddress } from "@/lib/content/linkAddress";
 import { readAuthFlag } from "@/lib/content-model/authFormSettings";
 import { toJson } from "@/lib/content-model/json";
 import { richTextHtml } from "@/lib/content-model/richTextHtml";
@@ -155,22 +146,24 @@ function Field({
       );
     case "link":
       return wrap(
-        <FixAddress value={str(data, key)} onFix={set}>
-          <PageUrlAutocomplete
-            value={str(data, key)}
-            placeholder={t("blocks.fields.urlPh")}
-            onChange={set}
-            lang={lang}
-          />
-        </FixAddress>,
+        <AddressField
+          value={str(data, key)}
+          placeholder={t("blocks.fields.urlPh")}
+          onChange={set}
+          lang={lang}
+        />,
       );
     case "image":
       return <ImageSlot label={label} hint={hint} value={str(data, key)} onChange={set} />;
     case "file":
       return wrap(
-        <FixAddress value={str(data, key)} onFix={set}>
-          <FileUrl value={str(data, key)} placeholder={field.placeholder} onChange={set} />
-        </FixAddress>,
+        <AddressField
+          kind="file"
+          value={str(data, key)}
+          placeholder={field.placeholder}
+          onChange={set}
+          lang={lang}
+        />,
       );
     case "richtext":
       return wrap(
@@ -324,110 +317,6 @@ function Field({
       );
     }
   }
-}
-
-/** Domyka adres po wyjściu z pola: „example.org" bez schematu nie prowadzi nigdzie. */
-function FixAddress({
-  value,
-  onFix,
-  children,
-}: {
-  value: string;
-  onFix: (address: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      onBlur={() => {
-        const address = linkAddress(value);
-        if (address !== value) onFix(address);
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function FileUrl({
-  value,
-  placeholder,
-  onChange,
-}: {
-  value: string;
-  placeholder?: string;
-  onChange: (url: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const library = t("builder.imageSlot.pickFromLibrary");
-  return (
-    <div className="flex gap-1.5">
-      <Input
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-8 min-w-0 flex-1 text-xs"
-      />
-      <button
-        type="button"
-        aria-label={library}
-        title={library}
-        onClick={() => setOpen(true)}
-        className="editor-panel-icon-button shrink-0 border border-border"
-      >
-        <FolderOpen className="h-4 w-4" />
-      </button>
-      <MediaPickerDialog
-        open={open}
-        onOpenChange={setOpen}
-        accept="all"
-        onPick={(url) => {
-          onChange(url);
-          setOpen(false);
-        }}
-        title={library}
-      />
-    </div>
-  );
-}
-
-const ALIGN_ICONS = {
-  left: AlignLeft,
-  center: AlignCenter,
-  right: AlignRight,
-  wide: AlignVerticalSpaceAround,
-  full: GalleryVertical,
-};
-
-type AlignOption = keyof typeof ALIGN_ICONS;
-
-export function AlignField<V extends AlignOption>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly V[];
-  onChange: (value: V) => void;
-}) {
-  const text = useFormText();
-  return (
-    <PanelField label={label}>
-      <SegmentedControl
-        label={label}
-        value={options.find((option) => option === value) ?? null}
-        options={options.map((option) => ({
-          value: option,
-          label: text(option),
-          icon: ALIGN_ICONS[option],
-          iconOnly: true,
-        }))}
-        onChange={onChange}
-      />
-    </PanelField>
-  );
 }
 
 function PaletteField({

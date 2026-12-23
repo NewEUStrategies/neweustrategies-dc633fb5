@@ -22,7 +22,7 @@ export function PanelField({ label, hint, inline, children }: Props) {
       <Label id={labelId} className="text-xs text-muted-foreground">
         {label}
       </Label>
-      <div className="min-w-0">
+      <div className={inline ? "shrink-0" : "min-w-0"}>
         <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
       </div>
     </>

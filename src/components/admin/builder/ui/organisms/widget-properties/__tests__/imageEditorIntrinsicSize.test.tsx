@@ -1016,7 +1016,7 @@ describe("ImageEditor - podpowiedź z rozmiarem i kontrakt panelu", () => {
     });
 
     expect(screen.getByText("1200 × 675 px")).toBeInTheDocument();
-    expect(screen.getByText(`${DARK_HINT} · 800 × 600 px`)).toBeInTheDocument();
+    expect(screen.getByText(`${DARK_HINT} 800 × 600 px`)).toBeInTheDocument();
   });
 
   it("bez rozmiaru, gdy renderer go nie użyje (obraz w ramce): slot jasny bez podpowiedzi, ciemny z samym opisem", () => {
@@ -1033,7 +1033,7 @@ describe("ImageEditor - podpowiedź z rozmiarem i kontrakt panelu", () => {
     await flush();
 
     expect(probe.slots[LIGHT_SLOT].hint).toBe(NOT_STORED);
-    expect(probe.slots[DARK_SLOT].hint).toBe(`${DARK_HINT} · ${NOT_STORED}`);
+    expect(probe.slots[DARK_SLOT].hint).toBe(`${DARK_HINT} ${NOT_STORED}`);
     expect(screen.getByText(NOT_STORED)).toBeInTheDocument();
     expect(screen.queryByText(/ px$/)).toBeNull();
   });

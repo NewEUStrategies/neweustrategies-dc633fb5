@@ -81,6 +81,7 @@ export const editorPanelPl = {
       sectionTabs: "Zakładki",
       advanced: "Zaawansowane",
       modified: "Zmienione ustawienia",
+      required: "wymagane",
     },
     context: {
       desktop: "Ustawiasz: komputer",
@@ -114,6 +115,13 @@ export const editorPanelPl = {
       empty: "Lista jest pusta.",
       item: "Pozycja {{n}}",
       drag: "Przeciągnij, aby zmienić kolejność",
+    },
+    align: {
+      left: "Do lewej",
+      center: "Do środka",
+      right: "Do prawej",
+      wide: "Szerzej niż tekst",
+      full: "Cała kolumna",
     },
     // Co element robi na stronie - po typie widgetu albo bloku. Słowami redaktora,
     // nie programisty: opis widać w dymku kafelka i przeszukuje go biblioteka.
@@ -367,6 +375,7 @@ export const editorPanelEn = {
       sectionTabs: "Tabs",
       advanced: "Advanced",
       modified: "Changed settings",
+      required: "required",
     },
     context: {
       desktop: "Editing: desktop",
@@ -401,6 +410,13 @@ export const editorPanelEn = {
       empty: "The list is empty.",
       item: "Item {{n}}",
       drag: "Drag to reorder",
+    },
+    align: {
+      left: "Left",
+      center: "Centre",
+      right: "Right",
+      wide: "Wider than text",
+      full: "Whole column",
     },
     about: {
       heading: "A title or subheading for part of the page.",

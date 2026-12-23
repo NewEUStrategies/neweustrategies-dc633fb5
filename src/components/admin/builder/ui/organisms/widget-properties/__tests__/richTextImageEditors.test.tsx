@@ -2,7 +2,7 @@
 //
 //  1. TEKST SFORMATOWANY - przycisk liczy BLOKI (napis z uszkodzonego zapisu
 //     też ma `length`), a zapis edytora bloków wraca jako `doc`.
-//  2. OBRAZEK - podgląd jasny/ciemny z zapasem na drugi wariant, wyrównanie.
+//  2. OBRAZEK - miniatury wariantu jasnego i ciemnego, wyrównanie, wymiary.
 //
 // Granice: Supabase (łańcuch z `@/test/supabaseChain`), atrapy Radix
 // Select/Switch, i18n jako echo klucza, tenant i server fny jak w sąsiednich
@@ -159,43 +159,33 @@ describe("RichTextEditor - dokument bloków", () => {
   });
 });
 
-describe("ImageEditor - podgląd i wyrównanie", () => {
-  /** Obraz w ramce podglądu (sloty niżej mają własne miniatury). */
-  const preview = (): HTMLImageElement | null =>
-    screen
-      .getByText("builder.imageEditor.preview")
-      .parentElement?.parentElement?.querySelector("img") ?? null;
-
-  it("podgląd jasny pokazuje obraz jasny, ciemny - wariant ciemny", () => {
+describe("ImageEditor - układ obrazka", () => {
+  // Drugi podgląd w panelu zniknął: obrazek pokazuje kanwa, a pliki - miniatury
+  // slotów. Zostaje jeden podgląd na wariant, zawsze ze swoim plikiem.
+  it("miniatura każdego slotu pokazuje własny plik i nic ponad to", () => {
     renderStateful(ImageEditor, {
       src: "https://cdn.test/l.png",
       srcDark: "https://cdn.test/d.png",
     });
-    expect(preview()?.getAttribute("src")).toBe("https://cdn.test/l.png");
-    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
-    expect(preview()?.getAttribute("src")).toBe("https://cdn.test/d.png");
-    fireEvent.click(screen.getByRole("button", { name: "Light" }));
-    expect(preview()?.getAttribute("src")).toBe("https://cdn.test/l.png");
-  });
-
-  it("bez wariantu ciemnego podgląd ciemny pokazuje obraz jasny", () => {
-    renderStateful(ImageEditor, { src: "https://cdn.test/l.png" });
-    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
-    expect(preview()?.getAttribute("src")).toBe("https://cdn.test/l.png");
-  });
-
-  it("bez żadnego obrazu podgląd mówi, że obrazu brak", () => {
-    renderStateful(ImageEditor, {});
-    expect(screen.getByText("builder.imageEditor.noImage")).toBeInTheDocument();
+    const shown = [...document.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(shown).toEqual(["https://cdn.test/l.png", "https://cdn.test/d.png"]);
   });
 
   it.each([
-    ["builder.common.left", "left"],
-    ["builder.common.right", "right"],
+    ["editorPanel.align.left", "left"],
+    ["editorPanel.align.right", "right"],
   ] as const)("przycisk %s zapisuje wyrównanie", (name, saved) => {
     const { written } = renderStateful(ImageEditor, {});
     fireEvent.click(screen.getByRole("button", { name }));
     expect(written).toEqual([["align", saved]]);
+  });
+
+  it("bez zapisanego wyrównania zaznaczony jest środek, jak na stronie", () => {
+    renderStateful(ImageEditor, {});
+    expect(screen.getByRole("button", { name: "editorPanel.align.center" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("suwaki szerokości i wysokości zapisują wartość krokiem z klawiatury", () => {

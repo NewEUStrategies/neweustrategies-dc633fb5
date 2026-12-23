@@ -13,6 +13,7 @@ import {
   type ElementAction,
   type OptionTab,
 } from "@/components/admin/editor-panel";
+import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
 import { Switch } from "@/components/ui/switch";
@@ -21,7 +22,7 @@ import type { Block, BlockStyle } from "@/lib/blocks/types";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import { useBlockEditorLang } from "../BlockEditorContext";
 import { useBlockText } from "../hooks/useBlockText";
-import { AlignField, BlockForm } from "./BlockForm";
+import { BlockForm } from "./BlockForm";
 import type { OptionTabId } from "./blockFields";
 import { BLOCK_EDITORS, BLOCK_FIELDS } from "./blockForms";
 

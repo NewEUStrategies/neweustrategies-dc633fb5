@@ -30,19 +30,19 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     options: MAP_REGION_OPTIONS,
   },
   { key: "title", type: "i18nText", label: "Tytuł" },
-  { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
+  { key: "description", type: "i18nText", label: "Opis" },
   {
     key: "data",
     type: "mapData",
-    label: "Dane per kraj",
+    label: "Dane krajów",
     rows: 6,
     // Pole danych (`MapDataField`): textarea, wklejenie arkusza, import
     // z podglądem i arkusz mapy z nazwami krajów i podglądem.
-    hint: 'Jeden kraj na wiersz: "KOD; wartość" (kod ISO-2, np. PL; 12,5). Zakres wklejony z Excela albo Arkuszy Google zamienia się na ten format, a „Edytuj w arkuszu" pokazuje nazwy krajów i uwagi do wierszy.',
+    hint: "Jeden kraj w wierszu: „KOD; wartość”, np. „PL; 12,5”. Zakres wklejony z Excela albo Arkuszy Google zamieni się sam, a „Edytuj w arkuszu” pokaże nazwy krajów.",
     note: (c) =>
       isSampleMap(parseMapData(typeof c.data === "string" ? c.data : "")) ? SAMPLE_DATA_KEY : null,
   },
-  { key: "unit", type: "text", label: "Jednostka (np. %, mln)" },
+  { key: "unit", type: "text", label: "Jednostka", placeholder: "np. %, mln" },
   {
     key: "showLegend",
     type: "select",
@@ -52,16 +52,18 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "on", label: "tak" },
       { value: "off", label: "nie" },
     ],
+    group: "Wygląd",
   },
   {
     key: "animate",
     type: "select",
     default: "on",
-    label: "Animacja wejścia",
+    label: "Animuj pojawianie się",
     options: [
       { value: "on", label: "tak" },
       { value: "off", label: "nie" },
     ],
+    group: "Wygląd",
   },
   { key: "source", type: "i18nText", label: "Źródło danych" },
   { key: "caption", type: "i18nText", label: "Podpis pod mapą" },
@@ -74,7 +76,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Schemat barw",
     group: MAP_SCALE_GROUP,
     options: MAP_SCHEME_OPTIONS,
-    hint: "Rozbieżny - dla wskaźnika z punktem odniesienia (spadek - wzrost wokół środka skali).",
+    hint: "Rozbieżny pokazuje wartości poniżej i powyżej środka skali.",
   },
   {
     key: "classes",
@@ -83,7 +85,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Liczba klas",
     group: MAP_SCALE_GROUP,
     options: MAP_CLASS_OPTIONS,
-    hint: "Klasy łatwiej porównać z legendą; skala ciągła pokazuje każdą różnicę.",
+    hint: "Klasy łatwiej porównać z legendą, skala ciągła pokazuje każdą różnicę.",
   },
   {
     key: "method",
@@ -92,7 +94,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Metoda podziału",
     group: MAP_SCALE_GROUP,
     options: MAP_METHOD_OPTIONS,
-    hint: "Kwantyle: podobna liczba krajów w każdej klasie. Równe przedziały: klasy jak podziałka, ale kraj odstający zostawia klasy puste.",
+    hint: "Kwantyle dają podobną liczbę krajów w każdej klasie. Przy równych przedziałach jeden odstający kraj może zostawić klasy puste.",
     visibleWhen: (c) => mapHasClasses(c.classes),
   },
   {
@@ -102,7 +104,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Środek skali",
     group: MAP_SCALE_GROUP,
     placeholder: "np. 0",
-    hint: "Wartość w neutralnym środku skali rozbieżnej (np. średnia UE). Puste = 0.",
+    hint: "Na przykład średnia UE. Puste = 0.",
     visibleWhen: (c) => c.scheme === "diverging",
   },
   // ---- Uczciwość (PR2) - te same pola co przy wykresie ----
@@ -112,7 +114,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Pochodzenie liczb",
     group: CHART_HONESTY_GROUP,
     options: CHART_PROVENANCE_OPTIONS,
-    hint: "Litera przy podtytule mówi czytelnikowi, czy liczba jest pomiarem, wyliczeniem, benchmarkiem czy szacunkiem.",
+    hint: "Litera przy opisie mówi czytelnikowi, czy liczba jest pomiarem, wyliczeniem czy szacunkiem.",
   },
   {
     key: "demo",
@@ -135,7 +137,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "sampleSize",
     type: "number",
-    label: "n - liczba obserwacji",
+    label: "Liczba obserwacji (n)",
     group: CHART_HONESTY_GROUP,
     min: 1,
     step: 1,
@@ -150,7 +152,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "notesHidden",
     type: "i18nText",
-    label: "Czego NIE pokazuje",
+    label: "Czego nie pokazuje",
     group: CHART_HONESTY_GROUP,
   },
 ];
