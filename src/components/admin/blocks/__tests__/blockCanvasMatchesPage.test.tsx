@@ -72,6 +72,19 @@ describe("kanwa bloków = opublikowany wpis", () => {
     expect([...field.classList].filter((name) => TEXT_CLASS.test(name))).toEqual([]);
   });
 
+  it.each(["default", "plain", "card", "minimal"])("cytat %s stoi w akapicie", (variant) => {
+    // Motyw ustawia akapitom w widgecie własny rozmiar, ważniejszy niż klasa cytatu.
+    expect(onPage(quote(variant), TEXT)?.closest("p")).not.toBeNull();
+    expect(onCanvas(quote(variant), TEXT).closest("p")).not.toBeNull();
+  });
+
+  it("odnośnik nie zapisuje własnego wyglądu - ten ustala motyw", () => {
+    mountCanvas([paragraph("p", `<a href="https://example.org/">${TEXT}</a>`)]);
+    const link = document.querySelector(".ProseMirror a");
+    expect(link).toHaveTextContent(TEXT);
+    for (const name of ["class", "target", "rel"]) expect(link).not.toHaveAttribute(name);
+  });
+
   it.each(["info", "warning", "success", "danger"])("ramka %s: ta sama ramka", (variant) => {
     const page = onPage(callout(variant), TEXT);
     const canvas = onCanvas(callout(variant), TEXT).parentElement;

@@ -126,8 +126,7 @@ export function ParagraphBlock(props: BlockEditorProps) {
     content: html || "<p></p>",
     editorProps: {
       attributes: {
-        class:
-          "prose prose-sm dark:prose-invert max-w-none outline-none min-h-[1.5em] focus:outline-none",
+        class: "outline-none min-h-[1.5em] focus:outline-none",
       },
       handlePaste: (_view, event) => !!editor && pasteIntoText(editor, event, text.current),
       handleKeyDown: (view, event) => {

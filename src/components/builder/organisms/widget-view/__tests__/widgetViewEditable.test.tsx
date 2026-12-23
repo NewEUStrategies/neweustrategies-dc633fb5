@@ -119,6 +119,16 @@ describe("WidgetView editable commits", () => {
     expect(onContentChange).toHaveBeenCalledWith("label_pl", "Nawigacja");
   });
 
+  it.each([
+    ["/kontakt", "A"],
+    ["", "SPAN"],
+  ])("nav-link with address '%s' keeps the page's tag, never an address", (href, tag) => {
+    const { container } = renderEditable("nav-link", { label_pl: "Menu", href });
+    const holder = container.querySelector("[contenteditable]")?.parentElement;
+    expect(holder?.tagName).toBe(tag);
+    expect(holder).not.toHaveAttribute("href");
+  });
+
   it("cta commits both title and action edits", () => {
     const { container, onContentChange } = renderEditable("cta", {
       title_pl: "Tytuł",

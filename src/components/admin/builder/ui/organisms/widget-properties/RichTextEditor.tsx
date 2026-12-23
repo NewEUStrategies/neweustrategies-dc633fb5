@@ -7,6 +7,7 @@ import { lazy, Suspense } from "react";
 import type { Json } from "@/lib/builder/types";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
 import { EMPTY_BLOCKS_DOC } from "@/lib/blocks/types";
+import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { FileText } from "@/lib/lucide-shim";
 import { PropField } from "../../atoms";
 import { EditorParts } from "../EditorParts";
@@ -37,6 +38,7 @@ interface Props {
 
 export function RichTextEditor({ c, lang, setContent }: Props) {
   const { t } = useTranslation();
+  const isPost = useCurrentPostCtx()?.kind === "post";
   const value = readLocalized(c.doc);
   // Liczy wyłącznie TABLICĘ bloków: napis z uszkodzonego zapisu ma `length`
   // i dawał na przycisku liczbę znaków zamiast liczby bloków.
@@ -84,11 +86,14 @@ export function RichTextEditor({ c, lang, setContent }: Props) {
                   initialLang={lang}
                   value={value ?? { pl: EMPTY_BLOCKS_DOC, en: EMPTY_BLOCKS_DOC }}
                   onChange={(next: LocalizedBlocks) => setContent("doc", toJson(next))}
-                  // Atrybuty korzenia `BuilderRenderer`: tekst jak w widgecie na stronie.
+                  // Obudowa treści ze strony i korzeń `BuilderRenderer`: okno
+                  // stoi poza kanwą, a tekst ma wyglądać jak w widgecie.
                   canvasWrap={(canvas) => (
-                    <div data-theme-typography data-builder-renderer>
-                      {canvas}
-                    </div>
+                    <article className="article-body" data-reading={isPost ? "article" : undefined}>
+                      <div data-theme-typography data-builder-renderer>
+                        {canvas}
+                      </div>
+                    </article>
                   )}
                   documentPane={
                     <div className="p-3 text-xs text-muted-foreground">

@@ -11,7 +11,7 @@ import { PostBlockEditor } from "@/components/admin/blocks/PostBlockEditor";
 import { EMPTY_BLOCKS_DOC } from "@/lib/blocks/types";
 import { LayoutScaffold } from "@/components/admin/blocks/LayoutScaffold";
 import { AutoFootnotesPreview } from "@/components/admin/blocks/AutoFootnotesPreview";
-import { mergeOverrides, pickLayoutId } from "@/lib/postLayouts";
+import { effectiveHasSidebar, findLayout, mergeOverrides, pickLayoutId } from "@/lib/postLayouts";
 import type { LayoutOverrides, PostFormat, PostLayoutSettings } from "@/lib/postLayouts";
 import { promptDialog } from "@/lib/appDialogs";
 import { EditorModeToggle } from "../molecules";
@@ -48,6 +48,13 @@ export function PostContentEditor({
   const { t } = useTranslation();
   const { form, set } = formApi;
   if (!form) return null;
+  const hasSidebar =
+    !!globalLayout &&
+    effectiveHasSidebar(
+      findLayout(currentFormat, pickLayoutId(globalLayout, currentFormat, ov.layout)),
+      mergeOverrides(globalLayout, ov),
+      ov.has_sidebar,
+    );
 
   const pickImage = async (): Promise<string | null> =>
     promptDialog({
@@ -66,8 +73,12 @@ export function PostContentEditor({
           uploadedImages={formApi.uploadedImages}
           previewHref={routeSlug && routeSlug !== "new" ? `/${routeSlug}` : undefined}
           canvasWrap={(blocks, { lang, doc, onChange }) => {
-            // `data-reading` jak na stronie wpisu: te same reguły tekstu.
-            const canvas = <div data-reading="article">{blocks}</div>;
+            // Klasa i atrybut jak na stronie wpisu: te same reguły tekstu i odnośników.
+            const canvas = (
+              <div className="article-body" data-reading="article">
+                {blocks}
+              </div>
+            );
             return (
               <EditedPostProvider form={form} data={data} lang={lang}>
                 {globalLayout ? (
@@ -106,7 +117,10 @@ export function PostContentEditor({
           }
         />
       ) : form.editor === "builder" ? (
-        <BuilderPane form={form} set={set} />
+        // Jak na stronie: obok panelu bocznego tekst wypełnia całą kolumnę.
+        <div data-layout-sidebar={hasSidebar}>
+          <BuilderPane form={form} data={data} set={set} />
+        </div>
       ) : (
         <Tabs defaultValue="pl">
           <TabsList>

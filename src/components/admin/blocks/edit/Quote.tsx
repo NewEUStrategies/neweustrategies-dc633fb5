@@ -84,17 +84,20 @@ export function QuoteBlock({ block, onChange }: Props) {
           <path d="M7.17 6C4.87 6 3 7.87 3 10.17V18h7.5v-7.83H6.6c0-1.42 1.16-2.58 2.58-2.58V6H7.17zm10 0c-2.3 0-4.17 1.87-4.17 4.17V18H20.5v-7.83h-3.9c0-1.42 1.16-2.58 2.58-2.58V6h-1.01z" />
         </svg>
       )}
-      <div
-        className={`${textClass} mb-[var(--cms-paragraph-spacing)] leading-[var(--lh-body)]`}
-        style={textStyle}
-      >
-        <AutoGrowTextarea
-          value={text}
-          placeholder={i18n.editor("quote", "textPh")}
-          onChange={(e) => set({ text: e.target.value })}
-          data-quote-field="text"
-          className={cn("cms-quote-text block w-full p-0", variant === "minimal" && "text-center")}
-        />
+      <div className={textClass} style={textStyle}>
+        {/* Akapit jak na stronie: motyw ustawia akapitom własny rozmiar. */}
+        <p className="mb-[var(--cms-paragraph-spacing)] leading-[var(--lh-body)]">
+          <AutoGrowTextarea
+            value={text}
+            placeholder={i18n.editor("quote", "textPh")}
+            onChange={(e) => set({ text: e.target.value })}
+            data-quote-field="text"
+            className={cn(
+              "cms-quote-text block w-full p-0",
+              variant === "minimal" && "text-center",
+            )}
+          />
+        </p>
       </div>
       <div className="text-sm text-muted-foreground not-italic">
         <AutoGrowTextarea

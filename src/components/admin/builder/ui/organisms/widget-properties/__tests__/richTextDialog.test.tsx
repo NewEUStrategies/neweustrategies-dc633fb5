@@ -12,6 +12,8 @@ import { blockRow, paragraph, textField, typeText } from "@/test/blockCanvas";
 import { localized } from "@/test/blockEditor";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { toJson, type Json } from "@/lib/builder/types";
+import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/postContext";
+import { PLACEHOLDER_POST_CTX } from "@/lib/content-model/postContextPreview";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
 import { useBuilderShortcuts } from "../../../hooks/useBuilderShortcuts";
 import { RichTextEditor } from "../RichTextEditor";
@@ -23,7 +25,7 @@ const undo = vi.fn();
 const noop = () => {};
 
 /** Builder w pigułce: klonuje dokument przy każdym zapisie i słucha skrótów. */
-function mount(lang: "pl" | "en") {
+function mount(lang: "pl" | "en", post: CurrentPostCtx | null = null) {
   undo.mockClear();
   const now = { doc: START, writes: 0, replace: (_doc: LocalizedBlocks) => {} };
   function Host() {
@@ -62,7 +64,11 @@ function mount(lang: "pl" | "en") {
       </div>
     );
   }
-  renderWithQueryClient(<Host />);
+  renderWithQueryClient(
+    <CurrentPostProvider value={post}>
+      <Host />
+    </CurrentPostProvider>,
+  );
   fireEvent.click(screen.getByRole("button"));
   return now;
 }
@@ -78,6 +84,20 @@ describe("okno edycji treści widgetu", () => {
   ] as const)("w builderze ustawionym na %s otwiera tę wersję", async (lang, id) => {
     mount(lang);
     await waitFor(() => expect(blockRow(id)).toBeInTheDocument());
+  });
+
+  it.each([
+    ["na stronie", null, null],
+    ["we wpisie", { ...PLACEHOLDER_POST_CTX, kind: "post" }, "article"],
+  ] as const)("tekst %s stoi w tej samej obudowie co widget", async (_name, post, reading) => {
+    mount("pl", post);
+    await waitFor(() => expect(blockRow("pl1")).toBeInTheDocument());
+    // Reguły tekstu widgetu (`styles.css`): `.article-body [data-builder-renderer] .prose`.
+    const prose = blockRow("pl1").closest(".prose");
+    const root = prose?.parentElement?.closest("[data-builder-renderer][data-theme-typography]");
+    const body = root?.parentElement?.closest(".article-body");
+    expect(body?.getAttribute("data-reading") ?? null).toBe(reading);
+    expect(body?.tagName).toBe("ARTICLE");
   });
 
   it("Ctrl+Z w tekście cofa tekst, a nie krok strony, i niczego nie zapętla", async () => {

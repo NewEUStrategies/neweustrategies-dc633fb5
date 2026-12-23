@@ -84,7 +84,9 @@ vi.mock("@/components/ui/tabs", () => ({
   ),
 }));
 
-vi.mock("@/components/admin/builder/Builder", () => ({ Builder: probe("Builder") }));
+vi.mock("@/components/admin/builder/Builder", () => ({
+  Builder: () => <div data-testid="Builder">{useCurrentPostCtx()?.slug}</div>,
+}));
 /** Sonda RENDERUJĄCA dzieci - dla obudów (kadr layoutu wokół kanwy). */
 function wrapProbe(name: string) {
   return ({ children, ...rest }: { children?: unknown } & Record<string, unknown>) => {
@@ -491,7 +493,11 @@ describe("PostDetailsPanel - jedna zakładka na raz", () => {
 // ---------------------------------------------------------------------------
 
 describe("PostContentEditor - silnik decyduje, który edytor się montuje", () => {
-  const renderEditor = (editor: "blocks" | "builder" | "richtext" | "markdown") => {
+  const renderEditor = (
+    editor: "blocks" | "builder" | "richtext" | "markdown",
+    ov: Record<string, unknown> = {},
+    globalLayout?: unknown,
+  ) => {
     const formApi = api({ form: postForm({ editor }) });
     render(
       <PostContentEditor
@@ -501,8 +507,8 @@ describe("PostContentEditor - silnik decyduje, który edytor się montuje", () =
         uiLang="pl"
         autoReadMinutes={autoReadMinutes}
         taxonomy={taxonomy}
-        globalLayout={undefined}
-        ov={{} as never}
+        globalLayout={globalLayout as never}
+        ov={ov as never}
         currentFormat={"standard" as never}
         layoutCard={null}
       />,
@@ -517,10 +523,19 @@ describe("PostContentEditor - silnik decyduje, który edytor się montuje", () =
     expect(screen.queryByTestId("Builder")).toBeNull();
   });
 
-  it("builder montuje kanwę wizualną", () => {
+  it("builder montuje kanwę wizualną z danymi edytowanego wpisu", () => {
     renderEditor("builder");
-    expect(screen.getByTestId("Builder")).toBeInTheDocument();
+    expect(screen.getByTestId("Builder")).toHaveTextContent("moj-wpis");
     expect(screen.queryByTestId("PostBlockEditor")).toBeNull();
+  });
+
+  it.each([
+    ["layout-1", "false"],
+    ["layout-3", "true"],
+  ])("kanwa buildera zna panel boczny układu %s: %s", (layout, sidebar) => {
+    renderEditor("builder", { layout }, { presets: [], defaults: {} });
+    const frame = screen.getByTestId("Builder").closest("[data-layout-sidebar]");
+    expect(frame).toHaveAttribute("data-layout-sidebar", sidebar);
   });
 
   it("rich text i markdown montują DWA pola tekstowe: PL i EN", () => {

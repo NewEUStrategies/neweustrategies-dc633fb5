@@ -26,6 +26,7 @@ import { nodePath } from "@/lib/builder/nodePath";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 import { normalizeThemeGeometry } from "@/lib/builder/themeGeometry";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
+import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { useTheme } from "@/components/ThemeProvider";
 import { findWidget, type NodeKind } from "@/lib/builder/operations";
 import * as ops from "@/lib/builder/operations";
@@ -95,6 +96,7 @@ export function Builder({
   scope = "page",
 }: Props) {
   const { t } = useTranslation();
+  const isPost = useCurrentPostCtx()?.kind === "post";
   const copy = {
     title: t(`builder.scope.${scope}.title`),
     hint: t(`builder.scope.${scope}.hint`),
@@ -411,7 +413,12 @@ export function Builder({
                   </div>
                 )}
 
-                <div className={scope === "page" ? "px-2 py-2" : "p-0"}>
+                {/* Jak na stronie: `.article-body` niesie wygląd odnośników,
+                  a `data-reading` typografię artykułu (tylko wpisy). */}
+                <div
+                  className={scope === "page" ? "article-body px-2 py-2" : "p-0"}
+                  data-reading={isPost ? "article" : undefined}
+                >
                   {/* Readable fallback when the document is empty (no sections yet):
                     every scope gets a scope-specific empty state + StructurePicker
                     so the user can create the first section (i.e. start the

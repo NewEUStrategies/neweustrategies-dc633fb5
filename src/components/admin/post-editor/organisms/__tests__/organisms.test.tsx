@@ -561,16 +561,21 @@ describe("PostTaxonomyGrid", () => {
 });
 
 describe("BuilderPane", () => {
+  const post = {
+    form: postForm({ builder_data: null }),
+    data: postEditorData(),
+  } as unknown as Omit<Parameters<typeof BuilderPane>[0], "set">;
+
   it("kanwa startuje w JĘZYKU PANELU, nie zawsze po polsku", () => {
     // Angielski administrator nie może lądować na polskiej zakładce treści.
     const set = vi.fn();
-    render(<BuilderPane form={{ builder_data: null }} set={set} />);
+    render(<BuilderPane {...post} set={set} />);
     expect(props("Builder").lang).toBe("en");
   });
 
   it("zmiana dokumentu zapisuje się do builder_data", () => {
     const set = vi.fn();
-    render(<BuilderPane form={{ builder_data: null }} set={set} />);
+    render(<BuilderPane {...post} set={set} />);
 
     (props("Builder").onChange as (v: unknown) => void)({ version: 1, sections: [] });
 
@@ -579,7 +584,7 @@ describe("BuilderPane", () => {
 
   it("przełączenie języka kanwy jest lokalne (nie dotyka formularza)", () => {
     const set = vi.fn();
-    render(<BuilderPane form={{ builder_data: null }} set={set} />);
+    render(<BuilderPane {...post} set={set} />);
 
     (props("Builder").onLangChange as (v: string) => void)("pl");
 

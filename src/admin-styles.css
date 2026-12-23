@@ -66,10 +66,15 @@
   --lh-body: var(--lh-article);
   font-size: var(--fs-article);
 }
+/* Akapity w widgecie z blokami, we wpisie - jak na stronie (`styles.css`). */
+[data-reading="article"] [data-builder-renderer] .block-canvas :is(p, li):not(.not-prose *) {
+  font-size: inherit;
+}
 .block-canvas .ProseMirror p {
   margin: 0;
   color: inherit;
   font: inherit;
+  letter-spacing: inherit;
 }
 .block-canvas .ProseMirror p + p {
   margin-top: var(--cms-paragraph-spacing);

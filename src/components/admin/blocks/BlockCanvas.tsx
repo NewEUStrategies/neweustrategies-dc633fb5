@@ -224,7 +224,7 @@ export function BlockCanvas({
           ref={rootRef}
           data-block-canvas
           tabIndex={-1}
-          className="block-canvas space-y-0.5 outline-none"
+          className="block-canvas prose space-y-0.5 outline-none"
         >
           <CanvasBlocksContext.Provider value={blocks}>
             <BlockRows blocks={blocks} selectedIds={selectedSet} />

@@ -26,6 +26,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import type { BuilderDocument, ColumnNode, SectionNode, WidgetNode } from "@/lib/builder/types";
+import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/postContext";
+import { PLACEHOLDER_POST_CTX } from "@/lib/content-model/postContextPreview";
 import type { VisualCanvas } from "../ui/organisms/builder";
 import { Builder } from "../Builder";
 
@@ -283,7 +285,10 @@ function docOf(): BuilderDocument {
   };
 }
 
-function mount(over: Omit<Partial<ComponentProps<typeof Builder>>, "onChange"> = {}) {
+function mount(
+  over: Omit<Partial<ComponentProps<typeof Builder>>, "onChange"> = {},
+  post: CurrentPostCtx | null = null,
+) {
   const onChange = vi.fn<(v: BuilderDocument) => void>();
   const onLangChange = vi.fn();
   // Panele i operacje czytają dane przez react-query (szablony, widgety
@@ -291,14 +296,16 @@ function mount(over: Omit<Partial<ComponentProps<typeof Builder>>, "onChange"> =
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (value: BuilderDocument | null) => (
     <QueryClientProvider client={client}>
-      <Builder
-        value={value}
-        onChange={onChange}
-        lang="pl"
-        onLangChange={onLangChange}
-        hideChrome={over.hideChrome}
-        scope={over.scope}
-      />
+      <CurrentPostProvider value={post}>
+        <Builder
+          value={value}
+          onChange={onChange}
+          lang="pl"
+          onLangChange={onLangChange}
+          hideChrome={over.hideChrome}
+          scope={over.scope}
+        />
+      </CurrentPostProvider>
     </QueryClientProvider>
   );
   const view = render(tree(over.value === undefined ? docOf() : over.value));
@@ -341,6 +348,34 @@ beforeEach(() => {
   prompts.answer = null;
   // Panel pamięta zakładkę, szerokość i strukturę między wejściami do edytora.
   localStorage.clear();
+});
+
+describe("Builder - obudowa treści jak na stronie", () => {
+  const frame = () => screen.getByTestId("kanwa").closest(".article-body");
+  const post = { ...PLACEHOLDER_POST_CTX, kind: "post" as const };
+
+  it("strona: odnośniki motywu, bez typografii artykułu", () => {
+    mount();
+    expect(frame()).not.toBeNull();
+    expect(frame()).not.toHaveAttribute("data-reading");
+  });
+
+  it("wpis: także typografia artykułu", () => {
+    mount({}, post);
+    expect(frame()).toHaveAttribute("data-reading", "article");
+  });
+
+  it("nagłówek i stopka witryny stoją poza treścią", () => {
+    mount({}, post);
+    for (const id of ["naglowek-strony", "stopka-strony"]) {
+      expect(screen.getByTestId(id).closest(".article-body")).toBeNull();
+    }
+  });
+
+  it("powłoka witryny nie jest treścią strony", () => {
+    mount({ scope: "header" });
+    expect(frame()).toBeNull();
+  });
 });
 
 describe("Builder - lewy panel", () => {

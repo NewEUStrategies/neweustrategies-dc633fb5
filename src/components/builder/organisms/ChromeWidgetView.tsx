@@ -1054,8 +1054,11 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const cls = `h-10 text-xs font-bold tracking-wider leading-none transition w-fit self-start justify-start ${variantCls}`;
       const iconEl = iconName ? <DynamicIcon name={iconName} size={14} /> : null;
       if (canEdit) {
+        // Znacznik jak na stronie (kolor odnośników z motywu), ale bez adresu:
+        // klik na kanwie służy do pisania.
+        const Tag = href ? "a" : "span";
         return wrap(
-          <span className={cls}>
+          <Tag className={cls}>
             {iconEl}
             <Editable
               as="span"
@@ -1063,7 +1066,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
               onCommit={(v) => commit(key, v)}
               placeholder="Etykieta…"
             />
-          </span>,
+          </Tag>,
         );
       }
       if (!label.trim() && !iconEl) return wrap(null);
