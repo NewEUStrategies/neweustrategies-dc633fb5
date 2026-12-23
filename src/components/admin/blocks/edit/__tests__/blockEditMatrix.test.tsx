@@ -30,7 +30,7 @@ const Everything: BlockEditor = (props) => {
       <BlockForm
         fields={BLOCK_FIELDS[block.type] ?? []}
         data={block.data}
-        onChange={(data) => onChange({ ...block, data })}
+        onChange={(change) => onChange({ ...block, data: change(block.data) })}
       />
       {Special ? <Special block={block} onChange={onChange} /> : null}
     </>

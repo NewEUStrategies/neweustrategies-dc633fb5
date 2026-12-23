@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { blockPath, blockSiblings, blockSnippet, editSiblings, mapBlocks } from "@/lib/blocks/tree";
+import {
+  blockPath,
+  blockSiblings,
+  blockSnippet,
+  editSiblings,
+  mapBlocks,
+  updateBlock,
+} from "@/lib/blocks/tree";
 import { childBlocks } from "@/lib/blocks/nested";
 import type { Block, Json } from "@/lib/blocks/types";
 
@@ -49,6 +56,22 @@ describe("blockSiblings / editSiblings", () => {
   it("bez zmiany zwraca TĘ SAMĄ tablicę, więc historia nie dostaje pustego kroku", () => {
     expect(editSiblings(doc, "l1", (list) => list)).toBe(doc);
     expect(editSiblings(doc, "obcy", () => [])).toBe(doc);
+  });
+});
+
+describe("updateBlock", () => {
+  const written = { version: 1 as const, blocks: doc };
+
+  it("zmienia blok na dowolnej głębokości, a reszta dokumentu zachowuje tożsamość", () => {
+    const next = updateBlock(written, "l1", (block) => ({ ...block, data: { html: "x" } }));
+    const [, nextColumns] = childBlocks(next.blocks[1]);
+    expect(childBlocks(nextColumns)[0].data.html).toBe("x");
+    expect(next.blocks[0]).toBe(doc[0]);
+  });
+
+  it("zwraca TEN SAM dokument, gdy bloku już nie ma albo nic się nie zmieniło", () => {
+    expect(updateBlock(written, "obcy", () => p("nowy"))).toBe(written);
+    expect(updateBlock(written, "l1", (block) => block)).toBe(written);
   });
 });
 

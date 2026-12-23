@@ -15,7 +15,7 @@ import { mirrorInlineEntities } from "@/lib/blocks/inlineEntities/registry";
 import { insertionPointFor, type InsertionPoint } from "@/lib/blocks/insertion";
 import { containerLists } from "@/lib/blocks/nested";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
-import { blockPath } from "@/lib/blocks/tree";
+import { blockPath, updateBlock } from "@/lib/blocks/tree";
 import type { BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
 import type { ClipboardTable } from "@/lib/charts/clipboardTable";
 import { CurrentPostProvider, useCurrentPostCtx } from "@/lib/content-model/postContext";
@@ -246,7 +246,9 @@ function Workspace({
                   onTabChange={setOptionTab}
                   actions={actions(active.id)}
                   onSelect={select}
-                  onChange={(next) => ops.replace(next.id, next)}
+                  // Do wersji językowej i bloku z chwili zmiany: wgrany obraz
+                  // wraca także wtedy, gdy panel pokazuje już co innego.
+                  onChange={(change) => setDoc((now) => updateBlock(now, active.id, change))}
                 />
               </PastedTableContext.Provider>
             ) : null

@@ -29,9 +29,10 @@ export function mountForm(
           <BlockForm
             fields={fields}
             data={data}
-            onChange={(next) => {
-              writes.push(next);
-              setData(next);
+            onChange={(change) => {
+              current = change(current);
+              writes.push(current);
+              setData(current);
             }}
           />
         </BlockEditorProvider>

@@ -23,7 +23,7 @@ import type { BlockFormText } from "@/lib/i18n-block-forms";
 import { useBlockEditorLang } from "../BlockEditorContext";
 import { useBlockText } from "../hooks/useBlockText";
 import { BlockForm } from "./BlockForm";
-import type { OptionTabId } from "./blockFields";
+import type { Change, OptionTabId } from "./blockFields";
 import { BLOCK_EDITORS, BLOCK_FIELDS } from "./blockForms";
 
 const MAX_MARGIN = 400;
@@ -35,7 +35,7 @@ interface Props {
   onTabChange: (tab: string) => void;
   actions: readonly ElementAction[];
   onSelect: (id: string | null) => void;
-  onChange: (next: Block) => void;
+  onChange: (change: Change<Block>) => void;
 }
 
 export function BlockOptions({ path, actions, onSelect, ...props }: Props) {
@@ -78,7 +78,11 @@ function Tabs({
   const form = (id: OptionTabId) => {
     const own = fields.filter((field) => (field.tab ?? "content") === id);
     return own.length > 0 ? (
-      <BlockForm fields={own} data={block.data} onChange={(data) => onChange({ ...block, data })} />
+      <BlockForm
+        fields={own}
+        data={block.data}
+        onChange={(change) => onChange((now) => ({ ...now, data: change(now.data) }))}
+      />
     ) : null;
   };
   const optionTab = (id: OptionTabId, content: React.ReactNode): OptionTab => ({
@@ -98,7 +102,7 @@ function Tabs({
               {content}
               {Editor ? (
                 <div className="px-3 py-3">
-                  <Editor block={block} onChange={onChange} />
+                  <Editor block={block} onChange={(next) => onChange(() => next)} />
                 </div>
               ) : null}
             </>,
@@ -125,13 +129,12 @@ function Tabs({
 
 interface FieldsProps {
   block: Block;
-  onChange: (next: Block) => void;
+  onChange: (change: Change<Block>) => void;
 }
 
-const withStyle = (block: Block, patch: Partial<BlockStyle>): Block => ({
-  ...block,
-  style: { ...block.style, ...patch },
-});
+const withStyle =
+  (patch: Partial<BlockStyle>): Change<Block> =>
+  (now) => ({ ...now, style: { ...now.style, ...patch } });
 
 function PositionFields({ block, onChange }: FieldsProps) {
   const { t } = useTranslation();
@@ -146,7 +149,7 @@ function PositionFields({ block, onChange }: FieldsProps) {
         max={MAX_MARGIN}
         allowEmpty
         placeholder="auto"
-        onCommit={(next) => onChange(withStyle(block, { [key]: next }))}
+        onCommit={(next) => onChange(withStyle({ [key]: next }))}
         className="w-20"
       />
     </PanelField>
@@ -166,7 +169,7 @@ function PositionFields({ block, onChange }: FieldsProps) {
           label={text("align")}
           value={align ?? "left"}
           options={alignments}
-          onChange={(next) => onChange(withStyle(block, { align: next }))}
+          onChange={(next) => onChange(withStyle({ align: next }))}
         />
       ) : null}
       {margin("marginTop", marginTop)}
@@ -188,7 +191,7 @@ function CommonFields({ block, onChange }: FieldsProps) {
       <PanelField label={text("hidden")} hint={text("hiddenHint")} inline>
         <Switch
           checked={!!block.style?.hidden}
-          onCheckedChange={(hidden) => onChange(withStyle(block, { hidden: hidden || undefined }))}
+          onCheckedChange={(hidden) => onChange(withStyle({ hidden: hidden || undefined }))}
         />
       </PanelField>
       <PanelField label={text("identifier")}>

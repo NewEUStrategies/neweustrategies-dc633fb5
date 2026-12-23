@@ -30,13 +30,13 @@ import type { Json } from "@/lib/blocks/types";
 import { AdminColorPicker } from "../AdminColorPicker";
 import { AdminDatePicker, AdminDateTimePicker } from "../AdminDatePicker";
 import { useBlockEditorLang } from "../BlockEditorContext";
-import type { BlockData, BlockField, BlockFieldOption } from "./blockFields";
+import type { BlockData, BlockField, BlockFieldOption, Change } from "./blockFields";
 import { CategorySelect, ChecksField, IconField, MenuSelect, MonthSelect } from "./pickers";
 
 interface FormProps {
   fields: readonly BlockField[];
   data: BlockData;
-  onChange: (next: BlockData) => void;
+  onChange: (change: Change<BlockData>) => void;
 }
 
 /** Dane całego bloku - dla granic, opcji i uwag, które od nich zależą. */
@@ -57,6 +57,13 @@ const rounded = (value: number) => Math.round(value * 1e6) / 1e6;
 /** Kopia pozycji; identyfikator, na który coś może wskazywać, zostaje przy oryginale. */
 const copyOf = (item: BlockData): BlockData =>
   "id" in item ? { ...item, id: newId() } : { ...item };
+
+const itemsOf = (data: BlockData, key: string) => objList(data, key, (item) => item);
+
+const objectOf = (data: BlockData, key: string): BlockData => {
+  const stored = data[key];
+  return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+};
 
 const visibleFields = (fields: readonly BlockField[], data: BlockData) =>
   fields.filter((field) => !field.when || field.when(data));
@@ -88,20 +95,16 @@ export function BlockForm({ fields, ...props }: FormProps) {
 }
 
 function Fields({ fields, data, onChange }: FormProps) {
-  const latest = useRef({ data, onChange });
-  latest.current = { data, onChange };
-  // Dopisuje do NAJŚWIEŻSZYCH danych: wgrany plik wraca po chwili, w której
-  // redaktor mógł już zmienić inne pole.
-  const patch = useCallback((values: BlockData) => {
-    latest.current.onChange({ ...latest.current.data, ...values });
-  }, []);
-  return fields.map((field) => <Field key={field.key} field={field} data={data} patch={patch} />);
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  const change = useCallback((next: Change<BlockData>) => latest.current(next), []);
+  return fields.map((field) => <Field key={field.key} field={field} data={data} change={change} />);
 }
 
 interface FieldProps {
   field: BlockField;
   data: BlockData;
-  patch: (values: BlockData) => void;
+  change: (next: Change<BlockData>) => void;
 }
 
 function Field(props: FieldProps) {
@@ -119,7 +122,7 @@ function Field(props: FieldProps) {
   );
 }
 
-function Control({ field, data, patch }: FieldProps) {
+function Control({ field, data, change }: FieldProps) {
   const { t } = useTranslation();
   const text = useFormText();
   const lang = useBlockEditorLang();
@@ -127,10 +130,16 @@ function Control({ field, data, patch }: FieldProps) {
   const key = localizedKey(field.key, lang);
   const label = text(field.label);
   const hint = field.hint ? text(field.hint) : undefined;
-  const set = (value: Json) => {
-    const cleared = (field.clears ?? []).filter((name) => data[name] != null);
-    patch({ ...Object.fromEntries(cleared.map((name) => [name, null])), [key]: value });
-  };
+  const setWith = (value: (now: BlockData) => Json) =>
+    change((now) => {
+      const cleared = (field.clears ?? []).filter((name) => now[name] != null);
+      return {
+        ...now,
+        ...Object.fromEntries(cleared.map((name) => [name, null])),
+        [key]: value(now),
+      };
+    });
+  const set = (value: Json) => setWith(() => value);
   const choices = (options: readonly BlockFieldOption[]): Choice[] =>
     options.map((option) => ({
       value: String(option.value),
@@ -308,10 +317,14 @@ function Control({ field, data, patch }: FieldProps) {
         />,
       );
     case "object": {
-      const stored = data[key];
-      const value: BlockData =
-        stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
-      return <Fields fields={visibleFields(field.fields, value)} data={value} onChange={set} />;
+      const value = objectOf(data, key);
+      return (
+        <Fields
+          fields={visibleFields(field.fields, value)}
+          data={value}
+          onChange={(next) => setWith((now) => next(objectOf(now, key)))}
+        />
+      );
     }
     case "list": {
       const titleField = field.fields.find((part) => part.key === field.titleKey);
@@ -325,8 +338,8 @@ function Control({ field, data, patch }: FieldProps) {
         <ItemList
           label={label}
           hint={hint}
-          items={objList(data, key, (item) => item)}
-          onChange={(items) => set(toJson(items))}
+          items={itemsOf(data, key)}
+          onChange={(_items, next) => setWith((now) => toJson(next(itemsOf(now, key))))}
           titleOf={titleOf}
           imageOf={(item) => (imageField ? str(item, imageField.key) : "")}
           create={field.create}
@@ -345,7 +358,14 @@ function Control({ field, data, patch }: FieldProps) {
     }
     case "custom": {
       const Custom = field.component;
-      return <Custom label={label} hint={hint} data={data} patch={patch} />;
+      return (
+        <Custom
+          label={label}
+          hint={hint}
+          data={data}
+          patch={(values) => change((now) => ({ ...now, ...values }))}
+        />
+      );
     }
   }
 }

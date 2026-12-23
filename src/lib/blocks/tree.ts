@@ -1,7 +1,7 @@
 // Drzewo bloków dokumentu: droga do bloku i zmiana listy, w której leży. Czyste
 // funkcje - testowalne bez DOM.
 
-import type { Block } from "./types";
+import type { Block, BlocksDoc } from "./types";
 import { CHILD_KEYS, readChildBlocks, withChildBlocks } from "./nested";
 import { blocksToPlainText } from "./clipboard";
 
@@ -68,6 +68,21 @@ export function editSiblings(
     }
   }
   return blocks;
+}
+
+/** Dokument ze zmienionym blokiem `id`; bez zmian zwraca TEN SAM obiekt. */
+export function updateBlock(
+  doc: BlocksDoc,
+  id: string,
+  change: (block: Block) => Block,
+): BlocksDoc {
+  const blocks = editSiblings(doc.blocks, id, (siblings, index) => {
+    const next = change(siblings[index]);
+    return next === siblings[index]
+      ? siblings
+      : siblings.map((block, i) => (i === index ? next : block));
+  });
+  return blocks === doc.blocks ? doc : { ...doc, blocks };
 }
 
 const MAX_SNIPPET = 48;

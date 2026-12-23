@@ -12,6 +12,13 @@ import type { BlockFormText } from "@/lib/i18n-block-forms";
 
 export type BlockData = Record<string, Json>;
 
+/**
+ * Zmiana policzona z BIEŻĄCEJ treści, nie z tej, którą widział formularz: obraz
+ * wgrywa się kilka sekund, a redaktor w tym czasie pisze dalej, przechodzi do
+ * innego bloku albo do drugiej wersji językowej.
+ */
+export type Change<T> = (now: T) => T;
+
 export interface BlockFormProps {
   block: Block;
   onChange: (next: Block) => void;
