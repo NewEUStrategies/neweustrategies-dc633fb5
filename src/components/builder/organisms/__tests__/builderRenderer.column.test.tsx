@@ -28,7 +28,14 @@ import { InlineEditProvider } from "@/components/builder/inlineEditContext";
 import { COLUMN_SAFE_AREA_PX } from "@/lib/builder/sectionStyles";
 import { __resetBuilderDebugForTests } from "@/lib/builder/builderDebug";
 import { BuilderRenderer } from "../BuilderRenderer";
-import { column, doc, section, stubObservers, widget } from "./builderRendererFixtures";
+import {
+  column,
+  doc,
+  innerSection,
+  section,
+  stubObservers,
+  widget,
+} from "./builderRendererFixtures";
 
 vi.mock(
   "@/components/builder/organisms/widget-view/lazyWidgets",
@@ -127,6 +134,18 @@ describe("kolumna zwykła (nie pasek narzędzi)", () => {
   );
 
   it.each([
+    ["start", ""],
+    ["center", "100%"],
+    ["end", "100%"],
+    ["stretch", "100%"],
+  ] as const)("widget z własną pozycją pionową %s: wysokość kolumny „%s”", (selfAlign, height) => {
+    const { container } = render(
+      column("k", [widget("w1", "text", { style: { selfAlign } }), widget("w2", "text")]),
+    );
+    expect(kolumna(container)?.style.height).toBe(height);
+  });
+
+  it.each([
     ["center", false],
     ["stretch", true],
   ] as const)("jedyny widget przy verticalAlign=%s: rozciągnięty %s", (verticalAlign, fills) => {
@@ -141,6 +160,43 @@ describe("kolumna zwykła (nie pasek narzędzi)", () => {
   ])("kolor tekstu %s: znacznik własnego koloru", (textColor, mark) => {
     const { container } = render(column("k", trescBlokowa, { style: { textColor } }));
     expect(kolumna(container)?.getAttribute("data-own-color")).toBe(mark);
+    expect(kolumna(container)?.style.getPropertyValue("--own-color")).toBe(textColor ?? "");
+  });
+
+  // Biała kolumna w granatowej sekcji z białym tekstem: bez znacznika
+  // powierzchni jej tekst wziąłby biel sekcji i zniknął.
+  it.each([
+    [{ bgColor: "#ffffff" }, ""],
+    [{ bgColor: "#ffffff", textColor: "#111111" }, null],
+    [{}, null],
+  ])("kolumna %o: znacznik własnego tła %s", (style, mark) => {
+    const { container } = render(column("k", trescBlokowa, { style }));
+    expect(kolumna(container)?.getAttribute("data-own-surface")).toBe(mark);
+  });
+
+  it.each([
+    ["#ffffff", ""],
+    [undefined, null],
+  ])("tło widgetu %s: znacznik własnego tła %s", (bgColor, mark) => {
+    const { container } = render(column("k", [widget("w1", "text", { style: { bgColor } })]));
+    expect(container.querySelector('[data-w-id="w1"]')?.getAttribute("data-own-surface")).toBe(
+      mark,
+    );
+  });
+
+  it.each([
+    [{ type: "classic", color: "#ffffff" } as const, ""],
+    [undefined, null],
+  ])("sekcja wewnętrzna z tłem %o: znacznik własnego tła %s", (background, mark) => {
+    const { container } = renderWithQueryClient(
+      <BuilderRenderer
+        doc={doc([section("s", [innerSection("i", [column("k", trescBlokowa)], { background })])])}
+        lang="pl"
+        device="desktop"
+      />,
+    );
+    const surface = kolumna(container)?.closest("[data-own-surface]");
+    expect(surface ? "" : null).toBe(mark);
   });
 
   it("jeden widget kompaktowy to JESZCZE nie pasek narzędzi (potrzeba dwóch)", () => {

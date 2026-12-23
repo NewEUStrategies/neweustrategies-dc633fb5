@@ -42,6 +42,25 @@ const ALL_FIELDS: Cfg = {
   showSubject: true,
 };
 
+describe("contact-form: kolory z panelu", () => {
+  it("kolor tekstu idzie też zmienną, którą czytają reguły motywu", () => {
+    const shell = renderForm({ textColor: "#c02040" }).container.querySelector<HTMLElement>(
+      "[data-own-color]",
+    );
+    expect(shell?.style.getPropertyValue("--own-color")).toBe("#c02040");
+  });
+
+  it.each([
+    [{ bgLight: "#ffffff" }, true],
+    [{ bgDark: "#101828" }, true],
+    [{ bgLight: "#ffffff", textColor: "#111111" }, false],
+    [{}, false],
+  ])("ustawienia %o: własne tło %s", (data, own) => {
+    const { container } = renderForm(data);
+    expect(container.querySelector("[data-own-surface]") !== null).toBe(own);
+  });
+});
+
 describe("contact-form: placeholdery z panelu docierają do kontrolek", () => {
   it("wszystkie 7 pól bierze wartość z ustawień", () => {
     const { field } = renderForm({

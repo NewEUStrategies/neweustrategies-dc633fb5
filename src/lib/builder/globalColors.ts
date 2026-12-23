@@ -982,8 +982,8 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     :where(button.btn-primary, .btn-primary, button.bg-primary, .bg-primary){background:var(--gc-btn-bg, var(--primary));color:var(--gc-btn-text, var(--primary-foreground));font-family:var(--gc-btn-text-font, inherit);font-size:var(--gc-btn-text-size, inherit);font-weight:var(--gc-btn-text-weight, inherit);font-style:var(--gc-btn-text-style, inherit);text-decoration:var(--gc-btn-text-decoration, inherit);}
     :where(button.btn-primary:hover, .btn-primary:hover, button.bg-primary:hover, .bg-primary:hover){background:var(--gc-btn-hover-bg, var(--gc-btn-bg, var(--primary)));color:var(--gc-btn-hover-text, var(--gc-btn-text, var(--primary-foreground)));}
     @layer utilities {
-      :where(main svg, article svg, .content svg, .card svg, [class*="card"] svg, [data-card] svg){color:var(--gc-icon, var(--gc-highlight, currentColor));}
-      :where(main a:hover svg, article a:hover svg, .content a:hover svg, main button:hover svg, article button:hover svg, .card a:hover svg, [class*="card"] a:hover svg){color:var(--gc-icon-hover, var(--gc-icon, var(--gc-highlight, currentColor)));}
+      :where(main svg, article svg, .content svg, .card svg, [class*="card"] svg, [data-card] svg){color:var(--own-color, var(--gc-icon, var(--gc-highlight, currentColor)));}
+      :where(main a:hover svg, article a:hover svg, .content a:hover svg, main button:hover svg, article button:hover svg, .card a:hover svg, [class*="card"] a:hover svg){color:var(--own-color, var(--gc-icon-hover, var(--gc-icon, var(--gc-highlight, currentColor))));}
       :where([data-active="true"] svg, [aria-current="page"] svg, .active > svg, a.active svg, button.active svg, [data-state="active"] svg, [data-state="on"] svg){color:var(--gc-icon-active, var(--gc-icon-hover, var(--gc-icon, currentColor)));}
       /* Wypełnione przyciski (CTA): ikona ZAWSZE w kolorze tekstu - w spoczynku,
          po najechaniu i kliknięciu. Bez tego globalny kolor ikon hover (marka)
@@ -1020,19 +1020,19 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
        keeps the look of its former span, so the H2 bridge (and its hover
        rule below) skips it. */
     @layer utilities {
-      :where(main h1, article h1){color:var(--gc-h1, inherit);font-family:var(--gc-h1-font, inherit);font-size:var(--gc-h1-size, inherit);font-weight:var(--gc-h1-weight, inherit);font-style:var(--gc-h1-style, inherit);text-decoration:var(--gc-h1-decoration, inherit);}
-      :where(main h2:not(.cms-sl), article h2:not(.cms-sl)){color:var(--gc-h2, inherit);font-family:var(--gc-h2-font, inherit);font-size:var(--gc-h2-size, inherit);font-weight:var(--gc-h2-weight, inherit);font-style:var(--gc-h2-style, inherit);text-decoration:var(--gc-h2-decoration, inherit);}
-      :where(main h3, article h3){color:var(--gc-h3, inherit);font-family:var(--gc-h3-font, inherit);font-size:var(--gc-h3-size, inherit);font-weight:var(--gc-h3-weight, inherit);font-style:var(--gc-h3-style, inherit);text-decoration:var(--gc-h3-decoration, inherit);}
-      :where(main h4, article h4){color:var(--gc-h4, inherit);font-family:var(--gc-h4-font, inherit);font-size:var(--gc-h4-size, inherit);font-weight:var(--gc-h4-weight, inherit);font-style:var(--gc-h4-style, inherit);text-decoration:var(--gc-h4-decoration, inherit);}
-      :where(main h5, article h5){color:var(--gc-h5, inherit);font-family:var(--gc-h5-font, inherit);font-size:var(--gc-h5-size, inherit);font-weight:var(--gc-h5-weight, inherit);font-style:var(--gc-h5-style, inherit);text-decoration:var(--gc-h5-decoration, inherit);}
-      :where(main h6, article h6){color:var(--gc-h6, inherit);font-family:var(--gc-h6-font, inherit);font-size:var(--gc-h6-size, inherit);font-weight:var(--gc-h6-weight, inherit);font-style:var(--gc-h6-style, inherit);text-decoration:var(--gc-h6-decoration, inherit);}
-      :where(main p, article p, main li, article li){color:var(--gc-body-text, inherit);font-family:var(--gc-body-text-font, inherit);font-size:var(--gc-body-text-size, inherit);font-weight:var(--gc-body-text-weight, inherit);font-style:var(--gc-body-text-style, inherit);text-decoration:var(--gc-body-text-decoration, inherit);}
-      :where(main small, article small, .text-muted, .muted){color:var(--gc-body-text-muted, inherit);font-family:var(--gc-body-text-muted-font, inherit);font-size:var(--gc-body-text-muted-size, inherit);font-weight:var(--gc-body-text-muted-weight, inherit);font-style:var(--gc-body-text-muted-style, inherit);text-decoration:var(--gc-body-text-muted-decoration, inherit);}
+      :where(main h1, article h1){color:var(--own-heading, var(--gc-h1, inherit));font-family:var(--gc-h1-font, inherit);font-size:var(--gc-h1-size, inherit);font-weight:var(--gc-h1-weight, inherit);font-style:var(--gc-h1-style, inherit);text-decoration:var(--gc-h1-decoration, inherit);}
+      :where(main h2:not(.cms-sl), article h2:not(.cms-sl)){color:var(--own-heading, var(--gc-h2, inherit));font-family:var(--gc-h2-font, inherit);font-size:var(--gc-h2-size, inherit);font-weight:var(--gc-h2-weight, inherit);font-style:var(--gc-h2-style, inherit);text-decoration:var(--gc-h2-decoration, inherit);}
+      :where(main h3, article h3){color:var(--own-heading, var(--gc-h3, inherit));font-family:var(--gc-h3-font, inherit);font-size:var(--gc-h3-size, inherit);font-weight:var(--gc-h3-weight, inherit);font-style:var(--gc-h3-style, inherit);text-decoration:var(--gc-h3-decoration, inherit);}
+      :where(main h4, article h4){color:var(--own-heading, var(--gc-h4, inherit));font-family:var(--gc-h4-font, inherit);font-size:var(--gc-h4-size, inherit);font-weight:var(--gc-h4-weight, inherit);font-style:var(--gc-h4-style, inherit);text-decoration:var(--gc-h4-decoration, inherit);}
+      :where(main h5, article h5){color:var(--own-heading, var(--gc-h5, inherit));font-family:var(--gc-h5-font, inherit);font-size:var(--gc-h5-size, inherit);font-weight:var(--gc-h5-weight, inherit);font-style:var(--gc-h5-style, inherit);text-decoration:var(--gc-h5-decoration, inherit);}
+      :where(main h6, article h6){color:var(--own-heading, var(--gc-h6, inherit));font-family:var(--gc-h6-font, inherit);font-size:var(--gc-h6-size, inherit);font-weight:var(--gc-h6-weight, inherit);font-style:var(--gc-h6-style, inherit);text-decoration:var(--gc-h6-decoration, inherit);}
+      :where(main p, article p, main li, article li){color:var(--own-color, var(--gc-body-text, inherit));font-family:var(--gc-body-text-font, inherit);font-size:var(--gc-body-text-size, inherit);font-weight:var(--gc-body-text-weight, inherit);font-style:var(--gc-body-text-style, inherit);text-decoration:var(--gc-body-text-decoration, inherit);}
+      :where(main small, article small, .text-muted, .muted){color:var(--own-muted, var(--gc-body-text-muted, inherit));font-family:var(--gc-body-text-muted-font, inherit);font-size:var(--gc-body-text-muted-size, inherit);font-weight:var(--gc-body-text-muted-weight, inherit);font-style:var(--gc-body-text-muted-style, inherit);text-decoration:var(--gc-body-text-muted-decoration, inherit);}
       /* Link styling is scoped to CMS prose only (article/post body),
          so links inside widgets, cards, navigation and chrome render as
          plain text and inherit the surrounding color. */
-      :where(.article-body a:not(.btn):not([class*="button"]), [data-cms-prose] a:not(.btn):not([class*="button"])){color:var(--gc-link, var(--gc-highlight, inherit));font-family:var(--gc-link-font, inherit);font-size:var(--gc-link-size, inherit);font-weight:var(--gc-link-weight, inherit);font-style:var(--gc-link-style, inherit);text-decoration:var(--gc-link-decoration, inherit);}
-      :where(.article-body a:not(.btn):not([class*="button"]):hover, [data-cms-prose] a:not(.btn):not([class*="button"]):hover){color:var(--gc-link-hover, var(--gc-link, inherit));}
+      :where(.article-body a:not(.btn):not([class*="button"]), [data-cms-prose] a:not(.btn):not([class*="button"])){color:var(--own-color, var(--gc-link, var(--gc-highlight, inherit)));font-family:var(--gc-link-font, inherit);font-size:var(--gc-link-size, inherit);font-weight:var(--gc-link-weight, inherit);font-style:var(--gc-link-style, inherit);text-decoration:var(--gc-link-decoration, inherit);}
+      :where(.article-body a:not(.btn):not([class*="button"]):hover, [data-cms-prose] a:not(.btn):not([class*="button"]):hover){color:var(--own-color, var(--gc-link-hover, var(--gc-link, inherit)));}
       :where(.article-body a:not(.btn):not([class*="button"])[aria-current="page"], .article-body a:not(.btn):not([class*="button"]).active, [data-cms-prose] a:not(.btn):not([class*="button"])[aria-current="page"], [data-cms-prose] a:not(.btn):not([class*="button"]).active){color:var(--gc-link-active, var(--gc-link-hover, var(--gc-link, inherit)));}
     }
     :where(.highlight, .text-brand, [data-highlight]){color:var(--gc-highlight, inherit);}
@@ -1050,14 +1050,14 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
        repainted text with its own utility color (white on a photo turned
        dark under the cursor). */
     @layer utilities {
-      :where(main h1:hover:not(.text-gradient-brand):not(.bg-clip-text), article h1:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h1-hover, var(--gc-h1, inherit));}
-      :where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl)){color:var(--gc-h2-hover, var(--gc-h2, inherit));}
-      :where(main h3:hover:not(.text-gradient-brand):not(.bg-clip-text), article h3:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h3-hover, var(--gc-h3, inherit));}
-      :where(main h4:hover:not(.text-gradient-brand):not(.bg-clip-text), article h4:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h4-hover, var(--gc-h4, inherit));}
-      :where(main h5:hover:not(.text-gradient-brand):not(.bg-clip-text), article h5:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h5-hover, var(--gc-h5, inherit));}
-      :where(main h6:hover:not(.text-gradient-brand):not(.bg-clip-text), article h6:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h6-hover, var(--gc-h6, inherit));}
-      :where(main p:hover, article p:hover, main li:hover, article li:hover){color:var(--gc-body-text-hover, var(--gc-body-text, inherit));}
-      :where(main small:hover, article small:hover, section small:hover, .text-muted:hover, .muted:hover){color:var(--gc-body-text-muted-hover, var(--gc-body-text-muted, inherit));}
+      :where(main h1:hover:not(.text-gradient-brand):not(.bg-clip-text), article h1:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h1-hover, var(--gc-h1, inherit)));}
+      :where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl)){color:var(--own-heading, var(--gc-h2-hover, var(--gc-h2, inherit)));}
+      :where(main h3:hover:not(.text-gradient-brand):not(.bg-clip-text), article h3:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h3-hover, var(--gc-h3, inherit)));}
+      :where(main h4:hover:not(.text-gradient-brand):not(.bg-clip-text), article h4:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h4-hover, var(--gc-h4, inherit)));}
+      :where(main h5:hover:not(.text-gradient-brand):not(.bg-clip-text), article h5:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h5-hover, var(--gc-h5, inherit)));}
+      :where(main h6:hover:not(.text-gradient-brand):not(.bg-clip-text), article h6:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--own-heading, var(--gc-h6-hover, var(--gc-h6, inherit)));}
+      :where(main p:hover, article p:hover, main li:hover, article li:hover){color:var(--own-color, var(--gc-body-text-hover, var(--gc-body-text, inherit)));}
+      :where(main small:hover, article small:hover, section small:hover, .text-muted:hover, .muted:hover){color:var(--own-muted, var(--gc-body-text-muted-hover, var(--gc-body-text-muted, inherit)));}
     }
     :where(.sponsor-label:hover){color:var(--gc-sponsor-label-hover, var(--gc-sponsor-label, currentColor));}
     :where(.popular-counter:hover){color:var(--gc-popular-counter-hover, var(--gc-popular-counter, currentColor));}

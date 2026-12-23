@@ -191,6 +191,7 @@ function hostsMobileHiddenNode(
 
 import { isPeopleSectionKind } from "@/lib/builder/sectionKind";
 import { childHostsSearchWidget, searchOverflowAttr } from "@/lib/builder/searchOverflow";
+import { ownColor } from "@/lib/theme/ownColor";
 
 interface Props {
   doc: BuilderDocument;
@@ -1499,16 +1500,18 @@ const RenderInner = memo(function RenderInner({
   const searchScope = { device, accessCtx };
   const hostsSearch = columns.some((c) => childHostsSearchWidget(c, searchScope));
   const motion = useEnterMotion<HTMLDivElement>(inner.advanced, 0);
+  const surface = backgroundLayerStyle(inner.background);
   return (
     <div
       ref={motion.ref}
       id={sanitizeHtmlId(inner.advanced?.htmlId)}
+      data-own-surface={Object.keys(surface).length ? "" : undefined}
       data-section-kind={innerKind || undefined}
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       className={`min-w-0 max-w-full overflow-hidden ${sanitizeCssClass(inner.advanced?.cssClass) ?? ""}`.trim()}
       style={{
         ...sectionWrapperStyle(inner),
-        ...backgroundLayerStyle(inner.background),
+        ...surface,
         ...borderStyle(inner.border),
         paddingTop: `${INNER_SECTION_SAFE_AREA_PX}px`,
         paddingBottom: `${INNER_SECTION_SAFE_AREA_PX}px`,
@@ -1662,8 +1665,12 @@ const RenderColumn = memo(function RenderColumn({
   );
   const onContentChange = inlineEdit ? handleWidgetContentChange : undefined;
 
+  const widgetMovesVertically = visibleChildren.some(
+    (w) => !!w.style?.selfAlign && w.style.selfAlign !== "auto" && w.style.selfAlign !== "start",
+  );
   const bg = columnColor(column.style?.bgColor);
   const fg = columnColor(column.style?.textColor);
+  const ownFg = fg.flat || fg.light;
   const motion = useEnterMotion<HTMLDivElement>(column.advanced, 0);
   const spacing = columnSpacing(column.style, device);
   const spacingCss = columnSpacingCss(column.id, spacing);
@@ -1686,9 +1693,9 @@ const RenderColumn = memo(function RenderColumn({
           (chromeReserve ? estimateChromeColumnHeight(column, device) : undefined),
         // Slot rozciąga siatka, a kolumna w nim jest tak wysoka jak treść - bez
         // tego wyrównanie w pionie nie ma wolnego miejsca.
-        height: va === "start" ? undefined : "100%",
+        height: va === "start" && !widgetMovesVertically ? undefined : "100%",
         background: bg.flat,
-        color: fg.flat,
+        ...(fg.flat ? ownColor(fg.flat) : {}),
         ...((column.contentAlign
           ? { "--nes-col-align": COLUMN_ALIGN_ITEMS[column.contentAlign] }
           : {}) as CSSProperties),
@@ -1703,7 +1710,8 @@ const RenderColumn = memo(function RenderColumn({
       }}
       data-col-bg={bg.light ? "" : undefined}
       data-col-fg={fg.light ? "" : undefined}
-      data-own-color={fg.flat || fg.light ? "" : undefined}
+      data-own-color={ownFg ? "" : undefined}
+      data-own-surface={!ownFg && (bg.flat || bg.light) ? "" : undefined}
     >
       {spacingCss && <StyleSink css={spacingCss} />}
       {groups.map((g, gi) => {

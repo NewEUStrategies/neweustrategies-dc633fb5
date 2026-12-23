@@ -341,12 +341,8 @@ export function ShapeDivider({ s, position }: DividerProps): ReactElement | null
 
 // ---------- typography ----------
 
-/** Karty z własnym tłem - ten sam zestaw co przy `[data-own-color]` w styles.css. */
-const OWN_SURFACE = ":is(.bg-card,.bg-background,.bg-popover,.bg-muted)";
-
-/** Kolor tytułów widgetów (`--td-bh`) i wpisów (`--td-pt`), także pod kursorem. */
-const headingVars = (selector: string, color: string): string =>
-  `${selector}{--td-bh-color:${color};--td-pt-color:${color};--td-pt-hover:${color};}`;
+/** Powierzchnie z własnym tłem - ta sama lista co przy `[data-own-color]` w styles.css. */
+export const OWN_SURFACE = String.raw`:is([data-own-surface], .builder-search-widget .input-group, .bg-card, .bg-card\/50, .bg-card\/60, .bg-card\/80, .bg-card\/95, .bg-background, .bg-background\/50, .bg-background\/60, .bg-background\/70, .bg-background\/80, .bg-background\/85, .bg-background\/90, .bg-background\/95, .bg-popover, .bg-popover\/95, .bg-foreground)`;
 
 /** Scoped CSS string applied via <style> tag. Targets descendants of the wrapper. */
 export function typographyCss(scopeAttr: string, t: TypographySettings | undefined): string {
@@ -355,15 +351,18 @@ export function typographyCss(scopeAttr: string, t: TypographySettings | undefin
   const lines: string[] = [];
   // Etykieta sekcji (`h2.cms-sl`) trzyma kolor dawnego `span`; `:where()` bez wzrostu wagi.
   // Tytuły widgetów i wpisów mają w motywie regułę o większej wadze - do nich
-  // kolor dochodzi zmiennymi. Karta z własnym tłem zostaje przy kolorze motywu.
+  // kolor dochodzi zmienną. Karta z własnym tłem i element z własnym kolorem
+  // tekstu zostają przy swoim.
   if (t.headingColor) {
     lines.push(
-      `${sel} :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,${OWN_SURFACE} *)){color:${t.headingColor};}`,
-      headingVars(`${sel}[data-sec-id]`, t.headingColor),
-      headingVars(`${sel} ${OWN_SURFACE}`, "var(--foreground)"),
+      `${sel} :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,${OWN_SURFACE} *,${sel} [data-own-color] *)){color:${t.headingColor};}`,
+      `${sel}[data-sec-id]{--own-heading:${t.headingColor};}`,
+      `${sel} ${OWN_SURFACE}{--own-heading:initial;}`,
     );
   }
-  if (t.textColor) lines.push(`${sel}{color:${t.textColor};}`);
+  if (t.textColor) {
+    lines.push(`${sel}[data-sec-id]{color:${t.textColor};--own-color:${t.textColor};}`);
+  }
   // Te same wyjątki co w regule linków motywu: przycisk trzyma swój kolor.
   const link = `${sel} a:not(.btn,[class*="button"],[class*="bg-brand"],[class*="bg-gradient"])`;
   if (t.linkColor) lines.push(`${link}{color:${t.linkColor};}`);

@@ -74,6 +74,7 @@ import { LinkOrText } from "@/components/atoms/LinkOrText";
 import { asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { realHref } from "@/lib/content/linkAddress";
 import { readableForeground } from "@/lib/a11y/contrast";
+import { ownColor } from "@/lib/theme/ownColor";
 import {
   styleToCSS,
   getWidgetFrameStyle,
@@ -521,6 +522,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         // zdejmuje clip od pierwszej klatki (`@/lib/builder/searchOverflow`).
         data-search-overflow={searchOverflowAttr(isSearchButton)}
         data-typography-gap-active={typeof activeGapPx === "number" ? "1" : undefined}
+        data-own-surface={widgetBgColor ? "" : undefined}
         ref={motion.ref}
         className={`text-foreground ${cls}`.trim()}
         style={{
@@ -1147,7 +1149,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
             ownBg,
             variant === "card" ? "var(--card-foreground)" : "var(--brand-foreground)",
           ));
-      if (textColor) containerStyle.color = textColor;
+      if (textColor) Object.assign(containerStyle, ownColor(textColor));
       const hasContainerStyle = Object.keys(containerStyle).length > 0;
       const ctaBtnCls =
         "inline-flex items-center justify-center w-full h-full bg-brand-foreground text-brand px-3.5 py-2 rounded font-medium text-xs leading-none";

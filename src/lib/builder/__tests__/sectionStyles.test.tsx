@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  OWN_SURFACE,
   sectionWrapperStyle,
   sectionContainerStyle,
   columnsRowStyle,
@@ -464,7 +465,7 @@ describe("typographyCss", () => {
     // Brak zakresu przelałby kolory na całą stronę - to był realny defekt klasy
     // „sekcja przemalowała cudzy nagłówek".
     const css = typographyCss("abc", t({ textColor: "#111" }));
-    expect(css).toContain('[data-sec-id="abc"]{color:#111;}');
+    expect(css).toBe('[data-sec-id="abc"][data-sec-id]{color:#111;--own-color:#111;}');
   });
 
   it("mapuje nagłówki, tekst, link i link pod kursorem", () => {
@@ -480,17 +481,22 @@ describe("typographyCss", () => {
     // Etykieta sekcji (`h2.cms-sl`) zostaje w kolorze dawnego `span`.
     expect(css).toContain(":is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,");
     expect(css).toContain("{color:#1;}");
-    expect(css).toContain('[data-sec-id="s1"]{color:#2;}');
+    expect(css).toContain('[data-sec-id="s1"][data-sec-id]{color:#2;--own-color:#2;}');
     expect(css).toMatch(/\sa:not\([^{]*\)\{color:#3;\}/);
     expect(css).toMatch(/\sa:not\([^{]*\):hover\{color:#4;\}/);
   });
 
   it("kolor nagłówków dochodzi do tytułów widgetów i wpisów, a karty z tłem omija", () => {
-    // Reguły motywu mają większą wagę niż selektor sekcji - bez zmiennych
+    // Reguły motywu mają większą wagę niż selektor sekcji - bez zmiennej
     // `h2`, `h3` i tytuły wpisów zostawały w kolorze motywu.
     const css = typographyCss("s1", t({ headingColor: "#1" }));
-    expect(css).toContain("--td-bh-color:#1;--td-pt-color:#1;--td-pt-hover:#1;");
-    expect(css).toMatch(/\.bg-card[^{]*\)\{--td-bh-color:var\(--foreground\);/);
+    expect(css).toContain('[data-sec-id="s1"][data-sec-id]{--own-heading:#1;}');
+    expect(css).toContain(`[data-sec-id="s1"] ${OWN_SURFACE}{--own-heading:initial;}`);
+  });
+
+  it("kolor nagłówków sekcji nie przemalowuje elementu z własnym kolorem tekstu", () => {
+    const css = typographyCss("s1", t({ headingColor: "#1" }));
+    expect(css).toContain('[data-sec-id="s1"] [data-own-color] *');
   });
 
   it("kolor linków omija przyciski", () => {

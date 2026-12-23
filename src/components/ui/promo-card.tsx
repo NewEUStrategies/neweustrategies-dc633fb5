@@ -41,6 +41,7 @@ import {
   type PromoCardRatio,
 } from "@/lib/builder/promoCard";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { ownColor } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
 
 export interface PromoCardProps {
@@ -121,7 +122,7 @@ export function PromoCard({
   // przy własnym kolorze klasy `text-white/…` w ogóle nie wchodzą, bo Tailwind
   // ustawia wtedy `color` z wyższą specyficznością niż dziedziczenie i panel
   // przestawałby działać dla podtytułu.
-  const contentStyle: CSSProperties | undefined = textColor ? { color: textColor } : undefined;
+  const contentStyle = textColor ? ownColor(textColor) : undefined;
 
   return (
     <article

@@ -600,7 +600,7 @@ describe("widget, który w użyciu zmienia rozmiar treści, trzyma szerokość k
   it("pozostałe widgety dalej mają szerokość treści", () => {
     const { container } = renderNode("feature-indicator", {});
     const shell = container.querySelector<HTMLElement>("[data-w-id]");
-    expect(shell?.style.alignItems).toBe("center");
+    expect(shell?.style.alignItems).toBe("var(--nes-col-align, center)");
   });
 });
 

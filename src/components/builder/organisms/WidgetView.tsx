@@ -62,6 +62,7 @@ import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { AppLink } from "@/components/atoms/AppLink";
 import { pickI18n } from "@/lib/content-model/contentValue";
 import { realHref } from "@/lib/content/linkAddress";
+import { ownColor } from "@/lib/theme/ownColor";
 
 type Lang = "pl" | "en";
 
@@ -477,7 +478,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
           data-own-color=""
           style={{
             background: cardBg,
-            color: cardText,
+            ...ownColor(cardText),
             borderColor: cardBorder,
             borderStyle: cardBorder ? "solid" : undefined,
             borderWidth: cardBorder ? "1px" : undefined,

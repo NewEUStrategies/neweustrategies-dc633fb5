@@ -364,7 +364,7 @@ export function AuthorBioView({
               {contactHref && (
                 <a
                   href={contactHref}
-                  className="inline-flex items-center gap-2 rounded-[6px] bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors"
+                  className="cms-button inline-flex items-center gap-2 rounded-[6px] bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors"
                 >
                   <Mail width={14} height={14} aria-hidden />
                   {t.contact}
@@ -373,7 +373,7 @@ export function AuthorBioView({
               {profileHref && (
                 <AppLink
                   href={profileHref}
-                  className="inline-flex items-center gap-2 rounded-[6px] border border-primary text-primary px-4 py-2 text-xs font-semibold hover:bg-primary/10 transition-colors"
+                  className="cms-button inline-flex items-center gap-2 rounded-[6px] border border-primary text-primary px-4 py-2 text-xs font-semibold hover:bg-primary/10 transition-colors"
                 >
                   <User width={14} height={14} aria-hidden />
                   {t.viewProfile}

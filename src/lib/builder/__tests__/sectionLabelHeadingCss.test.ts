@@ -218,7 +218,7 @@ describe("generatory CSS inline emitują wyłączenie etykiety", () => {
   it("most kolorów globalnych: reguła H2 i jej hover", () => {
     const css = globalColorsToCss({});
     expect(css).toContain(
-      ":where(main h2:not(.cms-sl), article h2:not(.cms-sl)){color:var(--gc-h2",
+      ":where(main h2:not(.cms-sl), article h2:not(.cms-sl)){color:var(--own-heading, var(--gc-h2",
     );
     expect(css).toContain(
       ":where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl))",
@@ -238,8 +238,8 @@ describe("generatory CSS inline emitują wyłączenie etykiety", () => {
   });
 
   it("kolor nagłówków sekcji", () => {
-    expect(sectionTypographyCss("s1", { headingColor: "#123456" })).toBe(
-      '[data-sec-id="s1"] :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl)){color:#123456;}',
+    expect(sectionTypographyCss("s1", { headingColor: "#123456" })).toMatch(
+      /^\[data-sec-id="s1"\] :is\(h1,h2,h3,h4,h5,h6\):where\(:not\(\.cms-sl,.*\{color:#123456;\}$/m,
     );
   });
 });

@@ -2195,7 +2195,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
 .cms-block-heading {
   font-size: var(--td-bh-size, 18px);
   font-weight: var(--td-bh-weight, 700);
-  color: var(--td-bh-color, var(--foreground));
+  color: var(--own-heading, var(--td-bh-color, var(--foreground)));
   text-transform: var(--td-bh-transform, none);
   letter-spacing: var(--td-bh-spacing, 0);
   margin-bottom: var(--td-bh-mb, 16px);
@@ -2249,7 +2249,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
      Rozmiary czcionek. Theme Design (--td-meta-*) nadal wygrywa, gdy ustawiony. */
   font-size: var(--td-meta-size, var(--fs-small, 13px));
   line-height: var(--td-meta-lh, var(--lh-small, 1.4));
-  color: var(--td-meta-color, var(--muted-foreground));
+  color: var(--own-muted, var(--td-meta-color, var(--muted-foreground)));
   text-transform: var(--td-meta-transform, none);
 }
 /* Auto-separator between adjacent meta children. Uses --td-meta-sep so the
@@ -2283,7 +2283,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
   font-size: var(--td-pt-size, 15px);
   font-weight: var(--td-pt-weight, 600);
   line-height: var(--td-pt-lh, 1.4);
-  color: var(--td-pt-color, var(--foreground));
+  color: var(--own-heading, var(--td-pt-color, var(--foreground)));
   text-transform: var(--td-pt-transform, none);
   letter-spacing: var(--td-pt-spacing, 0);
 
@@ -2314,7 +2314,7 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
   .cms-post-title:hover,
   *:hover > .cms-post-title {
     background-size: 100% var(--cms-underline-thickness, 2px);
-    color: var(--td-pt-hover, var(--gc-link-hover, var(--brand)));
+    color: var(--own-heading, var(--td-pt-hover, var(--gc-link-hover, var(--brand))));
   }
 }
 @media not all and (hover: hover) {
@@ -2405,7 +2405,7 @@ a:active > * > .cms-title-underline {
   font-size: var(--td-pe-size, 13px);
   font-weight: var(--td-pe-weight, 400);
   line-height: var(--td-pe-lh, 1.5);
-  color: var(--td-pe-color, var(--muted-foreground));
+  color: var(--own-color, var(--td-pe-color, var(--muted-foreground)));
   margin-top: var(--td-pe-mt, 6px);
 }
 
@@ -2414,7 +2414,7 @@ a:active > * > .cms-title-underline {
    / `text-sm` na sztywno. Podwojenie selektora dla specyficzności. */
 .cms-meta.cms-meta {
   font-size: var(--td-meta-size, var(--fs-small, 13px));
-  color: var(--td-meta-color, var(--muted-foreground));
+  color: var(--own-muted, var(--td-meta-color, var(--muted-foreground)));
   line-height: var(--td-meta-lh, var(--lh-small, 1.4));
 }
 
@@ -2471,7 +2471,7 @@ a:active > * > .cms-title-underline {
   h2:not(.cms-post-title, .cms-sl) {
   font-size: var(--td-bh-size, 17px);
   font-weight: var(--td-bh-weight, 700);
-  color: var(--td-bh-color, inherit);
+  color: var(--own-heading, var(--td-bh-color, inherit));
   text-transform: var(--td-bh-transform, none);
   letter-spacing: var(--td-bh-spacing, 0);
   line-height: 1.25;
@@ -2479,7 +2479,7 @@ a:active > * > .cms-title-underline {
 :is(:is([data-builder-renderer], [data-visual-canvas]), .cms-widget) h3:not(.cms-post-title) {
   font-size: calc(var(--td-bh-size, 17px) - 2px);
   font-weight: var(--td-bh-weight, 700);
-  color: var(--td-bh-color, inherit);
+  color: var(--own-heading, var(--td-bh-color, inherit));
   text-transform: var(--td-bh-transform, none);
   letter-spacing: var(--td-bh-spacing, 0);
   line-height: 1.3;
@@ -2868,46 +2868,100 @@ select option {
   background: var(--nes-col-bg-dark);
 }
 [data-col-id][data-col-fg] {
+  --own-color: var(--nes-col-fg);
   color: var(--nes-col-fg);
 }
 .dark [data-col-id][data-col-fg] {
+  --own-color: var(--nes-col-fg-dark);
   color: var(--nes-col-fg-dark);
 }
 
 /* Kontener z własnym kolorem tekstu: sekcja, kolumna, CTA, podpis na zdjęciu.
    Motyw koloruje nagłówki, akapity, tytuły wpisów i ikony wprost, więc sam
-   `color` kontenera do nich nie dochodzi. `currentcolor` w zmiennej motywu
-   znaczy „jak rodzic". Karta z własnym tłem wraca do koloru motywu. */
-[data-own-color] {
-  --td-bh-color: currentcolor;
-  --td-pt-color: currentcolor;
-  --td-pt-hover: currentcolor;
-  --td-pe-color: currentcolor;
-  --gc-h1: currentcolor;
-  --gc-h2: currentcolor;
-  --gc-h3: currentcolor;
-  --gc-h4: currentcolor;
-  --gc-h5: currentcolor;
-  --gc-h6: currentcolor;
-  --gc-h1-hover: currentcolor;
-  --gc-h2-hover: currentcolor;
-  --gc-h3-hover: currentcolor;
-  --gc-h4-hover: currentcolor;
-  --gc-h5-hover: currentcolor;
-  --gc-h6-hover: currentcolor;
-  --gc-body-text: currentcolor;
-  --gc-body-text-hover: currentcolor;
-  --gc-body-text-muted: currentcolor;
-  --gc-body-text-muted-hover: currentcolor;
-  --gc-icon: currentcolor;
-  --gc-icon-hover: currentcolor;
-  --muted-foreground: color-mix(in oklab, currentcolor 75%, transparent);
+   `color` kontenera do nich nie dochodzi. Reguły motywu czytają dlatego
+   najpierw `--own-*`, a tekst drugoplanowy, tło pomocnicze i linie liczą się
+   z koloru kontenera. Kolor idzie zmienną, nie przez `currentcolor`: tytuł
+   w odnośniku wziąłby wtedy kolor linków. Powierzchnia z własnym tłem (karta,
+   kolumna, pole wyszukiwania) wraca do kolorów strony. Jej lista musi zgadzać
+   się z `OWN_SURFACE` w `sectionStyles.tsx`. */
+:root,
+.light,
+.dark {
+  --page-foreground: var(--foreground);
+  --page-muted-foreground: var(--muted-foreground);
+  --page-muted: var(--muted);
+  --page-border: var(--border);
 }
-[data-own-color] [data-w-id] {
-  color: inherit;
+[data-own-color] {
+  --own-color: currentcolor;
+  --own-heading: var(--own-color);
+  --own-muted: color-mix(in oklab, var(--own-color) 75%, transparent);
+  --foreground: var(--own-color);
+  --muted-foreground: var(--own-muted);
+  --muted: color-mix(in oklab, var(--own-color) 8%, transparent);
+  --border: color-mix(in oklab, var(--own-color) 24%, transparent);
+  --slider-arrow-ink: var(--own-color);
+}
+[data-own-color].text-white {
+  --own-color: #fff;
+}
+[data-own-color].text-brand-foreground {
+  --own-color: var(--brand-foreground);
+}
+[data-own-color]
+  :is(
+    [data-own-surface],
+    .builder-search-widget .input-group,
+    .bg-card,
+    .bg-card\/50,
+    .bg-card\/60,
+    .bg-card\/80,
+    .bg-card\/95,
+    .bg-background,
+    .bg-background\/50,
+    .bg-background\/60,
+    .bg-background\/70,
+    .bg-background\/80,
+    .bg-background\/85,
+    .bg-background\/90,
+    .bg-background\/95,
+    .bg-popover,
+    .bg-popover\/95,
+    .bg-foreground
+  ):not([data-own-color]) {
+  --own-color: initial;
+  --own-heading: initial;
+  --own-muted: initial;
+  --foreground: var(--page-foreground);
+  --muted-foreground: var(--page-muted-foreground);
+  --muted: var(--page-muted);
+  --border: var(--page-border);
+  --slider-arrow-ink: var(--page-foreground);
 }
 @layer utilities {
-  :where([data-own-color] :is(.bg-card, .bg-background, .bg-popover, .bg-muted)) {
+  :where(
+    [data-own-color]
+      :is(
+        [data-own-surface],
+        .builder-search-widget .input-group,
+        .bg-card,
+        .bg-card\/50,
+        .bg-card\/60,
+        .bg-card\/80,
+        .bg-card\/95,
+        .bg-background,
+        .bg-background\/50,
+        .bg-background\/60,
+        .bg-background\/70,
+        .bg-background\/80,
+        .bg-background\/85,
+        .bg-background\/90,
+        .bg-background\/95,
+        .bg-popover,
+        .bg-popover\/95,
+        .bg-foreground
+      ):not([data-own-color])
+  ) {
     color: var(--foreground);
   }
 }

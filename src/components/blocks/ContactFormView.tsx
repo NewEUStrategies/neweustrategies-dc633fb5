@@ -256,7 +256,7 @@ export function ContactFormView({
       "--cf-radius": `${radiusPx}px`,
       "--cf-padding": `${paddingPx}px`,
     };
-    if (textColor) css["--cf-text"] = textColor;
+    if (textColor) css["--cf-text"] = css["--own-color"] = textColor;
     if (borderColor) css["--cf-border"] = borderColor;
     return css as CSSProperties;
   }, [bgLight, bgDark, textColor, borderColor, radiusPx, paddingPx]);
@@ -454,6 +454,8 @@ export function ContactFormView({
       <div
         className={`cf-shell cf-shell--${variant}`}
         style={shellStyle}
+        data-own-color={textColor ? "" : undefined}
+        data-own-surface={!textColor && (bgLight || bgDark) ? "" : undefined}
         role="status"
         aria-live="polite"
       >
@@ -480,6 +482,7 @@ export function ContactFormView({
       className={`cf-shell cf-shell--${variant}`}
       style={shellStyle}
       data-own-color={textColor ? "" : undefined}
+      data-own-surface={!textColor && (bgLight || bgDark) ? "" : undefined}
     >
       {fontSizeCss && <style dangerouslySetInnerHTML={{ __html: fontSizeCss }} />}
       {/* Image background layer */}
