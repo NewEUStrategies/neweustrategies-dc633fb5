@@ -110,10 +110,16 @@ export function InteractiveCircleEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           {choice("layout", layout, [
             ["semi", "semi"],
             ["full", "full"],
+          ])}
+          {/* Półokrąg po obrocie stanąłby poza swoim miejscem, więc renderer
+              obraca tylko pełne koło. */}
+          {choice("animation", animation, [
+            ["none", "animNone"],
+            ...(layout === "full" ? ([["rotate", "animRotate"]] as const) : []),
+            ["pulse", "animPulse"],
           ])}
           <div className="grid grid-cols-2 gap-2">
             {number("size")}
@@ -185,13 +191,6 @@ export function InteractiveCircleEditor(props: EditorProps) {
           ["on", "autoplayOn"],
         ])}
         {autoplay === "on" ? number("intervalMs", 250) : null}
-        {/* Półokrąg po obrocie stanąłby poza swoim miejscem, więc renderer
-            obraca tylko pełne koło. */}
-        {choice("animation", animation, [
-          ["none", "animNone"],
-          ...(layout === "full" ? ([["rotate", "animRotate"]] as const) : []),
-          ["pulse", "animPulse"],
-        ])}
       </PanelSection>
     </EditorParts>
   );

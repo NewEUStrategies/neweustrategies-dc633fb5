@@ -11,8 +11,7 @@
 import type { RegistrationFieldKey, RegistrationFieldsApi } from "@/lib/auth/registrationFields";
 import { accountHref } from "@/lib/content-model/accountLinks";
 import { asBool, asStr } from "@/lib/content-model/contentValue";
-// Próg czytelności zgód (RODO art. 7 ust. 2) - to samo minimum co edytor rozmiarów.
-import { CONSENT_MIN_FONT_PX } from "@/lib/forms/consentTypography";
+import { EDIT_TARGET_META, FORM_SIZE_FIELDS } from "./editTargets";
 import { NEWSLETTER_FALLBACK_VARIANT, newsletterShowsIcon } from "./newsletterVariant";
 import type { SchemaField } from "./schemas";
 
@@ -46,13 +45,6 @@ const text = (key: string, label: string, extra?: Extra): SchemaField => ({
   label,
   ...extra,
 });
-const size = (key: string, label: string, min: number, max: number): SchemaField => ({
-  key,
-  type: "number",
-  label,
-  min,
-  max,
-});
 /** Pusty adres = strona domyślna; panel pokazuje ją w polu. */
 const page = (key: string, label: string, placeholder: string, extra?: Extra): SchemaField => ({
   key,
@@ -68,6 +60,26 @@ const capitalized = (key: string): string => `${key.charAt(0).toUpperCase()}${ke
 /** Ustawienia zakładki „Styl"; bez grupy stoją w sekcji „Wygląd". */
 const look = (fields: readonly SchemaField[], group?: string): SchemaField[] =>
   fields.map((field) => ({ ...field, tab: "style", ...(group ? { group } : {}) }));
+
+/** Rozmiary tekstu: ten sam opis co na pasku rozmiaru w kanwie (`editTargets`). */
+const textSizes = (
+  widget: keyof typeof FORM_SIZE_FIELDS,
+  visibleWhen: Record<string, SchemaField["visibleWhen"]> = {},
+): SchemaField[] =>
+  look(
+    FORM_SIZE_FIELDS[widget].map(({ key }): SchemaField => {
+      const { label, min, max } = EDIT_TARGET_META[key];
+      return {
+        key,
+        type: "number",
+        label: `${label} (px)`,
+        min,
+        max,
+        visibleWhen: visibleWhen[key],
+      };
+    }),
+    "Rozmiary tekstu",
+  );
 
 const FIELDS = "Pola formularza";
 
@@ -317,19 +329,7 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
       visibleWhen: joinUsHasPerks,
     },
   ]),
-  ...look(
-    [
-      size("titleSize", "Tytuł (px)", 10, 96),
-      size("descriptionSize", "Podtytuł (px)", 8, 48),
-      { ...size("perkSize", "Korzyści (px)", 8, 32), visibleWhen: joinUsHasPerks },
-      size("iconSize", "Ikony (px)", 8, 40),
-      size("labelSize", "Etykiety (px)", 8, 24),
-      size("placeholderSize", "Tekst w polach (px)", 8, 24),
-      size("buttonSize", "Przycisk (px)", 8, 28),
-      size("consentSize", "Zgody (px)", CONSENT_MIN_FONT_PX, 20),
-    ],
-    "Rozmiary tekstu",
-  ),
+  ...textSizes("join-us", { perkSize: joinUsHasPerks }),
 ];
 
 // --- Kontakt ------------------------------------------------------------------
@@ -484,17 +484,7 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
       step: 2,
     },
   ]),
-  ...look(
-    [
-      size("titleSize", "Tytuł (px)", 10, 96),
-      size("descriptionSize", "Podtytuł (px)", 8, 48),
-      size("labelSize", "Etykiety (px)", 8, 24),
-      size("placeholderSize", "Tekst w polach (px)", 8, 24),
-      size("buttonFontSize", "Przycisk (px)", 8, 28),
-      size("consentSize", "Zgody (px)", CONSENT_MIN_FONT_PX, 20),
-    ],
-    "Rozmiary tekstu",
-  ),
+  ...textSizes("contact-form"),
 ];
 
 // --- Konto: logowanie, rejestracja, hasło ----------------------------------------

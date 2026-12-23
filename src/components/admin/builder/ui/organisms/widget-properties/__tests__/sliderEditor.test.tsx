@@ -218,7 +218,7 @@ describe("SliderEditor - warianty", () => {
     const tiles = () =>
       Array.from(
         container.querySelectorAll<HTMLElement>(
-          '[data-panel-section="content.slider.variant"] button[aria-pressed]',
+          '[data-panel-section="style.look"] button[aria-pressed]',
         ),
       ).filter((button) => !button.closest("[inert]"));
     expect(tiles()).toHaveLength(SLIDER_VARIANTS.length);

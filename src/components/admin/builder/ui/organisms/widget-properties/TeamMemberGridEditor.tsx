@@ -144,7 +144,6 @@ export function TeamMemberGridEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <PropField label={tg("columns")}>
             <SegmentedControl
               label={tg("columns")}

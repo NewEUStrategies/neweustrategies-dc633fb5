@@ -20,7 +20,7 @@
 //     Warunek to `intrinsicSlotUse` (lustro renderera, przypięte testem
 //     parytetu). Ustawienia motywu przychodzą z tego samego cache'u co podgląd
 //     na kanwie.
-//  6. Przełączenie "Proporcji" na auto albo wyłączenie "Użyj logo witryny"
+//  6. Przełączenie "Proporcji" na auto albo wyłączenie "Logo serwisu"
 //     mierzy plik od razu - efekt z pkt 1 nie uruchomi się drugi raz dla tego
 //     samego widgetu.
 //  7. PLIK BEZ WŁASNEJ PROPORCJI (werdykt `noRatio` pomiaru) ZERUJE rozmiar
@@ -38,7 +38,7 @@
 // `measureIntrinsicSize` jest atrapą (środowisko testowe nie ładuje obrazów);
 // `ImageSlot` jest PRAWDZIWY - atrapa tylko podsłuchuje jego propsy, żeby test
 // mógł wywołać `onChange` dokładnie tak, jak robi to pole adresu, upload i
-// biblioteka mediów. Selecty schematu ("Proporcje", "Użyj logo witryny") też są
+// biblioteka mediów. Selecty schematu ("Proporcje", "Logo serwisu") też są
 // prawdziwe i klikane jak przez redaktora.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -85,13 +85,10 @@ vi.mock("@/lib/media/measureIntrinsicSize", () => ({
   },
 }));
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
-    i18n: { language: "pl", changeLanguage: () => Promise.resolve() },
-  }),
-  initReactI18next: { type: "3rdParty", init: () => {} },
-}));
+vi.mock("react-i18next", async () => {
+  const { reactI18nextStub } = await import("@/test/i18nStub");
+  return reactI18nextStub();
+});
 
 // ImageSlot wymaga kontekstu tenanta z `useAuth`.
 vi.mock("@/hooks/useAuth", async (importOriginal) => ({
@@ -411,7 +408,7 @@ describe("ImageEditor - zaznaczenie mierzy tylko to, czego użyje renderer", () 
     },
   );
 
-  it('"Użyj logo witryny" przy skonfigurowanym logo: własny plik nie jest rysowany, więc ani mierzony', async () => {
+  it('"Logo serwisu" przy skonfigurowanym logo: własny plik nie jest rysowany, więc ani mierzony', async () => {
     probe.sizes = { [PHOTO]: "1200x675" };
     const { calls } = renderEditor({ src: PHOTO, useSiteLogo: "main" }, undefined, {
       main: SITE_LOGO,
@@ -433,7 +430,7 @@ describe("ImageEditor - zaznaczenie mierzy tylko to, czego użyje renderer", () 
     expect(calls).toEqual([]);
   });
 
-  it('"Użyj logo witryny", ale witryna nie ma logo: renderer rysuje własny plik, więc jest mierzony', async () => {
+  it('"Logo serwisu", ale witryna nie ma logo: renderer rysuje własny plik, więc jest mierzony', async () => {
     probe.sizes = { [PHOTO]: "1200x675" };
     const { calls } = renderEditor({ src: PHOTO, useSiteLogo: "main" }, undefined, {});
     await flush();
@@ -497,7 +494,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     await flush();
     expect(calls).toEqual([]);
 
-    await pickOption("Proporcje", "auto");
+    await pickOption("Proporcje", "Jak w pliku");
 
     expect(probe.calls).toEqual([PHOTO, PHOTO_DARK]);
     expect(calls).toEqual([
@@ -512,7 +509,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     const { calls } = renderEditor({ src: PHOTO, srcIntrinsic: "1200x675", ratio: "16/9" });
     await flush();
 
-    await pickOption("Proporcje", "auto");
+    await pickOption("Proporcje", "Jak w pliku");
 
     expect(probe.calls).toEqual([PHOTO]);
     expect(calls).toEqual([["ratio", "auto"]]);
@@ -535,7 +532,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     expect(unframed.calls).toEqual([["ratio", "16/9"]]);
   });
 
-  it('wyłączenie "Użyj logo witryny": własny plik wraca do renderu i jest mierzony', async () => {
+  it('wyłączenie "Logo serwisu": własny plik wraca do renderu i jest mierzony', async () => {
     probe.sizes = { [PHOTO]: "1200x675" };
     const { calls } = renderEditor({ src: PHOTO, useSiteLogo: "main" }, undefined, {
       main: SITE_LOGO,
@@ -543,7 +540,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     await flush();
     expect(probe.calls).toEqual([]);
 
-    await pickOption("Użyj logo witryny", "nie - własna grafika poniżej");
+    await pickOption("Logo serwisu", "Nie - obraz wybrany tutaj");
 
     expect(probe.calls).toEqual([PHOTO]);
     expect(calls).toEqual([
@@ -552,7 +549,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     ]);
   });
 
-  it('włączenie "Użyj logo witryny" niczego nie mierzy', async () => {
+  it('włączenie "Logo serwisu" niczego nie mierzy', async () => {
     probe.sizes = { [PHOTO]: "1200x675" };
     const { calls } = renderEditor({ src: PHOTO, srcIntrinsic: "1200x675" }, undefined, {
       main: SITE_LOGO,
@@ -560,7 +557,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     await flush();
     probe.calls = [];
 
-    await pickOption("Użyj logo witryny", "logo główne");
+    await pickOption("Logo serwisu", "Główne");
 
     expect(probe.calls).toEqual([]);
     expect(calls).toEqual([["useSiteLogo", "main"]]);
@@ -575,7 +572,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     await flush();
     expect(probe.calls).toEqual([]);
 
-    await pickOption("Proporcje", "auto");
+    await pickOption("Proporcje", "Jak w pliku");
 
     expect(calls).toEqual([
       ["ratio", "auto"],
@@ -589,7 +586,7 @@ describe("ImageEditor - ustawienie, które włącza użycie rozmiaru, mierzy pli
     await flush();
     expect(calls).toEqual([]);
 
-    await pickOption("Proporcje", "auto");
+    await pickOption("Proporcje", "Jak w pliku");
 
     expect(state.content).toEqual({ src: PHOTO, ratio: "auto", srcIntrinsic: "1200x675" });
     expect(probe.calls).toEqual([PHOTO]);
@@ -669,7 +666,7 @@ describe("ImageEditor - plik bez własnej proporcji zeruje zapisany rozmiar", ()
     await flush();
     expect(calls).toEqual([]);
 
-    await pickOption("Proporcje", "auto");
+    await pickOption("Proporcje", "Jak w pliku");
 
     expect(probe.calls).toEqual([SHAPELESS]);
     expect(calls).toEqual([

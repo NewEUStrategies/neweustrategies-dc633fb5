@@ -46,6 +46,7 @@ interface Option {
 interface Shown {
   key: string;
   isNumber: boolean;
+  tab: "content" | "style";
   label: [string, string];
   group: [string, string] | null;
   hint: [string, string] | null;
@@ -65,13 +66,13 @@ function blockFields(type: Kind): Shown[] {
     fields.flatMap((field) => {
       const key = prefix + field.key;
       const group = field.group ?? parent?.group;
-      const style = (field.tab ?? parent?.tab) === "style";
+      const tab = (field.tab ?? parent?.tab) === "style" ? "style" : "content";
       const own: Shown = {
         key: WIDGET_KEYS[type][key] ?? key,
         isNumber: field.type === "number",
+        tab,
         label: text(field.label),
-        // W zakładce „Styl" pole bez grupy stoi w głównej części wyglądu.
-        group: group ? text(group) : style ? text("look") : null,
+        group: group ? text(group) : null,
         hint: field.hint ? text(field.hint) : null,
         options:
           field.type === "select" && typeof field.options !== "function"
@@ -92,6 +93,7 @@ const widgetFields = (type: Kind): Shown[] =>
   (WIDGET_SCHEMAS[type] ?? []).map((field) => ({
     key: field.key,
     isNumber: field.type === "number",
+    tab: field.tab ?? "content",
     label: label(field.label),
     group: field.group ? label(field.group) : null,
     hint: field.hint ? label(field.hint) : null,
@@ -124,9 +126,11 @@ describe.each(["chart", "data-map"] as const)("%s: te same opcje w obu edytorach
     expect(numbers(widget)).toEqual(numbers(block));
   });
 
-  it("te same nazwy i grupy, po polsku i po angielsku", () => {
+  it("te same nazwy, zakładki i grupy, po polsku i po angielsku", () => {
     const names = (fields: Shown[]) =>
-      Object.fromEntries(fields.map(({ key, label: name, group }) => [key, { name, group }]));
+      Object.fromEntries(
+        fields.map(({ key, tab, label: name, group }) => [key, { tab, name, group }]),
+      );
     expect(names(widget)).toEqual(names(block));
   });
 

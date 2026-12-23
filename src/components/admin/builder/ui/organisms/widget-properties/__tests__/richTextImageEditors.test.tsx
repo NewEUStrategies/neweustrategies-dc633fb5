@@ -167,7 +167,10 @@ describe("ImageEditor - układ obrazka", () => {
       src: "https://cdn.test/l.png",
       srcDark: "https://cdn.test/d.png",
     });
-    const shown = [...document.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    // Ukryte kopie pliku służą pomiarowi jego rozmiaru, nikt ich nie widzi.
+    const shown = [...document.querySelectorAll("img")]
+      .filter((img) => !img.closest("[aria-hidden]"))
+      .map((img) => img.getAttribute("src"));
     expect(shown).toEqual(["https://cdn.test/l.png", "https://cdn.test/d.png"]);
   });
 

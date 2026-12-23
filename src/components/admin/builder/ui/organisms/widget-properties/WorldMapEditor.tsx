@@ -31,7 +31,6 @@ import { ItemFields } from "./SchemaItemList";
 import { itemText, itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
 
 const SCHEMA = WIDGET_SCHEMAS["world-map"] ?? [];
-const HEADING = ["title", "subtitle"];
 const COLORS = ["lineColor", "pointColor", "dotColor", "bgColor"];
 
 /** Klucze, które ten edytor rysuje sam; panel nie powtarza ich pod spodem. */
@@ -83,14 +82,18 @@ export function WorldMapEditor(props: EditorProps) {
   return (
     <EditorParts
       look={
-        <LookSection hint={text("colorHint")}>
-          {" "}
-          {fields((f) => f.tab === "style")}
-          {COLORS.map((key) => field({ key, type: "color", label: text(key) }))}
-        </LookSection>
+        <>
+          <LookSection hint={text("colorHint")}>
+            {fields((f) => f.tab === "style" && !f.group)}
+            {COLORS.map((key) => field({ key, type: "color", label: text(key) }))}
+          </LookSection>
+          <PanelSection id="style.animation" title={text("animation")}>
+            {fields((f) => f.group !== undefined)}
+          </PanelSection>
+        </>
       }
     >
-      {fields((f) => HEADING.includes(f.key))}
+      {fields((f) => !f.tab)}
       {field({
         key: "source",
         type: "select",
@@ -141,9 +144,6 @@ export function WorldMapEditor(props: EditorProps) {
           </>
         )}
       </ItemList>
-      <PanelSection id="content.behaviour" title={text("behaviour")}>
-        {fields((f) => !HEADING.includes(f.key) && !f.tab)}
-      </PanelSection>
     </EditorParts>
   );
 }

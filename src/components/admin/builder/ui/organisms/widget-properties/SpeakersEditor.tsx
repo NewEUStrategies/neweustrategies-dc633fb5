@@ -61,7 +61,6 @@ export function SpeakersEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <PropField label={text("columns")}>
             <SegmentedControl
               label={text("columns")}

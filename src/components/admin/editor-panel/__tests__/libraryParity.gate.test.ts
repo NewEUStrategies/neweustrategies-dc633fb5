@@ -3,42 +3,15 @@
 // bramki rozjeżdżają się przy pierwszej zmianie w jednym z nich.
 import { describe, expect, it } from "vitest";
 import { BLOCK_SPECS, IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
-import type { BlockType } from "@/lib/blocks/types";
 import { BUILDER_LABELS_EN } from "@/lib/builder/labelsEn";
 import { WIDGETS, WIDGET_MAP } from "@/lib/builder/registry";
-import type { WidgetType } from "@/lib/builder/types";
 import { ELEMENT_CATEGORIES } from "@/lib/content-model/elementCategories";
 import { blocksCoreEn, blocksCorePl } from "@/lib/i18n-admin-blocks";
 import { editorPanelEn, editorPanelPl } from "@/lib/i18n-editor-panel";
-
-const WIDGET_TYPES = new Set<string>(WIDGETS.map((widget) => widget.type));
-const isWidget = (type: string): type is WidgetType => WIDGET_TYPES.has(type);
-
-/** Ten sam element pod innym typem w każdym z silników. */
-const RENAMED: readonly [BlockType, WidgetType][] = [
-  ["separator", "divider"],
-  ["search", "search-form"],
-  ["tag-cloud", "tags"],
-  ["categories-list", "categories"],
-  ["post-featured-image", "post-cover"],
-  ["breadcrumbs", "post-breadcrumbs"],
-  ["author-bio", "post-author-card"],
-  ["post-stats", "post-meta"],
-  ["countdown", "event-countdown"],
-  ["pricing-table", "pricing"],
-  ["cta-section", "cta"],
-  ["team-grid", "team-member-grid"],
-];
+import { ELEMENT_PAIRS } from "@/test/elementPairs";
 
 /** Mapy różnych dostawców: OpenStreetMap w bloku, Google w widgecie. */
 const DIFFERENT_NAMES = new Set<string>(["map"]);
-
-const PAIRS: readonly [BlockType, WidgetType][] = [
-  ...IMPLEMENTED_BLOCKS.flatMap((type): [BlockType, WidgetType][] =>
-    isWidget(type) ? [[type, type]] : [],
-  ),
-  ...RENAMED,
-];
 
 const names = {
   pl: blocksCorePl.blocks.types as Record<string, string>,
@@ -51,7 +24,7 @@ const aboutEn: Record<string, string> = editorPanelEn.editorPanel.about;
 const iconName = (icon: { displayName?: string }) => icon.displayName;
 
 describe("ten sam element w obu bibliotekach", () => {
-  it.each(PAIRS)("%s i %s mają tę samą ikonę, kategorię, nazwę i opis", (block, widget) => {
+  it.each(ELEMENT_PAIRS)("%s i %s mają tę samą ikonę, kategorię, nazwę i opis", (block, widget) => {
     const spec = BLOCK_SPECS[block];
     const def = WIDGET_MAP[widget];
     expect({ icon: iconName(def.icon), category: def.category }).toEqual({

@@ -39,7 +39,15 @@ export const GRID: readonly BlockField[] = [
 ];
 
 export const SPACER: readonly BlockField[] = [
-  { type: "number", key: "height", label: "height", min: 4, max: 400, default: 40 },
+  {
+    type: "number",
+    key: "height",
+    label: "height",
+    min: 4,
+    max: 400,
+    default: 40,
+    tab: "style",
+  },
 ];
 
 export const SEPARATOR: readonly BlockField[] = [

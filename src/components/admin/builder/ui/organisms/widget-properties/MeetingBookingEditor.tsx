@@ -28,7 +28,6 @@ export function MeetingBookingEditor({ c, lang, setContent }: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           {field({ key: "accentColor", type: "color", label: text("accent") })}
         </LookSection>
       }

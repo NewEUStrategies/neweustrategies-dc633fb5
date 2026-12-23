@@ -24,7 +24,7 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { fail, ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { WidgetNode } from "@/lib/builder/types";
 import { WIDGETS, makeWidget } from "@/lib/builder/registry";
-import { themedColorStyle } from "@/test/builder/panels";
+import { selectWithOption, themedColorStyle } from "@/test/builder/panels";
 import { WidgetProperties } from "../WidgetProperties";
 import { enterNumber } from "@/test/numberField";
 
@@ -598,16 +598,11 @@ describe("WidgetProperties - kolory dziedziczone z kanwy", () => {
 });
 
 describe("WidgetProperties - sekcje zależne od typu widgetu", () => {
-  it("karta wyróżniona ma pełne ustawienia plakietki", () => {
+  it("karta wyróżniona ma ustawienia plakietki w zakładce „Styl”", () => {
     const { node } = renderPanel(widgetOf({ type: "dark-featured-card" }));
+    expect(document.querySelector('option[value="solid-brand"]')).toBeNull();
     fireEvent.click(tab("editorPanel.options.style"));
-    expect(screen.getByText("builder.widgetProps.badgeLabel")).toBeTruthy();
-    const selects = Array.from(document.querySelectorAll<HTMLSelectElement>("select"));
-    const withOption = (value: string) =>
-      selects.find((sel) => sel.querySelector(`option[value="${value}"]`));
-    const variant = withOption("solid-brand");
-    if (!variant) throw new Error("test: brak listy wariantu plakietki");
-    fireEvent.change(variant, { target: { value: "gradient" } });
+    fireEvent.change(selectWithOption("solid-brand"), { target: { value: "gradient" } });
     expect(node()?.content.badgeVariant).toBe("gradient");
   });
 

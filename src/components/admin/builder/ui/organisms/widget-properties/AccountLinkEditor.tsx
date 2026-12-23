@@ -155,7 +155,6 @@ export function AccountLinkEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <div className="grid grid-cols-2 gap-2">
             {sizeField("panelWidth", "width", 280, 160, 640, 10)}
             {sizeField("panelRadius", "radius", 12, 0, 48)}

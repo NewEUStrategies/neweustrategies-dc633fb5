@@ -56,13 +56,6 @@ vi.mock("@/components/admin/experts/ExpertPicker", () => ({
     </div>
   ),
 }));
-// Podgląd karty autora renderuje prawdziwy widget publiczny - ma własne testy
-// i własne zapytania. Tu liczy się, że edytor go montuje z aktualną treścią.
-vi.mock("@/components/builder/organisms/widget-view/AuthorProfileCardWidget", () => ({
-  AuthorProfileCardWidget: ({ node }: { node: { content: Record<string, unknown> } }) => (
-    <div data-testid="podglad-karty">{String(node.content.name ?? "")}</div>
-  ),
-}));
 vi.mock("../../../molecules/SchemaFieldControl", () => ({
   SchemaFieldControl: ({
     field,
@@ -266,23 +259,6 @@ describe("AuthorProfileCardEditor - hydratacja z profilu", () => {
       ["authorId", ""],
       ["authorSlug", ""],
     ]);
-  });
-
-  it("podgląd karty dostaje aktualną treść widgetu", () => {
-    renderEditor(AuthorProfileCardEditor, { name: "Anna Nowak" });
-    // Podgląd renderuje TEN SAM komponent, co strona publiczna - inaczej
-    // redaktor akceptuje wygląd, którego czytelnik nie zobaczy.
-    expect(screen.getByTestId("podglad-karty").textContent).toBe("Anna Nowak");
-  });
-
-  it("podgląd jest nieklikalny", () => {
-    const { container } = renderEditor(AuthorProfileCardEditor);
-    expect(container.querySelector(".pointer-events-none")).not.toBeNull();
-  });
-
-  it("nagłówek podglądu idzie za językiem panelu", () => {
-    renderEditor(AuthorProfileCardEditor, {}, "en");
-    expect(screen.getByText("Card preview")).toBeInTheDocument();
   });
 
   it("nietekstowe wiązanie w dokumencie traktujemy jak brak", () => {

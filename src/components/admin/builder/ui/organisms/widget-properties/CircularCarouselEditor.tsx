@@ -49,7 +49,6 @@ export function CircularCarouselEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           {APPEARANCE_FIELDS.map((field) => (
             <SchemaFieldControl
               key={field.key}

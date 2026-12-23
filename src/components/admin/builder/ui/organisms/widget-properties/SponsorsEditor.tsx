@@ -31,7 +31,6 @@ export function SponsorsEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           {field({
             key: "grayscale",
             type: "bool",

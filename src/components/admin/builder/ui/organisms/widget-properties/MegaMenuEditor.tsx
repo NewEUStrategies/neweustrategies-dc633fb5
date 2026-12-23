@@ -66,7 +66,6 @@ export function MegaMenuEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           {choice(
             "layout",
             "layout",

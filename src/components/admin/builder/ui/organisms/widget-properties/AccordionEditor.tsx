@@ -18,7 +18,6 @@ export function AccordionEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <VariantPicker
             label={t("builder.accordionEditor.variant")}
             value={asOneOf(c.variant, ACCORDION_VARIANTS, "bordered")}

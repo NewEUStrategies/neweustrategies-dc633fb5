@@ -12,23 +12,27 @@ import {
   SectionLabelRender,
   readSectionLabelProps,
 } from "@/lib/builder/sectionLabelVariants";
+import { asBool } from "@/lib/content-model/contentValue";
 import { PreviewTiles } from "../../molecules/PreviewTiles";
 import { SchemaEditor } from "../SchemaFields";
 import type { EditorProps } from "./shared";
 
+/** Rozmiary wpisane w panelu nie mieszczą się w kafelku - rysuje je kanwa. */
+const TILE_SIZES = {
+  labelSize: undefined,
+  actionSize: undefined,
+  numberSize: undefined,
+  categorySize: undefined,
+};
+
 export function SectionLabelEditor({ c, lang, setContent }: Omit<EditorProps, "updateContent">) {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
-  // Ten sam odczyt co na stronie. Rozmiary z panelu nie mieszczą się w kafelku.
-  const { labelSize, actionSize, numberSize, categorySize, ...shown } = readSectionLabelProps(
-    c,
-    lang,
-    {
-      labelFallback: t("builder.sectionLabelEditor.previewLabel"),
-      actionFallback: t("builder.sectionLabelEditor.more"),
-    },
-  );
-  const category = shown.category ?? t("builder.sectionLabelEditor.previewCategory");
+  // Ten sam odczyt co na stronie.
+  const shown = readSectionLabelProps(c, lang, {
+    labelFallback: t("builder.sectionLabelEditor.previewLabel"),
+    actionFallback: t("builder.sectionLabelEditor.more"),
+  });
   return (
     <SchemaEditor
       fields={SECTION_LABEL_SCHEMA}
@@ -50,13 +54,10 @@ export function SectionLabelEditor({ c, lang, setContent }: Omit<EditorProps, "u
                 <div className="w-full min-w-0">
                   <SectionLabelRender
                     {...shown}
+                    {...TILE_SIZES}
                     href={undefined}
-                    category={category}
-                    showRule={
-                      typeof c.showRule === "boolean"
-                        ? c.showRule
-                        : variant !== DEFAULT_LABEL_VARIANT
-                    }
+                    category={shown.category ?? t("builder.sectionLabelEditor.previewCategory")}
+                    showRule={asBool(c.showRule, variant !== DEFAULT_LABEL_VARIANT)}
                     variant={variant}
                     size="sm"
                   />

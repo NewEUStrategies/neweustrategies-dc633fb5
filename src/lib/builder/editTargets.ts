@@ -4,7 +4,7 @@
 // (JoinUsForm / ContactFormView / CustomFieldsRenderer). Two editing surfaces
 // consume that attribute and MUST stay in sync:
 //   - the floating InlineSizeToolbar on the builder canvas,
-//   - the "Rozmiary elementów formularza (px)" steppers in WidgetProperties.
+//   - the "Rozmiary tekstu" steppers in WidgetProperties (and the widget schemas).
 // Keeping labels / ranges / per-widget field lists here prevents the two
 // surfaces from drifting apart (e.g. join-us uses `buttonSize` while
 // contact-form uses `buttonFontSize`).
@@ -21,22 +21,22 @@ export interface EditTargetMeta {
 
 export const EDIT_TARGET_META: Record<string, EditTargetMeta> = {
   titleSize: { label: "Tytuł", min: 10, max: 96, fallbackPx: 24 },
-  descriptionSize: { label: "Opis", min: 8, max: 48, fallbackPx: 14 },
-  perkSize: { label: "Bulletpointy", min: 8, max: 32, fallbackPx: 14 },
-  labelSize: { label: "Etykiety pól", min: 8, max: 24, fallbackPx: 12 },
-  placeholderSize: { label: "Pola / placeholder", min: 8, max: 24, fallbackPx: 14 },
+  descriptionSize: { label: "Podtytuł", min: 8, max: 48, fallbackPx: 14 },
+  perkSize: { label: "Korzyści", min: 8, max: 32, fallbackPx: 14 },
+  labelSize: { label: "Etykiety", min: 8, max: 24, fallbackPx: 12 },
+  placeholderSize: { label: "Tekst w polach", min: 8, max: 24, fallbackPx: 14 },
   buttonSize: { label: "Przycisk", min: 8, max: 28, fallbackPx: 14 },
   buttonFontSize: { label: "Przycisk", min: 8, max: 28, fallbackPx: 14 },
   // Minimum = próg czytelności zgód (RODO art. 7 ust. 2) - formularze i tak
   // podnoszą mniejszą wartość do progu, więc edytor jej nie proponuje.
-  consentSize: { label: "Zgody / stopka", min: CONSENT_MIN_FONT_PX, max: 20, fallbackPx: 11 },
+  consentSize: { label: "Zgody", min: CONSENT_MIN_FONT_PX, max: 20, fallbackPx: 11 },
   // Ikony (✓ przy korzyściach, ikona przycisku, chevron listy). Puste = ikona
   // skaluje się razem z tekstem, przy którym stoi.
   iconSize: { label: "Ikony", min: 8, max: 64, fallbackPx: 16 },
 };
 
 /** Panel field lists per widget type (order = display order). */
-export const FORM_SIZE_FIELDS: Record<string, Array<{ key: string }>> = {
+export const FORM_SIZE_FIELDS = {
   "join-us": [
     { key: "titleSize" },
     { key: "descriptionSize" },
@@ -55,7 +55,15 @@ export const FORM_SIZE_FIELDS: Record<string, Array<{ key: string }>> = {
     { key: "buttonFontSize" },
     { key: "consentSize" },
   ],
-};
+} satisfies Record<string, ReadonlyArray<{ key: string }>>;
+
+/** Form sizes of a widget type; empty for widgets without inline-sized texts. */
+export const formSizeKeys = (type: string): ReadonlySet<string> =>
+  new Set(
+    Object.hasOwn(FORM_SIZE_FIELDS, type)
+      ? FORM_SIZE_FIELDS[type as keyof typeof FORM_SIZE_FIELDS].map(({ key }) => key)
+      : [],
+  );
 
 /** CustomEvent name: canvas toolbar asks the panel to reveal + flash a field. */
 export const FOCUS_SIZE_FIELD_EVENT = "cms:focus-size-field";

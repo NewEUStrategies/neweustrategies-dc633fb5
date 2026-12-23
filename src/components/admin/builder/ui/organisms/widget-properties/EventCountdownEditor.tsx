@@ -39,7 +39,6 @@ export function EventCountdownEditor({
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <PropField label={text("size")}>
             <SegmentedControl
               label={text("size")}
@@ -48,7 +47,6 @@ export function EventCountdownEditor({
               onChange={(size) => setContent("size", size)}
             />
           </PropField>
-          {field({ key: "showSeconds", type: "bool", label: text("showSeconds"), default: true })}
           {card
             ? field({
                 key: "enableAnimations",
@@ -121,6 +119,7 @@ export function EventCountdownEditor({
         label: text("cta"),
         placeholder: drawn("ctaPh"),
       })}
+      {field({ key: "showSeconds", type: "bool", label: text("showSeconds"), default: true })}
 
       <PanelSection id="content.countdown.phases" title={text("phases")}>
         {field({

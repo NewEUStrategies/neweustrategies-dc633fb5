@@ -153,7 +153,6 @@ export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <SizeField
             label={text("width")}
             hint={text("widthHint")}

@@ -60,7 +60,7 @@ export function ProgressCarouselEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
+          {toggle("vertical", false)}
           {APPEARANCE_FIELDS.map((field) => (
             <SchemaFieldControl
               key={field.key}
@@ -117,7 +117,6 @@ export function ProgressCarouselEditor(props: EditorProps) {
             }}
           />
         </PropField>
-        {toggle("vertical", false)}
         {toggle("showDesc", true)}
       </PanelSection>
     </EditorParts>

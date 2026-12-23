@@ -21,7 +21,6 @@ export function TabsEditor(props: EditorProps) {
     <EditorParts
       look={
         <LookSection>
-          {" "}
           <PropField label={layout} hint={t(`builder.tabsEditor.${orientation}Hint`)}>
             <SegmentedControl
               label={layout}

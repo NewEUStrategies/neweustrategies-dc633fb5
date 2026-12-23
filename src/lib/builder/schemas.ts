@@ -446,7 +446,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "right", label: "po prawej" },
       ],
       visibleWhen: (c) => typeof c.iconName === "string" && c.iconName.length > 0,
-      group: "Link i ikona",
+      tab: "style",
     },
   ],
   text: [
@@ -667,6 +667,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "right", label: "po prawej" },
       ],
       visibleWhen: (c) => typeof c.iconName === "string" && c.iconName.length > 0,
+      tab: "style",
     },
   ],
 
@@ -770,6 +771,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 1,
       max: 800,
       default: 32,
+      tab: "style",
       group: "Wysokość",
     },
     {
@@ -779,6 +781,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0,
       max: 800,
       default: 0,
+      tab: "style",
       group: "Wysokość",
       hint: "0 = jak na komputerze.",
     },
@@ -789,6 +792,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0,
       max: 800,
       default: 0,
+      tab: "style",
       group: "Wysokość",
       hint: "0 = jak na tablecie.",
     },
@@ -829,6 +833,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "hide", label: "Ukryj" },
       ],
       default: "show",
+      tab: "style",
       group: "Wysokość",
     },
   ],
@@ -1052,7 +1057,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: "Wyłączone = same znaczniki. Nazwy przeczyta wtedy czytnik ekranu.",
       tab: "style",
     },
-    { key: "animate", type: "bool", default: true, label: "Animuj rysowanie łuków" },
+    {
+      key: "animate",
+      type: "bool",
+      default: true,
+      label: "Animuj rysowanie łuków",
+      tab: "style",
+      group: "Animacja",
+    },
     {
       key: "animationDuration",
       type: "number",
@@ -1061,6 +1073,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 10,
       step: 0.1,
       visibleWhen: (c) => asBool(c.animate, true),
+      tab: "style",
+      group: "Animacja",
     },
     {
       key: "loop",
@@ -1069,6 +1083,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Powtarzaj w pętli",
       hint: "Wyłączone: łuki rysują się raz i zostają.",
       visibleWhen: (c) => asBool(c.animate, true),
+      tab: "style",
+      group: "Animacja",
     },
   ],
   // ---- NES Digital Features ----
@@ -1206,11 +1222,11 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "deltaTone",
       type: "select",
       default: "neutral",
-      label: "Kolor zmiany",
+      label: "Ocena zmiany",
       options: [
-        { value: "positive", label: "zielony (na plus)" },
-        { value: "negative", label: "czerwony (na minus)" },
-        { value: "neutral", label: "neutralny" },
+        { value: "positive", label: "korzystna (zielony)" },
+        { value: "negative", label: "niekorzystna (czerwony)" },
+        { value: "neutral", label: "neutralna (szary)" },
       ],
     },
     {

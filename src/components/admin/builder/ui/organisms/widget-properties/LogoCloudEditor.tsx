@@ -1,5 +1,5 @@
 // Organism: pasek logotypów (marquee): lista logo i sposób przewijania.
-import { PanelSection } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection } from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { PropField } from "../../atoms";
@@ -13,8 +13,6 @@ import "@/lib/i18n-builder";
 /** Zakres prędkości, który renderer (`SimpleWidgets`, „logo-cloud") i tak wymusza. */
 const SPEED_MIN = 8;
 const SPEED_MAX = 180;
-
-const SWITCHES = ["pauseOnHover", "fadeEdges", "grayscale"] as const;
 
 export function LogoCloudEditor(props: EditorProps) {
   const { c, lang, setContent } = props;
@@ -30,8 +28,21 @@ export function LogoCloudEditor(props: EditorProps) {
     Math.min(SPEED_MAX, typeof c.speedSeconds === "number" ? c.speedSeconds : 40),
   );
 
+  const toggle = (key: "pauseOnHover" | "fadeEdges" | "grayscale") => (
+    <PropField label={text(key)} inline>
+      <Switch checked={c[key] !== false} onCheckedChange={(on) => setContent(key, on)} />
+    </PropField>
+  );
+
   return (
-    <EditorParts>
+    <EditorParts
+      look={
+        <LookSection>
+          {toggle("fadeEdges")}
+          {toggle("grayscale")}
+        </LookSection>
+      }
+    >
       <PropField label={text("heading")}>
         <Input
           value={typeof heading === "string" ? heading : ""}
@@ -64,11 +75,7 @@ export function LogoCloudEditor(props: EditorProps) {
             }}
           />
         </PropField>
-        {SWITCHES.map((key) => (
-          <PropField key={key} label={text(key)} inline>
-            <Switch checked={c[key] !== false} onCheckedChange={(on) => setContent(key, on)} />
-          </PropField>
-        ))}
+        {toggle("pauseOnHover")}
       </PanelSection>
     </EditorParts>
   );

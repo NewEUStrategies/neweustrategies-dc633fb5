@@ -57,7 +57,7 @@ describe("proporcje kadru", () => {
 
 it("kolor akcentu zapisuje się i trafia na stronę, a pusty zostawia kolor marki", () => {
   const setContent = renderEditor({});
-  fireEvent.change(screen.getByLabelText("Kolor akcentu (opcjonalny)", { selector: "input" }), {
+  fireEvent.change(screen.getByLabelText("Kolor akcentu", { selector: "input" }), {
     target: { value: "#ff0000" },
   });
   expect(setContent.mock.lastCall).toEqual(["accentColor", "#ff0000"]);

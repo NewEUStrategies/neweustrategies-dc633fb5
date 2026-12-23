@@ -52,7 +52,7 @@ import { PositionAnchor } from "./ui/atoms/PositionAnchor";
 import { SpacingControl } from "./ui/molecules/SpacingControl";
 import { TypographyControl } from "./ui/molecules/TypographyControl";
 import { HoverControl } from "./ui/molecules/HoverControl";
-import { EditorPartProvider, type EditorPart } from "./ui/organisms/EditorParts";
+import { EditorPartProvider, EditorParts, type EditorPart } from "./ui/organisms/EditorParts";
 import { SchemaFields, SchemaGroups, partFields } from "./ui/organisms/SchemaFields";
 import { AuthorSection } from "./ui/molecules/AuthorDisplayControl";
 import { AdvancedSections } from "./ui/organisms/AdvancedSections";
@@ -78,8 +78,8 @@ import { FIT_CONTENT_WIDGETS } from "@/components/builder/organisms/widget-view/
 import {
   EDIT_TARGET_META,
   FOCUS_SIZE_FIELD_EVENT,
-  FORM_SIZE_FIELDS,
   escapeAttrSelector,
+  formSizeKeys,
   measureEditTargetPx,
 } from "@/lib/builder/editTargets";
 import {
@@ -353,7 +353,10 @@ export function WidgetProperties({
   // Effective (computed) px per size key, measured from the live canvas DOM.
   // Shown as the stepper placeholder so the CURRENT font size is always
   // visible even when no override is stored ("auto").
-  const sizeFields = FORM_SIZE_FIELDS[widget.type];
+  const sizeKeys = formSizeKeys(widget.type);
+  const sizeFields = partFields(WIDGET_SCHEMAS[widget.type] ?? [], "style", widget.content).filter(
+    ({ key }) => sizeKeys.has(key),
+  );
   const effectiveSizes = useEffectiveSizes(widget.id, sizeFields, widget.content);
 
   // Przycisk „Panel" na pasku rozmiaru w kanwie: otwórz „Styl", rozwiń grupę
@@ -446,7 +449,7 @@ export function WidgetProperties({
               <StyleContextBar device={device} mode={mode} onModeChange={onModeChange} />
               {preview}
               {ownFields("style")}
-              {sizeFields && (
+              {sizeFields.length > 0 && (
                 <PanelSection
                   id="style.formSizes"
                   title={t("builder.widgetProps.formSizes")}
@@ -455,17 +458,18 @@ export function WidgetProperties({
                 >
                   <div className="grid grid-cols-2 gap-2">
                     {sizeFields.map((f) => {
-                      const meta = EDIT_TARGET_META[f.key];
                       const raw = (widget.content as Record<string, Json> | undefined)?.[f.key];
                       const v = typeof raw === "number" ? raw : "";
                       return (
                         <div key={f.key} data-field-key={f.key}>
                           <FormElementSizeField
-                            label={bl(meta.label)}
+                            label={bl(f.label)}
                             value={v}
-                            min={meta.min}
-                            max={meta.max}
-                            effectivePx={effectiveSizes[f.key] ?? meta.fallbackPx}
+                            min={f.min ?? 0}
+                            max={f.max ?? 100}
+                            effectivePx={
+                              effectiveSizes[f.key] ?? EDIT_TARGET_META[f.key].fallbackPx
+                            }
                             onPreview={() => highlightPreviewTarget(f.key)}
                             onChange={(next) => {
                               setOptionalNumberContent(f.key, next);
@@ -1106,11 +1110,11 @@ function FormElementSizeField({
 // already reflects the edit).
 function useEffectiveSizes(
   widgetId: string,
-  fields: Array<{ key: string }> | undefined,
+  fields: ReadonlyArray<{ key: string }>,
   content: unknown,
 ): Record<string, number | null> {
   const [sizes, setSizes] = useState<Record<string, number | null>>({});
-  const keys = (fields ?? []).map((f) => f.key).join("|");
+  const keys = fields.map((f) => f.key).join("|");
   useEffect(() => {
     if (!keys || typeof window === "undefined") return;
     let raf = 0;
@@ -1245,8 +1249,7 @@ export function WidgetContentFields({
 
   // Rozmiary tekstu formularzy panel rysuje sam, razem z rozmiarem zmierzonym
   // na kanwie - w zakładce „Styl" stałyby dwa razy.
-  const drawnByPanel =
-    part === "style" ? new Set(FORM_SIZE_FIELDS[widget.type]?.map((field) => field.key)) : null;
+  const drawnByPanel = part === "style" ? formSizeKeys(widget.type) : null;
   const schema = WIDGET_SCHEMAS[widget.type] ?? [];
   return (
     <>
@@ -1430,38 +1433,40 @@ function AdSlotEditor({
   }, [attempt]);
   const value = typeof c.slotId === "string" ? c.slotId : "";
   return (
-    <PropField label={t("builder.widgetProps.adSlot")}>
-      <Select value={value} onValueChange={(v) => setContent("slotId", v)}>
-        <SelectTrigger>
-          <SelectValue placeholder={t("builder.widgetProps.pickSlot")} />
-        </SelectTrigger>
-        <SelectContent>
-          {status !== "failed" && slots.length === 0 && (
-            <div className="px-3 py-2 text-xs text-muted-foreground">
-              {t(
-                status === "loading"
-                  ? "builder.widgetProps.slotsLoading"
-                  : "builder.widgetProps.noSlots",
-              )}
-            </div>
-          )}
-          {slots.map((s) => (
-            <SelectItem key={s.id} value={s.id}>
-              {s.name} {s.status !== "active" ? t("builder.widgetProps.paused") : ""}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {/* Pod polem, nie na rozwijanej liście: awarię widać bez otwierania. */}
-      {status === "failed" && (
-        <p role="alert" className="mt-1 text-xs text-destructive">
-          {t("builder.widgetProps.slotsFailed")}{" "}
-          <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
-            {t("builder.widgetProps.slotsRetry")}
-          </button>
-        </p>
-      )}
-    </PropField>
+    <EditorParts>
+      <PropField label={t("builder.widgetProps.adSlot")}>
+        <Select value={value} onValueChange={(v) => setContent("slotId", v)}>
+          <SelectTrigger>
+            <SelectValue placeholder={t("builder.widgetProps.pickSlot")} />
+          </SelectTrigger>
+          <SelectContent>
+            {status !== "failed" && slots.length === 0 && (
+              <div className="px-3 py-2 text-xs text-muted-foreground">
+                {t(
+                  status === "loading"
+                    ? "builder.widgetProps.slotsLoading"
+                    : "builder.widgetProps.noSlots",
+                )}
+              </div>
+            )}
+            {slots.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name} {s.status !== "active" ? t("builder.widgetProps.paused") : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {/* Pod polem, nie na rozwijanej liście: awarię widać bez otwierania. */}
+        {status === "failed" && (
+          <p role="alert" className="mt-1 text-xs text-destructive">
+            {t("builder.widgetProps.slotsFailed")}{" "}
+            <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
+              {t("builder.widgetProps.slotsRetry")}
+            </button>
+          </p>
+        )}
+      </PropField>
+    </EditorParts>
   );
 }
 

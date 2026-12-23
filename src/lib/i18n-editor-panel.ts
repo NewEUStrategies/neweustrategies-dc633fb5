@@ -105,7 +105,6 @@ export const editorPanelPl = {
       cut: "Wytnij",
       paste: "Wklej",
       remove: "Usuń",
-      selectParent: "Zaznacz element nadrzędny",
     },
     history: {
       label: "Historia zmian",
@@ -401,7 +400,6 @@ export const editorPanelEn = {
       cut: "Cut",
       paste: "Paste",
       remove: "Delete",
-      selectParent: "Select the parent element",
     },
     history: {
       label: "Change history",
