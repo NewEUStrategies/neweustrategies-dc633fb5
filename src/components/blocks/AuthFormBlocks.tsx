@@ -48,7 +48,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, User, KeyRound, ShieldCheck, LogIn } from "lucide-react";
 
 import { toast } from "sonner";
-import { asNumInRange, asStr } from "@/lib/content-model/contentValue";
+import { readAccountHref } from "@/lib/content-model/accountLinks";
+import { asNumInRange } from "@/lib/content-model/contentValue";
 import {
   AUTH_LAYOUT,
   AUTH_SHELL_CLASS,
@@ -550,7 +551,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
               <span />
             )}
             {showForgot && (
-              <Link to={asStr(data.forgotHref) || "?mode=reset"} className="form-link">
+              <Link to={readAccountHref(data.forgotHref, "reset")} className="form-link">
                 {L.forgot}
               </Link>
             )}
@@ -575,7 +576,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
         )}
         {showRegister && (
           <p className={cx("text-center text-sm text-muted-foreground m-0", layout.wide)}>
-            <Link to={asStr(data.registerHref) || "?mode=signup"} className="form-link">
+            <Link to={readAccountHref(data.registerHref, "signup")} className="form-link">
               {L.register}
             </Link>
           </p>
@@ -1071,7 +1072,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
           />
         )}
         <p className={cx("text-center text-sm text-muted-foreground m-0", layout.wide)}>
-          <Link to={asStr(data.loginHref) || "?mode=signin"} className="form-link">
+          <Link to={readAccountHref(data.loginHref, "signin")} className="form-link">
             {L.login}
           </Link>
         </p>
@@ -1171,7 +1172,7 @@ export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; l
             {submitLabel}
           </SubscribeButton>
           <p className={cx("text-center text-sm text-muted-foreground m-0", layout.wide)}>
-            <Link to={asStr(data.loginHref) || "?mode=signin"} className="form-link">
+            <Link to={readAccountHref(data.loginHref, "signin")} className="form-link">
               {L.login}
             </Link>
           </p>

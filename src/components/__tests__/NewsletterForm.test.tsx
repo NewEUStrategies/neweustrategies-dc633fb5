@@ -49,12 +49,6 @@
  * `validateCustom`, `pickLocalized`, `subscribeFeedback`, `sanitizeHtml`,
  * atomy `FieldWrap` / `SubscribeButton` / `Checkbox` / `FormSelect`.
  *
- * ZNALEZISKO (przypięte niżej jako `it.fails`): pole custom typu `checkbox`
- * wystawia do formularza `<input type="hidden" value="1">`, a
- * `collectCustomValues` uznaje zaznaczenie wyłącznie po wartości `"on"`.
- * Zaznaczona zgoda nie dociera więc do ładunku, a zgoda WYMAGANA blokuje
- * wysyłkę na zawsze.
- *
  * ŚWIADOMIE POZA ZAKRESEM: wygląd (klasy Tailwind), otwieranie popupu Radix
  * w droplistach (happy-dom nie liczy układu) i prawdziwa wysyłka maila.
  *
@@ -566,6 +560,42 @@ describe("NewsletterForm - znaczniki pól (Nu Html Checker)", () => {
   });
 });
 
+// --- Teksty widgetu ------------------------------------------------------------
+
+describe("NewsletterForm - teksty wpisane w widgecie", () => {
+  const settings = { heading_pl: "Newsletter NES", description_pl: "Opis z ustawień" };
+
+  it("zastępują nagłówek, opis i przycisk z ustawień", () => {
+    h.settings = withSettings(settings);
+    renderForm({
+      widgetConfig: {
+        title_pl: "Raport co tydzień",
+        description_pl: "Krótko",
+        cta_pl: "Zapisuję się",
+      },
+    });
+    expect(screen.getByRole("region", { name: "Raport co tydzień" })).toBeTruthy();
+    expect(screen.getByText("Krótko")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zapisuję się" })).toBeTruthy();
+    expect(screen.queryByText("Newsletter NES")).toBeNull();
+  });
+
+  it("puste, albo wpisane tylko w drugim języku, zostawiają teksty z ustawień", () => {
+    h.settings = withSettings(settings);
+    renderForm({ widgetConfig: { title_pl: "  ", title_en: "Weekly report" } });
+    expect(screen.getByRole("heading", { name: "Newsletter NES" })).toBeTruthy();
+    expect(screen.getByText("Opis z ustawień")).toBeTruthy();
+  });
+
+  it("dwa formularze na stronie mają osobne identyfikatory nagłówków", () => {
+    h.settings = withSettings(settings);
+    renderForm();
+    renderForm();
+    const ids = screen.getAllByRole("heading", { name: "Newsletter NES" }).map((el) => el.id);
+    expect(new Set(ids).size).toBe(2);
+  });
+});
+
 // --- Ładunek wysyłki ---------------------------------------------------------
 
 describe("NewsletterForm - co dokładnie leci na serwer", () => {
@@ -854,29 +884,26 @@ describe("NewsletterForm - pola dodatkowe z buildera", () => {
     expect(customConsentBox()).toBeInTheDocument();
   });
 
-  it.fails(
-    'DEFEKT: zaznaczona zgoda (checkbox) nie dociera do ładunku - ukryte pole niesie "1", a zbieranie wartości uznaje tylko "on"',
-    async () => {
-      renderForm({
-        widgetConfig: {
-          customFields: [
-            JSON.stringify({
-              id: "zgoda",
-              type: "checkbox",
-              labelPl: "Zgadzam się na kontakt",
-              required: true,
-            }),
-          ],
-        },
-      });
-      fireEvent.change(emailInput(), { target: { value: "anna@example.com" } });
-      fireEvent.click(customConsentBox());
+  it("zaznaczona zgoda (checkbox) dociera do ładunku, a wymagana nie blokuje wysyłki", async () => {
+    renderForm({
+      widgetConfig: {
+        customFields: [
+          JSON.stringify({
+            id: "zgoda",
+            type: "checkbox",
+            labelPl: "Zgadzam się na kontakt",
+            required: true,
+          }),
+        ],
+      },
+    });
+    fireEvent.change(emailInput(), { target: { value: "anna@example.com" } });
+    fireEvent.click(customConsentBox());
 
-      await submit();
-      expect(h.submissions).toHaveLength(1);
-      expect(h.submissions[0].custom).toEqual({ zgoda: "1" });
-    },
-  );
+    await submit();
+    expect(h.submissions).toHaveLength(1);
+    expect(h.submissions[0].custom).toEqual({ zgoda: "1" });
+  });
 });
 
 // --- Osobne pole zgody na pomiar (I9d-Y2b) ------------------------------------

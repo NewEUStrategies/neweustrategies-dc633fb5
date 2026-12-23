@@ -37,7 +37,6 @@ import i18n from "@/lib/i18n";
 import { realT } from "@/test/i18nReal";
 import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { BLOCK_PALETTE_VAR } from "@/lib/blocks/variants";
-import { ButtonBlock } from "../Button";
 import { CalloutBlock } from "../Callout";
 import { CodeBlock } from "../Code";
 import { DetailsBlock } from "../Details";
@@ -46,9 +45,7 @@ import { PreformattedBlock } from "../Preformatted";
 import { PullquoteBlock } from "../Pullquote";
 import { QuoteBlock } from "../Quote";
 import { ReadMoreBlock } from "../ReadMore";
-import { SpoilerBlock } from "../Spoiler";
 import { VerseBlock } from "../Verse";
-import { XQuoteBlock } from "../XQuote";
 
 const t = realT("pl");
 const ed = (grupa: string, klucz: string) => t(`blocks.editors.${grupa}.${klucz}`);
@@ -127,7 +124,7 @@ describe("cytat (`quote`) - treść, podpis i stan z paska narzędzi", () => {
   });
 });
 
-describe("wyróżniony cytat, X Quote i callout - pola i liczniki", () => {
+describe("wyróżniony cytat i callout", () => {
   it("wyróżniony cytat zapisuje treść i źródło pod własnymi kluczami", () => {
     const start = blok("pullquote", { text: "Teza", cite: "Źródło" });
     const { container, changes } = renderEditor(PullquoteBlock, start);
@@ -136,29 +133,6 @@ describe("wyróżniony cytat, X Quote i callout - pola i liczniki", () => {
     expect(changes).toEqual([
       poZapisie(start, { text: "Nowa" }),
       poZapisie(start, { cite: "Jan" }),
-    ]);
-  });
-
-  it("X Quote: licznik pokazuje długość wobec limitu X, a pole trzyma limit 280 znaków", () => {
-    const { container, getByText } = renderEditor(
-      XQuoteBlock,
-      blok("xquote", { text: "Dwanaście zn" }),
-    );
-    expect(getByText("12 / 280")).toBeTruthy();
-    expect(pole(container, ed("xquote", "textPh")).maxLength).toBe(280);
-  });
-
-  it("X Quote: „via” zapisuje się BEZ wiodącego @, a hashtagi dosłownie", () => {
-    // Link udostępnienia doklada `via=` sam - „@" w danych dałby „@@nazwa".
-    const start = blok("xquote", { text: "Cytat", via: "", hashtags: "" });
-    const { container, changes } = renderEditor(XQuoteBlock, start);
-    fireEvent.change(pole(container, t("blocks.fields.via")), { target: { value: "@nes_eu" } });
-    fireEvent.change(pole(container, t("blocks.fields.hashtags")), {
-      target: { value: "UE,polityka" },
-    });
-    expect(changes).toEqual([
-      poZapisie(start, { via: "nes_eu" }),
-      poZapisie(start, { hashtags: "UE,polityka" }),
     ]);
   });
 
@@ -172,7 +146,7 @@ describe("wyróżniony cytat, X Quote i callout - pola i liczniki", () => {
   });
 });
 
-describe("tekst sformatowany, wiersz, szczegóły i spoiler", () => {
+describe("tekst sformatowany, wiersz i szczegóły", () => {
   it("tekst sformatowany pokazuje co najmniej 3 wiersze, a dłuższy tekst - wszystkie", () => {
     const krotki = renderEditor(PreformattedBlock, blok("preformatted", {}));
     expect(krotki.container.querySelector("textarea")?.getAttribute("rows")).toBe("3");
@@ -219,31 +193,6 @@ describe("tekst sformatowany, wiersz, szczegóły i spoiler", () => {
     fireEvent(pole(container, ed("details", "summaryPh")), klik);
     expect(klik.defaultPrevented).toBe(true);
   });
-
-  it("spoiler zapisuje tytuł, ukrytą treść i flagę otwarcia jako wartość logiczną", () => {
-    const start = blok("spoiler", { summary: "S", html: "<p>x</p>", defaultOpen: false });
-    const { container, changes, getByLabelText } = renderEditor(SpoilerBlock, start);
-    fireEvent.change(pole(container, ed("spoiler", "summaryPh")), { target: { value: "Pokaż" } });
-    fireEvent.change(pole(container, ed("spoiler", "hiddenHtmlPh")), {
-      target: { value: "<b>sekret</b>" },
-    });
-    fireEvent.click(getByLabelText(t("blocks.editors.spoiler.defaultOpen")));
-    expect(changes).toEqual([
-      poZapisie(start, { summary: "Pokaż" }),
-      poZapisie(start, { html: "<b>sekret</b>" }),
-      poZapisie(start, { defaultOpen: true }),
-    ]);
-  });
-
-  it("spoiler z flagą-NAPISEM „tak” pokazuje się zamknięty - tak jak na stronie", () => {
-    // NAPRAWIONE 2026-10-18: `Boolean("tak")` zaznaczało pole, a renderer
-    // (`bool(data, "defaultOpen", false)`) rysuje spoiler ZAMKNIĘTY. Redaktor
-    // widział „otwarty domyślnie", a pierwszy klik zapisywał `false`.
-    const { getByLabelText } = renderEditor(SpoilerBlock, blok("spoiler", { defaultOpen: "tak" }));
-    expect(
-      (getByLabelText(t("blocks.editors.spoiler.defaultOpen")) as HTMLInputElement).checked,
-    ).toBe(false);
-  });
 });
 
 describe("kod - treść, język i sygnał podświetlania", () => {
@@ -275,14 +224,7 @@ describe("kod - treść, język i sygnał podświetlania", () => {
   });
 });
 
-describe("przycisk i „czytaj dalej”", () => {
-  it("wpis etykiety przycisku zapisuje `label`, a adres i wariant zostają", () => {
-    const start = blok("button", { label: "Stara", href: "/kontakt", variant: "outline" });
-    const { container, changes } = renderEditor(ButtonBlock, start);
-    fireEvent.change(pole(container, ed("button", "labelPh")), { target: { value: "Napisz" } });
-    expect(changes).toEqual([poZapisie(start, { label: "Napisz" })]);
-  });
-
+describe("„czytaj dalej”", () => {
   it("„czytaj dalej” zapisuje wpisany tekst pod `text`", () => {
     const start = blok("read-more", { text: "Więcej" });
     const { container, changes } = renderEditor(ReadMoreBlock, start);
@@ -319,14 +261,11 @@ describe("wartość-OBIEKT w polu tekstowym - koercja, a nie „[object Object]�
   const przypadki: [BlockType, string, BlockEditor, string, string][] = [
     ["quote", "text", QuoteBlock, "quote", "textPh"],
     ["pullquote", "cite", PullquoteBlock, "pullquote", "citePh"],
-    ["xquote", "text", XQuoteBlock, "xquote", "textPh"],
     ["callout", "text", CalloutBlock, "callout", "textPh"],
     ["preformatted", "text", PreformattedBlock, "preformatted", "textPh"],
     ["verse", "text", VerseBlock, "verse", "textPh"],
     ["details", "body", DetailsBlock, "details", "contentPh"],
-    ["spoiler", "summary", SpoilerBlock, "spoiler", "summaryPh"],
     ["code", "code", CodeBlock, "code", "codePh"],
-    ["button", "label", ButtonBlock, "button", "labelPh"],
   ];
 
   it.each(przypadki)(

@@ -46,3 +46,32 @@ export function withChildBlocks(block: Block, key: string, children: Block[]): B
 export function childBlocks(block: Block): Block[] {
   return CHILD_KEYS.flatMap((key) => readChildBlocks(block.data, key));
 }
+
+/** Wszystkie bloki w kolejności czytania: kontener, potem jego dzieci. */
+export function blocksInOrder(blocks: readonly Block[]): Block[] {
+  return blocks.flatMap((block) => [block, ...blocksInOrder(childBlocks(block))]);
+}
+
+/**
+ * Bloki bez ukrytych, na każdym poziomie. Ukryty blok istnieje tylko w edytorze,
+ * więc strona, przypisy, spis treści i nagranie artykułu czytają dokument przez
+ * tę funkcję. Bez ukrytych zwraca TĘ SAMĄ tablicę.
+ */
+export function visibleBlocks(blocks: readonly Block[]): readonly Block[] {
+  let changed = false;
+  const next = blocks.flatMap((block) => {
+    if (block.style?.hidden) {
+      changed = true;
+      return [];
+    }
+    let result = block;
+    for (const key of CHILD_KEYS) {
+      const children = readChildBlocks(block.data, key);
+      const shown = visibleBlocks(children);
+      if (shown !== children) result = withChildBlocks(result, key, [...shown]);
+    }
+    if (result !== block) changed = true;
+    return [result];
+  });
+  return changed ? next : blocks;
+}

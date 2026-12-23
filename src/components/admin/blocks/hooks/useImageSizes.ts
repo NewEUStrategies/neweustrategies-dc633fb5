@@ -5,7 +5,8 @@
 // zaznaczenie obrazu nie może zmieniać dokumentu, a pomiar nie jest krokiem do
 // cofnięcia (`amend`).
 import { useEffect, useRef } from "react";
-import { blocksInOrder, mapBlocks } from "@/lib/blocks/tree";
+import { blocksInOrder } from "@/lib/blocks/nested";
+import { mapBlocks } from "@/lib/blocks/tree";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import { parseIntrinsicSize, type IntrinsicSize } from "@/lib/media/intrinsicSize";
 import { measureIntrinsicSize } from "@/lib/media/measureIntrinsicSize";

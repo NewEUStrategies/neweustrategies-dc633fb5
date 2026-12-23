@@ -8,6 +8,7 @@ import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { morePostsBlockQueryOptions } from "@/lib/queries/blocks";
 import { Clock, Eye, User, Calendar, FolderOpen, Star, LogIn, LogOut } from "lucide-react";
 import { formatDate, uiLocale } from "@/lib/i18n/format";
@@ -19,7 +20,6 @@ const L = {
   pl: {
     minRead: (m: number) => `${m} min`,
     views: "wyświetleń",
-    comments: "kom.",
     signIn: "Zaloguj się",
     signOut: "Wyloguj",
     rateTitle: "Oceń ten wpis",
@@ -31,7 +31,6 @@ const L = {
   en: {
     minRead: (m: number) => `${m} min`,
     views: "views",
-    comments: "cmt",
     signIn: "Sign in",
     signOut: "Sign out",
     rateTitle: "Rate this post",
@@ -55,6 +54,7 @@ export function PostStatsView({ items, separator = "•", lang = "pl", cls }: Po
   const ctx = useCurrentPostCtx();
   const t = L[lang];
   const list = items?.length ? items : ["date", "author", "reading"];
+  const views = usePostViewCount(list.includes("views"));
 
   const dateStr = useMemo(() => {
     const d = ctx?.publishedAt ? new Date(ctx.publishedAt) : null;
@@ -113,11 +113,8 @@ export function PostStatsView({ items, separator = "•", lang = "pl", cls }: Po
           </span>
         ),
       });
-    } else if (it === "views" && Number.isFinite(ctx.viewCount)) {
-      // Bez licznika w kontekście pozycja znika (jak „comments"), zamiast
-      // pokazywać każdemu wpisowi „0 wyświetleń". Trasa publiczna licznika
-      // jeszcze nie podaje - ma go tylko próbka podglądu buildera.
-      const f = new Intl.NumberFormat(uiLocale(lang)).format(ctx.viewCount as number);
+    } else if (it === "views" && views !== null) {
+      const f = new Intl.NumberFormat(uiLocale(lang)).format(views);
       parts.push({
         key: "views",
         node: (
@@ -127,7 +124,6 @@ export function PostStatsView({ items, separator = "•", lang = "pl", cls }: Po
         ),
       });
     }
-    // "comments" intentionally omitted - no comments aggregate in CurrentPostCtx yet.
   }
 
   if (parts.length === 0) return null;
@@ -265,7 +261,7 @@ interface LoginOutProps {
 }
 
 export function LoginOutView({
-  loginHref = "/auth",
+  loginHref = "/login",
   showAvatar = true,
   lang = "pl",
   cls,

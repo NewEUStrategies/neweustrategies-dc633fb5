@@ -259,21 +259,30 @@ describe("liczby, listy i przekazanie danych", () => {
     ]);
   });
 
-  it("newsletter: wariant inline/card, tytuł i opis widoczne nad formularzem", () => {
+  it("newsletter: teksty bloku dostaje formularz, więc nagłówek i ramka są jedne", () => {
     const block = {
       id: "n",
       type: "newsletter",
-      data: { title: "Bądź na bieżąco", description: "Raz w tygodniu", variant: "inline" },
+      data: {
+        title: "Bądź na bieżąco",
+        description: "Raz w tygodniu",
+        submitLabel: "Zapisuję się",
+        variant: "inline",
+      },
     } as Block;
-    const { getByRole, getByText } = render(
+    const { queryByRole } = render(
       <BlockView block={block} fnHtml={new Map()} lang="pl" allBlocks={[block]} />,
     );
-    expect(getByRole("heading", { name: "Bądź na bieżąco" })).toBeTruthy();
-    expect(getByText("Raz w tygodniu")).toBeTruthy();
+    expect(queryByRole("heading")).toBeNull();
     expect(seen.calls.get("NewsletterForm")).toMatchObject({
       lang: "pl",
       source: "inline-block",
       variant: "inline",
+      widgetConfig: {
+        title_pl: "Bądź na bieżąco",
+        description_pl: "Raz w tygodniu",
+        cta_pl: "Zapisuję się",
+      },
     });
     expect(propsOf("newsletter", { variant: "popup" }, "NewsletterForm").variant).toBe("card");
   });

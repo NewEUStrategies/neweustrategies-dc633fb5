@@ -345,6 +345,18 @@ describe("login-form: przełączniki naprawdę ukrywają pola", () => {
     expect(screen.getByText("Nie wylogowuj mnie")).toBeTruthy();
   });
 
+  it("bez własnych adresów (i ze starymi domyślnymi) prowadzi do ekranów konta", () => {
+    const hrefs = () =>
+      ["authForms.forgot", "authForms.registerLink"].map((text) =>
+        screen.getByText(text).getAttribute("href"),
+      );
+    login();
+    expect(hrefs()).toEqual(["/login?mode=reset", "/login?mode=signup"]);
+    cleanup();
+    login({ forgotHref: "/lost-password", registerHref: "?mode=signup" });
+    expect(hrefs()).toEqual(["/login?mode=reset", "/login?mode=signup"]);
+  });
+
   it("honoruje adresy linków", () => {
     login({ forgotHref: "/odzyskaj", registerHref: "/rejestracja" });
     expect(screen.getByText("authForms.forgot").getAttribute("href")).toBe("/odzyskaj");
@@ -788,6 +800,12 @@ describe("reset-password-form: przełączniki i komunikaty", () => {
     expect(screen.getByLabelText("Powtórz klucz")).toBeTruthy();
   });
 
+  it("przycisk nosi etykietę z ustawień", async () => {
+    reset({ submitLabel_pl: "Zmień hasło" });
+    await waitReady();
+    expect(screen.getByRole("button", { name: "Zmień hasło" })).toBeTruthy();
+  });
+
   it("ukrywa przycisk pokaż hasło po wyłączeniu", async () => {
     reset({ showShowPassword: "0" });
     await waitReady();
@@ -1061,6 +1079,15 @@ describe("przywracanie hasła - straż i błędy", () => {
     lost();
     fireEvent.submit(form());
     await waitFor(() => expect(h.resetForEmail).not.toHaveBeenCalled());
+  });
+
+  it("link z wiadomości prowadzi pod adres ustawiony w formularzu", async () => {
+    h.resetForEmail.mockResolvedValue({ error: null });
+    lost({ redirectTo: "/nowe-haslo" });
+    typeInto("lost-email", "jan@firma.pl");
+    fireEvent.submit(form());
+    await waitFor(() => expect(h.resetForEmail).toHaveBeenCalled());
+    expect(JSON.stringify(h.resetForEmail.mock.calls[0])).toContain("/nowe-haslo");
   });
 
   it("poprawny adres wysyła żądanie i pokazuje potwierdzenie", async () => {

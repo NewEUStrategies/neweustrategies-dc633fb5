@@ -2,18 +2,19 @@
 import type { BlockField } from "../blockFields";
 
 export const NEWSLETTER: readonly BlockField[] = [
-  { type: "text", key: "title", label: "title" },
+  { type: "text", key: "title", label: "title", hint: "newsletterTextHint" },
   { type: "textarea", key: "description", label: "description", rows: 3 },
+  { type: "text", key: "submitLabel", label: "buttonText" },
   {
     type: "select",
     key: "variant",
-    label: "arrangement",
+    label: "look",
     segments: true,
     default: "card",
     tab: "style",
     options: [
-      { value: "card", label: "card" },
-      { value: "inline", label: "oneRow" },
+      { value: "card", label: "framed" },
+      { value: "inline", label: "flat" },
     ],
   },
 ];

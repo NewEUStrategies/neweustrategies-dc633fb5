@@ -25,7 +25,7 @@ import { ProfileCard, type ProfileCardStyle } from "@/components/ui/profile-card
 
 import { formatDate, formatDateAttr } from "@/lib/i18n/format";
 import { postHref, type PostHrefSource } from "@/lib/routing/postHref";
-import { User, Mail, Phone, Globe, Music, Link as LinkIcon, UserPlus } from "lucide-react";
+import { User, Mail, Phone, Globe, Music, Link as LinkIcon } from "lucide-react";
 import { Linkedin, Facebook, Instagram } from "@/lib/icons/brandIcons";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 
@@ -50,7 +50,7 @@ const L = {
     related: "Powiązane wpisy",
     viewProfile: "Zobacz profil",
     contact: "Kontakt",
-    follow: "Obserwuj",
+    website: "Strona internetowa",
     authorLinks: "Linki autora",
   },
   en: {
@@ -59,7 +59,7 @@ const L = {
     related: "Related posts",
     viewProfile: "View profile",
     contact: "Contact",
-    follow: "Follow",
+    website: "Website",
     authorLinks: "Author links",
   },
 } as const;
@@ -101,6 +101,8 @@ export function AuthorBioView({
     ...authorProfileByIdQueryOptions(authorId ?? ""),
     enabled: !authorOverride && !!authorId,
   });
+  // Wybrana osoba, której profilu jeszcze nie ma albo nie jest publiczny, NIE
+  // spada na autora wpisu: notka podpisywała się przez chwilę innym człowiekiem.
   const author: CurrentPostAuthor | null = authorOverride
     ? authorOverride
     : fetched
@@ -121,7 +123,9 @@ export function AuthorBioView({
           spotifyUrl: fetched.spotify_url ?? undefined,
           websiteUrl: fetched.website_url ?? undefined,
         }
-      : (ctx?.author ?? null);
+      : authorId
+        ? null
+        : (ctx?.author ?? null);
   const { data: postsCountData } = useQuery({
     ...authorPostsCountQueryOptions(author?.id ?? ""),
     enabled: showPostsCount && !!author?.id,
@@ -178,7 +182,7 @@ export function AuthorBioView({
   if (author.spotifyUrl)
     socials.push({ key: "spotify", href: author.spotifyUrl, label: "Spotify", Icon: Music });
   if (author.websiteUrl)
-    socials.push({ key: "website", href: author.websiteUrl, label: t.viewProfile, Icon: Globe });
+    socials.push({ key: "website", href: author.websiteUrl, label: t.website, Icon: Globe });
   // Własne linki (custom platforms) - ikona z uploadu użytkownika, fallback: LinkIcon.
   (author.customSocials ?? []).forEach((s: CustomAuthorSocial, i) => {
     if (!s.url) return;
@@ -378,8 +382,8 @@ export function AuthorBioView({
                   href={profileHref}
                   className="inline-flex items-center gap-2 rounded-[6px] border border-primary text-primary px-4 py-2 text-xs font-semibold hover:bg-primary/10 transition-colors"
                 >
-                  <UserPlus width={14} height={14} aria-hidden />
-                  {t.follow}
+                  <User width={14} height={14} aria-hidden />
+                  {t.viewProfile}
                 </AppLink>
               )}
             </div>

@@ -13,6 +13,7 @@ import type { BlocksDoc } from "@/lib/blocks/types";
 import "@/lib/i18n-public";
 import { FootnoteTooltips } from "@/components/Footnotes";
 import { createCounter, isLegacyFootnoteReferenceHtml, type Footnote } from "@/lib/footnotes";
+import { visibleBlocks } from "@/lib/blocks/nested";
 import { safeParseBlocks } from "@/lib/blocks/schema";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
 import { readInlineEntities, referencedInlineEntities } from "@/lib/blocks/inlineEntities/registry";
@@ -56,9 +57,11 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
   langRef.current = lang;
   // Validation and footnotes depend on document content, not language/context
   // rerenders. This cache belongs to this renderer, never to another request.
-  const { contentBlocks, fn, fnHtml, hasBlocks, inlineEntities } = useMemo(() => {
+  const { contentBlocks, fn, fnHtml, inlineEntities } = useMemo(() => {
     const safe = safeParseBlocks(doc);
-    const contentBlocks = safe.blocks.filter(
+    // Bez ukrytych PRZED przypisami i spisem treści: inaczej strona publikowała
+    // przypisy i nagłówki bloku, którego sama nie pokazuje.
+    const contentBlocks = visibleBlocks(safe.blocks).filter(
       (block) => !(block.type === "html" && isLegacyFootnoteReferenceHtml(block.data.html)),
     );
     const fn: FootnoteCollector = createCounter(1);
@@ -71,9 +74,9 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
     const registry = readInlineEntities(doc);
     precomputeFootnotes(contentBlocks, fn, fnHtml, registry, langRef.current);
     const inlineEntities = referencedInlineEntities(contentBlocks, registry);
-    return { contentBlocks, fn, fnHtml, hasBlocks: safe.blocks.length > 0, inlineEntities };
+    return { contentBlocks, fn, fnHtml, inlineEntities };
   }, [doc]);
-  if (!hasBlocks) return null;
+  if (contentBlocks.length === 0) return null;
   const tooltipNotes: Footnote[] = fn.notes;
   const L = { title: t("blocksUi.footnotesTitle"), back: t("blocksUi.footnotesBack") };
   return (
@@ -84,25 +87,20 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
         lang={lang}
         data-tenant-scope={tenantHost ?? undefined}
       >
-        {contentBlocks.map((b) => {
-          // Flaga widoczności z inspektora bloku: ukryte bloki znikają z publikacji
-          // (nadal edytowalne w kanwie admina).
-          if (b.style?.hidden) return null;
+        {contentBlocks.map((b) => (
           // Izolacja per blok, jak granica per-widget w builderze: jeden wadliwy
           // blok degraduje się do niczego (prod) / diagnostyki (dev) zamiast
           // wywalać cały artykuł przez globalną granicę.
-          return (
-            <RenderErrorBoundary key={b.id} label={`block:${b.type}:${b.id}`}>
-              <BlockView
-                block={b}
-                fnHtml={fnHtml}
-                lang={lang}
-                postId={postId}
-                allBlocks={contentBlocks}
-              />
-            </RenderErrorBoundary>
-          );
-        })}
+          <RenderErrorBoundary key={b.id} label={`block:${b.type}:${b.id}`}>
+            <BlockView
+              block={b}
+              fnHtml={fnHtml}
+              lang={lang}
+              postId={postId}
+              allBlocks={contentBlocks}
+            />
+          </RenderErrorBoundary>
+        ))}
         {fn.notes.length > 0 && (
           <section
             className="footnotes mt-10 pt-6 border-t border-border text-sm"

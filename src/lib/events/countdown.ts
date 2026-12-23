@@ -2,6 +2,9 @@
 // dni/godziny/minuty/sekundy. Zero React/IO - unit-testowalne; komponent
 // dostarcza "teraz" (props/interval), wiec logika jest deterministyczna.
 
+import { instantFromWallClock } from "@/lib/events/timezone";
+import { SITE_TIME_ZONE } from "@/lib/i18n/format";
+
 export interface CountdownParts {
   days: number;
   hours: number;
@@ -11,10 +14,16 @@ export interface CountdownParts {
   done: boolean;
 }
 
-/** Parsuje cel odliczania; null dla pustej/nieparsowalnej wartosci. */
-export function parseCountdownTarget(targetIso: string): number | null {
-  if (!targetIso || !targetIso.trim()) return null;
-  const ms = Date.parse(targetIso);
+/**
+ * Cel odliczania w ms; null dla pustej/nieparsowalnej wartosci.
+ *
+ * Pole edytora oddaje date i godzine bez strefy. To czas serwisu, a nie zegar
+ * czytelnika: ten sam licznik konczyl sie w Londynie godzine pozniej niz w Warszawie.
+ */
+export function parseCountdownTarget(target: string): number | null {
+  const value = (target ?? "").trim();
+  if (!value) return null;
+  const ms = Date.parse(instantFromWallClock(value, SITE_TIME_ZONE)?.iso ?? value);
   return Number.isNaN(ms) ? null : ms;
 }
 

@@ -358,7 +358,7 @@ describe("adaptery kontekstu wpisu i witryny", () => {
     expect(propsOf("site-tagline", {}, "SiteTaglineView")).toHaveProperty("cls");
     expect(propsOf("site-logo", { width: "abc" }, "SiteLogoView").width).toBe(120);
     expect(propsOf("navigation", {}, "NavigationView")).toMatchObject({
-      menuKey: "primary",
+      menuKey: "",
       layout: "horizontal",
     });
     expect(propsOf("breadcrumbs", { showHome: false }, "BreadcrumbsView")).toMatchObject({
@@ -375,7 +375,7 @@ describe("adaptery kontekstu wpisu i witryny", () => {
       label: "",
     });
     expect(propsOf("loginout", {}, "LoginOutView")).toMatchObject({
-      loginHref: "/auth",
+      loginHref: "/login",
       showAvatar: true,
     });
   });

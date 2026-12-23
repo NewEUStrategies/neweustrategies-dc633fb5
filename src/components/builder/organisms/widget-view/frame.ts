@@ -284,6 +284,9 @@ export function getStrArr(c: WidgetContent, k: string): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
+/** Etykieta, z którą powstaje widget „Newsletter" w wariantach z ikoną. */
+export const NEWSLETTER_ICON_LABEL = { pl: "Zapisz się", en: "Subscribe" } as const;
+
 export function normalizeNewsletterVariant(value: string): string {
   switch (value) {
     case "sama ikona":

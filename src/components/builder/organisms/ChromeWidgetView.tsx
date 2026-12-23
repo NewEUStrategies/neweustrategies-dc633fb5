@@ -81,6 +81,7 @@ import {
   COMPACT_WIDGET_TYPES,
   getStr,
   getNum,
+  NEWSLETTER_ICON_LABEL,
   normalizeNewsletterVariant,
 } from "./widget-view/frame";
 import { MOTION_INITIAL, MOTION_FINAL } from "./widget-view/motion";
@@ -137,10 +138,14 @@ const NewsletterFormPreviewable: React.ComponentType<NewsletterLiveProps> = News
  * E-mail", z bloku pól). Formularz czyta wyłącznie to drugie, więc pierwsze
  * działało tylko w atrapie buildera. Mapujemy je jako fallback, dzięki czemu
  * ustawienie działa po obu stronach bez migracji dokumentów.
+ *
+ * Tytuł wpisany nowemu widgetowi to etykieta ikony. W formularzu nie jest niczyim
+ * wyborem, więc zostaje tam nagłówek z ustawień newslettera.
  */
 function newsletterFormConfig(content: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const cfg: Record<string, unknown> = { ...content };
   for (const lg of ["pl", "en"] as const) {
+    if (cfg[`title_${lg}`] === NEWSLETTER_ICON_LABEL[lg]) delete cfg[`title_${lg}`];
     const explicit = asStr(cfg[`emailPlaceholder_${lg}`]).trim();
     const legacy = asStr(cfg[`placeholder_${lg}`]).trim();
     if (!explicit && legacy) cfg[`emailPlaceholder_${lg}`] = legacy;

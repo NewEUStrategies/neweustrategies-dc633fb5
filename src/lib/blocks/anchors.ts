@@ -13,8 +13,13 @@
 // przed unifikacją slugifikatora (bez transliteracji `ł`). Renderer emituje je
 // jako puste kotwice, więc już opublikowane linki `#…-ma-ych-…` nadal działają.
 
-import { createAnchorAllocator, legacyAnchorVariants } from "@/lib/content/anchorSlug";
+import {
+  createAnchorAllocator,
+  legacyAnchorVariants,
+  slugifyAnchor,
+} from "@/lib/content/anchorSlug";
 import { inlineHtmlToText, looksLikeInlineHtml } from "@/lib/blocks/inlineHtml";
+import { blocksInOrder, visibleBlocks } from "@/lib/blocks/nested";
 import type { Block } from "@/lib/blocks/types";
 
 export interface BlockAnchor {
@@ -49,6 +54,16 @@ function headingText(block: Block): string {
   return looksLikeInlineHtml(raw) ? inlineHtmlToText(raw) : raw.trim();
 }
 
+/**
+ * Identyfikatory, pod którymi ten nagłówek był dotąd publikowany. Encja w treści
+ * (`R&amp;D`) wchodziła do kotwicy dosłownie: `r-amp-d`.
+ */
+function formerAnchors(block: Block, text: string): readonly string[] {
+  const raw = block.data.text;
+  const literal = typeof raw === "string" && /&[a-z]+;/i.test(raw) ? [slugifyAnchor(raw)] : [];
+  return [...literal, ...legacyAnchorVariants(text)];
+}
+
 /** Jawna kotwica podana przez autora w edytorze (może być pusta). */
 function explicitAnchor(block: Block): string {
   const raw = block.data.anchor;
@@ -56,9 +71,10 @@ function explicitAnchor(block: Block): string {
 }
 
 /**
- * Mapa `block.id -> kotwica` dla wszystkich nagłówków dokumentu, w kolejności
- * dokumentu. Deterministyczna: to samo wejście daje ten sam wynik na serwerze i
- * w przeglądarce, więc SSR i hydratacja nie mogą się rozjechać.
+ * Mapa `block.id -> kotwica` dla wszystkich widocznych nagłówków dokumentu, także
+ * tych w kolumnach i grupach, w kolejności czytania. Deterministyczna: to samo
+ * wejście daje ten sam wynik na serwerze i w przeglądarce, więc SSR i hydratacja
+ * nie mogą się rozjechać.
  */
 export function resolveBlockAnchors(blocks: readonly Block[] | null | undefined): BlockAnchorMap {
   if (!blocks || blocks.length === 0) return EMPTY_MAP;
@@ -67,14 +83,16 @@ export function resolveBlockAnchors(blocks: readonly Block[] | null | undefined)
 
   const allocator = createAnchorAllocator();
   const out = new Map<string, BlockAnchor>();
-  for (const block of blocks) {
+  for (const block of blocksInOrder(visibleBlocks(blocks))) {
     const text = headingText(block);
     if (!text) continue;
     const explicit = explicitAnchor(block);
     const id = allocator.allocate(text, explicit);
     // Autor podał kotwicę jawnie -> jest ona kontraktem i nie ma "historycznego"
     // wariantu do aliasowania. Aliasy dotyczą tylko kotwic wyliczonych z treści.
-    const legacyIds = explicit ? [] : legacyAnchorVariants(text).filter((v) => !allocator.has(v));
+    const legacyIds = explicit
+      ? []
+      : [...new Set(formerAnchors(block, text))].filter((v) => !allocator.has(v));
     for (const legacyId of legacyIds) allocator.reserve(legacyId);
     out.set(block.id, { id, legacyIds });
   }
@@ -84,11 +102,9 @@ export function resolveBlockAnchors(blocks: readonly Block[] | null | undefined)
 }
 
 /**
- * Kotwica pojedynczego bloku nagłówka. Gdy blok jest zagnieżdżony (kolumna /
- * grupa / siatka), nie ma go w płaskiej liście dokumentu - wtedy zwracamy
- * kotwicę liczoną lokalnie, bez deduplikacji dokumentowej. To dokładnie
- * dotychczasowe zachowanie dla zagnieżdżonych nagłówków (spis treści ich też nie
- * obejmuje), więc nie wprowadzamy tu regresji.
+ * Kotwica pojedynczego bloku nagłówka. Bloku ukrytego albo rysowanego bez
+ * dokumentu (podgląd w edytorze) nie ma w mapie - dostaje kotwicę policzoną
+ * z samej treści.
  */
 export function blockAnchor(block: Block, all: readonly Block[] | null | undefined): BlockAnchor {
   const fromDoc = resolveBlockAnchors(all).get(block.id);
@@ -99,5 +115,5 @@ export function blockAnchor(block: Block, all: readonly Block[] | null | undefin
   const explicit = explicitAnchor(block);
   const allocator = createAnchorAllocator();
   const id = allocator.allocate(text, explicit);
-  return { id, legacyIds: explicit ? [] : legacyAnchorVariants(text) };
+  return { id, legacyIds: explicit ? [] : formerAnchors(block, text) };
 }

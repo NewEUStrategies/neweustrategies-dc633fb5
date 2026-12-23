@@ -2139,8 +2139,8 @@ export const WIDGETS: WidgetDef[] = [
       showRegister: true,
       showOAuthGoogle: true,
       redirectTo: "/",
-      registerHref: "/register",
-      forgotHref: "/lost-password",
+      registerHref: "",
+      forgotHref: "",
     }),
   },
   {

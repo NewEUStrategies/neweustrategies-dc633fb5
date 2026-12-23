@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
+import { parseCountdownTarget } from "@/lib/events/countdown";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { useRevealOnScroll } from "@/hooks/useRevealOnScroll";
 import { MOTION_IDLE_TICK_MS, useMotionGate } from "@/lib/performance/motionGate";
@@ -57,6 +58,7 @@ interface AccordionProps {
 export function AccordionView({ items, allowMultiple = false, lang = "pl", cls }: AccordionProps) {
   const { t } = useTranslation();
   const parsed = useMemo(() => parseItems(items, "title"), [items]);
+  const uid = useId();
   const [open, setOpen] = useState<Set<number>>(() => new Set());
 
   const toggle = useCallback(
@@ -86,7 +88,9 @@ export function AccordionView({ items, allowMultiple = false, lang = "pl", cls }
             <button
               type="button"
               onClick={() => toggle(idx)}
+              id={`${uid}-header-${idx}`}
               aria-expanded={isOpen}
+              aria-controls={`${uid}-panel-${idx}`}
               className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground hover:bg-muted/40 transition-colors"
             >
               <span>{it.label || t("blocksUi.accordionSection", { lng: lang, n: idx + 1 })}</span>
@@ -95,12 +99,16 @@ export function AccordionView({ items, allowMultiple = false, lang = "pl", cls }
                 aria-hidden
               />
             </button>
-            {isOpen ? (
-              <div
-                className="px-4 pb-4 pt-1 text-sm text-muted-foreground prose prose-sm max-w-none dark:prose-invert"
-                dangerouslySetInnerHTML={{ __html: clean(it.body) }}
-              />
-            ) : null}
+            {/* Treść zwiniętej sekcji zostaje w HTML-u: wyszukiwarka i czytnik bez
+                JavaScriptu inaczej nie wiedziały, że istnieje. */}
+            <div
+              id={`${uid}-panel-${idx}`}
+              role="region"
+              aria-labelledby={`${uid}-header-${idx}`}
+              hidden={!isOpen}
+              className="px-4 pb-4 pt-1 text-sm text-muted-foreground prose prose-sm max-w-none dark:prose-invert"
+              dangerouslySetInnerHTML={{ __html: clean(it.body) }}
+            />
           </div>
         );
       })}
@@ -262,11 +270,7 @@ function Cell({ value, unit }: { value: number; unit: string }) {
 export function CountdownView({ targetAt, label, expiredText, lang = "pl", cls }: CountdownProps) {
   const t = L[lang];
   const labelId = useId();
-  const target = useMemo(() => {
-    if (!targetAt) return null;
-    const ms = new Date(targetAt).getTime();
-    return Number.isFinite(ms) ? ms : null;
-  }, [targetAt]);
+  const target = useMemo(() => parseCountdownTarget(targetAt ?? ""), [targetAt]);
 
   // „TERAZ" STARTUJE DOPIERO PO MONTAŻU, więc SSR i pierwszy render klienta są
   // identyczne (placeholdery „--"). Wcześniej `useState(() => Date.now())`

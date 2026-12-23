@@ -95,7 +95,6 @@ export const MORE_POSTS: readonly BlockField[] = [
 
 export const TAG_CLOUD: readonly BlockField[] = [
   { type: "number", key: "count", label: "tagCount", min: 1, max: 200, default: 30 },
-  showCount,
 ];
 
 export const TAXONOMY_LIST: readonly BlockField[] = [listOrDropdown, showCount];
@@ -294,7 +293,6 @@ export const POST_NAVIGATION_LINK: readonly BlockField[] = [
 
 export const READING_TIME: readonly BlockField[] = [
   { type: "text", key: "prefix", label: "textBefore" },
-  { type: "number", key: "wpm", label: "readingPace", min: 60, max: 600, default: 220 },
 ];
 
 export const POST_VIEWS: readonly BlockField[] = [
@@ -313,7 +311,6 @@ export const POST_STATS: readonly BlockField[] = [
       { value: "category", label: "category" },
       { value: "reading", label: "readingTime" },
       { value: "views", label: "views" },
-      { value: "comments", label: "comments" },
     ],
   },
   { type: "text", key: "separator", label: "separator", default: "•", tab: "style" },
@@ -438,7 +435,14 @@ export const AUTHOR_BIO: readonly BlockField[] = [
     ],
   },
   { type: "switch", key: "showAvatar", label: "showPhoto", default: true, tab: "style" },
-  { type: "switch", key: "showSocial", label: "showSocial", default: true, tab: "style" },
+  {
+    type: "switch",
+    key: "showSocial",
+    label: "showSocial",
+    default: true,
+    tab: "style",
+    when: (data) => data.variant !== "minimal",
+  },
   { type: "switch", key: "showPostsCount", label: "showPostCount", default: true, tab: "style" },
   cardSize("imageSize", "photoSize", 200, 720, PROFILE_CARD_DEFAULTS.imageSize),
   cardSize("overlap", "photoOverlap", 0, 200, PROFILE_CARD_DEFAULTS.overlap),

@@ -18,7 +18,8 @@ import {
 } from "@/lib/blocks/focus";
 import { insertBlocks, type InsertionPoint } from "@/lib/blocks/insertion";
 import { htmlTextLength, innerInlineHtml, mergeInlineIntoHtml } from "@/lib/blocks/merge";
-import { blockPath, blockSiblings, blocksInOrder, editSiblings } from "@/lib/blocks/tree";
+import { blocksInOrder } from "@/lib/blocks/nested";
+import { blockPath, blockSiblings, editSiblings } from "@/lib/blocks/tree";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import type { CaretTarget } from "../edit/textEditing";
 

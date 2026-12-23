@@ -548,7 +548,7 @@ const SOCIAL_ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
 /** Linki do mediów społecznościowych jako ikony. */
 export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
   const items = objList(block.data, "items", (o) => ({
-    platform: str(o, "platform"),
+    platform: str(o, "platform", "rss"),
     url: str(o, "url"),
   }));
   const size = str(block.data, "size", "md");
@@ -719,22 +719,21 @@ export const renderToc: BlockRenderer = ({ block, cls, lang, allBlocks }) => {
   );
 };
 
-/** Newsletter inline (card lub inline). */
-export const renderNewsletter: BlockRenderer = ({ block, cls, lang }) => {
-  const title = str(block.data, "title");
-  const description = str(block.data, "description");
-  const variant = (str(block.data, "variant", "card") === "inline" ? "inline" : "card") as
-    "card" | "inline";
-  return (
-    <section
-      className={`not-prose my-6 rounded-lg border border-border bg-gradient-to-br from-primary/10 to-transparent p-5 ${cls}`}
-    >
-      {title && <h3 className="text-lg font-semibold m-0 mb-1">{title}</h3>}
-      {description && <p className="text-sm text-muted-foreground mb-3 m-0">{description}</p>}
-      <NewsletterForm lang={lang} source="inline-block" variant={variant} />
-    </section>
-  );
-};
+/** Zapis do newslettera. Ramkę, nagłówek i opis rysuje sam formularz - raz. */
+export const renderNewsletter: BlockRenderer = ({ block, cls, lang }) => (
+  <div className={`not-prose my-6 ${cls}`}>
+    <NewsletterForm
+      lang={lang}
+      source="inline-block"
+      variant={str(block.data, "variant", "card") === "inline" ? "inline" : "card"}
+      widgetConfig={{
+        [`title_${lang}`]: str(block.data, "title"),
+        [`description_${lang}`]: str(block.data, "description"),
+        [`cta_${lang}`]: str(block.data, "submitLabel"),
+      }}
+    />
+  </div>
+);
 
 /** Recenzja (Review Box). */
 export const renderReview: BlockRenderer = ({ block, cls, lang }) => {

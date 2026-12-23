@@ -4,10 +4,15 @@
 // zawierać znaczniki inline (<strong>, <em>, <span style="color:…">). Renderer
 // publiczny musi to rozpoznać i wstawić jako HTML - a nie jako tekst - stąd
 // jedno, wspólne miejsce prawdy dla obu stron. Zero `any` / `as any`.
+import { decodeHtmlEntities } from "@/lib/text/cleanExcerpt";
 
-/** Czy string wygląda na inline HTML (a nie zwykły tekst). */
+/**
+ * Czy string wygląda na inline HTML (a nie zwykły tekst). Encja też o tym
+ * świadczy: pole edytowane w kanwie zapisuje „R&D" jako `R&amp;D`, a wypisane
+ * jako tekst pokazywało na stronie dosłowne `&amp;`.
+ */
 export function looksLikeInlineHtml(value: string): boolean {
-  return /<\/?[a-z][\s\S]*>/i.test(value);
+  return /<\/?[a-z][\s\S]*>|&(?:[a-z]+|#\d+|#x[\da-f]+);/i.test(value);
 }
 
 /**
@@ -44,15 +49,7 @@ export function toParagraphDoc(inline: string): string {
 
 /** Zamienia inline HTML na czysty tekst (spisy treści, kotwice, podglądy). */
 export function inlineHtmlToText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  return decodeHtmlEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, ""))
     .replace(/\s+/g, " ")
     .trim();
 }

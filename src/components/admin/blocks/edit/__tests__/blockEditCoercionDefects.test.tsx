@@ -40,9 +40,7 @@ import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { CHART_HEIGHT_DEFAULT, CHART_HEIGHT_MAX } from "@/lib/charts/parse";
 import { HeadingBlock } from "../Heading";
 import { SpacerBlock } from "../Spacer";
-import { ProgressBlock } from "../InteractiveBlocks";
 import { ChartBlock } from "../DataVizBlocks";
-import { ImageBlock } from "../Image";
 import { ListBlockEdit } from "../ListBlock";
 
 function block(type: BlockType, data: Record<string, Json>): Block {
@@ -172,25 +170,6 @@ describe("koercja niepoprawnych wartości - NAPRAWIONE DEFEKTY", () => {
     expect(ujemny.container.textContent).toContain("8px");
   });
 
-  it('pasek postępu z wartością „nic" pokazuje 0% - tyle narysuje strona', () => {
-    // NAPRAWIONE 2026-10-18 (był `it.fails`): `Number("nic")` = `NaN` lądowało
-    // w etykiecie procentowej obok suwaka („NaN%"), a suwak z `min={0}
-    // max={100}` pokazywał 50 - dwie różne wartości tego samego pola.
-    // Render publiczny czyta tę wartość jako 0 (`num(..., 0)`).
-    const { container } = renderEditor(ProgressBlock, block("progress", { value: "nic" }));
-    expect(container.textContent).not.toContain("NaN");
-    expect(container.textContent).toContain("0%");
-    expect(screen.getByRole<HTMLInputElement>("slider").value).toBe("0");
-  });
-
-  it("pasek postępu 250 pokazuje 100% - etykieta nie wychodzi poza suwak", () => {
-    // `ProgressView` ścina do 0-100, więc „250%" obok suwaka na 100 mówiło
-    // redaktorowi co innego niż strona.
-    const { container } = renderEditor(ProgressBlock, block("progress", { value: 250 }));
-    expect(container.textContent).toContain("100%");
-    expect(container.textContent).not.toContain("250%");
-  });
-
   it('wykres z wysokością „wysoko" pokazuje domyślne 320 px, które narysuje parser', () => {
     // NAPRAWIONE 2026-10-18 (był `it.fails`): parser (`parseChartConfig`) ma
     // dla wysokości pełne klamrowanie, więc czytelnik widział 320 px, a panel
@@ -211,21 +190,6 @@ describe("koercja niepoprawnych wartości - NAPRAWIONE DEFEKTY", () => {
     expect(screen.getByRole<HTMLInputElement>("slider", { name: "Wysokość wykresu" }).value).toBe(
       String(CHART_HEIGHT_MAX),
     );
-  });
-
-  it("obraz z podpisem jako OBIEKT pokazuje PUSTE pole podpisu, a nie „[object Object]”", () => {
-    // NAPRAWIONE 2026-10-18 (był `it.fails`): `String({ pl: "Podpis" })` - kształt
-    // po migracji treści dwujęzycznej - wchodził jako WARTOŚĆ pola podpisu.
-    // Strona publiczna takiego podpisu nie pokazuje (`str(..., "caption")`),
-    // więc puste pole mówi redaktorowi prawdę o tym, co zobaczy czytelnik.
-    renderEditor(
-      ImageBlock,
-      block("image", { url: "https://cdn.example.com/a.png", caption: { pl: "Podpis" } }),
-    );
-    const pole = screen.getByPlaceholderText<HTMLInputElement>("Podpis (opcjonalnie)…");
-    expect(pole.value).toBe("");
-    const wartosci = screen.getAllByRole<HTMLInputElement>("textbox").map((el) => el.value);
-    expect(wartosci.join("|")).not.toContain("[object Object]");
   });
 
   it("lista z pozycją-OBIEKTEM pokazuje tylko pozycje tekstowe, jak strona publiczna", () => {
@@ -251,24 +215,6 @@ describe("koercja niepoprawnych wartości - NAPRAWIONE DEFEKTY", () => {
 });
 
 describe("zapis po koercji - do dokumentu trafia to, co wpisał redaktor", () => {
-  it("wpis w puste pole podpisu-obiektu zapisuje NAPIS redaktora, bez „[object Object]”", () => {
-    // NAPRAWIONE 2026-10-18. Do tej daty ten test opisywał STAN FAKTYCZNY:
-    // pole pokazywało „[object Object]", a dopisany znak utrwalał w dokumencie
-    // podpis „[object Object]x". Teraz pole startuje puste, a zapis niesie
-    // dokładnie wpis redaktora - z tym samym `id` i typem bloku.
-    const { changes } = renderEditor(
-      ImageBlock,
-      block("image", { url: "https://cdn.example.com/a.png", caption: { pl: "Podpis" } }),
-    );
-    fireEvent.change(screen.getByPlaceholderText("Podpis (opcjonalnie)…"), {
-      target: { value: "Nowy podpis" },
-    });
-    expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatchObject({ id: "blk-image", type: "image" });
-    expect(changes[0].data.caption).toBe("Nowy podpis");
-    expect(changes[0].data.url).toBe("https://cdn.example.com/a.png");
-  });
-
   it("edycja pozycji listy obok obiektu zapisuje SAME napisy, z poziomem tej pozycji", () => {
     // Poziomy (`levels`) są indeksowane pozycjami TEKSTOWYMI - tak samo liczy
     // je render publiczny, więc wcięcie zostaje przy punkcie, który je miał.

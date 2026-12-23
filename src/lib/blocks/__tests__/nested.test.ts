@@ -1,64 +1,68 @@
 import { describe, it, expect } from "vitest";
 import {
+  blocksInOrder,
+  childBlocks,
+  containerLists,
   readChildBlocks,
   withChildBlocks,
-  insertChildAt,
-  removeChildAt,
-  moveChild,
-  updateChild,
-  replaceChildWith,
 } from "@/lib/blocks/nested";
+import { IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
 import type { Block, Json } from "@/lib/blocks/types";
 
 const child = (id: string): Block => ({ id, type: "paragraph", data: { html: id } });
-const kids = [child("a"), child("b"), child("c")];
+const json = (...blocks: Block[]) => blocks as unknown as Json;
+const ids = (blocks: readonly Block[]) => blocks.map((block) => block.id);
 
 describe("readChildBlocks / withChildBlocks", () => {
   it("reads only well-shaped blocks and tolerates garbage", () => {
     const data: Record<string, Json> = {
       children: [child("a") as unknown as Json, null, "x", { type: "no-id" }],
     };
-    const out = readChildBlocks(data, "children");
-    expect(out).toHaveLength(1);
-    expect(out[0].id).toBe("a");
+    expect(ids(readChildBlocks(data, "children"))).toEqual(["a"]);
     expect(readChildBlocks({}, "children")).toEqual([]);
+    expect(readChildBlocks({ children: "nie tablica" }, "children")).toEqual([]);
+    expect(readChildBlocks(undefined, "children")).toEqual([]);
   });
 
   it("writes children under the requested key without touching other data", () => {
     const group: Block = { id: "g", type: "group", data: { background: "#fff", children: [] } };
-    const next = withChildBlocks(group, "children", kids);
+    const next = withChildBlocks(group, "children", [child("a"), child("b")]);
     expect(next.data.background).toBe("#fff");
-    expect(readChildBlocks(next.data, "children").map((b) => b.id)).toEqual(["a", "b", "c"]);
-    expect(group.data.children).toEqual([]); // immutability
+    expect(ids(readChildBlocks(next.data, "children"))).toEqual(["a", "b"]);
+    expect(group.data.children).toEqual([]);
   });
 });
 
-describe("child array ops", () => {
-  it("insertChildAt clamps the index", () => {
-    expect(insertChildAt(kids, 99, child("z")).map((b) => b.id)).toEqual(["a", "b", "c", "z"]);
-    expect(insertChildAt(kids, -5, child("z")).map((b) => b.id)).toEqual(["z", "a", "b", "c"]);
+describe("kontenery", () => {
+  it("wskazuje listy dzieci w kolejności na stronie, a zwykły blok nie ma żadnej", () => {
+    expect(containerLists("columns")).toEqual(["left", "right"]);
+    expect(containerLists("group")).toEqual(["children"]);
+    expect(containerLists("paragraph")).toEqual([]);
   });
 
-  it("removeChildAt / updateChild / replaceChildWith", () => {
-    expect(removeChildAt(kids, 1).map((b) => b.id)).toEqual(["a", "c"]);
-    expect(updateChild(kids, "b", child("B"))[1].id).toBe("B");
-    expect(replaceChildWith(kids, "b", [child("x"), child("y")]).map((b) => b.id)).toEqual([
-      "a",
-      "x",
-      "y",
-      "c",
-    ]);
-    expect(replaceChildWith(kids, "missing", [child("x")]).map((b) => b.id)).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
+  it("zna każdy zarejestrowany blok, który trzyma dzieci", () => {
+    const containers = IMPLEMENTED_BLOCKS.filter(
+      ({ create }) => containerLists(create().type).length > 0,
+    ).map(({ type }) => type);
+    expect(containers.sort()).toEqual(["columns", "grid", "group", "row", "stack"]);
   });
 
-  it("moveChild reorders within bounds", () => {
-    expect(moveChild(kids, 0, 2).map((b) => b.id)).toEqual(["b", "c", "a"]);
-    expect(moveChild(kids, 2, 0).map((b) => b.id)).toEqual(["c", "a", "b"]);
-    expect(moveChild(kids, 0, 99).map((b) => b.id)).toEqual(["b", "c", "a"]);
-    expect(moveChild(kids, 5, 0).map((b) => b.id)).toEqual(["a", "b", "c"]);
+  it("kolejność czytania: kontener, lewa kolumna, prawa, reszta dokumentu", () => {
+    const columns: Block = {
+      id: "cols",
+      type: "columns",
+      data: { left: json(child("l1"), child("l2")), right: json(child("r")) },
+    };
+    const group: Block = { id: "g", type: "group", data: { children: json(child("a"), columns) } };
+    expect(ids(childBlocks(columns))).toEqual(["l1", "l2", "r"]);
+    expect(ids(blocksInOrder([group, child("z")]))).toEqual([
+      "g",
+      "a",
+      "cols",
+      "l1",
+      "l2",
+      "r",
+      "z",
+    ]);
   });
 });

@@ -171,12 +171,12 @@ describe("PostViewsView", () => {
     expect(blank.container.textContent).toMatch(/views$/);
   });
 
-  it("BEZ licznika w kontekście pokazuje 0, nie NaN ani undefined", () => {
+  it("BEZ znanego licznika znika, zamiast podawać czytelnikowi zmyślone 0", () => {
     const { container } = render(
       <Wrap ctx={{ kind: "post" }}>
         <PostViewsView lang="pl" />
       </Wrap>,
     );
-    expect(container.textContent).toBe("0wyświetleń");
+    expect(container).toBeEmptyDOMElement();
   });
 });

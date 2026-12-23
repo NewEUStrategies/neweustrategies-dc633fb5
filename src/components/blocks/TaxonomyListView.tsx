@@ -7,6 +7,7 @@ import {
   blockArchivesQueryOptions,
   blockCategoriesQueryOptions,
   blockTagsQueryOptions,
+  categoryPostCountsQueryOptions,
   type TaxonomyItem,
 } from "@/lib/queries/blocks";
 import { AppLink } from "@/components/atoms/AppLink";
@@ -49,14 +50,19 @@ function useTaxonomyItems(kind: Kind, lang: "pl" | "en", limit?: number) {
     data: tags.data?.map((t): TaxonomyItem => ({
       label: t.name,
       href: `/tag/${t.slug}`,
-      count: 0,
     })),
   };
 }
 
 export function TaxonomyListView({ kind, lang, showCount, layout, limit }: Props) {
   const { data, isPending } = useTaxonomyItems(kind, lang, limit);
+  const { data: categoryCounts } = useQuery({
+    ...categoryPostCountsQueryOptions(),
+    enabled: showCount && kind === "categories",
+  });
   const items: TaxonomyItem[] = data ?? [];
+  const countOf = (item: TaxonomyItem) =>
+    showCount ? (item.count ?? categoryCounts?.[item.href] ?? 0) : 0;
 
   if (isPending) return <div className="text-sm text-muted-foreground py-2">…</div>;
   if (items.length === 0) return null;
@@ -76,7 +82,7 @@ export function TaxonomyListView({ kind, lang, showCount, layout, limit }: Props
           {items.map((it) => (
             <SelectItem key={it.href} value={it.href} className="text-sm">
               {it.label}
-              {showCount && it.count ? ` (${it.count})` : ""}
+              {countOf(it) > 0 ? ` (${countOf(it)})` : ""}
             </SelectItem>
           ))}
         </SelectContent>
@@ -91,8 +97,8 @@ export function TaxonomyListView({ kind, lang, showCount, layout, limit }: Props
           <AppLink href={it.href} className="text-foreground hover:text-primary text-sm">
             {it.label}
           </AppLink>
-          {showCount && it.count > 0 && (
-            <span className="text-xs text-muted-foreground">({it.count})</span>
+          {countOf(it) > 0 && (
+            <span className="text-xs text-muted-foreground">({countOf(it)})</span>
           )}
         </li>
       ))}

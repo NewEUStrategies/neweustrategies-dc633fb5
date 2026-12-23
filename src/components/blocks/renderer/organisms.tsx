@@ -14,6 +14,7 @@
 
 import type { BlockRenderer } from "./context";
 import { bool, num, readBlocksArray, str, strList } from "./data";
+import { readAccountHref } from "@/lib/content-model/accountLinks";
 import type { CurrentPostAuthor } from "@/lib/content-model/postContext";
 import { readProfileCardStyle } from "@/lib/content-model/profileCardStyle";
 // Ciężkie / rzadkie bloki dynamiczne (realtime live blog, ankieta, kalendarz)
@@ -182,11 +183,7 @@ export const renderLatestPosts: BlockRenderer = ({ block, cls, lang }) => {
 /** Chmura tagów. */
 export const renderTagCloud: BlockRenderer = ({ block, cls, lang }) => (
   <div className={cls}>
-    <TagCloudView
-      count={num(block.data, "count", 30)}
-      showCount={bool(block.data, "showCount", false)}
-      lang={lang}
-    />
+    <TagCloudView count={num(block.data, "count", 30)} lang={lang} />
   </div>
 );
 
@@ -280,7 +277,7 @@ export const renderSiteLogo: BlockRenderer = ({ block, cls }) => (
 
 export const renderNavigation: BlockRenderer = ({ block, cls, lang }) => (
   <NavigationView
-    menuKey={str(block.data, "menuKey", "primary")}
+    menuKey={str(block.data, "menuKey")}
     layout={str(block.data, "layout", "horizontal")}
     lang={lang}
     cls={cls}
@@ -366,6 +363,12 @@ export const renderAuthorBio: BlockRenderer = ({ block, cls, lang }) => {
       ? (inlineRaw as unknown as CurrentPostAuthor)
       : null;
   const useInline = block.data.authorSource === "inline" && !!inlineAuthor?.name;
+  const typedAuthor = useInline
+    ? {
+        ...inlineAuthor,
+        jobTitle: [inlineAuthor.jobTitle, inlineAuthor.company].filter(Boolean).join(", "),
+      }
+    : undefined;
   return (
     <AuthorBioView
       // Wariant „profile" czyta te same klucze prezentacji, co widget
@@ -375,7 +378,7 @@ export const renderAuthorBio: BlockRenderer = ({ block, cls, lang }) => {
       showSocial={bool(block.data, "showSocial", true)}
       showPostsCount={bool(block.data, "showPostsCount", true)}
       variant={variant}
-      authorOverride={useInline ? inlineAuthor : undefined}
+      authorOverride={typedAuthor}
       authorId={
         !useInline && typeof block.data.authorId === "string" && block.data.authorId
           ? block.data.authorId
@@ -429,7 +432,7 @@ export const renderPostRating: BlockRenderer = ({ block, cls, lang }) => (
 
 export const renderLoginOut: BlockRenderer = ({ block, cls, lang }) => (
   <LoginOutView
-    loginHref={str(block.data, "loginHref", "/auth")}
+    loginHref={readAccountHref(block.data.loginHref, "signin")}
     showAvatar={bool(block.data, "showAvatar", true)}
     lang={lang}
     cls={cls}

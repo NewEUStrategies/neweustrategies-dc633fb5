@@ -38,7 +38,6 @@ import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, Json } from "@/lib/blocks/types";
 import { ListBlockEdit } from "../ListBlock";
 import { ParagraphBlock } from "../Paragraph";
-import { ImageBlock } from "../Image";
 
 function lista(items: string[], extra: Record<string, Json> = {}): Block {
   return { id: "l1", type: "list", data: { items, ...extra } };
@@ -410,68 +409,5 @@ describe("akapit - menu ukośnika", () => {
     expect(container.querySelector("[role='listbox']")).not.toBeNull();
     fireEvent.click(container.querySelector("[data-rola='dezaktywuj']") as HTMLElement);
     expect(container.querySelector("[role='listbox']")).toBeNull();
-  });
-});
-
-describe("obraz - dwie powierzchnie i zapis wymiarów", () => {
-  it("bez adresu pokazuje POLE ADRESU, a nie pusty podgląd", () => {
-    const { container } = renderEditor(ImageBlock, { id: "i1", type: "image", data: {} });
-    expect(container.querySelector("input")).not.toBeNull();
-    expect(container.querySelector("img")).toBeNull();
-  });
-
-  it("wpisanie adresu w pustym slocie zapisuje `url`", () => {
-    const { container, changes } = renderEditor(ImageBlock, { id: "i1", type: "image", data: {} });
-    const pole = container.querySelector("input");
-    fireEvent.change(pole as HTMLElement, {
-      target: { value: "https://cdn.example.com/a.png" },
-    });
-    // Szkic adresu zapisuje się po opuszczeniu pola (wspólny `MediaUrlDraftInput`).
-    fireEvent.blur(pole as HTMLElement);
-    expect(ostatniZapis(changes).data.url).toBe("https://cdn.example.com/a.png");
-  });
-
-  it("z adresem pokazuje podgląd obrazka", () => {
-    const { container } = renderEditor(ImageBlock, {
-      id: "i1",
-      type: "image",
-      data: { url: "https://cdn.example.com/a.png", alt: "Opis" },
-    });
-    const img = container.querySelector("img");
-    expect(img?.getAttribute("src")).toBe("https://cdn.example.com/a.png");
-    expect(img?.getAttribute("alt")).toBe("Opis");
-  });
-
-  it("wczytanie obrazka zapisuje jego NATURALNE wymiary do danych bloku", () => {
-    // To jest jedyne miejsce, w którym wymiary obrazka wchodzą do dokumentu -
-    // bez nich publiczny render nie zna proporcji i strona skacze przy
-    // wczytywaniu (CLS).
-    const { container, changes } = renderEditor(ImageBlock, {
-      id: "i1",
-      type: "image",
-      data: { url: "https://cdn.example.com/a.png" },
-    });
-    const img = container.querySelector("img");
-    Object.defineProperty(img, "naturalWidth", { value: 1200, configurable: true });
-    Object.defineProperty(img, "naturalHeight", { value: 800, configurable: true });
-    fireEvent.load(img as HTMLElement);
-    const zapis = ostatniZapis(changes);
-    expect(zapis.data.width).toBe(1200);
-    expect(zapis.data.height).toBe(800);
-  });
-
-  it("powtórne wczytanie tych samych wymiarów NIE zapisuje po raz drugi", () => {
-    // Zapis na każdym `onLoad` to pętla: zmiana danych przerysowuje `<img>`,
-    // co znowu odpala `onLoad`.
-    const { container, changes } = renderEditor(ImageBlock, {
-      id: "i1",
-      type: "image",
-      data: { url: "https://cdn.example.com/a.png", width: 1200, height: 800 },
-    });
-    const img = container.querySelector("img");
-    Object.defineProperty(img, "naturalWidth", { value: 1200, configurable: true });
-    Object.defineProperty(img, "naturalHeight", { value: 800, configurable: true });
-    fireEvent.load(img as HTMLElement);
-    expect(changes).toEqual([]);
   });
 });

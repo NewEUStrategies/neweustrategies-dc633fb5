@@ -54,7 +54,7 @@ function useFormText(): (key: BlockFormText) => string {
   return (key) => t(`blockForm.${key}`);
 }
 
-const localizedKey = (key: string, lang: "pl" | "en"): string =>
+export const localizedKey = (key: string, lang: "pl" | "en"): string =>
   key.replace("{lang}", lang).replace("{Lang}", lang === "en" ? "En" : "Pl");
 
 const visibleFields = (fields: readonly BlockField[], data: BlockData) =>

@@ -232,7 +232,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "button",
-      data: { label: "Kliknij", href: "#", variant: "default" },
+      data: { label: "", href: "", variant: "default" },
     }),
   },
   columns: {
@@ -276,8 +276,8 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         title: "",
         summary: "",
         criteria: [
-          { label: "", score: 8 },
-          { label: "", score: 8 },
+          { label: "", score: 0 },
+          { label: "", score: 0 },
         ],
         ctaLabel: "",
         ctaHref: "",
@@ -399,8 +399,8 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
       data: {
         before: "",
         after: "",
-        labelBefore: "Przed",
-        labelAfter: "Po",
+        labelBefore: "",
+        labelAfter: "",
       },
     }),
   },
@@ -442,8 +442,6 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         showRegister: true,
         showOAuthGoogle: false,
         redirectTo: "/",
-        registerHref: "?mode=signup",
-        forgotHref: "?mode=reset",
         submitLabel_pl: "Zaloguj się",
         submitLabel_en: "Sign in",
         variant: "card",
@@ -471,7 +469,6 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         consentLabel_pl: "Akceptuję regulamin i politykę prywatności.",
         consentLabel_en: "I accept the terms and privacy policy.",
         redirectTo: "/",
-        loginHref: "?mode=signin",
         submitLabel_pl: "Zarejestruj się",
         submitLabel_en: "Sign up",
         variant: "card",
@@ -493,7 +490,6 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         subtitle_pl: "Wyślemy link do zmiany hasła na Twój e-mail.",
         subtitle_en: "We'll email you a password reset link.",
         redirectTo: "/reset-password",
-        loginHref: "?mode=signin",
         submitLabel_pl: "Wyślij link",
         submitLabel_en: "Send link",
         variant: "card",
@@ -602,7 +598,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     description: "Granica zajawki (Read More).",
     icon: MoreIcon,
     category: "text",
-    create: () => ({ id: newBlockId(), type: "read-more", data: { text: "Czytaj dalej" } }),
+    create: () => ({ id: newBlockId(), type: "read-more", data: { text: "" } }),
   },
   pullquote: {
     type: "pullquote",
@@ -682,7 +678,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "buttons",
-      data: { items: [{ label: "Button", href: "#", variant: "default" }], align: "left" },
+      data: { items: [{ label: "", href: "", variant: "default" }], align: "left" },
     }),
   },
   "social-icons": {
@@ -706,7 +702,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "search",
-      data: { placeholder: "Szukaj…", buttonLabel: "Szukaj", action: "/search" },
+      data: { placeholder: "", buttonLabel: "", action: "/search" },
     }),
   },
   "latest-posts": {
@@ -725,10 +721,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   "tag-cloud": {
     type: "tag-cloud",
     label: "Tagi",
-    description: "Lista tagów z proporcjonalnym rozmiarem.",
+    description: "Chmura tagów serwisu.",
     icon: TagCloudIcon,
     category: "content",
-    create: () => ({ id: newBlockId(), type: "tag-cloud", data: { count: 30, showCount: false } }),
+    create: () => ({ id: newBlockId(), type: "tag-cloud", data: { count: 30 } }),
   },
   "categories-list": {
     type: "categories-list",
@@ -739,7 +735,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "categories-list",
-      data: { showCount: false, hierarchical: false, layout: "list" },
+      data: { showCount: false, layout: "list" },
     }),
   },
   archives: {
@@ -856,7 +852,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "navigation",
-      data: { menuKey: "primary", layout: "horizontal" },
+      data: { menuKey: "", layout: "horizontal" },
     }),
   },
   "post-navigation-link": {
@@ -909,7 +905,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     description: "Szacowany czas czytania wpisu.",
     icon: ReadingTimeIcon,
     category: "post",
-    create: () => ({ id: newBlockId(), type: "reading-time", data: { wpm: 220, prefix: "" } }),
+    create: () => ({ id: newBlockId(), type: "reading-time", data: { prefix: "" } }),
   },
   "share-buttons": {
     type: "share-buttons",
@@ -985,7 +981,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "loginout",
-      data: { loginHref: "/auth", showAvatar: true },
+      data: { loginHref: "", showAvatar: true },
     }),
   },
   "more-posts": {
@@ -1057,7 +1053,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
     create: () => ({
       id: newBlockId(),
       type: "progress",
-      data: { value: 50, label: "", showValue: true, color: "primary" },
+      data: { value: 0, label: "", showValue: true, color: "primary" },
     }),
   },
   poll: {
@@ -1096,9 +1092,9 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
       data: {
         duration: 1500,
         items: [
-          { value: "100", suffix: "+", label: "" },
-          { value: "50", suffix: "K", label: "" },
-          { value: "99", suffix: "%", label: "" },
+          { value: "", suffix: "", label: "" },
+          { value: "", suffix: "", label: "" },
+          { value: "", suffix: "", label: "" },
         ],
       },
     }),
@@ -1114,7 +1110,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
       type: "testimonials",
       data: {
         layout: "grid",
-        items: [{ quote: "", author: "", role: "", avatar: "", rating: 5 }],
+        items: [{ quote: "", author: "", role: "", avatar: "", rating: 0 }],
       },
     }),
   },
@@ -1130,24 +1126,24 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
       data: {
         plans: [
           {
-            name: "Basic",
-            price: "0",
-            period: "/mies.",
+            name: "",
+            price: "",
+            period: "",
             description: "",
             features: [],
-            ctaLabel: "Zacznij",
-            ctaHref: "#",
+            ctaLabel: "",
+            ctaHref: "",
             featured: false,
           },
           {
-            name: "Pro",
-            price: "49",
-            period: "/mies.",
+            name: "",
+            price: "",
+            period: "",
             description: "",
             features: [],
-            ctaLabel: "Wybierz",
-            ctaHref: "#",
-            featured: true,
+            ctaLabel: "",
+            ctaHref: "",
+            featured: false,
           },
         ],
       },

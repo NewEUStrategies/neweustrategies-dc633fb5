@@ -167,7 +167,9 @@ export function collectCustomValues(
     const name = `custom_${f.id}`;
     let val: string;
     if (f.type === "checkbox") {
-      val = fd.get(name) === "on" ? "1" : "";
+      // Natywne pole wysyła „on", a checkbox platformy ukryte pole z „1".
+      const checked = fd.get(name);
+      val = checked === "on" || checked === "1" ? "1" : "";
     } else {
       const raw = fd.get(name);
       val = typeof raw === "string" ? raw.trim() : "";

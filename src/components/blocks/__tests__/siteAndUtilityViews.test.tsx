@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   siteGeneral: {} as Record<string, unknown>,
   readingSettings: { enabled: true } as Record<string, unknown>,
   taxonomy: [] as unknown[],
+  counts: {} as Record<string, number>,
   tags: [] as unknown[],
   pending: false,
 }));
@@ -57,6 +58,7 @@ vi.mock("@/lib/queries/blocks", () => {
     blockCategoriesQueryOptions: (l: unknown) => opts(["cat", l], () => h.taxonomy),
     blockArchivesQueryOptions: (l: unknown) => opts(["arch", l], () => h.taxonomy),
     blockTagsQueryOptions: (l: unknown) => opts(["tags", l], () => h.tags),
+    categoryPostCountsQueryOptions: () => opts(["counts"], () => h.counts),
   };
 });
 
@@ -102,9 +104,10 @@ beforeEach(() => {
   h.siteGeneral = {};
   h.readingSettings = { enabled: true };
   h.taxonomy = [
-    { label: "Analizy", href: "/analizy", count: 12 },
-    { label: "Raporty", href: "/raporty", count: 0 },
+    { label: "Analizy", href: "/category/analizy" },
+    { label: "Raporty", href: "/category/raporty" },
   ];
+  h.counts = { "/category/analizy": 12, "/category/raporty": 0 };
   h.tags = [
     { slug: "energia", name: "Energia" },
     { slug: "obronnosc", name: "Obronność" },
@@ -202,13 +205,12 @@ describe("SiteLogoView", () => {
 });
 
 describe("BreadcrumbsView", () => {
-  it("BEZ okruszków i BEZ strony głównej pokazuje znacznik zastępczy", () => {
+  it("BEZ okruszków i BEZ strony głównej znika, zamiast publikować znacznik zastępczy", () => {
     const container = view(<BreadcrumbsView separator="/" showHome={false} lang="pl" cls="" />, {
       ...POST_CTX,
       breadcrumbs: [],
     });
-    expect(container.textContent).toContain("[breadcrumbs]");
-    expect(container.querySelector('nav[aria-label="breadcrumbs"]')).toBeTruthy();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("BEZ okruszków ale ZE stroną główną pokazuje sam poziom główny", () => {
@@ -219,12 +221,12 @@ describe("BreadcrumbsView", () => {
     expect(container.textContent).not.toContain("[breadcrumbs]");
   });
 
-  it("BEZ kontekstu wpisu pokazuje znacznik zastępczy, nie pustą nawigację", () => {
+  it("BEZ kontekstu wpisu znika, bez pustej nawigacji", () => {
     const container = view(
       <BreadcrumbsView separator="/" showHome={false} lang="pl" cls="" />,
       null,
     );
-    expect(container.textContent).toContain("[breadcrumbs]");
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("okruszek BEZ adresu renderuje się jako tekst, nie martwy odnośnik", () => {
@@ -394,24 +396,32 @@ describe("TaxonomyListView - wariant rozwijany i stan wczytywania", () => {
     );
   });
 
-  it("rodzaj tags mapuje wiersze na adresy /tag/<slug> z licznikiem 0", async () => {
+  it("rodzaj tags mapuje wiersze na adresy /tag/<slug>, bez nieznanego licznika", async () => {
     const container = view(
       <TaxonomyListView kind="tags" lang="pl" showCount layout="list" limit={10} />,
     );
     await waitFor(() => expect(container.textContent).toContain("Energia"));
     const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/tag/energia");
-    // Licznik dla tagów jest zawsze 0, więc NIE MOŻE się pokazać nawias „(0)".
-    expect(container.textContent).not.toContain("(0)");
+    expect(container.textContent).not.toContain("(");
   });
 
-  it("pozycja z licznikiem 0 nie pokazuje nawiasu, gdy showCount jest włączone", async () => {
+  it("showCount pokazuje prawdziwą liczbę wpisów, a pusta kategoria nie ma nawiasu", async () => {
     const container = view(
       <TaxonomyListView kind="categories" lang="pl" showCount layout="list" limit={10} />,
     );
-    await waitFor(() => expect(container.textContent).toContain("Raporty"));
-    expect(container.textContent).toContain("(12)");
+    await waitFor(() => expect(container.textContent).toContain("(12)"));
+    expect(container.textContent).toContain("Raporty");
     expect(container.textContent).not.toContain("(0)");
+  });
+
+  it("bez showCount liczby nie ma, nawet gdy przyszła z zapytaniem (archiwum)", async () => {
+    h.taxonomy = [{ label: "Lipiec 2026", href: "/archive/2026/07", count: 4 }];
+    const container = view(
+      <TaxonomyListView kind="archives" lang="pl" showCount={false} layout="list" />,
+    );
+    await waitFor(() => expect(container.textContent).toContain("Lipiec 2026"));
+    expect(container.textContent).not.toContain("(4)");
   });
 
   it("PUSTA lista nie renderuje niczego", async () => {

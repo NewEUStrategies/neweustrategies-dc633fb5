@@ -18,6 +18,12 @@ describe("parseCountdownTarget", () => {
     expect(parseCountdownTarget("   ")).toBeNull();
     expect(parseCountdownTarget("garbage")).toBeNull();
   });
+
+  // Strefa testów to UTC, więc odczyt „zegarem maszyny" dałby 09:00Z.
+  it("godzina bez strefy to czas polski, latem i zimą", () => {
+    expect(parseCountdownTarget("2026-07-12T09:00")).toBe(Date.parse("2026-07-12T07:00:00Z"));
+    expect(parseCountdownTarget("2026-12-12T09:00")).toBe(Date.parse("2026-12-12T08:00:00Z"));
+  });
 });
 
 describe("countdownParts", () => {

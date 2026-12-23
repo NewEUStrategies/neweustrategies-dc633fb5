@@ -835,7 +835,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   rozsunięte: "spaced out",
   karta: "card",
   "karta z cieniem": "card with a shadow",
-  "karta z formularzem": "card with a form",
+  "formularz w ramce": "form in a frame",
   "karta boczna (kompakt)": "side card (compact)",
   kolumny: "columns",
   siatka: "grid",
@@ -861,7 +861,10 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "hero (duża liczba + CTA)": "hero (large number + CTA)",
   "wąski pasek": "narrow bar",
   "wąski pasek inline": "narrow inline bar",
-  "inline (email + przycisk)": "inline (email + button)",
+  "formularz bez ramki": "form without a frame",
+  "sam odnośnik": "link only",
+  "Przy ikonie jest jej etykietą, a w formularzu nagłówkiem. Formularz zaprojektowany w module Newsletter ma własny nagłówek.":
+    "Labels the icon, or heads the form. A form designed in the Newsletter module has its own heading.",
   "split (dwa rzędy)": "split (two rows)",
   "split (lewo: korzyści, prawo: formularz)": "split (left: benefits, right: form)",
   "split z grafiką (lewo: obraz + korzyści, prawo: formularz)":

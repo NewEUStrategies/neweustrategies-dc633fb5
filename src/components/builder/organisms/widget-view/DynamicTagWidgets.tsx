@@ -9,13 +9,12 @@
 // fikcyjnego "Jana Kowalskiego", zmyślony tytuł i tagi "Przykład/CMS".
 // Teraz brak kontekstu poza edytorem = `null` (widget po prostu znika).
 import { createElement, type ComponentType, type ReactElement, type SVGProps } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { AppLink } from "@/components/atoms/AppLink";
 import type { WidgetNode } from "@/lib/builder/types";
 import type { CurrentPostAuthor, CurrentPostCtx } from "@/lib/content-model/postContext";
 import { useCurrentPostCtxOrPreview } from "@/lib/content-model/postContextPreview";
 import { asBool, asNum, asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
-import { postViewCountQueryOptions } from "@/lib/builder/postViewCountQuery";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
@@ -149,14 +148,7 @@ function PostMetaWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
   // Hooki ZAWSZE przed wczesnym returnem - patrz komentarz niżej.
   const now = useNowMs();
   const wantsViews = asBool(c.showViews, false);
-  // Kontekst może już nieść licznik (kanwa buildera / trasa, która go policzyła).
-  // Jeśli nie - dociągamy realną wartość tenant-scoped RPC, ale WYŁĄCZNIE gdy
-  // redaktor faktycznie włączył licznik. Hooki zawsze przed wczesnym returnem.
-  const ctxViews = typeof ctx?.viewCount === "number" ? ctx.viewCount : null;
-  const { data: fetchedViews } = useQuery({
-    ...postViewCountQueryOptions(ctx?.id ?? ""),
-    enabled: wantsViews && ctxViews === null && !!ctx?.id,
-  });
+  const views = usePostViewCount(wantsViews);
   // Prezentacja autora (widoczność nazwiska/zdjęcia + oba rozmiary) rozstrzygana
   // wspólnym rezolwerem - ten sam kontrakt co w post-liście i sliderze. Pasek
   // metadanych nie ma własnego tytułu (H1 wpisu to inny widget), więc autor
@@ -167,7 +159,6 @@ function PostMetaWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
   if (!ctx) return null;
   const sep = strOr(c.separator, " · ");
   const dateFmt = asOneOf(c.dateFormat, DATE_FORMATS, "long");
-  const views = ctxViews ?? (typeof fetchedViews === "number" ? fetchedViews : null);
   const parts: ReactElement[] = [];
   const author = ctx.author;
   if (author && hasAuthorByline(author.name, authorDisplay)) {

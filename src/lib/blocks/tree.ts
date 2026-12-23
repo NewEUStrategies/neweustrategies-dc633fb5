@@ -2,7 +2,7 @@
 // funkcje - testowalne bez DOM.
 
 import type { Block } from "./types";
-import { CHILD_KEYS, childBlocks, readChildBlocks, withChildBlocks } from "./nested";
+import { CHILD_KEYS, readChildBlocks, withChildBlocks } from "./nested";
 import { blocksToPlainText } from "./clipboard";
 
 /** Droga od bloku najwyższego poziomu do `id`, z nim na końcu; pusta = nie ma go. */
@@ -16,11 +16,6 @@ export function blockPath(blocks: readonly Block[], id: string | null): readonly
     }
   }
   return [];
-}
-
-/** Wszystkie bloki w kolejności czytania: kontener, potem jego dzieci. */
-export function blocksInOrder(blocks: readonly Block[]): Block[] {
-  return blocks.flatMap((block) => [block, ...blocksInOrder(childBlocks(block))]);
 }
 
 /** Zmienia każdy blok drzewa; bez zmian zwraca TĘ SAMĄ tablicę. */

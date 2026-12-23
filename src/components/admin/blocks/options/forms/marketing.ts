@@ -370,7 +370,7 @@ export const PROGRESS: readonly BlockField[] = [
 ];
 
 export const COUNTDOWN: readonly BlockField[] = [
-  { type: "date", key: "targetAt", label: "countdownTo", time: true },
+  { type: "date", key: "targetAt", label: "countdownTo", time: true, hint: "siteTimeHint" },
   { type: "text", key: "label", label: "countdownLabel" },
   { type: "text", key: "expiredText", label: "countdownExpired" },
 ];

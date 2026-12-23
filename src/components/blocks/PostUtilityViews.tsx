@@ -7,6 +7,7 @@ import { XIcon } from "@/components/atoms/XIcon";
 import { useMemo, useState, useCallback, useSyncExternalStore } from "react";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { useReadingTimeSettings } from "@/hooks/useReadingTimeSettings";
+import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { computeReadingMinutes } from "@/lib/readingTime";
 import { AppLink } from "@/components/atoms/AppLink";
 import {
@@ -79,13 +80,7 @@ export function BreadcrumbsView({
     return [...base, ...(crumbs ?? [])];
   }, [showHome, crumbs, t.home]);
 
-  if (items.length === 0) {
-    return (
-      <nav aria-label="breadcrumbs" className={cls}>
-        <span className="text-xs text-muted-foreground italic">[breadcrumbs]</span>
-      </nav>
-    );
-  }
+  if (items.length === 0) return null;
 
   return (
     <nav aria-label="breadcrumbs" className={cn("min-w-0", cls)}>
@@ -185,9 +180,9 @@ interface PostViewsProps {
 }
 
 export function PostViewsView({ suffix, lang = "pl", cls }: PostViewsProps) {
-  const ctx = useCurrentPostCtx();
   const t = L[lang];
-  const count = typeof ctx?.viewCount === "number" ? ctx.viewCount : 0;
+  const count = usePostViewCount(true);
+  if (count === null) return null;
   const formatted = new Intl.NumberFormat(uiLocale(lang)).format(count);
   return (
     <span

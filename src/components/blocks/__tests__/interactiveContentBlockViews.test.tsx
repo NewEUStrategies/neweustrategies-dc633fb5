@@ -236,15 +236,18 @@ describe("FaqBlockView", () => {
   });
 
   it("otwiera jedną odpowiedź naraz, a kliknięcie otwartej ją zwija", () => {
-    const { getAllByRole, queryByText } = render(<FaqBlockView items={ITEMS} />);
+    const { getAllByRole, getByText } = render(<FaqBlockView items={ITEMS} />);
     const [first, second] = getAllByRole("button");
     fireEvent.click(second);
     expect(first.getAttribute("aria-expanded")).toBe("false");
     expect(second.getAttribute("aria-expanded")).toBe("true");
-    expect(queryByText("Think-tankiem.")).toBeNull();
+    // Zwinięta odpowiedź zostaje w HTML-u: opisują ją dane FAQPage tej strony.
+    expect(getByText("Think-tankiem.")).not.toBeVisible();
+    expect(getByText(/Warszawie/)).toBeVisible();
+    expect(second.getAttribute("aria-controls")).toBe(getByText(/Warszawie/).id);
     fireEvent.click(second);
     expect(second.getAttribute("aria-expanded")).toBe("false");
-    expect(queryByText(/Warszawie/)).toBeNull();
+    expect(getByText(/Warszawie/)).not.toBeVisible();
   });
 
   it("JSON-LD FAQPage niesie tekst bez znaczników i nie zamyka elementu <script>", () => {

@@ -14,9 +14,13 @@
 import { queryOptions, type FetchQueryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { hasSsrQueryData } from "@/lib/ssr/homeSsrBudget";
+import { newsletterInlineSettingsQueryOptions } from "@/hooks/useNewsletterSettings";
+import { blocksInOrder, visibleBlocks } from "@/lib/blocks/nested";
 import type { BlocksDoc } from "@/lib/blocks/types";
 import type { PublicPoll } from "@/lib/community/publicQueries";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
+import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
+import { TAXONOMY_DIMS } from "@/lib/queries/archives";
 import { postsNarrowedToTaxonomy, type TaxonomyNarrowing } from "@/lib/queries/taxonomyPivot";
 import { SITE_TIME_ZONE } from "@/lib/i18n/format";
 import type { PostParentPage } from "@/lib/routing/postHref";
@@ -53,7 +57,8 @@ export interface BlockPostRow {
 export interface TaxonomyItem {
   label: string;
   href: string;
-  count: number;
+  /** Liczba wpisów; brak = nieznana. */
+  count?: number;
 }
 
 export interface TagRow {
@@ -211,9 +216,32 @@ export const blockCategoriesQueryOptions = (lang: Lang) =>
       if (error) throw error;
       return (data ?? []).map((c) => ({
         label: (lang === "en" ? c.name_en : c.name_pl) || c.name_pl || c.name_en || c.slug,
-        href: `/category/${c.slug}`,
-        count: 0,
+        href: categoryHref(c.slug),
       }));
+    },
+  });
+
+const categoryHref = (slug: string) => `/category/${slug}`;
+
+/**
+ * Ile opublikowanych wpisów ma każda kategoria (razem z podkategoriami), pod
+ * adresem jej strony. Liczy ta sama funkcja, co filtry wyszukiwarki, a zapytanie
+ * leci tylko wtedy, gdy redaktor włączył „Pokaż liczbę wpisów".
+ */
+export const categoryPostCountsQueryOptions = () =>
+  queryOptions({
+    queryKey: ["public", "blocks", "category-post-counts"] as const,
+    staleTime: STALE_TIME,
+    gcTime: GC_TIME,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const { data, error } = await supabase.rpc("search_facets", {});
+      if (error) throw error;
+      const taxonomies: readonly string[] = TAXONOMY_DIMS;
+      return Object.fromEntries(
+        (data ?? [])
+          .filter((row) => taxonomies.includes(row.dim))
+          .map((row) => [categoryHref(row.slug), Number(row.cnt)]),
+      );
     },
   });
 
@@ -274,8 +302,14 @@ export const blockTagsQueryOptions = (limit: number) =>
   });
 
 // ---------------------------------------------------------------------------
-// navigation (top categories as the MVP menu)
+// navigation: wybrane menu serwisu, a bez niego kategorie
 // ---------------------------------------------------------------------------
+
+/**
+ * Klucz menu wybranego w bloku; pusty = kategorie. „primary" to dawna wartość
+ * domyślna bloku, która nigdy nie wskazywała menu.
+ */
+export const navigationMenuKey = (stored: string): string => (stored === "primary" ? "" : stored);
 
 export const blockNavigationQueryOptions = () =>
   queryOptions({
@@ -763,9 +797,13 @@ function str(value: unknown, fallback: string): string {
 export type BlockDataQuery =
   | ReturnType<typeof latestPostsBlockQueryOptions>
   | ReturnType<typeof blockCategoriesQueryOptions>
+  | ReturnType<typeof categoryPostCountsQueryOptions>
   | ReturnType<typeof blockArchivesQueryOptions>
   | ReturnType<typeof blockTagsQueryOptions>
   | ReturnType<typeof blockNavigationQueryOptions>
+  | ReturnType<typeof menuWithItemsQueryOptions>
+  | ReturnType<typeof newsletterInlineSettingsQueryOptions>
+  | ReturnType<typeof authorProfileByIdQueryOptions>
   | ReturnType<typeof postNeighborQueryOptions>
   | ReturnType<typeof queryLoopBlockQueryOptions>
   | ReturnType<typeof relatedPostsBlockQueryOptions>
@@ -796,7 +834,8 @@ export function blockQueryOptionsList(
   ctx: BlocksPrefetchCtx = {},
 ): BlockDataQuery[] {
   const list: BlockDataQuery[] = [];
-  for (const block of doc.blocks) {
+  // Z dziećmi kontenerów i bez ukrytych - dokładnie te bloki, które strona rysuje.
+  for (const block of blocksInOrder(visibleBlocks(doc.blocks))) {
     switch (block.type) {
       case "latest-posts":
         list.push(
@@ -808,6 +847,7 @@ export function blockQueryOptionsList(
         break;
       case "categories-list":
         list.push(blockCategoriesQueryOptions(lang));
+        if (block.data.showCount === true) list.push(categoryPostCountsQueryOptions());
         break;
       case "archives":
         list.push(blockArchivesQueryOptions(lang));
@@ -815,8 +855,13 @@ export function blockQueryOptionsList(
       case "tag-cloud":
         list.push(blockTagsQueryOptions(num(block.data.count, 30)));
         break;
-      case "navigation":
-        list.push(blockNavigationQueryOptions());
+      case "navigation": {
+        const menuKey = navigationMenuKey(str(block.data.menuKey, ""));
+        list.push(menuKey ? menuWithItemsQueryOptions(menuKey) : blockNavigationQueryOptions());
+        break;
+      }
+      case "newsletter":
+        list.push(newsletterInlineSettingsQueryOptions());
         break;
       case "calendar":
         list.push(calendarBlockQueryOptions(calendarTarget(str(block.data.month, ""))));
@@ -867,11 +912,16 @@ export function blockQueryOptionsList(
         );
         break;
       }
-      case "author-bio":
-        if (ctx.authorId && block.data.showPostsCount !== false) {
-          list.push(authorPostsCountQueryOptions(ctx.authorId));
+      case "author-bio": {
+        if (block.data.authorSource === "inline") break;
+        const chosen = str(block.data.authorId, "");
+        const authorId = chosen || ctx.authorId;
+        if (chosen) list.push(authorProfileByIdQueryOptions(chosen));
+        if (authorId && block.data.showPostsCount !== false) {
+          list.push(authorPostsCountQueryOptions(authorId));
         }
         break;
+      }
       case "liveblog":
         // Post-scoped: only warm when we render inside a post (mirrors the
         // renderer, which returns null for a liveblog block without a postId).

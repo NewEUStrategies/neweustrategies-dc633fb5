@@ -2,6 +2,7 @@
 // Single source of truth for the simple widget content editors.
 // Complex list-style widgets (accordion, tabs, pricing) keep custom editors.
 import type { Json, WidgetType } from "./types";
+import { accountHref } from "@/lib/content-model/accountLinks";
 import { asBool } from "@/lib/content-model/contentValue";
 import { SOCIAL_IDLE_ICON_COLOR } from "./socialBrand";
 // Próg czytelności zgód (RODO art. 7 ust. 2) - to samo minimum co edytor rozmiarów.
@@ -1188,7 +1189,12 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   // przez widok). Ustawienia obu widgetow, z autoodtwarzaniem karuzeli wlacznie,
   // zyja w `PostListEditor` + `postListCarousel.ts`.
   newsletter: [
-    { key: "title", type: "i18nText", label: "Tytuł" },
+    {
+      key: "title",
+      type: "i18nText",
+      label: "Tytuł",
+      hint: "Przy ikonie jest jej etykietą, a w formularzu nagłówkiem. Formularz zaprojektowany w module Newsletter ma własny nagłówek.",
+    },
     {
       key: "variant",
       type: "select",
@@ -1196,9 +1202,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       options: [
         { value: "icon-only", label: "sama ikona" },
         { value: "icon", label: "ikona + tekst" },
-        { value: "inline", label: "inline (email + przycisk)" },
-        { value: "card", label: "karta z formularzem" },
-        { value: "minimal", label: "minimalny" },
+        { value: "inline", label: "formularz bez ramki" },
+        { value: "card", label: "formularz w ramce" },
+        { value: "minimal", label: "sam odnośnik" },
       ],
     },
     {
@@ -4053,12 +4059,17 @@ const authFieldBlock = (
   authToggle("showRegister", "Pokaż link załóż konto?", true),
   authToggle("showOAuthGoogle", "Pokaż logowanie Google?", true),
   { key: "redirectTo", type: "text", label: "Po zalogowaniu przekieruj do", placeholder: "/" },
-  { key: "registerHref", type: "text", label: "URL do rejestracji", placeholder: "/register" },
+  {
+    key: "registerHref",
+    type: "text",
+    label: "URL do rejestracji",
+    placeholder: accountHref("signup"),
+  },
   {
     key: "forgotHref",
     type: "text",
     label: "URL do odzyskiwania hasła",
-    placeholder: "/lost-password",
+    placeholder: accountHref("reset"),
   },
   // Bez `customFields`: logowanie tylko uwierzytelnia, więc dodatkowe pola nie
   // miałyby dokąd trafić - były cichym śmieciem w panelu.

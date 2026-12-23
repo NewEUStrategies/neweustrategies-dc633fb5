@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import "@/lib/i18n-public";
+import { asStr } from "@/lib/content-model/contentValue";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import {
   useNewsletterInlineSettings,
@@ -105,6 +106,7 @@ export function NewsletterForm({
   // newsletter is disabled - otherwise it silently vanishes mid-edit.
   const inBuilder = useBuilderMode() !== null;
   const cfg = widgetConfig ?? {};
+  const headingId = useId();
 
   // ALL hooks must run before any conditional return: settings load async, so
   // the inline_doc branch below can flip between renders - an early return
@@ -329,8 +331,12 @@ export function NewsletterForm({
     }
   };
 
-  const heading = pickLocalized(s, "heading", lang);
-  const description = pickLocalized(s, "description", lang);
+  // Tekst wpisany w widgecie wygrywa z ustawieniami newslettera. Bez zapasu z
+  // drugiego języka: ustawienia mają nagłówek w obu.
+  const own = (key: string) => asStr(cfg[`${key}_${lang}`]).trim();
+  const heading = own("title") || pickLocalized(s, "heading", lang);
+  const description = own("description") || pickLocalized(s, "description", lang);
+  const submitLabel = own("cta") || t("newsletterForm.subscribe");
   // Puste pole i dawna treść domyślna -> bieżąca treść (b, bez pomiaru -
   // pomiar ma osobne pole) z jednego źródła; dotąd przy pustym polu formularz
   // nie pokazywał żadnej treści, a zapisywał w rejestrze tekst ze słownika -
@@ -354,8 +360,8 @@ export function NewsletterForm({
     showInterests;
 
   return (
-    <section className={containerCls} aria-labelledby="newsletter-heading">
-      <h3 id="newsletter-heading" className="font-display text-2xl mb-2">
+    <section className={containerCls} aria-labelledby={headingId}>
+      <h3 id={headingId} className="font-display text-2xl mb-2">
         {heading}
       </h3>
       {description && <p className="text-sm text-muted-foreground mb-4">{description}</p>}
@@ -528,7 +534,7 @@ export function NewsletterForm({
                 loadingLabel="…"
                 className="w-full sm:w-auto"
               >
-                {t("newsletterForm.subscribe")}
+                {submitLabel}
               </SubscribeButton>
             </>
           ) : (
@@ -553,10 +559,10 @@ export function NewsletterForm({
               </FieldWrap>
               <SubscribeButton
                 loading={state === "loading"}
-                aria-label={t("newsletterForm.subscribe")}
+                aria-label={submitLabel}
                 className="!min-h-0 !py-0 !px-6 self-stretch sm:col-start-3 sm:row-start-1"
               >
-                {t("newsletterForm.subscribe")}
+                {submitLabel}
               </SubscribeButton>
             </>
           )}
