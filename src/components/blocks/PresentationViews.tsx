@@ -483,7 +483,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
               <AppLink
                 href={p.ctaHref}
                 className={[
-                  "mt-6 inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+                  "cms-button mt-6 inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-colors",
                   featured
                     ? "bg-primary text-primary-foreground hover:bg-primary/90"
                     : "border border-border text-foreground hover:bg-muted",

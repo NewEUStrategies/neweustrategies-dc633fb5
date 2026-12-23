@@ -230,9 +230,11 @@ describe("generatory CSS inline emitują wyłączenie etykiety", () => {
   it("interlinia H2 w rendererze buildera", () => {
     const css = fontSizesToCss(FONT_SIZES_DEFAULTS);
     expect(css).toContain(
-      "[data-builder-renderer] h2:where(:not(.cms-sl)){line-height:var(--lh-h2);}",
+      ":is(.block-canvas,[data-builder-renderer]) h2:where(:not(.cms-sl)){line-height:var(--lh-h2);}",
     );
-    expect(css).toContain("[data-builder-renderer] h3{line-height:var(--lh-h3);}");
+    expect(css).toContain(
+      ":is(.block-canvas,[data-builder-renderer]) h3{line-height:var(--lh-h3);}",
+    );
   });
 
   it("kolor nagłówków sekcji", () => {

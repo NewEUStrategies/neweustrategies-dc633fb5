@@ -186,14 +186,6 @@ export function RatedListView({
         : numFont === "mono"
           ? "font-mono"
           : "font-display";
-  const titleFontCls =
-    titleFont === "sans"
-      ? "font-sans"
-      : titleFont === "serif"
-        ? "font-serif"
-        : titleFont === "mono"
-          ? "font-mono"
-          : "font-display";
   const numStyle: CSSProperties = {
     fontSize: `clamp(${Math.round(numSize * 0.6)}px, ${Math.round(numSize * 0.08)}vw + ${Math.round(numSize * 0.5)}px, ${numSize}px)`,
     fontWeight: numWeight as CSSProperties["fontWeight"],
@@ -354,7 +346,7 @@ export function RatedListView({
           const date = showDate ? formatItemDate(it.date, lang) : "";
           const FmtIcon = showPostFormat ? formatIcon(it.format) : null;
           const itemStyle: CSSProperties = {
-            ...(scrollingMode === "none" && i > 0 && !isGrid && gridBorders !== "between"
+            ...(!isCarousel && i > 0 && !isGrid && gridBorders !== "between"
               ? { marginTop: itemSpacing }
               : {}),
             ...(isCarousel ? { minWidth: 280, scrollSnapAlign: "start" } : {}),
@@ -369,10 +361,12 @@ export function RatedListView({
           const titleStyle: CSSProperties = {
             fontWeight: titleWeight as CSSProperties["fontWeight"],
             lineHeight: 1.3,
+            // Krój tytułów wpisów z motywu wygrywa z klasą; `display` to właśnie on.
+            fontFamily: titleFont === "display" ? undefined : `var(--font-${titleFont})`,
           };
           const titleEl = (
             <h3
-              className={`rl-title cms-post-title ${titleFontCls} cursor-pointer ${isLeft || isTop ? "" : "pr-12"}`}
+              className={`rl-title cms-post-title cursor-pointer ${isLeft || isTop ? "" : "pr-12"}`}
               style={titleStyle}
             >
               {it.title}

@@ -141,16 +141,21 @@ export function ColumnProperties({
                 <PropField label={cp("hAlign")}>
                   <SegmentedControl
                     label={cp("hAlign")}
-                    value={column.contentAlign ?? "start"}
+                    value={column.contentAlign ?? "auto"}
                     onChange={(align) =>
                       onChange((c) => {
-                        c.contentAlign = align;
+                        c.contentAlign = align === "auto" ? undefined : align;
                       })
                     }
                     options={[
-                      { value: "start", label: cp("start") },
+                      {
+                        value: "auto",
+                        label: t("builder.common.autoAlign"),
+                        title: t("builder.common.autoAlignHint"),
+                      },
+                      { value: "start", label: t("builder.common.left") },
                       { value: "center", label: t("builder.common.center") },
-                      { value: "end", label: cp("end") },
+                      { value: "end", label: t("builder.common.right") },
                     ]}
                   />
                 </PropField>

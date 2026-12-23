@@ -262,6 +262,7 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
       <div className="flex flex-col items-center gap-3 text-center">
         <span
           className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary"
+          data-icon-inherit=""
           style={accentStyle}
         >
           <StateIcon className="h-8 w-8" aria-hidden />

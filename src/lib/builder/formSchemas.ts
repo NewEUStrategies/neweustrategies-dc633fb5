@@ -480,7 +480,12 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
       visibleWhen: (c) => Boolean(c.bgImage || c.bgImageMobile),
     },
     { key: "textColor", type: "color", label: "Kolor tekstu" },
-    { key: "borderColor", type: "color", label: "Kolor obramowania" },
+    {
+      key: "borderColor",
+      type: "color",
+      label: "Kolor obramowania",
+      visibleWhen: (c) => (c.variant || "card") === "card",
+    },
     { key: "radiusPx", type: "number", label: "Zaokrąglenie (px)", default: 12, min: 0, max: 64 },
     {
       key: "paddingPx",

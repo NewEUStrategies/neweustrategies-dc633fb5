@@ -982,7 +982,7 @@ export function JoinUsForm({
     newsletterDisabled && inBuilder ? (
       <p
         role="status"
-        className="mb-3 rounded border border-brand/60 bg-brand/10 px-2 py-1 text-[11px] font-medium text-brand-ink"
+        className="mb-3 rounded border border-brand/60 bg-brand/10 px-2 py-1 text-[11px] font-medium text-foreground"
       >
         Newsletter jest wyłączony w ustawieniach — ten widget nie wyświetla się na stronie.
       </p>
@@ -1081,7 +1081,10 @@ export function JoinUsForm({
               style={{ backgroundColor: `rgba(0,0,0,${overlayAlpha})` }}
             />
           )}
-          <div className="relative flex h-full flex-col justify-end gap-3 p-6 sm:p-8 text-white">
+          <div
+            data-own-color=""
+            className="relative flex h-full flex-col justify-end gap-3 p-6 sm:p-8 text-white"
+          >
             <h3
               id={headingId}
               className={cn("font-display drop-shadow-md", !titleSize && "text-2xl")}

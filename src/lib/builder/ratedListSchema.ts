@@ -35,6 +35,11 @@ const px = (key: string, label: string, min: number, max: number, value: number)
   default: value,
 });
 
+/** Pozycje jedna pod drugą albo w siatce - nie w pasku przewijanym w bok. */
+const stacked = (c: Content): boolean => c.scrollingMode !== "carousel";
+const manyColumns = (c: Content): boolean =>
+  ["columnsDesktop", "columnsTablet", "columnsMobile"].some((key) => asNum(c[key], 1) > 1);
+
 /** Kolor i jego wersja na ciemnym tle; bez niej strona przelicza kolor sama. */
 const colors = (key: string, label: string, light = "", dark = ""): SchemaField[] => [
   { key, type: "color", label, inheritedValue: light || undefined },
@@ -211,17 +216,25 @@ export const RATED_LIST_SCHEMA: ReadonlyArray<SchemaField> = [
     } satisfies SchemaField,
   ].map((field): SchemaField => ({ ...field, tab: "style" })),
   ...look("Kolumny i odstępy", [
-    px("columnsDesktop", "Liczba kolumn", 1, 6, 1),
+    { ...px("columnsDesktop", "Liczba kolumn", 1, 6, 1), visibleWhen: stacked },
     {
       ...px("columnsTablet", "Liczba kolumn na tablecie", 1, 6, 1),
       inherited: (c) => ({ default: Math.min(asNumInRange(c.columnsDesktop, 1, 1, 6), 2) }),
+      visibleWhen: stacked,
     },
-    px("columnsMobile", "Liczba kolumn na telefonie", 1, 3, 1),
-    px("columnGapPx", "Odstęp kolumn (px)", 0, 120, 24),
-    px("rowGapPx", "Odstęp wierszy (px)", 0, 120, 28),
+    { ...px("columnsMobile", "Liczba kolumn na telefonie", 1, 3, 1), visibleWhen: stacked },
+    {
+      ...px("columnGapPx", "Odstęp kolumn (px)", 0, 120, 24),
+      visibleWhen: (c) => !stacked(c) || manyColumns(c),
+    },
+    {
+      ...px("rowGapPx", "Odstęp wierszy (px)", 0, 120, 28),
+      visibleWhen: (c) => stacked(c) && manyColumns(c),
+    },
     {
       ...px("itemSpacingPx", "Odstęp pozycji w jednej kolumnie (px)", 0, 80, 28),
       inherited: (c) => ({ default: Math.min(80, asNum(c.rowGapPx, 28)) }),
+      visibleWhen: (c) => (stacked(c) && !manyColumns(c)) || c.gridBorders === "between",
     },
     px("itemPaddingPx", "Margines wewnętrzny pozycji (px)", 0, 40, 0),
   ]),

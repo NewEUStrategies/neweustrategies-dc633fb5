@@ -264,7 +264,9 @@ export function ContactFormView({
   // Scoped CSS for per-instance font sizes. Empty (0) values are skipped so
   // Tailwind defaults still apply.
   const fontSizeCss = useMemo(() => {
-    const scope = `[data-cf-id="${formId}"].cf-inner`;
+    // Powtórzony atrybut: `!important` mają też rozmiary motywu (nagłówki na
+    // telefonie, etykiety, pola), więc rozstrzyga waga selektora.
+    const scope = `[data-cf-id="${formId}"].cf-inner${"[data-cf-id]".repeat(5)}`;
     const rules: string[] = [];
     // NOTE: `!important` is required so the per-instance font-size wins over
     // the theme `text-*` scale (`[data-theme-typography]` in styles.css) and any
@@ -273,11 +275,16 @@ export function ContactFormView({
       rules.push(`${scope} .cf-title{font-size:${titleSize}px !important;line-height:1.2;}`);
     if (descriptionSize > 0)
       rules.push(`${scope} .cf-subtitle{font-size:${descriptionSize}px !important;}`);
-    if (labelSize > 0) rules.push(`${scope} .cf-field-label{font-size:${labelSize}px !important;}`);
-    if (placeholderSize > 0)
+    if (labelSize > 0)
+      rules.push(`${scope} label:not(.cf-consent){font-size:${labelSize}px !important;}`);
+    if (placeholderSize > 0) {
       rules.push(
-        `${scope} :is(input.cf-input,select.cf-input){height:44px;font-size:${placeholderSize}px !important;line-height:1 !important;padding-top:0 !important;padding-bottom:0 !important;}${scope} textarea.cf-input{font-size:${placeholderSize}px !important;}${scope} .cf-input::placeholder{font-size:${placeholderSize}px !important;}`,
+        `${scope} .cf-input,${scope} .cf-input::placeholder{font-size:${placeholderSize}px !important;}`,
       );
+      // iOS przybliża stronę po wejściu w pole z pismem poniżej 16 px.
+      if (placeholderSize < 16)
+        rules.push(`@media (max-width:767px){${scope} .cf-input{font-size:16px !important;}}`);
+    }
     if (buttonFontSize > 0)
       rules.push(`${scope} .cf-submit{font-size:${buttonFontSize}px !important;}`);
     if (consentSize > 0) rules.push(`${scope} .cf-consent{font-size:${consentSize}px !important;}`);
@@ -292,7 +299,7 @@ export function ContactFormView({
     const pairs: Array<[string, string]> = [
       [".cf-title", "titleSize"],
       [".cf-subtitle", "descriptionSize"],
-      [".cf-field-label", "labelSize"],
+      ["label:not(.cf-consent)", "labelSize"],
       [".cf-input", "placeholderSize"],
       [".cf-submit", "buttonFontSize"],
       [".cf-consent", "consentSize"],
@@ -469,7 +476,11 @@ export function ContactFormView({
   );
 
   return (
-    <div className={`cf-shell cf-shell--${variant}`} style={shellStyle}>
+    <div
+      className={`cf-shell cf-shell--${variant}`}
+      style={shellStyle}
+      data-own-color={textColor ? "" : undefined}
+    >
       {fontSizeCss && <style dangerouslySetInnerHTML={{ __html: fontSizeCss }} />}
       {/* Image background layer */}
       {(bgImage || bgImageMobile) && (

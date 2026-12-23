@@ -969,7 +969,7 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     :where(.rl-wrap .rl-format){color:var(--gc-highlight, currentColor);}
     :where(.rl-wrap .rl-bookmark){color:var(--gc-bookmark-hover, currentColor);}
     :where(.rl-wrap .rl-read-more){color:var(--gc-highlight, currentColor);}
-    :where(.article-body a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]), .prose a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]), [data-cms-prose] a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"])){color:var(--gc-highlight, inherit);}
+    :where(.article-body a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]):not([data-slot="button"]), .prose a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]):not([data-slot="button"]), [data-cms-prose] a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]):not([data-slot="button"])){color:var(--gc-highlight, inherit);}
     :where(.review-star-bg){background:var(--gc-review-bg, transparent);}
     :where(.review-star-icon){color:var(--gc-review-icon, currentColor);}
     :where(.sponsor-label){color:var(--gc-sponsor-label, currentColor);font-family:var(--gc-sponsor-label-font, inherit);font-size:var(--gc-sponsor-label-size, inherit);font-weight:var(--gc-sponsor-label-weight, inherit);font-style:var(--gc-sponsor-label-style, inherit);text-decoration:var(--gc-sponsor-label-decoration, inherit);}
@@ -1045,16 +1045,20 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     /* Per-element hover (auto z isSlotHoverable).
        Gradient headings (.text-gradient-brand / .bg-clip-text) must stay
        transparent on hover, otherwise the solid hover color would hide
-       the gradient behind an opaque foreground. */
-    :where(main h1:hover:not(.text-gradient-brand):not(.bg-clip-text), article h1:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h1-hover, var(--gc-h1, inherit));}
-    :where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl)){color:var(--gc-h2-hover, var(--gc-h2, inherit));}
-    :where(main h3:hover:not(.text-gradient-brand):not(.bg-clip-text), article h3:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h3-hover, var(--gc-h3, inherit));}
-    :where(main h4:hover:not(.text-gradient-brand):not(.bg-clip-text), article h4:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h4-hover, var(--gc-h4, inherit));}
-    :where(main h5:hover:not(.text-gradient-brand):not(.bg-clip-text), article h5:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h5-hover, var(--gc-h5, inherit));}
-    :where(main h6:hover:not(.text-gradient-brand):not(.bg-clip-text), article h6:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h6-hover, var(--gc-h6, inherit));}
-
-    :where(main p:hover, article p:hover, main li:hover, article li:hover){color:var(--gc-body-text-hover, var(--gc-body-text, inherit));}
-    :where(main small:hover, article small:hover, section small:hover, .text-muted:hover, .muted:hover){color:var(--gc-body-text-muted-hover, var(--gc-body-text-muted, inherit));}
+       the gradient behind an opaque foreground.
+       Text rules sit in the same layer as the resting ones: outside it they
+       repainted text with its own utility color (white on a photo turned
+       dark under the cursor). */
+    @layer utilities {
+      :where(main h1:hover:not(.text-gradient-brand):not(.bg-clip-text), article h1:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h1-hover, var(--gc-h1, inherit));}
+      :where(main h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl), article h2:hover:not(.text-gradient-brand):not(.bg-clip-text):not(.cms-sl)){color:var(--gc-h2-hover, var(--gc-h2, inherit));}
+      :where(main h3:hover:not(.text-gradient-brand):not(.bg-clip-text), article h3:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h3-hover, var(--gc-h3, inherit));}
+      :where(main h4:hover:not(.text-gradient-brand):not(.bg-clip-text), article h4:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h4-hover, var(--gc-h4, inherit));}
+      :where(main h5:hover:not(.text-gradient-brand):not(.bg-clip-text), article h5:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h5-hover, var(--gc-h5, inherit));}
+      :where(main h6:hover:not(.text-gradient-brand):not(.bg-clip-text), article h6:hover:not(.text-gradient-brand):not(.bg-clip-text)){color:var(--gc-h6-hover, var(--gc-h6, inherit));}
+      :where(main p:hover, article p:hover, main li:hover, article li:hover){color:var(--gc-body-text-hover, var(--gc-body-text, inherit));}
+      :where(main small:hover, article small:hover, section small:hover, .text-muted:hover, .muted:hover){color:var(--gc-body-text-muted-hover, var(--gc-body-text-muted, inherit));}
+    }
     :where(.sponsor-label:hover){color:var(--gc-sponsor-label-hover, var(--gc-sponsor-label, currentColor));}
     :where(.popular-counter:hover){color:var(--gc-popular-counter-hover, var(--gc-popular-counter, currentColor));}
     :where(.live-blog-dot:hover){color:var(--gc-live-blog-hover, var(--gc-live-blog, currentColor));background:var(--gc-live-blog-hover, var(--gc-live-blog, transparent));}

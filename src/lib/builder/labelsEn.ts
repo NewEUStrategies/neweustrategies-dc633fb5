@@ -549,8 +549,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Logowanie przez Google": "Sign in with Google",
   losowo: "random",
   łupkowy: "Slate",
-  "Ma pierwszeństwo przed polem „Rozmiar” i jest taki sam na każdym ekranie.":
-    "Takes precedence over the “Size” field and is the same on every screen.",
+  "Ma pierwszeństwo przed polem „Rozmiar”. Na telefonie duży nagłówek zmniejsza się, żeby zmieścić się na ekranie.":
+    "Takes precedence over the “Size” field. On a phone, a large heading shrinks to fit the screen.",
   "Macierz ryzyka": "Risk matrix",
   malejąco: "descending",
   "mała karta": "small card",
@@ -1303,7 +1303,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "z ikoną na środku": "with a centred icon",
   "z lewej": "on the left",
   "z motywu": "from the theme",
-  "z motywu (według poziomu)": "from the theme (by level)",
+  "z motywu (jak tytuły wpisów)": "from the theme (like post titles)",
   "z obramowaniem": "with a border",
   "z opcji motywu": "from the theme options",
   "z wariantu": "from the variant",

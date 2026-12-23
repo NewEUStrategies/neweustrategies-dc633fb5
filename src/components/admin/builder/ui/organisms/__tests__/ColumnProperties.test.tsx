@@ -11,7 +11,7 @@
 //  2. KOLORY SĄ PER TRYB - dokładnie jak w panelu widgetu.
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { ColumnNode, Mode } from "@/lib/builder/types";
 import { themedColorStyle } from "@/test/builder/panels";
 import { ColumnProperties } from "../ColumnProperties";
@@ -147,17 +147,26 @@ describe("ColumnProperties - wyrównanie zawartości", () => {
     expect(screen.getByText(`builder.columnProps.${key}`)).toBeInTheDocument();
   });
 
-  it("wybór wyrównania zapisuje się w stylu kolumny", () => {
-    const { seen } = renderPanel();
-    const buttons = screen
-      .getAllByRole("button")
-      .filter((b) => /builder.columnProps.(start|center|end|stretch)/.test(b.textContent ?? ""));
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const b of buttons) fireEvent.click(b);
-    expect(seen.length).toBeGreaterThan(0);
-    // Każde wyrównanie zapisuje wartość, nie `undefined` - inaczej kolumna
-    // cicho wracałaby do domyślnego układu.
-    for (const node of seen) expect(JSON.stringify(node.style ?? {})).not.toContain("undefined");
+  const option = (group: string, label: string) =>
+    within(screen.getByRole("group", { name: `builder.columnProps.${group}` })).getByRole(
+      "button",
+      { name: label },
+    );
+
+  it("bez wyboru zaznaczone jest „Auto”, a nie „Lewo” - treść stoi wtedy na środku", () => {
+    renderPanel();
+    expect(option("hAlign", "builder.common.autoAlign")).toHaveAttribute("aria-pressed", "true");
+    expect(option("hAlign", "builder.common.left")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("wyrównanie zapisuje się w kolumnie, a „Auto” je zdejmuje", () => {
+    const { node } = renderPanel();
+    fireEvent.click(option("hAlign", "builder.common.left"));
+    expect(node()?.contentAlign).toBe("start");
+    fireEvent.click(option("vAlign", "builder.common.bottom"));
+    expect(node()?.verticalAlign).toBe("end");
+    fireEvent.click(option("hAlign", "builder.common.autoAlign"));
+    expect(node()?.contentAlign).toBeUndefined();
   });
 });
 

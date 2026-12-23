@@ -166,9 +166,10 @@ export function PromoCard({
       <div className="pcx-overlay" aria-hidden="true" />
 
       <div
+        data-own-color=""
         style={contentStyle}
         className={cn(
-          "pcx-content z-10 flex flex-col justify-end gap-1 p-5 sm:p-6",
+          "pcx-content z-10 flex flex-col justify-end gap-1 p-5 text-white sm:p-6",
           align === "center" ? "items-center text-center" : "items-start text-left",
         )}
       >

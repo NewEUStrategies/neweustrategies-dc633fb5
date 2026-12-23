@@ -99,6 +99,50 @@ describe("kolumna zwykła (nie pasek narzędzi)", () => {
     expect(kolumna(container)?.className).toContain(klasa);
   });
 
+  // Ramki widgetów mają pełną szerokość kolumny, więc samo `items-*` ich nie
+  // przesuwa - wyrównanie dochodzi do nich zmienną.
+  it.each([
+    ["start", "flex-start"],
+    ["center", "center"],
+    ["end", "flex-end"],
+  ] as const)("contentAlign=%s dochodzi do widgetów zmienną", (contentAlign, css) => {
+    const { container } = render(column("k", trescBlokowa, { contentAlign }));
+    expect(kolumna(container)?.style.getPropertyValue("--nes-col-align")).toBe(css);
+    const shell = container.querySelector<HTMLElement>('[data-w-id="w1"]');
+    expect(shell?.style.alignItems).toBe("var(--nes-col-align, center)");
+  });
+
+  it("bez wyboru kolumna nie narzuca wyrównania ani wysokości", () => {
+    const { container } = render(column("k", trescBlokowa));
+    expect(kolumna(container)?.style.getPropertyValue("--nes-col-align")).toBe("");
+    expect(kolumna(container)?.style.height).toBe("");
+  });
+
+  it.each(["center", "end", "stretch"] as const)(
+    "verticalAlign=%s wypełnia wysokość wiersza - inaczej nie ma się gdzie przesunąć",
+    (verticalAlign) => {
+      const { container } = render(column("k", trescBlokowa, { verticalAlign }));
+      expect(kolumna(container)?.style.height).toBe("100%");
+    },
+  );
+
+  it.each([
+    ["center", false],
+    ["stretch", true],
+  ] as const)("jedyny widget przy verticalAlign=%s: rozciągnięty %s", (verticalAlign, fills) => {
+    const { container } = render(column("k", [widget("w1", "text")], { verticalAlign }));
+    const frame = container.querySelector('[data-widget-id="w1"]');
+    expect(frame?.className.split(" ").includes("flex-1")).toBe(fills);
+  });
+
+  it.each([
+    ["#c02040", ""],
+    [undefined, null],
+  ])("kolor tekstu %s: znacznik własnego koloru", (textColor, mark) => {
+    const { container } = render(column("k", trescBlokowa, { style: { textColor } }));
+    expect(kolumna(container)?.getAttribute("data-own-color")).toBe(mark);
+  });
+
   it("jeden widget kompaktowy to JESZCZE nie pasek narzędzi (potrzeba dwóch)", () => {
     const { container } = render(column("k", [widget("w1", "button", { content: {} })]));
     // Zestaw klas „zwykły", nie „paskowy": osi poprzecznej items-*, nie justify-*.

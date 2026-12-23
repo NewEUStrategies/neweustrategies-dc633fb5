@@ -111,7 +111,7 @@ export function CoverOverlayCard({
           } as CSSProperties
         }
       >
-        <div className="p-4 sm:p-6">
+        <div data-own-color="" className="p-4 text-white sm:p-6">
           {dateLabel ? (
             dateTime ? (
               <time dateTime={dateTime} className="block text-xs text-white/90">

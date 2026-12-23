@@ -706,13 +706,14 @@ export function WidgetProperties({
                 <PropField label={t("builder.widgetProps.contentAlign")}>
                   <SegmentedControl
                     label={t("builder.widgetProps.contentAlign")}
-                    value={widget.advanced?.contentAlign ?? "start"}
+                    value={widget.advanced?.contentAlign ?? "auto"}
                     onChange={(align) =>
                       setAdvanced((a) => {
-                        a.contentAlign = align === "start" ? undefined : align;
+                        a.contentAlign = align === "auto" ? undefined : align;
                       })
                     }
                     options={[
+                      { value: "auto", label: t("builder.common.autoAlign") },
                       { value: "start", label: t("builder.common.left") },
                       { value: "center", label: t("builder.common.center") },
                       { value: "end", label: t("builder.common.right") },

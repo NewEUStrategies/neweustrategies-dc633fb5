@@ -2,6 +2,7 @@
 // real WidgetView (which also exercises the wrap/style/animation layer) and
 // asserts the actual DOM each widget produces: tags, sanitisation, link
 // safety, i18n fallback and the major per-widget variant branches.
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -136,10 +137,38 @@ describe("heading", () => {
     expect(container.textContent).toContain("TylkoPL");
   });
 
+  // Rozmiar stoi w stylu elementu, bo klasa rozmiaru przegrywa z regułami
+  // nagłówków z arkusza: „duży", „bardzo duży" i „największy" były równe.
+  it("każda pozycja pola „Rozmiar” daje większy nagłówek niż poprzednia", () => {
+    const theme: Record<string, number> = { h1: 44, h2: 34, h3: 26, h5: 18 };
+    const sizes = ["sm", "md", "lg", "xl", "display"].map((sizePreset) => {
+      const { container, unmount } = renderNode("heading", { text_pl: "Rozmiar", sizePreset });
+      const { style } = container.querySelector("h2")!;
+      expect(style.getPropertyValue("--cms-heading-size")).toBe(style.fontSize);
+      const [, level, times = "1"] = /var\(--fs-(h\d), \d+px\)(?: \* ([\d.]+))?/.exec(
+        style.fontSize,
+      )!;
+      unmount();
+      return theme[level] * Number(times);
+    });
+    expect(sizes).toEqual([...new Set(sizes)].sort((a, b) => a - b));
+  });
+
+  it("telefon zmniejsza duży nagłówek, ale nie powiększa mniejszego", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    const phone = css.matchAll(
+      /\[data-builder-renderer\]\S* h[1-3]:not\(\.cms-post-title[^{]*\{\s*font-size: ([^;]+) !important;/g,
+    );
+    const sizes = [...phone].map(([, size]) => size);
+    expect(sizes).toHaveLength(6);
+    for (const size of sizes) expect(size).toContain("min(var(--cms-heading-size, 100vw),");
+  });
+
   it("supports a custom pixel size + weight", () => {
     const { container } = renderNode("heading", { text_pl: "Big", sizePx: 48, titleWeight: "800" });
     const h = container.querySelector("h2");
-    expect(h?.getAttribute("style")).toContain("48px");
+    expect(h?.style.fontSize).toBe("48px");
+    expect(h?.style.getPropertyValue("--cms-heading-size")).toBe("48px");
   });
 });
 

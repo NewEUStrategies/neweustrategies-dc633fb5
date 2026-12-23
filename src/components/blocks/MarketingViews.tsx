@@ -153,16 +153,17 @@ export function HeroView({
 type CtaVariant = "primary" | "muted" | "gradient" | "outline";
 
 const CTA_CONTAINER: Record<CtaVariant, string> = {
-  primary: "bg-primary text-primary-foreground",
+  primary: "bg-brand text-brand-foreground",
   muted: "bg-muted text-foreground",
-  gradient: "bg-gradient-to-br from-primary via-primary/80 to-primary/60 text-primary-foreground",
+  gradient:
+    "bg-gradient-to-br from-brand via-brand/80 to-brand/60 text-brand-foreground dark:to-brand/80",
   outline: "border-2 border-primary text-foreground",
 };
 
 const CTA_BUTTON: Record<CtaVariant, string> = {
-  primary: "bg-primary-foreground text-primary hover:bg-primary-foreground/90",
+  primary: "bg-white text-brand-foreground hover:bg-white/90",
   muted: "bg-primary text-primary-foreground hover:bg-primary/90",
-  gradient: "bg-white text-primary hover:bg-white/90",
+  gradient: "bg-white text-brand-foreground hover:bg-white/90",
   outline: "bg-primary text-primary-foreground hover:bg-primary/90",
 };
 
@@ -192,6 +193,7 @@ export function CtaSectionView({
         CTA_CONTAINER[variant],
         cls ?? "",
       ].join(" ")}
+      data-own-color={variant === "primary" || variant === "gradient" ? "" : undefined}
     >
       {title ? <h2 className="font-serif text-2xl md:text-3xl font-bold">{title}</h2> : null}
       {description ? (
@@ -203,7 +205,7 @@ export function CtaSectionView({
         <AppLink
           href={ctaHref}
           className={[
-            "mt-2 inline-flex items-center justify-center px-6 py-3 rounded-lg text-sm font-semibold transition-colors",
+            "cms-button mt-2 inline-flex items-center justify-center px-6 py-3 rounded-lg text-sm font-semibold transition-colors",
             CTA_BUTTON[variant],
           ].join(" ")}
         >

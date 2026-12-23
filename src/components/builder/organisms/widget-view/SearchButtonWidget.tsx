@@ -718,6 +718,7 @@ export function SearchButtonWidget({
         {
           overflow: "visible",
           "--search-h": `${h}px`,
+          "--field-radius": `${Math.min(radius, 6)}px`,
           fontFamily:
             '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
         } as React.CSSProperties
@@ -785,7 +786,6 @@ export function SearchButtonWidget({
           style={{
             height: `${h}px`,
             minHeight: `${h}px`,
-            borderRadius: `${Math.min(radius, 6)}px`,
             // Rozmiar pól formularzy jest ujednolicony globalnie (13px);
             // konfiguracja widgetu nie może rozjeżdżać typografii formularzy.
             fontSize: "16px",

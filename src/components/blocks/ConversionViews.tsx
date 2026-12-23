@@ -297,7 +297,7 @@ export function BannerImageView({
                 "cms-button inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors mt-2",
                 theme === "light"
                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "bg-white text-foreground hover:bg-white/90",
+                  : "bg-white text-brand-foreground hover:bg-white/90",
               ].join(" ")}
             >
               {ctaLabel}

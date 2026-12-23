@@ -341,17 +341,33 @@ export function ShapeDivider({ s, position }: DividerProps): ReactElement | null
 
 // ---------- typography ----------
 
+/** Karty z własnym tłem - ten sam zestaw co przy `[data-own-color]` w styles.css. */
+const OWN_SURFACE = ":is(.bg-card,.bg-background,.bg-popover,.bg-muted)";
+
+/** Kolor tytułów widgetów (`--td-bh`) i wpisów (`--td-pt`), także pod kursorem. */
+const headingVars = (selector: string, color: string): string =>
+  `${selector}{--td-bh-color:${color};--td-pt-color:${color};--td-pt-hover:${color};}`;
+
 /** Scoped CSS string applied via <style> tag. Targets descendants of the wrapper. */
 export function typographyCss(scopeAttr: string, t: TypographySettings | undefined): string {
   if (!t) return "";
   const sel = `[data-sec-id="${scopeAttr}"]`;
   const lines: string[] = [];
   // Etykieta sekcji (`h2.cms-sl`) trzyma kolor dawnego `span`; `:where()` bez wzrostu wagi.
-  if (t.headingColor)
-    lines.push(`${sel} :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl)){color:${t.headingColor};}`);
+  // Tytuły widgetów i wpisów mają w motywie regułę o większej wadze - do nich
+  // kolor dochodzi zmiennymi. Karta z własnym tłem zostaje przy kolorze motywu.
+  if (t.headingColor) {
+    lines.push(
+      `${sel} :is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,${OWN_SURFACE} *)){color:${t.headingColor};}`,
+      headingVars(`${sel}[data-sec-id]`, t.headingColor),
+      headingVars(`${sel} ${OWN_SURFACE}`, "var(--foreground)"),
+    );
+  }
   if (t.textColor) lines.push(`${sel}{color:${t.textColor};}`);
-  if (t.linkColor) lines.push(`${sel} a{color:${t.linkColor};}`);
-  if (t.linkHoverColor) lines.push(`${sel} a:hover{color:${t.linkHoverColor};}`);
+  // Te same wyjątki co w regule linków motywu: przycisk trzyma swój kolor.
+  const link = `${sel} a:not(.btn,[class*="button"],[class*="bg-brand"],[class*="bg-gradient"])`;
+  if (t.linkColor) lines.push(`${link}{color:${t.linkColor};}`);
+  if (t.linkHoverColor) lines.push(`${link}:hover{color:${t.linkHoverColor};}`);
   return lines.join("\n");
 }
 

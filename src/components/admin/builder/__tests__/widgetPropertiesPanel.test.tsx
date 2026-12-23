@@ -733,6 +733,7 @@ describe("WidgetProperties - zakładka zaawansowana", () => {
   });
 
   it.each([
+    ["builder.common.left", "start"],
     ["builder.common.center", "center"],
     ["builder.common.right", "end"],
   ])("wyrównanie treści %s zapisuje się", (label, expected) => {
@@ -742,10 +743,10 @@ describe("WidgetProperties - zakładka zaawansowana", () => {
     expect(node()?.advanced?.contentAlign).toBe(expected);
   });
 
-  it("wyrównanie do lewej czyści klucz (to wartość domyślna)", () => {
+  it("„Auto” czyści wyrównanie treści - bez wyboru treść stoi na środku, nie z lewej", () => {
     const { node } = renderPanel(widgetOf({ advanced: { contentAlign: "center" } }));
     openAdvanced();
-    fireEvent.click(buttonByText("builder.common.left"));
+    fireEvent.click(buttonByText("builder.common.autoAlign"));
     expect(node()?.advanced?.contentAlign).toBeUndefined();
   });
 

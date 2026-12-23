@@ -889,7 +889,7 @@ describe("contact-form: styl i tło z panelu", () => {
   it.each([
     ["titleSize", ".cf-title"],
     ["descriptionSize", ".cf-subtitle"],
-    ["labelSize", ".cf-field-label"],
+    ["labelSize", "label:not(.cf-consent)"],
     ["placeholderSize", ".cf-input"],
     ["buttonFontSize", ".cf-submit"],
     ["consentSize", ".cf-consent"],

@@ -272,15 +272,16 @@ export const FIT_CONTENT_WIDGETS: ReadonlySet<string> = new Set([
 /**
  * Szerokość i położenie w poziomie widgetu stojącego we własnym wierszu
  * kolumny. Marginesy `auto`, nie `align-self`: arkusz telefonu wymusza na
- * ramkach `align-self: stretch`. „Do lewej" to położenie domyślne, a węższa
- * ramka bez własnego wyboru słucha wyrównania kolumny.
+ * ramkach `align-self: stretch`. Treść w pełnej ramce stoi domyślnie na środku,
+ * więc „do lewej" też zwija ramkę do treści. Węższa ramka bez własnego wyboru
+ * słucha wyrównania kolumny.
  */
 export function blockFrameHorizontal(
   node: WidgetNode,
   width: CSSProperties["width"],
 ): CSSProperties {
   const justify = node.style?.selfJustify;
-  const anchored = justify === "center" || justify === "end";
+  const anchored = justify === "start" || justify === "center" || justify === "end";
   const wrapped =
     width === "auto" &&
     FIT_CONTENT_WIDGETS.has(node.type) &&
@@ -289,9 +290,8 @@ export function blockFrameHorizontal(
   if (wrapped) css.width = "fit-content";
   if (css.width === "100%") return { ...css, alignSelf: "stretch", justifySelf: "stretch" };
   css.alignSelf = undefined;
-  if (anchored) css.marginLeft = "auto";
-  if (justify === "center") css.marginRight = "auto";
-  if (justify === "start") css.marginRight = "auto";
+  if (justify === "center" || justify === "end") css.marginLeft = "auto";
+  if (justify === "start" || justify === "center") css.marginRight = "auto";
   return css;
 }
 

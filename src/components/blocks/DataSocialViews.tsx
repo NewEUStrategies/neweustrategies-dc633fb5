@@ -376,7 +376,7 @@ const ALERT_STYLES: Record<
   },
   warning: {
     bg: "bg-brand/10 dark:bg-brand/30",
-    text: "text-brand-ink dark:text-brand",
+    text: "text-foreground",
     border: "border-brand/25 dark:border-brand/50",
     icon: AlertTriangle,
   },
@@ -440,7 +440,7 @@ export function AlertBannerView({
         {ctaLabel && ctaHref ? (
           <AppLink
             href={ctaHref}
-            className="inline-block mt-1 text-xs font-semibold underline underline-offset-2 hover:no-underline"
+            className="cms-button inline-block mt-1 text-xs font-semibold underline underline-offset-2 hover:no-underline"
           >
             {ctaLabel}
           </AppLink>

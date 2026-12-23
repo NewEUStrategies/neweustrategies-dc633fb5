@@ -183,6 +183,7 @@ export function TravelRouteCard({
   return (
     <div
       data-travel-route-card=""
+      data-own-color=""
       style={frameStyle}
       className={cn(
         "relative isolate flex w-full items-end overflow-hidden p-6 text-white shadow-lg",

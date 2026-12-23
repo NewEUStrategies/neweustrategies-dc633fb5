@@ -729,6 +729,10 @@ export function renderSimpleWidget(
         };
       };
 
+      // Własny kolor kafelka ma dojść do rysunku - bez znacznika motyw maluje
+      // go wspólnym kolorem ikon.
+      const inheritIcon = (style: CSSProperties): "" | undefined => (style.color ? "" : undefined);
+
       const linksSource = asOneOf(c.linksSource, ["auto", "global", "own"] as const, "auto");
       const hrefOf = (
         k: string,
@@ -867,6 +871,7 @@ export function renderSimpleWidget(
                 >
                   <span
                     className={`${SB_CHIP} inline-flex items-center justify-center ${radiusCls} shrink-0 transition-colors`}
+                    data-icon-inherit={inheritIcon(chipStyle(k, Boolean(href)))}
                     style={chipStyle(k, Boolean(href))}
                   >
                     <Cmp size={size} />
@@ -958,6 +963,7 @@ export function renderSimpleWidget(
                     target={isExternal ? "_blank" : undefined}
                     rel={isExternal ? "noopener noreferrer" : undefined}
                     className={cls}
+                    data-icon-inherit={inheritIcon(style)}
                     style={style}
                   >
                     <Cmp size={size} />

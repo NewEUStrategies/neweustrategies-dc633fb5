@@ -1689,7 +1689,10 @@ function CinematicOverlayVariant(p: VariantProps) {
           }}
         />
         {/* Text */}
-        <div className="absolute inset-x-0 bottom-0 p-5 md:p-8 lg:p-10 text-white">
+        <div
+          data-own-color=""
+          className="absolute inset-x-0 bottom-0 p-5 md:p-8 lg:p-10 text-white"
+        >
           {/* Tytuł tego wariantu nie ma klasy `text-*`: bez rozmiaru slidera
               bierze skalę H3 motywu (`h3` - szacunek bylinu w `styles.css`),
               z rozmiarem slidera - jego wartość (`--abl-title-fs` instancji). */}
@@ -1986,6 +1989,7 @@ function MinimalStripVariant(p: VariantProps) {
         )}
         {/* Bottom caption strip */}
         <div
+          data-own-color=""
           className="absolute inset-x-0 bottom-0 p-3 md:p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white"
           data-author-title-scope={p.showAuthor ? "" : undefined}
         >

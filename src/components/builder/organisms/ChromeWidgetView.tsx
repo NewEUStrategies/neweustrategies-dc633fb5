@@ -73,6 +73,7 @@ import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { LinkOrText } from "@/components/atoms/LinkOrText";
 import { asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { realHref } from "@/lib/content/linkAddress";
+import { readableForeground } from "@/lib/a11y/contrast";
 import {
   styleToCSS,
   getWidgetFrameStyle,
@@ -126,6 +127,24 @@ export interface WidgetViewProps {
  * `[data-newsletter-preview]`. Prop przekazujemy już teraz, bo jest opcjonalny,
  * więc typuje się i przed, i po scaleniu.
  */
+interface HeadingSize {
+  readonly fontSize: string;
+  readonly lineHeight: string | number;
+}
+
+/**
+ * Pole „Rozmiar" widgetu „Nagłówek": skala nagłówków z Opcji motywu. Styl stoi
+ * na elemencie, bo klasy rozmiaru przegrywają z regułami nagłówków z arkusza
+ * (`duży`, `bardzo duży` i `największy` dawały jeden rozmiar, mniejszy od średniego).
+ */
+const HEADING_SIZES: Readonly<Record<string, HeadingSize>> = {
+  sm: { fontSize: "var(--fs-h5, 18px)", lineHeight: "var(--lh-h5, 1.4)" },
+  md: { fontSize: "var(--fs-h3, 26px)", lineHeight: "var(--lh-h3, 1.25)" },
+  lg: { fontSize: "var(--fs-h2, 34px)", lineHeight: "var(--lh-h2, 1.2)" },
+  xl: { fontSize: "var(--fs-h1, 44px)", lineHeight: "var(--lh-h1, 1.15)" },
+  display: { fontSize: "calc(var(--fs-h1, 44px) * 1.4)", lineHeight: 1.1 },
+};
+
 type NewsletterLiveProps = React.ComponentProps<typeof NewsletterFormLive> & {
   previewMode?: boolean;
 };
@@ -507,7 +526,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         style={{
           display: "flex",
           flexDirection: "column",
-          alignItems: styleAlignItems ?? (fillsColumn ? "stretch" : "center"),
+          alignItems: styleAlignItems ?? (fillsColumn ? "stretch" : "var(--nes-col-align, center)"),
           justifyContent: isCompactWidget ? "center" : "flex-start",
           width: "100%",
           minWidth: 0,
@@ -747,10 +766,9 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const subtitle = pickI18n(c, "subtitle", lang);
       const tag = (getStr(c, "tag") || "h2") as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
       const variant = getStr(c, "variant") || "default";
-      // Rozróżniamy "user nic nie ustawił" od "user wybrał md" - fallback do
-      // globalnych ustawień Theme Design (superadmin) tylko gdy pole jest puste.
-      const sizePresetRaw = getStr(c, "sizePreset");
-      const sizePreset = sizePresetRaw || "md";
+      // Bez wyboru obowiązuje „Post title" z Theme Design, a nie rozmiar średni.
+      const preset = getStr(c, "sizePreset");
+      const presetSize = Object.hasOwn(HEADING_SIZES, preset) ? HEADING_SIZES[preset] : undefined;
       const sizePx = getNum(c, "sizePx", 0);
       const titleWeight = getStr(c, "titleWeight");
       const subtitleSizePx = getNum(c, "subtitleSizePx", 0);
@@ -759,22 +777,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const iconName = getStr(c, "iconName");
       const iconPos = getStr(c, "iconPosition") || "left";
-      const usePx = sizePx > 0;
-      // Jeśli widget nie ma własnego sizePx ANI preset nie jest wybrany
-      // ręcznie, dziedziczymy globalny "Post title" z Theme Design.
-      const useGlobalTitle = !usePx && !sizePresetRaw;
-      const sizeCls =
-        usePx || useGlobalTitle
-          ? ""
-          : sizePreset === "sm"
-            ? "text-xl"
-            : sizePreset === "lg"
-              ? "text-4xl"
-              : sizePreset === "xl"
-                ? "text-5xl"
-                : sizePreset === "display"
-                  ? "text-6xl md:text-7xl"
-                  : "text-3xl";
+      const chosenSize: HeadingSize | undefined =
+        sizePx > 0 ? { fontSize: `${sizePx}px`, lineHeight: 1.1 } : presetSize;
       const gradientFrom = getStr(c, "gradientFrom");
       const gradientTo = getStr(c, "gradientTo");
       const gradientAngle = getNum(c, "gradientAngle", 90);
@@ -784,27 +788,31 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const variantCls =
         variant === "gradient"
           ? customGradient
-            ? "bg-clip-text text-transparent"
+            ? "bg-clip-text"
             : "text-gradient-brand"
           : variant === "outlined"
-            ? "[-webkit-text-stroke:1px_currentColor] text-transparent"
+            ? "[-webkit-text-stroke:1px_currentColor]"
             : variant === "highlight"
               ? `${highlightColor ? "" : "decoration-brand"} decoration-4 underline-offset-4 underline`
-              : variant === "uppercase"
-                ? "uppercase tracking-widest"
-                : variant === "serif"
-                  ? "font-serif"
-                  : "";
-      const headCls = `font-display ${sizeCls} ${variantCls}`.trim();
+              : variant === "serif"
+                ? "font-serif"
+                : "";
+      const headCls = `font-display ${variantCls}`.trim();
       const headStyle: React.CSSProperties = {
-        ...(usePx
-          ? { fontSize: `${sizePx}px`, lineHeight: 1.1 }
-          : useGlobalTitle
-            ? { fontSize: "var(--td-pt-size, 15px)", lineHeight: "var(--td-pt-lh, 1.3)" }
-            : {}),
+        ...(chosenSize
+          ? { ...chosenSize, ["--cms-heading-size" as string]: chosenSize.fontSize }
+          : { fontSize: "var(--td-pt-size, 15px)", lineHeight: "var(--td-pt-lh, 1.3)" }),
         fontWeight: (titleWeight
           ? titleWeight
           : "var(--td-pt-weight, 600)") as React.CSSProperties["fontWeight"],
+        // W stylu, nie klasą: reguły tytułów motywu ustawiają kolor i wielkość
+        // liter poza warstwami CSS, więc klasy narzędziowe przegrywały.
+        ...(variant === "gradient" || variant === "outlined"
+          ? { WebkitTextFillColor: "transparent" }
+          : {}),
+        ...(variant === "uppercase"
+          ? { textTransform: "uppercase" as const, letterSpacing: "0.1em" }
+          : {}),
         ...(customGradient
           ? {
               backgroundImage: `linear-gradient(${gradientAngle}deg, ${gradientFrom}, ${gradientTo})`,
@@ -843,7 +851,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         <span
           className={`inline-flex items-center gap-2 ${iconPos === "right" ? "flex-row-reverse" : ""}`}
         >
-          {Icon && <Icon size={28} className="opacity-80" />}
+          {Icon && <Icon size={28} className="shrink-0 opacity-80" />}
           <span className="contents">{inner}</span>
         </span>
       );
@@ -940,7 +948,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           : variant === "ghost"
             ? "hover:bg-muted"
             : variant === "gradient"
-              ? "bg-gradient-brand text-white hover:opacity-90"
+              ? "bg-gradient-brand text-brand-foreground hover:opacity-90"
               : variant === "soft"
                 ? "bg-brand/10 text-brand hover:bg-brand/20"
                 : variant === "link"
@@ -953,7 +961,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           : size === "lg"
             ? "px-7 py-3 text-base"
             : "px-3.5 py-2 text-xs";
-      const cls = `inline-flex items-center justify-center gap-2 rounded-md font-medium leading-none transition ${fullWidth ? "w-full" : "w-auto"} h-full ${sizeCls} ${variantCls} ${iconPos === "right" ? "flex-row-reverse" : ""}`;
+      // `cms-button`: link-przycisk nie bierze koloru linków z treści artykułu.
+      const cls = `${variant === "link" ? "" : "cms-button "}inline-flex items-center justify-center gap-2 rounded-md font-medium leading-none transition ${fullWidth ? "w-full" : "w-auto"} h-full ${sizeCls} ${variantCls} ${iconPos === "right" ? "flex-row-reverse" : ""}`;
       const btnGradFrom = getStr(c, "gradientFrom");
       const btnGradTo = getStr(c, "gradientTo");
       const btnGradAngle = getNum(c, "gradientAngle", 90);
@@ -963,13 +972,12 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const btnStyle: React.CSSProperties = {};
       if (variant === "gradient" && btnGradFrom && btnGradTo) {
         btnStyle.backgroundImage = `linear-gradient(${btnGradAngle}deg, ${btnGradFrom}, ${btnGradTo})`;
+        btnStyle.color = readableForeground(btnGradFrom, "#ffffff");
       }
       if (btnBgColor && (variant === "primary" || variant === "soft" || variant === "outline")) {
         btnStyle.backgroundColor = btnBgColor;
       }
-      if (btnTextColor && variant !== "gradient") {
-        btnStyle.color = btnTextColor;
-      }
+      if (btnTextColor) btnStyle.color = btnTextColor;
       if (btnBorderColor && variant === "outline") {
         btnStyle.borderColor = btnBorderColor;
       }
@@ -1106,7 +1114,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const align = getStr(c, "align") || "between";
       const containerCls =
         variant === "gradient"
-          ? "bg-gradient-brand text-white rounded-xl p-8"
+          ? "bg-gradient-brand text-brand-foreground rounded-xl p-8"
           : variant === "bar"
             ? "bg-brand text-brand-foreground rounded-md py-3 px-5"
             : variant === "card"
@@ -1130,7 +1138,16 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         containerStyle.backgroundImage = `linear-gradient(${ctaGradientAngle}deg, ${ctaBgFrom}, ${ctaBgTo})`;
       }
       if (variant !== "gradient" && ctaBgColor) containerStyle.backgroundColor = ctaBgColor;
-      if (ctaTextColor) containerStyle.color = ctaTextColor;
+      // Bez wybranego koloru tekst sam dobiera się do własnego tła.
+      const ownBg = variant === "gradient" ? ctaBgTo && ctaBgFrom : ctaBgColor;
+      const textColor =
+        ctaTextColor ||
+        (ownBg &&
+          readableForeground(
+            ownBg,
+            variant === "card" ? "var(--card-foreground)" : "var(--brand-foreground)",
+          ));
+      if (textColor) containerStyle.color = textColor;
       const hasContainerStyle = Object.keys(containerStyle).length > 0;
       const ctaBtnCls =
         "inline-flex items-center justify-center w-full h-full bg-brand-foreground text-brand px-3.5 py-2 rounded font-medium text-xs leading-none";
@@ -1170,7 +1187,11 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         </ResizableBox>
       );
       return wrap(
-        <div className={containerCls} style={hasContainerStyle ? containerStyle : undefined}>
+        <div
+          className={containerCls}
+          style={hasContainerStyle ? containerStyle : undefined}
+          data-own-color={variant !== "card" || textColor ? "" : undefined}
+        >
           <div className={layoutCls}>
             <div className="space-y-1">
               {canEdit ? (

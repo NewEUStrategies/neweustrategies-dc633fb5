@@ -474,6 +474,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       const card = (
         <div
           className="relative p-6 rounded"
+          data-own-color=""
           style={{
             background: cardBg,
             color: cardText,

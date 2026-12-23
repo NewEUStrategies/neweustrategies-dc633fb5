@@ -1330,6 +1330,7 @@ const RenderSection = memo(function RenderSection({
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       data-ab-experiment={section.advanced?.abTest?.experimentId}
       data-ab-variant={section.advanced?.abTest?.variant}
+      data-own-color={section.typography?.textColor ? "" : undefined}
       className={`min-w-0 max-w-full overflow-hidden ${sanitizeCssClass(section.advanced?.cssClass) ?? ""}`.trim()}
       style={wrapStyle}
     >
@@ -1568,6 +1569,9 @@ function columnColor(raw: unknown): { flat?: string; light?: string; dark?: stri
   return { flat: safeWidgetColor(raw) || undefined };
 }
 
+/** Wyrównanie kolumny dochodzi do widgetów zmienną - ich ramki mają pełną szerokość. */
+const COLUMN_ALIGN_ITEMS = { start: "flex-start", center: "center", end: "flex-end" } as const;
+
 const RenderColumn = memo(function RenderColumn({
   column,
   lang,
@@ -1623,6 +1627,9 @@ const RenderColumn = memo(function RenderColumn({
           ? "justify-stretch"
           : "justify-start";
 
+  // Pasek narzędzi zajmuje `justify-*` na oś poziomą, więc w pionie przesuwa go margines.
+  const toolbarPosition = va === "center" ? "my-auto" : va === "end" ? "mt-auto" : "";
+
   // Group consecutive widgets sharing inline flow into one row.
   const groups = useMemo(() => {
     const result: Array<{ inline: boolean; items: typeof visibleChildren }> = [];
@@ -1638,8 +1645,14 @@ const RenderColumn = memo(function RenderColumn({
     }
     return result;
   }, [visibleChildren, isToolbar]);
+  // Widget rozciągnięty na całą wysokość nie miałby dokąd się przesunąć.
   const onlyOneBlock =
-    !isToolbar && groups.length === 1 && !groups[0].inline && groups[0].items.length === 1;
+    !isToolbar &&
+    va !== "center" &&
+    va !== "end" &&
+    groups.length === 1 &&
+    !groups[0].inline &&
+    groups[0].items.length === 1;
 
   const handleWidgetContentChange = useCallback(
     (widgetId: string, key: string, value: string | number) => {
@@ -1671,8 +1684,14 @@ const RenderColumn = memo(function RenderColumn({
         minHeight:
           column.style?.minHeight ??
           (chromeReserve ? estimateChromeColumnHeight(column, device) : undefined),
+        // Slot rozciąga siatka, a kolumna w nim jest tak wysoka jak treść - bez
+        // tego wyrównanie w pionie nie ma wolnego miejsca.
+        height: va === "start" ? undefined : "100%",
         background: bg.flat,
         color: fg.flat,
+        ...((column.contentAlign
+          ? { "--nes-col-align": COLUMN_ALIGN_ITEMS[column.contentAlign] }
+          : {}) as CSSProperties),
         ...((bg.light
           ? { "--nes-col-bg": bg.light, "--nes-col-bg-dark": bg.dark }
           : {}) as CSSProperties),
@@ -1684,6 +1703,7 @@ const RenderColumn = memo(function RenderColumn({
       }}
       data-col-bg={bg.light ? "" : undefined}
       data-col-fg={fg.light ? "" : undefined}
+      data-own-color={fg.flat || fg.light ? "" : undefined}
     >
       {spacingCss && <StyleSink css={spacingCss} />}
       {groups.map((g, gi) => {
@@ -1720,7 +1740,7 @@ const RenderColumn = memo(function RenderColumn({
               //
               // Grupy inline ZADEKLAROWANE przez autora (`advanced.layout`)
               // zachowują zawijanie zawsze - tam wiersz jest treścią, nie paskiem.
-              className={`flex flex-row ${isToolbar && chromeReserve ? "flex-nowrap" : "flex-wrap"} items-center gap-2 min-w-0 max-w-full ${axisClass}`}
+              className={`flex flex-row ${isToolbar && chromeReserve ? "flex-nowrap" : "flex-wrap"} items-center gap-2 min-w-0 max-w-full ${axisClass} ${isToolbar ? toolbarPosition : ""}`.trim()}
             >
               {g.items.map((w) => (
                 <BuilderWidgetNode

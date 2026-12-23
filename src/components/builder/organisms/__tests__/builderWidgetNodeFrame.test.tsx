@@ -232,11 +232,12 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
     expect(clientFrame({ node: node("map") }).getAttribute("style")).toBeNull();
   });
 
-  it("położenie „do lewej” to położenie domyślne i niczego nie zwija", () => {
+  it("położenie „do lewej” zwija ramkę do treści i dosuwa ją do lewej", () => {
     const frame = clientFrame({
       node: widget("w1", "heading", { style: { selfJustify: "start" } } as Partial<WidgetNode>),
     });
-    expect(frame.getAttribute("style")).toBeNull();
+    expect(frame.style.width).toBe("fit-content");
+    expect([frame.style.marginLeft, frame.style.marginRight]).toEqual(["", "auto"]);
   });
 
   it("selfAlign center: oba marginesy auto", () => {

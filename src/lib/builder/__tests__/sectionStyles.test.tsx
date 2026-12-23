@@ -478,10 +478,24 @@ describe("typographyCss", () => {
       }),
     );
     // Etykieta sekcji (`h2.cms-sl`) zostaje w kolorze dawnego `span`.
-    expect(css).toContain(":is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl)){color:#1;}");
+    expect(css).toContain(":is(h1,h2,h3,h4,h5,h6):where(:not(.cms-sl,");
+    expect(css).toContain("{color:#1;}");
     expect(css).toContain('[data-sec-id="s1"]{color:#2;}');
-    expect(css).toContain("a{color:#3;}");
-    expect(css).toContain("a:hover{color:#4;}");
+    expect(css).toMatch(/\sa:not\([^{]*\)\{color:#3;\}/);
+    expect(css).toMatch(/\sa:not\([^{]*\):hover\{color:#4;\}/);
+  });
+
+  it("kolor nagłówków dochodzi do tytułów widgetów i wpisów, a karty z tłem omija", () => {
+    // Reguły motywu mają większą wagę niż selektor sekcji - bez zmiennych
+    // `h2`, `h3` i tytuły wpisów zostawały w kolorze motywu.
+    const css = typographyCss("s1", t({ headingColor: "#1" }));
+    expect(css).toContain("--td-bh-color:#1;--td-pt-color:#1;--td-pt-hover:#1;");
+    expect(css).toMatch(/\.bg-card[^{]*\)\{--td-bh-color:var\(--foreground\);/);
+  });
+
+  it("kolor linków omija przyciski", () => {
+    const css = typographyCss("s1", t({ linkColor: "#3" }));
+    for (const part of [".btn", "button", "bg-brand", "bg-gradient"]) expect(css).toContain(part);
   });
 });
 

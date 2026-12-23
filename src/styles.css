@@ -2874,6 +2874,44 @@ select option {
   color: var(--nes-col-fg-dark);
 }
 
+/* Kontener z własnym kolorem tekstu: sekcja, kolumna, CTA, podpis na zdjęciu.
+   Motyw koloruje nagłówki, akapity, tytuły wpisów i ikony wprost, więc sam
+   `color` kontenera do nich nie dochodzi. `currentcolor` w zmiennej motywu
+   znaczy „jak rodzic". Karta z własnym tłem wraca do koloru motywu. */
+[data-own-color] {
+  --td-bh-color: currentcolor;
+  --td-pt-color: currentcolor;
+  --td-pt-hover: currentcolor;
+  --td-pe-color: currentcolor;
+  --gc-h1: currentcolor;
+  --gc-h2: currentcolor;
+  --gc-h3: currentcolor;
+  --gc-h4: currentcolor;
+  --gc-h5: currentcolor;
+  --gc-h6: currentcolor;
+  --gc-h1-hover: currentcolor;
+  --gc-h2-hover: currentcolor;
+  --gc-h3-hover: currentcolor;
+  --gc-h4-hover: currentcolor;
+  --gc-h5-hover: currentcolor;
+  --gc-h6-hover: currentcolor;
+  --gc-body-text: currentcolor;
+  --gc-body-text-hover: currentcolor;
+  --gc-body-text-muted: currentcolor;
+  --gc-body-text-muted-hover: currentcolor;
+  --gc-icon: currentcolor;
+  --gc-icon-hover: currentcolor;
+  --muted-foreground: color-mix(in oklab, currentcolor 75%, transparent);
+}
+[data-own-color] [data-w-id] {
+  color: inherit;
+}
+@layer utilities {
+  :where([data-own-color] :is(.bg-card, .bg-background, .bg-popover, .bg-muted)) {
+    color: var(--foreground);
+  }
+}
+
 [data-builder-renderer][data-device="mobile"] [data-col-id] {
   width: 100% !important;
   max-width: 100% !important;
@@ -2957,16 +2995,18 @@ select option {
   display: inline-flex !important;
   padding: 4px 6px !important;
 }
+/* `--cms-heading-size`: rozmiar wybrany w widgecie „Nagłówek". Na telefonie
+   działa, dopóki mieści się w limicie poziomu; większy zmniejsza się do limitu. */
 [data-builder-renderer][data-device="mobile"] h1:not(.cms-post-title) {
-  font-size: clamp(1.4rem, 7vw, 2rem) !important;
+  font-size: min(var(--cms-heading-size, 100vw), clamp(1.4rem, 7vw, 2rem)) !important;
   line-height: 1.15 !important;
 }
 [data-builder-renderer][data-device="mobile"] h2:not(.cms-post-title, .cms-sl) {
-  font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
+  font-size: min(var(--cms-heading-size, 100vw), clamp(1.25rem, 6vw, 1.75rem)) !important;
   line-height: 1.2 !important;
 }
 [data-builder-renderer][data-device="mobile"] h3:not(.cms-post-title) {
-  font-size: clamp(1.1rem, 5vw, 1.5rem) !important;
+  font-size: min(var(--cms-heading-size, 100vw), clamp(1.1rem, 5vw, 1.5rem)) !important;
   line-height: 1.25 !important;
 }
 /* Search widget fills the column on mobile */
@@ -3061,15 +3101,15 @@ select option {
     padding: 4px 6px !important;
   }
   [data-builder-renderer] h1:not(.cms-post-title) {
-    font-size: clamp(1.4rem, 7vw, 2rem) !important;
+    font-size: min(var(--cms-heading-size, 100vw), clamp(1.4rem, 7vw, 2rem)) !important;
     line-height: 1.15 !important;
   }
   [data-builder-renderer] h2:not(.cms-post-title, .cms-sl) {
-    font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
+    font-size: min(var(--cms-heading-size, 100vw), clamp(1.25rem, 6vw, 1.75rem)) !important;
     line-height: 1.2 !important;
   }
   [data-builder-renderer] h3:not(.cms-post-title) {
-    font-size: clamp(1.1rem, 5vw, 1.5rem) !important;
+    font-size: min(var(--cms-heading-size, 100vw), clamp(1.1rem, 5vw, 1.5rem)) !important;
     line-height: 1.25 !important;
   }
   /* Search widget fills the column on mobile */
@@ -3086,7 +3126,7 @@ select option {
   height: var(--search-h, 36px) !important;
   min-height: 0 !important;
   line-height: 1 !important;
-  border-radius: 6px !important;
+  border-radius: var(--field-radius, 6px) !important;
   border-width: 1px;
   border-color: var(--border);
   background: var(--background);
@@ -3287,18 +3327,6 @@ select option {
     text-wrap: pretty;
   }
 
-  [data-builder-renderer] h1:not(.cms-post-title) {
-    font-size: clamp(1.4rem, 7vw, 2rem) !important;
-    line-height: 1.15 !important;
-  }
-  [data-builder-renderer] h2:not(.cms-post-title, .cms-sl) {
-    font-size: clamp(1.25rem, 6vw, 1.75rem) !important;
-    line-height: 1.2 !important;
-  }
-  [data-builder-renderer] h3:not(.cms-post-title) {
-    font-size: clamp(1.1rem, 5vw, 1.5rem) !important;
-    line-height: 1.25 !important;
-  }
   /* Inline groups (account-link, lang switcher) keep items together */
   [data-builder-renderer] .inline-flex {
     max-width: 100% !important;
@@ -4123,7 +4151,7 @@ textarea::placeholder {
       textarea,
       select
     ) {
-    border-radius: 6px !important;
+    border-radius: var(--field-radius, 6px) !important;
   }
 }
 
@@ -5746,7 +5774,7 @@ textarea::placeholder {
     display: block;
     width: 100%;
     border: 1.5px solid var(--border);
-    border-radius: 6px !important;
+    border-radius: var(--field-radius, 6px) !important;
     background: transparent;
     /* Wysokość kontrolki wynika z `min-height`, a NIE z pionowego paddingu.
        Globalna reguła `:where(input) { height: var(--form-input-height) }`
@@ -6072,7 +6100,7 @@ textarea::placeholder {
   .input {
     width: 100%;
     border: 1.5px solid var(--border);
-    border-radius: 6px !important;
+    border-radius: var(--field-radius, 6px) !important;
     background: transparent;
     padding: 0.55rem 0.75rem;
     font-size: 0.875rem;
