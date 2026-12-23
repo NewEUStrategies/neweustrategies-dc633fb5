@@ -9,6 +9,7 @@ import { toJson } from "@/lib/builder/types";
 import { useSiteSetting } from "@/lib/useSiteSetting";
 import type { Block, BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
 import { resolveBlockAnchors } from "@/lib/blocks/anchors";
+import { headingLevel } from "@/lib/blocks/headingLevel";
 import { blocksInOrder, visibleBlocks } from "@/lib/blocks/nested";
 import { inlineHtmlToText, looksLikeInlineHtml } from "@/lib/blocks/inlineHtml";
 
@@ -152,14 +153,12 @@ export function extractHeadingsFromBlockList(
   const items: HeadingItem[] = [];
   for (const b of blocksInOrder(visibleBlocks(blocks))) {
     if (b.type !== "heading" || b.data.inToc === false) continue;
-    const rawLevel = Number(b.data.level ?? 2);
-    const level = Math.min(6, Math.max(1, rawLevel)) as HeadingItem["level"];
     const raw = String(b.data.text ?? "");
     const text = (looksLikeInlineHtml(raw) ? inlineHtmlToText(raw) : raw).trim();
 
     if (!text) continue;
     const anchor = anchors.get(b.id)?.id ?? slugifyHeading(text);
-    items.push({ level, text, anchor });
+    items.push({ level: headingLevel(b.data.level), text, anchor });
   }
   return items;
 }

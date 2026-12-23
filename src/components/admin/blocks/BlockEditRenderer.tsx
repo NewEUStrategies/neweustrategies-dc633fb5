@@ -21,12 +21,11 @@ import { DetailsBlock } from "./edit/Details";
 import { GroupBlock } from "./edit/Group";
 import { HeadingBlock } from "./edit/Heading";
 import { ListBlockEdit } from "./edit/ListBlock";
-import { PageBreakBlock } from "./edit/PageBreak";
 import { ParagraphBlock } from "./edit/Paragraph";
 import { PreformattedBlock } from "./edit/Preformatted";
 import { PullquoteBlock } from "./edit/Pullquote";
 import { QuoteBlock } from "./edit/Quote";
-import { ReadMoreBlock } from "./edit/ReadMore";
+import { RetiredBlock } from "./edit/RetiredBlock";
 import { SpacerBlock } from "./edit/Spacer";
 import { TableBlockEdit } from "./edit/Table";
 import type { BlockEditorProps } from "./edit/textEditing";
@@ -45,8 +44,8 @@ export const INLINE_EDITORS: Partial<Record<BlockType, ComponentType<BlockEditor
   preformatted: PreformattedBlock,
   verse: VerseBlock,
   details: DetailsBlock,
-  "read-more": ReadMoreBlock,
-  "page-break": PageBreakBlock,
+  "read-more": RetiredBlock,
+  "page-break": RetiredBlock,
   spacer: SpacerBlock,
   columns: ColumnsBlock,
   group: GroupBlock,

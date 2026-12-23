@@ -326,6 +326,7 @@ function CustomAuthFields({
   wide: string;
   selectPlaceholder: string;
 }) {
+  const uid = useId();
   if (!fields.length) return null;
   return (
     <>
@@ -333,6 +334,7 @@ function CustomAuthFields({
         const label = pickLabel(field, lang);
         const placeholder = pickPlaceholder(field, lang);
         const name = `custom_${field.id}`;
+        const id = `${uid}-${name}`;
         const error = errors[field.id];
         if (field.type === "checkbox") {
           return (
@@ -351,11 +353,11 @@ function CustomAuthFields({
         if (field.type === "select") {
           return (
             <div key={field.id} className={cx("min-w-0", wide)}>
-              <label className="mb-1 block text-xs text-muted-foreground" htmlFor={name}>
+              <label className="mb-1 block text-xs text-muted-foreground" htmlFor={id}>
                 {label}
               </label>
               <PlatformSelect
-                id={name}
+                id={id}
                 name={name}
                 required={field.required}
                 aria-invalid={error ? true : undefined}
@@ -380,7 +382,7 @@ function CustomAuthFields({
             <FloatingTextarea
               key={field.id}
               containerClassName={wide || undefined}
-              id={name}
+              id={id}
               name={name}
               label={label}
               required={field.required}
@@ -393,7 +395,7 @@ function CustomAuthFields({
           <FloatingInput
             placeholder={phOrNone(placeholder)}
             key={field.id}
-            id={name}
+            id={id}
             name={name}
             type={field.type}
             label={label}
@@ -410,7 +412,6 @@ function CustomAuthFields({
 /* ---------------- LOGIN ---------------- */
 
 interface LoginData extends BaseData {
-  showRemember?: unknown;
   showShowPassword?: unknown;
   showForgot?: unknown;
   showRegister?: unknown;
@@ -424,7 +425,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(true);
+  const uid = useId();
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -440,7 +441,6 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
     () => ({
       email: t("authForms.emailLabel"),
       password: t("authForms.passwordLabel"),
-      remember: t("authForms.remember"),
       show: t("authForms.showPassword"),
       hide: t("authForms.hidePassword"),
       forgot: t("authForms.forgot"),
@@ -503,10 +503,8 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
   const emailPlaceholder = pickLang(data, "emailPlaceholder", lang, "name@example.com");
   const pwdLabel = pickLang(data, "passwordLabel", lang, L.password);
   const pwdPlaceholder = pickLang(data, "passwordPlaceholder", lang, "");
-  const rememberLabel = pickLang(data, "rememberLabel", lang, L.remember);
 
   const showToggle = readAuthFlag(data, ["showShowPassword"], true);
-  const showRemember = readAuthFlag(data, ["showRemember"], true);
   const showForgot = readAuthFlag(data, ["showForgot"], true);
   const showRegister = readAuthFlag(data, ["showRegister"], true);
   const showGoogle = readAuthFlag(data, ["showOAuthGoogle"], true);
@@ -517,7 +515,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
       <form onSubmit={submit} className={layout.form} noValidate>
         <FloatingInput
           placeholder={phOrNone(emailPlaceholder)}
-          id="auth-email"
+          id={`${uid}-auth-email`}
           type="email"
           autoComplete="email"
           required
@@ -526,7 +524,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
           label={emailLabel}
         />
         <PasswordField
-          id="auth-password"
+          id={`${uid}-auth-password`}
           label={pwdLabel}
           placeholder={pwdPlaceholder}
           value={password}
@@ -540,21 +538,11 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
           hideLabel={L.hide}
         />
 
-        {(showRemember || showForgot) && (
+        {showForgot && (
           <div className={layout.meta}>
-            {showRemember ? (
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <Checkbox checked={remember} onCheckedChange={(v) => setRemember(Boolean(v))} />
-                <span>{rememberLabel}</span>
-              </label>
-            ) : (
-              <span />
-            )}
-            {showForgot && (
-              <Link to={readAccountHref(data.forgotHref, "reset")} className="form-link">
-                {L.forgot}
-              </Link>
-            )}
+            <Link to={readAccountHref(data.forgotHref, "reset")} className="form-link">
+              {L.forgot}
+            </Link>
           </div>
         )}
         <SubscribeButton
@@ -732,7 +720,8 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
   // zgód. Bez opublikowanej wersji widget działa jak dotąd.
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsError, setTermsError] = useState(false);
-  const termsHintId = useId();
+  const uid = useId();
+  const termsHintId = `${uid}-terms-hint`;
   const { version: termsVersion } = useCurrentTermsVersion(true);
   const termsBlocked = termsVersion !== null && !termsAccepted;
 
@@ -962,7 +951,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
           <FloatingInput
             placeholder={phOrNone(field.placeholder)}
             key={field.def.key}
-            id={field.def.id}
+            id={`${uid}-${field.def.id}`}
             type={field.def.inputType}
             autoComplete={field.def.autoComplete}
             required={field.required}
@@ -972,7 +961,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
           />
         ))}
         <PasswordField
-          id="reg-password"
+          id={`${uid}-reg-password`}
           label={pwdLabel}
           placeholder={pwdPlaceholder}
           value={password}
@@ -989,7 +978,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
         {showConfirm && (
           <FloatingInput
             placeholder={phOrNone(confirmPlaceholder)}
-            id="reg-confirm"
+            id={`${uid}-reg-confirm`}
             type={showPw ? "text" : "password"}
             autoComplete="new-password"
             required={requireConfirm}
@@ -1089,6 +1078,7 @@ interface LostPasswordData extends BaseData {
 
 export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; lang: Lang }) {
   const { t } = useTranslation();
+  const uid = useId();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -1154,7 +1144,7 @@ export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; l
         <form onSubmit={submit} className={layout.form} noValidate>
           <FloatingInput
             placeholder={phOrNone(emailPlaceholder)}
-            id="lost-email"
+            id={`${uid}-lost-email`}
             type="email"
             autoComplete="email"
             required
@@ -1188,6 +1178,7 @@ type ResetPasswordData = BaseData;
 
 export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData; lang: Lang }) {
   const { t } = useTranslation();
+  const uid = useId();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -1275,7 +1266,7 @@ export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData;
       ) : (
         <form onSubmit={submit} className={layout.form} noValidate>
           <PasswordField
-            id="rs-password"
+            id={`${uid}-rs-password`}
             label={pwdLabel}
             placeholder={pwdPlaceholder}
             value={password}
@@ -1292,7 +1283,7 @@ export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData;
           {showConfirm && (
             <FloatingInput
               placeholder={phOrNone(confirmPlaceholder)}
-              id="rs-confirm"
+              id={`${uid}-rs-confirm`}
               type={showPw ? "text" : "password"}
               autoComplete="new-password"
               required={requireConfirm}

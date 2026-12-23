@@ -106,11 +106,9 @@ describe("nagłówek: poziom, kotwica, HTML inline i kolor", () => {
     expect(bad.getAttribute("style")).toBeNull();
   });
 
-  it("nagłówek bez treści nie dostaje pustego atrybutu `id`", () => {
-    const { container } = draw([{ id: "h", type: "heading", data: { text: "" } }]);
-    const heading = container.querySelector("h2");
-    expect(heading).not.toBeNull();
-    expect(heading?.hasAttribute("id")).toBe(false);
+  it.each(["", "  ", "<br>"])("nagłówek bez treści (%j) nie trafia na stronę", (text) => {
+    const { container } = draw([{ id: "h", type: "heading", data: { text } }]);
+    expect(container.querySelector("h2")).toBeNull();
   });
 
   it("nagłówek z przypisem bierze HTML z pre-passu (odsyłacz [fn] w treści)", () => {
@@ -200,13 +198,13 @@ describe("lista: zagnieżdżenia, numeracja i treść pozycji", () => {
     expect(itemsText(list)).toEqual(["ważne", "a < b"]);
   });
 
-  it("pusta lista daje pustą listę, a pozycja z przypisem dostaje odsyłacz", () => {
+  it("pusta lista nie trafia na stronę, a pozycja z przypisem dostaje odsyłacz", () => {
     const { container } = draw([
       { id: "e", type: "list", data: { items: [] } },
       { id: "f", type: "list", data: { items: ["Fakt[fn]dowód[/fn]"] } },
     ]);
-    const [empty, withFn] = Array.from(container.querySelectorAll("article > ul"));
-    expect(empty.children).toHaveLength(0);
+    const [withFn, ...rest] = Array.from(container.querySelectorAll("article > ul"));
+    expect(rest).toEqual([]);
     expect(withFn.querySelector("sup.fn-ref a")?.getAttribute("href")).toBe("#fn-1");
   });
 });

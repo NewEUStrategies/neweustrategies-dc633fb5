@@ -114,7 +114,6 @@ const signInLink = address("loginHref", "signInPage");
 export const LOGIN_FORM: readonly BlockField[] = [
   ...texts,
   showPassword,
-  flag("showRemember", "rememberMe", true),
   flag("showForgot", "forgotLink", true),
   flag("showRegister", "registerLink", true),
   google,

@@ -16,13 +16,14 @@ import { Facebook, Instagram, Youtube, Linkedin, Github } from "@/lib/icons/bran
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { formatIntrinsicSize, parseIntrinsicSize } from "@/lib/media/intrinsicSize";
 import { displayText } from "@/lib/content-model/displayText";
+import { linkHref } from "@/lib/content/linkAddress";
 import { parseEmbedUrl, isIframeEmbed } from "@/lib/blocks/embed";
 import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import type { BlockRenderer } from "./context";
-import { bool, jsonList, num, objList, sanitize, str, strList } from "./data";
+import { bool, jsonList, link, num, objList, sanitize, str, strList } from "./data";
 import { CodeBlockView } from "../CodeBlockView";
 import { GalleryBlock } from "../GalleryBlock";
 import { ReviewBlockView } from "../ReviewBlockView";
@@ -104,9 +105,9 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
   const url = safeImageUrl(str(block.data, "url"));
   const alt = str(block.data, "alt");
   const cap = str(block.data, "caption");
-  const href = safeUrl(str(block.data, "href"), "");
+  const href = link(block.data, "href");
   const source = str(block.data, "source");
-  const sourceUrl = safeUrl(str(block.data, "sourceUrl"), "");
+  const sourceUrl = link(block.data, "sourceUrl");
   const align = str(block.data, "align") || "center";
   const size = str(block.data, "size") || "full";
   const rounded = bool(block.data, "rounded", true);
@@ -160,6 +161,7 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
 /** Blok kodu z podświetlaniem. */
 export const renderCode: BlockRenderer = ({ block, cls, lang: uiLang }) => {
   const code = str(block.data, "code");
+  if (!code) return null;
   const lang = str(block.data, "lang");
   // `uiLang` z renderera, nie z `document.documentElement.lang` - patrz
   // komentarz w CodeBlockView. Etykieta przycisku kopiowania musi być
@@ -233,7 +235,7 @@ export const renderVideo: BlockRenderer = ({ block, cls, t }) => {
   const poster = safeImageUrl(str(block.data, "poster"));
   const caption = str(block.data, "caption");
   const source = str(block.data, "source");
-  const sourceUrl = safeUrl(str(block.data, "sourceUrl"), "");
+  const sourceUrl = link(block.data, "sourceUrl");
   const captionsUrl = safeUrl(str(block.data, "captionsUrl"), "");
   const aspect = str(block.data, "aspect") || "16:9";
   if (!url) return null;
@@ -273,12 +275,12 @@ export const renderVideo: BlockRenderer = ({ block, cls, t }) => {
 };
 
 /** Galeria - siatka obrazów. */
-export const renderGallery: BlockRenderer = ({ block, cls }) => {
+export const renderGallery: BlockRenderer = ({ block, cls, lang }) => {
   const images = objList(block.data, "images", (o) => ({
     url: str(o, "url"),
     alt: str(o, "alt"),
   })).filter((i) => Boolean(i.url));
-  return <GalleryBlock images={images} className={cls} />;
+  return <GalleryBlock images={images} lang={lang} className={cls} />;
 };
 
 /** Plik dźwiękowy z podpisem. */
@@ -288,7 +290,7 @@ export const renderAudio: BlockRenderer = ({ block, cls, t }) => {
   const url = safeUrl(str(block.data, "url"), "");
   const caption = str(block.data, "caption");
   const source = str(block.data, "source");
-  const sourceUrl = safeUrl(str(block.data, "sourceUrl"), "");
+  const sourceUrl = link(block.data, "sourceUrl");
   const cover = safeImageUrl(str(block.data, "cover"));
   const showDownload = bool(block.data, "download", false);
   if (!url) return null;
@@ -391,12 +393,13 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
   const url = safeImageUrl(str(block.data, "url"));
   const text = str(block.data, "text");
   const isRight = str(block.data, "mediaPosition", "left") === "right";
+  if (!url && !text) return null;
   return (
     <div
-      className={`not-prose my-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center ${isRight ? "md:[&>*:first-child]:order-2" : ""} ${cls}`}
+      className={`not-prose my-6 grid grid-cols-1 gap-6 items-center ${url && text ? "md:grid-cols-2" : ""} ${isRight ? "md:[&>*:first-child]:order-2" : ""} ${cls}`}
     >
-      <div className="aspect-video rounded-lg overflow-hidden bg-muted">
-        {url && (
+      {url ? (
+        <div className="aspect-video rounded-lg overflow-hidden bg-muted">
           <OptimizedImage
             src={url}
             alt=""
@@ -404,9 +407,11 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
             sizes="(min-width: 768px) 50vw, 100vw"
             className="w-full h-full object-cover"
           />
-        )}
-      </div>
-      <div className="prose dark:prose-invert max-w-none whitespace-pre-line">{text}</div>
+        </div>
+      ) : null}
+      {text ? (
+        <div className="prose dark:prose-invert max-w-none whitespace-pre-line">{text}</div>
+      ) : null}
     </div>
   );
 };
@@ -427,7 +432,7 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
   // dosłownego „[object Object]" w publikacji.
   const rows: string[][] = rowsRaw.map((r) => (Array.isArray(r) ? r.map(displayText) : []));
   const header = bool(block.data, "header", false);
-  if (rows.length === 0) return null;
+  if (!rows.some((row) => row.some(Boolean))) return null;
   const spansRaw = Array.isArray(block.data.spans) ? block.data.spans : [];
   const alignsRaw = Array.isArray(block.data.aligns) ? block.data.aligns : [];
   const spanAt = (ri: number, ci: number): { colSpan?: number; rowSpan?: number } => {
@@ -498,7 +503,7 @@ export const renderButtons: BlockRenderer = ({ block, cls }) => {
     <div className={`not-prose flex flex-wrap gap-2 ${alignCls} ${cls}`}>
       {items.map((it, i) => {
         const label = it.label;
-        const href = safeUrl(it.href);
+        const href = linkHref(it.href) || "#";
         const stl =
           it.variant === "outline"
             ? "border border-primary text-primary hover:bg-primary/10"
@@ -557,7 +562,7 @@ export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
       {items.map((it, i) => {
         const platform = it.platform.toLowerCase();
         const Icon = SOCIAL_ICON_MAP[platform] ?? Rss;
-        const url = safeUrl(it.url, "");
+        const url = linkHref(it.url);
         if (!url) return null;
         return (
           <a
@@ -743,7 +748,7 @@ export const renderReview: BlockRenderer = ({ block, cls, lang }) => {
         summary={str(block.data, "summary")}
         criteria={criteria}
         ctaLabel={str(block.data, "ctaLabel")}
-        ctaHref={str(block.data, "ctaHref")}
+        ctaHref={link(block.data, "ctaHref")}
         scale={num(block.data, "scale", 10)}
         lang={lang}
       />
@@ -762,7 +767,7 @@ export const renderAffiliate: BlockRenderer = ({ block, cls, lang }) => (
       currency={str(block.data, "currency")}
       store={str(block.data, "store")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       rating={num(block.data, "rating", 0)}
       sponsored={bool(block.data, "sponsored", true)}
       lang={lang}
@@ -909,7 +914,7 @@ export const renderIconBox: BlockRenderer = ({ block, cls }) => {
       icon={str(block.data, "icon", "star")}
       title={str(block.data, "title")}
       description={str(block.data, "description")}
-      href={str(block.data, "href")}
+      href={link(block.data, "href")}
       linkLabel={str(block.data, "linkLabel")}
       align={a === "left" ? "left" : "center"}
       cls={cls}
@@ -957,9 +962,9 @@ export const renderHero: BlockRenderer = ({ block, cls }) => {
       subtitle={str(block.data, "subtitle")}
       bgImage={str(block.data, "bgImage")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       secondaryLabel={str(block.data, "secondaryLabel")}
-      secondaryHref={str(block.data, "secondaryHref")}
+      secondaryHref={link(block.data, "secondaryHref")}
       align={a === "left" ? "left" : "center"}
       height={height}
       overlay={num(block.data, "overlay", 40)}
@@ -976,7 +981,7 @@ export const renderCtaSection: BlockRenderer = ({ block, cls }) => {
       title={str(block.data, "title")}
       description={str(block.data, "description")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       variant={variant}
       cls={cls}
     />
@@ -1071,7 +1076,7 @@ export const renderAlertBanner: BlockRenderer = ({ block, cls, lang }) => {
       title={str(block.data, "title")}
       message={str(block.data, "message")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       dismissible={block.data.dismissible === true}
       showIcon={bool(block.data, "showIcon", true)}
       lang={lang}
@@ -1128,7 +1133,7 @@ export const renderBannerImage: BlockRenderer = ({ block, cls }) => {
       title={str(block.data, "title")}
       description={str(block.data, "description")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       position={pos === "center" || pos === "right" ? pos : "left"}
       theme={th === "light" ? "light" : "dark"}
       aspect={str(block.data, "aspect", "21:9")}
@@ -1148,7 +1153,7 @@ export const renderVideoHero: BlockRenderer = ({ block, cls }) => {
       title={str(block.data, "title")}
       subtitle={str(block.data, "subtitle")}
       ctaLabel={str(block.data, "ctaLabel")}
-      ctaHref={str(block.data, "ctaHref")}
+      ctaHref={link(block.data, "ctaHref")}
       height={h === "md" || h === "screen" ? h : "lg"}
       align={al === "left" ? "left" : "center"}
       overlay={num(block.data, "overlay", 45)}

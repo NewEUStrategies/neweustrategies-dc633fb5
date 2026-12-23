@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkAddress } from "@/lib/content/linkAddress";
+import { linkAddress, linkHref } from "@/lib/content/linkAddress";
 
 describe("linkAddress", () => {
   it.each([
@@ -26,4 +26,22 @@ describe("linkAddress", () => {
   ])("nie zmienia %j", (typed) => {
     expect(linkAddress(typed)).toBe(typed);
   });
+});
+
+describe("linkHref", () => {
+  it.each([
+    ["example.org", "https://example.org"],
+    ["redakcja@example.org", "mailto:redakcja@example.org"],
+    ["/kontakt", "/kontakt"],
+    ["#mapa", "#mapa"],
+  ])("%s działa na stronie", (stored, href) => {
+    expect(linkHref(stored)).toBe(href);
+  });
+
+  it.each(["", "  ", undefined, { pl: "/kontakt" }, "javascript:alert(1)", "data:text/html,x"])(
+    "%j nie daje linku",
+    (stored) => {
+      expect(linkHref(stored)).toBe("");
+    },
+  );
 });

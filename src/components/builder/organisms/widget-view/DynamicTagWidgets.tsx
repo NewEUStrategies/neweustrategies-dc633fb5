@@ -472,7 +472,7 @@ function PostBreadcrumbsWidget({ node, lang }: { node: WidgetNode; lang: Lang })
   const ctx = useCtx();
   const c = node.content;
   const sep = asOneOf(c.separator, CRUMB_SEPARATORS, "/");
-  const items = ctx?.breadcrumbs ?? [];
+  const items = (ctx?.breadcrumbs ?? []).filter((b) => b.href !== "/");
   if (items.length === 0) return null;
   const list = asBool(c.showHome, true)
     ? [
@@ -480,11 +480,11 @@ function PostBreadcrumbsWidget({ node, lang }: { node: WidgetNode; lang: Lang })
           label: pickI18n(c, "home", lang) || (lang === "en" ? "Home" : "Start"),
           href: "/",
         },
-        ...items.filter((b) => b.href !== "/"),
+        ...items,
       ]
     : items;
   return (
-    <nav aria-label="Breadcrumb" className="cms-meta">
+    <nav aria-label={lang === "en" ? "Breadcrumb" : "Ścieżka nawigacji"} className="cms-meta">
       <ol className="flex flex-wrap items-center gap-1.5 list-none p-0 m-0">
         {list.map((b, i) => {
           const isLast = i === list.length - 1;

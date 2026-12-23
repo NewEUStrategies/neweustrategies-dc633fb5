@@ -10,7 +10,8 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
-import { alignClass, num } from "@/components/blocks/renderer/data";
+import { alignClass } from "@/components/blocks/renderer/data";
+import { HEADING_LEVELS, headingLevel } from "@/lib/blocks/headingLevel";
 import { reapplyPendingBlockFocus } from "@/lib/blocks/focus";
 import { safeCssColor, stripParagraphWrapper, toParagraphDoc } from "@/lib/blocks/inlineHtml";
 import type { Block } from "@/lib/blocks/types";
@@ -28,14 +29,6 @@ import {
   type BlockEditorProps,
 } from "./textEditing";
 
-/** H1 to tytuł wpisu - strona publikuje taki blok jako H2, więc nie ma go tutaj. */
-export const HEADING_LEVELS = [2, 3, 4, 5] as const;
-
-/** Poziom czytany jak w `renderHeading`: wartość nieliczbowa to 2. */
-export function headingLevel(block: Block): number {
-  return Math.min(5, Math.max(2, Math.round(num(block.data, "level", 2))));
-}
-
 const withHtml = (block: Block, html: string): Block => ({
   ...block,
   data: { ...block.data, text: stripParagraphWrapper(html) },
@@ -44,7 +37,7 @@ const withHtml = (block: Block, html: string): Block => ({
 export function HeadingBlock(props: BlockEditorProps) {
   const { block, isActive, onChange } = props;
   const bt = useBlocksI18n();
-  const level = headingLevel(block);
+  const level = headingLevel(block.data.level);
   // `readText`, nie `String()`: obiekt (treść per język po migracji) dawał
   // w polu literalne „[object Object]", utrwalane pierwszym naciśnięciem klawisza.
   const html = readText(block.data.text);

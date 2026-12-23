@@ -1,5 +1,6 @@
 // Publiczne renderery dla Phase 2 batch 7: author-bio, related-posts.
 import { htmlToPlainText } from "@/lib/sanitize";
+import { linkHref } from "@/lib/content/linkAddress";
 // Korzystają z CurrentPostCtx (author, categories, tags); dociąganie danych
 // idzie przez react-query (blocks.ts), więc prefetch SSR w loaderze $.tsx
 // renderuje powiązane wpisy również dla crawlerów.
@@ -153,47 +154,35 @@ export function AuthorBioView({
     Icon?: IconCmp;
     iconUrl?: string;
   }
-  const socials: SocialItem[] = [];
-  if (author.contactEmail) {
-    socials.push({
-      key: "email",
-      href: `mailto:${author.contactEmail}`,
-      label: author.contactEmail,
-      Icon: Mail,
-    });
-  }
-  if (author.phone) {
-    const tel = author.phone.replace(/\s+/g, "");
-    socials.push({ key: "phone", href: `tel:${tel}`, label: author.phone, Icon: Phone });
-  }
-  const xHref = author.xUrl ?? author.twitterUrl;
-  if (xHref) socials.push({ key: "x", href: xHref, label: "X", Icon: XIcon });
-  if (author.linkedinUrl)
-    socials.push({ key: "linkedin", href: author.linkedinUrl, label: "LinkedIn", Icon: Linkedin });
-  if (author.facebookUrl)
-    socials.push({ key: "facebook", href: author.facebookUrl, label: "Facebook", Icon: Facebook });
-  if (author.instagramUrl)
-    socials.push({
-      key: "instagram",
-      href: author.instagramUrl,
-      label: "Instagram",
-      Icon: Instagram,
-    });
-  if (author.spotifyUrl)
-    socials.push({ key: "spotify", href: author.spotifyUrl, label: "Spotify", Icon: Music });
-  if (author.websiteUrl)
-    socials.push({ key: "website", href: author.websiteUrl, label: t.website, Icon: Globe });
-  // Własne linki (custom platforms) - ikona z uploadu użytkownika, fallback: LinkIcon.
-  (author.customSocials ?? []).forEach((s: CustomAuthorSocial, i) => {
-    if (!s.url) return;
-    socials.push({
+  const { contactEmail, phone } = author;
+  const links: SocialItem[] = [
+    { key: "x", href: author.xUrl ?? author.twitterUrl, label: "X", Icon: XIcon },
+    { key: "linkedin", href: author.linkedinUrl, label: "LinkedIn", Icon: Linkedin },
+    { key: "facebook", href: author.facebookUrl, label: "Facebook", Icon: Facebook },
+    { key: "instagram", href: author.instagramUrl, label: "Instagram", Icon: Instagram },
+    { key: "spotify", href: author.spotifyUrl, label: "Spotify", Icon: Music },
+    { key: "website", href: author.websiteUrl, label: t.website, Icon: Globe },
+    // Własne linki - ikona wgrana przez redakcję, a bez niej ogólny znak linku.
+    ...(author.customSocials ?? []).map(({ url, label, iconUrl }: CustomAuthorSocial, i) => ({
       key: `custom-${i}`,
-      href: s.url,
-      label: s.label || s.url,
-      Icon: s.iconUrl ? undefined : LinkIcon,
-      iconUrl: s.iconUrl,
-    });
+      href: url,
+      label: label || url,
+      Icon: iconUrl ? undefined : LinkIcon,
+      iconUrl,
+    })),
+  ].flatMap(({ href, ...item }) => {
+    const address = linkHref(href);
+    return address ? [{ ...item, href: address }] : [];
   });
+  const socials: SocialItem[] = [
+    ...(contactEmail
+      ? [{ key: "email", href: `mailto:${contactEmail}`, label: contactEmail, Icon: Mail }]
+      : []),
+    ...(phone
+      ? [{ key: "phone", href: `tel:${phone.replace(/\s+/g, "")}`, label: phone, Icon: Phone }]
+      : []),
+    ...links,
+  ];
 
   const isSplit = variant === "split";
   const avatarSize =

@@ -5,9 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SEO_FIELDS_SELECT } from "@/lib/seo/fields";
 import type { PageTreeRow } from "@/lib/seo/pageTree";
 import { fetchPageBreadcrumbs, type BreadcrumbRow } from "@/lib/breadcrumbs";
-import { EMPTY_BODY, type BodyParts } from "@/lib/access/gating";
-import { visibleBlocks } from "@/lib/blocks/nested";
-import type { LocalizedBlocks } from "@/lib/blocks/types";
+import { EMPTY_BODY, withoutHiddenBlocks, type BodyParts } from "@/lib/access/gating";
 import { GUEST_ACCESS_CONTEXT, stripInaccessibleNodes } from "@/lib/builder/accessControl";
 import type { ContentAccessRule } from "@/hooks/useContentAccess";
 import type { LayoutOverrides, PostFormat } from "@/lib/postLayouts";
@@ -155,16 +153,6 @@ const IN_BROWSER_BUNDLE = import.meta.env.PROD && !import.meta.env.SSR;
 function stripBuilderAccessForAnonymousRender(builderData: unknown): unknown {
   if (IN_BROWSER_BUNDLE || typeof window !== "undefined") return builderData;
   return stripInaccessibleNodes(builderData, GUEST_ACCESS_CONTEXT);
-}
-
-/** Ukryty blok zostaje w edytorze: bez tego jego treść była w źródle strony. */
-function withoutHiddenBlocks(blocksData: unknown): unknown {
-  if (!blocksData || typeof blocksData !== "object" || Array.isArray(blocksData)) return blocksData;
-  const docs = Object.entries(blocksData as Partial<LocalizedBlocks>).map(([lang, doc]) => [
-    lang,
-    Array.isArray(doc?.blocks) ? { ...doc, blocks: visibleBlocks(doc.blocks) } : doc,
-  ]);
-  return Object.fromEntries(docs);
 }
 
 /**

@@ -68,9 +68,24 @@ describe("CompareSlider", () => {
     expect((getByAltText("2020").parentElement as HTMLElement).style.width).toBe("25%");
     fireEvent.pointerMove(el, { clientX: 400 });
     expect(el.getAttribute("aria-valuenow")).toBe("100");
-    fireEvent.pointerUp(el);
+    fireEvent.pointerUp(el, { clientX: 400 });
     fireEvent.pointerMove(el, { clientX: 120 });
     expect(el.getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("palec, który tylko przewija stronę, nie rusza suwaka; stuknięcie i gest poziomy tak", () => {
+    const { el } = slider();
+    const touch = { pointerType: "touch", pointerId: 1 };
+    fireEvent.pointerDown(el, { ...touch, clientX: 150 });
+    // Przeglądarka przejmuje pionowy gest i anuluje wskaźnik.
+    fireEvent.pointerCancel(el, touch);
+    expect(el.getAttribute("aria-valuenow")).toBe("50");
+    fireEvent.pointerDown(el, { ...touch, clientX: 150 });
+    fireEvent.pointerUp(el, { ...touch, clientX: 150 });
+    expect(el.getAttribute("aria-valuenow")).toBe("25");
+    fireEvent.pointerDown(el, { ...touch, clientX: 150 });
+    fireEvent.pointerMove(el, { ...touch, clientX: 250 });
+    expect(el.getAttribute("aria-valuenow")).toBe("75");
   });
 
   it("anulowanie wskaźnika kończy przeciąganie, a ruch bez wciśnięcia nic nie zmienia", () => {

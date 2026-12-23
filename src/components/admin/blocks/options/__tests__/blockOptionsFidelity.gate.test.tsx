@@ -11,7 +11,8 @@ import { prerender } from "react-dom/static";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BlockView } from "@/components/blocks/renderer";
 import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/postContext";
-import { prefetchBlockQueries } from "@/lib/queries/blocks";
+import { prefetchBlockQueries } from "@/lib/blocks/prefetch";
+import { BLOCK_SPECS, IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
 import type { BlockType, Json } from "@/lib/blocks/types";
 import {
   newsletterInlineSettingsQueryOptions,
@@ -226,6 +227,60 @@ async function checkEffect(type: BlockType, { name, field, current, variants, pu
 
 const TYPES = Object.keys(BLOCK_FIELDS) as BlockType[];
 
+/** Bloki, które od razu po wstawieniu mają co pokazać: dane serwisu, wpisu albo formularz. */
+const READY_AT_ONCE: ReadonlySet<BlockType> = new Set<BlockType>([
+  "archives",
+  "author-bio",
+  "breadcrumbs",
+  "calendar",
+  "categories-list",
+  "contact-form",
+  "latest-posts",
+  "liveblog",
+  "login-form",
+  "loginout",
+  "lost-password-form",
+  "map",
+  "more-posts",
+  "navigation",
+  "newsletter",
+  "post-author",
+  "post-date",
+  "post-excerpt",
+  "post-navigation-link",
+  "post-rating",
+  "post-stats",
+  "post-terms",
+  "post-title",
+  "post-views",
+  "query-loop",
+  "reading-time",
+  "register-form",
+  "related-posts",
+  "reset-password-form",
+  "search",
+  "share-buttons",
+  "site-tagline",
+  "site-title",
+  "tag-cloud",
+  "toc",
+]);
+
+/** Nowy wykres i nowa mapa startują z danymi przykładowymi, a panel o tym ostrzega. */
+const SAMPLE_DATA: ReadonlySet<BlockType> = new Set<BlockType>(["chart", "data-map"]);
+
+/** Sam HTML strony, bez zapytań do bazy. */
+const html = async (type: BlockType, data: BlockData) => {
+  const raw = await page(type, data);
+  return raw.slice(0, raw.lastIndexOf("\n"));
+};
+
+const text = (markup: string) => {
+  const box = document.createElement("div");
+  box.innerHTML = markup;
+  return box.textContent?.trim();
+};
+
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -244,4 +299,39 @@ describe("każda opcja bloku działa na stronie", () => {
     }
     expect(problems).toEqual([]);
   });
+});
+
+describe("nowy blok", () => {
+  const blank = IMPLEMENTED_BLOCKS.filter(
+    (type) => !READY_AT_ONCE.has(type) && !SAMPLE_DATA.has(type),
+  );
+
+  it.each(blank)("%s: przed wypełnieniem nie publikuje żadnego tekstu", async (type) => {
+    expect(text(await html(type, BLOCK_SPECS[type].create().data))).toBe("");
+  });
+
+  it.each([...READY_AT_ONCE])("%s: od razu pokazuje dane strony", async (type) => {
+    expect(text(await html(type, BLOCK_SPECS[type].create().data))).not.toBe("");
+  });
+});
+
+describe("adresy w blokach", () => {
+  const links = TYPES.flatMap((type) =>
+    fieldCases(type)
+      .filter(({ field, name }) => field.type === "link" && !Object.hasOwn(CLIENT_ONLY, name))
+      .map(({ name, put }) => ({ name, type, put })),
+  );
+
+  it.each(links)("$name: niebezpieczny adres nie trafia na stronę", async ({ type, put }) => {
+    for (const address of ["javascript:alert(1)", "data:text/html,x", "vbscript:x"]) {
+      expect(await html(type, put(address))).not.toContain(address);
+    }
+  });
+
+  it.each(links)(
+    "$name: adres bez „https://” prowadzi do wpisanej strony",
+    async ({ type, put }) => {
+      expect(await html(type, put("example.org/x"))).toContain('href="https://example.org/x"');
+    },
+  );
 });

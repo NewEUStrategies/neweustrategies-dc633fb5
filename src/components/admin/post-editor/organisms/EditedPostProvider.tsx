@@ -46,7 +46,6 @@ export function EditedPostProvider({ form, data, lang, children }: Props) {
         .filter((row) => chosenTags.has(row.id))
         .map((row) => ({ slug: row.id, name: row.name })),
       breadcrumbs: [
-        { label: lang === "en" ? "Home" : "Start", href: "/" },
         { label: (lang === "en" ? title_en || title_pl : title_pl || title_en) || "…" },
       ],
     };

@@ -38,6 +38,7 @@ type Lang = "pl" | "en";
 const L = {
   pl: {
     home: "Strona główna",
+    breadcrumbs: "Ścieżka nawigacji",
     readingTime: (m: number) => `${m} min czytania`,
     views: "wyświetleń",
     share: "Udostępnij",
@@ -46,6 +47,7 @@ const L = {
   },
   en: {
     home: "Home",
+    breadcrumbs: "Breadcrumb",
     readingTime: (m: number) => `${m} min read`,
     views: "views",
     share: "Share",
@@ -76,14 +78,14 @@ export function BreadcrumbsView({
   const crumbs = ctx?.breadcrumbs;
 
   const items = useMemo(() => {
-    const base = showHome ? [{ label: t.home, href: "/" }] : [];
-    return [...base, ...(crumbs ?? [])];
+    const trail = (crumbs ?? []).filter((crumb) => crumb.href !== "/");
+    return showHome ? [{ label: t.home, href: "/" }, ...trail] : trail;
   }, [showHome, crumbs, t.home]);
 
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label="breadcrumbs" className={cn("min-w-0", cls)}>
+    <nav aria-label={t.breadcrumbs} className={cn("min-w-0", cls)}>
       <ol role="list" className={cn("not-prose", CRUMB_PILL_CLASS)}>
         {items.map((c, i) => {
           const last = i === items.length - 1;

@@ -116,6 +116,7 @@ import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
 import { newsletterInlineSettingsQueryOptions } from "@/hooks/useNewsletterSettings";
 import { postHref } from "@/lib/routing/postHref";
 import { resetPostParentPageRead } from "@/lib/routing/postParentPageRead";
+import { blockQueryOptionsList, prefetchBlockQueries } from "@/lib/blocks/prefetch";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import {
   authorPostsCountQueryOptions,
@@ -123,7 +124,6 @@ import {
   blockArchivesQueryOptions,
   blockCategoriesQueryOptions,
   blockNavigationQueryOptions,
-  blockQueryOptionsList,
   blockTagsQueryOptions,
   calendarBlockQueryOptions,
   categoryPostCountsQueryOptions,
@@ -132,7 +132,6 @@ import {
   morePostsBlockQueryOptions,
   pollBlockQueryOptions,
   postNeighborQueryOptions,
-  prefetchBlockQueries,
   queryLoopBlockQueryOptions,
   relatedPostsBlockQueryOptions,
   type BlockPostRow,

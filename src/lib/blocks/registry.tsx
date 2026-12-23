@@ -425,7 +425,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
   "login-form": {
     type: "login-form",
     label: "Logowanie",
-    description: "Strukturalny formularz logowania (email/hasło, remember-me, OAuth).",
+    description: "Strukturalny formularz logowania (e-mail, hasło, logowanie przez Google).",
     icon: LoginIcon,
     category: "forms",
     create: () => ({
@@ -436,7 +436,6 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         title_en: "Sign in",
         subtitle_pl: "",
         subtitle_en: "",
-        showRemember: true,
         showShowPassword: true,
         showForgot: true,
         showRegister: true,
@@ -1338,9 +1337,9 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         orientation: "vertical",
         numberStyle: "circle",
         items: [
-          { title: "", description: "", icon: "" },
-          { title: "", description: "", icon: "" },
-          { title: "", description: "", icon: "" },
+          { title: "", description: "" },
+          { title: "", description: "" },
+          { title: "", description: "" },
         ],
       },
     }),
@@ -1356,8 +1355,8 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
       type: "comparison-table",
       data: {
         title: "",
-        columns: ["Basic", "Pro", "Enterprise"],
-        featuredIndex: 1,
+        columns: ["", "", ""],
+        featuredIndex: -1,
         rows: [
           { feature: "", values: ["", "", ""] },
           { feature: "", values: ["", "", ""] },
@@ -1483,6 +1482,10 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
 
 export const BLOCK_LIST: BlockSpec[] = Object.values(BLOCK_SPECS);
 
+/** Bez działania na stronie: stare wpisy je zachowują, biblioteka ich nie proponuje. */
+export const RETIRED_BLOCKS: readonly BlockType[] = ["page-break", "read-more"];
+
+/** Bloki do wstawienia, w kolejności biblioteki. */
 export const IMPLEMENTED_BLOCKS: BlockType[] = [
   "paragraph",
   "heading",
@@ -1519,8 +1522,6 @@ export const IMPLEMENTED_BLOCKS: BlockType[] = [
   "media-text",
   "group",
   "spacer",
-  "page-break",
-  "read-more",
   "pullquote",
   "preformatted",
   "verse",

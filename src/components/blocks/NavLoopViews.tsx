@@ -60,11 +60,13 @@ export function NavigationView({ menuKey, ...rest }: NavigationProps) {
 
 function CategoryNavigation({ lang, ...rest }: Omit<NavigationProps, "menuKey">) {
   const { data: categories = [] } = useQuery(blockNavigationQueryOptions());
-  const links = categories.map((it): NavLink => ({
-    key: it.id,
-    label: (lang === "en" ? it.name_en : it.name_pl) ?? it.name_pl ?? it.name_en ?? "",
-    href: `/category/${it.slug}`,
-  }));
+  const links = categories
+    .map((it): NavLink => ({
+      key: it.id,
+      label: (lang === "en" ? it.name_en : it.name_pl) ?? it.name_pl ?? it.name_en ?? "",
+      href: `/category/${it.slug}`,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, lang));
   return <NavList name={lang === "en" ? "Categories" : "Kategorie"} links={links} {...rest} />;
 }
 

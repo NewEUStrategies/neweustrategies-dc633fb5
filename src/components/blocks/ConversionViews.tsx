@@ -1,7 +1,7 @@
 // Publiczne renderery dla Phase 4 batch 13 (konwersja / SEO).
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { displayText } from "@/lib/content-model/displayText";
+import { displayText, hasContent } from "@/lib/content-model/displayText";
 import { htmlToPlainText } from "@/lib/sanitize";
 import { firstFrameVideoSrc, useGatedVideoAutoplay } from "@/lib/performance/motionGate";
 
@@ -46,7 +46,7 @@ export function StepListView({
       const o = (i ?? {}) as Record<string, Json>;
       return { title: displayText(o.title), description: displayText(o.description) };
     })
-    .filter((s) => s.title);
+    .filter(hasContent);
   if (list.length === 0) return null;
   const numCls = [
     "inline-flex items-center justify-center w-10 h-10 shrink-0 font-bold text-sm",
@@ -150,6 +150,9 @@ export function ComparisonTableView({
     return { feature: displayText(o.feature), values: vs.map(displayText) };
   });
   if (cols.length === 0 || rowList.length === 0) return null;
+  if (![title, ...cols, ...rowList.flatMap((r) => [r.feature, ...r.values])].some(Boolean)) {
+    return null;
+  }
 
   return (
     <section className={`space-y-4 ${cls ?? ""}`}>
@@ -248,12 +251,15 @@ export function BannerImageView({
 }: BannerImageProps) {
   const aspectCls = BANNER_ASPECT[aspect] ?? BANNER_ASPECT["21:9"];
   const posCls = BANNER_POS[position] ?? BANNER_POS.left;
+  if (![image, title, description, ctaLabel].some(Boolean)) return null;
   const ov = Math.max(0, Math.min(90, overlay));
   const textCls = theme === "light" ? "text-foreground" : "text-white";
   const subCls = theme === "light" ? "text-muted-foreground" : "text-white/85";
 
   return (
-    <section className={`relative overflow-hidden rounded-2xl ${aspectCls} ${cls ?? ""}`}>
+    // `clip`, nie `hidden`: proporcja jest wtedy wysokością minimalną, więc na
+    // telefonie sekcja rośnie razem z tekstem zamiast ucinać przycisk.
+    <section className={`relative flex overflow-clip rounded-2xl ${aspectCls} ${cls ?? ""}`}>
       {image ? (
         <img
           src={image}
@@ -272,7 +278,7 @@ export function BannerImageView({
         }}
         aria-hidden
       />
-      <div className={`relative h-full w-full p-6 md:p-10 flex flex-col justify-center ${posCls}`}>
+      <div className={`relative w-full p-6 md:p-10 flex flex-col justify-center ${posCls}`}>
         <div className="max-w-xl space-y-3">
           {title ? (
             <h2 className={`font-serif text-2xl md:text-4xl font-bold leading-tight ${textCls}`}>
@@ -348,9 +354,10 @@ export function VideoHeroView({
   // albo - bez plakatu - pierwsza klatka, także na iOS (`firstFrameVideoSrc`).
   const videoRef = useRef<HTMLVideoElement | null>(null);
   useGatedVideoAutoplay(videoRef, autoplay && Boolean(src), src ?? "");
+  if (![src, poster, title, subtitle, ctaLabel].some(Boolean)) return null;
 
   return (
-    <section className={`relative overflow-hidden rounded-2xl ${heightCls} ${cls ?? ""}`}>
+    <section className={`relative flex overflow-hidden rounded-2xl ${heightCls} ${cls ?? ""}`}>
       {src ? (
         <video
           ref={videoRef}
@@ -379,15 +386,16 @@ export function VideoHeroView({
       <div className="absolute inset-0 bg-black" style={{ opacity: ov / 100 }} aria-hidden />
       <div
         className={[
-          "relative h-full w-full p-6 md:p-12 flex flex-col justify-center",
+          "relative w-full p-6 md:p-12 flex flex-col justify-center",
           isCenter ? "items-center text-center" : "items-start text-left",
         ].join(" ")}
       >
         <div className={`max-w-3xl ${isCenter ? "mx-auto" : ""} space-y-4`}>
+          {/* H2: H1 strony to tytuł wpisu. */}
           {title ? (
-            <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl font-bold leading-tight text-white">
+            <h2 className="font-serif text-3xl md:text-5xl lg:text-6xl font-bold leading-tight text-white">
               {title}
-            </h1>
+            </h2>
           ) : null}
           {subtitle ? (
             <p className="text-base md:text-lg leading-relaxed text-white/90">{subtitle}</p>

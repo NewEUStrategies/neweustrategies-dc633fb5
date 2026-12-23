@@ -1,6 +1,7 @@
 // Review Box - Foxiz style. Score badge + criterion bars + verdict + CTA.
 // Emits schema.org Review JSON-LD when title/score are present.
 import { safeJsonLd } from "@/lib/seo/jsonld";
+import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 
 interface Criterion {
   label: string;
@@ -24,7 +25,7 @@ function colorForScore(pct: number): string {
   return "bg-red-500";
 }
 
-/** Skala w granicach pola panelu (`edit/Review.tsx`: 5-10) - ten sam wynik w obu miejscach. */
+/** Skala w granicach pola panelu (5-10) - ten sam wynik w obu miejscach. */
 function clampScale(scale: number): number {
   return Number.isFinite(scale) ? Math.max(5, Math.min(10, scale)) : 10;
 }
@@ -38,46 +39,58 @@ export function ReviewBlockView({
   scale: rawScale = 10,
   lang = "pl",
 }: Props) {
+  const author = useCurrentPostCtx()?.author?.name;
   const scale = clampScale(rawScale);
   const L =
     lang === "pl"
       ? { verdict: "Werdykt", overall: "Ocena ogólna", cta: "Sprawdź" }
       : { verdict: "Verdict", overall: "Overall score", cta: "Check it out" };
   const valid = (criteria ?? []).filter((c) => c.label.trim());
-  const overall = valid.length ? valid.reduce((a, c) => a + c.score, 0) / valid.length : 0;
-  const overallPct = overall / scale;
+  // Bez kryteriów nie ma oceny: średnia z niczego to nie „0,0 na 10".
+  const overall = valid.length ? valid.reduce((a, c) => a + c.score, 0) / valid.length : null;
+  const hasButton = ctaLabel && ctaHref;
+  if (overall === null && !title && !summary && !hasButton) return null;
 
-  const jsonLd = title
-    ? {
-        "@context": "https://schema.org",
-        "@type": "Review",
-        name: title,
-        reviewRating: {
-          "@type": "Rating",
-          ratingValue: overall.toFixed(1),
-          bestRating: scale,
-          worstRating: 0,
-        },
-        reviewBody: summary || "",
-      }
-    : null;
+  const jsonLd =
+    title && overall !== null
+      ? {
+          "@context": "https://schema.org",
+          "@type": "Review",
+          name: title,
+          itemReviewed: { "@type": "Thing", name: title },
+          ...(author ? { author: { "@type": "Person", name: author } } : {}),
+          reviewRating: {
+            "@type": "Rating",
+            ratingValue: overall.toFixed(1),
+            bestRating: scale,
+            worstRating: 0,
+          },
+          reviewBody: summary || "",
+        }
+      : null;
 
   return (
     <section className="not-prose my-6 rounded-lg border border-border bg-card overflow-hidden">
       <div className="flex items-stretch">
-        <div
-          className={`flex flex-col items-center justify-center px-5 py-4 text-primary-foreground ${colorForScore(overallPct)}`}
-        >
-          <span className="text-3xl md:text-4xl font-bold leading-none">{overall.toFixed(1)}</span>
-          <span className="text-[10px] uppercase tracking-wider opacity-90 mt-1">/ {scale}</span>
-        </div>
+        {overall !== null && (
+          <div
+            className={`flex flex-col items-center justify-center px-5 py-4 text-primary-foreground ${colorForScore(overall / scale)}`}
+          >
+            <span className="text-3xl md:text-4xl font-bold leading-none">
+              {overall.toFixed(1)}
+            </span>
+            <span className="text-[10px] uppercase tracking-wider opacity-90 mt-1">/ {scale}</span>
+          </div>
+        )}
         <div className="flex-1 px-4 py-3 min-w-0">
-          {title && <h3 className="text-base font-semibold m-0 truncate">{title}</h3>}
-          <p className="text-xs uppercase tracking-wider text-muted-foreground mt-0.5">
-            {L.overall}
-          </p>
+          {title && <h3 className="text-base font-semibold m-0">{title}</h3>}
+          {overall !== null && (
+            <p className="text-xs uppercase tracking-wider text-muted-foreground mt-0.5">
+              {L.overall}
+            </p>
+          )}
         </div>
-        {ctaLabel && ctaHref && (
+        {hasButton && (
           <a
             href={ctaHref}
             target="_blank"
@@ -118,7 +131,7 @@ export function ReviewBlockView({
           <p className="m-0 whitespace-pre-line">{summary}</p>
         </div>
       )}
-      {ctaLabel && ctaHref && (
+      {hasButton && (
         <a
           href={ctaHref}
           target="_blank"

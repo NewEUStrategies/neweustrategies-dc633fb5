@@ -20,14 +20,16 @@ export function AffiliateBlockView(p: Props) {
     p.lang === "pl"
       ? { sponsored: "Sponsorowane", buy: "Sprawdź ofertę", at: "w" }
       : { sponsored: "Sponsored", buy: "Check the offer", at: "at" };
-  if (!p.title) return null;
-  // Ocena w granicach pola panelu (`edit/Affiliate.tsx`: 0-5).
+  if (![p.title, p.description, p.image, p.price, p.ctaHref].some(Boolean)) return null;
+  // Ocena w granicach pola panelu (0-5).
   const rating = typeof p.rating === "number" ? Math.max(0, Math.min(5, p.rating)) : 0;
   const rel =
     p.sponsored !== false ? "noopener noreferrer sponsored nofollow" : "noopener noreferrer";
 
   return (
-    <aside className="not-prose my-6 rounded-lg border border-border bg-card overflow-hidden grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-0">
+    <aside
+      className={`not-prose my-6 rounded-lg border border-border bg-card overflow-hidden grid grid-cols-1 gap-0 ${p.image ? "sm:grid-cols-[140px_1fr]" : ""}`}
+    >
       {p.image ? (
         <div className="bg-muted">
           <img
@@ -37,9 +39,7 @@ export function AffiliateBlockView(p: Props) {
             loading="lazy"
           />
         </div>
-      ) : (
-        <div className="bg-muted aspect-square sm:aspect-auto" />
-      )}
+      ) : null}
       <div className="p-4 flex flex-col gap-2">
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
@@ -48,7 +48,7 @@ export function AffiliateBlockView(p: Props) {
                 {L.sponsored}
               </span>
             )}
-            <h3 className="text-base font-semibold m-0 leading-tight">{p.title}</h3>
+            {p.title && <h3 className="text-base font-semibold m-0 leading-tight">{p.title}</h3>}
             {p.store && (
               <p className="text-xs text-muted-foreground mt-0.5">
                 {L.at} {p.store}

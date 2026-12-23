@@ -1,6 +1,5 @@
 // EDYTORY PROSTYCH BLOKÓW TEKSTOWYCH - cytaty, kod, tekst sformatowany,
-// przycisk, callout, szczegóły, spoiler, „czytaj dalej" i skrót markdown
-// akapitu. CO DOKŁADNIE TRAFIA DO DOKUMENTU.
+// callout, szczegóły i skrót markdown akapitu. CO DOKŁADNIE TRAFIA DO DOKUMENTU.
 //
 // CO MA TU DOWÓD. Każdy z tych edytorów to kilka pól i jeden wzorzec zapisu
 // `onChange({ ...block, data: { ...block.data, klucz: wartość } })`. Defekt
@@ -20,10 +19,7 @@
 //    „tak" nie jest prawdą (strona bierze wtedy wartość domyślną),
 //  * kod BEZ języka pokazywał w polu „ts" i zieloną kropkę „podświetlanie
 //    aktywne", choć strona rysowała go bez kolorów (renderer czyta pusty
-//    `lang`, a `highlightCode(code, "")` zwraca zwykły tekst),
-//  * „Czytaj dalej" wpisane NA SZTYWNO po polsku jako WARTOŚĆ pola - w panelu
-//    angielskim redaktor widział polski napis. Teraz to podpowiedź ze słownika
-//    (`blocks.editors.readMore.textPh`), a pole bez tekstu jest puste.
+//    `lang`, a `highlightCode(code, "")` zwraca zwykły tekst).
 //
 // GRANICE. Fabryki `vi.mock` (sonner, Radix, `<Link>` routera, Supabase,
 // `fetch`) niesie moduł wspólny tabeli - jego import jest PIERWSZY. i18n jest
@@ -44,7 +40,6 @@ import { ParagraphBlock } from "../Paragraph";
 import { PreformattedBlock } from "../Preformatted";
 import { PullquoteBlock } from "../Pullquote";
 import { QuoteBlock } from "../Quote";
-import { ReadMoreBlock } from "../ReadMore";
 import { VerseBlock } from "../Verse";
 
 const t = realT("pl");
@@ -222,33 +217,6 @@ describe("kod - treść, język i sygnał podświetlania", () => {
     expect(pole(container, "ts").value).toBe("");
     expect(getByTitle(t("blocks.editors.code.highlightOff"))).toBeTruthy();
   });
-});
-
-describe("„czytaj dalej”", () => {
-  it("„czytaj dalej” zapisuje wpisany tekst pod `text`", () => {
-    const start = blok("read-more", { text: "Więcej" });
-    const { container, changes } = renderEditor(ReadMoreBlock, start);
-    fireEvent.change(container.querySelector("input") as HTMLInputElement, {
-      target: { value: "Dalej" },
-    });
-    expect(changes).toEqual([poZapisie(start, { text: "Dalej" })]);
-  });
-
-  it.each([
-    ["pl", "Czytaj dalej"],
-    ["en", "Read more"],
-  ] as const)(
-    "%s: „czytaj dalej” bez tekstu ma PUSTE pole z podpowiedzią w języku panelu",
-    async (lang, podpowiedz) => {
-      // NAPRAWIONE 2026-10-18: domyślne „Czytaj dalej" było WARTOŚCIĄ pola
-      // wpisaną na sztywno po polsku - panel angielski pokazywał polski napis.
-      await i18n.changeLanguage(lang);
-      const { container } = renderEditor(ReadMoreBlock, blok("read-more", {}));
-      const input = container.querySelector("input") as HTMLInputElement;
-      expect(input.value).toBe("");
-      expect(input.placeholder).toBe(podpowiedz);
-    },
-  );
 });
 
 describe("wartość-OBIEKT w polu tekstowym - koercja, a nie „[object Object]”", () => {

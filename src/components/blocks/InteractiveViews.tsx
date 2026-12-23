@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { displayText } from "@/lib/content-model/displayText";
+import { displayText, hasContent } from "@/lib/content-model/displayText";
 import type { Json } from "@/lib/blocks/types";
 import { parseCountdownTarget } from "@/lib/events/countdown";
 import { sanitizeHtml } from "@/lib/sanitize";
@@ -40,10 +40,12 @@ interface ItemLite {
 
 function parseItems(raw: Json[] | undefined, key: "title" | "label"): ItemLite[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((i) => {
-    const o = (i ?? {}) as Record<string, Json>;
-    return { label: displayText(o[key]), body: displayText(o.body) };
-  });
+  return raw
+    .map((i) => {
+      const o = (i ?? {}) as Record<string, Json>;
+      return { label: displayText(o[key]), body: displayText(o.body) };
+    })
+    .filter(hasContent);
 }
 
 // ===== Accordion =====
@@ -397,6 +399,7 @@ export function ProgressView({
   // elementy widoczne od razu i prefers-reduced-motion pokazują stan końcowy
   // natychmiast (współdzielony wzorzec useRevealOnScroll - zero migotania).
   const { ref, state } = useRevealOnScroll<HTMLDivElement>(true);
+  if (!label && v === 0) return null;
   return (
     <div ref={ref} className={`w-full space-y-1.5 ${cls ?? ""}`}>
       {label || showValue ? (

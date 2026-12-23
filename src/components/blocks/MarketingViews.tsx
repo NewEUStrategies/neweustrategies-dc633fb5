@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
+import { linkHref } from "@/lib/content/linkAddress";
 import { AppLink } from "@/components/atoms/AppLink";
 import { DeferredFrame } from "@/components/atoms/DeferredFrame";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import { safeImageUrl } from "@/lib/sanitize";
 import { CAROUSEL_INTERVAL_RANGE, clampAnimationMs } from "@/lib/blocks/animationRanges";
-import { MapPin } from "lucide-react";
+import { MapPin, Pause, Play } from "lucide-react";
 import { BlockSliderArrow } from "./BlockSliderArrow";
 import "@/lib/i18n-public";
 
@@ -60,12 +61,15 @@ export function HeroView({
   // w rendererze) - z cudzysłowem zakodowanym, żeby `");position:fixed` nie
   // stał się drugą deklaracją stylu w HTML z serwera.
   const bg = safeImageUrl(bgImage).replace(/["\\\n\r]/g, encodeURIComponent);
+  if (![bg, eyebrow, title, subtitle, ctaLabel, secondaryLabel].some(Boolean)) return null;
   const isCenter = align === "center";
   const ov = Math.max(0, Math.min(90, overlay));
   return (
     <section
       className={[
-        "relative overflow-hidden rounded-2xl",
+        // `flex`: warstwa treści ma wysokość całej sekcji także wtedy, gdy ta
+        // wynika z `min-height` - procent wysokości się do niej nie liczy.
+        "relative flex overflow-hidden rounded-2xl",
         HERO_HEIGHT_CLS[height],
         bg ? "bg-cover bg-center" : "bg-gradient-to-br from-primary/15 via-background to-muted",
         cls ?? "",
@@ -77,7 +81,7 @@ export function HeroView({
       ) : null}
       <div
         className={[
-          "relative h-full w-full p-6 md:p-12 flex flex-col justify-center",
+          "relative w-full p-6 md:p-12 flex flex-col justify-center",
           isCenter ? "items-center text-center" : "items-start text-left",
         ].join(" ")}
       >
@@ -92,15 +96,16 @@ export function HeroView({
               {eyebrow}
             </div>
           ) : null}
+          {/* H2: H1 strony to tytuł wpisu. */}
           {title ? (
-            <h1
+            <h2
               className={[
                 "font-serif text-3xl md:text-5xl lg:text-6xl font-bold leading-tight",
                 bg ? "text-white" : "text-foreground",
               ].join(" ")}
             >
               {title}
-            </h1>
+            </h2>
           ) : null}
           {subtitle ? (
             <p
@@ -178,6 +183,8 @@ export function CtaSectionView({
   variant = "primary",
   cls,
 }: CtaSectionProps) {
+  const hasButton = ctaLabel && ctaHref;
+  if (!title && !description && !hasButton) return null;
   return (
     <section
       className={[
@@ -190,7 +197,7 @@ export function CtaSectionView({
       {description ? (
         <p className="max-w-2xl text-sm md:text-base opacity-90">{description}</p>
       ) : null}
-      {ctaLabel && ctaHref ? (
+      {hasButton ? (
         <AppLink
           href={ctaHref}
           className={[
@@ -257,13 +264,15 @@ export function ImageCarouselView({
           url: slideText(o.url),
           alt: slideText(o.alt),
           caption: slideText(o.caption),
-          href: slideText(o.href),
+          href: linkHref(o.href),
         };
       })
       .filter((s) => s.url.length > 0);
   }, [items]);
   const [rawIdx, setIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
+  // Zatrzymanie przyciskiem trwa, a mysz i fokus wstrzymują tylko na chwilę.
+  const [stopped, setStopped] = useState(false);
+  const [held, setHeld] = useState(false);
   const total = parsed.length;
   // Lista skrócona w podglądzie na żywo nie może zostawić indeksu poza nią.
   const idx = total > 0 ? rawIdx % total : 0;
@@ -283,12 +292,14 @@ export function ImageCarouselView({
 
   // Bramka ruchu (P3.5): automat rusza dopiero po pierwszej interakcji albo w
   // punkcie ciszy strony - pierwszy przeskok = otwarcie + pełny interwał.
-  const motion = useMotionGate(Boolean(autoplay) && total > 1);
+  const automatic = Boolean(autoplay) && total > 1;
+  const motion = useMotionGate(automatic);
+  const running = automatic && motion && !stopped && !held;
   useEffect(() => {
-    if (!autoplay || !motion || paused || total < 2) return;
+    if (!running) return;
     const t = window.setInterval(() => setIdx((cur) => (cur + 1) % total), intervalMs);
     return () => window.clearInterval(t);
-  }, [autoplay, motion, paused, intervalMs, total]);
+  }, [running, intervalMs, total]);
 
   if (total === 0) return null;
   const aspectCls = ASPECT_CLS[aspect] ?? ASPECT_CLS["16:9"];
@@ -296,8 +307,10 @@ export function ImageCarouselView({
   return (
     <div
       className={`eh-block-slider relative overflow-hidden rounded-2xl ${cls ?? ""}`}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
       role="region"
       aria-roledescription={t("blocksUi.carouselRole", { lng: lang })}
     >
@@ -322,7 +335,8 @@ export function ImageCarouselView({
           return (
             <div
               key={i}
-              aria-hidden={!visible}
+              // `inert`: link niewidocznego slajdu nie przyjmuje fokusu.
+              inert={!visible}
               className={[
                 "absolute inset-0 transition-opacity duration-500",
                 visible ? "opacity-100" : "opacity-0 pointer-events-none",
@@ -357,7 +371,8 @@ export function ImageCarouselView({
             onClick={() => go(1)}
             className="absolute right-3 top-1/2 -translate-y-1/2"
           />
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+          {/* Kropka ma 6 px, ale pole dotyku 24 px (WCAG 2.5.8). */}
+          <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center">
             {parsed.map((_, i) => (
               <button
                 key={i}
@@ -365,13 +380,33 @@ export function ImageCarouselView({
                 onClick={() => setIdx(i)}
                 aria-label={t("blocksUi.carouselSlide", { lng: lang, n: i + 1 })}
                 aria-current={i === idx}
-                className={[
-                  "h-1.5 rounded-full transition-all",
-                  i === idx ? "w-6 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80",
-                ].join(" ")}
-              />
+                className="group/dot flex h-6 min-w-6 items-center justify-center"
+              >
+                <span
+                  className={[
+                    "h-1.5 rounded-full transition-all",
+                    i === idx ? "w-6 bg-white" : "w-1.5 bg-white/50 group-hover/dot:bg-white/80",
+                  ].join(" ")}
+                />
+              </button>
             ))}
           </div>
+          {automatic ? (
+            <button
+              type="button"
+              onClick={() => setStopped((now) => !now)}
+              aria-label={t(stopped ? "blocksUi.carouselPlay" : "blocksUi.carouselPause", {
+                lng: lang,
+              })}
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+            >
+              {stopped ? (
+                <Play className="h-4 w-4" aria-hidden />
+              ) : (
+                <Pause className="h-4 w-4" aria-hidden />
+              )}
+            </button>
+          ) : null}
         </>
       ) : null}
     </div>

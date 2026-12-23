@@ -32,16 +32,20 @@ export function CompareSlider({
   return (
     <div
       ref={ref}
-      className="relative w-full aspect-video overflow-hidden rounded-lg select-none touch-none"
+      // `pan-y`: poziomy gest przesuwa suwak, a pionowy przewija stronę. Dotyk
+      // zmienia położenie dopiero przy ruchu albo stuknięciu - inaczej suwak
+      // skakałby pod kciuk, który tylko przewija.
+      className="relative w-full aspect-video overflow-hidden rounded-lg select-none touch-pan-y"
       onPointerDown={(e) => {
         dragging.current = true;
         (e.target as Element).setPointerCapture?.(e.pointerId);
-        updateFromClientX(e.clientX);
+        if (e.pointerType !== "touch") updateFromClientX(e.clientX);
       }}
       onPointerMove={(e) => {
         if (dragging.current) updateFromClientX(e.clientX);
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        if (dragging.current) updateFromClientX(e.clientX);
         dragging.current = false;
       }}
       onPointerCancel={() => {

@@ -96,7 +96,7 @@ export interface AuthLayout {
   form: string;
   /** Klasa dla elementu, który ma zająć całą szerokość układu. */
   wide: string;
-  /** Klasa dla wiersza pomocniczego (zapamiętaj mnie / zapomniałem hasła). */
+  /** Klasa dla wiersza z linkiem do odzyskiwania hasła. */
   meta: string;
 }
 
@@ -105,11 +105,11 @@ export interface AuthLayout {
  * siatka dwukolumnowa od breakpointu `sm` (na telefonie nadal jedna kolumna).
  */
 export const AUTH_LAYOUT: Readonly<Record<AuthVariant, AuthLayout>> = {
-  card: { form: "space-y-4", wide: "", meta: "flex items-center justify-between gap-3 text-sm" },
-  flat: { form: "space-y-4", wide: "", meta: "flex items-center justify-between gap-3 text-sm" },
+  card: { form: "space-y-4", wide: "", meta: "flex justify-end text-sm" },
+  flat: { form: "space-y-4", wide: "", meta: "flex justify-end text-sm" },
   inline: {
     form: "grid grid-cols-1 gap-3 sm:grid-cols-2",
     wide: "sm:col-span-2",
-    meta: "sm:col-span-2 flex flex-wrap items-center justify-between gap-3 text-sm",
+    meta: "sm:col-span-2 flex justify-end text-sm",
   },
 };

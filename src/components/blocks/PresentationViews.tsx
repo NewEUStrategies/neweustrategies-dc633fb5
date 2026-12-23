@@ -1,5 +1,6 @@
 // Publiczne renderery dla Phase 4 batch 10 (prezentacyjne).
-import { displayText } from "@/lib/content-model/displayText";
+import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { linkHref } from "@/lib/content/linkAddress";
 import { htmlToPlainText } from "@/lib/sanitize";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -37,6 +38,8 @@ export function IconBoxView({
   align = "center",
   cls,
 }: IconBoxProps) {
+  const hasLink = href && linkLabel;
+  if (!title && !description && !hasLink) return null;
   const Icon = blockIcon(icon);
   const isCenter = align === "center";
   return (
@@ -59,7 +62,7 @@ export function IconBoxView({
       {description ? (
         <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
       ) : null}
-      {href && linkLabel ? (
+      {hasLink ? (
         <AppLink
           href={href}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary mt-3 hover:underline"
@@ -180,16 +183,18 @@ export function StatsCounterView({
   const durationMs = clampAnimationMs(duration, STATS_COUNTER_DURATION_RANGE);
   const parsed: StatItemLite[] = useMemo(() => {
     if (!Array.isArray(items)) return [];
-    return items.map((i) => {
-      const o = (i ?? {}) as Record<string, Json>;
-      const value = displayText(o.value);
-      return {
-        value,
-        label: displayText(o.label),
-        suffix: displayText(o.suffix),
-        countable: parseCountable(value),
-      };
-    });
+    return items
+      .map((i) => {
+        const o = (i ?? {}) as Record<string, Json>;
+        const value = displayText(o.value);
+        return {
+          value,
+          label: displayText(o.label),
+          suffix: displayText(o.suffix),
+          countable: parseCountable(value),
+        };
+      })
+      .filter(hasContent);
   }, [items]);
   const { ref, state } = useRevealOnScroll<HTMLDivElement>(true);
   if (parsed.length === 0) return null;
@@ -242,16 +247,18 @@ interface TestimonialLite {
 
 function parseTestimonials(items: Json[] | undefined): TestimonialLite[] {
   if (!Array.isArray(items)) return [];
-  return items.map((i) => {
-    const o = (i ?? {}) as Record<string, Json>;
-    return {
-      quote: displayText(o.quote),
-      author: displayText(o.author),
-      role: displayText(o.role),
-      avatar: displayText(o.avatar),
-      rating: Math.max(0, Math.min(5, Number(o.rating ?? 0))),
-    };
-  });
+  return items
+    .map((i) => {
+      const o = (i ?? {}) as Record<string, Json>;
+      return {
+        quote: displayText(o.quote),
+        author: displayText(o.author),
+        role: displayText(o.role),
+        avatar: displayText(o.avatar),
+        rating: Math.max(0, Math.min(5, Number(o.rating ?? 0) || 0)),
+      };
+    })
+    .filter(hasContent);
 }
 
 function TestimonialCard({ t, ratingLabel }: { t: TestimonialLite; ratingLabel: string }) {
@@ -388,20 +395,21 @@ function readFeatures(raw: Json | undefined): string[] {
 
 function parsePlans(raw: Json[] | undefined): PricingPlanLite[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((i) => {
-    const o = (i ?? {}) as Record<string, Json>;
-    const feats = readFeatures(o.features);
-    return {
-      name: displayText(o.name),
-      price: displayText(o.price),
-      period: displayText(o.period),
-      description: displayText(o.description),
-      features: feats,
-      ctaLabel: displayText(o.ctaLabel),
-      ctaHref: displayText(o.ctaHref),
-      featured: o.featured === true,
-    };
-  });
+  return raw
+    .map((i) => {
+      const o = (i ?? {}) as Record<string, Json>;
+      return {
+        name: displayText(o.name),
+        price: displayText(o.price),
+        period: displayText(o.period),
+        description: displayText(o.description),
+        features: readFeatures(o.features),
+        ctaLabel: displayText(o.ctaLabel),
+        ctaHref: linkHref(o.ctaHref),
+        featured: o.featured === true,
+      };
+    })
+    .filter(hasContent);
 }
 
 /**
@@ -520,14 +528,16 @@ const TIMELINE_DATE_CLS = "block text-xs font-semibold uppercase tracking-wide t
 export function TimelineView({ items, cls }: TimelineProps) {
   const parsed: TimelineLite[] = useMemo(() => {
     if (!Array.isArray(items)) return [];
-    return items.map((i) => {
-      const o = (i ?? {}) as Record<string, Json>;
-      return {
-        date: displayText(o.date),
-        title: displayText(o.title),
-        description: displayText(o.description),
-      };
-    });
+    return items
+      .map((i) => {
+        const o = (i ?? {}) as Record<string, Json>;
+        return {
+          date: displayText(o.date),
+          title: displayText(o.title),
+          description: displayText(o.description),
+        };
+      })
+      .filter(hasContent);
   }, [items]);
   if (parsed.length === 0) return null;
   return (

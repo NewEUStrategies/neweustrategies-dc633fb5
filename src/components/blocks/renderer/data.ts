@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 import type { Block, Json } from "@/lib/blocks/types";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { slugifyAnchor } from "@/lib/content/anchorSlug";
+import { linkHref } from "@/lib/content/linkAddress";
 
 // ---------------------------------------------------------------------------
 // Otypowane czytniki Json (bez rzutowań na `any`)
@@ -17,6 +18,9 @@ export function str(data: Record<string, Json>, key: string, fallback = ""): str
   const v = data[key];
   return typeof v === "string" ? v : fallback;
 }
+
+/** Adres z `data[key]` gotowy do `href`; pusty = brak albo niedozwolony schemat. */
+export const link = (data: Record<string, Json>, key: string): string => linkHref(data[key]);
 
 /** Wartość `data[key]` jako skończona liczba; `fallback` gdy się nie da. */
 export function num(data: Record<string, Json>, key: string, fallback: number): number {

@@ -4050,10 +4050,6 @@ const authFieldBlock = (
   { key: "submitLabel", type: "i18nText", label: "Etykieta przycisku" },
   ...labelPh("email", "E-mail"),
   ...labelPh("password", "Hasło"),
-  // "Zapamiętaj mnie" to checkbox - ma widoczność i etykietę, ale nie ma
-  // sensownego "wymagane?" ani placeholdera (oba były martwe).
-  authToggle("showRemember", "Pole: Zapamiętaj mnie - widoczne?", true),
-  { key: "rememberLabel", type: "i18nText", label: "Etykieta: Zapamiętaj mnie" },
   authToggle("showShowPassword", "Pokaż przycisk pokaż hasło?", true),
   authToggle("showForgot", "Pokaż link zapomniałem hasła?", true),
   authToggle("showRegister", "Pokaż link załóż konto?", true),

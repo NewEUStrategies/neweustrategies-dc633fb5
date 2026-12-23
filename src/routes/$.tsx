@@ -188,7 +188,7 @@ import { prefetchAdPlacementQueries, type AdWarmTarget } from "@/lib/ads/queries
 // inaczej rozgrzany klucz banera nagłówka minąłby się z tym, co czyta widok.
 import { adPageTypeForLocation } from "@/lib/ads/pageType";
 import { prefetchAboveFoldQueries } from "@/lib/builder/prefetch";
-import { prefetchBlockQueries } from "@/lib/queries/blocks";
+import { prefetchBlockQueries } from "@/lib/blocks/prefetch";
 import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { appendLinkHeader, setCacheControlHeader } from "@/lib/http/responseHeaders";
 import { cacheControlHeader, contentCacheControl } from "@/lib/http/cachePolicy";

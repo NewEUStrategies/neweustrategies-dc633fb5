@@ -60,7 +60,7 @@ import {
 import { FLOATING_LABEL_SPACER } from "@/components/ui/floating-input";
 
 const placeholderOf = (id: string): string | null => {
-  const el = document.getElementById(id);
+  const el = document.querySelector(`[id$="-${id}"]`);
   expect(el, `input #${id}`).toBeTruthy();
   return (el as HTMLInputElement).getAttribute("placeholder");
 };
@@ -154,7 +154,7 @@ describe("lost-password-form i reset-password-form", () => {
         lang="pl"
       />,
     );
-    await vi.waitFor(() => expect(document.getElementById("rs-password")).toBeTruthy());
+    await vi.waitFor(() => expect(document.querySelector('[id$="-rs-password"]')).toBeTruthy());
     expect(placeholderOf("rs-password")).toBe("min. 8 znaków");
     expect(placeholderOf("rs-confirm")).toBe("powtórz");
   });

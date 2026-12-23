@@ -3,7 +3,7 @@
 import "../edit/__tests__/blockEditMatrix.shared";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BLOCK_SPECS, IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
+import { BLOCK_SPECS, IMPLEMENTED_BLOCKS, RETIRED_BLOCKS } from "@/lib/blocks/registry";
 import type { Block, BlockType } from "@/lib/blocks/types";
 import { BlockEditRenderer, INLINE_EDITORS, isPreviewedBlock } from "../BlockEditRenderer";
 import { BLOCK_EDITORS, BLOCK_FIELDS } from "../options/blockForms";
@@ -28,11 +28,15 @@ describe("rejestr bloków a edytor", () => {
   });
 
   it("nie ma edytora ani formularza dla typu, którego nie da się wstawić", () => {
-    const implemented = new Set<string>(IMPLEMENTED_BLOCKS);
+    const known = new Set<string>([...IMPLEMENTED_BLOCKS, ...RETIRED_BLOCKS]);
     const orphans = [INLINE_EDITORS, BLOCK_FIELDS, BLOCK_EDITORS]
       .flatMap((map) => Object.keys(map))
-      .filter((type) => !implemented.has(type));
+      .filter((type) => !known.has(type));
     expect(orphans).toEqual([]);
+  });
+
+  it.each(RETIRED_BLOCKS)("%s: kanwa mówi, że wycofany blok nie działa na stronie", (type) => {
+    expect(canvas(BLOCK_SPECS[type].create())).toHaveTextContent("bez działania na stronie");
   });
 
   it.each(IMPLEMENTED_BLOCKS)("%s: kanwa rysuje blok, a nie atrapę z nazwą typu", (type) => {

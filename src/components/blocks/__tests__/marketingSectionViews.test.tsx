@@ -91,14 +91,15 @@ describe("HeroView", () => {
         secondaryHref="/raport.pdf"
       />,
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Raport roczny");
+    // H2, bo H1 strony to tytuł wpisu.
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Raport roczny");
     expect(screen.getByText("Nowość")).toBeTruthy();
     expect(screen.getByText("Podsumowanie roku")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Czytaj" })).toHaveAttribute("href", "/raport");
     expect(screen.getByRole("link", { name: "Pobierz" })).toHaveAttribute("href", "/raport.pdf");
   });
 
-  it("przycisk bez adresu nie powstaje; bez tytułu nie ma pustego h1", () => {
+  it("przycisk bez adresu nie powstaje; bez tytułu nie ma pustego nagłówka", () => {
     render(<HeroView ctaLabel="Czytaj" secondaryLabel="Pobierz" secondaryHref="/x" />);
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Pobierz"]);
@@ -114,6 +115,10 @@ describe("HeroView", () => {
     expect(section.style.backgroundImage).toContain("/img/tlo.jpg");
     const shade = section.querySelector<HTMLElement>("[aria-hidden]");
     expect(shade?.style.opacity).toBe(opacity);
+  });
+
+  it("przed wypełnieniem nie zostawia na stronie pustej ramki", () => {
+    expect(render(<HeroView title="" subtitle="" overlay={40} />).container).toBeEmptyDOMElement();
   });
 
   it("BEZ tła nie ma nakładki ani stylu tła", () => {
@@ -157,10 +162,12 @@ describe("CtaSectionView", () => {
     expect(screen.getByRole("link", { name: "Zapisz się" })).toHaveAttribute("href", "/z");
   });
 
-  it("bez adresu przycisk nie powstaje, bez tytułu i opisu nie ma pustych elementów", () => {
-    const { container } = render(<CtaSectionView ctaLabel="Zapisz się" variant="outline" />);
+  it("bez adresu przycisk nie powstaje, a sekcja bez żadnej treści znika", () => {
+    const { container, rerender } = render(<CtaSectionView title="Dołącz" ctaLabel="Zapisz się" />);
     expect(screen.queryByRole("link")).toBeNull();
-    expect(container.querySelector("h2, p")).toBeNull();
+    expect(container.querySelector("p")).toBeNull();
+    rerender(<CtaSectionView ctaLabel="Zapisz się" variant="outline" />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -171,11 +178,9 @@ describe("ImageCarouselView", () => {
     { url: "https://cdn.test/3.jpg", alt: "Kadr 3" },
   ];
 
-  /** Indeks slajdu widocznego dla czytnika ekranu (reszta ma aria-hidden). */
+  /** Indeks slajdu dostępnego dla czytelnika (reszta jest wyłączona przez `inert`). */
   const visibleIndex = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll("[aria-hidden]")).findIndex(
-      (el) => el.getAttribute("aria-hidden") === "false",
-    );
+    Array.from(container.querySelectorAll("img")).findIndex((img) => !img.closest("[inert]"));
   const currentDot = () =>
     screen
       .getAllByRole("button", { name: /^Slajd \d$/ })
@@ -269,6 +274,36 @@ describe("ImageCarouselView", () => {
       vi.advanceTimersByTime(1500);
     });
     expect(visibleIndex(container)).toBe(2);
+  });
+
+  it("staje na czas fokusu, a przycisk zatrzymuje automat na stałe (WCAG 2.2.2)", () => {
+    vi.useFakeTimers();
+    const { container } = render(<ImageCarouselView items={slides} autoplay interval={2000} />);
+    act(() => __openMotionGateForTests());
+    const wait = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    const next = screen.getByRole("button", { name: "Następny slajd" });
+    fireEvent.focus(next);
+    wait(10_000);
+    expect(visibleIndex(container)).toBe(0);
+    fireEvent.blur(next);
+    wait(2000);
+    expect(visibleIndex(container)).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Zatrzymaj zmianę slajdów" }));
+    fireEvent.mouseEnter(screen.getByRole("region"));
+    fireEvent.mouseLeave(screen.getByRole("region"));
+    wait(10_000);
+    expect(visibleIndex(container)).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Wznów zmianę slajdów" }));
+    wait(2000);
+    expect(visibleIndex(container)).toBe(2);
+  });
+
+  it("bez automatu nie ma czego zatrzymywać", () => {
+    render(<ImageCarouselView items={slides} />);
+    expect(screen.queryByRole("button", { name: "Zatrzymaj zmianę slajdów" })).toBeNull();
   });
 
   // NAPRAWIONE 2026-10-19: interwał był domykany tylko od dołu

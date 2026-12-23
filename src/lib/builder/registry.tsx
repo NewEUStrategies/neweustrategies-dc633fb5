@@ -2133,7 +2133,6 @@ export const WIDGETS: WidgetDef[] = [
       subtitle_en: "Welcome back",
       submitLabel_pl: "Zaloguj",
       submitLabel_en: "Sign in",
-      showRemember: true,
       showShowPassword: true,
       showForgot: true,
       showRegister: true,

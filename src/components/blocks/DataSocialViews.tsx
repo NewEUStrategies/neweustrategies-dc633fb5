@@ -1,6 +1,7 @@
 // Publiczne renderery dla Phase 4 batch 12 (data + social proof).
-import { displayText } from "@/lib/content-model/displayText";
-import { htmlToPlainText, safeUrl } from "@/lib/sanitize";
+import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { linkHref } from "@/lib/content/linkAddress";
+import { htmlToPlainText } from "@/lib/sanitize";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,13 +59,11 @@ export function TeamGridView({
         role: displayText(o.role),
         bio: displayText(o.bio),
         avatar: displayText(o.avatar),
-        href: displayText(o.href),
-        // Link zewnętrzny z danych bloku: ten sam filtr schematu co logo
-        // (`safeUrl`) - `javascript:`/`data:` nie tworzą linku profilu.
-        social: safeUrl(displayText(o.social), ""),
+        href: linkHref(o.href),
+        social: linkHref(o.social),
       };
     })
-    .filter((m) => m.name);
+    .filter(hasContent);
   if (list.length === 0) return null;
   const gridCls = COLS_CLS[columns] ?? COLS_CLS[3];
 
@@ -103,7 +102,9 @@ export function TeamGridView({
                 />
               )}
               <div className="mt-4 text-center space-y-1">
-                <div className="font-serif text-lg font-semibold text-foreground">{m.name}</div>
+                {m.name ? (
+                  <div className="font-serif text-lg font-semibold text-foreground">{m.name}</div>
+                ) : null}
                 {m.role ? (
                   <div className="text-xs uppercase tracking-wide text-primary">{m.role}</div>
                 ) : null}
@@ -152,7 +153,7 @@ export function TeamGridView({
 interface LogoLite {
   url: string;
   alt: string;
-  /** Adres po `safeUrl` - pusty, gdy brak albo schemat niedozwolony. */
+  /** Pusty, gdy brak adresu albo schemat jest niedozwolony - logo bez linku. */
   href: string;
 }
 
@@ -192,13 +193,7 @@ export function LogoGridView({
   const list: LogoLite[] = (Array.isArray(items) ? items : [])
     .map((i) => {
       const o = (i ?? {}) as Record<string, Json>;
-      // Ten sam filtr schematu co pozostałe linki bloków: `javascript:` z
-      // importu nie trafia do `href`, logo zostaje wtedy bez linku.
-      return {
-        url: displayText(o.url),
-        alt: displayText(o.alt),
-        href: safeUrl(displayText(o.href), ""),
-      };
+      return { url: displayText(o.url), alt: displayText(o.alt), href: linkHref(o.href) };
     })
     .filter((l) => l.url);
   if (list.length === 0) return null;
@@ -292,10 +287,10 @@ export function FeatureGridView({
         icon: displayText(o.icon ?? "star"),
         title: displayText(o.title),
         description: displayText(o.description),
-        href: displayText(o.href),
+        href: linkHref(o.href),
       };
     })
-    .filter((f) => f.title);
+    .filter((f) => f.title || f.description);
   if (list.length === 0) return null;
   const gridCls = COLS_CLS[columns] ?? COLS_CLS[3];
   const itemCls =
@@ -325,7 +320,9 @@ export function FeatureGridView({
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
                 <Icon className="w-6 h-6" aria-hidden />
               </div>
-              <div className="font-serif text-lg font-semibold text-foreground">{f.title}</div>
+              {f.title ? (
+                <div className="font-serif text-lg font-semibold text-foreground">{f.title}</div>
+              ) : null}
               {f.description ? (
                 <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
               ) : null}
@@ -413,7 +410,7 @@ export function AlertBannerView({
 }: AlertProps) {
   const { t } = useTranslation();
   const [hidden, setHidden] = useState(false);
-  if (hidden) return null;
+  if (hidden || (!title && !message && !ctaLabel)) return null;
   const s = ALERT_STYLES[variant] ?? ALERT_STYLES.info;
   const Icon = s.icon;
 

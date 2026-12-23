@@ -684,12 +684,7 @@ export const blocksCorePl = {
       preformatted: {
         textPh: "Wstępnie sformatowany tekst (zachowuje spacje i nowe linie)…",
       },
-      readMore: {
-        textPh: "Czytaj dalej",
-      },
-      pageBreak: {
-        label: "Podział strony",
-      },
+      retired: "{{name}}: bez działania na stronie, można usunąć",
       separator: {
         lineLabel: "Linia",
         dotsLabel: "Kropki",
@@ -1386,12 +1381,7 @@ export const blocksCoreEn = {
       preformatted: {
         textPh: "Preformatted text (preserves spaces and newlines)…",
       },
-      readMore: {
-        textPh: "Read more",
-      },
-      pageBreak: {
-        label: "Page break",
-      },
+      retired: "{{name}}: has no effect on the page, safe to remove",
       separator: {
         lineLabel: "Line",
         dotsLabel: "Dots",
@@ -1770,7 +1760,6 @@ const pl = {
         linkBackToLogin: 'Link „Powrót do logowania"',
         minLength: "Min. długość hasła",
         resetPageLink: "Strona resetu (link w e-mailu)",
-        showRemember: "Pokaż „Zapamiętaj mnie",
         showShowPassword: "Pokaż „Pokaż hasło",
         showForgot: "Pokaż „Zapomniałem hasła",
         showRegister: "Pokaż link do rejestracji",
@@ -2805,7 +2794,6 @@ const en: typeof pl = {
         linkBackToLogin: 'Link "Back to login"',
         minLength: "Min. password length",
         resetPageLink: "Reset page (link in email)",
-        showRemember: 'Show "Remember me"',
         showShowPassword: 'Show "Show password"',
         showForgot: 'Show "Forgot password"',
         showRegister: "Show registration link",

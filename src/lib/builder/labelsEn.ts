@@ -1062,7 +1062,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Pole: Telefon - widoczne?": "Field: Phone - visible?",
   "Pole: Powtórz hasło - widoczne?": "Field: Repeat password - visible?",
   "Pole: Powtórz nowe hasło - widoczne?": "Field: Repeat new password - visible?",
-  "Pole: Zapamiętaj mnie - widoczne?": "Field: Remember me - visible?",
   "Imię - wymagane?": "First name - required?",
   "Firma - wymagane?": "Company - required?",
   // Bez polskich znaków i słów z listy strażnika `labelsEn.test.ts`, więc test
@@ -1087,7 +1086,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Etykieta: Nowe hasło": "Label: New password",
   "Etykieta: Powtórz hasło": "Label: Repeat password",
   "Etykieta: Powtórz nowe hasło": "Label: Repeat new password",
-  "Etykieta: Zapamiętaj mnie": "Label: Remember me",
   "Placeholder: Wiadomość": "Placeholder: Message",
   "Placeholder: Hasło": "Placeholder: Password",
   "Placeholder: Nowe hasło": "Placeholder: New password",
