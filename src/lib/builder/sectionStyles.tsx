@@ -21,6 +21,7 @@ import type {
 } from "./types";
 import { safeImageUrl, scopeCustomCss } from "@/lib/sanitizePure";
 import { valueOnDevice } from "./deviceValue";
+import { CURSOR_ONLY } from "./hoverCss";
 import { cssAttributeValue } from "./liveTypography";
 import { pickShared } from "./themed";
 import { PAGE_FULL_MAX_WIDTH, pageCappedMaxWidth } from "@/lib/layout/pageWidth";
@@ -254,9 +255,9 @@ export function backgroundHoverCss(scopeId: string, bg: BackgroundSettings | und
     layer.backgroundAttachment && `background-attachment:${layer.backgroundAttachment}`,
   ].filter(Boolean);
   const sel = `[data-sec-id="${cssAttributeValue(scopeId)}"]`;
-  return `${sel}{transition:background-color .2s ease-out;}${sel}:hover{${rules
+  return `${sel}{transition:background-color .2s ease-out;}${CURSOR_ONLY}{${sel}:hover{${rules
     .map((rule) => `${rule} !important`)
-    .join(";")}}`;
+    .join(";")}}}`;
 }
 
 /** Style for the dedicated overlay element placed above background, below content. */
@@ -388,7 +389,9 @@ export function typographyCss(scopeAttr: string, t: TypographySettings | undefin
   // Te same wyjątki co w regule linków motywu: przycisk trzyma swój kolor.
   const link = `${sel} a:not(.btn,[class*="button"],[class*="bg-brand"],[class*="bg-gradient"])`;
   if (t.linkColor) lines.push(`${link}{color:${t.linkColor};}`);
-  if (t.linkHoverColor) lines.push(`${link}:hover{color:${t.linkHoverColor};}`);
+  if (t.linkHoverColor) {
+    lines.push(`${CURSOR_ONLY}{${link}:hover{color:${t.linkHoverColor};}}`);
+  }
   return lines.join("\n");
 }
 

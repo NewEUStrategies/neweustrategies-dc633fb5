@@ -64,6 +64,7 @@ vi.mock("@/lib/adminToasts", () => ({
 }));
 
 import { PostLayoutsSettingsPanel } from "@/components/admin/postExperience/organisms/PostLayoutsSettingsPanel";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import {
   STANDARD_LAYOUTS,
   defaultPostLayoutSettings,
@@ -114,11 +115,11 @@ function groupSection(slug: "standard" | "video" | "audio" | "gallery"): HTMLEle
 
 const variantButton = (
   slug: "standard" | "video" | "audio" | "gallery",
-  label: string,
+  id: string,
   withSidebar: boolean,
 ) =>
   within(groupSection(slug)).getByRole("button", {
-    name: `adminLayouts.postLayouts.group.${slug}: ${label} - adminLayouts.postLayouts.${
+    name: `adminLayouts.postLayouts.group.${slug}: ${layoutNameKey(id)} - adminLayouts.postLayouts.${
       withSidebar ? "withSidebar" : "withoutSidebar"
     }`,
   });
@@ -158,8 +159,8 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
   it("każdy preset stoi w DWÓCH wariantach, oba jako przyciski z nazwą", () => {
     renderPanel();
     const first = STANDARD_LAYOUTS[0];
-    expect(variantButton("standard", first.label, false)).toBeInTheDocument();
-    expect(variantButton("standard", first.label, true)).toBeInTheDocument();
+    expect(variantButton("standard", first.id, false)).toBeInTheDocument();
+    expect(variantButton("standard", first.id, true)).toBeInTheDocument();
     expect(within(groupSection("standard")).getAllByRole("button")).toHaveLength(
       STANDARD_LAYOUTS.length * 2,
     );
@@ -181,11 +182,11 @@ describe("PostLayoutsSettingsPanel - co widać", () => {
   it("WYBRANY wariant ogłasza `aria-pressed`, drugi wariant tego samego presetu nie", () => {
     const preset = STANDARD_LAYOUTS.find((p) => p.hasSidebar) ?? STANDARD_LAYOUTS[0];
     renderPanel({ standard_layout: preset.id });
-    expect(variantButton("standard", preset.label, true)).toHaveAttribute(
+    expect(variantButton("standard", preset.id, true)).toHaveAttribute(
       "aria-pressed",
       String(preset.hasSidebar),
     );
-    expect(variantButton("standard", preset.label, false)).toHaveAttribute(
+    expect(variantButton("standard", preset.id, false)).toHaveAttribute(
       "aria-pressed",
       String(!preset.hasSidebar),
     );
@@ -428,7 +429,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
     // kasowałoby pierwsze - stąd jedna łata w regule.
     const target = STANDARD_LAYOUTS[1];
     renderPanel({ standard_layout: STANDARD_LAYOUTS[0].id });
-    fireEvent.click(variantButton("standard", target.label, true));
+    fireEvent.click(variantButton("standard", target.id, true));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
     expect(savedRow().standard_layout).toBe(target.id);
@@ -438,7 +439,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
   it("wybór wariantu BEZ sidebara zapisuje nadpisanie `false`, nie brak wpisu", async () => {
     const target = STANDARD_LAYOUTS.find((p) => p.hasSidebar) ?? STANDARD_LAYOUTS[0];
     renderPanel({ standard_layout: target.id });
-    fireEvent.click(variantButton("standard", target.label, false));
+    fireEvent.click(variantButton("standard", target.id, false));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
     const overrides = savedRow().layout_sidebar_overrides as Record<string, boolean>;
@@ -450,7 +451,7 @@ describe("PostLayoutsSettingsPanel - co idzie do bazy", () => {
     const first = STANDARD_LAYOUTS[0];
     const second = STANDARD_LAYOUTS[1];
     renderPanel({ layout_sidebar_overrides: { [first.id]: true } });
-    fireEvent.click(variantButton("standard", second.label, false));
+    fireEvent.click(variantButton("standard", second.id, false));
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeChains()).toHaveLength(1));
     expect(savedRow().layout_sidebar_overrides).toMatchObject({

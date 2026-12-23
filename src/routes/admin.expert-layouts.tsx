@@ -402,7 +402,7 @@ function ColorField({
             backgroundColor: isSet ? (value as string) : "transparent",
             backgroundImage: isSet
               ? undefined
-              : "repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%)",
+              : "repeating-conic-gradient(var(--muted) 0% 25%, var(--background) 0% 50%)",
             backgroundSize: isSet ? undefined : "10px 10px",
           }}
         >

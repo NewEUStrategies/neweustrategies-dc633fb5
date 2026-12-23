@@ -45,7 +45,7 @@ import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
 import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss } from "@/lib/sanitizePure";
-import { hoverCss, inheritTextColorCss } from "@/lib/builder/hoverCss";
+import { CURSOR_ONLY, hoverCss, inheritTextColorCss } from "@/lib/builder/hoverCss";
 import {
   cssAttributeValue,
   normalizeTypographyGapPx,
@@ -367,11 +367,9 @@ export function useWidgetFrame({
     if (iconHover) {
       // Trigger on the closest interactive ancestor (a, button, [role=button])
       // or directly on the icon container.
+      const icon = ":is(svg,.cms-icon):not([data-keep-color])";
       rules.push(
-        `${sel} :is(a,button,[role="button"]):hover :is(svg,.cms-icon):not([data-keep-color]){color:${iconHover} !important;}`,
-      );
-      rules.push(
-        `${sel} :is(svg,.cms-icon):not([data-keep-color]):hover{color:${iconHover} !important;}`,
+        `${CURSOR_ONLY}{${sel} :is(a,button,[role="button"]):hover ${icon},${sel} ${icon}:hover{color:${iconHover} !important;}}`,
       );
     }
     if (iconActive) {

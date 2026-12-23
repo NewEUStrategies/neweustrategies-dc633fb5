@@ -16,6 +16,7 @@ import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/po
 import { PLACEHOLDER_POST_CTX } from "@/lib/content-model/postContextPreview";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
 import { useBuilderShortcuts } from "../../../hooks/useBuilderShortcuts";
+import { PageFrame } from "../../../pageFrame";
 import { RichTextEditor } from "../RichTextEditor";
 
 beforeEach(() => localStorage.clear());
@@ -25,7 +26,7 @@ const undo = vi.fn();
 const noop = () => {};
 
 /** Builder w pigułce: klonuje dokument przy każdym zapisie i słucha skrótów. */
-function mount(lang: "pl" | "en", post: CurrentPostCtx | null = null) {
+function mount(lang: "pl" | "en", post: CurrentPostCtx | null = null, frame = "article-body") {
   undo.mockClear();
   const now = { doc: START, writes: 0, replace: (_doc: LocalizedBlocks) => {} };
   function Host() {
@@ -65,9 +66,11 @@ function mount(lang: "pl" | "en", post: CurrentPostCtx | null = null) {
     );
   }
   renderWithQueryClient(
-    <CurrentPostProvider value={post}>
-      <Host />
-    </CurrentPostProvider>,
+    <PageFrame.Provider value={frame}>
+      <CurrentPostProvider value={post}>
+        <Host />
+      </CurrentPostProvider>
+    </PageFrame.Provider>,
   );
   fireEvent.click(screen.getByRole("button"));
   return now;
@@ -87,15 +90,16 @@ describe("okno edycji treści widgetu", () => {
   });
 
   it.each([
-    ["na stronie", null, null],
-    ["we wpisie", { ...PLACEHOLDER_POST_CTX, kind: "post" }, "article"],
-  ] as const)("tekst %s stoi w tej samej obudowie co widget", async (_name, post, reading) => {
-    mount("pl", post);
+    ["na stronie", null, "article-body", null],
+    ["na stronie głównej", null, "home-body", null],
+    ["we wpisie", { ...PLACEHOLDER_POST_CTX, kind: "post" }, "article-body", "article"],
+  ] as const)("tekst %s stoi w tej samej obudowie co widget", async (_n, post, frame, reading) => {
+    mount("pl", post, frame);
     await waitFor(() => expect(blockRow("pl1")).toBeInTheDocument());
     // Reguły tekstu widgetu (`styles.css`): `.article-body [data-builder-renderer] .prose`.
     const prose = blockRow("pl1").closest(".prose");
     const root = prose?.parentElement?.closest("[data-builder-renderer][data-theme-typography]");
-    const body = root?.parentElement?.closest(".article-body");
+    const body = root?.parentElement?.closest(`.${frame}`);
     expect(body?.getAttribute("data-reading") ?? null).toBe(reading);
     expect(body?.tagName).toBe("ARTICLE");
   });

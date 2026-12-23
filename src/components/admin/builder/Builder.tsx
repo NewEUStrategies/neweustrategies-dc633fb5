@@ -27,6 +27,8 @@ import { safeParseBuilderDoc } from "@/lib/builder/schema";
 import { normalizeThemeGeometry } from "@/lib/builder/themeGeometry";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
+import { cn } from "@/lib/utils";
+import { PageFrame } from "./ui/pageFrame";
 import { useTheme } from "@/components/ThemeProvider";
 import { findWidget, type NodeKind } from "@/lib/builder/operations";
 import * as ops from "@/lib/builder/operations";
@@ -74,6 +76,8 @@ interface Props {
   hideChrome?: boolean;
   /** Editor scope - controls empty-state copy and drop-zone labels. */
   scope?: "page" | "header" | "footer" | "menu" | "popup";
+  /** Strona ustawiona jako główna: poza `/` jej treść stoi w zwykłej obudowie strony. */
+  homepage?: boolean;
 }
 
 type PendingDelete =
@@ -94,9 +98,11 @@ export function Builder({
   onLangChange,
   hideChrome = false,
   scope = "page",
+  homepage = false,
 }: Props) {
   const { t } = useTranslation();
   const isPost = useCurrentPostCtx()?.kind === "post";
+  const pageFrame = scope !== "page" ? "" : homepage ? "home-body" : "article-body";
   const copy = {
     title: t(`builder.scope.${scope}.title`),
     hint: t(`builder.scope.${scope}.hint`),
@@ -299,7 +305,7 @@ export function Builder({
   const tour = useOnboardingTour({ id: "builder", steps: BUILDER_TOUR_STEPS });
 
   return (
-    <>
+    <PageFrame.Provider value={pageFrame}>
       <EditorLayout
         panel={panel}
         tourAnchor="builder-widgets"
@@ -413,10 +419,10 @@ export function Builder({
                   </div>
                 )}
 
-                {/* Jak na stronie: `.article-body` niesie wygląd odnośników,
+                {/* Jak na stronie: obudowa niesie wygląd odnośników,
                   a `data-reading` typografię artykułu (tylko wpisy). */}
                 <div
-                  className={scope === "page" ? "article-body px-2 py-2" : "p-0"}
+                  className={cn(pageFrame, scope === "page" ? "px-2 py-2" : "p-0")}
                   data-reading={isPost ? "article" : undefined}
                 >
                   {/* Readable fallback when the document is empty (no sections yet):
@@ -504,6 +510,6 @@ export function Builder({
         onClear={clearMulti}
       />
       <CoachmarkTour controller={tour} />
-    </>
+    </PageFrame.Provider>
   );
 }

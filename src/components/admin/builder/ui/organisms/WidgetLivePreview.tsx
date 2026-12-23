@@ -6,7 +6,7 @@
 // Reuses the canonical WidgetView so the miniatura is byte-identical to
 // what the canvas paints; wraps it in BuilderModeProvider so the editor's
 // light/dark toggle drives the preview too.
-import { useState, type CSSProperties } from "react";
+import { useContext, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { MousePointerClick } from "lucide-react";
 import { PanelSection } from "@/components/admin/editor-panel";
@@ -17,6 +17,7 @@ import { WIDGET_MAP } from "@/lib/builder/registry";
 import type { ElementCategory } from "@/lib/content-model/elementCategories";
 import { SOCIAL_HOVER_PREVIEW_ATTR } from "@/components/builder/organisms/widget-view/socialHover";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
+import { PageFrame } from "../pageFrame";
 
 /**
  * Widgety, których wygląd po najechaniu da się w podglądzie WYMUSIĆ.
@@ -52,6 +53,7 @@ interface Props {
 
 export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
   const { t } = useTranslation();
+  const pageFrame = useContext(PageFrame);
   const [hover, setHover] = useState(false);
   const canPreviewHover = HOVER_PREVIEWABLE.has(widget.type);
   const miniature =
@@ -93,6 +95,7 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
         className={cn(
           "cms-widget max-h-[280px] overflow-auto rounded-md border border-border p-3",
           mode === "dark" ? "dark" : "light",
+          pageFrame,
         )}
         style={stageStyle}
         data-builder-renderer="widget-props-preview"

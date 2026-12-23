@@ -1,6 +1,6 @@
 // Publiczne renderery dla Phase 4 batch 11 (sekcje marketingowe).
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@/lib/blocks/types";
 import { linkHref } from "@/lib/content/linkAddress";
@@ -155,9 +155,14 @@ type CtaVariant = "primary" | "muted" | "gradient" | "outline";
 const CTA_CONTAINER: Record<CtaVariant, string> = {
   primary: "bg-brand text-brand-foreground",
   muted: "bg-muted text-foreground",
-  gradient:
-    "bg-gradient-to-br from-brand via-brand/80 to-brand/60 text-brand-foreground dark:to-brand/80",
+  gradient: "bg-brand text-brand-foreground",
   outline: "border-2 border-primary text-foreground",
+};
+
+/** Jaśnieje (w ciemnym motywie ciemnieje) ku tłu strony; ciemny napis pozostaje czytelny. */
+const CTA_GRADIENT: CSSProperties = {
+  backgroundImage:
+    "linear-gradient(to bottom right, transparent, color-mix(in oklab, var(--background) 30%, transparent))",
 };
 
 const CTA_BUTTON: Record<CtaVariant, string> = {
@@ -193,6 +198,7 @@ export function CtaSectionView({
         CTA_CONTAINER[variant],
         cls ?? "",
       ].join(" ")}
+      style={variant === "gradient" ? CTA_GRADIENT : undefined}
       data-own-color={variant === "primary" || variant === "gradient" ? "" : undefined}
     >
       {title ? <h2 className="font-serif text-2xl md:text-3xl font-bold">{title}</h2> : null}

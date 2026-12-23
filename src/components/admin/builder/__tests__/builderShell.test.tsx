@@ -304,6 +304,7 @@ function mount(
           onLangChange={onLangChange}
           hideChrome={over.hideChrome}
           scope={over.scope}
+          homepage={over.homepage}
         />
       </CurrentPostProvider>
     </QueryClientProvider>
@@ -358,6 +359,12 @@ describe("Builder - obudowa treści jak na stronie", () => {
     mount();
     expect(frame()).not.toBeNull();
     expect(frame()).not.toHaveAttribute("data-reading");
+  });
+
+  it("strona główna: obudowa z `/`, nie ze zwykłej strony", () => {
+    mount({ homepage: true });
+    expect(frame()).toBeNull();
+    expect(screen.getByTestId("kanwa").closest(".home-body")).not.toBeNull();
   });
 
   it("wpis: także typografia artykułu", () => {

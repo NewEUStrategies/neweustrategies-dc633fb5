@@ -137,7 +137,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
             style={{
               background: accent
                 ? `color-mix(in oklab, ${accent} 15%, transparent)`
-                : "color-mix(in oklab, hsl(var(--primary)) 12%, transparent)",
+                : "color-mix(in oklab, var(--primary) 12%, transparent)",
               color: accent || undefined,
             }}
           >
@@ -372,7 +372,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
         aria-hidden="true"
         className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-20 blur-3xl"
         style={{
-          background: accent || "hsl(var(--primary))",
+          background: accent || "var(--primary)",
         }}
       />
       <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">

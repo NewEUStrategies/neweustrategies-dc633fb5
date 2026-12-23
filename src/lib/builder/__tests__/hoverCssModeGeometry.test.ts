@@ -62,8 +62,8 @@ describe("hoverCss - zasięg instancji i przejście", () => {
   it("przejście siedzi na widgecie, deklaracje na jego `:hover`", () => {
     const css = hoverCss("w-1_a", withHover({ bgColor: "#111" }), "desktop");
     expect(css).toBe(
-      '[data-w-id="w-1_a"]{transition: all 200ms ease-out}[data-w-id="w-1_a"]:hover' +
-        "{background: #111 !important; transition: all 200ms ease-out !important}",
+      '[data-w-id="w-1_a"]{transition: all 200ms ease-out}@media (hover: hover){[data-w-id="w-1_a"]:hover' +
+        "{background: #111 !important; transition: all 200ms ease-out !important}}",
     );
   });
 

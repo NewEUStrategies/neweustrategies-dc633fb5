@@ -856,7 +856,7 @@ function EditPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          <PageBuilderPane form={form} set={set} />
+          <PageBuilderPane form={form} set={set} homepage={isHomepage} />
         </div>
       )}
     </div>
@@ -866,9 +866,11 @@ function EditPage() {
 function PageBuilderPane({
   form,
   set,
+  homepage,
 }: {
   form: { builder_data: BuilderDocument | null };
   set: (k: "builder_data", v: BuilderDocument) => void;
+  homepage: boolean;
 }) {
   // Seed the canvas language from the admin UI language so an English admin
   // does not land on the Polish content tab (and Polish editor chrome).
@@ -880,6 +882,7 @@ function PageBuilderPane({
       onChange={(v) => set("builder_data", v)}
       lang={lang}
       onLangChange={setLang}
+      homepage={homepage}
     />
   );
 }

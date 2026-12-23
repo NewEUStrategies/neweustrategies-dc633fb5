@@ -3,13 +3,14 @@
 // localized blocks document - so authors compose rich content (callouts, FAQ,
 // pros/cons, TOC, embeds, …) without leaving the builder.
 import { toJson } from "@/lib/builder/types";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useContext } from "react";
 import type { Json } from "@/lib/builder/types";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
 import { EMPTY_BLOCKS_DOC } from "@/lib/blocks/types";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { FileText } from "@/lib/lucide-shim";
 import { PropField } from "../../atoms";
+import { PageFrame } from "../../pageFrame";
 import { EditorParts } from "../EditorParts";
 import {
   Dialog,
@@ -39,6 +40,7 @@ interface Props {
 export function RichTextEditor({ c, lang, setContent }: Props) {
   const { t } = useTranslation();
   const isPost = useCurrentPostCtx()?.kind === "post";
+  const pageFrame = useContext(PageFrame);
   const value = readLocalized(c.doc);
   // Liczy wyłącznie TABLICĘ bloków: napis z uszkodzonego zapisu ma `length`
   // i dawał na przycisku liczbę znaków zamiast liczby bloków.
@@ -89,7 +91,7 @@ export function RichTextEditor({ c, lang, setContent }: Props) {
                   // Obudowa treści ze strony i korzeń `BuilderRenderer`: okno
                   // stoi poza kanwą, a tekst ma wyglądać jak w widgecie.
                   canvasWrap={(canvas) => (
-                    <article className="article-body" data-reading={isPost ? "article" : undefined}>
+                    <article className={pageFrame} data-reading={isPost ? "article" : undefined}>
                       <div data-theme-typography data-builder-renderer>
                         {canvas}
                       </div>

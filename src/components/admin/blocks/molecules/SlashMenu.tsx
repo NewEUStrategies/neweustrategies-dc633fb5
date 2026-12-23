@@ -1,7 +1,15 @@
 // Menu „/": blok wybiera się bez odrywania rąk od klawiatury. „/" i dalszy tekst
 // piszą się DO akapitu i filtrują listę, a fokus zostaje w tekście - dlatego
 // strzałki i Enter przychodzą tu z edytora (`onKeyDown`).
-import { useEffect, useId, useImperativeHandle, useMemo, useState, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type Ref,
+} from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import type { BlockType } from "@/lib/blocks/types";
@@ -10,6 +18,16 @@ import { cn } from "@/lib/utils";
 import { useBlockCatalog } from "../hooks/useBlockCatalog";
 
 const MAX_RESULTS = 9;
+const MAX_HEIGHT = 288;
+
+/** W dół, a przy dolnej krawędzi ekranu (albo nad klawiaturą telefonu) w górę, bez wychodzenia poza ekran. */
+function placement(line: DOMRect): { up: boolean; maxHeight: number } {
+  const { offsetTop: start = 0, height = window.innerHeight } = window.visualViewport ?? {};
+  const below = start + height - line.bottom;
+  const above = line.top - start;
+  const up = below < MAX_HEIGHT + 8 && above > below;
+  return { up, maxHeight: Math.max(120, Math.min(MAX_HEIGHT, (up ? above : below) - 8)) };
+}
 
 export interface SlashMenuHandle {
   /** `true` = klawisz obsłużony przez menu. */
@@ -38,6 +56,8 @@ export function SlashMenu({ ref, query, input, onPick, onClose }: Props) {
   const index = choice.query === query ? Math.min(choice.index, results.length - 1) : 0;
   const active = results[index];
   const optionId = active ? `${listId}-${active.id}` : undefined;
+  const [{ up, maxHeight }, setPlace] = useState({ up: false, maxHeight: MAX_HEIGHT });
+  useLayoutEffect(() => setPlace(placement(input.getBoundingClientRect())), [input]);
 
   useImperativeHandle(ref, () => ({
     onKeyDown(event) {
@@ -82,7 +102,11 @@ export function SlashMenu({ ref, query, input, onPick, onClose }: Props) {
       aria-label={active ? t("blocks.inserter.resultsLabel") : undefined}
       // Fokus zostaje w akapicie: jego utrata zamknęłaby menu przed kliknięciem.
       onMouseDown={(e) => e.preventDefault()}
-      className="editor-panel absolute left-0 top-full z-50 mt-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
+      className={cn(
+        "editor-panel absolute left-0 z-50 w-72 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg",
+        up ? "bottom-full mb-1" : "top-full mt-1",
+      )}
+      style={{ maxHeight }}
     >
       {results.length === 0 ? (
         <p className="px-2 py-2 text-[12px] text-muted-foreground">{t("blocks.noResults")}</p>

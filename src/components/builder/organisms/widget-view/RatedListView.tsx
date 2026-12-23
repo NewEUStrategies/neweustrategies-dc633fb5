@@ -23,6 +23,7 @@ import {
   type RatedListItem,
 } from "@/lib/builder/ratedListQuery";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
+import { CURSOR_ONLY } from "@/lib/builder/hoverCss";
 import { AppLink } from "@/components/atoms/AppLink";
 import { hardenStyleCss } from "@/lib/sanitizePure";
 import { realHref } from "@/lib/content/linkAddress";
@@ -304,12 +305,13 @@ export function RatedListView({
       dark ? `.dark ${instance} ${part}{color:${dark};}` : "",
     ].join("");
   };
+  const titleHover = colorRule(".rl-title:hover", titleHoverColor, titleHoverColorDark);
   const ratedListColorCss = hardenStyleCss(
     [
       colorRule(".rl-num", numColor, numColorDark),
       colorRule(".rl-cat", categoryColor, categoryColorDark),
       colorRule(".rl-title", titleColor, titleColorDark),
-      colorRule(".rl-title:hover", titleHoverColor, titleHoverColorDark),
+      titleHover && `${CURSOR_ONLY}{${titleHover}}`,
       colorRule(".rl-meta", metaColor, metaColorDark),
       colorRule(".rl-exc", excerptColor, excerptColorDark),
       colorRule(".rl-more", readMoreColor, readMoreColorDark),

@@ -7,7 +7,8 @@ import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { defaultPostLayoutSettings, type PostLayoutSettings } from "@/lib/postLayouts";
 import { StyleSink } from "@/components/theme/StyleSink";
 import { useInteractionOrQuiet } from "@/lib/performance/interactionOrQuiet";
-import { ARTICLE_TEXT_ONLY } from "@/lib/theme/fontSizes";
+import { safeWidgetColor } from "@/lib/builder/cssColor";
+import { ARTICLE_TEXT_ONLY } from "@/lib/theme/articleScope";
 
 /** Jedna instancja defaultów - `defaultPostLayoutSettings()` tworzy nowy obiekt. */
 const DEFAULT_SETTINGS: PostLayoutSettings = defaultPostLayoutSettings();
@@ -33,33 +34,34 @@ const BLOCK_SPACING_CSS = `:is(.blocks-content, .cms-flow) > :is([data-block-typ
 .blocks-content [data-block-empty] { display: none; }
 [data-reading="article"] .cms-elementor-richtext > p:not(:last-child) { margin-bottom: var(--cms-paragraph-spacing); }`;
 
+/** Tekst formatowany wpisu i strony: bloki, akapit edytowany w kanwie, teksty widgetów. */
+const TEXT =
+  ":where(.article-body, .home-body) " +
+  ":is(.blocks-content, .ProseMirror, .cms-elementor-richtext, .cms-widget-richtext)";
+/** Przyciski, przypisy, karty i kafelki trzymają własny wygląd. */
+const LINK = `a:where(:not(.btn, [class*="button"], [class*="bg-"], [data-slot="button"], [data-footnote-backlink], sup a))${ARTICLE_TEXT_ONLY}`;
+/** Fragment z kolorem nadanym w edytorze tekstu. */
+const COLORED = `:is([style^="color:"], [style*=" color:"], [style*=";color:"]):not([data-own-color])`;
+
 /**
  * Budowa CSS wydzielona z ciała komponentu: `useMemo` przelicza ją tylko przy
  * zmianie wiersza ustawień, a nie przy każdym renderze korzenia aplikacji.
  */
 function contentAreaCss(s: PostLayoutSettings): string {
-  const linkColorLight = s.hyperlink_color || "var(--brand)";
-  const linkColorDark = s.hyperlink_color_dark || linkColorLight;
-  const underlineLight = s.underline_color || "currentColor";
-  const underlineDark = s.underline_color_dark || underlineLight;
-  const underlined = s.hyperlink_underline !== false;
-  const styleMap: Record<string, string> = { normal: "400", bold: "700", italic: "400" };
-  const linkWeight = styleMap[s.hyperlink_style] ?? "400";
-  const linkItalic = s.hyperlink_style === "italic" ? "italic" : "normal";
+  // Pusty kolor = „Link Color" z kolorów globalnych.
+  const linkLight = safeWidgetColor(s.hyperlink_color) || "var(--gc-link, var(--brand))";
+  const linkDark = safeWidgetColor(s.hyperlink_color_dark) || linkLight;
+  const underlineLight = safeWidgetColor(s.underline_color) || "currentColor";
+  const underlineDark = safeWidgetColor(s.underline_color_dark) || underlineLight;
+  const linkStyle = s.hyperlink_style || "normal";
+  const linkWeight = linkStyle.startsWith("bold") ? "600" : "inherit";
+  const linkSlant = linkStyle.endsWith("italic") ? "italic" : "inherit";
+  const linkLine = s.hyperlink_underline === false ? "none" : "underline";
 
-  // Cel: `.single-post-content` (klasa faktycznie renderowana przez
-  // ContentRenderer w treści wpisów) oraz `.post-content` (zapasowy alias
-  // używany m.in. w podglądach edytora). Bez tego zmiany z /admin/content-area
-  // nie miały efektu na produkcyjnym widoku wpisu.
+  // `.single-post-content` to treść HTML sprzed edytorów, `.post-content` - jej podgląd.
   const rules = `
-.post-content, .single-post-content {
-  --pc-link: ${linkColorLight};
-  --pc-underline: ${underlineLight};
-}
-.dark .post-content, .dark .single-post-content {
-  --pc-link: ${linkColorDark};
-  --pc-underline: ${underlineDark};
-}
+:root, .light { --pc-link: ${linkLight}; --pc-underline: ${underlineLight}; }
+.dark { --pc-link: ${linkDark}; --pc-underline: ${underlineDark}; }
 .post-content .alignwide,
 .post-content figure.wide,
 .post-content img.wide,
@@ -94,21 +96,25 @@ ${BLOCK_SPACING_CSS}
 .cms-content-list,
 .cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"])) { list-style: none; padding: 0; }
 
-.post-content a, .single-post-content a {
-  color: var(--pc-link);
-  font-weight: ${linkWeight};
-  font-style: ${linkItalic};
-  text-decoration: ${underlined ? "underline" : "none"};
+.post-content a, .single-post-content a, ${TEXT} ${LINK} {
+  color: var(--own-color, var(--pc-link));
+  font-weight: var(--gc-link-weight, ${linkWeight});
+  font-style: var(--gc-link-style, ${linkSlant});
+  text-decoration: var(--gc-link-decoration, ${linkLine});
   text-decoration-color: var(--pc-underline);
   text-underline-offset: 3px;
 }
-.post-content a:hover, .single-post-content a:hover { opacity: .8; }
+${TEXT} ${COLORED} ${LINK} { color: inherit; }
+@media (hover: hover) {
+  :is(.post-content, .single-post-content) a:hover, ${TEXT} ${LINK}:hover { color: var(--own-color, var(--gc-link-hover, var(--pc-link))); opacity: .8; }
+}
 ${
   s.image_caption_left_border
     ? `
-.post-content figcaption, .single-post-content figcaption {
+:is(.post-content, .single-post-content) figcaption, .cms-image-caption {
   border-left: 3px solid var(--pc-link);
   padding-left: .75rem;
+  text-align: left;
 }`
     : ""
 }

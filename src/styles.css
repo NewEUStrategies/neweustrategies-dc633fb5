@@ -1878,22 +1878,24 @@ html body[data-scroll-locked] {
     opacity 240ms ease-out,
     filter 320ms ease;
 }
-.oi-hover-zoom:hover .oi-img {
-  transform: scale(1.06);
-  transition:
-    transform 480ms ease-out,
-    opacity 240ms ease-out,
-    filter 320ms ease;
-}
-.oi-hover-fade:hover .oi-img {
-  opacity: 0.85;
-  filter: brightness(0.95);
-}
 .oi-hover-slide .oi-img {
   transform: translateX(0);
 }
-.oi-hover-slide:hover .oi-img {
-  transform: translateX(-3%) scale(1.03);
+@media (hover: hover) {
+  .oi-hover-zoom:hover .oi-img {
+    transform: scale(1.06);
+    transition:
+      transform 480ms ease-out,
+      opacity 240ms ease-out,
+      filter 320ms ease;
+  }
+  .oi-hover-fade:hover .oi-img {
+    opacity: 0.85;
+    filter: brightness(0.95);
+  }
+  .oi-hover-slide:hover .oi-img {
+    transform: translateX(-3%) scale(1.03);
+  }
 }
 
 /* `.oi-fade-in` (OptimizedImage.tsx: każdy obraz bez `priority`) CELOWO bez
@@ -2131,11 +2133,13 @@ html body[data-scroll-locked] {
 
 /* Preview / builder: allow the zoom hover effect to be visible while editing
    so authors see the same animation that visitors see on the live site. */
-:is([data-builder-renderer], [data-visual-canvas])
-  [data-widget-media]
-  .oi-hover-zoom:hover
-  .oi-img {
-  transform: scale(1.06) !important;
+@media (hover: hover) {
+  :is([data-builder-renderer], [data-visual-canvas])
+    [data-widget-media]
+    .oi-hover-zoom:hover
+    .oi-img {
+    transform: scale(1.06) !important;
+  }
 }
 /* MARTWY KOD USUNIĘTY 2026-09-21: `.widget-media-scrim` - ta sama przyczyna
    co `.widget-media-bg` wyżej. */
@@ -4130,7 +4134,7 @@ textarea::placeholder {
 @layer components {
   /* CMS/Elementor widgets and live previews share one field geometry, including
      native/schema-driven fields that do not render through the React Input atom. */
-  :where([data-w-id], .cms-widget-form, .cf-shell, .nl-shell, .auth-shell, .join-us-shell)
+  :where([data-w-id], .cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
       textarea,
@@ -4143,7 +4147,7 @@ textarea::placeholder {
 /* ============================================================
    Global input-label font-size — unified across every widget.
    ============================================================ */
-:is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell) label {
+:is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell) label {
   font-size: var(--gc-label-font-size, 0.75rem);
 }
 
@@ -4161,7 +4165,7 @@ textarea::placeholder {
      decyduje kolejność w pliku, a `.input` jest niżej - czyli wygrywa,
      dokładnie jak przed wprowadzeniem warstw.
      ============================================================ */
-  :is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
     :where(input, select, textarea) {
     font-size: var(--gc-input-font-size, 14px);
     line-height: var(--gc-input-line-height, 1.4);
@@ -4178,14 +4182,14 @@ textarea::placeholder {
   ):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]) {
   text-align: left !important;
 }
-:is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+:is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
   :where(input, select, textarea)::placeholder {
   font-size: 0.8125rem;
   color: var(--gc-input-placeholder, oklch(0.72 0 0));
   opacity: 1;
 }
 .dark
-  :is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
   :where(input, select, textarea)::placeholder {
   color: var(--gc-input-placeholder-dark, oklch(0.65 0 0));
 }
@@ -4224,9 +4228,9 @@ input.icon-input-with-action {
    Zakres: wszystko wewnątrz [data-w-id] (każdy widget builder-a).
    Wyzwalacze: inline style text-align, .text-center/.text-right
    na wrapperze widgetu, oraz opt-in klasy:
-     .join-us-perks / .widget-perks / .widget-align-row
+     .join-us-perks / .widget-align-row
    ============================================================ */
-:where([data-w-id]) :where(.join-us-perks, .widget-perks) > li,
+:where([data-w-id]) :where(.join-us-perks) > li,
 :where([data-w-id]) .widget-align-row {
   justify-content: flex-start;
 }
@@ -4244,7 +4248,7 @@ input.icon-input-with-action {
     [style*="text-align:right"],
     .text-right
   )
-  :where(.join-us-perks, .widget-perks) {
+  :where(.join-us-perks) {
   display: inline-block;
   width: auto;
   max-width: 100%;
@@ -4262,7 +4266,7 @@ input.icon-input-with-action {
     [style*="text-align:right"],
     .text-right
   )
-  :where(.join-us-perks, .widget-perks)
+  :where(.join-us-perks)
   > li
   + li {
   margin-top: 0.5rem;
@@ -4278,7 +4282,7 @@ input.icon-input-with-action {
     [style*="text-align:right"],
     .text-right
   )
-  :where(.join-us-perks, .widget-perks)
+  :where(.join-us-perks)
   > li {
   justify-content: flex-start;
   text-align: left;
@@ -4381,7 +4385,7 @@ input.icon-input-with-action {
      baseline'ie geometrii wyżej: sam `:where()` tego nie załatwia,
      bezwarstwowa reguła bije każdą warstwę.
      ============================================================ */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="checkbox"], input[type="radio"]) {
     appearance: none;
     -webkit-appearance: none;
@@ -4400,37 +4404,33 @@ input.icon-input-with-action {
       background-color 0.15s ease;
     flex-shrink: 0;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="checkbox"]) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="checkbox"]) {
     border-radius: 4px;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="radio"]) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="radio"]) {
     border-radius: 999px;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="checkbox"]:hover, input[type="radio"]:hover) {
     border-color: color-mix(in oklab, var(--foreground) 55%, transparent);
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="checkbox"]:checked, input[type="radio"]:checked) {
     border-color: var(--primary);
     background-color: var(--primary);
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="checkbox"]:checked) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="checkbox"]:checked) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
     background-size: 80% 80%;
     background-position: center;
     background-repeat: no-repeat;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="radio"]:checked) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="radio"]:checked) {
     box-shadow: inset 0 0 0 3px var(--background);
   }
 
   /* Date / time inputs — match text input sizing */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input[type="date"],
       input[type="datetime-local"],
@@ -4449,7 +4449,7 @@ input.icon-input-with-action {
     color: var(--foreground);
     font-family: inherit;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input[type="date"],
       input[type="datetime-local"],
@@ -4460,7 +4460,7 @@ input.icon-input-with-action {
     filter: invert(0);
   }
   .dark
-    :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+    :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(
       input[type="date"],
       input[type="datetime-local"],
@@ -4470,8 +4470,7 @@ input.icon-input-with-action {
   }
 
   /* File inputs — uniform look across widgets */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(input[type="file"]) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(input[type="file"]) {
     height: auto;
     min-height: var(--form-input-height);
     padding: 0.4rem 0.5rem;
@@ -4485,7 +4484,7 @@ input.icon-input-with-action {
     cursor: pointer;
     width: 100%;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="file"])::file-selector-button {
     margin-right: 0.75rem;
     padding: 0.4rem 0.85rem;
@@ -4500,13 +4499,13 @@ input.icon-input-with-action {
       background-color 0.15s ease,
       opacity 0.15s ease;
   }
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
     :where(input[type="file"])::file-selector-button:hover {
     opacity: 0.9;
   }
 
   /* Textarea — match input border/background inside widget shells */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell) :where(textarea) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(textarea) {
     border: 1.5px solid var(--border);
     border-radius: var(--form-input-radius);
 
@@ -4517,7 +4516,7 @@ input.icon-input-with-action {
   }
 
   /* Select — match input styling */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell) :where(select) {
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell) :where(select) {
     border: 1.5px solid var(--border);
     border-radius: var(--form-input-radius);
 
@@ -4525,20 +4524,6 @@ input.icon-input-with-action {
     color: var(--foreground);
     font-family: inherit;
     cursor: pointer;
-  }
-
-  /* Field labels — checkbox/radio wrapper alignment. Etykieta opakowująca
-     natywny checkbox/radio nosi klasę `.cms-check-label` (opt-in); dawne
-     `label:has(> input[type=checkbox])` nie pasowało do żadnego markupu w
-     repozytorium, a `:has()` jest w publicznym CSS zakazane. */
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
-    :where(label.cms-check-label) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    font-size: 0.875rem;
-    line-height: 1.35;
   }
 }
 
@@ -4692,12 +4677,12 @@ input.icon-input-with-action {
   border-color: var(--gc-input-border, var(--border));
 }
 .light
-  :is(.cf-shell, [data-w-id], .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :is(.cf-shell, [data-w-id], .nl-shell, .auth-shell, .join-us-shell)
   :where(input, select, textarea)::placeholder {
   color: var(--gc-input-placeholder, oklch(0.72 0 0));
 }
 .light
-  :where(.cf-shell, .cms-widget-form, .nl-shell, .auth-shell, .join-us-shell)
+  :where(.cf-shell, .nl-shell, .auth-shell, .join-us-shell)
   :where(
     input[type="date"],
     input[type="datetime-local"],
@@ -6831,7 +6816,7 @@ textarea[data-chat-composer-input][data-chat-composer-input] {
   width: 6px;
   height: 6px;
   border-radius: 6px;
-  background: var(--brand, hsl(var(--primary)));
+  background: var(--brand);
   transform: translateY(-50%);
 }
 .cms-bullet-list > li {
@@ -6845,7 +6830,7 @@ textarea[data-chat-composer-input][data-chat-composer-input] {
   top: 0.375rem;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--brand, hsl(var(--primary)));
+  color: var(--brand);
 }
 :is(.cms-spec-list, .cms-bullet-list) > li > strong {
   font-weight: 600;

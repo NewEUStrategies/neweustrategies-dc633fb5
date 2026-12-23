@@ -226,7 +226,7 @@ export function NotesPanel({ onClose }: { onClose: () => void }) {
               type="checkbox"
               checked={attach}
               onChange={(event) => setAttach(event.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 rounded-[4px] border-input accent-[hsl(var(--primary))]"
+              className="mt-0.5 h-3.5 w-3.5 rounded-[4px] border-input accent-primary"
             />
             <span className="min-w-0">
               <span className="block font-medium">{t("dock.notes.attach")}</span>

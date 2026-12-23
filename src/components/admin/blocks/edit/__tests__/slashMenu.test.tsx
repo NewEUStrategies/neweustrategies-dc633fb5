@@ -71,6 +71,37 @@ afterEach(() => {
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 
+describe("miejsce na ekranie", () => {
+  const list = () => screen.getByRole("listbox");
+  /** Akapit na podanej wysokości okna; okno testowe ma 768 px. */
+  const openAt = (top: number) => {
+    const { text, type } = mount();
+    text.getBoundingClientRect = () => new DOMRect(0, top, 600, 28);
+    type("/");
+  };
+
+  it("wysoko w oknie lista otwiera się pod akapitem", () => {
+    openAt(100);
+    expect(list().className).toContain("top-full");
+    expect(list().style.maxHeight).toBe("288px");
+  });
+
+  it("przy dolnej krawędzi otwiera się nad akapitem", () => {
+    openAt(700);
+    expect(list().className).toContain("bottom-full");
+    expect(list().className).not.toContain("top-full");
+    expect(list().style.maxHeight).toBe("288px");
+  });
+
+  it("nad klawiaturą telefonu liczy się widoczna część okna, a lista się w niej mieści", () => {
+    vi.stubGlobal("visualViewport", { offsetTop: 40, height: 340 });
+    openAt(260);
+    vi.unstubAllGlobals();
+    expect(list().className).toContain("bottom-full");
+    expect(list().style.maxHeight).toBe("212px");
+  });
+});
+
 describe("otwieranie i zamykanie", () => {
   it("„/” w pustym akapicie otwiera listę, a znak zostaje w tekście", () => {
     const { text, type } = mount();

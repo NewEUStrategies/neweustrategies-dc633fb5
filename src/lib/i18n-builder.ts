@@ -29,6 +29,7 @@ const pl = {
       tagsEmpty: "Brak tagów do pokazania.",
       recommendationsEmpty: "Brak wpisów do polecenia.",
       videoPick: "Wklej adres filmu w panelu widgetu.",
+      mapPick: "Wpisz adres w panelu widgetu.",
       videoAddress:
         "Tego adresu nie da się odtworzyć. Wklej link z YouTube albo adres pliku wideo zaczynający się od https://.",
       galleryEmpty: "Dodaj zdjęcia w panelu widgetu.",
@@ -1630,6 +1631,7 @@ const en: typeof pl = {
       tagsEmpty: "No tags to show.",
       recommendationsEmpty: "No posts to recommend.",
       videoPick: "Paste a video address in the widget panel.",
+      mapPick: "Enter an address in the widget panel.",
       videoAddress:
         "This address cannot be played. Paste a YouTube link or a video file address that starts with https://.",
       galleryEmpty: "Add photos in the widget panel.",

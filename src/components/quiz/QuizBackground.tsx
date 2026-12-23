@@ -45,6 +45,16 @@ const BG = {
 
 const CROWD_FACTOR = 0.18;
 const OVERLAY_FACTOR = 0.08;
+const OVERLAY_SHIFT = "translate3d(0, var(--quiz-parallax-overlay, 0px), 0)";
+
+/** Mgiełka w kolorze tła, na której czyta się tekst: krycie na środku, w 35%, 65% i na brzegu. */
+const veil = (center: number, inner: number, outer: number, edge: number): string => {
+  const at = (opacity: number, stop: number) =>
+    `color-mix(in oklab, var(--background) ${opacity}%, transparent) ${stop}%`;
+  return `radial-gradient(ellipse at top, ${at(center, 0)}, ${at(inner, 35)}, ${at(outer, 65)}, ${at(edge, 100)})`;
+};
+const LIGHT_VEIL = veil(95, 75, 55, 72);
+const DARK_VEIL = veil(96, 82, 68, 85);
 
 type Mode = "light" | "dark";
 
@@ -134,13 +144,13 @@ export function QuizBackground() {
 
       {/* Overlay LIGHT */}
       <div
-        className="absolute inset-0 -z-10 transition-opacity duration-500 ease-out dark:opacity-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--background)/0.95)_0%,hsl(var(--background)/0.75)_35%,hsl(var(--background)/0.55)_65%,hsl(var(--background)/0.72)_100%)] will-change-transform"
-        style={{ transform: "translate3d(0, var(--quiz-parallax-overlay, 0px), 0)" }}
+        className="absolute inset-0 -z-10 transition-opacity duration-500 ease-out dark:opacity-0 will-change-transform"
+        style={{ backgroundImage: LIGHT_VEIL, transform: OVERLAY_SHIFT }}
       />
       {/* Overlay DARK */}
       <div
-        className="absolute inset-0 -z-10 opacity-0 transition-opacity duration-500 ease-out dark:opacity-100 bg-[radial-gradient(ellipse_at_top,hsl(var(--background)/0.96)_0%,hsl(var(--background)/0.82)_35%,hsl(var(--background)/0.68)_65%,hsl(var(--background)/0.85)_100%)] will-change-transform"
-        style={{ transform: "translate3d(0, var(--quiz-parallax-overlay, 0px), 0)" }}
+        className="absolute inset-0 -z-10 opacity-0 transition-opacity duration-500 ease-out dark:opacity-100 will-change-transform"
+        style={{ backgroundImage: DARK_VEIL, transform: OVERLAY_SHIFT }}
       />
     </div>
   );

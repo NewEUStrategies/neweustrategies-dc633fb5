@@ -9,9 +9,9 @@
 // Świadome odstępstwa od wklejonego wzorca:
 //   * `rounded-lg` -> platformowe **6 px** jako DOMYŚLNE zaokrąglenie, ale
 //     wystawione jako ustawienie panelu (`radius`),
-//   * `pt-32 sm:pt-48 lg:pt-64` (trzy sztywne progi) -> jedna sterowalna
+//   * trzy sztywne progi odstępu nad treścią -> jedna sterowalna
 //     `mediaMinHeight`; redakcja skaluje kadr, kod nie zgaduje breakpointów,
-//   * `from-gray-900/50 to-gray-900/25` -> kolor nakładki + dwa krycia z panelu;
+//   * stały szary gradient (50% u dołu, 25% u góry) -> kolor nakładki + dwa krycia z panelu;
 //     gradient liczy arkusz (`.coc-overlay`), bo `color-mix()` wpisany wprost
 //     w atrybut `style` przepada w silnikach DOM bez wsparcia tej funkcji,
 //   * `text-white/90` itd. -> ten sam biały tekst, ale tytuł i zajawka niosą

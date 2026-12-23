@@ -256,6 +256,22 @@ describe("tag nagłówka spoza zbioru opcji", () => {
   });
 });
 
+describe("map: bez adresu", () => {
+  it.each([undefined, "", "   "])("%j: nie udaje mapy Warszawy", (query) => {
+    const { container } = renderNode("map", { query });
+    expect(container.querySelector("svg, iframe")).toBeNull();
+    expect(container.textContent).toBe("");
+    cleanup();
+    renderOnCanvas("map", { query });
+    expect(screen.getByText("builder.canvasHint.mapPick")).toBeTruthy();
+  });
+
+  it("z adresem mapa ma swoje miejsce na stronie", () => {
+    const { container } = renderNode("map", { query: " Bruksela " });
+    expect(container.querySelector("svg, iframe")).not.toBeNull();
+  });
+});
+
 describe("video: adres spoza dozwolonych", () => {
   it("javascript:/ftp: nie trafia do odtwarzacza, a powód widzi tylko redaktor", () => {
     for (const url of ["javascript:alert(1)", "ftp://files.example/clip.mp4"]) {

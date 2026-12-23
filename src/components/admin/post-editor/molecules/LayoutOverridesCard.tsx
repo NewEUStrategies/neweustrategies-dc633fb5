@@ -20,10 +20,12 @@ import {
   type PostFormat,
   type PostLayoutSettings,
 } from "@/lib/postLayouts";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import { LayoutPreview } from "@/components/admin/LayoutPreview";
 import { SidebarSection, InfoHint, TriStateSelect } from "../atoms";
 import { overridePatch } from "../lib";
 import "@/lib/i18n-admin-post-panes";
+import "@/lib/i18n-admin-layouts";
 
 /** Keys of LayoutOverrides whose value is a plain boolean toggle - the only
  *  ones the footer tri-state controls touch. Derived from the type so it can
@@ -100,7 +102,7 @@ export function LayoutOverridesCard({
             <SelectItem value="__inherit__">{t("adminPostPanes.layout.useGlobal")}</SelectItem>
             {layoutSet.map((l) => (
               <SelectItem key={l.id} value={l.id}>
-                {l.label}
+                {t(layoutNameKey(l.id))}
               </SelectItem>
             ))}
           </SelectContent>
@@ -118,7 +120,7 @@ export function LayoutOverridesCard({
               </p>
               <LayoutPreview preset={preset} settings={effective} />
               <p className="text-[10px] text-muted-foreground">
-                {preset.label} · format: {currentFormat}
+                {t(layoutNameKey(preset.id))} · format: {currentFormat}
                 {ov.layout
                   ? ` · ${t("adminPostPanes.layout.sourceOverride")}`
                   : ` · ${t("adminPostPanes.layout.sourceGlobal")}`}

@@ -20,6 +20,7 @@
 // kolory przepuszczone przez `safeWidgetColor` (whitelist zapisów CSS), a nazwa
 // klasy jest skrótem treści arkusza - nie ma drogi dla treści redakcyjnej.
 import { parseColorChannels } from "@/lib/builder/cssColor";
+import { CURSOR_ONLY } from "@/lib/builder/hoverCss";
 
 /** Klasy-uchwyty części wiersza. Nie są klasami Tailwinda - celują w nie
  *  wyłącznie reguły z `socialHoverStyle`, zawsze zawężone klasą instancji. */
@@ -301,14 +302,12 @@ function hashCss(css: string): string {
 
 const UID = "%U%";
 
-/** Trzy stany, które mają wyglądać identycznie: hover, fokus i podgląd panelu. */
-function states(root: string): string[] {
-  return [
-    `.${UID} ${root}:hover`,
-    `.${UID} ${root}:focus-visible`,
-    `[${SOCIAL_HOVER_PREVIEW_ATTR}] .${UID} ${root}`,
-  ];
-}
+/** Stany podświetlenia: kursor (tylko tam, gdzie jest), a obok fokus i podgląd w panelu. */
+const HOVERED = (root: string): string[] => [`.${UID} ${root}:hover`];
+const FOCUSED = (root: string): string[] => [
+  `.${UID} ${root}:focus-visible`,
+  `[${SOCIAL_HOVER_PREVIEW_ATTR}] .${UID} ${root}`,
+];
 
 const on = (roots: string[], child?: string): string =>
   roots.map((s) => (child ? `${s} ${child}` : s)).join(",");
@@ -327,12 +326,6 @@ export function socialHoverStyle(plan: SocialHoverPlan): { uid: string; css: str
   const paintsRow = plan.mode !== "none";
   if (!paintsRow && !paintsIcon) return null;
 
-  const rowStates = states(`.${SB_ROW}`);
-  const tileStates = states(`.${SB_TILE}`);
-  const rules: string[] = [
-    `.${UID} .${SB_ROW},.${UID} .${SB_TILE}{transition:background-image .2s ease,background-color .2s ease,color .18s ease,border-color .18s ease,box-shadow .2s ease}`,
-  ];
-
   const rowDecls: string[] = [];
   if (border) rowDecls.push(`border-color:${border}`);
   if (fg) rowDecls.push(`color:${fg}`);
@@ -346,34 +339,39 @@ export function socialHoverStyle(plan: SocialHoverPlan): { uid: string; css: str
     );
     if (isDeep(plan.mode)) rowDecls.push(`box-shadow:${LIFT}`);
   }
-  if (rowDecls.length) {
-    rules.push(`${on(rowStates)}{${rowDecls.join(";")}}`);
-    // Kafelek w układzie „rząd" dostaje to samo tło - inaczej to samo ustawienie
-    // działałoby tylko w jednym układzie (regresja, którą już raz naprawialiśmy).
-    const tileDecls = rowDecls.filter((d) => !d.startsWith("color:"));
-    if (tileDecls.length) rules.push(`${on(tileStates)}{${tileDecls.join(";")}}`);
-  }
+  // Kafelek w układzie „rząd" dostaje to samo tło - inaczej to samo ustawienie
+  // działałoby tylko w jednym układzie (regresja, którą już raz naprawialiśmy).
+  const tileDecls = rowDecls.filter((d) => !d.startsWith("color:"));
 
-  if (paintsIcon) {
-    // `!important`, bo kafelek trzyma kolor i tło w atrybucie `style` (kolor
-    // ikony jest ustawieniem, więc nie da się go wyrazić klasą). Kolor trzeba
-    // wymusić również bezpośrednio na SVG: publiczny arkusz ikon nadaje SVG
-    // własne `color`, przez co samo białe `color` na wrapperze nie było
-    // dziedziczone. To był właściwy powód czarnych ikon w light mode.
-    rules.push(
-      `${on(rowStates, `.${SB_CHIP}`)},${on(rowStates, `.${SB_CHIP} svg`)},${on(tileStates)},${on(tileStates, "svg")}{color:var(--sb-ico-h)!important}`,
-      `${on(rowStates, `.${SB_CHIP}`)}{background-color:transparent!important}`,
-    );
-  }
+  const paint = (states: (root: string) => string[]): string => {
+    const row = states(`.${SB_ROW}`);
+    const tile = states(`.${SB_TILE}`);
+    const rules: string[] = [];
+    if (rowDecls.length) rules.push(`${on(row)}{${rowDecls.join(";")}}`);
+    if (tileDecls.length) rules.push(`${on(tile)}{${tileDecls.join(";")}}`);
+    if (paintsIcon) {
+      // `!important`, bo kafelek trzyma kolor i tło w atrybucie `style` (kolor
+      // ikony jest ustawieniem, więc nie da się go wyrazić klasą). Kolor trzeba
+      // wymusić również bezpośrednio na SVG: publiczny arkusz ikon nadaje SVG
+      // własne `color`, przez co samo białe `color` na wrapperze nie było
+      // dziedziczone. To był właściwy powód czarnych ikon w light mode.
+      rules.push(
+        `${on(row, `.${SB_CHIP}`)},${on(row, `.${SB_CHIP} svg`)},${on(tile)},${on(tile, "svg")}{color:var(--sb-ico-h)!important}`,
+        `${on(row, `.${SB_CHIP}`)}{background-color:transparent!important}`,
+      );
+    }
+    if (fg) {
+      rules.push(
+        `${on(row, `.${SB_LABEL}`)},${on(row, `.${SB_CTA}`)}{color:${fg}}`,
+        `${on(row, `.${SB_SEP}`)}{background-color:color-mix(in oklab, ${fg} 65%, transparent)}`,
+      );
+    }
+    return rules.join("");
+  };
 
-  if (fg) {
-    rules.push(
-      `${on(rowStates, `.${SB_LABEL}`)},${on(rowStates, `.${SB_CTA}`)}{color:${fg}}`,
-      `${on(rowStates, `.${SB_SEP}`)}{background-color:color-mix(in oklab, ${fg} 65%, transparent)}`,
-    );
-  }
-
-  const body = rules.join("");
+  const body =
+    `.${UID} .${SB_ROW},.${UID} .${SB_TILE}{transition:background-image .2s ease,background-color .2s ease,color .18s ease,border-color .18s ease,box-shadow .2s ease}` +
+    `${paint(FOCUSED)}${CURSOR_ONLY}{${paint(HOVERED)}}`;
   const uid = `sbw-${hashCss(body)}`;
   return { uid, css: body.split(UID).join(uid) };
 }

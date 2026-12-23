@@ -151,7 +151,7 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
     <figure className={`${cls} ${sizeCls} ${alignCls}`}>
       {wrapped}
       {cap && (
-        <figcaption className="text-sm text-muted-foreground text-center italic mt-2">
+        <figcaption className="cms-image-caption text-sm text-muted-foreground text-center italic mt-2">
           {cap}
         </figcaption>
       )}

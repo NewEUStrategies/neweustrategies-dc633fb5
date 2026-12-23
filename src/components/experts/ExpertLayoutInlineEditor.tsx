@@ -527,7 +527,7 @@ function OverrideColorField({
           backgroundColor: shown ?? "transparent",
           backgroundImage: shown
             ? undefined
-            : "repeating-conic-gradient(hsl(var(--muted)) 0% 25%, hsl(var(--background)) 0% 50%)",
+            : "repeating-conic-gradient(var(--muted) 0% 25%, var(--background) 0% 50%)",
           backgroundSize: shown ? undefined : "8px 8px",
         }}
       >

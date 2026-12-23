@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/select";
 import { NumberInput } from "@/components/admin/builder/ui/atoms";
 import { hardenStyleCss } from "@/lib/sanitizePure";
+import { ARTICLE_TEXT_ONLY } from "@/lib/theme/articleScope";
 import {
-  ARTICLE_TEXT_ONLY,
   useFontSizes,
   useSaveFontSizes,
   FONT_SIZES_DEFAULTS,

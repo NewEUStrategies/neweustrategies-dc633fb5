@@ -14,6 +14,9 @@ export const inheritTextColorCss = (frame: string): string =>
   `${frame} *:not(svg):not(path):not([data-keep-color]){color:inherit !important}` +
   `${frame} svg:not([data-keep-color]){color:inherit}`;
 
+/** Bez kursora `:hover` zostaje po dotknięciu, więc element nie wracał do zwykłego wyglądu. */
+export const CURSOR_ONLY = "@media (hover: hover)";
+
 export function hoverCss(
   widgetId: string,
   style: CommonStyle | undefined,
@@ -65,5 +68,5 @@ export function hoverCss(
   rules.push(`${transition} !important`);
   const sel = `[data-w-id="${id}"]`;
   const text = h.textColor ? inheritTextColorCss(`${sel}:hover`) : "";
-  return `${sel}{${transition}}${sel}:hover{${rules.join("; ")}}${text}`;
+  return `${sel}{${transition}}${CURSOR_ONLY}{${sel}:hover{${rules.join("; ")}}${text}}`;
 }

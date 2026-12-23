@@ -1073,8 +1073,10 @@ export function renderSimpleWidget(
       );
     }
     case "map": {
-      const q = getStr(c, "query") || "Warszawa";
-      const ratio = getStr(c, "ratio") || "16/9";
+      const q = getStr(c, "query").trim();
+      const ratioStyle = { aspectRatio: (getStr(c, "ratio") || "16/9").replace("/", " / ") };
+      // Bez adresu nie ma czego pokazać; mapa Warszawy udawała adres redakcji.
+      if (!q) return <EmptyWidgetHint reason="mapPick" style={ratioStyle} />;
       const src = `https://maps.google.com/maps?q=${encodeURIComponent(q)}&output=embed`;
       // Deferred mount: the Google Maps subframe used to load eagerly on every
       // page containing this widget; now it mounts only near the viewport.
@@ -1083,7 +1085,7 @@ export function renderSimpleWidget(
           src={src}
           title={q}
           className="rounded overflow-hidden"
-          style={{ aspectRatio: ratio.replace("/", " / ") }}
+          style={ratioStyle}
           placeholder={<LucideIcons.MapPin className="h-6 w-6" aria-hidden />}
         />
       );

@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { LayoutScaffold } from "@/components/admin/blocks/LayoutScaffold";
 import i18n from "@/lib/i18n";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import {
   AUDIO_LAYOUTS,
   BOXED_COVER_MAX_WIDTH,
@@ -82,7 +83,7 @@ describe("każdy układ wpisu", () => {
       const sidebar = effectiveHasSidebar(preset, settings);
       const max = layoutContentMaxWidth(preset, settings, sidebar);
       expect(within(zone(text("content.label", { max }))).getByTestId("kanwa")).toBeInTheDocument();
-      expect(screen.getByText(preset.label)).toBeInTheDocument();
+      expect(screen.getByText(t(layoutNameKey(preset.id)))).toBeInTheDocument();
       expect(!!container.querySelector(`img[src="${COVER}"]`)).toBe(rendersCover(preset));
       expect(!!screen.queryByText(text("sidebar.label"))).toBe(sidebar);
     },
@@ -90,7 +91,9 @@ describe("każdy układ wpisu", () => {
 
   it("nieznany układ rysuje się jak pierwszy z zestawu", () => {
     mount("nie-ma-takiego");
-    expect(screen.getByText(findLayout("standard", "nie-ma-takiego").label)).toBeInTheDocument();
+    expect(
+      screen.getByText(t(layoutNameKey(findLayout("standard", "nie-ma-takiego").id))),
+    ).toBeInTheDocument();
   });
 
   it("szkic nie wnosi błędów dostępności", async () => {

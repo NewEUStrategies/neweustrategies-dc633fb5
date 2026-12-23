@@ -7,6 +7,8 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
+import "@/lib/i18n-admin-layouts";
+import { layoutNameKey } from "@/lib/post/layoutPanelRules";
 import {
   findLayout,
   coverAspectRatio,
@@ -436,7 +438,7 @@ export function LayoutScaffold({
         <span className="font-semibold text-foreground/80">
           {t("admin.layoutScaffold.summary.title")}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-muted/60">{preset.label}</span>
+        <span className="px-1.5 py-0.5 rounded bg-muted/60">{t(layoutNameKey(preset.id))}</span>
         <span className="px-1.5 py-0.5 rounded bg-muted/60">
           {t("admin.layoutScaffold.summary.format", {
             value: t(`admin.layoutScaffold.formats.${format}`),

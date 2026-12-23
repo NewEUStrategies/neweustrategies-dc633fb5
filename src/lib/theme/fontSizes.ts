@@ -12,6 +12,7 @@ import { commitSiteSettingWrite, siteSettingsQueryOptions } from "@/lib/useSiteS
 // Klucz wiersza żyje w lekkim module (czyta go `<ThemeFontSizesStyle/>` bez
 // importu schematu i generatora); re-eksport trzyma dotychczasowy kontrakt.
 import { FONT_SIZES_KEY } from "./fontSizesKey";
+import { ARTICLE_TEXT_ONLY } from "./articleScope";
 
 export { FONT_SIZES_KEY };
 
@@ -255,13 +256,6 @@ function lineHeightRulesCss(): string {
     heads,
   ].join("");
 }
-
-/**
- * Zawęża regułę odstępu do tekstu artykułu. Blok z własnym układem (`cms-composed`: karta, hero,
- * formularz) sam rozstawia tytuł i opis - odstęp przed śródtytułem dokładał w nim do 118 px pustego
- * miejsca. Tekst formatowany w takim bloku (`.prose`) zostaje tekstem artykułu.
- */
-export const ARTICLE_TEXT_ONLY = ":where(:not(.cms-composed *),.cms-composed .prose *)";
 
 /**
  * Reguły odstępów treści. Podwojona specyficzność klas, żeby wygrać z
