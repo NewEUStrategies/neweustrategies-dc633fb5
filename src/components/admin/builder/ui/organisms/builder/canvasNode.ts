@@ -18,9 +18,12 @@ export function canvasNodeAt(
   doc: BuilderDocument,
   target: Element | null,
 ): { kind: NodeKind; id: string } | null {
-  const hit = target?.closest<HTMLElement>("[data-widget-id],[data-col-id],[data-sec-id]");
-  const { widgetId, colId, secId } = hit?.dataset ?? {};
-  if (widgetId) return { kind: "widget", id: widgetId };
+  const hit = target?.closest<HTMLElement>(
+    "[data-widget-id],[data-drag-widget-id],[data-col-id],[data-sec-id]",
+  );
+  const { widgetId, dragWidgetId, colId, secId } = hit?.dataset ?? {};
+  const widget = widgetId ?? dragWidgetId;
+  if (widget) return { kind: "widget", id: widget };
   if (colId) return { kind: canvasSlotKind(doc, colId), id: colId };
   return secId ? { kind: "section", id: secId } : null;
 }

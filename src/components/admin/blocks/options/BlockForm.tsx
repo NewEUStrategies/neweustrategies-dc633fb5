@@ -4,7 +4,14 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import "@/lib/i18n-admin-blocks";
 import "@/lib/i18n-builder";
-import { AlignCenter, AlignLeft, AlignRight, FolderOpen } from "lucide-react";
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  AlignVerticalSpaceAround,
+  FolderOpen,
+  GalleryVertical,
+} from "lucide-react";
 import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
@@ -383,9 +390,15 @@ function FileUrl({
   );
 }
 
-const ALIGN_ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight } as const;
+const ALIGN_ICONS = {
+  left: AlignLeft,
+  center: AlignCenter,
+  right: AlignRight,
+  wide: AlignVerticalSpaceAround,
+  full: GalleryVertical,
+};
 
-type AlignOption = "left" | "center" | "right" | "wide" | "full";
+type AlignOption = keyof typeof ALIGN_ICONS;
 
 export function AlignField<V extends AlignOption>({
   label,
@@ -404,12 +417,12 @@ export function AlignField<V extends AlignOption>({
       <SegmentedControl
         label={label}
         value={options.find((option) => option === value) ?? null}
-        options={options.map((option) => {
-          const name = text(option);
-          return option === "wide" || option === "full"
-            ? { value: option, label: name }
-            : { value: option, label: name, icon: ALIGN_ICONS[option as "left"], iconOnly: true };
-        })}
+        options={options.map((option) => ({
+          value: option,
+          label: text(option),
+          icon: ALIGN_ICONS[option],
+          iconOnly: true,
+        }))}
         onChange={onChange}
       />
     </PanelField>

@@ -456,7 +456,7 @@ describe("VisualCanvas - znaczniki przeciągania", () => {
 describe("VisualCanvas - duszek przeciągania", () => {
   it.each([
     ["widget", "data-widget-id", "w1", "Tekst"],
-    ["sekcja", "data-sec-id", "s1", "Sekcja"],
+    ["sekcja", "data-sec-id", "s1", "builder.canvas.section"],
   ])("%s dostaje własną etykietę i znika po zakończeniu", (_label, attr, id, expected) => {
     const { canvas } = renderCanvas();
     const dt = transfer({});
@@ -472,6 +472,38 @@ describe("VisualCanvas - duszek przeciągania", () => {
     expect(ghost.isConnected).toBe(false);
   });
 
+  it("uchwyt zaznaczenia przenosi swój widget i trzyma zaznaczenie po kliknięciu", () => {
+    const onMoveWidget = vi.fn();
+    const setSelection = vi.fn();
+    const { canvas } = renderCanvas(CANVAS_DOC, { onMoveWidget, setSelection });
+    const grip = document.createElement("div");
+    grip.dataset.dragWidgetId = "w1";
+    grip.textContent = "Nagłówek";
+    canvas.append(grip);
+
+    const dt = transfer({});
+    fireDragEvent("dragstart", grip, { dataTransfer: dt });
+    expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Nagłówek");
+    fireDragEvent("drop", node("data-widget-id", "w2"), { dataTransfer: dt });
+    expect(onMoveWidget).toHaveBeenCalledWith("w1", "w2", expect.any(String));
+
+    // Uchwyt leży poza widgetem, więc bez rozpoznania klik czyściłby wybór.
+    fireEvent.click(grip);
+    expect(setSelection).toHaveBeenLastCalledWith({ kind: "widget", id: "w1" });
+  });
+
+  it("puszczenie uchwytu wysokości nie czyści zaznaczenia", () => {
+    const setSelection = vi.fn();
+    const { canvas } = renderCanvas(CANVAS_DOC, { setSelection });
+    const edge = document.createElement("div");
+    edge.dataset.builderChrome = "";
+    canvas.append(edge);
+    fireEvent.click(edge);
+    expect(setSelection).not.toHaveBeenCalled();
+    fireEvent.click(canvas);
+    expect(setSelection).toHaveBeenLastCalledWith({ kind: null, id: null });
+  });
+
   it("widget bez opisanego typu dostaje etykietę zastępczą", () => {
     renderCanvas();
     const el = node("data-widget-id", "w1");
@@ -483,11 +515,11 @@ describe("VisualCanvas - duszek przeciągania", () => {
     expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Widget");
   });
 
-  it("po angielsku sekcja ma angielską etykietę", () => {
+  it("etykieta mówi językiem panelu, nie językiem edytowanej treści", () => {
     renderCanvas(CANVAS_DOC, { lang: "en" });
     const dt = transfer({});
-    fireDragEvent("dragstart", node("data-sec-id", "s1"), { dataTransfer: dt });
-    expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Section");
+    fireDragEvent("dragstart", node("data-widget-id", "w1"), { dataTransfer: dt });
+    expect((dt.setDragImage.mock.calls[0]?.[0] as HTMLElement).textContent).toBe("Tekst");
   });
 
   it("odrzucony obraz przeciągania nie zostawia duszka w dokumencie", () => {

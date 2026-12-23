@@ -1563,10 +1563,7 @@ const pl = {
       redo: "Ponów",
     },
     resize: {
-      widthTitle: "Szerokość: {{width}}px ({{mode}})",
       heightTitle: "Wysokość: {{height}} px - przeciągnij, aby zmienić",
-      heightTopAria: "Zmień wysokość widgetu (górna krawędź)",
-      heightBottomAria: "Zmień wysokość widgetu (dolna krawędź)",
       moveWidget: "Przeciągnij, aby przenieść widget",
     },
     canvas: {
@@ -1574,6 +1571,8 @@ const pl = {
       gap: "odstęp",
       section: "Sekcja",
       emptyColumn: "Pusta kolumna",
+      global: "Globalny",
+      abVariant: "Test A/B - wariant {{name}}",
     },
     // Edytor siatki zespołu (`team-member-grid`). CAŁA powierzchnia tego
     // edytora idzie przez słownik - plik `TeamMemberGridEditor.tsx` jest nowy,
@@ -3216,10 +3215,7 @@ const en: typeof pl = {
       redo: "Redo",
     },
     resize: {
-      widthTitle: "Width: {{width}}px ({{mode}})",
       heightTitle: "Height: {{height}} px - drag to change",
-      heightTopAria: "Change the widget height (top edge)",
-      heightBottomAria: "Change the widget height (bottom edge)",
       moveWidget: "Drag to move the widget",
     },
     canvas: {
@@ -3227,6 +3223,8 @@ const en: typeof pl = {
       gap: "gap",
       section: "Section",
       emptyColumn: "Empty column",
+      global: "Global",
+      abVariant: "A/B test - variant {{name}}",
     },
     teamGridEditor: {
       sectionHeader: "Section header",

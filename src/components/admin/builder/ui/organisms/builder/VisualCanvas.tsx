@@ -2,6 +2,7 @@ import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuilderDocument, Device, WidgetType } from "@/lib/builder/types";
 import { nodePath } from "@/lib/builder/nodePath";
+import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import { WIDGET_MAP } from "@/lib/builder/registry";
 import { parseGlobalWidgetData, type GlobalWidgetData } from "@/lib/builder/globalWidgets";
 import {
@@ -139,11 +140,18 @@ export function VisualCanvas({
   onWidgetResize?: (widgetId: string, heightPx: number, device: Device) => void;
 }) {
   const { t } = useTranslation();
+  const label = useBuilderLabel();
   const safeDoc = safeParseBuilderDoc(doc);
   const rootRef = useRef<HTMLDivElement | null>(null);
   useRevealSelection(rootRef, selection);
   // Zakładka kontenera, w której leży zaznaczony element.
-  const [container, child] = nodePath(safeDoc, selection.kind, selection.id);
+  const path = nodePath(safeDoc, selection.kind, selection.id);
+  const [container, child] = path;
+  const selected = path[path.length - 1];
+  const selectedName =
+    selected?.kind === "widget"
+      ? (label(WIDGET_MAP[selected.node.type]?.label) ?? selected.node.type)
+      : "";
   const revealSectionId = container?.kind === "section" ? container.node.id : null;
   const revealTabId =
     child?.kind === "column" || child?.kind === "inner-section" ? child.node.tabId : undefined;
@@ -189,7 +197,10 @@ export function VisualCanvas({
       e.stopPropagation();
       return;
     }
-    const node = canvasNodeAt(doc, e.target as Element);
+    const target = e.target as Element;
+    const node = canvasNodeAt(doc, target);
+    // Puszczenie uchwytu wysokości kończy się kliknięciem w uchwyt, nie w tło.
+    if (!node && target.closest("[data-builder-chrome]")) return;
     if (node) {
       if (node.kind === "widget" && onMultiSelectionChange) {
         const mode = e.shiftKey ? "add" : e.metaKey || e.ctrlKey ? "toggle" : null;
@@ -340,6 +351,7 @@ export function VisualCanvas({
     };
   }, []);
 
+  const sectionLabel = t("builder.canvas.section");
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -484,14 +496,19 @@ export function VisualCanvas({
 
     const onDragStart = (e: DragEvent) => {
       const t = e.target as HTMLElement;
-      const w = t.closest?.("[data-widget-id]") as HTMLElement | null;
-      if (w && w.dataset.widgetId) {
+      const w = t.closest?.("[data-widget-id],[data-drag-widget-id]") as HTMLElement | null;
+      const widgetId = w?.dataset.widgetId ?? w?.dataset.dragWidgetId;
+      if (w && widgetId) {
         e.stopPropagation();
-        dragRef.current = { kind: "widget", id: w.dataset.widgetId };
-        e.dataTransfer?.setData("text/plain", w.dataset.widgetId);
+        dragRef.current = { kind: "widget", id: widgetId };
+        e.dataTransfer?.setData("text/plain", widgetId);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
         const type = w.dataset.debugType as WidgetType | undefined;
-        setDragGhost(e, (type && WIDGET_MAP[type]?.label) || "Widget");
+        // Uchwyt zaznaczenia nie zna typu - nosi za to gotową nazwę widgetu.
+        const name = w.dataset.dragWidgetId
+          ? w.textContent
+          : type && label(WIDGET_MAP[type]?.label);
+        setDragGhost(e, name || "Widget");
         setDragging(true);
         return;
       }
@@ -500,7 +517,7 @@ export function VisualCanvas({
         dragRef.current = { kind: "section", id: s.dataset.secId };
         e.dataTransfer?.setData("text/plain", s.dataset.secId);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-        setDragGhost(e, lang === "pl" ? "Sekcja" : "Section");
+        setDragGhost(e, sectionLabel);
         setDragging(true);
       }
     };
@@ -761,7 +778,8 @@ export function VisualCanvas({
     safeDoc,
     selection,
     multi,
-    lang,
+    label,
+    sectionLabel,
     onMoveWidget,
     onMoveWidgetToColumn,
     onMoveWidgetToSection,
@@ -867,18 +885,18 @@ export function VisualCanvas({
       transition:opacity .12s ease, transform .12s ease;
       cursor:grab;pointer-events:none;
     }
-    [data-visual-canvas] [data-widget-id]:hover::before,
-    [data-visual-canvas] [data-widget-id].is-selected::before{
+    /* Zaznaczony widget ma uchwyt z nazwą w WidgetResizeOverlay. */
+    [data-visual-canvas] [data-widget-id]:hover:not(.is-selected)::before{
       opacity:1;transform:scale(1) translate(0,0);
     }
     [data-visual-canvas] [data-widget-id]:active::before{cursor:grabbing}
     [data-visual-canvas] [data-sec-id]{position:relative}
     /* Plakietka sekcji stoi WEWNĄTRZ jej ramki (jak wstążka testu A/B):
        sekcja ma \`overflow-hidden\` (to samo co na stronie), więc plakietka
-       nad krawędzią była ucinana. Na wierzchu treści i uchwytów widgetów -
-       może je przykrywać, bo widać ją tylko przy najechaniu / zaznaczeniu. */
+       nad krawędzią była ucinana. Przykrywa treść, więc widać ją tylko, gdy
+       kursor wskazuje samą sekcję, a nie widget w środku. */
     [data-visual-canvas] [data-sec-id]:not([data-ab-variant])::before{
-      content:${cssText("⋮⋮ " + t("builder.canvas.section"))};
+      content:${cssText("⋮⋮ " + sectionLabel)};
       position:absolute;top:6px;left:8px;z-index:60;
       padding:2px 8px;border-radius:999px;
       background:color-mix(in oklab, var(--brand) 92%, black 8%);
@@ -889,7 +907,7 @@ export function VisualCanvas({
       transition:opacity .12s ease, transform .12s ease;
       cursor:grab;pointer-events:none;
     }
-    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]):hover::before,
+    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]):hover:not(:has([data-widget-id]:hover))::before,
     [data-visual-canvas] [data-sec-id]:not([data-ab-variant]).is-selected::before{
       opacity:1;transform:translateY(0);
     }
@@ -940,7 +958,7 @@ export function VisualCanvas({
       outline-offset:2px;
     }
     [data-visual-canvas] [data-widget-id][data-widget-global="1"]::after{
-      content:"Globalny";
+      content:${cssText(t("builder.canvas.global"))};
       position:absolute;top:-8px;right:6px;z-index:40;
       padding:1px 6px;border-radius:999px;
       background:#FA9346;color:#1c1917;
@@ -960,8 +978,8 @@ export function VisualCanvas({
       font-size:9px;line-height:1.4;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
       pointer-events:none;
     }
-    [data-visual-canvas] [data-sec-id][data-ab-variant="a"]::before{content:"Test A/B - wariant A"}
-    [data-visual-canvas] [data-sec-id][data-ab-variant="b"]::before{content:"Test A/B - wariant B"}
+    [data-visual-canvas] [data-sec-id][data-ab-variant="a"]::before{content:${cssText(t("builder.canvas.abVariant", { name: "A" }))}}
+    [data-visual-canvas] [data-sec-id][data-ab-variant="b"]::before{content:${cssText(t("builder.canvas.abVariant", { name: "B" }))}}
     /* Section separator becomes prominent during any drag operation */
     [data-visual-canvas][data-canvas-dragging="1"] [data-section-inserter]{
       margin-top:10px;margin-bottom:10px;
@@ -1144,6 +1162,7 @@ export function VisualCanvas({
         <WidgetResizeOverlay
           containerRef={rootRef}
           widgetId={selection.kind === "widget" ? selection.id : null}
+          name={selectedName}
           device={device}
           onResize={onWidgetResize}
         />

@@ -277,6 +277,7 @@ describe("BuilderWidgetNode - kanwa edytora trzyma szerokość inline", () => {
         <WidgetResizeOverlay
           containerRef={ref}
           widgetId={node.id}
+          name="Nagłówek"
           device="desktop"
           onResize={() => {}}
         />
@@ -317,7 +318,7 @@ describe("BuilderWidgetNode - kanwa edytora trzyma szerokość inline", () => {
   it("nakładka zmiany rozmiaru opisuje pełnoszeroki widget jako 100 %, nie auto", () => {
     stubCanvasBoxes();
     renderWithQueryClient(<CanvasHost node={widget("w1", "heading")} />);
-    expect(screen.getByText(/^W: /).textContent).toBe("W: 576px · 100%");
+    expect(screen.getByText(/ × /).textContent).toBe("576 × 100 px · 100%");
   });
 
   it("procentowa szerokość dalej idzie etykietą procentu", () => {
@@ -327,7 +328,7 @@ describe("BuilderWidgetNode - kanwa edytora trzyma szerokość inline", () => {
         node={widget("w1", "heading", { advanced: { width: "50%" } } as Partial<WidgetNode>)}
       />,
     );
-    expect(screen.getByText(/^W: /).textContent).toBe("W: 576px · 50%");
+    expect(screen.getByText(/ × /).textContent).toBe("576 × 100 px · 50%");
   });
 });
 
