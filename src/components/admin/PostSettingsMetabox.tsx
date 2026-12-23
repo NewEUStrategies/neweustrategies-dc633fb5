@@ -17,9 +17,11 @@ import {
   Columns2,
   Rows2,
   AlignJustify,
-  Heading1,
   Heading2,
   Heading3,
+  Heading4,
+  Heading5,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,7 @@ import {
   type TocOverride,
   type HeadingCounts,
 } from "@/lib/toc/settings";
+import type { HeadingLevel } from "@/lib/blocks/headingLevel";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
 import type { AccessEntityType } from "@/hooks/useContentAccess";
 import { KeyTakeaways } from "@/components/molecules/KeyTakeaways";
@@ -63,7 +66,7 @@ export interface PostSettingsMetaboxProps {
   entityId: string | null;
   tocOverride: TocOverride | null | undefined;
   onTocOverrideChange: (next: TocOverride | null) => void;
-  /** Bieżąca zawartość edytora blokowego - używana do live-liczenia H1/H2/H3. */
+  /** Bieżąca zawartość edytora blokowego - używana do liczenia nagłówków na żywo. */
   postBlocks?: LocalizedBlocks | null;
   /** Punkty PL/EN - tylko dla wpisów. */
   takeawaysPl?: string[];
@@ -432,12 +435,13 @@ function HeadingCounter({
   minLevel: number;
   maxLevel: number;
 }) {
-  const rows: { icon: typeof Heading1; level: 1 | 2 | 3; label: string }[] = [
-    { icon: Heading1, level: 1, label: "H1" },
-    { icon: Heading2, level: 2, label: "H2" },
-    { icon: Heading3, level: 3, label: "H3" },
-  ];
-  const cell = (c: HeadingCounts, level: 1 | 2 | 3) => {
+  const rows = [
+    { level: 2, icon: Heading2 },
+    { level: 3, icon: Heading3 },
+    { level: 4, icon: Heading4 },
+    { level: 5, icon: Heading5 },
+  ] as const satisfies readonly { level: HeadingLevel; icon: LucideIcon }[];
+  const cell = (c: HeadingCounts, level: HeadingLevel) => {
     const inRange = level >= minLevel && level <= maxLevel;
     return (
       <span
@@ -473,11 +477,11 @@ function HeadingCounter({
         <span />
         <span className="text-[10px] font-medium text-muted-foreground uppercase">PL</span>
         <span className="text-[10px] font-medium text-muted-foreground uppercase">EN</span>
-        {rows.map(({ icon: Icon, level, label }) => (
+        {rows.map(({ icon: Icon, level }) => (
           <div key={level} className="contents">
             <div className="flex items-center gap-1.5 text-xs text-foreground/80">
               <Icon className="w-3.5 h-3.5" />
-              <span className="font-medium">{label}</span>
+              <span className="font-medium">H{level}</span>
             </div>
             <div>{cell(pl, level)}</div>
             <div>{cell(en, level)}</div>
@@ -486,7 +490,7 @@ function HeadingCounter({
       </div>
       {pl.total === 0 && en.total === 0 && (
         <p className="text-[10px] text-muted-foreground italic mt-2">
-          Brak nagłówków w edytorze bloków. Dodaj H1/H2/H3, aby ToC wygenerował się automatycznie.
+          Brak nagłówków w edytorze bloków. Dodaj H2 albo H3, aby ToC wygenerował się automatycznie.
         </p>
       )}
     </div>
