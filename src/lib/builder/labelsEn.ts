@@ -22,8 +22,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "? - brak danych": "? - no data",
   "{name} wstawia imię w wołaczu (Igor → Igorze), a {name.nominative} w mianowniku.":
     "{name} inserts the first name in the vocative (Igor → Igorze), and {name.nominative} in the nominative.",
-  "/o-nas lub https://…": "/about or https://…",
-  "/tracker lub https://…": "/tracker or https://…",
   "0 = bez celu. Cel jest w tej samej walucie co wpłaty.":
     "0 = no goal. The goal uses the same currency as the donations.",
   "0 = cała szerokość kolumny.": "0 = the full width of the column.",
@@ -233,7 +231,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Format wpisu": "Post format",
   "formularz bez ramki": "form without a frame",
   "Formularz kontaktowy": "Contact form",
-  "Formularz kontaktowy (legacy)": "Contact form (legacy)",
+  "Formularz kontaktowy (starszy)": "Contact form (older)",
   "Formularz onboardingowy": "Onboarding form",
   "formularz w ramce": "form in a frame",
   "Formularz wyszukiwania": "Search form",
@@ -926,6 +924,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "przewijana w ramce": "scrolled inside a frame",
   Przewijanie: "Scrolling",
   "Przewijanie w bok na telefonie": "Sideways scrolling on phones",
+  przezroczyste: "transparent",
   "Przy ikonie jest jej etykietą, a w formularzu nagłówkiem. Formularz zaprojektowany w module Newsletter ma własny nagłówek.":
     "Labels the icon, or heads the form. A form designed in the Newsletter module has its own heading.",
   "Przy subskrypcji to data odnowienia, przy jednorazowym zakupie - koniec dostępu.":
@@ -967,7 +966,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Puste = nagłówki H2 i H3 strony. Własne pozycje wpisz po jednej w wierszu; „-- ” na początku robi podpunkt, a „#kotwica | Tekst” prowadzi do wskazanego miejsca.":
     "Empty = H2 and H3 headings of the page. Write your own items one per line; “-- ” at the start makes a sub-item, and “#anchor | Text” leads to a given place.",
   "Puste = opis z ustawień newslettera.": "Empty = the description from the newsletter settings.",
-  "Puste = przezroczyste.": "Empty = transparent.",
   "Puste = przezroczysty.": "Empty = transparent.",
   "Puste = sam kolor nakładki, a przy wydarzeniu jego okładka.":
     "Empty = the overlay colour only, and for an event its cover.",

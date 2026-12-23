@@ -486,7 +486,7 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     return input;
   };
 
-  it("bez nadpisania pokazuje ZMIERZONY rozmiar jako podpowiedź i znacznik auto", async () => {
+  it("bez nadpisania pokazuje ZMIERZONY rozmiar jako podpowiedź", async () => {
     mountCanvasWidget({ descriptionSize: "13px" });
     renderPanel(widgetOf({ type: "join-us" }));
     fireEvent.click(tab("editorPanel.options.style"));
@@ -494,7 +494,7 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     // Redaktor musi widzieć DZIAŁAJĄCĄ wartość, nawet gdy nic nie nadpisał -
     // inaczej wpisuje w pustkę i nadpisuje działające ustawienie.
     expect(sizeInput("descriptionSize").placeholder).toBe("13");
-    expect(screen.getAllByText("auto").length).toBeGreaterThan(0);
+    expect(sizeInput("descriptionSize").value).toBe("");
   });
 
   it("plus liczy od zmierzonego rozmiaru, nie od zera", async () => {
@@ -503,7 +503,7 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     const field = document.querySelector<HTMLElement>('[data-field-key="descriptionSize"]');
-    const plus = field?.querySelectorAll("button")[1];
+    const plus = field?.querySelectorAll("button")[0];
     if (!plus) throw new Error("test: brak przycisku zwiększania");
     fireEvent.click(plus);
     expect(node()?.content.descriptionSize).toBe(14);
@@ -515,7 +515,7 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     fireEvent.click(tab("editorPanel.options.style"));
     await pumpFrame();
     const field = document.querySelector<HTMLElement>('[data-field-key="descriptionSize"]');
-    const minus = field?.querySelectorAll("button")[0];
+    const minus = field?.querySelectorAll("button")[1];
     if (!minus) throw new Error("test: brak przycisku zmniejszania");
     fireEvent.click(minus);
     expect(node()?.content.descriptionSize).toBe(12);
@@ -864,18 +864,18 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
     expect(desktop).toBe(expected === 480 ? 200 : expected);
   });
 
-  it("stała wysokość ma suwak z granicami 40-2400 px", () => {
+  it("stała wysokość ma granice 40-2400 px i strzałki co 10 px", () => {
     const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
     fireEvent.click(tab("editorPanel.options.advanced"));
-    fireEvent.click(screen.getByLabelText("builder.widgetProps.increaseHeight"));
+    const input = fieldInput("builder.widgetProps.dimensionsDesktopPx");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
     const read = () => {
       const height = node()?.advanced?.height;
       return typeof height === "object" && height !== null ? height.desktop : height;
     };
     expect(read()).toBe(210);
-    fireEvent.click(screen.getByLabelText("builder.widgetProps.decreaseHeight"));
+    fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(read()).toBe(200);
-    const input = fieldInput("builder.widgetProps.dimensionsDesktopPx");
     enterNumber(input, "99999");
     // Widget wyższy niż dokument to nie ustawienie, to pomyłka.
     expect(read()).toBe(2400);

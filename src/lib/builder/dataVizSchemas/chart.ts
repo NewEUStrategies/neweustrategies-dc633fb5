@@ -195,7 +195,6 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     type: "url",
     label: "Adres źródła",
     group: CHART_REFERENCE_GROUP,
-    placeholder: "https://…",
     visibleWhen: showsBandSource,
     address: "external",
   },

@@ -116,6 +116,11 @@ export const editorPanelPl = {
       item: "Pozycja {{n}}",
       drag: "Przeciągnij, aby zmienić kolejność",
     },
+    address: {
+      page: "/o-nas lub https://…",
+      file: "https://… lub plik z biblioteki",
+      external: "https://…",
+    },
     align: {
       auto: "Auto",
       left: "Do lewej",
@@ -412,6 +417,11 @@ export const editorPanelEn = {
       empty: "The list is empty.",
       item: "Item {{n}}",
       drag: "Drag to reorder",
+    },
+    address: {
+      page: "/about or https://…",
+      file: "https://… or a library file",
+      external: "https://…",
     },
     align: {
       auto: "Auto",

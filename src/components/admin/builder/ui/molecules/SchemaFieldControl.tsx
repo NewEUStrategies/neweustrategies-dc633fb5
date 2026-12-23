@@ -496,7 +496,7 @@ function SchemaFieldInput({
             allowTransparent={true}
             allowReset={true}
             inheritedValue={field.inheritedValue}
-            placeholder={field.placeholder ?? t("builder.schemaField.colorInherits")}
+            placeholder={placeholder ?? t("builder.schemaField.colorInherits")}
           />
         </PropField>
       );

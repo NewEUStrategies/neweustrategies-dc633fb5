@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
+import "@/lib/i18n-editor-panel";
 import { FolderOpen } from "lucide-react";
 import { PageUrlAutocomplete } from "@/components/admin/builder/ui/molecules/PageUrlAutocomplete";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
@@ -24,18 +25,20 @@ export function AddressField({
   onChange,
   lang,
   kind = "page",
-  placeholder,
+  placeholder: example,
 }: {
   value: string;
   onChange: (address: string) => void;
   /** Język tytułów podpowiadanych stron. */
   lang: "pl" | "en";
   kind?: AddressKind;
+  /** Własny przykład adresu; bez niego pole mówi, co przyjmuje jego rodzaj. */
   placeholder?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const library = t("builder.imageSlot.pickFromLibrary");
+  const placeholder = example || t(`editorPanel.address.${kind}`);
   return (
     <div className="flex gap-1.5">
       <div

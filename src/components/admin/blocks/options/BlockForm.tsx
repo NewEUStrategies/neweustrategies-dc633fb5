@@ -168,7 +168,6 @@ function Control({ field, data, patch }: FieldProps) {
         <AddressField
           kind={field.external ? "external" : "page"}
           value={str(data, key)}
-          placeholder={field.external ? "https://…" : t("blocks.fields.urlPh")}
           onChange={set}
           lang={lang}
         />,

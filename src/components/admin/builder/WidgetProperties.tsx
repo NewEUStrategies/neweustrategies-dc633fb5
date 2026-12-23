@@ -27,7 +27,7 @@ import {
 } from "@/lib/builder/themedWrites";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 import { broadcastWidgetTypography } from "@/lib/builder/liveTypographyBroadcast";
-import { Undo as RotateCcw, Globe, Link2Off, Minus, Plus, MoveVertical } from "@/lib/lucide-shim";
+import { Undo as RotateCcw, Globe, Link2Off } from "@/lib/lucide-shim";
 import { useGlobalWidgetMeta } from "@/lib/builder/globalWidgetsAdmin";
 import { needsSharedAuthorControl, widgetAuthorDisplayDefaults } from "@/lib/builder/authorDisplay";
 
@@ -38,7 +38,6 @@ import {
   StyleContextBar,
   setPanelSectionOpen,
 } from "@/components/admin/editor-panel";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectTrigger,
@@ -69,11 +68,11 @@ import {
   widgetWidthValue as widgetWidthValueOf,
   seedWidthForMode,
   writeWidgetWidth,
-  bumpSize,
   type WidgetWidthMode,
   type DesktopHeight,
 } from "@/lib/builder/widgetPanelValues";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
+import { TEXTLESS_WIDGETS } from "@/lib/builder/textlessWidgets";
 import { FIT_CONTENT_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
 import {
   EDIT_TARGET_META,
@@ -459,45 +458,42 @@ export function WidgetProperties({
                   hint={t("builder.widgetProps.formSizesHint")}
                   modified={sizeFields.some((f) => typeof widget.content?.[f.key] === "number")}
                 >
-                  <div className="grid grid-cols-2 gap-2">
-                    {sizeFields.map((f) => {
-                      const raw = (widget.content as Record<string, Json> | undefined)?.[f.key];
-                      const v = typeof raw === "number" ? raw : "";
-                      return (
-                        <div key={f.key} data-field-key={f.key}>
-                          <FormElementSizeField
-                            label={bl(f.label)}
-                            value={v}
-                            min={f.min ?? 0}
-                            max={f.max ?? 100}
-                            effectivePx={
-                              effectiveSizes[f.key] ?? EDIT_TARGET_META[f.key].fallbackPx
-                            }
-                            onPreview={() => highlightPreviewTarget(f.key)}
-                            onChange={(next) => {
-                              setOptionalNumberContent(f.key, next);
-                              highlightPreviewTarget(f.key);
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {sizeFields.map((f) => {
+                    const raw = (widget.content as Record<string, Json> | undefined)?.[f.key];
+                    return (
+                      <div key={f.key} data-field-key={f.key}>
+                        <FormElementSizeField
+                          label={bl(f.label)}
+                          value={typeof raw === "number" ? raw : undefined}
+                          min={f.min ?? 0}
+                          max={f.max ?? 100}
+                          effectivePx={effectiveSizes[f.key] ?? EDIT_TARGET_META[f.key].fallbackPx}
+                          onPreview={() => highlightPreviewTarget(f.key)}
+                          onChange={(next) => {
+                            setOptionalNumberContent(f.key, next);
+                            highlightPreviewTarget(f.key);
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
                 </PanelSection>
               )}
 
-              <PanelSection
-                id="style.typography"
-                title={t("builder.widgetProps.typography")}
-                modified={hasTypography}
-              >
-                <TypographyControl
-                  value={getThemedTypography()}
-                  device={device}
-                  measured={drawnTypography}
-                  onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
-                />
-              </PanelSection>
+              {TEXTLESS_WIDGETS.has(widget.type) ? null : (
+                <PanelSection
+                  id="style.typography"
+                  title={t("builder.widgetProps.typography")}
+                  modified={hasTypography}
+                >
+                  <TypographyControl
+                    value={getThemedTypography()}
+                    device={device}
+                    measured={drawnTypography}
+                    onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
+                  />
+                </PanelSection>
+              )}
 
               <PanelSection
                 id="style.colors"
@@ -877,7 +873,6 @@ function WidgetHeightControl({
 }) {
   const { t } = useTranslation();
   const isAuto = value === "auto";
-  const setFixedHeight = (next: number) => onChange(clampWidgetHeight(next));
   const disabled = !!disabledReason;
   return (
     <>
@@ -885,35 +880,6 @@ function WidgetHeightControl({
         className={`space-y-2 ${disabled ? "opacity-60 pointer-events-none select-none" : ""}`}
         aria-disabled={disabled || undefined}
       >
-        <div
-          className="relative h-20 overflow-hidden rounded-md border border-border bg-muted/30 p-2"
-          aria-label={t("builder.widgetProps.dimensionsPreview")}
-        >
-          <div className="absolute inset-x-2 top-2 flex items-center justify-between text-[9px] text-muted-foreground">
-            <span>{t("builder.widgetProps.preview")}</span>
-            <span className="inline-flex items-center gap-1 font-medium text-foreground">
-              <MoveVertical className="size-3" />
-              {typeof value === "number"
-                ? `${value}px`
-                : value === "auto"
-                  ? t("builder.widgetProps.dimensionsHug")
-                  : t("builder.widgetProps.dimensionsAuto")}
-            </span>
-          </div>
-          <div className="absolute inset-x-2 bottom-2 top-7 flex items-center justify-center border-x border-dashed border-brand/50">
-            <div
-              className="w-full rounded-[5px] border border-brand bg-brand/10 transition-[height] duration-200"
-              style={{
-                height:
-                  typeof value === "number"
-                    ? `${Math.max(12, Math.min(34, value / 24))}px`
-                    : value === "auto"
-                      ? "18px"
-                      : "26px",
-              }}
-            />
-          </div>
-        </div>
         <SegmentedControl
           label={t("builder.widgetProps.dimensions")}
           value={isAuto ? "hug" : typeof value === "number" ? "fixed" : "auto"}
@@ -935,51 +901,21 @@ function WidgetHeightControl({
           ]}
         />
         {typeof value === "number" && (
-          <PropField label={t("builder.widgetProps.dimensionsDesktopPx")}>
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0 rounded-md"
-                onClick={() => setFixedHeight(value - 10)}
-                aria-label={t("builder.widgetProps.decreaseHeight")}
-                title={t("builder.widgetProps.decreaseHeight")}
-              >
-                <Minus className="size-3.5" />
-              </Button>
-              <div className="relative min-w-0 flex-1">
-                <ClampedNumberInput
-                  value={value}
-                  min={40}
-                  max={2400}
-                  step={10}
-                  onCommit={(next) => next !== undefined && setFixedHeight(next)}
-                  className="pr-7"
-                />
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
-                  px
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0 rounded-md"
-                onClick={() => setFixedHeight(value + 10)}
-                aria-label={t("builder.widgetProps.increaseHeight")}
-                title={t("builder.widgetProps.increaseHeight")}
-              >
-                <Plus className="size-3.5" />
-              </Button>
-            </div>
+          <PropField label={t("builder.widgetProps.dimensionsDesktopPx")} inline>
+            <ClampedNumberInput
+              value={value}
+              min={40}
+              max={2400}
+              step={10}
+              stepper
+              className="w-24"
+              onCommit={(next) => next !== undefined && onChange(clampWidgetHeight(next))}
+            />
           </PropField>
         )}
       </div>
       {disabledReason ? (
-        <p className="mt-2 rounded-md border border-brand/30 bg-brand/5 px-2 py-1.5 text-[10.5px] leading-snug text-foreground/80">
-          {disabledReason}
-        </p>
+        <p className="text-[11px] leading-snug text-muted-foreground">{disabledReason}</p>
       ) : null}
     </>
   );
@@ -1038,6 +974,7 @@ function ThemedColorField({
   );
 }
 
+/** Rozmiar jednego elementu formularza; puste pole pokazuje rozmiar zmierzony na kanwie. */
 function FormElementSizeField({
   label,
   value,
@@ -1048,62 +985,27 @@ function FormElementSizeField({
   onPreview,
 }: {
   label: string;
-  value: number | "";
+  value: number | undefined;
   min: number;
   max: number;
-  /** Computed size measured from the canvas - the visible "auto" value. */
   effectivePx: number;
   onChange: (next: number | null) => void;
   onPreview: () => void;
 }) {
-  const { t } = useTranslation();
-  const numericValue = typeof value === "number" ? value : null;
-  const isAuto = numericValue === null;
-  const bump = (delta: number) => onChange(bumpSize(numericValue, effectivePx, delta, min, max));
-
   return (
-    <PropField
-      label={
-        <span className="inline-flex items-center gap-1">
-          {label}
-          {isAuto && (
-            <span
-              className="rounded bg-muted px-1 py-px text-[10px] font-medium text-muted-foreground"
-              title={t("builder.widgetProps.noOverridePx", { px: effectivePx })}
-            >
-              auto
-            </span>
-          )}
-        </span>
-      }
-    >
-      <div className="flex items-center gap-1" onFocus={onPreview} onMouseEnter={onPreview}>
-        <button
-          type="button"
-          onClick={() => bump(-1)}
-          className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded border border-input text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label={t("builder.widgetProps.decreaseLabel", { label })}
-        >
-          <Minus className="h-3 w-3" />
-        </button>
+    <PropField label={label} inline>
+      <div onFocus={onPreview} onMouseEnter={onPreview}>
         <ClampedNumberInput
-          value={numericValue ?? undefined}
+          value={value}
           min={min}
           max={max}
           allowEmpty
           emptyStart={effectivePx}
           placeholder={String(effectivePx)}
+          stepper
+          className="w-24"
           onCommit={(next) => onChange(next ?? null)}
-          className="text-center tabular-nums"
         />
-        <button
-          type="button"
-          onClick={() => bump(1)}
-          className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded border border-input text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label={t("builder.widgetProps.increaseLabel", { label })}
-        >
-          <Plus className="h-3 w-3" />
-        </button>
       </div>
     </PropField>
   );

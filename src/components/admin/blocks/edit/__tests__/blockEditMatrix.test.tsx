@@ -8,6 +8,7 @@ import { renderEditor, type BlockEditor } from "./blockEditMatrix.shared";
 
 import { fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetPanelSections } from "@/components/admin/editor-panel/panelSections";
 import { containerLists } from "@/lib/blocks/nested";
 import { BLOCK_SPECS, IMPLEMENTED_BLOCKS } from "@/lib/blocks/registry";
 import type { BlockStyle, BlockType, Json } from "@/lib/blocks/types";
@@ -123,6 +124,10 @@ function useEveryControl(root: HTMLElement) {
 }
 
 beforeEach(() => {
+  // Przejazd klika też nagłówki sekcji, a zwinięcie jest zapamiętywane - bez
+  // zerowania następny blok pokazywałby pustą sekcję zamiast swoich pól.
+  localStorage.clear();
+  resetPanelSections();
   // Atrapa `<select>` i podglądy wykresu na uszkodzonych danych ostrzegają Reactem.
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});

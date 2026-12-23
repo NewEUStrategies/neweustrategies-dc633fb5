@@ -643,6 +643,17 @@
   font-size: 12px;
   line-height: 1.45;
 }
+/* Wyłączony przełącznik ginął na tle panelu (w ciemnym motywie zupełnie):
+   szary obrys i gałka dają kontrast ponad 3:1, a włączony nadal wyróżnia kolor. */
+.editor-panel [data-ui-switch][data-state="unchecked"]:where(:not([data-w-id] *)) {
+  --switch-off: color-mix(in srgb, var(--foreground) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--switch-off);
+}
+.editor-panel
+  [data-ui-switch][data-state="unchecked"]:where(:not([data-w-id] *))
+  > [data-ui-switch-thumb] {
+  background: var(--switch-off);
+}
 .editor-panel :where(p, li, label, h4):where(:not([data-w-id] *, .cms-post-title *)),
 .editor-panel :is(.text-xs, .text-\[12px\]):where(:not([data-w-id] *, .cms-post-title *)) {
   font-size: 12px !important;

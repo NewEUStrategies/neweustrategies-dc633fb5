@@ -17,12 +17,6 @@ import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
-/** Cena z importu bywa liczbą; strona ją pokazuje, więc pole też musi. */
-const plansOf = (c: EditorProps["c"]) =>
-  itemsOf(c, "plans").map((plan) =>
-    typeof plan.price === "number" ? { ...plan, price: String(plan.price) } : plan,
-  );
-
 /** Ręczne karty albo katalog planów (access_plans) - ten sam, co /pricing i checkout. */
 const SOURCES = ["manual", "plans"] as const;
 const INTERVALS = ["all", "two_weeks", "month", "quarter", "year", "one_time"] as const;
@@ -46,7 +40,7 @@ export function PricingEditor(props: EditorProps) {
       {source === "manual" ? (
         <SchemaItemList
           label={text("title")}
-          items={plansOf(c)}
+          items={itemsOf(c, "plans")}
           onChange={saveItems("plans", props)}
           lang={lang}
           title="name"

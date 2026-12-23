@@ -13,6 +13,8 @@ import { PanelSection } from "@/components/admin/editor-panel";
 import { cn } from "@/lib/utils";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import type { Device, Mode, WidgetNode } from "@/lib/builder/types";
+import { WIDGET_MAP } from "@/lib/builder/registry";
+import type { ElementCategory } from "@/lib/content-model/elementCategories";
 import { SOCIAL_HOVER_PREVIEW_ATTR } from "@/components/builder/organisms/widget-view/socialHover";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 
@@ -27,6 +29,20 @@ import { WidgetView } from "@/components/builder/organisms/WidgetView";
  */
 const HOVER_PREVIEWABLE = new Set(["social-icons"]);
 
+/**
+ * Karty, listy i wykresy układają się w kolumny, które w szerokości panelu
+ * ucinałyby tytuły. Podgląd pokazuje je pomniejszone, w proporcjach strony.
+ */
+const MINIATURE: ReadonlySet<ElementCategory> = new Set<ElementCategory>([
+  "marketing",
+  "data",
+  "content",
+  "post",
+  "community",
+]);
+const MINIATURE_WIDGETS = new Set(["slider", "gallery", "contact", "progress-carousel"]);
+const MINIATURE_SCALE = 0.5;
+
 interface Props {
   widget: WidgetNode;
   lang: "pl" | "en";
@@ -38,6 +54,9 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
   const { t } = useTranslation();
   const [hover, setHover] = useState(false);
   const canPreviewHover = HOVER_PREVIEWABLE.has(widget.type);
+  const miniature =
+    MINIATURE_WIDGETS.has(widget.type) ||
+    MINIATURE.has(WIDGET_MAP[widget.type]?.category ?? "basic");
 
   const stageStyle: CSSProperties = {
     background:
@@ -85,7 +104,9 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
         {...(canPreviewHover && hover ? { [SOCIAL_HOVER_PREVIEW_ATTR]: "1" } : null)}
       >
         <BuilderModeProvider mode={mode}>
-          <WidgetView node={widget} lang={lang} device={device} editable={false} />
+          <div style={miniature ? { zoom: MINIATURE_SCALE } : undefined}>
+            <WidgetView node={widget} lang={lang} device={device} editable={false} />
+          </div>
         </BuilderModeProvider>
       </div>
     </PanelSection>

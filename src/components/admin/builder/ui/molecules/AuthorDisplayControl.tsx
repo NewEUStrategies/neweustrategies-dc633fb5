@@ -32,7 +32,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { PanelSection } from "@/components/admin/editor-panel";
 import type { EditorPart } from "../organisms/EditorParts";
-import { NumberInput, PropField } from "../atoms";
+import { PropField } from "../atoms";
+import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
 
 interface Props {
   c: WidgetContent;
@@ -88,12 +89,6 @@ export function AuthorDisplayControl({
     }
   };
 
-  // Etykiety wyciągnięte przed JSX: ta sama treść opisuje pole wizualnie
-  // (PropField) i dla czytnika ekranu (aria-label), więc nie mogą się rozjechać.
-  const nameSizeLabel = t("builder.authorDisplay.nameSize");
-  const avatarSizeLabel = t("builder.authorDisplay.avatarSize");
-  const labelTextLabel = t("builder.authorDisplay.labelText");
-
   const labelKey = `${AUTHOR_DISPLAY_KEYS.label}_${lang}`;
   const labelValue = typeof c[labelKey] === "string" ? (c[labelKey] as string) : "";
 
@@ -133,17 +128,20 @@ export function AuthorDisplayControl({
           obowiązuje tam, gdzie karta nie ma tytułu. */}
       {style && display.showName && (
         <PropField
-          label={nameSizeLabel}
+          label={t("builder.authorDisplay.nameSize")}
           hint={display.relativeToTitle ? t("builder.authorDisplay.nameSizeHint") : undefined}
+          inline
         >
-          <NumberInput
-            ariaLabel={nameSizeLabel}
+          <ClampedNumberInput
             value={display.nameSizePx}
             min={AUTHOR_NAME_SIZE_PX_MIN}
             max={AUTHOR_NAME_SIZE_PX_MAX}
             placeholder={String(AUTHOR_NAME_SIZE_PX_DEFAULT)}
-            suffix="px"
-            onChange={(v) => {
+            precision={2}
+            allowEmpty
+            stepper
+            className="w-24"
+            onCommit={(v) => {
               const typed = typeof v === "number";
               setContent(AUTHOR_DISPLAY_KEYS.nameSizePx, typed ? v : AUTHOR_NAME_SIZE_PX_DEFAULT);
               setContent(AUTHOR_DISPLAY_KEYS.relativeToTitle, !typed);
@@ -153,15 +151,17 @@ export function AuthorDisplayControl({
       )}
 
       {style && avatarSupported && display.showAvatar && (
-        <PropField label={avatarSizeLabel}>
-          <NumberInput
-            ariaLabel={avatarSizeLabel}
+        <PropField label={t("builder.authorDisplay.avatarSize")} inline>
+          <ClampedNumberInput
             value={display.avatarSizePx}
             min={AUTHOR_AVATAR_SIZE_PX_MIN}
             max={AUTHOR_AVATAR_SIZE_PX_MAX}
             placeholder={String(AUTHOR_AVATAR_SIZE_PX_DEFAULT)}
-            suffix="px"
-            onChange={(v) => {
+            precision={2}
+            allowEmpty
+            stepper
+            className="w-24"
+            onCommit={(v) => {
               // Wpisany rozmiar jest dosłowny (także 20 px); wyczyszczenie pola
               // wraca do kontraktu domyślnego 20 / 24 px.
               const typed = typeof v === "number";
@@ -178,9 +178,11 @@ export function AuthorDisplayControl({
       {/* Etykieta ma sens WYŁĄCZNIE bez zdjęcia: wtedy byline to sam tekst
           „Autor: Imię Nazwisko” / „By: First Last” i potrzebuje wprowadzenia. */}
       {content && display.showName && !display.showAvatar && (
-        <PropField label={labelTextLabel} hint={t("builder.authorDisplay.labelHint")}>
+        <PropField
+          label={t("builder.authorDisplay.labelText")}
+          hint={t("builder.authorDisplay.labelHint")}
+        >
           <Input
-            aria-label={labelTextLabel}
             value={labelValue}
             placeholder={defaultAuthorLabel(lang)}
             onChange={(e) => setContent(labelKey, e.target.value)}

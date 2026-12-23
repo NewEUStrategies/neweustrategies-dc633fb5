@@ -24,7 +24,7 @@ import type { Json, WidgetContent } from "@/lib/builder/types";
 // nie da: `@/lib/i18n` sam importuje `react-i18next`, więc atrapa sięgająca po
 // słownik zamyka cykl importów i test wisi bez komunikatu.
 
-import { AuthorDisplayControl } from "../AuthorDisplayControl";
+import { AuthorDisplayControl, AuthorSection } from "../AuthorDisplayControl";
 import { enterNumber } from "@/test/numberField";
 
 function renderControl(
@@ -243,7 +243,7 @@ describe("AuthorDisplayControl - wpisany rozmiar widać w kanwie i podglądzie",
   it("pole rozmiaru jest widoczne także w trybie „tytuł minus 2 px” (z podpowiedzią)", () => {
     renderControl({ authorSizeRelativeToTitle: true });
     expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue("12");
-    expect(screen.getByText(/Wpisana wartość wyłącza/)).toBeInTheDocument();
+    expect(screen.getByText(/Wpisany rozmiar wyłącza/)).toBeInTheDocument();
   });
 
   it("wpisanie rozmiaru przełącza na rozmiar stały, wyczyszczenie wraca do tytułu", () => {
@@ -303,5 +303,38 @@ describe("AuthorDisplayControl - pole nie przeskakuje pod palcami", () => {
     const { written } = renderControl({ authorAvatarSizePx: 30, authorAvatarSizeExact: true });
     fireEvent.click(screen.getByRole("button", { name: /Przywróć domyślne/ }));
     expect(written()).toMatchObject({ authorAvatarSizePx: 20, authorAvatarSizeExact: false });
+  });
+});
+
+describe("AuthorSection - podział na zakładki „Treść” i „Styl”", () => {
+  const SIZE = "Rozmiar czcionki autora (px)";
+  const renderPart = (part: "content" | "style", c: WidgetContent = {}) => {
+    const setContent = vi.fn<(k: string, v: Json) => void>();
+    const view = render(<AuthorSection part={part} c={c} lang="pl" setContent={setContent} />);
+    return { ...view, keys: () => setContent.mock.calls.map(([key]) => key) };
+  };
+
+  it("„Treść” mówi, co pokazać, a „Styl” - jak duże", () => {
+    renderPart("content");
+    expect(screen.getByRole("switch", { name: "Imię i nazwisko autora" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(SIZE)).toBeNull();
+    cleanup();
+
+    renderPart("style");
+    expect(screen.queryByRole("switch", { name: "Imię i nazwisko autora" })).toBeNull();
+    expect(screen.getByLabelText(SIZE)).toBeInTheDocument();
+  });
+
+  it("„Styl” nie pokazuje pustej sekcji, gdy widget autora nie rysuje", () => {
+    const { container } = renderPart("style", { showAuthorName: false, showAuthorAvatar: false });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("„Przywróć domyślne” w „Styl” zmienia rozmiary, nie to, co widać", () => {
+    const { keys } = renderPart("style", { authorSizePx: 30, showAuthorAvatar: false });
+    fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne" }));
+    expect(keys()).toContain("authorSizePx");
+    expect(keys()).not.toContain("showAuthorName");
+    expect(keys()).not.toContain("showAuthorAvatar");
   });
 });

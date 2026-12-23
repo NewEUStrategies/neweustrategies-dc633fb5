@@ -149,27 +149,3 @@ export function writeWidgetWidth(
   else responsive[device] = value;
   return (Object.keys(responsive).length > 0 ? responsive : undefined) as StoredWidth;
 }
-
-// ---------------------------------------------------------------------------
-// Rozmiary elementów formularza (pola px z krokiem +/-)
-// ---------------------------------------------------------------------------
-
-/** Przycina i zaokrągla rozmiar do zakresu deklarowanego przez pole. */
-export function clampFormElementSize(next: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, Math.round(next)));
-}
-
-/**
- * Krok przyciskiem +/-. Krok z „auto" startuje od AKTUALNIE wyrenderowanego
- * rozmiaru, nie od `min` - inaczej pierwsze kliknięcie widocznie zeskakiwało
- * drobne rozmiary tekstu na wartość minimalną pola.
- */
-export function bumpSize(
-  current: number | null,
-  effectivePx: number,
-  delta: number,
-  min: number,
-  max: number,
-): number {
-  return clampFormElementSize((current ?? effectivePx) + delta, min, max);
-}

@@ -418,7 +418,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "href",
       type: "url",
       label: "Link",
-      placeholder: "/o-nas lub https://…",
       group: "Link i ikona",
     },
     {
@@ -1255,7 +1254,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: 'Liczby rozdzielone średnikiem albo w nowych wierszach, np. "58; 61; 60; 64".',
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
-    { key: "href", type: "url", label: "Link", placeholder: "/tracker lub https://…" },
+    { key: "href", type: "url", label: "Link" },
   ],
   "feature-network": [
     { key: "title", type: "i18nText", label: "Tytuł" },
@@ -1657,7 +1656,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
 
   "nav-link": [
     { key: "label", type: "i18nText", label: "Tekst linku" },
-    { key: "href", type: "url", label: "Link", placeholder: "/o-nas lub https://…" },
+    { key: "href", type: "url", label: "Link" },
     {
       key: "target",
       type: "select",
@@ -1788,7 +1787,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "website",
       type: "url",
       label: "Strona WWW",
-      placeholder: "https://…",
       address: "external",
       group: "Kontakt i profile",
     },
@@ -1849,7 +1847,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "href",
       type: "url",
       label: "Link",
-      placeholder: "https://…",
       hint: "Puste = tytuł nie jest linkiem.",
     },
     {
@@ -1988,7 +1985,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "href",
       type: "url",
       label: "Link przycisku",
-      placeholder: "https://…",
       hint: "Puste przy wydarzeniu = strona wydarzenia.",
     },
     {
@@ -2193,7 +2189,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "href",
       type: "url",
       label: "Link",
-      placeholder: "https://…",
       hint: "Puste = karta nie jest linkiem.",
     },
     {
@@ -2364,7 +2359,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "website",
       type: "url",
       label: "Strona WWW",
-      placeholder: "https://…",
       address: "external",
       group: "Kontakt i profile",
     },

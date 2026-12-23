@@ -319,9 +319,14 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
       key: "bgLight",
       type: "color",
       label: "Tło (tryb jasny)",
-      hint: "Puste = przezroczyste.",
+      placeholder: "przezroczyste",
     },
-    { key: "bgDark", type: "color", label: "Tło (tryb ciemny)", hint: "Puste = przezroczyste." },
+    {
+      key: "bgDark",
+      type: "color",
+      label: "Tło (tryb ciemny)",
+      placeholder: "przezroczyste",
+    },
     {
       key: "perkIconColor",
       type: "color",

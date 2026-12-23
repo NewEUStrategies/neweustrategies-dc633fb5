@@ -709,7 +709,7 @@ export const WIDGETS: WidgetDef[] = [
   // same for both types.
   {
     type: "contact",
-    label: "Formularz kontaktowy (legacy)",
+    label: "Formularz kontaktowy (starszy)",
     category: "forms",
     icon: Send,
     hiddenInPalette: true,

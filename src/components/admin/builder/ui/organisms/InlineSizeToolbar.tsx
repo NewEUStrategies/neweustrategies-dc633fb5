@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-import { Minus, Plus, PanelRightOpen, X } from "lucide-react";
+import { Minus, PanelLeftOpen, Plus, RotateCcw, X } from "lucide-react";
 import type { BuilderDocument, WidgetNode, Json } from "@/lib/builder/types";
 import { findWidget } from "@/lib/builder/operations";
 import {
@@ -52,8 +52,8 @@ interface Rects {
   widget: { top: number; left: number; width: number; height: number };
 }
 
-const TOOLBAR_W = 292;
-const TOOLBAR_H = 30;
+const TOOLBAR_W = 340;
+const TOOLBAR_H = 34;
 const GAP = 8;
 /** Keep the toolbar alive across canvas re-renders while the element remounts. */
 const MISSING_GRACE_MS = 1200;
@@ -289,8 +289,8 @@ export function InlineSizeToolbar({
   }
 
   const iconBtn: React.CSSProperties = {
-    width: 22,
-    height: 22,
+    width: 24,
+    height: 24,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -303,7 +303,7 @@ export function InlineSizeToolbar({
     flex: "0 0 auto",
   };
   const textBtn: React.CSSProperties = {
-    minHeight: 22,
+    minHeight: 24,
     display: "inline-flex",
     alignItems: "center",
     gap: 3,
@@ -313,7 +313,7 @@ export function InlineSizeToolbar({
     border: 0,
     padding: "0 5px",
     cursor: "pointer",
-    fontSize: 10,
+    fontSize: 11,
     lineHeight: 1,
     fontWeight: 700,
     whiteSpace: "nowrap",
@@ -366,11 +366,11 @@ export function InlineSizeToolbar({
       >
         <span
           style={{
-            fontSize: 10,
-            lineHeight: 1,
+            fontSize: 11,
+            lineHeight: 1.2,
             fontWeight: 800,
             color: chrome.text,
-            maxWidth: 86,
+            maxWidth: 92,
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
@@ -428,17 +428,15 @@ export function InlineSizeToolbar({
             appearance: "textfield",
           }}
         />
-        <span style={{ color: chrome.dim, fontSize: 9, lineHeight: 1, flex: "0 0 auto" }}>px</span>
+        <span style={{ color: chrome.dim, fontSize: 11, lineHeight: 1, flex: "0 0 auto" }}>px</span>
         {isAuto && (
           <span
             title={t("builder.inlineSize.noOverride")}
             style={{
               color: "#fbbf77",
-              fontSize: 9,
+              fontSize: 11,
               lineHeight: 1,
-              fontWeight: 800,
-              letterSpacing: "0.04em",
-              textTransform: "uppercase",
+              fontWeight: 700,
               flex: "0 0 auto",
             }}
           >
@@ -468,7 +466,7 @@ export function InlineSizeToolbar({
           style={textBtn}
           title={t("builder.inlineSize.openInStyle")}
         >
-          <PanelRightOpen size={12} strokeWidth={2.4} />
+          <PanelLeftOpen size={12} strokeWidth={2.4} />
           Panel
         </button>
         <button
@@ -477,11 +475,12 @@ export function InlineSizeToolbar({
             setDraft(null);
             commitValue(null);
           }}
-          style={{ ...textBtn, opacity: isAuto ? 0.45 : 1 }}
+          style={{ ...iconBtn, opacity: isAuto ? 0.45 : 1 }}
           title={t("builder.inlineSize.resetSize")}
+          aria-label={t("builder.inlineSize.resetSize")}
           disabled={isAuto}
         >
-          Reset
+          <RotateCcw size={12} strokeWidth={2.4} />
         </button>
         <button
           type="button"

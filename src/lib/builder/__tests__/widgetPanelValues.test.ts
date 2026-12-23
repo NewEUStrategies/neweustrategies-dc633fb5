@@ -19,8 +19,6 @@ import {
   widgetWidthValue,
   seedWidthForMode,
   writeWidgetWidth,
-  clampFormElementSize,
-  bumpSize,
   type WidgetWidthMode,
 } from "../widgetPanelValues";
 
@@ -282,51 +280,5 @@ describe("writeWidgetWidth", () => {
     for (const d of ["desktop", "tablet", "mobile"] as const) {
       expect(readActiveWidgetWidth(writeWidgetWidth(undefined, d, "50%"), d)).toBe("50%");
     }
-  });
-});
-
-describe("clampFormElementSize", () => {
-  it("przycina do zakresu pola", () => {
-    expect(clampFormElementSize(50, 10, 40)).toBe(40);
-    expect(clampFormElementSize(5, 10, 40)).toBe(10);
-    expect(clampFormElementSize(25, 10, 40)).toBe(25);
-  });
-
-  it("ZAOKRĄGLA - rozmiar w px nie ma sensu ułamkowego", () => {
-    expect(clampFormElementSize(20.4, 10, 40)).toBe(20);
-    expect(clampFormElementSize(20.6, 10, 40)).toBe(21);
-  });
-
-  it("zaokrąglenie zachodzi PRZED przycięciem do granicy", () => {
-    expect(clampFormElementSize(40.4, 10, 40)).toBe(40);
-  });
-});
-
-describe("bumpSize", () => {
-  it("krok od wartości ustawionej", () => {
-    expect(bumpSize(20, 16, +1, 10, 40)).toBe(21);
-    expect(bumpSize(20, 16, -1, 10, 40)).toBe(19);
-  });
-
-  it("krok od „auto” startuje od ZMIERZONEGO rozmiaru, nie od minimum", () => {
-    // Bez tego pierwsze kliknięcie widocznie zeskakiwało drobne rozmiary tekstu
-    // na wartość minimalną pola.
-    expect(bumpSize(null, 16, +1, 10, 40)).toBe(17);
-    expect(bumpSize(null, 16, -1, 10, 40)).toBe(15);
-  });
-
-  it("krok nie wyprowadza poza zakres", () => {
-    expect(bumpSize(40, 16, +1, 10, 40)).toBe(40);
-    expect(bumpSize(10, 16, -1, 10, 40)).toBe(10);
-  });
-
-  it("krok z „auto” też jest przycinany", () => {
-    expect(bumpSize(null, 999, +1, 10, 40)).toBe(40);
-    expect(bumpSize(null, 0, -1, 10, 40)).toBe(10);
-  });
-
-  it("krok większy niż 1 działa tak samo", () => {
-    expect(bumpSize(20, 16, +10, 10, 40)).toBe(30);
-    expect(bumpSize(20, 16, -100, 10, 40)).toBe(10);
   });
 });
