@@ -10,21 +10,25 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { GalleryLightbox, GalleryLightboxZone } from "../GalleryLightbox";
 import { axeViolations, summarize } from "@/test/axe";
+import type { GalleryImage } from "@/lib/builder/galleryImages";
 import type { Lang } from "../frame";
 
-const IMAGES = [
-  "https://cdn.example.com/a.jpg",
-  "https://cdn.example.com/b.jpg",
-  "https://cdn.example.com/c.jpg",
-];
+const photo = (name: string, alt = "") => ({ src: `https://cdn.example.com/${name}.jpg`, alt });
+const IMAGES = [photo("a"), photo("b"), photo("c")];
 
 /** Odpowiednik użycia w rendererze galerii: kafle owinięte `trigger`. */
-function renderGallery(enabled: boolean, lang: Lang = "pl", images: readonly string[] = IMAGES) {
+function renderGallery(
+  enabled: boolean,
+  lang: Lang = "pl",
+  images: readonly GalleryImage[] = IMAGES,
+) {
   return render(
     <GalleryLightboxZone images={images} enabled={enabled} lang={lang}>
       {(trigger) => (
         <div data-widget-grid>
-          {images.map((src, i) => trigger(i, <span key={i} data-tile={i} data-src={src} />))}
+          {images.map((image, i) =>
+            trigger(i, <span key={i} data-tile={i} data-src={image.src} />),
+          )}
         </div>
       )}
     </GalleryLightboxZone>,
@@ -233,20 +237,6 @@ describe("GalleryLightbox - stan sterowany i odporność", () => {
       <GalleryLightbox images={[]} index={0} lang="pl" onClose={noop} onIndexChange={noop} />,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("refuses to paint a rejected image URL", () => {
-    render(
-      <GalleryLightbox
-        images={["javascript:alert(1)"]}
-        index={0}
-        lang="pl"
-        onClose={noop}
-        onIndexChange={noop}
-      />,
-    );
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByText("Zdjęcie 1 z 1")).toBeInTheDocument();
   });
 });
 

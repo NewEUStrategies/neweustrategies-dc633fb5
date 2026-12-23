@@ -4,6 +4,7 @@
 import { Fragment, type ComponentProps } from "react";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
 import type { SchemaField } from "@/lib/builder/schemas";
+import { asStr } from "@/lib/content-model/contentValue";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { itemText, type Item } from "./shared";
 
@@ -29,6 +30,10 @@ export function SchemaItemList({
     <ItemList
       {...list}
       titleOf={typeof title === "string" ? (item) => itemText(item, title, lang) : title}
+      imageOf={(item) => {
+        const image = fields(item).find((field) => field.type === "image");
+        return image ? asStr(item[image.key]) : "";
+      }}
       duplicate={duplicate}
     >
       {(item, change) => (

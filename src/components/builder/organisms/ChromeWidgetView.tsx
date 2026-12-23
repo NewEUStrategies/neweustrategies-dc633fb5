@@ -133,11 +133,9 @@ const NewsletterFormPreviewable: React.ComponentType<NewsletterLiveProps> = News
 /**
  * Konfiguracja przekazywana do `NewsletterForm`.
  *
- * Panel newslettera ma DWA pola opisujące tę samą rzecz: `placeholder`
- * ("Placeholder pola email", stare) oraz `emailPlaceholder` ("Placeholder:
- * E-mail", z bloku pól). Formularz czyta wyłącznie to drugie, więc pierwsze
- * działało tylko w atrapie buildera. Mapujemy je jako fallback, dzięki czemu
- * ustawienie działa po obu stronach bez migracji dokumentów.
+ * Podpowiedź pola e-mail zapisywały kiedyś dwa ustawienia: `placeholder` i
+ * `emailPlaceholder`. Panel ma dziś jedno (drugie), a formularz czyta stary klucz,
+ * gdy nowego nie ma - strony sprzed zmiany nie wymagają migracji.
  *
  * Tytuł wpisany nowemu widgetowi to etykieta ikony. W formularzu nie jest niczyim
  * wyborem, więc zostaje tam nagłówek z ustawień newslettera.
@@ -146,8 +144,8 @@ function newsletterFormConfig(content: Readonly<Record<string, unknown>>): Recor
   const cfg: Record<string, unknown> = { ...content };
   for (const lg of ["pl", "en"] as const) {
     if (cfg[`title_${lg}`] === NEWSLETTER_ICON_LABEL[lg]) delete cfg[`title_${lg}`];
-    const explicit = asStr(cfg[`emailPlaceholder_${lg}`]).trim();
-    const legacy = asStr(cfg[`placeholder_${lg}`]).trim();
+    const explicit = asStr(content[`emailPlaceholder_${lg}`]).trim();
+    const legacy = asStr(content[`placeholder_${lg}`]).trim();
     if (!explicit && legacy) cfg[`emailPlaceholder_${lg}`] = legacy;
   }
   return cfg;

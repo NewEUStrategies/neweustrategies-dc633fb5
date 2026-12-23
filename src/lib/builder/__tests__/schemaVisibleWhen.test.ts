@@ -1,8 +1,8 @@
 // WIDOCZNOSC WARUNKOWA POL SCHEMATU - DOWOD W OBIE STRONY.
 //
 // DLACZEGO TEN PLIK ISTNIEJE
-// `WIDGET_SCHEMAS` niesie 51 predykatow `visibleWhen`. Wszystkie SA dzis
-// wolane, ale wylacznie w JEDNA strone: bramka osiagalnosci
+// `WIDGET_SCHEMAS` niesie dziesiatki predykatow `visibleWhen`. Bramki panelu
+// wolaja je wszystkie, ale wylacznie w JEDNA strone: bramka osiagalnosci
 // (`settingsFidelity.gate.test.tsx`, opis "osiagalnosc pol schematu") szuka
 // dla kazdego pola JAKIEJKOLWIEK kombinacji ustawien, ktora warunek SPELNIA,
 // i konczy prace przy pierwszym trafieniu. Stad w audycie 100% funkcji przy
@@ -39,20 +39,6 @@
 // list layout"); tutaj jest rozciagniety na CALY rejestr schematow, razem z
 // bramka kompletnosci, ktora nie pozwala dolozyc nowego `visibleWhen` bez
 // dowodu.
-//
-// SUFIT POMIARU `schemas.ts` - 43 z 48 galezi (89,58%). Po tym pliku KAZDA
-// galaz predykatu ma dowod; pozostale PIEC lezy w kodzie INICJALIZACJI modulu
-// i zadnym testem sie ich nie ruszy, bo helpery nie sa eksportowane, a ich
-// jedyne wywolania to literaly wpisane w ten sam plik (`schemas.ts:3706-3723`):
-//   * `opts.defaultShow ?? "1"`      (schemas.ts:3650) - kazde wywolanie
-//     `fieldBlock` podaje `defaultShow` jawnie, wiec domyslna nie zapada,
-//   * `opts.defaultRequire ?? "0"`   (schemas.ts:3660) - jak wyzej,
-//   * `if (!arr) return;`            (schemas.ts:3683) - `pushLabelsFor` jest
-//     wolane raz, dla "contact-form", ktory w schematach ISTNIEJE,
-//   * dwie galezie `existingKeys.has(...)` (schemas.ts:3687 i 3690) - zbior
-//     kluczy jest ustalony przez sam literal schematu.
-// Podniesienie tej liczby wymagaloby zmiany pliku produkcyjnego (eksport
-// helperow albo ich wydzielenie), a nie kolejnego testu.
 import { describe, expect, it } from "vitest";
 import { WIDGET_SCHEMAS } from "../schemas";
 import type { WidgetType } from "../types";
@@ -515,56 +501,127 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "social-icons",
-    // Dwa niezalezne powody widocznosci: firmowy pomaranicz maluje CALY widget
-    // (takze uklad "rzad"), a lista maluje wiersz newslettera - o ile ten
-    // wiersz nie zostal wylaczony.
+    // Kolor serwisu maluje caly widget przy "house", a przy kolorach sieci (tak
+    // jest domyslnie) tylko newsletter - o ile nie zostal wylaczony.
     keys: ["newsletterTone"],
-    why: "tonacja firmowego gradientu przy trybie 'house' ALBO przy liscie z wierszem newslettera",
+    why: "odcien koloru serwisu tylko tam, gdzie ten kolor cos maluje",
     visible: [
-      { rowHover: "house" },
-      { rowHover: "house", layout: "row" },
-      { rowHover: "house", layout: "list", showNewsletter: "0" },
-      { layout: "list" },
+      {},
+      { rowHover: "brand" },
       { layout: "list", showNewsletter: "1" },
+      { rowHover: "house" },
+      { rowHover: "house", showNewsletter: "0" },
     ],
     hidden: [
-      {},
-      { layout: "row" },
-      { rowHover: "soft", layout: "row" },
-      { layout: "list", showNewsletter: "0" },
-      { rowHover: "brand", layout: "list", showNewsletter: "0" },
+      { showNewsletter: "0" },
+      { rowHover: "brand", showNewsletter: "0" },
+      { rowHover: "soft" },
+      { rowHover: "outline" },
+      { rowHover: "custom" },
+      { rowHover: "none" },
     ],
   },
   {
     widget: "social-icons",
-    keys: [
-      "ctaFacebook",
-      "ctaX",
-      "ctaYoutube",
-      "ctaInstagram",
-      "ctaLinkedin",
-      "ctaSpotify",
-      "showNewsletter",
-    ],
-    why: "CTA platform i przelacznik newslettera istnieja wylacznie w ukladzie listy",
+    keys: ["facebook", "x", "youtube", "instagram", "linkedin", "spotify"],
+    why: "wlasne adresy poza trybem, ktory bierze wszystkie z opcji motywu",
+    visible: [{}, { linksSource: "auto" }, { linksSource: "own" }],
+    hidden: [{ linksSource: "global" }],
+  },
+  {
+    widget: "social-icons",
+    keys: ["ctaFacebook", "ctaX", "ctaYoutube", "ctaInstagram", "ctaLinkedin", "ctaSpotify"],
+    why: "napis po prawej istnieje wylacznie w ukladzie listy",
     visible: [{ layout: "list" }, { layout: "list", rowHover: "house" }],
     hidden: [{}, { layout: "row" }, { layout: "List" }],
   },
   {
     widget: "social-icons",
-    keys: ["newsletterUrl", "ctaNewsletter"],
-    // Brak klucza `showNewsletter` znaczy "pokaz" - dokladnie tak jak w
-    // rendererze (`getStr(c, "showNewsletter") !== "0"`), wiec pusty wiersz
-    // newslettera jest domyslnie WLACZONY i jego ustawienia maja byc widoczne.
-    why: "adres i CTA newslettera tylko w liscie i tylko gdy wiersz newslettera nie zostal wylaczony",
-    visible: [{ layout: "list" }, { layout: "list", showNewsletter: "1" }],
-    hidden: [
-      {},
-      { layout: "row" },
-      { layout: "row", showNewsletter: "1" },
-      { layout: "list", showNewsletter: "0" },
-    ],
+    // Koperta newslettera stoi obok sieci w OBU ukladach. Brak klucza
+    // `showNewsletter` znaczy "pokaz" - tak samo jak w rendererze.
+    keys: ["newsletterUrl", "colorNewsletter"],
+    why: "adres i kolor newslettera, dopoki nikt go nie wylaczyl",
+    visible: [{}, { layout: "row" }, { layout: "list" }, { showNewsletter: "1" }],
+    hidden: [{ showNewsletter: "0" }, { layout: "list", showNewsletter: "0" }],
   },
+  {
+    widget: "social-icons",
+    keys: ["ctaNewsletter"],
+    why: "napis po prawej przy newsletterze: tylko lista z wlaczonym newsletterem",
+    visible: [{ layout: "list" }, { layout: "list", showNewsletter: "1" }],
+    hidden: [{}, { layout: "row", showNewsletter: "1" }, { layout: "list", showNewsletter: "0" }],
+  },
+
+  // ---- formularze: dolacz do nas ----
+  {
+    widget: "join-us",
+    keys: ["perk1", "perk2", "perk3", "perkIconColor", "perkSize"],
+    why: "korzysci rysuja tylko uklady z druga kolumna - takze domyslny",
+    visible: [{}, { variant: "split" }, { variant: "split-image" }],
+    hidden: [{ variant: "card" }, { variant: "inline" }],
+  },
+  {
+    widget: "join-us",
+    keys: [
+      "imageUrl",
+      "imageAlt",
+      "imageAltEn",
+      "imageFit",
+      "imagePosition",
+      "imageAspect",
+      "imageOverlay",
+      "imageGradient",
+    ],
+    why: "obraz ma tylko uklad z obrazem",
+    visible: [{ variant: "split-image" }],
+    hidden: [{}, { variant: "split" }, { variant: "card" }, { variant: "inline" }],
+  },
+  {
+    widget: "join-us",
+    keys: ["namePlaceholder"],
+    why: "jedno pole na imie i nazwisko tylko przy wylaczonych obu osobnych",
+    visible: [{}, { showFirstName: "0", showLastName: "0" }, { showFirstName: false }],
+    hidden: [{ showFirstName: "1" }, { showLastName: "1" }, { showFirstName: true }],
+  },
+  {
+    widget: "join-us",
+    keys: ["interestsLabel", "interestSlugs", "interestsDisplay", "requireInterests"],
+    why: "ustawienia tematow, dopoki wybor zainteresowan jest wlaczony (domyslnie tak)",
+    visible: [{}, { showInterests: "1" }, { showInterests: true }],
+    hidden: [{ showInterests: "0" }, { showInterests: false }],
+  },
+
+  // ---- formularze: kontakt (jeden schemat, dwa typy widgetu) ----
+  ...(["contact", "contact-form"] as const).flatMap((widget): VisibilityCase[] => [
+    {
+      widget,
+      keys: ["consentText"],
+      why: "tresc zgody, dopoki zgoda jest wymagana (domyslnie tak)",
+      visible: [{}, { requireConsent: "1" }, { requireConsent: true }],
+      hidden: [{ requireConsent: "0" }, { requireConsent: false }],
+    },
+    {
+      widget,
+      keys: ["newsletterLabel"],
+      why: "tresc zapisu dopiero po zaproponowaniu newslettera (domyslnie nie)",
+      visible: [{ showNewsletterOptIn: "1" }, { showNewsletterOptIn: true }],
+      hidden: [{}, { showNewsletterOptIn: "0" }],
+    },
+    {
+      widget,
+      keys: ["buttonAlign"],
+      why: "wyrownanie przycisku ma sens tylko pod formularzem (tak jest domyslnie)",
+      visible: [{}, { buttonPosition: "" }, { buttonPosition: "bottom" }],
+      hidden: [{ buttonPosition: "inline-right" }],
+    },
+    {
+      widget,
+      keys: ["bgOverlay"],
+      why: "przyciemniac mozna dopiero obraz - ktorykolwiek z dwoch",
+      visible: [{ bgImage: "/a.jpg" }, { bgImageMobile: "/b.jpg" }],
+      hidden: [{}, { bgImage: "", bgImageMobile: "" }],
+    },
+  ]),
 
   // ---- widgety dynamiczne wpisu ----
   {

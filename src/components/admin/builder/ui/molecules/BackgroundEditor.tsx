@@ -1,5 +1,5 @@
 // Molecule: section background editor (color/image/gradient/video).
-import { Input } from "@/components/ui/input";
+import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import {
   Select,
   SelectTrigger,
@@ -16,9 +16,37 @@ import type {
   BackgroundAttachment,
   GradientType,
 } from "@/lib/builder/types";
+import { useAdminLang } from "@/lib/builder/labelsEn";
 import { Row, ColorInput, NumberInput } from "../atoms";
+import { ImageSlot } from "../organisms/widget-properties/ImageSlot";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
+
+/** Położenie obrazu: klucz strony pionowej i poziomej. */
+const POSITIONS: ReadonlyArray<[BackgroundPosition, ...string[]]> = [
+  ["center center", "center"],
+  ["top center", "top"],
+  ["top left", "top", "left"],
+  ["top right", "top", "right"],
+  ["center left", "left"],
+  ["center right", "right"],
+  ["bottom center", "bottom"],
+  ["bottom left", "bottom", "left"],
+  ["bottom right", "bottom", "right"],
+];
+
+const REPEATS: ReadonlyArray<[BackgroundRepeat, string]> = [
+  ["no-repeat", "repeatNone"],
+  ["repeat", "repeatAll"],
+  ["repeat-x", "repeatX"],
+  ["repeat-y", "repeatY"],
+];
+
+const SIZES: ReadonlyArray<[BackgroundSize, string]> = [
+  ["cover", "sizeCover"],
+  ["contain", "sizeContain"],
+  ["auto", "sizeAuto"],
+];
 
 interface Props {
   value: BackgroundSettings | undefined;
@@ -29,6 +57,7 @@ interface Props {
 
 export function BackgroundEditor({ value, onChange, video = false }: Props) {
   const { t } = useTranslation();
+  const lang = useAdminLang();
   const b = value ?? {};
   return (
     <>
@@ -75,18 +104,15 @@ export function BackgroundEditor({ value, onChange, video = false }: Props) {
 
       {b.type === "classic" && (
         <>
-          <Row label={t("builder.background.imageUrl")}>
-            <Input
-              value={b.imageUrl ?? ""}
-              onChange={(e) =>
-                onChange((x) => {
-                  x.imageUrl = e.target.value || undefined;
-                })
-              }
-              placeholder="https://…"
-              className="h-8 text-xs"
-            />
-          </Row>
+          <ImageSlot
+            label={t("builder.background.imageUrl")}
+            value={b.imageUrl ?? ""}
+            onChange={(url) =>
+              onChange((x) => {
+                x.imageUrl = url || undefined;
+              })
+            }
+          />
           <Row label={t("builder.background.position")}>
             <Select
               value={b.position ?? "center center"}
@@ -100,21 +126,9 @@ export function BackgroundEditor({ value, onChange, video = false }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(
-                  [
-                    "center center",
-                    "top center",
-                    "top left",
-                    "top right",
-                    "center left",
-                    "center right",
-                    "bottom center",
-                    "bottom left",
-                    "bottom right",
-                  ] as const
-                ).map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
+                {POSITIONS.map(([position, ...sides]) => (
+                  <SelectItem key={position} value={position}>
+                    {sides.map((side) => t(`builder.common.${side}`)).join(" + ")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -133,9 +147,9 @@ export function BackgroundEditor({ value, onChange, video = false }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(["no-repeat", "repeat", "repeat-x", "repeat-y"] as const).map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
+                {REPEATS.map(([repeat, name]) => (
+                  <SelectItem key={repeat} value={repeat}>
+                    {t(`builder.background.${name}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -154,9 +168,9 @@ export function BackgroundEditor({ value, onChange, video = false }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(["auto", "cover", "contain"] as const).map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
+                {SIZES.map(([size, name]) => (
+                  <SelectItem key={size} value={size}>
+                    {t(`builder.background.${name}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -175,8 +189,8 @@ export function BackgroundEditor({ value, onChange, video = false }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="scroll">Scroll</SelectItem>
-                <SelectItem value="fixed">Fixed (parallax)</SelectItem>
+                <SelectItem value="scroll">{t("builder.background.attachmentScroll")}</SelectItem>
+                <SelectItem value="fixed">{t("builder.background.attachmentFixed")}</SelectItem>
               </SelectContent>
             </Select>
           </Row>
@@ -268,15 +282,16 @@ export function BackgroundEditor({ value, onChange, video = false }: Props) {
       )}
 
       {video && b.type === "video" && (
-        <Row label={t("builder.background.videoUrl")}>
-          <Input
+        <Row label={t("builder.background.videoUrl")} hint={t("builder.background.videoHint")}>
+          <AddressField
+            kind="file"
+            lang={lang}
             value={b.videoUrl ?? ""}
-            onChange={(e) =>
+            onChange={(url) =>
               onChange((x) => {
-                x.videoUrl = e.target.value || undefined;
+                x.videoUrl = url || undefined;
               })
             }
-            className="h-8 text-xs"
           />
         </Row>
       )}

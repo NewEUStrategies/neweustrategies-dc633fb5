@@ -239,6 +239,20 @@ function probeEntries(
       return { [key]: "Etykieta,Wartość\nA,1\nB,2" };
     case "mapData":
       return { [key]: "PL; 1\nDE; 2" };
+    case "date":
+      return { [key]: "2026-06-30" };
+    case "topics":
+      return { [key]: ["probe"] };
+    case "categories":
+    case "club":
+    case "clubTopic":
+      return { [key]: "probe" };
+    case "menu":
+      return { [key]: "main" };
+    case "focalPoint":
+      return { [key]: "50% 50%" };
+    case "formFields":
+      return { [key]: [{ id: "probe", type: "text", labelPl: "Próbka", labelEn: "Probe" }] };
     case "textarea":
     case "text":
     default:

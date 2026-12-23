@@ -88,6 +88,7 @@ import {
   LogoCloudEditor,
   ProgressCarouselEditor,
   CircularCarouselEditor,
+  GalleryEditor,
   PricingEditor,
   RatedListEditor,
   ImageEditor,
@@ -99,7 +100,6 @@ import {
   MegaMenuEditor,
   RichTextEditor,
   AccountLinkEditor,
-  HeadingFallbackPreview,
   DonationsModuleNote,
   TeamMemberEditor,
   TeamMemberGridEditor,
@@ -1334,28 +1334,6 @@ export function WidgetContentFields({
         </div>
       ) : null}
       <SchemaGroups fields={schema} {...schemaProps} />
-
-      {widget.type === "heading" ? (
-        <div className="p-3">
-          <HeadingFallbackPreview
-            titleWeight={typeof c.titleWeight === "string" ? c.titleWeight : ""}
-            subtitleWeight={typeof c.subtitleWeight === "string" ? c.subtitleWeight : ""}
-            sizePx={typeof c.sizePx === "number" ? c.sizePx : 0}
-            subtitleSizePx={typeof c.subtitleSizePx === "number" ? c.subtitleSizePx : 0}
-            sizePreset={typeof c.sizePreset === "string" ? c.sizePreset : ""}
-            titleSample={
-              ((typeof c[`text_${lang}`] === "string" && c[`text_${lang}`]) as string) ||
-              (typeof c.text_pl === "string" ? (c.text_pl as string) : "") ||
-              t("builder.widgetProps.sampleHeading")
-            }
-            subtitleSample={
-              ((typeof c[`subtitle_${lang}`] === "string" && c[`subtitle_${lang}`]) as string) ||
-              (typeof c.subtitle_pl === "string" ? (c.subtitle_pl as string) : "") ||
-              t("builder.widgetProps.sampleSubtitle")
-            }
-          />
-        </div>
-      ) : null}
     </>
   );
 }
@@ -1441,6 +1419,8 @@ function customContentEditor(
       return <TimelineEditor {...editor} />;
     case "logo-cloud":
       return <LogoCloudEditor {...editor} />;
+    case "gallery":
+      return <GalleryEditor {...editor} />;
     case "progress-carousel":
       return <ProgressCarouselEditor {...editor} />;
     case "circular-carousel":

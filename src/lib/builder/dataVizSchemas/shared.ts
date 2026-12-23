@@ -74,8 +74,8 @@ export const MAP_REGION_OPTIONS: ReadonlyArray<SchemaOption> = MAP_REGIONS.map((
  * czytelnik. Na angielski mapuje je `BUILDER_LABELS_EN`.
  */
 const CHART_PALETTE_LABEL_PL: Record<ChartPalette, string> = {
-  focus: "akcent + neutralne (domyślna)",
-  categorical: "kategorialna (kolor serii z palety)",
+  focus: "jeden akcent (domyślna)",
+  categorical: "osobny kolor każdej serii",
 };
 
 const CHART_DIRECTION_LABEL_PL: Record<MetricDirection, string> = {
@@ -88,7 +88,7 @@ const CHART_PROVENANCE_LABEL_PL: Record<Provenance, string> = {
   D: "D - Twoje dane",
   W: "W - wyliczenie",
   B: "B - benchmark ze źródła",
-  E: "E - szacunek lub heurystyka",
+  E: "E - szacunek",
   "?": "? - brak danych",
 };
 
@@ -121,7 +121,7 @@ export const CHART_RELIABILITY_OPTIONS: ReadonlyArray<SchemaOption> = [
   ...RELIABILITIES.map((value) => ({ value, label: CHART_RELIABILITY_LABEL_PL[value] })),
 ];
 
-export const CHART_REFERENCE_GROUP = "System wykresów / odniesienia";
+export const CHART_REFERENCE_GROUP = "Odniesienia";
 
 /**
  * Pola przypisu pasma optimum mają sens dopiero przy OBU krawędziach pasma:
@@ -135,11 +135,11 @@ export const hasChartBandEdges = (c: Record<string, unknown>): boolean =>
   typeof c.bandMax === "string" &&
   c.bandMax.trim() !== "";
 
-// ---- Kolory, uczciwość i prognoza wykresu (PR2) ----
+// ---- Kolory, rzetelność danych i prognoza wykresu (PR2) ----
 
-export const CHART_COLORS_GROUP = "System wykresów / kolory";
-export const CHART_HONESTY_GROUP = "System wykresów / uczciwość";
-export const CHART_FORECAST_GROUP = "System wykresów / prognoza";
+export const CHART_COLORS_GROUP = "Kolory";
+export const CHART_HONESTY_GROUP = "Rzetelność danych";
+export const CHART_FORECAST_GROUP = "Prognoza";
 
 /**
  * Zdolności rodzaju zapisanego w treści. Brak albo nieznany zapis to rodzaj

@@ -26,8 +26,11 @@ interface Props {
 const isVisible = (field: SchemaField, content: Record<string, unknown>): boolean =>
   !field.visibleWhen || field.visibleWhen(content);
 
-/** Ustawienia widgetu: najpierw bez grupy, potem zwijane grupy - jak w CMS Gutenberg. */
-export function SchemaGroups({ fields, ...props }: Props) {
+/**
+ * Ustawienia widgetu: najpierw bez grupy, potem zwijane grupy - jak w CMS Gutenberg.
+ * `nested` = wewnątrz własnego edytora widgetu, który sam daje marginesy.
+ */
+export function SchemaGroups({ fields, nested = false, ...props }: Props & { nested?: boolean }) {
   const bl = useBuilderLabel();
   // Grupa bez widocznych pól nie zostawia pustego tytułu.
   const visible = fields.filter((field) => isVisible(field, props.content));
@@ -35,7 +38,8 @@ export function SchemaGroups({ fields, ...props }: Props) {
   const groups = [...new Set(visible.flatMap((field) => field.group ?? []))];
   return (
     <>
-      {main.length > 0 ? (
+      {nested ? <SchemaFields fields={main} {...props} /> : null}
+      {!nested && main.length > 0 ? (
         <div className="space-y-3 border-b border-border p-3">
           <SchemaFields fields={main} {...props} />
         </div>

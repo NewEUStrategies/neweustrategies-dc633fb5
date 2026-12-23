@@ -19,7 +19,7 @@ import {
   mapHasClasses,
 } from "./shared";
 
-const MAP_SCALE_GROUP = "Mapa / skala barw";
+const MAP_SCALE_GROUP = "Skala barw";
 
 export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
@@ -67,7 +67,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   },
   { key: "source", type: "i18nText", label: "Źródło danych" },
   { key: "caption", type: "i18nText", label: "Podpis pod mapą" },
-  // ---- Mapa / skala barw (PR2) ----
+  // ---- Skala barw (PR2) ----
   // Klucze czyta adapter `widgetMapConfig` (`src/lib/charts/widgetConfig.ts`).
   // Brak zapisu każdego z nich daje mapę sprzed PR2: niebieską, ciągłą.
   {

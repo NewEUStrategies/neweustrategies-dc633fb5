@@ -1,7 +1,10 @@
 // Read-only widget renderers (no inline editing). Returns null when the
 // widget type isn't handled here - caller falls through to the main switch.
 import { useEffect, useRef, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { WidgetNode, WidgetTypography } from "@/lib/builder/types";
+import { galleryImages } from "@/lib/builder/galleryImages";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
@@ -21,7 +24,6 @@ import {
   COMPACT_WIDGET_MIN_HEIGHT,
   getStr,
   getNum,
-  getStrArr,
   type Lang,
 } from "./frame";
 import { asBool, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
@@ -107,6 +109,12 @@ function WithGlobalSocials({
   render: (links: GlobalSocialLinks) => ReactElement;
 }): ReactElement {
   return render(useGlobalSocialLinks());
+}
+
+/** Czego brakuje widgetowi - zdanie dla redaktora w kanwie, na stronie nic. */
+function EmptyWidgetHint({ reason, style }: { reason: string; style?: CSSProperties }) {
+  const { t } = useTranslation();
+  return <CanvasHint style={style}>{t(`builder.canvasHint.${reason}`)}</CanvasHint>;
 }
 
 // BRAMKA RUCHU (P3.5, `lib/performance/motionGate`). Ruch w pętli i autoplay
@@ -1083,15 +1091,7 @@ export function renderSimpleWidget(
       const loop = getStr(c, "loop") === "on";
       const controls = getStr(c, "controls") !== "off";
       const ratioStyle: CSSProperties = { aspectRatio: ratio.replace("/", " / ") };
-      if (!url)
-        return (
-          <div
-            className="bg-muted rounded flex items-center justify-center text-xs text-muted-foreground"
-            style={ratioStyle}
-          >
-            brak wideo
-          </div>
-        );
+      if (!url) return <EmptyWidgetHint reason="videoPick" style={ratioStyle} />;
       const ytMatch = url.match(/(?:youtube\.com\/.*v=|youtu\.be\/)([\w-]+)/);
       if (ytMatch) {
         return (
@@ -1106,15 +1106,7 @@ export function renderSimpleWidget(
         );
       }
       const safe = safeImageUrl(url) || (url.startsWith("https://") ? url : "");
-      if (!safe)
-        return (
-          <div
-            className="bg-muted rounded flex items-center justify-center text-xs text-muted-foreground"
-            style={ratioStyle}
-          >
-            niedozwolony URL
-          </div>
-        );
+      if (!safe) return <EmptyWidgetHint reason="videoAddress" style={ratioStyle} />;
       return (
         <WidgetVideo
           src={safe}
@@ -1126,7 +1118,7 @@ export function renderSimpleWidget(
       );
     }
     case "gallery": {
-      const imgs = getStrArr(c, "images").map(safeImageUrl).filter(Boolean);
+      const imgs = galleryImages(c.images, lang);
       const cols = getNum(c, "columns", 3);
       const variant = getStr(c, "variant") || "grid";
       const gap = getStr(c, "gap") || "sm";
@@ -1140,12 +1132,7 @@ export function renderSimpleWidget(
               : gap === "lg"
                 ? "gap-6"
                 : "gap-2";
-      if (imgs.length === 0)
-        return (
-          <div className="bg-muted rounded h-24 flex items-center justify-center text-xs text-muted-foreground">
-            {lang === "pl" ? "brak zdjęć" : "no images"}
-          </div>
-        );
+      if (imgs.length === 0) return <EmptyWidgetHint reason="galleryEmpty" />;
       // Przełącznik "Lightbox" jest ustawieniem redakcji, a nie właściwością
       // wariantu: pełny ekran działa w siatce, masonry, polaroidzie i karuzeli
       // jednakowo. `GalleryLightboxZone` wnosi stan i overlay, a przez
@@ -1158,12 +1145,12 @@ export function renderSimpleWidget(
             if (variant === "carousel") {
               return (
                 <div className={`flex ${gapCls} overflow-x-auto snap-x pb-2`}>
-                  {imgs.map((src, i) =>
+                  {imgs.map(({ src, alt }, i) =>
                     trigger(
                       i,
                       <WidgetMediaImage
                         src={src}
-                        alt=""
+                        alt={alt}
                         frameClassName="relative block aspect-[4/3] w-full overflow-hidden rounded bg-muted"
                         sizes="(max-width: 640px) 80vw, (max-width: 1024px) 42vw, 30vw"
                       />,
@@ -1181,12 +1168,12 @@ export function renderSimpleWidget(
                     columnGap: gap === "lg" ? "1.5rem" : gap === "md" ? "1rem" : "0.5rem",
                   }}
                 >
-                  {imgs.map((src, i) =>
+                  {imgs.map(({ src, alt }, i) =>
                     trigger(
                       i,
                       <OptimizedImage
                         src={src}
-                        alt=""
+                        alt={alt}
                         responsive
                         sizes="(max-width: 767px) 100vw, 33vw"
                         className="block w-full rounded"
@@ -1204,13 +1191,13 @@ export function renderSimpleWidget(
                   className={`grid ${gapCls}`}
                   style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
                 >
-                  {imgs.map((src, i) =>
+                  {imgs.map(({ src, alt }, i) =>
                     trigger(
                       i,
                       <span className="block bg-white p-2 pb-5 shadow-lg rotate-[-1deg] transition hover:rotate-0">
                         <WidgetMediaImage
                           src={src}
-                          alt=""
+                          alt={alt}
                           frameClassName="relative block aspect-[4/3] w-full overflow-hidden bg-muted"
                           sizes="(max-width: 767px) 100vw, 33vw"
                         />
@@ -1226,12 +1213,12 @@ export function renderSimpleWidget(
                 className={`grid ${gapCls}`}
                 style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
               >
-                {imgs.map((src, i) =>
+                {imgs.map(({ src, alt }, i) =>
                   trigger(
                     i,
                     <WidgetMediaImage
                       src={src}
-                      alt=""
+                      alt={alt}
                       frameClassName="relative block aspect-[4/3] w-full overflow-hidden rounded bg-muted"
                       sizes="(max-width: 767px) 100vw, 33vw"
                     />,
@@ -1491,15 +1478,7 @@ export function renderSimpleWidget(
       const pauseOnHover = asBool(c.pauseOnHover, true);
       const fadeEdges = asBool(c.fadeEdges, true);
       const grayscale = asBool(c.grayscale, true);
-      if (logos.length === 0) {
-        return (
-          <div className="w-full rounded-[6px] border border-dashed border-border bg-muted/20 py-6 text-center text-xs text-muted-foreground">
-            {lang === "pl"
-              ? "Dodaj logo w panelu właściwości."
-              : "Add logos in the properties panel."}
-          </div>
-        );
-      }
+      if (logos.length === 0) return <EmptyWidgetHint reason="logosEmpty" />;
       const doubled = [...logos, ...logos];
       const fadeCls = fadeEdges
         ? "before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-[2] before:w-20 before:bg-[linear-gradient(to_right,var(--background),transparent)] after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-[2] after:w-20 after:bg-[linear-gradient(to_left,var(--background),transparent)]"

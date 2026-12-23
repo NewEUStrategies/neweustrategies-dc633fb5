@@ -12,6 +12,15 @@ import type { BorderSettings, BorderStyle } from "@/lib/builder/types";
 import { Row, ColorInput, SidesInput } from "../atoms";
 import "@/lib/i18n-builder";
 
+const STYLES: ReadonlyArray<[BorderStyle, string]> = [
+  ["none", "builder.common.none"],
+  ["solid", "builder.widgetProps.borderSolid"],
+  ["dashed", "builder.widgetProps.borderDashed"],
+  ["dotted", "builder.widgetProps.borderDotted"],
+  ["double", "builder.widgetProps.borderDouble"],
+  ["groove", "builder.border.groove"],
+];
+
 interface Props {
   value: BorderSettings | undefined;
   onChange: (mut: (b: BorderSettings) => void) => void;
@@ -35,9 +44,9 @@ export function BorderEditor({ value, onChange }: Props) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(["none", "solid", "dashed", "dotted", "double", "groove"] as const).map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
+            {STYLES.map(([style, name]) => (
+              <SelectItem key={style} value={style}>
+                {t(name)}
               </SelectItem>
             ))}
           </SelectContent>

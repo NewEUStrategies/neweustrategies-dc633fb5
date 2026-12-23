@@ -30,29 +30,8 @@ const IDENTICAL_IN_ENGLISH = new Set(["PLN (zł)"]);
  */
 const SAME_IN_BOTH_LANGUAGES = new Set<string>([
   "gradient",
-  "serif",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XS",
-  "Display",
-  "HTML",
-  "cover",
-  "contain",
-  "fill",
-  "none",
-  "auto",
-  "primary",
-  "outline",
-  "ghost",
-  "soft",
-  "ArrowRight…",
-  "masonry",
   "Oceania",
   "PL; DE; AT",
-  "main",
-  "Email",
   "X",
   "Facebook",
   "LinkedIn",
@@ -62,18 +41,11 @@ const SAME_IN_BOTH_LANGUAGES = new Set<string>([
   "Briefing",
   "AMA",
   "New European Strategies",
-  "X (URL)",
-  "brand",
-  "inline",
-  "Inline",
-  "Placeholder: LinkedIn",
   // Podpowiedź pokazuje od razu oba warianty językowe.
-  "Polub to / Like",
-  "Obserwuj / Follow",
-  "Subskrybuj / Subscribe",
   "Warte przeczytania / Worth reading",
-  // Przykładowy adres klubu.
-  "bezpieczenstwo-europy-srodkowo-wschodniej",
+  "Tablet (px)",
+  "Spotify",
+  "linear-gradient(135deg, #01112f, #2563eb)",
 ]);
 
 /** Zapis techniczny bez słów: liczba, proporcja, adres, kolor, znak. */
@@ -103,6 +75,7 @@ function collectLabels(): Map<string, string> {
       add(f.hint, `WIDGET_SCHEMAS.${type}.${f.key}.hint`);
       add(f.placeholder, `WIDGET_SCHEMAS.${type}.${f.key}.placeholder`);
       add(f.group, `WIDGET_SCHEMAS.${type}.${f.key}.group`);
+      add(f.row, `WIDGET_SCHEMAS.${type}.${f.key}.row`);
       for (const o of f.options ?? []) add(o.label, `WIDGET_SCHEMAS.${type}.${f.key}.option`);
     }
   }

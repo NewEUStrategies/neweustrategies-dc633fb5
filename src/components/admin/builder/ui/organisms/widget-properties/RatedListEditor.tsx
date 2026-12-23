@@ -64,6 +64,8 @@ const RATING = { min: 0, max: 10, step: 0.1, precision: 1 } as const;
 
 const FORMATS = ["standard", "video", "gallery", "quote", "audio", "link"] as const;
 
+const FONTS = ["display", "sans", "serif", "mono"] as const;
+
 export function RatedListEditor(props: EditorProps) {
   const { c, lang, setContent } = props;
   const { t } = useTranslation();
@@ -303,10 +305,11 @@ export function RatedListEditor(props: EditorProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="display">Display</SelectItem>
-                <SelectItem value="sans">Sans</SelectItem>
-                <SelectItem value="serif">Serif</SelectItem>
-                <SelectItem value="mono">Mono</SelectItem>
+                {FONTS.map((font) => (
+                  <SelectItem key={font} value={font}>
+                    {t(`builder.ratedListEditor.fonts.${font}`)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </PropField>
@@ -465,10 +468,11 @@ export function RatedListEditor(props: EditorProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="display">Display</SelectItem>
-                <SelectItem value="sans">Sans</SelectItem>
-                <SelectItem value="serif">Serif</SelectItem>
-                <SelectItem value="mono">Mono</SelectItem>
+                {FONTS.map((font) => (
+                  <SelectItem key={font} value={font}>
+                    {t(`builder.ratedListEditor.fonts.${font}`)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </PropField>

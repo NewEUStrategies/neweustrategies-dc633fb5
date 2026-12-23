@@ -62,6 +62,29 @@ export const WIDGET_PROBE_STATES: Partial<Record<WidgetType, ReadonlyArray<Widge
       },
     },
   ],
+  // Galeria: układ i powiększanie rysują się dopiero, gdy są zdjęcia.
+  gallery: [
+    {
+      label: "images",
+      patch: { images: [{ src: "https://example.org/probe-1.jpg", alt_pl: "Zdjęcie" }] },
+    },
+  ],
+  // Formularze: etykieta i podpowiedź pola pojawiają się w panelu razem z polem,
+  // a te pola są domyślnie wyłączone.
+  "contact-form": [{ label: "fields=on", patch: { showPhone: "1", showCompany: "1" } }],
+  contact: [{ label: "fields=on", patch: { showPhone: "1", showCompany: "1" } }],
+  "join-us": [
+    {
+      label: "fields=on",
+      patch: {
+        showPosition: "1",
+        showLinkedin: "1",
+        showPhone: "1",
+        showCompany: "1",
+        showCountry: "1",
+      },
+    },
+  ],
   // Lista z oceną: źródło dynamiczne odsłania filtry zapytania, a każdy tryb
   // przewijania - własne pole (wysokość okna vs rozmiar strony).
   "rated-list": [

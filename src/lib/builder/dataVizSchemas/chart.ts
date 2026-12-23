@@ -47,27 +47,27 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     default: "bar",
     label: "Rodzaj wykresu",
     options: [
-      { value: "bar", label: "kolumny" },
-      { value: "bar-horizontal", label: "słupki poziome" },
-      { value: "line", label: "linia" },
-      { value: "area", label: "pole (area)" },
+      { value: "bar", label: "kolumnowy" },
+      { value: "bar-horizontal", label: "słupkowy (poziome słupki)" },
+      { value: "line", label: "liniowy" },
+      { value: "area", label: "warstwowy" },
       { value: "pie", label: "kołowy" },
-      { value: "donut", label: "pierścień (donut)" },
+      { value: "donut", label: "pierścieniowy" },
       // Mostek był w typie `ChartKind` i w edytorze bloku CMS, ale nie tutaj -
       // czyli autor widgetu buildera nie mógł go wybrać wcale. Bramka
       // `src/lib/charts/__tests__/chartKinds.test.ts` pilnuje, żeby ta lista
       // obejmowała każdy rodzaj z `CHART_KINDS`.
-      { value: "waterfall", label: "wodospadowy (mostek)" },
+      { value: "waterfall", label: "kaskadowy (mostek)" },
       { value: "histogram", label: "histogram (rozkład)" },
-      { value: "boxplot", label: "boxplot (rozkład)" },
+      { value: "boxplot", label: "skrzynka i wąsy (rozkład)" },
       { value: "beeswarm", label: "rój punktów (rozkład)" },
       { value: "scatter", label: "punktowy (zależność)" },
       { value: "heatmap", label: "mapa ciepła (wrażliwość)" },
       { value: "tornado", label: "tornado (wrażliwość)" },
-      { value: "fan", label: "wachlarz (scenariusze)" },
+      { value: "fan", label: "wachlarzowy (scenariusze)" },
       { value: "index-base", label: "indeks, baza = 100 (różne skale)" },
-      { value: "percent-stacked", label: "stos 100% (struktura)" },
-      { value: "small-multiples", label: "małe panele (wiele podmiotów)" },
+      { value: "percent-stacked", label: "skumulowany do 100% (struktura)" },
+      { value: "small-multiples", label: "małe wykresy (wiele podmiotów)" },
     ],
   },
   { key: "title", type: "i18nText", label: "Tytuł" },
@@ -161,7 +161,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   },
   { key: "source", type: "i18nText", label: "Źródło danych" },
   { key: "caption", type: "i18nText", label: "Podpis pod wykresem" },
-  // ---- System wykresów / odniesienia (specyfikacja 2026-10) ----
+  // ---- Odniesienia (specyfikacja 2026-10) ----
   // Pola PŁASKIE: panel buildera nie ma edytora list, więc pasmo optimum ma
   // tu jedno źródło (`bandSource*`), które renderer składa w przypis. Cel
   // i krawędzie pasma są NAPISAMI (`text`, nie `number`) - renderer czyta
@@ -174,7 +174,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     group: CHART_REFERENCE_GROUP,
     options: CHART_PALETTE_OPTIONS,
     default: "focus",
-    hint: "Akcent i odcienie neutralne wyróżniają jedną serię na tle pozostałych. Paleta kategorialna daje własny kolor każdej serii.",
+    hint: "Akcent wyróżnia jedną serię na tle pozostałych.",
     // Mostek, mapa ciepła i tornado kodują kolorem znak albo wartość
     // (`KIND_CAPS.palette` = false) - wybór palety nie zmienia tam rysunku.
     visibleWhen: (c) => capsOfKind(c.kind).palette,
@@ -265,8 +265,6 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     visibleWhen: showsBandSource,
   },
   {
-    // `text`, nie `url`: pole `url` podpowiada STRONY SERWISU i bibliotekę
-    // mediów, a źródło benchmarku to adres zewnętrzny.
     key: "bandSourceUrl",
     type: "url",
     label: "Adres źródła",
@@ -283,7 +281,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     options: CHART_RELIABILITY_OPTIONS,
     visibleWhen: showsBandSource,
   },
-  // ---- System wykresów / kolory (PR2) ----
+  // ---- Kolory (PR2) ----
   // Klucze czyta adapter `widgetChartConfig` (`src/lib/charts/widgetConfig.ts`).
   // `seriesColors` jest napisem POZYCYJNYM numerów slotów ("3;4;8" - seria 1,
   // 2, 3), akcenty są INDEKSAMI liczonymi od zera, jak w bloku CMS.
@@ -317,7 +315,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     hint: "Domyślnie największy wycinek.",
     visibleWhen: (c) => chartColorsByCategory(c.kind),
   },
-  // ---- System wykresów / uczciwość (PR2) ----
+  // ---- Rzetelność danych (PR2) ----
   // Te same pola co w bloku CMS (`CaptionMetaFields`) i te same etykiety.
   {
     key: "demo",
@@ -358,7 +356,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Czego nie pokazuje",
     group: CHART_HONESTY_GROUP,
   },
-  // ---- System wykresów / prognoza (PR2) ----
+  // ---- Prognoza (PR2) ----
   {
     // NUMER kategorii liczony od jednej, jak w edytorze bloku; adapter
     // widgetu przelicza go na indeks silnika.

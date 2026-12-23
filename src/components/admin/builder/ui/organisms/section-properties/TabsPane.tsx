@@ -169,10 +169,10 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                 <SelectItem value="underline-gradient">{tp("vUnderlineGradient")}</SelectItem>
                 <SelectItem value="pills">{tp("vPills")}</SelectItem>
                 <SelectItem value="pills-solid">{tp("vPillsSolid")}</SelectItem>
-                <SelectItem value="segmented">Segmented control</SelectItem>
+                <SelectItem value="segmented">{tp("vSegmented")}</SelectItem>
                 <SelectItem value="boxed-top">{tp("vBoxedTop")}</SelectItem>
                 <SelectItem value="bordered">{tp("vBordered")}</SelectItem>
-                <SelectItem value="ghost">Ghost</SelectItem>
+                <SelectItem value="ghost">{tp("vGhost")}</SelectItem>
                 <SelectItem value="minimal">{tp("vMinimal")}</SelectItem>
               </SelectContent>
             </Select>

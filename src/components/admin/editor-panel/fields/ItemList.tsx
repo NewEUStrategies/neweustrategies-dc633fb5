@@ -15,6 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { mediaRenderUrl } from "@/lib/media/publicUrl";
 import {
   ArrowDown,
   ArrowUp,
@@ -44,6 +45,8 @@ interface Props<T> {
   onChange: (items: T[], change: ListChange<T>) => void;
   /** Tekst pozycji; pusty = „Pozycja 3". */
   titleOf: (item: T) => string;
+  /** Obraz pozycji - miniatura w zwiniętym wierszu; pusty adres = bez miniatury. */
+  imageOf?: (item: T) => string;
   create: (() => T) | readonly ItemKind<T>[];
   /** Kopia pozycji. Bez niej lista nie ma przycisku „Duplikuj". */
   duplicate?: (item: T) => T;
@@ -78,6 +81,7 @@ export function ItemList<T>({
   items,
   onChange,
   titleOf,
+  imageOf,
   create,
   duplicate,
   max = Number.POSITIVE_INFINITY,
@@ -182,6 +186,7 @@ export function ItemList<T>({
                   index={index}
                   last={items.length - 1}
                   title={title}
+                  image={imageOf?.(item).trim()}
                   open={key === openKey}
                   onToggle={() => setOpenKey(key === openKey ? null : key)}
                   onMove={move}
@@ -206,6 +211,7 @@ interface RowProps {
   index: number;
   last: number;
   title: string;
+  image?: string;
   open: boolean;
   onToggle: () => void;
   onMove: (from: number, to: number) => void;
@@ -219,6 +225,7 @@ function Row({
   index,
   last,
   title,
+  image,
   open,
   onToggle,
   onMove,
@@ -264,6 +271,14 @@ function Row({
           className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-md pl-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <Chevron aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          {image ? (
+            <img
+              src={mediaRenderUrl(image)}
+              alt=""
+              loading="lazy"
+              className="h-6 w-6 shrink-0 rounded-[4px] border border-border/60 bg-muted object-cover"
+            />
+          ) : null}
           <span className="truncate text-[12px]" title={title}>
             {title}
           </span>

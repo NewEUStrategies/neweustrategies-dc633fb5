@@ -292,6 +292,7 @@ function Field({
     }
     case "list": {
       const titleField = field.fields.find((part) => part.key === field.titleKey);
+      const imageField = field.fields.find((part) => part.type === "image");
       const titleOf = (item: BlockData) => {
         const title = str(item, localizedKey(field.titleKey, lang));
         if (titleField?.type !== "select") return title;
@@ -303,6 +304,7 @@ function Field({
           items={objList(data, key, (item) => item)}
           onChange={(items) => set(toJson(items))}
           titleOf={titleOf}
+          imageOf={(item) => (imageField ? str(item, imageField.key) : "")}
           create={field.create}
           max={field.max}
         >

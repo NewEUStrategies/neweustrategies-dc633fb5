@@ -57,6 +57,9 @@ const PROMO_CARD_RATIO_OPTIONS: ReadonlyArray<{ value: string; label: string }> 
  */
 const POST_CTX_HINT = "Widget pokazuje dane otwartego wpisu. Na innych stronach jest ukryty.";
 
+export const IMAGE_ALT_HINT =
+  "Co widać na obrazie - dla czytników ekranu i wyszukiwarek. Zostaw puste tylko przy obrazie ozdobnym.";
+
 export type FieldType =
   | "text" // single-line, language-agnostic
   | "i18nText" // single-line, separate PL/EN values stored as `${key}_pl|_en`
@@ -111,7 +114,7 @@ export interface SchemaField {
   placeholder?: string;
   /**
    * Kolor FAKTYCZNIE użyty, gdy pole jest puste - panel pokazuje go jako
-   * próbkę zamiast pustego kwadratu („dziedziczy z global colors").
+   * próbkę zamiast pustego kwadratu („z motywu").
    */
   inheritedValue?: string;
   /** For number fields. */
@@ -457,7 +460,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "alt",
       type: "i18nText",
       label: "Opis obrazu",
-      hint: "Co widać na obrazie - dla czytników ekranu i wyszukiwarek. Zostaw puste tylko przy obrazie ozdobnym.",
+      hint: IMAGE_ALT_HINT,
     },
     { key: "caption", type: "i18nText", label: "Podpis" },
     {
@@ -1668,7 +1671,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "imageAlt",
       type: "i18nText",
       label: "Opis obrazu",
-      hint: "Co widać na obrazie - dla czytników ekranu i wyszukiwarek. Zostaw puste tylko przy obrazie ozdobnym.",
+      hint: IMAGE_ALT_HINT,
       group: "Obraz",
     },
     { key: "title", type: "i18nText", label: "Tytuł" },
@@ -1784,7 +1787,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "imageAlt",
       type: "i18nText",
       label: "Opis obrazu",
-      hint: "Co widać na obrazie - dla czytników ekranu i wyszukiwarek. Zostaw puste tylko przy obrazie ozdobnym.",
+      hint: IMAGE_ALT_HINT,
       group: "Obraz",
     },
     {
@@ -1994,7 +1997,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "imageAlt",
       type: "i18nText",
       label: "Opis obrazu",
-      hint: "Co widać na obrazie - dla czytników ekranu i wyszukiwarek. Zostaw puste tylko przy obrazie ozdobnym.",
+      hint: IMAGE_ALT_HINT,
       group: "Obraz",
     },
     { key: "title", type: "i18nText", label: "Tytuł" },

@@ -15,7 +15,8 @@
 //    `useFocusTrap` z lib/a11y (ten sam, co Header, PopupHost, ConsentBanner),
 //  - Esc zamyka, strzałki lewo/prawo przewijają (z zawijaniem), klik w tło
 //    zamyka,
-//  - licznik "n / N" w `aria-live="polite"`, alt zdjęcia numerowany,
+//  - licznik "n / N" w `aria-live="polite"`, alt zdjęcia z opisu redaktora
+//    (bez opisu - numer zdjęcia),
 //  - `prefers-reduced-motion`: zero przejść (klasa i tak ma wariant
 //    `motion-reduce:`, ale hook wycina je również, gdy Tailwind nie zdąży),
 //  - kontrast: tło #0a0a0a/95, tekst i ikony białe (>= 15:1), widoczny
@@ -34,7 +35,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
-import { safeImageUrl } from "@/lib/sanitize";
+import type { GalleryImage } from "@/lib/builder/galleryImages";
 import { useFocusTrap } from "@/lib/a11y/useFocusTrap";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Lang } from "./frame";
@@ -73,8 +74,8 @@ const CONTROL =
   "inline-flex items-center justify-center rounded-[6px] bg-white/10 text-white hover:bg-white/25 disabled:opacity-40";
 
 export interface GalleryLightboxProps {
-  /** Pełna lista zdjęć galerii (te same URL-e, które renderuje siatka). */
-  images: readonly string[];
+  /** Pełna lista zdjęć galerii - ta sama, którą renderuje siatka. */
+  images: readonly GalleryImage[];
   /** Indeks otwartego zdjęcia; `null` (lub poza zakresem) = zamknięty. */
   index: number | null;
   lang: Lang;
@@ -148,7 +149,7 @@ export function GalleryLightbox({
 
   if (!open || index === null || typeof document === "undefined") return null;
 
-  const src = safeImageUrl(images[index]);
+  const image = images[index];
   const position = `${index + 1} / ${total}`;
 
   const overlay = (
@@ -198,19 +199,15 @@ export function GalleryLightbox({
             <ChevronLeft className="h-5 w-5" aria-hidden />
           </button>
         )}
-        {src ? (
-          <img
-            src={src}
-            alt={t.photo(index + 1, total)}
-            decoding="async"
-            className={cn(
-              "max-h-[78vh] max-w-full min-w-0 rounded-[6px] object-contain",
-              !reducedMotion && "transition-transform duration-200 motion-reduce:transition-none",
-            )}
-          />
-        ) : (
-          <span className="text-[13px] text-white/80">{t.photo(index + 1, total)}</span>
-        )}
+        <img
+          src={image.src}
+          alt={image.alt || t.photo(index + 1, total)}
+          decoding="async"
+          className={cn(
+            "max-h-[78vh] max-w-full min-w-0 rounded-[6px] object-contain",
+            !reducedMotion && "transition-transform duration-200 motion-reduce:transition-none",
+          )}
+        />
         {total > 1 && (
           <button
             type="button"
@@ -243,7 +240,7 @@ export type GalleryLightboxTrigger = (
 ) => ReactNode;
 
 export interface GalleryLightboxZoneProps {
-  images: readonly string[];
+  images: readonly GalleryImage[];
   /** Wartość ustawienia `lightbox` po koercji `asBool`. */
   enabled: boolean;
   lang: Lang;
@@ -278,7 +275,7 @@ export function GalleryLightboxZone({ images, enabled, lang, children }: Gallery
         <button
           key={index}
           type="button"
-          aria-label={t.open(index + 1, total)}
+          aria-label={[t.open(index + 1, total), images[index].alt].filter(Boolean).join(": ")}
           onClick={() => setOpenIndex(index)}
           className={cn(
             "block cursor-zoom-in appearance-none border-0 bg-transparent p-0 text-left",
@@ -290,7 +287,7 @@ export function GalleryLightboxZone({ images, enabled, lang, children }: Gallery
         </button>
       );
     },
-    [enabled, t, total],
+    [enabled, images, t, total],
   );
 
   return (
