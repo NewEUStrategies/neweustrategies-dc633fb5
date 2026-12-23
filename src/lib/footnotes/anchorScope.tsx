@@ -20,7 +20,7 @@ export const postAnchorScope = (postId: string): string =>
   `wpis-${postId.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-`;
 
 const byId = (root: Element, id: string): Element | null =>
-  root.querySelector(`[id="${CSS.escape(id)}"]`);
+  root.querySelector(`[id="${CSS.escape(id)}"],[data-anchor="${CSS.escape(id)}"]`);
 
 function hashOf(link: Element): string {
   const raw = link.getAttribute("href")?.slice(1) ?? "";

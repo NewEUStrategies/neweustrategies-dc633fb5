@@ -1,5 +1,5 @@
 // Table of Contents widget (3 warianty: list / grid / sidebar).
-// Autoscan H2/H3 z bieżącej strony (data-cms-content lub main/article)
+// Autoscan H2/H3 z treści bieżącej strony (`getScanRoot`), bez jej obudowy,
 // z fallbackiem do manualnych pozycji zdefiniowanych w builderze.
 // Responsywne: mobile = collapsible; desktop = pełny układ zgodny z wariantem.
 //
@@ -14,7 +14,7 @@
 // odwracało nowe, prawdziwie booleanowe zapisy przełączników, a lista pozycji
 // czytana wprost z `items_pl` gubiła treść zapisaną pod bezjęzykowym `items`.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { List, LayoutGrid, PanelLeft, ChevronDown, Menu as MenuIcon } from "@/lib/lucide-shim";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import type { WidgetContent } from "@/lib/builder/types";
 import { asBool, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { scanHeadings, type ScannedHeading } from "@/lib/content/anchorScan";
+import { smoothScrollToAnchor } from "@/lib/smoothAnchorScroll";
 import { parseManualTocItems, readManualTocLines, type ManualTocItem } from "@/lib/toc/manualItems";
 import { type Lang } from "./frame";
 
@@ -39,12 +40,16 @@ const VARIANTS = ["list", "grid", "sidebar"] as const;
 const isTocLevel = (h: ScannedHeading): h is ScannedHeading & { level: 2 | 3 } =>
   h.level === 2 || h.level === 3;
 
-/** Korzeń skanu widgetu - od najbardziej do najmniej jawnego kontenera treści. */
-function getScanRoot(): HTMLElement {
+/** Treść strony bez jej obudowy (odsłuch, cytowanie, komentarze, stopka). */
+const PAGE_CONTENT = "[data-cms-content], .article-body, .home-body";
+
+/** Treść, w której stoi widget (także wpis doczytany pod artykułem); spoza treści - główna. */
+function getScanRoot(widget: Element | null): HTMLElement {
   return (
-    document.querySelector<HTMLElement>("[data-cms-content]") ||
-    document.querySelector<HTMLElement>("main article") ||
-    document.querySelector<HTMLElement>("main") ||
+    widget?.closest<HTMLElement>(`${PAGE_CONTENT}, [data-next-post-id]`) ??
+    document.querySelector<HTMLElement>(PAGE_CONTENT) ??
+    document.querySelector<HTMLElement>("main article") ??
+    document.querySelector<HTMLElement>("main") ??
     document.body
   );
 }
@@ -54,20 +59,27 @@ const sameItems = (a: readonly TocItem[], b: readonly TocItem[]): boolean =>
   a.every((x, i) => x.id === b[i].id && x.text === b[i].text && x.level === b[i].level);
 
 /** `null` do pierwszego skanu strony (serwer i pierwsza klatka przeglądarki). */
-function useTocItems(manual: TocItem[], skipText: string): TocItem[] | null {
+function useTocItems(
+  widget: RefObject<Element | null>,
+  manual: TocItem[],
+  skipText: string,
+): TocItem[] | null {
   const [auto, setAuto] = useState<TocItem[] | null>(null);
   const manualMode = manual.length > 0;
   useEffect(() => {
     if (manualMode) return;
     if (typeof document === "undefined") return;
     let raf = 0;
+    // Zapamiętany: widget bez pozycji nic nie rysuje, więc nie wskaże już swojej treści.
+    let root: HTMLElement | null = null;
     const scan = () => {
+      if (!root?.isConnected) root = getScanRoot(widget.current);
       // Wspólny skaner nadaje brakujące `id` kanonicznym slugifyAnchor,
       // deduplikuje od bazy i dokłada aliasy legacy dla starych `#kotwic`.
-      const items = scanHeadings(getScanRoot(), {
+      const items = scanHeadings(root, {
         // Etykietę sekcji (`h2.cms-sl`) pomija sam skaner (anchorScan).
         selector: "h2, h3",
-        excludeAncestor: "[data-widget-toc]",
+        excludeAncestor: "[data-widget-toc], [data-next-post-id] > h2",
         skipText,
       }).filter(isTocLevel);
       // Stabilna referencja, gdy nic się nie zmieniło - scrollspy nie musi
@@ -89,7 +101,7 @@ function useTocItems(manual: TocItem[], skipText: string): TocItem[] | null {
       cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [manualMode, skipText]);
+  }, [widget, manualMode, skipText]);
   return manualMode ? manual : auto;
 }
 
@@ -187,17 +199,6 @@ function useTocScrollState(items: readonly TocItem[], trackProgress: boolean): T
   return state;
 }
 
-function scrollToId(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const top = el.getBoundingClientRect().top + window.scrollY - 96;
-  window.scrollTo({ top, behavior: "smooth" });
-  // Stan wpisu historii należy do routera (`__TSR_key` - klucz przywracania
-  // scrolla, `__TSR_index` - kierunek wstecz/dalej); `null` go kasował.
-  // Ta sama naprawa co w `lib/footnotes/navigation.ts`.
-  if (history.replaceState) history.replaceState(history.state, "", `#${id}`);
-}
-
 export function TocWidget({ content, lang }: Props) {
   const variant: Variant = asOneOf<Variant>(content.variant, VARIANTS, "list");
   const title =
@@ -210,23 +211,28 @@ export function TocWidget({ content, lang }: Props) {
   // a niestabilne `items` przepinałyby listener scrolla scrollspy.
   const manualKey = readManualTocLines(content, lang).join("\n");
   const manual = useMemo(() => parseManualTocItems([manualKey]), [manualKey]);
-  const scanned = useTocItems(manual, title);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const scanned = useTocItems(ref, manual, title);
   const items = scanned ?? NO_ITEMS;
   const { active, progress } = useTocScrollState(items, showProgress);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement | null>(null);
 
-  const onClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
-    scrollToId(id);
+    // Ten sam skok co w pływającym spisie treści: wysokość nagłówka strony i „ogranicz ruch".
+    smoothScrollToAnchor(id);
     setOpen(false);
-  }, []);
+  };
+
+  // Numer mają rozdziały (H2), więc podrozdział go nie zużywa.
+  let chapter = 0;
+  const chapters = items.map((it) => (it.level === 2 ? ++chapter : chapter));
 
   // Spis powstaje dopiero w przeglądarce. Do tego czasu pusta ramka trzyma
   // miejsce; komunikat o braku nagłówków widzi tylko redaktor w kanwie.
-  if (!scanned) return <div data-widget-toc aria-hidden className="h-16" />;
+  if (!scanned) return <div ref={ref} data-widget-toc aria-hidden className="h-16" />;
   if (items.length === 0) return <CanvasHint>{t("builder.canvasHint.tocEmpty")}</CanvasHint>;
 
   const NumberBadge = ({ n, isActive }: { n: number; isActive: boolean }) => (
@@ -266,7 +272,7 @@ export function TocWidget({ content, lang }: Props) {
               >
                 {showNumbers && it.level === 2 && (
                   <span className="cms-toc-index font-bold text-primary tabular-nums mt-0.5">
-                    {String(i + 1).padStart(2, "0")}.
+                    {String(chapters[i]).padStart(2, "0")}.
                   </span>
                 )}
                 <span className={cn("min-w-0 flex-1", it.level === 3 && "text-muted-foreground")}>
@@ -344,7 +350,7 @@ export function TocWidget({ content, lang }: Props) {
                       isActive ? "text-primary" : "text-muted-foreground group-hover:text-primary",
                     )}
                   >
-                    {String(i + 1).padStart(2, "0")}
+                    {String(chapters[i]).padStart(2, "0")}
                   </span>
                 )}
                 <span

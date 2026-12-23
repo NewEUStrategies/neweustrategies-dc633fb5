@@ -93,6 +93,48 @@ describe("TocWidget - autoscan z kanonicznymi kotwicami", () => {
     expect(screen.getByRole("link", { name: /Temat właściwy/ })).toBeInTheDocument();
   });
 
+  // Obudowa artykułu ma własne nagłówki („Posłuchaj artykułu", „Cytuj tę analizę"),
+  // a widget „Treść" rysuje w treści osobny `<article>`.
+  it.each([
+    ["wpis i strona", `class="article-body"`],
+    ["strona główna", `class="home-body"`],
+    ["strona modułu", `data-cms-content=""`],
+  ])("lists the page content only, all of it: %s", async (_name, attr) => {
+    document.body.innerHTML = `<main><h2>Posłuchaj artykułu</h2><div ${attr}><div id="w"></div>
+      <h2>Wprowadzenie</h2><article><h2>Z widgetu Treść</h2></article><h2>Zakończenie</h2></div>
+      <h2>Cytuj tę analizę</h2></main>`;
+    render(<TocWidget content={{}} lang="pl" />, {
+      container: document.getElementById("w") ?? undefined,
+    });
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(3));
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "#wprowadzenie",
+      "#z-widgetu-tresc",
+      "#zakonczenie",
+    ]);
+  });
+
+  it("in a loaded post lists that post, without its title", async () => {
+    document.body.innerHTML = `<main><div class="article-body"><h2>Pierwszy wpis</h2></div>
+      <article data-next-post-id="p2"><h2>Tytuł drugiego</h2><div><div id="w"></div><h2>Drugi wpis</h2></div></article></main>`;
+    render(<TocWidget content={{}} lang="pl" />, {
+      container: document.getElementById("w") ?? undefined,
+    });
+    const link = await screen.findByRole("link");
+    expect(link).toHaveAttribute("href", "#drugi-wpis");
+  });
+
+  it.each(["list", "sidebar"])("numbers chapters, not every item (%s)", async (variant) => {
+    mountContent(`<h2>Pierwszy</h2><h3>Pod</h3><h3>Pod dwa</h3><h2>Drugi</h2>`);
+    const { container } = renderWidget({ variant });
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(4));
+    expect(
+      Array.from(container.querySelectorAll("a .cms-toc-index"), (n) =>
+        parseInt(n.textContent ?? ""),
+      ),
+    ).toEqual([1, 2]);
+  });
+
   it("scrolls to the target and rewrites the hash on click", async () => {
     mountContent(`<h2>Wyzwania małych firm</h2>`);
     renderWidget();

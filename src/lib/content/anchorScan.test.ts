@@ -113,6 +113,19 @@ describe("scanHeadings", () => {
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
   });
 
+  it("powtórzone id: pierwszy nagłówek je zachowuje, kolejny dostaje własne", () => {
+    const root = mount(
+      `<h2 id="wnioski">Wnioski</h2><h2 id="wnioski">Wnioski</h2><h2 id="inne">Inne</h2>`,
+    );
+    const items = scanHeadings(root);
+    expect(items.map((item) => item.id)).toEqual(["wnioski", "wnioski-2", "inne"]);
+    const nodes = Array.from(root.querySelectorAll("h2"));
+    expect(items.map((item) => document.getElementById(item.id))).toEqual(nodes);
+    expect(nodes.map((node) => node.dataset.anchor)).toEqual([undefined, "wnioski", undefined]);
+    // Drugi skan (druga lista na stronie) widzi te same kotwice.
+    expect(scanHeadings(root)).toEqual(items);
+  });
+
   it("produces unique ids for headings that collapse to the fallback", () => {
     const root = mount(`<h2>!!!</h2><h2>???</h2>`);
     expect(scanHeadings(root).map((i) => i.id)).toEqual(["section", "section-2"]);

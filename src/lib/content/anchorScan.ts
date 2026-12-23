@@ -65,8 +65,12 @@ export interface ScanHeadingsOptions {
  * kanoniczną kotwicę.
  *
  * Kontrakt:
- *  - istniejące `id` (z SSR: silnik richtext / bloków) jest ZAWSZE zachowywane,
- *    więc już opublikowane linki działają bez zmian;
+ *  - istniejące `id` (z SSR: silnik richtext / bloków) jest zachowywane, więc już
+ *    opublikowane linki działają bez zmian. Wyjątek: `id`, które wcześniej na
+ *    stronie ma inny element (dwa widgety z treścią i taki sam nagłówek w obu).
+ *    Link i tak prowadził do tamtego, więc nagłówek dostaje własne, a poprzednie
+ *    zostaje w `data-anchor` dla odnośników z tego samego dokumentu
+ *    (`useScopedAnchorClicks`);
  *  - nowo nadane `id` są kanoniczne i deduplikowane wspólnym alokatorem
  *    (`tytul`, `tytul-2`, `tytul-3` - bez dawnego narastania `tytul-2-2`);
  *  - nowo nadane `id` nigdy nie przejmują identyfikatora istniejącego GDZIE
@@ -108,7 +112,8 @@ export function scanHeadings(
     if (level === null) continue;
 
     let id = node.id;
-    if (!id) {
+    if (!id || (doc.getElementById(id) ?? node) !== node) {
+      if (id) node.dataset.anchor = id;
       id = allocator.allocate(text);
       while (doc.getElementById(id)) id = allocator.allocate(text);
       node.id = id;

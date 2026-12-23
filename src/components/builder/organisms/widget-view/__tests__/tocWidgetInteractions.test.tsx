@@ -1,6 +1,6 @@
 // TocWidget: interakcje, których nie domyka test podstawowy - kliknięcia
 // pozycji w wariantach grid i sidebar (własne handlery onClick per wariant),
-// scrollToId dla kotwicy bez elementu docelowego (wczesny return) oraz
+// kotwica bez elementu docelowego oraz
 // aktualizacja paska postępu czytania na zdarzeniu scroll (ścieżka RAF).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
@@ -59,7 +59,7 @@ describe("TocWidget - kliknięcia w wariantach grid i sidebar", () => {
 
     fireEvent.click(screen.getByRole("link", { name: /Sekcja Stan/ }));
     expect(window.location.hash).toBe("#sekcja-stan");
-    expect(window.history.state).toEqual(routerState);
+    expect(window.history.state).toMatchObject(routerState);
   });
 
   it("does nothing when the anchor target is missing from the DOM", () => {
