@@ -1,7 +1,7 @@
 import "@/lib/i18n-builder";
 // Molecule: renders a single content field based on its declarative schema entry.
 // Used by ContentFields to drive simple widget editors from `WIDGET_SCHEMAS`.
-import { useId, useState } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 import { toJson } from "@/lib/builder/types";
 import type { Json } from "@/lib/builder/types";
 import { asBool } from "@/lib/content-model/contentValue";
@@ -33,6 +33,7 @@ import { MapDataField } from "./MapDataField";
 // wielokluczowy (`setContentPatch`) i potrzebuje hooków (patrz `MapDataField`).
 import { ChartSeriesColorsField } from "@/components/admin/charts/ChartSeriesColorsField";
 import { ChartAccentField } from "@/components/admin/charts/ChartAccentField";
+import { DataVizNote } from "@/components/admin/charts/DataVizNote";
 import { ChartDataTextarea } from "@/components/admin/charts/ChartDataTextarea";
 import { MapSchemeField } from "@/components/admin/charts/MapSchemeField";
 // Region pola danych mapy idzie tym samym parserem, co render - porównanie
@@ -121,20 +122,25 @@ export function SchemaFieldControl(props: Props) {
   const warningId = useId();
   const { field, content } = props;
   if (field.visibleWhen && !field.visibleWhen(content)) return null;
+  // Pole, które MOŻE mieć notkę, ma stałą ramkę: gdyby pojawiała się razem
+  // z notką, kontrolka montowałaby się od nowa i gubiła kursor w trakcie pisania.
+  if (!field.warning && !field.note) return <SchemaFieldInput {...props} />;
   const warningKey = schemaFieldWarningKey(field, content);
-  if (!warningKey) return <SchemaFieldInput {...props} />;
   return (
     <div className="space-y-1">
-      <SchemaFieldInput {...props} describedBy={warningId} />
-      <p
-        id={warningId}
-        role="note"
-        data-field-warning={field.warning}
-        className="flex items-start gap-1 text-[10px] leading-snug text-destructive"
-      >
-        <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-        {t(warningKey)}
-      </p>
+      <SchemaFieldInput {...props} describedBy={warningKey ? warningId : undefined} />
+      <DataVizNote noteKey={field.note?.(content) ?? null} />
+      {warningKey && (
+        <p
+          id={warningId}
+          role="note"
+          data-field-warning={field.warning}
+          className="flex items-start gap-1 text-[10px] leading-snug text-destructive"
+        >
+          <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
+          {t(warningKey)}
+        </p>
+      )}
     </div>
   );
 }
@@ -275,14 +281,18 @@ function SchemaFieldInput({
         </PropField>
       );
 
-    case "i18nText":
+    case "i18nText": {
+      const TextField = field.rows ? Textarea : Input;
       return (
         <PropField label={`${label} (${langSuffix})`} hint={hint}>
-          <Input
+          <TextField
+            rows={field.rows}
             value={asString(read(i18nKey))}
             placeholder={placeholder}
-            onChange={(e) => setContent(i18nKey, e.target.value)}
-            className="h-8 text-xs"
+            onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+              setContent(i18nKey, e.target.value)
+            }
+            className={field.rows ? "text-xs" : "h-8 text-xs"}
             // Nazwa dostępna jak w `i18nStringArray` (etykieta `PropField`
             // nie jest powiązana z kontrolką) i notka ostrzeżenia jako opis.
             aria-label={`${label} (${langSuffix})`}
@@ -290,6 +300,7 @@ function SchemaFieldInput({
           />
         </PropField>
       );
+    }
 
     case "i18nHtml":
       return (

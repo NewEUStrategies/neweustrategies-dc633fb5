@@ -243,45 +243,46 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
 
           <FontSizeLiveCheck sectionId={section.id} expectedPx={cfg.fontSize ?? 14} />
 
-          <Row label={t("builder.spacing.align")}>
-            <Select
-              value={cfg.align ?? "start"}
-              onValueChange={(v) =>
-                setCfg((c) => {
-                  c.align = v as "start" | "center" | "end";
-                })
-              }
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="start">{tp("alignLeft")}</SelectItem>
-                <SelectItem value="center">{tp("alignCenter")}</SelectItem>
-                <SelectItem value="end">{tp("alignRight")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </Row>
-
           {(cfg.orientation ?? "horizontal") === "horizontal" && (
-            <Row label={tp("mobile")} hint={tp("mobileHint")}>
-              <Select
-                value={cfg.mobileMode ?? "scroll"}
-                onValueChange={(v) =>
-                  setCfg((c) => {
-                    c.mobileMode = v as "scroll" | "wrap";
-                  })
-                }
-              >
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="scroll">{tp("mobileScroll")}</SelectItem>
-                  <SelectItem value="wrap">{tp("mobileWrap")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </Row>
+            <>
+              <Row label={t("builder.spacing.align")}>
+                <Select
+                  value={cfg.align ?? "start"}
+                  onValueChange={(v) =>
+                    setCfg((c) => {
+                      c.align = v as "start" | "center" | "end";
+                    })
+                  }
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="start">{tp("alignLeft")}</SelectItem>
+                    <SelectItem value="center">{tp("alignCenter")}</SelectItem>
+                    <SelectItem value="end">{tp("alignRight")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Row>
+              <Row label={tp("mobile")} hint={tp("mobileHint")}>
+                <Select
+                  value={cfg.mobileMode ?? "scroll"}
+                  onValueChange={(v) =>
+                    setCfg((c) => {
+                      c.mobileMode = v as "scroll" | "wrap";
+                    })
+                  }
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="scroll">{tp("mobileScroll")}</SelectItem>
+                    <SelectItem value="wrap">{tp("mobileWrap")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Row>
+            </>
           )}
 
           <div className="space-y-2 pt-2 border-t border-border">
@@ -400,7 +401,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                     : tp("innerSecN", { n: i + 1 })}
                 </span>
                 <Select
-                  value={c.tabId ?? ""}
+                  value={c.tabId || "__all__"}
                   onValueChange={(v) => assignChild(c.id, v === "__all__" ? "" : v)}
                 >
                   <SelectTrigger className="h-8 text-xs flex-1">

@@ -709,8 +709,9 @@ describe("blocksToGutenberg - serializator", () => {
     expect(blocksToGutenberg(doc([block("html", { html: "<i>x</i>" })]))).toContain("<i>x</i>");
   });
 
-  it("blok html BEZ treści serializuje pusty wp:html", () => {
-    expect(blocksToGutenberg(doc([block("html")]))).toBe("<!-- wp:html -->\n\n<!-- /wp:html -->");
+  it("pusty blok html zostaje blokiem html, mimo że nie ma czego odczytać", () => {
+    const out = blocksToGutenberg(doc([block("html")]));
+    expect(out).toBe('<!-- wp:html {"nes":{"type":"html"}} -->\n\n<!-- /wp:html -->');
   });
 
   it("typ bez odpowiednika w WordPressie zapisuje się z całymi danymi", () => {

@@ -57,6 +57,10 @@ import {
   typographyAlign,
   INNER_SECTION_SAFE_AREA_PX,
   COLUMN_SAFE_AREA_PX,
+  backgroundHoverCss,
+  columnSpacing,
+  columnSpacingCss,
+  sectionCustomCss,
 } from "@/lib/builder/sectionStyles";
 import { UsedPostIdsProvider } from "@/lib/builder/usedPostIds";
 import { BlocksAuthoringProvider } from "@/components/blocks/renderer/authoring";
@@ -100,6 +104,7 @@ import {
 } from "@/lib/builder/sectionStreaming";
 import { initialSectionTabId, isRenderedWidget } from "@/lib/builder/sectionVisibility";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useEnterMotion } from "@/components/builder/organisms/widget-view/useEnterMotion";
 import {
   isSectionVisibleForAssignments,
   recordExperimentEvent,
@@ -1277,14 +1282,19 @@ const RenderSection = memo(function RenderSection({
       0,
     ) || 12;
   const Tag = (section.layout?.htmlTag ?? "section") as ElementType;
+  // Próg 0: sekcja bywa wyższa niż dziesięć ekranów i nie pokazałaby 10% naraz.
+  const motion = useEnterMotion<HTMLElement>(section.advanced, 0);
   const bgStyle = backgroundLayerStyle(section.background);
   const wrapStyle: CSSProperties = {
     ...sectionWrapperStyle(section),
     ...bgStyle,
     ...borderStyle(section.border),
     ...typographyAlign(section.typography, device),
+    ...motion.style,
   };
   const typoCss = typographyCss(section.id, section.typography);
+  const hoverBgCss = backgroundHoverCss(section.id, section.backgroundHover);
+  const customCss = sectionCustomCss(section.id, section.advanced?.customCss);
   const sectionKind = useMemo(
     () => (isPeopleSectionKind(allChildren) ? "people" : ""),
     [allChildren],
@@ -1309,10 +1319,18 @@ const RenderSection = memo(function RenderSection({
   const orderGate = columnOrderGate(section.id, visibleCols);
 
   const preloadRef = useSectionPreload(section, lang);
+  const motionRef = motion.ref;
+  const setSectionRef = useCallback(
+    (node: HTMLElement | null) => {
+      preloadRef.current = node;
+      motionRef.current = node;
+    },
+    [preloadRef, motionRef],
+  );
 
   return (
     <Tag
-      ref={preloadRef as React.Ref<HTMLElement>}
+      ref={setSectionRef}
       id={sanitizeHtmlId(section.advanced?.htmlId)}
       data-sec-id={section.id}
       data-hide-on-mobile={hideOnMobileAttr(section.advanced)}
@@ -1335,6 +1353,8 @@ const RenderSection = memo(function RenderSection({
           zmienił - te bloki nie zależą od urządzenia. HTML serwera bez zmian
           (ten sam `hardenStyleCss`, ten sam napis). */}
       {typoCss && <StyleSink css={typoCss} />}
+      {hoverBgCss && <StyleSink css={hoverBgCss} />}
+      {customCss && <StyleSink css={customCss} />}
       {mobileHidden && <StyleSink css={HIDE_ON_MOBILE_CSS} />}
       {mobileOrderCss && <StyleSink css={mobileOrderCss} />}
       {/* Bramka kolejności: `hold` PRZED kolumnami, `release` w slocie kolumny domykającej (niżej). */}
@@ -1485,8 +1505,11 @@ const RenderInner = memo(function RenderInner({
   const innerKind = isPeopleSectionKind(columns) ? "people" : "";
   const searchScope = { device, accessCtx };
   const hostsSearch = columns.some((c) => childHostsSearchWidget(c, searchScope));
+  const motion = useEnterMotion<HTMLDivElement>(inner.advanced, 0);
   return (
     <div
+      ref={motion.ref}
+      id={sanitizeHtmlId(inner.advanced?.htmlId)}
       data-section-kind={innerKind || undefined}
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       className={`min-w-0 max-w-full overflow-hidden ${sanitizeCssClass(inner.advanced?.cssClass) ?? ""}`.trim()}
@@ -1496,6 +1519,7 @@ const RenderInner = memo(function RenderInner({
         ...borderStyle(inner.border),
         paddingTop: `${INNER_SECTION_SAFE_AREA_PX}px`,
         paddingBottom: `${INNER_SECTION_SAFE_AREA_PX}px`,
+        ...motion.style,
       }}
     >
       {/* Boxed/full toggle applies here too - inner sections cap their columns
@@ -1635,13 +1659,20 @@ const RenderColumn = memo(function RenderColumn({
 
   const bg = columnColor(column.style?.bgColor);
   const fg = columnColor(column.style?.textColor);
+  const motion = useEnterMotion<HTMLDivElement>(column.advanced, 0);
+  const spacing = columnSpacing(column.style, device);
+  const spacingCss = columnSpacingCss(column.id, spacing);
 
   return (
     <div
+      ref={motion.ref}
+      id={sanitizeHtmlId(column.advanced?.htmlId)}
       data-col-id={column.id}
       className={`flex flex-col gap-2 min-w-0 max-w-full overflow-visible ${axisClass} ${vClass} ${sanitizeCssClass(column.advanced?.cssClass) ?? ""}`.trim()}
       style={{
-        padding: `${COLUMN_SAFE_AREA_PX}px`,
+        padding: spacing.padding ?? `${COLUMN_SAFE_AREA_PX}px`,
+        margin: spacing.margin,
+        textAlign: spacing.textAlign,
         boxSizing: "border-box",
         // Powłoka: kolumna nigdy nie jest niższa niż rezerwa szkieletu, więc
         // pusta granica Suspense leniwego widgetu nie zapada nagłówka.
@@ -1657,10 +1688,12 @@ const RenderColumn = memo(function RenderColumn({
           ? { "--nes-col-fg": fg.light, "--nes-col-fg-dark": fg.dark }
           : {}) as CSSProperties),
         borderRadius: column.style?.borderRadius,
+        ...motion.style,
       }}
       data-col-bg={bg.light ? "" : undefined}
       data-col-fg={fg.light ? "" : undefined}
     >
+      {spacingCss && <StyleSink css={spacingCss} />}
       {groups.map((g, gi) => {
         if (g.inline) {
           return (

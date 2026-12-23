@@ -14,6 +14,8 @@
 // Granice: brak atrap - publiczny komponent z prawdziwym i18n.
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
+import { blockAlignments } from "@/lib/blocks/alignment";
+import { toJson } from "@/lib/content-model/json";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import { BlocksRenderer } from "../BlocksRenderer";
 
@@ -48,6 +50,29 @@ describe("nadpisania odstępów bloku", () => {
     expect(top[0].getAttribute("style")).toBeNull();
     expect(top[1].firstElementChild?.textContent).toBe("Góra");
   });
+
+  it.each([
+    ["columns", "left"],
+    ["columns", "right"],
+    ["group", "children"],
+    ["row", "children"],
+    ["stack", "children"],
+    ["grid", "children"],
+  ] as const)("działają też w kontenerze: %s (%s)", (type, key) => {
+    const child = para("w", "W środku", { marginTop: 40, marginBottom: 0 });
+    const { container } = render(
+      <BlocksRenderer doc={doc([{ id: "k", type, data: { [key]: [toJson(child)] } }])} />,
+    );
+    const spaced = Array.from(container.querySelectorAll<HTMLElement>("[style]")).filter(
+      (el) => el.style.marginTop === "40px" && el.style.marginBottom === "0px",
+    );
+    expect(spaced.map((el) => el.textContent)).toEqual(["W środku"]);
+  });
+
+  it.each(["separator", "spacer", "page-break", "read-more"] as const)(
+    "%s nie oferuje wyrównania, którego strona nie pokazuje",
+    (type) => expect(blockAlignments(type)).toEqual([]),
+  );
 });
 
 describe("artykuł: język, tenant i odporność danych", () => {

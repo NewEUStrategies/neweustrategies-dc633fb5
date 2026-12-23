@@ -142,6 +142,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
           voiceId={voiceId}
           model={model}
           nodeId={node.id}
+          lang={lang}
         />,
       );
     }

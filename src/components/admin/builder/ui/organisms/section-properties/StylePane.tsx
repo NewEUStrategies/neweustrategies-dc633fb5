@@ -44,6 +44,7 @@ export function StylePane({
           </TabsList>
           <TabsContent value="normal" className="mt-2 space-y-3">
             <BackgroundEditor
+              video
               value={section.background}
               onChange={(mut) =>
                 onChange((s) => {

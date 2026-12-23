@@ -13,12 +13,17 @@ import type {
   ColumnsGap,
   SectionHeight,
   VerticalAlign,
-  OverflowMode,
   HtmlTag,
 } from "@/lib/builder/types";
 import { Row, NumberInput } from "../../atoms";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
+
+const SPREAD_LABEL: Partial<Record<VerticalAlign, string>> = {
+  "space-between": "vaBetween",
+  "space-around": "vaAround",
+  "space-evenly": "vaEvenly",
+};
 
 interface Props {
   layout: SectionLayout | undefined;
@@ -221,28 +226,13 @@ export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
             <SelectItem value="top">{t("builder.common.top")}</SelectItem>
             <SelectItem value="middle">{t("builder.common.center")}</SelectItem>
             <SelectItem value="bottom">{t("builder.common.bottom")}</SelectItem>
-            <SelectItem value="space-between">{lp("vaBetween")}</SelectItem>
-            <SelectItem value="space-around">{lp("vaAround")}</SelectItem>
-            <SelectItem value="space-evenly">{lp("vaEvenly")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </Row>
-
-      <Row label={lp("overflow")}>
-        <Select
-          value={L.overflow ?? "default"}
-          onValueChange={(v) =>
-            setL((l) => {
-              l.overflow = v as OverflowMode;
-            })
-          }
-        >
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="default">{lp("ovDefault")}</SelectItem>
-            <SelectItem value="hidden">{lp("ovHidden")}</SelectItem>
+            {/* Kolumny wypełniają cały rząd, więc rozkład wolnego miejsca nic nie
+                zmienia. Zapisany wybór zostaje widoczny, nowego nie oferujemy. */}
+            {L.verticalAlign && L.verticalAlign in SPREAD_LABEL ? (
+              <SelectItem value={L.verticalAlign}>
+                {lp(SPREAD_LABEL[L.verticalAlign] ?? "")}
+              </SelectItem>
+            ) : null}
           </SelectContent>
         </Select>
       </Row>

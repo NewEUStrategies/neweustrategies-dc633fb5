@@ -136,6 +136,7 @@ import {
   type PlotPoint,
 } from "@/lib/charts/plot";
 import { estimateLabelWidth } from "@/lib/charts/measureText";
+import { SCATTER_LABELS_MAX_POINTS } from "@/lib/charts/valueLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
@@ -195,20 +196,6 @@ const MARKER_HOVER_GROWTH = 1;
  * pokazuje rysunek (sekcja 4, pierwszy szczebel drabiny kolizji).
  */
 const TICK_LABEL_MIN_PX = 34;
-
-/**
- * Powyżej tylu punktów etykiety bezpośrednie przestają być rysowane.
- *
- * DWANAŚCIE, i liczba jest z geometrii, nie z gustu. Etykieta zajmuje około
- * `TICK_LABEL_MIN_PX`, a pole rysunku około 660 px: przy dwunastu
- * obserwacjach średni odstęp to 55 px (etykiety mają zapas), przy dwudziestu
- * spada do 33 px i zaczynają na siebie wchodzić. Kluczowe jest to, że
- * etykiet NIE MOŻNA tu rozsuwać iteracyjnie tak, jak rozsuwa się je przy
- * końcach linii: przy linii sąsiedztwo jest jednowymiarowe, a w chmurze
- * etykieta odsunięta od swojego punktu przestaje wskazywać, do którego
- * z kilku pobliskich punktów należy. Pełny zbiór nazw niesie dymek i tabela.
- */
-const DIRECT_LABEL_MAX_POINTS = 12;
 
 /** Odsunięcie etykiety trendu od końca odcinka - ze skali odstępów sekcji 3. */
 const TREND_LABEL_PAD = 8;
@@ -825,7 +812,7 @@ export function ScatterChart({
   // dymek.
   const doRysunku =
     czynny === null ? markers : [...markers.filter((m) => m.i !== czynny.i), czynny];
-  const etykietyBezposrednie = config.showValues && markers.length <= DIRECT_LABEL_MAX_POINTS;
+  const etykietyBezposrednie = config.showValues && markers.length <= SCATTER_LABELS_MAX_POINTS;
 
   return (
     <div ref={revealRef} className={revealClassName(revealState)}>

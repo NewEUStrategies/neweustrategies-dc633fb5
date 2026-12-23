@@ -246,7 +246,7 @@ describe("Atomy krokowe - gwarancja wartości zdefiniowanej", () => {
     // odrzuca całą deklarację.
     const onChange = vi.fn();
     render(<PxStepper value="18px" onChange={onChange} min={4} />);
-    fireEvent.change(within(document.body).getByRole("textbox"), { target: { value: "" } });
+    enterNumber(within(document.body).getByRole("textbox"), "");
     expect(onChange).toHaveBeenCalledWith("4px");
   });
 

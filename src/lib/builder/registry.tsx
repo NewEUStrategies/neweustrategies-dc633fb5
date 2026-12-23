@@ -105,6 +105,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "@/lib/lucide-shim";
 import { toJson } from "@/lib/builder/types";
+import { SAMPLE_CHART_TEXT, SAMPLE_MAP_TEXT } from "@/lib/charts/sampleData";
 import { MAP_CLASSES_NEW } from "@/lib/charts/types";
 import type { ElementCategory } from "@/lib/content-model/elementCategories";
 
@@ -279,7 +280,7 @@ export const WIDGETS: WidgetDef[] = [
       description_en: "",
       unit: "",
       // Format: pierwszy wiersz = nazwy serii, kolejne = kategoria; wartości.
-      data: "; Seria A; Seria B\n2021; 12; 8\n2022; 19; 11\n2023; 14; 13\n2024; 24; 17",
+      data: SAMPLE_CHART_TEXT,
       stacked: "off",
       height: 320,
       showLegend: "on",
@@ -309,7 +310,7 @@ export const WIDGETS: WidgetDef[] = [
       description_en: "",
       unit: "",
       // Format: "KOD_ISO2; wartość" - jeden kraj na wiersz.
-      data: "PL; 38\nDE; 84\nFR; 68\nIT; 59\nES; 48\nUA; 37",
+      data: SAMPLE_MAP_TEXT,
       showLegend: "on",
       animate: "on",
       source_pl: "",
@@ -633,10 +634,6 @@ export const WIDGETS: WidgetDef[] = [
     icon: Volume2,
     defaults: () => ({
       source: "post",
-      text_pl: "",
-      text_en: "",
-      voiceId: "JBFqnCBsd6RMkjVDRZzb",
-      model: "eleven_multilingual_v2",
       label_pl: "Odsłuchaj artykuł",
       label_en: "Listen to article",
     }),

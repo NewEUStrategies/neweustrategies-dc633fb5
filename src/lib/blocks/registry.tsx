@@ -4,6 +4,7 @@
 import type { Block, BlockType } from "./types";
 import { newBlockId } from "./types";
 import { slotForSeries } from "@/lib/charts/palette";
+import { SAMPLE_CHART, SAMPLE_MAP } from "@/lib/charts/sampleData";
 import { MAP_CLASSES_NEW } from "@/lib/charts/types";
 import {
   Type,
@@ -1324,15 +1325,16 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         title: "",
         description: "",
         unit: "",
-        categories: ["2021", "2022", "2023", "2024"],
+        categories: [...SAMPLE_CHART.categories],
         // Sloty z sekwencji przypisania (`slotForSeries`), nie numery 1 i 2:
         // slot 2 to pomarańcz marki, więc po przełączeniu na paletę
         // kategorialną druga seria nowego wykresu udawała akcent. Paleta ról
         // (domyślna) slotu pierwszych serii nie czyta - wygląd się nie zmienia.
-        series: [
-          { name: "Seria A", values: [12, 19, 14, 24], colorSlot: slotForSeries(0) },
-          { name: "Seria B", values: [8, 11, 13, 17], colorSlot: slotForSeries(1) },
-        ],
+        series: SAMPLE_CHART.series.map((s, i) => ({
+          name: s.name,
+          values: [...s.values],
+          colorSlot: slotForSeries(i),
+        })),
         stacked: false,
         height: 320,
         showLegend: true,
@@ -1356,14 +1358,7 @@ export const BLOCK_SPECS: Record<BlockType, BlockSpec> = {
         title: "",
         description: "",
         unit: "",
-        values: [
-          { id: "PL", value: 38 },
-          { id: "DE", value: 84 },
-          { id: "FR", value: 68 },
-          { id: "IT", value: 59 },
-          { id: "ES", value: 48 },
-          { id: "UA", value: 37 },
-        ],
+        values: SAMPLE_MAP.map((row) => ({ ...row })),
         showLegend: true,
         animate: true,
         source: "",

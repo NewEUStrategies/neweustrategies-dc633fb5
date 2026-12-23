@@ -110,7 +110,7 @@ export interface SchemaField {
   default?: number | string | boolean;
   /** For select fields. */
   options?: ReadonlyArray<{ value: string; label?: string }>;
-  /** For textarea fields. */
+  /** Wysokość pola wielowierszowego; pole `i18nText` z `rows` też jest wielowierszowe. */
   rows?: number;
   /** Optional hint shown under the control. */
   hint?: string;
@@ -137,6 +137,12 @@ export interface SchemaField {
    * tylko ją wskazuje - jak `type` wskazuje kontrolkę.
    */
   warning?: SchemaFieldWarning;
+  /**
+   * Spokojna notka pod polem LICZONA z treści: klucz słownika albo `null`.
+   * Mówi, że dane są przykładem albo dlaczego ustawienie przy tych danych nie
+   * ma skutku; zapisu nie blokuje.
+   */
+  note?: (content: Record<string, unknown>) => string | null;
 }
 
 /**
@@ -164,6 +170,8 @@ export interface SchemaFieldEditorProps {
   setContent: (key: string, value: Json) => void;
   setContentPatch: (patch: ContentPatch) => void;
 }
+
+const readsCustomText = (c: Record<string, unknown>): boolean => c.source === "custom";
 
 /** Ustawienia darowizn, które rysuje tylko część wariantów (`DonationsWidgetView`). */
 const DONATIONS_VARIANTS_WITH: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -1168,6 +1176,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     },
     { key: "html", type: "i18nHtml", label: "Treść (HTML)", rows: 6 },
   ],
+  // Głos, model i wgrane nagranie należą do WPISU (edytor wpisu, Ustawienia
+  // czytania). Własny tekst z głosem i modelem zostaje tylko w widgetach, które
+  // już go mają: syntezę dowolnego tekstu serwer robi wyłącznie dla redakcji.
   tts: [
     {
       key: "source",
@@ -1177,14 +1188,20 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "post", label: "Treść wpisu (automatycznie)" },
         { value: "custom", label: "Własny tekst" },
       ],
+      visibleWhen: readsCustomText,
     },
     {
       key: "text",
       type: "i18nText",
       label: "Własny tekst (jeśli wybrane)",
-      visibleWhen: (c) => c.source === "custom",
+      visibleWhen: readsCustomText,
     },
-    { key: "label", type: "i18nText", label: "Etykieta przycisku" },
+    {
+      key: "label",
+      type: "i18nText",
+      label: "Etykieta przycisku",
+      hint: "Przycisk czyta wpis, w którym stoi. Głos ustawisz w edytorze wpisu albo w ustawieniach czytania.",
+    },
     {
       key: "voiceId",
       type: "select",
@@ -1207,6 +1224,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "pFZP5JQG7iQjIQuC4Bku", label: "Lily (kobiecy, EN)" },
         { value: "onwK4e9ZLuTAKqWW03F9", label: "Daniel (męski, EN)" },
       ],
+      visibleWhen: readsCustomText,
     },
     {
       key: "model",
@@ -1216,6 +1234,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "eleven_multilingual_v2", label: "Multilingual v2 (PL/EN, najlepsza jakość)" },
         { value: "eleven_turbo_v2_5", label: "Turbo v2.5 (szybszy)" },
       ],
+      visibleWhen: readsCustomText,
     },
   ],
   // "post-list" i "carousel" NIE MAJA tu schematu i to jest celowe:

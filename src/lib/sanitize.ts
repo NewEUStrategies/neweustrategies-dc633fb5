@@ -28,7 +28,7 @@ import DOMPurify from "dompurify";
 
 import { ssrSanitizeHtml } from "./ssrSanitizeHtml";
 import { assertSanitizerEngine, escapeHtmlToText } from "./sanitizeEngineGuard";
-import { safeInlineStyle, safeLinkTarget } from "./sanitizeAttributes";
+import { safeInlineStyle, safeLink } from "./sanitizeAttributes";
 
 // ---------- HTML ----------
 
@@ -63,9 +63,10 @@ function withSafeLinks(engine: Engine): Engine {
       return;
     }
     const read = (name: string) => node.getAttribute(name) ?? "";
-    const { target, rel } = safeLinkTarget(read("href"), read("target"), read("rel"));
-    setOrRemove(node, "target", target);
-    setOrRemove(node, "rel", rel);
+    const link = safeLink(read("href"), read("target"), read("rel"));
+    setOrRemove(node, "href", link.href);
+    setOrRemove(node, "target", link.target);
+    setOrRemove(node, "rel", link.rel);
   });
   return engine;
 }

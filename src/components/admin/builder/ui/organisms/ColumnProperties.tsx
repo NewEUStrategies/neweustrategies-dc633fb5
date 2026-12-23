@@ -8,7 +8,6 @@ import type {
   Mode,
   Themed,
 } from "@/lib/builder/types";
-import { Input } from "@/components/ui/input";
 import {
   OptionTabs,
   PanelSection,
@@ -20,6 +19,7 @@ import { pickMode } from "@/lib/builder/themed";
 import { setMode as setThemedMode, isModeOverridden, resetMode } from "@/lib/builder/themedWrites";
 import { PropField } from "../atoms/PropField";
 import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
+import { StepperInput } from "../atoms/StepperInput";
 
 import { ColorField } from "../atoms/ColorField";
 import { SpacingControl } from "../molecules/SpacingControl";
@@ -206,12 +206,13 @@ export function ColumnProperties({
                 modified={borderRadius !== ""}
               >
                 <PropField label={t("builder.widgetProps.radiusPx")}>
-                  <Input
+                  <StepperInput
                     value={borderRadius}
                     placeholder="8px"
-                    onChange={(e) =>
+                    min={0}
+                    onChange={(radius) =>
                       setStyle((s) => {
-                        s.borderRadius = e.target.value || undefined;
+                        s.borderRadius = radius;
                       })
                     }
                   />

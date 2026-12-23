@@ -23,12 +23,12 @@
  *   - `style` is rebuilt from color / background-color / text-align by
  *     `safeInlineStyle`; the full attribute is only kept when the caller opts in
  *     (markdown variant) and never with `url(` / `expression(` / `@import`;
- *   - link `target` / `rel` go through `safeLinkTarget`, the same function the
+ *   - link `href` / `target` / `rel` go through `safeLink`, the same function the
  *     DOMPurify engine uses.
  */
 import { parse } from "node-html-parser";
 import type { HTMLElement as ParsedElement, Node as ParsedNode } from "node-html-parser";
-import { safeInlineStyle, safeLinkTarget } from "./sanitizeAttributes";
+import { safeInlineStyle, safeLink } from "./sanitizeAttributes";
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -243,6 +243,7 @@ function sanitizeAttrs(
         name === "cite" ||
         name === "poster") &&
       value &&
+      !(tag === "a" && name === "href") &&
       !isSafeUrl(tag, name, value)
     ) {
       continue;
@@ -260,8 +261,8 @@ function sanitizeAttrs(
   }
   if (tag === "a") {
     const read = (name: string) => kept.get(name) ?? "";
-    const link = safeLinkTarget(read("href"), read("target"), read("rel"));
-    for (const name of ["target", "rel"] as const) {
+    const link = safeLink(read("href"), read("target"), read("rel"));
+    for (const name of ["href", "target", "rel"] as const) {
       if (link[name]) kept.set(name, link[name]);
       else kept.delete(name);
     }

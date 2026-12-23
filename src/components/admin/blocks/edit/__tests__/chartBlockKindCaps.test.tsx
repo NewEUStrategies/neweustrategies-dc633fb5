@@ -65,7 +65,19 @@ function zamontuj(b: Block) {
   return { changes, ...view };
 }
 
-const obecne = (role: "textbox" | "combobox" | "checkbox", name: string): boolean =>
+/** Ustawienia pokazywane zależnie od rodzaju; rola i nazwa kontrolki w formie. */
+const USTAWIENIA = [
+  ["stacking", "checkbox", "Skumulowany (stacked)"],
+  ["legend", "checkbox", "Legenda"],
+  ["grid", "checkbox", "Siatka"],
+  ["valueLabels", "checkbox", "Etykiety wartości"],
+  ["direction", "combobox", "Kierunek wskaźnika"],
+  ["smoothing", "slider", "Wygładzenie linii"],
+  ["forecast", "textbox", "Prognoza od kategorii numer"],
+  ["forecastBand", "textbox", "Pasmo niepewności ±%"],
+] as const;
+
+const obecne = (role: "textbox" | "combobox" | "checkbox" | "slider", name: string): boolean =>
   screen.queryByRole(role, { name }) !== null;
 
 describe("edytor bloku wykresu - pola odniesień idą za KIND_CAPS", () => {
@@ -84,6 +96,14 @@ describe("edytor bloku wykresu - pola odniesień idą za KIND_CAPS", () => {
       expect(obecne("combobox", PALETA), "paleta").toBe(caps.palette);
     });
   }
+
+  it.each(CHART_KINDS)("%s: forma pokazuje tylko ustawienia, które rodzaj rysuje", (kind) => {
+    zamontuj(blok(kind));
+    const widoczne = USTAWIENIA.filter(([, rola, nazwa]) => obecne(rola, nazwa));
+    expect(widoczne.map(([cap]) => cap)).toEqual(
+      USTAWIENIA.filter(([cap]) => KIND_CAPS[kind][cap]).map(([cap]) => cap),
+    );
+  });
 
   it("ukrycie pola nie kasuje zapisu - cel i pasmo wracają przy rodzaju, który je rysuje", () => {
     const { changes, rerender } = zamontuj(blok("pie"));

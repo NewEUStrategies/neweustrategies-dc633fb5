@@ -54,6 +54,7 @@ function host(props: Partial<Parameters<typeof TtsPlayerHost>[0]> = {}) {
       voiceId="glos-1"
       model="model-1"
       nodeId="tts-1"
+      lang="pl"
       {...props}
     />
   );

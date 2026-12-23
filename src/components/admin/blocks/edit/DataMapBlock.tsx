@@ -30,11 +30,13 @@ import { AdminSelect } from "../AdminSelect";
 import { useBlockEditorLang } from "../BlockEditorContext";
 import { parseDataMapConfig, parseMapRegion } from "@/lib/charts/parse";
 import { MAP_REGIONS, mapRegionLabelKey, type MapRegion } from "@/lib/charts/types";
+import { isSampleMap, SAMPLE_DATA_KEY } from "@/lib/charts/sampleData";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
 import { ChoroplethMap } from "@/components/charts/ChoroplethMap";
 import { DataImportControl } from "@/components/admin/blocks/DataImportControl";
 import { detailCountries } from "@/lib/charts/mapFocus";
 import { MapFocusPicker } from "@/components/admin/charts/MapFocusPicker";
+import { DataVizNote } from "@/components/admin/charts/DataVizNote";
 import { MapDataGrid, type MapDataGridHandle } from "@/components/admin/charts/MapDataGrid";
 import { MapScalePicker, type MapScaleValue } from "@/components/admin/charts/MapScalePicker";
 import { useBlockTablePaste } from "@/components/admin/charts/blockTablePaste";
@@ -210,6 +212,7 @@ export function DataMapBlock({ block, onChange }: Props) {
       />
 
       <FieldGroup label={t("mapEditor.block.dataGroup")}>
+        <DataVizNote noteKey={isSampleMap(previewConfig.values) ? SAMPLE_DATA_KEY : null} />
         {/* IMPORT Z PLIKU stoi NAD siatką, bo ją ZASTĘPUJE. Przed zapisem
             pokazuje podgląd układu: nagłówek, obrót, format liczb, kolumnę
             krajów i wartości. Skorowidz nazw powstaje z TEGO SAMEGO zasobu,

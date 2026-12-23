@@ -45,8 +45,6 @@ import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
 import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss } from "@/lib/sanitizePure";
-import { useInView } from "@/hooks/use-in-view";
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { hoverCss } from "@/lib/builder/hoverCss";
 import {
   cssAttributeValue,
@@ -85,7 +83,7 @@ import {
   NEWSLETTER_ICON_LABEL,
   normalizeNewsletterVariant,
 } from "./widget-view/frame";
-import { MOTION_INITIAL, MOTION_FINAL } from "./widget-view/motion";
+import { useEnterMotion } from "./widget-view/useEnterMotion";
 import {
   Editable,
   NewsletterForm as NewsletterFormLive,
@@ -154,16 +152,6 @@ function newsletterFormConfig(content: Readonly<Record<string, unknown>>): Recor
   }
   return cfg;
 }
-
-const EASING_MAP: Record<string, string> = {
-  ease: "ease",
-  "ease-in": "ease-in",
-  "ease-out": "ease-out",
-  "ease-in-out": "ease-in-out",
-  linear: "linear",
-  spring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-  bounce: "cubic-bezier(0.68, -0.55, 0.27, 1.55)",
-};
 
 /**
  * Nakładka WIDGETU GLOBALNEGO: żywy rekord (synchronizowany między stronami)
@@ -306,41 +294,7 @@ export function useWidgetFrame({
   const baseStyle = styleToCSS(node.style, device, effectiveMode);
   const cls = sanitizeCssClass(node.advanced?.cssClass) ?? "";
   const htmlId = sanitizeHtmlId(node.advanced?.htmlId);
-  // prefers-reduced-motion disables enter animations entirely (final state
-  // renders immediately). The hook returns false during SSR + first client
-  // render, so hydration stays byte-identical and the flip happens one commit
-  // after mount - before the IntersectionObserver would have fired anyway.
-  const animation = node.advanced?.animation;
-  const hasAnimation = !!animation && animation !== "none";
-  const reducedMotion = usePrefersReducedMotion(hasAnimation);
-  const motion = !reducedMotion && hasAnimation ? animation : undefined;
-
-  const { ref: motionRef, inView } = useInView<HTMLDivElement>({
-    enabled: !!motion,
-    once: node.advanced?.animationOnce !== false,
-  });
-
-  const dur = node.advanced?.animationDuration ?? 600;
-  const delay = node.advanced?.animationDelay ?? 0;
-  const dist = node.advanced?.animationDistance ?? 24;
-  const ease = EASING_MAP[node.advanced?.animationEasing ?? "ease-out"] ?? "ease-out";
-  const motionStyle: CSSProperties = motion
-    ? (() => {
-        // Narrow transition/will-change to the properties this preset actually
-        // animates - a plain fade must not force filter/clip-path compositing
-        // layers on every widget, and will-change is released once revealed.
-        const initial = MOTION_INITIAL[motion]?.(dist) ?? {};
-        const props = ["opacity"];
-        if ("transform" in initial) props.push("transform");
-        if ("filter" in initial) props.push("filter");
-        if ("clipPath" in initial) props.push("clip-path");
-        return {
-          ...(inView ? MOTION_FINAL : initial),
-          transition: props.map((p) => `${p} ${dur}ms ${ease} ${delay}ms`).join(", "),
-          willChange: inView ? undefined : props.join(", "),
-        };
-      })()
-    : {};
+  const motion = useEnterMotion<HTMLDivElement>(node.advanced);
 
   const scopedCss = scopeCustomCss(node.advanced?.customCss, node.id);
   const hover = hoverCss(node.id, node.style, device, effectiveMode);
@@ -548,7 +502,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         // zdejmuje clip od pierwszej klatki (`@/lib/builder/searchOverflow`).
         data-search-overflow={searchOverflowAttr(isSearchButton)}
         data-typography-gap-active={typeof activeGapPx === "number" ? "1" : undefined}
-        ref={motion ? motionRef : undefined}
+        ref={motion.ref}
         className={`text-foreground ${cls}`.trim()}
         style={{
           display: "flex",
@@ -572,7 +526,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           ...baseStyle,
           marginTop: 0,
           marginBottom: 0,
-          ...motionStyle,
+          ...motion.style,
         }}
       >
         {innerShellStyle ? (

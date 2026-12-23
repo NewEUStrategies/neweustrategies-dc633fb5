@@ -4,7 +4,8 @@
 // strona po nawigacji w przeglądarce (DOMPurify) nie mogą się różnić kolorem,
 // wyrównaniem ani zachowaniem linku. Każdy przypadek idzie przez OBA silniki.
 import { describe, expect, it } from "vitest";
-import { sanitizeHtml } from "../sanitize";
+import { linkAddress } from "../content/linkAddress";
+import { safeUrl, sanitizeHtml } from "../sanitize";
 import { ssrSanitizeHtml } from "../ssrSanitizeHtml";
 
 function both(html: string): string {
@@ -71,6 +72,23 @@ describe("style treści: kolor, zakreślenie, wyrównanie", () => {
 });
 
 describe("linki w treści", () => {
+  it("adres dopełnia się tak samo jak w polach edytora", () => {
+    for (const typed of [
+      "example.org",
+      "www.example.org/a?b#c",
+      "żółw.pl",
+      "a.pl:8080/x",
+      "redakcja@example.org",
+      "//example.org/x",
+      " https://example.org ",
+      "/kontakt",
+      "#mapa",
+      "tel:+48123",
+    ]) {
+      expect(safeUrl(typed, "")).toBe(linkAddress(typed));
+    }
+  });
+
   it.each([
     // Zestaw dopisywany przez dawny edytor każdemu linkowi.
     [
@@ -90,6 +108,12 @@ describe("linki w treści", () => {
     ],
     ['<a href="/x" target="ramka">x</a>', '<a href="/x">x</a>'],
     ['<p target="_blank">x</p>', "<p>x</p>"],
+    ['<a href="www.example.org/a">x</a>', '<a href="https://www.example.org/a">x</a>'],
+    ['<a href="redakcja@example.org">x</a>', '<a href="mailto:redakcja@example.org">x</a>'],
+    ['<a href="podstrona">x</a>', "<a>x</a>"],
+    ['<a href="#wnioski">x</a>', '<a href="#wnioski">x</a>'],
+    ['<a href="jav&#9;ascript:alert(1)">x</a>', "<a>x</a>"],
+    ['<a href="data:text/html,x" target="_blank">x</a>', '<a target="_blank" rel="noopener">x</a>'],
   ])("%s", (html, expected) => {
     expect(both(html)).toBe(expected);
   });

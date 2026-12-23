@@ -17,6 +17,15 @@ import i18n from "@/lib/i18n";
 
 const pl = {
   chartEditor: {
+    // Nowy wykres i nowa mapa startują z przykładem (`lib/charts/sampleData.ts`).
+    sampleData: "To są dane przykładowe. Zastąp je własnymi przed publikacją.",
+    // Dlaczego włączone etykiety wartości nie rysują się przy tych danych.
+    valueLabels: {
+      severalSeries:
+        "Na słupkach liczby pokazują się tylko przy jednej serii danych, a ten wykres ma ich więcej.",
+      tooManyPoints:
+        "Etykiety pokazują się tylko przy najwyżej 12 punktach, a ten wykres ma ich więcej.",
+    },
     accent: {
       // Wybór serii malowanej akcentem palety ról (`accentSeries`).
       label: "Seria wyróżniona",
@@ -141,6 +150,12 @@ const pl = {
 
 const en: typeof pl = {
   chartEditor: {
+    sampleData: "This is sample data. Replace it with your own before publishing.",
+    valueLabels: {
+      severalSeries:
+        "Bars show their numbers only when there is a single data series, and this chart has more.",
+      tooManyPoints: "Labels are shown for up to 12 points, and this chart has more.",
+    },
     accent: {
       label: "Highlighted series",
       categoryLabel: "Highlighted slice",

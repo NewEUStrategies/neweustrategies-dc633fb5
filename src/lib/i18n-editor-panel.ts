@@ -113,6 +113,7 @@ export const editorPanelPl = {
     list: {
       empty: "Lista jest pusta.",
       item: "Pozycja {{n}}",
+      drag: "Przeciągnij, aby zmienić kolejność",
     },
     // Co element robi na stronie - po typie widgetu albo bloku. Słowami redaktora,
     // nie programisty: opis widać w dymku kafelka i przeszukuje go biblioteka.
@@ -399,6 +400,7 @@ export const editorPanelEn = {
     list: {
       empty: "The list is empty.",
       item: "Item {{n}}",
+      drag: "Drag to reorder",
     },
     about: {
       heading: "A title or subheading for part of the page.",

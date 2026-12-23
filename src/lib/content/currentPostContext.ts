@@ -72,20 +72,21 @@ export async function fetchPostRelations(
 
 export interface PostContextInput {
   post: {
-    id: string;
-    slug: string;
+    /** Podgląd po tokenie nie zna id, adresu ani daty publikacji. */
+    id?: string;
+    slug?: string;
     title_pl: string | null;
     title_en: string | null;
     excerpt_pl: string | null;
     excerpt_en: string | null;
     cover_image_url: string | null;
-    published_at: string | null;
+    published_at?: string | null;
   };
   /** Adres wpisu na stronie; brak, gdy wpis nie jest jeszcze opublikowany. */
   href?: string;
   /** Czas czytania policzony z treści albo wpisany przez redakcję. */
   readMinutes: number | null;
-  /** `null`, dopóki dane wpisu się wczytują. */
+  /** `null`, dopóki dane wpisu się wczytują albo gdy ich nie znamy. */
   relations: Omit<PostRelations, "readMinutes"> | null;
   lang: "pl" | "en";
 }

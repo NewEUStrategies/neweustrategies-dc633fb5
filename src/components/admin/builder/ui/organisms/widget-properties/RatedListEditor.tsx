@@ -1,8 +1,6 @@
 // Organism: rated/ranked list editor (manual + dynamic source, full styling).
-import { toJson } from "@/lib/builder/types";
-import type { WidgetNode, Json } from "@/lib/builder/types";
+import type { Json } from "@/lib/builder/types";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectTrigger,
@@ -10,25 +8,23 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { PanelSection } from "@/components/admin/editor-panel";
-import { PropField, ColorField, ItemFrame } from "../../atoms";
+import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
+import { useAdminLang } from "@/lib/builder/labelsEn";
+import type { SchemaField } from "@/lib/builder/schemas";
+import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
-import { ListShell } from "./ListShell";
-import { itemsOf, type Item } from "./shared";
-import { asBool, asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { ItemFields } from "./SchemaItemList";
+import { itemText, itemsOf, saveItems, type EditorProps, type Item } from "./shared";
+import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { itemDay } from "@/lib/builder/itemDate";
 import { PostListPicker } from "./PostPicker";
 import { TaxonomyPicker } from "./TaxonomyPicker";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-
-interface Props {
-  c: WidgetNode["content"];
-  lang: "pl" | "en";
-  setContent: (k: string, v: Json) => void;
-}
 
 interface NumberRange {
   fallback: number;
@@ -65,19 +61,30 @@ const RANGES = {
 // czyli skalę 0-10 z krokiem 0,1 (etykieta „na 10").
 const RATING = { min: 0, max: 10, step: 0.1, precision: 1 } as const;
 
-export function RatedListEditor({ c, lang, setContent }: Props) {
-  const { t, i18n } = useTranslation();
-  const items = itemsOf(c, "items");
-  const update = (next: Item[]) => setContent("items", toJson(next));
-  const upd = (i: number, patch: Partial<Item>) =>
-    update(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+const FORMATS = ["standard", "video", "gallery", "quote", "audio", "link"] as const;
+
+export function RatedListEditor(props: EditorProps) {
+  const { c, lang, setContent } = props;
+  const { t } = useTranslation();
 
   // Odczyty ida przez kanoniczna koercje (`contentValue`), zeby panel widzial
   // dokladnie te same wartosci co renderer - takze dla starszych dokumentow,
   // w ktorych liczby i przelaczniki bywaja zapisane jako stringi.
   const txt = (k: string, d = "") => asStr(c[k]) || d;
   const num = (k: string, d: number) => asNum(c[k], d);
-  const bool = (k: string, d: boolean) => asBool(c[k], d);
+  const toggle = (key: string, label: string, fallback: boolean) => (
+    <SchemaFieldControl
+      field={{
+        key,
+        type: "bool",
+        label: t(`builder.ratedListEditor.${label}`),
+        default: fallback,
+      }}
+      lang={lang}
+      content={c}
+      setContent={setContent}
+    />
+  );
 
   // Odczyt liczby tą samą klamrą co renderer - panel pokazuje to, co rysuje kanwa.
   const ranged = (key: keyof typeof RANGES, fallback?: number) => {
@@ -127,30 +134,41 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         title={t("builder.ratedListEditor.dataSource")}
       >
         <PropField label={t("builder.ratedListEditor.sourceLabel")}>
-          <Select value={source} onValueChange={(v) => setContent("source", v as Json)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="manual">{t("builder.ratedListEditor.sourceManual")}</SelectItem>
-              <SelectItem value="dynamic">{t("builder.ratedListEditor.sourceDynamic")}</SelectItem>
-            </SelectContent>
-          </Select>
+          <SegmentedControl
+            label={t("builder.ratedListEditor.sourceLabel")}
+            value={source}
+            options={[
+              { value: "manual", label: t("builder.ratedListEditor.sourceManual") },
+              { value: "dynamic", label: t("builder.ratedListEditor.sourceDynamic") },
+            ]}
+            onChange={(v) => setContent("source", v)}
+          />
         </PropField>
-        {/* visibleWhen(source === "manual"): tabela `posts` nie ma kolumny z
-            ocena, wiec w trybie dynamicznym ten przelacznik niczego nie wlacza.
-            Zamiast obiecywac funkcje, ktorej nie ma, chowamy go i mowimy
-            dlaczego. */}
         {source === "manual" ? (
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              checked={bool("showRating", true)}
-              onChange={(e) => setContent("showRating", e.target.checked as Json)}
-            />
-            {t("builder.ratedListEditor.showRating")}
-          </label>
+          <>
+            <ItemList
+              label={t("builder.ratedListEditor.listItems")}
+              items={itemsOf(c, "items")}
+              onChange={saveItems("items", props)}
+              titleOf={(item) => itemText(item, "title", lang)}
+              create={() => ({
+                title_pl: "Nowa pozycja",
+                title_en: "New item",
+                excerpt_pl: "",
+                excerpt_en: "",
+                author: "",
+                rating: 0,
+                href: "",
+              })}
+              duplicate={(item) => ({ ...item })}
+            >
+              {(item, change) => <EntryFields item={item} onChange={change} lang={lang} />}
+            </ItemList>
+            {toggle("showRating", "showRating", true)}
+          </>
         ) : (
+          // Tabela `posts` nie ma kolumny z oceną, więc przełącznik niczego by nie
+          // włączał: zamiast obiecywać funkcję, której nie ma, mówimy dlaczego.
           <p className="text-[11px] leading-snug text-muted-foreground">
             {t("builder.ratedListEditor.ratingDynamicHint")}
           </p>
@@ -202,12 +220,11 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("builder.ratedListEditor.fmtAll")}</SelectItem>
-                <SelectItem value="standard">{t("builder.ratedListEditor.fmtStandard")}</SelectItem>
-                <SelectItem value="video">{t("builder.ratedListEditor.fmtVideo")}</SelectItem>
-                <SelectItem value="gallery">{t("builder.ratedListEditor.fmtGallery")}</SelectItem>
-                <SelectItem value="quote">{t("builder.ratedListEditor.fmtQuote")}</SelectItem>
-                <SelectItem value="audio">{t("builder.ratedListEditor.fmtAudio")}</SelectItem>
-                <SelectItem value="link">Link</SelectItem>
+                {FORMATS.map((format) => (
+                  <SelectItem key={format} value={format}>
+                    {t(`builder.ratedListEditor.format_${format}`)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </PropField>
@@ -351,14 +368,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         title={t("builder.ratedListEditor.entryCategory")}
         defaultOpen={false}
       >
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("showCategory", false)}
-            onChange={(e) => setContent("showCategory", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.showCategory")}
-        </label>
+        {toggle("showCategory", "showCategory", false)}
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.ratedListEditor.textColor")}>
             <ColorField
@@ -391,14 +401,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
             </Select>
           </PropField>
         </div>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("categoryUppercase", true)}
-            onChange={(e) => setContent("categoryUppercase", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.uppercase")}
-        </label>
+        {toggle("categoryUppercase", "uppercase", true)}
       </PanelSection>
 
       <PanelSection
@@ -468,14 +471,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         {/* Autor: WSPÓLNA kontrolka buildera (te same klucze, co post-lista i
             slider) - dwie niezależne osie widoczności plus oba rozmiary. */}
         <AuthorDisplayControl c={c} lang={lang} setContent={setContent} />
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("showDate", false)}
-            onChange={(e) => setContent("showDate", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.showDate")}
-        </label>
+        {toggle("showDate", "showDate", false)}
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.ratedListEditor.colorLight")}>
             <ColorField
@@ -498,14 +494,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         title={t("builder.ratedListEditor.excerptSection")}
         defaultOpen={false}
       >
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("showExcerpt", true)}
-            onChange={(e) => setContent("showExcerpt", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.showExcerpt")}
-        </label>
+        {toggle("showExcerpt", "showExcerpt", true)}
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.ratedListEditor.colorLight")}>
             <ColorField
@@ -529,14 +518,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         title={t("builder.ratedListEditor.readMoreSection")}
         defaultOpen={false}
       >
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("showReadMore", false)}
-            onChange={(e) => setContent("showReadMore", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.showReadMore")}
-        </label>
+        {toggle("showReadMore", "showReadMore", false)}
         <PropField label={t("builder.ratedListEditor.text", { lang: lang.toUpperCase() })}>
           <Input
             value={txt(`readMoreText_${lang}`, lang === "pl" ? "Czytaj więcej" : "Read more")}
@@ -565,14 +547,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         title={t("builder.ratedListEditor.bookmark")}
         defaultOpen={false}
       >
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("showBookmark", false)}
-            onChange={(e) => setContent("showBookmark", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.showBookmark")}
-        </label>
+        {toggle("showBookmark", "showBookmark", false)}
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.common.color")}>
             <ColorField
@@ -598,14 +573,7 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         title={t("builder.ratedListEditor.postFormatIcon")}
         defaultOpen={false}
       >
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={bool("showPostFormat", false)}
-            onChange={(e) => setContent("showPostFormat", e.target.checked as Json)}
-          />
-          {t("builder.ratedListEditor.showPostFormat")}
-        </label>
+        {toggle("showPostFormat", "showPostFormat", false)}
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.ratedListEditor.iconColor")}>
             <ColorField
@@ -765,141 +733,79 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
         {txt("scrollingMode", "none") === "loadmore" &&
           numberProp(t("builder.ratedListEditor.perPage"), "pageSize")}
       </PanelSection>
-
-      {source === "manual" && (
-        <ListShell
-          title={t("builder.ratedListEditor.listItems")}
-          items={items}
-          onAdd={() =>
-            update([
-              ...items,
-              {
-                title_pl: "Nowa pozycja",
-                title_en: "New item",
-                excerpt_pl: "",
-                excerpt_en: "",
-                author: "",
-                rating: 0,
-                href: "",
-              },
-            ])
-          }
-        >
-          <div className="space-y-2">
-            {items.map((it, i) => (
-              <ItemFrame
-                key={i}
-                title={t("builder.ratedListEditor.itemTitle", { n: i + 1 })}
-                onRemove={() => update(items.filter((_, j) => j !== i))}
-              >
-                <PropField label={t("builder.ratedListEditor.title", { lang: lang.toUpperCase() })}>
-                  <Input
-                    value={asStr(it[`title_${lang}`])}
-                    onChange={(e) => upd(i, { [`title_${lang}`]: e.target.value })}
-                    className="h-8 text-xs"
-                  />
-                </PropField>
-                <PropField
-                  label={t("builder.ratedListEditor.excerptField", { lang: lang.toUpperCase() })}
-                >
-                  <Textarea
-                    rows={2}
-                    value={asStr(it[`excerpt_${lang}`])}
-                    onChange={(e) => upd(i, { [`excerpt_${lang}`]: e.target.value })}
-                    className="text-xs"
-                  />
-                </PropField>
-                <PropField
-                  label={t("builder.ratedListEditor.category", { lang: lang.toUpperCase() })}
-                >
-                  <Input
-                    value={asStr(it[`category_${lang}`])}
-                    onChange={(e) => upd(i, { [`category_${lang}`]: e.target.value })}
-                    className="h-8 text-xs"
-                    placeholder={t("builder.ratedListEditor.categoryPh")}
-                  />
-                </PropField>
-                {/* Link pozycji. Bez niego tytul nie byl klikalny, a przycisk
-                    "Czytaj wiecej" nigdy sie nie renderowal (jest bramkowany na
-                    href), mimo ze cala sekcja Read More byla w panelu. */}
-                <PropField label={t("builder.ratedListEditor.itemLink")}>
-                  <Input
-                    value={asStr(it.href)}
-                    onChange={(e) => upd(i, { href: e.target.value })}
-                    className="h-8 text-xs"
-                    placeholder={t("builder.ratedListEditor.itemLinkPh")}
-                  />
-                </PropField>
-                <div className="grid grid-cols-2 gap-2">
-                  <PropField label={t("builder.ratedListEditor.author")}>
-                    <Input
-                      value={asStr(it.author)}
-                      onChange={(e) => upd(i, { author: e.target.value })}
-                      className="h-8 text-xs"
-                    />
-                  </PropField>
-                  <PropField label={t("builder.ratedListEditor.rating")}>
-                    {/* Wartość pokazana dosłownie (renderer pisze ją obok
-                        paska bez klamry), zapis domknięty do skali paska. */}
-                    <ClampedNumberInput
-                      value={asNum(it.rating, 0)}
-                      min={RATING.min}
-                      max={RATING.max}
-                      step={RATING.step}
-                      precision={RATING.precision}
-                      onCommit={(v) => {
-                        if (v !== undefined && v !== asNum(it.rating, 0)) upd(i, { rating: v });
-                      }}
-                    />
-                  </PropField>
-                  <PropField
-                    label={t("builder.ratedListEditor.date")}
-                    hint={
-                      asStr(it.date).trim() && !itemDay(asStr(it.date))
-                        ? t("builder.ratedListEditor.dateUnreadable", { text: asStr(it.date) })
-                        : undefined
-                    }
-                  >
-                    <AdminDatePicker
-                      value={itemDay(asStr(it.date))}
-                      lang={i18n.language === "en" ? "en" : "pl"}
-                      onChange={(date) => upd(i, { date: date ?? "" })}
-                    />
-                  </PropField>
-                  <PropField label={t("builder.ratedListEditor.postFormat")}>
-                    <Select
-                      value={asStr(it.format) || "standard"}
-                      onValueChange={(v) => upd(i, { format: v })}
-                    >
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="standard">
-                          {t("builder.ratedListEditor.fmtStandard")}
-                        </SelectItem>
-                        <SelectItem value="video">
-                          {t("builder.ratedListEditor.fmtVideo")}
-                        </SelectItem>
-                        <SelectItem value="gallery">
-                          {t("builder.ratedListEditor.fmtGallery")}
-                        </SelectItem>
-                        <SelectItem value="quote">
-                          {t("builder.ratedListEditor.fmtQuote")}
-                        </SelectItem>
-                        <SelectItem value="audio">
-                          {t("builder.ratedListEditor.fmtAudio")}
-                        </SelectItem>
-                        <SelectItem value="link">Link</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </PropField>
-                </div>
-              </ItemFrame>
-            ))}
-          </div>
-        </ListShell>
-      )}
     </div>
+  );
+}
+
+function EntryFields({
+  item,
+  onChange,
+  lang,
+}: {
+  item: Item;
+  onChange: (next: (item: Item) => Item) => void;
+  lang: "pl" | "en";
+}) {
+  const { t } = useTranslation();
+  const adminLang = useAdminLang();
+  const text = (key: string, values?: Record<string, unknown>) =>
+    t(`builder.ratedListEditor.${key}`, values);
+  const date = asStr(item.date);
+  const rating = asNum(item.rating, 0);
+  const fields = (schema: readonly SchemaField[]) => (
+    <ItemFields item={item} onChange={onChange} lang={lang} fields={schema} />
+  );
+  return (
+    <>
+      {fields([
+        { key: "title", type: "i18nText", label: text("title") },
+        { key: "excerpt", type: "i18nText", label: text("excerptField"), rows: 2 },
+        // Bez linku tytuł nie jest klikalny, a „Czytaj więcej” nigdy się nie
+        // rysuje, mimo że panel ma dla niego całą sekcję.
+        { key: "href", type: "url", label: text("itemLink"), placeholder: "/post/…" },
+        {
+          key: "category",
+          type: "i18nText",
+          label: text("category"),
+          placeholder: text("categoryPh"),
+        },
+        { key: "author", type: "text", label: text("author") },
+      ])}
+      <PropField label={text("rating")}>
+        {/* Wartość pokazana dosłownie (strona pisze ją obok paska bez klamry),
+            zapis domknięty do skali paska. */}
+        <ClampedNumberInput
+          value={rating}
+          min={RATING.min}
+          max={RATING.max}
+          step={RATING.step}
+          precision={RATING.precision}
+          onCommit={(v) => {
+            if (v !== undefined && v !== rating) {
+              onChange((current) => ({ ...current, rating: v }));
+            }
+          }}
+        />
+      </PropField>
+      <PropField
+        label={text("date")}
+        hint={date.trim() && !itemDay(date) ? text("dateUnreadable", { text: date }) : undefined}
+      >
+        <AdminDatePicker
+          value={itemDay(date)}
+          lang={adminLang}
+          onChange={(day) => onChange((current) => ({ ...current, date: day ?? "" }))}
+        />
+      </PropField>
+      {fields([
+        {
+          key: "format",
+          type: "select",
+          label: text("postFormat"),
+          default: "standard",
+          options: FORMATS.map((value) => ({ value, label: text(`format_${value}`) })),
+        },
+      ])}
+    </>
   );
 }

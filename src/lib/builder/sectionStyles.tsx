@@ -16,8 +16,11 @@ import type {
   BoxSides,
   ColumnsGap,
   VerticalAlign,
+  CommonStyle,
 } from "./types";
-import { safeImageUrl } from "@/lib/sanitizePure";
+import { safeImageUrl, scopeCustomCss } from "@/lib/sanitizePure";
+import { cssAttributeValue } from "./liveTypography";
+import { pickShared } from "./themed";
 import { PAGE_FULL_MAX_WIDTH, pageCappedMaxWidth } from "@/lib/layout/pageWidth";
 
 // ---------- responsive helper ----------
@@ -210,6 +213,28 @@ export function backgroundLayerStyle(bg: BackgroundSettings | undefined): CSSPro
   return css;
 }
 
+/**
+ * Tło sekcji po najechaniu. Tło zwykłe jest stylem inline, stąd `!important`.
+ * Sam kolor zdejmuje obraz albo gradient spod spodu - inaczej byłby niewidoczny.
+ */
+export function backgroundHoverCss(scopeId: string, bg: BackgroundSettings | undefined): string {
+  if (!bg?.type || bg.type === "none") return "";
+  const layer = backgroundLayerStyle(bg);
+  if (!layer.backgroundColor && !layer.backgroundImage) return "";
+  const rules = [
+    layer.backgroundColor && `background-color:${layer.backgroundColor}`,
+    `background-image:${layer.backgroundImage ?? "none"}`,
+    layer.backgroundPosition && `background-position:${layer.backgroundPosition}`,
+    layer.backgroundRepeat && `background-repeat:${layer.backgroundRepeat}`,
+    layer.backgroundSize && `background-size:${layer.backgroundSize}`,
+    layer.backgroundAttachment && `background-attachment:${layer.backgroundAttachment}`,
+  ].filter(Boolean);
+  const sel = `[data-sec-id="${cssAttributeValue(scopeId)}"]`;
+  return `${sel}{transition:background-color .2s ease-out;}${sel}:hover{${rules
+    .map((rule) => `${rule} !important`)
+    .join(";")}}`;
+}
+
 /** Style for the dedicated overlay element placed above background, below content. */
 export function overlayLayerStyle(ov: OverlaySettings | undefined): CSSProperties {
   if (!ov || ov.type === "none" || !ov.type) return { display: "none" };
@@ -236,12 +261,16 @@ function sides(v: BoxSides | undefined, unit = "px"): string | undefined {
   return `${t}${unit} ${r}${unit} ${b}${unit} ${l}${unit}`;
 }
 
+/** Zaokrąglenie i cień działają też bez linii - panel pokazuje je zawsze. */
 export function borderStyle(b: BorderSettings | undefined): CSSProperties {
-  if (!b || !b.style || b.style === "none") return {};
-  const css: CSSProperties = { borderStyle: b.style };
-  const w = sides(b.width);
-  if (w) css.borderWidth = w;
-  if (b.color) css.borderColor = b.color;
+  if (!b) return {};
+  const css: CSSProperties = {};
+  if (b.style && b.style !== "none") {
+    css.borderStyle = b.style;
+    const w = sides(b.width);
+    if (w) css.borderWidth = w;
+    if (b.color) css.borderColor = b.color;
+  }
   const r = sides(b.radius);
   if (r) css.borderRadius = r;
   if (b.boxShadow) css.boxShadow = b.boxShadow;
@@ -327,4 +356,44 @@ export function typographyCss(scopeAttr: string, t: TypographySettings | undefin
 export function typographyAlign(t: TypographySettings | undefined, device: Device): CSSProperties {
   const a = pick(t?.align, device);
   return a ? { textAlign: a } : {};
+}
+
+// ---------- custom CSS ----------
+
+/** Własny CSS sekcji: te same zasady co w widgecie, zasięgiem jest sekcja. */
+export function sectionCustomCss(scopeId: string, raw: string | undefined): string {
+  const id = cssAttributeValue(scopeId);
+  return scopeCustomCss(raw, id).replaceAll(`[data-w-id="${id}"]`, `[data-sec-id="${id}"]`);
+}
+
+// ---------- column spacing ----------
+
+/** Odstępy i wyrównanie tekstu kolumny; brak wpisu zostawia układ domyślny. */
+export function columnSpacing(
+  style: CommonStyle | undefined,
+  device: Device,
+): Pick<CSSProperties, "padding" | "margin" | "textAlign"> {
+  return {
+    padding: pick(pickShared(style?.padding), device) || undefined,
+    margin: pick(pickShared(style?.margin), device) || undefined,
+    textAlign: pick(style?.align, device) || undefined,
+  };
+}
+
+/**
+ * Arkusz telefonu wymusza na kolumnie `padding: 8px` i `width: 100%` przez
+ * `!important`, więc odstępy ustawione przez redaktora muszą wygrać regułą
+ * o większej wadze. Pusty napis = kolumna bez własnych odstępów.
+ */
+export function columnSpacingCss(
+  columnId: string,
+  { padding, margin }: Pick<CSSProperties, "padding" | "margin">,
+): string {
+  const rules = [
+    padding && `padding:${padding} !important`,
+    margin && `margin:${margin} !important;width:auto !important`,
+  ].filter(Boolean);
+  if (!rules.length) return "";
+  const id = cssAttributeValue(columnId);
+  return `[data-builder-renderer] [data-col-id][data-col-id="${id}"]:not([data-column-slot]){${rules.join(";")}}`;
 }

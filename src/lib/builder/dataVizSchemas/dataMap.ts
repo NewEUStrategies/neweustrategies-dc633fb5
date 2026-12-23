@@ -7,6 +7,8 @@
 // angielskie w `labelsEn.ts` (sekcja „data-map widget (PR2)"), a przypadki
 // `visibleWhen` w bramce `schemaVisibleWhen.test.ts`.
 import type { SchemaField } from "../schemas";
+import { parseMapData } from "@/lib/charts/csv";
+import { isSampleMap, SAMPLE_DATA_KEY } from "@/lib/charts/sampleData";
 import {
   CHART_HONESTY_GROUP,
   CHART_PROVENANCE_OPTIONS,
@@ -31,6 +33,8 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     // Pole danych (`MapDataField`): textarea, wklejenie arkusza, import
     // z podglądem i arkusz mapy z nazwami krajów i podglądem.
     hint: 'Jeden kraj na wiersz: "KOD; wartość" (kod ISO-2, np. PL; 12,5). Zakres wklejony z Excela albo Arkuszy Google zamienia się na ten format, a „Edytuj w arkuszu" pokazuje nazwy krajów i uwagi do wierszy.',
+    note: (c) =>
+      isSampleMap(parseMapData(typeof c.data === "string" ? c.data : "")) ? SAMPLE_DATA_KEY : null,
   },
   { key: "unit", type: "text", label: "Jednostka (np. %, mln)" },
   {

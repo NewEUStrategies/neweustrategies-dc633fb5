@@ -47,9 +47,12 @@ export function toParagraphDoc(inline: string): string {
   return `<p>${inline}</p>`;
 }
 
-/** Zamienia inline HTML na czysty tekst (spisy treści, kotwice, podglądy). */
+/**
+ * Zamienia inline HTML na czysty tekst (spisy treści, kotwice, podglądy).
+ * Znacznik zaczyna się literą: „Wzrost < 5% i spadek > 3%" to zwykły tekst.
+ */
 export function inlineHtmlToText(html: string): string {
-  return decodeHtmlEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, ""))
+  return decodeHtmlEntities(html.replace(/<br\s*\/?>/gi, " ").replace(/<\/?[a-z][^>]*>/gi, ""))
     .replace(/\s+/g, " ")
     .trim();
 }

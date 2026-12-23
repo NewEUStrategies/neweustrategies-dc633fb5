@@ -55,7 +55,7 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
     const applied: BackgroundSettings[] = [];
     render(
       <MutableHost<BackgroundSettings> initial={initial} onApplied={(n) => applied.push(n)}>
-        {(value, apply) => <BackgroundEditor value={value} onChange={apply} />}
+        {(value, apply) => <BackgroundEditor video value={value} onChange={apply} />}
       </MutableHost>,
     );
     return { last: () => applied.at(-1) };
@@ -63,25 +63,24 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
 
   it("oferuje pełną listę typów tła", () => {
     renderBg();
-    expect(optionValues(selectWithOption("slideshow"))).toEqual([
+    expect(optionValues(selectWithOption("gradient"))).toEqual([
       "none",
       "classic",
       "gradient",
       "video",
-      "slideshow",
     ]);
   });
 
   it("brak typu to none i żadnych dodatkowych pól", () => {
     renderBg();
-    expect(selectWithOption("slideshow").value).toBe("none");
+    expect(selectWithOption("gradient").value).toBe("none");
     expect(screen.queryByText("builder.common.color")).toBeNull();
     expect(screen.queryByText("builder.background.imageUrl")).toBeNull();
   });
 
   it("zapisuje wybrany typ", () => {
     const { last } = renderBg();
-    fireEvent.change(selectWithOption("slideshow"), { target: { value: "gradient" } });
+    fireEvent.change(selectWithOption("gradient"), { target: { value: "gradient" } });
     expect(last()?.type).toBe("gradient");
   });
 
@@ -186,15 +185,18 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
     expect(last()?.videoUrl).toBeUndefined();
   });
 
-  it("pokaz slajdów: lista adresów z pola wieloliniowego", () => {
-    const { last } = renderBg({ type: "slideshow", slideshowImages: ["a.jpg"] });
-    const area = document.querySelector("textarea");
-    if (!area) throw new Error("test: brak pola listy obrazków");
-    expect((area as HTMLTextAreaElement).value).toBe("a.jpg");
-    fireEvent.change(area, { target: { value: " a.jpg \n\n b.jpg \n" } });
-    // Puste linie i spacje muszą wypaść - inaczej renderer dostaje pusty
-    // adres i przeglądarka strzela żądaniem po samą stronę.
-    expect(last()?.slideshowImages).toEqual(["a.jpg", "b.jpg"]);
+  it("typ bez własnego rysunku widać tylko tam, gdzie jest już zapisany", () => {
+    // Strona rysuje z niego sam kolor. Zapisany wybór musi mieć swoją pozycję
+    // na liście (inaczej pole jest puste), ale nowego nie da się wybrać.
+    renderBg({ type: "slideshow", slideshowImages: ["a.jpg"] });
+    expect(selectWithOption("gradient").value).toBe("slideshow");
+    expect(document.querySelector("textarea")).toBeNull();
+  });
+
+  it("film poza zwykłym tłem sekcji nie jest oferowany", () => {
+    render(<BackgroundEditor value={{ type: "video" }} onChange={vi.fn()} />);
+    expect(selectWithOption("gradient").value).toBe("video");
+    expect(screen.queryByText("builder.background.videoUrl")).toBeNull();
   });
 });
 
@@ -204,7 +206,7 @@ describe("edytory bez żadnego zapisu", () => {
   // jest więc stanem startowym każdej nowej sekcji, nie przypadkiem brzegowym.
   it("tło bez zapisu renderuje się na wartościach domyślnych", () => {
     render(<BackgroundEditor value={undefined} onChange={vi.fn()} />);
-    expect(selectWithOption("slideshow").value).toBe("none");
+    expect(selectWithOption("gradient").value).toBe("none");
   });
 
   it("ramka bez zapisu renderuje się na wartościach domyślnych", () => {
@@ -228,10 +230,10 @@ describe("edytory bez żadnego zapisu", () => {
     expect(selectWithOption("center").value).toBe("left");
   });
 
-  it("animacja bez zapisu ma brak efektu i włączone odtwarzanie raz", () => {
+  it("animacja bez zapisu ma brak efektu i żadnych dalszych pól", () => {
     render(<MotionControl value={undefined} onChange={vi.fn()} />);
     expect(selectWithOption("rubber").value).toBe("none");
-    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 
@@ -449,15 +451,21 @@ describe("MotionControl", () => {
     return { last: () => applied.at(-1) };
   }
 
-  it("oferuje dwadzieścia presetów i siedem krzywych", () => {
+  it("bez efektu nie ma czego ustawiać, więc widać sam wybór efektu", () => {
     renderMotion();
+    expect(document.querySelectorAll("select, input")).toHaveLength(1);
+  });
+
+  it("oferuje dwadzieścia presetów i siedem krzywych", () => {
+    renderMotion({ animation: "fade" });
     expect(optionValues(selectWithOption("rubber"))).toHaveLength(20);
     expect(optionValues(selectWithOption("spring"))).toHaveLength(7);
   });
 
-  it("domyślnie brak animacji i krzywa ease-out", () => {
+  it("domyślnie brak animacji, a wybrana ma krzywą ease-out", () => {
     renderMotion();
     expect(selectWithOption("rubber").value).toBe("none");
+    fireEvent.change(selectWithOption("rubber"), { target: { value: "fade" } });
     expect(selectWithOption("spring").value).toBe("ease-out");
     // Każda pozycja ma nazwę ze słownika - surowe „slide-up" nic nie mówiło.
     expect(screen.getByText("builder.motion.presets.none")).toBeInTheDocument();
@@ -526,7 +534,7 @@ describe("MotionControl", () => {
   });
 
   it("odtwarzanie raz jest domyślnie włączone i daje się wyłączyć", () => {
-    const { last } = renderMotion();
+    const { last } = renderMotion({ animation: "fade" });
     const box = screen.getByRole("checkbox") as HTMLInputElement;
     // `animationOnce !== false` - brak zapisu znaczy „raz”, nie „w kółko”.
     expect(box.checked).toBe(true);
@@ -535,7 +543,7 @@ describe("MotionControl", () => {
   });
 
   it("wyłączone odtwarzanie raz daje się włączyć", () => {
-    const { last } = renderMotion({ animationOnce: false });
+    const { last } = renderMotion({ animation: "fade", animationOnce: false });
     fireEvent.click(screen.getByRole("checkbox"));
     expect(last()?.animationOnce).toBe(true);
   });

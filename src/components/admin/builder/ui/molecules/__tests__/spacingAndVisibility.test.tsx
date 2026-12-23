@@ -13,6 +13,7 @@ import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { AdvancedSettings, CommonStyle, HoverStyle } from "@/lib/builder/types";
 import { MutableHost, selectWithOption, optionValues } from "@/test/builder/panels";
+import { enterNumber } from "@/test/numberField";
 import { SpacingControl } from "../SpacingControl";
 import { VisibilityControl } from "../VisibilityControl";
 import { HoverControl } from "../HoverControl";
@@ -103,7 +104,7 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
     ["calc zachowany", 0, "calc(1rem + 2px)", "calc(1rem + 2px)"],
   ])("%s", (_label, index, typed, expected) => {
     const { last } = renderSpacing();
-    fireEvent.change((sideInputs().padding ?? [])[index], { target: { value: typed } });
+    enterNumber((sideInputs().padding ?? [])[index], typed);
     // Puste strony zapisują się jako jawne "0" (skrót "10px" oznaczałby odstęp
     // z każdej strony), a równe boki zwijają skrót do trzech wartości.
     expect(last()?.padding?.desktop).toBe(expected === "0" ? "0" : `${expected} 0 0`);
@@ -111,20 +112,19 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
 
   it.each([
     ["słowo kluczowe CSS", "auto"],
-    ["wartość bez sensu", "-"],
     ["wyrażenie ze znakiem", "+2"],
   ])("wpis nierozpoznany trafia do zapisu bez zmian: %s", (_label, typed) => {
     const { last } = renderSpacing();
-    fireEvent.change((sideInputs().padding ?? [])[0], { target: { value: typed } });
+    enterNumber((sideInputs().padding ?? [])[0], typed);
     // Panel nie jest walidatorem CSS - „auto” jest legalne dla marginesu,
     // a resztę odrzuci przeglądarka. Ważne, że panel nic tu nie „naprawia”:
-    // dopisanie `px` do „-” dałoby wartość, której nikt nie wpisał.
+    // dopisanie `px` do „+2” dałoby wartość, której nikt nie wpisał.
     expect(last()?.padding?.desktop).toBe(`${typed} 0 0`);
   });
 
   it("zapisuje tę samą wartość na wszystkie urządzenia", () => {
     const { last } = renderSpacing();
-    fireEvent.change((sideInputs().padding ?? [])[0], { target: { value: "8" } });
+    enterNumber((sideInputs().padding ?? [])[0], "8");
     expect(last()?.padding).toEqual({
       desktop: "8px 0 0",
       tablet: "8px 0 0",
@@ -136,7 +136,7 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
     const { last } = renderSpacing({
       padding: { desktop: "8px 8px 8px 0", tablet: "8px 8px 8px 0", mobile: "8px 8px 8px 0" },
     });
-    fireEvent.change((sideInputs().padding ?? [])[3], { target: { value: "8px" } });
+    enterNumber((sideInputs().padding ?? [])[3], "8px");
     expect(last()?.padding?.desktop).toBe("8px");
   });
 
@@ -144,19 +144,19 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
     const { last } = renderSpacing({
       padding: { desktop: "8px 16px 0 16px" },
     });
-    fireEvent.change((sideInputs().padding ?? [])[2], { target: { value: "8px" } });
+    enterNumber((sideInputs().padding ?? [])[2], "8px");
     expect(last()?.padding?.desktop).toBe("8px 16px");
   });
 
   it("równe boki zwijają się do trzech wartości", () => {
     const { last } = renderSpacing({ padding: { desktop: "8px 16px 0 16px" } });
-    fireEvent.change((sideInputs().padding ?? [])[2], { target: { value: "24px" } });
+    enterNumber((sideInputs().padding ?? [])[2], "24px");
     expect(last()?.padding?.desktop).toBe("8px 16px 24px");
   });
 
   it("edycja pustego zapisu zostawia go pustym", () => {
     const { last } = renderSpacing();
-    fireEvent.change((sideInputs().padding ?? [])[0], { target: { value: "" } });
+    enterNumber((sideInputs().padding ?? [])[0], "");
     // Cztery puste strony -> `undefined`, nie "0 0 0 0": dokument nie może
     // dostać jawnego zera tylko dlatego, że redaktor wszedł w pole i wyszedł.
     expect(last()?.padding?.desktop).toBeUndefined();
@@ -165,7 +165,7 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
   it("wyczyszczenie pól po zapisie zostawia JAWNE zera", () => {
     const { last } = renderSpacing({ padding: { desktop: "8px" } });
     for (const input of sideInputs().padding ?? []) {
-      fireEvent.change(input, { target: { value: "" } });
+      enterNumber(input, "");
     }
     // Stan faktyczny, przypięty świadomie: pusta strona zapisuje się jako "0",
     // więc po wyczyszczeniu wszystkich czterech pól w dokumencie zostaje
@@ -177,7 +177,7 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
 
   it("margines zapisuje się niezależnie od paddingu", () => {
     const { last } = renderSpacing({ padding: { desktop: "8px" } });
-    fireEvent.change((sideInputs().margin ?? [])[0], { target: { value: "12" } });
+    enterNumber((sideInputs().margin ?? [])[0], "12");
     expect(last()?.margin?.desktop).toBe("12px 0 0");
     expect(last()?.padding?.desktop).toBe("8px");
   });
@@ -191,6 +191,40 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
     expect(screen.getAllByText("builder.common.bottom")).toHaveLength(2);
     expect(screen.getAllByText("builder.common.left")).toHaveLength(3);
     expect(screen.getAllByText("builder.common.right")).toHaveLength(3);
+  });
+
+  it("dopisana cyfra trafia do liczby, nie za jednostkę", () => {
+    const { last } = renderSpacing();
+    const [top] = sideInputs().padding ?? [];
+    fireEvent.focus(top);
+    fireEvent.change(top, { target: { value: "2" } });
+    expect(top.value).toBe("2");
+    expect(last()?.padding?.desktop).toBe("2px 0 0");
+    fireEvent.change(top, { target: { value: "24" } });
+    fireEvent.blur(top);
+    expect(last()?.padding?.desktop).toBe("24px 0 0");
+    expect(top.value).toBe("24px");
+  });
+
+  it("strzałki zmieniają stronę o 1, a z Shift o 10", () => {
+    const { last } = renderSpacing({ padding: { desktop: "8px" } });
+    const right = (sideInputs().padding ?? [])[1];
+    fireEvent.keyDown(right, { key: "ArrowUp" });
+    expect(last()?.padding?.desktop).toBe("8px 9px 8px 8px");
+    fireEvent.keyDown(right, { key: "ArrowUp", shiftKey: true });
+    expect(last()?.padding?.desktop).toBe("8px 19px 8px 8px");
+  });
+
+  it("strona z `calc` przeżywa edycję sąsiedniej, a skrót wpisany w jedną stronę - nie", () => {
+    const { applied, last } = renderSpacing({ padding: { desktop: "calc(1rem + 2px) 8px" } });
+    const [top, right] = sideInputs().padding ?? [];
+    expect(top.value).toBe("calc(1rem + 2px)");
+    enterNumber(right, "4");
+    expect(last()?.padding?.desktop).toBe("calc(1rem + 2px) 4px calc(1rem + 2px) 8px");
+    const saved = applied.length;
+    enterNumber(right, "1px 2px");
+    expect(applied).toHaveLength(saved);
+    expect(right.value).toBe("4px");
   });
 });
 

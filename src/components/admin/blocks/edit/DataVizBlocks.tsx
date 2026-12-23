@@ -39,6 +39,8 @@ import {
 import { SLOTS_CLASHING_WITH_SIGN } from "@/lib/charts/palette";
 import { chartFormAdvice } from "@/lib/charts/formAdvice";
 import { KIND_CAPS } from "@/lib/charts/kindCaps";
+import { isSampleChart, SAMPLE_DATA_KEY } from "@/lib/charts/sampleData";
+import { VALUE_LABELS_LIMIT_KEYS, valueLabelsLimit } from "@/lib/charts/valueLabels";
 import { CHART_PALETTES, isChartPalette, type ChartPalette } from "@/lib/charts/seriesStyle";
 import {
   effectiveBand,
@@ -53,6 +55,7 @@ import "@/lib/i18n-charts-editor";
 import { Chart } from "@/components/charts/Chart";
 import { DataImportControl } from "@/components/admin/blocks/DataImportControl";
 import { tableToChartData } from "@/lib/charts/importTable";
+import { DataVizNote } from "@/components/admin/charts/DataVizNote";
 import { ChartDataGrid, type ChartDataGridHandle } from "@/components/admin/charts/ChartDataGrid";
 import {
   blockGridChanges,
@@ -333,6 +336,7 @@ export function ChartBlock({ block, onChange }: Props) {
   // i wraca w formie przy rodzaju, który ją rysuje.
   const caps = KIND_CAPS[previewConfig.kind];
   const paletteMatters = caps.palette;
+  const labelsLimit = valueLabelsLimit(previewConfig);
 
   return (
     <Shell label={bt.editor("chart", "shellLabel")}>
@@ -428,6 +432,7 @@ export function ChartBlock({ block, onChange }: Props) {
       )}
 
       {/* Arkusz danych: wiersz = kategoria, kolumny = serie. */}
+      <DataVizNote noteKey={isSampleChart(grid.model) ? SAMPLE_DATA_KEY : null} />
       <ChartDataGrid
         ref={gridRef}
         value={grid}
@@ -438,38 +443,46 @@ export function ChartBlock({ block, onChange }: Props) {
       />
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={block.data.stacked === true}
-            onChange={(e) => patch({ stacked: e.target.checked })}
-          />
-          {bt.editor("chart", "stacked")}
-        </label>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={block.data.showLegend !== false}
-            onChange={(e) => patch({ showLegend: e.target.checked })}
-          />
-          {bt.editor("common", "legend")}
-        </label>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={block.data.showGrid !== false}
-            onChange={(e) => patch({ showGrid: e.target.checked })}
-          />
-          {bt.editor("chart", "grid")}
-        </label>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={block.data.showValues === true}
-            onChange={(e) => patch({ showValues: e.target.checked })}
-          />
-          {bt.editor("chart", "showValues")}
-        </label>
+        {caps.stacking && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={block.data.stacked === true}
+              onChange={(e) => patch({ stacked: e.target.checked })}
+            />
+            {bt.editor("chart", "stacked")}
+          </label>
+        )}
+        {caps.legend && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={block.data.showLegend !== false}
+              onChange={(e) => patch({ showLegend: e.target.checked })}
+            />
+            {bt.editor("common", "legend")}
+          </label>
+        )}
+        {caps.grid && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={block.data.showGrid !== false}
+              onChange={(e) => patch({ showGrid: e.target.checked })}
+            />
+            {bt.editor("chart", "grid")}
+          </label>
+        )}
+        {caps.valueLabels && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={block.data.showValues === true}
+              onChange={(e) => patch({ showValues: e.target.checked })}
+            />
+            {bt.editor("chart", "showValues")}
+          </label>
+        )}
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
@@ -479,6 +492,9 @@ export function ChartBlock({ block, onChange }: Props) {
           {bt.editor("common", "animate")}
         </label>
       </div>
+      {caps.valueLabels && (
+        <DataVizNote noteKey={labelsLimit === null ? null : VALUE_LABELS_LIMIT_KEYS[labelsLimit]} />
+      )}
 
       <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
         <input
@@ -519,19 +535,21 @@ export function ChartBlock({ block, onChange }: Props) {
           każdym, bo niosą też przypisy podpisu. */}
       <FieldGroup label={bt.editor("chart", "referenceLabel")}>
         <div className="grid grid-cols-2 gap-2">
-          <AdminSelect
-            className={inputCls}
-            value={direction}
-            onChange={(e) => write({ direction: e.target.value || undefined })}
-            aria-label={bt.editor("chart", "direction")}
-          >
-            <option value="">{bt.editor("chart", "directions.none")}</option>
-            {METRIC_DIRECTIONS.map((d) => (
-              <option key={d} value={d}>
-                {bt.editor("chart", DIRECTION_LABEL_KEYS[d])}
-              </option>
-            ))}
-          </AdminSelect>
+          {caps.direction && (
+            <AdminSelect
+              className={inputCls}
+              value={direction}
+              onChange={(e) => write({ direction: e.target.value || undefined })}
+              aria-label={bt.editor("chart", "direction")}
+            >
+              <option value="">{bt.editor("chart", "directions.none")}</option>
+              {METRIC_DIRECTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {bt.editor("chart", DIRECTION_LABEL_KEYS[d])}
+                </option>
+              ))}
+            </AdminSelect>
+          )}
           <ProvenanceSelect data={block.data} write={write} />
           <DemoCheckbox data={block.data} write={write} />
         </div>
@@ -612,62 +630,77 @@ export function ChartBlock({ block, onChange }: Props) {
       </FieldGroup>
 
       {/* ---- KSZTAŁT I PROGNOZA ---- */}
-      <FieldGroup label={bt.editor("chart", "shapeLabel")}>
-        <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(smoothing * 100)}
-            onChange={(e) => patch({ smoothing: Number(e.target.value) / 100 })}
-            aria-label={bt.editor("chart", "smoothing")}
-          />
-          <span className="text-xs tabular-nums text-muted-foreground w-14 text-right">
-            {Math.round(smoothing * 100)}%
-          </span>
-        </div>
-        <p className="text-[10px] text-muted-foreground">{bt.editor("chart", "smoothingHint")}</p>
-        <div className="grid grid-cols-2 gap-2">
-          {/* NUMER KATEGORII, NIE INDEKS - i dlatego to pole przelicza w obie
-              strony. Etykieta mówi redaktorowi „od kategorii numer", a ludzie
-              liczą kategorie od jednej: pierwsza to 1. Silnik trzyma tę samą
-              wartość jako INDEKS liczony od zera (`forecastFrom` wchodzi do
-              `i >= forecastFrom` i do `catCenter(forecastFrom)`), więc bez
-              przeliczenia redaktor wpisujący 2 dostawał prognozę od TRZECIEJ
-              kategorii - o jedną za daleko, cicho i na każdym wykresie.
-              Zamiana strony zapisu na liczenie od jednej byłaby gorsza:
-              przeniosłaby korektę o jeden do silnika, czyli do kodu, który
-              indeksuje tablice. */}
-          {/* Odczyt tą samą koercją co parser: indeks zapisany napisem
-              liczbowym („1") wykres rysuje, więc pole nie może stać puste. */}
-          <input
-            className={inputCls}
-            inputMode="numeric"
-            value={forecastIndex === null ? "" : String(Math.round(forecastIndex) + 1)}
-            placeholder={bt.editor("chart", "forecastFrom")}
-            onChange={(e) => {
-              const numer = parseDecimal(e.target.value);
-              patch({ forecastFrom: numer === null ? null : Math.round(numer) - 1 });
-            }}
-          />
-          {/* Pole ze szkicem (`DecimalInput`), nie `Number(wpis)`: „7,5" albo
-              literówka zapisywały `NaN` (pole pokazywało „NaN", a JSON
-              utrwalał `null`, czyli pasmo zero). Przecinek dziesiętny jest
-              liczbą, śmieć i pustka zapisują 0 - tyle narysuje parser. */}
-          <DecimalInput
-            value={readDecimal(block.data.forecastBandPct)}
-            placeholder={bt.editor("chart", "forecastBandPct")}
-            onCommit={(v) => patch({ forecastBandPct: v ?? 0 })}
-          />
-        </div>
-        <p className="text-[10px] text-muted-foreground">
-          {bt.editor("chart", "forecastFromHint")}
-        </p>
-        {isForecastMissingBand(previewConfig) && (
-          <Warning text={ct("editor.forecastWithoutBand")} />
-        )}
-      </FieldGroup>
+      {(caps.smoothing || caps.forecast) && (
+        <FieldGroup label={bt.editor("chart", "shapeLabel")}>
+          {caps.smoothing && (
+            <>
+              <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(smoothing * 100)}
+                  onChange={(e) => patch({ smoothing: Number(e.target.value) / 100 })}
+                  aria-label={bt.editor("chart", "smoothing")}
+                />
+                <span className="text-xs tabular-nums text-muted-foreground w-14 text-right">
+                  {Math.round(smoothing * 100)}%
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {bt.editor("chart", "smoothingHint")}
+              </p>
+            </>
+          )}
+          {caps.forecast && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                {/* NUMER KATEGORII, NIE INDEKS - i dlatego to pole przelicza w obie
+                    strony. Etykieta mówi redaktorowi „od kategorii numer", a ludzie
+                    liczą kategorie od jednej: pierwsza to 1. Silnik trzyma tę samą
+                    wartość jako INDEKS liczony od zera (`forecastFrom` wchodzi do
+                    `i >= forecastFrom` i do `catCenter(forecastFrom)`), więc bez
+                    przeliczenia redaktor wpisujący 2 dostawał prognozę od TRZECIEJ
+                    kategorii - o jedną za daleko, cicho i na każdym wykresie.
+                    Zamiana strony zapisu na liczenie od jednej byłaby gorsza:
+                    przeniosłaby korektę o jeden do silnika, czyli do kodu, który
+                    indeksuje tablice. */}
+                {/* Odczyt tą samą koercją co parser: indeks zapisany napisem
+                    liczbowym („1") wykres rysuje, więc pole nie może stać puste. */}
+                <input
+                  className={inputCls}
+                  inputMode="numeric"
+                  value={forecastIndex === null ? "" : String(Math.round(forecastIndex) + 1)}
+                  placeholder={bt.editor("chart", "forecastFrom")}
+                  aria-label={bt.editor("chart", "forecastFrom")}
+                  onChange={(e) => {
+                    const numer = parseDecimal(e.target.value);
+                    patch({ forecastFrom: numer === null ? null : Math.round(numer) - 1 });
+                  }}
+                />
+                {/* Pole ze szkicem (`DecimalInput`), nie `Number(wpis)`: „7,5" albo
+                    literówka zapisywały `NaN` (pole pokazywało „NaN", a JSON
+                    utrwalał `null`, czyli pasmo zero). Przecinek dziesiętny jest
+                    liczbą, śmieć i pustka zapisują 0 - tyle narysuje parser. */}
+                {caps.forecastBand && (
+                  <DecimalInput
+                    value={readDecimal(block.data.forecastBandPct)}
+                    placeholder={bt.editor("chart", "forecastBandPct")}
+                    onCommit={(v) => patch({ forecastBandPct: v ?? 0 })}
+                  />
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {bt.editor("chart", "forecastFromHint")}
+              </p>
+            </>
+          )}
+          {caps.forecastBand && isForecastMissingBand(previewConfig) && (
+            <Warning text={ct("editor.forecastWithoutBand")} />
+          )}
+        </FieldGroup>
+      )}
 
       {/* ---- WYJAŚNIENIE WSKAŹNIKA ----
           Tooltip o STAŁYCH pięciu polach. Pozostałe pola pokazują się dopiero

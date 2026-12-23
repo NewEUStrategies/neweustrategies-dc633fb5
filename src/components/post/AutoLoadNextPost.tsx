@@ -19,14 +19,16 @@ import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { ContentRenderer } from "@/components/content/ContentRenderer";
 import { parseBuilderDoc } from "@/lib/builder/parse";
 import type { LocalizedBlocks } from "@/lib/blocks/types";
-import { prepareContentForRender } from "@/lib/content/prepareContent";
+import { resolveContentEngine } from "@/lib/content/contentEngine";
+import { createCounter, expandFootnotes, processDocFootnotes } from "@/lib/footnotes";
+import { processManualToc } from "@/lib/manualToc";
 import { FootnotesList, FootnoteTooltips } from "@/components/Footnotes";
 import {
   AnchorScopeProvider,
   postAnchorScope,
   useScopedAnchorClicks,
 } from "@/lib/footnotes/anchorScope";
-import { buildPostContext, fetchPostRelations } from "@/lib/post/currentPostContext";
+import { buildPostContext, fetchPostRelations } from "@/lib/content/currentPostContext";
 import { excerptForReadingTime, resolveReadMinutes } from "@/lib/readingTime";
 import { useReadingTimeSettings } from "@/hooks/useReadingTimeSettings";
 import { SectionEyebrow } from "@/components/post/atoms/SectionEyebrow";
@@ -322,20 +324,24 @@ function LoadedPost({ post, lang }: { post: NextPostSummary; lang: "pl" | "en" }
   });
   const readingTime = useReadingTimeSettings();
 
-  // Ta sama obróbka co na stronie wpisu: silnik wybiera `ContentRenderer`,
-  // a przypisy i spis treści muszą być rozwinięte, zanim do niego trafią.
+  // Jak na stronie wpisu (`prepareContentForRender`), ale z przedrostkiem
+  // identyfikatorów. Silnik bloków rozwija swoje przypisy sam.
   const content = useMemo(() => {
-    const blocks = (post.blocks_data as LocalizedBlocks | null) ?? null;
-    return prepareContentForRender({
-      editor: post.editor,
-      builderDoc: parseBuilderDoc(post.builder_data),
-      blocksDoc: blocks ? (blocks[lang] ?? blocks.pl ?? blocks.en ?? null) : null,
-      rawHtml:
-        (lang === "en" ? post.content_en || post.content_pl : post.content_pl || post.content_en) ??
-        "",
-      lang,
-      anchorScope,
-    });
+    const localized = (post.blocks_data as LocalizedBlocks | null) ?? null;
+    const blocksDoc = localized ? (localized[lang] ?? localized.pl ?? localized.en ?? null) : null;
+    const builderDoc = parseBuilderDoc(post.builder_data);
+    const html =
+      (lang === "en" ? post.content_en || post.content_pl : post.content_pl || post.content_en) ??
+      "";
+    const engine = resolveContentEngine({ editor: post.editor, builderDoc, blocksDoc });
+    const notes = createCounter(1, anchorScope);
+    return {
+      blocksDoc,
+      builderDoc:
+        engine === "builder" ? processDocFootnotes(builderDoc, lang, notes).doc : builderDoc,
+      html: engine === "html" ? processManualToc(expandFootnotes(html, notes), lang).html : html,
+      footnotes: notes.notes,
+    };
   }, [post, lang, anchorScope]);
 
   const currentPostCtx = useMemo(

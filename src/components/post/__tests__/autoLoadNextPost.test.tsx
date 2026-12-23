@@ -39,8 +39,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/queries/nextPost", () => ({ fetchNextPost: h.fetchNextPost }));
-vi.mock("@/lib/post/currentPostContext", async (original) => ({
-  ...(await original<typeof import("@/lib/post/currentPostContext")>()),
+vi.mock("@/lib/content/currentPostContext", async (original) => ({
+  ...(await original<typeof import("@/lib/content/currentPostContext")>()),
   fetchPostRelations: async () => null,
 }));
 vi.mock("@/lib/analytics/track", () => ({ trackPageView: h.trackPageView }));

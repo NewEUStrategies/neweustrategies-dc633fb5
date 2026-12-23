@@ -1,7 +1,7 @@
 // Widok kodu dokumentu (odpowiednik "Edytora kodu" z WP): markup Gutenberga
-// całego wpisu w aktywnym języku - do podglądu i skopiowania. Dzięki temu
-// treść jest w 100% przenośna: wklejenie tego markupu do WordPressa (lub
-// z powrotem do naszej kanwy) odtwarza bloki.
+// całego wpisu w aktywnym języku - do podglądu i skopiowania. Wklejony z powrotem
+// do naszej kanwy odtwarza każdy blok z ustawieniami, a w WordPressie te bloki,
+// które WordPress zna.
 
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";

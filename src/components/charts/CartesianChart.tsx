@@ -100,6 +100,7 @@ import { SMOOTHING_MIN_POINTS, pathFromPoints, type Point } from "@/lib/charts/s
 import { estimateLabelWidth, useLabelMetrics } from "@/lib/charts/measureText";
 import { WRAP_LINE_EM, planCategoryLabels, type CategoryLabelPlan } from "@/lib/charts/labels";
 import { waterfallExtent, waterfallModel } from "@/lib/charts/waterfall";
+import { barsShowValues } from "@/lib/charts/valueLabels";
 import { clampZoom, sliceConfig, zoomAround, type ZoomRange } from "@/lib/charts/zoom";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
@@ -373,6 +374,10 @@ function CartesianPlot({
   // Pomiar POST-MOUNT. `null` w pierwszym przejściu - wtedy liczy heurystyka.
   const metrics = useLabelMetrics(tickLabels, config.categories, fontAxis);
 
+  // Etykiety nad słupkami - tylko pojedyncza seria, inaczej robi się ściana
+  // liczb. Panel mówi o tym autorowi (`valueLabelsLimit`).
+  const barLabels = !isLine && barsShowValues(entries.length);
+
   // ETYKIETY NA KOŃCU LINII zamiast legendy: 2-4 serie, wykres nie zwarty.
   const endLabels = isLine && !compact && entries.length >= 2 && entries.length <= 4;
   const endLabelText = useCallback(
@@ -404,7 +409,7 @@ function CartesianPlot({
         ) + 12
       : 0;
     const valueLabelW =
-      config.showValues && (isLine || horizontal)
+      config.showValues && (isLine || (horizontal && barLabels))
         ? longestValueWidth(series, config, lang) + 10
         : 0;
     const padTop = !isLine && !horizontal && config.showValues ? PAD_TOP_WITH_LABELS : PAD_TOP;
@@ -480,6 +485,7 @@ function CartesianPlot({
     entries,
     endLabels,
     endLabelText,
+    barLabels,
     n,
     stacked,
     isLine,
@@ -1431,11 +1437,8 @@ function CartesianPlot({
                           </Fragment>
                         );
                       })}
-                      {/* Etykiety nad słupkami - tylko pojedyncza seria,
-                          inaczej robi się ściana liczb. */}
                       {config.showValues &&
-                        !stacked &&
-                        entries.length === 1 &&
+                        barLabels &&
                         s.values.map((v, i) =>
                           v === null ? null : horizontal ? (
                             <text

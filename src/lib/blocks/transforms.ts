@@ -13,6 +13,9 @@ import type { Block, BlockType, Json } from "./types";
 import { newBlockId } from "./types";
 import { escapeInlineText } from "./inlineHtml";
 import { BLOCK_SPECS } from "./registry";
+import { headingMarkup, listMarkup } from "./gutenberg";
+import { fragmentToBlocks } from "./htmlBlocks";
+import { containsInlineEntityMarkup } from "./inlineEntities/registry";
 import { tableToChartData } from "@/lib/charts/importTable";
 import type { ImportProblem } from "@/lib/charts/importTable";
 
@@ -35,14 +38,52 @@ const strip = (html: string): string =>
   html
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+    // Znacznik zaczyna się literą: „5 < 6 i 7 > 3" to nierówność, nie HTML.
+    .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
+    .replace(/&amp;/gi, "&")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+/** Tylko te bloki przyjmują HTML inline: linki, akcenty, wzmianki firm i osób. */
+const INLINE_HTML: ReadonlySet<BlockType> = new Set(["paragraph", "heading", "list", "html"]);
+/** Tylko w tych blokach strona zamienia `[fn]…[/fn]` w numer przypisu. */
+const FOOTNOTES: ReadonlySet<BlockType> = new Set([...INLINE_HTML, "quote"]);
+const LINK_OR_MEDIA = /<(?:a\s[^>]*href|img|picture|table|iframe|video|audio|object|embed|form)\b/i;
+const MEDIA = /<(?:img|picture|table|iframe|video|audio|object|embed|form)\b/i;
+const FOOTNOTE = /\[fn\][\s\S]*?\[\/fn\]/gi;
+
+const hasFootnote = (value: string): boolean => /\[fn\][\s\S]*?\[\/fn\]/i.test(value);
+
+/** Tekst ze wszystkich pól, które przekształcenie przenosi. */
+const sourceMarkup = ({ data }: Block): string =>
+  [data.html, data.text, data.cite, data.summary, data.body, data.code]
+    .concat(Array.isArray(data.items) ? data.items : [])
+    .map((value) => (typeof value === "string" ? value : ""))
+    .join("\n");
+
+/**
+ * Czy cel przyjmie całą treść. Pole zwykłego tekstu zgubiłoby adres linku,
+ * wzmiankę i obraz, a przypis pokazałoby czytelnikowi jako dosłowne „[fn]…".
+ */
+function keepsContent(block: Block, to: BlockType): boolean {
+  const markup = sourceMarkup(block);
+  if (hasFootnote(markup) && !FOOTNOTES.has(to)) return false;
+  if (!INLINE_HTML.has(block.type) && block.type !== "quote") return true;
+  const own = markup.replace(FOOTNOTE, "");
+  if (block.type === "html" && MEDIA.test(own)) return false;
+  return INLINE_HTML.has(to) || !(LINK_OR_MEDIA.test(own) || containsInlineEntityMarkup(own));
+}
+
+/** Zwykły tekst z nienaruszonymi przypisami - ich treść bywa linkiem do źródła. */
+function textWithFootnotes(value: string): string {
+  const notes: string[] = [];
+  const kept = value.replace(FOOTNOTE, (note) => `\uE000${notes.push(note) - 1}\uE001`);
+  return strip(kept).replace(/\uE000(\d+)\uE001/g, (_mark, index: string) => notes[Number(index)]);
+}
 
 /**
  * Tekst źródłowy bloku - wspólny punkt wyjścia dla większości transformacji.
@@ -52,18 +93,18 @@ function sourceText(block: Block, withCite = true): string {
   switch (block.type) {
     case "paragraph":
     case "html":
-      return strip(String(block.data.html ?? ""));
+      return textWithFootnotes(String(block.data.html ?? ""));
     case "heading":
-      return strip(String(block.data.text ?? ""));
+      return textWithFootnotes(String(block.data.text ?? ""));
     case "list": {
       const items = Array.isArray(block.data.items) ? (block.data.items as Json[]) : [];
-      return items.map((i) => strip(String(i))).join("\n");
+      return items.map((i) => textWithFootnotes(String(i))).join("\n");
     }
     case "quote":
     case "pullquote":
       return [
-        strip(String(block.data.text ?? "")),
-        withCite && strip(String(block.data.cite ?? "")),
+        textWithFootnotes(String(block.data.text ?? "")),
+        withCite && textWithFootnotes(String(block.data.cite ?? "")),
       ]
         .filter(Boolean)
         .join("\n");
@@ -93,8 +134,11 @@ function sourceInlineHtml(block: Block): string {
       return String(block.data.text ?? "");
     case "list":
       return listItems(block).join("<br>");
-    default:
-      return escapeInlineText(sourceText(block)).replace(/\n/g, "<br>");
+    default: {
+      const text = sourceText(block);
+      // Tekst z przypisem strona czyta jako HTML, więc zostaje bez zmian.
+      return (hasFootnote(text) ? text : escapeInlineText(text)).replace(/\n/g, "<br>");
+    }
   }
 }
 
@@ -184,6 +228,7 @@ function tableToChart(block: Block): Block | null {
  * bez tego blok ukryty na stronie pojawiał się na niej po przekształceniu.
  */
 export function transformBlock(block: Block, to: BlockType): Block[] | null {
+  if (!keepsContent(block, to)) return null;
   const next = convertBlock(block, to);
   if (!next || !block.style) return next;
   const { marginTop, marginBottom, ...shared } = block.style;
@@ -244,6 +289,9 @@ function convertBlock(block: Block, to: BlockType): Block[] | null {
         },
       ];
     case "list": {
+      // Kod HTML z samą listą zachowuje jej poziomy i numerację.
+      const parsed = block.type === "html" ? fragmentToBlocks(String(block.data.html ?? "")) : [];
+      if (parsed.length === 1 && parsed[0].type === "list") return parsed;
       const lines = inlineLines(block);
       return [
         {
@@ -280,6 +328,10 @@ function convertBlock(block: Block, to: BlockType): Block[] | null {
       ];
     }
     case "html":
+      if (block.type === "list" || block.type === "heading") {
+        const markup = block.type === "list" ? listMarkup(block.data) : headingMarkup(block.data);
+        return [{ id: newBlockId(), type: "html", data: { html: markup } }];
+      }
       return [
         {
           id: newBlockId(),
@@ -292,9 +344,9 @@ function convertBlock(block: Block, to: BlockType): Block[] | null {
   }
 }
 
-/** Lista typów, na które da się przekształcić dany blok (menu „Przekształć w"). */
+/** Typy, na które blok da się przekształcić bez utraty treści (menu „Przekształć w"). */
 export function getTransformTargets(block: Block): BlockType[] {
   if (block.type === "table") return ["chart"];
   if (!TEXT_FAMILY.includes(block.type)) return [];
-  return TEXT_FAMILY.filter((t) => t !== block.type);
+  return TEXT_FAMILY.filter((t) => t !== block.type && keepsContent(block, t));
 }

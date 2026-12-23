@@ -1,10 +1,6 @@
 // Organism: edytor widgetu "Interaktywne koło". Umożliwia edycję pozycji
 // (ikona Lucide, etykieta, tytuł, opis, link), tekstu centralnego, układu
 // (semi / full), zachowania (hover / click), rozmiarów i wszystkich kolorów.
-// Dopasowany do naszego layoutu: te same ListShell / ItemFrame / PropField,
-// LucideIconPicker i ColorField co pozostałe edytory.
-import { toJson } from "@/lib/builder/types";
-import type { WidgetNode, Json } from "@/lib/builder/types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -14,19 +10,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PropField, ItemFrame, ColorField } from "../../atoms";
+import { PanelSection } from "@/components/admin/editor-panel";
+import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
-import { ListShell } from "./ListShell";
-import { itemsOf, type Item } from "./shared";
-import { LucideIconPicker } from "../../molecules/LucideIconPicker";
+import { SchemaItemList } from "./SchemaItemList";
+import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
-interface Props {
-  c: WidgetNode["content"];
-  lang: "pl" | "en";
-  setContent: (k: string, v: Json) => void;
-}
+/** Tyle pozycji rysuje `InteractiveCircleWidget`; dalsze pomija. */
+const MAX_ITEMS = 8;
 
 const s = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
 const n = (v: unknown, d = 0): number => (typeof v === "number" ? v : d);
@@ -43,37 +36,12 @@ const RANGES = {
   intervalMs: { fallback: 4000, min: 1500, max: 15000 },
 } as const;
 
-export function InteractiveCircleEditor({ c, lang, setContent }: Props) {
+export function InteractiveCircleEditor(props: EditorProps) {
+  const { c, lang, setContent } = props;
   const { t } = useTranslation();
   const items = itemsOf(c, "items");
-  const update = (next: Item[]) => setContent("items", toJson(next));
-  const patch = (i: number, delta: Partial<Item>) =>
-    update(items.map((x, j) => (j === i ? { ...x, ...delta } : x)));
-
-  // Wspólny atom liczby: szkic lokalny, zapis w locie tylko w zakresie, klamra
-  // przy wyjściu z pola. Zapis tylko przy realnej zmianie - wyjście z pola bez
-  // edycji nie dokłada kroku historii.
-  const numberField = (
-    key: keyof typeof RANGES,
-    label: string,
-    opts: { step?: number; precision?: number } = {},
-  ) => {
-    const { fallback, min, max } = RANGES[key];
-    const value = Math.max(min, Math.min(max, n(c[key], fallback)));
-    return (
-      <ClampedNumberInput
-        value={value}
-        min={min}
-        max={max}
-        step={opts.step}
-        precision={opts.precision}
-        ariaLabel={label}
-        onCommit={(v) => {
-          if (v !== undefined && v !== value) setContent(key, v);
-        }}
-      />
-    );
-  };
+  const text = (key: string) =>
+    t(`builder.interactiveCircleEditor.${key}`, { lang: lang.toUpperCase() });
 
   // Listy pokazują to, co RYSUJE renderer (`InteractiveCircleWidget`): brak
   // klucza albo wartość spoza zestawu to półokrąg / najechanie / bez
@@ -93,154 +61,89 @@ export function InteractiveCircleEditor({ c, lang, setContent }: Props) {
         ? "rotate"
         : "none";
 
+  const choice = (key: string, value: string, options: readonly (readonly [string, string])[]) => (
+    <PropField label={text(key)}>
+      <Select value={value} onValueChange={(v) => setContent(key, v)}>
+        <SelectTrigger className="h-8 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([option, name]) => (
+            <SelectItem key={option} value={option}>
+              {text(name)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </PropField>
+  );
+  const number = (key: keyof typeof RANGES, step?: number, precision?: number) => {
+    const { fallback, min, max } = RANGES[key];
+    const value = Math.max(min, Math.min(max, n(c[key], fallback)));
+    return (
+      <PropField label={text(key)}>
+        <ClampedNumberInput
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          precision={precision}
+          onCommit={(v) => {
+            if (v !== undefined && v !== value) setContent(key, v);
+          }}
+        />
+      </PropField>
+    );
+  };
+  const color = (key: "circleColor" | "itemBg" | "itemColor" | "activeBg" | "activeColor") => (
+    <PropField label={text(key)}>
+      <ColorField
+        value={s(c[key]) || undefined}
+        onChange={(v) => setContent(key, v ?? "")}
+        placeholder={text(`${key}Ph`)}
+      />
+    </PropField>
+  );
+
   return (
-    <div className="space-y-4">
-      {/* General settings */}
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.interactiveCircleEditor.layout")}>
-          <Select value={layout} onValueChange={(v) => setContent("layout", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="semi">{t("builder.interactiveCircleEditor.semi")}</SelectItem>
-              <SelectItem value="full">{t("builder.interactiveCircleEditor.full")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.trigger")}>
-          <Select value={trigger} onValueChange={(v) => setContent("trigger", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="hover">{t("builder.interactiveCircleEditor.hover")}</SelectItem>
-              <SelectItem value="click">{t("builder.interactiveCircleEditor.click")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-      </div>
+    <div className="space-y-3">
+      <SchemaItemList
+        label={text("items")}
+        items={items}
+        onChange={saveItems("items", props)}
+        lang={lang}
+        max={MAX_ITEMS}
+        title="label"
+        fields={() => [
+          { key: "label", type: "i18nText", label: text("label") },
+          { key: "icon", type: "icon", label: text("icon") },
+          { key: "title", type: "i18nText", label: text("centerTitle") },
+          { key: "desc", type: "i18nHtml", label: text("itemDesc") },
+          { key: "href", type: "url", label: text("link") },
+        ]}
+        create={() => ({
+          icon: "Star",
+          label_pl: `Pozycja ${items.length + 1}`,
+          label_en: `Item ${items.length + 1}`,
+          title_pl: `Pozycja ${items.length + 1}`,
+          title_en: `Item ${items.length + 1}`,
+          desc_pl: "",
+          desc_en: "",
+          href: "",
+        })}
+      />
 
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.interactiveCircleEditor.diameter")}>
-          {numberField("size", t("builder.interactiveCircleEditor.diameter"))}
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.itemSize")}>
-          {numberField("itemSize", t("builder.interactiveCircleEditor.itemSize"))}
-        </PropField>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.interactiveCircleEditor.arcThickness")}>
-          {numberField("circleThickness", t("builder.interactiveCircleEditor.arcThickness"))}
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.arcColor")}>
-          <ColorField
-            value={s(c.circleColor) || undefined}
-            onChange={(v) => setContent("circleColor", v ?? "")}
-            placeholder="np. #7c3aed"
-          />
-        </PropField>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.interactiveCircleEditor.animation")}>
-          <Select value={animation} onValueChange={(v) => setContent("animation", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">{t("builder.interactiveCircleEditor.animNone")}</SelectItem>
-              {/* Obrot ma sens tylko dla pelnego kola - polokrag wykrecilby sie
-                  poza swoje polozenie, wiec renderer go tam nie stosuje. Nie
-                  pokazujemy opcji, ktora bylaby cichym no-opem. */}
-              {layout === "full" && (
-                <SelectItem value="rotate">
-                  {t("builder.interactiveCircleEditor.animRotate")}
-                </SelectItem>
-              )}
-              <SelectItem value="pulse">
-                {t("builder.interactiveCircleEditor.animPulse")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.activeScale")}>
-          {numberField("activeScale", t("builder.interactiveCircleEditor.activeScale"), {
-            step: 0.05,
-            precision: 2,
-          })}
-        </PropField>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.interactiveCircleEditor.autoplay")}>
-          <Select value={autoplay} onValueChange={(v) => setContent("autoplay", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="off">
-                {t("builder.interactiveCircleEditor.autoplayOff")}
-              </SelectItem>
-              <SelectItem value="on">{t("builder.interactiveCircleEditor.autoplayOn")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.intervalMs")}>
-          {numberField("intervalMs", t("builder.interactiveCircleEditor.intervalMs"), {
-            step: 250,
-          })}
-        </PropField>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.interactiveCircleEditor.itemBg")}>
-          <ColorField
-            value={s(c.itemBg) || undefined}
-            onChange={(v) => setContent("itemBg", v ?? "")}
-            placeholder={t("builder.interactiveCircleEditor.itemBgPh")}
-          />
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.itemColor")}>
-          <ColorField
-            value={s(c.itemColor) || undefined}
-            onChange={(v) => setContent("itemColor", v ?? "")}
-            placeholder={t("builder.interactiveCircleEditor.itemColorPh")}
-          />
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.activeBg")}>
-          <ColorField
-            value={s(c.activeBg) || undefined}
-            onChange={(v) => setContent("activeBg", v ?? "")}
-            placeholder={t("builder.interactiveCircleEditor.activeBgPh")}
-          />
-        </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.activeColor")}>
-          <ColorField
-            value={s(c.activeColor) || undefined}
-            onChange={(v) => setContent("activeColor", v ?? "")}
-            placeholder={t("builder.interactiveCircleEditor.activeColorPh")}
-          />
-        </PropField>
-      </div>
-
-      {/* Naglowek + wstep renderowane NAD kolem. Nie mylic ze srodkiem kola:
-          tam trafia tresc aktywnej pozycji (a tresc widgetu tylko przy pustej
-          liscie). Etykieta dlugo obiecywala "fallback opisu pozycji", czego
-          renderer nigdy nie robil - i nie powinien, bo tekst dublowalby sie. */}
-      <div className="rounded border border-border p-2 space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {t("builder.interactiveCircleEditor.defaultText", { lang: lang.toUpperCase() })}
-        </p>
-        <PropField label={t("builder.interactiveCircleEditor.heading")}>
+      {/* Nagłówek i wstęp stoją NAD kołem. W środku koła jest treść aktywnej
+          pozycji, a treść widgetu tylko przy pustej liście. */}
+      <PanelSection id="content.interactiveCircle.intro" title={text("defaultText")}>
+        <PropField label={text("heading")}>
           <Input
             value={s(c[`title_${lang}`])}
             onChange={(e) => setContent(`title_${lang}`, e.target.value)}
             className="h-8 text-xs"
           />
         </PropField>
-        <PropField label={t("builder.interactiveCircleEditor.desc")}>
+        <PropField label={text("desc")}>
           <Textarea
             rows={3}
             value={s(c[`desc_${lang}`])}
@@ -248,84 +151,44 @@ export function InteractiveCircleEditor({ c, lang, setContent }: Props) {
             className="text-xs"
           />
         </PropField>
-      </div>
+      </PanelSection>
 
-      {/* Items list */}
-      <ListShell
-        title={t("builder.interactiveCircleEditor.items")}
-        items={items}
-        onAdd={() =>
-          items.length < 8 &&
-          update([
-            ...items,
-            {
-              icon: "Star",
-              label_pl: `Pozycja ${items.length + 1}`,
-              label_en: `Item ${items.length + 1}`,
-              title_pl: `Pozycja ${items.length + 1}`,
-              title_en: `Item ${items.length + 1}`,
-              desc_pl: "",
-              desc_en: "",
-              href: "",
-            },
-          ])
-        }
-      >
-        <div className="space-y-2">
-          {items.map((it, i) => (
-            <ItemFrame
-              key={i}
-              title={`#${i + 1} · ${s(it[`label_${lang}`]) || s(it.label_pl) || "-"}`}
-              onRemove={() => update(items.filter((_, j) => j !== i))}
-            >
-              <PropField label={t("builder.interactiveCircleEditor.icon")}>
-                <LucideIconPicker
-                  value={s(it.icon)}
-                  onChange={(v) => patch(i, { icon: v ?? "" })}
-                />
-              </PropField>
-              <PropField
-                label={t("builder.interactiveCircleEditor.label", { lang: lang.toUpperCase() })}
-              >
-                <Input
-                  value={s(it[`label_${lang}`])}
-                  onChange={(e) => patch(i, { [`label_${lang}`]: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </PropField>
-              <PropField
-                label={t("builder.interactiveCircleEditor.centerTitle", {
-                  lang: lang.toUpperCase(),
-                })}
-              >
-                <Input
-                  value={s(it[`title_${lang}`])}
-                  onChange={(e) => patch(i, { [`title_${lang}`]: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </PropField>
-              <PropField
-                label={t("builder.interactiveCircleEditor.itemDesc", { lang: lang.toUpperCase() })}
-              >
-                <Textarea
-                  rows={3}
-                  value={s(it[`desc_${lang}`])}
-                  onChange={(e) => patch(i, { [`desc_${lang}`]: e.target.value })}
-                  className="text-xs"
-                />
-              </PropField>
-              <PropField label={t("builder.interactiveCircleEditor.link")}>
-                <Input
-                  value={s(it.href)}
-                  onChange={(e) => patch(i, { href: e.target.value })}
-                  className="h-8 text-xs"
-                  placeholder="https://…"
-                />
-              </PropField>
-            </ItemFrame>
-          ))}
+      <PanelSection id="content.behaviour" title={text("behaviour")}>
+        {choice("trigger", trigger, [
+          ["hover", "hover"],
+          ["click", "click"],
+        ])}
+        {choice("autoplay", autoplay, [
+          ["off", "autoplayOff"],
+          ["on", "autoplayOn"],
+        ])}
+        {autoplay === "on" ? number("intervalMs", 250) : null}
+        {/* Półokrąg po obrocie stanąłby poza swoim miejscem, więc renderer
+            obraca tylko pełne koło. */}
+        {choice("animation", animation, [
+          ["none", "animNone"],
+          ...(layout === "full" ? ([["rotate", "animRotate"]] as const) : []),
+          ["pulse", "animPulse"],
+        ])}
+      </PanelSection>
+
+      <PanelSection id="content.appearance" title={text("appearance")}>
+        {choice("layout", layout, [
+          ["semi", "semi"],
+          ["full", "full"],
+        ])}
+        <div className="grid grid-cols-2 gap-2">
+          {number("size")}
+          {number("itemSize")}
+          {number("circleThickness")}
+          {number("activeScale", 0.05, 2)}
         </div>
-      </ListShell>
+        {color("circleColor")}
+        {color("itemBg")}
+        {color("itemColor")}
+        {color("activeBg")}
+        {color("activeColor")}
+      </PanelSection>
     </div>
   );
 }

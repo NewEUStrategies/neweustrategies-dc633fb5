@@ -187,9 +187,27 @@ function scopeCssRule(rule: string, scope: string): string {
 const SAFE_URL_RE = /^(https?:|mailto:|tel:|\/|#)/i;
 const SAFE_IMG_URL_RE = /^(https?:|data:image\/|\/)/i;
 
+const EMAIL_RE = /^[^\s@/:?#]+@[^\s@/]+\.[^\s@/]+$/;
+const DOMAIN_RE = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]|$)/u;
+
+/**
+ * „example.org" bez schematu przeglądarka czyta jako podstronę serwisu, więc
+ * link prowadził donikąd. Lustro `linkAddress` z `lib/content/linkAddress`: ten
+ * moduł nie może niczego importować (nagłówek), a zgodność obu pilnuje test.
+ */
+function completeAddress(typed: string): string {
+  const value = typed.trim();
+  if (EMAIL_RE.test(value)) return `mailto:${value}`;
+  if (value.startsWith("//")) return `https:${value}`;
+  if (DOMAIN_RE.test(value)) return `https://${value}`;
+  return value;
+}
+
+/** Adres do `href`: dopełniony (`completeAddress`) i z dozwolonym schematem. */
 export function safeUrl(raw: string | undefined, fallback = "#"): string {
   if (!raw) return fallback;
-  return SAFE_URL_RE.test(raw) ? raw : fallback;
+  const url = completeAddress(raw);
+  return SAFE_URL_RE.test(url) ? url : fallback;
 }
 
 export function safeImageUrl(raw: string | undefined): string {

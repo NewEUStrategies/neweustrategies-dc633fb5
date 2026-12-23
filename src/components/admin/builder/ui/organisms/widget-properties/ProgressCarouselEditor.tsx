@@ -1,39 +1,27 @@
-// Organism: edytor widgetu "progress-carousel" (progresywna karuzela).
-// Lista slajdów (obraz, tytuł PL/EN, opis PL/EN, link) + ustawienia globalne.
+// Organism: edytor widgetu "progress-carousel" (karuzela z paskiem postępu).
 //
-// Wygląd karuzeli (`ratio`, `accentColor`) czyta renderer (ProgressCarouselView),
-// ale panel nie miał dla nich ŻADNEJ kontrolki. Pola mieszkają w
-// `WIDGET_SCHEMAS["progress-carousel"]` i są rysowane molekułą
+// Wygląd karuzeli (`ratio`, `accentColor`) mieszka w
+// `WIDGET_SCHEMAS["progress-carousel"]` i jest rysowany molekułą
 // `SchemaFieldControl`, żeby lista wariantów proporcji nie rozjechała się
 // z mapą `RATIO_CLASS` renderera przy kolejnej zmianie.
-import { toJson } from "@/lib/builder/types";
-import type { WidgetNode, Json } from "@/lib/builder/types";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
 import {
   PROGRESS_CAROUSEL_MAX_DURATION,
   PROGRESS_CAROUSEL_MIN_DURATION,
   clampDuration,
 } from "@/lib/builder/progressCarousel";
-import { getBool, getNum } from "@/components/builder/organisms/widget-view/frame";
+import { getBool, getNum, getStr } from "@/components/builder/organisms/widget-view/frame";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
+import { PanelSection } from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { PropField, ItemFrame } from "../../atoms";
+import { Switch } from "@/components/ui/switch";
+import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
-import { ListShell } from "./ListShell";
-import { itemsOf, type Item } from "./shared";
+import { SchemaItemList } from "./SchemaItemList";
+import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-
-interface Props {
-  c: WidgetNode["content"];
-  lang: "pl" | "en";
-  setContent: (k: string, v: Json) => void;
-}
-
-const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** Pola wyglądu rysowane ze schematu (jedyne źródło etykiet i opcji). */
 const APPEARANCE_FIELDS = WIDGET_SCHEMAS["progress-carousel"] ?? [];
@@ -51,91 +39,70 @@ export const PROGRESS_CAROUSEL_EDITOR_HANDLED_KEYS: ReadonlySet<string> = new Se
   ...APPEARANCE_FIELDS.map((f) => f.key),
 ]);
 
-export function ProgressCarouselEditor({ c, lang, setContent }: Props) {
+export function ProgressCarouselEditor(props: EditorProps) {
+  const { c, lang, setContent } = props;
   const { t } = useTranslation();
   const bl = useBuilderLabel();
+  const text = (key: string) =>
+    t(`builder.progressCarouselEditor.${key}`, { lang: lang.toUpperCase() });
   const items = itemsOf(c, "items");
-  const commit = (next: Item[]) => setContent("items", toJson(next));
-  const patch = (i: number, p: Partial<Item>) =>
-    commit(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
-  const move = (i: number, dir: -1 | 1) => {
-    const j = i + dir;
-    if (j < 0 || j >= items.length) return;
-    const next = items.slice();
-    [next[i], next[j]] = [next[j], next[i]];
-    commit(next);
-  };
-  const remove = (i: number) => commit(items.filter((_, j) => j !== i));
-  const add = () =>
-    commit([
-      ...items,
-      {
-        value: `slide-${items.length + 1}`,
-        img: "",
-        href: "",
-        title_pl: `Slajd ${items.length + 1}`,
-        title_en: `Slide ${items.length + 1}`,
-        desc_pl: "",
-        desc_en: "",
-      },
-    ]);
 
   // Odczyt TAK SAMO jak `ProgressCarouselView`: czas po klamrze renderera,
   // przełączniki przez `getBool` - inaczej panel i strona rozjeżdżają się na
   // treści z importu ("true" / "false" / 0 / 1 zamiast booleanów).
   const duration = clampDuration(getNum(c, "duration", 5000));
-  const vertical = getBool(c, "vertical", false);
-  const showDesc = getBool(c, "showDesc", true);
+  const toggle = (key: "vertical" | "showDesc", fallback: boolean) => (
+    <PropField label={text(key)} inline>
+      <Switch checked={getBool(c, key, fallback)} onCheckedChange={(on) => setContent(key, on)} />
+    </PropField>
+  );
 
   return (
     <div className="space-y-3">
-      <PropField label={t("builder.progressCarouselEditor.heading", { lang: lang.toUpperCase() })}>
+      <PropField label={text("heading")}>
         <Input
-          value={strOf(c[`heading_${lang}`])}
+          value={getStr(c, `heading_${lang}`)}
           onChange={(e) => setContent(`heading_${lang}`, e.target.value)}
           className="h-8 text-xs"
         />
       </PropField>
-
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.progressCarouselEditor.duration")}>
+      <SchemaItemList
+        label={text("slides")}
+        items={items}
+        onChange={saveItems("items", props)}
+        lang={lang}
+        title="title"
+        fields={() => [
+          { key: "img", type: "image", label: text("img") },
+          { key: "title", type: "i18nText", label: text("title") },
+          { key: "desc", type: "i18nText", label: text("desc"), rows: 2 },
+          { key: "href", type: "url", label: text("href") },
+        ]}
+        create={() => ({
+          img: "",
+          href: "",
+          title_pl: `Slajd ${items.length + 1}`,
+          title_en: `Slide ${items.length + 1}`,
+          desc_pl: "",
+          desc_en: "",
+        })}
+      />
+      <PanelSection id="content.behaviour" title={text("behaviour")}>
+        <PropField label={text("duration")}>
           <ClampedNumberInput
             value={duration}
             min={PROGRESS_CAROUSEL_MIN_DURATION}
             max={PROGRESS_CAROUSEL_MAX_DURATION}
             step={500}
-            ariaLabel={t("builder.progressCarouselEditor.duration")}
             onCommit={(v) => {
               if (v !== undefined && v !== duration) setContent("duration", v);
             }}
           />
         </PropField>
-        <PropField label={t("builder.progressCarouselEditor.toggles")}>
-          <div className="flex flex-col gap-1 text-[11px]">
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={vertical}
-                onChange={(e) => setContent("vertical", e.target.checked)}
-              />
-              {t("builder.progressCarouselEditor.vertical")}
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={showDesc}
-                onChange={(e) => setContent("showDesc", e.target.checked)}
-              />
-              {t("builder.progressCarouselEditor.showDesc")}
-            </label>
-          </div>
-        </PropField>
-      </div>
-
-      <section className="space-y-2 rounded-md border border-border/70 bg-muted/20 p-2">
-        <h4 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-          {bl("Wygląd")}
-        </h4>
+        {toggle("vertical", false)}
+        {toggle("showDesc", true)}
+      </PanelSection>
+      <PanelSection id="content.appearance" title={bl("Wygląd")}>
         {APPEARANCE_FIELDS.map((field) => (
           <SchemaFieldControl
             key={field.key}
@@ -145,75 +112,7 @@ export function ProgressCarouselEditor({ c, lang, setContent }: Props) {
             setContent={setContent}
           />
         ))}
-      </section>
-
-      <ListShell title={t("builder.progressCarouselEditor.slides")} items={items} onAdd={add}>
-        <div className="space-y-2">
-          {items.map((it, i) => (
-            <ItemFrame
-              key={i}
-              title={strOf(it[`title_${lang}`]) || `#${i + 1}`}
-              onRemove={() => remove(i)}
-            >
-              <div className="mb-1 flex gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 px-1 text-[10px]"
-                  onClick={() => move(i, -1)}
-                >
-                  ↑
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 px-1 text-[10px]"
-                  onClick={() => move(i, 1)}
-                >
-                  ↓
-                </Button>
-              </div>
-              <PropField label={t("builder.progressCarouselEditor.img")}>
-                <Input
-                  value={strOf(it.img)}
-                  onChange={(e) => patch(i, { img: e.target.value })}
-                  placeholder="https://…"
-                  className="h-8 text-xs"
-                />
-              </PropField>
-              <PropField
-                label={t("builder.progressCarouselEditor.title", { lang: lang.toUpperCase() })}
-              >
-                <Input
-                  value={strOf(it[`title_${lang}`])}
-                  onChange={(e) => patch(i, { [`title_${lang}`]: e.target.value })}
-                  className="h-8 text-xs"
-                />
-              </PropField>
-              <PropField
-                label={t("builder.progressCarouselEditor.desc", { lang: lang.toUpperCase() })}
-              >
-                <Textarea
-                  value={strOf(it[`desc_${lang}`])}
-                  onChange={(e) => patch(i, { [`desc_${lang}`]: e.target.value })}
-                  rows={2}
-                  className="text-xs"
-                />
-              </PropField>
-              <PropField label={t("builder.progressCarouselEditor.href")}>
-                <Input
-                  value={strOf(it.href)}
-                  onChange={(e) => patch(i, { href: e.target.value })}
-                  placeholder="https://…"
-                  className="h-8 text-xs"
-                />
-              </PropField>
-            </ItemFrame>
-          ))}
-        </div>
-      </ListShell>
+      </PanelSection>
     </div>
   );
 }

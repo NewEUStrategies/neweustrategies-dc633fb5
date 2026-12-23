@@ -1,4 +1,4 @@
-// Molecule: section background editor (color/image/gradient/video/slideshow).
+// Molecule: section background editor (color/image/gradient/video).
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -7,7 +7,6 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import type {
   BackgroundSettings,
   BackgroundType,
@@ -24,9 +23,11 @@ import "@/lib/i18n-builder";
 interface Props {
   value: BackgroundSettings | undefined;
   onChange: (mut: (b: BackgroundSettings) => void) => void;
+  /** Film rysuje tylko zwykłe tło sekcji - nie nakładka, najechanie ani sekcja wewnętrzna. */
+  video?: boolean;
 }
 
-export function BackgroundEditor({ value, onChange }: Props) {
+export function BackgroundEditor({ value, onChange, video = false }: Props) {
   const { t } = useTranslation();
   const b = value ?? {};
   return (
@@ -47,8 +48,14 @@ export function BackgroundEditor({ value, onChange }: Props) {
             <SelectItem value="none">{t("builder.common.none")}</SelectItem>
             <SelectItem value="classic">{t("builder.background.classic")}</SelectItem>
             <SelectItem value="gradient">{t("builder.background.gradient")}</SelectItem>
-            <SelectItem value="video">{t("builder.background.video")}</SelectItem>
-            <SelectItem value="slideshow">{t("builder.background.slideshow")}</SelectItem>
+            {/* Typ bez własnego rysunku zostaje na liście tylko tam, gdzie jest
+                już zapisany - strona pokazuje z niego sam kolor. */}
+            {video || b.type === "video" ? (
+              <SelectItem value="video">{t("builder.background.video")}</SelectItem>
+            ) : null}
+            {b.type === "slideshow" ? (
+              <SelectItem value="slideshow">{t("builder.background.slideshow")}</SelectItem>
+            ) : null}
           </SelectContent>
         </Select>
       </Row>
@@ -260,7 +267,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
         </>
       )}
 
-      {b.type === "video" && (
+      {video && b.type === "video" && (
         <Row label={t("builder.background.videoUrl")}>
           <Input
             value={b.videoUrl ?? ""}
@@ -270,24 +277,6 @@ export function BackgroundEditor({ value, onChange }: Props) {
               })
             }
             className="h-8 text-xs"
-          />
-        </Row>
-      )}
-
-      {b.type === "slideshow" && (
-        <Row label={t("builder.background.slideshowImages")}>
-          <Textarea
-            rows={4}
-            value={(b.slideshowImages ?? []).join("\n")}
-            onChange={(e) =>
-              onChange((x) => {
-                x.slideshowImages = e.target.value
-                  .split("\n")
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-              })
-            }
-            className="text-xs font-mono"
           />
         </Row>
       )}

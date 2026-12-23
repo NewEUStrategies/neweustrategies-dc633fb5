@@ -60,12 +60,12 @@ export function regenerateBlockIds(blocks: Block[]): Block[] {
 function stripTags(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
+    .replace(/&amp;/gi, "&")
     .trim();
 }
 

@@ -6,6 +6,7 @@
 // (`16rem` -> `17px` psuje typografię całej strony). Oba przypadki mają tu
 // własne asercje, a nie tylko przypadkowe pokrycie linii.
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NumberInput } from "../NumberInput";
 import { StepperInput } from "../StepperInput";
@@ -264,16 +265,62 @@ describe("StepperInput - jednostki", () => {
   it("wyczyszczenie pola zapisuje undefined", () => {
     const onChange = vi.fn();
     render(<StepperInput value="16px" onChange={onChange} />);
-    fireEvent.change(value(), { target: { value: "" } });
+    enterNumber(value(), "");
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
-  it("przepuszcza wpisywanie w trakcie, bez normalizacji", () => {
+  function Host({ initial, ...props }: { initial?: string; min?: number; max?: number }) {
+    const [size, setSize] = useState<string | undefined>(initial);
+    return (
+      <>
+        <StepperInput value={size} onChange={setSize} {...props} />
+        <output>{size ?? "brak"}</output>
+      </>
+    );
+  }
+  const saved = () => screen.getByRole("status").textContent;
+  const type = (text: string) => fireEvent.change(value(), { target: { value: text } });
+
+  it("dokument dostaje długość z jednostką, a pole trzyma to, co wpisano", () => {
+    render(<Host />);
+    type("2");
+    expect([value().value, saved()]).toEqual(["2", "2px"]);
+    type("24");
+    expect([value().value, saved()]).toEqual(["24", "24px"]);
+    fireEvent.blur(value());
+    expect(value().value).toBe("24px");
+  });
+
+  it("liczba bez jednostki zachowuje jednostkę wartości, a wpisana jednostka wygrywa", () => {
+    render(<Host initial="1.5rem" />);
+    enterNumber(value(), "2");
+    expect(saved()).toBe("2rem");
+    enterNumber(value(), "2,5em");
+    expect(saved()).toBe("2.5em");
+  });
+
+  it("wartość spoza zakresu domyka po wyjściu z pola", () => {
+    render(<Host initial="10px" min={8} max={40} />);
+    type("4");
+    expect(saved()).toBe("10px");
+    type("400");
+    fireEvent.keyDown(value(), { key: "Enter" });
+    expect(saved()).toBe("40px");
+  });
+
+  it("strzałka liczy od wpisywanej właśnie wartości", () => {
+    render(<Host initial="1rem" />);
+    type("3");
+    fireEvent.keyDown(value(), { key: "ArrowUp", shiftKey: true });
+    expect([value().value, saved()]).toEqual(["13rem", "13rem"]);
+  });
+
+  it("samo przejście przez pole niczego nie zapisuje", () => {
     const onChange = vi.fn();
-    render(<StepperInput value="" onChange={onChange} />);
-    fireEvent.change(value(), { target: { value: "1.2" } });
-    // Normalizacja w locie („1.2" -> „1.2px") uniemożliwiłaby dopisanie „rem".
-    expect(onChange).toHaveBeenLastCalledWith("1.2");
+    render(<StepperInput value="120ch" onChange={onChange} />);
+    fireEvent.focus(value());
+    fireEvent.blur(value());
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("placeholder: domyślny i własny", () => {

@@ -2,7 +2,7 @@
 // pustymi polami) nie publikuje czytelnikowi instrukcji dla redaktora ani
 // martwego linku. Nowy typ widgetu wchodzi tu sam, z rejestru.
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/test/i18nReal";
 import "@/lib/i18n-builder";
@@ -77,9 +77,9 @@ async function publicProblems(
     </QueryClientProvider>,
   );
   // Dopiero po odpowiedzi bazy widać stan „pusto", w którym siedziały podpowiedzi.
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  });
+  // `waitFor`, nie `act`: karuzela z autoodtwarzaniem ciągle planuje kolejną
+  // klatkę i na obciążonej maszynie `act` nigdy by się nie skończył.
+  await waitFor(() => expect(client.isFetching()).toBe(0));
   const problems: string[] = [];
   const copy = container.cloneNode(true) as HTMLElement;
   copy.querySelectorAll("style, script").forEach((el) => el.remove());

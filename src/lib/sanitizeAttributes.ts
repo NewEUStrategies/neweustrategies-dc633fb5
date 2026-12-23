@@ -6,6 +6,7 @@
 // właściwości i sprawdzonych wartości, więc nieznany zapis nie ma jak przeżyć.
 
 import { safeCssColor } from "@/lib/blocks/inlineHtml";
+import { safeUrl } from "./sanitizePure";
 
 const TEXT_ALIGN = new Set(["left", "center", "right", "justify", "start", "end"]);
 
@@ -43,27 +44,31 @@ export function safeInlineStyle(raw: string): string {
   return [...kept].map(([property, value]) => `${property}: ${value}`).join("; ");
 }
 
-export interface LinkTarget {
+export interface SafeLink {
+  /** Pusty, gdy schemat jest niedozwolony. */
+  href: string;
   target: string;
   rel: string;
 }
 
 /**
- * `target` i `rel` linku na stronie.
+ * Link w treści. Adres bez schematu dostaje `https://`, tak jak w polach
+ * widgetów: przeglądarka robiła z niego podstronę serwisu, a serwer go gubił.
  *
  * Dawny edytor dopisywał KAŻDEMU linkowi nową kartę i `nofollow`. Przy linku do
  * własnej podstrony nie był to niczyj wybór, a wyszukiwarkom odbierał linki
  * wewnętrzne, więc ten dokładny zestaw odpada. Linki zewnętrzne zostają, jakie
  * były zapisane.
  */
-export function safeLinkTarget(href: string, target: string, rel: string): LinkTarget {
+export function safeLink(raw: string, target: string, rel: string): SafeLink {
+  const href = safeUrl(raw, "");
   const tokens = [...new Set(rel.toLowerCase().split(/\s+/).filter(Boolean))];
   const internal = /^(?:#|\/(?!\/))/.test(href);
   const editorDefault =
     target === "_blank" && [...tokens].sort().join(" ") === "nofollow noopener noreferrer";
-  if (internal && editorDefault) return { target: "", rel: "" };
+  if (internal && editorDefault) return { href, target: "", rel: "" };
 
   const safeTarget = target === "_blank" || target === "_self" ? target : "";
   if (safeTarget === "_blank" && !tokens.includes("noopener")) tokens.push("noopener");
-  return { target: safeTarget, rel: tokens.join(" ") };
+  return { href, target: safeTarget, rel: tokens.join(" ") };
 }

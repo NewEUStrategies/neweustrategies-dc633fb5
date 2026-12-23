@@ -6,6 +6,11 @@
 // angielskie w `labelsEn.ts` (sekcja „chart widget (PR2)"), a przypadki
 // `visibleWhen` w bramce `schemaVisibleWhen.test.ts`.
 import type { SchemaField } from "../schemas";
+import { parseChartData } from "@/lib/charts/csv";
+import { isSampleChart, SAMPLE_DATA_KEY } from "@/lib/charts/sampleData";
+import { defaultChartConfig } from "@/lib/charts/parse";
+import { isChartKind } from "@/lib/charts/types";
+import { VALUE_LABELS_LIMIT_KEYS, valueLabelsLimit } from "@/lib/charts/valueLabels";
 import {
   CHART_COLORS_GROUP,
   CHART_DIRECTION_OPTIONS,
@@ -18,8 +23,6 @@ import {
   capsOfKind,
   chartColorsByCategory,
   chartColorsBySeries,
-  chartHasForecast,
-  chartHasForecastBand,
   hasChartBandEdges,
 } from "./shared";
 
@@ -33,6 +36,9 @@ const drawsBand = (c: Record<string, unknown>): boolean => capsOfKind(c.kind).ba
 /** Przypis pasma: rodzaj rysuje pasmo, a pasmo ma obie krawędzie. */
 const showsBandSource = (c: Record<string, unknown>): boolean =>
   capsOfKind(c.kind).band && hasChartBandEdges(c);
+
+const chartDataOf = (c: Record<string, unknown>) =>
+  parseChartData(typeof c.data === "string" ? c.data : "");
 
 export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
@@ -71,6 +77,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Dane",
     rows: 6,
     hint: 'Arkusz otwiera się w popupie z podglądem wykresu. Format tekstowy: pierwszy wiersz "; Nazwa serii; Nazwa serii", kolejne "Kategoria; wartość; wartość" (separator ";", przecinek dziesiętny dozwolony). Zakres wklejony z Excela albo Arkuszy Google zamienia się na ten format.',
+    note: (c) => (isSampleChart(chartDataOf(c)) ? SAMPLE_DATA_KEY : null),
   },
   { key: "unit", type: "text", label: "Jednostka (np. %, mld EUR)" },
   {
@@ -81,7 +88,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "off", label: "nie" },
       { value: "on", label: "tak" },
     ],
-    visibleWhen: (c) => c.kind === "bar" || c.kind === "bar-horizontal" || !c.kind,
+    visibleWhen: (c) => capsOfKind(c.kind).stacking,
   },
   { key: "height", type: "number", label: "Wysokość (px)", min: 160, max: 640, step: 10 },
   {
@@ -92,6 +99,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "on", label: "tak" },
       { value: "off", label: "nie" },
     ],
+    visibleWhen: (c) => capsOfKind(c.kind).legend,
   },
   {
     key: "showGrid",
@@ -101,9 +109,8 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "on", label: "tak" },
       { value: "off", label: "nie" },
     ],
-    // Wykres kołowy nie ma osi, więc nie ma czego kreskować - przełącznik
-    // był tam cichym no-opem i tylko mylił autora.
-    visibleWhen: (c) => c.kind !== "pie" && c.kind !== "donut",
+    // Tarcza i mapa ciepła nie mają osi wartości, więc nie ma czego kreskować.
+    visibleWhen: (c) => capsOfKind(c.kind).grid,
   },
   {
     key: "showValues",
@@ -114,6 +121,15 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "on", label: "tak" },
     ],
     hint: "Na wykresie kołowym wartość pojawia się pod udziałem procentowym, w wycinkach od 8% wzwyż.",
+    visibleWhen: (c) => capsOfKind(c.kind).valueLabels,
+    note: (c) => {
+      const limit = valueLabelsLimit({
+        ...defaultChartConfig(),
+        ...chartDataOf(c),
+        kind: isChartKind(c.kind) ? c.kind : "bar",
+      });
+      return limit === null ? null : VALUE_LABELS_LIMIT_KEYS[limit];
+    },
   },
   {
     key: "animate",
@@ -151,6 +167,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     group: CHART_REFERENCE_GROUP,
     options: CHART_DIRECTION_OPTIONS,
     hint: "Rozstrzyga, które wyjście poza pasmo optimum jest dobrą wiadomością - kolor statusu i zmiany w tooltipie.",
+    visibleWhen: (c) => capsOfKind(c.kind).direction,
   },
   {
     key: "provenance",
@@ -334,7 +351,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     min: 2,
     step: 1,
     hint: "Puste = cały szereg jest historią. Numer 2 znaczy: prognoza od drugiej kategorii.",
-    visibleWhen: (c) => chartHasForecast(c.kind),
+    visibleWhen: (c) => capsOfKind(c.kind).forecast,
   },
   {
     key: "forecastBandPct",
@@ -344,6 +361,6 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     min: 0,
     max: 100,
     step: 1,
-    visibleWhen: (c) => chartHasForecastBand(c.kind),
+    visibleWhen: (c) => capsOfKind(c.kind).forecastBand,
   },
 ];

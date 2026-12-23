@@ -420,7 +420,7 @@ describe("StylePane - edytory stylu sekcji", () => {
   it("zapis w edytorze tła trafia do TŁA sekcji, nie do stylu", () => {
     const { node } = renderPanel();
     openTab("editorPanel.options.style");
-    fireEvent.change(selectWithOption("slideshow"), { target: { value: "classic" } });
+    fireEvent.change(selectWithOption("gradient"), { target: { value: "classic" } });
     // Tło sekcji to osobne pole węzła (`background`), a nie część `style` -
     // renderer czyta je oddzielnie razem z wariantem `backgroundHover`.
     expect(node()?.background?.type).toBe("classic");
@@ -495,7 +495,7 @@ describe("panele sekcji - przejazd po wszystkich kontrolkach", () => {
       .filter((t) => /builder.stylePane.hover/.test(t.textContent ?? ""));
     expect(inner.length).toBeGreaterThan(0);
     fireEvent.click(inner[0]);
-    fireEvent.change(selectWithOption("slideshow"), { target: { value: "gradient" } });
+    fireEvent.change(selectWithOption("gradient"), { target: { value: "gradient" } });
     expect(node()?.backgroundHover?.type).toBe("gradient");
     expect(container.textContent).not.toContain("undefined");
   });

@@ -64,6 +64,11 @@ const pl = {
       approx: "ok. {{min}} min",
     },
 
+    // Notka w kanwie buildera, dla redakcji - czytelnik jej nie widzi.
+    canvas: {
+      postOnly:
+        "Czytelnicy odsłuchają tylko treść wpisu. Na stronie i przy własnym tekście przycisk działa wyłącznie dla zespołu redakcji.",
+    },
     errors: {
       noText: "Brak tekstu do odczytania",
       signInRequired: "Zaloguj się, aby odsłuchać wersję audio.",
@@ -118,6 +123,10 @@ const en = {
       approx: "~{{min}} min",
     },
 
+    canvas: {
+      postOnly:
+        "Readers can only listen to a post. On a page or with custom text the button works for the editorial team only.",
+    },
     errors: {
       noText: "No text to read aloud",
       signInRequired: "Sign in to listen to the audio version.",

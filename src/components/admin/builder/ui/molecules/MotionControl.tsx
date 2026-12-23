@@ -110,46 +110,50 @@ export function MotionControl({ value, onChange }: Props) {
           </SelectContent>
         </Select>
       </PropField>
-      <PropField label={t("builder.motion.easing")}>
-        <Select
-          value={value?.animationEasing ?? "ease-out"}
-          onValueChange={(v) =>
-            onChange((a) => {
-              a.animationEasing = v as MotionEasing;
-            })
-          }
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {EASINGS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {t(`builder.motion.easings.${option}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </PropField>
-      <div className="grid grid-cols-2 gap-2">
-        {amount("animationDuration", t("builder.motion.duration"), "600", { step: 50 })}
-        {amount("animationDelay", t("builder.motion.delay"), "0", { step: 50 })}
-      </div>
-      {WITH_DISTANCE.includes(preset)
-        ? amount("animationDistance", t("builder.motion.distance"), "24", { max: 400, step: 4 })
-        : null}
-      <label className="flex items-center gap-2 text-[12px]">
-        <input
-          type="checkbox"
-          checked={value?.animationOnce !== false}
-          onChange={(e) =>
-            onChange((a) => {
-              a.animationOnce = e.target.checked;
-            })
-          }
-        />
-        {t("builder.motion.playOnce")}
-      </label>
+      {preset === "none" ? null : (
+        <>
+          <PropField label={t("builder.motion.easing")}>
+            <Select
+              value={value?.animationEasing ?? "ease-out"}
+              onValueChange={(v) =>
+                onChange((a) => {
+                  a.animationEasing = v as MotionEasing;
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EASINGS.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {t(`builder.motion.easings.${option}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </PropField>
+          <div className="grid grid-cols-2 gap-2">
+            {amount("animationDuration", t("builder.motion.duration"), "600", { step: 50 })}
+            {amount("animationDelay", t("builder.motion.delay"), "0", { step: 50 })}
+          </div>
+          {WITH_DISTANCE.includes(preset)
+            ? amount("animationDistance", t("builder.motion.distance"), "24", { max: 400, step: 4 })
+            : null}
+          <label className="flex items-center gap-2 text-[12px]">
+            <input
+              type="checkbox"
+              checked={value?.animationOnce !== false}
+              onChange={(e) =>
+                onChange((a) => {
+                  a.animationOnce = e.target.checked;
+                })
+              }
+            />
+            {t("builder.motion.playOnce")}
+          </label>
+        </>
+      )}
     </div>
   );
 }

@@ -16,11 +16,7 @@ import { sanitizeHtml } from "@/lib/sanitize";
 import { prepareContentForRender } from "@/lib/content/prepareContent";
 import { FootnotesList, FootnoteTooltips } from "@/components/Footnotes";
 import { formatDateTime } from "@/lib/i18n/format";
-import {
-  buildPostContext,
-  fetchPostSurroundings,
-  type PostSurroundings,
-} from "@/lib/post/currentPostContext";
+import { buildPostContext } from "@/lib/content/currentPostContext";
 import { excerptForReadingTime, resolveReadMinutes } from "@/lib/readingTime";
 import { useReadingTimeSettings } from "@/hooks/useReadingTimeSettings";
 
@@ -39,31 +35,19 @@ const COPY = {
   },
 } as const;
 
-interface PreviewData {
-  post: PreviewPostPayload | null;
-  around: PostSurroundings | null;
-}
-
-const NOT_FOUND: PreviewData = { post: null, around: null };
-
 export const Route = createFileRoute("/preview/$token")({
-  loader: async ({ params }): Promise<PreviewData> => {
+  loader: async ({ params }) => {
     // Token spoza formatu (za krótki, wklejony fragment, link z literówką) nie
     // jest awarią serwera - to po prostu nieważny link podglądu. Walidator
     // server fn odrzucał go rzutem, co dawało odpowiedź 500 i pusty ekran,
     // więc kształt sprawdzamy TUTAJ i wtedy w ogóle nie wołamy serwera.
     const token = params.token;
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return NOT_FOUND;
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return { post: null };
     try {
       const post = await fetchPreviewPost({ data: { token } });
-      if (!post) return NOT_FOUND;
-      const around = await fetchPostSurroundings({
-        authorId: post.author_id,
-        parentPageId: post.parent_page_id,
-      });
-      return { post, around };
+      return { post };
     } catch {
-      return NOT_FOUND;
+      return { post: null };
     }
   },
 
@@ -78,7 +62,7 @@ export const Route = createFileRoute("/preview/$token")({
 });
 
 function PreviewPage() {
-  const { post, around } = Route.useLoaderData() as PreviewData;
+  const { post } = Route.useLoaderData() as { post: PreviewPostPayload | null };
   const { i18n } = useTranslation();
   const lang: "pl" | "en" = i18n.language === "en" ? "en" : "pl";
   const c = COPY[lang];
@@ -121,12 +105,13 @@ function PreviewPage() {
     lang,
   });
 
-  // Bloki czytające dane wpisu (autor, data, kategorie, czas czytania…) mają
-  // pokazać recenzentowi to samo, co zobaczy czytelnik po publikacji.
+  // Bloki z tytułem, zajawką, okładką i czasem czytania pokazują recenzentowi
+  // to, co zobaczy czytelnik. Autora, daty i kategorii odczyt po tokenie nie
+  // zwraca, więc bloki, które ich potrzebują, zostają tu puste.
   const currentPostCtx = buildPostContext({
-    post: { ...post, published_at: post.published_at ?? post.publish_at },
+    post,
     readMinutes: resolveReadMinutes({
-      manual: post.read_minutes,
+      manual: null,
       sources: {
         html: prepared.html,
         docs: [prepared.builderDoc, prepared.blocksDoc],
@@ -135,12 +120,7 @@ function PreviewPage() {
       lang,
       settings: readingTime,
     }),
-    relations: {
-      author: around?.author ?? null,
-      crumbs: around?.crumbs ?? [],
-      tags: post.tags,
-      categories: post.categories,
-    },
+    relations: null,
     lang,
   });
 
@@ -171,7 +151,6 @@ function PreviewPage() {
             blocksDoc={prepared.blocksDoc}
             html={prepared.html}
             lang={lang}
-            postId={post.id}
             currentPostCtx={currentPostCtx}
           />
         </div>

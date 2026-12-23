@@ -741,6 +741,10 @@
     background-color 0.15s ease,
     color 0.15s ease;
 }
+/* Wiersz listy pozycji: cztery przyciski obok nazwy w panelu 320 px. */
+.editor-panel-item-actions > .editor-panel-icon-button {
+  width: 26px;
+}
 .editor-panel-icon-button:hover {
   background: var(--muted);
   color: var(--foreground);

@@ -120,6 +120,7 @@ import {
   useImageIntrinsicCapture,
   type ImageIntrinsicCapture,
 } from "./ui/organisms/widget-properties/useImageIntrinsicCapture";
+import type { UpdateContent } from "./ui/organisms/widget-properties/shared";
 
 /** Wymiar w pikselach; dokument dopuszcza też dowolną wartość CSS, której pole liczbowe nie pokaże. */
 const pixels = (value: number | string | undefined): number | undefined =>
@@ -156,10 +157,14 @@ export function WidgetProperties({
   /** Nazwa z trybem, którego dotyczy ustawienie, np. „Kolory (jasny)". */
   const withMode = (label: string) =>
     `${label} (${t(`builder.widgetProps.${mode === "dark" ? "modeDark" : "modeLight"}`)})`;
-  const setContent = (k: string, v: Json) =>
+  const updateContent: UpdateContent = (mut) =>
     onChange((w) => {
       w.content = w.content ?? {};
-      w.content[k] = v;
+      mut(w.content);
+    });
+  const setContent = (k: string, v: Json) =>
+    updateContent((content) => {
+      content[k] = v;
     });
   // Zapis WIELU kluczy treści w JEDNYM `onChange`, czyli jednym kroku historii
   // buildera (`updateWidget` -> jeden `history.set`). Edytory wykresu i mapy
@@ -414,6 +419,7 @@ export function WidgetProperties({
                 widget={widget}
                 lang={lang}
                 setContent={setContent}
+                updateContent={updateContent}
                 setContentPatch={setContentPatch}
                 imageCapture={imageCapture}
               />
@@ -1239,12 +1245,15 @@ export function WidgetContentFields({
   widget,
   lang,
   setContent,
+  updateContent,
   setContentPatch,
   imageCapture,
 }: {
   widget: WidgetNode;
   lang: "pl" | "en";
   setContent: (k: string, v: Json) => void;
+  /** Zmiana liczona z bieżącej treści - patrz `SliderEditor`. */
+  updateContent?: UpdateContent;
   /** Zapis wielu kluczy jako jeden krok historii - patrz `WidgetProperties`. */
   setContentPatch?: (patch: ContentPatch) => void;
   /**
@@ -1288,7 +1297,7 @@ export function WidgetContentFields({
         setContentPatch={setContentPatch}
       />
     ));
-  const custom = customContentEditor(widget, lang, setContent, imageCapture);
+  const custom = customContentEditor(widget, lang, setContent, updateContent, imageCapture);
   if (custom) {
     const leftover = unhandledSchemaFields(widget.type);
     return (
@@ -1434,24 +1443,27 @@ function customContentEditor(
   widget: WidgetNode,
   lang: "pl" | "en",
   setContent: (k: string, v: Json) => void,
+  updateContent: UpdateContent | undefined,
   imageCapture: ImageIntrinsicCapture | undefined,
 ): ReactElement | null {
   const c = widget.content;
+  // Listy pozycji zapisują się zmianą liczoną z bieżącej treści.
+  const editor = { c, lang, setContent, updateContent };
   switch (widget.type) {
     case "accordion":
-      return <AccordionEditor c={c} lang={lang} setContent={setContent} />;
+      return <AccordionEditor {...editor} />;
     case "tabs":
-      return <TabsEditor c={c} lang={lang} setContent={setContent} />;
+      return <TabsEditor {...editor} />;
     case "timeline":
-      return <TimelineEditor c={c} lang={lang} setContent={setContent} />;
+      return <TimelineEditor {...editor} />;
     case "logo-cloud":
-      return <LogoCloudEditor c={c} lang={lang} setContent={setContent} />;
+      return <LogoCloudEditor {...editor} />;
     case "progress-carousel":
-      return <ProgressCarouselEditor c={c} lang={lang} setContent={setContent} />;
+      return <ProgressCarouselEditor {...editor} />;
     case "circular-carousel":
-      return <CircularCarouselEditor c={c} lang={lang} setContent={setContent} />;
+      return <CircularCarouselEditor {...editor} />;
     case "pricing":
-      return <PricingEditor c={c} lang={lang} setContent={setContent} />;
+      return <PricingEditor {...editor} />;
     case "image":
       return (
         <ImageEditor
@@ -1464,20 +1476,11 @@ function customContentEditor(
         />
       );
     case "rated-list":
-      return <RatedListEditor c={c} lang={lang} setContent={setContent} />;
+      return <RatedListEditor {...editor} />;
     case "section-label":
       return <SectionLabelEditor c={c} lang={lang} setContent={setContent} />;
     case "slider":
-      return (
-        <SliderEditor
-          c={c}
-          lang={lang}
-          setContent={setContent}
-          typography={pickShared<WidgetTypography>(
-            widget.style?.typography as Themed<WidgetTypography> | undefined,
-          )}
-        />
-      );
+      return <SliderEditor {...editor} />;
     case "animated-heading":
       return <AnimatedHeadingEditor c={c} lang={lang} setContent={setContent} />;
     case "text-rotate":
@@ -1490,25 +1493,25 @@ function customContentEditor(
       // choć renderer je honorował.
       return <PostListEditor c={c} lang={lang} setContent={setContent} widgetType={widget.type} />;
     case "mega-menu":
-      return <MegaMenuEditor c={c} lang={lang} setContent={setContent} />;
+      return <MegaMenuEditor {...editor} />;
     case "rich-text":
       return <RichTextEditor c={c} lang={lang} setContent={setContent} />;
     case "account-link":
-      return <AccountLinkEditor c={c} lang={lang} setContent={setContent} />;
+      return <AccountLinkEditor {...editor} />;
     case "ad-slot":
       return <AdSlotEditor c={c} setContent={setContent} />;
     case "team-member":
       return <TeamMemberEditor c={c} lang={lang} setContent={setContent} />;
     case "team-member-grid":
-      return <TeamMemberGridEditor c={c} lang={lang} setContent={setContent} />;
+      return <TeamMemberGridEditor {...editor} />;
     case "author-profile-card":
       return <AuthorProfileCardEditor c={c} lang={lang} setContent={setContent} />;
     case "interactive-circle":
-      return <InteractiveCircleEditor c={c} lang={lang} setContent={setContent} />;
+      return <InteractiveCircleEditor {...editor} />;
     case "speakers":
-      return <SpeakersEditor c={c} lang={lang} setContent={setContent} />;
+      return <SpeakersEditor {...editor} />;
     case "event-schedule":
-      return <EventScheduleEditor c={c} lang={lang} setContent={setContent} />;
+      return <EventScheduleEditor {...editor} />;
     case "event-countdown":
       return <EventCountdownEditor c={c} lang={lang} setContent={setContent} />;
     case "event-countdown-card":
@@ -1516,7 +1519,7 @@ function customContentEditor(
     case "meeting-booking":
       return <MeetingBookingEditor c={c} lang={lang} setContent={setContent} />;
     case "event-sponsors":
-      return <SponsorsEditor c={c} lang={lang} setContent={setContent} />;
+      return <SponsorsEditor {...editor} />;
     case "world-map":
       return <WorldMapEditor c={c} lang={lang} setContent={setContent} />;
   }

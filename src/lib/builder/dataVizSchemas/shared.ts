@@ -155,32 +155,13 @@ export function capsOfKind(kind: unknown): KindCaps {
   return KIND_CAPS[k];
 }
 
-/** Kolor ma seria (albo panel) - wybór kolorów serii ma sens. */
-export const chartColorsBySeries = (kind: unknown): boolean => {
-  const target = capsOfKind(kind).colorTarget;
-  return target === "series" || target === "panels";
-};
+/** Kolor ma seria. Małe panele malują wszystko jedną farbą i koloru serii nie czytają. */
+export const chartColorsBySeries = (kind: unknown): boolean =>
+  capsOfKind(kind).colorTarget === "series";
 
 /** Kolor ma kategoria (wycinki tarczy) - wybiera się wycinek w akcencie. */
 export const chartColorsByCategory = (kind: unknown): boolean =>
   capsOfKind(kind).colorTarget === "category";
-
-/**
- * Prognoza: granicę historii rysuje rysownik kartezjański i wachlarz; pasmo
- * niepewności tylko linia, pole i wachlarz (`CartesianChart`: `bandPct` przy
- * `isLine`, `fanChart.ts`: droga z `forecastBandPct`).
- *
- * Indeks bazy 100 jest w rodzinie kartezjańskiej, ale `forecastFrom` nie
- * czyta ani jego rysunek, ani tabela (`indexBase.ts`: okres bazowy jest
- * jawnym wyborem autora, nie granicą prognozy) - pole byłoby tam kontrolką
- * bez skutku. Bramka `chartSchemaKindCaps.test.tsx` trzyma zbiór rodzajów
- * i dowodzi renderem, że indeks granicy nie rysuje.
- */
-export const chartHasForecast = (kind: unknown): boolean =>
-  capsOfKind(kind).family === "cartesian" && kind !== "index-base";
-
-export const chartHasForecastBand = (kind: unknown): boolean =>
-  kind === "line" || kind === "area" || kind === "fan";
 
 /**
  * Schematy barw i metody podziału kartogramu. Nazwy są KANONICZNE - te same

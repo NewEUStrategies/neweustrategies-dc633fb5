@@ -111,6 +111,13 @@ describe("RichHtmlField - wstawianie linku", () => {
     return prompt;
   }
 
+  it("adres bez https:// zapisuje się jako pełny", () => {
+    stubPrompt("www.example.org");
+    renderField();
+    fireEvent.click(screen.getByLabelText(rf("insertLink")));
+    expect(execCommand).toHaveBeenCalledWith("createLink", false, "https://www.example.org");
+  });
+
   it("pyta o adres i wstawia link", () => {
     const prompt = stubPrompt("https://neweu.test");
     renderField("<p>tekst</p>");
@@ -261,89 +268,17 @@ describe("RichHtmlField - synchronizacja wartości", () => {
   });
 });
 
-describe("RichHtmlField - rozmiar czcionki zaznaczenia", () => {
-  const sizeSelect = () => screen.getByLabelText(rf("fontSize")) as HTMLSelectElement;
-
-  it("oferuje reset i skalę rozmiarów", () => {
-    renderField();
-    const values = Array.from(sizeSelect().querySelectorAll("option")).map((o) => o.value);
-    expect(values[0]).toBe("");
-    expect(values).toContain("16px");
-    expect(values).toHaveLength(12);
-  });
-
-  it("bez zaznaczenia nic nie robi", () => {
-    const { onChange } = renderField("<p>Ala ma kota</p>");
-    window.getSelection()?.removeAllRanges();
-    fireEvent.change(sizeSelect(), { target: { value: "24px" } });
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("zaznaczenie puste (sama karetka) nic nie zmienia", () => {
-    const { onChange, editable } = renderField("<p>Ala ma kota</p>");
-    const el = editable();
-    const range = document.createRange();
-    const text = el.textContent ?? "";
-    range.setStart(el, 0);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    expect(text.length).toBeGreaterThan(0);
-    fireEvent.change(sizeSelect(), { target: { value: "24px" } });
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  /** Zaznacza całą treść pola - warunek wstępny działania rozmiaru czcionki. */
-  function selectAll(el: HTMLElement): void {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-  }
-
-  it("owija zaznaczenie w rozmiar czcionki", async () => {
-    const { onChange, editable } = renderField("<p>Ala ma kota</p>");
-    selectAll(editable());
-    fireEvent.change(sizeSelect(), { target: { value: "24px" } });
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain("font-size: 24px");
-  });
-
-  it.each([
-    ["sam rozmiar", 'style="font-size: 24px"', false],
-    ["rozmiar obok innej właściwości", 'style="font-size: 24px; color: red"', true],
-  ])("reset rozmiaru zdejmuje zagnieżdżone rozmiary: %s", async (_label, style, keepsStyle) => {
-    const { onChange, editable } = renderField(`<p><span ${style}>Ala ma kota</span></p>`);
-    selectAll(editable());
-    fireEvent.change(sizeSelect(), { target: { value: "" } });
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    const html = onChange.mock.calls.at(-1)?.[0] ?? "";
-    // Reset musi ZDJĄĆ rozmiary ze środka zaznaczenia, a nie tylko przestać
-    // dokładać nowy - inaczej „domyślnie” nic nie zmienia. Pozostałe
-    // właściwości stylu zostają nietknięte.
-    expect(html).not.toContain("font-size");
-    expect(html.includes("color")).toBe(keepsStyle);
-  });
-
+describe("RichHtmlField - pasek", () => {
   it("naciśnięcie na pasku nie zabiera fokusu polu", () => {
     renderField("<p>tekst</p>");
-    const boldEvent = fireEvent.mouseDown(screen.getByLabelText(rf("bold")));
-    const sizeEvent = fireEvent.mouseDown(sizeSelect());
     // `preventDefault` na `mousedown` to jedyny sposób, żeby klik w pasek nie
     // zgubił zaznaczenia w polu - bez tego pogrubienie nie miałoby na czym
     // zadziałać. `fireEvent` zwraca false, gdy zdarzenie zostało anulowane.
-    expect(boldEvent).toBe(false);
-    expect(sizeEvent).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByLabelText(rf("bold")))).toBe(false);
   });
 
-  it("po wyborze lista wraca na pozycję pierwszą", () => {
-    renderField("<p>Ala ma kota</p>");
-    const select = sizeSelect();
-    fireEvent.change(select, { target: { value: "24px" } });
-    // Lista jest przyciskiem akcji, nie stanem - musi wracać do „domyślnie”,
-    // inaczej pokazuje rozmiar, którego zaznaczenie już nie ma.
-    expect(select.selectedIndex).toBe(0);
+  it("nie oferuje rozmiaru czcionki, którego strona nie pokazuje", () => {
+    renderField("<p>tekst</p>");
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 });

@@ -1,6 +1,13 @@
-// Molecule: hosts TtsPlayer with auto-extracted page text or custom source.
+// Widget „Odsłuchaj". We wpisie gra nagranie wpisu (`PostListenButton`). Poza
+// wpisem i przy własnym tekście z dawnych widgetów prosi o syntezę na żywo -
+// tę serwer wykonuje tylko dla zespołu redakcji, więc kanwa o tym mówi.
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-tts-player";
 import { TtsPlayer } from "@/components/TtsPlayer";
+import { useBuilderMode } from "@/lib/content-model/editorCanvas";
+import { useCurrentPostCtx } from "@/lib/content-model/postContext";
+import { PostListenButton } from "./PostListenButton";
 
 interface Props {
   source: string;
@@ -9,13 +16,24 @@ interface Props {
   voiceId: string;
   model: string;
   nodeId: string;
+  lang: "pl" | "en";
 }
 
 /** Elementy blokowe, których granica jest granicą słowa dla lektora. */
 const BLOCK_SELECTOR =
   "p,h1,h2,h3,h4,h5,h6,li,dt,dd,blockquote,figcaption,pre,td,th,div,section,article,aside,br";
 
-export function TtsPlayerHost({ source, customText, label, voiceId, model, nodeId }: Props) {
+export function TtsPlayerHost(props: Props) {
+  const post = useCurrentPostCtx();
+  if (props.source !== "custom" && post?.kind === "post" && post.id) {
+    return <PostListenButton post={post} postId={post.id} lang={props.lang} label={props.label} />;
+  }
+  return <LiveSpeech {...props} />;
+}
+
+function LiveSpeech({ source, customText, label, voiceId, model, nodeId }: Props) {
+  const { t } = useTranslation();
+  const inCanvas = useBuilderMode() !== null;
   const hostRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(source === "custom" ? customText : "");
 
@@ -54,6 +72,11 @@ export function TtsPlayerHost({ source, customText, label, voiceId, model, nodeI
   return (
     <div ref={hostRef}>
       <TtsPlayer text={text} voiceId={voiceId} model={model} label={label} />
+      {inCanvas && (
+        <p role="note" className="mt-1 text-xs text-muted-foreground">
+          {t("ttsPlayer.canvas.postOnly")}
+        </p>
+      )}
     </div>
   );
 }

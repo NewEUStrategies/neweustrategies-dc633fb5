@@ -4,7 +4,7 @@
 // Uploady rejestrują się w bibliotece mediów (registerMediaUpload, folder
 // /widgets) - wcześniej lądowały w storage z pominięciem tabeli `media`,
 // więc były niewidoczne w bibliotece i cleanupie (higiena z audytu 13.07).
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { IMAGE_MIME, VIDEO_MIME, uploadAndRegisterMedia } from "@/lib/media/upload";
@@ -96,6 +96,14 @@ export function ImageSlot({
   const registerUpload = useServerFn(registerMediaUpload);
   const updateMeta = useServerFn(updateMediaMeta);
   const ensureFolder = useServerFn(createMediaFolder);
+
+  // Wysyłka trwa sekundy, a rodzic liczy zapis z treści, którą miał przy renderze
+  // (lista slajdów, obrazy sekcji). Zapis z chwili startu cofałby wszystko, co
+  // redaktor zmienił w międzyczasie, więc wynik idzie ostatnim znanym zapisem.
+  const latestChange = useRef(onChange);
+  useEffect(() => {
+    latestChange.current = onChange;
+  });
 
   const urlError = validateUrl(value, t);
 
@@ -189,7 +197,7 @@ export function ImageSlot({
         widgetsFolderEnsured = true;
       }
       await updateMeta({ data: { mediaId: uploaded.mediaId, folderPath: WIDGETS_FOLDER } });
-      onChange(uploaded.publicUrl);
+      latestChange.current(uploaded.publicUrl);
     } catch (e) {
       const msg = e instanceof Error ? e.message : t("builder.imageSlot.unknownError");
       setError(t("builder.imageSlot.uploadError", { msg }));

@@ -107,6 +107,14 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     visible: [{}, { variant: "card" }],
     hidden: [{ variant: "inline" }],
   },
+  // ---- pasek wiadomosci ----
+  {
+    widget: "news-ticker",
+    keys: ["separator"],
+    why: "uklad pionowy (domyslny) pokazuje jeden wpis naraz - nie ma czego rozdzielac",
+    visible: [{ direction: "horizontal" }],
+    hidden: [{}, { direction: "" }, { direction: "vertical" }],
+  },
   // ---- naglowek ----
   {
     widget: "heading",
@@ -249,10 +257,31 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "chart",
+    keys: ["showLegend"],
+    why: "legenda tylko tam, gdzie rama ja rysuje (KIND_CAPS.legend)",
+    visible: [{}, { kind: "line" }, { kind: "scatter" }, { kind: "waterfall" }],
+    hidden: [{ kind: "pie" }, { kind: "histogram" }, { kind: "heatmap" }, { kind: "fan" }],
+  },
+  {
+    widget: "chart",
+    keys: ["showValues"],
+    why: "etykiety wartosci tylko przy rodzaju, ktory je rysuje (KIND_CAPS.valueLabels)",
+    visible: [{}, { kind: "pie" }, { kind: "boxplot" }, { kind: "percent-stacked" }],
+    hidden: [{ kind: "waterfall" }, { kind: "histogram" }, { kind: "heatmap" }],
+  },
+  {
+    widget: "chart",
+    keys: ["direction"],
+    why: "kierunek wskaznika czyta tylko dymek i okno punktu linii, pola i slupkow",
+    visible: [{}, { kind: "line" }, { kind: "bar-horizontal" }],
+    hidden: [{ kind: "waterfall" }, { kind: "pie" }, { kind: "small-multiples" }],
+  },
+  {
+    widget: "chart",
     keys: ["showGrid"],
-    why: "siatka wszedzie POZA wykresami bez osi (kolowy, pierscien)",
+    why: "siatka wszedzie POZA wykresami bez osi (tarcza, mapa ciepla)",
     visible: [{}, { kind: "bar" }, { kind: "line" }],
-    hidden: [{ kind: "pie" }, { kind: "donut" }],
+    hidden: [{ kind: "pie" }, { kind: "donut" }, { kind: "heatmap" }],
   },
   {
     widget: "chart",
@@ -318,17 +347,17 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   {
     widget: "chart",
     keys: ["seriesColors"],
-    // Kolor ma seria albo panel (`KIND_CAPS.colorTarget`). Brak `kind` to
+    // Male panele maluja wszystko jedna farba. Brak `kind` to
     // slupki, wiec swiezy widget pokazuje kolory serii.
-    why: "kolory serii tylko tam, gdzie kolor ma seria albo panel",
-    visible: [
-      {},
-      { kind: "line" },
-      { kind: "scatter" },
+    why: "kolory serii tylko tam, gdzie kolor ma seria",
+    visible: [{}, { kind: "line" }, { kind: "scatter" }, { kind: "?" }],
+    hidden: [
       { kind: "small-multiples" },
-      { kind: "?" },
+      { kind: "pie" },
+      { kind: "donut" },
+      { kind: "heatmap" },
+      { kind: "histogram" },
     ],
-    hidden: [{ kind: "pie" }, { kind: "donut" }, { kind: "heatmap" }, { kind: "histogram" }],
   },
   {
     widget: "chart",
@@ -407,8 +436,10 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   // ---- czytanie na glos ----
   {
     widget: "tts",
-    keys: ["text"],
-    why: "wlasny tekst tylko wtedy, gdy zrodlem NIE jest tresc wpisu",
+    // Glos, model i nagranie wpisu ustawia sie we wpisie; ten zestaw zostaje
+    // dla widgetow, ktore maja juz wlasny tekst.
+    keys: ["source", "text", "voiceId", "model"],
+    why: "synteza wlasnego tekstu tylko w widgetach, ktore juz go maja",
     visible: [{ source: "custom" }],
     hidden: [{}, { source: "post" }],
   },

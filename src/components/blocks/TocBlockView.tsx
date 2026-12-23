@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import type { Block } from "@/lib/blocks/types";
 import type { TocColumns } from "@/lib/toc/settings";
 import { extractHeadingsFromBlockList } from "@/lib/toc/settings";
-import { useAnchorScope } from "@/lib/footnotes/anchorScope";
 import "@/lib/i18n-public";
 
 interface Props {
@@ -36,7 +35,6 @@ export function TocBlockView({
   columns = "col-1",
 }: Props) {
   const { t } = useTranslation();
-  const anchorScope = useAnchorScope();
   const L = t("blocksUi.tocTitle");
   const items = extractHeadingsFromBlockList(blocks).filter(
     (h) => h.level >= minLevel && h.level <= maxLevel,
@@ -71,10 +69,7 @@ export function TocBlockView({
       <Tag className={listCls}>
         {items.map((it, i) => (
           <li key={`${it.anchor}-${i}`} style={{ marginLeft: indent(it.level) }}>
-            <a
-              href={`#${anchorScope}${it.anchor}`}
-              className="text-foreground hover:text-primary no-underline"
-            >
+            <a href={`#${it.anchor}`} className="text-foreground hover:text-primary no-underline">
               {it.text}
             </a>
           </li>

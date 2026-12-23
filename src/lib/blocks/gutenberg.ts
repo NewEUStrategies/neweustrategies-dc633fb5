@@ -692,7 +692,7 @@ function imageMarkup(data: Record<string, Json>): string {
   return `<figure class="wp-block-image">${linked}${figcaption(text(data.caption))}</figure>`;
 }
 
-function listMarkup(data: Record<string, Json>): string {
+export function listMarkup(data: Record<string, Json>): string {
   const items = Array.isArray(data.items) ? data.items.map((item) => displayText(item)) : [];
   const levels = Array.isArray(data.levels) ? data.levels : [];
   const kinds = Array.isArray(data.itemsOrdered) ? data.itemsOrdered : [];
@@ -715,6 +715,11 @@ function listMarkup(data: Record<string, Json>): string {
   while (open.length > 0) html += `</li></${open.pop()}>`;
   const tag = data.ordered === true ? "ol" : "ul";
   return html || `<${tag}></${tag}>`;
+}
+
+export function headingMarkup(data: Record<string, Json>, attrs = ""): string {
+  const tag = `h${headingLevel(data.level)}`;
+  return `<${tag}${attrs}${tagAttr("id", text(data.anchor))}>${inlineMarkup(text(data.text))}</${tag}>`;
 }
 
 function buttonMarkup(item: Record<string, Json>): string {
@@ -790,7 +795,7 @@ function wordpressMarkup({ type, data, style }: Block): Markup | null {
           ...(anchor ? { anchor } : {}),
           ...(aligned ? { textAlign: aligned } : {}),
         },
-        html: `<h${level}${alignClass}${tagAttr("id", anchor)}>${inlineMarkup(text(data.text))}</h${level}>`,
+        html: headingMarkup(data, alignClass),
       };
     }
     case "list":

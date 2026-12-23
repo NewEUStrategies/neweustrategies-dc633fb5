@@ -47,6 +47,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Sieć powiązań": "Relationship network",
   "Biblioteka źródeł": "Source library",
   "Odsłuchaj (TTS)": "Listen (TTS)",
+  "Przycisk czyta wpis, w którym stoi. Głos ustawisz w edytorze wpisu albo w ustawieniach czytania.":
+    "The button reads the post it stands in. Choose the voice in the post editor or in the reading settings.",
   "Lista wpisów": "Post list",
   "Karuzela wpisów": "Post carousel",
   "Dołącz do nas": "Join us",

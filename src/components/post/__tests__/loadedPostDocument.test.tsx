@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import type { NextPostSummary } from "@/lib/queries/nextPost";
-import type { PostRelations } from "@/lib/post/currentPostContext";
+import type { PostRelations } from "@/lib/content/currentPostContext";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
 const h = vi.hoisted(() => ({ fetchNextPost: vi.fn(), fetchPostRelations: vi.fn() }));
@@ -20,8 +20,8 @@ vi.mock("@tanstack/react-router", async (original) => ({
 }));
 vi.mock("@/lib/queries/nextPost", () => ({ fetchNextPost: h.fetchNextPost }));
 vi.mock("@/lib/analytics/track", () => ({ trackPageView: vi.fn() }));
-vi.mock("@/lib/post/currentPostContext", async (original) => ({
-  ...(await original<typeof import("@/lib/post/currentPostContext")>()),
+vi.mock("@/lib/content/currentPostContext", async (original) => ({
+  ...(await original<typeof import("@/lib/content/currentPostContext")>()),
   fetchPostRelations: h.fetchPostRelations,
 }));
 

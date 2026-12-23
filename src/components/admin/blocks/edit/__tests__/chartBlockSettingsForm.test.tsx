@@ -166,7 +166,7 @@ describe("suwaki - wysokość i wygładzenie", () => {
   it("wygładzenie zapisane NAPISEM „0.3” pokazuje 30% - tyle, ile narysuje linia", () => {
     // Parser czyta napis liczbowy; forma czytała wyłącznie liczbę i pokazywała
     // domyślne 55%, choć podgląd obok rysował 30%.
-    renderEditor(ChartBlock, wykres({ smoothing: "0.3" }));
+    renderEditor(ChartBlock, wykres({ kind: "line", smoothing: "0.3" }));
     expect(screen.getByRole<HTMLInputElement>("slider", { name: "Wygładzenie linii" }).value).toBe(
       "30",
     );
@@ -174,7 +174,7 @@ describe("suwaki - wysokość i wygładzenie", () => {
   });
 
   it("brak wygładzenia to domyślne 55%, a suwak zapisuje UŁAMEK 0-1", () => {
-    const { changes } = renderEditor(ChartBlock, wykres());
+    const { changes } = renderEditor(ChartBlock, wykres({ kind: "line" }));
     const suwak = screen.getByRole<HTMLInputElement>("slider", { name: "Wygładzenie linii" });
     expect(suwak.value).toBe("55");
     fireEvent.change(suwak, { target: { value: "40" } });
@@ -184,7 +184,7 @@ describe("suwaki - wysokość i wygładzenie", () => {
 
 describe("pola liczbowe nie zapisują NaN", () => {
   it("pasmo niepewności: przecinek dziesiętny to liczba, śmieć i pustka zapisują 0", () => {
-    const { changes } = renderEditor(ChartBlock, wykres({ forecastBandPct: 5 }));
+    const { changes } = renderEditor(ChartBlock, wykres({ kind: "line", forecastBandPct: 5 }));
     const pasmo = pole("Pasmo niepewności ±%");
     expect(pasmo.value).toBe("5");
 
