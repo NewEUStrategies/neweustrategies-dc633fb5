@@ -131,7 +131,7 @@ export function HeroView({
                 <AppLink
                   href={secondaryHref}
                   className={[
-                    "inline-flex items-center justify-center px-5 py-3 rounded-lg border text-sm font-semibold transition-colors",
+                    "cms-button inline-flex items-center justify-center px-5 py-3 rounded-lg border text-sm font-semibold transition-colors",
                     bg
                       ? "border-white/30 text-white hover:bg-white/10"
                       : "border-border text-foreground hover:bg-muted",

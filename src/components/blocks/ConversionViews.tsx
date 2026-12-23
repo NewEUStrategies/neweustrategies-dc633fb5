@@ -257,9 +257,9 @@ export function BannerImageView({
   const subCls = theme === "light" ? "text-muted-foreground" : "text-white/85";
 
   return (
-    // `clip`, nie `hidden`: proporcja jest wtedy wysokością minimalną, więc na
-    // telefonie sekcja rośnie razem z tekstem zamiast ucinać przycisk.
-    <section className={`relative flex overflow-clip rounded-2xl ${aspectCls} ${cls ?? ""}`}>
+    // `clip` i `grid`: proporcja jest wtedy wysokością minimalną, więc na telefonie
+    // sekcja rośnie razem z tekstem. Przy `hidden` albo `flex` ucina przycisk.
+    <section className={`relative grid overflow-clip rounded-2xl ${aspectCls} ${cls ?? ""}`}>
       {image ? (
         <img
           src={image}
@@ -294,7 +294,7 @@ export function BannerImageView({
             <AppLink
               href={ctaHref}
               className={[
-                "inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors mt-2",
+                "cms-button inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors mt-2",
                 theme === "light"
                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
                   : "bg-white text-foreground hover:bg-white/90",

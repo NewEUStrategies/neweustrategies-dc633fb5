@@ -152,6 +152,8 @@ describe("BannerImageView", () => {
     expect(screen.getByText("Najważniejsze liczby")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pobierz" })).toHaveAttribute("href", "/raport");
     expect(overlay(container)).toBe("rgba(0,0,0,0.35)");
+    // Chromium: tylko ta para pozwala sekcji z proporcją urosnąć razem z tekstem.
+    expect(container.firstElementChild).toHaveClass("grid", "overflow-clip");
   });
 
   it("przyciemnienie przycięte do 0..90%, jasny motyw rozjaśnia; CTA bez adresu znika", () => {

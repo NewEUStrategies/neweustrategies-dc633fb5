@@ -304,7 +304,9 @@ export function ShareButtonsView({ networks, variant = "filled", lang = "pl", cl
           email: "email",
           copy: "copy",
         };
-        const className = `inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${variantCls(meta.color)}`;
+        // `cms-button` i `data-icon-inherit`: kolor linków i ikon z ustawień
+        // globalnych nie zastępuje koloru etykiety na tle marki.
+        const className = `cms-button inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${variantCls(meta.color)}`;
         if (n === "copy") {
           return (
             <button
@@ -312,6 +314,7 @@ export function ShareButtonsView({ networks, variant = "filled", lang = "pl", cl
               type="button"
               onClick={onCopy}
               className={className}
+              data-icon-inherit=""
               aria-label={copied ? t.copied : t.copy}
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
@@ -326,6 +329,7 @@ export function ShareButtonsView({ networks, variant = "filled", lang = "pl", cl
             target="_blank"
             rel="noopener noreferrer"
             className={className}
+            data-icon-inherit=""
             aria-label={`${t.share} ${meta.label}`}
           >
             <BrandIcon

@@ -322,17 +322,21 @@ html body[data-scroll-locked] {
   .single-post-content *,
   .post-content * {
     min-width: 0;
-    max-width: 100%;
     overflow-wrap: anywhere;
   }
 
-  :is(.blocks-content, .single-post-content, .post-content)
-    :is(img, video, iframe, canvas, svg, object) {
+  /* Blok sam podaje wymiary: obraz z klasą `object-*` wypełnia ramkę, a tabela
+     z klasą `w-full` zajmuje całą szerokość. */
+  :is(.blocks-content, .single-post-content, .post-content) *:where(:not(img[class*="object-"])) {
     max-width: 100%;
+  }
+
+  :is(.blocks-content, .single-post-content, .post-content)
+    :is(img, video, iframe, canvas, svg, object):where(:not([class*="object-"])) {
     height: auto;
   }
 
-  :is(.blocks-content, .single-post-content, .post-content) :is(pre, table) {
+  :is(.blocks-content, .single-post-content, .post-content) :is(pre, table):where(:not(.w-full)) {
     display: block;
     width: max-content;
     min-width: 100%;

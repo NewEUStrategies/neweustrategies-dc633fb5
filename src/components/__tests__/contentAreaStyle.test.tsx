@@ -147,16 +147,21 @@ describe("ContentAreaStyle: bez pobrania w hydratacji (P3.8 #3)", () => {
   });
 });
 
-describe("listy w treści wpisu", () => {
-  // Kroki, FAQ, oś czasu i cennik to listy bloków (`role="list"`). Wcięcie i
-  // punktory z tekstu ściskały ich treść do kilkudziesięciu pikseli.
-  it("punktory i wcięcia z tekstu nie wchodzą w listy bloków", () => {
+describe("style tekstu artykułu a bloki", () => {
+  /** Reguły obu arkuszy (globalnego i z ustawień treści) dla podanych znaczników. */
+  const rulesFor = (tags: string) => {
     mount(client);
     const sheet = `${readFileSync("src/styles.css", "utf8")}${css()}`.replace(
       /\/\*[\s\S]*?\*\//g,
       "",
     );
-    const rules = sheet.match(/[^{}]*\b(?:ul|ol)\b[^{}]*\{[^{}]*\}/g) ?? [];
+    return sheet.match(new RegExp(`[^{}]*\\b(?:${tags})\\b[^{}]*\\{[^{}]*\\}`, "g")) ?? [];
+  };
+
+  // Kroki, FAQ, oś czasu i cennik to listy bloków (`role="list"`). Wcięcie i
+  // punktory z tekstu ściskały ich treść do kilkudziesięciu pikseli.
+  it("punktory i wcięcia z tekstu nie wchodzą w listy bloków", () => {
+    const rules = rulesFor("ul|ol");
     const indenting = rules.filter(
       (rule) =>
         /\.(?:blocks-content|cms-rich-content)/.test(rule) &&
@@ -164,5 +169,17 @@ describe("listy w treści wpisu", () => {
     );
     expect(indenting.length).toBeGreaterThan(3);
     for (const rule of indenting) expect(rule).toContain('[role="list"]');
+  });
+
+  // Awatar opinii był spłaszczony, a lewy obraz „przed/po” pomniejszony do
+  // połowy ramki, bo wysokość obrazów z tekstu wygrywała z klasami bloku.
+  it("rozmiar obrazów z tekstu nie zmienia obrazów, które wypełniają ramkę bloku", () => {
+    const sizing = rulesFor("img|\\*").filter(
+      (rule) =>
+        /^[^{]*\.(?:blocks-content|post-content)/.test(rule) &&
+        /[{;]\s*(?:max-width|height|max-height)\s*:\s*(?:100%|auto|50vh)/.test(rule),
+    );
+    expect(sizing.length).toBeGreaterThan(2);
+    for (const rule of sizing) expect(rule).toContain('[class*="object-"]');
   });
 });

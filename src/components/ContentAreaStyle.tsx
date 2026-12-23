@@ -64,7 +64,9 @@ function contentAreaCss(s: PostLayoutSettings): string {
 .single-post-content figure.wide,
 .single-post-content figure.is-wide,
 .single-post-content img.wide { max-width: ${num(s.wide_align_max_width, "1600px")}; margin-left: auto; margin-right: auto; }
-.post-content img, .blocks-content img, .single-post-content img { max-width: 100%; height: auto; max-height: 50vh; }
+/* Klasa "object-*" = obraz wypełnia ramkę bloku (awatar, slajd, tło, "przed/po"),
+   a wymiary podaje sam blok. */
+:is(.post-content, .blocks-content, .single-post-content) img:where(:not([class*="object-"])) { max-width: 100%; height: auto; max-height: 50vh; }
 /* Obraz wyższy niż limit: pole zwęża się razem z nim. Inaczej atrybut "width"
    trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki. */
 @supports (width: calc(1px * attr(width type(<number>)))) {

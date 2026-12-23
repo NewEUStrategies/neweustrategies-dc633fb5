@@ -141,7 +141,10 @@ function Header({
       </span>
       <div className="min-w-0">
         {title && (
-          <h2 className={cx("m-0 font-semibold tracking-tight", compact ? "text-base" : "text-xl")}>
+          // `m-0!`: odstęp nagłówków artykułu spychał tytuł pod ikonę.
+          <h2
+            className={cx("m-0! font-semibold tracking-tight", compact ? "text-base" : "text-xl")}
+          >
             {title}
           </h2>
         )}
