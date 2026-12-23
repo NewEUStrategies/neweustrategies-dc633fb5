@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
@@ -23,8 +23,10 @@ import {
 import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { CAROUSEL_DEFAULTS, useCarouselDefaults } from "@/lib/theme/carouselDefaults";
 import { PropField } from "../../atoms";
-import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
+import { AuthorSection } from "../../molecules/AuthorDisplayControl";
+import { PreviewTiles } from "../../molecules/PreviewTiles";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { PostListPicker, PostPicker } from "./PostPicker";
 import { ItemFields } from "./SchemaItemList";
 import { itemText, itemsOf, saveItems, type EditorProps, type Item } from "./shared";
@@ -68,7 +70,104 @@ export function SliderEditor(props: EditorProps) {
   const navArrowStroke = asNumInRange(c.navArrowStroke, 2.25, 0.5, 4);
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <>
+          <LookSection>
+            <VariantTiles {...props} variant={variant} />
+            {variant === "multi-card"
+              ? number({
+                  key: "columns",
+                  label: text("columnsDesktop"),
+                  hint: text("responsiveHint"),
+                  min: 1,
+                  max: 4,
+                  default: 3,
+                })
+              : null}
+            {select("ratio", "ratio", SLIDER_RATIOS, "16/9")}
+            {select("rounded", "rounded", SLIDER_ROUNDED_VALUES, "md")}
+            {number({
+              key: "overlayOpacity",
+              label: text("overlay"),
+              hint: text("overlayHint"),
+              min: 0,
+              max: 1,
+              step: 0.05,
+              default: 0.45,
+            })}
+          </LookSection>
+          <PanelSection id="style.slider.arrows" title={text("navTitle")}>
+            {select("navPosition", "position", NAV_POSITIONS, "mid")}
+            {field({
+              key: "navArrowVariant",
+              type: "select",
+              label: text("arrowShape"),
+              default: "chevron",
+              options: NAV_ARROW_VARIANTS.map((v) => ({ value: v.value, label: bl(v.label) })),
+            })}
+            {select("navBgStyle", "navBgStyle", NAV_BG_STYLES, "glass")}
+            {field({
+              key: "navBgColor",
+              type: "color",
+              label: text("navBgColor"),
+              inheritedValue: "#ffffff",
+            })}
+            {field({
+              key: "navArrowColor",
+              type: "color",
+              label: text("navArrowColor"),
+              inheritedValue: "#ffffff",
+            })}
+            <PropField label={text("navSize", { px: navSizePx })}>
+              <Input
+                type="range"
+                min={28}
+                max={96}
+                step={2}
+                value={navSizePx}
+                onChange={(e) => setContent("navSizePx", Number(e.target.value))}
+                className="h-8"
+              />
+            </PropField>
+            <PropField
+              label={text("navRounded", {
+                val:
+                  navRoundedPx >= NAV_ROUNDED_FULL ? text("navRoundedFull") : `${navRoundedPx} px`,
+              })}
+            >
+              <Input
+                type="range"
+                min={0}
+                max={NAV_ROUNDED_FULL}
+                step={1}
+                value={Math.min(NAV_ROUNDED_FULL, navRoundedPx)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setContent("navRoundedPx", v >= NAV_ROUNDED_FULL ? 999 : v);
+                }}
+                className="h-8"
+              />
+            </PropField>
+            <PropField
+              label={text("arrowStroke", { val: navArrowStroke.toFixed(2) })}
+              hint={text("navHint")}
+            >
+              <Input
+                type="range"
+                min={0.5}
+                max={4}
+                step={0.25}
+                value={navArrowStroke}
+                onChange={(e) => setContent("navArrowStroke", Number(e.target.value))}
+                className="h-8"
+              />
+            </PropField>
+          </PanelSection>
+          <AuthorSection part="style" c={c} lang={lang} setContent={setContent} />
+        </>
+      }
+    >
       <PropField label={text("source")}>
         <SegmentedControl
           label={text("source")}
@@ -132,20 +231,6 @@ export function SliderEditor(props: EditorProps) {
         </>
       )}
 
-      <PanelSection id="content.slider.variant" title={text("variant")}>
-        <VariantGrid {...props} variant={variant} />
-        {variant === "multi-card"
-          ? number({
-              key: "columns",
-              label: text("columnsDesktop"),
-              hint: text("responsiveHint"),
-              min: 1,
-              max: 4,
-              default: 3,
-            })
-          : null}
-      </PanelSection>
-
       <PanelSection id="content.slider.display" title={text("displayTitle")}>
         {(["showCover", "showTitle", "showExcerpt"] as const).map((key) => (
           <SchemaFieldControl
@@ -156,10 +241,8 @@ export function SliderEditor(props: EditorProps) {
             setContent={setContent}
           />
         ))}
-        {/* Autor: WSPÓLNA kontrolka buildera - dwie niezależne osie widoczności
-            plus oba rozmiary (12 px / 20 px domyślnie). */}
-        <AuthorDisplayControl c={c} lang={lang} setContent={setContent} />
       </PanelSection>
+      <AuthorSection part="content" c={c} lang={lang} setContent={setContent} />
 
       <PanelSection id="content.behaviour" title={text("behaviour")}>
         {field({
@@ -177,88 +260,7 @@ export function SliderEditor(props: EditorProps) {
           default: themeCarousel.intervalMs,
         })}
       </PanelSection>
-
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        {select("ratio", "ratio", SLIDER_RATIOS, "16/9")}
-        {select("rounded", "rounded", SLIDER_ROUNDED_VALUES, "md")}
-        {number({
-          key: "overlayOpacity",
-          label: text("overlay"),
-          hint: text("overlayHint"),
-          min: 0,
-          max: 1,
-          step: 0.05,
-          default: 0.45,
-        })}
-      </PanelSection>
-
-      <PanelSection id="content.slider.arrows" title={text("navTitle")}>
-        {select("navPosition", "position", NAV_POSITIONS, "mid")}
-        {field({
-          key: "navArrowVariant",
-          type: "select",
-          label: text("arrowShape"),
-          default: "chevron",
-          options: NAV_ARROW_VARIANTS.map((v) => ({ value: v.value, label: bl(v.label) })),
-        })}
-        {select("navBgStyle", "navBgStyle", NAV_BG_STYLES, "glass")}
-        {field({
-          key: "navBgColor",
-          type: "color",
-          label: text("navBgColor"),
-          inheritedValue: "#ffffff",
-        })}
-        {field({
-          key: "navArrowColor",
-          type: "color",
-          label: text("navArrowColor"),
-          inheritedValue: "#ffffff",
-        })}
-        <PropField label={text("navSize", { px: navSizePx })}>
-          <Input
-            type="range"
-            min={28}
-            max={96}
-            step={2}
-            value={navSizePx}
-            onChange={(e) => setContent("navSizePx", Number(e.target.value))}
-            className="h-8"
-          />
-        </PropField>
-        <PropField
-          label={text("navRounded", {
-            val: navRoundedPx >= NAV_ROUNDED_FULL ? text("navRoundedFull") : `${navRoundedPx} px`,
-          })}
-        >
-          <Input
-            type="range"
-            min={0}
-            max={NAV_ROUNDED_FULL}
-            step={1}
-            value={Math.min(NAV_ROUNDED_FULL, navRoundedPx)}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setContent("navRoundedPx", v >= NAV_ROUNDED_FULL ? 999 : v);
-            }}
-            className="h-8"
-          />
-        </PropField>
-        <PropField
-          label={text("arrowStroke", { val: navArrowStroke.toFixed(2) })}
-          hint={text("navHint")}
-        >
-          <Input
-            type="range"
-            min={0.5}
-            max={4}
-            step={0.25}
-            value={navArrowStroke}
-            onChange={(e) => setContent("navArrowStroke", Number(e.target.value))}
-            className="h-8"
-          />
-        </PropField>
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }
 
@@ -313,7 +315,7 @@ function SlideFields({
 }
 
 /** Miniatury wariantów z prawdziwymi slajdami; bez slajdów - z ostatnimi wpisami. */
-function VariantGrid({
+function VariantTiles({
   c,
   lang,
   setContent,
@@ -347,40 +349,28 @@ function VariantGrid({
   const config = sliderConfig(c, lang, slides.length ? slides.slice(0, 3) : posts);
 
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {SLIDER_VARIANTS.map((v) => {
-        const active = v.value === variant;
-        return (
-          <div
-            key={v.value}
-            className={`relative overflow-hidden rounded-md ring-1 ${active ? "ring-2 ring-brand" : "ring-border hover:ring-brand/60"}`}
-          >
-            {/* Slajd w skali 1:2, więc widać układ, a nie wycinek tytułu. */}
-            <div inert className="relative aspect-video overflow-hidden bg-muted">
-              <div className="absolute left-0 top-0 h-[200%] w-[200%] origin-top-left scale-50 [&>*]:!h-full [&>*]:!w-full">
-                <SliderRender
-                  config={{
-                    ...config,
-                    variant: v.value,
-                    ratio: "16/9",
-                    rounded: "none",
-                    autoplay: false,
-                  }}
-                  lang={lang}
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              aria-pressed={active}
-              onClick={() => setContent("variant", v.value)}
-              className="w-full truncate border-t border-border bg-background px-2 py-1.5 text-left text-[12px] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-            >
-              {bl(v.label)}
-            </button>
+    <PreviewTiles
+      label={bl("Wariant")}
+      value={variant}
+      options={SLIDER_VARIANTS.map(({ value, label }) => ({ value, label: bl(label) }))}
+      onChange={(value) => setContent("variant", value)}
+      preview={(value) => (
+        // Slajd w skali 1:2, więc widać układ, a nie wycinek tytułu.
+        <div className="relative aspect-video overflow-hidden bg-muted">
+          <div className="absolute left-0 top-0 h-[200%] w-[200%] origin-top-left scale-50 [&>*]:!h-full [&>*]:!w-full">
+            <SliderRender
+              config={{
+                ...config,
+                variant: value,
+                ratio: "16/9",
+                rounded: "none",
+                autoplay: false,
+              }}
+              lang={lang}
+            />
           </div>
-        );
-      })}
-    </div>
+        </div>
+      )}
+    />
   );
 }

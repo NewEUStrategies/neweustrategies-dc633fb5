@@ -11,13 +11,13 @@ import {
   clampDuration,
 } from "@/lib/builder/progressCarousel";
 import { getBool, getNum, getStr } from "@/components/builder/organisms/widget-view/frame";
-import { useBuilderLabel } from "@/lib/builder/labelsEn";
-import { PanelSection } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection } from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, newItemId, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
@@ -42,7 +42,6 @@ export const PROGRESS_CAROUSEL_EDITOR_HANDLED_KEYS: ReadonlySet<string> = new Se
 export function ProgressCarouselEditor(props: EditorProps) {
   const { c, lang, setContent } = props;
   const { t } = useTranslation();
-  const bl = useBuilderLabel();
   const text = (key: string) =>
     t(`builder.progressCarouselEditor.${key}`, { lang: lang.toUpperCase() });
   const items = itemsOf(c, "items");
@@ -58,7 +57,22 @@ export function ProgressCarouselEditor(props: EditorProps) {
   );
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          {APPEARANCE_FIELDS.map((field) => (
+            <SchemaFieldControl
+              key={field.key}
+              field={field}
+              lang={lang}
+              content={c}
+              setContent={setContent}
+            />
+          ))}
+        </LookSection>
+      }
+    >
       <PropField label={text("heading")}>
         <Input
           value={getStr(c, `heading_${lang}`)}
@@ -106,17 +120,6 @@ export function ProgressCarouselEditor(props: EditorProps) {
         {toggle("vertical", false)}
         {toggle("showDesc", true)}
       </PanelSection>
-      <PanelSection id="content.appearance" title={bl("Wygląd")}>
-        {APPEARANCE_FIELDS.map((field) => (
-          <SchemaFieldControl
-            key={field.key}
-            field={field}
-            lang={lang}
-            content={c}
-            setContent={setContent}
-          />
-        ))}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

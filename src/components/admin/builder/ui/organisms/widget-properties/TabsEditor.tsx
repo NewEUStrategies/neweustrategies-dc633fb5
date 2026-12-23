@@ -1,7 +1,8 @@
 // Organism: tab content editor (HTML per language).
-import { SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { asOneOf } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
+import { EditorParts } from "../EditorParts";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
@@ -17,31 +18,37 @@ export function TabsEditor(props: EditorProps) {
   const layout = t("builder.tabsEditor.layout");
   const align = t("builder.tabsEditor.align");
   return (
-    <div className="space-y-3">
-      <PropField label={layout} hint={t(`builder.tabsEditor.${orientation}Hint`)}>
-        <SegmentedControl
-          label={layout}
-          value={orientation}
-          options={ORIENTATIONS.map((value) => ({
-            value,
-            label: t(`builder.tabsEditor.${value}`),
-          }))}
-          onChange={(value) => setContent("orientation", value)}
-        />
-      </PropField>
-      {orientation === "horizontal" ? (
-        <PropField label={align}>
-          <SegmentedControl
-            label={align}
-            value={asOneOf(c.tabAlign, ALIGNMENTS, "left")}
-            options={ALIGNMENTS.map((value) => ({
-              value,
-              label: t(`builder.tabsEditor.${value}`),
-            }))}
-            onChange={(value) => setContent("tabAlign", value)}
-          />
-        </PropField>
-      ) : null}
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <PropField label={layout} hint={t(`builder.tabsEditor.${orientation}Hint`)}>
+            <SegmentedControl
+              label={layout}
+              value={orientation}
+              options={ORIENTATIONS.map((value) => ({
+                value,
+                label: t(`builder.tabsEditor.${value}`),
+              }))}
+              onChange={(value) => setContent("orientation", value)}
+            />
+          </PropField>
+          {orientation === "horizontal" ? (
+            <PropField label={align}>
+              <SegmentedControl
+                label={align}
+                value={asOneOf(c.tabAlign, ALIGNMENTS, "left")}
+                options={ALIGNMENTS.map((value) => ({
+                  value,
+                  label: t(`builder.tabsEditor.${value}`),
+                }))}
+                onChange={(value) => setContent("tabAlign", value)}
+              />
+            </PropField>
+          ) : null}
+        </LookSection>
+      }
+    >
       <SchemaItemList
         label={t("builder.tabsEditor.title")}
         items={itemsOf(c, "tabs")}
@@ -60,6 +67,6 @@ export function TabsEditor(props: EditorProps) {
           html_en: "<p>Content…</p>",
         })}
       />
-    </div>
+    </EditorParts>
   );
 }

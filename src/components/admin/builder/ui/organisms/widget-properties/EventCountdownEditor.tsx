@@ -3,7 +3,7 @@
 // okładkę, uczestników i miejsce.
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { DateInput } from "@/components/ui/date-input";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { asOneOf, asStr } from "@/lib/content-model/contentValue";
@@ -13,6 +13,7 @@ import { getBool, getNum } from "@/components/builder/organisms/widget-view/fram
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import type { EditorProps } from "./shared";
 
 /** Rozmiary, które rysują `EventCountdownView` i `EventCountdownCardView`. */
@@ -35,7 +36,32 @@ export function EventCountdownEditor({
   const event = asStr(c.mode) === "event";
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <PropField label={text("size")}>
+            <SegmentedControl
+              label={text("size")}
+              value={asOneOf(c.size, SIZES, "md")}
+              options={SIZES.map((value) => ({ value, label: text(`size_${value}`) }))}
+              onChange={(size) => setContent("size", size)}
+            />
+          </PropField>
+          {field({ key: "showSeconds", type: "bool", label: text("showSeconds"), default: true })}
+          {card
+            ? field({
+                key: "enableAnimations",
+                type: "bool",
+                label: text("animations"),
+                hint: text("animationsHint"),
+                default: true,
+              })
+            : null}
+          {field({ key: "accentColor", type: "color", label: text("accent") })}
+        </LookSection>
+      }
+    >
       <PropField label={text("source")}>
         <SegmentedControl
           label={text("source")}
@@ -161,28 +187,6 @@ export function EventCountdownEditor({
             : null}
         </PanelSection>
       ) : null}
-
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        <PropField label={text("size")}>
-          <SegmentedControl
-            label={text("size")}
-            value={asOneOf(c.size, SIZES, "md")}
-            options={SIZES.map((value) => ({ value, label: text(`size_${value}`) }))}
-            onChange={(size) => setContent("size", size)}
-          />
-        </PropField>
-        {field({ key: "showSeconds", type: "bool", label: text("showSeconds"), default: true })}
-        {card
-          ? field({
-              key: "enableAnimations",
-              type: "bool",
-              label: text("animations"),
-              hint: text("animationsHint"),
-              default: true,
-            })
-          : null}
-        {field({ key: "accentColor", type: "color", label: text("accent") })}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

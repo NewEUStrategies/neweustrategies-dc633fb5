@@ -4,7 +4,8 @@ import "@/lib/i18n-builder";
 import { IMAGE_ALT_HINT, WIDGET_SCHEMAS, type SchemaField } from "@/lib/builder/schemas";
 import { galleryItems } from "@/lib/builder/galleryImages";
 import { toJson } from "@/lib/builder/types";
-import { SchemaFields } from "../SchemaFields";
+import { EditorParts, type EditorPart } from "../EditorParts";
+import { SchemaGroups } from "../SchemaFields";
 import { SchemaItemList } from "./SchemaItemList";
 import type { EditorProps } from "./shared";
 
@@ -15,8 +16,18 @@ const IMAGE_FIELDS: readonly SchemaField[] = [
 
 export function GalleryEditor({ c, lang, setContent, updateContent }: EditorProps) {
   const { t } = useTranslation();
+  const options = (part: EditorPart) => (
+    <SchemaGroups
+      nested
+      part={part}
+      fields={WIDGET_SCHEMAS.gallery ?? []}
+      content={c}
+      lang={lang}
+      setContent={setContent}
+    />
+  );
   return (
-    <div className="space-y-3">
+    <EditorParts look={options("style")}>
       <SchemaItemList
         label={t("builder.galleryEditor.images")}
         items={galleryItems(c.images)}
@@ -31,12 +42,7 @@ export function GalleryEditor({ c, lang, setContent, updateContent }: EditorProp
         fields={() => IMAGE_FIELDS}
         create={() => ({ src: "" })}
       />
-      <SchemaFields
-        fields={WIDGET_SCHEMAS.gallery ?? []}
-        content={c}
-        lang={lang}
-        setContent={setContent}
-      />
-    </div>
+      {options("content")}
+    </EditorParts>
   );
 }

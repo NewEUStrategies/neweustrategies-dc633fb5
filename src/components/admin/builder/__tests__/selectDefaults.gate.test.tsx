@@ -1,5 +1,6 @@
-// BRAMKA LIST WYBORU: na świeżym widgecie żadna widoczna lista nie jest pusta,
-// a to, co pokazuje przy braku zapisu, jest tym, co widzi czytelnik.
+// BRAMKA WARTOŚCI DOMYŚLNYCH: na świeżym widgecie żadna widoczna lista nie jest
+// pusta, a to, co lista, przełącznik i pole liczby pokazują przy braku zapisu,
+// jest tym, co widzi czytelnik.
 //
 // Druga część jest ważniejsza od pierwszej: `default` wpisany „żeby coś było"
 // okłamałby redaktora równie skutecznie jak pusta lista. Dlatego zapisujemy
@@ -7,9 +8,12 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { WidgetContent, WidgetType } from "@/lib/builder/types";
+import type { Json, WidgetContent, WidgetType } from "@/lib/builder/types";
+import { buildRegistrationFieldsApi } from "@/lib/auth/registrationFields";
+import { registerFormFields } from "@/lib/builder/formSchemas";
 import { WIDGETS } from "@/lib/builder/registry";
 import { WIDGET_SCHEMAS, type SchemaField } from "@/lib/builder/schemas";
+import { storedNumber, withInherited } from "@/lib/builder/schemaFieldValue";
 import { shownOption } from "@/lib/builder/shownOption";
 import { contentProbes } from "@/lib/builder/ci/settingsFidelity";
 import { WIDGET_PROBE_STATES } from "@/lib/builder/ci/settingsFidelityGate";
@@ -230,9 +234,25 @@ function panelProblems(type: WidgetType, content: WidgetContent): string[] {
   return problems;
 }
 
-describe("listy wyboru w panelu widgetu", () => {
+/** Pola widgetu; rejestracja dziedziczy ustawienia z konfiguracji całej witryny. */
+const schemaOf = (type: WidgetType): ReadonlyArray<SchemaField> =>
+  type === "register-form"
+    ? registerFormFields(buildRegistrationFieldsApi(undefined, "pl"))
+    : (WIDGET_SCHEMAS[type] ?? []);
+
+/** Wartość, którą panel pokazuje przy braku zapisu; `undefined` = pole stoi puste. */
+function shownDefault(field: SchemaField): Json | undefined {
+  if (field.type === "select") return shownOption(field, undefined);
+  if (field.type === "bool") return field.default === true;
+  if (field.type === "number" && typeof field.default === "number") {
+    return storedNumber(field, field.default);
+  }
+  return undefined;
+}
+
+describe("wartości domyślne w panelu widgetu", () => {
   for (const def of WIDGETS) {
-    const schema = WIDGET_SCHEMAS[def.type] ?? [];
+    const schema = schemaOf(def.type);
     const selects = schema.filter((f) => f.type === "select");
 
     it(`${def.type}: żadna widoczna lista nie jest pusta, a kontrolki mają własne nazwy`, () => {
@@ -241,7 +261,7 @@ describe("listy wyboru w panelu widgetu", () => {
         const blank = selects
           .filter((f) => isVisible(f, content))
           .filter((f) => {
-            const shown = shownOption(f, content[f.key]);
+            const shown = shownOption(withInherited(f, content), content[f.key]);
             return !f.options?.some((o) => o.value === shown);
           })
           .map((f) => f.key);
@@ -250,27 +270,31 @@ describe("listy wyboru w panelu widgetu", () => {
       }
     });
 
-    if (selects.length === 0) continue;
-    it(`${def.type}: pokazany wybór to ten, który widzi czytelnik`, async () => {
+    const answered = schema.filter((f) => shownDefault(f) !== undefined || f.inherited);
+    if (answered.length === 0) continue;
+    it(`${def.type}: pokazana wartość to ta, którą widzi czytelnik`, async () => {
       const states = WIDGET_PROBE_STATES[def.type] ?? [];
       const probes = contentProbes(def.defaults(), schema, "renderer", states).map(
         (p) => p.content,
       );
       const lies: string[] = [];
-      for (const content of [without(def.defaults(), selects), ...probes]) {
-        const unset = selects.filter((f) => isVisible(f, content) && !(f.key in content));
+      for (const content of [without(def.defaults(), answered), ...probes]) {
+        const unset = answered
+          .filter((f) => isVisible(f, content) && !(f.key in content))
+          .map((f) => withInherited(f, content))
+          .filter((f) => shownDefault(f) !== undefined);
         if (unset.length === 0) continue;
         const written = (fields: ReadonlyArray<SchemaField>): WidgetContent => ({
           ...content,
-          ...Object.fromEntries(fields.map((f) => [f.key, shownOption(f, undefined)])),
+          ...Object.fromEntries(fields.map((f) => [f.key, shownDefault(f) ?? ""])),
         });
         if (await sameOutput(def.type, content, written(unset))) continue;
         for (const field of unset) {
           if (!(await sameOutput(def.type, content, written([field])))) {
-            lies.push(`${field.key}="${shownOption(field, undefined)}"`);
+            lies.push(`${field.key}="${shownDefault(field)}"`);
           }
         }
-        if (lies.length === 0) lies.push("kilka list naraz");
+        if (lies.length === 0) lies.push("kilka pól naraz");
         break;
       }
       expect(lies).toEqual([]);

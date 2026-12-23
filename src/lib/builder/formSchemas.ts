@@ -8,6 +8,7 @@
 // Przełączniki mają dwa zapisy: newsletter, „Dołącz do nas" i kontakt trzymają
 // "1"/"0", formularze konta true/false. Każdy formularz czyta swój, więc panel
 // go nie zmienia. Nazwy są te same co w CMS Gutenberg (`i18n-block-forms`).
+import type { RegistrationFieldKey, RegistrationFieldsApi } from "@/lib/auth/registrationFields";
 import { accountHref } from "@/lib/content-model/accountLinks";
 import { asBool, asStr } from "@/lib/content-model/contentValue";
 // Próg czytelności zgód (RODO art. 7 ust. 2) - to samo minimum co edytor rozmiarów.
@@ -63,6 +64,10 @@ const page = (key: string, label: string, placeholder: string, extra?: Extra): S
 
 const inGroup = (group: string, fields: readonly SchemaField[]): SchemaField[] =>
   fields.map((field) => ({ ...field, group }));
+const capitalized = (key: string): string => `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+/** Ustawienia zakładki „Styl"; bez grupy stoją w sekcji „Wygląd". */
+const look = (fields: readonly SchemaField[], group?: string): SchemaField[] =>
+  fields.map((field) => ({ ...field, tab: "style", ...(group ? { group } : {}) }));
 
 const FIELDS = "Pola formularza";
 
@@ -84,7 +89,7 @@ function formField(
   row: string,
   { toggle, shown = true, required = false, texts = "both" }: FormField = {},
 ): SchemaField[] {
-  const name = `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+  const name = capitalized(key);
   const fields: SchemaField[] = [];
   if (toggle) {
     fields.push(
@@ -105,6 +110,7 @@ export const NEWSLETTER_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "variant",
     type: "select",
+    tab: "style",
     label: "Wariant",
     options: [
       { value: "icon-only", label: "sama ikona" },
@@ -127,6 +133,7 @@ export const NEWSLETTER_SCHEMA: ReadonlyArray<SchemaField> = [
     // pozostałe warianty go nie mają.
     key: "size",
     type: "number",
+    tab: "style",
     label: "Rozmiar ikony (px)",
     min: 10,
     max: 64,
@@ -162,6 +169,7 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "variant",
     type: "select",
+    tab: "style",
     default: "split",
     label: "Wariant",
     options: [
@@ -178,74 +186,72 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
     text("perk1", "Korzyść 1", { visibleWhen: joinUsHasPerks }),
     text("perk2", "Korzyść 2", { visibleWhen: joinUsHasPerks }),
     text("perk3", "Korzyść 3", { visibleWhen: joinUsHasPerks }),
-    {
-      key: "perkIconColor",
-      type: "color",
-      label: "Kolor znaku ✓",
-      hint: "Puste = kolor główny, a na obrazie biały.",
-      visibleWhen: joinUsHasPerks,
-    },
   ]),
   ...inGroup("Obraz", [
     { key: "imageUrl", type: "image", label: "Obraz", visibleWhen: joinUsHasImage },
     // Dwa klucze zamiast pary `_pl`/`_en` - tak czyta je formularz.
     { key: "imageAlt", type: "text", label: "Opis obrazu (PL)", visibleWhen: joinUsHasImage },
     { key: "imageAltEn", type: "text", label: "Opis obrazu (EN)", visibleWhen: joinUsHasImage },
-    {
-      key: "imageFit",
-      type: "select",
-      default: "cover",
-      label: "Dopasowanie obrazu",
-      options: [
-        { value: "cover", label: "wypełnij kadr (przytnij)" },
-        { value: "contain", label: "zmieść w całości" },
-      ],
-      visibleWhen: joinUsHasImage,
-    },
-    {
-      key: "imagePosition",
-      type: "focalPoint",
-      imageKey: "imageUrl",
-      label: "Punkt, który zostaje w kadrze",
-      visibleWhen: joinUsHasImage,
-    },
-    {
-      key: "imageAspect",
-      type: "select",
-      default: "auto",
-      label: "Proporcje",
-      options: [
-        { value: "auto", label: "jak kolumna obok" },
-        { value: "21/9", label: "21:9 (panorama)" },
-        { value: "16/9", label: "16:9 (wideo)" },
-        { value: "3/2", label: "3:2 (foto)" },
-        { value: "4/3", label: "4:3" },
-        { value: "1/1", label: "1:1 (kwadrat)" },
-        { value: "4/5", label: "4:5 (pion)" },
-        { value: "3/4", label: "3:4 (pion)" },
-        { value: "2/3", label: "2:3 (pion)" },
-        { value: "9/16", label: "9:16 (pion)" },
-      ],
-      visibleWhen: joinUsHasImage,
-    },
-    {
-      key: "imageOverlay",
-      type: "number",
-      label: "Przyciemnienie obrazu (%)",
-      min: 0,
-      max: 100,
-      step: 5,
-      visibleWhen: joinUsHasImage,
-    },
-    {
-      key: "imageGradient",
-      type: "text",
-      label: "Tło zamiast obrazu (CSS)",
-      placeholder: "linear-gradient(135deg, #01112f, #2563eb)",
-      hint: "Widoczne, gdy nie ma obrazu. Puste = gradient w kolorze głównym.",
-      visibleWhen: joinUsHasImage,
-    },
   ]),
+  ...look(
+    [
+      {
+        key: "imageFit",
+        type: "select",
+        default: "cover",
+        label: "Dopasowanie obrazu",
+        options: [
+          { value: "cover", label: "wypełnij kadr (przytnij)" },
+          { value: "contain", label: "zmieść w całości" },
+        ],
+        visibleWhen: joinUsHasImage,
+      },
+      {
+        key: "imagePosition",
+        type: "focalPoint",
+        imageKey: "imageUrl",
+        label: "Punkt, który zostaje w kadrze",
+        visibleWhen: joinUsHasImage,
+      },
+      {
+        key: "imageAspect",
+        type: "select",
+        default: "auto",
+        label: "Proporcje",
+        options: [
+          { value: "auto", label: "jak kolumna obok" },
+          { value: "21/9", label: "21:9 (panorama)" },
+          { value: "16/9", label: "16:9 (wideo)" },
+          { value: "3/2", label: "3:2 (foto)" },
+          { value: "4/3", label: "4:3" },
+          { value: "1/1", label: "1:1 (kwadrat)" },
+          { value: "4/5", label: "4:5 (pion)" },
+          { value: "3/4", label: "3:4 (pion)" },
+          { value: "2/3", label: "2:3 (pion)" },
+          { value: "9/16", label: "9:16 (pion)" },
+        ],
+        visibleWhen: joinUsHasImage,
+      },
+      {
+        key: "imageOverlay",
+        type: "number",
+        label: "Przyciemnienie obrazu (%)",
+        min: 0,
+        max: 100,
+        step: 5,
+        visibleWhen: joinUsHasImage,
+      },
+      {
+        key: "imageGradient",
+        type: "text",
+        label: "Tło zamiast obrazu (CSS)",
+        placeholder: "linear-gradient(135deg, #01112f, #2563eb)",
+        hint: "Widoczne, gdy nie ma obrazu. Puste = gradient w kolorze głównym.",
+        visibleWhen: joinUsHasImage,
+      },
+    ],
+    "Obraz",
+  ),
   ...inGroup(FIELDS, [
     // Jedno pole na całe nazwisko rysuje się tylko, gdy oba osobne są wyłączone.
     text("namePlaceholder", "Etykieta", {
@@ -295,7 +301,7 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
       warning: "newsletterConsentMentionsMeasurement",
     }),
   ]),
-  ...inGroup("Wygląd", [
+  ...look([
     {
       key: "bgLight",
       type: "color",
@@ -303,17 +309,27 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
       hint: "Puste = przezroczyste.",
     },
     { key: "bgDark", type: "color", label: "Tło (tryb ciemny)", hint: "Puste = przezroczyste." },
+    {
+      key: "perkIconColor",
+      type: "color",
+      label: "Kolor znaku ✓ przy korzyściach",
+      hint: "Puste = kolor główny, a na obrazie biały.",
+      visibleWhen: joinUsHasPerks,
+    },
   ]),
-  ...inGroup("Rozmiary tekstu", [
-    size("titleSize", "Tytuł (px)", 10, 96),
-    size("descriptionSize", "Podtytuł (px)", 8, 48),
-    { ...size("perkSize", "Korzyści (px)", 8, 32), visibleWhen: joinUsHasPerks },
-    size("iconSize", "Ikony (px)", 8, 40),
-    size("labelSize", "Etykiety (px)", 8, 24),
-    size("placeholderSize", "Tekst w polach (px)", 8, 24),
-    size("buttonSize", "Przycisk (px)", 8, 28),
-    size("consentSize", "Zgody (px)", CONSENT_MIN_FONT_PX, 20),
-  ]),
+  ...look(
+    [
+      size("titleSize", "Tytuł (px)", 10, 96),
+      size("descriptionSize", "Podtytuł (px)", 8, 48),
+      { ...size("perkSize", "Korzyści (px)", 8, 32), visibleWhen: joinUsHasPerks },
+      size("iconSize", "Ikony (px)", 8, 40),
+      size("labelSize", "Etykiety (px)", 8, 24),
+      size("placeholderSize", "Tekst w polach (px)", 8, 24),
+      size("buttonSize", "Przycisk (px)", 8, 28),
+      size("consentSize", "Zgody (px)", CONSENT_MIN_FONT_PX, 20),
+    ],
+    "Rozmiary tekstu",
+  ),
 ];
 
 // --- Kontakt ------------------------------------------------------------------
@@ -329,6 +345,7 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "variant",
     type: "select",
+    tab: "style",
     default: "card",
     label: "Wariant",
     options: [
@@ -367,56 +384,59 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
     digit("showNewsletterOptIn", "Zaproponuj newsletter", false),
     newsletterLabel((c) => asBool(c.showNewsletterOptIn, false)),
   ]),
-  ...inGroup("Przycisk", [
-    text("submitLabel", "Napis na przycisku"),
-    {
-      key: "buttonVariant",
-      type: "select",
-      default: "solid",
-      label: "Wygląd przycisku",
-      options: [
-        { value: "solid", label: "wypełniony" },
-        { value: "outline", label: "z obramowaniem" },
-        { value: "ghost", label: "sam tekst" },
-        { value: "gradient", label: "gradient" },
-      ],
-    },
-    {
-      key: "buttonSize",
-      type: "select",
-      default: "md",
-      label: "Rozmiar przycisku",
-      options: [
-        { value: "sm", label: "mały" },
-        { value: "md", label: "średni" },
-        { value: "lg", label: "duży" },
-      ],
-    },
-    {
-      key: "buttonPosition",
-      type: "select",
-      default: "bottom",
-      label: "Położenie przycisku",
-      options: [
-        { value: "bottom", label: "pod formularzem" },
-        { value: "inline-right", label: "obok pól" },
-      ],
-    },
-    {
-      key: "buttonAlign",
-      type: "select",
-      default: "left",
-      label: "Wyrównanie przycisku",
-      options: [
-        { value: "left", label: "do lewej" },
-        { value: "center", label: "do środka" },
-        { value: "right", label: "do prawej" },
-        { value: "full", label: "na całą szerokość" },
-      ],
-      visibleWhen: (c) => (c.buttonPosition || "bottom") === "bottom",
-    },
-  ]),
-  ...inGroup("Wygląd", [
+  text("submitLabel", "Napis na przycisku", { group: "Przycisk" }),
+  ...look(
+    [
+      {
+        key: "buttonVariant",
+        type: "select",
+        default: "solid",
+        label: "Wygląd przycisku",
+        options: [
+          { value: "solid", label: "wypełniony" },
+          { value: "outline", label: "z obramowaniem" },
+          { value: "ghost", label: "sam tekst" },
+          { value: "gradient", label: "gradient" },
+        ],
+      },
+      {
+        key: "buttonSize",
+        type: "select",
+        default: "md",
+        label: "Rozmiar przycisku",
+        options: [
+          { value: "sm", label: "mały" },
+          { value: "md", label: "średni" },
+          { value: "lg", label: "duży" },
+        ],
+      },
+      {
+        key: "buttonPosition",
+        type: "select",
+        default: "bottom",
+        label: "Położenie przycisku",
+        options: [
+          { value: "bottom", label: "pod formularzem" },
+          { value: "inline-right", label: "obok pól" },
+        ],
+      },
+      {
+        key: "buttonAlign",
+        type: "select",
+        default: "left",
+        label: "Wyrównanie przycisku",
+        options: [
+          { value: "left", label: "do lewej" },
+          { value: "center", label: "do środka" },
+          { value: "right", label: "do prawej" },
+          { value: "full", label: "na całą szerokość" },
+        ],
+        visibleWhen: (c) => (c.buttonPosition || "bottom") === "bottom",
+      },
+    ],
+    "Przycisk",
+  ),
+  ...look([
     {
       key: "columns",
       type: "select",
@@ -464,14 +484,17 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
       step: 2,
     },
   ]),
-  ...inGroup("Rozmiary tekstu", [
-    size("titleSize", "Tytuł (px)", 10, 96),
-    size("descriptionSize", "Podtytuł (px)", 8, 48),
-    size("labelSize", "Etykiety (px)", 8, 24),
-    size("placeholderSize", "Tekst w polach (px)", 8, 24),
-    size("buttonFontSize", "Przycisk (px)", 8, 28),
-    size("consentSize", "Zgody (px)", CONSENT_MIN_FONT_PX, 20),
-  ]),
+  ...look(
+    [
+      size("titleSize", "Tytuł (px)", 10, 96),
+      size("descriptionSize", "Podtytuł (px)", 8, 48),
+      size("labelSize", "Etykiety (px)", 8, 24),
+      size("placeholderSize", "Tekst w polach (px)", 8, 24),
+      size("buttonFontSize", "Przycisk (px)", 8, 28),
+      size("consentSize", "Zgody (px)", CONSENT_MIN_FONT_PX, 20),
+    ],
+    "Rozmiary tekstu",
+  ),
 ];
 
 // --- Konto: logowanie, rejestracja, hasło ----------------------------------------
@@ -481,6 +504,7 @@ const accountTexts: ReadonlyArray<SchemaField> = [
   {
     key: "variant",
     type: "select",
+    tab: "style",
     label: "Wariant",
     options: [
       { value: "card", label: "karta" },
@@ -520,17 +544,21 @@ export const LOGIN_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
   ]),
 ];
 
+/** Dawny jeden przełącznik na imię i nazwisko. */
+const orShowName = (field: SchemaField): SchemaField =>
+  field.rowRole === "show" ? { ...field, legacyKeys: ["showName"] } : field;
+
 export const REGISTER_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
   ...accountTexts,
   ...inGroup(FIELDS, [
-    ...formField("firstName", "Imię", { toggle: flag, required: true }),
-    ...formField("lastName", "Nazwisko", { toggle: flag, required: true }),
+    ...formField("firstName", "Imię", { toggle: flag }).map(orShowName),
+    ...formField("lastName", "Nazwisko", { toggle: flag }).map(orShowName),
     // E-mail i hasło są konieczne do założenia konta, więc nie mają przełącznika.
     ...formField("email", "E-mail"),
-    ...formField("phone", "Telefon", { toggle: flag, shown: false }),
-    ...formField("company", "Firma", { toggle: flag, shown: false }),
-    ...formField("job", "Stanowisko", { toggle: flag, shown: false }),
-    ...formField("linkedin", "Profil LinkedIn", { toggle: flag, shown: false }),
+    ...formField("phone", "Telefon", { toggle: flag }),
+    ...formField("company", "Firma", { toggle: flag }),
+    ...formField("job", "Stanowisko", { toggle: flag }),
+    ...formField("linkedin", "Profil LinkedIn", { toggle: flag }),
     ...formField("password", "Hasło"),
     ...formField("passwordConfirm", "Powtórz hasło", { toggle: flag, shown: false }).map((field) =>
       field.rowRole === "show" ? { ...field, legacyKeys: ["showConfirmPassword"] } : field,
@@ -556,6 +584,32 @@ export const REGISTER_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
     page("loginHref", "Strona logowania", "/login"),
   ]),
 ];
+
+const SITE_FIELDS: Readonly<Record<string, RegistrationFieldKey>> = {
+  firstName: "first_name",
+  lastName: "last_name",
+  email: "email",
+  phone: "phone",
+  company: "company",
+  job: "job",
+  linkedin: "linkedin",
+};
+
+/**
+ * Schemat rejestracji z ustawieniami całej witryny (Strona logowania, Popupy):
+ * pole, którego widget nie ustawia, działa tak jak tam - i tak pokazuje je panel.
+ */
+export function registerFormFields(site: RegistrationFieldsApi): ReadonlyArray<SchemaField> {
+  const fromSite = new Map<string, Partial<SchemaField>>(
+    Object.entries(SITE_FIELDS).flatMap(([name, key]): Array<[string, Partial<SchemaField>]> => [
+      [`show${capitalized(name)}`, { default: site.isEnabled(key) }],
+      [`require${capitalized(name)}`, { default: site.isRequired(key) }],
+      [`${name}Label`, { placeholder: site.label(key) }],
+      [`${name}Placeholder`, { placeholder: site.placeholder(key) }],
+    ]),
+  );
+  return REGISTER_FORM_SCHEMA.map((field) => ({ ...field, ...fromSite.get(field.key) }));
+}
 
 export const LOST_PASSWORD_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
   ...accountTexts,

@@ -14,6 +14,13 @@ import {
   REGISTER_FORM_SCHEMA,
   RESET_PASSWORD_FORM_SCHEMA,
 } from "./formSchemas";
+import {
+  ANIMATED_HEADING_SCHEMA,
+  SECTION_LABEL_SCHEMA,
+  TEXT_ROTATE_SCHEMA,
+} from "./headingSchemas";
+import { postListSchema } from "./postListSchema";
+import { RATED_LIST_SCHEMA } from "./ratedListSchema";
 import { MAP_REGION_OPTIONS } from "./dataVizSchemas/shared";
 import { CHART_WIDGET_SCHEMA } from "./dataVizSchemas/chart";
 import { DATA_MAP_WIDGET_SCHEMA } from "./dataVizSchemas/dataMap";
@@ -80,6 +87,9 @@ export type FieldType =
   | "eventPicker" // select wydarzenia z WEWNĘTRZNEGO modułu wydarzeń (zapisuje id)
   | "date" // data "RRRR-MM-DD" z kalendarza
   | "categories" // kategorie wpisów, adresy po przecinku (puste = wszystkie)
+  | "tags" // tagi wpisów, adresy po przecinku (puste = wszystkie)
+  | "posts" // wpisy wybierane po tytule, identyfikatory po przecinku
+  | "profile" // osoba z serwisu (zapisuje identyfikator)
   | "topics" // kategorie i tagi do wyboru przez czytelnika, lista adresów
   | "club" // klub dyskusyjny (zapisuje końcówkę adresu)
   | "clubTopic" // temat klubów (puste = wszystkie)
@@ -127,8 +137,21 @@ export interface SchemaField {
   precision?: number;
   /** Odczyt liczby, którą starsza treść trzyma jako napis; `null` = brak. */
   readNumber?: (stored: unknown) => number | null;
+  /**
+   * Zapis liczby inny niż liczba w polu: `px` = tekst („16px”), `%` = ułamek
+   * 0-1. Zakres i krok podaje się w jednostce pola.
+   */
+  unit?: "px" | "%";
   /** Optional default value used when content has no value yet. */
   default?: number | string | boolean;
+  /** Domyślna wartość albo dziedziczony kolor, gdy zależą od innych ustawień. */
+  inherited?: (
+    content: Record<string, unknown>,
+  ) => Partial<Pick<SchemaField, "default" | "inheritedValue">>;
+  /** Dla `posts`: kolejność na liście ma znaczenie. */
+  ordered?: true;
+  /** Dla tekstów: przycisk wstawiania znaczników, które strona zamienia na dane. */
+  dynamicTags?: true;
   /**
    * Dokąd prowadzi pole `url`; bez wpisu - do strony serwisu. Adresom pliku
    * i stronom zewnętrznym panel nie podpowiada podstron.
@@ -157,6 +180,8 @@ export interface SchemaField {
   recommendedSize?: (content: Record<string, unknown>) => { width: number; height: number } | null;
   /** Show only when this predicate returns true (against full content object). */
   visibleWhen?: (content: Record<string, unknown>) => boolean;
+  /** `style` = jak widget wygląda. Bez wpisu pole należy do treści - jak w `blockFields`. */
+  tab?: "style";
   /** Optional group label to visually cluster related fields in the editor. */
   group?: string;
   /**
@@ -270,12 +295,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "uppercase", label: "wersaliki" },
         { value: "serif", label: "krój szeryfowy" },
       ],
+      tab: "style",
     },
     {
       key: "gradientFrom",
       type: "color",
       label: "Gradient - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -283,6 +310,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Gradient - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -294,6 +322,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 90,
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -301,6 +330,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor podkreślenia",
       visibleWhen: (c) => c.variant === "highlight",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -308,6 +338,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor obrysu",
       visibleWhen: (c) => c.variant === "outlined",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -322,6 +353,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "xl", label: "bardzo duży" },
         { value: "display", label: "największy" },
       ],
+      tab: "style",
       group: "Rozmiary tekstu",
     },
     {
@@ -331,6 +363,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 8,
       max: 200,
       hint: "Ma pierwszeństwo przed polem „Rozmiar” i jest taki sam na każdym ekranie.",
+      tab: "style",
       group: "Rozmiary tekstu",
     },
     {
@@ -347,6 +380,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "800", label: "800" },
         { value: "900", label: "900" },
       ],
+      tab: "style",
       group: "Rozmiary tekstu",
     },
     {
@@ -356,6 +390,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 8,
       max: 120,
       hint: "Taki sam na każdym ekranie.",
+      tab: "style",
       group: "Rozmiary tekstu",
     },
     // Uwaga: `authorSizePx` / `authorAvatarSizePx` NIE należą do nagłówka.
@@ -373,6 +408,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "600", label: "600" },
         { value: "700", label: "700" },
       ],
+      tab: "style",
       group: "Rozmiary tekstu",
     },
     {
@@ -422,6 +458,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 1,
       max: 4,
       hint: "Tekst układa się w kolumny jak w gazecie.",
+      tab: "style",
     },
     {
       key: "dropCap",
@@ -432,6 +469,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "off", label: "nie" },
         { value: "on", label: "tak" },
       ],
+      tab: "style",
     },
   ],
   image: [
@@ -479,6 +517,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "frame", label: "w ramce" },
         { value: "zoom-hover", label: "powiększany po najechaniu" },
       ],
+      tab: "style",
     },
     {
       key: "objectFit",
@@ -491,6 +530,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "fill", label: "rozciągnij do kadru" },
         { value: "none", label: "rozmiar oryginalny" },
       ],
+      tab: "style",
     },
     {
       key: "ratio",
@@ -505,6 +545,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "3/4", label: "3:4" },
         { value: "9/16", label: "9:16" },
       ],
+      tab: "style",
     },
   ],
   button: [
@@ -533,12 +574,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "soft", label: "na jasnym tle" },
         { value: "link", label: "link" },
       ],
+      tab: "style",
     },
     {
       key: "gradientFrom",
       type: "color",
       label: "Gradient - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -546,6 +589,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Gradient - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -557,6 +601,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 90,
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -565,6 +610,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Kolor tła",
       visibleWhen: (c) =>
         c.variant === "primary" || c.variant === "soft" || c.variant === "outline",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -572,6 +618,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor tekstu",
       visibleWhen: (c) => c.variant !== "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -579,6 +626,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor obramowania",
       visibleWhen: (c) => c.variant === "outline",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -591,6 +639,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "md", label: "średni" },
         { value: "lg", label: "duży" },
       ],
+      tab: "style",
     },
     {
       key: "fullWidth",
@@ -601,6 +650,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "auto", label: "nie" },
         { value: "full", label: "tak" },
       ],
+      tab: "style",
     },
     {
       key: "iconName",
@@ -636,12 +686,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "wave", label: "fala" },
         { value: "space", label: "tylko odstęp (bez linii)" },
       ],
+      tab: "style",
     },
     {
       key: "iconName",
       type: "icon",
       label: "Ikona",
       visibleWhen: (c) => c.variant === "icon",
+      tab: "style",
     },
     {
       key: "thickness",
@@ -651,6 +703,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 400,
       default: 2,
       hint: "W wariancie „tylko odstęp” to wysokość pustego miejsca.",
+      tab: "style",
     },
     {
       key: "widthPct",
@@ -661,6 +714,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 100,
       visibleWhen: (c) => c.variant !== "space",
+      tab: "style",
     },
     {
       key: "align",
@@ -673,6 +727,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
       default: "center",
       visibleWhen: (c) => c.variant !== "space" && Number(c.widthPct ?? 100) < 100,
+      tab: "style",
     },
     {
       key: "color",
@@ -680,12 +735,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Kolor",
       hint: "Puste = kolor linii z motywu.",
       visibleWhen: (c) => c.variant !== "space" && c.variant !== "gradient",
+      tab: "style",
     },
     {
       key: "gradientFrom",
       type: "color",
       label: "Gradient - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -693,6 +750,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Gradient - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -700,6 +758,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor ikony",
       visibleWhen: (c) => c.variant === "icon",
+      tab: "style",
       group: "Kolory",
     },
   ],
@@ -740,7 +799,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 10,
       max: 100,
       default: 100,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "align",
@@ -752,14 +811,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "center", label: "Środek" },
         { value: "right", label: "Prawo" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "bgColor",
       type: "color",
       label: "Kolor tła",
       hint: "Puste = przezroczysty.",
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "showLabel",
@@ -770,13 +829,20 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "hide", label: "Ukryj" },
       ],
       default: "show",
-      group: "Wygląd",
+      group: "Wysokość",
     },
   ],
   counter: [
     { key: "value", type: "number", label: "Liczba", min: 0, max: 1000000 },
     { key: "from", type: "number", label: "Licz od", min: 0, max: 1000000 },
-    { key: "durationMs", type: "number", label: "Czas liczenia (ms)", min: 200, max: 10000 },
+    {
+      key: "durationMs",
+      type: "number",
+      label: "Czas liczenia (ms)",
+      min: 200,
+      max: 10000,
+      tab: "style",
+    },
     { key: "prefix", type: "text", label: "Znak przed liczbą" },
     { key: "suffix", type: "text", label: "Znak po liczbie" },
     { key: "delimiter", type: "text", label: "Separator tysięcy" },
@@ -792,16 +858,16 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "center", label: "Środek" },
         { value: "right", label: "Prawa" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
-    { key: "accentColor", type: "color", label: "Kolor liczby", group: "Wygląd" },
+    { key: "accentColor", type: "color", label: "Kolor liczby", tab: "style" },
     {
       key: "numberSize",
       type: "number",
       label: "Rozmiar liczby (px)",
       min: 20,
       max: 200,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "labelSize",
@@ -809,7 +875,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Rozmiar etykiety (px)",
       min: 10,
       max: 40,
-      group: "Wygląd",
+      tab: "style",
     },
   ],
   video: [
@@ -863,10 +929,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "21/9", label: "21:9" },
         { value: "9/16", label: "9:16 (pion)" },
       ],
+      tab: "style",
     },
   ],
   gallery: [
-    { key: "columns", type: "number", label: "Liczba kolumn", min: 1, max: 6, default: 3 },
+    {
+      key: "columns",
+      type: "number",
+      label: "Liczba kolumn",
+      min: 1,
+      max: 6,
+      default: 3,
+      tab: "style",
+    },
     {
       key: "variant",
       type: "select",
@@ -878,6 +953,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "carousel", label: "karuzela" },
         { value: "polaroid", label: "polaroid" },
       ],
+      tab: "style",
     },
     {
       key: "gap",
@@ -891,6 +967,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "md", label: "średni" },
         { value: "lg", label: "duży" },
       ],
+      tab: "style",
     },
     {
       key: "lightbox",
@@ -902,7 +979,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   ],
   icon: [
     { key: "name", type: "icon", label: "Ikona" },
-    { key: "size", type: "number", label: "Rozmiar (px)", min: 8, max: 256 },
+    { key: "size", type: "number", label: "Rozmiar (px)", min: 8, max: 256, tab: "style" },
     {
       key: "variant",
       type: "select",
@@ -915,6 +992,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "soft", label: "na jasnym tle" },
         { value: "outlined", label: "obrysowana" },
       ],
+      tab: "style",
     },
     {
       key: "spin",
@@ -927,6 +1005,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "pulse", label: "pulsowanie" },
         { value: "bounce", label: "skakanie" },
       ],
+      tab: "style",
     },
   ],
   map: [
@@ -941,6 +1020,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "4/3", label: "4:3" },
         { value: "1/1", label: "1:1" },
       ],
+      tab: "style",
     },
   ],
   chart: CHART_WIDGET_SCHEMA,
@@ -962,14 +1042,17 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "world", label: "cały świat" },
       ],
       hint: "Dopasowanie przybliża mapę do punktów, żeby łuki wypełniły kadr zamiast tonąć w oceanie.",
+      tab: "style",
     },
     {
       key: "showLabels",
       type: "bool",
+      default: true,
       label: "Pokaż nazwy przy punktach",
       hint: "Wyłączone = same znaczniki. Nazwy przeczyta wtedy czytnik ekranu.",
+      tab: "style",
     },
-    { key: "animate", type: "bool", label: "Animuj rysowanie łuków" },
+    { key: "animate", type: "bool", default: true, label: "Animuj rysowanie łuków" },
     {
       key: "animationDuration",
       type: "number",
@@ -982,6 +1065,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "loop",
       type: "bool",
+      default: true,
       label: "Powtarzaj w pętli",
       hint: "Wyłączone: łuki rysują się raz i zostają.",
       visibleWhen: (c) => asBool(c.animate, true),
@@ -1007,6 +1091,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
@@ -1021,7 +1106,15 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: 'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0.',
     },
     { key: "unit", type: "text", label: "Jednostka", placeholder: "np. mld m³" },
-    { key: "height", type: "number", label: "Wysokość (px)", min: 160, max: 640, step: 10 },
+    {
+      key: "height",
+      type: "number",
+      label: "Wysokość (px)",
+      min: 160,
+      max: 640,
+      step: 10,
+      tab: "style",
+    },
     {
       key: "animate",
       type: "select",
@@ -1031,6 +1124,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
@@ -1051,6 +1145,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0,
       max: 20,
       hint: "0 = pierwsza kolumna z danymi. Puste = bez wyróżnienia.",
+      tab: "style",
     },
     {
       key: "showBars",
@@ -1061,6 +1156,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
@@ -1085,6 +1181,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
@@ -1143,7 +1240,15 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       rows: 5,
       hint: 'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor.',
     },
-    { key: "height", type: "number", label: "Wysokość (px)", min: 240, max: 720, step: 20 },
+    {
+      key: "height",
+      type: "number",
+      label: "Wysokość (px)",
+      min: 240,
+      max: 720,
+      step: 20,
+      tab: "style",
+    },
     {
       key: "animate",
       type: "select",
@@ -1153,6 +1258,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
@@ -1196,6 +1302,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "on", label: "tak" },
         { value: "off", label: "nie" },
       ],
+      tab: "style",
     },
     { key: "source", type: "i18nText", label: "Źródło danych" },
   ],
@@ -1311,13 +1418,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       visibleWhen: readsCustomText,
     },
   ],
-  // "post-list" i "carousel" NIE MAJA tu schematu i to jest celowe:
-  // `WidgetProperties.ContentFields` obsluguje oba typy dedykowanym edytorem
-  // (`PostListEditor`) i wraca z niego zanim dojdzie do renderu schematu.
-  // Deklaracje, ktore tu wczesniej stały, byly martwe - nikt ich nie renderowal
-  // (a pole `carousel.autoplay` bylo martwe podwojnie: takze niekonsumowane
-  // przez widok). Ustawienia obu widgetow, z autoodtwarzaniem karuzeli wlacznie,
-  // zyja w `PostListEditor` + `postListCarousel.ts`.
+  "post-list": postListSchema("post-list"),
+  carousel: postListSchema("carousel"),
+  "rated-list": RATED_LIST_SCHEMA,
   newsletter: NEWSLETTER_SCHEMA,
   cta: [
     { key: "title", type: "i18nText", label: "Tytuł" },
@@ -1336,12 +1439,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "bar", label: "wąski pasek" },
         { value: "card", label: "karta z cieniem" },
       ],
+      tab: "style",
     },
     {
       key: "ctaBgFrom",
       type: "color",
       label: "Tło - kolor 1",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -1349,6 +1454,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Tło - kolor 2",
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -1360,6 +1466,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 5,
       default: 135,
       visibleWhen: (c) => c.variant === "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -1367,24 +1474,28 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor tła",
       visibleWhen: (c) => c.variant !== "gradient",
+      tab: "style",
       group: "Kolory",
     },
     {
       key: "ctaTextColor",
       type: "color",
       label: "Kolor tekstu",
+      tab: "style",
       group: "Kolory",
     },
     {
       key: "ctaBtnBg",
       type: "color",
       label: "Przycisk - tło",
+      tab: "style",
       group: "Kolory",
     },
     {
       key: "ctaBtnText",
       type: "color",
       label: "Przycisk - tekst",
+      tab: "style",
       group: "Kolory",
     },
     {
@@ -1397,6 +1508,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "center", label: "do środka" },
         { value: "between", label: "tekst i przycisk po bokach" },
       ],
+      tab: "style",
     },
   ],
   donations: [
@@ -1413,6 +1525,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "inline-bar", label: "wąski pasek" },
         { value: "thermometer", label: "termometr" },
       ],
+      tab: "style",
     },
     { key: "title", type: "i18nText", label: "Tytuł" },
     {
@@ -1480,6 +1593,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "accent",
       type: "color",
       label: "Kolor akcentu",
+      tab: "style",
     },
     {
       key: "mode",
@@ -1522,7 +1636,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "variant",
       type: "select",
       default: "text",
-      label: "Wygląd",
+      label: "Wariant",
       options: [
         { value: "text", label: "tekst" },
         { value: "underline", label: "podkreślony" },
@@ -1530,6 +1644,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "primary", label: "przycisk wypełniony" },
         { value: "outline", label: "przycisk z obramowaniem" },
       ],
+      tab: "style",
     },
     {
       key: "iconName",
@@ -1554,6 +1669,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "quote", label: "z dużym cudzysłowem" },
         { value: "centered", label: "wyśrodkowany" },
       ],
+      tab: "style",
     },
   ],
   "team-member": [
@@ -1638,7 +1754,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor stanowiska",
       hint: "Puste = kolor główny.",
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "overlayAlpha",
@@ -1647,7 +1763,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0,
       max: 1,
       step: 0.05,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "cardMaxWidth",
@@ -1656,7 +1772,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 120,
       max: 1000,
       hint: "Puste = cała szerokość kolumny. Ta sama liczba daje karty jednakowej wielkości w układach o różnej liczbie kolumn.",
-      group: "Wygląd",
+      tab: "style",
     },
   ],
   // Karta trasy: mapa w tle, tytuł + autor, wielki dystans, polubienie.
@@ -1695,7 +1811,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "clampLines",
       type: "number",
       label: "Najwięcej wierszy zajawki",
-      group: "Wygląd",
+      tab: "style",
       min: 1,
       max: 6,
       step: 1,
@@ -1705,7 +1821,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayColor",
       type: "color",
       label: "Kolor nakładki",
-      group: "Wygląd",
+      tab: "style",
       inheritedValue: "#111827",
       hint: "Przyciemnienie sprawia, że biały tekst na zdjęciu da się przeczytać.",
     },
@@ -1713,7 +1829,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayAlphaTop",
       type: "number",
       label: "Krycie nakładki u góry (0-1)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1723,7 +1839,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayAlphaBottom",
       type: "number",
       label: "Krycie nakładki u dołu (0-1)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1733,7 +1849,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "mediaMinHeight",
       type: "number",
       label: "Wysokość kadru nad treścią (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 720,
       step: 8,
@@ -1743,7 +1859,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "radius",
       type: "number",
       label: "Zaokrąglenie (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 48,
       step: 1,
@@ -1753,7 +1869,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "maxWidth",
       type: "number",
       label: "Największa szerokość (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1200,
       step: 8,
@@ -1763,8 +1879,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "hoverLift",
       type: "bool",
+      default: true,
       label: "Cień po najechaniu",
-      group: "Wygląd",
+      tab: "style",
     },
   ],
   // Karta promocyjna: okładka pod nakładką, tytuł/podtytuł i przycisk CTA.
@@ -1842,6 +1959,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Proporcje kadru",
       group: "Obraz",
       options: PROMO_CARD_RATIO_OPTIONS,
+      tab: "style",
     },
     {
       key: "heightPx",
@@ -1853,6 +1971,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 8,
       default: 288,
       visibleWhen: (c) => c.ratio === "auto",
+      tab: "style",
     },
     {
       key: "maxWidth",
@@ -1864,6 +1983,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 8,
       default: 512,
       hint: "0 = cała szerokość kolumny. Od tej liczby zależy zalecany rozmiar okładki.",
+      tab: "style",
     },
     {
       key: "fit",
@@ -1875,6 +1995,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "cover", label: "wypełnij kadr (przytnij)" },
         { value: "contain", label: "zmieść w całości" },
       ],
+      tab: "style",
     },
     {
       key: "imagePosition",
@@ -1889,12 +2010,13 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "left", label: "lewo" },
         { value: "right", label: "prawo" },
       ],
+      tab: "style",
     },
     {
       key: "overlayColor",
       type: "color",
       label: "Kolor nakładki",
-      group: "Wygląd",
+      tab: "style",
       inheritedValue: "#0B1220",
       hint: "Przyciemnienie sprawia, że biały tekst na zdjęciu da się przeczytać.",
     },
@@ -1902,7 +2024,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayAlphaTop",
       type: "number",
       label: "Krycie nakładki u góry (0-1)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1912,7 +2034,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlayAlphaBottom",
       type: "number",
       label: "Krycie nakładki u dołu (0-1)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -1922,7 +2044,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "radius",
       type: "number",
       label: "Zaokrąglenie (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 48,
       step: 1,
@@ -1933,7 +2055,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "select",
       default: "left",
       label: "Wyrównanie treści",
-      group: "Wygląd",
+      tab: "style",
       options: [
         { value: "left", label: "do lewej" },
         { value: "center", label: "do środka" },
@@ -1943,28 +2065,28 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "textColor",
       type: "color",
       label: "Kolor tekstu",
-      group: "Wygląd",
+      tab: "style",
       inheritedValue: "#FFFFFF",
     },
     {
       key: "buttonBg",
       type: "color",
       label: "Tło przycisku",
-      group: "Wygląd",
+      tab: "style",
       hint: "Puste = kolor główny.",
     },
     {
       key: "buttonTextColor",
       type: "color",
       label: "Kolor tekstu przycisku",
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "hover",
       type: "select",
       default: "zoom-in",
       label: "Okładka po najechaniu",
-      group: "Wygląd",
+      tab: "style",
       options: [
         { value: "zoom-in", label: "zbliżenie okładki" },
         { value: "zoom-out", label: "oddalenie okładki" },
@@ -1978,7 +2100,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "select",
       default: "fade",
       label: "Pojawianie się",
-      group: "Wygląd",
+      tab: "style",
       options: [
         { value: "fade", label: "przenikanie" },
         { value: "zoom", label: "przenikanie + zbliżenie" },
@@ -2032,6 +2154,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showLikes",
       type: "bool",
+      default: true,
       label: "Pokaż polubienia",
       hint: "Polubienie zapamiętuje tylko przeglądarka czytelnika - nie sumuje się między osobami.",
       group: "Polubienia",
@@ -2051,20 +2174,20 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "color",
       label: "Kolor po polubieniu",
       inheritedValue: "#ef4444",
-      group: "Polubienia",
+      tab: "style",
     },
     {
       key: "overlayColor",
       type: "color",
       label: "Kolor nakładki",
-      group: "Wygląd",
+      tab: "style",
       hint: "Puste = kolor główny. Przyciemnienie sprawia, że biały tekst na zdjęciu da się przeczytać.",
     },
     {
       key: "overlayAlpha",
       type: "number",
       label: "Krycie nakładki (0-1)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1,
       step: 0.05,
@@ -2074,7 +2197,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "minHeight",
       type: "number",
       label: "Wysokość karty (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 120,
       max: 720,
       step: 8,
@@ -2084,7 +2207,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "maxWidth",
       type: "number",
       label: "Największa szerokość (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 1200,
       step: 8,
@@ -2095,7 +2218,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "radius",
       type: "number",
       label: "Zaokrąglenie (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 48,
       step: 1,
@@ -2105,7 +2228,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "distanceSizePx",
       type: "number",
       label: "Rozmiar dystansu (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 24,
       max: 200,
       step: 2,
@@ -2115,14 +2238,16 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "bool",
+      default: true,
       label: "Animuj pojawianie się",
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "hoverLift",
       type: "bool",
+      default: true,
       label: "Powiększaj po najechaniu",
-      group: "Wygląd",
+      tab: "style",
     },
   ],
   // Karta profilu autora: prezentacja współdzielona z wariantem `profile`
@@ -2215,7 +2340,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "imageSize",
       type: "number",
       label: "Zdjęcie (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 200,
       max: 720,
       step: 10,
@@ -2226,7 +2351,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "overlap",
       type: "number",
       label: "Nachodzenie karty na zdjęcie (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 0,
       max: 200,
       step: 5,
@@ -2236,7 +2361,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "cardMaxWidth",
       type: "number",
       label: "Największa szerokość (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 480,
       max: 1600,
       step: 20,
@@ -2246,7 +2371,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "shadow",
       type: "select",
       label: "Cień",
-      group: "Wygląd",
+      tab: "style",
       options: [
         { value: "none", label: "brak" },
         { value: "sm", label: "delikatny" },
@@ -2260,7 +2385,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "socialStyle",
       type: "select",
       label: "Wygląd ikon",
-      group: "Wygląd",
+      tab: "style",
       options: [
         { value: "solid", label: "wypełnione" },
         { value: "outline", label: "same ramki" },
@@ -2271,7 +2396,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "socialSize",
       type: "number",
       label: "Ikony profili (px)",
-      group: "Wygląd",
+      tab: "style",
       min: 28,
       max: 72,
       step: 2,
@@ -2281,7 +2406,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "mobileAlign",
       type: "select",
       label: "Wyrównanie na telefonie",
-      group: "Wygląd",
+      tab: "style",
       options: [
         { value: "center", label: "wyśrodkowane" },
         { value: "left", label: "do lewej" },
@@ -2291,8 +2416,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "bool",
+      default: true,
       label: "Animuj pojawianie się",
-      group: "Wygląd",
+      tab: "style",
     },
   ],
   // "Speakers" ma dedykowany edytor (SpeakersEditor) - schema pusta, żeby
@@ -2398,7 +2524,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
       group: "Co pokazać",
     },
-    { key: "accentColor", type: "color", label: "Kolor akcentu" },
+    { key: "accentColor", type: "color", label: "Kolor akcentu", tab: "style" },
     { key: "href", type: "url", label: "Link przycisku", group: "Dodatkowy przycisk" },
     { key: "ctaLabel", type: "i18nText", label: "Napis na przycisku", group: "Dodatkowy przycisk" },
   ],
@@ -2408,7 +2534,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     { key: "heading", type: "i18nText", label: "Tytuł", placeholder: "Brief projektu" },
     { key: "intro", type: "i18nText", label: "Wstęp" },
     { key: "submitLabel", type: "i18nText", label: "Napis na przycisku" },
-    { key: "accentColor", type: "color", label: "Kolor akcentu" },
+    { key: "accentColor", type: "color", label: "Kolor akcentu", tab: "style" },
     {
       key: "showStepIndicator",
       type: "select",
@@ -2448,12 +2574,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "1/1", label: "1:1 (kwadrat)" },
       ],
       hint: "Kształt obrazu na telefonie i tablecie.",
+      tab: "style",
     },
     {
       key: "accentColor",
       type: "color",
       label: "Kolor akcentu",
       hint: "Kolor paska postępu. Puste = kolor główny.",
+      tab: "style",
     },
   ],
   // Lista kart ma własny edytor (CircularCarouselEditor); te pola czyta
@@ -2466,7 +2594,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 3,
       max: 7,
       default: 5,
-      group: "Wygląd",
+      tab: "style",
       hint: "Nieparzysta, od 3 do 7.",
     },
     {
@@ -2476,7 +2604,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 40,
       max: 600,
       default: 220,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "radiusY",
@@ -2485,14 +2613,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 40,
       max: 600,
       default: 100,
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "accentColor",
       type: "color",
       label: "Kolor akcentu",
       hint: "Ramka wybranej karty, licznik i kropki. Puste = kolor główny.",
-      group: "Wygląd",
+      tab: "style",
     },
   ],
   "meeting-booking": [],
@@ -2651,7 +2779,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "cards", label: "Karty" },
         { value: "list", label: "Lista" },
       ],
-      group: "Wygląd",
+      tab: "style",
     },
     {
       key: "columns",
@@ -2661,9 +2789,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 4,
       default: 3,
       visibleWhen: (c) => (typeof c.variant === "string" ? c.variant : "cards") === "cards",
-      group: "Wygląd",
+      tab: "style",
     },
-    { key: "accentColor", type: "color", label: "Kolor akcentu", group: "Wygląd" },
+    { key: "accentColor", type: "color", label: "Kolor akcentu", tab: "style" },
     {
       key: "showCountdown",
       type: "select",
@@ -2673,7 +2801,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
       ],
-      group: "Wygląd",
+      group: "Co pokazać",
     },
     {
       key: "showKindBadge",
@@ -2684,7 +2812,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
       ],
-      group: "Wygląd",
+      group: "Co pokazać",
     },
     {
       key: "showRsvpCount",
@@ -2695,7 +2823,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "false", label: "nie" },
         { value: "true", label: "tak" },
       ],
-      group: "Wygląd",
+      group: "Co pokazać",
     },
     {
       key: "emptyText",
@@ -2750,8 +2878,17 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 36,
       default: 36,
       hint: "Pole stoi w pasku nagłówka, dlatego zostaje niskie.",
+      tab: "style",
     },
-    { key: "radius", type: "number", label: "Zaokrąglenie (px)", min: 0, max: 6, default: 6 },
+    {
+      key: "radius",
+      type: "number",
+      label: "Zaokrąglenie (px)",
+      min: 0,
+      max: 6,
+      default: 6,
+      tab: "style",
+    },
     { key: "limit", type: "number", label: "Liczba wyników", min: 1, max: 20, default: 8 },
     {
       key: "liveResults",
@@ -2766,13 +2903,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   ],
 
   // ---------- Home-page building blocks ----------
-  "section-label": [
-    { key: "label", type: "i18nText", label: "Etykieta sekcji" },
-    // `variant` and `color`/`accentColor` are rendered by a custom visual picker
-    // (SectionLabelEditor) - not by the generic schema renderer.
-    { key: "action", type: "i18nText", label: "Tekst linku", placeholder: "więcej" },
-    { key: "href", type: "url", label: "Link", placeholder: "/kategoria/..." },
-  ],
+  "section-label": SECTION_LABEL_SCHEMA,
+  "animated-heading": ANIMATED_HEADING_SCHEMA,
+  "text-rotate": TEXT_ROTATE_SCHEMA,
   toc: [
     {
       key: "variant",
@@ -2784,10 +2917,16 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "grid", label: "dwie kolumny" },
         { value: "sidebar", label: "w kolumnie bocznej" },
       ],
+      tab: "style",
     },
     { key: "title", type: "i18nText", label: "Tytuł", placeholder: "Spis treści" },
-    { key: "showNumbers", type: "bool", label: "Numeruj pozycje", default: true },
-    { key: "showProgress", type: "bool", label: "Pokaż postęp czytania", default: false },
+    { key: "showNumbers", type: "bool", label: "Numeruj pozycje", default: true, tab: "style" },
+    {
+      key: "showProgress",
+      type: "bool",
+      label: "Pokaż postęp czytania",
+      default: false,
+    },
     {
       key: "sticky",
       type: "bool",
@@ -2834,8 +2973,62 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "tilt", label: "lekkie przechylenie" },
         { value: "none", label: "bez zmiany" },
       ],
+      tab: "style",
     },
     { key: "href", type: "url", label: "Link" },
+    {
+      key: "badgeVariant",
+      type: "select",
+      default: "solid-red",
+      label: "Wariant",
+      options: [
+        { value: "solid-red", label: "pełny czerwony" },
+        { value: "solid-brand", label: "pełny w kolorze marki" },
+        { value: "solid-dark", label: "pełny ciemny" },
+        { value: "outline", label: "obrys" },
+        { value: "ghost", label: "półprzezroczysty" },
+        { value: "gradient", label: "gradient" },
+      ],
+      tab: "style",
+      group: "Etykieta",
+    },
+    {
+      key: "badgeSize",
+      type: "select",
+      default: "xs",
+      label: "Rozmiar",
+      options: [
+        { value: "xs", label: "mały" },
+        { value: "sm", label: "średni" },
+        { value: "md", label: "duży" },
+      ],
+      tab: "style",
+      group: "Etykieta",
+    },
+    {
+      key: "badgeRadius",
+      type: "select",
+      default: "none",
+      label: "Zaokrąglenie",
+      options: [
+        { value: "none", label: "brak" },
+        { value: "sm", label: "małe" },
+        { value: "md", label: "średnie" },
+        { value: "lg", label: "duże" },
+        { value: "full", label: "pełne" },
+      ],
+      tab: "style",
+      group: "Etykieta",
+    },
+    {
+      key: "badgeBg",
+      type: "color",
+      label: "Kolor tła",
+      hint: "Własny kolor zastępuje kolor wariantu.",
+      tab: "style",
+      group: "Etykieta",
+    },
+    { key: "badgeText", type: "color", label: "Kolor tekstu", tab: "style", group: "Etykieta" },
   ],
   "social-icons": SOCIAL_ICONS_SCHEMA,
 
@@ -2969,6 +3162,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "list", label: "Lista" },
         { value: "featured", label: "Wyróżniony odcinek" },
       ],
+      tab: "style",
     },
     { key: "limit", type: "number", label: "Liczba odcinków", min: 1, max: 24 },
     {
@@ -2978,6 +3172,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 1,
       max: 4,
       visibleWhen: (c) => (c.variant || "grid") === "grid",
+      tab: "style",
     },
     {
       key: "showPlayer",
@@ -3001,6 +3196,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "carousel", label: "Karuzela" },
         { value: "grid", label: "Siatka" },
       ],
+      tab: "style",
     },
     { key: "limit", type: "number", label: "Liczba historii", min: 2, max: 20 },
     {
@@ -3013,6 +3209,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "3/4", label: "3:4" },
         { value: "1/1", label: "Kwadrat" },
       ],
+      tab: "style",
     },
   ],
   "join-us": JOIN_US_SCHEMA,
@@ -3027,6 +3224,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "full", label: "pełny" },
         { value: "compact", label: "kompaktowy" },
       ],
+      tab: "style",
     },
     {
       key: "showHeader",
@@ -3103,6 +3301,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "text", label: "sam tekst" },
       ],
       default: "pill",
+      tab: "style",
     },
     { key: "showLabel", type: "bool", label: "Pokaż etykietę", default: true },
     {
@@ -3124,6 +3323,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "text", label: "sam tekst" },
       ],
       default: "pill",
+      tab: "style",
     },
     {
       key: "limit",
@@ -3146,6 +3346,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "centered", label: "wyśrodkowany" },
       ],
       default: "card",
+      tab: "style",
     },
     // `showAvatar` przeszło do wspólnej kontrolki autora (oś „Zdjęcie autora”).
     // Rezolwer czyta stary klucz jako wartość domyślną tej osi.
@@ -3194,8 +3395,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         label: v.replace("/", ":"),
       })),
       default: "16/9",
+      tab: "style",
     },
-    { key: "rounded", type: "bool", label: "Zaokrąglone rogi", default: true },
+    { key: "rounded", type: "bool", label: "Zaokrąglone rogi", default: true, tab: "style" },
     { key: "showCaption", type: "bool", label: "Pokaż podpis", default: false },
     {
       key: "caption",
@@ -3262,6 +3464,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "4", label: "4" },
       ],
       default: "3",
+      tab: "style",
     },
     {
       key: "audience",

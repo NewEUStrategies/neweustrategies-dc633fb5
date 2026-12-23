@@ -4,7 +4,8 @@
 // rysuje oba tak samo (jak CMS Gutenberg): jedno kliknięcie zamiast dwóch i stan
 // widoczny bez czytania. Zapis się nie zmienia - do treści trafiają te same
 // wartości opcji („on", „1", „true"), więc stare strony nie wymagają migracji.
-import { asBool } from "@/lib/content-model/contentValue";
+import { asBool, asNum } from "@/lib/content-model/contentValue";
+import type { Json } from "@/lib/content-model/json";
 import type { SchemaField } from "./schemas";
 import { shownOption } from "./shownOption";
 
@@ -29,6 +30,32 @@ export function storedValue(
   if (!isEmpty(own)) return own;
   const legacy = (field.legacyKeys ?? []).map((key) => content[`${key}${suffix}`]);
   return legacy.find((value) => !isEmpty(value)) ?? own;
+}
+
+/** Pole z domyślną wartością i kolorem policzonymi z reszty ustawień. */
+export const withInherited = (field: SchemaField, content: Record<string, unknown>): SchemaField =>
+  field.inherited ? { ...field, ...field.inherited(content) } : field;
+
+/** Zapisana liczba w jednostce pola; `null` = brak albo zapis nie do odczytania. */
+export function fieldNumber(field: SchemaField, stored: unknown): number | null {
+  if (field.readNumber) return field.readNumber(stored);
+  if (field.unit === "px") {
+    const [, size, unit] = /^(\d*\.?\d+)\s*(px|rem)?$/i.exec(String(stored ?? "").trim()) ?? [];
+    if (!size) return null;
+    return Number(size) * (unit?.toLowerCase() === "rem" ? 16 : 1);
+  }
+  const value = asNum(stored, Number.NaN);
+  if (Number.isNaN(value)) return null;
+  // Ułamek ujemny to dawny zapis „nie ustawiono”.
+  if (field.unit === "%") return value < 0 ? null : Math.round(Math.min(1, value) * 100);
+  return value;
+}
+
+/** Liczba z pola w postaci, w jakiej trzyma ją widget. */
+export function storedNumber(field: SchemaField, value: number | undefined): Json {
+  if (field.unit === "px") return value === undefined ? "" : `${value}px`;
+  if (value === undefined) return null;
+  return field.unit === "%" ? value / 100 : value;
 }
 
 const YES: ReadonlySet<string> = new Set([

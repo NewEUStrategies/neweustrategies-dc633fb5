@@ -298,7 +298,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "on", label: "tak" },
     ],
     visibleWhen: (c) => capsOfKind(c.kind).stacking,
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "height",
@@ -307,7 +307,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     min: 160,
     max: 640,
     step: 10,
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "showLegend",
@@ -319,7 +319,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "off", label: "nie" },
     ],
     visibleWhen: (c) => capsOfKind(c.kind).legend,
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "showGrid",
@@ -332,7 +332,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     ],
     // Tarcza i mapa ciepła nie mają osi wartości, więc nie ma czego kreskować.
     visibleWhen: (c) => capsOfKind(c.kind).grid,
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "showValues",
@@ -346,7 +346,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     visibleWhen: (c) => capsOfKind(c.kind).valueLabels,
     notes: (c, uiLang) =>
       valueLabelsNotes(widgetChartConfig({ kind: c.kind, data: c.data }, uiLang)),
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "animate",
@@ -357,7 +357,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "on", label: "tak" },
       { value: "off", label: "nie" },
     ],
-    group: "Wygląd",
+    tab: "style",
   },
   {
     // Procenty, a nie ułamek silnika; przelicza `widgetChartConfig`.
@@ -370,7 +370,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     default: 55,
     hint: "Ustaw 0, gdy skoki są prawdziwe albo dokument jest techniczny.",
     visibleWhen: (c) => capsOfKind(c.kind).smoothing,
-    group: "Wygląd",
+    tab: "style",
   },
   // `seriesColors` to napis POZYCYJNY numerów slotów („3;4;8" - seria 1, 2, 3),
   // akcenty są indeksami liczonymi od zera, jak w bloku CMS.
@@ -378,6 +378,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     key: "palette",
     type: "select",
     label: "Paleta kolorów",
+    tab: "style",
     group: CHART_COLORS_GROUP,
     options: CHART_PALETTE_OPTIONS,
     default: "focus",
@@ -390,6 +391,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     key: "seriesColors",
     type: "chartSeriesColors",
     label: "Kolory serii",
+    tab: "style",
     group: CHART_COLORS_GROUP,
     visibleWhen: (c) => chartColorsBySeries(c.kind),
   },
@@ -397,6 +399,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     key: "accentSeries",
     type: "chartAccent",
     label: "Seria wyróżniona",
+    tab: "style",
     group: CHART_COLORS_GROUP,
     hint: "Pozostałe serie są tłem. Domyślnie pierwsza.",
     // W OBU PALETACH. Ranga serii wyróżnionej steruje też kształtem (linia
@@ -412,6 +415,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     key: "accentCategory",
     type: "chartAccent",
     label: "Wycinek wyróżniony",
+    tab: "style",
     group: CHART_COLORS_GROUP,
     hint: "Domyślnie największy wycinek.",
     visibleWhen: (c) => chartColorsByCategory(c.kind),

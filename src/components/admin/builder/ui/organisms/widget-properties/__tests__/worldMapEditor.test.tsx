@@ -94,8 +94,7 @@ beforeEach(() => {
 });
 
 describe("WorldMapEditor - lista połączeń", () => {
-  const add = () =>
-    fireEvent.click(screen.getByRole("button", { name: "common.add" }));
+  const add = () => fireEvent.click(screen.getByRole("button", { name: "common.add" }));
 
   it("nowe połączenie zaczyna się tam, gdzie ostatnie, a bez końca nie rysuje łuku", () => {
     const { connections, content } = renderMap({ connections: [BRUSSELS_WARSAW] });

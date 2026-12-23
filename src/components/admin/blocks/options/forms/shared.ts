@@ -39,6 +39,7 @@ export const listOrDropdown: BlockField = {
     { value: "list", label: "list" },
     { value: "dropdown", label: "dropdown" },
   ],
+  tab: "style",
 };
 
 export const gridOrList = (defaultLayout: "grid" | "list"): BlockField => ({

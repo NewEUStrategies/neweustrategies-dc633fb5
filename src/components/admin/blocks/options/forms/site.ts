@@ -8,14 +8,12 @@ const showImage: BlockField = {
   key: "showImage",
   label: "showImage",
   default: true,
-  tab: "style",
 };
 const showExcerpt = (shown: boolean): BlockField => ({
   type: "switch",
   key: "showExcerpt",
   label: "showExcerpt",
   default: shown,
-  tab: "style",
 });
 const heading: BlockField = { type: "text", key: "heading", label: "title" };
 
@@ -44,7 +42,7 @@ export const QUERY_LOOP: readonly BlockField[] = [
   gridOrList("grid"),
   showImage,
   showExcerpt(true),
-  { type: "switch", key: "showDate", label: "showDate", default: true, tab: "style" },
+  { type: "switch", key: "showDate", label: "showDate", default: true },
 ];
 
 export const RELATED_POSTS: readonly BlockField[] = [
@@ -120,7 +118,6 @@ export const SEARCH: readonly BlockField[] = [
     label: "resultsPage",
     hint: "resultsPageHint",
     placeholder: "/search",
-    tab: "advanced",
   },
 ];
 
@@ -149,7 +146,7 @@ export const SHARE_BUTTONS: readonly BlockField[] = [
   {
     type: "select",
     key: "variant",
-    label: "buttonStyle",
+    label: "variant",
     default: "filled",
     tab: "style",
     options: BUTTON_LOOK,
@@ -254,8 +251,9 @@ export const POST_FEATURED_IMAGE: readonly BlockField[] = [
       { value: "4/3", label: "aspectClassic" },
       { value: "1/1", label: "aspectSquare" },
     ],
+    tab: "style",
   },
-  { type: "switch", key: "rounded", label: "rounded", default: true },
+  { type: "switch", key: "rounded", label: "rounded", default: true, tab: "style" },
 ];
 
 export const POST_TERMS: readonly BlockField[] = [
@@ -273,7 +271,15 @@ export const POST_TERMS: readonly BlockField[] = [
 ];
 
 export const SITE_LOGO: readonly BlockField[] = [
-  { type: "number", key: "width", label: "widthPx", min: 32, max: 480, default: 120 },
+  {
+    type: "number",
+    key: "width",
+    label: "widthPx",
+    min: 32,
+    max: 480,
+    default: 120,
+    tab: "style",
+  },
 ];
 
 export const POST_NAVIGATION_LINK: readonly BlockField[] = [
@@ -313,7 +319,7 @@ export const POST_STATS: readonly BlockField[] = [
       { value: "views", label: "views" },
     ],
   },
-  { type: "text", key: "separator", label: "separator", default: "•", tab: "style" },
+  { type: "text", key: "separator", label: "separator", default: "•" },
 ];
 
 export const POST_RATING: readonly BlockField[] = [
@@ -423,7 +429,7 @@ export const AUTHOR_BIO: readonly BlockField[] = [
   {
     type: "select",
     key: "variant",
-    label: "look",
+    label: "variant",
     default: "card",
     tab: "style",
     options: [
@@ -434,16 +440,15 @@ export const AUTHOR_BIO: readonly BlockField[] = [
       { value: "profile", label: "authorProfile" },
     ],
   },
-  { type: "switch", key: "showAvatar", label: "showPhoto", default: true, tab: "style" },
+  { type: "switch", key: "showAvatar", label: "showPhoto", default: true },
   {
     type: "switch",
     key: "showSocial",
     label: "showSocial",
     default: true,
-    tab: "style",
     when: (data) => data.variant !== "minimal",
   },
-  { type: "switch", key: "showPostsCount", label: "showPostCount", default: true, tab: "style" },
+  { type: "switch", key: "showPostsCount", label: "showPostCount", default: true },
   cardSize("imageSize", "photoSize", 200, 720, PROFILE_CARD_DEFAULTS.imageSize),
   cardSize("overlap", "photoOverlap", 0, 200, PROFILE_CARD_DEFAULTS.overlap),
   cardSize("cardMaxWidth", "cardWidth", 480, 1600, PROFILE_CARD_DEFAULTS.maxWidth),

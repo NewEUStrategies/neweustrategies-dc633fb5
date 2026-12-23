@@ -85,13 +85,6 @@ export const WIDGET_PROBE_STATES: Partial<Record<WidgetType, ReadonlyArray<Widge
       },
     },
   ],
-  // Lista z oceną: źródło dynamiczne odsłania filtry zapytania, a każdy tryb
-  // przewijania - własne pole (wysokość okna vs rozmiar strony).
-  "rated-list": [
-    { label: "source=dynamic", patch: { source: "dynamic" } },
-    { label: "scrollingMode=scroll", patch: { source: "dynamic", scrollingMode: "scroll" } },
-    { label: "scrollingMode=loadmore", patch: { source: "dynamic", scrollingMode: "loadmore" } },
-  ],
 };
 
 /**

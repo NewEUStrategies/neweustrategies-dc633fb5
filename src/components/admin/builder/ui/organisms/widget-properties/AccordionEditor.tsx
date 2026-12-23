@@ -1,5 +1,7 @@
 // Organism: FAQ-style accordion editor.
 import { VariantPicker } from "../../molecules/VariantPicker";
+import { LookSection } from "@/components/admin/editor-panel";
+import { EditorParts } from "../EditorParts";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { asOneOf } from "@/lib/content-model/contentValue";
@@ -13,18 +15,24 @@ export function AccordionEditor(props: EditorProps) {
   const { c, lang, setContent } = props;
   const { t } = useTranslation();
   return (
-    <div className="space-y-3">
-      <VariantPicker
-        label={t("builder.accordionEditor.variant")}
-        value={asOneOf(c.variant, ACCORDION_VARIANTS, "bordered")}
-        options={[
-          { value: "bordered", label: t("builder.accordionEditor.variantBordered") },
-          { value: "separated", label: t("builder.accordionEditor.variantSeparated") },
-          { value: "minimal", label: t("builder.accordionEditor.variantMinimal") },
-        ]}
-        onChange={(next) => setContent("variant", next)}
-        hint={t("builder.accordionEditor.variantHint")}
-      />
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <VariantPicker
+            label={t("builder.accordionEditor.variant")}
+            value={asOneOf(c.variant, ACCORDION_VARIANTS, "bordered")}
+            options={[
+              { value: "bordered", label: t("builder.accordionEditor.variantBordered") },
+              { value: "separated", label: t("builder.accordionEditor.variantSeparated") },
+              { value: "minimal", label: t("builder.accordionEditor.variantMinimal") },
+            ]}
+            onChange={(next) => setContent("variant", next)}
+            hint={t("builder.accordionEditor.variantHint")}
+          />
+        </LookSection>
+      }
+    >
       <SchemaItemList
         label={t("builder.accordionEditor.title")}
         items={itemsOf(c, "items")}
@@ -44,6 +52,6 @@ export function AccordionEditor(props: EditorProps) {
           a_en: t("builder.accordionEditor.defaultAnswer", { lng: "en" }),
         })}
       />
-    </div>
+    </EditorParts>
   );
 }

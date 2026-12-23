@@ -1,5 +1,6 @@
 // Opcje formularzy: newsletter, kontakt, konto czytelnika oraz mapa dojazdu.
 import type { BlockField } from "../blockFields";
+import { RegistrationFieldsControl } from "../editors/RegistrationFieldsControl";
 
 export const NEWSLETTER: readonly BlockField[] = [
   { type: "text", key: "title", label: "title", hint: "newsletterTextHint" },
@@ -8,7 +9,7 @@ export const NEWSLETTER: readonly BlockField[] = [
   {
     type: "select",
     key: "variant",
-    label: "look",
+    label: "variant",
     segments: true,
     default: "card",
     tab: "style",
@@ -88,7 +89,7 @@ const texts: readonly BlockField[] = [
 const look: BlockField = {
   type: "select",
   key: "variant",
-  label: "look",
+  label: "variant",
   segments: true,
   default: "card",
   tab: "style",
@@ -104,7 +105,7 @@ const address = (key: string, label: BlockField["label"]): BlockField => ({
   key,
   label,
   hint: "defaultAddressHint",
-  tab: "advanced",
+  group: "relatedPages",
 });
 
 const showPassword = flag("showShowPassword", "showPasswordToggle", true);
@@ -125,7 +126,13 @@ export const LOGIN_FORM: readonly BlockField[] = [
 
 export const REGISTER_FORM: readonly BlockField[] = [
   ...texts,
-  flag("showName", "askName", true),
+  {
+    type: "custom",
+    key: "askedFields",
+    label: "formFields",
+    component: RegistrationFieldsControl,
+    group: "formFields",
+  },
   flag("showPasswordConfirm", "askPasswordTwice", false, ["showConfirmPassword"]),
   showPassword,
   flag("newsletterOptIn", "offerNewsletter", true, ["showNewsletterOptIn"]),
@@ -169,5 +176,5 @@ export const RESET_PASSWORD_FORM: readonly BlockField[] = [
 
 export const LOGIN_OUT: readonly BlockField[] = [
   { type: "switch", key: "showAvatar", label: "showPhoto", default: true },
-  signInLink,
+  { ...signInLink, group: undefined },
 ];

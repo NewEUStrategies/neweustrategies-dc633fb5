@@ -5,6 +5,7 @@ import type { ExpertHydration } from "@/lib/experts/hydration";
 import { linkedExpertPatch, ownFieldPatch } from "@/lib/experts/linkedExpert";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
 import type { Json } from "@/lib/builder/types";
+import { EditorParts, type EditorPart } from "../EditorParts";
 import { SchemaGroups } from "../SchemaFields";
 import { ExpertLinkPanel } from "./ExpertLinkPanel";
 import type { EditorProps } from "./shared";
@@ -27,8 +28,19 @@ export function ExpertCardEditor({ c, lang, setContent, type, bioKey }: Props) {
     for (const [own, list] of Object.entries(ownFieldPatch(c, key) ?? {})) setContent(own, list);
   };
 
+  const options = (part: EditorPart) => (
+    <SchemaGroups
+      nested
+      part={part}
+      fields={WIDGET_SCHEMAS[type] ?? []}
+      content={c}
+      lang={lang}
+      setContent={setField}
+    />
+  );
+
   return (
-    <div className="space-y-3">
+    <EditorParts look={options("style")}>
       <ExpertLinkPanel
         lang={lang}
         authorId={asStr(c.authorId)}
@@ -39,13 +51,7 @@ export function ExpertCardEditor({ c, lang, setContent, type, bioKey }: Props) {
           setContent("authorSlug", "");
         }}
       />
-      <SchemaGroups
-        nested
-        fields={WIDGET_SCHEMAS[type] ?? []}
-        content={c}
-        lang={lang}
-        setContent={setField}
-      />
-    </div>
+      {options("content")}
+    </EditorParts>
   );
 }

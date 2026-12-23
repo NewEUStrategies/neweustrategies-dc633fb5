@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
+import { EditorParts } from "../EditorParts";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
@@ -30,7 +31,7 @@ export function LogoCloudEditor(props: EditorProps) {
   );
 
   return (
-    <div className="space-y-3">
+    <EditorParts>
       <PropField label={text("heading")}>
         <Input
           value={typeof heading === "string" ? heading : ""}
@@ -69,6 +70,6 @@ export function LogoCloudEditor(props: EditorProps) {
           </PropField>
         ))}
       </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

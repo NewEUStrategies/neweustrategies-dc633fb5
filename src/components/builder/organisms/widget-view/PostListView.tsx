@@ -9,7 +9,12 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { WidgetContent } from "@/lib/builder/types";
 import { getBool, getStr } from "./frame";
 import { asNum } from "@/lib/content-model/contentValue";
-import { postListVariant, type PostListVariant } from "@/lib/builder/postListVariants";
+import {
+  postListVariant,
+  postListVariantUses,
+  type PostListField,
+  type PostListVariant,
+} from "@/lib/builder/postListVariants";
 import { usePagePosts } from "@/lib/builder/usedPostIds";
 import { lcpCandidateAttr, type LcpImage } from "@/lib/builder/aboveFold";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -191,9 +196,11 @@ export function PostListView({
   const variant = postListVariant(c, carousel ? "carousel" : "post-list");
   const aspect = aspectOf(c);
   const limit = postListDisplayLimit(c);
-  const cols = Math.max(1, Math.min(6, asNum(c.columns, 3)));
+  const uses = (field: PostListField) =>
+    postListVariantUses(carousel ? "carousel" : "post-list", variant, field);
+  const cols = uses("columns") ? Math.max(1, Math.min(6, asNum(c.columns, 3))) : 3;
   const uniqueOnPage = getBool(c, "uniqueOnPage", false);
-  const mobileHScroll = getBool(c, "mobileHorizontalScroll", false);
+  const mobileHScroll = uses("mobileScroll") && getBool(c, "mobileHorizontalScroll", false);
 
   // Stable, snapshot-independent query: the server prefetch / stream gate and the
   // client resolve the SAME cache entry, so a streamed uniqueOnPage widget reuses

@@ -4,7 +4,7 @@ import "@/lib/i18n-builder";
 import { useId, type ChangeEvent, type ReactNode } from "react";
 import { toJson } from "@/lib/builder/types";
 import type { Json } from "@/lib/builder/types";
-import { asNum, asStrArray } from "@/lib/content-model/contentValue";
+import { asStrArray } from "@/lib/content-model/contentValue";
 import { displayText } from "@/lib/content-model/displayText";
 import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import type {
@@ -13,7 +13,13 @@ import type {
   SchemaFieldWarning,
 } from "@/lib/builder/schemas";
 import { shownOption } from "@/lib/builder/shownOption";
-import { fieldSwitch, storedValue } from "@/lib/builder/schemaFieldValue";
+import {
+  fieldNumber,
+  fieldSwitch,
+  storedNumber,
+  storedValue,
+  withInherited,
+} from "@/lib/builder/schemaFieldValue";
 import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { FieldNotes } from "@/components/admin/editor-panel/FieldNotes";
@@ -37,8 +43,12 @@ import { ClubTopicPicker, MenuPicker } from "../organisms/widget-properties/Choi
 import { ClubPicker } from "../organisms/widget-properties/ClubPicker";
 import { EventPicker } from "../organisms/widget-properties/EventPicker";
 import { LineListTextarea } from "../organisms/widget-properties/LineListTextarea";
+import { readLineList } from "../organisms/widget-properties/lineList";
+import { PostListPicker } from "../organisms/widget-properties/PostPicker";
+import { ProfilePicker } from "../organisms/widget-properties/ProfilePicker";
 import { TaxonomyPicker } from "../organisms/widget-properties/TaxonomyPicker";
 import { ChartDataSpreadsheetDialog } from "./ChartDataSpreadsheetDialog";
+import { DynamicTagInserter } from "./DynamicTagInserter";
 import { ExtraFormFields } from "./ExtraFormFields";
 import { FocalPointField } from "./FocalPointField";
 import { MapDataField } from "./MapDataField";
@@ -137,10 +147,12 @@ function schemaFieldWarningKey(
  * Kontrolka pola ze schematu + (opcjonalnie) ostrzeżenie liczone z wartości.
  * Notka stoi POD kontrolką, w tym samym bloku, i nie blokuje zapisu.
  */
-export function SchemaFieldControl(props: Props) {
+export function SchemaFieldControl({ field: schemaField, ...rest }: Props) {
   const uiLang = useLang();
   const warningId = useId();
-  const { field, content } = props;
+  const { content } = rest;
+  const field = withInherited(schemaField, content);
+  const props = { field, ...rest };
   if (field.visibleWhen && !field.visibleWhen(content)) return null;
   // Pole, które MOŻE mieć notkę, ma stałą ramkę: gdyby pojawiała się razem
   // z notką, kontrolka montowałaby się od nowa i gubiła kursor w trakcie pisania.
@@ -188,6 +200,16 @@ function SchemaFieldInput({
     ((patch: ContentPatch) => {
       for (const [key, value] of Object.entries(patch)) setContent(key, value ?? null);
     });
+  /** Pole tekstu z przyciskiem wstawiania znaczników, gdy strona je rozumie. */
+  const withTags = (control: ReactNode, insert: (tag: string) => void) =>
+    field.dynamicTags ? (
+      <div className="flex items-start gap-1.5">
+        {control}
+        <DynamicTagInserter onInsert={insert} />
+      </div>
+    ) : (
+      control
+    );
   /** Przełącznik i krótka liczba stoją w wierszu etykiety, jak w CMS Gutenberg. */
   const inRow = (control: ReactNode) => (
     <PropField label={label} hint={hint} inline>
@@ -262,18 +284,22 @@ function SchemaFieldInput({
 
     case "i18nText": {
       const TextField = field.rows ? Textarea : Input;
+      const text = displayText(read(i18nKey));
       return (
         <PropField label={`${label} (${langSuffix})`} hint={hint}>
-          <TextField
-            rows={field.rows}
-            value={displayText(read(i18nKey))}
-            placeholder={placeholder}
-            onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-              setContent(i18nKey, e.target.value)
-            }
-            className={field.rows ? "text-xs" : "h-8 text-xs"}
-            aria-describedby={describedBy}
-          />
+          {withTags(
+            <TextField
+              rows={field.rows}
+              value={text}
+              placeholder={placeholder}
+              onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                setContent(i18nKey, e.target.value)
+              }
+              className={field.rows ? "text-xs" : "h-8 text-xs"}
+              aria-describedby={describedBy}
+            />,
+            (tag) => setContent(i18nKey, [text.trimEnd(), tag].filter(Boolean).join(" ")),
+          )}
         </PropField>
       );
     }
@@ -392,19 +418,21 @@ function SchemaFieldInput({
     case "number": {
       const fallback = typeof field.default === "number" ? field.default : undefined;
       const stored = read(field.key);
-      const value = field.readNumber
-        ? (field.readNumber(stored) ?? Number.NaN)
-        : asNum(stored, fallback ?? Number.NaN);
       return inRow(
         <ClampedNumberInput
-          value={Number.isFinite(value) ? value : undefined}
+          value={fieldNumber(field, stored) ?? (field.readNumber ? undefined : fallback)}
           min={field.min}
           max={field.max}
           step={field.step}
           precision={field.precision ?? decimalsOf(field.step, fallback)}
           allowEmpty
-          placeholder={fallback === undefined ? undefined : String(fallback)}
-          onCommit={(next) => setContent(field.key, toJson(next ?? null))}
+          // Zapis, którego nie umiemy pokazać liczbą („1.2em”), zostaje widoczny.
+          placeholder={
+            field.unit === "px" && stored
+              ? displayText(stored)
+              : String(fallback ?? placeholder ?? "")
+          }
+          onCommit={(next) => setContent(field.key, storedNumber(field, next))}
           className="w-24"
         />,
       );
@@ -498,12 +526,37 @@ function SchemaFieldInput({
       );
 
     case "categories":
+    case "tags":
       return (
         <PropField label={label} hint={hint}>
           <TaxonomyPicker
-            mode="categories"
+            mode={field.type}
             value={asString(read(field.key))}
             onChange={(slugs) => setContent(field.key, slugs)}
+            placeholder={placeholder}
+          />
+        </PropField>
+      );
+
+    case "posts":
+      return (
+        <PropField label={label} hint={hint}>
+          <PostListPicker
+            ordered={field.ordered}
+            value={asString(read(field.key))}
+            onChange={(ids) => setContent(field.key, ids)}
+            lang={lang}
+          />
+        </PropField>
+      );
+
+    case "profile":
+      return (
+        <PropField label={label} hint={hint}>
+          <ProfilePicker
+            value={asString(read(field.key))}
+            onPick={(profile) => setContent(field.key, profile.id)}
+            onClear={() => setContent(field.key, "")}
           />
         </PropField>
       );
@@ -587,17 +640,22 @@ function SchemaFieldInput({
         </PropField>
       );
 
-    case "i18nStringArray":
+    case "i18nStringArray": {
+      const lines = readLineList(read(i18nKey));
       return (
         <PropField label={`${label} (${langSuffix})`} hint={hint}>
-          <LineListTextarea
-            rows={field.rows ?? 4}
-            value={asStrArray(read(i18nKey))}
-            onChange={(next) => setContent(i18nKey, next)}
-            className="text-xs font-mono"
-          />
+          {withTags(
+            <LineListTextarea
+              rows={field.rows ?? 4}
+              value={lines}
+              onChange={(next) => setContent(i18nKey, next)}
+              className="text-xs font-mono"
+            />,
+            (tag) => setContent(i18nKey, [...lines, tag]),
+          )}
         </PropField>
       );
+    }
 
     default: {
       // WYCZERPANIE UNII. Typ pola dopisany do `FieldType` bez gałęzi tutaj

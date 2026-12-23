@@ -147,21 +147,19 @@ describe("2. przełącznik języka: etykieta jest tylko dla czytnika ekranu", ()
 });
 
 describe("3. panel karuzeli dostaje własny typ widgetu", () => {
-  it("carousel: sekcja autoodtwarzania jest w panelu", () => {
+  it("carousel: przełącznik samoczynnego przewijania jest w panelu", () => {
     renderPanel("carousel", {});
-    expect(screen.getByText("Karuzela")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Autoodtwarzanie" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Przewijaj samoczynnie" })).toBeInTheDocument();
   });
 
-  it("post-list: tej sekcji NIE MA (lista nie jest karuzelą)", () => {
+  it("post-list: tego przełącznika NIE MA (lista nie jest karuzelą)", () => {
     renderPanel("post-list", {});
-    expect(screen.queryByText("Karuzela")).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Autoodtwarzanie" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Przewijaj samoczynnie" })).toBeNull();
   });
 
   it("przełącznik zapisuje prawdziwy boolean, a nie string", () => {
     const state = renderPanel("carousel", {});
-    fireEvent.click(screen.getByRole("switch", { name: "Autoodtwarzanie" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Przewijaj samoczynnie" }));
     expect(state.content.autoplay).toBe(true);
   });
 

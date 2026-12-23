@@ -2,13 +2,14 @@
 // osoby albo wszystkich osób przyjmujących spotkania na wydarzeniu.
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { meetingSlotsInput } from "@/lib/builder/meetingsQuery";
 import { asStr } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { ProfilePicker } from "./ProfilePicker";
 import type { EditorProps } from "./shared";
 
@@ -24,7 +25,14 @@ export function MeetingBookingEditor({ c, lang, setContent }: EditorProps) {
   const daysAhead = meetingSlotsInput({ daysAhead: c.daysAhead }).daysAhead;
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          {field({ key: "accentColor", type: "color", label: text("accent") })}
+        </LookSection>
+      }
+    >
       {field({
         key: "heading",
         type: "i18nText",
@@ -77,9 +85,6 @@ export function MeetingBookingEditor({ c, lang, setContent }: EditorProps) {
           ? field({ key: "showHost", type: "bool", label: text("showHost"), default: true })
           : null}
       </PanelSection>
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        {field({ key: "accentColor", type: "color", label: text("accent") })}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

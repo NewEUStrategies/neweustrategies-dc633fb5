@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import "@/lib/i18n-admin-blocks";
 import "@/lib/i18n-builder";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { ChoiceSelect, type Choice } from "@/components/admin/editor-panel/fields/ChoiceSelect";
@@ -61,19 +61,23 @@ const copyOf = (item: BlockData): BlockData =>
 const visibleFields = (fields: readonly BlockField[], data: BlockData) =>
   fields.filter((field) => !field.when || field.when(data));
 
-/** Pola jednej zakładki: najpierw bez grupy, potem zwijane grupy. */
+/**
+ * Pola jednej zakładki: najpierw bez grupy, potem zwijane grupy. W zakładce
+ * „Styl” pola bez grupy stoją w sekcji „Wygląd”, tak samo jak w CMS Elementor.
+ */
 export function BlockForm({ fields, ...props }: FormProps) {
   const text = useFormText();
   const shown = visibleFields(fields, props.data);
   const groups = [...new Set(shown.flatMap((field) => field.group ?? []))];
   const main = shown.filter((field) => !field.group);
+  const ungrouped = <Fields fields={main} {...props} />;
   return (
     <FormDataContext.Provider value={props.data}>
-      {main.length > 0 ? (
-        <div className="space-y-3 px-3 py-3">
-          <Fields fields={main} {...props} />
-        </div>
-      ) : null}
+      {main.length === 0 ? null : main[0].tab === "style" ? (
+        <LookSection>{ungrouped}</LookSection>
+      ) : (
+        <div className="space-y-3 px-3 py-3">{ungrouped}</div>
+      )}
       {groups.map((group) => (
         <PanelSection key={group} id={group} title={text(group)}>
           <Fields fields={shown.filter((field) => field.group === group)} {...props} />

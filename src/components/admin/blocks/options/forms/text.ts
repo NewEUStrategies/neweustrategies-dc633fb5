@@ -57,7 +57,7 @@ export const QUOTE: readonly BlockField[] = [
   {
     type: "select",
     key: "variant",
-    label: "look",
+    label: "variant",
     default: "default",
     tab: "style",
     options: [

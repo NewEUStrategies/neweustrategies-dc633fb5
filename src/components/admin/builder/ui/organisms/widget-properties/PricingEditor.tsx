@@ -11,6 +11,7 @@ import {
 import { asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
+import { EditorParts } from "../EditorParts";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
@@ -33,7 +34,7 @@ export function PricingEditor(props: EditorProps) {
   const source = asOneOf(c.source, SOURCES, "manual");
 
   return (
-    <div className="space-y-3">
+    <EditorParts>
       <PropField label={text("source")} hint={text(`${source}Hint`)}>
         <SegmentedControl
           label={text("source")}
@@ -128,6 +129,6 @@ export function PricingEditor(props: EditorProps) {
           </PropField>
         </>
       )}
-    </div>
+    </EditorParts>
   );
 }

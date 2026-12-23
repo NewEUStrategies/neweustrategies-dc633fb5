@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
-import { PanelSection } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection } from "@/components/admin/editor-panel";
 import {
   Select,
   SelectContent,
@@ -25,13 +25,13 @@ import { coerceLat, coerceLng } from "@/lib/maps/geoCoords";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { ProfilePicker } from "./ProfilePicker";
 import { ItemFields } from "./SchemaItemList";
 import { itemText, itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
 
 const SCHEMA = WIDGET_SCHEMAS["world-map"] ?? [];
 const HEADING = ["title", "subtitle"];
-const APPEARANCE = ["fit", "showLabels"];
 const COLORS = ["lineColor", "pointColor", "dotColor", "bgColor"];
 
 /** Klucze, które ten edytor rysuje sam; panel nie powtarza ich pod spodem. */
@@ -77,12 +77,20 @@ export function WorldMapEditor(props: EditorProps) {
       setContent={setContent}
     />
   );
-  const fields = (wanted: (key: string) => boolean) =>
-    SCHEMA.filter((f) => wanted(f.key) && (f.visibleWhen?.(c) ?? true)).map(field);
+  const fields = (wanted: (field: SchemaField) => boolean) =>
+    SCHEMA.filter((f) => wanted(f) && (f.visibleWhen?.(c) ?? true)).map(field);
 
   return (
-    <div className="space-y-3">
-      {fields((key) => HEADING.includes(key))}
+    <EditorParts
+      look={
+        <LookSection hint={text("colorHint")}>
+          {" "}
+          {fields((f) => f.tab === "style")}
+          {COLORS.map((key) => field({ key, type: "color", label: text(key) }))}
+        </LookSection>
+      }
+    >
+      {fields((f) => HEADING.includes(f.key))}
       {field({
         key: "source",
         type: "select",
@@ -134,13 +142,9 @@ export function WorldMapEditor(props: EditorProps) {
         )}
       </ItemList>
       <PanelSection id="content.behaviour" title={text("behaviour")}>
-        {fields((key) => !HEADING.includes(key) && !APPEARANCE.includes(key))}
+        {fields((f) => !HEADING.includes(f.key) && !f.tab)}
       </PanelSection>
-      <PanelSection id="content.appearance" title={text("appearance")} hint={text("colorHint")}>
-        {fields((key) => APPEARANCE.includes(key))}
-        {COLORS.map((key) => field({ key, type: "color", label: text(key) }))}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }
 

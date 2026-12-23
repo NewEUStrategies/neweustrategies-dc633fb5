@@ -41,6 +41,7 @@ const SAME_IN_BOTH_LANGUAGES = new Set<string>([
   "Briefing",
   "AMA",
   "New European Strategies",
+  "Kinetic Signal Notch",
   // Podpowiedź pokazuje od razu oba warianty językowe.
   "Warte przeczytania / Worth reading",
   "Tablet (px)",

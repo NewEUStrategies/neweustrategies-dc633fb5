@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ import { asStr } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { ItemFields } from "./SchemaItemList";
 import { itemText, itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
 
@@ -151,7 +152,27 @@ export function AccountLinkEditor(props: EditorProps) {
   );
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <div className="grid grid-cols-2 gap-2">
+            {sizeField("panelWidth", "width", 280, 160, 640, 10)}
+            {sizeField("panelRadius", "radius", 12, 0, 48)}
+          </div>
+          {COLORS.map(({ key, label, fallback }) => (
+            <PropField key={key} label={text(label)}>
+              <AdminColorPicker
+                value={asStr(c[key]) || fallback}
+                onChange={(v) => setContent(key, v ?? fallback)}
+                allowTransparent={false}
+                allowReset={false}
+              />
+            </PropField>
+          ))}
+        </LookSection>
+      }
+    >
       <PropField label={text("section")}>
         <SegmentedControl
           label={text("section")}
@@ -185,23 +206,7 @@ export function AccountLinkEditor(props: EditorProps) {
         {textField(`panel_${lang}`, "panelLabel")}
         {textField(`logout_${lang}`, "logoutLabel")}
       </PanelSection>
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        <div className="grid grid-cols-2 gap-2">
-          {sizeField("panelWidth", "width", 280, 160, 640, 10)}
-          {sizeField("panelRadius", "radius", 12, 0, 48)}
-        </div>
-        {COLORS.map(({ key, label, fallback }) => (
-          <PropField key={key} label={text(label)}>
-            <AdminColorPicker
-              value={asStr(c[key]) || fallback}
-              onChange={(v) => setContent(key, v ?? fallback)}
-              allowTransparent={false}
-              allowReset={false}
-            />
-          </PropField>
-        ))}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }
 

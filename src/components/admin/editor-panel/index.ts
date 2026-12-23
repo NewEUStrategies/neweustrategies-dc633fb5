@@ -12,6 +12,7 @@ export { HistoryButtons } from "./HistoryButtons";
 export { keepFocusAfterMove } from "./keepFocus";
 export { EmptyNote, TemplateButton } from "./LibraryRow";
 export { LibrarySection } from "./LibrarySection";
+export { LookSection } from "./LookSection";
 export { OptionTabs } from "./OptionTabs";
 export { PanelSection } from "./PanelSection";
 export { setPanelSectionOpen } from "./panelSections";

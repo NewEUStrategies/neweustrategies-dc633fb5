@@ -49,7 +49,7 @@ export const ANIMATED_SHAPES: { value: AnimatedHeadingShape; label: string }[] =
   { value: "none", label: "Brak" },
   { value: "underline", label: "Podkreślenie" },
   { value: "double-underline", label: "Podwójne podkreślenie" },
-  { value: "squiggle", label: "Squiggle (hero)" },
+  { value: "squiggle", label: "Fala" },
   { value: "scribble", label: "Odręczne podkreślenie" },
   { value: "curly", label: "Falisty" },
   { value: "zigzag", label: "Zygzak" },
@@ -59,22 +59,22 @@ export const ANIMATED_SHAPES: { value: AnimatedHeadingShape; label: string }[] =
   { value: "double-strike", label: "Podwójne przekreślenie" },
   { value: "x", label: "X" },
   { value: "framed", label: "Ramka" },
-  { value: "hover-line-1", label: "Hover: rozwijana ze środka" },
-  { value: "hover-line-2", label: "Hover: ze środka w 2 strony" },
-  { value: "hover-line-3", label: "Hover: od krawędzi do środka" },
-  { value: "hover-line-4", label: "Hover: skok w bok" },
-  { value: "hover-line-5", label: "Hover: punkt + linia" },
-  { value: "hover-line-6", label: "Hover: dwa segmenty" },
-  { value: "hover-line-7", label: "Hover: sprężyna" },
-  { value: "hover-line-8", label: "Hover: snap środek" },
-  { value: "hover-allsides-1", label: "Allsides: rogi po przekątnej" },
-  { value: "hover-allsides-2", label: "Allsides: z dwóch rogów" },
-  { value: "hover-allsides-3", label: "Allsides: ze środka boków" },
-  { value: "hover-allsides-4", label: "Allsides: spiralnie" },
-  { value: "hover-allsides-5", label: "Allsides: skręt naprzemienny" },
-  { value: "hover-allsides-6", label: "Allsides: 4 rogi (krótkie)" },
-  { value: "hover-allsides-7", label: "Allsides: dół + prawo" },
-  { value: "hover-allsides-8", label: "Allsides: rogi-segmenty" },
+  { value: "hover-line-1", label: "Ze środka" },
+  { value: "hover-line-2", label: "Ze środka w dwie strony" },
+  { value: "hover-line-3", label: "Od krawędzi do środka" },
+  { value: "hover-line-4", label: "Skok w bok" },
+  { value: "hover-line-5", label: "Punkt i linia" },
+  { value: "hover-line-6", label: "Dwa odcinki" },
+  { value: "hover-line-7", label: "Sprężyna" },
+  { value: "hover-line-8", label: "Szybko ze środka" },
+  { value: "hover-allsides-1", label: "Rogi po przekątnej" },
+  { value: "hover-allsides-2", label: "Z dwóch rogów" },
+  { value: "hover-allsides-3", label: "Ze środka boków" },
+  { value: "hover-allsides-4", label: "Spiralnie" },
+  { value: "hover-allsides-5", label: "Na przemian" },
+  { value: "hover-allsides-6", label: "Cztery krótkie rogi" },
+  { value: "hover-allsides-7", label: "Dół i prawy bok" },
+  { value: "hover-allsides-8", label: "Same rogi" },
 ];
 
 const ANIMATED_SHAPE_VALUES: readonly AnimatedHeadingShape[] = ANIMATED_SHAPES.map((s) => s.value);
@@ -250,10 +250,10 @@ const HOVER_ALLSIDES_CSS = `
 `;
 
 export const ANIMATED_MODES: { value: AnimatedHeadingMode; label: string }[] = [
-  { value: "highlight", label: "Wyróżnione słowo" },
-  { value: "rotate", label: "Rotujące słowa" },
-  { value: "hover-underline", label: "Hover - podkreślenie" },
-  { value: "hover-allsides", label: "Hover - ramka (allsides)" },
+  { value: "highlight", label: "rysowany kształt" },
+  { value: "rotate", label: "zmieniające się teksty" },
+  { value: "hover-underline", label: "podkreślenie po najechaniu" },
+  { value: "hover-allsides", label: "ramka po najechaniu" },
 ];
 
 export interface AnimatedHeadingConfig {

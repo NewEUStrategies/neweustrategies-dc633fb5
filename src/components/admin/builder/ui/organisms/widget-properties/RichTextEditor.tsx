@@ -9,6 +9,7 @@ import type { LocalizedBlocks } from "@/lib/blocks/types";
 import { EMPTY_BLOCKS_DOC } from "@/lib/blocks/types";
 import { FileText } from "@/lib/lucide-shim";
 import { PropField } from "../../atoms";
+import { EditorParts } from "../EditorParts";
 import {
   Dialog,
   DialogContent,
@@ -44,52 +45,56 @@ export function RichTextEditor({ c, lang, setContent }: Props) {
   const enCount = countOf(value?.en?.blocks);
 
   return (
-    <PropField label={t("builder.richTextEditor.field")}>
-      <Dialog>
-        <DialogTrigger asChild>
-          <button
-            type="button"
-            className="w-full h-8 px-2 text-xs rounded border border-border bg-background hover:bg-accent/40 inline-flex items-center justify-center gap-1.5"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            {t("builder.richTextEditor.edit", { pl: plCount, en: enCount })}
-          </button>
-        </DialogTrigger>
-        <DialogContent
-          className="max-w-[1100px] w-[96vw] h-[86vh] overflow-hidden p-0 flex flex-col"
-          // Na kanwie Escape zdejmuje zaznaczenie bloków albo zamyka menu „/",
-          // więc nie może przy okazji zamknąć całego okna.
-          onEscapeKeyDown={(e) => {
-            if (e.target instanceof Element && e.target.closest("[data-block-canvas]")) {
-              e.preventDefault();
-            }
-          }}
-        >
-          <DialogHeader className="px-4 py-3 border-b border-border">
-            <DialogTitle className="text-sm">{t("builder.richTextEditor.dialogTitle")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-auto">
-            <Suspense
-              fallback={
-                <div className="p-6 text-sm text-muted-foreground">
-                  {t("builder.richTextEditor.loading")}
-                </div>
-              }
+    <EditorParts>
+      <PropField label={t("builder.richTextEditor.field")}>
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="w-full h-8 px-2 text-xs rounded border border-border bg-background hover:bg-accent/40 inline-flex items-center justify-center gap-1.5"
             >
-              <PostBlockEditor
-                initialLang={lang}
-                value={value ?? { pl: EMPTY_BLOCKS_DOC, en: EMPTY_BLOCKS_DOC }}
-                onChange={(next: LocalizedBlocks) => setContent("doc", toJson(next))}
-                documentPane={
-                  <div className="p-3 text-xs text-muted-foreground">
-                    {t("builder.richTextEditor.note")}
+              <FileText className="w-3.5 h-3.5" />
+              {t("builder.richTextEditor.edit", { pl: plCount, en: enCount })}
+            </button>
+          </DialogTrigger>
+          <DialogContent
+            className="max-w-[1100px] w-[96vw] h-[86vh] overflow-hidden p-0 flex flex-col"
+            // Na kanwie Escape zdejmuje zaznaczenie bloków albo zamyka menu „/",
+            // więc nie może przy okazji zamknąć całego okna.
+            onEscapeKeyDown={(e) => {
+              if (e.target instanceof Element && e.target.closest("[data-block-canvas]")) {
+                e.preventDefault();
+              }
+            }}
+          >
+            <DialogHeader className="px-4 py-3 border-b border-border">
+              <DialogTitle className="text-sm">
+                {t("builder.richTextEditor.dialogTitle")}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="flex-1 overflow-auto">
+              <Suspense
+                fallback={
+                  <div className="p-6 text-sm text-muted-foreground">
+                    {t("builder.richTextEditor.loading")}
                   </div>
                 }
-              />
-            </Suspense>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </PropField>
+              >
+                <PostBlockEditor
+                  initialLang={lang}
+                  value={value ?? { pl: EMPTY_BLOCKS_DOC, en: EMPTY_BLOCKS_DOC }}
+                  onChange={(next: LocalizedBlocks) => setContent("doc", toJson(next))}
+                  documentPane={
+                    <div className="p-3 text-xs text-muted-foreground">
+                      {t("builder.richTextEditor.note")}
+                    </div>
+                  }
+                />
+              </Suspense>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </PropField>
+    </EditorParts>
   );
 }

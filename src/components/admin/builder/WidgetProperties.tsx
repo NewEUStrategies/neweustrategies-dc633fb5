@@ -52,8 +52,9 @@ import { PositionAnchor } from "./ui/atoms/PositionAnchor";
 import { SpacingControl } from "./ui/molecules/SpacingControl";
 import { TypographyControl } from "./ui/molecules/TypographyControl";
 import { HoverControl } from "./ui/molecules/HoverControl";
-import { SchemaFields, SchemaGroups } from "./ui/organisms/SchemaFields";
-import { AuthorDisplayControl } from "./ui/molecules/AuthorDisplayControl";
+import { EditorPartProvider, type EditorPart } from "./ui/organisms/EditorParts";
+import { SchemaFields, SchemaGroups, partFields } from "./ui/organisms/SchemaFields";
+import { AuthorSection } from "./ui/molecules/AuthorDisplayControl";
 import { AdvancedSections } from "./ui/organisms/AdvancedSections";
 import { WidgetLivePreview } from "./ui/organisms/WidgetLivePreview";
 import { LinkPicker } from "./ui/molecules/LinkPicker";
@@ -91,11 +92,11 @@ import {
   GalleryEditor,
   PricingEditor,
   RatedListEditor,
+  RegisterFormEditor,
   ImageEditor,
   SectionLabelEditor,
   SliderEditor,
   AnimatedHeadingEditor,
-  TextRotateEditor,
   PostListEditor,
   MegaMenuEditor,
   RichTextEditor,
@@ -392,6 +393,17 @@ export function WidgetProperties({
     !!widget.advanced?.contentAlign;
 
   const preview = <WidgetLivePreview widget={widget} lang={lang} device={device} mode={mode} />;
+  const ownFields = (part: "content" | "style") => (
+    <WidgetContentFields
+      part={part}
+      widget={widget}
+      lang={lang}
+      setContent={setContent}
+      updateContent={updateContent}
+      setContentPatch={setContentPatch}
+      imageCapture={imageCapture}
+    />
+  );
 
   return (
     <OptionTabs
@@ -410,23 +422,22 @@ export function WidgetProperties({
         ) : null
       }
       tabs={[
-        {
-          id: "content",
-          label: t("editorPanel.options.content"),
-          content: (
-            <>
-              {preview}
-              <WidgetContentFields
-                widget={widget}
-                lang={lang}
-                setContent={setContent}
-                updateContent={updateContent}
-                setContentPatch={setContentPatch}
-                imageCapture={imageCapture}
-              />
-            </>
-          ),
-        },
+        // Separator to sam wygląd: pusta zakładka „Treść" zajmowałaby miejsce,
+        // a panel otwierałby się na niczym. Tak samo robi CMS Gutenberg.
+        ...(hasContentOptions(widget)
+          ? [
+              {
+                id: "content",
+                label: t("editorPanel.options.content"),
+                content: (
+                  <>
+                    {preview}
+                    {ownFields("content")}
+                  </>
+                ),
+              },
+            ]
+          : []),
         {
           id: "style",
           label: t("editorPanel.options.style"),
@@ -434,18 +445,7 @@ export function WidgetProperties({
             <>
               <StyleContextBar device={device} mode={mode} onModeChange={onModeChange} />
               {preview}
-              <PanelSection
-                id="style.typography"
-                title={t("builder.widgetProps.typography")}
-                modified={hasTypography}
-              >
-                <TypographyControl
-                  value={getThemedTypography()}
-                  device={device}
-                  onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
-                />
-              </PanelSection>
-
+              {ownFields("style")}
               {sizeFields && (
                 <PanelSection
                   id="style.formSizes"
@@ -478,6 +478,18 @@ export function WidgetProperties({
                   </div>
                 </PanelSection>
               )}
+
+              <PanelSection
+                id="style.typography"
+                title={t("builder.widgetProps.typography")}
+                modified={hasTypography}
+              >
+                <TypographyControl
+                  value={getThemedTypography()}
+                  device={device}
+                  onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
+                />
+              </PanelSection>
 
               <PanelSection
                 id="style.colors"
@@ -543,98 +555,6 @@ export function WidgetProperties({
                   inheritedValue={derivedColor("iconActiveColor")}
                 />
               </PanelSection>
-
-              {widget.type === "dark-featured-card" && (
-                <PanelSection id="style.badge" title={t("builder.widgetProps.badgeLabel")}>
-                  <div className="grid grid-cols-2 gap-2">
-                    <PropField label={t("builder.widgetProps.variant")}>
-                      <Select
-                        value={(widget.content?.badgeVariant as string) || "solid-red"}
-                        onValueChange={(v) => setContent("badgeVariant", v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[
-                            { v: "solid-red", l: t("builder.widgetProps.badgeSolidRed") },
-                            { v: "solid-brand", l: t("builder.widgetProps.badgeSolidBrand") },
-                            { v: "solid-dark", l: t("builder.widgetProps.badgeSolidDark") },
-                            { v: "outline", l: t("builder.widgetProps.badgeOutline") },
-                            { v: "ghost", l: t("builder.widgetProps.badgeGhost") },
-                            { v: "gradient", l: "Gradient" },
-                          ].map((o) => (
-                            <SelectItem key={o.v} value={o.v} className="text-xs">
-                              {o.l}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </PropField>
-                    <PropField label={t("builder.widgetProps.rounding")}>
-                      <Select
-                        value={(widget.content?.badgeRadius as string) || "none"}
-                        onValueChange={(v) => setContent("badgeRadius", v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[
-                            { v: "none", l: t("builder.widgetProps.radiusNone") },
-                            { v: "sm", l: t("builder.widgetProps.radiusSm") },
-                            { v: "md", l: t("builder.widgetProps.radiusMd") },
-                            { v: "lg", l: t("builder.widgetProps.radiusLg") },
-                            { v: "full", l: "Pill" },
-                          ].map((o) => (
-                            <SelectItem key={o.v} value={o.v} className="text-xs">
-                              {o.l}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </PropField>
-                    <PropField label={t("builder.widgetProps.size")}>
-                      <Select
-                        value={(widget.content?.badgeSize as string) || "xs"}
-                        onValueChange={(v) => setContent("badgeSize", v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[
-                            { v: "xs", l: "XS" },
-                            { v: "sm", l: "S" },
-                            { v: "md", l: "M" },
-                          ].map((o) => (
-                            <SelectItem key={o.v} value={o.v} className="text-xs">
-                              {o.l}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </PropField>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <PropField label={t("builder.widgetProps.badgeBg")}>
-                      <ColorField
-                        value={(widget.content?.badgeBg as string) || ""}
-                        onChange={(v) => setContent("badgeBg", v || "")}
-                      />
-                    </PropField>
-                    <PropField label={t("builder.widgetProps.badgeText")}>
-                      <ColorField
-                        value={(widget.content?.badgeText as string) || ""}
-                        onChange={(v) => setContent("badgeText", v || "")}
-                      />
-                    </PropField>
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t("builder.widgetProps.badgeHint")}
-                  </div>
-                </PanelSection>
-              )}
 
               <PanelSection
                 id="style.radius"
@@ -1242,18 +1162,18 @@ function useInheritedColors(
 }
 
 /**
- * Zakładka "Treść" panelu właściwości - JEDYNA powierzchnia, na której redakcja
- * edytuje `widget.content` w sposób zależny od typu widgetu (schemat + edytory
- * niestandardowe). Wyjątki, czyli kontrolki treści narysowane poza tą zakładką,
- * są wymienione w `PANEL_EXTRA_CONTENT_KEYS`.
+ * Własne ustawienia widgetu (schemat albo edytor niestandardowy) - JEDYNA
+ * powierzchnia, na której redakcja edytuje `widget.content` w sposób zależny od
+ * typu. Panel rysuje je w dwóch częściach, w zakładkach „Treść" i „Styl".
  *
  * Eksportowana, bo to właśnie ten komponent mierzy bramka wierności ustawień
- * (`settingsFidelity.gate.test.tsx`): zbiór kluczy, o które ON odpytuje treść,
- * jest definicją "co panel oferuje". Całego `WidgetProperties` mierzyć nie
- * można - renderuje `WidgetLivePreview`, czyli renderer, więc oba końce
- * inwariantu zlałyby się w jeden.
+ * (`settingsFidelity.gate.test.tsx`), już bez podziału na zakładki: zbiór
+ * kluczy, o które ON odpytuje treść, jest definicją "co panel oferuje". Całego
+ * `WidgetProperties` mierzyć nie można - renderuje `WidgetLivePreview`, czyli
+ * renderer, więc oba końce inwariantu zlałyby się w jeden.
  */
 export function WidgetContentFields({
+  part = "all",
   widget,
   lang,
   setContent,
@@ -1261,6 +1181,7 @@ export function WidgetContentFields({
   setContentPatch,
   imageCapture,
 }: {
+  part?: EditorPart;
   widget: WidgetNode;
   lang: "pl" | "en";
   setContent: (k: string, v: Json) => void;
@@ -1283,16 +1204,20 @@ export function WidgetContentFields({
   // ją same w swojej sekcji „Wyświetlanie"). Dzięki temu rozmiar nazwiska i
   // zdjęcia oraz niezależne chowanie obu osi są edytowalne w KAŻDYM takim
   // widgecie, a nie tylko w sliderze.
-  const authorSection = needsSharedAuthorControl(widget.type) ? (
-    <PanelSection id="content.author" title={t("builder.authorDisplay.section")}>
-      <AuthorDisplayControl
-        c={c}
-        lang={lang}
-        setContent={setContent}
-        defaults={widgetAuthorDisplayDefaults(widget.type, c)}
-      />
-    </PanelSection>
-  ) : null;
+  const authorSection = needsSharedAuthorControl(widget.type)
+    ? (["content", "style"] as const)
+        .filter((tab) => part === "all" || part === tab)
+        .map((tab) => (
+          <AuthorSection
+            key={tab}
+            part={tab}
+            c={c}
+            lang={lang}
+            setContent={setContent}
+            defaults={widgetAuthorDisplayDefaults(widget.type, c)}
+          />
+        ))
+    : null;
 
   // Custom (list-style) editors for complex widgets. Fields of the widget's
   // schema that the custom editor does NOT claim are rendered below it, so a
@@ -1302,63 +1227,49 @@ export function WidgetContentFields({
   if (custom) {
     const leftover = unhandledSchemaFields(widget.type);
     return (
-      <>
-        <div className="editor-panel-fields space-y-3 border-b border-border p-3">{custom}</div>
+      <EditorPartProvider value={part}>
+        {part === "style" ? (
+          custom
+        ) : (
+          <div className="editor-panel-fields space-y-3 border-b border-border p-3">{custom}</div>
+        )}
         {authorSection}
-        {leftover.length > 0 ? (
+        {part !== "style" && leftover.length > 0 ? (
           <PanelSection id="content.other" title={t("builder.widgetProps.otherSettings")}>
             <SchemaFields fields={leftover} {...schemaProps} />
           </PanelSection>
         ) : null}
-      </>
+      </EditorPartProvider>
     );
   }
 
-  // Schema-driven render for simple widgets.
-  const schema = WIDGET_SCHEMAS[widget.type];
-  if (!schema || schema.length === 0) {
-    return (
-      authorSection ?? (
-        <p className="p-3 text-xs text-muted-foreground">
-          {t("builder.widgetProps.noEditableFields")}
-        </p>
-      )
-    );
-  }
+  // Rozmiary tekstu formularzy panel rysuje sam, razem z rozmiarem zmierzonym
+  // na kanwie - w zakładce „Styl" stałyby dwa razy.
+  const drawnByPanel =
+    part === "style" ? new Set(FORM_SIZE_FIELDS[widget.type]?.map((field) => field.key)) : null;
+  const schema = WIDGET_SCHEMAS[widget.type] ?? [];
   return (
     <>
-      {authorSection}
-      {widget.type === "donations" ? (
+      {widget.type === "donations" && part !== "style" ? (
         <div className="border-b border-border p-3">
           <DonationsModuleNote />
         </div>
       ) : null}
-      <SchemaGroups fields={schema} {...schemaProps} />
+      <SchemaGroups
+        part={part}
+        fields={schema.filter((field) => !drawnByPanel?.has(field.key))}
+        {...schemaProps}
+      />
+      {authorSection}
     </>
   );
 }
 
-/**
- * Kontrolki TREŚCI narysowane POZA zakładką "Treść" (`WidgetContentFields`).
- *
- * Dziś jest jedna taka sekcja: plakietka `dark-featured-card` żyje w zakładce
- * "Styl", bo to w praktyce zestaw kolorów. Bramka wierności ustawień mierzy
- * tylko zakładkę treści, więc bez tej deklaracji te pięć kluczy wyglądałoby na
- * "czytane przez renderer, nieedytowalne w panelu".
- *
- * Deklaracja NIE MOŻE się rozjechać z kodem: test bramki wyciąga z tego pliku
- * wszystkie literały `setContent("…")` i wymaga, żeby każdy był albo polem
- * schematu, albo wymieniony tutaj.
- */
-export const PANEL_EXTRA_CONTENT_KEYS: Partial<Record<WidgetType, ReadonlySet<string>>> = {
-  "dark-featured-card": new Set([
-    "badgeVariant",
-    "badgeRadius",
-    "badgeSize",
-    "badgeBg",
-    "badgeText",
-  ]),
-};
+/** Czy widget ma cokolwiek w zakładce „Treść". */
+const hasContentOptions = (widget: WidgetNode): boolean =>
+  needsSharedAuthorControl(widget.type) ||
+  customContentEditor(widget, "pl", () => {}, undefined, undefined) !== null ||
+  partFields(WIDGET_SCHEMAS[widget.type] ?? [], "content", widget.content).length > 0;
 
 /**
  * OPT-IN: custom editors that agreed to CO-OPERATE with the declarative schema.
@@ -1440,21 +1351,17 @@ function customContentEditor(
       );
     case "rated-list":
       return <RatedListEditor {...editor} />;
+    case "register-form":
+      return <RegisterFormEditor {...editor} />;
     case "section-label":
-      return <SectionLabelEditor c={c} lang={lang} setContent={setContent} />;
+      return <SectionLabelEditor {...editor} />;
     case "slider":
       return <SliderEditor {...editor} />;
     case "animated-heading":
-      return <AnimatedHeadingEditor c={c} lang={lang} setContent={setContent} />;
-    case "text-rotate":
-      return <TextRotateEditor c={c} lang={lang} setContent={setContent} />;
+      return <AnimatedHeadingEditor {...editor} />;
     case "post-list":
     case "carousel":
-      // `widgetType` MUSI tu trafić: edytor pokazuje sekcję karuzeli (autoplay,
-      // czas slajdu) tylko dla typu "carousel", a bez tego propsu domyślał się
-      // "post-list" - kontrolki autoodtwarzania nie dawały się pokazać w ogóle,
-      // choć renderer je honorował.
-      return <PostListEditor c={c} lang={lang} setContent={setContent} widgetType={widget.type} />;
+      return <PostListEditor {...editor} widgetType={widget.type} />;
     case "mega-menu":
       return <MegaMenuEditor {...editor} />;
     case "rich-text":

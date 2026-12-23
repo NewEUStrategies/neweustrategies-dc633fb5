@@ -222,7 +222,9 @@ describe("edytory niestandardowe nie zjadają pól schematu", () => {
 
   it("shows the four image settings in the panel exactly once", () => {
     renderPanel("image", { src: "https://x/a.jpg" });
-    for (const label of ["Podpis (PL)", "Wariant", "Dopasowanie obrazu", "Proporcje"]) {
+    expect(screen.getAllByText("Podpis (PL)")).toHaveLength(1);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Styl" }));
+    for (const label of ["Wariant", "Dopasowanie obrazu", "Proporcje"]) {
       expect(screen.getAllByText(label)).toHaveLength(1);
     }
   });

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
-import { SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, SegmentedControl } from "@/components/admin/editor-panel";
 import {
   Select,
   SelectTrigger,
@@ -19,6 +19,7 @@ import { MEGA_MENU_ICON_NAMES } from "@/lib/megaMenu/showcaseIcons";
 import { PropField, FocalPointPicker } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { ItemFields, SchemaItemList } from "./SchemaItemList";
 import {
   itemText,
@@ -62,7 +63,47 @@ export function MegaMenuEditor(props: EditorProps) {
   );
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          {choice(
+            "layout",
+            "layout",
+            asOneOf(c.layout, ["classic", "showcase"], "classic"),
+            ["classic", "showcase"],
+            text("layoutHint"),
+          )}
+          {field({
+            key: "width",
+            type: "select",
+            label: text("panelWidth"),
+            default: "container",
+            options: ["container", "fluid", "fixed"].map((value) => ({
+              value,
+              label: text(`width_${value}`),
+            })),
+          })}
+          {c.width === "fixed" ? (
+            <SchemaFieldControl
+              field={{
+                key: "widthPx",
+                type: "number",
+                label: text("widthPx"),
+                min: 320,
+                max: 1920,
+                step: 20,
+                default: FIXED_MENU_WIDTH_PX,
+              }}
+              lang={lang}
+              content={{ widthPx: asNum(c.widthPx, FIXED_MENU_WIDTH_PX) }}
+              // Strona nie ma zapasu dla pustej szerokości, więc pole jej nie zapisuje.
+              setContent={(key, value) => setContent(key, value ?? FIXED_MENU_WIDTH_PX)}
+            />
+          ) : null}
+        </LookSection>
+      }
+    >
       {field({
         key: "trigger",
         type: "i18nText",
@@ -88,41 +129,7 @@ export function MegaMenuEditor(props: EditorProps) {
         "hover",
         "click",
       ])}
-      {choice(
-        "layout",
-        "layout",
-        asOneOf(c.layout, ["classic", "showcase"], "classic"),
-        ["classic", "showcase"],
-        text("layoutHint"),
-      )}
-      {field({
-        key: "width",
-        type: "select",
-        label: text("panelWidth"),
-        default: "container",
-        options: ["container", "fluid", "fixed"].map((value) => ({
-          value,
-          label: text(`width_${value}`),
-        })),
-      })}
-      {c.width === "fixed" ? (
-        <SchemaFieldControl
-          field={{
-            key: "widthPx",
-            type: "number",
-            label: text("widthPx"),
-            min: 320,
-            max: 1920,
-            step: 20,
-            default: FIXED_MENU_WIDTH_PX,
-          }}
-          lang={lang}
-          content={{ widthPx: asNum(c.widthPx, FIXED_MENU_WIDTH_PX) }}
-          // Strona nie ma zapasu dla pustej szerokości, więc pole jej nie zapisuje.
-          setContent={(key, value) => setContent(key, value ?? FIXED_MENU_WIDTH_PX)}
-        />
-      ) : null}
-    </div>
+    </EditorParts>
   );
 }
 

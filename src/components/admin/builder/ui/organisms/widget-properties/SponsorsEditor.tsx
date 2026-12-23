@@ -2,9 +2,10 @@
 // lista sponsorów. Pusty sponsor zostaje na liście w panelu, choć strona go nie
 // rysuje (`parseSponsorTiers`) - inaczej znikałby zaraz po dodaniu.
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
-import { PanelSection } from "@/components/admin/editor-panel";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { LookSection } from "@/components/admin/editor-panel";
+import { EditorParts } from "../EditorParts";
 import { ItemFields, SchemaItemList } from "./SchemaItemList";
 import {
   itemText,
@@ -27,7 +28,21 @@ export function SponsorsEditor(props: EditorProps) {
   const tiers = itemsOf(c, "tiers");
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          {field({
+            key: "grayscale",
+            type: "bool",
+            label: text("grayscale"),
+            hint: text("grayscaleHint"),
+            default: true,
+          })}
+          {field({ key: "accentColor", type: "color", label: text("accent") })}
+        </LookSection>
+      }
+    >
       {field({
         key: "heading",
         type: "i18nText",
@@ -102,16 +117,6 @@ export function SponsorsEditor(props: EditorProps) {
           </>
         )}
       </ItemList>
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        {field({
-          key: "grayscale",
-          type: "bool",
-          label: text("grayscale"),
-          hint: text("grayscaleHint"),
-          default: true,
-        })}
-        {field({ key: "accentColor", type: "color", label: text("accent") })}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

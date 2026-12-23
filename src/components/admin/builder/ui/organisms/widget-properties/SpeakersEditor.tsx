@@ -9,13 +9,14 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { EditorParts } from "../EditorParts";
 import { EventPicker } from "./EventPicker";
 import { ItemFields } from "./SchemaItemList";
 import { itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
@@ -57,7 +58,22 @@ export function SpeakersEditor(props: EditorProps) {
   ];
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <PropField label={text("columns")}>
+            <SegmentedControl
+              label={text("columns")}
+              value={columns}
+              options={["2", "3", "4"].map((value) => ({ value, label: value }))}
+              onChange={(value) => setContent("columns", Number(value))}
+            />
+          </PropField>
+          {field({ key: "accentColor", type: "color", label: text("accent") })}
+        </LookSection>
+      }
+    >
       {field({
         key: "heading",
         type: "i18nText",
@@ -243,17 +259,6 @@ export function SpeakersEditor(props: EditorProps) {
             })
           : null}
       </PanelSection>
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        <PropField label={text("columns")}>
-          <SegmentedControl
-            label={text("columns")}
-            value={columns}
-            options={["2", "3", "4"].map((value) => ({ value, label: value }))}
-            onChange={(value) => setContent("columns", Number(value))}
-          />
-        </PropField>
-        {field({ key: "accentColor", type: "color", label: text("accent") })}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

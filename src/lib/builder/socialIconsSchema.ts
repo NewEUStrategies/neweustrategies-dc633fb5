@@ -94,6 +94,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "layout",
     type: "select",
+    tab: "style",
     default: "row",
     label: "Układ",
     options: [
@@ -159,7 +160,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Rozmiar ikony (px)",
     min: 10,
     max: 64,
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "gap",
@@ -167,7 +168,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
     label: "Odstęp między ikonami (px)",
     min: 0,
     max: 32,
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "colorMode",
@@ -182,13 +183,13 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "light", label: "białe" },
       { value: "custom", label: "własny kolor" },
     ],
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "customColor",
     type: "color",
     label: "Własny kolor ikon",
-    group: "Wygląd",
+    tab: "style",
     visibleWhen: (c) => c.colorMode === "custom",
   },
   {
@@ -204,13 +205,13 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "contrast", label: "kontrastowe" },
       { value: "custom", label: "własny kolor" },
     ],
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "customBgColor",
     type: "color",
     label: "Własny kolor tła",
-    group: "Wygląd",
+    tab: "style",
     visibleWhen: (c) => c.bgMode === "custom",
   },
   {
@@ -227,7 +228,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
       // Rysuje to samo co „none"; starsze widgety mogą mieć taki zapis.
       { value: "square", label: "brak", retired: true },
     ],
-    group: "Wygląd",
+    tab: "style",
   },
   {
     key: "rowHover",
@@ -242,6 +243,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "custom", label: "własny kolor" },
       { value: "none", label: "brak" },
     ],
+    tab: "style",
     group: "Po najechaniu",
   },
   {
@@ -249,6 +251,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
     type: "color",
     label: "Własny kolor podświetlenia",
     hint: "Kolor napisu dobiera się sam, żeby był czytelny.",
+    tab: "style",
     group: "Po najechaniu",
     visibleWhen: (c) => c.rowHover === "custom",
   },
@@ -263,6 +266,7 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "ember", label: "żar" },
       { value: "sunset", label: "zachód słońca" },
     ],
+    tab: "style",
     group: "Po najechaniu",
     // Newsletter nie ma koloru obcej sieci, więc i przy „kolory sieci" bierze
     // kolor serwisu.
@@ -283,12 +287,14 @@ export const SOCIAL_ICONS_SCHEMA: ReadonlyArray<SchemaField> = [
       { value: "keep", label: "bez zmiany" },
       { value: "custom", label: "własny kolor" },
     ],
+    tab: "style",
     group: "Po najechaniu",
   },
   {
     key: "hoverIconColor",
     type: "color",
     label: "Własny kolor ikony",
+    tab: "style",
     group: "Po najechaniu",
     visibleWhen: (c) => c.hoverIconMode === "custom",
   },

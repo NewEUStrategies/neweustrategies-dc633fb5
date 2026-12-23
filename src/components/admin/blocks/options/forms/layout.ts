@@ -26,6 +26,7 @@ export const GROUP: readonly BlockField[] = [
       { value: "row", label: "layoutRow" },
       { value: "grid", label: "layoutGrid" },
     ],
+    tab: "style",
   },
   ...box(16),
 ];
@@ -33,7 +34,7 @@ export const GROUP: readonly BlockField[] = [
 export const STACK: readonly BlockField[] = box(0);
 
 export const GRID: readonly BlockField[] = [
-  { type: "number", key: "columns", label: "columns", min: 1, max: 6, default: 3 },
+  { type: "number", key: "columns", label: "columns", min: 1, max: 6, default: 3, tab: "style" },
   ...box(0),
 ];
 
@@ -45,20 +46,21 @@ export const SEPARATOR: readonly BlockField[] = [
   {
     type: "select",
     key: "variant",
-    label: "look",
+    label: "variant",
     default: "line",
     options: [
       { value: "line", label: "line" },
       { value: "wide", label: "lineFading" },
       { value: "dots", label: "dots" },
     ],
+    tab: "style",
   },
 ];
 
 const BUTTON_STYLE: BlockField = {
   type: "select",
   key: "variant",
-  label: "buttonStyle",
+  label: "variant",
   default: "default",
   options: [
     { value: "default", label: "buttonFilled" },

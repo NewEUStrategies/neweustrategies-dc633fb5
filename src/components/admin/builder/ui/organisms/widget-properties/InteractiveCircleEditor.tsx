@@ -10,9 +10,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PanelSection } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection } from "@/components/admin/editor-panel";
 import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
+import { EditorParts } from "../EditorParts";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
@@ -106,7 +107,28 @@ export function InteractiveCircleEditor(props: EditorProps) {
   );
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          {choice("layout", layout, [
+            ["semi", "semi"],
+            ["full", "full"],
+          ])}
+          <div className="grid grid-cols-2 gap-2">
+            {number("size")}
+            {number("itemSize")}
+            {number("circleThickness")}
+            {number("activeScale", 0.05, 2)}
+          </div>
+          {color("circleColor")}
+          {color("itemBg")}
+          {color("itemColor")}
+          {color("activeBg")}
+          {color("activeColor")}
+        </LookSection>
+      }
+    >
       <SchemaItemList
         label={text("items")}
         items={items}
@@ -171,24 +193,6 @@ export function InteractiveCircleEditor(props: EditorProps) {
           ["pulse", "animPulse"],
         ])}
       </PanelSection>
-
-      <PanelSection id="content.appearance" title={text("appearance")}>
-        {choice("layout", layout, [
-          ["semi", "semi"],
-          ["full", "full"],
-        ])}
-        <div className="grid grid-cols-2 gap-2">
-          {number("size")}
-          {number("itemSize")}
-          {number("circleThickness")}
-          {number("activeScale", 0.05, 2)}
-        </div>
-        {color("circleColor")}
-        {color("itemBg")}
-        {color("itemColor")}
-        {color("activeBg")}
-        {color("activeColor")}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

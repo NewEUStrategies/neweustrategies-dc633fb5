@@ -106,7 +106,7 @@ export const CTA_SECTION: readonly BlockField[] = [
   {
     type: "select",
     key: "variant",
-    label: "look",
+    label: "variant",
     default: "primary",
     tab: "style",
     options: [
@@ -152,7 +152,7 @@ export const FEATURE_GRID: readonly BlockField[] = [
   {
     type: "select",
     key: "style",
-    label: "look",
+    label: "variant",
     segments: true,
     default: "card",
     tab: "style",
@@ -353,7 +353,7 @@ export const STATS_COUNTER: readonly BlockField[] = [
 export const PROGRESS: readonly BlockField[] = [
   { type: "text", key: "label", label: "label" },
   { type: "number", key: "value", label: "percent", min: 0, max: 100, default: 0 },
-  { type: "switch", key: "showValue", label: "showPercent", default: true, tab: "style" },
+  { type: "switch", key: "showValue", label: "showPercent", default: true },
   {
     type: "select",
     key: "color",

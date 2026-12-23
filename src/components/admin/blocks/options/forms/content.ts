@@ -68,7 +68,7 @@ export const TOC: readonly BlockField[] = [
     ],
   },
   { type: "switch", key: "ordered", label: "tocNumbers", default: false, tab: "style" },
-  { type: "switch", key: "sticky", label: "tocSticky", default: false, tab: "style" },
+  { type: "switch", key: "sticky", label: "tocSticky", default: false },
   {
     type: "select",
     key: "columns",
@@ -203,6 +203,6 @@ export const ALERT_BANNER: readonly BlockField[] = [
   { type: "text", key: "title", label: "title" },
   { type: "textarea", key: "message", label: "text" },
   ...callToAction,
-  { type: "switch", key: "showIcon", label: "showIcon", default: true, tab: "style" },
-  { type: "switch", key: "dismissible", label: "dismissible", default: false, tab: "style" },
+  { type: "switch", key: "showIcon", label: "showIcon", default: true },
+  { type: "switch", key: "dismissible", label: "dismissible", default: false },
 ];

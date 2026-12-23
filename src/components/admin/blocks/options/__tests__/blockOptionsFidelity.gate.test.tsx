@@ -229,6 +229,7 @@ const CUSTOM_CONTROLS: Record<string, string> = {
   "data-map.focusCountries": "dataMapForm",
   "data-map.scheme": "dataMapForm",
   "data-map.values": "dataMapForm",
+  "register-form.askedFields": "registrationFields",
 };
 
 /** Opcja „wybierz za mnie" wygląda jak ta, którą strona właśnie wybiera sama. */

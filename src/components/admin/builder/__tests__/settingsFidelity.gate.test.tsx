@@ -183,7 +183,7 @@ vi.mock("@tanstack/react-router", async (orig) => {
   };
 });
 
-import { WidgetContentFields, PANEL_EXTRA_CONTENT_KEYS } from "../WidgetProperties";
+import { WidgetContentFields } from "../WidgetProperties";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 
 /**
@@ -303,7 +303,6 @@ function measurePanel(type: WidgetType, probes: ReadonlyArray<ContentProbe>): Si
     for (const key of log.reads) side.reads.add(key);
     if (log.enumerated) side.enumerated = true;
   }
-  for (const key of PANEL_EXTRA_CONTENT_KEYS[type] ?? []) side.reads.add(key);
   return side;
 }
 
@@ -706,13 +705,12 @@ describe("osiągalność pól schematu", () => {
   }
 });
 
-describe("kontrolki treści poza zakładką Treść są zadeklarowane", () => {
-  // Bramka mierzy tylko zakładkę "Treść". Kontrolka treści dorysowana w
-  // zakładce Styl/Zaawansowane (dziś: plakietka `dark-featured-card`) jest dla
-  // pomiaru NIEWIDZIALNA, więc wyglądałaby na "ukryte ustawienie" i ktoś
-  // zwolniłby ją z bramki zamiast opisać. Test czyta źródło panelu i wymaga, by
-  // każdy zapisywany klucz był objęty: schematem, POMIAREM (czyli leży w
-  // zakładce treści) albo jawną deklaracją.
+describe("panel nie zapisuje treści poza zmierzonymi polami", () => {
+  // Bramka mierzy pola widgetu z zakładek „Treść” i „Styl”. Kontrolka treści
+  // dorysowana obok nich byłaby dla pomiaru NIEWIDZIALNA, więc wyglądałaby na
+  // „ukryte ustawienie” i ktoś zwolniłby ją z bramki zamiast opisać. Test czyta
+  // źródło panelu i wymaga, by każdy zapisywany klucz był objęty schematem albo
+  // POMIAREM.
   const PANEL_SRC = resolve(process.cwd(), "src/components/admin/builder/WidgetProperties.tsx");
 
   it('każdy literał setContent("…") w panelu jest objęty bramką', () => {
@@ -721,16 +719,12 @@ describe("kontrolki treści poza zakładką Treść są zadeklarowane", () => {
     for (const m of src.matchAll(/setContent\(\s*"([A-Za-z0-9_]+)"/g)) used.add(m[1]);
 
     const covered = new Set<string>();
-    for (const keys of Object.values(PANEL_EXTRA_CONTENT_KEYS)) {
-      for (const key of keys ?? []) covered.add(key);
-    }
     for (const schema of Object.values(WIDGET_SCHEMAS)) {
       for (const key of schemaStorageKeys(schema ?? [])) covered.add(key);
       for (const field of schema ?? []) covered.add(field.key);
     }
-    // Klucz, który POMIAR zobaczył po stronie panelu, jest z definicji w
-    // zakładce treści - inwariant już go pilnuje (np. `slotId` edytora reklam,
-    // który nie ma wpisu w WIDGET_SCHEMAS).
+    // Klucz, który POMIAR zobaczył po stronie panelu, pilnuje już inwariant
+    // (np. `slotId` edytora reklam, który nie ma wpisu w WIDGET_SCHEMAS).
     for (const def of WIDGETS) {
       for (const key of measurementOf(def.type).offered) covered.add(key);
     }
@@ -738,8 +732,7 @@ describe("kontrolki treści poza zakładką Treść są zadeklarowane", () => {
     const orphans = [...used].filter((key) => !covered.has(key)).sort();
     expect(
       orphans,
-      "Kontrolka treści w panelu, której bramka nie widzi: albo dodaj pole do WIDGET_SCHEMAS,\n" +
-        "albo wymień klucz w PANEL_EXTRA_CONTENT_KEYS (jeśli mieszka poza zakładką Treść).",
+      "Kontrolka treści w panelu, której bramka nie widzi: dodaj pole do WIDGET_SCHEMAS.",
     ).toEqual([]);
   });
 });

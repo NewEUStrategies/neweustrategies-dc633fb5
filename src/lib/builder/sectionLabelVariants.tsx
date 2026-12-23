@@ -4,6 +4,7 @@ import * as React from "react";
 import { AppLink } from "@/components/atoms/AppLink";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
 import { linkHref } from "@/lib/content/linkAddress";
+import { asBool } from "@/lib/content-model/contentValue";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import type { WidgetNode } from "@/lib/builder/types";
 
@@ -32,48 +33,39 @@ export type SectionLabelVariant =
   | "kinetic-signal-notch";
 
 export const SECTION_LABEL_VARIANTS: { value: SectionLabelVariant; label: string }[] = [
-  { value: "left-bar", label: "01 - Pionowy pasek" },
-  { value: "left-border", label: "02 - Lewa krawędź" },
-  { value: "small-corners", label: "04 - Narożniki" },
-  { value: "only-text", label: "05 - Tylko tekst" },
-  { value: "badge-filled", label: "06 - Etykieta pełna" },
-  { value: "centered-rule", label: "07 - Wycentrowany z linią (np. Poznaj nasze raporty)" },
-  {
-    value: "centered-short-rule",
-    label: "08 - Wycentrowany z krótkimi liniami (np. Materiały partnerów)",
-  },
-  { value: "filled-bar", label: "09 - Pełny pasek (np. Najnowszy raport)" },
-  {
-    value: "centered-underline",
-    label: "10 - Wycentrowany z podkreśleniem (np. Poznaj nasze raporty)",
-  },
-  { value: "slanted-ribbon-rule", label: "11 - Wstęga ze spadem i linią (np. Najnowszy raport)" },
-  { value: "double-rule-centered", label: "12 - Subtelne linie (np. Wywiady | Podcasty)" },
-  { value: "editorial-index", label: "13 - Editorial Index (numer + tytuł, styl FT Lex)" },
-  { value: "double-deck-masthead", label: "14 - Double-Deck Masthead (kategoria nad tytułem)" },
-  { value: "bracket-label", label: "15 - Bracket Label (tytuł w nawiasach + linia)" },
-  { value: "kicker-tag-rule", label: "16 - Kicker Tag (tag kategorii + linia do akcji)" },
-  { value: "stacked-serif-lede", label: "17 - Stacked Serif Lede (tytuł + podtytuł)" },
-  { value: "dotted-leader", label: "18 - Dotted Leader (kropkowana linia do akcji)" },
-  { value: "numbered-rail", label: "19 - Numbered Rail (duża cyfra w tle)" },
-  { value: "split-rule-duo", label: "20 - Split Rule Duo (dwie etykiety z kreską)" },
-  { value: "ticker-strip", label: "21 - Ticker Strip (pasek z pulsującą kropką)" },
-  { value: "underline-sweep", label: "22 - Underline Sweep (animowane podkreślenie 2px)" },
-  {
-    value: "kinetic-signal-notch",
-    label: "23 - Kinetic Signal Notch (sygnał trzech pasków + animowana akcja)",
-  },
+  { value: "kinetic-signal-notch", label: "Kinetic Signal Notch" },
+  { value: "left-bar", label: "Pionowy pasek" },
+  { value: "left-border", label: "Lewa krawędź" },
+  { value: "small-corners", label: "Narożniki" },
+  { value: "only-text", label: "Tylko tekst" },
+  { value: "badge-filled", label: "Pełne tło" },
+  { value: "centered-rule", label: "Na środku, z linią" },
+  { value: "centered-short-rule", label: "Na środku, z krótkimi liniami" },
+  { value: "filled-bar", label: "Pełny pasek" },
+  { value: "centered-underline", label: "Na środku, z podkreśleniem" },
+  { value: "slanted-ribbon-rule", label: "Ukośna wstęga z linią" },
+  { value: "double-rule-centered", label: "Między dwiema liniami" },
+  { value: "editorial-index", label: "Numer i tytuł" },
+  { value: "double-deck-masthead", label: "Kategoria nad tytułem" },
+  { value: "bracket-label", label: "Tytuł w nawiasach" },
+  { value: "kicker-tag-rule", label: "Kategoria w ramce" },
+  { value: "stacked-serif-lede", label: "Tytuł z podtytułem" },
+  { value: "dotted-leader", label: "Kropki do linku" },
+  { value: "numbered-rail", label: "Duży numer" },
+  { value: "split-rule-duo", label: "Dwie etykiety z kreską" },
+  { value: "ticker-strip", label: "Pasek z pulsującą kropką" },
+  { value: "underline-sweep", label: "Animowane podkreślenie" },
 ];
 
 // ---- Typografia konfigurowalna (numer / kategoria / tytuł) ----
 export type SectionLabelFont = "inherit" | "display" | "serif" | "sans" | "mono";
 
 export const SECTION_LABEL_FONTS: { value: SectionLabelFont; label: string }[] = [
-  { value: "inherit", label: "Domyślna" },
-  { value: "display", label: "Display (Red Hat Display)" },
-  { value: "serif", label: "Serif (redakcyjna)" },
-  { value: "sans", label: "Sans" },
-  { value: "mono", label: "Mono" },
+  { value: "inherit", label: "z wariantu" },
+  { value: "display", label: "nagłówkowy" },
+  { value: "sans", label: "bezszeryfowy" },
+  { value: "serif", label: "szeryfowy" },
+  { value: "mono", label: "o stałej szerokości znaków" },
 ];
 
 export function resolveFontFamily(font?: string): string | undefined {
@@ -94,10 +86,10 @@ export function resolveFontFamily(font?: string): string | undefined {
 export type SectionLabelArrow = "arrow" | "chevron" | "long" | "none";
 
 export const SECTION_LABEL_ARROWS: { value: SectionLabelArrow; label: string }[] = [
-  { value: "arrow", label: "Strzałka ↗" },
-  { value: "chevron", label: "Chevron ›" },
-  { value: "long", label: "Długa strzałka ⟶" },
-  { value: "none", label: "Bez strzałki" },
+  { value: "arrow", label: "ukośna ↗" },
+  { value: "chevron", label: "kątowa ›" },
+  { value: "long", label: "długa ⟶" },
+  { value: "none", label: "brak" },
 ];
 
 export function arrowGlyph(kind?: string): string {
@@ -256,10 +248,6 @@ export function readSectionLabelProps(
     const v = c[k];
     return typeof v === "string" ? v : "";
   };
-  const bool = (k: string, dflt: boolean): boolean => {
-    const v = c[k];
-    return typeof v === "boolean" ? v : dflt;
-  };
   const label = str(`label_${lang}`) || str("label_pl") || opts.labelFallback || "Sekcja";
   const actionRaw = str(`action_${lang}`) || str("action_pl") || opts.actionFallback || "";
   const href = linkHref(c.href);
@@ -274,7 +262,7 @@ export function readSectionLabelProps(
         : resolveAccentColor(
             opts.theme === "dark" ? autoInvertColor(colorBase, "dark") : colorBase,
           );
-  const showAction = bool("showAction", true);
+  const showAction = asBool(c.showAction, true);
   return {
     label,
     action: showAction && actionRaw ? actionRaw : undefined,
@@ -290,7 +278,7 @@ export function readSectionLabelProps(
     // Kinetic Signal Notch (23) nie ma podkreślenia pod etykietą: linia pod
     // rzędem jest wyłączona dopóki ktoś nie włączy „Pokaż linię" w panelu.
     // Pozostałe warianty zachowują dotychczasowy domysł (linia włączona).
-    showRule: bool("showRule", variant !== "kinetic-signal-notch"),
+    showRule: asBool(c.showRule, variant !== "kinetic-signal-notch"),
     numberFont: str("numberFont") || undefined,
     numberSize: str("numberSize") || undefined,
     categoryFont: str("categoryFont") || undefined,

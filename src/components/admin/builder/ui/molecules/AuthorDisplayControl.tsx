@@ -6,8 +6,8 @@
 // Rozmiar czcionki i zdjęcia dało się zmienić WYŁĄCZNIE w sliderze.
 //
 // Ta molekuła zamyka cały kontrakt (`@/lib/builder/authorDisplay`) w jednym
-// miejscu i jest wpinana zarówno w edytory niestandardowe, jak i w zakładkę
-// „Treść” widgetów schematowych. Czyta stan TYM SAMYM rezolwerem, którego używa
+// miejscu i jest wpinana zarówno w edytory niestandardowe, jak i w widgety
+// schematowe: co pokazać stoi w zakładce „Treść”, a rozmiary w „Styl”. Czyta stan TYM SAMYM rezolwerem, którego używa
 // renderer, więc panel nie może obiecać ustawienia, którego widget nie honoruje
 // (pilnuje tego bramka wierności ustawień).
 import { useTranslation } from "react-i18next";
@@ -30,6 +30,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PanelSection } from "@/components/admin/editor-panel";
+import type { EditorPart } from "../organisms/EditorParts";
 import { NumberInput, PropField } from "../atoms";
 
 interface Props {
@@ -44,6 +46,24 @@ interface Props {
    * Oś awatara znika z panelu, ale kontrakt treści zostaje bez zmian.
    */
   avatarSupported?: boolean;
+  /** Która część ustawień; domyślnie wszystkie naraz. */
+  part?: EditorPart;
+}
+
+/** Sekcja „Autor” w zakładce `part`; w „Styl” tylko wtedy, gdy widget autora rysuje. */
+export function AuthorSection({
+  part,
+  ...props
+}: Omit<Props, "part"> & { part: "content" | "style" }) {
+  const { t } = useTranslation();
+  if (part === "style" && !resolveAuthorDisplay(props.c, props.lang, props.defaults).visible) {
+    return null;
+  }
+  return (
+    <PanelSection id={`${part}.author`} title={t("builder.authorDisplay.section")}>
+      <AuthorDisplayControl part={part} {...props} />
+    </PanelSection>
+  );
 }
 
 export function AuthorDisplayControl({
@@ -52,7 +72,10 @@ export function AuthorDisplayControl({
   setContent,
   defaults,
   avatarSupported = true,
+  part = "all",
 }: Props) {
+  const content = part !== "style";
+  const style = part !== "content";
   const { t } = useTranslation();
   const display = resolveAuthorDisplay(c, lang, defaults);
 
@@ -76,32 +99,31 @@ export function AuthorDisplayControl({
 
   return (
     <div className="space-y-2" data-author-display-control={display.mode}>
-      <label className="flex cursor-pointer items-center justify-between gap-2 py-1">
-        <span className="text-xs">{t("builder.authorDisplay.showName")}</span>
-        <Switch
-          checked={display.showName}
-          onCheckedChange={(v) => setVisibility(v, display.showAvatar)}
-        />
-      </label>
+      {content && (
+        <PropField label={t("builder.authorDisplay.showName")} inline>
+          <Switch
+            checked={display.showName}
+            onCheckedChange={(v) => setVisibility(v, display.showAvatar)}
+          />
+        </PropField>
+      )}
 
-      {avatarSupported && (
-        <label className="flex cursor-pointer items-center justify-between gap-2 py-1">
-          <span className="text-xs">{t("builder.authorDisplay.showAvatar")}</span>
+      {content && avatarSupported && (
+        <PropField label={t("builder.authorDisplay.showAvatar")} inline>
           <Switch
             checked={display.showAvatar}
             onCheckedChange={(v) => setVisibility(display.showName, v)}
           />
-        </label>
+        </PropField>
       )}
 
-      {display.showName && (
-        <label className="flex cursor-pointer items-center justify-between gap-2 py-1">
-          <span className="text-xs">{t("builder.authorDisplay.relativeToTitle")}</span>
+      {style && display.showName && (
+        <PropField label={t("builder.authorDisplay.relativeToTitle")} inline>
           <Switch
             checked={display.relativeToTitle ?? true}
             onCheckedChange={(value) => setContent(AUTHOR_DISPLAY_KEYS.relativeToTitle, value)}
           />
-        </label>
+        </PropField>
       )}
 
       {/* Pole rozmiaru jest widoczne ZAWSZE: wpisana wartość ma być od razu
@@ -109,7 +131,7 @@ export function AuthorDisplayControl({
           rozmiar stały (dosłowny na każdym urządzeniu), a wyczyszczenie pola
           wraca do „tytuł minus 2 px”. W trybie tytułu pole mówi, jaki rozmiar
           obowiązuje tam, gdzie karta nie ma tytułu. */}
-      {display.showName && (
+      {style && display.showName && (
         <PropField
           label={nameSizeLabel}
           hint={display.relativeToTitle ? t("builder.authorDisplay.nameSizeHint") : undefined}
@@ -130,7 +152,7 @@ export function AuthorDisplayControl({
         </PropField>
       )}
 
-      {avatarSupported && display.showAvatar && (
+      {style && avatarSupported && display.showAvatar && (
         <PropField label={avatarSizeLabel}>
           <NumberInput
             ariaLabel={avatarSizeLabel}
@@ -155,7 +177,7 @@ export function AuthorDisplayControl({
 
       {/* Etykieta ma sens WYŁĄCZNIE bez zdjęcia: wtedy byline to sam tekst
           „Autor: Imię Nazwisko” / „By: First Last” i potrzebuje wprowadzenia. */}
-      {display.showName && !display.showAvatar && (
+      {content && display.showName && !display.showAvatar && (
         <PropField label={labelTextLabel} hint={t("builder.authorDisplay.labelHint")}>
           <Input
             aria-label={labelTextLabel}
@@ -167,27 +189,29 @@ export function AuthorDisplayControl({
         </PropField>
       )}
 
-      <Button
-        variant="ghost"
-        type="button"
-        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition hover:text-foreground"
-        onClick={() => {
-          setVisibility(defaults?.showName ?? true, defaults?.showAvatar ?? true);
-          setContent(AUTHOR_DISPLAY_KEYS.relativeToTitle, true);
-          setContent(
-            AUTHOR_DISPLAY_KEYS.nameSizePx,
-            defaults?.nameSizePx ?? AUTHOR_NAME_SIZE_PX_DEFAULT,
-          );
-          setContent(
-            AUTHOR_DISPLAY_KEYS.avatarSizePx,
-            defaults?.avatarSizePx ?? AUTHOR_AVATAR_SIZE_PX_DEFAULT,
-          );
-          setContent(AUTHOR_DISPLAY_KEYS.avatarSizeExact, false);
-        }}
-      >
-        <RotateCcw className="h-3 w-3" />
-        {t("builder.authorDisplay.reset")}
-      </Button>
+      {style && (
+        <Button
+          variant="ghost"
+          type="button"
+          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition hover:text-foreground"
+          onClick={() => {
+            if (content) setVisibility(defaults?.showName ?? true, defaults?.showAvatar ?? true);
+            setContent(AUTHOR_DISPLAY_KEYS.relativeToTitle, true);
+            setContent(
+              AUTHOR_DISPLAY_KEYS.nameSizePx,
+              defaults?.nameSizePx ?? AUTHOR_NAME_SIZE_PX_DEFAULT,
+            );
+            setContent(
+              AUTHOR_DISPLAY_KEYS.avatarSizePx,
+              defaults?.avatarSizePx ?? AUTHOR_AVATAR_SIZE_PX_DEFAULT,
+            );
+            setContent(AUTHOR_DISPLAY_KEYS.avatarSizeExact, false);
+          }}
+        >
+          <RotateCcw className="h-3 w-3" />
+          {t("builder.authorDisplay.reset")}
+        </Button>
+      )}
     </div>
   );
 }

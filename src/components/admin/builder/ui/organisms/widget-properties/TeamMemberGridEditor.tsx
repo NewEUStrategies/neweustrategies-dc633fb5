@@ -13,12 +13,13 @@
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import type { SchemaField } from "@/lib/builder/schemas";
-import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
+import { LookSection, PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
+import { EditorParts } from "../EditorParts";
 import { teamGridColumns, teamGridRadius } from "@/lib/builder/teamGrid";
 import { SchemaItemList } from "./SchemaItemList";
 import { itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
@@ -140,7 +141,49 @@ export function TeamMemberGridEditor(props: EditorProps) {
   ];
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <PropField label={tg("columns")}>
+            <SegmentedControl
+              label={tg("columns")}
+              value={String(columns)}
+              options={["2", "3", "4"].map((value) => ({ value, label: value }))}
+              onChange={(value) => setContent("columns", Number(value))}
+            />
+          </PropField>
+          <PropField label={tg("radius")} hint={tg("radiusHint")}>
+            {/* Wspólny atom pola z zakresem: wyczyszczenie pola w trakcie
+              pisania NIE zapisuje zera (dawny `Number("") || 0` dawał
+              ostre rogi w dokumencie i krok historii), a poza zakresem
+              wartość klampuje się dopiero przy zatwierdzeniu. */}
+            <ClampedNumberInput
+              value={radius}
+              min={0}
+              max={48}
+              onCommit={(v) => {
+                // Samo wejście i wyjście z pola (blur zatwierdza draft) nie
+                // jest zmianą - bez tego dokument dostawał krok historii.
+                if (v !== undefined && v !== radius) setContent("radius", v);
+              }}
+            />
+          </PropField>
+          <PropField label={tg("accent")} hint={tg("accentHint")}>
+            <ColorField
+              value={strOf(c.accentColor)}
+              onChange={(v) => setContent("accentColor", v ?? "")}
+            />
+          </PropField>
+          <PropField label={tg("grayscale")} hint={tg("grayscaleHint")} inline>
+            <Switch
+              checked={c.grayscale !== false}
+              onCheckedChange={(v) => setContent("grayscale", v)}
+            />
+          </PropField>
+        </LookSection>
+      }
+    >
       <SchemaItemList
         label={tg("members")}
         items={itemsOf(c, "members")}
@@ -151,6 +194,13 @@ export function TeamMemberGridEditor(props: EditorProps) {
         create={blankMember}
         duplicate={(member) => ({ ...member, id: newItemId("tmg") })}
       />
+
+      <PropField label={tg("openPopup")} hint={tg("openPopupHint")} inline>
+        <Switch
+          checked={c.openPopup !== false}
+          onCheckedChange={(v) => setContent("openPopup", v)}
+        />
+      </PropField>
 
       <PanelSection id="content.sectionHeader" title={tg("sectionHeader")}>
         <PropField label={tg("badge") + suffix}>
@@ -177,51 +227,6 @@ export function TeamMemberGridEditor(props: EditorProps) {
           />
         </PropField>
       </PanelSection>
-
-      <PanelSection id="content.layout" title={tg("layout")}>
-        <PropField label={tg("columns")}>
-          <SegmentedControl
-            label={tg("columns")}
-            value={String(columns)}
-            options={["2", "3", "4"].map((value) => ({ value, label: value }))}
-            onChange={(value) => setContent("columns", Number(value))}
-          />
-        </PropField>
-        <PropField label={tg("radius")} hint={tg("radiusHint")}>
-          {/* Wspólny atom pola z zakresem: wyczyszczenie pola w trakcie
-              pisania NIE zapisuje zera (dawny `Number("") || 0` dawał
-              ostre rogi w dokumencie i krok historii), a poza zakresem
-              wartość klampuje się dopiero przy zatwierdzeniu. */}
-          <ClampedNumberInput
-            value={radius}
-            min={0}
-            max={48}
-            onCommit={(v) => {
-              // Samo wejście i wyjście z pola (blur zatwierdza draft) nie
-              // jest zmianą - bez tego dokument dostawał krok historii.
-              if (v !== undefined && v !== radius) setContent("radius", v);
-            }}
-          />
-        </PropField>
-        <PropField label={tg("accent")} hint={tg("accentHint")}>
-          <ColorField
-            value={strOf(c.accentColor)}
-            onChange={(v) => setContent("accentColor", v ?? "")}
-          />
-        </PropField>
-        <PropField label={tg("grayscale")} hint={tg("grayscaleHint")} inline>
-          <Switch
-            checked={c.grayscale !== false}
-            onCheckedChange={(v) => setContent("grayscale", v)}
-          />
-        </PropField>
-        <PropField label={tg("openPopup")} hint={tg("openPopupHint")} inline>
-          <Switch
-            checked={c.openPopup !== false}
-            onCheckedChange={(v) => setContent("openPopup", v)}
-          />
-        </PropField>
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }

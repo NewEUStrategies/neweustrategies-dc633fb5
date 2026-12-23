@@ -32,7 +32,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Sun, Moon } from "lucide-react";
 import type { WidgetNode, Json } from "@/lib/builder/types";
 import { WIDGET_SCHEMAS, type SchemaField } from "@/lib/builder/schemas";
-import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import { asNum, asStr } from "@/lib/content-model/contentValue";
 import {
   intrinsicSlotUse,
@@ -40,12 +39,13 @@ import {
   type SiteLogoSettings,
 } from "@/lib/admin/imageIntrinsicUse";
 import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
-import { PanelSection } from "@/components/admin/editor-panel";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { Slider } from "@/components/ui/slider";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
+import { LookSection } from "@/components/admin/editor-panel";
+import { EditorParts } from "../EditorParts";
 import { ImageSlot } from "./ImageSlot";
 import { useImageIntrinsicCapture, type ImageIntrinsicCapture } from "./useImageIntrinsicCapture";
 import { useTranslation } from "react-i18next";
@@ -100,7 +100,6 @@ export const IMAGE_EDITOR_HANDLED_KEYS: ReadonlySet<string> = new Set<string>([
 
 export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }: Props) {
   const { t } = useTranslation();
-  const bl = useBuilderLabel();
   const text = (key: string) => t(`builder.imageEditor.${key}`);
 
   // Logo motywu z TEGO SAMEGO cache'u ustawień, z którego rysuje podgląd na
@@ -151,7 +150,44 @@ export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }
   });
 
   return (
-    <div className="space-y-3">
+    <EditorParts
+      look={
+        <LookSection>
+          {" "}
+          <SizeField
+            label={text("width")}
+            hint={text("widthHint")}
+            max={1200}
+            step={10}
+            {...pixels("widthPx")}
+          />
+          <PropField label={text("maxWidth")} inline>
+            <ClampedNumberInput
+              value={asNum(c.maxWidthPx, 0) || undefined}
+              min={0}
+              allowEmpty
+              placeholder={text("maxWidthPh")}
+              onCommit={(next) => setContent("maxWidthPx", next ?? 0)}
+              className="w-24"
+            />
+          </PropField>
+          <SizeField
+            label={text("height")}
+            hint={text("heightHint")}
+            max={400}
+            step={2}
+            {...pixels("heightPx")}
+          />
+          <AlignField
+            label={text("align")}
+            value={asStr(c.align) || "center"}
+            options={SIDES}
+            onChange={(side) => setContent("align", side)}
+          />
+          {fields(LOOK_FIELDS)}
+        </LookSection>
+      }
+    >
       {fields(SITE_LOGO_FIELDS)}
       <ImageSlot
         label={text("slotLight")}
@@ -176,40 +212,7 @@ export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }
         content={c}
         setContent={setContent}
       />
-      <PanelSection id="content.Wygląd" title={bl("Wygląd")}>
-        <SizeField
-          label={text("width")}
-          hint={text("widthHint")}
-          max={1200}
-          step={10}
-          {...pixels("widthPx")}
-        />
-        <PropField label={text("maxWidth")} inline>
-          <ClampedNumberInput
-            value={asNum(c.maxWidthPx, 0) || undefined}
-            min={0}
-            allowEmpty
-            placeholder={text("maxWidthPh")}
-            onCommit={(next) => setContent("maxWidthPx", next ?? 0)}
-            className="w-24"
-          />
-        </PropField>
-        <SizeField
-          label={text("height")}
-          hint={text("heightHint")}
-          max={400}
-          step={2}
-          {...pixels("heightPx")}
-        />
-        <AlignField
-          label={text("align")}
-          value={asStr(c.align) || "center"}
-          options={SIDES}
-          onChange={(side) => setContent("align", side)}
-        />
-        {fields(LOOK_FIELDS)}
-      </PanelSection>
-    </div>
+    </EditorParts>
   );
 }
 
