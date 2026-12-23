@@ -7,6 +7,7 @@
 // media bucket and remain accessible via the standard public URL.
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { checkerboard } from "@/lib/admin/checkerboard";
 import { brandedMediaUrl, mediaRenderUrl } from "@/lib/media/publicUrl";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
@@ -152,7 +153,10 @@ export function CoverImagePicker({
             {t(`uploadArea.devices.${device}`)} - {DEVICE_FRAMES[device].aspect.replace(" / ", ":")}
           </span>
         </div>
-        <div className="relative rounded-md border border-border bg-[linear-gradient(45deg,color-mix(in_oklab,var(--muted)_60%,transparent)_25%,transparent_25%,transparent_75%,color-mix(in_oklab,var(--muted)_60%,transparent)_75%),linear-gradient(45deg,color-mix(in_oklab,var(--muted)_60%,transparent)_25%,transparent_25%,transparent_75%,color-mix(in_oklab,var(--muted)_60%,transparent)_75%)] [background-position:0_0,6px_6px] [background-size:12px_12px] p-3 flex justify-center">
+        <div
+          className="relative rounded-md border border-border p-3 flex justify-center"
+          style={{ background: checkerboard("var(--muted)", 60, 12) }}
+        >
           <div
             className="relative w-full transition-all duration-300 ease-out rounded-md overflow-hidden border border-border/80 shadow-sm bg-background"
             style={{

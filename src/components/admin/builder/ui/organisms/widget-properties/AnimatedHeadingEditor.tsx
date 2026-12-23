@@ -76,8 +76,8 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Omit<EditorProps,
             options={headingShapes(c.mode).map(({ value, label }) => ({ value, label: bl(label) }))}
             onChange={(shape) => setContent("shape", shape)}
             preview={(shape) => (
-              <div className="flex h-12 items-center justify-center">
-                <div className="origin-center scale-[0.42] leading-none">
+              <div className="flex h-14 items-center justify-center">
+                <div className="leading-none">
                   <AnimatedHeadingRender
                     config={{
                       mode: "highlight",

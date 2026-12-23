@@ -236,28 +236,30 @@ export function BuilderContextMenu({ target, actions, onClose }: Props) {
     items[(at + step + items.length) % items.length]?.focus();
   };
 
-  const row = ({ label, icon: Icon, shortcut, onSelect, disabled, danger }: MenuItem) => (
-    <button
-      key={label}
-      type="button"
-      role="menuitem"
-      disabled={disabled || !onSelect}
-      onClick={() => {
-        onClose();
-        onSelect?.();
-      }}
-      className={cn(
-        "flex min-h-8 w-full items-center gap-2 rounded px-2.5 text-left text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-        danger
-          ? "text-destructive enabled:hover:bg-destructive/10"
-          : "text-foreground enabled:hover:bg-muted",
-      )}
-    >
-      <Icon className="h-3.5 w-3.5 shrink-0" />
-      <span className="flex-1 truncate">{label}</span>
-      {shortcut ? <span className="text-[11px] text-muted-foreground">{shortcut}</span> : null}
-    </button>
-  );
+  const row = ({ label, icon: Icon, shortcut, onSelect, disabled, danger }: MenuItem) => {
+    const off = disabled || !onSelect;
+    return (
+      <button
+        key={label}
+        type="button"
+        role="menuitem"
+        disabled={off}
+        onClick={() => {
+          onClose();
+          onSelect?.();
+        }}
+        className={cn(
+          "flex min-h-8 w-full items-center gap-2 rounded px-2.5 text-left text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+          danger ? "text-destructive" : "text-foreground",
+          !off && (danger ? "hover:bg-destructive/10" : "hover:bg-muted"),
+        )}
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0" />
+        <span className="flex-1 truncate">{label}</span>
+        {shortcut ? <span className="text-[11px] text-muted-foreground">{shortcut}</span> : null}
+      </button>
+    );
+  };
 
   const ending: MenuItem[] = [
     [actions.endAbTestKeepA, "endAbKeepA"],

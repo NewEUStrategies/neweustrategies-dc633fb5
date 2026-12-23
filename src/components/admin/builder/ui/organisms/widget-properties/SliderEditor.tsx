@@ -357,7 +357,10 @@ function VariantTiles({
       preview={(value) => (
         // Slajd w skali 1:2, więc widać układ, a nie wycinek tytułu.
         <div className="relative aspect-video overflow-hidden bg-muted">
-          <div className="absolute left-0 top-0 h-[200%] w-[200%] origin-top-left scale-50 [&>*]:!h-full [&>*]:!w-full">
+          <div
+            className="absolute left-0 top-0 origin-top-left [&>*]:!h-full [&>*]:!w-full"
+            style={{ width: "200%", height: "200%", scale: "0.5" }}
+          >
             <SliderRender
               config={{
                 ...config,

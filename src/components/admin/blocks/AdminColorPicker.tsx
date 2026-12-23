@@ -14,6 +14,7 @@ import { FieldLabelContext } from "@/components/ui/fieldLabel";
 import { Input } from "@/components/ui/input";
 import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
 import { RotateCcw } from "@/lib/lucide-shim";
+import { checkerboard } from "@/lib/admin/checkerboard";
 import { cn } from "@/lib/utils";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import "@/lib/i18n-admin-blocks";
@@ -87,6 +88,7 @@ function readableColor(color: string): string {
   return rgb ? rgbToHex(Number(rgb[1]), Number(rgb[2]), Number(rgb[3])) : color;
 }
 
+const TRANSPARENT_SWATCH = { background: checkerboard("var(--muted-foreground)", 35, 8) };
 const line = "color-mix(in oklab, var(--muted-foreground) 55%, transparent)";
 /** Przekreślona próbka = brak koloru. Czarna udawałaby ustawioną czerń. */
 const UNSET_SWATCH = {
@@ -181,12 +183,7 @@ export function AdminColorPicker({
   };
 
   const swatchStyle = transparent
-    ? {
-        backgroundImage:
-          "linear-gradient(45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%)",
-        backgroundSize: "8px 8px",
-        backgroundPosition: "0 0, 0 4px, 4px -4px, -4px 0",
-      }
+    ? TRANSPARENT_SWATCH
     : hasOverride || inheritedUsable
       ? { background: activeForSwatch }
       : UNSET_SWATCH;
@@ -409,12 +406,7 @@ export function AdminColorPicker({
                   color: "var(--gc-highlight-foreground, var(--primary-foreground))",
                   borderColor: "var(--gc-highlight, var(--primary))",
                 }
-              : {
-                  backgroundImage:
-                    "linear-gradient(45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 75%)",
-                  backgroundSize: "8px 8px",
-                  backgroundPosition: "0 0, 0 4px, 4px -4px, -4px 0",
-                }
+              : TRANSPARENT_SWATCH
           }
         >
           {transparent ? <span aria-hidden>✓</span> : null}

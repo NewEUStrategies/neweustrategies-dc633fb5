@@ -51,7 +51,8 @@ export function ActionMenu({
         // Zdarzenia Reacta idą przez portal do przodków w drzewie komponentów:
         // bez tego klik w listę zaznaczałby blok, nad którym stoi pasek.
         onClick={(e) => e.stopPropagation()}
-        className="editor-panel max-h-[min(24rem,var(--radix-popover-content-available-height))] w-64 overflow-y-auto p-1"
+        className="editor-panel w-64 overflow-y-auto p-1"
+        style={{ maxHeight: "min(24rem, var(--radix-popover-content-available-height))" }}
       >
         {titled ? (
           <p className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">{label}</p>

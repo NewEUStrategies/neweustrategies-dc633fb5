@@ -25,6 +25,7 @@ import { readAuthFlag } from "@/lib/content-model/authFormSettings";
 import { newId, toJson } from "@/lib/content-model/json";
 import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import { useLang } from "@/lib/i18n/useLang";
+import { cn } from "@/lib/utils";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import type { Json } from "@/lib/blocks/types";
 import { AdminColorPicker } from "../AdminColorPicker";
@@ -394,7 +395,10 @@ function PaletteField({
               aria-pressed={key === current}
               title={name}
               onClick={() => onChange(key)}
-              className="h-7 w-7 rounded-full border border-border aria-pressed:ring-2 aria-pressed:ring-brand aria-pressed:ring-offset-2 aria-pressed:ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "h-7 w-7 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                key === current && "ring-2 ring-brand ring-offset-2 ring-offset-background",
+              )}
               style={{ background: blockPaletteVar(key) }}
             />
           );

@@ -51,7 +51,7 @@ interface Props {
   backdrop?: "light" | "dark";
 }
 
-const BACKDROP = { light: "bg-white", dark: "bg-neutral-950" };
+const BACKDROP = { light: "bg-white", dark: "bg-black" };
 
 // Obsługiwane formaty tła:
 // - statyczne obrazy: JPG, PNG, WEBP, AVIF

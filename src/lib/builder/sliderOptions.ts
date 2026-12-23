@@ -32,22 +32,22 @@ export type NavArrowVariant =
 
 /** Katalog wariantów pokazywany w panelu (etykiety PL -> labelsEn). */
 export const SLIDER_VARIANTS: { value: SliderVariant; label: string }[] = [
-  { value: "editorial-hero", label: "Editorial Hero" },
-  { value: "multi-card", label: "Karuzela kart (3-up)" },
-  { value: "cinematic-overlay", label: "Cinematic Overlay" },
-  { value: "split-feature", label: "Split Feature" },
-  { value: "minimal-strip", label: "Minimal + miniatury" },
+  { value: "editorial-hero", label: "Tekst pod zdjęciem" },
+  { value: "multi-card", label: "Karuzela kart" },
+  { value: "cinematic-overlay", label: "Tekst na zdjęciu" },
+  { value: "split-feature", label: "Zdjęcie obok tekstu" },
+  { value: "minimal-strip", label: "Tekst na zdjęciu i miniatury" },
 ];
 
 export const NAV_ARROW_VARIANTS: { value: NavArrowVariant; label: string }[] = [
-  { value: "chevron", label: "Chevron (klasyczny V)" },
-  { value: "chevron-bold", label: "Chevron pogrubiony" },
-  { value: "arrow", label: "Strzałka (z trzonem)" },
-  { value: "arrow-long", label: "Strzałka długa" },
-  { value: "caret", label: "Caret (trójkąt wypełniony)" },
-  { value: "angle", label: "Angle (cienki kąt)" },
-  { value: "double-chevron", label: "Podwójny chevron »" },
-  { value: "arrow-tail", label: "Strzałka z ogonem" },
+  { value: "chevron", label: "Kątowa" },
+  { value: "chevron-bold", label: "Kątowa gruba" },
+  { value: "arrow", label: "Z trzonem" },
+  { value: "arrow-long", label: "Z długim trzonem" },
+  { value: "caret", label: "Trójkąt" },
+  { value: "angle", label: "Kątowa cienka" },
+  { value: "double-chevron", label: "Kątowa podwójna" },
+  { value: "arrow-tail", label: "Z lotką" },
 ];
 
 /** Zamknięte zbiory dla `asOneOf` - jedyne źródło prawdy dla WSZYSTKICH miejsc

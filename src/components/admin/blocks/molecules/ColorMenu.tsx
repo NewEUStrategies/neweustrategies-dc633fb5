@@ -102,7 +102,7 @@ export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
         // Wybór koloru oddaje fokus tekstowi (`onPick`), a nie przyciskowi.
         onCloseAutoFocus={(e) => e.preventDefault()}
         onClick={(e) => e.stopPropagation()}
-        className="editor-panel w-56 space-y-2 p-2"
+        className="editor-panel w-64 space-y-2 p-2"
       >
         <div className="grid grid-cols-6 gap-1.5">
           {colors.map((color) => {
@@ -115,7 +115,10 @@ export function ColorMenu({ label, icon: Icon, colors, value, onPick }: Props) {
                 aria-pressed={color.value === value}
                 title={name}
                 onClick={() => pick(color.value)}
-                className="h-7 w-7 rounded border border-border aria-pressed:ring-2 aria-pressed:ring-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  "h-7 w-7 rounded border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  color.value === value && "ring-2 ring-brand",
+                )}
                 style={{ background: color.value }}
               />
             );

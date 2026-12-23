@@ -41,7 +41,7 @@ export function PreviewTiles<T extends string>({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange(option.value)}
-                className="w-full border-t border-border bg-background px-2 py-1.5 text-left text-[12px] leading-tight after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                className="w-full border-t border-border bg-background px-2 py-1.5 text-left text-[12px] leading-tight after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 {option.label}
               </button>

@@ -12,6 +12,7 @@ import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { categoriesQueryOptions } from "@/lib/builder/taxonomyQuery";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import { menusListQueryOptions } from "@/lib/menus/queries";
+import { cn } from "@/lib/utils";
 
 interface PickerProps {
   value: string;
@@ -139,7 +140,12 @@ export function IconField({ label, value, onChange }: PickerProps & { label: str
               aria-pressed={name === current}
               title={title}
               onClick={() => onChange(name)}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:border-brand aria-pressed:bg-brand/15 aria-pressed:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "inline-flex h-9 items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                name === current
+                  ? "border-brand bg-brand/15 text-foreground"
+                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
             >
               <Icon aria-hidden className="h-4 w-4" />
             </button>
@@ -181,7 +187,10 @@ export function ChecksField({
                   on ? value.filter((name) => name !== option.value) : [...value, option.value],
                 )
               }
-              className="min-h-8 rounded-md border border-border px-2.5 text-[12px] font-medium hover:bg-muted aria-pressed:border-brand aria-pressed:bg-brand/15 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "min-h-8 rounded-md border px-2.5 text-[12px] font-medium disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                on ? "border-brand bg-brand/15" : "border-border hover:bg-muted",
+              )}
             >
               {option.label}
             </button>

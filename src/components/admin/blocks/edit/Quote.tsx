@@ -86,7 +86,7 @@ export function QuoteBlock({ block, onChange }: Props) {
       )}
       <div className={textClass} style={textStyle}>
         {/* Akapit jak na stronie: motyw ustawia akapitom własny rozmiar. */}
-        <p className="mb-[var(--cms-paragraph-spacing)] leading-[var(--lh-body)]">
+        <p style={{ marginBottom: "var(--cms-paragraph-spacing)", lineHeight: "var(--lh-body)" }}>
           <AutoGrowTextarea
             value={text}
             placeholder={i18n.editor("quote", "textPh")}
@@ -97,7 +97,7 @@ export function QuoteBlock({ block, onChange }: Props) {
         </p>
       </div>
       {/* Podpis to na stronie tekst w wierszu cytatu, więc ma jego wysokość. */}
-      <div className="grid min-h-[1lh] items-center">
+      <div className="grid items-center" style={{ minHeight: "1lh" }}>
         <div className="text-sm text-muted-foreground not-italic">
           <AutoGrowTextarea
             singleLine

@@ -69,7 +69,7 @@ export function BlockInserter({ point, variant, near = false }: Props) {
     return popover(
       <button
         type="button"
-        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-brand hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Plus className="h-4 w-4" />
         {label}
@@ -97,10 +97,15 @@ export function BlockInserter({ point, variant, near = false }: Props) {
         point?.place === "before"
           ? "bottom-full"
           : "top-[calc(100%+var(--block-gap)/2)] -translate-y-1/2",
-        "before:absolute before:inset-x-3 before:top-1/2 before:h-px before:bg-brand before:opacity-0 before:transition-opacity hover:before:opacity-100",
-        open && "before:opacity-100",
       )}
     >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-x-3 h-px bg-brand transition-opacity group-hover/insert:opacity-100",
+          open ? "opacity-100" : "opacity-0",
+        )}
+      />
       {popover(
         <button
           type="button"
