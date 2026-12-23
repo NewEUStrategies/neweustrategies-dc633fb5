@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { normalizeBuilderRichHtmlDom } from "@/lib/builder/normalizeRichHtmlDom";
 import { sanitizeMarkdownHtml } from "@/lib/sanitize";
-import { linkAddress } from "@/lib/content/linkAddress";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import "@/lib/i18n-builder";
 
 interface Props {
@@ -85,10 +85,8 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     setTimeout(emit, 0);
   };
 
-  const insertLink = () => {
-    const url = window.prompt(rf("urlPrompt"), "https://");
-    if (!url) return;
-    exec("createLink", linkAddress(url));
+  const editLink = async () => {
+    if (ref.current && (await editFieldLink(ref.current, t))) emit();
   };
 
   const buttons: ReadonlyArray<ToolbarBtn | "sep"> = [
@@ -103,7 +101,7 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     { icon: List, title: rf("bulletList"), run: () => exec("insertUnorderedList") },
     { icon: ListOrdered, title: rf("orderedList"), run: () => exec("insertOrderedList") },
     "sep",
-    { icon: LinkIcon, title: rf("insertLink"), run: insertLink },
+    { icon: LinkIcon, title: rf("link"), run: () => void editLink() },
     { icon: Link2Off, title: rf("unlink"), run: () => exec("unlink") },
     "sep",
     { icon: Eraser, title: rf("clearFormat"), run: () => exec("removeFormat") },

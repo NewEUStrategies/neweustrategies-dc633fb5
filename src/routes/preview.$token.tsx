@@ -16,7 +16,11 @@ import { sanitizeHtml } from "@/lib/sanitize";
 import { prepareContentForRender } from "@/lib/content/prepareContent";
 import { FootnotesList, FootnoteTooltips } from "@/components/Footnotes";
 import { formatDateTime } from "@/lib/i18n/format";
-import { buildPostContext } from "@/lib/content/currentPostContext";
+import {
+  buildPostContext,
+  fetchPostSurroundings,
+  type PostSurroundings,
+} from "@/lib/content/currentPostContext";
 import { excerptForReadingTime, resolveReadMinutes } from "@/lib/readingTime";
 import { useReadingTimeSettings } from "@/hooks/useReadingTimeSettings";
 
@@ -42,12 +46,18 @@ export const Route = createFileRoute("/preview/$token")({
     // server fn odrzucał go rzutem, co dawało odpowiedź 500 i pusty ekran,
     // więc kształt sprawdzamy TUTAJ i wtedy w ogóle nie wołamy serwera.
     const token = params.token;
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return { post: null };
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return { post: null, surroundings: null };
     try {
       const post = await fetchPreviewPost({ data: { token } });
-      return { post };
+      const surroundings = post
+        ? await fetchPostSurroundings({
+            authorId: post.author_id,
+            parentPageId: post.parent_page_id,
+          })
+        : null;
+      return { post, surroundings };
     } catch {
-      return { post: null };
+      return { post: null, surroundings: null };
     }
   },
 
@@ -62,7 +72,10 @@ export const Route = createFileRoute("/preview/$token")({
 });
 
 function PreviewPage() {
-  const { post } = Route.useLoaderData() as { post: PreviewPostPayload | null };
+  const { post, surroundings } = Route.useLoaderData() as {
+    post: PreviewPostPayload | null;
+    surroundings: PostSurroundings | null;
+  };
   const { i18n } = useTranslation();
   const lang: "pl" | "en" = i18n.language === "en" ? "en" : "pl";
   const c = COPY[lang];
@@ -105,13 +118,13 @@ function PreviewPage() {
     lang,
   });
 
-  // Bloki z tytułem, zajawką, okładką i czasem czytania pokazują recenzentowi
-  // to, co zobaczy czytelnik. Autora, daty i kategorii odczyt po tokenie nie
-  // zwraca, więc bloki, które ich potrzebują, zostają tu puste.
+  // Bloki pokazujące dane wpisu (tytuł, autor, data, kategorie, okruszki) dają
+  // recenzentowi to, co zobaczy czytelnik. Adresu nie ma: wpis nie jest jeszcze
+  // na stronie.
   const currentPostCtx = buildPostContext({
     post,
     readMinutes: resolveReadMinutes({
-      manual: null,
+      manual: post.read_minutes,
       sources: {
         html: prepared.html,
         docs: [prepared.builderDoc, prepared.blocksDoc],
@@ -120,7 +133,11 @@ function PreviewPage() {
       lang,
       settings: readingTime,
     }),
-    relations: null,
+    relations: surroundings && {
+      ...surroundings,
+      tags: post.tags,
+      categories: post.categories,
+    },
     lang,
   });
 

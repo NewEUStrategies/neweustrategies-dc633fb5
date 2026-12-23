@@ -196,7 +196,46 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
       node: widget("w1", "heading", { advanced: { width: "50%" } } as Partial<WidgetNode>),
     });
     expect(frame.style.width).toBe("50%");
-    expect(effective(frame)).toEqual({ ...BLOCK_FRAME, width: "50%" });
+    // Bez rozciągania: węższa ramka słucha wyrównania kolumny (`contentAlign`).
+    expect(effective(frame)).toEqual({
+      ...BLOCK_FRAME,
+      width: "50%",
+      "align-self": "",
+      "justify-self": "",
+    });
+  });
+
+  it.each([
+    ["center", "auto", "auto"],
+    ["end", "auto", ""],
+    ["start", "", "auto"],
+  ] as const)("węższy widget przesuwa się w bok: %s", (selfJustify, left, right) => {
+    const frame = clientFrame({
+      node: widget("w1", "video", {
+        advanced: { width: 300 },
+        style: { selfJustify },
+      } as Partial<WidgetNode>),
+    });
+    expect([frame.style.marginLeft, frame.style.marginRight]).toEqual([left, right]);
+    expect(frame.style.width).toBe("300px");
+  });
+
+  it.each([
+    ["szerokość opakowana", { advanced: { width: "auto" } }],
+    ["położenie na środku", { style: { selfJustify: "center" } }],
+  ] as const)("%s zwija ramkę do treści, jeśli treść ma własną szerokość", (_name, extra) => {
+    const node = (type: string) => widget("w1", type, extra as Partial<WidgetNode>);
+    expect(clientFrame({ node: node("button") }).style.width).toBe("fit-content");
+    cleanup();
+    // Mapa bierze szerokość od ramki - zwinięta miałaby zero pikseli.
+    expect(clientFrame({ node: node("map") }).getAttribute("style")).toBeNull();
+  });
+
+  it("położenie „do lewej” to położenie domyślne i niczego nie zwija", () => {
+    const frame = clientFrame({
+      node: widget("w1", "heading", { style: { selfJustify: "start" } } as Partial<WidgetNode>),
+    });
+    expect(frame.getAttribute("style")).toBeNull();
   });
 
   it("selfAlign center: oba marginesy auto", () => {

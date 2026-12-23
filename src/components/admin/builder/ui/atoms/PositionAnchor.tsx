@@ -22,9 +22,11 @@ interface Props {
   justify: J | undefined;
   align: A | undefined;
   onChange: (next: { justify?: J; align?: A }) => void;
+  /** Widget na całą szerokość kolumny nie ma dokąd się przesunąć w poziomie. */
+  horizontal?: boolean;
 }
 
-export function PositionAnchor({ justify, align, onChange }: Props) {
+export function PositionAnchor({ justify, align, onChange, horizontal = true }: Props) {
   const { t } = useTranslation();
   const j = justify ?? "auto";
   const a = align ?? "auto";
@@ -32,18 +34,20 @@ export function PositionAnchor({ justify, align, onChange }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="inline-grid grid-cols-3 gap-1 p-1 rounded border border-border bg-muted/30">
+      <div
+        className={`inline-grid ${horizontal ? "grid-cols-3" : "grid-cols-1"} gap-1 p-1 rounded border border-border bg-muted/30`}
+      >
         {ROWS.map((row) =>
-          COLS.map((col) => {
-            const active = j === col.v && a === row.v;
-            const name = `${t(row.label)} • ${t(col.label)}`;
+          (horizontal ? COLS : COLS.slice(0, 1)).map((col) => {
+            const active = (!horizontal || j === col.v) && a === row.v;
+            const name = horizontal ? `${t(row.label)} • ${t(col.label)}` : t(row.label);
             return (
               <button
                 key={`${row.v}-${col.v}`}
                 type="button"
                 aria-pressed={active}
                 aria-label={name}
-                onClick={() => onChange({ justify: col.v, align: row.v })}
+                onClick={() => onChange({ justify: horizontal ? col.v : justify, align: row.v })}
                 className={`w-7 h-7 rounded flex items-center justify-center transition ${
                   active
                     ? "bg-brand text-brand-foreground"
@@ -74,6 +78,9 @@ export function PositionAnchor({ justify, align, onChange }: Props) {
           {t("builder.position.stretchV")}
         </label>
       </div>
+      {horizontal ? null : (
+        <p className="text-[11px] text-muted-foreground">{t("builder.position.fullWidthHint")}</p>
+      )}
     </div>
   );
 }

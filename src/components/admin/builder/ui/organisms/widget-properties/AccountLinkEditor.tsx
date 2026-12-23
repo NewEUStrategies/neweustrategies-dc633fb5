@@ -24,7 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAdminLang } from "@/lib/builder/labelsEn";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { accountHref } from "@/lib/content-model/accountLinks";
-import { asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { asStr } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
@@ -48,6 +48,9 @@ const KIND_KEY: Record<Kind, string> = {
   separator: "kindSeparator",
   logout: "kindLogout",
 };
+
+/** Pozycji bez znanego typu menu nie rysuje, więc panel każe go wybrać. */
+const kindOf = (item: Item) => KINDS.find((kind) => kind === item.kind);
 
 /** Kolory panelu i wartość, którą pokazuje pole, gdy redakcja nic nie wybrała. */
 const COLORS = [
@@ -105,6 +108,10 @@ export function AccountLinkEditor(props: EditorProps) {
   const [section, setSection] = useState<Section>("guest");
   const pages = usePublishedPages(useAdminLang());
 
+  const kindName = (item: Item) => {
+    const kind = kindOf(item);
+    return kind ? text(KIND_KEY[kind]) : asStr(item.kind);
+  };
   const textField = (key: string, label: string, placeholder?: string) => (
     <PropField label={text(label)}>
       <Input
@@ -123,12 +130,13 @@ export function AccountLinkEditor(props: EditorProps) {
       setContent={setContent}
     />
   );
-  const sizeField = (key: string, label: string, fallback: number, min: number, max: number) => (
+  const sizeField = (key: string, label: string, fallback: number, min: number, max: number, step = 1) => (
     <PropField label={text(label)}>
       <ClampedNumberInput
         value={typeof c[key] === "number" ? c[key] : fallback}
         min={min}
         max={max}
+        step={step}
         allowEmpty
         onCommit={(next) => setContent(key, next ?? fallback)}
       />
@@ -156,7 +164,7 @@ export function AccountLinkEditor(props: EditorProps) {
           );
         }}
         titleOf={(item) =>
-          itemText(item, "label", lang) || text(KIND_KEY[asOneOf(item.kind, KINDS, "preset")])
+          itemText(item, "label", lang) || kindName(item)
         }
         create={() => newItem(section)}
         duplicate={(item) => ({ ...item, id: newItemId("i") })}
@@ -174,7 +182,7 @@ export function AccountLinkEditor(props: EditorProps) {
       </PanelSection>
       <PanelSection id="content.appearance" title={text("appearance")}>
         <div className="grid grid-cols-2 gap-2">
-          {sizeField("panelWidth", "width", 280, 160, 640)}
+          {sizeField("panelWidth", "width", 280, 160, 640, 10)}
           {sizeField("panelRadius", "radius", 12, 0, 48)}
         </div>
         {COLORS.map(({ key, label, fallback }) => (
@@ -237,7 +245,8 @@ function MenuItem({
   const adminLang = useAdminLang();
   const text = (key: string, values?: Record<string, unknown>) =>
     t(`builder.accountLinkEditor.${key}`, values);
-  const kind = asOneOf(item.kind, KINDS, "preset");
+  const kind = kindOf(item);
+  const preset = ACCOUNT_PRESETS.find((p) => p.key === item.presetKey);
   const slug = asStr(item.pageSlug);
   const systemMode = systemAccountMode(item);
 
@@ -265,7 +274,7 @@ function MenuItem({
     <>
       <PropField label={text("itemType")}>
         <Select
-          value={kind}
+          value={kind ?? ""}
           onValueChange={(next) =>
             onChange((current) =>
               retarget(current, {
@@ -276,7 +285,7 @@ function MenuItem({
           }
         >
           <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
+            <SelectValue placeholder={text("pickKind")} />
           </SelectTrigger>
           <SelectContent>
             {KINDS.map((value) => (
@@ -291,16 +300,14 @@ function MenuItem({
       {kind === "preset" ? (
         <PropField label={text("preset")}>
           <Select
-            value={asStr(item.presetKey) || "profile"}
+            value={preset?.key ?? ""}
             onValueChange={(presetKey) => {
-              const preset = ACCOUNT_PRESETS.find((p) => p.key === presetKey);
-              onChange((current) =>
-                retarget(current, { presetKey, icon: preset?.icon ?? current.icon }),
-              );
+              const icon = ACCOUNT_PRESETS.find((p) => p.key === presetKey)?.icon;
+              onChange((current) => retarget(current, { presetKey, icon: icon ?? current.icon }));
             }}
           >
             <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
+              <SelectValue placeholder={text("pickPreset")} />
             </SelectTrigger>
             <SelectContent>
               {ACCOUNT_PRESETS.map((p) => (

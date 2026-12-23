@@ -80,7 +80,14 @@ export function SponsorsEditor(props: EditorProps) {
                 { key: "name", type: "text", label: text("name") },
                 { key: "logo", type: "image", label: text("logo") },
                 { key: "url", type: "url", label: text("link") },
-                { key: "description", type: "i18nText", label: text("description"), rows: 2 },
+                {
+                  key: "description",
+                  type: "i18nText",
+                  label: text("description"),
+                  // `EventSponsorsView` rysuje opis tylko w największym rozmiarze.
+                  hint: tier.size === "lg" ? undefined : text("descriptionHint"),
+                  rows: 2,
+                },
               ]}
               create={() => ({
                 id: newItemId("spo"),

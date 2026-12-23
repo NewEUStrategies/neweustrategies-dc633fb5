@@ -121,4 +121,13 @@ describe("PositionAnchor - reset i rozciąganie", () => {
     // brak klucza znaczy „dziedzicz", a „auto" to już jawna wartość.
     expect(onChange).toHaveBeenLastCalledWith({ justify: undefined, align: "stretch" });
   });
+
+  it("widget na całą szerokość ma tylko położenie w pionie i nie traci zapisanego poziomu", () => {
+    const onChange = vi.fn();
+    render(<PositionAnchor horizontal={false} justify="end" align="start" onChange={onChange} />);
+    expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "builder.common.bottom" }));
+    expect(onChange).toHaveBeenCalledWith({ justify: "end", align: "end" });
+    expect(screen.getByText("builder.position.fullWidthHint")).toBeInTheDocument();
+  });
 });

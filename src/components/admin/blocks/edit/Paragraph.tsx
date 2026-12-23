@@ -12,12 +12,13 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
-import { str } from "@/components/blocks/renderer/data";
+import { alignClass, str } from "@/components/blocks/renderer/data";
 import { reapplyPendingBlockFocus } from "@/lib/blocks/focus";
 import { applyMarkdownShortcut, markdownShortcut } from "@/lib/blocks/markdown";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { parseSlashQuery } from "@/lib/blocks/search";
 import type { Block } from "@/lib/blocks/types";
+import { cn } from "@/lib/utils";
 import { InlineEntityNode } from "../inlineEntities/InlineEntityExtension";
 import { BlockToolbarControls } from "../molecules/BlockToolbarSlot";
 import { SlashMenu, type SlashMenuHandle } from "../molecules/SlashMenu";
@@ -140,7 +141,7 @@ export function ParagraphBlock(props: BlockEditorProps) {
   if (!editor) return null;
 
   return (
-    <div className="relative">
+    <div className={cn("relative", alignClass(block))}>
       {isActive ? (
         <BlockToolbarControls>
           <TextToolbar editor={editor} />

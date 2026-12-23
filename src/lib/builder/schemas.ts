@@ -251,12 +251,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "tag",
       type: "select",
+      default: "h2",
       label: "Tag (SEO)",
       options: ["h1", "h2", "h3", "h4", "h5", "h6"].map((v) => ({ value: v })),
     },
     {
       key: "variant",
       type: "select",
+      default: "default",
       label: "Wariant",
       options: [
         { value: "default", label: "klasyczny" },
@@ -311,8 +313,9 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "select",
       label: "Rozmiar (preset)",
       options: [
+        { value: "", label: "z opcji motywu (wg znacznika)" },
         { value: "sm", label: "S" },
-        { value: "md", label: "M (domyślny)" },
+        { value: "md", label: "M" },
         { value: "lg", label: "L" },
         { value: "xl", label: "XL" },
         { value: "display", label: "Display" },
@@ -369,6 +372,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "target",
       type: "select",
+      default: "self",
       label: "Otwórz link w",
       options: [
         { value: "self", label: "tym samym oknie" },
@@ -386,6 +390,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "iconPosition",
       type: "select",
+      default: "left",
       label: "Pozycja ikony",
       options: [
         { value: "left", label: "po lewej" },
@@ -407,6 +412,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "dropCap",
       type: "select",
+      default: "off",
       label: "Inicjał",
       options: [
         { value: "off", label: "wyłączony" },
@@ -444,6 +450,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "default",
       label: "Wariant",
       options: [
         { value: "default", label: "domyślny" },
@@ -458,6 +465,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "objectFit",
       type: "select",
+      default: "cover",
       label: "Dopasowanie",
       options: [
         { value: "cover", label: "cover" },
@@ -469,6 +477,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "ratio",
       type: "select",
+      default: "auto",
       label: "Proporcje",
       options: [
         { value: "auto", label: "auto" },
@@ -486,6 +495,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "target",
       type: "select",
+      default: "self",
       label: "Otwórz w",
       options: [
         { value: "self", label: "tym samym oknie" },
@@ -496,6 +506,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "primary",
       label: "Wariant",
       options: [
         { value: "primary", label: "primary" },
@@ -557,6 +568,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "size",
       type: "select",
+      default: "md",
       label: "Rozmiar",
       options: [
         { value: "sm", label: "mały" },
@@ -568,6 +580,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "fullWidth",
       type: "select",
+      default: "auto",
       label: "Szerokość",
       options: [
         { value: "auto", label: "automatyczna" },
@@ -585,6 +598,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "iconPosition",
       type: "select",
+      default: "left",
       label: "Pozycja ikony",
       options: [
         { value: "left", label: "po lewej" },
@@ -599,6 +613,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "line",
       label: "Wariant",
       options: [
         { value: "line", label: "linia" },
@@ -719,6 +734,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "align",
       type: "select",
+      default: "left",
       label: "Wyrównanie",
       options: [
         { value: "left", label: "Lewo" },
@@ -758,6 +774,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "align",
       type: "select",
+      default: "center",
       label: "Wyrównanie",
       options: [
         { value: "left", label: "Lewa" },
@@ -774,6 +791,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "autoplay",
       type: "select",
+      default: "off",
       label: "Autoodtwarzanie",
       options: [
         { value: "off", label: "wyłączone" },
@@ -783,6 +801,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "loop",
       type: "select",
+      default: "off",
       label: "Pętla",
       options: [
         { value: "off", label: "wyłączona" },
@@ -792,6 +811,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "controls",
       type: "select",
+      default: "on",
       label: "Kontrolki",
       options: [
         { value: "on", label: "widoczne" },
@@ -801,6 +821,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "ratio",
       type: "select",
+      default: "16/9",
       label: "Proporcje",
       options: [
         { value: "16/9", label: "16:9" },
@@ -822,6 +843,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "grid",
       label: "Wariant",
       options: [
         { value: "grid", label: "siatka" },
@@ -833,6 +855,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "gap",
       type: "select",
+      default: "sm",
       label: "Odstęp",
       options: [
         { value: "none", label: "brak" },
@@ -856,6 +879,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "plain",
       label: "Wariant",
       options: [
         { value: "plain", label: "domyślna" },
@@ -868,6 +892,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "spin",
       type: "select",
+      default: "none",
       label: "Animacja ciągła",
       options: [
         { value: "none", label: "brak" },
@@ -882,6 +907,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "ratio",
       type: "select",
+      default: "16/9",
       label: "Proporcje",
       options: [
         { value: "16/9", label: "16:9" },
@@ -901,6 +927,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "fit",
       type: "select",
+      default: "auto",
       label: "Kadr mapy",
       options: [
         { value: "auto", label: "dopasuj do połączeń" },
@@ -947,6 +974,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
+      default: "on",
       label: "Animacja wejścia",
       options: [
         { value: "on", label: "tak" },
@@ -970,6 +998,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
+      default: "on",
       label: "Animacja wejścia",
       options: [
         { value: "on", label: "tak" },
@@ -999,6 +1028,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showBars",
       type: "select",
+      default: "on",
       label: "Paski w komórkach",
       options: [
         { value: "on", label: "tak" },
@@ -1022,6 +1052,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
+      default: "on",
       label: "Animacja wejścia",
       options: [
         { value: "on", label: "tak" },
@@ -1039,6 +1070,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "deltaArrow",
       type: "select",
+      default: "none",
       label: "Strzałka zmiany",
       options: [
         { value: "up", label: "w górę" },
@@ -1049,6 +1081,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "deltaTone",
       type: "select",
+      default: "neutral",
       label: "Ton zmiany (kolor)",
       options: [
         { value: "positive", label: "pozytywny (zielony)" },
@@ -1087,6 +1120,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
+      default: "on",
       label: "Animacja wejścia",
       options: [
         { value: "on", label: "tak" },
@@ -1098,7 +1132,13 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   "feature-corridor-map": [
     { key: "title", type: "i18nText", label: "Tytuł" },
     { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
-    { key: "region", type: "select", label: "Region", options: MAP_REGION_OPTIONS },
+    {
+      key: "region",
+      type: "select",
+      default: "europe",
+      label: "Region",
+      options: MAP_REGION_OPTIONS,
+    },
     {
       key: "corridors",
       type: "textarea",
@@ -1123,6 +1163,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "animate",
       type: "select",
+      default: "on",
       label: "Animacja wejścia",
       options: [
         { value: "on", label: "tak" },
@@ -1144,6 +1185,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "sort",
       type: "select",
+      default: "authored",
       label: "Sortowanie",
       options: [
         { value: "authored", label: "kolejność wpisów" },
@@ -1153,6 +1195,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showSearch",
       type: "select",
+      default: "on",
       label: "Pole wyszukiwania",
       options: [
         { value: "on", label: "tak" },
@@ -1168,6 +1211,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "defaultOpen",
       type: "select",
+      default: "0",
       label: "Domyślnie rozwinięta",
       options: [
         { value: "0", label: "nie" },
@@ -1183,6 +1227,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "source",
       type: "select",
+      default: "post",
       label: "Źródło tekstu",
       options: [
         { value: "post", label: "Treść wpisu (automatycznie)" },
@@ -1205,6 +1250,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "voiceId",
       type: "select",
+      default: "JBFqnCBsd6RMkjVDRZzb",
       label: "Głos",
       options: [
         // LISTA MUSI BYĆ PODZBIOREM `TTS_VOICES` z `lib/audio/ttsCanonical`.
@@ -1229,6 +1275,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "model",
       type: "select",
+      default: "eleven_multilingual_v2",
       label: "Model",
       options: [
         { value: "eleven_multilingual_v2", label: "Multilingual v2 (PL/EN, najlepsza jakość)" },
@@ -1298,6 +1345,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "default",
       label: "Wariant",
       options: [
         { value: "default", label: "domyślny" },
@@ -1360,6 +1408,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "align",
       type: "select",
+      default: "between",
       label: "Wyrównanie",
       options: [
         { value: "left", label: "lewo" },
@@ -1372,6 +1421,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "hero",
       label: "Wariant",
       options: [
         { value: "hero", label: "hero (duża liczba + CTA)" },
@@ -1410,6 +1460,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showMonth",
       type: "select",
+      default: "true",
       label: "Pokaż sumę miesięczną",
       visibleWhen: donationsVariantShows("showMonth"),
       options: [
@@ -1420,6 +1471,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showCount",
       type: "select",
+      default: "true",
       label: "Pokaż liczbę darczyńców",
       visibleWhen: donationsVariantShows("showCount"),
       options: [
@@ -1430,6 +1482,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showRecent",
       type: "select",
+      default: "false",
       label: "Pokaż ostatnie kwoty (anonimowo)",
       visibleWhen: donationsVariantShows("showRecent"),
       options: [
@@ -1446,6 +1499,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "mode",
       type: "select",
+      default: "link",
       label: "Dokąd prowadzi przycisk",
       group: "Darowizna",
       options: [
@@ -1474,6 +1528,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "target",
       type: "select",
+      default: "self",
       label: "Otwórz w",
       options: [
         { value: "self", label: "tym samym oknie" },
@@ -1483,6 +1538,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "text",
       label: "Wygląd",
       options: [
         { value: "text", label: "tekst" },
@@ -1509,6 +1565,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "card",
       label: "Wariant",
       options: [
         { value: "card", label: "karta" },
@@ -1706,6 +1763,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "mode",
       type: "select",
+      default: "link",
       label: "Źródło przycisku",
       options: [
         { value: "link", label: "ręczny adres" },
@@ -1742,6 +1800,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "ratio",
       type: "select",
+      default: "16:9",
       label: "Proporcje kadru",
       group: "Kadr zdjęcia",
       options: PROMO_CARD_RATIO_OPTIONS,
@@ -1771,6 +1830,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "fit",
       type: "select",
+      default: "cover",
       label: "Dopasowanie zdjęcia",
       group: "Kadr zdjęcia",
       options: [
@@ -1781,6 +1841,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "imagePosition",
       type: "select",
+      default: "center",
       label: "Punkt kadrowania",
       group: "Kadr zdjęcia",
       options: [
@@ -1832,6 +1893,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "align",
       type: "select",
+      default: "left",
       label: "Wyrównanie treści",
       group: "Prezentacja",
       options: [
@@ -1863,6 +1925,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "hover",
       type: "select",
+      default: "zoom-in",
       label: "Reakcja na kursor",
       group: "Prezentacja",
       options: [
@@ -1877,6 +1940,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "entrance",
       type: "select",
+      default: "fade",
       label: "Animacja wejścia",
       group: "Prezentacja",
       options: [
@@ -2196,6 +2260,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showAccessEnd",
       type: "select",
+      default: "true",
       label: "Data końca dostępu",
       options: [
         { value: "true", label: "pokaż" },
@@ -2206,6 +2271,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showPortalLink",
       type: "select",
+      default: "true",
       label: "Portal klienta",
       options: [
         { value: "true", label: "pokaż" },
@@ -2216,6 +2282,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showOrdersLink",
       type: "select",
+      default: "true",
       label: "Link do historii zamówień",
       options: [
         { value: "true", label: "pokaż" },
@@ -2225,6 +2292,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showReference",
       type: "select",
+      default: "true",
       label: "Numer transakcji",
       options: [
         { value: "true", label: "pokaż" },
@@ -2234,6 +2302,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showSecureNote",
       type: "select",
+      default: "true",
       label: "Nota o bezpieczeństwie płatności",
       options: [
         { value: "true", label: "pokaż" },
@@ -2254,6 +2323,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showStepIndicator",
       type: "select",
+      default: "true",
       label: "Licznik kroków",
       options: [
         { value: "true", label: "pokaż" },
@@ -2263,6 +2333,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireConsent",
       type: "select",
+      default: "true",
       label: "Wymagana zgoda na kontakt",
       options: [
         { value: "true", label: "tak" },
@@ -2278,6 +2349,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "ratio",
       type: "select",
+      default: "16/9",
       label: "Proporcje",
       options: [
         { value: "16/9", label: "16:9 - baner poziomy" },
@@ -2358,6 +2430,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "sort",
       type: "select",
+      default: "hot",
       label: "Porządek",
       options: [
         { value: "hot", label: "Gorące" },
@@ -2421,6 +2494,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "scope",
       type: "select",
+      default: "upcoming",
       label: "Zakres",
       options: [
         { value: "upcoming", label: "Nadchodzące" },
@@ -2448,6 +2522,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "cards",
       label: "Wariant",
       options: [
         { value: "cards", label: "Karty" },
@@ -2469,6 +2544,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showCountdown",
       type: "select",
+      default: "true",
       label: "Chip odliczania (za X dni)",
       options: [
         { value: "true", label: "Tak" },
@@ -2479,6 +2555,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showKindBadge",
       type: "select",
+      default: "true",
       label: "Badge rodzaju",
       options: [
         { value: "true", label: "Tak" },
@@ -2489,6 +2566,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showRsvpCount",
       type: "select",
+      default: "false",
       label: "Licznik zapisanych (RSVP)",
       options: [
         { value: "false", label: "Nie" },
@@ -2556,6 +2634,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "liveResults",
       type: "select",
+      default: "on",
       label: "Wyniki na żywo",
       options: [
         { value: "on", label: "włączone" },
@@ -2576,6 +2655,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "list",
       label: "Wariant",
       options: [
         { value: "list", label: "Lista pionowa (klasyczna)" },
@@ -2624,6 +2704,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "imageHover",
       type: "select",
+      default: "zoom-in",
       label: "Animacja obrazka (hover)",
       options: [
         { value: "zoom-in", label: "Zoom in (przybliżenie)" },
@@ -2641,6 +2722,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "linksSource",
       type: "select",
+      default: "auto",
       label: "Źródło linków",
       options: [
         { value: "auto", label: "własne, a gdy puste - globalne" },
@@ -2684,6 +2766,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showEmpty",
       type: "select",
+      default: "hide",
       label: "Puste platformy",
       options: [
         { value: "hide", label: "ukryj (tylko z linkiem)" },
@@ -2703,6 +2786,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "colorMode",
       type: "select",
+      default: "inherit",
       label: "Kolory ikon",
       options: [
         { value: "inherit", label: "domyślne (dziedziczone)" },
@@ -2724,6 +2808,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "bgMode",
       type: "select",
+      default: "none",
       label: "Tło ikony",
       options: [
         { value: "none", label: "brak" },
@@ -2744,6 +2829,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "shape",
       type: "select",
+      default: "md",
       label: "Zaokrąglenie",
       options: [
         { value: "none", label: "brak (kant)" },
@@ -2757,6 +2843,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "themeAdapt",
       type: "select",
+      default: "auto",
       label: "Adaptacja dark / light",
       options: [
         { value: "auto", label: "automatyczna (dostosuj się)" },
@@ -2769,6 +2856,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "layout",
       type: "select",
+      default: "row",
       label: "Układ",
       options: [
         { value: "row", label: "Ikony w rzędzie" },
@@ -2779,6 +2867,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "rowHover",
       type: "select",
+      default: "brand",
       label: "Podświetlenie po najechaniu",
       options: [
         { value: "brand", label: "gradient marki platformy" },
@@ -2801,6 +2890,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "hoverIconMode",
       type: "select",
+      default: "auto",
       label: "Ikony po najechaniu",
       options: [
         { value: "auto", label: "automatycznie (jasne na ciemnym tle)" },
@@ -2822,6 +2912,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "newsletterTone",
       type: "select",
+      default: "amber",
       label: "Tonacja firmowego gradientu",
       options: [
         { value: "amber", label: "Bursztyn (domyślna)" },
@@ -2878,6 +2969,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showNewsletter",
       type: "select",
+      default: "1",
       label: "Wiersz newslettera",
       options: [
         { value: "1", label: "pokaż" },
@@ -2921,6 +3013,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "pauseOnHover",
       type: "select",
+      default: "true",
       label: "Pauza po najechaniu",
       options: [
         { value: "true", label: "Tak" },
@@ -2930,6 +3023,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showIndex",
       type: "select",
+      default: "true",
       label: "Numer pozycji",
       options: [
         { value: "true", label: "Pokaż" },
@@ -2950,6 +3044,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "uniqueOnPage",
       type: "select",
+      default: "false",
       label: "Nie powtarzaj wpisów",
       options: [
         { value: "false", label: "Wyłączone" },
@@ -2969,6 +3064,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "direction",
       type: "select",
+      default: "vertical",
       label: "Kierunek animacji",
       options: [
         { value: "vertical", label: "Pionowy (slide)" },
@@ -2987,6 +3083,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "pauseOnHover",
       type: "select",
+      default: "true",
       label: "Pauza po najechaniu",
       options: [
         { value: "true", label: "Tak" },
@@ -3011,6 +3108,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "uniqueOnPage",
       type: "select",
+      default: "false",
       label: "Nie powtarzaj wpisów",
       options: [
         { value: "false", label: "Wyłączone" },
@@ -3023,6 +3121,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "grid",
       label: "Wariant",
       options: [
         { value: "grid", label: "Siatka" },
@@ -3042,6 +3141,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showPlayer",
       type: "select",
+      default: "true",
       label: "Pokaż odtwarzacz",
       options: [
         { value: "true", label: "Tak" },
@@ -3054,6 +3154,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "carousel",
       label: "Wariant",
       options: [
         { value: "carousel", label: "Karuzela" },
@@ -3064,6 +3165,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "aspect",
       type: "select",
+      default: "9/16",
       label: "Proporcje kafla",
       options: [
         { value: "9/16", label: "Pionowy 9:16" },
@@ -3076,6 +3178,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "split",
       label: "Wariant",
       options: [
         { value: "card", label: "karta" },
@@ -3143,6 +3246,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "imageAspect",
       type: "select",
+      default: "auto",
       label: "Grafika: proporcje kadru (aspect-ratio)",
       options: [
         { value: "auto", label: "auto (dopasuj do kolumny obok)" },
@@ -3160,6 +3264,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "imageFit",
       type: "select",
+      default: "cover",
       label: "Grafika: dopasowanie w kadrze (object-fit)",
       options: [
         { value: "cover", label: "cover - wypełnij kadr (może przyciąć)" },
@@ -3170,6 +3275,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showInterests",
       type: "select",
+      default: "1",
       label: "Pokaż wybór zainteresowań",
       options: [
         { value: "1", label: "tak" },
@@ -3179,6 +3285,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "interestsDisplay",
       type: "select",
+      default: "droplist",
       label: "Zainteresowania: sposób wyboru",
       options: [
         { value: "chips", label: "chipsy (widoczne wszystkie)" },
@@ -3188,6 +3295,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireInterests",
       type: "select",
+      default: "0",
       label: "Zainteresowania: wymagane?",
       options: [
         { value: "0", label: "nie" },
@@ -3223,6 +3331,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showFirstName",
       type: "select",
+      default: "0",
       label: "Pole: Imię (rozdzielone)",
       options: [
         { value: "0", label: "ukryj" },
@@ -3232,6 +3341,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireFirstName",
       type: "select",
+      default: "0",
       label: "Imię: wymagane?",
       options: [
         { value: "0", label: "nie" },
@@ -3242,6 +3352,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showLastName",
       type: "select",
+      default: "0",
       label: "Pole: Nazwisko",
       options: [
         { value: "0", label: "ukryj" },
@@ -3251,6 +3362,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireLastName",
       type: "select",
+      default: "0",
       label: "Nazwisko: wymagane?",
       options: [
         { value: "0", label: "nie" },
@@ -3261,6 +3373,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showPosition",
       type: "select",
+      default: "0",
       label: "Pole: Stanowisko (LinkedIn)",
       options: [
         { value: "0", label: "ukryj" },
@@ -3270,6 +3383,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requirePosition",
       type: "select",
+      default: "0",
       label: "Stanowisko: wymagane?",
       options: [
         { value: "0", label: "nie" },
@@ -3280,6 +3394,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showLinkedin",
       type: "select",
+      default: "0",
       label: "Pole: Profil LinkedIn",
       options: [
         { value: "0", label: "ukryj" },
@@ -3289,6 +3404,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireLinkedin",
       type: "select",
+      default: "0",
       label: "LinkedIn: wymagany?",
       options: [
         { value: "0", label: "nie" },
@@ -3299,6 +3415,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showPhone",
       type: "select",
+      default: "0",
       label: "Pole: Telefon",
       options: [
         { value: "0", label: "ukryj" },
@@ -3308,6 +3425,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requirePhone",
       type: "select",
+      default: "0",
       label: "Telefon: wymagany?",
       options: [
         { value: "0", label: "nie" },
@@ -3318,6 +3436,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showCompany",
       type: "select",
+      default: "0",
       label: "Pole: Firma",
       options: [
         { value: "0", label: "ukryj" },
@@ -3327,6 +3446,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireCompany",
       type: "select",
+      default: "0",
       label: "Firma: wymagana?",
       options: [
         { value: "0", label: "nie" },
@@ -3337,6 +3457,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showCountry",
       type: "select",
+      default: "0",
       label: "Pole: Kraj",
       options: [
         { value: "0", label: "ukryj" },
@@ -3346,6 +3467,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireCountry",
       type: "select",
+      default: "0",
       label: "Kraj: wymagany?",
       options: [
         { value: "0", label: "nie" },
@@ -3390,6 +3512,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "full",
       label: "Wariant",
       options: [
         { value: "full", label: "pełny" },
@@ -3399,6 +3522,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showHeader",
       type: "select",
+      default: "1",
       label: "Pokaż nagłówek",
       options: [
         { value: "1", label: "tak" },
@@ -3410,6 +3534,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "variant",
       type: "select",
+      default: "card",
       label: "Wariant",
       options: [
         { value: "card", label: "Karta" },
@@ -3428,6 +3553,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showFirstName",
       type: "select",
+      default: "1",
       label: "Pole: Imię",
       options: [
         { value: "1", label: "tak" },
@@ -3437,6 +3563,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireFirstName",
       type: "select",
+      default: "1",
       label: "Imię: wymagane?",
       options: [
         { value: "1", label: "tak" },
@@ -3446,6 +3573,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showLastName",
       type: "select",
+      default: "1",
       label: "Pole: Nazwisko",
       options: [
         { value: "1", label: "tak" },
@@ -3455,6 +3583,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireLastName",
       type: "select",
+      default: "0",
       label: "Nazwisko: wymagane?",
       options: [
         { value: "1", label: "tak" },
@@ -3464,6 +3593,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showPhone",
       type: "select",
+      default: "0",
       label: "Pole: Telefon",
       options: [
         { value: "1", label: "tak" },
@@ -3473,6 +3603,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requirePhone",
       type: "select",
+      default: "0",
       label: "Telefon: wymagany?",
       options: [
         { value: "0", label: "nie" },
@@ -3482,6 +3613,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showCompany",
       type: "select",
+      default: "0",
       label: "Pole: Firma",
       options: [
         { value: "1", label: "tak" },
@@ -3491,6 +3623,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireCompany",
       type: "select",
+      default: "0",
       label: "Firma: wymagana?",
       options: [
         { value: "0", label: "nie" },
@@ -3500,6 +3633,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showSubject",
       type: "select",
+      default: "1",
       label: "Pole: Temat",
       options: [
         { value: "1", label: "tak" },
@@ -3509,6 +3643,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireSubject",
       type: "select",
+      default: "0",
       label: "Temat: wymagany?",
       options: [
         { value: "0", label: "nie" },
@@ -3518,6 +3653,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showMessage",
       type: "select",
+      default: "1",
       label: "Pole: Wiadomość",
       options: [
         { value: "1", label: "tak" },
@@ -3527,6 +3663,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireMessage",
       type: "select",
+      default: "1",
       label: "Wiadomość: wymagana?",
       options: [
         { value: "1", label: "tak" },
@@ -3537,6 +3674,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "requireConsent",
       type: "select",
+      default: "1",
       label: "Wymagaj zgody (RODO)",
       options: [
         { value: "1", label: "tak" },
@@ -3552,6 +3690,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "showNewsletterOptIn",
       type: "select",
+      default: "0",
       label: "Pole: Zapis do newslettera",
       options: [
         { value: "1", label: "tak" },
@@ -3569,6 +3708,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "columns",
       type: "select",
+      default: "2",
       label: "Kolumny",
       options: [
         { value: "1", label: "1" },
@@ -3589,6 +3729,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "buttonPosition",
       type: "select",
+      default: "bottom",
       label: "Pozycja przycisku",
       options: [
         { value: "bottom", label: "pod formularzem" },
@@ -3598,6 +3739,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "buttonAlign",
       type: "select",
+      default: "left",
       label: "Wyrównanie przycisku",
       options: [
         { value: "left", label: "lewa" },
@@ -3609,6 +3751,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "buttonVariant",
       type: "select",
+      default: "solid",
       label: "Wariant przycisku",
       options: [
         { value: "solid", label: "wypełniony" },
@@ -3620,6 +3763,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "buttonSize",
       type: "select",
+      default: "md",
       label: "Rozmiar przycisku",
       options: [
         { value: "sm", label: "S" },

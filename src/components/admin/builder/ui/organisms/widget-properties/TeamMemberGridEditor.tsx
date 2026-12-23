@@ -21,7 +21,7 @@ import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { teamGridColumns, teamGridRadius } from "@/lib/builder/teamGrid";
 import { SchemaItemList } from "./SchemaItemList";
-import { itemsOf, saveItems, type EditorProps, type Item } from "./shared";
+import { itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
 
 const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -35,12 +35,13 @@ const SOCIAL_FIELDS = [
   { key: "website", label: "Website", placeholder: "https://…" },
 ] as const;
 
-const newMemberId = () => `tmg-${Math.random().toString(36).slice(2, 10)}`;
+/** Adres bez `/` i bez `http(s)://` strona czyta jak podstronę serwisu albo odrzuca. */
+const LINK_RE = /^(https?:\/\/|\/)[^\s]+$/i;
 
 /** Świeża osoba: same puste pola - zero danych przykładowych do publikacji. */
 function blankMember(): Item {
   return {
-    id: newMemberId(),
+    id: newItemId("tmg"),
     avatar: "",
     name: "",
     role_pl: "",
@@ -78,6 +79,9 @@ export function TeamMemberGridEditor(props: EditorProps) {
   const columns = teamGridColumns(c);
   const radius = teamGridRadius(c);
   const suffix = ` (${lang.toUpperCase()})`;
+
+  const linkHint = (value: unknown) =>
+    strOf(value) && !LINK_RE.test(strOf(value)) ? tg("invalidUrl") : undefined;
 
   /** Bez imienia osoba nie pojawia się w siatce - podpowiedź mówi to, zanim zniknie. */
   const fields = (member: Item): SchemaField[] => [
@@ -124,9 +128,15 @@ export function TeamMemberGridEditor(props: EditorProps) {
       type: "url",
       label: tg("profileHref"),
       placeholder: "/author/…",
+      hint: linkHint(member.profileHref),
       group: tg("contact"),
     },
-    ...SOCIAL_FIELDS.map((field): SchemaField => ({ ...field, type: "url", group: tg("social") })),
+    ...SOCIAL_FIELDS.map((field): SchemaField => ({
+      ...field,
+      type: "url",
+      hint: linkHint(member[field.key]),
+      group: tg("social"),
+    })),
   ];
 
   return (
@@ -139,7 +149,7 @@ export function TeamMemberGridEditor(props: EditorProps) {
         title="name"
         fields={fields}
         create={blankMember}
-        duplicate={(member) => ({ ...member, id: newMemberId() })}
+        duplicate={(member) => ({ ...member, id: newItemId("tmg") })}
       />
 
       <PanelSection id="content.sectionHeader" title={tg("sectionHeader")}>

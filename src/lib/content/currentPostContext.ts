@@ -72,7 +72,7 @@ export async function fetchPostRelations(
 
 export interface PostContextInput {
   post: {
-    /** Podgląd po tokenie nie zna id, adresu ani daty publikacji. */
+    /** Podgląd po tokenie nie podaje id ani adresu wpisu, którego nie ma na stronie. */
     id?: string;
     slug?: string;
     title_pl: string | null;
@@ -91,13 +91,41 @@ export interface PostContextInput {
   lang: "pl" | "en";
 }
 
+/**
+ * Autor w kształcie, który czytają bloki i widgety. Bez adresu e-mail: publiczna
+ * nakładka autora nie niesie danych kontaktowych, a własny adres redakcja wpisuje
+ * w ustawieniach bloku.
+ */
+export function contextAuthor(author: PostAuthor | undefined): CurrentPostCtx["author"] {
+  if (!author) return null;
+  const profile = author.author_profile;
+  return {
+    id: author.id,
+    name:
+      author.display_name ||
+      [author.first_name, author.last_name].filter(Boolean).join(" ") ||
+      undefined,
+    slug: author.slug ?? undefined,
+    avatarUrl: profile?.avatar_url ?? author.avatar_url ?? undefined,
+    jobTitle: profile?.job_title ?? undefined,
+    company: profile?.company ?? undefined,
+    bio_pl: preferCanonicalBio(author.bio_pl, profile?.bio_pl) ?? undefined,
+    bio_en: preferCanonicalBio(author.bio_en, profile?.bio_en) ?? undefined,
+    websiteUrl: profile?.website_url ?? undefined,
+    xUrl: profile?.x_url ?? undefined,
+    linkedinUrl: profile?.linkedin_url ?? undefined,
+    facebookUrl: profile?.facebook_url ?? undefined,
+    instagramUrl: profile?.instagram_url ?? undefined,
+    spotifyUrl: profile?.spotify_url ?? undefined,
+    customSocials: profile?.custom_socials ?? undefined,
+  };
+}
+
 /** Ten sam kształt, który bloki dostają na stronie wpisu (`routes/$.tsx`). */
 export function buildPostContext(input: PostContextInput): CurrentPostCtx {
   const { post, href, readMinutes, relations, lang } = input;
   const localized = (pl: string | null, en: string | null) =>
     (lang === "en" ? en || pl : pl || en) ?? "";
-  const author = relations?.author;
-  const profile = author?.author_profile;
   return {
     kind: "post",
     id: post.id,
@@ -110,28 +138,7 @@ export function buildPostContext(input: PostContextInput): CurrentPostCtx {
     coverUrl: post.cover_image_url ?? undefined,
     publishedAt: post.published_at ?? undefined,
     readingTimeMin: readMinutes ?? undefined,
-    author: author
-      ? {
-          id: author.id,
-          name:
-            author.display_name ||
-            [author.first_name, author.last_name].filter(Boolean).join(" ") ||
-            undefined,
-          slug: author.slug ?? undefined,
-          avatarUrl: profile?.avatar_url ?? author.avatar_url ?? undefined,
-          jobTitle: profile?.job_title ?? undefined,
-          company: profile?.company ?? undefined,
-          bio_pl: preferCanonicalBio(author.bio_pl, profile?.bio_pl) ?? undefined,
-          bio_en: preferCanonicalBio(author.bio_en, profile?.bio_en) ?? undefined,
-          websiteUrl: profile?.website_url ?? undefined,
-          xUrl: profile?.x_url ?? undefined,
-          linkedinUrl: profile?.linkedin_url ?? undefined,
-          facebookUrl: profile?.facebook_url ?? undefined,
-          instagramUrl: profile?.instagram_url ?? undefined,
-          spotifyUrl: profile?.spotify_url ?? undefined,
-          customSocials: profile?.custom_socials ?? undefined,
-        }
-      : null,
+    author: contextAuthor(relations?.author),
     tags: relations?.tags ?? [],
     categories: (relations?.categories ?? []).map((c) => ({
       slug: c.slug,

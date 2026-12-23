@@ -16,6 +16,7 @@ import {
 import {
   AUTO_SIZE_WIDGETS,
   COMPACT_WIDGET_TYPES,
+  blockFrameHorizontal,
 } from "@/components/builder/organisms/widget-view/frame";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
 import { safeUrl } from "@/lib/sanitizePure";
@@ -180,10 +181,8 @@ export const BuilderWidgetNode = memo(
         ...(inRow
           ? null
           : {
-              width: frameStyle.width === "auto" ? "100%" : frameStyle.width,
+              ...blockFrameHorizontal(w, frameStyle.width),
               maxWidth: "100%",
-              alignSelf: "stretch",
-              justifySelf: "stretch",
               // Unified vertical rhythm: column gap is the only source of vertical spacing
               // between widgets. Preserve "auto" margins (used by selfAlign center/start/end),
               // but always strip numeric per-widget top/bottom margins.

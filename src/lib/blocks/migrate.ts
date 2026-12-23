@@ -25,8 +25,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function pushParagraph(out: Block[], html: string): void {
   const trimmed = html.trim();
-  if (trimmed)
-    out.push({ id: newBlockId(), type: "paragraph", data: { html: trimmed } });
+  if (trimmed) out.push({ id: newBlockId(), type: "paragraph", data: { html: trimmed } });
 }
 
 function walkBuilder(node: unknown, out: Block[]): void {
@@ -37,11 +36,7 @@ function walkBuilder(node: unknown, out: Block[]): void {
   if (!isRecord(node)) return;
 
   const type = typeof node.type === "string" ? node.type.toLowerCase() : "";
-  const data = isRecord(node.data)
-    ? node.data
-    : isRecord(node.props)
-      ? node.props
-      : {};
+  const data = isRecord(node.data) ? node.data : isRecord(node.props) ? node.props : {};
 
   if (type.includes("heading") && typeof data.text === "string") {
     const level = typeof data.level === "number" ? data.level : 2;
@@ -51,9 +46,7 @@ function walkBuilder(node: unknown, out: Block[]): void {
       data: { level: headingLevel(level), text: data.text, anchor: "" },
     });
   } else if (
-    (type.includes("text") ||
-      type.includes("paragraph") ||
-      type.includes("richtext")) &&
+    (type.includes("text") || type.includes("paragraph") || type.includes("richtext")) &&
     typeof data.html === "string"
   ) {
     pushParagraph(out, data.html);
@@ -84,10 +77,7 @@ function walkBuilder(node: unknown, out: Block[]): void {
     });
   } else if (type.includes("separator") || type.includes("divider")) {
     out.push({ id: newBlockId(), type: "separator", data: {} });
-  } else if (
-    (type.includes("video") || type.includes("embed")) &&
-    typeof data.url === "string"
-  ) {
+  } else if ((type.includes("video") || type.includes("embed")) && typeof data.url === "string") {
     out.push({
       id: newBlockId(),
       type: "embed",

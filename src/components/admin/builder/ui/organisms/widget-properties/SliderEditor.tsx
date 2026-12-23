@@ -21,6 +21,7 @@ import {
   type SliderItem,
 } from "@/lib/builder/sliderVariants";
 import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { CAROUSEL_DEFAULTS, useCarouselDefaults } from "@/lib/theme/carouselDefaults";
 import { PropField } from "../../atoms";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
@@ -38,8 +39,18 @@ export function SliderEditor(props: EditorProps) {
   const bl = useBuilderLabel();
   const text = (key: string, values?: Record<string, unknown>) =>
     t(`builder.sliderEditor.${key}`, values);
+  // Bez własnego ustawienia obowiązują karuzele motywu - jak w `SliderRender`.
+  const { data: themeCarousel = CAROUSEL_DEFAULTS } = useCarouselDefaults();
+  // Liczby czytane jak na stronie: także zapisane napisem i spoza zakresu.
+  const shown = {
+    ...c,
+    limit: asNumInRange(c.limit, 5, 1, 20),
+    columns: Math.round(asNumInRange(c.columns, 3, 1, 4)),
+    intervalMs: Math.max(1500, asNum(c.intervalMs, themeCarousel.intervalMs)),
+    overlayOpacity: asNumInRange(c.overlayOpacity, 0.45, 0, 1),
+  };
   const field = (schema: SchemaField) => (
-    <SchemaFieldControl field={schema} lang={lang} content={c} setContent={setContent} />
+    <SchemaFieldControl field={schema} lang={lang} content={shown} setContent={setContent} />
   );
   const select = (key: string, label: string, values: readonly string[], fallback: string) =>
     field({
@@ -153,7 +164,7 @@ export function SliderEditor(props: EditorProps) {
       </PanelSection>
 
       <PanelSection id="content.behaviour" title={text("behaviour")}>
-        {field({ key: "autoplay", type: "bool", label: text("autoplay"), default: true })}
+        {field({ key: "autoplay", type: "bool", label: text("autoplay"), default: themeCarousel.autoplay })}
         {field({
           key: "intervalMs",
           type: "number",
@@ -161,7 +172,7 @@ export function SliderEditor(props: EditorProps) {
           min: 1500,
           max: 20000,
           step: 250,
-          default: 4500,
+          default: themeCarousel.intervalMs,
         })}
       </PanelSection>
 

@@ -1,156 +1,63 @@
-// AccordionEditor: kontrolka wariantu (dotąd nieistniejąca, mimo że renderer
-// obsługiwał trzy warianty) oraz seedowanie nowej pozycji w OBU językach.
-//
-// Regresje przypięte tutaj:
-//  1. `variant` nie był zapisywany przez nic - ani schemat, ani edytor, ani
-//     defaulty palety - więc bordered/separated/minimal było martwym kodem,
-//  2. „Dodaj" seedowało wyłącznie aktywny język, więc pozycja dodana w EN
-//     renderowała puste pytanie na polskiej wersji strony.
+// AccordionEditor: wariant ramki i nowa pozycja w OBU językach. Pozycja dodana
+// przy wersji angielskiej bez polskich kluczy dawała puste pytanie na polskiej
+// stronie. Pola pytania i odpowiedzi: `pricingTabsAccordionEditorsWrites`.
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { toJson, type Json, type WidgetContent, type WidgetNode } from "@/lib/builder/types";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { Json, WidgetContent } from "@/lib/builder/types";
 import { WIDGETS } from "@/lib/builder/registry";
+import { AccordionWidget } from "@/components/builder/organisms/widget-view/AccordionWidget";
 import { AccordionEditor } from "../AccordionEditor";
-import { renderSimpleWidget } from "@/components/builder/organisms/widget-view/SimpleWidgets";
 
-// Rejestr leniwych widgetow -> lustro eager: od 2026-08-18 `accordion` jedzie
-// przez React.lazy (byl jedynym eager konsumentem DOMPurify), wiec bez podmiany
-// `container.firstElementChild` jest nullem zamiast ramka wariantu.
-vi.mock(
-  "@/components/builder/organisms/widget-view/lazyWidgets",
-  () => import("@/test/eagerWidgetChunks"),
-);
+// Edytor formatowania ma własny test.
+vi.mock("@/components/admin/builder/ui/molecules/RichHtmlField", () => ({
+  RichHtmlField: () => null,
+}));
 
-type Recorded = Array<[string, Json]>;
-
-function renderEditor(content: WidgetContent, lang: "pl" | "en" = "pl") {
-  const calls: Recorded = [];
-  const setContent = vi.fn((k: string, v: Json) => {
-    calls.push([k, v]);
-  });
-  render(<AccordionEditor c={content} lang={lang} setContent={setContent} />);
-  return { calls, setContent };
+function renderEditor(c: WidgetContent, lang: "pl" | "en" = "pl") {
+  const setContent = vi.fn<(key: string, value: Json) => void>();
+  render(<AccordionEditor c={c} lang={lang} setContent={setContent} />);
+  return setContent;
 }
 
-function itemsFrom(calls: Recorded): Array<Record<string, unknown>> {
-  const last = calls.filter(([key]) => key === "items").at(-1);
-  const value = last?.[1];
-  return Array.isArray(value) ? (value as Array<Record<string, unknown>>) : [];
-}
-
-function Accordion({ content, lang }: { content: WidgetContent; lang: "pl" | "en" }) {
-  const node: WidgetNode = { id: "acc-1", kind: "widget", type: "accordion", content };
-  return <>{renderSimpleWidget(node, lang, undefined, false)}</>;
-}
+const variantButton = (name: string) => screen.getByRole("button", { name });
+const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
 
 describe("AccordionEditor - wariant", () => {
-  it("offers exactly the variants the renderer can draw", () => {
-    renderEditor({ items: [] });
-    const group = screen.getByRole("group");
-    const labels = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toHaveLength(3);
-  });
-
-  it("marks the stored variant as active and commits a new one", () => {
-    const { calls, setContent } = renderEditor({ items: [], variant: "minimal" });
-    const group = screen.getByRole("group");
-    const buttons = Array.from(group.querySelectorAll("button"));
-    const active = buttons.filter((b) => b.getAttribute("aria-pressed") === "true");
-    expect(active).toHaveLength(1);
-
-    // Klikamy wariant, który nie jest aktywny.
-    const other = buttons.find((b) => b.getAttribute("aria-pressed") === "false");
-    fireEvent.click(other as HTMLElement);
-    expect(setContent).toHaveBeenCalledWith("variant", expect.any(String));
-    expect(calls.some(([key]) => key === "variant")).toBe(true);
-  });
-
-  it("falls back to the bordered variant for empty or unknown content", () => {
-    for (const content of [{}, { variant: "kosmiczny" }] as WidgetContent[]) {
-      cleanup();
-      renderEditor(content);
-      const pressed = Array.from(screen.getByRole("group").querySelectorAll("button")).filter(
-        (b) => b.getAttribute("aria-pressed") === "true",
-      );
-      expect(pressed).toHaveLength(1);
-      expect(pressed[0].textContent).toBe(
-        Array.from(screen.getByRole("group").querySelectorAll("button"))[0].textContent,
-      );
-    }
-  });
-
-  it("ships a variant default in the palette so a fresh widget is not undefined", () => {
-    const defaults = WIDGETS.find((w) => w.type === "accordion")?.defaults();
-    expect(defaults?.variant).toBe("bordered");
-  });
-});
-
-describe("accordion renderer - warianty są realnie rysowane", () => {
   const items = [{ q_pl: "P", a_pl: "<p>O</p>" }];
+  const frameOf = (variant: string) => {
+    cleanup();
+    const { container } = render(<AccordionWidget content={{ items, variant }} lang="pl" />);
+    return (container.firstElementChild as HTMLElement).className;
+  };
 
-  it("renders a different container per variant", () => {
-    const classes = ["bordered", "separated", "minimal"].map((variant) => {
-      cleanup();
-      const { container } = render(<Accordion content={{ items, variant }} lang="pl" />);
-      return (container.firstElementChild as HTMLElement).className;
-    });
-    expect(new Set(classes).size).toBe(3);
+  it("każdy przycisk zapisuje wariant, który strona rysuje inaczej", () => {
+    const setContent = renderEditor({ variant: "minimal" });
+    expect(pressed()).toEqual(["Minimalny"]);
+    for (const name of ["Ramka", "Osobne karty", "Minimalny"]) fireEvent.click(variantButton(name));
+    const saved = setContent.mock.calls.map(([, value]) => String(value));
+    expect(setContent.mock.calls.every(([key]) => key === "variant")).toBe(true);
+    expect(new Set(saved.map(frameOf)).size).toBe(saved.length);
   });
 
-  it("treats an unknown variant as bordered instead of dropping the frame", () => {
-    const { container: unknown } = render(
-      <Accordion content={{ items, variant: "kosmiczny" }} lang="pl" />,
-    );
-    const unknownCls = (unknown.firstElementChild as HTMLElement).className;
-    cleanup();
-    const { container: bordered } = render(
-      <Accordion content={{ items, variant: "bordered" }} lang="pl" />,
-    );
-    expect(unknownCls).toBe((bordered.firstElementChild as HTMLElement).className);
+  it.each<WidgetContent>([{}, { variant: "kosmiczny" }])("%j to ramka, jak na stronie", (c) => {
+    renderEditor(c);
+    expect(pressed()).toEqual(["Ramka"]);
+    expect(frameOf(String(c.variant))).toBe(frameOf("bordered"));
+  });
+
+  it("nowy widget z biblioteki ma zapisany wariant", () => {
+    expect(WIDGETS.find((w) => w.type === "accordion")?.defaults().variant).toBe("bordered");
   });
 });
 
-describe("AccordionEditor - nowa pozycja ma oba języki", () => {
-  it.each(["pl", "en"] as const)("seeds q_pl/q_en and a_pl/a_en when adding in %s", (lang) => {
-    const { calls } = renderEditor({ items: [] }, lang);
-    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
-
-    const items = itemsFrom(calls);
-    expect(items).toHaveLength(1);
-    for (const key of ["q_pl", "q_en", "a_pl", "a_en"]) {
-      expect(typeof items[0][key]).toBe("string");
-      expect(items[0][key]).not.toBe("");
-    }
-    // Seed nie jest tym samym napisem w obu językach - inaczej "oba języki"
-    // byłoby tylko duplikatem aktywnej lokalizacji.
-    expect(items[0].q_pl).not.toBe(items[0].q_en);
-  });
-
-  it("renders the freshly added item in both languages", () => {
-    const { calls } = renderEditor({ items: [] }, "en");
-    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
-    const items = itemsFrom(calls);
-    cleanup();
-
-    const { container: plView } = render(
-      <Accordion content={{ items: toJson(items) }} lang="pl" />,
-    );
-    expect(plView.querySelector("summary")?.textContent?.trim()).not.toBe("▾");
-    expect(plView.textContent).toContain(String(items[0].q_pl));
-    cleanup();
-
-    const { container: enView } = render(
-      <Accordion content={{ items: toJson(items) }} lang="en" />,
-    );
-    expect(enView.textContent).toContain(String(items[0].q_en));
-  });
-
-  it("keeps existing items untouched when appending", () => {
-    const existing = { q_pl: "Stare", q_en: "Old", a_pl: "A", a_en: "A" };
-    const { calls } = renderEditor({ items: [existing] }, "pl");
-    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
-    const items = itemsFrom(calls);
-    expect(items).toHaveLength(2);
-    expect(items[0]).toEqual(existing);
-  });
+it.each(["pl", "en"] as const)("pozycja dodana w %s ma treść w obu językach", (lang) => {
+  const old = { q_pl: "Stare", q_en: "Old", a_pl: "A", a_en: "A" };
+  const setContent = renderEditor({ items: [old] }, lang);
+  fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
+  expect(setContent.mock.calls).toEqual([
+    [
+      "items",
+      [old, { q_pl: "Nowe pytanie", q_en: "New question", a_pl: "Odpowiedź…", a_en: "Answer…" }],
+    ],
+  ]);
 });

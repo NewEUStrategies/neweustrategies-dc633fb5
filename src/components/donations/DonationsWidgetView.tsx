@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { HandHeart, Heart, Target, TrendingUp, Users } from "@/lib/lucide-shim";
 import { DonationCta, type DonationCtaMode } from "./DonationCta";
 import { getDonationsPublicStats } from "@/lib/billing/donations.functions";
+import { linkHref } from "@/lib/content/linkAddress";
 import "@/lib/i18n-donations-widget";
 import { uiLocale } from "@/lib/i18n/format";
 
@@ -82,7 +83,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
   const { t, i18n } = useTranslation();
   const lang: "pl" | "en" = props.lang ?? (i18n.language === "en" ? "en" : "pl");
   const variant: DonationsVariant = props.variant ?? "hero";
-  const href = props.href?.trim() || "/support";
+  const href = linkHref(props.href) || "/support";
   const cta = props.cta?.trim() || t("donationsWidget.cta");
   const title =
     props.title?.trim() || (lang === "pl" ? "Mecenat obywatelski" : "Citizen patronage");

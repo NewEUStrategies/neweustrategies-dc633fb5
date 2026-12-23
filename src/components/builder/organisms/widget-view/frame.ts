@@ -246,6 +246,52 @@ export const getWidgetFrameStyle = (
   return style;
 };
 
+/**
+ * Widgety, których treść ma własną szerokość, więc ramka może się do niej
+ * zwinąć. Reszta (karuzela, mapa, siatka wpisów) bierze szerokość od ramki
+ * i po zwinięciu zniknęłaby ze strony.
+ */
+export const FIT_CONTENT_WIDGETS: ReadonlySet<string> = new Set([
+  "heading",
+  "animated-heading",
+  "text",
+  "text-rotate",
+  "counter",
+  "button",
+  "icon",
+  "nav-link",
+  "account-link",
+  "social-icons",
+  "lang-switcher",
+  "theme-toggle",
+]);
+
+/**
+ * Szerokość i położenie w poziomie widgetu stojącego we własnym wierszu
+ * kolumny. Marginesy `auto`, nie `align-self`: arkusz telefonu wymusza na
+ * ramkach `align-self: stretch`. „Do lewej" to położenie domyślne, a węższa
+ * ramka bez własnego wyboru słucha wyrównania kolumny.
+ */
+export function blockFrameHorizontal(
+  node: WidgetNode,
+  width: CSSProperties["width"],
+): CSSProperties {
+  const justify = node.style?.selfJustify;
+  const anchored = justify === "center" || justify === "end";
+  const wrapped =
+    width === "auto" &&
+    FIT_CONTENT_WIDGETS.has(node.type) &&
+    (anchored || node.advanced?.width !== undefined);
+  const css: CSSProperties = { width: width === "auto" ? "100%" : width };
+  if (wrapped) css.width = "fit-content";
+  if (css.width === "100%") return { ...css, alignSelf: "stretch", justifySelf: "stretch" };
+  css.alignSelf = undefined;
+  if (anchored) css.marginLeft = "auto";
+  if (justify === "center") css.marginRight = "auto";
+  if (justify === "start") css.marginRight = "auto";
+  return css;
+}
+
 export const hiddenOnDevice = (a: AdvancedSettings | undefined, device: Device): boolean =>
   Boolean(a?.hideOn?.[device]);
 

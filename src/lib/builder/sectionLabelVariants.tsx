@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AppLink } from "@/components/atoms/AppLink";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
+import { linkHref } from "@/lib/content/linkAddress";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import type { WidgetNode } from "@/lib/builder/types";
 
@@ -261,7 +262,7 @@ export function readSectionLabelProps(
   };
   const label = str(`label_${lang}`) || str("label_pl") || opts.labelFallback || "Sekcja";
   const actionRaw = str(`action_${lang}`) || str("action_pl") || opts.actionFallback || "";
-  const href = str("href");
+  const href = linkHref(c.href);
   const variant = (str("variant") || "kinetic-signal-notch") as SectionLabelVariant;
   const customAccent = str("accentColor");
   const colorBase = customAccent || str("color") || "brand";

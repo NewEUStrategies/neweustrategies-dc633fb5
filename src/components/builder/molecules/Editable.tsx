@@ -24,6 +24,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { normalizeBuilderRichHtmlDom } from "@/lib/builder/normalizeRichHtmlDom";
 // i18n-overlay-imports: pomijamy @/lib/i18n-builder (waga chunka - powód niżej)
@@ -52,7 +53,6 @@ type ExecCommand =
   | "bold"
   | "italic"
   | "underline"
-  | "createLink"
   | "unlink"
   | "removeFormat"
   | "insertUnorderedList"
@@ -133,12 +133,8 @@ export function Editable({
     queueMicrotask(commit);
   };
 
-  const promptLink = () => {
-    const url = window.prompt(t("builder.editable.urlPrompt"), "https://");
-    if (!url) return;
-    // Basic protocol allow-list; sanitizeHtml on commit will strip anything unsafe.
-    if (!/^(https?:|mailto:|tel:|#|\/)/i.test(url)) return;
-    runCommand("createLink", url);
+  const editLink = async () => {
+    if (ref.current && (await editFieldLink(ref.current, t))) commit();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -168,7 +164,7 @@ export function Editable({
         runCommand("underline");
       } else if (k === "k") {
         e.preventDefault();
-        promptLink();
+        void editLink();
       } else if (k === "\\" || (k === "m" && e.shiftKey)) {
         e.preventDefault();
         runCommand("removeFormat");
@@ -269,7 +265,11 @@ export function Editable({
             onClick={() => runCommand("insertOrderedList")}
           />
           <span className="mx-0.5 h-4 w-px bg-border" aria-hidden />
-          <FmtBtn label="🔗" title={t("builder.editable.insertLink")} onClick={promptLink} />
+          <FmtBtn
+            label="🔗"
+            title={t("builder.editable.insertLink")}
+            onClick={() => void editLink()}
+          />
           <FmtBtn
             label="⌫"
             title={t("builder.editable.unlink")}

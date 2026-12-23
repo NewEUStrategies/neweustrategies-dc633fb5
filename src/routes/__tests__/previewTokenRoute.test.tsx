@@ -29,6 +29,7 @@ import { freezeClock } from "@/test/time";
 const h = vi.hoisted(() => ({
   lang: "pl",
   fetchPreviewPost: vi.fn(),
+  fetchPostSurroundings: vi.fn(async () => ({ author: null, crumbs: [] as unknown[] })),
   contentProps: null as { currentPostCtx?: CurrentPostCtx } | null,
 }));
 
@@ -37,6 +38,11 @@ vi.mock("react-i18next", async () =>
 );
 vi.mock("@/lib/content/previewTokens.functions", () => ({
   fetchPreviewPost: h.fetchPreviewPost,
+}));
+// Autor i strona nadrzędna przychodzą z bazy; składanie danych zostaje prawdziwe.
+vi.mock("@/lib/content/currentPostContext", async (load) => ({
+  ...(await load<typeof import("@/lib/content/currentPostContext")>()),
+  fetchPostSurroundings: h.fetchPostSurroundings,
 }));
 // Styl treści czyta globalne ustawienia układu z bazy - ma własne testy.
 vi.mock("@/components/PostContentStyle", () => ({ PostContentStyle: () => null }));
@@ -74,6 +80,12 @@ const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz012-_9";
 
 function payload(over: Partial<PreviewPostPayload> = {}): PreviewPostPayload {
   return {
+    author_id: null,
+    parent_page_id: null,
+    published_at: null,
+    read_minutes: null,
+    tags: [],
+    categories: [],
     title_pl: "Szkic: rola UE na Bałkanach",
     title_en: "Draft: the EU in the Balkans",
     excerpt_pl: "Zajawka szkicu",
@@ -294,6 +306,32 @@ describe("/preview/$token - widok czytelniczy szkicu", () => {
 });
 
 describe("/preview/$token - bloki czytające dane wpisu", () => {
+  it("autor, data, kategorie, tagi i okruszki są te same, które zobaczy czytelnik", async () => {
+    h.fetchPostSurroundings.mockResolvedValue({
+      author: { id: "a1", display_name: "Anna Nowak", slug: "anna-nowak" },
+      crumbs: [],
+    });
+    h.fetchPreviewPost.mockResolvedValue(
+      payload({
+        author_id: "a1",
+        parent_page_id: "p1",
+        published_at: "2026-10-05T08:00:00Z",
+        read_minutes: 7,
+        tags: [{ slug: "nato", name: "NATO" }],
+        categories: [{ slug: "raporty", name_pl: "Raporty", name_en: "Reports" }],
+      }),
+    );
+    await mount();
+    expect(h.fetchPostSurroundings).toHaveBeenCalledWith({ authorId: "a1", parentPageId: "p1" });
+    expect(h.contentProps?.currentPostCtx).toMatchObject({
+      author: { name: "Anna Nowak", slug: "anna-nowak" },
+      publishedAt: "2026-10-05T08:00:00Z",
+      readingTimeMin: 7,
+      tags: [{ slug: "nato", name: "NATO" }],
+      categories: [{ slug: "raporty", name: "Raporty" }],
+    });
+  });
+
   it("pokazują tytuł, zajawkę i czas czytania szkicu zamiast znikać", async () => {
     h.fetchPreviewPost.mockResolvedValue(payload());
     await mount();

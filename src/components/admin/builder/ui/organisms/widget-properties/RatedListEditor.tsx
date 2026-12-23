@@ -18,6 +18,7 @@ import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { ItemFields } from "./SchemaItemList";
 import { itemText, itemsOf, saveItems, type EditorProps, type Item } from "./shared";
+import { autoInvertColor } from "@/lib/builder/autoInvertColor";
 import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { itemDay } from "@/lib/builder/itemDate";
@@ -121,11 +122,14 @@ export function RatedListEditor(props: EditorProps) {
 
   const numFont = txt("numberFont", "display");
   const numWeight = txt("numberWeight", "700");
-  const numColor = txt("numberColor", "#000000");
-  const numColorDark = txt("numberColorDark", "#ffffff");
+  const numColor = txt("numberColor");
+  const categoryColor = txt("categoryColor", "#dc2626");
   // Domyslna wartosc lustrzana wobec renderera (`var(--td-li-opacity, 0.18)`).
   const numOpacity = num("numberOpacity", 0.18);
   const numPos = txt("numberPosition", "behind");
+  // Bez własnego odstępu pozycji strona bierze odstęp wierszy.
+  const itemSpacing = asNumInRange(c.itemSpacingPx, ranged("rowGapPx"), 0, 80);
+  const itemPadding = asNumInRange(c.itemPaddingPx, 0, 0, 40);
 
   return (
     <div className="space-y-3">
@@ -338,12 +342,18 @@ export function RatedListEditor(props: EditorProps) {
           <PropField label={t("builder.ratedListEditor.colorLight")}>
             <ColorField
               value={numColor}
+              inheritedValue="var(--td-li-light, rgb(35,31,32))"
               onChange={(v) => setContent("numberColor", (v ?? "") as Json)}
             />
           </PropField>
           <PropField label={t("builder.ratedListEditor.colorDark")}>
             <ColorField
-              value={numColorDark}
+              value={txt("numberColorDark")}
+              inheritedValue={
+                numColor
+                  ? autoInvertColor(numColor, "dark")
+                  : "var(--td-li-dark, rgb(250,147,70))"
+              }
               onChange={(v) => setContent("numberColorDark", (v ?? "") as Json)}
             />
           </PropField>
@@ -372,13 +382,15 @@ export function RatedListEditor(props: EditorProps) {
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.ratedListEditor.textColor")}>
             <ColorField
-              value={txt("categoryColor", "#dc2626")}
+              value={txt("categoryColor")}
+              inheritedValue="#dc2626"
               onChange={(v) => setContent("categoryColor", (v ?? "") as Json)}
             />
           </PropField>
           <PropField label={t("builder.ratedListEditor.colorDark")}>
             <ColorField
-              value={txt("categoryColorDark", "#f87171")}
+              value={txt("categoryColorDark")}
+              inheritedValue={autoInvertColor(categoryColor, "dark")}
               onChange={(v) => setContent("categoryColorDark", (v ?? "") as Json)}
             />
           </PropField>
@@ -676,27 +688,27 @@ export function RatedListEditor(props: EditorProps) {
         defaultOpen={false}
       >
         <PropField
-          label={t("builder.ratedListEditor.itemSpacing", { val: num("itemSpacingPx", 28) })}
+          label={t("builder.ratedListEditor.itemSpacing", { val: itemSpacing })}
         >
           <Input
             type="range"
             min={0}
             max={80}
             step={1}
-            value={num("itemSpacingPx", 28)}
+            value={itemSpacing}
             onChange={(e) => setContent("itemSpacingPx", (Number(e.target.value) || 0) as Json)}
             className="h-6"
           />
         </PropField>
         <PropField
-          label={t("builder.ratedListEditor.itemPadding", { val: num("itemPaddingPx", 0) })}
+          label={t("builder.ratedListEditor.itemPadding", { val: itemPadding })}
         >
           <Input
             type="range"
             min={0}
             max={40}
             step={1}
-            value={num("itemPaddingPx", 0)}
+            value={itemPadding}
             onChange={(e) => setContent("itemPaddingPx", (Number(e.target.value) || 0) as Json)}
             className="h-6"
           />

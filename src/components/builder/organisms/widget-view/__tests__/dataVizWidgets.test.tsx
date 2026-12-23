@@ -147,7 +147,7 @@ describe("DataMapWidgetView", () => {
       />,
     );
 
-    expect(fetchMock).toHaveBeenCalledWith("/geo/europe-50m.v2.json");
+    expect(fetchMock).toHaveBeenCalledWith("/geo/europe-50m.v2.json", expect.anything());
     await waitFor(() => {
       expect(container.querySelectorAll("path.neh-country").length).toBe(3);
     });

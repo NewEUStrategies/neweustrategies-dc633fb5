@@ -18,7 +18,7 @@ import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { EventPicker } from "./EventPicker";
 import { ItemFields } from "./SchemaItemList";
-import { itemsOf, newItemId, saveItems, type EditorProps } from "./shared";
+import { itemsOf, newItemId, saveItems, type EditorProps, type Item } from "./shared";
 
 const SOURCES = ["manual", "directory", "event"] as const;
 
@@ -29,8 +29,16 @@ const readLimit = (v: unknown) =>
   Math.max(LIMIT.min, Math.min(LIMIT.max, Math.round(asNum(v, LIMIT.fallback))));
 const readPageSize = (v: unknown) => Math.max(0, Math.round(asNum(v, 0)));
 
+/** Liczby prelegenta tak, jak czyta je karta: napis „12" to 12, a brak to 0. */
+const withCardNumbers = (item: Item): Item => ({
+  ...item,
+  gigs: asNum(item.gigs, 0),
+  rating: asNum(item.rating, 0),
+  reviews: asNum(item.reviews, 0),
+});
+
 /** Wartość spoza skali zostaje w treści, a panel mówi o niej pod polem. */
-const outside = (key: string, max: number, note: string) => (item: Record<string, unknown>) => {
+const outside = (key: string, max: number, note: string) => (item: Item) => {
   const value = asNum(item[key], 0);
   return value < 0 || value > max ? `builder.speakersEditor.${note}` : null;
 };
@@ -159,7 +167,7 @@ export function SpeakersEditor(props: EditorProps) {
                   />
                 </PropField>
                 <ItemFields
-                  item={speaker}
+                  item={withCardNumbers(speaker)}
                   onChange={change}
                   lang={lang}
                   fields={[

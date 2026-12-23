@@ -10,6 +10,7 @@ import type {
   SchemaField as SchemaFieldDef,
   SchemaFieldWarning,
 } from "@/lib/builder/schemas";
+import { shownOption } from "@/lib/builder/shownOption";
 import { Input } from "@/components/ui/input";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import { Textarea } from "@/components/ui/textarea";
@@ -432,8 +433,7 @@ function SchemaFieldInput({
 
     case "select": {
       const EMPTY = "__default__";
-      const raw = asString(read(field.key));
-      const current = raw === "" ? EMPTY : raw || field.options?.[0]?.value || EMPTY;
+      const current = shownOption(field, read(field.key)) || EMPTY;
       return (
         <PropField label={label} hint={hint}>
           <Select

@@ -10,6 +10,7 @@ import { blockAnchor } from "@/lib/blocks/anchors";
 import { headingLevel } from "@/lib/blocks/headingLevel";
 import { looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
 import { decorateCmsStatusIcons } from "@/lib/content/cmsInlineIcons";
+import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
 import { bool, link, num, sanitize, str, strList } from "./data";
 import { blockPaletteVar } from "@/lib/blocks/variants";
@@ -375,24 +376,12 @@ export const renderCallout: BlockRenderer = ({ block, cls }) => {
 
 /** Pojedynczy przycisk (etykieta + link, warianty default/outline/ghost). */
 export const renderButton: BlockRenderer = ({ block, cls }) => {
-  const label = str(block.data, "label");
-  const href = link(block.data, "href") || "#";
-  const variant = str(block.data, "variant", "default");
-  const stl =
-    variant === "outline"
-      ? "border border-primary text-primary hover:bg-primary/10"
-      : variant === "ghost"
-        ? "text-primary hover:bg-primary/10"
-        : "bg-primary text-primary-foreground hover:bg-primary/90";
+  // Import z WordPressa zapisywał kiedyś etykietę pod kluczem `text`.
+  const label = str(block.data, "label") || str(block.data, "text");
   if (!label) return null;
   return (
     <p className={`not-prose ${cls}`}>
-      <a
-        href={href}
-        className={`inline-flex items-center px-4 py-2 rounded-md text-sm font-medium ${stl}`}
-      >
-        {label}
-      </a>
+      <BlockButton label={label} href={block.data.href} variant={str(block.data, "variant")} />
     </p>
   );
 };

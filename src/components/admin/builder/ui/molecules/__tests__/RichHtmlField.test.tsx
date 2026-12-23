@@ -17,7 +17,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { editFieldLink } from "@/lib/builder/editFieldLink";
 import { RichHtmlField } from "../RichHtmlField";
+
+vi.mock("@/lib/builder/editFieldLink", () => ({ editFieldLink: vi.fn(async () => false) }));
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -103,37 +106,13 @@ describe("RichHtmlField - pasek narzędzi", () => {
   });
 });
 
-describe("RichHtmlField - wstawianie linku", () => {
-  /** happy-dom nie ma `window.prompt` - podstawiamy atrapę okna dialogowego. */
-  function stubPrompt(answer: string | null): ReturnType<typeof vi.fn> {
-    const prompt = vi.fn(() => answer);
-    vi.stubGlobal("prompt", prompt);
-    return prompt;
-  }
-
-  it("adres bez https:// zapisuje się jako pełny", () => {
-    stubPrompt("www.example.org");
-    renderField();
-    fireEvent.click(screen.getByLabelText(rf("insertLink")));
-    expect(execCommand).toHaveBeenCalledWith("createLink", false, "https://www.example.org");
-  });
-
-  it("pyta o adres i wstawia link", () => {
-    const prompt = stubPrompt("https://neweu.test");
-    renderField("<p>tekst</p>");
-    fireEvent.click(screen.getByLabelText(rf("insertLink")));
-    expect(prompt).toHaveBeenCalledWith(rf("urlPrompt"), "https://");
-    expect(execCommand).toHaveBeenCalledWith("createLink", false, "https://neweu.test");
-  });
-
-  it.each([
-    ["anulowanie okna", null],
-    ["puste pole", ""],
-  ])("nie wstawia linku przy: %s", (_label, answer) => {
-    stubPrompt(answer);
-    renderField("<p>tekst</p>");
-    fireEvent.click(screen.getByLabelText(rf("insertLink")));
-    expect(execCommand).not.toHaveBeenCalledWith("createLink", false, expect.anything());
+describe("RichHtmlField - link", () => {
+  it("wspólne okno linku dostaje to pole, a zmiana trafia do zapisu", async () => {
+    vi.mocked(editFieldLink).mockResolvedValue(true);
+    const { onChange, editable } = renderField("<p>tekst</p>");
+    fireEvent.click(screen.getByLabelText(rf("link")));
+    expect(editFieldLink).toHaveBeenCalledWith(editable(), expect.any(Function));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("<p>tekst</p>"));
   });
 });
 

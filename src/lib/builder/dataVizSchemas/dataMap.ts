@@ -22,7 +22,13 @@ import {
 const MAP_SCALE_GROUP = "Mapa / skala barw";
 
 export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
-  { key: "region", type: "select", label: "Region", options: MAP_REGION_OPTIONS },
+  {
+    key: "region",
+    type: "select",
+    default: "europe",
+    label: "Region",
+    options: MAP_REGION_OPTIONS,
+  },
   { key: "title", type: "i18nText", label: "Tytuł" },
   { key: "description", type: "i18nText", label: "Opis (podtytuł)" },
   {
@@ -40,6 +46,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "showLegend",
     type: "select",
+    default: "on",
     label: "Legenda",
     options: [
       { value: "on", label: "tak" },
@@ -49,6 +56,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "animate",
     type: "select",
+    default: "on",
     label: "Animacja wejścia",
     options: [
       { value: "on", label: "tak" },
@@ -71,6 +79,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "classes",
     type: "select",
+    default: "0",
     label: "Liczba klas",
     group: MAP_SCALE_GROUP,
     options: MAP_CLASS_OPTIONS,
@@ -79,6 +88,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "method",
     type: "select",
+    default: "quantile",
     label: "Metoda podziału",
     group: MAP_SCALE_GROUP,
     options: MAP_METHOD_OPTIONS,
@@ -107,6 +117,7 @@ export const DATA_MAP_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "demo",
     type: "select",
+    default: "off",
     label: "Dane demonstracyjne (odznaka „demo”)",
     group: CHART_HONESTY_GROUP,
     options: [

@@ -12,7 +12,7 @@ import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel"
 import { DateInput } from "@/components/ui/date-input";
 import { TimeInput } from "@/components/ui/time-input";
 import type { SchemaField } from "@/lib/builder/schemas";
-import { asStr } from "@/lib/content-model/contentValue";
+import { asNum, asStr } from "@/lib/content-model/contentValue";
 import { PropField } from "../../atoms";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { ProfilePicker } from "./ProfilePicker";
@@ -46,10 +46,8 @@ export function EventScheduleEditor(props: EditorProps) {
   );
   const days = itemsOf(c, "days");
 
-  // Tak samo jak widok (`getNum(c, "columns", 2)`, potem <= 1 -> 1, reszta -> 2):
-  // napis "1" ze starszej treści widok czyta jako brak (2 kolumny), więc panel
-  // nie może pokazywać jednej kolumny, a liczba spoza listy - pustej listy.
-  const columns = typeof c.columns === "number" && c.columns <= 1 ? "1" : "2";
+  // Odczyt jak w `EventScheduleView`: liczba bywa zapisana napisem albo spoza listy.
+  const columns = asNum(c.columns, 2) <= 1 ? "1" : "2";
 
   return (
     <div className="space-y-3">

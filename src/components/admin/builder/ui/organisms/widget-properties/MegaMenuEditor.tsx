@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import type { SchemaField } from "@/lib/builder/schemas";
-import { asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { MEGA_MENU_ICON_NAMES } from "@/lib/megaMenu/showcaseIcons";
 import { PropField, FocalPointPicker } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
@@ -29,6 +29,8 @@ import {
 } from "./shared";
 
 const ASPECTS = ["16/10", "16/9", "4/3", "1/1", "3/4"] as const;
+
+const DEFAULT_WIDTH_PX = 1140;
 
 const newLink = () => ({ label_pl: "Nowy link", label_en: "New link", href: "" });
 
@@ -48,8 +50,9 @@ export function MegaMenuEditor(props: EditorProps) {
     label: string,
     value: V,
     options: readonly V[],
+    hint?: string,
   ) => (
-    <PropField label={text(label)}>
+    <PropField label={text(label)} hint={hint}>
       <SegmentedControl
         label={text(label)}
         value={value}
@@ -86,10 +89,13 @@ export function MegaMenuEditor(props: EditorProps) {
         "hover",
         "click",
       ])}
-      {choice("layout", "layout", asOneOf(c.layout, ["classic", "showcase"], "classic"), [
-        "classic",
-        "showcase",
-      ])}
+      {choice(
+        "layout",
+        "layout",
+        asOneOf(c.layout, ["classic", "showcase"], "classic"),
+        ["classic", "showcase"],
+        text("layoutHint"),
+      )}
       {field({
         key: "width",
         type: "select",
@@ -100,17 +106,23 @@ export function MegaMenuEditor(props: EditorProps) {
           label: text(`width_${value}`),
         })),
       })}
-      {c.width === "fixed"
-        ? field({
+      {c.width === "fixed" ? (
+        <SchemaFieldControl
+          field={{
             key: "widthPx",
             type: "number",
             label: text("widthPx"),
             min: 320,
             max: 1920,
             step: 20,
-            default: 1140,
-          })
-        : null}
+            default: DEFAULT_WIDTH_PX,
+          }}
+          lang={lang}
+          content={{ widthPx: asNum(c.widthPx, DEFAULT_WIDTH_PX) }}
+          // Strona nie ma zapasu dla pustej szerokości, więc pole jej nie zapisuje.
+          setContent={(key, value) => setContent(key, value ?? DEFAULT_WIDTH_PX)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -129,7 +141,6 @@ function ColumnFields({
   // Nieznany rodzaj (stary/importowany zapis) nie może zostawić kolumny bez
   // żadnych pól.
   const kind = column.kind === "category" ? "category" : "links";
-  const featured = column.featured;
 
   return (
     <>
@@ -191,9 +202,14 @@ function ColumnFields({
           {/* Lista na jedną pozycję: karta jest albo jej nie ma. */}
           <ItemList
             label={text("featuredCard")}
-            items={itemsOf({ featured: [featured] }, "featured")}
+            items={itemsOf({ featured: [column.featured] }, "featured")}
             max={1}
-            onChange={([card]) => onChange((current) => ({ ...current, featured: card ?? null }))}
+            onChange={(_, change) =>
+              onChange((current) => ({
+                ...current,
+                featured: change(itemsOf({ featured: [current.featured] }, "featured"))[0] ?? null,
+              }))
+            }
             titleOf={(card) => itemText(card, "title", lang)}
             create={() => ({ title_pl: "Tytuł", title_en: "Title" })}
           >
@@ -303,7 +319,7 @@ function CategoryFields({
         .select("slug, name_pl, name_en")
         .order("name_pl");
       if (error) throw error;
-      return data;
+      return data ?? [];
     },
   });
   return (
@@ -329,7 +345,8 @@ function CategoryFields({
         </Select>
       </PropField>
       <ItemFields
-        item={column}
+        // Liczba wpisów czytana jak w `MegaMenu`: także z napisu, w granicach 1-8.
+        item={{ ...column, postCount: Math.min(Math.max(Number(column.postCount) || 4, 1), 8) }}
         onChange={onChange}
         lang={lang}
         fields={[

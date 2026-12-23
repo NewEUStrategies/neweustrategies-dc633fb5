@@ -23,6 +23,7 @@ import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
 import { bool, jsonList, link, num, objList, sanitize, str, strList } from "./data";
 import { CodeBlockView } from "../CodeBlockView";
@@ -493,35 +494,18 @@ export const renderTable: BlockRenderer = ({ block, fnHtml, cls }) => {
 export const renderButtons: BlockRenderer = ({ block, cls }) => {
   const items = objList(block.data, "items", (o) => ({
     label: str(o, "label"),
-    href: str(o, "href", "#"),
-    variant: str(o, "variant", "default"),
-  }));
+    href: str(o, "href"),
+    variant: str(o, "variant"),
+  })).filter((item) => item.label);
   const align = str(block.data, "align", "left");
   const alignCls =
     align === "center" ? "justify-center" : align === "right" ? "justify-end" : "justify-start";
   if (items.length === 0) return null;
   return (
     <div className={`not-prose flex flex-wrap gap-2 ${alignCls} ${cls}`}>
-      {items.map((it, i) => {
-        const label = it.label;
-        const href = linkHref(it.href) || "#";
-        const stl =
-          it.variant === "outline"
-            ? "border border-primary text-primary hover:bg-primary/10"
-            : it.variant === "ghost"
-              ? "text-primary hover:bg-primary/10"
-              : "bg-primary text-primary-foreground hover:bg-primary/90";
-        if (!label) return null;
-        return (
-          <a
-            key={i}
-            href={href}
-            className={`inline-flex items-center px-4 py-2 rounded-md text-sm font-medium ${stl}`}
-          >
-            {label}
-          </a>
-        );
-      })}
+      {items.map((item, i) => (
+        <BlockButton key={i} {...item} />
+      ))}
     </div>
   );
 };

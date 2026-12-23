@@ -70,11 +70,7 @@ function page(type: WidgetType, address: string): string {
  * `video.url` to plik albo film, nie link. Pozostałe dwa podają adres dalej bez
  * dopełnienia i czekają na poprawkę w swoich widokach.
  */
-const EXEMPT: ReadonlySet<WidgetType> = new Set<WidgetType>([
-  "video",
-  "section-label",
-  "donations",
-]);
+const EXEMPT: ReadonlySet<WidgetType> = new Set<WidgetType>(["video"]);
 const TYPES = WIDGETS.map((def) => def.type).filter((type) => !EXEMPT.has(type));
 const FULL = "https://www.example.org/raport";
 

@@ -19,7 +19,7 @@ import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { SchemaItemList } from "./SchemaItemList";
-import { itemsOf, saveItems, type EditorProps } from "./shared";
+import { itemsOf, newItemId, saveItems, type EditorProps } from "./shared";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
@@ -78,7 +78,11 @@ export function ProgressCarouselEditor(props: EditorProps) {
           { key: "desc", type: "i18nText", label: text("desc"), rows: 2 },
           { key: "href", type: "url", label: text("href") },
         ]}
+        // Bez własnego klucza strona liczy go z tytułu: slajd w podglądzie
+        // montuje się wtedy od nowa przy każdej wpisanej literze.
+        duplicate={(item) => ({ ...item, value: newItemId("slide") })}
         create={() => ({
+          value: newItemId("slide"),
           img: "",
           href: "",
           title_pl: `Slajd ${items.length + 1}`,

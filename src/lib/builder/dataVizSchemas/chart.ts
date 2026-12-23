@@ -44,6 +44,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "kind",
     type: "select",
+    default: "bar",
     label: "Rodzaj wykresu",
     options: [
       { value: "bar", label: "kolumny" },
@@ -83,6 +84,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "stacked",
     type: "select",
+    default: "off",
     label: "Skumulowany (stacked)",
     options: [
       { value: "off", label: "nie" },
@@ -94,6 +96,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "showLegend",
     type: "select",
+    default: "on",
     label: "Legenda",
     options: [
       { value: "on", label: "tak" },
@@ -104,6 +107,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "showGrid",
     type: "select",
+    default: "on",
     label: "Siatka",
     options: [
       { value: "on", label: "tak" },
@@ -115,6 +119,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "showValues",
     type: "select",
+    default: "off",
     label: "Etykiety wartości",
     options: [
       { value: "off", label: "nie" },
@@ -134,6 +139,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "animate",
     type: "select",
+    default: "on",
     label: "Animacja wejścia",
     options: [
       { value: "on", label: "tak" },
@@ -303,6 +309,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
   {
     key: "demo",
     type: "select",
+    default: "off",
     label: "Dane demonstracyjne (odznaka „demo”)",
     group: CHART_HONESTY_GROUP,
     options: [

@@ -73,6 +73,7 @@ import {
   type DesktopHeight,
 } from "@/lib/builder/widgetPanelValues";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
+import { FIT_CONTENT_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
 import {
   EDIT_TARGET_META,
   FOCUS_SIZE_FIELD_EVENT,
@@ -213,6 +214,7 @@ export function WidgetProperties({
   const activeWidgetWidth = readActiveWidgetWidth(widget.advanced?.width, device);
   const widgetWidthMode = widgetWidthModeOf(activeWidgetWidth);
   const widgetWidthValue = widgetWidthValueOf(activeWidgetWidth, widgetWidthMode);
+  const canFitContent = FIT_CONTENT_WIDGETS.has(widget.type);
   const setWidgetWidth = (value: number | "auto" | `${number}%` | undefined) =>
     setAdvanced((a) => {
       a.width = writeWidgetWidth(a.width, device, value);
@@ -722,6 +724,9 @@ export function WidgetProperties({
                 <SpacingControl style={widget.style} device={device} onChange={setStyle} />
                 <PropField label={t("builder.widgetProps.cellPosition")}>
                   <PositionAnchor
+                    horizontal={
+                      canFitContent || widgetWidthMode !== "full" || !!widget.style?.maxWidth
+                    }
                     justify={widget.style?.selfJustify}
                     align={widget.style?.selfAlign}
                     onChange={({ justify, align }) =>
@@ -755,7 +760,15 @@ export function WidgetProperties({
                     { value: "full", label: t("builder.widgetProps.widthFull") },
                     { value: "percent", label: t("builder.widgetProps.widthPercent") },
                     { value: "px", label: t("builder.widgetProps.widthPixels") },
-                    { value: "wrapped", label: t("builder.widgetProps.widthWrapped") },
+                    // Zapisany wybór zostaje na liście także tam, gdzie nic nie daje.
+                    ...(canFitContent || widgetWidthMode === "wrapped"
+                      ? [
+                          {
+                            value: "wrapped" as const,
+                            label: t("builder.widgetProps.widthWrapped"),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
                 {(widgetWidthMode === "percent" || widgetWidthMode === "px") && (

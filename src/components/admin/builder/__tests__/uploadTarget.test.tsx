@@ -112,14 +112,28 @@ function renderOptions(initial: WidgetNode[]) {
   };
 }
 
-const sendFile = (slot = 0) =>
+const sendFile = () =>
   act(async () => {
-    const input = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[slot];
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error("test: brak pola pliku");
     fireEvent.change(input, {
       target: { files: [new File(["x"], "nowe.png", { type: "image/png" })] },
     });
   });
+
+/** Lista slajdów pokazuje formularz otwartej pozycji. */
+const open = (title: string) => {
+  const row = Array.from(document.querySelectorAll("li button[aria-expanded]")).find(
+    (button) => button.textContent === title,
+  );
+  if (!row) throw new Error(`test: brak pozycji ${title}`);
+  if (row.getAttribute("aria-expanded") !== "true") fireEvent.click(row);
+};
+const press = (action: string) => {
+  const button = document.querySelector(`[data-item-action="${action}"]:not([disabled])`);
+  if (!button) throw new Error(`test: brak przycisku ${action}`);
+  fireEvent.click(button);
+};
 
 const NEW = "https://cdn.test/nowe.png";
 const finish = () => act(async () => upload.finish.shift()?.(NEW));
@@ -152,7 +166,9 @@ describe("wysyłka obrazu a dalsza praca redaktora", () => {
     const panel = renderOptions([
       widget("s", "slider", { source: "manual", items: [slide(1), slide(2)] }),
     ]);
-    await sendFile(0);
+    open("Slajd 1");
+    await sendFile();
+    open("Slajd 2");
     fireEvent.change(screen.getByDisplayValue("Slajd 2"), { target: { value: "Zmieniony" } });
     await finish();
     expect(slides(panel.content("s"))).toEqual([
@@ -166,9 +182,11 @@ describe("wysyłka obrazu a dalsza praca redaktora", () => {
       widget("s", "slider", { source: "manual", items: [slide(1), slide(2)] }),
       widget("b", "image", {}),
     ]);
-    await sendFile(0);
+    open("Slajd 1");
+    await sendFile();
     await panel.select("b");
     await panel.select("s");
+    open("Slajd 2");
     fireEvent.change(screen.getByDisplayValue("Slajd 2"), { target: { value: "Zmieniony" } });
     await finish();
     expect(slides(panel.content("s"))).toEqual([
@@ -181,8 +199,9 @@ describe("wysyłka obrazu a dalsza praca redaktora", () => {
     const panel = renderOptions([
       widget("s", "slider", { source: "manual", items: [slide(1), slide(2)] }),
     ]);
-    await sendFile(0);
-    fireEvent.click(screen.getAllByText("↓")[0]);
+    open("Slajd 1");
+    await sendFile();
+    press("moveDown");
     await finish();
     expect(slides(panel.content("s"))).toEqual([
       ["Slajd 2", "https://cdn.test/2.jpg"],
@@ -194,8 +213,9 @@ describe("wysyłka obrazu a dalsza praca redaktora", () => {
     const panel = renderOptions([
       widget("s", "slider", { source: "manual", items: [slide(1), slide(2)] }),
     ]);
-    await sendFile(0);
-    fireEvent.click(screen.getAllByText("×")[0]);
+    open("Slajd 1");
+    await sendFile();
+    press("remove");
     await finish();
     expect(slides(panel.content("s"))).toEqual([["Slajd 2", "https://cdn.test/2.jpg"]]);
   });

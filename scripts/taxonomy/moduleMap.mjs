@@ -195,6 +195,7 @@ export const MODULES = [
       /^src\/lib\/wp-import/,
       /^src\/lib\/wordpress-import/,
       /^src\/lib\/sanitize/,
+      /^src\/lib\/ssrSanitizeHtml/,
       /^src\/lib\/content\.functions/,
       /^src\/components\/blocks\//,
       /^src\/components\/builder\//,
