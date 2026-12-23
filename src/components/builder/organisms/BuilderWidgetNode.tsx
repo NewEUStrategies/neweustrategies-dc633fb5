@@ -17,6 +17,8 @@ import {
   AUTO_SIZE_WIDGETS,
   COMPACT_WIDGET_TYPES,
   blockFrameHorizontal,
+  phoneFrameWidth,
+  widgetHeightOnDevice,
 } from "@/components/builder/organisms/widget-view/frame";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
 import { safeUrl } from "@/lib/sanitizePure";
@@ -153,19 +155,11 @@ export const BuilderWidgetNode = memo(
     // Ramka w kanwie edytora (z edycją w miejscu) - patrz `EDITOR_INLINE_PROPERTIES`.
     const onEditorCanvas = onContentChange !== undefined;
     const { itemClass, style, hasExplicitHeight } = useMemo(() => {
-      const adv = w.advanced as
-        | {
-            height?: number | "auto" | { desktop?: unknown; tablet?: unknown; mobile?: unknown };
-          }
-        | undefined;
-      const responsiveHeight =
-        adv?.height && typeof adv.height === "object"
-          ? (adv.height[device] ?? adv.height.desktop ?? adv.height.tablet ?? adv.height.mobile)
-          : adv?.height;
-      const hasExplicitHeight = typeof responsiveHeight === "number";
+      const height = widgetHeightOnDevice(w.advanced?.height, device);
+      const hasExplicitHeight = typeof height === "number";
       const shouldFillHeight =
         onlyOneBlock &&
-        !hasExplicitHeight &&
+        height === undefined &&
         !AUTO_SIZE_WIDGETS.has(w.type) &&
         !COMPACT_WIDGET_TYPES.has(w.type);
       const frameStyle = getWidgetFrameStyle(w, device);
@@ -182,6 +176,7 @@ export const BuilderWidgetNode = memo(
           ? null
           : {
               ...blockFrameHorizontal(w, frameStyle.width),
+              ["--widget-phone-width" as string]: phoneFrameWidth(w),
               maxWidth: "100%",
               // Unified vertical rhythm: column gap is the only source of vertical spacing
               // between widgets. Preserve "auto" margins (used by selfAlign center/start/end),
@@ -195,9 +190,9 @@ export const BuilderWidgetNode = memo(
         // otherwise silently overrides `height`).
         ...(hasExplicitHeight
           ? {
-              height: responsiveHeight as number,
-              minHeight: responsiveHeight as number,
-              maxHeight: responsiveHeight as number,
+              height,
+              minHeight: height,
+              maxHeight: height,
               flexBasis: "auto",
               flexGrow: 0,
               flexShrink: 0,

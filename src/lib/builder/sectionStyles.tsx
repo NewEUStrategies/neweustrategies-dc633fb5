@@ -19,12 +19,14 @@ import type {
   CommonStyle,
 } from "./types";
 import { safeImageUrl, scopeCustomCss } from "@/lib/sanitizePure";
+import { valueOnDevice } from "./deviceValue";
 import { cssAttributeValue } from "./liveTypography";
 import { pickShared } from "./themed";
 import { PAGE_FULL_MAX_WIDTH, pageCappedMaxWidth } from "@/lib/layout/pageWidth";
 
 // ---------- responsive helper ----------
 
+/** Odstępy i wyrównanie kolumny panel ustawia naraz na wszystkich urządzeniach. */
 const pick = <T,>(
   rv: { desktop?: T; tablet?: T; mobile?: T } | undefined,
   device: Device,
@@ -354,7 +356,7 @@ export function typographyCss(scopeAttr: string, t: TypographySettings | undefin
 }
 
 export function typographyAlign(t: TypographySettings | undefined, device: Device): CSSProperties {
-  const a = pick(t?.align, device);
+  const a = valueOnDevice(t?.align, device);
   return a ? { textAlign: a } : {};
 }
 

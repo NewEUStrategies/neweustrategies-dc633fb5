@@ -74,8 +74,14 @@ const field = (key: string) => screen.getByLabelText(`builder.columnProps.${key}
 
 describe("ColumnProperties - rozpiętość", () => {
   it("pokazuje rozpiętość bieżącego urządzenia", () => {
-    renderPanel(columnOf({ span: { desktop: 12, mobile: 6 } }), "mobile");
+    renderPanel(columnOf({ span: { desktop: 12, tablet: 6 } }), "tablet");
     expect((field("width") as HTMLInputElement).value).toBe("6");
+  });
+
+  it("na telefonie mówi, że kolumna zajmuje cały wiersz, zamiast pytać o szerokość", () => {
+    renderPanel(columnOf({ span: { desktop: 6, mobile: 4 } }), "mobile");
+    expect(screen.queryByLabelText("builder.columnProps.width")).toBeNull();
+    expect(screen.getByText("builder.columnProps.widthPhone")).toBeTruthy();
   });
 
   it("bez wartości dla urządzenia pokazuje desktopową", () => {
@@ -91,9 +97,9 @@ describe("ColumnProperties - rozpiętość", () => {
   });
 
   it("zapis rozpiętości nie rusza pozostałych urządzeń", () => {
-    const { node } = renderPanel(columnOf({ span: { desktop: 12, tablet: 6 } }), "mobile");
+    const { node } = renderPanel(columnOf({ span: { desktop: 12, mobile: 6 } }), "tablet");
     fireEvent.change(field("width"), { target: { value: "4" } });
-    expect(node()?.span).toEqual({ desktop: 12, tablet: 6, mobile: 4 });
+    expect(node()?.span).toEqual({ desktop: 12, mobile: 6, tablet: 4 });
   });
 
   it("rozpiętość jest klampowana do zakresu siatki", () => {

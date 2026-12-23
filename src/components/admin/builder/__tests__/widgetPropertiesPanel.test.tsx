@@ -19,7 +19,7 @@
 //  4. WIDGET GLOBALNY dostaje baner z możliwością odłączenia instancji.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
-import { act, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { fail, ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { WidgetNode } from "@/lib/builder/types";
@@ -316,6 +316,52 @@ describe("WidgetProperties - rozmiary per urządzenie", () => {
     const width = node()?.advanced?.width as Record<string, unknown> | undefined;
     expect(width?.desktop).toBe("100%");
     expect(width?.mobile).toBeDefined();
+  });
+
+  const pressed = (group: string) =>
+    Array.from(
+      screen
+        .getByRole("group", { name: `builder.widgetProps.${group}` })
+        .querySelectorAll('[aria-pressed="true"]'),
+    ).map((button) => button.textContent);
+  const choose = (option: string) =>
+    fireEvent.click(screen.getByRole("button", { name: `builder.widgetProps.${option}` }));
+
+  it("tablet bez własnych rozmiarów mówi „jak na komputerze” i wraca do tego jednym kliknięciem", () => {
+    const { node } = renderPanel(
+      widgetOf({ advanced: { width: { desktop: "50%" }, height: { desktop: 200, tablet: 90 } } }),
+      { device: "tablet" },
+    );
+    openAdvanced();
+    expect(pressed("widgetWidth")).toEqual(["builder.widgetProps.asOnDesktop"]);
+    expect(pressed("dimensions")).toEqual(["builder.widgetProps.dimensionsFixed"]);
+    const height = screen.getByRole("group", { name: "builder.widgetProps.dimensions" });
+    fireEvent.click(within(height).getByText("builder.widgetProps.asOnDesktop"));
+    expect(node()?.advanced?.height).toEqual({ desktop: 200 });
+    choose("widthPercent");
+    expect(node()?.advanced?.width).toEqual({ desktop: "50%", tablet: "50%" });
+  });
+
+  it("widget we własnym wierszu zajmuje na telefonie całą kolumnę, dopóki nie ma własnej szerokości", () => {
+    renderPanel(widgetOf({ advanced: { width: { desktop: "50%" } } }), { device: "mobile" });
+    openAdvanced();
+    expect(pressed("widgetWidth")).toEqual(["builder.widgetProps.widthFull"]);
+  });
+
+  it("widget obok innego dziedziczy na telefonie szerokość z komputera", () => {
+    renderPanel(widgetOf({ advanced: { layout: "inline", width: { desktop: "50%" } } }), {
+      device: "mobile",
+    });
+    openAdvanced();
+    expect(pressed("widgetWidth")).toEqual(["builder.widgetProps.asOnDesktop"]);
+  });
+
+  it("kliknięcie wybranej już opcji niczego nie zapisuje", () => {
+    const { seen } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
+    openAdvanced();
+    choose("dimensionsFixed");
+    choose("widthFull");
+    expect(seen).toHaveLength(0);
   });
 });
 
@@ -848,26 +894,20 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
   });
 
   it.each([
-    ["automatyczna", "builder.widgetProps.dimensionsAuto", undefined],
-    ["dopasowana do treści", "builder.widgetProps.dimensionsHug", "auto"],
-    ["stała", "builder.widgetProps.dimensionsFixed", 480],
-  ])("wysokość %s zapisuje się", (_label, buttonText, expected) => {
-    const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
+    ["automatyczna", "dimensionsAuto", 200, undefined],
+    ["dopasowana do treści", "dimensionsHug", 200, { desktop: "auto" }],
+    ["stała", "dimensionsFixed", "auto", { desktop: 480 }],
+  ] as const)("wysokość %s zapisuje się", (_label, option, before, expected) => {
+    const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: before } } }));
     fireEvent.click(tab("editorPanel.options.advanced"));
-    const button = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-      (b) => b.textContent?.trim() === buttonText,
-    );
-    if (!button) throw new Error(`test: brak przycisku ${buttonText}`);
-    fireEvent.click(button);
-    const height = node()?.advanced?.height;
-    const desktop = typeof height === "object" && height !== null ? height.desktop : height;
-    expect(desktop).toBe(expected === 480 ? 200 : expected);
+    fireEvent.click(screen.getByRole("button", { name: `builder.widgetProps.${option}` }));
+    expect(node()?.advanced?.height).toEqual(expected);
   });
 
   it("stała wysokość ma granice 40-2400 px i strzałki co 10 px", () => {
     const { node } = renderPanel(widgetOf({ advanced: { height: { desktop: 200 } } }));
     fireEvent.click(tab("editorPanel.options.advanced"));
-    const input = fieldInput("builder.widgetProps.dimensionsDesktopPx");
+    const input = fieldInput("builder.widgetProps.dimensionsPx");
     fireEvent.keyDown(input, { key: "ArrowUp" });
     const read = () => {
       const height = node()?.advanced?.height;

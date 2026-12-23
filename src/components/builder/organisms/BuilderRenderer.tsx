@@ -45,6 +45,7 @@ import { afterPrerendering } from "@/lib/prerender";
 import { sanitizeHtmlId, sanitizeCssClass, safeImageUrl } from "@/lib/sanitizePure";
 import { StyleSink } from "@/components/theme/StyleSink";
 import { columnOrderGate, cssOrder, mobileColumnOrderCss } from "@/lib/builder/columnOrderGate";
+import { columnSpan } from "@/lib/builder/deviceValue";
 import {
   sectionWrapperStyle,
   sectionContainerStyle,
@@ -111,15 +112,6 @@ import {
   useExperimentAssignments,
   type AbVariant,
 } from "@/lib/builder/experiments";
-function resolveSpan(
-  span: ResponsiveValue<number> | undefined,
-  device: Device,
-  deskDefault: number,
-): number {
-  if (device === "mobile") return span?.mobile ?? 12;
-  if (device === "tablet") return span?.tablet ?? span?.desktop ?? deskDefault;
-  return span?.desktop ?? deskDefault;
-}
 
 function resolveOrder(
   order: ResponsiveValue<number> | undefined,
@@ -1278,7 +1270,7 @@ const RenderSection = memo(function RenderSection({
   const layoutDevice = gridDevice(device);
   const colsSum =
     visibleCols.reduce(
-      (a, c) => a + (c.kind === "column" ? resolveSpan(c.span, layoutDevice, 12) : 12),
+      (a, c) => a + (c.kind === "column" ? columnSpan(c.span, layoutDevice) : 12),
       0,
     ) || 12;
   const Tag = (section.layout?.htmlTag ?? "section") as ElementType;
@@ -1436,7 +1428,7 @@ const RenderSection = memo(function RenderSection({
               </Suspense>
             ) : (
               visibleCols.map((c) => {
-                const span = c.kind === "column" ? resolveSpan(c.span, layoutDevice, 12) : 12;
+                const span = c.kind === "column" ? columnSpan(c.span, layoutDevice) : 12;
                 const gridColumn = `span ${span}`;
                 const order = c.kind === "column" ? resolveOrder(c.order, device) : undefined;
                 const orderRelease = orderGate?.release.get(c.id);
@@ -1501,7 +1493,7 @@ const RenderInner = memo(function RenderInner({
       !!c && !hiddenOnDevice(c.advanced, device) && evaluateAccess(c.advanced?.access, accessCtx),
   );
   const layoutDevice = gridDevice(device);
-  const colsSum = columns.reduce((a, c) => a + resolveSpan(c.span, layoutDevice, 6), 0) || 12;
+  const colsSum = columns.reduce((a, c) => a + columnSpan(c.span, layoutDevice, 6), 0) || 12;
   const innerKind = isPeopleSectionKind(columns) ? "people" : "";
   const searchScope = { device, accessCtx };
   const hostsSearch = columns.some((c) => childHostsSearchWidget(c, searchScope));
@@ -1541,7 +1533,7 @@ const RenderInner = memo(function RenderInner({
               data-hide-on-mobile={hideOnMobileAttr(c.advanced)}
               data-search-overflow={searchOverflowAttr(childHostsSearchWidget(c, searchScope))}
               className="min-w-0 max-w-full overflow-hidden"
-              style={{ gridColumn: `span ${resolveSpan(c.span, layoutDevice, 6)}` }}
+              style={{ gridColumn: `span ${columnSpan(c.span, layoutDevice, 6)}` }}
             >
               <BuilderImageSlotContext.Provider
                 value={columnImageSlot(inner, c, columns, parentSlot)}

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { Columns2, LayoutTemplate, Puzzle, Rows3 } from "lucide-react";
 import type { PanelIcon } from "@/components/admin/editor-panel";
+import { columnSpan } from "@/lib/builder/deviceValue";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import type { NodeRef } from "@/lib/builder/nodePath";
 import { WIDGET_MAP } from "@/lib/builder/registry";
@@ -33,7 +34,7 @@ export function useNodeText(device: Device, lang: "pl" | "en"): (ref: NodeRef) =
         return {
           label: t("builder.navigator.column", {
             n: ref.n,
-            span: ref.node.span?.[device] ?? ref.node.span?.desktop ?? 12,
+            span: columnSpan(ref.node.span, device),
           }),
           excerpt: "",
           icon: Columns2,

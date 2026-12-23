@@ -55,22 +55,13 @@ import { EditorPartProvider, EditorParts, type EditorPart } from "./ui/organisms
 import { SchemaFields, SchemaGroups, partFields } from "./ui/organisms/SchemaFields";
 import { AuthorSection } from "./ui/molecules/AuthorDisplayControl";
 import { AdvancedSections } from "./ui/organisms/AdvancedSections";
+import { WidgetHeight, WidgetWidth } from "./ui/organisms/WidgetSize";
 import { WidgetLivePreview } from "./ui/organisms/WidgetLivePreview";
 import { LinkPicker } from "./ui/molecules/LinkPicker";
 
 import { WIDGET_SCHEMAS, type ContentPatch, type SchemaField } from "@/lib/builder/schemas";
-import {
-  readDesktopHeight,
-  writeDesktopHeight,
-  clampWidgetHeight,
-  readActiveWidgetWidth,
-  widgetWidthMode as widgetWidthModeOf,
-  widgetWidthValue as widgetWidthValueOf,
-  seedWidthForMode,
-  writeWidgetWidth,
-  type WidgetWidthMode,
-  type DesktopHeight,
-} from "@/lib/builder/widgetPanelValues";
+import { valueOnDevice } from "@/lib/builder/deviceValue";
+import { widgetWidthMode } from "@/lib/builder/widgetPanelValues";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
 import { TEXTLESS_WIDGETS } from "@/lib/builder/textlessWidgets";
 import { FIT_CONTENT_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
@@ -209,19 +200,6 @@ export function WidgetProperties({
       w.advanced = w.advanced ?? {};
       mut(w.advanced);
     });
-
-  // Reguły odczytu/zapisu szerokości żyją w `lib/builder/widgetPanelValues` -
-  // czystym module, który da się przetestować bez renderu całego panelu.
-  const activeWidgetWidth = readActiveWidgetWidth(widget.advanced?.width, device);
-  const widgetWidthMode = widgetWidthModeOf(activeWidgetWidth);
-  const widgetWidthValue = widgetWidthValueOf(activeWidgetWidth, widgetWidthMode);
-  const canFitContent = FIT_CONTENT_WIDGETS.has(widget.type);
-  const setWidgetWidth = (value: number | "auto" | `${number}%` | undefined) =>
-    setAdvanced((a) => {
-      a.width = writeWidgetWidth(a.width, device, value);
-    });
-  const setWidgetWidthMode = (nextMode: WidgetWidthMode) =>
-    setWidgetWidth(seedWidthForMode(nextMode));
 
   // ---- Themed (light/dark) helpers for color-style fields ----
   // Te kolory rysuje ramka widgetu przez `resolveColorForMode`: wartość płaska
@@ -647,7 +625,9 @@ export function WidgetProperties({
                 <PropField label={t("builder.widgetProps.cellPosition")}>
                   <PositionAnchor
                     horizontal={
-                      canFitContent || widgetWidthMode !== "full" || !!widget.style?.maxWidth
+                      FIT_CONTENT_WIDGETS.has(widget.type) ||
+                      widgetWidthMode(valueOnDevice(widget.advanced?.width, device)) !== "full" ||
+                      !!widget.style?.maxWidth
                     }
                     justify={widget.style?.selfJustify}
                     align={widget.style?.selfAlign}
@@ -669,58 +649,7 @@ export function WidgetProperties({
           label: t("editorPanel.options.advanced"),
           content: (
             <>
-              <PanelSection
-                id="advanced.width"
-                title={t("builder.widgetProps.widgetWidth")}
-                modified={widgetWidthMode !== "full"}
-              >
-                <SegmentedControl
-                  label={t("builder.widgetProps.widgetWidth")}
-                  columns={2}
-                  value={widgetWidthMode}
-                  onChange={setWidgetWidthMode}
-                  options={[
-                    { value: "full", label: t("builder.widgetProps.widthFull") },
-                    { value: "percent", label: t("builder.widgetProps.widthPercent") },
-                    { value: "px", label: t("builder.widgetProps.widthPixels") },
-                    // Zapisany wybór zostaje na liście także tam, gdzie nic nie daje.
-                    ...(canFitContent || widgetWidthMode === "wrapped"
-                      ? [
-                          {
-                            value: "wrapped" as const,
-                            label: t("builder.widgetProps.widthWrapped"),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-                {(widgetWidthMode === "percent" || widgetWidthMode === "px") && (
-                  <PropField
-                    label={
-                      widgetWidthMode === "percent"
-                        ? t("builder.widgetProps.widthPercentValue")
-                        : t("builder.widgetProps.widthPixelValue")
-                    }
-                  >
-                    <ClampedNumberInput
-                      value={widgetWidthValue}
-                      min={widgetWidthMode === "percent" ? 1 : 8}
-                      max={widgetWidthMode === "percent" ? 100 : 4000}
-                      precision={2}
-                      stepper
-                      onCommit={(next) => {
-                        if (next === undefined) return;
-                        setWidgetWidth(widgetWidthMode === "percent" ? `${next}%` : next);
-                      }}
-                    />
-                  </PropField>
-                )}
-                <p className="text-[11px] text-muted-foreground">
-                  {t("builder.widgetProps.widthDeviceHint", {
-                    device: t(`builder.devices.${device}`),
-                  })}
-                </p>
-              </PanelSection>
+              <WidgetWidth widget={widget} device={device} onChange={setAdvanced} />
 
               <PanelSection
                 id="advanced.position"
@@ -808,30 +737,7 @@ export function WidgetProperties({
                 </p>
               </PanelSection>
 
-              <PanelSection
-                id="advanced.height"
-                title={t("builder.widgetProps.dimensions")}
-                hint={t("builder.widgetProps.dimensionsHint")}
-                defaultOpen={false}
-                modified={readDesktopHeight(widget.advanced?.height) !== undefined}
-              >
-                <WidgetHeightControl
-                  value={readDesktopHeight(widget.advanced?.height)}
-                  onChange={(next) =>
-                    setAdvanced((a) => {
-                      a.height = writeDesktopHeight(a.height, next);
-                    })
-                  }
-                  disabledReason={(() => {
-                    if (widget.type !== "image") return undefined;
-                    const r = typeof widget.content?.ratio === "string" ? widget.content.ratio : "";
-                    if (!r || r === "auto") return undefined;
-                    return t("builder.widgetProps.dimensionsRatioLock", {
-                      ratio: r,
-                    });
-                  })()}
-                />
-              </PanelSection>
+              <WidgetHeight widget={widget} device={device} onChange={setAdvanced} />
 
               <PanelSection
                 id="advanced.link"
@@ -856,68 +762,6 @@ export function WidgetProperties({
         },
       ]}
     />
-  );
-}
-
-// Helpery wysokości desktopowej mieszkają w `lib/builder/widgetPanelValues`
-// (czysty modul, testowany bez renderu panelu).
-
-function WidgetHeightControl({
-  value,
-  onChange,
-  disabledReason,
-}: {
-  value: DesktopHeight;
-  onChange: (next: DesktopHeight) => void;
-  disabledReason?: string;
-}) {
-  const { t } = useTranslation();
-  const isAuto = value === "auto";
-  const disabled = !!disabledReason;
-  return (
-    <>
-      <div
-        className={`space-y-2 ${disabled ? "opacity-60 pointer-events-none select-none" : ""}`}
-        aria-disabled={disabled || undefined}
-      >
-        <SegmentedControl
-          label={t("builder.widgetProps.dimensions")}
-          value={isAuto ? "hug" : typeof value === "number" ? "fixed" : "auto"}
-          onChange={(next) =>
-            onChange(
-              next === "hug"
-                ? "auto"
-                : next === "fixed"
-                  ? typeof value === "number"
-                    ? value
-                    : 480
-                  : undefined,
-            )
-          }
-          options={[
-            { value: "auto", label: t("builder.widgetProps.dimensionsAuto") },
-            { value: "fixed", label: t("builder.widgetProps.dimensionsFixed") },
-            { value: "hug", label: t("builder.widgetProps.dimensionsHug") },
-          ]}
-        />
-        {typeof value === "number" && (
-          <PropField label={t("builder.widgetProps.dimensionsDesktopPx")} inline>
-            <ClampedNumberInput
-              value={value}
-              min={40}
-              max={2400}
-              step={10}
-              stepper
-              className="w-24"
-              onCommit={(next) => next !== undefined && onChange(clampWidgetHeight(next))}
-            />
-          </PropField>
-        )}
-      </div>
-      {disabledReason ? (
-        <p className="text-[11px] leading-snug text-muted-foreground">{disabledReason}</p>
-      ) : null}
-    </>
   );
 }
 

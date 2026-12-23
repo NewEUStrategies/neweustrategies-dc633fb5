@@ -25,6 +25,7 @@
 // (wartości Tailwinda 4 sprowadzone do longhandów, bo happy-dom nie rozwija
 // `margin-block` i nie liczy `calc`). Wyliczony styl prawdziwego arkusza przy
 // 390/820/1350 px w obu motywach mierzy sonda parytetu stylów z P2.4.
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -268,6 +269,36 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
     expect(frame.style.flexGrow).toBe("0");
     expect(frame.style.flexShrink).toBe("0");
     expect(effective(frame)).toEqual(BLOCK_FRAME);
+  });
+
+  it("szerokość wybrana dla telefonu jedzie zmienną niezależną od urządzenia", () => {
+    const phone = (advanced: WidgetNode["advanced"]) =>
+      clientFrame({ node: widget("w1", "heading", { advanced }) }).style.getPropertyValue(
+        "--widget-phone-width",
+      );
+    expect(phone({ width: { desktop: "50%", mobile: "80%" } })).toBe("80%");
+    cleanup();
+    expect(phone({ width: { mobile: 200 } })).toBe("min(100%, 200px)");
+    cleanup();
+    expect(phone({ width: { mobile: "auto" } })).toBe("fit-content");
+    cleanup();
+    // Bez własnej wartości telefon zostaje przy całej kolumnie.
+    expect(phone({ width: { desktop: "50%" } })).toBe("");
+    cleanup();
+    expect(phone({ width: 320 })).toBe("");
+  });
+
+  it("arkusz telefonu ustępuje tej szerokości w każdym widoku", () => {
+    const source = [
+      "src/styles.css",
+      "src/components/admin/builder/ui/organisms/builder/VisualCanvas.tsx",
+    ]
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n");
+    const widths = [...source.matchAll(/\[data-widget-layout="block"\]\s*\{\s*width:\s*([^;]+);/g)];
+    expect(widths.map(([, value]) => value.replace(/\s/g, ""))).toEqual(
+      Array(4).fill("var(--widget-phone-width,100%)!important"),
+    );
   });
 
   it("widget inline w wierszu: szerokość auto i flex, bez rozciągania i zerowania marginesów", () => {

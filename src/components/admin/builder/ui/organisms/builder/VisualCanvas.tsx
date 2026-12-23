@@ -1034,7 +1034,7 @@ export function VisualCanvas({
     [data-visual-canvas] *{max-width:100%;min-width:0;}
     /* Mobile: cap every widget to the column width but DON'T force 100% so inline widgets (logo, lang, buttons) keep intrinsic sizes */
     [data-visual-canvas][data-device="mobile"] [data-widget-id]{max-width:100% !important;}
-    [data-visual-canvas][data-device="mobile"] [data-widget-id][data-widget-layout="block"]{width:100% !important;}
+    [data-visual-canvas][data-device="mobile"] [data-widget-id][data-widget-layout="block"]{width:var(--widget-phone-width,100%) !important;}
     [data-visual-canvas][data-device="mobile"] img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not([data-fill-image]),
     [data-visual-canvas][data-device="mobile"] svg:not([class*="h-"]){max-width:100% !important;height:auto !important;object-fit:contain !important;}
     [data-visual-canvas][data-device="mobile"] img[class*="object-cover"],

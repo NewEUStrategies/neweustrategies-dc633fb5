@@ -1,14 +1,9 @@
 // Build a scoped :hover CSS block for a widget from its HoverStyle.
+import { valueOnDevice } from "./deviceValue";
 import type { CommonStyle, Device, HoverStyle, Mode } from "./types";
 import { isThemedValue, pickMode, pickShared } from "./themed";
 
 const escape = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "");
-
-function pickFontSize(t: HoverStyle["typography"], device: Device): string | undefined {
-  const fs = t?.fontSize;
-  if (!fs) return undefined;
-  return fs[device] ?? fs.desktop ?? fs.tablet ?? fs.mobile;
-}
 
 export function hoverCss(
   widgetId: string,
@@ -42,7 +37,7 @@ export function hoverCss(
   const t = h.typography;
   if (t) {
     if (t.fontFamily) rules.push(`font-family: ${t.fontFamily}`);
-    const size = pickFontSize(t, device);
+    const size = valueOnDevice(t.fontSize, device);
     if (size) rules.push(`font-size: ${size}`);
     if (t.fontWeight) rules.push(`font-weight: ${t.fontWeight}`);
     if (t.fontStyle) rules.push(`font-style: ${t.fontStyle}`);

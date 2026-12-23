@@ -21,6 +21,7 @@ import "@/lib/i18n-builder";
 import { toast } from "sonner";
 import type { BuilderDocument, Device, Mode } from "@/lib/builder/types";
 import { emptyDocument, isEmptyDocument } from "@/lib/builder/types";
+import { setOnDevice } from "@/lib/builder/deviceValue";
 import { nodePath } from "@/lib/builder/nodePath";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 import { normalizeThemeGeometry } from "@/lib/builder/themeGeometry";
@@ -450,13 +451,8 @@ export function Builder({
                     }
                     onWidgetResize={(wid, heightPx, dev) =>
                       updateWidget(wid, (w) => {
-                        const adv = (w.advanced ?? {}) as Record<string, unknown>;
-                        const prev = (adv.height ?? {}) as Record<string, number | "auto">;
-                        const nextHeight =
-                          typeof prev === "object" && prev !== null
-                            ? { ...prev, [dev]: heightPx }
-                            : { [dev]: heightPx };
-                        w.advanced = { ...adv, height: nextHeight };
+                        const height = setOnDevice(w.advanced?.height, dev, heightPx);
+                        w.advanced = { ...w.advanced, height };
                       })
                     }
                   />

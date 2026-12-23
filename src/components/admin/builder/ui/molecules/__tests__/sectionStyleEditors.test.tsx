@@ -452,6 +452,11 @@ describe("TypographyEditor", () => {
     expect(screen.getByText("builder.typography.align(device=mobile)")).toBeInTheDocument();
   });
 
+  it("telefon bez własnego wyrównania pokazuje wyrównanie z komputera, jak strona", () => {
+    renderTypo({ align: { desktop: "center" } }, "mobile");
+    expect(selectWithOption("center").value).toBe("center");
+  });
+
   it("czyta wyrównanie zapisane dla bieżącego urządzenia", () => {
     renderTypo({ align: { desktop: "right" } });
     expect(selectWithOption("center").value).toBe("right");

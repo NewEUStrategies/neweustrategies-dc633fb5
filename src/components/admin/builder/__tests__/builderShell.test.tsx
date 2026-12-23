@@ -1037,8 +1037,8 @@ describe("Builder - pozostałe gałęzie powłoki", () => {
     act(() => canvasProps().onWidgetResize?.("w1", 300, "tablet"));
     const col = last()?.sections[0]?.children[0];
     const advanced = col && col.kind === "column" ? col.children[0]?.advanced : undefined;
-    // Zapis nie może próbować rozłożyć liczby na klucze urządzeń.
-    expect(advanced?.height).toEqual({ tablet: 300 });
+    // Przeciągnięcie krawędzi w podglądzie tabletu nie zmienia komputera.
+    expect(advanced?.height).toEqual({ desktop: 240, tablet: 300 });
   });
 });
 

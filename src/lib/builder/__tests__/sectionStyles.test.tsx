@@ -500,15 +500,11 @@ describe("typographyAlign", () => {
     expect(typographyAlign(ty, "mobile")).toEqual({ textAlign: "right" });
   });
 
-  it("spada na desktop, potem tablet, potem mobile", () => {
+  it("telefon i tablet dziedziczą po komputerze, nigdy odwrotnie", () => {
     expect(typographyAlign(t({ align: { desktop: "center" } }), "mobile")).toEqual({
       textAlign: "center",
     });
-    expect(typographyAlign(t({ align: { tablet: "right" } }), "desktop")).toEqual({
-      textAlign: "right",
-    });
-    expect(typographyAlign(t({ align: { mobile: "left" } }), "desktop")).toEqual({
-      textAlign: "left",
-    });
+    expect(typographyAlign(t({ align: { tablet: "right" } }), "desktop")).toEqual({});
+    expect(typographyAlign(t({ align: { mobile: "left" } }), "desktop")).toEqual({});
   });
 });

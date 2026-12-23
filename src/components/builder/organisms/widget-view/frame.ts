@@ -9,6 +9,7 @@ import type {
   Mode,
   WidgetTypography,
 } from "@/lib/builder/types";
+import { ownOnDevice, valueOnDevice } from "@/lib/builder/deviceValue";
 import { pickShared } from "@/lib/builder/themed";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 
@@ -33,6 +34,7 @@ export const COMPACT_WIDGET_TYPES = new Set([
   "newsletter",
 ]);
 
+/** Odstępy i wyrównanie panel ustawia naraz na wszystkich urządzeniach. */
 const pick = <T>(
   rv: { desktop?: T; tablet?: T; mobile?: T } | undefined,
   device: Device,
@@ -105,22 +107,13 @@ type ResponsiveSize =
     }
   | undefined;
 
-function pickSize(value: ResponsiveSize, device: Device): ResponsiveSizeValue | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value === "number" || value === "auto" || typeof value === "string") return value;
-  return value[device] ?? value.desktop ?? value.tablet ?? value.mobile;
-}
-
-/**
- * Wysokość widgetu: desktop jest wiodący. Jeżeli użytkownik zapisał wartość
- * jedynie dla desktopu, ta sama liczba obowiązuje na tablecie i mobile
- * ("mobile responsywne do desktopu"). Osobne wartości per breakpoint mają
- * pierwszeństwo, jeśli zostały jawnie ustawione.
- */
-function pickHeight(value: ResponsiveSize, device: Device): number | "auto" | undefined {
-  const v = pickSize(value, device);
-  if (typeof v === "string" && v !== "auto") return undefined;
-  return v as number | "auto" | undefined;
+/** Wysokość widgetu na urządzeniu: piksele albo „auto" (tyle, ile treść). */
+export function widgetHeightOnDevice(
+  value: ResponsiveSize,
+  device: Device,
+): number | "auto" | undefined {
+  const height = valueOnDevice(value, device);
+  return typeof height === "number" || height === "auto" ? height : undefined;
 }
 
 function toCssSize(value: ResponsiveSizeValue | undefined): string | number | undefined {
@@ -134,14 +127,14 @@ export const getWidgetFrameStyle = (
 ): CSSProperties => {
   const adv = node.advanced as
     { width?: ResponsiveSize; height?: ResponsiveSize; layout?: "block" | "inline" } | undefined;
-  const wRaw = pickSize(adv?.width, device);
+  const wRaw = valueOnDevice(adv?.width, device);
   // Image widgets that declare an aspect ratio derive height from width;
   // an explicit advanced.height would clip the aspect-ratio wrapper and hide
   // the picture. Ratio wins - see WidgetProperties disabled height notice.
   const imageRatio =
     node.type === "image" ? (node.content?.ratio as string | undefined) : undefined;
   const ratioOwnsHeight = !!imageRatio && imageRatio !== "auto";
-  const hRaw = ratioOwnsHeight ? undefined : pickHeight(adv?.height, device);
+  const hRaw = ratioOwnsHeight ? undefined : widgetHeightOnDevice(adv?.height, device);
 
   const isInline = adv?.layout === "inline";
   const shouldAlwaysFillColumn = node.type === "post-list" || node.type === "carousel";
@@ -290,6 +283,17 @@ export function blockFrameHorizontal(
   if (justify === "center") css.marginRight = "auto";
   if (justify === "start") css.marginRight = "auto";
   return css;
+}
+
+/**
+ * Szerokość ramki we własnym wierszu wybrana osobno dla telefonu. Arkusz
+ * telefonu rozciąga takie ramki na całą kolumnę i ustępuje tylko jej. Idzie
+ * zmienną CSS, bo pierwszy widok z serwera zna wyłącznie komputer.
+ */
+export function phoneFrameWidth(node: WidgetNode): CSSProperties["width"] {
+  if (ownOnDevice(node.advanced?.width, "mobile") === undefined) return undefined;
+  const { width } = blockFrameHorizontal(node, getWidgetFrameStyle(node, "mobile").width);
+  return width === "100%" ? undefined : width;
 }
 
 export const hiddenOnDevice = (a: AdvancedSettings | undefined, device: Device): boolean =>

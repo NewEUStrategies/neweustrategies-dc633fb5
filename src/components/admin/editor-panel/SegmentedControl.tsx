@@ -17,6 +17,7 @@ interface Props<V extends string> {
   label: string;
   value: V | null;
   options: readonly SegmentOption<V>[];
+  /** Tylko zmiana: kliknięcie wybranej opcji niczego nie zapisuje. */
   onChange: (value: V) => void;
   /** Dwie kolumny, gdy napisy nie mieszczą się w jednym wierszu. */
   columns?: 2;
@@ -38,7 +39,9 @@ export function SegmentedControl<V extends string>({
           aria-pressed={value === option}
           aria-label={iconOnly ? name : undefined}
           title={title ?? (iconOnly ? name : undefined)}
-          onClick={() => onChange(option)}
+          onClick={() => {
+            if (option !== value) onChange(option);
+          }}
         >
           {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : null}
           {iconOnly ? null : name}

@@ -15,6 +15,7 @@ import {
   StyleContextBar,
 } from "@/components/admin/editor-panel";
 import { Undo as RotateCcw } from "@/lib/lucide-shim";
+import { columnSpan } from "@/lib/builder/deviceValue";
 import { pickMode } from "@/lib/builder/themed";
 import { setMode as setThemedMode, isModeOverridden, resetMode } from "@/lib/builder/themedWrites";
 import { PropField } from "../atoms/PropField";
@@ -65,8 +66,6 @@ export function ColumnProperties({
       c.span = { ...(c.span ?? {}), [device]: n };
     });
 
-  const currentSpan = column.span?.[device] ?? column.span?.desktop ?? 12;
-
   // Kolor kolumny renderer czyta przez `pickMode` BEZ odwracania (`columnColor`
   // w `BuilderRenderer`): płaska wartość obowiązuje w obu trybach. Dlatego
   // kolumna zostaje przy ogólnym `setMode` - edycja jasnego stempluje ciemny
@@ -111,14 +110,20 @@ export function ColumnProperties({
             <>
               <StyleContextBar device={device} />
               <div className="space-y-3 p-3">
-                <PropField label={cp("width")} hint={cp("widthHint")}>
-                  <ClampedNumberInput
-                    value={currentSpan}
-                    min={1}
-                    max={12}
-                    onCommit={(v) => setSpan(v ?? 12)}
-                  />
-                </PropField>
+                {device === "mobile" ? (
+                  <p className="text-[12px] leading-snug text-muted-foreground">
+                    {cp("widthPhone")}
+                  </p>
+                ) : (
+                  <PropField label={cp("width")} hint={cp("widthHint")}>
+                    <ClampedNumberInput
+                      value={columnSpan(column.span, device)}
+                      min={1}
+                      max={12}
+                      onCommit={(v) => setSpan(v ?? 12)}
+                    />
+                  </PropField>
+                )}
                 <PropField label={cp("minHeight")} hint={cp("minHeightHint")}>
                   <ClampedNumberInput
                     value={Number.isNaN(minHeight) ? undefined : minHeight}

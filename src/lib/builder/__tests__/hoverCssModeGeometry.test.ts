@@ -115,15 +115,15 @@ describe("hoverCss - light/dark różnią tylko kolory", () => {
 });
 
 describe("hoverCss - typografia i ruch", () => {
-  it("rozmiar czcionki: wartość urządzenia, potem desktop, tablet, mobile", () => {
+  it("rozmiar czcionki: wartość urządzenia, potem komputera, nigdy odwrotnie", () => {
     const size = (fontSize: Record<string, string>, device: "desktop" | "tablet" | "mobile") =>
       hoverDecls(
         hoverCss("w1", withHover({ typography: { fontSize } as HoverStyle["typography"] }), device),
       )["font-size"];
     expect(size({ desktop: "20px", mobile: "14px" }, "mobile")).toBe("14px");
     expect(size({ desktop: "20px" }, "tablet")).toBe("20px");
-    expect(size({ tablet: "16px", mobile: "12px" }, "desktop")).toBe("16px");
-    expect(size({ mobile: "12px" }, "tablet")).toBe("12px");
+    expect(size({ tablet: "16px", mobile: "12px" }, "desktop")).toBeUndefined();
+    expect(size({ mobile: "12px" }, "tablet")).toBeUndefined();
   });
 
   it("każde pole typografii trafia do swojej własności CSS", () => {

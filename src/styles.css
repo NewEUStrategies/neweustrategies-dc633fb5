@@ -2881,7 +2881,7 @@ select option {
   max-width: 100% !important;
 }
 [data-builder-renderer][data-device="mobile"] [data-widget-id][data-widget-layout="block"] {
-  width: 100% !important;
+  width: var(--widget-phone-width, 100%) !important;
 }
 [data-builder-renderer][data-device="mobile"] [data-widget-id][data-widget-layout="inline"] {
   flex: 0 1 auto;
@@ -2985,7 +2985,7 @@ select option {
     max-width: 100% !important;
   }
   [data-builder-renderer] [data-widget-id][data-widget-layout="block"] {
-    width: 100% !important;
+    width: var(--widget-phone-width, 100%) !important;
   }
   [data-builder-renderer] [data-widget-id][data-widget-layout="inline"] {
     flex: 0 1 auto;
@@ -3140,7 +3140,7 @@ select option {
     max-width: 100% !important;
   }
   [data-builder-renderer] [data-widget-id][data-widget-layout="block"] {
-    width: 100% !important;
+    width: var(--widget-phone-width, 100%) !important;
   }
   [data-builder-renderer] [data-widget-id][data-widget-layout="inline"] {
     flex: 0 1 auto;
