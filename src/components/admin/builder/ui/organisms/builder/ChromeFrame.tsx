@@ -15,7 +15,12 @@ export function ChromeFrame({
   const { t } = useTranslation();
   return (
     <div className="group relative" onClick={(e) => e.stopPropagation()}>
-      <div className="pointer-events-none select-none" aria-hidden="true">
+      {/* Nagłówek i stopka są tu obrazkiem: przyklejony pasek wchodziłby na pasek
+          narzędzi edytora, a pływające przyciski strony na sam panel. */}
+      <div
+        className="pointer-events-none isolate select-none [&_.fixed]:hidden [&_.sticky]:static"
+        aria-hidden="true"
+      >
         {children}
       </div>
       <div className="pointer-events-none absolute inset-0 ring-2 ring-transparent group-hover:ring-brand/50 transition" />
