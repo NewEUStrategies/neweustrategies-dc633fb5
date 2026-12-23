@@ -38,7 +38,7 @@ export function LinkPreviewBlockView({ data, lang }: Props) {
     return (
       <div className="not-prose my-6 space-y-2">
         {intro ? <p className="text-base text-foreground">{intro}</p> : null}
-        <ul className="list-disc space-y-1 pl-5 text-base text-foreground">
+        <ul role="list" className="list-disc space-y-1 pl-5 text-base text-foreground">
           {links.map((link, index) => (
             <li key={`li-${index}`}>{link}</li>
           ))}

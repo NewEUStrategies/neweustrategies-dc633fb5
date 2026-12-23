@@ -5,7 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
-import { GripVertical } from "lucide-react";
+import { EyeOff, GripVertical } from "lucide-react";
 import type { PanelIcon } from "@/components/admin/editor-panel/types";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { isEditableTarget } from "@/lib/blocks/selectionDom";
@@ -73,7 +73,7 @@ export function SortableBlockItem({
             setNodeRef(node);
             rowRef.current = node;
           }}
-          style={{ transform: CSS.Transform.toString(transform), transition }}
+          style={{ transform: CSS.Translate.toString(transform), transition }}
           role="group"
           aria-label={selected ? t("blocks.selection.row", { name: label }) : label}
           tabIndex={focusable ? 0 : -1}
@@ -118,8 +118,14 @@ export function SortableBlockItem({
             <GripVertical className="h-4 w-4" />
           </button>
           {active ? <BlockToolbar icon={icon} menu={menu} slotRef={setToolbarSlot} /> : null}
+          {hidden ? (
+            <span className="absolute right-1 top-1 z-10 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+              <EyeOff className="h-3 w-3" />
+              {t("blocks.selection.hidden")}
+            </span>
+          ) : null}
           <div
-            data-block-hidden={hidden || undefined}
+            className={hidden ? "opacity-40" : undefined}
             // W polu tekstowym prawy przycisk zostaje przeglądarce: tam są
             // podpowiedzi pisowni.
             onContextMenu={(e) => {

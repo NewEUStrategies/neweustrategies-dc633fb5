@@ -130,6 +130,7 @@ export function RangeScale({ value, band, direction, unit, lang }: RangeScalePro
           ucinana: w wąskiej karcie trzy etykiety pod trzema strefami nie
           mieszczą się w szerokości stref, a ucięta podpowiedź nie mówi nic. */}
       <ul
+        role="list"
         className="m-0 mt-1 flex list-none flex-wrap gap-x-3 gap-y-0.5 p-0 text-[11px] leading-snug"
         style={{ color: ROLE.ink3 }}
       >

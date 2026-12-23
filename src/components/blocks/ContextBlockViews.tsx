@@ -192,7 +192,7 @@ export function PostTermsView({ taxonomy, cls }: { taxonomy: "categories" | "tag
   if (items.length === 0) return null;
   const prefix = taxonomy === "tags" ? "/tag/" : "/category/";
   return (
-    <ul className={`not-prose flex flex-wrap gap-2 list-none m-0 p-0 ${cls}`}>
+    <ul role="list" className={`not-prose flex flex-wrap gap-2 list-none m-0 p-0 ${cls}`}>
       {items.map((it) => (
         <li key={it.slug}>
           <AppLink

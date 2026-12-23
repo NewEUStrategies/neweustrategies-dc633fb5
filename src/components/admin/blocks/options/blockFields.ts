@@ -45,11 +45,8 @@ export type BlockField = FieldBase &
     | { type: "textarea"; placeholder?: string; rows?: number; mono?: boolean }
     /** Link: podpowiada strony i wpisy serwisu. */
     | { type: "link" }
-    /**
-     * Obraz: wgranie, biblioteka mediów albo adres. `measured` zapisuje obok
-     * wymiary pliku (`width`, `height`), żeby strona rezerwowała na niego miejsce.
-     */
-    | { type: "image"; measured?: boolean }
+    /** Obraz: wgranie, biblioteka mediów albo adres. */
+    | { type: "image" }
     /** Adres pliku (wideo, dźwięk, dokument), także z biblioteki mediów. */
     | { type: "file"; placeholder?: string }
     | { type: "icon" }

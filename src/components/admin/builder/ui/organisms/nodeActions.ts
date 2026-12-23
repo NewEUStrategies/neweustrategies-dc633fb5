@@ -2,6 +2,7 @@
 // przycisku, nagłówka opcji i klawiatury: dotąd każde z tych trzech miejsc
 // miało własną listę, więc sekcji wewnętrznej nie dało się usunąć żadnym,
 // a przesunąć bez myszy tylko sekcję.
+import { keepFocusAfterMove } from "@/components/admin/editor-panel/keepFocus";
 import type { NodeRef } from "@/lib/builder/nodePath";
 import { moveRange } from "@/lib/builder/operations";
 import type { BuilderDocument, Device } from "@/lib/builder/types";
@@ -26,11 +27,15 @@ export function nodeActions(
   const { kind, node } = element;
   const { id } = node;
   const { earlier, later } = moveRange(doc, id);
+  const move = (dir: -1 | 1) => {
+    keepFocusAfterMove();
+    ops.moveNode(id, kind, dir);
+  };
   const shared: BuilderContextMenuActions = {
     ...clipboard,
     openProperties,
-    moveUp: () => ops.moveNode(id, kind, -1),
-    moveDown: () => ops.moveNode(id, kind, 1),
+    moveUp: () => move(-1),
+    moveDown: () => move(1),
     canMoveUp: earlier,
     canMoveDown: later,
     toggleHidden: () => ops.toggleHidden(id, kind),

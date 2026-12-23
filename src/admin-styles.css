@@ -151,11 +151,13 @@
   -webkit-appearance: none;
   margin: 0;
 }
-.admin-compact .block-canvas select,
+.admin-compact .block-canvas select:where(:not([data-block-preview] *)),
 .admin-compact
   .block-canvas
-  input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-.admin-compact .block-canvas textarea {
+  input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]):where(
+    :not([data-block-preview] *)
+  ),
+.admin-compact .block-canvas textarea:where(:not([data-block-preview] *)) {
   background: var(--card, hsl(0 0% 100%));
   color: var(--foreground);
   border: 1px solid var(--border);
@@ -170,7 +172,7 @@
   -webkit-appearance: none;
   appearance: none;
 }
-.admin-compact .block-canvas select {
+.admin-compact .block-canvas select:where(:not([data-block-preview] *)) {
   padding-right: 1.75rem;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -178,18 +180,22 @@
   background-size: 0.75rem;
   cursor: pointer;
 }
-.admin-compact .block-canvas select:hover,
+.admin-compact .block-canvas select:where(:not([data-block-preview] *)):hover,
 .admin-compact
   .block-canvas
-  input:hover:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-.admin-compact .block-canvas textarea:hover {
+  input:hover:not([type="color"]):not([type="range"]):not([type="checkbox"]):not(
+    [type="radio"]
+  ):where(:not([data-block-preview] *)),
+.admin-compact .block-canvas textarea:where(:not([data-block-preview] *)):hover {
   border-color: color-mix(in oklab, var(--foreground) 30%, transparent);
 }
-.admin-compact .block-canvas select:focus,
+.admin-compact .block-canvas select:where(:not([data-block-preview] *)):focus,
 .admin-compact
   .block-canvas
-  input:focus:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-.admin-compact .block-canvas textarea:focus {
+  input:focus:not([type="color"]):not([type="range"]):not([type="checkbox"]):not(
+    [type="radio"]
+  ):where(:not([data-block-preview] *)),
+.admin-compact .block-canvas textarea:where(:not([data-block-preview] *)):focus {
   outline: none;
   border-color: #fa9346;
   box-shadow: 0 0 0 2px color-mix(in oklab, #fa9346 30%, transparent);
@@ -413,79 +419,84 @@
   line-height: 1.35;
   font-weight: 600;
 }
-/* Zwarta typografia panelu NIE wchodzi do ramki widgetu (`[data-w-id]`) ani do
-   tytułu wpisu (`.cms-post-title` - także w podglądach bez ramki, np. slider
+/* Zwarta typografia panelu NIE wchodzi do ramki widgetu (`[data-w-id]`), podglądu
+   bloku (`[data-block-preview]`) ani do tytułu wpisu (`.cms-post-title` - także w podglądach bez ramki, np. slider
    w zakładce „Treść”): kanwa buildera i „Podgląd na żywo” mają pokazać widget
    tak jak strona publiczna. Wcześniej `span` tytułu slajdu (`.cms-title-underline` w
    `h3.cms-post-title` o rozmiarze z panelu, np. 26 px) dostawał tu 13 px -
    litery małe, interlinia z 26 px - a klasy `.text-xs`…`.text-4xl` widgetu
    przegrywały z `!important` poniżej (np. tytuł karty 13 zamiast 15 px). `:where()` nie zmienia specyficzności reguł
    (`joinUsSizeCss.ts` liczy na nią). */
-.admin-compact p:where(:not([data-w-id] *, .cms-post-title *)),
-.admin-compact li:where(:not([data-w-id] *, .cms-post-title *)),
-.admin-compact label:where(:not([data-w-id] *, .cms-post-title *)),
-.admin-compact span:not([class*="text-"]):where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact p:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)),
+.admin-compact li:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)),
+.admin-compact label:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)),
+.admin-compact
+  span:not([class*="text-"]):where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 13px;
 }
-.admin-compact small:where(:not([data-w-id] *, .cms-post-title *)),
-.admin-compact .text-xs:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact small:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)),
+.admin-compact .text-xs:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 11px !important;
 }
-.admin-compact .text-sm:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-sm:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 12px !important;
 }
-.admin-compact .text-base:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-base:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 13px !important;
 }
-.admin-compact .text-lg:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-lg:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 14px !important;
 }
-.admin-compact .text-xl:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-xl:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 16px !important;
 }
-.admin-compact .text-2xl:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-2xl:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 18px !important;
 }
-.admin-compact .text-3xl:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-3xl:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 22px !important;
 }
-.admin-compact .text-4xl:where(:not([data-w-id] *, .cms-post-title *)) {
+.admin-compact .text-4xl:where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *)) {
   font-size: 26px !important;
 }
-.admin-compact input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-.admin-compact select,
-.admin-compact textarea {
+.admin-compact
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):where(
+    :not([data-w-id] *, [data-block-preview] *)
+  ),
+.admin-compact select:where(:not([data-w-id] *, [data-block-preview] *)),
+.admin-compact textarea:where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: 12.5px;
   min-height: 30px;
   padding-top: 4px;
   padding-bottom: 4px;
 }
-.admin-compact button {
+.admin-compact button:where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: 12.5px;
 }
-.admin-compact [class*="rounded-lg"][class*="border"] {
+.admin-compact
+  [class*="rounded-lg"][class*="border"]:where(:not([data-w-id] *, [data-block-preview] *)) {
   padding: 0.75rem;
 }
-.admin-compact .space-y-6 > * + * {
+.admin-compact .space-y-6 > * + *:where(:not([data-w-id] *, [data-block-preview] *)) {
   margin-top: 1rem;
 }
-.admin-compact .space-y-4 > * + * {
+.admin-compact .space-y-4 > * + *:where(:not([data-w-id] *, [data-block-preview] *)) {
   margin-top: 0.625rem;
 }
-.admin-compact .gap-6 {
+.admin-compact .gap-6:where(:not([data-w-id] *, [data-block-preview] *)) {
   gap: 0.875rem;
 }
-.admin-compact .gap-4 {
+.admin-compact .gap-4:where(:not([data-w-id] *, [data-block-preview] *)) {
   gap: 0.625rem;
 }
-.admin-compact table {
+.admin-compact table:where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: 12.5px;
 }
-.admin-compact th,
-.admin-compact td {
+.admin-compact th:where(:not([data-w-id] *, [data-block-preview] *)),
+.admin-compact td:where(:not([data-w-id] *, [data-block-preview] *)) {
   padding: 6px 8px;
 }
-.admin-compact thead th {
+.admin-compact thead th:where(:not([data-w-id] *, [data-block-preview] *)) {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -494,7 +505,7 @@
 .admin-compact hr {
   opacity: 0.6;
 }
-.admin-compact textarea {
+.admin-compact textarea:where(:not([data-w-id] *, [data-block-preview] *)) {
   min-height: 30px !important;
   height: 30px !important;
   max-height: 30px !important;
@@ -521,8 +532,8 @@
   font-size: 14px !important;
   line-height: 1.5 !important;
 }
-.admin-compact .block-canvas textarea,
-.cms-builder-compact .block-canvas textarea {
+.admin-compact .block-canvas textarea:where(:not([data-block-preview] *)),
+.cms-builder-compact .block-canvas textarea:where(:not([data-block-preview] *)) {
   min-height: unset !important;
   height: auto !important;
   max-height: none !important;
@@ -569,6 +580,45 @@
 }
 .block-canvas div[data-block-type="paragraph"] .ProseMirror br {
   line-height: inherit;
+}
+
+/* Zaznaczenie bloku wygląda jak zaznaczenie widgetu w CMS Elementor
+   (`VisualCanvas`): przerywany obrys pod kursorem, pełny na zaznaczonym. */
+.block-canvas .block-row {
+  outline: 1px dashed transparent;
+  /* Do środka: kolumna tekstu obcina to, co wystaje poza jej krawędź. */
+  outline-offset: -2px;
+  transition: outline-color 0.15s ease;
+}
+.block-canvas .block-row:where(:hover:not(:has(.block-row:hover))) {
+  outline-color: color-mix(in oklab, var(--brand) 50%, transparent);
+}
+.block-canvas .block-row:is([data-active], [data-block-selected], :focus-visible) {
+  outline: 2px solid var(--brand);
+}
+.block-canvas .block-row[data-block-selected] {
+  background: color-mix(in oklab, var(--brand) 8%, transparent);
+}
+/* Miejsce, w które trafi blok przeciągany z biblioteki. */
+.block-canvas[data-drop-line],
+.block-canvas [data-drop-line="inside"] {
+  outline: 2px dashed var(--brand);
+  outline-offset: 4px;
+}
+.block-canvas .block-row:is([data-drop-line="before"], [data-drop-line="after"])::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--brand);
+  pointer-events: none;
+}
+.block-canvas .block-row[data-drop-line="before"]::before {
+  top: -4px;
+}
+.block-canvas .block-row[data-drop-line="after"]::before {
+  bottom: -4px;
 }
 
 /* ==========================================================================

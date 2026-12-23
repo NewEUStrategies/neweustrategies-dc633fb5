@@ -88,42 +88,18 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
           // Flaga widoczności z inspektora bloku: ukryte bloki znikają z publikacji
           // (nadal edytowalne w kanwie admina).
           if (b.style?.hidden) return null;
-          // Honorujemy nadpisania odstępów (marginTop/marginBottom). Opakowujemy
-          // TYLKO gdy margines jest ustawiony, żeby nietknięta większość zachowała
-          // naturalne odstępy prose oraz wyrównanie wide/full.
-          const mt = b.style?.marginTop;
-          const mb = b.style?.marginBottom;
-          const spacing =
-            mt != null || mb != null
-              ? {
-                  marginTop: mt != null ? `${mt}px` : undefined,
-                  marginBottom: mb != null ? `${mb}px` : undefined,
-                }
-              : undefined;
           // Izolacja per blok, jak granica per-widget w builderze: jeden wadliwy
           // blok degraduje się do niczego (prod) / diagnostyki (dev) zamiast
           // wywalać cały artykuł przez globalną granicę.
           return (
             <RenderErrorBoundary key={b.id} label={`block:${b.type}:${b.id}`}>
-              {spacing ? (
-                <div style={spacing}>
-                  <BlockView
-                    block={b}
-                    fnHtml={fnHtml}
-                    lang={lang}
-                    postId={postId}
-                    allBlocks={contentBlocks}
-                  />
-                </div>
-              ) : (
-                <BlockView
-                  block={b}
-                  fnHtml={fnHtml}
-                  lang={lang}
-                  postId={postId}
-                  allBlocks={contentBlocks}
-                />
-              )}
+              <BlockView
+                block={b}
+                fnHtml={fnHtml}
+                lang={lang}
+                postId={postId}
+                allBlocks={contentBlocks}
+              />
             </RenderErrorBoundary>
           );
         })}

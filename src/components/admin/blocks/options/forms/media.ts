@@ -21,7 +21,8 @@ const playback: readonly BlockField[] = [
 ];
 
 export const IMAGE: readonly BlockField[] = [
-  { type: "image", key: "url", label: "image", measured: true },
+  // Wymiary należą do pliku: nowy plik mierzy `useImageSizes`.
+  { type: "image", key: "url", label: "image", clears: ["width", "height"] },
   { type: "textarea", key: "alt", label: "alt", hint: "altHint", rows: 2 },
   { type: "link", key: "href", label: "link", hint: "linkHint" },
   ...credits,

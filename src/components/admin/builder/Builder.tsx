@@ -36,7 +36,6 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import {
   Toolbar,
-  CanvasActionBar,
   EmptyState,
   ChromeFrame,
   VisualCanvas,
@@ -411,15 +410,6 @@ export function Builder({
                 )}
 
                 <div className={scope === "page" ? "px-2 py-2" : "p-0"}>
-                  <CanvasActionBar
-                    canUndo={history.canUndo}
-                    canRedo={history.canRedo}
-                    onUndo={undo}
-                    onRedo={redo}
-                    selection={element ? selection : NOTHING}
-                    onDelete={askRemoveSelected}
-                  />
-
                   {/* Readable fallback when the document is empty (no sections yet):
                     every scope gets a scope-specific empty state + StructurePicker
                     so the user can create the first section (i.e. start the

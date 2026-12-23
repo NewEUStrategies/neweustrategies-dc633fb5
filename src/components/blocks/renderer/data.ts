@@ -3,6 +3,7 @@
 // `as any` - wszędzie zawężanie z `unknown`. Wydzielone z BlocksRenderer, żeby
 // warstwy atoms / molecules / organisms miały jedno źródło prawdy.
 
+import type { CSSProperties } from "react";
 import type { Block, Json } from "@/lib/blocks/types";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { slugifyAnchor } from "@/lib/content/anchorSlug";
@@ -91,6 +92,27 @@ export function alignClass(block: Block): string {
   if (a === "wide") return "mx-auto w-full max-w-5xl";
   if (a === "full") return "w-full";
   return "";
+}
+
+/** Atrybuty elementu bloku, którego odstęp nadpisano w opcjach. */
+export interface BlockSpacing {
+  /** Nadpisane strony: `top`, `bottom` albo obie - czytają je reguły `styles.css`. */
+  "data-block-spacing": string;
+  style: CSSProperties;
+}
+
+/** `undefined` = blok ma zwykłe odstępy treści. */
+export function blockSpacing({ style }: Block): BlockSpacing | undefined {
+  const { marginTop, marginBottom } = style ?? {};
+  const sides = [marginTop != null ? "top" : "", marginBottom != null ? "bottom" : ""];
+  if (!sides.some(Boolean)) return undefined;
+  return {
+    "data-block-spacing": sides.filter(Boolean).join(" "),
+    style: {
+      ...(marginTop != null ? { marginTop: `${marginTop}px` } : {}),
+      ...(marginBottom != null ? { marginBottom: `${marginBottom}px` } : {}),
+    },
+  };
 }
 
 /**

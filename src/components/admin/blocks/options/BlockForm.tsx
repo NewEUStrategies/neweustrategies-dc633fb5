@@ -1,5 +1,5 @@
 // Formularz opcji bloku z listy pól (`blockFields.ts`).
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import "@/lib/i18n-admin-blocks";
@@ -29,7 +29,6 @@ import { BLOCK_PALETTE_KEYS, blockPaletteVar } from "@/lib/blocks/variants";
 import { linkAddress } from "@/lib/content/linkAddress";
 import { toJson } from "@/lib/content-model/json";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
-import { measureIntrinsicSize } from "@/lib/media/measureIntrinsicSize";
 import type { Json } from "@/lib/blocks/types";
 import { AdminColorPicker } from "../AdminColorPicker";
 import { AdminDatePicker, AdminDateTimePicker } from "../AdminDatePicker";
@@ -73,7 +72,7 @@ export function BlockForm({ fields, ...props }: FormProps) {
 function Fields({ fields, data, onChange }: FormProps) {
   const latest = useRef({ data, onChange });
   latest.current = { data, onChange };
-  // Dopisuje do NAJŚWIEŻSZYCH danych: pomiar obrazu wraca po chwili, w której
+  // Dopisuje do NAJŚWIEŻSZYCH danych: wgrany plik wraca po chwili, w której
   // redaktor mógł już zmienić inne pole.
   const patch = useCallback((values: BlockData) => {
     latest.current.onChange({ ...latest.current.data, ...values });
@@ -140,11 +139,7 @@ function Field({
         </FixAddress>,
       );
     case "image":
-      return field.measured ? (
-        <MeasuredImage label={label} hint={hint} name={key} data={data} patch={patch} />
-      ) : (
-        <ImageSlot label={label} hint={hint} value={str(data, key)} onChange={set} />
-      );
+      return <ImageSlot label={label} hint={hint} value={str(data, key)} onChange={set} />;
     case "file":
       return wrap(
         <FixAddress value={str(data, key)} onFix={set}>
@@ -152,9 +147,7 @@ function Field({
         </FixAddress>,
       );
     case "icon":
-      return wrap(
-        <LucideIconPicker value={str(data, key)} onChange={(name) => set(name ?? "")} />,
-      );
+      return wrap(<LucideIconPicker value={str(data, key)} onChange={(name) => set(name ?? "")} />);
     case "color":
       return wrap(
         <AdminColorPicker
@@ -173,10 +166,7 @@ function Field({
       );
     }
     case "switch":
-      return wrap(
-        <Switch checked={bool(data, key, field.default)} onCheckedChange={set} />,
-        true,
-      );
+      return wrap(<Switch checked={bool(data, key, field.default)} onCheckedChange={set} />, true);
     case "number": {
       const value = num(data, key, field.default ?? Number.NaN);
       return wrap(
@@ -326,61 +316,6 @@ function FileUrl({
         title={library}
       />
     </div>
-  );
-}
-
-/**
- * Obraz z wymiarami pliku obok adresu. Pomiar rusza po zmianie adresu i raz przy
- * otwarciu opcji, gdy wymiarów brakuje (treść z importu) - nie jako efekt adresu,
- * bo cofnięcie zmiany zapisywałoby je od nowa.
- */
-function MeasuredImage({
-  label,
-  hint,
-  name,
-  data,
-  patch,
-}: {
-  label: string;
-  hint?: string;
-  name: string;
-  data: BlockData;
-  patch: (values: BlockData) => void;
-}) {
-  const url = str(data, name);
-  const shown = useRef(url);
-  shown.current = url;
-  const mounted = useRef(false);
-
-  const measure = useCallback(
-    async (address: string) => {
-      const { size } = await measureIntrinsicSize(address);
-      const [width, height] = size.split("x").map(Number);
-      const current = mounted.current && shown.current === address;
-      if (current && width && height) patch({ width, height });
-    },
-    [patch],
-  );
-
-  const missing = useRef(url && !data.width ? url : "");
-  useEffect(() => {
-    mounted.current = true;
-    if (missing.current) void measure(missing.current);
-    return () => {
-      mounted.current = false;
-    };
-  }, [measure]);
-
-  return (
-    <ImageSlot
-      label={label}
-      hint={hint}
-      value={url}
-      onChange={(next) => {
-        patch({ [name]: next, width: null, height: null });
-        void measure(next);
-      }}
-    />
   );
 }
 

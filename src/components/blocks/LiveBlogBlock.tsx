@@ -199,7 +199,7 @@ export function LiveBlogBlock({
       {entries.length === 0 ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">{L.empty}</p>
       ) : (
-        <ol className="divide-y divide-border">
+        <ol role="list" className="divide-y divide-border">
           {sorted.pinned.length > 0 && (
             <li className="px-4 py-2 text-[10px] uppercase tracking-widest text-muted-foreground bg-muted/40">
               {L.pinned}

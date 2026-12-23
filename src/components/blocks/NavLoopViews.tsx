@@ -43,6 +43,7 @@ export function NavigationView({
   return (
     <nav className={cls} aria-label={menuKey}>
       <ul
+        role="list"
         className={`not-prose flex ${vertical ? "flex-col gap-1" : "flex-row flex-wrap gap-4"} m-0 p-0 list-none`}
       >
         {items.map((it) => {
@@ -148,7 +149,7 @@ export function QueryLoopView({
 
   return (
     <div className={`not-prose ${cls}`}>
-      <ul className={`${container} list-none m-0 p-0`}>
+      <ul role="list" className={`${container} list-none m-0 p-0`}>
         {posts.map((p) => {
           const title = postTitle(p, lang);
           const excerpt = (lang === "en" ? p.excerpt_en : p.excerpt_pl) ?? "";

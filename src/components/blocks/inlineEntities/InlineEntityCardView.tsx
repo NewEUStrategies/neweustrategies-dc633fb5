@@ -215,7 +215,7 @@ export const InlineEntityCardView = forwardRef<HTMLDivElement, Props>(function I
       {socials.length > 0 ? (
         <div className="mt-3 border-t border-foreground/10 pt-3">
           <p className="sr-only">{t("inlineEntity.socials")}</p>
-          <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+          <ul role="list" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
             {socials.map((network) => {
               const Icon = SOCIAL_ICONS[network];
               const networkName = t(`inlineEntity.networks.${network}`);

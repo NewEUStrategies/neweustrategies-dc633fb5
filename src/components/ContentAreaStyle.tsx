@@ -65,6 +65,11 @@ function contentAreaCss(s: PostLayoutSettings): string {
 .single-post-content figure.is-wide,
 .single-post-content img.wide { max-width: ${num(s.wide_align_max_width, "1600px")}; margin-left: auto; margin-right: auto; }
 .post-content img, .blocks-content img, .single-post-content img { max-width: 100%; height: auto; max-height: 50vh; }
+/* Obraz wyższy niż limit: pole zwęża się razem z nim. Inaczej atrybut "width"
+   trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki. */
+@supports (width: calc(1px * attr(width type(<number>)))) {
+  .blocks-content .cms-block-image[width][height] { max-width: min(100%, calc(50vh * attr(width type(<number>)) / attr(height type(<number>)))); }
+}
 /* Zewnętrzne shortcode awatarów (np. WP Author Profile) nie powinny rozpychać
    layoutu - ograniczamy je do standardowego rozmiaru avatara. */
 .blocks-content .awpa-avatar, .post-content .awpa-avatar, .single-post-content .awpa-avatar { max-width: 80px !important; max-height: 80px !important; }
@@ -81,12 +86,12 @@ ${ARTICLE_SPACING_CSS}
 [data-builder-renderer] > [data-block-type="paragraph"] + [data-block-type="html"] {
   margin-top: var(--cms-paragraph-spacing);
 }
-.post-content ul:not(.cms-content-list), .blocks-content ul:not(.cms-content-list), .single-post-content ul:not(.cms-content-list),
-[data-builder-renderer] > [data-block-type="list"] ul:not(.cms-content-list) { list-style: ${s.list_style || "disc"}; padding-left: 1.5rem; }
-.post-content ol:not(.cms-content-list), .blocks-content ol:not(.cms-content-list), .single-post-content ol:not(.cms-content-list),
-[data-builder-renderer] > [data-block-type="list"] ol:not(.cms-content-list) { padding-left: 1.5rem; }
+.post-content ul:not(.cms-content-list):where(:not([role="list"])), .blocks-content ul:not(.cms-content-list):where(:not([role="list"])), .single-post-content ul:not(.cms-content-list):where(:not([role="list"])),
+[data-builder-renderer] > [data-block-type="list"] ul:not(.cms-content-list):where(:not([role="list"])) { list-style: ${s.list_style || "disc"}; padding-left: 1.5rem; }
+.post-content ol:not(.cms-content-list):where(:not([role="list"])), .blocks-content ol:not(.cms-content-list):where(:not([role="list"])), .single-post-content ol:not(.cms-content-list):where(:not([role="list"])),
+[data-builder-renderer] > [data-block-type="list"] ol:not(.cms-content-list):where(:not([role="list"])) { padding-left: 1.5rem; }
 .cms-content-list,
-.cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list) { list-style: none; padding: 0; }
+.cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"])) { list-style: none; padding: 0; }
 
 .post-content a, .single-post-content a {
   color: var(--pc-link);

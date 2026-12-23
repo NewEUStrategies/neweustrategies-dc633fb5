@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { PanelResizeHandle } from "./PanelResizeHandle";
 import type { PanelIcon, PanelView } from "./types";
-import { EDITOR_SHEET_ATTR, ownsShortcut } from "./shortcutScope";
+import { EDITOR_ROOT_ATTR, EDITOR_SHEET_ATTR, ownsShortcut } from "./shortcutScope";
 import { useAvailableHeight } from "./useAvailableHeight";
 import type { EditorPanelController } from "./useEditorPanel";
 
@@ -102,6 +102,7 @@ export function EditorLayout({
   return (
     <TooltipProvider delayDuration={250}>
       <div
+        {...{ [EDITOR_ROOT_ATTR]: "" }}
         style={
           { "--editor-panel-w": railOnly ? "44px" : `${panel.width}px` } as React.CSSProperties
         }
@@ -191,10 +192,12 @@ function PanelBody({
               <TabsTrigger
                 key={view}
                 value={view}
-                className="editor-panel-tab min-w-0 gap-1.5 px-1.5 data-[state=active]:text-foreground"
+                className="editor-panel-tab min-w-0 gap-1 px-1 data-[state=active]:text-foreground"
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate text-[12px]">{t(`editorPanel.tabs.${view}`)}</span>
+                <span className="truncate text-[12px] leading-normal">
+                  {t(`editorPanel.tabs.${view}`)}
+                </span>
               </TabsTrigger>
             );
           })}

@@ -7,6 +7,7 @@
 // je raz i nie renderuje się przy literze wpisanej w innym bloku.
 import { useMemo, useRef } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
+import { keepFocusAfterMove } from "@/components/admin/editor-panel/keepFocus";
 import { regenerateBlockIds } from "@/lib/blocks/clipboard";
 import {
   blockElement,
@@ -201,12 +202,14 @@ export function useBlockTree({ doc, activeId, onChange, onSelect }: Args): Block
         return true;
       },
       move(id, dir) {
+        keepFocusAfterMove();
         edit(id, (siblings, index) => {
           const to = index + dir;
           return to < 0 || to >= siblings.length ? siblings : arrayMove(siblings, index, to);
         });
       },
       reorder(id, overId) {
+        keepFocusAfterMove();
         edit(id, (siblings, from) => {
           const to = siblings.findIndex((block) => block.id === overId);
           return to < 0 || to === from ? siblings : arrayMove(siblings, from, to);

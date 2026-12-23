@@ -381,7 +381,7 @@ export function MorePostsView({
       aria-label={h}
     >
       <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground mb-3">{h}</h3>
-      <ul className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <ul role="list" className="not-prose grid grid-cols-2 md:grid-cols-4 gap-3">
         {posts.map((p) => {
           const title =
             (lang === "pl" ? p.title_pl : p.title_en) ?? p.title_pl ?? p.title_en ?? p.slug;

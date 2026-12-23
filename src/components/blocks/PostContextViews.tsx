@@ -503,7 +503,7 @@ export function RelatedPostsView({
         <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
           {title}
         </h3>
-        <ul className="flex flex-col gap-2 list-none m-0 p-0">
+        <ul role="list" className="flex flex-col gap-2 list-none m-0 p-0">
           {posts.map((p) => {
             const tt = relatedTitle(p, lang);
             return (
@@ -527,7 +527,7 @@ export function RelatedPostsView({
   return (
     <section className={`not-prose ${cls ?? ""}`} aria-label={title}>
       <h3 className="font-serif text-xl font-semibold text-foreground mb-4">{title}</h3>
-      <ul className={`${container} list-none m-0 p-0`}>
+      <ul role="list" className={`${container} list-none m-0 p-0`}>
         {posts.map((p) => {
           const tt = relatedTitle(p, lang);
           const href = postHref(p);

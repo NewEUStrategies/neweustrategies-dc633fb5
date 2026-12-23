@@ -107,7 +107,7 @@ export function TeamGridView({
           {title}
         </h2>
       ) : null}
-      <ul className={`grid gap-6 ${gridCls}`}>
+      <ul role="list" className={`not-prose grid gap-6 ${gridCls}`}>
         {list.map((m, idx) => {
           const card = (
             <>
@@ -243,7 +243,7 @@ export function LogoGridView({
           {title}
         </h2>
       ) : null}
-      <ul className={`grid items-center gap-4 ${gridCls}`}>
+      <ul role="list" className={`not-prose grid items-center gap-4 ${gridCls}`}>
         {list.map((l, idx) => {
           const img = (
             <img
@@ -349,7 +349,7 @@ export function FeatureGridView({
           ) : null}
         </header>
       ) : null}
-      <ul className={`grid gap-6 ${gridCls}`}>
+      <ul role="list" className={`not-prose grid gap-6 ${gridCls}`}>
         {list.map((f, idx) => {
           const Icon = FEATURE_ICON_MAP[f.icon] ?? Star;
           const inner = (

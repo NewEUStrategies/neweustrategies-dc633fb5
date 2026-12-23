@@ -65,10 +65,15 @@ function Cover({
     >
       <ZoneTag
         label={t("admin.layoutScaffold.cover.label", {
-          variant: preset.cover,
+          variant: t(`admin.layoutScaffold.cover.kinds.${preset.cover}`),
         })}
       />
-      <div className={`${ZONE} overflow-hidden`} style={{ aspectRatio: aspect }}>
+      {/* Bez okładki strefa jest niska: pusty kadr w pełnej proporcji spychał
+          pole pisania pod krawędź ekranu. */}
+      <div
+        className={`${ZONE} overflow-hidden ${url ? "" : "h-24"}`}
+        style={url ? { aspectRatio: aspect } : undefined}
+      >
         {url ? (
           <img src={url} alt="" className="w-full h-full object-cover" />
         ) : (
@@ -441,17 +446,17 @@ export function LayoutScaffold({
         <span className="px-1.5 py-0.5 rounded bg-muted/60">{preset.label}</span>
         <span className="px-1.5 py-0.5 rounded bg-muted/60">
           {t("admin.layoutScaffold.summary.format", {
-            value: format,
+            value: t(`admin.layoutScaffold.formats.${format}`),
           })}
         </span>
         <span className="px-1.5 py-0.5 rounded bg-muted/60">
           {t("admin.layoutScaffold.summary.header", {
-            value: preset.header,
+            value: t(`admin.layoutScaffold.header.kinds.${preset.header}`),
           })}
         </span>
         <span className="px-1.5 py-0.5 rounded bg-muted/60">
           {t("admin.layoutScaffold.summary.cover", {
-            value: preset.cover,
+            value: t(`admin.layoutScaffold.cover.kinds.${preset.cover}`),
           })}
         </span>
         {hasSidebar && (

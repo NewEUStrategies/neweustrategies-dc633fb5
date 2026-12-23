@@ -7,10 +7,11 @@
 // (odpowiednik dawnego `default: return null`, ale wymuszony na etapie typów).
 
 import { useTranslation } from "react-i18next";
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, type CSSProperties, type ReactNode } from "react";
 import type { Block, BlockType } from "@/lib/blocks/types";
+import { cn } from "@/lib/utils";
 import type { BlockLang, BlockRenderContext, BlockRenderer } from "./context";
-import { alignClass } from "./data";
+import { alignClass, blockSpacing } from "./data";
 import { useBlocksAuthoring } from "./authoring";
 import {
   renderButton,
@@ -276,5 +277,29 @@ export function BlockView({
       />
     ),
   };
-  return BLOCK_RENDERERS[block.type](ctx);
+  return withSpacing(block, BLOCK_RENDERERS[block.type](ctx));
+}
+
+/**
+ * Odstęp z opcji bloku. Trafia wprost na element bloku, bo opakowanie odbierało
+ * mu reguły „bezpośredniego dziecka" treści: akapit z marginesem tracił szerokość
+ * kolumny tekstu i odstęp z drugiej strony. Tylko blok, którego korzeniem jest
+ * komponent, dostaje otoczkę - z wyzerowanym własnym marginesem, żeby liczyła się
+ * wartość wpisana przez redaktora, a nie większa z dwóch.
+ */
+function withSpacing(block: Block, node: ReactNode): ReactNode {
+  const spacing = blockSpacing(block);
+  if (!spacing || node === null) return node;
+  if (isValidElement<{ style?: CSSProperties }>(node) && typeof node.type === "string") {
+    return cloneElement(node, { ...spacing, style: { ...node.props.style, ...spacing.style } });
+  }
+  const { marginTop, marginBottom } = spacing.style;
+  return (
+    <div
+      {...spacing}
+      className={cn(marginTop !== undefined && "*:mt-0!", marginBottom !== undefined && "*:mb-0!")}
+    >
+      {node}
+    </div>
+  );
 }

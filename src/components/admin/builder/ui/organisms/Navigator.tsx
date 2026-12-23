@@ -1,9 +1,8 @@
 // Struktura dokumentu buildera: sekcje, sekcje wewnętrzne, kolumny i widgety.
 // Klik zaznacza element, „oko" ukrywa go na edytowanym urządzeniu.
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-import { StructureRow, StructureTree } from "@/components/admin/editor-panel";
+import { StructureRow, StructureTree, useTreeExpansion } from "@/components/admin/editor-panel";
 import { childNodes, nodePath, rootNodes, type NodeRef } from "@/lib/builder/nodePath";
 import { safeParseBuilderDoc } from "@/lib/builder/schema";
 import type { BuilderDocument, Device } from "@/lib/builder/types";
@@ -31,36 +30,17 @@ export function Navigator({ doc: raw, selection, device, lang, onSelect, onToggl
   const { t } = useTranslation();
   const describe = useNodeText(device, lang);
   const doc = safeParseBuilderDoc(raw);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-
-  // Element zaznaczony na stronie ma być w drzewie WIDOCZNY - zwinięci
-  // przodkowie rozwijają się sami.
-  const ancestors = nodePath(doc, selection.kind, selection.id)
-    .slice(0, -1)
-    .map((ref) => ref.node.id)
-    .join(" ");
-  useEffect(() => {
-    if (!ancestors) return;
-    const open = new Set(ancestors.split(" "));
-    setCollapsed((prev) =>
-      [...prev].some((id) => open.has(id))
-        ? new Set([...prev].filter((id) => !open.has(id)))
-        : prev,
-    );
-  }, [ancestors]);
-
-  const toggle = (id: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const { isOpen, toggle } = useTreeExpansion(
+    nodePath(doc, selection.kind, selection.id)
+      .slice(0, -1)
+      .map((ref) => ref.node.id),
+  );
 
   const rows: FlatRow[] = [];
   const walk = (refs: readonly NodeRef[], level: number) => {
     for (const ref of refs) {
       const children = childNodes(ref);
-      const expanded = children.length > 0 ? !collapsed.has(ref.node.id) : undefined;
+      const expanded = children.length > 0 ? isOpen(ref.node.id) : undefined;
       rows.push({ ref, level, expanded });
       if (expanded) walk(children, level + 1);
     }

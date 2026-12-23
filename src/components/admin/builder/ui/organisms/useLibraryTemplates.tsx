@@ -8,7 +8,9 @@ import "@/lib/i18n-builder";
 import { toast } from "sonner";
 import { Clock, Globe, LayoutDashboard, Save, Trash2 } from "@/lib/lucide-shim";
 import {
+  EmptyNote,
   LibrarySection,
+  TemplateButton,
   useCollapsedSections,
   type LibraryTemplates,
 } from "@/components/admin/editor-panel";
@@ -30,7 +32,7 @@ import {
   type TemplateRevision,
 } from "@/lib/builder/templates";
 import { GLOBAL_WIDGET_MIME } from "./builder/VisualCanvas";
-import { EmptyNote, Loading, RowButton, TemplateButton } from "./libraryTemplateRows";
+import { Loading, RowButton } from "./libraryTemplateRows";
 import { TemplateHistoryDialog } from "./TemplateHistoryDialog";
 
 interface Args {

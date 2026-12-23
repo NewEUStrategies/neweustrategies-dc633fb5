@@ -13,6 +13,7 @@ import { useHistory } from "@/hooks/useHistory";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { AutosaveBar } from "@/components/admin/AutosaveBar";
+import { useFormHistoryShortcuts } from "@/components/admin/editor-panel/useFormHistoryShortcuts";
 import { Button } from "@/components/ui/button";
 import { isoToLocalInput, localInputToIso } from "@/lib/content/workflow";
 import { FloatingInput } from "@/components/ui/floating-input";
@@ -221,22 +222,7 @@ function EditPage() {
     loadForm(page);
   }, [page, loadForm]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const meta = e.ctrlKey || e.metaKey;
-      if (!meta) return;
-      const k = e.key.toLowerCase();
-      if (k === "z" && !e.shiftKey) {
-        e.preventDefault();
-        history.undo();
-      } else if ((k === "z" && e.shiftKey) || k === "y") {
-        e.preventDefault();
-        history.redo();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [history.undo, history.redo]);
+  useFormHistoryShortcuts(history.undo, history.redo);
 
   const saveFn = useCallback(
     async (snapshot: PageForm | null) => {

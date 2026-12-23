@@ -89,7 +89,7 @@ export function BreadcrumbsView({
 
   return (
     <nav aria-label="breadcrumbs" className={cn("min-w-0", cls)}>
-      <ol className={CRUMB_PILL_CLASS}>
+      <ol role="list" className={cn("not-prose", CRUMB_PILL_CLASS)}>
         {items.map((c, i) => {
           const last = i === items.length - 1;
           const isHomeIcon = i === 0 && showHome;

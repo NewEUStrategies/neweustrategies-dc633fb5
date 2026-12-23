@@ -41,7 +41,7 @@ export function FaqBlockView({ items, title, lang = "pl" }: Props) {
       <header className="px-4 py-3 border-b border-border bg-muted/40">
         <h3 className="text-sm font-semibold m-0">{title || L.fallback}</h3>
       </header>
-      <ul className="divide-y divide-border">
+      <ul role="list" className="divide-y divide-border">
         {valid.map((it, i) => {
           const isOpen = open === i;
           return (

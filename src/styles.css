@@ -5059,6 +5059,20 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
     margin-inline: max(0px, 50% - var(--article-measure) / 2);
   }
 }
+/* Odstęp wpisany w opcjach bloku ZASTĘPUJE zwykły odstęp treści. Marginesy
+   sąsiadów się zlewają (wygrywa większy), więc bez tych reguł wartość mniejsza
+   od zwykłego odstępu nie zmieniała niczego. */
+:is(.blocks-content, .block-canvas)
+  [data-block-spacing~="bottom"]
+  + :not([data-block-spacing~="top"]) {
+  margin-top: 0 !important;
+}
+:is(.blocks-content, .block-canvas)
+  :not([data-block-spacing~="bottom"]):has(+ [data-block-spacing~="top"]),
+[data-block-type]:has(+ [data-block-spacing~="top"]) > p:last-child,
+[data-block-type][data-block-spacing~="bottom"] > p:last-child {
+  margin-bottom: 0 !important;
+}
 /* Wpis z sidebarem obok tekstu (od `lg`): tekst wypełnia całą kolumnę
    artykułu - od lewej krawędzi nagłówka do sidebara - zamiast stać w mierze
    pośrodku (szerokie, puste marginesy po obu stronach). Miara 100% zeruje
@@ -8827,9 +8841,17 @@ sup.fn-ref {
  * Publiczny widok (prose) ma własne marginesy akapitów; tu wyrównujemy kanwę. */
 
 /* CMS content lists - jeden kontrakt dla buildera Elementor-style,
- * edytora blokowego, preview i publikacji. Checklisty są celowo wyłączone. */
+ * edytora blokowego, preview i publikacji. Checklisty są celowo wyłączone.
+ *
+ * Kontrakt dotyczy list w TREŚCI. Lista gotowego widgetu (FAQ, karty wpisów,
+ * legenda, okruszki) ma własny układ i `role="list"` - oddaje semantykę listy
+ * w VoiceOver, a tu wyłącza style. Bez tego każda pozycja stawała się siatką
+ * z wąską kolumną na kropkę i np. odpowiedź FAQ łamała się po jednym słowie. */
 .cms-content-list,
-.cms-rich-content :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list) {
+.cms-rich-content
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  ) {
   --cms-list-marker-col: 1.65rem;
   --cms-list-lh: var(--lh-body, 1.65);
   --cms-list-accent: #fa9346;
@@ -8839,7 +8861,9 @@ sup.fn-ref {
 }
 .cms-content-list > li::marker,
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li:not(.task-list-item)::marker {
   content: "";
   font-size: 0;
@@ -8847,7 +8871,9 @@ sup.fn-ref {
 .cms-content-list .cms-list-item,
 .cms-block-list-editor__item,
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li:not(.task-list-item) {
   position: relative;
   display: grid;
@@ -8860,7 +8886,9 @@ sup.fn-ref {
 .cms-content-list .cms-list-item + .cms-list-item,
 .cms-block-list-editor__item + .cms-block-list-editor__item,
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li:not(.task-list-item)
   + li:not(.task-list-item) {
   margin-top: 0.4em;
@@ -8975,22 +9003,27 @@ sup.fn-ref {
 /* Gdy renderer dostarcza własny marker (span.cms-list-number / .cms-list-bullet),
  * pseudo-marker CSS musi zniknąć - inaczej numeracja nakłada się na siebie. */
 .cms-rich-content
-  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  )
   > li.cms-list-item::before {
   content: none !important;
   display: none !important;
 }
 
-.cms-rich-content ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list) {
+.cms-rich-content
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+    :not([role="list"])
+  ) {
   counter-reset: cms-ordered-list;
 }
 .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item) {
   counter-increment: cms-ordered-list;
 }
 .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item)::before {
   box-sizing: border-box;
   content: counter(cms-ordered-list);
@@ -9020,20 +9053,20 @@ sup.fn-ref {
     color 180ms ease;
 }
 .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   transform: scale(1.12);
   background: color-mix(in oklab, var(--cms-list-accent, #fa9346) 26%, transparent);
 }
 .dark
   .cms-rich-content
-  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ol:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   background: color-mix(in oklab, var(--cms-list-accent, #fa9346) 40%, transparent);
   color: color-mix(in oklab, var(--cms-list-accent, #fa9346) 45%, white);
 }
 .cms-rich-content
-  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item)::before {
   content: "";
   grid-column: 1;
@@ -9049,19 +9082,21 @@ sup.fn-ref {
     background-color 180ms ease;
 }
 .cms-rich-content
-  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list)
+  ul:not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   transform: scale(1.3);
   background: var(--cms-list-accent, #fa9346);
 }
-.cms-rich-content li > :is(ul, ol):not(.task-list):not(.contains-task-list) {
+.cms-rich-content
+  li
+  > :is(ul, ol):not(.task-list):not(.contains-task-list):where(:not([role="list"])) {
   grid-column: 2;
   width: 100%;
   margin-block: 0.4rem 0.15rem;
 }
 .cms-rich-content
-  ul:not(.task-list):not(.contains-task-list)
-  ul:not(.task-list):not(.contains-task-list)
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item)::before {
   width: 5px !important;
   height: 5px !important;
@@ -9071,8 +9106,8 @@ sup.fn-ref {
   transform: none !important;
 }
 .cms-rich-content
-  ul:not(.task-list):not(.contains-task-list)
-  ul:not(.task-list):not(.contains-task-list)
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
+  ul:not(.task-list):not(.contains-task-list):where(:not([role="list"]))
   > li:not(.task-list-item):hover::before {
   background: color-mix(in oklab, var(--cms-list-accent, #fa9346) 70%, transparent) !important;
   transform: scale(1.3) !important;
@@ -9131,7 +9166,9 @@ h3 .cms-inline-status-icon {
 @media (max-width: 767px) {
   .cms-content-list,
   .cms-rich-content
-    :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list) {
+    :is(ul, ol):not([data-footnotes-list]):not(.task-list):not(.contains-task-list):where(
+      :not([role="list"])
+    ) {
     --cms-list-marker-col: 1.45rem;
   }
 }

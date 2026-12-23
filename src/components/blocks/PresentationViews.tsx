@@ -494,7 +494,7 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
               </p>
             ) : null}
             {p.features.length > 0 ? (
-              <ul className="mt-4 space-y-2 text-sm text-foreground flex-1">
+              <ul role="list" className="not-prose mt-4 space-y-2 text-sm text-foreground flex-1">
                 {p.features.map((f, i) => (
                   <li key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 mt-0.5 text-primary shrink-0" aria-hidden />
@@ -567,7 +567,10 @@ export function TimelineView({ items, cls }: TimelineProps) {
   }, [items]);
   if (parsed.length === 0) return null;
   return (
-    <ol className={`relative border-l-2 border-border ml-3 space-y-6 ${cls ?? ""}`}>
+    <ol
+      role="list"
+      className={`not-prose relative border-l-2 border-border ml-3 space-y-6 ${cls ?? ""}`}
+    >
       {parsed.map((it, idx) => (
         <li key={idx} className="ml-5">
           <span

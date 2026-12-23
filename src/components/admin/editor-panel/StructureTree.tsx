@@ -12,7 +12,24 @@ import type { PanelIcon } from "./types";
 
 const ROW = '[role="treeitem"]';
 
-export function StructureTree({ label, children }: { label: string; children: ReactNode }) {
+interface TreeProps {
+  label: string;
+  /** Naraz może być zaznaczonych wiele wierszy. */
+  multiple?: boolean;
+  children: ReactNode;
+}
+
+export function StructureTree({ label, multiple, children }: TreeProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const focusedRef = useRef<Element | null>(null);
+  // Usunięty wiersz zabierał ze sobą fokus i następny klawisz trafiał w pustkę.
+  useEffect(() => {
+    if (!focusedRef.current || focusedRef.current.isConnected) return;
+    focusedRef.current = null;
+    if (document.activeElement !== document.body) return;
+    rootRef.current?.querySelector<HTMLElement>(`${ROW}[tabindex="0"]`)?.focus();
+  });
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>(ROW);
     if (!row || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -69,7 +86,20 @@ export function StructureTree({ label, children }: { label: string; children: Re
     next?.focus();
   };
   return (
-    <div role="tree" aria-label={label} onKeyDown={onKeyDown} className="p-1">
+    <div
+      ref={rootRef}
+      role="tree"
+      aria-label={label}
+      aria-multiselectable={multiple || undefined}
+      onKeyDown={onKeyDown}
+      onFocus={(e) => {
+        focusedRef.current = e.target;
+      }}
+      onBlur={() => {
+        focusedRef.current = null;
+      }}
+      className="p-1"
+    >
       {children}
     </div>
   );
@@ -113,9 +143,11 @@ export function StructureRow({
 }: RowProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  // Tylko wiersz wiodący: przy zaznaczeniu stu bloków lista skakałaby po każdym.
+  const leading = selected && focusable;
   useEffect(() => {
-    if (selected) ref.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    if (leading) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [leading]);
   const Chevron = expanded ? ChevronDown : ChevronRight;
   const visibilityLabel = t(
     hidden ? "editorPanel.structure.showNode" : "editorPanel.structure.hideNode",

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Facebook, Instagram, Youtube, Linkedin, Github } from "@/lib/icons/brandIcons";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { formatIntrinsicSize, parseIntrinsicSize } from "@/lib/media/intrinsicSize";
 import { parseEmbedUrl, isIframeEmbed } from "@/lib/blocks/embed";
 import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
@@ -112,13 +113,19 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
   if (!url) return null;
   const rawW = num(block.data, "width", NaN);
   const rawH = num(block.data, "height", NaN);
-  const dims =
-    Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawH > 0
-      ? { width: Math.round(rawW), height: Math.round(rawH) }
-      : undefined;
+  const dims = parseIntrinsicSize(formatIntrinsicSize(Math.round(rawW), Math.round(rawH)));
   const sizeCls = size === "small" ? "max-w-xs" : size === "medium" ? "max-w-md" : "w-full";
   const alignCls = align === "left" ? "mr-auto" : align === "right" ? "ml-auto" : "mx-auto";
-  const imgCls = [rounded ? "rounded-lg" : "", shadow ? "shadow-lg" : ""].filter(Boolean).join(" ");
+  // Obraz węższy od kolumny (mały plik, limit wysokości) staje tam, gdzie wskazuje
+  // wyrównanie, a nie zawsze przy lewej krawędzi nad wyśrodkowanym podpisem.
+  const imgCls = [
+    "cms-block-image",
+    alignCls,
+    rounded ? "rounded-lg" : "",
+    shadow ? "shadow-lg" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const img = (
     <OptimizedImage
       src={url}
@@ -126,8 +133,7 @@ export const renderImage: BlockRenderer = ({ block, cls, t }) => {
       className={imgCls}
       responsive
       sizes="(max-width: 768px) 100vw, 800px"
-      width={dims?.width}
-      height={dims?.height}
+      intrinsicSize={dims}
     />
   );
   const wrapped = href ? (
@@ -622,7 +628,7 @@ export const renderProsCons: BlockRenderer = ({ block, cls, t }) => {
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 mb-2">
             <ThumbsUp className="w-4 h-4" /> {LBL.pros}
           </div>
-          <ul className="m-0 pl-5 list-disc space-y-1 text-sm">
+          <ul role="list" className="m-0 pl-5 list-disc space-y-1 text-sm">
             {pros.map((p, i) => (
               <li key={i}>{p}</li>
             ))}
@@ -632,7 +638,7 @@ export const renderProsCons: BlockRenderer = ({ block, cls, t }) => {
           <div className="flex items-center gap-2 text-sm font-semibold text-red-700 dark:text-red-300 mb-2">
             <ThumbsDown className="w-4 h-4" /> {LBL.cons}
           </div>
-          <ul className="m-0 pl-5 list-disc space-y-1 text-sm">
+          <ul role="list" className="m-0 pl-5 list-disc space-y-1 text-sm">
             {cons.map((p, i) => (
               <li key={i}>{p}</li>
             ))}

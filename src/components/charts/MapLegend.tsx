@@ -116,7 +116,7 @@ export function MapLegend({
   } else if (scaled) {
     body = (
       <>
-        <ol className="neh-map-legend-classes">
+        <ol role="list" className="neh-map-legend-classes">
           {scale.classes.map((c, i) => (
             <li key={i} className="neh-map-legend-item" data-map-class={i}>
               <button

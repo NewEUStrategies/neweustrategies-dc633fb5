@@ -31,6 +31,11 @@ export type BlocksDocUpdate = BlocksDoc | ((prev: BlocksDoc) => BlocksDoc);
 export interface BlocksHistory {
   doc: BlocksDoc;
   setDoc: (next: BlocksDocUpdate, immediate?: boolean) => void;
+  /**
+   * Uzupełnia dokument danymi policzonymi z jego treści (wymiary plików). To nie
+   * jest zmiana redaktora: nie tworzy kroku cofnięcia i nie kasuje ponowienia.
+   */
+  amend: (update: (prev: BlocksDoc) => BlocksDoc) => void;
   reset: (next: BlocksDoc) => void;
   undo: () => void;
   redo: () => void;
@@ -114,6 +119,13 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
     [debounceMs, limit, cancelTimer],
   );
 
+  const amend = useCallback((update: (prev: BlocksDoc) => BlocksDoc) => {
+    setState((prev) => {
+      const doc = update(prev.doc);
+      return doc === prev.doc ? prev : { ...prev, doc };
+    });
+  }, []);
+
   const undo = useCallback(() => {
     cancelTimer();
     setState((s0) => {
@@ -153,12 +165,13 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
     () => ({
       doc: state.doc,
       setDoc,
+      amend,
       reset,
       undo,
       redo,
       canUndo: state.past.length > 0 || state.pending !== null,
       canRedo: state.future.length > 0,
     }),
-    [state, setDoc, reset, undo, redo],
+    [state, setDoc, amend, reset, undo, redo],
   );
 }

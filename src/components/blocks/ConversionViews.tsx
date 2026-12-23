@@ -61,7 +61,10 @@ export function StepListView({
             {title}
           </h2>
         ) : null}
-        <ol className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ol
+          role="list"
+          className="not-prose grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
           {list.map((s, idx) => (
             <li key={idx} className="rounded-2xl border border-border bg-card p-6 space-y-3">
               <div className={numCls}>{idx + 1}</div>
@@ -83,7 +86,10 @@ export function StepListView({
       {title ? (
         <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
       ) : null}
-      <ol className="relative space-y-6 before:absolute before:left-5 before:top-2 before:bottom-2 before:w-px before:bg-border">
+      <ol
+        role="list"
+        className="not-prose relative space-y-6 before:absolute before:left-5 before:top-2 before:bottom-2 before:w-px before:bg-border"
+      >
         {list.map((s, idx) => (
           <li key={idx} className="relative flex gap-4">
             <div className={numCls}>{idx + 1}</div>

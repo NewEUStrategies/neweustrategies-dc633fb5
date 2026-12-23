@@ -49,6 +49,7 @@ export const editorPanelPl = {
       recent: "Ostatnio używane",
       target: "Miejsce wstawienia: {{place}}",
       targetClear: "Wróć do domyślnego miejsca wstawienia",
+      targetBefore: "przed elementem „{{name}}”",
       targetAfter: "za elementem „{{name}}”",
       targetInside: "wewnątrz elementu „{{name}}”",
     },
@@ -104,6 +105,15 @@ export const editorPanelPl = {
       remove: "Usuń",
       selectParent: "Zaznacz element nadrzędny",
     },
+    history: {
+      label: "Historia zmian",
+      undo: "Cofnij",
+      redo: "Ponów",
+    },
+    list: {
+      empty: "Lista jest pusta.",
+      item: "Pozycja {{n}}",
+    },
   },
 } as const;
 
@@ -144,6 +154,7 @@ export const editorPanelEn = {
       recent: "Recently used",
       target: "Insertion point: {{place}}",
       targetClear: "Return to the default insertion point",
+      targetBefore: "before “{{name}}”",
       targetAfter: "after “{{name}}”",
       targetInside: "inside “{{name}}”",
     },
@@ -199,6 +210,15 @@ export const editorPanelEn = {
       paste: "Paste",
       remove: "Delete",
       selectParent: "Select the parent element",
+    },
+    history: {
+      label: "Change history",
+      undo: "Undo",
+      redo: "Redo",
+    },
+    list: {
+      empty: "The list is empty.",
+      item: "Item {{n}}",
     },
   },
 } as const;

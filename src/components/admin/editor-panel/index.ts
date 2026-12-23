@@ -8,6 +8,9 @@ export {
   type LibraryTarget,
   type LibraryTemplates,
 } from "./ElementLibrary";
+export { HistoryButtons } from "./HistoryButtons";
+export { keepFocusAfterMove } from "./keepFocus";
+export { EmptyNote, TemplateButton } from "./LibraryRow";
 export { LibrarySection } from "./LibrarySection";
 export { OptionTabs } from "./OptionTabs";
 export { PanelSection } from "./PanelSection";
@@ -18,6 +21,8 @@ export { StructureRow, StructureTree } from "./StructureTree";
 export { StyleContextBar } from "./StyleContextBar";
 export { useCollapsedSections } from "./useCollapsedSections";
 export { useEditorPanel, type EditorPanelController } from "./useEditorPanel";
+export { useFormHistoryShortcuts } from "./useFormHistoryShortcuts";
+export { useTreeExpansion } from "./useTreeExpansion";
 export type {
   ElementAction,
   ElementCrumb,

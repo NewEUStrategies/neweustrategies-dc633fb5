@@ -1,8 +1,9 @@
-import { Monitor, Tablet, Smartphone, Undo, Redo, Sun, Moon } from "@/lib/lucide-shim";
+import { Monitor, Tablet, Smartphone, Sun, Moon } from "@/lib/lucide-shim";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import type { Device, Mode } from "@/lib/builder/types";
 import { EditorLangSwitch } from "@/components/admin/atoms/EditorLangSwitch";
+import { HistoryButtons } from "@/components/admin/editor-panel";
 
 export function Toolbar({
   lang,
@@ -76,24 +77,7 @@ export function Toolbar({
           ))}
         </div>
       </div>
-      <div className="flex items-center gap-1">
-        <button
-          onClick={onUndo}
-          disabled={!canUndo}
-          className="cms-tb-btn"
-          title={t("builder.chrome.undo")}
-        >
-          <Undo />
-        </button>
-        <button
-          onClick={onRedo}
-          disabled={!canRedo}
-          className="cms-tb-btn"
-          title={t("builder.chrome.redo")}
-        >
-          <Redo />
-        </button>
-      </div>
+      <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
     </div>
   );
 }

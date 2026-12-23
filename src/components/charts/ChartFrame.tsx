@@ -433,7 +433,7 @@ export function ChartFrame({
 
   const sourceList =
     sources.length > 0 ? (
-      <ol className="m-0 list-none p-0">
+      <ol role="list" className="m-0 list-none p-0">
         {sources.map((source, i) => (
           <li key={source.id} className="mb-1.5">
             <span className="mr-1 font-semibold tabular-nums">[{footnoteNumber(source, i)}]</span>
@@ -792,7 +792,7 @@ export interface ChartNote {
 export function ChartNotes({ notes }: { notes: readonly ChartNote[] }) {
   if (notes.length === 0) return null;
   return (
-    <ul className="mt-2 space-y-1 text-xs">
+    <ul role="list" className="mt-2 space-y-1 text-xs">
       {notes.map((note) => (
         <li
           key={note.key}

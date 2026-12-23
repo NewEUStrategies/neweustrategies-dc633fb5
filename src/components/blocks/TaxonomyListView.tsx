@@ -85,7 +85,7 @@ export function TaxonomyListView({ kind, lang, showCount, layout, limit }: Props
   }
 
   return (
-    <ul className="not-prose m-0 p-0 list-none space-y-1">
+    <ul role="list" className="not-prose m-0 p-0 list-none space-y-1">
       {items.map((it) => (
         <li key={it.href} className="flex items-center justify-between gap-2">
           <AppLink href={it.href} className="text-foreground hover:text-primary text-sm">

@@ -18,6 +18,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { blockSpacing } from "@/components/blocks/renderer/data";
 import { isTextEntryBlockType } from "@/lib/blocks/focus";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { newBlockId, type Block } from "@/lib/blocks/types";
@@ -146,7 +147,8 @@ const BlockRow = memo(function BlockRow({ block, active, selected, nested }: Row
   };
 
   return (
-    <div data-block-type={type}>
+    // Podgląd rysuje odstęp sam (kod strony); edytorowi w kanwie daje go wiersz.
+    <div data-block-type={type} {...(isPreviewedBlock(type) ? undefined : blockSpacing(block))}>
       <SortableBlockItem
         id={id}
         label={label}
