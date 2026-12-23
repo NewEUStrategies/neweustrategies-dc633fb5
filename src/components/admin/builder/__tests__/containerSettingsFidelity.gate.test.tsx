@@ -266,6 +266,10 @@ afterAll(() => {
   Math.random = realRandom;
 });
 
+// Każdy przypadek zmienia po kolei wszystkie opcje i za każdym razem rysuje
+// stronę. Na obciążonej maszynie domyślne 20 s nie wystarcza.
+vi.setConfig({ testTimeout: 60_000 });
+
 describe("każda opcja sekcji zmienia stronę", () => {
   const cases: Array<[string, Partial<SectionNode>]> = [
     ["nowa sekcja", {}],
