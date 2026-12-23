@@ -14,6 +14,7 @@
 //
 // ATRAPUJEMY WYŁĄCZNIE GRANICE: klienta Supabase (sieć) i detektor ciszy (czas
 // przeglądarki). Zapytanie, zatrzask i `StyleSink` biegną prawdziwe.
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -143,5 +144,25 @@ describe("ContentAreaStyle: bez pobrania w hydratacji (P3.8 #3)", () => {
     act(() => __openInteractionOrQuietForTests());
     await waitFor(() => expect(css()).toContain("margin-bottom: 2.25rem"));
     expect(fetches()).toBe(1);
+  });
+});
+
+describe("listy w treści wpisu", () => {
+  // Kroki, FAQ, oś czasu i cennik to listy bloków (`role="list"`). Wcięcie i
+  // punktory z tekstu ściskały ich treść do kilkudziesięciu pikseli.
+  it("punktory i wcięcia z tekstu nie wchodzą w listy bloków", () => {
+    mount(client);
+    const sheet = `${readFileSync("src/styles.css", "utf8")}${css()}`.replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const rules = sheet.match(/[^{}]*\b(?:ul|ol)\b[^{}]*\{[^{}]*\}/g) ?? [];
+    const indenting = rules.filter(
+      (rule) =>
+        /\.(?:blocks-content|cms-rich-content)/.test(rule) &&
+        /[{;]\s*(?:padding|padding-left|padding-inline-start|display)\s*:(?!\s*none)/.test(rule),
+    );
+    expect(indenting.length).toBeGreaterThan(3);
+    for (const rule of indenting) expect(rule).toContain('[role="list"]');
   });
 });

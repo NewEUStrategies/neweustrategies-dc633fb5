@@ -341,7 +341,8 @@ html body[data-scroll-locked] {
     overscroll-behavior-inline: contain;
   }
 
-  :is(.blocks-content, .single-post-content, .post-content) :is(ul, ol) {
+  /* `role="list"` = lista bloku (kroki, FAQ, cennik), nie punkty w tekście. */
+  :is(.blocks-content, .single-post-content, .post-content) :is(ul, ol):where(:not([role="list"])) {
     padding-inline-start: 1.25rem;
   }
 }
