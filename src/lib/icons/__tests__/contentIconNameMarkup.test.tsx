@@ -223,7 +223,28 @@ function alertBarElement(icon: string, style = "brand"): ReactElement {
 interface Site {
   id: string;
   element: (name: string) => ReactElement;
+  /** Zamierzona zmiana OBUDOWY ikony, cofana przed porównaniem z bazą. */
+  asBase?: (html: string) => string;
 }
+
+/**
+ * Newsletter z ikoną otwiera okienko z formularzem (grudzień 2026). Na bazie był
+ * odnośnikiem do `#newsletter`, którego nie ma na żadnej zwykłej stronie.
+ */
+const newsletterTriggerAsLink = (html: string): string =>
+  html
+    .replace(
+      /<button type="button" class="([^"]*) cursor-pointer"( style="[^"]*")( title="[^"]*") aria-haspopup="dialog" aria-expanded="false">/,
+      '<a href="#newsletter" class="$1"$2$3>',
+    )
+    .replace("</button>", "</a>");
+
+/** Nagłówek bez adresu nie jest już linkiem; na bazie prowadził do `#`. */
+const headingAsDeadLink = (html: string): string =>
+  html.replace(
+    /(<div class="space-y-1">)(<span class="inline-flex items-center gap-2 ">.*<\/span>)(<\/div><\/div>)$/s,
+    '$1<a class="hover:opacity-80 transition" href="#">$2</a>$3',
+  );
 
 const SITES: Site[] = [
   {
@@ -260,10 +281,12 @@ const SITES: Site[] = [
     id: "newsletter (wariant icon)",
     element: (n) =>
       widgetElement("newsletter", { variant: "icon", title_pl: "Newsletter", iconName: n }),
+    asBase: newsletterTriggerAsLink,
   },
   {
     id: "heading",
     element: (n) => widgetElement("heading", { text_pl: "Nagłówek", tag: "h2", iconName: n }),
+    asBase: headingAsDeadLink,
   },
   {
     id: "button",
@@ -276,7 +299,8 @@ const SITES: Site[] = [
 /** Render odporny na wyjątek: nazwa wywracająca render to też wynik. */
 function safeRender(site: Site, name: string): string {
   try {
-    return renderToString(site.element(name));
+    const html = renderToString(site.element(name));
+    return site.asBase ? site.asBase(html) : html;
   } catch (error) {
     return `!błąd: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
   }
