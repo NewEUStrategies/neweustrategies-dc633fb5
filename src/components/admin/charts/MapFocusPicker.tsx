@@ -1,13 +1,14 @@
 // Jedno albo dwa państwa zamiast całego regionu, z granicami administracyjnymi
 // i wartościami regionów. Wspólny dla map w obu edytorach i na pulpicie.
 import { lazy, Suspense, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import "@/lib/i18n-map-editor";
 import { ChoiceSelect } from "@/components/admin/editor-panel/fields/ChoiceSelect";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { chartLangFrom } from "@/lib/charts/format";
 import { MAP_DETAIL_CODES, countryLabel, parseMapFocus } from "@/lib/charts/mapFocus";
-import { useLang } from "@/lib/i18n/useLang";
 import { useChartEditorT } from "./chartEditorI18n";
 
 const MapDivisionEditor = lazy(() => import("./MapDivisionEditor"));
@@ -32,7 +33,7 @@ export function MapFocusPicker({
   onDivisionDataChange,
 }: Props) {
   const t = useChartEditorT();
-  const lang = useLang();
+  const lang = chartLangFrom(useTranslation().i18n.language);
   const [editing, setEditing] = useState(false);
   const [first = "", second = ""] = parseMapFocus(value);
   const countries = useMemo(
