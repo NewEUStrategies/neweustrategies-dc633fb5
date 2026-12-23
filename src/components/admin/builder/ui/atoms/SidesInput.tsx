@@ -1,8 +1,8 @@
 // Atom: cztery strony jednej wartości (odstęp, grubość ramki, zaokrąglenie).
 import { useTranslation } from "react-i18next";
 import { useFieldLabel } from "@/components/ui/fieldLabel";
-import { Input } from "@/components/ui/input";
 import type { BoxSides } from "@/lib/builder/types";
+import { ClampedNumberInput } from "./ClampedNumberInput";
 import "@/lib/i18n-builder";
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
@@ -25,17 +25,13 @@ export function SidesInput({
         const name = `${t(`builder.common.${side}`)} (${suffix})`;
         return (
           <div key={side} className="min-w-0">
-            <Input
-              type="number"
-              aria-label={name}
-              value={value?.[side] ?? ""}
-              onChange={(e) =>
-                onChange({
-                  ...value,
-                  [side]: e.target.value === "" ? undefined : Number(e.target.value),
-                })
-              }
-              className="h-8 px-2 text-xs"
+            <ClampedNumberInput
+              ariaLabel={name}
+              value={value?.[side]}
+              min={0}
+              allowEmpty
+              onCommit={(next) => onChange({ ...value, [side]: next })}
+              className="px-2"
             />
             <div
               aria-hidden

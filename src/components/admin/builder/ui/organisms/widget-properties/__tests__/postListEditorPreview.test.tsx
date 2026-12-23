@@ -21,6 +21,7 @@ import {
   CAROUSEL_AUTOPLAY_MIN_MS,
 } from "@/lib/builder/postListCarousel";
 import { PostListEditor } from "../PostListEditor";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
@@ -366,33 +367,32 @@ describe("PostListEditor - podgląd znosi puste odpowiedzi bazy", () => {
 describe("PostListEditor - odstęp autoodtwarzania karuzeli", () => {
   it("pole odstępu pojawia się dopiero po włączeniu autoodtwarzania", () => {
     const off = renderEditor({ variant: "card", autoplay: false }, "pl", "carousel");
-    expect(off.container.querySelectorAll('input[step="500"]')).toHaveLength(0);
+    expect(off.queryByLabelText("builder.postListEditor.autoplayInterval")).toBeNull();
     off.unmount();
 
     const on = renderEditor({ variant: "card", autoplay: true }, "pl", "carousel");
-    expect(on.container.querySelectorAll('input[step="500"]')).toHaveLength(1);
+    expect(on.getByLabelText("builder.postListEditor.autoplayInterval")).toBeInTheDocument();
   });
 
   it("odstęp jest przycinany do zakresu, a pustka wraca do wartości domyślnej", () => {
-    const { container, written } = renderEditor(
+    const { getByLabelText, written } = renderEditor(
       { variant: "card", autoplay: true, autoplayIntervalMs: 4000 },
       "pl",
       "carousel",
     );
-    const field = container.querySelector<HTMLInputElement>('input[step="500"]');
-    if (!field) throw new Error("test: brak pola odstępu autoodtwarzania");
-    expect(field.value).toBe("4000");
+    const field = getByLabelText("builder.postListEditor.autoplayInterval");
+    expect(field).toHaveValue("4000");
 
-    fireEvent.change(field, { target: { value: "9000" } });
+    enterNumber(field, "9000");
     expect(written.at(-1)).toEqual(["autoplayIntervalMs", 9000]);
     // Poniżej minimum karuzela przeskakiwałaby szybciej, niż da się przeczytać.
-    fireEvent.change(field, { target: { value: "200" } });
+    enterNumber(field, "200");
     expect(written.at(-1)).toEqual(["autoplayIntervalMs", CAROUSEL_AUTOPLAY_MIN_MS]);
-    fireEvent.change(field, { target: { value: "999999" } });
+    enterNumber(field, "999999");
     expect(written.at(-1)).toEqual(["autoplayIntervalMs", CAROUSEL_AUTOPLAY_MAX_MS]);
     // Puste pole to brak wartości, nie zero - zero zatrzymałoby karuzelę
     // w pętli bez przerwy.
-    fireEvent.change(field, { target: { value: "0" } });
+    enterNumber(field, "");
     expect(written.at(-1)).toEqual(["autoplayIntervalMs", CAROUSEL_AUTOPLAY_DEFAULT_MS]);
   });
 });

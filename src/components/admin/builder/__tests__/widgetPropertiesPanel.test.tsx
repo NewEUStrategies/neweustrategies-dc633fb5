@@ -26,6 +26,7 @@ import type { WidgetNode } from "@/lib/builder/types";
 import { WIDGETS, makeWidget } from "@/lib/builder/registry";
 import { themedColorStyle } from "@/test/builder/panels";
 import { WidgetProperties } from "../WidgetProperties";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
@@ -407,7 +408,9 @@ describe("WidgetProperties - przejazd po WSZYSTKICH typach widgetów", () => {
           fireEvent.click(field);
           continue;
         }
-        fireEvent.change(field, { target: { value: field.type === "number" ? "8" : "wartość" } });
+        fireEvent.change(field, {
+          target: { value: field.getAttribute("role") === "spinbutton" ? "8" : "wartość" },
+        });
       }
       for (const select of container.querySelectorAll<HTMLSelectElement>("select")) {
         const options = Array.from(select.querySelectorAll("option"));
@@ -525,7 +528,7 @@ describe("WidgetProperties - rozmiary pól formularza", () => {
     await pumpFrame();
     fireEvent.change(sizeInput("descriptionSize"), { target: { value: "26" } });
     expect(node()?.content.descriptionSize).toBe(26);
-    fireEvent.change(sizeInput("descriptionSize"), { target: { value: "" } });
+    enterNumber(sizeInput("descriptionSize"), "");
     // Puste pole to powrót do rozmiaru dziedziczonego, a nie zero.
     expect(node()?.content.descriptionSize).toBeUndefined();
     expect(node()?.content && "descriptionSize" in node()!.content).toBe(false);
@@ -666,10 +669,10 @@ describe("WidgetProperties - zakładka zaawansowana", () => {
     openAdvanced();
     fireEvent.click(buttonByText("builder.widgetProps.widthPixels"));
     const input = fieldInput("builder.widgetProps.widthPixelValue");
-    fireEvent.change(input, { target: { value: "99999" } });
+    enterNumber(input, "99999");
     // Bez przycięcia widget wyjeżdżałby poza dokument.
     expect(node()?.advanced?.width).toEqual({ desktop: 4000 });
-    fireEvent.change(input, { target: { value: "1" } });
+    enterNumber(input, "1");
     expect(node()?.advanced?.width).toEqual({ desktop: 8 });
   });
 
@@ -793,7 +796,7 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
     );
     openStyleTab();
     const label = Array.from(document.querySelectorAll<HTMLElement>("label")).find(
-      (el) => el.textContent?.trim() === "Border radius (hover)",
+      (el) => el.textContent?.trim() === "builder.hover.radius",
     );
     const input = label?.parentElement?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("test: brak pola zaokrąglenia hoveru");
@@ -879,12 +882,12 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
     fireEvent.click(screen.getByLabelText("builder.widgetProps.decreaseHeight"));
     expect(read()).toBe(200);
     const input = fieldInput("builder.widgetProps.dimensionsDesktopPx");
-    fireEvent.change(input, { target: { value: "99999" } });
+    enterNumber(input, "99999");
     // Widget wyższy niż dokument to nie ustawienie, to pomyłka.
     expect(read()).toBe(2400);
-    fireEvent.change(input, { target: { value: "1" } });
+    enterNumber(input, "1");
     expect(read()).toBe(40);
-    fireEvent.change(input, { target: { value: "" } });
+    enterNumber(input, "");
     expect(read()).toBe(40);
   });
 
@@ -999,7 +1002,7 @@ describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
     if (!percent) throw new Error("test: brak trybu procentowego");
     fireEvent.click(percent);
     const before = seen.length;
-    const input = document.querySelector<HTMLInputElement>('input[type="number"]');
+    const input = document.querySelector<HTMLInputElement>('input[role="spinbutton"]');
     if (!input) throw new Error("test: brak suwaka");
     fireEvent.change(input, { target: { value: "" } });
     // Puste pole w trakcie pisania nie może zapisać NaN do dokumentu.

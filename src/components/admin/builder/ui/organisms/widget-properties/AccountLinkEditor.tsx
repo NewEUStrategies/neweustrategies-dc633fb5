@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { toJson } from "@/lib/builder/types";
 import type { WidgetNode, Json } from "@/lib/builder/types";
 import { PropField, ItemFrame } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { ListShell } from "./ListShell";
 import { itemsOf, type Item } from "./shared";
 import { ACCOUNT_PRESETS } from "@/components/builder/organisms/widget-view/AccountMenuWidget";
@@ -122,19 +123,22 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.accountLinkEditor.width")}>
-            <Input
-              type="number"
-              className="h-8 text-xs"
+            <ClampedNumberInput
               value={typeof c.panelWidth === "number" ? c.panelWidth : 280}
-              onChange={(e) => setContent("panelWidth", Number(e.target.value) || 280)}
+              min={160}
+              max={640}
+              step={10}
+              allowEmpty
+              onCommit={(next) => setContent("panelWidth", next ?? 280)}
             />
           </PropField>
           <PropField label={t("builder.accountLinkEditor.radius")}>
-            <Input
-              type="number"
-              className="h-8 text-xs"
+            <ClampedNumberInput
               value={typeof c.panelRadius === "number" ? c.panelRadius : 12}
-              onChange={(e) => setContent("panelRadius", Number(e.target.value) || 0)}
+              min={0}
+              max={48}
+              allowEmpty
+              onCommit={(next) => setContent("panelRadius", next ?? 12)}
             />
           </PropField>
           <PropField label={t("builder.accountLinkEditor.panelBg")}>

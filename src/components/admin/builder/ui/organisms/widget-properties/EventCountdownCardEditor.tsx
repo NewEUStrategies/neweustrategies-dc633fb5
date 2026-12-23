@@ -6,6 +6,7 @@ import { getBool, getNum } from "@/components/builder/organisms/widget-view/fram
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { PropField } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { ImageSlot } from "./ImageSlot";
 import { EventCountdownEditor } from "./EventCountdownEditor";
 import { Image as ImageIcon } from "lucide-react";
@@ -72,12 +73,11 @@ export function EventCountdownCardEditor({ c, lang, setContent }: Props) {
                 : undefined
             }
           >
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={attendees || undefined}
               min={0}
-              value={attendees || ""}
-              onChange={(e) => setContent("attendees", attendeesOf(Number(e.target.value) || 0))}
-              className="h-8 text-xs"
+              allowEmpty
+              onCommit={(next) => setContent("attendees", next ?? 0)}
             />
           </PropField>
         ) : null}

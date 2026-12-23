@@ -25,6 +25,7 @@ import type { Json, WidgetContent } from "@/lib/builder/types";
 // słownik zamyka cykl importów i test wisi bez komunikatu.
 
 import { AuthorDisplayControl } from "../AuthorDisplayControl";
+import { enterNumber } from "@/test/numberField";
 
 function renderControl(
   c: WidgetContent = {},
@@ -96,8 +97,8 @@ describe("AuthorDisplayControl - pola zależne od stanu", () => {
     renderControl();
     const nameSize = screen.getByLabelText("Rozmiar czcionki autora (px)");
     const avatarSize = screen.getByLabelText("Rozmiar zdjęcia autora (px)");
-    expect(nameSize).toHaveValue(12);
-    expect(avatarSize).toHaveValue(20);
+    expect(nameSize).toHaveValue("12");
+    expect(avatarSize).toHaveValue("20");
   });
 
   it("etykieta pojawia się WYŁĄCZNIE bez zdjęcia (wtedy byline to sam tekst)", () => {
@@ -155,7 +156,7 @@ describe("AuthorDisplayControl - zapis rozmiarów", () => {
     ["rozmiar zdjęcia", "Rozmiar zdjęcia autora (px)", "authorAvatarSizePx", 20],
   ])("wyczyszczenie pola wraca do wartości domyślnej: %s", (_label, field, key, fallback) => {
     const { written } = renderControl({ authorSizePx: 22, authorAvatarSizePx: 60 });
-    fireEvent.change(screen.getByLabelText(field), { target: { value: "" } });
+    enterNumber(screen.getByLabelText(field), "");
     // Pusty rozmiar autora nie może zostać w dokumencie jako `undefined`:
     // renderer wstawiłby wtedy `undefinedpx` do arkusza instancji. Zamiast tego
     // wracamy do wartości bazowej.
@@ -164,8 +165,8 @@ describe("AuthorDisplayControl - zapis rozmiarów", () => {
 
   it("baseline widgetu nadpisuje wartości globalne w polach i w resecie", () => {
     const { written } = renderControl({}, { nameSizePx: 16, avatarSizePx: 40 });
-    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue(16);
-    expect(screen.getByLabelText("Rozmiar zdjęcia autora (px)")).toHaveValue(40);
+    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue("16");
+    expect(screen.getByLabelText("Rozmiar zdjęcia autora (px)")).toHaveValue("40");
     fireEvent.click(screen.getByRole("button", { name: /Przywróć domyślne/ }));
     // „Przywróć” musi wrócić do baseline WIDGETU (np. slider ma większe
     // zdjęcie), a nie do globalnych 12/20.
@@ -241,7 +242,7 @@ describe("AuthorDisplayControl - etykieta autora", () => {
 describe("AuthorDisplayControl - wpisany rozmiar widać w kanwie i podglądzie", () => {
   it("pole rozmiaru jest widoczne także w trybie „tytuł minus 2 px” (z podpowiedzią)", () => {
     renderControl({ authorSizeRelativeToTitle: true });
-    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue(12);
+    expect(screen.getByLabelText("Rozmiar czcionki autora (px)")).toHaveValue("12");
     expect(screen.getByText(/Wpisana wartość wyłącza/)).toBeInTheDocument();
   });
 
@@ -253,7 +254,7 @@ describe("AuthorDisplayControl - wpisany rozmiar widać w kanwie i podglądzie",
     expect(setContent).toHaveBeenCalledWith("authorSizePx", 11);
     expect(setContent).toHaveBeenLastCalledWith("authorSizeRelativeToTitle", false);
 
-    fireEvent.change(field, { target: { value: "" } });
+    enterNumber(field, "");
     expect(setContent).toHaveBeenCalledWith("authorSizePx", 12);
     expect(setContent).toHaveBeenLastCalledWith("authorSizeRelativeToTitle", true);
   });
@@ -285,7 +286,7 @@ describe("AuthorDisplayControl - pole nie przeskakuje pod palcami", () => {
       fireEvent.change(field, { target: { value: typedSoFar } });
       expect(field.value).toBe(typedSoFar);
     }
-    expect(field).toHaveValue(Number(value));
+    expect(field).toHaveValue(value);
   });
 
   it("wpisany rozmiar zdjęcia (także bazowe 20 px) zapisuje znacznik dosłowności", () => {
@@ -294,7 +295,7 @@ describe("AuthorDisplayControl - pole nie przeskakuje pod palcami", () => {
     fireEvent.change(field, { target: { value: "20" } });
     expect(setContent).toHaveBeenCalledWith("authorAvatarSizePx", 20);
     expect(setContent).toHaveBeenLastCalledWith("authorAvatarSizeExact", true);
-    fireEvent.change(field, { target: { value: "" } });
+    enterNumber(field, "");
     expect(setContent).toHaveBeenLastCalledWith("authorAvatarSizeExact", false);
   });
 

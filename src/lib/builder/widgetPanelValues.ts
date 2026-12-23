@@ -160,25 +160,6 @@ export function clampFormElementSize(next: number, min: number, max: number): nu
 }
 
 /**
- * Interpretuje to, co redaktor WPISAŁ w pole rozmiaru.
- *
- * Trzy wyniki, bo trzy różne intencje:
- *  - `{ kind: "clear" }`  - pole wyczyszczone: ustawienie wraca do „auto",
- *    czyli klucz ma zostać USUNIĘTY z treści (nie zapisany jako 0);
- *  - `{ kind: "ignore" }` - wpis nie jest liczbą: zostawiamy poprzednią wartość,
- *    zamiast zapisywać `NaN` (to trafiłoby do CSS jako `NaNpx`);
- *  - `{ kind: "set" }`    - liczba, przycięta do zakresu pola.
- */
-export type SizeCommit = { kind: "clear" } | { kind: "ignore" } | { kind: "set"; value: number };
-
-export function commitSizeInput(raw: string, min: number, max: number): SizeCommit {
-  if (raw.trim() === "") return { kind: "clear" };
-  const next = Number(raw);
-  if (Number.isNaN(next)) return { kind: "ignore" };
-  return { kind: "set", value: clampFormElementSize(next, min, max) };
-}
-
-/**
  * Krok przyciskiem +/-. Krok z „auto" startuje od AKTUALNIE wyrenderowanego
  * rozmiaru, nie od `min` - inaczej pierwsze kliknięcie widocznie zeskakiwało
  * drobne rozmiary tekstu na wartość minimalną pola.

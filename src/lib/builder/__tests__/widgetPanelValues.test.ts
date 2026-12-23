@@ -20,7 +20,6 @@ import {
   seedWidthForMode,
   writeWidgetWidth,
   clampFormElementSize,
-  commitSizeInput,
   bumpSize,
   type WidgetWidthMode,
 } from "../widgetPanelValues";
@@ -300,39 +299,6 @@ describe("clampFormElementSize", () => {
 
   it("zaokrąglenie zachodzi PRZED przycięciem do granicy", () => {
     expect(clampFormElementSize(40.4, 10, 40)).toBe(40);
-  });
-});
-
-describe("commitSizeInput", () => {
-  it("pusty wpis znaczy „wróć do auto”, nie „ustaw zero”", () => {
-    // Kluczowa różnica: `clear` prowadzi do USUNIĘCIA klucza z treści widgetu.
-    // Zapis zera dałby element o zerowym rozmiarze.
-    expect(commitSizeInput("", 10, 40)).toEqual({ kind: "clear" });
-    expect(commitSizeInput("   ", 10, 40)).toEqual({ kind: "clear" });
-  });
-
-  it("wpis NIELICZBOWY jest ignorowany, nie zapisywany jako NaN", () => {
-    // `NaN` doszedłby do CSS jako `NaNpx` i element traciłby rozmiar.
-    expect(commitSizeInput("abc", 10, 40)).toEqual({ kind: "ignore" });
-    expect(commitSizeInput("12px", 10, 40)).toEqual({ kind: "ignore" });
-  });
-
-  it("liczba jest zapisywana po przycięciu", () => {
-    expect(commitSizeInput("25", 10, 40)).toEqual({ kind: "set", value: 25 });
-    expect(commitSizeInput("100", 10, 40)).toEqual({ kind: "set", value: 40 });
-    expect(commitSizeInput("1", 10, 40)).toEqual({ kind: "set", value: 10 });
-  });
-
-  it("zero jest liczbą POPRAWNĄ (przyciętą do minimum), nie czyszczeniem", () => {
-    expect(commitSizeInput("0", 10, 40)).toEqual({ kind: "set", value: 10 });
-  });
-
-  it("ułamek jest zaokrąglany", () => {
-    expect(commitSizeInput("20.6", 10, 40)).toEqual({ kind: "set", value: 21 });
-  });
-
-  it("wartość ujemna wjeżdża na minimum, a nie jest ignorowana", () => {
-    expect(commitSizeInput("-5", 10, 40)).toEqual({ kind: "set", value: 10 });
   });
 });
 

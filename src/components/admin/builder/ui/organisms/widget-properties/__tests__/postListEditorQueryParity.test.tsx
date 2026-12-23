@@ -67,6 +67,7 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { PostListEditor } from "../PostListEditor";
 import { postListOrderColumn, postListVariantHasByline } from "@/lib/builder/postListQuery";
+import { enterNumber } from "@/test/numberField";
 
 const VARIANTS = [
   "card",
@@ -261,9 +262,9 @@ describe("PostListEditor - autoodtwarzanie karuzeli", () => {
   it("tempo slajdu pojawia sie dopiero po wlaczeniu i jest domykane do zakresu", () => {
     const { setContent } = renderEditor({ autoplay: true }, { widgetType: "carousel" });
     const input = screen.getByDisplayValue("5000");
-    fireEvent.change(input, { target: { value: "100" } });
+    enterNumber(input, "100");
     expect(setContent).toHaveBeenCalledWith("autoplayIntervalMs", 1500);
-    fireEvent.change(input, { target: { value: "999999" } });
+    enterNumber(input, "999999");
     expect(setContent).toHaveBeenCalledWith("autoplayIntervalMs", 30000);
   });
 

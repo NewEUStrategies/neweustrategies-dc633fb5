@@ -40,14 +40,16 @@ describe("PropField", () => {
         <input aria-label="pole" />
       </PropField>,
     );
-    const wrapper = () => container.firstElementChild as HTMLElement;
-    expect(wrapper().className).toContain("flex");
+    // Podpowiedź stoi pod wierszem, więc `flex` ma wiersz, a nie całe pole.
+    const row = () => container.querySelector("label")?.parentElement;
+    expect(row()?.className).toContain("flex");
     rerender(
       <PropField label="Widoczne">
         <input aria-label="pole" />
       </PropField>,
     );
-    expect(wrapper().className).toContain("space-y-1");
+    expect(row()?.className).toContain("space-y-1");
+    expect(row()?.className).not.toContain("flex");
   });
 
   it("etykieta może być węzłem, nie tylko napisem", () => {

@@ -38,7 +38,6 @@ import {
   StyleContextBar,
   setPanelSectionOpen,
 } from "@/components/admin/editor-panel";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -48,6 +47,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { PropField, ColorField, StepperInput } from "./ui/atoms";
+import { ClampedNumberInput } from "./ui/atoms/ClampedNumberInput";
 import { PositionAnchor } from "./ui/atoms/PositionAnchor";
 import { SpacingControl } from "./ui/molecules/SpacingControl";
 import { TypographyControl } from "./ui/molecules/TypographyControl";
@@ -68,7 +68,6 @@ import {
   widgetWidthValue as widgetWidthValueOf,
   seedWidthForMode,
   writeWidgetWidth,
-  commitSizeInput,
   bumpSize,
   type WidgetWidthMode,
   type DesktopHeight,
@@ -120,6 +119,10 @@ import {
   useImageIntrinsicCapture,
   type ImageIntrinsicCapture,
 } from "./ui/organisms/widget-properties/useImageIntrinsicCapture";
+
+/** Wymiar w pikselach; dokument dopuszcza też dowolną wartość CSS, której pole liczbowe nie pokaże. */
+const pixels = (value: number | string | undefined): number | undefined =>
+  typeof value === "number" ? value : undefined;
 
 interface Props {
   widget: WidgetNode;
@@ -619,7 +622,7 @@ export function WidgetProperties({
                       />
                     </PropField>
                   </div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     {t("builder.widgetProps.badgeHint")}
                   </div>
                 </PanelSection>
@@ -756,24 +759,20 @@ export function WidgetProperties({
                         : t("builder.widgetProps.widthPixelValue")
                     }
                   >
-                    <StepperInput
-                      value={String(widgetWidthValue)}
+                    <ClampedNumberInput
+                      value={widgetWidthValue}
                       min={widgetWidthMode === "percent" ? 1 : 8}
                       max={widgetWidthMode === "percent" ? 100 : 4000}
-                      onChange={(value) => {
-                        const numeric = typeof value === "number" ? value : Number(value);
-                        if (!Number.isFinite(numeric)) return;
-                        if (widgetWidthMode === "percent") {
-                          const percent = Math.max(1, Math.min(100, numeric));
-                          setWidgetWidth(`${percent}%`);
-                        } else {
-                          setWidgetWidth(Math.max(8, Math.min(4000, numeric)));
-                        }
+                      precision={2}
+                      stepper
+                      onCommit={(next) => {
+                        if (next === undefined) return;
+                        setWidgetWidth(widgetWidthMode === "percent" ? `${next}%` : next);
                       }}
                     />
                   </PropField>
                 )}
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {t("builder.widgetProps.widthDeviceHint", {
                     device: t(`builder.devices.${device}`),
                   })}
@@ -806,7 +805,7 @@ export function WidgetProperties({
                     },
                   ]}
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {t("builder.widgetProps.adjacentHint")}
                 </p>
               </PanelSection>
@@ -818,22 +817,18 @@ export function WidgetProperties({
                 modified={hasInnerLayout}
               >
                 <PropField label={t("builder.widgetProps.maxContentWidth")}>
-                  <Input
-                    type="number"
+                  <ClampedNumberInput
+                    value={pixels(widget.advanced?.contentMaxWidth)}
                     min={0}
+                    step={10}
+                    allowEmpty
                     placeholder={t("builder.widgetProps.fullWidth")}
-                    value={
-                      typeof widget.advanced?.contentMaxWidth === "number"
-                        ? widget.advanced.contentMaxWidth
-                        : ""
-                    }
-                    onChange={(e) =>
+                    onCommit={(next) =>
                       setAdvanced((a) => {
-                        const n = e.target.value === "" ? undefined : Number(e.target.value);
-                        a.contentMaxWidth = n && n > 0 ? n : undefined;
+                        // Szerokość 0 schowałaby treść - znaczy „bez ograniczenia".
+                        a.contentMaxWidth = next || undefined;
                       })
                     }
-                    className="h-8 text-xs"
                   />
                 </PropField>
                 <PropField label={t("builder.widgetProps.contentAlign")}>
@@ -853,25 +848,19 @@ export function WidgetProperties({
                   />
                 </PropField>
                 <PropField label={t("builder.widgetProps.itemGap")}>
-                  <Input
-                    type="number"
+                  <ClampedNumberInput
+                    value={pixels(widget.advanced?.contentGap)}
                     min={0}
+                    allowEmpty
                     placeholder={t("builder.widgetProps.defaultPh")}
-                    value={
-                      typeof widget.advanced?.contentGap === "number"
-                        ? widget.advanced.contentGap
-                        : ""
-                    }
-                    onChange={(e) =>
+                    onCommit={(next) =>
                       setAdvanced((a) => {
-                        const n = e.target.value === "" ? undefined : Number(e.target.value);
-                        a.contentGap = typeof n === "number" && n >= 0 ? n : undefined;
+                        a.contentGap = next;
                       })
                     }
-                    className="h-8 text-xs"
                   />
                 </PropField>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {t("builder.widgetProps.contentInsideHint")}
                 </p>
               </PanelSection>
@@ -941,7 +930,6 @@ function WidgetHeightControl({
 }) {
   const { t } = useTranslation();
   const isAuto = value === "auto";
-  const numeric = typeof value === "number" ? value : "";
   const setFixedHeight = (next: number) => onChange(clampWidgetHeight(next));
   const disabled = !!disabledReason;
   return (
@@ -1007,28 +995,22 @@ function WidgetHeightControl({
                 variant="outline"
                 size="icon"
                 className="size-8 shrink-0 rounded-md"
-                onClick={() => setFixedHeight(Number(numeric) - 10)}
+                onClick={() => setFixedHeight(value - 10)}
                 aria-label={t("builder.widgetProps.decreaseHeight")}
                 title={t("builder.widgetProps.decreaseHeight")}
               >
                 <Minus className="size-3.5" />
               </Button>
               <div className="relative min-w-0 flex-1">
-                <Input
-                  type="number"
+                <ClampedNumberInput
+                  value={value}
                   min={40}
                   max={2400}
                   step={10}
-                  value={numeric}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    if (raw === "") return;
-                    const n = Number(raw);
-                    if (Number.isFinite(n) && n > 0) setFixedHeight(Math.round(n));
-                  }}
-                  className="h-8 pr-7 text-xs"
+                  onCommit={(next) => next !== undefined && setFixedHeight(next)}
+                  className="pr-7"
                 />
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
                   px
                 </span>
               </div>
@@ -1037,7 +1019,7 @@ function WidgetHeightControl({
                 variant="outline"
                 size="icon"
                 className="size-8 shrink-0 rounded-md"
-                onClick={() => setFixedHeight(Number(numeric) + 10)}
+                onClick={() => setFixedHeight(value + 10)}
                 aria-label={t("builder.widgetProps.increaseHeight")}
                 title={t("builder.widgetProps.increaseHeight")}
               >
@@ -1130,11 +1112,6 @@ function FormElementSizeField({
   const { t } = useTranslation();
   const numericValue = typeof value === "number" ? value : null;
   const isAuto = numericValue === null;
-  const commit = (raw: string) => {
-    const outcome = commitSizeInput(raw, min, max);
-    if (outcome.kind === "ignore") return;
-    onChange(outcome.kind === "clear" ? null : outcome.value);
-  };
   const bump = (delta: number) => onChange(bumpSize(numericValue, effectivePx, delta, min, max));
 
   return (
@@ -1144,7 +1121,7 @@ function FormElementSizeField({
           {label}
           {isAuto && (
             <span
-              className="rounded bg-muted px-1 py-px text-[8px] font-bold uppercase tracking-wider text-muted-foreground"
+              className="rounded bg-muted px-1 py-px text-[10px] font-medium text-muted-foreground"
               title={t("builder.widgetProps.noOverridePx", { px: effectivePx })}
             >
               auto
@@ -1162,14 +1139,15 @@ function FormElementSizeField({
         >
           <Minus className="h-3 w-3" />
         </button>
-        <Input
-          type="number"
+        <ClampedNumberInput
+          value={numericValue ?? undefined}
           min={min}
           max={max}
-          value={value}
+          allowEmpty
+          emptyStart={effectivePx}
           placeholder={String(effectivePx)}
-          onChange={(e) => commit(e.target.value)}
-          className="h-8 text-center text-xs tabular-nums"
+          onCommit={(next) => onChange(next ?? null)}
+          className="text-center tabular-nums"
         />
         <button
           type="button"

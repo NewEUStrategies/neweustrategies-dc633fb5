@@ -20,6 +20,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Json, WidgetContent } from "@/lib/builder/types";
 import { SpeakersEditor } from "../SpeakersEditor";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -165,9 +166,9 @@ describe("SpeakersEditor - pola wiersza", () => {
   ])("pole liczbowe „%s” zapisuje liczbę, a pustkę jako zero", (label, key, typed, expected) => {
     const { speakers } = renderEditor({ speakers: [speaker({ [key]: 2 })] });
     const field = fieldUnder(label);
-    fireEvent.change(field, { target: { value: typed } });
+    enterNumber(field, typed);
     expect(speakers()[0]?.[key]).toBe(expected);
-    fireEvent.change(field, { target: { value: "" } });
+    enterNumber(field, "");
     expect(speakers()[0]?.[key]).toBe(0);
   });
 

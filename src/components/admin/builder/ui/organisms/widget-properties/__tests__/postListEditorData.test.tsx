@@ -17,6 +17,7 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { Json, WidgetNode } from "@/lib/builder/types";
 import { PostListEditor } from "../PostListEditor";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
@@ -232,7 +233,7 @@ describe("PostListEditor - daty i miniatury", () => {
     // wraca do domyślnej po każdym otwarciu panelu.
     expect(container.textContent).not.toContain("NaN");
     const numbers = Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+      container.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
     );
     expect(numbers.some((i) => i.value === "120")).toBe(true);
   });
@@ -298,29 +299,30 @@ describe("PostListEditor - filtry kategorii i tagów", () => {
 // Cała sekcja stoi za `variant === "numbered" || variant === "ranked"`, więc
 // w wariancie kartowym (domyślnym) żadne z tych pól nie istnieje w DOM.
 // Wewnątrz są trzy rodzaje kontrolki o różnych regułach wartości pustej:
-// rozmiar (0 = „bez własnego rozmiaru”), dwa kolory (pusto = dziedzicz)
+// rozmiar (pusto = 52 px), dwa kolory (pusto = dziedzicz)
 // i przezroczystość (0 = numer niewidoczny, wartość POPRAWNA).
 describe("PostListEditor - numeracja pozycji", () => {
   it("sekcja numeracji nie istnieje w wariancie kartowym", () => {
-    const { container } = renderEditor({ source: "dynamic", variant: "card" });
+    const { container, queryByLabelText } = renderEditor({ source: "dynamic", variant: "card" });
     expect(container.querySelector('input[type="range"]')).toBeNull();
-    expect(container.querySelector('input[min="12"][max="240"]')).toBeNull();
+    expect(queryByLabelText("builder.postListEditor.sizePx")).toBeNull();
   });
 
-  it("rozmiar numeru zjechany do zera zapisuje ZERO, nie wartość domyślną", () => {
-    const { container, last } = renderEditor({
+  it("rozmiar numeru trzyma zakres, a wyczyszczony wraca do domyślnego", () => {
+    const { getByLabelText, last } = renderEditor({
       source: "dynamic",
       variant: "numbered",
       indexSizePx: 96,
     });
-    const size = container.querySelector<HTMLInputElement>('input[min="12"][max="240"]');
-    if (!size) throw new Error("test: brak pola rozmiaru numeru");
-    expect(size.value).toBe("96");
-    fireEvent.change(size, { target: { value: "140" } });
+    const size = getByLabelText("builder.postListEditor.sizePx");
+    expect(size).toHaveValue("96");
+    enterNumber(size, "140");
     expect(last("indexSizePx")).toBe(140);
-    // Zero znaczy „rozmiar z tokenów motywu”, a nie „wróć do 52 px”.
-    fireEvent.change(size, { target: { value: "0" } });
-    expect(last("indexSizePx")).toBe(0);
+    // Zero dawało na stronie numer o rozmiarze 0 px, czyli niewidoczny.
+    enterNumber(size, "0");
+    expect(last("indexSizePx")).toBe(12);
+    enterNumber(size, "");
+    expect(last("indexSizePx")).toBe(52);
   });
 
   it.each([
@@ -364,29 +366,29 @@ describe("PostListEditor - okno popularności", () => {
   it("pole dni popularności pojawia się tylko dla sortowania po popularności", () => {
     const other = renderEditor({ source: "dynamic", orderBy: "published_at" });
     other.openAll();
-    expect(other.container.querySelector('input[min="1"][max="365"]')).toBeNull();
+    expect(other.queryByLabelText("builder.postListEditor.popularDays")).toBeNull();
     other.unmount();
 
     const popular = renderEditor({ source: "dynamic", orderBy: "popular" });
     popular.openAll();
-    expect(popular.container.querySelector('input[min="1"][max="365"]')).not.toBeNull();
+    expect(popular.getByLabelText("builder.postListEditor.popularDays")).toBeInTheDocument();
   });
 
   it("okno popularności ma dolne ograniczenie i wartość zapasową", () => {
-    const { container, openAll, last } = renderEditor({
+    const { getByLabelText, openAll, last } = renderEditor({
       source: "dynamic",
       orderBy: "popular",
       popularDays: 14,
     });
     openAll();
-    const days = container.querySelector<HTMLInputElement>('input[min="1"][max="365"]');
-    if (!days) throw new Error("test: brak pola dni popularności");
-    expect(days.value).toBe("14");
-    fireEvent.change(days, { target: { value: "60" } });
+    const days = getByLabelText("builder.postListEditor.popularDays");
+    expect(days).toHaveValue("14");
+    enterNumber(days, "60");
     expect(last("popularDays")).toBe(60);
-    // Zero dni to okno, w którym nic nie może być popularne - pole oddaje
-    // wartość domyślną, a nie zero.
-    fireEvent.change(days, { target: { value: "0" } });
+    // Zero dni to okno, w którym nic nie może być popularne.
+    enterNumber(days, "0");
+    expect(last("popularDays")).toBe(1);
+    enterNumber(days, "");
     expect(last("popularDays")).toBe(30);
   });
 });

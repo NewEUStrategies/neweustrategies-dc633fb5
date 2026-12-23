@@ -8,8 +8,9 @@
 //     z zakresami renderera (`speakersQuery`: limit 1-200 po zaokrągleniu,
 //     `SpeakersWidget`: paginacja >= 0 po zaokrągleniu).
 //  2. Liczniki i ocena wiersza mogły zapisać liczbę NIESKOŃCZONĄ („1e999") -
-//     JSON zapisuje ją jako `null`. Walidacja oceny 0-5 (komunikat przy polu
-//     i zapis mimo błędu) to decyzja produktowa i ZOSTAJE bez zmian.
+//     JSON zapisuje ją jako `null`. Wspólne pole takiego zapisu nie przyjmuje.
+//     Walidacja oceny 0-5 (komunikat przy polu i zapis mimo błędu) to decyzja
+//     produktowa i ZOSTAJE bez zmian.
 //  3. Podpowiedzi kategorii: jedna lista na język dla całego panelu, a nie
 //     jedna na wiersz i język (N wierszy = 2N identycznych list w DOM).
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -17,6 +18,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Json, WidgetContent } from "@/lib/builder/types";
 import { SpeakersEditor } from "../SpeakersEditor";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -118,11 +120,11 @@ describe("SpeakersEditor - liczby wiersza nie zapisują wartości nieskończonej
     ["Wystąpienia", "gigs"],
     ["Ocena (0-5)", "rating"],
     ["Opinie", "reviews"],
-  ])("„%s”: wpis „1e999” zapisuje zero, a nie nieskończoność", (label, key) => {
+  ])("„%s”: wpis „1e999” nie trafia do dokumentu", (label, key) => {
     const { writesOf } = renderEditor({ speakers: [speaker({ [key]: 2 })] });
-    fireEvent.change(fieldUnder(label), { target: { value: "1e999" } });
-    const rows = writesOf("speakers").at(-1) as Row[] | undefined;
-    expect(rows?.[0]?.[key]).toBe(0);
+    enterNumber(fieldUnder(label), "1e999");
+    expect(writesOf("speakers")).toEqual([]);
+    expect(fieldUnder(label)).toHaveValue("2");
   });
 
   it("ocena spoza 0-5 nadal zapisuje się dosłownie i pokazuje komunikat (decyzja produktowa)", () => {

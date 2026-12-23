@@ -77,13 +77,8 @@ const readLimit = (v: unknown) =>
   Math.max(LIMIT.min, Math.min(LIMIT.max, Math.round(numOf(v, LIMIT.fallback))));
 const readPageSize = (v: unknown) => Math.max(0, Math.round(numOf(v, 0)));
 
-// Liczniki i ocena wiersza: walidacja (komunikat przy polu) NIE blokuje zapisu
-// - to decyzja produktowa. Zapis nie może jednak być liczbą nieskończoną:
-// „1e999" z pola `type="number"` to `Infinity`, które JSON zamienia w `null`.
-const finiteOrZero = (raw: string): number => {
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : 0;
-};
+// Liczniki i ocena wiersza nie podają polu zakresu: walidacja (komunikat przy
+// polu) NIE blokuje zapisu - to decyzja produktowa.
 
 const URL_RE = /^(https?:\/\/|\/)[^\s]+$/i;
 const IMAGE_URL_RE = /^(https?:\/\/|\/)[^\s]+(\.(jpe?g|png|webp|avif|gif|svg))(\?.*)?$/i;
@@ -554,34 +549,31 @@ function SortableSpeakerRow({
 
         <div className="grid grid-cols-3 gap-2">
           <PropField label={l("Wystąpienia", "Gigs")}>
-            <Input
-              type="number"
-              min={0}
+            <ClampedNumberInput
               value={gigs}
-              onChange={(e) => onPatch({ gigs: finiteOrZero(e.target.value) })}
-              className={"h-8 text-xs " + (gigsErr ? "border-destructive" : "")}
+              allowEmpty
+              invalid={!!gigsErr}
+              onCommit={(next) => onPatch({ gigs: next ?? 0 })}
             />
             {gigsErr && <p className="text-[10px] text-destructive mt-0.5">{gigsErr}</p>}
           </PropField>
           <PropField label={l("Ocena (0-5)", "Rating (0-5)")}>
-            <Input
-              type="number"
-              min={0}
-              max={5}
-              step={0.1}
+            <ClampedNumberInput
               value={rating}
-              onChange={(e) => onPatch({ rating: finiteOrZero(e.target.value) })}
-              className={"h-8 text-xs " + (ratingErr ? "border-destructive" : "")}
+              step={0.1}
+              precision={1}
+              allowEmpty
+              invalid={!!ratingErr}
+              onCommit={(next) => onPatch({ rating: next ?? 0 })}
             />
             {ratingErr && <p className="text-[10px] text-destructive mt-0.5">{ratingErr}</p>}
           </PropField>
           <PropField label={l("Opinie", "Reviews")}>
-            <Input
-              type="number"
-              min={0}
+            <ClampedNumberInput
               value={reviews}
-              onChange={(e) => onPatch({ reviews: finiteOrZero(e.target.value) })}
-              className={"h-8 text-xs " + (reviewsErr ? "border-destructive" : "")}
+              allowEmpty
+              invalid={!!reviewsErr}
+              onCommit={(next) => onPatch({ reviews: next ?? 0 })}
             />
             {reviewsErr && <p className="text-[10px] text-destructive mt-0.5">{reviewsErr}</p>}
           </PropField>

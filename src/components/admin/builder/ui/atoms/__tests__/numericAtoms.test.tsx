@@ -12,6 +12,7 @@ import { StepperInput } from "../StepperInput";
 import { StepperButtons } from "../StepperButtons";
 import { SidesInput } from "../SidesInput";
 import type { BoxSides } from "@/lib/builder/types";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -37,7 +38,7 @@ describe("NumberInput - wpisywanie", () => {
   it("puste pole zapisuje undefined, a nie zero", () => {
     const onChange = vi.fn();
     render(<NumberInput value={10} onChange={onChange} ariaLabel="rozmiar" />);
-    fireEvent.change(screen.getByLabelText("rozmiar"), { target: { value: "" } });
+    enterNumber(screen.getByLabelText("rozmiar"), "");
     // Zero i „brak wartości" to w dokumencie DWA różne stany: 0 znaczy
     // „zeruj odstęp", undefined znaczy „dziedzicz / auto".
     expect(onChange).toHaveBeenLastCalledWith(undefined);
@@ -52,12 +53,26 @@ describe("NumberInput - wpisywanie", () => {
     expect((screen.getByLabelText("rozmiar") as HTMLInputElement).value).toBe("0");
   });
 
-  it("przekazuje zakres i krok do kontrolki", () => {
-    render(<NumberInput value={2} onChange={vi.fn()} min={0} max={5} step={0.5} ariaLabel="r" />);
+  it("podaje zakres czytnikowi ekranu, a krok strzałkom", () => {
+    const onChange = vi.fn();
+    render(<NumberInput value={2} onChange={onChange} min={0} max={5} step={0.5} ariaLabel="r" />);
+    const input = screen.getByRole("spinbutton", { name: "r" });
+    expect(input).toHaveAttribute("aria-valuemin", "0");
+    expect(input).toHaveAttribute("aria-valuemax", "5");
+    expect(input).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith(2.5);
+  });
+
+  it("wartość spoza zakresu domyka dopiero po wyjściu z pola", () => {
+    const onChange = vi.fn();
+    render(<NumberInput value={2} onChange={onChange} min={0} max={5} ariaLabel="r" />);
     const input = screen.getByLabelText("r");
-    expect(input).toHaveAttribute("min", "0");
-    expect(input).toHaveAttribute("max", "5");
-    expect(input).toHaveAttribute("step", "0.5");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "40" } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(5);
   });
 
   it("rysuje sufiks jednostki, gdy podany", () => {
@@ -323,7 +338,7 @@ describe("SidesInput", () => {
     render(<SidesInput value={{ top: 4 }} onChange={onChange} />);
     fireEvent.change(cell("top"), { target: { value: "0" } });
     expect(onChange).toHaveBeenLastCalledWith({ top: 0 });
-    fireEvent.change(cell("top"), { target: { value: "" } });
+    enterNumber(cell("top"), "");
     expect(onChange).toHaveBeenLastCalledWith({ top: undefined });
   });
 });

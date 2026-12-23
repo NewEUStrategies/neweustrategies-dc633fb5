@@ -20,6 +20,7 @@ import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { Json, WidgetNode } from "@/lib/builder/types";
 import { WorldMapEditor } from "../WorldMapEditor";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
@@ -156,12 +157,14 @@ describe("WorldMapEditor - pola punktu łuku", () => {
     expect(connections()[0]).toEqual({ ...BRUSSELS_WARSAW, endLat: 48.85, endLng: 2.35 });
   });
 
-  it("wyczyszczone pole współrzędnej zapisuje 0, nie NaN", () => {
+  it("wyczyszczone pole współrzędnej wraca do zapisanego punktu", () => {
     const { connections } = renderMap({ connections: [BRUSSELS_WARSAW] });
     const row = rowTitled("Bruksela → Warszawa");
-    fireEvent.change(fieldsIn(row, "Szerokość (lat)")[0]!, { target: { value: "" } });
-    fireEvent.change(fieldsIn(row, "Długość (lng)")[0]!, { target: { value: "" } });
-    expect(connections()[0]).toMatchObject({ startLat: 0, startLng: 0 });
+    const lat = fieldsIn(row, "Szerokość (lat)")[0]!;
+    enterNumber(lat, "");
+    // Zero to prawdziwe miejsce na mapie (Zatoka Gwinejska), nie „brak wartości".
+    expect(connections()).toEqual([]);
+    expect(lat).toHaveValue(String(BRUSSELS_WARSAW.startLat));
   });
 
   it("etykiety PL/EN obu końców i link zapisują swoje klucze", () => {

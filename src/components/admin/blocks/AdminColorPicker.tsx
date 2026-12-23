@@ -12,6 +12,7 @@ import { HexColorPicker } from "react-colorful";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FieldLabelContext } from "@/components/ui/fieldLabel";
 import { Input } from "@/components/ui/input";
+import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
 import { RotateCcw } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
@@ -266,18 +267,16 @@ export function AdminColorPicker({
                 <div className="grid grid-cols-3 gap-1.5">
                   {(["r", "g", "b"] as const).map((k) => (
                     <div key={k} className="flex flex-col items-center gap-0.5">
-                      <Input
-                        type="number"
+                      <ClampedNumberInput
+                        ariaLabel={`RGB: ${k.toUpperCase()}`}
+                        value={rgb[k]}
                         min={0}
                         max={255}
-                        aria-label={`RGB: ${k.toUpperCase()}`}
-                        value={rgb[k]}
-                        onChange={(e) => {
-                          const n = Math.max(0, Math.min(255, Number(e.target.value) || 0));
-                          const next = { ...rgb, [k]: n };
+                        onCommit={(n) => {
+                          const next = { ...rgb, [k]: n ?? 0 };
                           commitHex(rgbToHex(next.r, next.g, next.b));
                         }}
-                        className="h-7 text-[11px] text-center font-mono px-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="h-7 px-1 text-center font-mono text-[11px]"
                       />
                       <span className="text-[9px] font-semibold uppercase text-muted-foreground">
                         {k}
@@ -295,22 +294,17 @@ export function AdminColorPicker({
                 <div className="grid grid-cols-3 gap-1.5">
                   {(["h", "s", "l"] as const).map((k) => (
                     <div key={k} className="flex flex-col items-center gap-0.5">
-                      <Input
-                        type="number"
+                      <ClampedNumberInput
+                        ariaLabel={`HSL: ${k.toUpperCase()}`}
+                        value={hsl[k]}
                         min={0}
                         max={k === "h" ? 360 : 100}
-                        aria-label={`HSL: ${k.toUpperCase()}`}
-                        value={hsl[k]}
-                        onChange={(e) => {
-                          const n = Math.max(
-                            0,
-                            Math.min(k === "h" ? 360 : 100, Number(e.target.value) || 0),
-                          );
-                          const next = { ...hsl, [k]: n };
+                        onCommit={(n) => {
+                          const next = { ...hsl, [k]: n ?? 0 };
                           const c = hslToRgb(next.h, next.s, next.l);
                           commitHex(rgbToHex(c.r, c.g, c.b));
                         }}
-                        className="h-7 text-[11px] text-center font-mono px-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="h-7 px-1 text-center font-mono text-[11px]"
                       />
                       <span className="text-[9px] font-semibold uppercase text-muted-foreground">
                         {k}

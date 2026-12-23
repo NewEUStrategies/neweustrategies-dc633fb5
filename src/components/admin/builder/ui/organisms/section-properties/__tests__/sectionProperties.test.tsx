@@ -18,6 +18,7 @@ import { act, render, screen, fireEvent } from "@testing-library/react";
 import type { SectionNode } from "@/lib/builder/types";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
 import { SectionProperties } from "../SectionProperties";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("@/components/admin/editor-panel/panelSections", async () => {
   const { openPanelSectionsStub } = await import("@/test/editorPanel");
@@ -160,13 +161,18 @@ describe("LayoutPane - szerokość i odstępy", () => {
 
   it("marginesy góra i dół zapisują się osobno", () => {
     const { node } = renderPanel();
-    const numbers = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
-    expect(numbers.length).toBeGreaterThan(1);
-    fireEvent.change(numbers[0], { target: { value: "40" } });
-    fireEvent.change(numbers[1], { target: { value: "80" } });
-    const json = JSON.stringify(node()?.layout ?? {});
-    expect(json).toContain("40");
-    expect(json).toContain("80");
+    enterNumber(screen.getByLabelText("builder.layoutPane.marginTop"), "40");
+    enterNumber(screen.getByLabelText("builder.layoutPane.marginBottom"), "80");
+    expect(node()?.layout).toMatchObject({ marginTop: 40, marginBottom: 80 });
+  });
+
+  it("bez nadpisania pokazuje te same liczby, które rysuje strona", () => {
+    // Panel obiecywał margines 5 px i wysokość 400 px, a `sectionStyles` bierze 0 i 40.
+    renderPanel();
+    expect(screen.getByLabelText("builder.layoutPane.marginTop")).toHaveValue("0");
+    expect(screen.getByLabelText("builder.layoutPane.marginBottom")).toHaveValue("0");
+    fireEvent.change(selectWithOption("fit-screen"), { target: { value: "min-height" } });
+    expect(screen.getByLabelText("builder.layoutPane.heightMin")).toHaveValue("40");
   });
 
   it("wyrównanie pionowe zawartości ma własną listę", () => {
@@ -447,7 +453,9 @@ describe("panele sekcji - przejazd po wszystkich kontrolkach", () => {
         fireEvent.click(field);
         continue;
       }
-      fireEvent.change(field, { target: { value: field.type === "number" ? "24" : "wartość" } });
+      fireEvent.change(field, {
+        target: { value: field.getAttribute("role") === "spinbutton" ? "24" : "wartość" },
+      });
     }
   }
 
@@ -592,16 +600,19 @@ describe("TabsPane - wygląd paska i przypisanie kolumn", () => {
     ["rozmiar czcionki", 1, "fontSize", 14, 8, 48],
   ] as const)("%s ma granice i strzałki", (_label, index, key, fallback, min, max) => {
     const { node } = open();
-    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const inputs = Array.from(
+      document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
+    );
     const input = inputs[index];
     if (!input) throw new Error("test: brak pola liczbowego");
-    fireEvent.change(input, { target: { value: String(max + 100) } });
+    enterNumber(input, String(max + 100));
     expect(node()?.tabs?.[key]).toBe(max);
-    fireEvent.change(input, { target: { value: "0" } });
-    // Zero nie jest wartością - wraca wartość domyślna, a nie niewidoczny pasek.
-    expect(node()?.tabs?.[key]).toBe(fallback);
-    fireEvent.change(input, { target: { value: String(min - 5) } });
+    enterNumber(input, String(min - 5));
     expect(node()?.tabs?.[key]).toBe(min);
+    // Wyczyszczone pole wraca do wartości domyślnej, a nie do niewidocznego paska.
+    enterNumber(input, "");
+    expect(node()?.tabs?.[key]).toBeUndefined();
+    expect(input).toHaveValue(String(fallback));
   });
 
   it("strzałki rozmiaru czcionki chodzą po jednym punkcie i trzymają granice", () => {
@@ -620,7 +631,7 @@ describe("TabsPane - wygląd paska i przypisanie kolumn", () => {
     );
     // Strzałki są bez etykiet tekstowych - bierzemy je z kontenera pola.
     const numberInputs = Array.from(
-      document.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+      document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
     );
     const fontWrap = numberInputs[1]?.parentElement;
     const buttons = Array.from(fontWrap?.querySelectorAll<HTMLButtonElement>("button") ?? []);
@@ -638,7 +649,7 @@ describe("TabsPane - wygląd paska i przypisanie kolumn", () => {
       } as Partial<SectionNode>),
     );
     const numberInputs = Array.from(
-      document.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+      document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
     );
     const iconWrap = numberInputs[0]?.parentElement;
     const buttons = Array.from(iconWrap?.querySelectorAll<HTMLButtonElement>("button") ?? []);
@@ -785,7 +796,7 @@ describe("Panele sekcji - domknięcie pól liczbowych i czyszczenia", () => {
     const row = Array.from(document.querySelectorAll<HTMLElement>("label,span,div")).find(
       (el) => el.textContent?.trim() === label,
     );
-    const input = row?.parentElement?.querySelector<HTMLInputElement>('input[type="number"]');
+    const input = row?.parentElement?.querySelector<HTMLInputElement>('input[role="spinbutton"]');
     if (!input) throw new Error(`test: brak pola liczbowego ${label}`);
     return input;
   };
@@ -835,7 +846,9 @@ describe("Panele sekcji - domknięcie pól liczbowych i czyszczenia", () => {
       } as Partial<SectionNode>),
     );
     openTab("editorPanel.options.sectionTabs");
-    const numbers = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const numbers = Array.from(
+      document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
+    );
     const iconButtons = Array.from(
       numbers[0]?.parentElement?.querySelectorAll<HTMLButtonElement>("button") ?? [],
     );

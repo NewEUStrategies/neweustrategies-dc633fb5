@@ -4,6 +4,7 @@ import { toJson } from "@/lib/builder/types";
 import type { WidgetNode, Json } from "@/lib/builder/types";
 import { Input } from "@/components/ui/input";
 import { PropField, ItemFrame } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { ListShell } from "./ListShell";
 import { LineListTextarea } from "./LineListTextarea";
 import { itemsOf, type Item } from "./shared";
@@ -66,16 +67,11 @@ export function PricingEditor({ c, lang, setContent }: Props) {
               />
             </PropField>
             <PropField label={lang === "pl" ? "Limit kart" : "Card limit"}>
-              <Input
-                type="number"
+              <ClampedNumberInput
+                value={Math.max(0, Math.trunc(Number(c.planLimit ?? 0) || 0))}
                 min={0}
-                value={String(Math.max(0, Math.trunc(Number(c.planLimit ?? 0) || 0)))}
-                // Ujemny albo ułamkowy limit renderer i tak traktuje jak „bez
-                // limitu" / obcina - do dokumentu idzie od razu to, co znaczy.
-                onChange={(e) =>
-                  setContent("planLimit", Math.max(0, Math.trunc(Number(e.target.value) || 0)))
-                }
-                className="h-8 text-xs"
+                allowEmpty
+                onCommit={(next) => setContent("planLimit", next ?? 0)}
               />
             </PropField>
           </div>

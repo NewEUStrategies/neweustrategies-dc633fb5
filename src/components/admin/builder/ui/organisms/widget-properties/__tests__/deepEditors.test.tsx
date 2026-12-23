@@ -19,6 +19,7 @@ import { MEGA_MENU_ICON_NAMES } from "@/lib/megaMenu/showcaseIcons";
 import { MegaMenuEditor } from "../MegaMenuEditor";
 import { SponsorsEditor } from "../SponsorsEditor";
 import { ImageSlot } from "../ImageSlot";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 const uploadMedia = vi.hoisted(() =>
@@ -185,14 +186,14 @@ describe("MegaMenuEditor - ustawienia menu", () => {
 
   it("szerokość stała odsłania pole pikseli", () => {
     const withFixed = renderEditor(MegaMenuEditor, { width: "fixed", widthPx: 1200 });
-    const px = document.querySelector<HTMLInputElement>('input[type="number"]');
+    const px = document.querySelector<HTMLInputElement>('input[role="spinbutton"]');
     expect(px?.value).toBe("1200");
     withFixed.unmount();
 
     renderEditor(MegaMenuEditor, { width: "container" });
     // Szerokość „kontener” bierze wymiar z siatki strony - pole pikseli nie ma
     // wtedy żadnego znaczenia.
-    expect(document.querySelector('input[type="number"]')).toBeNull();
+    expect(document.querySelector('input[role="spinbutton"]')).toBeNull();
   });
 });
 
@@ -226,7 +227,7 @@ describe("MegaMenuEditor - kolumny", () => {
     const { written } = renderEditor(MegaMenuEditor, { columns: [CATEGORY_COLUMN] });
     await screen.findByRole("option", { name: "Gospodarka" });
     fireEvent.change(selectWithOption("gospodarka"), { target: { value: "__none" } });
-    const numbers = document.querySelectorAll<HTMLInputElement>('input[type="number"]');
+    const numbers = document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]');
     fireEvent.change(numbers[numbers.length - 1], { target: { value: "8" } });
     const cols = () => (written.at(-1)?.[1] as Array<Record<string, unknown>> | undefined) ?? [];
     expect(cols()[0].postCount).toBe(8);
@@ -239,9 +240,7 @@ describe("MegaMenuEditor - kolumny", () => {
 
   it("edycja linku nie rusza pozostałych linków", () => {
     const { written } = renderEditor(MegaMenuEditor, { columns: [LINK_COLUMN] });
-    const labels = Array.from(
-      document.querySelectorAll<HTMLInputElement>('input[placeholder="Etykieta PL"]'),
-    );
+    const labels = screen.getAllByLabelText(/^builder\.megaMenuEditor\.linkLabel\(/);
     fireEvent.change(labels[1], { target: { value: "Zmieniony" } });
     const cols = written.at(-1)?.[1] as Array<Record<string, unknown>>;
     const links = cols[0].links as Array<Record<string, unknown>>;
@@ -520,9 +519,9 @@ describe("MegaMenuEditor - brzegi list i pól liczbowych", () => {
 
   it("wyczyszczenie szerokości stałej wraca do 1140 px, nie do dziury", () => {
     const { written } = renderEditor(MegaMenuEditor, { width: "fixed", widthPx: 1200 });
-    const px = document.querySelector<HTMLInputElement>('input[type="number"]');
+    const px = document.querySelector<HTMLInputElement>('input[role="spinbutton"]');
     if (!px) throw new Error("test: brak pola szerokości");
-    fireEvent.change(px, { target: { value: "" } });
+    enterNumber(px, "");
     // Puste pole liczbowe oddaje `undefined` - zapisany do dokumentu skasowałby
     // szerokość panelu, a renderer nie ma czym jej zastąpić.
     expect(written.at(-1)).toEqual(["widthPx", 1140]);
@@ -531,8 +530,8 @@ describe("MegaMenuEditor - brzegi list i pól liczbowych", () => {
   it("wyczyszczenie liczby wpisów kolumny kategorii wraca do 4", async () => {
     const { written } = renderEditor(MegaMenuEditor, { columns: [CATEGORY_COLUMN] });
     await screen.findByRole("option", { name: "Gospodarka" });
-    const numbers = document.querySelectorAll<HTMLInputElement>('input[type="number"]');
-    fireEvent.change(numbers[numbers.length - 1], { target: { value: "" } });
+    const numbers = document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]');
+    enterNumber(numbers[numbers.length - 1], "");
     const cols = written.at(-1)?.[1] as Array<Record<string, unknown>>;
     expect(cols[0].postCount).toBe(4);
   });

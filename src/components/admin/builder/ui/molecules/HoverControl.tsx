@@ -4,6 +4,7 @@ import type { HoverStyle } from "@/lib/builder/types";
 import { Input } from "@/components/ui/input";
 import { PropField } from "../atoms/PropField";
 import { ColorField } from "../atoms/ColorField";
+import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
 import "@/lib/i18n-builder";
 
 interface Props {
@@ -40,21 +41,19 @@ export function HoverControl({ value, onChange }: Props) {
           </PropField>
           <div className="grid grid-cols-2 gap-2">
             <PropField label={t("builder.hover.scale")}>
-              <Input
-                type="number"
-                step={0.01}
+              <ClampedNumberInput
+                value={v.scale}
                 min={0.5}
                 max={2}
-                value={v.scale ?? ""}
+                step={0.01}
+                precision={2}
+                allowEmpty
+                emptyStart={1}
                 placeholder="1.03"
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  set({ scale: Number.isFinite(n) && n > 0 ? n : undefined });
-                }}
-                className="h-8 text-xs"
+                onCommit={(scale) => set({ scale })}
               />
             </PropField>
-            <PropField label="Translate Y">
+            <PropField label={t("builder.hover.translateY")}>
               <Input
                 value={v.translateY ?? ""}
                 placeholder="-2px"
@@ -63,7 +62,7 @@ export function HoverControl({ value, onChange }: Props) {
               />
             </PropField>
           </div>
-          <PropField label="Border radius (hover)">
+          <PropField label={t("builder.hover.radius")}>
             <Input
               value={v.borderRadius ?? ""}
               placeholder="10px"
@@ -80,20 +79,14 @@ export function HoverControl({ value, onChange }: Props) {
             />
           </PropField>
           <PropField label={t("builder.hover.transition")}>
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={v.transitionMs}
               min={0}
               step={20}
-              value={v.transitionMs ?? ""}
+              allowEmpty
+              emptyStart={200}
               placeholder="200"
-              onChange={(e) => {
-                // `Number("")` to ZERO - bez sprawdzenia pustego pola
-                // wyczyszczenie zapisywało 0 ms zamiast zdjąć nadpisanie.
-                const raw = e.target.value.trim();
-                const n = Number(raw);
-                set({ transitionMs: raw !== "" && Number.isFinite(n) && n >= 0 ? n : undefined });
-              }}
-              className="h-8 text-xs"
+              onCommit={(transitionMs) => set({ transitionMs })}
             />
           </PropField>
         </>

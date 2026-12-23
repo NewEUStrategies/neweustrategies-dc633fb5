@@ -15,6 +15,7 @@ import {
 import { Image as ImageIcon } from "@/lib/lucide-shim";
 import { supabase } from "@/integrations/supabase/client";
 import { PropField, ItemFrame, NumberInput, FocalPointPicker } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { ListShell } from "./ListShell";
 import { ImageSlot } from "./ImageSlot";
 import { PagePicker } from "./PagePicker";
@@ -235,7 +236,10 @@ function ColumnEditor({
               <div key={i} className="rounded-md border border-border p-2 space-y-1">
                 <div className="grid grid-cols-2 gap-1">
                   <Input
-                    placeholder="Etykieta PL"
+                    aria-label={t("builder.megaMenuEditor.linkLabel", { lang: lang.toUpperCase() })}
+                    placeholder={t("builder.megaMenuEditor.linkLabel", {
+                      lang: lang.toUpperCase(),
+                    })}
                     value={str(l[`label_${lang}`])}
                     onChange={(e) =>
                       updateLinks(
@@ -351,27 +355,21 @@ function ColumnEditor({
                     onChange={(x, y) => set("featured", { ...featured, focalX: x, focalY: y })}
                   />
                   <div className="grid grid-cols-2 gap-1 mt-1">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
+                    <ClampedNumberInput
                       value={typeof featured.focalX === "number" ? featured.focalX : 50}
-                      onChange={(e) =>
-                        set("featured", { ...featured, focalX: Number(e.target.value) })
-                      }
-                      className="h-7 text-xs"
-                      aria-label="X (%)"
-                    />
-                    <Input
-                      type="number"
                       min={0}
                       max={100}
+                      allowEmpty
+                      onCommit={(next) => set("featured", { ...featured, focalX: next ?? 50 })}
+                      ariaLabel="X (%)"
+                    />
+                    <ClampedNumberInput
                       value={typeof featured.focalY === "number" ? featured.focalY : 50}
-                      onChange={(e) =>
-                        set("featured", { ...featured, focalY: Number(e.target.value) })
-                      }
-                      className="h-7 text-xs"
-                      aria-label="Y (%)"
+                      min={0}
+                      max={100}
+                      allowEmpty
+                      onCommit={(next) => set("featured", { ...featured, focalY: next ?? 50 })}
+                      ariaLabel="Y (%)"
                     />
                   </div>
                 </PropField>

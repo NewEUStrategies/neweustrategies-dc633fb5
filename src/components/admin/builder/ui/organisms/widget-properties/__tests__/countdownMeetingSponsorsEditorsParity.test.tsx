@@ -29,6 +29,7 @@ import { EventCountdownEditor } from "../EventCountdownEditor";
 import { EventCountdownCardEditor } from "../EventCountdownCardEditor";
 import { MeetingBookingEditor } from "../MeetingBookingEditor";
 import { SponsorsEditor } from "../SponsorsEditor";
+import { enterNumber } from "@/test/numberField";
 
 const db: { current: SupabaseFromStub } = { current: supabaseFromStub() };
 
@@ -233,11 +234,11 @@ describe("EventCountdownCardEditor - pola karty", () => {
 
   it.each([
     ["-5", 0],
-    ["7.4", 7],
+    ["7", 7],
     ["", 0],
   ] as const)('wpisanie „%s" zapisuje %d', (typed, saved) => {
     const { written } = renderStateful(EventCountdownCardEditor, { attendees: 3 });
-    fireEvent.change(attendees(), { target: { value: typed } });
+    enterNumber(attendees(), typed);
     expect(written).toEqual([["attendees", saved]]);
   });
 
@@ -293,7 +294,7 @@ describe("EventCountdownCardEditor - pola karty", () => {
 });
 
 describe("MeetingBookingEditor", () => {
-  const days = () => screen.getByRole("textbox", { name: "Horyzont (dni)" }) as HTMLInputElement;
+  const days = () => screen.getByRole("spinbutton", { name: "Horyzont (dni)" }) as HTMLInputElement;
 
   it.each([
     ["za duży", 500, "90"],

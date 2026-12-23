@@ -299,7 +299,7 @@ describe("czas i prędkość: panel pokazuje wartość po klamrze renderera", ()
   ] as const;
 
   describe.each(TIMINGS)("$name", ({ Editor, key, label, fallback, below, above, typed }) => {
-    const input = () => screen.getByRole("textbox", { name: label }) as HTMLInputElement;
+    const input = () => screen.getByRole("spinbutton", { name: label }) as HTMLInputElement;
 
     it("bez wartości pokazuje domyślną renderera", () => {
       renderStateful(Editor, {});

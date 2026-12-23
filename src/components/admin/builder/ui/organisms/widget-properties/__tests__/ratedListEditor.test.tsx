@@ -158,7 +158,7 @@ describe("RatedListEditor - domyslne kolumny zgodne z rendererem", () => {
   /** Desktop / Tablet / Mobile - pola liczbowe sekcji "Columns" po nazwie dostepnej. */
   const columnInputs = (section: HTMLElement) =>
     ["Komputer", "Tablet", "Telefon"].map(
-      (name) => (within(section).getByRole("textbox", { name }) as HTMLInputElement).value,
+      (name) => (within(section).getByRole("spinbutton", { name }) as HTMLInputElement).value,
     );
 
   it("shows min(desktop, 2) for an unset tablet column count", () => {
@@ -323,7 +323,7 @@ describe("RatedListEditor - wartosci graniczne suwakow i pol liczbowych", () => 
       source: "manual",
       items: [{ title_pl: "Pozycja", rating: 4.5 }],
     });
-    const rating = within(container).getByRole("textbox", {
+    const rating = within(container).getByRole("spinbutton", {
       name: "Ocena (0–10)",
     }) as HTMLInputElement;
     expect(rating.value).toBe("4.5");
@@ -341,7 +341,7 @@ describe("RatedListEditor - wartosci graniczne suwakow i pol liczbowych", () => 
 describe("RatedListEditor - tryb przewijania listy", () => {
   /** Pola liczbowe sekcji - lista wyboru trybu ma role `combobox`, nie `textbox`. */
   const numbersIn = (section: HTMLElement) =>
-    within(section).queryAllByRole("textbox") as HTMLInputElement[];
+    within(section).queryAllByRole("spinbutton") as HTMLInputElement[];
 
   it.each([
     ["none", 0],

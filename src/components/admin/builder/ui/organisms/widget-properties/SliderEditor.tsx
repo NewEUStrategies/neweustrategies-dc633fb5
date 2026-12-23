@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { PropField } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { ImageSlot } from "./ImageSlot";
 import { PostPicker } from "./PostPicker";
@@ -328,15 +329,12 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
           <>
             <div className="grid grid-cols-2 gap-2">
               <PropField label={t("builder.sliderEditor.slidesCount")}>
-                <Input
-                  type="number"
+                <ClampedNumberInput
+                  value={limit}
                   min={1}
                   max={20}
-                  value={limit}
-                  onChange={(e) =>
-                    setContent("limit", Math.max(1, Math.min(20, Number(e.target.value) || 5)))
-                  }
-                  className="h-8 text-xs"
+                  allowEmpty
+                  onCommit={(next) => setContent("limit", next ?? 5)}
                 />
               </PropField>
               <PropField label={t("builder.sliderEditor.sorting")}>
@@ -463,27 +461,24 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
             </Select>
           </PropField>
           <PropField label={t("builder.sliderEditor.interval")}>
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={intervalMs}
               min={1500}
               max={20000}
               step={250}
-              value={intervalMs}
-              onChange={(e) => setContent("intervalMs", Number(e.target.value) || 4500)}
-              className="h-8 text-xs"
+              allowEmpty
+              onCommit={(next) => setContent("intervalMs", next ?? 4500)}
             />
           </PropField>
           <PropField label={t("builder.sliderEditor.overlay")}>
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={overlayOpacity}
               min={0}
               max={1}
               step={0.05}
-              value={overlayOpacity}
-              onChange={(e) =>
-                setContent("overlayOpacity", Math.min(1, Math.max(0, Number(e.target.value) || 0)))
-              }
-              className="h-8 text-xs"
+              precision={2}
+              allowEmpty
+              onCommit={(next) => setContent("overlayOpacity", next ?? 0.45)}
             />
           </PropField>
         </div>

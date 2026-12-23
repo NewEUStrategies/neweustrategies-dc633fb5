@@ -47,6 +47,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { COUNTRY_CENTROIDS } from "@/lib/maps/countryCentroids";
 import { coerceLat, coerceLng } from "@/lib/maps/worldMapGeo";
 import { PropField, ItemFrame, ColorField } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { ListShell } from "./ListShell";
 import { ProfilePicker } from "./ProfilePicker";
 import { itemsOf, type Item } from "./shared";
@@ -462,15 +463,14 @@ function EndpointFields({
 
       <div className="grid grid-cols-2 gap-2">
         <PropField label={l("Szerokość (lat)", "Latitude")}>
-          <Input
-            type="number"
-            step={0.01}
+          <ClampedNumberInput
+            value={lat}
             min={-90}
             max={90}
-            value={lat}
-            onChange={(e) => onLat(Number(e.target.value) || 0)}
-            className={"h-8 text-xs " + (latErr ? "border-destructive" : "")}
-            aria-invalid={latErr ? true : undefined}
+            step={0.01}
+            precision={6}
+            invalid={latErr}
+            onCommit={(next) => next !== undefined && onLat(next)}
           />
           {latErr && (
             <p className="text-[10px] text-destructive mt-0.5">
@@ -479,15 +479,14 @@ function EndpointFields({
           )}
         </PropField>
         <PropField label={l("Długość (lng)", "Longitude")}>
-          <Input
-            type="number"
-            step={0.01}
+          <ClampedNumberInput
+            value={lng}
             min={-180}
             max={180}
-            value={lng}
-            onChange={(e) => onLng(Number(e.target.value) || 0)}
-            className={"h-8 text-xs " + (lngErr ? "border-destructive" : "")}
-            aria-invalid={lngErr ? true : undefined}
+            step={0.01}
+            precision={6}
+            invalid={lngErr}
+            onCommit={(next) => next !== undefined && onLng(next)}
           />
           {lngErr && (
             <p className="text-[10px] text-destructive mt-0.5">

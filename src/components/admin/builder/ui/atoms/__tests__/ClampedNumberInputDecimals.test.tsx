@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ClampedNumberInput } from "../ClampedNumberInput";
 
-const field = () => screen.getByRole("textbox", { name: "skala" }) as HTMLInputElement;
+const field = () => screen.getByRole("spinbutton", { name: "skala" }) as HTMLInputElement;
 
 describe("ClampedNumberInput - tryb ułamkowy", () => {
   it("przyjmuje ułamek z kropką i przecinkiem, zatwierdzając go w locie", () => {

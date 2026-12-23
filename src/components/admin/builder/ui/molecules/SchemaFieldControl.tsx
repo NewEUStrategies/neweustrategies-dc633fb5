@@ -22,6 +22,8 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { PropField } from "../atoms/PropField";
+import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
+import { decimalsOf } from "../atoms/numberPrecision";
 import { ImageSlot } from "../organisms/widget-properties/ImageSlot";
 import { EventPicker } from "../organisms/widget-properties/EventPicker";
 import { LineListTextarea } from "../organisms/widget-properties/LineListTextarea";
@@ -400,31 +402,18 @@ function SchemaFieldInput({
 
     case "number": {
       const raw = read(field.key);
-      const hasValue = typeof raw === "number" && Number.isFinite(raw);
-      const display = hasValue
-        ? String(raw)
-        : typeof field.default === "number"
-          ? String(field.default)
-          : "";
+      const fallback = typeof field.default === "number" ? field.default : undefined;
       return (
         <PropField label={label} hint={hint}>
-          <Input
-            type="number"
+          <ClampedNumberInput
+            value={typeof raw === "number" && Number.isFinite(raw) ? raw : fallback}
             min={field.min}
             max={field.max}
             step={field.step}
-            value={display}
-            placeholder={typeof field.default === "number" ? String(field.default) : undefined}
-            onChange={(e) => {
-              const s = e.target.value;
-              if (s === "") {
-                setContent(field.key, toJson(null));
-                return;
-              }
-              const n = Number(s);
-              if (Number.isFinite(n)) setContent(field.key, n);
-            }}
-            className="h-8 text-xs"
+            precision={decimalsOf(field.step, fallback)}
+            allowEmpty
+            placeholder={fallback === undefined ? undefined : String(fallback)}
+            onCommit={(next) => setContent(field.key, toJson(next ?? null))}
           />
         </PropField>
       );

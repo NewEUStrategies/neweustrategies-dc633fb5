@@ -157,7 +157,8 @@ function exerciseFields(container: HTMLElement): number {
       touched += 1;
       continue;
     }
-    const isNumber = field instanceof HTMLInputElement && field.type === "number";
+    const isNumber =
+      field instanceof HTMLInputElement && field.getAttribute("role") === "spinbutton";
     fireEvent.change(field, { target: { value: isNumber ? "0" : "wartość" } });
     touched += 1;
   }

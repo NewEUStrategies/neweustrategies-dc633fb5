@@ -71,15 +71,6 @@ export function AuthorDisplayControl({
   const avatarSizeLabel = t("builder.authorDisplay.avatarSize");
   const labelTextLabel = t("builder.authorDisplay.labelText");
 
-  // Pole pokazuje WPISANĄ wartość, a nie przyciętą do zakresu: przy wpisywaniu
-  // „11” pierwsza cyfra (1) zamieniała się na 8, kolejna dawała „81” -> 24 px.
-  // Renderer i tak przycina (rezolwer), a pole nie przeskakuje pod palcami.
-  const typed = (key: string, resolved: number): number => {
-    const raw = c[key];
-    const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
-    return Number.isFinite(n) && String(raw).trim() !== "" ? n : resolved;
-  };
-
   const labelKey = `${AUTHOR_DISPLAY_KEYS.label}_${lang}`;
   const labelValue = typeof c[labelKey] === "string" ? (c[labelKey] as string) : "";
 
@@ -125,7 +116,7 @@ export function AuthorDisplayControl({
         >
           <NumberInput
             ariaLabel={nameSizeLabel}
-            value={typed(AUTHOR_DISPLAY_KEYS.nameSizePx, display.nameSizePx)}
+            value={display.nameSizePx}
             min={AUTHOR_NAME_SIZE_PX_MIN}
             max={AUTHOR_NAME_SIZE_PX_MAX}
             placeholder={String(AUTHOR_NAME_SIZE_PX_DEFAULT)}
@@ -143,7 +134,7 @@ export function AuthorDisplayControl({
         <PropField label={avatarSizeLabel}>
           <NumberInput
             ariaLabel={avatarSizeLabel}
-            value={typed(AUTHOR_DISPLAY_KEYS.avatarSizePx, display.avatarSizePx)}
+            value={display.avatarSizePx}
             min={AUTHOR_AVATAR_SIZE_PX_MIN}
             max={AUTHOR_AVATAR_SIZE_PX_MAX}
             placeholder={String(AUTHOR_AVATAR_SIZE_PX_DEFAULT)}
@@ -179,7 +170,7 @@ export function AuthorDisplayControl({
       <Button
         variant="ghost"
         type="button"
-        className="inline-flex items-center gap-1 text-[10px] text-muted-foreground transition hover:text-foreground"
+        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition hover:text-foreground"
         onClick={() => {
           setVisibility(defaults?.showName ?? true, defaults?.showAvatar ?? true);
           setContent(AUTHOR_DISPLAY_KEYS.relativeToTitle, true);

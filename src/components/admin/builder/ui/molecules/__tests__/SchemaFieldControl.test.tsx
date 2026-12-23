@@ -12,11 +12,12 @@
 //     (napis "0" jest prawdziwy w JS - tak właśnie kilku przełączników nie
 //     dało się wyłączyć), a pole liczbowe czyści się przez `null`, nie przez 0.
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import type { Json } from "@/lib/builder/types";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
 import { SchemaFieldControl } from "../SchemaFieldControl";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -325,9 +326,8 @@ describe("SchemaFieldControl - pola liczbowe", () => {
     );
     const input = screen.getByRole("spinbutton") as HTMLInputElement;
     expect(input.value).toBe("3");
-    expect(input.min).toBe("1");
-    expect(input.max).toBe("6");
-    expect(input.step).toBe("1");
+    expect(input).toHaveAttribute("aria-valuemin", "1");
+    expect(input).toHaveAttribute("aria-valuemax", "6");
   });
 
   it("bez wartości pokazuje domyślną ze schematu", () => {
@@ -357,7 +357,7 @@ describe("SchemaFieldControl - pola liczbowe", () => {
     const input = screen.getByRole("spinbutton");
     fireEvent.change(input, { target: { value: "5" } });
     expect(last()).toEqual(["cols", 5]);
-    fireEvent.change(input, { target: { value: "" } });
+    enterNumber(input, "");
     // `null` USUWA ustawienie (widget wraca do domyślnej), zero by je ustawiło
     // na zero - to dwie różne rzeczy i dwie różne strony w podglądzie.
     expect(last()).toEqual(["cols", null]);
@@ -365,11 +365,35 @@ describe("SchemaFieldControl - pola liczbowe", () => {
 
   it("wpis nieliczbowy nie trafia do dokumentu jako liczba", () => {
     const { last } = renderField({ key: "cols", type: "number", label: "Kolumny" }, { cols: 3 });
-    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "abc" } });
-    // Kontrolka jest typu `number`, więc tekst nie przechodzi już przez DOM -
-    // do obsługi trafia pusta wartość, czyli wyczyszczenie ustawienia. Zapis
-    // `NaN` (i CSS `NaNpx`) jest w ten sposób niemożliwy z dwóch stron.
-    expect(last()).toEqual(["cols", null]);
+    enterNumber(screen.getByRole("spinbutton"), "abc");
+    // Pole nie przyjmuje znaków spoza zapisu liczby, więc `NaN` (i CSS `NaNpx`)
+    // nie ma skąd trafić do dokumentu.
+    expect(last()).toBeUndefined();
+    expect(screen.getByRole("spinbutton")).toHaveValue("3");
+  });
+
+  it("wyczyszczone pole da się wypełnić od nowa mimo wartości domyślnej", () => {
+    renderField({ key: "cols", type: "number", label: "Kolumny", default: 4 }, {});
+    const input = screen.getByRole("spinbutton");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "" } });
+    // Dawniej w puste pole od razu wskakiwała „4", więc „12" stawało się „412".
+    expect(input).toHaveValue("");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("4");
+  });
+
+  it("ułamki przyjmuje tylko pole, którego krok albo domyślna są ułamkiem", () => {
+    const whole = renderField({ key: "cols", type: "number", label: "Kolumny" }, { cols: 3 });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1.5" } });
+    expect(whole.last()).toBeUndefined();
+    cleanup();
+    const part = renderField(
+      { key: "scale", type: "number", label: "Skala", step: 0.05 },
+      { scale: 1 },
+    );
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1,15" } });
+    expect(part.last()).toEqual(["scale", 1.15]);
   });
 });
 

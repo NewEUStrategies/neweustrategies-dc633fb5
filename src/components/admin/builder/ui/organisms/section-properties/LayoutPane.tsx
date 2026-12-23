@@ -98,7 +98,7 @@ export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
       {L.columnsGap === "custom" && (
         <Row label={lp("customGap")}>
           <NumberInput
-            value={L.columnsGapCustom}
+            value={L.columnsGapCustom ?? 20}
             onChange={(n) =>
               setL((l) => {
                 l.columnsGapCustom = n;
@@ -149,7 +149,7 @@ export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
       {L.height === "min-height" && (
         <Row label={lp("heightMin")} hint={lp("heightMinHint")}>
           <NumberInput
-            value={L.heightValue ?? 400}
+            value={L.heightValue ?? 40}
             onChange={(n) =>
               setL((l) => {
                 l.heightValue = n;
@@ -179,7 +179,7 @@ export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
 
       <Row label={lp("marginTop")} hint={lp("marginTopHint")}>
         <NumberInput
-          value={L.marginTop ?? 5}
+          value={L.marginTop ?? 0}
           onChange={(n) =>
             setL((l) => {
               l.marginTop = n;
@@ -192,7 +192,7 @@ export function LayoutPane({ layout, onChange: setL, nested = false }: Props) {
       </Row>
       <Row label={lp("marginBottom")} hint={lp("marginBottomHint")}>
         <NumberInput
-          value={L.marginBottom ?? 5}
+          value={L.marginBottom ?? 0}
           onChange={(n) =>
             setL((l) => {
               l.marginBottom = n;

@@ -18,7 +18,7 @@ import type { SectionNode, SectionTabItem, SectionTabsConfig } from "@/lib/build
 import { Row } from "../../atoms";
 import { LucideIconPicker } from "../../molecules/LucideIconPicker";
 import { ColorPicker } from "../../molecules/ColorPicker";
-import { StepperButtons } from "../../atoms/StepperButtons";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 
@@ -212,61 +212,33 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
           </Row>
 
           <Row label={tp("iconSize")}>
-            <div className="relative">
-              <Input
-                type="number"
-                min={10}
-                max={32}
-                className="h-8 text-xs pr-6"
-                value={cfg.iconSize ?? 16}
-                onChange={(e) =>
-                  setCfg((c) => {
-                    c.iconSize = Math.max(10, Math.min(32, Number(e.target.value) || 16));
-                  })
-                }
-              />
-              <StepperButtons
-                onIncrement={() =>
-                  setCfg((c) => {
-                    c.iconSize = Math.min(32, (c.iconSize ?? 16) + 1);
-                  })
-                }
-                onDecrement={() =>
-                  setCfg((c) => {
-                    c.iconSize = Math.max(10, (c.iconSize ?? 16) - 1);
-                  })
-                }
-              />
-            </div>
+            <ClampedNumberInput
+              value={cfg.iconSize ?? 16}
+              min={10}
+              max={32}
+              stepper
+              allowEmpty
+              onCommit={(next) =>
+                setCfg((c) => {
+                  c.iconSize = next;
+                })
+              }
+            />
           </Row>
 
           <Row label={tp("fontSize")} hint={tp("fontSizeHint")}>
-            <div className="relative">
-              <Input
-                type="number"
-                min={8}
-                max={48}
-                className="h-8 text-xs pr-6"
-                value={cfg.fontSize ?? 14}
-                onChange={(e) =>
-                  setCfg((c) => {
-                    c.fontSize = Math.max(8, Math.min(48, Number(e.target.value) || 14));
-                  })
-                }
-              />
-              <StepperButtons
-                onIncrement={() =>
-                  setCfg((c) => {
-                    c.fontSize = Math.min(48, (c.fontSize ?? 14) + 1);
-                  })
-                }
-                onDecrement={() =>
-                  setCfg((c) => {
-                    c.fontSize = Math.max(8, (c.fontSize ?? 14) - 1);
-                  })
-                }
-              />
-            </div>
+            <ClampedNumberInput
+              value={cfg.fontSize ?? 14}
+              min={8}
+              max={48}
+              stepper
+              allowEmpty
+              onCommit={(next) =>
+                setCfg((c) => {
+                  c.fontSize = next;
+                })
+              }
+            />
           </Row>
 
           <FontSizeLiveCheck sectionId={section.id} expectedPx={cfg.fontSize ?? 14} />
@@ -292,7 +264,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
           </Row>
 
           {(cfg.orientation ?? "horizontal") === "horizontal" && (
-            <Row label="Mobile" hint={tp("mobileHint")}>
+            <Row label={tp("mobile")} hint={tp("mobileHint")}>
               <Select
                 value={cfg.mobileMode ?? "scroll"}
                 onValueChange={(v) =>

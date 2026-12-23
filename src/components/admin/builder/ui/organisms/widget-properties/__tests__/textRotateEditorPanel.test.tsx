@@ -22,6 +22,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Json, WidgetNode } from "@/lib/builder/types";
 import { TextRotateEditor } from "../TextRotateEditor";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("@/components/ui/select", async () => {
   const React = await import("react");
@@ -196,7 +197,7 @@ describe("TextRotateEditor - znacznik, wyrównanie i animacja", () => {
     ["Znacznik HTML", "tag", "h4"],
     ["Wyrównanie", "align", "right"],
     ["Podział", "splitBy", "words"],
-    ["Kierunek staggeru", "staggerFrom", "center"],
+    ["Kolejność animacji", "staggerFrom", "center"],
   ])("lista „%s” zapisuje wybraną opcję pod kluczem %s", (label, key, value) => {
     const { last } = renderEditor({ texts_pl: ["a"] });
     fireEvent.change(fieldUnder(label), { target: { value } });
@@ -217,7 +218,7 @@ describe("TextRotateEditor - znacznik, wyrównanie i animacja", () => {
     expect((fieldUnder("Znacznik HTML") as HTMLSelectElement).value).toBe("h2");
     expect((fieldUnder("Wyrównanie") as HTMLSelectElement).value).toBe("left");
     expect((fieldUnder("Podział") as HTMLSelectElement).value).toBe("characters");
-    expect((fieldUnder("Kierunek staggeru") as HTMLSelectElement).value).toBe("first");
+    expect((fieldUnder("Kolejność animacji") as HTMLSelectElement).value).toBe("first");
   });
 
   it.each([
@@ -236,26 +237,30 @@ describe("TextRotateEditor - znacznik, wyrównanie i animacja", () => {
   it.each([
     ["Interwał (ms)", "rotationInterval", "3000", 3000, 2200],
     ["Czas animacji (ms)", "transitionMs", "600", 600, 450],
-    // Stagger 0 to POPRAWNE ustawienie (wszystkie znaki naraz) - pusta wartość
-    // nie może wracać do 30 ms.
-    ["Stagger (ms)", "staggerDurationMs", "45", 45, 0],
+    ["Opóźnienie kolejnych części (ms)", "staggerDurationMs", "45", 45, 30],
   ])(
     "pole „%s” zapisuje liczbę, a pustka lub śmieci wracają do %s",
     (label, key, typed, expected, fallback) => {
       const { last } = renderEditor({ texts_pl: ["a"] });
       const field = fieldUnder(label);
-      fireEvent.change(field, { target: { value: typed } });
+      enterNumber(field, typed);
       expect(last(key)).toBe(expected);
-      fireEvent.change(field, { target: { value: "" } });
+      enterNumber(field, "");
       expect(last(key)).toBe(fallback);
       expect(Number.isNaN(last(key) as number)).toBe(false);
     },
   );
 
+  it("zerowe opóźnienie części jest poprawnym ustawieniem (wszystkie naraz)", () => {
+    const { last } = renderEditor({ texts_pl: ["a"] });
+    enterNumber(fieldUnder("Opóźnienie kolejnych części (ms)"), "0");
+    expect(last("staggerDurationMs")).toBe(0);
+  });
+
   it("liczby zapisane w treści pokazują się w polach, brak klucza - wartości domyślne", () => {
     renderEditor({ texts_pl: ["a"], rotationInterval: 5000 });
     expect((fieldUnder("Interwał (ms)") as HTMLInputElement).value).toBe("5000");
-    expect((fieldUnder("Stagger (ms)") as HTMLInputElement).value).toBe("30");
+    expect((fieldUnder("Opóźnienie kolejnych części (ms)") as HTMLInputElement).value).toBe("30");
     expect((fieldUnder("Czas animacji (ms)") as HTMLInputElement).value).toBe("450");
   });
 });

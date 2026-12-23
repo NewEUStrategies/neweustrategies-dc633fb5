@@ -44,7 +44,7 @@ const colorInputs = (): HTMLInputElement[] =>
   Array.from(document.querySelectorAll<HTMLInputElement>("input.font-mono"));
 
 const numberInput = (index: number): HTMLInputElement => {
-  const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+  const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'));
   const found = all[index];
   if (!found) throw new Error(`test: brak pola liczbowego #${index}`);
   return found;
@@ -277,7 +277,9 @@ describe("BorderEditor", () => {
 
   it("zapisuje grubość, kolor, promień i cień", () => {
     const { last } = renderBorder({ style: "solid" });
-    const sides = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const sides = Array.from(
+      document.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'),
+    );
     fireEvent.change(sides[0], { target: { value: "2" } });
     expect(last()?.width).toEqual({ top: 2 });
     fireEvent.change(colorInputs()[0], { target: { value: "#333333" } });

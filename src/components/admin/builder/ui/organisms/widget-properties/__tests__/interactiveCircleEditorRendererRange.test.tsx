@@ -107,11 +107,11 @@ describe("InteractiveCircleEditor - zakresy z renderera", () => {
       "Grubość łuku (px)",
       "Interwał (ms)",
     ]) {
-      expect(screen.getByRole("textbox", { name }).getAttribute("inputmode")).toBe("numeric");
+      expect(screen.getByRole("spinbutton", { name }).getAttribute("inputmode")).toBe("numeric");
     }
-    expect(screen.getByRole("textbox", { name: "Skala aktywnej" }).getAttribute("inputmode")).toBe(
-      "decimal",
-    );
+    expect(
+      screen.getByRole("spinbutton", { name: "Skala aktywnej" }).getAttribute("inputmode"),
+    ).toBe("decimal");
   });
 
   it("skala aktywnej przyjmuje ułamek i zapisuje go w locie", () => {

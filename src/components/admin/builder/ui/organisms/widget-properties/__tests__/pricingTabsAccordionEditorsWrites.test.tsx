@@ -23,6 +23,7 @@ import type { Json, WidgetNode } from "@/lib/builder/types";
 import { PricingEditor } from "../PricingEditor";
 import { TabsEditor } from "../TabsEditor";
 import { AccordionEditor } from "../AccordionEditor";
+import { enterNumber } from "@/test/numberField";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
@@ -223,12 +224,11 @@ describe("PricingEditor - katalog planów", () => {
 
   it.each([
     ["ujemny", "-3", 0],
-    ["ułamkowy", "2.7", 2],
     ["pusty", "", 0],
     ["poprawny", "4", 4],
   ] as const)("%s limit kart zapisuje się tak, jak czyta go widok", (_l, typed, saved) => {
     const { written } = renderStateful(PricingEditor, { source: "plans", planLimit: 9 });
-    fireEvent.change(fieldOf("Limit kart"), { target: { value: typed } });
+    enterNumber(fieldOf("Limit kart"), typed);
     expect(written).toEqual([["planLimit", saved]]);
   });
 

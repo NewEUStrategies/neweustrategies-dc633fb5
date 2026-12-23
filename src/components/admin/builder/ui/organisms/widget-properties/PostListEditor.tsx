@@ -17,6 +17,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { PanelSection } from "@/components/admin/editor-panel";
 import { PropField, ColorField } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { IndexColorPreview } from "./IndexColorPreview";
 import { DisplayLivePreview } from "./DisplayLivePreview";
@@ -211,23 +212,14 @@ function CarouselSection({
         </PropField>
         {autoplay && (
           <PropField label={t("builder.postListEditor.autoplayInterval")}>
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={autoplayIntervalMs}
               min={CAROUSEL_AUTOPLAY_MIN_MS}
               max={CAROUSEL_AUTOPLAY_MAX_MS}
               step={500}
-              value={autoplayIntervalMs}
-              onChange={(e) =>
-                setContent(
-                  "autoplayIntervalMs",
-                  Math.min(
-                    CAROUSEL_AUTOPLAY_MAX_MS,
-                    Math.max(
-                      CAROUSEL_AUTOPLAY_MIN_MS,
-                      Number(e.target.value) || CAROUSEL_AUTOPLAY_DEFAULT_MS,
-                    ),
-                  ),
-                )
+              allowEmpty
+              onCommit={(next) =>
+                setContent("autoplayIntervalMs", next ?? CAROUSEL_AUTOPLAY_DEFAULT_MS)
               }
               className="h-8 text-xs"
             />
@@ -369,13 +361,12 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
           </PropField>
           {variant !== "numbered" && variant !== "list" && variant !== "ranked" && (
             <PropField label={t("builder.postListEditor.columns")}>
-              <Input
-                type="number"
+              <ClampedNumberInput
+                value={columns}
                 min={1}
                 max={6}
-                value={columns}
-                onChange={(e) => setContent("columns", Number(e.target.value) || 1)}
-                className="h-8 text-xs"
+                allowEmpty
+                onCommit={(next) => setContent("columns", next ?? 3)}
               />
             </PropField>
           )}
@@ -686,36 +677,31 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             </Select>
           </PropField>
           <PropField label={t("builder.postListEditor.limit")}>
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={limit}
               min={1}
               max={100}
-              value={limit}
-              onChange={(e) => setContent("limit", Math.max(1, Number(e.target.value) || 1))}
-              className="h-8 text-xs"
+              allowEmpty
+              onCommit={(next) => setContent("limit", next ?? 6)}
             />
           </PropField>
           <PropField label={t("builder.postListEditor.offset")}>
-            <Input
-              type="number"
+            <ClampedNumberInput
+              value={offset}
               min={0}
               max={1000}
-              value={offset}
-              onChange={(e) => setContent("offset", Math.max(0, Number(e.target.value) || 0))}
-              className="h-8 text-xs"
+              allowEmpty
+              onCommit={(next) => setContent("offset", next ?? 0)}
             />
           </PropField>
           {orderBy === "popular" && (
             <PropField label={t("builder.postListEditor.popularDays")}>
-              <Input
-                type="number"
+              <ClampedNumberInput
+                value={popularDays}
                 min={1}
                 max={365}
-                value={popularDays}
-                onChange={(e) =>
-                  setContent("popularDays", Math.max(1, Number(e.target.value) || 30))
-                }
-                className="h-8 text-xs"
+                allowEmpty
+                onCommit={(next) => setContent("popularDays", next ?? 30)}
               />
             </PropField>
           )}
@@ -743,13 +729,12 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
         >
           <div className="grid grid-cols-2 gap-2">
             <PropField label={t("builder.postListEditor.sizePx")}>
-              <Input
-                type="number"
+              <ClampedNumberInput
+                value={num(c, "indexSizePx", 52)}
                 min={12}
                 max={240}
-                value={num(c, "indexSizePx", 52)}
-                onChange={(e) => setContent("indexSizePx", Number(e.target.value) || 0)}
-                className="h-8 text-xs"
+                allowEmpty
+                onCommit={(next) => setContent("indexSizePx", next ?? 52)}
               />
             </PropField>
             <PropField label={t("builder.postListEditor.weight")}>

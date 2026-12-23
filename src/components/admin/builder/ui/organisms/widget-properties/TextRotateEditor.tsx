@@ -11,6 +11,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { PropField, ColorField } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { TextRotate } from "@/components/ui/text-rotate";
 import { asStr } from "@/lib/content-model/contentValue";
 import { LineListTextarea } from "./LineListTextarea";
@@ -192,36 +193,33 @@ export function TextRotateEditor({ c, lang, setContent }: Props) {
           </Select>
         </PropField>
         <PropField label={t("builder.textRotateEditor.intervalMs")}>
-          <Input
-            type="number"
+          <ClampedNumberInput
+            value={intervalMs}
             min={400}
             max={20000}
             step={100}
-            value={intervalMs}
-            onChange={(e) => setContent("rotationInterval", Number(e.target.value) || 2200)}
-            className="h-8 text-xs"
+            allowEmpty
+            onCommit={(next) => setContent("rotationInterval", next ?? 2200)}
           />
         </PropField>
-        <PropField label="Stagger (ms)">
-          <Input
-            type="number"
+        <PropField label={t("builder.textRotateEditor.staggerMs")}>
+          <ClampedNumberInput
+            value={staggerMs}
             min={0}
             max={500}
             step={5}
-            value={staggerMs}
-            onChange={(e) => setContent("staggerDurationMs", Number(e.target.value) || 0)}
-            className="h-8 text-xs"
+            allowEmpty
+            onCommit={(next) => setContent("staggerDurationMs", next ?? 30)}
           />
         </PropField>
         <PropField label={t("builder.textRotateEditor.transitionMs")}>
-          <Input
-            type="number"
+          <ClampedNumberInput
+            value={transitionMs}
             min={80}
             max={4000}
             step={20}
-            value={transitionMs}
-            onChange={(e) => setContent("transitionMs", Number(e.target.value) || 450)}
-            className="h-8 text-xs"
+            allowEmpty
+            onCommit={(next) => setContent("transitionMs", next ?? 450)}
           />
         </PropField>
         <PropField label={t("builder.textRotateEditor.loop")}>

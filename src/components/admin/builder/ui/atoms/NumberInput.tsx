@@ -1,6 +1,10 @@
-// Atom: numeric input with stepper arrows and an optional unit suffix.
-import { Input } from "@/components/ui/input";
-import { StepperButtons } from "./StepperButtons";
+// Atom: pole liczbowe ze strzałkami myszy i opcjonalną jednostką obok.
+//
+// Zachowanie wpisywania (szkic, domykanie do zakresu, strzałki klawiatury) daje
+// `ClampedNumberInput`. Puste pole zapisuje `undefined`: „brak wartości" to
+// w dokumencie inny stan niż zero.
+import { ClampedNumberInput } from "./ClampedNumberInput";
+import { decimalsOf } from "./numberPrecision";
 
 export function NumberInput({
   value,
@@ -23,43 +27,22 @@ export function NumberInput({
    *  drugiego pola pod tą samą etykietą. */
   ariaLabel?: string;
 }) {
-  const bump = (delta: number) => {
-    const base = typeof value === "number" ? value : 0;
-    let n = base + delta;
-    if (typeof min === "number") n = Math.max(min, n);
-    if (typeof max === "number") n = Math.min(max, n);
-    // Round to avoid float drift (e.g. 0.05 stepping).
-    const decimals =
-      step < 1 ? Math.max(0, Math.min(4, String(step).split(".")[1]?.length ?? 2)) : 0;
-    onChange(Number(n.toFixed(decimals)));
-  };
-
   return (
     <div className="flex items-center gap-2">
-      <div className="relative flex-1">
-        <Input
-          type="number"
-          aria-label={ariaLabel}
-          value={value ?? ""}
-          min={min}
-          max={max}
-          step={step}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              bump(e.shiftKey ? step * 10 : step);
-            } else if (e.key === "ArrowDown") {
-              e.preventDefault();
-              bump(e.shiftKey ? -step * 10 : -step);
-            }
-          }}
-          className="h-8 text-xs pr-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-        />
-        <StepperButtons onIncrement={() => bump(step)} onDecrement={() => bump(-step)} />
-      </div>
-      {suffix && <span className="text-[10px] text-muted-foreground">{suffix}</span>}
+      <ClampedNumberInput
+        value={value}
+        onCommit={onChange}
+        min={min}
+        max={max}
+        step={step}
+        // Dwa miejsca to najmniejsza precyzja: pole przyjmuje „1,5" także przy kroku 1.
+        precision={Math.max(2, Math.min(4, decimalsOf(step)))}
+        allowEmpty
+        stepper
+        placeholder={placeholder}
+        ariaLabel={ariaLabel}
+      />
+      {suffix && <span className="text-[11px] text-muted-foreground">{suffix}</span>}
     </div>
   );
 }

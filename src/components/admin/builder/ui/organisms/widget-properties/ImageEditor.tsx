@@ -45,6 +45,7 @@ import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { PropField } from "../../atoms";
+import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { ImageSlot } from "./ImageSlot";
 import { useImageIntrinsicCapture, type ImageIntrinsicCapture } from "./useImageIntrinsicCapture";
@@ -226,19 +227,13 @@ export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }
         <PropField label={t("builder.imageEditor.width")} hint={t("builder.imageEditor.widthHint")}>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Input
-                type="number"
+              <ClampedNumberInput
+                value={widthPx || undefined}
                 min={0}
-                step={1}
-                value={widthPx || ""}
+                allowEmpty
                 placeholder="auto"
-                onChange={(e) =>
-                  setContent(
-                    "widthPx",
-                    e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)),
-                  )
-                }
-                className="h-8 text-xs w-24"
+                onCommit={(next) => setContent("widthPx", next ?? 0)}
+                className="w-24"
               />
               <span className="text-[10px] text-muted-foreground tabular-nums">
                 {widthPx > 0 ? `${widthPx}px` : "auto"}
@@ -262,19 +257,12 @@ export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }
           label={t("builder.imageEditor.maxWidth")}
           hint={t("builder.imageEditor.maxWidthHint")}
         >
-          <Input
-            type="number"
+          <ClampedNumberInput
+            value={maxWidthPx || undefined}
             min={0}
-            step={1}
-            value={maxWidthPx || ""}
+            allowEmpty
             placeholder={t("builder.imageEditor.maxWidthPh")}
-            onChange={(e) =>
-              setContent(
-                "maxWidthPx",
-                e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)),
-              )
-            }
-            className="h-8 text-xs"
+            onCommit={(next) => setContent("maxWidthPx", next ?? 0)}
           />
         </PropField>
         <PropField
@@ -283,19 +271,13 @@ export function ImageEditor({ c, lang, setContent, capture, widgetId, isGlobal }
         >
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Input
-                type="number"
+              <ClampedNumberInput
+                value={heightPx || undefined}
                 min={0}
-                step={1}
-                value={heightPx || ""}
+                allowEmpty
                 placeholder="auto"
-                onChange={(e) =>
-                  setContent(
-                    "heightPx",
-                    e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)),
-                  )
-                }
-                className="h-8 text-xs w-24"
+                onCommit={(next) => setContent("heightPx", next ?? 0)}
+                className="w-24"
               />
               <span className="text-[10px] text-muted-foreground tabular-nums">
                 {heightPx > 0 ? `${heightPx}px` : "auto"}

@@ -37,6 +37,7 @@ import i18n from "@/lib/i18n";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import { realT } from "@/test/i18nReal";
 import { axeViolations, summarize } from "@/test/axe";
+import { enterNumber } from "@/test/numberField";
 import "@/lib/i18n-admin-blocks";
 
 const t = realT("pl");
@@ -124,7 +125,7 @@ describe("AdminColorPicker - HEX, RGB, HSL", () => {
 
   /** Wejscia liczbowe w popoverze: 3 RGB, potem 3 HSL. */
   function numberInputs(dialog: HTMLElement): HTMLInputElement[] {
-    return Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    return Array.from(dialog.querySelectorAll<HTMLInputElement>('input[role="spinbutton"]'));
   }
 
   it("pelny hex szescioznakowy trafia do rodzica", () => {
@@ -173,30 +174,29 @@ describe("AdminColorPicker - HEX, RGB, HSL", () => {
     // jest wylacznie atrybutem HTML. Dlatego jest to tu przypiete.
     const { onChange } = setup({ value: "#000000" });
     const dialog = openPopover();
-    fireEvent.change(numberInputs(dialog)[0], { target: { value: "300" } });
+    enterNumber(numberInputs(dialog)[0], "300");
     expect(onChange).toHaveBeenCalledWith("#ff0000");
   });
 
   it("KLAMROWANIE RGB: wartosc ujemna schodzi do zera", () => {
     const { onChange } = setup({ value: "#ffffff" });
     const dialog = openPopover();
-    fireEvent.change(numberInputs(dialog)[0], { target: { value: "-40" } });
+    enterNumber(numberInputs(dialog)[0], "-40");
     expect(onChange).toHaveBeenCalledWith("#00ffff");
   });
 
-  it("KLAMROWANIE RGB: napis nieliczbowy schodzi do zera, nie do NaN", () => {
+  it("RGB: napis nieliczbowy nie zmienia koloru", () => {
     const { onChange } = setup({ value: "#ffffff" });
     const dialog = openPopover();
-    fireEvent.change(numberInputs(dialog)[0], { target: { value: "wysoko" } });
-    const arg = onChange.mock.calls[0]?.[0];
-    expect(typeof arg).toBe("string");
-    expect(arg).not.toContain("NaN");
+    enterNumber(numberInputs(dialog)[0], "wysoko");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(numberInputs(dialog)[0]).toHaveValue("255");
   });
 
   it("KLAMROWANIE HSL: odcien 400 schodzi do 360", () => {
     const { onChange } = setup({ value: "#ff0000" });
     const dialog = openPopover();
-    fireEvent.change(numberInputs(dialog)[3], { target: { value: "400" } });
+    enterNumber(numberInputs(dialog)[3], "400");
     const arg = onChange.mock.calls[0]?.[0];
     expect(typeof arg).toBe("string");
     expect(arg).not.toContain("NaN");
@@ -205,7 +205,7 @@ describe("AdminColorPicker - HEX, RGB, HSL", () => {
   it("KLAMROWANIE HSL: nasycenie 200 schodzi do 100", () => {
     const { onChange } = setup({ value: "#808080" });
     const dialog = openPopover();
-    fireEvent.change(numberInputs(dialog)[4], { target: { value: "200" } });
+    enterNumber(numberInputs(dialog)[4], "200");
     expect(onChange).toHaveBeenCalled();
     expect(onChange.mock.calls[0][0]).not.toContain("NaN");
   });
@@ -245,13 +245,11 @@ describe("AdminColorPicker - HEX, RGB, HSL", () => {
     expect(onChange).toHaveBeenCalledWith(hex);
   });
 
-  it("KLAMROWANIE HSL: napis nieliczbowy w odcieniu schodzi do zera, nie do NaN", () => {
+  it("HSL: napis nieliczbowy w odcieniu nie zmienia koloru", () => {
     const { onChange } = setup({ value: "#00ff80" });
     const dialog = openPopover();
-    fireEvent.change(numberInputs(dialog)[3], { target: { value: "wysoko" } });
-    const arg = onChange.mock.calls[0]?.[0];
-    expect(typeof arg).toBe("string");
-    expect(arg).not.toContain("NaN");
+    enterNumber(numberInputs(dialog)[3], "wysoko");
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("wartosc niebedaca hexem daje w kanwie czern zamiast wywrotki", () => {
