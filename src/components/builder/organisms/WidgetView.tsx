@@ -458,8 +458,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       }
       if (badgeText) badgeStyle.color = badgeText;
       const imageHover = getStr(c, "imageHover") || "zoom-in";
-      // Keep dynamic-feature-card imagery consistent with other widgets:
-      // fixed frame, responsive source candidates, and full-image contain fit.
+      // Kadr jak w innych widgetach: stała ramka, obraz wypełnia ją z przycięciem.
       const imgAnimCls =
         imageHover === "zoom-in"
           ? "inset-0 transition-transform duration-500 ease-out group-hover/dfcimg:scale-105"
@@ -512,7 +511,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
                 sizes={WIDGET_MEDIA_SPLIT_SIZES}
                 priority={lcp !== false}
                 data-lcp-candidate={lcpCandidateAttr(lcp)}
-                className={`absolute block h-full w-full object-contain ${imgAnimCls}`}
+                className={`absolute block h-full w-full object-cover ${imgAnimCls}`}
               />
             </div>
           )}

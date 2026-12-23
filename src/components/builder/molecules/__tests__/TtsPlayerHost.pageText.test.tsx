@@ -23,6 +23,7 @@
 // (`vi.useFakeTimers`), bo drugi odczyt jest odroczony o 250 ms.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { TtsPlayerHost } from "../TtsPlayerHost";
 
 vi.mock("@/components/TtsPlayer", () => ({
@@ -33,7 +34,11 @@ vi.mock("@/components/TtsPlayer", () => ({
   ),
 }));
 
+const session = vi.hoisted(() => ({ isStaff: true }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => session }));
+
 beforeEach(() => {
+  session.isStaff = true;
   vi.useFakeTimers();
 });
 
@@ -59,6 +64,20 @@ function host(props: Partial<Parameters<typeof TtsPlayerHost>[0]> = {}) {
     />
   );
 }
+
+describe("TtsPlayerHost - synteza na żywo należy do zespołu redakcji", () => {
+  it.each(["post", "custom"])("czytelnik nie dostaje przycisku bez działania (%s)", (source) => {
+    session.isStaff = false;
+    const { container } = render(host({ source, customText: "Tekst z panelu" }));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("w kanwie przycisk widać zawsze, z wyjaśnieniem", () => {
+    session.isStaff = false;
+    render(<BuilderModeProvider mode="light">{host()}</BuilderModeProvider>);
+    expect(screen.getByTestId("lektor")).toBeInTheDocument();
+  });
+});
 
 describe("TtsPlayerHost - źródło „custom”", () => {
   it("odtwarzacz dostaje wyłącznie tekst z panelu i konfigurację głosu", () => {

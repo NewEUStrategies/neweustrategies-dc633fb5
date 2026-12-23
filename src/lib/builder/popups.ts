@@ -18,6 +18,9 @@ import { BUILDER_POPUP_SHOWN_KEY_PREFIX } from "@/lib/consent/consentScopedStora
 
 export type PopupTrigger = "immediate" | "delay" | "scroll" | "exit-intent";
 export type PopupWidth = "sm" | "md" | "lg" | "xl";
+
+/** Szerokość okna z ustawień popupu - na stronie i w kanwie edytora. */
+export const POPUP_WIDTH_PX: Record<PopupWidth, number> = { sm: 420, md: 640, lg: 860, xl: 1080 };
 export type PopupPosition = "center" | "top" | "bottom";
 export type PopupAudience = "any" | "guest" | "user";
 export type PopupStatus = "draft" | "active" | "archived";

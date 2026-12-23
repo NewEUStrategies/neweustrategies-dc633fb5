@@ -1,10 +1,12 @@
 // Widget „Odsłuchaj". We wpisie gra nagranie wpisu (`PostListenButton`). Poza
 // wpisem i przy własnym tekście z dawnych widgetów prosi o syntezę na żywo -
-// tę serwer wykonuje tylko dla zespołu redakcji, więc kanwa o tym mówi.
+// tę serwer wykonuje tylko dla zespołu redakcji. Kanwa o tym mówi, a czytelnik
+// nie dostaje przycisku, który zawsze kończyłby się błędem.
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-tts-player";
 import { TtsPlayer } from "@/components/TtsPlayer";
+import { useAuth } from "@/hooks/useAuth";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { PostListenButton } from "./PostListenButton";
@@ -25,10 +27,12 @@ const BLOCK_SELECTOR =
 
 export function TtsPlayerHost(props: Props) {
   const post = useCurrentPostCtx();
+  const inCanvas = useBuilderMode() !== null;
+  const { isStaff } = useAuth();
   if (props.source !== "custom" && post?.kind === "post" && post.id) {
     return <PostListenButton post={post} postId={post.id} lang={props.lang} label={props.label} />;
   }
-  return <LiveSpeech {...props} />;
+  return inCanvas || isStaff ? <LiveSpeech {...props} /> : null;
 }
 
 function LiveSpeech({ source, customText, label, voiceId, model, nodeId }: Props) {

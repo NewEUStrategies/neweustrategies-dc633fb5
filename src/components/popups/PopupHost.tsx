@@ -22,17 +22,10 @@ import {
   isPopupFrequencyOk,
   markPopupClosedAutomatically,
   markPopupDismissed,
+  POPUP_WIDTH_PX,
   useActivePopups,
   type BuilderPopup,
-  type PopupSettings,
 } from "@/lib/builder/popups";
-
-const WIDTH_PX: Record<PopupSettings["width"], number> = {
-  sm: 420,
-  md: 640,
-  lg: 860,
-  xl: 1080,
-};
 
 // KOTWICA OPÓŹNIENIA (P3.8). Host montuje się dopiero przy pierwszej
 // interakcji albo w punkcie ciszy (`useOverlayGates` w `__root.tsx`), więc
@@ -228,10 +221,12 @@ export function PopupHost() {
         ? "items-end pb-10"
         : "items-center";
 
-  const panelStyle: CSSProperties = {
+  const panelStyle: CSSProperties & Record<"--nes-stretch", string> = {
     width: "100%",
-    maxWidth: `${WIDTH_PX[s.width]}px`,
+    maxWidth: `${POPUP_WIDTH_PX[s.width]}px`,
     borderRadius: `${s.borderRadiusPx}px`,
+    // Sekcja rozciągnięta kończy się na krawędzi popupu.
+    "--nes-stretch": "50%",
   };
 
   return (
@@ -263,7 +258,9 @@ export function PopupHost() {
             <X className="w-4 h-4" />
           </button>
         )}
-        <BuilderRenderer doc={open.builder_data} lang={lang} />
+        {/* Urządzenie z okna, jak `@media`: okno 420-1080 px na komputerze
+            dostawało ustawienia telefonu albo tabletu. */}
+        <BuilderRenderer doc={open.builder_data} lang={lang} deviceFromWindow />
       </div>
     </div>
   );

@@ -305,6 +305,7 @@ function mount(
           hideChrome={over.hideChrome}
           scope={over.scope}
           homepage={over.homepage}
+          frameWidth={over.frameWidth}
         />
       </CurrentPostProvider>
     </QueryClientProvider>
@@ -377,6 +378,12 @@ describe("Builder - obudowa treści jak na stronie", () => {
     for (const id of ["naglowek-strony", "stopka-strony"]) {
       expect(screen.getByTestId(id).closest(".article-body")).toBeNull();
     }
+  });
+
+  it("popup stoi w szerokości z ustawień, węższy na małym ekranie", () => {
+    mount({ scope: "popup", frameWidth: 640 });
+    const box = screen.getByTestId("kanwa").parentElement as HTMLElement;
+    expect(box.style.maxWidth).toBe("min(640px, 100% - 32px)");
   });
 
   it("powłoka witryny nie jest treścią strony", () => {

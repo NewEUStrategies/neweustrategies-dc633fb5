@@ -57,13 +57,15 @@ vi.mock("@/components/admin/builder/Builder", () => ({
     onChange,
     scope,
     lang,
+    frameWidth,
   }: {
     value: unknown;
     onChange: (doc: unknown) => void;
     scope: string;
     lang: string;
+    frameWidth?: number;
   }) => (
-    <div data-testid="builder" data-scope={scope} data-lang={lang}>
+    <div data-testid="builder" data-scope={scope} data-lang={lang} data-width={frameWidth}>
       <button type="button" onClick={() => onChange({ sections: [{ id: "nowa" }] })}>
         zmien-dokument
       </button>
@@ -344,6 +346,11 @@ describe("zakładki i builder", () => {
 
     expect(screen.getByTestId("builder").getAttribute("data-scope")).toBe("popup");
     expect(screen.getByTestId("builder").getAttribute("data-scope")).not.toBe("page");
+  });
+
+  it("kanwa ma szerokość okna z ustawień", async () => {
+    await mount(popupRecord({ settings: { ...defaultPopupSettings(), width: "sm" } }));
+    expect(screen.getByTestId("builder")).toHaveAttribute("data-width", "420");
   });
 
   it("język kanwy startuje od języka panelu", async () => {

@@ -235,11 +235,11 @@ interface Props {
    */
   chrome?: boolean;
   /**
-   * TREŚĆ STRONY: o urządzeniu decyduje okno, tymi samymi progami co `@media`
-   * i przełącznik urządzeń w kanwie. Kolumna artykułu ma 760-840 px, więc
-   * mierzona szerokość dawała na komputerze ustawienia tabletu albo telefonu:
+   * TREŚĆ STRONY I POPUP: o urządzeniu decyduje okno, tymi samymi progami co
+   * `@media` i przełącznik urządzeń w kanwie. Kolumna artykułu ma 760-840 px,
+   * więc mierzona szerokość dawała na komputerze ustawienia tabletu albo telefonu:
    * „Ukryj na komputerze" pokazywało element, a „Ukryj na tablecie" go chowało.
-   * Popup i podglądy w panelu dalej mierzą swój kontener.
+   * Podglądy w panelu dalej mierzą swój kontener.
    */
   deviceFromWindow?: boolean;
 }

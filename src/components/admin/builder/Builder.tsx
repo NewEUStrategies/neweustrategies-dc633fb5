@@ -78,6 +78,8 @@ interface Props {
   scope?: "page" | "header" | "footer" | "menu" | "popup";
   /** Strona ustawiona jako główna: poza `/` jej treść stoi w zwykłej obudowie strony. */
   homepage?: boolean;
+  /** Popup: szerokość okna z ustawień. Kanwa pokazuje je w tej samej szerokości. */
+  frameWidth?: number;
 }
 
 type PendingDelete =
@@ -99,6 +101,7 @@ export function Builder({
   hideChrome = false,
   scope = "page",
   homepage = false,
+  frameWidth,
 }: Props) {
   const { t } = useTranslation();
   const isPost = useCurrentPostCtx()?.kind === "post";
@@ -422,7 +425,13 @@ export function Builder({
                 {/* Jak na stronie: obudowa niesie wygląd odnośników,
                   a `data-reading` typografię artykułu (tylko wpisy). */}
                 <div
-                  className={cn(pageFrame, scope === "page" ? "px-2 py-2" : "p-0")}
+                  className={cn(
+                    pageFrame,
+                    scope === "page" ? "px-2 py-2" : "p-0",
+                    frameWidth && "mx-auto my-4 ring-1 ring-border",
+                  )}
+                  // 32 px to margines popupu od krawędzi okna (`PopupHost`: `p-4`).
+                  style={frameWidth ? { maxWidth: `min(${frameWidth}px, 100% - 32px)` } : undefined}
                   data-reading={isPost ? "article" : undefined}
                 >
                   {/* Readable fallback when the document is empty (no sections yet):

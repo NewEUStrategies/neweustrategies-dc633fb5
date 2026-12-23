@@ -327,7 +327,7 @@ describe("treść strony i wpisu: urządzenie z okna (`deviceFromWindow`)", () =
     expect(styl(false)?.getPropertyValue("--nes-stretch")).toBe("50%");
   });
 
-  it("bez tej właściwości (popup, podgląd w panelu) nadal liczy się kontener", () => {
+  it("bez tej właściwości (podgląd w panelu) nadal liczy się kontener", () => {
     zmienOkno(1600);
     const { container } = renderWithQueryClient(
       <BuilderRenderer doc={doc([simpleSection("a")])} lang="pl" />,

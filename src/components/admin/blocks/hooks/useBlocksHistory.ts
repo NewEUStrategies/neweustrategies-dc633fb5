@@ -1,7 +1,8 @@
 // Historia dokumentu bloków: cofanie i ponawianie w pamięci edytora.
 //
-// Pisanie zlewa się w jeden krok, dopóki przerwy między zmianami są krótsze niż
-// `debounceMs` - ta sama reguła co w historii formularza wpisu (`useHistory`).
+// Pisanie w jednym bloku zlewa się w jeden krok, dopóki przerwy między zmianami są
+// krótsze niż `debounceMs` - ta sama reguła co w historii formularza (`useHistory`).
+// Zmiana w innym bloku zaczyna nowy krok.
 // Stan sprzed serii czeka w `pending` (w stanie haka, nie w domknięciu licznika),
 // a gest natychmiastowy (`immediate`), `undo` i `redo` najpierw DOMYKAJĄ serię:
 // dopisują `pending` do `past`. Porzucona seria zlewała dwie zmiany w jedno
@@ -9,7 +10,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COALESCE_MS } from "@/hooks/useHistory";
-import type { BlocksDoc } from "@/lib/blocks/types";
+import { childBlocks } from "@/lib/blocks/nested";
+import type { Block, BlocksDoc } from "@/lib/blocks/types";
 
 interface Options {
   /** Najdłuższa przerwa w pisaniu, która nie zaczyna nowego kroku. */
@@ -48,6 +50,18 @@ interface InternalState {
   future: BlocksDoc[];
   /** Stan sprzed otwartego okna scalającego - krok, który jeszcze nie wszedł do `past`. */
   pending: BlocksDoc | null;
+  /** Blok zmieniany w otwartym oknie; `null` = kilka naraz albo zmiana układu. */
+  pendingBlock: string | null;
+}
+
+/** Najgłębszy blok, w którym zaszła zmiana; `undefined`, gdy bloki są te same. */
+function changedBlock(prev: readonly Block[], next: readonly Block[]): string | null | undefined {
+  if (prev.length !== next.length) return null;
+  const [at, ...others] = next.flatMap((block, i) => (block === prev[i] ? [] : [i]));
+  if (at === undefined) return undefined;
+  if (others.length > 0) return null;
+  const inside = changedBlock(childBlocks(prev[at]), childBlocks(next[at]));
+  return inside === undefined ? next[at].id : inside;
 }
 
 /** Dokłada krok na wierzch stosu i przycina NAJSTARSZE kroki ponad limit. */
@@ -61,7 +75,8 @@ function pushStep(past: readonly BlocksDoc[], step: BlocksDoc, limit: number): B
 /** Domyka otwarte okno: krok sprzed pisania wchodzi do stosu, przyszłość gaśnie. */
 function closePending(s: InternalState, limit: number): InternalState {
   if (!s.pending) return s;
-  return { ...s, past: pushStep(s.past, s.pending, limit), future: [], pending: null };
+  const past = pushStep(s.past, s.pending, limit);
+  return { ...s, past, future: [], pending: null, pendingBlock: null };
 }
 
 export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): BlocksHistory {
@@ -71,6 +86,7 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
     past: [],
     future: [],
     pending: null,
+    pendingBlock: null,
   });
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -94,13 +110,17 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
             past: pushStep(closed.past, prev.doc, limit),
             future: [],
             pending: null,
+            pendingBlock: null,
           };
         }
         timerRef.current = setTimeout(() => {
           timerRef.current = null;
           setState((s) => closePending(s, limit));
         }, debounceMs);
-        return { ...prev, doc: next, future: [], pending: prev.pending ?? prev.doc };
+        const block = changedBlock(prev.doc.blocks, next.blocks);
+        const pendingBlock = block === undefined ? prev.pendingBlock : block;
+        const open = pendingBlock === prev.pendingBlock ? prev : closePending(prev, limit);
+        return { ...open, doc: next, future: [], pending: open.pending ?? prev.doc, pendingBlock };
       });
     },
     [debounceMs, limit, cancelTimer],
@@ -119,7 +139,13 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
       const s = closePending(s0, limit);
       const prev = s.past[s.past.length - 1];
       if (!prev) return s;
-      return { doc: prev, past: s.past.slice(0, -1), future: [...s.future, s.doc], pending: null };
+      return {
+        doc: prev,
+        past: s.past.slice(0, -1),
+        future: [...s.future, s.doc],
+        pending: null,
+        pendingBlock: null,
+      };
     });
   }, [cancelTimer, limit]);
 
@@ -131,14 +157,20 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
       const s = closePending(s0, limit);
       const next = s.future[s.future.length - 1];
       if (!next) return s;
-      return { doc: next, past: [...s.past, s.doc], future: s.future.slice(0, -1), pending: null };
+      return {
+        doc: next,
+        past: [...s.past, s.doc],
+        future: s.future.slice(0, -1),
+        pending: null,
+        pendingBlock: null,
+      };
     });
   }, [cancelTimer, limit]);
 
   const reset = useCallback(
     (next: BlocksDoc) => {
       cancelTimer();
-      setState({ doc: next, past: [], future: [], pending: null });
+      setState({ doc: next, past: [], future: [], pending: null, pendingBlock: null });
     },
     [cancelTimer],
   );

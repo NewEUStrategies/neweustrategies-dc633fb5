@@ -2,7 +2,7 @@
 // pisania zamyka licznik.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { BlocksDoc } from "@/lib/blocks/types";
+import type { Block, BlocksDoc } from "@/lib/blocks/types";
 import { useBlocksHistory } from "../useBlocksHistory";
 
 /** Stala data - `Date.now()` haka musi byc powtarzalne miedzy przebiegami. */
@@ -169,6 +169,48 @@ describe("useBlocksHistory - okno scalajace kolejne edycje", () => {
     expect(tresc(result.current.doc)).toBe("<p>długie</p>");
     act(() => result.current.undo());
     expect(tresc(result.current.doc)).toBe("<p></p>");
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it.each([
+    ["na najwyższym poziomie", (blocks: Block[]) => blocks],
+    [
+      "w jednej kolumnie",
+      (blocks: Block[]): Block[] => [
+        { id: "k", type: "columns", data: { left: blocks as never, right: [] } },
+      ],
+    ],
+  ])("zmiany w dwóch blokach %s to dwa kroki, choć dzieli je chwila", (_gdzie, uklad) => {
+    const akapit = (id: string, tekst: string): Block => ({
+      id,
+      type: "paragraph",
+      data: { html: `<p>${tekst}</p>` },
+    });
+    const pierwszy = akapit("b1", "raz");
+    const drugi = akapit("b2", "dwa");
+    const dok = (...blocks: Block[]): BlocksDoc => ({ version: 1, blocks: uklad(blocks) });
+    const { result } = zamontuj(dok(pierwszy, drugi), { debounceMs: 400 });
+
+    const zmieniony = akapit("b1", "raz!");
+    act(() => result.current.setDoc(dok(akapit("b1", "raz?"), drugi)));
+    act(() => result.current.setDoc(dok(zmieniony, drugi)));
+    przesunCzas(100);
+    act(() => result.current.setDoc(dok(zmieniony, akapit("b2", "dwa!"))));
+
+    act(() => result.current.undo());
+    expect(result.current.doc).toEqual(dok(zmieniony, drugi));
+    act(() => result.current.undo());
+    expect(result.current.doc).toEqual(dok(pierwszy, drugi));
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it("zmiana samych danych dokumentu nie zaczyna nowego kroku", () => {
+    const { result } = zamontuj(dokument("k0"), { debounceMs: 400 });
+    act(() => result.current.setDoc(dokument("k1")));
+    act(() => result.current.setDoc((prev) => ({ ...prev, meta: {} }) as BlocksDoc));
+    act(() => result.current.setDoc((prev) => ({ ...prev, blocks: dokument("k2").blocks })));
+    act(() => result.current.undo());
+    expect(tresc(result.current.doc)).toBe("<p>k0</p>");
     expect(result.current.canUndo).toBe(false);
   });
 

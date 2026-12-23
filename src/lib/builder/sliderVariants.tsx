@@ -475,7 +475,7 @@ const SHARED_STYLES = /* @nes-static-css */ `
   cursor: pointer; opacity: 1;
   transition: background 180ms ease, transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease;
 }
-@media (max-width: 768px) { .eh-slider .eh-side-nav { width: calc(var(--nav-size, 52px) - 8px); height: calc(var(--nav-size, 52px) - 8px); } }
+@media (max-width: 767px) { .eh-slider .eh-side-nav { width: calc(var(--nav-size, 52px) - 8px); height: calc(var(--nav-size, 52px) - 8px); } }
 .eh-slider .eh-side-nav:focus-visible { outline: 2px solid var(--nav-arrow, #fff); outline-offset: 2px; }
 
 /* Positioning presets (transform is set inline so hover can compose scale) */
@@ -487,7 +487,7 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider .eh-side-nav[data-pos="mid"].eh-next { right: 16px; left: auto; }
 .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-prev { left: -28px; right: auto; }
 .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { right: -28px; left: auto; }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-prev { left: 8px; }
   .eh-slider .eh-side-nav[data-pos="mid-outside"].eh-next { right: 8px; }
 }

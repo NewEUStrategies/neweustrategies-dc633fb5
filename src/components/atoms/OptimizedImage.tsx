@@ -6,6 +6,7 @@ import {
   RESPONSIVE_WIDTHS,
 } from "@/lib/cropSizes";
 import type { IntrinsicSize } from "@/lib/media/intrinsicSize";
+import { replayImageError } from "@/lib/media/replayImageError";
 
 export type HoverEffect = "none" | "zoom" | "fade" | "slide";
 
@@ -141,6 +142,7 @@ export function OptimizedImage({
   const imgEl = (
     <img
       {...rest}
+      ref={replayImageError}
       src={finalSrc}
       srcSet={srcSet || undefined}
       // `sizes` bez `srcset` nic nie robi (P3.2a) - same bajty w HTML-u.

@@ -145,12 +145,10 @@ describe("poza wpisem i przy własnym tekście", () => {
   it.each([
     ["strona", {}, PAGE],
     ["własny tekst", { source: "custom", customText: "Tekst" }, POST],
-  ] as const)("%s: kanwa uprzedza redakcję, czytelnik notki nie widzi", (_name, props, ctx) => {
+  ] as const)("%s: kanwa uprzedza redakcję, czytelnik nie widzi nic", (_name, props, ctx) => {
     render(<BuilderModeProvider mode="light">{widget(props, ctx)}</BuilderModeProvider>);
     expect(screen.getByRole("note").textContent).toMatch(/tylko treść wpisu/);
     cleanup();
-    render(widget(props, ctx));
-    expect(button()).toBeTruthy();
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(render(widget(props, ctx)).container).toBeEmptyDOMElement();
   });
 });
