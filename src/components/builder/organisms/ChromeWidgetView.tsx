@@ -990,6 +990,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         <LinkOrText
           href={href}
           target={target}
+          rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
           className={cls}
           style={hasBtnStyle ? btnStyle : undefined}
         >
@@ -1067,7 +1068,12 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       }
       if (!label.trim() && !iconEl) return wrap(null);
       return wrap(
-        <LinkOrText href={href} target={target} className={cls}>
+        <LinkOrText
+          href={href}
+          target={target}
+          rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
+          className={cls}
+        >
           {iconEl}
           {label}
         </LinkOrText>,

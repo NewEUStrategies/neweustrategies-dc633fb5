@@ -47,6 +47,22 @@ describe("widgety z linkiem", () => {
   });
 });
 
+describe("link do strony partnera", () => {
+  const PARTNER = "https://partner.example.org/";
+  it.each<[WidgetType, WidgetContent]>([
+    ["heading", { text_pl: "Napis", href: PARTNER }],
+    ["cta", { title_pl: "Tytuł", cta_pl: "Napis", href: PARTNER }],
+  ])("%s: partner widzi, skąd przyszedł czytelnik", (type, content) => {
+    show(type, content);
+    expect(screen.getByRole("link", { name: /Napis/ }).getAttribute("rel")).toBeNull();
+  });
+
+  it("w nowej karcie obca strona nie dostaje uchwytu do tej", () => {
+    show("heading", { text_pl: "Napis", href: PARTNER, target: "blank" });
+    expect(screen.getByRole("link", { name: /Napis/ }).getAttribute("rel")).toContain("noopener");
+  });
+});
+
 describe("widget obrazu", () => {
   it.each([
     ["", "builder.canvasHint.imagePick"],

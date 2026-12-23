@@ -14,13 +14,14 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
 export function LinkOrText({ href, as: Tag = "span", target, rel, ...props }: Props) {
   if (!href)
     return <Tag className={props.className} style={props.style} children={props.children} />;
-  const outside = target === "_blank" || /^https?:/i.test(href);
+  // Bez nowej karty nie dokładamy `noreferrer`: partner, do którego prowadzi
+  // link, ma widzieć w statystykach, że ruch przyszedł z tego serwisu.
   return (
     <AppLink
       {...props}
       href={href}
       target={target}
-      rel={rel ?? (outside ? "noopener noreferrer" : undefined)}
+      rel={rel ?? (target === "_blank" ? "noopener noreferrer" : undefined)}
     />
   );
 }
