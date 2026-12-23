@@ -216,9 +216,7 @@ export function SankeyDiagram({ config, lang, className }: Props) {
                   onPointerEnter={() => setActive(i)}
                   onPointerLeave={() => setActive(null)}
                 >
-                  <title>
-                    {b.from} → {b.to}: {formatChartValue(b.value, lang, config.unit)}
-                  </title>
+                  <title>{`${b.from} → ${b.to}: ${formatChartValue(b.value, lang, config.unit)}`}</title>
                 </path>
               ))}
             </g>

@@ -45,9 +45,10 @@ describe("TocWidget - autoscan z kanonicznymi kotwicami", () => {
       "#lodz-i-region",
     );
 
-    // Historyczna kotwica dostaje niewidoczny alias - stare linki "#…" działają.
-    const alias = document.getElementById("wyzwania-ma-ych-firm");
-    expect(alias?.dataset.anchorAlias).toBe("wyzwania-malych-firm");
+    // Nagłówek poza `id` zostaje nietknięty: może jeszcze czekać na hydratację.
+    expect(host.innerHTML).toBe(
+      `<h2 id="wyzwania-malych-firm">Wyzwania małych firm</h2><h3 id="lodz-i-region">Łódź i region</h3>`,
+    );
   });
 
   it("deduplicates repeated headings from the base", async () => {

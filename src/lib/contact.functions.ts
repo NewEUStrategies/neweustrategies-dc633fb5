@@ -53,40 +53,40 @@ const ConsentEntry = z.object({
   lang: z.string().trim().max(8).optional(),
 });
 
-const ContactFields = contactTextSchema.extend({
-  // Puste wartości przechodzą tylko po deklaracji w `optionalFields` (niżej).
-  name: z.string().trim().max(CONTACT_FIELD_LIMITS.name),
-  message: z.string().trim().max(CONTACT_FIELD_LIMITS.message),
-  optionalFields: z.array(z.enum(CONTACT_OPTIONAL_FIELDS)).max(10).optional(),
-  firstName: z.string().trim().max(CONTACT_FIELD_LIMITS.firstName).optional(),
-  lastName: z.string().trim().max(CONTACT_FIELD_LIMITS.lastName).optional(),
-  phone: z.string().trim().max(CONTACT_FIELD_LIMITS.phone).optional(),
-  company: z.string().trim().max(CONTACT_FIELD_LIMITS.company).optional(),
-  consent: z.boolean(),
-  newsletterOptIn: z.boolean().optional(),
-  lang: z.enum(["pl", "en"]),
-  source: z.string().trim().max(500).optional(),
-  formId: z.string().trim().max(120).optional(),
-  formName: z.string().trim().max(200).optional(),
-  pageUrl: z.string().trim().max(2000).optional(),
-  referer: z.string().trim().max(2000).optional(),
-  // Wspólny limit klienta i serwera (`consentLimits.ts`, I9d-Y2b).
-  consents: z.array(ConsentEntry).max(CONSENT_ENTRIES_MAX).optional(),
-  // Widget-declared "wymagane" set. Server merges with tenant policy floor
-  // via public.enforce_form_field_policy - client tampering cannot loosen
-  // rules below what the tenant admin configured in form_field_policies.
-  requiredFields: z.array(z.string().trim().max(64)).max(20).optional(),
-  // Widget-defined "custom" hybrid fields → forwarded to CRM under
-  // aliases.custom.<id> via crm_upsert_from_form(_custom).
-  custom: z.record(z.string().max(64), z.string().max(CONTACT_FIELD_LIMITS.custom)).optional(),
-});
-
-const ContactInput = ContactFields.superRefine((data, ctx) => {
-  for (const key of ["name", "message"] as const) {
-    if (data[key] || data.optionalFields?.includes(key)) continue;
-    ctx.addIssue({ code: "custom", path: [key], message: "required" });
-  }
-});
+const ContactInput = contactTextSchema
+  .extend({
+    // Puste wartości przechodzą tylko po deklaracji w `optionalFields` (niżej).
+    name: z.string().trim().max(CONTACT_FIELD_LIMITS.name),
+    message: z.string().trim().max(CONTACT_FIELD_LIMITS.message),
+    optionalFields: z.array(z.enum(CONTACT_OPTIONAL_FIELDS)).max(10).optional(),
+    firstName: z.string().trim().max(CONTACT_FIELD_LIMITS.firstName).optional(),
+    lastName: z.string().trim().max(CONTACT_FIELD_LIMITS.lastName).optional(),
+    phone: z.string().trim().max(CONTACT_FIELD_LIMITS.phone).optional(),
+    company: z.string().trim().max(CONTACT_FIELD_LIMITS.company).optional(),
+    consent: z.boolean(),
+    newsletterOptIn: z.boolean().optional(),
+    lang: z.enum(["pl", "en"]),
+    source: z.string().trim().max(500).optional(),
+    formId: z.string().trim().max(120).optional(),
+    formName: z.string().trim().max(200).optional(),
+    pageUrl: z.string().trim().max(2000).optional(),
+    referer: z.string().trim().max(2000).optional(),
+    // Wspólny limit klienta i serwera (`consentLimits.ts`, I9d-Y2b).
+    consents: z.array(ConsentEntry).max(CONSENT_ENTRIES_MAX).optional(),
+    // Widget-declared "wymagane" set. Server merges with tenant policy floor
+    // via public.enforce_form_field_policy - client tampering cannot loosen
+    // rules below what the tenant admin configured in form_field_policies.
+    requiredFields: z.array(z.string().trim().max(64)).max(20).optional(),
+    // Widget-defined "custom" hybrid fields → forwarded to CRM under
+    // aliases.custom.<id> via crm_upsert_from_form(_custom).
+    custom: z.record(z.string().max(64), z.string().max(CONTACT_FIELD_LIMITS.custom)).optional(),
+  })
+  .superRefine((data, ctx) => {
+    for (const key of ["name", "message"] as const) {
+      if (data[key] || data.optionalFields?.includes(key)) continue;
+      ctx.addIssue({ code: "custom", path: [key], message: "required" });
+    }
+  });
 
 type ContactPayload = z.infer<typeof ContactInput>;
 

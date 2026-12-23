@@ -190,10 +190,7 @@ export function RelationNetwork({ config, lang, className }: Props) {
                     data-dim={!on || undefined}
                     style={{ ["--nes-i" as string]: i }}
                   >
-                    <title>
-                      {e.aLabel} — {e.bLabel}
-                      {e.label ? ` (${e.label})` : ""}
-                    </title>
+                    <title>{`${e.aLabel} — ${e.bLabel}${e.label ? ` (${e.label})` : ""}`}</title>
                   </path>
                 );
               })}
