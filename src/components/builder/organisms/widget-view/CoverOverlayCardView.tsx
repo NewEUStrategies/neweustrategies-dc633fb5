@@ -6,7 +6,8 @@
 // Renderer czyta KAŻDE ustawienie z `WIDGET_SCHEMAS["cover-overlay-card"]`
 // bezwarunkowo (bramka wierności ustawień porównuje oba zbiory kluczy).
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { asNumInRange, pickI18n } from "@/lib/content-model/contentValue";
 import {
@@ -29,7 +30,7 @@ export function CoverOverlayCardView({ c, lang }: { c: WidgetContent; lang: Lang
       excerpt={pickI18n(c, "excerpt", lang)}
       imageUrl={safeImageUrl(getStr(c, "image"))}
       imageAlt={pickI18n(c, "imageAlt", lang)}
-      href={safeUrl(getStr(c, "href"), "")}
+      href={realHref(c.href)}
       overlayColor={safeWidgetColor(c.overlayColor)}
       overlayAlphaTop={asNumInRange(c.overlayAlphaTop, d.overlayAlphaTop, 0, 1)}
       overlayAlphaBottom={asNumInRange(c.overlayAlphaBottom, d.overlayAlphaBottom, 0, 1)}

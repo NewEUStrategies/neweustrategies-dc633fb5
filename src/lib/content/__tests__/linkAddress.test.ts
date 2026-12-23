@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkAddress, linkHref } from "@/lib/content/linkAddress";
+import { externalHref, linkAddress, linkHref, realHref } from "@/lib/content/linkAddress";
 
 describe("linkAddress", () => {
   it.each([
@@ -10,6 +10,13 @@ describe("linkAddress", () => {
     ["żółw.pl", "https://żółw.pl"],
     ["//cdn.example.org/x", "https://cdn.example.org/x"],
     ["redakcja@example.org", "mailto:redakcja@example.org"],
+    // Strony i pliki serwisu wpisane bez ukośnika na początku.
+    ["kontakt", "/kontakt"],
+    ["o-nas/zespół?rok=2026#sztab", "/o-nas/zespół?rok=2026#sztab"],
+    ["../kontakt", "/kontakt"],
+    ["raport.pdf", "/raport.pdf"],
+    ["wp-content/raport.v2.pdf", "/wp-content/raport.v2.pdf"],
+    ["example.org/raport.pdf", "https://example.org/raport.pdf"],
   ])("uzupełnia %s", (typed, address) => {
     expect(linkAddress(typed)).toBe(address);
   });
@@ -22,7 +29,11 @@ describe("linkAddress", () => {
     "https://example.org",
     "mailto:redakcja@example.org",
     "tel:+48123456789",
-    "kontakt",
+    // To nie są adresy: link z nich nie powstaje.
+    "@redakcja",
+    "javascript:alert(1)",
+    "localhost:3000",
+    "zobacz raport",
   ])("nie zmienia %j", (typed) => {
     expect(linkAddress(typed)).toBe(typed);
   });
@@ -33,6 +44,8 @@ describe("linkHref", () => {
     ["example.org", "https://example.org"],
     ["redakcja@example.org", "mailto:redakcja@example.org"],
     ["/kontakt", "/kontakt"],
+    ["kontakt", "/kontakt"],
+    ["?rok=2026", "?rok=2026"],
     ["#mapa", "#mapa"],
   ])("%s działa na stronie", (stored, href) => {
     expect(linkHref(stored)).toBe(href);
@@ -44,4 +57,16 @@ describe("linkHref", () => {
       expect(linkHref(stored)).toBe("");
     },
   );
+});
+
+describe("realHref i externalHref", () => {
+  it("samo „#” liczy się jak brak adresu", () => {
+    expect(realHref("#")).toBe("");
+    expect(realHref("#mapa")).toBe("#mapa");
+  });
+
+  it("niepełny adres profilu nie zamienia się w podstronę serwisu", () => {
+    expect(externalHref("jankowalski")).toBe("");
+    expect(externalHref("linkedin.com/in/jankowalski")).toBe("https://linkedin.com/in/jankowalski");
+  });
 });

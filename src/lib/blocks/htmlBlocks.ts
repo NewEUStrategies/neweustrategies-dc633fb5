@@ -388,8 +388,10 @@ function figureBlocks(tree: HtmlTree, el: HtmlElement): Block[] {
 
 function textAlign(el: HtmlElement): BlockStyle | undefined {
   const cls = /\bhas-text-align-(left|center|right)\b/.exec(attribute(el, "class") ?? "");
-  const css = /text-align\s*:\s*(center|right)/i.exec(attribute(el, "style") ?? "");
+  const css = /text-align\s*:\s*(center|right|justify)/i.exec(attribute(el, "style") ?? "");
   const align = cls?.[1] ?? css?.[1].toLowerCase();
+  // Wyjustować da się tylko akapit.
+  if (align === "justify") return el.tag === "p" ? { align } : undefined;
   return align === "left" || align === "center" || align === "right" ? { align } : undefined;
 }
 

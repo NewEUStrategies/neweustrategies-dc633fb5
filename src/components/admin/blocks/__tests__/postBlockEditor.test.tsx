@@ -172,6 +172,32 @@ describe("lewy panel", () => {
     expect(editorPanel().getByDisplayValue("stary")).toBeInTheDocument();
   });
 
+  it("wyrównanie z dawnego paska tekstu widać w opcjach i nie ginie przy pisaniu", () => {
+    const old: Block = {
+      id: "p1",
+      type: "paragraph",
+      data: { html: '<p style="text-align: justify">Tekst</p>' },
+    };
+    const editor = mountEditor(localized([old]));
+    click("p1");
+    const align = within(editorPanel().getByRole("group", { name: t("blockForm.align") }));
+    expect(
+      align.getByRole("button", { name: t("editorPanel.align.justify"), pressed: true }),
+    ).toBeInTheDocument();
+    expect(editor.writes).toEqual([]);
+
+    act(() => {
+      textField("p1").editor.commands.setTextSelection(6);
+    });
+    typeText("p1", "!");
+    expect(editor.value.pl.blocks[0]).toEqual({
+      id: "p1",
+      type: "paragraph",
+      data: { html: "<p>Tekst!</p>" },
+      style: { align: "justify" },
+    });
+  });
+
   it("biblioteka wstawia za zaznaczonym blokiem i otwiera jego opcje", () => {
     const editor = mountEditor(two());
     click("p1");

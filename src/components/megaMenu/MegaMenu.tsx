@@ -51,7 +51,7 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
   const inCanvas = useBuilderMode() !== null;
   // Kolumna bez wybranej kategorii ma co pokazać tylko redaktorowi (podpowiedź).
   const columns = (Array.isArray(config.columns) ? config.columns : []).filter(
-    (col) => inCanvas || col.kind !== "category" || Boolean(col.categorySlug?.trim()),
+    (col) => col && (inCanvas || col.kind !== "category" || Boolean(col.categorySlug?.trim())),
   );
   const triggerOn = config.triggerOn ?? "hover";
   const layout: MegaMenuLayout = config.layout === "showcase" ? "showcase" : "classic";

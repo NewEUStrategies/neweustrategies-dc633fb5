@@ -22,7 +22,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import {
   User as UserIcon,
   Search as SearchIcon,
@@ -641,8 +642,7 @@ function SpeakerCard({
   const gigs = asNum(item.gigs, 0);
   const rating = asNum(item.rating, 0);
   const reviews = asNum(item.reviews, 0);
-  const rawHref = getStr(item as WidgetContent, "href");
-  const href = rawHref ? safeUrl(rawHref, "") : "";
+  const href = realHref(item.href);
   const isExpert = item.isExpert === true;
 
   // Kaskadowe wejście kart: opóźnienie rośnie z indeksem (z sufitem, żeby

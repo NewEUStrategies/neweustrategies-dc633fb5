@@ -332,8 +332,9 @@ describe("SpeakersEditor - ustawienia listy", () => {
       const group = within(screen.getByRole("group", { name: `${T}columns` }));
       const pressed = group.getByRole("button", { pressed: true }).textContent;
       expect(pressed).toBe(/lg:grid-cols-(\d)/.exec(grid)?.[1] ?? "2");
-      fireEvent.click(group.getByRole("button", { name: "4" }));
-      expect(last("columns")).toBe(4);
+      const other = pressed === "4" ? 3 : 4;
+      fireEvent.click(group.getByRole("button", { name: String(other) }));
+      expect(last("columns")).toBe(other);
     },
   );
 

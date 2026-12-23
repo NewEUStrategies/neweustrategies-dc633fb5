@@ -1,7 +1,8 @@
 // Historia edytora bloków nad treścią, którą trzyma jego rodzic (formularz
 // wpisu, widget). Każda wersja językowa ma własny stos, więc cofnięcie nie
 // wychodzi poza widoczny język, a zmiana języka niczego nie zapisuje.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { liftTextAlign } from "@/lib/blocks/alignment";
 import { replaceDataUrlImages } from "@/lib/blocks/persistImages";
 import { EMPTY_BLOCKS_DOC, type BlocksDoc, type LocalizedBlocks } from "@/lib/blocks/types";
 import { useBlocksHistory, type BlocksHistory } from "./useBlocksHistory";
@@ -56,10 +57,11 @@ export function useLocalizedBlocksHistory(
  * zostaje. Każda inna wartość przyszła z zewnątrz i zaczyna historię od nowa.
  */
 function useSharedHistory(
-  value: BlocksDoc,
+  stored: BlocksDoc,
   uploadedImages: UploadedImages,
   send: (doc: BlocksDoc) => void,
 ): BlocksHistory {
+  const value = useMemo(() => liftTextAlign(stored), [stored]);
   const history = useBlocksHistory(value);
   const { doc, amend, reset } = history;
   /** Dokument, na który edytor i rodzic ostatnio się zgodzili. */
@@ -69,11 +71,10 @@ function useSharedHistory(
     const mine = agreed.current;
     if (value === mine) return;
     agreed.current = value;
-    const stored = replaceDataUrlImages(mine, uploadedImages);
-    if (JSON.stringify(stored) !== JSON.stringify(value)) reset(value);
-    else if (stored !== mine) {
-      amend((now) => (now === mine ? value : replaceDataUrlImages(now, uploadedImages)));
-    }
+    const settle = (now: BlocksDoc) => liftTextAlign(replaceDataUrlImages(now, uploadedImages));
+    const settled = settle(mine);
+    if (JSON.stringify(settled) !== JSON.stringify(value)) reset(value);
+    else if (settled !== mine) amend((now) => (now === mine ? value : settle(now)));
   }, [value, uploadedImages, amend, reset]);
 
   const sendRef = useRef(send);

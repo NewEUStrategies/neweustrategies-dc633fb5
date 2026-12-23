@@ -3,7 +3,7 @@
 // tokeny dark/light, rounding 6px. Molekuła: @/components/ui/circular-carousel.
 import type { CSSProperties } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import { CircularCarousel, type CircularCarouselLabels } from "@/components/ui/circular-carousel";
 import {
   clampInterval,
@@ -46,7 +46,7 @@ export function CircularCarouselView({
 }) {
   const items = parseCircularCarouselItems(c, lang).map((item) => ({
     ...item,
-    href: item.href ? safeUrl(item.href, "") : "",
+    href: realHref(item.href),
   }));
   const heading = getStr(c, `heading_${lang}`) || getStr(c, "heading_pl");
   const accent = getStr(c, "accentColor");

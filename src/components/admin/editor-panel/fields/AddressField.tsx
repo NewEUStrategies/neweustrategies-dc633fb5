@@ -1,8 +1,9 @@
 // Adres w opcjach elementu - jedno pole dla obu edytorów. Podpowiada strony
 // i wpisy serwisu, a przycisk obok otwiera bibliotekę mediów.
 //
-// Po wyjściu z pola adres jest domykany: „example.org" bez schematu przeglądarka
-// czyta jako podstronę serwisu, więc taki link nie prowadziłby nigdzie.
+// Po wyjściu z pola adres jest domykany: „example.org" dostaje schemat,
+// a „kontakt" ukośnik - bez nich link prowadziłby donikąd albo zależał od strony,
+// na której stoi.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
@@ -12,6 +13,7 @@ import { PageUrlAutocomplete } from "@/components/admin/builder/ui/molecules/Pag
 import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
 import { Input } from "@/components/ui/input";
 import { linkAddress } from "@/lib/content/linkAddress";
+import { completeAddress } from "@/lib/sanitizePure";
 
 /**
  * Dokąd prowadzi adres: `page` - strona serwisu, plik albo dowolny adres,
@@ -44,7 +46,7 @@ export function AddressField({
       <div
         className="min-w-0 flex-1"
         onBlur={() => {
-          const address = linkAddress(value);
+          const address = (kind === "external" ? completeAddress : linkAddress)(value);
           if (address !== value) onChange(address);
         }}
       >

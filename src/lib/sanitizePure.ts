@@ -184,22 +184,25 @@ function scopeCssRule(rule: string, scope: string): string {
 
 // ---------- URLs ----------
 
-const SAFE_URL_RE = /^(https?:|mailto:|tel:|\/|#)/i;
+const SAFE_URL_RE = /^(https?:|mailto:|tel:|\/|#|\?)/i;
 const SAFE_IMG_URL_RE = /^(https?:|data:image\/|\/)/i;
 
 const EMAIL_RE = /^[^\s@/:?#]+@[^\s@/]+\.[^\s@/]+$/;
 const DOMAIN_RE = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]|$)/u;
+/** „raport.pdf" wygląda jak domena, a jest plikiem. */
+const FILE_RE =
+  /^[^/?#]+\.(?:avif|csv|docx?|epub|gif|html?|ics|jpe?g|json|mp[34]|odt|pdf|php|png|pptx?|rtf|svg|txt|vtt|webp|xlsx?|xml|zip)(?:[?#]|$)/i;
 
 /**
- * „example.org" bez schematu przeglądarka czyta jako podstronę serwisu, więc
- * link prowadził donikąd. Lustro `linkAddress` z `lib/content/linkAddress`: ten
- * moduł nie może niczego importować (nagłówek), a zgodność obu pilnuje test.
+ * Domyka adres spoza serwisu: „example.org" bez schematu przeglądarka czyta
+ * jako podstronę, więc link prowadził donikąd. Adresy stron serwisu domyka
+ * `linkAddress` z `lib/content/linkAddress`.
  */
-function completeAddress(typed: string): string {
+export function completeAddress(typed: string): string {
   const value = typed.trim();
   if (EMAIL_RE.test(value)) return `mailto:${value}`;
   if (value.startsWith("//")) return `https:${value}`;
-  if (DOMAIN_RE.test(value)) return `https://${value}`;
+  if (DOMAIN_RE.test(value) && !FILE_RE.test(value)) return `https://${value}`;
   return value;
 }
 

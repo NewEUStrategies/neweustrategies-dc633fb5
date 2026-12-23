@@ -4,7 +4,8 @@
 // mapowanie treści widgetu -> propsy, i18n PL/EN, tokeny dark/light, 6px.
 import type { CSSProperties } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import {
   ProgressSlider,
@@ -102,7 +103,7 @@ export function ProgressCarouselView({
           }
         >
           {items.map((item) => {
-            const href = item.href ? safeUrl(item.href, "") : "";
+            const href = realHref(item.href);
             const body = (
               <>
                 <p className="text-sm font-semibold text-foreground">{item.title}</p>

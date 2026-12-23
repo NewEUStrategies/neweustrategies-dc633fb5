@@ -433,7 +433,10 @@ function coreBlocks(tok: GbToken): Block[] {
       return first("img") ? galleryBlocks(tree, tree) : fragmentToBlocks(clean);
     case "core/paragraph": {
       const style = styleOf(attrs.align);
-      if (readPatch(attrs.nes)?.p) return [makeBlock("paragraph", { html: inner }, style)];
+      if (readPatch(attrs.nes)?.p) {
+        const html = inner.replace(/^<p class="has-text-align-\w+">/, "<p>");
+        return [makeBlock("paragraph", { html }, style)];
+      }
       const blocks = fragmentToBlocks(clean);
       return blocks.length > 0
         ? withStyle(blocks, style ?? blocks[0].style)
@@ -777,7 +780,12 @@ function wordpressMarkup({ type, data, style }: Block): Markup | null {
       const html = text(data.html);
       const attrs: Record<string, Json> = aligned ? { align: aligned } : {};
       if (/^<p>(?:(?!<\/?p\b)[\s\S])*<\/p>$/i.test(html)) {
-        return { name: "paragraph", attrs, html, p: true };
+        return {
+          name: "paragraph",
+          attrs,
+          html: html.replace(/^<p>/i, `<p${alignClass}>`),
+          p: true,
+        };
       }
       // Kilka akapitów w jednym bloku to dla WordPressa kod HTML, nie akapit.
       if (/<(?:p|div|ul|ol|table|h[1-6]|blockquote|figure|pre)\b/i.test(html)) {

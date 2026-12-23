@@ -185,8 +185,8 @@ describe("EventScheduleEditor - ustawienia widgetu", () => {
       const option = (key: string) => list("columns").getByRole("button", { name: T + key });
       expect(option("columnsTwo")).toHaveAttribute("aria-pressed", String(two));
       expect(option("columnsOne")).toHaveAttribute("aria-pressed", String(!two));
-      fireEvent.click(option("columnsOne"));
-      expect(last("columns")).toBe(1);
+      fireEvent.click(option(two ? "columnsOne" : "columnsTwo"));
+      expect(last("columns")).toBe(two ? 1 : 2);
     },
   );
 

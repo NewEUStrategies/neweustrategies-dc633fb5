@@ -7,7 +7,8 @@
 // nie ma tu gałęzi typu "czytaj kolor tylko gdy włączone polubienia".
 import type { WidgetContent } from "@/lib/builder/types";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { asNumInRange, pickI18n } from "@/lib/content-model/contentValue";
 import { TRAVEL_ROUTE_CARD_DEFAULTS, travelRouteLikeKey } from "@/lib/builder/travelRouteCard";
@@ -58,7 +59,7 @@ export function TravelRouteCardView({
       initialLikes={getNum(c, "likes", 0)}
       imageUrl={safeImageUrl(getStr(c, "image"))}
       imageAlt={pickI18n(c, "imageAlt", lang)}
-      href={safeUrl(getStr(c, "href"), "")}
+      href={realHref(c.href)}
       overlayColor={safeWidgetColor(c.overlayColor)}
       overlayAlpha={asNumInRange(c.overlayAlpha, d.overlayAlpha, 0, 1)}
       minHeight={asNumInRange(c.minHeight, d.minHeight, 120, 720)}

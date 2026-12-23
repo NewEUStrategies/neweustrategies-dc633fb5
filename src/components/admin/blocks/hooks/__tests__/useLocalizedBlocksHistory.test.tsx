@@ -133,3 +133,17 @@ it("autozapis, który wgrał wklejony obraz, nie zabiera cofania", () => {
   editor.redo();
   expect(editor.text).toBe(image(FILE_URL).replace("raz", "dwa"));
 });
+
+it("wyrównanie zapisane w HTML-u przechodzi na blok bez zapisu i nie zabiera cofania", () => {
+  const editor = mount({ ...START, pl: doc('<p style="text-align: center">start</p>') });
+  const [block] = editor.history.doc.blocks;
+  expect(block).toMatchObject({ data: { html: "<p>start</p>" }, style: { align: "center" } });
+  expect(editor.writes).toEqual([]);
+
+  // Np. wklejone w widoku kodu.
+  editor.edit('<p style="text-align: right">raz</p>');
+  expect(editor.text).toBe("<p>raz</p>");
+  expect(editor.history.doc.blocks[0].style).toEqual({ align: "right" });
+  editor.undo();
+  expect(editor.text).toBe("<p>start</p>");
+});

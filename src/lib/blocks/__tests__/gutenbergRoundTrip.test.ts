@@ -166,6 +166,14 @@ describe("zapis Gutenberga odtwarza każdy typ bloku", () => {
     expect(markup).toContain('"nes":{"type":"table"');
   });
 
+  it("wyrównany akapit niesie klasę WordPressa i wraca taki sam", () => {
+    const centered = block("paragraph", { html: "<p>Tekst</p>" }, { align: "center" });
+    expect(blocksToGutenberg({ version: 1, blocks: [centered] })).toContain(
+      '<p class="has-text-align-center">Tekst</p>',
+    );
+    expectLossless(centered, { ...centered, style: { align: "justify" } });
+  });
+
   it("treść poprawiona ręcznie w skopiowanym kodzie wygrywa z zapisem ustawień", () => {
     const markup = blocksToGutenberg({
       version: 1,

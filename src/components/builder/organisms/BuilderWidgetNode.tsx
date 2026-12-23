@@ -21,7 +21,7 @@ import {
   widgetHeightOnDevice,
 } from "@/components/builder/organisms/widget-view/frame";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
-import { safeUrl } from "@/lib/sanitizePure";
+import { realHref } from "@/lib/content/linkAddress";
 
 interface BuilderWidgetNodeProps {
   widget: WidgetNode;
@@ -215,6 +215,9 @@ export const BuilderWidgetNode = memo(
       [onContentChange, w.id],
     );
 
+    const link = w.advanced?.link;
+    const href = realHref(link?.url);
+
     return (
       <div
         data-widget-id={w.id}
@@ -227,31 +230,29 @@ export const BuilderWidgetNode = memo(
       >
         <RenderErrorBoundary label={`widget:${w.type}:${w.id}`}>
           <div className="relative w-full h-full">
-            {w.advanced?.link?.url && (
+            {link && href ? (
               <a
-                href={safeUrl(w.advanced.link.url)}
-                target={w.advanced.link.target ?? "_self"}
+                href={href}
+                target={link.target ?? "_self"}
                 rel={
                   [
-                    w.advanced.link.target === "_blank" ? "noopener noreferrer" : "",
-                    w.advanced.link.nofollow ? "nofollow" : "",
-                    w.advanced.link.rel ?? "",
+                    link.target === "_blank" ? "noopener noreferrer" : "",
+                    link.nofollow ? "nofollow" : "",
+                    link.rel ?? "",
                   ]
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
-                aria-label={w.advanced.link.ariaLabel ?? undefined}
+                aria-label={link.ariaLabel ?? undefined}
                 className="absolute inset-0 z-0"
                 data-widget-link="1"
               >
-                <span className="sr-only">
-                  {w.advanced.link.ariaLabel ?? w.advanced.link.refLabel ?? w.advanced.link.url}
-                </span>
+                <span className="sr-only">{link.ariaLabel ?? link.refLabel ?? link.url}</span>
               </a>
-            )}
+            ) : null}
             <div
               className={
-                w.advanced?.link?.url
+                href
                   ? "relative z-10 pointer-events-none [&_a,&_button,&_input,&_select,&_textarea,&_video,&_audio,&_iframe,&_[role=button],&_[tabindex]]:pointer-events-auto"
                   : "contents"
               }

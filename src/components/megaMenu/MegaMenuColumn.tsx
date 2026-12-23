@@ -85,6 +85,7 @@ interface ResolvedLink {
 
 function resolveLinks(col: MegaMenuColumn, lang: MegaMenuLang): ResolvedLink[] {
   return (Array.isArray(col.links) ? col.links : [])
+    .filter(Boolean)
     .map((l) => ({
       label: pickLocalized(l, "label", lang),
       desc: pickLocalized(l, "desc", lang),

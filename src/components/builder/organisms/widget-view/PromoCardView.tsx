@@ -25,7 +25,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { asNumInRange, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { AppLink } from "@/components/atoms/AppLink";
@@ -78,7 +79,7 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   // porównuje zbiór kluczy panelu ze zbiorem kluczy odczytanych przy renderze.
   const mode = asOneOf<PromoCardMode>(c.mode, PROMO_CARD_MODES, d.mode);
   const eventId = getStr(c, "eventId");
-  const manualHref = safeUrl(getStr(c, "href"), "");
+  const manualHref = realHref(c.href);
   const newTab = getBool(c, "newTab", false);
   const showEventMeta = getBool(c, "showEventMeta", true);
 

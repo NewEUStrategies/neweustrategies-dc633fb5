@@ -6,7 +6,7 @@
 // z rendererem - zmiana w panelu widoczna jest natychmiast w podglądzie.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
 import { useMotionGate } from "@/lib/performance/motionGate";
@@ -269,7 +269,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
 
           // Fallback "" (nie "#"): niebezpieczny adres zostawia przycisk wyboru
           // zamiast martwego odnośnika na górę strony.
-          const href = it.href ? safeUrl(it.href, "") : "";
+          const href = realHref(it.href);
           if (href) {
             return (
               <a

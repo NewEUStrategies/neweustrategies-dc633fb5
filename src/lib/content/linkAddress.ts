@@ -1,21 +1,26 @@
 // Adres wpisany przez redaktora -> adres, który działa na stronie.
 //
-// „example.org" bez schematu przeglądarka czyta jako podstronę serwisu, więc
-// link prowadził donikąd, a pola z filtrem schematu gubiły go bez komunikatu.
-// Ścieżki (`/kontakt`), kotwice (`#mapa`) i pełne adresy zostają bez zmian.
+// Pełne adresy, ścieżki (`/kontakt`), kotwice (`#mapa`) i parametry (`?rok=2026`)
+// zostają bez zmian. Adresy profili i stron spoza serwisu domyka samo
+// `completeAddress`: tam „nazwa" to niepełny wpis, a nie podstrona.
 
 import { displayText } from "@/lib/content-model/displayText";
-import { safeUrl } from "@/lib/sanitizePure";
+import { completeAddress, safeUrl } from "@/lib/sanitizePure";
 
-const EMAIL = /^[^\s@/:?#]+@[^\s@/]+\.[^\s@/]+$/;
-const DOMAIN = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]|$)/u;
+/** „kontakt", „o-nas/zespol", „../raport.pdf": ścieżka bez ukośnika na początku. */
+const SITE_PATH = /^(?:\.{1,2}\/)*([\p{L}\p{N}_-][^\s:@"'<>/?#]*(?:[/?#]\S*)?)$/u;
 
+/**
+ * Przeglądarka liczy „kontakt" od bieżącej strony, więc ten sam link działał na
+ * stronie głównej, a z artykułu prowadził do `/wpisy/kontakt`.
+ */
 export function linkAddress(typed: string): string {
-  const value = typed.trim();
-  if (EMAIL.test(value)) return `mailto:${value}`;
-  if (value.startsWith("//")) return `https:${value}`;
-  if (DOMAIN.test(value)) return `https://${value}`;
-  return value;
+  return completeAddress(typed).replace(SITE_PATH, "/$1");
+}
+
+/** Adres profilu albo strony spoza serwisu; pusty, gdy brak albo schemat jest niedozwolony. */
+export function externalHref(value: unknown): string {
+  return safeUrl(displayText(value), "");
 }
 
 /** Adres z zapisanej treści gotowy do `href`; pusty, gdy brak albo schemat jest niedozwolony. */

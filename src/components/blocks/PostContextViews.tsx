@@ -1,6 +1,6 @@
 // Publiczne renderery dla Phase 2 batch 7: author-bio, related-posts.
 import { htmlToPlainText } from "@/lib/sanitize";
-import { linkHref } from "@/lib/content/linkAddress";
+import { externalHref } from "@/lib/content/linkAddress";
 // Korzystają z CurrentPostCtx (author, categories, tags); dociąganie danych
 // idzie przez react-query (blocks.ts), więc prefetch SSR w loaderze $.tsx
 // renderuje powiązane wpisy również dla crawlerów.
@@ -171,7 +171,7 @@ export function AuthorBioView({
       iconUrl,
     })),
   ].flatMap(({ href, ...item }) => {
-    const address = linkHref(href);
+    const address = externalHref(href);
     return address ? [{ ...item, href: address }] : [];
   });
   const socials: SocialItem[] = [

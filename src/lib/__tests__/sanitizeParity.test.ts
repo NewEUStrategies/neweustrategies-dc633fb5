@@ -72,7 +72,7 @@ describe("style treści: kolor, zakreślenie, wyrównanie", () => {
 });
 
 describe("linki w treści", () => {
-  it("adres dopełnia się tak samo jak w polach edytora", () => {
+  it("adres spoza serwisu dopełnia się tak samo jak w polach edytora", () => {
     for (const typed of [
       "example.org",
       "www.example.org/a?b#c",
@@ -83,9 +83,16 @@ describe("linki w treści", () => {
       " https://example.org ",
       "/kontakt",
       "#mapa",
+      "?rok=2026",
       "tel:+48123",
     ]) {
       expect(safeUrl(typed, "")).toBe(linkAddress(typed));
+    }
+  });
+
+  it("sama nazwa albo plik to nie adres spoza serwisu", () => {
+    for (const typed of ["jankowalski", "raport.pdf", "dane.zip?wersja=2"]) {
+      expect(safeUrl(typed, "")).toBe("");
     }
   });
 

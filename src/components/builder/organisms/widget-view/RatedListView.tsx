@@ -24,7 +24,8 @@ import {
 } from "@/lib/builder/ratedListQuery";
 import { autoInvertColor } from "@/lib/builder/autoInvertColor";
 import { AppLink } from "@/components/atoms/AppLink";
-import { hardenStyleCss, safeUrl } from "@/lib/sanitize";
+import { hardenStyleCss } from "@/lib/sanitizePure";
+import { realHref } from "@/lib/content/linkAddress";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { hasAuthorByline, resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
 import { formatItemDate } from "@/lib/builder/itemDate";
@@ -217,7 +218,7 @@ export function RatedListView({
     // Link pozycji: bez niego "Czytaj wiecej" i klikalny tytul byly martwe w
     // trybie recznym (przycisk jest bramkowany na `href`).
     // Tylko bezpieczne schematy - surowy adres szedł prosto do <a href>.
-    href: safeUrl(asStr(it.href), "") || undefined,
+    href: realHref(it.href) || undefined,
     category: pickI18n(it, "category", lang),
     date: asStr(it.date),
     format: asStr(it.format) || "standard",

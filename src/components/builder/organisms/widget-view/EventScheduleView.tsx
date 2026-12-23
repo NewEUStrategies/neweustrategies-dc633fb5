@@ -9,7 +9,8 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl, safeUrl } from "@/lib/sanitizePure";
 import { Clock, MapPin, ShieldCheck } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
@@ -93,7 +94,7 @@ function SessionCard({
   const title = sessionText(session, "title", lang);
   const description = sessionText(session, "description", lang);
   const timeRange = formatTimeRange(session.timeStart, session.timeEnd);
-  const href = session.href ? safeUrl(session.href, "") : "";
+  const href = realHref(session.href);
   const isBreak = session.kind === "break";
   const speakers = session.speakers.map((ref) =>
     resolveSessionSpeaker(ref, ref.userId ? speakerById.get(ref.userId) : undefined, lang),

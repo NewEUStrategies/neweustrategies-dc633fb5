@@ -79,6 +79,7 @@ export function alignClass(block: Block): string {
   const a = block.style?.align;
   if (a === "center") return "text-center mx-auto";
   if (a === "right") return "text-right ml-auto";
+  if (a === "justify") return "text-justify";
   if (a === "wide") return "mx-auto w-full max-w-5xl";
   if (a === "full") return "w-full";
   return "";

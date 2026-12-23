@@ -17,7 +17,7 @@ import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { formatIntrinsicSize, parseIntrinsicSize } from "@/lib/media/intrinsicSize";
 import { displayText } from "@/lib/content-model/displayText";
 import { richTextHtml } from "@/lib/content-model/richTextHtml";
-import { linkHref } from "@/lib/content/linkAddress";
+import { externalHref } from "@/lib/content/linkAddress";
 import { parseEmbedUrl, isIframeEmbed } from "@/lib/blocks/embed";
 import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
@@ -360,7 +360,7 @@ export const renderCover: BlockRenderer = ({ block, cls }) => {
 
 /** Plik do pobrania (link + opcjonalny przycisk). */
 export const renderFile: BlockRenderer = ({ block, cls, t }) => {
-  const url = safeUrl(str(block.data, "url"), "");
+  const url = link(block.data, "url");
   const label = str(block.data, "label") || t("blocksUi.downloadFile");
   const showButton = bool(block.data, "showButton", true);
   if (!url) return null;
@@ -547,7 +547,7 @@ export const renderSocialIcons: BlockRenderer = ({ block, cls }) => {
       {items.map((it, i) => {
         const platform = it.platform.toLowerCase();
         const Icon = SOCIAL_ICON_MAP[platform] ?? Rss;
-        const url = linkHref(it.url);
+        const url = externalHref(it.url);
         if (!url) return null;
         return (
           <a

@@ -1,6 +1,6 @@
 // Publiczne renderery dla Phase 4 batch 12 (data + social proof).
 import { displayText, hasContent } from "@/lib/content-model/displayText";
-import { linkHref } from "@/lib/content/linkAddress";
+import { externalHref, linkHref } from "@/lib/content/linkAddress";
 import { htmlToPlainText } from "@/lib/sanitize";
 
 import { useState } from "react";
@@ -60,7 +60,7 @@ export function TeamGridView({
         bio: displayText(o.bio),
         avatar: displayText(o.avatar),
         href: linkHref(o.href),
-        social: linkHref(o.social),
+        social: externalHref(o.social),
       };
     })
     .filter(hasContent);

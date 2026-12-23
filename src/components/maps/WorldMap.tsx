@@ -56,7 +56,8 @@ import worldMapCssUrl from "./world-map.css?url";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useMotionGate } from "@/lib/performance/motionGate";
-import { safeUrl, safeImageUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import {
   ARC_STAGGER_S,
   MAP_VIEW_H,
@@ -351,7 +352,7 @@ export function WorldMap({
         })}
 
         {markers.map(({ key, point, xy }) => {
-          const href = point.href ? safeUrl(point.href, "") : "";
+          const href = realHref(point.href);
           const active = hovered === key;
           const marker = (
             <g
@@ -417,7 +418,7 @@ export function WorldMap({
             if (!point.label) return null;
             const pos = pointPercent(view, xy);
             if (pos.left < -5 || pos.left > 105 || pos.top < -5 || pos.top > 105) return null;
-            const href = point.href ? safeUrl(point.href, "") : "";
+            const href = realHref(point.href);
             const avatar = safeImageUrl(point.avatar);
             const active = hovered === key;
             const chip = (

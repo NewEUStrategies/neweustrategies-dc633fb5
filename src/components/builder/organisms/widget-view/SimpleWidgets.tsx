@@ -8,7 +8,7 @@ import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
-import { safeUrl, safeImageUrl } from "@/lib/sanitizePure";
+import { completeAddress, safeUrl, safeImageUrl } from "@/lib/sanitizePure";
 // Type-only z ciężkich modułów wariantów - runtime dociera lazy przez
 // lazyWidgets (slider ~53 KB i animowane nagłówki nie obciążają stron,
 // które ich nie renderują).
@@ -735,7 +735,7 @@ export function renderSimpleWidget(
         altKeys: string[] | undefined,
         globalLinks: GlobalSocialLinks,
       ): string => {
-        const own = linkAddress(
+        const own = completeAddress(
           getStr(c, k) || (altKeys?.map((ak) => getStr(c, ak)).find(Boolean) ?? ""),
         );
         return resolveSocialHref(own, globalLinks, k, linksSource);
@@ -1382,7 +1382,7 @@ export function renderSimpleWidget(
             const actorAvatar = safeImageUrl(strOf(entry.actorAvatar));
             const actorInitials = (strOf(entry.actorInitials) || "?").slice(0, 2).toUpperCase();
             // Pusty/niebezpieczny adres = autor bez linku (nie <a href="#">).
-            const actorHref = safeUrl(strOf(entry.actorHref), "");
+            const actorHref = realHref(entry.actorHref);
             const isLast = idx === entries.length - 1;
             return (
               <div key={idx} className="flex gap-x-3">
@@ -1468,7 +1468,7 @@ export function renderSimpleWidget(
         .map((l) => ({
           src: safeImageUrl(strOf(l.src)),
           // Logo bez (bezpiecznego) adresu nie jest odnośnikiem do "#".
-          href: safeUrl(strOf(l.href), ""),
+          href: realHref(l.href),
           alt: strOf(l.alt) || strOf(l.label),
           label: strOf(l.label),
         }))
@@ -1638,7 +1638,7 @@ export function renderSimpleWidget(
       const title = getStr(c, `title_${lang}`) || getStr(c, "title_pl");
       // Bez (bezpiecznego) adresu pasek nie jest linkiem - wcześniej fallback
       // "#" robił z każdego paska fokusowalny odnośnik na górę strony.
-      const href = safeUrl(getStr(c, "href"), "");
+      const href = realHref(c.href);
       const iconName = getStr(c, "iconName") || "Flame";
       const Icons = LucideIcons as Record<string, React.ComponentType<{ className?: string }>>;
       const Icon = contentIcon(iconName, LucideIcons.Flame, 14);

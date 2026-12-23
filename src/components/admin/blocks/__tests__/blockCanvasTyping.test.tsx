@@ -163,3 +163,21 @@ describe("pisanie przy zaznaczonych blokach", () => {
     expect(typeOver("Enter", { shiftKey: true }).writes).toEqual([]);
   });
 });
+
+describe("wyrównanie zapisane w HTML-u akapitu", () => {
+  it("zostaje po dopisaniu tekstu", () => {
+    const canvas = mountCanvas(
+      [
+        {
+          id: "p1",
+          type: "paragraph",
+          data: { html: '<p style="text-align: center">środek</p><p>bok</p>' },
+        },
+      ],
+      { active: "p1" },
+    );
+    caret("p1", 7);
+    typeText("p1", "!");
+    expect(texts(canvas.blocks)).toEqual(['<p style="text-align: center;">środek!</p><p>bok</p>']);
+  });
+});

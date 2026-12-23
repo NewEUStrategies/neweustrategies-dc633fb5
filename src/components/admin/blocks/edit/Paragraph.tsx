@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { getHTMLFromFragment, type Editor } from "@tiptap/core";
+import { Extension, getHTMLFromFragment, type Editor } from "@tiptap/core";
 import { Color } from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import Subscript from "@tiptap/extension-subscript";
@@ -45,6 +45,23 @@ const withHtml = (block: Block, html: string): Block => ({
  */
 const INPUT_RULES = ["bold", "italic", "strike", "code"];
 
+/** Wyrównanie zapisane w HTML-u, którego nie przejął blok (`liftTextAlign`), nie ginie przy edycji. */
+const SavedTextAlign = Extension.create({
+  name: "savedTextAlign",
+  addGlobalAttributes: () => [
+    {
+      types: ["paragraph", "heading"],
+      attributes: {
+        textAlign: {
+          default: null,
+          parseHTML: (element) => element.style.textAlign || null,
+          renderHTML: ({ textAlign }) => (textAlign ? { style: `text-align: ${textAlign}` } : {}),
+        },
+      },
+    },
+  ],
+});
+
 export function ParagraphBlock(props: BlockEditorProps) {
   const { block, isActive } = props;
   const { t } = useTranslation();
@@ -80,6 +97,7 @@ export function ParagraphBlock(props: BlockEditorProps) {
       Highlight.configure({ multicolor: true }),
       Subscript,
       Superscript,
+      SavedTextAlign,
       // Odwołania do encji inline (firma / osoba). Rejestrowane ZAWSZE - bez
       // węzła TipTap zamieniłby `<span data-nes-entity>` na zwykły tekst
       // i odwołanie zniknęłoby z treści przy pierwszej edycji akapitu.

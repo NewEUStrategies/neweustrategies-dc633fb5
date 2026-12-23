@@ -3,6 +3,7 @@
 // przypadek pilnuje, że treść wpisu nie znika po cichu.
 import { describe, expect, it } from "vitest";
 import { parseGutenberg } from "@/lib/blocks/gutenberg";
+import { htmlToBlocks } from "@/lib/blocks/htmlBlocks";
 import type { Block } from "@/lib/blocks/types";
 
 const parse = (html: string) =>
@@ -167,6 +168,14 @@ Dopisek`;
     expect(parseGutenberg(html).blocks.map((block) => block.style)).toEqual([
       { align: "center" },
       { align: "right" },
+    ]);
+  });
+
+  it("wyjustowany zostaje akapit, bo nagłówek nie ma takiego ustawienia", () => {
+    const html = `<p style="text-align: justify">Tekst</p><h2 style="text-align: justify">Tytuł</h2>`;
+    expect(htmlToBlocks(html).blocks.map((block) => block.style)).toEqual([
+      { align: "justify" },
+      undefined,
     ]);
   });
 });

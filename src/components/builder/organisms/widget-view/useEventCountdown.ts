@@ -24,7 +24,7 @@ import {
 } from "@/lib/events/countdown";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { MOTION_IDLE_TICK_MS, useMotionGate } from "@/lib/performance/motionGate";
-import { safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import { getBool, getStr, type Lang } from "./frame";
 
 export function locStr(c: WidgetContent, base: string, lang: Lang): string {
@@ -138,7 +138,7 @@ export function useEventCountdown(
     nowMs,
     phase,
     parts: startMs !== null && nowMs !== null ? countdownParts(startMs, nowMs) : null,
-    href: overEvent ? eventHref : safeUrl(getStr(c, "href"), "") || eventHref,
+    href: overEvent ? eventHref : realHref(c.href) || eventHref,
     ctaLabel: overEvent ? "" : locStr(c, "ctaLabel", lang),
     phaseText: ended
       ? locStr(c, "endedText", lang) ||

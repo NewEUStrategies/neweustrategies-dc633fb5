@@ -41,7 +41,7 @@ import { createStripePortalSession } from "@/utils/payments.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLink } from "@/components/atoms/AppLink";
-import { safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import { getBool, getStr, type Lang } from "./frame";
 
 const COPY = {
@@ -165,7 +165,7 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
   const accent = getStr(c, "accentColor");
   // Pusty/niebezpieczny adres = brak CTA (fallback "" zamiast "#"), więc sama
   // etykieta nie tworzy odnośnika na górę strony.
-  const extraHref = safeUrl(getStr(c, "href"), "");
+  const extraHref = realHref(c.href);
   const extraLabel = locStr(c, "ctaLabel", lang);
 
   const subQ = useQuery({
