@@ -201,14 +201,38 @@ describe("RichHtmlField - synchronizacja wartości", () => {
     const { onChange, editable } = renderField("<p>a</p>");
     const el = editable();
     // Dwukrotne kliknięcie „lista punktowana” w przeglądarce robi skorupę
-    // `<ul><li><ul><li>…`. Pole naprawia ją JESZCZE W DOM-ie, żeby to, co
-    // redaktor widzi, było tym, co zapisane - inaczej kanwa i strona
-    // pokazywałyby dwa różne wcięcia.
+    // `<ul><li><ul><li>…`. Zapis dostaje listę naprawioną od razu, a pole po
+    // wyjściu z niego, żeby kanwa i strona nie miały dwóch różnych wcięć.
+    el.focus();
     el.innerHTML = "<ul><li><ul><li>Punkt</li></ul></li></ul>";
     fireEvent.input(el);
-    const saved = onChange.mock.calls.at(-1)?.[0] ?? "";
-    expect(saved).toBe("<ul><li>Punkt</li></ul>");
+    expect(onChange).toHaveBeenLastCalledWith("<ul><li>Punkt</li></ul>");
+    el.blur();
     expect(el.innerHTML).toBe("<ul><li>Punkt</li></ul>");
+  });
+
+  it("Enter w liście zostawia nowy, jeszcze pusty punkt", () => {
+    const { onChange, editable } = renderField("<ul><li>Pierwszy</li></ul>");
+    const el = editable();
+    el.focus();
+    el.innerHTML = "<ul><li>Pierwszy</li><li><br></li></ul>";
+    const added = el.querySelectorAll("li")[1];
+    fireEvent.input(el);
+    // Ten sam węzeł, nie jego kopia: w nim stoi karetka.
+    expect(el.querySelectorAll("li")[1]).toBe(added);
+    expect(onChange).toHaveBeenLastCalledWith("<ul><li>Pierwszy</li></ul>");
+    el.blur();
+    expect(el.querySelectorAll("li")).toHaveLength(1);
+  });
+
+  it("treść niedozwolona znika z pola już w trakcie pisania", () => {
+    const { onChange, editable } = renderField("<p>a</p>");
+    const el = editable();
+    el.focus();
+    el.innerHTML = '<p>a</p><img src="x" onerror="alert(1)">';
+    fireEvent.input(el);
+    expect(el.innerHTML).not.toContain("onerror");
+    expect(onChange.mock.lastCall?.[0]).not.toContain("onerror");
   });
 
   it("pole bez etykiety renderuje się bez nazwy", () => {

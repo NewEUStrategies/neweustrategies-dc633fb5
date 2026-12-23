@@ -49,7 +49,6 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
   const { t } = useTranslation();
   const rf = (k: string) => t(`builder.richHtmlField.${k}`);
   const ref = useRef<HTMLDivElement>(null);
-  const lastEmitted = useRef<string>(value);
 
   // Zsynchronizuj DOM tylko wtedy, gdy wartość przyszła z zewnątrz (np. zmiana
   // języka / undo storu), inaczej gubimy pozycję karetki przy każdym wpisie.
@@ -63,18 +62,20 @@ export function RichHtmlField({ value, onChange, rows = 4, ariaLabel }: Props) {
     // otwarciu; strona i tak go nie pokazuje, więc pole już go nie oferuje) -
     // inaczej `<img onerror>` wykonałby się w sesji otwierającego pole.
     const normalized = normalizeBuilderRichHtmlDom(sanitizeMarkdownHtml(value ?? ""));
-    if (normalized !== el.innerHTML) {
-      el.innerHTML = normalized;
-      lastEmitted.current = normalized;
-    }
+    if (normalized !== el.innerHTML) el.innerHTML = normalized;
   }, [value]);
 
   const emit = () => {
     const el = ref.current;
     if (!el) return;
-    const html = normalizeBuilderRichHtmlDom(sanitizeMarkdownHtml(el.innerHTML));
-    if (html !== el.innerHTML) el.innerHTML = html;
-    lastEmitted.current = html;
+    const safe = sanitizeMarkdownHtml(el.innerHTML);
+    const html = normalizeBuilderRichHtmlDom(safe);
+    // Treść niedozwolona znika z pola od razu, a poprawiona budowa listy dopiero
+    // po wyjściu z niego: podmiana `innerHTML` w trakcie pisania kasowała punkt
+    // dodany Enterem i przenosiła karetkę na początek. Przejście do innego okna
+    // nie jest wyjściem - pole zostaje wtedy elementem aktywnym.
+    const shown = document.activeElement === el ? safe : html;
+    if (shown !== el.innerHTML) el.innerHTML = shown;
     onChange(html);
   };
 

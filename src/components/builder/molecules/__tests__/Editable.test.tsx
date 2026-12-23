@@ -434,6 +434,21 @@ describe("Editable - tryb bogaty (html)", () => {
     await waitFor(() => expect(onCommit).toHaveBeenCalledWith("<p>b</p><br>"));
   });
 
+  it.each([
+    ["punkt listy", "<ul><li>a</li></ul>", "li", true],
+    ["akapit obok listy", "<ul><li>a</li></ul><p>b</p>", "p", false],
+  ])("Enter: %s", (_nazwa, value, place, native) => {
+    // Na liście Enter dodaje punkt (robi to przeglądarka), poza nią - `<br>`.
+    const { el } = renderEditable({ html: true, multiline: true, value });
+    const node = el();
+    skupFokus(node);
+    const text = node.querySelector(place)?.firstChild;
+    if (!text) throw new Error("brak tekstu w polu");
+    window.getSelection()?.collapse(text, 1);
+    expect(fireEvent.keyDown(node, { key: "Enter" })).toBe(native);
+    expect(execCommand.mock.calls.some(([command]) => command === "insertLineBreak")).toBe(!native);
+  });
+
   it("wielowierszowość działa też bez trybu bogatego", async () => {
     // Gałąź Entera zależy WYŁĄCZNIE od `multiline` - pole wielowierszowe bez
     // `html` też nie może rozbijać treści na bloki.

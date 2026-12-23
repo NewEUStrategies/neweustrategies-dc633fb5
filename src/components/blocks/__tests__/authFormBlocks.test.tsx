@@ -32,7 +32,8 @@ const h = vi.hoisted(() => ({
   termsVersion: null as null | Record<string, unknown>,
 }));
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async () => ({
+  ...(await import("@/test/i18nStub")).reactI18nextStub(),
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
       typeof opts?.defaultValue === "string" ? opts.defaultValue : key,
@@ -56,7 +57,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => h.navigate,
 }));
 
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => h.guard }));
+vi.mock("@tanstack/react-start", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-start")>()),
+  useServerFn: () => h.guard,
+}));
 // Wersja regulaminu z bazy (RPC `legal_current_version`) - podstawiona.
 vi.mock("@/lib/legal/useLegalTerms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/legal/useLegalTerms")>()),

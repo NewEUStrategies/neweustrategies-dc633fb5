@@ -91,6 +91,12 @@ function writeField(el: HTMLElement, value: string, html: boolean): string {
   return readField(el, html);
 }
 
+function caretInList(field: HTMLElement | null): boolean {
+  const at = window.getSelection()?.anchorNode ?? null;
+  const item = (at instanceof Element ? at : at?.parentElement)?.closest("li");
+  return !!item && !!field?.contains(item);
+}
+
 export function Editable({
   as: As = "span",
   value,
@@ -170,6 +176,9 @@ export function Editable({
         runCommand("removeFormat");
       }
     }
+    // Na liście Enter dodaje punkt, a na pustym punkcie kończy listę - to robi
+    // sama przeglądarka. Bez tego lista z kanwy miała zawsze jeden punkt.
+    if (html && e.key === "Enter" && !e.shiftKey && caretInList(ref.current)) return;
     if (multiline && e.key === "Enter") {
       // Force a soft <br> instead of a new paragraph/div block on every Enter
       // (Shift+Enter also works, but plain Enter should not spawn a new column).
