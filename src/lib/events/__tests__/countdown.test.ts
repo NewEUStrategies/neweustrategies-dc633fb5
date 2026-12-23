@@ -2,7 +2,9 @@
 import { describe, it, expect } from "vitest";
 import {
   countdownParts,
-  daysUntil,
+  calendarDaysUntil,
+  eventEndMs,
+  eventPhase,
   isStartingSoon,
   pad2,
   parseCountdownTarget,
@@ -60,14 +62,46 @@ describe("pad2", () => {
   });
 });
 
-describe("daysUntil", () => {
-  it("ceils to whole days and returns 0 for past/now", () => {
-    const now = Date.parse("2026-01-01T00:00:00Z");
-    expect(daysUntil(now + 1, now)).toBe(1);
-    expect(daysUntil(now + DAY, now)).toBe(1);
-    expect(daysUntil(now + DAY + 1, now)).toBe(2);
-    expect(daysUntil(now, now)).toBe(0);
-    expect(daysUntil(now - DAY, now)).toBe(0);
+describe("calendarDaysUntil", () => {
+  const at = (iso: string) => Date.parse(iso);
+
+  it("liczy dni kalendarzowe strefy serwisu, nie doby", () => {
+    const now = at("2026-12-22T09:00:00Z");
+    expect(calendarDaysUntil(at("2026-12-22T17:00:00Z"), now)).toBe(0);
+    expect(calendarDaysUntil(at("2026-12-23T07:00:00Z"), now)).toBe(1);
+    expect(calendarDaysUntil(at("2026-12-24T07:00:00Z"), now)).toBe(2);
+    // 23:30 UTC to w Warszawie już następny dzień.
+    expect(calendarDaysUntil(at("2026-12-22T23:30:00Z"), now)).toBe(1);
+  });
+
+  it("noc zmiany czasu nie gubi ani nie dokłada dnia", () => {
+    expect(calendarDaysUntil(at("2026-03-30T08:00:00Z"), at("2026-03-28T08:00:00Z"))).toBe(2);
+    expect(calendarDaysUntil(at("2026-10-26T08:00:00Z"), at("2026-10-24T08:00:00Z"))).toBe(2);
+  });
+});
+
+describe("eventEndMs / eventPhase", () => {
+  const start = Date.parse("2026-12-22T17:00:00Z");
+
+  it("bierze podany koniec", () => {
+    const end = eventEndMs(start, "2026-12-22T19:00:00Z");
+    expect(eventPhase(start, end, start - 1)).toBe("before");
+    expect(eventPhase(start, end, start)).toBe("live");
+    expect(eventPhase(start, end, end - 1)).toBe("live");
+    expect(eventPhase(start, end, end)).toBe("ended");
+  });
+
+  it("bez końca trwa do północy w strefie serwisu", () => {
+    expect(new Date(eventEndMs(start, null)).toISOString()).toBe("2026-12-22T23:00:00.000Z");
+    // Doba zmiany czasu na letni: start o 01:00, koniec o północy CEST.
+    expect(new Date(eventEndMs(Date.parse("2026-03-29T00:00:00Z"), "")).toISOString()).toBe(
+      "2026-03-29T22:00:00.000Z",
+    );
+  });
+
+  it("koniec nieczytelny albo sprzed startu nie skraca wydarzenia", () => {
+    expect(eventEndMs(start, "nie-data")).toBe(eventEndMs(start, null));
+    expect(eventEndMs(start, "2026-12-01T00:00:00Z")).toBe(eventEndMs(start, null));
   });
 });
 

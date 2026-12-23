@@ -77,6 +77,7 @@ export function WidgetLibrary({
         // Nazwa w obu językach i typ z rejestru: redaktor zna element pod tą
         // nazwą, pod którą widział go w drugim języku albo w dokumentacji.
         terms: [widget.type, widget.label, BUILDER_LABELS_EN[widget.label] ?? ""],
+        description: t(`editorPanel.about.${widget.type}`),
       }),
     );
     return [...containers, ...widgets];

@@ -9,6 +9,8 @@
 // fikcyjnego "Jana Kowalskiego", zmyślony tytuł i tagi "Przykład/CMS".
 // Teraz brak kontekstu poza edytorem = `null` (widget po prostu znika).
 import { createElement, type ComponentType, type ReactElement, type SVGProps } from "react";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-public";
 import { usePostViewCount } from "@/hooks/usePostViewCount";
 import { AppLink } from "@/components/atoms/AppLink";
 import type { WidgetNode } from "@/lib/builder/types";
@@ -16,6 +18,7 @@ import type { CurrentPostAuthor, CurrentPostCtx } from "@/lib/content-model/post
 import { useCurrentPostCtxOrPreview } from "@/lib/content-model/postContextPreview";
 import { asBool, asNum, asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
+import { realHref } from "@/lib/content/linkAddress";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
 import {
@@ -557,6 +560,7 @@ function PostExcerptWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
 }
 
 function ArchiveTitleWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
+  const { t } = useTranslation();
   const ctx = useCtx();
   const c = node.content;
   // Bez zaszytej próbki "Przykładowe archiwum / 12 wpisów": ta stała pokazywała
@@ -582,19 +586,27 @@ function ArchiveTitleWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
         <p className="text-muted-foreground max-w-2xl">{a.description}</p>
       )}
       {asBool(c.showCount, true) && typeof a.count === "number" && (
-        <div className="cms-meta">
-          {a.count} {lang === "en" ? "posts" : "wpisów"}
-        </div>
+        <div className="cms-meta">{t("widgetCounts.posts", { count: a.count, lng: lang })}</div>
       )}
     </header>
   );
 }
 
+/**
+ * Adres wysyłki formularza w języku strony. Natywny GET omija router, który
+ * linkom dopisuje prefiks języka sam, więc `/search` z EN otwierało polską
+ * wyszukiwarkę. Pusty, „#" i niebezpieczny adres spadają na `/search`.
+ */
+function searchAction(stored: string, lang: Lang): string {
+  const action = realHref(stored) || "/search";
+  if (!action.startsWith("/")) return action;
+  const [, path, rest] = /^([^?#]*)(.*)$/s.exec(action) ?? [];
+  return `${localizedPath(path ?? "/search", lang)}${rest ?? ""}`;
+}
+
 function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
   const c = node.content;
-  // Fallback "" (nie domyślne "#"): niebezpieczny/pusty adres ma spaść na
-  // "/search", a "#" wysyłał zapytanie na bieżącą stronę.
-  const action = safeUrl(asStr(c.action), "") || "/search";
+  const action = searchAction(asStr(c.action), lang);
   const placeholder =
     pickI18n(c, "placeholder", lang) || (lang === "en" ? "Search..." : "Szukaj...");
   const button = pickI18n(c, "button", lang) || (lang === "en" ? "Search" : "Szukaj");

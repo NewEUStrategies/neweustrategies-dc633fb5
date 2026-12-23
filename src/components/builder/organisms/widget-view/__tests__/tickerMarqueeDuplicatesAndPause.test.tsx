@@ -20,7 +20,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
 import type { TickerPost } from "@/lib/builder/newsTickerQuery";
 
@@ -43,7 +43,7 @@ vi.mock("react-i18next", () => ({
 
 import { NewsTickerView } from "../NewsTickerView";
 import { TrendingNowView } from "../TrendingNowView";
-import { UsedPostIdsProvider, useUsedPostIds } from "@/lib/builder/usedPostIds";
+import { UsedPostIdsProvider, usePublishShownPosts } from "@/lib/builder/usedPostIds";
 
 function post(i: number): TickerPost {
   return {
@@ -64,10 +64,7 @@ function wrap(ui: ReactNode) {
 
 /** Wcześniejszy widget na stronie, który już pokazał podane wpisy. */
 function EarlierWidget({ ids }: { ids: string[] }) {
-  const used = useUsedPostIds();
-  useEffect(() => {
-    used.register(ids);
-  }, [used, ids]);
+  usePublishShownPosts("wczesniejszy", ids);
   return null;
 }
 
@@ -173,17 +170,12 @@ describe("unikalne na stronie (UsedPostIds)", () => {
   });
 
   it("trending-now pomija wpisy pokazane wyżej i rejestruje własne dla kolejnych widgetów", async () => {
-    rows.list = [post(1), post(2), post(3), post(4)];
-    let registry: ReturnType<typeof useUsedPostIds> | null = null;
-    function Probe() {
-      registry = useUsedPostIds();
-      return null;
-    }
+    rows.list = [post(1), post(2), post(3), post(4), post(5)];
     wrap(
       <UsedPostIdsProvider>
         <EarlierWidget ids={["p2"]} />
-        <TrendingNowView c={{ uniqueOnPage: true } as WidgetContent} lang="pl" />
-        <Probe />
+        <TrendingNowView c={{ uniqueOnPage: true, limit: 3 } as WidgetContent} lang="pl" />
+        <NewsTickerView c={{ uniqueOnPage: true } as WidgetContent} lang="pl" />
       </UsedPostIdsProvider>,
     );
     await screen.findByRole("link", { name: /Wpis 1/ });
@@ -191,8 +183,8 @@ describe("unikalne na stronie (UsedPostIds)", () => {
       "/post/wpis-1",
       "/post/wpis-3",
       "/post/wpis-4",
+      "/post/wpis-5",
     ]);
-    expect(registry!.getSnapshot()).toEqual(expect.arrayContaining(["p1", "p2", "p3", "p4"]));
   });
 });
 

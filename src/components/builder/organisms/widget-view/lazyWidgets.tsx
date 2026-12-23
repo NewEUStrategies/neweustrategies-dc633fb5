@@ -81,6 +81,7 @@ import { hasStoredAuthSession } from "@/integrations/supabase/sessionHint";
 import type { Editable as EditableImpl } from "../../molecules/Editable";
 
 import type { NewsletterForm as NewsletterFormImpl } from "@/components/NewsletterForm";
+import type { NewsletterDialog as NewsletterDialogImpl } from "./NewsletterDialog";
 import type { ContactFormView as ContactFormViewImpl } from "@/components/blocks/ContactFormView";
 import type { AuthFormWidget as AuthFormWidgetImpl } from "./AuthFormWidget";
 import type { JoinUsForm as JoinUsFormImpl } from "@/components/interests/JoinUsForm";
@@ -148,6 +149,7 @@ import type { AccordionWidget as AccordionWidgetImpl } from "./AccordionWidget";
 import type { SectionLabelWidgetView as SectionLabelWidgetViewImpl } from "@/lib/builder/sectionLabelVariants";
 import type { PostsSliderWidget as PostsSliderWidgetImpl } from "./PostsSliderWidget";
 import type { CounterWidget as CounterWidgetImpl } from "./CounterWidget";
+import type { TestimonialWidget as TestimonialWidgetImpl } from "./TestimonialWidget";
 
 // `LazyFallback` i `withSuspense` żyją w `./lazySuspense`, żeby pojedynczy
 // leniwy komponent dał się skonsumować bez importu całego rejestru (patrz
@@ -199,6 +201,11 @@ const NewsletterFormLazy = lazy(() =>
   import("@/components/NewsletterForm").then((m) => ({ default: m.NewsletterForm })),
 ) as ComponentType<ComponentProps<typeof NewsletterFormImpl>>;
 export const NewsletterForm = withSuspense(NewsletterFormLazy);
+
+const NewsletterDialogLazy = lazy(() =>
+  import("./NewsletterDialog").then((m) => ({ default: m.NewsletterDialog })),
+) as ComponentType<ComponentProps<typeof NewsletterDialogImpl>>;
+export const NewsletterDialog = withSuspense(NewsletterDialogLazy);
 
 const JoinUsFormLazy = lazy(() =>
   import("@/components/interests/JoinUsForm").then((m) => ({ default: m.JoinUsForm })),
@@ -694,6 +701,11 @@ const CounterWidgetLazy = lazy(() =>
   import("./CounterWidget").then((m) => ({ default: m.CounterWidget })),
 ) as ComponentType<ComponentProps<typeof CounterWidgetImpl>>;
 export const CounterWidget = withSuspense(CounterWidgetLazy);
+
+const TestimonialWidgetLazy = lazy(() =>
+  import("./TestimonialWidget").then((m) => ({ default: m.TestimonialWidget })),
+) as ComponentType<ComponentProps<typeof TestimonialWidgetImpl>>;
+export const TestimonialWidget = withSuspense(TestimonialWidgetLazy);
 
 // `text-rotate` - ROZWAZONE I ODRZUCONE NA PODSTAWIE POMIARU, nie przeczucia.
 // Modul (240 linii) wygladal na blizniaczy przypadek `counter`: `animated-heading`

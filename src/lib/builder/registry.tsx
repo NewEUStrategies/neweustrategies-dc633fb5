@@ -14,39 +14,25 @@ import {
   Star,
   MapPin,
   Newspaper,
-  Rows,
   FolderTree,
   Tags,
   Mail,
   Send,
   Megaphone,
   MessagesSquare,
-  List,
-  ListOrdered,
-  PanelLeft,
-  Quote,
-  Check,
   Link as LinkIcon,
-  Globe,
-  Sun,
   Search,
   User,
-  Facebook,
   Flame,
   Bookmark,
-  Megaphone as AdIcon,
   LayoutGrid,
   LogIn,
   ShieldCheck,
-  Lock,
-  ChevronRight,
-  Clock,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
   Handshake,
   BookOpen,
-  Image as CoverIcon,
   FileText,
   SlidersHorizontal,
   UserPlus,
@@ -54,14 +40,69 @@ import {
   Globe2,
   HandHeart,
   Gauge,
-  Share2,
-  Columns2,
   Shapes,
   FlaskConical,
-  Layers,
   Target as TargetIcon,
   Users,
-} from "@/lib/lucide-shim";
+  Images,
+  GalleryHorizontalEnd,
+  Orbit,
+  GalleryThumbnails,
+  Smartphone,
+  UserCog,
+  IdCard,
+  UserCircle2,
+  CalendarRange,
+  GitBranch,
+  TimerReset,
+  Info,
+  Volume2,
+  BadgePercent,
+  Podcast,
+  WandSparkles,
+  Heading2,
+  RefreshCw,
+  Copyright,
+  Route,
+  Plane,
+  PictureInPicture2,
+  Moon,
+  SunMoon,
+  ScrollText,
+  TrendingUp,
+  MessageSquareText,
+  DoorOpen,
+  Activity,
+  Trophy,
+  Waypoints,
+  Languages,
+  Archive,
+  FolderOpen,
+  Hash,
+  Sparkles,
+  MailPlus,
+  ClipboardList,
+  Menu,
+  ChevronDownSquare,
+  ScanSearch,
+  AlarmClock,
+  BadgeCheck,
+  Receipt,
+  AlignJustify,
+  AtSign,
+  Workflow,
+  Scale,
+  ListTree,
+  SquareDashed,
+  LayoutPanelTop,
+  MessageSquareQuote,
+  FileImage,
+  Home,
+  Grid3x3,
+  Network,
+  Mic,
+  KeyRound,
+} from "lucide-react";
 import type { LucideIcon } from "@/lib/lucide-shim";
 import { toJson } from "@/lib/builder/types";
 import { MAP_CLASSES_NEW } from "@/lib/charts/types";
@@ -91,7 +132,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "animated-heading",
     label: "Animowany nagłówek",
     category: "text",
-    icon: Heading1,
+    icon: WandSparkles,
     defaults: () => ({
       mode: "highlight",
       shape: "underline",
@@ -136,7 +177,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "text-rotate",
     label: "Rotujący tekst",
     category: "text",
-    icon: TypeIcon,
+    icon: RefreshCw,
     defaults: () => ({
       tag: "h2",
       align: "left",
@@ -176,7 +217,7 @@ export const WIDGETS: WidgetDef[] = [
     label: "Przycisk",
     category: "basic",
     icon: MousePointerClick,
-    defaults: () => ({ label_pl: "Przycisk", label_en: "Button", href: "#", variant: "primary" }),
+    defaults: () => ({ label_pl: "Przycisk", label_en: "Button", href: "", variant: "primary" }),
   },
   {
     type: "divider",
@@ -208,7 +249,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "gallery",
     label: "Galeria",
     category: "media",
-    icon: GalleryHorizontal,
+    icon: Images,
     defaults: () => ({ images: [] as string[], columns: 3 }),
   },
   {
@@ -287,7 +328,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "world-map",
     label: "Mapa świata (połączenia)",
     category: "data",
-    icon: Globe,
+    icon: Waypoints,
     defaults: () => ({
       title_pl: "Nasza sieć",
       title_en: "Our network",
@@ -370,7 +411,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-timeline",
     label: "Kalendarium",
     category: "data",
-    icon: Clock,
+    icon: CalendarRange,
     defaults: () => ({
       title_pl: "Kalendarium EDIP / EDIS",
       title_en: "EDIP / EDIS timeline",
@@ -392,7 +433,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-sankey",
     label: "Sankey (przepływy)",
     category: "data",
-    icon: Share2,
+    icon: Workflow,
     defaults: () => ({
       title_pl: "Przepływy dostaw LNG do UE",
       title_en: "LNG supply flows to the EU",
@@ -417,7 +458,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-compare",
     label: "Porównywarka państw",
     category: "data",
-    icon: Columns2,
+    icon: Scale,
     defaults: () => ({
       title_pl: "Porównanie państw członkowskich",
       title_en: "Member state comparison",
@@ -440,7 +481,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-risk-matrix",
     label: "Macierz ryzyka",
     category: "data",
-    icon: Shapes,
+    icon: Grid3x3,
     defaults: () => ({
       title_pl: "Macierz ryzyka bezpieczeństwa",
       title_en: "Security risk matrix",
@@ -466,7 +507,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-indicator",
     label: "Karta wskaźnika",
     category: "data",
-    icon: Gauge,
+    icon: Activity,
     defaults: () => ({
       label_pl: "Indeks bezpieczeństwa energetycznego",
       label_en: "Energy security index",
@@ -488,7 +529,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-network",
     label: "Sieć powiązań",
     category: "data",
-    icon: Layers,
+    icon: Network,
     defaults: () => ({
       title_pl: "Sieć powiązań instytucjonalnych",
       title_en: "Institutional relations network",
@@ -519,7 +560,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "feature-corridor-map",
     label: "Mapa korytarzy",
     category: "data",
-    icon: MapPin,
+    icon: Route,
     defaults: () => ({
       title_pl: "Europejskie korytarze transportowe",
       title_en: "European transport corridors",
@@ -589,7 +630,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "tts",
     label: "Odsłuchaj (TTS)",
     category: "media",
-    icon: Megaphone,
+    icon: Volume2,
     defaults: () => ({
       source: "post",
       text_pl: "",
@@ -612,7 +653,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "carousel",
     label: "Karuzela wpisów",
     category: "content",
-    icon: Rows,
+    icon: GalleryHorizontal,
     defaults: () => ({ limit: 8, category: null as string | null }),
   },
   {
@@ -627,7 +668,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "tailored-must-reads",
     label: "Rekomendacje dla czytelnika",
     category: "content",
-    icon: UserPlus,
+    icon: Sparkles,
     defaults: () => ({
       limit: 3,
       columns: 3,
@@ -651,7 +692,7 @@ export const WIDGETS: WidgetDef[] = [
     defaults: () => ({
       title_pl: "Zapisz się",
       title_en: "Subscribe",
-      requireEmail: "1",
+      variant: "card",
       showFirstName: "1",
       showLastName: "1",
       showCompany: "1",
@@ -686,11 +727,9 @@ export const WIDGETS: WidgetDef[] = [
       requireConsent: true,
       showFirstName: true,
       showLastName: true,
-      showEmail: true,
       showMessage: true,
       requireFirstName: true,
       requireLastName: false,
-      requireEmail: true,
       requirePhone: false,
       requireCompany: false,
       requireSubject: false,
@@ -718,7 +757,7 @@ export const WIDGETS: WidgetDef[] = [
     defaults: () => ({
       title_pl: "Działajmy razem",
       title_en: "Let's act together",
-      href: "#",
+      href: "",
       cta_pl: "Skontaktuj się",
       cta_en: "Contact us",
     }),
@@ -727,7 +766,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "join-us",
     label: "Dołącz do nas",
     category: "marketing",
-    icon: UserPlus,
+    icon: MailPlus,
     defaults: () => ({
       variant: "split",
       bgLight: "",
@@ -745,10 +784,9 @@ export const WIDGETS: WidgetDef[] = [
       showPhone: "0",
       showCompany: "0",
       showCountry: "0",
-      // per-field required (e-mail wymagany domyślnie)
+      // per-field required (adres e-mail jest wymagany zawsze)
       requireFirstName: "1",
       requireLastName: "1",
-      requireEmail: "1",
       requirePosition: "0",
       requireLinkedin: "0",
       requirePhone: "0",
@@ -762,7 +800,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "onboarding-form",
     label: "Formularz onboardingowy",
     category: "forms",
-    icon: SlidersHorizontal,
+    icon: ClipboardList,
     defaults: () => ({
       heading_pl: "Brief projektu",
       heading_en: "Project brief",
@@ -814,8 +852,8 @@ export const WIDGETS: WidgetDef[] = [
           title_pl: "Kategorie",
           title_en: "Categories",
           links: [
-            { label_pl: "Analizy", label_en: "Analyses", href: "#" },
-            { label_pl: "Wywiady", label_en: "Interviews", href: "#" },
+            { label_pl: "Analizy", label_en: "Analyses", href: "" },
+            { label_pl: "Wywiady", label_en: "Interviews", href: "" },
           ],
           featured: null,
         },
@@ -823,8 +861,8 @@ export const WIDGETS: WidgetDef[] = [
           title_pl: "Zasoby",
           title_en: "Resources",
           links: [
-            { label_pl: "Raporty", label_en: "Reports", href: "#" },
-            { label_pl: "Newsletter", label_en: "Newsletter", href: "#" },
+            { label_pl: "Raporty", label_en: "Reports", href: "" },
+            { label_pl: "Newsletter", label_en: "Newsletter", href: "" },
           ],
           featured: null,
         },
@@ -838,7 +876,7 @@ export const WIDGETS: WidgetDef[] = [
             title_en: "Latest report",
             excerpt_pl: "Krótki opis wyróżnionej treści.",
             excerpt_en: "Short summary of featured content.",
-            href: "#",
+            href: "",
             cta_pl: "Czytaj",
             cta_en: "Read",
           },
@@ -850,7 +888,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "menu",
     label: "Menu",
     category: "site",
-    icon: List,
+    icon: Menu,
     defaults: () => ({
       menu_key: "main",
     }),
@@ -860,7 +898,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "social-icons",
     label: "Ikony społecznościowe",
     category: "site",
-    icon: Facebook,
+    icon: AtSign,
     defaults: () => ({
       facebook: "",
       twitter: "",
@@ -875,7 +913,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "lang-switcher",
     label: "Język (PL/EN)",
     category: "site",
-    icon: Globe,
+    icon: Languages,
     // Etykieta jest opisem dla czytnika ekranu (aria-label); na stronie
     // widoczne są wyłącznie flagi PL/EN z animowanym kciukiem.
     defaults: () => ({ label_pl: "Zmień język", label_en: "Switch language" }),
@@ -884,14 +922,14 @@ export const WIDGETS: WidgetDef[] = [
     type: "theme-toggle",
     label: "Tryb jasny/ciemny",
     category: "site",
-    icon: Sun,
+    icon: SunMoon,
     defaults: () => ({}),
   },
   {
     type: "account-link",
     label: "Konto / Logowanie",
     category: "site",
-    icon: User,
+    icon: UserCog,
     defaults: () => ({
       signin_pl: "Zaloguj",
       signin_en: "Sign in",
@@ -998,13 +1036,12 @@ export const WIDGETS: WidgetDef[] = [
     type: "search-button",
     label: "Przycisk wyszukiwarki",
     category: "site",
-    icon: Search,
+    icon: ScanSearch,
     defaults: () => ({
       label_pl: "Szukaj",
       label_en: "Search",
-      height: 40,
-      radius: 8,
-      fontSize: 14,
+      height: 36,
+      radius: 6,
       limit: 8,
       liveResults: "on",
     }),
@@ -1013,7 +1050,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "copyright",
     label: "Copyright",
     category: "site",
-    icon: TypeIcon,
+    icon: Copyright,
     defaults: () => ({
       text_pl: "Wszelkie prawa zastrzeżone",
       text_en: "All rights reserved",
@@ -1026,7 +1063,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "accordion",
     label: "Akordeon",
     category: "layout",
-    icon: List,
+    icon: ChevronDownSquare,
     defaults: () => ({
       // Wariant musi mieć default, inaczej kontrolka w AccordionEditor startuje
       // "pusta", a renderer i tak rysuje obramowany układ.
@@ -1041,7 +1078,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "tabs",
     label: "Zakładki",
     category: "layout",
-    icon: PanelLeft,
+    icon: LayoutPanelTop,
     defaults: () => ({
       tabs: [
         {
@@ -1063,7 +1100,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "timeline",
     label: "Oś czasu",
     category: "data",
-    icon: Clock,
+    icon: GitBranch,
     defaults: () => ({
       entries: toJson([
         { type: "heading", date_pl: "1 sierpnia 2025", date_en: "1 Aug, 2025" },
@@ -1122,7 +1159,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "logo-cloud",
     label: "Karuzela logotypów",
     category: "marketing",
-    icon: GalleryHorizontal,
+    icon: Shapes,
     defaults: () => ({
       heading_pl: "",
       heading_en: "",
@@ -1143,7 +1180,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "progress-carousel",
     label: "Karuzela z paskiem postępu",
     category: "layout",
-    icon: GalleryHorizontal,
+    icon: GalleryHorizontalEnd,
     defaults: () => ({
       heading_pl: "",
       heading_en: "",
@@ -1190,7 +1227,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "circular-carousel",
     label: "Karuzela okrężna",
     category: "layout",
-    icon: GalleryHorizontal,
+    icon: Orbit,
     defaults: () => ({
       heading_pl: "",
       heading_en: "",
@@ -1242,7 +1279,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "testimonial",
     label: "Opinia",
     category: "marketing",
-    icon: Quote,
+    icon: MessageSquareQuote,
     defaults: () => ({
       quote_pl: "To rozwiązanie zmieniło sposób, w jaki pracujemy.",
       quote_en: "This product changed the way we work.",
@@ -1311,7 +1348,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "travel-route-card",
     label: "Karta trasy",
     category: "marketing",
-    icon: MapPin,
+    icon: Plane,
     defaults: () => ({
       // Bez treści przykładowej: pusty tytuł/autor/dystans NIE renderuje
       // swojego wiersza, więc świeżo wstawiona karta pokazuje samą płaszczyznę
@@ -1345,7 +1382,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "cover-overlay-card",
     label: "Karta z okładką",
     category: "marketing",
-    icon: Newspaper,
+    icon: PictureInPicture2,
     defaults: () => ({
       // Bez treści przykładowej i bez zdjęcia ze wzorca: świeżo wstawiona karta
       // pokazuje samą płaszczyznę z nakładką, a nie zmyślony wpis, który ktoś
@@ -1375,7 +1412,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "promo-card",
     label: "Karta promocyjna",
     category: "marketing",
-    icon: Megaphone,
+    icon: BadgePercent,
     defaults: () => ({
       // Bez treści przykładowej i bez zdjęcia: świeżo wstawiona karta pokazuje
       // płaszczyznę z nakładką i podpowiedź w kanwie, a nie zmyśloną promocję,
@@ -1421,7 +1458,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "author-profile-card",
     label: "Karta profilu autora",
     category: "marketing",
-    icon: User,
+    icon: IdCard,
     defaults: () => ({
       name: "",
       photo: "",
@@ -1457,7 +1494,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "speakers",
     label: "Prelegenci",
     category: "community",
-    icon: Users,
+    icon: Mic,
     defaults: () => ({
       heading_pl: "Prelegenci",
       heading_en: "Speakers",
@@ -1636,7 +1673,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "event-countdown",
     label: "Odliczanie",
     category: "community",
-    icon: Clock,
+    icon: TimerReset,
     defaults: () => ({
       mode: "custom",
       eventId: "",
@@ -1657,7 +1694,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "event-countdown-card",
     label: "Karta odliczania (wydarzenie)",
     category: "community",
-    icon: CalendarClock,
+    icon: AlarmClock,
     defaults: () => ({
       mode: "custom",
       eventId: "",
@@ -1683,12 +1720,20 @@ export const WIDGETS: WidgetDef[] = [
     type: "purchase-confirmation",
     label: "Potwierdzenie zakupu",
     category: "community",
-    icon: ShieldCheck,
+    icon: BadgeCheck,
     defaults: () => ({
       heading_pl: "",
       heading_en: "",
       body_pl: "",
       body_en: "",
+      pendingHeading_pl: "",
+      pendingHeading_en: "",
+      pendingBody_pl: "",
+      pendingBody_en: "",
+      guestHeading_pl: "",
+      guestHeading_en: "",
+      guestBody_pl: "",
+      guestBody_en: "",
       showAccessEnd: true,
       showPortalLink: true,
       showOrdersLink: true,
@@ -1716,7 +1761,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "pricing",
     label: "Cennik",
     category: "marketing",
-    icon: Check,
+    icon: Receipt,
     defaults: () => ({
       // "manual" = ręcznie wpisane karty, "plans" = katalog access_plans
       // (spójny z /pricing, panelem admina i cenami u operatora płatności).
@@ -1738,7 +1783,7 @@ export const WIDGETS: WidgetDef[] = [
           features_en: ["1 user", "Core features"],
           cta_pl: "Wybierz",
           cta_en: "Choose",
-          href: "#",
+          href: "",
           featured: false,
         },
         {
@@ -1752,7 +1797,7 @@ export const WIDGETS: WidgetDef[] = [
           features_en: ["Everything in Starter", "24/7 support"],
           cta_pl: "Wybierz",
           cta_en: "Choose",
-          href: "#",
+          href: "",
           featured: true,
         },
       ],
@@ -1884,7 +1929,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "toc",
     label: "Spis treści",
     category: "text",
-    icon: ListOrdered,
+    icon: ListTree,
     defaults: () => ({
       variant: "list",
       title_pl: "Spis treści",
@@ -1900,7 +1945,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "rated-list",
     label: "Lista z oceną",
     category: "marketing",
-    icon: Star,
+    icon: Trophy,
     defaults: () => ({
       items: [
         {
@@ -1934,7 +1979,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "dark-featured-card",
     label: "Karta wyróżniona (ciemna)",
     category: "marketing",
-    icon: Newspaper,
+    icon: Moon,
     defaults: () => ({
       badge_pl: "WYRÓŻNIONE",
       badge_en: "FEATURED",
@@ -1950,7 +1995,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "slider",
     label: "Slider",
     category: "media",
-    icon: GalleryHorizontal,
+    icon: GalleryThumbnails,
     defaults: () => ({
       variant: "editorial-hero",
       source: "posts",
@@ -1972,7 +2017,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "ad-slot",
     label: "Slot reklamowy",
     category: "marketing",
-    icon: AdIcon,
+    icon: SquareDashed,
     defaults: () => ({ slotId: "" }),
   },
   // Donations / patronage
@@ -1997,10 +2042,9 @@ export const WIDGETS: WidgetDef[] = [
       showRecent: false,
       goalCents: 0,
       accent: "",
-      currency: "PLN",
-      // Tryb akcji: link na /support albo bezpośrednio do zewnętrznej zbiórki
-      // (zrzutka.pl). To decyzja produktowa - wpłat nie obsługuje nasz
-      // operator płatności, prowadzimy je poza nim celowo.
+      // Tryb akcji: strona z pola „Link CTA" albo od razu wpłata - tam, gdzie
+      // kieruje moduł darowizn (własny formularz albo zbiórka zewnętrzna).
+      // Waluty tu nie ma: kwoty są w walucie, w której moduł je zebrał.
       mode: "link",
     }),
   },
@@ -2009,7 +2053,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "news-ticker",
     label: "Pasek wiadomości",
     category: "content",
-    icon: Flame,
+    icon: ScrollText,
     defaults: () => ({
       badge_pl: "Najnowsze",
       badge_en: "Latest",
@@ -2027,7 +2071,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "trending-now",
     label: "Warte przeczytania",
     category: "content",
-    icon: Flame,
+    icon: TrendingUp,
     defaults: () => ({
       badge_pl: "Warte przeczytania",
       badge_en: "Worth reading",
@@ -2045,7 +2089,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "podcast-latest",
     label: "Podcast: najnowsze",
     category: "content",
-    icon: Megaphone,
+    icon: Podcast,
     defaults: () => ({
       limit: 4,
       columns: 2,
@@ -2071,7 +2115,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "club-threads",
     label: "Kluby: dyskusje",
     category: "community",
-    icon: MessagesSquare,
+    icon: MessageSquareText,
     defaults: () => ({
       heading_pl: "Dyskusje w klubach",
       heading_en: "Club discussions",
@@ -2086,7 +2130,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "club-hub",
     label: "Klub: strona",
     category: "community",
-    icon: MessagesSquare,
+    icon: DoorOpen,
     defaults: () => ({
       clubSlug: "",
       showHeader: "true",
@@ -2112,7 +2156,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "web-stories-carousel",
     label: "Web Stories: karuzela",
     category: "content",
-    icon: GalleryHorizontal,
+    icon: Smartphone,
     defaults: () => ({
       limit: 8,
       variant: "carousel", // carousel | grid
@@ -2146,7 +2190,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "register-form",
     label: "Rejestracja",
     category: "forms",
-    icon: User,
+    icon: UserPlus,
     defaults: () => ({
       variant: "card",
       title_pl: "Załóż konto",
@@ -2184,7 +2228,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "lost-password-form",
     label: "Odzyskiwanie hasła",
     category: "forms",
-    icon: Lock,
+    icon: KeyRound,
     defaults: () => ({
       variant: "card",
       title_pl: "Zapomniałeś hasła?",
@@ -2222,7 +2266,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "post-title",
     label: "Tytuł wpisu",
     category: "post",
-    icon: Heading1,
+    icon: Heading2,
     defaults: () => ({
       tag: "h1",
       linkToPost: false,
@@ -2234,7 +2278,7 @@ export const WIDGETS: WidgetDef[] = [
     type: "post-meta",
     label: "Metadane wpisu",
     category: "post",
-    icon: Clock,
+    icon: Info,
     // Widoczność autora NIE jest tu defaultem: rozstrzyga ją wspólny kontrakt
     // (`resolveAuthorDisplay`), który domyślnie pokazuje zdjęcie i nazwisko.
     // Trzymanie kopii w palecie znaczyłoby dwa źródła prawdy dla jednej reguły.
@@ -2251,21 +2295,21 @@ export const WIDGETS: WidgetDef[] = [
     type: "post-tags-dyn",
     label: "Tagi wpisu",
     category: "post",
-    icon: Tags,
+    icon: Hash,
     defaults: () => ({ variant: "pill", showLabel: true, label_pl: "Tagi:", label_en: "Tags:" }),
   },
   {
     type: "post-categories-dyn",
     label: "Kategorie wpisu",
     category: "post",
-    icon: FolderTree,
+    icon: FolderOpen,
     defaults: () => ({ variant: "pill", limit: 0 }),
   },
   {
     type: "post-author-card",
     label: "Karta autora",
     category: "post",
-    icon: User,
+    icon: UserCircle2,
     // `showAvatar` przeszło do wspólnej kontrolki autora - patrz post-meta wyżej.
     defaults: () => ({ showBio: true, showSocial: true, variant: "card" }),
   },
@@ -2273,28 +2317,28 @@ export const WIDGETS: WidgetDef[] = [
     type: "post-breadcrumbs",
     label: "Okruszki",
     category: "post",
-    icon: ChevronRight,
+    icon: Home,
     defaults: () => ({ separator: "/", showHome: true, home_pl: "Start", home_en: "Home" }),
   },
   {
     type: "post-cover",
     label: "Okładka wpisu",
     category: "post",
-    icon: CoverIcon,
+    icon: FileImage,
     defaults: () => ({ aspect: "16/9", rounded: true, showCaption: false }),
   },
   {
     type: "post-excerpt",
     label: "Zajawka wpisu",
     category: "post",
-    icon: FileText,
+    icon: AlignJustify,
     defaults: () => ({ maxChars: 240 }),
   },
   {
     type: "archive-title",
     label: "Tytuł archiwum",
     category: "post",
-    icon: BookOpen,
+    icon: Archive,
     defaults: () => ({ showCount: true, showDescription: true }),
   },
   {
@@ -2335,7 +2379,6 @@ export const WIDGETS: WidgetDef[] = [
         "I consent to processing of my personal data in accordance with the [Privacy Policy](/en/polityka-prywatnosci).",
       showFirstName: true,
       showLastName: true,
-      showEmail: true,
       showPhone: false,
       showCompany: false,
       showSubject: true,
@@ -2343,7 +2386,6 @@ export const WIDGETS: WidgetDef[] = [
       // per-field "wymagane" - spójne z polityką w bazie
       requireFirstName: true,
       requireLastName: false,
-      requireEmail: true,
       requirePhone: false,
       requireCompany: false,
       requireSubject: false,
@@ -2376,7 +2418,6 @@ export const WIDGETS: WidgetDef[] = [
       bgOverlay: 0, // 0-100
 
       iconUrl: "", // recommended 128x128 px
-      recipient: "",
     }),
   },
 ];

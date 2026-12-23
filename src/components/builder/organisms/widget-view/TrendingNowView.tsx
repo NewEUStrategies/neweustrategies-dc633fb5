@@ -4,16 +4,16 @@
 // szklana karta z inline'owym numerem, tytułem, awatarem i imieniem autora.
 // Dane pochodzą z tego samego zapytania co `news-ticker`, więc prefetch,
 // cache i de-duplikacja wpisów na stronie działają identycznie.
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { useUsedPostIds } from "@/lib/builder/usedPostIds";
+import { usePagePosts } from "@/lib/builder/usedPostIds";
 import { AppLink } from "@/components/atoms/AppLink";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { hasAuthorByline, resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
-import { dedupeAndSlice, type Lang } from "@/lib/builder/postListQuery";
+import type { Lang } from "@/lib/builder/postListQuery";
 import { asBool, asNum, asStr } from "@/lib/content-model/contentValue";
 import { WIDGET_SHEET_PRECEDENCE } from "./widgetStyleSheets";
 import { useMotionGate } from "@/lib/performance/motionGate";
@@ -51,7 +51,17 @@ export function buildTrendingKeyframes(slots: number, animName: string): string 
     }`;
 }
 
-export function TrendingNowView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+const NO_POSTS: readonly TickerPost[] = [];
+
+export function TrendingNowView({
+  c,
+  lang,
+  widgetId,
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  widgetId?: string;
+}) {
   const { t } = useTranslation();
   const badge = readStr(c, `badge_${lang}`) || readStr(c, "badge_pl") || t("trendingTicker.badge");
   const displayLimit = newsTickerDisplayLimit(c);
@@ -66,24 +76,14 @@ export function TrendingNowView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const showIndex = asBool(c.showIndex, true);
   const uniqueOnPage = asBool(c.uniqueOnPage, false);
 
-  const used = useUsedPostIds();
   const { data, isLoading } = useQuery(newsTickerQueryOptions(c, lang));
-  const fetched: TickerPost[] = data ?? [];
 
-  const [excludeIds, setExcludeIds] = useState<readonly string[]>([]);
-  useEffect(() => {
-    if (!uniqueOnPage) return;
-    setExcludeIds(used.getSnapshot());
-  }, [uniqueOnPage, used, data]);
-
-  const rows: TickerPost[] = uniqueOnPage
-    ? dedupeAndSlice(fetched, excludeIds, displayLimit)
-    : fetched.slice(0, displayLimit);
-
-  const visibleIdsKey = rows.map((r) => r.id).join(",");
-  useEffect(() => {
-    if (visibleIdsKey) used.register(visibleIdsKey.split(","));
-  }, [visibleIdsKey, used]);
+  const rows = usePagePosts({
+    widgetId,
+    rows: data ?? NO_POSTS,
+    limit: displayLimit,
+    unique: uniqueOnPage,
+  });
 
   // Bramka ruchu (P3.5): nieskończona rotacja jest w HTML z SSR, więc tor
   // nosi `data-motion-loop` (pauza do pierwszej interakcji albo punktu ciszy);

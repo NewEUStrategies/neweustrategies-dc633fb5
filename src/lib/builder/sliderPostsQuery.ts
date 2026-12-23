@@ -196,13 +196,15 @@ async function fetchSliderPosts(input: SliderPostsFetchInput): Promise<SliderPos
     includeTags: tagSlugs,
   }).catch((): null => null);
   if (constraints === null) return [];
-  const ascending = orderBy === "oldest";
+  const ascending = orderBy === "oldest" || orderBy === "title";
   // Dwa warianty kolumn jednego zapytania: z osadzeniem strony-rodzica i -
   // tylko gdy tamto odda błąd - bez niego (slajdy z adresem zapasowym zamiast
   // pustego slidera po rozjeździe schematu `pages`). `columns: string` - powód
   // przy tym samym miejscu w `postListQuery.ts` (parser typów `select`).
   const read = (columns: string) => {
-    let q = postsConstrainedByTaxonomy(columns, constraints).eq("status", "published");
+    let q = postsConstrainedByTaxonomy(columns, constraints)
+      .eq("status", "published")
+      .is("deleted_at", null);
     if (excludeIds.length) q = q.not("id", "in", `(${excludeIds.join(",")})`);
     q = q.order(sliderPostsOrderColumn(orderBy, lang), { ascending });
     return q.limit(limit);

@@ -105,4 +105,18 @@ describe("TeamMemberWidget", () => {
     expect(screen.getByText("Bezpieczeństwo")).toHaveClass("hidden", "sm:block");
     expect(container.querySelector(".cms-team-member")).toBeTruthy();
   });
+
+  it("wyczyszczona wersja angielska pokazuje polską, a zerowe przyciemnienie działa", () => {
+    const qc = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <TeamMemberWidget
+          node={node({ name: "Jan", position_pl: "Analityk", position_en: "", overlayAlpha: 0 })}
+          lang="en"
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Analityk")).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain("0.55");
+  });
 });

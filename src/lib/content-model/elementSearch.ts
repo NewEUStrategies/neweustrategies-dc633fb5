@@ -22,12 +22,15 @@ export interface SearchableElement {
   label: string;
   /** Pozostałe napisy, po których element ma się dać znaleźć. */
   terms: readonly string[];
+  /** Jedno zdanie o tym, co element robi - też jest przeszukiwane. */
+  description?: string;
 }
 
 /** Trafność: im mniej, tym wyżej. `null` = element nie pasuje. */
 function rank(element: SearchableElement, tokens: readonly string[], query: string): number | null {
   const label = normalizeElementText(element.label);
-  const haystack = [label, ...element.terms.map(normalizeElementText)].join(" \n ");
+  const rest = [...element.terms, element.description ?? ""].map(normalizeElementText);
+  const haystack = [label, ...rest].join(" \n ");
   if (!tokens.every((token) => haystack.includes(token))) return null;
   if (label === query) return 0;
   if (label.startsWith(query)) return 1;

@@ -18,7 +18,7 @@ import { PropField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { ImageSlot } from "./ImageSlot";
-import { PostPicker } from "./PostPicker";
+import { PostListPicker, PostPicker } from "./PostPicker";
 import { TaxonomyPicker } from "./TaxonomyPicker";
 import {
   SLIDER_VARIANTS,
@@ -30,11 +30,11 @@ import {
   SLIDER_RATIOS,
   SLIDER_ROUNDED_VALUES,
   SLIDER_VARIANT_VALUES,
-  type SliderConfig,
   type SliderItem,
 } from "@/lib/builder/sliderVariants";
 import { asBool, asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
-import { resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
+import { sliderConfig, storedSlides } from "@/lib/builder/sliderContent";
+import { PostsSliderWidget } from "@/components/builder/organisms/widget-view/PostsSliderWidget";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
@@ -71,16 +71,8 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
   const showExcerpt = asBool(c.showExcerpt, true);
   const showCover = asBool(c.showCover, true);
   const showTitle = asBool(c.showTitle, true);
-  // Autor: ten sam rezolwer, co renderer i podgląd - dzięki temu podgląd na
-  // żywo nie może pokazać innego stanu niż kanwa i strona publiczna.
-  const author = resolveAuthorDisplay(c, lang);
-
   const ctaKey = `cta_${lang}` as const;
   const ctaValue = asStr(c[ctaKey]);
-  const titleSizePx = asNum(c.titleSizePx, 0);
-  const titleWeight = asNum(c.titleWeight, 700);
-  const subtitleSizePx = asNum(c.subtitleSizePx, 0);
-  const subtitleWeight = asNum(c.subtitleWeight, 400);
   const columns = Math.round(asNumInRange(c.columns, 3, 1, 4)) as 1 | 2 | 3 | 4;
 
   // Navigation buttons style
@@ -93,30 +85,7 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
   const navArrowVariant = asOneOf(c.navArrowVariant, NAV_ARROW_VARIANT_VALUES, "chevron");
   const navArrowStroke = asNumInRange(c.navArrowStroke, 2.25, 0.5, 4);
 
-  const rawItems = Array.isArray(c.items) ? (c.items as unknown[]) : [];
-  const items: SliderItem[] = rawItems
-    .filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
-    .map((it) => ({
-      image: asStr(it.image),
-      postId: asStr(it.postId) || undefined,
-      title_pl: asStr(it.title_pl),
-      title_en: asStr(it.title_en),
-      subtitle_pl: asStr(it.subtitle_pl),
-      subtitle_en: asStr(it.subtitle_en),
-      href: asStr(it.href),
-      cta_pl: asStr(it.cta_pl),
-      cta_en: asStr(it.cta_en),
-      category_pl: asStr(it.category_pl),
-      category_en: asStr(it.category_en),
-      categoryColor: asStr(it.categoryColor),
-      author: asStr(it.author),
-      // Awatar i slug autora nie mają własnych kontrolek (pochodzą z podpiętego
-      // wpisu), ale muszą przetrwać mapowanie - inaczej każda edycja slajdu
-      // kasowała je z dokumentu, a podgląd rysował sam inicjał.
-      authorAvatar: asStr(it.authorAvatar),
-      authorSlug: asStr(it.authorSlug),
-      readTime: asStr(it.readTime),
-    }));
+  const items = storedSlides(c);
 
   const updateItems = (next: SliderItem[]) => setContent("items", toJson(next));
   const updateItem = (i: number, patch: Partial<SliderItem>) => {
@@ -171,45 +140,10 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
       }));
     },
   });
-  const hasRealItems = items.some((it) => it.image);
-  const previewCfg: SliderConfig = {
-    variant,
-    ratio,
-    autoplay: true,
-    intervalMs,
-    rounded,
-    overlayOpacity,
-    columns,
-    titleSizePx: titleSizePx > 0 ? titleSizePx : undefined,
-    titleWeight,
-    subtitleSizePx: subtitleSizePx > 0 ? subtitleSizePx : undefined,
-    subtitleWeight,
-    // Podgląd MUSI dostać komplet sekcji "Wyświetlanie" - inaczej redakcja
-    // widzi tu jedno, a na kanwie i stronie publicznej drugie.
-    showExcerpt,
-    showAuthor: author.visible,
-    showTitle,
-    showCover,
-    showAuthorName: author.showName,
-    showAuthorAvatar: author.showAvatar,
-    authorLabel_pl: asStr(c.authorLabel_pl),
-    authorLabel_en: asStr(c.authorLabel_en),
-    authorSizePx: author.nameSizePx,
-    authorSizeRelativeToTitle: author.relativeToTitle,
-    authorAvatarSizePx: author.avatarSizePx,
-    authorAvatarSizeExact: author.avatarSizeExact,
-
-    navSizePx,
-    navRoundedPx,
-    navBgColor,
-    navArrowColor,
-    navBgStyle,
-    navPosition,
-    navArrowVariant,
-    navArrowStroke,
-    typography,
-    items: hasRealItems ? items : demoItems,
-  };
+  // Puste „Dodaj slajd” (bez obrazka i bez wpisu) nie ma czego pokazać; slajd
+  // z samym powiązanym wpisem już tak.
+  const hasSlides = source === "posts" || items.some((it) => it.image || it.postId);
+  const samples = items.filter((it) => it.image).slice(0, 3);
 
   return (
     <div className="space-y-4">
@@ -226,8 +160,6 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
         <div className="grid grid-cols-1 gap-3">
           {SLIDER_VARIANTS.map((v) => {
             const isActive = variant === v.value;
-            const sample: SliderItem[] =
-              items.length && items[0].image ? items.slice(0, 3) : demoItems.slice(0, 3);
             return (
               <div
                 key={v.value}
@@ -259,7 +191,7 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
                         intervalMs: 2400,
                         rounded: "none",
                         overlayOpacity,
-                        items: sample,
+                        items: samples.length ? samples : demoItems.slice(0, 3),
                       }}
                       lang={lang}
                     />
@@ -365,11 +297,10 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
               />
             </PropField>
             <PropField label={t("builder.sliderEditor.excludeIds")}>
-              <Input
+              <PostListPicker
                 value={excludeIds}
-                onChange={(e) => setContent("excludeIds", e.target.value)}
-                className="h-8 text-xs font-mono"
-                placeholder="uuid1, uuid2"
+                lang={lang}
+                onChange={(csv) => setContent("excludeIds", csv)}
               />
             </PropField>
             <PropField label={t("builder.sliderEditor.ctaText", { lang: lang.toUpperCase() })}>
@@ -621,7 +552,13 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
           className="rounded-md border border-border p-2 bg-muted/20"
           data-testid="slider-live-preview"
         >
-          <SliderRender config={previewCfg} lang={lang} />
+          {/* Ten sam komponent co na stronie, więc podgląd nie może pokazać
+              innych slajdów ani innego „Wyświetlania” niż ona. */}
+          {hasSlides ? (
+            <PostsSliderWidget c={c} lang={lang} typography={typography} />
+          ) : (
+            <SliderRender config={sliderConfig(c, lang, demoItems, typography)} lang={lang} />
+          )}
         </div>
       </div>
 

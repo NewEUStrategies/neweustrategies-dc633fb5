@@ -184,7 +184,6 @@ export function NewsletterForm({
   const requireCompany = boolCfg(cfg, "requireCompany", false);
   const requirePosition = boolCfg(cfg, "requirePosition", false);
   const requirePhone = boolCfg(cfg, "requirePhone", false);
-  const requireEmail = boolCfg(cfg, "requireEmail", true);
 
   if (!s || !s.enabled) {
     if (!inBuilder) return null;
@@ -248,9 +247,9 @@ export function NewsletterForm({
     const custom = collectCustomValues(customFields, fd);
 
     const errs: Record<string, string> = {};
-    if (requireEmail && !trimmedEmail) errs.email = requiredText;
-    else if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))
-      errs.email = invalidEmailText;
+    // Adres jest zawsze wymagany: bez niego serwer nie ma czego zapisać.
+    if (!trimmedEmail) errs.email = requiredText;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errs.email = invalidEmailText;
     if (showFirstName && requireFirstName && !firstName.trim()) errs.firstName = requiredText;
     if (showLastName && requireLastName && !lastName.trim()) errs.lastName = requiredText;
     if (showCompany && requireCompany && !company.trim()) errs.company = requiredText;
@@ -364,7 +363,9 @@ export function NewsletterForm({
       <h3 id={headingId} className="font-display text-2xl mb-2">
         {heading}
       </h3>
-      {description && <p className="text-sm text-muted-foreground mb-4">{description}</p>}
+      {description && (
+        <p className="text-sm text-muted-foreground mb-4 whitespace-pre-line">{description}</p>
+      )}
       {state === "ok" ? (
         (() => {
           // Jasny stan sukcesu: ikona + nagłówek + co dalej (DOI / już zapisany).
@@ -490,15 +491,10 @@ export function NewsletterForm({
                   </FieldWrap>
                 )}
 
-                <FieldWrap
-                  label={L.email}
-                  required={requireEmail}
-                  showMark={inBuilder}
-                  error={errors.email}
-                >
+                <FieldWrap label={L.email} required showMark={inBuilder} error={errors.email}>
                   <input
                     type="email"
-                    required={requireEmail}
+                    required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={P.email}
@@ -612,8 +608,16 @@ function FieldWrap({
   /** Legacy builder option retained for schema compatibility. */
   showMark?: boolean;
   error?: string;
-  children: React.ReactElement<{ className?: string; placeholder?: string }>;
+  children: React.ReactElement<{
+    className?: string;
+    placeholder?: string;
+    id?: string;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+  }>;
 }) {
+  const id = useId();
+  const errorId = `${id}-e`;
   // Floating-label wrapper: wstrzykuje klasę `.input` do dziecka, dzięki czemu
   // label unosi się na obramowanie po focus / gdy pole ma wartość.
   // Placeholder z ustawień widgetu przechodzi dalej bez zmian - CSS ukrywa go,
@@ -623,14 +627,23 @@ function FieldWrap({
   // Semantyczne tokeny (border/ring/destructive/background) => light+dark OK.
   const injectedClass = ["input", children.props.className].filter(Boolean).join(" ");
   const cloned = React.cloneElement(children, {
+    id,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? errorId : undefined,
     className: injectedClass,
     placeholder: floatingPlaceholder(children.props.placeholder),
   });
   return (
     <div className="input-group" data-invalid={error ? "true" : undefined}>
       {cloned}
-      <label className="user-label">{label}</label>
-      {error && <span className="mt-1.5 block pl-1 text-[11px] text-destructive">{error}</span>}
+      <label htmlFor={id} className="user-label">
+        {label}
+      </label>
+      {error && (
+        <span id={errorId} className="mt-1.5 block pl-1 text-[11px] text-destructive">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -734,6 +747,8 @@ function ConsentCheckboxField({
           checked={checked}
           onCheckedChange={(v) => setChecked(v === true)}
           aria-required={required || undefined}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={err ? `${boxId}-e` : undefined}
           className="h-[16px] w-[16px] shrink-0"
         />
         <label
@@ -747,7 +762,11 @@ function ConsentCheckboxField({
         />
       </div>
       {checked && <input type="hidden" name={name} value="1" />}
-      {err && <span className="mt-1 block text-[11px] text-destructive">{err}</span>}
+      {err && (
+        <span id={`${boxId}-e`} className="mt-1 block text-[11px] text-destructive">
+          {err}
+        </span>
+      )}
     </div>
   );
 }

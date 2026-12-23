@@ -4,7 +4,7 @@
 // CSS, ids, classes, html, urls) go through src/lib/sanitize.ts.
 import { memo, type CSSProperties } from "react";
 import type { Device, WidgetNode } from "@/lib/builder/types";
-import { safeUrl, safeImageUrl } from "@/lib/sanitizePure";
+import { safeImageUrl } from "@/lib/sanitizePure";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
 import { WIDGET_MEDIA_SPLIT_SIZES } from "@/lib/builder/widgetImageSizes";
 import { lcpCandidateAttr } from "@/lib/builder/aboveFold";
@@ -61,6 +61,7 @@ import {
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { AppLink } from "@/components/atoms/AppLink";
 import { pickI18n } from "@/lib/content-model/contentValue";
+import { realHref } from "@/lib/content/linkAddress";
 
 type Lang = "pl" | "en";
 
@@ -146,7 +147,13 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
     }
     case "post-list": {
       return wrap(
-        <PostListView c={c} lang={lang} typography={activeTypography ?? undefined} lcp={lcp} />,
+        <PostListView
+          c={c}
+          lang={lang}
+          widgetId={node.id}
+          typography={activeTypography ?? undefined}
+          lcp={lcp}
+        />,
       );
     }
     case "carousel": {
@@ -154,6 +161,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
         <PostListView
           c={c}
           lang={lang}
+          widgetId={node.id}
           carousel
           typography={activeTypography ?? undefined}
           lcp={lcp}
@@ -164,9 +172,9 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       return wrap(<TailoredMustReadsView c={c} lang={lang} />);
     }
     case "news-ticker":
-      return wrap(<NewsTickerView c={c} lang={lang} />);
+      return wrap(<NewsTickerView c={c} lang={lang} widgetId={node.id} />);
     case "trending-now":
-      return wrap(<TrendingNowView c={c} lang={lang} />);
+      return wrap(<TrendingNowView c={c} lang={lang} widgetId={node.id} />);
     case "event-schedule":
       return wrap(<EventScheduleView c={c} lang={lang} />);
     case "event-list":
@@ -216,9 +224,9 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
     case "web-stories-carousel":
       return wrap(<WebStoriesCarouselView c={c} lang={lang} />);
     case "categories":
-      return wrap(<CategoriesView lang={lang} />);
+      return wrap(<CategoriesView c={c} lang={lang} />);
     case "tags":
-      return wrap(<TagsView />);
+      return wrap(<TagsView c={c} lang={lang} />);
     case "join-us": {
       // Live preview mirrors JoinUsForm's full variant set - including
       // "split-image" - so switching the variant in the property panel
@@ -232,7 +240,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
           ? rawVariant
           : "split"
       ) as "card" | "split" | "inline" | "split-image";
-      const showInterests = (getStr(c, "showInterests") ?? "1") !== "0";
+      const showInterests = (getStr(c, "showInterests") || "1") !== "0";
       const interestsDisplay = (
         getStr(c, "interestsDisplay") === "chips" ? "chips" : "droplist"
       ) as "chips" | "droplist";
@@ -308,15 +316,14 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
           showPhone={isOn("showPhone")}
           showCompany={isOn("showCompany")}
           showCountry={isOn("showCountry")}
-          requireFirstName={(getStr(c, "requireFirstName") ?? "0") === "1"}
-          requireLastName={(getStr(c, "requireLastName") ?? "0") === "1"}
-          requireEmail={(getStr(c, "requireEmail") ?? "1") === "1"}
-          requirePosition={(getStr(c, "requirePosition") ?? "0") === "1"}
-          requireLinkedin={(getStr(c, "requireLinkedin") ?? "0") === "1"}
-          requirePhone={(getStr(c, "requirePhone") ?? "0") === "1"}
-          requireCompany={(getStr(c, "requireCompany") ?? "0") === "1"}
-          requireCountry={(getStr(c, "requireCountry") ?? "0") === "1"}
-          requireInterests={(getStr(c, "requireInterests") ?? "0") === "1"}
+          requireFirstName={isOn("requireFirstName")}
+          requireLastName={isOn("requireLastName")}
+          requirePosition={isOn("requirePosition")}
+          requireLinkedin={isOn("requireLinkedin")}
+          requirePhone={isOn("requirePhone")}
+          requireCompany={isOn("requireCompany")}
+          requireCountry={isOn("requireCountry")}
+          requireInterests={isOn("requireInterests")}
           interestSlugs={interestSlugs}
           firstNamePlaceholder={pick("firstNamePlaceholder")}
           lastNamePlaceholder={pick("lastNamePlaceholder")}
@@ -344,12 +351,12 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
 
     case "customize-interests": {
       const variant = (getStr(c, "variant") || "full") as "full" | "compact";
-      const showHeader = (getStr(c, "showHeader") ?? "1") !== "0";
+      const showHeader = (getStr(c, "showHeader") || "1") !== "0";
       return wrap(<InterestsCustomizer variant={variant} showHeader={showHeader} />);
     }
 
     case "onboarding-form":
-      return wrap(<OnboardingFormView c={c} lang={lang} />);
+      return wrap(<OnboardingFormView c={c} lang={lang} widgetId={node.id} />);
 
     case "progress-carousel":
       return wrap(<ProgressCarouselView c={c} lang={lang} />);
@@ -395,7 +402,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       );
     }
     case "rated-list":
-      return wrap(<RatedListView c={c} lang={lang} mode={effectiveMode} />);
+      return wrap(<RatedListView c={c} lang={lang} mode={effectiveMode} widgetId={node.id} />);
 
     case "dark-featured-card": {
       const badgeKey = `badge_${lang}`;
@@ -403,7 +410,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       const title = pickI18n(c, "title", lang);
       const excerpt = pickI18n(c, "excerpt", lang);
       const img = safeImageUrl(getStr(c, "image"));
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const cardBg =
         resolveColorForMode(node.style?.bgColor, effectiveMode) ?? "oklch(0.18 0.02 260)";
       const cardText = resolveColorForMode(node.style?.textColor, effectiveMode) ?? "#ffffff";
@@ -506,12 +513,13 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
               />
             </div>
           )}
-          <h3 className="mt-4 font-display text-2xl font-bold">{title}</h3>
+          {title && <h3 className="mt-4 font-display text-2xl font-bold">{title}</h3>}
           {excerpt && <p className="mt-2 text-sm opacity-70">{excerpt}</p>}
         </div>
       );
       return wrap(
-        href ? (
+        // Karta bez żadnego tekstu nie dawałaby linkowi nazwy.
+        href && (badge || title || excerpt) ? (
           <AppLink href={href} className="block hover:opacity-95 transition">
             {card}
           </AppLink>
@@ -522,7 +530,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
     }
     case "ad-slot": {
       const slotId = getStr(c, "slotId");
-      return wrap(<AdSlotById slotId={slotId} />);
+      return wrap(<AdSlotById slotId={slotId} lang={lang} />);
     }
     case "donations": {
       const variant = (getStr(c, "variant") || "hero") as
@@ -546,7 +554,6 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
           cta={cta || undefined}
           href={getStr(c, "href") || "/support"}
           goalCents={getNum(c, "goalCents", 0)}
-          currency={getStr(c, "currency") || undefined}
           showMonth={bool("showMonth", true)}
           showCount={bool("showCount", true)}
           showRecent={bool("showRecent", false)}

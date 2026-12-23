@@ -112,10 +112,10 @@ export interface JoinUsFormProps {
   showCountry?: boolean;
 
   // Per-field "wymagane" toggles - kontrolowane w builderze, egzekwowane
-  // dodatkowo po stronie serwera przez enforce_form_field_policy().
+  // dodatkowo po stronie serwera przez enforce_form_field_policy(). Adres
+  // e-mail nie ma przełącznika: bez niego nie ma zapisu na newsletter.
   requireFirstName?: boolean;
   requireLastName?: boolean;
-  requireEmail?: boolean;
   requirePosition?: boolean;
   requireLinkedin?: boolean;
   requirePhone?: boolean;
@@ -208,7 +208,6 @@ export function JoinUsForm({
   showCountry = false,
   requireFirstName = false,
   requireLastName = false,
-  requireEmail = true,
   requirePosition = false,
   requireLinkedin = false,
   requirePhone = false,
@@ -332,7 +331,7 @@ export function JoinUsForm({
   const requiredMap: Record<string, boolean> = {
     firstName: showFirstName && requireFirstName,
     lastName: showLastName && requireLastName,
-    email: requireEmail,
+    email: true,
     position: showPosition && requirePosition,
     linkedin: showLinkedin && requireLinkedin,
     phone: showPhone && requirePhone,
@@ -371,7 +370,7 @@ export function JoinUsForm({
     setErrMsg(null);
 
     const trimmed = email.trim().toLowerCase();
-    if (requireEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setErrMsg(t("joinUs.errorEmail"));
       setState("err");
       return;
@@ -434,7 +433,7 @@ export function JoinUsForm({
       const custom: Record<string, string> = {};
       for (const f of cfList) {
         const v = (customValues[f.id] ?? "").trim();
-        if (v) custom[f.id] = v.slice(0, 500);
+        if (v) custom[f.id] = v;
       }
 
       // Interests picked in the widget go to CRM as grouped custom fields.
@@ -723,10 +722,10 @@ export function JoinUsForm({
       <FloatingInput
         key="email"
         type="email"
-        required={requireEmail}
+        required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        label={withMark(phEmail, requireEmail)}
+        label={withMark(phEmail, true)}
         maxLength={254}
         style={inputStyle}
         data-edit-target="placeholderSize"
@@ -867,10 +866,10 @@ export function JoinUsForm({
           />
           <FloatingInput
             type="email"
-            required={requireEmail}
+            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            label={withMark(phEmail, requireEmail)}
+            label={withMark(phEmail, true)}
             maxLength={254}
             style={inputStyle}
             data-edit-target="placeholderSize"
@@ -965,7 +964,11 @@ export function JoinUsForm({
         </SubscribeButton>
       </div>
 
-      {state === "err" && errMsg && <p className="text-xs text-destructive">{errMsg}</p>}
+      {state === "err" && errMsg && (
+        <p role="alert" className="text-xs text-destructive">
+          {errMsg}
+        </p>
+      )}
     </form>
   );
 

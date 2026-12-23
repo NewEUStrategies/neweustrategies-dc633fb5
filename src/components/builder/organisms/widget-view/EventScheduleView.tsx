@@ -7,11 +7,14 @@
 // przez tokeny, 6px rounding, akcent przez --speakers-accent.
 import { useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { WidgetContent } from "@/lib/builder/types";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Clock, MapPin, ShieldCheck } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { asNum } from "@/lib/content-model/contentValue";
 import {
   collectProfileSpeakerIds,
   dayLabel,
@@ -28,7 +31,7 @@ import {
   SpeakerProfileDialog,
   type SpeakerDialogFallback,
 } from "@/components/events/SpeakerProfileDialog";
-import { getBool, getNum, getStr, type Lang } from "./frame";
+import { getBool, getStr, type Lang } from "./frame";
 
 interface ResolvedSpeaker {
   key: string;
@@ -242,12 +245,12 @@ function DayTab({
 }
 
 export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+  const { t } = useTranslation();
   const days = useMemo(() => parseScheduleDays(c), [c]);
   const profileIds = useMemo(() => collectProfileSpeakerIds(days), [days]);
   const showDayTabs = getBool(c, "showDayTabs", true) && days.length > 1;
   const openProfile = getBool(c, "openProfile", true);
-  const columnsRaw = getNum(c, "columns", 2);
-  const columns: 1 | 2 = columnsRaw <= 1 ? 1 : 2;
+  const columns: 1 | 2 = asNum(c.columns, 2) <= 1 ? 1 : 2;
   const heading = locStr(c, "heading", lang);
   const intro = locStr(c, "intro", lang);
   const accent = getStr(c, "accentColor");
@@ -275,15 +278,7 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
     : undefined;
 
   if (days.length === 0) {
-    return (
-      <section className="cms-event-schedule">
-        <p className="rounded-[6px] border border-dashed border-border/70 p-10 text-center text-sm text-muted-foreground">
-          {lang === "pl"
-            ? "Dodaj dni i sesje agendy w panelu widgetu."
-            : "Add schedule days and sessions in the widget panel."}
-        </p>
-      </section>
-    );
+    return <CanvasHint>{t("builder.eventHints.schedule")}</CanvasHint>;
   }
 
   const gridClass = columns === 1 ? "" : "md:grid-cols-2";
@@ -296,6 +291,11 @@ export function EventScheduleView({ c, lang }: { c: WidgetContent; lang: Lang })
           {intro ? <p className="max-w-2xl text-sm text-muted-foreground">{intro}</p> : null}
         </header>
       )}
+
+      {/* Prelegenci zostaja z zapisanym imieniem; tylko redaktor wie o bledzie. */}
+      {speakersQ.isError && !speakersQ.data ? (
+        <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>
+      ) : null}
 
       {showDayTabs && (
         <div

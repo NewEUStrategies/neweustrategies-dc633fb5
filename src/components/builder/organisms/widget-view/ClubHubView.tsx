@@ -14,11 +14,13 @@
 // PUSTY STAN JEST CICHY. Brak konfiguracji, brak dostępu albo brak treści =
 // `null`, a nie ramka z komunikatem: karta „nie masz dostępu" na stronie
 // głównej ujawnia istnienie klubu zamkniętego dokładnie tym, przed kim jest
-// zamknięty. Redaktor widzi podpowiedź w panelu, czytelnik - nic.
+// zamknięty. Redaktor widzi powód w kanwie, czytelnik - nic.
 //
 // i18n PL/EN przez tablice napisów (bez `lang === "pl" ? …`), tokeny motywu
 // zamiast kolorów wprost, 6 px zaokrąglenia - jak w pozostałych widgetach.
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-public";
 import { AppLink } from "@/components/atoms/AppLink";
 import { MessagesSquare, Users, Heart, UserPlus } from "@/lib/lucide-shim";
 import type { WidgetContent } from "@/lib/builder/types";
@@ -37,6 +39,7 @@ import {
   formatClubHubDate,
 } from "@/lib/builder/clubHub";
 import { clubCoverObjectPosition } from "@/lib/clubs/coverFrame";
+import { ClubMissingHint } from "./ClubWidgets";
 import { getBool, getNum, getStr, type Lang } from "./frame";
 
 function locStr(c: WidgetContent, base: string, lang: Lang): string {
@@ -48,8 +51,6 @@ const T: Record<Lang, Record<string, string>> = {
     articles: "Artykuły",
     comments: "Komentarze",
     signups: "Zapisy",
-    members: "członków",
-    threads: "wątków",
     replies: "odpowiedzi",
     join: "Dołącz do klubu",
     open: "Zobacz klub",
@@ -60,8 +61,6 @@ const T: Record<Lang, Record<string, string>> = {
     articles: "Articles",
     comments: "Comments",
     signups: "Sign-ups",
-    members: "members",
-    threads: "topics",
     replies: "replies",
     join: "Join the club",
     open: "Open the club",
@@ -123,7 +122,9 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   // komentarzy - tego pilnuje `clubHubView.test.tsx:153` i to sie nie zmienia.
   const commentsHeading = locStr(c, "commentsTitle", lang) || t.comments;
 
-  const club = useQuery(clubCardQueryOptions(slug)).data ?? null;
+  const { t: tr } = useTranslation();
+  const clubQuery = useQuery(clubCardQueryOptions(slug));
+  const club = clubQuery.data ?? null;
   const clubId = club?.id ?? "";
 
   const articles =
@@ -142,7 +143,8 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
       enabled: showSignups && clubId !== "",
     }).data ?? [];
 
-  if (!club) return null;
+  if (clubQuery.isLoading) return null;
+  if (!club) return <ClubMissingHint slug={slug} failed={clubQuery.isError} />;
 
   const name = lang === "pl" ? club.name_pl || club.name_en : club.name_en || club.name_pl;
   const tagline =
@@ -182,11 +184,11 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                {club.member_count} {t.members}
+                {tr("widgetCounts.members", { count: club.member_count, lng: lang })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <MessagesSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                {club.thread_count} {t.threads}
+                {tr("widgetCounts.topics", { count: club.thread_count, lng: lang })}
               </span>
             </div>
           </header>

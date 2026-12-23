@@ -1556,6 +1556,12 @@ const pl = {
         autoLoad: "Wczytywanie następnego wpisu",
         label: "Stopka wpisu",
       },
+      meta: {
+        by: "Autor",
+        name: "Imię i nazwisko",
+        published: "Opublikowano:",
+        readingTime: "X min czytania",
+      },
       sidebar: {
         label: "Pasek boczny",
         hint: "Tu pojawią się spis treści, tagi, powiązane wpisy, reklama i profile społecznościowe.",
@@ -2117,6 +2123,12 @@ const en: typeof pl = {
         floatingShare: "Floating share",
         autoLoad: "Auto-load next",
         label: "Post footer",
+      },
+      meta: {
+        by: "By",
+        name: "First and last name",
+        published: "Published:",
+        readingTime: "X min read",
       },
       sidebar: {
         label: "Sidebar",

@@ -308,7 +308,9 @@ export function FeatureGridView({
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
           ) : null}
           {subtitle ? (
-            <p className="text-sm md:text-base text-muted-foreground">{subtitle}</p>
+            <p className="text-sm md:text-base text-muted-foreground whitespace-pre-line">
+              {subtitle}
+            </p>
           ) : null}
         </header>
       ) : null}
@@ -324,7 +326,9 @@ export function FeatureGridView({
                 <div className="font-serif text-lg font-semibold text-foreground">{f.title}</div>
               ) : null}
               {f.description ? (
-                <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                  {f.description}
+                </p>
               ) : null}
               {f.href ? (
                 <span className="mt-auto inline-block text-xs font-semibold text-primary group-hover:underline">
@@ -432,7 +436,7 @@ export function AlertBannerView({
       ) : null}
       <div className="flex-1 min-w-0 space-y-1">
         {title ? <div className="font-semibold text-sm">{title}</div> : null}
-        {message ? <p className="text-sm leading-relaxed">{message}</p> : null}
+        {message ? <p className="text-sm leading-relaxed whitespace-pre-line">{message}</p> : null}
         {ctaLabel && ctaHref ? (
           <AppLink
             href={ctaHref}

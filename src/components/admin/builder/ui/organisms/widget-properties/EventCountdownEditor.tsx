@@ -1,7 +1,9 @@
-import { DateInput } from "@/components/ui/date-input";
 // Organism: edytor widgetu "event-countdown". Tryb "event" (data startu z
 // modulu events, wybor przez EventPicker) lub "custom" (reczna data). Tytul,
-// tekst po zakonczeniu i etykieta CTA sa i18n (PL/EN).
+// teksty w trakcie i po wydarzeniu oraz etykieta CTA sa i18n (PL/EN).
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-builder";
+import { DateInput } from "@/components/ui/date-input";
 import type { WidgetNode, Json } from "@/lib/builder/types";
 import { asOneOf } from "@/lib/content-model/contentValue";
 import { getBool } from "@/components/builder/organisms/widget-view/frame";
@@ -38,12 +40,14 @@ function isoToLocalInput(iso: string): string {
 }
 
 export function EventCountdownEditor({ c, lang, setContent }: Props) {
+  const { t } = useTranslation();
   const l = (pl: string, en: string) => (lang === "pl" ? pl : en);
   const mode = strOf(c.mode) === "event" ? "event" : "custom";
   // Odczyt jak w rendererach odliczania: `getBool` (napis "false" / 0 z importu
   // też wyłącza sekundy) i rozmiar spoza listy = „md" - panel nie może pokazać
   // stanu, którego strona nie rysuje.
   const showSeconds = getBool(c, "showSeconds", true);
+  const hideAfterEnd = getBool(c, "hideAfterEnd", false);
   const size = asOneOf(c.size, COUNTDOWN_SIZES, "md");
 
   return (
@@ -93,7 +97,7 @@ export function EventCountdownEditor({ c, lang, setContent }: Props) {
           placeholder={l("Do startu wydarzenia", "Event starts in")}
         />
       </PropField>
-      <PropField label={l("Tekst po zakończeniu", "Finished text") + ` (${lang.toUpperCase()})`}>
+      <PropField label={`${t("builder.eventCountdown.liveText")} (${lang.toUpperCase()})`}>
         <Input
           value={strOf(c[`doneText_${lang}`])}
           onChange={(e) => setContent(`doneText_${lang}`, e.target.value)}
@@ -101,6 +105,30 @@ export function EventCountdownEditor({ c, lang, setContent }: Props) {
           placeholder={l("Wydarzenie trwa!", "The event is live!")}
         />
       </PropField>
+      <PropField label={t("builder.eventCountdown.hideAfterEnd")} inline>
+        <Switch
+          checked={hideAfterEnd}
+          onCheckedChange={(v) => setContent("hideAfterEnd", v)}
+          aria-label={t("builder.eventCountdown.hideAfterEnd")}
+        />
+      </PropField>
+      {hideAfterEnd ? null : (
+        <PropField
+          label={`${t("builder.eventCountdown.endedText")} (${lang.toUpperCase()})`}
+          hint={t(
+            mode === "event"
+              ? "builder.eventCountdown.endHintEvent"
+              : "builder.eventCountdown.endHintCustom",
+          )}
+        >
+          <Input
+            value={strOf(c[`endedText_${lang}`])}
+            onChange={(e) => setContent(`endedText_${lang}`, e.target.value)}
+            className="h-8 text-xs"
+            placeholder={t("builder.eventCountdown.endedPlaceholder")}
+          />
+        </PropField>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <PropField label={l("Rozmiar", "Size")}>
@@ -123,7 +151,11 @@ export function EventCountdownEditor({ c, lang, setContent }: Props) {
       </div>
 
       <PropField label={l("Pokazuj sekundy", "Show seconds")} inline>
-        <Switch checked={showSeconds} onCheckedChange={(v) => setContent("showSeconds", v)} />
+        <Switch
+          checked={showSeconds}
+          onCheckedChange={(v) => setContent("showSeconds", v)}
+          aria-label={l("Pokazuj sekundy", "Show seconds")}
+        />
       </PropField>
 
       <div className="rounded-[6px] border border-border/60 bg-muted/30 p-2 space-y-2">

@@ -2,7 +2,6 @@
 // Owns query settings (categories, tags, exclusions, author, formats, order,
 // limit, offset) plus display options (variant, columns). Persists everything
 // on the widget content so PostListView can render the matching posts.
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { WidgetNode, Json } from "@/lib/builder/types";
@@ -23,16 +22,28 @@ import { IndexColorPreview } from "./IndexColorPreview";
 import { DisplayLivePreview } from "./DisplayLivePreview";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { TaxonomyPicker } from "./TaxonomyPicker";
+import { PostListPicker } from "./PostPicker";
 import { ImageSlot } from "./ImageSlot";
 import { readThumbnailOverrides, setThumbnailOverride } from "@/lib/builder/thumbnailOverrides";
 import { Image as ImageIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { asBool, asNum, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { asBool, asNum, asStr } from "@/lib/content-model/contentValue";
 import {
   POST_LIST_ORDER_BY,
-  postListOrderColumn,
+  fetchPostListMatchCount,
+  postListDisplayLimit,
+  postListQueryOptions,
   postListVariantHasByline,
+  type PostRow,
 } from "@/lib/builder/postListQuery";
+import {
+  postListVariant,
+  postListVariantUses,
+  postListVariants,
+  type PostListField,
+  type PostListVariant,
+  type PostListWidgetType,
+} from "@/lib/builder/postListVariants";
 import {
   CAROUSEL_AUTOPLAY_DEFAULT_MS,
   CAROUSEL_AUTOPLAY_MAX_MS,
@@ -49,22 +60,10 @@ interface Props {
   /** Typ widgetu obslugiwanego przez ten edytor. Panel uzywa go dla obu
    *  wariantow ("post-list" i "carousel"), a ustawienia karuzeli maja sens
    *  wylacznie dla tego drugiego - inaczej byloby to kolejne martwe pole. */
-  widgetType?: "post-list" | "carousel";
+  widgetType?: PostListWidgetType;
 }
 
-const VARIANTS = [
-  "card",
-  "boxed-grid",
-  "minimal",
-  "classic",
-  "flex-grid",
-  "overlay",
-  "list",
-  "boxed-list",
-  "numbered",
-  "ranked",
-] as const;
-const VARIANT_KEY: Record<(typeof VARIANTS)[number], string> = {
+const VARIANT_KEY: Record<PostListVariant, string> = {
   card: "varCard",
   "boxed-grid": "varBoxedGrid",
   minimal: "varMinimal",
@@ -106,69 +105,6 @@ function str(c: WidgetNode["content"], k: string, dflt = ""): string {
 }
 function num(c: WidgetNode["content"], k: string, dflt: number): number {
   return asNum(c[k], dflt);
-}
-
-/** Zestaw filtrow zapytania wspolny dla licznika i podgladu miniatur. */
-interface PostFilterInput {
-  postFormat: string;
-  authorId: string;
-  dateFrom: string;
-  dateTo: string;
-  includeCats: string[];
-  excludeCats: string[];
-  includeTags: string[];
-  excludeTags: string[];
-  includeIds: string[];
-  excludeIds: string[];
-}
-
-const splitCsv = (value: string): string[] =>
-  value
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-function readFilters(c: WidgetNode["content"]): PostFilterInput {
-  return {
-    postFormat: str(c, "postFormat"),
-    authorId: str(c, "authorId"),
-    dateFrom: str(c, "dateFrom"),
-    dateTo: str(c, "dateTo"),
-    includeCats: splitCsv(str(c, "categoriesCsv")),
-    excludeCats: splitCsv(str(c, "excludeCategoriesCsv")),
-    includeTags: splitCsv(str(c, "tagsCsv")),
-    excludeTags: splitCsv(str(c, "excludeTagsCsv")),
-    includeIds: splitCsv(str(c, "includeIdsCsv")),
-    excludeIds: splitCsv(str(c, "excludeIdsCsv")),
-  };
-}
-
-/**
- * Rozwiazuje kategorie / tagi / konkretne ID do zbiorow post_id, dokladnie tak
- * jak `postListQuery.fetchPostListRows`. `impossible` oznacza przeciecie puste
- * (np. kategoria bez wpisow) - zapytanie nie ma sensu i zwraca zero wynikow.
- */
-async function resolvePostFilterSets(f: PostFilterInput): Promise<{
-  includeSet: Set<string> | null;
-  excludeSet: Set<string>;
-  impossible: boolean;
-}> {
-  const [incCatIds, incTagIds, excCatIds, excTagIds] = await Promise.all([
-    resolveTaxonomyIds("post_categories", f.includeCats),
-    resolveTaxonomyIds("post_tags", f.includeTags),
-    resolveTaxonomyIds("post_categories", f.excludeCats),
-    resolveTaxonomyIds("post_tags", f.excludeTags),
-  ]);
-  let includeSet: Set<string> | null = null;
-  const intersect = (s: Set<string>) => {
-    includeSet = includeSet ? new Set([...includeSet].filter((x) => s.has(x))) : new Set(s);
-  };
-  if (f.includeCats.length) intersect(incCatIds);
-  if (f.includeTags.length) intersect(incTagIds);
-  if (f.includeIds.length) intersect(new Set(f.includeIds));
-  const excludeSet = new Set<string>([...excCatIds, ...excTagIds, ...f.excludeIds]);
-  const resolved = includeSet as Set<string> | null;
-  return { includeSet: resolved, excludeSet, impossible: resolved !== null && resolved.size === 0 };
 }
 
 /**
@@ -242,7 +178,8 @@ const WEIGHT_OPTIONS: ReadonlyArray<string> = ["300", "400", "500", "600", "700"
 
 export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }: Props) {
   const { t } = useTranslation();
-  const variant = str(c, "variant", "card");
+  const variant = postListVariant(c, widgetType);
+  const uses = (field: PostListField) => postListVariantUses(widgetType, variant, field);
   const columns = num(c, "columns", 3);
   const limit = num(c, "limit", 6);
   const offset = num(c, "offset", 0);
@@ -285,14 +222,12 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
   const authorLabel = (a: { display_name: string | null; slug: string | null }) =>
     (a.display_name && a.display_name.trim()) || a.slug || "-";
 
-  // Licznik "pasujacych wpisow". MUSI stosowac dokladnie te filtry, ktore ma w
-  // kluczu zapytania - wczesniej kategorie, tagi i daty siedzialy w kluczu, ale
-  // queryFn ich nie stosowal, wiec panel pokazywal liczbe WSZYSTKICH wpisow i
-  // po prostu klamal (np. "142" przy kategorii z 3 wpisami).
-  const countKey = useMemo(
-    () =>
-      [
-        "post-list-count",
+  // Licznik i podgląd idą przez zapytanie widgetu, a nie przez własną kopię
+  // filtrów - druga kopia rozjeżdżała się z tym, co widget naprawdę pokazuje.
+  const count = useQuery({
+    queryKey: [
+      "post-list-editor-count",
+      {
         categoriesCsv,
         excludeCategoriesCsv,
         tagsCsv,
@@ -303,41 +238,10 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
         authorId,
         dateFrom,
         dateTo,
-      ].join("|"),
-    [
-      categoriesCsv,
-      excludeCategoriesCsv,
-      tagsCsv,
-      excludeTagsCsv,
-      includeIdsCsv,
-      excludeIdsCsv,
-      postFormat,
-      authorId,
-      dateFrom,
-      dateTo,
+      },
     ],
-  );
-  const { data: matchCount } = useQuery({
-    queryKey: ["post-list-editor-count", countKey],
     staleTime: 30_000,
-    queryFn: async () => {
-      const filters = readFilters(c);
-      const { includeSet, excludeSet, impossible } = await resolvePostFilterSets(filters);
-      if (impossible) return 0;
-      let q = supabase
-        .from("posts")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "published")
-        .is("deleted_at", null);
-      if (filters.postFormat) q = q.eq("post_format", filters.postFormat);
-      if (filters.authorId) q = q.eq("author_id", filters.authorId);
-      if (filters.dateFrom) q = q.gte("published_at", `${filters.dateFrom}T00:00:00Z`);
-      if (filters.dateTo) q = q.lte("published_at", `${filters.dateTo}T23:59:59Z`);
-      if (includeSet) q = q.in("id", Array.from(includeSet));
-      if (excludeSet.size) q = q.not("id", "in", `(${Array.from(excludeSet).join(",")})`);
-      const { count } = await q;
-      return count ?? 0;
-    },
+    queryFn: () => fetchPostListMatchCount(c, lang),
   });
 
   return (
@@ -351,7 +255,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {VARIANTS.map((o) => (
+                {postListVariants(widgetType).map((o) => (
                   <SelectItem key={o} value={o} className="text-xs">
                     {t(`builder.postListEditor.${VARIANT_KEY[o]}`)}
                   </SelectItem>
@@ -359,7 +263,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
               </SelectContent>
             </Select>
           </PropField>
-          {variant !== "numbered" && variant !== "list" && variant !== "ranked" && (
+          {uses("columns") && (
             <PropField label={t("builder.postListEditor.columns")}>
               <ClampedNumberInput
                 value={columns}
@@ -370,7 +274,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
               />
             </PropField>
           )}
-          {variant !== "ranked" && (
+          {uses("imageAspect") && (
             <PropField label={t("builder.postListEditor.imageAspect")}>
               <Select
                 value={str(c, "imageAspect", "4/3")}
@@ -398,24 +302,26 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
           )}
         </div>
         <div className="mt-2 grid grid-cols-3 gap-2">
-          <PropField label={t("builder.postListEditor.showCover")}>
-            <Select
-              value={str(c, "showCover", "1") === "0" ? "0" : "1"}
-              onValueChange={(v) => setContent("showCover", v)}
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1" className="text-xs">
-                  {t("builder.postListEditor.yes")}
-                </SelectItem>
-                <SelectItem value="0" className="text-xs">
-                  {t("builder.postListEditor.no")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </PropField>
+          {uses("cover") && (
+            <PropField label={t("builder.postListEditor.showCover")}>
+              <Select
+                value={str(c, "showCover", "1") === "0" ? "0" : "1"}
+                onValueChange={(v) => setContent("showCover", v)}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1" className="text-xs">
+                    {t("builder.postListEditor.yes")}
+                  </SelectItem>
+                  <SelectItem value="0" className="text-xs">
+                    {t("builder.postListEditor.no")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </PropField>
+          )}
           <PropField label={t("builder.postListEditor.showTitle")}>
             <Select
               value={str(c, "showTitle", "1") === "0" ? "0" : "1"}
@@ -434,24 +340,26 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
               </SelectContent>
             </Select>
           </PropField>
-          <PropField label={t("builder.postListEditor.showExcerpt")}>
-            <Select
-              value={str(c, "showExcerpt", "1") === "0" ? "0" : "1"}
-              onValueChange={(v) => setContent("showExcerpt", v)}
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1" className="text-xs">
-                  {t("builder.postListEditor.yes")}
-                </SelectItem>
-                <SelectItem value="0" className="text-xs">
-                  {t("builder.postListEditor.no")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </PropField>
+          {uses("excerpt") && (
+            <PropField label={t("builder.postListEditor.showExcerpt")}>
+              <Select
+                value={str(c, "showExcerpt", "1") === "0" ? "0" : "1"}
+                onValueChange={(v) => setContent("showExcerpt", v)}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1" className="text-xs">
+                    {t("builder.postListEditor.yes")}
+                  </SelectItem>
+                  <SelectItem value="0" className="text-xs">
+                    {t("builder.postListEditor.no")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </PropField>
+          )}
           {/* Grubości: renderer honorował `titleWeight` / `excerptWeight` (mają
               pierwszeństwo nad typografią współdzieloną), ale panel nie dawał na
               nie kontrolki - jedyną drogą było ręczne grzebanie w treści. */}
@@ -586,19 +494,18 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             label={t("builder.postListEditor.includeIds")}
             hint={t("builder.postListEditor.includeIdsHint")}
           >
-            <Input
+            <PostListPicker
+              ordered
               value={includeIdsCsv}
-              placeholder="uuid1, uuid2"
-              onChange={(e) => setContent("includeIdsCsv", e.target.value)}
-              className="h-8 text-xs font-mono"
+              lang={lang}
+              onChange={(csv) => setContent("includeIdsCsv", csv)}
             />
           </PropField>
           <PropField label={t("builder.postListEditor.excludeIds")}>
-            <Input
+            <PostListPicker
               value={excludeIdsCsv}
-              placeholder="uuid1, uuid2"
-              onChange={(e) => setContent("excludeIdsCsv", e.target.value)}
-              className="h-8 text-xs font-mono"
+              lang={lang}
+              onChange={(csv) => setContent("excludeIdsCsv", csv)}
             />
           </PropField>
 
@@ -629,18 +536,22 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             />
             <span>{t("builder.postListEditor.uniqueOnPage")}</span>
           </label>
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              checked={mobileHScroll}
-              onChange={(e) => setContent("mobileHorizontalScroll", e.target.checked)}
-              className="h-3.5 w-3.5"
-            />
-            <span>{t("builder.postListEditor.mobileScroll")}</span>
-          </label>
-          <div className="text-[10px] text-muted-foreground">
-            {t("builder.postListEditor.behaviourHint")}
-          </div>
+          {uses("mobileScroll") && (
+            <>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={mobileHScroll}
+                  onChange={(e) => setContent("mobileHorizontalScroll", e.target.checked)}
+                  className="h-3.5 w-3.5"
+                />
+                <span>{t("builder.postListEditor.mobileScroll")}</span>
+              </label>
+              <div className="text-[10px] text-muted-foreground">
+                {t("builder.postListEditor.mobileScrollHint")}
+              </div>
+            </>
+          )}
         </div>
       </PanelSection>
 
@@ -707,22 +618,29 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
           )}
         </div>
         <div className="mt-2 text-[10px] text-muted-foreground">
-          {typeof matchCount === "number"
-            ? t("builder.postListEditor.matchCount", {
-                count: matchCount,
-                lang: lang.toUpperCase(),
-              })
-            : t("builder.postListEditor.counting")}
+          {count.isError ? (
+            <LoadFailed
+              message={t("builder.postListEditor.countFailed")}
+              onRetry={() => void count.refetch()}
+            />
+          ) : count.data === undefined ? (
+            t("builder.postListEditor.counting")
+          ) : (
+            t("builder.postListEditor.matchCount", {
+              count: count.data,
+              lang: lang.toUpperCase(),
+            })
+          )}
         </div>
       </PanelSection>
 
-      <PerPostThumbnailsSection c={c} lang={lang} setContent={setContent} />
+      <PerPostThumbnailsSection c={c} lang={lang} setContent={setContent} widgetType={widgetType} />
 
       {/* Title / excerpt typography: managed only in the "Style" → Typography tab
           (single source of truth, works via `.cms-post-title` / `.cms-post-excerpt`).
           No duplicates here. */}
 
-      {(variant === "numbered" || variant === "ranked") && (
+      {uses("numbering") && (
         <PanelSection
           id="content.postList.numberingTitle"
           title={t("builder.postListEditor.numberingTitle")}
@@ -836,161 +754,40 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
 // Per-post thumbnail overrides
 // ──────────────────────────────────────────────────────────────────────────────
 
-interface PreviewRow {
-  id: string;
-  slug: string;
-  title_pl: string | null;
-  title_en: string | null;
-  cover_image_url: string | null;
-  author_id: string | null;
-}
-
-async function resolveTaxonomyIds(
-  table: "post_categories" | "post_tags",
-  slugs: string[],
-): Promise<Set<string>> {
-  if (!slugs.length) return new Set();
-  if (table === "post_categories") {
-    const { data: cats } = await supabase.from("categories").select("id").in("slug", slugs);
-    const ids = (cats ?? []).map((r: { id: string }) => r.id);
-    if (!ids.length) return new Set();
-    const { data: links } = await supabase
-      .from("post_categories")
-      .select("post_id")
-      .in("category_id", ids);
-    return new Set((links ?? []).map((r: { post_id: string }) => r.post_id));
-  }
-  const { data: tags } = await supabase.from("tags").select("id").in("slug", slugs);
-  const ids = (tags ?? []).map((r: { id: string }) => r.id);
-  if (!ids.length) return new Set();
-  const { data: links } = await supabase.from("post_tags").select("post_id").in("tag_id", ids);
-  return new Set((links ?? []).map((r: { post_id: string }) => r.post_id));
-}
-
-function PerPostThumbnailsSection({ c, lang, setContent }: Props) {
+function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useTranslation();
-  const limit = Math.max(1, Math.min(100, num(c, "limit", 6)));
-  const offset = Math.max(0, num(c, "offset", 0));
-  // Sortowanie zawezone do wartosci, ktore zapytanie widgetu realizuje.
-  const safeOrderBy = asOneOf(c["orderBy"], POST_LIST_ORDER_BY, "published_at");
-  const orderDir: "asc" | "desc" = str(c, "orderDir", "desc") === "asc" ? "asc" : "desc";
-  const postFormat = str(c, "postFormat");
-  const authorId = str(c, "authorId");
-  const dateFrom = str(c, "dateFrom");
-  const dateTo = str(c, "dateTo");
-  const categoriesCsv = str(c, "categoriesCsv");
-  const excludeCategoriesCsv = str(c, "excludeCategoriesCsv");
-  const tagsCsv = str(c, "tagsCsv");
-  const excludeTagsCsv = str(c, "excludeTagsCsv");
-  const includeIdsCsv = str(c, "includeIdsCsv");
-  const excludeIdsCsv = str(c, "excludeIdsCsv");
-
-  const overrides = readThumbnailOverrides(c);
-
-  // Klucz z samych prymitywow (surowe CSV zamiast swiezych tablic), wiec nie
-  // zmienia tozsamosci przy kazdym renderze panelu.
-  const queryKey = useMemo(
-    () => [
-      "post-list-editor-preview",
-      {
-        limit,
-        offset,
-        orderBy: safeOrderBy,
-        orderDir,
-        postFormat,
-        authorId,
-        dateFrom,
-        dateTo,
-        categoriesCsv,
-        excludeCategoriesCsv,
-        tagsCsv,
-        excludeTagsCsv,
-        includeIdsCsv,
-        excludeIdsCsv,
-        lang,
-      },
-    ],
-    [
-      limit,
-      offset,
-      safeOrderBy,
-      orderDir,
-      postFormat,
-      authorId,
-      dateFrom,
-      dateTo,
-      categoriesCsv,
-      excludeCategoriesCsv,
-      tagsCsv,
-      excludeTagsCsv,
-      includeIdsCsv,
-      excludeIdsCsv,
-      lang,
-    ],
+  return (
+    <span role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+      {message}
+      <button type="button" onClick={onRetry} className="underline underline-offset-2">
+        {t("builder.postListEditor.retry")}
+      </button>
+    </span>
   );
+}
 
-  const { data: rows = [], isLoading } = useQuery<PreviewRow[]>({
-    queryKey,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const filters = readFilters(c);
-      const { includeSet, excludeSet, impossible } = await resolvePostFilterSets(filters);
-      if (impossible) return [];
-
-      let q = supabase
-        .from("posts")
-        .select("id, slug, title_pl, title_en, cover_image_url, author_id")
-        .eq("status", "published")
-        .is("deleted_at", null);
-      if (filters.postFormat) q = q.eq("post_format", filters.postFormat);
-      if (filters.authorId) q = q.eq("author_id", filters.authorId);
-      if (filters.dateFrom) q = q.gte("published_at", `${filters.dateFrom}T00:00:00Z`);
-      if (filters.dateTo) q = q.lte("published_at", `${filters.dateTo}T23:59:59Z`);
-      if (includeSet) q = q.in("id", Array.from(includeSet));
-      if (excludeSet.size) q = q.not("id", "in", `(${Array.from(excludeSet).join(",")})`);
-
-      // Kolumna sortowania pochodzi z warstwy zapytania widgetu - podglad i
-      // realny widget MUSZA sortowac tak samo. Wczesniej podglad mial wlasna
-      // kopie mapowania i sortowal po "created_at", ktorego widget nie
-      // obslugiwal (cicho degradowal do "published_at").
-      q = q.order(postListOrderColumn(safeOrderBy, lang), { ascending: orderDir === "asc" });
-      q = q.range(offset, offset + limit - 1);
-      const { data } = await q;
-      return (data ?? []) as PreviewRow[];
-    },
-  });
+function PerPostThumbnailsSection({ c, lang, setContent, widgetType = "post-list" }: Props) {
+  const { t } = useTranslation();
+  const overrides = readThumbnailOverrides(c);
+  // To samo zapytanie (i ten sam wpis cache) co widget na kanwie, więc panel
+  // pokazuje dokładnie te wpisy, które widać obok - także przy sortowaniu po
+  // popularności i losowym.
+  const posts = useQuery(
+    postListQueryOptions(c, lang, widgetType === "carousel" ? "carousel" : "list"),
+  );
+  const rows = (posts.data ?? []).slice(0, postListDisplayLimit(c));
 
   const updateOverride = (postId: string, url: string) => {
     const next = setThumbnailOverride(overrides, postId, url);
     setContent("thumbnailOverrides", next as unknown as import("@/lib/builder/types").Json);
   };
 
-  const titleOf = (p: PreviewRow) =>
+  const titleOf = (p: PostRow) =>
     (lang === "pl" ? p.title_pl : p.title_en) || p.title_pl || p.title_en || p.slug;
 
-  const variant = str(c, "variant", "card");
+  const variant = postListVariant(c, widgetType);
   const isRanked = variant === "ranked";
   const byLabel = lang === "pl" ? "Autor" : "By";
-
-  const authorIds = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.author_id).filter((x): x is string => !!x))),
-    [rows],
-  );
-  const { data: authorMap = {} } = useQuery<Record<string, string>>({
-    queryKey: ["post-list-editor-authors", authorIds],
-    enabled: isRanked && authorIds.length > 0,
-    queryFn: async () => {
-      const { data: profs } = await supabase
-        .from("profiles")
-        .select("id, display_name")
-        .in("id", authorIds);
-      const m: Record<string, string> = {};
-      for (const r of (profs ?? []) as Array<{ id: string; display_name: string | null }>) {
-        if (r.display_name) m[r.id] = r.display_name;
-      }
-      return m;
-    },
-  });
 
   return (
     <PanelSection
@@ -1006,16 +803,22 @@ function PerPostThumbnailsSection({ c, lang, setContent }: Props) {
         <div className="text-[10px] text-muted-foreground">
           {isRanked ? t("builder.postListEditor.rankHint") : t("builder.postListEditor.thumbHint")}
         </div>
-        {isLoading && (
+        {posts.isPending && (
           <div className="text-xs text-muted-foreground">{t("builder.postListEditor.loading")}</div>
         )}
-        {!isLoading && rows.length === 0 && (
+        {posts.isError && (
+          <LoadFailed
+            message={t("builder.postListEditor.previewFailed")}
+            onRetry={() => void posts.refetch()}
+          />
+        )}
+        {posts.isSuccess && rows.length === 0 && (
           <div className="text-xs text-muted-foreground">{t("builder.postListEditor.noPosts")}</div>
         )}
 
         {isRanked &&
           rows.map((p, i) => {
-            const authorName = p.author_id ? (authorMap[p.author_id] ?? "") : "";
+            const authorName = p.author_display_name ?? "";
             const side = str(c, "indexSide", "right") === "left" ? "left" : "right";
             const vAlignRaw = str(c, "indexVAlign", "top");
             const vAlign = vAlignRaw === "middle" || vAlignRaw === "bottom" ? vAlignRaw : "top";

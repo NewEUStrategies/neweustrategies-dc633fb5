@@ -13,6 +13,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { WidgetContent } from "@/lib/builder/types";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
+import { asNumInRange } from "@/lib/content-model/contentValue";
 import { uiLocale } from "@/lib/i18n/format";
 
 export type Lang = "pl" | "en";
@@ -42,10 +43,6 @@ export interface MeetingSlotsInput {
 }
 
 const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
-const numOf = (v: unknown, fallback: number): number => {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : fallback;
-};
 
 /** Znormalizowany input zapytania - pochodna wylacznie tresci widgetu. */
 export function meetingSlotsInput(c: WidgetContent): MeetingSlotsInput {
@@ -54,7 +51,7 @@ export function meetingSlotsInput(c: WidgetContent): MeetingSlotsInput {
     mode: modeRaw === "event" ? "event" : "host",
     hostUserId: strOf(c.hostUserId),
     eventId: strOf(c.eventId),
-    daysAhead: Math.max(1, Math.min(90, Math.round(numOf(c.daysAhead, 14)))),
+    daysAhead: Math.round(asNumInRange(c.daysAhead, 14, 1, 90)),
   };
 }
 

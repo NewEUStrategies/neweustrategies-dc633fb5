@@ -313,7 +313,11 @@ export function AuthorBioView({
               {author.jobTitle}
             </div>
           )}
-          {bio && <p className="text-sm text-muted-foreground m-0 line-clamp-2">{bio}</p>}
+          {bio && (
+            <p className="text-sm text-muted-foreground m-0 line-clamp-2 whitespace-pre-line">
+              {bio}
+            </p>
+          )}
           <div className="flex items-center gap-3 pt-1">
             {socialIcons}
             {showPostsCount && postsCount !== null && (
@@ -352,7 +356,7 @@ export function AuthorBioView({
               )}
             </div>
             {bio && (
-              <p className="text-sm text-muted-foreground m-0 leading-relaxed line-clamp-3">
+              <p className="text-sm text-muted-foreground m-0 leading-relaxed line-clamp-3 whitespace-pre-line">
                 {bio}
               </p>
             )}
@@ -410,7 +414,11 @@ export function AuthorBioView({
           {author.jobTitle && (
             <div className="text-sm text-muted-foreground mt-0.5">{author.jobTitle}</div>
           )}
-          {bio && <p className="text-sm text-foreground/80 mt-3 m-0 leading-relaxed">{bio}</p>}
+          {bio && (
+            <p className="text-sm text-foreground/80 mt-3 m-0 leading-relaxed whitespace-pre-line">
+              {bio}
+            </p>
+          )}
           <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               {showPostsCount && postsCount !== null && <span>{t.posts(postsCount)}</span>}

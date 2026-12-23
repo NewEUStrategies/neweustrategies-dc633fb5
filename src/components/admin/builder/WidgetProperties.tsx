@@ -99,6 +99,7 @@ import {
   RichTextEditor,
   AccountLinkEditor,
   HeadingFallbackPreview,
+  DonationsModuleNote,
   TeamMemberEditor,
   TeamMemberGridEditor,
   AuthorProfileCardEditor,
@@ -1325,6 +1326,11 @@ export function WidgetContentFields({
   return (
     <>
       {authorSection}
+      {widget.type === "donations" ? (
+        <div className="border-b border-border p-3">
+          <DonationsModuleNote />
+        </div>
+      ) : null}
       {groups.map((g, gi) =>
         g.name ? (
           <PanelSection key={`g-${gi}`} id={`content.${g.name}`} title={bl(g.name)}>
@@ -1528,19 +1534,27 @@ function AdSlotEditor({
   const [slots, setSlots] = useState<
     Array<{ id: string; name: string; kind: string; status: string }>
   >([]);
+  const [status, setStatus] = useState<"loading" | "failed" | "ready">("loading");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    void import("@/integrations/supabase/client").then(async ({ supabase }) => {
-      const { data } = await supabase
-        .from("ad_slots")
-        .select("id, name, kind, status")
-        .order("name");
-      if (!cancelled) setSlots(data ?? []);
-    });
+    setStatus("loading");
+    import("@/integrations/supabase/client")
+      .then(({ supabase }) =>
+        supabase.from("ad_slots").select("id, name, kind, status").order("name"),
+      )
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (!error) setSlots(data ?? []);
+        setStatus(error ? "failed" : "ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("failed");
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
   const value = typeof c.slotId === "string" ? c.slotId : "";
   return (
     <PropField label={t("builder.widgetProps.adSlot")}>
@@ -1549,9 +1563,13 @@ function AdSlotEditor({
           <SelectValue placeholder={t("builder.widgetProps.pickSlot")} />
         </SelectTrigger>
         <SelectContent>
-          {slots.length === 0 && (
+          {status !== "failed" && slots.length === 0 && (
             <div className="px-3 py-2 text-xs text-muted-foreground">
-              {t("builder.widgetProps.noSlots")}
+              {t(
+                status === "loading"
+                  ? "builder.widgetProps.slotsLoading"
+                  : "builder.widgetProps.noSlots",
+              )}
             </div>
           )}
           {slots.map((s) => (
@@ -1561,6 +1579,15 @@ function AdSlotEditor({
           ))}
         </SelectContent>
       </Select>
+      {/* Pod polem, nie na rozwijanej liście: awarię widać bez otwierania. */}
+      {status === "failed" && (
+        <p role="alert" className="mt-1 text-xs text-destructive">
+          {t("builder.widgetProps.slotsFailed")}{" "}
+          <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
+            {t("builder.widgetProps.slotsRetry")}
+          </button>
+        </p>
+      )}
     </PropField>
   );
 }

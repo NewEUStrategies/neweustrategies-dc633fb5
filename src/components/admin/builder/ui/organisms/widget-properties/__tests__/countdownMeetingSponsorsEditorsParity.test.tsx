@@ -101,6 +101,13 @@ function fieldOf(label: string, index = 0): HTMLInputElement {
 const hasLabel = (label: string): boolean =>
   screen.queryAllByText(label, { selector: "label" }).length > 0;
 
+const EVENT_SEARCH = "builder.eventPicker.search";
+/** Picker wydarzenia: otwarcie listy i wybór pozycji o danym tytule. */
+async function pickEvent(title: RegExp): Promise<void> {
+  fireEvent.focus(screen.getByRole("combobox", { name: EVENT_SEARCH }));
+  fireEvent.click(await screen.findByRole("option", { name: title }));
+}
+
 const selectWith = (value: string): HTMLSelectElement => {
   const found = Array.from(document.querySelectorAll<HTMLSelectElement>("select")).find((s) =>
     s.querySelector(`option[value="${value}"]`),
@@ -111,19 +118,16 @@ const selectWith = (value: string): HTMLSelectElement => {
 
 beforeEach(() => {
   db.current = supabaseFromStub();
-  db.current.setResponse(
-    "events",
-    ok([
-      {
-        id: "ev-1",
-        slug: "szczyt",
-        title_pl: "Szczyt",
-        title_en: "Summit",
-        starts_at: "2026-11-05T08:00:00Z",
-        status: "published",
-      },
-    ]),
-  );
+  const szczyt = {
+    id: "ev-1",
+    slug: "szczyt",
+    title_pl: "Szczyt",
+    title_en: "Summit",
+    starts_at: "2026-11-05T08:00:00Z",
+    timezone: null,
+    status: "published",
+  };
+  db.current.setResponse("events", (chain) => ok(chain.has("maybeSingle") ? szczyt : [szczyt]));
   db.current.setResponse("profiles_public", (chain) =>
     chain.has("maybeSingle")
       ? ok({ id: "u-1", display_name: "Anna Nowak", avatar_url: null })
@@ -167,23 +171,28 @@ describe("EventCountdownEditor - tryb, teksty i wygląd", () => {
     const { written } = renderStateful(EventCountdownEditor, {});
     fireEvent.change(selectWith("event"), { target: { value: "event" } });
     expect(hasLabel("Data i godzina celu")).toBe(false);
-    const picker = await waitFor(() => selectWith("ev-1"));
-    fireEvent.change(picker, { target: { value: "ev-1" } });
+    await pickEvent(/^Szczyt/);
     expect(written).toEqual([
       ["mode", "event"],
       ["eventId", "ev-1"],
     ]);
   });
 
-  it("tytuł, tekst końca i etykieta CTA piszą klucze języka panelu", () => {
+  it("tytuł, teksty obu faz i etykieta CTA piszą klucze języka panelu", () => {
     const { written } = renderStateful(EventCountdownEditor, {}, "en");
     fireEvent.change(fieldOf("Title (EN)"), { target: { value: "Starts in" } });
-    fireEvent.change(fieldOf("Finished text (EN)"), { target: { value: "Live!" } });
+    fireEvent.change(fieldOf("builder.eventCountdown.liveText (EN)"), {
+      target: { value: "Live!" },
+    });
+    fireEvent.change(fieldOf("builder.eventCountdown.endedText (EN)"), {
+      target: { value: "Over" },
+    });
     fireEvent.change(fieldOf("CTA link (optional)"), { target: { value: "/events/x" } });
     fireEvent.change(fieldOf("CTA label (EN)"), { target: { value: "Join" } });
     expect(written).toEqual([
       ["title_en", "Starts in"],
       ["doneText_en", "Live!"],
+      ["endedText_en", "Over"],
       ["href", "/events/x"],
       ["ctaLabel_en", "Join"],
     ]);
@@ -203,7 +212,10 @@ describe("EventCountdownEditor - tryb, teksty i wygląd", () => {
     ["brak wartości", undefined, true],
   ] as const)("sekundy: %s czyta się jak w widoku", (_l, raw, checked) => {
     renderStateful(EventCountdownEditor, raw === undefined ? {} : { showSeconds: raw });
-    expect(screen.getByRole("switch")).toHaveProperty("checked", checked);
+    expect(screen.getByRole("switch", { name: "Pokazuj sekundy" })).toHaveProperty(
+      "checked",
+      checked,
+    );
   });
 
   it("zdjęcie koloru akcentu zapisuje pusty napis (kolor z motywu), nie `undefined`", () => {
@@ -214,8 +226,16 @@ describe("EventCountdownEditor - tryb, teksty i wygląd", () => {
 
   it("przełącznik sekund zapisuje boolean", () => {
     const { written } = renderStateful(EventCountdownEditor, {});
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: "Pokazuj sekundy" }));
     expect(written).toEqual([["showSeconds", false]]);
+  });
+
+  it("ukrycie po zakończeniu zabiera pole tekstu, którego nikt by nie zobaczył", () => {
+    const { written } = renderStateful(EventCountdownEditor, {});
+    expect(hasLabel("builder.eventCountdown.endedText (PL)")).toBe(true);
+    fireEvent.click(screen.getByRole("switch", { name: "builder.eventCountdown.hideAfterEnd" }));
+    expect(written).toEqual([["hideAfterEnd", true]]);
+    expect(hasLabel("builder.eventCountdown.endedText (PL)")).toBe(false);
   });
 });
 
@@ -263,12 +283,12 @@ describe("EventCountdownCardEditor - pola karty", () => {
     expect(hasLabel("Location (EN)")).toBe(false);
   });
 
-  it("odliczanie, animacje i tekst pod komunikatem końca zapisują swoje klucze", () => {
+  it("odliczanie, animacje i dopisek w trakcie zapisują swoje klucze", () => {
     const { written } = renderStateful(EventCountdownCardEditor, { enableAnimations: "false" });
     expect(fieldOf("Animacje").checked).toBe(false);
     fireEvent.click(fieldOf("Pokaż odliczanie"));
     fireEvent.click(fieldOf("Animacje"));
-    fireEvent.change(fieldOf("Tekst pod komunikatem końca (PL)"), {
+    fireEvent.change(fieldOf("builder.eventCountdown.liveHint (PL)"), {
       target: { value: "Dołącz" },
     });
     expect(written).toEqual([
@@ -342,8 +362,7 @@ describe("MeetingBookingEditor", () => {
   it("tryb wydarzenia: picker wydarzenia zamiast hosta i przełącznik hosta przy slocie", async () => {
     const { written } = renderStateful(MeetingBookingEditor, { mode: "event", showHost: "false" });
     expect(screen.queryByPlaceholderText("Szukaj profilu…")).toBeNull();
-    const picker = await waitFor(() => selectWith("ev-1"));
-    fireEvent.change(picker, { target: { value: "ev-1" } });
+    await pickEvent(/^Szczyt/);
     const showHost = fieldOf("Pokazuj hosta przy slocie");
     expect(showHost.checked).toBe(false);
     fireEvent.click(showHost);

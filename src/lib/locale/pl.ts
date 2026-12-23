@@ -191,6 +191,7 @@ export const pl = {
       sidebar: "kolumna boczna",
       inFeed: "w liście wpisów",
       footerSlideup: "pasek dolny",
+      inline: "na stronie",
     },
     dismiss: "Zamknij reklamę",
   },

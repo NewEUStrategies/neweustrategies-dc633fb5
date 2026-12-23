@@ -22,3 +22,12 @@ export function linkAddress(typed: string): string {
 export function linkHref(value: unknown): string {
   return safeUrl(linkAddress(displayText(value)), "");
 }
+
+/**
+ * Adres, pod który naprawdę da się przejść. Samo „#" to domyślna wartość
+ * nowych widgetów: link z nim skacze na górę strony, więc liczy się jak brak.
+ */
+export function realHref(value: unknown): string {
+  const href = linkHref(value);
+  return href === "#" ? "" : href;
+}

@@ -1,6 +1,8 @@
 // `podcast-latest` builder widget view - renders a grid of recent episodes.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { latestPodcastsQueryOptions } from "@/lib/queries/podcastsLatest";
 import { formatDuration, podcastEpisodeLabel, podcastTitle } from "@/lib/podcast/types";
 import { PodcastPlayer } from "@/components/atoms/PodcastPlayer";
@@ -27,9 +29,11 @@ export function PodcastLatestView({ c, lang }: Props) {
   const variant = (getStr(c, "variant") || "grid") as "grid" | "list" | "featured";
   const showPlayer = (getStr(c, "showPlayer") || "true") !== "false";
 
-  const { data, isLoading } = useQuery(latestPodcastsQueryOptions(limit));
+  const { t } = useTranslation();
+  const { data, isLoading, isError } = useQuery(latestPodcastsQueryOptions(limit));
 
   if (isLoading) return <div className="cms-meta">…</div>;
+  if (isError && !data) return <CanvasHint>{t("builder.canvasHint.loadFailed")}</CanvasHint>;
   if (!data?.length) {
     return <div className="cms-meta">{lang === "en" ? "No podcasts yet." : "Brak odcinków."}</div>;
   }

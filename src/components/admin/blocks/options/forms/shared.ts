@@ -1,7 +1,5 @@
 // Pola powtarzające się w wielu blokach.
-import type { BlockField, OptionTabId } from "../blockFields";
-
-type Placement = Pick<BlockField, "group"> & { tab?: Exclude<OptionTabId, "content"> };
+import type { BlockField } from "../blockFields";
 
 /** Napis i link przycisku; strona rysuje przycisk dopiero, gdy ma oba. */
 export const callToAction: readonly BlockField[] = [
@@ -43,10 +41,7 @@ export const listOrDropdown: BlockField = {
   ],
 };
 
-export const gridOrList = (
-  defaultLayout: "grid" | "list",
-  placement: Placement = { tab: "style" },
-): BlockField => ({
+export const gridOrList = (defaultLayout: "grid" | "list"): BlockField => ({
   type: "select",
   key: "layout",
   label: "arrangement",
@@ -56,7 +51,7 @@ export const gridOrList = (
     { value: "grid", label: "tiles" },
     { value: "list", label: "list" },
   ],
-  ...placement,
+  tab: "style",
 });
 
 export const showCount: BlockField = {

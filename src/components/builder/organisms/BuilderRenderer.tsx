@@ -474,7 +474,7 @@ export function BuilderRenderer({
   const effectiveDevice = device ?? viewportDevice;
 
   return (
-    <UsedPostIdsProvider>
+    <UsedPostIdsProvider doc={safeDoc}>
       <ChromeReserveContext.Provider value={chrome}>
         <div
           ref={rootRef}

@@ -31,6 +31,7 @@ const pl = {
       "Nie możemy wysyłać wiadomości na ten adres - został wcześniej trwale zablokowany (odbicie lub zgłoszenie spamu). Napisz do nas, jeśli to pomyłka.",
     subscribe: "Zapisz się",
     addAnother: "Zapisz kolejny adres",
+    unavailable: "Zapisy na newsletter są teraz wyłączone.",
     selectPlaceholder: "Wybierz...",
   },
   newsletterStatus: {
@@ -124,7 +125,20 @@ const pl = {
     menu: "Menu",
     viewAll: "Zobacz",
     emptyCategory: "Brak wpisów w kategorii.",
-    pickCategory: "Wybierz kategorię w edytorze.",
+  },
+  widgetCounts: {
+    posts_one: "{{count}} wpis",
+    posts_few: "{{count}} wpisy",
+    posts_many: "{{count}} wpisów",
+    posts_other: "{{count}} wpisu",
+    members_one: "{{count}} członek",
+    members_few: "{{count}} członków",
+    members_many: "{{count}} członków",
+    members_other: "{{count}} członka",
+    topics_one: "{{count}} wątek",
+    topics_few: "{{count}} wątki",
+    topics_many: "{{count}} wątków",
+    topics_other: "{{count}} wątku",
   },
 };
 const en: typeof pl = {
@@ -147,6 +161,7 @@ const en: typeof pl = {
       "We cannot email this address - it was permanently blocked earlier (bounce or spam report). Contact us if this is a mistake.",
     subscribe: "Subscribe",
     addAnother: "Add another address",
+    unavailable: "Newsletter sign-up is currently turned off.",
     selectPlaceholder: "Select...",
   },
   newsletterStatus: {
@@ -236,7 +251,20 @@ const en: typeof pl = {
     menu: "Menu",
     viewAll: "View all",
     emptyCategory: "No posts in this category.",
-    pickCategory: "Pick a category in the editor.",
+  },
+  widgetCounts: {
+    posts_one: "{{count}} post",
+    posts_few: "{{count}} posts",
+    posts_many: "{{count}} posts",
+    posts_other: "{{count}} posts",
+    members_one: "{{count}} member",
+    members_few: "{{count}} members",
+    members_many: "{{count}} members",
+    members_other: "{{count}} members",
+    topics_one: "{{count}} topic",
+    topics_few: "{{count}} topics",
+    topics_many: "{{count}} topics",
+    topics_other: "{{count}} topics",
   },
 };
 

@@ -19,12 +19,7 @@ import {
 } from "@/lib/builder/prefetch";
 import { shouldStreamSection } from "@/lib/builder/sectionStreaming";
 import { WIDGET_QUERY_ROOTS } from "@/lib/builder/queryKeys";
-import {
-  CATEGORY_CHIP_COLUMNS,
-  TAG_CHIP_COLUMNS,
-  categoriesQueryOptions,
-  tagsQueryOptions,
-} from "@/lib/builder/taxonomyQuery";
+import { categoriesQueryOptions, tagsQueryOptions } from "@/lib/builder/taxonomyQuery";
 import {
   podcastLatestLimit,
   webStoriesCarouselLimit,
@@ -479,9 +474,8 @@ describe("pendingSectionQueries", () => {
 //
 // DRUGA POŁOWA TEGO TESTU JEST STATYCZNA i to nie jest ozdoba. Klucz, którego
 // widget nie czyta, jest AWARIĄ CICHĄ: rozgrzany wpis nikogo nie obsługuje,
-// SSR zostaje pusty i nic nie płonie. Dopóki widoki mają własne `useQuery`
-// (przełączenie ich na te fabryki to zmiana w `components/.../widget-view/`,
-// poza tą), jedynym czujnikiem rozjazdu jest odczyt ich źródła.
+// SSR zostaje pusty i nic nie płonie. Odczyt źródła pilnuje, że widok sięga po
+// tę samą fabrykę zapytania co rozgrzewka.
 // ---------------------------------------------------------------------------
 
 const SRC = resolve(process.cwd(), "src");
@@ -533,14 +527,9 @@ describe("ogon punktu 4 - taksonomie (categories / tags)", () => {
     expect(streamsWithData(makeWidget("tags"))).toBe(true);
   });
 
-  it("widoki nadal czytają ten sam korzeń klucza i te same kolumny (bramka dryfu)", () => {
-    const cats = viewSource("CategoriesView.tsx");
-    expect(cats).toContain("queryKey: [WIDGET_QUERY_ROOTS.categories]");
-    expect(cats).toContain(`.select("${CATEGORY_CHIP_COLUMNS}")`);
-
-    const tags = viewSource("TagsView.tsx");
-    expect(tags).toContain("queryKey: [WIDGET_QUERY_ROOTS.tags]");
-    expect(tags).toContain(`.select("${TAG_CHIP_COLUMNS}")`);
+  it("widoki czytają te same opcje zapytania co rozgrzewka (bramka dryfu)", () => {
+    expect(viewSource("CategoriesView.tsx")).toContain("useQuery(categoriesQueryOptions())");
+    expect(viewSource("TagsView.tsx")).toContain("useQuery(tagsQueryOptions())");
   });
 });
 

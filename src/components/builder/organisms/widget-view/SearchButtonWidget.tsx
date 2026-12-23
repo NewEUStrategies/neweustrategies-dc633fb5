@@ -12,7 +12,7 @@
 // funkcje serwerowe wyszukiwania semantycznego, schemat zod parametrów)
 // dopiero po otwarciu panelu albo pierwszym wpisie - patrz `cachedKit` niżej.
 // Statycznie zostaje słownik `@/lib/i18n-search`: zamknięty widget renderuje
-// jego napisy już w HTML serwera (etykieta pola bez `label`/`heading`,
+// jego napisy już w HTML serwera (etykieta pola bez `label`,
 // `aria-label` lupy, `aria-label`/`title` mikrofonu, „wyczyść" przy frazie z
 // `/search?q=`), a render hydratacji musi dać ten sam tekst - inaczej React 19
 // odrzuca HTML serwera wyspy i renderuje ją od nowa. Słownik i tak przychodzi
@@ -341,23 +341,18 @@ function SearchUrlQSync({ onUrlQ }: { onUrlQ: (value: string) => void }) {
 
 export function SearchButtonWidget({
   label,
-  heading,
   liveResults,
   limit,
   lang,
   height,
   radius,
-  fontSize: _fontSize,
 }: {
   label: string;
-  mode: "standalone" | "dropdown" | "fullscreen";
-  heading: string;
   liveResults: boolean;
   limit: number;
   lang: Lang;
   height: number;
   radius: number;
-  fontSize: number;
 }) {
   // warn:false - poza RouterProvider (testy jednostkowe, render izolowany)
   // router jest undefined, a widget dziala jako zwykle pole wyszukiwania;
@@ -596,7 +591,7 @@ export function SearchButtonWidget({
     });
   };
 
-  const placeholder = label || heading || t("search");
+  const placeholder = label || t("search");
   const hasQuery = q.trim().length >= 2;
 
   // Group + flatten while keeping a stable index used by keyboard navigation

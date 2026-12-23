@@ -45,15 +45,12 @@ function usePatterns(onPick: Props["onPickPattern"]): LibraryTemplates {
   const { t } = useTranslation();
   // Wzorzec wstawia treść w języku DOKUMENTU, a nie panelu.
   const lang = useBlockEditorLang();
-  const patterns = BLOCK_PATTERNS.map((pattern) => {
-    const description = t(`blocks.patterns.items.${pattern.key}.desc`);
-    return {
-      pattern,
-      label: t(`blocks.patterns.items.${pattern.key}.name`),
-      description,
-      terms: [pattern.key, description],
-    };
-  });
+  const patterns = BLOCK_PATTERNS.map((pattern) => ({
+    pattern,
+    label: t(`blocks.patterns.items.${pattern.key}.name`),
+    description: t(`blocks.patterns.items.${pattern.key}.desc`),
+    terms: [pattern.key],
+  }));
   const find = (query: string) => searchElements(patterns, query);
   return {
     count: (query) => find(query).length,

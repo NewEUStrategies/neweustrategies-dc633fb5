@@ -241,22 +241,20 @@ describe("RatedListEditor - panel zapytania zrodla dynamicznego", () => {
     expect(calls.filter(([k]) => k === key).at(-1)?.[1]).toBe("");
   });
 
-  it.each([
-    ["Autorzy (po przecinku)", "authorFilter", "Nowa Osoba"],
-    [
-      "Tylko te wpisy (identyfikatory po przecinku)",
-      "postIdsFilter",
-      "33333333-3333-3333-3333-333333333333",
-    ],
-    [
-      "Bez tych wpisów (identyfikatory po przecinku)",
-      "excludePostIds",
-      "44444444-4444-4444-4444-444444444444",
-    ],
-  ])("pole „%s” zapisuje sie pod klucz %s", (label, key, value) => {
+  it("pole „Autorzy” zapisuje sie pod klucz authorFilter", () => {
     const { calls } = renderEditor(DYNAMIC);
-    fireEvent.change(fieldUnder(label), { target: { value } });
-    expect(calls.at(-1)).toEqual([key, value]);
+    fireEvent.change(fieldUnder("Autorzy (po przecinku)"), { target: { value: "Nowa Osoba" } });
+    expect(calls.at(-1)).toEqual(["authorFilter", "Nowa Osoba"]);
+  });
+
+  it.each([
+    ["Tylko te wpisy", "postIdsFilter"],
+    ["Bez tych wpisów", "excludePostIds"],
+  ])("lista „%s” zapisuje sie pod klucz %s", (label, key) => {
+    const { calls } = renderEditor({ ...DYNAMIC, [key]: "id-1, id-2" });
+    const box = screen.getByText(label, { selector: "label" }).parentElement as HTMLElement;
+    fireEvent.click(within(box).getAllByRole("button", { name: /^Usuń/ })[0]);
+    expect(calls.at(-1)).toEqual([key, "id-2"]);
   });
 
   it("liczba wpisow i przesuniecie maja WLASNE wartosci zapasowe", () => {

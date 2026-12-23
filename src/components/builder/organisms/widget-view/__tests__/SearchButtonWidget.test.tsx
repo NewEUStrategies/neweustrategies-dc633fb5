@@ -145,14 +145,11 @@ const renderWidget = (over: Partial<Parameters<typeof SearchButtonWidget>[0]> = 
   render(
     <SearchButtonWidget
       label="Szukaj"
-      mode="dropdown"
-      heading=""
       liveResults
       limit={8}
       lang="pl"
       height={40}
       radius={8}
-      fontSize={14}
       {...over}
     />,
   );
@@ -806,15 +803,8 @@ describe("SearchButtonWidget", () => {
     error.mockRestore();
   });
 
-  it("BEZ etykiety podpowiedzią pola zostaje nagłówek widgetu", () => {
-    const { container } = renderWidget({ label: "", heading: "Szukaj w serwisie" });
-    const input = container.querySelector("input")!;
-    expect(input.getAttribute("aria-label")).toBe("Szukaj w serwisie");
-    expect(container.querySelector("label.user-label")?.textContent).toBe("Szukaj w serwisie");
-  });
-
-  it("BEZ etykiety i nagłówka pole bierze napis ze słownika wyszukiwarki", () => {
-    const { container } = renderWidget({ label: "", heading: "" });
+  it("BEZ etykiety pole bierze napis ze słownika wyszukiwarki", () => {
+    const { container } = renderWidget({ label: "" });
     // "Szukaj" = `search.widget.search` z `@/lib/i18n-search` (PL).
     expect(container.querySelector("label.user-label")?.textContent).toBe("Szukaj");
     expect(container.querySelector("input")?.getAttribute("aria-label")).toBe("Szukaj");

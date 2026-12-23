@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, fireEvent, cleanup, waitFor, act } from "@testing-library/react";
 
+import { WIDGETS } from "@/lib/builder/registry";
 import { AccountMenuWidget, type AccountMenuConfig } from "../AccountMenuWidget";
 
 const auth = vi.hoisted(() => ({
@@ -75,11 +76,11 @@ const CONFIG: AccountMenuConfig = {
   ],
 };
 
-function renderWidget() {
+function renderWidget(config: AccountMenuConfig = CONFIG) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <AccountMenuWidget config={CONFIG} lang="pl" />
+      <AccountMenuWidget config={config} lang="pl" />
     </QueryClientProvider>,
   );
 }
@@ -130,6 +131,34 @@ describe("AccountMenuWidget", () => {
     const cennik = await screen.findByText("Cennik");
     expect(cennik.closest("a")).toHaveAttribute("href", "/pricing");
     expect(screen.queryByText("Mój profil")).not.toBeInTheDocument();
+  });
+
+  it("domyślne pozycje gościa prowadzą pod adresy ustawione w polach widgetu", async () => {
+    const defaults = WIDGETS.find((w) => w.type === "account-link")?.defaults() ?? {};
+    renderWidget({
+      ...(defaults as AccountMenuConfig),
+      signinHref: "/strefa-klienta",
+      signupHref: "/dolacz",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Zaloguj / Zarejestruj" }));
+    const signup = await screen.findByText("Załóż konto");
+    expect(signup.closest("a")).toHaveAttribute("href", "/dolacz");
+    const hrefs = Array.from(document.querySelectorAll(".account-menu-item"), (a) =>
+      a.getAttribute("href"),
+    );
+    expect(hrefs).toEqual(["/strefa-klienta", "/dolacz"]);
+  });
+
+  it("uszkodzone etykiety i pozycje nie wywracają nagłówka", async () => {
+    const broken = {
+      signin_pl: {},
+      signup_pl: [null],
+      items: [null, { id: "x", section: "guest", kind: "custom", customHref: {}, label_pl: {} }],
+    } as unknown as AccountMenuConfig;
+    renderWidget(broken);
+    const trigger = screen.getByRole("button", { name: "Zaloguj / Zarejestruj" });
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("zalogowany widzi powitanie, sekcję auth (preset + strona) i wylogowanie", async () => {

@@ -102,6 +102,7 @@ async function fetchTickerPosts(input: NewsTickerInput): Promise<TickerPost[]> {
   const read = (columns: string) =>
     postsConstrainedByTaxonomy(columns, constraints)
       .eq("status", "published")
+      .is("deleted_at", null)
       .order("published_at", { ascending: false })
       .limit(input.limit);
   const { data } = await readPostsWithParentPage(read, TICKER_POST_PLAIN_COLUMNS);

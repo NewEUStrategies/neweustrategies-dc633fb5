@@ -79,14 +79,11 @@ function header(widgets: Registry): ReactElement {
     <div data-row="">
       <widgets.SearchButtonWidget
         label="Szukaj"
-        mode="dropdown"
-        heading=""
         liveResults
         limit={8}
         lang="pl"
         height={36}
         radius={6}
-        fontSize={14}
       />
       <widgets.AccountMenuWidget config={{}} lang="pl" />
     </div>

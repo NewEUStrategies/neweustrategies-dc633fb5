@@ -53,14 +53,11 @@ function renderWidget() {
   return render(
     <SearchButtonWidget
       label="Szukaj"
-      mode="dropdown"
-      heading=""
       liveResults={false}
       limit={8}
       lang="pl"
       height={40}
       radius={6}
-      fontSize={14}
     />,
   );
 }

@@ -181,8 +181,9 @@ describe("pricing (ręczny): plany z uszkodzonej treści", () => {
     const card = screen.getByRole("heading", { name: "Pro" }).parentElement as HTMLElement;
     expect(within(card).getByText("49")).toBeTruthy();
     expect(within(card).getAllByRole("listitem")).toHaveLength(1);
-    // Domyślne CTA i bezpieczny fallback adresu.
-    expect(within(card).getByRole("link", { name: "Wybierz" }).getAttribute("href")).toBe("#");
+    // Bez adresu napis zostaje, ale nie udaje linku.
+    expect(within(card).getByText("Wybierz")).toBeTruthy();
+    expect(within(card).queryByRole("link")).toBeNull();
   });
 
   it("pola niebędące tekstem (obiekty) nie trafiają do DOM jako '[object Object]'", () => {

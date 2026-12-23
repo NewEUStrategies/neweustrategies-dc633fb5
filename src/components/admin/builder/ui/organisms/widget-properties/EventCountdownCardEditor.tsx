@@ -1,6 +1,8 @@
 // Organism: edytor widgetu "event-countdown-card". Reuzywa edytora odliczania
 // (zrodlo daty, tytul, CTA, kolor akcentu) i dokłada pola specyficzne dla
 // karty: okladka, liczba uczestnikow, badge oraz animacje.
+import { useTranslation } from "react-i18next";
+import "@/lib/i18n-builder";
 import type { WidgetNode, Json } from "@/lib/builder/types";
 import { getBool, getNum } from "@/components/builder/organisms/widget-view/frame";
 import { Input } from "@/components/ui/input";
@@ -22,6 +24,7 @@ const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
 const attendeesOf = (v: number): number => Math.max(0, Math.round(v));
 
 export function EventCountdownCardEditor({ c, lang, setContent }: Props) {
+  const { t } = useTranslation();
   const l = (pl: string, en: string) => (lang === "pl" ? pl : en);
   // Odczyt jak w `EventCountdownCardView` (`getBool` / `getNum`): przełącznik
   // z importu zapisany jako "false" albo 0 ma być w panelu WYŁĄCZONY, a liczba
@@ -111,12 +114,7 @@ export function EventCountdownCardEditor({ c, lang, setContent }: Props) {
           </PropField>
         ) : null}
 
-        <PropField
-          label={
-            l("Tekst pod komunikatem końca", "Text under finished message") +
-            ` (${lang.toUpperCase()})`
-          }
-        >
+        <PropField label={`${t("builder.eventCountdown.liveHint")} (${lang.toUpperCase()})`}>
           <Input
             value={strOf(c[`doneHint_${lang}`])}
             onChange={(e) => setContent(`doneHint_${lang}`, e.target.value)}

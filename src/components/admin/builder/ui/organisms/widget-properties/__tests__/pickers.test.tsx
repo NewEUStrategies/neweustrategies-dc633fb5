@@ -14,11 +14,11 @@
 //     w danym języku nie ma.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
+import { ok, pgError, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import { PagePicker } from "../PagePicker";
-import { PostPicker } from "../PostPicker";
+import { PostListPicker, PostPicker } from "../PostPicker";
 import { ProfilePicker } from "../ProfilePicker";
 import { EventPicker } from "../EventPicker";
 import { TaxonomyPicker } from "../TaxonomyPicker";
@@ -554,63 +554,88 @@ describe("EventPicker", () => {
   function renderPicker(value = "", lang: "pl" | "en" = "pl") {
     const onChange = vi.fn();
     renderWithQueryClient(<EventPicker value={value} onChange={onChange} lang={lang} />);
-    return { onChange, select: () => screen.getByRole("combobox") as HTMLSelectElement };
+    const input = screen.getByRole("combobox") as HTMLInputElement;
+    return { onChange, input, open: () => fireEvent.focus(input) };
   }
+  /** Lista oddaje `hits`, a odczyt po id - `bound`. */
+  const respond = (hits: unknown[], bound: unknown = null) =>
+    db.current.setResponse("events", (chain) => ok(chain.has("maybeSingle") ? bound : hits));
 
-  it("czyta sto wydarzeń od najnowszego", async () => {
-    renderPicker();
-    await waitFor(() => expect(db.current.chainsFor("events")).toHaveLength(1));
+  it("przed otwarciem nie czyta listy, po otwarciu bierze najnowsze", async () => {
+    const { open } = renderPicker();
+    expect(db.current.chainsFor("events")).toHaveLength(0);
+    open();
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
     const chain = db.current.lastChain("events");
     expect(chain?.argsOf("order")).toEqual(["starts_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([100]);
+    expect(chain?.has("or")).toBe(false);
+  });
+
+  it("szuka w bazie po tytułach i slugu, więc znajduje też wydarzenie spoza listy", async () => {
+    const { input, open } = renderPicker();
+    open();
+    fireEvent.change(input, { target: { value: "stary, kongres" } });
+    await waitFor(() =>
+      expect(db.current.lastChain("events")?.argsOf("or")).toEqual([
+        "title_pl.ilike.%stary kongres%,title_en.ilike.%stary kongres%,slug.ilike.%stary kongres%",
+      ]),
+    );
+  });
+
+  it("wybrane wydarzenie stoi w polu, choć nie ma go na liście", async () => {
+    respond(EVENTS, { ...EVENTS[0], id: "stare", title_pl: "Kongres 2019" });
+    const { input } = renderPicker("stare");
+    await waitFor(() => expect(input.value).toContain("Kongres 2019"));
+    expect(db.current.lastChain("events")?.argsOf("eq")).toEqual(["id", "stare"]);
+  });
+
+  it("usunięte wydarzenie i błąd odczytu nie wyglądają jak brak wyboru", async () => {
+    respond(EVENTS, null);
+    const gone = renderPicker("usuniete");
+    await waitFor(() => expect(gone.input.value).toBe("builder.eventPicker.missing"));
+    cleanup();
+
+    db.current.setResponse("events", { data: null, error: pgError("padło") });
+    renderPicker("e1");
+    expect(await screen.findByText("builder.eventPicker.boundFailed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "builder.eventPicker.clear" })).toBeInTheDocument();
+  });
+
+  it("błąd listy ma komunikat i ponowienie", async () => {
+    db.current.setResponse("events", { data: null, error: pgError("padło") });
+    renderPicker().open();
+    expect(await screen.findByText("builder.eventPicker.loadFailed")).toBeInTheDocument();
+    respond(EVENTS);
+    fireEvent.click(screen.getByRole("button", { name: "builder.eventPicker.retry" }));
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
   });
 
   it("etykieta niesie tytuł i datę, a szkic dodatkowo status", async () => {
-    renderPicker();
-    const options = await waitFor(() => {
-      const found = screen.getAllByRole("option");
-      expect(found).toHaveLength(3);
-      return found;
-    });
-    expect(options[1].textContent).toContain("Szczyt klimatyczny");
-    expect(options[1].textContent).toMatch(/\d{2}\.\d{2}\.\d{4}|\d{2}\/\d{2}\/\d{4}/);
+    renderPicker().open();
+    const options = await screen.findAllByRole("option");
+    expect(options[0].textContent).toContain("Szczyt klimatyczny (01.09.2026)");
     // Wydarzenie nieopublikowane MUSI być oznaczone - inaczej redaktor wiąże
-    // widget z czymś, czego czytelnik nie zobaczy.
-    expect(options[2].textContent).toContain("[draft]");
+    // widget z czymś, czego czytelnik nie zobaczy. Tytuł spada na drugi język,
+    // a nieczytelna data nie wypisuje „Invalid Date".
+    expect(options[1].textContent).toBe("Draft event [builder.eventPicker.status.draft]");
   });
 
-  it("niepoprawna data nie wypisuje „Invalid Date”", async () => {
-    renderPicker();
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
-    expect(document.body.textContent).not.toContain("Invalid Date");
-  });
+  it("wybór myszą i klawiaturą zapisuje identyfikator, odpięcie pusty napis", async () => {
+    respond(EVENTS, EVENTS[0]);
+    const { onChange, input, open } = renderPicker("e1");
+    open();
+    fireEvent.click((await screen.findAllByRole("option"))[1]);
+    expect(onChange).toHaveBeenLastCalledWith("e2");
+    expect(screen.queryByRole("listbox")).toBeNull();
 
-  it("tytuł spada na drugi język, gdy w pierwszym go nie ma", async () => {
-    renderPicker("", "pl");
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
-    expect(screen.getAllByRole("option")[2].textContent).toContain("Draft event");
-  });
-
-  it("wybór zapisuje identyfikator, a „brak” pusty napis", async () => {
-    const { onChange, select } = renderPicker();
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
-    fireEvent.change(select(), { target: { value: "e1" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    await screen.findAllByRole("option");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
     expect(onChange).toHaveBeenLastCalledWith("e1");
-    fireEvent.change(select(), { target: { value: "__none__" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "builder.eventPicker.clear" }));
     expect(onChange).toHaveBeenLastCalledWith("");
-  });
-
-  it("puste wiązanie pokazuje opcję braku", async () => {
-    const { select } = renderPicker();
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
-    expect(select().value).toBe("__none__");
-  });
-
-  it("błąd bazy nie wywala kontrolki", async () => {
-    db.current.setResponse("events", { data: null, error: new Error("padło") });
-    const { select } = renderPicker();
-    await waitFor(() => expect(select()).toBeInTheDocument());
-    expect(screen.getAllByRole("option")).toHaveLength(1);
   });
 });
 
@@ -730,5 +755,104 @@ describe("TaxonomyPicker", () => {
     const boxes = await screen.findAllByRole("checkbox");
     expect(boxes[0]).toBeChecked();
     expect(boxes[1]).not.toBeChecked();
+  });
+
+  it.each([
+    ["categories", "builder.taxonomyPicker.missingCategory(slug=brak-takiej)"],
+    ["tags", "builder.taxonomyPicker.missingTag(slug=brak-takiej)"],
+  ] as const)(
+    "%s: zapisany termin, którego już nie ma, jest nazwany i da się go zdjąć",
+    async (mode, key) => {
+      const { onChange } = renderPicker(mode, "brak-takiej");
+      // Przycisk i plakietka mówią to samo - filtr nadal działa na stronie.
+      expect(await screen.findAllByText(key)).toHaveLength(2);
+      expect(screen.queryByText("builder.taxonomyPicker.all")).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "builder.taxonomyPicker.removeTerm(name=brak-takiej)" }),
+      );
+      expect(onChange).toHaveBeenLastCalledWith("");
+    },
+  );
+});
+
+describe("PostListPicker", () => {
+  const ROWS = [
+    {
+      id: "p2",
+      slug: "drugi",
+      title_pl: "Drugi",
+      title_en: "Second",
+      status: "published",
+      deleted_at: null,
+    },
+    {
+      id: "p1",
+      slug: "pierwszy",
+      title_pl: "Pierwszy",
+      title_en: "First",
+      status: "published",
+      deleted_at: null,
+    },
+    {
+      id: "p3",
+      slug: "szkic",
+      title_pl: "Szkic",
+      title_en: null,
+      status: "draft",
+      deleted_at: null,
+    },
+  ];
+  function renderList(value: string, ordered = true) {
+    const onChange = vi.fn();
+    function Host() {
+      const [csv, setCsv] = useState(value);
+      return (
+        <PostListPicker
+          ordered={ordered}
+          value={csv}
+          lang="pl"
+          onChange={(next) => {
+            onChange(next);
+            setCsv(next);
+          }}
+        />
+      );
+    }
+    renderWithQueryClient(<Host />);
+    return { onChange };
+  }
+  const rows = () => screen.getAllByRole("listitem").map((el) => el.textContent ?? "");
+
+  beforeEach(() => db.current.setResponse("posts", ok(ROWS)));
+
+  it("pokazuje tytuły w kolejności redakcji i zapisuje zmianę kolejności", async () => {
+    const { onChange } = renderList("p1, p2");
+    await screen.findByText("Pierwszy");
+    expect(rows()).toEqual(["Pierwszy", "Drugi"]);
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.actions.moveDown: Pierwszy" }));
+    expect(onChange).toHaveBeenLastCalledWith("p2,p1");
+    fireEvent.click(screen.getByRole("button", { name: "editorPanel.actions.remove: Drugi" }));
+    expect(onChange).toHaveBeenLastCalledWith("p1");
+  });
+
+  it("dodaje wpis znaleziony po tytule na koniec listy, bez powtórzeń", async () => {
+    const { onChange } = renderList("p1");
+    const add = async (title: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "builder.picker.addPost" }));
+      fireEvent.change(screen.getByPlaceholderText("builder.picker.searchPosts"), {
+        target: { value: "wpis" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: title }));
+    };
+    await add("Drugi");
+    expect(onChange).toHaveBeenLastCalledWith("p1,p2");
+    await add("Pierwszy");
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("oznacza wpis usunięty i nieopublikowany; wykluczenia nie mają kolejności", async () => {
+    renderList("p1,p3,p9", false);
+    expect(await screen.findAllByText("builder.picker.postHidden")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /moveDown/ })).toBeNull();
   });
 });

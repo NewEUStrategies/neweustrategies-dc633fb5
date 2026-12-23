@@ -3,9 +3,10 @@
 // przycisk do portalu klienta operatora płatności (metoda płatności, faktury,
 // anulowanie). Dane pochodzą z tabeli subskrypcji (filtr środowiska) i
 // zamówień użytkownika; w builderze renderuje się deterministyczny podgląd,
-// żeby redakcja widziała układ bez własnego zakupu.
+// żeby redakcja widziała układ bez własnego zakupu. Nagłówek i opis zależą od
+// stanu zakupu - strona nie obiecuje dostępu, którego czytelnik nie ma.
 // i18n PL/EN, tokeny motywu (dark/light), 6px rounding, SSR-safe.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -15,7 +16,9 @@ import {
   CheckCircle2,
   CreditCard,
   ExternalLink,
+  Clock,
   Loader2,
+  LogIn,
   FileText,
   RefreshCw,
   ShieldCheck,
@@ -43,17 +46,28 @@ import { getBool, getStr, type Lang } from "./frame";
 
 const COPY = {
   pl: {
-    heading: "Dziękujemy za zakup",
-    body: "Dostęp jest już aktywny na Twoim koncie. Potwierdzenie wysłaliśmy również e-mailem.",
+    states: {
+      active: {
+        heading: "Dziękujemy za zakup",
+        body: "Dostęp jest już aktywny na Twoim koncie. Potwierdzenie wysłaliśmy również e-mailem.",
+      },
+      pending: {
+        heading: "Czekamy na potwierdzenie płatności",
+        body: "Nie widzimy jeszcze opłaconego zakupu na tym koncie. Jeśli właśnie płacisz, dostęp pojawi się tu sam, zwykle w kilkanaście sekund.",
+      },
+      guest: {
+        heading: "Zaloguj się, aby zobaczyć swój zakup",
+        body: "Szczegóły dostępu pokazujemy po zalogowaniu na konto, na którym kupujesz.",
+      },
+      expired: { heading: "Twój zakup", body: "" },
+      checking: { heading: "Sprawdzamy Twój zakup", body: "" },
+    },
     accessTitle: "Dostęp",
     renewsOn: "Odnawia się",
     endsOn: "Dostęp do",
     lifetime: "Dostęp bezterminowy",
     daysLeft: (n: number) => (n === 1 ? "pozostał 1 dzień" : `pozostało ${n} dni`),
     expired: "Okres dostępu dobiegł końca",
-    pendingTitle: "Potwierdzamy płatność",
-    pendingBody:
-      "Operator płatności przetwarza transakcję. Dostęp pojawi się tu automatycznie - zwykle w kilkanaście sekund.",
     portal: "Portal klienta",
     portalHint: "Metoda płatności, faktury i anulowanie - w panelu operatora płatności.",
     portalError: "Nie udało się otworzyć portalu klienta. Spróbuj ponownie.",
@@ -64,20 +78,31 @@ const COPY = {
     secure: "Płatność obsługuje certyfikowany operator - nie przechowujemy danych karty.",
     subscription: "Subskrypcja",
     oneTime: "Zakup jednorazowy",
-    signIn: "Zaloguj się, aby zobaczyć szczegóły dostępu.",
+    signIn: "Zaloguj się",
   },
   en: {
-    heading: "Thank you for your purchase",
-    body: "Your access is already active. We have also sent a confirmation by e-mail.",
+    states: {
+      active: {
+        heading: "Thank you for your purchase",
+        body: "Your access is already active. We have also sent a confirmation by e-mail.",
+      },
+      pending: {
+        heading: "Waiting for payment confirmation",
+        body: "We do not see a paid purchase on this account yet. If you are paying right now, access will appear here on its own, usually within seconds.",
+      },
+      guest: {
+        heading: "Sign in to see your purchase",
+        body: "Access details are shown after you sign in to the account you buy with.",
+      },
+      expired: { heading: "Your purchase", body: "" },
+      checking: { heading: "Checking your purchase", body: "" },
+    },
     accessTitle: "Access",
     renewsOn: "Renews on",
     endsOn: "Access until",
     lifetime: "Lifetime access",
     daysLeft: (n: number) => (n === 1 ? "1 day left" : `${n} days left`),
     expired: "The access period has ended",
-    pendingTitle: "Confirming your payment",
-    pendingBody:
-      "The payment provider is processing the transaction. Access will appear here automatically, usually within seconds.",
     portal: "Customer portal",
     portalHint: "Payment method, invoices and cancellation - in the payment provider portal.",
     portalError: "Could not open the customer portal. Please try again.",
@@ -88,7 +113,7 @@ const COPY = {
     secure: "Payments are handled by a certified provider - we never store card data.",
     subscription: "Subscription",
     oneTime: "One-time purchase",
-    signIn: "Sign in to see your access details.",
+    signIn: "Sign in",
   },
 } as const;
 
@@ -104,6 +129,22 @@ const DEMO: PurchaseSummary = {
   currency: null,
 };
 
+type PurchaseState = keyof (typeof COPY)["pl"]["states"];
+
+/** Webhook operatora dociera po powrocie z płatności - tyle razy pytamy ponownie. */
+const RECHECK_EVERY_MS = 5_000;
+const RECHECK_LIMIT = 24;
+
+function currentPath(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  return `${window.location.pathname}${window.location.search}`;
+}
+
+function purchaseState(summary: PurchaseSummary): PurchaseState {
+  if (summary.kind === "none" || summary.status === "processing") return "pending";
+  return summary.expired ? "expired" : "active";
+}
+
 function locStr(c: WidgetContent, base: string, lang: Lang): string {
   return getStr(c, `${base}_${lang}`) || getStr(c, `${base}_pl`) || getStr(c, `${base}_en`);
 }
@@ -111,7 +152,7 @@ function locStr(c: WidgetContent, base: string, lang: Lang): string {
 export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const copy = COPY[lang];
   const inBuilder = useBuilderMode() !== null;
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const uid = session?.user?.id;
   const environment = getStripeEnvironmentSafe();
   const [portalPending, setPortalPending] = useState(false);
@@ -152,10 +193,7 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
       const result = await createStripePortalSession({
         data: {
           environment,
-          returnPath:
-            typeof window !== "undefined"
-              ? `${window.location.pathname}${window.location.search}`
-              : undefined,
+          returnPath: currentPath(),
         },
       });
       if ("error" in result && result.error) {
@@ -175,13 +213,46 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
     }
   };
 
-  const heading = locStr(c, "heading", lang) || copy.heading;
-  const body = locStr(c, "body", lang) || copy.body;
   const accentStyle: CSSProperties = accent ? { color: accent } : {};
   const endsLabel = formatAccessDate(summary.accessEndsAt, lang);
   const left = daysLeft(summary.accessEndsAt);
-  const loading = !inBuilder && !!session && (subQ.isLoading || ordersQ.isLoading);
-  const pending = !loading && summary.kind === "none" && !!session;
+  const loading = !inBuilder && (session ? subQ.isLoading || ordersQ.isLoading : authLoading);
+  const state: PurchaseState = loading
+    ? "checking"
+    : !inBuilder && !session
+      ? "guest"
+      : purchaseState(summary);
+
+  const { refetch: refetchSubscription } = subQ;
+  const { refetch: refetchOrders } = ordersQ;
+  useEffect(() => {
+    if (state !== "pending") return;
+    let left = RECHECK_LIMIT;
+    const timer = setInterval(() => {
+      void refetchSubscription();
+      void refetchOrders();
+      left -= 1;
+      if (left <= 0) clearInterval(timer);
+    }, RECHECK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [state, refetchSubscription, refetchOrders]);
+
+  // Teksty redakcji: `heading`/`body` opisują aktywny dostęp (tak było od
+  // początku), pozostałe dwa stany mają własne pola.
+  const custom: Partial<Record<PurchaseState, { heading: string; body: string }>> = {
+    active: { heading: locStr(c, "heading", lang), body: locStr(c, "body", lang) },
+    pending: { heading: locStr(c, "pendingHeading", lang), body: locStr(c, "pendingBody", lang) },
+    guest: { heading: locStr(c, "guestHeading", lang), body: locStr(c, "guestBody", lang) },
+  };
+  const heading = custom[state]?.heading || copy.states[state].heading;
+  const body = custom[state]?.body || copy.states[state].body;
+  const StateIcon = state === "active" ? CheckCircle2 : state === "guest" ? LogIn : Clock;
+  const hasAccess = state === "active" || state === "expired";
+  const reference = showReference ? summary.reference : null;
+  const amount =
+    summary.amountCents !== null && summary.currency
+      ? formatMoney(summary.amountCents, summary.currency, lang)
+      : null;
 
   return (
     <section
@@ -193,13 +264,10 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
           className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary"
           style={accentStyle}
         >
-          <CheckCircle2 className="h-8 w-8" aria-hidden />
+          <StateIcon className="h-8 w-8" aria-hidden />
         </span>
         <h2 className="font-display text-2xl font-bold text-foreground">{heading}</h2>
-        <p className="max-w-prose text-sm text-muted-foreground">{body}</p>
-        {!inBuilder && !session ? (
-          <p className="text-sm text-muted-foreground">{copy.signIn}</p>
-        ) : null}
+        {body ? <p className="max-w-prose text-sm text-muted-foreground">{body}</p> : null}
       </div>
 
       {loading ? (
@@ -208,15 +276,8 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
         </div>
       ) : null}
 
-      {pending ? (
-        <div className="mt-6 rounded-[6px] border border-border/60 bg-muted/30 p-4 text-center">
-          <p className="text-sm font-medium text-foreground">{copy.pendingTitle}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{copy.pendingBody}</p>
-        </div>
-      ) : null}
-
-      {showAccessEnd && summary.kind !== "none" && !loading ? (
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      {showAccessEnd && hasAccess ? (
+        <div className={reference ? "mt-6 grid gap-3 sm:grid-cols-2" : "mt-6 grid gap-3"}>
           <div className="rounded-[6px] border border-border/60 bg-muted/20 p-4">
             <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               <CalendarCheck className="h-3.5 w-3.5" aria-hidden />
@@ -242,22 +303,18 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
                 <span className="text-xs text-muted-foreground">{copy.daysLeft(left)}</span>
               ) : null}
             </div>
+            {amount ? <p className="mt-2 text-sm text-muted-foreground">{amount}</p> : null}
           </div>
 
-          <div className="rounded-[6px] border border-border/60 bg-muted/20 p-4">
-            <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              <FileText className="h-3.5 w-3.5" aria-hidden />
-              {copy.reference}
+          {reference ? (
+            <div className="rounded-[6px] border border-border/60 bg-muted/20 p-4">
+              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                <FileText className="h-3.5 w-3.5" aria-hidden />
+                {copy.reference}
+              </div>
+              <p className="mt-2 break-all font-mono text-sm text-foreground">{reference}</p>
             </div>
-            <p className="mt-2 break-all font-mono text-sm text-foreground">
-              {showReference ? (summary.reference ?? "-") : "-"}
-            </p>
-            {summary.amountCents !== null && summary.currency ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {formatMoney(summary.amountCents, summary.currency, lang)}
-              </p>
-            ) : null}
-          </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -286,15 +343,24 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
             </AppLink>
           </Button>
         ) : null}
-        {showOrdersLink ? (
+        {showOrdersLink && state !== "guest" ? (
           <Button asChild variant="outline" className="h-12 rounded-[6px]">
             {/* Zamówienia i historia płatności to od 06.08 jedna strona (§11). */}
             <Link to="/profile/payments">{copy.orders}</Link>
           </Button>
         ) : null}
-        <Button asChild variant="ghost" className="h-12 rounded-[6px]">
-          <Link to="/profile">{copy.profile}</Link>
-        </Button>
+        {state === "guest" ? (
+          <Button asChild className="h-12 rounded-[6px]">
+            {/* Po zalogowaniu czytelnik wraca na tę stronę. */}
+            <Link to="/login" search={{ next: currentPath() }}>
+              {copy.signIn}
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild variant="ghost" className="h-12 rounded-[6px]">
+            <Link to="/profile">{copy.profile}</Link>
+          </Button>
+        )}
       </div>
 
       {showSecureNote ? (

@@ -23,6 +23,8 @@ interface ContactFormProps {
   successMessage?: string;
   lang?: Lang;
   cls?: string;
+  /** Stałe id bloku - po nim automatyzacje rozpoznają formularz. */
+  formId?: string;
 }
 
 const CONTACT_L = {
@@ -64,6 +66,7 @@ export function ContactFormView({
   successMessage,
   lang = "pl",
   cls,
+  formId,
 }: ContactFormProps) {
   const t = CONTACT_L[lang];
   const submit = useServerFn(submitContactMessage);
@@ -72,7 +75,7 @@ export function ContactFormView({
   const [phone, setPhone] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [consent, setConsent] = useState(!requireConsent);
+  const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "err">("idle");
   const [errMsg, setErrMsg] = useState("");
 
@@ -96,7 +99,10 @@ export function ContactFormView({
           phone: phone.trim() || undefined,
           subject: subject.trim() || undefined,
           message: message.trim(),
-          consent,
+          // Bez pola zgody nikt jej nie udzielił - rejestr dostaje `false`.
+          consent: requireConsent && consent,
+          optionalFields: requireConsent ? undefined : ["consent"],
+          formId,
           lang,
           source: typeof window !== "undefined" ? window.location.pathname : undefined,
           pageUrl: typeof window !== "undefined" ? window.location.href : undefined,
@@ -113,7 +119,7 @@ export function ContactFormView({
       setPhone("");
       setSubject("");
       setMessage("");
-      if (requireConsent) setConsent(false);
+      setConsent(false);
     } catch {
       setStatus("err");
       setErrMsg(t.error);
@@ -127,7 +133,9 @@ export function ContactFormView({
       {title ? (
         <h2 className="font-serif text-xl md:text-2xl font-bold text-foreground">{title}</h2>
       ) : null}
-      {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      {description ? (
+        <p className="mt-1 text-sm text-muted-foreground whitespace-pre-line">{description}</p>
+      ) : null}
       <form onSubmit={onSubmit} className="mt-4 space-y-3">
         <div className="grid gap-3 md:grid-cols-2">
           <label className="block text-xs text-muted-foreground">

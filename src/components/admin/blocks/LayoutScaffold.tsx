@@ -89,12 +89,7 @@ function Cover({
 // Meta bar zgodny 1:1 z <PostOverlayMeta /> (public): ikona + etykieta,
 // bez separatorów "|" i bez ikon social. Kolor/rozmiar via klasy nadrzędne.
 function ScaffoldMetaPreview() {
-  const { i18n } = useTranslation();
-  const lang = (i18n.language ?? "").startsWith("en") ? "en" : "pl";
-  const L = {
-    pl: { by: "Autor", published: "Opublikowano", read: "X min czytania", name: "Imię Nazwisko" },
-    en: { by: "By", published: "Published", read: "X min read", name: "First Last" },
-  }[lang];
+  const { t } = useTranslation();
   return (
     <>
       <span className="inline-flex items-center gap-1.5">
@@ -109,8 +104,8 @@ function ScaffoldMetaPreview() {
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c0-4 4-7 8-7s8 3 8 7" />
         </svg>
-        <span className="opacity-80">{L.by}</span>
-        <span className="font-medium underline">{L.name}</span>
+        <span className="opacity-80">{t("admin.layoutScaffold.meta.by")}</span>
+        <span className="font-medium underline">{t("admin.layoutScaffold.meta.name")}</span>
       </span>
       <span className="inline-flex items-center gap-1.5">
         <svg
@@ -124,7 +119,7 @@ function ScaffoldMetaPreview() {
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
-        <span className="opacity-80">{L.published}:</span>
+        <span className="opacity-80">{t("admin.layoutScaffold.meta.published")}</span>
         <span>DD/MM/YYYY</span>
       </span>
       <span className="inline-flex items-center gap-1.5">
@@ -139,7 +134,7 @@ function ScaffoldMetaPreview() {
           <circle cx="12" cy="12" r="9" />
           <path d="M12 7v5l3 2" />
         </svg>
-        <span>{L.read}</span>
+        <span>{t("admin.layoutScaffold.meta.readingTime")}</span>
       </span>
     </>
   );

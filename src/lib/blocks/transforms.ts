@@ -61,7 +61,10 @@ function sourceText(block: Block, withCite = true): string {
     }
     case "quote":
     case "pullquote":
-      return [strip(String(block.data.text ?? "")), withCite && strip(String(block.data.cite ?? ""))]
+      return [
+        strip(String(block.data.text ?? "")),
+        withCite && strip(String(block.data.cite ?? "")),
+      ]
         .filter(Boolean)
         .join("\n");
     case "callout":
@@ -205,9 +208,11 @@ function convertBlock(block: Block, to: BlockType): Block[] | null {
 
   switch (to) {
     case "paragraph": {
-      // Lista -> osobny akapit z każdej pozycji (jak w Gutenbergu).
-      if (block.type === "list") {
-        const blocks = listItems(block).map((html) => ({
+      // Lista -> osobny akapit z każdej pozycji (jak w Gutenbergu); kod HTML
+      // tak samo, bo jeden akapit nie pomieści kilku znaczników <p>.
+      if (block.type === "list" || block.type === "html") {
+        const lines = block.type === "list" ? listItems(block) : inlineLines(block);
+        const blocks = lines.map((html) => ({
           id: newBlockId(),
           type: "paragraph" as const,
           data: { html },
@@ -230,8 +235,10 @@ function convertBlock(block: Block, to: BlockType): Block[] | null {
           id: newBlockId(),
           type: "heading",
           data: {
-            level: block.type === "heading" ? Number(block.data.level ?? 2) : 2,
-            text: inline,
+            level: 2,
+            // Wiersze, nie `inline`: kilka akapitów w jednym bloku zostawiało
+            // w środku nagłówka osierocone `</p><p>`.
+            text: inlineLines(block).join("<br>"),
             anchor: "",
           },
         },

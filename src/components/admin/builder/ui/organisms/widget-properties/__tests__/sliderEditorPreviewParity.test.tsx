@@ -28,6 +28,16 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
+vi.mock("@/hooks/useAuth", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useRequiredTenant: () => "tenant-test",
+}));
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  const { serverFnStubModule } = await import("@/test/serverFnHarness");
+  return { ...actual, ...serverFnStubModule(), useServerFn: () => async () => ({}) };
+});
+
 import { SliderEditor } from "../SliderEditor";
 
 const ITEM = {
@@ -45,10 +55,8 @@ function renderEditor(content: WidgetContent, lang: "pl" | "en" = "pl") {
   const setContent = vi.fn<(k: string, v: Json) => void>();
   const view = render(
     <QueryClientProvider client={qc}>
-      {/* source="posts" - lista slajdów ręcznych (ImageSlot) wymaga kontekstu
-          tenanta, a przedmiotem testu jest wyłącznie podgląd na żywo. */}
       <SliderEditor
-        c={{ source: "posts", items: [ITEM], ...content }}
+        c={{ source: "manual", items: [ITEM], ...content }}
         lang={lang}
         setContent={setContent}
       />

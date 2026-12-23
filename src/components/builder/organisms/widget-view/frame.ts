@@ -287,17 +287,4 @@ export function getStrArr(c: WidgetContent, k: string): string[] {
 /** Etykieta, z którą powstaje widget „Newsletter" w wariantach z ikoną. */
 export const NEWSLETTER_ICON_LABEL = { pl: "Zapisz się", en: "Subscribe" } as const;
 
-export function normalizeNewsletterVariant(value: string): string {
-  switch (value) {
-    case "sama ikona":
-      return "icon-only";
-    case "ikona + tekst":
-      return "icon";
-    case "inline (email + przycisk)":
-      return "inline";
-    case "karta z formularzem":
-      return "card";
-    default:
-      return value;
-  }
-}
+export { normalizeNewsletterVariant } from "@/lib/builder/newsletterVariant";

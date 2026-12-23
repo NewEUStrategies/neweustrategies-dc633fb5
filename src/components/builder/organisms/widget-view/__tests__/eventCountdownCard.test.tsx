@@ -15,6 +15,7 @@ const db = vi.hoisted(() => ({
   rsvp: [] as unknown[],
 }));
 
+vi.mock("react-i18next", async () => (await import("@/test/i18nReal")).reactI18nextMock("pl"));
 vi.mock("@/integrations/supabase/client", () => {
   const makeBuilder = () => {
     const b: Record<string, unknown> = {};
@@ -38,6 +39,8 @@ import { EventCountdownCardView } from "../EventCountdownCardView";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { __openMotionGateForTests, __resetMotionGateForTests } from "@/lib/performance/motionGate";
 import type { WidgetContent } from "@/lib/builder/types";
+// Za widokami: słownik panelu nie może wczytać się przed atrapą react-i18next.
+import "@/lib/i18n-builder";
 
 function wrap(ui: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -233,9 +236,8 @@ describe("EventCountdownCardView - brak celu odliczania", () => {
         </BuilderModeProvider>
       </QueryClientProvider>,
     );
-    expect(
-      screen.getByText("Set the countdown date (or pick an event) in the widget panel."),
-    ).toBeInTheDocument();
+    // Panel mowi jezykiem redaktora (PL), choc tresc strony jest po angielsku.
+    expect(screen.getByText("Ustaw datę odliczania w panelu widgetu.")).toBeInTheDocument();
   });
 });
 

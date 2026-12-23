@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { WidgetContent } from "@/lib/builder/types";
-import { useUsedPostIds } from "@/lib/builder/usedPostIds";
+import { usePagePosts } from "@/lib/builder/usedPostIds";
 import { AppLink } from "@/components/atoms/AppLink";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import {
@@ -9,7 +9,7 @@ import {
   resolveAuthorDisplay,
   type AuthorDisplay,
 } from "@/lib/builder/authorDisplay";
-import { dedupeAndSlice, type Lang } from "@/lib/builder/postListQuery";
+import type { Lang } from "@/lib/builder/postListQuery";
 import { WidgetStyleSheet, WIDGET_SHEET_PRECEDENCE } from "./widgetStyleSheets";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import {
@@ -42,7 +42,17 @@ function str(c: WidgetContent, key: string, dflt = ""): string {
   return typeof v === "string" ? v : dflt;
 }
 
-export function NewsTickerView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+const NO_POSTS: readonly TickerPost[] = [];
+
+export function NewsTickerView({
+  c,
+  lang,
+  widgetId,
+}: {
+  c: WidgetContent;
+  lang: Lang;
+  widgetId?: string;
+}) {
   const badge =
     str(c, `badge_${lang}`) || str(c, "badge_pl") || (lang === "pl" ? "Najnowsze" : "Latest");
   const displayLimit = newsTickerDisplayLimit(c);
@@ -52,24 +62,14 @@ export function NewsTickerView({ c, lang }: { c: WidgetContent; lang: Lang }) {
   const uniqueOnPage = bool(c, "uniqueOnPage", false);
   const direction = str(c, "direction", "vertical") || "vertical";
 
-  const used = useUsedPostIds();
   const { data, isLoading } = useQuery(newsTickerQueryOptions(c, lang));
-  const fetched: TickerPost[] = data ?? [];
 
-  const [excludeIds, setExcludeIds] = useState<readonly string[]>([]);
-  useEffect(() => {
-    if (!uniqueOnPage) return;
-    setExcludeIds(used.getSnapshot());
-  }, [uniqueOnPage, used, data]);
-
-  const rows: TickerPost[] = uniqueOnPage
-    ? dedupeAndSlice(fetched, excludeIds, displayLimit)
-    : fetched.slice(0, displayLimit);
-
-  const visibleIdsKey = rows.map((r) => r.id).join(",");
-  useEffect(() => {
-    if (visibleIdsKey) used.register(visibleIdsKey.split(","));
-  }, [visibleIdsKey, used]);
+  const rows = usePagePosts({
+    widgetId,
+    rows: data ?? NO_POSTS,
+    limit: displayLimit,
+    unique: uniqueOnPage,
+  });
 
   const title = (p: TickerPost) =>
     (lang === "pl" ? p.title_pl : p.title_en) || p.title_pl || p.title_en || "-";

@@ -5,6 +5,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import "@/test/i18nReal";
 import { DynamicTagWidget } from "../DynamicTagWidgets";
 import { CurrentPostProvider, type CurrentPostCtx } from "@/lib/content-model/postContext";
 import type { WidgetNode, WidgetType } from "@/lib/builder/types";
@@ -198,7 +199,30 @@ describe("dynamic-tag widgets with full context", () => {
       />,
     );
     expect(container.textContent).toContain("Tag: NATO");
-    expect(container.textContent).toContain("9");
+    expect(container.textContent).toContain("9 wpisów");
+  });
+
+  it.each([
+    [1, "pl", "1 wpis"],
+    [2, "pl", "2 wpisy"],
+    [5, "pl", "5 wpisów"],
+    [22, "pl", "22 wpisy"],
+    [1, "en", "1 post"],
+    [2, "en", "2 posts"],
+  ] as const)("archive-title odmienia liczbę wpisów: %i (%s)", (count, lang, expected) => {
+    renderTag(<DynamicTagWidget node={node("archive-title")} lang={lang} />, {
+      ...FULL,
+      archive: { type: "tag", label: "NATO", count },
+    });
+    expect(screen.getByText(expected)).toBeTruthy();
+  });
+
+  it("okruszki bez „Start” ukrywają stronę główną", () => {
+    const { container } = renderTag(
+      <DynamicTagWidget node={node("post-breadcrumbs", { showHome: false })} lang="pl" />,
+    );
+    expect(container.textContent).not.toContain("Start");
+    expect(container.textContent).toContain("Tytuł");
   });
 
   // Zaszyta próbka "Przykładowe archiwum / 12 wpisów" była widoczna także

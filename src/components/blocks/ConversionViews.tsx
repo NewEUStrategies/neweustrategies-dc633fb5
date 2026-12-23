@@ -286,7 +286,9 @@ export function BannerImageView({
             </h2>
           ) : null}
           {description ? (
-            <p className={`text-sm md:text-base leading-relaxed ${subCls}`}>{description}</p>
+            <p className={`text-sm md:text-base leading-relaxed whitespace-pre-line ${subCls}`}>
+              {description}
+            </p>
           ) : null}
           {ctaLabel && ctaHref ? (
             <AppLink
@@ -398,7 +400,9 @@ export function VideoHeroView({
             </h2>
           ) : null}
           {subtitle ? (
-            <p className="text-base md:text-lg leading-relaxed text-white/90">{subtitle}</p>
+            <p className="text-base md:text-lg leading-relaxed text-white/90 whitespace-pre-line">
+              {subtitle}
+            </p>
           ) : null}
           {ctaLabel && ctaHref ? (
             <div className="pt-2">

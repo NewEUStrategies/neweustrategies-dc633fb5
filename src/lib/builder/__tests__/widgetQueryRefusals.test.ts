@@ -94,25 +94,30 @@ afterEach(() => {
 });
 
 describe("lista wydarzen: trzy zakresy czasu", () => {
-  it("upcoming pyta o przyszlosc rosnaco, past o przeszlosc malejaco, all bez filtra czasu", async () => {
+  it("wydarzenie trwajace jest nadchodzace az do konca, minione dopiero po nim", async () => {
     db().setResponse("events", () => ok([]));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T09:00:00.000Z"));
+    // Bez `ends_at` granica to poczatek dzisiejszego dnia w strefie serwisu.
+    const dzis = "2026-12-21T23:00:00.000Z";
 
     await run(eventsListQueryOptions({ scope: "upcoming" }, "pl"));
     const upcoming = db().lastChain("events");
-    expect(upcoming?.has("gte")).toBe(true);
-    expect(upcoming?.has("lt")).toBe(false);
+    expect(upcoming?.argsOf("or")).toEqual([
+      `ends_at.gt.2026-12-22T09:00:00.000Z,and(ends_at.is.null,starts_at.gte.${dzis})`,
+    ]);
     expect(ascendingOf(upcoming)).toBe(true);
 
     await run(eventsListQueryOptions({ scope: "past" }, "pl"));
     const past = db().lastChain("events");
-    expect(past?.has("lt")).toBe(true);
-    expect(past?.has("gte")).toBe(false);
+    expect(past?.argsOf("or")).toEqual([
+      `ends_at.lte.2026-12-22T09:00:00.000Z,and(ends_at.is.null,starts_at.lt.${dzis})`,
+    ]);
     expect(ascendingOf(past)).toBe(false);
 
     await run(eventsListQueryOptions({ scope: "all" }, "pl"));
     const all = db().lastChain("events");
-    expect(all?.has("gte")).toBe(false);
-    expect(all?.has("lt")).toBe(false);
+    expect(all?.has("or")).toBe(false);
     expect(ascendingOf(all)).toBe(false);
   });
 
@@ -126,12 +131,12 @@ describe("lista wydarzen: trzy zakresy czasu", () => {
 
     const wczesniej = eventsListQueryOptions({ scope: "upcoming" }, "pl");
     await run(wczesniej);
-    expect(db().lastChain("events")?.argsOf("gte")?.[1]).toBe("2026-03-01T12:00:00.000Z");
+    expect(db().lastChain("events")?.argsOf("or")?.[0]).toContain("2026-03-01T12:00:00.000Z");
 
     vi.setSystemTime(new Date("2026-06-01T12:00:00.000Z"));
     const pozniej = eventsListQueryOptions({ scope: "upcoming" }, "pl");
     await run(pozniej);
-    expect(db().lastChain("events")?.argsOf("gte")?.[1]).toBe("2026-06-01T12:00:00.000Z");
+    expect(db().lastChain("events")?.argsOf("or")?.[0]).toContain("2026-06-01T12:00:00.000Z");
 
     // Klucz sie NIE zmienil, mimo trzech miesiecy roznicy.
     expect(pozniej.queryKey).toEqual(wczesniej.queryKey);

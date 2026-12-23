@@ -44,7 +44,7 @@ import { WidgetView as ServerWidgetView } from "./WidgetView";
 import * as LucideIcons from "@/lib/lucide-shim";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { contentIcon } from "@/lib/icons/contentIcon";
-import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss, safeUrl } from "@/lib/sanitizePure";
+import { sanitizeHtmlId, sanitizeCssClass, scopeCustomCss } from "@/lib/sanitizePure";
 import { useInView } from "@/hooks/use-in-view";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { hoverCss } from "@/lib/builder/hoverCss";
@@ -72,8 +72,9 @@ import { resolveGlobalWidgetInstance, useGlobalWidgetNode } from "@/lib/builder/
 import { processWidgetFootnotes } from "@/lib/footnotes";
 import { useTheme } from "@/components/ThemeProvider";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
-import { AppLink } from "@/components/atoms/AppLink";
+import { LinkOrText } from "@/components/atoms/LinkOrText";
 import { asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
+import { realHref } from "@/lib/content/linkAddress";
 import {
   styleToCSS,
   getWidgetFrameStyle,
@@ -90,6 +91,7 @@ import {
   NewsletterForm as NewsletterFormLive,
   RichHtmlView,
 } from "./widget-view/lazyWidgets";
+import { NewsletterTrigger } from "./widget-view/NewsletterTrigger";
 import { MegaMenu, type MegaMenuConfig } from "@/components/megaMenu/MegaMenu";
 import { SiteMenu } from "@/components/menu/SiteMenu";
 import { renderSimpleWidget, ResizableBox } from "./widget-view/SimpleWidgets";
@@ -649,14 +651,20 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       // (bez wysyłki do bazy).
       const tKey = `title_${lang}`;
       const title = pickI18n(c, "title", lang) || "Newsletter";
-      const variant = normalizeNewsletterVariant(getStr(c, "variant") || "icon");
+      const variant = normalizeNewsletterVariant(c.variant);
+      const dialogProps = {
+        title,
+        lang,
+        source: `widget:${node.id}`,
+        config: newsletterFormConfig(c),
+      };
       const iconName = getStr(c, "iconName") || "Mail";
       // Nazwa z wybieraka ikon (kebab-case) też się renderuje; pudełko `w-5 h-5`.
       const IconCmp = contentIcon(iconName, LucideIcons.Mail, 20);
 
       // Warianty kompaktowe nie mają formularza - to sam trigger. Tu inline
-      // edycja tytułu jest możliwa i zostaje. Publicznie trigger jest kotwicą,
-      // w kanwie zwykłym elementem (klik nie może nawigować po edytorze).
+      // edycja tytułu jest możliwa i zostaje. Publicznie trigger otwiera okienko
+      // z formularzem, w kanwie jest zwykłym elementem (klik zaznacza widget).
       if (variant === "minimal") {
         const minimalCls =
           "inline-flex items-center text-sm font-medium leading-none border-b border-dashed border-foreground/30";
@@ -670,13 +678,18 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
               className={minimalCls}
               placeholder="Newsletter…"
             />
-          ) : (
-            <span
-              style={compactRowStyle}
-              className={`${minimalCls} hover:border-brand transition cursor-pointer`}
-            >
+          ) : editable ? (
+            <span style={compactRowStyle} className={minimalCls}>
               {title}
             </span>
+          ) : (
+            <NewsletterTrigger
+              {...dialogProps}
+              style={compactRowStyle}
+              className={`${minimalCls} hover:border-brand transition`}
+            >
+              {title}
+            </NewsletterTrigger>
           ),
         );
       }
@@ -733,15 +746,14 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           );
         }
         return wrap(
-          <a
-            href="#newsletter"
+          <NewsletterTrigger
+            {...dialogProps}
             className={triggerCls}
             style={{ ...compactRowStyle, ...(withLabel ? {} : (tileStyle ?? {})) }}
-            title={title}
-            aria-label={withLabel ? undefined : title}
+            iconOnly={!withLabel}
           >
             {triggerInner}
-          </a>,
+          </NewsletterTrigger>,
         );
       }
 
@@ -750,8 +762,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
         <NewsletterFormPreviewable
           lang={lang}
           variant={variant === "inline" ? "inline" : "card"}
-          source={`widget:${node.id}`}
-          widgetConfig={newsletterFormConfig(c)}
+          source={dialogProps.source}
+          widgetConfig={dialogProps.config}
           previewMode={editable}
         />
       );
@@ -789,7 +801,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const titleWeight = getStr(c, "titleWeight");
       const subtitleSizePx = getNum(c, "subtitleSizePx", 0);
       const subtitleWeight = getStr(c, "subtitleWeight");
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const iconName = getStr(c, "iconName");
       const iconPos = getStr(c, "iconPosition") || "left";
@@ -891,20 +903,19 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           ? subtitleWeight
           : "var(--td-pe-weight, 400)") as React.CSSProperties["fontWeight"],
       };
+      // Bez treści nie ma czego publikować: pusty <h2> psuje spis nagłówków
+      // czytnika ekranu, a link bez nazwy jest nie do użycia.
+      const hasTitle = Boolean(text.trim() || Icon);
+      if (!canEdit && !hasTitle && !subtitle) return wrap(null);
       const block = (
         <div className="space-y-1">
-          {href ? (
-            <AppLink
-              href={href}
-              target={target}
-              rel={target === "_blank" ? "noopener noreferrer" : undefined}
-              className="hover:opacity-80 transition"
-            >
+          {href && hasTitle ? (
+            <LinkOrText href={href} target={target} className="hover:opacity-80 transition">
               {titleRow}
-            </AppLink>
-          ) : (
+            </LinkOrText>
+          ) : hasTitle || canEdit ? (
             titleRow
-          )}
+          ) : null}
           {subtitle && (
             <p className="text-muted-foreground" style={subtitleStyle}>
               {subtitle}
@@ -955,7 +966,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
     case "button": {
       const key = `label_${lang}`;
       const label = pickI18n(c, "label", lang);
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const variant = getStr(c, "variant") || "primary";
       const size = getStr(c, "size") || "md";
@@ -1010,6 +1021,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       }
       const hasBtnStyle = Object.keys(btnStyle).length > 0;
       const Icon = iconName ? contentIcon(iconName, null, 14) : null;
+      if (!canEdit && !label.trim() && !Icon) return wrap(null);
       const inner = canEdit ? (
         <span className={cls} style={hasBtnStyle ? btnStyle : undefined}>
           {Icon && <Icon size={14} />}
@@ -1021,16 +1033,15 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           />
         </span>
       ) : (
-        <AppLink
+        <LinkOrText
           href={href}
           target={target}
-          rel={target === "_blank" || href.startsWith("http") ? "noopener noreferrer" : undefined}
           className={cls}
           style={hasBtnStyle ? btnStyle : undefined}
         >
           {Icon && <Icon size={14} />}
           {label}
-        </AppLink>
+        </LinkOrText>
       );
       const resizable = (
         <ResizableBox
@@ -1071,7 +1082,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
     case "nav-link": {
       const key = `label_${lang}`;
       const label = pickI18n(c, "label", lang);
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const target = getStr(c, "target") === "blank" ? "_blank" : undefined;
       const variant = getStr(c, "variant") || "text";
       const iconName = getStr(c, "iconName");
@@ -1100,16 +1111,12 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           </span>,
         );
       }
+      if (!label.trim() && !iconEl) return wrap(null);
       return wrap(
-        <AppLink
-          href={href}
-          target={target}
-          rel={target === "_blank" || href.startsWith("http") ? "noopener noreferrer" : undefined}
-          className={cls}
-        >
+        <LinkOrText href={href} target={target} className={cls}>
           {iconEl}
           {label}
-        </AppLink>,
+        </LinkOrText>,
       );
     }
     case "mega-menu": {
@@ -1131,7 +1138,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const title = pickI18n(c, "title", lang);
       const subtitle = pickI18n(c, "subtitle", lang);
       const cta = pickI18n(c, "cta", lang);
-      const href = safeUrl(getStr(c, "href"));
+      const href = realHref(c.href);
       const variant = getStr(c, "variant") || "default";
       const align = getStr(c, "align") || "between";
       const containerCls =
@@ -1178,13 +1185,13 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           placeholder="Etykieta…"
         />
       ) : (
-        <AppLink
+        <LinkOrText
           href={href}
           className={`${ctaBtnCls} hover:opacity-90 transition`}
           style={hasBtnStyle ? ctaBtnStyle : undefined}
         >
           {cta}
-        </AppLink>
+        </LinkOrText>
       );
       const ctaBtn = (
         <ResizableBox
@@ -1212,11 +1219,11 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
                   placeholder={lang === "pl" ? "Nagłówek CTA…" : "CTA heading…"}
                 />
               ) : (
-                <h3 className="font-display text-2xl">{title}</h3>
+                title && <h3 className="font-display text-2xl">{title}</h3>
               )}
               {subtitle && <p className="text-sm opacity-80">{subtitle}</p>}
             </div>
-            {ctaBtn}
+            {canEdit || cta.trim() ? ctaBtn : null}
           </div>
         </div>,
       );

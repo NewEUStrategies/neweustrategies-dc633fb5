@@ -72,6 +72,7 @@ const SPLIT_WIDGETS = [
   "AccountMenuWidget",
   "SpeakersWidget",
   "TeamMemberWidget",
+  "TestimonialWidget",
   "TeamMemberGridWidget",
   "AuthorProfileCardWidget",
   "TravelRouteCardView",

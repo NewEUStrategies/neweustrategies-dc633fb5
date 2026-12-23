@@ -19,3 +19,11 @@ export const contactTextSchema = z.object({
   subject: z.string().trim().max(CONTACT_FIELD_LIMITS.subject).optional(),
   message: z.string().trim().min(1).max(CONTACT_FIELD_LIMITS.message),
 });
+
+/**
+ * Pola, które redaktor może w formularzu ukryć albo uczynić nieobowiązkowymi,
+ * choć domyślnie serwer ich wymaga. Adresu e-mail tu nie ma: to jedyny kanał
+ * odpowiedzi i klucz kontaktu w CRM.
+ */
+export const CONTACT_OPTIONAL_FIELDS = ["name", "message", "consent"] as const;
+export type ContactOptionalField = (typeof CONTACT_OPTIONAL_FIELDS)[number];

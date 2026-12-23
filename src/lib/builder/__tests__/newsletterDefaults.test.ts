@@ -6,7 +6,7 @@ describe("newsletter widget defaults", () => {
     const defaults = WIDGETS.find((widget) => widget.type === "newsletter")?.defaults();
 
     expect(defaults).toMatchObject({
-      requireEmail: "1",
+      variant: "card",
       showFirstName: "1",
       showLastName: "1",
       showCompany: "1",

@@ -4,6 +4,8 @@ import { useBuilderImageSlot } from "./imageSlotContext";
 // autoplay, drag), and each variant renders the slides differently.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { AngleChevron } from "./sectionLabelVariants";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { profileHref } from "@/lib/profile/profileHref";
@@ -1005,15 +1007,16 @@ export function SliderRender({ config, lang, preview = false, lcp }: RenderProps
   // Hooks nawigacji PRZED wczesnym returnem pustego slidera - React wymaga
   // identycznej kolejności hooków w kazdym renderze (rules-of-hooks).
   const router = useRouter({ warn: false });
+  const { t } = useTranslation();
 
   if (items.length === 0) {
     return (
-      <div
-        className="w-full flex items-center justify-center bg-muted/40 border border-dashed border-border text-xs text-muted-foreground"
+      <CanvasHint
+        className="flex w-full items-center justify-center"
         style={{ aspectRatio: ratio.replace("/", " / "), borderRadius: rounded }}
       >
-        {lang === "en" ? "Add images to the slider" : "Dodaj obrazki do slidera"}
-      </div>
+        {t("builder.canvasHint.sliderEmpty")}
+      </CanvasHint>
     );
   }
 

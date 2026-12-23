@@ -33,7 +33,7 @@ import { safeImageUrl, hardenStyleCss } from "@/lib/sanitize";
 import { floatingPlaceholder } from "@/components/ui/floating-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { trackFormConversion } from "@/lib/analytics/conversions";
-import { CONTACT_FIELD_LIMITS } from "@/lib/forms/contactLimits";
+import { CONTACT_FIELD_LIMITS, type ContactOptionalField } from "@/lib/forms/contactLimits";
 import { legibleConsentFontPx } from "@/lib/forms/consentTypography";
 import { CharacterCounter } from "@/components/forms/CharacterCounter";
 
@@ -131,9 +131,23 @@ function renderConsentText(text: string): ReactNode {
   return <>{out}</>;
 }
 
-export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
+export function ContactFormView({
+  data,
+  lang,
+  widgetId,
+}: {
+  data: Cfg;
+  lang: Lang;
+  /**
+   * Stałe id węzła widgetu, wysyłane jako `form_id`. `useId` zależy od układu
+   * strony, więc warunek automatyzacji na konkretny formularz przestawał
+   * pasować po jej przebudowie.
+   */
+  widgetId?: string;
+}) {
   const t = T[lang];
   const submit = useServerFn(submitContactMessage);
+  // Tylko do identyfikatorów w HTML-u.
   const formId = useId();
   const [status, setStatus] = useState<"idle" | "sending" | "ok" | "err">("idle");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -146,8 +160,9 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   const variant = s(data, "variant", "card");
   const title = s(data, `title_${lang}`);
   const subtitle = s(data, `subtitle_${lang}`);
-  const submitLabel = s(data, `submitLabel_${lang}`, lang === "pl" ? "Wyślij" : "Send");
-  const successMsg = s(data, `successMsg_${lang}`, lang === "pl" ? "Wysłano!" : "Sent!");
+  // Wyczyszczone pole w panelu zapisuje pusty tekst - to też „użyj domyślnego".
+  const submitLabel = s(data, `submitLabel_${lang}`).trim() || (lang === "pl" ? "Wyślij" : "Send");
+  const successMsg = s(data, `successMsg_${lang}`).trim() || (lang === "pl" ? "Wysłano!" : "Sent!");
   const iconUrl = s(data, "iconUrl");
   // Pole „newsletter" (I9d-Y2b): etykieta pusta albo domyślna (rejestr
   // buildera kopiował ją do treści strony) = pełna treść zgody (b, bez
@@ -159,22 +174,22 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
   const legacyShowName = data.showName === undefined ? null : bool(data, "showName", true);
   const showFirstName = bool(data, "showFirstName", legacyShowName ?? true);
   const showLastName = bool(data, "showLastName", legacyShowName ?? true);
-  const showEmail = bool(data, "showEmail", true);
   const showPhone = bool(data, "showPhone");
   const showCompany = bool(data, "showCompany");
   const showSubject = bool(data, "showSubject", true);
   const showMessage = bool(data, "showMessage", true);
-  // per-field "wymagane" (spójne z tabelą form_field_policies)
+  // per-field "wymagane" (spójne z tabelą form_field_policies). Adres e-mail
+  // nie ma przełączników: to jedyny kanał odpowiedzi i serwer zawsze go
+  // wymaga, więc dawne `showEmail`/`requireEmail` w treści nic nie znaczą.
   const requireFirstName = bool(data, "requireFirstName", true);
   const requireLastName = bool(data, "requireLastName", false);
-  const requireEmail = bool(data, "requireEmail", true);
   const requirePhone = bool(data, "requirePhone", false);
   const requireCompany = bool(data, "requireCompany", false);
   const requireSubject = bool(data, "requireSubject", false);
   const requireMessage = bool(data, "requireMessage", true);
   const requireConsent = bool(data, "requireConsent", true);
   const showNewsletter = bool(data, "showNewsletterOptIn");
-  const consentTextRaw = s(data, `consentText_${lang}`, t.consent);
+  const consentTextRaw = s(data, `consentText_${lang}`).trim() || t.consent;
 
   // Per-field label / placeholder overrides (fall back to defaults from `t`).
   const L = {
@@ -212,10 +227,6 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     "solid" | "outline" | "ghost" | "gradient";
   const buttonSize = s(data, "buttonSize", "md") as "sm" | "md" | "lg";
 
-  // `recipient` (widget override) is intentionally ignored client-side; the
-  // server resolves the admin address from trusted contact_form_settings.
-  const _unusedRecipient = s(data, "recipient");
-  void _unusedRecipient;
   const bgLight = s(data, "bgLight");
   const bgDark = s(data, "bgDark");
   const textColor = s(data, "textColor");
@@ -299,7 +310,9 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     if ((fd.get("website") as string)?.length) return; // honeypot
     const firstName = String(fd.get("firstName") ?? "").trim();
     const lastName = String(fd.get("lastName") ?? "").trim();
-    const rodoGiven = fd.get("consent") === "on";
+    // Zgoda istnieje tylko wtedy, gdy osoba widziała pole i je zaznaczyła
+    // (art. 7 ust. 1 RODO). Formularz bez pola wysyła `false`.
+    const rodoGiven = requireConsent && fd.get("consent") === "on";
     const newsletterGiven = showNewsletter && newsletterOptIn;
     const consents: Array<{
       key: string;
@@ -318,7 +331,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     const requiredMap: Record<string, boolean> = {
       firstName: showFirstName && requireFirstName,
       lastName: showLastName && requireLastName,
-      email: showEmail && requireEmail,
+      email: true,
       phone: showPhone && requirePhone,
       company: showCompany && requireCompany,
       subject: showSubject && requireSubject,
@@ -327,6 +340,11 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
     const requiredFields = Object.entries(requiredMap)
       .filter(([, v]) => v)
       .map(([k]) => k);
+    const optionalFields: ContactOptionalField[] = [
+      ...(requiredMap.firstName || requiredMap.lastName ? [] : (["name"] as const)),
+      ...(requiredMap.message ? [] : (["message"] as const)),
+      ...(requireConsent ? [] : (["consent"] as const)),
+    ];
     const payload = {
       name: [firstName, lastName].filter(Boolean).join(" "),
       firstName: firstName || undefined,
@@ -336,28 +354,28 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
       company: String(fd.get("company") ?? "").trim() || undefined,
       subject: String(fd.get("subject") ?? "").trim() || undefined,
       message: String(fd.get("message") ?? "").trim(),
-      consent: rodoGiven || !requireConsent,
+      consent: rodoGiven,
       newsletterOptIn: newsletterGiven,
       lang,
       // `recipient` is intentionally omitted from the payload - see
       // contact.functions.ts, the admin address is resolved server-side to
       // prevent open email relay abuse.
       source: typeof window !== "undefined" ? window.location.pathname : undefined,
-      formId: formId,
+      formId: widgetId || undefined,
       formName: title || undefined,
       pageUrl: typeof window !== "undefined" ? window.location.href : undefined,
       referer: typeof document !== "undefined" ? document.referrer || undefined : undefined,
       consents,
       requiredFields,
+      optionalFields: optionalFields.length ? optionalFields : undefined,
       custom: collectCustomValues(customFields, fd),
     };
 
     const errs: Record<string, string> = {};
     if (requiredMap.firstName && !firstName) errs.firstName = t.required;
     if (requiredMap.lastName && !lastName) errs.lastName = t.required;
-    if (requiredMap.email && !payload.email) errs.email = t.required;
-    else if (showEmail && payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email))
-      errs.email = t.invalidEmail;
+    if (!payload.email) errs.email = t.required;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) errs.email = t.invalidEmail;
     if (requiredMap.phone && !payload.phone) errs.phone = t.required;
     if (requiredMap.company && !payload.company) errs.company = t.required;
     if (requiredMap.subject && !payload.subject) errs.subject = t.required;
@@ -377,7 +395,7 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
       await submit({ data: payload });
       setStatus("ok");
       // Konwersja liczy się TYLKO po potwierdzeniu zapisu przez serwer.
-      trackFormConversion({ formId, formName: title || undefined, lang });
+      trackFormConversion({ formId: widgetId || formId, formName: title || undefined, lang });
       (e.target as HTMLFormElement).reset();
       setNewsletterOptIn(false);
     } catch {
@@ -542,24 +560,22 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
               />
             </Field>
           )}
-          {showEmail && (
-            <Field
-              lang={lang}
-              label={L.email}
-              required={requireEmail}
-              error={errors.email}
-              className={widthCls(showFirstName || showLastName ? 1 : 2)}
-            >
-              <input
-                name="email"
-                type="email"
-                required={requireEmail}
-                className="cf-input"
-                autoComplete="email"
-                placeholder={P.email}
-              />
-            </Field>
-          )}
+          <Field
+            lang={lang}
+            label={L.email}
+            required
+            error={errors.email}
+            className={widthCls(showFirstName || showLastName ? 1 : 2)}
+          >
+            <input
+              name="email"
+              type="email"
+              required
+              className="cf-input"
+              autoComplete="email"
+              placeholder={P.email}
+            />
+          </Field>
 
           {showPhone && (
             <Field
@@ -810,7 +826,11 @@ export function ContactFormView({ data, lang }: { data: Cfg; lang: Lang }) {
           return consentBlock ? <div className="mt-3">{consentBlock}</div> : null;
         })()}
 
-        {status === "err" && <p className="mt-2 text-sm text-destructive">{t.error}</p>}
+        {status === "err" && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {t.error}
+          </p>
+        )}
       </form>
     </div>
   );
@@ -830,8 +850,17 @@ function Field({
   className?: string;
   children: ReactNode;
 }) {
-  const counterId = useId();
+  const baseId = useId();
+  const controlId = `${baseId}-i`;
+  const labelId = `${baseId}-l`;
+  const counterId = `${baseId}-n`;
   const [count, setCount] = useState(0);
+  // Komunikat walidacji nie jest osobnym wierszem - wchodzi w miejsce etykiety
+  // wewnątrz pola. Po kliknięciu (focus) etykieta wraca do normalnej nazwy pola,
+  // więc użytkownik od razu widzi, co ma wpisać. Brak dodatkowej wysokości =>
+  // zero przeskoków layoutu.
+  const [focused, setFocused] = useState(false);
+  const showError = Boolean(error) && !focused;
   let limit: number | undefined;
   // Floating-label: wstrzykuje klasę `.input` do dziecka
   // (<input>/<textarea>/<select>), dzięki czemu label unosi się na obramowaniu.
@@ -848,6 +877,9 @@ function Field({
       placeholder?: string;
       name?: string;
       maxLength?: number;
+      id?: string;
+      "aria-label"?: string;
+      "aria-invalid"?: boolean;
       "aria-describedby"?: string;
     }>;
     if (el.type === "input" || el.type === "textarea") {
@@ -862,15 +894,16 @@ function Field({
     injected = cloneElement(el, {
       className: merged,
       placeholder: floatingPlaceholder(el.props.placeholder),
-      ...(limit ? { maxLength: limit, "aria-describedby": counterId } : {}),
+      id: controlId,
+      // Komunikat błędu zajmuje miejsce etykiety, więc nazwa pola wraca przez
+      // `aria-label`, a komunikat staje się opisem.
+      "aria-label": showError ? label : undefined,
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby":
+        [showError && labelId, limit && counterId].filter(Boolean).join(" ") || undefined,
+      ...(limit ? { maxLength: limit } : {}),
     });
   }
-  // Komunikat walidacji nie jest osobnym wierszem - wchodzi w miejsce etykiety
-  // wewnątrz pola. Po kliknięciu (focus) etykieta wraca do normalnej nazwy pola,
-  // więc użytkownik od razu widzi, co ma wpisać. Brak dodatkowej wysokości =>
-  // zero przeskoków layoutu.
-  const [focused, setFocused] = useState(false);
-  const showError = Boolean(error) && !focused;
   return (
     <div
       className={className}
@@ -888,7 +921,11 @@ function Field({
         onBlurCapture={() => setFocused(false)}
       >
         {injected}
-        <label className={`user-label${showError ? " text-destructive" : ""}`}>
+        <label
+          id={labelId}
+          htmlFor={controlId}
+          className={`user-label${showError ? " text-destructive" : ""}`}
+        >
           {showError ? error : label}
         </label>
       </div>

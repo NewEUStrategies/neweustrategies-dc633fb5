@@ -5,6 +5,7 @@
 // oraz gałąź prefers-reduced-motion (statyczna wartość bez animacji).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { CounterWidget } from "../CounterWidget";
 import type { WidgetContent } from "@/lib/builder/types";
 import type { Lang } from "../frame";
@@ -139,6 +140,42 @@ describe("CounterWidget - animacja liczby", () => {
     expect(rafQueue.length).toBe(1);
     flushFrame(3000);
     expect(screen.getByText("100")).toBeInTheDocument();
+  });
+});
+
+describe("CounterWidget - wartość docelowa", () => {
+  it("HTML z serwera niesie wartość docelową, nie punkt startu animacji", () => {
+    const html = renderToStaticMarkup(<CounterWidget content={{ value: 2500 }} lang="pl" />);
+    expect(html).toContain(">2,500<");
+  });
+
+  it("po animacji zmiana wartości w edytorze widać od razu", () => {
+    const { rerender } = renderCounter({ value: 100 });
+    act(() => {
+      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }]));
+    });
+    flushFrame(3000);
+    rerender(<CounterWidget content={{ value: 500 }} lang="pl" />);
+    expect(screen.getByText("500")).toBeInTheDocument();
+  });
+
+  it("zmiana czasu w trakcie animacji nie zostawia liczby w połowie", () => {
+    const { rerender } = renderCounter({ value: 100, durationMs: 2000 });
+    act(() => {
+      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }]));
+    });
+    flushFrame(1500);
+    rerender(<CounterWidget content={{ value: 100, durationMs: 500 }} lang="pl" />);
+    expect(screen.getByText("100")).toBeInTheDocument();
+  });
+
+  it("ułamek nie jest zaokrąglany, a separator dziesiętny pasuje do języka", () => {
+    reducedMotion = true;
+    renderCounter({ value: 1234.5, delimiter: " " });
+    expect(screen.getByText("1 234,5")).toBeInTheDocument();
+    cleanup();
+    renderCounter({ value: 4.5 });
+    expect(screen.getByText("4.5")).toBeInTheDocument();
   });
 });
 

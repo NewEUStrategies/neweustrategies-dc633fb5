@@ -209,8 +209,9 @@ describe("AccountLinkEditor - strony z bazy i pola pozycji", () => {
 
   it("teksty i adresy logowania zapisują się pod swoimi kluczami", () => {
     const { written } = renderStateful(AccountLinkEditor, {}, "en");
-    expect(fieldOf("builder.accountLinkEditor.signinUrl").value).toBe("/login");
-    expect(fieldOf("builder.accountLinkEditor.signupUrl").value).toBe("/login?mode=signup");
+    // Adres domyślny to podpowiedź: wpisany na stałe wracał po wyczyszczeniu pola.
+    expect(fieldOf("builder.accountLinkEditor.signinUrl").placeholder).toBe("/login");
+    expect(fieldOf("builder.accountLinkEditor.signupUrl").placeholder).toBe("/login?mode=signup");
     fireEvent.change(fieldOf("builder.accountLinkEditor.signinLabel(lang=EN)"), {
       target: { value: "Sign in" },
     });

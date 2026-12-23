@@ -163,10 +163,10 @@ describe("text", () => {
 });
 
 describe("button", () => {
-  it("neutralizes javascript: hrefs to the safe fallback", () => {
-    renderNode("button", { label_pl: "Klik", href: "javascript:alert(1)" });
-    const link = screen.getByRole("link", { name: /Klik/ });
-    expect(link.getAttribute("href")?.toLowerCase().startsWith("javascript")).toBe(false);
+  it.each(["javascript:alert(1)", "#", ""])("adres %j nie tworzy linku", (href) => {
+    renderNode("button", { label_pl: "Klik", href });
+    expect(screen.getByText("Klik")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("keeps a safe href and opens external targets with rel=noopener", () => {
@@ -568,6 +568,20 @@ describe("accordion / testimonial / pricing (rich blocks)", () => {
       role_pl: "CEO",
     });
     expect(container.textContent).toContain("Świetne narzędzie.");
+    expect(container.textContent).toContain("Anna");
+  });
+
+  it("cytat zachowuje formatowanie z edytora, a znaczniki nie są treścią", () => {
+    const { container } = renderNode("testimonial", {
+      quote_pl: "<p>Cytat z <strong>pogrubieniem</strong></p>",
+    });
+    const quote = container.querySelector("blockquote");
+    expect(quote?.innerHTML).toBe('<p>"Cytat z <strong>pogrubieniem</strong>"</p>');
+  });
+
+  it("opinia bez cytatu nie zostawia pustego cudzysłowu", () => {
+    const { container } = renderNode("testimonial", { quote_pl: "<p></p>", author: "Anna" });
+    expect(container.querySelector("blockquote")).toBeNull();
     expect(container.textContent).toContain("Anna");
   });
 

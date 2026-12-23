@@ -10,6 +10,7 @@ import {
   BuilderEmptyPickerProvider,
 } from "@/components/builder/organisms/BuilderRenderer";
 import { InlineEditProvider } from "@/components/builder/inlineEditContext";
+import { UsedPostIdsProvider } from "@/lib/builder/usedPostIds";
 import { SectionDropZone } from "./SectionDropZone";
 import { WidgetResizeOverlay } from "./WidgetResizeOverlay";
 import { canvasNodeAt } from "./canvasNode";
@@ -1130,12 +1131,18 @@ export function VisualCanvas({
                 ))}
               </>
             );
-            return onWidgetContentChange ? (
-              <InlineEditProvider onContentChange={onWidgetContentChange}>
-                {body}
-              </InlineEditProvider>
-            ) : (
-              body
+            // Każda sekcja ma tu własny `BuilderRenderer`, a strona jeden na całość:
+            // wspólny rejestr wpisów daje te same „bez powtórek” co publicznie.
+            return (
+              <UsedPostIdsProvider doc={safeDoc}>
+                {onWidgetContentChange ? (
+                  <InlineEditProvider onContentChange={onWidgetContentChange}>
+                    {body}
+                  </InlineEditProvider>
+                ) : (
+                  body
+                )}
+              </UsedPostIdsProvider>
             );
           })()}
         </BuilderEmptyPickerProvider>

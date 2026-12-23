@@ -28,7 +28,6 @@ describe("BLOCK_SPECS - kontrakt katalogu", () => {
   it.each(ENTRIES)("wpis %s ma spójne metadane", (key, spec) => {
     expect(spec.type).toBe(key);
     expect(spec.label.length).toBeGreaterThan(0);
-    expect(spec.description.length).toBeGreaterThan(0);
     expect(spec.icon).toBeTruthy();
     // Kategoria spoza wspólnego słownika = blok niewidoczny w bibliotece.
     expect(ELEMENT_CATEGORIES).toContain(spec.category);

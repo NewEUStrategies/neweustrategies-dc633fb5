@@ -64,7 +64,9 @@ function heading(shape: unknown, mode = "highlight") {
     </QueryClientProvider>,
   );
   const h2 = container.querySelector("h2");
-  const result = { html: h2?.innerHTML ?? "", hasSvg: h2?.querySelector("svg") != null };
+  // Nazwy klatek niosą identyfikator egzemplarza - tu liczy się sam rysunek.
+  const html = (h2?.innerHTML ?? "").replace(/(h-0)-\w+/g, "$1");
+  const result = { html, hasSvg: h2?.querySelector("svg") != null };
   unmount();
   return result;
 }

@@ -3,12 +3,16 @@
 // Na koncu okladka obu widgetow klubu („strona" i „karta"): kadr zapisany
 // w klubie (`cover_position_y`) zamiast srodka zdjecia.
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { WidgetContent } from "@/lib/builder/types";
 import { ClubHubView } from "../ClubHubView";
-import { ClubCardView } from "../ClubWidgets";
+import { ClubCardView, ClubThreadsView } from "../ClubWidgets";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
+import i18n from "i18next";
+import "@/test/i18nReal";
+import "@/lib/i18n-builder";
 
 const state = vi.hoisted(() => ({
   club: [] as Array<Record<string, unknown>>,
@@ -208,5 +212,46 @@ describe("okładka widgetów klubu", () => {
     );
     await screen.findByRole("heading", { name: "Bezpieczeństwo" });
     expect(container.querySelector("img")?.style.objectPosition).toBe("center 50%");
+  });
+});
+
+describe("widgety klubu w kanwie edytora", () => {
+  const hint = async (ui: ReactElement) => {
+    const { container, unmount } = renderWidget(
+      <BuilderModeProvider mode="light">{ui}</BuilderModeProvider>,
+    );
+    await waitFor(() => expect(container.querySelector("[data-canvas-hint]")).not.toBeNull());
+    const text = container.querySelector("[data-canvas-hint]")?.textContent;
+    unmount();
+    return text;
+  };
+  const card = (clubSlug: string) => <ClubCardView c={{ clubSlug }} lang="pl" />;
+
+  it("pusty widget podaje powód: brak adresu, zły adres albo awaria", async () => {
+    expect(await hint(card(""))).toBe(i18n.t("builder.canvasHint.clubPick"));
+    expect(await hint(card("zly"))).toBe(i18n.t("builder.canvasHint.clubGone", { slug: "zly" }));
+    expect(await hint(<ClubHubView c={{ clubSlug: "zly" }} lang="pl" />)).toBe(
+      i18n.t("builder.canvasHint.clubGone", { slug: "zly" }),
+    );
+    expect(await hint(<ClubThreadsView c={{}} lang="pl" />)).toBe(
+      i18n.t("builder.canvasHint.clubThreadsEmpty"),
+    );
+    state.error = { message: "boom" };
+    expect(await hint(card("zly"))).toBe(i18n.t("builder.canvasHint.loadFailed"));
+    expect(await hint(<ClubThreadsView c={{}} lang="pl" />)).toBe(
+      i18n.t("builder.canvasHint.loadFailed"),
+    );
+  });
+
+  it("liczebniki są odmienione w języku strony", async () => {
+    seed();
+    state.club = [{ ...state.club[0], member_count: 1, thread_count: 2 }];
+    const pl = renderWidget(<ClubCardView c={content} lang="pl" />);
+    expect(await screen.findByText(/1 członek/)).toBeTruthy();
+    expect(screen.getByText(/2 wątki/)).toBeTruthy();
+    pl.unmount();
+    renderWidget(<ClubCardView c={content} lang="en" />);
+    expect(await screen.findByText(/1 member$/)).toBeTruthy();
+    expect(screen.getByText(/2 topics/)).toBeTruthy();
   });
 });

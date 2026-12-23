@@ -294,7 +294,6 @@ describe("RatedListEditor - pozycje listy ręcznej", () => {
     ["Zajawka (EN)", "excerpt_en", "Short lead"],
     ["Kategoria (EN)", "category_en", "Analysis"],
     ["Autor", "author", "Jan Nowak"],
-    ["Data (RRRR-MM-DD)", "date", "2026-10-01"],
   ])("pole „%s” drugiej pozycji zapisuje %s, nie ruszając pierwszej", (label, key, value) => {
     const { items } = renderEditor({ source: "manual", items: [item(1), item(2)] }, "en");
     const row = box(2);
@@ -303,6 +302,25 @@ describe("RatedListEditor - pozycje listy ręcznej", () => {
       .parentElement?.querySelector("input, textarea") as HTMLInputElement;
     fireEvent.change(field, { target: { value } });
     expect(items()).toEqual([item(1), item(2, { [key]: value })]);
+  });
+
+  it.each([
+    ["zapis dawny", "05.09.2026", "5 wrz 2026"],
+    ["zapis bieżący", "2026-09-05", "5 wrz 2026"],
+    ["coś, co nie jest datą", "marzec", "Wybierz datę"],
+  ])("data pozycji: %s w kalendarzu", (_name, date, shown) => {
+    const { items } = renderEditor({ source: "manual", items: [item(1, { date })] });
+    const field = within(box(1)).getByText("Data", { selector: "label" })
+      .parentElement as HTMLElement;
+    fireEvent.click(within(field).getByRole("button", { name: shown }));
+    expect(items()).toEqual([]);
+    fireEvent.click(within(document.body).getByRole("button", { name: /15/ }));
+    expect(items()[0]?.date).toMatch(/^\d{4}-\d{2}-15$/);
+  });
+
+  it("nieczytelna data mówi redakcji, dlaczego nie ma jej na stronie", () => {
+    renderEditor({ source: "manual", items: [item(1, { date: "marzec" })] });
+    expect(within(box(1)).getByText(/Nie rozumiemy daty „marzec”/)).toBeInTheDocument();
   });
 
   it("format pozycji: brak zapisu to „standard”, wybór zapisuje się w pozycji", () => {

@@ -1,5 +1,5 @@
 // Organism: rated/ranked post list with manual/dynamic sourcing and rich styling.
-import { useState, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as LucideIcons from "@/lib/lucide-shim";
 import type { WidgetContent } from "@/lib/builder/types";
@@ -27,7 +27,8 @@ import { AppLink } from "@/components/atoms/AppLink";
 import { hardenStyleCss, safeUrl } from "@/lib/sanitize";
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { hasAuthorByline, resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
-import { uiLocale } from "@/lib/i18n/format";
+import { formatItemDate } from "@/lib/builder/itemDate";
+import { usePublishShownPosts } from "@/lib/builder/usedPostIds";
 import { WidgetStyleSheet } from "./widgetStyleSheets";
 
 // Auto-derive a dark-mode color from the light value when the user hasn't
@@ -65,12 +66,17 @@ export function RatedListView({
   c,
   lang,
   mode = "light",
+  widgetId,
 }: {
   c: WidgetContent;
   lang: Lang;
+  /** Id widgetu w dokumencie - kotwica kolorów i klucz pokazanych wpisów. */
+  widgetId?: string;
   mode?: "light" | "dark";
 }) {
   const bag: ContentBag = c;
+  const anonymousId = useId();
+  const scope = (widgetId || anonymousId).replace(/[^\w-]/g, "_");
   // JEDNA bramka zrodla, wspoldzielona z rejestrem prefetchu SSR: gdyby widok
   // liczyl ja wlasnym wyrazeniem, rozjazd o jedna koercje dawalby rozgrzany
   // wpis, w ktory widget nigdy nie trafia (SSR pusty, klient placi drugie
@@ -231,6 +237,7 @@ export function RatedListView({
   const allItems: RatedListItem[] = dynamic ? (dynItems ?? []) : manualItems;
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const items = scrollingMode === "loadmore" ? allItems.slice(0, visibleCount) : allItems;
+  usePublishShownPosts(widgetId, items.map((item) => item.id ?? "").filter(Boolean));
 
   const isCarousel = scrollingMode === "carousel";
   const isScroll = scrollingMode === "scroll";
@@ -287,36 +294,42 @@ export function RatedListView({
     >
   ).Bookmark;
 
-  const schemeCls =
-    colorScheme === "dark" ? "dark" : colorScheme === "light" ? "" : mode === "dark" ? "dark" : "";
+  // Wymuszony schemat rozstrzyga klasa kontenera, niezależnie od motywu strony:
+  // `.light` przywraca też jasne tokeny motywu na ciemnej stronie.
+  const forcedScheme = colorScheme === "auto" ? (mode === "dark" ? "dark" : null) : colorScheme;
 
-  // Realnie responsywna siatka: mobile jest baza, tablet i desktop tylko
-  // nadpisuja liczbe kolumn. Wartosci ida przez zmienne ustawione inline na
-  // konkretnym `<ol>`, wiec regula moze byc wspolna dla wszystkich instancji.
-  const ratedListColorCss = hardenStyleCss(`
-        .rl-wrap .rl-num{color:${numColor};}
-        .dark .rl-wrap .rl-num{color:${numColorDark};}
-        .rl-wrap .rl-cat{color:${categoryColor};}
-        .dark .rl-wrap .rl-cat{color:${categoryColorDark};}
-        ${titleColor ? `.rl-wrap .rl-title{color:${titleColor};}` : ""}
-        ${titleColorDark ? `.dark .rl-wrap .rl-title{color:${titleColorDark};}` : ""}
-        ${titleHoverColor ? `.rl-wrap .rl-title:hover{color:${titleHoverColor};}` : ""}
-        ${titleHoverColorDark ? `.dark .rl-wrap .rl-title:hover{color:${titleHoverColorDark};}` : ""}
-        ${metaColor ? `.rl-wrap .rl-meta{color:${metaColor};}` : ""}
-        ${metaColorDark ? `.dark .rl-wrap .rl-meta{color:${metaColorDark};}` : ""}
-        ${excerptColor ? `.rl-wrap .rl-exc{color:${excerptColor};}` : ""}
-        ${excerptColorDark ? `.dark .rl-wrap .rl-exc{color:${excerptColorDark};}` : ""}
-        ${readMoreColor ? `.rl-wrap .rl-more{color:${readMoreColor};}` : ""}
-        ${readMoreColorDark ? `.dark .rl-wrap .rl-more{color:${readMoreColorDark};}` : ""}
-        ${bookmarkColor ? `.rl-wrap .rl-bookmark{color:${bookmarkColor};}` : ""}
-        ${bookmarkColorDark ? `.dark .rl-wrap .rl-bookmark{color:${bookmarkColorDark};}` : ""}
-        ${postFormatColor ? `.rl-wrap .rl-format{color:${postFormatColor};}` : ""}
-        ${postFormatColorDark ? `.dark .rl-wrap .rl-format{color:${postFormatColorDark};}` : ""}
-        .rl-wrap .rl-item + .rl-item{${gridBorders === "between" && !isGrid ? `border-top:${gridBorderWidth}px solid ${gridBorderColor || "var(--border)"};padding-top:${itemSpacing}px;` : ""}}
-      `);
+  // Reguły są zakotwiczone w egzemplarzu - wspólny selektor `.rl-wrap` nadawał
+  // wszystkim listom na stronie kolory ostatniej z nich.
+  const instance = `[data-rated-list="${scope}"]`;
+  const colorRule = (part: string, light: string, dark: string) => {
+    if (forcedScheme) {
+      const color = forcedScheme === "dark" ? dark : light;
+      return color ? `${instance} ${part}{color:${color};}` : "";
+    }
+    return [
+      light ? `${instance} ${part}{color:${light};}` : "",
+      dark ? `.dark ${instance} ${part}{color:${dark};}` : "",
+    ].join("");
+  };
+  const ratedListColorCss = hardenStyleCss(
+    [
+      colorRule(".rl-num", numColor, numColorDark),
+      colorRule(".rl-cat", categoryColor, categoryColorDark),
+      colorRule(".rl-title", titleColor, titleColorDark),
+      colorRule(".rl-title:hover", titleHoverColor, titleHoverColorDark),
+      colorRule(".rl-meta", metaColor, metaColorDark),
+      colorRule(".rl-exc", excerptColor, excerptColorDark),
+      colorRule(".rl-more", readMoreColor, readMoreColorDark),
+      colorRule(".rl-bookmark", bookmarkColor, bookmarkColorDark),
+      colorRule(".rl-format", postFormatColor, postFormatColorDark),
+      gridBorders === "between" && !isGrid
+        ? `${instance} .rl-item + .rl-item{border-top:${gridBorderWidth}px solid ${gridBorderColor || "var(--border)"};padding-top:${itemSpacing}px;}`
+        : "",
+    ].join("\n"),
+  );
 
   return (
-    <div className={schemeCls}>
+    <div className={forcedScheme ?? undefined} data-rated-list={scope}>
       {/* Siatka jest STAŁA - liczby kolumn wchodzą przez zmienne ustawione
           inline na `<ol>`, więc reguła nie zależy od instancji i jedzie jako
           zasób React 19 (jeden blok na dokument zamiast jednego na widget). */}
@@ -337,6 +350,7 @@ export function RatedListView({
           const numCls = `rl-num ${fontCls} select-none leading-none`;
           const isLeft = numPos === "left";
           const isTop = numPos === "top";
+          const date = showDate ? formatItemDate(it.date, lang) : "";
           const FmtIcon = showPostFormat ? formatIcon(it.format) : null;
           const itemStyle: CSSProperties = {
             ...(scrollingMode === "none" && i > 0 && !isGrid && gridBorders !== "between"
@@ -457,7 +471,7 @@ export function RatedListView({
                     </span>
                   </div>
                 )}
-                {hasAuthorByline(it.author, authorDisplay) || (showDate && it.date) ? (
+                {hasAuthorByline(it.author, authorDisplay) || date ? (
                   <p
                     className="rl-meta cms-meta mt-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1"
                     style={{ fontSize: `${metaSize}px` }}
@@ -470,14 +484,12 @@ export function RatedListView({
                         display={authorDisplay}
                       />
                     )}
-                    {hasAuthorByline(it.author, authorDisplay) && showDate && it.date && (
+                    {hasAuthorByline(it.author, authorDisplay) && date && (
                       <span aria-hidden className="opacity-60">
                         ·
                       </span>
                     )}
-                    {showDate && it.date && (
-                      <span>{new Date(it.date).toLocaleDateString(uiLocale(lang))}</span>
-                    )}
+                    {date && <span>{date}</span>}
                   </p>
                 ) : null}
                 {showReadMore && it.href && (

@@ -9,7 +9,7 @@
 //     okładkę pojedynczego wpisu na potrzeby JEDNEJ listy.
 //
 // Wariant „ranking” dokłada numer pozycji (rozmiar, strona, wyrównanie) oraz
-// nazwę autora dociąganą osobnym zapytaniem.
+// nazwę autora.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
@@ -130,9 +130,14 @@ beforeEach(() => {
   db.current.setResponse("posts", (chain) =>
     chain.argsOf("select")?.[1] ? okCount(2) : ok(POSTS),
   );
-  db.current.setResponse("profiles", ok([{ id: "u1", display_name: "Jan Kowalski", slug: "jan" }]));
-  db.current.setResponse("categories", ok([{ id: "c1" }]));
-  db.current.setResponse("tags", ok([{ id: "t1" }]));
+  // Panel `profiles` czyta do listy autorów, a podgląd - jak widget - publiczny widok.
+  for (const table of ["profiles", "profiles_public"])
+    db.current.setResponse(
+      table,
+      ok([{ id: "u1", display_name: "Jan Kowalski", slug: "jan", avatar_url: null }]),
+    );
+  db.current.setResponse("categories", ok([{ id: "c1", slug: "gospodarka" }]));
+  db.current.setResponse("tags", ok([{ id: "t1", slug: "gospodarka" }]));
   db.current.setResponse("post_categories", ok([{ post_id: "p1" }]));
   db.current.setResponse("post_tags", ok([{ post_id: "p1" }]));
 });
@@ -227,11 +232,11 @@ describe("PostListEditor - podgląd wariantu kartowego", () => {
 });
 
 describe("PostListEditor - podgląd wariantu ranking", () => {
-  it("pokazuje numery pozycji i nazwę autora z osobnego zapytania", async () => {
+  it("pokazuje numery pozycji i nazwę autora wpisu", async () => {
     renderEditor({ variant: "ranked" });
     openPreview(true);
     expect(await screen.findByText("Pierwszy wpis")).toBeInTheDocument();
-    await waitFor(() => expect(db.current.chainsFor("profiles").length).toBeGreaterThan(0));
+    await waitFor(() => expect(db.current.chainsFor("profiles_public").length).toBeGreaterThan(0));
     expect((await screen.findAllByText(/Jan Kowalski/)).length).toBeGreaterThan(0);
   });
 
@@ -274,43 +279,36 @@ describe("PostListEditor - podgląd wariantu ranking", () => {
   });
 
   it("profil bez nazwy nie trafia do mapy autorów", async () => {
-    db.current.setResponse("profiles", ok([{ id: "u1", display_name: null, slug: "jan" }]));
+    db.current.setResponse("profiles_public", ok([{ id: "u1", display_name: null, slug: "jan" }]));
     const { container } = renderEditor({ variant: "ranked" });
     openPreview(true);
     await screen.findByText("Pierwszy wpis");
-    await waitFor(() => expect(db.current.chainsFor("profiles").length).toBeGreaterThan(0));
+    await waitFor(() => expect(db.current.chainsFor("profiles_public").length).toBeGreaterThan(0));
     expect(container.textContent).not.toContain("null");
   });
 });
 
 describe("PostListEditor - filtry taksonomii", () => {
-  it("filtr kategorii zawęża podgląd przez tabelę wiązań", async () => {
-    renderEditor({ variant: "card", categoriesCsv: "gospodarka" });
+  it.each([
+    ["kategorii", "categoriesCsv", "tx_inc_category_0:post_categories!inner()"],
+    ["tagów", "tagsCsv", "tx_inc_tag_0:post_tags!inner()"],
+  ])("filtr %s zawęża podgląd złączeniem w bazie", async (_name, key, join) => {
+    renderEditor({ variant: "card", [key]: "gospodarka" });
     openPreview();
-    await waitFor(() => expect(db.current.chainsFor("categories").length).toBeGreaterThan(0));
-    expect(db.current.lastChain("categories")?.argsOf("in")).toEqual(["slug", ["gospodarka"]]);
-    expect(db.current.chainsFor("post_categories").length).toBeGreaterThan(0);
+    await waitFor(() => {
+      const preview = db.current.chainsFor("posts").find((ch) => ch.has("range"));
+      expect(String(preview?.argsOf("select")?.[0])).toContain(join);
+    });
   });
 
-  it("filtr tagów zawęża podgląd przez własną tabelę wiązań", async () => {
-    renderEditor({ variant: "card", tagsCsv: "brexit" });
-    openPreview();
-    await waitFor(() => expect(db.current.chainsFor("tags").length).toBeGreaterThan(0));
-    expect(db.current.chainsFor("post_tags").length).toBeGreaterThan(0);
-  });
-
-  it("filtr bez trafień daje pusty podgląd, nie wszystkie wpisy", async () => {
-    db.current.setResponse("post_categories", ok([]));
+  it("filtr po nieistniejącej kategorii daje pusty podgląd, nie wszystkie wpisy", async () => {
+    db.current.setResponse("categories", ok([]));
     renderEditor({ variant: "card", categoriesCsv: "pusta" });
     openPreview();
-    await waitFor(() => expect(db.current.chainsFor("post_categories").length).toBeGreaterThan(0));
-    // Zbiór dozwolonych wpisów jest PUSTY, więc podgląd nie ma czego pokazać -
-    // pokazanie wszystkiego byłoby kłamstwem o zawartości listy.
-    await waitFor(() => expect(screen.queryByText("Pierwszy wpis")).toBeNull());
+    expect(await screen.findByText("builder.postListEditor.noPosts")).toBeInTheDocument();
+    expect(screen.queryByText("Pierwszy wpis")).toBeNull();
   });
-});
 
-describe("PostListEditor - karuzela", () => {
   it("sekcja karuzeli pojawia się tylko dla widgetu karuzeli", () => {
     const list = renderEditor({ variant: "card" }, "pl", "post-list");
     const listSwitches = screen.queryAllByRole("switch").length;
@@ -332,31 +330,12 @@ describe("PostListEditor - karuzela", () => {
 // (kategoria bez ani jednego wpisu, wpis bez profilu autora) - czyli u nowego
 // klienta, zanim ktokolwiek zdąży cokolwiek opublikować.
 describe("PostListEditor - podgląd znosi puste odpowiedzi bazy", () => {
-  it("wiązania kategorii oddane jako pustka nie wywalają podglądu", async () => {
-    db.current.setResponse("post_categories", ok(null));
-    const { container } = renderEditor({ variant: "card", categoriesCsv: "gospodarka" });
-    openPreview();
-    await waitFor(() => expect(db.current.chainsFor("post_categories").length).toBeGreaterThan(0));
-    // Brak wiązań to zbiór PUSTY, a nie „pokaż wszystko".
-    await waitFor(() => expect(screen.queryByText("Pierwszy wpis")).toBeNull());
-    expect(container.textContent).not.toContain("undefined");
-  });
-
-  it("wiązania tagów oddane jako pustka nie wywalają podglądu", async () => {
-    db.current.setResponse("post_tags", ok(null));
-    const { container } = renderEditor({ variant: "card", tagsCsv: "brexit" });
-    openPreview();
-    await waitFor(() => expect(db.current.chainsFor("post_tags").length).toBeGreaterThan(0));
-    await waitFor(() => expect(screen.queryByText("Pierwszy wpis")).toBeNull());
-    expect(container.textContent).not.toContain("undefined");
-  });
-
   it("profile autorów oddane jako pustka zostawiają ranking bez nazwisk", async () => {
-    db.current.setResponse("profiles", ok(null));
+    db.current.setResponse("profiles_public", ok(null));
     const { container } = renderEditor({ variant: "ranked" });
     openPreview(true);
     expect(await screen.findByText("Pierwszy wpis")).toBeInTheDocument();
-    await waitFor(() => expect(db.current.chainsFor("profiles").length).toBeGreaterThan(0));
+    await waitFor(() => expect(db.current.chainsFor("profiles_public").length).toBeGreaterThan(0));
     // Wiersz bez nazwiska ma zostać wierszem bez nazwiska - nie „undefined"
     // ani „[object Object]" w miejscu autora.
     expect(container.textContent).not.toContain("undefined");

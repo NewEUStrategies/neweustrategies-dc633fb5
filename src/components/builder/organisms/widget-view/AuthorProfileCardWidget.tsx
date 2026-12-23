@@ -13,6 +13,7 @@ import { XIcon } from "@/components/atoms/XIcon";
 import { Facebook, Linkedin, Globe, Instagram, Youtube, Mail } from "@/lib/lucide-shim";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
+import { asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { getStr, type Lang } from "./frame";
 
 type SocialKey = "x" | "facebook" | "linkedin" | "instagram" | "youtube" | "website";
@@ -45,12 +46,11 @@ const SOCIAL_ORDER: readonly SocialKey[] = [
 ];
 
 function localized(c: Record<string, unknown>, key: string, lang: Lang): string {
-  const v =
-    (c[`${key}_${lang}`] as unknown) ??
-    (c[`${key}_pl`] as unknown) ??
-    (c[`${key}_en`] as unknown) ??
-    c[key];
-  return typeof v === "string" ? v : "";
+  // Klucz bez języka to najstarsze zapisy; pola dwujęzyczne mają pierwszeństwo,
+  // także wyczyszczone.
+  return c[`${key}_pl`] === undefined && c[`${key}_en`] === undefined
+    ? asStr(c[key])
+    : pickI18n(c, key, lang);
 }
 
 export function AuthorProfileCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {

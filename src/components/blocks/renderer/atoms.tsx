@@ -242,9 +242,12 @@ export const renderQuote: BlockRenderer = ({ block, fnHtml, cls }) => {
 
   const TextEl =
     textFn !== undefined ? (
-      <p className="cms-quote-text" dangerouslySetInnerHTML={{ __html: textFn }} />
+      <p
+        className="cms-quote-text whitespace-pre-line"
+        dangerouslySetInnerHTML={{ __html: textFn }}
+      />
     ) : (
-      <p className="cms-quote-text">{text}</p>
+      <p className="cms-quote-text whitespace-pre-line">{text}</p>
     );
   const CiteEl = cite ? (
     citeFn !== undefined ? (
@@ -417,7 +420,7 @@ export const renderPullquote: BlockRenderer = ({ block, cls }) => {
   if (!text) return null;
   return (
     <blockquote className={`not-prose border-y-4 border-primary py-6 my-6 text-center ${cls}`}>
-      <p className="text-2xl md:text-3xl font-serif italic m-0">{text}</p>
+      <p className="text-2xl md:text-3xl font-serif italic m-0 whitespace-pre-line">{text}</p>
       {cite && (
         <cite className="block mt-3 text-sm text-muted-foreground not-italic">- {cite}</cite>
       )}

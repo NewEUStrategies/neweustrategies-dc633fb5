@@ -5,8 +5,8 @@
 //     liczbe wszystkich opublikowanych wpisow (np. "142" przy kategorii z
 //     trzema wpisami) i wprowadzal redakcje w blad.
 //  2. PODGLAD MINIATUR. Sortowal po wlasnej kopii mapowania kolumn, wiec dla
-//     "created_at" pokazywal inna kolejnosc niz realny widget. Kolumna
-//     pochodzi teraz z warstwy zapytania (`postListOrderColumn`).
+//     "created_at" pokazywal inna kolejnosc niz realny widget. Podglad czyta
+//     teraz zapytanie widgetu; losowe i popularne - `postListPanelMatchesWidget`.
 //  3. USTAWIENIE AUTORA. Bylo widoczne w kazdym wariancie, takze w tych, ktore
 //     bylinu nie rysuja. Widocznosc pola pochodzi teraz z tej samej listy, na
 //     ktorej opiera sie zapytanie (`postListVariantHasByline`).
@@ -136,9 +136,7 @@ afterEach(cleanup);
 describe("PostListEditor - licznik pasujacych wpisow stosuje WSZYSTKIE filtry", () => {
   it("zawęża po kategoriach, tagach, datach, formacie i autorze", async () => {
     db.rows.categories = [{ id: "cat-1", slug: "polityka", name_pl: "Polityka" }];
-    db.rows.post_categories = [{ post_id: "p1" }, { post_id: "p2" }];
     db.rows.tags = [{ id: "tag-1", slug: "ue", name: "UE" }];
-    db.rows.post_tags = [{ post_id: "p2" }];
 
     renderEditor({
       categoriesCsv: "polityka",
@@ -152,8 +150,9 @@ describe("PostListEditor - licznik pasujacych wpisow stosuje WSZYSTKIE filtry", 
     await waitFor(() => expect(countCall()).toBeDefined());
     const ops = opsOf(countCall());
 
-    // Przeciecie zbiorow kategorii ({p1, p2}) i tagow ({p2}) zostawia p2.
-    expect(ops).toContainEqual(["in", "id", ["p2"]]);
+    // Przeciecie kategorii i tagow liczy baza - dwa zlaczenia w jednym zapytaniu.
+    expect(ops).toContainEqual(["in", "tx_inc_category_0.category_id", ["cat-1"]]);
+    expect(ops).toContainEqual(["in", "tx_inc_tag_1.tag_id", ["tag-1"]]);
     expect(ops).toContainEqual(["gte", "published_at", "2026-01-01T00:00:00Z"]);
     expect(ops).toContainEqual(["lte", "published_at", "2026-02-01T23:59:59Z"]);
     expect(ops).toContainEqual(["eq", "post_format", "video"]);
@@ -164,23 +163,19 @@ describe("PostListEditor - licznik pasujacych wpisow stosuje WSZYSTKIE filtry", 
 
   it("wyklucza kategorie i konkretne ID", async () => {
     db.rows.categories = [{ id: "cat-9", slug: "sport", name_pl: "Sport" }];
-    db.rows.post_categories = [{ post_id: "x1" }];
 
     renderEditor({ excludeCategoriesCsv: "sport", excludeIdsCsv: "manual-1, manual-2" });
 
     await waitFor(() => expect(countCall()).toBeDefined());
     const notOp = (countCall()?.ops ?? []).find((op) => op.method === "not");
     expect(notOp).toBeDefined();
-    const clause = String(notOp?.args[2]);
-    expect(clause).toContain("x1");
-    expect(clause).toContain("manual-1");
-    expect(clause).toContain("manual-2");
+    expect(notOp?.args[2]).toBe("(manual-1,manual-2)");
+    expect(opsOf(countCall())).toContainEqual(["in", "tx_exc_category_0.category_id", ["cat-9"]]);
   });
 
   it("pokazuje zero, gdy filtry nie moga dac zadnego wyniku", async () => {
-    // Kategoria istnieje, ale nie ma w niej ani jednego wpisu.
-    db.rows.categories = [{ id: "cat-empty", slug: "pusta", name_pl: "Pusta" }];
-    db.rows.post_categories = [];
+    // Kategorii juz nie ma: licznik nie moze wrocic do liczby wszystkich wpisow.
+    db.rows.categories = [];
     db.count = 142;
 
     renderEditor({ categoriesCsv: "pusta" });
@@ -193,7 +188,7 @@ describe("PostListEditor - licznik pasujacych wpisow stosuje WSZYSTKIE filtry", 
 });
 
 describe("PostListEditor - podglad sortuje tak samo jak widget", () => {
-  it.each(["published_at", "created_at", "title", "popular", "random"] as const)(
+  it.each(["published_at", "created_at", "title"] as const)(
     "sortowanie %s uzywa kolumny z warstwy zapytania",
     async (orderBy) => {
       renderEditor({ orderBy });

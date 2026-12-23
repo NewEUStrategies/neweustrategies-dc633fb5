@@ -163,21 +163,15 @@ describe("PostListEditor - filtry i licznik dopasowań", () => {
     expect(container.textContent).not.toContain("undefined");
   });
 
-  it("kategoria z wpisami pyta o powiązania", async () => {
-    db.current.setResponse("categories", ok([{ id: "c1" }]));
-    db.current.setResponse("post_categories", ok([{ post_id: "p1" }]));
-    db.current.setResponse("posts", ok([]));
-    renderEditor({ source: "dynamic", categoriesCsv: "gospodarka" });
-    await waitFor(() => expect(db.current.chainsFor("post_categories").length).toBeGreaterThan(0));
-    expect(db.current.lastChain("post_categories")?.has("in")).toBe(true);
-  });
-
-  it("tag z wpisami pyta o swoje powiązania", async () => {
-    db.current.setResponse("tags", ok([{ id: "t1" }]));
-    db.current.setResponse("post_tags", ok([{ post_id: "p1" }]));
-    db.current.setResponse("posts", ok([]));
-    renderEditor({ source: "dynamic", tagsCsv: "energia" });
-    await waitFor(() => expect(db.current.chainsFor("post_tags").length).toBeGreaterThan(0));
+  it.each([
+    ["categories", "categoriesCsv", "tx_inc_category_0:post_categories!inner()"],
+    ["tags", "tagsCsv", "tx_inc_tag_0:post_tags!inner()"],
+  ])("%s: licznik zawęża wpisy złączeniem, jak widget", async (table, key, join) => {
+    db.current.setResponse(table, ok([{ id: "t1", slug: "gospodarka" }]));
+    renderEditor({ source: "dynamic", [key]: "gospodarka" });
+    await waitFor(() =>
+      expect(String(db.current.lastChain("posts")?.argsOf("select")?.[0])).toContain(join),
+    );
   });
 
   it("puste odpowiedzi powiązań nie psują licznika", async () => {

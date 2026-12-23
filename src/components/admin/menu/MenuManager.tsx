@@ -464,7 +464,7 @@ function MenuNode({
             <span
               aria-hidden
               className="inline-block h-6 w-1 shrink-0 rounded-sm"
-              style={{ background: isMegaLike ? "var(--brand)" : "hsl(var(--border))" }}
+              style={{ background: isMegaLike ? "var(--brand)" : "var(--border)" }}
             />
           ) : null}
           <GripVertical className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />

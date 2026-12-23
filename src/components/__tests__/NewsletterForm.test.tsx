@@ -481,13 +481,16 @@ describe("NewsletterForm - walidacja przed wysyłką", () => {
     expect(screen.queryByText(dict("pl", "newsletterForm.requiredField"))).toBeNull();
   });
 
-  it("widget z wyłączoną wymagalnością e-maila puszcza zapis bez adresu", async () => {
+  // Serwer odrzuca pusty adres, więc formularz nie może go wysłać nawet wtedy,
+  // gdy w treści został dawny przełącznik „e-mail nieobowiązkowy".
+  it("dawny przełącznik wymagalności e-maila nie puszcza zapisu bez adresu", async () => {
     renderForm({ widgetConfig: { ...ALL_FIELDS, requireEmail: false } });
 
     await submit();
 
-    expect(h.submissions).toHaveLength(1);
-    expect(h.submissions[0].email).toBe("");
+    expect(h.submissions).toHaveLength(0);
+    expect(screen.getByText(dict("pl", "newsletterForm.requiredField"))).toBeInTheDocument();
+    expect(emailInput()).toHaveAttribute("aria-invalid", "true");
   });
 
   it("wymagane pole custom blokuje wysyłkę, aż zostanie wypełnione", async () => {

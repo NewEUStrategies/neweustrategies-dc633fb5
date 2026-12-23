@@ -7,6 +7,7 @@ import { asBool } from "@/lib/content-model/contentValue";
 import { SOCIAL_IDLE_ICON_COLOR } from "./socialBrand";
 // Próg czytelności zgód (RODO art. 7 ust. 2) - to samo minimum co edytor rozmiarów.
 import { CONSENT_MIN_FONT_PX } from "@/lib/forms/consentTypography";
+import { NEWSLETTER_FALLBACK_VARIANT, newsletterShowsIcon } from "./newsletterVariant";
 import { MAP_REGION_OPTIONS } from "./dataVizSchemas/shared";
 import { CHART_WIDGET_SCHEMA } from "./dataVizSchemas/chart";
 import { DATA_MAP_WIDGET_SCHEMA } from "./dataVizSchemas/dataMap";
@@ -164,6 +165,19 @@ export interface SchemaFieldEditorProps {
   setContentPatch: (patch: ContentPatch) => void;
 }
 
+/** Ustawienia darowizn, które rysuje tylko część wariantów (`DonationsWidgetView`). */
+const DONATIONS_VARIANTS_WITH: Readonly<Record<string, ReadonlyArray<string>>> = {
+  subtitle: ["hero", "progress", "stats-strip", "compact-card", "thermometer"],
+  goalCents: ["hero", "progress", "thermometer"],
+  showMonth: ["hero", "progress", "stats-strip", "compact-card"],
+  showCount: ["hero", "progress", "stats-strip", "inline-bar"],
+  showRecent: ["thermometer"],
+};
+
+function donationsVariantShows(key: string): (content: Record<string, unknown>) => boolean {
+  return (c) => DONATIONS_VARIANTS_WITH[key].includes(String(c.variant || "hero"));
+}
+
 /**
  * Platformy widgetu „Ikony social" - jedno źródło prawdy dla pola koloru ikony
  * per platforma. Renderer czyta te same klucze (`colorFacebook`, `colorX`, ...).
@@ -199,6 +213,29 @@ const SOCIAL_PLATFORM_COLOR_FIELDS: ReadonlyArray<SchemaField> = SOCIAL_PLATFORM
 );
 
 // Empty schemas mean "use the custom editor branch" or "no editable fields".
+/** Widgety „Kategorie" i „Tagi": ta sama lista linków do archiwów. */
+const TAXONOMY_LIST_FIELDS: ReadonlyArray<SchemaField> = [
+  {
+    key: "order",
+    type: "select",
+    label: "Kolejność",
+    options: [
+      { value: "added", label: "od najstarszych" },
+      { value: "name", label: "alfabetycznie" },
+    ],
+    default: "added",
+  },
+  {
+    key: "limit",
+    type: "number",
+    label: "Ile pozycji pokazać",
+    min: 0,
+    max: 100,
+    default: 0,
+    hint: "0 = wszystkie.",
+  },
+];
+
 export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaField>>> = {
   heading: [
     { key: "text", type: "i18nText", label: "Tekst" },
@@ -1206,6 +1243,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "card", label: "formularz w ramce" },
         { value: "minimal", label: "sam odnośnik" },
       ],
+      default: NEWSLETTER_FALLBACK_VARIANT,
+      hint: "Ikona i odnośnik po kliknięciu otwierają okienko z formularzem.",
     },
     {
       key: "iconName",
@@ -1213,10 +1252,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Ikona (Lucide)",
       placeholder: "Mail, Send, BellRing, Inbox…",
       hint: "Nazwa ikony Lucide. Domyślnie: Mail.",
-      visibleWhen: (c) => {
-        const v = typeof c.variant === "string" ? c.variant : "icon";
-        return v === "icon" || v === "icon-only";
-      },
+      visibleWhen: newsletterShowsIcon,
     },
     {
       // Renderer honoruje `size` od zawsze (kafelek koperty dzieli rysunek
@@ -1230,10 +1266,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 10,
       max: 64,
       default: 14,
-      visibleWhen: (c) => {
-        const v = typeof c.variant === "string" ? c.variant : "icon";
-        return v === "icon" || v === "icon-only";
-      },
+      visibleWhen: newsletterShowsIcon,
     },
     { key: "placeholder", type: "i18nText", label: "Placeholder pola email" },
     { key: "cta", type: "i18nText", label: "Etykieta przycisku" },
@@ -1331,7 +1364,12 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
     },
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł / opis" },
+    {
+      key: "subtitle",
+      type: "i18nText",
+      label: "Podtytuł / opis",
+      visibleWhen: donationsVariantShows("subtitle"),
+    },
     { key: "cta", type: "i18nText", label: "Etykieta CTA" },
     {
       key: "href",
@@ -1339,6 +1377,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Link CTA",
       placeholder: "/support",
       hint: "Domyślnie /support (strona darowizn).",
+      visibleWhen: (c) => c.mode !== "quick" && c.mode !== "form",
     },
     {
       key: "goalCents",
@@ -1346,21 +1385,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Cel zbiórki (grosze)",
       min: 0,
       step: 10000,
-      hint: "0 = bez celu (dla wariantów progress/thermometer wymagane >0).",
-    },
-    {
-      key: "currency",
-      type: "select",
-      label: "Waluta",
-      options: [
-        { value: "PLN", label: "PLN (zł)" },
-        { value: "EUR", label: "EUR (€)" },
-      ],
+      hint: "0 = bez celu. Cel jest w tej samej walucie co wpłaty.",
+      visibleWhen: donationsVariantShows("goalCents"),
     },
     {
       key: "showMonth",
       type: "select",
       label: "Pokaż sumę miesięczną",
+      visibleWhen: donationsVariantShows("showMonth"),
       options: [
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
@@ -1370,6 +1402,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "showCount",
       type: "select",
       label: "Pokaż liczbę darczyńców",
+      visibleWhen: donationsVariantShows("showCount"),
       options: [
         { value: "true", label: "tak" },
         { value: "false", label: "nie" },
@@ -1379,6 +1412,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "showRecent",
       type: "select",
       label: "Pokaż ostatnie kwoty (anonimowo)",
+      visibleWhen: donationsVariantShows("showRecent"),
       options: [
         { value: "false", label: "nie" },
         { value: "true", label: "tak - do 5 ostatnich" },
@@ -1393,13 +1427,12 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     {
       key: "mode",
       type: "select",
-      label: "Tryb akcji",
+      label: "Dokąd prowadzi przycisk",
       group: "Darowizna",
       options: [
-        { value: "link", label: "link do /support" },
-        { value: "quick", label: "bezpośredni link do zbiórki (zrzutka.pl)" },
+        { value: "link", label: "na stronę z pola „Link CTA”" },
+        { value: "quick", label: "od razu do wpłaty" },
       ],
-      hint: "Wpłaty obsługuje zewnętrzna zbiórka (zrzutka.pl) - CTA nigdy nie otwiera checkoutu operatora płatności.",
     },
   ],
   // Legacy "contact" alias - same fields as the new "contact-form" widget.
@@ -2115,13 +2148,32 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   // Potwierdzenie zakupu: treść nagłówka/opisu + przełączniki bloków.
   // Dane (data końca dostępu, portal klienta) pochodzą z konta kupującego.
   "purchase-confirmation": [
-    { key: "heading", type: "i18nText", label: "Nagłówek", placeholder: "Dziękujemy za zakup" },
+    {
+      key: "heading",
+      type: "i18nText",
+      label: "Nagłówek - dostęp aktywny",
+      placeholder: "Dziękujemy za zakup",
+    },
     {
       key: "body",
       type: "i18nText",
-      label: "Opis",
+      label: "Opis - dostęp aktywny",
       placeholder: "Dostęp jest już aktywny na Twoim koncie.",
     },
+    {
+      key: "pendingHeading",
+      type: "i18nText",
+      label: "Nagłówek - płatność w toku",
+      placeholder: "Czekamy na potwierdzenie płatności",
+    },
+    { key: "pendingBody", type: "i18nText", label: "Opis - płatność w toku" },
+    {
+      key: "guestHeading",
+      type: "i18nText",
+      label: "Nagłówek - osoba niezalogowana",
+      placeholder: "Zaloguj się, aby zobaczyć swój zakup",
+    },
+    { key: "guestBody", type: "i18nText", label: "Opis - osoba niezalogowana" },
     {
       key: "showAccessEnd",
       type: "select",
@@ -2271,7 +2323,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "text",
       label: "Adres klubu",
       placeholder: "bezpieczenstwo-europy-srodkowo-wschodniej",
-      hint: "Fragment adresu po /club/. Pusty = widget nic nie pokazuje (i nie pyta bazy).",
+      hint: "Część adresu klubu po /club/. Bez niej czytelnicy nie zobaczą tego widgetu.",
     },
     {
       key: "showStats",
@@ -2309,7 +2361,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "text",
       label: "Adres klubu",
       placeholder: "bezpieczenstwo-europy-srodkowo-wschodniej",
-      hint: "Fragment adresu po /club/. Pusty = widget nic nie pokazuje (i nie pyta bazy).",
+      hint: "Część adresu klubu po /club/. Bez niej czytelnicy nie zobaczą tego widgetu.",
     },
     { key: "showHeader", type: "bool", label: "Pokaż nagłówek klubu", group: "Sekcje" },
     { key: "showCover", type: "bool", label: "Pokaż okładkę", group: "Sekcje" },
@@ -2456,6 +2508,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: "Opis dla czytników ekranu (aria-label). Na stronie widoczne są wyłącznie flagi PL/EN.",
     },
   ],
+  categories: TAXONOMY_LIST_FIELDS,
+  tags: TAXONOMY_LIST_FIELDS,
   "search-form": [
     {
       key: "action",
@@ -2469,44 +2523,16 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   ],
   "search-button": [
     { key: "label", type: "i18nText", label: "Placeholder", placeholder: "Szukaj" },
-    // Renderer obsługiwał trzy tryby i własny nagłówek panelu wyników, ale
-    // panel nie dawał na nie ŻADNEJ kontrolki - jedynym dostępnym trybem był
-    // domyślny "dropdown".
-    {
-      key: "mode",
-      type: "select",
-      label: "Tryb wyszukiwania",
-      options: [
-        { value: "dropdown", label: "rozwijany panel pod polem" },
-        { value: "standalone", label: "samo pole (wyniki na stronie)" },
-        { value: "fullscreen", label: "pełny ekran" },
-      ],
-      default: "dropdown",
-    },
-    {
-      key: "heading",
-      type: "i18nText",
-      label: "Nagłówek panelu wyników",
-      hint: "Puste = bez nagłówka. Gdy placeholder jest pusty, nagłówek staje się jego zamiennikiem.",
-    },
     {
       key: "height",
       type: "number",
       label: "Wysokość pola (px)",
-      min: 24,
-      max: 120,
-      default: 40,
-      hint: "Domyślnie 40 px.",
+      min: 28,
+      max: 36,
+      default: 36,
+      hint: "Pole stoi w pasku nagłówka, dlatego zostaje niskie.",
     },
-    { key: "radius", type: "number", label: "Zaokrąglenie (px)", min: 0, max: 60, default: 8 },
-    {
-      key: "fontSize",
-      type: "number",
-      label: "Rozmiar tekstu (px)",
-      min: 10,
-      max: 32,
-      default: 14,
-    },
+    { key: "radius", type: "number", label: "Zaokrąglenie (px)", min: 0, max: 6, default: 6 },
     { key: "limit", type: "number", label: "Limit wyników", min: 1, max: 20, default: 8 },
     {
       key: "liveResults",
@@ -2948,7 +2974,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "false", label: "Nie" },
       ],
     },
-    { key: "separator", type: "text", label: "Separator", placeholder: "•" },
+    {
+      key: "separator",
+      type: "text",
+      label: "Separator",
+      placeholder: "•",
+      // Układ pionowy pokazuje jeden wpis naraz - nie ma czego rozdzielać.
+      visibleWhen: (c) => c.direction === "horizontal",
+    },
     {
       key: "categoriesCsv",
       type: "text",
@@ -2985,7 +3018,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Kolumny (siatka)",
       min: 1,
       max: 4,
-      hint: "Tylko dla wariantu „Siatka”.",
+      visibleWhen: (c) => (c.variant || "grid") === "grid",
     },
     {
       key: "showPlayer",
@@ -2995,6 +3028,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "true", label: "Tak" },
         { value: "false", label: "Nie" },
       ],
+      visibleWhen: (c) => c.variant !== "list",
     },
   ],
   "web-stories-carousel": [
@@ -3206,15 +3240,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     },
     { key: "lastNamePlaceholder", type: "i18nText", label: "Placeholder: Nazwisko" },
     {
-      key: "requireEmail",
-      type: "select",
-      label: "E-mail: wymagany?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
       key: "showPosition",
       type: "select",
       label: "Pole: Stanowisko (LinkedIn)",
@@ -3412,24 +3437,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "requireLastName",
       type: "select",
       label: "Nazwisko: wymagane?",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "showEmail",
-      type: "select",
-      label: "Pole: E-mail",
-      options: [
-        { value: "1", label: "tak" },
-        { value: "0", label: "nie" },
-      ],
-    },
-    {
-      key: "requireEmail",
-      type: "select",
-      label: "E-mail: wymagany?",
       options: [
         { value: "1", label: "tak" },
         { value: "0", label: "nie" },
@@ -3635,12 +3642,6 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 100,
       step: 5,
     },
-    {
-      key: "recipient",
-      type: "text",
-      label: "E-mail odbiorcy (override)",
-      placeholder: "kontakt@firma.pl",
-    },
 
     // ----- Rozmiary czcionek (px, puste = domyślne) -----
     { key: "titleSize", type: "number", label: "Rozmiar tytułu (px)", min: 10, max: 96 },
@@ -3771,7 +3772,13 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     // `showAvatar` przeszło do wspólnej kontrolki autora (oś „Zdjęcie autora”).
     // Rezolwer czyta stary klucz jako wartość domyślną tej osi.
     { key: "showBio", type: "bool", label: "Pokaż biogram", default: true },
-    { key: "showSocial", type: "bool", label: "Pokaż linki społecznościowe", default: true },
+    {
+      key: "showSocial",
+      type: "bool",
+      label: "Pokaż linki społecznościowe",
+      default: true,
+      visibleWhen: (c) => c.variant !== "inline",
+    },
   ],
   "post-breadcrumbs": [
     {
@@ -3969,16 +3976,6 @@ pushLabelsFor("contact-form", [
   ...fieldBlock("phone", "Telefon", { placeholder: false }),
   ...labelPh("email", "E-mail"),
   {
-    key: "requireEmail",
-    type: "select",
-    label: "E-mail - wymagany?",
-    options: [
-      { value: "1", label: "tak" },
-      { value: "0", label: "nie" },
-    ],
-    default: "1",
-  },
-  {
     key: "showInterests",
     type: "select",
     label: "Droplista tematów (zainteresowania)?",
@@ -4160,7 +4157,7 @@ const authFieldBlock = (
     key: "fallback",
     type: "i18nText",
     label: "Nagłówek dla niezalogowanych",
-    hint: "Widoczny gdy odbiorca nie jest zalogowany.",
+    hint: "Goście widzą go zamiast nagłówka z imieniem.",
   },
   { key: "kicker", type: "i18nText", label: "Kicker (mały nadtytuł)" },
   // Przełączniki jako prawdziwe booleany: string "0" jest w JS prawdziwy, więc
@@ -4191,7 +4188,7 @@ const authFieldBlock = (
     hint: "Domyślnie widget wyświetla się wyłącznie zalogowanym użytkownikom - rekomendacje bazują na ich zainteresowaniach, obserwacjach i historii czytania.",
     options: [
       { value: "auth", label: "Tylko zalogowani (zalecane)" },
-      { value: "all", label: "Wszyscy (goście widzą generyczny nagłówek)" },
+      { value: "all", label: "Wszyscy (goście widzą najnowsze wpisy)" },
       { value: "guest", label: "Tylko niezalogowani" },
     ],
     default: "auth",

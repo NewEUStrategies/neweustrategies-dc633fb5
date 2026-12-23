@@ -152,7 +152,7 @@ export function CoverImagePicker({
             {t(`uploadArea.devices.${device}`)} - {DEVICE_FRAMES[device].aspect.replace(" / ", ":")}
           </span>
         </div>
-        <div className="relative rounded-md border border-border bg-[linear-gradient(45deg,hsl(var(--muted)/0.6)_25%,transparent_25%,transparent_75%,hsl(var(--muted)/0.6)_75%),linear-gradient(45deg,hsl(var(--muted)/0.6)_25%,transparent_25%,transparent_75%,hsl(var(--muted)/0.6)_75%)] [background-position:0_0,6px_6px] [background-size:12px_12px] p-3 flex justify-center">
+        <div className="relative rounded-md border border-border bg-[linear-gradient(45deg,color-mix(in_oklab,var(--muted)_60%,transparent)_25%,transparent_25%,transparent_75%,color-mix(in_oklab,var(--muted)_60%,transparent)_75%),linear-gradient(45deg,color-mix(in_oklab,var(--muted)_60%,transparent)_25%,transparent_25%,transparent_75%,color-mix(in_oklab,var(--muted)_60%,transparent)_75%)] [background-position:0_0,6px_6px] [background-size:12px_12px] p-3 flex justify-center">
           <div
             className="relative w-full transition-all duration-300 ease-out rounded-md overflow-hidden border border-border/80 shadow-sm bg-background"
             style={{

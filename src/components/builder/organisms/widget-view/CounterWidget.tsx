@@ -1,8 +1,9 @@
-// Animowany licznik (Elementor "counter"): liczba rozwija się z 0 do
-// wartości docelowej w czasie trwania animacji przy pierwszym wejściu w
-// viewport. Respektuje prefers-reduced-motion (statyczna wartość) oraz
-// i18n etykiety (label_pl/label_en).
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
+// Animowany licznik (Elementor "counter"). HTML z serwera niesie wartość
+// DOCELOWĄ - widzą ją roboty i czytelnicy bez JavaScriptu - a przewijanie od
+// wartości początkowej dokłada dopiero przeglądarka, przy pierwszym wejściu
+// w viewport i o ile czytelnik nie ogranicza ruchu.
+import { useRef, useState, type CSSProperties, type ReactElement } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 import type { WidgetContent } from "@/lib/builder/types";
 import { getStr, getNum, type Lang } from "./frame";
 
@@ -15,10 +16,17 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
 
-function formatNumber(value: number, delimiter: string): string {
-  const rounded = Math.round(value);
-  if (!delimiter) return String(rounded);
-  return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, delimiter);
+/** Liczba miejsc po przecinku wpisana przez redaktora („4.5" to nie „5"). */
+function decimalsOf(value: number): number {
+  return (String(value).split(".")[1] ?? "").length;
+}
+
+function formatNumber(value: number, decimals: number, delimiter: string, lang: Lang): string {
+  const [whole = "", fraction] = value.toFixed(decimals).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, delimiter);
+  if (!fraction) return grouped;
+  // Przecinek bywa też separatorem tysięcy - wtedy ułamek oddziela kropka.
+  return `${grouped}${lang === "pl" && delimiter !== "," ? "," : "."}${fraction}`;
 }
 
 export function CounterWidget({ content, lang }: CounterWidgetProps): ReactElement {
@@ -39,42 +47,42 @@ export function CounterWidget({ content, lang }: CounterWidgetProps): ReactEleme
   const numberSize = Math.max(20, getNum(content, "numberSize", 72));
   const labelSize = Math.max(10, getNum(content, "labelSize", 14));
 
-  const [display, setDisplay] = useState<number>(from);
+  // `null` = animacja nie trwa, widać bieżącą wartość docelową (także po jej
+  // zmianie w edytorze).
+  const [progress, setProgress] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
   const startedRef = useRef(false);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const reduce =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      setDisplay(target);
-      return;
-    }
+    if (!el || startedRef.current || typeof IntersectionObserver === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    setProgress(0);
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting || startedRef.current) continue;
-          startedRef.current = true;
-          const start = performance.now();
-          let raf = 0;
-          const tick = (now: number) => {
-            const t = Math.min(1, (now - start) / duration);
-            setDisplay(from + (target - from) * easeOutCubic(t));
-            if (t < 1) raf = requestAnimationFrame(tick);
-          };
-          raf = requestAnimationFrame(tick);
-          observer.disconnect();
-          return () => cancelAnimationFrame(raf);
-        }
+        if (startedRef.current || !entries.some((entry) => entry.isIntersecting)) return;
+        startedRef.current = true;
+        observer.disconnect();
+        const start = performance.now();
+        const tick = (now: number) => {
+          const t = Math.min(1, (now - start) / duration);
+          setProgress(t < 1 ? t : null);
+          if (t < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
       },
       { threshold: 0.35 },
     );
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [from, target, duration]);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+      setProgress(null);
+    };
+  }, [duration]);
+
+  const shown = progress === null ? target : from + (target - from) * easeOutCubic(progress);
 
   const style: CSSProperties = {
     textAlign: align,
@@ -89,7 +97,7 @@ export function CounterWidget({ content, lang }: CounterWidgetProps): ReactEleme
         aria-label={`${prefix}${target}${suffix}${label ? ` ${label}` : ""}`}
       >
         {prefix}
-        {formatNumber(display, delimiter)}
+        {formatNumber(shown, decimalsOf(target), delimiter, lang)}
         {suffix}
       </div>
       {label ? (

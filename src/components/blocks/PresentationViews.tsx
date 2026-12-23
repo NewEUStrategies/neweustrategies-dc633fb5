@@ -60,7 +60,9 @@ export function IconBoxView({
       </div>
       {title ? <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3> : null}
       {description ? (
-        <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
+        <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+          {description}
+        </p>
       ) : null}
       {hasLink ? (
         <AppLink
@@ -281,7 +283,7 @@ function TestimonialCard({ t, ratingLabel }: { t: TestimonialLite; ratingLabel: 
           ))}
         </div>
       ) : null}
-      <blockquote className="text-sm text-foreground leading-relaxed flex-1">
+      <blockquote className="text-sm text-foreground leading-relaxed flex-1 whitespace-pre-line">
         {t.quote ? `"${t.quote}"` : null}
       </blockquote>
       {t.author || t.avatar ? (

@@ -324,14 +324,11 @@ export function ReadingHeader({
             <div className="relative z-50 min-w-0 overflow-visible w-[160px] md:w-[200px] lg:w-[240px]">
               <SearchButtonWidget
                 label={t("share.header.search")}
-                mode="dropdown"
-                heading={t("share.header.search")}
                 liveResults
                 limit={8}
                 lang={lang}
                 height={24}
                 radius={6}
-                fontSize={11}
               />
             </div>
           </div>

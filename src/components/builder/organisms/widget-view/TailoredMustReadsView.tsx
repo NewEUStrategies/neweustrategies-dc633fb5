@@ -1,14 +1,17 @@
 // Widget: "Tailored must-reads" - personalizowane rekomendacje z imieniem
-// odbiorcy w nagłówku (dla PL - wołacz). Dla niezalogowanych używa etykiety
-// generic ("Dla ciebie" / "For you"), więc widget nie znika z układu.
+// odbiorcy w nagłówku (dla PL - wołacz). Gość dostaje nagłówek zastępczy z
+// panelu i najnowsze wpisy: to samo RPC liczy je bez zalogowania.
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { AppLink } from "@/components/atoms/AppLink";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { WidgetMediaImage } from "@/components/atoms/WidgetMediaImage";
 import { useAuth } from "@/hooks/useAuth";
 import { useRecommendedPosts } from "@/hooks/useRecommendedPosts";
 import { useHasMounted } from "@/hooks/useHasMounted";
 import { supabase } from "@/integrations/supabase/client";
+import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { toPlVocative } from "@/lib/i18n/plVocative";
 import { localizedPath } from "@/lib/i18n/localePath";
 import { profileHref } from "@/lib/profile/profileHref";
@@ -146,6 +149,8 @@ function useAuthorsMap(authorIds: string[]) {
 }
 
 export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+  const { t } = useTranslation();
+  const inCanvas = useBuilderMode() !== null;
   const mounted = useHasMounted();
   const firstName = useCurrentUserFirstName();
   const { user, loading: authLoading } = useAuth();
@@ -168,13 +173,21 @@ export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lan
   const fallbackNoUser =
     pickI18n(c, "fallback", lang) || (lang === "pl" ? FALLBACK_LABEL_PL : FALLBACK_LABEL_EN);
 
-  const heading = useMemo(() => {
-    const rendered = renderLabel(template, firstName, lang);
-    return rendered || fallbackNoUser;
-  }, [template, firstName, lang, fallbackNoUser]);
+  // Redaktor jest zawsze zalogowany, więc wersję „tylko dla gości" ogląda jako gość.
+  const asGuest = !user || (inCanvas && audience === "guest");
+  const visible = asGuest ? audience !== "auth" : audience !== "guest";
 
-  const { data: posts = [], isLoading } = useRecommendedPosts(limit, {
-    enabled: !!user,
+  const heading = useMemo(() => {
+    const rendered = asGuest ? "" : renderLabel(template, firstName, lang);
+    return rendered || fallbackNoUser;
+  }, [asGuest, template, firstName, lang, fallbackNoUser]);
+
+  const {
+    data: posts = [],
+    isLoading,
+    isError,
+  } = useRecommendedPosts(limit, {
+    enabled: visible,
   });
   const { data: authorsMap = {} } = useAuthorsMap(
     posts.map((p) => p.author_id).filter((id): id is string => !!id),
@@ -184,8 +197,15 @@ export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lan
   // Domyślnie widget jest dostępny wyłącznie dla zalogowanych (rekomendacje
   // wymagają zainteresowań / historii). Nie renderujemy pustego bloku.
   if (!mounted || authLoading) return null;
-  if (audience === "auth" && !user) return null;
-  if (audience === "guest" && user) return null;
+  if (!visible) return null;
+  // Komunikat o zainteresowaniach ma sens tylko dla konta, które je zapisze.
+  if (!isLoading && posts.length === 0 && (isError || asGuest)) {
+    return (
+      <CanvasHint>
+        {t(isError ? "builder.canvasHint.loadFailed" : "builder.canvasHint.recommendationsEmpty")}
+      </CanvasHint>
+    );
+  }
 
   const gridCols = tailoredGridClass(c);
 

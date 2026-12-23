@@ -5,7 +5,7 @@
 //  • rotate: cycles through a list of words in the highlighted spot.
 // Colors are split into two: `color` (static text - non-animated) and
 // `accentColor` (animated text + the shape stroke - duo tone).
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { hardenStyleCss } from "@/lib/sanitize";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
@@ -796,7 +796,11 @@ export function AnimatedHeadingRender({
 
   // Re-key the shape animation when the rotating word changes so the SVG
   // re-draws for each new word.
-  const animKey = mode === "rotate" ? `r-${wIdx}` : "h-0";
+  // Czas i pętla stoją w regułach `@keyframes`, a te są globalne dla strony:
+  // bez identyfikatora egzemplarza ostatni nagłówek narzucał tempo wszystkim.
+  const instanceId = useId().replace(/[^\w-]/g, "");
+  const wordKey = mode === "rotate" ? `r-${wIdx}` : "h-0";
+  const animKey = `${wordKey}-${instanceId}`;
 
   const animatedText = mode === "rotate" ? (words[wIdx] ?? "") : (config.highlight ?? "");
 
@@ -859,7 +863,7 @@ export function AnimatedHeadingRender({
         </span>
       ) : null}
       <span
-        key={animKey}
+        key={wordKey}
         ref={shapeHostRef}
         className={hoverClass}
         style={{

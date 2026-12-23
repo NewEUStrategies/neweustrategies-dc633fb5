@@ -93,7 +93,7 @@ const REGISTERED: ReadonlyArray<{
     types: [{ type: "event-countdown-card", content: { mode: "event", eventId: "ev-1" } }],
   },
   {
-    file: "EventCountdownView.tsx",
+    file: "useEventCountdown.ts",
     types: [{ type: "event-countdown", content: { mode: "event", eventId: "ev-1" } }],
   },
   {

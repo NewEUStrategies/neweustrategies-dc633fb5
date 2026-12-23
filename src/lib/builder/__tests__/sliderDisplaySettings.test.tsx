@@ -52,6 +52,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 
 vi.mock("@/lib/builder/contentRefs", () => ({
   useResolvedPostRefs: () => new Map(),
@@ -94,11 +95,20 @@ const ITEMS: SliderItem[] = [
   },
 ];
 
-function renderSlider(config: Partial<SliderConfig>, lang: "pl" | "en" = "pl") {
+function renderSlider(
+  config: Partial<SliderConfig>,
+  lang: "pl" | "en" = "pl",
+  surface: "public" | "canvas" = "public",
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const slider = <SliderRender config={{ items: ITEMS, autoplay: false, ...config }} lang={lang} />;
   const ui: ReactElement = (
     <QueryClientProvider client={qc}>
-      <SliderRender config={{ items: ITEMS, autoplay: false, ...config }} lang={lang} />
+      {surface === "canvas" ? (
+        <BuilderModeProvider mode="light">{slider}</BuilderModeProvider>
+      ) : (
+        slider
+      )}
     </QueryClientProvider>
   );
   return render(ui);
@@ -492,7 +502,7 @@ describe("slider - koercja pozostałych ustawień", () => {
     // Rewizje sprzed wprowadzenia pola `items` nadal siedzą w bazie - brak
     // tablicy ma dać pusty stan, a nie wyjątek przy pierwszym `map`.
     const { container } = renderSlider({ items: undefined as unknown as SliderItem[] });
-    expect(container.textContent).toContain("Dodaj obrazki do slidera");
+    expect(container.innerHTML).toBe("");
   });
 
   it("podnosi zbyt krótki interwał autoplay do dolnego limitu 1500 ms", () => {
@@ -729,12 +739,11 @@ describe("slider - czas czytania i separator metadanych", () => {
 
 describe("slider - pusty stan bez slajdów", () => {
   const emptyBoxOf = (root: HTMLElement): HTMLElement | null =>
-    root.querySelector<HTMLElement>("div.border-dashed");
+    root.querySelector<HTMLElement>("[data-canvas-hint]");
 
-  it("pokazuje zachętę w proporcjach i promieniu wziętych z konfiguracji", () => {
-    const { container } = renderSlider({ items: [], ratio: "1/1", rounded: "lg" });
+  it("w kanwie pokazuje zachętę w proporcjach i promieniu wziętych z konfiguracji", () => {
+    const { container } = renderSlider({ items: [], ratio: "1/1", rounded: "lg" }, "pl", "canvas");
     const box = emptyBoxOf(container);
-    expect(box?.textContent).toContain("Dodaj obrazki do slidera");
     // Pusty stan trzyma wymiar widgetu - bez tego kanwa buildera skacze przy
     // dodawaniu pierwszego slajdu.
     expect(box?.style.aspectRatio).toBe("1 / 1");
@@ -744,20 +753,14 @@ describe("slider - pusty stan bez slajdów", () => {
   it("traktuje listę złożoną z samych wartości pustych jak brak slajdów", () => {
     // Dokument po nieudanej migracji potrafi trzymać dziury w tablicy pozycji;
     // renderer ma je odrzucić, a nie wywrócić się na odczycie `it.postId`.
-    const { container } = renderSlider({
-      items: [null, undefined] as unknown as SliderItem[],
-    });
-    expect(emptyBoxOf(container)?.textContent).toContain("Dodaj obrazki do slidera");
+    const items = [null, undefined] as unknown as SliderItem[];
+    const { container } = renderSlider({ items }, "pl", "canvas");
+    expect(emptyBoxOf(container)).not.toBeNull();
   });
 
-  // NAPRAWIONE 2026-10-18 (był `it.fails`): PUSTY STAN MÓWI JĘZYKIEM STRONY.
-  //
-  // Komunikat był wpisany na sztywno po polsku, choć komponent dostaje `lang`.
-  // Pusty stan renderuje się też publicznie (wszystkie slajdy usunięte lub
-  // odfiltrowane), więc angielska strona musi mówić po angielsku.
-  it("pusty stan nie odzywa się po polsku przy lang=en", () => {
+  it("czytelnik nie widzi polecenia dla redaktora", () => {
     const { container } = renderSlider({ items: [] }, "en");
-    expect(emptyBoxOf(container)?.textContent).toBe("Add images to the slider");
+    expect(container.innerHTML).toBe("");
   });
 });
 

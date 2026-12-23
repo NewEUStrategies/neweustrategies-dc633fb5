@@ -6,8 +6,8 @@
 //  1. PRZENOSZENIE działa w obrębie WIDOCZNEJ sekcji, ale zapisuje pozycje
 //     w globalnej liście - pomyłka w tłumaczeniu indeksów przestawia pozycję
 //     w innej sekcji.
-//  2. Wybór presetu dobiera ikonę i etykiety, ale NIE nadpisuje etykiet już
-//     wpisanych przez redakcję.
+//  2. Wybór presetu dobiera ikonę i etykiety (także za nazwę roboczą), ale NIE
+//     nadpisuje etykiet wpisanych przez redakcję.
 //  3. Strona bez tytułu w edytowanym języku ma opisać się tytułem polskim,
 //     a w ostateczności adresem - lista bez opisu jest bezużyteczna.
 //  4. Pozycja o nieznanym rodzaju (zapis z przyszłej wersji) nie może wywalić
@@ -228,5 +228,39 @@ describe("AccountLinkEditor - przenoszenie w obrębie sekcji", () => {
     const removes = within(container).getAllByRole("button", { name: "builder.common.delete" });
     fireEvent.click(removes[1]!);
     expect(items().map((x) => x.id)).toEqual(["i1", "i3"]);
+  });
+});
+
+describe("AccountLinkEditor - nazwa i cel pozycji", () => {
+  it("nowa pozycja nazywa się jak jej preset i zmienia nazwę razem z nim", () => {
+    const { container, items } = renderEditor({ items: [] });
+    fireEvent.click(within(container).getByRole("button", { name: /add/i }));
+    expect(items()[0]).toMatchObject({ presetKey: "profile", label_pl: "Mój profil" });
+    fireEvent.change(presetSelect(container), { target: { value: "messages" } });
+    expect(items()[0]).toMatchObject({ label_pl: "Wiadomości", label_en: "Messages" });
+  });
+
+  it("robocza „Nowa pozycja” ustępuje presetowi, a wybór strony zdejmuje nazwę presetu", () => {
+    const { container, items } = renderEditor({
+      items: [item({ label_pl: "Nowa pozycja", label_en: "New item" })],
+    });
+    fireEvent.change(presetSelect(container), { target: { value: "cart" } });
+    expect(items()[0]).toMatchObject({ label_pl: "Mój koszyk", label_en: "My cart" });
+    fireEvent.change(selectWith(container, "separator"), { target: { value: "page" } });
+    // Pusta nazwa = tytuł strony.
+    expect(items()[0]).toMatchObject({ kind: "page", label_pl: "", label_en: "" });
+  });
+
+  it("pozycja wskazująca stronę, której już nie ma, mówi o tym w panelu", async () => {
+    db.current.setResponse("pages", ok([{ slug: "kontakt", title_pl: "Kontakt" }]));
+    const { findByRole } = renderEditor({ items: [item({ kind: "page", pageSlug: "stary" })] });
+    expect((await findByRole("alert")).textContent).toContain("pageMissing");
+  });
+
+  it("istniejąca strona i nieudany odczyt listy nie dają ostrzeżenia", async () => {
+    db.current.setResponse("pages", ok([{ slug: "kontakt", title_pl: "Kontakt" }]));
+    const view = renderEditor({ items: [item({ kind: "page", pageSlug: "kontakt" })] });
+    await waitFor(() => expect(view.container.textContent).toContain("Kontakt"));
+    expect(view.queryByRole("alert")).toBeNull();
   });
 });

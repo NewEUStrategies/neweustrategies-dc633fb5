@@ -85,6 +85,13 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   Kategorie: "Categories",
   Tagi: "Tags",
   "Formularz kontaktowy": "Contact form",
+  "Formularz onboardingowy": "Onboarding form",
+  "Agenda wydarzenia": "Event agenda",
+  "Networking 1-1": "1-on-1 networking",
+  "Sponsorzy i partnerzy": "Sponsors and partners",
+  Odliczanie: "Countdown",
+  "Potwierdzenie zakupu": "Purchase confirmation",
+  "Warte przeczytania": "Worth reading",
   "Formularz kontaktowy (legacy)": "Contact form (legacy)",
   "Formularz wyszukiwania": "Search form",
   "Wezwanie do działania": "Call to action",
@@ -249,7 +256,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Firma / redakcja": "Company / newsroom",
   "Strona www": "Website",
   Telefon: "Phone",
-  Waluta: "Currency",
   Prefiks: "Prefix",
   Sufiks: "Suffix",
   Separator: "Separator",
@@ -351,7 +357,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Rozmiar podtytułu (px)": "Subtitle size (px)",
   "Rozmiar opisu (px)": "Description size (px)",
   "Rozmiar opisu / podtytułu (px)": "Description / subtitle size (px)",
-  "Rozmiar tekstu (px)": "Text size (px)",
   "Rozmiar etykiety (px)": "Label size (px)",
   "Rozmiar etykiet (px)": "Label size (px)",
   "Rozmiar etykiet pól (px)": "Field label size (px)",
@@ -452,7 +457,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Spotify URL": "Spotify URL",
 
   // --------------------------------------------------------- forms & consent
-  "Pole: E-mail": "Field: Email",
   "Pole: Imię": "Field: First name",
   "Pole: Imię (rozdzielone)": "Field: First name (split)",
   "Pole: Nazwisko": "Field: Last name",
@@ -476,9 +480,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Placeholder: Telefon": "Placeholder: Phone",
   "Placeholder: Stanowisko": "Placeholder: Job title",
   "Placeholder: LinkedIn URL": "Placeholder: LinkedIn URL",
-  "E-mail - wymagany?": "Email - required?",
-  "E-mail: wymagany?": "Email: required?",
-  "E-mail odbiorcy (override)": "Recipient email (override)",
   "Imię: wymagane?": "First name: required?",
   "Nazwisko: wymagane?": "Last name: required?",
   "Firma: wymagana?": "Company: required?",
@@ -507,7 +508,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Widoczność (dla kogo)": "Visibility (audience)",
   "Tylko zalogowani (zalecane)": "Signed-in only (recommended)",
   "Tylko niezalogowani": "Signed-out only",
-  "Wszyscy (goście widzą generyczny nagłówek)": "Everyone (guests see a generic heading)",
   "Pokaż nagłówek": "Show the heading",
   "Pokaż kicker": "Show the kicker",
   "Na telefonie zawsze jedna kolumna, od tabletu dwie, wybrana liczba od dużego ekranu.":
@@ -616,6 +616,18 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Pasmo niepewności ±%": "Uncertainty band ±%",
   "Wyniki na żywo": "Live results",
   "Liczba wpisów": "Number of posts",
+  Kolejność: "Order",
+  "od najstarszych": "oldest first",
+  alfabetycznie: "alphabetical",
+  "Ile pozycji pokazać": "How many items to show",
+  "0 = wszystkie.": "0 = all.",
+  "Pole stoi w pasku nagłówka, dlatego zostaje niskie.":
+    "The field sits in the header bar, so it stays low.",
+  "Część adresu klubu po /club/. Bez niej czytelnicy nie zobaczą tego widgetu.":
+    "The part of the club address after /club/. Without it readers will not see this widget.",
+  "Wszyscy (goście widzą najnowsze wpisy)": "Everyone (guests see the newest posts)",
+  "Goście widzą go zamiast nagłówka z imieniem.":
+    "Guests see it instead of the heading with a name.",
   "Liczba odcinków": "Number of episodes",
   "Liczba historii": "Number of stories",
   "Wyróżniony odcinek": "Featured episode",
@@ -646,13 +658,15 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Klucz menu": "Menu key",
 
   // ------------------------------------------------------------------ hints
-  "0 = bez celu (dla wariantów progress/thermometer wymagane >0).":
-    "0 = no goal (the progress / thermometer variants require > 0).",
   "0 oznacza użycie wartości z desktopu.": "0 means the desktop value is used.",
   "Bez tła, hairline dashed border, tekstowe aktywne z lewą kreską.":
     "No background, hairline dashed border, text-only active state with a left rule.",
   "Domyślnie /support (strona darowizn).": "Defaults to /support (the donations page).",
-  "Domyślnie 40 px.": "Defaults to 40 px.",
+  "0 = bez celu. Cel jest w tej samej walucie co wpłaty.":
+    "0 = no goal. The goal uses the same currency as the donations.",
+  "Dokąd prowadzi przycisk": "Where the button leads",
+  "na stronę z pola „Link CTA”": 'to the page in the "CTA link" field',
+  "od razu do wpłaty": "straight to the donation",
 
   "Domyślnie widget wyświetla się wyłącznie zalogowanym użytkownikom - rekomendacje bazują na ich zainteresowaniach, obserwacjach i historii czytania.":
     "By default the widget is shown only to signed-in users - recommendations are based on their interests, follows and reading history.",
@@ -712,11 +726,9 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
     "Line width relative to the container (10-100%).",
   "Token {name} jest automatycznie odmieniany do wołacza w PL (np. Igor → Igorze). Możesz też użyć {name.nominative}.":
     "The {name} token is automatically inflected into the Polish vocative (e.g. Igor → Igorze). You can also use {name.nominative}.",
-  "Tylko dla wariantu „Siatka”.": "Only for the “Grid” variant.",
   "Wgraj lub wybierz z biblioteki mediów.": "Upload or pick from the media library.",
   "Wgraj plik z dysku (trafi do biblioteki mediów) albo wklej pełny URL. Puste = użyty zostanie gradient fallback.":
     "Upload a file from disk (it lands in the media library) or paste a full URL. Empty = the gradient fallback is used.",
-  "Widoczny gdy odbiorca nie jest zalogowany.": "Visible when the visitor is not signed in.",
   "Wklej URL lub wgraj plik z dysku.": "Paste a URL or upload a file from disk.",
   "Wpisz dokładny rozmiar w pikselach (np. 28, 32). Nadpisuje preset i działa identycznie na każdym urządzeniu.":
     "Enter an exact pixel size (e.g. 28, 32). It overrides the preset and behaves identically on every device.",
@@ -863,6 +875,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "wąski pasek inline": "narrow inline bar",
   "formularz bez ramki": "form without a frame",
   "sam odnośnik": "link only",
+  "Ikona i odnośnik po kliknięciu otwierają okienko z formularzem.":
+    "The icon and the link open a window with the form when clicked.",
   "Przy ikonie jest jej etykietą, a w formularzu nagłówkiem. Formularz zaprojektowany w module Newsletter ma własny nagłówek.":
     "Labels the icon, or heads the form. A form designed in the Newsletter module has its own heading.",
   "split (dwa rzędy)": "split (two rows)",
@@ -1034,15 +1048,12 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Sarah (kobiecy, EN)": "Sarah (female, EN)",
 
   // ------------------------------------------------------------ currencies
-  "PLN (zł)": "PLN (zł)",
-  "EUR (€)": "EUR (€)",
 
   // ----------------------------------------------------------- placeholders
   "/o-nas lub https://…": "/about or https://…",
   "/tracker lub https://…": "/tracker or https://…",
   "/kategoria/...": "/category/...",
   "#1877F2 lub var(--brand)": "#1877F2 or var(--brand)",
-  "kontakt@firma.pl": "contact@company.com",
   "osoba@domena.pl": "person@domain.com",
   "polityka, gospodarka": "politics, economy",
   "np. RADA FUNDACJI": "e.g. BOARD OF TRUSTEES",
@@ -1224,12 +1235,16 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   // Etykiety wyswietlania i autora dla post-listy zyja w `i18n-builder.ts`
   // (klucze `builder.postListEditor.*`), bo obsluguje je dedykowany
   // `PostListEditor`, a nie schemat sterowany danymi.
-  "Tryb akcji": "Action mode",
-  "bezpośredni link do zbiórki (zrzutka.pl)": "direct link to the fundraiser (zrzutka.pl)",
-  "Wpłaty obsługuje zewnętrzna zbiórka (zrzutka.pl) - CTA nigdy nie otwiera checkoutu operatora płatności.":
-    "Payments are handled by an external fundraiser (zrzutka.pl) - the CTA never opens the payment provider checkout.",
   "Dziękujemy za zakup": "Thank you for your purchase",
   "Dostęp jest już aktywny na Twoim koncie.": "Access is already active on your account.",
+  "Nagłówek - dostęp aktywny": "Heading - access active",
+  "Opis - dostęp aktywny": "Description - access active",
+  "Nagłówek - płatność w toku": "Heading - payment pending",
+  "Opis - płatność w toku": "Description - payment pending",
+  "Czekamy na potwierdzenie płatności": "Waiting for payment confirmation",
+  "Nagłówek - osoba niezalogowana": "Heading - visitor not signed in",
+  "Opis - osoba niezalogowana": "Description - visitor not signed in",
+  "Zaloguj się, aby zobaczyć swój zakup": "Sign in to see your purchase",
   "Data końca dostępu": "Access end date",
   "Dla subskrypcji pokazuje datę odnowienia, dla zakupu jednorazowego - datę wygaśnięcia.":
     "For subscriptions it shows the renewal date, for one-off purchases the expiry date.",
@@ -1266,8 +1281,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   Sekcje: "Sections",
   "Kluby: dyskusje": "Clubs: discussions",
   "Adres klubu": "Club address",
-  "Fragment adresu po /club/. Pusty = widget nic nie pokazuje (i nie pyta bazy).":
-    "The part of the address after /club/. Empty = the widget renders nothing (and does not query the database).",
   "Pokaż liczniki": "Show counters",
   "Liczba członków i wątków. Obie pochodzą z denormalizacji, więc nie kosztują dodatkowego zapytania.":
     "Member and topic counts. Both come from denormalised columns, so they cost no extra query.",
@@ -1340,13 +1353,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "logo główne": "main logo",
   "logo mobilne": "mobile logo",
   "logo na przezroczystym tle": "logo on a transparent background",
-  "Tryb wyszukiwania": "Search mode",
-  "rozwijany panel pod polem": "dropdown panel under the field",
-  "samo pole (wyniki na stronie)": "field only (results on the page)",
-  "pełny ekran": "full screen",
-  "Nagłówek panelu wyników": "Results panel heading",
-  "Puste = bez nagłówka. Gdy placeholder jest pusty, nagłówek staje się jego zamiennikiem.":
-    "Empty = no heading. When the placeholder is empty, the heading stands in for it.",
   "Widoczny po udanym wysłaniu formularza. Puste = tekst domyślny.":
     "Shown after the form is submitted successfully. Empty = the default text.",
   "Wysłano!": "Sent!",

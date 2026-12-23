@@ -118,6 +118,7 @@ describe("lista oceniana: adres kanoniczny wpisu", () => {
         "excerpt",
         "format",
         "href",
+        "id",
         "rating",
         "title",
       ].sort(),

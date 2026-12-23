@@ -20,6 +20,7 @@ import { PlatformSelect } from "@/components/ui/platform-select";
 // czyta `is_expert` przez `item.isExpert` - drugiego wzorca tu nie ma.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import {
@@ -31,15 +32,19 @@ import {
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { LEGACY_AVATAR_RESPONSIVE_WIDTHS } from "@/lib/cropSizes";
 import { AppLink } from "@/components/atoms/AppLink";
+import { useBuilderMode } from "@/lib/content-model/editorCanvas";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
+import { asNum, asNumInRange } from "@/lib/content-model/contentValue";
 import {
-  speakersQueryOptions,
   speakersSource,
+  speakersWidgetQueryOptions,
   type PublicSpeakerRow,
 } from "@/lib/builder/speakersQuery";
 import { SpeakerStars } from "@/components/events/SpeakerStars";
 import type { SpeakerDialogFallback } from "@/components/events/SpeakerProfileDialog";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
+import "@/lib/i18n-event-widgets";
 import { getStr, type Lang } from "./frame";
 
 // SpeakersWidget siedzi w EAGER-owej sciezce chrome (SimpleWidgets), a dialog
@@ -67,9 +72,10 @@ function loc(item: SpeakerItem, base: string, lang: Lang): string {
   return typeof v === "string" ? v : "";
 }
 
-function numOf(v: unknown, fallback = 0): number {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : fallback;
+function hasSpeakerData(item: SpeakerItem): boolean {
+  return ["name", "photo", "image", "user_id", "role_pl", "role_en"].some(
+    (key) => getStr(item as WidgetContent, key).trim() !== "",
+  );
 }
 
 // Podświetla pierwsze trafienie zapytania w tekście (case-insensitive).
@@ -129,34 +135,40 @@ function speakerRowToItem(row: PublicSpeakerRow, lang: Lang): SpeakerItem {
 }
 
 export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
+  const { t } = useTranslation();
   const c = (node.content ?? {}) as WidgetContent;
   const cRaw = c as unknown as Record<string, unknown>;
 
   const heading = loc(cRaw, "heading", lang);
-  const columnsRaw = numOf(cRaw.columns, 3);
-  const columns = Math.min(4, Math.max(2, Math.round(columnsRaw))) as 2 | 3 | 4;
+  const columns = Math.round(asNumInRange(cRaw.columns, 3, 2, 4));
   const accent = getStr(c, "accentColor") || "var(--brand)";
 
   const enableSearch = cRaw.enableSearch !== false;
   const enableSort = cRaw.enableSort !== false;
-  const pageSize = Math.max(0, Math.round(numOf(cRaw.pageSize, 0)));
+  const pageSize = Math.max(0, Math.round(asNum(cRaw.pageSize, 0)));
   const pageModeRaw = typeof cRaw.pageMode === "string" ? cRaw.pageMode : "button";
   const pageMode: "button" | "scroll" = pageModeRaw === "scroll" ? "scroll" : "button";
   const source = speakersSource(c);
   const openProfile = cRaw.openProfile !== false;
 
+  const inBuilder = useBuilderMode() !== null;
   const manualSpeakers: SpeakerItem[] = useMemo(
     () =>
       Array.isArray(cRaw.speakers)
         ? (cRaw.speakers as unknown[]).filter(
-            (x): x is SpeakerItem => typeof x === "object" && x !== null && !Array.isArray(x),
+            (x): x is SpeakerItem =>
+              typeof x === "object" &&
+              x !== null &&
+              !Array.isArray(x) &&
+              // Niewypełniony wpis (taki wstawia paleta) widzi tylko redaktor.
+              (inBuilder || hasSpeakerData(x as SpeakerItem)),
           )
         : [],
-    [cRaw.speakers],
+    [cRaw.speakers, inBuilder],
   );
 
   const dbQ = useQuery({
-    ...speakersQueryOptions(c, lang),
+    ...speakersWidgetQueryOptions(c, lang),
     enabled: source !== "manual",
   });
 
@@ -262,7 +274,7 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
     });
     if (sort !== "default") {
       const key = sort;
-      list = list.slice().sort((a, b) => numOf(b.item[key]) - numOf(a.item[key]));
+      list = list.slice().sort((a, b) => asNum(b.item[key], 0) - asNum(a.item[key], 0));
     }
     return list;
   }, [entries, active, query, sort, lang, bookmarks]);
@@ -342,6 +354,18 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
       },
     });
   };
+
+  // Bez konfiguracji gość nie widzi nic, a redaktor wie, czego brakuje. Błąd
+  // odczytu to nie „brak prelegentów" - gość nie dostaje fałszywej informacji.
+  if (source === "event" && !getStr(c, "eventId")) {
+    return <CanvasHint>{t("builder.eventHints.pickEvent")}</CanvasHint>;
+  }
+  if (source === "manual" && speakers.length === 0) {
+    return <CanvasHint>{t("builder.eventHints.speakers")}</CanvasHint>;
+  }
+  if (source !== "manual" && dbQ.isError && !dbQ.data) {
+    return <CanvasHint>{t("builder.eventHints.loadFailed")}</CanvasHint>;
+  }
 
   return (
     <section className="cms-speakers space-y-6" style={accentStyle}>
@@ -441,8 +465,12 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
           )}
           <p aria-live="polite" className="cms-meta whitespace-nowrap text-muted-foreground">
             {filtered.length === speakers.length
-              ? `${speakers.length} ${lang === "pl" ? "prelegentów" : "speakers"}`
-              : `${filtered.length} / ${speakers.length} ${lang === "pl" ? "prelegentów" : "speakers"}`}
+              ? t("eventWidgets.speakers", { count: speakers.length, lng: lang })
+              : t("eventWidgets.speakersShown", {
+                  count: speakers.length,
+                  shown: filtered.length,
+                  lng: lang,
+                })}
           </p>
         </div>
       )}
@@ -463,7 +491,7 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
             onOpenProfile={profileHandler(item)}
           />
         ))}
-        {paginated.length === 0 && (
+        {paginated.length === 0 && !(source !== "manual" && dbQ.isLoading) && (
           <div className="col-span-full flex flex-col items-center gap-3 py-8 text-center">
             <p className="cms-meta italic text-muted-foreground">
               {query
@@ -598,6 +626,7 @@ function SpeakerCard({
   onToggleBookmark: () => void;
   onOpenProfile?: () => void;
 }) {
+  const { t } = useTranslation();
   const photo = safeImageUrl(
     getStr(item as WidgetContent, "photo") || getStr(item as WidgetContent, "image"),
   );
@@ -609,9 +638,9 @@ function SpeakerCard({
   const organization = loc(item, "organization", lang).trim();
   const category = loc(item, "category", lang).trim();
   const description = loc(item, "description", lang);
-  const gigs = numOf(item.gigs);
-  const rating = numOf(item.rating);
-  const reviews = numOf(item.reviews);
+  const gigs = asNum(item.gigs, 0);
+  const rating = asNum(item.rating, 0);
+  const reviews = asNum(item.reviews, 0);
   const rawHref = getStr(item as WidgetContent, "href");
   const href = rawHref ? safeUrl(rawHref, "") : "";
   const isExpert = item.isExpert === true;
@@ -709,7 +738,7 @@ function SpeakerCard({
           <p className="cms-meta">
             <Highlight text={role} query={query} />
             {role && gigs > 0 ? " · " : ""}
-            {gigs > 0 ? `${gigs} ${lang === "pl" ? "wystąpień" : "gigs"}` : ""}
+            {gigs > 0 ? t("eventWidgets.talks", { count: gigs, lng: lang }) : ""}
           </p>
         )}
         {/* WŁASNY WIERSZ, nie doklejenie do roli: rola i organizacja to dwa
@@ -730,9 +759,7 @@ function SpeakerCard({
             )}
             <SpeakerStars rating={rating} />
             {reviews > 0 && (
-              <span>
-                ({reviews} {lang === "pl" ? "opinii" : "reviews"})
-              </span>
+              <span>({t("eventWidgets.reviews", { count: reviews, lng: lang })})</span>
             )}
           </div>
         )}

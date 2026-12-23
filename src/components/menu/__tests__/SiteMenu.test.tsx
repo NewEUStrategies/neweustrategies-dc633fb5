@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MegaConfig, MenuItemRow, MenuWithItems } from "@/lib/menus/types";
 import { DEFAULT_MEGA_CONFIG } from "@/lib/menus/types";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 
 // Warstwa danych jest podmieniona tylko w `queryFn`, bo test dotyczy RENDERU:
 // `getMenuWithItems` to server fn (nie da się jej wywołać bez kontekstu
@@ -22,6 +23,7 @@ import { DEFAULT_MEGA_CONFIG } from "@/lib/menus/types";
 // wdrożeniem, której stary kod dostaje przesyłkę z nowego serwera.
 const state = vi.hoisted(() => ({
   pending: false,
+  failed: false,
   wire: true,
   noSelect: false,
   data: null as MenuWithItems | null,
@@ -38,7 +40,9 @@ vi.mock("@/lib/menus/queries", async (importOriginal) => {
       queryFn: () =>
         state.pending
           ? new Promise<never>(() => {})
-          : Promise.resolve(state.wire ? compactMenuWithItems(state.data) : state.data),
+          : state.failed
+            ? Promise.reject(new Error("baza nie odpowiada"))
+            : Promise.resolve(state.wire ? compactMenuWithItems(state.data) : state.data),
     }),
   };
 });
@@ -51,6 +55,8 @@ vi.mock("@/lib/menus/megaFeatured", () => ({
 }));
 
 const { SiteMenu } = await import("@/components/menu/SiteMenu");
+
+const HINT_EMPTY = "builder.canvasHint.menuEmpty";
 
 function item(over: Partial<MenuItemRow> & { id: string }): MenuItemRow {
   return {
@@ -77,13 +83,14 @@ function setMenu(items: MenuItemRow[]): void {
   state.data = { id: "menu-1", key: "main", name: "Główne", items };
 }
 
-async function renderMenu(props: { lang?: "pl" | "en"; mobile?: boolean } = {}) {
+async function renderMenu(props: { lang?: "pl" | "en"; mobile?: boolean; canvas?: boolean } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
   });
+  const menu = <SiteMenu menuKey="main" lang={props.lang ?? "pl"} mobile={props.mobile} />;
   const utils = render(
     <QueryClientProvider client={client}>
-      <SiteMenu menuKey="main" lang={props.lang ?? "pl"} mobile={props.mobile} />
+      {props.canvas ? <BuilderModeProvider mode="light">{menu}</BuilderModeProvider> : menu}
     </QueryClientProvider>,
   );
   if (!state.pending) await screen.findByRole("navigation").catch(() => null);
@@ -92,6 +99,7 @@ async function renderMenu(props: { lang?: "pl" | "en"; mobile?: boolean } = {}) 
 
 beforeEach(() => {
   state.pending = false;
+  state.failed = false;
   state.wire = true;
   state.noSelect = false;
   state.data = { id: "menu-1", key: "main", name: "Główne", items: [] };
@@ -105,20 +113,28 @@ describe("stan wczytywania i pustka", () => {
     // puste" - komunikat o błędzie konfiguracji na sprawnym serwisie.
     state.pending = true;
     const { container } = await renderMenu();
-    expect(screen.queryByText(/Menu jest puste/)).toBeNull();
+    expect(screen.queryByText(HINT_EMPTY)).toBeNull();
     expect(container.querySelectorAll(".animate-pulse")).toHaveLength(5);
     expect(container.firstElementChild).toHaveAttribute("aria-hidden");
   });
 
-  it("puste menu tłumaczy administratorowi, gdzie je skonfigurować (PL i EN)", async () => {
+  it("puste menu tłumaczy redaktorowi w kanwie, gdzie dodać pozycje", async () => {
     setMenu([]);
-    const { unmount } = await renderMenu({ lang: "pl" });
-    expect(screen.getByText(/Menu jest puste/)).toBeTruthy();
-    expect(screen.getByText(/Admin → Wygląd → Menu/)).toBeTruthy();
-    unmount();
+    await renderMenu({ canvas: true });
+    expect(screen.getByText(HINT_EMPTY)).toBeTruthy();
+  });
 
-    await renderMenu({ lang: "en" });
-    expect(screen.getByText(/Menu is empty/)).toBeTruthy();
+  it("w kanwie awaria odczytu nie udaje pustego menu", async () => {
+    state.failed = true;
+    await renderMenu({ canvas: true });
+    expect(screen.getByText("builder.canvasHint.menuLoadFailed")).toBeTruthy();
+    expect(screen.queryByText(HINT_EMPTY)).toBeNull();
+  });
+
+  it("czytelnik nie dostaje instrukcji dla redaktora", async () => {
+    setMenu([]);
+    const { container } = await renderMenu({ lang: "en" });
+    expect(container.innerHTML).toBe("");
   });
 });
 

@@ -110,7 +110,7 @@ export function HeroView({
           {subtitle ? (
             <p
               className={[
-                "text-base md:text-lg leading-relaxed",
+                "text-base md:text-lg leading-relaxed whitespace-pre-line",
                 bg ? "text-white/90" : "text-muted-foreground",
               ].join(" ")}
             >
@@ -195,7 +195,9 @@ export function CtaSectionView({
     >
       {title ? <h2 className="font-serif text-2xl md:text-3xl font-bold">{title}</h2> : null}
       {description ? (
-        <p className="max-w-2xl text-sm md:text-base opacity-90">{description}</p>
+        <p className="max-w-2xl text-sm md:text-base opacity-90 whitespace-pre-line">
+          {description}
+        </p>
       ) : null}
       {hasButton ? (
         <AppLink

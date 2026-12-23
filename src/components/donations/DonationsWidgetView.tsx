@@ -26,7 +26,6 @@ export interface DonationsWidgetProps {
   cta?: string;
   href?: string;
   goalCents?: number;
-  currency?: string;
   showMonth?: boolean;
   showCount?: boolean;
   showRecent?: boolean;
@@ -102,7 +101,9 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
     refetchOnWindowFocus: false,
   });
   const stats: StatsShape = statsQ.data ?? FALLBACK;
-  const currency = props.currency?.trim() || stats.currency || "PLN";
+  // Sumy nie są przeliczane, więc jedyny prawdziwy podpis to waluta zbiórki.
+  // Starsze widgety trzymają w treści własną walutę - celowo jej nie czytamy.
+  const currency = stats.currency || "PLN";
 
   // Wspólna konfiguracja akcji darowizny - jeden tryb dla każdego wariantu
   // wizualnego, żeby CTA nie rozjechało się między nimi.

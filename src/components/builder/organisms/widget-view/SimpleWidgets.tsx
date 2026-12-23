@@ -9,20 +9,13 @@ import { safeUrl, safeImageUrl } from "@/lib/sanitizePure";
 // Type-only z ciężkich modułów wariantów - runtime dociera lazy przez
 // lazyWidgets (slider ~53 KB i animowane nagłówki nie obciążają stron,
 // które ich nie renderują).
-import type { SliderVariant } from "@/lib/builder/sliderVariants";
-import { sliderUsesPostsSource } from "@/lib/builder/sliderPostsQuery";
 import type {
   AnimatedHeadingConfig,
   AnimatedHeadingMode,
   AnimatedHeadingShape,
 } from "@/lib/builder/animatedHeadingVariants";
 import { toAnimatedHeadingLink } from "@/lib/builder/animatedHeadingLinks";
-import {
-  SliderRender,
-  AnimatedHeadingRender,
-  AccordionWidget,
-  SectionLabelWidgetView,
-} from "./lazyWidgets";
+import { AnimatedHeadingRender, AccordionWidget, SectionLabelWidgetView } from "./lazyWidgets";
 import {
   COMPACT_ICON_BOX_SIZE,
   COMPACT_WIDGET_MIN_HEIGHT,
@@ -32,6 +25,7 @@ import {
   type Lang,
 } from "./frame";
 import { asBool, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { realHref } from "@/lib/content/linkAddress";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { SOCIAL_OFFICIAL_COLOR } from "@/lib/builder/socialBrand";
 import { localizedPath } from "@/lib/i18n/localePath";
@@ -52,6 +46,7 @@ import {
   AccountMenuWidget,
   TeamMemberWidget,
   TeamMemberGridWidget,
+  TestimonialWidget,
   AuthorProfileCardWidget,
   SpeakersWidget,
   InteractiveCircleWidget,
@@ -61,6 +56,7 @@ import {
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { WidgetMediaImage } from "@/components/atoms/WidgetMediaImage";
 import { AppLink } from "@/components/atoms/AppLink";
+import { LinkOrText } from "@/components/atoms/LinkOrText";
 import {
   useGlobalSocialLinks,
   resolveSocialHref,
@@ -93,13 +89,6 @@ import { LangSwitcherDropdown, ThemeToggleWidget } from "./chromeWidgets";
 import type { AccountMenuConfig } from "./AccountMenuWidget";
 // Eager swiadomie - patrz nota "text-rotate" w ./lazyWidgets.
 import { TextRotate } from "@/components/ui/text-rotate";
-import { AuthorByline } from "@/components/molecules/AuthorByline";
-import {
-  authorDisplayWithoutTitle,
-  hasAuthorByline,
-  resolveAuthorDisplay,
-  widgetAuthorDisplayDefaults,
-} from "@/lib/builder/authorDisplay";
 import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
 import { siteYear } from "@/lib/i18n/format";
 import {
@@ -1018,25 +1007,19 @@ export function renderSimpleWidget(
       return <AccountMenuWidget config={c as unknown as AccountMenuConfig} lang={lang} />;
     }
     case "search-button": {
-      const label = getStr(c, `label_${lang}`) || getStr(c, "label_pl") || "Szukaj";
-      const mode = (getStr(c, "mode") || "dropdown") as "standalone" | "dropdown" | "fullscreen";
-      const heading = getStr(c, `heading_${lang}`) || getStr(c, "heading_pl") || "";
+      const label = getStr(c, `label_${lang}`) || getStr(c, "label_pl");
       const liveResults = getStr(c, "liveResults") !== "off";
       const limit = getNum(c, "limit", 8);
-      const height = getNum(c, "height", 40);
+      const height = getNum(c, "height", 36);
       const radius = getNum(c, "radius", 6);
-      const fontSize = getNum(c, "fontSize", 14);
       return (
         <SearchButtonWidget
           label={label}
-          mode={mode}
-          heading={heading}
           liveResults={liveResults}
           limit={limit}
           lang={lang}
           height={height}
           radius={radius}
-          fontSize={fontSize}
         />
       );
     }
@@ -1285,69 +1268,9 @@ export function renderSimpleWidget(
       );
     }
     case "slider": {
-      // Auto-route to posts source when explicitly set OR when all manual
-      // items are placeholders (no image, no post binding) so legacy
-      // "Pierwszy/Drugi slajd" defaults render real published posts. The
-      // predicate is shared with the SSR prefetch registry so the server
-      // warms exactly the query this branch will read.
-      if (sliderUsesPostsSource(c)) {
-        return <PostsSliderWidget c={c} lang={lang} typography={typography} lcp={lcp} />;
-      }
-
-      // Tu dochodzi tylko slider z co najmniej jednym wpisem-obiektem ze
-      // zdjęciem albo powiązanym wpisem - pusty (także w kanwie buildera)
-      // `sliderUsesPostsSource` kieruje wyżej do PostsSliderWidget. Dawne
-      // slajdy demo dla pustej kanwy były więc nieosiągalne i ważyły w eager
-      // chunku chrome; usunięte 2026-10-18.
-      const items = objectEntries(c.items).map((it) => ({
-        image: typeof it.image === "string" ? it.image : "",
-        title_pl: typeof it.title_pl === "string" ? it.title_pl : "",
-        title_en: typeof it.title_en === "string" ? it.title_en : "",
-        subtitle_pl: typeof it.subtitle_pl === "string" ? it.subtitle_pl : "",
-        subtitle_en: typeof it.subtitle_en === "string" ? it.subtitle_en : "",
-        href: typeof it.href === "string" ? it.href : "",
-        cta_pl: typeof it.cta_pl === "string" ? it.cta_pl : "",
-        cta_en: typeof it.cta_en === "string" ? it.cta_en : "",
-      }));
-      const cfg = {
-        variant: (getStr(c, "variant") || "classic") as SliderVariant,
-        ratio: (getStr(c, "ratio") || "16/9") as "16/9" | "4/3" | "1/1" | "21/9" | "3/2",
-        // Jawna wartość z inspektora wygrywa; brak = globalny default karuzeli
-        // (Motyw -> Karuzele), rozstrzygany w SliderRender.
-        autoplay: typeof c.autoplay === "boolean" ? c.autoplay : undefined,
-        intervalMs: typeof c.intervalMs === "number" ? c.intervalMs : undefined,
-        rounded: (getStr(c, "rounded") || "md") as "none" | "sm" | "md" | "lg" | "xl" | "full",
-        overlayOpacity: typeof c.overlayOpacity === "number" ? c.overlayOpacity : 0.45,
-        titleSizePx: typeof c.titleSizePx === "number" ? c.titleSizePx : undefined,
-        titleWeight: typeof c.titleWeight === "number" ? c.titleWeight : undefined,
-        subtitleSizePx: typeof c.subtitleSizePx === "number" ? c.subtitleSizePx : undefined,
-        subtitleWeight: typeof c.subtitleWeight === "number" ? c.subtitleWeight : undefined,
-        columns:
-          typeof c.columns === "number"
-            ? (Math.max(1, Math.min(4, c.columns)) as 1 | 2 | 3 | 4)
-            : undefined,
-        navSizePx: typeof c.navSizePx === "number" ? c.navSizePx : undefined,
-        navRoundedPx: typeof c.navRoundedPx === "number" ? c.navRoundedPx : undefined,
-        navBgColor: typeof c.navBgColor === "string" ? c.navBgColor : undefined,
-        navArrowColor: typeof c.navArrowColor === "string" ? c.navArrowColor : undefined,
-        navBgStyle: (typeof c.navBgStyle === "string" ? c.navBgStyle : undefined) as
-          "glass" | "solid" | "outline" | "soft" | "gradient" | "shadow" | undefined,
-        navPosition: (typeof c.navPosition === "string" ? c.navPosition : undefined) as
-          "mid" | "mid-outside" | "bottom" | "top" | undefined,
-        navArrowVariant: (typeof c.navArrowVariant === "string" ? c.navArrowVariant : undefined) as
-          | "chevron"
-          | "chevron-bold"
-          | "arrow"
-          | "arrow-long"
-          | "caret"
-          | "angle"
-          | "double-chevron"
-          | "arrow-tail"
-          | undefined,
-        navArrowStroke: typeof c.navArrowStroke === "number" ? c.navArrowStroke : undefined,
-        items,
-      };
-      return <SliderRender config={{ ...cfg, typography }} lang={lang} lcp={lcp} />;
+      return (
+        <PostsSliderWidget c={c} lang={lang} widgetId={node.id} typography={typography} lcp={lcp} />
+      );
     }
     case "animated-heading": {
       const rotateRaw = c[`rotateWords_${lang}`] ?? c.rotateWords_pl;
@@ -1440,7 +1363,13 @@ export function renderSimpleWidget(
     }
     case "contact":
       // Legacy alias: delegate to the full-featured contact-form renderer.
-      return <ContactFormView data={(node.content ?? {}) as Record<string, unknown>} lang={lang} />;
+      return (
+        <ContactFormView
+          data={(node.content ?? {}) as Record<string, unknown>}
+          lang={lang}
+          widgetId={node.id}
+        />
+      );
 
     case "accordion":
       // Lazy (AccordionWidget): jedyny konsument sanitizeHtml/DOMPurify w tym
@@ -1642,56 +1571,8 @@ export function renderSimpleWidget(
         </div>
       );
     }
-    case "testimonial": {
-      const quote = getStr(c, `quote_${lang}`) || getStr(c, "quote_pl");
-      const author = getStr(c, "author");
-      const role = getStr(c, `role_${lang}`) || getStr(c, "role_pl");
-      const avatar = safeImageUrl(getStr(c, "avatar"));
-      const rating = getNum(c, "rating", 0);
-      const variant = getStr(c, "variant") || "card";
-      // Cytat nie ma tytułu: autor bierze rozmiar z panelu (już w HTML-u
-      // z serwera), a nie z nagłówka sąsiedniego widgetu.
-      const authorDisplay = authorDisplayWithoutTitle(
-        resolveAuthorDisplay(c, lang, widgetAuthorDisplayDefaults("testimonial", c)),
-      );
-      const showAuthor = hasAuthorByline(author, authorDisplay);
-      const containerCls =
-        variant === "minimal"
-          ? "space-y-3"
-          : variant === "quote"
-            ? "relative pl-10 space-y-3"
-            : variant === "centered"
-              ? "text-center space-y-4 max-w-xl mx-auto"
-              : "bg-muted/30 rounded-lg p-6 space-y-4";
-      const stars = rating > 0 && (
-        <div
-          className={`flex gap-0.5 text-brand ${variant === "centered" ? "justify-center" : ""}`}
-        >
-          {Array.from({ length: 5 }).map((_, i) => (
-            <LucideIcons.Star key={i} size={14} fill={i < rating ? "currentColor" : "none"} />
-          ))}
-        </div>
-      );
-      return (
-        <figure className={containerCls}>
-          {variant === "quote" && (
-            <LucideIcons.Quote className="absolute left-0 top-0 w-7 h-7 text-brand/40" />
-          )}
-          {stars}
-          <blockquote className="cms-post-excerpt italic">"{quote}"</blockquote>
-          {(showAuthor || role) && (
-            <figcaption
-              className={`flex flex-wrap items-center gap-3 ${variant === "centered" ? "justify-center" : ""}`}
-            >
-              {showAuthor && (
-                <AuthorByline name={author} avatarUrl={avatar} display={authorDisplay} />
-              )}
-              {role && <div className="cms-meta text-muted-foreground">{role}</div>}
-            </figcaption>
-          )}
-        </figure>
-      );
-    }
+    case "testimonial":
+      return <TestimonialWidget content={c} lang={lang} />;
     case "team-member": {
       // `editable` musi dojechać do komponentu - bez tego guard w
       // TeamMemberWidget (modal bio nie otwiera się w kanwie) był martwy.
@@ -1736,8 +1617,10 @@ export function renderSimpleWidget(
             const features = Array.isArray(featuresRaw)
               ? featuresRaw.filter((x): x is string => typeof x === "string")
               : [];
-            const cta = textOf(p[`cta_${lang}`]) || textOf(p.cta_pl) || "Wybierz";
-            const href = safeUrl(typeof p.href === "string" ? p.href : "#");
+            const cta =
+              textOf(p[`cta_${lang}`]) ||
+              textOf(p.cta_pl) ||
+              (lang === "en" ? "Choose" : "Wybierz");
             const featured = !!p.featured;
             return (
               <div
@@ -1760,12 +1643,12 @@ export function renderSimpleWidget(
                     </li>
                   ))}
                 </ul>
-                <AppLink
-                  href={href}
+                <LinkOrText
+                  href={realHref(p.href)}
                   className={`text-center px-4 py-2 rounded font-medium text-sm ${featured ? "bg-brand text-brand-foreground" : "border border-border hover:bg-muted"}`}
                 >
                   {cta}
-                </AppLink>
+                </LinkOrText>
               </div>
             );
           })}
@@ -1831,7 +1714,13 @@ export function renderSimpleWidget(
     case "search-form":
       return <DynamicTagWidget node={node} lang={lang} />;
     case "contact-form":
-      return <ContactFormView data={(node.content ?? {}) as Record<string, unknown>} lang={lang} />;
+      return (
+        <ContactFormView
+          data={(node.content ?? {}) as Record<string, unknown>}
+          lang={lang}
+          widgetId={node.id}
+        />
+      );
     case "counter":
       return <CounterWidget content={c} lang={lang} />;
     case "toc":

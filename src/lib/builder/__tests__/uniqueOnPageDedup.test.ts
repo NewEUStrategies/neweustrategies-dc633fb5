@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import type { WidgetContent, WidgetNode } from "@/lib/builder/types";
 import {
-  dedupeAndSlice,
   postListInput,
   postListDisplayLimit,
   postListQueryOptions,
 } from "@/lib/builder/postListQuery";
+import { dedupeAndSlice } from "@/lib/builder/usedPostIds";
 import {
   newsTickerInput,
   newsTickerDisplayLimit,

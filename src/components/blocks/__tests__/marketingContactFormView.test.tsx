@@ -82,8 +82,8 @@ describe("MarketingContactFormView - wysyłka", () => {
     expect(h.submit).not.toHaveBeenCalled();
   });
 
-  it("zgoda NIEwymagana: brak pola wyboru, consent=true i brak listy zgód (EN)", async () => {
-    render(<ContactFormView requireConsent={false} showSubject lang="en" />);
+  it("zgoda NIEwymagana: brak pola wyboru, brak zgody w ładunku i na liście zgód (EN)", async () => {
+    render(<ContactFormView requireConsent={false} showSubject formId="blk-1" lang="en" />);
     expect(screen.queryByRole("checkbox")).toBeNull();
     type("Full name", "John");
     type("Email address", "john@x.test");
@@ -92,8 +92,10 @@ describe("MarketingContactFormView - wysyłka", () => {
     fireEvent.click(submitButton());
     await waitFor(() => expect(h.submit).toHaveBeenCalled());
     expect(sentPayload()).toMatchObject({
-      consent: true,
+      consent: false,
       consents: undefined,
+      optionalFields: ["consent"],
+      formId: "blk-1",
       subject: "Offer",
       lang: "en",
     });

@@ -76,9 +76,11 @@ export function htmlToPlainText(input: string | null | undefined): string {
     "\n",
   );
   // List item bullets.
-  out = out.replace(/<\s*li[^>]*>/gi, "• ");
-  // Strip any remaining tags.
-  out = out.replace(/<[^>]+>/g, "");
+  out = out.replace(/<\s*li\b[^>]*>/gi, "• ");
+  // Strip any remaining tags. Znacznik zaczyna się literą albo `/`, jak
+  // w parserze HTML: „Wzrost < 5% i spadek > 3%" to nierówność, a nie znacznik,
+  // i publikowało się jako „Wzrost 3%".
+  out = out.replace(/<!--[\s\S]*?-->|<[/!?]?[a-z][^>]*>/gi, "");
   // Decode entities.
   out = out.replace(/&#(\d+);/g, (_, n: string) => safeCodePoint(Number(n)));
   out = out.replace(/&#x([0-9a-f]+);/gi, (_, n: string) => safeCodePoint(Number.parseInt(n, 16)));

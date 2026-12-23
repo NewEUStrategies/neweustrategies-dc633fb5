@@ -11,6 +11,7 @@ import { XIcon } from "@/components/atoms/XIcon";
 import { Facebook, Linkedin, Globe, User as UserIcon, Instagram, Youtube } from "@/lib/lucide-shim";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
+import { asNum, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { getStr, type Lang } from "./frame";
 
 type SocialKey = "x" | "facebook" | "linkedin" | "instagram" | "youtube" | "website";
@@ -34,12 +35,11 @@ const SOCIAL_LABEL: Record<SocialKey, string> = {
 };
 
 function localized(c: Record<string, unknown>, key: string, lang: Lang): string {
-  const v =
-    (c[`${key}_${lang}`] as unknown) ??
-    (c[`${key}_pl`] as unknown) ??
-    (c[`${key}_en`] as unknown) ??
-    c[key];
-  return typeof v === "string" ? v : "";
+  // Klucz bez języka to najstarsze zapisy; pola dwujęzyczne mają pierwszeństwo,
+  // także wyczyszczone.
+  return c[`${key}_pl`] === undefined && c[`${key}_en`] === undefined
+    ? asStr(c[key])
+    : pickI18n(c, key, lang);
 }
 
 export function TeamMemberWidget({
@@ -64,7 +64,7 @@ export function TeamMemberWidget({
   const email = getStr(c, "email");
   const phone = getStr(c, "phone");
   const authorSlug = getStr(c, "authorSlug");
-  const overlayAlpha = Math.min(1, Math.max(0, Number(cRaw.overlayAlpha) || 0.55));
+  const overlayAlpha = Math.min(1, Math.max(0, asNum(cRaw.overlayAlpha, 0.55)));
   const accent = getStr(c, "accentColor") || "var(--brand)";
 
   const socials: Array<{ key: SocialKey; url: string }> = (

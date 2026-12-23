@@ -75,7 +75,9 @@ export function AffiliateBlockView(p: Props) {
             <span className="ml-1 text-xs text-muted-foreground">{rating.toFixed(1)}</span>
           </div>
         )}
-        {p.description && <p className="text-sm text-muted-foreground m-0">{p.description}</p>}
+        {p.description && (
+          <p className="text-sm text-muted-foreground m-0 whitespace-pre-line">{p.description}</p>
+        )}
         {p.ctaHref && (
           <a
             href={p.ctaHref}

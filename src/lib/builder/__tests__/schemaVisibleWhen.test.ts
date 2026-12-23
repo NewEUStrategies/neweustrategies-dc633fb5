@@ -569,6 +569,49 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     visible: [{ ratio: "auto" }],
     hidden: [{}, { ratio: "16:9" }, { ratio: "1:1" }, { ratio: "Auto" }],
   },
+  // ---- darowizny: zgodnosc z rendererem pilnuje DonationsWidgetView.test.tsx ----
+  {
+    widget: "donations",
+    keys: ["subtitle"],
+    why: "waski pasek nie ma miejsca na opis",
+    visible: [{}, { variant: "hero" }, { variant: "thermometer" }],
+    hidden: [{ variant: "inline-bar" }],
+  },
+  {
+    widget: "donations",
+    keys: ["goalCents"],
+    why: "cel tylko tam, gdzie jest pasek postepu",
+    visible: [{}, { variant: "progress" }, { variant: "thermometer" }],
+    hidden: [{ variant: "stats-strip" }, { variant: "compact-card" }, { variant: "inline-bar" }],
+  },
+  {
+    widget: "donations",
+    keys: ["showMonth"],
+    why: "suma miesieczna poza paskiem i termometrem",
+    visible: [{}, { variant: "compact-card" }],
+    hidden: [{ variant: "inline-bar" }, { variant: "thermometer" }],
+  },
+  {
+    widget: "donations",
+    keys: ["showCount"],
+    why: "liczba darczyncow poza karta boczna i termometrem",
+    visible: [{}, { variant: "inline-bar" }],
+    hidden: [{ variant: "compact-card" }, { variant: "thermometer" }],
+  },
+  {
+    widget: "donations",
+    keys: ["showRecent"],
+    why: "ostatnie wplaty rysuje tylko termometr",
+    visible: [{ variant: "thermometer" }],
+    hidden: [{}, { variant: "hero" }],
+  },
+  {
+    widget: "donations",
+    keys: ["href"],
+    why: "przycisk prowadzacy od razu do wplaty nie czyta wlasnego adresu",
+    visible: [{}, { mode: "link" }],
+    hidden: [{ mode: "quick" }, { mode: "form" }],
+  },
 ];
 
 describe("visibleWhen: kazdy warunek ma dowod na POKAZANIE i na UKRYCIE pola", () => {

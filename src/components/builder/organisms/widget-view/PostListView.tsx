@@ -7,8 +7,10 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { WidgetContent } from "@/lib/builder/types";
-import { getBool, getNum, getStr } from "./frame";
-import { useUsedPostIds } from "@/lib/builder/usedPostIds";
+import { getBool, getStr } from "./frame";
+import { asNum } from "@/lib/content-model/contentValue";
+import { postListVariant, type PostListVariant } from "@/lib/builder/postListVariants";
+import { usePagePosts } from "@/lib/builder/usedPostIds";
 import { lcpCandidateAttr, type LcpImage } from "@/lib/builder/aboveFold";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useMotionGate } from "@/lib/performance/motionGate";
@@ -16,7 +18,7 @@ import { WidgetMediaImage } from "@/components/atoms/WidgetMediaImage";
 import { AppLink } from "@/components/atoms/AppLink";
 import { readThumbnailOverrides } from "@/lib/builder/thumbnailOverrides";
 import {
-  dedupeAndSlice,
+  postListDisplayLimit,
   postListQueryOptions,
   type Lang,
   type PostRow,
@@ -95,27 +97,20 @@ function TitleSpan({
   );
 }
 
-type Variant =
-  | "card"
-  | "minimal"
-  | "overlay"
-  | "list"
-  | "numbered"
-  | "ranked"
-  | "classic"
-  | "flex-grid"
-  | "boxed-grid"
-  | "boxed-list";
+const NO_ROWS: readonly PostRow[] = [];
 
 export function PostListView({
   c,
   lang,
+  widgetId,
   carousel = false,
   typography,
   lcp = false,
 }: {
   c: WidgetContent;
   lang: Lang;
+  /** Id widgetu w dokumencie - pod nim lista zgłasza pokazane wpisy. */
+  widgetId?: string;
   carousel?: boolean;
   typography?: import("@/lib/builder/types").WidgetTypography;
   /**
@@ -193,14 +188,13 @@ export function PostListView({
   };
   const tStyle = Object.keys(titleStyle).length ? titleStyle : undefined;
   const eStyle = Object.keys(excerptStyle).length ? excerptStyle : undefined;
-  const variant = (getStr(c, "variant") || (carousel ? "card" : "card")) as Variant;
+  const variant = postListVariant(c, carousel ? "carousel" : "post-list");
   const aspect = aspectOf(c);
-  const limit = Math.max(1, Math.min(100, getNum(c, "limit", 6)));
-  const cols = Math.max(1, Math.min(6, getNum(c, "columns", 3)));
+  const limit = postListDisplayLimit(c);
+  const cols = Math.max(1, Math.min(6, asNum(c.columns, 3)));
   const uniqueOnPage = getBool(c, "uniqueOnPage", false);
   const mobileHScroll = getBool(c, "mobileHorizontalScroll", false);
 
-  const used = useUsedPostIds();
   // Stable, snapshot-independent query: the server prefetch / stream gate and the
   // client resolve the SAME cache entry, so a streamed uniqueOnPage widget reuses
   // the dehydrated rows instead of refetching under a divergent key (no skeleton
@@ -210,34 +204,18 @@ export function PostListView({
     postListQueryOptions(c, lang, carousel ? "carousel" : "list"),
   );
 
-  // uniqueOnPage de-dup is a CLIENT-ONLY display refinement, never part of the
-  // query key. `excludeIds` starts empty - so the server render and the first
-  // client (hydration) render are identical (no hydration mismatch) - then adopts
-  // the page snapshot after mount, refining the visible rows from already-cached
-  // data without any network round-trip.
-  const [excludeIds, setExcludeIds] = useState<readonly string[]>([]);
-  useEffect(() => {
-    if (!uniqueOnPage) return;
-    setExcludeIds(used.getSnapshot());
-  }, [uniqueOnPage, used, data]);
+  const visibleRows = usePagePosts({
+    widgetId,
+    rows: data ?? NO_ROWS,
+    limit,
+    unique: uniqueOnPage,
+  });
 
   const overrides = useMemo(() => readThumbnailOverrides(c), [c]);
-  const visibleRows = uniqueOnPage
-    ? dedupeAndSlice(data ?? [], excludeIds, limit)
-    : (data ?? []).slice(0, limit);
   const rows = visibleRows.map((p) => {
     const withOverride = overrides[p.id] ? { ...p, cover_image_url: overrides[p.id] } : p;
     return showCover ? withOverride : { ...withOverride, cover_image_url: null };
   });
-
-  // Register the IDs this widget actually DISPLAYS (not the over-fetched extras)
-  // so later uniqueOnPage widgets exclude exactly what the reader saw. Keyed on
-  // the joined id list so it re-runs only when the visible set changes;
-  // register() is idempotent (set union).
-  const visibleIdsKey = rows.map((r) => r.id).join(",");
-  useEffect(() => {
-    if (visibleIdsKey) used.register(visibleIdsKey.split(","));
-  }, [visibleIdsKey, used]);
 
   // Author display names arrive WITH the rows (resolved inside the post-list
   // query, see attachAuthorNames) - covered by the SSR prefetch, so bylines
@@ -386,11 +364,11 @@ export function PostListView({
   if (variant === "ranked") {
     // Ranked list - no image, big translucent number on the right, title + "By <author>".
     // Zero zapisywał panel po wyczyszczeniu pola, a numer o rozmiarze 0 px znika.
-    const idxSize = getNum(c, "indexSizePx", 52) || 52;
+    const idxSize = asNum(c.indexSizePx, 52) || 52;
     const idxColor = getStr(c, "indexColor") || "var(--td-li-light, rgb(35,31,32))";
     const idxColorDark = getStr(c, "indexColorDark") || "var(--td-li-dark, rgb(250,147,70))";
     const idxOpacity = (() => {
-      const v = getNum(c, "indexOpacity", -1);
+      const v = asNum(c.indexOpacity, -1);
       return v < 0 ? "var(--td-li-opacity, 0.18)" : String(Math.max(0, Math.min(1, v)));
     })();
     const idxWeight = getStr(c, "indexWeight") || "var(--td-li-weight, 800)";
@@ -472,11 +450,11 @@ export function PostListView({
     // Big faint index on the left, title in the middle, thumbnail on the right.
     // Defaults unified with the "ranked" variant (size 52, opacity 0.18) so both
     // numbered styles share the same visual rhythm out of the box.
-    const idxSize = getNum(c, "indexSizePx", 52) || 52;
+    const idxSize = asNum(c.indexSizePx, 52) || 52;
     const idxColor = getStr(c, "indexColor") || "";
     const idxColorDark = getStr(c, "indexColorDark") || "";
     const idxOpacity = (() => {
-      const v = getNum(c, "indexOpacity", -1);
+      const v = asNum(c.indexOpacity, -1);
       return v < 0 ? "var(--td-li-opacity, 0.18)" : String(Math.max(0, Math.min(1, v)));
     })();
     const idxWeight = getStr(c, "indexWeight") || "var(--td-li-weight, 800)";
@@ -917,7 +895,7 @@ function PostCard({
   authorOverlayNode,
 }: {
   p: PostRow;
-  variant: Variant;
+  variant: PostListVariant;
   aspect: ImageAspect;
   carousel?: boolean;
   /** Język materiału - przypina brzmienie oznaczenia komercyjnego. */

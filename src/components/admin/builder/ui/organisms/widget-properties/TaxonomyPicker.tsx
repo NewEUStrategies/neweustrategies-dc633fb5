@@ -60,7 +60,7 @@ interface Props {
 
 export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
   const { t } = useTranslation();
-  const { data: rows = [], isLoading } = useTaxonomy(mode);
+  const { data: rows = [], isLoading, isSuccess } = useTaxonomy(mode);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
 
@@ -90,12 +90,25 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
   }, [rows, filter]);
 
   const selectedRows = rows.filter((r) => selected.has(r.slug));
+  // Zapisany termin, którego już nie ma (usunięty albo ze zmienionym adresem):
+  // widget nadal po nim filtruje, więc panel nie może udawać, że filtra brak.
+  const missing = isSuccess
+    ? Array.from(selected).filter((slug) => !rows.some((r) => r.slug === slug))
+    : [];
+  const missingLabel = (slug: string) =>
+    t(
+      mode === "categories"
+        ? "builder.taxonomyPicker.missingCategory"
+        : "builder.taxonomyPicker.missingTag",
+      { slug },
+    );
+  const only = selected.size === 1 ? (selectedRows[0]?.label ?? Array.from(selected)[0]) : "";
   const displayLabel =
-    selectedRows.length === 0
+    selected.size === 0
       ? (placeholder ?? t("builder.taxonomyPicker.all"))
-      : selectedRows.length === 1
-        ? selectedRows[0].label
-        : t("builder.taxonomyPicker.countSelected", { count: selectedRows.length });
+      : missing.length === 1 && selected.size === 1
+        ? missingLabel(missing[0])
+        : only || t("builder.taxonomyPicker.countSelected", { count: selected.size });
 
   return (
     <div className="space-y-1">
@@ -157,8 +170,23 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
           )}
         </PopoverContent>
       </Popover>
-      {selectedRows.length > 0 && (
+      {(selectedRows.length > 0 || missing.length > 0) && (
         <div className="flex flex-wrap gap-1">
+          {missing.map((slug) => (
+            <span
+              key={slug}
+              className="inline-flex items-center gap-1 rounded border border-destructive/50 px-1.5 py-0.5 text-[11px] text-destructive"
+            >
+              {missingLabel(slug)}
+              <button
+                type="button"
+                onClick={() => toggle(slug)}
+                aria-label={t("builder.taxonomyPicker.removeTerm", { name: slug })}
+              >
+                ×
+              </button>
+            </span>
+          ))}
           {selectedRows.map((r) => (
             <span
               key={r.id}
@@ -168,6 +196,7 @@ export function TaxonomyPicker({ mode, value, onChange, placeholder }: Props) {
               <button
                 type="button"
                 onClick={() => toggle(r.slug)}
+                aria-label={t("builder.taxonomyPicker.removeTerm", { name: r.label })}
                 className="hover:text-destructive"
               >
                 ×

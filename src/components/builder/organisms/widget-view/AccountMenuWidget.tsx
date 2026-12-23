@@ -44,7 +44,9 @@ import type {
   AvatarImage as AvatarImagePart,
 } from "@/components/ui/avatar";
 import { AppLink } from "@/components/atoms/AppLink";
-import { safeUrl } from "@/lib/sanitizePure";
+import { accountHref, readAccountHref, type AccountMode } from "@/lib/content-model/accountLinks";
+import { displayText } from "@/lib/content-model/displayText";
+import { linkHref } from "@/lib/content/linkAddress";
 import { useAuth } from "@/hooks/useAuth";
 import { hasStoredAuthSession } from "@/integrations/supabase/sessionHint";
 
@@ -317,10 +319,37 @@ function usePagesIndex(enabled: boolean, lang: Lang) {
   });
 }
 
-function resolveItem(item: AccountMenuItem, pages: PageRef[] | undefined, lang: Lang) {
+/**
+ * Pozycja systemowa „zaloguj się" / „załóż konto" w menu gościa, rozpoznana po
+ * adresie ekranu konta. Takie pozycje (domyślna treść widgetu je ma) biorą adres
+ * z pól widgetu, żeby jego zmiana w panelu działała bez poprawiania listy.
+ */
+export function systemAccountMode(item: {
+  section?: unknown;
+  kind?: unknown;
+  customHref?: unknown;
+}): AccountMode | null {
+  if (item.section !== "guest" || item.kind !== "custom") return null;
+  const href = linkHref(item.customHref);
+  if (href === "/login" || href === accountHref("signin")) return "signin";
+  return href === accountHref("signup") || href === "/register" ? "signup" : null;
+}
+
+function accountMenuHref(config: AccountMenuConfig, mode: AccountMode): string {
+  return readAccountHref(mode === "signup" ? config.signupHref : config.signinHref, mode);
+}
+
+function resolveItem(
+  item: AccountMenuItem,
+  pages: PageRef[] | undefined,
+  lang: Lang,
+  config: AccountMenuConfig,
+) {
+  // `displayText`: treść z importu bywa obiektem, a ten jako dziecko Reacta
+  // wywracał nagłówek każdej strony.
   const label =
-    (lang === "pl" ? item.label_pl : item.label_en) || item.label_pl || item.label_en || "";
-  const desc = (lang === "pl" ? item.desc_pl : item.desc_en) || "";
+    displayText(item[`label_${lang}`]) || displayText(item.label_pl) || displayText(item.label_en);
+  const desc = displayText(item[`desc_${lang}`]);
   let href = "";
   let labelFallback = label;
   if (item.kind === "preset") {
@@ -338,13 +367,14 @@ function resolveItem(item: AccountMenuItem, pages: PageRef[] | undefined, lang: 
   } else if (item.kind === "custom") {
     // Adres z treści menu idzie do <a href> w nagłówku każdej strony - tylko
     // bezpieczne schematy; `javascript:`/`data:` dają "" i pozycja znika.
-    href = safeUrl(item.customHref || "", "");
+    const system = systemAccountMode(item);
+    href = system ? accountMenuHref(config, system) : linkHref(item.customHref);
   }
   return { href, label: labelFallback, desc };
 }
 
 function IconByName({ name, className }: { name: string | undefined; className?: string }) {
-  if (!name) return null;
+  if (!name || typeof name !== "string") return null;
   // DynamicIcon: kurowany zestaw synchronicznie, nietypowe nazwy leniwie -
   // bez namespace-importu całego lucide-react w eager-owej ścieżce chrome.
   return <DynamicIcon name={name} className={className} />;
@@ -461,12 +491,9 @@ interface GuestLabels {
 
 function guestLabels(config: AccountMenuConfig, lang: Lang): GuestLabels {
   return {
-    signInLabel:
-      (lang === "pl" ? config.signin_pl : config.signin_en) ||
-      (lang === "pl" ? "Zaloguj" : "Sign in"),
+    signInLabel: displayText(config[`signin_${lang}`]) || (lang === "pl" ? "Zaloguj" : "Sign in"),
     signUpLabel:
-      (lang === "pl" ? config.signup_pl : config.signup_en) ||
-      (lang === "pl" ? "Zarejestruj" : "Sign up"),
+      displayText(config[`signup_${lang}`]) || (lang === "pl" ? "Zarejestruj" : "Sign up"),
   };
 }
 
@@ -591,7 +618,10 @@ function AccountMenuPanel({
   const [open, setOpen] = useState(defaultOpen);
   const { t } = useTranslation();
 
-  const items = useMemo(() => (Array.isArray(config.items) ? config.items : []), [config.items]);
+  const items = useMemo(
+    () => (Array.isArray(config.items) ? config.items.filter(Boolean) : []),
+    [config.items],
+  );
   const hasPageItems = items.some((i) => i.kind === "page");
   const { data: pages } = usePagesIndex(hasPageItems, lang);
 
@@ -604,16 +634,15 @@ function AccountMenuPanel({
 
   const { signInLabel, signUpLabel } = guestLabels(config, lang);
   const logoutLabel =
-    (lang === "pl" ? config.logout_pl : config.logout_en) ||
-    (lang === "pl" ? "Wyloguj" : "Sign out");
+    displayText(config[`logout_${lang}`]) || (lang === "pl" ? "Wyloguj" : "Sign out");
   // Ten sam filtr co pozycje „custom": niebezpieczny adres = adres domyślny.
-  const signinHref = safeUrl(config.signinHref || "", "") || "/login";
-  const signupHref = safeUrl(config.signupHref || "", "") || "/login?mode=signup";
+  const signinHref = accountMenuHref(config, "signin");
+  const signupHref = accountMenuHref(config, "signup");
   // Naglowek panelu konta. Klucz istnial w defaultach, w seedzie chrome i w
   // typie, ale zaden renderer go nie czytal - ustawienie bylo martwe. Puste =
   // brak widocznego naglowka (zachowanie sprzed zmiany), a nazwa dostepnosciowa
   // panelu i tak ma sensowny fallback.
-  const panelLabel = (lang === "pl" ? config.panel_pl : config.panel_en) || "";
+  const panelLabel = displayText(config[`panel_${lang}`]);
 
   const panelStyle: CSSProperties = {
     background: config.panelBg || undefined,
@@ -638,7 +667,9 @@ function AccountMenuPanel({
   const greeting = hydrated ? liveGreeting : null;
 
   const sectionItems = (sec: AccountMenuSection) =>
-    items.filter((i) => i.section === sec).map((i) => ({ raw: i, ...resolveItem(i, pages, lang) }));
+    items
+      .filter((i) => i.section === sec)
+      .map((i) => ({ raw: i, ...resolveItem(i, pages, lang, config) }));
 
   const guestItems = sectionItems("guest");
   const authItems = sectionItems("auth");

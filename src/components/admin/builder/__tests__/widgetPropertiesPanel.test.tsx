@@ -19,9 +19,9 @@
 //  4. WIDGET GLOBALNY dostaje baner z możliwością odłączenia instancji.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
-import { act, screen, fireEvent } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
+import { fail, ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
 import type { WidgetNode } from "@/lib/builder/types";
 import { WIDGETS, makeWidget } from "@/lib/builder/registry";
 import { themedColorStyle } from "@/test/builder/panels";
@@ -1040,15 +1040,28 @@ describe("WidgetProperties - domknięcie gałęzi zapisu", () => {
     expect(node()?.style?.borderStyle).toBeUndefined();
   });
 
-  it("slot reklamowy bez danych pokazuje pustą listę", async () => {
+  it("slot reklamowy: wczytywanie i pusta lista to dwa różne komunikaty", async () => {
     db.current.setResponse("ad_slots", ok(null));
     renderPanel(widgetOf({ type: "ad-slot" }));
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    // Brak danych to pusta lista, a nie wywalony panel.
-    expect(screen.getByText("builder.widgetProps.adSlot")).toBeTruthy();
+    expect(screen.getByText("builder.widgetProps.slotsLoading")).toBeTruthy();
+    expect(screen.queryByText("builder.widgetProps.noSlots")).toBeNull();
+    expect(await screen.findByText("builder.widgetProps.noSlots")).toBeTruthy();
+  });
+
+  it("slot reklamowy: awaria listy jest nazwana i daje się ponowić", async () => {
+    db.current.setResponse("ad_slots", fail("permission denied", "42501"));
+    renderPanel(widgetOf({ type: "ad-slot" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "builder.widgetProps.slotsFailed",
+    );
+    expect(screen.queryByText("builder.widgetProps.noSlots")).toBeNull();
+    db.current.setResponse(
+      "ad_slots",
+      ok([{ id: "s1", name: "Belka", kind: "banner", status: "active" }]),
+    );
+    fireEvent.click(screen.getByText("builder.widgetProps.slotsRetry"));
+    await waitFor(() => expect(document.querySelector('option[value="s1"]')).not.toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("wstrzymany slot jest oznaczony na liście", async () => {

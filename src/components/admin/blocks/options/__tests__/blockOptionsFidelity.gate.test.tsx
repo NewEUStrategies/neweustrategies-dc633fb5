@@ -21,7 +21,7 @@ import {
 import { WidgetGateRouter } from "@/test/widgetGateEnvironment";
 import type { BlockData } from "../blockFields";
 import { BLOCK_FIELDS } from "../blockForms";
-import { fieldCases, type FieldCase } from "./blockFieldCases";
+import { fieldCases, filledData, type FieldCase } from "./blockFieldCases";
 
 const calls = vi.hoisted((): unknown[][] => []);
 
@@ -225,6 +225,39 @@ async function checkEffect(type: BlockType, { name, field, current, variants, pu
   return dead;
 }
 
+/**
+ * Czy drugi wiersz tekstu z pola wielowierszowego zaczyna na stronie nowy
+ * wiersz: osobny element, `<br>` albo CSS, który zachowuje znak nowej linii.
+ */
+function keepsLines(html: string, [first, second]: readonly [string, string]): boolean {
+  const root = new DOMParser().parseFromString(html, "text/html").body;
+  for (const hidden of root.querySelectorAll("script, style")) hidden.remove();
+  const drawn = [...root.querySelectorAll("*")].filter((element) =>
+    // Jeden węzeł tekstowy z obydwoma wierszami; w atrybucie (opis obrazu,
+    // adres udostępnienia) i w osobnych elementach nie ma czego sklejać.
+    [...element.childNodes].some(
+      ({ nodeType, textContent }) =>
+        nodeType === Node.TEXT_NODE && textContent?.includes(first) && textContent.includes(second),
+    ),
+  );
+  return drawn.every((element) => element.closest(MULTILINE));
+}
+const MULTILINE = "pre, textarea, [class*='whitespace-pre']";
+const LINES = ["Wiersz pierwszy", "Wiersz drugi"] as const;
+
+async function checkLines(type: BlockType, { name, field, put }: FieldCase): Promise<string[]> {
+  if (field.type !== "textarea" || field.mono) return [];
+  const html = await page(type, put(LINES.join("\n")));
+  return keepsLines(html, LINES) ? [] : [`${name}: podział wierszy ginie na stronie`];
+}
+
+/** Pola wielowierszowe, które redaktor pisze wprost na kanwie. */
+const CANVAS_TEXT: readonly (readonly [BlockType, string])[] = [
+  ["quote", "text"],
+  ["pullquote", "text"],
+  ["callout", "text"],
+];
+
 const TYPES = Object.keys(BLOCK_FIELDS) as BlockType[];
 
 /** Bloki, które od razu po wstawieniu mają co pokazać: dane serwisu, wpisu albo formularz. */
@@ -298,6 +331,23 @@ describe("każda opcja bloku działa na stronie", () => {
       problems.push(...(await checkEffect(type, item)));
     }
     expect(problems).toEqual([]);
+  });
+});
+
+describe("tekst w kilku wierszach zostaje w kilku wierszach", () => {
+  const multiline = TYPES.filter((type) =>
+    fieldCases(type).some(({ field }) => field.type === "textarea" && !field.mono),
+  );
+
+  it.each(multiline)("%s", async (type) => {
+    const problems: string[] = [];
+    for (const item of fieldCases(type)) problems.push(...(await checkLines(type, item)));
+    expect(problems).toEqual([]);
+  });
+
+  it.each(CANVAS_TEXT)("%s.%s - tekst pisany na kanwie", async (type, key) => {
+    const data = { ...filledData(type), [key]: LINES.join("\n") };
+    expect(keepsLines(await html(type, data), LINES)).toBe(true);
   });
 });
 

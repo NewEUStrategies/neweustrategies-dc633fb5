@@ -1008,6 +1008,7 @@ export const renderContactForm: BlockRenderer = ({ block, cls, lang }) => (
     requireConsent={bool(block.data, "requireConsent", true)}
     submitLabel={str(block.data, "submitLabel")}
     successMessage={str(block.data, "successMessage")}
+    formId={block.id}
     lang={lang}
     cls={cls}
   />

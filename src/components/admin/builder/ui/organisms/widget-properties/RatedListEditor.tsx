@@ -17,6 +17,9 @@ import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { ListShell } from "./ListShell";
 import { itemsOf, type Item } from "./shared";
 import { asBool, asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
+import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
+import { itemDay } from "@/lib/builder/itemDate";
+import { PostListPicker } from "./PostPicker";
 import { TaxonomyPicker } from "./TaxonomyPicker";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
@@ -63,7 +66,7 @@ const RANGES = {
 const RATING = { min: 0, max: 10, step: 0.1, precision: 1 } as const;
 
 export function RatedListEditor({ c, lang, setContent }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const items = itemsOf(c, "items");
   const update = (next: Item[]) => setContent("items", toJson(next));
   const upd = (i: number, patch: Partial<Item>) =>
@@ -216,20 +219,22 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
               placeholder={t("builder.ratedListEditor.authorFilterPh")}
             />
           </PropField>
-          <PropField label={t("builder.ratedListEditor.postIdsFilter")}>
-            <Input
+          <PropField
+            label={t("builder.ratedListEditor.postIdsFilter")}
+            hint={t("builder.ratedListEditor.postIdsHint")}
+          >
+            <PostListPicker
+              ordered
               value={txt("postIdsFilter")}
-              onChange={(e) => setContent("postIdsFilter", e.target.value as Json)}
-              className="h-8 text-xs"
-              placeholder="uuid1,uuid2"
+              lang={lang}
+              onChange={(csv) => setContent("postIdsFilter", csv)}
             />
           </PropField>
           <PropField label={t("builder.ratedListEditor.excludePostIds")}>
-            <Input
+            <PostListPicker
               value={txt("excludePostIds")}
-              onChange={(e) => setContent("excludePostIds", e.target.value as Json)}
-              className="h-8 text-xs"
-              placeholder="uuid1,uuid2"
+              lang={lang}
+              onChange={(csv) => setContent("excludePostIds", csv)}
             />
           </PropField>
           <div className="grid grid-cols-2 gap-2">
@@ -847,12 +852,18 @@ export function RatedListEditor({ c, lang, setContent }: Props) {
                       }}
                     />
                   </PropField>
-                  <PropField label={t("builder.ratedListEditor.date")}>
-                    <Input
-                      value={asStr(it.date)}
-                      onChange={(e) => upd(i, { date: e.target.value })}
-                      className="h-8 text-xs"
-                      placeholder="2025-01-15"
+                  <PropField
+                    label={t("builder.ratedListEditor.date")}
+                    hint={
+                      asStr(it.date).trim() && !itemDay(asStr(it.date))
+                        ? t("builder.ratedListEditor.dateUnreadable", { text: asStr(it.date) })
+                        : undefined
+                    }
+                  >
+                    <AdminDatePicker
+                      value={itemDay(asStr(it.date))}
+                      lang={i18n.language === "en" ? "en" : "pl"}
+                      onChange={(date) => upd(i, { date: date ?? "" })}
                     />
                   </PropField>
                   <PropField label={t("builder.ratedListEditor.postFormat")}>

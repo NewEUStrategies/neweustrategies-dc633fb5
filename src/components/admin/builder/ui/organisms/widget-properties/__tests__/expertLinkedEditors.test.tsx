@@ -64,8 +64,18 @@ vi.mock("@/components/builder/organisms/widget-view/AuthorProfileCardWidget", ()
   ),
 }));
 vi.mock("../../../molecules/SchemaFieldControl", () => ({
-  SchemaFieldControl: ({ field }: { field: { key: string } }) => (
-    <div data-testid={`pole-${field.key}`} />
+  SchemaFieldControl: ({
+    field,
+    setContent,
+  }: {
+    field: { key: string };
+    setContent: (k: string, v: string) => void;
+  }) => (
+    <button
+      type="button"
+      data-testid={`pole-${field.key}`}
+      onClick={() => setContent(field.key, "wpis ręczny")}
+    />
   ),
 }));
 
@@ -78,7 +88,6 @@ const FULL: ExpertHydration = {
   positionEn: "Expert",
   bioPl: "Biogram",
   bioEn: "Bio",
-  email: "jan@neweu.test",
   x: "https://x.com/jan",
   linkedin: "https://linkedin.com/in/jan",
   website: "https://jan.test",
@@ -93,7 +102,6 @@ const EMPTY: ExpertHydration = {
   positionEn: null,
   bioPl: null,
   bioEn: null,
-  email: null,
   x: null,
   linkedin: null,
   website: null,
@@ -134,22 +142,70 @@ describe("TeamMemberEditor - hydratacja z profilu", () => {
       position_en: "Expert",
       bio_pl: "Biogram",
       bio_en: "Bio",
-      email: "jan@neweu.test",
       x: "https://x.com/jan",
       linkedin: "https://linkedin.com/in/jan",
       website: "https://jan.test",
     });
+    // Adres z profilu jest niepubliczny, a treść strony czyta każdy.
+    expect(map().email).toBe("");
   });
 
-  it("puste pola profilu NIE nadpisują ręcznych wpisów", async () => {
-    fetchHydration.mockResolvedValue(EMPTY);
-    const { written } = renderEditor(TeamMemberEditor, { position_pl: "Ręcznie" });
+  it("druga osoba bez kompletu danych nie dziedziczy niczego po pierwszej", async () => {
+    fetchHydration.mockResolvedValue({ ...EMPTY, name: "Bartosz Bąk" });
+    const { map } = renderEditor(TeamMemberEditor, {
+      authorId: "u-1",
+      name: "Anna",
+      photo: "https://cdn.test/anna.png",
+      bio_pl: "Biogram Anny",
+      email: "anna@neweu.test",
+      phone: "+48 600",
+      linkedin: "https://linkedin.com/in/anna",
+      facebook: "https://facebook.com/anna",
+      programLabel_pl: "RADA FUNDACJI",
+    });
     fireEvent.click(screen.getByRole("button", { name: "wybierz osobę" }));
-    await waitFor(() => expect(written.length).toBeGreaterThan(0));
-    const keys = written.map(([k]) => k);
-    // Zapisane MUSZĄ być tylko wiązania - inaczej wybór osoby z niepełnym
-    // profilem czyściłby wpisane wcześniej stanowisko.
-    expect(keys).toEqual(["authorId", "authorSlug"]);
+    await waitFor(() => expect(map().name).toBe("Bartosz Bąk"));
+    expect(map()).toMatchObject({
+      photo: "",
+      bio_pl: "",
+      email: "",
+      phone: "",
+      linkedin: "",
+      facebook: "",
+    });
+    // Etykieta programu opisuje miejsce na stronie, nie osobę.
+    expect(map()).not.toHaveProperty("programLabel_pl");
+  });
+
+  it("odświeżenie nie rusza pól wpisanych ręcznie po powiązaniu", async () => {
+    const { map } = renderEditor(TeamMemberEditor, {
+      authorId: "u-1",
+      authorOwnFields: ["position_pl"],
+      position_pl: "Ręcznie",
+      email: "biuro@neweu.test",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Odśwież dane/ }));
+    await waitFor(() => expect(map().name).toBe("Jan Kowalski"));
+    expect(map()).not.toHaveProperty("position_pl");
+    expect(map()).not.toHaveProperty("email");
+  });
+
+  it("odświeżenie starszej karty nie czyści wpisów, których profil nie ma", async () => {
+    fetchHydration.mockResolvedValue({ ...EMPTY, authorId: "u-1", name: "Jan" });
+    const { map } = renderEditor(TeamMemberEditor, { authorId: "u-1", linkedin: "https://l.test" });
+    fireEvent.click(screen.getByRole("button", { name: /Odśwież dane/ }));
+    await waitFor(() => expect(map().name).toBe("Jan"));
+    expect(map()).not.toHaveProperty("linkedin");
+    expect(map().authorOwnFields).toEqual(["linkedin"]);
+  });
+
+  it("zmiana pola powiązanej karty zapamiętuje, że wpis jest ręczny", () => {
+    const { written } = renderEditor(TeamMemberEditor, { authorId: "u-1", authorOwnFields: [] });
+    fireEvent.click(screen.getByTestId("pole-name"));
+    expect(written).toEqual([
+      ["name", "wpis ręczny"],
+      ["authorOwnFields", ["name"]],
+    ]);
   });
 
   it("profil bez slugu zapisuje pusty slug, nie null", async () => {
@@ -196,12 +252,11 @@ describe("AuthorProfileCardEditor - hydratacja z profilu", () => {
     expect(map().bio_pl).toBeUndefined();
   });
 
-  it("puste pola profilu nie nadpisują ręcznych wpisów", async () => {
-    fetchHydration.mockResolvedValue(EMPTY);
-    const { written } = renderEditor(AuthorProfileCardEditor, { description_pl: "Ręcznie" });
+  it("opis karty to zwykły tekst, więc znaczniki biogramu nie trafiają do treści", async () => {
+    fetchHydration.mockResolvedValue({ ...FULL, bioPl: "<p>Analityk <strong>UE</strong></p>" });
+    const { map } = renderEditor(AuthorProfileCardEditor, { description_pl: "Poprzednia osoba" });
     fireEvent.click(screen.getByRole("button", { name: "wybierz osobę" }));
-    await waitFor(() => expect(written.length).toBeGreaterThan(0));
-    expect(written.map(([k]) => k)).toEqual(["authorId", "authorSlug"]);
+    await waitFor(() => expect(map().description_pl).toBe("Analityk UE"));
   });
 
   it("odłączenie czyści samo wiązanie", () => {
@@ -336,30 +391,20 @@ describe("ExpertLinkPanel", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it("własna podpowiedź nadpisuje domyślną", () => {
-    render(
-      <ExpertLinkPanel
-        lang="pl"
-        authorId=""
-        authorSlug=""
-        onApply={vi.fn()}
-        onClear={vi.fn()}
-        hint="Własna podpowiedź"
-      />,
-    );
-    expect(screen.getByText("Własna podpowiedź")).toBeInTheDocument();
-  });
-
-  it("domyślna podpowiedź jest dwujęzyczna", () => {
+  it("podpowiedź uprzedza o zastąpieniu danych i o adresie e-mail, w obu językach", () => {
     const { unmount } = render(
       <ExpertLinkPanel lang="pl" authorId="" authorSlug="" onApply={vi.fn()} onClear={vi.fn()} />,
     );
-    expect(screen.getByText(/Wybranie osoby wypełni pola karty/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/zastąpi dane na karcie.*Adresu e-mail nie kopiujemy/),
+    ).toBeInTheDocument();
     unmount();
     render(
       <ExpertLinkPanel lang="en" authorId="" authorSlug="" onApply={vi.fn()} onClear={vi.fn()} />,
     );
-    expect(screen.getByText(/Selecting a person populates the card/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/replaces the card details.*email address is not copied/),
+    ).toBeInTheDocument();
   });
 
   it("w trakcie wczytywania picker i przyciski są zablokowane", async () => {

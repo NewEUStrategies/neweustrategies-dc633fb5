@@ -278,5 +278,10 @@ describe("getterzy treści - zły typ nigdy nie dociera do widoku", () => {
     expect(normalizeNewsletterVariant("inline (email + przycisk)")).toBe("inline");
     expect(normalizeNewsletterVariant("karta z formularzem")).toBe("card");
     expect(normalizeNewsletterVariant("card")).toBe("card");
+    // Stary domyślny nagłówek i nieznane zapisy: forma zwarta, nigdy karta z
+    // formularzem w pasku obok logo.
+    expect(normalizeNewsletterVariant("link")).toBe("minimal");
+    expect(normalizeNewsletterVariant("nieznany")).toBe("icon");
+    expect(normalizeNewsletterVariant(undefined)).toBe("icon");
   });
 });

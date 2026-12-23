@@ -21,7 +21,11 @@ import { PropField, ItemFrame } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { ListShell } from "./ListShell";
 import { itemsOf, type Item } from "./shared";
-import { ACCOUNT_PRESETS } from "@/components/builder/organisms/widget-view/AccountMenuWidget";
+import {
+  ACCOUNT_PRESETS,
+  systemAccountMode,
+} from "@/components/builder/organisms/widget-view/AccountMenuWidget";
+import { accountHref } from "@/lib/content-model/accountLinks";
 import { supabase } from "@/integrations/supabase/client";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -51,16 +55,39 @@ const KIND_KEY: Record<Kind, string> = {
   logout: "kindLogout",
 };
 
+/** Nazwa robocza pozycji z własnym adresem - ta nie ma skąd wziąć nazwy. */
+const DRAFT_LABEL = { pl: "Nowa pozycja", en: "New item" } as const;
+
+/** Nazwa, którą pozycja dostaje sama. Pusta = strona i wylogowanie mają własną. */
+function autoLabel(item: Item, language: "pl" | "en"): string {
+  if (item.kind === "custom") return DRAFT_LABEL[language];
+  if (item.kind !== "preset") return "";
+  return ACCOUNT_PRESETS.find((p) => p.key === item.presetKey)?.[`label_${language}`] ?? "";
+}
+
+/** Zmiana celu pozycji. Nazwa nadana samoczynnie idzie za celem, wpisana ręcznie zostaje. */
+function retarget(item: Item, patch: Partial<Item>): Partial<Item> {
+  const next: Item = { ...item, ...patch };
+  const labels: Partial<Item> = {};
+  for (const language of ["pl", "en"] as const) {
+    const key = `label_${language}`;
+    const current = readStr(item[key]);
+    if (!current || current === DRAFT_LABEL[language] || current === autoLabel(item, language)) {
+      labels[key] = autoLabel(next, language);
+    }
+  }
+  return { ...patch, ...labels };
+}
+
 function newItem(section: Section): Item {
-  return {
+  const item: Item = {
     id: `i_${Math.random().toString(36).slice(2, 8)}`,
     section,
     kind: "preset",
     presetKey: "profile",
     icon: "User",
-    label_pl: "Nowa pozycja",
-    label_en: "New item",
   };
+  return { ...item, label_pl: autoLabel(item, "pl"), label_en: autoLabel(item, "en") };
 }
 
 function readStr(v: unknown): string {
@@ -73,7 +100,9 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
   const kindLabel = (v: Kind) => t(`builder.accountLinkEditor.${KIND_KEY[v]}`);
   const items = itemsOf(c, "items");
   const update = (next: Item[]) => setContent("items", toJson(next));
-  const [pages, setPages] = useState<Array<{ slug: string; title: string }>>([]);
+  /** `null` = lista stron jeszcze nie przyszła, więc nie wiadomo, czego brakuje. */
+  const [loadedPages, setPages] = useState<Array<{ slug: string; title: string }> | null>(null);
+  const pages = loadedPages ?? [];
   const [section, setSection] = useState<Section>("guest");
 
   useEffect(() => {
@@ -82,7 +111,8 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
       .select("slug, title_pl, title_en")
       .eq("status", "published")
       .order("title_pl")
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) return;
         setPages(
           // `title_en` bywa NULL-em: `String(null)` dawał na liście napis
           // „null" i blokował zapas na tytuł polski / adres.
@@ -188,14 +218,16 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
           <PropField label={t("builder.accountLinkEditor.signinUrl")}>
             <Input
               className="h-8 text-xs"
-              value={readStr(c.signinHref) || "/login"}
+              value={readStr(c.signinHref)}
+              placeholder="/login"
               onChange={(e) => setContent("signinHref", e.target.value)}
             />
           </PropField>
           <PropField label={t("builder.accountLinkEditor.signupUrl")}>
             <Input
               className="h-8 text-xs"
-              value={readStr(c.signupHref) || "/login?mode=signup"}
+              value={readStr(c.signupHref)}
+              placeholder={accountHref("signup")}
               onChange={(e) => setContent("signupHref", e.target.value)}
             />
           </PropField>
@@ -278,7 +310,18 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
                 </div>
 
                 <PropField label={t("builder.accountLinkEditor.itemType")}>
-                  <Select value={kind} onValueChange={(v) => replaceAt(globalIdx, { kind: v })}>
+                  <Select
+                    value={kind}
+                    onValueChange={(v) =>
+                      replaceAt(
+                        globalIdx,
+                        retarget(it, {
+                          kind: v,
+                          ...(v === "preset" && !it.presetKey ? { presetKey: "profile" } : {}),
+                        }),
+                      )
+                    }
+                  >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
@@ -298,12 +341,10 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
                       value={readStr(it.presetKey) || "profile"}
                       onValueChange={(v) => {
                         const p = ACCOUNT_PRESETS.find((x) => x.key === v);
-                        replaceAt(globalIdx, {
-                          presetKey: v,
-                          icon: p?.icon ?? it.icon,
-                          label_pl: it.label_pl || p?.label_pl,
-                          label_en: it.label_en || p?.label_en,
-                        });
+                        replaceAt(
+                          globalIdx,
+                          retarget(it, { presetKey: v, icon: p?.icon ?? it.icon }),
+                        );
                       }}
                     >
                       <SelectTrigger className="h-8 text-xs">
@@ -343,6 +384,13 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
                         ))}
                       </SelectContent>
                     </Select>
+                    {loadedPages && !pages.some((p) => p.slug === it.pageSlug) ? (
+                      <p role="alert" className="mt-1 text-xs text-destructive">
+                        {readStr(it.pageSlug)
+                          ? t("builder.accountLinkEditor.pageMissing", { page: it.pageSlug })
+                          : t("builder.accountLinkEditor.pageUnset")}
+                      </p>
+                    ) : null}
                   </PropField>
                 )}
 
@@ -354,6 +402,11 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
                         value={readStr(it.customHref)}
                         onChange={(e) => replaceAt(globalIdx, { customHref: e.target.value })}
                       />
+                      {systemAccountMode(it) ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t(`builder.accountLinkEditor.system_${systemAccountMode(it)}`)}
+                        </p>
+                      ) : null}
                     </PropField>
                     <PropField label={t("builder.accountLinkEditor.newTab")}>
                       <input

@@ -9,12 +9,14 @@ import { lazy, memo, Suspense, useEffect, useId, useRef, useState } from "react"
 import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight } from "@/lib/lucide-shim";
 // `MenuIcon` = `DynamicIcon` z `allowFull={false}`: nieznana nazwa ikony rysuje
 // `Circle` z zestawu kuratorowanego, zamiast dociągać pełny rejestr lucide
 // (109 KB gzip) w bocie menu, które jedzie na każdej stronie.
 import { MenuIcon as DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { AppLink } from "@/components/atoms/AppLink";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { useAuth } from "@/hooks/useAuth";
 import { menuWithItemsQueryOptions } from "@/lib/menus/queries";
 import { megaFeaturedPostQueryOptions } from "@/lib/menus/megaFeatured";
@@ -608,7 +610,8 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
 /* -------------------------------- Component ------------------------------ */
 
 function SiteMenuImpl({ menuKey, lang, mobile }: Props) {
-  const { data, isPending } = useQuery(menuWithItemsQueryOptions(menuKey || "main"));
+  const { t } = useTranslation();
+  const { data, isPending, isError } = useQuery(menuWithItemsQueryOptions(menuKey || "main"));
   // Widoczność per stan zalogowania (np. „Zarejestruj się" tylko dla gości).
   // Sesja na SSR i w PIERWSZYM renderze klienta jest `null`, więc znacznik
   // serwera zgadza się z hydratacją, a pozycje tylko-dla-zalogowanych
@@ -643,11 +646,9 @@ function SiteMenuImpl({ menuKey, lang, mobile }: Props) {
       );
     }
     return (
-      <div className="text-xs text-muted-foreground">
-        {lang === "en"
-          ? "Menu is empty. Configure it in Admin → Appearance → Menu."
-          : "Menu jest puste. Skonfiguruj je w Admin → Wygląd → Menu."}
-      </div>
+      <CanvasHint>
+        {t(isError ? "builder.canvasHint.menuLoadFailed" : "builder.canvasHint.menuEmpty")}
+      </CanvasHint>
     );
   }
 

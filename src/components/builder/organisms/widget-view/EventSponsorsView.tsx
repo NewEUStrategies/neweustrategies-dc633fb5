@@ -4,10 +4,12 @@
 // i linkami. Logotypy moga byc wyszarzone do hovera (spójnie z logo-cloud).
 // i18n PL/EN, dark/light przez tokeny, 6px rounding, akcent --speakers-accent.
 import { useMemo, type CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
 import type { WidgetContent } from "@/lib/builder/types";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Handshake } from "@/lib/lucide-shim";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import {
   parseSponsorTiers,
   type SponsorEntry,
@@ -95,6 +97,7 @@ function SponsorCard({
 }
 
 export function EventSponsorsView({ c, lang }: { c: WidgetContent; lang: Lang }) {
+  const { t } = useTranslation();
   const heading =
     getStr(c, `heading_${lang}`) || getStr(c, "heading_pl") || getStr(c, "heading_en");
   const intro = getStr(c, `intro_${lang}`) || getStr(c, "intro_pl") || getStr(c, "intro_en");
@@ -108,15 +111,7 @@ export function EventSponsorsView({ c, lang }: { c: WidgetContent; lang: Lang })
     : undefined;
 
   if (visibleTiers.length === 0) {
-    return (
-      <section className="cms-event-sponsors">
-        <p className="rounded-[6px] border border-dashed border-border/70 p-10 text-center text-sm text-muted-foreground">
-          {lang === "pl"
-            ? "Dodaj poziomy sponsorskie i logotypy w panelu widgetu."
-            : "Add sponsor tiers and logos in the widget panel."}
-        </p>
-      </section>
-    );
+    return <CanvasHint>{t("builder.eventHints.sponsors")}</CanvasHint>;
   }
 
   return (

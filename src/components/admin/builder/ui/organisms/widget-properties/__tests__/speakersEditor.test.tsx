@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { freezeClock } from "@/test/time";
 
 freezeClock();
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import type { Json, WidgetContent, WidgetNode } from "@/lib/builder/types";
 import { WIDGETS } from "@/lib/builder/registry";
@@ -335,30 +335,29 @@ describe("SpeakersEditor - przeciąganie wierszy: gałęzie odmowy", () => {
 
 describe("SpeakersEditor - tryby CRM i ich pola", () => {
   it("tryb „prelegenci wydarzenia” zapisuje wybrane wydarzenie i pozwala je odpiąć", async () => {
-    harness.db?.setResponse(
-      "events",
-      ok([
-        {
-          id: "ev-1",
-          slug: "kongres",
-          title_pl: "Kongres",
-          title_en: "Congress",
-          starts_at: "2026-10-01T09:00:00Z",
-          status: "published",
-        },
-      ]),
+    const kongres = {
+      id: "ev-1",
+      slug: "kongres",
+      title_pl: "Kongres",
+      title_en: "Congress",
+      starts_at: "2026-10-01T09:00:00Z",
+      timezone: null,
+      status: "published",
+    };
+    harness.db?.setResponse("events", (chain) =>
+      ok(chain.has("maybeSingle") ? kongres : [kongres]),
     );
-    const { container, map } = renderEditorQ({ source: "event", speakers: [] });
-    const picker = selectWithOption(container, "__none__");
-    await waitFor(() => expect(picker.querySelector('option[value="ev-1"]')).not.toBeNull());
-
-    fireEvent.change(picker, { target: { value: "ev-1" } });
+    const { map, unmount } = renderEditorQ({ source: "event", speakers: [] });
+    fireEvent.focus(screen.getByRole("combobox", { name: "builder.eventPicker.search" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Kongres/ }));
     expect(map().eventId).toBe("ev-1");
 
-    // „- brak -” to wartownik pickera, a w dokumencie musi wylądować PUSTY
-    // łańcuch - inaczej widget szukałby wydarzenia o identyfikatorze „__none__”.
-    fireEvent.change(picker, { target: { value: "__none__" } });
-    expect(map().eventId).toBe("");
+    unmount();
+
+    // Odpięcie zapisuje PUSTY łańcuch, a nie wartownika.
+    const bound = renderEditorQ({ source: "event", eventId: "ev-1", speakers: [] });
+    fireEvent.click(screen.getByRole("button", { name: "builder.eventPicker.clear" }));
+    expect(bound.map().eventId).toBe("");
   });
 
   // Limit idzie przez wspólny atom `ClampedNumberInput`: klamra przy wyjściu

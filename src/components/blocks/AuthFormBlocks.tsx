@@ -240,7 +240,7 @@ function CheckboxRow({
         onCheckedChange={(v) => onChange(Boolean(v))}
         required={required}
       />
-      <span className="flex-1 min-w-0">{children}</span>
+      <span className="flex-1 min-w-0 whitespace-pre-line">{children}</span>
     </label>
   );
 }

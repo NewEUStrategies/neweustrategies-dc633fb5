@@ -8,6 +8,7 @@ import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
 import { SchemaFieldControl } from "../../molecules/SchemaFieldControl";
 import { ExpertLinkPanel } from "./ExpertLinkPanel";
 import type { ExpertHydration } from "@/lib/experts/hydration";
+import { linkedExpertPatch, ownFieldPatch } from "@/lib/experts/linkedExpert";
 import { AuthorProfileCardWidget } from "@/components/builder/organisms/widget-view/AuthorProfileCardWidget";
 
 interface Props {
@@ -22,18 +23,14 @@ export function AuthorProfileCardEditor({ c, lang, setContent }: Props) {
   const authorSlug = typeof c.authorSlug === "string" ? c.authorSlug : "";
 
   const applyHydration = (h: ExpertHydration) => {
-    setContent("authorId", h.authorId);
-    setContent("authorSlug", h.authorSlug ?? "");
-    if (h.photo) setContent("photo", h.photo);
-    if (h.name) setContent("name", h.name);
-    if (h.positionPl) setContent("position_pl", h.positionPl);
-    if (h.positionEn) setContent("position_en", h.positionEn);
-    if (h.bioPl) setContent("description_pl", h.bioPl);
-    if (h.bioEn) setContent("description_en", h.bioEn);
-    if (h.email) setContent("email", h.email);
-    if (h.x) setContent("x", h.x);
-    if (h.linkedin) setContent("linkedin", h.linkedin);
-    if (h.website) setContent("website", h.website);
+    for (const [key, value] of Object.entries(linkedExpertPatch(c, h, "description"))) {
+      setContent(key, value);
+    }
+  };
+
+  const setField = (key: string, value: Json) => {
+    setContent(key, value);
+    for (const [own, list] of Object.entries(ownFieldPatch(c, key) ?? {})) setContent(own, list);
   };
 
   const clear = () => {
@@ -49,15 +46,10 @@ export function AuthorProfileCardEditor({ c, lang, setContent }: Props) {
         authorSlug={authorSlug}
         onApply={applyHydration}
         onClear={clear}
-        hint={
-          lang === "pl"
-            ? "Wybranie osoby wypełni kartę (zdjęcie, imię, stanowisko, opis, social) danymi z profilu eksperta. Ręczne wpisy poniżej mają pierwszeństwo."
-            : "Selecting a person populates the card (photo, name, position, description, socials) from the expert profile. Manual entries below take precedence."
-        }
       />
 
       {schema.map((f) => (
-        <SchemaFieldControl key={f.key} field={f} lang={lang} content={c} setContent={setContent} />
+        <SchemaFieldControl key={f.key} field={f} lang={lang} content={c} setContent={setField} />
       ))}
 
       <div className="space-y-2 rounded-[6px] border border-border/60 bg-muted/20 p-3">
