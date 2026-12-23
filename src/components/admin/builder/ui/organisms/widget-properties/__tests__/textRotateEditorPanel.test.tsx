@@ -141,13 +141,6 @@ describe("TextRotateEditor - lista rotujących tekstów", () => {
     expect(last("texts_en")).toEqual(["fast"]);
     expect(last("texts_pl")).toBeUndefined();
   });
-
-  it("pusta lista daje podgląd z przykładowych słów edytowanej wersji językowej", () => {
-    renderEditor({ texts_en: [], tag: "h3", before_en: "Build" }, "en");
-    const heading = screen.getByRole("heading", { level: 3 });
-    expect(heading.textContent).toContain("Build");
-    expect(heading.textContent).toContain("fast");
-  });
 });
 
 describe("TextRotateEditor - tekst statyczny i kolory", () => {
@@ -158,9 +151,6 @@ describe("TextRotateEditor - tekst statyczny i kolory", () => {
     expect(last("before_en")).toBe("Grow");
     expect(last("after_en")).toBe("with us.");
     expect(last("before_pl")).toBeUndefined();
-    // Podgląd idzie za zapisem: tekst przed i po stoi w nagłówku.
-    const heading = screen.getByRole("heading", { level: 2 });
-    expect(heading.textContent).toMatch(/^Grow.*with us\.$/);
   });
 
   it("wartość nie-tekstowa w treści nie pokazuje „[object Object]”", () => {
@@ -185,10 +175,9 @@ describe("TextRotateEditor - tekst statyczny i kolory", () => {
   });
 
   it("brak koloru akcentu pokazuje domyślny pomarańcz, a statyczny zostaje pusty", () => {
-    const { container } = renderEditor({ texts_pl: ["a"] });
-    const accent = container.querySelector<HTMLElement>("span.inline-block[style]");
-    expect(accent?.style.color.toLowerCase()).toMatch(/^(#fa9346|rgb\(250, 147, 70\))$/);
-    expect(screen.getByRole("heading", { level: 2 }).getAttribute("style")).toBeNull();
+    renderEditor({ texts_pl: ["a"] });
+    expect(fieldUnder("Kolor akcentu").value.toLowerCase()).toBe("#fa9346");
+    expect(fieldUnder("Kolor tekstu statycznego").value).toBe("");
   });
 });
 
@@ -204,17 +193,9 @@ describe("TextRotateEditor - znacznik, wyrównanie i animacja", () => {
     expect(last(key)).toBe(value);
   });
 
-  it("wybrany znacznik zmienia poziom nagłówka w podglądzie", () => {
-    renderEditor({ texts_pl: ["a"] });
-    fireEvent.change(fieldUnder("Znacznik HTML"), { target: { value: "h5" } });
-    expect(screen.getByRole("heading", { level: 5 })).toBeTruthy();
-  });
-
-  it("pusty znacznik w treści nie wysypuje panelu - podgląd bierze H2 jak renderer", () => {
+  it("pusty znacznik w treści nie wysypuje panelu - pole bierze H2 jak renderer", () => {
     // `getStr(c, "tag") || "h2"` w rendererze - pusty napis to „nie ustawiono".
-    // Panel czytał go dosłownie i próbował utworzyć element o pustej nazwie.
     renderEditor({ texts_pl: ["a"], tag: "", align: "", splitBy: "", staggerFrom: "" });
-    expect(screen.getByRole("heading", { level: 2 })).toBeTruthy();
     expect((fieldUnder("Znacznik HTML") as HTMLSelectElement).value).toBe("h2");
     expect((fieldUnder("Wyrównanie") as HTMLSelectElement).value).toBe("left");
     expect((fieldUnder("Podział") as HTMLSelectElement).value).toBe("characters");

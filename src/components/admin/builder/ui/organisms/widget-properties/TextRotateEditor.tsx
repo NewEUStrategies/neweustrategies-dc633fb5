@@ -10,9 +10,9 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
+import { PanelSection } from "@/components/admin/editor-panel";
 import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
-import { TextRotate } from "@/components/ui/text-rotate";
 import { asStr } from "@/lib/content-model/contentValue";
 import { LineListTextarea } from "./LineListTextarea";
 import { readLineList } from "./lineList";
@@ -27,7 +27,7 @@ interface Props {
 
 type SplitBy = "characters" | "words" | "lines";
 type StaggerFrom = "first" | "last" | "center";
-type Tag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "span";
+const TAGS = ["h1", "h2", "h3", "h4", "h5", "h6", "span"] as const;
 type Align = "left" | "center" | "right";
 
 // Wersja angielska bez własnej listy rotuje polską - jak renderer
@@ -47,13 +47,12 @@ export function TextRotateEditor({ c, lang, setContent }: Props) {
   const langTag = lang.toUpperCase();
 
   // Odczyty jak w rendererze (`getStr(...) || domyślna`): nie-napis to pustka,
-  // a PUSTY napis to „nie ustawiono". Dosłowny odczyt wysypywał panel - pusty
-  // znacznik dawał element bez nazwy, a obiekt w `before_*` dziecko Reacta.
+  // a PUSTY napis to „nie ustawiono".
   const before = asStr(c[`before_${lang}`]);
   const after = asStr(c[`after_${lang}`]);
   const texts = readTexts(c, lang);
 
-  const tag = (asStr(c.tag) || "h2") as Tag;
+  const tag = asStr(c.tag) || "h2";
   const align = (asStr(c.align) || "left") as Align;
   const splitBy = (asStr(c.splitBy) || "characters") as SplitBy;
   const staggerFrom = (asStr(c.staggerFrom) || "first") as StaggerFrom;
@@ -66,27 +65,31 @@ export function TextRotateEditor({ c, lang, setContent }: Props) {
   const loop = c.loop !== false;
   const auto = c.auto !== false;
 
-  const alignCls =
-    align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left";
-  const Tag = tag;
-
-  // Przykładowa treść podglądu idzie za EDYTOWANĄ WERSJĄ JĘZYKOWĄ (to zawartość
-  // widgetu), a nie za językiem panelu - stąd wybór klucza po `lang`.
-  const previewTexts = texts.length
-    ? texts
-    : t(lang === "pl" ? "builder.textRotateEditor.samplePl" : "builder.textRotateEditor.sampleEn")
-        .split("\n")
-        .filter(Boolean);
-
   return (
-    <div className="space-y-4">
-      <section className="rounded-md border border-border bg-muted/20 p-3 space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-4 w-1 rounded bg-muted-foreground/50" />
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("builder.textRotateEditor.staticText")}
-          </h4>
-        </div>
+    <div className="space-y-3">
+      <PanelSection
+        id="content.textRotate.rotating"
+        title={t("builder.textRotateEditor.rotatingTexts")}
+      >
+        <PropField label={t("builder.textRotateEditor.textsLabel", { lang: langTag })}>
+          <LineListTextarea
+            rows={4}
+            value={texts}
+            onChange={(next) => setContent(`texts_${lang}`, toJson(next))}
+            placeholder={t("builder.textRotateEditor.textsPlaceholder")}
+            className="text-xs font-mono"
+          />
+        </PropField>
+        <PropField label={t("builder.textRotateEditor.accentColor")}>
+          <ColorField
+            value={accent}
+            onChange={(v) => setContent("accentColor", v ?? "")}
+            placeholder="#FA9346"
+          />
+        </PropField>
+      </PanelSection>
+
+      <PanelSection id="content.textRotate.static" title={t("builder.textRotateEditor.staticText")}>
         <div className="grid grid-cols-2 gap-2">
           <PropField label={t("builder.textRotateEditor.before", { lang: langTag })}>
             <Input
@@ -112,163 +115,124 @@ export function TextRotateEditor({ c, lang, setContent }: Props) {
             placeholder="—"
           />
         </PropField>
-      </section>
+      </PanelSection>
 
-      <section className="rounded-md border border-brand/40 bg-brand/5 p-3 space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-4 w-1 rounded bg-brand" />
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-brand">
-            {t("builder.textRotateEditor.rotatingTexts")}
-          </h4>
-        </div>
-        <PropField label={t("builder.textRotateEditor.textsLabel", { lang: langTag })}>
-          <LineListTextarea
-            rows={4}
-            value={texts}
-            onChange={(next) => setContent(`texts_${lang}`, toJson(next))}
-            placeholder={t("builder.textRotateEditor.textsPlaceholder")}
-            className="text-xs font-mono"
-          />
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.accentColor")}>
-          <ColorField
-            value={accent}
-            onChange={(v) => setContent("accentColor", v ?? "")}
-            placeholder="#FA9346"
-          />
-        </PropField>
-      </section>
-
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.textRotateEditor.htmlTag")}>
-          <Select value={tag} onValueChange={(v) => setContent("tag", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(["h1", "h2", "h3", "h4", "h5", "h6", "span"] as Tag[]).map((x) => (
-                <SelectItem key={x} value={x}>
-                  {x.toUpperCase()}
+      <PanelSection id="content.textRotate.motion" title={t("builder.textRotateEditor.motion")}>
+        <div className="grid grid-cols-2 gap-2">
+          <PropField label={t("builder.textRotateEditor.htmlTag")}>
+            <Select value={tag} onValueChange={(v) => setContent("tag", v)}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TAGS.map((x) => (
+                  <SelectItem key={x} value={x}>
+                    {x.toUpperCase()}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.align")}>
+            <Select value={align} onValueChange={(v) => setContent("align", v)}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="left">{t("builder.textRotateEditor.alignLeft")}</SelectItem>
+                <SelectItem value="center">{t("builder.textRotateEditor.alignCenter")}</SelectItem>
+                <SelectItem value="right">{t("builder.textRotateEditor.alignRight")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.splitBy")}>
+            <Select value={splitBy} onValueChange={(v) => setContent("splitBy", v)}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="characters">
+                  {t("builder.textRotateEditor.splitCharacters")}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.align")}>
-          <Select value={align} onValueChange={(v) => setContent("align", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="left">{t("builder.textRotateEditor.alignLeft")}</SelectItem>
-              <SelectItem value="center">{t("builder.textRotateEditor.alignCenter")}</SelectItem>
-              <SelectItem value="right">{t("builder.textRotateEditor.alignRight")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.splitBy")}>
-          <Select value={splitBy} onValueChange={(v) => setContent("splitBy", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="characters">
-                {t("builder.textRotateEditor.splitCharacters")}
-              </SelectItem>
-              <SelectItem value="words">{t("builder.textRotateEditor.splitWords")}</SelectItem>
-              <SelectItem value="lines">{t("builder.textRotateEditor.splitLines")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.staggerFrom")}>
-          <Select value={staggerFrom} onValueChange={(v) => setContent("staggerFrom", v)}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="first">{t("builder.textRotateEditor.staggerFirst")}</SelectItem>
-              <SelectItem value="last">{t("builder.textRotateEditor.staggerLast")}</SelectItem>
-              <SelectItem value="center">{t("builder.textRotateEditor.staggerCenter")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.intervalMs")}>
-          <ClampedNumberInput
-            value={intervalMs}
-            min={400}
-            max={20000}
-            step={100}
-            allowEmpty
-            onCommit={(next) => setContent("rotationInterval", next ?? 2200)}
-          />
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.staggerMs")}>
-          <ClampedNumberInput
-            value={staggerMs}
-            min={0}
-            max={500}
-            step={5}
-            allowEmpty
-            onCommit={(next) => setContent("staggerDurationMs", next ?? 30)}
-          />
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.transitionMs")}>
-          <ClampedNumberInput
-            value={transitionMs}
-            min={80}
-            max={4000}
-            step={20}
-            allowEmpty
-            onCommit={(next) => setContent("transitionMs", next ?? 450)}
-          />
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.loop")}>
-          <Select value={loop ? "on" : "off"} onValueChange={(v) => setContent("loop", v === "on")}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="on">{t("builder.textRotateEditor.yes")}</SelectItem>
-              <SelectItem value="off">{t("builder.textRotateEditor.no")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-        <PropField label={t("builder.textRotateEditor.autoRotate")}>
-          <Select value={auto ? "on" : "off"} onValueChange={(v) => setContent("auto", v === "on")}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="on">{t("builder.textRotateEditor.yes")}</SelectItem>
-              <SelectItem value="off">{t("builder.textRotateEditor.no")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </PropField>
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {t("builder.textRotateEditor.livePreview")}
+                <SelectItem value="words">{t("builder.textRotateEditor.splitWords")}</SelectItem>
+                <SelectItem value="lines">{t("builder.textRotateEditor.splitLines")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.staggerFrom")}>
+            <Select value={staggerFrom} onValueChange={(v) => setContent("staggerFrom", v)}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="first">{t("builder.textRotateEditor.staggerFirst")}</SelectItem>
+                <SelectItem value="last">{t("builder.textRotateEditor.staggerLast")}</SelectItem>
+                <SelectItem value="center">
+                  {t("builder.textRotateEditor.staggerCenter")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.intervalMs")}>
+            <ClampedNumberInput
+              value={intervalMs}
+              min={400}
+              max={20000}
+              step={100}
+              allowEmpty
+              onCommit={(next) => setContent("rotationInterval", next ?? 2200)}
+            />
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.staggerMs")}>
+            <ClampedNumberInput
+              value={staggerMs}
+              min={0}
+              max={500}
+              step={5}
+              allowEmpty
+              onCommit={(next) => setContent("staggerDurationMs", next ?? 30)}
+            />
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.transitionMs")}>
+            <ClampedNumberInput
+              value={transitionMs}
+              min={80}
+              max={4000}
+              step={20}
+              allowEmpty
+              onCommit={(next) => setContent("transitionMs", next ?? 450)}
+            />
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.loop")}>
+            <Select
+              value={loop ? "on" : "off"}
+              onValueChange={(v) => setContent("loop", v === "on")}
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="on">{t("builder.textRotateEditor.yes")}</SelectItem>
+                <SelectItem value="off">{t("builder.textRotateEditor.no")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </PropField>
+          <PropField label={t("builder.textRotateEditor.autoRotate")}>
+            <Select
+              value={auto ? "on" : "off"}
+              onValueChange={(v) => setContent("auto", v === "on")}
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="on">{t("builder.textRotateEditor.yes")}</SelectItem>
+                <SelectItem value="off">{t("builder.textRotateEditor.no")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </PropField>
         </div>
-        <div className="rounded-md border border-border p-4 bg-background">
-          <Tag className={`m-0 font-semibold ${alignCls}`} style={color ? { color } : undefined}>
-            {before && <span className="mr-1">{before}</span>}
-            <span style={{ color: accent }} className="inline-block">
-              <TextRotate
-                texts={previewTexts}
-                splitBy={splitBy}
-                rotationInterval={intervalMs}
-                staggerDurationMs={staggerMs}
-                transitionMs={transitionMs}
-                loop={loop}
-                auto={auto}
-                staggerFrom={staggerFrom}
-              />
-            </span>
-            {after && <span className="ml-1">{after}</span>}
-          </Tag>
-        </div>
-      </div>
+      </PanelSection>
     </div>
   );
 }

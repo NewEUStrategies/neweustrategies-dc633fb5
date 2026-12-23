@@ -98,7 +98,7 @@ export function WidgetLibrary({
             category: "layout",
             label: t("builder.widgetLibrary.newSection"),
             terms: ["section", "sekcja", "columns", "kolumny", "structure", "struktura", "układ"],
-            node: <StructurePicker onPick={onPickStructure} cols={2} />,
+            node: <StructurePicker onPick={onPickStructure} />,
           },
         ]}
         onPick={({ id }) => {

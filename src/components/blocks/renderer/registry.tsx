@@ -12,6 +12,7 @@ import type { Block, BlockType } from "@/lib/blocks/types";
 import { cn } from "@/lib/utils";
 import type { BlockLang, BlockRenderContext, BlockRenderer } from "./context";
 import { alignClass, blockSpacing } from "./data";
+import { useAnchorScope } from "@/lib/footnotes/anchorScope";
 import { useBlocksAuthoring } from "./authoring";
 import {
   renderButton,
@@ -255,6 +256,7 @@ export function BlockView({
 }: BlockViewProps): ReactNode {
   const { t } = useTranslation();
   const authoring = useBlocksAuthoring();
+  const anchorScope = useAnchorScope();
   // Zagnieżdżony blok nieznanego typu (zapis z nowszego wdrożenia) znika sam,
   // zamiast zabierać ze sobą cały kontener.
   if (block.style?.hidden || !Object.hasOwn(BLOCK_RENDERERS, block.type)) return null;
@@ -266,6 +268,7 @@ export function BlockView({
     lang,
     postId,
     allBlocks: list,
+    anchorScope,
     t,
     authoring,
     renderChild: (child) => (

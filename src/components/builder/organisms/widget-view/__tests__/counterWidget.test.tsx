@@ -1,8 +1,7 @@
-// CounterWidget: animowany licznik (0 -> wartość docelowa) sterowany
-// IntersectionObserverem i requestAnimationFrame. Testy kontrolują zegar
-// (performance.now) i kolejkę RAF, żeby deterministycznie przejść przez
-// easing (easeOutCubic), klatkę pośrednią (t<1) i klatkę końcową (t=1),
-// oraz gałąź prefers-reduced-motion (statyczna wartość bez animacji).
+// CounterWidget: animowany licznik sterowany wspólną regułą wejścia
+// (`useRevealOnScroll`) i requestAnimationFrame. Testy kontrolują zegar
+// (performance.now), obserwator i kolejkę RAF, żeby deterministycznie przejść
+// przez klatkę pośrednią i końcową oraz przypadki, w których animacji nie ma.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -85,61 +84,59 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Licznik zaczyna pod ekranem i wjeżdża w pole widzenia. */
+function scrollIntoView(): void {
+  for (const isIntersecting of [false, true]) {
+    act(() => io.callbacks.forEach((cb) => cb([{ isIntersecting }])));
+  }
+}
+
 describe("CounterWidget - animacja liczby", () => {
-  it("animates from 0 to the target through easeOutCubic frames", () => {
+  it("przewija od zera do wartości docelowej z wygaszeniem", () => {
     renderCounter({ value: 1000, durationMs: 2000 });
-
-    // Przed wejściem w viewport licznik stoi na wartości startowej.
+    act(() => io.callbacks.forEach((cb) => cb([{ isIntersecting: false }])));
     expect(screen.getByText("0")).toBeInTheDocument();
+    expect(rafQueue.length).toBe(0);
 
-    // Wejście w viewport startuje pętlę RAF.
-    act(() => {
-      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }]));
-    });
+    act(() => io.callbacks.forEach((cb) => cb([{ isIntersecting: true }])));
     expect(rafQueue.length).toBe(1);
 
     // Połowa animacji: easeOutCubic(0.5) = 0.875 -> 875.
     flushFrame(2000);
     expect(screen.getByText("875")).toBeInTheDocument();
-    // t < 1 -> kolejna klatka zaplanowana.
     expect(rafQueue.length).toBe(1);
 
-    // Koniec animacji: t = 1 -> dokładnie wartość docelowa, separator tysięcy.
     flushFrame(3000);
     expect(screen.getByText("1,000")).toBeInTheDocument();
-    // t >= 1 -> pętla nie planuje kolejnych klatek.
     expect(rafQueue.length).toBe(0);
   });
 
-  it("starts from a non-zero base and uses a custom delimiter", () => {
+  it("zaczyna od podanej wartości i używa podanego separatora", () => {
     renderCounter({ value: 2500, from: 500, durationMs: 2000, delimiter: " " });
+    scrollIntoView();
     expect(screen.getByText("500")).toBeInTheDocument();
-
-    act(() => {
-      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }]));
-    });
-    // Klatka końcowa od razu (t = 1).
     flushFrame(3000);
     expect(screen.getByText("2 500")).toBeInTheDocument();
   });
 
-  it("ignores non-intersecting entries and never restarts once started", () => {
+  it("licznik widoczny od razu gra wejście, zanim czytelnik zobaczy wynik", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 100, 300, 80),
+    );
     renderCounter({ value: 100, durationMs: 2000 });
-
-    // Wpis poza viewportem -> nic się nie dzieje.
-    act(() => {
-      io.callbacks.forEach((cb) => cb([{ isIntersecting: false }]));
-    });
-    expect(rafQueue.length).toBe(0);
-
-    // Pierwszy przecinający wpis startuje animację, drugi w tej samej paczce
-    // jest pomijany (startedRef).
-    act(() => {
-      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }, { isIntersecting: true }]));
-    });
-    expect(rafQueue.length).toBe(1);
+    expect(screen.getByText("0")).toBeInTheDocument();
+    // Dwie klatki na namalowanie stanu początkowego, trzecia to koniec animacji.
+    flushFrame(1000);
+    flushFrame(1000);
     flushFrame(3000);
     expect(screen.getByText("100")).toBeInTheDocument();
+  });
+
+  it("liczba, którą czytelnik już widzi, nie cofa się do zera", () => {
+    renderCounter({ value: 100 });
+    act(() => io.callbacks.forEach((cb) => cb([{ isIntersecting: true }])));
+    expect(screen.getByText("100")).toBeInTheDocument();
+    expect(rafQueue.length).toBe(0);
   });
 });
 
@@ -151,21 +148,20 @@ describe("CounterWidget - wartość docelowa", () => {
 
   it("po animacji zmiana wartości w edytorze widać od razu", () => {
     const { rerender } = renderCounter({ value: 100 });
-    act(() => {
-      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }]));
-    });
+    scrollIntoView();
     flushFrame(3000);
     rerender(<CounterWidget content={{ value: 500 }} lang="pl" />);
     expect(screen.getByText("500")).toBeInTheDocument();
   });
 
-  it("zmiana czasu w trakcie animacji nie zostawia liczby w połowie", () => {
+  it("zmiana czasu w panelu odtwarza animację do końca", () => {
     const { rerender } = renderCounter({ value: 100, durationMs: 2000 });
-    act(() => {
-      io.callbacks.forEach((cb) => cb([{ isIntersecting: true }]));
-    });
+    scrollIntoView();
+    flushFrame(3000);
+    rerender(<CounterWidget content={{ value: 100, durationMs: 1000 }} lang="pl" />);
     flushFrame(1500);
-    rerender(<CounterWidget content={{ value: 100, durationMs: 500 }} lang="pl" />);
+    expect(screen.queryByText("100")).toBeNull();
+    flushFrame(2000);
     expect(screen.getByText("100")).toBeInTheDocument();
   });
 

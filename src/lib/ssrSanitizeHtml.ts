@@ -20,11 +20,15 @@
  *     mirrors DOMPurify's KEEP_CONTENT default;
  *   - URL attributes must match the same conservative schemes as lib/sanitize's
  *     `safeUrl` / `safeImageUrl`;
- *   - `style` attributes are only kept when the caller opts in (markdown
- *     variant) and never with `url(` / `expression(` / `@import` payloads.
+ *   - `style` is rebuilt from color / background-color / text-align by
+ *     `safeInlineStyle`; the full attribute is only kept when the caller opts in
+ *     (markdown variant) and never with `url(` / `expression(` / `@import`;
+ *   - link `target` / `rel` go through `safeLinkTarget`, the same function the
+ *     DOMPurify engine uses.
  */
 import { parse } from "node-html-parser";
 import type { HTMLElement as ParsedElement, Node as ParsedNode } from "node-html-parser";
+import { safeInlineStyle, safeLinkTarget } from "./sanitizeAttributes";
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -199,7 +203,7 @@ const escapeAttr = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export interface SsrSanitizeOptions {
-  /** Keep (hardened) `style` attributes - the markdown variant allows them. */
+  /** Keep whole (hardened) `style` attributes - the markdown variant allows them. */
   allowStyleAttr?: boolean;
 }
 
@@ -215,7 +219,7 @@ function sanitizeAttrs(
   attrs: Record<string, string>,
   opts: SsrSanitizeOptions,
 ): string {
-  let out = "";
+  const kept = new Map<string, string>();
   for (const [rawName, rawValue] of Object.entries(attrs)) {
     const name = rawName.toLowerCase();
     // Reject exotic attribute names outright (also excludes on* handlers,
@@ -227,8 +231,9 @@ function sanitizeAttrs(
       name.startsWith("data-") ||
       name.startsWith("aria-") ||
       TAG_ATTRS[tag]?.has(name) ||
-      (name === "style" && opts.allowStyleAttr === true);
-    if (!isAllowed) continue;
+      name === "style";
+    // Powtórzony atrybut: jak w przeglądarce liczy się pierwszy.
+    if (!isAllowed || kept.has(name)) continue;
 
     const value = String(rawValue ?? "");
     if (
@@ -242,9 +247,27 @@ function sanitizeAttrs(
     ) {
       continue;
     }
-    if (name === "style" && UNSAFE_STYLE_RE.test(value)) continue;
-    if (name === "target" && value !== "_blank" && value !== "_self") continue;
-
+    if (name === "style") {
+      const style = opts.allowStyleAttr
+        ? UNSAFE_STYLE_RE.test(value)
+          ? ""
+          : value
+        : safeInlineStyle(value);
+      if (style) kept.set(name, style);
+      continue;
+    }
+    kept.set(name, value);
+  }
+  if (tag === "a") {
+    const read = (name: string) => kept.get(name) ?? "";
+    const link = safeLinkTarget(read("href"), read("target"), read("rel"));
+    for (const name of ["target", "rel"] as const) {
+      if (link[name]) kept.set(name, link[name]);
+      else kept.delete(name);
+    }
+  }
+  let out = "";
+  for (const [name, value] of kept) {
     out += value === "" ? ` ${name}` : ` ${name}="${escapeAttr(value)}"`;
   }
   return out;

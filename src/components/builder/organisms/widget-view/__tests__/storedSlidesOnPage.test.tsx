@@ -60,7 +60,8 @@ describe.each(SLIDER_VARIANT_VALUES.map((v) => [v] as const))("wariant %s", (var
     const root = renderSlider({ variant, items: [{ postId: "p2" }] });
     await waitFor(() => expect(root.textContent).toContain("Wpis 2"));
     expect(root.innerHTML).toContain("https://example.org/2.jpg");
-    expect(root.querySelector('a[href="/post/wpis-2"]')).not.toBeNull();
+    // Dwa warianty prowadzą do wpisu kliknięciem w cały slajd, bez `<a>`.
+    expect(root.querySelector('a[href="/post/wpis-2"], .cursor-pointer')).not.toBeNull();
   });
 
   it("wyłączone tytuł, opis i autor znikają także z własnych slajdów", async () => {

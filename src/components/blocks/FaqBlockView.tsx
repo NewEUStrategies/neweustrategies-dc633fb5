@@ -1,6 +1,7 @@
 // FAQ block - accordion + schema.org FAQPage JSON-LD.
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { htmlToPlainText } from "@/lib/sanitizePure";
 import { safeJsonLd } from "@/lib/seo/jsonld";
 
 interface Item {
@@ -11,10 +12,6 @@ interface Props {
   items: Item[];
   title?: string;
   lang?: "pl" | "en";
-}
-
-function stripHtml(s: string): string {
-  return s.replace(/<[^>]+>/g, "");
 }
 
 export function FaqBlockView({ items, title, lang = "pl" }: Props) {
@@ -32,8 +29,8 @@ export function FaqBlockView({ items, title, lang = "pl" }: Props) {
     "@type": "FAQPage",
     mainEntity: valid.map((it) => ({
       "@type": "Question",
-      name: stripHtml(it.q),
-      acceptedAnswer: { "@type": "Answer", text: stripHtml(it.a) },
+      name: htmlToPlainText(it.q),
+      acceptedAnswer: { "@type": "Answer", text: htmlToPlainText(it.a) },
     })),
   };
 

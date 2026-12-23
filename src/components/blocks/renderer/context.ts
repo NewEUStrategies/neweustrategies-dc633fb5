@@ -35,6 +35,8 @@ export interface BlockRenderContext {
   readonly postId?: string;
   /** Pełna, płaska lista bloków dokumentu - używana m.in. przez spis treści. */
   readonly allBlocks: readonly Block[];
+  /** Przedrostek kotwic dokumentu (`useAnchorScope`); pusty dla głównej treści. */
+  readonly anchorScope?: string;
   /** Funkcja tłumaczeń i18next (podąża za językiem trasy). */
   readonly t: TFunction;
   /**

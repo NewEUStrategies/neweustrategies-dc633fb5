@@ -7,6 +7,17 @@ import "@/lib/i18n-builder";
 type J = NonNullable<CommonStyle["selfJustify"]>;
 type A = NonNullable<CommonStyle["selfAlign"]>;
 
+const COLS = [
+  { v: "start", label: "builder.common.left" },
+  { v: "center", label: "builder.common.center" },
+  { v: "end", label: "builder.common.right" },
+] as const satisfies ReadonlyArray<{ v: J; label: string }>;
+const ROWS = [
+  { v: "start", label: "builder.common.top" },
+  { v: "center", label: "builder.common.center" },
+  { v: "end", label: "builder.common.bottom" },
+] as const satisfies ReadonlyArray<{ v: A; label: string }>;
+
 interface Props {
   justify: J | undefined;
   align: A | undefined;
@@ -15,16 +26,6 @@ interface Props {
 
 export function PositionAnchor({ justify, align, onChange }: Props) {
   const { t } = useTranslation();
-  const COLS: Array<{ v: J; label: string }> = [
-    { v: "start", label: t("builder.position.colL") },
-    { v: "center", label: t("builder.position.colC") },
-    { v: "end", label: t("builder.position.colR") },
-  ];
-  const ROWS: Array<{ v: A; label: string }> = [
-    { v: "start", label: t("builder.common.top") },
-    { v: "center", label: t("builder.common.center") },
-    { v: "end", label: t("builder.common.bottom") },
-  ];
   const j = justify ?? "auto";
   const a = align ?? "auto";
   const stretched = a === "stretch";
@@ -35,19 +36,22 @@ export function PositionAnchor({ justify, align, onChange }: Props) {
         {ROWS.map((row) =>
           COLS.map((col) => {
             const active = j === col.v && a === row.v;
+            const name = `${t(row.label)} • ${t(col.label)}`;
             return (
               <button
                 key={`${row.v}-${col.v}`}
                 type="button"
+                aria-pressed={active}
+                aria-label={name}
                 onClick={() => onChange({ justify: col.v, align: row.v })}
-                className={`w-7 h-7 rounded text-[10px] flex items-center justify-center transition ${
+                className={`w-7 h-7 rounded flex items-center justify-center transition ${
                   active
                     ? "bg-brand text-brand-foreground"
                     : "bg-background text-muted-foreground hover:text-foreground hover:bg-muted"
                 }`}
-                title={`${row.label} • ${col.v === "start" ? t("builder.common.left") : col.v === "end" ? t("builder.common.right") : t("builder.common.center")}`}
+                title={name}
               >
-                ●
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
               </button>
             );
           }),
@@ -57,12 +61,11 @@ export function PositionAnchor({ justify, align, onChange }: Props) {
         <button
           type="button"
           onClick={() => onChange({ justify: undefined, align: undefined })}
-          className="text-[10px] underline text-muted-foreground hover:text-foreground"
+          className="text-[11px] underline text-muted-foreground hover:text-foreground"
         >
           {t("builder.position.default")}
         </button>
-        <span className="text-[10px] text-muted-foreground">•</span>
-        <label className="flex items-center gap-1 text-[10px]">
+        <label className="flex items-center gap-1 text-[11px]">
           <input
             type="checkbox"
             checked={stretched}

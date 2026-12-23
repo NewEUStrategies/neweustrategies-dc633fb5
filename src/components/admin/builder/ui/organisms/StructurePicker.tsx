@@ -30,20 +30,23 @@ interface Props {
   onPick: (spans: number[]) => void;
   /** Compact size for inline drop zones. Default false = full size. */
   compact?: boolean;
-  /** grid columns count (default 4) */
-  cols?: number;
 }
 
-export function StructurePicker({ onPick, compact = false, cols = 4 }: Props) {
+export function StructurePicker({ onPick, compact = false }: Props) {
   const { t } = useTranslation();
   const labelOf = (s: Structure) =>
     s.spans.length === 1 ? t("builder.chrome.oneColumn") : s.label;
   const h = compact ? "h-12" : "h-16";
   const gap = compact ? "gap-[2px]" : "gap-1";
   return (
+    // Liczba kolumn wynika z miejsca: ten sam wybór stoi w wąskim panelu, na
+    // pustej stronie i w pustym kontenerze o dowolnej szerokości.
     <div
-      className={`grid gap-2`}
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      className={
+        compact
+          ? "grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2"
+          : "grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2"
+      }
     >
       {STRUCTURES.map((s, i) => {
         const total = s.spans.reduce((a, b) => a + b, 0);
@@ -61,7 +64,8 @@ export function StructurePicker({ onPick, compact = false, cols = 4 }: Props) {
             }}
             onClick={() => onPick(s.spans)}
             title={t("builder.chrome.insertSection", { label: labelOf(s) })}
-            className={`relative ${h} bg-muted/30 hover:bg-muted hover:border-brand border border-border rounded flex flex-col items-stretch justify-stretch p-1.5 transition group cursor-grab active:cursor-grabbing`}
+            aria-label={t("builder.chrome.insertSection", { label: labelOf(s) })}
+            className={`relative ${h} bg-muted/30 hover:bg-muted hover:border-brand border border-border rounded flex flex-col items-stretch justify-stretch p-1.5 transition group cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           >
             <div className={`flex-1 flex ${gap} items-stretch`}>
               {s.spans.map((sp, j) => (
@@ -72,7 +76,7 @@ export function StructurePicker({ onPick, compact = false, cols = 4 }: Props) {
                 />
               ))}
             </div>
-            <div className="mt-1 text-[9px] leading-tight text-muted-foreground group-hover:text-brand truncate pointer-events-none">
+            <div className="mt-1 text-[11px] leading-tight text-muted-foreground group-hover:text-brand truncate pointer-events-none">
               {labelOf(s)}
             </div>
             <Plus className="absolute top-0.5 right-0.5 w-2.5 h-2.5 opacity-0 group-hover:opacity-100 text-brand pointer-events-none" />

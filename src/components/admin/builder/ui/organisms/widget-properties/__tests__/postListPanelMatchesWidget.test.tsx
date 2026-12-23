@@ -32,8 +32,7 @@ function renderBoth(c: WidgetContent) {
   );
 }
 
-const openPreview = () =>
-  fireEvent.click(screen.getByRole("button", { name: /Podgląd rankingu/ }));
+const openPreview = () => fireEvent.click(screen.getByRole("button", { name: /Podgląd rankingu/ }));
 
 const numbers = (id: string): string[] => {
   const root = screen.getByTestId(id);
@@ -95,7 +94,7 @@ describe("losowa kolejność", () => {
     const { postListQueryOptions } = await import("@/lib/builder/postListQuery");
     vi.spyOn(Math, "random").mockReturnValue(0.999);
     const rows = await new QueryClient().fetchQuery(
-      postListQueryOptions({ orderBy: "random", limit: 2 }, "pl"),
+      postListQueryOptions({ orderBy: "random", limit: 2 }, "pl", "list"),
     );
     // Pula idzie rosnąco po identyfikatorze, więc jej koniec to „p9”.
     expect(rows.map((row) => row.id)).toEqual(["p9", "p1"]);

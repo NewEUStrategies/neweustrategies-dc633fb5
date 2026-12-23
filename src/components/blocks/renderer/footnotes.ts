@@ -23,6 +23,7 @@ import {
   type FootnoteCounter,
 } from "@/lib/footnotes";
 import { childBlocks, containerLists } from "@/lib/blocks/nested";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import { sanitize } from "./data";
 import type { InlineEntityRegistry } from "@/lib/blocks/inlineEntities/model";
 import { containsInlineEntityMarkup } from "@/lib/blocks/inlineEntities/registry";
@@ -108,7 +109,14 @@ export function precomputeFootnotes(
         b.id,
         expandInlineEntities(
           replaceFootnotes(
-            sanitize(normalizeLegacyFootnoteHtml(String(b.data.html ?? ""), wpTexts)),
+            sanitize(
+              normalizeLegacyFootnoteHtml(
+                b.type === "spoiler"
+                  ? richTextHtml(String(b.data.html ?? ""))
+                  : String(b.data.html ?? ""),
+                wpTexts,
+              ),
+            ),
             fn,
           ),
           entities,

@@ -237,10 +237,12 @@ export function escapeAttr(s: string): string {
 export interface FootnoteCounter {
   counter: number;
   notes: Footnote[];
+  /** Przedrostek identyfikatorów dokumentu, który nie jest główną treścią strony. */
+  scope?: string;
 }
 
-export function createCounter(start = 1): FootnoteCounter {
-  return { counter: start, notes: [] };
+export function createCounter(start = 1, scope = ""): FootnoteCounter {
+  return { counter: start, notes: [], ...(scope && { scope }) };
 }
 
 export interface ExpandOptions {
@@ -281,7 +283,8 @@ export function expandFootnotes(
     if (!anchored) {
       return `<sup class="fn-ref"><span title="${title}" role="note">[${id}]</span></sup>`;
     }
-    return `<sup class="fn-ref"><a href="#fn-${id}" id="fnref-${id}" data-fn="${id}" aria-describedby="footnotes-heading" role="doc-noteref">[${id}]</a></sup>`;
+    const scope = col.scope ?? "";
+    return `<sup class="fn-ref"><a href="#${scope}fn-${id}" id="${scope}fnref-${id}" data-fn="${id}" aria-describedby="${scope}footnotes-heading" role="doc-noteref">[${id}]</a></sup>`;
   });
 }
 

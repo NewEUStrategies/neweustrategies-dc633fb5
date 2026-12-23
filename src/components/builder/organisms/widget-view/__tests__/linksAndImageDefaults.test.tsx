@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import i18n from "i18next";
 import "@/test/i18nReal";
 import "@/lib/i18n-builder";
-import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
 import type { WidgetContent, WidgetNode, WidgetType } from "@/lib/builder/types";
 import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 
@@ -59,21 +58,5 @@ describe("widget obrazu", () => {
     page.unmount();
     show("image", { src }, true);
     expect(screen.getByText(i18n.t(key))).toBeTruthy();
-  });
-});
-
-describe("panel nie pokazuje pól, które w tym układzie nic nie robią", () => {
-  const visible = (type: WidgetType, key: string, content: WidgetContent) => {
-    const field = WIDGET_SCHEMAS[type]?.find((f) => f.key === key);
-    if (!field) throw new Error(`brak pola ${type}.${key}`);
-    return field.visibleWhen ? field.visibleWhen(content) : true;
-  };
-  it.each<[WidgetType, string, WidgetContent, WidgetContent]>([
-    ["podcast-latest", "columns", {}, { variant: "featured" }],
-    ["podcast-latest", "showPlayer", { variant: "featured" }, { variant: "list" }],
-    ["post-author-card", "showSocial", {}, { variant: "inline" }],
-  ])("%s.%s", (type, key, on, off) => {
-    expect(visible(type, key, on)).toBe(true);
-    expect(visible(type, key, off)).toBe(false);
   });
 });

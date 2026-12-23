@@ -85,6 +85,28 @@ interface VisibilityCase {
 }
 
 const CASES: ReadonlyArray<VisibilityCase> = [
+  // ---- podcasty i wizytowka autora ----
+  {
+    widget: "podcast-latest",
+    keys: ["columns"],
+    why: "liczba kolumn tylko w siatce (uklad domyslny)",
+    visible: [{}, { variant: "" }, { variant: "grid" }],
+    hidden: [{ variant: "list" }, { variant: "featured" }],
+  },
+  {
+    widget: "podcast-latest",
+    keys: ["showPlayer"],
+    why: "odtwarzacz rysuja wszystkie uklady poza lista",
+    visible: [{}, { variant: "grid" }, { variant: "featured" }],
+    hidden: [{ variant: "list" }],
+  },
+  {
+    widget: "post-author-card",
+    keys: ["showSocial"],
+    why: "uklad w jednej linii nie ma miejsca na linki spolecznosciowe",
+    visible: [{}, { variant: "card" }],
+    hidden: [{ variant: "inline" }],
+  },
   // ---- naglowek ----
   {
     widget: "heading",

@@ -30,6 +30,7 @@ import { BLOCK_PALETTE_KEYS, blockPaletteVar } from "@/lib/blocks/variants";
 import { linkAddress } from "@/lib/content/linkAddress";
 import { readAuthFlag } from "@/lib/content-model/authFormSettings";
 import { toJson } from "@/lib/content-model/json";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import type { Json } from "@/lib/blocks/types";
 import { AdminColorPicker } from "../AdminColorPicker";
@@ -174,7 +175,7 @@ function Field({
     case "richtext":
       return wrap(
         <RichHtmlField
-          value={str(data, key)}
+          value={richTextHtml(str(data, key))}
           rows={field.rows ?? 4}
           ariaLabel={label}
           onChange={set}

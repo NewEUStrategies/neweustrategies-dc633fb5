@@ -39,6 +39,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/queries/nextPost", () => ({ fetchNextPost: h.fetchNextPost }));
+vi.mock("@/lib/post/currentPostContext", async (original) => ({
+  ...(await original<typeof import("@/lib/post/currentPostContext")>()),
+  fetchPostRelations: async () => null,
+}));
 vi.mock("@/lib/analytics/track", () => ({ trackPageView: h.trackPageView }));
 // Atrapa-sonda: pokazuje, CO doładowany wpis oddał silnikowi treści.
 vi.mock("@/components/content/ContentRenderer", () => ({

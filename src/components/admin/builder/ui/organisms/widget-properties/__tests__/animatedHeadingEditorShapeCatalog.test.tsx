@@ -2,9 +2,8 @@
 //
 // Panel czytał `shape` rzutem typu (`asStr(c.shape) || "underline"`), więc
 // napis spoza `ANIMATED_SHAPES` (literówka, usunięty kształt, śmieci z
-// importu) nie zaznaczał ŻADNEGO kafelka, a podgląd na żywo nie rysował
-// kreski. Strona w tym czasie rysuje kształt domyślny trybu - panel ma
-// pokazać dokładnie ten sam wybór: kafelek z ✓ i kreskę w podglądzie.
+// importu) nie zaznaczał ŻADNEGO kafelka. Strona w tym czasie rysuje kształt
+// domyślny trybu - panel ma pokazać dokładnie ten sam wybór: kafelek z ✓.
 //
 // Odczyt nie jest zapisem: sam render panelu nie może poprawiać dokumentu
 // (każdy zapis to wpis w historii i „niezapisane zmiany" bez działania
@@ -15,7 +14,7 @@
 // (popover katalogu znaczników). Słownik jest PRAWDZIWY.
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Json, WidgetNode } from "@/lib/builder/types";
 import { AnimatedHeadingEditor } from "../AnimatedHeadingEditor";
 
@@ -59,22 +58,15 @@ const checkedTiles = (): string[] =>
     .filter((b) => b.textContent?.includes("✓"))
     .map((b) => b.getAttribute("title") ?? "");
 
-/** Podgląd na żywo: nagłówek tuż pod podpisem „Podgląd na żywo". */
-const livePreview = (): HTMLElement => {
-  const box = screen.getByText("Podgląd na żywo").parentElement as HTMLElement;
-  return within(box).getByRole("heading");
-};
-
 afterEach(cleanup);
 
 describe("AnimatedHeadingEditor - kształt spoza katalogu", () => {
   it.each([
     ["nieznana nazwa", "wave"],
     ["nie-napis z importu", 3 as unknown as Json],
-  ])("%s: zaznaczone jest podkreślenie, a podgląd rysuje kreskę - bez zapisu", (_, shape) => {
+  ])("%s: zaznaczone jest podkreślenie - bez zapisu", (_, shape) => {
     const { written } = renderEditor({ mode: "highlight", shape, highlight_pl: "nas" });
     expect(checkedTiles()).toEqual(["Podkreślenie"]);
-    expect(livePreview().querySelector("svg")).not.toBeNull();
     expect(written).toEqual([]);
   });
 

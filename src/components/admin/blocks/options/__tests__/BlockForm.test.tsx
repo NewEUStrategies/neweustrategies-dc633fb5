@@ -49,6 +49,16 @@ describe("BlockForm", () => {
     expect(saved.data).toEqual({ title_pl: "Tytuł", title_en: "Title", nameEn: "Name" });
   });
 
+  it("dawna treść bez formatowania pokazuje w polu te same akapity co strona", () => {
+    const start = { html: "Pierwszy\nwiersz\n\nDrugi" };
+    const saved = mountForm([{ type: "richtext", key: "html", label: "hiddenText" }], start);
+    expect(screen.getByRole("textbox", { name: label("hiddenText") }).innerHTML).toBe(
+      "<p>Pierwszy<br>wiersz</p><p>Drugi</p>",
+    );
+    // Samo otwarcie panelu niczego nie zapisuje.
+    expect(saved.data).toEqual(start);
+  });
+
   it("pole zależne od innego pojawia się dopiero, gdy ma sens", () => {
     mountForm([
       { type: "switch", key: "ordered", label: "showDate", default: false },

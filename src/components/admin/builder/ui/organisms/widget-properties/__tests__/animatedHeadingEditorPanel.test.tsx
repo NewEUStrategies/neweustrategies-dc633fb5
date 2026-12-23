@@ -31,6 +31,9 @@ vi.mock("@/components/ui/select", async () => {
   const { radixSelectStub } = await import("@/test/reactStubs");
   return radixSelectStub(React);
 });
+vi.mock("@/components/admin/editor-panel/panelSections", async () =>
+  (await import("@/test/editorPanel")).openPanelSectionsStub(),
+);
 vi.mock("../../../molecules/DynamicTagInserter", () => ({
   DynamicTagInserter: ({ onInsert }: { onInsert: (token: string) => void }) => (
     <button type="button" data-testid="wstaw-znacznik" onClick={() => onInsert("{post.title}")} />
@@ -95,12 +98,6 @@ const shapeTitles = (): string[] => {
 const labelsOf = (prefix: string) =>
   ANIMATED_SHAPES.filter((s) => s.value.startsWith(prefix)).map((s) => s.label);
 
-/** Podgląd na żywo: nagłówek tuż pod podpisem „Podgląd na żywo". */
-const livePreview = (): HTMLElement => {
-  const box = screen.getByText("Podgląd na żywo").parentElement as HTMLElement;
-  return within(box).getByRole("heading");
-};
-
 afterEach(cleanup);
 
 describe("AnimatedHeadingEditor - tryb i rodzina kształtów", () => {
@@ -159,7 +156,6 @@ describe("AnimatedHeadingEditor - tryb i rodzina kształtów", () => {
     expect(fieldUnder("Tryb animacji").value).toBe("highlight");
     expect(fieldUnder("Tag HTML").value).toBe("h2");
     expect(fieldUnder("Wyrównanie").value).toBe("left");
-    expect(livePreview().tagName).toBe("H2");
   });
 });
 
@@ -173,10 +169,6 @@ describe("AnimatedHeadingEditor - teksty i znaczniki dynamiczne", () => {
     expect(last("highlight_en")).toBe("us");
     expect(last("textAfter_en")).toBe("today");
     expect(last("textBefore_pl")).toBeUndefined();
-    const preview = livePreview().textContent ?? "";
-    expect(preview).toContain("Join");
-    expect(preview).toContain("us");
-    expect(preview).toContain("today");
   });
 
   it("nie-napis w tekście nie wysypuje panelu i nie pokazuje „[object Object]”", () => {
@@ -200,12 +192,6 @@ describe("AnimatedHeadingEditor - teksty i znaczniki dynamiczne", () => {
     fireEvent.change(fieldUnder("Tekst wyróżniony (PL)"), { target: { value: "o " } });
     fireEvent.click(highlightTag!);
     expect(last("highlight_pl")).toBe("o {post.title}");
-  });
-
-  it("podgląd pokazuje wartość znacznika z wpisu przykładowego, a nie surowy znacznik", () => {
-    renderEditor({ mode: "highlight", textBefore_pl: "{post.title}", highlight_pl: "x" });
-    expect(livePreview().textContent).toContain("Tytuł przykładowego wpisu");
-    expect(livePreview().textContent).not.toContain("{post.title}");
   });
 });
 
@@ -291,7 +277,6 @@ describe("AnimatedHeadingEditor - czas, pętla i wyrównanie", () => {
     fireEvent.change(fieldUnder("Tag HTML"), { target: { value: "h3" } });
     expect(last("align")).toBe("center");
     expect(last("tag")).toBe("h3");
-    expect(livePreview().tagName).toBe("H3");
   });
 });
 

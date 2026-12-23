@@ -237,19 +237,14 @@ describe("5. social-icons: panel zapisuje klucz kanoniczny, czyta alias", () => 
 });
 
 describe("6. wyszukiwarka i logo: ustawienia renderera trafiły do panelu", () => {
-  it("search-button ma tryb i nagłówek", () => {
-    const keys = (WIDGET_SCHEMAS["search-button"] ?? []).map((f) => f.key);
-    expect(keys).toContain("mode");
-    expect(keys).toContain("heading");
-  });
-
-  it("tryby pokrywają dokładnie te, które rozumie renderer", () => {
-    const mode = (WIDGET_SCHEMAS["search-button"] ?? []).find((f) => f.key === "mode");
-    expect(mode?.options?.map((o) => o.value).sort()).toEqual([
-      "dropdown",
-      "fullscreen",
-      "standalone",
-    ]);
+  it("search-button nie ma pól, których pole wyszukiwania nie umie pokazać", () => {
+    const fields = WIDGET_SCHEMAS["search-button"] ?? [];
+    for (const dead of ["mode", "heading", "fontSize"]) {
+      expect(fields.map((f) => f.key)).not.toContain(dead);
+    }
+    // Zakresy z renderera: szerszy suwak nie zmieniałby niczego na stronie.
+    expect(fields.find((f) => f.key === "height")).toMatchObject({ min: 28, max: 36 });
+    expect(fields.find((f) => f.key === "radius")).toMatchObject({ min: 0, max: 6 });
   });
 
   it("obrazek ma wybór logo witryny z wariantami, które zna renderer", () => {

@@ -1,9 +1,10 @@
 // Animowany licznik (Elementor "counter"). HTML z serwera niesie wartość
-// DOCELOWĄ - widzą ją roboty i czytelnicy bez JavaScriptu - a przewijanie od
-// wartości początkowej dokłada dopiero przeglądarka, przy pierwszym wejściu
-// w viewport i o ile czytelnik nie ogranicza ruchu.
-import { useRef, useState, type CSSProperties, type ReactElement } from "react";
-import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
+// DOCELOWĄ - widzą ją roboty i czytelnicy bez JavaScriptu. Czy i kiedy liczba
+// ma się przewinąć od wartości początkowej, decyduje ta sama reguła wejścia co
+// w wykresach (`useRevealOnScroll`): bez migotania po późnej hydracji i nigdy
+// przy ograniczonym ruchu.
+import { useEffect, useState, type CSSProperties, type ReactElement } from "react";
+import { useRevealOnScroll } from "@/hooks/useRevealOnScroll";
 import type { WidgetContent } from "@/lib/builder/types";
 import { getStr, getNum, type Lang } from "./frame";
 
@@ -47,42 +48,23 @@ export function CounterWidget({ content, lang }: CounterWidgetProps): ReactEleme
   const numberSize = Math.max(20, getNum(content, "numberSize", 72));
   const labelSize = Math.max(10, getNum(content, "labelSize", 14));
 
-  // `null` = animacja nie trwa, widać bieżącą wartość docelową (także po jej
-  // zmianie w edytorze).
-  const [progress, setProgress] = useState<number | null>(null);
-  const ref = useRef<HTMLDivElement | null>(null);
-  const startedRef = useRef(false);
+  const { ref, state } = useRevealOnScroll<HTMLDivElement>(true, { onMount: true });
+  const [progress, setProgress] = useState(0);
 
-  useIsomorphicLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || startedRef.current || typeof IntersectionObserver === "undefined") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let raf = 0;
-    setProgress(0);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (startedRef.current || !entries.some((entry) => entry.isIntersecting)) return;
-        startedRef.current = true;
-        observer.disconnect();
-        const start = performance.now();
-        const tick = (now: number) => {
-          const t = Math.min(1, (now - start) / duration);
-          setProgress(t < 1 ? t : null);
-          if (t < 1) raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-      },
-      { threshold: 0.35 },
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(raf);
-      setProgress(null);
-    };
-  }, [duration]);
+  // Zmiana czasu w panelu odtwarza animację, więc redaktor od razu widzi tempo.
+  useEffect(() => {
+    if (state !== "run") return;
+    const start = performance.now();
+    let raf = requestAnimationFrame(function tick(now) {
+      const t = Math.min(1, (now - start) / duration);
+      setProgress(t);
+      if (t < 1) raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [state, duration]);
 
-  const shown = progress === null ? target : from + (target - from) * easeOutCubic(progress);
+  const shown =
+    state === "static" || progress === 1 ? target : from + (target - from) * easeOutCubic(progress);
 
   const style: CSSProperties = {
     textAlign: align,

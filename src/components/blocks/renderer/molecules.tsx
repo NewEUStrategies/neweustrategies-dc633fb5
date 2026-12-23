@@ -16,6 +16,7 @@ import { Facebook, Instagram, Youtube, Linkedin, Github } from "@/lib/icons/bran
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { formatIntrinsicSize, parseIntrinsicSize } from "@/lib/media/intrinsicSize";
 import { displayText } from "@/lib/content-model/displayText";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import { linkHref } from "@/lib/content/linkAddress";
 import { parseEmbedUrl, isIframeEmbed } from "@/lib/blocks/embed";
 import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
@@ -654,7 +655,7 @@ export const renderSpoiler: BlockRenderer = ({ block, fnHtml, cls, t }) => {
   const summary = str(block.data, "summary");
   // Pre-pass sanityzuje i rozwija `[fn]`; fallback zachowuje sanityzację, gdy
   // mapa nie ma wpisu (np. blok dodany poza pre-passem w testach).
-  const inner = fnHtml.get(block.id) ?? sanitize(str(block.data, "html"));
+  const inner = fnHtml.get(block.id) ?? sanitize(richTextHtml(str(block.data, "html")));
   const open = bool(block.data, "defaultOpen", false);
   if (!inner) return null;
   return (

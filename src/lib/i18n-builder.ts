@@ -707,7 +707,6 @@ const pl = {
       alignLeft: "do lewej",
       alignCenter: "do środka",
       alignRight: "do prawej",
-      livePreview: "Podgląd na żywo",
       links: "Hiperłącza",
       linksHint:
         "Cały nagłówek może być jednym linkiem albo każdy fragment może prowadzić do własnego URL: wpisu, strony, kategorii, tagu lub pliku z biblioteki mediów.",
@@ -1148,6 +1147,7 @@ const pl = {
       fmtAudio: "Dźwięk",
     },
     chrome: {
+      close: "Zamknij",
       resizeImage: "Zmień rozmiar obrazka (zachowuje proporcje)",
       resize: "Zmień rozmiar",
       dragResize: "Przeciągnij aby zmienić rozmiar",
@@ -1500,9 +1500,6 @@ const pl = {
       blendMode: "Tryb mieszania",
     },
     position: {
-      colL: "L",
-      colC: "Ś",
-      colR: "P",
       default: "Domyślnie",
       stretchV: "Rozciągnij pionowo",
     },
@@ -1584,6 +1581,7 @@ const pl = {
       afterPlaceholder: "np. z nami",
       staticColor: "Kolor tekstu statycznego",
       rotatingTexts: "Rotujące teksty",
+      motion: "Animacja i układ",
       textsLabel: "Teksty ({{lang}}, po jednym na linię)",
       textsPlaceholder: "szybko\nłatwo\nskutecznie",
       accentColor: "Kolor akcentu",
@@ -1607,12 +1605,6 @@ const pl = {
       autoRotate: "Auto-rotacja",
       yes: "Tak",
       no: "Nie",
-      livePreview: "Podgląd na żywo",
-      // Trzy słowa pokazywane w podglądzie, dopóki redaktor nie wpisze własnych.
-      // To PRZYKŁADOWA TREŚĆ widgetu, więc idzie za edytowaną wersją językową,
-      // a nie za językiem panelu - stąd osobne klucze `sample*`.
-      samplePl: "szybko\nłatwo\nskutecznie",
-      sampleEn: "fast\neasy\neffective",
     },
     urlSuggest: {
       page: "Strona",
@@ -2462,7 +2454,6 @@ const en: typeof pl = {
       alignLeft: "left",
       alignCenter: "center",
       alignRight: "right",
-      livePreview: "Live preview",
       links: "Hyperlinks",
       linksHint:
         "The whole heading can be a single link, or each fragment can point to its own URL: post, page, category, tag or media library file.",
@@ -2895,6 +2886,7 @@ const en: typeof pl = {
       fmtAudio: "Audio",
     },
     chrome: {
+      close: "Close",
       resizeImage: "Resize image (keeps aspect ratio)",
       resize: "Resize",
       dragResize: "Drag to resize",
@@ -3245,9 +3237,6 @@ const en: typeof pl = {
       blendMode: "Blend mode",
     },
     position: {
-      colL: "L",
-      colC: "C",
-      colR: "R",
       default: "Default",
       stretchV: "Stretch vertically",
     },
@@ -3325,6 +3314,7 @@ const en: typeof pl = {
       afterPlaceholder: "e.g. with us",
       staticColor: "Static text color",
       rotatingTexts: "Rotating texts",
+      motion: "Animation and layout",
       textsLabel: "Texts ({{lang}}, one per line)",
       textsPlaceholder: "fast\neasy\neffective",
       accentColor: "Accent color",
@@ -3348,9 +3338,6 @@ const en: typeof pl = {
       autoRotate: "Auto rotate",
       yes: "Yes",
       no: "No",
-      livePreview: "Live preview",
-      samplePl: "szybko\nłatwo\nskutecznie",
-      sampleEn: "fast\neasy\neffective",
     },
     urlSuggest: {
       page: "Page",

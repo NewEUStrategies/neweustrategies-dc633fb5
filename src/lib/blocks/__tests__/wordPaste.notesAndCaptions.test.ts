@@ -58,9 +58,9 @@ describe("parseWordHtml - podpisy i grafiki", () => {
     expect(blocks[1].data.html).toBe("dalej");
   });
 
-  it("element z src, który nie jest grafiką VML (np. <embed>), nie tworzy obrazu", () => {
+  it("element z src, który nie jest grafiką VML (np. <embed>), zostaje osadzeniem, nie obrazem", () => {
     const blocks = parseWordHtml('<p>Tekst <embed src="https://x.test/film.swf"> dalej</p>');
-    expect(blocks.map((b) => b.type)).toEqual(["paragraph"]);
+    expect(blocks.map((b) => b.type)).toEqual(["paragraph", "embed"]);
     expect(String(blocks[0].data.html).replace(/\s+/g, " ")).toBe("Tekst dalej");
   });
 });

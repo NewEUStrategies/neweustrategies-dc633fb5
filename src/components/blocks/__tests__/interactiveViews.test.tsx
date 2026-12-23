@@ -40,6 +40,10 @@ afterEach(() => {
 // Handler PRZED skryptem: w happy-dom DOMPurify pomija węzeł tuż za usuniętym
 // `<script>` (iterator węzłów niezgodny ze specyfikacją) - to artefakt
 // środowiska testowego, zgłoszony osobno właścicielowi `lib/sanitize`.
+// Pole treści było kiedyś zwykłym tekstem: bez znaczników, z podziałami wierszy.
+const PLAIN = "Pierwszy akapit\nw dwóch wierszach\n\nDrugi akapit";
+const PLAIN_HTML = "<p>Pierwszy akapit<br>w dwóch wierszach</p><p>Drugi akapit</p>";
+
 const UNSAFE = '<p>Treść</p><img src="x" onerror="alert(1)"><script>alert(1)</script>';
 
 describe("AccordionView", () => {
@@ -87,6 +91,11 @@ describe("AccordionView", () => {
     expect(screen.getByText("Treść")).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("[onerror]")).toBeNull();
+  });
+
+  it("dawna treść bez formatowania zachowuje akapity i podziały wierszy", () => {
+    render(<AccordionView items={[{ title: "Pierwsza", body: PLAIN }]} />);
+    expect(document.querySelector('[role="region"]')?.innerHTML).toBe(PLAIN_HTML);
   });
 
   it("pusta lista = brak bloku", () => {
@@ -170,6 +179,11 @@ describe("TabsView", () => {
     expect(selected()).toEqual(["Dane"]);
     expect(tab("Dane").tabIndex).toBe(0);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel danych");
+  });
+
+  it("dawna treść bez formatowania zachowuje akapity i podziały wierszy", () => {
+    render(<TabsView items={[{ label: "Pierwsza", body: PLAIN }]} />);
+    expect(screen.getByRole("tabpanel").innerHTML).toBe(PLAIN_HTML);
   });
 
   it("panel przechodzi przez politykę HTML; pusta lista = brak bloku", () => {

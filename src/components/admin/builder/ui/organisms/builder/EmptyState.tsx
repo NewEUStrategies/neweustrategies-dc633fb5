@@ -40,7 +40,7 @@ export function EmptyState({
         )}
       </div>
       <div className="max-w-3xl mx-auto">
-        <StructurePicker onPick={onAdd} cols={4} />
+        <StructurePicker onPick={onAdd} />
       </div>
     </div>
   );

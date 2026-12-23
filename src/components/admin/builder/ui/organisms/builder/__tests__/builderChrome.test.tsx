@@ -207,7 +207,7 @@ describe("SectionDropZone", () => {
   it("krzyżyk zamyka wybór bez wstawiania", () => {
     const { props } = zone();
     fireEvent.click(screen.getByTitle("builder.chrome.insertSectionAt(index=3)"));
-    fireEvent.click(screen.getByText("×"));
+    fireEvent.click(screen.getByRole("button", { name: "builder.chrome.close" }));
     expect(screen.queryByText("builder.chrome.pickStructure")).toBeNull();
     expect(props.onInsert).not.toHaveBeenCalled();
   });

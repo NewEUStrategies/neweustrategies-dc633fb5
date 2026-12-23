@@ -64,6 +64,14 @@ describe("PositionAnchor - stan aktywny", () => {
     expect(cell("start", "end").className).not.toContain("bg-brand");
   });
 
+  it("czytnik ekranu zna nazwę i stan każdej kratki", () => {
+    render(<PositionAnchor justify="end" align="center" onChange={vi.fn()} />);
+    const pressed = screen.getAllByRole("button", { pressed: true });
+    expect(pressed.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "builder.common.center • builder.common.right",
+    ]);
+  });
+
   it("bez ustawionych osi żadna kratka nie jest aktywna", () => {
     render(<PositionAnchor justify={undefined} align={undefined} onChange={vi.fn()} />);
     for (const b of document.querySelectorAll("button[title]")) {

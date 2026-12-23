@@ -2,7 +2,7 @@
 // (RLS-protected user_follows for logged-in users, localStorage for anon).
 // Used both as a standalone page (/profile/interests) and inside the
 // "customize-interests" Page Builder widget.
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Check, SlidersHorizontal, LogIn } from "lucide-react";
@@ -21,6 +21,9 @@ interface Props {
 export function InterestsCustomizer({ variant = "full", showHeader = true, className }: Props) {
   const { t, i18n } = useTranslation();
   const lang = (i18n.language?.startsWith("en") ? "en" : "pl") as "pl" | "en";
+  // Widget może stać na stronie więcej niż raz, a bez nagłówka nazwę sekcji
+  // niesie `aria-label`: odwołanie do nieistniejącego `id` nie daje żadnej.
+  const headingId = useId();
   const catalog = useInterestCatalog(lang);
   const my = useMyInterests();
 
@@ -77,7 +80,8 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
         variant === "compact" ? "p-4" : "p-6 sm:p-8",
         className,
       )}
-      aria-labelledby="interests-heading"
+      aria-labelledby={showHeader ? headingId : undefined}
+      aria-label={showHeader ? undefined : t("interests.title")}
     >
       {showHeader && (
         <header className="mb-6">
@@ -87,7 +91,7 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
               {t("interests.customize")}
             </span>
           </div>
-          <h2 id="interests-heading" className="font-display text-2xl sm:text-3xl mb-2">
+          <h2 id={headingId} className="font-display text-2xl sm:text-3xl mb-2">
             {t("interests.title")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("interests.subtitle")}</p>

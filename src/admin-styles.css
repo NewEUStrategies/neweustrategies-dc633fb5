@@ -711,6 +711,24 @@
 .editor-panel [class*="rounded-lg"][class*="border"]:where(:not([data-w-id] *)) {
   padding: revert-layer;
 }
+/* Własny edytor widgetu: pola stoją z odstępem 12 px, a grupy (`PanelSection`)
+   dochodzą do krawędzi panelu - jak grupy składane ze schematu. */
+.editor-panel-fields [data-panel-section] {
+  margin-block: 0;
+  margin-inline: -12px;
+}
+.editor-panel-fields > * > [data-panel-section]:first-child {
+  margin-top: -12px;
+}
+.editor-panel-fields > * > [data-panel-section]:last-child {
+  margin-bottom: -12px;
+}
+.editor-panel-fields :not([data-panel-section]) + [data-panel-section] {
+  border-top: 1px solid var(--border);
+}
+.editor-panel-fields [data-panel-section] + :not([data-panel-section]) {
+  margin-top: 12px;
+}
 .editor-panel-icon-button {
   display: inline-flex;
   width: 30px;

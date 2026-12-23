@@ -104,12 +104,20 @@ export function resolveBlockAnchors(blocks: readonly Block[] | null | undefined)
 /**
  * Kotwica pojedynczego bloku nagłówka. Bloku ukrytego albo rysowanego bez
  * dokumentu (podgląd w edytorze) nie ma w mapie - dostaje kotwicę policzoną
- * z samej treści.
+ * z samej treści. `scope` to przedrostek dokumentu, który nie jest główną
+ * treścią strony (`lib/footnotes/anchorScope`).
  */
-export function blockAnchor(block: Block, all: readonly Block[] | null | undefined): BlockAnchor {
-  const fromDoc = resolveBlockAnchors(all).get(block.id);
-  if (fromDoc) return fromDoc;
+export function blockAnchor(
+  block: Block,
+  all: readonly Block[] | null | undefined,
+  scope = "",
+): BlockAnchor {
+  const anchor = resolveBlockAnchors(all).get(block.id) ?? standaloneAnchor(block);
+  if (!scope || !anchor.id) return anchor;
+  return { id: scope + anchor.id, legacyIds: anchor.legacyIds.map((id) => scope + id) };
+}
 
+function standaloneAnchor(block: Block): BlockAnchor {
   const text = headingText(block);
   if (!text) return { id: "", legacyIds: [] };
   const explicit = explicitAnchor(block);

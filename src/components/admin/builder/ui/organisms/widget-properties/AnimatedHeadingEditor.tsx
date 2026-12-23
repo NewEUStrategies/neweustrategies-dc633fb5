@@ -9,6 +9,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
+import { PanelSection } from "@/components/admin/editor-panel";
 import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { DynamicTagInserter } from "../../molecules/DynamicTagInserter";
@@ -17,18 +18,11 @@ import {
   ANIMATED_SHAPES,
   AnimatedHeadingRender,
   resolveAnimatedHeadingShape,
-  type AnimatedHeadingConfig,
   type AnimatedHeadingMode,
 } from "@/lib/builder/animatedHeadingVariants";
 import { LinkPicker } from "../../molecules/LinkPicker";
-import {
-  toAnimatedHeadingLink,
-  toWidgetLink,
-  type AnimatedHeadingLinkKey,
-} from "@/lib/builder/animatedHeadingLinks";
-import { resolveDynamicText, resolveDynamicList } from "@/lib/builder/dynamicText";
+import { toWidgetLink, type AnimatedHeadingLinkKey } from "@/lib/builder/animatedHeadingLinks";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
-import { PLACEHOLDER_POST_CTX } from "@/lib/content-model/postContextPreview";
 import { asStr } from "@/lib/content-model/contentValue";
 import { LineListTextarea } from "./LineListTextarea";
 import { readLineList } from "./lineList";
@@ -41,6 +35,13 @@ interface Props {
   setContent: (k: string, v: Json) => void;
 }
 
+const LINKS = [
+  ["linkWhole", "builder.animatedHeadingEditor.linkWhole"],
+  ["linkBefore", "builder.animatedHeadingEditor.linkBefore"],
+  ["linkHighlight", "builder.animatedHeadingEditor.linkHighlight"],
+  ["linkAfter", "builder.animatedHeadingEditor.linkAfter"],
+] as const satisfies ReadonlyArray<readonly [AnimatedHeadingLinkKey, string]>;
+
 // Dolne granice z `AnimatedHeadingRender` (`Math.max(300, durationMs)`,
 // `Math.max(0, delayMs)`) - wspólne dla wszystkich trybów. Górnej renderer nie
 // ma, więc panel też jej nie wymyśla.
@@ -51,9 +52,7 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
   // Odczyty jak w rendererze (`getStr(...) || domyślna`): PUSTY napis to „nie
-  // ustawiono", a nie-napis to pustka. Dosłowny odczyt wysypywał panel - pusty
-  // znacznik dawał podglądowi element bez nazwy, a liczba w tekście padała
-  // w `resolveDynamicText` na `indexOf`.
+  // ustawiono", a nie-napis to pustka.
   const mode = (asStr(c.mode) || "highlight") as AnimatedHeadingMode;
   // Kształt przez katalog jak w rendererze: zapis spoza `ANIMATED_SHAPES` to
   // kształt domyślny trybu, więc zaznaczony kafelek = kształt na stronie.
@@ -132,29 +131,6 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
     setContent(`rotateWords_${lang}`, toJson([...rotateWords, token]));
   };
 
-  // Live preview resolves dynamic tokens against the placeholder post ctx so
-  // the author sees realistic values (title, author name, date, …) instead
-  // of the raw `{post.title}` string.
-  const previewCfg: AnimatedHeadingConfig = {
-    mode,
-    shape,
-    tag,
-    align,
-    textBefore: resolveDynamicText(textBefore, PLACEHOLDER_POST_CTX, lang),
-    textAfter: resolveDynamicText(textAfter, PLACEHOLDER_POST_CTX, lang),
-    highlight: resolveDynamicText(highlight, PLACEHOLDER_POST_CTX, lang),
-    rotateWords: resolveDynamicList(rotateWords, PLACEHOLDER_POST_CTX, lang),
-    linkBefore: toAnimatedHeadingLink(c.linkBefore),
-    linkWhole: toAnimatedHeadingLink(c.linkWhole),
-    linkHighlight: toAnimatedHeadingLink(c.linkHighlight),
-    linkAfter: toAnimatedHeadingLink(c.linkAfter),
-    color: color || undefined,
-    accentColor,
-    durationMs,
-    delayMs,
-    loop,
-  };
-
   const accentPresets = [
     "#FA9346",
     "#ef4444",
@@ -167,7 +143,7 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <PropField label={t("builder.animatedHeadingEditor.mode")}>
           <Select value={mode} onValueChange={handleModeChange}>
@@ -200,9 +176,7 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {t("builder.animatedHeadingEditor.shape")}
-        </div>
+        <h4>{t("builder.animatedHeadingEditor.shape")}</h4>
         <div className="grid grid-cols-3 gap-2">
           {visibleShapes.map((s) => {
             const isActive = shape === s.value;
@@ -210,6 +184,7 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
               <button
                 key={s.value}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setContent("shape", s.value)}
                 className={`relative rounded-md border p-2 transition text-center overflow-hidden ${
                   isActive
@@ -236,21 +211,22 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
                     />
                   </div>
                 </div>
-                <div className="mt-1 text-[10px] text-muted-foreground truncate">{bl(s.label)}</div>
-                {isActive && <span className="absolute top-1 right-1 text-brand text-xs">✓</span>}
+                <div className="mt-1 text-[11px] text-muted-foreground truncate">{bl(s.label)}</div>
+                {isActive && (
+                  <span aria-hidden className="absolute top-1 right-1 text-brand text-xs">
+                    ✓
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      <section className="rounded-md border border-border bg-muted/20 p-3 space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-4 w-1 rounded bg-muted-foreground/50" />
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("builder.animatedHeadingEditor.staticText")}
-          </h4>
-        </div>
+      <PanelSection
+        id="content.animatedHeading.static"
+        title={t("builder.animatedHeadingEditor.staticText")}
+      >
         <PropField label={t("builder.animatedHeadingEditor.before", { lang: lang.toUpperCase() })}>
           <div className="flex items-center gap-1.5">
             <Input
@@ -284,52 +260,12 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
             placeholder={t("builder.animatedHeadingEditor.defaultPh")}
           />
         </PropField>
-      </section>
+      </PanelSection>
 
-      <section className="rounded-md border border-border bg-muted/20 p-3 space-y-3">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-4 w-1 rounded bg-muted-foreground/50" />
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("builder.animatedHeadingEditor.links")}
-          </h4>
-        </div>
-        <p className="text-[10px] text-muted-foreground">
-          {t("builder.animatedHeadingEditor.linksHint")}
-        </p>
-        {(
-          [
-            ["linkWhole", t("builder.animatedHeadingEditor.linkWhole")],
-            ["linkBefore", t("builder.animatedHeadingEditor.linkBefore")],
-            ["linkHighlight", t("builder.animatedHeadingEditor.linkHighlight")],
-            ["linkAfter", t("builder.animatedHeadingEditor.linkAfter")],
-          ] as ReadonlyArray<[AnimatedHeadingLinkKey, string]>
-        ).map(([key, label]) => (
-          <div key={key} className="space-y-1.5">
-            <div className="text-[11px] font-medium text-foreground">{label}</div>
-            {key === "linkWhole" ? (
-              <p className="text-[10px] text-muted-foreground">
-                {t("builder.animatedHeadingEditor.linkWholeHint")}
-              </p>
-            ) : null}
-            <LinkPicker
-              value={toWidgetLink(c[key])}
-              lang={lang}
-              onChange={(link) => setContent(key, link ? toJson(link) : null)}
-            />
-          </div>
-        ))}
-      </section>
-
-      <section className="rounded-md border border-brand/40 bg-brand/5 p-3 space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-4 w-1 rounded bg-brand" />
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-brand">
-            {mode === "rotate"
-              ? t("builder.animatedHeadingEditor.rotateWords", { lang: lang.toUpperCase() })
-              : t("builder.animatedHeadingEditor.animatedText")}
-          </h4>
-        </div>
-
+      <PanelSection
+        id="content.animatedHeading.animated"
+        title={t("builder.animatedHeadingEditor.animatedText")}
+      >
         {mode === "rotate" ? (
           <PropField
             label={t("builder.animatedHeadingEditor.rotateWords", { lang: lang.toUpperCase() })}
@@ -375,6 +311,7 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
             <button
               key={hex}
               type="button"
+              aria-pressed={accentColor.toLowerCase() === hex}
               onClick={() => setContent("accentColor", hex)}
               className={`h-6 w-6 rounded-full border ${accentColor.toLowerCase() === hex ? "ring-2 ring-brand border-brand" : "border-border"}`}
               style={{ background: hex }}
@@ -448,16 +385,31 @@ export function AnimatedHeadingEditor({ c, lang, setContent }: Props) {
             </Select>
           </PropField>
         </div>
-      </section>
+      </PanelSection>
 
-      <div className="space-y-1.5">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {t("builder.animatedHeadingEditor.livePreview")}
-        </div>
-        <div className="rounded-md border border-border p-4 bg-background">
-          <AnimatedHeadingRender config={previewCfg} />
-        </div>
-      </div>
+      <PanelSection
+        id="content.animatedHeading.links"
+        title={t("builder.animatedHeadingEditor.links")}
+        hint={t("builder.animatedHeadingEditor.linksHint")}
+        defaultOpen={false}
+        modified={LINKS.some(([key]) => toWidgetLink(c[key]))}
+      >
+        {LINKS.map(([key, label]) => (
+          <div key={key} className="space-y-1.5">
+            <h4>{t(label)}</h4>
+            {key === "linkWhole" ? (
+              <p className="text-[11px] text-muted-foreground">
+                {t("builder.animatedHeadingEditor.linkWholeHint")}
+              </p>
+            ) : null}
+            <LinkPicker
+              value={toWidgetLink(c[key])}
+              lang={lang}
+              onChange={(link) => setContent(key, link ? toJson(link) : null)}
+            />
+          </div>
+        ))}
+      </PanelSection>
     </div>
   );
 }

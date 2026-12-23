@@ -142,8 +142,9 @@ export function SliderEditor({ c, lang, setContent, typography }: Props) {
   });
   // Puste „Dodaj slajd” (bez obrazka i bez wpisu) nie ma czego pokazać; slajd
   // z samym powiązanym wpisem już tak.
-  const hasSlides = source === "posts" || items.some((it) => it.image || it.postId);
-  const samples = items.filter((it) => it.image).slice(0, 3);
+  const filled = items.filter((it) => it.image || it.postId);
+  const hasSlides = source === "posts" || filled.length > 0;
+  const samples = filled.slice(0, 3);
 
   return (
     <div className="space-y-4">

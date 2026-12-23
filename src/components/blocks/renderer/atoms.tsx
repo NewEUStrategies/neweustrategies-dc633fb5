@@ -65,12 +65,12 @@ export const renderParagraph: BlockRenderer = ({ block, fnHtml, cls }) => {
  * dostawał przed unifikacją slugifikatora (bez transliteracji `ł`). Bez nich
  * migracja treści bloki↔richtext zerwałaby już opublikowane linki `#`.
  */
-export const renderHeading: BlockRenderer = ({ block, fnHtml, cls, allBlocks }) => {
+export const renderHeading: BlockRenderer = ({ block, fnHtml, cls, allBlocks, anchorScope }) => {
   const text = str(block.data, "text");
   const withFn = fnHtml.get(`${block.id}:text`);
   // Pusty nagłówek czytnik ekranu ogłasza bez nazwy.
   if (isBlankHtml(withFn ?? text)) return null;
-  const anchor = blockAnchor(block, allBlocks);
+  const anchor = blockAnchor(block, allBlocks, anchorScope);
   const id = anchor.id || undefined;
   const Tag = `h${headingLevel(block.data.level)}` as const;
   // Kolor nagłówka ustawiony z toolbara widgetu (tylko hex / token var(--…)).

@@ -13,6 +13,7 @@ import type { BlocksDoc } from "@/lib/blocks/types";
 import "@/lib/i18n-public";
 import { FootnoteTooltips } from "@/components/Footnotes";
 import { createCounter, isLegacyFootnoteReferenceHtml, type Footnote } from "@/lib/footnotes";
+import { useAnchorScope, useScopedAnchorClicks } from "@/lib/footnotes/anchorScope";
 import { visibleBlocks } from "@/lib/blocks/nested";
 import { safeParseBlocks } from "@/lib/blocks/schema";
 import { RenderErrorBoundary } from "@/components/error/RenderErrorBoundary";
@@ -49,6 +50,8 @@ interface Props {
 export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) {
   const { t } = useTranslation();
   const articleRef = useRef<HTMLElement | null>(null);
+  const anchorScope = useAnchorScope();
+  useScopedAnchorClicks(articleRef, anchorScope);
   // Język opisu źródeł wykresów („Dostęp" / „Accessed") - czytany z refu, bo
   // przygotowanie dokumentu zależy od TREŚCI, nie od właściwości prezentacji:
   // dokument ma jeden język, a zmiana `lang` przy tym samym dokumencie nie może
@@ -64,7 +67,7 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
     const contentBlocks = visibleBlocks(safe.blocks).filter(
       (block) => !(block.type === "html" && isLegacyFootnoteReferenceHtml(block.data.html)),
     );
-    const fn: FootnoteCollector = createCounter(1);
+    const fn: FootnoteCollector = createCounter(1, anchorScope);
     const fnHtml = new Map<string, string>();
     // Rejestr encji inline żyje w `doc.meta` - dane są częścią materiału, więc
     // SSR ma je bez żadnego zapytania do bazy. Czytamy go z dokumentu
@@ -75,7 +78,7 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
     precomputeFootnotes(contentBlocks, fn, fnHtml, registry, langRef.current);
     const inlineEntities = referencedInlineEntities(contentBlocks, registry);
     return { contentBlocks, fn, fnHtml, inlineEntities };
-  }, [doc]);
+  }, [doc, anchorScope]);
   if (contentBlocks.length === 0) return null;
   const tooltipNotes: Footnote[] = fn.notes;
   const L = { title: t("blocksUi.footnotesTitle"), back: t("blocksUi.footnotesBack") };
@@ -104,10 +107,10 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
         {fn.notes.length > 0 && (
           <section
             className="footnotes mt-10 pt-6 border-t border-border text-sm"
-            aria-labelledby="footnotes-heading"
+            aria-labelledby={`${anchorScope}footnotes-heading`}
           >
             <h2
-              id="footnotes-heading"
+              id={`${anchorScope}footnotes-heading`}
               data-footnotes-title
               className="text-base font-semibold mb-3"
             >
@@ -115,13 +118,13 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
             </h2>
             <ol data-footnotes-list className="space-y-2 pl-5 list-decimal">
               {fn.notes.map((n) => (
-                <li key={n.id} id={`fn-${n.id}`}>
+                <li key={n.id} id={`${anchorScope}fn-${n.id}`}>
                   <span data-fn-marker className="sr-only">
                     [{n.id}]
                   </span>
                   <span dangerouslySetInnerHTML={{ __html: renderFootnoteHtml(n.html) }} />{" "}
                   <a
-                    href={`#fnref-${n.id}`}
+                    href={`#${anchorScope}fnref-${n.id}`}
                     data-footnote-backlink
                     className="text-muted-foreground hover:text-primary"
                     aria-label={L.back}

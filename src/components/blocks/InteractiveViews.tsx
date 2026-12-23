@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { displayText, hasContent } from "@/lib/content-model/displayText";
+import { richTextHtml } from "@/lib/content-model/richTextHtml";
 import type { Json } from "@/lib/blocks/types";
 import { parseCountdownTarget } from "@/lib/events/countdown";
 import { sanitizeHtml } from "@/lib/sanitize";
@@ -30,7 +31,7 @@ const L = {
 // Shared HTML policy (forbids iframe/form/script/style + inline handlers),
 // identical to the rest of the blocks engine - see lib/sanitize.
 function clean(html: string): string {
-  return sanitizeHtml(html);
+  return sanitizeHtml(richTextHtml(html));
 }
 
 interface ItemLite {

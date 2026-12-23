@@ -24,6 +24,8 @@ export interface PrepareContentInput {
   blocksDoc: BlocksDoc | null;
   rawHtml: string;
   lang: "pl" | "en";
+  /** Przedrostek identyfikatorów dokumentu doczytanego (`lib/footnotes/anchorScope`). */
+  anchorScope?: string;
 }
 
 export interface PreparedContent {
@@ -38,7 +40,7 @@ export interface PreparedContent {
 }
 
 export function prepareContentForRender(input: PrepareContentInput): PreparedContent {
-  const { editor, builderDoc, blocksDoc, rawHtml, lang } = input;
+  const { editor, builderDoc, blocksDoc, rawHtml, lang, anchorScope } = input;
   const engine = resolveContentEngine({ editor, builderDoc, blocksDoc });
 
   // OSOBNY licznik per silnik - NIE wspólny.
@@ -61,9 +63,9 @@ export function prepareContentForRender(input: PrepareContentInput): PreparedCon
   const { doc: preparedDoc, notes: builderNotes } = processDocFootnotes(
     builderDoc,
     lang,
-    createCounter(1),
+    createCounter(1, anchorScope),
   );
-  const htmlCol = createCounter(1);
+  const htmlCol = createCounter(1, anchorScope);
   const expandedHtml = expandFootnotes(rawHtml ?? "", htmlCol);
   const htmlNotes = htmlCol.notes;
   const { html: withToc, hasMarker } = processManualToc(expandedHtml, lang);

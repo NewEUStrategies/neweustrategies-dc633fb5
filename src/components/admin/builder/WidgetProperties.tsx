@@ -1293,7 +1293,7 @@ export function WidgetContentFields({
     const leftover = unhandledSchemaFields(widget.type);
     return (
       <>
-        <div className="space-y-3 border-b border-border p-3">{custom}</div>
+        <div className="editor-panel-fields space-y-3 border-b border-border p-3">{custom}</div>
         {authorSection}
         {leftover.length > 0 ? (
           <PanelSection id="content.other" title={t("builder.widgetProps.otherSettings")}>

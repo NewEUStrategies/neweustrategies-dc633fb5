@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "@/lib/lucide-shim";
+import { Plus, Trash2, X } from "@/lib/lucide-shim";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
 import { StructurePicker } from "../../../StructurePicker";
@@ -29,7 +29,7 @@ export function SectionDropZone({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-2 gap-2">
-          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+          <span className="text-[12px] font-medium text-muted-foreground">
             {t("builder.chrome.pickStructure")}
           </span>
           <div className="flex items-center gap-1">
@@ -64,9 +64,11 @@ export function SectionDropZone({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-1 text-[11px] text-muted-foreground hover:text-foreground"
+              aria-label={t("builder.chrome.close")}
+              title={t("builder.chrome.close")}
+              className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              ×
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -75,7 +77,6 @@ export function SectionDropZone({
             onInsert(s);
             setOpen(false);
           }}
-          cols={7}
           compact
         />
       </div>
@@ -87,13 +88,21 @@ export function SectionDropZone({
         type="button"
         onClick={() => setOpen(true)}
         title={label ?? t("builder.chrome.insertSectionAt", { index: index + 1 })}
-        className={`w-full rounded inline-flex items-center justify-center gap-1.5 text-[10px] transition ${
+        className={`w-full rounded inline-flex items-center justify-center gap-1.5 text-[11px] transition ${
           prominent
             ? "h-[42px] border border-dashed border-brand/40 text-brand/80 hover:border-brand hover:bg-brand/5"
-            : "h-5 border border-dashed border-transparent text-muted-foreground group-hover:border-brand/40 group-hover:text-brand"
+            : "h-6 border border-dashed border-transparent text-muted-foreground group-hover:border-brand/40 group-hover:text-brand focus-visible:border-brand/40 focus-visible:text-brand"
         }`}
       >
-        <Plus className={`w-3 h-3 ${prominent ? "" : "opacity-0 group-hover:opacity-100"}`} />
+        <Plus
+          className={`w-3 h-3 ${
+            // Bez myszy przycisk musi być widoczny: dotyk nie ma najechania,
+            // a klawiatura zatrzymuje się na nim klawiszem Tab.
+            prominent
+              ? ""
+              : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+          }`}
+        />
         {label && <span>{label}</span>}
       </button>
     </div>

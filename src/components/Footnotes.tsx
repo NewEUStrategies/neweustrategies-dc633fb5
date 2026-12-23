@@ -6,6 +6,7 @@ import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect
 import { createPortal } from "react-dom";
 import { sanitizeHtml } from "@/lib/sanitize";
 import type { Footnote } from "@/lib/footnotes";
+import { useAnchorScope } from "@/lib/footnotes/anchorScope";
 import { resolveFootnoteTargetId, scrollToFootnoteId } from "@/lib/footnotes/navigation";
 
 /**
@@ -42,16 +43,17 @@ const FN_LIST_LABELS = {
 } as const;
 
 export function FootnotesList({ notes, lang = "pl" }: { notes: Footnote[]; lang?: "pl" | "en" }) {
+  const scope = useAnchorScope();
   if (!notes.length) return null;
   const L = FN_LIST_LABELS[lang] ?? FN_LIST_LABELS.pl;
   return (
     <section
       className="mt-12 pt-6 border-t border-border"
-      aria-labelledby="footnotes-heading"
+      aria-labelledby={`${scope}footnotes-heading`}
       lang={lang}
     >
       <h2
-        id="footnotes-heading"
+        id={`${scope}footnotes-heading`}
         data-footnotes-title
         className="font-display text-xl mb-4 scroll-mt-28"
       >
@@ -59,11 +61,11 @@ export function FootnotesList({ notes, lang = "pl" }: { notes: Footnote[]; lang?
       </h2>
       <ol data-footnotes-list className="space-y-2 text-sm text-muted-foreground">
         {notes.map((n) => (
-          <li key={n.id} id={`fn-${n.id}`} className="leading-relaxed scroll-mt-28">
+          <li key={n.id} id={`${scope}fn-${n.id}`} className="leading-relaxed scroll-mt-28">
             {/* Numer jest klikalny i wraca do markera w treści - to najbardziej
                 naturalny cel kliknięcia, strzałka ↩ zostaje jako duplikat. */}
             <a
-              href={`#fnref-${n.id}`}
+              href={`#${scope}fnref-${n.id}`}
               data-fn-marker
               data-footnote-backlink
               className="text-foreground/80 font-medium mr-1 hover:underline"
@@ -74,7 +76,7 @@ export function FootnotesList({ notes, lang = "pl" }: { notes: Footnote[]; lang?
             </a>
             <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(n.html) }} />{" "}
             <a
-              href={`#fnref-${n.id}`}
+              href={`#${scope}fnref-${n.id}`}
               data-footnote-backlink
               className="text-brand-ink hover:underline ml-1"
               aria-label={L.back(n.id)}

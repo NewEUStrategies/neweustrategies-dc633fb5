@@ -6,7 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireStaff } from "@/integrations/supabase/require-staff";
 import { rateLimit } from "@/lib/server/rate-limit.server";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Json } from "@/integrations/supabase/types";
 
 const UUID = z.guid();
 
@@ -83,6 +83,15 @@ export const revokePreviewToken = createServerFn({ method: "POST" })
   });
 
 export interface PreviewPostPayload {
+  id: string;
+  slug: string;
+  author_id: string | null;
+  parent_page_id: string;
+  published_at: string | null;
+  publish_at: string | null;
+  read_minutes: number | null;
+  tags: { slug: string; name: string }[];
+  categories: { slug: string; name_pl: string; name_en: string }[];
   title_pl: string;
   title_en: string;
   excerpt_pl: string | null;
@@ -157,15 +166,24 @@ export const fetchPreviewPost = createServerFn({ method: "POST" })
     const { data: post } = await supabaseAdmin
       .from("posts")
       .select(
-        "title_pl, title_en, excerpt_pl, excerpt_en, editor, content_pl, content_en, builder_data, blocks_data, cover_image_url, status, updated_at",
+        "id, slug, author_id, parent_page_id, published_at, publish_at, read_minutes, title_pl, title_en, excerpt_pl, excerpt_en, editor, content_pl, content_en, builder_data, blocks_data, cover_image_url, status, updated_at, post_tags(tags(slug, name)), post_categories(categories(slug, name_pl, name_en))",
       )
       .eq("id", tokenRow.post_id)
       .eq("tenant_id", tenantId)
       .is("deleted_at", null)
       .maybeSingle();
     if (!post) return null;
-    const row = post as Database["public"]["Tables"]["posts"]["Row"];
+    const { post_tags, post_categories, ...row } = post;
     return {
+      id: row.id,
+      slug: row.slug,
+      author_id: row.author_id,
+      parent_page_id: row.parent_page_id,
+      published_at: row.published_at,
+      publish_at: row.publish_at,
+      read_minutes: row.read_minutes,
+      tags: (post_tags ?? []).flatMap((r) => r.tags ?? []),
+      categories: (post_categories ?? []).flatMap((r) => r.categories ?? []),
       title_pl: row.title_pl,
       title_en: row.title_en,
       excerpt_pl: row.excerpt_pl,

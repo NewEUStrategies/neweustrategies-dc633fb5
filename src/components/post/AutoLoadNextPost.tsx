@@ -10,14 +10,25 @@
 // Wcześniej siedziały w callbacku `IntersectionObserver`, więc ich sprawdzenie
 // wymagało atrapy obserwatora - a atrapa, która „widzi" sentinel w niewłaściwym
 // momencie, dowodzi czegoś innego niż reguła.
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { fetchNextPost, type NextPostSummary } from "@/lib/queries/nextPost";
 import { trackPageView } from "@/lib/analytics/track";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { ContentRenderer } from "@/components/content/ContentRenderer";
 import { parseBuilderDoc } from "@/lib/builder/parse";
-import type { BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
+import type { LocalizedBlocks } from "@/lib/blocks/types";
+import { prepareContentForRender } from "@/lib/content/prepareContent";
+import { FootnotesList, FootnoteTooltips } from "@/components/Footnotes";
+import {
+  AnchorScopeProvider,
+  postAnchorScope,
+  useScopedAnchorClicks,
+} from "@/lib/footnotes/anchorScope";
+import { buildPostContext, fetchPostRelations } from "@/lib/post/currentPostContext";
+import { excerptForReadingTime, resolveReadMinutes } from "@/lib/readingTime";
+import { useReadingTimeSettings } from "@/hooks/useReadingTimeSettings";
 import { SectionEyebrow } from "@/components/post/atoms/SectionEyebrow";
 import { rafThrottle } from "@/lib/rafThrottle";
 import {
@@ -272,58 +283,9 @@ function AutoLoadNextPostChain({
 
   return (
     <div ref={rootRef} className="auto-load-next-post mt-12">
-      {chain.map((c) => {
-        const title = postTitle(c.post, lang);
-        // Render via the shared engine so blocks/builder posts (the default
-        // editor) show their real body - not just legacy content_* HTML, which
-        // is empty for them.
-        const builderDoc = parseBuilderDoc(c.post.builder_data);
-        const blocksData = (c.post.blocks_data as LocalizedBlocks | null) ?? null;
-        const blocksDoc: BlocksDoc | null = blocksData
-          ? (blocksData[lang] ?? blocksData.pl ?? blocksData.en ?? null)
-          : null;
-        const html =
-          (lang === "en"
-            ? c.post.content_en || c.post.content_pl
-            : c.post.content_pl || c.post.content_en) ?? "";
-        return (
-          <article
-            key={c.post.id}
-            data-next-post-id={c.post.id}
-            // Ta sama kolumna i typografia tekstu co wpis główny (styles.css,
-            // „Kolumna tekstu wpisu”).
-            data-reading="article"
-            className="border-t-2 border-border pt-10 mt-10"
-          >
-            <SectionEyebrow className="mb-3">{L.next}</SectionEyebrow>
-            <h2 id={chainHeadingId(c.post.id)} className="font-display text-3xl lg:text-4xl mb-4">
-              <AppLink href={c.post.href} className="hover:text-primary">
-                {title}
-              </AppLink>
-            </h2>
-            {c.post.cover_image_url && (
-              <OptimizedImage
-                src={c.post.cover_image_url}
-                alt={title}
-                responsive
-                sizes="(max-width: 768px) 100vw, 800px"
-                className="w-full rounded-lg mb-6 max-h-[420px] object-cover"
-              />
-            )}
-            <ContentRenderer
-              editor={c.post.editor}
-              builderDoc={builderDoc}
-              blocksDoc={blocksDoc}
-              html={html}
-              lang={lang}
-              postId={c.post.id}
-              // Kolejny wpis doczytany po przewinięciu nie jest pierwszym
-              // ekranem: bez kandydata LCP (P1.4: jeden znacznik na stronę).
-              lcpOwner={false}
-            />
-          </article>
-        );
-      })}
+      {chain.map((c) => (
+        <LoadedPost key={c.post.id} post={c.post} lang={lang} />
+      ))}
 
       <div ref={sentinelRef} aria-hidden className="h-px w-full" />
 
@@ -343,5 +305,104 @@ function AutoLoadNextPostChain({
       )}
       {done && <p className="text-center text-xs text-muted-foreground py-6">{L.end}</p>}
     </div>
+  );
+}
+
+function LoadedPost({ post, lang }: { post: NextPostSummary; lang: "pl" | "en" }) {
+  const title = postTitle(post, lang);
+  const articleRef = useRef<HTMLElement>(null);
+  const anchorScope = postAnchorScope(post.id);
+  useScopedAnchorClicks(articleRef, anchorScope);
+  // Autor, kategorie i okruszki dochodzą osobno: treść nie czeka na nie, a ich
+  // brak zostawia wpis czytelnym.
+  const { data: relations = null } = useQuery({
+    queryKey: ["public", "post-relations", post.id] as const,
+    queryFn: () => fetchPostRelations(post.id, post.parent_page_id),
+    staleTime: 10 * 60_000,
+  });
+  const readingTime = useReadingTimeSettings();
+
+  // Ta sama obróbka co na stronie wpisu: silnik wybiera `ContentRenderer`,
+  // a przypisy i spis treści muszą być rozwinięte, zanim do niego trafią.
+  const content = useMemo(() => {
+    const blocks = (post.blocks_data as LocalizedBlocks | null) ?? null;
+    return prepareContentForRender({
+      editor: post.editor,
+      builderDoc: parseBuilderDoc(post.builder_data),
+      blocksDoc: blocks ? (blocks[lang] ?? blocks.pl ?? blocks.en ?? null) : null,
+      rawHtml:
+        (lang === "en" ? post.content_en || post.content_pl : post.content_pl || post.content_en) ??
+        "",
+      lang,
+      anchorScope,
+    });
+  }, [post, lang, anchorScope]);
+
+  const currentPostCtx = useMemo(
+    () =>
+      buildPostContext({
+        post,
+        href: post.href,
+        readMinutes: resolveReadMinutes({
+          manual: relations?.readMinutes,
+          sources: {
+            html: content.html,
+            docs: [content.builderDoc, content.blocksDoc],
+            extraText: excerptForReadingTime(post.excerpt_pl, post.excerpt_en, lang),
+          },
+          lang,
+          settings: readingTime,
+        }),
+        relations,
+        lang,
+      }),
+    [post, relations, content, readingTime, lang],
+  );
+
+  return (
+    <AnchorScopeProvider value={anchorScope}>
+      <article
+        ref={articleRef}
+        data-next-post-id={post.id}
+        // Ta sama kolumna i typografia tekstu co wpis główny (styles.css,
+        // „Kolumna tekstu wpisu”).
+        data-reading="article"
+        className="border-t-2 border-border pt-10 mt-10"
+      >
+        <SectionEyebrow className="mb-3">{(LABELS[lang] ?? LABELS.pl).next}</SectionEyebrow>
+        <h2 id={chainHeadingId(post.id)} className="font-display text-3xl lg:text-4xl mb-4">
+          <AppLink href={post.href} className="hover:text-primary">
+            {title}
+          </AppLink>
+        </h2>
+        {post.cover_image_url && (
+          <OptimizedImage
+            src={post.cover_image_url}
+            alt={title}
+            responsive
+            sizes="(max-width: 768px) 100vw, 800px"
+            className="w-full rounded-lg mb-6 max-h-[420px] object-cover"
+          />
+        )}
+        <ContentRenderer
+          editor={post.editor}
+          builderDoc={content.builderDoc}
+          blocksDoc={content.blocksDoc}
+          html={content.html}
+          lang={lang}
+          postId={post.id}
+          currentPostCtx={currentPostCtx}
+          // Kolejny wpis doczytany po przewinięciu nie jest pierwszym
+          // ekranem: bez kandydata LCP (P1.4: jeden znacznik na stronę).
+          lcpOwner={false}
+        />
+        {content.footnotes.length > 0 && (
+          <>
+            <FootnotesList notes={content.footnotes} lang={lang} />
+            <FootnoteTooltips notes={content.footnotes} containerRef={articleRef} />
+          </>
+        )}
+      </article>
+    </AnchorScopeProvider>
   );
 }
