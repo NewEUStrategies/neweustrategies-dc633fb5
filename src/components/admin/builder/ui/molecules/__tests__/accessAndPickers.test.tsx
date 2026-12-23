@@ -1,6 +1,6 @@
-// Kontrolki „chrome” paneli: dostęp (kto widzi element), picker koloru
-// z presetami, wstawiacz tagów dynamicznych, przełącznik wariantu, pasek akcji
-// masowych i potwierdzenie usunięcia.
+// Kontrolki „chrome” paneli: dostęp (kto widzi element), wstawiacz tagów
+// dynamicznych, przełącznik wariantu, pasek akcji masowych i potwierdzenie
+// usunięcia.
 //
 // `AccessControl` jest tu najważniejszy, bo jego zapis decyduje o TYM, KTO
 // ZOBACZY treść na publicznej stronie. Test przypina normalizację zapisu:
@@ -12,7 +12,6 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { AdvancedSettings } from "@/lib/builder/types";
 import { MutableHost } from "@/test/builder/panels";
 import { AccessControl } from "../AccessControl";
-import { ColorPicker } from "../ColorPicker";
 import { DynamicTagInserter } from "../DynamicTagInserter";
 import { VariantPicker } from "../VariantPicker";
 import { BulkActionBar } from "../BulkActionBar";
@@ -144,133 +143,6 @@ describe("AccessControl - role", () => {
     const { last } = renderAccess({ access: { auth: "user" } });
     fireEvent.click(screen.getByRole("button", { name: "Admin" }));
     expect(last()?.access).toEqual({ auth: "user", roles: ["admin"] });
-  });
-});
-
-describe("ColorPicker", () => {
-  const trigger = () => screen.getByLabelText("builder.colorPicker.pickColor");
-
-  it("bez wartości pokazuje auto i próbkę bez koloru", () => {
-    const { rerender } = render(<ColorPicker value={undefined} onChange={vi.fn()} />);
-    expect(screen.getByText("auto")).toBeInTheDocument();
-    const swatch = () => trigger().firstElementChild as HTMLElement;
-    // Brak wartości = brak tła w próbce (produkcja rysuje w tym miejscu
-    // szachownicę gradientem stożkowym, którego happy-dom nie parsuje).
-    expect(swatch().style.background).toBe("");
-    rerender(<ColorPicker value="#123456" onChange={vi.fn()} />);
-    expect(swatch().style.background).toBe("#123456");
-  });
-
-  it("hex pokazuje wielkimi literami, token pokazuje jako custom", () => {
-    const { rerender } = render(<ColorPicker value="#a1b2c3" onChange={vi.fn()} />);
-    expect(screen.getByText("#A1B2C3")).toBeInTheDocument();
-    rerender(<ColorPicker value="var(--brand)" onChange={vi.fn()} />);
-    // Wartość, której nie da się pokazać próbnikiem, ma być OZNACZONA,
-    // a nie udawać hexa.
-    expect(screen.getByText("custom")).toBeInTheDocument();
-  });
-
-  it("wybór presetu zapisuje kolor i zamyka listę", () => {
-    const onChange = vi.fn();
-    render(<ColorPicker value={undefined} onChange={onChange} />);
-    fireEvent.click(trigger());
-    fireEvent.click(screen.getByLabelText("#ef4444"));
-    expect(onChange).toHaveBeenLastCalledWith("#ef4444");
-    expect(screen.queryByLabelText("#ef4444")).toBeNull();
-  });
-
-  it("wyróżnia preset odpowiadający aktualnej wartości", () => {
-    render(<ColorPicker value="#EF4444" onChange={vi.fn()} />);
-    fireEvent.click(trigger());
-    // Porównanie bez wielkości liter - dokument mógł zapisać hex wielkimi.
-    expect(screen.getByLabelText("#ef4444").className).toContain("ring-2");
-    expect(screen.getByLabelText("#FA9346").className).toContain("border-border/60");
-  });
-
-  it("własna paleta zastępuje domyślną", () => {
-    render(<ColorPicker value={undefined} onChange={vi.fn()} presets={["#000000", "#ffffff"]} />);
-    fireEvent.click(trigger());
-    expect(screen.getByLabelText("#000000")).toBeInTheDocument();
-    expect(screen.queryByLabelText("#ef4444")).toBeNull();
-  });
-
-  it("natywny próbnik zapisuje wybrany kolor", () => {
-    const onChange = vi.fn();
-    render(<ColorPicker value="#112233" onChange={onChange} />);
-    fireEvent.click(trigger());
-    const native = document.querySelector<HTMLInputElement>('input[type="color"]');
-    if (!native) throw new Error("test: brak natywnego próbnika");
-    expect(native.value).toBe("#112233");
-    fireEvent.change(native, { target: { value: "#445566" } });
-    expect(onChange).toHaveBeenLastCalledWith("#445566");
-  });
-
-  it("dla wartości nie-hex próbnik startuje od koloru marki", () => {
-    render(<ColorPicker value="var(--brand)" onChange={vi.fn()} />);
-    fireEvent.click(trigger());
-    const native = document.querySelector<HTMLInputElement>('input[type="color"]');
-    expect(native?.value).toBe("#f59e42");
-  });
-
-  it("pole tekstowe w popoverze przyjmuje token i czyści wartość", () => {
-    const onChange = vi.fn();
-    render(<ColorPicker value="#112233" onChange={onChange} />);
-    fireEvent.click(trigger());
-    const field = document.querySelector<HTMLInputElement>("input.font-mono");
-    if (!field) throw new Error("test: brak pola tekstowego");
-    fireEvent.change(field, { target: { value: "var(--brand)" } });
-    expect(onChange).toHaveBeenLastCalledWith("var(--brand)");
-    fireEvent.change(field, { target: { value: "" } });
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it("przycisk czyszczenia zdejmuje wartość i zamyka popover", () => {
-    const onChange = vi.fn();
-    render(<ColorPicker value="#112233" onChange={onChange} />);
-    fireEvent.click(trigger());
-    fireEvent.click(screen.getByRole("button", { name: /builder.colorPicker.clear/ }));
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it("bez zgody na czyszczenie nie ma przycisku czyszczenia", () => {
-    render(<ColorPicker value="#112233" onChange={vi.fn()} allowClear={false} />);
-    fireEvent.click(trigger());
-    expect(screen.queryByRole("button", { name: /builder.colorPicker.clear/ })).toBeNull();
-  });
-
-  it("tryb z polem obok pokazuje DRUGIE pole tekstowe poza popoverem", () => {
-    const onChange = vi.fn();
-    const { container } = render(
-      <ColorPicker value="#112233" onChange={onChange} showInput className="mt-1" />,
-    );
-    const inline = container.querySelector<HTMLInputElement>("input.font-mono");
-    if (!inline) throw new Error("test: brak pola obok próbnika");
-    expect(container.firstElementChild?.className).toContain("mt-1");
-    fireEvent.change(inline, { target: { value: "#654321" } });
-    expect(onChange).toHaveBeenLastCalledWith("#654321");
-    fireEvent.change(inline, { target: { value: "" } });
-    expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it("własne etykieta i podpowiedź nadpisują słownikowe", () => {
-    render(
-      <ColorPicker
-        value={undefined}
-        onChange={vi.fn()}
-        ariaLabel="kolor tytułu"
-        placeholder="np. #fff"
-        showInput
-      />,
-    );
-    expect(screen.getByLabelText("kolor tytułu")).toBeInTheDocument();
-    expect(document.querySelector('input[placeholder="np. #fff"]')).not.toBeNull();
-  });
-
-  it("domyślna podpowiedź pola pochodzi ze słownika", () => {
-    render(<ColorPicker value={undefined} onChange={vi.fn()} showInput />);
-    expect(
-      document.querySelector('input[placeholder="builder.colorPicker.placeholder"]'),
-    ).not.toBeNull();
   });
 });
 

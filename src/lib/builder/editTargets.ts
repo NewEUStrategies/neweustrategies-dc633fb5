@@ -21,7 +21,7 @@ export interface EditTargetMeta {
 
 export const EDIT_TARGET_META: Record<string, EditTargetMeta> = {
   titleSize: { label: "Tytuł", min: 10, max: 96, fallbackPx: 24 },
-  descriptionSize: { label: "Podtytuł", min: 8, max: 48, fallbackPx: 14 },
+  descriptionSize: { label: "Opis", min: 8, max: 48, fallbackPx: 14 },
   perkSize: { label: "Korzyści", min: 8, max: 32, fallbackPx: 14 },
   labelSize: { label: "Etykiety", min: 8, max: 24, fallbackPx: 12 },
   placeholderSize: { label: "Tekst w polach", min: 8, max: 24, fallbackPx: 14 },

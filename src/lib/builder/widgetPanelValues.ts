@@ -12,6 +12,7 @@
 // Ten plik zbiera je jako zwykłe funkcje. Kontrakt jest ten sam CO DO BAJTU -
 // to przeniesienie, nie zmiana zachowania (`bun run check:widget-fidelity`
 // i pełna suita zielone przed i po).
+// Która wartość obowiązuje na danym urządzeniu, rozstrzyga `deviceValue.ts`.
 //
 // ZASADA: zero Reacta, zero DOM-u, wyłącznie importy typów. To ten sam zabieg,
 // który dał `lib/builder/schema.ts` 100% funkcji, i ta sama reguła, którą

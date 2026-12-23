@@ -895,7 +895,8 @@ export function VisualCanvas({
     /* Plakietka sekcji stoi WEWNĄTRZ jej ramki (jak wstążka testu A/B):
        sekcja ma \`overflow-hidden\` (to samo co na stronie), więc plakietka
        nad krawędzią była ucinana. Przykrywa treść, więc widać ją tylko, gdy
-       kursor wskazuje samą sekcję, a nie widget w środku. */
+       kursor wskazuje samą sekcję, a nie widget czy pasek zakładek w środku;
+       zaznaczoną sekcję pokazuje ramka i nagłówek opcji. */
     [data-visual-canvas] [data-sec-id]:not([data-ab-variant])::before{
       content:${cssText("⋮⋮ " + sectionLabel)};
       position:absolute;top:6px;left:8px;z-index:60;
@@ -908,8 +909,7 @@ export function VisualCanvas({
       transition:opacity .12s ease, transform .12s ease;
       cursor:grab;pointer-events:none;
     }
-    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]):hover:not(:has([data-widget-id]:hover))::before,
-    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]).is-selected::before{
+    [data-visual-canvas] [data-sec-id]:not([data-ab-variant]):hover:not(:has([data-widget-id]:hover, [role="tablist"]:hover))::before{
       opacity:1;transform:translateY(0);
     }
     [data-visual-canvas][data-canvas-dragging="1"] [data-widget-id]::before,

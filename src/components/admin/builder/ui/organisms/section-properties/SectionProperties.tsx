@@ -11,6 +11,7 @@ import { TabsPane } from "./TabsPane";
 
 interface Props {
   section: SectionNode;
+  lang: "pl" | "en";
   device: Device;
   onChange: (mut: (s: SectionNode) => void) => void;
   /** Zakładka opcji trzymana przez edytor - ta sama przy kolejnych elementach. */
@@ -18,7 +19,7 @@ interface Props {
   onTabChange?: (tab: string) => void;
 }
 
-export function SectionProperties({ section, device, onChange, tab, onTabChange }: Props) {
+export function SectionProperties({ section, lang, device, onChange, tab, onTabChange }: Props) {
   const { t } = useTranslation();
   const [ownTab, setOwnTab] = useState("layout");
   const setAdvanced = (mut: (a: AdvancedSettings) => void) =>
@@ -59,7 +60,7 @@ export function SectionProperties({ section, device, onChange, tab, onTabChange 
         {
           id: "tabs",
           label: t("editorPanel.options.sectionTabs"),
-          content: <TabsPane section={section} onChange={onChange} />,
+          content: <TabsPane section={section} lang={lang} onChange={onChange} />,
         },
         {
           id: "advanced",

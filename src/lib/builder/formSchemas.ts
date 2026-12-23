@@ -192,7 +192,7 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
     ],
   },
   text("title", "Tytuł"),
-  text("subtitle", "Podtytuł", { rows: 2 }),
+  text("subtitle", "Opis", { rows: 2 }),
   text("successText", "Wiadomość po wysłaniu"),
   ...inGroup("Korzyści", [
     text("perk1", "Korzyść 1", { visibleWhen: joinUsHasPerks }),
@@ -360,7 +360,7 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
     ],
   },
   text("title", "Tytuł"),
-  text("subtitle", "Podtytuł", { rows: 2 }),
+  text("subtitle", "Opis", { rows: 2 }),
   {
     key: "iconUrl",
     type: "image",

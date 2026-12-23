@@ -330,7 +330,13 @@ describe("każda opcja sekcji zmienia stronę", () => {
       node: section("s", [column("c1", [text("w1")]), column("c2", [text("w2")])], extra),
       wrap: (node) => doc([node]),
       panel: (node, onChange, tab) => (
-        <SectionProperties section={node} device="desktop" onChange={onChange} tab={tab} />
+        <SectionProperties
+          section={node}
+          lang="pl"
+          device="desktop"
+          onChange={onChange}
+          tab={tab}
+        />
       ),
       tabs: ["layout", "style", "tabs", "advanced"],
     });

@@ -247,9 +247,8 @@ function donationsVariantShows(key: string): (content: Record<string, unknown>) 
   return (c) => DONATIONS_VARIANTS_WITH[key].includes(String(c.variant || "hero"));
 }
 
-// Empty schemas mean "use the custom editor branch" or "no editable fields".
 /** Widgety „Kategorie" i „Tagi": ta sama lista linków do archiwów. */
-const TAXONOMY_LIST_FIELDS: ReadonlyArray<SchemaField> = [
+const taxonomyListFields = (limit: string): ReadonlyArray<SchemaField> => [
   {
     key: "order",
     type: "select",
@@ -263,7 +262,7 @@ const TAXONOMY_LIST_FIELDS: ReadonlyArray<SchemaField> = [
   {
     key: "limit",
     type: "number",
-    label: "Ile pozycji pokazać",
+    label: limit,
     min: 0,
     max: 100,
     default: 0,
@@ -271,6 +270,7 @@ const TAXONOMY_LIST_FIELDS: ReadonlyArray<SchemaField> = [
   },
 ];
 
+// Empty schemas mean "use the custom editor branch" or "no editable fields".
 export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaField>>> = {
   heading: [
     { key: "text", type: "i18nText", label: "Tekst" },
@@ -553,7 +553,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   ],
   button: [
     { key: "label", type: "i18nText", label: "Napis na przycisku" },
-    { key: "href", type: "url", label: "Link przycisku" },
+    { key: "href", type: "url", label: "Link" },
     {
       key: "target",
       type: "select",
@@ -568,7 +568,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "variant",
       type: "select",
       default: "primary",
-      label: "Wygląd przycisku",
+      label: "Wariant",
       options: [
         { value: "primary", label: "wypełniony" },
         { value: "outline", label: "z obramowaniem" },
@@ -636,7 +636,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       key: "size",
       type: "select",
       default: "md",
-      label: "Rozmiar przycisku",
+      label: "Rozmiar",
       options: [
         { value: "sm", label: "mały" },
         { value: "md", label: "średni" },
@@ -1458,7 +1458,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   newsletter: NEWSLETTER_SCHEMA,
   cta: [
     { key: "title", type: "i18nText", label: "Tytuł" },
-    { key: "subtitle", type: "i18nText", label: "Podtytuł" },
+    { key: "subtitle", type: "i18nText", label: "Opis" },
     { key: "cta", type: "i18nText", label: "Napis na przycisku" },
     { key: "href", type: "url", label: "Link przycisku" },
     {
@@ -2897,8 +2897,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: "Dla czytników ekranu. Na stronie widać tylko flagi PL i EN.",
     },
   ],
-  categories: TAXONOMY_LIST_FIELDS,
-  tags: TAXONOMY_LIST_FIELDS,
+  categories: taxonomyListFields("Liczba kategorii"),
+  tags: taxonomyListFields("Liczba tagów"),
   "search-form": [
     {
       key: "action",

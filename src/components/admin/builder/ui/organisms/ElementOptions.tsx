@@ -84,6 +84,7 @@ function Panel({
         <SectionProperties
           key={node.id}
           section={element.node}
+          lang={lang}
           device={device}
           onChange={(mut) => operations.updateSection(node.id, mut)}
           tab={tab}
