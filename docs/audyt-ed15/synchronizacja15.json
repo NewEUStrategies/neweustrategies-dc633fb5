@@ -1,0 +1,487 @@
+[
+  {
+    "od": "8",
+    "do": "7",
+    "mechanizm": "Kanały podcastów czytają stałą z kodu (SITE_DEFAULT_TITLE), a pozostałe kanały RSS nazwę z ustawień",
+    "stan": "rozjazd",
+    "opis": "Zmiana tytułu strony głównej zmieniła nazwę podcastu w katalogach, a zmiana nazwy serwisu w panelu do podcastów nie dociera.",
+    "odN": "Nazwa serwisu w ustawieniach SEO",
+    "doN": "Kanały RSS podcastów",
+    "automatyzacja": "Jedno wspólne źródło nazwy dla wszystkich kanałów i osobne pole „Nazwa podcastu” w panelu."
+  },
+  {
+    "od": "2",
+    "do": "5",
+    "mechanizm": "Brak sprzątania po usunięciu; zapis menu odrzuca wskazanie na nieistniejący wpis",
+    "stan": "rozjazd",
+    "opis": "Menu przechowuje wskazanie na usunięty wpis, aż ktoś spróbuje je zapisać i dostanie odmowę.",
+    "odN": "Trwałe usunięcie wpisu",
+    "doN": "Karta wyróżnionego wpisu w mega menu",
+    "automatyzacja": "Przy opróżnianiu kosza czyścić wskazania w menu i pokazać redaktorowi, które pozycje się zmieniły."
+  },
+  {
+    "od": "5",
+    "do": "11",
+    "mechanizm": "Zapisy trafiają do skrzynki kontaktowej, CRM i mailem do właściciela; w kodzie nie ma wysyłki do tej listy",
+    "stan": "krok ręczny",
+    "opis": "Zapisanym osobom obiecano powiadomienie, ale nic go nie wyśle bez ręcznego zebrania adresów.",
+    "odN": "Lista oczekujących na uruchomienie strony",
+    "doN": "Wysyłka powiadomienia o uruchomieniu",
+    "automatyzacja": "Osobny segment listy i jednorazowa wysyłka po wyłączeniu trybu przebudowy, z usunięciem adresów po wysłaniu."
+  },
+  {
+    "od": "19",
+    "do": "8",
+    "mechanizm": "Dwa osobne miejsca w kodzie: src/lib/legal/registration.ts i src/lib/seo/organizationIdentity.ts",
+    "stan": "krok ręczny",
+    "opis": "Zmianę adresu, telefonu lub numerów rejestrowych trzeba wpisać w obu miejscach i wydać nową wersję serwisu.",
+    "odN": "Dane rejestrowe fundacji w dokumentach prawnych",
+    "doN": "Dane wydawcy podawane wyszukiwarkom",
+    "automatyzacja": "Jedno źródło danych organizacji edytowane w panelu albo co najmniej automatyczny test zgodności obu miejsc."
+  },
+  {
+    "od": "X-admin-shell",
+    "do": "1",
+    "mechanizm": "Zdarzenie content_access.changed.v1 i wspólne klucze odczytu (src/lib/access/keys.ts)",
+    "stan": "działa",
+    "opis": "Zmiana trybu wpisu odświeża widok wpisu, listy i panel przychodów bez ręcznego czyszczenia.",
+    "odN": "Reguła dostępu ustawiona w panelu",
+    "doN": "Paywall i pamięć podręczna czytelnika"
+  },
+  {
+    "od": "8",
+    "do": "8",
+    "mechanizm": "Jeden spis w src/lib/seo/seoEcosystem.ts zasila oba ekrany panelu",
+    "stan": "działa",
+    "opis": "Nowy plik dodany do spisu pojawia się od razu w panelu.",
+    "odN": "Lista plików dla wyszukiwarek i robotów",
+    "doN": "Podgląd robots.txt i panel SEO"
+  },
+  {
+    "od": "3",
+    "do": "17",
+    "mechanizm": "Testy A/B nasłuchują zmiany zgody i zapisują zdarzenia przez /api/public/experiment-event",
+    "stan": "rozjazd",
+    "opis": "Wycofanie zgody działa od razu. Po zgodzie udzielonej w trakcie wizyty nie zapisuje się wyświetlenie wersji A.",
+    "doN": "zgody i analityka",
+    "automatyzacja": "Zapisać wyświetlenie w chwili udzielenia zgody i objąć to testem."
+  },
+  {
+    "od": "3",
+    "do": "X-i18n",
+    "mechanizm": "Dwa skrypty tworzą mapy przeglądowe i mapy krajów z nazwami regionów",
+    "stan": "krok ręczny",
+    "opis": "Skrypty uruchamia się ręcznie i mają różne poprawki: Krym poprawiono tylko na mapie kraju, a nazwy regionów tylko dla Polski i jednego obwodu Ukrainy.",
+    "automatyzacja": "Wspólny plik poprawek granic i nazw oraz test porównujący oba zestawy map."
+  },
+  {
+    "od": "3",
+    "do": "4",
+    "mechanizm": "Zmiana widżetu globalnego zapisuje się sama i trafia na wszystkie strony, które go używają",
+    "stan": "rozjazd",
+    "opis": "Przy udanym zapisie działa. Nieudany zapis nie jest zgłaszany, więc edytor i pozostałe strony mogą pokazywać co innego.",
+    "doN": "strony i wpisy",
+    "automatyzacja": "Komunikat o błędzie i ponowienie zapisu."
+  },
+  {
+    "od": "3",
+    "do": "15",
+    "mechanizm": "Formularz rejestracji z edytora stron tworzy konto, zapisuje akceptację regulaminu i zapisuje na newsletter",
+    "stan": "rozjazd",
+    "opis": "Treść zgód ma jedno źródło, ale adresy dokumentów są wpisane na stałe, a błąd zapisu na newsletter jest pomijany.",
+    "doN": "konto, newsletter i dokumenty prawne",
+    "automatyzacja": "Te same ustawienia adresów, co na stronie logowania, i komunikat po nieudanym zapisie."
+  },
+  {
+    "od": "3",
+    "do": "2",
+    "mechanizm": "Treść wpisów do edycji czyta się przez funkcję bazy get_entity_bodies_for_edit",
+    "stan": "działa",
+    "opis": "Po zaostrzeniu dostępu do treści sprawdzone miejsca edycji i importu korzystają z nowej drogi. Import odmawia scalenia, gdy nie może odczytać treści.",
+    "doN": "redakcja i import z WordPressa"
+  },
+  {
+    "od": "X-i18n",
+    "do": "X-i18n",
+    "mechanizm": "Słowniki PL i EN oraz kontrole zgodności kluczy w testach",
+    "stan": "krok ręczny",
+    "opis": "Słowniki są kompletne, ale kontrola nie widzi polskich napisów wpisanych w kod, a od 3.12 automatyczne testy się nie uruchamiają.",
+    "doN": "wszystkie moduły",
+    "automatyzacja": "Przywrócić uruchamianie testów i dodać kontrolę napisów wpisanych w kod."
+  },
+  {
+    "od": "21",
+    "do": "18",
+    "mechanizm": "reguła w bazie `_crm_lead_recruitment_only` przy ścieżkach i integracjach",
+    "stan": "rozjazd",
+    "opis": "Kandydat jest chroniony przed kampaniami i wysyłką do zewnętrznych systemów, dopóki istnieje jego zgłoszenie. Ręczne usunięcie zgłoszenia w panelu zdejmuje ochronę i zostawia kartę w CRM.",
+    "automatyzacja": "Ręczne usuwanie przez tę samą funkcję co automatyczne czyszczenie po 12 miesiącach."
+  },
+  {
+    "od": "19",
+    "do": "21",
+    "mechanizm": "wersja polityki prywatności w /admin/versions a link z formularza",
+    "stan": "krok ręczny",
+    "opis": "Opublikowana w panelu wersja polityki ma pierwszeństwo przed kodem. Po zmianie klauzuli rekrutacyjnej trzeba ręcznie opublikować nową wersję, inaczej link „jak przetwarzamy dane kandydata” prowadzi do nieistniejącej sekcji.",
+    "automatyzacja": "Ostrzeżenie w panelu, gdy opublikowana wersja nie ma sekcji „rekrutacja”, na którą wskazuje formularz."
+  },
+  {
+    "od": "21",
+    "do": "19",
+    "mechanizm": "wycofanie zgody na dodatkowe dane z CV",
+    "stan": "krok ręczny",
+    "opis": "Zgodę na przyszłe rekrutacje kandydat wycofuje jednym kliknięciem. Zgodę na dodatkowe dane z CV wycofuje tylko e-mailem, a pracownik zaznacza to w panelu.",
+    "automatyzacja": "Dodać drugą decyzję na stronie z linku kandydata."
+  },
+  {
+    "od": "15",
+    "do": "DB",
+    "mechanizm": "korekta widoczności profili z 25 października",
+    "stan": "krok ręczny",
+    "opis": "Baza ukryła pewne przypadki, ale pytanie do grupy niepewnej i powiadomienie poszkodowanych czekają na decyzję i nie mają kodu.",
+    "automatyzacja": "Jednorazowe okno z pytaniem oraz wysyłka z zapisem daty w rejestrze korekty."
+  },
+  {
+    "od": "15",
+    "do": "22",
+    "mechanizm": "eksport danych użytkownika",
+    "stan": "brak mechanizmu",
+    "opis": "Zapisy na wydarzenia nie wchodzą do pliku z danymi użytkownika i nie są w nim nazwane jako wyłączenie, choć strona RODO mówi, że tam są.",
+    "automatyzacja": "Test, który porównuje tabele z identyfikatorem użytkownika z listą sekcji i wyłączeń eksportu."
+  },
+  {
+    "od": "15",
+    "do": "13",
+    "mechanizm": "usunięcie konta i oferta zatrzymania klienta",
+    "stan": "działa",
+    "opis": "Usunięcie konta najpierw kończy subskrypcje i darowizny cykliczne u operatora, potem anonimizuje dowody księgowe. Rabat za pozostanie trafia wprost na subskrypcję klienta."
+  },
+  {
+    "od": "16",
+    "do": "9",
+    "mechanizm": "Wątek klubu wysyłany w wiadomości albo krąg zakładany o wątku (threadChatShare, useThreadShareSend)",
+    "stan": "działa",
+    "opis": "Z wątku klubu można przejść do rozmowy lub kręgu. Wiadomość niesie tytuł i adres, nigdy autora, a nieudana wysyłka zostaje w szkicu i nie idzie drugi raz."
+  },
+  {
+    "od": "16",
+    "do": "12",
+    "mechanizm": "Zdarzenia klubu na wspólnej szynie domain_events i mapa odświeżania",
+    "stan": "rozjazd",
+    "opis": "Zdarzenia klubu, w tym zmianę cyklu, czyta tylko redakcja i osoba, która je wywołała. Zwykły członek nie dostaje odświeżenia na żywo.",
+    "automatyzacja": "Lekki sygnał bez treści dla aktywnych członków klubu, który tylko każe pobrać dane ponownie."
+  },
+  {
+    "od": "16",
+    "do": "12",
+    "mechanizm": "Wzmianka i prośba o zdanie -> powiadomienie -> okienko; e-mail i webhook w docs/pending-db-changes",
+    "stan": "brak mechanizmu",
+    "opis": "Dzwonek i okienko działają, web push idzie dla każdego powiadomienia. Natychmiastowy e-mail, webhook i push tylko o wzmiankach nie mają zmiany bazy, zadania wysyłki ani ustawień.",
+    "automatyzacja": "Przenieść zmianę bazy do migracji, dodać krok wysyłki do zadania cyklicznego i przełączniki w ustawieniach powiadomień."
+  },
+  {
+    "od": "16",
+    "do": "16",
+    "mechanizm": "Zgłoszenie treści (club_report_content) -> kolejka moderacji",
+    "stan": "rozjazd",
+    "opis": "Zgłoszenie podpisanego wpisu trafia do kolejki, a poufnego tylko do dziennika administratora. Komentarze czekające na zatwierdzenie i wpisy na ścianie nie mają kolejki ani licznika.",
+    "automatyzacja": "Jedna kolejka klubu dla wszystkich treści, bez nazwisk przy treściach poufnych, z licznikiem i powiadomieniem prowadzących."
+  },
+  {
+    "od": "16",
+    "do": "16",
+    "mechanizm": "Daty cyklu pracy -> etap cyklu",
+    "stan": "krok ręczny",
+    "opis": "Prowadzący sam przestawia etap na „w toku” i „zamknięty”; daty niczego nie uruchamiają, a odpowiedź na rolę nie wraca powiadomieniem.",
+    "automatyzacja": "Codzienne zadanie: start cyklu w dniu początku, przypomnienie przed końcem i po terminie, powiadomienie o decyzji osoby zaproszonej."
+  },
+  {
+    "od": "11",
+    "do": "18",
+    "mechanizm": "Automat w bazie po zmianie statusu subskrypcji (20261026120000)",
+    "stan": "działa",
+    "opis": "Wypis z newslettera lub ze ścieżki cofa zgodę marketingową na karcie i dodaje wpis do rejestru zgód."
+  },
+  {
+    "od": "18",
+    "do": "11",
+    "mechanizm": "Brak - kampania czyta tylko status subskrypcji",
+    "stan": "brak mechanizmu",
+    "opis": "Cofnięcie zgody w CRM nie wypisuje z newslettera, więc kampanie idą dalej.",
+    "automatyzacja": "Przy cofnięciu zgody automatycznie wypisać z newslettera albo pominąć taką osobę przy wysyłce."
+  },
+  {
+    "od": "11",
+    "do": "18",
+    "mechanizm": "Trzy równoległe zapisy: dwa automaty w bazie i wywołanie z aplikacji",
+    "stan": "rozjazd",
+    "opis": "Zapis na newsletter i formularz kontaktowy zmieniają kartę kontaktu mimo zasady, że publiczny formularz jej nie zmienia. Puste imię kasuje imię z karty.",
+    "automatyzacja": "Jeden wspólny zapis w bazie z jedną zasadą: istniejąca karta dostaje tylko historię, a nowe dane trafiają do propozycji do zatwierdzenia."
+  },
+  {
+    "od": "11",
+    "do": "11",
+    "mechanizm": "Zgoda na pomiar a wygaszanie nieaktywnych",
+    "stan": "rozjazd",
+    "opis": "Wygaszanie opiera się na otwarciach i kliknięciach, których bez zgody nie wolno zapisywać.",
+    "automatyzacja": "Wygaszanie ma sprawdzać, czy dana osoba była mierzona. Niemierzonych pomijać albo pytać rzadziej."
+  },
+  {
+    "od": "11",
+    "do": "11",
+    "mechanizm": "Powiadomienia dostawcy poczty o odbiciach i skargach (webhook Resend)",
+    "stan": "krok ręczny",
+    "opis": "Odbicia i skargi trafiają na listę wykluczeń kampanii i ścieżek, ale dopiero gdy ktoś ręcznie doda adres powiadomień u dostawcy i wpisze sekret. Bez sekretu adres odpowiada błędem 503.",
+    "automatyzacja": "W panelu dostarczalności pokazać stan połączenia (data ostatniego powiadomienia) i alert, gdy po wysyłce nic nie przychodzi."
+  },
+  {
+    "od": "11",
+    "do": "11",
+    "mechanizm": "Wspólny limit wiadomości na osobę (3 na 7 dni)",
+    "stan": "rozjazd",
+    "opis": "Ścieżki liczą maile z kampanii, ale kampanie nie liczą maili ze ścieżek. Newsletter może też zużyć limit i przez to zakończyć całą ścieżkę.",
+    "automatyzacja": "Wspólny licznik dla obu kanałów z priorytetem wiadomości i przesuwaniem zamiast kończenia ścieżki."
+  },
+  {
+    "od": "13",
+    "do": "13",
+    "mechanizm": "zmiana liczby miejsc w Stripe -> webhook -> limit miejsc organizacji",
+    "stan": "rozjazd",
+    "opis": "Do 20 miejsc limit idzie za opłatą sam. Powyżej 20 Stripe pobiera pieniądze, a baza odrzuca limit; ślad zostaje w logu i w diagnostyce przychodów.",
+    "automatyzacja": "Sprawdzać limit przed pobraniem opłaty i alarmować, gdy opłacone miejsca różnią się od przyznanych."
+  },
+  {
+    "od": "13",
+    "do": "13",
+    "mechanizm": "cennik v6.2 -> ceny obecnych subskrybentów",
+    "stan": "krok ręczny",
+    "opis": "Nowi klienci płacą według nowego cennika od razu. Obecnym obniżkę musi uruchomić administrator w ustawieniach rozliczeń, wpisując frazę potwierdzenia, osobno dla każdej organizacji.",
+    "automatyzacja": "Zadanie na liście wdrożenia z licznikiem subskrypcji ze starą ceną; uruchomienie zostawić człowiekowi, bo dotyczy pieniędzy."
+  },
+  {
+    "od": "13",
+    "do": "17",
+    "mechanizm": "zwrot w Stripe -> GA4, Google Ads, Meta, LinkedIn, X",
+    "stan": "brak mechanizmu",
+    "opis": "Zwrot cofa dostęp i zapis w rozliczeniach, ale żadne narzędzie pomiaru o nim nie wie. Subskrypcje w ogóle nie trafiają do przychodu GA4.",
+    "automatyzacja": "Po zaksięgowaniu zwrotu wysyłać zdarzenie zwrotu z numerem transakcji do GA4 i korektę konwersji do Google Ads."
+  },
+  {
+    "od": "17",
+    "do": "17",
+    "mechanizm": "piksel w przeglądarce -> kopia z serwera (Meta i X) ze wspólnym identyfikatorem",
+    "stan": "działa",
+    "opis": "Każde zdarzenie wysłane po zgodzie marketingowej ma kopię z serwera o tym samym identyfikatorze, więc platforma liczy je raz. Serwer ponownie sprawdza zgodę, adres strony i piksel organizacji."
+  },
+  {
+    "od": "13",
+    "do": "14",
+    "mechanizm": "migracje wgrane poza kolejką -> uprawnienia na produkcji",
+    "stan": "krok ręczny",
+    "opis": "22 migracje mogły trafić na produkcję tylko ręcznie, poza zwykłym trybem (lista w src/lib/ci/supabaseLaneCoverage.ts). Część dotyczy płatności i uprawnień, a repo nie zawiera dowodu, że produkcja ma dokładnie te same prawa dostępu.",
+    "automatyzacja": "Jednorazowo porównać uprawnienia produkcji z migracjami i dodać cykliczną kontrolę tylko do odczytu."
+  },
+  {
+    "od": "13",
+    "do": "HUB",
+    "mechanizm": "Powiadomienie operatora zapisuje subskrypcję, a wyzwalacz w bazie dopisuje ruch przychodu",
+    "stan": "rozjazd",
+    "opis": "Zmiany planu, liczby miejsc i rezygnacje trafiają do księgi same. Rabaty nie trafiają wcale, więc MRR jest zawyżony.",
+    "odN": "Płatności (operator)",
+    "doN": "Księga MRR w hubie",
+    "automatyzacja": "Pełny odczyt rabatu przy każdym zdarzeniu z rabatem i nocne porównanie subskrypcji z operatorem."
+  },
+  {
+    "od": "13",
+    "do": "HUB",
+    "mechanizm": "Kwota zwrotu odczytywana z zamówienia powiązanego z dokumentem",
+    "stan": "rozjazd",
+    "opis": "Działa dla pierwszej płatności, biletów i zakupów jednorazowych. Zwrot odnowienia subskrypcji nie zmienia raportu.",
+    "odN": "Zwroty i dokumenty sprzedaży",
+    "doN": "Przychód zrealizowany (hub, pulpit, BI)",
+    "automatyzacja": "Zapis każdego zwrotu jako osobnego wpisu z datą, automatycznie z powiadomienia operatora."
+  },
+  {
+    "od": "20",
+    "do": "HUB",
+    "mechanizm": "Wyzwalacz kopiuje zdarzenie do skrzynki ścieżek, zadanie co minutę zapisuje kontakt i przekazuje maile do wspólnej kolejki poczty",
+    "stan": "działa",
+    "opis": "Jeden kontakt nie wejdzie dwa razy na to samo zdarzenie, a wysyłka sprawdza zgodę, limit i ciszę nocną. Silnik trzeba włączyć w ustawieniach.",
+    "odN": "Zdarzenia platformy (konto, kasa, paywall, newsletter, kluby)",
+    "doN": "Ścieżki komunikacji"
+  },
+  {
+    "od": "22",
+    "do": "HUB",
+    "mechanizm": "Zdarzenie „zgłoszenie utworzone” z warunkiem „zatwierdzone”",
+    "stan": "rozjazd",
+    "opis": "Późniejsza akceptacja, awans z listy rezerwowej i goście grupy nie uruchamiają ścieżki. Dwa wydarzenia jednej osoby mieszają się w jednym zapisie.",
+    "odN": "Rejestracja na wydarzenia",
+    "doN": "Ścieżki komunikacji",
+    "automatyzacja": "Nowe starty „zatwierdzone” i „awans z rezerwy” oraz numer wydarzenia w kluczu zapisu."
+  },
+  {
+    "od": "11",
+    "do": "HUB",
+    "mechanizm": "Wspólna funkcja zgody marketingowej i zdarzenie wypisu, które kończy zapisy na ścieżki marketingowe",
+    "stan": "działa",
+    "opis": "Wypis z newslettera albo z maila ścieżki zatrzymuje marketing we wszystkich kanałach. Wyjątek: ścieżka przestawiona w szkicu na „serwisowa”.",
+    "odN": "Newsletter (wypis, wycofanie zgody)",
+    "doN": "Ścieżki i CRM"
+  },
+  {
+    "od": "HUB",
+    "do": "13",
+    "mechanizm": "Szybka naprawa zapisuje tą samą funkcją co ekran modułu, z kontrolą wersji i cofnięciem",
+    "stan": "działa",
+    "opis": "Zmiana z huba od razu widać w module i odwrotnie. Naprawy oznaczone „w kodzie” nadal wymagają programisty.",
+    "odN": "Diagnostyka huba",
+    "doN": "Ustawienia modułów (plany, paywall, kasa, CRM, newsletter)"
+  },
+  {
+    "od": "15",
+    "do": "22",
+    "mechanizm": "Wspólna reguła w bazie, wyzwalacz zamykający zaproszenia po blokadzie, odświeżenie list w przeglądarce",
+    "stan": "działa",
+    "opis": "Po wdrożeniu bazy wszystkie powierzchnie wydarzenia liczą widoczność tak samo. Poza wydarzeniem zostają wyjątki zapisane w roadmapie: wyszukiwarka osób pokazuje zdjęcie mimo jego ukrycia.",
+    "odN": "Ukrycie konta i blokady użytkowników",
+    "doN": "Lista uczestników, giełda spotkań, zaproszenia"
+  },
+  {
+    "od": "15",
+    "do": "22",
+    "mechanizm": "Warunek profile_is_public w widokach bazy",
+    "stan": "rozjazd",
+    "opis": "Tekst zgody mówi o zalogowanych, a widoki oddają dane także niezalogowanym.",
+    "odN": "Zgoda na widoczność konta (także włącznik na stronie wydarzenia)",
+    "doN": "Publiczne widoki profilu: życiorys i test osobowości",
+    "automatyzacja": "Test bazy sprawdzający, że konto widoczne bez publicznej obecności nie oddaje niezalogowanym żadnego widoku profilu."
+  },
+  {
+    "od": "22",
+    "do": "12",
+    "mechanizm": "Zdarzenia event_meeting.* tylko odświeżają otwarty ekran",
+    "stan": "brak mechanizmu",
+    "opis": "Zaproszony i druga strona odwołanego spotkania nie dostają żadnego sygnału poza giełdą.",
+    "odN": "Giełda spotkań 1-1",
+    "doN": "Powiadomienia (dzwonek, e-mail)",
+    "automatyzacja": "Podpiąć istniejącą funkcję enqueueEventBell do zdarzeń zaproszenia, zmiany terminu i odwołania."
+  },
+  {
+    "od": "13",
+    "do": "22",
+    "mechanizm": "Jedna wartość abandon_after_minutes czytana w obu miejscach",
+    "stan": "działa",
+    "opis": "Organizator widzi przy biletach bieżącą wartość i odnośnik do miejsca, w którym się ją zmienia.",
+    "odN": "Ustawienie okna kasy w paywallu",
+    "doN": "Wygaśnięcie rezerwacji biletu i informacja przy biletach"
+  },
+  {
+    "od": "16",
+    "do": "22",
+    "mechanizm": "Osobne warunki w dwóch funkcjach bazy",
+    "stan": "rozjazd",
+    "opis": "Kalendarz i zapis sprawdzają próg, strona spotkania z agendą nie.",
+    "odN": "Próg planu dla spotkania klubu",
+    "doN": "Kalendarz klubu i strona pojedynczego spotkania",
+    "automatyzacja": "Jeden wspólny warunek w bazie i test obu funkcji."
+  },
+  {
+    "od": "DB",
+    "do": "DB",
+    "mechanizm": "bun run migrations:mirror i bramka check:migration-lanes",
+    "stan": "działa",
+    "opis": "Kopia powstaje z jednego źródła w kolejności wersji, a różnica czerwieni kontrolę. Wyjątkiem są 22 stare pliki o niepotwierdzonym stanie na produkcji.",
+    "odN": "supabase/migrations",
+    "doN": "drizzle/ (dziennik wdrożeń)"
+  },
+  {
+    "od": "CI",
+    "do": "DB",
+    "mechanizm": "polecenie właściciela w czacie Lovable (jeden wyzwalacz)",
+    "stan": "rozjazd",
+    "opis": "Produkcja stoi na wpisie 0439, repo na 0453; 14 zmian czeka, a baza bywa wstrzymana z braku środków.",
+    "odN": "main w repozytorium",
+    "doN": "baza produkcyjna",
+    "automatyzacja": "Codzienny raport liczby i wieku niewdrożonych wpisów wysyłany do właściciela spoza GitHub Actions; alert o niskim stanie środków Lovable Cloud."
+  },
+  {
+    "od": "CI",
+    "do": "CI",
+    "mechanizm": "workflowy cykliczne i po pushu",
+    "stan": "rozjazd",
+    "opis": "Wszystkie monitory zależą od jednego budżetu minut i zamilkły razem 3 grudnia.",
+    "odN": "GitHub Actions",
+    "doN": "reguły main, sonda rozliczeń, kontrola po wdrożeniu, audyt harmonogramu",
+    "automatyzacja": "Alert budżetowy organizacji i niezależny strażnik zewnętrzny dla strony, bazy i harmonogramu."
+  },
+  {
+    "od": "DB",
+    "do": "DB",
+    "mechanizm": "ręczne przeniesienie w recenzowanym PR",
+    "stan": "krok ręczny",
+    "opis": "Dwie zmiany czekają od 20 listopada; jedną z nich późniejszy PR pominął, nadpisując tę samą funkcję.",
+    "odN": "docs/pending-db-changes",
+    "doN": "supabase/migrations",
+    "automatyzacja": "Kontrola wieku plików i kolizji nazw funkcji w bramce migracji."
+  },
+  {
+    "od": "DB",
+    "do": "20",
+    "mechanizm": "regeneracja przez bota przy wdrożeniu, między wdrożeniami dopisy ręczne",
+    "stan": "krok ręczny",
+    "opis": "Typy opisują już funkcje, których produkcja nie ma, więc zgodność typów nie dowodzi zgodności bazy.",
+    "odN": "baza produkcyjna",
+    "doN": "src/integrations/supabase/types.ts",
+    "automatyzacja": "Generować typy z bazy odtworzonej z migracji w CI, a różnicę wobec produkcji raportować osobno."
+  },
+  {
+    "od": "DB",
+    "do": "20",
+    "mechanizm": "zadania bazy wołające aplikację, zapas w scheduler.yml",
+    "stan": "rozjazd",
+    "opis": "Migracje rejestrują 29 zadań cyklicznych, a zapasowa linia nie jest skonfigurowana. Gdy baza stoi, nic nie zostaje wysłane ani usunięte w terminie.",
+    "odN": "pg_cron w bazie",
+    "doN": "wysyłki, digesty, płatności, usuwanie danych",
+    "automatyzacja": "Zewnętrzna sonda zdrowia harmonogramu z powiadomieniem oraz decyzja: skonfigurować zapas albo go wyłączyć."
+  },
+  {
+    "od": "19",
+    "do": "X-admin-shell",
+    "mechanizm": "podgląd konta podmienia sesję, a okno regulaminu działa dla każdej sesji",
+    "stan": "rozjazd",
+    "opis": "Okno regulaminu nie wie o podglądzie konta i zapisuje zdarzenia prawne na koncie użytkownika.",
+    "automatyzacja": "Wspólny warunek \"trwa podgląd konta\" w oknach zapisujących decyzje oraz blokada w bazie."
+  },
+  {
+    "od": "20",
+    "do": "19",
+    "mechanizm": "token aplikacji AI (OAuth) i reguły dostępu bazy",
+    "stan": "brak mechanizmu",
+    "opis": "Zakres pokazany na ekranie zgody nie ma odpowiednika w bazie ani w funkcjach serwera.",
+    "automatyzacja": "Reguła bazy i test: token aplikacji zewnętrznej ma dostęp tylko do odczytów używanych przez /mcp."
+  },
+  {
+    "od": "19",
+    "do": "20",
+    "mechanizm": "lista dostawców zgód, panel pikseli i polityka bezpieczeństwa strony",
+    "stan": "rozjazd",
+    "opis": "Dostawca dodany do zgód i panelu (TikTok) nie trafił do polityki bezpieczeństwa, więc skrypt jest blokowany.",
+    "automatyzacja": "Jedna lista dostawców z adresami, z której powstają baner i polityka, plus test zgodności."
+  },
+  {
+    "od": "19",
+    "do": "20",
+    "mechanizm": "cykl wygaszania newslettera i kolejka poczty",
+    "stan": "rozjazd",
+    "opis": "Termin usunięcia liczy się od wstawienia do kolejki, a wynik wysyłki nie wraca do cyklu.",
+    "automatyzacja": "Kolejka po wysłaniu lub odrzuceniu maila aktualizuje cykl odbiorcy."
+  },
+  {
+    "od": "20",
+    "do": "19",
+    "mechanizm": "cykliczne zadanie w tle uruchamia retencję, newsletter i usuwanie kont bez akceptacji",
+    "stan": "działa",
+    "opis": "Jedno zadanie cykliczne uruchamia przebiegi, a ich wynik jest widoczny w panelu retencji."
+  }
+]

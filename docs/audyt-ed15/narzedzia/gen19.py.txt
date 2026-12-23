@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# Rozdzial 19 dokumentu audytu: tekst i tabele z danych wydania 15.
+import json,re
+from collections import Counter,defaultdict
+S='/tmp/claude-0/s/531766185639/scratchpad/ed15/'
+J=lambda p: json.load(open(S+p))
+U=J('suma15.json');M=J('moduly15.json');D=J('artefakt/dane/defekty.json');Y=J('artefakt/dane/synchronizacja.json');MD=J('artefakt/dane/moduly.json');ME=J('metryki15.json');BR=J('bramki15.json');A9=J('wyniki/A9.json');G=J('graf15.json')['ed15'];X=J('przebieg15.json')
+exec(open(S+'zloz15.py').read().split('SY=U[')[0].split("PLAN=[",1)[0]); 
+src=open(S+'zloz15.py').read(); exec('PLAN=['+src.split('PLAN=[',1)[1].split('\n]\n',1)[0]+'\n]')
+PLAN=[(t,o.replace('{CZERWONE_PLAN}',BR['czerwonePlan']).replace('{STARE}',str(U['def']['wysoki']-U['defN']['wysoki'])),k,e,i) for t,o,k,e,i in PLAN]
+p0=lambda n:pl(n); mk={m['k']:m for m in M}; nm=lambda k:mk[k]['nazwa']
+kom=lambda s:re.sub(r'\s+',' ',str(s or '')).replace('|','\\|')
+bez=lambda s:re.sub(r'<code>(.*?)</code>',r'`\1`',re.sub(r'<a [^>]*>(.*?)</a>',r'\1',s))
+def tab(n,r,w=None):
+    w=w or [':--']*len(n); return '\n'.join(['| '+' | '.join(n)+' |','| '+' | '.join(w)+' |']+['| '+' | '.join(kom(c) for c in x)+' |' for x in r])
+e,n=ME['ed14'],ME['teraz']; 
+ST={'otwarty':'otwarty','czesciowo':'częściowo','naprawiony':'naprawiony','nieaktualny':'nieaktualny'}
+WN={'krytyczny':'krytyczna','wysoki':'wysoka','sredni':'średnia','niski':'niska'}
+KO=['krytyczny','wysoki','sredni','niski']
+o=[]; w=o.append
+w('## 19. WYDANIE 15 - strona bez bazy danych, CI bez przebiegów i kod, który mimo to się poprawił\n')
+w('Pomiar na `ec7a1781e` (scalenie PR #566, 2026-12-22), okno od wydania 14 (`346012635`, 2026-10-17). Bez porównania z konkurencją i bez etapu obalania (polecenie zespołu). Dane: `docs/audyt-ed15/`, weryfikacja: `bun scripts/audit/verify-edition-15.mjs`. Ten rozdział jest krótszy od poprzednich: pełne opisy defektów, mapa funkcjonalności i połączenia są w plikach JSON, a artefakt pokazuje je w przeszukiwalnej postaci.\n')
+w('### 19.1. Trzy rzeczy, które trzeba wiedzieć przed liczbami\n')
+w('1. **Produkcja działa bez bazy danych.** Adres bazy nie istnieje w DNS (sprawdzone 22 i 23 grudnia), a `roadmap.md` notuje 13 grudnia „hostowana baza wstrzymana (brak kredytow Cloud)". Logowanie, zapisy, zakupy i panel nie działają. Na wdrożenie czeka 14 zmian bazy (0440-0453), w tym ochrona nazwisk w klubach i danych prelegentów: samo wznowienie bazy przywróci znane wycieki.')
+w('2. **Od 3 grudnia, 10:26 UTC GitHub Actions nie uruchamia żadnego zadania** z powodu limitu wydatków. Dziesięć PR-ów (#557-#566) scalono bez ani jednego testu w CI. Ostatni zielony `Required release checks` pochodzi z 24 listopada (`77dcaa9d5`), a w pełni zielone CI na `main` z 24 października (`18daa1a6d`).')
+w(f'3. **Sam kod jest w lepszym stanie niż strona.** Produkcyjny kod urósł o 18,6%, a pokrycie wynosi {proc(U["lin"])} linii i {proc(U["gal"])} gałęzi (wydanie 14: 95,7% i 90,2%). Z 390 pozycji rejestru naprawiono {U["stan"]["naprawiony"]}, częściowo {U["stan"]["czesciowo"]}. Nowych defektów jest {U["nowe"]}: {U["defN"]["krytyczny"]} krytyczny, {U["defN"]["wysoki"]} wysokich, {U["defN"]["sredni"]} średnich, {U["defN"]["niski"]} niskich.\n')
+w('### 19.2. Skala i delta okna\n')
+w('Każdą pozycję liczy ten sam skrypt na obu drzewach (`docs/audyt-ed15/narzedzia/`). Definicje jak w 18.2.\n')
+wier=[('Pliki kodu produkcyjnego','prodFiles'),('Wiersze kodu produkcyjnego','prodLines'),('Pliki testowe','testFiles'),('Wiersze testów','testLines'),('Przypadki testowe (skan statyczny)','cases'),('Wywołania `expect` (skan statyczny)','expects'),('Trasy (pliki w `src/routes`)','routes'),('Komponenty `components/ui`','uiComponents'),('Skrypty `package.json`','scripts'),('Bramki `check:*`','checkScripts'),('Moduły `src/lib/ci`','ciModules'),('Bramki-testy `*.gate.test.*`','gateTests'),('Migracje `supabase/migrations`','migrationsSupabase'),('Migracje `drizzle/migrations` (SQL)','migrationsDrizzle'),('Pliki pgTAP','pgtapFiles'),('Przepływy GitHub Actions','workflows'),('Dokumenty w `docs/`','docs')]
+r=[(a,p0(e[k]),f'**{p0(n[k])}**',('+' if n[k]>=e[k] else '-')+p0(abs(n[k]-e[k]))) for a,k in wier]
+r+=[('Asercje pgTAP (analizator repo)','4 574','**7 079**','+2 505'),('Polityki RLS / tabele z politykami','673 / 295','**701 / 317**','+28 / +22'),('Tabele / z RLS bez polityki (celowo tylko serwer)','334 / 52','**379 / 75**','+45 / +23'),('Wpisy `it.fails`','286','**189**','-97')]
+w(tab(['Metryka','Wydanie 14 (`346012635`)','Wydanie 15 (`ec7a1781e`)','Δ'],r,[':--','--:','--:','--:']))
+w('\nW oknie są 1 234 commity, 146 scaleń i 46 PR-ów (#519-#566): 4 364 pliki, +723 157 i -40 000 wierszy. `drizzle/` jest od listopada generowanym lustrem `supabase/migrations`, więc dwa pasy z wydania 14 mają jedno źródło; zostały 22 stare pliki o niepotwierdzonym stanie na produkcji.\n')
+w('### 19.3. Produkcja i kontrole: co stoi\n')
+w(tab(['Fakt','Dowód','Skutek'],[
+('Baza produkcyjna nie odpowiada','Host bazy zwraca `NXDOMAIN` 22 i 23 grudnia; `roadmap.md:488`; 9 grudnia produkcja była jeszcze potwierdzona','Strona główna pokazuje „Strona jest w przebudowie", listy są puste, `/pricing` pisze „Brak dostępnych planów"'),
+('Robot wyszukiwarki dostaje 503 na stronie głównej','Żądanie z agentem robota: 503 i `retry-after: 120`; pozostałe strony 200, część bez `noindex`','Długi 503 grozi wypadnięciem z indeksu, a puste strony z kodem 200 mogą zostać zindeksowane'),
+('CI nie startuje od 2026-12-03 10:26 UTC','Adnotacje o limicie wydatków przy zadaniach; ostatnie wykonane zadania na `64a3a151e`','PR-y #557-#566 bez testów; nie działają też nocne kontrole bazy, rozliczeń i szybkości'),
+('Wcześniejsza przerwa 24-30 listopada','Od `8a790af32` do `fe072f5d9`','PR-y #550-#552 bez pełnego przebiegu'),
+('Nocny pomiar PageSpeed nigdy nic nie zmierzył','Brak sekretu `PSI_API_KEY`: krok pomiaru pominięty, zero artefaktów, wynik zielony','Zielony znacznik nie jest dowodem szybkości'),
+('Zmiany bazy 0440-0453 czekają','`roadmap.md:11`, `:24`, `:495`','Kod wyprzedza bazę o 14 zmian')]))
+w('\nOd 17 października było 205 wypchnięć na `main`: `Required release checks` 46 zielonych, 146 czerwonych, 13 anulowanych. Ochrony gałęzi nie da się odczytać (403 na obecnym planie GitHuba).\n')
+w('**Kontrole uruchomione lokalnie na `ec7a1781e`:**\n')
+w(tab(['Kontrola','Wynik','Szczegóły'],[(bez(a),b,bez(c)) for a,b,c in BR['tabela']]))
+w('\n### 19.4. Wynik pomiaru: pokrycie i przebieg testów\n')
+w(X['zdanie']+'\n')
+T=U['T']; Q=[('Linie','lin','L','Lc',95.69,80),('Gałęzie','gal','B','Bc',90.15,73),('Funkcje','fun','F','Fc',94.05,77),('Instrukcje','ins','S','Sc',94.64,79)]
+w(tab(['Miara','Pokryte / razem','Wynik','Wydanie 14','Próg globalny'],[(a,f'{p0(T[c])} / {p0(T[b])}',f'**{pl(U[k],2)}%**',f'{pl(v,2)}%',f'{pr}%') for a,k,b,c,v,pr in Q],[':--','--:','--:','--:','--:']))
+w(f'\nPlików na zerze: {T["zera"]} (wydanie 14: 61). Nazwanych funkcji bez wywołania w testach: {BR["martwe"]} (309). {X["delta"]}\n')
+w('**Pokrycie według modułów.** „Hub Przychód i ścieżki" (275 plików) wydzielono w tym audycie: taksonomia repozytorium rozrzuca go po module 19, 20, 23 i panelu administratora. Pozostałe reguły to `scripts/taxonomy/moduleMap.mjs`. Zaplecze testów (`src/test/**`) nie ma pokrycia, bo wyłącza je `vitest.config.ts`.\n')
+f=lambda v:'-' if v is None else pl(v,2)+'%'
+w(tab(['Moduł','Pliki','Wiersze','Przypadki','Linie','Δ pp','Gałęzie','Δ pp','Funkcje','Otwarte defekty'],[(m['nazwa'],p0(m['pliki']),p0(m['wiersze']),p0(m['przypadki']),f(m['lin']),'-' if m['lin'] is None else 'nowy' if m['lin14'] is None else zn(m['lin']-m['lin14'])[:-3] if m['lin'] is not None else '-',f(m['gal']),'-' if m['gal'] is None else 'nowy' if m['gal14'] is None else zn(m['gal']-m['gal14'])[:-3],f(m['fun']),str(m['def']['razem'])) for m in M if m['k'] not in('DB','CI')],[':--']+['--:']*9))
+w('\n**Najwięcej linii bez testu:**\n')
+sl=sorted([x+[m['k']] for m in MD for x in m['slabe']],key=lambda x:-x[2])[:15]
+w(tab(['Plik','Moduł','Pokrycie linii','Linie bez testu'],[(f'`{a}`',mk[k]['krotko'],f(b),c) for a,b,c,k in sl],[':--',':--','--:','--:']))
+w(f'\n### 19.5. Funkcjonalności: {U["fn"]}, w tym {U["fnNowe"]} nowych\n')
+w('Wszystkie nazwy z wydania 14, których kod nadal istnieje, przeniesiono. Pełna lista z opisami, plikami i pokryciem: `docs/audyt-ed15/funkcjonalnosci15.json`. Nowe w oknie:\n')
+w(tab(['Moduł','Nowe funkcjonalności'],[(nm(m['k']),'; '.join(x['n'] for x in m['fn'] if x.get('nowa'))) for m in MD if any(x.get('nowa') for x in m['fn'])]))
+w('\n**Co się zmieniło w modułach:**\n')
+for m in MD:
+    if m['okno']: w(f'- **{nm(m["k"])}.** '+' '.join(kom(x['opis']).replace('\\|','|')+(f' ({", ".join(x["pr"][:6])})' if x['pr'] else '') for x in m['okno']))
+w('\n### 19.6. Powiązania modułów\n')
+kr=sorted(G['krawedzie'],key=lambda x:-x['importy'])
+IM=sum(x['importy'] for x in kr)
+w(f'Graf na taksonomii repozytorium: 27 węzłów, {len(kr)} połączeń (wydanie 14: 383) i {p0(IM)} importów między modułami (11 447). Jedna silnie spójna składowa obejmuje {len(G["cykleModulow"][0])} węzłów, więc żadnego modułu produktu nie da się dziś wyjąć bez pozostałych. Tabel używanych w kodzie jest {G["tabeleRazem"]}, z czego {len(G["tabeleWspolne"])} w więcej niż jednym module (115), a funkcji bazy {G["rpcRazem"]}, z czego {len(G["rpcWspolne"])} wspólnych (42).\n')
+sk=lambda k:'poza taksonomią' if k=='NULL' else mk[k]['krotko']
+w(tab(['Korzysta','Z modułu','Importy','Pliki źródłowe'],[(sk(x['z']),sk(x['do']),p0(x['importy']),x['plikiZrodlowe']) for x in [y for y in kr if y['do'] not in('X-design-system','X-i18n','20')][:15]],[':--',':--','--:','--:']))
+w('\nTabela pomija wspólne podstawy (komponenty, tłumaczenia, rdzeń). Najczęściej wspólne tabele: '+', '.join(f'`{t["nazwa"]}` ({len(t["moduly"])} modułów)' for t in sorted(G['tabeleWspolne'],key=lambda t:-len(t['moduly']))[:8])+'.\n')
+w('### 19.7. Synchronizacja: co się samo zgadza, a co nie\n')
+SY=U['syn']; w(f'{len(Y)} miejsc styku: rozjazd {SY["rozjazd"]}, krok ręczny {SY["krok ręczny"]}, brak mechanizmu {SY["brak mechanizmu"]}, działa {SY["działa"]}.\n')
+KS=['rozjazd','krok ręczny','brak mechanizmu','działa']
+w(tab(['Skąd','Dokąd','Mechanizm','Stan','Opis','Jak zautomatyzować'],[(y.get('odN') or sk(y['od']),y.get('doN') or sk(y['do']),y['mechanizm'],y['stan'],y['opis'],y.get('automatyzacja','')) for y in sorted(Y,key=lambda y:KS.index(y['stan']))]))
+w('\n### 19.8. Nowe defekty\n')
+NW=[d for d in D if d['nowy']]
+w(f'{len(NW)} po scaleniu powtórzeń z dziesięciu obszarów. Wszystkie krytyczne i wysokie sprawdzono w kodzie drugi raz, a N15-18-1, N15-18-2, N15-22-1 i N15-B-2 odtworzono na lokalnej bazie zbudowanej z migracji. Pełne dowody, mechanizmy i propozycje napraw: `docs/audyt-ed15/defekty15.json`.\n')
+for d in NW:
+    if d['w'] in('krytyczny','wysoki'):
+        w(f'**{d["id"]} ({WN[d["w"]]}{", prawdopodobny" if d["p"]=="prawdopodobny" else ""}). {d["t"]}.** `{d["f"]}{":"+str(d["l"]) if d.get("l") else ""}`. {d.get("skutek","")} *Naprawa:* {d.get("naprawa","")}\n')
+w(tab(['Id','Waga','Moduł','Defekt','Plik'],[(d['id'],WN[d['w']],mk[d['m']]['krotko'],d['t'],f'`{d["f"]}`') for d in NW if d['w'] in('sredni','niski')]))
+w('\n### 19.9. Rejestr 390 defektów z poprzednich wydań\n')
+ST2=[d for d in D if not d['nowy']]
+gr=defaultdict(Counter)
+for d in ST2: gr[d['m']][d['stan']]+=1
+w(tab(['Moduł','Naprawione','Częściowo','Otwarte','Nieaktualne'],[(mk[m['k']]['krotko'],*(gr[m['k']][s] for s in('naprawiony','czesciowo','otwarty','nieaktualny'))) for m in M if m['k'] in gr]+[('**Razem**',*(sum(g[s] for g in gr.values()) for s in('naprawiony','czesciowo','otwarty','nieaktualny')))],[':--']+['--:']*4))
+w('\n**Naprawione:** '+'; '.join(f'{d["id"]} {d["t"][0].lower()+d["t"][1:] if not d["t"][:2].isupper() else d["t"]}' for d in ST2 if d['stan']=='naprawiony')+'.\n')
+w('**Wysokie nadal otwarte albo naprawione częściowo:**\n')
+w(tab(['Id','Moduł','Stan','Defekt','Plik'],[(d['id'],mk[d['m']]['krotko'],ST[d['stan']],d['t'],f'`{d["f"]}`' if d.get('f') else '') for d in ST2 if d['w'] in('krytyczny','wysoki') and d['stan'] in('otwarty','czesciowo')]))
+w('\n### 19.10. Szybkość i Speed Index\n')
+w('Nowy pomiar dzisiejszej strony byłby mylący: bez bazy pokazuje tylko komunikat o przebudowie. Ostatni wiarygodny pochodzi z 14 listopada (PageSpeed Insights, `docs/performance/2026-11-14-roadmap-ladowanie.md`).\n')
+w(tab(['Miara','Telefon','Komputer'],[('Wydajność','93','96'),('Speed Index','**6,2 s**','**2,1 s**'),('FCP','1,2 s','0,3 s'),('LCP','2,0 s','0,5 s'),('TBT / CLS','0 ms / 0','0 ms / 0'),('Dostępność','95','92')],[':--','--:','--:']))
+w('\nTen sam build podany z kopii dokumentu ma Speed Index 1,39 s na telefonie i 0,38 s na komputerze (`docs/performance/2026-10-22-speed-index.md`), więc wynik zależy od czasu odpowiedzi serwera: każda sekunda TTFB to około +1,4 s na telefonie i +0,6 s na komputerze. Strona główna odpowiadała w 2,5-5,3 s bez kopii i w 0,38 s z kopią.\n')
+w('1. **Własne konto Cloudflare (W1, decyzja właściciela):** działający wspólny cache dokumentów, Smart Placement, Brotli i Early Hints. Szacunek: 1,4-2,2 s na telefonie, 0,5-0,9 s na komputerze. Jedyna zmiana tej skali.\n2. **Zapytania startowe w jednym RPC (E1, E2, zgoda W4):** o 2-3 fale zapytań mniej na każdej trasie.\n3. **Podpowiedź obrazu LCP zapisana przy publikacji (B5):** preload także na zimnym renderze.\n4. **Podział `styles.css` (D2):** 563 KB (82 KB gz) blokuje render każdej trasy.\n5. **Stały pomiar (W2):** `PSI_API_KEY`, `LHCI_URL`, `LHCI_EXTRA_PATHS`.\n')
+w('### 19.11. Plan wydania 14: co zrobiło okno\n')
+w(tab(['#','Pozycja','Stan','Dowód'],[(x['nr'],x['tresc'],ST.get(x['stan'],x['stan']),x['dowod']) for x in A9['plan14']],['--:',':--',':--',':--']))
+w('\n### 19.12. Plan wydania 15\n')
+w('Kolejność wynika ze skutków: najpierw to, co dziś nie działa albo ujawnia dane, potem pieniądze i zgody, na końcu szybkość i porządki.\n')
+for i,(t,op,kto,ef,ids) in enumerate(PLAN,1): w(f'{i}. **{t}.** {bez(op)} Kto: {kto}. Efekt: {ef}.{" Pozycje: "+", ".join(ids)+"." if isinstance(ids,list) and ids else ""}')
+w('\n### 19.13. Czego ten audyt nie sprawdził i co prostuje\n')
+w('- **Danych na produkcji** - baza nie odpowiada. Stan wdrożonych zmian pochodzi z `roadmap.md`, nie z odczytu rejestru.\n- **Testów w przeglądarce** - 138 scenariuszy głównej konfiguracji Playwright nie uruchomiono (konfiguracje: artefakt 63, wydajność 121, wydajność CMS 96, A/B 1).\n- **Czterech plików pgTAP** - `community_cron_schedule`, `job_scheduler_heartbeat`, `plpgsql_check_gate` i `public_definer_views_read_only` wymagają rozszerzeń albo uprawnień hostowanej bazy.\n- **Starszych pozycji rejestru nie odtwarzano** - ich stan ustalono z kodu. Tytuły i skutki 342 otwartych pozycji przepisano prostym językiem na podstawie tych samych dowodów.\n- **Pozycje do decyzji, a nie do naprawy:** R028 (`noindex` dalszych stron biblioteki) i R282, R284 (celowo zamrożona historia migracji) mogą zostać zamknięte świadomą decyzją. R276 i R315 opisują tę samą usterkę z dwóch stron.\n- **Sprostowanie do PR #548:** jego opis podaje 98 scalonych PR-ów od #519. Poprawna liczba to 28 (#520-#547); 98 to liczba commitów scalających.\n')
+w('### 19.14. Jak sprawdzić to wydanie\n')
+w('`bun scripts/audit/verify-edition-15.mjs` czyta drzewa `ec7a1781e` i `346012635` z obiektów gita, liczy skalę od nowa, sprawdza cytaty stojące za najważniejszymi defektami i zgodność tego rozdziału z danymi w `docs/audyt-ed15/`. Pokrycia nie powtarza: wymaga pełnego przebiegu testów w dwunastu częściach (`docs/audyt-ed15/narzedzia/run-shards.sh.txt`).')
+t='\n'.join(o)+'\n'
+assert not re.search('[\u2013\u2014]',t)
+open(S+'rozdzial19.md','w').write(t); print(len(t.split('\n')),'wierszy',len(t)//1024,'KB')

@@ -1,0 +1,55 @@
+import json,re,subprocess,collections,os
+T='../tree'
+K=json.load(open('klasy15.json'))['teraz']
+prod={f:v['k'] for f,v in K.items() if not v['t']}
+snap=json.load(open('../ed14/agenci/migawka14.json'))
+F=json.load(open('../ed14/funkcjonalnosci14.json'))['wiersze']
+wz=collections.defaultdict(list)
+for g in snap:
+    for w in (snap[g] or {}).get('wyniki',[]) if isinstance(snap[g],dict) else []:
+        if w and w.get('mapa'):
+            for fn in w['mapa'].get('funkcjonalnosci',[]):
+                wz[re.sub('[a-d]$','',w['tor'])+'|'+fn['nazwa']]+= [(w['tor'],p) for p in fn.get('wzorce',[])]
+print('fn z wzorcami',len(wz),'z',len(F))
+old=json.load(open('klasy15.json'))['ed14']
+hit=collections.defaultdict(set); fp={}
+for id,pp in wz.items():
+    k=id.split('|')[0]; ks={k}
+    if k=='20': ks={'20','23'}
+    S=set()
+    for _,p in pp:
+        try: r=re.compile(p)
+        except re.error: continue
+        S|={f for f,m in prod.items() if m in ks and r.search(f)}
+    fp[id]=sorted(S)
+    for f in S: hit[f].add(id)
+# plik mogl zmienic modul (taksonomia): dopasowanie ze starego modulu
+unm=collections.defaultdict(list)
+for f,m in prod.items():
+    if f in hit or f.endswith('routeTree.gen.ts'): continue
+    unm[m].append(f)
+moved=0
+for id,pp in wz.items():
+    k=id.split('|')[0]
+    for _,p in pp:
+        try: r=re.compile(p)
+        except re.error: continue
+        for m in list(unm):
+            for f in list(unm[m]):
+                if f in old and old[f]['k']==k and r.search(f): unm[m].remove(f); fp[id].append(f); moved+=1
+print('przeniesione miedzy modulami',moved)
+print('niedopasowane',{m:len(v) for m,v in sorted(unm.items(),key=lambda x:-len(x[1])) if v}, sum(map(len,unm.values())))
+json.dump({'fp':fp,'unm':unm},open('fn15-wej.json','w'),ensure_ascii=False,indent=1)
+num=subprocess.run(['git','-C',T,'diff','--numstat','--no-renames','346012635','ec7a1781e'],capture_output=True,text=True).stdout.splitlines()
+ns={}
+for l in num:
+    a,d,f=l.split('\t'); ns[f]=(int(a) if a!='-' else 0,int(d) if d!='-' else 0)
+gr={'A1':['1','2','4','5','6','8'],'A2':['3','X-design-system','X-i18n'],'A3':['7','10','15','21','NULL'],'A4':['9','12','16'],'A5':['11','18'],'A6':['13','14','17'],'A7':['19','X-admin-shell','20','23'],'A8':['22'],'A9':['DB','CI']}
+reg=json.load(open('rejestr15-wej.json'))
+base=lambda t: re.sub('(?<=\d)[a-d]$','',str(t))
+for g,ms in gr.items():
+    r=[x for x in reg if base(x['tor']) in ms]
+    files=sorted([(f,)+ns[f]+(m,) for f,m in prod.items() if m in ms and f in ns],key=lambda x:-x[1])
+    un={m:sorted(unm.get(m,[])) for m in ms}
+    json.dump({'moduly':ms,'rejestr':r,'zmienione':[{'plik':f,'dodane':a,'usuniete':d,'modul':m,'nowy':f not in old} for f,a,d,m in files],'plikiBezFunkcjonalnosci':un,'funkcjonalnosci14':[{'modul':w['klucz'],'nazwa':w['nazwa']} for w in F if w['klucz'] in ms or (g=='A7' and w['klucz']=='20')]},open(f'wejscie/{g}.json','w'),ensure_ascii=False,indent=1)
+    print(g,ms,'rejestr',len(r),'zmienionych plikow',len(files),'nowych',sum(1 for f in files if f[0] not in old),'bez fn',sum(len(v) for v in un.values()))

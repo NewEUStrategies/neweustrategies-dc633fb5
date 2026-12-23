@@ -1,0 +1,62 @@
+# Slownik wydania 15: definicje z wydania 14, aktualny stan i nowe pojecia. {X} podstawia zloz15.py.
+import re
+exec(open('/tmp/claude-0/s/531766185639/scratchpad/ed15/slownik14.py').read())
+TERAZ={
+'pokrycie-linii':'{lin} ({Lc} z {L} linii). W październiku było 95,7%.',
+'pokrycie-galezi':'{gal} ({Bc} z {B} gałęzi). W październiku było 90,2%.',
+'pokrycie-funkcji':'{fun} ({Fc} z {F} funkcji). W październiku było 94,1%.',
+'instrukcje':'{ins}. W październiku było 94,6%.',
+'plik-na-zerze':'{zera} plików. W październiku było ich 61.',
+'martwa-funkcja':'{martwe} funkcji. W październiku było ich 309.',
+'prog-pokrycia':'Progi globalne: linie 80, gałęzie 73, funkcje 77, instrukcje 79. Wynik leży wysoko ponad nimi, więc próg nie zatrzyma dużego spadku.',
+'bramka-check':'33 skrypty `check:*`, o 4 więcej niż w październiku. Uruchomione ręcznie na badanej wersji: {bramki}',
+'it-fails':'189 wpisów, o 97 mniej niż w październiku. Część znikła dlatego, że defekt naprawiono.',
+'funkcjonalnosc':'{fn} funkcjonalności, w tym {fnNowe} nowych od października.',
+'modul':'30 obszarów: 27 modułów z pomiarem pokrycia, pliki wspólne, baza danych i kontrole. Hub Przychód i ścieżki wydzielono w tym audycie, bo w regułach repozytorium jego kod jest rozrzucony po czterech modułach.',
+'silnie-spojna-skladowa':'Jedna grupa obejmuje prawie wszystkie moduły, tak jak w październiku. Modułu nie da się więc dziś wyjąć i rozwijać osobno.',
+'pasy-migracji':'Od listopada jest jedno źródło: `supabase/migrations` (1363 pliki). Kopia dla wdrożeń w `drizzle/` powstaje sama. Zostały 22 stare pliki o niepotwierdzonym stanie na produkcji.',
+'rls':'701 reguł na 317 tabelach. Wszystkie 379 tabel ma włączoną ochronę, a 75 z nich celowo nie ma reguł, bo czyta je tylko serwer.',
+'pgtap':'297 plików i 7079 asercji. Uruchomione lokalnie: 294 pliki przeszły, 4 nie dały się sprawdzić bez rozszerzeń dostępnych tylko w hostowanej bazie.',
+'najemca':'Kontrola izolacji organizacji przeszła lokalnie (126 asercji).',
+'post-deploy':'Rusza tylko po zielonej kontroli wydania i nie udaje już sukcesu bez dostępu do bazy. Od 3 grudnia nie rusza w ogóle.',
+'ruleset':'Plik reguł jest gotowy i da się pogodzić z publikacją przez Lovable. Czy został nałożony, nie wiadomo: GitHub odmawia odczytu na obecnym planie.',
+'statusy-sync':'{syn}.',
+'speed-index':'Ostatni wiarygodny pomiar, 14 listopada: telefon 6,2 s (zły wynik), komputer 2,1 s (do poprawy).',
+'lcp':'14 listopada: telefon 2,0 s, komputer 0,5 s. Oba wyniki dobre.',
+'fcp':'14 listopada: telefon 1,2 s, komputer 0,3 s. Oba wyniki dobre.',
+'tbt':'14 listopada: 0 ms na telefonie i komputerze.',
+'cls':'14 listopada: 0 na telefonie i komputerze.',
+'ttfb':'14 listopada strona główna odpowiadała w 2,5-5,3 s bez kopii w pamięci i w 0,38 s z kopią.',
+'psi':'14 listopada: telefon 93, komputer 96. Nocny pomiar w repozytorium nigdy nic nie zmierzył, bo brakuje klucza `PSI_API_KEY`.',
+'cache-dokumentu':'Wspólna pamięć stron nie działa na obecnym hostingu. Każdy nowy serwer składa stronę od zera.',
+'strumien-ssr':'Działa. Od października dane pierwszego ekranu idą w pierwszej fali zapytań.',
+'early-hints':'Wymaga własnego konta Cloudflare (decyzja W1).',
+'waga-defektu':'Otwarte: {wagi}.',
+'pewnosc':'Wszystkie nowe defekty wysokiej wagi sprawdzono w kodzie drugi raz, a cztery odtworzono na lokalnej bazie.',
+'rejestr':'390 pozycji z wcześniejszych audytów: {rN} naprawionych, {rC} częściowo, {rO} otwartych, {rX} nieaktualnych.',
+}
+NOWE={
+'wstrzymana-baza':('Wstrzymana baza','Baza danych produkcji jest wyłączona przez dostawcę, bo skończyły się środki na koncie.','Platforma trzyma konta, treści, zapisy i zamówienia w hostowanej bazie Lovable Cloud. Gdy środki się kończą, dostawca zatrzymuje bazę, a jej adres przestaje istnieć w internecie.','Bez bazy nie działa logowanie, zapis na newsletter, zakup ani panel. Strona oddaje tylko to, co ma wpisane w kod.','To pojęcie wyjaśnia, dlaczego żywa strona wygląda inaczej niż kod, który sprawdzał audyt.','Baza działa bez przerw, a niski stan środków zgłasza alarm z wyprzedzeniem.','23 grudnia adres bazy nie istnieje w DNS. Dziennik prac notuje wstrzymanie 13 grudnia, a 9 grudnia produkcja jeszcze działała.'),
+'actions':('GitHub Actions','Usługa, która po każdej zmianie kodu sama uruchamia testy i kontrole.','Każde wypchnięcie kodu uruchamia przebiegi na serwerach GitHuba: testy, budowanie, kontrole bezpieczeństwa, pomiary. Organizacja płaci za minuty.','To jedyny automatyczny strażnik jakości. Gdy stoi, błąd trafia na produkcję bez ostrzeżenia.','Do sprawdzania każdej zmiany przed publikacją i do nocnych kontroli bazy, płatności i szybkości.','Każda zmiana na głównej gałęzi ma zielony wynik, zanim trafi do użytkowników.','Od 3 grudnia, 10:26 UTC żadne zadanie się nie uruchamia z powodu limitu wydatków. W tym czasie scalono 10 zmian (#557-#566). Wcześniejsza przerwa trwała od 24 do 30 listopada.'),
+'dziennik-wdrozen':('Dziennik wdrożeń bazy','Numerowana lista zmian bazy, która mówi, co już działa na produkcji, a co dopiero czeka.','Każda zmiana struktury bazy ma numer. Narzędzie wdrożeniowe wykonuje brakujące numery po kolei, każdy raz.','Kod i baza muszą do siebie pasować. Gdy kod wyprzedza bazę, część funkcji nie działa albo działa bez nowych zabezpieczeń.','Do sprawdzenia, ile zmian czeka i czy wdrożenie się powiodło.','Zero zaległych zmian dłużej niż dobę, zwłaszcza gdy dotyczą prywatności.','Produkcja stoi na wpisie 0439, repozytorium na 0453. Czeka 14 zmian, w tym ochrona nazwisk w klubach i danych prelegentów.'),
+'dowod':('Dowód w kodzie','Miejsce w kodzie i dosłowny fragment, z których wynika defekt.','Każda pozycja wskazuje plik, linię i cytat z badanej wersji. Odnośnik otwiera to miejsce na GitHubie.','Bez dowodu opis defektu jest opinią. Z dowodem każdy może go sprawdzić w minutę.','Do szybkiego potwierdzenia problemu i do pisania zlecenia naprawy.','Każdy defekt da się zweryfikować bez pytania autora audytu.','Wszystkie odnośniki prowadzą do wersji `ec7a1781e` z 22 grudnia 2026.'),
+'macierz-polaczen':('Import między modułami','Miejsce, w którym plik jednego modułu używa kodu z innego modułu.','Kod jednego modułu może wprost korzystać z funkcji, typu albo komponentu z innego. Każde takie użycie to jeden import.','Im więcej importów między dwoma modułami, tym większa szansa, że zmiana w jednym zepsuje drugi.','Do oceny, co trzeba przetestować po zmianie i które moduły są splątane.','Zależności idą w jedną stronę: od modułów produktu do wspólnych podstaw.','{imp} importów na {kraw} połączeniach między modułami.'),
+'wspolna-tabela':('Wspólna tabela bazy','Tabela, z której czyta albo do której pisze więcej niż jeden moduł.','Dwa moduły mogą nie używać nawzajem swojego kodu, a mimo to zmieniać te same dane.','Takiego powiązania nie widać w kodzie. Zmiana znaczenia pola w jednym module po cichu psuje drugi.','Do szukania rozjazdów danych i decyzji, który moduł jest właścicielem tabeli.','Każda tabela ma jednego właściciela, a inni korzystają przez jego funkcje.','{wsT} tabel i {wsR} funkcji bazy używa co najmniej dwóch modułów. Najczęściej `profiles` (21 modułów).'),
+}
+POMIN=('tor-agenta','okno','lapacz-20','si-layout','kompletnosc')
+def slownik(P):
+    P=dict(P); out={}
+    for k,v in {**SLOWNIK,**NOWE}.items():
+        if k in POMIN: continue
+        te=TERAZ.get(k, v[6] if k in NOWE else '') or ''
+        te=re.sub(r'\{(\w+)\}',lambda m:str(P.get(m.group(1),"?")),te)
+        out[k]={'nazwa':v[0],'krotko':v[1],'co':v[2],'czemu':v[3],'poCo':v[4],'cel':v[5],'teraz':te}
+    return out
+ZAM=[('którego suita nigdy nie zobaczy','którego testy nigdy nie zobaczą'),('o którym suita nie wie nic','o którym testy nie wiedzą nic'),('Pomiar spójny między wydaniami','Pomiar spójny między audytami'),('Do zrozumienia, dlaczego trzy najpoważniejsze defekty tego wydania nie są widoczne w żadnym teście.','Do pilnowania, żeby produkcja wykonała dokładnie te zmiany bazy, które sprawdziły testy, i każdą tylko raz.'),('; tak padły zaproszenia w wydaniu 13',''),('publikacja Lovable powiązana z zielonym SHA','publikacja z Lovable powiązana z wersją, która przeszła kontrole'),('co blokuje wydanie','co blokuje publikację'),('dłużej niż jedno wydanie','dłużej niż jeden kwartał'),('W tym wydaniu nie było etapu obalania. ',''),('przed kolejnym wydaniem','przed kolejnym audytem'),('maleje z wydania na wydanie','maleje z audytu na audyt'),('do porównywania wydań','do porównywania audytów')]
+_s=slownik
+def slownik(P):
+    o=_s(P)
+    for v in o.values():
+        for k in v:
+            for a,b in ZAM: v[k]=v[k].replace(a,b)
+    return o

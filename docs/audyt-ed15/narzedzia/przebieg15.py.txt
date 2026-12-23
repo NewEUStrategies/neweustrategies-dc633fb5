@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+# Podsumowanie przebiegu testow z raportu JSON vitest (po scaleniu 12 czesci) + delta pokrycia.
+import json,os
+from collections import Counter
+S='/tmp/claude-0/s/531766185639/scratchpad/ed15/'; R='/tmp/claude-0/s/531766185639/scratchpad/tree/'
+v=json.load(open(S+'vitest-results.json')); d=json.load(open(S+'pokrycie15-delta.json')); P=json.load(open(S+'pokrycie15.json'))
+pl=lambda n,q=0:(f'{n:,.{q}f}').replace(',',' ').replace('.',',')
+TR=v['testResults']; cz=[(t['name'].replace(R,''),[a['fullName'] for a in t['assertionResults'] if a['status']=='failed'],(t.get('message') or '')[:300]) for t in TR if t['status']!='passed' or any(a['status']=='failed' for a in t['assertionResults'])]
+pom=[(t['name'].replace(R,''),a['fullName']) for t in TR for a in t['assertionResults'] if a['status'] in('pending','skipped','todo')]
+n={k:v[k] for k in('numTotalTests','numPassedTests','numFailedTests','numPendingTests','numTodoTests')}
+zd=f"Przebieg w dwunastu częściach scalonych jak w CI: {pl(len(TR))} plików testowych i {pl(n['numTotalTests'])} przypadków, z czego {pl(n['numPassedTests'])} przeszło, {pl(n['numPendingTests']+n['numTodoTests'])} pominięto, a **{n['numFailedTests']} jest czerwonych** w {len(cz)} plikach: "+', '.join(f'`{f}` ({len(a) or "cały plik"})' for f,a,_ in cz)+'.'
+nw=d['nowe']; pc=lambda a,b:100*a/b if b else 100
+de=f"Nowych plików w pomiarze jest {pl(nw['n'])}: linie {pl(pc(nw['Lc'],nw['L']),2)}%, gałęzie {pl(pc(nw['Bc'],nw['B']),2)}%. Plików, których pokrycie linii spadło o co najmniej 10 punktów: {len(d['spadki'])}."
+json.dump({'drzewo':'ec7a1781e','przebieg':'12 czesci (--shard=N/12, reporter blob), --merge-reports --coverage, provider istanbul, TZ=UTC','plikiTestowe':len(TR),'przypadki':n,'czerwone':[{'plik':f,'testy':a,'komunikat':m} for f,a,m in cz],'pominiete':[{'plik':a,'test':b} for a,b in pom],'martwe':P['T']['dead'],'pliki':P['T']['files'],'zdanie':zd,'delta':de},open(S+'przebieg15.json','w'),ensure_ascii=False,indent=1)
+print(zd);print(de);print('mianownik',P['T']['files'],'martwe',P['T']['dead'])
+for f,a,m in cz: print(' ',f,len(a),m[:200])

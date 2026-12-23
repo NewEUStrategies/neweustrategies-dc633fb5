@@ -239,7 +239,7 @@ assert(
 assert(
   !/deleted_at IS NULL/.test(
     T.czytaj(`${SQL}/20261222170300_search_autosuggest_public_presence.sql`)
-      .split("published'")[1]
+      .split("pg.status = 'published'")[1]
       ?.slice(0, 160) ?? "",
   ),
   "N15-B-2: podpowiedzi stron mają już filtr usuniętych",
@@ -256,7 +256,7 @@ for (const [k, b, c] of [
   rowne(Math.round((1e4 * suma.T[c]) / suma.T[b]) / 100, suma[k], `pokrycie ${k}`);
   wDokumencie(`${pl(suma.T[c])} / ${pl(suma.T[b])} | ${proc(suma[k])}`);
 }
-const moduly = dane("moduly15").filter((m) => m.gal !== null);
+const moduly = dane("moduly15").filter((m) => !["DB", "CI"].includes(m.k));
 rowne(
   moduly.reduce((s, m) => s + m.pliki, 0),
   metryki.teraz.prodFiles,

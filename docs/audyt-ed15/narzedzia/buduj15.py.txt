@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# Dane artefaktu wydania 15: modul -> metryki, defekty, funkcje, polaczenia, synchronizacja, slownik.
+import json,os,re,sys
+from collections import defaultdict,Counter
+S='/tmp/claude-0/s/531766185639/scratchpad/ed15/'; A=S+'artefakt/'
+J=lambda p: json.load(open(S+p))
+exec(open(S+'moduly_meta.py').read())
+sc=J('scalone15.json'); W=J('widok/klasy15.json'); inw={r['k']:r for r in J('widok/inwentarz15.json')['rows']}
+KT={f:v['k'] for f,v in W['teraz'].items()}; KO={f:v['k'] for f,v in W['ed14'].items()}
+P14=json.load(open(S+'../ed14/pokrycie14.json'))['perFile']
+PROBNE=not os.path.exists(S+'pokrycie15.json')
+P15=P14 if PROBNE else J('pokrycie15.json')['perFile']
+if PROBNE: print('UWAGA: pokrycie probne z wydania 14')
+pc=lambda a,b: round(100*a/b,2) if b else None
+def agreguj(P,K):
+    r=defaultdict(Counter)
+    for f,p in P.items():
+        k=K.get(f)
+        if not k: continue
+        for q in('L','Lc','B','Bc','F','Fc'): r[k][q]+=p[q]
+        if p['L'] and not p['Lc']: r[k]['zera']+=1
+    return r
+C15=agreguj(P15,KT); C14=agreguj(P14,KO)
+brakK=[f for f in P15 if f not in KT and not PROBNE]
+if brakK: print('pliki pomiaru bez klasy',len(brakK),brakK[:4])
+# --- defekty
+RECZNE={'Z1':'15','P11-14':'CI','N-PRZYPOMNIENIA_UCZESTNIKA':'22','W-MODUL_4_REKOMENDACJE_WYDANIA_11':'CI','PERF':'20','W-MODUL7_POKRYCIE_100':'CI'}
+KRYT={'R318':'22','R320':'11','R322':'22','R323':'22'}
+NIEAKT={'R310':'Brak kontroli pochodzenia zdarzeń testów A/B - powtórzenie pozycji R172','R243':'Pomiar szybkości widżetów nie jest wymagany przed scaleniem - zmienione świadomą decyzją: biegnie raz na dobę','N-22b-3':'Nieużywany moduł ruchu karty prelegenta - plik usunięto','Z-Z10-s1':'Test strony odcinka podcastu tracił ochronę przed zmianą daty - kontrolę usunięto z repozytorium','Z-Z10-o1':'Test kanału trackera mroził datę tylko w jednym bloku - kontrolę usunięto z repozytorium','Z-P11-14-o1':'Literówka w nazwie pliku wyłączała próg pokrycia listy wykluczeń - progów dla plików już nie ma','R-W-MODUL7_POKRYCIE_100-o3':'Nieaktualny komentarz przy progu edytora odcinka - zniknął razem z progiem','N14-9-2':'Podpowiedzi osób w klubie mogły nie działać na produkcji - funkcja bazy jest już wdrożona','N14-DB-3':'Usunięta z CI kontrola uprawnień - tę samą zgodność nadal sprawdza zwykły test'}
+JZ={}
+for i in(1,2,3):
+    p=S+f'jezyk/wy{i}.json'
+    if os.path.exists(p):
+        for x in json.load(open(p)): JZ[x['id']]=x
+NP={x['id']:x['t'] for x in json.load(open(S+'jezyk/naprawione-wy.json'))} if os.path.exists(S+'jezyk/naprawione-wy.json') else {}
+D=[];bezj=0
+for d in sc['defekty']:
+    m=d['m']; m=KRYT.get(d['id']) or RECZNE.get(m) or (m if m in META else re.sub(r'[a-d]$','',m))
+    assert m in META,(d['id'],m)
+    o={k:d[k] for k in('id','stan','nowy','w','t','f','l','p','typ','dowod','mech','skutek','naprawa')}; o['m']=m
+    if not d['nowy']:
+        o['p']=''
+        if d['id'] in JZ:
+            z=JZ[d['id']]; o.update({k:z[k] for k in('t','skutek','naprawa','mech')})
+        elif d['stan'] in('otwarty','czesciowo'): bezj+=1
+        if d['id'] in NP: o['t']=NP[d['id']]
+        if d['id'] in NIEAKT: o['t']=NIEAKT[d['id']]
+    D.append({k:v for k,v in o.items() if v not in('',None,False)}|{'nowy':bool(d['nowy']),'p':o['p']})
+if bezj: print('bez opisu prostym jezykiem',bezj)
+OT=[d for d in D if d['stan'] in('otwarty','czesciowo')]
+# --- moduly
+SQL=(361063,315432); CI=(36065,29884)
+KPI={'DB':[['1363','migracji bazy','+126 od października, wszystkie w jednym źródle'],['7079','asercji testów bazy','+2505 od października, w 297 plikach pgTAP']],
+'CI':[['33','kontrole check:*','+4 od października'],['10','przebiegów GitHub Actions','w tym 8 cyklicznych; od 3 grudnia żaden nie startuje']]}
+KOL=['5','1','2','3','4','6','7','8','16','9','10','12','15','22','13','14','HUB','17','11','18','21','20','23','19','X-admin-shell','X-design-system','X-i18n','NULL','DB','CI']
+assert set(KOL)==set(META)
+M=[]
+for k in KOL:
+    kr,gr,cel=META[k]; i=inw.get(k); c,c0=C15.get(k) or (Counter(L=1,Lc=1,B=1,Bc=1,F=1,Fc=1) if PROBNE else None),C14.get(k)
+    df=Counter(d['w'] for d in OT if d['m']==k); d={w:df[w] for w in('krytyczny','wysoki','sredni','niski')}; d['razem']=sum(df.values())
+    if i:
+        w,w0=i['loc']-i['prod'],i['locOld']-i['prodOld']
+        r=dict(pliki=i['prod'],wiersze=w,wiersze14=w0,testy=i['test'],przypadki=i['cases'],przypadki14=i['casesOld'])
+        c=c or Counter() # zaplecze testow jest poza pomiarem w vitest.config.ts
+        r|=dict(lin=pc(c['Lc'],c['L']),gal=pc(c['Bc'],c['B']),fun=pc(c['Fc'],c['F']),lin14=pc(c0['Lc'],c0['L']) if c0 and c0['L'] else None,gal14=pc(c0['Bc'],c0['B']) if c0 and c0['B'] else None,fun14=pc(c0['Fc'],c0['F']) if c0 and c0['F'] else None)
+        r['zmiana']=round(100*max(0,w-w0)/w,1)
+    else:
+        w,w0=SQL if k=='DB' else CI
+        r=dict(pliki=1363 if k=='DB' else None,wiersze=w,wiersze14=w0,testy=297 if k=='DB' else 76,przypadki=7079 if k=='DB' else None,przypadki14=4574 if k=='DB' else None,lin=None,gal=None,fun=None,lin14=None,gal14=None,fun14=None,zmiana=0,kpi=KPI[k])
+    M.append(dict(k=k,nazwa=NAZWY.get(k,kr),krotko=kr,grupa=gr,cel=cel)|r|{'def':d})
+# --- szczegoly modulow
+TY=J('widok/typy15.json')['TERAZ']; TN={'dostepnosci':'dostępności','bramki':'bramki kodu','hooka':'hooków','komponentowy':'komponentów','jednostkowy':'jednostkowe','integracyjny':'integracyjne','inwariantu':'niezmienników','parytetu':'zgodności PL/EN i par','funkcji serwerowej':'funkcji serwera','warstwy danych':'warstwy danych','SSR':'renderu na serwerze'}
+slabe=defaultdict(list)
+for f,p in P15.items():
+    k=KT.get(f)
+    if k and p['L']-p['Lc']>=5: slabe[k].append([f,pc(p['Lc'],p['L']),p['L']-p['Lc']])
+OK=defaultdict(list)
+for o in sc['okno']: OK[str(o['modul'])].append({'opis':o['opis'],'pr':o.get('pr') or []})
+FN=defaultdict(list)
+for f in sc['funkcje']:
+    c=Counter()
+    for p in f['pliki']:
+        if p in P15:
+            for q in('L','Lc','B','Bc'): c[q]+=P15[p][q]
+    FN[f['m']].append({'n':f['n'],'o':f['o'],'p':len(f['pliki']),'l':pc(c['Lc'],c['L']),'g':pc(c['Bc'],c['B']),**({'nowa':True} if f['nowa'] else {})})
+MD=[]
+for m in M:
+    k=m['k']; MD.append({'k':k,'typy':{TN[a]:b for a,b in TY.get(k,{}).items()},'slabe':sorted(slabe[k],key=lambda x:-x[2])[:12],'zera':C15[k]['zera'] if k in C15 else 0,'okno':OK[k],'fn':sorted(FN[k],key=lambda f:(f['g'] is None,f['g'] or 0,f['n']))})
+# hub: opisy okna przypisane do panelu i platformy przez obszar A7
+hub=[{'opis':o['opis'],'pr':o.get('pr') or []} for o in sc['okno'] if o['obszar']=='A7']
+if hub:
+    next(x for x in MD if x['k']=='HUB')['okno']=hub
+    for x in MD:
+        if x['k']!='HUB': x['okno']=[o for o in x['okno'] if o['opis'] not in {h['opis'] for h in hub}]
+# --- polaczenia
+G=J('widok/graf15.json')['ed15']
+PL=[{'z':e['z'],'do':e['do'],'n':e['importy'],'t':e['typy'],'d':e['dynamiczne'],'p':e['plikiZrodlowe'],'c':e['plikiCelu']} for e in G['krawedzie']]
+WS=[{'rodzaj':r,'nazwa':x['nazwa'],'moduly':list(x['moduly'])} for r,q in(('tabela','tabeleWspolne'),('rpc','rpcWspolne')) for x in G[q] if len(x['moduly'])>1]
+# --- synchronizacja
+MAPA={0:('8','7'),1:('2','5'),2:('5','11'),3:('19','8'),4:('X-admin-shell','1'),5:('8','8'),6:('3','17'),7:('3','X-i18n'),8:('3','4'),9:('3','15'),10:('3','2'),11:('X-i18n','X-i18n'),36:('13','HUB'),37:('13','HUB'),38:('20','HUB'),39:('22','HUB'),40:('11','HUB'),41:('HUB','13'),43:('15','22'),44:('15','22'),45:('22','12'),46:('13','22'),47:('16','22'),48:('DB','DB'),49:('CI','DB'),50:('CI','CI'),51:('DB','DB'),52:('DB','20'),53:('DB','20')}
+POMIN={23,42,59,30} # powtorzenia pozycji 49 i 36
+Y=[]
+for i,y in enumerate(sc['synchronizacja']):
+    if i in POMIN: continue
+    o={'od':y['od'],'do':y['do'],'mechanizm':y['mechanizm'],'stan':y['stan'],'opis':y['opis']}
+    if i in MAPA:
+        if y['od'] not in META: o['odN']=y['od']
+        if y['do'] not in META: o['doN']=y['do']
+        o['od'],o['do']=MAPA[i]
+    a=(y.get('automatyzacja') or '').strip()
+    if y['stan']!='działa' and len(a)>3: o['automatyzacja']=a
+    assert o['od'] in META and o['do'] in META,(i,o)
+    Y.append(o)
+os.makedirs(A+'dane',exist_ok=True)
+def zapisz(n,x):
+    t=json.dumps(x,ensure_ascii=False,separators=(',',':')); assert not re.search('[\u2013\u2014]',t),n
+    open(A+f'dane/{n}.json','w').write(t); print(n,len(x),len(t.encode())//1024,'KB')
+zapisz('moduly',MD);zapisz('defekty',D);zapisz('polaczenia',PL);zapisz('wspolne',WS);zapisz('synchronizacja',Y)
+T=Counter()
+for p in P15.values():
+    for q in('L','Lc','B','Bc','F','Fc','S','Sc'): T[q]+=p.get(q,0)
+    if p['L'] and not p['Lc']: T['zera']+=1
+SUM={'lin':pc(T['Lc'],T['L']),'gal':pc(T['Bc'],T['B']),'fun':pc(T['Fc'],T['F']),'ins':pc(T['Sc'],T['S']),'T':dict(T),'def':Counter(d['w'] for d in OT),'defN':Counter(d['w'] for d in OT if d['nowy']),'stan':Counter(d['stan'] for d in D),'razem':len(OT),'rej':Counter(d['stan'] for d in D if not d['nowy']),'nowe':sum(d['nowy'] for d in D),'fn':sum(len(v) for v in FN.values()),'fnNowe':sum(1 for v in FN.values() for f in v if f.get('nowa')),'syn':Counter(y['stan'] for y in Y),'kraw':len(PL),'imp':sum(e['n'] for e in PL),'wsT':sum(w['rodzaj']=='tabela' for w in WS),'wsR':sum(w['rodzaj']=='rpc' for w in WS),'typ':Counter(d.get('typ') for d in OT if d.get('typ'))}
+json.dump(SUM,open(S+'suma15.json','w'),ensure_ascii=False,indent=1); json.dump(M,open(S+'moduly15.json','w'),ensure_ascii=False); print(json.dumps(SUM,ensure_ascii=False))
