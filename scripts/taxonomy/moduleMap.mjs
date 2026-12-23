@@ -202,6 +202,7 @@ export const MODULES = [
       /^src\/components\/content\//,
       /^src\/components\/admin\/blocks\//,
       /^src\/components\/admin\/builder\//,
+      /^src\/components\/admin\/editor-panel\//,
       /^src\/components\/admin\/sidebarBuilder\//,
     ],
   },

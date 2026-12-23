@@ -108,12 +108,22 @@ const HEAVY_DICTIONARIES: readonly HeavyDictionary[] = [
   },
   {
     label: "i18n-builder (słownik page buildera)",
-    markers: ["Ustawienia widgetu"],
+    markers: ["Nie udało się wczytać szablonów. Odśwież stronę albo spróbuj później."],
     remedy: "słownik panelu ma zostać poza drzewem tras publicznych - patrz wyżej",
   },
   {
+    label: "i18n-editor-panel (słownik wspólnego lewego panelu obu edytorów)",
+    markers: ["Kliknij, aby dodać na końcu, albo przeciągnij w wybrane miejsce."],
+    remedy: "importuj go tylko z `components/admin/**`, nigdy z pliku trasy ani powłoki",
+  },
+  {
+    label: "i18n-block-forms (etykiety pól i wariantów bloków w panelu opcji, 28 kB źródeł)",
+    markers: ["H2 dzieli artykuł na części, H3-H5 dzielą te części dalej."],
+    remedy: "importuj go tylko z `components/admin/**`, nigdy z pliku trasy ani powłoki",
+  },
+  {
     label: "i18n-profile (słownik profilu)",
-    markers: ["Twoje zainteresowania"],
+    markers: ["Nie udało się wczytać zgód. Odśwież stronę i spróbuj ponownie."],
     remedy: "jak wyżej",
   },
   {
