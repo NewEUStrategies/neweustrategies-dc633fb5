@@ -44,7 +44,9 @@ export function elementExcerpt(
     const value = content[`${field}_${lang}`] ?? content[field];
     if (typeof value !== "string") continue;
     const text = toPlainText(value);
-    if (text) return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+    // Sama kreska albo cudzysłów (szablon pustego cytatu) niczego nie nazywa.
+    if (/[\p{L}\p{N}]/u.test(text))
+      return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
   }
   return "";
 }

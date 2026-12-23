@@ -63,20 +63,22 @@ describe("global widget overlay footnotes - widget-type coverage", () => {
     for (const n of [1, 2, 3, 4]) expect(hasMarker(joined, n)).toBe(true);
   });
 
+  // Klucz tablicy musi być TYM, który zapisuje panel i czyta widok (`tabs`):
+  // mapa wskazywała `items`, więc przypisy w zakładkach nigdy się nie rozwijały.
   it("tabs: panel zakładki (`html_*`) rozwija przypisy, etykieta nie", () => {
     const raw = widget("tabs", {
-      items: [
+      tabs: [
         { label_pl: "Zakładka[fn]nie[/fn]", html_pl: "Treść[fn]t1[/fn]" },
         { label_pl: "Druga", html_pl: "Więcej[fn]t2[/fn]" },
       ],
     });
     const { widget: out, notes } = processWidgetFootnotes(raw, "pl");
-    const items = (out.content as { items: Array<Record<string, string>> }).items;
+    const { tabs } = out.content as { tabs: Array<Record<string, string>> };
 
     expect(notes.map((n) => n.html)).toEqual(["t1", "t2"]);
-    expect(items[0]?.label_pl).toBe("Zakładka[fn]nie[/fn]");
-    expect(hasMarker(items[0]?.html_pl ?? "", 1)).toBe(true);
-    expect(hasMarker(items[1]?.html_pl ?? "", 2)).toBe(true);
+    expect(tabs[0]?.label_pl).toBe("Zakładka[fn]nie[/fn]");
+    expect(hasMarker(tabs[0]?.html_pl ?? "", 1)).toBe(true);
+    expect(hasMarker(tabs[1]?.html_pl ?? "", 2)).toBe(true);
   });
 
   it("interactive-circle + team-member: opisy i biogram są polami HTML", () => {

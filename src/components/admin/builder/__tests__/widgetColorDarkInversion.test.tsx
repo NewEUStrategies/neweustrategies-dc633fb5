@@ -185,7 +185,7 @@ describe("WidgetProperties + ramka widgetu - kolor płaski w trybie ciemnym", ()
     // Pole nie udaje, że dark ma zapisany kolor jasny: jest puste, a
     // podpowiedź niesie to, co ramka naprawdę rysuje.
     expect(input.value).toBe("");
-    expect(input.placeholder).toContain("rgb(238, 238, 238)");
+    expect(input.placeholder).toContain("#eeeeee");
     expect(
       textColorRow().querySelector('button[title="builder.widgetProps.restoreGlobal"]'),
     ).toBeNull();

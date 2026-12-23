@@ -999,7 +999,7 @@ function ThemedColorField({
   onChange: (v: string | undefined) => void;
   overridden: boolean;
   onReset: () => void;
-  placeholderHint?: string;
+  placeholderHint: string;
   inheritedValue?: string;
 }) {
   const { t } = useTranslation();
@@ -1031,7 +1031,7 @@ function ThemedColorField({
       <ColorField
         value={value}
         onChange={onChange}
-        placeholder={placeholderHint ?? "#000 / var(--brand) / transparent"}
+        placeholder={placeholderHint}
         inheritedValue={inheritedValue}
       />
     </PropField>

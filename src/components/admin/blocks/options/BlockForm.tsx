@@ -200,6 +200,7 @@ function Control({ field, data, patch }: FieldProps) {
       return wrap(
         <AdminColorPicker
           value={str(data, key)}
+          placeholder={t("blockForm.fromTheme")}
           onChange={(color) => set(color ?? "")}
           allowReset
           allowTransparent

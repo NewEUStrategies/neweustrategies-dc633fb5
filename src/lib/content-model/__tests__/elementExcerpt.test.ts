@@ -20,6 +20,8 @@ describe("elementExcerpt", () => {
       "Podpis",
     );
     expect(elementExcerpt({ columns: 3 }, "pl")).toBe("");
+    // Szablon pustego cytatu: sama kreska przed podpisem.
+    expect(elementExcerpt({ html: "<p></p><cite>— </cite>" }, "pl")).toBe("");
     expect(elementExcerpt(null, "pl")).toBe("");
   });
 

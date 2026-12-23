@@ -145,6 +145,7 @@ function PositionFields({ block, onChange }: FieldsProps) {
         min={0}
         max={MAX_MARGIN}
         allowEmpty
+        placeholder="auto"
         onCommit={(next) => onChange(withStyle(block, { [key]: next }))}
         className="w-20"
       />
