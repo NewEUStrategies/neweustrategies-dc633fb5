@@ -384,6 +384,8 @@ export const blockFormPl = {
     otherLinks: "Inne linki",
     profileCard: "Karta profilu",
     photoSize: "Zdjęcie (px)",
+    photoSizeHint:
+      "Najwyżej 46% szerokości karty: w wąskiej kolumnie większa wartość nic nie zmienia.",
     photoOverlap: "Nachodzenie karty na zdjęcie (px)",
     cardWidth: "Największa szerokość (px)",
     socialSize: "Ikony profili (px)",
@@ -930,6 +932,8 @@ export const blockFormEn: { blockForm: Record<BlockFormText, string> } = {
     otherLinks: "Other links",
     profileCard: "Profile card",
     photoSize: "Photo (px)",
+    photoSizeHint:
+      "At most 46% of the card width: in a narrow column a larger value changes nothing.",
     photoOverlap: "Card overlap on the photo (px)",
     cardWidth: "Maximum width (px)",
     socialSize: "Profile icons (px)",

@@ -583,8 +583,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Na całą szerokość": "Full width",
   "na dole": "at the bottom",
   "na jasnym tle": "on a light background",
-  "Na mniejszych ekranach zdjęcie zmniejsza się samo.":
-    "On smaller screens the photo gets smaller by itself.",
   "Na przemian": "Alternating",
   "na przezroczystym tle": "on a transparent background",
   "Na przykład średnia UE. Puste = 0.": "For example the EU average. Empty = 0.",
@@ -617,6 +615,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   największy: "largest",
   "Najwyżej 5 ostatnich kwot - bez nazwisk, adresów i wiadomości.":
     "Up to 5 recent amounts - without names, addresses and messages.",
+  "Najwyżej 46% szerokości karty: w wąskiej kolumnie większa wartość nic nie zmienia.":
+    "At most 46% of the card width: in a narrow column a larger value changes nothing.",
   "Napis na przycisku": "Button text",
   "Napis nad kartą": "Text above the card",
   "Napis nad nazwiskiem": "Text above the name",

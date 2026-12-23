@@ -2387,7 +2387,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 720,
       step: 10,
       default: 470,
-      hint: "Na mniejszych ekranach zdjęcie zmniejsza się samo.",
+      hint: "Najwyżej 46% szerokości karty: w wąskiej kolumnie większa wartość nic nie zmienia.",
     },
     {
       key: "overlap",

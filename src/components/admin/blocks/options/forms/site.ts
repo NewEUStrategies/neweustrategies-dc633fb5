@@ -449,7 +449,10 @@ export const AUTHOR_BIO: readonly BlockField[] = [
     when: (data) => data.variant !== "minimal",
   },
   { type: "switch", key: "showPostsCount", label: "showPostCount", default: true },
-  cardSize("imageSize", "photoSize", 200, 720, PROFILE_CARD_DEFAULTS.imageSize),
+  {
+    ...cardSize("imageSize", "photoSize", 200, 720, PROFILE_CARD_DEFAULTS.imageSize),
+    hint: "photoSizeHint",
+  },
   cardSize("overlap", "photoOverlap", 0, 200, PROFILE_CARD_DEFAULTS.overlap),
   cardSize("cardMaxWidth", "cardWidth", 480, 1600, PROFILE_CARD_DEFAULTS.maxWidth),
   cardSize("socialSize", "socialSize", 28, 72, PROFILE_CARD_DEFAULTS.socialSize),
