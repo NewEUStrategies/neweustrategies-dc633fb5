@@ -327,7 +327,8 @@ html body[data-scroll-locked] {
 
   /* Blok sam podaje wymiary: obraz z klasą `object-*` wypełnia ramkę, a tabela
      z klasą `w-full` zajmuje całą szerokość. */
-  :is(.blocks-content, .single-post-content, .post-content) *:where(:not(img[class*="object-"])) {
+  :is(.blocks-content, .single-post-content, .post-content)
+    *:where(:not(img[class*="object-"], .max-w-none)) {
     max-width: 100%;
   }
 

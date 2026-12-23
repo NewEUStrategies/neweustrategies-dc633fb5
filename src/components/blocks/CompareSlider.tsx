@@ -91,7 +91,7 @@ export function CompareSlider({
         className="absolute inset-y-0 w-0.5 bg-white pointer-events-none"
         style={{ left: `${pos}%`, transform: "translateX(-50%)" }}
       >
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white shadow-lg flex items-center justify-center text-black text-xs font-bold">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 max-w-none h-8 rounded-full bg-white shadow-lg flex items-center justify-center text-black text-xs font-bold">
           ⇆
         </div>
       </div>

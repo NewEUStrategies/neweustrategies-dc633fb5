@@ -40,12 +40,15 @@ describe("CompareSlider", () => {
   }
 
   it("startuje w połowie, a obrazy mają etykiety jako tekst alternatywny", () => {
-    const { el, getByAltText } = slider();
+    const { el, getByAltText, getByText } = slider();
     expect(el.getAttribute("aria-valuenow")).toBe("50");
     expect(el.getAttribute("aria-valuemin")).toBe("0");
     expect(el.getAttribute("aria-valuemax")).toBe("100");
     expect(getByAltText("2020").getAttribute("src")).toBe(IMG_A);
     expect(getByAltText("2025").getAttribute("src")).toBe(IMG_B);
+    // Na telefonie `max-width: 100%` z arkusza artykułu ściskało uchwyt do
+    // szerokości linii (2 px); `max-w-none` jest z tej reguły wyłączone.
+    expect(getByText("⇆")).toHaveClass("max-w-none");
   });
 
   it("strzałki przesuwają o 2 punkty i zatrzymują się na krańcach 0 i 100", () => {
