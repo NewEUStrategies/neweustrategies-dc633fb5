@@ -23,6 +23,7 @@ import {
 import { NumberInput } from "@/components/admin/builder/ui/atoms";
 import { hardenStyleCss } from "@/lib/sanitizePure";
 import {
+  ARTICLE_TEXT_ONLY,
   useFontSizes,
   useSaveFontSizes,
   FONT_SIZES_DEFAULTS,
@@ -77,7 +78,7 @@ export function ThemeFontSizesPane() {
   const previewCss = useMemo(
     () =>
       hardenStyleCss(
-        `${fontSizesToCss(draft)}\n.post-content.post-content p,.blocks-content.blocks-content p,.single-post-content.single-post-content p{margin-bottom:${paragraphSpacing}rem;}[data-builder-renderer]{--cms-paragraph-spacing:${paragraphSpacing}rem;}`,
+        `${fontSizesToCss(draft)}\n.post-content.post-content p,.blocks-content.blocks-content p${ARTICLE_TEXT_ONLY},.single-post-content.single-post-content p{margin-bottom:${paragraphSpacing}rem;}:root{--cms-paragraph-spacing:${paragraphSpacing}rem;}`,
       ),
     [draft, paragraphSpacing],
   );

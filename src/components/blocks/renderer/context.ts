@@ -22,7 +22,7 @@ export type BlockLang = "pl" | "en";
 export interface BlockRenderContext {
   /** Aktualnie renderowany blok. */
   readonly block: Block;
-  /** Klasy wyrównania wyliczone raz przez dyspozytora (alignClass). */
+  /** Klasy bloku wyliczone raz przez dyspozytora (`blockClass`) - dla elementu głównego. */
   readonly cls: string;
   /**
    * Wstępnie policzone HTML-e z rozwiniętymi przypisami [fn]…[/fn], kluczowane

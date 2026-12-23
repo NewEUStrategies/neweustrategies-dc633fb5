@@ -8,6 +8,8 @@
 // * `ResizeObserver` - obecny (obserwacja kontenera) i NIEOBECNY (gałąź
 //   `typeof ResizeObserver === "undefined"`, którą happy-dom wybiera domyślnie),
 // * nasłuch `resize` na oknie,
+// * `deviceFromWindow` - treść strony i wpisu bierze urządzenie z OKNA, nie z
+//   szerokości kolumny tekstu (840 px we wpisie to na komputerze nadal komputer),
 // * `device` podane właściwością wygrywa z pomiarem (przełącznik podglądu
 //   w panelu),
 // * `resolveSpan` i `resolveOrder` - WSZYSTKIE ramiona rezerwy responsywnej,
@@ -30,6 +32,7 @@
 // z testing-library pokazuje już stan PO korekcie. Zamierzonego PIERWSZEGO
 // renderu „desktop-first" (który chroni hydratację przed rozjazdem) tą drogą
 // zobaczyć nie można - dowodzi go osobno `renderToString` w tym samym pliku.
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -40,6 +43,7 @@ import "@/test/i18nReal";
 import { __resetBuilderDebugForTests } from "@/lib/builder/builderDebug";
 import { __resetFirstInteractionForTests } from "@/lib/performance/firstInteraction";
 import { __resetPostInteractionQueueForTests } from "@/lib/performance/postInteractionQueue";
+import { __resetViewportDeviceForTests } from "@/lib/performance/viewportDevice";
 import { BuilderRenderer } from "../BuilderRenderer";
 import {
   column,
@@ -237,6 +241,97 @@ describe("reakcja na zmianę rozmiaru", () => {
     expect(spyRemove.mock.calls.some(([type]) => type === "resize")).toBe(true);
     spyAdd.mockRestore();
     spyRemove.mockRestore();
+  });
+});
+
+describe("treść strony i wpisu: urządzenie z okna (`deviceFromWindow`)", () => {
+  /** Kolumna tekstu wpisu bez sidebara - węższa od progu „komputera". */
+  const KOLUMNA_WPISU = 840;
+  let przywrocSzerokosc: () => void;
+  let zmienOkno: (width: number) => void;
+
+  beforeEach(() => {
+    __resetViewportDeviceForTests();
+    przywrocSzerokosc = stubClientWidth(KOLUMNA_WPISU);
+    let okno = 0;
+    const sluchacze = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      media: query,
+      get matches() {
+        return okno >= Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity);
+      },
+      addEventListener: (_: string, listener: () => void) => sluchacze.add(listener),
+      removeEventListener: (_: string, listener: () => void) => sluchacze.delete(listener),
+    }));
+    zmienOkno = (width) => {
+      okno = width;
+      for (const listener of sluchacze) listener();
+    };
+  });
+
+  afterEach(() => {
+    cleanup();
+    __resetViewportDeviceForTests();
+    vi.unstubAllGlobals();
+    przywrocSzerokosc();
+  });
+
+  const tresc = () =>
+    renderWithQueryClient(
+      <BuilderRenderer
+        doc={doc([
+          section("s", [
+            column("c", [
+              widget("w-komputer", "heading", { advanced: hideOn({ desktop: true }) }),
+              widget("w-tablet", "heading", { advanced: hideOn({ tablet: true }) }),
+              widget("w-telefon", "heading", { advanced: hideOn({ mobile: true }) }),
+            ]),
+          ]),
+        ])}
+        lang="pl"
+        deviceFromWindow
+      />,
+    ).container;
+
+  it.each([
+    [1600, "desktop", ["T-w-tablet", "T-w-telefon"]],
+    [900, "tablet", ["T-w-komputer", "T-w-telefon"]],
+    [390, "mobile", ["T-w-komputer", "T-w-tablet"]],
+  ])("okno %i px to %s także w kolumnie 840 px", (width, oczekiwane, widoczne) => {
+    zmienOkno(width);
+    const container = tresc();
+    expect(urzadzenie(container)).toBe(oczekiwane);
+    for (const id of ["w-komputer", "w-tablet", "w-telefon"]) {
+      const text = `T-${id}`;
+      expect(container.textContent?.includes(text), text).toBe(widoczne.includes(text));
+    }
+  });
+
+  it("zmiana szerokości okna przełącza urządzenie", () => {
+    zmienOkno(1600);
+    const container = tresc();
+    act(() => zmienOkno(500));
+    expect(urzadzenie(container)).toBe("mobile");
+    act(() => zmienOkno(1100));
+    expect(urzadzenie(container)).toBe("desktop");
+  });
+
+  it("bez tej właściwości (popup, podgląd w panelu) nadal liczy się kontener", () => {
+    zmienOkno(1600);
+    const { container } = renderWithQueryClient(
+      <BuilderRenderer doc={doc([simpleSection("a")])} lang="pl" />,
+    );
+    expect(urzadzenie(container)).toBe("tablet");
+  });
+
+  it.each([
+    "src/components/content/ContentRenderer.tsx",
+    "src/components/home/molecules/HomeBuilderContent.tsx",
+    "src/components/archive/TaxonomyPage.tsx",
+  ])("%s rysuje treść strony, więc bierze urządzenie z okna", (path) => {
+    const element = /<BuilderRenderer[\s\S]*?\/>/.exec(readFileSync(path, "utf8"))?.[0] ?? "";
+    expect(element).toContain("lcpOwner");
+    expect(element).toContain("deviceFromWindow");
   });
 });
 

@@ -596,7 +596,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Na środku, z linią": "Centred, with a line",
   "Na środku, z podkreśleniem": "Centred, underlined",
   "na telefon": "for phones",
-  "Na telefonie zawsze jedna, na tablecie dwie.": "Always one on a phone, two on a tablet.",
+  "Na telefonie zawsze jedna, na tablecie najwyżej dwie.":
+    "Always one on a phone, at most two on a tablet.",
   "Nachodzenie karty na zdjęcie (px)": "Overlap of the card on the photo (px)",
   "nad tytułem": "above the title",
   nadchodzące: "upcoming",
@@ -1110,7 +1111,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Tekst przed": "Text before",
   "Tekst przycisków po najechaniu.": "Button text on hover.",
   "Tekst przycisków sidebaru po najechaniu.": "Sidebar button text on hover.",
-  "Tekst układa się w kolumny jak w gazecie.": "The text flows in columns like in a newspaper.",
+  "Tekst układa się w kolumny jak w gazecie. Na telefonie zawsze jedna, na tablecie najwyżej dwie.":
+    "The text flows in columns like in a newspaper. Always one on a phone, at most two on a tablet.",
   "Tekst w polach": "Text in the fields",
   "Tekst w polach (px)": "Text in the fields (px)",
   "Tekst z efektem": "Text with the effect",

@@ -678,7 +678,7 @@ export function PostListView({
   if (variant === "boxed-list") {
     return (
       <div
-        data-widget-grid
+        data-widget-grid={effectiveCols}
         className={`w-full grid gap-3 sm:gap-4 ${mobileHScroll ? "cms-mobile-hscroll" : ""}`}
         style={{ gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))` }}
       >
@@ -724,7 +724,7 @@ export function PostListView({
 
   return (
     <div
-      data-widget-grid
+      data-widget-grid={effectiveCols}
       className={`w-full grid gap-4 ${mobileHScroll ? "cms-mobile-hscroll" : ""}`}
       style={{ gridTemplateColumns: `repeat(${effectiveCols}, minmax(0, 1fr))` }}
     >

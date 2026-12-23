@@ -14,8 +14,10 @@
 // odwracało nowe, prawdziwie booleanowe zapisy przełączników, a lista pozycji
 // czytana wprost z `items_pl` gubiła treść zapisaną pod bezjęzykowym `items`.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { List, LayoutGrid, PanelLeft, ChevronDown, Menu as MenuIcon } from "@/lib/lucide-shim";
+import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { cn } from "@/lib/utils";
 import type { WidgetContent } from "@/lib/builder/types";
 import { asBool, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
@@ -51,8 +53,9 @@ const sameItems = (a: readonly TocItem[], b: readonly TocItem[]): boolean =>
   a.length === b.length &&
   a.every((x, i) => x.id === b[i].id && x.text === b[i].text && x.level === b[i].level);
 
-function useTocItems(manual: TocItem[], skipText: string): TocItem[] {
-  const [auto, setAuto] = useState<TocItem[]>([]);
+/** `null` do pierwszego skanu strony (serwer i pierwsza klatka przeglądarki). */
+function useTocItems(manual: TocItem[], skipText: string): TocItem[] | null {
+  const [auto, setAuto] = useState<TocItem[] | null>(null);
   const manualMode = manual.length > 0;
   useEffect(() => {
     if (manualMode) return;
@@ -69,7 +72,7 @@ function useTocItems(manual: TocItem[], skipText: string): TocItem[] {
       }).filter(isTocLevel);
       // Stabilna referencja, gdy nic się nie zmieniło - scrollspy nie musi
       // wtedy przepinać listenera scrolla po każdym re-skanie.
-      setAuto((prev) => (sameItems(prev, items) ? prev : items));
+      setAuto((prev) => (prev && sameItems(prev, items) ? prev : items));
     };
     const schedule = () => {
       cancelAnimationFrame(raf);
@@ -103,6 +106,7 @@ interface TocScrollState {
 }
 
 const INITIAL_SCROLL_STATE: TocScrollState = { active: null, progress: 0 };
+const NO_ITEMS: readonly TocItem[] = [];
 
 /**
  * Aktywny nagłówek z geometrii: spośród nagłówków nad linią odniesienia ten
@@ -206,9 +210,12 @@ export function TocWidget({ content, lang }: Props) {
   // a niestabilne `items` przepinałyby listener scrolla scrollspy.
   const manualKey = readManualTocLines(content, lang).join("\n");
   const manual = useMemo(() => parseManualTocItems([manualKey]), [manualKey]);
-  const items = useTocItems(manual, title);
+  const scanned = useTocItems(manual, title);
+  const items = scanned ?? NO_ITEMS;
   const { active, progress } = useTocScrollState(items, showProgress);
   const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement | null>(null);
 
   const onClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
@@ -217,16 +224,10 @@ export function TocWidget({ content, lang }: Props) {
     setOpen(false);
   }, []);
 
-  if (items.length === 0) {
-    return (
-      <div
-        data-widget-toc
-        className="cms-widget-label rounded-[6px] border border-dashed border-border/60 p-6 text-center text-muted-foreground"
-      >
-        {lang === "en" ? "No headings detected on this page." : "Brak nagłówków na tej stronie."}
-      </div>
-    );
-  }
+  // Spis powstaje dopiero w przeglądarce. Do tego czasu pusta ramka trzyma
+  // miejsce; komunikat o braku nagłówków widzi tylko redaktor w kanwie.
+  if (!scanned) return <div data-widget-toc aria-hidden className="h-16" />;
+  if (items.length === 0) return <CanvasHint>{t("builder.canvasHint.tocEmpty")}</CanvasHint>;
 
   const NumberBadge = ({ n, isActive }: { n: number; isActive: boolean }) => (
     <span
@@ -242,8 +243,10 @@ export function TocWidget({ content, lang }: Props) {
     </span>
   );
 
+  // `role="navigation"` zamiast `<nav>`: arkusz telefonu układa listy w `nav`
+  // jak menu strony (rząd, środek), po dwie pozycje spisu w wierszu.
   const renderList = () => (
-    <nav aria-label={title} className="p-2">
+    <div role="navigation" aria-label={title} className="p-2">
       <ul className="flex flex-col gap-0.5">
         {items.map((it, i) => {
           const isActive = active === it.id;
@@ -274,11 +277,15 @@ export function TocWidget({ content, lang }: Props) {
           );
         })}
       </ul>
-    </nav>
+    </div>
   );
 
   const renderGrid = () => (
-    <nav aria-label={title} className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+    <div
+      role="navigation"
+      aria-label={title}
+      className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1"
+    >
       {items.map((it, i) => {
         const isActive = active === it.id;
         return (
@@ -308,11 +315,11 @@ export function TocWidget({ content, lang }: Props) {
           </a>
         );
       })}
-    </nav>
+    </div>
   );
 
   const renderSidebar = () => (
-    <nav aria-label={title} className="p-2 max-h-[70vh] overflow-y-auto">
+    <div role="navigation" aria-label={title} className="p-2 max-h-[70vh] overflow-y-auto">
       <ul className="space-y-0.5">
         {items.map((it, i) => {
           const isActive = active === it.id;
@@ -356,7 +363,7 @@ export function TocWidget({ content, lang }: Props) {
           );
         })}
       </ul>
-    </nav>
+    </div>
   );
 
   const body =
@@ -377,7 +384,7 @@ export function TocWidget({ content, lang }: Props) {
         onClick={() => setOpen((v) => !v)}
         className="lg:hidden w-full flex items-center justify-between gap-3 px-4 py-3 rounded-[6px] border border-border bg-background hover:bg-muted/60 transition-colors"
         aria-expanded={open}
-        aria-controls="toc-body"
+        aria-controls={bodyId}
       >
         <span className="cms-toc-heading flex items-center gap-2 font-semibold">
           <MenuIcon className="w-4 h-4 text-primary" />
@@ -390,7 +397,7 @@ export function TocWidget({ content, lang }: Props) {
       </button>
 
       <div
-        id="toc-body"
+        id={bodyId}
         className={cn(
           "rounded-[6px] border border-border bg-background overflow-hidden",
           "mt-2 lg:mt-0",

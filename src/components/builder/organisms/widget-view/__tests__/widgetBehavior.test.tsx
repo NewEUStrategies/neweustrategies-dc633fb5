@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
+import { FILL_COLUMN_WIDGETS } from "@/components/builder/organisms/widget-view/frame";
 import { __openMotionGateForTests, __resetMotionGateForTests } from "@/lib/performance/motionGate";
 import type {
   WidgetNode,
@@ -188,6 +189,15 @@ describe("text", () => {
       dropCap: "on",
     });
     expect(container.textContent).toContain("Kolumny");
+  });
+
+  // Klasa podpina limit kolumn z arkusza: trzy kolumny na telefonie miały po 100 px.
+  it.each([
+    [1, 0],
+    [3, 1],
+  ])("%i kolumn(y): limit kolumn na telefonie %i raz(y)", (columns, count) => {
+    const { container } = renderNode("text", { html_pl: "<p>Kolumny</p>", columns });
+    expect(container.querySelectorAll(".cms-text-columns")).toHaveLength(count);
   });
 });
 
@@ -582,8 +592,25 @@ describe("hot-topic-bar", () => {
   });
 });
 
-describe("widget, który w użyciu zmienia rozmiar treści, trzyma szerokość kolumny", () => {
-  const TYPES = ["accordion", "feature-methodology", "feature-corridor-map"] as const;
+describe("widget bez własnej szerokości wypełnia kolumnę", () => {
+  // Treść ramki jest wyśrodkowana i zwinięta do zawartości. Kadr o proporcjach,
+  // siatka i mapa zawartości nie mają, więc miały zero pikseli szerokości.
+  const TYPES = [
+    // zmieniają rozmiar w użyciu
+    "accordion",
+    "feature-methodology",
+    "feature-corridor-map",
+    // nie mają własnej szerokości
+    "gallery",
+    "map",
+    "post-cover",
+    "video",
+    "web-stories-carousel",
+  ] as const;
+
+  it("lista typów jest pełna", () => {
+    expect([...FILL_COLUMN_WIDGETS].sort()).toEqual([...TYPES].sort());
+  });
 
   it.each(TYPES)("%s bez wyrównania", (type) => {
     const { container } = renderNode(type, {});
@@ -595,6 +622,19 @@ describe("widget, który w użyciu zmienia rozmiar treści, trzyma szerokość k
     const { container } = renderNode(type, {}, { style: { align: { desktop: "center" } } });
     const content = container.querySelector<HTMLElement>("[data-w-id] > div");
     expect(content?.style.width).toBe("100%");
+  });
+
+  it.each(TYPES)("%s w powłoce o ograniczonej szerokości", (type) => {
+    const { container } = renderNode(
+      type,
+      {},
+      { advanced: { contentMaxWidth: 480, contentAlign: "end" } },
+    );
+    const inner = container.querySelector<HTMLElement>("[data-w-id] > div");
+    expect(inner?.style.maxWidth).toBe("480px");
+    expect(inner?.style.marginLeft).toBe("auto");
+    // Wyrównanie przesuwa powłokę; treść w środku zostaje na jej całej szerokości.
+    expect(inner?.style.alignItems).toBe("");
   });
 
   it("pozostałe widgety dalej mają szerokość treści", () => {

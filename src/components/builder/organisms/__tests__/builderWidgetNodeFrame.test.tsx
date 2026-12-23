@@ -298,7 +298,7 @@ describe("BuilderWidgetNode - wartości per instancja zostają inline i wygrywaj
       .join("\n");
     const widths = [...source.matchAll(/\[data-widget-layout="block"\]\s*\{\s*width:\s*([^;]+);/g)];
     expect(widths.map(([, value]) => value.replace(/\s/g, ""))).toEqual(
-      Array(4).fill("var(--widget-phone-width,100%)!important"),
+      Array(3).fill("var(--widget-phone-width,100%)!important"),
     );
   });
 

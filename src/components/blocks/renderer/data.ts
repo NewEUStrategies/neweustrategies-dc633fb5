@@ -4,8 +4,9 @@
 // warstwy atoms / molecules / organisms miały jedno źródło prawdy.
 
 import type { CSSProperties } from "react";
-import type { Block, Json } from "@/lib/blocks/types";
+import type { Block, BlockType, Json } from "@/lib/blocks/types";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { cn } from "@/lib/utils";
 import { slugifyAnchor } from "@/lib/content/anchorSlug";
 import { linkHref } from "@/lib/content/linkAddress";
 
@@ -94,6 +95,41 @@ export function alignClass(block: Block): string {
   if (a === "wide") return "mx-auto w-full max-w-5xl";
   if (a === "full") return "w-full";
   return "";
+}
+
+/** Tekst artykułu i przerwy: odstępy ustala sama treść. */
+const TEXT_BLOCKS: ReadonlySet<BlockType> = new Set([
+  "paragraph",
+  "heading",
+  "list",
+  "quote",
+  "html",
+  "separator",
+  "spacer",
+  "page-break",
+  "read-more",
+]);
+
+/** Bloki, w których stoi tekst artykułu. */
+const TEXT_CONTAINERS: ReadonlySet<BlockType> = new Set([
+  "table",
+  "spoiler",
+  "columns",
+  "group",
+  "row",
+  "stack",
+  "grid",
+]);
+
+/**
+ * Klasy elementu bloku: wyrównanie oraz
+ * - `cms-block` - blok stoi od sąsiadów w odstępie akapitu, jeśli nie ma własnego (`styles.css`);
+ * - `cms-composed` - blok ma własny układ (karta, hero, formularz), więc odstępy akapitów,
+ *   nagłówków i list artykułu nie działają w jego wnętrzu (`ARTICLE_TEXT_ONLY`).
+ */
+export function blockClass(block: Block): string {
+  if (TEXT_BLOCKS.has(block.type)) return alignClass(block);
+  return cn(alignClass(block), "cms-block", !TEXT_CONTAINERS.has(block.type) && "cms-composed");
 }
 
 /** Atrybuty elementu bloku, przy którym nadpisano odstęp w opcjach. */

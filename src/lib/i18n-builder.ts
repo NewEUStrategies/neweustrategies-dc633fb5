@@ -8,6 +8,8 @@ const pl = {
     canvasHint: {
       loadFailed: "Nie udało się wczytać danych tego widgetu. Odśwież podgląd za chwilę.",
       menuEmpty: "To menu jest puste. Dodaj pozycje w Wygląd → Menu.",
+      tocEmpty:
+        "Na tej stronie nie ma jeszcze nagłówków. Spis treści wypełni się sam, gdy je dodasz.",
       menuLoadFailed: "Nie udało się wczytać menu. Odśwież podgląd za chwilę.",
       megaMenuCategory: "Wybierz kategorię dla tej kolumny.",
       megaMenuCategoryGone:
@@ -1601,6 +1603,8 @@ const en: typeof pl = {
     canvasHint: {
       loadFailed: "This widget's data could not be loaded. Refresh the preview in a moment.",
       menuEmpty: "This menu is empty. Add items in Appearance → Menu.",
+      tocEmpty:
+        "This page has no headings yet. The table of contents fills itself once you add them.",
       menuLoadFailed: "The menu could not be loaded. Refresh the preview in a moment.",
       megaMenuCategory: "Pick a category for this column.",
       megaMenuCategoryGone:

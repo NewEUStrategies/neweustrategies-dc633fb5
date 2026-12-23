@@ -270,7 +270,7 @@ export function LoginPopup({ request }: { request?: LoginPopupOptions }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 label={t("authForms.passwordLabel")}
-                className="pr-11"
+                className="pr-11!"
               />
               <button
                 type="button"

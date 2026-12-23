@@ -67,7 +67,7 @@ export function HomeBuilderContent({
       {/* `lcpOwner`: kanwa strony głównej jest GŁÓWNĄ treścią strony, więc to
           ona wyznacza kandydata LCP (P1.4) - jedyny obraz eager/high
           z `data-lcp-candidate`; preload tego samego obrazu emituje trasa. */}
-      <BuilderRenderer doc={doc} lang={lang} stream lcpOwner />
+      <BuilderRenderer doc={doc} lang={lang} stream lcpOwner deviceFromWindow />
       {footnotes.length > 0 && (
         <div className="max-w-page-[1400px] mx-auto px-4 lg:px-8">
           <FootnotesList notes={footnotes} lang={lang} />

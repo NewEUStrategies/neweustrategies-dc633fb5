@@ -56,8 +56,8 @@ export const renderColumns: BlockRenderer = ({ block, cls, renderChildren }) => 
   const right = readChildBlocks(block.data, "right");
   return (
     <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 not-prose ${cls}`}>
-      <div className="prose dark:prose-invert max-w-none">{renderChildren(left)}</div>
-      <div className="prose dark:prose-invert max-w-none">{renderChildren(right)}</div>
+      <div className="cms-flow prose dark:prose-invert max-w-none">{renderChildren(left)}</div>
+      <div className="cms-flow prose dark:prose-invert max-w-none">{renderChildren(right)}</div>
     </div>
   );
 };
@@ -75,7 +75,7 @@ export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
         ? "flex flex-col gap-4"
         : layout === "grid"
           ? "grid grid-cols-1 md:grid-cols-2 gap-4"
-          : "";
+          : "cms-flow";
   return (
     <div
       className={`not-prose rounded-lg ${layoutCls} ${cls}`}

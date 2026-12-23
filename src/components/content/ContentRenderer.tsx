@@ -85,7 +85,13 @@ export function ContentRenderer({
 
   if (engine === "builder") {
     const tree = (
-      <BuilderRenderer doc={builderDoc} lang={lang} stream={stream} lcpOwner={lcpOwner} />
+      <BuilderRenderer
+        doc={builderDoc}
+        lang={lang}
+        stream={stream}
+        lcpOwner={lcpOwner}
+        deviceFromWindow
+      />
     );
     return currentPostCtx ? (
       <CurrentPostProvider value={currentPostCtx}>{tree}</CurrentPostProvider>

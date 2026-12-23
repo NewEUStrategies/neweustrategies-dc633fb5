@@ -7,6 +7,7 @@ import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
 import { defaultPostLayoutSettings, type PostLayoutSettings } from "@/lib/postLayouts";
 import { StyleSink } from "@/components/theme/StyleSink";
 import { useInteractionOrQuiet } from "@/lib/performance/interactionOrQuiet";
+import { ARTICLE_TEXT_ONLY } from "@/lib/theme/fontSizes";
 
 /** Jedna instancja defaultów - `defaultPostLayoutSettings()` tworzy nowy obiekt. */
 const DEFAULT_SETTINGS: PostLayoutSettings = defaultPostLayoutSettings();
@@ -16,18 +17,20 @@ function num(px: number | null | undefined, fallback: string) {
 }
 
 /**
- * Odstęp między akapitami treści wpisu (`data-reading="article"` na
- * `.article-body`, `$.tsx`) - ta sama zmienna `--cms-paragraph-spacing` co
- * builder wyżej, więc jedna wartość z /admin/content-area rządzi oboma.
+ * Odstęp między blokami tekstu - we wpisie, na stronie CMS oraz w kolumnach i
+ * grupach (`cms-flow`). Jedna wartość z /admin/content-area
+ * (`--cms-paragraph-spacing`) rządzi akapitami, pozostałymi blokami
+ * (`.cms-block` w `styles.css`), builderem i kanwą.
  * `data-block-type` niosą tylko bloki `paragraph` i `html` (`div` bez
  * marginesu, `renderer/atoms.tsx`), więc odstęp stoi między sąsiednimi blokami
- * tekstu; pusty blok (`data-block-empty`: białe znaki, `&nbsp;`, `<br>`) znika
- * i nie dokłada drugiego odstępu. Widget `text` buildera: preflight zeruje
- * marginesy `<p>`. Komentarze CSS zostają tutaj, nie w szablonie - bramka wagi
- * dokumentu liczy bajty komentarzy w `<style>` (`inlineCssCommentBytes`).
+ * tekstu, także rozdzielonymi niewidoczną granicą zajawki z WordPressa; pusty
+ * blok (`data-block-empty`: białe znaki, `&nbsp;`, `<br>`) znika i nie dokłada
+ * drugiego odstępu. Widget `text` buildera: preflight zeruje marginesy `<p>`.
+ * Komentarze CSS zostają tutaj, nie w szablonie - bramka wagi dokumentu liczy
+ * bajty komentarzy w `<style>` (`inlineCssCommentBytes`).
  */
-const ARTICLE_SPACING_CSS = `[data-reading="article"] .blocks-content > [data-block-type] + [data-block-type] { margin-top: var(--cms-paragraph-spacing); }
-[data-reading="article"] .blocks-content > [data-block-empty] { display: none; }
+const BLOCK_SPACING_CSS = `:is(.blocks-content, .cms-flow) > :is([data-block-type], .read-more, .page-break) + [data-block-type] { margin-top: var(--cms-paragraph-spacing); }
+.blocks-content [data-block-empty] { display: none; }
 [data-reading="article"] .cms-elementor-richtext > p:not(:last-child) { margin-bottom: var(--cms-paragraph-spacing); }`;
 
 /**
@@ -77,12 +80,12 @@ function contentAreaCss(s: PostLayoutSettings): string {
 .blocks-content .awpa-avatar, .post-content .awpa-avatar, .single-post-content .awpa-avatar { max-width: 80px !important; max-height: 80px !important; }
 /* Tylko akapity - odstępy list i cytatów pochodzą z tokenów motywu
    (--sp-list / --sp-blockquote), żeby nie było dwóch źródeł prawdy. */
-.post-content p, .blocks-content p, .single-post-content p { margin-bottom: ${s.paragraph_spacing_rem || 1.5}rem; }
+.post-content p, .blocks-content p${ARTICLE_TEXT_ONLY}, .single-post-content p { margin-bottom: ${s.paragraph_spacing_rem || 1.5}rem; }
 /* Kanwa bloków: Enter tworzy nowy blok akapitu, a odstęp między akapitami ma
    być IDENTYCZNY z odstępem na stronie (paragraph_spacing_rem). Sąsiednie
    wiersze kanwy mają już 2 x 0,5rem własnego odstępu. */
-[data-builder-renderer], [data-reading="article"] { --cms-paragraph-spacing: ${s.paragraph_spacing_rem || 1.5}rem; }
-${ARTICLE_SPACING_CSS}
+:root { --cms-paragraph-spacing: ${s.paragraph_spacing_rem || 1.5}rem; }
+${BLOCK_SPACING_CSS}
 .block-canvas > [data-block-type="paragraph"] + :is([data-block-type="paragraph"], [data-block-type="list"], [data-block-type="html"]) {
   margin-top: max(0px, var(--cms-paragraph-spacing) - 1rem);
 }

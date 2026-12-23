@@ -11,7 +11,7 @@ import { cloneElement, isValidElement, type CSSProperties, type ReactNode } from
 import type { Block, BlockType } from "@/lib/blocks/types";
 import { cn } from "@/lib/utils";
 import type { BlockLang, BlockRenderContext, BlockRenderer } from "./context";
-import { alignClass, blockSpacing, hasOwnTop, type BlockSpacing } from "./data";
+import { blockClass, blockSpacing, hasOwnTop, type BlockSpacing } from "./data";
 import { useAnchorScope } from "@/lib/footnotes/anchorScope";
 import { useBlocksAuthoring } from "./authoring";
 import {
@@ -266,7 +266,7 @@ export function BlockView({
   const list = allBlocks ?? [];
   const ctx: BlockRenderContext = {
     block,
-    cls: alignClass(block),
+    cls: blockClass(block),
     fnHtml,
     lang,
     postId,

@@ -82,6 +82,8 @@ import { HydrationIsland, islandChunksFor } from "@/lib/performance/hydrationIsl
 import { firstFrameVideoSrc, useGatedVideoAutoplay } from "@/lib/performance/motionGate";
 import {
   createViewportDeviceSource,
+  getViewportDevice,
+  subscribeViewportDevice,
   useRendererDevice,
   type ViewportDeviceSource,
 } from "@/lib/performance/viewportDevice";
@@ -231,6 +233,14 @@ interface Props {
    * miejsce (`estimateChromeColumnHeight`) - patrz `ChromeReserveContext`.
    */
   chrome?: boolean;
+  /**
+   * TREŚĆ STRONY: o urządzeniu decyduje okno, tymi samymi progami co `@media`
+   * i przełącznik urządzeń w kanwie. Kolumna artykułu ma 760-840 px, więc
+   * mierzona szerokość dawała na komputerze ustawienia tabletu albo telefonu:
+   * „Ukryj na komputerze" pokazywało element, a „Ukryj na tablecie" go chowało.
+   * Popup i podglądy w panelu dalej mierzą swój kontener.
+   */
+  deviceFromWindow?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -367,6 +377,7 @@ export function BuilderRenderer({
   editorPreview = false,
   chrome = false,
   lcpOwner = false,
+  deviceFromWindow = false,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   // Pierwszy render MUSI byc deterministyczny (desktop-first), inaczej SSR
@@ -437,15 +448,20 @@ export function BuilderRenderer({
       deviceSource.publish(device);
       return;
     }
-    const el = rootRef.current;
-    const updateWidth = (width: number) => {
-      const next = deviceForWidth(width);
+    const apply = (next: Device) => {
       // Wyspy sekcji dostają tę samą klasę z tego samego pomiaru; ich lustro
       // też idzie w przejściu, więc oba przejścia zatwierdzają się razem.
       deviceSource.publish(next);
       // Preserve pending SSR widget boundaries during viewport corrections.
       startTransition(() => setViewportDevice(next));
     };
+    const windowDevice = deviceFromWindow ? getViewportDevice() : null;
+    if (windowDevice) {
+      apply(windowDevice);
+      return subscribeViewportDevice(apply);
+    }
+    const el = rootRef.current;
+    const updateWidth = (width: number) => apply(deviceForWidth(width));
     // CSS handles the first responsive paint. Reading clientWidth after
     // React's DOM writes forced layout in every nested renderer. Observe the
     // computed size instead; this also handles narrow editor preview frames.
@@ -467,7 +483,7 @@ export function BuilderRenderer({
       window.removeEventListener("resize", onWindowResize);
       ro?.disconnect();
     };
-  }, [device, deviceSource]);
+  }, [device, deviceFromWindow, deviceSource]);
 
   const effectiveDevice = device ?? viewportDevice;
 

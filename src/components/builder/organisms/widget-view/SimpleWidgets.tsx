@@ -1169,6 +1169,7 @@ export function renderSimpleWidget(
             if (variant === "masonry") {
               return (
                 <div
+                  data-widget-grid={cols}
                   style={{
                     columnCount: cols,
                     columnGap: gap === "lg" ? "1.5rem" : gap === "md" ? "1rem" : "0.5rem",
@@ -1193,7 +1194,7 @@ export function renderSimpleWidget(
             if (variant === "polaroid") {
               return (
                 <div
-                  data-widget-grid
+                  data-widget-grid={cols}
                   className={`grid ${gapCls}`}
                   style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
                 >
@@ -1215,7 +1216,7 @@ export function renderSimpleWidget(
             }
             return (
               <div
-                data-widget-grid
+                data-widget-grid={cols}
                 className={`grid ${gapCls}`}
                 style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
               >

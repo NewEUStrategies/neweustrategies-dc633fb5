@@ -2149,10 +2149,13 @@ html body[data-scroll-locked] {
 /* Widget grids: collapse to fewer columns on small viewports so tiles stay
    large and readable. Inline `grid-template-columns: repeat(N, 1fr)` set on
    the widget needs !important to be overridden. `cms-mobile-hscroll` opts
-   into a horizontal scroller instead and is left untouched. */
+   into a horizontal scroller instead and is left untouched. `column-count`
+   is the same limit for the masonry gallery and text columns. */
 @media (max-width: 767px) {
+  .cms-text-columns,
   [data-widget-grid]:not(.cms-mobile-hscroll) {
     grid-template-columns: minmax(0, 1fr) !important;
+    column-count: 1 !important;
   }
 }
 
@@ -2161,16 +2164,23 @@ html body[data-scroll-locked] {
 span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge] {
   font-size: var(--unread-badge-fs, 6px) !important;
 }
+/* Tablet: najwyżej dwie kolumny. Siatka z jedną zostaje przy jednej. */
 @media (min-width: 768px) and (max-width: 1023px) {
-  [data-widget-grid]:not(.cms-mobile-hscroll) {
+  .cms-text-columns,
+  [data-widget-grid]:not(.cms-mobile-hscroll, [data-widget-grid="1"]) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-count: 2 !important;
   }
 }
-[data-builder-renderer][data-device="mobile"] [data-widget-grid]:not(.cms-mobile-hscroll) {
+[data-builder-renderer][data-device="mobile"]
+  :is(.cms-text-columns, [data-widget-grid]:not(.cms-mobile-hscroll)) {
   grid-template-columns: minmax(0, 1fr) !important;
+  column-count: 1 !important;
 }
-[data-builder-renderer][data-device="tablet"] [data-widget-grid]:not(.cms-mobile-hscroll) {
+[data-builder-renderer][data-device="tablet"]
+  :is(.cms-text-columns, [data-widget-grid]:not(.cms-mobile-hscroll, [data-widget-grid="1"])) {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-count: 2 !important;
 }
 
 /* Mobile: horizontal scroll for grid widgets (post-list etc.) */
@@ -2787,12 +2797,17 @@ select option {
   max-width: 100%;
   overflow-x: clip;
 }
-[data-builder-renderer] * {
-  min-width: 0;
-}
-[data-builder-renderer] :is(video, iframe, svg, canvas, object) {
-  max-width: 100%;
-  height: auto;
+/* W warstwie bazowej, żeby klasa rozmiaru z widgetu wygrywała. Bez warstwy
+   mapa i film z YouTube miały 150 px wysokości, a karty Web Stories 2 px
+   szerokości. */
+@layer base {
+  [data-builder-renderer] * {
+    min-width: 0;
+  }
+  [data-builder-renderer] :is(video, iframe, svg, canvas, object) {
+    max-width: 100%;
+    height: auto;
+  }
 }
 [data-builder-renderer] img {
   max-width: 100%;
@@ -3072,88 +3087,6 @@ select option {
    must already match before ResizeObserver/hydration; the device selectors
    below also support a narrow editor canvas inside a wide browser window. */
 @media (max-width: 767px) {
-  [data-builder-renderer] [data-col-id] {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    padding: 8px !important;
-  }
-  [data-builder-renderer] [data-widget-id] {
-    max-width: 100% !important;
-  }
-  [data-builder-renderer] [data-widget-id][data-widget-layout="block"] {
-    width: var(--widget-phone-width, 100%) !important;
-  }
-  [data-builder-renderer] [data-widget-id][data-widget-layout="inline"] {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 100%;
-  }
-  [data-builder-renderer] [data-col-id] > .flex {
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    row-gap: 8px !important;
-    column-gap: 8px !important;
-    width: 100% !important;
-  }
-  /* Mobile fluid imagery: only shrink images that don't already declare a fixed
-     crop (object-cover/object-fill) or an explicit height utility. Post-list
-     covers, slider tiles, and hero backgrounds keep their constrained aspect
-     ratio; only logos and free-flowing media auto-scale. */
-  [data-builder-renderer]
-    img:not([class*="object-cover"]):not([class*="object-fill"]):not([class*="h-"]):not(
-      [data-fill-image]
-    ),
-  [data-builder-renderer] svg:not([class*="h-"]) {
-    max-width: 100% !important;
-    height: auto !important;
-    object-fit: contain !important;
-  }
-  [data-builder-renderer] img:is([class*="object-cover"], [class*="object-fill"]) {
-    max-width: 100% !important;
-  }
-  [data-builder-renderer] img[data-fill-image] {
-    max-width: 100% !important;
-    width: 100% !important;
-    height: 100% !important;
-  }
-  [data-builder-renderer] [data-widget-id] figure {
-    width: 100% !important;
-    align-items: center !important;
-  }
-  [data-builder-renderer] :is(a, button) {
-    white-space: normal !important;
-    overflow-wrap: break-word;
-    word-break: normal;
-    hyphens: manual;
-    -webkit-hyphens: manual;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    max-width: 100% !important;
-  }
-  [data-builder-renderer] nav :is(ul, ol),
-  [data-builder-renderer] [role="menubar"] {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 6px 12px !important;
-    width: 100% !important;
-    padding: 0 !important;
-  }
-  [data-builder-renderer] nav li,
-  [data-builder-renderer] [role="menubar"] > * {
-    width: auto !important;
-    text-align: center !important;
-  }
-  [data-builder-renderer] nav a {
-    display: inline-flex !important;
-    padding: 4px 6px !important;
-  }
   [data-builder-renderer] h1:not(.cms-post-title) {
     font-size: min(var(--cms-heading-size, 100vw), clamp(1.4rem, 7vw, 2rem)) !important;
     line-height: 1.15 !important;
@@ -3207,8 +3140,6 @@ select option {
 }
 
 /* Wyszukiwarka w nagłówku musi mieć wystarczająco długie pole tekstowe.
-   Globalny reset `[data-builder-renderer] * { min-width: 0; }` ma wyższą
-   specyficzność niż atom Tailwinda, dlatego wymuszamy min-width tutaj.
    Wartość `min(..., 100%)` pilnuje, aby na wąskich kolumnach nie wystawała. */
 [data-builder-renderer] .builder-search-widget {
   min-width: min(220px, 100%);
@@ -5151,7 +5082,7 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   /* H2 w treści: ok. 2em nad, 0,6em pod. */
   [data-reading="article"][data-reading]
     :is(.blocks-content, .single-post-content, .cms-elementor-richtext)
-    h2 {
+    h2:where(:not(.cms-composed *), .cms-composed .prose *) {
     margin-top: 2em;
     margin-bottom: 0.6em;
   }
@@ -5173,6 +5104,20 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
      (i nawigacja serii - też `nav`) oraz przypisy trasy - w kolumnie tekstu. */
   [data-reading="article"] > :is(.key-takeaways, nav, section) {
     margin-inline: max(0px, 50% - var(--article-measure) / 2);
+  }
+}
+/* Blok (obraz, tabela, karta) stoi od sąsiadów w odstępie akapitu. Warstwa: margines z klas bloku
+   (`my-6`) i motywu wygrywa. `.cms-flow` = kolumna i grupa; wiersz, stos i siatka mają `gap`. */
+@layer components {
+  :is(.blocks-content, .cms-flow) > .cms-block,
+  :is(.blocks-content, .cms-flow) > [data-block-frame] > .cms-block {
+    margin-block: var(--cms-paragraph-spacing);
+  }
+  :is(.blocks-content, .cms-flow) > :is(.cms-block:first-child, :is(h2, h3, h4) + .cms-block) {
+    margin-top: 0;
+  }
+  :is(.blocks-content, .cms-flow) > .cms-block:last-child {
+    margin-bottom: 0;
   }
 }
 /* Odstęp wpisany w opcjach bloku ZASTĘPUJE zwykły odstęp treści. Marginesy

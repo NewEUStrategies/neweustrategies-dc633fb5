@@ -257,6 +257,13 @@ function lineHeightRulesCss(): string {
 }
 
 /**
+ * Zawęża regułę odstępu do tekstu artykułu. Blok z własnym układem (`cms-composed`: karta, hero,
+ * formularz) sam rozstawia tytuł i opis - odstęp przed śródtytułem dokładał w nim do 118 px pustego
+ * miejsca. Tekst formatowany w takim bloku (`.prose`) zostaje tekstem artykułu.
+ */
+export const ARTICLE_TEXT_ONLY = ":where(:not(.cms-composed *),.cms-composed .prose *)";
+
+/**
  * Reguły odstępów treści. Podwojona specyficzność klas, żeby wygrać z
  * <ContentAreaStyle/> (margin-bottom list/cytatów) niezależnie od kolejności
  * montowania <style> w <head>. Canvas buildera dostaje te same wartości,
@@ -265,17 +272,17 @@ function lineHeightRulesCss(): string {
 function spacingRulesCss(): string {
   return [
     `.post-content.post-content :is(h1,h2,h3,h4,h5,h6),`,
-    `.blocks-content.blocks-content :is(h1,h2,h3,h4,h5,h6),`,
+    `.blocks-content.blocks-content :is(h1,h2,h3,h4,h5,h6)${ARTICLE_TEXT_ONLY},`,
     `.single-post-content.single-post-content :is(h1,h2,h3,h4,h5,h6),`,
     `.block-canvas > [data-block-type="heading"]`,
     `{margin-top:var(--sp-heading-top);margin-bottom:var(--sp-heading-bottom);}`,
     `.post-content.post-content :is(ul,ol),`,
-    `.blocks-content.blocks-content :is(ul,ol),`,
+    `.blocks-content.blocks-content :is(ul,ol)${ARTICLE_TEXT_ONLY},`,
     `.single-post-content.single-post-content :is(ul,ol),`,
     `.block-canvas > [data-block-type="list"]`,
     `{margin-bottom:var(--sp-list);}`,
     `.post-content.post-content blockquote,`,
-    `.blocks-content.blocks-content blockquote,`,
+    `.blocks-content.blocks-content blockquote${ARTICLE_TEXT_ONLY},`,
     `.single-post-content.single-post-content blockquote,`,
     `.block-canvas > [data-block-type="quote"]`,
     `{margin-top:var(--sp-blockquote);margin-bottom:var(--sp-blockquote);}`,

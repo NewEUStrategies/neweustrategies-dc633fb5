@@ -41,7 +41,9 @@ export const FieldBox = forwardRef<HTMLInputElement, FieldBoxProps>(function Fie
         /* Spacer, gdy pole nie ma własnej podpowiedzi: `:placeholder-shown`
            musi pozostać prawdziwe, bo na nim stoi cała mechanika pływania. */
         placeholder={placeholder?.trim() ? placeholder : " "}
-        className={`input${trailing ? " pr-11" : ""}`}
+        /* `!`, bo arkusz pól ustawia wcięcie z `!important` i długie hasło
+           wchodziło pod przycisk. */
+        className={`input${trailing ? " pr-11!" : ""}`}
       />
       <label htmlFor={id} className="user-label">
         {label}

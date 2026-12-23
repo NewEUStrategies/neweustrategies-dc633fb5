@@ -443,6 +443,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           ? "flex-start"
           : undefined;
   const hasInnerShell = Boolean(innerMaxWidth || innerGap || innerAlignItems);
+  const fillsColumn = FILL_COLUMN_WIDGETS.has(node.type);
   const innerShellStyle: CSSProperties | undefined = hasInnerShell
     ? {
         display: "flex",
@@ -452,7 +453,9 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         marginInline: advContentAlign === "center" ? "auto" : undefined,
         marginLeft: advContentAlign === "end" ? "auto" : undefined,
         marginRight: advContentAlign === "start" ? "auto" : undefined,
-        alignItems: innerAlignItems,
+        // Treść bez własnej szerokości wypełnia powłokę. Wyrównanie przesuwa
+        // samą powłokę (marginesy wyżej), inaczej mapa zwinęłaby się do zera.
+        alignItems: fillsColumn ? undefined : innerAlignItems,
         gap: innerGap,
         minWidth: 0,
         boxSizing: "border-box",
@@ -482,7 +485,6 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
   const isStructuralWidthWidget = node.type === "divider" || node.type === "spacer";
   const allowsFloatingChrome = node.type === "account-link";
   const isSearchButton = node.type === "search-button";
-  const fillsColumn = FILL_COLUMN_WIDGETS.has(node.type);
   const needsAlignShrinkWrap =
     Boolean(styleAlignItems) && !innerShellStyle && !isStructuralWidthWidget;
   const alignShrinkWrapStyle: CSSProperties | undefined = needsAlignShrinkWrap
@@ -528,7 +530,10 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         style={{
           display: "flex",
           flexDirection: "column",
-          alignItems: styleAlignItems ?? (fillsColumn ? "stretch" : "var(--nes-col-align, center)"),
+          // Powłoka treści o ograniczonej szerokości też wymaga wyrównania.
+          alignItems:
+            styleAlignItems ??
+            (fillsColumn && !innerShellStyle ? "stretch" : "var(--nes-col-align, center)"),
           justifyContent: isCompactWidget ? "center" : "flex-start",
           width: "100%",
           minWidth: 0,
@@ -555,7 +560,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
             style={
               // When "Wyrównanie treści" (contentAlign) isn't set, let the top-level
               // "Wyrównanie" dropdown drive the inner shell alignment too.
-              innerAlignItems || !styleAlignItems
+              innerAlignItems || !styleAlignItems || fillsColumn
                 ? innerShellStyle
                 : { ...innerShellStyle, alignItems: styleAlignItems }
             }
@@ -902,7 +907,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       // - marker na zewnątrz (list-style-position: outside) + pl-5 (marker poza kolumną tekstu, jedno spójne wcięcie)
       // - zagnieżdżone listy: bez dodatkowego pl (dziedziczą pl-5 z reguły ogólnej),
       //   zmienia się tylko kształt markera (circle/lower-alpha).
-      const proseCls = `cms-rich-content cms-elementor-richtext prose prose-sm max-w-none [&_*]:text-inherit [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 [&_h2]:font-semibold [&_h3]:font-semibold [&_a]:underline ${dropCap ? "first-letter:float-left first-letter:text-5xl first-letter:font-display first-letter:mr-2 first-letter:leading-none" : ""}`;
+      const proseCls = `cms-rich-content cms-elementor-richtext prose prose-sm max-w-none [&_*]:text-inherit [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 [&_h2]:font-semibold [&_h3]:font-semibold [&_a]:underline ${cols > 1 ? "cms-text-columns" : ""} ${dropCap ? "first-letter:float-left first-letter:text-5xl first-letter:font-display first-letter:mr-2 first-letter:leading-none" : ""}`;
       const colStyle =
         cols > 1 ? ({ columnCount: cols, columnGap: "1.5rem" } as CSSProperties) : undefined;
       // Multi-paragraph HTML (po Enterze pojawia się kolejny <p>) MUSI zachować

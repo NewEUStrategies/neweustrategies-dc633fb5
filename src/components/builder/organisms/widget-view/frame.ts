@@ -22,14 +22,24 @@ export const DEFAULT_WIDGET_WIDTH_BY_DEVICE: Record<Device, string> = {
 };
 export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "divider"]);
 /**
- * Treść widgetu jest domyślnie wyśrodkowana i tak szeroka, jak wymaga. Te trzy
- * zmieniały przez to szerokość w użyciu: akordeon i metodologia po otwarciu,
- * a mapa mierzy ramkę, która sama czeka na mapę.
+ * Treść widgetu jest domyślnie wyśrodkowana i tak szeroka, jak wymaga. Te typy
+ * wypełniają kolumnę, bo:
+ *  - akordeon i metodologia zmieniały szerokość po otwarciu, a mapa korytarzy
+ *    mierzy ramkę, która sama czeka na mapę;
+ *  - pozostałe nie mają własnej szerokości (kadr o proporcjach, siatka
+ *    `minmax(0, 1fr)`, przewijany rząd). Przy wyrównaniu „automatycznym"
+ *    mapa, galeria i okładka wpisu zwijały się do zera, a film z YouTube
+ *    do domyślnych 300 px ramki.
  */
 export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
   "accordion",
   "feature-methodology",
   "feature-corridor-map",
+  "gallery",
+  "map",
+  "post-cover",
+  "video",
+  "web-stories-carousel",
 ]);
 export const COMPACT_WIDGET_MIN_HEIGHT = 0;
 export const COMPACT_ICON_BOX_SIZE = 40;

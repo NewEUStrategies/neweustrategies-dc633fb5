@@ -203,7 +203,7 @@ function PasswordField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         label={label}
-        className={withToggle ? "pr-11" : undefined}
+        className={withToggle ? "pr-11!" : undefined}
       />
       {withToggle && (
         <button

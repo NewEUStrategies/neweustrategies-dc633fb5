@@ -87,6 +87,13 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     hidden: [{ variant: "list" }],
   },
   {
+    widget: "gallery",
+    keys: ["columns"],
+    why: "karuzela ma stala szerokosc kadru, wiec liczba kolumn jej nie zmienia",
+    visible: [{}, { variant: "grid" }, { variant: "masonry" }, { variant: "polaroid" }],
+    hidden: [{ variant: "carousel" }],
+  },
+  {
     widget: "post-author-card",
     keys: ["showSocial"],
     why: "uklad w jednej linii nie ma miejsca na linki spolecznosciowe",
@@ -156,13 +163,6 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     why: "kolor tla w kazdym z trzech wariantow, ktore realnie maja tlo",
     visible: [{ variant: "primary" }, { variant: "soft" }, { variant: "outline" }],
     hidden: [{}, { variant: "gradient" }, { variant: "ghost" }, { variant: "link" }],
-  },
-  {
-    widget: "button",
-    keys: ["btnTextColor"],
-    why: "kolor tekstu wszedzie POZA gradientem (takze przy pustej tresci)",
-    visible: [{}, { variant: "primary" }, { variant: "ghost" }],
-    hidden: [{ variant: "gradient" }],
   },
   {
     widget: "button",
@@ -669,6 +669,13 @@ const CASES: ReadonlyArray<VisibilityCase> = [
       visible: [{ bgImage: "/a.jpg" }, { bgImageMobile: "/b.jpg" }],
       hidden: [{}, { bgImage: "", bgImageMobile: "" }],
     },
+    {
+      widget,
+      keys: ["borderColor"],
+      why: "ramke rysuje tylko karta (uklad domyslny)",
+      visible: [{}, { variant: "" }, { variant: "card" }],
+      hidden: [{ variant: "flat" }],
+    },
   ]),
 
   // ---- widgety dynamiczne wpisu ----
@@ -895,6 +902,39 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     why: "grubosc i kolor linii, gdy linie sa wlaczone",
     visible: [{ gridBorders: "between" }, { gridBorders: "full" }],
     hidden: [{}, { gridBorders: "none" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["columnsDesktop", "columnsTablet", "columnsMobile"],
+    why: "pasek przewijany w bok nie ma kolumn",
+    visible: [{}, { scrollingMode: "none" }, { scrollingMode: "loadmore" }],
+    hidden: [{ scrollingMode: "carousel" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["columnGapPx"],
+    why: "odstep w poziomie: miedzy kolumnami albo pozycjami paska",
+    visible: [
+      { columnsDesktop: 2 },
+      { columnsTablet: 2 },
+      { columnsMobile: 2 },
+      { scrollingMode: "carousel" },
+    ],
+    hidden: [{}, { columnsDesktop: 1 }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["rowGapPx"],
+    why: "odstep wierszy siatki; jedna kolumna ma odstep pozycji",
+    visible: [{ columnsDesktop: 2 }, { columnsMobile: 2 }],
+    hidden: [{}, { columnsDesktop: 3, scrollingMode: "carousel" }],
+  },
+  {
+    widget: "rated-list",
+    keys: ["itemSpacingPx"],
+    why: "odstep pozycji w jednej kolumnie i po obu stronach linii miedzy nimi",
+    visible: [{}, { columnsDesktop: 2, gridBorders: "between" }],
+    hidden: [{ columnsDesktop: 2 }, { scrollingMode: "carousel" }],
   },
   {
     widget: "rated-list",

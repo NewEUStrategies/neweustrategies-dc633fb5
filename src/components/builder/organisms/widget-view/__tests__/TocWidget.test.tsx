@@ -4,6 +4,11 @@
 // slugify (NFKD-only) gubiła w środku wyrazu.
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import "@/test/i18nReal";
+import "@/lib/i18n-builder";
+import i18n from "@/lib/i18n";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import { TocWidget } from "../TocWidget";
 import type { WidgetContent } from "@/lib/builder/types";
 import type { Lang } from "../frame";
@@ -98,12 +103,51 @@ describe("TocWidget - autoscan z kanonicznymi kotwicami", () => {
     expect(window.location.hash).toBe("#wyzwania-malych-firm");
   });
 
-  it("renders the localized empty state when the page has no headings", () => {
-    renderWidget({}, "en");
-    expect(screen.getByText("No headings detected on this page.")).toBeInTheDocument();
-    cleanup();
-    renderWidget({}, "pl");
-    expect(screen.getByText("Brak nagłówków na tej stronie.")).toBeInTheDocument();
+  it("shows readers nothing when the page has no headings", async () => {
+    const { container } = renderWidget();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("explains the missing headings only in the editor canvas", async () => {
+    render(
+      <BuilderModeProvider mode="light">
+        <TocWidget content={{}} lang="pl" />
+      </BuilderModeProvider>,
+    );
+    expect(await screen.findByText(/^Na tej stronie nie ma jeszcze nagłówków\./)).toHaveAttribute(
+      "data-canvas-hint",
+    );
+    await i18n.changeLanguage("en");
+    expect(await screen.findByText(/^This page has no headings yet\./)).toBeInTheDocument();
+    await i18n.changeLanguage("pl");
+  });
+
+  it("keeps the place until the first scan instead of claiming there are no headings", () => {
+    const html = renderToString(<TocWidget content={{}} lang="pl" />);
+    expect(html).toContain("data-widget-toc");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html.replace(/<[^>]*>/g, "")).toBe("");
+  });
+
+  // Arkusz telefonu układa listy w `<nav>` jak menu strony: w rzędzie, na środku.
+  it.each(["list", "grid", "sidebar"])("is a navigation landmark without <nav> (%s)", (variant) => {
+    const { container } = renderWidget({ variant, items_pl: ["Pierwszy", "Drugi"] });
+    expect(container.querySelector("nav")).toBeNull();
+    expect(screen.getAllByRole("navigation").length).toBeGreaterThan(0);
+  });
+
+  it("gives every widget its own list id for the mobile toggle", () => {
+    render(
+      <>
+        <TocWidget content={{ items_pl: ["Pierwszy"] }} lang="pl" />
+        <TocWidget content={{ items_pl: ["Drugi"] }} lang="pl" />
+      </>,
+    );
+    const ids = [...document.querySelectorAll("[aria-controls]")].map((button) =>
+      button.getAttribute("aria-controls"),
+    );
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(document.getElementById(id ?? "")).not.toBeNull();
   });
 });
 

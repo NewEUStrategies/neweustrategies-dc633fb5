@@ -82,7 +82,7 @@ export function ReviewBlockView({
             <span className="text-[10px] uppercase tracking-wider opacity-90 mt-1">/ {scale}</span>
           </div>
         )}
-        <div className="flex-1 px-4 py-3 min-w-0">
+        <div className="flex-1 self-center px-4 py-3 min-w-0">
           {title && <h3 className="text-base font-semibold m-0">{title}</h3>}
           {overall !== null && (
             <p className="text-xs uppercase tracking-wider text-muted-foreground mt-0.5">
