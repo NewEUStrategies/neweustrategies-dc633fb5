@@ -209,7 +209,9 @@ describe("kierowanie i powody w kanwie", () => {
     elsewhere.unmount();
 
     renderWithQueryClient(
-      <CurrentPostProvider value={{ categories: [{ slug: "energia", name: "Energia" }] }}>
+      <CurrentPostProvider
+        value={{ kind: "post", categories: [{ slug: "energia", name: "Energia" }] }}
+      >
         <AdSlotById slotId={SLOT_ID} lang="pl" />
       </CurrentPostProvider>,
     );

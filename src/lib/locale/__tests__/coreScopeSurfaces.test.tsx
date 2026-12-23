@@ -36,7 +36,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import i18n from "@/lib/i18n";
 import { realT } from "@/test/i18nReal";
 import { maskComments, scanTranslationCalls, type KeyUsageKind } from "@/lib/ci/i18nKeyUsage";

@@ -312,7 +312,16 @@ describe("/preview/$token - widok czytelniczy szkicu", () => {
 describe("/preview/$token - bloki czytające dane wpisu", () => {
   it("autor, data, kategorie, tagi i okruszki są te same, które zobaczy czytelnik", async () => {
     h.fetchPostSurroundings.mockResolvedValue({
-      author: { id: "a1", display_name: "Anna Nowak", slug: "anna-nowak" },
+      author: {
+        id: "a1",
+        display_name: "Anna Nowak",
+        slug: "anna-nowak",
+        first_name: "Anna",
+        last_name: "Nowak",
+        avatar_url: null,
+        bio_pl: null,
+        bio_en: null,
+      },
       crumbs: [],
     });
     h.fetchPreviewPost.mockResolvedValue(
