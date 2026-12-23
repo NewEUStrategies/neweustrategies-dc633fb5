@@ -9,6 +9,7 @@
 // w ChoroplethMap, tą samą funkcją (`mapAspect`).
 import { useMemo, useState, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useHydrated } from "@tanstack/react-router";
 import type { CorridorMapConfig, FeatureLang } from "@/lib/features/types";
 import { pickBi } from "@/lib/features/types";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
@@ -56,15 +57,16 @@ export function CorridorMap({ config, lang, className }: Props) {
   const { ref: revealRef, state } = useRevealOnScroll<HTMLDivElement>(config.animate);
   const [active, setActive] = useState<ActiveMarker | null>(null);
 
-  const geo = useQuery({
-    ...geoAssetQueryOptions(config.region),
-    enabled: typeof window !== "undefined",
-  });
+  // Kontury bywają już w pamięci po innej mapie na stronie, a serwer ich nie ma.
+  // Pierwszy rysunek w przeglądarce musi być taki jak z serwera.
+  const hydrated = useHydrated();
+  const query = useQuery({ ...geoAssetQueryOptions(config.region), enabled: hydrated });
+  const geo = hydrated ? query.data : undefined;
 
   const highlight = useMemo(() => new Set(config.highlightCountries), [config.highlightCountries]);
 
   // Skala px-zasobu -> px-ekranu (viewBox ma stałą szerokość 960).
-  const projector = useMemo(() => makeGeoProjector(geo.data?.proj), [geo.data?.proj]);
+  const projector = useMemo(() => makeGeoProjector(geo?.proj), [geo?.proj]);
 
   if (config.corridors.length === 0 && config.markers.length === 0) {
     return (
@@ -79,9 +81,9 @@ export function CorridorMap({ config, lang, className }: Props) {
   // Ten sam aspekt, co w `ChoroplethMap`, i z tego samego miejsca: z `viewBox`
   // zasobu. Druga kopia tablicy stałych stała właśnie tutaj i była o jedno
   // przeoczenie od rozjazdu z pierwszą.
-  const aspect = mapAspect(config.region, geo.data);
+  const aspect = mapAspect(config.region, geo);
   const mapHeight = Math.round(width * aspect);
-  const viewW = geo.data ? Number(geo.data.viewBox.split(" ")[2]) || 960 : 960;
+  const viewW = geo ? Number(geo.viewBox.split(" ")[2]) || 960 : 960;
 
   const onMarkerMove = (e: PointerEvent<SVGCircleElement>, label: string) => {
     const host = e.currentTarget.ownerSVGElement?.parentElement;
@@ -141,22 +143,22 @@ export function CorridorMap({ config, lang, className }: Props) {
     >
       <div ref={revealRef} className={revealClassName(state)}>
         <div ref={widthRef} className="relative w-full" style={{ height: mapHeight }}>
-          {geo.isError ? (
+          {hydrated && query.isError ? (
             <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-muted/30 text-sm text-muted-foreground">
               {t.loadError}
             </div>
-          ) : geo.data ? (
+          ) : geo ? (
             <svg
               width={width}
               height={mapHeight}
-              viewBox={geo.data.viewBox}
+              viewBox={geo.viewBox}
               preserveAspectRatio="xMidYMid meet"
               role="img"
               aria-label={config.title || undefined}
               className="block nes-corridor-map"
             >
               <g className="neh-map-countries">
-                {geo.data.countries.map((c) => (
+                {geo.countries.map((c) => (
                   <path
                     key={c.id}
                     d={c.d}

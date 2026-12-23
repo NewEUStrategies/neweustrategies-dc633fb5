@@ -60,7 +60,8 @@ export function useMapGeometry(region: MapRegion, ids: readonly string[], active
     };
   }, [size, first, second, overview.data]);
   return {
-    data,
+    // Kontury bywają w pamięci po innej mapie, zanim ta przejmie HTML z serwera.
+    data: active ? data : undefined,
     isError: size ? primary.isError || comparison.isError : overview.isError,
     retry: () => {
       if (!size) void overview.refetch();
