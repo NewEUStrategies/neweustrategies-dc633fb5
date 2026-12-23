@@ -30,9 +30,9 @@ export function Toolbar({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="border-b border-border p-2 flex items-center justify-between gap-2 bg-card">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-border bg-card p-2">
       <EditorLangSwitch lang={lang} onLangChange={onLangChange} />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1" role="group" aria-label={t("builder.chrome.previewDevice")}>
           {(
             [

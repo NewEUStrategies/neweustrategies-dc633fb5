@@ -101,6 +101,14 @@ describe("Toolbar", () => {
     fireEvent.click(screen.getByLabelText("common.lang.en"));
     expect(props.onLangChange).toHaveBeenCalledWith("en");
   });
+
+  it("na wąskim ekranie zawija przyciski zamiast wypychać je poza pasek", () => {
+    toolbar();
+    const devices = screen.getByRole("group", { name: "builder.chrome.previewDevice" });
+    const middle = devices.parentElement;
+    expect(middle).toHaveClass("flex-wrap");
+    expect(middle?.parentElement).toHaveClass("flex-wrap");
+  });
 });
 
 describe("ChromeFrame", () => {
