@@ -1,11 +1,11 @@
 // POLE DANYCH MAPY W PANELU BUILDERA (`MapDataField`) I ARKUSZ MAPY
-// (`MapDataDialog`) - kontrakt PR2:
+// (`MapDataDialog`):
 //   * textarea przekłada wklejony ARKUSZ na format „ISO2; wartość" (kropka
 //     dziesiętna, nazwy krajów rozwiązane), a zwykły tekst wkleja się po
 //     staremu;
-//   * „Edytuj w arkuszu" otwiera siatkę mapy z podglądem; każda zmiana to
-//     JEDNA łatka (`setContentPatch`), a zamknięcie okna - także Escape'em -
-//     najpierw zatwierdza szkic komórki z fokusem;
+//   * „Otwórz arkusz" pokazuje siatkę mapy z podglądem; każda zmiana to JEDEN
+//     zapis, a zamknięcie okna - także Escape'em - najpierw zatwierdza szkic
+//     komórki z fokusem;
 //   * zmiana treści Z ZEWNĄTRZ (cofnięcie w historii buildera) przebudowuje
 //     siatkę, a echo własnego zapisu - nie.
 import { describe, expect, it, vi } from "vitest";
@@ -14,7 +14,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 import "@/lib/i18n-map-editor";
-import type { ContentPatch } from "@/lib/builder/schemas";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
 import type { GeoAsset } from "@/lib/charts/types";
 import { MapDataField } from "@/components/admin/builder/ui/molecules/MapDataField";
@@ -46,7 +45,6 @@ function klient(): QueryClient {
 /** Panel z prawdziwym stanem treści widgetu - zapis wraca jako nowa treść. */
 function zamontuj(opts: Opcje = {}) {
   const onChange = vi.fn<(v: string) => void>();
-  const setContentPatch = vi.fn<(p: ContentPatch) => void>();
   let ustaw: (v: string) => void = () => undefined;
   function Host() {
     const [data, setData] = useState(opts.value ?? "PL; 12\nDE; 30");
@@ -62,12 +60,6 @@ function zamontuj(opts: Opcje = {}) {
         region="europe"
         content={content}
         lang={opts.lang ?? "pl"}
-        setContent={() => undefined}
-        setContentPatch={(p) => {
-          setContentPatch(p);
-          const v = p.data;
-          if (typeof v === "string") setData(v);
-        }}
       />
     );
   }
@@ -76,7 +68,7 @@ function zamontuj(opts: Opcje = {}) {
       <Host />
     </QueryClientProvider>,
   );
-  return { onChange, setContentPatch, zewnetrzna: (v: string) => act(() => ustaw(v)), ...view };
+  return { onChange, zewnetrzna: (v: string) => act(() => ustaw(v)), ...view };
 }
 
 function wklej(cel: Element, s: { text?: string; html?: string }) {
@@ -93,7 +85,7 @@ function wklej(cel: Element, s: { text?: string; html?: string }) {
 }
 
 const otworz = async () => {
-  fireEvent.click(screen.getByRole("button", { name: "Edytuj w arkuszu" }));
+  fireEvent.click(screen.getByRole("button", { name: "Otwórz arkusz" }));
   return screen.findByRole("dialog", { name: "Arkusz danych mapy" });
 };
 
@@ -120,7 +112,7 @@ describe("textarea - wklejony arkusz zamienia się na „ISO2; wartość”", ()
   });
 });
 
-describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
+describe("„Otwórz arkusz” - siatka mapy z podglądem", () => {
   it("siatka czyta pole danych; nazwy krajów z zasobu regionu", async () => {
     zamontuj();
     const okno = await otworz();
@@ -137,8 +129,8 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
     expect(okno.querySelector(`[${CHART_GRID_ATTR}]`)).not.toBeNull();
   });
 
-  it("zmiana komórki to JEDNA łatka z kluczem danych", async () => {
-    const { setContentPatch } = zamontuj();
+  it("zmiana komórki to JEDEN zapis", async () => {
+    const { onChange } = zamontuj();
     const okno = await otworz();
     const kod = within(okno).getByRole("textbox", {
       name: "Kod albo nazwa kraju, wiersz 2",
@@ -146,12 +138,12 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
     fireEvent.focus(kod);
     fireEvent.change(kod, { target: { value: "Czechy" } });
     fireEvent.blur(kod);
-    expect(setContentPatch).toHaveBeenCalledTimes(1);
-    expect(setContentPatch).toHaveBeenCalledWith({ data: "PL; 12\nCZ; 30" });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("PL; 12\nCZ; 30");
   });
 
   it("Escape zamyka okno, ale NAJPIERW zatwierdza wpisaną liczbę", async () => {
-    const { setContentPatch } = zamontuj();
+    const { onChange } = zamontuj();
     const okno = await otworz();
     const wartosc = (await within(okno).findByRole("textbox", {
       name: "Polska - wartość",
@@ -160,12 +152,12 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
     fireEvent.change(wartosc, { target: { value: "99,5" } });
     fireEvent.keyDown(wartosc, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(setContentPatch).toHaveBeenCalledTimes(1);
-    expect(setContentPatch).toHaveBeenCalledWith({ data: "PL; 99.5\nDE; 30" });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("PL; 99.5\nDE; 30");
   });
 
   it("„Zamknij” też zatwierdza szkic komórki", async () => {
-    const { setContentPatch } = zamontuj();
+    const { onChange } = zamontuj();
     const okno = await otworz();
     const wartosc = (await within(okno).findByRole("textbox", {
       name: "Polska - wartość",
@@ -173,7 +165,7 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
     wartosc.focus();
     fireEvent.change(wartosc, { target: { value: "5" } });
     fireEvent.click(within(okno).getByText("Zamknij", { selector: "button" }));
-    expect(setContentPatch).toHaveBeenCalledWith({ data: "PL; 5\nDE; 30" });
+    expect(onChange).toHaveBeenCalledWith("PL; 5\nDE; 30");
   });
 
   it("Ctrl+Z w siatce: nic nie czeka na zapis, więc historia buildera cofa od razu", async () => {
@@ -202,14 +194,14 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
   });
 
   it("wiersz bez wartości przeżywa zamknięcie i ponowne otwarcie okna", async () => {
-    const { setContentPatch } = zamontuj();
+    const { onChange } = zamontuj();
     let okno = await otworz();
     fireEvent.click(within(okno).getByRole("button", { name: "Dodaj kraj" }));
     const nowy = within(okno).getByRole("textbox", { name: "Kod albo nazwa kraju, wiersz 3" });
     fireEvent.focus(nowy);
     fireEvent.change(nowy, { target: { value: "Francja" } });
     fireEvent.blur(nowy);
-    expect(setContentPatch).toHaveBeenLastCalledWith({ data: "PL; 12\nDE; 30\nFR;" });
+    expect(onChange).toHaveBeenLastCalledWith("PL; 12\nDE; 30\nFR;");
     fireEvent.click(within(okno).getByText("Zamknij", { selector: "button" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     okno = await otworz();
@@ -223,25 +215,14 @@ describe("„Edytuj w arkuszu” - siatka mapy z podglądem", () => {
   });
 });
 
-// Napisy POLA (podpowiedź importu, problemy wklejki) mówią językiem panelu
-// admina, jak problemy importu z pliku (`DataImportControl`) i pozostałe pola
-// panelu. Język płótna należy do arkusza mapy (okno), nie do pola.
+// Problemy wklejki mówią językiem panelu admina, jak problemy importu z pliku
+// (`DataImportControl`) i pozostałe pola panelu.
 describe("język pola - panel admina, nie płótno", () => {
-  it("płótno angielskie, panel polski: podpowiedź i problemy wklejki po polsku", () => {
+  it("płótno angielskie, panel polski: problemy wklejki po polsku", () => {
     const { container } = zamontuj({ lang: "en" });
-    expect(screen.getByText(/xlsx, xls, ods, csv, tsv i inne arkusze/)).toBeInTheDocument();
     const pole = container.querySelector("textarea");
     if (pole === null) throw new Error("brak pola");
     wklej(pole, { text: "Kraj\tWartość\nPolska\t12,5\nNarnia\t3" });
     expect(screen.getByText("Nierozpoznane kraje: Narnia.")).toBeInTheDocument();
   });
-});
-
-it("wybór kraju w polu widgetu nie nadpisuje danych", () => {
-  const { setContentPatch, onChange } = zamontuj();
-  const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Państwo" });
-  expect([...select.options].some((option) => option.value === "TV")).toBe(true);
-  fireEvent.change(select, { target: { value: "NG" } });
-  expect(setContentPatch).toHaveBeenCalledWith({ focusCountries: "NG" });
-  expect(onChange).not.toHaveBeenCalled();
 });

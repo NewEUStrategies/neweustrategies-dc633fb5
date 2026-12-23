@@ -1,65 +1,24 @@
-// REGIONY MAPY: JEDNA LISTA, CZTERY POWIERZCHNIE POZA ZASIĘGIEM TYPU.
+// REGIONY MAPY: JEDNA LISTA, TE SAME POWIERZCHNIE W KAŻDYM MIEJSCU.
 //
-// PO CO TEN PLIK ISTNIEJE - dokładnie z tego samego powodu, co bliźniaczy
-// `chartKinds.test.ts` obok. Lista regionów żyje w sześciu miejscach:
+// Źródłem jest `MAP_REGIONS` (z niego typ `MapRegion`). Adres geometrii, aspekt
+// migotki i nazwy w opcjach bloku są typowane `Record<MapRegion, ...>`, więc ich
+// kompletności pilnuje kompilator; bramka sprawdza to, czego typ nie wyraża,
+// oraz listy wyboru w obu edytorach. Nazwy w obu językach porównuje
+// `editorFieldParity.test.ts`.
 //
-//   1. `MAP_REGIONS` w `src/lib/charts/types.ts` - ŹRÓDŁO, z niego wyprowadzony
-//      jest typ `MapRegion`;
-//   2. `GEO_ASSET_URL` (tamże) - adres zasobu geometrii per region;
-//   3. `REGION_ASPECT_FALLBACK` w `geoAspect.ts` - aspekt migotki przed
-//      wczytaniem zasobu;
-//   4. edytor bloku CMS - `DataMapBlock` w `DataMapBlock.tsx`;
-//   5. schemat widgetu buildera - `data-map` i `feature-corridor-map`
-//      w `WIDGET_SCHEMAS` (opcje z `dataVizSchemas/shared.ts`);
-//   6. słownik PL i EN - `blocks.editors.dataMap.*` w `i18n-admin-blocks.ts`.
-//
-// Punkty 2 i 3 są typowane `Record<MapRegion, ...>`, więc pilnuje ich
-// KOMPILATOR - i tak ma zostać; bramka sprawdza je tylko na własności, których
-// typ nie wyraża (adres nie może być pusty ani wspólny dla dwóch regionów).
-// Punkty 4-6 są zwykłymi danymi i napisami: dopisanie regionu do źródła nie
-// wywoła w nich ani jednego błędu kompilacji.
-//
-// CO SIĘ PSUŁO. Przed rozszerzeniem listy do siedmiu regionów każda z tych
-// powierzchni czytała region przez `x === "world" ? "world" : "europe"`.
-// To porównanie NIE JEST równoważne walidacji: degraduje do Europy każdy
-// region, którego akurat nie wymieniono - więc region dodany do typu,
-// edytora i słownika i tak rysowałby Europę, cicho i bez błędu kompilacji.
-// Dlatego bramka sprawdza obecność W OBIE STRONY: każdy region ze źródła jest
-// w każdej powierzchni, i żadna powierzchnia nie oferuje regionu, którego typ
-// nie zna.
+// CO SIĘ PSUŁO. Każda z powierzchni czytała region przez
+// `x === "world" ? "world" : "europe"`. To porównanie degraduje do Europy każdy
+// region, którego akurat nie wymieniono - region dodany do typu, edytora
+// i słownika i tak rysowałby Europę, cicho i bez błędu kompilacji.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { GEO_ASSET_URL, MAP_REGIONS, isMapRegion, mapRegionLabelKey } from "@/lib/charts/types";
+import { BLOCK_FIELDS } from "@/components/admin/blocks/options/blockForms";
+import { GEO_ASSET_URL, MAP_REGIONS, isMapRegion } from "@/lib/charts/types";
 import { REGION_ASPECT_FALLBACK, aspectFromViewBox, mapAspect } from "@/lib/charts/geoAspect";
 import { parseDataMapConfig, parseMapRegion } from "@/lib/charts/parse";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
 
-const dataMap = readFileSync("src/components/admin/blocks/edit/DataMapBlock.tsx", "utf8");
-const slownik = readFileSync("src/lib/i18n-admin-blocks.ts", "utf8");
-
 /** Widgety buildera, których pole `region` mówi o TEJ liście regionów. */
 const WIDGETS_Z_REGIONEM = ["data-map", "feature-corridor-map"] as const;
-
-/**
- * Grupa `dataMap` z jednej połowy słownika. Wycinamy grupę, a nie szukamy
- * klucza w całym pliku: `asia:` albo `oceania:` trafiłoby kiedyś na klucz
- * z zupełnie innej grupy i bramka orzekłaby obecność tłumaczenia, którego nie
- * ma w liście wyboru regionu.
- */
-function grupaDataMap(polowa: string): string {
-  const start = polowa.indexOf("dataMap: {");
-  expect(start, "w słowniku nie ma grupy dataMap").toBeGreaterThan(-1);
-  const koniec = polowa.indexOf("\n      },", start);
-  expect(koniec, "grupa dataMap nie ma domknięcia").toBeGreaterThan(start);
-  return polowa.slice(start, koniec);
-}
-
-/** Blok PL kończy się tam, gdzie zaczyna się `const en: typeof pl = {`. */
-function polowy(): { pl: string; en: string } {
-  const granica = slownik.search(/^const en\b/m);
-  expect(granica).toBeGreaterThan(0);
-  return { pl: slownik.slice(0, granica), en: slownik.slice(granica) };
-}
 
 describe("regiony mapy - jedno źródło", () => {
   it("typ jest WYPROWADZONY z tablicy, nie zsynchronizowany z nią ręcznie", () => {
@@ -72,15 +31,10 @@ describe("regiony mapy - jedno źródło", () => {
   it("identyfikatory są w kebab-case - to one jadą do treści bloku", () => {
     // Zapis identyfikatora jest częścią kontraktu z bazą: raz zapisany
     // `north-america` siedzi w treści wpisów i nie wolno go przemianować bez
-    // migracji. camelCase zostaje po stronie słownika (patrz niżej).
+    // migracji.
     for (const region of MAP_REGIONS) {
       expect(region, `region ${region} nie jest w kebab-case`).toMatch(/^[a-z]+(-[a-z]+)*$/);
     }
-  });
-
-  it("klucz słownikowy regionu to camelCase identyfikatora", () => {
-    expect(mapRegionLabelKey("north-america")).toBe("northAmerica");
-    expect(mapRegionLabelKey("europe")).toBe("europe");
   });
 });
 
@@ -140,22 +94,11 @@ describe("regiony mapy - zasób geometrii i aspekt", () => {
 });
 
 describe("regiony mapy - obecność w KAŻDEJ powierzchni autorskiej", () => {
-  it("edytor bloku CMS wyprowadza listę ze ŹRÓDŁA, a nie z ręcznych <option>", () => {
-    // Tu nie da się - i nie trzeba - sprawdzać obecności regionu po regionie:
-    // lista opcji POWSTAJE z `MAP_REGIONS`, więc dowodem jest brak drugiej
-    // listy, a nie zgodność dwóch. Wcześniej stały tu dwa wpisane ręcznie
-    // `<option value="europe">`, przez co region dodany do źródła był z
-    // edytora nieosiągalny.
-    const blok = dataMap.slice(dataMap.indexOf("export function DataMapBlock"));
-    expect(blok, "edytor mapy nie wyprowadza regionów z MAP_REGIONS").toContain("MAP_REGIONS.map");
-    expect(blok, "edytor mapy liczy klucz słownika sam, zamiast wołać mapRegionLabelKey").toContain(
-      "mapRegionLabelKey",
-    );
-    for (const region of MAP_REGIONS) {
-      expect(blok, `edytor mapy wpisuje region ${region} z ręki`).not.toContain(
-        `<option value="${region}"`,
-      );
-    }
+  it("opcje bloku znają każdy region i żadnego spoza listy", () => {
+    const pole = BLOCK_FIELDS["data-map"]?.find((field) => field.key === "region");
+    if (pole?.type !== "select" || typeof pole.options === "function")
+      throw new Error("brak listy");
+    expect(pole.options.map(({ value }) => value)).toEqual([...MAP_REGIONS]);
   });
 
   it("schematy widgetów buildera znają każdy region", () => {
@@ -178,17 +121,6 @@ describe("regiony mapy - obecność w KAŻDEJ powierzchni autorskiej", () => {
       for (const opcja of pole?.options ?? []) {
         expect(opcja.label, `opcja regionu "${opcja.value}" nie ma etykiety`).toBeTruthy();
       }
-    }
-  });
-
-  it("słownik ma nazwę regionu w OBU językach", () => {
-    const { pl, en } = polowy();
-    const grupaPl = grupaDataMap(pl);
-    const grupaEn = grupaDataMap(en);
-    for (const region of MAP_REGIONS) {
-      const klucz = `${mapRegionLabelKey(region)}:`;
-      expect(grupaPl, `brak polskiej nazwy regionu ${region}`).toContain(klucz);
-      expect(grupaEn, `brak angielskiej nazwy regionu ${region}`).toContain(klucz);
     }
   });
 });

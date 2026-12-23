@@ -594,7 +594,7 @@ function ChartDataGridInner(
       )}
       {probkiSerii?.some((p) => p !== null && p.role !== null) === true && (
         <p className="text-[10px] text-muted-foreground">
-          {t("chartEditor.colors.focusRoles")} {t("chartEditor.colors.customHint")}.
+          {t("chartEditor.colors.focusRoles")} {t("chartEditor.colors.customHint")}
         </p>
       )}
       {akcentSerii && eff !== "focus" && wyroznialne.length > 1 && (

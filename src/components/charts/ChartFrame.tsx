@@ -424,7 +424,7 @@ export function ChartFrame({
           {notes.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd className="whitespace-pre-line">{value}</dd>
             </div>
           ))}
         </dl>
@@ -508,7 +508,7 @@ export function ChartFrame({
                 <MetricTooltip metric={metric} lang={lang} />
               </div>
             )}
-            {description && <p className="neh-panel-sub m-0">{description}</p>}
+            {description && <p className="neh-panel-sub m-0 whitespace-pre-line">{description}</p>}
           </div>
           {panel && (
             <div className="neh-tools">
@@ -572,7 +572,7 @@ export function ChartFrame({
         {readBox}
       </div>
 
-      {caption.caption && <p className="neh-caption">{caption.caption}</p>}
+      {caption.caption && <p className="neh-caption whitespace-pre-line">{caption.caption}</p>}
 
       {exportError && (
         <p role="status" className="mt-2 text-xs" style={{ color: "var(--chart-negative-text)" }}>

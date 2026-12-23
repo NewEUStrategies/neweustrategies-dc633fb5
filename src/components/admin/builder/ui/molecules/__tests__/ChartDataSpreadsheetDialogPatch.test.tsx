@@ -1,18 +1,15 @@
 // ARKUSZ DANYCH WIDGETU - JEDNA ŁATKA NA DZIAŁANIE (kontrakt PR2, „Colour
 // picker behaviour" (d) i „DataGrid behaviour" 6).
 //
-// Z historią buildera (`setContentPatch`) arkusz zapisuje dane, pozycyjne
-// kolory serii i oba wskaźniki akcentu JEDNĄ łatką - jedno działanie autora
-// to jeden krok cofania - a przesunięcie albo usunięcie serii nie odrywa
-// koloru ani wyróżnienia od serii. Zdarzenie opróżnienia (Ctrl+Z w builderze)
-// wysyła odłożoną edycję etykiety od razu.
+// Arkusz zapisuje dane, pozycyjne kolory serii i oba wskaźniki akcentu JEDNĄ
+// łatką - jedno działanie autora to jeden krok cofania - a przesunięcie albo
+// usunięcie serii nie odrywa koloru ani wyróżnienia od serii. Zdarzenie
+// opróżnienia (Ctrl+Z w builderze) wysyła odłożoną edycję etykiety od razu.
 import { describe, expect, it, vi } from "vitest";
-import { useState } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { ContentPatch } from "@/lib/builder/schemas";
-import { slotForSeries } from "@/lib/charts/palette";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { GRID_FLUSH_EVENT } from "@/components/admin/charts/gridKeyboard";
-import { ChartDataSpreadsheetDialog } from "../ChartDataSpreadsheetDialog";
+import { slotForSeries } from "@/lib/charts/palette";
+import { mountChartSheet, openChartSheet } from "@/test/builder/chartSheet";
 
 vi.mock("@/components/charts/Chart", () => ({
   Chart: ({ config }: { config: Record<string, unknown> }) => (
@@ -28,33 +25,9 @@ vi.mock("@/components/ui/select", async () => {
 const CSV = "; Eksport; Import; Saldo\n2023; 1; 2; 3\n2024; 4; 5; 6";
 
 function zamontuj(start: Record<string, unknown>) {
-  const patches: ContentPatch[] = [];
-  const onChange = vi.fn();
-  function Host() {
-    const [content, setContent] = useState<Record<string, unknown>>(start);
-    return (
-      <ChartDataSpreadsheetDialog
-        value={String(content.data ?? "")}
-        onChange={onChange}
-        content={content}
-        lang="pl"
-        setContentPatch={(p) => {
-          patches.push(p);
-          setContent((c) => {
-            const next = { ...c };
-            for (const [k, v] of Object.entries(p)) {
-              if (v === undefined) delete next[k];
-              else next[k] = v;
-            }
-            return next;
-          });
-        }}
-      />
-    );
-  }
-  render(<Host />);
-  fireEvent.click(screen.getByRole("button", { name: "Otwórz arkusz" }));
-  return { patches, onChange };
+  const { patches } = mountChartSheet(start);
+  openChartSheet();
+  return { patches };
 }
 
 const config = () =>
@@ -65,7 +38,7 @@ const config = () =>
 
 describe("arkusz widgetu - jedna łatka z danymi, kolorami i akcentem", () => {
   it("przesunięcie serii to jedna łatka; kolor i akcent idą za serią", () => {
-    const { patches, onChange } = zamontuj({
+    const { patches } = zamontuj({
       data: CSV,
       kind: "bar",
       palette: "categorical",
@@ -75,7 +48,6 @@ describe("arkusz widgetu - jedna łatka z danymi, kolorami i akcentem", () => {
     fireEvent.click(screen.getByRole("button", { name: "Działania na serii Import" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Przesuń w prawo" }));
     expect(patches).toHaveLength(1);
-    expect(onChange).not.toHaveBeenCalled();
     expect(patches[0]).toEqual({
       data: "; Eksport; Saldo; Import\n2023; 1; 3; 2\n2024; 4; 6; 5",
       seriesColors: `;${slotForSeries(2)};12`,

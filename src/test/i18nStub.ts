@@ -29,7 +29,7 @@ export function translateKey(key: string, options?: Record<string, unknown>): st
 export function reactI18nextStub(getLanguage: () => string = () => "pl"): {
   useTranslation: () => {
     t: typeof translateKey;
-    i18n: { language: string; t: typeof translateKey };
+    i18n: { language: string; t: typeof translateKey; on: () => void; off: () => void };
   };
   initReactI18next: { type: string; init: () => void };
   Trans: (props: { children?: unknown }) => unknown;
@@ -41,6 +41,9 @@ export function reactI18nextStub(getLanguage: () => string = () => "pl"): {
       return getLanguage();
     },
     t: translateKey,
+    // `useLang` nasłuchuje zmiany języka; atrapa języka nie zmienia.
+    on: () => {},
+    off: () => {},
   };
   return {
     useTranslation: () => ({ t: translateKey, i18n }),

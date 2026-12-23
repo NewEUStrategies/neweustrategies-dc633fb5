@@ -12,8 +12,8 @@
 // NAPRAWIONE 2026-10-18 (wcześniej bez testu, defekty wykryte tym plikiem):
 //  * pola czytały `String(x ?? "")`, więc wartość-obiekt z importu
 //    (`{ pl: "…" }`) stała w polu jako „[object Object]", a pierwszy wpisany
-//    znak utrwalał ten śmieć w dokumencie. Teraz idą przez `readText`
-//    (`dataVizShared.tsx`) - ten sam strażnik, co w reszcie katalogu `edit/`,
+//    znak utrwalał ten śmieć w dokumencie. Teraz idą przez `readText` -
+//    ten sam strażnik, co w reszcie katalogu `edit/`,
 //  * wariant cytatu i flagi czytane są TAK, JAK CZYTA JE STRONA
 //    (`str`/`bool` z `renderer/data.ts`): pusty wariant to `default`, a napis
 //    „tak" nie jest prawdą (strona bierze wtedy wartość domyślną),

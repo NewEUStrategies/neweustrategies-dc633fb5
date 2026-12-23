@@ -103,11 +103,11 @@ describe("AuthorDisplayControl - pola zależne od stanu", () => {
 
   it("etykieta pojawia się WYŁĄCZNIE bez zdjęcia (wtedy byline to sam tekst)", () => {
     const withAvatar = renderControl();
-    expect(screen.queryByLabelText("Etykieta autora (i18n)")).toBeNull();
+    expect(screen.queryByLabelText("Napis przed nazwiskiem")).toBeNull();
     withAvatar.unmount();
 
     renderControl({ showAuthorAvatar: false });
-    expect(screen.getByLabelText("Etykieta autora (i18n)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Napis przed nazwiskiem")).toBeInTheDocument();
   });
 
   it("rozmiar zdjęcia znika, gdy zdjęcia nie ma", () => {
@@ -186,7 +186,7 @@ describe("AuthorDisplayControl - zapis rozmiarów", () => {
 describe("AuthorDisplayControl - etykieta autora", () => {
   it("zapisuje etykietę pod klucz języka treści", () => {
     const { written } = renderControl({ showAuthorAvatar: false });
-    fireEvent.change(screen.getByLabelText("Etykieta autora (i18n)"), {
+    fireEvent.change(screen.getByLabelText("Napis przed nazwiskiem"), {
       target: { value: "Tekst" },
     });
     expect(written().authorLabel_pl).toBe("Tekst");
@@ -197,7 +197,7 @@ describe("AuthorDisplayControl - etykieta autora", () => {
     render(
       <AuthorDisplayControl c={{ showAuthorAvatar: false }} lang="en" setContent={setContent} />,
     );
-    fireEvent.change(screen.getByLabelText("Etykieta autora (i18n)"), {
+    fireEvent.change(screen.getByLabelText("Napis przed nazwiskiem"), {
       target: { value: "Written by" },
     });
     expect(setContent).toHaveBeenCalledWith("authorLabel_en", "Written by");
@@ -205,19 +205,19 @@ describe("AuthorDisplayControl - etykieta autora", () => {
 
   it("czyta zapisaną etykietę i podpowiada domyślną", () => {
     renderControl({ showAuthorAvatar: false, authorLabel_pl: "Redakcja" });
-    const field = screen.getByLabelText("Etykieta autora (i18n)") as HTMLInputElement;
+    const field = screen.getByLabelText("Napis przed nazwiskiem") as HTMLInputElement;
     expect(field.value).toBe("Redakcja");
     expect(field.placeholder).toBe("Autor");
   });
 
   it("etykieta nietekstowa w dokumencie daje puste pole", () => {
     renderControl({ showAuthorAvatar: false, authorLabel_pl: 7 });
-    expect((screen.getByLabelText("Etykieta autora (i18n)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Napis przed nazwiskiem") as HTMLInputElement).value).toBe("");
   });
 
   it("wyczyszczenie etykiety zapisuje pusty napis", () => {
     const { written } = renderControl({ showAuthorAvatar: false, authorLabel_pl: "Redakcja" });
-    fireEvent.change(screen.getByLabelText("Etykieta autora (i18n)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Napis przed nazwiskiem"), { target: { value: "" } });
     // Pusty napis, nie brak klucza - renderer rozumie to jako „użyj domyślnej”.
     expect(written().authorLabel_pl).toBe("");
   });
@@ -235,7 +235,7 @@ describe("AuthorDisplayControl - etykieta autora", () => {
   it("bez nazwy autora nie ma ani rozmiaru, ani etykiety", () => {
     renderControl({ showAuthorName: false, showAuthorAvatar: false });
     expect(screen.queryByLabelText("Rozmiar czcionki autora (px)")).toBeNull();
-    expect(screen.queryByLabelText("Etykieta autora (i18n)")).toBeNull();
+    expect(screen.queryByLabelText("Napis przed nazwiskiem")).toBeNull();
   });
 });
 

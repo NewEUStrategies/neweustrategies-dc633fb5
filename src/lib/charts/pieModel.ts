@@ -4,11 +4,11 @@
 // i tabela danych (Chart) - a rozjazd między nimi jest defektem samym
 // w sobie.
 import i18n from "@/lib/i18n";
-import type { ChartConfig } from "@/lib/charts/types";
-import { PIE_MAX_SLICES } from "@/lib/charts/types";
-import type { ChartLang } from "@/lib/charts/format";
-import { SLOT_SEQUENCE } from "@/lib/charts/palette";
-import { categoryPaint } from "@/lib/charts/seriesStyle";
+import type { ChartConfig } from "./types";
+import { PIE_MAX_SLICES } from "./types";
+import type { ChartLang } from "./format";
+import { SLOT_SEQUENCE } from "./palette";
+import { categoryPaint } from "./seriesStyle";
 import "@/lib/i18n-charts";
 
 export interface PieSlice {

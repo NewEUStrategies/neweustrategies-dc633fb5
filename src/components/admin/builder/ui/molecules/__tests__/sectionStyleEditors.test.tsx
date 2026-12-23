@@ -39,6 +39,26 @@ vi.mock("@/components/ui/select", async () => {
   return radixSelectStub(React);
 });
 
+// Biblioteka mediów i slot obrazu mają własne testy; tu liczy się klucz, pod
+// który edytor zapisuje adres.
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+vi.mock("../../organisms/widget-properties/ImageSlot", () => ({
+  ImageSlot: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    onChange: (url: string) => void;
+  }) => (
+    <label>
+      {label}
+      <input value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  ),
+}));
+
 /** Pola tekstowe pickera kolorów - w tych edytorach jedyne z `font-mono`. */
 const colorInputs = (): HTMLInputElement[] =>
   Array.from(document.querySelectorAll<HTMLInputElement>("input.font-mono"));
@@ -103,8 +123,7 @@ describe("BackgroundEditor - typ tła rządzi widocznością pól", () => {
 
   it("tło klasyczne: adres obrazka, pozycja, powtarzanie, rozmiar, przyczepienie", () => {
     const { last } = renderBg({ type: "classic" });
-    const url = document.querySelector<HTMLInputElement>('input[placeholder="https://…"]');
-    if (!url) throw new Error("test: brak pola adresu obrazka");
+    const url = screen.getByLabelText("builder.background.imageUrl");
     fireEvent.change(url, { target: { value: "https://cdn.test/bg.jpg" } });
     expect(last()?.imageUrl).toBe("https://cdn.test/bg.jpg");
     fireEvent.change(url, { target: { value: "" } });

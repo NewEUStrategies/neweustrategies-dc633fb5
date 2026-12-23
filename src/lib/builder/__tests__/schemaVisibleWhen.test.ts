@@ -243,6 +243,13 @@ const CASES: ReadonlyArray<VisibilityCase> = [
   },
   {
     widget: "chart",
+    keys: ["smoothing"],
+    why: "wygladzenie tylko przy wykresach z linia (KIND_CAPS.smoothing)",
+    visible: [{ kind: "line" }, { kind: "area" }],
+    hidden: [{}, { kind: "bar" }, { kind: "index-base" }, { kind: "scatter" }],
+  },
+  {
+    widget: "chart",
     keys: ["showLegend"],
     why: "legenda tylko tam, gdzie rama ja rysuje (KIND_CAPS.legend)",
     visible: [{}, { kind: "line" }, { kind: "scatter" }, { kind: "waterfall" }],
@@ -282,15 +289,16 @@ const CASES: ReadonlyArray<VisibilityCase> = [
       "bandSourceReliability",
     ],
     // Renderer (`parseChartBand`) tworzy pasmo dopiero z OBU krawedzi, wiec
-    // przypis pasma bez jednej z nich bylby ustawieniem bez skutku. Krawedzie
-    // sa napisami (`getStr`) - liczba zapisana z zewnatrz nie otwiera pol, bo
-    // renderer tez jej nie widzi. Zero jest krawedzia, nie brakiem.
+    // przypis pasma bez jednej z nich bylby ustawieniem bez skutku. Starsze
+    // widgety trzymaja krawedzie jako napisy, nowe jako liczby. Zero jest
+    // krawedzia, nie brakiem.
     // Pasmo rysuje tylko rodzaj z `KIND_CAPS.band` - przy tarczy czy indeksie
     // przypis pasma bylby opisem rysunku, ktorego nie ma.
     why: "przypis pasma optimum tylko przy obu krawedziach pasma i rodzaju, ktory pasmo rysuje",
     visible: [
+      { bandMin: 2, bandMax: 4 },
       { bandMin: "2", bandMax: "4" },
-      { bandMin: "0", bandMax: "0" },
+      { bandMin: 0, bandMax: 0 },
       { bandMin: "2,5", bandMax: "4,5", kind: "line" },
       { bandMin: "2", bandMax: "4", kind: "waterfall" },
     ],
@@ -300,7 +308,7 @@ const CASES: ReadonlyArray<VisibilityCase> = [
       { bandMax: "4" },
       { bandMin: " ", bandMax: "4" },
       { bandMin: "2", bandMax: "" },
-      { bandMin: 2, bandMax: 4 },
+      { bandMin: "od dwóch", bandMax: "4" },
       { bandMin: "2", bandMax: "4", kind: "pie" },
       { bandMin: "2", bandMax: "4", kind: "index-base" },
     ],
@@ -589,6 +597,46 @@ const CASES: ReadonlyArray<VisibilityCase> = [
     why: "ustawienia tematow, dopoki wybor zainteresowan jest wlaczony (domyslnie tak)",
     visible: [{}, { showInterests: "1" }, { showInterests: true }],
     hidden: [{ showInterests: "0" }, { showInterests: false }],
+  },
+
+  // ---- formularze konta ----
+  {
+    widget: "login-form",
+    keys: ["registerHref"],
+    why: "strona rejestracji, dopoki formularz pokazuje link do niej (domyslnie tak)",
+    visible: [{}, { showRegister: "1" }, { showRegister: true }],
+    hidden: [{ showRegister: "0" }, { showRegister: false }],
+  },
+  {
+    widget: "login-form",
+    keys: ["forgotHref"],
+    why: "strona odzyskiwania hasla, dopoki formularz pokazuje link do niej (domyslnie tak)",
+    visible: [{}, { showForgot: "1" }, { showForgot: true }],
+    hidden: [{ showForgot: "0" }, { showForgot: false }],
+  },
+  {
+    widget: "register-form",
+    keys: ["consentText"],
+    why: "tresc zgody, dopoki zgoda jest wymagana (domyslnie tak)",
+    visible: [{}, { requireConsent: "1" }, { requireConsent: true }],
+    hidden: [{ requireConsent: "0" }, { requireConsent: false }],
+  },
+  {
+    widget: "register-form",
+    keys: ["newsletterLabel"],
+    // Starsze strony maja klucz `showNewsletterOptIn`; nowy ma pierwszenstwo.
+    why: "tresc zapisu, dopoki formularz proponuje newsletter (domyslnie tak)",
+    visible: [
+      {},
+      { newsletterOptIn: true },
+      { showNewsletterOptIn: "1" },
+      { newsletterOptIn: true, showNewsletterOptIn: "0" },
+    ],
+    hidden: [
+      { newsletterOptIn: false },
+      { showNewsletterOptIn: "0" },
+      { newsletterOptIn: false, showNewsletterOptIn: "1" },
+    ],
   },
 
   // ---- formularze: kontakt (jeden schemat, dwa typy widgetu) ----

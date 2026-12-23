@@ -7,6 +7,7 @@
 // pokazywać innej niż rysuje renderer.
 import type { ComponentType } from "react";
 import type { Block, Json } from "@/lib/blocks/types";
+import type { FieldNote } from "@/lib/content-model/fieldNote";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 
 export type BlockData = Record<string, Json>;
@@ -34,6 +35,8 @@ interface FieldBase {
   when?: (data: BlockData) => boolean;
   /** Klucze, które przesłaniałyby nową wartość (np. typ zapisany przy każdej pozycji). */
   clears?: readonly string[];
+  /** Uwagi zależne od danych całego bloku; `uiLang` zapisuje w nich liczby. */
+  notes?: (data: BlockData, uiLang: "pl" | "en") => readonly FieldNote[];
 }
 
 type OptionValue = string | number | boolean;
@@ -47,14 +50,23 @@ export type BlockFieldOption = { value: OptionValue } & (
 /** Granica zależna od reszty bloku, np. ocena nie wyższa niż skala recenzji. */
 export type FieldLimit = number | ((data: BlockData) => number);
 
+/** Kontrolka, której nie da się opisać danymi (arkusz wykresu, próbki skali barw). */
+export interface BlockControlProps {
+  label: string;
+  hint?: string;
+  data: BlockData;
+  /** Dopisuje klucze do bloku; `null` = brak ustawienia. */
+  patch: (values: BlockData) => void;
+}
+
 export type BlockField = FieldBase &
   (
     | { type: "text"; placeholder?: string; default?: string }
     | { type: "textarea"; placeholder?: string; rows?: number; mono?: boolean }
     /** Tekst z pogrubieniem, listami i linkami - ten sam edytor co w CMS Elementor. */
     | { type: "richtext"; rows?: number }
-    /** Link: podpowiada strony i wpisy serwisu. */
-    | { type: "link" }
+    /** Link: podpowiada strony i wpisy serwisu; `external` = adres spoza serwisu. */
+    | { type: "link"; external?: boolean }
     /** Obraz: wgranie, biblioteka mediów albo adres. */
     | { type: "image" }
     /** Adres pliku (wideo, dźwięk, dokument), także z biblioteki mediów. */
@@ -80,7 +92,7 @@ export type BlockField = FieldBase &
     | { type: "switch"; default: boolean; aliases?: readonly string[] }
     | {
         type: "number";
-        min: number;
+        min?: number;
         max?: FieldLimit;
         step?: number;
         precision?: number;
@@ -88,11 +100,18 @@ export type BlockField = FieldBase &
         default?: number;
         /** Ile jednostek dokumentu ma jednostka w polu: 1000 = sekundy z milisekund. */
         per?: number;
+        /** Przesunięcie w polu: 1 = dokument liczy od zera, a redaktor od jednego. */
+        offset?: number;
+        /** Odczyt strony tam, gdzie różni się od zwykłej liczby pod `key`. */
+        read?: (data: BlockData) => number | null | undefined;
       }
     | {
         type: "select";
         default: OptionValue;
-        options: readonly BlockFieldOption[];
+        /** Funkcja = opcje z treści bloku, np. serie wykresu. */
+        options: readonly BlockFieldOption[] | ((data: BlockData) => readonly BlockFieldOption[]);
+        /** Odczyt strony tam, gdzie różni się od zwykłej wartości pod `key`. */
+        read?: (data: BlockData) => OptionValue;
         /** Wszystkie opcje widoczne naraz, jako przyciski - do czterech krótkich. */
         segments?: boolean;
       }
@@ -113,6 +132,7 @@ export type BlockField = FieldBase &
         create: () => BlockData;
         max?: number;
       }
+    | { type: "custom"; component: ComponentType<BlockControlProps> }
   );
 
 /** Formularz, którego nie da się opisać listą pól (arkusz danych wykresu, mapa). */

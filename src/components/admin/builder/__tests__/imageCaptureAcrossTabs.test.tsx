@@ -64,7 +64,7 @@ vi.mock("@/lib/media/measureIntrinsicSize", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
-    i18n: { language: "pl", changeLanguage: () => Promise.resolve() },
+    i18n: { language: "pl", on: () => {}, off: () => {} },
   }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
@@ -287,12 +287,12 @@ describe("panel obrazu - pomiar w toku przeżywa zmianę zakładki", () => {
     },
   );
 
-  it('ustawienie "Proporcje" na auto, potem zakładka "Styl": rozmiar zapisany mimo zamkniętej "Treści"', async () => {
+  it('"Proporcje" jak w pliku, potem zakładka "Styl": rozmiar zapisany mimo zamkniętej "Treści"', async () => {
     const { content } = renderBuilder([image("w1", { src: PHOTO, ratio: "16/9" })], "w1");
     await flush();
     expect(probe.calls).toEqual([]);
 
-    await pickOption("Proporcje", "auto");
+    await pickOption("Proporcje", "Jak w pliku");
     expect(pendingUrls()).toEqual([PHOTO]);
     await openTab(TAB_STYLE);
     await settle(PHOTO, "1200x675");

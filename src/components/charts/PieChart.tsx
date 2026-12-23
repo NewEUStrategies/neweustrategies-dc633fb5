@@ -47,7 +47,7 @@ import { ROLE } from "@/lib/charts/roles";
 import { ChartTooltip } from "./ChartTooltip";
 import { sourceLine } from "./chartFacts";
 import { FOCUS_MIX } from "./kindPaint";
-import { pieModel, type PieSlice } from "./pieModel";
+import { pieModel, type PieSlice } from "@/lib/charts/pieModel";
 import { isSelectKey, type ChartSelectHandler } from "@/lib/charts/selection";
 import "@/lib/i18n-charts";
 

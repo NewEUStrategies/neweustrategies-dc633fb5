@@ -117,7 +117,7 @@ const TORNADO_NOTE_KEYS: Record<TornadoRowNote, string> = {
   tied: "tornado.note.tied",
   duplicate: "tornado.note.duplicate",
 };
-import { pieModel, pieShare } from "./pieModel";
+import { pieModel, pieShare } from "@/lib/charts/pieModel";
 import "@/lib/i18n-charts";
 import type {
   ChartPointDetail,

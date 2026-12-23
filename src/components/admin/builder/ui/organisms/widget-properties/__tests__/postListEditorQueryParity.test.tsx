@@ -233,10 +233,10 @@ describe("PostListEditor - ustawienie autora tylko tam, gdzie autor sie renderuj
 
   it("etykieta autora pojawia sie tylko w trybie 'label'", () => {
     const view = renderEditor({ variant: "ranked", authorDisplay: "label" });
-    expect(screen.getByText("Etykieta autora (i18n)")).toBeInTheDocument();
+    expect(screen.getByText("Napis przed nazwiskiem")).toBeInTheDocument();
     view.unmount();
     renderEditor({ variant: "ranked", authorDisplay: "avatar" });
-    expect(screen.queryByText("Etykieta autora (i18n)")).toBeNull();
+    expect(screen.queryByText("Napis przed nazwiskiem")).toBeNull();
   });
 });
 

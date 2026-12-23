@@ -1,38 +1,18 @@
-// RODZAJE WYKRESU: JEDNA LISTA, PIĘĆ POWIERZCHNI, ZERO ROZJAZDU.
+// RODZAJE WYKRESU: JEDNA LISTA, CZTERY POWIERZCHNIE, ZERO ROZJAZDU.
 //
-// PO CO TEN PLIK ISTNIEJE. Lista rodzajów wykresu żyje w pięciu miejscach,
-// z czego TypeScript widzi tylko jedno:
-//
-//   1. `CHART_KINDS` w `src/lib/charts/types.ts` - ŹRÓDŁO, z niego wyprowadzony
-//      jest typ `ChartKind`;
-//   2. toolbar szybkiego przełączania wariantu - `src/lib/blocks/variants.ts`;
-//   3. edytor bloku CMS - `KIND_OPTIONS` w `DataVizBlocks.tsx`;
-//   4. schemat widgetu buildera - `WIDGET_SCHEMAS.chart`
-//      (`src/lib/builder/dataVizSchemas/chart.ts`);
-//   5. słownik PL i EN - `kinds.*` w `i18n-admin-blocks.ts`.
-//
-// Punkty 2-5 to zwykłe tablice literałów i obiekty słownika. Dopisanie rodzaju
-// do źródła NIE wywoła w nich ani jednego błędu kompilacji, więc rozjazd jest
-// nie tylko możliwy, ale ZASZEDŁ: mostek (`waterfall`) był w typie i w edytorze
-// bloku, ale NIE w toolbarze wariantów i NIE w schemacie buildera. Skutki były
-// dwa, oba ciche: autor widgetu buildera nie mógł mostka wybrać wcale, a autor
-// bloku CMS, który raz kliknął w toolbarze inny wariant, nie miał jak do mostka
-// wrócić - bo `variant` ma pierwszeństwo nad `kind`.
-//
-// TA BRAMKA JEST JEDYNYM MIEJSCEM, W KTÓRYM TE PIĘĆ ŚWIATÓW SIĘ SPOTYKA.
-// Enumeruje źródło w runtime i wymaga, żeby każdy rodzaj był obecny w każdej
-// z pozostałych czterech powierzchni. Nie da się jej spełnić przypadkiem
-// i nie da się dodać rodzaju "tylko na chwilę".
+// Lista żyje w `CHART_KINDS` (źródło, z niego jest typ `ChartKind`), w szybkim
+// przełączniku nad blokiem (`lib/blocks/variants.ts`), w opcjach bloku
+// (`options/forms/charts.ts`) i w schemacie widgetu (`dataVizSchemas/chart.ts`).
+// Mostek był kiedyś w typie i w bloku, ale nie w przełączniku ani w schemacie:
+// autor widgetu nie mógł go wybrać, a autor bloku, który raz kliknął inny
+// wariant, nie miał jak do mostka wrócić. Nazwy w obu językach porównuje
+// `editorFieldParity.test.ts`.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { BLOCK_FIELDS } from "@/components/admin/blocks/options/blockForms";
 import { CHART_KINDS, isChartKind } from "@/lib/charts/types";
 import { parseChartConfig } from "@/lib/charts/parse";
 import { getBlockVariants } from "@/lib/blocks/variants";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
-import { BUILDER_LABELS_EN } from "@/lib/builder/labelsEn";
-
-const dataViz = readFileSync("src/components/admin/blocks/edit/DataVizBlocks.tsx", "utf8");
-const slownik = readFileSync("src/lib/i18n-admin-blocks.ts", "utf8");
 
 describe("rodzaje wykresu - jedno źródło", () => {
   it("typ jest WYPROWADZONY z tablicy, nie zsynchronizowany z nią ręcznie", () => {
@@ -76,14 +56,11 @@ describe("rodzaje wykresu - obecność w KAŻDEJ powierzchni autorskiej", () => 
     }
   });
 
-  it("edytor bloku CMS zna każdy rodzaj", () => {
-    // `KIND_OPTIONS` to tablica literałów w pliku edytora; czytamy ją
-    // z tekstu, bo import komponentu edytora ciągnąłby pół panelu admina.
-    const blok = dataViz.slice(dataViz.indexOf("const KIND_OPTIONS"));
-    const lista = blok.slice(0, blok.indexOf("];"));
-    for (const kind of CHART_KINDS) {
-      expect(lista, `KIND_OPTIONS nie zna rodzaju ${kind}`).toContain(`value: "${kind}"`);
-    }
+  it("opcje bloku znają każdy rodzaj i żadnego spoza listy", () => {
+    const pole = BLOCK_FIELDS.chart?.find((field) => field.key === "variant");
+    if (pole?.type !== "select" || typeof pole.options === "function")
+      throw new Error("brak listy");
+    expect(pole.options.map(({ value }) => value).sort()).toEqual([...CHART_KINDS].sort());
   });
 
   it("schemat widgetu buildera zna każdy rodzaj", () => {
@@ -100,50 +77,6 @@ describe("rodzaje wykresu - obecność w KAŻDEJ powierzchni autorskiej", () => 
     }
     for (const w of wartosci) {
       expect(isChartKind(w), `schemat oferuje nieznany rodzaj ${w}`).toBe(true);
-    }
-  });
-
-  it("angielskie etykiety schematu buildera znają każdy rodzaj", () => {
-    // PIĄTA POWIERZCHNIA, której ten plik wcześniej nie znał - i brakowało
-    // jej nieprzypadkowo. Schemat buildera trzyma etykietę PO POLSKU
-    // (`histogram (rozkład)`), a `BUILDER_LABELS_EN` mapuje ją na angielską.
-    // Bramka `labelsEn.test.ts` sprawdza tę mapę od strony schematu, ale nie
-    // wie nic o `CHART_KINDS`, więc rodzaj dopisany do schematu bez wpisu
-    // w mapie przewracał tamten test dopiero po fakcie, w innym pliku i pod
-    // nazwą, która nie mówi nic o rodzajach wykresu. Tu jest to jedno
-    // zdanie: każda opcja rodzaju musi mieć tłumaczenie.
-    const schemat = WIDGET_SCHEMAS.chart;
-    const pole = (schemat ?? []).find((f) => f.key === "kind");
-    for (const opcja of pole?.options ?? []) {
-      // `label` jest w typie schematu OPCJONALNA (pola w rodzaju `level`
-      // podają same wartości `h1..h6` i etykieta byłaby powtórzeniem), więc
-      // rodzaj bez etykiety to osobna usterka niż rodzaj bez tłumaczenia -
-      // i pierwsze zdanie mówi, które z dwóch zaszło.
-      const etykieta = opcja.label;
-      expect(etykieta, `opcja rodzaju "${opcja.value}" nie ma etykiety`).toBeTruthy();
-      expect(
-        BUILDER_LABELS_EN[etykieta ?? ""],
-        `brak angielskiej etykiety dla opcji "${etykieta}"`,
-      ).toBeTruthy();
-    }
-  });
-
-  it("słownik ma etykietę rodzaju w OBU językach", () => {
-    // Klucze słownika są w camelCase, a rodzaje w kebab-case - konwersja jest
-    // częścią kontraktu (`bar-horizontal` -> `barHorizontal`), więc bramka
-    // musi ją odtworzyć, a nie zgadywać.
-    const klucz = (kind: string): string => kind.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    // Blok PL kończy się tam, gdzie zaczyna się blok EN. Szukamy `const en`
-    // bez domykania na `= {`, bo słownik deklaruje go z adnotacją typu
-    // (`const en: typeof pl = {`) - dopasowanie do samego `= {` dawało -1
-    // i test przechodziłby, porównując oba języki z tym samym napisem.
-    const granica = slownik.search(/^const en\b/m);
-    expect(granica).toBeGreaterThan(0);
-    const pl = slownik.slice(0, granica);
-    const en = slownik.slice(granica);
-    for (const kind of CHART_KINDS) {
-      expect(pl, `brak polskiej etykiety rodzaju ${kind}`).toContain(`${klucz(kind)}:`);
-      expect(en, `brak angielskiej etykiety rodzaju ${kind}`).toContain(`${klucz(kind)}:`);
     }
   });
 });

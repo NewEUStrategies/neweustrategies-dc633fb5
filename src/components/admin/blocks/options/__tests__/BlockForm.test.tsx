@@ -1,13 +1,12 @@
 // Pola opcji bloku: CO zapisują. Że każde pole zmienia stronę, pilnuje bramka
 // `blockOptionsFidelity`; tu są reguły zapisu, których z HTML-a nie widać.
-import { fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { enterNumber } from "@/test/numberField";
+import { mountForm } from "@/test/blockForm";
+import { itemAction } from "@/test/editorPanel";
 import { realT } from "@/test/i18nReal";
-import { BlockEditorProvider } from "../../BlockEditorContext";
-import { BlockForm } from "../BlockForm";
-import type { BlockData, BlockField } from "../blockFields";
+import { enterNumber } from "@/test/numberField";
+import type { BlockField } from "../blockFields";
 
 vi.mock("@/components/ui/select", async () =>
   (await import("@/test/reactStubs")).radixSelectStub(await import("react")),
@@ -15,21 +14,6 @@ vi.mock("@/components/ui/select", async () =>
 vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
 
 const t = realT("pl");
-
-function mountForm(fields: BlockField[], start: BlockData = {}, lang: "pl" | "en" = "pl") {
-  const saved: { data: BlockData } = { data: start };
-  function Host() {
-    const [data, setData] = useState(start);
-    saved.data = data;
-    return (
-      <BlockEditorProvider lang={lang}>
-        <BlockForm fields={fields} data={data} onChange={setData} />
-      </BlockEditorProvider>
-    );
-  }
-  render(<Host />);
-  return saved;
-}
 
 const label = (key: string) => t(`blockForm.${key}`);
 
@@ -139,6 +123,75 @@ describe("BlockForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "X" }));
     expect(saved.data.networks).toEqual(["linkedin"]);
     expect(screen.getByRole("button", { name: "LinkedIn" })).toBeDisabled();
+  });
+
+  it("numer liczony w dokumencie od zera redaktor widzi i wpisuje od jednego", () => {
+    const saved = mountForm(
+      [{ type: "number", key: "from", label: "columns", offset: 1, min: 1, max: 3 }],
+      { from: 1 },
+    );
+    const field = screen.getByRole("spinbutton", { name: label("columns") });
+    expect(field).toHaveValue("2");
+    enterNumber(field, "9");
+    expect(field).toHaveValue("4");
+    expect(saved.data.from).toBe(3);
+    enterNumber(field, "");
+    expect(saved.data.from).toBeNull();
+  });
+
+  it("procent z ułamka nie pokazuje reszty z arytmetyki binarnej", () => {
+    const saved = mountForm(
+      [{ type: "number", key: "bend", label: "columns", per: 0.01, min: 0, max: 1, default: 0.55 }],
+      { bend: 0.07 },
+    );
+    const field = screen.getByRole("spinbutton", { name: label("columns") });
+    expect(field).toHaveValue("7");
+    enterNumber(field, "29");
+    expect(saved.data.bend).toBe(0.29);
+  });
+
+  it("uwaga pod polem zależy od danych całego bloku i nie zabiera kursora", () => {
+    const field: BlockField = {
+      type: "text",
+      key: "note",
+      label: "title",
+      notes: (data) => (data.note ? [] : [{ key: "blockForm.freeDateHint" }]),
+    };
+    mountForm([field]);
+    const hint = label("freeDateHint");
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    const input = screen.getByRole("textbox", { name: label("title") });
+    input.focus();
+    fireEvent.change(input, { target: { value: "x" } });
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(input).toHaveFocus();
+  });
+
+  it("„Duplikuj” wstawia kopię pozycji zaraz pod nią, z własnym identyfikatorem", () => {
+    const saved = mountForm(
+      [
+        {
+          type: "list",
+          key: "items",
+          label: "tableRows",
+          hint: "freeDateHint",
+          titleKey: "q",
+          create: () => ({ q: "" }),
+          fields: [{ type: "text", key: "q", label: "title" }],
+        },
+      ],
+      {
+        items: [
+          { id: "a", q: "Pierwsza" },
+          { id: "b", q: "Druga" },
+        ],
+      },
+    );
+    expect(screen.getByText(label("freeDateHint"))).toBeInTheDocument();
+    itemAction("Pierwsza", "duplicate");
+    const items = saved.data.items as { id: string; q: string }[];
+    expect(items.map((item) => item.q)).toEqual(["Pierwsza", "Pierwsza", "Druga"]);
+    expect(new Set(items.map((item) => item.id)).size).toBe(3);
   });
 
   it("adres bez schematu domyka się po wyjściu z pola, a nie w trakcie pisania", () => {

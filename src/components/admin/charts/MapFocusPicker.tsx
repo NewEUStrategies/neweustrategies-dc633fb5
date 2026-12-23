@@ -1,113 +1,106 @@
+// Jedno albo dwa państwa zamiast całego regionu, z granicami administracyjnymi
+// i wartościami regionów. Wspólny dla map w obu edytorach i na pulpicie.
 import { lazy, Suspense, useMemo, useState } from "react";
-import { MAP_DETAIL_CODES, parseMapFocus } from "@/lib/charts/mapFocus";
-import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
-import { useChartEditorT, type EditorLang } from "./chartEditorI18n";
 import "@/lib/i18n-map-editor";
+import { ChoiceSelect } from "@/components/admin/editor-panel/fields/ChoiceSelect";
+import { PanelField } from "@/components/admin/editor-panel/PanelField";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { MAP_DETAIL_CODES, countryLabel, parseMapFocus } from "@/lib/charts/mapFocus";
+import { useLang } from "@/lib/i18n/useLang";
+import { useChartEditorT } from "./chartEditorI18n";
 
 const MapDivisionEditor = lazy(() => import("./MapDivisionEditor"));
 
 interface Props {
-  divisionData?: unknown;
-  onDivisionDataChange?: (data: string) => void;
-  lang: EditorLang;
+  /** Kody ISO-2 po przecinku. */
   value: unknown;
-  showDivisions: boolean;
   onFocusChange: (countries: string) => void;
+  showDivisions: boolean;
   onDivisionsChange: (show: boolean) => void;
+  divisionData?: unknown;
+  /** Bez zapisu wartości regionów (pulpit) nie ma ich edytora. */
+  onDivisionDataChange?: (data: string) => void;
 }
 
 export function MapFocusPicker({
-  lang,
   value,
-  showDivisions,
   onFocusChange,
+  showDivisions,
   onDivisionsChange,
   divisionData,
   onDivisionDataChange,
 }: Props) {
-  const t = useChartEditorT(lang);
+  const t = useChartEditorT();
+  const lang = useLang();
   const [editing, setEditing] = useState(false);
   const [first = "", second = ""] = parseMapFocus(value);
-  const countries = useMemo(() => {
-    const names = new Intl.DisplayNames([lang], { type: "region" });
-    const sort = new Intl.Collator(lang);
-    return MAP_DETAIL_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) =>
-      sort.compare(a.name, b.name),
-    );
-  }, [lang]);
-  const options = (exclude: string) =>
-    countries
-      .filter(({ code }) => code !== exclude)
-      .map(({ code, name }) => (
-        <option key={code} value={code}>
-          {name}
-        </option>
-      ));
+  const countries = useMemo(
+    () =>
+      MAP_DETAIL_CODES.map((code) => ({ value: code, label: countryLabel(code, lang) })).sort(
+        (a, b) => a.label.localeCompare(b.label, lang),
+      ),
+    [lang],
+  );
+  const pick = (...codes: string[]) => onFocusChange([...new Set(codes)].filter(Boolean).join(","));
 
   return (
     <div className="flex flex-wrap items-end gap-3 text-xs">
-      <label className="grid min-w-0 flex-1 basis-44 gap-1">
-        {t("mapEditor.focus.country")}
-        <AdminSelect
-          className="h-9 text-xs"
-          value={first}
-          onChange={(event) => {
-            const code = event.target.value;
-            onFocusChange(code && second && code !== second ? code + "," + second : code);
-          }}
-        >
-          <option value="">{t("mapEditor.focus.overview")}</option>
-          {options("")}
-        </AdminSelect>
-      </label>
-      {first && (
+      <div className="min-w-0 flex-1 basis-44">
+        <PanelField label={t("mapEditor.focus.country")}>
+          <ChoiceSelect
+            value={first}
+            options={[{ value: "", label: t("mapEditor.focus.overview") }, ...countries]}
+            onChange={(code) => pick(code, code && second)}
+          />
+        </PanelField>
+      </div>
+      {first ? (
         <>
-          <label className="grid min-w-0 flex-1 basis-44 gap-1">
-            {t("mapEditor.focus.compare")}
-            <AdminSelect
-              className="h-9 text-xs"
-              value={second}
-              onChange={(event) =>
-                onFocusChange([first, event.target.value].filter(Boolean).join(","))
-              }
-            >
-              <option value="">{t("mapEditor.focus.single")}</option>
-              {options(first)}
-            </AdminSelect>
-          </label>
-          <label className="flex min-h-9 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={showDivisions}
-              onChange={(event) => onDivisionsChange(event.target.checked)}
-            />
-            {t("mapEditor.focus.divisions")}
-          </label>
-          {showDivisions && onDivisionDataChange && (
+          <div className="min-w-0 flex-1 basis-44">
+            <PanelField label={t("mapEditor.focus.compare")}>
+              <ChoiceSelect
+                value={second}
+                options={[
+                  { value: "", label: t("mapEditor.focus.single") },
+                  ...countries.filter((country) => country.value !== first),
+                ]}
+                onChange={(code) => pick(first, code)}
+              />
+            </PanelField>
+          </div>
+          <div className="min-w-0 flex-1 basis-44">
+            <PanelField label={t("mapEditor.focus.divisions")} inline>
+              <Switch checked={showDivisions} onCheckedChange={onDivisionsChange} />
+            </PanelField>
+          </div>
+          {showDivisions && onDivisionDataChange ? (
             <div className="w-full min-w-0">
-              <button
+              <Button
                 type="button"
-                className="min-h-9 rounded-[var(--chart-radius)] border border-border px-3 font-medium hover:bg-muted"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
                 aria-expanded={editing}
-                onClick={() => setEditing((v) => !v)}
+                onClick={() => setEditing((open) => !open)}
               >
                 {t("mapEditor.focus.edit")}
-              </button>
-              {editing && (
+              </Button>
+              {editing ? (
                 <Suspense fallback={<p role="status">{t("mapEditor.focus.loading")}</p>}>
                   <MapDivisionEditor
-                    key={first + "," + second}
+                    key={`${first},${second}`}
                     countries={[first, second].filter(Boolean)}
                     lang={lang}
                     raw={divisionData}
                     onChange={onDivisionDataChange}
                   />
                 </Suspense>
-              )}
+              ) : null}
             </div>
-          )}
+          ) : null}
         </>
-      )}
+      ) : null}
     </div>
   );
 }

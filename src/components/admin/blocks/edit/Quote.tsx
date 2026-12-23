@@ -3,7 +3,7 @@ import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 import { blockPaletteVar } from "@/lib/blocks/variants";
 import { str } from "@/components/blocks/renderer/data";
-import { readText } from "./dataVizShared";
+import { displayText } from "@/lib/content-model/displayText";
 import "@/lib/i18n-admin-blocks";
 
 interface Props {
@@ -13,8 +13,8 @@ interface Props {
 
 export function QuoteBlock({ block, onChange }: Props) {
   const i18n = useBlocksI18n();
-  const text = readText(block.data.text);
-  const cite = readText(block.data.cite);
+  const text = displayText(block.data.text);
+  const cite = displayText(block.data.cite);
   // Wariant i kolorystyka są ustawiane wyłącznie z toolbara widgetu
   // (pojawia się dopiero po kliknięciu bloku) - tutaj tylko konsumujemy stan,
   // żeby podgląd wyglądał dokładnie jak render publiczny.

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-builder";
-import { ChoiceSelect, withStored } from "@/components/admin/blocks/options/pickers";
+import { ChoiceSelect, withStored } from "@/components/admin/editor-panel/fields/ChoiceSelect";
 import { optionsWithCurrent, topicLabel } from "@/lib/clubs/topicCatalog";
 import { useClubTopics } from "@/lib/clubs/useClubTopics";
 import { menusListQueryOptions } from "@/lib/menus/queries";

@@ -19,6 +19,7 @@ import {
   type MapScheme,
 } from "@/lib/charts/types";
 import { KIND_CAPS, type KindCaps } from "@/lib/charts/kindCaps";
+import { chartNumber } from "@/lib/charts/parse";
 import { CHART_PALETTES, type ChartPalette } from "@/lib/charts/seriesStyle";
 import { METRIC_DIRECTIONS, type MetricDirection } from "@/lib/charts/status";
 import {
@@ -126,14 +127,16 @@ export const CHART_REFERENCE_GROUP = "Odniesienia";
 /**
  * Pola przypisu pasma optimum mają sens dopiero przy OBU krawędziach pasma:
  * renderer (`parseChartBand`) bez jednej z nich pasma nie tworzy, więc przypis
- * nad nieistniejącym pasmem byłby obietnicą bez pokrycia. Krawędzie są
- * NAPISAMI (renderer czyta je `getStr`), stąd sprawdzenie typu.
+ * nad nieistniejącym pasmem byłby obietnicą bez pokrycia.
  */
 export const hasChartBandEdges = (c: Record<string, unknown>): boolean =>
-  typeof c.bandMin === "string" &&
-  c.bandMin.trim() !== "" &&
-  typeof c.bandMax === "string" &&
-  c.bandMax.trim() !== "";
+  chartNumber(c.bandMin) !== null && chartNumber(c.bandMax) !== null;
+
+/**
+ * Pole liczby, którą wykres i mapa czytają też z napisu („1 234,5"): do niedawna
+ * były to pola tekstu, więc opublikowane widgety trzymają w nich napisy.
+ */
+export const CHART_NUMBER = { type: "number", precision: 4, readNumber: chartNumber } as const;
 
 // ---- Kolory, rzetelność danych i prognoza wykresu (PR2) ----
 

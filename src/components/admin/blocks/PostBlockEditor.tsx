@@ -4,9 +4,10 @@
 // Dwie wersje językowe mają osobne stosy historii. Kanwa jest kluczowana
 // językiem: tłumaczenie AI kopiuje bloki z tymi samymi id, więc wspólny edytor
 // tekstu przenosił polską treść do wersji angielskiej.
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-editor-panel";
+import { useBlockTablePaste } from "@/components/admin/charts/blockTablePaste";
 import { EditorLayout, useEditorPanel } from "@/components/admin/editor-panel";
 import { CoachmarkTour } from "@/components/admin/onboarding/CoachmarkTour";
 import { isTextEntryBlockType } from "@/lib/blocks/focus";
@@ -16,6 +17,7 @@ import { containerLists } from "@/lib/blocks/nested";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { blockPath } from "@/lib/blocks/tree";
 import type { BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
+import type { ClipboardTable } from "@/lib/charts/clipboardTable";
 import { CurrentPostProvider, useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { PLACEHOLDER_POST_CTX } from "@/lib/content-model/postContextPreview";
 import { BLOCK_TOUR_STEPS } from "@/lib/onboarding/tours";
@@ -33,6 +35,7 @@ import { useLocalizedBlocksHistory, type BlocksLang } from "./hooks/useLocalized
 import { InlineEntitiesProvider } from "./inlineEntities/InlineEntitiesProvider";
 import { BlockEditorToolbar } from "./molecules/BlockEditorToolbar";
 import { BlockOptions } from "./options/BlockOptions";
+import { PastedTableContext } from "./options/pastedTable";
 
 const OTHER_LANG: Readonly<Record<BlocksLang, BlocksLang>> = { pl: "en", en: "pl" };
 
@@ -155,7 +158,7 @@ function Workspace({
     keepViewOnSelect: active !== null && isTextEntryBlockType(active.type),
     hasDocument: true,
   });
-  const { setView, open } = panel;
+  const { setView, open, openOptions } = panel;
   const browse = useCallback(
     (next: InsertionPoint | null) => {
       setPoint(next);
@@ -164,6 +167,18 @@ function Workspace({
     },
     [setView, open],
   );
+
+  // Tabela wklejona przy zaznaczonym wykresie albo mapie trafia do ich arkusza.
+  const [pastedTable, setPastedTable] = useState<ClipboardTable | null>(null);
+  const pasted = useMemo(
+    () => ({ table: pastedTable, done: () => setPastedTable(null) }),
+    [pastedTable],
+  );
+  useBlockTablePaste(active?.id ?? null, (table) => {
+    setOptionTab("content");
+    openOptions();
+    setPastedTable(table);
+  });
 
   const tree = useBlockTree({ doc, activeId, onChange: setDoc, onSelect: select });
   const { ops } = tree;
@@ -224,14 +239,16 @@ function Workspace({
           }
           options={
             active ? (
-              <BlockOptions
-                path={path}
-                tab={optionTab}
-                onTabChange={setOptionTab}
-                actions={actions(active.id)}
-                onSelect={select}
-                onChange={(next) => ops.replace(next.id, next)}
-              />
+              <PastedTableContext.Provider value={pasted}>
+                <BlockOptions
+                  path={path}
+                  tab={optionTab}
+                  onTabChange={setOptionTab}
+                  actions={actions(active.id)}
+                  onSelect={select}
+                  onChange={(next) => ops.replace(next.id, next)}
+                />
+              </PastedTableContext.Provider>
             ) : null
           }
           structure={

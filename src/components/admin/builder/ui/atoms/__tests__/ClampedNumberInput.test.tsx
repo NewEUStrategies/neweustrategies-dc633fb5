@@ -73,17 +73,19 @@ describe("ClampedNumberInput - synchronizacja z dokumentem", () => {
     expect(input.value).toBe("7");
   });
 
-  it("nie nadpisuje draftu, gdy pole jest w trakcie edycji", () => {
+  it("nie nadpisuje draftu własnym zapisem, gdy pole jest w trakcie edycji", () => {
     const onCommit = vi.fn();
-    const { rerender } = render(
-      <ClampedNumberInput value={2} min={1} max={12} ariaLabel="w" onCommit={onCommit} />,
+    const pole = (value: number) => (
+      <ClampedNumberInput value={value} precision={2} ariaLabel="w" onCommit={onCommit} />
     );
+    const { rerender } = render(pole(2));
     const input = screen.getByLabelText("w") as HTMLInputElement;
     fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "1" } });
-    rerender(<ClampedNumberInput value={9} min={1} max={12} ariaLabel="w" onCommit={onCommit} />);
-    // Draft użytkownika wygrywa - inaczej nie da się dopisać drugiej cyfry.
-    expect(input.value).toBe("1");
+    fireEvent.change(input, { target: { value: "7," } });
+    // Zapis wraca z przeliczenia jednostek (0,07 * 100) z resztą binarną.
+    rerender(pole(7.000000000000001));
+    // Draft użytkownika wygrywa - inaczej nie da się dopisać kolejnej cyfry.
+    expect(input.value).toBe("7,");
   });
 
   it("startuje z pustym polem dla wartości undefined", () => {

@@ -21,7 +21,7 @@ import {
 import { WidgetGateRouter } from "@/test/widgetGateEnvironment";
 import type { BlockData } from "../blockFields";
 import { BLOCK_FIELDS } from "../blockForms";
-import { fieldCases, filledData, type FieldCase } from "./blockFieldCases";
+import { customFields, fieldCases, filledData, type FieldCase } from "./blockFieldCases";
 
 const calls = vi.hoisted((): unknown[][] => []);
 
@@ -172,11 +172,34 @@ async function page(type: BlockType, data: BlockData): Promise<string> {
   return `${html}\n${JSON.stringify(calls)}`;
 }
 
+/** Źródło w oknie przypisu: opis bibliograficzny, daty, wiarygodność i link. */
+const SOURCE_FIELDS = [
+  "accessed",
+  "author",
+  "container",
+  "published",
+  "publisher",
+  "reliability",
+  "title",
+  "url",
+];
+/** Objaśnienie wskaźnika w dymku. */
+const METRIC_FIELDS = ["caution", "expansion", "formula", "levers", "measures", "reading"];
+const inFile = (names: readonly string[], prefix: string, file: string) =>
+  Object.fromEntries(names.map((name) => [`${prefix}${name}`, file]));
+
 /**
  * Pola, których skutku nie widać w HTML serwera, bo działają dopiero po
  * kliknięciu, po zalogowaniu albo w czasie - z plikiem testu, który je sprawdza.
  */
 const CLIENT_ONLY: Record<string, string> = {
+  ...inFile(SOURCE_FIELDS, "chart.sources[].", "../../charts/__tests__/chartSystem"),
+  ...inFile(SOURCE_FIELDS, "data-map.sources[].", "../../charts/__tests__/chartSystem"),
+  ...inFile(METRIC_FIELDS, "chart.metric.", "../../charts/__tests__/chartHonesty"),
+  "chart.animate": "../../charts/__tests__/entryAnimation",
+  "chart.band.sourceId": "../../charts/__tests__/chartSystem",
+  "chart.direction": "../../charts/__tests__/chartSystem",
+  "data-map.animate": "../../charts/__tests__/entryAnimation",
   "post-date.format=relative": "contextPostBlockViews",
   "accordion.allowMultiple": "interactiveViews",
   "contact-form.successMessage": "marketingContactFormView",
@@ -199,6 +222,18 @@ const CLIENT_ONLY: Record<string, string> = {
   "video-hero.autoplay": "conversionViews",
 };
 
+/** Kontrolki, których nie opisuje lista pól - z plikiem testu, który je sprawdza. */
+const CUSTOM_CONTROLS: Record<string, string> = {
+  "chart.series": "chartForm",
+  "chart.seriesColors": "chartForm",
+  "data-map.focusCountries": "dataMapForm",
+  "data-map.scheme": "dataMapForm",
+  "data-map.values": "dataMapForm",
+};
+
+/** Opcja „wybierz za mnie" wygląda jak ta, którą strona właśnie wybiera sama. */
+const AUTOMATIC: ReadonlySet<string> = new Set(["chart.accentCategory"]);
+
 /** Bloki, których opcję widać w innym bloku: nagłówek w spisie treści. */
 const TOC = { id: "toc", type: "toc", data: { title: "Spis" } } as const;
 
@@ -212,7 +247,8 @@ async function checkEffect(type: BlockType, { name, field, current, variants, pu
     if (Object.hasOwn(CLIENT_ONLY, `${name}=${value}`)) continue;
     const after = await page(type, put(value));
     const twin = seen.get(after);
-    if (twin !== undefined) dead.push(`${name}: ${short(value)} wygląda jak ${twin}`);
+    const picked = AUTOMATIC.has(name) && twin === short(current);
+    if (twin !== undefined && !picked) dead.push(`${name}: ${short(value)} wygląda jak ${twin}`);
     seen.set(after, short(value));
   }
   const fallback = "default" in field ? (field.default as Json | undefined) : undefined;
@@ -322,6 +358,14 @@ describe("każda opcja bloku działa na stronie", () => {
   it.each(Object.entries(CLIENT_ONLY))("%s ma własny test", (name, file) => {
     const source = readFileSync(`src/components/blocks/__tests__/${file}.test.tsx`, "utf8");
     expect(source).toContain(name.replace(/^.*[.=]/, "").replace("{lang}", ""));
+  });
+
+  it("kontrolki spoza listy pól mają własny test", () => {
+    expect(TYPES.flatMap(customFields).sort()).toEqual(Object.keys(CUSTOM_CONTROLS).sort());
+    for (const [name, file] of Object.entries(CUSTOM_CONTROLS)) {
+      const path = `src/components/admin/blocks/options/__tests__/${file}.test.tsx`;
+      expect(readFileSync(path, "utf8")).toContain(name.replace(/^.*[.]/, ""));
+    }
   });
 
   it.each(TYPES)("%s", async (type) => {

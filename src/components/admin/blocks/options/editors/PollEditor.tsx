@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-admin-blocks";
+import { ChoiceSelect } from "@/components/admin/editor-panel/fields/ChoiceSelect";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { str } from "@/components/blocks/renderer/data";
 import { supabase } from "@/integrations/supabase/client";
 import { useBlockEditorLang } from "../../BlockEditorContext";
 import type { BlockFormProps } from "../blockFields";
-import { ChoiceSelect } from "../pickers";
 
 const STATUS_KEYS: Readonly<Record<string, string>> = {
   draft: "statusDraft",

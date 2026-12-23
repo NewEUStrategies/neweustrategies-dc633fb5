@@ -383,7 +383,7 @@ export const editorPanelEn = {
       mobile: "Editing: mobile",
       deviceHint:
         "Size and spacing changes apply to this screen. Switch the screen above the canvas.",
-      mode: "Color mode",
+      mode: "Colour mode",
       light: "Light",
       dark: "Dark",
     },

@@ -7,13 +7,13 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/lib/i18n";
-import { BlockEditorProvider } from "@/components/admin/blocks/BlockEditorContext";
-import { ChartBlock, DataMapBlock } from "@/components/admin/blocks/edit/DataVizBlocks";
+import { BLOCK_FIELDS } from "@/components/admin/blocks/options/blockForms";
 import { SchemaFieldControl } from "@/components/admin/builder/ui/molecules/SchemaFieldControl";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import type { Json } from "@/lib/blocks/types";
 import { WIDGETS } from "@/lib/builder/registry";
 import { WIDGET_SCHEMAS } from "@/lib/builder/schemas";
+import { mountForm } from "@/test/blockForm";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { installWidgetGateFetch } from "@/test/widgetGateEnvironment";
 
@@ -29,19 +29,8 @@ const ONE_SERIES = /tylko przy jednej serii danych/;
 type Data = Record<string, Json>;
 type Kind = "chart" | "data-map";
 
-function Block({ type, start }: { type: Kind; start: Data }) {
-  const [block, setBlock] = useState({ id: "b", type, data: start });
-  const Editor = type === "chart" ? ChartBlock : DataMapBlock;
-  return (
-    <BlockEditorProvider lang="pl">
-      <Editor block={block} onChange={(next) => setBlock({ ...block, data: next.data })} />
-    </BlockEditorProvider>
-  );
-}
 const renderBlock = (type: Kind, patch: Data = {}) =>
-  renderWithQueryClient(
-    <Block type={type} start={{ ...BLOCK_SPECS[type].create().data, ...patch }} />,
-  );
+  mountForm(BLOCK_FIELDS[type] ?? [], { ...BLOCK_SPECS[type].create().data, ...patch });
 
 /** Całe pole panelu widgetu, bez reszty okna ustawień. */
 function Field({ type, name, start }: { type: Kind; name: string; start: Data }) {
@@ -83,6 +72,7 @@ describe("dane przykładowe", () => {
   it("notka w bloku znika po zmianie jednej liczby, a nie po zmianie rodzaju", () => {
     renderBlock("chart", { kind: "line" });
     expect(note(SAMPLE)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Otwórz arkusz" }));
     const cell = screen.getByDisplayValue("12");
     fireEvent.focus(cell);
     fireEvent.change(cell, { target: { value: "13" } });

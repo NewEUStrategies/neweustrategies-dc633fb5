@@ -16,6 +16,7 @@ import { shownOption } from "@/lib/builder/shownOption";
 import { fieldSwitch, storedValue } from "@/lib/builder/schemaFieldValue";
 import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
+import { FieldNotes } from "@/components/admin/editor-panel/FieldNotes";
 import { Input } from "@/components/ui/input";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
@@ -45,8 +46,8 @@ import { MapDataField } from "./MapDataField";
 // wielokluczowy (`setContentPatch`) i potrzebuje hooków (patrz `MapDataField`).
 import { ChartSeriesColorsField } from "@/components/admin/charts/ChartSeriesColorsField";
 import { ChartAccentField } from "@/components/admin/charts/ChartAccentField";
-import { DataVizNote } from "@/components/admin/charts/DataVizNote";
 import { ChartDataTextarea } from "@/components/admin/charts/ChartDataTextarea";
+import { MapFocusField } from "@/components/admin/charts/MapFocusField";
 import { MapSchemeField } from "@/components/admin/charts/MapSchemeField";
 // Region pola danych mapy idzie tym samym parserem, co render - porównanie
 // z dwoma literałami podawało skorowidzowi nazw Europę dla każdego regionu
@@ -54,9 +55,9 @@ import { MapSchemeField } from "@/components/admin/charts/MapSchemeField";
 import { parseMapRegion } from "@/lib/charts/parse";
 import { LucideIconPicker } from "./LucideIconPicker";
 import { RichHtmlField } from "./RichHtmlField";
-import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBuilderLabel } from "@/lib/builder/labelsEn";
+import { useLang } from "@/lib/i18n/useLang";
 import { newsletterConsentMentionsMeasurement } from "@/components/admin/newsletter/measurement/consentTextRules";
 
 interface Props {
@@ -137,28 +138,22 @@ function schemaFieldWarningKey(
  * Notka stoi POD kontrolką, w tym samym bloku, i nie blokuje zapisu.
  */
 export function SchemaFieldControl(props: Props) {
-  const { t } = useTranslation();
+  const uiLang = useLang();
   const warningId = useId();
   const { field, content } = props;
   if (field.visibleWhen && !field.visibleWhen(content)) return null;
   // Pole, które MOŻE mieć notkę, ma stałą ramkę: gdyby pojawiała się razem
   // z notką, kontrolka montowałaby się od nowa i gubiła kursor w trakcie pisania.
-  if (!field.warning && !field.note) return <SchemaFieldInput {...props} />;
+  if (!field.warning && !field.notes) return <SchemaFieldInput {...props} />;
   const warningKey = schemaFieldWarningKey(field, content);
   return (
     <div className="space-y-1">
       <SchemaFieldInput {...props} describedBy={warningKey ? warningId : undefined} />
-      <DataVizNote noteKey={field.note?.(content) ?? null} />
+      <FieldNotes notes={field.notes?.(content, uiLang) ?? []} />
       {warningKey && (
-        <p
-          id={warningId}
-          role="note"
-          data-field-warning={field.warning}
-          className="flex items-start gap-1 text-[10px] leading-snug text-destructive"
-        >
-          <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-          {t(warningKey)}
-        </p>
+        <div id={warningId} data-field-warning={field.warning}>
+          <FieldNotes notes={[{ key: warningKey }]} />
+        </div>
       )}
     </div>
   );
@@ -317,7 +312,7 @@ function SchemaFieldInput({
               rows={field.rows ?? 6}
               value={asString(read(field.key))}
               onChange={(v) => setContent(field.key, v)}
-              className="text-xs font-mono"
+              className="font-mono text-xs"
               placeholder={t("builder.schemaField.chartDataPlaceholder")}
               // Wklejona tabela: kolory i akcent za nazwą serii, jedną łatką.
               content={content}
@@ -327,17 +322,9 @@ function SchemaFieldInput({
             />
             <ChartDataSpreadsheetDialog
               value={asString(read(field.key))}
-              onChange={(v) => setContent(field.key, v)}
-              kind={asString(content["kind"])}
-              unit={asString(content["unit"])}
-              title={asString(content[`title_${lang}`]) || asString(content["title_pl"])}
-              // Bez tego podgląd w arkuszu ignorował legendę, siatkę,
-              // skumulowanie i wysokość - czyli pokazywał INNY wykres niż
-              // kanwa, wbrew temu, co deklaruje nagłówek samego dialogu.
               content={content}
               lang={lang}
-              setContent={setContent}
-              setContentPatch={patchContent}
+              onPatch={patchContent}
             />
           </div>
         </PropField>
@@ -354,8 +341,6 @@ function SchemaFieldInput({
             placeholder={t("builder.schemaField.mapDataPlaceholder")}
             content={content}
             lang={lang}
-            setContent={setContent}
-            setContentPatch={patchContent}
           />
         </PropField>
       );
@@ -382,6 +367,17 @@ function SchemaFieldInput({
         />
       );
 
+    case "mapFocus":
+      return (
+        <MapFocusField
+          field={field}
+          content={content}
+          lang={lang}
+          setContent={setContent}
+          setContentPatch={patchContent}
+        />
+      );
+
     case "mapScheme":
       return (
         <MapSchemeField
@@ -395,14 +391,17 @@ function SchemaFieldInput({
 
     case "number": {
       const fallback = typeof field.default === "number" ? field.default : undefined;
-      const value = asNum(read(field.key), fallback ?? Number.NaN);
+      const stored = read(field.key);
+      const value = field.readNumber
+        ? (field.readNumber(stored) ?? Number.NaN)
+        : asNum(stored, fallback ?? Number.NaN);
       return inRow(
         <ClampedNumberInput
           value={Number.isFinite(value) ? value : undefined}
           min={field.min}
           max={field.max}
           step={field.step}
-          precision={decimalsOf(field.step, fallback)}
+          precision={field.precision ?? decimalsOf(field.step, fallback)}
           allowEmpty
           placeholder={fallback === undefined ? undefined : String(fallback)}
           onCommit={(next) => setContent(field.key, toJson(next ?? null))}

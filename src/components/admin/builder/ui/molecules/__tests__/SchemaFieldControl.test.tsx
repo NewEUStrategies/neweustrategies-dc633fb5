@@ -14,7 +14,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import type { Json } from "@/lib/builder/types";
-import type { SchemaField } from "@/lib/builder/schemas";
+import type { ContentPatch, SchemaField } from "@/lib/builder/schemas";
 import { selectWithOption, optionValues } from "@/test/builder/panels";
 import { SchemaFieldControl } from "../SchemaFieldControl";
 import { enterNumber } from "@/test/numberField";
@@ -95,23 +95,17 @@ vi.mock("../LucideIconPicker", () => ({
 vi.mock("../ChartDataSpreadsheetDialog", () => ({
   ChartDataSpreadsheetDialog: ({
     value,
-    onChange,
-    kind,
-    unit,
-    title,
+    content,
+    onPatch,
   }: {
     value: string;
-    onChange: (v: string) => void;
-    kind: string;
-    unit: string;
-    title: string;
+    content: Record<string, unknown>;
+    onPatch: (patch: ContentPatch) => void;
   }) => (
     <button
       type="button"
-      data-kind={kind}
-      data-unit={unit}
-      data-title={title}
-      onClick={() => onChange(`${value}!`)}
+      data-content={JSON.stringify(content)}
+      onClick={() => onPatch({ data: `${value}!`, seriesColors: undefined })}
     >
       arkusz
     </button>
@@ -436,12 +430,12 @@ describe("SchemaFieldControl - listy wyboru", () => {
     expect(screen.getByText("Układ")).toBeInTheDocument();
   });
 
-  it("opcja bez etykiety pokazuje swoją wartość", () => {
+  it("opcja bez etykiety pokazuje swoją wartość, wielką literą jak pozostałe", () => {
     renderField(
       { key: "layout", type: "select", label: "Układ", options: [{ value: "grid" }] },
       { layout: "grid" },
     );
-    expect(screen.getByRole("option", { name: "grid" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Grid" })).toBeInTheDocument();
   });
 });
 
@@ -622,38 +616,33 @@ describe("SchemaFieldControl - pola delegujące do dzieci", () => {
     expect(last()).toEqual(["eventId", "ev-2"]);
   });
 
-  it("pole danych wykresu ma tekst CSV i arkusz z kontekstem widgetu", () => {
-    const { last } = renderField(
-      { key: "csv", type: "chartData", label: "Dane", rows: 8 },
-      { csv: "a,1", kind: "bar", unit: "%", title_pl: "Tytuł" },
+  it("pole danych wykresu ma tekst CSV i arkusz, który zna całą treść widgetu", () => {
+    const content = { data: "a,1", kind: "bar", unit: "%", title_pl: "Tytuł" };
+    const { last, written } = renderField(
+      { key: "data", type: "chartData", label: "Dane", rows: 8 },
+      content,
     );
     const area = screen.getByRole("textbox") as HTMLTextAreaElement;
     expect(String(area.rows)).toBe("8");
     expect(area.placeholder).toBe("builder.schemaField.chartDataPlaceholder");
     fireEvent.change(area, { target: { value: "a,2" } });
-    expect(last()).toEqual(["csv", "a,2"]);
+    expect(last()).toEqual(["data", "a,2"]);
 
     const sheet = screen.getByRole("button", { name: "arkusz" });
-    // Arkusz musi znać rodzaj wykresu, jednostkę i tytuł - inaczej podgląd
-    // w arkuszu rysuje coś innego niż strona.
-    expect(sheet.dataset.kind).toBe("bar");
-    expect(sheet.dataset.unit).toBe("%");
-    expect(sheet.dataset.title).toBe("Tytuł");
+    // Bez rodzaju wykresu, jednostki i tytułu podgląd w arkuszu rysowałby coś
+    // innego niż strona.
+    expect(JSON.parse(sheet.dataset.content ?? "")).toEqual(content);
+    written.length = 0;
     fireEvent.click(sheet);
-    expect(last()).toEqual(["csv", "a,1!"]);
-  });
-
-  it("arkusz wykresu spada na tytuł polski, gdy nie ma tytułu w języku panelu", () => {
-    renderField(
-      { key: "csv", type: "chartData", label: "Dane" },
-      { csv: "", title_pl: "Polski" },
-      "en",
-    );
-    expect(screen.getByRole("button", { name: "arkusz" }).dataset.title).toBe("Polski");
+    // Bez historii buildera łatka idzie kluczami, a usunięcie zapisuje null.
+    expect(written).toEqual([
+      ["data", "a,1!"],
+      ["seriesColors", null],
+    ]);
   });
 
   it("pole danych wykresu bez podanej liczby wierszy ma sześć", () => {
-    renderField({ key: "csv", type: "chartData", label: "Dane" }, {});
+    renderField({ key: "data", type: "chartData", label: "Dane" }, {});
     expect(String((screen.getByRole("textbox") as HTMLTextAreaElement).rows)).toBe("6");
   });
 });

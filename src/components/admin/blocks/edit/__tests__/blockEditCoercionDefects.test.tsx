@@ -19,29 +19,22 @@
 //    (podpis obrazu, pozycje listy) - wcześniej przepuszczał go idiom
 //    `String(x ?? "")`, a pierwsza edycja utrwalała śmieć w dokumencie.
 //
-// NAPRAWIONE 2026-10-18. Edytory czytają napisy przez strażnik typu
-// `readText` z `dataVizShared.tsx`, a liczby - TĄ SAMĄ koercją, co ich
-// render: odstęp i pasek postępu przez `num` z `renderer/data.ts` (napis
-// z przecinkiem to dla niego nie liczba), wykres przez parser, który rysuje
-// podgląd i stronę (`parseChartConfig`), a lista - tylko napisy, jak
-// `strList` w renderze publicznym. Każdy przypadek niżej był
-// wcześniej `it.fails` padającym NA ASERCJI DOCELOWEJ; teraz pilnuje, żeby
-// defekt nie wrócił, i mówi, NA CO wartość jest zamieniana.
+// Edytory czytają napisy przez `displayText`, a liczby tą samą koercją co strona
+// (`num` z `renderer/data.ts`). To samo dla pól wykresu i mapy sprawdza
+// `options/__tests__/chartForm.test.tsx`.
 //
 // GRANICE. Mockowane tylko: Radix `Select`/`Switch` (biblioteka, nie nasz kod -
 // pod happy-dom nie rozwija listy), `sonner`, `<Link>` routera, klient
 // Supabase i `fetch`. Wszystkie fabryki `vi.mock` niesie moduł wspólny tabeli,
 // dlatego jego import jest PIERWSZY. i18n jest PRAWDZIWE.
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 
 import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, BlockType, Json } from "@/lib/blocks/types";
-import { CHART_HEIGHT_DEFAULT, CHART_HEIGHT_MAX } from "@/lib/charts/parse";
 import { BlockView } from "@/components/blocks/renderer";
 import { HeadingBlock } from "../Heading";
 import { SpacerBlock } from "../Spacer";
-import { ChartBlock } from "../DataVizBlocks";
 import { ListBlockEdit } from "../ListBlock";
 
 function block(type: BlockType, data: Record<string, Json>): Block {
@@ -149,28 +142,6 @@ describe("koercja niepoprawnych wartości - NAPRAWIONE DEFEKTY", () => {
     for (const el of [kanwa, strona]) expect((el as HTMLElement).style.height).toBe(`${px}px`);
   });
 
-  it('wykres z wysokością „wysoko" pokazuje domyślne 320 px, które narysuje parser', () => {
-    // NAPRAWIONE 2026-10-18 (był `it.fails`): parser (`parseChartConfig`) ma
-    // dla wysokości pełne klamrowanie, więc czytelnik widział 320 px, a panel
-    // - „NaNpx". Forma czyta teraz wysokość z tego samego parsera.
-    const { container } = renderEditor(ChartBlock, block("chart", { height: "wysoko" }));
-    expect(container.textContent).not.toContain("NaN");
-    expect(container.textContent).toContain(`${CHART_HEIGHT_DEFAULT}px`);
-  });
-
-  it("wykres z wysokością 99 999 pokazuje 640 px - najwyżej tyle narysuje strona", () => {
-    // NAPRAWIONE 2026-10-18 (był `it.fails`): etykieta czytała `block.data.height`
-    // SUROWO, a render publiczny ścina do `CHART_HEIGHT_MAX` - panel podawał
-    // liczbę, której strona nigdy nie użyje, choć podgląd nad formą jest
-    // „dokładnie tym samym renderem, który trafi na stronę publiczną".
-    const { container } = renderEditor(ChartBlock, block("chart", { height: 99999 }));
-    expect(container.textContent).not.toContain("99999px");
-    expect(container.textContent).toContain(`${CHART_HEIGHT_MAX}px`);
-    expect(screen.getByRole<HTMLInputElement>("slider", { name: "Wysokość wykresu" }).value).toBe(
-      String(CHART_HEIGHT_MAX),
-    );
-  });
-
   it("lista z pozycją-OBIEKTEM pokazuje tylko pozycje tekstowe, jak strona publiczna", () => {
     // NAPRAWIONE 2026-10-18 (był `it.fails`): `items as string[]` było
     // rzutowaniem, nie strażnikiem - obiekt szedł do `InlineHtmlEditable`
@@ -209,55 +180,5 @@ describe("zapis po koercji - do dokumentu trafia to, co wpisał redaktor", () =>
     const zapis = changes.at(-1);
     expect(zapis?.data.items).toEqual(["Pierwszy", "Drugi poprawiony"]);
     expect(zapis?.data.levels).toEqual([1, 2]);
-  });
-});
-
-describe("wykres - NUMER kategorii wobec INDEKSU", () => {
-  // Etykieta pola mówi „Prognoza od kategorii numer", a ludzie liczą kategorie
-  // od jednej. Silnik trzyma tę samą wartość jako indeks liczony od zera
-  // (`forecastFrom` wchodzi do `i >= forecastFrom` i do
-  // `catCenter(forecastFrom)`). Bez przeliczenia w polu redaktor wpisujący 2
-  // dostawał prognozę od TRZECIEJ kategorii - cicho i na każdym wykresie.
-  const wykres = (data: Record<string, Json>): Block =>
-    block("chart", {
-      categories: ["2021", "2022", "2023", "2024"],
-      series: [{ name: "S", values: [1, 2, 3, 4], colorSlot: 1 }],
-      ...data,
-    });
-
-  const poleProgozy = (container: HTMLElement): HTMLInputElement => {
-    const pole = container.querySelector<HTMLInputElement>(
-      'input[placeholder="Prognoza od kategorii numer"]',
-    );
-    if (!pole) throw new Error("brak pola prognozy w edytorze wykresu");
-    return pole;
-  };
-
-  it("wpisany NUMER 3 zapisuje się jako indeks 2", () => {
-    const { container, changes } = renderEditor(ChartBlock, wykres({}));
-    fireEvent.change(poleProgozy(container), { target: { value: "3" } });
-    expect(changes.at(-1)?.data.forecastFrom).toBe(2);
-  });
-
-  it("zapisany indeks 2 wyświetla się jako NUMER 3 - przeliczenie działa w OBIE strony", () => {
-    // Jednostronne przeliczenie byłoby gorsze od żadnego: pole pokazywałoby
-    // inną kategorię niż ta, od której wykres rysuje prognozę.
-    const { container } = renderEditor(ChartBlock, wykres({ forecastFrom: 2 }));
-    expect(poleProgozy(container).value).toBe("3");
-  });
-
-  it("puste pole znaczy BRAK prognozy, a nie kategorię zerową", () => {
-    const { container, changes } = renderEditor(ChartBlock, wykres({ forecastFrom: 2 }));
-    fireEvent.change(poleProgozy(container), { target: { value: "" } });
-    expect(changes.at(-1)?.data.forecastFrom).toBeNull();
-  });
-
-  it("wejście nieliczbowe nie zapisuje NaN - pole wraca do braku", () => {
-    // `Number("abc")` to `NaN`, a `NaN` zapisany do treści bloku przechodzi
-    // przez JSON jako `null` i wraca jako cichy brak prognozy; lepiej zapisać
-    // brak wprost niż wartość, która nią zostanie po drodze.
-    const { container, changes } = renderEditor(ChartBlock, wykres({}));
-    fireEvent.change(poleProgozy(container), { target: { value: "od drugiej" } });
-    expect(changes.at(-1)?.data.forecastFrom).toBeNull();
   });
 });

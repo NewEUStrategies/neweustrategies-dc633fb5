@@ -13,6 +13,8 @@
 // i daty siedzą w oknie przypisu i w bibliografii na dole strony. Sam link
 // nie mówi, KTO twierdzi i KIEDY - a to rozstrzyga, ile twierdzenie jest warte.
 
+import { linkAddress } from "@/lib/content/linkAddress";
+
 export const PROVENANCES = ["D", "W", "B", "E", "?"] as const;
 export type Provenance = (typeof PROVENANCES)[number];
 
@@ -126,10 +128,11 @@ export function chicagoBibliographyText(source: ChartSource, lang: CitationLang)
 /**
  * Adres, który wolno otworzyć: wyłącznie http(s). Źródło jest treścią
  * redakcyjną i bywa wklejone z czymkolwiek - `javascript:` w atrybucie
- * `href` byłby wykonaniem kodu na kliknięcie.
+ * `href` byłby wykonaniem kodu na kliknięcie. Wpis „example.org/raport" dostaje
+ * `https://`, tak samo jak każdy inny link na stronie.
  */
 export function safeSourceUrl(raw: string): string | null {
-  const value = raw.trim();
+  const value = linkAddress(raw);
   if (value === "") return null;
   try {
     const url = new URL(value);

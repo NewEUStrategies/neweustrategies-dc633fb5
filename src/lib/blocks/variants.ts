@@ -1,12 +1,38 @@
 // Rejestr wariantów bloków - używany przez toolbar Gutenberg-style
 // nad aktywnym blokiem (SortableBlockItem). Pozwala szybko przełączyć
 // wariant (np. "card" ↔ "split") bez otwierania panelu ustawień.
+import type { ChartKind } from "@/lib/charts/types";
+import type { BlockFormText } from "@/lib/i18n-block-forms";
 
 export interface BlockVariantOption {
   key: string;
   /** Klucz słownika z nazwą. */
   label: string;
 }
+
+/**
+ * Nazwy rodzajów wykresu - lista na pasku nad blokiem i w panelu opcji. Rodzaj
+ * dopisany do `CHART_KINDS` bez nazwy tutaj nie skompiluje się.
+ */
+export const CHART_KIND_LABELS: Record<ChartKind, BlockFormText> = {
+  bar: "chartColumn",
+  "bar-horizontal": "chartBar",
+  line: "chartLine",
+  area: "chartArea",
+  pie: "chartPie",
+  donut: "chartDonut",
+  waterfall: "chartWaterfall",
+  histogram: "chartHistogram",
+  boxplot: "chartBoxplot",
+  beeswarm: "chartBeeswarm",
+  scatter: "chartScatter",
+  heatmap: "chartHeatmap",
+  tornado: "chartTornado",
+  fan: "chartFan",
+  "index-base": "chartIndexBase",
+  "percent-stacked": "chartPercentStacked",
+  "small-multiples": "chartSmallMultiples",
+};
 
 // Klucz mapy = Block.type. Wartość = lista wariantów zapisywanych do
 // block.data.variant. Blok bez wpisu = brak toolbara wariantów.
@@ -25,36 +51,12 @@ export const BLOCK_VARIANTS: Record<string, BlockVariantOption[]> = {
     { key: "card", label: "blockForm.card" },
     { key: "minimal", label: "blockForm.minimal" },
   ],
-  // Szybkie przełączanie rodzaju wykresu. Toolbar zapisuje data.variant;
-  // parseChartConfig czyta variant z pierwszeństwem nad kind (o ile variant
-  // JEST znanym rodzajem), a edytor wykresu utrzymuje oba klucze w zgodzie.
-  //
-  // LISTA MUSI OBEJMOWAĆ KAŻDY RODZAJ Z `CHART_KINDS`, i nie jest to kwestia
-  // wygody. Toolbar zapisuje `variant`, a `variant` ma pierwszeństwo - więc
-  // rodzaj, którego na tej liście nie ma, jest z toolbara NIEOSIĄGALNY, a przy
-  // okazji nie da się do niego wrócić po jednym kliknięciu w inny wariant.
-  // Tak było z mostkiem: siedział w typie i w edytorze bloku, ale nie tutaj,
-  // więc toolbar pokazywał sześć wariantów i żaden nie był aktywny.
-  // Zgodności pilnuje bramka `src/lib/charts/__tests__/chartKinds.test.ts`.
-  chart: [
-    { key: "bar", label: "blocks.editors.chart.kinds.bar" },
-    { key: "bar-horizontal", label: "blocks.editors.chart.kinds.barHorizontal" },
-    { key: "line", label: "blocks.editors.chart.kinds.line" },
-    { key: "area", label: "blocks.editors.chart.kinds.area" },
-    { key: "pie", label: "blocks.editors.chart.kinds.pie" },
-    { key: "donut", label: "blocks.editors.chart.kinds.donut" },
-    { key: "waterfall", label: "blocks.editors.chart.kinds.waterfall" },
-    { key: "histogram", label: "blocks.editors.chart.kinds.histogram" },
-    { key: "boxplot", label: "blocks.editors.chart.kinds.boxplot" },
-    { key: "beeswarm", label: "blocks.editors.chart.kinds.beeswarm" },
-    { key: "scatter", label: "blocks.editors.chart.kinds.scatter" },
-    { key: "heatmap", label: "blocks.editors.chart.kinds.heatmap" },
-    { key: "tornado", label: "blocks.editors.chart.kinds.tornado" },
-    { key: "fan", label: "blocks.editors.chart.kinds.fan" },
-    { key: "index-base", label: "blocks.editors.chart.kinds.indexBase" },
-    { key: "percent-stacked", label: "blocks.editors.chart.kinds.percentStacked" },
-    { key: "small-multiples", label: "blocks.editors.chart.kinds.smallMultiples" },
-  ],
+  // Pasek zapisuje `variant`, który dla znanego rodzaju ma pierwszeństwo nad
+  // `kind` (`chartKindOf`).
+  chart: Object.entries(CHART_KIND_LABELS).map(([key, label]) => ({
+    key,
+    label: `blockForm.${label}`,
+  })),
 };
 
 export function getBlockVariants(type: string): BlockVariantOption[] | null {

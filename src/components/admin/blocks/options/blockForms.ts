@@ -1,12 +1,12 @@
 // Opcje każdego bloku w lewym panelu. Lista pól (`BLOCK_FIELDS`) wystarcza prawie
 // zawsze; `BLOCK_EDITORS` dokłada własną kontrolkę tam, gdzie danych nie da się
-// tak opisać: arkusz wykresu, mapa, tabela porównawcza, wybór ankiety.
+// tak opisać: tabela porównawcza, wybór ankiety, wpisy relacji na żywo.
 import type { BlockType } from "@/lib/blocks/types";
-import { ChartBlock, DataMapBlock } from "../edit/DataVizBlocks";
 import type { BlockEditor, BlockField } from "./blockFields";
 import { ComparisonTableEditor } from "./editors/ComparisonTableEditor";
 import { LiveBlogEntries } from "./editors/LiveBlogEntries";
 import { PollEditor } from "./editors/PollEditor";
+import * as charts from "./forms/charts";
 import * as community from "./forms/community";
 import * as content from "./forms/content";
 import * as layout from "./forms/layout";
@@ -75,6 +75,9 @@ export const BLOCK_FIELDS: Partial<Record<BlockType, readonly BlockField[]>> = {
   affiliate: marketing.AFFILIATE,
   "comparison-table": marketing.COMPARISON_TABLE,
 
+  chart: charts.CHART,
+  "data-map": charts.DATA_MAP,
+
   "latest-posts": site.LATEST_POSTS,
   "query-loop": site.QUERY_LOOP,
   "related-posts": site.RELATED_POSTS,
@@ -115,8 +118,6 @@ export const BLOCK_FIELDS: Partial<Record<BlockType, readonly BlockField[]>> = {
 };
 
 export const BLOCK_EDITORS: Partial<Record<BlockType, BlockEditor>> = {
-  chart: ChartBlock,
-  "data-map": DataMapBlock,
   "comparison-table": ComparisonTableEditor,
   poll: PollEditor,
   liveblog: LiveBlogEntries,

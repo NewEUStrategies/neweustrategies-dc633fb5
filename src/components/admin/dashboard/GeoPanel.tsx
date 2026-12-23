@@ -200,7 +200,6 @@ export function GeoPanel({ traffic, leads }: GeoPanelProps) {
 
         {showMap && (
           <MapFocusPicker
-            lang={lang}
             value={focus}
             showDivisions={showDivisions}
             onFocusChange={setFocus}

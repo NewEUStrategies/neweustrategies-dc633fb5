@@ -1,5 +1,6 @@
-// Dane wykresu i mapy edytuje się w lewym panelu, a tabelę wkleja na kanwie.
-// Obie drogi mają trafić do zaznaczonego bloku i do tej samej historii.
+// Dane wykresu i mapy edytuje się w arkuszu otwieranym z lewego panelu, a tabelę
+// wkleja na kanwie. Obie drogi mają trafić do zaznaczonego bloku i do tej samej
+// historii.
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Block } from "@/lib/blocks/types";
@@ -110,6 +111,15 @@ describe("tabela wklejona przy zaznaczonym bloku danych", () => {
     ]);
   });
 
+  it("arkusz otwiera się także z innej zakładki i ze zwiniętego panelu", () => {
+    const { editor } = mount(CHART);
+    fireEvent.mouseDown(editorPanel().getByRole("tab", { name: "Styl" }));
+    fireEvent.click(editorPanel().getByRole("button", { name: "Zwiń panel" }));
+    paste(CHART_TABLE);
+    apply();
+    expect(editor.value.pl.blocks[1].data.categories).toEqual(["2021", "2022"]);
+  });
+
   it("przy zaznaczonym akapicie powstaje nowy blok tabeli", () => {
     const { editor } = mount(CHART, "p1");
     paste(CHART_TABLE, asHtml(CHART_TABLE));
@@ -119,26 +129,47 @@ describe("tabela wklejona przy zaznaczonym bloku danych", () => {
 });
 
 describe("Ctrl+Z w arkuszu danych", () => {
-  const field = (name: string) => editorPanel().getByRole<HTMLInputElement>("textbox", { name });
-  const undo = (name: string) => fireEvent.keyDown(field(name), { key: "z", ctrlKey: true });
+  const mountSheet = (block: Block) => {
+    const mounted = mount(block);
+    fireEvent.click(editorPanel().getByRole("button", { name: "Otwórz arkusz" }));
+    return mounted;
+  };
+  const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name });
+  const press = (name: string, key: string) =>
+    fireEvent.keyDown(field(name), { key, ctrlKey: true });
+  const undo = (name: string) => press(name, "z");
 
   it.each([
     ["wykresu", CHART, "2023 - Import", "Etykieta kategorii 1", "series"],
     ["mapy", MAP, "Polska - wartość", "Kod albo nazwa kraju, wiersz 1", "values"],
   ])("zatwierdzoną liczbę cofa w całym dokumencie (arkusz %s)", (_n, block, cell, other, key) => {
-    const mounted = mount(block);
+    const mounted = mountSheet(block);
     fireEvent.change(field(cell), { target: { value: "99" } });
     fireEvent.blur(field(cell));
     expect(JSON.stringify(mounted.data[key])).toContain("99");
     undo(other);
     expect(mounted.data[key]).toEqual(block.data[key]);
+    press(other, "y");
+    expect(JSON.stringify(mounted.data[key])).toContain("99");
+  });
+
+  it("cofanie kończy się na danych z chwili otwarcia arkusza", () => {
+    const mounted = mount(CHART);
+    const panel = editorPanel();
+    fireEvent.change(panel.getByRole("textbox", { name: "Tytuł" }), {
+      target: { value: "Handel" },
+    });
+    fireEvent.click(panel.getByRole("button", { name: "Otwórz arkusz" }));
+    undo("2023 - Import");
+    expect(mounted.data.title).toBe("Handel");
+    expect(screen.getByRole("button", { name: "Przywróć" })).toBeDisabled();
   });
 
   it.each([
     ["wykresu", CHART, "2023 - Import", "99", "10"],
     ["mapy", MAP, "Kod albo nazwa kraju, wiersz 1", "Czec", "PL"],
   ])("niezatwierdzony wpis cofa tylko w komórce (arkusz %s)", (_n, block, cell, typed, saved) => {
-    const { editor } = mount(block);
+    const { editor } = mountSheet(block);
     fireEvent.change(field(cell), { target: { value: typed } });
     const before = editor.writes.length;
     undo(cell);

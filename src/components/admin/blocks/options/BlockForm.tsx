@@ -7,7 +7,9 @@ import "@/lib/i18n-builder";
 import { PanelSection, SegmentedControl } from "@/components/admin/editor-panel";
 import { AddressField } from "@/components/admin/editor-panel/fields/AddressField";
 import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
+import { ChoiceSelect, type Choice } from "@/components/admin/editor-panel/fields/ChoiceSelect";
 import { ItemList } from "@/components/admin/editor-panel/fields/ItemList";
+import { FieldNotes } from "@/components/admin/editor-panel/FieldNotes";
 import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { ClampedNumberInput } from "@/components/admin/builder/ui/atoms/ClampedNumberInput";
 import { RichHtmlField } from "@/components/admin/builder/ui/molecules/RichHtmlField";
@@ -20,23 +22,16 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { BLOCK_PALETTE_KEYS, blockPaletteVar } from "@/lib/blocks/variants";
 import { readAuthFlag } from "@/lib/content-model/authFormSettings";
-import { toJson } from "@/lib/content-model/json";
+import { newId, toJson } from "@/lib/content-model/json";
 import { richTextHtml } from "@/lib/content-model/richTextHtml";
+import { useLang } from "@/lib/i18n/useLang";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import type { Json } from "@/lib/blocks/types";
 import { AdminColorPicker } from "../AdminColorPicker";
 import { AdminDatePicker, AdminDateTimePicker } from "../AdminDatePicker";
 import { useBlockEditorLang } from "../BlockEditorContext";
 import type { BlockData, BlockField, BlockFieldOption } from "./blockFields";
-import {
-  CategorySelect,
-  ChecksField,
-  ChoiceSelect,
-  IconField,
-  MenuSelect,
-  MonthSelect,
-  type Choice,
-} from "./pickers";
+import { CategorySelect, ChecksField, IconField, MenuSelect, MonthSelect } from "./pickers";
 
 interface FormProps {
   fields: readonly BlockField[];
@@ -44,7 +39,7 @@ interface FormProps {
   onChange: (next: BlockData) => void;
 }
 
-/** Dane całego bloku - dla granicy pola pozycji, która od nich zależy. */
+/** Dane całego bloku - dla granic, opcji i uwag, które od nich zależą. */
 const FormDataContext = createContext<BlockData>({});
 
 /** Napis z zasobu `blockForm.*`. */
@@ -55,6 +50,13 @@ function useFormText(): (key: BlockFormText) => string {
 
 export const localizedKey = (key: string, lang: "pl" | "en"): string =>
   key.replace("{lang}", lang).replace("{Lang}", lang === "en" ? "En" : "Pl");
+
+/** Bez śladów arytmetyki binarnej: 0,55 to 55%, a nie 55,00000000000001%. */
+const rounded = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/** Kopia pozycji; identyfikator, na który coś może wskazywać, zostaje przy oryginale. */
+const copyOf = (item: BlockData): BlockData =>
+  "id" in item ? { ...item, id: newId() } : { ...item };
 
 const visibleFields = (fields: readonly BlockField[], data: BlockData) =>
   fields.filter((field) => !field.when || field.when(data));
@@ -92,15 +94,28 @@ function Fields({ fields, data, onChange }: FormProps) {
   return fields.map((field) => <Field key={field.key} field={field} data={data} patch={patch} />);
 }
 
-function Field({
-  field,
-  data,
-  patch,
-}: {
+interface FieldProps {
   field: BlockField;
   data: BlockData;
   patch: (values: BlockData) => void;
-}) {
+}
+
+function Field(props: FieldProps) {
+  const uiLang = useLang();
+  const block = useContext(FormDataContext);
+  const { notes } = props.field;
+  // Pole, które MOŻE mieć uwagę, ma stałą ramkę: ramka pojawiająca się razem
+  // z uwagą montowałaby kontrolkę od nowa i gubiła kursor w trakcie pisania.
+  if (!notes) return <Control {...props} />;
+  return (
+    <div className="space-y-1">
+      <Control {...props} />
+      <FieldNotes notes={notes(block, uiLang)} />
+    </div>
+  );
+}
+
+function Control({ field, data, patch }: FieldProps) {
   const { t } = useTranslation();
   const text = useFormText();
   const lang = useBlockEditorLang();
@@ -147,8 +162,9 @@ function Field({
     case "link":
       return wrap(
         <AddressField
+          kind={field.external ? "external" : "page"}
           value={str(data, key)}
-          placeholder={t("blocks.fields.urlPh")}
+          placeholder={field.external ? "https://…" : t("blocks.fields.urlPh")}
           onChange={set}
           lang={lang}
         />,
@@ -222,18 +238,20 @@ function Field({
         true,
       );
     case "number": {
-      const per = field.per ?? 1;
-      const value = num(data, key, field.default ?? Number.NaN) / per;
+      const { per = 1, offset = 0 } = field;
+      const shown = (stored: number) => rounded(stored / per + offset);
+      const stored = field.read ? field.read(data) : num(data, key, Number.NaN);
+      const value = typeof stored === "number" && Number.isFinite(stored) ? stored : field.default;
       const max = typeof field.max === "function" ? field.max(block) : field.max;
       return wrap(
         <ClampedNumberInput
-          value={Number.isFinite(value) ? value : undefined}
-          min={field.min / per}
-          max={max === undefined ? undefined : max / per}
+          value={value === undefined ? undefined : shown(value)}
+          min={field.min === undefined ? undefined : shown(field.min)}
+          max={max === undefined ? undefined : shown(max)}
           step={field.step}
           precision={field.precision}
           allowEmpty={field.default === undefined}
-          onCommit={(next) => set(next === undefined ? null : Math.round(next * per * 1e6) / 1e6)}
+          onCommit={(next) => set(next === undefined ? null : rounded((next - offset) * per))}
           className="w-24"
         />,
         true,
@@ -261,13 +279,14 @@ function Field({
         />
       );
     case "select": {
-      const options = choices(field.options);
-      const stored = String(data[key] ?? "");
+      const offered = typeof field.options === "function" ? field.options(block) : field.options;
+      const options = choices(offered);
+      const stored = String((field.read ? field.read(data) : data[key]) ?? "");
       const value = options.some((option) => option.value === stored)
         ? stored
         : String(field.default);
       const pick = (next: string) =>
-        set(field.options.find((option) => String(option.value) === next)?.value ?? next);
+        set(offered.find((option) => String(option.value) === next)?.value ?? next);
       if (field.segments) {
         return wrap(
           <SegmentedControl label={label} value={value} options={options} onChange={pick} />,
@@ -295,17 +314,19 @@ function Field({
       const imageField = field.fields.find((part) => part.type === "image");
       const titleOf = (item: BlockData) => {
         const title = str(item, localizedKey(field.titleKey, lang));
-        if (titleField?.type !== "select") return title;
+        if (titleField?.type !== "select" || typeof titleField.options === "function") return title;
         return choices(titleField.options).find((option) => option.value === title)?.label ?? title;
       };
       return (
         <ItemList
           label={label}
+          hint={hint}
           items={objList(data, key, (item) => item)}
           onChange={(items) => set(toJson(items))}
           titleOf={titleOf}
           imageOf={(item) => (imageField ? str(item, imageField.key) : "")}
           create={field.create}
+          duplicate={copyOf}
           max={field.max}
         >
           {(item, onItemChange) => (
@@ -317,6 +338,10 @@ function Field({
           )}
         </ItemList>
       );
+    }
+    case "custom": {
+      const Custom = field.component;
+      return <Custom label={label} hint={hint} data={data} patch={patch} />;
     }
   }
 }

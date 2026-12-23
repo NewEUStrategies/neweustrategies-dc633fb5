@@ -5,7 +5,7 @@
 // czytała. Lista opcji nie jest tu spisana: test klika to, co panel pokazuje,
 // więc nowe pole bez odbicia na stronie zapali go bez żadnego dopisku.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -26,6 +26,7 @@ import {
   widget,
 } from "@/components/builder/organisms/__tests__/builderRendererFixtures";
 import { BuilderRenderer } from "@/components/builder/organisms/BuilderRenderer";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { SectionProperties } from "../ui/organisms/section-properties/SectionProperties";
 import { InnerSectionProperties } from "../ui/organisms/section-properties/InnerSectionProperties";
 import { ColumnProperties } from "../ui/organisms/ColumnProperties";
@@ -35,6 +36,10 @@ const viewer = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("@/lib/builder/accessControl", async (original) => ({
   ...(await original<typeof import("@/lib/builder/accessControl")>()),
   useAccessContext: () => viewer.current,
+}));
+vi.mock("@/hooks/useAuth", async (original) => ({
+  ...(await original<typeof import("@/hooks/useAuth")>()),
+  useRequiredTenant: () => "tenant-test",
 }));
 vi.mock("@/components/admin/editor-panel/panelSections", async () => {
   const { openPanelSectionsStub } = await import("@/test/editorPanel");
@@ -165,7 +170,7 @@ function deadSettings<T extends { advanced?: AdvancedSettings }>({
   };
   // „Tło klasyczne" samo nic nie rysuje, ale odsłania pola, które już rysują.
   const revealsFields = (next: T, tab: string, shown: number): boolean => {
-    const view = render(panel(next, () => {}, tab));
+    const view = renderWithQueryClient(panel(next, () => {}, tab));
     const pane = hoverPane && hoverTab(view.container);
     if (pane) fireEvent.click(pane);
     const more = fieldCount(view.container) > shown;
@@ -198,7 +203,7 @@ function deadSettings<T extends { advanced?: AdvancedSettings }>({
   };
 
   for (const tab of tabs) {
-    const { container } = render(panel(node, capture, tab));
+    const { container } = renderWithQueryClient(panel(node, capture, tab));
     openTab = tab;
     const hover = hoverTab(container);
     for (const view of hover ? [null, hover] : [null]) {
@@ -216,7 +221,9 @@ function deadSettings<T extends { advanced?: AdvancedSettings }>({
           );
         }
       }
-      for (const field of container.querySelectorAll<HTMLInputElement>("input, textarea")) {
+      for (const field of container.querySelectorAll<HTMLInputElement>(
+        'input:not([type="file"]), textarea',
+      )) {
         if (field.type === "checkbox") {
           check(`${prefix}${nameOf(field)}`, [() => fireEvent.click(field)], true);
           continue;

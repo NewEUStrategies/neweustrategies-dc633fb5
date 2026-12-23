@@ -1,7 +1,7 @@
 import type { Block } from "@/lib/blocks/types";
 import { Textarea } from "@/components/ui/textarea";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
-import { readText } from "./dataVizShared";
+import { displayText } from "@/lib/content-model/displayText";
 
 interface Props {
   block: Block;
@@ -10,8 +10,8 @@ interface Props {
 
 export function DetailsBlock({ block, onChange }: Props) {
   const i18n = useBlocksI18n();
-  const summary = readText(block.data.summary);
-  const body = readText(block.data.body);
+  const summary = displayText(block.data.summary);
+  const body = displayText(block.data.body);
   return (
     <details open className="rounded-md border border-border bg-muted/20 p-3 space-y-2">
       <summary className="cursor-pointer outline-none">

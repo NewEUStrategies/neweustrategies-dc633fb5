@@ -3,66 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import "@/lib/i18n-block-forms";
 import { BLOCK_ICONS, type BlockIconName } from "@/components/blocks/blockIcons";
-import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  ChoiceSelect,
+  withStored,
+  type Choice,
+} from "@/components/admin/editor-panel/fields/ChoiceSelect";
+import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { categoriesQueryOptions } from "@/lib/builder/taxonomyQuery";
 import type { BlockFormText } from "@/lib/i18n-block-forms";
 import { menusListQueryOptions } from "@/lib/menus/queries";
-
-export interface Choice {
-  value: string;
-  label: string;
-}
-
-/** Radix nie przyjmuje pustej wartości, a w dokumencie „bez wyboru" to "". */
-const NONE = "__none__";
-
-export function ChoiceSelect({
-  value,
-  options,
-  onChange,
-  label,
-  disabled,
-}: {
-  value: string;
-  options: readonly Choice[];
-  onChange: (value: string) => void;
-  /** Nazwa kontrolki, gdy nie daje jej etykieta pola (dwie listy w jednym polu). */
-  label?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <Select
-      value={value || NONE}
-      disabled={disabled}
-      onValueChange={(next) => onChange(next === NONE ? "" : next)}
-    >
-      <SelectTrigger aria-label={label} className="h-8 text-xs">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value || NONE}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/** Wybrana pozycja, której nie ma już na liście, zostaje widoczna pod swoim adresem. */
-export function withStored(options: Choice[], stored: string): Choice[] {
-  return !stored || options.some((option) => option.value === stored)
-    ? options
-    : [...options, { value: stored, label: stored }];
-}
 
 interface PickerProps {
   value: string;

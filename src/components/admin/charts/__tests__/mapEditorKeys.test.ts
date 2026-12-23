@@ -17,7 +17,8 @@ import "@/lib/i18n-chart-data-editor";
 
 const KATALOG = "src/components/admin/charts";
 const INNE = [
-  "src/components/admin/blocks/edit/DataMapBlock.tsx",
+  "src/components/admin/blocks/options/editors/mapControls.tsx",
+  "src/lib/charts/editorNotes.ts",
   "src/components/admin/builder/ui/molecules/MapDataField.tsx",
   `${KATALOG}/PastePreviewDialog.tsx`,
 ];

@@ -5,9 +5,11 @@
 // krok edytora ORAZ całą sesję pisania, a autozapis utrwalał stratę. Teraz
 // o właścicielu klawisza rozstrzyga ta sama reguła, której używa edytor
 // (`ownsShortcut`) - niezależnie od tego, czyj nasłuch odezwie się pierwszy.
+// W oknie nad formularzem Ctrl+Z zostaje przeglądarce: cofnięcie formularza
+// zmieniałoby pola, których w tym oknie nie widać.
 import { useEffect } from "react";
 import { historyShortcut } from "@/components/admin/post-editor/lib/historyShortcut";
-import { EDITOR_ROOT_ATTR, ownsShortcut } from "./shortcutScope";
+import { EDITOR_ROOT_ATTR, ownsShortcut, shortcutDialog } from "./shortcutScope";
 
 export function useFormHistoryShortcuts(undo: () => void, redo: () => void): void {
   useEffect(() => {
@@ -16,6 +18,7 @@ export function useFormHistoryShortcuts(undo: () => void, redo: () => void): voi
       if (!action || e.defaultPrevented) return;
       const editor = document.querySelector(`[${EDITOR_ROOT_ATTR}]`);
       if (editor && ownsShortcut(e, editor)) return;
+      if (e.target instanceof Element && shortcutDialog(e.target)) return;
       e.preventDefault();
       if (action === "undo") undo();
       else redo();

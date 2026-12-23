@@ -37,6 +37,7 @@ type ListChange<T> = (items: readonly T[]) => T[];
 
 interface Props<T> {
   label: string;
+  hint?: string;
   items: readonly T[];
   /**
    * `change` daje ten sam wynik z dowolnej wersji listy. Bierze go zapis, który
@@ -78,6 +79,7 @@ interface RowKeys {
 
 export function ItemList<T>({
   label,
+  hint,
   items,
   onChange,
   titleOf,
@@ -163,6 +165,7 @@ export function ItemList<T>({
         </span>
         <span className="flex flex-wrap gap-1">{addButtons}</span>
       </div>
+      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
       {items.length === 0 ? (
         <p className="text-[12px] text-muted-foreground">{t("editorPanel.list.empty")}</p>
       ) : null}

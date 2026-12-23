@@ -222,6 +222,35 @@ describe("ClampedNumberInput - bez górnej granicy", () => {
     expect(field().value).toBe("300");
   });
 
+  it.each([
+    ["1 234,5", 1234.5],
+    ["1\u00a0234", 1234],
+    ["12\u202f500", 12500],
+    ["\u22123", -3],
+  ])("liczba wklejona z arkusza („%s”) zapisuje %s", (wpis, liczba) => {
+    const onCommit = vi.fn();
+    render(<ClampedNumberInput value={5} precision={4} ariaLabel="w" onCommit={onCommit} />);
+    fireEvent.change(screen.getByLabelText("w"), { target: { value: wpis } });
+    expect(onCommit).toHaveBeenLastCalledWith(liczba);
+  });
+
+  it("„Cofnij” przy kursorze w polu pokazuje cofniętą liczbę i nie zapisuje starej", () => {
+    const onCommit = vi.fn();
+    const pole = (value: number) => (
+      <ClampedNumberInput value={value} precision={2} ariaLabel="w" onCommit={onCommit} />
+    );
+    const { rerender } = render(pole(5));
+    const input = screen.getByLabelText<HTMLInputElement>("w");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "2,50" } });
+    rerender(pole(2.5));
+    expect(input.value).toBe("2,50");
+    rerender(pole(5));
+    expect(input.value).toBe("5");
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
   it("strzałka z Shiftem nie ma sufitu", () => {
     const onCommit = vi.fn();
     render(

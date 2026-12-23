@@ -159,19 +159,15 @@ describe("search-form ma schemat", () => {
   it("exposes action, placeholder and button label", () => {
     renderPanel("search-form", defaultsOf("search-form"));
     expect(screen.queryByText(NO_FIELDS)).toBeNull();
-    for (const label of [
-      "Adres wyników wyszukiwania",
-      "Placeholder (PL)",
-      "Etykieta przycisku (PL)",
-    ])
+    for (const label of ["Strona wyników", "Podpowiedź w polu (PL)", "Napis na przycisku (PL)"])
       expect(screen.getByText(label)).toBeInTheDocument();
   });
 
   it("writes every field the renderer reads", () => {
     const state = renderPanel("search-form", {});
-    fireEvent.change(controlFor("Adres wyników wyszukiwania"), { target: { value: "/szukaj" } });
-    fireEvent.change(controlFor("Placeholder (PL)"), { target: { value: "Czego szukasz?" } });
-    fireEvent.change(controlFor("Etykieta przycisku (PL)"), { target: { value: "Znajdź" } });
+    fireEvent.change(controlFor("Strona wyników"), { target: { value: "/szukaj" } });
+    fireEvent.change(controlFor("Podpowiedź w polu (PL)"), { target: { value: "Czego szukasz?" } });
+    fireEvent.change(controlFor("Napis na przycisku (PL)"), { target: { value: "Znajdź" } });
 
     expect(state.content).toMatchObject({
       action: "/szukaj",
@@ -226,7 +222,7 @@ describe("edytory niestandardowe nie zjadają pól schematu", () => {
 
   it("shows the four image settings in the panel exactly once", () => {
     renderPanel("image", { src: "https://x/a.jpg" });
-    for (const label of ["Podpis (opcjonalny) (PL)", "Wariant", "Dopasowanie", "Proporcje"]) {
+    for (const label of ["Podpis (PL)", "Wariant", "Dopasowanie obrazu", "Proporcje"]) {
       expect(screen.getAllByText(label)).toHaveLength(1);
     }
   });

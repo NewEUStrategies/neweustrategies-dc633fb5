@@ -41,6 +41,39 @@ const SHAPED_TEXT: Record<string, readonly [string, string]> = {
   "search.action": ["/szukaj", "/wyszukiwarka"],
 };
 
+/** Wartości kontrolki spoza listy pól, które odsłaniają sąsiednie pole. */
+const REVEALING: Record<string, readonly Json[]> = {
+  "data-map.scheme": ["diverging"],
+};
+
+/** Liczby, które muszą do siebie pasować (krawędzie jednego pasma). */
+const SHAPED_NUMBER: Record<string, readonly [number, number]> = {
+  "chart.min": [10, 20],
+  "chart.max": [60, 40],
+};
+
+/** Sąsiednie dane, przy których pole ma co zmieniać na stronie. */
+const ALONGSIDE: Record<string, BlockData> = {
+  // Strona rysuje pasmo tylko ze źródłem albo oznaczone jako demonstracyjne.
+  "chart.band.min": { demo: true },
+  "chart.band.max": { demo: true },
+  // Liczby nad słupkami stoją tylko przy jednej serii.
+  "chart.showValues": { series: [{ name: "Seria", values: [12, 19, 14, 24] }] },
+};
+
+/** Dwie różne, poprawne liczby; krańce zakresu, gdy pole je ma. */
+function numbers(
+  type: BlockType,
+  field: Extract<BlockField, { type: "number" }>,
+  block: BlockData,
+): readonly [number, number] {
+  const shaped = SHAPED_NUMBER[`${type}.${field.key}`];
+  if (shaped) return shaped;
+  const min = field.min ?? 1;
+  const max = typeof field.max === "function" ? field.max(block) : field.max;
+  return [min, max ?? min + 7];
+}
+
 /** Dwie różne, poprawne wartości pola tekstowego. */
 function texts(type: BlockType, field: BlockField): readonly [string, string] {
   const shaped = SHAPED_TEXT[`${type}.${field.key}`];
@@ -77,16 +110,16 @@ function texts(type: BlockType, field: BlockField): readonly [string, string] {
 }
 
 /** Zmiany wartości, z których KAŻDA musi być widoczna na stronie. */
-function variants(type: BlockType, field: BlockField, current: Json, data: BlockData): Json[] {
+function variants(type: BlockType, field: BlockField, current: Json, block: BlockData): Json[] {
   switch (field.type) {
     case "switch":
-      return [!field.default];
-    case "number": {
-      const max = typeof field.max === "function" ? field.max(data) : field.max;
-      return [field.min, max ?? field.min + 7].filter((value) => value !== current);
+      return [current !== true];
+    case "number":
+      return numbers(type, field, block).filter((value) => value !== current);
+    case "select": {
+      const options = typeof field.options === "function" ? field.options(block) : field.options;
+      return options.map((option) => option.value).filter((value) => value !== current);
     }
-    case "select":
-      return field.options.map((option) => option.value).filter((value) => value !== current);
     case "align":
       return (field.options ?? ["left", "center", "right"]).filter((value) => value !== current);
     case "checks":
@@ -100,6 +133,8 @@ function variants(type: BlockType, field: BlockField, current: Json, data: Block
       return [(current as Json[]).slice(0, 1)];
     case "object":
       return [];
+    case "custom":
+      return [...(REVEALING[`${type}.${field.key}`] ?? [])];
     default:
       return [texts(type, field)[1]];
   }
@@ -114,7 +149,7 @@ function sample(type: BlockType, field: BlockField): Json {
     case "align":
       return field.default;
     case "number":
-      return field.default ?? field.min;
+      return field.default ?? numbers(type, field, {})[0];
     case "checks":
       return [...field.default];
     case "lines":
@@ -122,7 +157,10 @@ function sample(type: BlockType, field: BlockField): Json {
     case "object":
       return record(type, field.fields);
     case "list":
-      return [record(type, field.fields), record(type, field.fields)];
+      return [record(type, field.fields), record(type, field.fields)].map((item) => ({
+        ...field.create(),
+        ...item,
+      }));
     default:
       return texts(type, field)[0];
   }
@@ -132,6 +170,8 @@ function sample(type: BlockType, field: BlockField): Json {
 function record(type: BlockType, fields: readonly BlockField[]): BlockData {
   const data: BlockData = {};
   for (const field of fields) {
+    // Kontrolka spoza listy pól zostaje przy danych nowego bloku.
+    if (field.type === "custom") continue;
     const key = localizedKey(field.key, "pl");
     const value = sample(type, field);
     data[key] =
@@ -168,11 +208,12 @@ function reveal(
   fields: readonly BlockField[],
   field: BlockField,
   data: BlockData,
+  block: BlockData,
 ) {
   if (!field.when || field.when(data)) return data;
   for (const other of fields) {
     const key = localizedKey(other.key, "pl");
-    for (const value of variants(type, other, data[key] ?? null, data)) {
+    for (const value of variants(type, other, data[key] ?? null, block)) {
       const next = { ...data, [key]: value };
       if (field.when(next)) return next;
     }
@@ -188,7 +229,9 @@ function casesOf(
   path: string,
 ): FieldCase[] {
   return fields.flatMap((field) => {
-    const shown = reveal(type, fields, field, data);
+    if (field.type === "custom") return [];
+    const start = { ...data, ...ALONGSIDE[`${path}${field.key}`] };
+    const shown = reveal(type, fields, field, start, write(start));
     const key = localizedKey(field.key, "pl");
     const current = shown[key] ?? null;
     if (field.type === "object") {
@@ -199,7 +242,7 @@ function casesOf(
       name: `${path}${field.key}`,
       field,
       current,
-      variants: variants(type, field, current, shown),
+      variants: variants(type, field, current, write(shown)),
       put: (value) => {
         // Starsze klucze tego samego ustawienia też znikają: inaczej „brak pola"
         // sprawdzałby wartość spod dawnego klucza.
@@ -216,6 +259,12 @@ function casesOf(
     return [own, ...casesOf(type, field.fields, first, item, `${path}${field.key}[].`)];
   });
 }
+
+/** Kontrolki spoza listy pól jako `typ.klucz` - ich skutek sprawdza osobny test. */
+export const customFields = (type: BlockType): string[] =>
+  (BLOCK_FIELDS[type] ?? [])
+    .filter((field) => field.type === "custom")
+    .map((field) => `${type}.${field.key}`);
 
 export function fieldCases(type: BlockType): FieldCase[] {
   return casesOf(type, BLOCK_FIELDS[type] ?? [], filledData(type), (next) => next, `${type}.`);

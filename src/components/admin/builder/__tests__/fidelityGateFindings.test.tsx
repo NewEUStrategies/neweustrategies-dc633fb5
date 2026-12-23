@@ -40,6 +40,10 @@ vi.mock(
   () => import("@/test/eagerWidgetChunks"),
 );
 
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
 vi.mock("@/hooks/useAuth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useAuth")>()),
   useRequiredTenant: () => "tenant-findings",
@@ -218,13 +222,16 @@ describe("5. social-icons: panel zapisuje klucz kanoniczny, czyta alias", () => 
   });
 
   it("panel pokazuje wartość zapisaną pod kluczem historycznym (zero pustych pól nad działającym ustawieniem)", () => {
-    renderPanel("social-icons", { twitter: "https://twitter.com/nes" });
+    renderPanel("social-icons", { linksSource: "own", twitter: "https://twitter.com/nes" });
     const inputs = [...document.querySelectorAll("input")].map((i) => i.getAttribute("value"));
     expect(inputs).toContain("https://twitter.com/nes");
   });
 
   it("pierwsza edycja migruje treść na klucz kanoniczny", () => {
-    const state = renderPanel("social-icons", { twitter: "https://twitter.com/nes" });
+    const state = renderPanel("social-icons", {
+      linksSource: "own",
+      twitter: "https://twitter.com/nes",
+    });
     const input = [...document.querySelectorAll("input")].find(
       (i) => i.getAttribute("value") === "https://twitter.com/nes",
     );

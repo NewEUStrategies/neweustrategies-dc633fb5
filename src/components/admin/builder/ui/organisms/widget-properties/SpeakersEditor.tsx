@@ -29,18 +29,10 @@ const readLimit = (v: unknown) =>
   Math.max(LIMIT.min, Math.min(LIMIT.max, Math.round(asNum(v, LIMIT.fallback))));
 const readPageSize = (v: unknown) => Math.max(0, Math.round(asNum(v, 0)));
 
-/** Liczby prelegenta tak, jak czyta je karta: napis „12" to 12, a brak to 0. */
-const withCardNumbers = (item: Item): Item => ({
-  ...item,
-  gigs: asNum(item.gigs, 0),
-  rating: asNum(item.rating, 0),
-  reviews: asNum(item.reviews, 0),
-});
-
 /** Wartość spoza skali zostaje w treści, a panel mówi o niej pod polem. */
 const outside = (key: string, max: number, note: string) => (item: Item) => {
   const value = asNum(item[key], 0);
-  return value < 0 || value > max ? `builder.speakersEditor.${note}` : null;
+  return value < 0 || value > max ? [{ key: `builder.speakersEditor.${note}` }] : [];
 };
 
 export function SpeakersEditor(props: EditorProps) {
@@ -167,30 +159,33 @@ export function SpeakersEditor(props: EditorProps) {
                   />
                 </PropField>
                 <ItemFields
-                  item={withCardNumbers(speaker)}
+                  item={speaker}
                   onChange={change}
                   lang={lang}
                   fields={[
                     {
                       key: "gigs",
                       type: "number",
+                      default: 0,
                       label: text("gigs"),
-                      note: outside("gigs", Infinity, "negativeValue"),
+                      notes: outside("gigs", Infinity, "negativeValue"),
                       group: text("stats"),
                     },
                     {
                       key: "rating",
                       type: "number",
                       step: 0.1,
+                      default: 0,
                       label: text("rating"),
-                      note: outside("rating", 5, "ratingRange"),
+                      notes: outside("rating", 5, "ratingRange"),
                       group: text("stats"),
                     },
                     {
                       key: "reviews",
                       type: "number",
+                      default: 0,
                       label: text("reviews"),
-                      note: outside("reviews", Infinity, "negativeValue"),
+                      notes: outside("reviews", Infinity, "negativeValue"),
                       group: text("stats"),
                     },
                   ]}

@@ -3,6 +3,7 @@
 // Complex list-style widgets (accordion, tabs, pricing) keep custom editors.
 import type { Json, WidgetType } from "./types";
 import { asBool } from "@/lib/content-model/contentValue";
+import type { FieldNote } from "@/lib/content-model/fieldNote";
 import { SOCIAL_ICONS_SCHEMA } from "./socialIconsSchema";
 import {
   CONTACT_FORM_SCHEMA,
@@ -90,7 +91,8 @@ export type FieldType =
   // bo zapis bywa wielokluczowy (`setContentPatch`) i potrzebuje hooków.
   | "chartSeriesColors" // kolory serii wykresu, napis pozycyjny "3;4;8"
   | "chartAccent" // seria (albo kategoria) wyróżniona akcentem palety ról
-  | "mapScheme"; // schemat barw kartogramu
+  | "mapScheme" // schemat barw kartogramu
+  | "mapFocus"; // państwa pokazane zamiast całego regionu mapy
 
 /**
  * Zmiana WIELU kluczy treści widgetu w jednym zapisie - jeden krok historii
@@ -121,6 +123,10 @@ export interface SchemaField {
   min?: number;
   max?: number;
   step?: number;
+  /** Miejsca po przecinku w polu liczby; bez wpisu wynikają ze `step`. */
+  precision?: number;
+  /** Odczyt liczby, którą starsza treść trzyma jako napis; `null` = brak. */
+  readNumber?: (stored: unknown) => number | null;
   /** Optional default value used when content has no value yet. */
   default?: number | string | boolean;
   /**
@@ -170,12 +176,8 @@ export interface SchemaField {
    * tylko ją wskazuje - jak `type` wskazuje kontrolkę.
    */
   warning?: SchemaFieldWarning;
-  /**
-   * Spokojna notka pod polem LICZONA z treści: klucz słownika albo `null`.
-   * Mówi, że dane są przykładem albo dlaczego ustawienie przy tych danych nie
-   * ma skutku; zapisu nie blokuje.
-   */
-  note?: (content: Record<string, unknown>) => string | null;
+  /** Uwagi pod polem LICZONE z treści; `uiLang` zapisuje w nich liczby. Zapisu nie blokują. */
+  notes?: (content: Record<string, unknown>, uiLang: "pl" | "en") => readonly FieldNote[];
 }
 
 /**
@@ -192,7 +194,7 @@ export type SchemaFieldWarning = "newsletterConsentMentionsMeasurement";
 
 /**
  * Propsy komponentu, który rysuje pole o typie spoza zestawu podstawowego
- * (`chartSeriesColors`, `chartAccent`, `mapScheme`). `SchemaFieldControl`
+ * (`chartSeriesColors`, `chartAccent`, `mapScheme`, `mapFocus`). `SchemaFieldControl`
  * przekazuje je bez zmian, a `setContentPatch` pochodzi od wołającego panelu
  * i zapisuje kilka kluczy jako JEDEN krok historii.
  */

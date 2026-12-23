@@ -249,6 +249,9 @@ function probeEntries(
       return { [key]: "probe" };
     case "menu":
       return { [key]: "main" };
+    // Cały region: tak rysuje się mapa bez wskazanych państw.
+    case "mapFocus":
+      return { [key]: "" };
     case "focalPoint":
       return { [key]: "50% 50%" };
     case "formFields":

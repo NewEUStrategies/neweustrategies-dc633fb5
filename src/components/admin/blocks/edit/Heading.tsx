@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { ToolbarDivider } from "../atoms/ToolbarButton";
 import { BlockToolbarControls } from "../molecules/BlockToolbarSlot";
 import { TextToolbar } from "../molecules/TextToolbar";
-import { readText } from "./dataVizShared";
+import { displayText } from "@/lib/content-model/displayText";
 import {
   NO_OWN_HISTORY,
   onTextKeyDown,
@@ -38,9 +38,9 @@ export function HeadingBlock(props: BlockEditorProps) {
   const { block, isActive, onChange } = props;
   const bt = useBlocksI18n();
   const level = headingLevel(block.data.level);
-  // `readText`, nie `String()`: obiekt (treść per język po migracji) dawał
+  // `displayText`, nie `String()`: obiekt (treść per język po migracji) dawał
   // w polu literalne „[object Object]", utrwalane pierwszym naciśnięciem klawisza.
-  const html = readText(block.data.text);
+  const html = displayText(block.data.text);
   const color = safeCssColor(block.data.color);
   const text = useRef<TextBlock>({ props, withHtml });
   text.current.props = props;

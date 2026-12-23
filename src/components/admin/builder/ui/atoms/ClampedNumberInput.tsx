@@ -49,11 +49,16 @@ export interface ClampedNumberInputProps {
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+/** Liczba wklejona z arkusza albo tekstu: odstępy tysięcy i minus typograficzny. */
+const typed = (raw: string) => raw.replace(/\s/g, "").replace("\u2212", "-");
 const parse = (raw: string) => Number(raw.replace(",", "."));
 // Treść dokumentu bywa uszkodzona (`null` zamiast liczby) - pole jest wtedy puste.
 const textOf = (value: number | undefined) =>
   typeof value === "number" && Number.isFinite(value) ? String(value) : "";
 const bound = (n: number) => (Number.isFinite(n) ? n : undefined);
+/** Zapis bywa przeliczany (procent na ułamek), więc wraca z resztą binarną. */
+const sameNumber = (shown: string, sent: number | undefined) =>
+  shown !== "" && sent !== undefined && Math.abs(Number(shown) - sent) < 1e-6;
 
 export function ClampedNumberInput({
   value,
@@ -89,10 +94,12 @@ export function ClampedNumberInput({
   // Bez precyzji wynik zostaje dosłowny (dotychczasowa semantyka atomu).
   const round = (n: number) => (precision === undefined ? n : Number(n.toFixed(precision)));
 
-  // Synchronizacja tylko gdy pole nie jest edytowane - inaczej kasowalibyśmy
-  // to, co użytkownik właśnie wpisuje.
+  // W trakcie pisania pole zostawia wpis redaktora („2,50" zapisane jako 2.5).
+  // Liczba inna niż ostatnio zapisana przyszła z zewnątrz, np. z „Cofnij",
+  // więc zastępuje wpis także wtedy, gdy kursor stoi w polu.
   useEffect(() => {
-    if (!editing.current) setDraft(shown);
+    if (editing.current && sameNumber(shown, sent.current)) return;
+    setDraft(shown);
   }, [shown]);
   useEffect(() => {
     if (!emptied.current) return;
@@ -168,7 +175,7 @@ export function ClampedNumberInput({
         sent.current = undefined;
       }}
       onChange={(e) => {
-        const raw = e.target.value;
+        const raw = typed(e.target.value);
         // Wpuszczamy tylko cyfry (i minus, gdy zakres na to pozwala; w trybie
         // ułamkowym - jeden separator) - reszta znaków jest ignorowana, więc nie
         // trzeba "naprawiać" wartości później.
@@ -188,12 +195,12 @@ export function ClampedNumberInput({
       }}
       onBlur={(e) => {
         editing.current = false;
-        commit(e.target.value);
+        commit(typed(e.target.value));
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          commit((e.target as HTMLInputElement).value);
+          commit(typed((e.target as HTMLInputElement).value));
         } else if (e.key === "ArrowUp") {
           e.preventDefault();
           bump(e.shiftKey ? step * 10 : step);
