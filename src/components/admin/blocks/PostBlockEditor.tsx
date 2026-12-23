@@ -29,12 +29,11 @@ import { useBlockEditorShortcuts } from "./hooks/useBlockEditorShortcuts";
 import { useBlockText } from "./hooks/useBlockText";
 import { useBlockTree } from "./hooks/useBlockTree";
 import { useImageSizes } from "./hooks/useImageSizes";
-import { useLocalizedBlocksHistory } from "./hooks/useLocalizedBlocksHistory";
+import { useLocalizedBlocksHistory, type BlocksLang } from "./hooks/useLocalizedBlocksHistory";
 import { InlineEntitiesProvider } from "./inlineEntities/InlineEntitiesProvider";
 import { BlockEditorToolbar } from "./molecules/BlockEditorToolbar";
 import { BlockOptions } from "./options/BlockOptions";
 
-type BlocksLang = "pl" | "en";
 const OTHER_LANG: Readonly<Record<BlocksLang, BlocksLang>> = { pl: "en", en: "pl" };
 
 const TARGET_TEXT = {
@@ -60,9 +59,13 @@ interface Props {
   canvasWrap?: (canvas: ReactNode, frame: CanvasFrame) => ReactNode;
   /** Adres podglądu wpisu, otwierany w nowej karcie. */
   previewHref?: string;
+  /** Wersja językowa pokazana na początku. */
+  initialLang?: BlocksLang;
+  /** Wklejone obrazy, które rodzic wgrał już do biblioteki (`data:` -> adres pliku). */
+  uploadedImages?: Map<string, string>;
 }
 
-export function PostBlockEditor({ value, onChange, ...props }: Props) {
+export function PostBlockEditor({ value, onChange, initialLang, uploadedImages, ...props }: Props) {
   // Rejestr encji inline (`meta.inlineEntities`) jest lustrzany w PL i EN:
   // każda propagacja aktywnej wersji kopiuje zmiany rejestru do drugiej, więc
   // encja edytowana w jednym języku jest aktualna w obu, a obie wersje
@@ -90,7 +93,10 @@ export function PostBlockEditor({ value, onChange, ...props }: Props) {
     [onChange],
   );
 
-  const localized = useLocalizedBlocksHistory(value, onChangeMirrored);
+  const localized = useLocalizedBlocksHistory(value, onChangeMirrored, {
+    initialLang,
+    uploadedImages,
+  });
   langRef.current = localized.lang;
   // Bloki zależne od wpisu (autor, okładka, okruszki) pokazują dane wpisu, który
   // podał gospodarz, a bez niego (treść widgetu) - oznaczoną próbkę.
@@ -110,7 +116,8 @@ function Workspace({
   setLang,
   history,
   safe,
-}: Omit<Props, "value" | "onChange"> & ReturnType<typeof useLocalizedBlocksHistory>) {
+}: Pick<Props, "documentPane" | "canvasWrap" | "previewHref"> &
+  ReturnType<typeof useLocalizedBlocksHistory>) {
   const { t } = useTranslation();
   const describe = useBlockText(lang);
   const { doc, setDoc } = history;

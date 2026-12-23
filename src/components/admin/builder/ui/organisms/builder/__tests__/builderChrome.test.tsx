@@ -1,21 +1,16 @@
-// Chrome buildera: pasek narzędzi, pasek akcji kanwy, ramka podglądu
+// Chrome buildera: pasek narzędzi, ramka podglądu
 // (nagłówek/stopka), stan pustego dokumentu i strefa wstawiania sekcji.
 //
 // To są małe komponenty, ale każdy z nich trzyma jedną decyzję, której nie
 // widać w wyglądzie:
-//  - pasek narzędzi i pasek akcji WYŁĄCZAJĄ przyciski, kiedy operacja jest
-//    niemożliwa (brak historii, brak zaznaczenia) - włączony przycisk cofania
-//    bez historii to cichy błąd, nie kosmetyka;
-//  - pasek akcji nazywa RODZAJ zaznaczenia w etykiecie usuwania, żeby
-//    redaktor wiedział, co właściwie zniknie;
+//  - pasek narzędzi WYŁĄCZA przyciski, kiedy operacja jest niemożliwa (brak
+//    historii) - włączony przycisk cofania bez historii to cichy błąd;
 //  - ramka podglądu ODCINA kliknięcia od treści (nagłówek strony w kanwie nie
 //    ma nawigować) i prowadzi do właściwego edytora;
 //  - strefa wstawiania nie wstawia od razu - najpierw pyta o układ kolumn.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { Selection } from "../types";
 import { Toolbar } from "../Toolbar";
-import { CanvasActionBar } from "../CanvasActionBar";
 import { ChromeFrame } from "../ChromeFrame";
 import { EmptyState } from "../EmptyState";
 import { SectionDropZone } from "../SectionDropZone";
@@ -88,17 +83,16 @@ describe("Toolbar", () => {
   });
 
   it.each([
-    ["cofnij", "builder.chrome.undo", "canUndo", "onUndo"],
-    ["ponów", "builder.chrome.redo", "canRedo", "onRedo"],
-  ] as const)("%s jest wyłączony bez historii i działa z historią", (_l, title, flag, handler) => {
+    ["cofnij", "editorPanel.history.undo", "canUndo", "onUndo"],
+    ["ponów", "editorPanel.history.redo", "canRedo", "onRedo"],
+  ] as const)("%s jest wyłączony bez historii i działa z historią", (_l, name, flag, handler) => {
+    const press = () => fireEvent.click(screen.getByRole("button", { name }));
     const off = toolbar({ [flag]: false });
-    const button = screen.getByTitle(title);
-    expect(button).toBeDisabled();
-    fireEvent.click(button);
+    press();
     expect(off[handler]).not.toHaveBeenCalled();
     off.unmount();
     const on = toolbar({ [flag]: true });
-    fireEvent.click(screen.getByTitle(title));
+    press();
     expect(on[handler]).toHaveBeenCalledTimes(1);
   });
 
@@ -106,62 +100,6 @@ describe("Toolbar", () => {
     const props = toolbar({ lang: "pl" });
     fireEvent.click(screen.getByLabelText("common.lang.en"));
     expect(props.onLangChange).toHaveBeenCalledWith("en");
-  });
-});
-
-describe("CanvasActionBar", () => {
-  function bar(overrides: Partial<Parameters<typeof CanvasActionBar>[0]> = {}) {
-    const props = {
-      canUndo: true,
-      canRedo: true,
-      onUndo: vi.fn(),
-      onRedo: vi.fn(),
-      selection: { kind: null, id: null } as Selection,
-      onDelete: vi.fn(),
-      ...overrides,
-    };
-    const view = render(<CanvasActionBar {...props} />);
-    return { ...props, unmount: view.unmount };
-  }
-
-  it.each([
-    ["sekcja", "section", "builder.chrome.kindSection"],
-    ["kolumna", "column", "builder.chrome.kindColumn"],
-    ["widget", "widget", "builder.chrome.kindWidget"],
-    ["sekcja wewnętrzna", "inner-section", "builder.chrome.kindInnerSection"],
-  ] as const)("usuwanie nazywa rodzaj zaznaczenia: %s", (_label, kind, kindKey) => {
-    const props = bar({ selection: { kind, id: "x1" } });
-    const button = screen.getByTitle("builder.chrome.deleteSelTitle");
-    // Etykieta niesie rodzaj, bo „Usuń" bez rzeczownika nie mówi, co zniknie.
-    expect(button.textContent).toContain(`builder.chrome.deleteKind(kind=${kindKey})`);
-    fireEvent.click(button);
-    expect(props.onDelete).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["brak zaznaczenia", { kind: null, id: null }],
-    ["zaznaczenie bez identyfikatora", { kind: "widget", id: null }],
-  ] as const)("usuwanie jest wyłączone: %s", (_label, selection) => {
-    const props = bar({ selection });
-    const button = screen.getByTitle("builder.chrome.deleteSelTitle");
-    expect(button).toBeDisabled();
-    expect(button.textContent).toContain("builder.chrome.nothingSelected");
-    fireEvent.click(button);
-    expect(props.onDelete).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["cofnij", "builder.chrome.undoTitle", "canUndo", "onUndo"],
-    ["ponów", "builder.chrome.redoTitle", "canRedo", "onRedo"],
-  ] as const)("%s zależy od historii", (_l, title, flag, handler) => {
-    const off = bar({ [flag]: false });
-    expect(screen.getByTitle(title)).toBeDisabled();
-    fireEvent.click(screen.getByTitle(title));
-    expect(off[handler]).not.toHaveBeenCalled();
-    off.unmount();
-    const on = bar({ [flag]: true });
-    fireEvent.click(screen.getByTitle(title));
-    expect(on[handler]).toHaveBeenCalledTimes(1);
   });
 });
 

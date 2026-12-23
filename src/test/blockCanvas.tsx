@@ -1,6 +1,6 @@
 // Kanwa bloków ze stanem, jak w edytorze: każdy zapis wraca do niej jako nowa
 // treść, więc test widzi skutek kilku działań po kolei.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { BlockCanvas } from "@/components/admin/blocks/BlockCanvas";
@@ -49,9 +49,14 @@ interface CanvasOptions {
   active?: string;
   selected?: string[];
   browse?: (point: InsertionPoint | null) => void;
+  /** Kontekst z zewnątrz kanwy (np. rejestr encji). */
+  wrap?: (canvas: ReactNode) => ReactNode;
 }
 
-export function mountCanvas(blocks: Block[], { active, selected, browse }: CanvasOptions = {}) {
+export function mountCanvas(
+  blocks: Block[],
+  { active, selected, browse, wrap = (canvas) => canvas }: CanvasOptions = {},
+) {
   let current: CanvasState = {
     blocks,
     activeId: active ?? null,
@@ -78,7 +83,7 @@ export function mountCanvas(blocks: Block[], { active, selected, browse }: Canva
       </BlockEditorProvider>
     );
   }
-  renderWithQueryClient(<Canvas />);
+  renderWithQueryClient(<>{wrap(<Canvas />)}</>);
   return {
     /** Zapisy dokumentu po kolei; `immediate` = osobny krok historii. */
     writes,

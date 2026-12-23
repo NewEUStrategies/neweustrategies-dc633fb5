@@ -1,38 +1,5 @@
-// STOS UNDO/REDO KANWY BLOKOW (`useBlocksHistory`) - hak, ktory decyduje o
-// tym, czy redaktor moze odzyskac tresc po pomylce.
-//
-// DLACZEGO OSOBNY PLIK. Hak nie mial dotad zadnego bezposredniego testu.
-// `useLocalizedBlocksHistory.test.tsx` (katalog obok) dowodzi WARSTWY WYZEJ:
-// kiedy stos ma sie ZEROWAC przy zmianie jezyka i przy podmianie wartosci
-// z gory. Tamten plik wola wylacznie `setDoc(doc, true)`, czyli sciezke
-// NATYCHMIASTOWA - a caly mechanizm okna scalajacego (`debounceMs`), limit
-// stosu (`limit`) i odmowy (`undo` na pustym stosie, `setDoc` tym samym
-// dokumentem) zostawal bez dowodu. `undoAfterBackgroundSave.test.ts` z kolei
-// dotyczy zapisu w tle, nie samego stosu.
-//
-// CO MA TU DOWOD
-//   * ODMOWY: `setDoc` tym SAMYM dokumentem (identycznosc referencji) nie
-//     tworzy kroku historii, `undo` na pustym stosie i `redo` na pustej
-//     przyszlosci nie ruszaja dokumentu (bez nich kazde Ctrl+Z na swiezo
-//     wczytanym wpisie mogloby podstawic `undefined` jako dokument),
-//   * LIMIT stosu: przy przekroczeniu `limit` wypada NAJSTARSZY krok, a nie
-//     najnowszy - inaczej dlugie pisanie kasowalo by mozliwosc cofniecia
-//     ostatniej zmiany,
-//   * OKNO SCALAJACE: kolejne edycje w obrebie `debounceMs` daja JEDEN krok
-//     cofniecia (parytet z Wordem/Gutenbergiem), a odlozony commit dochodzi
-//     po uplywie okna - takze wtedy, gdy trzeba przy nim przyciac stos,
-//   * SPRZATANIE: odmontowanie kanwy w trakcie otwartego okna nie zostawia
-//     wiszacego licznika, ktory strzelalby `setState` w odmontowany hak,
-//   * `reset` czysci OBIE strony stosu (undo i redo),
-//   * DOMYKANIE OKNA: gest natychmiastowy, `undo` i `redo` w otwartym oknie
-//     najpierw dopisuja krok sprzed pisania do stosu (a nie porzucaja go),
-//     wiec stos zostaje chronologiczny i zaden stan nie znika z historii.
-//
-// CZEGO TU NIE MA
-//   * montazu kanwy. Hak nie dotyka DOM-u ani i18n, wiec `renderHook` jest
-//     tu pelnym srodowiskiem - montaz `BlockCanvas` dodalby tylko szum,
-//   * atrap zegara wlasnej roboty. Czas idzie przez `vi.useFakeTimers()`,
-//     bo hak czyta `Date.now()` ORAZ `setTimeout` i oba musza plynac razem.
+// Stos cofania kanwy bloków. Czas płynie przez `vi.useFakeTimers()`, bo krok
+// pisania zamyka licznik.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { BlocksDoc } from "@/lib/blocks/types";
@@ -188,15 +155,21 @@ describe("useBlocksHistory - okno scalajace kolejne edycje", () => {
     expect(result.current.canUndo).toBe(false);
   });
 
-  it("edycja PO wygaśnięciu okna commituje się od razu", () => {
-    const { result } = zamontuj(dokument("k0"), { debounceMs: 400 });
-    act(() => result.current.setDoc(dokument("k1"), true));
-    przesunCzas(500);
-    act(() => result.current.setDoc(dokument("k2")));
-    // Bez czekania na licznik: krok jest w stosie natychmiast.
-    expect(result.current.canUndo).toBe(true);
+  it("krok kończy przerwa w pisaniu, a nie upływ czasu od pierwszej litery", () => {
+    const { result } = zamontuj(dokument(""), { debounceMs: 400 });
+    // Pierwsza litera była osobnym krokiem, a długie zdanie cięło się co 400 ms.
+    for (const tekst of ["d", "dł", "dług", "długie"]) {
+      act(() => result.current.setDoc(dokument(tekst)));
+      expect(result.current.canUndo).toBe(true);
+      przesunCzas(300);
+    }
+    przesunCzas(100);
+    act(() => result.current.setDoc(dokument("długie zdanie")));
     act(() => result.current.undo());
-    expect(tresc(result.current.doc)).toBe("<p>k1</p>");
+    expect(tresc(result.current.doc)).toBe("<p>długie</p>");
+    act(() => result.current.undo());
+    expect(tresc(result.current.doc)).toBe("<p></p>");
+    expect(result.current.canUndo).toBe(false);
   });
 
   it("odłożony commit kasuje przyszłość - po cofnięciu i nowej edycji nie ma czego ponawiać", () => {

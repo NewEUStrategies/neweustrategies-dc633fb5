@@ -1,23 +1,21 @@
-// Language-aware bridge between the parent form state (LocalizedBlocks) and
-// the per-language undo/redo stack (useBlocksHistory).
-//
-// Contract:
-//   * switching language resets the stack to that language's doc;
-//   * a genuinely EXTERNAL value replacement (load from server, revision
-//     restore) resets the stack;
-//   * the parent's echo of a doc the editor itself just propagated must NOT
-//     reset the stack - this was the "dead undo" bug: every keystroke's
-//     onChange -> parent setState -> new value identity -> reset() wiped
-//     past/future, so canUndo never became true.
-//
-// Extracted from PostBlockEditor so the sync rules are unit-testable without
-// rendering the whole canvas/sidebar tree.
+// Historia edytora bloków nad treścią, którą trzyma jego rodzic (formularz
+// wpisu, widget). Każda wersja językowa ma własny stos, więc cofnięcie nie
+// wychodzi poza widoczny język, a zmiana języka niczego nie zapisuje.
 import { useEffect, useRef, useState } from "react";
-import type { BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
-import { EMPTY_BLOCKS_DOC } from "@/lib/blocks/types";
+import { replaceDataUrlImages } from "@/lib/blocks/persistImages";
+import { EMPTY_BLOCKS_DOC, type BlocksDoc, type LocalizedBlocks } from "@/lib/blocks/types";
 import { useBlocksHistory, type BlocksHistory } from "./useBlocksHistory";
 
-type BlocksLang = "pl" | "en";
+export type BlocksLang = keyof LocalizedBlocks;
+
+/** Wklejone obrazy wgrane już do biblioteki: adres `data:` -> adres pliku. */
+type UploadedImages = Map<string, string>;
+const NO_IMAGES: UploadedImages = new Map();
+
+interface Options {
+  initialLang?: BlocksLang;
+  uploadedImages?: UploadedImages;
+}
 
 export interface LocalizedBlocksHistory {
   lang: BlocksLang;
@@ -29,47 +27,62 @@ export interface LocalizedBlocksHistory {
 export function useLocalizedBlocksHistory(
   value: LocalizedBlocks | null,
   onChange: (next: LocalizedBlocks) => void,
+  { initialLang = "pl", uploadedImages = NO_IMAGES }: Options = {},
 ): LocalizedBlocksHistory {
-  const [lang, setLang] = useState<BlocksLang>("pl");
-
+  const [lang, setLang] = useState<BlocksLang>(initialLang);
   const safe: LocalizedBlocks = {
     pl: value?.pl ?? EMPTY_BLOCKS_DOC,
     en: value?.en ?? EMPTY_BLOCKS_DOC,
   };
+  const latest = useRef({ safe, onChange });
+  latest.current = { safe, onChange };
 
-  const history = useBlocksHistory(safe[lang]);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const safeRef = useRef(safe);
-  safeRef.current = safe;
+  const send = (key: BlocksLang, doc: BlocksDoc) => {
+    const next = { ...latest.current.safe, [key]: doc };
+    latest.current.safe = next;
+    latest.current.onChange(next);
+  };
+  const stacks = {
+    pl: useSharedHistory(safe.pl, uploadedImages, (doc) => send("pl", doc)),
+    en: useSharedHistory(safe.en, uploadedImages, (doc) => send("en", doc)),
+  };
+  return { lang, setLang, history: stacks[lang], safe };
+}
 
-  // Reset history ONLY on a language switch or an external value replacement.
-  // Docs the editor itself propagated are remembered in lastSyncRef, so the
-  // parent echo (same object identity) leaves the undo/redo stacks intact.
-  const lastSyncRef = useRef<{ lang: BlocksLang; doc: BlocksDoc } | null>(null);
+/**
+ * Stos nad dokumentem, który wraca od rodzica po każdym zapisie. Rodzic oddaje
+ * ten sam obiekt, jego kopię (builder klonuje dokument) albo treść z adresem
+ * pliku w miejscu wklejonego obrazu (autozapis) - to wciąż ten dokument i stos
+ * zostaje. Każda inna wartość przyszła z zewnątrz i zaczyna historię od nowa.
+ */
+function useSharedHistory(
+  value: BlocksDoc,
+  uploadedImages: UploadedImages,
+  send: (doc: BlocksDoc) => void,
+): BlocksHistory {
+  const history = useBlocksHistory(value);
+  const { doc, amend, reset } = history;
+  /** Dokument, na który edytor i rodzic ostatnio się zgodzili. */
+  const agreed = useRef(value);
+
   useEffect(() => {
-    const current = safeRef.current[lang];
-    if (lastSyncRef.current?.lang !== lang || lastSyncRef.current.doc !== current) {
-      history.reset(current);
-      lastSyncRef.current = { lang, doc: current };
+    const mine = agreed.current;
+    if (value === mine) return;
+    agreed.current = value;
+    const stored = replaceDataUrlImages(mine, uploadedImages);
+    if (JSON.stringify(stored) !== JSON.stringify(value)) reset(value);
+    else if (stored !== mine) {
+      amend((now) => (now === mine ? value : replaceDataUrlImages(now, uploadedImages)));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, safe.pl, safe.en]);
+  }, [value, uploadedImages, amend, reset]);
 
-  // Propagate history.doc upstream whenever the user actually edits.
-  // Guard against propagating the previous language's doc right after a
-  // lang switch (history.reset is asynchronous, so history.doc briefly
-  // still points at the old language's content during the next render).
-  // Recording the propagated doc in lastSyncRef marks the upcoming parent
-  // echo as "already seen" for the reset effect above.
+  const sendRef = useRef(send);
+  sendRef.current = send;
   useEffect(() => {
-    const current = safeRef.current[lang];
-    const lastSynced = lastSyncRef.current;
-    if (!lastSynced || lastSynced.lang !== lang) return;
-    if (history.doc === current) return;
-    lastSyncRef.current = { lang, doc: history.doc };
-    onChangeRef.current({ ...safeRef.current, [lang]: history.doc });
-  }, [history.doc, lang]);
+    if (doc === agreed.current) return;
+    agreed.current = doc;
+    sendRef.current(doc);
+  }, [doc]);
 
-  return { lang, setLang, history, safe };
+  return history;
 }

@@ -541,6 +541,8 @@ export function usePostEditorForm(routeSlug: string, data: PostEditorData) {
     onRevisionRestored,
     statusOptions,
     scheduledInPast,
+    /** Wklejone obrazy wgrane już do biblioteki (`data:` -> adres pliku). */
+    uploadedImages: imageUploadCacheRef.current,
   };
 }
 

@@ -9,7 +9,9 @@
 //     "Cofnięto: X" / "Ponowiono: X".
 //   * `coalesceKey` folds a *run* of edits sharing the same key into ONE
 //     history entry (e.g. successive keystrokes on the same field). A new
-//     key - or no key - starts a fresh entry.
+//     key - or no key - starts a fresh entry, and so does a pause longer than
+//     COALESCE_MS: without it an hour of writing in one field was a single
+//     step, so one click on "Undo" threw the whole hour away.
 // - `reset(next)` replaces the state and wipes past/future (e.g. loading a
 //   different document/record).
 // - `clear()` wipes past/future but keeps the current state (e.g. "forget
@@ -32,6 +34,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const MAX_HISTORY = 200;
+/** Longest pause inside one run of edits that still counts as one step. */
+export const COALESCE_MS = 1000;
 
 export interface HistoryEntry<T> {
   value: T;
@@ -76,6 +80,7 @@ export function useHistory<T>(initial: T, options?: UseHistoryOptions<T>): Histo
   const [future, setFuture] = useState<HistoryEntry<T>[]>([]);
   const lastExternal = useRef<T>(initial);
   const coalesceKeyRef = useRef<string | null>(null);
+  const lastSetAtRef = useRef(0);
 
   // External value change (e.g. autosave refresh) - reset present without
   // recording a history entry. Opt-in via `syncExternal`.
@@ -95,7 +100,12 @@ export function useHistory<T>(initial: T, options?: UseHistoryOptions<T>): Histo
         const resolved = typeof next === "function" ? (next as (p: T) => T)(prevPresent) : next;
         const key = opts?.coalesceKey ?? null;
         const label = opts?.label;
-        const coalesced = key !== null && coalesceKeyRef.current === key;
+        const now = Date.now();
+        const coalesced =
+          key !== null &&
+          coalesceKeyRef.current === key &&
+          now - lastSetAtRef.current <= COALESCE_MS;
+        lastSetAtRef.current = now;
 
         setPast((p) => {
           if (coalesced && p.length > 0) {

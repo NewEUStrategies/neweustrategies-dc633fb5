@@ -33,7 +33,7 @@ interface Props {
 
 const ZONE = "rounded-md border border-dashed border-border/70 bg-muted/20";
 const ZONE_LABEL =
-  "absolute top-1.5 left-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/80 bg-background/90 px-1.5 py-0.5 rounded";
+  "absolute top-1.5 left-2 text-[11px] font-medium text-muted-foreground bg-background/90 px-1.5 py-0.5 rounded";
 
 function ZoneTag({ label }: { label: string }) {
   return <span className={ZONE_LABEL}>{label}</span>;
@@ -346,9 +346,7 @@ function Sidebar() {
       <div className="h-6 rounded bg-muted/60" />
       <div className="h-16 rounded bg-muted/40" />
       <div className="h-24 rounded bg-muted/40" />
-      <p className="text-[10px] text-muted-foreground/70 italic">
-        {t("admin.layoutScaffold.sidebar.hint")}
-      </p>
+      <p className="text-[11px] text-muted-foreground">{t("admin.layoutScaffold.sidebar.hint")}</p>
     </aside>
   );
 }

@@ -1,21 +1,20 @@
-// Undo/redo history for BlocksDoc with debounced commits.
-// Atomic, type-safe (no `any`), tenant-agnostic - operates on in-memory doc only.
+// Historia dokumentu bloków: cofanie i ponawianie w pamięci edytora.
 //
-// OKNO SCALAJĄCE (`debounceMs`): kolejne edycje w obrębie okna dają JEDEN krok
-// cofnięcia. Stan sprzed otwarcia okna czeka w `pending` (w stanie haka, nie
-// w domknięciu licznika), a każde zdarzenie, które kończy okno wcześniej -
-// gest natychmiastowy (`immediate`), `undo`, `redo` - najpierw DOMYKA ten krok
-// (dopisuje `pending` do `past`), zamiast go porzucić. Inaczej stos przestawał
-// być chronologiczny (spóźniony licznik dokładał stan STARSZY nad nowszym),
-// a jedno Ctrl+Z w otwartym oknie zjadało dwie zmiany naraz.
+// Pisanie zlewa się w jeden krok, dopóki przerwy między zmianami są krótsze niż
+// `debounceMs` - ta sama reguła co w historii formularza wpisu (`useHistory`).
+// Stan sprzed serii czeka w `pending` (w stanie haka, nie w domknięciu licznika),
+// a gest natychmiastowy (`immediate`), `undo` i `redo` najpierw DOMYKAJĄ serię:
+// dopisują `pending` do `past`. Porzucona seria zlewała dwie zmiany w jedno
+// Ctrl+Z, a spóźniony licznik dokładał stan starszy nad nowszym.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { COALESCE_MS } from "@/hooks/useHistory";
 import type { BlocksDoc } from "@/lib/blocks/types";
 
 interface Options {
-  /** Minimal interval (ms) between two snapshot commits for the same logical change. */
+  /** Najdłuższa przerwa w pisaniu, która nie zaczyna nowego kroku. */
   debounceMs?: number;
-  /** Maximum number of snapshots retained on the stack. */
+  /** Ile kroków trzyma stos. */
   limit?: number;
 }
 
@@ -66,14 +65,13 @@ function closePending(s: InternalState, limit: number): InternalState {
 }
 
 export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): BlocksHistory {
-  const { debounceMs = 400, limit = 100 } = opts;
+  const { debounceMs = COALESCE_MS, limit = 100 } = opts;
   const [state, setState] = useState<InternalState>({
     doc: initial,
     past: [],
     future: [],
     pending: null,
   });
-  const lastCommitRef = useRef<number>(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelTimer = useCallback(() => {
@@ -88,15 +86,9 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
       setState((prev) => {
         const next = typeof update === "function" ? update(prev.doc) : update;
         if (prev.doc === next) return prev;
-        const now = Date.now();
-        const elapsed = now - lastCommitRef.current;
-        const shouldCommit = immediate || elapsed > debounceMs;
-        if (shouldCommit) {
-          // Okno otwarte wcześniej trzeba DOMKNĄĆ przed nowym krokiem - jego
-          // licznik, gdyby dożył, dołożyłby stan sprzed pisania NAD bieżący.
-          cancelTimer();
+        cancelTimer();
+        if (immediate) {
           const closed = closePending(prev, limit);
-          lastCommitRef.current = now;
           return {
             doc: next,
             past: pushStep(closed.past, prev.doc, limit),
@@ -104,15 +96,10 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
             pending: null,
           };
         }
-        // Debounce: pierwszy krok okna zapamiętuje stan sprzed pisania, kolejne
-        // tylko podmieniają dokument. Nowa edycja kasuje przyszłość od razu.
-        if (!timerRef.current) {
-          timerRef.current = setTimeout(() => {
-            timerRef.current = null;
-            lastCommitRef.current = Date.now();
-            setState((s) => closePending(s, limit));
-          }, debounceMs);
-        }
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          setState((s) => closePending(s, limit));
+        }, debounceMs);
         return { ...prev, doc: next, future: [], pending: prev.pending ?? prev.doc };
       });
     },
@@ -151,7 +138,6 @@ export function useBlocksHistory(initial: BlocksDoc, opts: Options = {}): Blocks
   const reset = useCallback(
     (next: BlocksDoc) => {
       cancelTimer();
-      lastCommitRef.current = 0;
       setState({ doc: next, past: [], future: [], pending: null });
     },
     [cancelTimer],

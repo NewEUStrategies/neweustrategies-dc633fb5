@@ -1,4 +1,5 @@
-// Zwarta typografia panelu admina nie wchodzi do widgetów w kanwie buildera.
+// Zwarta typografia panelu admina nie wchodzi do widgetów w kanwie buildera ani
+// do podglądu bloków w edytorze wpisu.
 //
 // REGRESJA (zgłoszenie z kanwy, slider z tytułem 26 px): reguła
 // `.admin-compact span:not([class*="text-"]) { font-size: 13px }` trafiała
@@ -17,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import { parseCssRules } from "@/test/cssRules";
 
 const ADMIN_CSS = readFileSync("src/admin-styles.css", "utf8");
-const EXCLUDED = ":where(:not([data-w-id] *, .cms-post-title *))";
+const EXCLUDED = ":where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *))";
 
 describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => {
   it("każda reguła rozmiaru tekstu treści omija widget i tytuł wpisu", () => {

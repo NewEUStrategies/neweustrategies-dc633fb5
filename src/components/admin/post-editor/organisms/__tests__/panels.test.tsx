@@ -15,7 +15,8 @@
 //      pośredni — czyli wpis oznaczony jako komercyjny bez reszty deklaracji.
 import type { ReactElement } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { postEditorData, postEditorFormApi, postForm } from "@/test/post-editor/fixtures";
 
 const h = vi.hoisted(() => ({
@@ -756,6 +757,20 @@ describe("PostDetailsPanel - callbacki przeglądu ogólnego", () => {
   });
 });
 
+/** Kanwa w obudowie, którą edytor bloków dostał od kroku treści. */
+function renderCanvas(lang: "pl" | "en", doc: unknown = { version: 1, blocks: [] }) {
+  const onChange = vi.fn();
+  const wrap = props("PostBlockEditor").canvasWrap as (
+    canvas: ReactElement,
+    frame: Record<string, unknown>,
+  ) => ReactElement;
+  function Canvas() {
+    return <div data-testid="canvas">{useCurrentPostCtx()?.slug}</div>;
+  }
+  render(wrap(<Canvas />, { lang, doc, onChange }));
+  return onChange;
+}
+
 describe("PostContentEditor - kanwa bloków", () => {
   const renderBlocks = (globalLayout?: unknown) => {
     const formApi = api({ form: postForm({ editor: "blocks" }) });
@@ -782,12 +797,11 @@ describe("PostContentEditor - kanwa bloków", () => {
     expect(formApi.set).toHaveBeenCalledWith("blocks_data", { pl: { version: 1, blocks: [] } });
   });
 
-  it("BEZ ustawień layoutu kanwa idzie bez obudowy", () => {
-    // Brak globalnych ustawień nie może wysypać edytora - kanwa renderuje się
-    // wtedy „goła", bez podglądu układu wpisu.
+  it("BEZ ustawień layoutu kanwa idzie bez kadru, ale z danymi wpisu", () => {
     renderBlocks(undefined);
-    const wrap = props("PostBlockEditor").canvasWrap as (c: unknown, l: string) => unknown;
-    expect(wrap(<div data-testid="canvas" />, "pl")).toEqual(<div data-testid="canvas" />);
+    renderCanvas("pl");
+    expect(screen.queryByTestId("LayoutScaffold")).toBeNull();
+    expect(screen.getByTestId("canvas")).toHaveTextContent("moj-wpis");
   });
 
   it("panel dokumentu jest zestawem kart w zakresie `document`", () => {
@@ -828,19 +842,10 @@ describe("PostContentEditor - obudowa kanwy layoutem wpisu", () => {
     return formApi as unknown as Api;
   };
 
-  it("Z ustawieniami layoutu kanwa dostaje podgląd układu wpisu", () => {
-    // To jest sens tej obudowy: redaktor pisze w kanwie, ale widzi ją w takim
-    // kadrze, w jakim zobaczy ją czytelnik.
-    renderWithLayout();
-    const wrap = props("PostBlockEditor").canvasWrap as (c: unknown, l: string) => unknown;
-    const wrapped = wrap(<div data-testid="canvas" />, "pl");
-    // Wynik NIE jest gołą kanwą - został owinięty.
-    expect(wrapped).not.toEqual(<div data-testid="canvas" />);
-  });
-
-  it("obudowa bierze tytuł i zajawkę WŁAŚCIWEGO języka kanwy", () => {
-    // Kanwa angielska w polskim kadrze pokazywałaby redaktorowi nie ten wpis,
-    // który pisze.
+  it.each([
+    ["pl", "Polski tytuł", "Zajawka PL"],
+    ["en", "English title", "Excerpt EN"],
+  ] as const)("kadr bierze tytuł i zajawkę języka kanwy (%s)", (lang, title, excerpt) => {
     renderWithLayout(
       postForm({
         editor: "blocks",
@@ -850,74 +855,26 @@ describe("PostContentEditor - obudowa kanwy layoutem wpisu", () => {
         excerpt_en: "Excerpt EN",
       }),
     );
-    const wrap = props("PostBlockEditor").canvasWrap as (
-      c: unknown,
-      l: string,
-    ) => { props: Record<string, unknown> };
-
-    expect(wrap(<div />, "pl").props).toMatchObject({
-      title: "Polski tytuł",
-      excerpt: "Zajawka PL",
-    });
-    expect(wrap(<div />, "en").props).toMatchObject({
-      title: "English title",
-      excerpt: "Excerpt EN",
-    });
+    renderCanvas(lang);
+    expect(within(screen.getByTestId("LayoutScaffold")).getByTestId("canvas")).toBeInTheDocument();
+    expect(props("LayoutScaffold")).toMatchObject({ title, excerpt });
   });
 
-  it("PRZYPISY z podglądu piszą do SWOJEGO języka, nie kasują drugiego", () => {
-    // `AutoFootnotesPreview` numeruje przypisy w dokumencie i oddaje poprawioną
-    // wersję. Zapis `set("blocks_data", nextDoc)` zamiast scalenia wymazałby
-    // dokument DRUGIEGO języka - i redaktor traciłby całą wersję EN przy
-    // pierwszym przypisie dodanym po polsku.
-    const formApi = renderWithLayout(
-      postForm({
-        editor: "blocks",
-        blocks_data: {
-          pl: { version: 1, blocks: [] },
-          en: { version: 1, blocks: [{ id: "en-1" }] },
-        } as never,
-      }),
-    );
-    const wrap = props("PostBlockEditor").canvasWrap as (c: unknown, l: string) => ReactElement;
-
-    // Kadr trzeba ZAMONTOWAĆ - dopiero wtedy istnieje podgląd przypisów.
-    render(wrap(<div data-testid="canvas" />, "pl"));
-    expect(screen.getByTestId("canvas")).toBeInTheDocument();
-    (props("AutoFootnotesPreview").onChange as (d: unknown) => void)({
-      version: 1,
-      blocks: [{ id: "pl-1" }],
-    });
-
-    expect(formApi.set).toHaveBeenCalledWith("blocks_data", {
-      pl: { version: 1, blocks: [{ id: "pl-1" }] },
-      en: { version: 1, blocks: [{ id: "en-1" }] },
-    });
-  });
-
-  it("podgląd przypisów na PUSTYM dokumencie startuje od pustej pary", () => {
-    // `blocks_data: null` to stan nowego wpisu; bez domyślnej pary zapis
-    // przypisu poleciałby na `undefined`.
-    const formApi = renderWithLayout(postForm({ editor: "blocks", blocks_data: null }));
-    const wrap = props("PostBlockEditor").canvasWrap as (c: unknown, l: string) => ReactElement;
-
-    render(wrap(<div />, "en"));
-    (props("AutoFootnotesPreview").onChange as (d: unknown) => void)({ version: 1, blocks: [] });
-
-    const [, value] = formApi.set.mock.calls.at(-1) as [string, Record<string, unknown>];
-    expect(Object.keys(value)).toEqual(["pl", "en"]);
-    expect(value.en).toEqual({ version: 1, blocks: [] });
+  it("PRZYPISY z podglądu piszą przez edytor: do widocznego języka i do jego historii", () => {
+    renderWithLayout();
+    const doc = { version: 1, blocks: [] };
+    const onChange = renderCanvas("pl", doc);
+    expect(props("AutoFootnotesPreview").doc).toBe(doc);
+    (props("AutoFootnotesPreview").onChange as (d: unknown) => void)(doc);
+    expect(onChange).toHaveBeenCalledWith(doc);
   });
 
   it("brakujący tytuł w jednym języku podstawia tytuł z drugiego", () => {
     // Pusty nagłówek w kadrze podglądu wyglądałby jak usterka układu, a jest
     // tylko brakiem tłumaczenia.
     renderWithLayout(postForm({ editor: "blocks", title_en: "", title_pl: "Tylko polski" }));
-    const wrap = props("PostBlockEditor").canvasWrap as (
-      c: unknown,
-      l: string,
-    ) => { props: Record<string, unknown> };
-    expect(wrap(<div />, "en").props).toMatchObject({ title: "Tylko polski" });
+    renderCanvas("en");
+    expect(props("LayoutScaffold").title).toBe("Tylko polski");
   });
 });
 

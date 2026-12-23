@@ -63,6 +63,7 @@ export function PostContentEditor({
         <PostBlockEditor
           value={form.blocks_data ?? { pl: EMPTY_BLOCKS_DOC, en: EMPTY_BLOCKS_DOC }}
           onChange={(v) => set("blocks_data", v)}
+          uploadedImages={formApi.uploadedImages}
           previewHref={routeSlug && routeSlug !== "new" ? `/${routeSlug}` : undefined}
           canvasWrap={(canvas, { lang, doc, onChange }) => (
             <EditedPostProvider form={form} data={data} lang={lang}>

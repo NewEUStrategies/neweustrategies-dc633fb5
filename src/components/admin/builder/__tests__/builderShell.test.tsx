@@ -437,12 +437,17 @@ describe("Builder - lewy panel", () => {
   });
 });
 
+const button = (name: string) => screen.getByRole("button", { name });
+const undoButton = () => button("editorPanel.history.undo");
+const redoButton = () => button("editorPanel.history.redo");
+const removeButton = () => button("editorPanel.actions.remove");
+
 describe("Builder - historia", () => {
   it("cofnięcie gasi żywą typografię i mówi o tym redaktorowi", () => {
     const { last } = mount();
     fireEvent.click(screen.getByTestId("dodaj-naglowek"));
     expect(widgetIds(last()).length).toBe(3);
-    fireEvent.click(screen.getAllByTitle("builder.chrome.undoTitle")[0]!);
+    fireEvent.click(undoButton());
     // Wstrzyknięty arkusz żywej typografii przykrywa przywrócone wartości -
     // bez zgaszenia cofnięcie wygląda jak brak reakcji.
     expect(typography.cleared).toBe(1);
@@ -453,16 +458,16 @@ describe("Builder - historia", () => {
   it("ponowienie przywraca zmianę", () => {
     const { last } = mount();
     fireEvent.click(screen.getByTestId("dodaj-naglowek"));
-    fireEvent.click(screen.getAllByTitle("builder.chrome.undoTitle")[0]!);
-    fireEvent.click(screen.getAllByTitle("builder.chrome.redoTitle")[0]!);
+    fireEvent.click(undoButton());
+    fireEvent.click(redoButton());
     expect(widgetIds(last()).length).toBe(3);
     expect(typography.cleared).toBe(2);
   });
 
   it("bez historii cofanie i ponawianie są wyłączone", () => {
     mount();
-    expect(screen.getAllByTitle("builder.chrome.undoTitle")[0]!).toBeDisabled();
-    expect(screen.getAllByTitle("builder.chrome.redoTitle")[0]!).toBeDisabled();
+    expect(undoButton()).toBeDisabled();
+    expect(redoButton()).toBeDisabled();
   });
 });
 
@@ -470,7 +475,7 @@ describe("Builder - usuwanie za potwierdzeniem", () => {
   it("usunięcie widgetu pyta, usuwa i czyści zaznaczenie", () => {
     const { last } = mount();
     act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
-    fireEvent.click(screen.getByTitle("builder.chrome.deleteSelTitle"));
+    fireEvent.click(removeButton());
     expect(screen.getByText("builder.confirmDelete.widgetTitle")).toBeTruthy();
     fireEvent.click(screen.getByText("builder.common.delete"));
     expect(widgetIds(last())).toEqual(["w2"]);
@@ -481,7 +486,7 @@ describe("Builder - usuwanie za potwierdzeniem", () => {
   it("anulowanie zostawia dokument bez zmian", () => {
     const { last } = mount();
     act(() => canvasProps().setSelection({ kind: "widget", id: "w1" }));
-    fireEvent.click(screen.getByTitle("builder.chrome.deleteSelTitle"));
+    fireEvent.click(removeButton());
     fireEvent.click(screen.getByText("builder.common.cancel"));
     expect(last()).toBeNull();
     expect(screen.queryByText("builder.confirmDelete.widgetTitle")).toBeNull();
@@ -498,7 +503,7 @@ describe("Builder - usuwanie za potwierdzeniem", () => {
   ] as const)("usunięcie %s ma własne pytanie", (_label, selection, title) => {
     mount();
     act(() => canvasProps().setSelection(selection));
-    fireEvent.click(screen.getByTitle("builder.chrome.deleteSelTitle"));
+    fireEvent.click(removeButton());
     expect(screen.getByText(title)).toBeTruthy();
   });
 });
@@ -578,7 +583,7 @@ describe("Builder - zaznaczenie zbiorcze", () => {
     fireEvent.click(screen.getByTitle("builder.bulk.duplicateTitle"));
     expect(widgetIds(last()).length).toBe(4);
     // Jedno cofnięcie musi zdjąć całą operację.
-    fireEvent.click(screen.getAllByTitle("builder.chrome.undoTitle")[0]!);
+    fireEvent.click(undoButton());
     expect(widgetIds(last()).length).toBe(2);
   });
 
@@ -903,10 +908,10 @@ describe("Builder - pozostałe gałęzie powłoki", () => {
     expect(screen.getByText(title)).toBeTruthy();
   });
 
-  it("usunięcie kolumny z paska akcji przechodzi przez pytanie", () => {
+  it("usunięcie kolumny z nagłówka opcji przechodzi przez pytanie", () => {
     const { last } = mount();
     act(() => canvasProps().setSelection({ kind: "column", id: "c1" }));
-    fireEvent.click(screen.getByTitle("builder.chrome.deleteSelTitle"));
+    fireEvent.click(removeButton());
     fireEvent.click(within(screen.getByRole("alertdialog")).getByText("builder.common.delete"));
     expect(last()?.sections[0]?.children).toEqual([]);
   });
@@ -1204,10 +1209,10 @@ describe("Builder - domknięcie gałęzi historii i wycinania", () => {
     act(() => canvasProps().onMultiSelectionChange?.(new Set(["w1", "w2"]), "replace"));
     fireEvent.click(screen.getByTitle("builder.bulk.duplicateTitle"));
     expect(widgetIds(last()).length).toBe(4);
-    fireEvent.click(screen.getAllByTitle("builder.chrome.undoTitle")[0]!);
+    fireEvent.click(undoButton());
     const label = "builder.ops.duplicatedWidgets";
     expect(toasts.messages).toContain(`builder.chrome.undoneLabel(label=${label})`);
-    fireEvent.click(screen.getAllByTitle("builder.chrome.redoTitle")[0]!);
+    fireEvent.click(redoButton());
     expect(toasts.messages).toContain(`builder.chrome.redoneLabel(label=${label})`);
     expect(widgetIds(last()).length).toBe(4);
   });

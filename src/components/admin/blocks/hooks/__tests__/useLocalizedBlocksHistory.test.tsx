@@ -1,95 +1,135 @@
-// Regression tests for the "dead undo" bug: the parent's echo of a doc the
-// editor itself propagated must NOT reset the undo/redo stacks. The harness
-// mimics the real wiring (admin.posts.$slug): onChange stores the value in
-// parent state, which flows back down as `value` on the next render.
-import { describe, it, expect } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+// Historia edytora bloków i treść, którą trzyma jego rodzic. Rodzic w teście
+// zachowuje się jak formularz wpisu albo builder: zapisuje, co dostał, i oddaje
+// to edytorowi - czasem w postaci kopii.
 import { useState } from "react";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { replaceDataUrlImages } from "@/lib/blocks/persistImages";
 import type { BlocksDoc, LocalizedBlocks } from "@/lib/blocks/types";
 import { useLocalizedBlocksHistory } from "../useLocalizedBlocksHistory";
 
-function doc(text: string): BlocksDoc {
+const doc = (html: string): BlocksDoc => ({
+  version: 1,
+  blocks: [{ id: "b1", type: "paragraph", data: { html } }],
+});
+const START: LocalizedBlocks = { pl: doc("start"), en: doc("start-en") };
+const DATA_URL = "data:image/png;base64,iVBORw0KGgo=";
+const FILE_URL = "https://cdn.example.com/posts/wklejony.png";
+
+/** `store` = co rodzic robi z treścią, zanim ją zapisze (kopia, nic). */
+function mount(start: LocalizedBlocks | null = START, store = (next: LocalizedBlocks) => next) {
+  const writes: LocalizedBlocks[] = [];
+  const uploadedImages = new Map<string, string>();
+  const { result } = renderHook(() => {
+    const [value, setValue] = useState(start);
+    const localized = useLocalizedBlocksHistory(
+      value,
+      (next) => {
+        writes.push(next);
+        setValue(store(next));
+      },
+      { uploadedImages },
+    );
+    return { ...localized, value, setValue };
+  });
   return {
-    version: 1,
-    blocks: [{ id: "b1", type: "paragraph", data: { text } }],
+    writes,
+    uploadedImages,
+    get text() {
+      return result.current.history.doc.blocks[0]?.data.html;
+    },
+    get value() {
+      return result.current.value;
+    },
+    get history() {
+      return result.current.history;
+    },
+    edit: (html: string) => act(() => result.current.history.setDoc(doc(html), true)),
+    undo: () => act(() => result.current.history.undo()),
+    redo: () => act(() => result.current.history.redo()),
+    setLang: (lang: "pl" | "en") => act(() => result.current.setLang(lang)),
+    replace: (next: LocalizedBlocks | null) => act(() => result.current.setValue(next)),
   };
 }
 
-/** Parent + hook in one harness: onChange feeds straight back into `value`. */
-function useHarness(initial: LocalizedBlocks | null) {
-  const [value, setValue] = useState<LocalizedBlocks | null>(initial);
-  const localized = useLocalizedBlocksHistory(value, setValue);
-  return { ...localized, value };
-}
-
-const INITIAL: LocalizedBlocks = { pl: doc("start"), en: doc("start-en") };
-
-describe("useLocalizedBlocksHistory", () => {
-  it("keeps undo history across the parent echo (dead-undo regression)", () => {
-    const { result } = renderHook(() => useHarness(INITIAL));
-
-    act(() => result.current.history.setDoc(doc("edit-1"), true));
-    // Parent state now holds the propagated doc; the echo re-rendered the hook.
-    expect(result.current.value?.pl).toBe(result.current.history.doc);
-    expect(result.current.history.canUndo).toBe(true);
-
-    act(() => result.current.history.setDoc(doc("edit-2"), true));
-    expect(result.current.history.canUndo).toBe(true);
-
-    act(() => result.current.history.undo());
-    expect(result.current.history.doc.blocks[0]?.data).toEqual({ text: "edit-1" });
-    // Undo also propagates upstream so the form saves the restored content.
-    expect(result.current.value?.pl).toBe(result.current.history.doc);
-    expect(result.current.history.canRedo).toBe(true);
-
-    act(() => result.current.history.redo());
-    expect(result.current.history.doc.blocks[0]?.data).toEqual({ text: "edit-2" });
-  });
-
-  it("undoes back to the initial doc", () => {
-    const { result } = renderHook(() => useHarness(INITIAL));
-    act(() => result.current.history.setDoc(doc("edit-1"), true));
-    act(() => result.current.history.undo());
-    expect(result.current.history.doc.blocks[0]?.data).toEqual({ text: "start" });
-    expect(result.current.history.canUndo).toBe(false);
-  });
-
-  it("switching language swaps stacks and does not leak edits across languages", () => {
-    const { result } = renderHook(() => useHarness(INITIAL));
-
-    act(() => result.current.history.setDoc(doc("pl-edit"), true));
-    act(() => result.current.setLang("en"));
-    // EN tab starts from the EN doc with a fresh stack.
-    expect(result.current.history.doc.blocks[0]?.data).toEqual({ text: "start-en" });
-    expect(result.current.history.canUndo).toBe(false);
-    // PL edit is preserved in the parent value.
-    expect(result.current.value?.pl.blocks[0]?.data).toEqual({ text: "pl-edit" });
-
-    act(() => result.current.history.setDoc(doc("en-edit"), true));
-    expect(result.current.value?.en.blocks[0]?.data).toEqual({ text: "en-edit" });
-    expect(result.current.value?.pl.blocks[0]?.data).toEqual({ text: "pl-edit" });
-  });
-
-  it("an external value replacement resets the stack", () => {
-    const { result, rerender } = renderHook(
-      ({ external }: { external: LocalizedBlocks | null }) => {
-        const [value, setValue] = useState<LocalizedBlocks | null>(INITIAL);
-        const effective = external ?? value;
-        const localized = useLocalizedBlocksHistory(effective, setValue);
-        return { ...localized, value: effective };
-      },
-      { initialProps: { external: null as LocalizedBlocks | null } },
+describe.each([
+  ["ten sam obiekt", (next: LocalizedBlocks) => next],
+  ["kopię (builder klonuje dokument)", (next: LocalizedBlocks) => structuredClone(next)],
+])("rodzic oddaje %s", (_name, store) => {
+  it("cofanie i ponawianie działają, a każda zmiana to jeden zapis", () => {
+    const editor = mount(START, store);
+    editor.edit("raz");
+    editor.edit("dwa");
+    editor.undo();
+    expect(editor.text).toBe("raz");
+    expect(editor.value?.pl).toEqual(doc("raz"));
+    editor.undo();
+    expect(editor.text).toBe("start");
+    expect(editor.history.canUndo).toBe(false);
+    editor.redo();
+    editor.redo();
+    expect(editor.text).toBe("dwa");
+    expect(editor.writes.map((write) => write.pl)).toEqual(
+      ["raz", "dwa", "raz", "start", "raz", "dwa"].map(doc),
     );
-
-    act(() => result.current.history.setDoc(doc("edit-1"), true));
-    expect(result.current.history.canUndo).toBe(true);
-
-    // Simulates a revision restore / reload: brand-new object from outside.
-    const restored: LocalizedBlocks = { pl: doc("restored"), en: doc("restored-en") };
-    rerender({ external: restored });
-
-    expect(result.current.history.doc.blocks[0]?.data).toEqual({ text: "restored" });
-    expect(result.current.history.canUndo).toBe(false);
-    expect(result.current.history.canRedo).toBe(false);
   });
+});
+
+describe("wersje językowe", () => {
+  it("sama zmiana języka niczego nie zapisuje", () => {
+    const editor = mount();
+    editor.setLang("en");
+    expect(editor.text).toBe("start-en");
+    editor.setLang("pl");
+    expect(editor.text).toBe("start");
+    expect(editor.writes).toEqual([]);
+  });
+
+  it("każda ma własny stos: cofnięcie nie wychodzi poza widoczny język", () => {
+    const editor = mount();
+    editor.edit("po polsku");
+    editor.setLang("en");
+    expect(editor.history.canUndo).toBe(false);
+    editor.edit("in English");
+    editor.setLang("pl");
+    editor.undo();
+    expect(editor.value).toEqual({ pl: doc("start"), en: doc("in English") });
+    editor.setLang("en");
+    editor.undo();
+    expect(editor.value).toEqual(START);
+  });
+});
+
+describe("treść podmieniona z zewnątrz", () => {
+  it("zaczyna historię od nowa i nie wraca do rodzica", () => {
+    const editor = mount();
+    editor.edit("raz");
+    editor.replace({ pl: doc("przywrócona"), en: START.en });
+    expect(editor.text).toBe("przywrócona");
+    expect(editor.history.canUndo).toBe(false);
+    expect(editor.writes).toHaveLength(1);
+  });
+
+  it("brak wartości to pusty dokument", () => {
+    const editor = mount(null);
+    expect(editor.history.doc.blocks).toEqual([]);
+    editor.edit("pierwszy");
+    expect(editor.value?.pl).toEqual(doc("pierwszy"));
+  });
+});
+
+it("autozapis, który wgrał wklejony obraz, nie zabiera cofania", () => {
+  const image = (url: string) => `<p>raz <img src="${url}"></p>`;
+  const editor = mount();
+  editor.edit(image(DATA_URL));
+  editor.edit(image(DATA_URL).replace("raz", "dwa"));
+  editor.uploadedImages.set(DATA_URL, FILE_URL);
+  editor.replace(replaceDataUrlImages(editor.value, editor.uploadedImages));
+  expect(editor.text).toBe(image(FILE_URL).replace("raz", "dwa"));
+  // Podmiana adresu nie jest zmianą redaktora, więc nie wraca jako zapis.
+  expect(editor.writes).toHaveLength(2);
+  editor.undo();
+  expect(editor.text).toContain("raz");
+  editor.redo();
+  expect(editor.text).toBe(image(FILE_URL).replace("raz", "dwa"));
 });

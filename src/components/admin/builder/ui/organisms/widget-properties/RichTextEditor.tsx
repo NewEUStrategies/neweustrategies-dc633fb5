@@ -34,7 +34,7 @@ interface Props {
   setContent: (k: string, v: Json) => void;
 }
 
-export function RichTextEditor({ c, setContent }: Props) {
+export function RichTextEditor({ c, lang, setContent }: Props) {
   const { t } = useTranslation();
   const value = readLocalized(c.doc);
   // Liczy wyłącznie TABLICĘ bloków: napis z uszkodzonego zapisu ma `length`
@@ -55,7 +55,16 @@ export function RichTextEditor({ c, setContent }: Props) {
             {t("builder.richTextEditor.edit", { pl: plCount, en: enCount })}
           </button>
         </DialogTrigger>
-        <DialogContent className="max-w-[1100px] w-[96vw] h-[86vh] overflow-hidden p-0 flex flex-col">
+        <DialogContent
+          className="max-w-[1100px] w-[96vw] h-[86vh] overflow-hidden p-0 flex flex-col"
+          // Na kanwie Escape zdejmuje zaznaczenie bloków albo zamyka menu „/",
+          // więc nie może przy okazji zamknąć całego okna.
+          onEscapeKeyDown={(e) => {
+            if (e.target instanceof Element && e.target.closest("[data-block-canvas]")) {
+              e.preventDefault();
+            }
+          }}
+        >
           <DialogHeader className="px-4 py-3 border-b border-border">
             <DialogTitle className="text-sm">{t("builder.richTextEditor.dialogTitle")}</DialogTitle>
           </DialogHeader>
@@ -68,6 +77,7 @@ export function RichTextEditor({ c, setContent }: Props) {
               }
             >
               <PostBlockEditor
+                initialLang={lang}
                 value={value ?? { pl: EMPTY_BLOCKS_DOC, en: EMPTY_BLOCKS_DOC }}
                 onChange={(next: LocalizedBlocks) => setContent("doc", toJson(next))}
                 documentPane={
