@@ -553,6 +553,28 @@ describe("hot-topic-bar", () => {
   });
 });
 
+describe("widget, który w użyciu zmienia rozmiar treści, trzyma szerokość kolumny", () => {
+  const TYPES = ["accordion", "feature-methodology", "feature-corridor-map"] as const;
+
+  it.each(TYPES)("%s bez wyrównania", (type) => {
+    const { container } = renderNode(type, {});
+    const shell = container.querySelector<HTMLElement>("[data-w-id]");
+    expect(shell?.style.alignItems).toBe("stretch");
+  });
+
+  it.each(TYPES)("%s z wyrównaniem do środka", (type) => {
+    const { container } = renderNode(type, {}, { style: { align: { desktop: "center" } } });
+    const content = container.querySelector<HTMLElement>("[data-w-id] > div");
+    expect(content?.style.width).toBe("100%");
+  });
+
+  it("pozostałe widgety dalej mają szerokość treści", () => {
+    const { container } = renderNode("feature-indicator", {});
+    const shell = container.querySelector<HTMLElement>("[data-w-id]");
+    expect(shell?.style.alignItems).toBe("center");
+  });
+});
+
 describe("accordion / testimonial / pricing (rich blocks)", () => {
   it("renders accordion items", () => {
     const { container } = renderNode("accordion", {

@@ -9,9 +9,12 @@ import type { SectionNode } from "@/lib/builder/types";
 import { currentLang } from "@/lib/i18n/localeRuntime";
 import { edgeTtlCache } from "@/lib/ssrCache";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
+import { TAXONOMY_DIMS, type TaxonomyDim } from "@/lib/queries/taxonomyDims";
 import { postsNarrowedToTaxonomy, type TaxonomyNarrowing } from "@/lib/queries/taxonomyPivot";
 import { parsePageSearch } from "@/lib/routing/pageSearch";
 import { isTestContentSlug } from "@/lib/seo/testContent";
+
+export { TAXONOMY_DIMS, type TaxonomyDim };
 
 const TTL = 2 * 60_000;
 /** TTL per-isolate archiwów: publikacje widoczne w minutę, jak reszta SSR. */
@@ -589,20 +592,6 @@ export type FacetDim =
   | "lang"
   | "access"
   | "year";
-
-/** Wymiary taksonomii filtrowane przez tablicę id termów (`_terms`, AND). */
-export const TAXONOMY_DIMS = [
-  "category",
-  "pub_type",
-  "region",
-  "topic",
-  "project",
-  "series",
-  "organization",
-] as const;
-
-/** Podzbiór wymiarów opartych na kontrolowanej taksonomii (categories.kind). */
-export type TaxonomyDim = (typeof TAXONOMY_DIMS)[number];
 
 export interface SearchFilters {
   q: string;

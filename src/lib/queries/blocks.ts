@@ -15,7 +15,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { PublicPoll } from "@/lib/community/publicQueries";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
-import { TAXONOMY_DIMS } from "@/lib/queries/archives";
+import { TAXONOMY_DIMS } from "@/lib/queries/taxonomyDims";
 import { postsNarrowedToTaxonomy, type TaxonomyNarrowing } from "@/lib/queries/taxonomyPivot";
 import { SITE_TIME_ZONE } from "@/lib/i18n/format";
 import type { PostParentPage } from "@/lib/routing/postHref";

@@ -21,6 +21,16 @@ export const DEFAULT_WIDGET_WIDTH_BY_DEVICE: Record<Device, string> = {
   mobile: "100%",
 };
 export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "divider"]);
+/**
+ * Treść widgetu jest domyślnie wyśrodkowana i tak szeroka, jak wymaga. Te trzy
+ * zmieniały przez to szerokość w użyciu: akordeon i metodologia po otwarciu,
+ * a mapa mierzy ramkę, która sama czeka na mapę.
+ */
+export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
+  "accordion",
+  "feature-methodology",
+  "feature-corridor-map",
+]);
 export const COMPACT_WIDGET_MIN_HEIGHT = 0;
 export const COMPACT_ICON_BOX_SIZE = 40;
 export const COMPACT_WIDGET_TYPES = new Set([

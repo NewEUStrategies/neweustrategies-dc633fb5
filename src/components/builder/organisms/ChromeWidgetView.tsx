@@ -78,6 +78,7 @@ import {
   getWidgetFrameStyle,
   hiddenOnDevice,
   COMPACT_WIDGET_TYPES,
+  FILL_COLUMN_WIDGETS,
   getStr,
   getNum,
   NEWSLETTER_ICON_LABEL,
@@ -461,6 +462,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
   const isStructuralWidthWidget = node.type === "divider" || node.type === "spacer";
   const allowsFloatingChrome = node.type === "account-link";
   const isSearchButton = node.type === "search-button";
+  const fillsColumn = FILL_COLUMN_WIDGETS.has(node.type);
   const needsAlignShrinkWrap =
     Boolean(styleAlignItems) && !innerShellStyle && !isStructuralWidthWidget;
   const alignShrinkWrapStyle: CSSProperties | undefined = needsAlignShrinkWrap
@@ -470,7 +472,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         // with absolutely positioned children. Shrink-to-content collapses
         // that box until an image/text arrives, shifting everything below it.
         // Explicit contentMaxWidth is still handled by innerShellStyle above.
-        width: isSearchButton || isMedia ? "100%" : "auto",
+        width: isSearchButton || isMedia || fillsColumn ? "100%" : "auto",
         maxWidth: "100%",
         minWidth: 0,
         display: "flex",
@@ -505,7 +507,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         style={{
           display: "flex",
           flexDirection: "column",
-          alignItems: styleAlignItems ?? "center",
+          alignItems: styleAlignItems ?? (fillsColumn ? "stretch" : "center"),
           justifyContent: isCompactWidget ? "center" : "flex-start",
           width: "100%",
           minWidth: 0,
