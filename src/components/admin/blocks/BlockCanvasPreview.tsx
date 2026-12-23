@@ -54,6 +54,7 @@ export function BlockCanvasPreview({ block }: { block: Block }) {
         ref={ref}
         inert
         data-block-preview
+        data-block-view
         className="blocks-content cms-rich-content prose prose-lg dark:prose-invert min-w-0 w-full max-w-full"
       >
         {block.type === "toc" ? <WithDocument block={block} /> : <PublicBlock block={block} />}

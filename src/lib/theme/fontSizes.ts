@@ -224,8 +224,8 @@ export function fontSizesToCss(fs: FontSizesSettings): string {
 
 /**
  * Interlinia treści (akapity + nagłówki). Te same zmienne konsumują publiczny
- * wpis (`.post-content` / `.single-post-content`) oraz canvas Gutenberga
- * (`[data-builder-renderer]`), więc edytor 1:1 odwzorowuje front.
+ * wpis (`.post-content` / `.single-post-content`) oraz kanwa bloków
+ * (`.block-canvas`), więc edytor 1:1 odwzorowuje front.
  * Podwojona specyficzność klas wygrywa z `<ContentAreaStyle/>` i utility.
  */
 function lineHeightRulesCss(): string {
@@ -237,21 +237,20 @@ function lineHeightRulesCss(): string {
       `.post-content.post-content ${level},` +
       `.blocks-content.blocks-content ${level},` +
       `.single-post-content.single-post-content ${level},` +
-      `[data-builder-renderer] ${level}${level === "h2" ? ":where(:not(.cms-sl))" : ""}` +
+      `:is(.block-canvas,[data-builder-renderer]) ${level}${level === "h2" ? ":where(:not(.cms-sl))" : ""}` +
       `{line-height:var(--lh-${level});}`,
   ).join("");
   return [
     `.post-content.post-content :is(p,li),`,
     `.blocks-content.blocks-content :is(p,li),`,
     `.single-post-content.single-post-content :is(p,li),`,
-    `[data-builder-renderer] > [data-block-type="paragraph"],`,
-    `[data-builder-renderer] > [data-block-type="paragraph"] :is(p,div,li),`,
-    `[data-builder-renderer] > [data-block-type="list"] :is(p,li)`,
+    `.block-canvas > [data-block-type="paragraph"],`,
+    `.block-canvas > [data-block-type="paragraph"] :is(p,div,li),`,
+    `.block-canvas > [data-block-type="list"] :is(p,li)`,
     `{line-height:var(--lh-body);}`,
     `.post-content.post-content blockquote,`,
     `.blocks-content.blocks-content blockquote,`,
-    `.single-post-content.single-post-content blockquote,`,
-    `[data-builder-renderer] > [data-block-type="quote"]`,
+    `.single-post-content.single-post-content blockquote`,
     `{line-height:var(--lh-blockquote);}`,
     heads,
   ].join("");
@@ -268,23 +267,23 @@ function spacingRulesCss(): string {
     `.post-content.post-content :is(h1,h2,h3,h4,h5,h6),`,
     `.blocks-content.blocks-content :is(h1,h2,h3,h4,h5,h6),`,
     `.single-post-content.single-post-content :is(h1,h2,h3,h4,h5,h6),`,
-    `[data-builder-renderer] > [data-block-type="heading"]`,
+    `.block-canvas > [data-block-type="heading"]`,
     `{margin-top:var(--sp-heading-top);margin-bottom:var(--sp-heading-bottom);}`,
     `.post-content.post-content :is(ul,ol),`,
     `.blocks-content.blocks-content :is(ul,ol),`,
     `.single-post-content.single-post-content :is(ul,ol),`,
-    `[data-builder-renderer] > [data-block-type="list"]`,
+    `.block-canvas > [data-block-type="list"]`,
     `{margin-bottom:var(--sp-list);}`,
     `.post-content.post-content blockquote,`,
     `.blocks-content.blocks-content blockquote,`,
     `.single-post-content.single-post-content blockquote,`,
-    `[data-builder-renderer] > [data-block-type="quote"]`,
+    `.block-canvas > [data-block-type="quote"]`,
     `{margin-top:var(--sp-blockquote);margin-bottom:var(--sp-blockquote);}`,
     // Canvas: margines niesie wrapper bloku (jedno źródło prawdy), więc
     // wewnętrzne ul/ol/blockquote nie mogą dokładać drugiego odstępu -
     // inaczej edytor rozjeżdża się z frontem o wartość prose.
-    `[data-builder-renderer] > [data-block-type="list"] :is(ul,ol),`,
-    `[data-builder-renderer] > [data-block-type="quote"] blockquote`,
+    `.block-canvas > [data-block-type="list"] :is(ul,ol),`,
+    `.block-canvas > [data-block-type="quote"] blockquote`,
     `{margin-top:0;margin-bottom:0;}`,
   ].join("");
 }

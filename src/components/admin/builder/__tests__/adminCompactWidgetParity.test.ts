@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import { parseCssRules } from "@/test/cssRules";
 
 const ADMIN_CSS = readFileSync("src/admin-styles.css", "utf8");
-const EXCLUDED = ":where(:not([data-w-id] *, [data-block-preview] *, .cms-post-title *))";
+const EXCLUDED = ":where(:not([data-w-id] *, [data-block-view] *, .cms-post-title *))";
 
 describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => {
   it("każda reguła rozmiaru tekstu treści omija widget i tytuł wpisu", () => {
@@ -50,8 +50,27 @@ describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => 
       .flatMap((rule) => rule.selectors)
       .map((selector) => selector.replace(/\s+/g, " "))
       .filter((selector) => /^\.admin-compact ./.test(selector) && !EDITOR_ONLY.test(selector))
-      .filter((selector) => !selector.includes(":not([data-w-id] *, [data-block-preview] *"));
+      .filter(
+        (selector) => !/:not\(\[data-w-id\] \*, \[data-block-(?:view|preview)\] \*/.test(selector),
+      );
     expect(leaking).toEqual([]);
+  });
+
+  // REGRESJA 3: `height: auto !important` na polach kanwy bloków kasowało wysokość
+  // dobraną do treści (`AutoGrowTextarea`), więc z cytatu na cztery wiersze
+  // redaktor widział jeden.
+  it("nic nie wymusza wysokości pola, w którym pisze się treść bloku", () => {
+    const forced = parseCssRules(ADMIN_CSS)
+      .filter(({ declarations }) =>
+        [...declarations].some(([name, value]) => /height$/.test(name) && /!important/.test(value)),
+      )
+      .flatMap((rule) => rule.selectors)
+      .map((selector) => selector.replace(/\s+/g, " "))
+      .filter((selector) => /textarea|input/.test(selector))
+      .filter(
+        (selector) => !/\[data-block-view\] \*|\[data-multiline|\[data-w-id\]/.test(selector),
+      );
+    expect(forced).toEqual([]);
   });
 
   it("klasa zwartego paska stoi na pasku narzędzi, a scena kanwy ma rozmiar strony", () => {

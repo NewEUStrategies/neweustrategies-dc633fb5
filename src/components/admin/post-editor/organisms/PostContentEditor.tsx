@@ -65,27 +65,33 @@ export function PostContentEditor({
           onChange={(v) => set("blocks_data", v)}
           uploadedImages={formApi.uploadedImages}
           previewHref={routeSlug && routeSlug !== "new" ? `/${routeSlug}` : undefined}
-          canvasWrap={(canvas, { lang, doc, onChange }) => (
-            <EditedPostProvider form={form} data={data} lang={lang}>
-              {globalLayout ? (
-                <LayoutScaffold
-                  format={currentFormat}
-                  layoutId={pickLayoutId(globalLayout, currentFormat, ov.layout)}
-                  settings={mergeOverrides(globalLayout, ov)}
-                  title={
-                    lang === "en" ? form.title_en || form.title_pl : form.title_pl || form.title_en
-                  }
-                  excerpt={lang === "en" ? form.excerpt_en : form.excerpt_pl}
-                  coverImageUrl={form.cover_image_url}
-                >
-                  {canvas}
-                  <AutoFootnotesPreview doc={doc} onChange={onChange} />
-                </LayoutScaffold>
-              ) : (
-                canvas
-              )}
-            </EditedPostProvider>
-          )}
+          canvasWrap={(blocks, { lang, doc, onChange }) => {
+            // `data-reading` jak na stronie wpisu: te same reguły tekstu.
+            const canvas = <div data-reading="article">{blocks}</div>;
+            return (
+              <EditedPostProvider form={form} data={data} lang={lang}>
+                {globalLayout ? (
+                  <LayoutScaffold
+                    format={currentFormat}
+                    layoutId={pickLayoutId(globalLayout, currentFormat, ov.layout)}
+                    settings={mergeOverrides(globalLayout, ov)}
+                    title={
+                      lang === "en"
+                        ? form.title_en || form.title_pl
+                        : form.title_pl || form.title_en
+                    }
+                    excerpt={lang === "en" ? form.excerpt_en : form.excerpt_pl}
+                    coverImageUrl={form.cover_image_url}
+                  >
+                    {canvas}
+                    <AutoFootnotesPreview doc={doc} onChange={onChange} />
+                  </LayoutScaffold>
+                ) : (
+                  canvas
+                )}
+              </EditedPostProvider>
+            );
+          }}
           documentPane={
             <PostSidebarBundle
               scope="document"

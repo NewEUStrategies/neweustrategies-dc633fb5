@@ -106,7 +106,8 @@ export function ParagraphBlock(props: BlockEditorProps) {
           defaultProtocol: "https",
           // Domyślne wartości TipTapa dawały każdemu linkowi, także do własnych
           // artykułów, `nofollow` i nową kartę.
-          HTMLAttributes: { class: "underline text-foreground", target: null, rel: null },
+          // Bez klasy: wygląd odnośnika daje motyw („Linki" w kolorach globalnych).
+          HTMLAttributes: { target: null, rel: null },
         },
       }),
       TextStyle,
@@ -168,7 +169,9 @@ export function ParagraphBlock(props: BlockEditorProps) {
   // Zmiana z zewnątrz (cofnięcie, przekształcenie). Fokus, który czekał na tę
   // treść - np. karetka w miejscu scalenia bloków - wraca po jej wczytaniu.
   useEffect(() => {
-    if (editor && html !== editor.getHTML()) {
+    // `isDestroyed`: gdy między renderem a efektami minie chwila, TipTap niszczy
+    // edytor i zaraz poda nowy. Zniszczony nie ma schematu, więc `getHTML()` rzuca.
+    if (editor && !editor.isDestroyed && html !== editor.getHTML()) {
       syncContent(editor, html || "<p></p>");
       reapplyPendingBlockFocus(block.id);
     }
@@ -187,7 +190,7 @@ export function ParagraphBlock(props: BlockEditorProps) {
       <EditorContent editor={editor} data-block-editable="true" />
 
       {editor.isEmpty && isActive ? (
-        <p className="pointer-events-none absolute inset-0 text-muted-foreground/60 text-sm select-none italic">
+        <p className="pointer-events-none absolute inset-0 m-0 text-muted-foreground/60 select-none italic">
           {t("blocks.slash.hint")}
         </p>
       ) : null}

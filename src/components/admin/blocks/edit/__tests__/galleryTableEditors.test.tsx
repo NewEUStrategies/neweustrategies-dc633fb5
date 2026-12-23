@@ -97,6 +97,37 @@ describe("table - odczyt", () => {
   });
 });
 
+describe("table - komórki", () => {
+  const dane = blok("table", {
+    header: true,
+    rows: [
+      ["Kraj", "Nakłady"],
+      ["Polska", "4,2"],
+    ],
+  });
+
+  it("czytnik ekranu słyszy, w którym wierszu i kolumnie stoi pole", () => {
+    renderEditor(TableBlockEdit, dane);
+    const nazwa = t("blocks.editors.table.cell", { row: 2, col: 1 }) as string;
+    expect(screen.getByRole("textbox", { name: nazwa })).toHaveValue("Polska");
+  });
+
+  it("nagłówek stoi w `<th>`, jak na stronie", () => {
+    renderEditor(TableBlockEdit, dane);
+    const naglowki = screen.getAllByRole("columnheader");
+    expect(naglowki.map((th) => within(th).getByRole("textbox"))).toHaveLength(2);
+  });
+
+  it("wklejka z kilku wierszy zostaje w komórce jako jeden", () => {
+    const { changes } = renderEditor(TableBlockEdit, dane);
+    fireEvent.change(screen.getAllByRole("textbox")[2], { target: { value: "Polska\ni Litwa" } });
+    expect(ostatniZapis(changes).data.rows).toEqual([
+      ["Kraj", "Nakłady"],
+      ["Polska i Litwa", "4,2"],
+    ]);
+  });
+});
+
 describe("table - zapis", () => {
   const rows: Json = [
     ["Kraj", "PKB"],

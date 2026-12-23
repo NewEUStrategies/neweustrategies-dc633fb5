@@ -49,7 +49,7 @@ describe("klamrowanie liczb - to, co DZIAŁA", () => {
     );
     const el = container.querySelector("[data-heading-level]");
     expect(el?.getAttribute("data-heading-level")).toBe("5");
-    expect(el?.className).toContain("cms-h5");
+    expect(el?.tagName).toBe("H5");
   });
 
   it("nagłówek z poziomem -3 renderuje się jako H2 (dolny limit, jak na stronie)", () => {
@@ -101,8 +101,7 @@ describe("koercja niepoprawnych wartości - NAPRAWIONE DEFEKTY", () => {
     const { container } = renderEditor(HeadingBlock, block("heading", { level: "h2", text: "T" }));
     const el = container.querySelector("[data-heading-level]");
     expect(el?.getAttribute("data-heading-level")).toBe("2");
-    expect(el?.className).toContain("cms-h2");
-    expect(el?.className).not.toContain("NaN");
+    expect(el?.tagName).toBe("H2");
   });
 
   it("nagłówek z poziomem ułamkowym 3,6 dostaje całkowity poziom 4, a nie klasę cms-h3.6", () => {

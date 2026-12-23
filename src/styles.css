@@ -3713,6 +3713,20 @@ select option {
   }
 }
 
+/* Tabela w treści (blok „Tabela", tabela z HTML albo importu). Bez odstępów
+   liczba zlewała się z tekstem sąsiedniej kolumny. Tabele z własną klasą
+   (wykresy, porównanie, kalendarz) mają swój wygląd. */
+@layer components {
+  .cms-rich-content table:not([class]) :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .cms-rich-content table:not([class]) th:not([align]) {
+    text-align: start;
+  }
+}
+
 /* =========================================================
    Profile shell - compact & modern density for /profile/*
    ========================================================= */
@@ -4895,7 +4909,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
  * sensible fallbacks so nothing breaks before a save.
  * ------------------------------------------------------------- */
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h1,
-.cms-post-content .cms-h1,
 [data-builder-renderer] .prose h1 {
   font-size: var(--fs-h1, 2.5rem);
   line-height: var(--lh-h1, 1.15);
@@ -4905,7 +4918,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
 }
 /* `.cms-sl` w `:where()`: bez wzrostu wagi, reguła nagłówków widgetów (0,2,1) dalej wygrywa. */
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h2:where(:not(.cms-sl)),
-.cms-post-content .cms-h2,
 [data-builder-renderer] .prose h2 {
   font-size: var(--fs-h2, 2rem);
   line-height: var(--lh-h2, 1.2);
@@ -4914,7 +4926,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h2, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h3,
-.cms-post-content .cms-h3,
 [data-builder-renderer] .prose h3 {
   font-size: var(--fs-h3, 1.625rem);
   line-height: var(--lh-h3, 1.25);
@@ -4923,7 +4934,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h3, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h4,
-.cms-post-content .cms-h4,
 [data-builder-renderer] .prose h4 {
   font-size: var(--fs-h4, 1.375rem);
   line-height: var(--lh-h4, 1.3);
@@ -4932,7 +4942,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h4, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h5,
-.cms-post-content .cms-h5,
 [data-builder-renderer] .prose h5 {
   font-size: var(--fs-h5, 1.125rem);
   line-height: var(--lh-h5, 1.4);
@@ -4941,7 +4950,6 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   text-transform: var(--tt-h5, none);
 }
 :is(.cms-post-content, [data-builder-renderer], [data-cms-content]) h6,
-.cms-post-content .cms-h6,
 [data-builder-renderer] .prose h6 {
   font-size: var(--fs-h6, 1rem);
   line-height: var(--lh-h6, 1.45);

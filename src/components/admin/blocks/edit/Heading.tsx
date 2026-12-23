@@ -1,5 +1,5 @@
-// Nagłówek (H2-H5) - TipTap w PRAWDZIWYM znaczniku `.cms-h{level}`, więc kanwa
-// bierze rozmiary fontów z panelu motywu (--fs-h2…--fs-h5) tak samo jak strona.
+// Nagłówek (H2-H5) - TipTap wewnątrz prawdziwego elementu `h{level}`, więc kanwa
+// bierze wygląd z tych samych reguł nagłówka co strona.
 import { useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -38,6 +38,7 @@ export function HeadingBlock(props: BlockEditorProps) {
   const { block, isActive, onChange } = props;
   const bt = useBlocksI18n();
   const level = headingLevel(block.data.level);
+  const Tag = `h${level}` as const;
   // `displayText`, nie `String()`: obiekt (treść per język po migracji) dawał
   // w polu literalne „[object Object]", utrwalane pierwszym naciśnięciem klawisza.
   const html = displayText(block.data.text);
@@ -79,7 +80,8 @@ export function HeadingBlock(props: BlockEditorProps) {
   });
 
   useEffect(() => {
-    if (editor && html !== stripParagraphWrapper(editor.getHTML())) {
+    // `isDestroyed` - jak w akapicie: zniszczony edytor nie ma schematu.
+    if (editor && !editor.isDestroyed && html !== stripParagraphWrapper(editor.getHTML())) {
       syncContent(editor, toParagraphDoc(html));
       reapplyPendingBlockFocus(block.id);
     }
@@ -133,8 +135,8 @@ export function HeadingBlock(props: BlockEditorProps) {
           <TextToolbar editor={editor} blockColor={color} onColor={setColor} />
         </BlockToolbarControls>
       ) : null}
-      <div
-        className={cn(`cms-h${level} relative`, alignClass(block))}
+      <Tag
+        className={cn("relative", alignClass(block))}
         style={color ? { color } : undefined}
         data-heading-level={level}
       >
@@ -144,7 +146,7 @@ export function HeadingBlock(props: BlockEditorProps) {
             {bt.editor("heading", "placeholder", { level })}
           </span>
         ) : null}
-      </div>
+      </Tag>
     </div>
   );
 }

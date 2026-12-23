@@ -11,6 +11,7 @@
 // mapie albo formularz opcji (pilnuje test `blockEditorRegistryParity`).
 
 import type { ComponentType } from "react";
+import { containerLists } from "@/lib/blocks/nested";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import type { BlockType } from "@/lib/blocks/types";
 import { BlockCanvasPreview } from "./BlockCanvasPreview";
@@ -64,7 +65,17 @@ export function BlockEditRenderer(props: BlockEditorProps) {
   // Tylko WŁASNE klucze: typ bloku przychodzi z bazy, a `constructor` czytany
   // przez łańcuch prototypów oddałby funkcję zamiast edytora.
   const Editor = Object.hasOwn(INLINE_EDITORS, type) ? INLINE_EDITORS[type] : undefined;
-  if (Editor) return <Editor {...props} />;
+  if (Editor) {
+    // `data-block-view`: tekst bloku ma wygląd strony, nie zwartego panelu.
+    // Kontener go nie ma - rysuje wiersze kanwy, a te oznaczają się same.
+    return containerLists(type).length > 0 ? (
+      <Editor {...props} />
+    ) : (
+      <div data-block-view>
+        <Editor {...props} />
+      </div>
+    );
+  }
   if (Object.hasOwn(BLOCK_SPECS, type)) return <BlockCanvasPreview {...props} />;
   return <div className="text-xs text-muted-foreground italic py-2">[{type}]</div>;
 }

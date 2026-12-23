@@ -74,6 +74,17 @@ export function objList<T>(
 // Pomocniki prezentacyjne
 // ---------------------------------------------------------------------------
 
+const CALLOUT_TONES: Record<string, string> = {
+  info: "bg-muted border-border text-foreground",
+  warning: "bg-brand/10 border-brand/30 text-brand-ink dark:text-brand",
+  success: "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
+  danger: "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300",
+};
+
+/** Wygląd bloku „ramka" - ten sam na stronie i w kanwie edytora. */
+export const calloutClass = (block: Block): string =>
+  `rounded-md border px-4 py-3 ${CALLOUT_TONES[str(block.data, "variant")] ?? CALLOUT_TONES.info}`;
+
 /** Klasy wyrównania bloku wg `style.align`. */
 export function alignClass(block: Block): string {
   const a = block.style?.align;

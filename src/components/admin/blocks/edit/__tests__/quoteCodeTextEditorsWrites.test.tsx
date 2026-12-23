@@ -142,9 +142,9 @@ describe("wyróżniony cytat i callout", () => {
 });
 
 describe("tekst sformatowany, wiersz i szczegóły", () => {
-  it("tekst sformatowany pokazuje co najmniej 3 wiersze, a dłuższy tekst - wszystkie", () => {
+  it("tekst sformatowany pokazuje co najmniej 2 wiersze, a dłuższy tekst - wszystkie", () => {
     const krotki = renderEditor(PreformattedBlock, blok("preformatted", {}));
-    expect(krotki.container.querySelector("textarea")?.getAttribute("rows")).toBe("3");
+    expect(krotki.container.querySelector("textarea")?.getAttribute("rows")).toBe("2");
     const start = blok("preformatted", { text: "1\n2\n3\n4\n5" });
     const { container, changes } = renderEditor(PreformattedBlock, start);
     const tekst = container.querySelector("textarea") as HTMLTextAreaElement;
@@ -154,11 +154,11 @@ describe("tekst sformatowany, wiersz i szczegóły", () => {
     expect(changes).toEqual([poZapisie(start, { text: "  wcięcie\n" })]);
   });
 
-  it("wiersz pokazuje co najmniej 4 linie i zapisuje tekst pod `text`", () => {
+  it("wiersz pokazuje co najmniej 2 linie i zapisuje tekst pod `text`", () => {
     const start = blok("verse", { text: "zwrotka" });
     const { container, changes } = renderEditor(VerseBlock, start);
     const tekst = container.querySelector("textarea") as HTMLTextAreaElement;
-    expect(tekst.getAttribute("rows")).toBe("4");
+    expect(tekst.getAttribute("rows")).toBe("2");
     fireEvent.change(tekst, { target: { value: "a\nb" } });
     expect(changes).toEqual([poZapisie(start, { text: "a\nb" })]);
   });

@@ -1,7 +1,7 @@
 import type { Block } from "@/lib/blocks/types";
-import { Textarea } from "@/components/ui/textarea";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { displayText } from "@/lib/content-model/displayText";
+import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
   block: Block;
@@ -13,10 +13,10 @@ export function DetailsBlock({ block, onChange }: Props) {
   const summary = displayText(block.data.summary);
   const body = displayText(block.data.body);
   return (
-    <details open className="rounded-md border border-border bg-muted/20 p-3 space-y-2">
-      <summary className="cursor-pointer outline-none">
-        <input
-          type="text"
+    <details open className="rounded-md border border-border bg-muted/20 text-sm">
+      <summary className="cursor-pointer px-4 py-3 font-medium outline-none">
+        <AutoGrowTextarea
+          singleLine
           value={summary}
           placeholder={i18n.editor("details", "summaryPh")}
           // Klik w pole wewnątrz `<summary>` uruchamia AKTYWACJĘ summary
@@ -30,16 +30,18 @@ export function DetailsBlock({ block, onChange }: Props) {
             e.stopPropagation();
           }}
           onChange={(e) => onChange({ ...block, data: { ...block.data, summary: e.target.value } })}
-          className="bg-transparent font-medium text-sm border-none outline-none w-[calc(100%-2rem)] ml-1"
+          className="w-[calc(100%-2rem)] p-0 align-top"
         />
       </summary>
-      <Textarea
-        value={body}
-        placeholder={i18n.editor("details", "contentPh")}
-        rows={4}
-        onChange={(e) => onChange({ ...block, data: { ...block.data, body: e.target.value } })}
-        className="mt-2"
-      />
+      <div className="border-t border-border px-4 py-3">
+        <AutoGrowTextarea
+          value={body}
+          placeholder={i18n.editor("details", "contentPh")}
+          rows={2}
+          onChange={(e) => onChange({ ...block, data: { ...block.data, body: e.target.value } })}
+          className="block w-full p-0"
+        />
+      </div>
     </details>
   );
 }

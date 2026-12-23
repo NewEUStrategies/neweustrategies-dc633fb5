@@ -84,6 +84,12 @@ export function RichTextEditor({ c, lang, setContent }: Props) {
                   initialLang={lang}
                   value={value ?? { pl: EMPTY_BLOCKS_DOC, en: EMPTY_BLOCKS_DOC }}
                   onChange={(next: LocalizedBlocks) => setContent("doc", toJson(next))}
+                  // Atrybuty korzenia `BuilderRenderer`: tekst jak w widgecie na stronie.
+                  canvasWrap={(canvas) => (
+                    <div data-theme-typography data-builder-renderer>
+                      {canvas}
+                    </div>
+                  )}
                   documentPane={
                     <div className="p-3 text-xs text-muted-foreground">
                       {t("builder.richTextEditor.note")}

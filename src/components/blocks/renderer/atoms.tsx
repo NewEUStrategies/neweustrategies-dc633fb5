@@ -12,7 +12,7 @@ import { looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
 import { decorateCmsStatusIcons } from "@/lib/content/cmsInlineIcons";
 import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
-import { bool, num, sanitize, str, strList } from "./data";
+import { bool, calloutClass, num, sanitize, str, strList } from "./data";
 import { blockPaletteVar } from "@/lib/blocks/variants";
 
 /**
@@ -357,20 +357,10 @@ export const renderSeparator: BlockRenderer = ({ block }) => {
 
 /** Callout: info / warning / success / danger. */
 export const renderCallout: BlockRenderer = ({ block, cls }) => {
-  const variant = str(block.data, "variant", "info");
   const text = str(block.data, "text");
   if (!text) return null;
-  const map: Record<string, string> = {
-    info: "bg-muted border-border text-foreground",
-    warning: "bg-brand/10 border-brand/30 text-brand-ink dark:text-brand",
-    success: "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
-    danger: "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300",
-  };
-  const stl = map[variant] ?? map.info;
   return (
-    <div className={`not-prose rounded-md border px-4 py-3 my-4 whitespace-pre-line ${stl} ${cls}`}>
-      {text}
-    </div>
+    <div className={`not-prose my-4 whitespace-pre-line ${calloutClass(block)} ${cls}`}>{text}</div>
   );
 };
 

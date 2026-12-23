@@ -11,12 +11,10 @@
 // element zostałby bez stylów. Ten test pilnuje dla każdej przeniesionej rodziny:
 //   1. arkusz panelu ma JEJ reguły: samodzielny selektor rodziny na najwyższym
 //      poziomie arkusza z przeniesionymi deklaracjami (parser CSS, nie regex -
-//      inaczej wystarczyłaby dowolna wzmianka klasy, np. wcześniejsza reguła
-//      `.block-canvas :is(.cms-h1, ...) p { margin: 0 }`, a blok rozmiarów mógłby
+//      inaczej wystarczyłaby dowolna wzmianka klasy, a blok deklaracji mógłby
 //      zniknąć niezauważony), nienadpisanymi później ani tą samą własnością, ani
 //      skrótem (`font`), ani częścią (`padding-inline`, `background-color`);
-//   2. emitery klasy (także budowanej dynamicznie: `cms-h${level}`, `"cms-h" + n`)
-//      leżą wyłącznie w kodzie panelu;
+//   2. emitery klasy (także budowanej dynamicznie) leżą wyłącznie w kodzie panelu;
 //   3. każde wejście, z którego (przechodnio, także przez `import()`) da się dojść
 //      do emitera, jest trasą pod `/admin` - czyli dostaje arkusz. Wejściem jest
 //      plik trasy, moduł ładowany przez framework na każdej trasie (`router.tsx`,
@@ -100,9 +98,8 @@ const tokenVars = (...tokens: readonly string[]): ValuePattern => ({
 const tokenVar = (token: string): ValuePattern => tokenVars(token);
 
 /**
- * Edytor bloku nagłówka (TipTap: `.cms-hN > .ProseMirror > p`) - akapit i kontener biorą
- * te same globalne tokeny `--fs/--lh/--ls/--fw/--tt-hN` co strona publiczna (AGENTS.md:
- * kanwa buildera pokazuje wpisane wartości).
+ * Wzorzec do kontroli negatywnych niżej: rodzina z kilkoma selektorami i tokenami na
+ * poziom. Arkusz panelu już jej nie ma, bo edytor nagłówka stoi w prawdziwym `h{level}`.
  */
 function headingRules(level: number): RequiredRule[] {
   const declarations = {
@@ -163,12 +160,6 @@ const FAMILIES: readonly AdminOnlyFamily[] = [
     sheetRules: SOCIAL_RULES,
     // `cms-social-list` to inna, publiczna rodzina (normalizeRichHtmlRules) - nie pasuje.
     emitted: /(?<![\w-])cms-social(?:__btn|__)?(?=["'`\s}]|\$\{)/,
-  },
-  {
-    name: "cms-h1...cms-h5 (edytor bloku nagłówka)",
-    sheetRules: [1, 2, 3, 4, 5].flatMap(headingRules),
-    // Pełna klasa, interpolacja `cms-h${level}` albo prefiks do konkatenacji `"cms-h" + n`.
-    emitted: /(?<![\w-])cms-h(?:[1-6](?![\w-])|\$\{|["'`])/,
   },
 ];
 
@@ -483,11 +474,7 @@ describe("reguły wyłącznie panelowe (S4) pasują tylko do markupu tras /admin
   });
 
   it("kontrola negatywna: wzorce łapią klasy dynamiczne i pomijają rodziny publiczne", () => {
-    const [social, heading] = FAMILIES;
-    expect(heading.emitted.test("className={`cms-h${level} relative`}")).toBe(true);
-    expect(heading.emitted.test('const c = "cms-h" + level;')).toBe(true);
-    expect(heading.emitted.test('<div className="cms-h2">')).toBe(true);
-    expect(heading.emitted.test('<div className="cms-hero">')).toBe(false);
+    const [social] = FAMILIES;
     expect(social.emitted.test('<div className="cms-social">')).toBe(true);
     expect(social.emitted.test('<button className="cms-social__btn" />')).toBe(true);
     expect(social.emitted.test("`cms-social__${variant}`")).toBe(true);

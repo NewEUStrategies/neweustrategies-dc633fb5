@@ -113,12 +113,11 @@ function odmowa() {
 }
 
 describe("nagłówek - montowanie i poziom", () => {
-  it("renderuje treść w PRAWDZIWYM znaczniku `.cms-h{level}`", () => {
-    // To jest cały sens tego edytora: podgląd bierze globalne rozmiary fontów
-    // z panelu admina dokładnie tak, jak strona publiczna.
+  it("renderuje treść w PRAWDZIWYM elemencie nagłówka", () => {
+    // Wtedy krój, rozmiar i kolor dają te same reguły co na stronie.
     const { container } = zamontujNaglowek(naglowek("Tytuł sekcji", 3));
     const el = container.querySelector("[data-heading-level]");
-    expect(el?.className).toContain("cms-h3");
+    expect(el?.tagName).toBe("H3");
     expect(el?.getAttribute("data-heading-level")).toBe("3");
     expect(container.textContent).toContain("Tytuł sekcji");
   });

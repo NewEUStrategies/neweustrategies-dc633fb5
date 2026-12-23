@@ -629,6 +629,7 @@ const pl = {
       },
       table: {
         headerRow: "Pierwszy wiersz = nagłówek",
+        cell: "Wiersz {{row}}, kolumna {{col}}",
         removeRow: "Usuń wiersz",
         removeCol: "Usuń kolumnę",
         addRow: "Wiersz",
@@ -961,6 +962,7 @@ const en: typeof pl = {
       },
       table: {
         headerRow: "First row = header",
+        cell: "Row {{row}}, column {{col}}",
         removeRow: "Delete row",
         removeCol: "Delete column",
         addRow: "Row",

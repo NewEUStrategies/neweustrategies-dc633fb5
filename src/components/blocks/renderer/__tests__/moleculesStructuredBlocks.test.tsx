@@ -14,8 +14,10 @@
 // Granice: publiczny `BlocksRenderer` z prawdziwym i18n (polski rdzeń), bez
 // atrap - te bloki nie czytają danych spoza `block.data`.
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { render } from "@testing-library/react";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
+import { parseCssRules } from "@/test/cssRules";
 import { BlocksRenderer } from "../../BlocksRenderer";
 
 const doc = (blocks: Block[]): BlocksDoc => ({ version: 1, blocks });
@@ -45,6 +47,22 @@ describe("tabela", () => {
     expect(cells.map((c) => c.textContent)).toEqual(["Polska", "3,1%"]);
     expect(cells[1].getAttribute("rowspan")).toBe("3");
     expect(cells[0].hasAttribute("colspan")).toBe(false);
+  });
+
+  it("komórki mają odstęp: liczba nie zlewa się z tekstem sąsiedniej kolumny", () => {
+    const { container } = draw([
+      { id: "t", type: "table", data: { rows: [["18,4", "Uwaga"]], aligns: [["right"]] } },
+    ]);
+    const cell = container.querySelector("td") as HTMLElement;
+    const rules = parseCssRules(readFileSync("src/styles.css", "utf8")).filter(
+      ({ selectors, declarations }) =>
+        declarations.has("padding") &&
+        selectors.some((s) => s.startsWith(".cms-rich-content table") && cell.matches(s)),
+    );
+    expect(rules).toHaveLength(1);
+    // Warstwa niżej niż klasy narzędziowe, więc `text-right` z importu wygrywa.
+    expect(rules[0].context).toEqual(["@layer components"]);
+    expect(cell).toHaveClass("text-right");
   });
 
   it("NAPRAWIONE 2026-10-18: obiekt w komórce daje pustą komórkę, liczba i logiczna - tekst", () => {

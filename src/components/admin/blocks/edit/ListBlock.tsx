@@ -258,7 +258,7 @@ export function ListBlockEdit(props: Props) {
               data-field="list-item"
               onChange={(html) => update(i, html)}
               onKeyDown={(e) => onKeyDown(i, e)}
-              className="cms-list-content flex-1 bg-transparent border-0 p-0 m-0 text-foreground text-base leading-relaxed"
+              className="cms-list-content"
             />
           </li>
         );

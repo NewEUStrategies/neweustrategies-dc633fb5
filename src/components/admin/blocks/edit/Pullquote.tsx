@@ -1,6 +1,7 @@
 import type { Block } from "@/lib/blocks/types";
 import { useBlocksI18n } from "@/lib/blocks/i18n";
 import { displayText } from "@/lib/content-model/displayText";
+import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 
 interface Props {
   block: Block;
@@ -12,21 +13,24 @@ export function PullquoteBlock({ block, onChange }: Props) {
   const text = displayText(block.data.text);
   const cite = displayText(block.data.cite);
   return (
-    <div className="border-y-4 border-foreground py-6 my-4 text-center space-y-3">
-      <textarea
-        value={text}
-        placeholder={i18n.editor("pullquote", "textPh")}
-        rows={2}
-        onChange={(e) => onChange({ ...block, data: { ...block.data, text: e.target.value } })}
-        className="w-full bg-transparent text-2xl md:text-3xl font-serif italic text-center border-none outline-none focus:ring-0 resize-none"
-      />
-      <input
-        type="text"
-        value={cite}
-        placeholder={i18n.editor("pullquote", "citePh")}
-        onChange={(e) => onChange({ ...block, data: { ...block.data, cite: e.target.value } })}
-        className="w-full bg-transparent text-sm text-muted-foreground text-center border-none outline-none"
-      />
-    </div>
+    <blockquote className="border-y-4 border-primary py-6">
+      <div className="mb-[var(--cms-paragraph-spacing)] text-2xl md:text-3xl font-serif italic leading-[var(--lh-body)]">
+        <AutoGrowTextarea
+          value={text}
+          placeholder={i18n.editor("pullquote", "textPh")}
+          onChange={(e) => onChange({ ...block, data: { ...block.data, text: e.target.value } })}
+          className="block w-full p-0 text-center"
+        />
+      </div>
+      <div className="mt-3 text-sm text-muted-foreground">
+        <AutoGrowTextarea
+          singleLine
+          value={cite}
+          placeholder={i18n.editor("pullquote", "citePh")}
+          onChange={(e) => onChange({ ...block, data: { ...block.data, cite: e.target.value } })}
+          className="block w-full p-0 text-center"
+        />
+      </div>
+    </blockquote>
   );
 }

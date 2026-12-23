@@ -4,6 +4,7 @@ import { AutoGrowTextarea } from "../atoms/AutoGrowTextarea";
 import { blockPaletteVar } from "@/lib/blocks/variants";
 import { str } from "@/components/blocks/renderer/data";
 import { displayText } from "@/lib/content-model/displayText";
+import { cn } from "@/lib/utils";
 import "@/lib/i18n-admin-blocks";
 
 interface Props {
@@ -52,16 +53,16 @@ export function QuoteBlock({ block, onChange }: Props) {
   // Klasy tekstu cytatu per wariant - identyczne z rendererem publicznym.
   const textClass =
     variant === "plain"
-      ? "text-foreground text-lg leading-relaxed italic"
+      ? "text-foreground text-lg italic"
       : variant === "card"
-        ? "text-foreground text-lg leading-relaxed"
+        ? "text-foreground text-lg"
         : variant === "minimal"
-          ? "text-xl leading-relaxed"
+          ? "text-xl"
           : "";
 
   const textStyle: React.CSSProperties | undefined =
     variant === "minimal"
-      ? { color: accent, textAlign: "center" }
+      ? { color: accent }
       : variant === "plain"
         ? { color: "var(--foreground)" }
         : undefined;
@@ -83,23 +84,28 @@ export function QuoteBlock({ block, onChange }: Props) {
           <path d="M7.17 6C4.87 6 3 7.87 3 10.17V18h7.5v-7.83H6.6c0-1.42 1.16-2.58 2.58-2.58V6H7.17zm10 0c-2.3 0-4.17 1.87-4.17 4.17V18H20.5v-7.83h-3.9c0-1.42 1.16-2.58 2.58-2.58V6h-1.01z" />
         </svg>
       )}
-      <AutoGrowTextarea
-        value={text}
-        placeholder={i18n.editor("quote", "textPh")}
-        onChange={(e) => set({ text: e.target.value })}
-        data-quote-field="text"
-        className={`cms-quote-text w-full max-w-full bg-transparent border-none outline-none focus:ring-0 p-0 break-words whitespace-pre-wrap ${textClass}`}
+      <div
+        className={`${textClass} mb-[var(--cms-paragraph-spacing)] leading-[var(--lh-body)]`}
         style={textStyle}
-      />
-      <input
-        type="text"
-        value={cite}
-        placeholder={i18n.editor("quote", "citePh")}
-        onChange={(e) => set({ cite: e.target.value })}
-        data-quote-field="cite"
-        className="cms-quote-cite w-full max-w-full bg-transparent text-sm text-muted-foreground not-italic border-none outline-none focus:ring-0 p-0"
-        style={variant === "minimal" ? { textAlign: "center" } : undefined}
-      />
+      >
+        <AutoGrowTextarea
+          value={text}
+          placeholder={i18n.editor("quote", "textPh")}
+          onChange={(e) => set({ text: e.target.value })}
+          data-quote-field="text"
+          className={cn("cms-quote-text block w-full p-0", variant === "minimal" && "text-center")}
+        />
+      </div>
+      <div className="text-sm text-muted-foreground not-italic">
+        <AutoGrowTextarea
+          singleLine
+          value={cite}
+          placeholder={i18n.editor("quote", "citePh")}
+          onChange={(e) => set({ cite: e.target.value })}
+          data-quote-field="cite"
+          className={cn("cms-quote-cite block w-full p-0", variant === "minimal" && "text-center")}
+        />
+      </div>
     </blockquote>
   );
 }
