@@ -21,6 +21,7 @@ import { readInlineEntities, referencedInlineEntities } from "@/lib/blocks/inlin
 import {
   BlockView,
   BlocksTenantProvider,
+  hasOwnTop,
   precomputeFootnotes,
   renderFootnoteHtml,
   type FootnoteCollector,
@@ -90,7 +91,7 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
         lang={lang}
         data-tenant-scope={tenantHost ?? undefined}
       >
-        {contentBlocks.map((b) => (
+        {contentBlocks.map((b, index) => (
           // Izolacja per blok, jak granica per-widget w builderze: jeden wadliwy
           // blok degraduje się do niczego (prod) / diagnostyki (dev) zamiast
           // wywalać cały artykuł przez globalną granicę.
@@ -101,6 +102,7 @@ export function BlocksRenderer({ doc, lang = "pl", postId, tenantHost }: Props) 
               lang={lang}
               postId={postId}
               allBlocks={contentBlocks}
+              yields={hasOwnTop(contentBlocks[index + 1])}
             />
           </RenderErrorBoundary>
         ))}

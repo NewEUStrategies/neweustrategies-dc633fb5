@@ -85,17 +85,32 @@ export function alignClass(block: Block): string {
   return "";
 }
 
-/** Atrybuty elementu bloku, którego odstęp nadpisano w opcjach. */
+/** Atrybuty elementu bloku, przy którym nadpisano odstęp w opcjach. */
 export interface BlockSpacing {
-  /** Nadpisane strony: `top`, `bottom` albo obie - czytają je reguły `styles.css`. */
+  /**
+   * `top`, `bottom` - strony nadpisane w tym bloku; `yield` - własny odstęp z góry ma blok
+   * następny, więc ten oddaje mu swój margines. Czytają je reguły `styles.css`, a sąsiada wskazuje
+   * renderer, bo arkusz publiczny nie używa `:has()`.
+   */
   "data-block-spacing": string;
   style: CSSProperties;
 }
 
-/** `undefined` = blok ma zwykłe odstępy treści. */
-export function blockSpacing({ style }: Block): BlockSpacing | undefined {
+/** Blok ma własny odstęp z góry, więc blok przed nim oddaje mu swój margines. */
+export function hasOwnTop(block: Block | undefined): boolean {
+  return block?.style?.marginTop != null;
+}
+
+/** `undefined` = blok ma zwykłe odstępy treści. `yields` = `hasOwnTop` bloku następnego. */
+export function blockSpacing(
+  { style }: Pick<Block, "style">,
+  yields = false,
+): BlockSpacing | undefined {
   const { marginTop, marginBottom } = style ?? {};
-  const sides = [marginTop != null ? "top" : "", marginBottom != null ? "bottom" : ""];
+  const sides = [
+    marginTop != null ? "top" : "",
+    marginBottom != null ? "bottom" : yields ? "yield" : "",
+  ];
   if (!sides.some(Boolean)) return undefined;
   return {
     "data-block-spacing": sides.filter(Boolean).join(" "),

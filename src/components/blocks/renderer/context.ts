@@ -49,7 +49,7 @@ export interface BlockRenderContext {
    * dzięki czemu zagnieżdżona widoczność i wyrównanie działają rekurencyjnie.
    * Klucz React jest nadawany po `block.id`.
    */
-  readonly renderChild: (child: Block) => ReactNode;
+  readonly renderChildren: (children: readonly Block[]) => ReactNode;
 }
 
 /** Czysta funkcja renderująca pojedynczy typ bloku. */

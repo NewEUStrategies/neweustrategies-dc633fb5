@@ -47,23 +47,23 @@ import { AuthorBioView, RelatedPostsView } from "../PostContextViews";
 import { PostStatsView, PostRatingView, LoginOutView, MorePostsView } from "../FoxizExtraViews";
 
 // ---------------------------------------------------------------------------
-// Kontenery (rekurencja przez ctx.renderChild)
+// Kontenery (rekurencja przez ctx.renderChildren)
 // ---------------------------------------------------------------------------
 
 /** Dwie kolumny z blokami (responsywne 1 -> 2 kolumny). */
-export const renderColumns: BlockRenderer = ({ block, cls, renderChild }) => {
+export const renderColumns: BlockRenderer = ({ block, cls, renderChildren }) => {
   const left = readChildBlocks(block.data, "left");
   const right = readChildBlocks(block.data, "right");
   return (
     <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 not-prose ${cls}`}>
-      <div className="prose dark:prose-invert max-w-none">{left.map((b) => renderChild(b))}</div>
-      <div className="prose dark:prose-invert max-w-none">{right.map((b) => renderChild(b))}</div>
+      <div className="prose dark:prose-invert max-w-none">{renderChildren(left)}</div>
+      <div className="prose dark:prose-invert max-w-none">{renderChildren(right)}</div>
     </div>
   );
 };
 
 /** Grupa - kontener łączący bloki w sekcję (layout group/row/stack/grid). */
-export const renderGroup: BlockRenderer = ({ block, cls, renderChild }) => {
+export const renderGroup: BlockRenderer = ({ block, cls, renderChildren }) => {
   const bg = str(block.data, "background");
   const padding = Math.min(120, Math.max(0, num(block.data, "padding", 16)));
   const children = readChildBlocks(block.data, "children");
@@ -81,7 +81,7 @@ export const renderGroup: BlockRenderer = ({ block, cls, renderChild }) => {
       className={`not-prose rounded-lg ${layoutCls} ${cls}`}
       style={{ backgroundColor: bg || undefined, padding }}
     >
-      {children.map((c) => renderChild(c))}
+      {renderChildren(children)}
     </div>
   );
 };
@@ -102,7 +102,7 @@ const GRID_LG_COLS = [
 ] as const;
 
 /** Wiersz / stos / siatka - jeden renderer dla trzech pokrewnych układów. */
-export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChild }) => {
+export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChildren }) => {
   const bg = str(block.data, "background");
   const padding = Math.min(120, Math.max(0, num(block.data, "padding", 0)));
   const children = readChildBlocks(block.data, "children");
@@ -120,7 +120,7 @@ export const renderRowStackGrid: BlockRenderer = ({ block, cls, renderChild }) =
       className={`not-prose rounded-lg ${layoutCls} ${cls}`}
       style={{ backgroundColor: bg || undefined, padding: padding || undefined }}
     >
-      {children.map((c) => renderChild(c))}
+      {renderChildren(children)}
     </div>
   );
 };

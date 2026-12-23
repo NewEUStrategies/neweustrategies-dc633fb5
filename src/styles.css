@@ -5069,7 +5069,7 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
     font-size: inherit;
   }
   [data-reading="article"]
-    :is(.blocks-content, .single-post-content, .cms-elementor-richtext)
+    :is(.blocks-content, .single-post-content, .cms-elementor-richtext, :where(.blocks-content > [data-block-frame]))
     > :is([data-block-type]:not([data-block-wide]), p, h2, h3, h4, h5, h6, ul, ol, blockquote, .footnotes):not(
       .w-full
     ),
@@ -5087,10 +5087,8 @@ h2.key-takeaways__ghost-title .key-takeaways__ghost-title-hl {
   + :not([data-block-spacing~="top"]) {
   margin-top: 0 !important;
 }
-:is(.blocks-content, .block-canvas)
-  :not([data-block-spacing~="bottom"]):has(+ [data-block-spacing~="top"]),
-[data-block-type]:has(+ [data-block-spacing~="top"]) > p:last-child,
-[data-block-type][data-block-spacing~="bottom"] > p:last-child {
+[data-block-spacing~="yield"],
+[data-block-type]:is([data-block-spacing~="yield"], [data-block-spacing~="bottom"]) > p:last-child {
   margin-bottom: 0 !important;
 }
 /* Wpis z sidebarem obok tekstu (od `lg`): tekst wypełnia całą kolumnę

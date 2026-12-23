@@ -11,7 +11,7 @@ import { cloneElement, isValidElement, type CSSProperties, type ReactNode } from
 import type { Block, BlockType } from "@/lib/blocks/types";
 import { cn } from "@/lib/utils";
 import type { BlockLang, BlockRenderContext, BlockRenderer } from "./context";
-import { alignClass, blockSpacing } from "./data";
+import { alignClass, blockSpacing, hasOwnTop, type BlockSpacing } from "./data";
 import { useAnchorScope } from "@/lib/footnotes/anchorScope";
 import { useBlocksAuthoring } from "./authoring";
 import {
@@ -239,6 +239,8 @@ export interface BlockViewProps {
   lang?: BlockLang;
   postId?: string;
   allBlocks?: readonly Block[];
+  /** Następny blok ma własny odstęp z góry (`hasOwnTop`). */
+  yields?: boolean;
 }
 
 /**
@@ -253,6 +255,7 @@ export function BlockView({
   lang = "pl",
   postId,
   allBlocks,
+  yields,
 }: BlockViewProps): ReactNode {
   const { t } = useTranslation();
   const authoring = useBlocksAuthoring();
@@ -271,18 +274,20 @@ export function BlockView({
     anchorScope,
     t,
     authoring,
-    renderChild: (child) => (
-      <BlockView
-        key={child.id}
-        block={child}
-        fnHtml={fnHtml}
-        lang={lang}
-        postId={postId}
-        allBlocks={list}
-      />
-    ),
+    renderChildren: (children) =>
+      children.map((child, index) => (
+        <BlockView
+          key={child.id}
+          block={child}
+          fnHtml={fnHtml}
+          lang={lang}
+          postId={postId}
+          allBlocks={list}
+          yields={hasOwnTop(children[index + 1])}
+        />
+      )),
   };
-  return withSpacing(block, BLOCK_RENDERERS[block.type](ctx));
+  return withSpacing(BLOCK_RENDERERS[block.type](ctx), blockSpacing(block, yields));
 }
 
 /**
@@ -290,10 +295,10 @@ export function BlockView({
  * mu reguły „bezpośredniego dziecka" treści: akapit z marginesem tracił szerokość
  * kolumny tekstu i odstęp z drugiej strony. Tylko blok, którego korzeniem jest
  * komponent, dostaje otoczkę - z wyzerowanym własnym marginesem, żeby liczyła się
- * wartość wpisana przez redaktora, a nie większa z dwóch.
+ * wartość wpisana przez redaktora, a nie większa z dwóch. `data-block-frame` oddaje
+ * zawartości otoczki szerokość kolumny tekstu.
  */
-function withSpacing(block: Block, node: ReactNode): ReactNode {
-  const spacing = blockSpacing(block);
+function withSpacing(node: ReactNode, spacing: BlockSpacing | undefined): ReactNode {
   if (!spacing || node === null) return node;
   if (isValidElement<{ style?: CSSProperties }>(node) && typeof node.type === "string") {
     return cloneElement(node, { ...spacing, style: { ...node.props.style, ...spacing.style } });
@@ -302,7 +307,12 @@ function withSpacing(block: Block, node: ReactNode): ReactNode {
   return (
     <div
       {...spacing}
-      className={cn(marginTop !== undefined && "*:mt-0!", marginBottom !== undefined && "*:mb-0!")}
+      data-block-frame
+      className={cn(
+        marginTop !== undefined && "*:mt-0!",
+        (marginBottom !== undefined || spacing["data-block-spacing"].includes("yield")) &&
+          "*:mb-0!",
+      )}
     >
       {node}
     </div>

@@ -18,7 +18,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { blockSpacing } from "@/components/blocks/renderer/data";
+import { blockSpacing, hasOwnTop } from "@/components/blocks/renderer/data";
 import { isTextEntryBlockType } from "@/lib/blocks/focus";
 import { BLOCK_SPECS } from "@/lib/blocks/registry";
 import { newBlockId, type Block } from "@/lib/blocks/types";
@@ -92,6 +92,7 @@ export function BlockRows({ blocks, selectedIds = NONE, nested = false }: RowsPr
           active={block.id === activeId}
           selected={selectedIds.has(block.id)}
           nested={nested}
+          yields={hasOwnTop(rowSpaced(blocks[index + 1]))}
         />
       ))}
     </>
@@ -106,9 +107,15 @@ interface RowProps {
   active: boolean;
   selected: boolean;
   nested: boolean;
+  /** Następny wiersz ma własny odstęp z góry. */
+  yields: boolean;
 }
 
-const BlockRow = memo(function BlockRow({ block, active, selected, nested }: RowProps) {
+/** Blok, któremu odstęp daje wiersz kanwy. Podgląd rysuje odstęp sam (kod strony). */
+const rowSpaced = (block: Block | undefined): Block | undefined =>
+  block && !isPreviewedBlock(block.type) ? block : undefined;
+
+const BlockRow = memo(function BlockRow({ block, active, selected, nested, yields }: RowProps) {
   const { t } = useTranslation();
   const { ops, transforms, actions, onRowSelect, onSelectAll, onExtendSelection } =
     useBlockTreeContext();
@@ -147,8 +154,7 @@ const BlockRow = memo(function BlockRow({ block, active, selected, nested }: Row
   };
 
   return (
-    // Podgląd rysuje odstęp sam (kod strony); edytorowi w kanwie daje go wiersz.
-    <div data-block-type={type} {...(isPreviewedBlock(type) ? undefined : blockSpacing(block))}>
+    <div data-block-type={type} {...blockSpacing(rowSpaced(block) ?? {}, yields)}>
       <SortableBlockItem
         id={id}
         label={label}
