@@ -22,9 +22,16 @@
 //   * kolory wyłącznie z tokenów semantycznych - szare tło (odcień 900, w ciemnym motywie 100)
 //     i biały tekst (w ciemnym motywie szary 900) ze wzorca to dokładnie para
 //     `foreground`/`background`, więc dark mode działa bez dodatkowej pracy.
-import type { ComponentType, CSSProperties, ReactNode, SVGProps } from "react";
+import {
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import { User } from "@/lib/lucide-shim";
 import { AppLink } from "@/components/atoms/AppLink";
+import { replayImageError } from "@/lib/media/replayImageError";
 import { cn } from "@/lib/utils";
 
 export interface ProfileCardSocial {
@@ -107,9 +114,12 @@ const clampNum = (v: number | undefined, fallback: number, min: number, max: num
 };
 
 function Avatar({ name, imageUrl }: { name: string; imageUrl?: string }) {
-  if (imageUrl) {
+  const [broken, setBroken] = useState("");
+  if (imageUrl && imageUrl !== broken) {
     return (
       <img
+        ref={replayImageError}
+        onError={() => setBroken(imageUrl)}
         src={imageUrl}
         alt={name}
         loading="lazy"
