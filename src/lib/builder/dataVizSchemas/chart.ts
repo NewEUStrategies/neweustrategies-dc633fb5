@@ -15,6 +15,7 @@ import {
   sampleChartNotes,
   valueLabelsNotes,
 } from "@/lib/charts/editorNotes";
+import { CHART_HEIGHT_DEFAULT } from "@/lib/charts/parse";
 import { widgetChartConfig } from "@/lib/charts/widgetConfig";
 import { asStr } from "@/lib/content-model/contentValue";
 import {
@@ -304,6 +305,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     key: "height",
     type: "number",
     label: "Wysokość (px)",
+    default: CHART_HEIGHT_DEFAULT,
     min: 160,
     max: 640,
     step: 10,

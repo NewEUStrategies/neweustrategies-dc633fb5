@@ -287,14 +287,15 @@ describe("panel obrazu - pomiar w toku przeżywa zmianę zakładki", () => {
     },
   );
 
-  it('"Proporcje" jak w pliku, potem zakładka "Styl": rozmiar zapisany mimo zamkniętej "Treści"', async () => {
+  it('"Proporcje" jak w pliku, potem inna zakładka: rozmiar zapisany mimo zamkniętego "Stylu"', async () => {
     const { content } = renderBuilder([image("w1", { src: PHOTO, ratio: "16/9" })], "w1");
     await flush();
     expect(probe.calls).toEqual([]);
 
+    await openTab(TAB_STYLE);
     await pickOption("Proporcje", "Jak w pliku");
     expect(pendingUrls()).toEqual([PHOTO]);
-    await openTab(TAB_STYLE);
+    await openTab(TAB_ADVANCED);
     await settle(PHOTO, "1200x675");
 
     expect(content("w1")).toEqual({ src: PHOTO, ratio: "auto", srcIntrinsic: "1200x675" });

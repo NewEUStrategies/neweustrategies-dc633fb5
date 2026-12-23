@@ -308,12 +308,11 @@ describe("BorderEditor", () => {
     // Promień to druga grupa czterech pól liczbowych.
     fireEvent.change(sides[4], { target: { value: "8" } });
     expect(last()?.radius).toEqual({ top: 8 });
-    const shadow = document.querySelector<HTMLInputElement>("input.font-mono:not([value])");
-    const shadowField = shadow ?? colorInputs().at(-1);
-    if (!shadowField) throw new Error("test: brak pola cienia");
-    fireEvent.change(shadowField, { target: { value: "0 2px 8px #000" } });
+    fireEvent.change(selectWithOption("soft"), { target: { value: "custom" } });
+    const css = screen.getByLabelText("builder.shadowField.css");
+    fireEvent.change(css, { target: { value: "0 2px 8px #000" } });
     expect(last()?.boxShadow).toBe("0 2px 8px #000");
-    fireEvent.change(shadowField, { target: { value: "" } });
+    fireEvent.change(css, { target: { value: "" } });
     expect(last()?.boxShadow).toBeUndefined();
   });
 });

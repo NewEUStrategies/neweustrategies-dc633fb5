@@ -123,3 +123,45 @@ export function measureEditTargetPx(widgetId: string, key: string): number | nul
   const px = parseFloat(window.getComputedStyle(el).fontSize);
   return Number.isFinite(px) ? Math.round(px) : null;
 }
+
+/** Typografia, którą widget rysuje teraz na kanwie (piksele). */
+export interface MeasuredTypography {
+  title?: number;
+  description?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
+}
+
+/** Te same elementy, na które działa rozmiar tytułu i opisu (`typographyCss`). */
+const TITLE_TEXTS =
+  ".cms-post-title, [data-title-root], [data-typography-role='title'], h1, h2, h3, h4, h5, h6";
+const DESCRIPTION_TEXTS =
+  ".cms-post-excerpt, [data-description-root], [data-typography-role='description'], p, li, dd, blockquote, figcaption, small";
+const OTHER_TEXTS = "span, a, button, label";
+
+export function measureTypography(widgetId: string): MeasuredTypography {
+  const widget =
+    typeof document === "undefined"
+      ? null
+      : document.querySelector(
+          `[data-visual-canvas] [data-widget-id="${escapeAttrSelector(widgetId)}"]`,
+        );
+  if (!widget) return {};
+  const styleOf = (selector: string) => {
+    const element = widget.querySelector(selector);
+    return element ? window.getComputedStyle(element) : null;
+  };
+  // Długość „normal" (interlinia, światło) nie jest liczbą, więc jej nie zgadujemy.
+  const px = (length: string | undefined) => {
+    const value = Number.parseFloat(length ?? "");
+    return Number.isFinite(value) ? Math.round(value * 10) / 10 : undefined;
+  };
+  const description = styleOf(DESCRIPTION_TEXTS);
+  const title = styleOf(TITLE_TEXTS) ?? description ?? styleOf(OTHER_TEXTS);
+  return {
+    title: px(title?.fontSize),
+    description: px(description?.fontSize),
+    lineHeight: px(title?.lineHeight),
+    letterSpacing: title?.letterSpacing === "normal" ? 0 : px(title?.letterSpacing),
+  };
+}

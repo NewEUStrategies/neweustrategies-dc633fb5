@@ -11,14 +11,9 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  ChevronUp,
-  ChevronDown,
-} from "lucide-react";
+import { ChevronUp, ChevronDown } from "lucide-react";
+import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
+import type { MeasuredTypography } from "@/lib/builder/editTargets";
 import { PropField } from "../atoms/PropField";
 import { FontPicker } from "@/components/admin/settings/FontPicker";
 import { normalizeTypographyGapPx } from "@/lib/builder/liveTypography";
@@ -29,7 +24,13 @@ interface Props {
   value: WidgetTypography | undefined;
   device: Device;
   onChange: (next: WidgetTypography) => void;
+  /** To, co element rysuje teraz na kanwie w podglądzie `device`. */
+  measured?: MeasuredTypography;
 }
+
+const SIZE_ROW = "grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 text-xs";
+const TEXT_ALIGNMENTS = ["auto", "left", "center", "right", "justify"] as const;
+const WEIGHTS = ["300", "400", "500", "600", "700", "800", "900"];
 
 /**
  * Długość CSS zapisana napisem (`letterSpacing`, `lineHeight`): liczba - także
@@ -117,7 +118,7 @@ interface DecimalBinding {
   onBlur: () => void;
 }
 
-export function TypographyControl({ value, onChange }: Props) {
+export function TypographyControl({ value, device, onChange, measured = {} }: Props) {
   const { t } = useTranslation();
   const v = value ?? {};
   const set = (patch: Partial<WidgetTypography>) => {
@@ -244,28 +245,30 @@ export function TypographyControl({ value, onChange }: Props) {
     current: string,
     setter: (raw: string) => void,
     ariaLabel: string,
-    placeholder = "16",
+    /** Liczba, którą strona rysuje, gdy pole jest puste - strzałka liczy od niej. */
+    drawn: number | undefined,
     unitLabel = "px",
     step = 1,
     decimal?: Pick<DecimalBinding, "onStep" | "onBlur">,
   ) => {
     const stepTo = decimal?.onStep ?? setter;
+    const from = current || String(drawn ?? 0);
     return (
       <div className="relative">
         <Input
           value={current}
           inputMode={decimal ? "decimal" : "numeric"}
-          placeholder={placeholder}
+          placeholder={drawn === undefined ? "auto" : String(drawn)}
           aria-label={ariaLabel}
           onChange={(e) => setter(e.target.value)}
           onBlur={decimal?.onBlur}
           onKeyDown={(e) => {
             if (e.key === "ArrowUp") {
               e.preventDefault();
-              stepTo(String(stepFrom(current, step)));
+              stepTo(String(stepFrom(from, step)));
             } else if (e.key === "ArrowDown") {
               e.preventDefault();
-              const next = stepFrom(current, -step);
+              const next = stepFrom(from, -step);
               stepTo(next >= 0 ? String(next) : "");
             }
           }}
@@ -279,7 +282,7 @@ export function TypographyControl({ value, onChange }: Props) {
             type="button"
             tabIndex={-1}
             aria-label={t("builder.stepper.increase")}
-            onClick={() => stepTo(String(stepFrom(current, step)))}
+            onClick={() => stepTo(String(stepFrom(from, step)))}
             className="flex-1 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/50 transition"
           >
             <ChevronUp className="w-3 h-3" />
@@ -289,7 +292,7 @@ export function TypographyControl({ value, onChange }: Props) {
             tabIndex={-1}
             aria-label={t("builder.stepper.decrease")}
             onClick={() => {
-              const next = stepFrom(current, -step);
+              const next = stepFrom(from, -step);
               stepTo(next >= 0 ? String(next) : "");
             }}
             className="flex-1 flex items-center justify-center border-t border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 transition"
@@ -297,6 +300,36 @@ export function TypographyControl({ value, onChange }: Props) {
             <ChevronDown className="w-3 h-3" />
           </button>
         </div>
+      </div>
+    );
+  };
+
+  /** Rozmiar tytułu albo opisu: komputer i telefon obok siebie. */
+  const sizeRow = (text: "title" | "desc", desktop: DecimalBinding, mobile: DecimalBinding) => {
+    const drawn = text === "title" ? measured.title : measured.description;
+    // Telefon bez własnego rozmiaru bierze go z komputera.
+    const inherited = Number(desktop.text) || undefined;
+    return (
+      <div className={SIZE_ROW}>
+        <span>{t(`builder.typographyControl.${text}Size`)}</span>
+        {renderSizeInput(
+          desktop.text,
+          desktop.onType,
+          t(`builder.typographyControl.${text}SizeAria`),
+          device === "mobile" ? undefined : drawn,
+          desktop.unit,
+          1,
+          desktop,
+        )}
+        {renderSizeInput(
+          mobile.text,
+          mobile.onType,
+          t(`builder.typographyControl.${text}SizeMobileAria`),
+          inherited ?? (device === "mobile" ? drawn : undefined),
+          mobile.unit,
+          1,
+          mobile,
+        )}
       </div>
     );
   };
@@ -335,103 +368,43 @@ export function TypographyControl({ value, onChange }: Props) {
         <FontPicker value={v.fontFamily} onChange={(stack) => set({ fontFamily: stack })} />
       </PropField>
 
-      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        {t("builder.typographyControl.desktopGroup")}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.typographyControl.titleSize")}>
-          {renderSizeInput(
-            titleSize.text,
-            titleSize.onType,
-            t("builder.typographyControl.titleSizeAria"),
-            "16",
-            titleSize.unit,
-            1,
-            titleSize,
-          )}
-        </PropField>
-        <PropField label={t("builder.typographyControl.descSize")}>
-          {renderSizeInput(
-            descSize.text,
-            descSize.onType,
-            t("builder.typographyControl.descSizeAria"),
-            "16",
-            descSize.unit,
-            1,
-            descSize,
-          )}
-        </PropField>
+      <div className="space-y-2">
+        <div className={SIZE_ROW}>
+          <span className="font-medium">{t("builder.typographyControl.sizes")}</span>
+          <span className="text-muted-foreground">
+            {t("builder.typographyControl.desktopGroup")}
+          </span>
+          <span className="text-muted-foreground">
+            {t("builder.typographyControl.mobileGroup")}
+          </span>
+        </div>
+        {sizeRow("title", titleSize, titleSizeMobile)}
+        {sizeRow("desc", descSize, descSizeMobile)}
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          {t("builder.typographyControl.sizesHint")}
+        </p>
       </div>
 
-      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        {t("builder.typographyControl.mobileGroup")}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <PropField label={t("builder.typographyControl.titleSizeMobile")}>
+      <PropField label={t("builder.typographyControl.gap")} inline>
+        <div className="w-[5.5rem]">
           {renderSizeInput(
-            titleSizeMobile.text,
-            titleSizeMobile.onType,
-            t("builder.typographyControl.titleSizeMobileAria"),
-            "26",
-            titleSizeMobile.unit,
-            1,
-            titleSizeMobile,
+            gap.text,
+            gap.onType,
+            t("builder.typographyControl.gapAria"),
+            undefined,
+            gap.unit,
+            4,
+            gap,
           )}
-        </PropField>
-        <PropField label={t("builder.typographyControl.descSizeMobile")}>
-          {renderSizeInput(
-            descSizeMobile.text,
-            descSizeMobile.onType,
-            t("builder.typographyControl.descSizeMobileAria"),
-            "14",
-            descSizeMobile.unit,
-            1,
-            descSizeMobile,
-          )}
-        </PropField>
-      </div>
-
-      <PropField label={t("builder.typographyControl.gap")}>
-        {renderSizeInput(
-          gap.text,
-          gap.onType,
-          t("builder.typographyControl.gapAria"),
-          "16",
-          gap.unit,
-          4,
-          gap,
-        )}
-      </PropField>
-
-      <PropField label={t("builder.spacing.align")}>
-        <div className="inline-flex rounded border border-border bg-muted/30 p-0.5 w-full">
-          {(
-            [
-              { v: "left", Icon: AlignLeft, label: t("builder.common.left") },
-              { v: "center", Icon: AlignCenter, label: t("builder.common.center") },
-              { v: "right", Icon: AlignRight, label: t("builder.common.right") },
-              { v: "justify", Icon: AlignJustify, label: t("builder.typographyControl.justify") },
-            ] as const
-          ).map(({ v: val, Icon, label }) => {
-            const active = v.textAlign === val;
-            return (
-              <button
-                key={val}
-                type="button"
-                title={label}
-                onClick={() => set({ textAlign: active ? undefined : val })}
-                className={`flex-1 inline-flex items-center justify-center h-7 text-[11px] rounded transition ${
-                  active
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-              </button>
-            );
-          })}
         </div>
       </PropField>
+
+      <AlignField
+        label={t("builder.typographyControl.textAlign")}
+        value={v.textAlign ?? "auto"}
+        options={TEXT_ALIGNMENTS}
+        onChange={(textAlign) => set({ textAlign: textAlign === "auto" ? undefined : textAlign })}
+      />
 
       <div className="grid grid-cols-2 gap-2">
         <PropField label={t("builder.typographyControl.weight")}>
@@ -440,11 +413,11 @@ export function TypographyControl({ value, onChange }: Props) {
             onValueChange={(w) => set({ fontWeight: w === "__unset" ? undefined : w })}
           >
             <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="-" />
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__unset">-</SelectItem>
-              {["300", "400", "500", "600", "700", "800", "900"].map((w) => (
+              <SelectItem value="__unset">{t("builder.typographyControl.weightAuto")}</SelectItem>
+              {WEIGHTS.map((w) => (
                 <SelectItem key={w} value={w}>
                   {w}
                 </SelectItem>
@@ -474,7 +447,7 @@ export function TypographyControl({ value, onChange }: Props) {
             lineHeight.text,
             lineHeight.onType,
             t("builder.typographyControl.lineHeightAria"),
-            "24",
+            measured.lineHeight,
             lineHeight.unit,
             1,
             lineHeight,
@@ -485,7 +458,7 @@ export function TypographyControl({ value, onChange }: Props) {
             letterSpacing.text,
             letterSpacing.onType,
             t("builder.typographyControl.letterSpacingAria"),
-            "0",
+            measured.letterSpacing,
             letterSpacing.unit,
             1,
             letterSpacing,

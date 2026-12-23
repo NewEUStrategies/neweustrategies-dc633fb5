@@ -81,6 +81,8 @@ import {
   escapeAttrSelector,
   formSizeKeys,
   measureEditTargetPx,
+  measureTypography,
+  type MeasuredTypography,
 } from "@/lib/builder/editTargets";
 import {
   AccordionEditor,
@@ -330,6 +332,7 @@ export function WidgetProperties({
 
   // Resolve inherited colors from the actually rendered widget DOM (global colors cascade).
   const inherited = useInheritedColors(widget.id, mode, widget.style);
+  const drawnTypography = useMeasuredTypography(widget, device);
 
   const highlightPreviewTarget = (key: string) => {
     if (typeof document === "undefined") return;
@@ -491,6 +494,7 @@ export function WidgetProperties({
                 <TypographyControl
                   value={getThemedTypography()}
                   device={device}
+                  measured={drawnTypography}
                   onChange={(typography: WidgetTypography) => setThemedTypography(typography)}
                 />
               </PanelSection>
@@ -569,7 +573,7 @@ export function WidgetProperties({
                 <PropField label={t("builder.widgetProps.radiusPx")}>
                   <StepperInput
                     value={getFlatStr("borderRadius")}
-                    placeholder="8px"
+                    placeholder="0"
                     min={0}
                     onChange={(v) => setFlatStr("borderRadius", v ?? "")}
                   />
@@ -644,7 +648,6 @@ export function WidgetProperties({
                 title={t("builder.widgetProps.spacing")}
                 modified={hasSpacing}
               >
-                <SpacingControl style={widget.style} device={device} onChange={setStyle} />
                 <PropField label={t("builder.widgetProps.cellPosition")}>
                   <PositionAnchor
                     horizontal={
@@ -660,6 +663,7 @@ export function WidgetProperties({
                     }
                   />
                 </PropField>
+                <SpacingControl style={widget.style} device={device} onChange={setStyle} />
               </PanelSection>
             </>
           ),
@@ -1126,6 +1130,16 @@ function useEffectiveSizes(
     return () => window.cancelAnimationFrame(raf);
   }, [widgetId, keys, content]);
   return sizes;
+}
+
+/** Typografia widgetu zmierzona na kanwie po każdej zmianie, która ją rusza. */
+function useMeasuredTypography(widget: WidgetNode, device: Device): MeasuredTypography {
+  const [measured, setMeasured] = useState<MeasuredTypography>({});
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMeasured(measureTypography(widget.id)));
+    return () => window.cancelAnimationFrame(frame);
+  }, [widget.id, widget.style, widget.content, device]);
+  return measured;
 }
 
 // Reads the actually-rendered widget element (data-widget-id="...") and returns

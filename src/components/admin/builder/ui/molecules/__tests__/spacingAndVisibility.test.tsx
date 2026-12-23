@@ -162,16 +162,22 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
     expect(last()?.padding?.desktop).toBeUndefined();
   });
 
-  it("wyczyszczenie pól po zapisie zostawia JAWNE zera", () => {
+  // Pusta strona zapisuje się w skrócie jako "0", więc wyczyszczenie czterech
+  // pól zostawiało `padding: "0"` i powrotu do odstępu z motywu nie było.
+  it("wyczyszczenie wszystkich stron zdejmuje ustawienie zamiast zapisać zero", () => {
     const { last } = renderSpacing({ padding: { desktop: "8px" } });
     for (const input of sideInputs().padding ?? []) {
       enterNumber(input, "");
     }
-    // Stan faktyczny, przypięty świadomie: pusta strona zapisuje się jako "0",
-    // więc po wyczyszczeniu wszystkich czterech pól w dokumencie zostaje
-    // `padding: "0"`, a nie brak nadpisania. Panel nie ma przycisku resetu, więc
-    // powrotu do wartości dziedziczonej nie da się w nim wykonać - to ma
-    // znaczenie dla sekcji, które dziedziczą odstępy z szablonu.
+    expect(last()?.padding?.desktop).toBeUndefined();
+    expect((sideInputs().padding ?? []).map((input) => input.value)).toEqual(["", "", "", ""]);
+  });
+
+  it("wyczyszczenie jednej strony nie rusza pozostałych, a wpisane zero zostaje", () => {
+    const { last } = renderSpacing({ padding: { desktop: "8px 16px" } });
+    enterNumber((sideInputs().padding ?? [])[0], "");
+    expect(last()?.padding?.desktop).toBe("0 16px 8px");
+    for (const input of sideInputs().padding ?? []) enterNumber(input, "0");
     expect(last()?.padding?.desktop).toBe("0");
   });
 
@@ -184,13 +190,9 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
 
   it("rysuje etykiety czterech stron dla obu grup", () => {
     renderSpacing();
-    // Góra i dół występują dokładnie dwa razy (padding + margines). Lewo
-    // i prawo trzy, bo te same klucze nazywają też opcje listy wyrównania -
-    // dlatego liczymy je osobno, a nie jedną pętlą po wszystkich stronach.
-    expect(screen.getAllByText("builder.common.top")).toHaveLength(2);
-    expect(screen.getAllByText("builder.common.bottom")).toHaveLength(2);
-    expect(screen.getAllByText("builder.common.left")).toHaveLength(3);
-    expect(screen.getAllByText("builder.common.right")).toHaveLength(3);
+    for (const side of ["top", "right", "bottom", "left"]) {
+      expect(screen.getAllByText(`builder.common.${side}`)).toHaveLength(2);
+    }
   });
 
   it("dopisana cyfra trafia do liczby, nie za jednostkę", () => {
@@ -229,21 +231,28 @@ describe("SpacingControl - zwijanie do skrótu CSS", () => {
 });
 
 describe("SpacingControl - wyrównanie", () => {
-  it("domyślnie pokazuje wyrównanie do lewej", () => {
+  const side = (name: string) => screen.getByRole("button", { name: `editorPanel.align.${name}` });
+  const pressed = () =>
+    screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent);
+
+  // Lista bez zapisu pokazywała „Lewo", choć element szedł za kolumną -
+  // także wtedy, gdy kolumna centrowała treść.
+  it("bez zapisu mówi „Auto”, a nie „Lewo”", () => {
     renderSpacing();
-    expect(selectWithOption("center").value).toBe("left");
-    expect(optionValues(selectWithOption("center"))).toEqual(["left", "center", "right"]);
+    expect(pressed()).toEqual(["editorPanel.align.auto"]);
   });
 
   it("czyta zapisane wyrównanie", () => {
     renderSpacing({ align: { desktop: "right" } });
-    expect(selectWithOption("center").value).toBe("right");
+    expect(side("right")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("zapisuje wyrównanie na wszystkie urządzenia", () => {
+  it("zapisuje wyrównanie na wszystkie urządzenia, a „Auto” je zdejmuje", () => {
     const { last } = renderSpacing();
-    fireEvent.change(selectWithOption("center"), { target: { value: "center" } });
+    fireEvent.click(side("center"));
     expect(last()?.align).toEqual({ desktop: "center", tablet: "center", mobile: "center" });
+    fireEvent.click(side("auto"));
+    expect(last()).not.toHaveProperty("align");
   });
 });
 
@@ -313,13 +322,13 @@ describe("HoverControl", () => {
 
   it("wyłączony hover nie pokazuje żadnego pola", () => {
     renderHover(undefined);
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "builder.hover.enable" })).not.toBeChecked();
     expect(screen.queryByText("builder.hover.bg")).toBeNull();
   });
 
   it("włączenie zapisuje domyślny czas przejścia", () => {
     const { last } = renderHover(undefined);
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("switch", { name: "builder.hover.enable" }));
     // Bez czasu przejścia hover „przeskakuje” - stąd 200 ms jako wartość
     // startowa, a nie pusty obiekt.
     expect(last()).toEqual({ transitionMs: 200 });
@@ -327,7 +336,7 @@ describe("HoverControl", () => {
 
   it("wyłączenie czyści cały stan hover", () => {
     const { last } = renderHover({ bgColor: "#fff", transitionMs: 200 });
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("switch", { name: "builder.hover.enable" }));
     expect(last()).toBeUndefined();
   });
 
@@ -340,31 +349,41 @@ describe("HoverControl", () => {
     expect(last()?.textColor).toBe("#f0f0f0");
   });
 
+  // Redaktor myśli procentami, a w treści stoi mnożnik CSS.
   it.each([
-    ["skala", "1.03", "1.05", 1.05],
-    ["skala zerowa jest odrzucana", "1.03", "0", undefined],
-    ["skala ujemna jest odrzucana", "1.03", "-1", undefined],
-    ["skala nieliczbowa jest odrzucana", "1.03", "", undefined],
-  ])("%s", (_label, placeholder, typed, expected) => {
-    const { last } = renderHover({ transitionMs: 200 });
-    const input = document.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
-    if (!input) throw new Error("test: brak pola skali");
-    fireEvent.change(input, { target: { value: typed } });
+    ["powiększenie", "105", 1.05],
+    ["ułamek procenta", "102.5", 1.025],
+    ["poniżej zakresu", "0", 0.5],
+    ["puste pole zdejmuje skalę", "", undefined],
+  ])("%s", (_label, typed, expected) => {
+    const { last } = renderHover({ transitionMs: 200, scale: 1.03 });
+    const field = screen.getByLabelText<HTMLInputElement>("builder.hover.scale");
+    expect(field.value).toBe("103");
+    enterNumber(field, typed);
     expect(last()?.scale).toBe(expected);
   });
 
   it.each([
-    ["przesunięcie w pionie", "-2px", "-4px", "translateY"],
-    ["promień narożnika", "10px", "12px", "borderRadius"],
-    ["cień", "0 8px 24px rgba(0,0,0,.18)", "0 2px 4px #000", "shadow"],
-  ] as const)("zapisuje %s", (_label, placeholder, typed, key) => {
+    ["przesunięcie w pionie", "builder.hover.translateY", "-4", "-4px", "translateY"],
+    ["zaokrąglenie rogów", "builder.hover.radius", "12", "12px", "borderRadius"],
+  ] as const)("zapisuje %s w pikselach", (_label, name, typed, stored, key) => {
     const { last } = renderHover({ transitionMs: 200 });
-    const input = document.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
-    if (!input) throw new Error(`test: brak pola ${placeholder}`);
-    fireEvent.change(input, { target: { value: typed } });
-    expect(last()?.[key]).toBe(typed);
-    fireEvent.change(input, { target: { value: "" } });
+    const field = screen.getByLabelText<HTMLInputElement>(name);
+    enterNumber(field, typed);
+    expect(last()?.[key]).toBe(stored);
+    enterNumber(field, "");
     expect(last()?.[key]).toBeUndefined();
+  });
+
+  it("cień wybiera się z listy, a „Brak” go zdejmuje", () => {
+    const { last } = renderHover({ transitionMs: 200 });
+    const list = selectWithOption("soft");
+    expect(optionValues(list)).toEqual(["none", "soft", "medium", "strong", "custom"]);
+    expect(list.value).toBe("none");
+    fireEvent.change(list, { target: { value: "medium" } });
+    expect(last()?.shadow).toMatch(/^0 8px 24px /);
+    fireEvent.change(selectWithOption("soft"), { target: { value: "none" } });
+    expect(last()?.shadow).toBeUndefined();
   });
 
   it.each([

@@ -461,14 +461,14 @@ describe("video", () => {
     );
   });
 
-  it("shows a placeholder when no url is set", () => {
+  it("shows readers nothing when no url is set", () => {
     const { container } = renderNode("video", { url: "" });
-    expect(container.textContent).toContain("brak wideo");
+    expect(container.textContent).toBe("");
   });
 });
 
 describe("gallery", () => {
-  it("renders images across layout variants and a placeholder when empty", () => {
+  it("renders images across layout variants and shows readers nothing when empty", () => {
     for (const variant of ["grid", "carousel", "masonry", "polaroid"]) {
       const { container } = renderNode("gallery", {
         images: ["https://cdn.example.com/a.jpg", "https://cdn.example.com/b.jpg"],
@@ -479,7 +479,7 @@ describe("gallery", () => {
       expect(container.querySelectorAll("img").length).toBeGreaterThan(0);
     }
     const { container: empty } = renderNode("gallery", { images: [] });
-    expect(empty.textContent).toContain("brak zdjęć");
+    expect(empty.textContent).toBe("");
   });
 });
 

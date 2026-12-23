@@ -117,9 +117,11 @@ export const editorPanelPl = {
       drag: "Przeciągnij, aby zmienić kolejność",
     },
     align: {
+      auto: "Auto",
       left: "Do lewej",
       center: "Do środka",
       right: "Do prawej",
+      justify: "Wyjustuj",
       wide: "Szerzej niż tekst",
       full: "Cała kolumna",
     },
@@ -412,9 +414,11 @@ export const editorPanelEn = {
       drag: "Drag to reorder",
     },
     align: {
+      auto: "Auto",
       left: "Left",
       center: "Centre",
       right: "Right",
+      justify: "Justify",
       wide: "Wider than text",
       full: "Whole column",
     },

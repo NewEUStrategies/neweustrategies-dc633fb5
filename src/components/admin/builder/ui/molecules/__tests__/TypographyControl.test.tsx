@@ -277,7 +277,7 @@ describe("TypographyControl - strzałki pól rozmiaru", () => {
     expect(last()?.fontSize?.desktop).toBe("20px");
   });
 
-  it("krok z pustego pola startuje od zera", () => {
+  it("krok z pustego pola bez pomiaru startuje od zera", () => {
     const { last } = renderTypography();
     fireEvent.keyDown(field(ARIA.title), { key: "ArrowUp" });
     expect(last()?.fontSize?.desktop).toBe("1px");
@@ -367,22 +367,66 @@ describe("TypographyControl - interlinia i światło", () => {
   });
 });
 
+// Puste pola pokazywały stałe 16, 26 i 14 px, których strona nie rysowała,
+// a pierwsza strzałka w pustym polu zapisywała 1 px.
+describe("TypographyControl - puste pole mówi, co rysuje strona", () => {
+  const measured = { title: 28, description: 15, lineHeight: 33.6, letterSpacing: 0 };
+  const renderMeasured = (device: "desktop" | "mobile", value: WidgetTypography = {}) => {
+    const onChange = vi.fn();
+    render(
+      <TypographyControl value={value} device={device} measured={measured} onChange={onChange} />,
+    );
+    return onChange;
+  };
+
+  it("podaje zmierzony rozmiar w polu urządzenia z podglądu, w drugim „auto”", () => {
+    renderMeasured("desktop");
+    expect(field(ARIA.title).placeholder).toBe("28");
+    expect(field(ARIA.desc).placeholder).toBe("15");
+    expect(field(ARIA.lineHeight).placeholder).toBe("33.6");
+    expect(field(ARIA.titleMobile).placeholder).toBe("auto");
+  });
+
+  it("w podglądzie telefonu pomiar trafia do pola telefonu", () => {
+    renderMeasured("mobile");
+    expect(field(ARIA.titleMobile).placeholder).toBe("28");
+    expect(field(ARIA.title).placeholder).toBe("auto");
+  });
+
+  it("telefon bez własnego rozmiaru pokazuje ten z komputera", () => {
+    renderMeasured("desktop", { fontSize: { desktop: "34px", tablet: "34px" } });
+    expect(field(ARIA.titleMobile).placeholder).toBe("34");
+  });
+
+  it("strzałka w pustym polu liczy od tego, co widać", () => {
+    const onChange = renderMeasured("desktop");
+    fireEvent.keyDown(field(ARIA.title), { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith({
+      fontSize: { desktop: "29px", tablet: "29px", mobile: "29px" },
+    });
+  });
+
+  it("bez pomiaru nie zgaduje", () => {
+    renderTypography();
+    expect(field(ARIA.title).placeholder).toBe("auto");
+    expect(field(ARIA.lineHeight).placeholder).toBe("auto");
+  });
+});
+
 describe("TypographyControl - wyrównanie i listy", () => {
-  it.each([
-    ["builder.common.left", "left"],
-    ["builder.common.center", "center"],
-    ["builder.common.right", "right"],
-    ["builder.typographyControl.justify", "justify"],
-  ] as const)("ustawia wyrównanie %s", (title, value) => {
+  const side = (name: string) => screen.getByRole("button", { name: `editorPanel.align.${name}` });
+
+  it.each(["left", "center", "right", "justify"] as const)("ustawia wyrównanie %s", (value) => {
     const { last } = renderTypography();
-    fireEvent.click(screen.getByTitle(title));
+    expect(side("auto")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(side(value));
     expect(last()?.textAlign).toBe(value);
   });
 
-  it("ponowny klik w aktywne wyrównanie je zdejmuje", () => {
+  it("„Auto” zdejmuje wyrównanie", () => {
     const { last } = renderTypography({ textAlign: "center" });
-    expect(screen.getByTitle("builder.common.center").className).toContain("bg-background");
-    fireEvent.click(screen.getByTitle("builder.common.center"));
+    expect(side("center")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(side("auto"));
     // Zdjęcie wyrównania oddaje decyzję motywowi - to nie to samo, co
     // wymuszenie „do lewej”.
     expect(last()?.textAlign).toBeUndefined();

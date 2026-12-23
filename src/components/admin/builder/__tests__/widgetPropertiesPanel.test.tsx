@@ -741,8 +741,7 @@ describe("WidgetProperties - hover, kolory ikon i wymiary", () => {
   it("włączenie hoveru zakłada domyślny czas przejścia", () => {
     const { node } = renderPanel();
     openStyleTab();
-    const enable = screen.getByText("builder.hover.enable").querySelector("input");
-    if (!enable) throw new Error("test: brak przełącznika hoveru");
+    const enable = screen.getByRole("switch", { name: "builder.hover.enable" });
     fireEvent.click(enable);
     expect(node()?.style?.hover?.transitionMs).toBe(200);
     fireEvent.click(enable);

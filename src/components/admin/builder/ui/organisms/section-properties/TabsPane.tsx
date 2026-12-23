@@ -245,7 +245,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
 
           {(cfg.orientation ?? "horizontal") === "horizontal" && (
             <>
-              <Row label={t("builder.spacing.align")}>
+              <Row label={tp("align")}>
                 <Select
                   value={cfg.align ?? "start"}
                   onValueChange={(v) =>

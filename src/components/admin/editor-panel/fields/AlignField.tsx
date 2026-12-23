@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import "@/lib/i18n-editor-panel";
 import {
   AlignCenter,
+  AlignJustify,
   AlignLeft,
   AlignRight,
   AlignVerticalSpaceAround,
@@ -12,9 +13,12 @@ import { PanelField } from "../PanelField";
 import { SegmentedControl } from "../SegmentedControl";
 
 const ICONS = {
+  /** Bez własnego ustawienia: element układa się tak, jak każe otoczenie. */
+  auto: null,
   left: AlignLeft,
   center: AlignCenter,
   right: AlignRight,
+  justify: AlignJustify,
   wide: AlignVerticalSpaceAround,
   full: GalleryVertical,
 };
@@ -43,8 +47,8 @@ export function AlignField<V extends Alignment>({
         options={options.map((option) => ({
           value: option,
           label: t(`editorPanel.align.${option}`),
-          icon: ICONS[option],
-          iconOnly: true,
+          icon: ICONS[option] ?? undefined,
+          iconOnly: ICONS[option] !== null,
         }))}
         onChange={onChange}
       />

@@ -29,6 +29,7 @@ const IDENTICAL_IN_ENGLISH = new Set(["PLN (zł)"]);
  * po znakach diakrytycznych przepuszczało „Karty", „Odliczanie" czy „Zakres".
  */
 const SAME_IN_BOTH_LANGUAGES = new Set<string>([
+  "auto",
   "gradient",
   "Oceania",
   "PL; DE; AT",

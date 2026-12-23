@@ -438,9 +438,31 @@ describe("AdminColorPicker - stan odziedziczony i etykiety", () => {
     expect(screen.getByRole("button", { name: PICK }).className).not.toContain("border-dashed");
   });
 
-  it("odziedziczona wartosc PRZEZROCZYSTA nie liczy sie jako dziedziczenie", () => {
-    setup({ value: "", inheritedValue: "transparent" });
-    expect(screen.getByRole("button", { name: PICK }).className).not.toContain("border-dashed");
+  // Druga postac to zapis przegladarki (`getComputedStyle`): panel pokazywal
+  // „dziedziczy: rgba(0, 0, 0, 0)" zamiast uznac, ze tla nie ma.
+  it.each(["transparent", "rgba(0, 0, 0, 0)"])(
+    "odziedziczona wartosc PRZEZROCZYSTA (%s) nie liczy sie jako dziedziczenie",
+    (inheritedValue) => {
+      const { container } = setup({ value: "", inheritedValue, placeholder: "z motywu" });
+      expect(screen.getByRole("button", { name: PICK }).className).not.toContain("border-dashed");
+      expect(tokenInput(container).placeholder).toBe("z motywu");
+    },
+  );
+
+  it("odziedziczony kolor z przegladarki czyta sie tak jak wpisany", () => {
+    const { container } = setup({ value: "", inheritedValue: "rgb(19, 24, 34)" });
+    expect(tokenInput(container).placeholder).toContain("#131822");
+  });
+
+  // Pusta probka jest w przegladarce przekreslona; happy-dom nie zna `color-mix`
+  // w gradiencie, wiec tu sprawdzamy tylko to, co bylo wada - udawana czern.
+  it("brak koloru nie wyglada jak ustawiona czern", () => {
+    const swatch = () => screen.getByRole("button", { name: PICK }).getAttribute("style") ?? "";
+    const { unmount } = setup({ value: undefined });
+    expect(swatch()).not.toContain("#000");
+    unmount();
+    setup({ value: "#000000" });
+    expect(swatch()).toContain("#000000");
   });
 
   it("wlasna `ariaLabel` wygrywa nad domyslna", () => {

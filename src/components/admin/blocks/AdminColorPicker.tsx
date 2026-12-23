@@ -35,7 +35,8 @@ const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$
 const isHex = (v: string) => HEX_RE.test(v.trim());
 const isTransparent = (v?: string) => {
   if (!v) return false;
-  const t = v.trim().toLowerCase();
+  // Przeglądarka podaje kolor policzony ze spacjami: „rgba(0, 0, 0, 0)".
+  const t = v.replace(/\s+/g, "").toLowerCase();
   return t === "transparent" || t === "rgba(0,0,0,0)" || t === "#00000000";
 };
 
@@ -79,6 +80,18 @@ function rgbToHex(r: number, g: number, b: number): string {
       .padStart(2, "0");
   return `#${c(r)}${c(g)}${c(b)}`;
 }
+
+/** „rgb(19, 24, 34)" z przeglądarki -> „#131822", tak jak w polu obok. */
+function readableColor(color: string): string {
+  const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+  return rgb ? rgbToHex(Number(rgb[1]), Number(rgb[2]), Number(rgb[3])) : color;
+}
+
+const line = "color-mix(in oklab, var(--muted-foreground) 55%, transparent)";
+/** Przekreślona próbka = brak koloru. Czarna udawałaby ustawioną czerń. */
+const UNSET_SWATCH = {
+  background: `linear-gradient(to top right, transparent calc(50% - 1px), ${line} calc(50% - 1px), ${line} calc(50% + 1px), transparent calc(50% + 1px))`,
+};
 
 function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
   const rn = r / 255,
@@ -174,7 +187,9 @@ export function AdminColorPicker({
         backgroundSize: "8px 8px",
         backgroundPosition: "0 0, 0 4px, 4px -4px, -4px 0",
       }
-    : { background: activeForSwatch || "transparent" };
+    : hasOverride || inheritedUsable
+      ? { background: activeForSwatch }
+      : UNSET_SWATCH;
 
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
@@ -363,7 +378,7 @@ export function AdminColorPicker({
         value={v}
         placeholder={
           showInherited
-            ? ac("inheritsPh", { value: inherited })
+            ? ac("inheritsPh", { value: readableColor(inherited) })
             : (placeholder ?? "#000 / var(--brand) / transparent")
         }
         onChange={(e) => onChange(e.target.value || undefined)}

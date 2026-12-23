@@ -4,6 +4,7 @@
 import type { Json, WidgetType } from "./types";
 import { asBool } from "@/lib/content-model/contentValue";
 import type { FieldNote } from "@/lib/content-model/fieldNote";
+import { CLUB_HUB_DEFAULTS } from "./clubHub";
 import { SOCIAL_ICONS_SCHEMA } from "./socialIconsSchema";
 import {
   CONTACT_FORM_SCHEMA,
@@ -365,6 +366,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: "Ma pierwszeństwo przed polem „Rozmiar” i jest taki sam na każdym ekranie.",
       tab: "style",
       group: "Rozmiary tekstu",
+      placeholder: "auto",
     },
     {
       key: "titleWeight",
@@ -392,6 +394,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       hint: "Taki sam na każdym ekranie.",
       tab: "style",
       group: "Rozmiary tekstu",
+      placeholder: "auto",
     },
     // Uwaga: `authorSizePx` / `authorAvatarSizePx` NIE należą do nagłówka.
     // Były skopiowane ze schematu slidera (jedyny czytelnik: sliderVariants),
@@ -459,6 +462,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 4,
       hint: "Tekst układa się w kolumny jak w gazecie.",
       tab: "style",
+      default: 1,
     },
     {
       key: "dropCap",
@@ -838,8 +842,8 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     },
   ],
   counter: [
-    { key: "value", type: "number", label: "Liczba", min: 0, max: 1000000 },
-    { key: "from", type: "number", label: "Licz od", min: 0, max: 1000000 },
+    { key: "value", type: "number", label: "Liczba", min: 0, max: 1000000, default: 0 },
+    { key: "from", type: "number", label: "Licz od", min: 0, max: 1000000, default: 0 },
     {
       key: "durationMs",
       type: "number",
@@ -847,6 +851,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 200,
       max: 10000,
       tab: "style",
+      default: 2000,
     },
     { key: "prefix", type: "text", label: "Znak przed liczbą" },
     { key: "suffix", type: "text", label: "Znak po liczbie" },
@@ -873,6 +878,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 20,
       max: 200,
       tab: "style",
+      default: 72,
     },
     {
       key: "labelSize",
@@ -881,6 +887,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 10,
       max: 40,
       tab: "style",
+      default: 14,
     },
   ],
   video: [
@@ -984,7 +991,15 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
   ],
   icon: [
     { key: "name", type: "icon", label: "Ikona" },
-    { key: "size", type: "number", label: "Rozmiar (px)", min: 8, max: 256, tab: "style" },
+    {
+      key: "size",
+      type: "number",
+      label: "Rozmiar (px)",
+      min: 8,
+      max: 256,
+      tab: "style",
+      default: 32,
+    },
     {
       key: "variant",
       type: "select",
@@ -1075,6 +1090,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       visibleWhen: (c) => asBool(c.animate, true),
       tab: "style",
       group: "Animacja",
+      default: 2,
     },
     {
       key: "loop",
@@ -1130,6 +1146,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 640,
       step: 10,
       tab: "style",
+      default: 340,
     },
     {
       key: "animate",
@@ -1162,6 +1179,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 20,
       hint: "0 = pierwsza kolumna z danymi. Puste = bez wyróżnienia.",
       tab: "style",
+      placeholder: "brak",
     },
     {
       key: "showBars",
@@ -1264,6 +1282,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 720,
       step: 20,
       tab: "style",
+      default: 420,
     },
     {
       key: "animate",
@@ -1567,6 +1586,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       step: 10000,
       hint: "0 = bez celu. Cel jest w tej samej walucie co wpłaty.",
       visibleWhen: donationsVariantShows("goalCents"),
+      default: 0,
     },
     {
       key: "showMonth",
@@ -1673,7 +1693,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     { key: "author", type: "text", label: "Imię i nazwisko" },
     { key: "role", type: "i18nText", label: "Stanowisko" },
     { key: "avatar", type: "image", label: "Zdjęcie" },
-    { key: "rating", type: "number", label: "Gwiazdki (0 = bez oceny)", min: 0, max: 5 },
+    {
+      key: "rating",
+      type: "number",
+      label: "Gwiazdki (0 = bez oceny)",
+      min: 0,
+      max: 5,
+      default: 0,
+    },
     {
       key: "variant",
       type: "select",
@@ -1780,6 +1807,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 1,
       step: 0.05,
       tab: "style",
+      default: 0.55,
     },
     {
       key: "cardMaxWidth",
@@ -1789,6 +1817,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 1000,
       hint: "Puste = cała szerokość kolumny. Ta sama liczba daje karty jednakowej wielkości w układach o różnej liczbie kolumn.",
       tab: "style",
+      placeholder: "brak",
     },
   ],
   // Karta trasy: mapa w tle, tytuł + autor, wielki dystans, polubienie.
@@ -2673,7 +2702,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "clubTopic",
       label: "Temat",
     },
-    { key: "limit", type: "number", label: "Liczba wątków", min: 1, max: 12 },
+    { key: "limit", type: "number", label: "Liczba wątków", min: 1, max: 12, default: 4 },
   ],
   "club-hub": [
     {
@@ -2731,6 +2760,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 12,
       group: "Części klubu",
       row: "Artykuły",
+      default: CLUB_HUB_DEFAULTS.articlesLimit,
     },
     {
       key: "commentsLimit",
@@ -2740,6 +2770,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 12,
       group: "Części klubu",
       row: "Komentarze",
+      default: CLUB_HUB_DEFAULTS.commentsLimit,
     },
     {
       key: "signupsLimit",
@@ -2749,6 +2780,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 12,
       group: "Części klubu",
       row: "Zapisy",
+      default: CLUB_HUB_DEFAULTS.signupsLimit,
     },
     {
       key: "joinLabel",
@@ -2785,7 +2817,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "hybrid", label: "Hybrydowe" },
       ],
     },
-    { key: "limit", type: "number", label: "Liczba wydarzeń", min: 1, max: 50 },
+    { key: "limit", type: "number", label: "Liczba wydarzeń", min: 1, max: 50, default: 6 },
     {
       key: "variant",
       type: "select",
@@ -3055,13 +3087,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Etykieta",
       placeholder: "Warte przeczytania / Worth reading",
     },
-    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30 },
+    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30, default: 10 },
     {
       key: "intervalSec",
       type: "number",
       label: "Co ile sekund zmieniać wpis",
       min: 2,
       max: 60,
+      default: 5,
     },
     {
       key: "pauseOnHover",
@@ -3123,7 +3156,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "horizontal", label: "poziomo, bez przerwy" },
       ],
     },
-    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30 },
+    { key: "limit", type: "number", label: "Liczba wpisów", min: 3, max: 30, default: 10 },
     {
       key: "speedSeconds",
       type: "number",
@@ -3131,6 +3164,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 10,
       max: 180,
       hint: "Im więcej, tym wolniej.",
+      default: 40,
     },
     {
       key: "pauseOnHover",
@@ -3180,7 +3214,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
       tab: "style",
     },
-    { key: "limit", type: "number", label: "Liczba odcinków", min: 1, max: 24 },
+    { key: "limit", type: "number", label: "Liczba odcinków", min: 1, max: 24, default: 4 },
     {
       key: "columns",
       type: "number",
@@ -3189,6 +3223,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       max: 4,
       visibleWhen: (c) => (c.variant || "grid") === "grid",
       tab: "style",
+      default: 2,
     },
     {
       key: "showPlayer",
@@ -3214,7 +3249,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       ],
       tab: "style",
     },
-    { key: "limit", type: "number", label: "Liczba historii", min: 2, max: 20 },
+    { key: "limit", type: "number", label: "Liczba historii", min: 2, max: 20, default: 8 },
     {
       key: "aspect",
       type: "select",

@@ -1,10 +1,12 @@
 // Molecule: hover-state editor (bg, text, transform, shadow, transition).
 import { useTranslation } from "react-i18next";
 import type { HoverStyle } from "@/lib/builder/types";
-import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { PropField } from "../atoms/PropField";
 import { ColorField } from "../atoms/ColorField";
 import { ClampedNumberInput } from "../atoms/ClampedNumberInput";
+import { StepperInput } from "../atoms/StepperInput";
+import { ShadowField } from "./ShadowField";
 import "@/lib/i18n-builder";
 
 interface Props {
@@ -19,66 +21,73 @@ export function HoverControl({ value, onChange }: Props) {
   const enabled = !!value;
 
   return (
-    <div className="space-y-2">
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
+    <div className="space-y-3">
+      <PropField label={t("builder.hover.enable")} inline>
+        <Switch
           checked={enabled}
-          onChange={(e) =>
-            onChange(e.target.checked ? (value ?? { transitionMs: 200 }) : undefined)
-          }
+          onCheckedChange={(on) => onChange(on ? (value ?? { transitionMs: 200 }) : undefined)}
         />
-        {t("builder.hover.enable")}
-      </label>
+      </PropField>
 
       {enabled && (
         <>
           <PropField label={t("builder.hover.bg")}>
-            <ColorField value={v.bgColor} onChange={(bgColor) => set({ bgColor })} />
+            <ColorField
+              value={v.bgColor}
+              placeholder={t("builder.hover.same")}
+              onChange={(bgColor) => set({ bgColor })}
+            />
           </PropField>
           <PropField label={t("builder.hover.text")}>
-            <ColorField value={v.textColor} onChange={(textColor) => set({ textColor })} />
-          </PropField>
-          <div className="grid grid-cols-2 gap-2">
-            <PropField label={t("builder.hover.scale")}>
-              <ClampedNumberInput
-                value={v.scale}
-                min={0.5}
-                max={2}
-                step={0.01}
-                precision={2}
-                allowEmpty
-                emptyStart={1}
-                placeholder="1.03"
-                onCommit={(scale) => set({ scale })}
-              />
-            </PropField>
-            <PropField label={t("builder.hover.translateY")}>
-              <Input
-                value={v.translateY ?? ""}
-                placeholder="-2px"
-                onChange={(e) => set({ translateY: e.target.value || undefined })}
-                className="h-8 text-xs"
-              />
-            </PropField>
-          </div>
-          <PropField label={t("builder.hover.radius")}>
-            <Input
-              value={v.borderRadius ?? ""}
-              placeholder="10px"
-              onChange={(e) => set({ borderRadius: e.target.value || undefined })}
-              className="h-8 text-xs"
+            <ColorField
+              value={v.textColor}
+              placeholder={t("builder.hover.same")}
+              onChange={(textColor) => set({ textColor })}
             />
           </PropField>
-          <PropField label={t("builder.hover.shadow")}>
-            <Input
-              value={v.shadow ?? ""}
-              placeholder="0 8px 24px rgba(0,0,0,.18)"
-              onChange={(e) => set({ shadow: e.target.value || undefined })}
-              className="h-8 text-xs"
+          <PropField label={t("builder.hover.scale")} inline>
+            <ClampedNumberInput
+              // W treści stoi mnożnik CSS, a redaktor myśli procentami.
+              value={v.scale === undefined ? undefined : Math.round(v.scale * 1000) / 10}
+              min={50}
+              max={200}
+              precision={1}
+              allowEmpty
+              emptyStart={100}
+              placeholder="100"
+              onCommit={(percent) =>
+                set({ scale: percent === undefined ? undefined : Math.round(percent * 10) / 1000 })
+              }
+              className="w-24"
             />
           </PropField>
-          <PropField label={t("builder.hover.transition")}>
+          <PropField
+            label={t("builder.hover.translateY")}
+            hint={t("builder.hover.translateYHint")}
+            inline
+          >
+            <StepperInput
+              value={v.translateY}
+              placeholder="0"
+              onChange={(translateY) => set({ translateY })}
+              className="w-24"
+            />
+          </PropField>
+          <PropField label={t("builder.hover.radius")} inline>
+            <StepperInput
+              value={v.borderRadius}
+              placeholder={t("builder.hover.same")}
+              min={0}
+              onChange={(borderRadius) => set({ borderRadius })}
+              className="w-24"
+            />
+          </PropField>
+          <ShadowField
+            label={t("builder.hover.shadow")}
+            value={v.shadow}
+            onChange={(shadow) => set({ shadow })}
+          />
+          <PropField label={t("builder.hover.transition")} inline>
             <ClampedNumberInput
               value={v.transitionMs}
               min={0}
@@ -87,6 +96,7 @@ export function HoverControl({ value, onChange }: Props) {
               emptyStart={200}
               placeholder="200"
               onCommit={(transitionMs) => set({ transitionMs })}
+              className="w-24"
             />
           </PropField>
         </>

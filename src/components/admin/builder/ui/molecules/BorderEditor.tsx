@@ -1,5 +1,4 @@
 // Molecule: border editor (style/width/color/radius/box-shadow).
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectTrigger,
@@ -10,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { BorderSettings, BorderStyle } from "@/lib/builder/types";
 import { Row, ColorInput, SidesInput } from "../atoms";
+import { ShadowField } from "./ShadowField";
 import "@/lib/i18n-builder";
 
 const STYLES: ReadonlyArray<[BorderStyle, string]> = [
@@ -86,17 +86,15 @@ export function BorderEditor({ value, onChange }: Props) {
           }
         />
       </Row>
-      <Row label={t("builder.border.shadow")} hint={t("builder.border.shadowHint")}>
-        <Input
-          value={b.boxShadow ?? ""}
-          onChange={(e) =>
-            onChange((x) => {
-              x.boxShadow = e.target.value || undefined;
-            })
-          }
-          className="h-8 text-xs font-mono"
-        />
-      </Row>
+      <ShadowField
+        label={t("builder.border.shadow")}
+        value={b.boxShadow}
+        onChange={(shadow) =>
+          onChange((x) => {
+            x.boxShadow = shadow;
+          })
+        }
+      />
     </>
   );
 }

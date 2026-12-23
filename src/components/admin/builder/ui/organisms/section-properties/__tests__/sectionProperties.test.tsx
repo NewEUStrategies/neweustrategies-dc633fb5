@@ -43,6 +43,23 @@ vi.mock("@/components/ui/tabs", async () => {
   const { radixTabsStub } = await import("@/test/builder/panels");
   return radixTabsStub(React);
 });
+// Wgrywanie zdjęcia i filmu w tle potrzebuje najemcy, funkcji serwerowych i okna
+// mediów, a tu liczy się tylko, czy wybrany adres trafia do dokumentu.
+interface AddressStub {
+  label?: string;
+  value: string;
+  onChange: (next: string) => void;
+}
+vi.mock("../../widget-properties/ImageSlot", () => ({
+  ImageSlot: ({ label, value, onChange }: AddressStub) => (
+    <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+vi.mock("@/components/admin/editor-panel/fields/AddressField", () => ({
+  AddressField: ({ value, onChange }: AddressStub) => (
+    <input aria-label="adres" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
 // Biblioteka ikon ma własny test (1500 ikon, leniwy katalog) - tutaj liczy się
 // tylko to, że zakładka sekcji potrafi zapisać wybraną nazwę ikony.
 vi.mock("../../../molecules/LucideIconPicker", () => ({

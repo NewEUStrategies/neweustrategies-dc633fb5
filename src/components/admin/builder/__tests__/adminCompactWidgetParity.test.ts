@@ -48,3 +48,23 @@ describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => 
     }
   });
 });
+
+// REGRESJA: tekst edytowany na kanwie ma `role="textbox"` i `contenteditable`,
+// więc obejmowała go reguła „każde pole ma 12 px" z `!important`. Nagłówek,
+// tytuł wezwania do działania i napis przycisku stały w CMS Elementor na 12 px
+// bez względu na rozmiar ustawiony w panelu, a na stronie były właściwe.
+describe("reguła „pola mają 12 px” nie obejmuje tekstu edytowanego na kanwie", () => {
+  it("każdy selektor edytowanego tekstu omija kanwy obu edytorów", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    const selectors = parseCssRules(css)
+      .filter((rule) => rule.declarations.has("font-size"))
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => /\[contenteditable="true"\]|\[role="textbox"\]/.test(selector));
+    expect(selectors.length).toBeGreaterThanOrEqual(2);
+    for (const selector of selectors) {
+      expect(selector.replace(/\s+/g, " ")).toMatch(
+        /:where\( ?:not\(\[data-visual-canvas\] \*, \.block-canvas \*\) ?\)/,
+      );
+    }
+  });
+});

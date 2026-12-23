@@ -28,6 +28,7 @@ import {
   clampEditTarget,
   escapeAttrSelector,
   findEditTargetElement,
+  measureTypography,
   isEditTargetKey,
   measureEditTargetPx,
 } from "@/lib/builder/editTargets";
@@ -275,6 +276,40 @@ describe("measureEditTargetPx - pomiar rozmiaru celu", () => {
 
     expect(target.getAttribute("data-edit-target")).toBe("labelSize");
     expect(measureEditTargetPx(WIDGET_ID, "labelSize")).toBeNull();
+  });
+});
+
+// Puste pole „Typografii" podaje to, co widget rysuje, wiec pomiar musi trafic
+// w te same elementy, na ktore dziala rozmiar tytulu i opisu.
+describe("measureTypography - co widget rysuje teraz na kanwie", () => {
+  const draw = (html: string) => {
+    document.body.innerHTML = `<div data-visual-canvas><div data-widget-id="w-1">${html}</div></div>`;
+  };
+
+  it("czyta tytul i opis z osobnych elementow", () => {
+    draw(
+      `<h2 style="font-size:28px;line-height:33.6px;letter-spacing:-0.5px">T</h2><p style="font-size:15px">o</p>`,
+    );
+    expect(measureTypography("w-1")).toEqual({
+      title: 28,
+      description: 15,
+      lineHeight: 33.6,
+      letterSpacing: -0.5,
+    });
+  });
+
+  it("widget z samym tekstem podaje jego rozmiar jako tytul, a sam przycisk - swoj", () => {
+    draw(`<p style="font-size:15px">o</p>`);
+    expect(measureTypography("w-1")).toMatchObject({ title: 15, description: 15 });
+    draw(`<a style="font-size:12px">Przycisk</a>`);
+    expect(measureTypography("w-1")).toMatchObject({ title: 12, description: undefined });
+  });
+
+  it("bez elementu na kanwie nie zgaduje", () => {
+    document.body.innerHTML = `<div data-widget-id="w-1"><h2 style="font-size:28px">T</h2></div>`;
+    expect(measureTypography("w-1")).toEqual({});
+    vi.stubGlobal("document", undefined);
+    expect(measureTypography("w-1")).toEqual({});
   });
 });
 

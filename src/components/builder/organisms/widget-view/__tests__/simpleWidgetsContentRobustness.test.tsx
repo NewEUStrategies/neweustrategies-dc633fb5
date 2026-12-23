@@ -26,6 +26,7 @@ import { render, screen, cleanup, within, waitFor } from "@testing-library/react
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
+import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import type { WidgetNode, WidgetType, WidgetContent } from "@/lib/builder/types";
 
 vi.mock(
@@ -54,7 +55,12 @@ vi.mock("react-i18next", () => ({
 }));
 
 let nextId = 0;
-function renderNode(type: WidgetType, content: Record<string, unknown>, lang: "pl" | "en" = "pl") {
+function renderNode(
+  type: WidgetType,
+  content: Record<string, unknown>,
+  lang: "pl" | "en" = "pl",
+  onCanvas = false,
+) {
   const node: WidgetNode = {
     id: `w-robust-${nextId++}`,
     kind: "widget",
@@ -62,12 +68,16 @@ function renderNode(type: WidgetType, content: Record<string, unknown>, lang: "p
     content: content as WidgetContent,
   };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = <WidgetView node={node} lang={lang} device="desktop" editable={false} />;
   return render(
     <QueryClientProvider client={qc}>
-      <WidgetView node={node} lang={lang} device="desktop" editable={false} />
+      {onCanvas ? <BuilderModeProvider mode="light">{view}</BuilderModeProvider> : view}
     </QueryClientProvider>,
   );
 }
+/** To samo na kanwie edytora - tylko tam wolno zwracać się do redaktora. */
+const renderOnCanvas = (type: WidgetType, content: Record<string, unknown>) =>
+  renderNode(type, content, "pl", true);
 
 afterEach(() => {
   cleanup();
@@ -134,9 +144,13 @@ describe("logo-cloud: wpisy, adresy i duplikat toru", () => {
     expect(screen.getByRole("link", { name: "Acme" })).toBe(visible);
   });
 
-  it("brak poprawnych logo pokazuje wskazówkę dla redaktora zamiast pustego toru", () => {
-    renderNode("logo-cloud", { logos: [{ src: "javascript:x" }] }, "en");
-    expect(screen.getByText("Add logos in the properties panel.")).toBeTruthy();
+  // Czytelnik widział tu polecenie dla redakcji („Dodaj logo w panelu…").
+  it("brak poprawnych logo: czytelnik nie widzi nic, redaktor - wskazówkę", () => {
+    const content = { logos: [{ src: "javascript:x" }] };
+    expect(renderNode("logo-cloud", content).container.textContent).toBe("");
+    cleanup();
+    renderOnCanvas("logo-cloud", content);
+    expect(screen.getByText("builder.canvasHint.logosEmpty")).toBeTruthy();
   });
 });
 
@@ -243,11 +257,14 @@ describe("tag nagłówka spoza zbioru opcji", () => {
 });
 
 describe("video: adres spoza dozwolonych", () => {
-  it("javascript:/ftp: nie trafia do odtwarzacza - widz dostaje komunikat zamiast ramki", () => {
+  it("javascript:/ftp: nie trafia do odtwarzacza, a powód widzi tylko redaktor", () => {
     for (const url of ["javascript:alert(1)", "ftp://files.example/clip.mp4"]) {
       const { container } = renderNode("video", { url });
       expect(container.querySelector("video, iframe")).toBeNull();
-      expect(container.textContent).toContain("niedozwolony URL");
+      expect(container.textContent).toBe("");
+      cleanup();
+      renderOnCanvas("video", { url });
+      expect(screen.getByText("builder.canvasHint.videoAddress")).toBeTruthy();
       cleanup();
     }
   });

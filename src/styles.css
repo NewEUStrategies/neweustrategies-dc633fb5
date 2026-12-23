@@ -9424,14 +9424,19 @@ select:not([multiple]):not([size]) option,
    GLOBAL ATOM RULE: every input and label uses 12px text platform-wide,
    including the admin panel and floating (`.user-label`) labels. Covers native
    fields, shadcn Input/Textarea, labels, search fields and contenteditable.
+   Wyjątek: tekst edytowany wprost na kanwie obu edytorów to treść strony, nie
+   pole formularza - ma mieć rozmiar, jaki zobaczy czytelnik (inaczej każdy
+   nagłówek kreatora stoi na 12 px, cokolwiek wpisze redaktor). `:where` nie
+   podnosi specyficzności reguły.
 --------------------------------------------------------------------------- */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(
     [type="submit"]
   ):not([type="button"]),
 textarea,
 label,
-[role="textbox"],
-[contenteditable="true"],
+:is([role="textbox"], [contenteditable="true"]):where(
+  :not([data-visual-canvas] *, .block-canvas *)
+),
 .input-group > .user-label {
   font-size: var(--fs-input) !important;
 }
@@ -9443,7 +9448,7 @@ label,
 
 input::placeholder,
 textarea::placeholder,
-[contenteditable="true"]:empty::before {
+[contenteditable="true"]:where(:not([data-visual-canvas] *, .block-canvas *)):empty::before {
   font-size: var(--fs-placeholder);
 }
 

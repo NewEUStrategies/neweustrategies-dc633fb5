@@ -98,8 +98,8 @@ describe("stare karuzele z wariantem listy", () => {
           />
         </QueryClientProvider>,
       );
-      expect(screen.getByText("Karty (grid)")).toBeInTheDocument();
-      expect(screen.queryByText("Kolumny")).toBeNull();
+      expect(screen.getByText("Karty")).toBeInTheDocument();
+      expect(screen.queryByText("Liczba kolumn")).toBeNull();
       expect(screen.queryByText(/Numeracja/)).toBeNull();
     },
   );

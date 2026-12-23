@@ -1,15 +1,9 @@
-// Molecule: padding + margin (per-side) + align.
+// Molecule: align + padding + margin (per-side).
 // Wartości są wspólne dla wszystkich urządzeń (desktop / tablet / mobile)
 // - zapisujemy je jednocześnie do każdego breakpointa.
 import type { Align, CommonStyle, Device, ResponsiveValue } from "@/lib/builder/types";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
+import { AlignField } from "@/components/admin/editor-panel/fields/AlignField";
 import { useFieldLabel } from "@/components/ui/fieldLabel";
 import { PropField } from "../atoms/PropField";
 import { StepperInput } from "../atoms/StepperInput";
@@ -20,6 +14,8 @@ interface Props {
   device: Device;
   onChange: (mut: (s: CommonStyle) => void) => void;
 }
+
+const ALIGNMENTS = ["auto", "left", "center", "right"] as const;
 
 type Sides = { top: string; right: string; bottom: string; left: string };
 
@@ -91,7 +87,10 @@ function SideInputs({
     const closed = raw.split("(").length === raw.split(")").length;
     if (splitValues(raw).length > 1 || !closed) return;
     const next = { ...sides, [key]: raw === "0px" ? "0" : raw };
-    onChange(setAllDevices(sidesToString(next)));
+    // Skrót CSS zapisuje pustą stronę jako „0", więc wyczyszczenie ostatniej
+    // niezerowej strony zostawiałoby jawne zero zamiast powrotu do motywu.
+    const cleared = raw === "" && Object.values(next).every((side) => !side || side === "0");
+    onChange(setAllDevices(cleared ? undefined : sidesToString(next)));
   };
 
   const inputs: Array<{ key: keyof Sides; label: string }> = [
@@ -123,10 +122,20 @@ function SideInputs({
 
 export function SpacingControl({ style, onChange }: Props) {
   const { t } = useTranslation();
-  const currentAlign = pickUnified(style?.align) ?? "left";
 
   return (
     <div className="space-y-3">
+      <AlignField
+        label={t("builder.spacing.align")}
+        value={pickUnified(style?.align) ?? "auto"}
+        options={ALIGNMENTS}
+        onChange={(align) =>
+          onChange((s) => {
+            if (align === "auto") delete s.align;
+            else s.align = setAllDevices<Align>(align);
+          })
+        }
+      />
       <PropField label={t("builder.spacing.padding")}>
         <SideInputs
           value={style?.padding}
@@ -148,25 +157,6 @@ export function SpacingControl({ style, onChange }: Props) {
             })
           }
         />
-      </PropField>
-      <PropField label={t("builder.spacing.align")}>
-        <Select
-          value={currentAlign}
-          onValueChange={(v) =>
-            onChange((s) => {
-              s.align = setAllDevices(v as Align);
-            })
-          }
-        >
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="left">{t("builder.common.left")}</SelectItem>
-            <SelectItem value="center">{t("builder.common.center")}</SelectItem>
-            <SelectItem value="right">{t("builder.common.right")}</SelectItem>
-          </SelectContent>
-        </Select>
       </PropField>
     </div>
   );
