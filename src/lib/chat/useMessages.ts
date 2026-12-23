@@ -31,6 +31,18 @@ import {
   type MessagesData,
 } from "./messageCache";
 import { forgetUnsent, storedUnsent, storeUnsent } from "./unsentStore";
+import { toAttachmentsColumn } from "./messageAttachments";
+import {
+  dropOutgoing,
+  hasOutgoing,
+  outgoingAttachments,
+  outgoingPreviews,
+  stashOutgoing,
+  uploadOutgoing,
+  wasCancelled,
+  type OutgoingFile,
+} from "./outbox";
+import { sendErrorKey } from "./sendErrors";
 import { toast } from "sonner";
 import i18n from "@/lib/i18n";
 
@@ -40,6 +52,8 @@ export type { MessagesCursor, MessagesPage } from "./messageCache";
 export { canEditMessage, EDIT_WINDOW_MS, retrySendInput } from "./messageCache";
 
 const PAGE_SIZE = 40;
+/** Dłużej niż odświeżenie podpisanego adresu (`useAttachmentUrl`). */
+const PREVIEW_KEEP_MS = 15 * 60 * 1000;
 
 /**
  * Wiersze bez potwierdzenia, które mają stanąć nad pierwszą stroną historii. Ten,
@@ -120,6 +134,12 @@ export interface SendMessageInput {
   kind: "text" | "image" | "file" | "audio";
   /** Text body; doubles as an attachment caption for image/file/audio kinds. */
   body?: string;
+  /**
+   * Paczka zdjęć i dokumentów jeszcze niewgranych (wymaga `id`). Przy ponowieniu
+   * pole jest puste: pliki czekają w `outbox` pod id wiadomości.
+   */
+  files?: readonly OutgoingFile[];
+  /** Jeden plik już wgrany do magazynu - głosówka. */
   attachment?: { path: string; name: string; mime: string; size: number; duration?: number };
   replyToId?: string | null;
   /** True when this message was forwarded from another conversation. */
@@ -138,6 +158,15 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
     mutationFn: async (input: SendMessageInput): Promise<MessageRow> => {
       if (!user) throw new Error("chat: auth required");
       if (!tenantId) throw new Error("chat: tenant not resolved");
+      // Dymek już stoi w wątku; pliki idą do magazynu pod nim (`outbox`).
+      const files =
+        input.id && hasOutgoing(input.id)
+          ? await uploadOutgoing(input.id, {
+              tenantId,
+              conversationId: input.conversationId,
+              userId: user.id,
+            })
+          : null;
       const { data, error } = await supabase
         .from("messages")
         .insert({
@@ -147,11 +176,16 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
           sender_id: user.id,
           kind: input.kind,
           body: input.body ?? null,
-          attachment_path: input.attachment?.path ?? null,
-          attachment_name: input.attachment?.name ?? null,
-          attachment_mime: input.attachment?.mime ?? null,
-          attachment_size: input.attachment?.size ?? null,
-          attachment_duration: input.attachment?.duration ?? null,
+          // Paczka: dawne kolumny `attachment_*` wypełnia serwer pierwszym plikiem.
+          ...(files
+            ? { attachments: toAttachmentsColumn(files) }
+            : {
+                attachment_path: input.attachment?.path ?? null,
+                attachment_name: input.attachment?.name ?? null,
+                attachment_mime: input.attachment?.mime ?? null,
+                attachment_size: input.attachment?.size ?? null,
+                attachment_duration: input.attachment?.duration ?? null,
+              }),
           reply_to_id: input.replyToId ?? null,
           forwarded: input.forwarded ?? false,
         })
@@ -181,6 +215,8 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
       // message of a freshly created thread.
       await qc.cancelQueries({ queryKey: key });
       const tempId = input.id ?? crypto.randomUUID();
+      if (input.files?.length) stashOutgoing(tempId, input.files);
+      const outgoing = outgoingAttachments(tempId);
       const optimistic: ChatMessage = {
         id: tempId,
         conversation_id: input.conversationId,
@@ -190,6 +226,7 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
         sender_id: user.id,
         kind: input.kind,
         body: input.body ?? null,
+        attachments: outgoing.length > 0 ? toAttachmentsColumn(outgoing) : null,
         attachment_path: input.attachment?.path ?? null,
         attachment_name: input.attachment?.name ?? null,
         attachment_mime: input.attachment?.mime ?? null,
@@ -206,13 +243,20 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
         pending: true,
       };
       qc.setQueryData<MessagesData>(key, (old) => seedMessageInCache(old, optimistic));
-      // Tylko z id: bez niego kopii nie da się rozpoznać w historii.
-      if (keepFailed && input.id) storeUnsent(user.id, optimistic);
+      // Tylko z id: bez niego kopii nie da się rozpoznać w historii. Paczka plików
+      // nie przeżyje przeładowania karty, więc nie obiecujemy jej ponowienia.
+      if (keepFailed && input.id && outgoing.length === 0) storeUnsent(user.id, optimistic);
       return { tempId, conversationId: input.conversationId, reload };
     },
     onSuccess: (row, _input, ctx) => {
       if (!user || !ctx) return;
       forgetUnsent(user.id, (id) => id === ctx.tempId);
+      // Zdjęcie zostaje na ekranie z lokalnego podglądu, bez mrugnięcia; podpisany
+      // adres zastąpi go przy pierwszym odświeżeniu.
+      for (const [path, url] of outgoingPreviews(ctx.tempId)) {
+        qc.setQueryData(chatKeys.attachmentUrl(path), url);
+      }
+      dropOutgoing(ctx.tempId, PREVIEW_KEEP_MS);
       const key = chatKeys.messages(user.id, ctx.conversationId);
       qc.setQueryData<MessagesData>(key, (old) =>
         seedMessageInCache(old, row, { replaceId: ctx.tempId || undefined }),
@@ -220,14 +264,12 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
       void qc.invalidateQueries({ queryKey: chatKeys.conversations(user.id) });
     },
     onError: (err, _input, ctx) => {
-      // Surface the DB-side rate limit ("chat: rate limited" / "chat: upload
-      // rate limited") as a specific toast, so the user understands why the
-      // bubble flipped to failed. Any other error keeps the generic failed
-      // state without a noisy toast (the bubble itself signals the retry).
-      // The insert rejects with a plain PostgREST object, not an `Error`.
-      if (/rate limited/i.test(expertRequestErrorMessage(err))) {
-        toast.error(i18n.t("chat.rateLimited"));
-      }
+      const cancelled = !!ctx?.tempId && wasCancelled(ctx.tempId);
+      // Powód, który użytkownik może usunąć (limit, blokada, rozmiar), mówimy
+      // wprost. Pozostałe błędy widać po samym dymku z „Wyślij ponownie".
+      const reason = cancelled ? null : sendErrorKey(err);
+      if (reason) toast.error(i18n.t(reason));
+      if (cancelled || !keepFailed) dropOutgoing(ctx?.tempId ?? "");
       if (!user || !ctx?.tempId) return;
       const key = chatKeys.messages(user.id, ctx.conversationId);
       qc.setQueryData<MessagesData>(key, (old) => {
@@ -237,7 +279,7 @@ export function useSendMessage({ keepFailed = true }: { keepFailed?: boolean } =
           rows: page.rows.flatMap((m) => {
             // Wiersz bez `pending` potwierdził już kanał na żywo.
             if (m.id !== ctx.tempId || !m.pending) return [m];
-            return keepFailed ? [{ ...m, pending: false, failed: true }] : [];
+            return keepFailed && !cancelled ? [{ ...m, pending: false, failed: true }] : [];
           }),
         }));
         return { ...old, pages };

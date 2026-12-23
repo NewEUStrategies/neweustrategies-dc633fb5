@@ -104,8 +104,9 @@ export function upsertMessageInCache(
 
 /**
  * Rebuild the send payload of a FAILED optimistic row so it can be retried
- * as a fresh send (attachments were uploaded before the original attempt, so
- * the storage path is reusable as-is). Null for rows that cannot be retried.
+ * as a fresh send. A voice note was uploaded before the original attempt, so its
+ * storage path is reusable as-is; a photo/file batch waits in `outbox` under the
+ * message id and resumes from the files still missing. Null = cannot be retried.
  */
 export interface RetrySendInput {
   /** Id nieudanego wiersza: gdy tamta wysyłka jednak doszła, baza odrzuci drugą kopię. */
@@ -144,7 +145,10 @@ export function unsentRows(data: MessagesData | undefined): ChatMessage[] {
   return (data?.pages ?? []).flatMap((page) => page.rows.filter((m) => m.pending || m.failed));
 }
 
-export function retrySendInput(message: ChatMessage): RetrySendInput | null {
+export function retrySendInput(
+  message: ChatMessage,
+  hasOutgoing: (id: string) => boolean = () => false,
+): RetrySendInput | null {
   if (!message.failed || message.deleted_at) return null;
   const kind = message.kind as RetrySendInput["kind"];
   if (kind === "text") {
@@ -156,6 +160,17 @@ export function retrySendInput(message: ChatMessage): RetrySendInput | null {
       body: message.body,
       replyToId: message.reply_to_id,
       forwarded: message.forwarded ?? false,
+    };
+  }
+  if (message.attachments) {
+    if (!hasOutgoing(message.id)) return null;
+    return {
+      id: message.id,
+      conversationId: message.conversation_id,
+      kind,
+      body: message.body ?? undefined,
+      replyToId: message.reply_to_id,
+      forwarded: false,
     };
   }
   if (!message.attachment_path) return null;

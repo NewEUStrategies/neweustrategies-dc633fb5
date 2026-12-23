@@ -3179,6 +3179,55 @@
       "when": 1796375038979,
       "tag": "0453_event_speaker_contact_participants_only",
       "breakpoints": true
+    },
+    {
+      "idx": 454,
+      "version": "7",
+      "when": 1796375098979,
+      "tag": "0454_chat_tier_entitlement_single_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 455,
+      "version": "7",
+      "when": 1796375158979,
+      "tag": "0455_chat_access_gates_and_circles",
+      "breakpoints": true
+    },
+    {
+      "idx": 456,
+      "version": "7",
+      "when": 1796375218979,
+      "tag": "0456_chat_attachments_batch_and_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 457,
+      "version": "7",
+      "when": 1796375278979,
+      "tag": "0457_chat_message_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1796375338979,
+      "tag": "0458_chat_private_reads_and_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 459,
+      "version": "7",
+      "when": 1796375398979,
+      "tag": "0459_people_and_contacts_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796375458979,
+      "tag": "0460_club_private_poll_and_ping_leaks",
+      "breakpoints": true
     }
   ]
 }

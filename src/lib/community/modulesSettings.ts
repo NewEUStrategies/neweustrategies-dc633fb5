@@ -3,6 +3,11 @@
 // SiteChrome (chrome KAŻDEJ strony): import stamtąd wciągał całą admińską
 // warstwę danych (queries/mutations/statystyki, ~14 KB) do bundla wejściowego.
 // lib/admin/community re-eksportuje te symbole, więc panel admina bez zmian.
+import {
+  DEFAULT_ATTACHMENT_RETENTION_DAYS,
+  type AttachmentRetentionDays,
+} from "@/lib/chat/attachmentRetention";
+
 export interface CommunityModulesSettings {
   chat_enabled: boolean;
   connections_enabled: boolean;
@@ -20,7 +25,10 @@ export interface CommunityModulesSettings {
    * z nawigacji użytkownika bez rebuildu, jak każdy inny moduł.
    */
   clubs_enabled: boolean;
+  /** Czas znikania wiadomości w NOWYCH rozmowach (istniejące zachowują swój). */
   default_message_ttl_seconds: number | null;
+  /** Ile dni trzymamy pliki z czatu; `0` = bez limitu. Dotyczy nowych plików. */
+  attachment_retention_days: AttachmentRetentionDays;
 }
 
 export const COMMUNITY_MODULES_DEFAULTS: CommunityModulesSettings = {
@@ -35,6 +43,7 @@ export const COMMUNITY_MODULES_DEFAULTS: CommunityModulesSettings = {
   expert_requests_enabled: true,
   clubs_enabled: false,
   default_message_ttl_seconds: null,
+  attachment_retention_days: DEFAULT_ATTACHMENT_RETENTION_DAYS,
 };
 
 export const COMMUNITY_MODULES_KEY = "community_modules";

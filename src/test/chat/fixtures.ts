@@ -15,9 +15,11 @@
 // Świadomie BEZ JSX i bez importu komponentów - moduł jest wciągany także
 // z wnętrza fabryk `vi.mock` (dynamiczny import), więc musi być tani
 // i wolny od side-effectów.
+import type { ChatAttachment } from "@/lib/chat/messageAttachments";
 import type {
   ChatContactHit,
   ChatMessage,
+  ConversationMember,
   ConversationRow,
   ConversationView,
   MessageRow,
@@ -130,6 +132,24 @@ export function participantRow(overrides: Partial<ParticipantRow> = {}): Partici
   };
 }
 
+/**
+ * Inny uczestnik rozmowy w kształcie `my_conversation_members`. Cudzego WIERSZA
+ * uczestnika klient nie dostaje (RLS oddaje tylko własny), więc rozmówcy
+ * w widoku rozmowy to zawsze ten kształt. Czasy `null` = potwierdzenia wyłączone.
+ */
+export function conversationMember(
+  overrides: Partial<ConversationMember> = {},
+): ConversationMember {
+  return {
+    user_id: CHAT_IDS.peer,
+    role: "member",
+    joined_at: BASE_ISO,
+    last_read_at: null,
+    last_delivered_at: null,
+    ...overrides,
+  };
+}
+
 /** Wiersz `messages`. Domyślnie tekst od rozmówcy, bez załącznika. */
 export function messageRow(overrides: Partial<MessageRow> = {}): MessageRow {
   const id = overrides.id ?? CHAT_IDS.message;
@@ -158,6 +178,17 @@ export function messageRow(overrides: Partial<MessageRow> = {}): MessageRow {
 /** Wiersz `messages` z flagami optymistycznymi (dymek „wysyłanie"/„nieudane"). */
 export function chatMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return { ...messageRow(overrides), ...overrides };
+}
+
+/** Plik z kolumny `messages.attachments`; `path: null` = usunięty po terminie. */
+export function chatAttachment(overrides: Partial<ChatAttachment> = {}): ChatAttachment {
+  return {
+    path: `${CHAT_IDS.tenant}/${CHAT_IDS.conversation}/raport.pdf`,
+    name: "raport.pdf",
+    mime: "application/pdf",
+    size: 2048,
+    ...overrides,
+  };
 }
 
 /** Wiersz `message_reactions`. */
@@ -231,7 +262,7 @@ export function conversationView(
   overrides: {
     conversation?: Partial<ConversationRow>;
     me?: Partial<ParticipantRow>;
-    peers?: ParticipantRow[];
+    peers?: ConversationMember[];
   } = {},
 ): ConversationView {
   const conversation = conversationRow(overrides.conversation);
@@ -242,9 +273,7 @@ export function conversationView(
       user_id: CHAT_IDS.me,
       ...overrides.me,
     }),
-    peers: overrides.peers ?? [
-      participantRow({ conversation_id: conversation.id, user_id: CHAT_IDS.peer }),
-    ],
+    peers: overrides.peers ?? [conversationMember()],
   };
 }
 
@@ -253,7 +282,7 @@ export function groupConversationView(
   overrides: {
     conversation?: Partial<ConversationRow>;
     me?: Partial<ParticipantRow>;
-    peers?: ParticipantRow[];
+    peers?: ConversationMember[];
   } = {},
 ): ConversationView {
   const conversation = groupConversationRow(overrides.conversation);
@@ -266,8 +295,8 @@ export function groupConversationView(
       ...overrides.me,
     }),
     peers: overrides.peers ?? [
-      participantRow({ conversation_id: conversation.id, user_id: CHAT_IDS.peer }),
-      participantRow({ conversation_id: conversation.id, user_id: CHAT_IDS.peerTwo }),
+      conversationMember(),
+      conversationMember({ user_id: CHAT_IDS.peerTwo }),
     ],
   };
 }
