@@ -1,94 +1,25 @@
-// SpeakersEditor: ORGANIZACJA prelegenta wpisanego ręcznie w studiu.
+// Widget „Prelegenci": własna lista albo profile z bazy i z wydarzenia.
 //
-// Regresja przypięta tutaj: karta widgetu `speakers` pokazywała tytuł eksperta,
-// ale nie afiliację, bo MODEL TREŚCI widgetu nie miał dla niej pola w ogóle -
-// przy źródle „baza" była do wzięcia z kolumny `company` wiersza RPC, a przy
-// wpisie ręcznym nie było jej skąd wziąć. Rozstrzygnięcie z commita `145ed72`
-// mówi, że fakty o osobie ujednolicamy (układ już nie), więc pole powstało.
-//
-// TRZY RZECZY, KTÓRE MUSZĄ TRZYMAĆ SIĘ RAZEM:
-//  1. panel ZAPISUJE klucz `organization` przez `setContent("speakers", ...)`,
-//  2. paleta widgetu SEEDUJE ten klucz, żeby świeży widget nie miał pozycji
-//     bez pola (redaktor nie musi wiedzieć, że pole „się pojawi po wpisaniu"),
-//  3. renderer publiczny NAPRAWDĘ rysuje to, co panel zapisał - inaczej
-//     mielibyśmy dokładnie defekt, którego pilnuje `settingsFidelity`:
-//     panel obiecuje, renderer nie czyta.
-//
-// JEDNO POLE, NIE PARA `_pl` / `_en` - i to jest asercja, nie przypadek:
-// publiczna projekcja prelegentów ma JEDNĄ kolumnę afiliacji, więc druga
-// rubryka obiecywałaby rozróżnienie, którego przy źródle „baza" nie ma.
+// Wspólna lista ma własne testy, więc tu stoi tylko to, co jest prelegentów:
+// klucze pól, liczby na karcie, podpowiedzi kategorii, pola zależne od źródła
+// oraz zgodność panelu z widokiem.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { freezeClock } from "@/test/time";
-
-freezeClock();
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { useState } from "react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import type { Json, WidgetContent, WidgetNode } from "@/lib/builder/types";
+import { itemAction, itemTitles, openItem } from "@/test/editorPanel";
+import { selectWithOption } from "@/test/builder/panels";
+import { enterNumber } from "@/test/numberField";
+import type { Json, WidgetContent } from "@/lib/builder/types";
 import { WIDGETS } from "@/lib/builder/registry";
-import { ok, supabaseFromStub, type SupabaseFromStub } from "@/test/supabaseChain";
-import { SpeakersEditor } from "../SpeakersEditor";
+import { speakersInput } from "@/lib/builder/speakersQuery";
 import { SpeakersWidget } from "@/components/builder/organisms/widget-view/SpeakersWidget";
-
-/**
- * Stan wspólny dla atrap ładowanych PRZED importami (`vi.hoisted`): atrapa
- * bazy oraz uchwyt do `onDragEnd` z `DndContext`. Przeciąganie nie da się
- * odtworzyć zdarzeniami wskaźnika pod happy-dom (dnd-kit mierzy układ), więc
- * kontekst ODDAJE test-owi swój handler - ten sam wzorzec, co
- * `src/routes/__tests__/adminPostsCalendarRoute.test.tsx`.
- */
-const harness = vi.hoisted(() => ({
-  db: null as SupabaseFromStub | null,
-  onDragEnd: null as ((event: unknown) => void) | null,
-  dragging: false,
-}));
+import { SpeakersEditor } from "../SpeakersEditor";
+import type { UpdateContent } from "../shared";
 
 vi.mock("react-i18next", async () => {
   const { reactI18nextStub } = await import("@/test/i18nStub");
   return reactI18nextStub();
-});
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: (table: string) => {
-      if (!harness.db) throw new Error("test: atrapa bazy nie została ustawiona");
-      return harness.db.from(table);
-    },
-  },
-}));
-vi.mock("@dnd-kit/core", async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  const React = await import("react");
-  return {
-    ...actual,
-    DndContext: ({
-      children,
-      onDragEnd,
-    }: {
-      children?: unknown;
-      onDragEnd?: (event: unknown) => void;
-    }) => {
-      harness.onDragEnd = onDragEnd ?? null;
-      return React.createElement("div", { "data-testid": "dnd" }, children as never);
-    },
-    useSensor: (sensor: unknown) => sensor,
-    useSensors: (...sensors: unknown[]) => sensors,
-  };
-});
-vi.mock("@dnd-kit/sortable", async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  const React = await import("react");
-  return {
-    ...actual,
-    SortableContext: ({ children }: { children?: unknown }) =>
-      React.createElement(React.Fragment, null, children as never),
-    useSortable: () => ({
-      attributes: {},
-      listeners: {},
-      setNodeRef: () => {},
-      transform: harness.dragging ? { x: 0, y: 12, scaleX: 1, scaleY: 1 } : null,
-      transition: undefined,
-      isDragging: harness.dragging,
-    }),
-  };
 });
 vi.mock("@/components/ui/select", async () => {
   const React = await import("react");
@@ -100,334 +31,336 @@ vi.mock("@/components/ui/switch", async () => {
   const { radixSwitchStub } = await import("@/test/reactStubs");
   return radixSwitchStub(React);
 });
-
-type Recorded = Array<[string, Json]>;
-
-function renderEditor(content: WidgetContent, lang: "pl" | "en" = "pl") {
-  const calls: Recorded = [];
-  const setContent = vi.fn((key: string, value: Json) => {
-    calls.push([key, value]);
-  });
-  render(<SpeakersEditor c={content} lang={lang} setContent={setContent} />);
-  return { calls, setContent };
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
+vi.mock("@/components/admin/media/MediaPickerDialog", () => ({ MediaPickerDialog: () => null }));
+interface FieldStub {
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
 }
-
-function speakersFrom(calls: Recorded): Array<Record<string, unknown>> {
-  const last = calls.filter(([key]) => key === "speakers").at(-1);
-  return Array.isArray(last?.[1]) ? (last[1] as Array<Record<string, unknown>>) : [];
-}
-
-/** Pole afiliacji poznajemy po ETYKIECIE ze słownika (atrapa `t` oddaje klucz),
- *  a nie po pozycji w formularzu - przestawienie pól nie jest defektem. */
-function organizationInput(): HTMLInputElement {
-  const label = screen.getByText("builder.speakersEditor.organization");
-  const field = label.closest("div");
-  const input = field?.querySelector("input");
-  if (!(input instanceof HTMLInputElement)) throw new Error("brak pola organizacji");
-  return input;
-}
-
-describe("SpeakersEditor - organizacja wpisu ręcznego", () => {
-  it("pokazuje wpisaną wartość i zapisuje ją pod kluczem `organization`", () => {
-    const { calls } = renderEditor({
-      speakers: [{ id: "sp-1", name: "Anna Kowalska", organization: "Instytut Alfa" }],
-    });
-    expect(organizationInput().value).toBe("Instytut Alfa");
-
-    fireEvent.change(organizationInput(), { target: { value: "Szkoła Główna Handlowa" } });
-    expect(speakersFrom(calls)[0]).toMatchObject({
-      name: "Anna Kowalska",
-      organization: "Szkoła Główna Handlowa",
-    });
-  });
-
-  it("pozycja BEZ afiliacji ma pole puste, a nie `undefined` w interfejsie", () => {
-    // Dokumenty sprzed tej zmiany nie mają tego klucza w ogóle - i to jest
-    // normalny stan, nie awaria panelu.
-    renderEditor({ speakers: [{ id: "sp-1", name: "Anna Kowalska" }] });
-    expect(organizationInput().value).toBe("");
-    expect(screen.queryByDisplayValue("undefined")).toBeNull();
-  });
-
-  it("NIE oferuje osobnych rubryk PL i EN dla jednej afiliacji", () => {
-    // Rola, kategoria i opis mają bliźniaki językowe; organizacja nie ma i mieć
-    // nie może, bo `get_public_speakers` oddaje jedną kolumnę `company`.
-    renderEditor({ speakers: [{ id: "sp-1", name: "Anna Kowalska" }] });
-    expect(screen.getAllByText("builder.speakersEditor.organization")).toHaveLength(1);
-    expect(screen.getAllByText(/^Rola (PL|EN)$/)).toHaveLength(2);
-  });
-
-  it("etykieta i podpowiedź idą ze SŁOWNIKA, nie z bliźniaka w kodzie", () => {
-    // `check:i18n-hardcoded` trzyma ten plik w rachetcie, więc nowy napis musi
-    // mieć klucz w obu językach - atrapa `t` oddaje klucz, czyli jego obecność
-    // w drzewie dowodzi, że napis NIE jest wpisany w kod.
-    renderEditor({ speakers: [{ id: "sp-1" }] });
-    expect(screen.getByText("builder.speakersEditor.organizationHint")).toBeInTheDocument();
-  });
-
-  it("„Dodaj” seeduje klucz afiliacji, a nie zostawia pozycji bez pola", () => {
-    const { calls } = renderEditor({ speakers: [] });
-    fireEvent.click(screen.getByRole("button", { name: "common.add" }));
-    expect(speakersFrom(calls)[0]).toHaveProperty("organization", "");
-  });
-
-  it("paleta widgetu seeduje ten sam klucz w pozycji domyślnej", () => {
-    const defaults = WIDGETS.find((widget) => widget.type === "speakers")?.defaults();
-    const seeded = defaults?.speakers;
-    expect(Array.isArray(seeded)).toBe(true);
-    expect((seeded as Array<Record<string, unknown>>)[0]).toHaveProperty("organization", "");
-  });
-
-  it("źródło z BAZY chowa listę ręczną razem z tym polem", () => {
-    // Przy `directory` / `event` karty pochodzą z RPC, więc rubryka afiliacji
-    // w panelu obiecywałaby wpływ na coś, czego nie da się nadpisać.
-    renderEditor({ source: "directory", speakers: [{ id: "sp-1", name: "Anna" }] });
-    expect(screen.queryByText("builder.speakersEditor.organization")).toBeNull();
-  });
+vi.mock("../ImageSlot", () => ({
+  ImageSlot: ({ label, value, onChange }: FieldStub) => (
+    <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+vi.mock("../../../molecules/PageUrlAutocomplete", async () => {
+  const { Input } = await import("@/components/ui/input");
+  return {
+    PageUrlAutocomplete: ({ value, onChange }: FieldStub) => (
+      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+    ),
+  };
+});
+vi.mock("../EventPicker", async () => {
+  const { Input } = await import("@/components/ui/input");
+  return {
+    EventPicker: ({ value, onChange }: FieldStub) => (
+      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+    ),
+  };
 });
 
-describe("SpeakersEditor -> renderer: afiliacja przechodzi całą drogę", () => {
-  it("to, co panel zapisał, karta publiczna NAPRAWDĘ rysuje", () => {
-    // Dowód „panel obiecuje = renderer czyta" prowadzony na TYM SAMYM kształcie
-    // pozycji, jaki wychodzi z `setContent` - bez tego zmiana nazwy klucza
-    // w jednym z dwóch plików przeszłaby oba testy osobno.
-    const { calls } = renderEditor({ speakers: [{ id: "sp-1", name: "Anna Kowalska" }] });
-    fireEvent.change(organizationInput(), { target: { value: "Instytut Beta" } });
-    const saved = speakersFrom(calls);
-    cleanup();
+type Row = Record<string, Json>;
+const T = "builder.speakersEditor.";
 
-    const node: WidgetNode = {
-      id: "w-speakers",
-      kind: "widget",
-      type: "speakers",
-      content: { speakers: saved } as WidgetContent,
-    };
-    // Renderer trzyma zapytanie o źródło „baza" (tu wyłączone przez tryb
-    // ręczny), więc potrzebuje klienta zapytań nawet bez sieci.
-    renderWithQueryClient(<SpeakersWidget node={node} lang="pl" />);
-    expect(screen.getByText("Instytut Beta")).toBeInTheDocument();
-  });
+const speaker = (over: Row = {}): Row => ({
+  id: "sp-1",
+  photo: "",
+  name: "Anna Nowak",
+  organization: "",
+  role_pl: "",
+  role_en: "",
+  category_pl: "",
+  category_en: "",
+  gigs: 0,
+  rating: 0,
+  reviews: 0,
+  description_pl: "",
+  description_en: "",
+  href: "",
+  ...over,
 });
 
-// ── DRUGI SZEREG: gałęzie ODMOWY i pola ŹRÓDEŁ spoza listy ręcznej ──────────
-//
-// Powyżej stoi jedna reguła treści (organizacja). Poniżej idą te części panelu,
-// których tabela zbiorcza nie tyka, bo nie umie ani upuścić przeciąganego
-// wiersza, ani wejść w tryb, w którym karty pochodzą z CRM:
-//   1. `handleDragEnd` ma TRZY gałęzie odmowy (brak celu, cel = źródło, pozycja
-//      spoza listy). Każda z nich chroni dokument przed przestawieniem
-//      kolejności bez decyzji redaktora - a błąd w nich objawia się dopiero
-//      utratą pozycji.
-//   2. Pola trybów `directory` / `event` (limit profili, picker wydarzenia,
-//      dialog profilu) i tryb doładowywania przy dodatniej paginacji istnieją
-//      w DOM dopiero po przestawieniu innego pola.
+function renderEditor(initial: WidgetContent, lang: "pl" | "en" = "pl") {
+  const written: Array<[string, Json]> = [];
+  function Host() {
+    const [content, setContent] = useState(initial);
+    return (
+      <SpeakersEditor
+        c={content}
+        lang={lang}
+        setContent={(key, value) => {
+          written.push([key, value]);
+          setContent((prev) => ({ ...prev, [key]: value }));
+        }}
+      />
+    );
+  }
+  const view = renderWithQueryClient(<Host />);
+  const last = (key: string) => written.filter(([k]) => k === key).at(-1)?.[1];
+  return { ...view, written, last };
+}
 
-type FormField = HTMLInputElement | HTMLTextAreaElement;
+const renderPage = (content: WidgetContent) =>
+  renderWithQueryClient(
+    <SpeakersWidget node={{ id: "w", kind: "widget", type: "speakers", content }} lang="pl" />,
+  );
+
+/** Pole po nazwie; pole z listą podpowiedzi ma rolę `combobox`. */
+const field = (key: string) =>
+  screen.getByLabelText<HTMLInputElement>(T + key, { selector: "input" });
+const number = (key: string) => screen.getByRole<HTMLInputElement>("spinbutton", { name: T + key });
+const change = (key: string, value: string) => fireEvent.change(field(key), { target: { value } });
 
 beforeEach(() => {
-  harness.db = supabaseFromStub();
-  harness.onDragEnd = null;
-  harness.dragging = false;
-  for (const table of ["events", "profiles_public", "posts", "categories", "tags"]) {
-    harness.db.setResponse(table, ok([]));
-  }
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-/** Oprawa z klientem zapytań - tryby CRM montują pickery czytające bazę. */
-function renderEditorQ(content: WidgetContent, lang: "pl" | "en" = "pl") {
-  const calls: Recorded = [];
-  const view = renderWithQueryClient(
-    <SpeakersEditor
-      c={content}
-      lang={lang}
-      setContent={(key, value) => {
-        calls.push([key, value]);
-      }}
-    />,
-  );
-  return { ...view, calls, map: () => Object.fromEntries(calls) };
-}
+describe("SpeakersEditor - prelegent z własnej listy", () => {
+  const PL = [
+    ["photo", "photo", "/anna.jpg"],
+    ["name", "name", "Anna Kowalska"],
+    // Jedno pole bez języka: baza prelegentów też ma jedną kolumnę z firmą.
+    ["organization", "organization", "Instytut Alfa"],
+    ["role (PL)", "role_pl", "Moderatorka"],
+    ["description (PL)", "description_pl", "Ekspertka"],
+    ["category (PL)", "category_pl", "Energetyka"],
+    ["link", "href", "/author/anna"],
+  ] as const;
 
-/** Pole panelu po DOKŁADNEJ treści etykiety `PropField`. */
-function fieldLabelled(container: HTMLElement, label: string): FormField {
-  for (const node of Array.from(container.querySelectorAll("label"))) {
-    if ((node.textContent ?? "").trim() !== label) continue;
-    const field = node.closest("div")?.querySelector<FormField>("input, textarea");
-    if (field) return field;
-  }
-  throw new Error(`test: brak pola o etykiecie „${label}”`);
-}
-
-/** Lista wyboru poznawana po ISTNIENIU konkretnej opcji, nie po kolejności. */
-function selectWithOption(container: HTMLElement, value: string): HTMLSelectElement {
-  const found = Array.from(container.querySelectorAll<HTMLSelectElement>("select")).find((sel) =>
-    sel.querySelector(`option[value="${value}"]`),
-  );
-  if (!found) throw new Error(`test: brak listy z opcją „${value}”`);
-  return found;
-}
-
-const TWO_SPEAKERS: WidgetContent = {
-  speakers: [
-    { id: "sp-1", name: "Anna Kowalska" },
-    { id: "sp-2", name: "Barbara Nowak" },
-  ],
-};
-
-describe("SpeakersEditor - przeciąganie wierszy: gałęzie odmowy", () => {
-  const namesAfterDrag = (event: unknown): string[] | null => {
-    const { calls } = renderEditorQ(TWO_SPEAKERS);
-    if (!harness.onDragEnd) throw new Error("test: DndContext nie oddał handlera");
-    harness.onDragEnd(event);
-    const saved = speakersFrom(calls);
-    return calls.length === 0 ? null : saved.map((s) => String(s.name));
-  };
-
-  it("upuszczenie POZA listę (brak celu) nie zapisuje niczego", () => {
-    // dnd-kit oddaje `over: null`, gdy kursor puszczono nad niczym. Zapis
-    // w tym miejscu przestawiałby kolejność bez decyzji redaktora.
-    expect(namesAfterDrag({ active: { id: "sp-1" }, over: null })).toBeNull();
-  });
-
-  it("upuszczenie na TEJ SAMEJ pozycji nie zapisuje niczego", () => {
-    // Zwykłe kliknięcie uchwytu kończy się „przeciągnięciem" na siebie.
-    // Zapis oznaczałby brudny dokument (i autosave) po samym kliknięciu.
-    expect(namesAfterDrag({ active: { id: "sp-2" }, over: { id: "sp-2" } })).toBeNull();
-  });
-
-  it("upuszczenie ze ŹRÓDŁEM spoza listy nie zapisuje niczego", () => {
-    expect(namesAfterDrag({ active: { id: "sp-nieznany" }, over: { id: "sp-2" } })).toBeNull();
-  });
-
-  it("upuszczenie na CELU spoza listy nie zapisuje niczego", () => {
-    expect(namesAfterDrag({ active: { id: "sp-1" }, over: { id: "sp-nieznany" } })).toBeNull();
-  });
-
-  it("upuszczenie na innej pozycji zapisuje NOWĄ kolejność", () => {
-    expect(namesAfterDrag({ active: { id: "sp-1" }, over: { id: "sp-2" } })).toEqual([
-      "Barbara Nowak",
-      "Anna Kowalska",
-    ]);
-  });
-
-  it("pozycja BEZ identyfikatora dostaje klucz zastępczy po indeksie", () => {
-    // Dokumenty z importu nie mają `id` w pozycjach. Bez klucza zastępczego
-    // przeciąganie takich wierszy nie miałoby czego szukać w liście.
-    const { calls } = renderEditorQ({
-      speakers: [{ name: "Anna Kowalska" }, { name: "Barbara Nowak" }],
+  it.each([
+    ...PL.map((row) => ["pl", ...row] as const),
+    ["en", "organization", "organization", "Alpha Institute"],
+    ["en", "role (EN)", "role_en", "Moderator"],
+    ["en", "description (EN)", "description_en", "Expert"],
+    ["en", "category (EN)", "category_en", "Energy"],
+  ] as const)("%s: pole %s zapisuje tylko %s drugiej osoby", (lang, label, key, value) => {
+    const rows = (over: Row = {}) => [speaker(), speaker({ id: "sp-2", name: "Jan", ...over })];
+    const { last } = renderEditor({ speakers: rows() }, lang);
+    openItem("Jan");
+    // `Textarea` opisu nie jest `input`, więc szuka się go po roli.
+    fireEvent.change(screen.getByLabelText(T + label, { selector: "input, textarea" }), {
+      target: { value },
     });
-    harness.onDragEnd?.({ active: { id: "sp-idx-0" }, over: { id: "sp-idx-1" } });
-    expect(speakersFrom(calls).map((s) => String(s.name))).toEqual([
-      "Barbara Nowak",
-      "Anna Kowalska",
+    expect(last("speakers")).toEqual(rows({ [key]: value }));
+  });
+
+  it.each([
+    ["gigs", "14", 14],
+    ["rating", "4.7", 4.7],
+    ["reviews", "30", 30],
+  ])("%s zapisuje liczbę, a puste pole pokazuje znów 0", (key, typed, saved) => {
+    const { last, written } = renderEditor({ speakers: [speaker({ [key]: 2 })] });
+    enterNumber(number(key), "1e999");
+    expect(written).toEqual([]);
+    enterNumber(number(key), typed);
+    expect(last("speakers")).toEqual([speaker({ [key]: saved })]);
+    enterNumber(number(key), "");
+    expect(number(key)).toHaveValue("0");
+  });
+
+  it("liczby zapisane napisem i uszkodzone pokazują się tak, jak na karcie", () => {
+    renderEditor({ speakers: [speaker({ gigs: "12", rating: "abc", reviews: null })] });
+    expect(["gigs", "rating", "reviews"].map((key) => number(key).value)).toEqual(["12", "0", "0"]);
+  });
+
+  it("liczba spoza skali zapisuje się dosłownie, z uwagą pod polem", () => {
+    const { last } = renderEditor({ speakers: [speaker()] });
+    expect(screen.queryAllByRole("note")).toHaveLength(0);
+    enterNumber(number("rating"), "7");
+    enterNumber(number("gigs"), "-1");
+    enterNumber(number("reviews"), "-2");
+    expect(last("speakers")).toEqual([speaker({ rating: 7, gigs: -1, reviews: -2 })]);
+    expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
+      `${T}negativeValue`,
+      `${T}ratingRange`,
+      `${T}negativeValue`,
     ]);
   });
 
-  it("przeciągany wiersz jest PRZYGASZONY, żeby było widać, co się przenosi", () => {
-    harness.dragging = true;
-    const { container } = renderEditorQ({ speakers: [{ id: "sp-1", name: "Anna Kowalska" }] });
-    const dimmed = Array.from(container.querySelectorAll<HTMLElement>("div")).filter(
-      (el) => el.style.opacity === "0.5",
-    );
-    expect(dimmed).toHaveLength(1);
-  });
-});
-
-describe("SpeakersEditor - tryby CRM i ich pola", () => {
-  it("tryb „prelegenci wydarzenia” zapisuje wybrane wydarzenie i pozwala je odpiąć", async () => {
-    const kongres = {
-      id: "ev-1",
-      slug: "kongres",
-      title_pl: "Kongres",
-      title_en: "Congress",
-      starts_at: "2026-10-01T09:00:00Z",
-      timezone: null,
-      status: "published",
+  it("podpowiedzi kategorii: przycięte, bez powtórek, z edytowanego języka", () => {
+    const speakers = [
+      speaker({ category_pl: " Energetyka ", category_en: "Energy" }),
+      speaker({ id: "sp-2", category_pl: "Energetyka" }),
+      speaker({ id: "sp-3", name: "Jan", category_pl: "Finanse", category_en: "Finance" }),
+    ];
+    const suggestions = (key: string) => {
+      openItem("Jan");
+      const options = document.getElementById(field(key).getAttribute("list") ?? "")?.children;
+      return Array.from(options ?? [], (option) => option.getAttribute("value"));
     };
-    harness.db?.setResponse("events", (chain) =>
-      ok(chain.has("maybeSingle") ? kongres : [kongres]),
+    const pl = renderEditor({ speakers });
+    expect(suggestions("category (PL)")).toEqual(["Energetyka", "Finanse"]);
+    pl.unmount();
+    renderEditor({ speakers }, "en");
+    expect(suggestions("category (EN)")).toEqual(["Energy", "Finance"]);
+  });
+
+  it("nowa osoba ma komplet pól, także w widgecie prosto z biblioteki", () => {
+    const { last } = renderEditor({ speakers: [] });
+    fireEvent.click(screen.getByRole("button", { name: "common.add" }));
+    const id = expect.stringMatching(/^sp-./);
+    expect(last("speakers")).toEqual([speaker({ id, name: "" })]);
+    const seeded = WIDGETS.find((widget) => widget.type === "speakers")?.defaults().speakers;
+    expect(seeded).toEqual([expect.objectContaining({ organization: "" })]);
+  });
+
+  it("kopia ma własny identyfikator - po nim strona pamięta zapisanych", () => {
+    const { last } = renderEditor({ speakers: [speaker()] });
+    itemAction("Anna Nowak", "duplicate");
+    const [first, copy] = last("speakers") as Row[];
+    expect(first).toEqual(speaker());
+    expect(copy).toEqual(speaker({ id: copy!.id! }));
+    expect(copy!.id).not.toBe("sp-1");
+  });
+
+  it("śmieci w liście nie dają wierszy", () => {
+    renderEditor({ speakers: [null, "x", speaker()] });
+    expect(itemTitles()).toEqual(["Anna Nowak"]);
+  });
+
+  it("zapisana organizacja jest na karcie", () => {
+    const { last } = renderEditor({ speakers: [speaker()] });
+    change("organization", "Instytut Beta");
+    renderPage({ speakers: last("speakers")! });
+    expect(screen.getByText("Instytut Beta")).toBeInTheDocument();
+  });
+
+  it("zapis przez `updateContent` liczy zmianę z bieżącej treści", () => {
+    const setContent = vi.fn();
+    const current: WidgetContent = { speakers: [speaker({ photo: "/nowe.png" })] };
+    const updateContent: UpdateContent = (mut) => mut(current);
+    renderWithQueryClient(
+      <SpeakersEditor
+        c={{ speakers: [speaker()] }}
+        lang="pl"
+        setContent={setContent}
+        updateContent={updateContent}
+      />,
     );
-    const { map, unmount } = renderEditorQ({ source: "event", speakers: [] });
-    fireEvent.focus(screen.getByRole("combobox", { name: "builder.eventPicker.search" }));
-    fireEvent.click(await screen.findByRole("option", { name: /^Kongres/ }));
-    expect(map().eventId).toBe("ev-1");
-
-    unmount();
-
-    // Odpięcie zapisuje PUSTY łańcuch, a nie wartownika.
-    const bound = renderEditorQ({ source: "event", eventId: "ev-1", speakers: [] });
-    fireEvent.click(screen.getByRole("button", { name: "builder.eventPicker.clear" }));
-    expect(bound.map().eventId).toBe("");
-  });
-
-  // Limit idzie przez wspólny atom `ClampedNumberInput`: klamra przy wyjściu
-  // z pola (Enter / blur), a nie w każdym `onChange`.
-  it("tryb „katalog profili” przycina limit do zakresu 1-200", () => {
-    const { container, calls } = renderEditorQ({ source: "directory", limit: 24 });
-    const limit = fieldLabelled(container, "Limit profili");
-
-    fireEvent.focus(limit);
-    fireEvent.change(limit, { target: { value: "500" } });
-    fireEvent.keyDown(limit, { key: "Enter" });
-    expect(calls.at(-1)?.[1]).toBe(200);
-
-    fireEvent.change(limit, { target: { value: "-3" } });
-    fireEvent.keyDown(limit, { key: "Enter" });
-    // Ujemna liczba profili to widget, którego nie widać - dolna granica
-    // MUSI podnieść taki wpis do 1, a nie zapisać go dosłownie.
-    expect(calls.at(-1)?.[1]).toBe(1);
-  });
-
-  it("limit profili wyczyszczony i opuszczony wraca do zapisanej wartości bez zapisu", () => {
-    const { container, calls } = renderEditorQ({ source: "directory", limit: 24 });
-    const limit = fieldLabelled(container, "Limit profili");
-    fireEvent.focus(limit);
-    fireEvent.change(limit, { target: { value: "" } });
-    fireEvent.blur(limit);
-    expect(calls).toEqual([]);
-    expect((limit as HTMLInputElement).value).toBe("24");
-  });
-
-  it("tryby z bazy pozwalają WYŁĄCZYĆ dialog profilu prelegenta", () => {
-    const { container, map } = renderEditorQ({ source: "directory" });
-    const toggle = fieldLabelled(container, "Dialog profilu prelegenta");
-    expect((toggle as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(toggle);
-    expect(map().openProfile).toBe(false);
-  });
-
-  it("tryb ręczny NIE pokazuje przełącznika dialogu profilu", () => {
-    // W trybie ręcznym nie ma profilu, który dałoby się otworzyć - przełącznik
-    // obiecywałby wpływ na coś, czego renderer nie zrobi.
-    const { container } = renderEditorQ({ source: "manual" });
-    expect(() => fieldLabelled(container, "Dialog profilu prelegenta")).toThrow();
+    change("name", "Ewa");
+    expect(current.speakers).toEqual([speaker({ photo: "/nowe.png", name: "Ewa" })]);
+    expect(setContent).not.toHaveBeenCalled();
   });
 });
 
-describe("SpeakersEditor - paginacja listy prelegentów", () => {
-  it("tryb doładowywania pojawia się dopiero przy DODATNIEJ paginacji", () => {
-    const off = renderEditorQ({ pageSize: 0 });
-    expect(() => selectWithOption(off.container, "scroll")).toThrow();
-    off.unmount();
-
-    const on = renderEditorQ({ pageSize: 6 });
-    expect(selectWithOption(on.container, "scroll")).toBeInTheDocument();
+describe("SpeakersEditor - źródło prelegentów", () => {
+  it.each([
+    ["manual", { list: true, limit: false, event: false, openProfile: false }],
+    ["directory", { list: false, limit: true, event: false, openProfile: true }],
+    ["event", { list: false, limit: false, event: true, openProfile: true }],
+  ])("%s pokazuje tylko pola, które na nie działają", (source, shown) => {
+    renderEditor({ source, speakers: [speaker()] });
+    const has = (key: string) => screen.queryAllByLabelText(T + key).length > 0;
+    expect({
+      list: has("speakers"),
+      limit: has("limit"),
+      event: has("event"),
+      openProfile: has("openProfile"),
+    }).toEqual(shown);
   });
 
-  it("wybór doładowania przy przewijaniu zapisuje się w dokumencie", () => {
-    const { container, map } = renderEditorQ({ pageSize: 6 });
-    fireEvent.change(selectWithOption(container, "scroll"), { target: { value: "scroll" } });
-    expect(map().pageMode).toBe("scroll");
+  it("brak i nieznana wartość znaczą własną listę, a wybór się zapisuje", () => {
+    const first = renderEditor({ source: "stare" });
+    expect(selectWithOption("directory")).toHaveValue("manual");
+    first.unmount();
+    const { written } = renderEditor({});
+    fireEvent.change(selectWithOption("directory"), { target: { value: "event" } });
+    change("event", "ev-1");
+    fireEvent.click(screen.getByRole("switch", { name: `${T}openProfile` }));
+    expect(written).toEqual([
+      ["source", "event"],
+      ["eventId", "ev-1"],
+      ["openProfile", false],
+    ]);
   });
 
-  it("paginacja ujemna wpisana w pole ląduje w dokumencie jako zero", () => {
-    // Ujemna liczba prelegentów na stronę nie istnieje; zero jest UMOWNYM
-    // wyłączeniem paginacji, więc dolna granica nie może być 1.
-    const { container, calls } = renderEditorQ({ pageSize: 6 });
-    const pageSize = fieldLabelled(container, "Paginacja (0 = wyłączona)");
-    fireEvent.focus(pageSize);
-    fireEvent.change(pageSize, { target: { value: "-5" } });
-    fireEvent.blur(pageSize);
-    expect(calls.at(-1)).toEqual(["pageSize", 0]);
+  it.each([undefined, 0, 7.6, 900, "30", "abc"])(
+    "liczba %j: panel pokazuje tyle, ile pobiera strona",
+    (limit) => {
+      const content: WidgetContent = {
+        source: "directory",
+        ...(limit === undefined ? {} : { limit }),
+      };
+      const { written } = renderEditor(content);
+      expect(number("limit")).toHaveValue(String(speakersInput(content).limit));
+      expect(written).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["150", [["limit", 150]]],
+    ["500", [["limit", 200]]],
+    ["-3", [["limit", 1]]],
+    ["", []],
+  ])("wpis „%s” w liczbie prelegentów zapisuje %j", (typed, saved) => {
+    const { written } = renderEditor({ source: "directory", limit: 24 });
+    enterNumber(number("limit"), typed);
+    expect(written).toEqual(saved);
+  });
+});
+
+describe("SpeakersEditor - ustawienia listy", () => {
+  it("nagłówek zapisuje klucz języka, a wyczyszczony akcent - pusty napis", () => {
+    const { written } = renderEditor({ heading_pl: "Prelegenci", accentColor: "#123123" }, "en");
+    change("heading (EN)", "Speakers");
+    fireEvent.change(screen.getByRole("textbox", { name: `${T}accent` }), {
+      target: { value: "" },
+    });
+    expect(written).toEqual([
+      ["heading_en", "Speakers"],
+      ["accentColor", ""],
+    ]);
+  });
+
+  it.each([undefined, 1, 2, 3.4, 4, 9, "4", "abc"])(
+    "kolumny %j: panel pokazuje układ strony",
+    (stored) => {
+      const content: WidgetContent = {
+        speakers: [speaker()],
+        ...(stored === undefined ? {} : { columns: stored }),
+      };
+      const page = renderPage(content);
+      const grid = page.container.querySelector('[class*="sm:grid-cols-2"]')?.className ?? "";
+      page.unmount();
+
+      const { last } = renderEditor(content);
+      const group = within(screen.getByRole("group", { name: `${T}columns` }));
+      const pressed = group.getByRole("button", { pressed: true }).textContent;
+      expect(pressed).toBe(/lg:grid-cols-(\d)/.exec(grid)?.[1] ?? "2");
+      fireEvent.click(group.getByRole("button", { name: "4" }));
+      expect(last("columns")).toBe(4);
+    },
+  );
+
+  it.each([
+    ["search", "enableSearch"],
+    ["sorting", "enableSort"],
+  ])("%s jest domyślnie włączone i zapisuje wyłączenie", (label, key) => {
+    const { written } = renderEditor({});
+    const toggle = screen.getByRole("switch", { name: T + label });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(written).toEqual([[key, false]]);
+  });
+
+  it("prelegenci na stronie: ułamek po zaokrągleniu widoku, ujemna to 0", () => {
+    const { written } = renderEditor({ pageSize: 6.6 });
+    expect(number("pageSize")).toHaveValue("7");
+    enterNumber(number("pageSize"), "-5");
+    expect(written).toEqual([["pageSize", 0]]);
+  });
+
+  it("sposób pokazywania kolejnych istnieje dopiero przy podziale na strony", () => {
+    const { written } = renderEditor({ pageSize: 0 });
+    expect(() => selectWithOption("scroll")).toThrow();
+    enterNumber(number("pageSize"), "6");
+    expect(selectWithOption("scroll")).toHaveValue("button");
+    fireEvent.change(selectWithOption("scroll"), { target: { value: "scroll" } });
+    expect(written.at(-1)).toEqual(["pageMode", "scroll"]);
   });
 });

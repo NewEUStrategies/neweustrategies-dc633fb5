@@ -950,14 +950,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       min: 0.4,
       max: 10,
       step: 0.1,
-      visibleWhen: (c) => c.animate !== false,
+      visibleWhen: (c) => asBool(c.animate, true),
     },
     {
       key: "loop",
       type: "bool",
       label: "Powtarzaj w pętli",
       hint: "Wyłączone: łuki rysują się raz i zostają.",
-      visibleWhen: (c) => c.animate !== false,
+      visibleWhen: (c) => asBool(c.animate, true),
     },
   ],
   // ---- NES Digital Features ----

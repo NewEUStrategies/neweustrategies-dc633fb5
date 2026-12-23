@@ -34,7 +34,7 @@ import { LEGACY_AVATAR_RESPONSIVE_WIDTHS } from "@/lib/cropSizes";
 import { AppLink } from "@/components/atoms/AppLink";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
-import { asNum, asNumInRange } from "@/lib/content-model/contentValue";
+import { asBool, asNum, asNumInRange } from "@/lib/content-model/contentValue";
 import {
   speakersSource,
   speakersWidgetQueryOptions,
@@ -143,13 +143,13 @@ export function SpeakersWidget({ node, lang }: { node: WidgetNode; lang: Lang })
   const columns = Math.round(asNumInRange(cRaw.columns, 3, 2, 4));
   const accent = getStr(c, "accentColor") || "var(--brand)";
 
-  const enableSearch = cRaw.enableSearch !== false;
-  const enableSort = cRaw.enableSort !== false;
+  const enableSearch = asBool(cRaw.enableSearch, true);
+  const enableSort = asBool(cRaw.enableSort, true);
   const pageSize = Math.max(0, Math.round(asNum(cRaw.pageSize, 0)));
   const pageModeRaw = typeof cRaw.pageMode === "string" ? cRaw.pageMode : "button";
   const pageMode: "button" | "scroll" = pageModeRaw === "scroll" ? "scroll" : "button";
   const source = speakersSource(c);
-  const openProfile = cRaw.openProfile !== false;
+  const openProfile = asBool(cRaw.openProfile, true);
 
   const inBuilder = useBuilderMode() !== null;
   const manualSpeakers: SpeakerItem[] = useMemo(

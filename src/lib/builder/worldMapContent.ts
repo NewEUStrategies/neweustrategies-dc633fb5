@@ -6,6 +6,7 @@
 // a renderem (bramka wierności ustawień porównuje DOKŁADNE klucze magazynowe).
 import type { WidgetContent } from "./types";
 import { safeWidgetColor } from "./cssColor";
+import { asBool, asNum } from "@/lib/content-model/contentValue";
 import { coerceLat, coerceLng } from "@/lib/maps/geoCoords";
 import type { MapArc, MapFit } from "@/lib/maps/worldMapGeo";
 import { profileHref } from "@/lib/profile/profileHref";
@@ -16,7 +17,10 @@ export type WorldMapLang = "pl" | "en";
 /** Skąd biorą się etykiety i odsyłacze końców łuków. */
 export type WorldMapSource = "manual" | "experts";
 
-/** Pojedyncze połączenie w treści widgetu (para punktów, jak `dots` w pierwowzorze). */
+/**
+ * Pojedyncze połączenie w treści widgetu (para punktów, jak `dots` w pierwowzorze).
+ * Brak współrzędnej to `NaN`, nie zero: 0° / 0° jest prawdziwym miejscem na mapie.
+ */
 export interface WorldMapConnection {
   id: string;
   startLabel_pl: string;
@@ -65,13 +69,13 @@ export function worldMapConnections(c: WidgetContent): WorldMapConnection[] {
     id: strOf(row.id) || `wm-${i}`,
     startLabel_pl: strOf(row.startLabel_pl),
     startLabel_en: strOf(row.startLabel_en),
-    startLat: numOf(row.startLat, 0),
-    startLng: numOf(row.startLng, 0),
+    startLat: asNum(row.startLat, NaN),
+    startLng: asNum(row.startLng, NaN),
     startUserId: strOf(row.startUserId),
     endLabel_pl: strOf(row.endLabel_pl),
     endLabel_en: strOf(row.endLabel_en),
-    endLat: numOf(row.endLat, 0),
-    endLng: numOf(row.endLng, 0),
+    endLat: asNum(row.endLat, NaN),
+    endLng: asNum(row.endLng, NaN),
     endUserId: strOf(row.endUserId),
     href: strOf(row.href),
   }));
@@ -205,9 +209,9 @@ export function worldMapView(c: WidgetContent, lang: WorldMapLang): WorldMapView
     dotColor: safeWidgetColor(c.dotColor),
     pointColor: safeWidgetColor(c.pointColor),
     bgColor: safeWidgetColor(c.bgColor),
-    showLabels: c.showLabels !== false,
-    animate: c.animate !== false,
+    showLabels: asBool(c.showLabels, true),
+    animate: asBool(c.animate, true),
     animationDuration: clamp(numOf(c.animationDuration, 2), 0.4, 10),
-    loop: c.loop !== false,
+    loop: asBool(c.loop, true),
   };
 }

@@ -108,7 +108,6 @@ import {
   SpeakersEditor,
   EventScheduleEditor,
   EventCountdownEditor,
-  EventCountdownCardEditor,
   MeetingBookingEditor,
   SponsorsEditor,
   WorldMapEditor,
@@ -1526,15 +1525,15 @@ function customContentEditor(
     case "event-schedule":
       return <EventScheduleEditor {...editor} />;
     case "event-countdown":
-      return <EventCountdownEditor c={c} lang={lang} setContent={setContent} />;
+      return <EventCountdownEditor {...editor} />;
     case "event-countdown-card":
-      return <EventCountdownCardEditor c={c} lang={lang} setContent={setContent} />;
+      return <EventCountdownEditor {...editor} card />;
     case "meeting-booking":
-      return <MeetingBookingEditor c={c} lang={lang} setContent={setContent} />;
+      return <MeetingBookingEditor {...editor} />;
     case "event-sponsors":
       return <SponsorsEditor {...editor} />;
     case "world-map":
-      return <WorldMapEditor c={c} lang={lang} setContent={setContent} />;
+      return <WorldMapEditor {...editor} />;
   }
   return null;
 }

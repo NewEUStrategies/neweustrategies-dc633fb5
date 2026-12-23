@@ -3,7 +3,7 @@
 // social pobierane są z biblioteki (icon_library) z fallbackiem do Lucide.
 import { useRef, useState, type CSSProperties } from "react";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { safeImageUrl, safeUrl, sanitizeHtml } from "@/lib/sanitize";
+import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AppLink } from "@/components/atoms/AppLink";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
@@ -13,6 +13,7 @@ import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
 import { asNum, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { getStr, type Lang } from "./frame";
+import { RichText } from "./RichText";
 
 type SocialKey = "x" | "facebook" | "linkedin" | "instagram" | "youtube" | "website";
 
@@ -60,7 +61,7 @@ export function TeamMemberWidget({
   const name = getStr(c, "name");
   const position = localized(cRaw, "position", lang);
   const programLabel = localized(cRaw, "programLabel", lang);
-  const bio = sanitizeHtml(localized(cRaw, "bio", lang));
+  const bio = localized(cRaw, "bio", lang);
   const email = getStr(c, "email");
   const phone = getStr(c, "phone");
   const authorSlug = getStr(c, "authorSlug");
@@ -278,9 +279,9 @@ export function TeamMemberWidget({
               )}
 
               {bio && (
-                <div
+                <RichText
+                  html={bio}
                   className="cms-post-content prose prose-sm max-w-none text-foreground/90"
-                  dangerouslySetInnerHTML={{ __html: bio }}
                 />
               )}
 

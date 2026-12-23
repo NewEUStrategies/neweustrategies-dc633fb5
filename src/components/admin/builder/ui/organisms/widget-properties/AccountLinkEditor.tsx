@@ -130,7 +130,14 @@ export function AccountLinkEditor(props: EditorProps) {
       setContent={setContent}
     />
   );
-  const sizeField = (key: string, label: string, fallback: number, min: number, max: number, step = 1) => (
+  const sizeField = (
+    key: string,
+    label: string,
+    fallback: number,
+    min: number,
+    max: number,
+    step = 1,
+  ) => (
     <PropField label={text(label)}>
       <ClampedNumberInput
         value={typeof c[key] === "number" ? c[key] : fallback}
@@ -163,9 +170,7 @@ export function AccountLinkEditor(props: EditorProps) {
             mergeSection(all, section, change(all.filter(inSection))),
           );
         }}
-        titleOf={(item) =>
-          itemText(item, "label", lang) || kindName(item)
-        }
+        titleOf={(item) => itemText(item, "label", lang) || kindName(item)}
         create={() => newItem(section)}
         duplicate={(item) => ({ ...item, id: newItemId("i") })}
       >

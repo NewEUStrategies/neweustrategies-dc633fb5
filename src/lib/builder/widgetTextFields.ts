@@ -41,7 +41,7 @@ export const WIDGET_TEXT_FIELDS: Partial<Record<WidgetType, WidgetTextFieldSpec>
 
   // widget-view/TabsBlock.tsx - panel aktywnej zakładki (`html_*`).
   // UWAGA: `label_*` zakładki jest tekstem (przycisk), więc NIE wchodzi.
-  tabs: { arrays: [{ arrayKey: "items", fields: ["html"] }] },
+  tabs: { arrays: [{ arrayKey: "tabs", fields: ["html"] }] },
 
   // widget-view/SimpleWidgets.tsx (case "accordion") - odpowiedź `a_*` jest HTML,
   // pytanie `q_*` renderuje się jako tekst w <summary>, więc NIE wchodzi.

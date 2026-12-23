@@ -5,7 +5,7 @@
 // wejściowym stron bez tego widgetu. Ładowany przez rejestr lazyWidgets.
 import { useQuery } from "@tanstack/react-query";
 import type { WidgetNode, WidgetTypography } from "@/lib/builder/types";
-import { getStr, type Lang } from "./frame";
+import type { Lang } from "./frame";
 import type { LcpImage } from "@/lib/builder/aboveFold";
 import { SLIDER_RATIOS, SLIDER_ROUNDED_VALUES } from "@/lib/builder/sliderOptions";
 import { asOneOf } from "@/lib/content-model/contentValue";
@@ -53,7 +53,6 @@ function StoredSlidesSlider({ c, lang, widgetId, typography, lcp = false }: Slid
 function LatestPostsSlider({ c, lang, widgetId, typography, lcp = false }: SliderWidgetProps) {
   // Ten sam przełącznik co klucz zapytania (P3.7b, T2: wiersze bez zajawki, gdy wyłączona).
   const showExcerpt = sliderShowsExcerpt(c);
-  const ctaLabel = getStr(c, `cta_${lang}`) || getStr(c, "cta_pl") || "";
 
   // Shared with the SSR prefetch registry (lib/builder/prefetch), so the
   // streaming gate warms this exact cache entry and the slider ships as
@@ -111,8 +110,6 @@ function LatestPostsSlider({ c, lang, widgetId, typography, lcp = false }: Slide
       subtitle_pl: showExcerpt ? (p.excerpt_pl ?? "") : "",
       subtitle_en: showExcerpt ? (p.excerpt_en ?? p.excerpt_pl ?? "") : "",
       href: postHref(p),
-      cta_pl: ctaLabel,
-      cta_en: ctaLabel,
       author: author?.name ?? "",
       authorAvatar: author?.avatar ?? "",
       authorSlug: author?.slug ?? "",

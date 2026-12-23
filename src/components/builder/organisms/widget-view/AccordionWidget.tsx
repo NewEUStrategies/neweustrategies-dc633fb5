@@ -8,7 +8,7 @@
 // wyłącznie transfer JS na kliencie.
 import type { Json, WidgetNode } from "@/lib/builder/types";
 import { asOneOf, pickI18n } from "@/lib/content-model/contentValue";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { RichText } from "./RichText";
 
 const ACCORDION_VARIANTS = ["bordered", "separated", "minimal"] as const;
 
@@ -41,9 +41,9 @@ export function AccordionWidget({ content: c, lang }: AccordionWidgetProps) {
             <span>{pickI18n(it, "q", lang)}</span>
             <span className="text-muted-foreground group-open:rotate-180 transition">▾</span>
           </summary>
-          <div
+          <RichText
+            html={pickI18n(it, "a", lang)}
             className="px-4 pb-4 text-sm text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(pickI18n(it, "a", lang)) }}
           />
         </details>
       ))}

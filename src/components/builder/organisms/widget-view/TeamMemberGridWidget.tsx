@@ -36,7 +36,6 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { XIcon } from "@/components/atoms/XIcon";
@@ -55,6 +54,7 @@ import {
   ExternalLink,
 } from "@/lib/lucide-shim";
 import { getBool, getStr, type Lang } from "./frame";
+import { RichText } from "./RichText";
 import {
   TEAM_GRID_SOCIAL_LABEL,
   teamGridColumns,
@@ -400,19 +400,14 @@ function TeamMemberDialogBody({
           {(member.fullBio || member.bio) && (
             <TeamGridSection title={t("teamGrid.dialog.about")}>
               {member.fullBio ? (
-                <div
+                <RichText
+                  html={member.fullBio}
                   className="cms-post-content prose prose-sm max-w-none text-foreground/90"
-                  // Sanityzacja stoi TUTAJ, przy samym sinku, a nie w modelu:
-                  // `check:dangerous-html` wymaga dowodu w miejscu wstawienia,
-                  // bo odkażanie „gdzieś po drodze" nie daje się sprawdzić
-                  // statycznie i psuje się cicho przy drugim źródle pola.
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(member.fullBio) }}
                 />
               ) : (
                 // Skrót z kafelka jest WĘZŁEM TEKSTOWYM, nie HTML-em: pole
-                // `bio` nie przechodzi przez `sanitizeHtml`, więc wstawione
-                // przez `dangerouslySetInnerHTML` niosłoby surową treść pola
-                // prosto do DOM (i pokazywałoby markery przypisów dosłownie).
+                // `bio` nie ma formatowania, a markery przypisów pokazałyby się
+                // dosłownie.
                 <p className="text-sm leading-relaxed text-foreground/90">{member.bio}</p>
               )}
             </TeamGridSection>

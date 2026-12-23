@@ -19,7 +19,6 @@ import { PropField, ColorField } from "../../atoms";
 import { ClampedNumberInput } from "../../atoms/ClampedNumberInput";
 import { AdminDatePicker } from "@/components/admin/blocks/AdminDatePicker";
 import { IndexColorPreview } from "./IndexColorPreview";
-import { DisplayLivePreview } from "./DisplayLivePreview";
 import { AuthorDisplayControl } from "../../molecules/AuthorDisplayControl";
 import { TaxonomyPicker } from "./TaxonomyPicker";
 import { PostListPicker } from "./PostPicker";
@@ -406,9 +405,7 @@ export function PostListEditor({ c, lang, setContent, widgetType = "post-list" }
             <AuthorDisplayControl c={c} lang={lang} setContent={setContent} />
           </div>
         )}
-        <DisplayLivePreview c={c} lang={lang} />
       </PanelSection>
-      {/* anchor */}
 
       {/* ── Carousel ───────────────────────────────────────── */}
       {widgetType === "carousel" && <CarouselSection c={c} setContent={setContent} />}

@@ -1026,7 +1026,7 @@ export function renderSimpleWidget(
 
     case "copyright": {
       const txt = getStr(c, `text_${lang}`) || getStr(c, "text_pl");
-      const showYear = c.showYear !== false;
+      const showYear = asBool(c.showYear, true);
       const brand = getStr(c, "brand");
       return (
         <div className="text-xs text-muted-foreground text-center">
@@ -1304,7 +1304,7 @@ export function renderSimpleWidget(
         accentColor: isDark && rawAccent ? autoInvertColor(rawAccent, "dark") : rawAccent,
         durationMs: getNum(c, "durationMs", 1600),
         delayMs: getNum(c, "delayMs", 200),
-        loop: c.loop !== false,
+        loop: asBool(c.loop, true),
         linkBefore: toAnimatedHeadingLink(c.linkBefore),
         linkWhole: toAnimatedHeadingLink(c.linkWhole),
         linkHighlight: toAnimatedHeadingLink(c.linkHighlight),
@@ -1336,8 +1336,8 @@ export function renderSimpleWidget(
       const interval = getNum(c, "rotationInterval", 2200);
       const stagger = getNum(c, "staggerDurationMs", 30);
       const transitionMs = getNum(c, "transitionMs", 450);
-      const loop = c.loop !== false;
-      const auto = c.auto !== false;
+      const loop = asBool(c.loop, true);
+      const auto = asBool(c.auto, true);
       const Tag = trTag;
       const alignCls =
         trAlign === "center" ? "text-center" : trAlign === "right" ? "text-right" : "text-left";
@@ -1500,9 +1500,9 @@ export function renderSimpleWidget(
         .filter((l) => l.src || l.label);
       const rawSpeed = typeof c.speedSeconds === "number" ? c.speedSeconds : 40;
       const speed = Math.max(8, Math.min(180, rawSpeed));
-      const pauseOnHover = c.pauseOnHover !== false;
-      const fadeEdges = c.fadeEdges !== false;
-      const grayscale = c.grayscale !== false;
+      const pauseOnHover = asBool(c.pauseOnHover, true);
+      const fadeEdges = asBool(c.fadeEdges, true);
+      const grayscale = asBool(c.grayscale, true);
       if (logos.length === 0) {
         return (
           <div className="w-full rounded-[6px] border border-dashed border-border bg-muted/20 py-6 text-center text-xs text-muted-foreground">
@@ -1621,7 +1621,7 @@ export function renderSimpleWidget(
               textOf(p[`cta_${lang}`]) ||
               textOf(p.cta_pl) ||
               (lang === "en" ? "Choose" : "Wybierz");
-            const featured = !!p.featured;
+            const featured = asBool(p.featured, false);
             return (
               <div
                 key={i}

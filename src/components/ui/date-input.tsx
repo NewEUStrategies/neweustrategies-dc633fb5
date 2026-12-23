@@ -27,6 +27,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { TimeInput } from "@/components/ui/time-input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useFieldLabel } from "./fieldLabel";
 import "@/lib/i18n-datetime-picker";
 
 type DateInputProps = Omit<
@@ -144,6 +145,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(func
             }}
             className="platform-field platform-field--affix-end w-full min-w-0 border border-input bg-background text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
             {...props}
+            aria-labelledby={useFieldLabel(props)}
           />
           <span
             aria-hidden="true"

@@ -24,20 +24,70 @@ import { GLOBAL_COLOR_GROUPS, GLOBAL_COLOR_CATEGORIES } from "../globalColors";
 const IDENTICAL_IN_ENGLISH = new Set(["PLN (zł)"]);
 
 /**
- * Strings that read as Polish and therefore need an English counterpart.
- * Words that are spelled the same in English (data, link, menu, slug, limit,
- * url) are deliberately absent - they would flag genuinely English labels such
- * as "Link Color" or "Header - Icons & Menu".
+ * Napisy celowo takie same w obu językach: nazwy własne, terminy CSS i słowa
+ * wspólne obu językom. Lista jest JAWNA, bo zgadywanie „wygląda na polskie"
+ * po znakach diakrytycznych przepuszczało „Karty", „Odliczanie" czy „Zakres".
  */
-const PL_DIACRITIC = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
-const PL_WORDS =
-  /\b(aby|akcji|autor|autora|bez|brak|celu|czas|dane|dla|domyślnie|etykieta|firma|głos|ikona|ikony|imię|jest|karta|kolor|kolory|kolumny|komunikat|lewa|lewo|liczba|lista|mapa|między|nazwa|nie|obraz|obrazek|odstęp|opis|pole|pola|pozycja|prawa|prawo|przycisk|puste|rozmiar|siatka|sortowanie|strona|szerokość|tak|tekst|tło|treść|tytuł|ukryj|układ|użyj|wariant|wideo|widoczność|wpis|wpisu|wpisy|wybierz|wygląd|wysokość|zajawka|zdjęcie|źródło)\b/i;
+const SAME_IN_BOTH_LANGUAGES = new Set<string>([
+  "gradient",
+  "serif",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XS",
+  "Display",
+  "HTML",
+  "cover",
+  "contain",
+  "fill",
+  "none",
+  "auto",
+  "primary",
+  "outline",
+  "ghost",
+  "soft",
+  "ArrowRight…",
+  "masonry",
+  "Oceania",
+  "PL; DE; AT",
+  "main",
+  "Email",
+  "X",
+  "Facebook",
+  "LinkedIn",
+  "Instagram",
+  "YouTube",
+  "Webinar",
+  "Briefing",
+  "AMA",
+  "New European Strategies",
+  "X (URL)",
+  "brand",
+  "inline",
+  "Inline",
+  "Placeholder: LinkedIn",
+  // Podpowiedź pokazuje od razu oba warianty językowe.
+  "Polub to / Like",
+  "Obserwuj / Follow",
+  "Subskrybuj / Subscribe",
+  "Warte przeczytania / Worth reading",
+  // Przykładowy adres klubu.
+  "bezpieczenstwo-europy-srodkowo-wschodniej",
+]);
 
-function needsTranslation(s: string): boolean {
-  const v = s.trim();
-  if (v.length < 2) return false;
-  return PL_DIACRITIC.test(v) || PL_WORDS.test(v);
-}
+/** Zapis techniczny bez słów: liczba, proporcja, adres, kolor, znak. */
+const TECHNICAL =
+  /^([^\p{L}]*|https?:\/\/\S*|\/[a-z-]*(\?[a-z=]+)?|#[0-9a-f]{6}|var\(--[a-z-]+\))$/iu;
+
+const PL_DIACRITIC = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
+
+/**
+ * Nazwy kolorów globalnych są w źródle napisane PO ANGIELSKU, więc wpisu
+ * potrzebują tylko te nieliczne, które mają polskie znaki.
+ */
+const isEnglishSource = (value: string, origin: string): boolean =>
+  /^GLOBAL_COLOR_GROUPS\..*\.label$/.test(origin) && !PL_DIACRITIC.test(value);
 
 /** Every user-visible label the data modules hand to the editor. */
 function collectLabels(): Map<string, string> {
@@ -95,12 +145,20 @@ describe("builder data-module labels have English translations", () => {
     expect(labels.size).toBeGreaterThan(500);
   });
 
-  it("every Polish-looking label is translated", () => {
+  it("every label is translated or listed as identical in both languages", () => {
     const missing = [...labels.entries()]
-      .filter(([value]) => needsTranslation(value))
+      .filter(([value, origin]) => !isEnglishSource(value, origin))
+      .filter(([value]) => !TECHNICAL.test(value) && !SAME_IN_BOTH_LANGUAGES.has(value))
       .filter(([value]) => !(value in BUILDER_LABELS_EN))
       .map(([value, origin]) => `${origin}: ${JSON.stringify(value)}`);
     expect(missing, `untranslated builder labels:\n${missing.join("\n")}`).toEqual([]);
+  });
+
+  it("the identical-in-both list holds only labels that exist and have no entry", () => {
+    const stale = [...SAME_IN_BOTH_LANGUAGES].filter(
+      (value) => !labels.has(value) || value in BUILDER_LABELS_EN,
+    );
+    expect(stale).toEqual([]);
   });
 
   it("no translation entry is a leftover copy of the Polish source", () => {

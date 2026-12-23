@@ -7,5 +7,4 @@ export { Row } from "./Row";
 export { ColorInput } from "./ColorInput";
 export { NumberInput } from "./NumberInput";
 export { SidesInput } from "./SidesInput";
-export { ItemFrame } from "./ItemFrame";
 export { FocalPointPicker } from "./FocalPointPicker";

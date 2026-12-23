@@ -272,13 +272,12 @@ export function SectionLabelEditor({ c, lang, setContent }: Props) {
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {t("builder.sectionLabelEditor.variant")}
-          </span>
-          <span className="text-[10px] text-muted-foreground">
-            {SECTION_LABEL_VARIANTS.find((v) => v.value === variant)?.label}
-          </span>
+        {/* Nazwa wariantu pod etykietą: w wąskim panelu obok siebie zgniatały się nawzajem. */}
+        <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          {t("builder.sectionLabelEditor.variant")}
+        </div>
+        <div className="text-[10px] text-muted-foreground">
+          {bl(SECTION_LABEL_VARIANTS.find((v) => v.value === variant)?.label)}
         </div>
         <div className="grid grid-cols-2 gap-1.5 max-h-[420px] overflow-y-auto pr-1">
           {SECTION_LABEL_VARIANTS.map((v) => {

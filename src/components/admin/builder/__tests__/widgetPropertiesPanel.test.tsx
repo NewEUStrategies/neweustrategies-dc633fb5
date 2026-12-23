@@ -1104,24 +1104,17 @@ describe("WidgetProperties - wpisy odrzucane i angielski panel", () => {
     expect(node()?.content.descriptionSize).toBeUndefined();
   });
 
-  it("pole schematu poza własnym edytorem trafia do sekcji nadwyżkowej", () => {
-    // Własny edytor widgetu obsługuje wybrane pola schematu; te, których NIE
-    // obsłuży, muszą wylądować w sekcji zbiorczej - inaczej pole istniałoby
-    // w schemacie i w rendererze, a w panelu byłoby nieedytowalne.
-    renderPanel(makeWidget("world-map"));
-    expect(screen.getByText("builder.widgetProps.otherSettings")).toBeTruthy();
-  });
-
-  it("lista typów z sekcją nadwyżkową jest pilnowana", () => {
-    // Ta lista to nie ozdoba: każdy NOWY typ, który tu wskoczy, znaczy, że
-    // ktoś dopisał pole do schematu i zapomniał o edytorze.
+  it("żaden własny edytor nie zostawia pól schematu w sekcji zbiorczej", () => {
+    // Sekcja jest siatką bezpieczeństwa: pole, którego edytor nie rysuje, dalej
+    // da się ustawić. Typ, który tu wskoczy, znaczy, że ktoś dopisał pole do
+    // schematu i zapomniał o edytorze.
     const withLeftovers = WIDGETS.filter((w) => {
       const view = renderPanel(makeWidget(w.type));
       const found = !!screen.queryByText("builder.widgetProps.otherSettings");
       view.unmount();
       return found;
     }).map((w) => w.type);
-    expect(withLeftovers).toEqual(["world-map"]);
+    expect(withLeftovers).toEqual([]);
     // Jawny limit: ten jeden test montuje panel treści dla KAŻDEGO typu
     // widgetu (ponad sto renderów). Pod pełną suitą przekraczał domyślne 5 s.
   }, 30_000);

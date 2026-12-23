@@ -41,17 +41,17 @@ export function SliderEditor(props: EditorProps) {
     t(`builder.sliderEditor.${key}`, values);
   // Bez własnego ustawienia obowiązują karuzele motywu - jak w `SliderRender`.
   const { data: themeCarousel = CAROUSEL_DEFAULTS } = useCarouselDefaults();
-  // Liczby czytane jak na stronie: także zapisane napisem i spoza zakresu.
-  const shown = {
-    ...c,
-    limit: asNumInRange(c.limit, 5, 1, 20),
-    columns: Math.round(asNumInRange(c.columns, 3, 1, 4)),
-    intervalMs: Math.max(1500, asNum(c.intervalMs, themeCarousel.intervalMs)),
-    overlayOpacity: asNumInRange(c.overlayOpacity, 0.45, 0, 1),
-  };
-  const field = (schema: SchemaField) => (
-    <SchemaFieldControl field={schema} lang={lang} content={shown} setContent={setContent} />
+  const field = (schema: SchemaField, content: EditorProps["c"] = c) => (
+    <SchemaFieldControl field={schema} lang={lang} content={content} setContent={setContent} />
   );
+  // Liczba czytana jak na stronie: także zapisana napisem i spoza zakresu.
+  const number = (
+    schema: Omit<SchemaField, "type"> & { default: number; min: number; max: number },
+  ) =>
+    field(
+      { ...schema, type: "number" },
+      { [schema.key]: asNumInRange(c[schema.key], schema.default, schema.min, schema.max) },
+    );
   const select = (key: string, label: string, values: readonly string[], fallback: string) =>
     field({
       key,
@@ -100,9 +100,8 @@ export function SliderEditor(props: EditorProps) {
         </ItemList>
       ) : (
         <>
-          {field({
+          {number({
             key: "limit",
-            type: "number",
             label: text("slidesCount"),
             min: 1,
             max: 20,
@@ -136,9 +135,8 @@ export function SliderEditor(props: EditorProps) {
       <PanelSection id="content.slider.variant" title={text("variant")}>
         <VariantGrid {...props} variant={variant} />
         {variant === "multi-card"
-          ? field({
+          ? number({
               key: "columns",
-              type: "number",
               label: text("columnsDesktop"),
               hint: text("responsiveHint"),
               min: 1,
@@ -164,10 +162,14 @@ export function SliderEditor(props: EditorProps) {
       </PanelSection>
 
       <PanelSection id="content.behaviour" title={text("behaviour")}>
-        {field({ key: "autoplay", type: "bool", label: text("autoplay"), default: themeCarousel.autoplay })}
         {field({
+          key: "autoplay",
+          type: "bool",
+          label: text("autoplay"),
+          default: themeCarousel.autoplay,
+        })}
+        {number({
           key: "intervalMs",
-          type: "number",
           label: text("interval"),
           min: 1500,
           max: 20000,
@@ -179,9 +181,8 @@ export function SliderEditor(props: EditorProps) {
       <PanelSection id="content.appearance" title={text("appearance")}>
         {select("ratio", "ratio", SLIDER_RATIOS, "16/9")}
         {select("rounded", "rounded", SLIDER_ROUNDED_VALUES, "md")}
-        {field({
+        {number({
           key: "overlayOpacity",
-          type: "number",
           label: text("overlay"),
           hint: text("overlayHint"),
           min: 0,
@@ -277,7 +278,7 @@ function SlideFields({
     <>
       <PropField label={text("bindPost")} hint={text("bindPostHint")}>
         <PostPicker
-          value={postId || undefined}
+          value={postId}
           onChange={(id) => onChange((current) => ({ ...current, postId: id }))}
           lang={lang}
         />

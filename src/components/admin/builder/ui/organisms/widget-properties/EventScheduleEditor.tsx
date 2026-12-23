@@ -244,7 +244,6 @@ function SpeakerFields({ item: speaker, onChange, lang }: ItemEditorProps) {
       <PropField label={text("profile")} hint={text("profileHint")}>
         <ProfilePicker
           value={asStr(speaker.userId)}
-          lang={lang}
           onPick={(hit) =>
             onChange((current) => ({
               ...current,

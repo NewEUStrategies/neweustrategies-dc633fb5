@@ -9,8 +9,8 @@
 // tabindex), a strzałki (poziomo Lewo/Prawo, pionowo Góra/Dół) z Home/End
 // przenoszą fokus i wybór. ID z `useId` są takie same w SSR i po hydratacji.
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
+import { RichText } from "./RichText";
 
 type Lang = "pl" | "en";
 type Orientation = "horizontal" | "vertical";
@@ -110,13 +110,13 @@ export function TabsBlock({
   // min-w-0 + overflow-wrap: treść panelu łamie wiersze zamiast wystawać
   // poza ekran na mobile (żadnego poziomego przycinania tekstu).
   const panel = (
-    <div
+    <RichText
+      html={cur[`html_${lang}`] || cur.html_pl || ""}
       id={panelId}
       role="tabpanel"
       aria-labelledby={tabId(safe)}
       tabIndex={0}
       className="prose prose-sm w-full max-w-full min-w-0 overflow-x-auto break-words [overflow-wrap:anywhere] [&_*]:max-w-full [&_*]:text-inherit [&_iframe]:w-full [&_img]:h-auto"
-      dangerouslySetInnerHTML={{ __html: sanitizeHtml(cur[`html_${lang}`] || cur.html_pl || "") }}
     />
   );
 

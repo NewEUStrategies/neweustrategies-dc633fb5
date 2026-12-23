@@ -350,9 +350,7 @@ export function RatedListEditor(props: EditorProps) {
             <ColorField
               value={txt("numberColorDark")}
               inheritedValue={
-                numColor
-                  ? autoInvertColor(numColor, "dark")
-                  : "var(--td-li-dark, rgb(250,147,70))"
+                numColor ? autoInvertColor(numColor, "dark") : "var(--td-li-dark, rgb(250,147,70))"
               }
               onChange={(v) => setContent("numberColorDark", (v ?? "") as Json)}
             />
@@ -687,9 +685,7 @@ export function RatedListEditor(props: EditorProps) {
         title={t("builder.ratedListEditor.spacing")}
         defaultOpen={false}
       >
-        <PropField
-          label={t("builder.ratedListEditor.itemSpacing", { val: itemSpacing })}
-        >
+        <PropField label={t("builder.ratedListEditor.itemSpacing", { val: itemSpacing })}>
           <Input
             type="range"
             min={0}
@@ -700,9 +696,7 @@ export function RatedListEditor(props: EditorProps) {
             className="h-6"
           />
         </PropField>
-        <PropField
-          label={t("builder.ratedListEditor.itemPadding", { val: itemPadding })}
-        >
+        <PropField label={t("builder.ratedListEditor.itemPadding", { val: itemPadding })}>
           <Input
             type="range"
             min={0}

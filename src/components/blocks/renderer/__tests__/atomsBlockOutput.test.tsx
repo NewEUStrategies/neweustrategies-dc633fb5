@@ -310,7 +310,7 @@ describe("HTML, separator, callout, przycisk, odstęp i znaczniki", () => {
     expect(getByText(/Uwaga/).textContent).toBe("Uwaga\nlinia 2");
   });
 
-  it("przycisk bez etykiety znika, a niebezpieczny link zamienia się na „#”", () => {
+  it("przycisk bez etykiety znika, a bez bezpiecznego adresu nie udaje linku", () => {
     const { container, getByRole } = draw([
       { id: "a", type: "button", data: { href: "/nic" } },
       {
@@ -319,10 +319,12 @@ describe("HTML, separator, callout, przycisk, odstęp i znaczniki", () => {
         data: { label: "Kliknij", href: "javascript:alert(1)", variant: "outline" },
       },
       { id: "c", type: "button", data: { label: "Duch", variant: "ghost" } },
+      { id: "d", type: "button", data: { text: "Z dawnego importu", href: "/raport" } },
     ]);
-    expect(container.querySelectorAll("a")).toHaveLength(2);
-    expect(getByRole("link", { name: "Kliknij" }).getAttribute("href")).toBe("#");
-    expect(getByRole("link", { name: "Duch" }).getAttribute("href")).toBe("#");
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(getByRole("link", { name: "Z dawnego importu" }).getAttribute("href")).toBe("/raport");
+    expect(container.textContent).toContain("Kliknij");
+    expect(container.textContent).toContain("Duch");
   });
 
   it("odstęp przycina wysokość do 4-400 px i jest ukryty przed czytnikami", () => {

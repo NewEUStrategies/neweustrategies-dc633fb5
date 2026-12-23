@@ -156,8 +156,8 @@ async function publicOutput(type: WidgetType, content: WidgetContent): Promise<s
 
 /**
  * Czy obie treści dają tę samą stronę. Pojedynczy render bywa stanem
- * przejściowym (mapa dociąga geometrię, karuzela przesuwa pasek postępu),
- * więc różnica liczy się dopiero, gdy się powtarza.
+ * przejściowym (mapa dociąga geometrię), więc różnica liczy się dopiero, gdy
+ * się powtarza.
  */
 async function sameOutput(type: WidgetType, a: WidgetContent, b: WidgetContent): Promise<boolean> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -177,6 +177,8 @@ const without = (content: WidgetContent, fields: ReadonlyArray<SchemaField>): Wi
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-01T10:00:00Z") });
   vi.spyOn(Math, "random").mockReturnValue(0.5);
+  // Klatki animacji zależą od zegara, więc dwa rendery nigdy nie byłyby równe.
+  vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
 });
 afterEach(() => {
   cleanup();
@@ -187,8 +189,22 @@ afterEach(() => {
 /** Skrót „wybierz kraj" uzupełnia współrzędne i sam niczego nie zapisuje. */
 const SHORTCUT = /id="wm-\d+-(start|end)-country"/;
 
-/** Listy panelu, które nie pokazują żadnej ze swoich opcji. */
-function emptySelects(type: WidgetType, content: WidgetContent): string[] {
+/**
+ * Kontrolki we własnym `<label>`, które mimo to noszą nazwę całego pola -
+ * czytnik ekranu czytał wtedy cztery przełączniki pod jedną nazwą.
+ */
+function misnamedControls(panel: HTMLElement): string[] {
+  return [...panel.querySelectorAll<HTMLElement>("label [aria-labelledby]")]
+    .filter((control) => {
+      const own = control.closest("label");
+      const name = control.getAttribute("aria-labelledby") ?? "";
+      return !own?.contains(panel.ownerDocument.getElementById(name));
+    })
+    .map((control) => `cudza nazwa: ${control.closest("label")?.textContent}`);
+}
+
+/** Listy bez wybranej opcji i kontrolki z cudzą nazwą. */
+function panelProblems(type: WidgetType, content: WidgetContent): string[] {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
     <QueryClientProvider client={client}>
@@ -201,16 +217,17 @@ function emptySelects(type: WidgetType, content: WidgetContent): string[] {
       </WidgetGateRouter>
     </QueryClientProvider>,
   );
-  const empty = [...container.querySelectorAll<HTMLElement>("[data-shown]")]
+  const blank = [...container.querySelectorAll<HTMLElement>("[data-shown]")]
     .filter((list) => {
       const options = [...list.querySelectorAll("option")];
       const shown = options.find((o) => o.value === list.dataset.shown);
       return options.length > 0 && !shown?.textContent?.trim() && !SHORTCUT.test(list.innerHTML);
     })
     .map((list) => `${list.dataset.shown}: ${list.innerHTML.slice(0, 160)}`);
+  const problems = [...blank, ...misnamedControls(container)];
   cleanup();
   client.clear();
-  return empty;
+  return problems;
 }
 
 describe("listy wyboru w panelu widgetu", () => {
@@ -218,7 +235,7 @@ describe("listy wyboru w panelu widgetu", () => {
     const schema = WIDGET_SCHEMAS[def.type] ?? [];
     const selects = schema.filter((f) => f.type === "select");
 
-    it(`${def.type}: żadna widoczna lista nie jest pusta`, () => {
+    it(`${def.type}: żadna widoczna lista nie jest pusta, a kontrolki mają własne nazwy`, () => {
       const unset = without(def.defaults(), selects);
       for (const content of [def.defaults(), unset]) {
         const blank = selects
@@ -229,7 +246,7 @@ describe("listy wyboru w panelu widgetu", () => {
           })
           .map((f) => f.key);
         expect(blank).toEqual([]);
-        expect(emptySelects(def.type, content)).toEqual([]);
+        expect(panelProblems(def.type, content)).toEqual([]);
       }
     });
 

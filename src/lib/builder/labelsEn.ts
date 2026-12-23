@@ -11,8 +11,8 @@
 // string doubles as the translation key and this module supplies the English
 // side. `builderLabel()` falls back to the Polish source when no translation
 // exists, so an untranslated label degrades to today's behaviour instead of
-// rendering an empty control. `labelsEn.test.ts` fails the build when a
-// Polish-looking label has no entry here.
+// rendering an empty control. `labelsEn.test.ts` fails the build when a label
+// has no entry here and is not listed there as identical in both languages.
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -790,7 +790,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   średnie: "medium",
   duży: "large",
   duże: "large",
-  "M (domyślny)": "M (default)",
   lewo: "left",
   środek: "center",
   Środek: "Center",
@@ -1507,6 +1506,44 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Wyłączone również przy systemowym ograniczeniu animacji.":
     "Also off when the system asks for reduced motion.",
   "Powiększ kartę pod kursorem": "Scale the card on hover",
+
+  // ------------------------------- napisy bez polskich znaków diakrytycznych
+  "z opcji motywu (wg znacznika)": "from theme options (by tag)",
+  ramka: "frame",
+  'Liczby rozdzielone ";" lub nowymi liniami, np. "58; 61; 60; 64".':
+    'Numbers separated by ";" or new lines, e.g. "58; 61; 60; 64".',
+  Darowizna: "Donation",
+  "Placeholder: Temat": "Placeholder: Subject",
+  "/about lub https://…": "/about or https://…",
+  "21:9 (panorama)": "21:9 (panoramic)",
+  "np. 12K": "e.g. 12K",
+  "np. km": "e.g. km",
+  "Adres karty": "Card link",
+  "Stanowisko / rola": "Position / role",
+  "np. EKSPERT": "e.g. EXPERT",
+  "Linkuj nazwisko do profilu publicznego": "Link the name to the public profile",
+  "Portal klienta": "Customer portal",
+  "Numer transakcji": "Transaction number",
+  "Brief projektu": "Project brief",
+  "Widoczne karty (3-7, nieparzyste)": "Visible cards (3-7, odd)",
+  "Dyskusje w klubach": "Club discussions",
+  Zakres: "Range",
+  Minione: "Past",
+  Wszystkie: "All",
+  Rodzaj: "Kind",
+  Stacjonarne: "In person",
+  Hybrydowe: "Hybrid",
+  Karty: "Cards",
+  "Chip odliczania (za X dni)": "Countdown chip (in X days)",
+  Opcje: "Options",
+  "Badge rodzaju": "Kind badge",
+  "Licznik zapisanych (RSVP)": "Sign-up counter (RSVP)",
+  "#B85410 lub var(--brand)": "#B85410 or var(--brand)",
+  "Numer pozycji": "Item number",
+  "Kierunek animacji": "Animation direction",
+  "Pionowy (slide)": "Vertical (slide)",
+  "Poziomy (marquee)": "Horizontal (marquee)",
+  "LinkedIn - wymagane?": "LinkedIn - required?",
 };
 
 /**

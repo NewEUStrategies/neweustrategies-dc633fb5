@@ -247,7 +247,7 @@ function EntityPicker({
     enabled: q.trim().length >= 2,
     staleTime: 30_000,
     queryFn: async () => {
-      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PagePicker`.
+      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PostPicker`.
       const term = escapeLike(q.trim());
       if (term.length < 2) return [];
       const { data } = await supabase

@@ -45,4 +45,4 @@ export function itemAction(
 
 /** Tytuły pozycji po kolei, także zagnieżdżonych. */
 export const itemTitles = (): string[] =>
-  Array.from(document.querySelectorAll("li [aria-expanded]"), (b) => b.textContent ?? "");
+  Array.from(document.querySelectorAll("li button[aria-expanded]"), (b) => b.textContent ?? "");

@@ -6,11 +6,12 @@
 // z rendererem - zmiana w panelu widoczna jest natychmiast w podglądzie.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
-import { safeUrl, sanitizeHtml } from "@/lib/sanitize";
+import { safeUrl } from "@/lib/sanitize";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import { getStr, getNum, type Lang } from "./frame";
+import { RichText } from "./RichText";
 
 interface Item {
   icon?: string;
@@ -152,12 +153,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
       onBlurCapture={() => (pausedRef.current = false)}
     >
       {title && <h3 className="font-display mb-2 mt-0 text-foreground">{title}</h3>}
-      {desc && (
-        <p
-          className="cms-post-excerpt max-w-2xl mx-auto mb-6"
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(desc) }}
-        />
-      )}
+      {desc && <RichText html={desc} className="cms-post-excerpt max-w-2xl mx-auto mb-6" />}
 
       <div className="relative" style={{ width: "100%", maxWidth: size, height: containerHeight }}>
         {/* Circle / semicircle */}
@@ -206,12 +202,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
             style={{ animationDuration: "260ms" }}
           >
             {activeTitle && <h4 className="font-display text-foreground m-0">{activeTitle}</h4>}
-            {activeDesc && (
-              <p
-                className="cms-post-excerpt mt-2 mb-0"
-                dangerouslySetInnerHTML={{ __html: sanitizeHtml(activeDesc) }}
-              />
-            )}
+            {activeDesc && <RichText html={activeDesc} className="cms-post-excerpt mt-2 mb-0" />}
           </div>
         </div>
 

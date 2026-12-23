@@ -89,8 +89,6 @@ export type SliderItem = {
   subtitle_pl?: string;
   subtitle_en?: string;
   href?: string;
-  cta_pl?: string;
-  cta_en?: string;
   category_pl?: string;
   category_en?: string;
   categoryColor?: string;

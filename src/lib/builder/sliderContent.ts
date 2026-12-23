@@ -30,15 +30,11 @@ export function storedSlide(raw: Record<string, unknown>): SliderItem {
     subtitle_pl: asStr(raw.subtitle_pl),
     subtitle_en: asStr(raw.subtitle_en),
     href: asStr(raw.href),
-    cta_pl: asStr(raw.cta_pl),
-    cta_en: asStr(raw.cta_en),
     category_pl: asStr(raw.category_pl),
     category_en: asStr(raw.category_en),
     categoryColor: asStr(raw.categoryColor),
     author: asStr(raw.author),
-    // Awatar i slug autora nie mają własnych kontrolek (pochodzą z podpiętego
-    // wpisu), ale muszą przetrwać mapowanie - inaczej każda edycja slajdu
-    // kasowała je z dokumentu.
+    // Awatar i slug autora nie mają własnych pól w panelu - pochodzą z wpisu.
     authorAvatar: asStr(raw.authorAvatar),
     authorSlug: asStr(raw.authorSlug),
     readTime: asStr(raw.readTime),

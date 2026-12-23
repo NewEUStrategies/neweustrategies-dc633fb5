@@ -13,7 +13,7 @@ import { XIcon } from "@/components/atoms/XIcon";
 import { Facebook, Linkedin, Globe, Instagram, Youtube, Mail } from "@/lib/lucide-shim";
 import { profileHref } from "@/lib/profile/profileHref";
 import { localizedPath } from "@/lib/i18n/localePath";
-import { asStr, pickI18n } from "@/lib/content-model/contentValue";
+import { asBool, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { getStr, type Lang } from "./frame";
 
 type SocialKey = "x" | "facebook" | "linkedin" | "instagram" | "youtube" | "website";
@@ -64,8 +64,8 @@ export function AuthorProfileCardWidget({ node, lang }: { node: WidgetNode; lang
   const description = localized(cRaw, "description", lang);
   const eyebrow = localized(cRaw, "eyebrow", lang);
   const authorSlug = getStr(c, "authorSlug");
-  const showSocials = cRaw.showSocials !== false;
-  const showProfileLink = cRaw.showProfileLink !== false;
+  const showSocials = asBool(cRaw.showSocials, true);
+  const showProfileLink = asBool(cRaw.showProfileLink, true);
   const email = getStr(c, "email").trim();
 
   const socials: ProfileCardSocial[] = [];

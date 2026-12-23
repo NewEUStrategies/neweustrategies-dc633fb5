@@ -12,7 +12,7 @@ import { looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
 import { decorateCmsStatusIcons } from "@/lib/content/cmsInlineIcons";
 import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
-import { bool, link, num, sanitize, str, strList } from "./data";
+import { bool, num, sanitize, str, strList } from "./data";
 import { blockPaletteVar } from "@/lib/blocks/variants";
 
 /**

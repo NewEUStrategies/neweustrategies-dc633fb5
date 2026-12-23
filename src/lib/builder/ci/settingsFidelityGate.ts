@@ -42,6 +42,8 @@ export const WIDGET_PROBE_STATES: Partial<Record<WidgetType, ReadonlyArray<Widge
   "event-countdown-card": [
     { label: "mode=event", patch: { mode: "event", eventId: "stub-event" } },
   ],
+  // Czas pozycji w kole ma znaczenie tylko przy automatycznym obrocie.
+  "interactive-circle": [{ label: "autoplay=on", patch: { autoplay: "on" } }],
   // Mega menu: szerokość "fixed" odsłania suwak szerokości w px.
   "mega-menu": [{ label: "width=fixed", patch: { width: "fixed", widthPx: 900 } }],
   // Slider: samo `source: "manual"` NIE WYSTARCZA - `sliderUsesPostsSource`

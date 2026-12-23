@@ -159,7 +159,7 @@ export const DATAVIZ_SSR_WIDTH_PX = 720;
 /** = `REGION_ASPECT_FALLBACK` (`src/lib/charts/geoAspect.ts`); klucz spoza listy = Europa. */
 export const DATAVIZ_REGION_ASPECT: Readonly<Record<string, number>> = {
   europe: 825 / 960,
-  world: 427 / 960,
+  world: 433 / 960,
   africa: 876 / 960,
   asia: 925 / 960,
   "north-america": 814 / 960,

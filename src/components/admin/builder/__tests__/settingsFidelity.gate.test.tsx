@@ -60,6 +60,13 @@ vi.mock(
   () => import("@/test/eagerWidgetChunks"),
 );
 
+// Zwinięta grupa nie rysuje swoich pól, więc jej ustawienia wyglądałyby na
+// nieobecne w panelu. Bramka mierzy wszystkie grupy otwarte.
+vi.mock("@/components/admin/editor-panel/panelSections", async () => {
+  const { openPanelSectionsStub } = await import("@/test/editorPanel");
+  return openPanelSectionsStub();
+});
+
 /**
  * Stan widza przełączany między próbkami.
  *

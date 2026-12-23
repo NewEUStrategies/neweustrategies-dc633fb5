@@ -71,7 +71,7 @@ describe("tabela", () => {
 });
 
 describe("przyciski i ikony społecznościowe", () => {
-  it("grupa przycisków pomija pozycje bez etykiety i neutralizuje niebezpieczne linki", () => {
+  it("grupa przycisków pomija pozycje bez etykiety i nie linkuje bez bezpiecznego adresu", () => {
     const { container, getByRole } = draw([
       { id: "e", type: "buttons", data: { items: [] } },
       {
@@ -88,10 +88,9 @@ describe("przyciski i ikony społecznościowe", () => {
         },
       },
     ]);
-    expect(container.querySelectorAll("a")).toHaveLength(3);
+    expect(container.querySelectorAll("a")).toHaveLength(1);
     expect(getByRole("link", { name: "Zapisz się" }).getAttribute("href")).toBe("/newsletter");
-    expect(getByRole("link", { name: "Zło" }).getAttribute("href")).toBe("#");
-    expect(getByRole("link", { name: "Domyślny" }).getAttribute("href")).toBe("#");
+    expect(container.textContent).toBe("Zapisz sięZłoDomyślny");
   });
 
   it("ikony: nazwa platformy jako etykieta, pominięte wpisy bez bezpiecznego adresu", () => {

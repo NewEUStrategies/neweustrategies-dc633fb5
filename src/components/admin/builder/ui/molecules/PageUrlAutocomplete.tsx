@@ -37,7 +37,7 @@ export function PageUrlAutocomplete({ value, onChange, placeholder, lang, classN
     enabled: open,
     staleTime: 30_000,
     queryFn: async (): Promise<Hit[]> => {
-      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PagePicker`.
+      // Osłona filtra `.or()` (przecinek, nawias, `%`/`*`) - jak w `PostPicker`.
       const q = escapeLike(search.trim());
       const titleCol = lang === "en" ? "title_en" : "title_pl";
       const [pagesRes, postsRes] = await Promise.all([

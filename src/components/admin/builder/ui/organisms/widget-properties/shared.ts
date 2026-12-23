@@ -48,9 +48,9 @@ export function saveNestedItems(key: string, changeItem: (next: (item: Item) => 
     changeItem((item) => ({ ...item, [key]: change(itemsOf(item, key)) }));
 }
 
-/** Tekst pozycji w edytowanym języku; bez tłumaczenia - polski, jak na stronie. */
+/** Tekst pozycji w edytowanym języku; bez tłumaczenia - ten, który jest, jak na stronie. */
 export function itemText(item: Item, key: string, lang: "pl" | "en"): string {
-  const texts = [item[`${key}_${lang}`], item[`${key}_pl`], item[key]];
+  const texts = [item[`${key}_${lang}`], item[`${key}_pl`], item[`${key}_en`], item[key]];
   return texts.find((text): text is string => typeof text === "string" && text !== "") ?? "";
 }
 

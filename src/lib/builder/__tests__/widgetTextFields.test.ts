@@ -5,11 +5,12 @@
 // na `<sup class="fn-ref">…</sup>`. Pole renderowane jako węzeł tekstowy React
 // pokaże ten znacznik DOSŁOWNIE - czytelnik zobaczy `<sup class="fn-ref">…`
 // jako tekst na stronie. Mapa raz już rozjechała się w obie strony (obejmowała
-// etykiety przycisków i nazwy osób, a pomijała `tabs.items[].html` oraz
+// etykiety przycisków i nazwy osób, a pomijała `tabs.tabs[].html` oraz
 // `accordion.items[].a`), więc lista jest tu zamrożona wprost - dopisanie
 // widgetu wymaga świadomej zmiany testu razem z odsyłaczem do miejsca renderu.
 import { describe, it, expect } from "vitest";
 import { WIDGET_TEXT_FIELDS, localizedKeys } from "@/lib/builder/widgetTextFields";
+import { WIDGET_MAP } from "@/lib/builder/registry";
 import { processWidgetFootnotes } from "@/lib/footnotes";
 import type { WidgetNode, WidgetType } from "@/lib/builder/types";
 
@@ -45,7 +46,7 @@ describe("WIDGET_TEXT_FIELDS - niezmiennik 'tylko pola HTML'", () => {
       arrayKey: "items",
       fields: ["a"],
     });
-    expect(WIDGET_TEXT_FIELDS.tabs?.arrays?.[0]).toEqual({ arrayKey: "items", fields: ["html"] });
+    expect(WIDGET_TEXT_FIELDS.tabs?.arrays?.[0]).toEqual({ arrayKey: "tabs", fields: ["html"] });
     expect(WIDGET_TEXT_FIELDS["team-member"]?.scalar).toEqual(["bio"]);
     // Siatka trzyma osoby w kolekcji, więc pole jest `members[].fullBio` -
     // a NIE `bio`, który na kafelku jest węzłem tekstowym.
@@ -56,6 +57,21 @@ describe("WIDGET_TEXT_FIELDS - niezmiennik 'tylko pola HTML'", () => {
       scalar: ["desc"],
       arrays: [{ arrayKey: "items", fields: ["desc"] }],
     });
+  });
+
+  it("wskazuje kolekcje i pola, które widget naprawdę ma w treści", () => {
+    // Mapa podawała `tabs.items`, a zakładki leżą pod `tabs.tabs`: przypisy
+    // w zakładkach pokazywały się na stronie jako surowe „[fn]…[/fn]".
+    for (const [type, spec] of Object.entries(WIDGET_TEXT_FIELDS)) {
+      const content = WIDGET_MAP[type as WidgetType].defaults() as Record<string, unknown>;
+      for (const { arrayKey, fields } of spec.arrays ?? []) {
+        const items = content[arrayKey];
+        if (!Array.isArray(items)) throw new Error(`widget „${type}” nie ma listy „${arrayKey}”`);
+        for (const [item, field] of items.flatMap((i) => fields.map((f) => [i, f] as const))) {
+          expect(item, `${type}.${arrayKey}[]`).toHaveProperty(`${field}_pl`);
+        }
+      }
+    }
   });
 
   it("NIE obejmuje widgetów renderujących tekst (inaczej znacznik byłby widoczny)", () => {
@@ -98,10 +114,10 @@ describe("pre-pass respektuje niezmiennik w praktyce", () => {
 
   it("body zakładki JEST rozwijane (pole HTML)", () => {
     const w = widget("tabs", {
-      items: [{ label_pl: "Pierwsza", html_pl: "<p>Treść[fn] nota zakładki [/fn]</p>" }],
+      tabs: [{ label_pl: "Pierwsza", html_pl: "<p>Treść[fn] nota zakładki [/fn]</p>" }],
     });
     const { widget: out, notes } = processWidgetFootnotes(w, "pl");
-    const items = (out.content as unknown as { items: Array<Record<string, string>> }).items;
+    const items = (out.content as unknown as { tabs: Array<Record<string, string>> }).tabs;
 
     expect(items[0].html_pl).toContain('class="fn-ref"');
     expect(items[0].html_pl).toContain("[1]");

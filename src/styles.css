@@ -4307,6 +4307,26 @@ input.icon-input-with-action {
   list-style-type: lower-alpha;
 }
 
+/* Krótki tekst z formatowaniem w widgecie (`RichText`): znaczniki list daje
+   `.cms-rich-content`, rozmiar pisma idzie z otoczenia (np. `text-sm` akordeonu),
+   a nie z `[data-builder-renderer] :is(p, li)`. */
+.cms-widget-richtext > :is(p, div, blockquote) + *,
+.cms-widget-richtext > * + :is(p, div, blockquote) {
+  margin-top: 0.75em;
+}
+.cms-widget-richtext a {
+  text-decoration: underline;
+}
+.cms-widget-richtext blockquote {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--border);
+  font-style: italic;
+}
+[data-builder-renderer] .cms-widget-richtext :is(p, li, blockquote) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 /* Chrome autofill: kill the blue/yellow background + inner shadow that some
    themes paint on inputs after the browser fills in credentials. */
 :where(input):-webkit-autofill,

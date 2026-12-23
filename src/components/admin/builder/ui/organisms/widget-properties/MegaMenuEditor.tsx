@@ -11,6 +11,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
+import { FIXED_MENU_WIDTH_PX } from "@/components/megaMenu/MegaMenu";
 import { supabase } from "@/integrations/supabase/client";
 import type { SchemaField } from "@/lib/builder/schemas";
 import { asNum, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
@@ -29,8 +30,6 @@ import {
 } from "./shared";
 
 const ASPECTS = ["16/10", "16/9", "4/3", "1/1", "3/4"] as const;
-
-const DEFAULT_WIDTH_PX = 1140;
 
 const newLink = () => ({ label_pl: "Nowy link", label_en: "New link", href: "" });
 
@@ -115,12 +114,12 @@ export function MegaMenuEditor(props: EditorProps) {
             min: 320,
             max: 1920,
             step: 20,
-            default: DEFAULT_WIDTH_PX,
+            default: FIXED_MENU_WIDTH_PX,
           }}
           lang={lang}
-          content={{ widthPx: asNum(c.widthPx, DEFAULT_WIDTH_PX) }}
+          content={{ widthPx: asNum(c.widthPx, FIXED_MENU_WIDTH_PX) }}
           // Strona nie ma zapasu dla pustej szerokości, więc pole jej nie zapisuje.
-          setContent={(key, value) => setContent(key, value ?? DEFAULT_WIDTH_PX)}
+          setContent={(key, value) => setContent(key, value ?? FIXED_MENU_WIDTH_PX)}
         />
       ) : null}
     </div>

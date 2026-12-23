@@ -22,6 +22,9 @@ export { normalizeFeatured, type MegaMenuFeatured } from "@/components/megaMenu/
 /** Visual layout of the desktop dropdown panel. */
 export type MegaMenuLayout = "classic" | "showcase";
 
+/** Szerokość „stała” bez zapisanej wartości; tę samą liczbę pokazuje panel. */
+export const FIXED_MENU_WIDTH_PX = 1140;
+
 export interface MegaMenuConfig {
   trigger_pl?: string;
   trigger_en?: string;
@@ -131,8 +134,12 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
         ? ""
         : "left-1/2 -translate-x-1/2 w-[min(1140px,calc(100vw-32px))]";
   const widthStyle =
-    config.width === "fixed" && config.widthPx && config.widthPx > 200
-      ? { width: `${config.widthPx}px`, left: "50%", transform: "translateX(-50%)" }
+    config.width === "fixed"
+      ? {
+          width: `${config.widthPx && config.widthPx > 200 ? config.widthPx : FIXED_MENU_WIDTH_PX}px`,
+          left: "50%",
+          transform: "translateX(-50%)",
+        }
       : undefined;
 
   return (
