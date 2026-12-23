@@ -2,7 +2,8 @@
 //
 // Arkusze i generatory CSS mają reguły na `h2` (typografia nagłówków widgetów,
 // skala motywu, interlinia z „Rozmiarów czcionek", most kolorów globalnych z
-// hoverem, kolor nagłówków sekcji, admin). Każda z nich omija `.cms-sl`, więc:
+// hoverem, kolor nagłówków sekcji). Każda z nich omija `.cms-sl`, a zwarta
+// typografia panelu - całe ramki widgetów, więc:
 //  1. w kontekstach buildera tytuł `h2` pasuje do DOKŁADNIE tych samych reguł
 //     co dawny `span` (porównanie na poziomie reguły: lista selektorów reguły
 //     ma jedne deklaracje, więc szablon typografii `[data-title-root]` /
@@ -38,7 +39,7 @@ const CONTEXTS: ReadonlyArray<readonly [string, (title: string) => string]> = [
   [
     "kanwa i podgląd",
     (t) =>
-      `<div class="admin-compact cms-builder-compact"><div data-visual-canvas><div class="cms-widget"><div data-w-id="w1"><div>${t}</div></div></div></div></div>`,
+      `<div class="admin-compact"><div data-visual-canvas><div class="cms-widget"><div data-w-id="w1"><div>${t}</div></div></div></div></div>`,
   ],
 ];
 
@@ -184,7 +185,6 @@ describe("h2.cms-sl pasuje do tych samych reguł co dawny span", () => {
   it("kontrola negatywna: bez wyłączeń h2 łapie typografię nagłówków", () => {
     // Krój/światło (`base`), nagłówki widgetów (+ telefon), skala `--fs-h2`, skala motywu.
     expect(mismatches(parseCssRules(strip(STYLES))).length).toBeGreaterThanOrEqual(6);
-    expect(mismatches(parseCssRules(strip(ADMIN_STYLES)))).not.toEqual([]);
     expect(mismatches(parseCssRules(strip(globalColorsToCss({}))))).not.toEqual([]);
     expect(mismatches(parseCssRules(strip(fontSizesToCss(FONT_SIZES_DEFAULTS))))).not.toEqual([]);
   });
@@ -203,11 +203,8 @@ describe("wyłączenie `.cms-sl` nie zmienia wagi reguł", () => {
   // `base` (`h2:not(.cms-sl)` krojem i światłem) - nic innego w tej warstwie nie
   // ustawia tych właściwości na `h2`, a warstwy wyżej wygrywają bez względu na wagę.
 
-  it.each([
-    ["styles.css", STYLES],
-    ["admin-styles.css", ADMIN_STYLES],
-  ])("%s", (_name, source) => {
-    const touched = parseCssRules(source)
+  it("styles.css", () => {
+    const touched = parseCssRules(STYLES)
       .filter((rule) => !rule.context.some((c) => c.startsWith("@layer base")))
       .flatMap((rule) => rule.selectors.filter((s) => s.includes("cms-sl")));
     expect(touched.length).toBeGreaterThan(0);

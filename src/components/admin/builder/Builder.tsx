@@ -355,9 +355,9 @@ export function Builder({
       >
         <div
           ref={canvasRef}
-          className="cms-builder-compact flex min-w-0 flex-col rounded-lg border border-border bg-muted/20"
+          className="flex min-w-0 flex-col rounded-lg border border-border bg-muted/20"
         >
-          <div data-tour="builder-toolbar" className="sticky top-3 z-20">
+          <div data-tour="builder-toolbar" className="cms-builder-compact sticky top-3 z-20">
             <Toolbar
               lang={lang}
               onLangChange={onLangChange}
@@ -383,6 +383,7 @@ export function Builder({
             <BuilderModeProvider mode={mode}>
               <div
                 data-tour="builder-canvas"
+                data-page-stage
                 className={`mx-auto bg-background shadow-lg ring-1 ring-border transition-all ${CANVAS_WIDTH[device]} ${
                   scope !== "page" ? "rounded-md" : ""
                 }`}

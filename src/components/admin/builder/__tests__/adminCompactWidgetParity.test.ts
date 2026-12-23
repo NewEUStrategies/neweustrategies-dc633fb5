@@ -1,18 +1,23 @@
 // Zwarta typografia panelu admina nie wchodzi do widgetów w kanwie buildera ani
 // do podglądu bloków w edytorze wpisu.
 //
-// REGRESJA (zgłoszenie z kanwy, slider z tytułem 26 px): reguła
+// REGRESJA 1 (zgłoszenie z kanwy, slider z tytułem 26 px): reguła
 // `.admin-compact span:not([class*="text-"]) { font-size: 13px }` trafiała
 // w `span.cms-title-underline` wewnątrz `h3.cms-post-title`. Nagłówek miał
 // 26 px (interlinia z 26 px), a litery 13 px - „mały tytuł z wielkimi
 // odstępami”, a autor obok (tytuł - 2 px = 24 px) wyglądał na większy od
-// tytułu. Na stronie publicznej `.admin-compact` nie istnieje, więc kanwa
-// i „Podgląd na żywo” pokazywały co innego niż strona.
+// tytułu.
+//
+// REGRESJA 2: klasa zwartego paska narzędzi stała na całej kolumnie kanwy, a
+// reguły „przywracające” odstępy (`… .px-4 { padding-left: 1rem }`) wygrywały
+// z klasami widgetu dla szerszych ekranów. Pasek logotypów (`px-4 md:px-8`)
+// miał na kanwie odstęp 16 px, na stronie 32 px; `font-size: initial` gubił
+// rozmiar tekstu z „Opcji motywu”, a `.admin-compact svg` kolor ikon.
 //
 // Arkusz `admin-styles.css` czytamy jako DANE (selektory): happy-dom nie
-// rozwiązuje złożonego `:not(A *, B *)` wewnątrz `:where()`, więc samą kaskadę
-// sprawdzono w Chromium (span tytułu 26 px w kanwie i w „Podglądzie na żywo”,
-// tekst panelu 13 px).
+// rozwiązuje złożonego `:not(A *, B *)` wewnątrz `:where()`. Samą kaskadę
+// sprawdzono w Chromium: ten sam DOM z klasami panelu i bez nich ma w widgetach
+// obu kanw identyczne style obliczone.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseCssRules } from "@/test/cssRules";
@@ -36,16 +41,34 @@ describe("admin-compact: rozmiary tekstu kończą się na ramce widgetu", () => 
     }
   });
 
-  it("`revert` nagłówków w kanwie nie przykrywa tytułu wpisu (ten sam rozmiar co na stronie)", () => {
-    const revert = parseCssRules(ADMIN_CSS).filter(
-      (rule) => rule.declarations.get("font-size") === "revert",
-    );
-    expect(revert.length).toBeGreaterThan(0);
-    for (const rule of revert) {
-      for (const selector of rule.selectors) {
-        expect(selector).toContain(":where(:not(.cms-post-title))");
-      }
-    }
+  /** Tylko pola samego edytora i klucze `data-*`, których widgety nie mają. */
+  const EDITOR_ONLY = /\.block-canvas|\[data-admin-dashboard\]|\[data-multiline/;
+
+  it("żadna reguła elementu ani klasy Tailwinda nie sięga ramki widgetu", () => {
+    const leaking = parseCssRules(ADMIN_CSS)
+      .filter((rule) => rule.context.length === 0)
+      .flatMap((rule) => rule.selectors)
+      .map((selector) => selector.replace(/\s+/g, " "))
+      .filter((selector) => /^\.admin-compact ./.test(selector) && !EDITOR_ONLY.test(selector))
+      .filter((selector) => !selector.includes(":not([data-w-id] *, [data-block-preview] *"));
+    expect(leaking).toEqual([]);
+  });
+
+  it("klasa zwartego paska stoi na pasku narzędzi, a scena kanwy ma rozmiar strony", () => {
+    const builder = readFileSync("src/components/admin/builder/Builder.tsx", "utf8");
+    expect(builder.match(/className="[^"]*cms-builder-compact[^"]*"/g)).toHaveLength(1);
+    expect(builder).toMatch(/data-tour="builder-toolbar" className="cms-builder-compact /);
+    expect(builder).toMatch(/data-tour="builder-canvas"\s+data-page-stage/);
+    const rules = parseCssRules(ADMIN_CSS);
+    const stage = rules.find((rule) => rule.selectors.includes("[data-page-stage]"));
+    expect(stage?.declarations.get("font-size")).toBe("1rem");
+    // Kanwa nie potrzebuje reguł przywracających - i nie może ich mieć.
+    const restoring = rules
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) =>
+        /\.cms-builder-compact .*data-(visual-canvas|builder-renderer)/.test(selector),
+      );
+    expect(restoring).toEqual([]);
   });
 });
 

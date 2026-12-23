@@ -267,7 +267,7 @@ export function ContactFormView({
     const scope = `[data-cf-id="${formId}"].cf-inner`;
     const rules: string[] = [];
     // NOTE: `!important` is required so the per-instance font-size wins over
-    // `.cms-builder-compact ... .text-xs / .text-sm` builder overrides and any
+    // the theme `text-*` scale (`[data-theme-typography]` in styles.css) and any
     // Tailwind text-* utility on the element (labels/consent/subtitle).
     if (titleSize > 0)
       rules.push(`${scope} .cf-title{font-size:${titleSize}px !important;line-height:1.2;}`);
