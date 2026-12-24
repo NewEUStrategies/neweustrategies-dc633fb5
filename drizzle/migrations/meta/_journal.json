@@ -3235,6 +3235,13 @@
       "when": 1796375518979,
       "tag": "0461_hidden_photo_public_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1796375578979,
+      "tag": "0462_hidden_photo_event_lists",
+      "breakpoints": true
     }
   ]
 }
