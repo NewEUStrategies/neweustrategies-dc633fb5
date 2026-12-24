@@ -53,6 +53,20 @@ const pl = {
       send: "Wyślij",
       revoke: "Wycofaj",
       empty: "Brak zaproszeń",
+      noMatch: "Żadne zaproszenie nie pasuje do szukanego tekstu i statusu.",
+      listFailed: "Nie udało się wczytać zaproszeń.",
+      revokeDone: "Zaproszenie wycofane",
+      revokeRoleRemoved: "Rola {{role}}, którą nadało, została odebrana.",
+      revokeRoleKept:
+        "Rola {{role}} zostaje, bo nie nadało jej to zaproszenie. Zmienisz ją na karcie użytkownika.",
+      revokeRoleUnknown:
+        "Rola {{role}} zostaje: brak zapisu, czy nadało ją to zaproszenie. Sprawdź ją na karcie użytkownika.",
+      revokeRoleOther: "Rola {{role}} zostaje, bo daje ją też drugie zaproszenie tej osoby.",
+      revokeLinkDisabled: "Link i hasło tymczasowe z wiadomości już nie działają.",
+      revokeLinkOther: "Link działa dalej, bo ta osoba ma drugie wysłane zaproszenie.",
+      revokeLinkUnavailable:
+        "Linku nie unieważniono, bo w organizacji nie ma już konta o tym adresie.",
+      revokeFailed: "Nie udało się wycofać zaproszenia. Spróbuj ponownie za chwilę.",
       openAccount: "Otwórz konto",
       searchPlaceholder: "Szukaj po imieniu lub e-mailu",
       summaryAll: "Wszystkie",
@@ -194,6 +208,21 @@ const en = {
       send: "Send",
       revoke: "Revoke",
       empty: "No invitations",
+      noMatch: "No invitation matches the search and status.",
+      listFailed: "The invitations couldn't be loaded.",
+      revokeDone: "Invitation revoked",
+      revokeRoleRemoved: "The {{role}} role it granted has been removed.",
+      revokeRoleKept:
+        "The {{role}} role stays because this invitation didn't grant it. You can change it on the user page.",
+      revokeRoleUnknown:
+        "The {{role}} role stays: there is no record of whether this invitation granted it. Check it on the user page.",
+      revokeRoleOther:
+        "The {{role}} role stays because another invitation for this person grants it too.",
+      revokeLinkDisabled: "The link and temporary password from the message no longer work.",
+      revokeLinkOther: "The link still works because this person has another sent invitation.",
+      revokeLinkUnavailable:
+        "The link wasn't disabled because no account with this address is left in the organisation.",
+      revokeFailed: "The invitation couldn't be revoked. Try again in a moment.",
       openAccount: "Open account",
       searchPlaceholder: "Search by name or e-mail",
       summaryAll: "All",

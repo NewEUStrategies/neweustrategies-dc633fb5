@@ -19,7 +19,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/integrations/supabase/require-staff";
 import {
   STREAMS,
   type CanonicalWindow,
@@ -339,7 +339,7 @@ const inputSchema = z
   });
 
 export const getSemanticSnapshot = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAdmin])
   .validator((i: unknown) => inputSchema.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<SemanticSnapshotResult> => {
     const { requireAnalyticsAdmin, readStoredAnalyticsSettings, toAnalyticsGatewayCtx } =
@@ -377,16 +377,35 @@ export const getSemanticSnapshot = createServerFn({ method: "POST" })
     const stored = await readStoredAnalyticsSettings(toAnalyticsGatewayCtx(context));
     const {
       EMPTY_GA4_REPORT,
+      GA4_PROPERTY_CHECK_FAILED,
+      ga4PropertyRefusal,
       ga4TotalsMap,
+      readGa4TenantScope,
       resolveGa4AccessToken,
       resolveGa4PropertyId,
       runGa4DataApiReport,
     } = await import("@/lib/analytics/ga4.server");
 
-    const propertyId =
-      stored.ga4_enabled === false ? undefined : resolveGa4PropertyId(stored.ga4_property_id);
+    // Awaria ustalenia najemcy zabiera tylko GA4, nie całą migawkę.
+    const scope =
+      stored.ga4_enabled === false
+        ? null
+        : await readGa4TenantScope(context.supabase, context.userId).catch((e: unknown) => {
+            console.warn("[semantic] GA4 tenant scope failed:", e);
+            return "failed" as const;
+          });
+    const known = scope === "failed" ? null : scope;
+    const propertyId = known ? resolveGa4PropertyId(stored.ga4_property_id, known) : undefined;
     const auth = propertyId ? await resolveGa4AccessToken() : null;
-    const ga4Configured = Boolean(propertyId && auth);
+    // Usługa bez potwierdzonej własności nie wchodzi do liczb, a panel mówi
+    // dlaczego (`ga4Error`) - to nie jest „GA4 niepodłączone".
+    const ga4Refusal =
+      scope === "failed"
+        ? GA4_PROPERTY_CHECK_FAILED
+        : known && propertyId && auth
+          ? await ga4PropertyRefusal(propertyId, known, auth.token)
+          : null;
+    const ga4Configured = Boolean(propertyId && auth) && ga4Refusal === null;
 
     const [ga4Current, ga4Previous] =
       ga4Configured && propertyId && auth
@@ -485,6 +504,7 @@ export const getSemanticSnapshot = createServerFn({ method: "POST" })
     const firstPartyRead = currentRaw !== null;
     const streams: SemanticStreamHealth[] = STREAMS.map((s) => {
       if (s.id === "ga4") {
+        if (ga4Refusal) return { streamId: s.id, available: false, reason: "read_failed" };
         if (!ga4Configured) return { streamId: s.id, available: false, reason: "not_configured" };
         if (ga4Current.error) return { streamId: s.id, available: false, reason: "read_failed" };
         return { streamId: s.id, available: true };
@@ -495,6 +515,8 @@ export const getSemanticSnapshot = createServerFn({ method: "POST" })
         : { streamId: s.id, available: false, reason: "no_data" };
     });
 
+    const ga4Error = ga4Refusal ?? ga4Current.error;
+
     return {
       window: toWindowDto(current),
       previous: { sinceIso: previous.sinceIso, untilIso: previous.untilIso },
@@ -503,6 +525,6 @@ export const getSemanticSnapshot = createServerFn({ method: "POST" })
       ratios,
       streams,
       ga4Configured,
-      ...(ga4Current.error ? { ga4Error: ga4Current.error } : {}),
+      ...(ga4Error ? { ga4Error } : {}),
     };
   });

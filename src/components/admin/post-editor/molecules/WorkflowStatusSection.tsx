@@ -1,3 +1,4 @@
+import "@/lib/i18n-admin-post-panes";
 import { DateInput } from "@/components/ui/date-input";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -77,13 +78,19 @@ export function WorkflowStatusSection({
             type="datetime-local"
             value={isoToLocalInput(publishAt)}
             onChange={(e) => onPublishAtChange(localInputToIso(e.target.value))}
+            // Termin decyduje o publikacji tak samo jak status, więc wymaga tego
+            // samego prawa; serwer odrzuca zmianę (`updatePost`).
+            disabled={!canPublish}
+            aria-describedby="workflow-publish-at-hint"
           />
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {!publishAt
-              ? t("admin.workflow.publishAtRequired")
-              : scheduledInPast
-                ? t("admin.workflow.publishAtPast")
-                : t("admin.workflow.publishAtHint")}
+          <p id="workflow-publish-at-hint" className="mt-1 text-[11px] text-muted-foreground">
+            {!canPublish
+              ? t("adminPostPanes.editor.publishAtLocked")
+              : !publishAt
+                ? t("admin.workflow.publishAtRequired")
+                : scheduledInPast
+                  ? t("admin.workflow.publishAtPast")
+                  : t("admin.workflow.publishAtHint")}
           </p>
         </div>
       )}

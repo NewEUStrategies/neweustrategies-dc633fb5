@@ -18,11 +18,13 @@
 //   3) role redakcyjne (admin_list_users) -> osoby bez profilu autorskiego.
 //
 // `admin_list_users` jest dostępne tylko dla admina tenanta. Dla staffu bez tej
-// roli (editor/author) RPC zwraca błąd - wtedy schodzimy na widok publiczny i
-// oznaczamy wynik jako `restricted`, żeby panel mógł to powiedzieć wprost,
+// roli (editor/author) RPC oddaje ZERO wierszy bez błędu, a administrator widzi
+// w niej co najmniej siebie - więc pusta lista i błąd znaczą to samo: brak
+// wglądu. Wtedy schodzimy na widok publiczny i oznaczamy wynik jako `restricted`, żeby panel mógł to powiedzieć wprost,
 // zamiast udawać, że baza jest mniejsza niż w rzeczywistości.
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllAdminUsers, type AdminListedUser } from "@/lib/admin/allUsers";
 
 const TTL = 60_000;
 
@@ -90,14 +92,14 @@ export const internalExpertBaseQueryOptions = () =>
     queryKey: ["admin", "internal-expert-base"] as const,
     staleTime: TTL,
     queryFn: async (): Promise<InternalExpertBase> => {
-      const [badgeRes, apPublicRes, apOwnRes, adminRes] = await Promise.all([
+      const [badgeRes, apPublicRes, apOwnRes, tenantUsers] = await Promise.all([
         supabase.from("profile_badges").select("user_id").eq("badge", "expert"),
         // Profile opublikowane: publiczna projekcja (bez PII kontaktowego).
         supabase.from("author_profiles_public").select("user_id, job_title, company, is_public"),
         // Tabela bazowa: RLS wpuszcza wiersz własny oraz - dla admina -
         // wszystkie wiersze tenanta, w tym profile czekające na publikację.
         supabase.from("author_profiles").select("user_id, job_title, company, is_public"),
-        supabase.rpc("admin_list_users"),
+        readAllAdminUsers(supabase).catch((): AdminListedUser[] => []),
       ]);
 
       const expertIds = new Set((badgeRes.data ?? []).map((b) => b.user_id));
@@ -114,11 +116,11 @@ export const internalExpertBaseQueryOptions = () =>
         if (row.user_id) apByUser.set(row.user_id, { ...row, user_id: row.user_id });
       }
 
-      const restricted = !!adminRes.error;
+      const restricted = tenantUsers.length === 0;
       let people: UserRow[];
 
       if (!restricted) {
-        people = (adminRes.data ?? []).filter(
+        people = tenantUsers.filter(
           (r) =>
             expertIds.has(r.id) ||
             apByUser.has(r.id) ||

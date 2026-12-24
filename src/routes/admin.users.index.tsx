@@ -7,10 +7,11 @@ import { roleLabel } from "@/lib/authz/roleLabels";
 import type { AppRole } from "@/lib/authz/roles";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, Fragment, useCallback } from "react";
+import { useEffect, useMemo, useState, Fragment, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { billingKeys } from "@/lib/billing/keys";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,10 +66,22 @@ import {
   resendInvitationsForEmails,
   sendActivationEmailForUser,
 } from "@/lib/admin/invitations.functions";
+import { adminActionErrorText, adminDenialKey } from "@/lib/admin/adminActionErrors";
 import { invitationErrorKey } from "@/lib/admin/invitationErrors";
 import { deleteUserAccount, getUserAccountStatus } from "@/lib/admin/accountAdmin.functions";
 import { accountAdminErrorKey } from "@/lib/admin/accountAdminErrors";
-import { adminUsersQueryOptions, type AdminUserRow } from "@/lib/admin/users-query";
+import {
+  DIRECTORY_NONE,
+  ROLE_ORDER,
+  SUB_STATUSES,
+  invalidateAdminUsers,
+  primaryRole,
+  usersDirectoryQueryOptions,
+  type DirectoryGroupBy,
+  type DirectorySort,
+  type DirectoryUser,
+  type SubStatus,
+} from "@/lib/admin/usersDirectory";
 import { uiLocale } from "@/lib/i18n/format";
 
 export const Route = createFileRoute("/admin/users/")({
@@ -77,54 +90,20 @@ export const Route = createFileRoute("/admin/users/")({
 
 type Role = AppRole;
 
-interface UserRow {
-  id: string;
-  display_name: string | null;
-  email: string | null;
-  avatar_url: string | null;
-  cover_url: string | null;
-  slug: string | null;
-  bio: string | null;
-  bio_pl: string | null;
-  bio_en: string | null;
-  twitter_url: string | null;
-  linkedin_url: string | null;
-  website_url: string | null;
-  created_at: string;
-  updated_at: string | null;
-  roles: Role[];
-}
-
-interface SubscriptionInfo {
-  user_id: string;
-  plan_name: string;
-  status: string;
-}
-
 // Roles a user can be switched to. `super_admin` may only be granted by a
 // super_admin - enforced both here (option hidden) and in the DB function.
 const ASSIGNABLE_ROLES: readonly Role[] = ["admin", "editor", "author", "user"];
 
-// Kolejność wyświetlania grup (od najwyższych uprawnień w dół).
-const ROLE_ORDER: readonly Role[] = ["super_admin", "admin", "editor", "author", "user"];
-
-type SortKey = "display_name" | "email" | "role" | "created_at";
-type SortDir = "asc" | "desc";
-type GroupBy = "none" | "role" | "sub_plan" | "sub_status";
 type RoleFilter = Role | "all" | "none";
-type SubStatus = "pending" | "active" | "refunded" | "canceled";
 type StatusFilter = SubStatus | "all" | "none";
 
-/** Wiersz `user_subscriptions` z osadzoną relacją do-jednego `access_plans`. */
-interface SubscriptionQueryRow {
-  user_id: string;
-  status: SubStatus;
-  current_period_end: string | null;
-  canceled_at: string | null;
-  access_plans: { name_pl: string | null; name_en: string | null } | null;
+/** Wartość selecta: `"all"` = bez filtra. */
+function filterValue<T extends string>(value: T | "all"): T | null {
+  return value === "all" ? null : value;
 }
 
-const SUB_STATUSES: readonly SubStatus[] = ["active", "pending", "refunded", "canceled"];
+// `resendInvitationsForEmails` przyjmuje do 100 adresów w jednym wywołaniu.
+const RESEND_BATCH = 100;
 
 // Etykieta statusu subskrypcji. Klucze trzymamy jawnie zamiast sklejać je ze
 // statusem: statyczny klucz widzi bramka parytetu, sklejony nie.
@@ -146,11 +125,6 @@ function statusVariant(s: SubStatus): "default" | "secondary" | "outline" | "des
   return "destructive";
 }
 
-function primaryRole(roles: Role[]): Role {
-  for (const r of ROLE_ORDER) if (roles.includes(r)) return r;
-  return "user";
-}
-
 function Users() {
   // Rejestracja słownika w chunku KOMPONENTU trasy (nie w entry) - patrz
   // komentarz przy ensureI18n w lib/i18n-admin-users.ts.
@@ -159,197 +133,95 @@ function Users() {
   const lang = useLang();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { user, isSuperAdmin } = useAuth();
+  const { user, isAdmin, isSuperAdmin } = useAuth();
   const tenantId = useRequiredTenant();
-  const [sortKey, setSortKey] = useState<SortKey>("created_at");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sortKey, setSortKey] = useState<DirectorySort>("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [subFilter, setSubFilter] = useState<string>("all"); // "all" | "none" | plan name
+  const [subFilter, setSubFilter] = useState<string>("all"); // "all" | "none" | id planu
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [groupBy, setGroupBy] = useState<GroupBy>("role");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [groupBy, setGroupBy] = useState<DirectoryGroupBy>("role");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  // Id -> e-mail: zaznaczenie przechodzi między stronami, a akcja zbiorcza
+  // potrzebuje adresów także tych osób, których wierszy już nie widać.
+  const [selected, setSelected] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [lastClickedId, setLastClickedId] = useState<string | null>(null);
   const [bulkRole, setBulkRole] = useState<Role | "">("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [roleConfirmOpen, setRoleConfirmOpen] = useState(false);
   const resendBulkFn = useServerFn(resendInvitationsForEmails);
-  const { data } = useQuery(adminUsersQueryOptions(tenantId));
-  const users: AdminUserRow[] = data ?? [];
-
-  // Subskrypcje: użyte do filtrowania i grupowania po poziomie dostępu.
-  // RLS na user_subscriptions dopuszcza admina tenanta.
-  const { data: subs } = useQuery({
-    // Język wchodzi do klucza, bo `plan_name` jest już ZLOKALIZOWANY w wyniku.
-    // Bez tego przełączenie języka zostawiało w cache polskie nazwy planów aż
-    // do najbliższego unieważnienia - dane wyglądały na świeże i były błędne.
-    queryKey: [...billingKeys.admin.allUserSubscriptions(), tenantId, lang],
-    queryFn: async (): Promise<SubscriptionInfo[]> => {
-      const { data: rows, error } = await supabase
-        .from("user_subscriptions")
-        .select(
-          "user_id, status, current_period_end, canceled_at, access_plans!inner(name_pl, name_en)",
-        )
-        .eq("tenant_id", tenantId)
-        .order("started_at", { ascending: false })
-        // Kształt osadzonej relacji deklarujemy RAZ przez `.returns<>()` zamiast
-        // rzutować każdy wiersz - `access_plans!inner` jest relacją do-jednego,
-        // a wygenerowane typy nie niosą tej wiedzy.
-        .returns<SubscriptionQueryRow[]>();
-      if (error) {
-        // Brak dostępu do widoku nie powinien blokować listy użytkowników.
-        console.warn("[admin/users] subscriptions read failed", error.message);
-        return [];
-      }
-      return (rows ?? []).map((r) => ({
-        user_id: r.user_id,
-        status: r.status,
-        plan_name: pickLocalized(r.access_plans, "name", lang, "-"),
-      }));
-    },
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const directory = useQuery({
+    ...usersDirectoryQueryOptions(tenantId, {
+      search: debouncedSearch,
+      role: filterValue(roleFilter),
+      plan: filterValue(subFilter),
+      subStatus: filterValue(statusFilter),
+      groupBy,
+      sort: sortKey,
+      descending: sortDir === "desc",
+      page,
+      pageSize,
+    }),
+    // Listę czyta administrator; redaktorowi baza odmawia, a nie oddaje pustki.
+    enabled: isAdmin,
   });
+  const data = directory.isError ? undefined : directory.data;
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const total = data?.total ?? 0;
 
-  // Priorytet statusów - najnowszy wpis po started_at DESC wchodzi do mapy,
-  // ale gdy istnieje aktywna, promujemy ją nad pending/canceled/refunded.
-  const subMap = useMemo(() => {
-    const m = new Map<string, SubscriptionInfo>();
-    const priority: Record<SubStatus, number> = {
-      active: 4,
-      pending: 3,
-      canceled: 2,
-      refunded: 1,
+  // Zmiana filtra, szukania, porządku albo rozmiaru strony zaczyna od początku.
+  const restart = <T,>(apply: (value: T) => void) => {
+    return (value: T) => {
+      apply(value);
+      setPage(1);
     };
-    for (const s of subs ?? []) {
-      const cur = m.get(s.user_id);
-      if (!cur || priority[s.status as SubStatus] > priority[cur.status as SubStatus]) {
-        m.set(s.user_id, s);
-      }
-    }
-    return m;
-  }, [subs]);
+  };
 
-  const planOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const s of subs ?? []) set.add(s.plan_name);
-    return Array.from(set).sort();
-  }, [subs]);
+  // Lista skurczyła się pod nogami (usunięte konta, zmiana roli przy filtrze):
+  // strona za końcem wyglądałaby jak „Brak wyników" przy niezerowym liczniku.
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const beyondEnd = data !== undefined && !directory.isPlaceholderData && page > lastPage;
+  useEffect(() => {
+    if (beyondEnd) setPage(lastPage);
+  }, [beyondEnd, lastPage]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return users.filter((u: AdminUserRow) => {
-      if (q) {
-        const hay = `${u.display_name ?? ""} ${u.email ?? ""} ${u.slug ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (roleFilter !== "all") {
-        if (roleFilter === "none") {
-          if (u.roles.length > 0) return false;
-        } else if (!u.roles.includes(roleFilter)) {
-          return false;
-        }
-      }
-      if (subFilter !== "all") {
-        const s = subMap.get(u.id);
-        if (subFilter === "none") {
-          if (s) return false;
-        } else if (s?.plan_name !== subFilter) {
-          return false;
-        }
-      }
-      if (statusFilter !== "all") {
-        const s = subMap.get(u.id);
-        if (statusFilter === "none") {
-          if (s) return false;
-        } else if ((s?.status as SubStatus | undefined) !== statusFilter) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [users, search, roleFilter, subFilter, statusFilter, subMap]);
+  const planName = (plan: { name_pl: string | null; name_en: string | null }) =>
+    pickLocalized(plan, "name", lang, "-");
 
-  const sorted = useMemo(() => {
-    const list = [...filtered];
-    list.sort((a, b) => {
-      let av = "";
-      let bv = "";
-      if (sortKey === "role") {
-        av = primaryRole(a.roles);
-        bv = primaryRole(b.roles);
-      } else if (sortKey === "display_name") {
-        av = (a.display_name ?? "").toLowerCase();
-        bv = (b.display_name ?? "").toLowerCase();
-      } else if (sortKey === "email") {
-        av = (a.email ?? "").toLowerCase();
-        bv = (b.email ?? "").toLowerCase();
-      } else {
-        av = a.created_at;
-        bv = b.created_at;
-      }
-      const r = av < bv ? -1 : av > bv ? 1 : 0;
-      return sortDir === "asc" ? r : -r;
-    });
-    return list;
-  }, [filtered, sortKey, sortDir]);
+  // Podział z DANYCH, nie z selecta: po jego zmianie przez chwilę widać jeszcze
+  // poprzedni wynik, którego klucze należą do poprzedniego podziału.
+  const groupedBy = data?.groupBy ?? "none";
+  const groupLabel = (key: string): string => {
+    if (groupedBy === "role") return roleLabel(t, key as Role);
+    if (key === DIRECTORY_NONE) return t("adminUsers.subscription");
+    if (groupedBy === "sub_status") return statusLabel(t, key as SubStatus);
+    const plan = data?.plans.find((entry) => entry.id === key);
+    return plan ? planName(plan) : "-";
+  };
 
+  // Wiersze przychodzą już w kolejności grup; licznik grupy jest z całej bazy.
   const groups = useMemo(() => {
-    if (groupBy === "none") return [{ key: "__all__", label: "", rows: sorted }];
-    if (groupBy === "role") {
-      const buckets = new Map<Role, UserRow[]>();
-      for (const u of sorted) {
-        const r = primaryRole(u.roles);
-        const arr = buckets.get(r) ?? [];
-        arr.push(u);
-        buckets.set(r, arr);
-      }
-      return ROLE_ORDER.filter((r) => buckets.has(r)).map((r) => ({
-        key: r,
-        label: roleLabel(t, r),
-        rows: buckets.get(r) ?? [],
-      }));
+    const buckets = new Map<string, DirectoryUser[]>();
+    for (const row of rows) {
+      const bucket = buckets.get(row.group_key);
+      if (bucket) bucket.push(row);
+      else buckets.set(row.group_key, [row]);
     }
-    if (groupBy === "sub_plan") {
-      const buckets = new Map<string, UserRow[]>();
-      for (const u of sorted) {
-        const s = subMap.get(u.id);
-        const key = s?.plan_name ?? "__none__";
-        const arr = buckets.get(key) ?? [];
-        arr.push(u);
-        buckets.set(key, arr);
-      }
-      const keys = Array.from(buckets.keys()).sort((a, b) => {
-        if (a === "__none__") return 1;
-        if (b === "__none__") return -1;
-        return a.localeCompare(b);
-      });
-      return keys.map((k) => ({
-        key: `plan:${k}`,
-        label: k === "__none__" ? t("adminUsers.subscription") : k,
-        rows: buckets.get(k) ?? [],
-      }));
-    }
-    // sub_status
-    const buckets = new Map<string, UserRow[]>();
-    for (const u of sorted) {
-      const s = subMap.get(u.id);
-      const key = s ? (s.status as SubStatus) : "__none__";
-      const arr = buckets.get(key) ?? [];
-      arr.push(u);
-      buckets.set(key, arr);
-    }
-    const order: readonly string[] = [...SUB_STATUSES, "__none__"];
-    return order
-      .filter((k) => buckets.has(k))
-      .map((k) => ({
-        key: `status:${k}`,
-        label: k === "__none__" ? t("adminUsers.subscription") : statusLabel(t, k as SubStatus),
-        rows: buckets.get(k) ?? [],
-      }));
-  }, [sorted, groupBy, subMap, t]);
+    const counts = new Map(data?.groups.map((group) => [group.key, group.count]));
+    return Array.from(buckets, ([key, groupRows]) => ({
+      key,
+      count: counts.get(key) ?? groupRows.length,
+      rows: groupRows,
+    }));
+  }, [rows, data]);
 
-  const toggleSort = (k: SortKey) => {
+  const toggleSort = (k: DirectorySort) => {
+    setPage(1);
     if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else {
       setSortKey(k);
@@ -357,7 +229,7 @@ function Users() {
     }
   };
 
-  const SortIcon = ({ k }: { k: SortKey }) => {
+  const SortIcon = ({ k }: { k: DirectorySort }) => {
     if (sortKey !== k) return <ArrowUpDown className="inline w-3 h-3 ml-1 opacity-50" />;
     return sortDir === "asc" ? (
       <ArrowUp className="inline w-3 h-3 ml-1" />
@@ -376,15 +248,8 @@ function Users() {
       return;
     }
     toast.success(t("admin.saved"));
-    qc.invalidateQueries({ queryKey: ["admin", "all-users"] });
+    invalidateAdminUsers(qc);
   };
-
-  // Zbiorczo: bieżąca kolejność wierszy (po filtrowaniu i sortowaniu, płaska
-  // dla wszystkich grup) - używana do wyliczania zakresu shift-click.
-  const orderedRows = useMemo(() => {
-    if (groupBy === "none") return sorted;
-    return groups.flatMap((g) => g.rows);
-  }, [groupBy, groups, sorted]);
 
   // Bieżący użytkownik nie może zmienić własnej roli - traktujemy go jako
   // niezaznaczalnego, żeby akcje zbiorcze nie wywalały RPC z błędem.
@@ -394,9 +259,10 @@ function Users() {
     (id: string, shift: boolean) => {
       if (!isSelectable(id)) return;
       setSelected((prev) => {
-        const next = new Set(prev);
+        const next = new Map(prev);
+        const emailOf = new Map(rows.map((u) => [u.id, u.email]));
         if (shift && lastClickedId && lastClickedId !== id) {
-          const ids = orderedRows.map((u) => u.id);
+          const ids = rows.map((u) => u.id);
           const a = ids.indexOf(lastClickedId);
           const b = ids.indexOf(id);
           if (a !== -1 && b !== -1) {
@@ -405,7 +271,7 @@ function Users() {
             for (let i = lo; i <= hi; i++) {
               const rid = ids[i];
               if (!isSelectable(rid)) continue;
-              if (shouldSelect) next.add(rid);
+              if (shouldSelect) next.set(rid, emailOf.get(rid) ?? null);
               else next.delete(rid);
             }
             setLastClickedId(id);
@@ -413,36 +279,33 @@ function Users() {
           }
         }
         if (next.has(id)) next.delete(id);
-        else next.add(id);
+        else next.set(id, emailOf.get(id) ?? null);
         setLastClickedId(id);
         return next;
       });
     },
-    [isSelectable, lastClickedId, orderedRows],
+    [isSelectable, lastClickedId, rows],
   );
 
-  const selectableVisibleIds = useMemo(
-    () => orderedRows.filter((u) => isSelectable(u.id)).map((u) => u.id),
-    [orderedRows, isSelectable],
+  const selectableRows = useMemo(
+    () => rows.filter((u) => isSelectable(u.id)),
+    [rows, isSelectable],
   );
   const allVisibleSelected =
-    selectableVisibleIds.length > 0 && selectableVisibleIds.every((id) => selected.has(id));
-  const someVisibleSelected =
-    !allVisibleSelected && selectableVisibleIds.some((id) => selected.has(id));
+    selectableRows.length > 0 && selectableRows.every((u) => selected.has(u.id));
+  const someVisibleSelected = !allVisibleSelected && selectableRows.some((u) => selected.has(u.id));
   const toggleAllVisible = () => {
     setSelected((prev) => {
-      if (allVisibleSelected) {
-        const next = new Set(prev);
-        for (const id of selectableVisibleIds) next.delete(id);
-        return next;
+      const next = new Map(prev);
+      for (const u of selectableRows) {
+        if (allVisibleSelected) next.delete(u.id);
+        else next.set(u.id, u.email);
       }
-      const next = new Set(prev);
-      for (const id of selectableVisibleIds) next.add(id);
       return next;
     });
   };
   const clearSelection = () => {
-    setSelected(new Set());
+    setSelected(new Map());
     setLastClickedId(null);
   };
 
@@ -459,7 +322,7 @@ function Users() {
     setBulkBusy(true);
     let ok = 0;
     let fail = 0;
-    for (const id of selected) {
+    for (const id of selected.keys()) {
       const { error } = await supabase.rpc("change_user_role", {
         _target_user_id: id,
         _new_role: bulkRole,
@@ -476,30 +339,36 @@ function Users() {
     if (fail > 0) toast.error(t("adminUsers.bulkRoleFailed", { count: fail }));
     setBulkRole("");
     clearSelection();
-    qc.invalidateQueries({ queryKey: ["admin", "all-users"] });
+    invalidateAdminUsers(qc);
   };
 
   const bulkResendInvites = async () => {
     if (selected.size === 0) return;
-    const emails = users
-      .filter((u) => selected.has(u.id) && !!u.email)
-      .map((u) => u.email as string);
+    const emails = Array.from(selected.values()).filter((email): email is string => !!email);
     if (emails.length === 0) {
       toast.error(t("adminUsers.emails"));
       return;
     }
     setBulkBusy(true);
     try {
-      const res = await resendBulkFn({ data: { emails } });
-      const okCount = res.results.filter((r) => r.ok).length;
-      const failCount = res.results.length - okCount;
+      const results: { ok: boolean }[] = [];
+      const missing: string[] = [];
+      for (let from = 0; from < emails.length; from += RESEND_BATCH) {
+        const res = await resendBulkFn({
+          data: { emails: emails.slice(from, from + RESEND_BATCH) },
+        });
+        results.push(...res.results);
+        missing.push(...res.missing);
+      }
+      const okCount = results.filter((r) => r.ok).length;
+      const failCount = results.length - okCount;
       if (okCount > 0) toast.success(t("adminUsers.invitesSent", { count: okCount }));
       if (failCount > 0) toast.error(t("adminUsers.invitesFailed", { count: failCount }));
-      if (res.missing.length > 0)
-        toast.info(t("adminUsers.withoutInvitation", { count: res.missing.length }));
+      if (missing.length > 0)
+        toast.info(t("adminUsers.withoutInvitation", { count: missing.length }));
       qc.invalidateQueries({ queryKey: ["user-invitations"] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error");
+      toast.error(adminActionErrorText(e, t));
     } finally {
       setBulkBusy(false);
     }
@@ -512,11 +381,22 @@ function Users() {
     setRoleFilter("all");
     setSubFilter("all");
     setStatusFilter("all");
+    setPage(1);
   };
   const filtersActive =
     search !== "" || roleFilter !== "all" || subFilter !== "all" || statusFilter !== "all";
-  const totalCount = users.length;
-  const resultsCount = sorted.length;
+  const allTotal = data?.all_total ?? 0;
+
+  if (!isAdmin) {
+    return (
+      <div>
+        <h1 className="font-display text-3xl font-bold">{t("admin.users.title")}</h1>
+        <p role="status" className="mt-4 text-sm text-muted-foreground">
+          {t("adminUsers.adminRoleRequired")}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -543,13 +423,13 @@ function Users() {
       <InviteUserDialog
         open={inviteOpen}
         onOpenChange={setInviteOpen}
-        onDone={() => qc.invalidateQueries({ queryKey: ["admin", "all-users"] })}
+        onDone={() => invalidateAdminUsers(qc)}
       />
       <TeamImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
         pageSlug="o-nas"
-        onDone={() => qc.invalidateQueries({ queryKey: ["admin", "all-users"] })}
+        onDone={() => invalidateAdminUsers(qc)}
       />
 
       {/* Toolbar: search + filters + grouping */}
@@ -558,14 +438,15 @@ function Users() {
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => restart(setSearch)(e.target.value)}
             placeholder={t("adminUsers.searchNameEmailSlug")}
-            className="pl-8 h-8 text-xs"
+            aria-label={t("adminUsers.searchNameEmailSlug")}
+            className="pl-8"
           />
         </div>
 
-        <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v as RoleFilter)}>
-          <SelectTrigger className="h-8 w-[170px] text-xs">
+        <Select value={roleFilter} onValueChange={(v) => restart(setRoleFilter)(v as RoleFilter)}>
+          <SelectTrigger className="w-[170px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -579,23 +460,26 @@ function Users() {
           </SelectContent>
         </Select>
 
-        <Select value={subFilter} onValueChange={setSubFilter}>
-          <SelectTrigger className="h-8 w-[190px] text-xs">
+        <Select value={subFilter} onValueChange={restart(setSubFilter)}>
+          <SelectTrigger className="w-[190px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("adminUsers.allSubscriptions")}</SelectItem>
             <SelectItem value="none">{t("adminUsers.subscription")}</SelectItem>
-            {planOptions.map((p) => (
-              <SelectItem key={p} value={p}>
-                {p}
+            {(data?.plans ?? []).map((plan) => (
+              <SelectItem key={plan.id} value={plan.id}>
+                {planName(plan)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-          <SelectTrigger className="h-8 w-[170px] text-xs">
+        <Select
+          value={statusFilter}
+          onValueChange={(v) => restart(setStatusFilter)(v as StatusFilter)}
+        >
+          <SelectTrigger className="w-[170px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -609,8 +493,8 @@ function Users() {
           </SelectContent>
         </Select>
 
-        <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
-          <SelectTrigger className="h-8 w-[200px] text-xs">
+        <Select value={groupBy} onValueChange={(v) => restart(setGroupBy)(v as DirectoryGroupBy)}>
+          <SelectTrigger className="w-[200px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -622,14 +506,14 @@ function Users() {
         </Select>
 
         {filtersActive && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-xs">
+          <Button variant="ghost" onClick={clearFilters}>
             <X className="w-3.5 h-3.5 mr-1" />
             {t("adminUsers.clear")}
           </Button>
         )}
 
         <div className="ml-auto text-muted-foreground tabular-nums">
-          {resultsCount === totalCount ? resultsCount : `${resultsCount} / ${totalCount}`}
+          {data && (total === allTotal ? total : `${total} / ${allTotal}`)}
         </div>
       </div>
 
@@ -641,7 +525,7 @@ function Users() {
           <span className="mx-1 h-4 w-px bg-border" />
 
           <Select value={bulkRole} onValueChange={(v) => setBulkRole(v as Role)}>
-            <SelectTrigger className="h-8 w-[160px] text-xs">
+            <SelectTrigger className="w-[160px]">
               <SelectValue placeholder={t("adminUsers.bulkChangeRole")} />
             </SelectTrigger>
             <SelectContent>
@@ -655,34 +539,17 @@ function Users() {
               ))}
             </SelectContent>
           </Select>
-          <Button
-            size="sm"
-            className="h-8 text-xs"
-            disabled={!bulkRole || bulkBusy}
-            onClick={openBulkRoleConfirm}
-          >
+          <Button disabled={!bulkRole || bulkBusy} onClick={openBulkRoleConfirm}>
             <UserCog className="w-3.5 h-3.5 mr-1" />
             {t("adminUsers.applyRole")}
           </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 text-xs"
-            disabled={bulkBusy}
-            onClick={bulkResendInvites}
-          >
+          <Button variant="outline" disabled={bulkBusy} onClick={bulkResendInvites}>
             <Send className="w-3.5 h-3.5 mr-1" />
             {t("adminUsers.resendInvitations")}
           </Button>
 
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 text-xs ml-auto"
-            onClick={clearSelection}
-            disabled={bulkBusy}
-          >
+          <Button variant="ghost" className="ml-auto" onClick={clearSelection} disabled={bulkBusy}>
             <X className="w-3.5 h-3.5 mr-1" />
             {t("adminUsers.clearSelection")}
           </Button>
@@ -715,6 +582,12 @@ function Users() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {data?.subscriptionsFailed && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {t("adminUsers.subscriptionsFailed")}
+        </p>
+      )}
 
       <div className="bg-card border border-border rounded-lg overflow-hidden">
         <table className="w-full text-sm">
@@ -764,21 +637,21 @@ function Users() {
           <tbody>
             {groups.map((g) => (
               <Fragment key={g.key}>
-                {groupBy !== "none" && (
+                {groupedBy !== "none" && (
                   <tr className="bg-muted/40 border-t border-border">
                     <td
                       colSpan={7}
                       className="px-3 py-2 text-xs uppercase tracking-wide font-semibold text-muted-foreground"
                     >
-                      {g.label}
+                      {groupLabel(g.key)}
                       <span className="ml-2 text-[10px] font-normal opacity-70 tabular-nums">
-                        {g.rows.length}
+                        {g.count}
                       </span>
                     </td>
                   </tr>
                 )}
                 {g.rows.map((u) => {
-                  const sub = subMap.get(u.id);
+                  const sub = u.subscription;
                   return (
                     <tr
                       key={u.id}
@@ -855,13 +728,10 @@ function Users() {
                         {sub ? (
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <Badge variant="outline" className="font-normal">
-                              {sub.plan_name}
+                              {planName(sub)}
                             </Badge>
-                            <Badge
-                              variant={statusVariant(sub.status as SubStatus)}
-                              className="text-[10px]"
-                            >
-                              {statusLabel(t, sub.status as SubStatus)}
+                            <Badge variant={statusVariant(sub.status)} className="text-[10px]">
+                              {statusLabel(t, sub.status)}
                             </Badge>
                           </div>
                         ) : (
@@ -879,9 +749,7 @@ function Users() {
                           account={u}
                           currentUserId={user?.id ?? null}
                           canImpersonate={isSuperAdmin}
-                          onChanged={() => {
-                            void qc.invalidateQueries({ queryKey: ["admin", "all-users"] });
-                          }}
+                          onChanged={() => invalidateAdminUsers(qc)}
                         />
                       </td>
                     </tr>
@@ -889,15 +757,43 @@ function Users() {
                 })}
               </Fragment>
             ))}
-            {sorted.length === 0 && (
+            {rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="p-6 text-center text-sm text-muted-foreground">
-                  {t("adminUsers.results")}
+                  {directory.isError ? (
+                    // Awaria albo odmowa to nie „Brak wyników".
+                    <span
+                      role="alert"
+                      className="inline-flex flex-wrap items-center justify-center gap-3"
+                    >
+                      <span className="text-destructive">
+                        {t(adminDenialKey(directory.error) ?? "adminUsers.listFailed")}
+                      </span>
+                      <Button
+                        variant="outline"
+                        disabled={directory.isFetching}
+                        onClick={() => void directory.refetch()}
+                      >
+                        {t("common.retry")}
+                      </Button>
+                    </span>
+                  ) : data && !beyondEnd ? (
+                    t(filtersActive ? "adminUsers.noMatch" : "adminUsers.results")
+                  ) : (
+                    t("adminUsers.loading")
+                  )}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        <AdminPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={restart(setPageSize)}
+        />
       </div>
     </div>
   );
@@ -909,7 +805,7 @@ function UserActionsMenu({
   canImpersonate,
   onChanged,
 }: {
-  account: AdminUserRow;
+  account: Pick<DirectoryUser, "id" | "display_name" | "email" | "slug">;
   currentUserId: string | null;
   canImpersonate: boolean;
   onChanged: () => void;
@@ -957,7 +853,7 @@ function UserActionsMenu({
       await qc.invalidateQueries({ queryKey: ["admin-user-account-status", account.id] });
       setOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("adminUsers.activationResendError"));
+      toast.error(adminActionErrorText(error, t));
     } finally {
       setBusyAction(null);
     }
@@ -1042,7 +938,7 @@ function UserActionsMenu({
                   toast.success(t("adminUsers.impersonationActive"));
                   window.location.assign("/profile");
                 } catch (error) {
-                  toast.error(error instanceof Error ? error.message : "Error");
+                  toast.error(adminActionErrorText(error, t));
                 }
               }}
             >

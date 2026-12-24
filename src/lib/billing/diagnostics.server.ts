@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 
 import type { Database } from "@/integrations/supabase/types";
+import { assertMfaStepUp } from "@/integrations/supabase/mfaStepUp";
 import { mapWithConcurrency } from "@/lib/async/pool";
 import { BILLING_CATALOG, type PlanBillingInterval } from "@/lib/billing/catalog";
 import { planCheckoutPricing } from "@/lib/billing/planPricing";
@@ -127,6 +128,22 @@ async function admin() {
 }
 
 /**
+ * DRUGI SKŁADNIK. Funkcje rozliczeń stoją na samym `requireSupabaseAuth`,
+ * a kontrola `aal2` mieszka w `roleMiddleware` - bez tego wywołania sesja
+ * z samym hasłem administratora, który MA włączone MFA, czytała wpłaty
+ * i ponawiała zdarzenia operatora. Ta sama reguła i ten sam token odmowy
+ * (`mfa_required`) co w middleware.
+ */
+async function assertBillingMfa(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  label: string,
+): Promise<void> {
+  const { requestSessionAal } = await import("@/lib/server/requestAal.server");
+  await assertMfaStepUp(supabase, { userId, aal: requestSessionAal() }, label);
+}
+
+/**
  * Twardy warunek dostępu - wszystkie funkcje diagnostyczne go wołają - ORAZ
  * jedyne źródło najemcy dla ich zapytań.
  *
@@ -142,8 +159,8 @@ async function admin() {
  * Host żądania jest wyłącznie kontrolą spójności - patrz
  * `src/lib/server/callerTenant.server.ts`.
  *
- * Kolejność jest wiążąca: rola PRZED rozwiązaniem najemcy. Inaczej zwykły
- * zalogowany dotykałby bazy, zanim dostanie odmowę.
+ * Kolejność jest wiążąca: rola, drugi składnik, dopiero potem najemca. Inaczej
+ * zwykły zalogowany dotykałby bazy, zanim dostanie odmowę.
  */
 export async function assertAdmin(
   supabase: SupabaseClient<Database>,
@@ -151,6 +168,7 @@ export async function assertAdmin(
 ): Promise<{ tenantId: string }> {
   const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
   if (data !== true) throw new Error("forbidden");
+  await assertBillingMfa(supabase, userId, "billing admin");
   const { assertCallerTenantMatchesHost } = await import("@/lib/server/callerTenant.server");
   return { tenantId: await assertCallerTenantMatchesHost(supabase, userId) };
 }
@@ -182,6 +200,7 @@ export async function assertSuperAdmin(
     _role: "super_admin",
   });
   if (error || data !== true) throw new Error("forbidden");
+  await assertBillingMfa(supabase, userId, "billing super admin");
   const { assertCallerTenantMatchesHost } = await import("@/lib/server/callerTenant.server");
   return { tenantId: await assertCallerTenantMatchesHost(supabase, userId) };
 }

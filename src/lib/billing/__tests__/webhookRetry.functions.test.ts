@@ -195,6 +195,7 @@ beforeEach(() => {
   adminRpc = supabaseRpcStub();
   userRpc = supabaseRpcStub();
   userRpc.setData("has_role", true);
+  userRpc.setData("has_verified_mfa", false);
   userDb = supabaseFromStub();
   userDb.setResponse("profiles", ok({ tenant_id: TENANT_ID }));
   host.binding = null;
@@ -242,6 +243,13 @@ describe("retryWebhookEvent - bramka dostępu", () => {
         { supabase: userClient(), userId: ADMIN_ID },
       ),
     ).rejects.toThrow("forbidden");
+    expect(db.chains).toHaveLength(0);
+  });
+
+  it("super admin z włączonym MFA na sesji z samym hasłem nie dotyka dziennika", async () => {
+    userRpc.setData("has_verified_mfa", true);
+
+    await expect(callRetry({ id: EVENT_ROW_ID })).rejects.toThrow("Forbidden: mfa_required");
     expect(db.chains).toHaveLength(0);
   });
 
@@ -787,8 +795,8 @@ describe("izolacja najemcy w dzienniku webhooków", () => {
     const read = db.chainsFor("payment_webhook_events").find((c) => c.has("maybeSingle"));
     expect(tenantFilterOf(read)).toBe(TENANT_ID);
     // Najemca pochodzi z PROFILU wołającego, a nie z ładunku - i dopiero PO
-    // kontroli roli (jedno RPC, potem odczyt `profiles`).
-    expect(userRpc.names()).toEqual(["has_role"]);
+    // kontroli roli i drugiego składnika (dwa RPC, potem odczyt `profiles`).
+    expect(userRpc.names()).toEqual(["has_role", "has_verified_mfa"]);
     expect(userDb.lastChain("profiles")?.argsOf("eq")).toEqual(["id", ADMIN_ID]);
   });
 

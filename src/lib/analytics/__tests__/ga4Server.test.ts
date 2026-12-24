@@ -561,39 +561,50 @@ describe("resolveGa4AccessToken - priorytet źródeł", () => {
   });
 });
 
+const INSTALACJA = { installationTenant: true } as const;
+const INNY_NAJEMCA = { installationTenant: false } as const;
+
 describe("resolveGa4PropertyId - sekret kontra ustawienie workspace'u", () => {
+  it("sekret GA4_PROPERTY_ID NIE dotyczy innego najemcy niż domyślny", async () => {
+    vi.stubEnv("GA4_PROPERTY_ID", "111111111");
+    const { resolveGa4PropertyId } = await loadGa4();
+
+    expect(resolveGa4PropertyId("222222222", INNY_NAJEMCA)).toBe("222222222");
+    expect(resolveGa4PropertyId("", INNY_NAJEMCA)).toBeUndefined();
+  });
+
   it("sekret GA4_PROPERTY_ID wygrywa z wartością zapisaną przez workspace", async () => {
     vi.stubEnv("GA4_PROPERTY_ID", "111111111");
     const { resolveGa4PropertyId } = await loadGa4();
 
-    expect(resolveGa4PropertyId("222222222")).toBe("111111111");
+    expect(resolveGa4PropertyId("222222222", INSTALACJA)).toBe("111111111");
   });
 
   it("wartość z bazy jest przycinana z białych znaków", async () => {
     const { resolveGa4PropertyId } = await loadGa4();
 
-    expect(resolveGa4PropertyId("  222222222\n")).toBe("222222222");
+    expect(resolveGa4PropertyId("  222222222\n", INSTALACJA)).toBe("222222222");
   });
 
   it("sama biała spacja w bazie to BRAK konfiguracji, a nie property o nazwie spacja", async () => {
     const { resolveGa4PropertyId } = await loadGa4();
 
-    expect(resolveGa4PropertyId("   ")).toBeUndefined();
-    expect(resolveGa4PropertyId("")).toBeUndefined();
+    expect(resolveGa4PropertyId("   ", INSTALACJA)).toBeUndefined();
+    expect(resolveGa4PropertyId("", INSTALACJA)).toBeUndefined();
   });
 
   it("brak sekretu i brak wpisu (undefined/null) daje undefined", async () => {
     const { resolveGa4PropertyId } = await loadGa4();
 
-    expect(resolveGa4PropertyId()).toBeUndefined();
-    expect(resolveGa4PropertyId(null)).toBeUndefined();
+    expect(resolveGa4PropertyId(undefined, INSTALACJA)).toBeUndefined();
+    expect(resolveGa4PropertyId(null, INSTALACJA)).toBeUndefined();
   });
 
   it("bez sekretu KAŻDY workspace dostaje własne property - żaden nie widzi cudzego", async () => {
     const { resolveGa4PropertyId } = await loadGa4();
 
-    const workspaceA = resolveGa4PropertyId("100000001");
-    const workspaceB = resolveGa4PropertyId("100000002");
+    const workspaceA = resolveGa4PropertyId("100000001", INSTALACJA);
+    const workspaceB = resolveGa4PropertyId("100000002", INSTALACJA);
 
     expect(workspaceA).toBe("100000001");
     expect(workspaceB).toBe("100000002");
@@ -614,10 +625,10 @@ describe("resolveGa4PropertyId - sekret kontra ustawienie workspace'u", () => {
     vi.stubEnv("GA4_PROPERTY_ID", "");
     const { resolveGa4PropertyId } = await loadGa4();
 
-    expect(resolveGa4PropertyId("222222222")).toBe("222222222");
+    expect(resolveGa4PropertyId("222222222", INSTALACJA)).toBe("222222222");
     // Sekret z samych białych znaków to też brak sekretu.
     vi.stubEnv("GA4_PROPERTY_ID", "   ");
-    expect(resolveGa4PropertyId("222222222")).toBe("222222222");
+    expect(resolveGa4PropertyId("222222222", INSTALACJA)).toBe("222222222");
   });
 });
 
@@ -1134,12 +1145,12 @@ describe("runGa4DataApiReport - totale i identyfikator usługi (regresje dashboa
   it("identyfikator usługi z prefiksem `properties/` (jak w podpowiedzi panelu) jest normalizowany", async () => {
     const { resolveGa4PropertyId, normalizeGa4PropertyId } = await loadGa4();
 
-    expect(resolveGa4PropertyId("properties/222222222")).toBe("222222222");
+    expect(resolveGa4PropertyId("properties/222222222", INSTALACJA)).toBe("222222222");
     expect(normalizeGa4PropertyId("PROPERTIES/333")).toBe("333");
     expect(normalizeGa4PropertyId(null)).toBe("");
     expect(normalizeGa4PropertyId(undefined)).toBe("");
 
     vi.stubEnv("GA4_PROPERTY_ID", " properties/111111111 ");
-    expect(resolveGa4PropertyId("222222222")).toBe("111111111");
+    expect(resolveGa4PropertyId("222222222", INSTALACJA)).toBe("111111111");
   });
 });

@@ -295,6 +295,7 @@ const pl = {
       created: "Utworzono serię i przypięto wpis",
     },
     editor: {
+      publishAtLocked: "Datę publikacji zmienia administrator. Możesz dalej poprawiać treść wpisu.",
       detailsStep: "Szczegóły wpisu",
       step1: "1. Szczegóły",
       step2: "2. Treść",
@@ -305,6 +306,40 @@ const pl = {
       contentLangPl: "Treść (PL)",
       contentLangEn: "Treść (EN)",
       loading: "Wczytywanie…",
+    },
+    conflict: {
+      blockedTitle: "Ktoś inny zapisał ten wpis w międzyczasie",
+      blockedKept:
+        "Twój zapis wstrzymano, żeby nie nadpisać cudzej pracy. Twoje zmiany czekają w tej przeglądarce - po wczytaniu najnowszej wersji nałożysz je jednym kliknięciem.",
+      blockedNotKept:
+        "Twój zapis wstrzymano, żeby nie nadpisać cudzej pracy. Przeglądarka nie przyjęła kopii Twoich zmian - skopiuj tekst, zanim wczytasz najnowszą wersję, bo zniknie z edytora.",
+      loadLatest: "Wczytaj najnowszą wersję",
+      foundTitle: "Masz niezapisane zmiany z {{date}}",
+      foundBody:
+        "Zapis przerwała zmiana innej osoby. Czego dotyczą Twoje zmiany: {{parts}}. Nałożenie zastąpi te pola w bieżącej wersji wpisu, resztę zostawi bez zmian.",
+      apply: "Nałóż moje zmiany",
+      copy: "Kopiuj tekst",
+      copied: "Skopiowano tekst do schowka",
+      copyFailed: "Nie udało się skopiować tekstu",
+      discard: "Odrzuć zmiany",
+      discardConfirm: "Odrzucić odłożone zmiany? Tego tekstu nie da się odzyskać.",
+      group: {
+        titles: "tytuły i zajawki",
+        content: "treść",
+        taxonomy: "kategorie i tagi",
+        seo: "SEO i adres",
+        settings: "ustawienia wpisu",
+      },
+      field: {
+        title: "Tytuł",
+        excerpt: "Zajawka",
+        takeaways: "Dowiesz się, że",
+        blocks: "Treść",
+        content: "Treść",
+        builder: "Treść z kreatora",
+        seo_title: "Tytuł SEO",
+        seo_description: "Opis SEO",
+      },
     },
     nav: {
       groupContent: "Treść",
@@ -811,6 +846,8 @@ const en = {
       created: "Series created and post attached",
     },
     editor: {
+      publishAtLocked:
+        "Only an administrator changes the publish date. You can keep editing the post.",
       detailsStep: "Post details",
       step1: "1. Details",
       step2: "2. Content",
@@ -821,6 +858,40 @@ const en = {
       contentLangPl: "Content (PL)",
       contentLangEn: "Content (EN)",
       loading: "Loading…",
+    },
+    conflict: {
+      blockedTitle: "Someone else saved this post in the meantime",
+      blockedKept:
+        "Your save was held back so it would not overwrite their work. Your changes are waiting in this browser - load the latest version and apply them with one click.",
+      blockedNotKept:
+        "Your save was held back so it would not overwrite their work. The browser could not keep a copy of your changes - copy the text before loading the latest version, or it will be gone from the editor.",
+      loadLatest: "Load the latest version",
+      foundTitle: "You have unsaved changes from {{date}}",
+      foundBody:
+        "Someone else's save interrupted yours. Your changes cover: {{parts}}. Applying replaces those fields in the current version of the post and leaves the rest untouched.",
+      apply: "Apply my changes",
+      copy: "Copy text",
+      copied: "Text copied to the clipboard",
+      copyFailed: "The text could not be copied",
+      discard: "Discard changes",
+      discardConfirm: "Discard the kept changes? This text cannot be recovered.",
+      group: {
+        titles: "titles and excerpts",
+        content: "content",
+        taxonomy: "categories and tags",
+        seo: "SEO and address",
+        settings: "post settings",
+      },
+      field: {
+        title: "Title",
+        excerpt: "Excerpt",
+        takeaways: "Key takeaways",
+        blocks: "Content",
+        content: "Content",
+        builder: "Builder content",
+        seo_title: "SEO title",
+        seo_description: "SEO description",
+      },
     },
     nav: {
       groupContent: "Content",

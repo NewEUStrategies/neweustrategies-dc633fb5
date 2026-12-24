@@ -52,17 +52,24 @@
 // warstwy `ga4.server.ts` (podpis JWT, cache, wymiana tokenu) mieszkają
 // w `__tests__/ga4Server.test.ts` i nie są tu powtarzane.
 //
-// CZEGO TU NIE MA. Middleware `requireSupabaseAuth` nie jest uruchamiane
+// CZEGO TU NIE MA. Middleware `requireAdmin` nie jest uruchamiane
 // (`serverFnStubModule` go nie wykonuje), więc zieleń tego pliku mówi „handler
-// robi to, co obiecuje", a nie „obcy się nie dostanie".
+// robi to, co obiecuje", a nie „obcy się nie dostanie". Ciało bramki dowodzi
+// `requireStaff.test.ts`; tu sprawdzamy tylko, że obie funkcje ją deklarują.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { callServerFn, validateServerFnInput, type ServerFnContext } from "@/test/serverFnHarness";
+import {
+  callServerFn,
+  serverFnMiddlewareNames,
+  validateServerFnInput,
+  type ServerFnContext,
+} from "@/test/serverFnHarness";
 import type { Ga4AuthSource, Ga4Report } from "../ga4.server";
 import type { Ga4MpResult } from "../ga4.functions";
 
 const H = vi.hoisted(() => ({
   resolveGa4AccessToken: vi.fn<() => Promise<{ token: string; source: Ga4AuthSource } | null>>(),
+  domeny: {} as Record<string, string>,
 }));
 
 vi.mock("@tanstack/react-start", async () => {
@@ -71,6 +78,17 @@ vi.mock("@tanstack/react-start", async () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireAdmin: { name: "requireAdmin" },
+}));
+// Katalog domen najemców: kto zajął jaki host. Prawdziwy moduł czyta go kluczem
+// serwisowym; tu liczy się wyłącznie, że numer usługi jest z nim zestawiany.
+vi.mock("@/lib/server/tenant.server", () => ({
+  assertSiteUrlClaimedByTenant: async (siteUrl: string, tenantId: string) => {
+    const host = URL.canParse(siteUrl) ? new URL(siteUrl).hostname : "";
+    if (H.domeny[host] !== tenantId) throw new Error("Forbidden: site not owned by tenant");
+  },
 }));
 vi.mock("@/lib/analytics/ga4.server", async () => {
   const actual = await vi.importActual<typeof import("../ga4.server")>(
@@ -93,6 +111,10 @@ const REDAKTOR_A = "55555555-5555-4555-8555-555555555555";
 
 /** Kto jest adminem i W KTÓRYM najemcy - odpowiednik filtra `current_tenant_id()`. */
 const ROLA_ADMINA: Record<string, string> = { [ADMIN_A]: TENANT_A, [ADMIN_B]: TENANT_B };
+
+/** Najemca A jest właścicielem instalacji (`tenants.is_default`), B - nie. */
+const DOMENA_A = "a.example";
+const DOMENA_B = "b.example";
 
 const PROPERTY_A = "100000001";
 const PROPERTY_B = "100000002";
@@ -139,6 +161,7 @@ interface OpcjeNajemcy {
   readonly settings?: StoredAnalytics | null;
   readonly settingsError?: string;
   readonly hasRoleError?: string;
+  readonly tenantError?: string;
 }
 
 interface Najemca {
@@ -155,6 +178,24 @@ function najemca(tenant: string, userId: string, opcje: OpcjeNajemcy = {}): Naje
     from: (table: string) => ({
       select: (columns: string) => ({
         eq: (column: string, value: string) => {
+          // Własny profil i własny wiersz najemcy: czytane po jednym wierszu,
+          // poza rejestrem `odczyty`, który liczy odczyty USTAWIEŃ.
+          if (table === "profiles") {
+            return {
+              maybeSingle: async () => ({
+                data: value === userId ? { tenant_id: tenant } : null,
+                error: null,
+              }),
+            };
+          }
+          if (table === "tenants") {
+            return {
+              maybeSingle: async () =>
+                opcje.tenantError
+                  ? { data: null, error: { message: opcje.tenantError } }
+                  : { data: { is_default: value === TENANT_A }, error: null },
+            };
+          }
           odczyty.push({ table, columns, filtr: [column, value] });
           if (opcje.settingsError) {
             return Promise.resolve({ data: null, error: { message: opcje.settingsError } });
@@ -198,7 +239,38 @@ function odpowiedz(status: number, body: string): Response {
  * kodu produkcyjnego.
  */
 function zawsze(buduj: () => Response): void {
-  fetchMock.mockImplementation(() => Promise.resolve(buduj()));
+  fetchMock.mockImplementation((input) =>
+    Promise.resolve(czyAdminApi(input) ? strumienie(String(input)) : buduj()),
+  );
+}
+
+/** Analytics Admin API: pytanie „jakie adresy mierzy ta usługa". */
+function czyAdminApi(input: string | URL): boolean {
+  return String(input).startsWith("https://analyticsadmin.googleapis.com/");
+}
+
+/** Adresy strumieni per usługa - ustala je właściciel usługi, nie najemca. */
+let adresyUslug: Record<string, Array<string | null>> = {};
+
+function strumienie(url: string): Response {
+  const id = /properties\/([^/]+)\/dataStreams/.exec(url)?.[1] ?? "";
+  const adresy = adresyUslug[id];
+  if (!adresy) return odpowiedz(403, '{"error":"PERMISSION_DENIED"}');
+  return odpowiedz(
+    200,
+    JSON.stringify({
+      dataStreams: adresy.map((defaultUri) =>
+        defaultUri === null
+          ? { type: "ANDROID_APP_DATA_STREAM" }
+          : { type: "WEB_DATA_STREAM", webStreamData: { defaultUri } },
+      ),
+    }),
+  );
+}
+
+/** Żądania o DANE (raport, zdarzenie) - bez pytań o własność usługi. */
+function zadaniaDanych(): Array<[string, RequestInit]> {
+  return fetchMock.mock.calls.filter(([url]) => !czyAdminApi(url)) as Array<[string, RequestInit]>;
 }
 
 function json(body: unknown, status = 200): void {
@@ -206,7 +278,7 @@ function json(body: unknown, status = 200): void {
 }
 
 function zadanie(i = 0): { url: string; init: RequestInit } {
-  const [url, init] = fetchMock.mock.calls[i] as [string, RequestInit];
+  const [url, init] = zadaniaDanych()[i];
   return { url: String(url), init };
 }
 
@@ -244,6 +316,12 @@ function wyslij(n: Najemca, data?: unknown): Promise<Ga4MpResult> {
 
 beforeEach(() => {
   for (const klucz of KLUCZE_ENV) vi.stubEnv(klucz, undefined);
+  for (const host of Object.keys(H.domeny)) delete H.domeny[host];
+  Object.assign(H.domeny, { [DOMENA_A]: TENANT_A, [DOMENA_B]: TENANT_B });
+  adresyUslug = {
+    [PROPERTY_A]: [`https://${DOMENA_A}`],
+    [PROPERTY_B]: [`https://${DOMENA_B}`],
+  };
   fetchMock.mockReset();
   json(ODPOWIEDZ_DATA_API);
   vi.stubGlobal("fetch", fetchMock);
@@ -431,8 +509,76 @@ describe("runGa4Report - kill switch najemcy", () => {
 
     expect(wynikA.error).toBe("GA4 wyłączone przez administratora");
     expect(wynikB.configured).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(zadaniaDanych()).toHaveLength(1);
     expect(zadanie(0).url).toContain(`properties/${PROPERTY_B}:runReport`);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("runGa4Report - usługa należy do najemcy, który o nią pyta", () => {
+  /** Admin najemcy B wpisał u siebie numer usługi. */
+  const adminB = (property: string) =>
+    najemca(TENANT_B, ADMIN_B, { settings: { ga4_property_id: property } });
+
+  it("obie funkcje stoją za `requireAdmin`, czyli za kontrolą drugiego składnika", () => {
+    expect(serverFnMiddlewareNames(runGa4Report)).toEqual(["requireAdmin"]);
+    expect(serverFnMiddlewareNames(sendGa4Event)).toEqual(["requireAdmin"]);
+  });
+
+  it("numer usługi najemcy A wpisany przez B: odmowa z powodem i ZERO zapytań o dane", async () => {
+    const wynik = await raport(adminB(PROPERTY_A));
+
+    expect(zadaniaDanych()).toEqual([]);
+    expect(wynik).toEqual({
+      ...PUSTY_RAPORT,
+      error: expect.stringContaining("nie potwierdzono, że ta usługa mierzy domenę"),
+    });
+    // Odmowa nie zdradza, czyja to usługa.
+    expect(JSON.stringify(wynik)).not.toContain(DOMENA_A);
+  });
+
+  it("sekret GA4_PROPERTY_ID nie dotyczy innego najemcy - B bez wpisu nie ma raportu", async () => {
+    vi.stubEnv("GA4_PROPERTY_ID", PROPERTY_A);
+
+    await expect(raport(adminB(""))).resolves.toEqual(PUSTY_RAPORT);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("jeden obcy strumień w usłudze wystarcza do odmowy - raport obejmuje całą usługę", async () => {
+    adresyUslug["100000003"] = [`https://${DOMENA_B}`, `https://${DOMENA_A}`];
+    adresyUslug["100000004"] = [`https://${DOMENA_B}`, null];
+    adresyUslug["100000005"] = [];
+
+    for (const property of ["100000003", "100000004", "100000005"]) {
+      expect((await raport(adminB(property))).error, property).toContain("nie potwierdzono");
+    }
+    expect(zadaniaDanych()).toEqual([]);
+  });
+
+  it("awaria sprawdzenia własności to odmowa, a treść odpowiedzi Google nie wraca", async () => {
+    const wynik = await raport(adminB("100000006"));
+
+    expect(wynik.error).toContain("nie udało się sprawdzić");
+    expect(wynik.error).toContain("403");
+    expect(wynik.error).not.toContain("PERMISSION_DENIED");
+    expect(zadaniaDanych()).toEqual([]);
+  });
+
+  it("numer z innymi znakami niż cyfry nie trafia do adresu zapytania", async () => {
+    const wynik = await raport(adminB(`${PROPERTY_B}/dataStreams?x=`));
+
+    expect(wynik.error).toContain("nie potwierdzono");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("nieznany najemca (awaria bazy) przerywa raport zamiast użyć sekretu instalacji", async () => {
+    vi.stubEnv("GA4_PROPERTY_ID", PROPERTY_A);
+    const blad = await przechwycBlad(
+      raport(najemca(TENANT_A, ADMIN_A, { tenantError: "connection reset" })),
+    );
+
+    expect(blad.message).toContain("GA4 tenant lookup failed");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -782,15 +928,20 @@ describe("sendGa4Event - wysyłka", () => {
     expect(zadanie().url).toContain(`measurement_id=${MEASUREMENT_ID}`);
   });
 
-  it("KAŻDY najemca wysyła na SWÓJ strumień - identyfikatory się nie mieszają", async () => {
+  it("klucz wysyłki właściciela instalacji nie służy INNEMU najemcy - zero zdarzeń", async () => {
+    // `GA4_API_SECRET` jest jeden na wdrożenie i pasuje do strumienia A. Z
+    // identyfikatorem A (jawnym w kodzie jego strony) administrator B
+    // dopisywałby zdarzenia do cudzej usługi.
     const a = najemca(TENANT_A, ADMIN_A, { settings: { ga4_measurement_id: "G-NAJEMCA-A" } });
-    const b = najemca(TENANT_B, ADMIN_B, { settings: { ga4_measurement_id: "G-NAJEMCA-B" } });
+    const b = najemca(TENANT_B, ADMIN_B, { settings: { ga4_measurement_id: "G-NAJEMCA-A" } });
 
     await wyslij(a);
-    await wyslij(b);
+    const wynikB = await wyslij(b);
 
     expect(zadanie(0).url).toContain("measurement_id=G-NAJEMCA-A");
-    expect(zadanie(1).url).toContain("measurement_id=G-NAJEMCA-B");
+    expect(zadaniaDanych()).toHaveLength(1);
+    expect(wynikB).toMatchObject({ ok: false, configured: false });
+    expect(wynikB.error).toContain("właściciela instalacji");
   });
 
   it("tryb debug idzie na endpoint walidacyjny i oddaje odpowiedź Google", async () => {

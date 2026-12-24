@@ -28,6 +28,48 @@ import net from "node:net";
 
 const BLOCKED_HOSTS = new Set(["localhost", "ip6-localhost", "metadata.google.internal"]);
 
+/**
+ * Osiem 16-bitowych grup adresu, który przeszedł `net.isIPv6`. Porównywanie
+ * napisów nie wystarcza: ten sam adres ma wiele zapisów, a parser URL zamienia
+ * `[::ffff:127.0.0.1]` na `::ffff:7f00:1`, więc wzorzec szukający kropek
+ * przepuszczał loopback i metadane chmury.
+ */
+function ipv6Groups(ip: string): number[] {
+  const address = ip.split("%")[0]; // zone id (fe80::1%eth0)
+  // Końcówka kropkowa (`::ffff:127.0.0.1`) to dwie ostatnie grupy.
+  const plain = address.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_all, a, b, c, d) =>
+    [Number(a) * 256 + Number(b), Number(c) * 256 + Number(d)]
+      .map((group) => group.toString(16))
+      .join(":"),
+  );
+  const [head, tail] = plain.split("::").map((part) => (part ? part.split(":") : []));
+  const zeros = tail ? Array<string>(8 - head.length - tail.length).fill("0") : [];
+  return [...head, ...zeros, ...(tail ?? [])].map((group) => parseInt(group, 16));
+}
+
+function isPrivateOrReservedIpv6(groups: readonly number[]): boolean {
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+  const leadingZeros = (count: number) => groups.slice(0, count).every((group) => group === 0);
+
+  // ::ffff:0:0/96 (IPv4-mapped): system łączy się z tym IPv4 wprost.
+  if (leadingZeros(5) && g5 === 0xffff) {
+    return isPrivateOrReservedIp([g6 >> 8, g6 & 255, g7 >> 8, g7 & 255].join("."));
+  }
+  // Pozostałe prefiksy niosące IPv4 prowadzą przez bramę tłumaczącą, której
+  // stąd nie znamy, więc odmawiamy bez względu na adres w środku.
+  if (leadingZeros(6)) return true; // ::/96 zgodne z IPv4, w tym :: i ::1
+  if (leadingZeros(4) && g4 === 0xffff && g5 === 0) return true; // ::ffff:0:0:0/96 (SIIT)
+  if (g0 === 0x64 && g1 === 0xff9b) return true; // 64:ff9b::/96 i 64:ff9b:1::/48 (NAT64)
+  if (g0 === 0x2002) return true; // 2002::/16 (6to4)
+  if (g0 === 0x2001 && g1 === 0) return true; // 2001::/32 (Teredo)
+
+  if (g0 === 0x2001 && g1 === 0xdb8) return true; // dokumentacja
+  if (g0 === 0x100 && g1 === 0 && g2 === 0 && g3 === 0) return true; // 100::/64 discard-only
+  if ((g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0) return true; // link-local, site-local
+  if ((g0 & 0xfe00) === 0xfc00) return true; // unique-local (fc00::/7)
+  return g0 >= 0xff00; // multicast
+}
+
 /** True for any IPv4/IPv6 address that must never be reachable from a user-configured fetch. */
 export function isPrivateOrReservedIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
@@ -45,16 +87,7 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     if (a >= 224) return true; // multicast + reserved (224.0.0.0/3)
     return false;
   }
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    if (lower === "::" || lower === "::1") return true; // unspecified / loopback
-    if (lower.startsWith("fe80")) return true; // link-local
-    if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // unique-local (fc00::/7)
-    if (lower.startsWith("ff")) return true; // multicast
-    const mapped = lower.match(/(?:::ffff:)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-    if (mapped) return isPrivateOrReservedIp(mapped[1]); // IPv4-mapped
-    return false;
-  }
+  if (net.isIPv6(ip)) return isPrivateOrReservedIpv6(ipv6Groups(ip));
   return true; // not a recognisable IP literal -> refuse
 }
 

@@ -17,6 +17,7 @@
 // nie zaleza od dostepnosci RPC is_staff() ani od uprawnien EXECUTE funkcji.
 import { createMiddleware } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "./auth-middleware";
+import { assertMfaStepUp } from "./mfaStepUp";
 import type { Database } from "./types";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -36,6 +37,9 @@ const CRM_STAFF_ROLES: readonly AppRole[] = ["admin", "editor", "super_admin"];
 // "platform-wide singleton, not per-tenant") - tu domykamy ZAPIS, który idzie
 // spod service_role i RLS omija.
 const PLATFORM_ADMIN_ROLES: readonly AppRole[] = ["super_admin"];
+// Super admin SWOJEGO najemcy (podszywanie się pod konto). Ten sam zbiór ról co
+// operator platformy, ale bez warunku najemcy domyślnego - to inne pytanie.
+const SUPER_ADMIN_ROLES: readonly AppRole[] = ["super_admin"];
 
 /**
  * `requireDefaultTenant` jest opcjonalne, bo dotyczy WYŁĄCZNIE zasobów
@@ -106,23 +110,8 @@ function roleMiddleware(allowed: readonly AppRole[], label: string, requireDefau
         }
       }
 
-      const aal = (context.claims as { aal?: string }).aal;
-      if (aal !== "aal2") {
-        const { data: hasMfa, error: mfaError } = await context.supabase.rpc("has_verified_mfa");
-        if (mfaError) {
-          console.error(`[${label}] mfa lookup failed`, {
-            userId: context.userId,
-            message: mfaError.message,
-            code: mfaError.code,
-          });
-          throw new Error(`Forbidden: could not verify MFA status (${mfaError.message})`);
-        }
-        if (hasMfa === true) {
-          throw new Error(
-            `Forbidden: mfa_required - verify your second factor (aal2) to perform ${label} actions`,
-          );
-        }
-      }
+      const { aal } = context.claims as { aal?: string };
+      await assertMfaStepUp(context.supabase, { userId: context.userId, aal }, label);
 
       return next();
     });
@@ -132,6 +121,7 @@ export const requireStaff = roleMiddleware(STAFF_ROLES, "staff role (admin/edito
 export const requireCrmStaff = roleMiddleware(CRM_STAFF_ROLES, "CRM staff role (admin/editor)");
 export const requireAdminEditor = roleMiddleware(ADMIN_EDITOR_ROLES, "admin/editor role");
 export const requireAdmin = roleMiddleware(ADMIN_ROLES, "admin role");
+export const requireSuperAdmin = roleMiddleware(SUPER_ADMIN_ROLES, "super admin role");
 // Bramka zasobów INSTALACJI (singleton `job_runner_settings`): rola operatora
 // plus najemca domyślny. Staff dowolnego najemcy ma tu zostać odrzucony, bo
 // jedna zmiana w tym wierszu dotyczy poczty i zadań tła wszystkich najemców.

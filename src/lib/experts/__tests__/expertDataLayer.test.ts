@@ -12,10 +12,11 @@
 // świadomie nie opublikowała swojego profilu - dlatego ma tu dedykowane
 // asercje, a nie tylko przypadek szczęśliwy.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rpcRows, type RpcRowsResult } from "@/test/rpcRows";
 import { fail, ok, supabaseFromStub, type SupabaseResult } from "@/test/supabaseChain";
 
 const h = vi.hoisted(() => ({
-  rpcResults: {} as Record<string, { data: unknown; error: unknown }>,
+  rpcResults: {} as Record<string, RpcRowsResult>,
   rpcCalls: [] as Array<{ fn: string; args?: Record<string, unknown> }>,
 }));
 const stubs = vi.hoisted(() => ({ from: null as unknown }));
@@ -30,10 +31,11 @@ vi.mock("@/integrations/supabase/client", async () => {
       // RPC w tej warstwie jest używane DWOMA sposobami: przez `await` oraz
       // przez `.maybeSingle()` (wrapper `adminGetAuthorProfile`). Atrapa musi
       // umieć oba, inaczej test milczkiem omija jedną ze ścieżek.
+      // Lista kont idzie stronami (`.gt().order().limit()`) - `rpcRows`.
       rpc: (fn: string, args?: Record<string, unknown>) => {
         h.rpcCalls.push({ fn, args });
         const result = h.rpcResults[fn] ?? { data: null, error: null };
-        return Object.assign(Promise.resolve(result), {
+        return Object.assign(rpcRows(result), {
           maybeSingle: () => Promise.resolve(result),
         });
       },
@@ -418,6 +420,19 @@ describe("internalExpertBaseQueryOptions", () => {
       profiles_public: ok([{ id: ANNA, slug: "anna", display_name: "Anna", avatar_url: null }]),
     });
     h.rpcResults.admin_list_users = { data: null, error: { message: "brak uprawnień" } };
+    const base = await run();
+    expect(base.restricted).toBe(true);
+    expect(base.entries.map((e) => e.id)).toEqual([ANNA]);
+  });
+
+  it("ZERO wierszy z listy kont to brak uprawnień, a nie pusta baza ekspertów", async () => {
+    // `admin_list_users` redaktorowi nie oddaje błędu, tylko nic. Administrator
+    // widzi w niej co najmniej siebie, więc pustka jest jednoznaczna.
+    planBase({
+      profile_badges: ok([{ user_id: ANNA }]),
+      profiles_public: ok([{ id: ANNA, slug: "anna", display_name: "Anna", avatar_url: null }]),
+    });
+    h.rpcResults.admin_list_users = { data: [], error: null };
     const base = await run();
     expect(base.restricted).toBe(true);
     expect(base.entries.map((e) => e.id)).toEqual([ANNA]);

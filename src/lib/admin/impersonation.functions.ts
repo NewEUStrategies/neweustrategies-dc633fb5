@@ -1,6 +1,7 @@
 // Super-admin "Zaloguj jako" / impersonation server functions.
 // Bezpieczeństwo: dostępne wyłącznie dla użytkownika z rolą super_admin
-// (weryfikacja przez is_super_admin RPC). Każde użycie jest audytowane w
+// i przedstawionym drugim składnikiem, gdy konto go ma (middleware
+// requireSuperAdmin, potem is_super_admin RPC). Każde użycie jest audytowane w
 // public.impersonation_sessions (RLS: read tylko super_admin, zapis przez
 // service_role z tego pliku).
 // Autoryzacja: super_admin w tenancie wołającego (RPC is_super_admin) ORAZ
@@ -10,6 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { clientIpFromHeaders } from "@/lib/http/rateLimit";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireSuperAdmin } from "@/integrations/supabase/require-staff";
 
 interface StartImpersonationInput {
   targetUserId: string;
@@ -51,8 +53,11 @@ function requestOrigin(): { ip: string | null; userAgent: string | null } {
   }
 }
 
+// Bramka stoi w middleware (rola + drugi składnik): magic link loguje jako
+// cudze konto, więc samo hasło super admina bez jego TOTP nie może wystarczyć.
+// `is_super_admin` w handlerze zostaje drugą, niezależną kontrolą w bazie.
 export const startImpersonation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSuperAdmin])
   .validator((input: StartImpersonationInput): StartImpersonationInput => {
     if (!input || typeof input.targetUserId !== "string" || input.targetUserId.length < 8) {
       throw new Error("targetUserId required");

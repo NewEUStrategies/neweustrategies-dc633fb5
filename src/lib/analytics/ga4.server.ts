@@ -13,6 +13,8 @@
  * Obsługiwane tryby (priorytet dla Data API): Service Account -> OAuth refresh token.
  */
 import { createSign } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 export interface Ga4Row {
   dims: string[];
@@ -213,8 +215,40 @@ export async function resolveGa4AccessToken(): Promise<{
   return null;
 }
 
+/** Najemca wołającego i to, czy jest właścicielem instalacji (`tenants.is_default`). */
+export interface Ga4TenantScope {
+  readonly tenantId: string;
+  readonly installationTenant: boolean;
+}
+
 /**
- * Property ID z sekretu, a w razie braku z ustawień w bazie.
+ * Najemca z PROFILU wołającego (nigdy z ładunku) i odpowiedź, czy to najemca
+ * domyślny instalacji - ta sama reguła co `requireDefaultTenant`
+ * w `require-staff.ts`. Nieudany odczyt rzuca: „nie wiem, czyje to konto" nie
+ * może skończyć się użyciem sekretu instalacji ani cichym „brak konfiguracji".
+ */
+export async function readGa4TenantScope(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<Ga4TenantScope> {
+  const { resolveUserTenantId } = await import("@/lib/server/userTenant.server");
+  const tenantId = await resolveUserTenantId(supabase, userId);
+  const { data, error } = await supabase
+    .from("tenants")
+    .select("is_default")
+    .eq("id", tenantId)
+    .maybeSingle();
+  if (error) throw new Error(`GA4 tenant lookup failed: ${error.message}`);
+  return { tenantId, installationTenant: data?.is_default === true };
+}
+
+/**
+ * Numer usługi GA4 dla najemcy: sekret instalacji, potem ustawienia w bazie.
+ *
+ * SEKRET TYLKO DLA NAJEMCY DOMYŚLNEGO. `GA4_PROPERTY_ID` to usługa właściciela
+ * instalacji; dopóki wygrywał dla każdego, administrator dowolnego najemcy
+ * czytał jej ruch we własnym panelu. Pozostali mają wyłącznie numer wpisany
+ * u siebie, a ten i tak musi przejść `ga4PropertyRefusal`.
  *
  * Oba źródła są przycinane i oba puste znaczą BRAK, dlatego `||`, a nie `??`:
  * zadeklarowana, ale pusta zmienna środowiskowa (`GA4_PROPERTY_ID=` w .env
@@ -223,12 +257,92 @@ export async function resolveGa4AccessToken(): Promise<{
  * przez najemcę i `ga4.functions.ts` meldowałby „GA4 nieskonfigurowane"
  * każdemu, kto ma poprawną konfigurację w bazie.
  */
-export function resolveGa4PropertyId(storedPropertyId?: string | null): string | undefined {
+export function resolveGa4PropertyId(
+  storedPropertyId: string | null | undefined,
+  scope: Pick<Ga4TenantScope, "installationTenant">,
+): string | undefined {
   return (
-    normalizeGa4PropertyId(process.env.GA4_PROPERTY_ID) ||
+    (scope.installationTenant && normalizeGa4PropertyId(process.env.GA4_PROPERTY_ID)) ||
     normalizeGa4PropertyId(storedPropertyId) ||
     undefined
   );
+}
+
+/** Odmowa odczytu cudzej (albo niepotwierdzonej) usługi - bez zdradzania, czyja jest. */
+export const GA4_PROPERTY_NOT_CONFIRMED =
+  "GA4: nie potwierdzono, że ta usługa mierzy domenę Twojej organizacji. W usłudze GA4 (Administracja > Strumienie danych) każdy strumień musi być strumieniem internetowym z adresem domeny przypisanej Twojej organizacji w tej instalacji.";
+export const GA4_PROPERTY_CHECK_FAILED =
+  "GA4: nie udało się sprawdzić, do kogo należy ta usługa, więc jej dane nie zostały odczytane";
+
+const PROPERTY_CONFIRMED_TTL_MS = 10 * 60_000;
+// Tylko POTWIERDZENIA i tylko dla pary najemca + usługa: odmowy nie pamiętamy,
+// żeby poprawka strumienia po stronie Google działała od następnego odczytu.
+const confirmedProperties = new Map<string, number>();
+
+interface Ga4DataStreams {
+  dataStreams?: Array<{ webStreamData?: { defaultUri?: string } }>;
+  nextPageToken?: string;
+}
+
+/**
+ * Czy wołający może czytać tę usługę wspólnym kontem serwisowym: `null` = tak,
+ * tekst = powód odmowy.
+ *
+ * PO CO. Konto serwisowe jest JEDNO na wdrożenie i widzi usługi wszystkich
+ * najemców, a numer w ustawieniach wpisuje sam najemca - bez tej kontroli
+ * administrator B wpisywał numer usługi A i czytał jej ruch.
+ *
+ * DOWÓD, KTÓREGO NAJEMCA SAM SOBIE NIE NADA (ten sam co dla Search Console,
+ * `assertSiteUrlClaimedByTenant`): domenę najemcy ustala operator w
+ * `tenants.domain`, a adres strumienia zna wyłącznie właściciel usługi. Muszą
+ * się zgadzać WSZYSTKIE strumienie - raport obejmuje całą usługę, więc jeden
+ * obcy strumień to cudze liczby. Strumień aplikacji mobilnej nie ma domeny,
+ * czyli nie ma dowodu. Każda awaria sprawdzenia to odmowa.
+ */
+export async function ga4PropertyRefusal(
+  propertyId: string,
+  scope: Ga4TenantScope,
+  token: string,
+): Promise<string | null> {
+  // Najemca domyślny jest właścicielem konta serwisowego - jego usługa nie
+  // potrzebuje dowodu wobec samego siebie.
+  if (scope.installationTenant) return null;
+  // Numer trafia do ścieżki adresu; cokolwiek poza cyframi to nie usługa.
+  if (!/^\d+$/.test(propertyId)) return GA4_PROPERTY_NOT_CONFIRMED;
+
+  const cacheKey = `${scope.tenantId}:${propertyId}`;
+  const confirmedAt = confirmedProperties.get(cacheKey);
+  if (confirmedAt !== undefined && Date.now() - confirmedAt < PROPERTY_CONFIRMED_TTL_MS) {
+    return null;
+  }
+  confirmedProperties.delete(cacheKey);
+
+  let streams: Ga4DataStreams;
+  try {
+    const res = await fetch(
+      `https://analyticsadmin.googleapis.com/v1beta/properties/${propertyId}/dataStreams?pageSize=200`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    // Bez treści odpowiedzi Google: opisywałaby usługę, której własności
+    // właśnie nie potwierdziliśmy.
+    if (!res.ok) return `${GA4_PROPERTY_CHECK_FAILED} (Analytics Admin API: ${res.status}).`;
+    streams = (await res.json()) as Ga4DataStreams;
+  } catch {
+    return `${GA4_PROPERTY_CHECK_FAILED}.`;
+  }
+
+  const list = Array.isArray(streams.dataStreams) ? streams.dataStreams : [];
+  if (list.length === 0 || streams.nextPageToken) return GA4_PROPERTY_NOT_CONFIRMED;
+  const { assertSiteUrlClaimedByTenant } = await import("@/lib/server/tenant.server");
+  try {
+    for (const stream of list) {
+      await assertSiteUrlClaimedByTenant(stream.webStreamData?.defaultUri ?? "", scope.tenantId);
+    }
+  } catch {
+    return GA4_PROPERTY_NOT_CONFIRMED;
+  }
+  confirmedProperties.set(cacheKey, Date.now());
+  return null;
 }
 
 /**

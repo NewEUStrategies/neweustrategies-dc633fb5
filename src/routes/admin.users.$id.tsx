@@ -65,7 +65,9 @@ import {
 } from "@/lib/admin/accountAdmin.functions";
 import { accountAdminErrorKey } from "@/lib/admin/accountAdminErrors";
 import { sendActivationEmailForUser } from "@/lib/admin/invitations.functions";
+import { adminActionErrorText } from "@/lib/admin/adminActionErrors";
 import { invitationErrorKey } from "@/lib/admin/invitationErrors";
+import { invalidateAdminUsers } from "@/lib/admin/usersDirectory";
 import { impersonateUser } from "@/lib/admin/impersonationStart";
 import { BADGE_ORDER, badgeLabel, useUserBadges } from "@/lib/profile/badges";
 import { grantBadge, revokeUserBadge } from "@/lib/admin/badges";
@@ -115,7 +117,7 @@ function UserDetail() {
     }
     toast.success(t("admin.saved"));
     qc.invalidateQueries({ queryKey: ["admin-user", id] });
-    qc.invalidateQueries({ queryKey: ["admin", "all-users"] });
+    invalidateAdminUsers(qc);
   };
 
   if (isLoading) {
@@ -159,7 +161,7 @@ function UserDetail() {
                   toast.success(t("adminUsers.impersonationActive"));
                   window.location.assign("/profile");
                 } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Error");
+                  toast.error(adminActionErrorText(e, t));
                 }
               }}
             >
@@ -965,7 +967,7 @@ function AccountStatusCard({ userId, locale }: { userId: string; locale: string 
       toast.success(t("adminUsers.activationResent"));
       await qc.invalidateQueries({ queryKey: ["admin-user-account-status", userId] });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("adminUsers.activationResendError"));
+      toast.error(adminActionErrorText(error, t));
     } finally {
       setIsResending(false);
     }

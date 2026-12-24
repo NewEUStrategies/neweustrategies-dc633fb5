@@ -100,6 +100,24 @@ describe("WorkflowStatusSection - ścieżka publikującego", () => {
 });
 
 describe("WorkflowStatusSection - termin publikacji", () => {
+  it("bez prawa publikacji pole terminu jest zablokowane, a powód stoi pod nim", () => {
+    // Serwer odrzuca taką zmianę (`updatePost`) - razem z całym autozapisem,
+    // więc otwarte pole kosztowałoby autora także zmiany w treści.
+    const { view } = section({
+      status: "scheduled",
+      publishAt: "2027-01-01T10:00:00.000Z",
+      canPublish: false,
+    });
+    const field = screen.getByLabelText(t("admin.workflow.publishAt"));
+    expect(field).toBeDisabled();
+    expect(field).toHaveAccessibleDescription(t("adminPostPanes.editor.publishAtLocked"));
+    expect(screen.queryByText(t("admin.workflow.publishAtHint"))).not.toBeInTheDocument();
+    view.unmount();
+
+    section({ status: "scheduled", publishAt: "2027-01-01T10:00:00.000Z", canPublish: true });
+    expect(screen.getByLabelText(t("admin.workflow.publishAt"))).toBeEnabled();
+  });
+
   it("pole terminu pojawia się WYŁĄCZNIE dla statusu zaplanowanego", () => {
     const { view } = section({ status: "draft" });
     expect(screen.queryByText(t("admin.workflow.publishAt"))).not.toBeInTheDocument();
@@ -112,7 +130,7 @@ describe("WorkflowStatusSection - termin publikacji", () => {
   it("bez terminu mówi, że jest WYMAGANY - baza odrzuci taki zapis", () => {
     // Trigger `enforce_post_workflow` rzuca 23514 dla `scheduled` bez
     // `publish_at`, więc brak tej podpowiedzi kończyłby się surowym błędem.
-    section({ status: "scheduled", publishAt: null });
+    section({ status: "scheduled", canPublish: true, publishAt: null });
     expect(screen.getByText(t("admin.workflow.publishAtRequired"))).toBeInTheDocument();
   });
 
@@ -121,13 +139,19 @@ describe("WorkflowStatusSection - termin publikacji", () => {
     // a nie jest opublikowany - bez rozróżnienia wygląda jak zgubiony.
     const { view } = section({
       status: "scheduled",
+      canPublish: true,
       publishAt: "2026-01-01T10:00:00.000Z",
       scheduledInPast: true,
     });
     expect(screen.getByText(t("admin.workflow.publishAtPast"))).toBeInTheDocument();
     view.unmount();
 
-    section({ status: "scheduled", publishAt: "2027-01-01T10:00:00.000Z", scheduledInPast: false });
+    section({
+      status: "scheduled",
+      canPublish: true,
+      publishAt: "2027-01-01T10:00:00.000Z",
+      scheduledInPast: false,
+    });
     expect(screen.getByText(t("admin.workflow.publishAtHint"))).toBeInTheDocument();
   });
 
@@ -135,7 +159,7 @@ describe("WorkflowStatusSection - termin publikacji", () => {
     // Kontrolka `datetime-local` mówi czasem LOKALNYM, a kolumna trzyma UTC.
     // Przekazanie wartości wprost przesunęłoby publikację o offset strefy.
     const onPublishAtChange = vi.fn();
-    section({ status: "scheduled", publishAt: null, onPublishAtChange });
+    section({ status: "scheduled", canPublish: true, publishAt: null, onPublishAtChange });
 
     const input = screen.getByLabelText(t("admin.workflow.publishAt"));
     fireEvent.change(input, { target: { value: "2026-09-01T14:30" } });
@@ -150,7 +174,12 @@ describe("WorkflowStatusSection - termin publikacji", () => {
 
   it("pusta wartość kontrolki oznacza BRAK terminu, nie datę zerową", () => {
     const onPublishAtChange = vi.fn();
-    section({ status: "scheduled", publishAt: "2026-09-01T10:00:00.000Z", onPublishAtChange });
+    section({
+      status: "scheduled",
+      canPublish: true,
+      publishAt: "2026-09-01T10:00:00.000Z",
+      onPublishAtChange,
+    });
 
     fireEvent.change(screen.getByLabelText(t("admin.workflow.publishAt")), {
       target: { value: "" },

@@ -89,6 +89,8 @@ const h = vi.hoisted(() => ({
    * odpowiedzi nie-JSON rzuca surową treścią odpowiedzi.
    */
   throwRaw: false,
+  /** Odmowa `requireAdmin` dla sesji `aal1` konta z drugim składnikiem. */
+  throwMfa: false,
   uploadCalls: [] as string[],
   uploadResult: { error: null } as { error: { message: string } | null },
   /**
@@ -126,6 +128,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 function boom(step: string): never {
   if (h.throwRaw) throw `${step}_raw`;
+  if (h.throwMfa) throw new Error("Forbidden: mfa_required - verify your second factor (aal2)");
   throw new Error(`${step}_failed`);
 }
 
@@ -301,6 +304,7 @@ beforeEach(() => {
   h.provisionResult = { created: 1, skipped: 0, linked: 1, errors: [] };
   h.throwOn = null;
   h.throwRaw = false;
+  h.throwMfa = false;
 });
 
 // ---------------------------------------------------------------------------
@@ -636,6 +640,15 @@ describe("InviteUserDialog", () => {
     await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("create_failed"));
     // Zablokowany przycisk po błędzie zamykałby administratora w modalce.
     await waitFor(() => expect(buttonWith("adminTeamMedia.inviteUser.send").disabled).toBe(false));
+  });
+
+  it("sesja bez drugiego składnika dostaje zdanie, a nie surową odmowę bramki", async () => {
+    h.throwOn = "create";
+    h.throwMfa = true;
+    mount();
+    fill();
+    fireEvent.click(buttonWith("adminTeamMedia.inviteUser.send"));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("adminUsers.mfaRequired"));
   });
 
   it("wyjątek wysyłki pokazuje komunikat", async () => {
@@ -975,7 +988,9 @@ describe("TeamImportDialog", () => {
   it("wyjątek podglądu pokazuje komunikat i kończy wczytywanie", async () => {
     h.throwOn = "preview";
     mount();
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("preview_failed"));
+    // W miejscu listy: pusta tabela mówiłaby „nie ma kogo importować".
+    expect((await screen.findByRole("alert")).textContent).toBe("preview_failed");
+    expect(rows()).toHaveLength(0);
     // Napis „wczytywanie" zostawiony na zawsze wyglądałby jak zawieszenie.
     await waitFor(() =>
       expect(document.body.textContent).not.toContain("adminTeamMedia.teamImport.loading"),
@@ -1111,7 +1126,7 @@ describe("TeamImportDialog", () => {
     h.throwOn = "preview";
     h.throwRaw = true;
     mount();
-    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("preview_raw"));
+    expect((await screen.findByRole("alert")).textContent).toBe("preview_raw");
   });
 
   it("wyjątek NIE-`Error` w IMPORCIE degraduje do tekstowej postaci wartości", async () => {

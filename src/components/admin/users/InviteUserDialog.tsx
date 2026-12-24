@@ -12,6 +12,7 @@ import "@/lib/i18n-admin-team-media";
 // Wynik wysyłki tłumaczy `invitationErrorKey` - klucze idą do `t()` dynamicznie,
 // więc nakładka `adminUsers` jest importowana wprost.
 import "@/lib/i18n-admin-users";
+import { adminActionErrorText } from "@/lib/admin/adminActionErrors";
 import { invitationErrorKey } from "@/lib/admin/invitationErrors";
 import { toast } from "sonner";
 import {
@@ -125,7 +126,7 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
       setCompanyQuery(c.name);
       toast.success(t("adminTeamMedia.inviteUser.companyCreated"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(adminActionErrorText(e, t));
     }
   };
 
@@ -162,7 +163,7 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
       const { data } = supabase.storage.from("media").getPublicUrl(path);
       setPhoto(brandedMediaUrl(data.publicUrl));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(adminActionErrorText(e, t));
     } finally {
       setUploading(false);
     }
@@ -211,7 +212,7 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
       onOpenChange(false);
       reset();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(adminActionErrorText(e, t));
     } finally {
       setBusy(false);
     }

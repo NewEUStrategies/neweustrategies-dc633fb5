@@ -1,16 +1,16 @@
 // SERWEROWY SYSTEM ZAPROSZEŃ (`src/lib/admin/invitations.functions.ts`):
 // 790 linii, dziewięć eksportowanych funkcji, ZERO wykonanych funkcji.
 //
-// CO TEN PLIK DOWODZI. Własny komentarz modułu obiecuje, że „wszystkie server
-// functions są chronione `requireSupabaseAuth` + weryfikacją roli
-// admin/super_admin per tenant wywołującego" - i NIC tego nie dowodziło. To
+// CO TEN PLIK DOWODZI. Własny komentarz modułu obiecuje, że wszystkie server
+// functions są chronione rolą admin/super_admin per tenant wywołującego
+// i drugim składnikiem (`requireAdmin`) - i NIC tego nie dowodziło. To
 // jedyna droga w całej platformie, przez którą powstają KONTA i nadawane są
 // ROLE bez udziału bazy jako autorytetu (`supabaseAdmin` omija RLS), więc luka
 // w tej warstwie nie jest usterką, a zdarzeniem prawnym.
 //
 // Dowodzimy trzech rzeczy, w tej kolejności:
 //
-//   1. OBUDOWA. Każda z dziewięciu funkcji DEKLARUJE `requireSupabaseAuth`
+//   1. OBUDOWA. Każda funkcja DEKLARUJE `requireAdmin` (rola + `aal2`)
 //      i ma walidator wejścia. To bramka strukturalna, nie behawioralna -
 //      patrz „czego nie udaje harness" niżej.
 //   2. BRAMKA ROLI I NAJEMCY W CIELE HANDLERA (`assertAdmin`). Trzy różne
@@ -26,7 +26,7 @@
 // CZEGO TEN HARNESS NIE UDAJE - I DLACZEGO TO NIE JEST LUKA.
 // `@/test/serverFnHarness` nie uruchamia middleware (patrz nagłówek harnessu),
 // więc test handlera NIE dowodzi, że nieuwierzytelnione żądanie zostanie
-// odrzucone - tego pilnują `requireSupabaseAuth` w runtime i bramka statyczna
+// odrzucone - tego pilnują `requireAdmin` w runtime i bramka statyczna
 // `check:authz-snapshot`. Dlatego „brak sesji" jest tu sprawdzany jako
 // DEKLARACJA middleware (punkt 1), a nie jako zachowanie handlera: test, który
 // udawałby jedno drugim, dawałby fałszywą pewność co do warstwy, której
@@ -47,6 +47,7 @@
 // imiona umowne, żadnego adresu IP. Osobna asercja pilnuje, że hasło
 // tymczasowe NIE WYCIEKA do śladu audytowego ani do `last_error`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rpcRows } from "@/test/rpcRows";
 import { fail, ok, supabaseFromStub, type SupabaseResult } from "@/test/supabaseChain";
 import {
   callServerFn,
@@ -59,8 +60,8 @@ vi.mock("@tanstack/react-start", async () => {
   const { serverFnStubModule } = await import("@/test/serverFnHarness");
   return serverFnStubModule();
 });
-vi.mock("@/integrations/supabase/auth-middleware", () => ({
-  requireSupabaseAuth: { name: "requireSupabaseAuth" },
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireAdmin: { name: "requireAdmin" },
 }));
 
 /** Konto z atrapy katalogu w kształcie GoTrue: bez jawnego `null` jest potwierdzone. */
@@ -476,6 +477,8 @@ let db: ReturnType<typeof supabaseFromStub>;
 let rpcCalls: { name: string; args: unknown }[] = [];
 /** Wynik `admin_list_users` - lista kont w najemcy wywołującego. */
 let rpcUsers: { id: string; email: string | null; slug?: string | null }[] = [];
+/** Awaria odczytu listy kont (domyślnie brak). */
+let rpcUsersError: { message: string } | null = null;
 /**
  * Odpowiedź `admin_get_user` (e-mail adresata aktywacji). `profiles.email`
  * nie jest czytelne dla `authenticated`, więc handler czyta go funkcją
@@ -530,7 +533,7 @@ function entityBodies(args: unknown): SupabaseResult {
  */
 function client(): {
   from: (table: string) => unknown;
-  rpc: (name: string, args?: unknown) => Promise<unknown>;
+  rpc: (name: string, args?: unknown) => PromiseLike<unknown>;
 } {
   return {
     from: (table: string) => db.from(table),
@@ -540,6 +543,7 @@ function client(): {
       if (name === "admin_claim_invitation_send" && h.claimError)
         return Promise.resolve({ data: null, error: h.claimError });
       if (name === "admin_get_user" && adminGetUser) return Promise.resolve(adminGetUser);
+      if (name === "admin_list_users") return rpcRows({ data: rpcUsers, error: rpcUsersError });
       return Promise.resolve({ data: rpcUsers, error: null });
     },
   };
@@ -553,8 +557,10 @@ function nullRpcClient(): ReturnType<typeof client> {
   const base = client();
   return {
     from: base.from,
-    rpc: async (name: string, args?: unknown) =>
-      name === "get_entity_bodies_for_edit" ? base.rpc(name, args) : { data: null, error: null },
+    rpc: (name: string, args?: unknown) =>
+      name === "get_entity_bodies_for_edit"
+        ? base.rpc(name, args)
+        : rpcRows({ data: null, error: null }),
   };
 }
 
@@ -649,6 +655,7 @@ beforeEach(() => {
   db = supabaseFromStub();
   rpcCalls = [];
   rpcUsers = [];
+  rpcUsersError = null;
   adminGetUser = null;
   pageBody = undefined;
   pageBodyError = null;
@@ -691,13 +698,22 @@ describe("system zaproszeń - obudowa server functions", () => {
     // robi interfejs, a nie parametr, którym dałoby się wyjść z najemcy.
     { name: "listInvitations", fn: listInvitations, method: "GET", validator: false },
     { name: "provisionTeamMembers", fn: provisionTeamMembers, method: "POST", validator: true },
+    {
+      name: "sendActivationEmailForUser",
+      fn: sendActivationEmailForUser,
+      method: "POST",
+      validator: true,
+    },
+    { name: "searchCrmCompanies", fn: searchCrmCompanies, method: "POST", validator: true },
+    { name: "createCrmCompany", fn: createCrmCompany, method: "POST", validator: true },
   ];
 
-  it.each(EXPORTS)("$name deklaruje `requireSupabaseAuth`", ({ fn }) => {
+  it.each(EXPORTS)("$name stoi za `requireAdmin` (rola + drugi składnik)", ({ fn }) => {
     // Bramka strukturalna: harness NIE uruchamia middleware, więc to jedyne
-    // miejsce, w którym da się dowieść, że funkcja w ogóle je ma. Usunięcie
-    // middleware z którejkolwiek z nich otwiera tworzenie kont anonimowi.
-    expect(serverFnMiddlewareNames(fn)).toContain("requireSupabaseAuth");
+    // miejsce, w którym da się dowieść, że funkcja w ogóle je ma. Sam
+    // `requireSupabaseAuth` wpuszczał sesję `aal1` administratora z włączonym
+    // MFA - taka sesja założyła konto admina i dostała hasło tymczasowe.
+    expect(serverFnMiddlewareNames(fn)).toEqual(["requireAdmin"]);
   });
 
   it.each(EXPORTS)("$name ma metodę $method", ({ fn, method }) => {
@@ -1097,6 +1113,23 @@ describe("previewTeamImport - parsowanie strony i wykrywanie duplikatów", () =>
       "admin_list_users",
     ]);
     expect(result.candidates[0].existingUserId).toBe(IDS.existingUser);
+  });
+
+  it("awaria listy kont PRZERYWA podgląd, dowiązanie i zakładanie kont", async () => {
+    // Zignorowany błąd czytał się jak „nikt z tej strony nie ma konta": podgląd
+    // proponował zaproszenia, a import zakładał drugie konta.
+    withPage(builderDoc([teamWidget()]));
+    db.setResponse("user_invitations", ok([]));
+    rpcUsersError = { message: "statement timeout" };
+    for (const [fn, data] of [
+      [previewTeamImport, { pageSlug: "o-nas" }],
+      [linkTeamWidgets, { pageSlug: "o-nas" }],
+      [provisionTeamMembers, { pageSlug: "o-nas", role: "author", autoLink: false }],
+    ] as const) {
+      await expect(callServerFn(fn, { data, context: context() })).rejects.toThrow(
+        "statement timeout",
+      );
+    }
   });
 
   it("konto BEZ adresu w wyniku RPC nie wchodzi do mapy dopasowań", async () => {
@@ -1650,11 +1683,63 @@ describe("sendInvitation - tworzenie konta, hydracja profilu, ślad audytowy", (
   it("rola z zaproszenia trafia do `user_roles` razem z najemcą", async () => {
     withInvitation(invitationRow({ role: "editor" }));
     await send();
-    expect(h.adminWrites.find((write) => write.table === "user_roles")?.row).toEqual({
+    const roleRow = h.adminWrites.find((write) => write.table === "user_roles")?.row;
+    expect(roleRow).toEqual({
+      id: expect.any(String),
       user_id: "aaaa1111-2222-4333-8444-555566667777",
       role: "editor",
       tenant_id: IDS.tenant,
     });
+    // Ten sam identyfikator stoi w metadanych - po nim wycofanie poznaje, że
+    // rolę nadało to zaproszenie.
+    const grantUpdate = db
+      .chainsFor("user_invitations")
+      .map((chain) => chain.argsOf("update")?.[0] as { metadata?: unknown } | undefined)
+      .find((values) => values?.metadata !== undefined);
+    expect(grantUpdate?.metadata).toEqual({
+      role_grant: {
+        id: (roleRow as { id: string }).id,
+        user_id: "aaaa1111-2222-4333-8444-555566667777",
+        role: "editor",
+      },
+    });
+  });
+
+  it("bez zapisanego śladu roli nie nadaje - nie dałoby się jej potem odebrać", async () => {
+    db.setResponse("user_invitations", (chain) => {
+      const values = chain.argsOf("update")?.[0] as { metadata?: unknown } | undefined;
+      if (values?.metadata !== undefined) return fail("permission denied");
+      return ok(invitationRow());
+    });
+    const result = await send();
+    expect(result).toMatchObject({ ok: false, error: "role_write_failed:permission denied" });
+    expect(h.adminWrites.some((write) => write.table === "user_roles")).toBe(false);
+    expect(h.emails).toEqual([]);
+  });
+
+  it("ponowienie zachowuje ślad z pierwszej wysyłki", async () => {
+    const grant = {
+      id: "bbbb1111-2222-4333-8444-555566667777",
+      user_id: "aaaa1111-2222-4333-8444-555566667777",
+      role: "author",
+    };
+    withInvitation(invitationRow({ status: "failed", metadata: { role_grant: grant } }));
+    await send();
+    expect(h.adminWrites.find((write) => write.table === "user_roles")?.row).toMatchObject({
+      id: grant.id,
+    });
+  });
+
+  it("wycofanego zaproszenia nie wysyła: nie nadaje roli i nie zużywa limitu", async () => {
+    withInvitation(invitationRow({ status: "revoked" }));
+    await expect(send()).resolves.toEqual({
+      ok: false,
+      email: "nowa@example.org",
+      error: "invitation_revoked",
+    });
+    expect(rpcCalls).toEqual([]);
+    expect(h.adminWrites).toEqual([]);
+    expect(h.emails).toEqual([]);
   });
 
   it("wiadomość z hasłem idzie TYLKO w trybie hasła tymczasowego", async () => {
@@ -1720,9 +1805,11 @@ describe("sendInvitation - tworzenie konta, hydracja profilu, ślad audytowy", (
   it("powodzenie oznacza zaproszenie jako wysłane, wiąże konto i CZYŚCI dawny błąd", async () => {
     withInvitation(invitationRow({ mode: "magic_link" }));
     await send();
+    // Ostatni zapis - wcześniejszy niesie tylko ślad nadania roli.
     const update = db
       .chainsFor("user_invitations")
-      .find((chain) => chain.has("update"))
+      .filter((chain) => chain.has("update"))
+      .at(-1)
       ?.argsOf("update")?.[0] as Record<string, unknown>;
     expect(update).toMatchObject({
       status: "sent",
@@ -1941,11 +2028,13 @@ describe("sendInvitation - nowa osoba w organizacji innej niż domyślna", () =>
     return callServerFn(sendInvitation, { data: { id: IDS.invitation }, context: context() });
   }
 
+  /** Zmiany statusu; ślad nadania roli ma własny test. */
   function invitationUpdates(): Record<string, unknown>[] {
     return db
       .chainsFor("user_invitations")
       .filter((chain) => chain.has("update"))
-      .map((chain) => chain.argsOf("update")?.[0] as Record<string, unknown>);
+      .map((chain) => chain.argsOf("update")?.[0] as Record<string, unknown>)
+      .filter((values) => "status" in values);
   }
 
   it.each(["magic_link", "temp_password"] as const)(
@@ -2476,7 +2565,8 @@ describe("sendInvitation - odmowa zapisu hydracji przerywa wysyłkę", () => {
       const statuses = db
         .chainsFor("user_invitations")
         .filter((chain) => chain.has("update"))
-        .map((chain) => (chain.argsOf("update")?.[0] as { status: string }).status);
+        .map((chain) => (chain.argsOf("update")?.[0] as { status?: string }).status)
+        .filter((status) => status !== undefined);
       expect(statuses).toEqual(["failed"]);
     },
   );
@@ -2631,25 +2721,40 @@ describe("resendInvitationsForEmails - dopasowanie po adresie", () => {
 // 7. WYCOFANIE I ODCZYT LISTY.
 // ---------------------------------------------------------------------------
 
-describe("revokeInvitation - miękkie wycofanie", () => {
+// Rola, link i komunikaty mają własny plik (`invitationWithdrawal.test.ts`);
+// tu zostaje to, co dokłada handler: najemca z profilu i kształt wejścia.
+describe("revokeInvitation - wycofanie", () => {
   beforeEach(() => {
     grantAdmin();
   });
 
-  it("ustawia status `revoked` na WSKAZANYM rekordzie - i nic nie usuwa", async () => {
-    // Usunięcie rekordu zabrałoby ślad, że zaproszenie kiedykolwiek było -
-    // a to jest informacja audytowa.
-    db.setResponse("user_invitations", ok(null));
+  it("zaproszenia bez konta tylko zamyka: rekord zostaje, kont nikt nie rusza", async () => {
+    // Usunięcie rekordu zabrałoby ślad, że zaproszenie kiedykolwiek było.
+    db.setResponse("user_invitations", (chain) =>
+      chain.has("update") ? ok([{ id: IDS.invitation }]) : ok(invitationRow()),
+    );
     await expect(
       callServerFn(revokeInvitation, { data: { id: IDS.invitation }, context: context() }),
-    ).resolves.toEqual({ ok: true });
-    const chain = db.lastChain("user_invitations");
-    expect(chain?.argsOf("update")).toEqual([{ status: "revoked" }]);
-    expect(chain?.argsOf("eq")).toEqual(["id", IDS.invitation]);
-    expect(chain?.has("delete")).toBe(false);
+    ).resolves.toEqual({
+      ok: true,
+      role: "author",
+      roleOutcome: "none",
+      linkOutcome: "notSent",
+    });
+    const chains = db.chainsFor("user_invitations");
+    expect(chains.every((chain) => !chain.has("delete"))).toBe(true);
+    // Najemca zawsze z profilu wołającego, w odczycie i w zapisie.
+    for (const chain of chains) {
+      expect(chain.calls.filter((call) => call.method === "eq").map((call) => call.args)).toEqual([
+        ["id", IDS.invitation],
+        ["tenant_id", IDS.tenant],
+      ]);
+    }
+    expect(h.getUserByIdCalls).toEqual([]);
+    expect(h.adminWrites).toEqual([]);
   });
 
-  it("odmowa aktualizacji przenosi komunikat bazy", async () => {
+  it("odmowa odczytu przenosi komunikat bazy", async () => {
     db.setResponse("user_invitations", fail("permission denied"));
     await expect(
       callServerFn(revokeInvitation, { data: { id: IDS.invitation }, context: context() }),
@@ -2666,17 +2771,25 @@ describe("listInvitations - odczyt listy", () => {
     grantAdmin();
   });
 
-  it("sortuje najnowsze pierwsze i ogranicza wynik do 500 wierszy", async () => {
-    // Limit jest obroną przed odczytem całej tabeli do przeglądarki; brak
-    // sortowania kazałby administratorowi szukać ostatniego zaproszenia.
-    db.setResponse("user_invitations", ok([invitationRow()]));
-    const result = await callServerFn<{ invitations: unknown[] }>(listInvitations, {
+  it("czyta wszystkie strony i oddaje najnowsze pierwsze", async () => {
+    // Ekran liczy statusy z tej listy: ucięty odczyt dawał fałszywe liczby.
+    const all = Array.from({ length: 1003 }, (_, i) =>
+      invitationRow({
+        id: `inv-${String(i).padStart(4, "0")}`,
+        created_at: new Date(Date.parse(BASE_ISO) + i * 1000).toISOString(),
+      }),
+    );
+    db.setResponse("user_invitations", (chain) => {
+      const after = String(chain.argsOf("gt")?.[1] ?? "");
+      return ok(all.filter((row) => row.id > after).slice(0, 1000));
+    });
+    const result = await callServerFn<{ invitations: { id: string }[] }>(listInvitations, {
       context: context(),
     });
-    expect(result.invitations).toHaveLength(1);
-    const chain = db.lastChain("user_invitations");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([500]);
+    expect(result.invitations).toHaveLength(1003);
+    expect(result.invitations[0].id).toBe("inv-1002");
+    expect(result.invitations[1002].id).toBe("inv-0000");
+    expect(db.lastChain("user_invitations")?.argsOf("order")).toEqual(["id"]);
   });
 
   it("odczyt zwracający `null` daje pustą listę", async () => {
