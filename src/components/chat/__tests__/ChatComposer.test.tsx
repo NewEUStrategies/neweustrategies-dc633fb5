@@ -6,6 +6,7 @@
 //
 // RODO: żadnych prawdziwych osób ani treści - nadawcy to identyfikatory
 // z `CHAT_IDS`, adresy w domenie `example.com`, treści zmyślone.
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advanceClock } from "@/test/time";
 import {
@@ -25,6 +26,7 @@ import { chatPl } from "@/lib/i18n-chat";
 import { axeViolations, summarize } from "@/test/axe";
 import { CHAT_IDS, chatMessage } from "@/test/chat/fixtures";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/chat/attachments";
+import { createStagingStore } from "@/lib/chat/stagedFiles";
 import { useStagedFiles } from "@/lib/chat/useStagedFiles";
 import {
   __resetDraftsForTests,
@@ -130,7 +132,8 @@ type HarnessProps = Omit<ChatComposerProps, "staged">;
 
 /** Pliki trzyma okno rozmowy - tak jak w `ChatWindow`. */
 function ComposerInWindow(props: HarnessProps) {
-  const staged = useStagedFiles({ lang: props.lang });
+  const [store] = useState(() => createStagingStore());
+  const staged = useStagedFiles({ lang: props.lang, store });
   return <ChatComposer {...props} staged={staged} />;
 }
 

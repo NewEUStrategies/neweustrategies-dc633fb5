@@ -4,7 +4,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_ATTACHMENT_BYTES, MAX_BATCH_FILES } from "../attachments";
 import type { ImageQuality, PreparedImage } from "../imageProcessing";
-import { clipFileName, createStagingStore, stagedBytes } from "../stagedFiles";
+import {
+  clearStagedFiles,
+  clipFileName,
+  createStagingStore,
+  stagedBytes,
+  stagedFilesFor,
+} from "../stagedFiles";
 
 const MB = 1024 * 1024;
 
@@ -242,5 +248,21 @@ describe("clipFileName", () => {
     expect(Array.from(clipped)).toHaveLength(255);
     expect(clipped.endsWith("ż.docx")).toBe(true);
     expect(clipFileName("raport.pdf")).toBe("raport.pdf");
+  });
+});
+
+describe("pliki rozmowy", () => {
+  const names = (uid: string, id: string) =>
+    stagedFilesFor(uid, id)
+      .getSnapshot()
+      .items.map((item) => item.name);
+
+  it("czekają na powrót do tej samej rozmowy, ale nie przechodzą do innej osoby ani rozmowy", () => {
+    stagedFilesFor("u1", "c1").add([pdf("umowa.pdf")]);
+    expect(names("u1", "c1")).toEqual(["umowa.pdf"]);
+    expect(names("u1", "c2")).toEqual([]);
+    expect(names("u2", "c1")).toEqual([]);
+    clearStagedFiles();
+    expect(names("u1", "c1")).toEqual([]);
   });
 });

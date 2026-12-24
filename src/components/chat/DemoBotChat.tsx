@@ -247,7 +247,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
   const noop = useCallback(() => undefined, []);
   const never = useCallback(() => false, []);
 
-  // Pick + walidacja pliku (te same reguły co realny composer: MAX 30 MB,
+  // Pick + walidacja pliku (te same reguły co realny composer: najwyżej 50 MB,
   // ta sama allowlista MIME). Podgląd trzymamy tylko lokalnie.
   const handlePickFile = useCallback(
     (file: File | null | undefined) => {
@@ -259,6 +259,10 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
       }
       if (invalid === "type") {
         toast.error(t("chat.attachmentWrongType"));
+        return;
+      }
+      if (invalid) {
+        toast.error(t(`chat.staging.refused.${invalid}`, { names: file.name }));
         return;
       }
       const kind = attachmentKindForMime(file.type);
@@ -538,9 +542,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             ref={textareaRef}
             value={input}
             autoComplete="one-time-code"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
+            spellCheck
             inputMode="text"
             enterKeyHint="send"
             data-form-type="other"

@@ -1,16 +1,16 @@
 // Pliki czekające na wysłanie w jednym oknie rozmowy. Stan stoi nad kompozytorem,
 // bo pliki trafiają tu trzema drogami: z przycisku i schowka (kompozytor) oraz
 // z przeciągnięcia nad całe okno (`ChatDropZone`).
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImageQuality } from "./imageProcessing";
 import type { OutgoingFile } from "./outbox";
 import {
-  createStagingStore,
   stagedBytes,
   type RefusalReason,
   type StagedFile,
   type StagingRefusal,
+  type StagingStore,
 } from "./stagedFiles";
 import type { ChatLang } from "./time";
 
@@ -58,11 +58,16 @@ function refusalNotice(
     .join(" ");
 }
 
-export function useStagedFiles({ lang }: { lang: ChatLang }): StagedFiles {
+export function useStagedFiles({
+  lang,
+  store,
+}: {
+  lang: ChatLang;
+  store: StagingStore;
+}): StagedFiles {
   const { t } = useTranslation();
-  const [store] = useState(() => createStagingStore());
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  useEffect(() => store.clear, [store]);
+  useEffect(() => store.dismissRefusals, [store]);
   return useMemo(
     () => ({
       items: state.items,

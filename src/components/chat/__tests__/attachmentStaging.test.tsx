@@ -33,6 +33,7 @@ vi.mock("@/lib/chat/imageProcessing", async (importOriginal) => ({
   },
 }));
 
+import { createStagingStore } from "@/lib/chat/stagedFiles";
 import { useStagedFiles } from "@/lib/chat/useStagedFiles";
 import { AttachmentPicker } from "../AttachmentPicker";
 import { ChatAttachmentTray } from "../ChatAttachmentTray";
@@ -176,7 +177,8 @@ describe("ChatAttachmentTray", () => {
   let add: (files: File[]) => Promise<void>;
 
   function Tray() {
-    const staged = useStagedFiles({ lang: "pl" });
+    const [store] = useState(() => createStagingStore());
+    const staged = useStagedFiles({ lang: "pl", store });
     const [shown] = useState(true);
     add = (files) => act(async () => staged.add(files));
     return shown ? <ChatAttachmentTray staged={staged} lang="pl" onEmptied={onEmptied} /> : null;

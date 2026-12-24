@@ -30,6 +30,7 @@ import { useMyExpertRequests } from "@/lib/chat/useExpertRequests";
 import { useMessageActions } from "@/lib/chat/useMessageActions";
 import { canEditMessage, useReactions, type SendMessageInput } from "@/lib/chat/useMessages";
 import { useSendFlight } from "@/lib/chat/useSendFlight";
+import { stagedFilesFor } from "@/lib/chat/stagedFiles";
 import { useStagedFiles } from "@/lib/chat/useStagedFiles";
 import { useThreadHistory } from "@/lib/chat/useThreadHistory";
 import { useThreadIdentity } from "@/lib/chat/useThreadIdentity";
@@ -66,7 +67,7 @@ export interface ChatWindowProps {
   className?: string;
 }
 
-/** Szkic odpowiedzi, wybrane pliki i otwarte okna należą do jednej rozmowy. */
+/** Szkic odpowiedzi i otwarte okna należą do jednej rozmowy. */
 export function ChatWindow(props: ChatWindowProps) {
   const { user } = useAuth();
   if (!user) return null;
@@ -94,7 +95,7 @@ function Conversation({
   const settings = useConversationSettings(conversationId, view, peerId);
   const { peerBlocked } = settings;
   const compose = useComposeTarget(conversationId);
-  const staged = useStagedFiles({ lang });
+  const staged = useStagedFiles({ lang, store: stagedFilesFor(myUserId, conversationId) });
   const { layerRef, plan, flight } = useSendFlight();
 
   // Prywatność: przy wyłączonych wskaźnikach nie nadajemy własnych, cudze widać.

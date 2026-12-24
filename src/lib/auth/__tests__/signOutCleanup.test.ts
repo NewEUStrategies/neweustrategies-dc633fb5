@@ -13,6 +13,7 @@ import { chatMessage } from "@/test/chat/fixtures";
 import { setActiveUser } from "@/integrations/supabase/activeUser";
 import { __resetDraftsForTests, getDraft, setDraft } from "@/lib/chat/drafts";
 import { minimizedChatsStore } from "@/lib/chat/minimizedChats";
+import { stagedFilesFor } from "@/lib/chat/stagedFiles";
 import { storedUnsent, storeUnsent } from "@/lib/chat/unsentStore";
 import { cleanUpBeforeSignOut } from "../signOutCleanup";
 
@@ -33,11 +34,13 @@ describe("cleanUpBeforeSignOut", () => {
     setDraft("u1", "c1", "poufne");
     storeUnsent("u1", message("u1"));
     minimizedChatsStore.minimize({ id: "c1", name: "Anna" });
+    stagedFilesFor("u1", "c1").add([new File(["x"], "umowa.pdf", { type: "application/pdf" })]);
 
     await cleanUpBeforeSignOut("u1");
 
     expect(getDraft("u1", "c1")).toBe("");
     expect(unsent("u1")).toBe(0);
+    expect(stagedFilesFor("u1", "c1").getSnapshot().items).toEqual([]);
     expect(minimizedChatsStore.getSnapshot().minimized).toEqual([]);
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/poufne|Anna/);
     expect(Object.keys(sessionStorage)).toEqual([]);

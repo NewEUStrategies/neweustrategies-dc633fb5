@@ -5,6 +5,7 @@
 // (happy-dom nie liczy pikseli); kontrast motywów liczy `themes.test.ts`.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import {
 import { CHAT_THEMES, themeLabelKey, type ChatThemeId } from "@/lib/chat/themes";
 import { __resetDraftsForTests } from "@/lib/chat/drafts";
 import type { RuleObject } from "axe-core";
+import { createStagingStore } from "@/lib/chat/stagedFiles";
 import { useStagedFiles } from "@/lib/chat/useStagedFiles";
 import type { ChatMessage, PeerProfile, ReactionRow } from "@/lib/chat/types";
 import type { RecordedVoice } from "@/lib/chat/voice";
@@ -244,7 +246,8 @@ type HarnessProps = Omit<ChatComposerProps, "staged">;
 
 /** Pole z prawdziwą tacą plików, jak w oknie rozmowy. */
 function Composer(props: HarnessProps) {
-  const staged = useStagedFiles({ lang: props.lang });
+  const [store] = useState(() => createStagingStore());
+  const staged = useStagedFiles({ lang: props.lang, store });
   return <ChatComposer {...props} staged={staged} />;
 }
 

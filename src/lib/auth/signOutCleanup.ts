@@ -8,6 +8,7 @@
 import { clearDrafts } from "@/lib/chat/drafts";
 import { minimizedChatsStore } from "@/lib/chat/minimizedChats";
 import { clearOutbox } from "@/lib/chat/outbox";
+import { clearStagedFiles } from "@/lib/chat/stagedFiles";
 import { clearUnsent } from "@/lib/chat/unsentStore";
 import { disablePushForThisBrowser } from "@/lib/notifications/push";
 
@@ -15,6 +16,7 @@ export async function cleanUpBeforeSignOut(uid: string): Promise<void> {
   clearOutbox();
   clearDrafts(uid);
   clearUnsent(uid);
+  clearStagedFiles();
   minimizedChatsStore.reset();
   await disablePushForThisBrowser();
 }

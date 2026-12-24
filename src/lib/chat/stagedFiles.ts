@@ -225,3 +225,22 @@ export function createStagingStore(
     dismissRefusals: () => update({ refusals: [] }),
   };
 }
+
+const stores = new Map<string, StagingStore>();
+
+/**
+ * Pliki czekające w tej rozmowie. Wybór 30 zdjęć to dużo pracy, więc
+ * minimalizacja i przejście do innej rozmowy go nie kasują; przeładowanie strony
+ * i wylogowanie tak.
+ */
+export function stagedFilesFor(uid: string, conversationId: string): StagingStore {
+  const key = `${uid}:${conversationId}`;
+  const store = stores.get(key) ?? createStagingStore();
+  stores.set(key, store);
+  return store;
+}
+
+export function clearStagedFiles(): void {
+  stores.forEach((store) => store.clear());
+  stores.clear();
+}
