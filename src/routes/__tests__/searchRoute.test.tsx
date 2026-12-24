@@ -516,7 +516,7 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
 
   it("pod ZAKŁADKĄ kubełka strzałki chodzą WYŁĄCZNIE po widocznych wierszach", async () => {
     await openMixed();
-    fireEvent.mouseDown(suggestTab(/Tematyka/));
+    fireEvent.click(suggestTab(/Tematyka/));
     await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2));
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
     await waitFor(() =>
@@ -536,7 +536,7 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
 
   it("ENTER pod zakładką wybiera WIDOCZNĄ podpowiedź", async () => {
     const view = await openMixed();
-    fireEvent.mouseDown(suggestTab(/Tematyka/));
+    fireEvent.click(suggestTab(/Tematyka/));
     fireEvent.keyDown(phraseInput(), { key: "ArrowDown" });
     await act(async () => {
       fireEvent.keyDown(phraseInput(), { key: "Enter" });
@@ -551,7 +551,7 @@ describe("/search - nawigacja klawiaturą po podpowiedziach", () => {
     await waitFor(() =>
       expect(phraseInput()).toHaveAttribute("aria-activedescendant", "search-suggest-opt-0"),
     );
-    fireEvent.mouseDown(suggestTab(/Tematyka/));
+    fireEvent.click(suggestTab(/Tematyka/));
     await waitFor(() => expect(phraseInput()).not.toHaveAttribute("aria-activedescendant"));
     await act(async () => {
       fireEvent.keyDown(phraseInput(), { key: "Enter" });
@@ -843,7 +843,7 @@ describe("/search - ostatnie wyszukiwania", () => {
     await mount("/search");
     fireEvent.focus(phraseInput());
     await waitFor(() => expect(screen.getByText("Ostatnie wyszukiwania")).toBeInTheDocument());
-    expect(screen.getByRole("option", { name: /polityka/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /polityka/ })).toBeInTheDocument();
   });
 
   it("klik w historię NIE GUBI filtrów - wiersz nawiguje raz, pod adres scalony", async () => {
@@ -860,7 +860,7 @@ describe("/search - ostatnie wyszukiwania", () => {
     cleanup();
     const view = await mount("/search?tab=titles&sort=newest");
     await waitFor(() => expect(screen.getByText("Ostatnie wyszukiwania")).toBeInTheDocument());
-    const row = screen.getByRole("option", { name: /polityka/ });
+    const row = screen.getByRole("link", { name: /polityka/ });
     expect(row).toHaveAttribute("href", "/search?q=polityka&sort=newest&tab=titles");
     await act(async () => {
       fireEvent.mouseDown(row, { button: 0 });

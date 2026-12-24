@@ -77,7 +77,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { grantStoredConsent } from "@/test/consentStorage";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
@@ -446,7 +446,7 @@ describe("SearchOverlay - ostatnie wyszukiwania", () => {
     const onClose = vi.fn();
     renderOverlay({ onClose });
 
-    const rows = screen.getAllByRole("option");
+    const rows = within(screen.getByRole("list")).getAllByRole("link");
     expect(rows.map((r) => r.textContent)).toEqual(["unia energetyczna", "rada ue"]);
 
     fireEvent.click(rows[1]);
@@ -461,13 +461,13 @@ describe("SearchOverlay - ostatnie wyszukiwania", () => {
     seedRecent(["unia energetyczna"]);
     renderOverlay({});
 
-    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(1);
 
     // Surowy klucz, nie napis: w izolacji overlay nie ma nakładki
     // `@/lib/i18n-search` (patrz `it.fails` niżej i nagłówek pliku).
     fireEvent.click(screen.getByRole("button", { name: "search.recent_clear" }));
 
-    expect(screen.queryByRole("option")).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
     expect(window.localStorage.getItem(RECENT_KEY)).toBeNull();
     expect(screen.getByText(dict("pl", "searchOverlay.startTyping"))).toBeInTheDocument();
   });
@@ -812,7 +812,7 @@ describe("SearchOverlay - operatory wyszukiwania", () => {
     fireEvent.change(el, { target: { value: "ue klimat" } });
     el.setSelectionRange(2, 2);
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
 
     expect(input().value).toBe("ue AND  klimat");
     await flushFrame();
@@ -826,7 +826,7 @@ describe("SearchOverlay - operatory wyszukiwania", () => {
     fireEvent.change(el, { target: { value: "" } });
     el.setSelectionRange(0, 0);
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Dokładna fraza:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dokładna fraza:/ }));
 
     expect(input().value).toBe('"" ');
     await flushFrame();
@@ -839,7 +839,7 @@ describe("SearchOverlay - operatory wyszukiwania", () => {
     fireEvent.change(el, { target: { value: "ue klimat" } });
     el.setSelectionRange(3, 9);
 
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Bez słowa:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Bez słowa:/ }));
 
     expect(input().value).toBe("ue  -");
   });

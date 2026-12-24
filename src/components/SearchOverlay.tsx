@@ -325,8 +325,9 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
           </div>
           <ul role="list">
             {recent.map((term) => (
-              <li key={term} role="presentation">
+              <li key={term}>
                 <SuggestRow
+                  plain
                   href={`/search?q=${encodeURIComponent(term)}`}
                   label={term}
                   icon={Clock}
@@ -392,10 +393,8 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
             type="button"
             title={hint[lang]}
             aria-label={`${label[lang]}: ${hint[lang]}`}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              insertOperator(insert, caret);
-            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertOperator(insert, caret)}
             style={{ fontFamily: '"Red Hat Display", system-ui, sans-serif' }}
             className="inline-flex shrink-0 items-center rounded-[6px] border border-border/60 bg-background px-1.5 py-0.5 !text-[10px] !leading-[14px] font-semibold text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:text-[var(--brand)] sm:px-1 sm:py-px sm:!text-[9px] sm:!leading-[12px]"
           >

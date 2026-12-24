@@ -65,6 +65,8 @@ export interface SuggestRowProps {
    */
   onSelect?: () => void;
   onHover?: () => void;
+  /** Zwykły odnośnik w kolejności klawisza Tab - na liście, której pole frazy nie prowadzi strzałkami. */
+  plain?: boolean;
 }
 
 /** Czy to zwykłe kliknięcie lewym przyciskiem - a więc wybór pozycji, a nie
@@ -89,6 +91,7 @@ export function SuggestRow({
   active,
   onSelect,
   onHover,
+  plain = false,
 }: SuggestRowProps) {
   // Domyślną akcją mousedown jest przeniesienie fokusu na kotwicę (`tabIndex=-1`
   // tego NIE blokuje). Fokus ma zostać w polu frazy (combobox +
@@ -104,9 +107,9 @@ export function SuggestRow({
     <AppLink
       href={href}
       id={id}
-      role="option"
-      aria-selected={active}
-      tabIndex={-1}
+      role={plain ? undefined : "option"}
+      aria-selected={plain ? undefined : active}
+      tabIndex={plain ? undefined : -1}
       onClick={
         onSelect
           ? (e: ReactMouseEvent<HTMLAnchorElement>) => {

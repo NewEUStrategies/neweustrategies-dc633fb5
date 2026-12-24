@@ -238,7 +238,7 @@ describe("SearchAutosuggest - zakładki kubełków", () => {
   it("wybór zakładki zawęża listę do jednego kubełka i przełącza aria-selected", () => {
     render(<Auto items={oneOfEach()} activeIndex={-1} lang="pl" onPick={noop} query="e" />);
     const topics = screen.getByRole("tab", { name: /Tematyka/ });
-    fireEvent.mouseDown(topics);
+    fireEvent.click(topics);
     expect(topics).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /Wszystko/ })).toHaveAttribute("aria-selected", "false");
     const options = screen.getAllByRole("option");
@@ -248,16 +248,16 @@ describe("SearchAutosuggest - zakładki kubełków", () => {
 
   it("zawężenie NIE PRZENUMEROWUJE opcji - indeks zostaje globalny", () => {
     render(<Auto items={oneOfEach()} activeIndex={-1} lang="pl" onPick={noop} query="e" />);
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Osoby i organizacje/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Osoby i organizacje/ }));
     // Autor jest czwarty w porządku globalnym - po zawężeniu nadal ma indeks 3.
     expect(screen.getByRole("option").id).toBe("search-suggest-opt-3");
   });
 
   it("powrót na „Wszystko” przywraca komplet", () => {
     render(<Auto items={oneOfEach()} activeIndex={-1} lang="pl" onPick={noop} query="e" />);
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Tematyka/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Tematyka/ }));
     expect(screen.getAllByRole("option")).toHaveLength(1);
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Wszystko/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Wszystko/ }));
     expect(screen.getAllByRole("option")).toHaveLength(4);
   });
 
@@ -269,7 +269,7 @@ describe("SearchAutosuggest - zakładki kubełków", () => {
     const { rerender } = render(
       <Auto items={oneOfEach()} activeIndex={-1} lang="pl" onPick={noop} query="e" />,
     );
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Tematyka/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Tematyka/ }));
     expect(screen.getAllByRole("option")).toHaveLength(1);
     const noTopics = [
       item({ kind: "post", id: "p-9", slug: "nato", label_pl: "NATO na wschodzie" }),
@@ -284,7 +284,7 @@ describe("SearchAutosuggest - zakładki kubełków", () => {
     const { rerender } = render(
       <Auto items={oneOfEach()} activeIndex={-1} lang="pl" onPick={noop} query="e" />,
     );
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Tematyka/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Tematyka/ }));
     const more = [
       ...oneOfEach(),
       item({ kind: "topic", id: "t-2", slug: "energetyka", label_pl: "Energetyka" }),
@@ -309,7 +309,7 @@ describe("SearchAutosuggest - zakładki kubełków", () => {
         query="e"
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Osoby i organizacje/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Osoby i organizacje/ }));
     expect(onTabChange).toHaveBeenCalledWith("peopleOrg");
     // Rodzic nie przestawił zakładki - lista bez zmian.
     expect(screen.getAllByRole("option")).toHaveLength(4);
@@ -398,7 +398,7 @@ describe("SearchAutosuggest - stopka frazy", () => {
         onSubmitPhrase={onSubmitPhrase}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: /Zobacz wszystkie wyniki/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Zobacz wszystkie wyniki/ }));
     expect(onSubmitPhrase).toHaveBeenCalledWith("energia");
   });
 
@@ -487,19 +487,19 @@ describe("SearchAutosuggest - wstawianie operatorów", () => {
 
   it("AND wchodzi w miejsce kursora, a kursor ląduje za operatorem", () => {
     const { onSetQuery } = renderWithInput("gaz ropa", [3, 3]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
     expect(onSetQuery).toHaveBeenCalledWith("gaz AND  ropa", 8);
   });
 
   it("cudzysłów frazy stawia kursor MIĘDZY znakami, nie za nimi", () => {
     const { onSetQuery } = renderWithInput("gaz", [0, 0]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Dokładna fraza:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dokładna fraza:/ }));
     expect(onSetQuery).toHaveBeenCalledWith('"" gaz', 1);
   });
 
   it("operator zastępuje ZAZNACZONY fragment", () => {
     const { onSetQuery } = renderWithInput("gaz XXX ropa", [4, 7]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Dowolne słowo:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dowolne słowo:/ }));
     expect(onSetQuery).toHaveBeenCalledWith("gaz  OR  ropa", 8);
   });
 
@@ -511,7 +511,7 @@ describe("SearchAutosuggest - wstawianie operatorów", () => {
         return 0;
       });
     const { input } = renderWithInput("gaz", [3, 3]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Bez słowa:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Bez słowa:/ }));
     await waitFor(() => expect(document.activeElement).toBe(input));
     raf.mockRestore();
   });
@@ -528,13 +528,13 @@ describe("SearchAutosuggest - wstawianie operatorów", () => {
         onSetQuery={onSetQuery}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wszystkie słowa:/ }));
     expect(onSetQuery).not.toHaveBeenCalled();
   });
 
   it("operator wykluczenia bierze etykietę ze słownika", () => {
     const { onSetQuery } = renderWithInput("gaz", [3, 3]);
-    fireEvent.mouseDown(screen.getByRole("button", { name: /^Bez słowa:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Bez słowa:/ }));
     expect(onSetQuery).toHaveBeenCalledWith("gaz -", 5);
   });
 });
@@ -604,7 +604,7 @@ describe("RecentSearchesList", () => {
       />,
     );
     expect(screen.getByText("Ostatnie wyszukiwania")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /polityka energetyczna/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /polityka energetyczna/ })).toHaveAttribute(
       "href",
       "/search?q=polityka%20energetyczna",
     );
@@ -619,7 +619,7 @@ describe("RecentSearchesList", () => {
   it("klik terminu oddaje frazę rodzicowi (nawiguje adres wiersza, nie handler)", () => {
     const onPick = vi.fn();
     render(<RecentSearchesList items={["NATO"]} lang="pl" onPick={onPick} onClear={noop} />);
-    fireEvent.click(screen.getByRole("option"), { button: 0 });
+    fireEvent.click(screen.getByRole("link"), { button: 0 });
     expect(onPick).toHaveBeenCalledWith("NATO");
   });
 
@@ -633,12 +633,15 @@ describe("RecentSearchesList", () => {
         onClear={noop}
       />,
     );
-    expect(screen.getByRole("option")).toHaveAttribute("href", "/search?q=NATO&tab=titles");
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/search?q=NATO&tab=titles");
   });
 
-  it("wiersze z rolą option siedzą w listboxie (aria-required-parent)", () => {
+  it("wiersze historii są odnośnikami w kolejności klawisza Tab, bo pole frazy nie prowadzi po nich strzałkami", () => {
     render(<RecentSearchesList items={["NATO"]} lang="pl" onPick={noop} onClear={noop} />);
-    expect(screen.getByRole("option").closest("[role='listbox']")).not.toBeNull();
+    const row = screen.getByRole("link", { name: "NATO" });
+    expect(row).not.toHaveAttribute("tabindex");
+    expect(row).not.toHaveAttribute("aria-selected");
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("„wyczyść historię” woła onClear", () => {

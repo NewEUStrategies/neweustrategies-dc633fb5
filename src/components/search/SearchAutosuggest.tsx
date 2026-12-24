@@ -131,10 +131,9 @@ export function SearchAutosuggest({
                 role="tab"
                 type="button"
                 aria-selected={isActive}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onTabChange(k);
-                }}
+                // Fokus zostaje w polu frazy; działanie w `onClick` słyszy też Enter i spację.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onTabChange(k)}
                 className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[10px] font-medium leading-none transition-all ${
                   isActive
                     ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
@@ -207,10 +206,8 @@ export function SearchAutosuggest({
         {showChrome && onSubmitPhrase && (
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onSubmitPhrase(trimmed);
-            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onSubmitPhrase(trimmed)}
             className="group flex w-full items-center justify-between gap-2 border-t border-border/60 px-4 py-2 text-[10px] font-semibold leading-none transition-colors hover:bg-[color-mix(in_oklab,var(--brand)_6%,transparent)]"
             style={{ color: "var(--brand)" }}
           >
@@ -245,8 +242,8 @@ export function SearchAutosuggest({
                 type="button"
                 title={hint[lang]}
                 aria-label={`${label[lang]}: ${hint[lang]}`}
-                onMouseDown={(e) => {
-                  e.preventDefault();
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
                   const el = inputRef?.current;
                   if (!el || !onSetQuery) return;
                   const start = el.selectionStart ?? query.length;
@@ -340,12 +337,11 @@ export function RecentSearchesList({
           {t("recent_clear", "Wyczyść historię")}
         </button>
       </div>
-      {/* `listbox`, nie `list`: wiersze mają rolę `option`, która wymaga
-          rodzica listbox (aria-required-parent). */}
-      <ul role="listbox" aria-label={t("recent", "Ostatnie wyszukiwania")} className="py-1">
+      <ul role="list" aria-label={t("recent", "Ostatnie wyszukiwania")} className="py-1">
         {items.map((term) => (
-          <li key={term} role="presentation">
+          <li key={term}>
             <SuggestRow
+              plain
               href={hrefFor(term)}
               label={term}
               icon={Clock}
