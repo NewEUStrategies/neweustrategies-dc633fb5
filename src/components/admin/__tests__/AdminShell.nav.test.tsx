@@ -39,7 +39,7 @@
  * RODO: adresy wyłącznie z `example.com`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AdminNavGroup } from "@/lib/admin/adminNav";
 import type { RouterLinkStubProps } from "@/test/routerLinkStub";
@@ -217,18 +217,26 @@ describe("AdminShell - która grupa nawigacji zawiera bieżącą trasę", () => 
     await waitFor(() => expect(expandedGroupLabels()).toEqual(expected));
   });
 
-  it("bez zapisanej preferencji wszystkie grupy są rozwinięte", () => {
+  it("bez zapisanej preferencji otwarta jest tylko grupa bieżącej trasy", () => {
+    // Fixture nie ma grupy treści (`content`), jedynej otwartej z urzędu.
     renderShell({ pathname: "/admin/posts" });
+
+    expect(expandedGroupLabels()).toEqual(["Grupa wpisów"]);
+  });
+
+  it("zapisany pusty układ rozwija wszystkie grupy - wybór użytkownika wygrywa", () => {
+    renderShell({ pathname: "/admin/posts", collapsed: [] });
 
     expect(expandedGroupLabels()).toEqual(ALL_GROUP_LABELS);
   });
 
   it("grupy z aktywną trasą nie da się zwinąć klikiem, choć klik zapisuje preferencję", async () => {
-    renderShell({ pathname: "/admin/posts" });
+    renderShell({ pathname: "/admin/posts", collapsed: [] });
 
     fireEvent.click(screen.getByRole("button", { name: "Grupa wpisów" }));
 
-    expect(screen.getByRole("link", { name: "Wpisy" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "admin.sidebar.navLabel" });
+    expect(within(nav).getByRole("link", { name: "Wpisy" })).toBeInTheDocument();
     await waitFor(() =>
       expect(JSON.parse(window.localStorage.getItem(NAV_COLLAPSED_KEY) ?? "null")).toEqual([
         "wpisy",
@@ -239,7 +247,7 @@ describe("AdminShell - która grupa nawigacji zawiera bieżącą trasę", () => 
 
 describe("AdminShell - wiersz nawigacji prowadzący poza panel", () => {
   it("otwiera nową kartę, zabezpiecza `rel` i niesie dopisek dostępności", () => {
-    renderShell({ pathname: "/admin" });
+    renderShell({ pathname: "/admin", collapsed: [] });
 
     const link = screen.getByRole("link", { name: /Raporty w zewnętrznej usłudze/ });
     expect(link).toHaveAttribute("href", "/admin/reports");
@@ -253,13 +261,16 @@ describe("AdminShell - wiersz nawigacji prowadzący poza panel", () => {
     expect(link).toHaveAccessibleName("Raporty w zewnętrznej usłudze admin.nav.externalNewTab");
   });
 
-  it("w trybie zwiniętym gubi podpowiedź `title` (zastępuje ją dymek) i chowa napis", () => {
+  it("w zwiniętym pasku pozycja zewnętrzna wysuwa się z grupy z pełnym napisem", async () => {
     renderShell({ pathname: "/admin/posts/abc" });
+    expect(screen.queryByRole("link", { name: /Raporty w zewnętrznej usłudze/ })).toBeNull();
 
-    const link = screen.getByRole("link", { name: /Raporty w zewnętrznej usłudze/ });
-    expect(link).not.toHaveAttribute("title");
-    expect(link).toHaveAttribute("data-state", "closed");
-    expect(screen.getByText("Raporty w zewnętrznej usłudze").className).toContain("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Grupa zewnętrzna" }));
+
+    const link = await screen.findByRole("link", { name: /Raporty w zewnętrznej usłudze/ });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText("Raporty w zewnętrznej usłudze").className).not.toContain("hidden");
   });
 
   it("pozycja zewnętrzna wchodzi do wyników wyszukiwania i nie pokazuje nazwy grupy", () => {

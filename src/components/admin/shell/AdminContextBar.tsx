@@ -34,7 +34,7 @@ export function AdminContextBar({ path, roles, isAdmin, onOpenNav }: AdminContex
         type="button"
         onClick={onOpenNav}
         aria-label={t("admin.sidebar.openNav")}
-        className="-ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted sm:hidden"
+        className="-ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted pointer-coarse:size-11 sm:hidden"
       >
         <Menu className="size-5" aria-hidden="true" />
       </button>
@@ -83,9 +83,9 @@ export function AdminContextBar({ path, roles, isAdmin, onOpenNav }: AdminContex
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] font-medium text-foreground transition hover:bg-muted"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 text-[12px] font-medium leading-none text-foreground transition hover:bg-muted pointer-coarse:h-11"
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
               {t("admin.contextBar.create")}
             </button>
           </PopoverTrigger>

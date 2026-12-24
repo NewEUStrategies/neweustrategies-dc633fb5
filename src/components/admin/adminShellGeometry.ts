@@ -148,7 +148,7 @@ export const ADMIN_SIDEBAR_SEARCH_FIELD_CLASS = "h-8";
  * nie mają: tam pion liczą własne paski narzędzi.
  */
 export const ADMIN_CONTEXT_BAR_CLASS =
-  "flex h-10 items-center gap-2 border-b border-border/60 bg-card/60 px-3 lg:px-5";
+  "flex h-11 items-center gap-2 border-b border-border/60 bg-card/60 px-3 pointer-coarse:h-13 lg:px-5";
 
 /** Czy trasa pokazuje pasek kontekstu. Na telefonie edytor też go potrzebuje. */
 export function adminContextBarVisibilityClass(isEditRoute: boolean): string {

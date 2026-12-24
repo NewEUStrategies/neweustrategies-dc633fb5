@@ -1,6 +1,5 @@
 // Textarea, która nigdy nie ucina treści w edytorze bloków: wysokość rośnie
-// razem z zawartością (jak render publiczny), zamiast chować tekst za
-// jednolinijkowym oknem `.admin-compact textarea`.
+// razem z zawartością (jak render publiczny), zamiast chować tekst za suwakiem.
 import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
 
 type Props = TextareaHTMLAttributes<HTMLTextAreaElement>;

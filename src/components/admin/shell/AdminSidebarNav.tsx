@@ -163,7 +163,9 @@ export function AdminSidebarNav({
             </div>
           );
         }
-        const collapsed = !hasActive && collapsedGroups.includes(group.id);
+        // Grupa bez etykiety nie ma przełącznika, więc nie wolno jej schować:
+        // zapisany kiedyś identyfikator zabierałby skrót do kokpitu na stałe.
+        const collapsed = Boolean(group.label) && !hasActive && collapsedGroups.includes(group.id);
         const GroupIcon = group.icon;
         return (
           <div key={group.id}>

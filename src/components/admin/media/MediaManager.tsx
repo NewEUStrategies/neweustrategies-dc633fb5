@@ -258,7 +258,7 @@ export function MediaManager() {
   const isEmpty = !filesInCurrent.length && !currentFolderChildren.length;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-6rem)] min-h-[500px]">
+    <div className="flex flex-col h-[calc(100vh-8.75rem)] min-h-[500px]">
       <MediaToolbar
         busy={mutations.busy}
         viewMode={viewMode}

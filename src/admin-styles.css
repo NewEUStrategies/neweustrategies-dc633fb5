@@ -409,7 +409,7 @@
 .cms-builder-compact :is(input, select, textarea, button) {
   font-size: inherit;
 }
-.cms-builder-compact .h-8 {
+.cms-builder-compact .h-8:where(:not([data-slot="button"])) {
   height: 1.75rem;
 }
 .admin-compact {
@@ -476,18 +476,129 @@
 .admin-compact .text-4xl:where(:not([data-w-id] *, .cms-post-title *)) {
   font-size: 26px !important;
 }
-.admin-compact input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-.admin-compact select,
-.admin-compact textarea {
+/* ==========================================================================
+   JEDNA WYSOKOŚĆ KONTROLEK PANELU.
+
+   Pole, lista, przycisk i przycisk z ikoną stojące obok siebie mają tę samą
+   wysokość i tekst w tej samej osi, na każdym ekranie `/admin`. Źródłem jest
+   token `--form-field-height` (32 px, na dotyku 44 px), a nie klasa `h-*`
+   dobierana osobno w każdym module: przed tą regułą w jednym rzędzie stały
+   kontrolki 28, 30, 32, 35 i 40 px.
+
+   ZAKRES: `.admin-compact` to powłoka, `html[data-admin-surface]` obejmuje
+   dodatkowo okna i listy montowane w portalu poza nią (ustawia `AdminShell`).
+   PODGLĄD TREŚCI (kanwa buildera, bloki, ramki widgetów) zostaje przy
+   wymiarach strony publicznej - inaczej redakcja oglądałaby inny układ niż
+   czytelnik.
+
+   Pionowe wycentrowanie: pole jednowierszowe ma sztywną wysokość i zerowy
+   padding pionowy, więc przeglądarka sama ustawia tekst w osi.
+   ========================================================================== */
+.admin-compact,
+html[data-admin-surface] {
+  --form-field-height: 32px;
+  --form-input-height: var(--form-field-height);
+  --input-group-height: var(--form-field-height);
+}
+.admin-compact .cms-builder-compact {
+  --form-field-height: 30px;
+  --form-input-height: var(--form-field-height);
+  --input-group-height: var(--form-field-height);
+}
+.admin-compact :is([data-w-id], [data-builder-renderer], [data-visual-canvas], .block-canvas),
+html[data-admin-surface]
+  :is([data-w-id], [data-builder-renderer], [data-visual-canvas], .block-canvas) {
+  --form-field-height: 35px;
+  --form-input-height: var(--form-field-height);
+  --input-group-height: var(--form-field-height);
+}
+@media (pointer: coarse) {
+  .admin-compact,
+  .admin-compact .cms-builder-compact,
+  html[data-admin-surface],
+  .admin-compact :is([data-w-id], [data-builder-renderer], [data-visual-canvas], .block-canvas),
+  html[data-admin-surface]
+    :is([data-w-id], [data-builder-renderer], [data-visual-canvas], .block-canvas) {
+    --form-field-height: 44px;
+  }
+}
+:where(.admin-compact, html[data-admin-surface])
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [type="hidden"],
+      [type="submit"],
+      [type="button"]
+    ),
+    select:not([multiple], [size])
+  ):where(
+    :not(
+      .h-auto,
+      .cms-post-title,
+      [data-w-id] *,
+      [data-builder-renderer] *,
+      [data-visual-canvas] *,
+      .block-canvas *
+    )
+  ) {
+  height: var(--form-field-height);
+  min-height: var(--form-field-height);
+  padding-top: 0;
+  padding-bottom: 0;
   font-size: 12.5px;
-  min-height: 30px;
-  padding-top: 4px;
-  padding-bottom: 4px;
+}
+:where(.admin-compact, html[data-admin-surface])
+  [data-slot="button"]:where(.h-7:not(.w-7), .h-8, .h-9, .h-10):where(
+    :not([data-w-id] *, [data-builder-renderer] *, [data-visual-canvas] *, .block-canvas *)
+  ) {
+  height: var(--form-field-height);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+:where(.admin-compact, html[data-admin-surface])
+  [data-slot="button"]:where(.w-8, .w-9, .w-10):where(
+    :not([data-w-id] *, [data-builder-renderer] *, [data-visual-canvas] *, .block-canvas *)
+  ) {
+  width: var(--form-field-height);
+}
+/* Pole wielowierszowe respektuje `rows`: kod prosi o 2-20 wierszy, a poprzednia
+   reguła ścinała każde do jednej linii 30 px bez zawijania, więc opisu, leadu
+   ani zgody nie dało się przeczytać przed zapisem. */
+:where(.admin-compact, html[data-admin-surface])
+  textarea:where(
+    :not(
+      .h-auto,
+      .cms-post-title,
+      .cf-shell *,
+      [data-w-id] *,
+      [data-builder-renderer] *,
+      [data-visual-canvas] *,
+      .block-canvas *
+    )
+  ) {
+  height: auto;
+  min-height: 3.75rem;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+:where(.admin-compact, html[data-admin-surface]) textarea[rows="1"]:where(:not(.h-auto)) {
+  min-height: var(--form-field-height);
 }
 .admin-compact button {
   font-size: 12.5px;
 }
-.admin-compact [class*="rounded-lg"][class*="border"] {
+/* Zwarty padding kart. Nie dotyczy kontrolek: przycisk, odnośnik i pole z ramką
+   `rounded-lg` dostawały 12 px z każdej strony i wystawały ponad sąsiadów. */
+.admin-compact
+  [class*="rounded-lg"][class*="border"]:where(
+    :not(button, a, input, select, textarea, label, img, video, iframe, [role="combobox"])
+  ) {
   padding: 0.75rem;
 }
 .admin-compact .space-y-6 > * + * {
@@ -517,18 +628,6 @@
 }
 .admin-compact hr {
   opacity: 0.6;
-}
-.admin-compact textarea {
-  min-height: 30px !important;
-  height: 30px !important;
-  max-height: 30px !important;
-  resize: none !important;
-  overflow: hidden !important;
-  white-space: nowrap !important;
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-  line-height: 1.4 !important;
-  font-size: 12.5px !important;
 }
 .admin-compact .cf-shell textarea,
 .cms-builder-compact .cf-shell textarea,
@@ -577,12 +676,6 @@
 .block-canvas :is(input, textarea, [contenteditable="true"]) {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-.admin-compact select:not([multiple]):not([size]) {
-  min-height: 30px;
-  font-size: 12.5px;
-  padding-top: 4px;
-  padding-bottom: 4px;
 }
 .block-canvas :is(.cms-h1, .cms-h2, .cms-h3, .cms-h4, .cms-h5) p {
   margin: 0;

@@ -766,10 +766,8 @@ export function MyEventProfileForm({ slug, profile, account, loading }: Props) {
           </label>
           <Textarea
             rows={12}
-            /* `data-multiline` wymusza wyjątek od globalnej reguły
-               `.admin-compact textarea` (30 px !important), która ścinała pole
-               do jednej linii w studiu i panelu; inline min-height pilnuje
-               wysokości poza adminem. */
+            /* `data-multiline` daje polu biogramu większy tekst i odstępy
+               w studiu i panelu; inline min-height pilnuje wysokości. */
             data-multiline="true"
             style={{ minHeight: "320px" }}
             className="rounded-[6px] leading-relaxed"

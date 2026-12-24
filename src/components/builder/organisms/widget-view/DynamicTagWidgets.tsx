@@ -612,21 +612,24 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
       action={action}
       method="get"
       role="search"
-      className="flex items-stretch gap-0 w-full max-w-xl"
+      // Wysokość pola wychodzi z tokenu `--form-input-height` (globalna reguła
+      // pól wygrywa z klasą `h-*`). Jeden token na formularzu trzyma pole, lupę
+      // i przycisk w tej samej osi.
+      className="flex w-full max-w-xl items-stretch gap-0 [--form-input-height:2.75rem]"
     >
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
         <input
           type="search"
           name="q"
           placeholder={placeholder}
           aria-label={placeholder}
-          className="icon-input w-full h-11 pr-3 rounded-l-md border border-r-0 border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+          className="icon-input block h-(--form-input-height) w-full rounded-l-md border border-r-0 border-input bg-background pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
         />
       </div>
       <button
         type="submit"
-        className="h-11 px-5 rounded-r-md bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
+        className="inline-flex h-(--form-input-height) shrink-0 items-center justify-center rounded-r-md bg-brand px-5 text-sm font-semibold leading-none text-brand-foreground transition hover:opacity-90"
       >
         {button}
       </button>

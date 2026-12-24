@@ -69,6 +69,7 @@ import {
 import type { SidebarStyle } from "@/lib/builder/sidebarStyles";
 import { useClubPendingCounts } from "@/lib/clubs/useClubs";
 import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
+import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/utils";
 
 /** Stała tożsamość „brak ról" - nowa tablica w każdym renderze psułaby `useMemo` mapy. */
@@ -86,6 +87,19 @@ export function AdminShell({
       <AdminShellInner hideSidebar={hideSidebar}>{children}</AdminShellInner>
     </AdminSidebarExtrasProvider>
   );
+}
+
+/**
+ * Okna, listy i dymki montują się w portalu, POZA korzeniem powłoki, więc
+ * reguły `.admin-compact` ich nie sięgają i ich kontrolki miałyby inną wysokość
+ * niż te na ekranie. Atrybut na `<html>` rozciąga na nie tokeny z
+ * `admin-styles.css`; znika razem z panelem, więc witryna go nie widzi.
+ */
+function useAdminSurface() {
+  useIsomorphicLayoutEffect(() => {
+    document.documentElement.setAttribute("data-admin-surface", "");
+    return () => document.documentElement.removeAttribute("data-admin-surface");
+  }, []);
 }
 
 /**
@@ -132,6 +146,7 @@ function AdminShellInner({
   hideSidebar?: boolean;
 }) {
   const { t } = useTranslation();
+  useAdminSurface();
   const { isAdmin, isSuperAdmin, roles: sessionRoles } = useAuth();
   // Dokładne role sesji - widoczność huba „Przychód i lejek" (`adminNav`).
   const roles = sessionRoles ?? NO_ROLES;

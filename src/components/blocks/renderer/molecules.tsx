@@ -584,17 +584,23 @@ export const renderSearch: BlockRenderer = ({ block, cls, t }) => {
   // na stronie artykułu), a schematy spoza listy dozwolonych nie mają tu sensu.
   const action = safeUrl(str(block.data, "action"), "/search");
   return (
-    <form className={`not-prose flex gap-2 ${cls}`} action={action} method="get" role="search">
+    <form
+      // Token trzyma pole i przycisk na jednej wysokości - patrz `SearchFormWidget`.
+      className={`not-prose flex items-stretch gap-2 [--form-input-height:2.5rem] ${cls}`}
+      action={action}
+      method="get"
+      role="search"
+    >
       <input
         type="search"
         name="q"
         placeholder={placeholder}
         aria-label={placeholder}
-        className="flex-1 h-10 px-3 rounded-md border border-border bg-background text-sm"
+        className="h-(--form-input-height) min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm"
       />
       <button
         type="submit"
-        className="inline-flex items-center gap-1 px-4 h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+        className="inline-flex h-(--form-input-height) shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium leading-none text-primary-foreground hover:bg-primary/90"
       >
         <SearchIcon className="h-4 w-4" />
         {buttonLabel}
