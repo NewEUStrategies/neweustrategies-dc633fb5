@@ -1018,7 +1018,7 @@ describe("getMediaUsage", () => {
   it("mapuje trafienia na pozycje listy z neutralnymi językowo obszarami", async () => {
     mediaRow();
     scanReturns([
-      { kind: "post", id: "p1", slug: "wpis", title: "Wpis", areas: ["cover", "content"] },
+      { kind: "post", id: "p1", slug: "wpis", title: "Wpis", areas: ["og", "audio", "logo"] },
       { kind: "page", id: "g1", slug: "o-nas", title: "About", areas: ["builder"] },
     ]);
     const out = await callServerFn<{ items: MediaUsageItem[]; truncated: boolean }>(
@@ -1029,7 +1029,7 @@ describe("getMediaUsage", () => {
 
     expect(out).toEqual({
       items: [
-        { kind: "post", id: "p1", slug: "wpis", title: "Wpis", where: ["cover", "content"] },
+        { kind: "post", id: "p1", slug: "wpis", title: "Wpis", where: ["og", "audio", "logo"] },
         { kind: "page", id: "g1", slug: "o-nas", title: "About", where: ["builder"] },
       ],
       truncated: false,

@@ -57,6 +57,10 @@ vi.mock("@tanstack/react-router", async () => {
   const { RouterLinkStub } = await import("@/test/routerLinkStub");
   return { Link: RouterLinkStub, useNavigate: () => () => undefined };
 });
+const auth = vi.hoisted(() => ({ roles: ["editor"] as string[] }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, roles: auth.roles, user: null }),
+}));
 vi.mock("@/components/ThemeProvider", () => ({ useTheme: () => ({ theme: theme.value }) }));
 vi.mock("@/lib/appDialogs", () => ({
   promptDialog: async () => prompts.answer,
@@ -463,6 +467,17 @@ describe("Builder - menu kontekstowe", () => {
     mount();
     openMenu(attr, id);
     expect(screen.getByText(heading)).toBeTruthy();
+  });
+
+  it.each([
+    ["editor", true],
+    ["author", false],
+  ] as const)("rola %s: „zapisz jako globalny” w menu widgetu = %s", (role, offered) => {
+    auth.roles = [role];
+    mount();
+    openMenu("data-widget-id", "w1");
+    expect(screen.queryByText("builder.contextMenu.saveAsGlobal") !== null).toBe(offered);
+    auth.roles = ["editor"];
   });
 
   it("prawy klik w tło daje menu pustego miejsca", () => {

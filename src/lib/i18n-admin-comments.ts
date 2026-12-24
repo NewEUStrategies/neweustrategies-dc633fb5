@@ -8,6 +8,10 @@ import i18n from "./i18n";
 
 const pl = {
   adminComments: {
+    statusFilter: "Status komentarzy",
+    total: "Komentarze w tym widoku: {{count}}",
+    noAccess:
+      "Komentarze moderuje administrator lub redaktor. Twoja rola nie widzi tej kolejki, więc mogą w niej czekać komentarze.",
     selection: {
       selectRow: "Zaznacz komentarz",
       selectAll: "Zaznacz widoczne",
@@ -30,6 +34,10 @@ const pl = {
 
 const en: typeof pl = {
   adminComments: {
+    statusFilter: "Comment status",
+    total: "Comments in this view: {{count}}",
+    noAccess:
+      "Comments are moderated by an administrator or an editor. Your role cannot see this queue, so comments may be waiting in it.",
     selection: {
       selectRow: "Select comment",
       selectAll: "Select visible",

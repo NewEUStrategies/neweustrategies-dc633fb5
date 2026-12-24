@@ -54,6 +54,10 @@ vi.mock("@/lib/builder/templates", async (importOriginal) => {
     }),
   };
 });
+const auth = vi.hoisted(() => ({ roles: ["editor"] as string[] }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, roles: auth.roles, user: null }),
+}));
 vi.mock("@/lib/builder/globalWidgetsAdmin", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -386,6 +390,15 @@ describe("WidgetLibrary - widgety globalne", () => {
     fireEvent.click(remove);
     expect(globals.remove).toHaveBeenCalledWith("g1");
     vi.unstubAllGlobals();
+  });
+
+  it("autor wstawia widget globalny, ale nie widzi kosza - usuwa go redakcja", () => {
+    auth.roles = ["author"];
+    globals.items = [GLOBAL];
+    renderLibrary();
+    expect(screen.getByText(GLOBAL.name)).toBeInTheDocument();
+    expect(screen.queryByTitle(/deleteGlobal/)).toBeNull();
+    auth.roles = ["editor"];
   });
 
   it("odmowa usunięcia widgetu globalnego mówi o tym redaktorowi", async () => {

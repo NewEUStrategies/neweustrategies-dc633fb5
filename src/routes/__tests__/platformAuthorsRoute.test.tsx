@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   directory: {} as ExpertsDirectoryData,
   users: [] as AdminUserRow[],
   posts: vi.fn(),
+  /** Liczba opublikowanych wpisów autora „w bazie". */
+  counts: {} as Record<string, number>,
   rpc: vi.fn(),
   chain: vi.fn(),
 }));
@@ -48,22 +50,20 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (...args: unknown[]) => rpcRows(h.rpc(...args)),
     from: (table: string) => {
+      let author = "";
       const builder = {
-        select: (value: string) => {
-          h.chain(table, "select", value);
+        select: (...args: unknown[]) => {
+          h.chain(table, "select", ...args);
           return builder;
         },
         eq: (...args: unknown[]) => {
           h.chain(table, "eq", ...args);
-          return builder;
-        },
-        in: (...args: unknown[]) => {
-          h.chain(table, "in", ...args);
+          if (args[0] === "author_id") author = String(args[1]);
           return builder;
         },
         is: (...args: unknown[]) => {
           h.chain(table, "is", ...args);
-          return h.posts();
+          return h.posts(author);
         },
       };
       return builder;
@@ -132,10 +132,12 @@ beforeEach(() => {
     user("unknown", { display_name: null, email: null, slug: null, roles: ["super_admin"] }),
   ];
   h.rpc.mockImplementation(async () => ({ data: h.users, error: null }));
-  h.posts.mockResolvedValue({
-    data: [{ author_id: "Ala" }, { author_id: "Ala" }, { author_id: "Beata" }, { author_id: null }],
+  h.counts = { Ala: 1204, Beata: 1 };
+  h.posts.mockImplementation(async (author: string) => ({
+    data: null,
+    count: h.counts[author] ?? 0,
     error: null,
-  });
+  }));
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   qc.setQueryData(expertsDirectoryQueryOptions().queryKey, h.directory);
 });
@@ -162,7 +164,7 @@ describe("authors: live user cache and publication counts", () => {
       const cards = screen.getAllByRole("listitem");
       expect(cards).toHaveLength(3);
       expect(within(cards[0]).getByText("Ala")).toBeTruthy();
-      expect(within(cards[0]).getByText("expert.publicationsCount:2")).toBeTruthy();
+      expect(within(cards[0]).getByText("expert.publicationsCount:1204")).toBeTruthy();
       expect(within(cards[0]).getByRole("link", { name: "expert.viewProfile" })).toHaveAttribute(
         "href",
         "/author/Ala",
@@ -171,6 +173,8 @@ describe("authors: live user cache and publication counts", () => {
       expect(within(cards[1]).getByText("Beata@example.test")).toBeTruthy();
       expect(within(cards[2]).queryByRole("link", { name: "expert.viewProfile" })).toBeNull();
       expect(screen.queryByText("ignored")).toBeNull();
+      // Liczbę podaje baza - pobrane wiersze PostgREST ucina na 1000.
+      expect(h.chain).toHaveBeenCalledWith("posts", "select", "id", { count: "exact", head: true });
       expect(h.chain).toHaveBeenCalledWith("posts", "eq", "tenant_id", "tenant-one");
       expect(h.chain).toHaveBeenCalledWith("posts", "eq", "status", "published");
       expect(h.chain).toHaveBeenCalledWith("posts", "is", "deleted_at", null);
@@ -205,7 +209,8 @@ describe("authors: live user cache and publication counts", () => {
     });
     expect(await screen.findByText("Nowe imię")).toBeTruthy();
     expect(screen.queryByText("Ala")).toBeNull();
-    expect(h.posts).toHaveBeenCalledTimes(1);
+    // Jedno liczenie na autora; zmiana nazwiska nie liczy od nowa.
+    expect(h.posts).toHaveBeenCalledTimes(3);
   });
   it("recounts when roles change while the user count stays constant", async () => {
     mount();
@@ -222,7 +227,7 @@ describe("authors: live user cache and publication counts", () => {
     await screen.findByText("ignored");
     expect(screen.queryByText("Ala")).toBeNull();
     expect(h.chain).toHaveBeenLastCalledWith("posts", "is", "deleted_at", null);
-    expect(h.chain).toHaveBeenCalledWith("posts", "in", "author_id", ["ignored"]);
+    expect(h.posts).toHaveBeenLastCalledWith("ignored");
   });
   it("does not query posts when there are no authors", async () => {
     h.users = [];
@@ -233,8 +238,8 @@ describe("authors: live user cache and publication counts", () => {
     expect(h.posts).not.toHaveBeenCalled();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
-  it("sorts ties, including missing names, and accepts a genuinely empty post result", async () => {
-    h.posts.mockResolvedValue({ data: null, error: null });
+  it("sorts ties, including missing names, when nobody has published yet", async () => {
+    h.counts = {};
     h.users = [user("Zeta"), user("Beta"), user("null", { display_name: null })];
     mount();
     await screen.findByText("Zeta");

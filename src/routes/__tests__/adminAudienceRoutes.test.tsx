@@ -1,5 +1,6 @@
-// CZTERY TRASY PANELU ZAMONTOWANE: `/admin/greetings`, `/admin/popups`,
-// `/admin/audience`, `/admin/personalized`.
+// TRASY PANELU ZAMONTOWANE: `/admin/greetings`, `/admin/popups`,
+// `/admin/audience`. `/admin/personalized` ma własny plik
+// (`adminPersonalizedRoute.test.tsx`), tu zostaje tylko jej `head()`.
 //
 // CO TEN PLIK DOWODZI - I DLACZEGO NIE JEST FARMĄ POKRYCIA.
 //
@@ -32,10 +33,9 @@
 //   4. BRAMKA POLA MARTWEGO: zmiana KAŻDEJ kontrolki panelu MUSI zmienić
 //      ładunek zapisu. Ustawienie, które nie dojeżdża do bazy, nie daje
 //      żadnego komunikatu - jest tylko opcją, która „nie działa”.
-//   5. REGUŁY KIEROWANIA TREŚCI (`/admin/audience`, `/admin/personalized`) -
+//   5. REGUŁY KIEROWANIA TREŚCI (`/admin/audience`) -
 //      to logika decydująca, KTO co widzi, więc każdy jej warunek dostaje oba
-//      ramiona: lejek, kohorty retencji, sekcje personalizacji, wygasanie
-//      zapisów gościa.
+//      ramiona: lejek i kohorty retencji.
 //   6. ODMOWA Z BAZY (`not_authorized`, `42501`): co widzi administrator i czy
 //      cache czytelnika NIE został unieważniony po nieudanym zapisie.
 //
@@ -70,11 +70,6 @@
 // tłumacza (dokładnie problem, który `/admin/audience` rozwiązał, przenosząc
 // swoje 23 napisy do `lib/i18n-admin-audience`).
 //
-// DEFEKTY ZNALEZIONE I ZGŁOSZONE `it.fails` (produkcja BEZ ZMIAN - konwencja
-// repo): osiem sztuk, każdy z opisem, lokalizacją i konsekwencją przy swoim
-// teście w ostatniej sekcji pliku. Każdy ma KONTROLĘ DODATNIĄ - zwykły `it`
-// przypinający stan FAKTYCZNY, żeby `it.fails` nie zaczął kiedyś „przechodzić”
-// z innego powodu niż naprawa (np. dlatego, że panel przestał się renderować).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
@@ -109,7 +104,7 @@ const h = vi.hoisted(() => ({
   sessionUser: null as { id: string } | null,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
-  /** Wiersz `site_settings` widziany przez powitania i personalizację. */
+  /** Wiersz `site_settings` widziany przez powitania. */
   settingsRow: null as unknown,
   settingsReadFails: false,
   settingsSaveFail: null as { message: string; code: string } | null,
@@ -117,6 +112,8 @@ const h = vi.hoisted(() => ({
   popupRows: [] as Record<string, unknown>[],
   popupsReadFails: false,
   popupInsertFails: false,
+  /** Wiersze trafione zapisem (`.select("id")`); pusto = odmowa RLS bez błędu. */
+  popupWriteRows: [{ id: "popup-1" }] as { id: string }[],
   /** Liczniki `popup_events` per popup. `null` = brak licznika w odpowiedzi. */
   stats: {} as Record<string, { views: number | null; conversions: number | null }>,
   /** Najemca sesji; `null` = brak kontekstu (zapytanie listy wyłączone). */
@@ -478,10 +475,6 @@ import {
   type GreetingsDictionary,
   type TimeBucket,
 } from "@/lib/greetings/greetings";
-import {
-  DEFAULT_PERSONALIZED_SETTINGS,
-  PERSONALIZED_SETTINGS_KEY,
-} from "@/hooks/usePersonalizedSettings";
 import { Route as GreetingsRoute } from "@/routes/admin.greetings";
 import { Route as PopupsRoute } from "@/routes/admin.popups";
 import { Route as AudienceRoute } from "@/routes/admin.audience";
@@ -627,19 +620,6 @@ function switches(): HTMLInputElement[] {
   return Array.from(document.querySelectorAll<HTMLInputElement>('input[role="switch"]'));
 }
 
-/**
- * Pola tekstowe panelu. Selektor `input[type="text"]` ICH NIE WIDZI: `<Input>`
- * przekazuje `type` dalej bez wartości domyślnej, więc pole bez jawnego typu
- * (tytuł ekranu dla niezalogowanych, ścieżka listy, nagłówek sekcji) nie ma
- * w DOM atrybutu `type`. Filtrujemy więc po WŁAŚCIWOŚCI `type`, która dla
- * takiego elementu zwraca "text" - to samo, co widzi przeglądarka.
- */
-function textInputs(): HTMLInputElement[] {
-  return Array.from(document.querySelectorAll<HTMLInputElement>("input")).filter(
-    (input) => input.type === "text",
-  );
-}
-
 function textOf(): string {
   return document.body.textContent ?? "";
 }
@@ -736,14 +716,6 @@ async function mountGreetings(): Promise<Mounted> {
   });
 }
 
-async function mountPersonalized(): Promise<Mounted> {
-  return renderRoute({
-    route: PersonalizedRoute,
-    path: "/admin/personalized",
-    initialEntry: "/admin/personalized",
-  });
-}
-
 async function mountPopups(queryClient?: QueryClient): Promise<Mounted> {
   return renderRoute({
     route: PopupsRoute,
@@ -766,13 +738,6 @@ async function mountAudience(queryClient?: QueryClient): Promise<Mounted> {
 async function greetingsReady(): Promise<Mounted> {
   const view = await mountGreetings();
   await waitFor(() => expect(buttonWithText("Zapisz", "Save")).toBeTruthy());
-  return view;
-}
-
-/** Panel personalizacji gotowy do pracy. */
-async function personalizedReady(): Promise<Mounted> {
-  const view = await mountPersonalized();
-  await waitFor(() => expect(buttonWithText("admin.save")).toBeTruthy());
   return view;
 }
 
@@ -821,6 +786,7 @@ beforeEach(() => {
   h.popupRows = [];
   h.popupsReadFails = false;
   h.popupInsertFails = false;
+  h.popupWriteRows = [{ id: "popup-1" }];
   h.stats = {};
   h.tenantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   h.newsletter = newsletterRow();
@@ -850,7 +816,7 @@ beforeEach(() => {
     if (chain.has("insert")) {
       return h.popupInsertFails ? fail("not_authorized", "42501") : ok({ id: "popup-nowy" });
     }
-    if (chain.has("update") || chain.has("delete")) return ok(null);
+    if (chain.has("update") || chain.has("delete")) return ok(h.popupWriteRows);
     if (h.popupsReadFails) return fail("permission denied", "42501");
     return ok(h.popupRows);
   });
@@ -1234,21 +1200,18 @@ describe("admin.greetings - ładunek zapisu i operacje na liście", () => {
 });
 
 describe("admin.greetings - język interfejsu i podgląd", () => {
-  it("KONTROLA DODATNIA: podgląd PL wstawia imię w MIANOWNIKU", async () => {
+  it("podgląd PL wstawia imię w WOŁACZU, tak jak obiecuje instrukcja", async () => {
     // Podgląd jest jedynym miejscem, w którym administrator widzi skutek
     // swojego wzorca. Jedno-elementowa pula czyni go deterministycznym.
     //
-    // Ten test PRZYPINA STAN FAKTYCZNY: panel woła `pickGreeting` z
-    // `entry: null`, więc heurystyka wołacza wchodzi w gałąź „płeć nieznana”
-    // i oddaje imię bez odmiany - „Anna”, nie „Anno”. Że jest to sprzeczne
-    // z instrukcją stojącą dwa akapity wyżej na tym samym ekranie, dowodzi
-    // `it.fails` w ostatniej sekcji pliku (produkcja BEZ ZMIAN).
+    // Instrukcja obok obiecuje wołacz, więc podgląd musi go pokazać: „Anna”
+    // kazała administratorowi wpisać „Anno” wprost do wzorca, czyli witać tym
+    // imieniem wszystkich.
     h.settingsRow = { value: singletonDict("Hej", "Hey") };
     await greetingsReady();
-    expect(textOf()).toContain("Hej night, Anna");
+    expect(textOf()).toContain("Hej night, Anno");
     expect(textOf()).toContain("Powitania");
-    // Obietnica panelu, z którą powyższe się rozjeżdża.
-    expect(textOf()).toContain("imię zawsze pojawia się w wołaczu (np. Anna → Anno");
+    expect(textOf()).toContain("imię stoi w wołaczu (Anna → Anno");
   });
 
   it("interfejs EN: tytuł, przycisk i imię podglądu po angielsku", async () => {
@@ -1265,7 +1228,7 @@ describe("admin.greetings - język interfejsu i podgląd", () => {
 
   it("interfejs EN: pasek zapisu i banner blokady po ANGIELSKU", async () => {
     // Asercja na RÓŻNICY napisów PL/EN, bo ta trasa nie ma kluczy tłumaczeń:
-    // „Saving…” i „Save blocked” to jedyne miejsca, w których widać angielskie
+    // „Saving…” i „Saving is blocked” to jedyne miejsca, w których widać angielskie
     // ramię paska zapisu i bannera blokady. Napis polski w tym samym stanie
     // ekranu jest jednocześnie sprawdzany jako NIEOBECNY - inaczej test
     // przechodziłby też dla panelu, który po angielsku pokazuje polski tekst.
@@ -1281,7 +1244,7 @@ describe("admin.greetings - język interfejsu i podgląd", () => {
     expect(remove).toHaveLength(BUCKETS.length);
     fireEvent.click(remove[0]);
     await waitFor(() => expect(requireButton("Save").disabled).toBe(true));
-    expect(textOf()).toContain("Save blocked: fill in the missing greetings.");
+    expect(textOf()).toContain("Saving is blocked: every time of day needs at least one greeting");
     expect(textOf()).not.toContain("Zapis zablokowany");
     expect(textOf()).toContain("required");
   });
@@ -1754,14 +1717,13 @@ describe("admin.popups - mutacje i ich ładunki", () => {
     expect(payload.settings).toMatchObject({ trigger: "scroll", scrollPercent: 80 });
   });
 
-  it("ODMOWA bazy przy duplikowaniu milczy zamiast ogłaszać sukces", async () => {
+  it("ODMOWA bazy przy duplikowaniu mówi o niepowodzeniu", async () => {
     h.popupRows = [popupRow()];
     h.popupInsertFails = true;
     await popupsReady();
     fireEvent.click(buttonWithTitle("admin.popups.list.duplicate"));
-    await waitFor(() =>
-      expect(h.db?.chainsFor("builder_popups").some((chain) => chain.has("insert"))).toBe(true),
-    );
+    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
+    expect(h.toastError).toHaveBeenCalledWith("admin.popups.duplicateError");
     expect(h.toastSuccess).not.toHaveBeenCalled();
   });
 
@@ -1789,6 +1751,29 @@ describe("admin.popups - mutacje i ich ładunki", () => {
       .at(-1);
     expect(chain?.argsOf("eq")).toEqual(["id", "popup-1"]);
     expect(requireElement('[data-testid="alert"]').getAttribute("data-open")).toBe("false");
+  });
+
+  it("USUNIĘCIE bez trafionego wiersza to odmowa, nie sukces", async () => {
+    // RLS odfiltrowuje DELETE bez błędu: „Usunięto popup” przy nietkniętej
+    // bazie zostawiało popup na stronie i administratora w przekonaniu, że go nie ma.
+    h.popupRows = [popupRow()];
+    h.popupWriteRows = [];
+    await popupsReady();
+    fireEvent.click(buttonWithTitle("admin.popups.list.delete"));
+    fireEvent.click(requireElement('[data-testid="alert-confirm"]'));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+    expect(requireElement('[data-testid="alert"]').getAttribute("data-open")).toBe("true");
+  });
+
+  it("PRZEŁĄCZENIE statusu bez trafionego wiersza mówi o odmowie", async () => {
+    h.popupRows = [popupRow({ status: "active" })];
+    h.popupWriteRows = [];
+    await popupsReady();
+    const rowSwitch = switches().at(-1);
+    if (!rowSwitch) throw new Error("test: brak przełącznika wiersza");
+    fireEvent.click(rowSwitch);
+    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
   });
 
   it("potwierdzenie usunięcia da się ODWOŁAĆ, i tylko zamknięciem", async () => {
@@ -1909,7 +1894,7 @@ describe("admin.audience - lejek członka", () => {
     const active = buttons().filter(
       (candidate) =>
         candidate.textContent?.includes("adminAudience.days") &&
-        candidate.className.includes("bg-primary"),
+        candidate.getAttribute("aria-pressed") === "true",
     );
     expect(active).toHaveLength(1);
     expect(active[0].textContent).toContain(String(days));
@@ -1969,6 +1954,17 @@ describe("admin.audience - wykres aktywności", () => {
     await waitFor(() => expect(textOf()).toContain("adminAudience.retention.empty"));
     expect(textOf()).toContain("adminAudience.funnel.title");
     expect(elements("table")).toHaveLength(0);
+  });
+
+  it("AWARIA serii i retencji to komunikaty z ponowieniem, nie „brak danych”", async () => {
+    setRpc("admin_member_activity_series", fail("not_authorized", "42501"));
+    setRpc("admin_member_retention", fail("not_authorized", "42501"));
+    await mountAudience();
+    await waitFor(() => expect(textOf()).toContain("adminAudience.activity.error"));
+    await waitFor(() => expect(textOf()).toContain("adminAudience.retention.error"));
+    expect(textOf()).not.toContain("adminAudience.activity.empty");
+    expect(textOf()).not.toContain("adminAudience.retention.empty");
+    expect(buttons().filter((b) => b.textContent === "common.retry")).toHaveLength(2);
   });
 
   it("odczyt serii W TOKU pokazuje szkielet wykresu", async () => {
@@ -2108,369 +2104,29 @@ describe("admin.audience - retencja kohortowa", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 5. `/admin/personalized` - reguły kierowania treści personalizowanej.
-// ---------------------------------------------------------------------------
-
-describe("admin.personalized - odczyt ustawień", () => {
-  it("odczyt W TOKU pokazuje wczytywanie, a nie formularz", async () => {
-    h.hangTables.add("site_settings");
-    await mountPersonalized();
-    expect(textOf()).toContain("admin.loading");
-    expect(buttonWithText("admin.save")).toBeUndefined();
-  });
-
-  it("BRAK wiersza otwiera panel na wartościach domyślnych z produkcji", async () => {
-    await personalizedReady();
-    const chain = h.db?.chainsFor("site_settings")[0];
-    expect(chain?.argsOf("eq")).toEqual(["key", PERSONALIZED_SETTINGS_KEY]);
-    const numberInputs = elements('input[type="number"]');
-    expect(numberInputs[0]).toHaveValue(DEFAULT_PERSONALIZED_SETTINGS.guestExpirationDays);
-    expect(switches()[0].checked).toBe(DEFAULT_PERSONALIZED_SETTINGS.enabled);
-  });
-
-  it.each([
-    {
-      label: "wartości z bazy zastępują domyślne",
-      value: { enabled: false, allowGuests: true, restrictedTitle: "Zapisz się" },
-      check: () => {
-        expect(switches()[0].checked).toBe(false);
-        expect(switches()[1].checked).toBe(true);
-        expect(textInputs()[0]).toHaveValue("Zapisz się");
-      },
-    },
-    {
-      label: "ZERO dni wygasania zapisów gościa (wartość fałszywa, prawidłowa)",
-      value: { guestExpirationDays: 0 },
-      check: () => {
-        // `0` oznacza „bez wygasania” - `||` zamieniłoby je na 14 i zapisy
-        // gościa cicho przepadałyby po dwóch tygodniach.
-        expect(elements('input[type="number"]')[0]).toHaveValue(0);
-      },
-    },
-    {
-      label: "PUSTY tytuł ekranu dla niezalogowanych zostaje pusty",
-      value: { restrictedTitle: "" },
-      check: () => {
-        expect(textInputs()[0]).toHaveValue("");
-      },
-    },
-    {
-      label: "wartość `null` w kolumnie - wartości domyślne",
-      value: null,
-      check: () => {
-        expect(elements('input[type="number"]')[0]).toHaveValue(
-          DEFAULT_PERSONALIZED_SETTINGS.guestExpirationDays,
-        );
-      },
-    },
-  ])("$label", async ({ value, check }) => {
-    h.settingsRow = { value };
-    await personalizedReady();
-    check();
-  });
-
-  it("panel z bazy zachowuje ustawienia obserwowania w nagłówkach", async () => {
-    // Trzy przełączniki decydują, GDZIE czytelnik może zacząć obserwować -
-    // to reguła kierowania treści, nie kosmetyka.
-    h.settingsRow = {
-      value: {
-        followInCategoryHeader: false,
-        followInTagHeader: true,
-        followInAuthorHeader: false,
-      },
-    };
-    await personalizedReady();
-    const follow = switches().slice(3, 6);
-    expect(follow.map((input) => input.checked)).toEqual([false, true, false]);
-  });
-});
-
-describe("admin.personalized - zapis", () => {
-  it("zapis wysyła CAŁE ustawienia pod właściwym kluczem i `onConflict`", async () => {
-    await personalizedReady();
-    fireEvent.click(requireButton("admin.save"));
-    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("admin.saved"));
-    expect(lastUpsert().key).toBe(PERSONALIZED_SETTINGS_KEY);
-    expect(lastUpsertOptions()).toEqual({ onConflict: "tenant_id,key" });
-    expect(lastUpsert().value).toEqual(DEFAULT_PERSONALIZED_SETTINGS);
-  });
-
-  it("pasek zapisu BLOKUJE się na czas zapisu", async () => {
-    await personalizedReady();
-    fireEvent.click(requireButton("admin.save"));
-    const busy = requireButton("admin.saving");
-    expect(busy.disabled).toBe(true);
-    await waitFor(() => expect(buttonWithText("admin.save")).toBeTruthy());
-  });
-
-  it("odmowa bazy pokazuje komunikat błędu i NIE ogłasza sukcesu", async () => {
-    h.settingsSaveFail = { message: "new row violates row-level security policy", code: "42501" };
-    await personalizedReady();
-    fireEvent.click(requireButton("admin.save"));
-    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
-    expect(h.toastSuccess).not.toHaveBeenCalled();
-  });
-});
-
-describe("admin.personalized - sekcje personalizacji", () => {
-  it.each([
-    { key: "saved", extra: false },
-    { key: "followed", extra: false },
-    { key: "recommended", extra: true },
-  ] as const)(
-    "sekcja $key: nagłówek, opis i kolumny jadą do WŁASNEJ sekcji",
-    async ({ key, extra }) => {
-      await personalizedReady();
-      fireEvent.click(requireElement(`[data-tab-trigger="${key}"]`));
-      await waitFor(() => expect(queryElement(`[data-tab-content="${key}"]`)).toBeTruthy());
-
-      fireEvent.change(textInputs()[0], { target: { value: `Nagłówek ${key}` } });
-      fireEvent.change(requireElement("textarea"), { target: { value: `Opis ${key}` } });
-      fireEvent.change(elements('input[type="number"]')[0], { target: { value: "4" } });
-      fireEvent.click(switches()[0]);
-      fireEvent.click(requireButton("admin.save"));
-      await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-
-      const sections = savedRecord().sections;
-      if (sections === null || typeof sections !== "object") throw new Error("test: brak sekcji");
-      const bag: Record<string, unknown> = { ...sections };
-      expect(bag[key]).toMatchObject({
-        heading: `Nagłówek ${key}`,
-        description: `Opis ${key}`,
-        columns: 4,
-        enabled: false,
-      });
-      // Pozostałe sekcje nietknięte - to jedna z trzech niezależnych reguł.
-      const untouched = (["saved", "followed", "recommended"] as const).filter((k) => k !== key);
-      for (const other of untouched) {
-        expect(bag[other]).toEqual(DEFAULT_PERSONALIZED_SETTINGS.sections[other]);
-      }
-      // Liczba pozycji na stronę istnieje TYLKO w sekcji rekomendacji: pozostałe
-      // dwie renderują listę czytelnika w całości.
-      expect(elements('input[type="number"]')).toHaveLength(extra ? 2 : 1);
-    },
-  );
-
-  it("liczba rekomendacji: BRAK wartości domyśla się dziewięciu", async () => {
-    // `postsPerPage ?? 9` - sekcja zapisana starszą wersją panelu nie ma tego
-    // pola, a puste pole liczbowe zapisałoby zero rekomendacji.
-    h.settingsRow = {
-      value: {
-        sections: {
-          ...DEFAULT_PERSONALIZED_SETTINGS.sections,
-          recommended: { enabled: true, heading: "R", description: "D", columns: 3 },
-        },
-      },
-    };
-    await personalizedReady();
-    fireEvent.click(requireElement('[data-tab-trigger="recommended"]'));
-    await waitFor(() => expect(elements('input[type="number"]')).toHaveLength(2));
-    expect(elements('input[type="number"]')[1]).toHaveValue(9);
-  });
-
-  it("liczba rekomendacji ZERO jest wartością prawidłową, nie brakiem", async () => {
-    h.settingsRow = {
-      value: {
-        sections: {
-          ...DEFAULT_PERSONALIZED_SETTINGS.sections,
-          recommended: {
-            ...DEFAULT_PERSONALIZED_SETTINGS.sections.recommended,
-            postsPerPage: 0,
-          },
-        },
-      },
-    };
-    await personalizedReady();
-    fireEvent.click(requireElement('[data-tab-trigger="recommended"]'));
-    await waitFor(() => expect(elements('input[type="number"]')).toHaveLength(2));
-    expect(elements('input[type="number"]')[1]).toHaveValue(0);
-  });
-
-  it("zmiana liczby rekomendacji jedzie do zapisu jako LICZBA", async () => {
-    await personalizedReady();
-    fireEvent.click(requireElement('[data-tab-trigger="recommended"]'));
-    await waitFor(() => expect(elements('input[type="number"]')).toHaveLength(2));
-    fireEvent.change(elements('input[type="number"]')[1], { target: { value: "12" } });
-    fireEvent.click(requireButton("admin.save"));
-    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const sections = savedRecord().sections;
-    if (!isRecord(sections)) throw new Error("test: brak sekcji");
-    expect(sections.recommended).toMatchObject({ postsPerPage: 12 });
-  });
-});
-
-describe("admin.personalized - podpowiedzi i język interfejsu", () => {
-  it.each([
-    { lang: "pl", fragment: "0 = bez wygasania" },
-    { lang: "en", fragment: "0 = never expire" },
-    { lang: undefined, fragment: "0 = bez wygasania" },
-  ])("język $lang: podpowiedź wygasania po właściwej stronie", async ({ lang, fragment }) => {
-    // Podpowiedzi tej trasy są bliźniakami w kodzie (nie w słowniku), więc
-    // asercja musi dotknąć literału - patrz uwaga w nagłówku pliku.
-    h.lang = lang;
-    await personalizedReady();
-    expect(textOf()).toContain(fragment);
-  });
-
-  it("wiersz BEZ podpowiedzi nie renderuje pustego akapitu", async () => {
-    // `hint && <p>` - oba ramiona. Przełączniki obserwowania podpowiedzi nie
-    // mają, a pusty akapit rozjeżdżałby siatkę wiersza.
-    await personalizedReady();
-    const hints = elements("p.text-xs");
-    expect(hints.length).toBeGreaterThan(0);
-    for (const hint of hints) expect(hint.textContent?.length ?? 0).toBeGreaterThan(0);
-  });
-});
-
-describe("admin.personalized - żadne pole panelu nie jest martwe", () => {
-  it("zmiana KAŻDEJ kontrolki karty ogólnej zmienia ładunek zapisu", async () => {
-    // Ustawienie, które nie dojeżdża do bazy, nie daje żadnego komunikatu -
-    // jest tylko opcją, która „nie działa”. Karta ogólna decyduje o tym, czy
-    // personalizacja w ogóle działa i dla kogo, więc martwe pole tutaj to
-    // reguła kierowania treści, której nie da się ustawić.
-    await personalizedReady();
-    const controls = () =>
-      elements('[data-tab-content="global"] input, [data-tab-content="global"] textarea');
-    const total = controls().length;
-    expect(total).toBeGreaterThan(0);
-
-    const dead: string[] = [];
-    // Ładunek odniesienia: ustawienia PRZED jakąkolwiek edycją.
-    await saveAndSettle("admin.save");
-    let before = JSON.stringify(lastUpsert().value);
-    for (let index = 0; index < total; index += 1) {
-      const control = controls()[index];
-      changeControl(control, index);
-      // Zapis DOMKNIĘTY (patrz `saveAndSettle`) - inaczej kolejna iteracja
-      // trafia w przycisk z etykietą `admin.saving`, a nie w „Zapisz”.
-      await saveAndSettle("admin.save");
-      const after = JSON.stringify(lastUpsert().value);
-      if (after === before) dead.push(describeControl(control, index));
-      before = after;
-    }
-    expect(dead, `pola bez wpływu na ładunek: ${dead.join(" | ")}`).toEqual([]);
-  });
-});
-
-/** Zmienia kontrolkę na wartość RÓŻNĄ od bieżącej. */
-function changeControl(element: HTMLElement, index: number): void {
-  if (element instanceof HTMLTextAreaElement) {
-    fireEvent.change(element, { target: { value: `${element.value}-zmiana${index}` } });
-    return;
-  }
-  if (!(element instanceof HTMLInputElement)) return;
-  if (element.type === "checkbox") {
-    fireEvent.click(element);
-    return;
-  }
-  if (element.type === "number") {
-    fireEvent.change(element, { target: { value: String(Number(element.value) + 1) } });
-    return;
-  }
-  fireEvent.change(element, { target: { value: `${element.value}-zmiana${index}` } });
-}
-
-/** Czytelny opis kontrolki do komunikatu błędu. */
-function describeControl(element: HTMLElement, index: number): string {
-  const type = element.getAttribute("type") ?? element.tagName.toLowerCase();
-  const label = element.closest("div")?.querySelector("label")?.textContent ?? "";
-  return `#${index} ${type}${label ? ` (${label})` : ""}`;
-}
-
-// ---------------------------------------------------------------------------
-// 6. DEFEKTY - produkcja BEZ ZMIAN, zgłoszone `it.fails` (konwencja repo).
+// 5. DEFEKTY - produkcja BEZ ZMIAN, zgłoszone `it.fails` (konwencja repo).
 // ---------------------------------------------------------------------------
 
 describe("cztery trasy panelu - defekty zgłoszone, nie naprawione", () => {
-  it.fails("DEFEKT: awaria odczytu powitań wygląda jak słownik domyślny", async () => {
-    // `admin.greetings.tsx` (linie 73-95) czyta z odpowiedzi WYŁĄCZNIE `data`
-    // (`.then(({ data }) => ...)`). Pole `error` nie ma żadnego wyjścia na
-    // ekran: przy odmowie RLS albo awarii sieci `data` jest `null`, więc
-    // panel ustawia `loaded = true` i renderuje CAŁY słownik domyślny -
-    // wizualnie identycznie jak dla najemcy, który nigdy powitań nie zmieniał.
-    //
-    // KONSEKWENCJA: to nie jest tylko mylący ekran. Administrator widzi
-    // „swoje” powitania, poprawia jedno zdanie i klika „Zapisz” - a wtedy
-    // `upsert` NADPISUJE realny słownik najemcy zestawem domyślnym. Awaria
-    // odczytu zamienia się w trwałą utratę konfiguracji, bez ani jednego
-    // komunikatu. To ta sama klasa defektu, która w tym repo wystąpiła już
-    // trzy razy (patrz nagłówek `adminUsersRoutes.test.tsx`), tylko tutaj
-    // jest ODWRACALNA W ZŁĄ STRONĘ: panel nie tylko kłamie, ale i utrwala.
+  it("awaria odczytu powitań to komunikat z ponowieniem, a nie słownik domyślny", async () => {
+    // Formularz otwarty na wartościach domyślnych po nieudanym odczycie
+    // zamieniał „Zapisz” w nadpisanie prawdziwego słownika najemcy.
     h.settingsReadFails = true;
     await mountGreetings();
-    await waitFor(() => expect(buttonWithText("Zapisz")).toBeTruthy());
-    expect(textOf()).toContain("Nie udało się");
-  });
+    await waitFor(() => expect(elements('[role="alert"]')).toHaveLength(1));
+    expect(textOf()).toContain("permission denied");
+    expect(buttonWithText("Zapisz")).toBeUndefined();
 
-  it("KONTROLA DODATNIA: po awarii odczytu powitań zapis wysyła słownik DOMYŚLNY", async () => {
-    // Stan FAKTYCZNY, przypięty razem ze skutkiem: panel otwiera się bez
-    // jednego słowa o błędzie, a pierwszy „Zapisz” utrwala domyślne powitania
-    // w miejsce słownika najemcy.
-    h.settingsReadFails = true;
-    await mountGreetings();
-    await waitFor(() => expect(buttonWithText("Zapisz")).toBeTruthy());
-    expect(h.toastError).not.toHaveBeenCalled();
-    expect(requireButton("Zapisz").disabled).toBe(false);
-    await saveAndSettle("Zapisz");
-    expect(savedRecord()).toEqual(DEFAULT_GREETINGS);
-  });
-
-  it.fails("DEFEKT: podgląd powitań NIE odmienia imienia, choć panel to obiecuje", async () => {
-    // `admin.greetings.tsx` (linie 151-177) buduje podgląd wołaniem
-    // `pickGreeting({ ..., firstName: "Anna", entry: null })`. W silniku
-    // (`src/lib/greetings/greetings.ts`, linie 259-261) `entry: null` oznacza
-    // brak wpisu w słowniku imion, więc wołacz liczy `fallbackVocativePL`
-    // z płcią `null` - a ta gałąź (linia 203) oddaje imię BEZ ODMIANY.
-    // Podgląd pokazuje więc „Hej night, Anna”.
-    //
-    // Dwa akapity wyżej NA TYM SAMYM EKRANIE panel pisze wprost: „W języku
-    // polskim imię zawsze pojawia się w wołaczu (np. Anna → Anno...)”
-    // (linia 229). Podgląd jest jedynym miejscem, w którym administrator
-    // sprawdza skutek swojego wzorca - i to on tej obietnicy przeczy.
-    //
-    // KONSEKWENCJA: administrator widzi „Anna” tam, gdzie instrukcja obiecuje
-    // „Anno”, więc wnioskuje, że odmiana nie działa, i „naprawia” to wpisując
-    // wołacz WPROST do wzorca („Hej, Anno” zamiast „Hej, {name}”). Wzorzec
-    // trafia do bazy i od tej pory KAŻDY czytelnik jest witany imieniem Anna.
-    // Defekt jest w danych podglądu, nie w silniku (silnik dla realnego
-    // czytelnika ma `entry` ze słownika imion), więc naprawa to osobna praca:
-    // podgląd musi podać `entry` z płcią (albo panel - przestać obiecywać
-    // odmianę dla imienia, którego w słowniku nie ma).
+    h.settingsReadFails = false;
     h.settingsRow = { value: singletonDict("Hej", "Hey") };
-    await greetingsReady();
-    expect(textOf()).toContain("Hej night, Anno");
-  });
-
-  it.fails("DEFEKT: pora dnia z samych białych znaków blokuje zapis BEZ wskazania", async () => {
-    // `admin.greetings.tsx` ma DWIE różne miary pustej sekcji.
-    // `validateDict` (linie 47-62) przycina wpisy i odsiewa puste, więc
-    // sekcja z jednym wpisem „   ” jest dla niej PUSTA: zapis zablokowany
-    // (linia 99), banner zapalony (linia 246), odznaka języka pokazuje 1
-    // (linia 261). Znacznik „wymagane” w formularzu ma jednak własną,
-    // surową miarę - `items.length === 0` (linie 281, 293) - i dla takiej
-    // sekcji się NIE POJAWIA.
-    //
-    // KONSEKWENCJA: panel mówi „Zapis zablokowany: uzupełnij brakujące
-    // powitania” i nie pokazuje, GDZIE. Siedem sekcji po siedem pól, jedno
-    // z nich wyglądające na wypełnione (spacje są niewidoczne) - jedyne
-    // wyjście to „Przywróć domyślne”, czyli utrata całego słownika najemcy.
-    // Naprawa to osobna praca, bo wymaga UJEDNOLICENIA miary pustki w obu
-    // miejscach (jedna funkcja liczenia wpisów użytecznych), a nie dopisania
-    // warunku w renderze.
-    h.settingsRow = {
-      value: {
-        pl: { ...bucketMap(() => ["Jest, {name}"]), night: ["   "] },
-        en: bucketMap(() => ["Fine, {name}"]),
-      },
-    };
-    await mountGreetings();
+    fireEvent.click(requireButton("common.retry"));
     await waitFor(() => expect(buttonWithText("Zapisz")).toBeTruthy());
-    expect(textOf()).toContain("wymagane");
+    expect(elements('input[placeholder^="np."]')[0]).toHaveValue("Hej night, {name}");
   });
 
-  it("KONTROLA DODATNIA: białe znaki blokują zapis i liczą się w odznace", async () => {
-    // Stan FAKTYCZNY dla tego samego wiersza: blokada i licznik działają,
-    // brakuje wyłącznie wskazania sekcji w formularzu.
+  it("pora dnia z samych białych znaków blokuje zapis I wskazuje sekcję", async () => {
+    // Blokada, licznik i znacznik liczą to samo - inaczej panel mówił
+    // „Zapis zablokowany” i nie pokazywał gdzie.
     h.settingsRow = {
       value: {
         pl: { ...bucketMap(() => ["Jest, {name}"]), night: ["   "] },
@@ -2482,178 +2138,30 @@ describe("cztery trasy panelu - defekty zgłoszone, nie naprawione", () => {
     expect(requireButton("Zapisz").disabled).toBe(true);
     expect(requireElement('[data-tab-trigger="pl"]').textContent).toContain("1");
     expect(textOf()).toContain("Zapis zablokowany");
-    // Pole JEST w formularzu (spacja to nie brak pola), ale bez znacznika.
     expect(elements('input[placeholder^="np."]')).toHaveLength(BUCKETS.length);
-    expect(textOf()).not.toContain("wymagane");
+    expect(textOf()).toContain("wymagane");
   });
 
-  it.fails("DEFEKT: awaria odczytu personalizacji też wygląda jak stan domyślny", async () => {
-    // `admin.personalized.tsx` (linie 29-43) ma dokładnie ten sam kształt
-    // odczytu: `.then(({ data }) => { if (data?.value) setS(...); setLoaded(true); })`.
-    // `error` jest ignorowane.
-    //
-    // KONSEKWENCJA: ten panel decyduje, KTO widzi personalizację (goście,
-    // zalogowani), po ilu dniach wygasają zapisy gościa i jakie sekcje są
-    // włączone. Zapis po nieudanym odczycie przywraca cały ten zestaw do
-    // wartości domyślnych - w tym `allowGuests: false`, czyli wyłącza
-    // personalizację gościom w całym serwisie.
-    h.settingsReadFails = true;
-    await mountPersonalized();
-    await waitFor(() => expect(buttonWithText("admin.save")).toBeTruthy());
-    expect(textOf()).toContain("admin.error");
-  });
-
-  it("KONTROLA DODATNIA: po awarii odczytu personalizacji zapis wysyła DOMYŚLNE", async () => {
-    // Stan FAKTYCZNY ze skutkiem: ekran wygląda jak konfiguracja najemcy,
-    // a `upsert` wysyła komplet wartości domyślnych - w tym
-    // `allowGuests: false`, czyli wyłączenie personalizacji gościom.
-    h.settingsReadFails = true;
-    await personalizedReady();
-    expect(h.toastError).not.toHaveBeenCalled();
-    expect(textOf()).toContain("admin.personalized.title");
-    await saveAndSettle("admin.save");
-    expect(lastUpsert().value).toEqual(DEFAULT_PERSONALIZED_SETTINGS);
-  });
-
-  it.fails("DEFEKT: CZĘŚCIOWY obiekt `sections` w bazie WYWALA panel", async () => {
-    // `admin.personalized.tsx` (linie 36-40) scala wartość z bazy PŁASKO:
-    // `{ ...DEFAULT_PERSONALIZED_SETTINGS, ...(data.value as Partial<...>) }`.
-    // Wiersz, który niesie tylko część `sections` (starsza wersja panelu,
-    // ręczna edycja jsonb, migracja), zastępuje CAŁY podobiekt `sections`,
-    // więc `s.sections.followed` jest `undefined`, a render
-    // `s.sections[key].enabled` (linia 185) rzuca.
-    //
-    // Co czyni to defektem, a nie kwestią gustu: CZYTELNIK tego samego klucza
-    // (`useSiteSetting` -> `deepMerge`, `src/lib/useSiteSetting.ts`) jest na to
-    // uodporniony - komentarz w tym pliku wprost mówi, że głębokie scalanie
-    // jest obroną przed „częściową wartością z bazy (źródło niedawnej awarii
-    // nagłówka)”. Publiczna strona więc PRZEŻYWA taki wiersz, a panel, który
-    // jest jedynym miejscem do jego naprawienia, umiera.
-    //
-    // KONSEKWENCJA: konfiguracja personalizacji staje się nieodwracalna
-    // z interfejsu - naprawa wymaga wejścia do bazy.
-    h.settingsRow = {
-      value: {
-        sections: { saved: { enabled: true, heading: "Zapisane", description: "", columns: 3 } },
-      },
-    };
-    await mountPersonalized();
-    await waitFor(() => expect(buttonWithText("admin.save")).toBeTruthy());
-    expect(textOf()).toContain("admin.personalized.title");
-  });
-
-  it("KONTROLA DODATNIA: częściowy `sections` kończy się BRAKIEM ekranu", async () => {
-    // Stan FAKTYCZNY: odczyt WYSZEDŁ i wrócił, panel zdążył wejść w render -
-    // i wtedy padł, więc na ekranie nie ma ani tytułu, ani przycisku zapisu.
-    // Domknięcie po ŁAŃCUCHU odczytu, nie po treści: szkielet powłoki jest
-    // w drzewie natychmiast, więc asercja postawiona na nim mierzyłaby stan
-    // „w locie”, nie wynik.
-    h.settingsRow = {
-      value: {
-        sections: { saved: { enabled: true, heading: "Zapisane", description: "", columns: 3 } },
-      },
-    };
-    await mountPersonalized();
-    await waitFor(() => expect(h.db?.lastChain("site_settings")).toBeTruthy());
-    await act(async () => {});
-    expect(buttonWithText("admin.save")).toBeUndefined();
-    expect(textOf()).not.toContain("admin.personalized.title");
-  });
-
-  it.fails("DEFEKT: awaria listy popupów wygląda jak brak popupów", async () => {
-    // `usePopupsAdmin` (`src/lib/builder/popups.ts`, linie 220-238) zwraca
-    // z zapytania TYLKO `items` i `loading` - `q.isError` nie wychodzi na
-    // zewnątrz, a `admin.popups.tsx` (linie 226-228) rozgałęzia się wyłącznie
-    // na `popups.loading`. Przy odmowie RLS tabela renderuje się z samym
-    // wierszem wbudowanego popupu, czyli identycznie jak dla najemcy, który
-    // realnie nie ma ani jednego popupu.
-    //
-    // KONSEKWENCJA: administrator widzi „nie ma popupów”, więc tworzy nowy -
-    // a jego popupy istnieją i nadal wyświetlają się czytelnikom. Ekran, na
-    // którym się wyłącza kampanię, milczy właśnie wtedy, gdy jest potrzebny.
+  it("awaria listy popupów to komunikat z ponowieniem, a nie brak popupów", async () => {
+    // Bez tego administrator widział „nie ma popupów”, choć jego kampanie
+    // nadal wyświetlały się czytelnikom. Wbudowany popup zostaje w tabeli -
+    // pochodzi z innego odczytu.
     h.popupsReadFails = true;
     await mountPopups();
-    await waitFor(() => expect(elements("table")).toHaveLength(1));
-    expect(textOf()).toContain("admin.popups.loadError");
-  });
-
-  it("KONTROLA DODATNIA: odmowa listy popupów daje tabelę z JEDNYM wierszem", async () => {
-    // Stan FAKTYCZNY: zapytanie WYSZŁO i zostało odrzucone, a ekran jest
-    // nierozróżnialny od najemcy bez ani jednego popupu.
-    h.popupsReadFails = true;
-    await mountPopups();
-    await waitFor(() => expect(elements("table")).toHaveLength(1));
-    expect(hasChainWith("builder_popups", "select")).toBe(true);
+    await waitFor(() => expect(textOf()).toContain("admin.popups.loadError"));
     expect(elements("tbody tr")).toHaveLength(1);
     expect(textOf()).toContain("admin.popups.builtInName");
-    expect(h.toastError).not.toHaveBeenCalled();
+
+    h.popupsReadFails = false;
+    h.popupRows = [popupRow()];
+    fireEvent.click(requireButton("common.retry"));
+    await waitFor(() => expect(textOf()).toContain("Newsletter jesień"));
+    expect(textOf()).not.toContain("admin.popups.loadError");
   });
 
-  it.fails("DEFEKT: awaria serii aktywności i retencji wygląda jak brak danych", async () => {
-    // `admin.audience.tsx` rozgałęzia stan błędu WYŁĄCZNIE dla lejka
-    // (`funnelQ.isError`, linia 206). Dwa pozostałe zapytania czyta przez
-    // `seriesQ.data ?? []` (linia 102) i `retentionQ.data ?? []` (linia 286),
-    // więc ich `isError` nie ma żadnego wyjścia na ekran: odmowa RPC
-    // renderuje `activity.empty` i `retention.empty`.
-    //
-    // KONSEKWENCJA: pulpit audytorium jest raportem - „brak danych
-    // aktywności w tym oknie” to twierdzenie o serwisie, na którym opiera się
-    // decyzja redakcyjna. Tutaj to twierdzenie jest fałszywe i nierozróżnialne
-    // od prawdziwego. Lejek nad nim pokazuje przy tym poprawne liczby, co
-    // dodatkowo uwiarygadnia pustkę.
-    setRpc("admin_member_activity_series", fail("not_authorized", "42501"));
-    setRpc("admin_member_retention", fail("not_authorized", "42501"));
-    await mountAudience();
-    await waitFor(() => expect(textOf()).toContain("adminAudience.activity.empty"));
-    expect(textOf()).toContain("adminAudience.activity.error");
-  });
-
-  it("KONTROLA DODATNIA: odmowa serii i retencji renderuje PUSTKĘ, nie błąd", async () => {
-    // Stan FAKTYCZNY: oba RPC zostały ZAWOŁANE i odrzucone, a pulpit twierdzi,
-    // że danych nie ma - przy poprawnie policzonym lejku obok.
-    setRpc("admin_member_activity_series", fail("not_authorized", "42501"));
-    setRpc("admin_member_retention", fail("not_authorized", "42501"));
-    await mountAudience();
-    await waitFor(() => expect(textOf()).toContain("adminAudience.activity.empty"));
-    await waitFor(() => expect(textOf()).toContain("adminAudience.retention.empty"));
-    expect(h.rpcCalls.map((call) => call.name)).toContain("admin_member_activity_series");
-    expect(h.rpcCalls.map((call) => call.name)).toContain("admin_member_retention");
-    expect(textOf()).not.toContain("adminAudience.funnel.error");
-  });
-
-  it.fails("DEFEKT: zapis powitań nie unieważnia cache czytelnika ustawień", async () => {
-    // `admin.greetings.tsx` (linie 111-116) i `admin.personalized.tsx`
-    // (linie 47-56) piszą do `site_settings` WPROST przez klienta Supabase,
-    // omijając `useSettings` / `writeSiteSettingKey`. Nie unieważniają więc
-    // klucza `["site_settings_public", "all"]`, z którego czyta
-    // `useSiteSetting` - a ten trzyma wynik `staleTime: 5 minut`.
-    //
-    // KONSEKWENCJA: te dwa panele są jedynymi w rodzinie ustawień, po których
-    // zapis nie widnieje od razu w tej samej sesji przeglądarki. Administrator
-    // zapisuje powitania, przechodzi na stronę i widzi STARE - przez pięć
-    // minut, bez żadnego komunikatu. Rodzina `admin.settings.*` robi to
-    // poprawnie (dwa unieważnienia + zdarzenie podglądu na żywo - patrz
-    // `src/lib/admin/__tests__/useSettings.test.tsx`), więc to nie jest
-    // decyzja projektowa, a pominięcie.
-    h.settingsRow = { value: singletonDict("Hej", "Hey") };
-    const queryClient = freshQueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    await renderRoute({
-      route: GreetingsRoute,
-      path: "/admin/greetings",
-      initialEntry: "/admin/greetings",
-      queryClient,
-    });
-    await waitFor(() => expect(buttonWithText("Zapisz")).toBeTruthy());
-    fireEvent.click(requireButton("Zapisz"));
-    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    expect(invalidate).toHaveBeenCalled();
-  });
-
-  it("KONTROLA DODATNIA: udany zapis powitań NIE rusza cache zapytań", async () => {
-    // Stan FAKTYCZNY: `upsert` poszedł, sukces ogłoszony, a klient zapytań
-    // nie dostał ani jednego unieważnienia - czytelnik ustawień widzi więc
-    // wartość sprzed zapisu do końca okna świeżości.
+  it("udany zapis powitań unieważnia ustawienia publiczne", async () => {
+    // `useSiteSetting` trzyma wynik 5 minut - bez unieważnienia administrator
+    // po zapisie widział na stronie stare powitania.
     h.settingsRow = { value: singletonDict("Hej", "Hey") };
     const queryClient = freshQueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -2667,6 +2175,6 @@ describe("cztery trasy panelu - defekty zgłoszone, nie naprawione", () => {
     await saveAndSettle("Zapisz");
     expect(h.toastSuccess).toHaveBeenCalledWith("admin.saved");
     expect(lastUpsert().key).toBe(GREETINGS_KEY);
-    expect(invalidate).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site_settings_public"] });
   });
 });

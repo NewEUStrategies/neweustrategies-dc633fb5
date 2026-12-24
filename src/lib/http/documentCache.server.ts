@@ -73,6 +73,7 @@ import {
 } from "@/lib/http/responseHeaders";
 import { currentTenantHost, trustedPublicHost } from "@/lib/http/requestHost";
 import { getMiddlewareResponse, withMiddlewareResponse } from "@/lib/http/middlewareResult";
+import { invalidateEdgeTtlContent } from "@/lib/ssrCache";
 import {
   bumpL2Version,
   l2Delete,
@@ -1252,6 +1253,7 @@ export const documentCacheMiddleware = createMiddleware().server(async ({ reques
  * treści (publish/update/delete) i z karty admina; zwraca liczbę usuniętych
  * wpisów L1. Warstwa L2 jest unieważniana bumpem wersji (host albo globalnym)
  * pod `ctx.waitUntil` - natychmiast dla całej kolonii, bez iterowania kluczy.
+ * Razem z dokumentami znikają odczyty treści, z których by się odbudowały.
  */
 export function purgeDocumentCache(host?: string | null): number {
   let removed = 0;
@@ -1270,6 +1272,7 @@ export function purgeDocumentCache(host?: string | null): number {
     totalBytes = 0;
   }
   runAfterResponse(bumpL2Version(host ?? null));
+  invalidateEdgeTtlContent(host ?? null);
   if (removed > 0) stats.purges += 1;
   return removed;
 }
@@ -1294,6 +1297,9 @@ export function purgeDocumentPaths(host: string | null, paths: readonly string[]
   const variants = documentPathVariants(paths);
   if (variants.length === 0) return 0;
   const scope = host ?? "no-host";
+  // Dokument wyrzucony, ale odbudowany z ciepłego odczytu treści, byłby tym
+  // samym nieaktualnym dokumentem ze świeżym znacznikiem czasu.
+  invalidateEdgeTtlContent(scope);
   let removed = 0;
   for (const variant of variants) {
     const exact = `${scope}::${variant}`;

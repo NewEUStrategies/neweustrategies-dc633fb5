@@ -9,6 +9,8 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { writeRejectedMessage, type ConfirmedWriteResult } from "@/lib/content/confirmedWrite";
+import { renameContentSlug } from "@/lib/content/slugRename.functions";
 
 /**
  * Wzorzec slugu programu. Slug jest adresem strony publicznej
@@ -88,22 +90,46 @@ export function bindDraft<T extends object>(
   };
 }
 
-/** Wynik zapisu PostgREST w kształcie, którego potrzebuje reakcja panelu. */
-export interface WriteResult {
-  readonly error: { readonly message: string } | null;
-}
+/**
+ * Wynik zapisu PostgREST w kształcie, którego potrzebuje reakcja panelu.
+ * Zapis MUSI kończyć się `.select(...)`: bez zwróconych wierszy nie da się
+ * odróżnić zapisu od odmowy RLS, więc brak wierszy jest tu odmową.
+ */
+export type WriteResult = ConfirmedWriteResult;
 
 /**
  * Zapis z panelu. Odmowa bazy (RLS, unikalność, CHECK) daje toast z jej
  * komunikatem i `false` - wołający NIE zamyka okna, NIE czyści wersji roboczej
  * i NIE chwali, bo zamknięte okno po odmowie wygląda jak wykonany zapis.
+ * Zero zmienionych wierszy to ta sama odmowa, tylko bez błędu z bazy.
  */
 export async function writeOrToast(request: PromiseLike<WriteResult>): Promise<boolean> {
-  const { error } = await request;
-  if (error) {
-    toast.error(error.message);
+  const { data, error } = await request;
+  if (error || !data?.length) {
+    toast.error(error ? error.message : writeRejectedMessage());
     return false;
   }
+  return true;
+}
+
+/**
+ * Zmiana adresu istniejącego programu - osobno i PRZED resztą zapisu, przez
+ * serwer: tylko on zna poprzedni slug opublikowanego landingu i zostawia z niego
+ * 301. Zajęty slug zatrzymuje więc zapis, zanim zmieni się cokolwiek innego.
+ */
+export async function renameProgramOrToast(
+  qc: QueryClient,
+  before: { readonly id: string; readonly slug: string },
+  slug: string,
+): Promise<boolean> {
+  if (before.slug === slug) return true;
+  try {
+    await renameContentSlug({ data: { kind: "program", id: before.id, slug } });
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : String(error));
+    return false;
+  }
+  invalidateProgramReaders(qc);
   return true;
 }
 

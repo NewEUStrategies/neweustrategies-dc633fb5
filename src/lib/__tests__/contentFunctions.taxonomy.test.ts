@@ -15,7 +15,8 @@
 //   4. `updateCategoryColor` dotyka WYŁĄCZNIE kolumny `color` (bramka defektu
 //      K10 ma osobny plik `categoryColorSave.test.ts`; tutaj sprawdzamy resztę
 //      handlera: limit, propagację błędu i ślad audytu),
-//   5. DWIE LUKI kasowania taksonomii, zarejestrowane jako `it.fails`.
+//   5. cicha odmowa RLS (0 wierszy bez błędu) w zapisie i kasowaniu taksonomii
+//      kończy się wyjątkiem, nie potwierdzeniem.
 //
 // CZEGO TU NIE MA. Walidatorów (`contentFunctions.schemas`), RLS-a (pgTAP),
 // helperów kolejności autorów (`content/postAuthors` ma własne testy - tutaj
@@ -47,7 +48,7 @@ import {
   type ContentClient,
   type ServerFnSpec,
 } from "./contentFunctionsHarness";
-import type { RecordedChain, SupabaseResult } from "@/test/supabaseChain";
+import type { RecordedChain, SupabaseFromStub, SupabaseResult } from "@/test/supabaseChain";
 
 vi.mock("@tanstack/react-start", async () => {
   const { createServerFnStub } = await import("./contentFunctionsHarness");
@@ -62,13 +63,24 @@ vi.mock("@/lib/server/audit.server", async () => {
   const { vi: v } = await import("vitest");
   return { recordAudit: v.fn(async (_client: unknown, _params: unknown) => undefined) };
 });
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => ({}) } }));
+// Reguły 301 zapisuje klient serwisowy: redakcja może zmienić slug, ale prawo
+// INSERT do `redirects` nie jest warunkiem uratowania starego adresu.
+const server = vi.hoisted(() => ({ admin: null as unknown }));
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { supabaseFromStub } = await import("@/test/supabaseChain");
+  const admin = supabaseFromStub();
+  server.admin = admin;
+  return { supabaseAdmin: { from: admin.from } };
+});
 
 import { rateLimit as rateLimitFn } from "@/lib/server/rate-limit.server";
 import { recordAudit as recordAuditFn } from "@/lib/server/audit.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const rateLimit = rateLimitFn as unknown as ReturnType<typeof vi.fn>;
 const recordAudit = recordAuditFn as unknown as ReturnType<typeof vi.fn>;
+const admin = server.admin as SupabaseFromStub;
+void supabaseAdmin;
 
 async function run(name: string, input: unknown, client: ContentClient) {
   const mod = await import("@/lib/content.functions");
@@ -92,6 +104,7 @@ function firstArg(chain: RecordedChain | undefined, method: string): Record<stri
 }
 
 beforeEach(() => {
+  admin.reset();
   rateLimit.mockReset();
   rateLimit.mockResolvedValue(true);
   recordAudit.mockReset();
@@ -120,7 +133,7 @@ describe("upsertCategory", () => {
         return opts.slugTaken?.(String(candidate)) ? ok([{ id: OTHER_POST_ID }]) : ok([]);
       }
       if (chain.has("insert")) return opts.written ?? ok({ id: CATEGORY_ID });
-      if (chain.has("update")) return opts.written ?? ok(null);
+      if (chain.has("update")) return opts.written ?? ok([{ id: CATEGORY_ID }]);
       return ok([]);
     });
     return client;
@@ -259,6 +272,13 @@ describe("upsertCategory", () => {
     });
   });
 
+  it("cicha odmowa RLS przy edycji (0 wierszy) to błąd bez śladu audytu", async () => {
+    await expect(
+      run("upsertCategory", { id: CATEGORY_ID, fields: FIELDS }, scene({ written: ok([]) })),
+    ).rejects.toThrow("you do not have permission to edit this category");
+    expect(recordAudit).not.toHaveBeenCalled();
+  });
+
   it("błąd zapisu propaguje w obu ścieżkach", async () => {
     await expect(
       run("upsertCategory", { fields: FIELDS }, scene({ written: fail("insert denied") })),
@@ -278,7 +298,7 @@ describe("upsertCategory", () => {
 // ---------------------------------------------------------------------------
 
 describe("updateCategoryColor", () => {
-  function scene(result: SupabaseResult = ok(null)) {
+  function scene(result: SupabaseResult = ok([{ id: CATEGORY_ID }])) {
     const client = contentClient();
     client.db.setResponse("categories", result);
     return client;
@@ -309,6 +329,13 @@ describe("updateCategoryColor", () => {
     ).resolves.toEqual({ id: CATEGORY_ID, color: null });
   });
 
+  it("cicha odmowa RLS (0 wierszy) to błąd, nie potwierdzenie zapisu", async () => {
+    await expect(
+      run("updateCategoryColor", { id: CATEGORY_ID, color: "#ff0055" }, scene(ok([]))),
+    ).rejects.toThrow(/permission/);
+    expect(recordAudit).not.toHaveBeenCalled();
+  });
+
   it("błąd bazy propaguje i NIE zostawia śladu audytu", async () => {
     const client = scene(fail("color update denied"));
     await expect(
@@ -323,7 +350,7 @@ describe("updateCategoryColor", () => {
 // ---------------------------------------------------------------------------
 
 describe("deleteCategory", () => {
-  function scene(result: SupabaseResult = ok([])) {
+  function scene(result: SupabaseResult = ok([{ id: CATEGORY_ID }])) {
     const client = contentClient();
     client.db.setResponse("categories", result);
     return client;
@@ -349,20 +376,14 @@ describe("deleteCategory", () => {
     );
   });
 
-  // DEFEKT (nie naprawiamy w teście). Reszta modułu konsekwentnie dokłada
-  // `.select("id")` do mutacji i sprawdza, czy wróciły wiersze - bo PostgREST
-  // zwraca 0 wierszy z error=null, gdy RLS odfiltruje cel. Komentarz przy
-  // `deletePost` mówi to wprost: „bez .select() klient widziałby »Usunięto«
-  // przy nietkniętym wierszu". `deleteCategory` (i `deleteTag`) NIE ma tego
-  // guardu ani `.select()`, więc odmowa polityki wraca do panelu jako
-  // `{ ok: true }`: kategoria zostaje na liście po odświeżeniu, a redaktor
-  // widział potwierdzenie. Ten sam brak dotyczy ścieżki UPDATE w
-  // `upsertCategory`.
-  it.fails("deleteCategory zgłasza cichą odmowę RLS jako błąd, nie jako sukces", async () => {
-    const client = scene();
+  // PostgREST oddaje 0 wierszy z error=null, gdy RLS odfiltruje cel - bez
+  // `.select("id")` panel pokazywał „Usunięto" przy nietkniętym wierszu.
+  it("deleteCategory zgłasza cichą odmowę RLS jako błąd, nie jako sukces", async () => {
+    const client = scene(ok([]));
     await expect(run("deleteCategory", { id: CATEGORY_ID }, client)).rejects.toThrow(
       /permission|odmow/i,
     );
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 });
 
@@ -437,7 +458,7 @@ describe("createTag", () => {
 });
 
 describe("deleteTag", () => {
-  function scene(result: SupabaseResult = ok([])) {
+  function scene(result: SupabaseResult = ok([{ id: TAG_ID }])) {
     const client = contentClient();
     client.db.setResponse("tags", result);
     return client;
@@ -456,12 +477,10 @@ describe("deleteTag", () => {
     ).rejects.toThrow("tags delete denied");
   });
 
-  // DEFEKT (nie naprawiamy w teście) - ten sam brak, co w `deleteCategory`:
-  // brak `.select()` i brak kontroli liczby dotkniętych wierszy, więc odmowa
-  // RLS wraca jako `{ ok: true }`.
-  it.fails("deleteTag zgłasza cichą odmowę RLS jako błąd, nie jako sukces", async () => {
-    const client = scene();
+  it("deleteTag zgłasza cichą odmowę RLS jako błąd, nie jako sukces", async () => {
+    const client = scene(ok([]));
     await expect(run("deleteTag", { id: TAG_ID }, client)).rejects.toThrow(/permission|odmow/i);
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 });
 
@@ -689,15 +708,15 @@ describe("upsertCategory - zmiana slugu zostawia 301", () => {
     client.db.setResponse("categories", (chain: RecordedChain): SupabaseResult => {
       if (chain.has("limit")) return ok([]);
       if (chain.has("maybeSingle")) return ok(before);
-      if (chain.has("update")) return ok(null);
+      if (chain.has("update")) return ok([{ id: CATEGORY_ID }]);
       return ok([]);
     });
-    client.db.setResponse("redirects", ok(null));
+    admin.setResponse("redirects", ok(null));
     return client;
   }
 
-  function upserted(client: ContentClient): unknown[] {
-    return client.db
+  function upserted(): unknown[] {
+    return admin
       .chainsFor("redirects")
       .filter((c) => c.has("upsert"))
       .flatMap((c) => (c.argsOf("upsert")?.[0] as unknown[]) ?? []);
@@ -708,7 +727,7 @@ describe("upsertCategory - zmiana slugu zostawia 301", () => {
     await expect(
       run("upsertCategory", { id: CATEGORY_ID, fields: { ...FIELDS, slug: "gospodarka" } }, client),
     ).resolves.toEqual({ id: CATEGORY_ID, slug: "gospodarka" });
-    expect(upserted(client)).toEqual([
+    expect(upserted()).toEqual([
       expect.objectContaining({
         tenant_id: TENANT,
         status_code: 301,
@@ -737,7 +756,7 @@ describe("upsertCategory - zmiana slugu zostawia 301", () => {
       { id: CATEGORY_ID, fields: { ...FIELDS, slug: "fundacja", kind: "organization" } },
       client,
     );
-    expect(upserted(client)).toEqual([
+    expect(upserted()).toEqual([
       expect.objectContaining({
         source_path: "/category/stara-fundacja",
         target_path: "/category/fundacja",
@@ -756,7 +775,7 @@ describe("upsertCategory - zmiana slugu zostawia 301", () => {
       { id: CATEGORY_ID, fields: { ...FIELDS, slug: "gospodarka" } },
       tenSam,
     );
-    expect(tenSam.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
     expect(auditParams().metadata).toEqual({ slug: "gospodarka" });
 
     const nowa = scene(null);
@@ -765,7 +784,7 @@ describe("upsertCategory - zmiana slugu zostawia 301", () => {
     );
     await run("upsertCategory", { fields: { ...FIELDS, slug: "gospodarka" } }, nowa);
     expect(nowa.db.chainsFor("categories").some((c) => c.has("maybeSingle"))).toBe(false);
-    expect(nowa.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
 
     const brak = scene(null);
     await run(
@@ -773,13 +792,40 @@ describe("upsertCategory - zmiana slugu zostawia 301", () => {
       { id: CATEGORY_ID, fields: { ...FIELDS, slug: "gospodarka" } },
       brak,
     );
-    expect(brak.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
+  });
+
+  it("reguły 301 NIE pisze sesja użytkownika - odmowa RLS gubiła stary adres", async () => {
+    const client = scene({ slug: "ekonomia", kind: "category" });
+    await run(
+      "upsertCategory",
+      { id: CATEGORY_ID, fields: { ...FIELDS, slug: "gospodarka" } },
+      client,
+    );
+    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    for (const chain of admin.chainsFor("redirects").filter((c) => !c.has("upsert"))) {
+      expect(chain.calls.filter((c) => c.method === "eq").map((c) => c.args)).toContainEqual([
+        "tenant_id",
+        TENANT,
+      ]);
+    }
+  });
+
+  it("niepotwierdzony UPDATE (0 wierszy) nie zostawia reguły", async () => {
+    const client = scene({ slug: "ekonomia", kind: "category" });
+    client.db.setResponse("categories", (chain: RecordedChain): SupabaseResult =>
+      chain.has("maybeSingle") ? ok({ slug: "ekonomia", kind: "category" }) : ok([]),
+    );
+    await expect(
+      run("upsertCategory", { id: CATEGORY_ID, fields: { ...FIELDS, slug: "gospodarka" } }, client),
+    ).rejects.toThrow(/permission/);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
   });
 
   it("BŁĄD zapisu przekierowania NIE psuje zapisu kategorii", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const client = scene({ slug: "ekonomia", kind: "category" });
-    client.db.setResponse("redirects", (chain: RecordedChain) =>
+    admin.setResponse("redirects", (chain: RecordedChain) =>
       chain.has("upsert") ? fail("redirects denied") : ok(null),
     );
     await expect(

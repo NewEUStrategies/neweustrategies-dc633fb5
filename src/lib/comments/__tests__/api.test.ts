@@ -40,13 +40,14 @@ import {
   setCommentsSession,
   withAuthor,
 } from "@/test/comments/fixtures";
-import { ok } from "@/test/supabase";
+import { fail, ok } from "@/test/supabase";
 import {
   COMMENT_EDIT_WINDOW_MS,
   bulkModerateComments,
   canEditComment,
   createComment,
   editComment,
+  ADMIN_COMMENTS_PAGE_SIZE,
   fetchAdminComments,
   fetchPostComments,
   moderateComment,
@@ -441,12 +442,17 @@ describe("softDeleteComment / moderateComment", () => {
   });
 
   it("moderacja ustawia wskazany status na wskazanym wierszu", async () => {
-    commentsDb.stub.setResponse("comments", () => ok(null));
+    commentsDb.stub.setResponse("comments", () => ok([{ id: COMMENT_ID }]));
 
     for (const status of ["approved", "spam", "deleted", "pending"] as const) {
       await moderateComment(COMMENT_ID, status);
       expect(commentsDb.stub.lastChain("comments")?.argsOf("update")).toEqual([{ status }]);
     }
+  });
+
+  it("moderacja bez zmienionego wiersza to ODMOWA, nie „Zapisano”", async () => {
+    commentsDb.stub.setResponse("comments", () => ok([]));
+    await expect(moderateComment(COMMENT_ID, "approved")).rejects.toThrow(/no rows/);
   });
 
   it("obie funkcje rzucają przy odmowie", async () => {
@@ -464,7 +470,7 @@ describe("bulkModerateComments", () => {
   });
 
   it("deduplikuje identyfikatory i wysyła JEDNO zapytanie", async () => {
-    commentsDb.stub.setResponse("comments", () => ok(null));
+    commentsDb.stub.setResponse("comments", () => ok([{ id: "a" }, { id: "b" }]));
 
     const affected = await bulkModerateComments(["a", "b", "a"], "spam");
 
@@ -479,15 +485,57 @@ describe("bulkModerateComments", () => {
 // ---------------------------------------------------------------------------
 
 describe("fetchAdminComments", () => {
-  it("domyślnie 200 najnowszych, bez filtra statusu", async () => {
+  it("domyślnie pierwsza strona najnowszych, bez filtra statusu", async () => {
     commentsDb.setAdminList([]);
 
     await fetchAdminComments({});
 
     const chain = commentsDb.stub.chainsFor("comments")[0];
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([200]);
+    // Kolejność kończy się kluczem unikalnym - inaczej remis znaczników czasu
+    // gubi wiersz między stronami.
+    expect(chain?.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(chain?.argsOf("range")).toEqual([0, ADMIN_COMMENTS_PAGE_SIZE - 1]);
+    expect(chain?.has("limit")).toBe(false);
     expect(chain?.has("eq")).toBe(false);
+  });
+
+  it("licznik mówi, ile komentarzy pasuje do filtra, a nie ile wczytano", async () => {
+    commentsDb.setAuthors([]);
+    commentsDb.setPosts([]);
+    commentsDb.stub.setResponse("comments", () => ({
+      data: [commentRow({ id: "c1" })],
+      error: null,
+      count: 412,
+    }));
+
+    const page = await fetchAdminComments({ status: "pending", page: 3, pageSize: 20 });
+
+    expect(page).toMatchObject({ total: 412, page: 3 });
+    const chain = commentsDb.stub.chainsFor("comments")[0];
+    expect(chain?.argsOf("select")?.[1]).toEqual({ count: "exact" });
+    expect(chain?.argsOf("range")).toEqual([40, 59]);
+  });
+
+  it.each([
+    ["błąd zakresu PostgREST", () => fail("Requested range not satisfiable", "PGRST103")],
+    ["pusta strona", () => ok([])],
+  ])("strona za końcem kolejki (%s) wraca na pierwszą, nie udaje pustej", async (_l, past) => {
+    // Zatwierdzenie całej ostatniej strony skraca zbiór; numer strony zostaje.
+    commentsDb.setAuthors([]);
+    commentsDb.setPosts([]);
+    commentsDb.stub.setResponse("comments", (chain) =>
+      chain.argsOf("range")?.[0] === 0
+        ? { data: [commentRow({ id: "c1" })], error: null, count: 1 }
+        : past(),
+    );
+
+    const page = await fetchAdminComments({ page: 2 });
+
+    expect(page).toMatchObject({ total: 1, page: 1 });
+    expect(page.rows.map((r) => r.id)).toEqual(["c1"]);
   });
 
   it("status 'all' NIE zawęża - to nie jest wartość kolumny", async () => {
@@ -525,7 +573,7 @@ describe("fetchAdminComments", () => {
   it("pusta lista nie pyta ani o autorów, ani o wpisy", async () => {
     commentsDb.setAdminList([]);
 
-    expect(await fetchAdminComments({})).toEqual([]);
+    expect(await fetchAdminComments({})).toMatchObject({ rows: [], total: 0 });
     expect(commentsDb.stub.chainsFor("profiles")).toHaveLength(0);
     expect(commentsDb.stub.chainsFor("posts")).toHaveLength(0);
   });
@@ -538,7 +586,7 @@ describe("fetchAdminComments", () => {
     commentsDb.setAuthors([authorRow({ id: USER_ID.author, display_name: "Anna" })]);
     commentsDb.setPosts([postRow({ id: POST_ID, slug: "wpis", title_pl: "Wpis" })]);
 
-    const rows = await fetchAdminComments({});
+    const { rows } = await fetchAdminComments({});
 
     expect(commentsDb.stub.chainsFor("profiles")).toHaveLength(1);
     expect(commentsDb.stub.chainsFor("posts")).toHaveLength(1);
@@ -568,7 +616,7 @@ describe("fetchAdminComments", () => {
     commentsDb.setAuthors([]);
     commentsDb.setPosts([]);
 
-    expect((await fetchAdminComments({}))[0]?.post).toBeNull();
+    expect((await fetchAdminComments({})).rows[0]?.post).toBeNull();
   });
 
   it("rzuca przy odmowie", async () => {

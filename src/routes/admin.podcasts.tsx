@@ -11,7 +11,9 @@
 // BRAMKA ROLI JEST W TRASIE NADRZĘDNEJ. `routes/admin.tsx` przekierowuje
 // każdego bez `isStaff` na `/login` - jedna bramka dla wszystkich tras panelu
 // (patrz `routes/__tests__/adminRouteAuthority.gate.test.ts`). Ten plik jej nie
-// dubluje i nie różnicuje uprawnień wewnątrz panelu.
+// dubluje. Wewnątrz panelu chowa tylko wejścia, których zapis RLS i tak by
+// odrzuciła: programy zmienia administrator lub redaktor, ustawienia kanału -
+// administrator, a autor wyłącznie odcinki ze swoim `author_id`.
 //
 // POWŁOKI TEŻ NIE MA - i to jest naprawa, nie przeoczenie. Layout `/admin`
 // renderuje `<AdminShell><Outlet/></AdminShell>` dla każdej trasy panelu poza
@@ -41,7 +43,9 @@ import { EpisodeEditorPane } from "@/components/admin/podcasts/EpisodeEditorPane
 import { EpisodesListPane } from "@/components/admin/podcasts/EpisodesListPane";
 import { PodcastSettingsPane } from "@/components/admin/podcasts/PodcastSettingsPane";
 import { PodcastShowsPane } from "@/components/admin/podcasts/PodcastShowsPane";
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
 import { useAuth } from "@/hooks/useAuth";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import type { Podcast } from "@/lib/podcast/types";
 import { newEpisodeDraft, type PodcastStatusFilter } from "@/lib/podcast/shape";
 import {
@@ -63,7 +67,8 @@ function Page() {
   // Rejestracja słowników w chunku trasy (nie w entry) - patrz lib/i18n-*.
   ensureAdminPodcastsI18n();
   const { t } = useTranslation();
-  const { tenantId } = useAuth();
+  const { tenantId, user } = useAuth();
+  const { canAdminister, canEdit, ownOnly } = useContentAccess();
   const [editing, setEditing] = useState<Podcast | null>(null);
   // Fraza i filtr statusu trzymają się TUTAJ, nie w liście: przejście do
   // ustawień i z powrotem nie może czyścić zawężenia, na którym redakcja pracuje.
@@ -88,6 +93,7 @@ function Page() {
   const save = useSaveAdminEpisode({
     tenantId,
     messages,
+    ownerId: ownOnly ? (user?.id ?? null) : null,
     onSaved: () => setEditing(null),
   });
   const remove = useSoftDeleteAdminEpisode();
@@ -107,14 +113,18 @@ function Page() {
           </div>
           {!editing && view === "episodes" && (
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setView("shows")}>
-                <ListTree className="w-4 h-4 mr-2" />
-                {t("adminPodcasts.showsBtn")}
-              </Button>
-              <Button variant="outline" onClick={() => setView("settings")}>
-                <Settings className="w-4 h-4 mr-2" />
-                {t("adminPodcasts.settingsBtn")}
-              </Button>
+              {canEdit && (
+                <Button variant="outline" onClick={() => setView("shows")}>
+                  <ListTree className="w-4 h-4 mr-2" />
+                  {t("adminPodcasts.showsBtn")}
+                </Button>
+              )}
+              {canAdminister && (
+                <Button variant="outline" onClick={() => setView("settings")}>
+                  <Settings className="w-4 h-4 mr-2" />
+                  {t("adminPodcasts.settingsBtn")}
+                </Button>
+              )}
               <Button onClick={() => setEditing(newEpisodeDraft())}>
                 <Plus className="w-4 h-4 mr-2" />
                 {t("adminPodcasts.newEpisode")}
@@ -122,6 +132,8 @@ function Page() {
             </div>
           )}
         </div>
+
+        {ownOnly && !editing && <ContentAccessNotice reason="ownPodcasts" />}
 
         {view === "settings" && !editing && (
           <PodcastSettingsPane onClose={() => setView("episodes")} />

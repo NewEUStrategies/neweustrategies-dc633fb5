@@ -31,6 +31,7 @@ import {
 } from "@/lib/builder/starterTemplates";
 import type { GlobalWidget } from "@/lib/builder/globalWidgets";
 import { useGlobalWidgets } from "@/lib/builder/globalWidgetsAdmin";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { GLOBAL_WIDGET_MIME, CONTAINER_MIME } from "./builder/VisualCanvas";
 import { TemplateHistoryDialog } from "./TemplateHistoryDialog";
 import { StructurePicker } from "./StructurePicker";
@@ -211,6 +212,7 @@ export function WidgetLibrary({
   };
   const tpl = useSectionTemplates();
   const globals = useGlobalWidgets();
+  const { canEdit: canEditGlobals } = useContentAccess();
   const filteredGlobals = globals.items.filter((g) =>
     g.name.toLowerCase().includes(search.toLowerCase()),
   );
@@ -487,17 +489,19 @@ export function WidgetLibrary({
                         <Icon className="w-3.5 h-3.5 shrink-0 text-brand-ink" />
                         <span className="truncate">{g.name}</span>
                       </button>
-                      <button
-                        type="button"
-                        title={wl("deleteGlobal")}
-                        onClick={() => {
-                          if (confirm(wl("confirmDeleteGlobal", { name: g.name })))
-                            void removeGlobal(g.id);
-                        }}
-                        className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover/gw:opacity-100 transition"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      {canEditGlobals && (
+                        <button
+                          type="button"
+                          title={wl("deleteGlobal")}
+                          onClick={() => {
+                            if (confirm(wl("confirmDeleteGlobal", { name: g.name })))
+                              void removeGlobal(g.id);
+                          }}
+                          className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover/gw:opacity-100 transition"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </li>
                   );
                 })}

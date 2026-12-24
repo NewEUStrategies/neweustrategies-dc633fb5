@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readAllAdminUsers } from "@/lib/admin/allUsers";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +38,7 @@ import {
   PROGRAM_SLUG_PATTERN,
   bindDraft,
   invalidateProgramReaders,
+  renameProgramOrToast,
   writeOrToast,
 } from "@/lib/programs/adminForm";
 import { ensureI18n as ensureExpertsI18n } from "@/lib/i18n-experts";
@@ -151,11 +153,12 @@ function AdminPrograms() {
       toast.error(tp("validation.names"));
       return;
     }
+    if (editing && !(await renameProgramOrToast(qc, editing, form.slug))) return;
     const payload = { ...form, tenant_id: tenantId };
     const saved = await writeOrToast(
       editing
-        ? supabase.from("programs").update(payload).eq("id", editing.id)
-        : supabase.from("programs").insert(payload),
+        ? supabase.from("programs").update(payload).eq("id", editing.id).select("id")
+        : supabase.from("programs").insert(payload).select("id"),
     );
     if (!saved) return;
     toast.success(t("expert.saved"));
@@ -172,7 +175,8 @@ function AdminPrograms() {
       destructive: true,
     });
     if (!ok) return;
-    if (!(await writeOrToast(supabase.from("programs").delete().eq("id", p.id)))) return;
+    if (!(await writeOrToast(supabase.from("programs").delete().eq("id", p.id).select("id"))))
+      return;
     toast.success(t("expert.saved"));
     // Ten sam zestaw co przy zapisie: usunięty program znika też z filtra
     // katalogu ekspertów i z listy tagowania w edytorze wpisu.
@@ -394,16 +398,12 @@ function ProgramMembersDialog({
   const candidatesQ = useQuery({
     queryKey: ["admin-users-for-programs"],
     queryFn: async (): Promise<UserOption[]> => {
-      const { data, error } = await supabase.rpc("admin_list_users");
-      if (error) throw error;
-      return (data ?? []).map((r) => {
-        const row = r as Record<string, unknown>;
-        return {
-          id: row.id as string,
-          display_name: (row.display_name as string | null) ?? null,
-          email: (row.email as string | null) ?? null,
-        };
-      });
+      const users = await readAllAdminUsers(supabase);
+      return users.map((row) => ({
+        id: row.id,
+        display_name: row.display_name ?? null,
+        email: row.email ?? null,
+      }));
     },
   });
 
@@ -423,12 +423,15 @@ function ProgramMembersDialog({
 
   const addMember = async () => {
     if (!draft.user_id) return;
-    const request = supabase.from("program_members").insert({
-      program_id: program.id,
-      user_id: draft.user_id,
-      role_pl: draft.role_pl.trim() || null,
-      role_en: draft.role_en.trim() || null,
-    });
+    const request = supabase
+      .from("program_members")
+      .insert({
+        program_id: program.id,
+        user_id: draft.user_id,
+        role_pl: draft.role_pl.trim() || null,
+        role_en: draft.role_en.trim() || null,
+      })
+      .select("user_id");
     if (!(await writeOrToast(request))) return;
     setDraft(EMPTY_MEMBER);
     invalidateMemberReaders();
@@ -439,7 +442,8 @@ function ProgramMembersDialog({
       .from("program_members")
       .delete()
       .eq("program_id", program.id)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .select("user_id");
     if (!(await writeOrToast(request))) return;
     invalidateMemberReaders();
   };

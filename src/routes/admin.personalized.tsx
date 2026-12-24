@@ -1,7 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { supabase } from "@/integrations/supabase/client";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { editsOrWholeForm, useAdminSettingRow } from "@/lib/admin/useAdminSettingRow";
+import { useDraft } from "@/lib/admin/useSettings";
+import { deepMerge } from "@/lib/deepMerge";
+import { ensureI18n } from "@/lib/i18n-admin-personalized";
 import { toast } from "sonner";
 import {
   DEFAULT_PERSONALIZED_SETTINGS,
@@ -19,48 +23,39 @@ import {
 
 export const Route = createFileRoute("/admin/personalized")({ component: PersonalizedAdmin });
 
+/** To samo scalanie co na stronie publicznej: niepełny wiersz nie wywraca ekranu. */
+const parseSettings = (raw: unknown): PersonalizedSettings =>
+  deepMerge(DEFAULT_PERSONALIZED_SETTINGS, raw);
+
 function PersonalizedAdmin() {
+  ensureI18n();
   const { t, i18n } = useTranslation();
   const isPl = !(i18n.language ?? "pl").startsWith("en");
-  const [s, setS] = useState<PersonalizedSettings>(DEFAULT_PERSONALIZED_SETTINGS);
-  const [busy, setBusy] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const canSave = useCanSaveSettings("admin");
+  const { query, save } = useAdminSettingRow(PERSONALIZED_SETTINGS_KEY, parseSettings, {
+    onSaved: () => toast.success(t("admin.saved")),
+    onError: (error) => toast.error(error.message),
+  });
+  const [s, setS] = useDraft(query.data);
 
-  useEffect(() => {
-    supabase
-      .from("site_settings")
-      .select("value")
-      .eq("key", PERSONALIZED_SETTINGS_KEY)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data?.value)
-          setS({
-            ...DEFAULT_PERSONALIZED_SETTINGS,
-            ...(data.value as Partial<PersonalizedSettings>),
-          });
-        setLoaded(true);
-      });
-  }, []);
-
-  const save = async () => {
-    setBusy(true);
-    const { error } = await supabase
-      .from("site_settings")
-      .upsert(
-        { key: PERSONALIZED_SETTINGS_KEY, value: s as never },
-        { onConflict: "tenant_id,key" },
-      );
-    setBusy(false);
-    if (error) toast.error(error.message);
-    else toast.success(t("admin.saved"));
-  };
+  // Bez udanego odczytu nie ma formularza: zapis wartości domyślnych
+  // wyłączyłby personalizację, której ekran nie zdołał wczytać.
+  if (!s) {
+    return (
+      <>
+        <AdminPageHeader
+          title={t("admin.personalized.title")}
+          description={t("admin.personalized.subtitle")}
+        />
+        <SettingsLoadState reads={[query]} />
+      </>
+    );
+  }
 
   const updateSection = (
     k: "saved" | "followed" | "recommended",
     patch: Partial<PersonalizedSectionConfig>,
   ) => setS({ ...s, sections: { ...s.sections, [k]: { ...s.sections[k], ...patch } } });
-
-  if (!loaded) return <p>{t("admin.loading")}</p>;
 
   return (
     <>
@@ -68,8 +63,11 @@ function PersonalizedAdmin() {
         title={t("admin.personalized.title")}
         description={t("admin.personalized.subtitle")}
         actions={
-          <Button onClick={save} disabled={busy}>
-            {busy ? t("admin.saving") : t("admin.save")}
+          <Button
+            onClick={() => save.mutate((current, loaded) => editsOrWholeForm(current, loaded, s))}
+            disabled={save.isPending || !canSave}
+          >
+            {save.isPending ? t("admin.saving") : t("admin.save")}
           </Button>
         }
       />
@@ -139,24 +137,24 @@ function PersonalizedAdmin() {
           </div>
           <div className="border-t border-border pt-6 space-y-4">
             <h3 className="font-medium">{t("admin.personalized.followHeaders")}</h3>
-            <Row label={t("admin.personalized.followCategory")}>
-              <Switch
-                checked={s.followInCategoryHeader}
-                onCheckedChange={(v) => setS({ ...s, followInCategoryHeader: v })}
-              />
-            </Row>
-            <Row label={t("admin.personalized.followTag")}>
-              <Switch
-                checked={s.followInTagHeader}
-                onCheckedChange={(v) => setS({ ...s, followInTagHeader: v })}
-              />
-            </Row>
             <Row label={t("admin.personalized.followAuthor")}>
               <Switch
                 checked={s.followInAuthorHeader}
                 onCheckedChange={(v) => setS({ ...s, followInAuthorHeader: v })}
               />
             </Row>
+            {/* Nagłówek kategorii i tagu czyta przełącznik z układu archiwum;
+                drugi, stojący tutaj, nie działał. */}
+            <p className="text-xs text-muted-foreground">
+              {t("adminPersonalized.archiveFollow")}{" "}
+              <Link to="/admin/appearance/category-archive" className="underline">
+                {t("adminPersonalized.archiveCategory")}
+              </Link>
+              {", "}
+              <Link to="/admin/appearance/tag-archive" className="underline">
+                {t("adminPersonalized.archiveTag")}
+              </Link>
+            </p>
           </div>
           <div className="border-t border-border pt-6">
             <Label>{t("admin.personalized.readingListUrl")}</Label>

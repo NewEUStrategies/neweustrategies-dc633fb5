@@ -55,6 +55,7 @@ import { useBuilderOperations } from "./ui/hooks/useBuilderOperations";
 import { useBuilderClipboard } from "./ui/hooks/useBuilderClipboard";
 import { useBuilderShortcuts } from "./ui/hooks/useBuilderShortcuts";
 import { useGlobalWidgetSync } from "./ui/hooks/useGlobalWidgetSync";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { InlineSizeToolbar } from "./ui/organisms/InlineSizeToolbar";
 import { clearAllLiveWidgetTypography } from "@/lib/builder/liveTypographyBroadcast";
 import { ConfirmDeleteDialog } from "./ui/molecules/ConfirmDeleteDialog";
@@ -222,6 +223,8 @@ export function Builder({
   // Push edited global-widget instances back to their shared records
   // (optimistic cache write + debounced upsert -> synchronized across pages).
   useGlobalWidgetSync(doc);
+  // Widget globalny jest treścią całego serwisu - zapisuje go redakcja.
+  const { canEdit: canEditGlobals } = useContentAccess();
 
   // ---------- clipboard ----------
   const { copySelection, pasteFromClipboard } = useBuilderClipboard({
@@ -419,7 +422,9 @@ export function Builder({
         hiddenOnDevice: hidden,
         ...(isGlobal
           ? { unlinkGlobal: () => unlinkGlobalWidget(id) }
-          : { saveAsGlobal: () => void saveWidgetAsGlobal(id) }),
+          : canEditGlobals
+            ? { saveAsGlobal: () => void saveWidgetAsGlobal(id) }
+            : {}),
         remove: () => askRemoveWidget(id),
       };
     }
@@ -443,6 +448,7 @@ export function Builder({
     cutSelection,
     pasteFromClipboard,
     saveWidgetAsGlobal,
+    canEditGlobals,
     unlinkGlobalWidget,
     startAbTest,
     endAbTest,

@@ -23,6 +23,9 @@ export function MediaUsageList({ isLoading, error, items, truncated }: MediaUsag
   const areaLabel = (a: MediaUsageArea): string => {
     const map: Record<MediaUsageArea, string> = {
       cover: t("admin.media.usage.cover"),
+      og: t("admin.media.usage.og"),
+      audio: t("admin.media.usage.audio"),
+      logo: t("admin.media.usage.logo"),
       excerpt: t("admin.media.usage.excerpt"),
       content: t("admin.media.usage.content"),
       builder: t("admin.media.usage.builder"),

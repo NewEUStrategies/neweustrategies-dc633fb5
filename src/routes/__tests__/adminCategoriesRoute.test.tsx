@@ -60,7 +60,11 @@ const h = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("@/hooks/useAuth", () => ({ useRequiredTenant: () => "tenant-1" }));
+const auth = vi.hoisted(() => ({ roles: ["admin"] as string[] }));
+vi.mock("@/hooks/useAuth", () => ({
+  useRequiredTenant: () => "tenant-1",
+  useAuth: () => ({ loading: false, roles: auth.roles }),
+}));
 vi.mock("sonner", () => ({ toast: h.toast }));
 vi.mock("@/lib/appDialogs", () => ({
   confirmDialog: async (opts: Record<string, unknown>) => {
@@ -186,6 +190,7 @@ const lastUpsert = () =>
   (h.upserts.at(-1) as { data: { id?: string; fields: Record<string, unknown> } }).data;
 
 beforeEach(() => {
+  auth.roles = ["admin"];
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   h.rows = [];
   h.selectError = null;
@@ -784,5 +789,27 @@ describe("kategorie - etykiety awaryjne", () => {
     fireEvent.click(within(rowBySlug("geopolityka")).getAllByRole("button")[1]);
 
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("kategoria zablokowana"));
+  });
+});
+
+describe("admin.categories - rola bez prawa zapisu", () => {
+  it.each(["admin", "editor"])("rola %s widzi dodawanie, edycję i usuwanie", async (role) => {
+    auth.roles = [role];
+    h.rows = [cat()];
+    await setup();
+
+    expect(within(rowBySlug("geopolityka")).getAllByRole("button")).toHaveLength(2);
+    expect(screen.queryByText(/Możesz przeglądać/)).toBeNull();
+  });
+
+  it("autor widzi listę i zdanie, kto może ją zmieniać - bez martwych przycisków", async () => {
+    // Zapis kategorii przyjmuje RLS tylko od administracji i redakcji; autor
+    // klikał „Zapisz” i dostawał sukces, choć nic się nie zmieniło.
+    auth.roles = ["author"];
+    h.rows = [cat()];
+    await setup();
+
+    expect(within(rowBySlug("geopolityka")).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText(/tylko administrator lub redaktor/)).toBeInTheDocument();
   });
 });

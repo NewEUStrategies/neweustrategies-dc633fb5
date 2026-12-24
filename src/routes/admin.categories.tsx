@@ -30,7 +30,9 @@ import { toast } from "sonner";
 import { LangCoverageBadges } from "@/components/admin/atoms/LangCoverageBadges";
 import type { LangFilter } from "@/components/admin/molecules/AdminListToolbar";
 
+import { ContentAccessNotice } from "@/components/admin/content/ContentAccessNotice";
 import { confirmDialog } from "@/lib/appDialogs";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import { adminPageHead } from "@/lib/adminPageHead";
 
 export const Route = createFileRoute("/admin/categories")({
@@ -103,6 +105,8 @@ function Categories() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const tenantId = useRequiredTenant();
+  // Kategorie zmienia administracja i redakcja; autor je tylko przegląda.
+  const { canEdit } = useContentAccess();
   const upsert$ = useServerFn(upsertCategory);
   const delete$ = useServerFn(deleteCategory);
   const [open, setOpen] = useState(false);
@@ -260,12 +264,14 @@ function Categories() {
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" onClick={openNew}>
-              <Plus className="w-4 h-4 mr-1.5" />
-              {t("admin.new")}
-            </Button>
-          </DialogTrigger>
+          {canEdit && (
+            <DialogTrigger asChild>
+              <Button size="sm" onClick={openNew}>
+                <Plus className="w-4 h-4 mr-1.5" />
+                {t("admin.new")}
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{editing ? t("admin.edit") : t("admin.new")}</DialogTitle>
@@ -355,6 +361,12 @@ function Categories() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {!canEdit && (
+        <div className="mb-3">
+          <ContentAccessNotice reason="editor" />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
         <div className="relative flex-1 min-w-[200px] max-w-md">
@@ -452,22 +464,26 @@ function Categories() {
                       {c.slug}
                     </td>
                     <td className="p-2 text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0"
-                        onClick={() => openEdit(c)}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0"
-                        onClick={() => del(c.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            onClick={() => openEdit(c)}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            onClick={() => del(c.id)}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                          </Button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );

@@ -14,6 +14,7 @@ import {
   clearEdgeTtlCache,
   edgeTtlCache,
   invalidateEdgeTtlCache,
+  invalidateEdgeTtlContent,
   setEdgeTtlL2Adapter,
 } from "@/lib/ssrCache";
 import type { EdgeTtlL2Adapter, EdgeTtlL2Snapshot } from "@/lib/ssrCacheL2.server";
@@ -315,6 +316,28 @@ describe("edgeTtlCache L2: unieważnienie operatora", () => {
     setEdgeTtlL2Adapter(null);
     const refetch = vi.fn().mockResolvedValue("nowa");
     await expect(edgeTtlCache(KEY, TTL, refetch)).resolves.toBe("nowa");
+  });
+});
+
+describe("edgeTtlCache L2: purge treści", () => {
+  const POST_KEY = "public:resolved:post/w-koszu";
+
+  it("migawka kolonii sprzed purge'a nie wskrzesza wpisu, którego L1 tu nie miał", async () => {
+    fakeAdapter(async () => snapshot("sprzed kosza", 1_000, TTL));
+    invalidateEdgeTtlContent("a.example");
+    await expect(edgeTtlCache(POST_KEY, TTL, () => Promise.resolve(null))).resolves.toBeNull();
+  });
+
+  it("migawka zapisana PO purge'u znów zasila L1, a ustawienia purge omija", async () => {
+    invalidateEdgeTtlContent("a.example");
+    fakeAdapter(async () => snapshot("ustawienia", 1_000, TTL));
+    await expect(edgeTtlCache(KEY, TTL, () => Promise.resolve("MISS"))).resolves.toBe("ustawienia");
+
+    vi.advanceTimersByTime(5_000);
+    fakeAdapter(async () => snapshot("świeża", 1_000, TTL));
+    await expect(edgeTtlCache(POST_KEY, TTL, () => Promise.resolve("MISS"))).resolves.toBe(
+      "świeża",
+    );
   });
 });
 

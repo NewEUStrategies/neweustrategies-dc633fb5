@@ -19,6 +19,10 @@ export function usePostEditorData(routeSlug: string) {
     // discards unsaved edits + undo history. Explicit invalidations (revision
     // restore, slug change) still refetch and reset intentionally.
     refetchOnReconnect: false,
+    // Wiersz edytora żyje tylko tyle co edytor. Zapisy nie przepisują tego
+    // cache, więc powrót na wpis w ciągu kilku minut wczytywał treść i blokadę
+    // sprzed zapisu - z cofniętym tekstem i konfliktem przy pierwszej zmianie.
+    gcTime: 0,
     queryFn: async (): Promise<PostForm> => {
       // Body columns are revoked from the authenticated role, so `select("*")`
       // would be denied. Staff load the full row (incl. body) through the
@@ -82,9 +86,12 @@ export function usePostEditorData(routeSlug: string) {
   // wyglądała jak „wczytane, brak przypisań" - formularz wysyłał ją przy
   // zapisie, a `updatePost` kasował wtedy wszystkie kategorie/tagi wpisu.
   // Rzucone zapytanie zostawia `data` puste, więc relacja nie jest wysyłana.
+  // `gcTime: 0` jak przy wierszu wpisu: stare przypisania z cache wróciłyby do
+  // bazy z następnym zapisem.
   const { data: postCats } = useQuery({
     queryKey: ["post-cats", id],
     enabled: !!id,
+    gcTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("post_categories")
@@ -97,6 +104,7 @@ export function usePostEditorData(routeSlug: string) {
   const { data: postTags } = useQuery({
     queryKey: ["post-tags", id],
     enabled: !!id,
+    gcTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase.from("post_tags").select("tag_id").eq("post_id", id);
       if (error) throw error;
@@ -106,6 +114,7 @@ export function usePostEditorData(routeSlug: string) {
   const { data: postPrograms } = useQuery({
     queryKey: ["post-programs", id],
     enabled: !!id,
+    gcTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("post_programs")
@@ -118,6 +127,7 @@ export function usePostEditorData(routeSlug: string) {
   const { data: postRegions } = useQuery({
     queryKey: ["post-regions", id],
     enabled: !!id,
+    gcTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("post_regions")

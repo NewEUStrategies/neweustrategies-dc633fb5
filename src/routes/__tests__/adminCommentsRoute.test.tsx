@@ -98,9 +98,16 @@ interface SelectionCall {
   b: string[];
 }
 
+interface AdminFilter {
+  status?: string;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 const h = vi.hoisted(() => ({
-  fetchAdmin:
-    vi.fn<(filter: { status?: string; q?: string; limit?: number }) => Promise<unknown>>(),
+  fetchAdmin: vi.fn<(filter: AdminFilter) => Promise<unknown>>(),
+  roles: ["editor"] as string[],
   moderate: vi.fn<(id: string, status: string) => Promise<void>>(),
   bulk: vi.fn<(ids: readonly string[], status: string) => Promise<number>>(),
   toasts: [] as { kind: "success" | "error"; text: string }[],
@@ -109,8 +116,8 @@ const h = vi.hoisted(() => ({
 
 // Warstwa danych panelu. Patrz „CO JEST ATRAPOWANE” w nagłówku.
 vi.mock("@/lib/comments/api", () => ({
-  fetchAdminComments: (filter: { status?: string; q?: string; limit?: number }) =>
-    h.fetchAdmin(filter),
+  ADMIN_COMMENTS_PAGE_SIZE: 50,
+  fetchAdminComments: (filter: AdminFilter) => h.fetchAdmin(filter),
   moderateComment: (id: string, status: string) => h.moderate(id, status),
   bulkModerateComments: (ids: readonly string[], status: string) => h.bulk(ids, status),
 }));
@@ -140,6 +147,10 @@ vi.mock("@/lib/comments/selection", async (importOriginal) => {
     },
   };
 });
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, roles: h.roles, user: { id: "user-1" } }),
+}));
 
 vi.mock("sonner", () => ({
   toast: {
@@ -207,10 +218,23 @@ function threeRows(): AdminCommentRow[] {
   ];
 }
 
+/** Strona kolejki tak, jak oddaje ją warstwa danych. */
+const pageOf = (rows: AdminCommentRow[], total = rows.length, page = 1) => ({ rows, total, page });
+
+/** Filtr, którego trasa ma użyć; rozmiar i numer strony dochodzą zawsze. */
+const filterOf = (over: AdminFilter) => ({
+  status: "pending",
+  q: "",
+  page: 1,
+  pageSize: 50,
+  ...over,
+});
+
 beforeEach(async () => {
   cleanup();
+  h.roles = ["editor"];
   h.fetchAdmin.mockReset();
-  h.fetchAdmin.mockResolvedValue([]);
+  h.fetchAdmin.mockResolvedValue(pageOf([]));
   h.moderate.mockReset();
   h.moderate.mockResolvedValue(undefined);
   h.bulk.mockReset();
@@ -248,7 +272,7 @@ async function mountRoute(queryClient?: QueryClient) {
  * polski napis rozsypywałoby się wyłącznie tam i z mylącym komunikatem.
  */
 async function mountWith(rows: AdminCommentRow[], queryClient?: QueryClient) {
-  h.fetchAdmin.mockResolvedValue(rows);
+  h.fetchAdmin.mockResolvedValue(pageOf(rows));
   const rendered = await mountRoute(queryClient);
   await screen.findAllByRole("listitem");
   return rendered;
@@ -307,19 +331,19 @@ describe("/admin/comments - nagłówek i stany odczytu", () => {
     // Rozróżnienie „jeszcze nie wiem” od „nie ma nic” jest tu treścią: pusta
     // kolejka znaczy „moderacja zrobiona” i operator na tej podstawie odchodzi
     // od ekranu.
-    let resolve: (rows: AdminCommentRow[]) => void = () => {};
-    h.fetchAdmin.mockReturnValue(new Promise<AdminCommentRow[]>((r) => (resolve = r)));
+    let resolve: (page: ReturnType<typeof pageOf>) => void = () => {};
+    h.fetchAdmin.mockReturnValue(new Promise<unknown>((r) => (resolve = r)));
     await mountRoute();
 
     expect(screen.getByText(t("adminComments.loading"))).toBeInTheDocument();
     expect(screen.queryByText(t("adminComments.empty"))).toBeNull();
 
-    resolve(threeRows());
+    resolve(pageOf(threeRows()));
     await waitFor(() => expect(screen.queryByText(t("adminComments.loading"))).toBeNull());
   });
 
   it("pusta kolejka mówi to wprost i nie rysuje paska operacji zbiorczych", async () => {
-    // KONTROLA DODATNIA dla `it.fails` poniżej: przy PRAWDZIWIE pustej liście
+    // KONTROLA DODATNIA dla testu odmowy poniżej: przy PRAWDZIWIE pustej liście
     // komunikat „Brak komentarzy.” jest poprawny i ma się pojawić.
     await mountRoute();
 
@@ -328,21 +352,61 @@ describe("/admin/comments - nagłówek i stany odczytu", () => {
     expect(screen.queryByText(countLabel(0))).toBeNull();
   });
 
-  it.fails("odmowa odczytu NIE powinna wyglądać jak pusta kolejka", async () => {
-    // DEFEKT, NIE NAPRAWA (brief pkt 6): trasa nie czyta `isError` w ogóle -
-    // po odrzuceniu obietnicy `data` zostaje `undefined`, `rows` to `[]`
-    // i ekran mówi „Brak komentarzy.”. Operator, któremu RLS odmówiło odczytu
-    // albo któremu padła sieć, widzi dokładnie to samo, co przy zrobionej
-    // moderacji, i odchodzi od kolejki pełnej zgłoszeń.
-    // Wzorzec rozwiązania stoi obok: `admin.community.notifications` pokazuje
-    // przy odmowie „-”, świadomie NIE „0”.
-    // Ten test jest CZERWONY dzisiaj i ma zzielenieć dopiero po dołożeniu
-    // gałęzi błędu; wtedy `it.fails` zacznie oblewać i trzeba go zdjąć.
-    h.fetchAdmin.mockRejectedValue(new Error("odmowa RLS"));
+  it("odmowa odczytu NIE wygląda jak pusta kolejka i daje się ponowić", async () => {
+    // Wcześniej trasa nie czytała `isError`: po padniętej sieci operator widział
+    // „Brak komentarzy.” i odchodził od kolejki pełnej zgłoszeń.
+    h.fetchAdmin.mockRejectedValueOnce(new Error("statement timeout"));
     await mountRoute();
 
-    await waitFor(() => expect(screen.queryByText(t("adminComments.loading"))).toBeNull());
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(t("adminContentAccess.loadError"));
     expect(screen.queryByText(t("adminComments.empty"))).toBeNull();
+
+    h.fetchAdmin.mockResolvedValue(pageOf(threeRows()));
+    fireEvent.click(within(alert).getByRole("button"));
+    expect(await screen.findAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("autor widzi, że nie ma dostępu do kolejki - a nie „Brak komentarzy”", async () => {
+    // RLS oddaje autorowi wyłącznie jego własne komentarze, więc zapytanie
+    // kończy się pustą listą także wtedy, gdy siedem osób czeka na decyzję.
+    h.roles = ["author"];
+    await mountRoute();
+
+    expect(await screen.findByText(t("adminComments.noAccess"))).toBeInTheDocument();
+    expect(screen.queryByText(t("adminComments.empty"))).toBeNull();
+    expect(h.fetchAdmin).not.toHaveBeenCalled();
+  });
+});
+
+describe("/admin/comments - licznik i strony", () => {
+  it("podaje liczbę wszystkich pasujących komentarzy, nie tylko wczytanych", async () => {
+    h.fetchAdmin.mockResolvedValue(pageOf(threeRows(), 212));
+    await mountRoute();
+
+    expect(await screen.findByText(t("adminComments.total", { count: 212 }))).toBeInTheDocument();
+  });
+
+  it("następna strona jedzie do bazy, a zmiana filtra wraca na pierwszą", async () => {
+    h.fetchAdmin.mockImplementation(async (filter) => pageOf(threeRows(), 212, filter.page ?? 1));
+    await mountRoute();
+    await screen.findAllByRole("listitem");
+
+    fireEvent.click(screen.getByRole("button", { name: t("admin.pagination.next") }));
+    await waitFor(() => expect(h.fetchAdmin).toHaveBeenLastCalledWith(filterOf({ page: 2 })));
+    await screen.findAllByRole("listitem");
+
+    fireEvent.change(screen.getByPlaceholderText(t("adminComments.searchPlaceholder")), {
+      target: { value: "nowelizacja" },
+    });
+    await waitFor(() =>
+      expect(h.fetchAdmin).toHaveBeenLastCalledWith(filterOf({ q: "nowelizacja" })),
+    );
+  });
+
+  it("kolejka mieszcząca się na jednej stronie nie dostaje stopki", async () => {
+    await mountWith(threeRows());
+    expect(screen.queryByRole("button", { name: t("admin.pagination.next") })).toBeNull();
   });
 });
 
@@ -351,7 +415,7 @@ describe("/admin/comments - filtry kolejki", () => {
     await mountRoute();
     await screen.findByText(t("adminComments.empty"));
 
-    expect(h.fetchAdmin).toHaveBeenCalledWith({ status: "pending", q: "" });
+    expect(h.fetchAdmin).toHaveBeenCalledWith(filterOf({}));
   });
 
   it.each([
@@ -364,21 +428,19 @@ describe("/admin/comments - filtry kolejki", () => {
 
     await pickStatus(t(key));
 
-    await waitFor(() => expect(h.fetchAdmin).toHaveBeenCalledWith({ status, q: "" }));
+    await waitFor(() => expect(h.fetchAdmin).toHaveBeenCalledWith(filterOf({ status })));
   });
 
   it("fraza szukania jedzie do zapytania (a nie filtruje listy w przeglądarce)", async () => {
-    // Filtrowanie po stronie klienta na 200 wierszach limitu kłamałoby: fraza
-    // nieobecna w oknie wyglądałaby jak „nie ma takiego komentarza”.
+    // Filtrowanie w przeglądarce widziałoby jedną stronę: fraza z innej strony
+    // wyglądałaby jak „nie ma takiego komentarza”.
     await mountWith(threeRows());
 
     fireEvent.change(screen.getByPlaceholderText(t("adminComments.searchPlaceholder")), {
       target: { value: "nowelizacja" },
     });
 
-    await waitFor(() =>
-      expect(h.fetchAdmin).toHaveBeenCalledWith({ status: "pending", q: "nowelizacja" }),
-    );
+    await waitFor(() => expect(h.fetchAdmin).toHaveBeenCalledWith(filterOf({ q: "nowelizacja" })));
   });
 });
 
@@ -493,7 +555,9 @@ describe("/admin/comments - reguła zaznaczenia z @/lib/comments/selection", () 
 
     await pickStatus(t("adminComments.status.approved"));
 
-    await waitFor(() => expect(h.fetchAdmin).toHaveBeenCalledWith({ status: "approved", q: "" }));
+    await waitFor(() =>
+      expect(h.fetchAdmin).toHaveBeenCalledWith(filterOf({ status: "approved" })),
+    );
     await screen.findByText(countLabel(0));
     expect(lastSelectionCall("retainExisting").b).toEqual(["c-1", "c-2", "c-3"]);
   });
@@ -509,7 +573,7 @@ describe("/admin/comments - reguła zaznaczenia z @/lib/comments/selection", () 
 
     // Zatwierdzenie c-1 wypycha go z filtra „oczekujące”; unieważnienie
     // z `onSuccess` wymusza odczyt, który oddaje już tylko c-2 i c-3.
-    h.fetchAdmin.mockResolvedValue([threeRows()[1]!, threeRows()[2]!]);
+    h.fetchAdmin.mockResolvedValue(pageOf([threeRows()[1]!, threeRows()[2]!]));
     fireEvent.click(screen.getAllByRole("button", { name: /Zatwierdź$/ })[0]!);
 
     await waitFor(() => expect(h.moderate).toHaveBeenCalledWith("c-1", "approved"));
@@ -838,15 +902,13 @@ describe("/admin/comments - wiersz: kto, kiedy, pod czym", () => {
 // ---------------------------------------------------------------------------
 
 describe("/admin/comments - gdzie stoi bramka uprawnień", () => {
-  it("ta trasa NIE bramkuje dostępu sama - renderuje się bez pytania o rolę", async () => {
-    // Dowód pozytywny: harness nie ma żadnej sesji, a panel się rysuje. To nie
-    // dziura, tylko podział pracy - jedna bramka w layoucie zamiast kopii
-    // w każdej trasie. Gdyby ktoś dołożył warunek roli TUTAJ, ten test zapali
-    // się pierwszy i wymusi aktualizację opisu.
+  it("wejścia pilnuje layout, a trasa mówi roli bez moderacji, że kolejki nie zobaczy", async () => {
+    // Trasa nie przekierowuje ani nie sprawdza sesji - to robi layout. Rola
+    // autora wchodzi do panelu, więc ekran sam mówi, czego jej nie pokaże.
     await mountWith(threeRows());
 
     expect(screen.getByRole("heading", { name: t("adminComments.title") })).toBeInTheDocument();
-    expect(ROUTE_SRC).not.toMatch(/isStaff|isAdmin|isSuperAdmin|useAuth/);
+    expect(ROUTE_SRC).toMatch(/useContentAccess/);
     expect(ROUTE_SRC).not.toMatch(/beforeLoad|redirect\(|<Navigate/);
   });
 
@@ -906,50 +968,21 @@ describe("/admin/comments - izolacja najemcy", () => {
 });
 
 describe("/admin/comments - dostępność", () => {
-  it("cała powierzchnia decyzyjna ma DOKŁADNIE jedno znane naruszenie axe", async () => {
+  it("cała powierzchnia decyzyjna przechodzi axe bez naruszeń", async () => {
     // Widok mierzony w stanie „coś jest zaznaczone”: wtedy na ekranie są
     // JEDNOCZEŚNIE trójstanowy checkbox nagłówka, checkboxy wierszy, cztery
     // przyciski zbiorcze, akcje wierszy i droplista filtra - czyli cała
     // powierzchnia, na której operator podejmuje decyzje niszczące.
-    //
-    // ZNALEZISKO: jedynym naruszeniem jest BEZIMIENNA droplista filtra.
-    // `SelectTrigger` Radiksa ma `role="combobox"`, a dla tej roli nazwa NIE
-    // pochodzi z zawartości - „Oczekujące” w środku nie jest nazwą, tylko
-    // wartością. Bez `aria-label` czytnik ekranu ogłasza „przycisk” i nic
-    // więcej. To wzorzec repo, nie wpadka tej trasy: z ponad czterystu użyć
-    // `<SelectTrigger>` w `src/` `aria-label` niesie ledwie kilkadziesiąt -
-    // dlatego naprawa nie mieści się w tym pakiecie i jest przypięta niżej
-    // jako `it.fails`.
-    //
-    // Ta asercja jest CELOWO na równość, nie na „przynajmniej tyle”: gdyby
-    // doszło JAKIEKOLWIEK inne naruszenie (przycisk bez nazwy w pasku
-    // zbiorczym, checkbox bez etykiety), lista przestanie się zgadzać i test
-    // zapali się natychmiast, zamiast schować nowy błąd za starym.
     const { container } = await mountWith(threeRows());
     fireEvent.click(rowCheckboxes()[0]!);
     await screen.findByText(countLabel(1));
 
     const violations = await axeViolations(container);
-    expect(
-      violations.map((v) => v.id),
-      summarize(violations),
-    ).toEqual(["button-name"]);
-    const nodes = violations[0]?.nodes ?? [];
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0]?.html).toContain('role="combobox"');
-  });
-
-  it.fails("droplista filtra POWINNA mieć nazwę dostępną", async () => {
-    // DEFEKT, NIE NAPRAWA (brief pkt 6). Zlecenie nie mówi „napraw”, a poprawka
-    // (`<SelectTrigger aria-label={t("adminComments.status.all")}>` albo nowy
-    // klucz etykiety) dotknęłaby wzorca powielonego w całym repo.
-    // KONTROLA DODATNIA: test wyżej dowodzi, że reszta widoku - w tym wszystkie
-    // przyciski operacji niszczących - przechodzi axe czysto, więc ta asercja
-    // nie pada z powodu źle użytego narzędzia.
-    const { container } = await mountWith(threeRows());
-
-    const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
+    // Radix Select ma `role="combobox"`, a tam nazwa nie bierze się z wartości.
+    expect(
+      screen.getByRole("combobox", { name: t("adminComments.statusFilter") }),
+    ).toBeInTheDocument();
   });
 
   it("dialog potwierdzenia operacji niszczącej nie ma naruszeń axe", async () => {

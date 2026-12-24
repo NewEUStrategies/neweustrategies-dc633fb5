@@ -23,9 +23,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { ContentLoadError } from "@/components/admin/content/ContentLoadError";
+import { AdminPagination } from "@/components/admin/molecules/AdminPagination";
 import { toast } from "sonner";
 import { Check, X, Trash2 } from "@/lib/lucide-shim";
+import { useContentAccess } from "@/lib/content/contentAccess";
 import {
+  ADMIN_COMMENTS_PAGE_SIZE,
   bulkModerateComments,
   fetchAdminComments,
   moderateComment,
@@ -57,11 +61,17 @@ function AdminComments() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<CommentStatus | "all">("pending");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(ADMIN_COMMENTS_PAGE_SIZE);
+  // RLS pokazuje autorowi tylko jego własne komentarze, więc kolejka wyglądałaby
+  // na pustą. Bez prawa moderacji nie pytamy i mówimy to wprost.
+  const { canEdit: canModerate } = useContentAccess();
 
-  const queryKey = ["admin-comments", status, q] as const;
-  const { data, isLoading } = useQuery({
+  const queryKey = ["admin-comments", status, q, page, pageSize] as const;
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey,
-    queryFn: () => fetchAdminComments({ status, q }),
+    queryFn: () => fetchAdminComments({ status, q, page, pageSize }),
+    enabled: canModerate,
     staleTime: 15_000,
   });
 
@@ -75,7 +85,7 @@ function AdminComments() {
     onError: () => toast.error(t("adminComments.error")),
   });
 
-  const rows = data ?? [];
+  const rows = data?.rows ?? [];
 
   // --- Moderacja zbiorcza ---------------------------------------------------
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -123,8 +133,15 @@ function AdminComments() {
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Select value={status} onValueChange={(v) => setStatus(v as CommentStatus | "all")}>
-          <SelectTrigger className="w-[200px]">
+        <Select
+          value={status}
+          disabled={!canModerate}
+          onValueChange={(v) => {
+            setStatus(v as CommentStatus | "all");
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-[200px]" aria-label={t("adminComments.statusFilter")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -137,18 +154,31 @@ function AdminComments() {
         </Select>
         <Input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          disabled={!canModerate}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
           placeholder={t("adminComments.searchPlaceholder")}
           className="max-w-md"
         />
       </div>
 
-      {isLoading ? (
+      {!canModerate ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("adminComments.noAccess")}
+        </p>
+      ) : isLoading ? (
         <p className="text-sm text-muted-foreground">{t("adminComments.loading")}</p>
+      ) : isError || !data ? (
+        <ContentLoadError onRetry={() => void refetch()} busy={isFetching} />
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("adminComments.empty")}</p>
       ) : (
         <>
+          <p className="text-sm text-muted-foreground" role="status">
+            {t("adminComments.total", { count: data.total })}
+          </p>
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
             <Checkbox
               checked={headState === "all" ? true : headState === "some" ? "indeterminate" : false}
@@ -202,6 +232,16 @@ function AdminComments() {
               />
             ))}
           </ul>
+          <AdminPagination
+            page={data.page}
+            pageSize={pageSize}
+            total={data.total}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </>
       )}
 

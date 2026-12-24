@@ -3,7 +3,7 @@
 // Steruje WSZYSTKIMI parametrami algorytmu z lib/readingTime.ts poprzez
 // site_settings["reading_time"]: strona publiczna, JSON-LD, blok reading-time
 // i podgląd w edytorze liczą tym samym rdzeniem, więc zapis tutaj natychmiast
-// rzutuje na wpisy (inwalidujemy zbiorczy cache site_settings).
+// rzutuje na wpisy (`useSettings` publikuje zapisaną wartość w zbiorczym cache).
 //
 // Podział uprawnień:
 //   - admin: włącznik, wpm PL/EN, minimum, zaokrąglanie,
@@ -14,10 +14,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { useSiteSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { useValidatedSettings } from "@/lib/admin/useValidatedSettings";
 import {
   computeBilingualReadingStats,
   DEFAULT_READING_TIME_SETTINGS,
@@ -39,7 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "sonner";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 import { ShieldAlert } from "lucide-react";
 import { activeLang } from "@/lib/seo/head";
 import { getRequestUrl } from "@/lib/seo/request";
@@ -114,21 +113,26 @@ function NumberField({
 function ReadingTimeAdmin() {
   const { t } = useTranslation();
   const { isSuperAdmin } = useAuth();
-  const qc = useQueryClient();
-
-  const saved = useSiteSetting(
+  const canSave = useCanSaveSettings("admin");
+  const {
+    query,
+    save,
+    draft: loadedDraft,
+    setDraft,
+    patchDraft,
+  } = useValidatedSettings<ReadingTimeSettings>(
     READING_TIME_SETTINGS_KEY,
     DEFAULT_READING_TIME_SETTINGS,
     readingTimeSettingsSchema,
   );
-  const [draft, setDraft] = useState<ReadingTimeSettings>(saved);
-  const [busy, setBusy] = useState(false);
+  // Do czasu odczytu formularza nie ma - wartość służy tylko podglądowi.
+  const draft = loadedDraft ?? DEFAULT_READING_TIME_SETTINGS;
   const [samplePl, setSamplePl] = useState(SAMPLE_PL);
   const [sampleEn, setSampleEn] = useState(SAMPLE_EN);
   const [sampleImages, setSampleImages] = useState(0);
 
   const set = <K extends keyof ReadingTimeSettings>(k: K, v: ReadingTimeSettings[K]) =>
-    setDraft((d) => ({ ...d, [k]: v }));
+    patchDraft((d) => ({ ...d, [k]: v }));
 
   // Walidacja draftu na żywo - zapisujemy tylko wartości przechodzące schemat.
   const parsed = readingTimeSettingsSchema.safeParse(draft);
@@ -145,30 +149,6 @@ function ReadingTimeAdmin() {
     );
   }, [parsed, samplePl, sampleEn, sampleImages]);
 
-  const save = async () => {
-    if (!parsed.success) {
-      toast.error(t("admin.readingTime.invalid"));
-      return;
-    }
-    setBusy(true);
-    try {
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert(
-          { key: READING_TIME_SETTINGS_KEY, value: parsed.data as never },
-          { onConflict: "tenant_id,key" },
-        );
-      if (error) throw error;
-      // Public views read this same cache; invalidate it after a confirmed write.
-      await qc.invalidateQueries({ queryKey: siteSettingsQueryOptions.queryKey });
-      toast.success(t("admin.saved"));
-    } catch {
-      toast.error(t("admin.saveError"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const resetDefaults = () => setDraft(DEFAULT_READING_TIME_SETTINGS);
 
   return (
@@ -177,185 +157,200 @@ function ReadingTimeAdmin() {
         title={t("admin.readingTime.title")}
         description={t("admin.readingTime.subtitle")}
         actions={
-          <RestoreDefaultsButton onRestore={resetDefaults} label={t("admin.readingTime.reset")} />
+          <RestoreDefaultsButton
+            onRestore={resetDefaults}
+            label={t("admin.readingTime.reset")}
+            disabled={!loadedDraft || !canSave}
+          />
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("admin.readingTime.basic")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="flex items-center gap-3">
-            <Switch
-              id="rt-enabled"
-              checked={draft.enabled}
-              onCheckedChange={(v) => set("enabled", !!v)}
-            />
-            <Label htmlFor="rt-enabled">{t("admin.readingTime.enabled")}</Label>
-          </div>
+      {!loadedDraft ? (
+        <SettingsLoadState reads={[query]} />
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("admin.readingTime.basic")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="rt-enabled"
+                  checked={draft.enabled}
+                  onCheckedChange={(v) => set("enabled", !!v)}
+                />
+                <Label htmlFor="rt-enabled">{t("admin.readingTime.enabled")}</Label>
+              </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <NumberField
-              id="rt-wpm-pl"
-              label={t("admin.readingTime.wpmPl")}
-              value={draft.wpm_pl}
-              onChange={(v) => set("wpm_pl", v)}
-              min={60}
-              max={1200}
-              hint={t("admin.readingTime.wpmPlHint")}
-            />
-            <NumberField
-              id="rt-wpm-en"
-              label={t("admin.readingTime.wpmEn")}
-              value={draft.wpm_en}
-              onChange={(v) => set("wpm_en", v)}
-              min={60}
-              max={1200}
-              hint={t("admin.readingTime.wpmEnHint")}
-            />
-            <NumberField
-              id="rt-min"
-              label={t("admin.readingTime.min")}
-              value={draft.min_minutes}
-              onChange={(v) => set("min_minutes", v)}
-              min={0}
-              max={10}
-            />
-            <div className="grid gap-1.5">
-              <Label htmlFor="rt-rounding">{t("admin.readingTime.rounding")}</Label>
-              <Select
-                value={draft.rounding}
-                onValueChange={(v) => set("rounding", v as ReadingTimeSettings["rounding"])}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <NumberField
+                  id="rt-wpm-pl"
+                  label={t("admin.readingTime.wpmPl")}
+                  value={draft.wpm_pl}
+                  onChange={(v) => set("wpm_pl", v)}
+                  min={60}
+                  max={1200}
+                  hint={t("admin.readingTime.wpmPlHint")}
+                />
+                <NumberField
+                  id="rt-wpm-en"
+                  label={t("admin.readingTime.wpmEn")}
+                  value={draft.wpm_en}
+                  onChange={(v) => set("wpm_en", v)}
+                  min={60}
+                  max={1200}
+                  hint={t("admin.readingTime.wpmEnHint")}
+                />
+                <NumberField
+                  id="rt-min"
+                  label={t("admin.readingTime.min")}
+                  value={draft.min_minutes}
+                  onChange={(v) => set("min_minutes", v)}
+                  min={0}
+                  max={10}
+                />
+                <div className="grid gap-1.5">
+                  <Label htmlFor="rt-rounding">{t("admin.readingTime.rounding")}</Label>
+                  <Select
+                    value={draft.rounding}
+                    onValueChange={(v) => set("rounding", v as ReadingTimeSettings["rounding"])}
+                  >
+                    <SelectTrigger id="rt-rounding">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="round">{t("admin.readingTime.roundingRound")}</SelectItem>
+                      <SelectItem value="ceil">{t("admin.readingTime.roundingCeil")}</SelectItem>
+                      <SelectItem value="floor">{t("admin.readingTime.roundingFloor")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {isSuperAdmin && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldAlert className="h-4 w-4 text-brand-ink" aria-hidden />
+                  {t("admin.readingTime.advanced")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 sm:grid-cols-2">
+                <NumberField
+                  id="rt-img-head"
+                  label={t("admin.readingTime.imgHead")}
+                  value={draft.image_seconds_head}
+                  onChange={(v) => set("image_seconds_head", v)}
+                  min={0}
+                  max={60}
+                />
+                <NumberField
+                  id="rt-img-tail"
+                  label={t("admin.readingTime.imgTail")}
+                  value={draft.image_seconds_tail}
+                  onChange={(v) => set("image_seconds_tail", v)}
+                  min={0}
+                  max={60}
+                />
+                <NumberField
+                  id="rt-img-count"
+                  label={t("admin.readingTime.imgCount")}
+                  value={draft.image_head_count}
+                  onChange={(v) => set("image_head_count", v)}
+                  min={0}
+                  max={50}
+                />
+                <NumberField
+                  id="rt-code"
+                  label={t("admin.readingTime.codeFactor")}
+                  value={draft.code_wpm_factor}
+                  onChange={(v) => set("code_wpm_factor", v)}
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  hint={t("admin.readingTime.codeFactorHint")}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("admin.readingTime.preview")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="rt-sample-pl">{t("admin.readingTime.samplePl")}</Label>
+                  <Textarea
+                    id="rt-sample-pl"
+                    rows={5}
+                    value={samplePl}
+                    onChange={(e) => setSamplePl(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="rt-sample-en">{t("admin.readingTime.sampleEn")}</Label>
+                  <Textarea
+                    id="rt-sample-en"
+                    rows={5}
+                    value={sampleEn}
+                    onChange={(e) => setSampleEn(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid max-w-xs gap-1.5">
+                <Label htmlFor="rt-sample-images">{t("admin.readingTime.sampleImages")}</Label>
+                <Input
+                  id="rt-sample-images"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={sampleImages}
+                  onChange={(e) => setSampleImages(Math.max(0, Number(e.target.value) || 0))}
+                />
+              </div>
+              <div
+                className="flex flex-wrap gap-6 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm"
+                role="status"
+                aria-live="polite"
               >
-                <SelectTrigger id="rt-rounding">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="round">{t("admin.readingTime.roundingRound")}</SelectItem>
-                  <SelectItem value="ceil">{t("admin.readingTime.roundingCeil")}</SelectItem>
-                  <SelectItem value="floor">{t("admin.readingTime.roundingFloor")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+                <span>
+                  <strong>PL:</strong>{" "}
+                  {t("admin.readingTime.previewValue", {
+                    min: preview.pl.minutes,
+                    words: preview.pl.words,
+                  })}
+                </span>
+                <span>
+                  <strong>EN:</strong>{" "}
+                  {t("admin.readingTime.previewValue", {
+                    min: preview.en.minutes,
+                    words: preview.en.words,
+                  })}
+                </span>
+                {!draft.enabled && (
+                  <span className="text-muted-foreground">
+                    {t("admin.readingTime.disabledNote")}
+                  </span>
+                )}
+              </div>
+            </CardContent>
+          </Card>
 
-      {isSuperAdmin && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldAlert className="h-4 w-4 text-brand-ink" aria-hidden />
-              {t("admin.readingTime.advanced")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <NumberField
-              id="rt-img-head"
-              label={t("admin.readingTime.imgHead")}
-              value={draft.image_seconds_head}
-              onChange={(v) => set("image_seconds_head", v)}
-              min={0}
-              max={60}
-            />
-            <NumberField
-              id="rt-img-tail"
-              label={t("admin.readingTime.imgTail")}
-              value={draft.image_seconds_tail}
-              onChange={(v) => set("image_seconds_tail", v)}
-              min={0}
-              max={60}
-            />
-            <NumberField
-              id="rt-img-count"
-              label={t("admin.readingTime.imgCount")}
-              value={draft.image_head_count}
-              onChange={(v) => set("image_head_count", v)}
-              min={0}
-              max={50}
-            />
-            <NumberField
-              id="rt-code"
-              label={t("admin.readingTime.codeFactor")}
-              value={draft.code_wpm_factor}
-              onChange={(v) => set("code_wpm_factor", v)}
-              min={0.1}
-              max={1}
-              step={0.05}
-              hint={t("admin.readingTime.codeFactorHint")}
-            />
-          </CardContent>
-        </Card>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Button
+              onClick={() => parsed.success && save.mutate(parsed.data)}
+              disabled={save.isPending || !parsed.success || !canSave}
+            >
+              {save.isPending ? t("admin.saving") : t("admin.save")}
+            </Button>
+          </div>
+        </>
       )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("admin.readingTime.preview")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="rt-sample-pl">{t("admin.readingTime.samplePl")}</Label>
-              <Textarea
-                id="rt-sample-pl"
-                rows={5}
-                value={samplePl}
-                onChange={(e) => setSamplePl(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="rt-sample-en">{t("admin.readingTime.sampleEn")}</Label>
-              <Textarea
-                id="rt-sample-en"
-                rows={5}
-                value={sampleEn}
-                onChange={(e) => setSampleEn(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="grid max-w-xs gap-1.5">
-            <Label htmlFor="rt-sample-images">{t("admin.readingTime.sampleImages")}</Label>
-            <Input
-              id="rt-sample-images"
-              type="number"
-              min={0}
-              max={100}
-              value={sampleImages}
-              onChange={(e) => setSampleImages(Math.max(0, Number(e.target.value) || 0))}
-            />
-          </div>
-          <div
-            className="flex flex-wrap gap-6 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm"
-            role="status"
-            aria-live="polite"
-          >
-            <span>
-              <strong>PL:</strong>{" "}
-              {t("admin.readingTime.previewValue", {
-                min: preview.pl.minutes,
-                words: preview.pl.words,
-              })}
-            </span>
-            <span>
-              <strong>EN:</strong>{" "}
-              {t("admin.readingTime.previewValue", {
-                min: preview.en.minutes,
-                words: preview.en.words,
-              })}
-            </span>
-            {!draft.enabled && (
-              <span className="text-muted-foreground">{t("admin.readingTime.disabledNote")}</span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="flex items-center justify-end gap-2">
-        <Button onClick={save} disabled={busy || !parsed.success}>
-          {busy ? t("admin.saving") : t("admin.save")}
-        </Button>
-      </div>
     </div>
   );
 }

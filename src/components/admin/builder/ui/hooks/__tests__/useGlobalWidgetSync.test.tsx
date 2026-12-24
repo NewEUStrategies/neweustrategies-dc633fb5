@@ -25,6 +25,14 @@ const push = vi.hoisted(() =>
   vi.fn<(id: string, data: GlobalWidgetData) => Promise<boolean>>(async () => true),
 );
 
+const auth = vi.hoisted(() => ({ roles: ["editor"] as string[] }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, roles: auth.roles, user: null }),
+}));
+const toastError = vi.hoisted(() => vi.fn<(message: string) => void>());
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
+
 vi.mock("@/lib/builder/globalWidgetsAdmin", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/builder/globalWidgetsAdmin")>();
   return { ...actual, pushGlobalWidgetData: push };
@@ -83,6 +91,8 @@ function setup(initial: BuilderDocument) {
 }
 
 beforeEach(() => {
+  auth.roles = ["editor"];
+  toastError.mockClear();
   push.mockClear();
 });
 
@@ -211,5 +221,40 @@ describe("useGlobalWidgetSync - usuwanie i odmontowanie", () => {
     // z historii cofania - musi znosić każdy kształt, jaki tam trafi.
     setup(broken as unknown as BuilderDocument);
     await waitFor(() => expect(push).not.toHaveBeenCalled());
+  });
+});
+
+describe("useGlobalWidgetSync - prawo zapisu", () => {
+  it("autor: zmiana nie idzie ani do bazy, ani na kanwę, a komunikat pada raz na widget", async () => {
+    // Kanwa pokazująca zmianę, której baza nie przyjmie, obiecuje autorowi
+    // wygląd strony, jakiego czytelnik nigdy nie zobaczy.
+    auth.roles = ["author"];
+    const { rerender, client, unmount } = setup(docWith(widget("w1", "g1", "przed")));
+    rerender({ doc: docWith(widget("w1", "g1", "krok 1")) });
+    rerender({ doc: docWith(widget("w1", "g1", "krok 2")) });
+    unmount();
+
+    expect(push).not.toHaveBeenCalled();
+    expect(client.getQueryData(globalWidgetKey("g1"))).toBeUndefined();
+    expect(toastError.mock.calls).toEqual([["builder.ops.globalEditRefused"]]);
+  });
+
+  it("odrzucony zapis redakcji mówi o tym i przywraca na kanwie wersję z bazy", async () => {
+    push.mockResolvedValueOnce(false);
+    const { rerender, client } = setup(docWith(widget("w1", "g1", "przed")));
+    const spy = vi.spyOn(client, "invalidateQueries");
+    rerender({ doc: docWith(widget("w1", "g1", "po")) });
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("builder.ops.globalSyncErr"), {
+      timeout: 3000,
+    });
+    expect(spy).toHaveBeenCalledWith({ queryKey: globalWidgetKey("g1") });
+  });
+
+  it("udany zapis nie pokazuje żadnego komunikatu", async () => {
+    const { rerender } = setup(docWith(widget("w1", "g1", "przed")));
+    rerender({ doc: docWith(widget("w1", "g1", "po")) });
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

@@ -12,7 +12,8 @@ const { bulkSpy, modSpy, rows } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/comments/api", () => ({
-  fetchAdminComments: async () => rows,
+  ADMIN_COMMENTS_PAGE_SIZE: 50,
+  fetchAdminComments: async () => ({ rows, total: rows.length, page: 1 }),
   bulkModerateComments: bulkSpy,
   moderateComment: modSpy,
 }));

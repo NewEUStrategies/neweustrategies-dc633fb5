@@ -140,32 +140,38 @@ export function useGlobalWidgets() {
     [invalidate, tenantId],
   );
 
-  /** `true` przy powodzeniu; odmowa NIE unieważnia cache. */
+  /**
+   * `true` przy powodzeniu; odmowa NIE unieważnia cache. Zero wierszy to też
+   * odmowa: widget globalny zmienia administrator lub redaktor, a RLS odfiltrowuje
+   * wiersz autorowi bez błędu.
+   */
   const rename = useCallback(
     async (id: string, name: string): Promise<boolean> => {
       if (!tenantId) return false;
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("builder_global_widgets")
         .update({ name })
         .eq("id", id)
-        .eq("tenant_id", tenantId);
-      if (error) return false;
+        .eq("tenant_id", tenantId)
+        .select("id");
+      if (error || !data?.length) return false;
       invalidate();
       return true;
     },
     [invalidate, tenantId],
   );
 
-  /** `true` przy powodzeniu; odmowa NIE unieważnia cache. */
+  /** `true` przy powodzeniu; odmowa (także zero wierszy) NIE unieważnia cache. */
   const remove = useCallback(
     async (id: string): Promise<boolean> => {
       if (!tenantId) return false;
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("builder_global_widgets")
         .delete()
         .eq("id", id)
-        .eq("tenant_id", tenantId);
-      if (error) return false;
+        .eq("tenant_id", tenantId)
+        .select("id");
+      if (error || !data?.length) return false;
       invalidate();
       return true;
     },
@@ -188,6 +194,7 @@ export function useGlobalWidgets() {
  * Persist the synchronized payload of a global widget (builder auto-sync).
  * `tenantId` pochodzi z sesji wołającego (`useCurrentTenantId`, jak lista);
  * bez niego zapis nie leci, a filtr domyka `tenant_id` obok `id`.
+ * `false` także wtedy, gdy RLS nie zmieniło żadnego wiersza.
  */
 export async function pushGlobalWidgetData(
   id: string,
@@ -195,11 +202,13 @@ export async function pushGlobalWidgetData(
   tenantId: string | null,
 ): Promise<boolean> {
   if (!tenantId) return false;
-  const { error } = await supabase
+  const { data: written, error } = await supabase
     .from("builder_global_widgets")
     .update({ data: toJson(data) })
     .eq("id", id)
-    .eq("tenant_id", tenantId);
-  if (!error) emitWidgetCacheInvalidate();
-  return !error;
+    .eq("tenant_id", tenantId)
+    .select("id");
+  const saved = !error && Boolean(written?.length);
+  if (saved) emitWidgetCacheInvalidate();
+  return saved;
 }

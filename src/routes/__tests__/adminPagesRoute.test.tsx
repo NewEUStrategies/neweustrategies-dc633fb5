@@ -28,7 +28,7 @@
 //   6. LOKALNA DOBA W KOSZU. Daty z pola były czytane jako północ UTC, więc
 //      w Warszawie zakres „usunięto od/do” przesuwał się o 1-2 h.
 //   7. BŁĄD ODCZYTU NIE UDAJE PUSTKI. Po błędzie zapytania lista mówiła
-//      „Brak stron” albo „Brak wyników dla filtrów”.
+//      „Nie ma jeszcze żadnych stron” albo „Brak wyników dla filtrów”.
 //   8. STRONA GŁÓWNA CZEKA NA USTAWIENIA. Bez wczytanej sekcji „reading” klik
 //      zapisywał wartości domyślne: liczbę wpisów na stronie i widoczność dla
 //      wyszukiwarek witryny celowo ukrytej.
@@ -129,10 +129,10 @@ vi.mock("@/components/admin/hooks/useTenantAuthors", async (importOriginal) => (
   ...(await importOriginal<typeof import("@/components/admin/hooks/useTenantAuthors")>()),
   useTenantAuthors: () => ({ data: h.authors }),
 }));
-// Zakładki tematów i import z WordPressa mają własne testy; tutaj są tylko
+// Filtr tematów i import z WordPressa mają własne testy; tutaj są tylko
 // sąsiadami listy i ciągnęłyby własne zapytania.
-vi.mock("@/components/admin/molecules/TopicTabs", () => ({
-  TopicTabs: ({ onChange }: { onChange: (v: string) => void }) => (
+vi.mock("@/components/admin/molecules/TopicFilter", () => ({
+  TopicFilter: ({ onChange }: { onChange: (v: string) => void }) => (
     <>
       <button type="button" onClick={() => onChange("other")}>
         temat: inne
@@ -656,19 +656,21 @@ describe("lista stron - operacje zbiorcze poza koszem", () => {
   });
 
   it("potwierdzone przeniesienie zbiorcze niesie WSZYSTKIE zaznaczone identyfikatory", async () => {
-    // Droga jest dwustopniowa: pasek pyta o same elementy, trasa - o kosz.
-    // Zgubienie identyfikatorów w którymkolwiek kroku kasuje nie te strony.
+    // Pytanie jest JEDNO i mówi prawdę: wcześniej pasek ostrzegał „nie można
+    // cofnąć”, a zaraz po nim lista pytała o kosz.
     await setup([page(), page({ id: "p2", slug: "kontakt" })]);
     selectAll();
     await waitFor(() => expect(bulkBar().textContent).toContain("2"));
     fireEvent.click(
       within(bulkBar()).getByRole("button", { name: /usuń zaznaczone|delete selected/i }),
     );
-    fireEvent.click(confirmButton());
-    await waitFor(() => expect(screen.getByRole("alertdialog")).toBeInTheDocument());
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/kosza/);
+    expect(dialog).not.toHaveTextContent(/nie można cofnąć|trwale/i);
     fireEvent.click(confirmButton());
 
     await waitFor(() => expect(h.serverCalls).toHaveLength(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(h.serverCalls[0]).toMatchObject({
       fn: "bulkDeletePages",
       payload: { data: { ids: ["p1", "p2"] } },
@@ -722,7 +724,7 @@ describe("lista stron - stany puste", () => {
   it("pusty widok mówi „brak stron”", async () => {
     h.viewCount = 0;
     await setup([], 0);
-    expect(screen.getByText(/Brak stron|No pages/i)).toBeInTheDocument();
+    expect(screen.getByText(/żadnych stron|No pages/i)).toBeInTheDocument();
   });
 
   it("odfiltrowany widok mówi „brak wyników”, a nie „brak stron”", async () => {
@@ -769,7 +771,7 @@ describe("lista stron - metadane karty", () => {
     // AGENTS.md: prywatne ekrany admina noszą tytuł sekcji, nie ogólny tytuł panelu.
     expect(routeHead(Route as AnyRoute).meta).toEqual(
       expect.arrayContaining([
-        { title: "Pages | New European Strategies" },
+        { title: "Strony | New European Strategies" },
         { name: "robots", content: "noindex, nofollow" },
       ]),
     );
@@ -783,7 +785,7 @@ describe("lista stron - błąd odczytu", () => {
     await setup([]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("permission denied for table pages");
-    expect(screen.queryByText(/Brak stron|Brak wyników/i)).toBeNull();
+    expect(screen.queryByText(/żadnych stron|Brak wyników/i)).toBeNull();
   });
 
   it("awaria pomocniczego RPC publikacji NIE blokuje listy", async () => {
@@ -800,7 +802,7 @@ describe("lista stron - błąd odczytu", () => {
     const Component = (Route as AnyRoute).options.component as () => ReactNode;
     render(<Component />, { wrapper });
 
-    expect(await screen.findByText(/Brak stron/)).toBeInTheDocument();
+    expect(await screen.findByText(/żadnych stron/)).toBeInTheDocument();
     expect(screen.getByText(/^0 stron$/)).toBeInTheDocument();
   });
 });
@@ -948,8 +950,8 @@ describe("lista stron - strona poza zbiorem wyników", () => {
 });
 
 describe("lista stron - liczniki", () => {
-  it("operacja na liście unieważnia LICZNIKI zakładek tematów", async () => {
-    // Zakładki tematów mają własny klucz; bez unieważnienia „Wszystkie (10)”
+  it("operacja na liście unieważnia LICZNIKI filtra tematów", async () => {
+    // Filtr tematów ma własny klucz; bez unieważnienia „Wszystkie (10)”
     // zostaje po przeniesieniu strony do kosza.
     await setup([page()]);
     const topicKey = ["admin-pages-topic-slugs", "tenant-1", "active"];
@@ -1110,10 +1112,7 @@ describe("lista stron - porażka KAŻDEJ operacji podaje powód i niczego nie ud
         fireEvent.click(
           within(bulkBar()).getByRole("button", { name: /usuń zaznaczone|delete selected/i }),
         );
-        fireEvent.click(confirmButton());
-        await waitFor(() =>
-          expect(screen.getByRole("alertdialog")).toHaveTextContent(/kosza 2 stron/),
-        );
+        expect(screen.getByRole("alertdialog")).toHaveTextContent(/kosza 2 stron/);
         fireEvent.click(confirmButton());
       },
     },

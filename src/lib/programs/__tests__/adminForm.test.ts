@@ -19,11 +19,19 @@
 // dowodzą testy tras - tam żyją wywołania `field.text("...")`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SetStateAction } from "react";
+import { QueryClient } from "@tanstack/react-query";
 
-const h = vi.hoisted(() => ({ toastError: vi.fn() }));
+const h = vi.hoisted(() => ({ toastError: vi.fn(), rename: vi.fn() }));
+vi.mock("@/lib/content/slugRename.functions", () => ({ renameContentSlug: h.rename }));
 vi.mock("sonner", () => ({ toast: { error: h.toastError, success: vi.fn() } }));
 
-import { PROGRAM_SLUG_PATTERN, bindDraft, writeOrToast } from "@/lib/programs/adminForm";
+import {
+  PROGRAM_SLUG_PATTERN,
+  bindDraft,
+  renameProgramOrToast,
+  writeOrToast,
+} from "@/lib/programs/adminForm";
+import { writeRejectedMessage } from "@/lib/content/confirmedWrite";
 
 interface Draft {
   name: string;
@@ -110,7 +118,10 @@ describe("bindDraft - reguły zapisu pól", () => {
 describe("writeOrToast - reakcja panelu na wynik zapisu", () => {
   it("odmowa bazy: toast z komunikatem BAZY i `false`", async () => {
     const saved = await writeOrToast(
-      Promise.resolve({ error: { message: "new row violates row-level security policy" } }),
+      Promise.resolve({
+        data: null,
+        error: { message: "new row violates row-level security policy" },
+      }),
     );
 
     expect(saved).toBe(false);
@@ -118,8 +129,46 @@ describe("writeOrToast - reakcja panelu na wynik zapisu", () => {
   });
 
   it("sukces: `true` i ŻADNEGO toastu błędu", async () => {
-    expect(await writeOrToast(Promise.resolve({ error: null }))).toBe(true);
+    expect(await writeOrToast(Promise.resolve({ data: [{ id: "p1" }], error: null }))).toBe(true);
     expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it.each([[[]], [null]])(
+    "zero zmienionych wierszy (%j) to ODMOWA, choć baza nie zgłosiła błędu",
+    async (data) => {
+      // RLS filtruje wiersz po cichu: UPDATE/DELETE bez prawa kończy się
+      // `error: null` i zerem wierszy. Panel meldował wtedy „Zapisano".
+      expect(await writeOrToast(Promise.resolve({ data, error: null }))).toBe(false);
+      expect(h.toastError).toHaveBeenCalledWith(writeRejectedMessage());
+    },
+  );
+});
+
+describe("renameProgramOrToast - adres zmienia serwer, bo tylko on zostawi 301", () => {
+  const before = { id: "p1", slug: "klimat" };
+
+  it("ten sam slug nie woła serwera i nie zatrzymuje zapisu", async () => {
+    expect(await renameProgramOrToast(new QueryClient(), before, "klimat")).toBe(true);
+    expect(h.rename).not.toHaveBeenCalled();
+  });
+
+  it("nowy slug idzie do serwera, a czytelnicy programu tracą stary cache", async () => {
+    h.rename.mockResolvedValue({ slug: "polityka-klimatu", changed: true });
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, "invalidateQueries");
+
+    expect(await renameProgramOrToast(qc, before, "polityka-klimatu")).toBe(true);
+    expect(h.rename).toHaveBeenCalledWith({
+      data: { kind: "program", id: "p1", slug: "polityka-klimatu" },
+    });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["programs"] });
+  });
+
+  it("odmowa serwera (np. zajęty slug) zatrzymuje zapis i mówi dlaczego", async () => {
+    h.rename.mockRejectedValue(new Error("duplicate key value"));
+
+    expect(await renameProgramOrToast(new QueryClient(), before, "zajety")).toBe(false);
+    expect(h.toastError).toHaveBeenCalledWith("duplicate key value");
   });
 });
 

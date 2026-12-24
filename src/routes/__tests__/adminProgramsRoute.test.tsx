@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
   confirmAnswer: true,
   confirmCalls: [] as Record<string, unknown>[],
   toastSuccess: vi.fn(),
+  rename: vi.fn(async (_input: { data: unknown }) => ({ slug: "", changed: true })),
   toastError: vi.fn(),
 }));
 
@@ -48,6 +49,7 @@ vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18n
 vi.mock("@/lib/i18n-experts", () => ({ ensureI18n: () => undefined }));
 vi.mock("@/lib/i18n-admin-programs", () => ({ ensureI18n: () => undefined }));
 vi.mock("@/lib/i18n-programs", () => ({ ensureI18n: () => undefined }));
+vi.mock("@/lib/content/slugRename.functions", () => ({ renameContentSlug: h.rename }));
 vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
 vi.mock("@/lib/appDialogs", () => ({
   confirmDialog: (request: Record<string, unknown>) => {
@@ -69,9 +71,9 @@ vi.mock("@/integrations/supabase/client", async () => {
   return {
     supabase: {
       from: db.from,
-      rpc: async (name: string) => {
+      rpc: (name: string) => {
         h.rpcNames.push(name);
-        return { data: h.users, error: null };
+        return rpcRows({ data: h.users, error: null });
       },
     },
   };
@@ -123,6 +125,7 @@ vi.mock("@/components/ui/dialog", async () => {
   };
 });
 
+import { rpcRows } from "@/test/rpcRows";
 import { ok, fail } from "@/test/supabaseChain";
 import { renderRoute, routeMeta } from "@/test/routeHarness";
 import { PROGRAM_ROW_READERS } from "@/lib/programs/adminForm";
@@ -170,6 +173,12 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const slugField = () => screen.getByLabelText("Slug");
 
 /** Klika kosz w wierszu programu (jedyny kosz na liście). */
+/** Zapis kończy się `.select(...)`, więc odczyt poznajemy po braku mutacji. */
+const isWrite = (chain: { has(method: string): boolean }): boolean =>
+  ["insert", "update", "upsert", "delete"].some((method) => chain.has(method));
+/** Potwierdzony zapis: baza oddaje zmieniony wiersz. */
+const WRITTEN = [{ id: "row-1" }];
+
 function clickRowTrash(): void {
   const trash = screen.getAllByRole("button").find((b) => b.querySelector("svg.lucide-trash-2"));
   if (!trash) throw new Error("test: brak przycisku usunięcia w wierszu programu");
@@ -185,7 +194,7 @@ beforeEach(() => {
   h.confirmCalls = [];
   db().reset();
   db().setResponse("programs", (chain) => (chain.has("select") ? ok([program()]) : ok([])));
-  db().setResponse("program_members", () => ok([]));
+  db().setResponse("program_members", (chain) => (isWrite(chain) ? ok(WRITTEN) : ok([])));
   db().setResponse("profiles", () => ok([]));
 });
 
@@ -417,9 +426,36 @@ describe("admin.programs - zapis programu", () => {
     ).toBe(false);
   });
 
+  it("zmiana sluga jedzie przez serwer (301), zanim zapiszą się pozostałe pola", async () => {
+    await mount();
+    await screen.findByText("Polityka klimatu");
+    fireEvent.click(button("edit"));
+    await screen.findByRole("dialog");
+    fireEvent.change(slugField(), { target: { value: "klimat-i-energia" } });
+    fireEvent.click(button("adminPrograms.dialog.save"));
+
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
+    expect(h.rename).toHaveBeenCalledWith({
+      data: { kind: "program", id: PROGRAM_ID, slug: "klimat-i-energia" },
+    });
+  });
+
+  it("zapis, który nie zmienił żadnego wiersza, nie zamyka okna i nie chwali", async () => {
+    db().setResponse("programs", (chain) => (isWrite(chain) ? ok([]) : ok([program()])));
+    await mount();
+    await screen.findByText("Polityka klimatu");
+    fireEvent.click(button("edit"));
+    await screen.findByRole("dialog");
+    fireEvent.click(button("adminPrograms.dialog.save"));
+
+    await waitFor(() => expect(h.toastError).toHaveBeenCalled());
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("błąd bazy przy zapisie NIE zamyka okna i nie chwali", async () => {
     db().setResponse("programs", (chain) =>
-      chain.has("select") ? ok([program()]) : fail("test: odmowa polityki RLS", "42501"),
+      isWrite(chain) ? fail("test: odmowa polityki RLS", "42501") : ok([program()]),
     );
     await mount();
     await screen.findByText("Polityka klimatu");

@@ -136,7 +136,7 @@ describe("updatePage", () => {
     admin.setResponse("pages", ok(pageRow(opts.existing)));
     client.db.setResponse("pages", entityTable(opts.pages));
     client.db.setResponse("content_revisions", revisionsTable(opts.revisions));
-    client.db.setResponse("redirects", ok(null));
+    admin.setResponse("redirects", ok(null));
     if (opts.paths) {
       const queue = [...opts.paths];
       client.setRpc("page_full_path", () => ok(queue.length > 1 ? queue.shift() : queue[0]));
@@ -256,6 +256,25 @@ describe("updatePage", () => {
     );
   });
 
+  it("termin zaplanowanej strony przesuwa tylko osoba z prawem publikacji", async () => {
+    const existing = { status: "scheduled" as const, publish_at: "2026-09-01T10:00:00+00:00" };
+    const autor = scene({ existing, canPublish: false });
+    await expect(call(autor, { publish_at: "2020-01-01T00:00:00.000Z" })).rejects.toThrow(
+      "only an administrator can change the publish date",
+    );
+    expect(autor.db.chainsFor("pages").filter((c) => c.has("update"))).toHaveLength(0);
+
+    // Ta sama chwila w innym zapisie (autozapis treści) nie jest zmianą terminu.
+    const tresc = scene({ existing, canPublish: false });
+    await expect(
+      call(tresc, { status: "scheduled", publish_at: "2026-09-01T10:00:00.000Z", title_pl: "A" }),
+    ).resolves.toMatchObject({ ok: true });
+
+    const publikujacy = scene({ existing, canPublish: true });
+    await call(publikujacy, { publish_at: "2026-09-05T10:00:00.000Z" });
+    expect(savedPatch(publikujacy.db).publish_at).toBe("2026-09-05T10:00:00.000Z");
+  });
+
   it("zapis bez zmiany statusu nie pyta o prawo publikacji", async () => {
     const client = scene({ existing: { status: "published", published_at: BASE_TS } });
     await call(client, { title_pl: "A", status: "published" });
@@ -322,7 +341,7 @@ describe("updatePage", () => {
       paths: ["o-nas/zespol", "instytut/zespol"],
     });
     await call(client, { slug: "zespol", parent_id: OTHER_PARENT_ID });
-    const rows = client.db
+    const rows = admin
       .chainsFor("redirects")
       .find((c) => c.has("upsert"))
       ?.argsOf("upsert")?.[0];
@@ -359,7 +378,7 @@ describe("updatePage", () => {
   it("SZKIC nie zostawia przekierowania (stary adres nigdy nie był publiczny)", async () => {
     const client = scene({ paths: ["o-nas/zespol", "instytut/zespol"] });
     await call(client, { slug: "zespol" });
-    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
     expect(client.rpcCalls.filter((c) => c.fn === "page_full_path")).toHaveLength(0);
   });
 
@@ -369,7 +388,7 @@ describe("updatePage", () => {
       paths: [null],
     });
     await call(client, { slug: "zespol" });
-    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
   });
 
   it("cel nierozwiązywalny po zapisie nie tworzy reguły z pustym celem", async () => {
@@ -379,7 +398,7 @@ describe("updatePage", () => {
       paths: ["o-nas/zespol", null],
     });
     await expect(call(client, { slug: "zespol" })).resolves.toMatchObject({ ok: true });
-    expect(client.db.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(0);
+    expect(admin.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(0);
     warn.mockRestore();
   });
 
@@ -389,7 +408,7 @@ describe("updatePage", () => {
       existing: { status: "published", published_at: BASE_TS },
       paths: ["o-nas/zespol", "instytut/zespol"],
     });
-    client.db.setResponse("redirects", (chain) =>
+    admin.setResponse("redirects", (chain) =>
       chain.has("upsert") ? fail("redirects denied") : ok(null),
     );
     await expect(call(client, { slug: "zespol" })).resolves.toMatchObject({ ok: true });
@@ -403,7 +422,7 @@ describe("updatePage", () => {
       paths: ["o-nas/zespol", "zespol"],
     });
     await call(client, { parent_id: null });
-    expect(client.db.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(1);
+    expect(admin.chainsFor("redirects").filter((c) => c.has("upsert"))).toHaveLength(1);
   });
 
   it("ten SAM rodzic w patchu nie jest przeniesieniem", async () => {
@@ -412,7 +431,7 @@ describe("updatePage", () => {
       paths: ["o-nas/zespol", "o-nas/zespol"],
     });
     await call(client, { parent_id: PARENT_PAGE_ID });
-    expect(client.db.chainsFor("redirects")).toHaveLength(0);
+    expect(admin.chainsFor("redirects")).toHaveLength(0);
   });
 
   it("audyt: publikacja to page.publish, każdy inny zapis to page.update", async () => {
@@ -822,7 +841,7 @@ describe("updatePage - strona testowa publiczna tylko z noindex", () => {
     admin.setResponse("pages", ok(pageRow(existing)));
     client.db.setResponse("pages", entityTable());
     client.db.setResponse("content_revisions", revisionsTable());
-    client.db.setResponse("redirects", ok(null));
+    admin.setResponse("redirects", ok(null));
     if (paths) {
       const queue = [...paths];
       client.setRpc("page_full_path", () => ok(queue.length > 1 ? queue.shift() : queue[0]));

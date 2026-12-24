@@ -76,25 +76,25 @@ function Authors() {
   const countsQ = useQuery({
     queryKey: ["admin-authors-posts", tenantId, authorIds],
     enabled: !!usersQ.data,
-    queryFn: async () => {
-      const counts = new Map<string, number>();
-      if (authorIds.length > 0) {
-        const { data: postRows, error } = await supabase
-          .from("posts")
-          .select("author_id")
-          .eq("tenant_id", tenantId)
-          .in("author_id", authorIds)
-          .eq("status", "published")
-          .is("deleted_at", null);
-        if (error) throw error;
-        for (const row of postRows ?? []) {
-          const key = (row as { author_id: string | null }).author_id ?? "";
-          if (!key) continue;
-          counts.set(key, (counts.get(key) ?? 0) + 1);
-        }
-      }
-      return Object.fromEntries(counts);
-    },
+    // Liczy baza (indeks `idx_posts_author_published`), nie pobrane wiersze:
+    // PostgREST oddaje najwyżej 1000 wierszy, więc suma z listy zaniżała wynik.
+    queryFn: async () =>
+      Object.fromEntries(
+        await Promise.all(
+          authorIds.map(async (id): Promise<[string, number]> => {
+            const { count, error } = await supabase
+              .from("posts")
+              .select("id", { count: "exact", head: true })
+              .eq("tenant_id", tenantId)
+              .eq("author_id", id)
+              .eq("status", "published")
+              .is("deleted_at", null);
+            if (error) throw error;
+            if (count === null) throw new Error("posts count missing");
+            return [id, count];
+          }),
+        ),
+      ),
   });
   // Profile changes must be reflected even when the number of users is unchanged.
   const rows = useMemo<AuthorRow[]>(

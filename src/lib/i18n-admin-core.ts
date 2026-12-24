@@ -89,9 +89,8 @@ export const adminCorePl = {
       categoryColors: "Kolory kategorii",
     },
     categoryColors: {
-      title: "Kolory pigułek kategorii",
-      subtitle:
-        "Przypisz kolor tła pigułki dla każdej głównej kategorii. Kolor jest używany w nagłówkach wpisów i w overlayach. Wybieraj barwy poza żółtym.",
+      title: "Kolory kategorii",
+      subtitle: "Kolor pigułki kategorii w nagłówkach wpisów i na zdjęciach. Nie używaj żółtego.",
       column: {
         preview: "Podgląd",
         name: "Nazwa",
@@ -104,6 +103,7 @@ export const adminCorePl = {
       saved: "Kolory kategorii zapisane",
       saveError: "Nie udało się zapisać kolorów",
       reset: "Przywróć rekomendowany",
+      unsaved: "Niezapisana zmiana",
     },
     analyticsSettings: {
       title: "Analityka",
@@ -1474,9 +1474,8 @@ export const adminCoreEn = {
       categoryColors: "Category colors",
     },
     categoryColors: {
-      title: "Category badge colors",
-      subtitle:
-        "Assign a badge background color for each core category. The color is used in post headers and overlays. Avoid yellow hues.",
+      title: "Category colors",
+      subtitle: "Category badge color in post headers and on images. Avoid yellow.",
       column: {
         preview: "Preview",
         name: "Name",
@@ -1489,6 +1488,7 @@ export const adminCoreEn = {
       saved: "Category colors saved",
       saveError: "Failed to save colors",
       reset: "Restore recommended",
+      unsaved: "Unsaved change",
     },
     analyticsSettings: {
       title: "Analytics",
@@ -1565,8 +1565,7 @@ export const adminCoreEn = {
       createError: "Failed to create the popup",
       duplicated: "Popup duplicated",
       duplicateError: "Failed to duplicate the popup",
-      loadError:
-        "The popup list could not be loaded. Active popups are still shown to readers.",
+      loadError: "The popup list could not be loaded. Active popups are still shown to readers.",
       deleted: "Popup deleted",
       confirmDelete: 'Delete popup "{{name}}"?',
       loading: "Loading…",

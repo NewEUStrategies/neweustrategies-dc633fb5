@@ -104,7 +104,7 @@ describe("MediaInfoPanel - metadane", () => {
 
     setupPanel(file({ mime_type: "application/pdf", filename: "raport.pdf" }));
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByText("📄")).toBeInTheDocument();
+    expect(document.querySelector("svg.lucide-file-text")).toBeInTheDocument();
   });
 
   it("podgląd używa alt-tekstu, a bez niego - nazwy pliku", () => {
@@ -292,7 +292,17 @@ describe("MediaUsageList - lista użyć", () => {
   it("tłumaczy KAŻDY obszar użycia - serwer oddaje je neutralnie językowo", () => {
     // `where` przychodzi z serwera jako stabilne klucze; brak tłumaczenia
     // pokazałby użytkownikowi „builder" i „blocks" w polskim panelu.
-    const areas = ["cover", "excerpt", "content", "builder", "blocks", "layout"] as const;
+    const areas = [
+      "cover",
+      "og",
+      "audio",
+      "logo",
+      "excerpt",
+      "content",
+      "builder",
+      "blocks",
+      "layout",
+    ] as const;
     render(
       <MediaUsageList isLoading={false} error={null} items={[usage({ where: [...areas] })]} />,
     );
