@@ -91,7 +91,9 @@ vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError
 // `donate.admin.*` bylo w store; podmieniony zostaje wylacznie `ensureI18n`,
 // bo jego wywolanie jest osobnym przedmiotem dowodu.
 vi.mock("@/lib/i18n-admin-donations", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/i18n-admin-donations")>("@/lib/i18n-admin-donations");
+  const actual = await vi.importActual<typeof import("@/lib/i18n-admin-donations")>(
+    "@/lib/i18n-admin-donations",
+  );
   return { ...actual, ensureI18n: h.ensureI18n };
 });
 vi.mock("@/lib/stripe", () => ({ getStripeEnvironmentSafe: h.stripeEnv }));
