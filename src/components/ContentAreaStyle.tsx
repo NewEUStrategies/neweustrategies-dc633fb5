@@ -27,8 +27,6 @@ function num(px: number | null | undefined, fallback: string) {
  * tekstu, także rozdzielonymi niewidoczną granicą zajawki z WordPressa; pusty
  * blok (`data-block-empty`: białe znaki, `&nbsp;`, `<br>`) znika i nie dokłada
  * drugiego odstępu. Widget `text` buildera: preflight zeruje marginesy `<p>`.
- * Komentarze CSS zostają tutaj, nie w szablonie - bramka wagi dokumentu liczy
- * bajty komentarzy w `<style>` (`inlineCssCommentBytes`).
  */
 const BLOCK_SPACING_CSS = `:is(.blocks-content, .cms-flow) > :is([data-block-type], .read-more, .page-break) + [data-block-type] { margin-top: var(--cms-paragraph-spacing); }
 .blocks-content [data-block-empty] { display: none; }
@@ -59,6 +57,16 @@ function contentAreaCss(s: PostLayoutSettings): string {
   const linkLine = s.hyperlink_underline === false ? "none" : "underline";
 
   // `.single-post-content` to treść HTML sprzed edytorów, `.post-content` - jej podgląd.
+  //
+  // Komentarze stoją tutaj, bo te w szablonie jechałyby w dokumencie do czytelnika:
+  // - obraz: klasa `object-*` znaczy, że wypełnia ramkę bloku (awatar, slajd, tło,
+  //   „przed/po”), a wymiary podaje sam blok;
+  // - `.cms-block-image`: obraz wyższy niż limit zwęża pole razem ze sobą, inaczej
+  //   atrybut `width` trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki;
+  // - `.awpa-avatar`: zewnętrzne shortcode awatarów (np. WP Author Profile) nie
+  //   rozpychają układu;
+  // - odstęp mają tu tylko akapity: listy i cytaty biorą go z tokenów motywu
+  //   (`--sp-list`, `--sp-blockquote`), żeby nie było dwóch źródeł prawdy.
   const rules = `
 :root, .light { --pc-link: ${linkLight}; --pc-underline: ${underlineLight}; }
 .dark { --pc-link: ${linkDark}; --pc-underline: ${underlineDark}; }
@@ -69,19 +77,11 @@ function contentAreaCss(s: PostLayoutSettings): string {
 .single-post-content figure.wide,
 .single-post-content figure.is-wide,
 .single-post-content img.wide { max-width: ${num(s.wide_align_max_width, "1600px")}; margin-left: auto; margin-right: auto; }
-/* Klasa "object-*" = obraz wypełnia ramkę bloku (awatar, slajd, tło, "przed/po"),
-   a wymiary podaje sam blok. */
 :is(.post-content, .blocks-content, .single-post-content) img:where(:not([class*="object-"])) { max-width: 100%; height: auto; max-height: 50vh; }
-/* Obraz wyższy niż limit: pole zwęża się razem z nim. Inaczej atrybut "width"
-   trzyma całą szerokość, a zaokrąglenie i cień obejmują puste boki. */
 @supports (width: calc(1px * attr(width type(<number>)))) {
   .blocks-content .cms-block-image[width][height] { max-width: min(100%, calc(50vh * attr(width type(<number>)) / attr(height type(<number>)))); }
 }
-/* Zewnętrzne shortcode awatarów (np. WP Author Profile) nie powinny rozpychać
-   layoutu - ograniczamy je do standardowego rozmiaru avatara. */
 .blocks-content .awpa-avatar, .post-content .awpa-avatar, .single-post-content .awpa-avatar { max-width: 80px !important; max-height: 80px !important; }
-/* Tylko akapity - odstępy list i cytatów pochodzą z tokenów motywu
-   (--sp-list / --sp-blockquote), żeby nie było dwóch źródeł prawdy. */
 .post-content p, .blocks-content p${ARTICLE_TEXT_ONLY}, .single-post-content p { margin-bottom: ${s.paragraph_spacing_rem || 1.5}rem; }
 :root { --cms-paragraph-spacing: ${s.paragraph_spacing_rem || 1.5}rem; }
 ${BLOCK_SPACING_CSS}

@@ -80,6 +80,7 @@ import {
   type SocialHoverPlan,
 } from "./socialHover";
 import { SocialMailIcon } from "./socialGlyphs";
+import { WidgetStyleSheet } from "./widgetStyleSheets";
 
 import { DeferredFrame } from "@/components/atoms/DeferredFrame";
 // ImageWidget zostaje eager: renderuje logo w chrome i obrazy nad zgięciem
@@ -759,7 +760,7 @@ export function renderSimpleWidget(
         rowColor: safeWidgetColor(c.rowHoverColor),
         iconColor: safeWidgetColor(c.hoverIconColor),
       };
-      // Arkusz o zasięgu instancji: jedna reguła obsługuje hover, fokus i
+      // Arkusz ustawień: jedna reguła obsługuje hover, fokus i
       // wymuszony podgląd hovera w panelu buildera. Klasa narzędziowa nie
       // wystarczy - kafelek trzyma kolor w atrybucie `style`, więc kolor ikony
       // na hoverze musi iść z arkusza, z `!important`.
@@ -770,7 +771,9 @@ export function renderSimpleWidget(
           "--sb-grad": socialHoverGradient(hoverPlan, k) ?? "none",
           "--sb-ico-h": socialHoverIconColor(hoverPlan, k) ?? "currentColor",
         }) as CSSProperties;
-      const hoverCssTag = hoverSheet ? <style>{hoverSheet.css}</style> : null;
+      const hoverCssTag = hoverSheet ? (
+        <WidgetStyleSheet name={hoverSheet.uid} css={hoverSheet.css} />
+      ) : null;
 
       // Newsletter jest wierszem listy jak każda platforma - ta sama ikona w
       // kafelku, separator, etykieta i CTA - żeby nie odstawał wyglądem.

@@ -695,16 +695,10 @@ function EditResourceDialog({
                 onChange={onPick}
                 disabled={busy}
                 aria-label={t("adminLibrary.chooseReplacementFile")}
-                className="block w-full min-w-0 flex-1 text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50"
+                className="block w-full min-w-0 flex-1 text-sm text-muted-foreground file:mr-3 file:h-(--form-field-height) file:rounded-[6px] file:border-0 file:bg-primary file:px-3 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50"
               />
               {pendingFile && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={cancelReplacement}
-                  disabled={busy}
-                >
+                <Button type="button" variant="ghost" onClick={cancelReplacement} disabled={busy}>
                   {t("adminLibrary.keepCurrentFile")}
                 </Button>
               )}

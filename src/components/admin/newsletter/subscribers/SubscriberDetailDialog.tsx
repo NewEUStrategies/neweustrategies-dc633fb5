@@ -279,5 +279,5 @@ function StatusBadge({ status }: { status: string }) {
       : status === "pending"
         ? "bg-brand/10 text-brand-ink dark:text-brand"
         : "bg-muted text-muted-foreground";
-  return <span className={`text-[11px] px-2 py-0.5 rounded font-medium ${style}`}>{status}</span>;
+  return <span className={`text-[11px] px-2 py-0.5 rounded-[6px] font-medium ${style}`}>{status}</span>;
 }

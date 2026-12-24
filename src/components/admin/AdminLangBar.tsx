@@ -18,7 +18,7 @@ export function AdminLangBar() {
     <div
       role="group"
       aria-label={t("admin.language")}
-      className="fixed top-3 right-3 z-50 inline-flex items-center rounded-[6px] border border-border bg-card/90 p-0.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/70"
+      className="fixed top-3 right-3 z-50 inline-flex items-center rounded-[6px] border border-border bg-card/70 p-0.5 shadow-sm backdrop-blur"
     >
       <button
         type="button"

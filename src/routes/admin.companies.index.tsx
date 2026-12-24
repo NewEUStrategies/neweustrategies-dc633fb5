@@ -757,10 +757,7 @@ function Cell({ row, col, lang }: { row: CompanyRow; col: CompanyColumnKey; lang
       );
     case "branch":
       return row.branch ? (
-        <Badge
-          variant="secondary"
-          className="rounded-md bg-secondary/60 px-2 py-0.5 text-[11px] font-normal"
-        >
+        <Badge variant="secondary" className="bg-secondary/60 px-2 py-0.5 text-[11px] font-normal">
           {row.branch}
         </Badge>
       ) : (
@@ -920,7 +917,7 @@ function CountPill({ value, tone }: { value: number; tone: "sky" | "amber" }) {
   };
   return (
     <span
-      className={`inline-flex min-w-[28px] items-center justify-center rounded px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}
+      className={`inline-flex min-w-[28px] items-center justify-center rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}
     >
       {value}
     </span>

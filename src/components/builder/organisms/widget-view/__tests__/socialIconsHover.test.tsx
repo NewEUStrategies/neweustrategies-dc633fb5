@@ -41,8 +41,10 @@ const LINKS: WidgetContent = {
   youtube: "https://youtube.com/@nes",
 };
 
+/** Arkusz tego widgetu: React trzyma go w `<head>`, raz na dokument, pod nazwą klasy kontenera. */
 const sheet = (container: HTMLElement): string =>
-  [...container.querySelectorAll("style")].map((s) => s.textContent ?? "").join("");
+  document.head.querySelector(`style[data-href="${/sbw-\w+/.exec(container.innerHTML)?.[0]}"]`)
+    ?.textContent ?? "";
 
 const plan = (over: Partial<SocialHoverPlan> = {}): SocialHoverPlan => ({
   mode: "brand",
@@ -139,14 +141,15 @@ describe("social-icons - hover jest ustawieniem, w obu układach", () => {
       hoverIconMode: "custom",
       hoverIconColor: "expression(alert(1))",
     });
-    expect(container.innerHTML).not.toContain("javascript:");
-    expect(container.innerHTML).not.toContain("expression(");
+    const output = container.innerHTML + sheet(container);
+    expect(output).not.toContain("javascript:");
+    expect(output).not.toContain("expression(");
   });
 
   it("nie generuje arkusza, gdy hover nie zmienia niczego", () => {
     expect(socialHoverStyle(plan({ mode: "none", iconMode: "keep" }))).toBeNull();
     const container = paint({ ...LINKS, layout: "list", rowHover: "none", hoverIconMode: "keep" });
-    expect(container.querySelector("style")).toBeNull();
+    expect(container.innerHTML).not.toContain("sbw-");
   });
 });
 
@@ -163,6 +166,13 @@ describe("social-icons - podgląd hovera w panelu używa tej samej reguły", () 
     const container = paint({ ...LINKS, layout: "list" });
     const { uid } = socialHoverStyle(plan())!;
     expect((container.firstElementChild as HTMLElement).className).toContain(uid);
+  });
+
+  it("dwa takie same widgety na stronie wypisują arkusz raz", () => {
+    paint({ ...LINKS, layout: "list" });
+    paint({ ...LINKS, layout: "list" });
+    const { uid } = socialHoverStyle(plan())!;
+    expect(document.querySelectorAll(`style[data-href="${uid}"]`)).toHaveLength(1);
   });
 
   it("zmiana ustawienia zmienia arkusz (podgląd nie może zostać w tyle)", () => {

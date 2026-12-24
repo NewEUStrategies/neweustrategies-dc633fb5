@@ -28,6 +28,7 @@ import { readFileSync, readdirSync } from "node:fs";
 // (`vite` -> `postcss ^8.5`), tak jak lightningcss w `viteChunkParity.test.ts`.
 import { parse, type Declaration, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
+import { ADMIN_SOURCES } from "../../../../scripts/lib/adminCssPlugin";
 import { buildImportGraph } from "../moduleImportGraph";
 
 /** Wzorzec wartości deklaracji: wyrażenie regularne albo dopasowanie składniowe (`tokenVars`). */
@@ -154,12 +155,51 @@ const SOCIAL_RULES: readonly RequiredRule[] = [
   },
 ];
 
+/** Podgląd Theme Design: miniatura i „Czytaj więcej” (`LivePreviewStage`, `ReadMoreSection`). */
+const THUMB_RULES: readonly RequiredRule[] = [
+  {
+    selector: ".cms-thumb",
+    declarations: {
+      "border-radius": tokenVar("--td-thumb-radius"),
+      "aspect-ratio": tokenVar("--td-thumb-ratio"),
+      "box-shadow": tokenVar("--td-thumb-shadow"),
+    },
+  },
+];
+const READ_MORE_RULES: readonly RequiredRule[] = [
+  {
+    selector: ".cms-read-more",
+    declarations: {
+      color: tokenVar("--td-rm-color"),
+      background: tokenVar("--td-rm-bg"),
+      "border-radius": tokenVar("--td-rm-radius"),
+      padding: tokenVars("--td-rm-py", "--td-rm-px"),
+      "font-weight": tokenVar("--td-rm-weight"),
+      "text-transform": tokenVar("--td-rm-transform"),
+    },
+  },
+  {
+    selector: ".cms-read-more:hover",
+    declarations: { color: tokenVar("--td-rm-bg"), background: tokenVar("--td-rm-color") },
+  },
+];
+
 const FAMILIES: readonly AdminOnlyFamily[] = [
   {
     name: "cms-social / cms-social__btn (podgląd ikon społecznościowych w Theme Design)",
     sheetRules: SOCIAL_RULES,
     // `cms-social-list` to inna, publiczna rodzina (normalizeRichHtmlRules) - nie pasuje.
     emitted: /(?<![\w-])cms-social(?:__btn|__)?(?=["'`\s}]|\$\{)/,
+  },
+  {
+    name: "cms-thumb (podgląd miniatury w Theme Design)",
+    sheetRules: THUMB_RULES,
+    emitted: /["'`\s]cms-thumb(?=["'`\s])/,
+  },
+  {
+    name: "cms-read-more (podgląd „Czytaj więcej” w Theme Design)",
+    sheetRules: READ_MORE_RULES,
+    emitted: /["'`\s]cms-read-more(?=["'`\s])/,
   },
 ];
 
@@ -465,6 +505,23 @@ describe("reguły wyłącznie panelowe (S4) pasują tylko do markupu tras /admin
     const entries = entriesReaching(emittersOf(family), importers);
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.filter((path) => !isAdminRouteFile(path))).toEqual([]);
+  });
+
+  it("plik ze wspólnego katalogu wyłączony ze skanu publicznego ładują tylko trasy /admin", () => {
+    const publicSheet = readFileSync("src/styles.css", "utf8");
+    expect(
+      ADMIN_SOURCES.filter((p) => !publicSheet.includes(`@source not "../src/${p}";`)),
+    ).toEqual([]);
+    const excluded = ADMIN_SOURCES.filter(
+      (pattern) => pattern.endsWith(".ts") || pattern.endsWith(".tsx"),
+    ).flatMap((pattern) => {
+      const [, head, names, tail] = /^([^{]*)\{(.+)\}(.*)$/.exec(pattern) ?? [, pattern, "", ""];
+      return names ? names.split(",").map((name) => `src/${head}${name}${tail}`) : [`src/${head}`];
+    });
+    expect(excluded.filter((path) => !files.includes(path))).toEqual([]);
+    expect(entriesReaching(excluded, importers).filter((path) => !isAdminRouteFile(path))).toEqual(
+      [],
+    );
   });
 
   it("trasa /admin linkuje arkusz panelu", () => {

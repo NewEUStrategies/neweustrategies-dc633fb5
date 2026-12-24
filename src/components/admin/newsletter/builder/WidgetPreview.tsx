@@ -294,7 +294,7 @@ export function WidgetPreview({ widget, lang }: { widget: NlWidget | null; lang:
         <div className={"flex " + wrapAlign}>
           <span
             className={
-              "inline-flex items-center justify-center px-4 py-2 rounded text-sm font-medium " +
+              "inline-flex items-center justify-center px-4 py-2 rounded-[6px] text-sm font-medium " +
               (widget.fullWidth ? "w-full" : "")
             }
             style={{
@@ -325,7 +325,7 @@ export function WidgetPreview({ widget, lang }: { widget: NlWidget | null; lang:
             </span>
           </div>
           <span
-            className="text-[10px] px-2 py-1 rounded font-medium shrink-0"
+            className="text-[10px] px-2 py-1 rounded-[6px] font-medium shrink-0"
             style={{
               backgroundColor: widget.accent ?? "var(--primary)",
               color: "var(--primary-foreground)",

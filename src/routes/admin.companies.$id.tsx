@@ -463,7 +463,7 @@ function AdminCompanyDetailPage() {
           <h1 className="text-xl font-semibold leading-tight">{c.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
             {c.branch && (
-              <Badge variant="secondary" className="rounded px-2 py-0.5 text-[11px] font-normal">
+              <Badge variant="secondary" className="px-2 py-0.5 text-[11px] font-normal">
                 {c.branch}
               </Badge>
             )}

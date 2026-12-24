@@ -105,7 +105,7 @@ export function ClubDocumentRow({
               {meta.map((part) => (
                 <li
                   key={part}
-                  className="rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground"
+                  className="rounded-[6px] border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground"
                 >
                   {part}
                 </li>

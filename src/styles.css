@@ -1,8 +1,17 @@
 @import "tailwindcss" source(none);
 @source "../src";
+/* Pliki panelu: katalogi `/admin` i te ze wspólnych katalogów, które ładuje
+   wyłącznie panel. Ich klasy trafiają do `admin-styles.css`; ta sama lista stoi
+   w `scripts/lib/adminCssPlugin.ts` (pilnuje `adminOnlyStyleRules.test.ts`). */
 @source not "../src/components/admin/**";
 @source not "../src/routes/admin*";
 @source not "../src/lib/admin/**";
+@source not "../src/components/clubs/organisms/{ClubElementsGallery,ClubThreadList}.tsx";
+@source not "../src/components/mobile/bottomBar/{BottomBarTab,MobileBottomBarView}.tsx";
+@source not "../src/components/molecules/{BulkActionBar,LinkedItemsCard,PresenceIndicator,ReputationMeter}.tsx";
+@source not "../src/components/patterns/PatternPicker.tsx";
+@source not "../src/components/ui/{alert,breadcrumb,datetime-picker,sheet}.tsx";
+@source not "../src/lib/careers/recruitmentLayer.ts";
 @source not "../src/**/*.{test,spec}.{ts,tsx}";
 /* Test fixtures contain illustrative snippets such as arbitrary Tailwind
    values with an ellipsis placeholder. They are not application content and
@@ -2214,45 +2223,6 @@ span[data-unread-badge][data-unread-badge][data-unread-badge][data-unread-badge]
   margin-bottom: var(--td-bh-mb, 16px);
   line-height: 1.2;
 }
-.cms-thumb {
-  border-radius: var(--td-thumb-radius, 8px);
-  aspect-ratio: var(--td-thumb-ratio, 16/9);
-  box-shadow: var(--td-thumb-shadow, none);
-  overflow: hidden;
-}
-.cms-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition:
-    transform 0.35s ease,
-    opacity 0.35s ease;
-}
-.cms-thumb:hover img {
-  transform: scale(1.05);
-}
-.cms-read-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--td-rm-bg, transparent);
-  /* Fallback = atrament marki: tekst/obrys na tle strony musi przechodzić AA;
-     nadpisania z CMS (--td-rm-*) nadal wygrywają. */
-  color: var(--td-rm-color, var(--brand-ink));
-  border: 1px solid var(--td-rm-border, var(--brand-ink));
-  border-radius: var(--td-rm-radius, 6px);
-  padding: var(--td-rm-py, 8px) var(--td-rm-px, 16px);
-  font-weight: var(--td-rm-weight, 600);
-  text-transform: var(--td-rm-transform, none);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
-}
-.cms-read-more:hover {
-  background: var(--td-rm-color, var(--brand-ink));
-  color: var(--td-rm-bg, var(--background));
-}
 .cms-meta-info {
   display: inline-flex;
   align-items: center;
@@ -2926,36 +2896,6 @@ select option {
 [data-own-color].text-brand-foreground {
   --own-color: var(--brand-foreground);
 }
-[data-own-color]
-  :is(
-    [data-own-surface],
-    .builder-search-widget .input-group,
-    .bg-card,
-    .bg-card\/50,
-    .bg-card\/60,
-    .bg-card\/80,
-    .bg-card\/95,
-    .bg-background,
-    .bg-background\/50,
-    .bg-background\/60,
-    .bg-background\/70,
-    .bg-background\/80,
-    .bg-background\/85,
-    .bg-background\/90,
-    .bg-background\/95,
-    .bg-popover,
-    .bg-popover\/95,
-    .bg-foreground
-  ):not([data-own-color]) {
-  --own-color: initial;
-  --own-heading: initial;
-  --own-muted: initial;
-  --foreground: var(--page-foreground);
-  --muted-foreground: var(--page-muted-foreground);
-  --muted: var(--page-muted);
-  --border: var(--page-border);
-  --slider-arrow-ink: var(--page-foreground);
-}
 @layer utilities {
   :where(
     [data-own-color]
@@ -2980,6 +2920,14 @@ select option {
         .bg-foreground
       ):not([data-own-color])
   ) {
+    --own-color: initial;
+    --own-heading: initial;
+    --own-muted: initial;
+    --foreground: var(--page-foreground);
+    --muted-foreground: var(--page-muted-foreground);
+    --muted: var(--page-muted);
+    --border: var(--page-border);
+    --slider-arrow-ink: var(--page-foreground);
     color: var(--foreground);
   }
 }
@@ -6186,15 +6134,6 @@ textarea::placeholder {
   -webkit-tap-highlight-color: transparent;
 }
 
-.lang-switch,
-.lang-switch *,
-.lang-switch *::before,
-.lang-switch *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
 /* MARTWY KOD USUNIĘTY 2026-09-21: pigułka-przełącznik (`__container`,
    `__circle-container`, `__flag-container`, `__flag`) wraz z zasilającymi ją
    zmiennymi. MECHANIZM: jedynym komponentem noszącym klasę `.lang-switch`
@@ -7172,12 +7111,14 @@ html {
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Mobilny przełącznik języka "taśma": hover / focus / tap odsłania język
-   docelowy, przesuwając pionowy tor o jedną wysokość okna. */
-.lang-switch {
-  --ls-h: 34px;
+   docelowy, przesuwając pionowy tor o jedną z dwóch pozycji. Wysokość podaje
+   miejsce użycia (`[--ls-h:…]`), żeby przełącznik był równy sąsiednim
+   przyciskom; 34 px to wartość domyślna. */
+.lang-switch__window,
+.lang-switch__item {
+  height: var(--ls-h, 34px);
 }
 .lang-switch__window {
-  height: var(--ls-h);
   overflow: hidden;
 }
 .lang-switch__track {
@@ -7186,11 +7127,10 @@ html {
   transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .lang-switch__item {
-  height: var(--ls-h);
   flex: none;
 }
 .lang-switch:is(:hover, :focus-visible, :active) .lang-switch__track {
-  transform: translateY(calc(-1 * var(--ls-h)));
+  transform: translateY(-50%);
 }
 @media (prefers-reduced-motion: reduce) {
   .lang-switch__track {

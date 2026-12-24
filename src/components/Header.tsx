@@ -311,7 +311,7 @@ const HeaderInner = memo(function HeaderInner({ adPageType = "all", isHome = fal
             />
           </AppLink>
           <div className="flex items-center gap-2 justify-self-end">
-            <LangReelSwitcher label={t("mobileDrawer.language")} />
+            <LangReelSwitcher label={t("mobileDrawer.language")} className="[--ls-h:40px]" />
             <button
               type="button"
               onClick={() => setOpen(true)}

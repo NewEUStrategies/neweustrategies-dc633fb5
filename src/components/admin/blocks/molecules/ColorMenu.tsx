@@ -70,7 +70,7 @@ function CustomColor({ value = "", onPick }: { value?: string; onPick: (color: s
       ref={input}
       type="color"
       defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : "#111111"}
-      className="h-7 w-9 cursor-pointer rounded border border-border bg-transparent p-0.5"
+      className="h-7 w-9 cursor-pointer rounded-[6px] border border-border bg-transparent p-0.5"
     />
   );
 }

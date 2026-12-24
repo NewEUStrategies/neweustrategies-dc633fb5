@@ -367,7 +367,7 @@ function AdminCrmDetailPage() {
         <span className="text-[13px] font-medium">{displayName}</span>
         <div className="ml-auto flex items-center gap-2">
           <span
-            className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-medium ${STAGE_STYLE[lead.stage]}`}
+            className={`inline-flex h-6 items-center rounded-[6px] px-2 text-[11px] font-medium ${STAGE_STYLE[lead.stage]}`}
           >
             {lead.stage}
           </span>

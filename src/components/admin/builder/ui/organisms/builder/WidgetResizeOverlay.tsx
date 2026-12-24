@@ -257,7 +257,7 @@ export function WidgetResizeOverlay({ containerRef, widgetId, name, device, onRe
       ))}
       {liveH !== null && (
         <div
-          className="absolute -translate-x-1/2 rounded bg-foreground px-2 text-[11px] font-medium leading-5 tabular-nums text-background shadow-sm"
+          className="absolute -translate-x-1/2 rounded-[6px] bg-foreground px-2 text-[11px] font-medium leading-5 tabular-nums text-background shadow-sm"
           style={{ left: rect.left + rect.width / 2, top: rect.top + rect.height + 12 }}
         >
           {height} px

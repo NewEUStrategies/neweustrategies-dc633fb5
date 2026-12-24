@@ -628,7 +628,7 @@ function BrandingPane({
             <p className="mt-1 text-lg font-semibold">Aa Bb Cc 1234</p>
             <div className="mt-3 flex gap-2">
               <span
-                className="rounded-md px-3 py-1 text-xs font-medium"
+                className="rounded-[6px] px-3 py-1 text-xs font-medium"
                 style={{ background: accent, color: "#fff" }}
               >
                 {t("adminOrganizations.accentButton")}

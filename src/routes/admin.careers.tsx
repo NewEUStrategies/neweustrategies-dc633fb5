@@ -779,7 +779,7 @@ function AdminCareersPage() {
                   </p>
                   {m.pipeline && (
                     <span
-                      className={`mt-1 inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${
+                      className={`mt-1 inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
                         CAREER_STAGE_STYLE[m.pipeline.stage]
                       }`}
                     >
@@ -796,7 +796,7 @@ function AdminCareersPage() {
                   )}
                   {m.pipeline && isInCandidatePool(m.pipeline) && (
                     <span
-                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
+                      className={`ml-1 mt-1 inline-flex h-4 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${CAREER_STAGE_STYLE.screening}`}
                     >
                       {L.poolUntil.replace(
                         "{date}",
@@ -837,7 +837,7 @@ function AdminCareersPage() {
                     )}
                     {current.pipeline && (
                       <span
-                        className={`inline-flex h-5 items-center rounded px-1.5 text-[10px] font-medium ${
+                        className={`inline-flex h-5 items-center rounded-[6px] px-1.5 text-[10px] font-medium ${
                           CAREER_STAGE_STYLE[current.pipeline.stage]
                         }`}
                       >

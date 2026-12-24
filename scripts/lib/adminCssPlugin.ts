@@ -2,7 +2,18 @@ import { Scanner } from "@tailwindcss/oxide";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
 
-const ADMIN_SOURCES = ["components/admin/**", "routes/admin*", "lib/admin/**"];
+/** Pliki panelu. Te same wzorce wyklucza ze skanu publicznego `src/styles.css`. */
+export const ADMIN_SOURCES = [
+  "components/admin/**",
+  "routes/admin*",
+  "lib/admin/**",
+  "components/clubs/organisms/{ClubElementsGallery,ClubThreadList}.tsx",
+  "components/mobile/bottomBar/{BottomBarTab,MobileBottomBarView}.tsx",
+  "components/molecules/{BulkActionBar,LinkedItemsCard,PresenceIndicator,ReputationMeter}.tsx",
+  "components/patterns/PatternPicker.tsx",
+  "components/ui/{alert,breadcrumb,datetime-picker,sheet}.tsx",
+  "lib/careers/recruitmentLayer.ts",
+];
 const TEST_SOURCES = ["**/__tests__/**", "**/*.{test,spec}.{ts,tsx}", "test/**"];
 
 /** Emit only utilities absent from the shared stylesheet. Both surfaces use

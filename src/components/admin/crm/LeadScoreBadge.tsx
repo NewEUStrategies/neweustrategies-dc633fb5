@@ -31,7 +31,7 @@ export function LeadScoreBadge({
   const label = SCORE_BAND_LABELS[lang][band];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded text-[11px] font-medium tabular-nums ${BAND_CLASS[band]}`}
+      className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium tabular-nums ${BAND_CLASS[band]}`}
       title={label}
       aria-label={`Lead score ${score} (${label})`}
     >

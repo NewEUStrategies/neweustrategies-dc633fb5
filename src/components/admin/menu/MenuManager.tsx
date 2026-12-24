@@ -520,7 +520,7 @@ function MenuNode({
               </span>
               {isMegaLike ? (
                 <span
-                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[6px]"
                   style={{
                     background: "color-mix(in oklab, var(--brand) 14%, transparent)",
                     color: "var(--brand)",
