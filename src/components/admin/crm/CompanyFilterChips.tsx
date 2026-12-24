@@ -226,7 +226,7 @@ function Chip({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`inline-flex h-7 items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-(--form-field-height) items-center gap-1.5 rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
             active
               ? "border-primary/40 bg-primary/10 text-primary"
               : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground"

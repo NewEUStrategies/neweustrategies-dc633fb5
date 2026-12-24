@@ -676,7 +676,7 @@ function MenuNode({
                 />
               </Field>
               <Field label={t("admin.menu.icon")}>
-                <div className="h-8 flex items-center">
+                <div className="h-(--form-field-height) flex items-center">
                   <LucideIconPicker
                     value={item.icon}
                     onChange={(name) => onUpdate(item.local_id, { icon: name ?? "" })}
@@ -856,7 +856,6 @@ function MegaColumnsEditor({
                     onChange={(name) =>
                       onChange(updateMegaLink(config, idx, li, { icon: name ?? "" }))
                     }
-                    className="h-7"
                     placeholder="Ikona"
                   />
                   <Input

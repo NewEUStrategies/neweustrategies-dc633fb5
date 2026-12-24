@@ -306,10 +306,10 @@ export function WxrUploadPanel({ existingPages, onImported, onClose }: Props) {
                 ? `Wybrane: ${selected.size} / ${selectableCount}`
                 : `Selected: ${selected.size} / ${selectableCount}`}
             </span>
-            <Button size="sm" variant="ghost" onClick={selectAll} className="h-6 px-2 text-xs">
+            <Button variant="ghost" onClick={selectAll} className="px-2 text-xs">
               {lang === "pl" ? "Wszystkie" : "All"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={selectNone} className="h-6 px-2 text-xs">
+            <Button variant="ghost" onClick={selectNone} className="px-2 text-xs">
               {lang === "pl" ? "Żadne" : "None"}
             </Button>
             <span className="text-emerald-700 dark:text-emerald-300">

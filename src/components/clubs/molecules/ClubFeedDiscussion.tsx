@@ -370,7 +370,7 @@ export function ClubFeedDiscussionComposer({
         <Button
           type="button"
           size="sm"
-          className="h-10 shrink-0 gap-1.5 rounded-lg px-3"
+          className="h-10 shrink-0 gap-1.5 px-3"
           disabled={!canSubmit}
           onClick={() => {
             textareaRef.current?.focus();

@@ -458,7 +458,6 @@ export function EventSpeakerCreateDialog({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-9 rounded-[6px]"
                     aria-label={t("adminCommunityEvents.speakers.create.photoRemove")}
                     onClick={() => set("photoUrl", "")}
                   >

@@ -39,7 +39,7 @@ import {
 import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { formatDate, formatDateAttr } from "@/lib/i18n/format";
 import { useNowMs } from "@/lib/time/useNowMs";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import {
   authorDisplayWithoutTitle,
   authorLabelText,
@@ -421,22 +421,13 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
           className="shrink-0 overflow-hidden rounded-full bg-muted ring-2 ring-background"
           style={{ width: cardAvatarPx, height: cardAvatarPx }}
         >
-          {a.avatarUrl ? (
-            <img
-              // Serwerowy resize do realnego boku (1x/2x/3x) - inaczej
-              // przeglądarka skaluje oryginał 1600 px i twarz robi się miękka.
-              src={buildAvatarSrc(safeImageUrl(a.avatarUrl), cardAvatarPx)}
-              srcSet={buildAvatarSrcSet(safeImageUrl(a.avatarUrl), cardAvatarPx) || undefined}
-              alt={a.name}
-              width={cardAvatarPx}
-              height={cardAvatarPx}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <UserIcon className="w-full h-full p-3 text-muted-foreground" />
-          )}
+          <PersonPhoto
+            src={safeImageUrl(a.avatarUrl)}
+            px={cardAvatarPx}
+            alt={a.name}
+            className="w-full h-full object-cover"
+            fallback={<UserIcon className="w-full h-full p-3 text-muted-foreground" />}
+          />
         </div>
       )}
       <div className={centered ? "min-w-0" : "flex-1 min-w-0"}>

@@ -211,7 +211,7 @@ function FileAttachmentRow({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
+          className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
           disabled={url === undefined}
           onClick={() => {
             if (url !== undefined) {
@@ -266,7 +266,7 @@ function PostMenu({ onDelete }: { onDelete: () => void }) {
         type="button"
         variant="ghost"
         size="icon"
-        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+        className="h-8 w-8 text-muted-foreground hover:text-foreground"
         aria-label={t("club.post.menu")}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}

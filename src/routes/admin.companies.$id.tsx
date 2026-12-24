@@ -378,7 +378,7 @@ function AdminCompanyDetailPage() {
                 variant="outline"
                 onClick={() => syncMembers.mutate()}
                 disabled={syncMembers.isPending}
-                className="h-8 gap-1.5 rounded-[6px] text-[12px]"
+                className="h-8 gap-1.5 text-[12px]"
               >
                 <Users className="h-3.5 w-3.5" aria-hidden />
                 {t("Synchronizuj członków", "Sync members")}
@@ -397,7 +397,7 @@ function AdminCompanyDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-1.5 rounded-[6px] text-[12px] text-destructive"
+                    className="h-8 gap-1.5 text-[12px] text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
                     {t("Usuń", "Delete")}

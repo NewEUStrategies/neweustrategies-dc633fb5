@@ -549,7 +549,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
+      <Button onClick={() => setOpen(true)}>
         <Plus className="w-4 h-4 mr-1" />
         {t("adminCommunity.qa.newSession")}
       </Button>

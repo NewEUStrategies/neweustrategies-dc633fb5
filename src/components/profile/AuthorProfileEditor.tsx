@@ -511,7 +511,6 @@ export function AuthorProfileEditor({ userId, tenantId, mode }: AuthorProfileEdi
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     onClick={() => setData({ ...data, avatar_url: null })}
                   >
                     {t("common.remove")}

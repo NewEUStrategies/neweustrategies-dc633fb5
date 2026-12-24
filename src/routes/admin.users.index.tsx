@@ -987,7 +987,7 @@ function UserActionsMenu({
             type="button"
             size="icon"
             variant="ghost"
-            className="h-8 w-8 rounded-[6px]"
+            className="h-8 w-8"
             aria-label={t("adminUsers.moreActions")}
             title={t("adminUsers.moreActions")}
           >

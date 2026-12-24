@@ -175,14 +175,14 @@ export function MembershipWelcome({ mode = "activated" }: { mode?: WelcomeMode }
         )}
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <Button asChild className="h-12 rounded-[6px]">
+          <Button asChild className="h-12">
             <Link to="/">{copy.explore}</Link>
           </Button>
-          <Button asChild variant="outline" className="h-12 rounded-[6px]">
+          <Button asChild variant="outline" className="h-12">
             <Link to="/profile">{copy.profile}</Link>
           </Button>
           {canUpgrade ? (
-            <Button asChild variant="ghost" className="h-12 rounded-[6px]">
+            <Button asChild variant="ghost" className="h-12">
               <Link to="/pricing">{copy.upgrade}</Link>
             </Button>
           ) : null}

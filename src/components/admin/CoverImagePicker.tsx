@@ -201,10 +201,9 @@ export function CoverImagePicker({
         actions={
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             onClick={() => setPickerOpen(true)}
-            className="h-8 text-xs"
+            className="text-xs"
           >
             <ImageIcon className="w-3.5 h-3.5 mr-1" />
             {t("admin.posts.coverLibrary")}

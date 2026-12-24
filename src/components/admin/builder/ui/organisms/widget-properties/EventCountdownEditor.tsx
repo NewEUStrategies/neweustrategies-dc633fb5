@@ -89,7 +89,7 @@ export function EventCountdownEditor({
                 instantFromWallClock(e.target.value, SITE_TIME_ZONE)?.iso ?? "",
               )
             }
-            className="h-8 text-xs"
+            className="text-xs"
           />
         </PropField>
       )}

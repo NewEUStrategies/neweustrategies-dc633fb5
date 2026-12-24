@@ -249,7 +249,7 @@ export function ExpertRequestDialog({ open, onOpenChange, prefill }: ExpertReque
                 type="button"
                 variant="outline"
                 size="sm"
-                className="self-start rounded-[6px]"
+                className="self-start"
                 onClick={() => setQuestions([...questions, ""])}
               >
                 <Plus className="mr-1 h-3.5 w-3.5" />
@@ -302,7 +302,7 @@ export function ExpertRequestDialog({ open, onOpenChange, prefill }: ExpertReque
                 type="button"
                 variant="outline"
                 size="sm"
-                className="self-start rounded-[6px]"
+                className="self-start"
                 onClick={() => setExternalLinks([...externalLinks, ""])}
               >
                 <Plus className="mr-1 h-3.5 w-3.5" />
@@ -323,15 +323,10 @@ export function ExpertRequestDialog({ open, onOpenChange, prefill }: ExpertReque
           </Link>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="rounded-[6px]"
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("expertRequest.cancel")}
             </Button>
-            <Button type="submit" disabled={!canSubmit || send.isPending} className="rounded-[6px]">
+            <Button type="submit" disabled={!canSubmit || send.isPending}>
               {send.isPending ? t("expertRequest.sending") : t("expertRequest.submit")}
             </Button>
           </DialogFooter>

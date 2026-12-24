@@ -216,7 +216,6 @@ export function PreviewMePanel({ slug }: { slug: string }) {
               type="button"
               variant="outline"
               size="sm"
-              className="rounded-[6px]"
               onClick={() => setPublicView((value) => !value)}
             >
               {publicView ? (

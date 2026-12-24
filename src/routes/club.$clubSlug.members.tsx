@@ -215,7 +215,7 @@ function ClubMembersRoute() {
           {/* Kompetencje mają własny ekran - tam są filtrem i wyszukiwarką,
               a nie ozdobą przy nazwisku. Skład odpowiada na "kto należy",
               katalog na "kto się na czym zna". */}
-          <Button asChild variant="outline" size="sm" className="mt-4 rounded-lg">
+          <Button asChild variant="outline" size="sm" className="mt-4">
             <Link to="/club/$clubSlug/experts" params={{ clubSlug }}>
               <GraduationCap className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
               {t("club.network.roster.toExperts")}

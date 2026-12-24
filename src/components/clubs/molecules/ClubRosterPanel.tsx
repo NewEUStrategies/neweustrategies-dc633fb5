@@ -127,7 +127,7 @@ export function ClubExpertiseEditor({
         <Button
           type="button"
           size="sm"
-          className="h-8 flex-1 rounded-lg"
+          className="h-8 flex-1"
           disabled={save.isPending}
           onClick={() =>
             save.mutate(draft, {
@@ -149,7 +149,7 @@ export function ClubExpertiseEditor({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-8 rounded-lg"
+            className="h-8"
             onClick={onDone}
             disabled={save.isPending}
           >
@@ -233,7 +233,7 @@ export function ClubRosterPanel({
           type="button"
           variant="ghost"
           size="sm"
-          className="mt-2 h-7 w-full justify-start gap-1.5 rounded-lg px-1.5 text-[11px] text-muted-foreground"
+          className="mt-2 h-7 w-full justify-start gap-1.5 px-1.5 text-[11px] text-muted-foreground"
           onClick={() => setEditing(true)}
         >
           <Settings2 className="h-3 w-3 shrink-0" aria-hidden="true" />

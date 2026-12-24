@@ -242,7 +242,7 @@ function ClubHub() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 shrink-0 rounded-[6px]"
+                  className="h-9 shrink-0"
                   onClick={() => setProposeOpen(true)}
                 >
                   <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />

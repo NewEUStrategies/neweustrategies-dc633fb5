@@ -138,7 +138,6 @@ export function DateField({
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9"
       />
     </FieldFrame>
   );

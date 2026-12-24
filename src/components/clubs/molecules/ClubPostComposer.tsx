@@ -502,7 +502,7 @@ export function ClubPostComposer({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 rounded-lg px-2 text-xs"
+            className="h-8 gap-1.5 px-2 text-xs"
             disabled={busy}
             title={sizesHint}
             onClick={() => pick("image")}
@@ -516,7 +516,7 @@ export function ClubPostComposer({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 rounded-lg px-2 text-xs"
+            className="h-8 gap-1.5 px-2 text-xs"
             disabled={busy}
             onClick={() => pick("video")}
             data-testid="club-post-pick-video"
@@ -529,7 +529,7 @@ export function ClubPostComposer({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 rounded-lg px-2 text-xs"
+            className="h-8 gap-1.5 px-2 text-xs"
             disabled={busy}
             title={t("club.post.mediaHint")}
             aria-label={t("club.post.addMedia")}
@@ -548,7 +548,7 @@ export function ClubPostComposer({
         <Button
           type="button"
           size="sm"
-          className="h-8 gap-1.5 rounded-lg px-3 text-xs"
+          className="h-8 gap-1.5 px-3 text-xs"
           disabled={busy || (body.trim() === "" && media.length === 0)}
           aria-describedby={showTarget ? targetId : undefined}
           onClick={submit}

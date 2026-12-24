@@ -124,7 +124,7 @@ function DayFields({ item: day, onChange, lang }: ItemEditorProps) {
             const date = e.target.value;
             onChange((current) => ({ ...current, date }));
           }}
-          className="h-8 text-xs"
+          className="text-xs"
         />
       </PropField>
       <ItemList
@@ -173,7 +173,7 @@ function SessionFields({ item: session, onChange, lang }: ItemEditorProps) {
           const value = e.target.value;
           onChange((current) => ({ ...current, [key]: value }));
         }}
-        className="h-8 text-xs"
+        className="text-xs"
       />
     </PropField>
   );

@@ -11,12 +11,14 @@
 --   3. tekst widoczny wchodzi niezależnie od głębokości: listy, nazwy kolumn, „/mies.",
 --      treść w HTML i oba języki;
 --   4. publiczna wyszukiwarka: słowo z ukrytego bloku nic nie znajduje, z widocznego znajduje;
---   5. przeliczenie indeksu (treść migracji) nie zmienia daty aktualizacji wpisu.
+--   5. przeliczenie indeksu (treść migracji) nie zmienia daty aktualizacji wpisu;
+--   6. wpis przełączony na inny edytor jest w indeksie z treścią tego edytora, a dawna treść
+--      wraca dopiero, gdy nowy dokument jest pusty.
 --
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(14);
+SELECT plan(18);
 
 -- ── 1. Ukryte elementy ───────────────────────────────────────────────────────
 SELECT is(
@@ -101,10 +103,10 @@ INSERT INTO public.tenants (id, slug, name, domain) VALUES
 INSERT INTO public.pages (id, tenant_id, slug) VALUES
   ('d1000000-0000-0000-0000-0000000000d0', 'd1000000-0000-0000-0000-0000000000aa', 'widoczny-home');
 INSERT INTO public.posts (id, slug, status, tenant_id, parent_page_id, title_pl, title_en,
-                          blocks_data, published_at, updated_at) VALUES
+                          editor, blocks_data, published_at, updated_at) VALUES
   ('d1000000-0000-0000-0000-0000000000e1', 'wt-wpis', 'published',
    'd1000000-0000-0000-0000-0000000000aa', 'd1000000-0000-0000-0000-0000000000d0',
-   'Wpis z blokami', 'Block post',
+   'Wpis z blokami', 'Block post', 'blocks',
    '{"pl":{"blocks":[
       {"id":"a","type":"paragraph","data":{"html":"<p>Jawne zxqwidoczne</p>"}},
       {"id":"b","type":"paragraph","data":{"html":"Tajne zxqukryte"},"style":{"hidden":true}}]}}',
@@ -136,6 +138,36 @@ SELECT ok(
   (SELECT updated_at > now() - interval '1 minute' FROM public.posts
     WHERE id = 'd1000000-0000-0000-0000-0000000000e1'),
   'zwykły zapis nadal ustawia datę aktualizacji'
+);
+
+-- ── 6. Zmiana edytora ────────────────────────────────────────────────────────
+CREATE FUNCTION pg_temp.indexed(_word text) RETURNS boolean LANGUAGE sql AS $$
+  SELECT search_vector @@ to_tsquery('simple', _word) FROM public.posts
+   WHERE id = 'd1000000-0000-0000-0000-0000000000e1'
+$$;
+UPDATE public.posts SET content_pl = '<p>Dawne zxqhtml</p>', builder_data =
+  '{"sections":[{"kind":"section","children":[{"type":"text","content":{"html_pl":"zxqkreator"}}]}]}'
+ WHERE id = 'd1000000-0000-0000-0000-0000000000e1';
+SELECT is(
+  ARRAY[pg_temp.indexed('zxqwidoczne'), pg_temp.indexed('zxqkreator'), pg_temp.indexed('zxqhtml')],
+  ARRAY[true, false, false],
+  'CMS Gutenberg: w indeksie są bloki, bez treści z dwóch pozostałych edytorów'
+);
+UPDATE public.posts SET editor = 'builder' WHERE id = 'd1000000-0000-0000-0000-0000000000e1';
+SELECT is(
+  ARRAY[pg_temp.indexed('zxqwidoczne'), pg_temp.indexed('zxqkreator'), pg_temp.indexed('zxqhtml')],
+  ARRAY[false, true, false],
+  'samo przełączenie na CMS Elementor przelicza indeks'
+);
+UPDATE public.posts SET builder_data = '{"sections":[]}' WHERE id = 'd1000000-0000-0000-0000-0000000000e1';
+SELECT ok(pg_temp.indexed('zxqhtml'), 'pusty dokument: strona rysuje dawną treść, więc wraca do indeksu');
+UPDATE public.pages SET editor = 'builder', content_pl = 'zxqstronahtml', builder_data =
+  '{"sections":[{"kind":"section","children":[{"type":"text","content":{"html_pl":"zxqstrona"}}]}]}'
+ WHERE id = 'd1000000-0000-0000-0000-0000000000d0';
+SELECT ok(
+  (SELECT search_vector @@ to_tsquery('simple', 'zxqstrona & !zxqstronahtml') FROM public.pages
+    WHERE id = 'd1000000-0000-0000-0000-0000000000d0'),
+  'strona z CMS Elementor: bez treści z edytora tekstu'
 );
 
 SELECT * FROM finish();

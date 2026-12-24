@@ -95,7 +95,7 @@ export function ClubCoverEditor({
         type="button"
         size="sm"
         variant="secondary"
-        className="h-8 rounded-lg bg-background/80 px-2.5 text-xs backdrop-blur"
+        className="h-8 bg-background/80 px-2.5 text-xs backdrop-blur"
         disabled={busy}
         onClick={pick}
       >
@@ -120,7 +120,7 @@ export function ClubCoverEditor({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-8 rounded-lg bg-background/60 px-2 text-xs backdrop-blur"
+          className="h-8 bg-background/60 px-2 text-xs backdrop-blur"
           disabled={busy}
           onClick={() => void remove()}
           aria-label={t("club.hub.identity.cover.remove")}

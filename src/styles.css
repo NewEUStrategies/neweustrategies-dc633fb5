@@ -3986,7 +3986,7 @@ textarea::placeholder {
      w sobie NIE wystarcza. Warstwą docelową są `components`, nie `base`:
      w `base` siedzi preflight Tailwinda, którego `input { font: inherit }`
      ma wyższą specyficzność niż `:where(input)` i zjadłby font-size pól.
-     Gwarantuje to test src/lib/ci/__tests__/cssLayers.test.ts.
+     Pilnuje tego src/components/ui/__tests__/controlShape.gate.test.ts.
      ============================================================ */
   :where(
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
@@ -3995,6 +3995,9 @@ textarea::placeholder {
   ),
   :where(select) {
     height: var(--form-input-height);
+    /* Bez luki na dolne wydłużenia liter: opakowanie pola ma jego wysokość,
+       więc ikona ustawiona na środku opakowania leży w osi pola. */
+    vertical-align: middle;
     padding-inline: var(--form-input-padding-x);
     font-size: var(--form-input-font-size);
     line-height: var(--form-input-line-height);

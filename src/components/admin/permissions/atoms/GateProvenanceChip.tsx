@@ -25,7 +25,7 @@ export function GateProvenanceChip({ file, className }: GateProvenanceChipProps)
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-[6px] border border-border/60 bg-background px-1.5 py-0 text-[10px] text-muted-foreground",
+        "inline-flex h-5 max-w-full items-center gap-1 rounded-[6px] border border-border/60 bg-background px-1.5 text-[10px] text-muted-foreground",
         className,
       )}
       title={`${t("adminPermissions.gate.provenanceHint")} ${file}`}

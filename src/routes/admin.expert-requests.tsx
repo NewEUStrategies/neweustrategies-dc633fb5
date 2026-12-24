@@ -127,7 +127,6 @@ function AdminExpertRequests() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="rounded-[6px]"
                         disabled={resolve.isPending}
                         onClick={() => act(row, "decline")}
                       >
@@ -135,7 +134,6 @@ function AdminExpertRequests() {
                       </Button>
                       <Button
                         size="sm"
-                        className="rounded-[6px]"
                         disabled={resolve.isPending}
                         onClick={() => act(row, "approve")}
                       >

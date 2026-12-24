@@ -325,7 +325,7 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
             type="button"
             onClick={inBuilder ? undefined : openPortal}
             disabled={portalPending}
-            className="h-12 rounded-[6px]"
+            className="h-12"
           >
             {portalPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
@@ -337,7 +337,7 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
           </Button>
         ) : null}
         {extraHref && extraLabel ? (
-          <Button asChild variant="outline" className="h-12 rounded-[6px]">
+          <Button asChild variant="outline" className="h-12">
             <AppLink href={extraHref}>
               {extraLabel}
               <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
@@ -345,20 +345,20 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
           </Button>
         ) : null}
         {showOrdersLink && state !== "guest" ? (
-          <Button asChild variant="outline" className="h-12 rounded-[6px]">
+          <Button asChild variant="outline" className="h-12">
             {/* Zamówienia i historia płatności to od 06.08 jedna strona (§11). */}
             <Link to="/profile/payments">{copy.orders}</Link>
           </Button>
         ) : null}
         {state === "guest" ? (
-          <Button asChild className="h-12 rounded-[6px]">
+          <Button asChild className="h-12">
             {/* Po zalogowaniu czytelnik wraca na tę stronę. */}
             <Link to="/login" search={{ next: currentPath() }}>
               {copy.signIn}
             </Link>
           </Button>
         ) : (
-          <Button asChild variant="ghost" className="h-12 rounded-[6px]">
+          <Button asChild variant="ghost" className="h-12">
             <Link to="/profile">{copy.profile}</Link>
           </Button>
         )}

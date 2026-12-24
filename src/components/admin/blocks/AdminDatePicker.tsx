@@ -199,7 +199,7 @@ export function AdminDateTimePicker({
         value={timeValue}
         onChange={(e) => commit(parsed, e.target.value)}
         disabled={disabled || !parsed}
-        className="w-[7.5rem] h-9"
+        className="w-[7.5rem]"
         aria-label={labels.time}
       />
       {clearable && (

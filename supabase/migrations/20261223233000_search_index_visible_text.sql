@@ -10,12 +10,15 @@
 --   * gałęzie `style` i `advanced`;
 --   * napisy pod kluczami ustawień (typ, układ, wyrównanie, kolor, adres, ikona...);
 --   * napisy, które w całości są adresem, kolorem albo identyfikatorem.
+-- Wyzwalacze podają indeksowi tylko dokument, który rysuje strona. Wpis przełączony między
+-- CMS Gutenberg, CMS Elementor i edytorem tekstu zachowuje treść z każdego z nich, więc
+-- wyszukiwarka znajdowała też słowa z edytora, którego strona już nie pokazuje.
 -- Element tylko dla wybranych (`advanced.access`) zostaje w indeksie tak jak treść płatna:
 -- wyszukiwarka go znajduje i nie cytuje (20261130230200). Listy obiektów (`items`, `features`,
 -- `sources`...) są zawsze czytane - klucz ustawienia pomija tylko sam napis, nie gałąź.
 --
--- Sygnatura, typ i ACL bez zmian (CREATE OR REPLACE), więc nes_posts_search_vector,
--- nes_pages_search_vector i ich wyzwalacze działają dalej bez przepisywania.
+-- Sygnatury, typy i ACL bez zmian (CREATE OR REPLACE). Wyzwalacze reagują dodatkowo na
+-- zmianę edytora.
 -- Bezpieczne do ponownego wykonania.
 
 CREATE OR REPLACE FUNCTION public.nes_jsonb_text(_j jsonb)
@@ -64,12 +67,59 @@ AS $$
               || '|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$');
 $$;
 
+-- Reguła z `resolveContentEngine` (src/lib/content/contentEngine.ts): dokument wybranego
+-- edytora, a HTML dopiero wtedy, gdy ten dokument jest pusty.
+CREATE OR REPLACE FUNCTION public.posts_search_vector_refresh()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_blocks jsonb := CASE WHEN NEW.editor = 'blocks' THEN NEW.blocks_data END;
+  v_builder jsonb := CASE WHEN NEW.editor = 'builder' THEN NEW.builder_data END;
+BEGIN
+  NEW.search_vector := public.nes_posts_search_vector(
+    NEW.title_pl, NEW.title_en, NEW.excerpt_pl, NEW.excerpt_en, NEW.slug,
+    CASE WHEN coalesce(v_builder #> '{sections,0}', v_blocks #> '{pl,blocks,0}') IS NULL
+         THEN NEW.content_pl END,
+    CASE WHEN coalesce(v_builder #> '{sections,0}', v_blocks #> '{en,blocks,0}') IS NULL
+         THEN NEW.content_en END,
+    NEW.takeaways_pl, NEW.takeaways_en, v_blocks, v_builder);
+  RETURN NEW;
+END; $$;
+
+CREATE OR REPLACE FUNCTION public.pages_search_vector_refresh()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_builder jsonb := CASE WHEN NEW.editor = 'builder' THEN NEW.builder_data END;
+BEGIN
+  NEW.search_vector := public.nes_pages_search_vector(
+    NEW.title_pl, NEW.title_en, NEW.excerpt_pl, NEW.excerpt_en, NEW.slug,
+    CASE WHEN v_builder #> '{sections,0}' IS NULL THEN NEW.content_pl END,
+    CASE WHEN v_builder #> '{sections,0}' IS NULL THEN NEW.content_en END,
+    v_builder);
+  RETURN NEW;
+END; $$;
+
 -- Przeliczenie indeksu zapisanych wpisów i stron. Czytelnik widzi datę aktualizacji, a mapa
 -- strony podaje ją wyszukiwarkom, więc stempel `updated_at` jest na ten czas wyłączony
 -- (transakcyjnie, jak w 20261012121000). Pozostałe wyzwalacze pełnego UPDATE nic tu nie robią:
 -- `*_workflow_guard` oddaje wiersz bez sesji użytkownika, a `trg_posts_emit_events` reaguje
 -- tylko na zmianę statusu i usunięcie. Drugie wykonanie nie zapisuje ani jednego wiersza.
 SET lock_timeout = '5s';
+
+CREATE OR REPLACE TRIGGER posts_search_vector_tg
+  BEFORE INSERT OR UPDATE OF title_pl, title_en, excerpt_pl, excerpt_en, slug, content_pl,
+    content_en, takeaways_pl, takeaways_en, blocks_data, builder_data, editor ON public.posts
+  FOR EACH ROW EXECUTE FUNCTION public.posts_search_vector_refresh();
+
+CREATE OR REPLACE TRIGGER pages_search_vector_tg
+  BEFORE INSERT OR UPDATE OF title_pl, title_en, excerpt_pl, excerpt_en, slug, content_pl,
+    content_en, builder_data, editor ON public.pages
+  FOR EACH ROW EXECUTE FUNCTION public.pages_search_vector_refresh();
 
 DO $$
 DECLARE
@@ -93,10 +143,17 @@ BEGIN
     FROM (
       SELECT s.id, public.nes_posts_search_vector(
                s.title_pl, s.title_en, s.excerpt_pl, s.excerpt_en, s.slug,
-               s.content_pl, s.content_en, s.takeaways_pl, s.takeaways_en,
-               s.blocks_data, s.builder_data
+               CASE WHEN coalesce(d.builder #> '{sections,0}', d.blocks #> '{pl,blocks,0}') IS NULL
+                    THEN s.content_pl END,
+               CASE WHEN coalesce(d.builder #> '{sections,0}', d.blocks #> '{en,blocks,0}') IS NULL
+                    THEN s.content_en END,
+               s.takeaways_pl, s.takeaways_en, d.blocks, d.builder
              ) AS vector
         FROM public.posts s
+       CROSS JOIN LATERAL (
+         SELECT CASE WHEN s.editor = 'blocks' THEN s.blocks_data END AS blocks,
+                CASE WHEN s.editor = 'builder' THEN s.builder_data END AS builder
+       ) AS d
        WHERE s.blocks_data IS NOT NULL OR s.builder_data IS NOT NULL
     ) AS fresh
    WHERE fresh.id = p.id AND p.search_vector IS DISTINCT FROM fresh.vector;
@@ -106,9 +163,14 @@ BEGIN
     FROM (
       SELECT s.id, public.nes_pages_search_vector(
                s.title_pl, s.title_en, s.excerpt_pl, s.excerpt_en, s.slug,
-               s.content_pl, s.content_en, s.builder_data
+               CASE WHEN d.builder #> '{sections,0}' IS NULL THEN s.content_pl END,
+               CASE WHEN d.builder #> '{sections,0}' IS NULL THEN s.content_en END,
+               d.builder
              ) AS vector
         FROM public.pages s
+       CROSS JOIN LATERAL (
+         SELECT CASE WHEN s.editor = 'builder' THEN s.builder_data END AS builder
+       ) AS d
        WHERE s.builder_data IS NOT NULL
     ) AS fresh
    WHERE fresh.id = p.id AND p.search_vector IS DISTINCT FROM fresh.vector;

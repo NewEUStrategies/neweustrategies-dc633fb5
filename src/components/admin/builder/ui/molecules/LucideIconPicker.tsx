@@ -686,7 +686,7 @@ export function LucideIconPicker({
         <button
           type="button"
           className={
-            "inline-flex items-center gap-2 h-7 px-2 rounded-[6px] border border-border bg-background text-xs hover:bg-accent transition-colors min-w-0 " +
+            "inline-flex items-center gap-2 h-(--form-field-height) px-2 rounded-[6px] border border-border bg-background text-xs hover:bg-accent transition-colors min-w-0 " +
             (className ?? "")
           }
           aria-label={t("builder.iconPicker.ariaOpen")}

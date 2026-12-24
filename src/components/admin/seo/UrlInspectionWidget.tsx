@@ -241,7 +241,6 @@ export function UrlInspectionWidget({ path, lang = "pl" }: Props) {
           variant="outline"
           onClick={runInspection}
           disabled={running || !inspectionUrl}
-          className="rounded-[6px]"
         >
           {running ? (
             <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />

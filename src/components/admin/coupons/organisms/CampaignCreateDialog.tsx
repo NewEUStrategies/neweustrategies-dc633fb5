@@ -271,7 +271,7 @@ export function CampaignCreateDialog({
         </div>
       </div>
       <DialogFooter>
-        <Button onClick={submit} disabled={busy} className="h-10 rounded-[6px]">
+        <Button onClick={submit} disabled={busy} className="h-10">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("adminCoupons.createCampaign")}
         </Button>
       </DialogFooter>

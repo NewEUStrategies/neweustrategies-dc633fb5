@@ -195,13 +195,13 @@ function SuccessPage() {
 
       {returnTo ? (
         <div className="mt-6 flex justify-center">
-          <Button asChild className="h-12 rounded-[6px]">
+          <Button asChild className="h-12">
             <AppLink href={returnTo}>{t("checkout.continueReading")}</AppLink>
           </Button>
         </div>
       ) : (
         <div className="mt-6 flex justify-center">
-          <Button asChild variant="ghost" className="h-12 rounded-[6px]">
+          <Button asChild variant="ghost" className="h-12">
             <Link to="/">{lang === "en" ? "Back to homepage" : "Wróć na stronę główną"}</Link>
           </Button>
         </div>

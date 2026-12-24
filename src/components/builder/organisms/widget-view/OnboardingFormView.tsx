@@ -577,7 +577,7 @@ export function OnboardingFormView({
           <Button
             type="button"
             variant="outline"
-            className="justify-self-start rounded-[6px]"
+            className="justify-self-start"
             disabled={step === 0 || sending}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
@@ -585,7 +585,7 @@ export function OnboardingFormView({
           </Button>
           <Button
             type="button"
-            className="rounded-[6px] bg-[var(--ob-accent,var(--color-primary))]"
+            className="bg-[var(--ob-accent,var(--color-primary))]"
             disabled={!stepValid() || sending}
             onClick={() => {
               if (step < STEP_IDS.length - 1) setStep((s) => s + 1);

@@ -202,7 +202,7 @@ export function CouponsListPage({ code }: { code?: string } = {}) {
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button className="rounded-[6px]">
+            <Button>
               <Plus className="h-4 w-4 mr-2" />
               {t("adminCoupons.newCoupon")}
             </Button>

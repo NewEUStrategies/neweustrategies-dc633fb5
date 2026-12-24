@@ -155,7 +155,7 @@ export function ImageSlot({
             <button
               type="button"
               onClick={() => onChange("")}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-border hover:bg-muted text-muted-foreground"
+              className="h-(--form-field-height) w-(--form-field-height) inline-flex items-center justify-center rounded-[6px] border border-border hover:bg-muted text-muted-foreground"
               title={t("adminPanesMisc.imageSlot.remove")}
             >
               <X className="w-3.5 h-3.5" />

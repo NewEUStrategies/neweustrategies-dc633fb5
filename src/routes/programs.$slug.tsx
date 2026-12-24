@@ -246,7 +246,7 @@ function ProjectCard({ project, lang }: { project: ProgramProject; lang: "pl" | 
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-medium leading-snug">{name}</h3>
         <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${PROJECT_STATUS_STYLE[project.project_status]}`}
+          className={`shrink-0 rounded-[6px] px-2.5 py-0.5 text-xs font-medium ${PROJECT_STATUS_STYLE[project.project_status]}`}
         >
           {t(`programs.projectStatus.${project.project_status}`)}
         </span>

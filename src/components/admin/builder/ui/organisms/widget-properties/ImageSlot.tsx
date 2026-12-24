@@ -280,7 +280,6 @@ export function ImageSlot({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={() => {
               setError(null);
               setPickerOpen(true);

@@ -112,7 +112,7 @@ function UnsubscribePage() {
                 : "Poproś o nowy link lub skontaktuj się z zespołem New European Strategies."}
         </p>
         {state === "ready" ? (
-          <Button className="mt-6 h-11 rounded-[6px]" onClick={unsubscribe}>
+          <Button className="mt-6 h-11" onClick={unsubscribe}>
             Potwierdzam rezygnację
           </Button>
         ) : null}

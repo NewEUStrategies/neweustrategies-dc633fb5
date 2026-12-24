@@ -1086,7 +1086,7 @@ function DangerZoneCard({ userId, email }: { userId: string; email: string | nul
       <p className="text-sm text-muted-foreground mb-4">{t("adminUsers.deleteAccountDesc")}</p>
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button variant="destructive" size="sm" className="rounded-[6px]">
+          <Button variant="destructive" size="sm">
             <Trash2 className="w-4 h-4 mr-2" />
             {t("adminUsers.deleteAccount")}
           </Button>

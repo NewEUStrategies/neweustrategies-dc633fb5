@@ -113,7 +113,7 @@ export function EmailOutboxPanel() {
         <Button
           variant="outline"
           size="sm"
-          className="rounded-[6px] gap-2"
+          className="gap-2"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
         >
@@ -155,7 +155,7 @@ export function EmailOutboxPanel() {
             type="date"
             value={from}
             onChange={(e) => resetPage(setFrom)(e.target.value)}
-            className="h-10 rounded-[6px] w-[10.5rem]"
+            className="w-[10.5rem]"
           />
         </label>
         <label className="space-y-1">
@@ -164,13 +164,12 @@ export function EmailOutboxPanel() {
             type="date"
             value={to}
             onChange={(e) => resetPage(setTo)(e.target.value)}
-            className="h-10 rounded-[6px] w-[10.5rem]"
+            className="w-[10.5rem]"
           />
         </label>
         {customRange && (
           <Button
             variant="ghost"
-            className="rounded-[6px]"
             onClick={() => {
               setFrom("");
               setTo("");
@@ -187,10 +186,7 @@ export function EmailOutboxPanel() {
         <Select value={template} onValueChange={resetPage(setTemplate)}>
           {/* Nazwa dostępna: wybrana wartość („Wszystkie typy") nie mówi, czego
               dotyczy pole - czytnik ekranu dostaje nazwę filtra. */}
-          <SelectTrigger
-            className="h-10 rounded-[6px]"
-            aria-label={t("adminOutbox.filters.template")}
-          >
+          <SelectTrigger aria-label={t("adminOutbox.filters.template")}>
             <SelectValue placeholder={t("adminOutbox.filters.template")} />
           </SelectTrigger>
           <SelectContent>
@@ -204,10 +200,7 @@ export function EmailOutboxPanel() {
         </Select>
 
         <Select value={status} onValueChange={resetPage(setStatus)}>
-          <SelectTrigger
-            className="h-10 rounded-[6px]"
-            aria-label={t("adminOutbox.filters.status")}
-          >
+          <SelectTrigger aria-label={t("adminOutbox.filters.status")}>
             <SelectValue placeholder={t("adminOutbox.filters.status")} />
           </SelectTrigger>
           <SelectContent>
@@ -321,7 +314,7 @@ export function EmailOutboxPanel() {
             <Button
               variant="outline"
               size="sm"
-              className="rounded-[6px] h-8"
+              className="h-8"
               disabled={(data?.page ?? 1) <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
@@ -330,7 +323,7 @@ export function EmailOutboxPanel() {
             <Button
               variant="outline"
               size="sm"
-              className="rounded-[6px] h-8"
+              className="h-8"
               disabled={(data?.page ?? 1) >= pages}
               onClick={() => setPage((p) => p + 1)}
             >

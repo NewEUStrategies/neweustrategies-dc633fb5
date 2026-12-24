@@ -119,7 +119,7 @@ function ExperimentCard({
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="font-medium truncate">{experiment.name}</h2>
           <span
-            className={`text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full ${statusCls}`}
+            className={`text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-[6px] ${statusCls}`}
           >
             {statusLabel}
           </span>

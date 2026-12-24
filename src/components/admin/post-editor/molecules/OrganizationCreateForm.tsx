@@ -199,8 +199,7 @@ export function OrganizationCreateForm({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-8 text-[12px] text-muted-foreground hover:text-destructive"
+                className="text-[12px] text-muted-foreground hover:text-destructive"
                 onClick={() => setLogoUrl(null)}
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

@@ -48,7 +48,7 @@ import { StyleSink } from "@/components/theme/StyleSink";
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-search";
 import { SEARCH_OPERATORS, SEARCH_OPERATORS_HEADING } from "@/lib/search/searchOperators";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 
 /**
  * Zestaw ładowany dynamicznym importem, raz na dokument (mapa modułów i tak
@@ -1074,53 +1074,45 @@ export function SearchButtonWidget({
                                   }`}
                                   style={{ backgroundColor: "var(--brand)" }}
                                 />
-                                {it.kind === "author" && it.id && authorAvatars[it.id] ? (
-                                  <img
-                                    src={buildAvatarSrc(authorAvatars[it.id] as string, 32)}
-                                    srcSet={
-                                      buildAvatarSrcSet(authorAvatars[it.id] as string, 32) ||
-                                      undefined
-                                    }
-                                    alt=""
-                                    aria-hidden
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-8 w-8 shrink-0 rounded-[9px] border border-border/60 object-cover"
-                                  />
-                                ) : (
-                                  <span
-                                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-all ${
-                                      isActive
-                                        ? "border-transparent"
-                                        : "border-border/60 bg-background/60 group-hover:border-border"
-                                    }`}
-                                    style={
-                                      isActive
-                                        ? {
-                                            backgroundColor:
-                                              "color-mix(in oklab, var(--brand) 16%, transparent)",
-                                          }
-                                        : undefined
-                                    }
-                                  >
-                                    <Icon
-                                      className="h-4 w-4"
-                                      aria-hidden
-                                      style={{
-                                        color: isActive
-                                          ? "var(--brand)"
-                                          : "var(--muted-foreground)",
-                                      }}
-                                    />
-                                  </span>
-                                )}
+                                <PersonPhoto
+                                  src={it.kind === "author" && it.id ? authorAvatars[it.id] : ""}
+                                  px={32}
+                                  className="h-8 w-8 shrink-0 rounded-[9px] border border-border/60 object-cover"
+                                  fallback={
+                                    <span
+                                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-all ${
+                                        isActive
+                                          ? "border-transparent"
+                                          : "border-border/60 bg-background/60 group-hover:border-border"
+                                      }`}
+                                      style={
+                                        isActive
+                                          ? {
+                                              backgroundColor:
+                                                "color-mix(in oklab, var(--brand) 16%, transparent)",
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      <Icon
+                                        className="h-4 w-4"
+                                        aria-hidden
+                                        style={{
+                                          color: isActive
+                                            ? "var(--brand)"
+                                            : "var(--muted-foreground)",
+                                        }}
+                                      />
+                                    </span>
+                                  }
+                                />
                                 <span className="min-w-0 flex-1 truncate font-medium">
                                   {itemLabel(it)}
                                 </span>
                                 {kindLabel && (
                                   <span
                                     data-typography-exempt
-                                    className={`search-kind-label hidden shrink-0 items-center rounded-full px-1.5 py-px font-semibold uppercase sm:inline-flex ${
+                                    className={`search-kind-label hidden shrink-0 items-center rounded-[6px] px-1.5 py-px font-semibold uppercase sm:inline-flex ${
                                       isActive ? "text-[var(--brand-ink)]" : "text-muted-foreground"
                                     }`}
                                     style={{

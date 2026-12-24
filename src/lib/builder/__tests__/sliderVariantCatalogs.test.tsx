@@ -1348,15 +1348,22 @@ describe("SliderRender - dieta znaczników obrazów i kart (P2.6)", () => {
 
 describe("SliderRender - kreski paginacji tylko przez transform i opacity (P2.6, css:C9)", () => {
   it.each(DOT_VARIANTS)(
-    "w wariancie %s każda kreska ma stałe pudełko w-10 h-1 i przejście wyłącznie transform/opacity",
+    "w wariancie %s każda kreska wypełnia swój przycisk, a przejście obejmuje wyłącznie transform/opacity",
     (variant, extra) => {
       const { container } = renderSlider({ variant, ...extra });
       const dots = dotsOf(container);
       expect(dots).toHaveLength(ITEMS.length);
       for (const dot of dots) {
         expect(tokens(dot)).toEqual(
-          expect.arrayContaining(["rounded-full", "w-10", "h-1", "transition-[transform,opacity]"]),
+          expect.arrayContaining([
+            "rounded-full",
+            "w-full",
+            "h-1",
+            "transition-[transform,opacity]",
+          ]),
         );
+        // Szerokość przycisku nie zależy od stanu, więc kreski mieszczą się w rzędzie na telefonie.
+        expect(dot.closest("button")!.className).toBe(dots[0].closest("button")!.className);
         // Animowane właściwości układu i koloru znikają razem z transition-all.
         for (const banned of ["transition-all", "w-2", "h-2", "w-2.5", "h-2.5"]) {
           expect(tokens(dot)).not.toContain(banned);

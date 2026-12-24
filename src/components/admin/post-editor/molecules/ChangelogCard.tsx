@@ -89,7 +89,7 @@ export function ChangelogCard({ postId }: { postId: string }) {
           type="date"
           value={entryDate}
           onChange={(e) => setEntryDate(e.target.value)}
-          className="h-8 text-xs"
+          className="text-xs"
           aria-label={t("adminPostPanes.changelog.dateLabel")}
         />
         <Input

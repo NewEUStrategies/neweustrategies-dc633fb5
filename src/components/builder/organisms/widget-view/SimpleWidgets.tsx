@@ -90,7 +90,7 @@ import { LangSwitcherDropdown, ThemeToggleWidget } from "./chromeWidgets";
 import type { AccountMenuConfig } from "./AccountMenuWidget";
 // Eager swiadomie - patrz nota "text-rotate" w ./lazyWidgets.
 import { TextRotate } from "@/components/ui/text-rotate";
-import { buildAvatarSrc, buildAvatarSrcSet } from "@/lib/cropSizes";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import { siteYear } from "@/lib/i18n/format";
 import {
   firstFrameVideoSrc,
@@ -1402,23 +1402,21 @@ export function renderSimpleWidget(
                   className={`relative ${isLast ? "" : "after:absolute after:top-7 after:bottom-0 after:start-3.5 after:-translate-x-[0.5px] after:border-s after:border-border"}`}
                 >
                   <div className="relative z-10 size-7 flex justify-center items-center">
-                    {iconType === "avatar" && avatar ? (
-                      <img
-                        src={buildAvatarSrc(avatar, 28)}
-                        srcSet={buildAvatarSrcSet(avatar, 28) || undefined}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="shrink-0 size-7 rounded-[6px] object-cover border border-border"
-                      />
-                    ) : iconType === "lucide" && IconCmp ? (
+                    {iconType === "lucide" && IconCmp ? (
                       <span className="flex shrink-0 justify-center items-center size-7 bg-muted border border-border text-foreground rounded-[6px]">
                         <IconCmp className="size-4" />
                       </span>
                     ) : (
-                      <span className="flex shrink-0 justify-center items-center size-7 bg-muted border border-border text-[11px] font-semibold uppercase text-foreground rounded-[6px]">
-                        {initials}
-                      </span>
+                      <PersonPhoto
+                        src={iconType === "avatar" ? avatar : ""}
+                        px={28}
+                        className="shrink-0 size-7 rounded-[6px] object-cover border border-border"
+                        fallback={
+                          <span className="flex shrink-0 justify-center items-center size-7 bg-muted border border-border text-[11px] font-semibold uppercase text-foreground rounded-[6px]">
+                            {initials}
+                          </span>
+                        }
+                      />
                     )}
                   </div>
                 </div>
@@ -1436,20 +1434,16 @@ export function renderSimpleWidget(
                     (() => {
                       const inner = (
                         <>
-                          {actorAvatar ? (
-                            <img
-                              src={buildAvatarSrc(actorAvatar, 16)}
-                              srcSet={buildAvatarSrcSet(actorAvatar, 16) || undefined}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="shrink-0 size-4 rounded-[6px] object-cover border border-border"
-                            />
-                          ) : (
-                            <span className="flex shrink-0 justify-center items-center size-4 bg-muted border border-border text-[9px] font-semibold uppercase text-foreground rounded-[6px]">
-                              {actorInitials}
-                            </span>
-                          )}
+                          <PersonPhoto
+                            src={actorAvatar}
+                            px={16}
+                            className="shrink-0 size-4 rounded-[6px] object-cover border border-border"
+                            fallback={
+                              <span className="flex shrink-0 justify-center items-center size-4 bg-muted border border-border text-[9px] font-semibold uppercase text-foreground rounded-[6px]">
+                                {actorInitials}
+                              </span>
+                            }
+                          />
                           <span>{actorName}</span>
                         </>
                       );

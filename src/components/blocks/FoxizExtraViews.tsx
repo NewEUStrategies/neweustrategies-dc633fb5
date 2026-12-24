@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
 import { AppLink } from "@/components/atoms/AppLink";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { usePostViewCount } from "@/hooks/usePostViewCount";
@@ -295,24 +296,20 @@ export function LoginOutView({
     );
   }
 
-  const initial = (name ?? email).charAt(0).toUpperCase();
-
   return (
     <div className={`inline-flex items-center gap-2 ${cls ?? ""}`}>
       {showAvatar ? (
-        avatar ? (
-          <img
-            src={avatar}
-            alt={name ?? email}
-            loading="lazy"
-            decoding="async"
-            className="w-7 h-7 rounded-full object-cover border border-border"
-          />
-        ) : (
-          <span className="w-7 h-7 rounded-full bg-muted text-foreground inline-flex items-center justify-center text-xs font-semibold">
-            {initial}
-          </span>
-        )
+        <PersonPhoto
+          src={avatar}
+          px={28}
+          alt={name ?? email}
+          className="w-7 h-7 rounded-full object-cover border border-border"
+          fallback={
+            <span className="w-7 h-7 rounded-full bg-muted text-foreground inline-flex items-center justify-center text-xs font-semibold">
+              {(name ?? email).charAt(0).toUpperCase()}
+            </span>
+          }
+        />
       ) : null}
       <span className="text-sm text-foreground hidden sm:inline truncate max-w-[160px]">
         {name ?? email}

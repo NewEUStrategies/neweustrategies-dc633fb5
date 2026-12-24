@@ -618,6 +618,11 @@
     background-color 0.15s ease,
     color 0.15s ease;
 }
+/* Z ramką stoi obok pola, więc ma jego wymiar. */
+.editor-panel-icon-button.border {
+  width: var(--form-field-height);
+  height: var(--form-field-height);
+}
 /* Wiersz listy pozycji: cztery przyciski obok nazwy w panelu 320 px. */
 .editor-panel-item-actions > .editor-panel-icon-button {
   width: 26px;

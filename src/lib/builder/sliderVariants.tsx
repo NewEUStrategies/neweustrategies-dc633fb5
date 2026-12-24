@@ -679,25 +679,19 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
 }
 
 /**
- * KROPKI PAGINACJI KOMPOZYTOROWO (P2.6, css:C9). Dawniej `transition-all` z
- * przełączaniem `w-2 h-2` ↔ `w-2.5 h-2.5` i koloru tła: każda zmiana slajdu
- * (także autoplay) animowała `width`/`height`/`background-color` na głównym
- * wątku, a audyt `non-composited-animations` wskazywał kropki. Teraz kropka ma
- * STAŁE pudełko 10 px, a nieaktywna jest pomniejszona `scale(.8)` (= 8 px, jak
- * dawne `w-2`) i przygaszona `opacity` (= dawna alfa tła: `/25` → `opacity-25`,
- * `/50` → `opacity-50`; pojedynczy pełny kolor bez dzieci daje ten sam piksel).
- * Animują się wyłącznie `transform` i `opacity`, które kompozytor prowadzi sam.
- *
- * Pomniejszenie idzie właściwością `transform`, a nie klasą skali Tailwinda:
- * w Tailwind 4 klasy skali piszą osobną właściwość `scale`, której
- * `transition-[transform,opacity]` nie obejmuje (kropka przeskakiwałaby bez
- * animacji). Klasa przejścia już jest w arkuszu; nowa jest tylko jedna krótka
- * reguła `transform`. (Nazwy klasy skali z wartością arbitralną celowo nie ma
- * w tym komentarzu: skaner Tailwinda czyta też komentarze i wygenerowałby ją.)
- *
- * Kropka siedzi wyśrodkowana w przycisku `h-8 w-12`, więc rozmiar jej pudełka
- * nie wpływa na układ.
+ * Kreska slajdu. Wypełnia swój przycisk, więc przy wielu slajdach zwęża się razem z nim.
+ * Stan zmienia wyłącznie `transform` i `opacity`, które prowadzi kompozytor (P2.6, css:C9);
+ * skrócenie idzie właściwością `transform`, bo klasy skali Tailwinda 4 piszą osobną
+ * właściwość, której przejście nie obejmuje.
  */
+function SlideDash({ active, color }: { active: boolean; color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mx-1 h-1 w-full rounded-full ${color} transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
+    />
+  );
+}
 
 interface DotsNavProps {
   lang: "pl" | "en";
@@ -741,10 +735,7 @@ function DotsNav({ lang, count, active, onSelect, onPrev, onNext, compact = fals
             onClick={() => onSelect(i)}
             className="group h-8 w-12 min-w-0 pointer-coarse:min-h-11 hover:bg-transparent"
           >
-            <span
-              aria-hidden="true"
-              className={`mx-1 h-1 w-full rounded-full bg-foreground transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${i === active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
-            />
+            <SlideDash active={i === active} color="bg-foreground" />
           </Button>
         ))}
       </div>
@@ -1760,7 +1751,7 @@ function CinematicOverlayVariant(p: VariantProps) {
         )}
         {/* Dots inside */}
         {p.items.length > 1 && (
-          <div className="absolute left-1/2 -translate-x-1/2 bottom-2 flex items-center gap-1">
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
             {p.items.map((_, i) => (
               <button
                 key={i}
@@ -1771,14 +1762,9 @@ function CinematicOverlayVariant(p: VariantProps) {
                   e.stopPropagation();
                   p.setIdx(i);
                 }}
-                className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="group pointer-events-auto flex h-8 w-12 min-w-0 items-center rounded-[6px] pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <span
-                  aria-hidden="true"
-                  // Wskaźnik ujednolicony z DotsNav: krótkie przygaszone kreski
-                  // i dłuższa aktywna; kolor biały, bo leży na obrazie.
-                  className={`h-1 w-10 rounded-full bg-white transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${i === p.safeIdx ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
-                />
+                <SlideDash active={i === p.safeIdx} color="bg-white" />
               </button>
             ))}
           </div>

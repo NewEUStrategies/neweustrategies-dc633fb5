@@ -147,12 +147,7 @@ function RedemptionsPage() {
           <DatePickerField value={from} onChange={setFrom} label={L("Od", "From")} />
           <DatePickerField value={to} onChange={setTo} label={L("Do", "To")} />
         </div>
-        <Button
-          variant="outline"
-          className="h-10 rounded-[6px]"
-          onClick={exportCsv}
-          disabled={failed}
-        >
+        <Button variant="outline" className="h-10" onClick={exportCsv} disabled={failed}>
           <Download className="h-4 w-4 mr-2" />
           {L("Eksport CSV", "Export CSV")}
         </Button>

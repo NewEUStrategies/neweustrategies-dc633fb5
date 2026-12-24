@@ -167,7 +167,6 @@ export function MemberTierDialog({ member, tiers, onOpenChange }: Props) {
             <Button
               type="button"
               variant="outline"
-              className="rounded-[6px]"
               disabled={revoke.isPending}
               onClick={() => revoke.mutate()}
             >
@@ -177,20 +176,10 @@ export function MemberTierDialog({ member, tiers, onOpenChange }: Props) {
             <span />
           )}
           <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              className="rounded-[6px]"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t("adminMembers.grant.cancel")}
             </Button>
-            <Button
-              type="button"
-              className="rounded-[6px]"
-              disabled={grant.isPending}
-              onClick={() => grant.mutate()}
-            >
+            <Button type="button" disabled={grant.isPending} onClick={() => grant.mutate()}>
               {t("adminMembers.grant.submit")}
             </Button>
           </div>

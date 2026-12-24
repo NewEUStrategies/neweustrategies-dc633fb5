@@ -240,7 +240,7 @@ interface SegmentedProps {
 
 function Segmented({ value, onChange, options }: SegmentedProps) {
   return (
-    <div className="flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60">
+    <div className="flex h-(--form-field-height) gap-1 rounded-[6px] border border-border/60 bg-muted/60 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -249,7 +249,7 @@ function Segmented({ value, onChange, options }: SegmentedProps) {
           aria-label={o.ariaLabel}
           aria-pressed={value === o.value}
           className={
-            "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors " +
+            "flex items-center gap-1.5 rounded px-3 text-xs font-medium transition-colors " +
             (value === o.value
               ? "bg-background shadow-sm text-foreground"
               : "text-muted-foreground hover:text-foreground")

@@ -248,12 +248,7 @@ export function AdminWebhookLogPanel() {
               <SelectItem value="live">{t("adminBilling.live")}</SelectItem>
             </SelectContent>
           </Select>
-          <Button
-            type="button"
-            variant="outline"
-            className="rounded-[6px]"
-            onClick={() => void q.refetch()}
-          >
+          <Button type="button" variant="outline" onClick={() => void q.refetch()}>
             <RefreshCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             {t("adminBilling.refresh")}
           </Button>
@@ -341,7 +336,7 @@ export function AdminWebhookLogPanel() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="h-8 rounded-[6px]"
+                              className="h-8"
                               disabled={retry.isPending}
                               onClick={() => retry.mutate(row.id)}
                             >

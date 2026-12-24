@@ -193,7 +193,7 @@ function ImageUrlField({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border border-border hover:border-brand hover:bg-muted/30 text-xs whitespace-nowrap"
+            className="inline-flex items-center gap-1 h-(--form-field-height) px-2.5 rounded-[6px] border border-border hover:border-brand hover:bg-muted/30 text-xs whitespace-nowrap"
             title={T("Wybierz z biblioteki mediów", "Pick from Media Library")}
           >
             <ImageIcon className="w-3.5 h-3.5" />
