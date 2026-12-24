@@ -944,13 +944,12 @@ function CartesianPlot({
   const unit = config.unit.trim();
   const axisLabel = (text: string, x: number, y: number, anchor: PlacedLabel["anchor"]) =>
     labelAt(text, x, y, anchor, textWidth(text, fontAxis), fontAxis);
-  const references: PlacedLabel[] = unit
-    ? [
-        horizontal
-          ? axisLabel(unit, padLeft + innerW, padTop - 14, "end")
-          : axisLabel(unit, PAD_LEFT_EDGE, padTop - 14, "start"),
-      ]
-    : [];
+  // Nad wykresem poziomym mieszczą się dwa wiersze: podpis celu lub pasma przy polu, jednostka wyżej.
+  const unitY = padTop - (horizontal && (target || optimum) ? 19 : 14);
+  const unitLabel = horizontal
+    ? axisLabel(unit, padLeft + innerW, unitY, "end")
+    : axisLabel(unit, PAD_LEFT_EDGE, unitY, "start");
+  const references: PlacedLabel[] = unit ? [unitLabel] : [];
   const taken: LabelBox[] = [
     ...numbers,
     ...lineEnds.values(),
@@ -1008,9 +1007,8 @@ function CartesianPlot({
       ? place(
           at(text, p - 4, padTop - 4, "end"),
           at(text, p + 4, padTop - 4, "start"),
-          // W drugim wierszu, przy prawym końcu, stoi już jednostka osi.
-          at(text, Math.min(p - 4, right - textWidth(unit, fontAxis) - 8), padTop - 16, "end"),
-          at(text, PAD_LEFT_EDGE, padTop - 16, "start"),
+          at(text, Math.min(p - 4, unitLabel.left - 8), unitY, "end"),
+          at(text, PAD_LEFT_EDGE, unitY, "start"),
         )
       : place(
           ...[p - 5, p + 13].flatMap((y) => [
@@ -1307,9 +1305,9 @@ function CartesianPlot({
           {/* JEDNOSTKA JAKO NAZWA OSI nad osią wartości. */}
           {unit !== "" && (
             <text
-              x={horizontal ? padLeft + innerW : PAD_LEFT_EDGE}
-              y={padTop - 14}
-              textAnchor={horizontal ? "end" : "start"}
+              x={unitLabel.x}
+              y={unitLabel.y}
+              textAnchor={unitLabel.anchor}
               fontSize={fontAxis}
               fill={ROLE.ink3}
               data-role="axis-unit"

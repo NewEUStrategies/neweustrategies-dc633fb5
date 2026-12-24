@@ -609,6 +609,24 @@ describe("indeks od bazy", () => {
   });
 });
 
+describe("podpis celu nad wykresem poziomym", () => {
+  it.each([134, 260])("na %i px nie wchodzi na jednostkę osi", (width) => {
+    const svg = draw(
+      {
+        kind: "bar-horizontal",
+        unit: " mld euro",
+        categories: ["Austria", "Belgia", "Czechy"],
+        series: [{ name: "Eksport", values: [120, 90, 20] }],
+        target: { value: 30 },
+      },
+      width,
+    );
+    expect(all(svg, "[data-role='axis-unit']")).toHaveLength(1);
+    expect(texts(all(svg, "text")).some((text) => text.startsWith("cel 30"))).toBe(true);
+    expect(overlappingLabels(all(svg, "text"))).toEqual([]);
+  });
+});
+
 describe("wachlarz", () => {
   it("„Prognoza” i podpis ostatniego kroku mieszczą się w rysunku", () => {
     const kwartaly = Array.from(
