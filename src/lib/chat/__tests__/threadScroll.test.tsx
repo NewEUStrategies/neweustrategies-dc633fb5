@@ -170,6 +170,32 @@ describe("otwarcie wątku", () => {
     expect(moves).toEqual([]);
   });
 
+  it("REGRESJA: nieprzeczytane, które doszły po otwarciu z pamięci, są początkiem, a nie zostają nad ekranem", () => {
+    const { rerender } = render(<Thread messages={messages(10)} />);
+    rerender(<Thread messages={messages(20)} unreadFrom="m-10" />);
+    expect(scroller().scrollTop).toBe(10 * ROW - 8);
+    expect(moves).toEqual([]);
+    // Tylko raz: następne wiadomości nie cofają czytelnika do separatora.
+    scrollUserTo(20 * ROW - viewport);
+    rerender(<Thread messages={messages(21)} unreadFrom="m-10" />);
+    expect(scroller().scrollTop).toBe(21 * ROW - viewport);
+  });
+
+  it("REGRESJA: pełna strona historii przesuwa się, nie zmieniając liczby wierszy", () => {
+    const { rerender } = render(<Thread messages={messages(20)} />);
+    rerender(<Thread messages={messages(20, 8)} unreadFrom="m-20" />);
+    expect(scroller().scrollTop).toBe(12 * ROW - 8);
+    rerender(<Thread messages={messages(20, 12)} unreadFrom="m-20" />);
+    expect(scroll.newCount).toBe(4);
+  });
+
+  it("czytelnik, który zdążył przewinąć w górę, zostaje na miejscu", () => {
+    const { rerender } = render(<Thread messages={messages(20)} />);
+    scrollUserTo(100);
+    rerender(<Thread messages={messages(30)} unreadFrom="m-20" />);
+    expect(scroller().scrollTop).toBe(100);
+  });
+
   it("historia, która doszła z serwera, pojawia się od razu", () => {
     const { rerender } = render(<Thread messages={[]} ready={false} />);
     rerender(<Thread messages={messages(3)} />);

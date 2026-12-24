@@ -177,6 +177,38 @@ describe("useMessages - historia i paginacja", () => {
     ]);
   });
 
+  it("po zamknięciu rozmowy pamięta tylko pierwszą stronę, więc ponowne otwarcie to jedno zapytanie", async () => {
+    const page = (from: number) =>
+      Array.from({ length: 40 }, (_, i) =>
+        messageRow({ id: `m${from + i}`, created_at: isoOffset(-from - i) }),
+      );
+    db().setResponse("messages", ((chain: { has: (method: string) => boolean }) =>
+      ok(chain.has("or") ? page(40) : page(0))) as never);
+    const client = makeClient();
+    const open = () =>
+      renderHook(() => useMessages(CHAT_IDS.conversation, true), { wrapper: wrapperFor(client) });
+    const pages = () => client.getQueryData<MessagesData>(messagesKey())?.pages.length;
+
+    const page1 = open();
+    const drawer = open();
+    await waitFor(() => expect(page1.result.current.isSuccess).toBe(true));
+    await act(async () => void (await page1.result.current.fetchNextPage()));
+    expect(pages()).toBe(2);
+    // Ta sama rozmowa w drugim oknie: historia jest jeszcze czytana.
+    page1.unmount();
+    expect(pages()).toBe(2);
+    const fetchedAt = client.getQueryState(messagesKey())?.dataUpdatedAt;
+    drawer.unmount();
+    expect(pages()).toBe(1);
+    expect(client.getQueryState(messagesKey())?.dataUpdatedAt).toBe(fetchedAt);
+
+    const before = db().chainsFor("messages").length;
+    const again = open();
+    await waitFor(() => expect(again.result.current.fetchStatus).toBe("idle"));
+    expect(db().chainsFor("messages")).toHaveLength(before + 1);
+    expect(again.result.current.hasNextPage).toBe(true);
+  });
+
   it("nie odpytuje bazy bez sesji ani przy `enabled` false", async () => {
     h.auth.uid = null;
     db().setResponse("messages", ok([]));

@@ -43,7 +43,7 @@ function RefusalNotice({ text, onDismiss }: { text: string; onDismiss: () => voi
   return (
     <div className="flex items-start gap-2 rounded-[6px] border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-[12px] leading-snug">
       <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden />
-      <span role="alert" className="max-h-28 min-w-0 flex-1 overflow-y-auto break-words">
+      <span role="alert" className="max-h-[120px] min-w-0 flex-1 overflow-y-auto break-words">
         {text}
       </span>
       <button
@@ -85,7 +85,7 @@ function Tray({ staged, lang, onEmptied }: ChatAttachmentTrayProps) {
   return (
     <section
       aria-label={t("chat.staging.label")}
-      className="rounded-[6px] bg-muted/60 px-2.5 py-2 text-[11px] pointer-coarse:pb-1.5 pointer-coarse:pt-0"
+      className="rounded-[6px] bg-muted/60 px-2.5 py-2 text-[11px] pointer-coarse:pb-1 pointer-coarse:pt-0"
     >
       <div className="mb-1.5 flex items-center gap-x-3 pointer-coarse:mb-0 pointer-coarse:gap-x-2.5">
         <span role="status" className="whitespace-nowrap tabular-nums">

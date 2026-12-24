@@ -78,7 +78,7 @@ export function MinimizedChatBubbles({ chats, onOpenInbox }: MinimizedRailProps)
               type="button"
               onClick={() => minimizedChatsStore.remove(item.id)}
               aria-label={t("dock.chat.dismissMinimized", { name: item.name })}
-              className="group absolute -left-3 -top-3 flex h-[24px] w-[24px] items-center justify-center rounded-[6px] focus-visible:outline-none"
+              className="group absolute -left-3 -top-3 flex h-6 w-6 items-center justify-center rounded-[6px] focus-visible:outline-none"
             >
               <span className="flex h-[18px] w-[18px] items-center justify-center rounded-[6px] bg-card text-muted-foreground shadow-md ring-1 ring-border group-focus-visible:text-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring">
                 <X className="h-3 w-3" strokeWidth={2.5} aria-hidden />

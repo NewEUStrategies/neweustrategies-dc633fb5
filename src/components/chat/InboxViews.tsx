@@ -41,7 +41,7 @@ export function InboxViews({ items, active, className }: InboxViewsProps) {
           aria-current={active === id ? "page" : undefined}
           className={cn(
             TOUCH_ROW,
-            "inline-flex shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 sm:px-3.5 pointer-coarse:min-h-9 font-medium no-underline transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 sm:px-3 pointer-coarse:min-h-9 font-medium no-underline transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             active === id
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:bg-background/50 hover:text-foreground",

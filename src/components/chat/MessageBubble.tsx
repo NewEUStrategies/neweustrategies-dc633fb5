@@ -75,7 +75,7 @@ const FOLLOWS_MEDIA = "w-0 min-w-full";
 /** Im mniej emotek, tym większe - jedna ma wyglądać jak reakcja, nie jak tekst. */
 function emojiSize(count: number): string {
   if (count <= 3) return "text-[2.5rem]";
-  return count <= 6 ? "text-[2rem]" : "text-[1.625rem]";
+  return count <= 6 ? "text-[2rem]" : "text-[1.75rem]";
 }
 
 export const MessageBubble = memo(function MessageBubble(props: MessageBubbleProps) {
@@ -130,7 +130,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
         <span data-bubble-text className={cn("leading-[1.15]", emojiSize(emojis))}>
           {message.body}
         </span>
-        {meta("rounded-[6px] bg-[var(--chat-peer-surface)]/85 px-1.5", false)}
+        {meta("rounded-[6px] bg-[var(--chat-peer-surface)]/80 px-1.5", false)}
       </div>
     );
   } else {
@@ -138,7 +138,7 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
       <div
         className={cn(
           media ? "p-1" : "px-3 py-1.5",
-          media && body && "min-w-52",
+          media && body && "min-w-[13rem]",
           reactions.length > 0 && "pb-3.5",
         )}
       >
@@ -173,7 +173,8 @@ export const MessageBubble = memo(function MessageBubble(props: MessageBubblePro
               TEXT,
               "flow-root whitespace-pre-wrap [overflow-wrap:anywhere]",
               media && [FOLLOWS_MEDIA, "px-2 pb-0.5 pt-1.5"],
-              emojis > 0 && "text-[1.75rem] leading-9 pointer-coarse:text-[1.75rem]",
+              emojis > 0 &&
+                "text-[1.75rem] leading-[1.25] pointer-coarse:text-[1.75rem] pointer-coarse:leading-[1.25]",
             )}
           >
             <ChatMessageText

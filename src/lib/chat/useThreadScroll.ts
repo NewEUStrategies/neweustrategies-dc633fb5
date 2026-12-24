@@ -77,6 +77,7 @@ export function useThreadScroll(options: ThreadScrollOptions): ThreadScroll {
   const pinnedRef = useRef(true);
   const releasedUntilRef = useRef(0);
   const snapshotRef = useRef<ThreadSnapshot | null>(null);
+  const startedRef = useRef(false);
   const typingRef = useRef(typing);
   // Gdzie wątek stał w ostatniej namalowanej klatce, bez trwających transformacji.
   const restRef = useRef({ top: 0, height: 0 });
@@ -172,6 +173,20 @@ export function useThreadScroll(options: ThreadScrollOptions): ThreadScroll {
     [scrollTo],
   );
 
+  const standAtStart = useCallback(
+    (el: HTMLElement) => {
+      const divider = startAtUnread ? el.querySelector("[data-unread-divider]") : null;
+      startedRef.current = divider !== null;
+      el.scrollTop = divider
+        ? el.scrollTop + divider.getBoundingClientRect().top - el.getBoundingClientRect().top - 8
+        : el.scrollHeight;
+      pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < PIN_PX;
+      remember();
+      syncPill();
+    },
+    [startAtUnread, remember, syncPill],
+  );
+
   // Całość przed malowaniem, żeby żadna klatka nie pokazała układu w połowie.
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -181,13 +196,7 @@ export function useThreadScroll(options: ThreadScrollOptions): ThreadScroll {
     if (!before) {
       if (!ready && messages.length === 0) return;
       snapshotRef.current = threadSnapshot(messages);
-      const divider = startAtUnread ? el.querySelector("[data-unread-divider]") : null;
-      el.scrollTop = divider
-        ? el.scrollTop + divider.getBoundingClientRect().top - el.getBoundingClientRect().top - 8
-        : el.scrollHeight;
-      pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < PIN_PX;
-      remember();
-      syncPill();
+      standAtStart(el);
       return;
     }
 
@@ -198,8 +207,16 @@ export function useThreadScroll(options: ThreadScrollOptions): ThreadScroll {
     snapshotRef.current = threadSnapshot(messages);
     typingRef.current = typing;
     // Potwierdzenie wysyłki, edycja i gwiazdka zostawiają scroll i trwający ruch w spokoju.
-    if (change.kind === "still" && before.ids.length === messages.length && !typingChanged) return;
+    // Liczba wierszy nie wystarcza: pełna strona po odświeżeniu ma ich tyle samo, choć innych.
+    const sameRows = before.ids.length === messages.length && tail.length === 0;
+    if (change.kind === "still" && sameRows && !typingChanged) return;
     const rest = restRef.current;
+    // Historia z pamięci nie zna jeszcze nieprzeczytanych. Gdy dojdą, a czytelnik się
+    // nie ruszył, wątek zaczyna się od nich, jak przy pierwszym otwarciu.
+    if (startAtUnread && !startedRef.current && pinnedRef.current && change.kind !== "sent") {
+      standAtStart(el);
+      return;
+    }
 
     // Własna wiadomość zawsze zjeżdża na dół: to odpowiedź na stuknięcie „Wyślij".
     if (change.kind === "sent") {
@@ -270,7 +287,7 @@ export function useThreadScroll(options: ThreadScrollOptions): ThreadScroll {
     remember,
     release,
     glideThread,
-    syncPill,
+    standAtStart,
   ]);
 
   // Zdjęcia, reakcje i „Wyślij ponownie" dokładają wysokość po efektach wyżej,

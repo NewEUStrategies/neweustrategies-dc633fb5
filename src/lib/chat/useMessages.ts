@@ -6,8 +6,9 @@
 // fetch time. Realtime/optimistic cache patches mutate only `rows`, so they
 // can never corrupt hasNextPage (a length-based getNextPageParam would flip to
 // "no more pages" the moment a patch changed a page's length).
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import {
+  hashKey,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
@@ -78,8 +79,9 @@ export function useMessages(
   enabled: boolean,
 ): UseInfiniteQueryResult<MessagesData> {
   const { user } = useAuth();
-  return useInfiniteQuery({
-    queryKey: chatKeys.messages(user?.id, conversationId),
+  const queryKey = chatKeys.messages(user?.id, conversationId);
+  const historyQ: UseInfiniteQueryResult<MessagesData> = useInfiniteQuery({
+    queryKey,
     enabled: enabled && !!user,
     staleTime: 30_000,
     // Otwarcie rozmowy zawsze pyta serwer: historia sprzed kilkunastu sekund nie ma
@@ -123,6 +125,24 @@ export function useMessages(
     },
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
+
+  // Ponowne otwarcie pobiera każdą zapamiętaną stronę po kolei, więc po zamknięciu
+  // rozmowy zostaje tylko pierwsza; stoją na niej także wiersze niewysłane.
+  const client = useQueryClient();
+  const historyHash = hashKey(queryKey);
+  useEffect(
+    () => () => {
+      const query = client.getQueryCache().get<MessagesData>(historyHash);
+      const data = query?.state.data;
+      if (!data || data.pages.length < 2 || query.getObserversCount() > 0) return;
+      query.setData(
+        { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
+        { updatedAt: query.state.dataUpdatedAt, manual: true },
+      );
+    },
+    [client, historyHash],
+  );
+  return historyQ;
 }
 
 /** Zapis, który utknął w sieci, nie zatrzyma następnych na dłużej. */

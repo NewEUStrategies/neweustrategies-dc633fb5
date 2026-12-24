@@ -95,7 +95,7 @@ function ReactionChip({
             // rozciągnięte w obie strony wchodziło na dymek i sąsiedni rząd.
             "relative after:absolute after:inset-x-0 after:top-0 pointer-coarse:min-h-8 pointer-coarse:after:-bottom-3",
             "inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-[6px] bg-[var(--chat-peer-surface)] px-1.5 pointer-coarse:min-w-11",
-            "text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.14)] transition-shadow focus-visible:outline-2 focus-visible:outline-ring",
+            "text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.1)] transition-shadow focus-visible:outline-2 focus-visible:outline-ring",
             mine
               ? "ring-[1.5px] ring-[var(--chat-user-to)]"
               : "ring-1 ring-border/70 hover:ring-foreground/30",

@@ -35,7 +35,7 @@ export function MinimizedChatPills({ chats, onOpenInbox, chatOnScreen }: Minimiz
         return (
           <span
             key={item.id}
-            className="wd-pill relative flex h-7 max-w-[156px] items-center rounded-[6px] border border-border bg-muted/60 text-[11px] font-medium leading-none"
+            className="wd-pill relative flex h-7 max-w-[160px] items-center rounded-[6px] border border-border bg-muted/60 text-[11px] font-medium leading-none"
           >
             <button
               type="button"
@@ -48,7 +48,7 @@ export function MinimizedChatPills({ chats, onOpenInbox, chatOnScreen }: Minimiz
               aria-label={
                 item.unread ? `${label}. ${t("chat.unread", { count: item.unread })}` : label
               }
-              className={`flex h-[24px] min-w-[24px] items-center gap-1 rounded-[6px] pl-0.5 ${FOCUS_CLASS}`}
+              className={`flex h-6 min-w-6 items-center gap-1 rounded-[6px] pl-0.5 ${FOCUS_CLASS}`}
             >
               <ChatAvatar
                 name={item.name}
@@ -67,7 +67,7 @@ export function MinimizedChatPills({ chats, onOpenInbox, chatOnScreen }: Minimiz
               onClick={() => minimizedChatsStore.remove(item.id)}
               title={t("dock.chat.dismissMinimized", { name: item.name })}
               aria-label={t("dock.chat.dismissMinimized", { name: item.name })}
-              className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[6px] text-muted-foreground hover:text-foreground ${FOCUS_CLASS}`}
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground hover:text-foreground ${FOCUS_CLASS}`}
             >
               <X className="h-3 w-3" aria-hidden />
             </button>
