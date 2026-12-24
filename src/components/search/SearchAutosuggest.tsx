@@ -156,7 +156,7 @@ export function SearchAutosuggest({
         </div>
       )}
 
-      <div className="max-h-[26rem] overflow-y-auto">
+      <div data-search-results="" className="max-h-[26rem] overflow-y-auto">
         <ul
           id={AUTOSUGGEST_LISTBOX_ID}
           role="listbox"

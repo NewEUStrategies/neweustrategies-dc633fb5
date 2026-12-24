@@ -594,7 +594,10 @@ describe("SearchOverlay - wyniki i zakładki", () => {
     expect(first).toHaveAttribute("aria-selected", "true");
     expect(input().getAttribute("aria-activedescendant")).toBe(first.id);
 
+    // Samo wjechanie wiersza pod nieruchomą mysz (lista przewinięta strzałką) nic nie zmienia.
     fireEvent.mouseEnter(second);
+    expect(first).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(second);
     expect(second).toHaveAttribute("aria-selected", "true");
     expect(input().getAttribute("aria-activedescendant")).toBe(second.id);
 
@@ -740,6 +743,19 @@ describe("SearchOverlay - nawigacja klawiaturą", () => {
       fireEvent.keyDown(window, { key: "ArrowUp" });
     });
     expect(activeLabel()).toBe("Wynik A");
+  });
+
+  it("lista przewija się za strzałkami, a nie za myszą", async () => {
+    await withThreeResults();
+    const [, second, third] = screen.getAllByRole("option");
+    const list = screen.getByRole("listbox");
+    list.getBoundingClientRect = () => new DOMRect(0, 100, 300, 100);
+    second.getBoundingClientRect = () => new DOMRect(0, 180, 300, 40);
+    third.getBoundingClientRect = () => new DOMRect(0, 180, 300, 40);
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(list.scrollTop).toBe(20);
+    fireEvent.mouseMove(third);
+    expect(list.scrollTop).toBe(20);
   });
 
   it("Enter wchodzi w podświetlony wynik, zapisuje frazę i zamyka", async () => {

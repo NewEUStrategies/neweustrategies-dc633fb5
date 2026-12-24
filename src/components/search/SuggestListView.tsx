@@ -117,7 +117,9 @@ export function SuggestRow({
             }
           : undefined
       }
-      onMouseEnter={onHover}
+      // Nie `mouseenter`: lista przewinięta strzałką jedzie pod nieruchomą myszą,
+      // która cofałaby zaznaczenie do siebie.
+      onMouseMove={onHover}
       onMouseDown={preserveFocus}
       className={`group relative mx-1.5 flex items-center gap-2.5 rounded-md px-2 py-2 text-[13px] leading-[1.4] transition-all ${
         active

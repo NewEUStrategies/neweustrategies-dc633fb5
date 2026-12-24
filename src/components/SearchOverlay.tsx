@@ -39,6 +39,7 @@ import {
   overlaySearchQueryOptions,
   type OverlayTab,
 } from "@/lib/search/overlayTabs";
+import { revealRow } from "@/lib/search/revealRow";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFocusTrap } from "@/lib/a11y/useFocusTrap";
 import { trackSearch } from "@/lib/analytics/track";
@@ -82,6 +83,12 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
   const listboxId = useId();
   useFocusTrap(panelRef, open && mode !== "dropdown");
   const optionId = (i: number): string => `${listboxId}-opt-${i}`;
+  // Lista podąża za strzałkami, ale nie za myszą: wiersz uciekałby spod wskaźnika.
+  const byKey = useRef(false);
+  useEffect(() => {
+    if (byKey.current) revealRow(`${listboxId}-opt-${active}`);
+    byKey.current = false;
+  }, [active, listboxId]);
 
   const selectAndClose = (query: string) => {
     addRecentSearch(query);
@@ -166,9 +173,11 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowDown") {
         e.preventDefault();
+        byKey.current = true;
         setActive((i) => Math.min(i + 1, Math.max(0, tabResults.length - 1)));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
+        byKey.current = true;
         setActive((i) => Math.max(i - 1, 0));
       } else if (e.key === "Enter") {
         const r = tabResults[active];
@@ -273,6 +282,7 @@ export function SearchOverlay({ open, onClose, mode, heading, liveResults, limit
           </div>
           <div
             id={listboxId}
+            data-search-results=""
             role="listbox"
             aria-label={t("searchOverlay.resultsLabel") as string}
             className={`overflow-y-auto py-1 ${mode === "dropdown" ? "max-h-[60vh]" : "max-h-[52vh]"}`}

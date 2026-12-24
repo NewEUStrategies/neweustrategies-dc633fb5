@@ -87,6 +87,7 @@ import {
   clearRecentSearches,
   getRecentSearches,
 } from "@/lib/search/recentSearches";
+import { revealRow } from "@/lib/search/revealRow";
 
 interface DateFilterPickerProps {
   label: string;
@@ -273,6 +274,9 @@ function SearchPage() {
     [suggestions, sugTab],
   );
   const activeSug = showSuggest && visibleSug.includes(sugIndex) ? sugIndex : -1;
+  useEffect(() => {
+    if (activeSug >= 0) revealRow(autosuggestOptionId(activeSug));
+  }, [activeSug]);
 
   useEffect(() => {
     setSugIndex(-1);

@@ -17,7 +17,7 @@
 // `/search?q=`), a render hydratacji musi dać ten sam tekst - inaczej React 19
 // odrzuca HTML serwera wyspy i renderuje ją od nowa. Słownik i tak przychodzi
 // razem z chunkiem widgetu, czyli dokładnie wtedy, gdy wyspa ma się uwodnić.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,6 +47,7 @@ import type { Lang } from "./frame";
 import { StyleSink } from "@/components/theme/StyleSink";
 import i18n from "@/lib/i18n";
 import "@/lib/i18n-search";
+import { revealRow } from "@/lib/search/revealRow";
 import { SEARCH_OPERATORS, SEARCH_OPERATORS_HEADING } from "@/lib/search/searchOperators";
 import { PersonPhoto } from "@/components/atoms/PersonPhoto";
 
@@ -347,12 +348,12 @@ const NO_SUGGESTIONS: SuggestionGroups = {
   flat: [],
 };
 
-// Czysta projekcja lokalizacji routera -> fraza ?q= z /search (PL i /en).
+// Czysta projekcja lokalizacji routera -> fraza ?q= z /search (PL i /en); `null` poza /search.
 // Wydzielona, bo czyta ja zarowno inicjalizacja stanu (synchronicznie, bez
 // subskrypcji), jak i SearchUrlQSync (subskrypcja na nawigacje).
-function urlQFromLocation(location: { pathname: string; search: unknown }): string {
+function urlQFromLocation(location: { pathname: string; search: unknown }): string | null {
   const path = location.pathname || "";
-  if (!/(^|\/)search(\/?$|\?)/.test(path) && !path.endsWith("/search")) return "";
+  if (!/(^|\/)search(\/?$|\?)/.test(path) && !path.endsWith("/search")) return null;
   const sp = location.search as Record<string, unknown> | undefined;
   return sp && typeof sp.q === "string" ? sp.q : "";
 }
@@ -364,12 +365,13 @@ function urlQFromLocation(location: { pathname: string; search: unknown }): stri
  * pola wyszukiwania zamiast sie wywracac. Wzorzec "hook w dziecku" zamiast
  * warunkowego hooka - zgodny z rules-of-hooks.
  */
-function SearchUrlQSync({ onUrlQ }: { onUrlQ: (value: string) => void }) {
+function SearchUrlQSync({ onAddress }: { onAddress: (path: string, q: string | null) => void }) {
   const location = useRouterState({ select: (s) => s.location });
+  const { pathname } = location;
   const urlQ = urlQFromLocation(location);
   useEffect(() => {
-    onUrlQ(urlQ);
-  }, [urlQ, onUrlQ]);
+    onAddress(pathname, urlQ);
+  }, [pathname, urlQ, onAddress]);
   return null;
 }
 
@@ -396,13 +398,16 @@ export function SearchButtonWidget({
   // disagree. The subscription lives in <SearchUrlQSync> (rendered only with
   // a router); the initial value is read synchronously to avoid a first-frame
   // flash of an empty input on /search.
-  const [urlQ, setUrlQ] = useState(() => {
+  const [address, setAddress] = useState(() => {
     // Optional chaining az do location: poza aplikacja router bywa nie tylko
     // nieobecny, ale i CZESCIOWY (testy mockuja useRouter samym navigate).
     const location = router?.state?.location;
-    return location ? urlQFromLocation(location) : "";
+    return { path: location?.pathname, q: location ? urlQFromLocation(location) : null };
   });
-  const [q, setQ] = useState(urlQ);
+  const onAddress = useCallback((path: string, q: string | null) => {
+    setAddress((prev) => (prev.path === path && prev.q === q ? prev : { path, q }));
+  }, []);
+  const [q, setQ] = useState(address.q ?? "");
   const [items, setItems] = useState<AutosuggestItem[]>([]);
   // Model kubełków (zestaw na intencję) - ustawiany razem z pierwszymi
   // wynikami, więc `items` nigdy nie czekają na niego w renderze.
@@ -488,12 +493,19 @@ export function SearchButtonWidget({
   // to avoid clobbering what the user is typing, and we mirror ONLY when a
   // router location exists as the source of truth - without it (isolated
   // render) there is no URL to mirror and wiping the input would be a bug.
+  // Merely leaving the field restores the phrase on the results page only;
+  // elsewhere a phrase that was typed but not sent yet stays.
   const hasRouterSync = Boolean(router?.state);
+  const mirrored = useRef(address);
   useEffect(() => {
-    if (!hasRouterSync || focused) return;
-    if (urlQ !== q) setQ(urlQ);
+    if (!hasRouterSync) return;
+    const navigated = mirrored.current !== address;
+    mirrored.current = address;
+    const phrase = address.q ?? "";
+    if (!focused && (navigated || address.q !== null) && phrase !== q) setQ(phrase);
+    // `q` z tego samego renderu, bez zależności: fraza wpisana przed hydratacją zostaje.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlQ, focused, hasRouterSync]);
+  }, [address, focused, hasRouterSync]);
 
   const runSearch = async (term: string) => {
     const t = term.trim();
@@ -715,7 +727,7 @@ export function SearchButtonWidget({
       const next = rows[to]?.index ?? -1;
       setActive(next);
       setFocused(true);
-      document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" });
+      revealRow(optionId(next));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (at >= 0) {
@@ -779,7 +791,7 @@ export function SearchButtonWidget({
     >
       {/* Arkusz przed znacznikami pola - patrz komentarz przy SEARCH_WIDGET_CSS. */}
       <SearchWidgetSheet />
-      {router?.state ? <SearchUrlQSync onUrlQ={setUrlQ} /> : null}
+      {router?.state ? <SearchUrlQSync onAddress={onAddress} /> : null}
       {voiceKit ? (
         <VoiceSearchBridge
           kit={voiceKit}
@@ -997,7 +1009,10 @@ export function SearchButtonWidget({
             </div>
           )}
 
-          <div className="max-h-[min(520px,70vh)] overflow-y-auto overscroll-contain">
+          <div
+            data-search-results=""
+            className="max-h-[min(520px,70vh)] overflow-y-auto overscroll-contain"
+          >
             {/* ============= Ostatnie wyszukiwania (puste pole) ============= */}
             {showRecent && (
               <div className="border-b border-border/40 bg-muted/20 px-4 py-3">
@@ -1118,7 +1133,9 @@ export function SearchButtonWidget({
                                 aria-selected={isActive}
                                 tabIndex={-1}
                                 onClick={goToResult}
-                                onMouseEnter={() => setActive(i)}
+                                // Nie `mouseenter`: lista przewinięta strzałką jedzie pod
+                                // nieruchomą myszą, która cofałaby zaznaczenie do siebie.
+                                onMouseMove={() => setActive(i)}
                                 className={`group relative mx-1.5 flex items-center gap-3 rounded-[10px] px-3 py-2 text-[12px] leading-[1.45] transition-all ${
                                   isActive
                                     ? "bg-[color-mix(in_oklab,var(--brand)_10%,transparent)] text-foreground"

@@ -247,7 +247,7 @@ describe("SearchButtonWidget", () => {
     // Hover podświetla opcję (aria-selected), klik wyniku zapisuje frazę
     // w ostatnich wyszukiwaniach i zamyka popover.
     const option = screen.getByText("Tytuł wpisu").closest("a")!;
-    fireEvent.mouseEnter(option);
+    fireEvent.mouseMove(option);
     await waitFor(() => {
       expect(option.getAttribute("aria-selected")).toBe("true");
     });
@@ -1068,7 +1068,6 @@ describe("SearchButtonWidget", () => {
   it("po wyborze kategorii strzałka i Enter trafiają w wiersz, który widać", async () => {
     rpc.rows = [post, topic];
     const input = await openList();
-    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     const topics = screen.getByRole("tab", { name: /^Tematyka/ });
     // Mysz nie zabiera polu fokusu, więc strzałki działają zaraz po kliknięciu.
     expect(fireEvent.mouseDown(topics)).toBe(false);
@@ -1076,10 +1075,33 @@ describe("SearchButtonWidget", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     const chosen = document.getElementById(input.getAttribute("aria-activedescendant") ?? "");
     expect(chosen?.textContent).toContain("Energia");
-    expect(scrolled.mock.contexts).toEqual([chosen]);
-    scrolled.mockRestore();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(nav.navigate).toHaveBeenCalledWith({ href: chosen?.getAttribute("href") });
+  });
+
+  it("strzałka przewija samą listę, a wiersz podjeżdżający pod nieruchomą mysz nic nie zmienia", async () => {
+    rpc.rows = [post, topic];
+    const input = await openList();
+    const page = vi.spyOn(Element.prototype, "scrollIntoView");
+    const [first, second] = screen.getAllByRole("option");
+    const list = first.closest("[data-search-results]")!;
+    list.getBoundingClientRect = () => new DOMRect(0, 100, 300, 200);
+    first.getBoundingClientRect = () => new DOMRect(0, 260, 300, 60);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(list.scrollTop).toBe(20);
+    expect(page).not.toHaveBeenCalled();
+    page.mockRestore();
+    fireEvent.mouseEnter(second);
+    expect(first).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("widget z otwartym panelem stoi nad sąsiednim polem tylko do zamknięcia panelu", async () => {
+    rpc.rows = [post];
+    const input = await openList();
+    const root = input.closest<HTMLElement>(".builder-search-widget")!;
+    expect(root.style.zIndex).toBe("41");
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(root.style.zIndex).toBe("");
   });
 
   it("kategoria bez trafień w nowej frazie wraca do wszystkich wyników", async () => {

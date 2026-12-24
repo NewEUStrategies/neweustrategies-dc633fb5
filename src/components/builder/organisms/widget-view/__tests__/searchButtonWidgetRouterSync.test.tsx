@@ -4,6 +4,8 @@
 // routera bez stanu (izolowany render, lustro wylaczone).
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
 
 import { SearchButtonWidget } from "../SearchButtonWidget";
 
@@ -37,6 +39,7 @@ vi.mock("@tanstack/react-router", async (orig) => {
           return () => routerState.listeners.delete(cb);
         },
         () => routerState.location,
+        () => routerState.location,
       );
       const state = { location: snapshot };
       return (opts?.select ? opts.select(state) : (state as unknown)) as T;
@@ -49,18 +52,17 @@ function setLocation(pathname: string, q?: string): void {
   for (const cb of routerState.listeners) cb();
 }
 
-function renderWidget() {
-  return render(
-    <SearchButtonWidget
-      label="Szukaj"
-      liveResults={false}
-      limit={8}
-      lang="pl"
-      height={40}
-      radius={6}
-    />,
-  );
-}
+const widget = (
+  <SearchButtonWidget
+    label="Szukaj"
+    liveResults={false}
+    limit={8}
+    lang="pl"
+    height={40}
+    radius={6}
+  />
+);
+const renderWidget = () => render(widget);
 
 describe("SearchButtonWidget - lustro ?q= z routera", () => {
   beforeEach(() => {
@@ -75,6 +77,16 @@ describe("SearchButtonWidget - lustro ?q= z routera", () => {
     const { container } = renderWidget();
     const input = container.querySelector("input");
     expect(input?.value).toBe("energia");
+  });
+
+  it("fraza wpisana przed hydratacja wyspy zostaje takze na stronie wynikow", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(widget);
+    const input = container.querySelector("input") as HTMLInputElement;
+    input.value = "moje zapytanie";
+    const root = await act(async () => hydrateRoot(container, widget));
+    expect(input.value).toBe("moje zapytanie");
+    act(() => root.unmount());
   });
 
   it("nawigacja na nowa fraze lustrzy sie do pola, gdy nie jest aktywne", () => {
@@ -112,6 +124,18 @@ describe("SearchButtonWidget - lustro ?q= z routera", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     fireEvent.blur(input, { relatedTarget: document.body });
     expect(input.value).toBe("energia");
+  });
+
+  it("poza strona wynikow wpisana fraza zostaje po wyjsciu z pola, a znika przy przejsciu dalej", () => {
+    routerState.location = { pathname: "/analizy", search: {} };
+    const { container } = renderWidget();
+    const input = container.querySelector("input") as HTMLInputElement;
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: "moje zapytanie" } });
+    fireEvent.blur(input, { relatedTarget: document.body });
+    expect(input.value).toBe("moje zapytanie");
+    act(() => setLocation("/analizy/jakis-wpis"));
+    expect(input.value).toBe("");
   });
 
   it("strona wynikow BEZ ?q= czysci pole (adres jest zrodlem prawdy, nie pamiec)", () => {
