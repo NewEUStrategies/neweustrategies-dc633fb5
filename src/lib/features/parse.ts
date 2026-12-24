@@ -9,6 +9,7 @@ import type {
   CompareRow,
   Corridor,
   CorridorMarker,
+  CorridorPoint,
   NetworkEdge,
   NetworkGroupAssignment,
   RiskItem,
@@ -210,17 +211,16 @@ export function parseNetworkGroups(text: string): NetworkGroupAssignment[] {
 }
 
 // ---------- Mapa korytarzy ----------
-// Korytarz: "Nazwa|Name; slot 1-8; lat,lon > lat,lon > lat,lon"
+// Korytarz: "Nazwa|Name; slot 1-8; lat,lon Miejscowość|Place > lat,lon > lat,lon"
 // Marker:   "lat,lon; Etykieta|Label"
 
-function parseLatLon(token: string): { lat: number; lon: number } | null {
-  const [latRaw, lonRaw] = token.split(",").map((c) => c.trim());
-  // Współrzędne wymagają kropki dziesiętnej (przecinek rozdziela lat od lon).
-  const lat = latRaw !== undefined && /^-?\d+(\.\d+)?$/.test(latRaw) ? Number(latRaw) : null;
-  const lon = lonRaw !== undefined && /^-?\d+(\.\d+)?$/.test(lonRaw) ? Number(lonRaw) : null;
-  if (lat === null || lon === null) return null;
+/** Współrzędne z kropką dziesiętną (przecinek rozdziela lat od lon) i nazwa po odstępie. */
+function parsePlace(token: string): CorridorPoint | null {
+  const m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s+(.+))?$/.exec(token.trim());
+  if (!m) return null;
+  const [lat, lon] = [Number(m[1]), Number(m[2])];
   if (lat < -85 || lat > 85 || lon < -180 || lon > 180) return null;
-  return { lat, lon };
+  return m[3] ? { lat, lon, label: parseBiText(m[3]) } : { lat, lon };
 }
 
 export function parseCorridors(text: string): Corridor[] {
@@ -230,8 +230,8 @@ export function parseCorridors(text: string): Corridor[] {
     if (!name || !pointsCell) continue;
     const points = pointsCell
       .split(">")
-      .map((t) => parseLatLon(t.trim()))
-      .filter((p): p is { lat: number; lon: number } => p !== null);
+      .map(parsePlace)
+      .filter((p) => p !== null);
     if (points.length < 2) continue;
     out.push({
       name: parseBiText(name),
@@ -247,7 +247,7 @@ export function parseCorridorMarkers(text: string): CorridorMarker[] {
   for (const line of splitLines(text)) {
     const [coords, label] = splitCells(line);
     if (!coords || !label) continue;
-    const p = parseLatLon(coords);
+    const p = parsePlace(coords);
     if (!p) continue;
     out.push({ ...p, label: parseBiText(label) });
   }

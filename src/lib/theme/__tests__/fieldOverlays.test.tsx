@@ -1,7 +1,7 @@
 // Ikona albo napis, który LEŻY na jasnym polu, w sekcji z własnym kolorem
 // tekstu brał kolor sekcji - biały na białym. Znacznik `data-own-surface`
 // przywraca mu kolory strony, więc musi obejmować i pole, i to, co na nim leży.
-import { cleanup, render } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DynamicTagWidget } from "@/components/builder/organisms/widget-view/DynamicTagWidgets";
@@ -12,6 +12,7 @@ import { TimeInput } from "@/components/ui/time-input";
 import { globalColorsToCss } from "@/lib/builder/globalColors";
 import type { WidgetNode } from "@/lib/builder/types";
 import { parseCssRules } from "@/test/cssRules";
+import { renderWithQueryClient as render } from "@/test/renderWithQueryClient";
 
 afterEach(cleanup);
 
@@ -34,8 +35,8 @@ describe("nakładki na polach w sekcji z własnym kolorem", () => {
       <WorldMap
         dots={[{ start: city("Bruksela", 50.85, 4.35), end: city("Warszawa", 52.23, 21) }]}
       />,
-      ".nes-world-map__chip",
-      ".nes-world-map__chip-name",
+      ".nes-map-chip",
+      ".nes-map-chip__name",
     ],
   ])("%s: nakładka wraca do kolorów strony razem z polem", (_name, element, field, overlay) => {
     const { container } = render(element);

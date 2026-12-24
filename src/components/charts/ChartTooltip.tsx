@@ -15,13 +15,8 @@
 // z tokenów `--chart-tip-*`, więc w trybie jasnym dymek jest ODWRÓCONY wobec
 // płyty, a w ciemnym PODNIESIONY - patrz komentarz przy tokenach w styles.css.
 //
-// ZACISKANIE DO KRAWĘDZI. Dymek NIGDZY nie wolno przyciąć: ani przez próg
-// odbicia (sztywne 60% szerokości nie wie, jak szeroki jest dymek, więc przy
-// wąskim wykresie wychodził poza LEWĄ krawędź), ani przez stałe -50% w pionie
-// (punkt przy górnej krawędzi ucinał dymek o połowę). Dlatego komponent mierzy
-// własny rozmiar po wyrenderowaniu i zaciska pozycję do wnętrza kontenera
-// z marginesem bezpieczeństwa - odbicie w poziomie jest WYNIKIEM braku miejsca
-// po żądanej stronie, nie stałego progu szerokości.
+// MIEJSCE. Komponent mierzy własny rozmiar po wyrenderowaniu, a `tooltipPlace` trzyma dymek
+// w całości wewnątrz rysunku i odsuwa go od napisów oznaczonych `data-tip-avoid`.
 //
 // `pointer-events: none` (w klasie `.neh-tooltip`) jest tu obowiązkowe:
 // dymek, który łapie kursor, odbiera zdarzenia warstwie trafień i wykres
@@ -31,11 +26,7 @@
 // w ChartFrame, bo tooltip nie istnieje ani na klawiaturze bez focusu, ani
 // w druku, ani dla czytnika ekranu.
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-
-/** Margines bezpieczeństwa od krawędzi kontenera, w px. */
-const EDGE_PAD = 4;
-/** Odsunięcie dymka od kotwicy, w px. */
-const ANCHOR_GAP = 12;
+import { EDGE_PAD, tooltipPlace, type TipBox } from "./tooltipPlace";
 
 export interface TooltipRow {
   name: string;
@@ -84,6 +75,27 @@ interface ChartTooltipProps {
   facts?: readonly TooltipFact[];
   /** Linia źródła na dole („Źródło: Twoje dane"); null = brak. */
   source?: string | null;
+  /** Sama nazwa (np. państwa) - dymek bez wartości i bez minimalnej szerokości. */
+  nameOnly?: boolean;
+}
+
+/** Widoczne napisy rysunku względem jego ramki. */
+function labelBoxes(host: Element | null): TipBox[] {
+  const labels = host?.querySelectorAll?.("[data-tip-avoid]") ?? [];
+  if (!host || labels.length === 0) return [];
+  const origin = host.getBoundingClientRect();
+  return Array.from(labels)
+    .filter((label) => getComputedStyle(label).visibility !== "hidden")
+    .map((label) => {
+      const box = label.getBoundingClientRect();
+      return {
+        left: box.left - origin.left,
+        top: box.top - origin.top,
+        w: box.width,
+        h: box.height,
+        dim: label.closest("[data-dim]") !== null,
+      };
+    });
 }
 
 export function ChartTooltip({
@@ -97,8 +109,10 @@ export function ChartTooltip({
   rows,
   facts = [],
   source = null,
+  nameOnly = false,
 }: ChartTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const labels = useRef<TipBox[]>([]);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   // Pomiar PO wyrenderowaniu, przed malowaniem - dymek jest niewidzialny
@@ -109,11 +123,12 @@ export function ChartTooltip({
     if (!el) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
+    labels.current = labelBoxes(el.offsetParent);
     setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
   }, [visible, containerWidth, title, note, rows, facts, source]);
 
   const shownFacts = facts.filter((f) => f.label !== "" && f.value !== "");
-  if (!visible || (rows.length === 0 && shownFacts.length === 0)) return null;
+  if (!visible || (!nameOnly && rows.length === 0 && shownFacts.length === 0)) return null;
 
   let style: CSSProperties;
   if (size === null || (size.w === 0 && size.h === 0)) {
@@ -134,20 +149,10 @@ export function ChartTooltip({
     // Kontener pozycjonujący to rodzic dymka; wysokość bierzemy z niego,
     // bo sygnatura komponentu przekazuje wyłącznie szerokość.
     const containerH = ref.current?.offsetParent?.clientHeight ?? h + 2 * EDGE_PAD;
-    // Poziom: preferujemy stronę prawą, chyba że dymek wyszedłby poza prawą
-    // krawędź - wtedy odbicie w lewo. Gdy NIE MIEŚCI SIĘ po żadnej stronie
-    // (bardzo wąski wykres), wygrywa zacisk do wnętrza kontenera.
-    let left = x + ANCHOR_GAP;
-    if (left + w > containerWidth - EDGE_PAD) left = x - ANCHOR_GAP - w;
-    left = Math.min(Math.max(left, EDGE_PAD), Math.max(containerWidth - w - EDGE_PAD, EDGE_PAD));
-    // Pion: wyśrodkowanie na kotwicy, zaciśnięte do wnętrza kontenera.
-    let top = y - h / 2;
-    if (avoidAnchor && left < x + ANCHOR_GAP && left + w > x - ANCHOR_GAP) {
-      left = Math.max(EDGE_PAD, Math.min(x - w / 2, containerWidth - w - EDGE_PAD));
-      top =
-        y >= h + ANCHOR_GAP + EDGE_PAD || y > containerH / 2 ? y - h - ANCHOR_GAP : y + ANCHOR_GAP;
-    }
-    top = Math.min(Math.max(top, EDGE_PAD), Math.max(containerH - h - EDGE_PAD, EDGE_PAD));
+    const { left, top } = tooltipPlace(
+      { x, y, w, h, width: containerWidth, height: containerH, avoidAnchor },
+      labels.current,
+    );
     style = {
       transform: `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`,
     };
@@ -159,12 +164,16 @@ export function ChartTooltip({
       className="neh-tooltip"
       role="presentation"
       aria-hidden
-      style={style}
+      style={nameOnly ? { ...style, minWidth: 0, padding: "4px 8px" } : style}
       // Typografia widgetu buildera omija dymek i jego potomków - wiersze
       // `dt`/`dd` i `span` dostawałyby inaczej rozmiar opisu widgetu.
       data-typography-exempt=""
     >
-      {title && <div className="neh-tip-head">{title}</div>}
+      {title && (
+        <div className="neh-tip-head" style={nameOnly ? { margin: 0, fontSize: 12 } : undefined}>
+          {title}
+        </div>
+      )}
       {note && (
         <div className="mb-1 text-[0.6875rem] uppercase tracking-wide opacity-60">{note}</div>
       )}

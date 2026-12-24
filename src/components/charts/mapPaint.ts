@@ -28,6 +28,7 @@ import {
 import type { MapScale } from "@/lib/charts/kinds/mapScale";
 import type { MapDatum, MapMethod, MapScheme } from "@/lib/charts/types";
 import { formatChartValue, type ChartLang } from "@/lib/charts/format";
+import { MAP_NODATA_SWATCH } from "@/lib/maps/mapTone";
 
 /** Wypełnienie kraju: wyrażenie CSS (styl) i hex awaryjny (atrybut `fill`). */
 export interface MapPaint {
@@ -85,7 +86,7 @@ export function mapPaintOf(
 }
 
 /** Jeden kolor dla geometrii, legendy, tooltipa i klucza eksportu. */
-export const MAP_NODATA_SWATCH = "var(--chart-map-nodata)";
+export { MAP_NODATA_SWATCH };
 
 export function noDataPaint(theme: ChartThemeName): MapPaint {
   return { fill: MAP_NEUTRALS[theme].nodata, style: MAP_NODATA_SWATCH };

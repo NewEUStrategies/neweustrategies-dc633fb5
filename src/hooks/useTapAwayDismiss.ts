@@ -21,7 +21,7 @@ import { useEffect, type RefObject } from "react";
 
 export function useTapAwayDismiss(
   enabled: boolean,
-  ref: RefObject<HTMLElement | null>,
+  ref: RefObject<Element | null>,
   dismiss: () => void,
 ): void {
   useEffect(() => {

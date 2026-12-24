@@ -178,8 +178,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Domyślny kolor ikon SVG (stan nieaktywny). Stosowany w treści strony.":
     "Default SVG icon colour (inactive state). Used inside page content.",
   "Dopasowanie obrazu": "Image fit",
-  "Dopasowanie przybliża mapę do punktów, żeby łuki wypełniły kadr zamiast tonąć w oceanie.":
-    "Fitting zooms the map to the points so the arcs fill the frame instead of drowning in the ocean.",
+  "Dopasowanie przybliża mapę do punktów. Gdy któryś leży w Europie, widać ją całą z otoczeniem.":
+    "Fitting zooms the map to the points. When one of them lies in Europe, the whole of Europe is shown with its surroundings.",
   "dopasuj do połączeń": "fit to the connections",
   "Dopasuj zainteresowania": "Customize interests",
   "Dostęp jest już aktywny na Twoim koncie.": "Access is already active on your account.",
@@ -287,10 +287,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Jeden tekst w linii.": "One text per line.",
   "Jeden tekst w linii. Bez wersji angielskiej strona pokazuje polską.":
     "One text per line. Without an English version the page shows the Polish one.",
-  'Jeden wiersz na korytarz: "Nazwa|Name; slot 1-8; lat,lon > lat,lon > ...". Węzły rozdziela ">".':
-    'One row per corridor: "Nazwa|Name; slot 1-8; lat,lon > lat,lon > ...". Nodes are separated by ">".',
-  'Jeden wiersz na marker: "lat,lon; Etykieta|Label".':
-    'One row per marker: "lat,lon; Etykieta|Label".',
+  'Jeden wiersz na korytarz: "Nazwa|Name; slot 1-8; lat,lon Miasto|City > lat,lon Miasto|City > ...". Przystanki rozdziela ">". Nazwa po współrzędnych pokazuje się na mapie i w tabeli.':
+    'One row per corridor: "Nazwa|Name; slot 1-8; lat,lon Miasto|City > lat,lon Miasto|City > ...". Stops are separated by ">". The name after the coordinates is shown on the map and in the table.',
   'Jeden wiersz na powiązanie: "A|A_en; B|B_en; siła 1-5 (opc.); etykieta|label (opc.)".':
     'One row per relationship: "A|A_en; B|B_en; strength 1-5 (optional); etykieta|label (optional)".',
   'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0.':
@@ -299,6 +297,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
     'One row per assignment: "Węzeł|Node; grupa|group". A group = a shared colour.',
   'Jeden wiersz na ryzyko: "Nazwa|Name; prawdopodobieństwo 1-5; wpływ 1-5; opis|desc (opc.)".':
     'One row per risk: "Nazwa|Name; likelihood 1-5; impact 1-5; opis|desc (optional)".',
+  'Jeden wiersz na węzeł: "lat,lon; Etykieta|Label". Węzeł ma większą kropkę niż przystanek trasy.':
+    'One row per node: "lat,lon; Etykieta|Label". A node has a larger dot than a stop of a route.',
   'Jeden wiersz na wydarzenie: "Data; Tytuł|Title; Opis|Description; slot(1-8, opc.)". Separator ";", tłumaczenie po "|".':
     'One row per event: "Date; Tytuł|Title; Opis|Description; slot (1-8, optional)". Separator ";", translation after "|".',
   'Jeden wiersz na źródło: "Typ|Type; Rok; Tytuł|Title; Wydawca|Publisher; URL".':
@@ -454,6 +454,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   kółko: "circle",
   Kraj: "Country",
   kreskowana: "dashed",
+  kropki: "dots",
   "Kropki do linku": "Dots leading to the link",
   kropkowana: "dotted",
   "Krój pisma": "Typeface",
@@ -579,6 +580,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Na całą szerokość": "Full width",
   "na dole": "at the bottom",
   "na jasnym tle": "on a light background",
+  "Na mapie państw wskazany kraj podświetla się razem z konturem.":
+    "On the map of countries the country you point at is highlighted together with its outline.",
   "Na przemian": "Alternating",
   "na przezroczystym tle": "on a transparent background",
   "Na przykład średnia UE. Puste = 0.": "For example the EU average. Empty = 0.",
@@ -627,6 +630,9 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Nazwa wskaźnika": "Name of the indicator",
   Nazwisko: "Last name",
   "Nazwisko prowadzi do profilu": "The name leads to the profile",
+  "Nazwy miejscowości": "Place names",
+  "Nazwy nie nachodzą na siebie. Na małej mapie część z nich widać dopiero po wskazaniu kropki.":
+    "The names do not overlap. On a small map some of them appear only when you point at the dot.",
   "Networking 1-1": "1-on-1 networking",
   "neutralna (szary)": "neutral (grey)",
   Newsletter: "Newsletter",
@@ -746,6 +752,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
     "Opens the payment provider's page: invoices, card change, cancellation.",
   "Otwieraj w nowej karcie": "Open in a new tab",
   "Paleta kolorów": "Colour palette",
+  państwa: "countries",
   Państwo: "Country",
   "pasek celu": "goal bar",
   "Pasek gorącego tematu": "Hot topic bar",
@@ -776,6 +783,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "po lewej": "on the left",
   "Po najechaniu": "On hover",
   "po prawej": "on the right",
+  "po wskazaniu kropki": "when a dot is pointed at",
   "Pochodzenie liczb": "Origin of the numbers",
   "pod formularzem": "below the form",
   "pod wpisany adres": "to the address entered below",
@@ -1011,6 +1019,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "równe przedziały": "Equal intervals",
   "równo z tytułem": "level with the title",
   "rysowany kształt": "drawn shape",
+  "Rysunek lądu": "Land drawing",
   "Rzetelność danych": "Data integrity",
   "sam odnośnik": "link only",
   "sam tekst": "text only",
@@ -1159,6 +1168,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "tylko odstęp (bez linii)": "spacing only (no line)",
   "Tylko te wpisy": "Only these posts",
   "Tylko tekst": "Text only",
+  "tylko węzły": "nodes only",
   "tylko wpisane tutaj": "only those entered here",
   "Tylko z kategorii": "Only from categories",
   "Tylko z tagami": "Only with tags",
@@ -1210,6 +1220,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   wersaliki: "uppercase",
   Wersja: "Version",
   "Wezwanie do działania": "Call to action",
+  "węzły i przystanki": "nodes and stops",
   Wiadomość: "Message",
   "Wiadomość po wysłaniu": "Message after sending",
   "Wiadomość po zmianie hasła": "Message after the password change",
@@ -1260,8 +1271,6 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Wygląd przycisku": "Button look",
   "Wygładzenie linii (%)": "Line smoothing (%)",
   Wykres: "Chart",
-  "Wyłączone = same znaczniki. Nazwy przeczyta wtedy czytnik ekranu.":
-    "Off = markers only. A screen reader still reads the names.",
   "Wyłączone: łuki rysują się raz i zostają.": "Off: the arcs are drawn once and stay.",
   "Wymagaj wyboru": "Require a choice",
   "Wymagaj zgody": "Require consent",

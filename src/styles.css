@@ -4557,25 +4557,6 @@ input.icon-input-with-action {
   pointer-events: none;
 }
 
-/* Mapa korytarzy: kraje jak w choroplecie, linie i markery na wierzchu. */
-.nes-corridor-map .neh-country {
-  stroke: var(--card);
-  stroke-width: 0.6;
-}
-.nes-corridor-line {
-  stroke-opacity: 0.9;
-}
-.nes-marker {
-  fill: var(--brand);
-  stroke: var(--card);
-  stroke-width: 1.5;
-  cursor: pointer;
-  outline: none;
-}
-.nes-marker:is(:focus-visible, :hover) {
-  stroke: var(--foreground);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .neh-armed .nes-feature-reveal,
   .neh-armed li.nes-feature-reveal {

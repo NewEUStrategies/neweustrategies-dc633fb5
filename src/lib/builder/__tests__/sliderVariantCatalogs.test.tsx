@@ -343,7 +343,7 @@ describe("SliderRender - położenie i kolory strzałek", () => {
     const onDark = prevButton(renderSlider({ navBgColor: "#101820" }).container);
     expect(onDark?.style.getPropertyValue("--slider-arrow-ink")).toBe("#ffffff");
     const darkArrow = prevButton(renderSlider({ navArrowColor: "#141414" }).container);
-    expect(darkArrow?.style.getPropertyValue("--eh-tile")).toBe("255 255 255");
+    expect(darkArrow?.style.getPropertyValue("--eh-tile")).toBe("#fff");
   });
 
   it.each(["cinematic-overlay", "minimal-strip"] as const)(

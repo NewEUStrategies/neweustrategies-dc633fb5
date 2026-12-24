@@ -1054,6 +1054,18 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
     { key: "title", type: "i18nText", label: "Tytuł" },
     { key: "subtitle", type: "i18nText", label: "Podtytuł" },
     {
+      key: "land",
+      type: "select",
+      default: "countries",
+      label: "Rysunek lądu",
+      options: [
+        { value: "countries", label: "państwa" },
+        { value: "dots", label: "kropki" },
+      ],
+      hint: "Na mapie państw wskazany kraj podświetla się razem z konturem.",
+      tab: "style",
+    },
+    {
       key: "fit",
       type: "select",
       default: "auto",
@@ -1063,7 +1075,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
         { value: "europe", label: "Europa" },
         { value: "world", label: "cały świat" },
       ],
-      hint: "Dopasowanie przybliża mapę do punktów, żeby łuki wypełniły kadr zamiast tonąć w oceanie.",
+      hint: "Dopasowanie przybliża mapę do punktów. Gdy któryś leży w Europie, widać ją całą z otoczeniem.",
       tab: "style",
     },
     {
@@ -1071,7 +1083,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "bool",
       default: true,
       label: "Pokaż nazwy przy punktach",
-      hint: "Wyłączone = same znaczniki. Nazwy przeczyta wtedy czytnik ekranu.",
+      hint: "Nazwy nie nachodzą na siebie. Na małej mapie część z nich widać dopiero po wskazaniu kropki.",
       tab: "style",
     },
     {
@@ -1314,14 +1326,14 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "textarea",
       label: "Korytarze",
       rows: 6,
-      hint: 'Jeden wiersz na korytarz: "Nazwa|Name; slot 1-8; lat,lon > lat,lon > ...". Węzły rozdziela ">".',
+      hint: 'Jeden wiersz na korytarz: "Nazwa|Name; slot 1-8; lat,lon Miasto|City > lat,lon Miasto|City > ...". Przystanki rozdziela ">". Nazwa po współrzędnych pokazuje się na mapie i w tabeli.',
     },
     {
       key: "markers",
       type: "textarea",
       label: "Markery (węzły)",
       rows: 5,
-      hint: 'Jeden wiersz na marker: "lat,lon; Etykieta|Label".',
+      hint: 'Jeden wiersz na węzeł: "lat,lon; Etykieta|Label". Węzeł ma większą kropkę niż przystanek trasy.',
     },
     {
       key: "highlightCountries",
@@ -1329,6 +1341,19 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       label: "Podświetlone kraje",
       placeholder: "PL; DE; AT",
       hint: "Dwuliterowe kody krajów rozdzielone przecinkiem albo średnikiem.",
+    },
+    {
+      key: "labels",
+      type: "select",
+      default: "all",
+      label: "Nazwy miejscowości",
+      options: [
+        { value: "all", label: "węzły i przystanki" },
+        { value: "nodes", label: "tylko węzły" },
+        { value: "none", label: "po wskazaniu kropki" },
+      ],
+      hint: "Nazwy nie nachodzą na siebie. Na małej mapie część z nich widać dopiero po wskazaniu kropki.",
+      tab: "style",
     },
     {
       key: "animate",

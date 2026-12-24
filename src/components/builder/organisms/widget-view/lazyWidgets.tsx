@@ -120,10 +120,10 @@ import type {
   RiskMatrixWidgetView as RiskMatrixWidgetViewImpl,
   IndicatorWidgetView as IndicatorWidgetViewImpl,
   NetworkWidgetView as NetworkWidgetViewImpl,
-  CorridorMapWidgetView as CorridorMapWidgetViewImpl,
   SourcesWidgetView as SourcesWidgetViewImpl,
   MethodologyWidgetView as MethodologyWidgetViewImpl,
 } from "./FeatureWidgets";
+import type { CorridorMapWidgetView as CorridorMapWidgetViewImpl } from "./CorridorMapWidget";
 import type { PostListView as PostListViewImpl } from "./PostListView";
 import type { TailoredMustReadsView as TailoredMustReadsViewImpl } from "./TailoredMustReadsView";
 import type { EventCountdownCardView as EventCountdownCardViewImpl } from "./EventCountdownCardView";
@@ -420,7 +420,7 @@ const NetworkWidgetViewLazy = lazy(() =>
 export const NetworkWidgetView = withSuspense(NetworkWidgetViewLazy);
 
 const CorridorMapWidgetViewLazy = lazy(() =>
-  import("./FeatureWidgets").then((m) => ({ default: m.CorridorMapWidgetView })),
+  import("./CorridorMapWidget").then((m) => ({ default: m.CorridorMapWidgetView })),
 ) as ComponentType<ComponentProps<typeof CorridorMapWidgetViewImpl>>;
 export const CorridorMapWidgetView = withSuspense(CorridorMapWidgetViewLazy);
 

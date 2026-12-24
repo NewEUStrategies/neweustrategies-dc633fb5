@@ -1,0 +1,125 @@
+/* ============================================================
+   Nazwy miejscowości nad mapą (src/components/maps/MapLabels.tsx): mapa świata
+   i mapa połączeń.
+
+   Nazwy są HTML-em nad SVG - mają stały rozmiar niezależny od zbliżenia
+   i platformowe 6px. Miejsce przy kropce wybiera `placeLabels`
+   (lib/maps/mapLabels.ts); wielkości nazw stoją w obu plikach.
+   ============================================================ */
+.nes-map-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container: nes-map / inline-size;
+}
+/* Lewy górny róg etykiety stoi na kropce, a zmienne wybranego miejsca przesuwają ją na jedną
+   ze stron i prowadzą do kropki kreskę (`LABEL_PLACES_CSS` w lib/maps/mapLabels.ts). */
+.nes-map-label {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  transform: translate(var(--nes-map-x), var(--nes-map-y));
+  pointer-events: auto;
+  text-decoration: none;
+  transition: opacity 200ms ease;
+}
+.nes-map-label[data-dim] {
+  opacity: 0.4;
+}
+.nes-map-label::after {
+  content: "";
+  position: absolute;
+  left: var(--nes-map-left);
+  top: var(--nes-map-top);
+  width: var(--nes-map-w);
+  height: var(--nes-map-h);
+  background: color-mix(in oklab, var(--foreground) 24%, transparent);
+  pointer-events: none;
+}
+.nes-map-label[data-active="true"][data-active] {
+  z-index: 3;
+  visibility: visible;
+}
+.nes-map-label[data-active="true"]::after {
+  background: color-mix(in oklab, var(--nes-map-accent) 55%, transparent);
+}
+
+/* Blokowa ramka: linijka tekstu wokół ramki liniowej dodawała na małej mapie 3 px, których nie zna
+   rachunek miejsc. */
+.nes-map-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.005em;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  backdrop-filter: blur(6px);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.nes-map-chip--rich {
+  padding: 3px 9px 3px 3px;
+}
+.nes-map-chip .nes-map-chip__photo.nes-map-chip__photo {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+}
+.nes-map-chip__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 150px;
+  overflow-wrap: break-word;
+}
+.nes-map-chip__role {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--muted-foreground);
+}
+.nes-map-label:hover .nes-map-chip,
+.nes-map-label:focus-visible .nes-map-chip,
+.nes-map-label[data-active="true"] .nes-map-chip {
+  border-color: color-mix(in oklab, var(--nes-map-accent) 55%, transparent);
+  box-shadow:
+    0 2px 10px rgb(0 0 0 / 0.1),
+    0 0 0 3px color-mix(in oklab, var(--nes-map-accent) 14%, transparent);
+  transform: translateY(-1px);
+}
+
+/* Mała mapa: mniejsza nazwa i bez roli (`SMALL_CHIP` w lib/maps/mapLabels.ts). */
+@container nes-map (max-width: 499.98px) {
+  .nes-map-chip__role {
+    display: none;
+  }
+  .nes-map-chip {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+  .nes-map-chip__text {
+    max-width: 110px;
+  }
+  .nes-map-chip .nes-map-chip__photo.nes-map-chip__photo {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nes-map-label,
+  .nes-map-chip {
+    transition: none;
+  }
+}

@@ -9,6 +9,8 @@
 // dzielone przez pełny cykl) są przeniesione 1:1 z komponentu źródłowego.
 // Zmieniło się tylko wykonanie: framer-motion nie istnieje w tym repozytorium,
 // więc te same ułamki cyklu stają się PROCENTAMI klatek kluczowych CSS.
+import type { GeoProjectionMeta } from "@/lib/charts/types";
+import { makeGeoProjector } from "@/lib/features/geoProject";
 
 /** Płótno rzutowania - ten sam układ, w którym wygenerowana jest warstwa kropek. */
 export const MAP_VIEW_W = 800;
@@ -54,7 +56,6 @@ export function projectPoint(lat: number, lng: number): Point2D {
 
 /** Wzniesienie łuku pierwowzoru - stała, do której sprowadza się `arcLift`. */
 export const ARC_LIFT_MAX = 50;
-const ARC_LIFT_MIN = 16;
 const ARC_LIFT_RATIO = 0.3;
 
 /**
@@ -67,9 +68,9 @@ const ARC_LIFT_RATIO = 0.3;
  * do cięciwy, z sufitem dokładnie na wartości pierwowzoru, zachowuje jego
  * wygląd tam, gdzie pierwowzór był projektowany, i naprawia bliskie pary.
  */
-export function arcLift(start: Point2D, end: Point2D): number {
+export function arcLift(start: Point2D, end: Point2D, [min, max] = DOTS.lift): number {
   const chord = Math.hypot(end.x - start.x, end.y - start.y);
-  return Math.min(ARC_LIFT_MAX, Math.max(ARC_LIFT_MIN, chord * ARC_LIFT_RATIO));
+  return Math.min(max, Math.max(min, chord * ARC_LIFT_RATIO));
 }
 
 /**
@@ -204,20 +205,23 @@ export interface ResolvedArc {
   end: MapPoint;
   startPoint: Point2D;
   endPoint: Point2D;
+  lift: number;
   path: string;
 }
 
-export function resolveArcs(arcs: ReadonlyArray<MapArc>): ResolvedArc[] {
+export function resolveArcs(arcs: ReadonlyArray<MapArc>, sheet: MapSheet = DOTS): ResolvedArc[] {
   return arcs.map((arc, i) => {
-    const startPoint = projectPoint(arc.start.lat, arc.start.lng);
-    const endPoint = projectPoint(arc.end.lat, arc.end.lng);
+    const startPoint = sheet.at(arc.start.lat, arc.start.lng);
+    const endPoint = sheet.at(arc.end.lat, arc.end.lng);
+    const lift = arcLift(startPoint, endPoint, sheet.lift);
     return {
       key: `${i}-${arc.start.lat},${arc.start.lng}-${arc.end.lat},${arc.end.lng}`,
       start: arc.start,
       end: arc.end,
       startPoint,
       endPoint,
-      path: createCurvedPath(startPoint, endPoint, arcLift(startPoint, endPoint)),
+      lift,
+      path: createCurvedPath(startPoint, endPoint, lift),
     };
   });
 }
@@ -227,7 +231,12 @@ export interface ResolvedMarker {
   key: string;
   point: MapPoint;
   xy: Point2D;
+  /** Ile łuków zaczyna się w tym miejscu. */
+  weight: number;
 }
+
+/** Klucz miejsca na mapie. */
+export const placeKey = ({ x, y }: Point2D) => `${x.toFixed(1)},${y.toFixed(1)}`;
 
 /**
  * Unikalne punkty ze wszystkich łuków.
@@ -243,11 +252,11 @@ export interface ResolvedMarker {
  */
 export function resolveMarkers(arcs: ReadonlyArray<ResolvedArc>): ResolvedMarker[] {
   const byPlace = new Map<string, ResolvedMarker>();
-  const push = (point: MapPoint, xy: Point2D) => {
-    const key = `${xy.x.toFixed(1)},${xy.y.toFixed(1)}`;
+  const push = (point: MapPoint, xy: Point2D, weight: number) => {
+    const key = placeKey(xy);
     const existing = byPlace.get(key);
     if (!existing) {
-      byPlace.set(key, { key, point, xy });
+      byPlace.set(key, { key, point, xy, weight });
       return;
     }
     // Scalamy POLE PO POLU: pierwsze wystąpienie ustala pozycję, ale etykieta,
@@ -255,6 +264,7 @@ export function resolveMarkers(arcs: ReadonlyArray<ResolvedArc>): ResolvedMarker
     // przepaść tylko dlatego, że wcześniejszy koniec miał je puste.
     byPlace.set(key, {
       ...existing,
+      weight: existing.weight + weight,
       point: {
         ...existing.point,
         label: existing.point.label || point.label,
@@ -265,13 +275,13 @@ export function resolveMarkers(arcs: ReadonlyArray<ResolvedArc>): ResolvedMarker
     });
   };
   for (const arc of arcs) {
-    push(arc.start, arc.startPoint);
-    push(arc.end, arc.endPoint);
+    push(arc.start, arc.startPoint, 1);
+    push(arc.end, arc.endPoint, 0);
   }
   return Array.from(byPlace.values());
 }
 
-/** Kadr rysunku w układzie płótna 800x400 (atrybut `viewBox`). */
+/** Kadr rysunku w układzie arkusza (atrybut `viewBox`). */
 export interface ViewBox {
   x: number;
   y: number;
@@ -279,124 +289,187 @@ export interface ViewBox {
   h: number;
 }
 
-export const WORLD_VIEW_BOX: ViewBox = { x: 0, y: 0, w: MAP_VIEW_W, h: MAP_VIEW_H };
-
 /** Tryby kadrowania oferowane w panelu. */
 export type MapFit = "auto" | "world" | "europe";
 
-/** Ramka Europy (lon -26..46, lat 33..72) - stały kadr „nasz region". */
-const EUROPE_BOUNDS = { west: -26, east: 46, south: 33, north: 72 };
-
-/** Najciaśniejszy dopuszczalny kadr: poniżej kropki lądu robią się kulami. */
-const MIN_VIEW_W = 150;
-/**
- * Margines wokół punktów jako ułamek WIĘKSZEGO boku ich ramki.
- *
- * Wartość jest kompromisem między dwiema porażkami: za mało - etykiety
- * przycinają się o krawędź i mapa dusi się przy brzegach; za dużo - kadr rośnie
- * do całego świata i „dopasowanie" przestaje cokolwiek dopasowywać (przy 0,55
- * zestaw Bruksela - Waszyngton dawał kadr 676 z 800 jednostek, czyli praktycznie
- * świat). 0,22 zostawia powietrze na chipy i wzniesienie łuku, a nadal wyraźnie
- * przybliża.
- */
-const AUTO_PAD_RATIO = 0.22;
-/** Margines minimalny (jednostki płótna) - dla jednego punktu lub bardzo ciasnej grupy. */
-const AUTO_PAD_MIN = 42;
-
-function clampBox(box: ViewBox, aspect: number): ViewBox {
-  // Kadr nie może wyjść poza świat: najpierw przycinamy rozmiar, potem
-  // dosuwamy pozycję, żeby po przycięciu nadal trzymał zadaną proporcję.
-  let w = Math.min(box.w, MAP_VIEW_W);
-  let h = w / aspect;
-  if (h > MAP_VIEW_H) {
-    h = MAP_VIEW_H;
-    w = h * aspect;
-  }
-  const x = Math.min(Math.max(box.x + (box.w - w) / 2, 0), MAP_VIEW_W - w);
-  const y = Math.min(Math.max(box.y + (box.h - h) / 2, 0), MAP_VIEW_H - h);
-  return { x, y, w, h };
+/** Arkusz mapy: obraz lądu i rzut, w którym powstał. */
+export interface MapSheet {
+  w: number;
+  h: number;
+  /** Obraz lądu: biel zostaje lądem, reszta (morze, granice) jest przezroczysta. */
+  land: string;
+  /** Kształty państw w tym samym rzucie, do podświetlenia po wskazaniu. */
+  shapes?: "world" | "europe";
+  at: (lat: number, lng: number) => Point2D;
+  /** Najmniejsze i największe wzniesienie łuku. */
+  lift: readonly [min: number, max: number];
+  /** Najciaśniejszy kadr: w ciaśniejszym kropki robią się kulami, a granice łamane. */
+  minWidth: number;
+  /** Kadr całej Europy. */
+  europe: ViewBox;
 }
 
-/** Ramka punktów rozciągnięta do proporcji płótna widgetu. */
-function toAspect(box: ViewBox, aspect: number): ViewBox {
-  const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2;
+/** Rzut pliku geometrii; dziesiąte części dają ten sam rysunek z serwera i w przeglądarce. */
+function projection(meta: GeoProjectionMeta): MapSheet["at"] {
+  const project = makeGeoProjector(meta);
+  const tenth = (v: number) => Math.round(v * 10) / 10;
+  return (lat, lng) => {
+    const { x, y } = project?.(lng, lat) ?? { x: 0, y: 0 };
+    return { x: tenth(x), y: tenth(y) };
+  };
+}
+
+/** Ramka Europy (lon -26..46, lat 33..72) na arkuszu. */
+function europeBox(at: MapSheet["at"]): ViewBox {
+  const corners = [at(72, -26), at(72, 46), at(33, -26), at(33, 46)];
+  const x = Math.min(...corners.map((p) => p.x));
+  const y = corners[0].y;
+  return { x, y, w: Math.max(...corners.map((p) => p.x)) - x, h: corners[2].y - y };
+}
+
+/** Proporcje kadru dobieranego do punktów. */
+const ASPECT = 2;
+
+/** Ramka rozciągnięta do proporcji kadru i dosunięta do wnętrza całej mapy. */
+function frame(box: ViewBox, full: ViewBox, aspect: number): ViewBox {
   const w = Math.max(box.w, box.h * aspect);
   const h = w / aspect;
-  return { x: cx - w / 2, y: cy - h / 2, w, h };
-}
-
-/**
- * Kadr rysunku.
- *
- * `auto` to domyślny i najważniejszy tryb: mapa świata z czterema stolicami
- * Europy jest w 85% pustym oceanem, a treść siedzi w rogu jak przypadek.
- * Dopasowanie kadru do ramki punktów (z hojnym marginesem, żeby łuki i etykiety
- * miały powietrze) zamienia to w kompozycję: połączenia wypełniają płótno,
- * a widz od razu widzi region, o którym mowa.
- *
- * Funkcja jest czysta i deterministyczna - ten sam kadr na serwerze i kliencie,
- * więc SSR nie rozjeżdża się z hydratacją.
- */
-export function fitViewBox(
-  points: ReadonlyArray<Point2D>,
-  fit: MapFit,
-  aspect = MAP_VIEW_W / MAP_VIEW_H,
-): ViewBox {
-  if (fit === "world") return clampBox(WORLD_VIEW_BOX, aspect);
-  if (fit === "europe") {
-    // UWAGA na kolejność: kadr stały NIE zależy od punktów, więc skrót
-    // „brak punktów -> cały świat" musi zostać pod tą gałęzią, inaczej pusta
-    // mapa w trybie Europy pokazywałaby świat.
-    const topLeft = projectPoint(EUROPE_BOUNDS.north, EUROPE_BOUNDS.west);
-    const bottomRight = projectPoint(EUROPE_BOUNDS.south, EUROPE_BOUNDS.east);
-    return clampBox(
-      toAspect(
-        {
-          x: topLeft.x,
-          y: topLeft.y,
-          w: bottomRight.x - topLeft.x,
-          h: bottomRight.y - topLeft.y,
-        },
-        aspect,
-      ),
-      aspect,
-    );
-  }
-  if (points.length === 0) return clampBox(WORLD_VIEW_BOX, aspect);
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const p of points) {
-    if (p.x < minX) minX = p.x;
-    if (p.y < minY) minY = p.y;
-    if (p.x > maxX) maxX = p.x;
-    if (p.y > maxY) maxY = p.y;
-  }
-  // Łuk wznosi się ponad wyższy koniec - bez tego zapasu górna krzywa
-  // wychodziłaby poza kadr.
-  minY -= ARC_LIFT_MAX;
-  const pad = Math.max(AUTO_PAD_MIN, Math.max(maxX - minX, maxY - minY) * AUTO_PAD_RATIO);
-  const raw: ViewBox = {
-    x: minX - pad,
-    y: minY - pad,
-    w: maxX - minX + pad * 2,
-    h: maxY - minY + pad * 2,
+  if (w > full.w || h > full.h) return full;
+  const inside = (at: number, from: number, room: number) =>
+    Math.min(Math.max(at, from), from + room);
+  return {
+    x: inside(box.x + (box.w - w) / 2, full.x, full.w - w),
+    y: inside(box.y + (box.h - h) / 2, full.y, full.h - h),
+    w,
+    h,
   };
-  const sized = toAspect(raw, aspect);
-  if (sized.w < MIN_VIEW_W) {
-    const cx = sized.x + sized.w / 2;
-    const cy = sized.y + sized.h / 2;
-    const w = MIN_VIEW_W;
-    const h = w / aspect;
-    return clampBox({ x: cx - w / 2, y: cy - h / 2, w, h }, aspect);
-  }
-  return clampBox(sized, aspect);
+}
+
+/** Najmniejszy prostokąt z wszystkimi punktami. */
+function around(points: ReadonlyArray<Point2D>): ViewBox {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
 /**
- * Skala optyczna kadru: ile jednostek płótna przypada na „jednostkę projektu".
+ * Kadr małej mapy regionu: punkty z sąsiednimi państwami, bo na całym regionie leżałyby co kilka
+ * pikseli. Proporcje regionu zostają, więc mapa zajmuje tyle samo miejsca.
+ */
+export function closeUp(points: ReadonlyArray<Point2D>, full: ViewBox): ViewBox {
+  if (points.length === 0) return full;
+  const box = around(points);
+  const w = Math.max(box.w * 1.45, full.w * 0.35);
+  const h = box.h * 1.45;
+  return frame(
+    { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h },
+    full,
+    full.w / full.h,
+  );
+}
+
+export const DOTS: MapSheet = {
+  w: MAP_VIEW_W,
+  h: MAP_VIEW_H,
+  land: WORLD_DOTS_URL,
+  at: projectPoint,
+  lift: [16, ARC_LIFT_MAX],
+  minWidth: 150,
+  europe: frame(europeBox(projectPoint), { x: 0, y: 0, w: MAP_VIEW_W, h: MAP_VIEW_H }, ASPECT),
+};
+
+const worldAt = projection({
+  type: "naturalEarth1",
+  minX: -2.7021569593607544,
+  minY: -1.3782689147953668,
+  scale: 174.0111238785286,
+  padding: 8,
+});
+
+export const WORLD: MapSheet = {
+  w: 960,
+  h: 433,
+  land: "/geo/world-countries.v1.svg",
+  shapes: "world",
+  at: worldAt,
+  lift: [19, 60],
+  minWidth: 260,
+  europe: europeBox(worldAt),
+};
+
+/** Europa z otoczeniem: ląd dochodzi do każdej krawędzi, a Nordkapp i Kreta się mieszczą. */
+export const EUROPE: MapSheet = {
+  w: 960,
+  h: 825,
+  land: "/geo/europe-countries.v1.svg",
+  shapes: "europe",
+  at: projection({
+    type: "laea",
+    lat0: 52,
+    lon0: 10,
+    minX: -0.304,
+    minY: -0.384,
+    scale: 1050,
+    padding: 0,
+  }),
+  lift: [30, 130],
+  minWidth: 960,
+  europe: { x: 0, y: 12, w: 960, h: 720 },
+};
+
+/** Odstęp punktu od krawędzi kadru: miejsce na kropkę i nazwę. */
+const EDGE = 24;
+
+/**
+ * Arkusz i kadr mapy.
+ *
+ * `auto` pokazuje całą Europę z otoczeniem, gdy wszystkie punkty w niej leżą. Gdy część leży
+ * dalej, kadr obejmuje punkty z marginesem na nazwy i łuki oraz całą Europę - bez ucinania
+ * jej w połowie. Świat z czterema stolicami w rogu byłby w większości pustym oceanem.
+ *
+ * Wynik zależy tylko od danych, więc serwer i przeglądarka rysują ten sam kadr.
+ */
+export function mapFrame(
+  points: ReadonlyArray<MapPoint>,
+  fit: MapFit,
+  dots = false,
+): { sheet: MapSheet; view: ViewBox } {
+  const { x, y, w, h } = EUROPE.europe;
+  const inEurope = points.map(({ lat, lng }) => {
+    const p = EUROPE.at(lat, lng);
+    return p.x > x + EDGE && p.x < x + w - EDGE && p.y > y + EDGE && p.y < y + h - EDGE;
+  });
+  const europe =
+    fit === "europe" || (fit === "auto" && points.length > 0 && !inEurope.includes(false));
+  const sheet = dots ? DOTS : europe ? EUROPE : WORLD;
+  if (europe) return { sheet, view: sheet.europe };
+  const full = { x: 0, y: 0, w: sheet.w, h: sheet.h };
+  if (fit === "world" || points.length === 0) return { sheet, view: full };
+  const box = around(points.map(({ lat, lng }) => sheet.at(lat, lng)));
+  let [left, right] = [box.x, box.x + box.w];
+  let [top, bottom] = [box.y, box.y + box.h];
+  // Krzywa wznosi się ponad wyższy koniec o połowę wzniesienia.
+  top -= sheet.lift[1] / 2;
+  const pad = Math.max(sheet.w * 0.05, Math.max(right - left, bottom - top) * 0.22);
+  const more = Math.max(0, sheet.minWidth - (right - left) - 2 * pad) / 2;
+  left -= pad + more;
+  right += pad + more;
+  top -= pad;
+  bottom += pad;
+  if (inEurope.includes(true)) {
+    const e = sheet.europe;
+    left = Math.min(left, e.x);
+    right = Math.max(right, e.x + e.w);
+    top = Math.min(top, e.y);
+    bottom = Math.max(bottom, e.y + e.h);
+  }
+  const wanted = { x: left, y: top, w: right - left, h: bottom - top };
+  return { sheet, view: frame(wanted, full, ASPECT) };
+}
+
+/**
+ * Skala optyczna kadru: ile jednostek arkusza przypada na „jednostkę projektu".
  *
  * Kadrowanie powiększa WSZYSTKO, więc bez tego współczynnika linia grubości 1
  * przy zbliżeniu na Europę robi się wstęgą, a kropka znacznika - plamą.
@@ -404,7 +477,7 @@ export function fitViewBox(
  * niezależnie od kadru.
  */
 export function opticalScale(view: ViewBox): number {
-  return view.h / MAP_VIEW_H;
+  return view.w / MAP_VIEW_W;
 }
 
 /** Pozycja punktu w kadrze wyrażona w procentach - do warstwy HTML nad SVG. */

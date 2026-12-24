@@ -33,9 +33,9 @@
 //     jednorazowe rysowanie `loop={false}` - nie (rusza od razu, jak dotąd).
 //     Klatka, w której pauza trzyma pętlę (ujemne opóźnienie od SSR), ma
 //     wszystkie łuki narysowane i iskry wygaszone - mapa nie stoi bez tras.
-//  6. NAJECHANIE NA ZNACZNIK PODŚWIETLA ZNACZNIK I JEGO ETYKIETĘ (i gaśnie po
-//     zjechaniu z mapy). Łuku NIE podświetla - to defekt produkcyjny, przypięty
-//     niżej jako `it.fails` z kontrolą dodatnią.
+//  6. WSKAZANIE PUNKTU PODŚWIETLA ZNACZNIK, JEGO NAZWĘ I JEGO POŁĄCZENIA, resztę
+//     przygasza, a gaśnie po zjechaniu z mapy. WSKAZANIE PAŃSTWA pokazuje jego
+//     nazwę i kontur.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE (ma dowód w `worldMapWidget.test.tsx`):
 // stanu pustego po polsku, kolorów z panelu (`lineColor`/`pointColor`/
@@ -47,7 +47,7 @@
 //
 // RODO: nazwiska w etykietach są zmyślone, adresy zdjęć wskazują na example.com.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import type { MapArc } from "@/lib/maps/worldMapGeo";
 
@@ -73,9 +73,30 @@ const WORLD_MAP_CSS_URL = "data:text/css,.nes-world-map%7B%7D";
 vi.mock("@/components/maps/world-map.css?url", () => ({
   default: "data:text/css,.nes-world-map%7B%7D",
 }));
+vi.mock("@/components/maps/map-labels.css?url", () => ({
+  default: "data:text/css,.nes-map-label%7B%7D",
+}));
+
+/** Kształty państw bez sieci; `regions` mówi, o które pliki mapa poprosiła. */
+const geo = vi.hoisted(() => ({ regions: [] as string[] }));
+vi.mock("@/lib/charts/geoQuery", () => ({
+  geoAssetQueryOptions: (region: string) => ({
+    queryKey: ["geo", region],
+    queryFn: async () => {
+      geo.regions.push(region);
+      return {
+        countries: [
+          { id: "PL", pl: "Polska", en: "Poland", d: "M0 0H9V9Z" },
+          { id: "DE", pl: "Niemcy", en: "Germany", d: "M9 0H18V9Z" },
+        ],
+      };
+    },
+  }),
+}));
 
 import { WorldMap } from "@/components/maps/WorldMap";
 import { axeViolations, summarize } from "@/test/axe";
+import { renderWithQueryClient as render } from "@/test/renderWithQueryClient";
 
 const BRUSSELS = { lat: 50.85, lng: 4.35 };
 const WARSAW = { lat: 52.23, lng: 21.01 };
@@ -113,6 +134,7 @@ afterAll(() => {
 afterEach(() => {
   cleanup();
   h.reduced = false;
+  geo.regions = [];
 });
 
 function root(container: HTMLElement): HTMLElement {
@@ -126,7 +148,7 @@ function srLines(container: HTMLElement): string[] {
 }
 
 function chips(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(".nes-world-map__chip"));
+  return Array.from(container.querySelectorAll<HTMLElement>(".nes-map-chip"));
 }
 
 function markers(container: HTMLElement): HTMLElement[] {
@@ -273,7 +295,7 @@ describe("WorldMap - klasy przekazane przez wołającego", () => {
   it("`showLabels={false}` zdejmuje CAŁĄ warstwę napisów, ale nie kanał tekstowy", () => {
     const { container } = render(<WorldMap dots={oneArc} showLabels={false} />);
     expect(chips(container)).toHaveLength(0);
-    expect(container.querySelectorAll(".nes-world-map__label")).toHaveLength(0);
+    expect(container.querySelectorAll(".nes-map-label")).toHaveLength(0);
     // KONSEKWENCJA: gdyby wyłączenie napisów zabierało też listę `.sr-only`,
     // „mapa dekoracyjna" stawałaby się dla czytnika całkowicie pusta.
     expect(srLines(container)).toHaveLength(2);
@@ -304,7 +326,7 @@ describe("WorldMap - sanityzacja odsyłaczy i zdjęć punktu", () => {
     expect(labelled).toHaveLength(2);
     expect(labelled.map((m) => m.getAttribute("tabindex"))).toEqual(["0", "0"]);
     expect(
-      Array.from(container.querySelectorAll(".nes-world-map__label")).map((el) => el.tagName),
+      Array.from(container.querySelectorAll(".nes-map-label")).map((el) => el.tagName),
     ).toEqual(["SPAN", "SPAN"]);
   });
 
@@ -321,8 +343,8 @@ describe("WorldMap - sanityzacja odsyłaczy i zdjęć punktu", () => {
     );
     // KONSEKWENCJA: `src` z `javascript:` to wektor wykonania, a wariant
     // „bogaty" bez zdjęcia rysuje puste okno w napisie.
-    expect(container.querySelectorAll(".nes-world-map__chip img")).toHaveLength(0);
-    expect(container.querySelectorAll(".nes-world-map__chip--rich")).toHaveLength(0);
+    expect(container.querySelectorAll(".nes-map-chip img")).toHaveLength(0);
+    expect(container.querySelectorAll(".nes-map-chip--rich")).toHaveLength(0);
   });
 });
 
@@ -482,7 +504,7 @@ describe("WorldMap - podświetlenie po najechaniu i ognisku", () => {
     // wygląda to jak losowe miganie.
     expect(first.getAttribute("data-active")).toBe("true");
     expect(second.getAttribute("data-active")).toBeNull();
-    const active = container.querySelectorAll('.nes-world-map__label[data-active="true"]');
+    const active = container.querySelectorAll('.nes-map-label[data-active="true"]');
     expect(active).toHaveLength(1);
     expect(active[0].textContent).toContain("Bruksela");
 
@@ -504,61 +526,92 @@ describe("WorldMap - podświetlenie po najechaniu i ognisku", () => {
     expect(first.getAttribute("data-active")).toBeNull();
   });
 
-  it("napis-link reaguje na wskaźnik i ognisko tak samo jak jego znacznik", () => {
+  it("napis-link reaguje na wskaźnik tak samo jak jego znacznik", () => {
     const { container } = render(<WorldMap dots={linked} />);
-    const link = container.querySelector<HTMLElement>("a.nes-world-map__label");
+    const link = container.querySelector<HTMLElement>("a.nes-map-label");
     if (!link) throw new Error("brak napisu-linku");
-    // Napis jest `aria-hidden` i poza tabulacją (kanałem dla czytnika jest
-    // lista `.sr-only`), ale wskaźnik i ognisko myszy nadal muszą go zapalać -
-    // inaczej duży, wygodny cel trafień jest martwy.
+    // Napis jest `aria-hidden` i poza tabulacją: klawiatura i czytnik mają link w kropce.
     expect(link.getAttribute("tabindex")).toBe("-1");
     fireEvent.mouseOver(link);
     expect(link.getAttribute("data-active")).toBe("true");
-    fireEvent.focusOut(link);
-    expect(link.getAttribute("data-active")).toBeNull();
-    fireEvent.focusIn(link);
-    expect(link.getAttribute("data-active")).toBe("true");
+    expect(markers(container)[0].getAttribute("data-active")).toBe("true");
   });
 
-  it("KONTROLA DODATNIA do defektu niżej: dziś podświetla się znacznik i napis", () => {
+  it("wskazany punkt wyróżnia swoje połączenia, a nazwy spoza nich przygasza", () => {
+    const { container } = render(
+      <WorldMap
+        dots={[
+          ...oneArc,
+          {
+            start: { ...BRUSSELS, label: "Bruksela" },
+            end: { ...WASHINGTON, label: "Waszyngton" },
+          },
+        ]}
+      />,
+    );
+    const warsaw = markers(container).find((m) => m.getAttribute("aria-label") === "Warszawa");
+    fireEvent.mouseOver(warsaw as HTMLElement);
+    // Bez tego mapa „centrala -> pięć stolic" nie mówi, KTÓRA linia prowadzi do punktu.
+    const routes = [...container.querySelectorAll(".nes-world-map__route")];
+    expect(routes.map((r) => r.getAttribute("data-active"))).toEqual(["true", null]);
+    const dimmed = [...container.querySelectorAll(".nes-map-label[data-dim]")];
+    expect(dimmed.map((el) => el.textContent)).toEqual(["Waszyngton"]);
+  });
+
+  it("dotknięta nazwa zostaje wskazana, choć fokus schodzi z poprzedniej kropki po niej", () => {
     const { container } = render(<WorldMap dots={oneArc} />);
-    fireEvent.mouseOver(markers(container)[0]);
-    // Ta asercja opisuje DZISIEJSZE zachowanie i musi zzielenieć zawsze -
-    // bez niej `it.fails` niżej nie dowodziłby niczego (mógłby padać dlatego,
-    // że podświetlenie nie działa w ogóle).
-    expect(container.querySelectorAll('[data-active="true"]').length).toBeGreaterThan(0);
+    const [brussels] = markers(container);
+    const warsaw = container.querySelectorAll<HTMLElement>(".nes-map-label")[1];
+    fireEvent.focusIn(brussels);
+    fireEvent.mouseOver(warsaw);
+    fireEvent.focusOut(brussels);
+    expect(warsaw.getAttribute("data-active")).toBe("true");
+  });
+});
+
+describe("WorldMap - państwa", () => {
+  const country = (container: HTMLElement, id: string) =>
+    waitFor(() => {
+      const path = container.querySelector<SVGPathElement>(`[data-country="${id}"]`);
+      if (!path) throw new Error(`brak państwa ${id}`);
+      return path;
+    });
+  const outline = (container: HTMLElement) =>
+    container.querySelector(".nes-country-hi:not([data-out])")?.getAttribute("d");
+
+  it("wskazane państwo ma podświetlenie z konturem i nazwę w języku strony", async () => {
+    const { container } = render(<WorldMap dots={oneArc} lang="en" />);
+    const poland = await country(container, "PL");
+    expect(outline(container)).toBeUndefined();
+    fireEvent.pointerMove(poland, { pointerType: "mouse" });
+    expect(outline(container)).toBe(poland.getAttribute("d"));
+    expect(screen.getByText("Poland")).toBeTruthy();
+    fireEvent.pointerMove(await country(container, "DE"), { pointerType: "mouse" });
+    expect(screen.getByText("Germany")).toBeTruthy();
+    fireEvent.pointerOut(container.querySelector(".nes-map-countries") as Element, {
+      pointerType: "mouse",
+    });
+    await waitFor(() => expect(outline(container)).toBeUndefined());
   });
 
-  it.fails(
-    "DEFEKT: najechanie na znacznik nie podświetla ŻADNEGO łuku, choć grupa łuku ma na to zaczep",
-    () => {
-      const { container } = render(<WorldMap dots={oneArc} />);
-      fireEvent.mouseOver(markers(container)[0]);
-      // KONTRAKT, którego dziś NIE MA. `WorldMap.tsx:268` renderuje na grupie
-      // łuku `data-active={hovered === arc.key ? "true" : undefined}`, czyli
-      // deklaruje wprost: najechanie na punkt ma wyróżnić trasę, która z niego
-      // wychodzi. To NIE DZIAŁA I NIE MOŻE zadziałać: `hovered` przyjmuje
-      // wyłącznie klucze ZNACZNIKÓW (`resolveMarkers` -> "409.8,87.0"), a
-      // porównanie idzie z kluczem ŁUKU (`resolveArcs` ->
-      // "0-50.85,4.35-52.23,21.01"). Te dwie przestrzenie kluczy nie mają
-      // części wspólnej, bo x >= 0 dla każdej poprawnej długości geograficznej.
-      //
-      // KONSEKWENCJA: na mapie „centrala -> pięć stolic" najechanie na punkt
-      // docelowy nie mówi, KTÓRA linia do niego prowadzi - a to jest jedyna
-      // informacja, po którą się na taką mapę patrzy. Dodatkowo w
-      // `src/styles.css` nie ma ani jednej reguły na `[data-active]` przy łuku
-      // (są tylko `.nes-world-map__marker` i `.nes-world-map__label`), więc
-      // atrybut jest dziś martwy w DWÓCH miejscach naraz.
-      //
-      // NAPRAWA (świadomie NIE robiona na slepo w tym przebiegu, bo zmienia
-      // kontrakt `resolveMarkers`): znacznik musi nieść klucze łuków, które
-      // się w nim kończą, a `hovered` porównywać po tym zbiorze.
-      const arcGroups = Array.from(container.querySelectorAll("g[data-active]")).filter(
-        (g) => !g.classList.contains("nes-world-map__marker"),
-      );
-      expect(arcGroups.length).toBeGreaterThan(0);
-    },
-  );
+  it("palec wskazuje państwo dotknięciem i zdejmuje je dotknięciem obok mapy", async () => {
+    const { container } = render(<WorldMap dots={oneArc} />);
+    const poland = await country(container, "PL");
+    // Sam ruch palca to przewijanie strony.
+    fireEvent.pointerMove(poland, { pointerType: "touch" });
+    expect(outline(container)).toBeUndefined();
+    fireEvent.click(poland);
+    expect(outline(container)).toBe(poland.getAttribute("d"));
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(outline(container)).toBeUndefined());
+  });
+
+  it("mapa z kropek nie pobiera kształtów państw", async () => {
+    const { container } = render(<WorldMap dots={oneArc} dotted />);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(geo.regions).toEqual([]);
+    expect(container.querySelector("image")?.getAttribute("href")).toContain("world-dots");
+  });
 });
 
 describe("WorldMap - punkt z odsyłaczem, ale BEZ nazwy", () => {
@@ -570,56 +623,19 @@ describe("WorldMap - punkt z odsyłaczem, ale BEZ nazwy", () => {
     { start: { ...BRUSSELS, href: "/o-nas" }, end: { ...WARSAW, label: "Warszawa" } },
   ];
 
-  it("KONTROLA DODATNIA: taki punkt jest dziś linkiem i nie dostaje `aria-label`", () => {
+  it("link nazywa się współrzędnymi, tak jak na liście dla czytnika", async () => {
     const { container } = render(<WorldMap dots={nameless} />);
-    const links = Array.from(container.querySelectorAll("a"));
-    // To opis DZISIEJSZEGO zachowania: gałąź `point.label || undefined`
-    // schodzi na `undefined`, więc atrybutu nie ma wcale (a nie jest pusty).
-    expect(links).toHaveLength(1);
-    expect(links[0].getAttribute("href")).toBe("/o-nas");
-    expect(links[0].hasAttribute("aria-label")).toBe(false);
-    // Bez tej kontroli `it.fails` niżej mógłby przechodzić dlatego, że linku
-    // nie ma w ogóle - a wtedy nie dowodziłby żadnego defektu.
-  });
-
-  it("KONTROLA DODATNIA: ten sam punkt Z nazwą daje linkowi nazwę dostępną", async () => {
-    const { container } = render(
-      <WorldMap
-        dots={[
-          {
-            start: { ...BRUSSELS, label: "Bruksela", href: "/o-nas" },
-            end: { ...WARSAW, label: "Warszawa" },
-          },
-        ]}
-      />,
-    );
-    expect(container.querySelector("a")?.getAttribute("aria-label")).toBe("Bruksela");
+    // Link bez nazwy czytnik ogłasza jako samo „link" (WCAG 2.4.4 i 4.1.2).
+    expect(screen.getByRole("link", { name: "50.85, 4.35" })).toBeTruthy();
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
   });
 
-  it.fails("DEFEKT: link punktu bez etykiety nie ma ŻADNEJ nazwy dostępnej", async () => {
-    const { container } = render(<WorldMap dots={nameless} />);
-    // KONTRAKT, którego dziś NIE MA. Punkt z odsyłaczem staje się `<a>`, żeby
-    // dał się otworzyć klawiaturą i był ogłoszony jako link (tak mówi komentarz
-    // produkcji w liniach 360-362). Gdy etykieta jest pusta, `aria-label`
-    // schodzi na `undefined`, a wnętrze linku to same figury SVG - link nie ma
-    // NAZWY.
-    //
-    // KONSEKWENCJA: czytnik ekranu ogłasza „link" i nic więcej, a przy kilku
-    // takich punktach - „link, link, link". Osoba korzystająca z listy linków
-    // strony dostaje pozycje bez treści i nie ma jak wybrać właściwej. To
-    // naruszenie WCAG 2.4.4 / 4.1.2 (axe: `link-name`, waga „serious").
-    //
-    // NAPRAWA jest decyzją produktową, nie mechaniczną, dlatego jej tu NIE ma:
-    // albo punkt bez nazwy przestaje być linkiem (zostaje `<g>`, tak jak punkt
-    // bez `href`), albo nazwa schodzi na współrzędne - tak jak robi to już
-    // lista `.sr-only`. Do rozstrzygnięcia z właścicielem widgetu.
-    const violations = await axeViolations(container);
-    expect(
-      violations.map((v) => v.id),
-      summarize(violations),
-    ).not.toContain("link-name");
+  it("ten sam punkt z nazwą daje linkowi tę nazwę", () => {
+    render(
+      <WorldMap dots={[{ start: { ...nameless[0].start, label: "Bruksela" }, end: WARSAW }]} />,
+    );
+    expect(screen.getByRole("link", { name: "Bruksela" })).toBeTruthy();
   });
 });
 

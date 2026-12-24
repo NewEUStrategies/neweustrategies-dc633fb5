@@ -1,7 +1,7 @@
 // Rozmieszczenie nazw na mapie: co widzi czytelnik na mapie o danej szerokości.
 import { describe, expect, it } from "vitest";
-import { placeLabels } from "../mapLabels";
-import { fitViewBox, pointPercent, resolveArcs, resolveMarkers } from "../worldMapGeo";
+import { arcPoints, labelLayout, type LabelPlace } from "../mapLabels";
+import { mapFrame, pointPercent, resolveArcs, resolveMarkers } from "../worldMapGeo";
 
 type City = [name: string, lat: number, lng: number];
 const HUB: City = ["Bruksela", 50.85, 4.35];
@@ -23,49 +23,38 @@ const DENSE: City[] = [
 const point = ([label, lat, lng]: City) => ({ label, lat, lng });
 
 function layout(cities: City[]) {
-  const arcs = resolveArcs(cities.map((c) => ({ start: point(HUB), end: point(c) })));
-  const markers = resolveMarkers(arcs);
-  const view = fitViewBox(
-    arcs.flatMap((a) => [a.startPoint, a.endPoint]),
+  const routes = cities.map((c) => ({ start: point(HUB), end: point(c) }));
+  const { sheet, view } = mapFrame(
+    routes.flatMap(({ start, end }) => [start, end]),
     "auto",
   );
-  return { markers, view, places: placeLabels(markers, arcs, view) };
+  const arcs = resolveArcs(routes, sheet);
+  const markers = resolveMarkers(arcs);
+  return { markers, view, places: labelLayout(markers, arcPoints(arcs), view) };
 }
 
-/** Ramki nazw widocznych na mapie o tej szerokości; odstępy jak w `world-map.css`. */
+/** Lewy górny róg nazwy względem kropki; odstępy jak w `LABEL_PLACES_CSS`. */
+function corner(spot: LabelPlace["spot"], w: number, h: number): [number, number] {
+  const row = spot.endsWith("2") ? h + 4 : 0;
+  const x = { e: 9, w: -9 - w, ne: -8, se: -8, nw: 8 - w, sw: 8 - w }[spot as string] ?? -w / 2;
+  if (spot === "e" || spot === "w") return [x, -h / 2];
+  return [x, spot.startsWith("n") ? -h - 9 - row : 9 + row];
+}
+
+/** Ramki nazw widocznych na mapie o tej szerokości. */
 function visible({ markers, view, places }: ReturnType<typeof layout>, width: number) {
   const height = (width * view.h) / view.w;
   const small = width < 500;
+  const map = places[small ? (width < 230 ? "tiny" : "small") : "wide"];
   return markers.flatMap((m) => {
-    const place = places.get(m.key);
+    const place = map.get(m.key);
     if (!place || place.from === null || place.from > width) return [];
     const { left, top } = pointPercent(view, m.xy);
-    const w = (m.point.label ?? "").length * (small ? 5.4 : 6) + (small ? 14 : 18);
+    const dot = { x: (left / 100) * width, y: (top / 100) * height };
+    const w = (m.point.label ?? "").length * (small ? 5.2 : 5.8) + (small ? 14 : 18);
     const h = small ? 18.5 : 21.75;
-    const { spot } = place;
-    const x =
-      (left / 100) * width +
-      (spot === "e"
-        ? 9
-        : spot === "w"
-          ? -9 - w
-          : spot[1] === "e"
-            ? -8
-            : spot[1] === "w"
-              ? 8 - w
-              : -w / 2);
-    const y =
-      (top / 100) * height +
-      (spot === "n2"
-        ? -2 * h - 13
-        : spot === "s2"
-          ? h + 13
-          : spot[0] === "n"
-            ? -h - 9
-            : spot[0] === "s"
-              ? 9
-              : -h / 2);
-    return [{ name: m.point.label, x, y, w, h }];
+    const [x, y] = corner(place.spot, w, h);
+    return [{ name: m.point.label, dot, x: dot.x + x, y: dot.y + y, w, h }];
   });
 }
 
@@ -75,7 +64,7 @@ describe("nazwy na mapie", () => {
     ["dziewięć stolic obok siebie", DENSE],
   ])("%s: nazwy nie nachodzą na siebie ani nie wychodzą poza mapę", (_, cities) => {
     const map = layout(cities);
-    for (const width of [180, 250, 294, 420, 600, 800, 1200]) {
+    for (const width of [167, 180, 237, 294, 420, 600, 800, 1200]) {
       const boxes = visible(map, width);
       expect(boxes.length).toBeGreaterThan(0);
       boxes.forEach((a, i) => {
@@ -90,15 +79,26 @@ describe("nazwy na mapie", () => {
     }
   });
 
-  it("na pełnej szerokości widać każdą nazwę, a na najmniejszej - centralę połączeń", () => {
-    const map = layout(DENSE);
-    expect(visible(map, 1000)).toHaveLength(9);
-    expect(visible(map, 170).map((b) => b.name)).toContain("Bruksela");
+  it("na pełnej szerokości widać każdą nazwę i żadna nie zakrywa cudzej kropki", () => {
+    const boxes = visible(layout(DENSE), 800);
+    expect(boxes).toHaveLength(9);
+    for (const a of boxes) {
+      for (const { name, dot } of boxes) {
+        const covered = dot.x > a.x && dot.x < a.x + a.w && dot.y > a.y && dot.y < a.y + a.h;
+        expect(covered, `${a.name} zakrywa ${name}`).toBe(false);
+      }
+    }
+  });
+
+  it("na małej mapie zostaje nazwa centrali połączeń, a na telefonie mieszczą się wszystkie", () => {
+    const map = layout(FEW);
+    expect(visible(map, 167).map((b) => b.name)).toContain("Bruksela");
+    expect(visible(map, 294)).toHaveLength(5);
   });
 
   it("punkt bez nazwy nie zajmuje miejsca, a ten sam układ wychodzi za każdym razem", () => {
     const { markers, places } = layout([["", 52.23, 21.01], ...FEW.slice(1)]);
-    expect(places.size).toBe(markers.length - 1);
-    expect([...layout(DENSE).places]).toEqual([...layout(DENSE).places]);
+    expect(places.wide.size).toBe(markers.length - 1);
+    expect([...layout(DENSE).places.small]).toEqual([...layout(DENSE).places.small]);
   });
 });

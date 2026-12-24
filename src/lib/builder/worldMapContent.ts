@@ -175,6 +175,8 @@ export interface WorldMapView {
   title: string;
   subtitle: string;
   fit: MapFit;
+  /** Ląd z kropek; treść bez pola = państwa. */
+  dotted: boolean;
   lineColor: string;
   dotColor: string;
   pointColor: string;
@@ -203,6 +205,7 @@ export function worldMapView(c: WidgetContent, lang: WorldMapLang): WorldMapView
     title: i18nStr(c, "title", lang),
     subtitle: i18nStr(c, "subtitle", lang),
     fit: worldMapFit(c),
+    dotted: strOf(c.land) === "dots",
     // Puste = kolor marki / motywu; `safeWidgetColor` odrzuca zapisy, których
     // nie wolno wstawić do atrybutu `style`.
     lineColor: safeWidgetColor(c.lineColor),

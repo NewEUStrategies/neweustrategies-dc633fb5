@@ -72,6 +72,12 @@ export function makeGeoProjector(proj: GeoProjectionMeta | undefined): GeoProjec
   };
 }
 
+/** Punkt kontrolny odcinka: środek odsunięty w bok o `bend` jego długości. */
+export const bendPoint = (a: Point2D, b: Point2D, bend = 0.12): Point2D => ({
+  x: (a.x + b.x) / 2 - (b.y - a.y) * bend,
+  y: (a.y + b.y) / 2 + (b.x - a.x) * bend,
+});
+
 /**
  * Ścieżka kwadratowej krzywej Béziera przez ciąg punktów (gładkie korytarze):
  * węzły łączy krzywa z punktem kontrolnym w połowie, lekko odsuniętym w bok,
@@ -83,16 +89,9 @@ export function corridorPath(points: Point2D[], bend = 0.12): string {
   if (points.length === 1) return `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
   let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
   for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
     const b = points[i];
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    // Normalna do odcinka, przesuwa punkt kontrolny o `bend` długości odcinka.
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const cx = mx - dy * bend;
-    const cy = my + dx * bend;
-    d += `Q${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+    const c = bendPoint(points[i - 1], b, bend);
+    d += `Q${c.x.toFixed(1)} ${c.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
   }
   return d;
 }

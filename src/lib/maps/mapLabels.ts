@@ -1,23 +1,26 @@
-// Rozmieszczenie nazw na mapie świata.
+// Rozmieszczenie nazw miejscowości na mapie świata i na mapie połączeń.
 //
 // Nazwa ma stały rozmiar w pikselach, a mapa rośnie i maleje razem z kolumną, więc układ dobry
-// na pełnej szerokości zlepiał nazwy na telefonie. Serwer nie zna szerokości mapy, dlatego każda
-// nazwa dostaje JEDNO miejsce przy swojej kropce, wybrane tak, żeby do jak najmniejszej mapy nie
-// nachodziła na sąsiadów, oraz najmniejszą szerokość mapy, przy której się mieści (`from`).
-// Poniżej niej nazwa pokazuje się po wskazaniu kropki. Miejsca i progi rysuje `world-map.css`.
+// na pełnej szerokości zlepiał nazwy na telefonie. Serwer nie zna szerokości mapy, dlatego układ
+// powstaje osobno dla mapy szerokiej, małej i najmniejszej (`LabelSize`), a w każdym z nich nazwa
+// ma jedno miejsce przy swojej kropce i najmniejszą szerokość mapy, przy której się mieści (`from`).
+// Poniżej niej pokazuje się po wskazaniu kropki. Mapa rysowana dopiero w przeglądarce podaje
+// swoją szerokość wprost. Miejsca i progi trafiają do CSS z tych samych liczb (`LABEL_PLACES_CSS`).
 //
 // Rachunek jest czysty i zależy tylko od danych, więc serwer i przeglądarka dają ten sam układ.
-import {
-  arcLift,
-  pointPercent,
-  type Point2D,
-  type ResolvedArc,
-  type ResolvedMarker,
-  type ViewBox,
-} from "./worldMapGeo";
+import { pointPercent, type Point2D, type ResolvedArc, type ViewBox } from "./worldMapGeo";
 
 /** Miejsce nazwy względem kropki: strona świata, a z „2" - o jeden wiersz dalej. */
 export type LabelSpot = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw" | "n2" | "s2";
+
+/** Miejscowość na mapie, z nazwą albo bez. */
+export interface MapPlace {
+  key: string;
+  xy: Point2D;
+  point: { label?: string; href?: string; avatar?: string; role?: string };
+  /** Gdy dwie nazwy się nie mieszczą, ustępuje miejscowość o mniejszej wadze. */
+  weight: number;
+}
 
 export interface LabelPlace {
   spot: LabelSpot;
@@ -25,45 +28,98 @@ export interface LabelPlace {
   from: number | null;
 }
 
-/** Szerokości mapy, od których wolno pokazać nazwę - te same progi stoją w `world-map.css`. */
-export const LABEL_STEPS = [240, 320, 400, 500, 640, 800, 1000] as const;
+type Range = readonly [min: number, max: number];
+type Box = readonly [left: number, top: number, width: number, height: number];
 
-/** Odstęp nazwy od środka kropki i wysunięcie rogu nazwy - jak w `world-map.css`. */
+/** Mapa węższa niż tyle pikseli ma mniejsze nazwy, bez roli osoby (`map-labels.css`). */
+export const SMALL_MAP = 500;
+/** Poniżej tej szerokości, czyli w wąskiej kolumnie, nazwy dostają trzeci układ. */
+const TINY_MAP = 230;
+
+const SMALL_CHIP = { name: 10, text: 110, padX: 14, padY: 6, photo: 16 };
+const SIZES = {
+  wide: { widths: [SMALL_MAP, 1600] as Range, name: 11, text: 150, padX: 18, padY: 8, photo: 20 },
+  small: { widths: [TINY_MAP, SMALL_MAP] as Range, ...SMALL_CHIP },
+  tiny: { widths: [160, TINY_MAP] as Range, ...SMALL_CHIP },
+};
+export type LabelSize = keyof typeof SIZES;
+export const LABEL_SIZES: readonly LabelSize[] = ["wide", "small", "tiny"];
+export type LabelLayout = Record<LabelSize, ReadonlyMap<string, LabelPlace>>;
+const ROLE = { font: 9.5, line: 11.4 };
+/** Szerokości mapy, od których wolno pokazać nazwę; gęsto tam, gdzie leżą małe mapy. */
+const STEPS = [
+  170, 180, 190, 200, 210, 220, 240, 260, 280, 300, 320, 340, 360, 400, 440, 560, 640, 720, 800,
+  900, 1000, 1200,
+];
+
+/** Odstęp nazwy od środka kropki i wysunięcie rogu nazwy. */
 const GAP = 9;
 const CORNER = 8;
 /** Prześwit między nazwami oraz między nazwą a krawędzią mapy. */
 const CLEAR = 3;
 
-type Range = readonly [min: number, max: number];
-type Box = readonly [left: number, top: number, width: number, height: number];
-
-/** Dwie wielkości nazwy: na małej mapie jest mniejsza i bez roli (`world-map.css`). */
-const COMPACT = { widths: [160, 500] as Range, name: 10, text: 110, padX: 14, padY: 6, photo: 16 };
-const FULL = { widths: [500, 1600] as Range, name: 11, text: 150, padX: 18, padY: 8, photo: 20 };
-const ROLE = { font: 9.5, line: 11.4 };
-
-/** Miejsca od najchętniej wybieranego: dopłata i lewy górny róg nazwy względem kropki. */
+/**
+ * Miejsca od najchętniej wybieranego: dopłata, lewy górny róg nazwy względem kropki i to samo
+ * w CSS - przesunięcie nazwy (x, y) oraz kreska do kropki (left, top, width, height).
+ */
 const SPOTS: ReadonlyArray<
-  readonly [spot: LabelSpot, cost: number, at: (w: number, h: number) => readonly [number, number]]
+  readonly [
+    spot: LabelSpot,
+    cost: number,
+    at: (w: number, h: number) => readonly [number, number],
+    css: string,
+  ]
 > = [
-  ["n", 0, (w, h) => [-w / 2, -GAP - h]],
-  ["s", 0.4, (w) => [-w / 2, GAP]],
-  ["e", 0.4, (_, h) => [GAP, -h / 2]],
-  ["w", 0.4, (w, h) => [-GAP - w, -h / 2]],
-  ["ne", 0.8, (_, h) => [-CORNER, -GAP - h]],
-  ["nw", 0.8, (w, h) => [CORNER - w, -GAP - h]],
-  ["se", 0.8, () => [-CORNER, GAP]],
-  ["sw", 0.8, (w) => [CORNER - w, GAP]],
-  ["n2", 1.6, (w, h) => [-w / 2, -GAP - 4 - 2 * h]],
-  ["s2", 1.6, (w, h) => [-w / 2, GAP + 4 + h]],
+  ["n", 0, (w, h) => [-w / 2, -GAP - h], "-50%|-100% - 9px|50%|100%|1px|7px"],
+  ["s", 0.4, (w) => [-w / 2, GAP], "-50%|9px|50%|-7px|1px|7px"],
+  ["e", 0.4, (_, h) => [GAP, -h / 2], "9px|-50%|-7px|50%|7px|1px"],
+  ["w", 0.4, (w, h) => [-GAP - w, -h / 2], "-100% - 9px|-50%|100%|50%|7px|1px"],
+  ["ne", 0.8, (_, h) => [-CORNER, -GAP - h], "-8px|-100% - 9px|8px|100%|1px|7px"],
+  ["nw", 0.8, (w, h) => [CORNER - w, -GAP - h], "8px - 100%|-100% - 9px|100% - 8px|100%|1px|7px"],
+  ["se", 0.8, () => [-CORNER, GAP], "-8px|9px|8px|-7px|1px|7px"],
+  ["sw", 0.8, (w) => [CORNER - w, GAP], "8px - 100%|9px|100% - 8px|-7px|1px|7px"],
+  ["n2", 1.6, (w, h) => [-w / 2, -GAP - 4 - 2 * h], "-50%|-200% - 13px|50%|100%|1px|100% + 11px"],
+  ["s2", 1.6, (w, h) => [-w / 2, GAP + 4 + h], "-50%|100% + 13px|50%|-100% - 11px|1px|100% + 11px"],
 ];
 
-const DOT: Box = [-3, -3, 6, 6];
+/** Warunek szerokości mapy: skrajne zakresy obejmują też wszystko, co szersze i węższe. */
+const between = (size: LabelSize) => {
+  const [min, max] = SIZES[size].widths;
+  const from = size === "tiny" ? [] : [`(min-width:${min}px)`];
+  const to = size === "wide" ? [] : [`(max-width:${max - 0.02}px)`];
+  return `@container nes-map ${[...from, ...to].join(" and ")}`;
+};
 
-/** Szerokość i liczba wierszy tekstu łamanego na słowach; bez pomiaru, z lekkim zapasem. */
+/** Reguły miejsc i progów, osobno dla każdego rozmiaru mapy. */
+export const LABEL_PLACES_CSS = LABEL_SIZES.map((size) => {
+  const { widths } = SIZES[size];
+  const spots = SPOTS.map(([spot, , , css]) => {
+    const names = ["x", "y", "left", "top", "w", "h"];
+    const vars = css.split("|").map((value, i) => `--nes-map-${names[i]}:calc(${value})`);
+    return `.nes-map-label[data-${size}="${spot}"]{${vars.join(";")}}`;
+  });
+  const steps = STEPS.filter((step) => step > widths[0] && step < widths[1]).map(
+    (step) =>
+      `@container nes-map (max-width:${step - 0.02}px){.nes-map-label[data-${size}-from="${step}"]{visibility:hidden}}`,
+  );
+  return `${between(size)}{${spots.join("")}.nes-map-label[data-${size}-from="hover"]{visibility:hidden}${steps.join("")}}`;
+}).join("");
+
+const DOT: Box = [-5, -5, 10, 10];
+
+/** Szerokość litery w częściach rozmiaru pisma: bez pomiaru, z lekkim zapasem. */
+const letter = (ch: string) =>
+  /[iljłtfrI.,'’-]/.test(ch)
+    ? 0.36
+    : /[mwMW]/.test(ch)
+      ? 0.9
+      : ch === ch.toLowerCase()
+        ? 0.58
+        : 0.7;
+
+/** Szerokość i liczba wierszy tekstu łamanego na słowach. */
 function textBox(text: string, font: number, max: number): { width: number; lines: number } {
-  const em = (s: string) =>
-    [...s].reduce((sum, ch) => sum + (ch === ch.toLowerCase() ? 0.55 : 0.72), 0) * font;
+  const em = (s: string) => [...s].reduce((sum, ch) => sum + letter(ch), 0) * font;
   let lines = 0;
   let line = 0;
   let width = 0;
@@ -78,16 +134,15 @@ function textBox(text: string, font: number, max: number): { width: number; line
   return { width: lines > 1 ? max : width, lines };
 }
 
-function chipSize(point: ResolvedMarker["point"], size: typeof FULL): [number, number] {
-  const name = textBox(point.label ?? "", size.name, size.text);
+function chipSize(point: MapPlace["point"], size: LabelSize): [width: number, height: number] {
+  const { name: font, text: max, padX, padY, photo } = SIZES[size];
+  const name = textBox(point.label ?? "", font, max);
   const role =
-    size === FULL && point.role
-      ? textBox(point.role, ROLE.font, size.text)
-      : { width: 0, lines: 0 };
-  const text = name.lines * size.name * 1.25 + role.lines * ROLE.line;
+    size === "wide" && point.role ? textBox(point.role, ROLE.font, max) : { width: 0, lines: 0 };
+  const text = name.lines * font * 1.25 + role.lines * ROLE.line;
   return [
-    Math.max(name.width, role.width) + size.padX + (point.avatar ? size.photo + 6 : 0),
-    Math.max(text, point.avatar ? size.photo : 0) + size.padY,
+    Math.max(name.width, role.width) + padX + (point.avatar ? photo + 6 : 0),
+    Math.max(text, point.avatar ? photo : 0) + padY,
   ];
 }
 
@@ -124,72 +179,73 @@ function fitsFrom(dot: Point2D, [left, top, w, h]: Box, ratio: number, [min, max
   return from;
 }
 
-/** Punkty na łukach, które nazwa powinna w miarę możności zostawić odkryte. */
-function arcPoints(arcs: ReadonlyArray<ResolvedArc>): Point2D[] {
-  return arcs.flatMap(({ startPoint: a, endPoint: b }) => {
-    const top = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - arcLift(a, b) };
-    return [0.15, 0.3, 0.4, 0.5, 0.6, 0.7, 0.85].map((t) => ({
+/** Punkty krzywej, które nazwa powinna w miarę możności zostawić odkryte. */
+export const curvePoints = (a: Point2D, top: Point2D, b: Point2D): Point2D[] =>
+  Array.from({ length: 13 }, (_, i) => {
+    const t = (i + 1.5) / 15;
+    return {
       x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * top.x + t * t * b.x,
       y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * top.y + t * t * b.y,
-    }));
+    };
   });
-}
+
+export const arcPoints = (arcs: ReadonlyArray<ResolvedArc>): Point2D[] =>
+  arcs.flatMap(({ startPoint: a, endPoint: b, lift }) =>
+    curvePoints(a, { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - lift }, b),
+  );
 
 /**
- * Miejsce każdej nazwy na mapie, w kolejności znaczników.
+ * Miejsce każdej nazwy na mapie, w kolejności znaczników. `path` to punkty tras, a `size` - zakres
+ * szerokości mapy albo jej dokładna szerokość.
  *
- * Gdy dwie nazwy nie mieszczą się obok siebie, ustępuje punkt o mniejszej liczbie połączeń,
- * a przy równej - późniejszy na liście. Układ zaczyna się od nazw nad kropkami i jest poprawiany
- * po jednej, dopóki łączny koszt maleje: najdroższe jest chowanie nazwy na szerszej mapie, potem
- * zakrycie cudzej kropki lub łuku, a na końcu odejście od miejsca nad kropką.
+ * Gdy dwie nazwy nie mieszczą się obok siebie, ustępuje miejscowość o mniejszej wadze,
+ * a przy równej - późniejsza na liście. Układ zaczyna się od nazw nad kropkami i jest poprawiany,
+ * dopóki łączny koszt maleje: najdroższe jest schowanie nazwy i zakrycie cudzej kropki, potem
+ * zakrycie trasy, a na końcu odejście od miejsca nad kropką.
  */
 export function placeLabels(
-  markers: ReadonlyArray<ResolvedMarker>,
-  arcs: ReadonlyArray<ResolvedArc>,
+  markers: ReadonlyArray<MapPlace>,
+  path: ReadonlyArray<Point2D>,
   view: ViewBox,
+  at: LabelSize | number,
 ): Map<string, LabelPlace> {
+  const width = typeof at === "number" ? at : undefined;
+  const size =
+    typeof at === "string" ? at : at < TINY_MAP ? "tiny" : at < SMALL_MAP ? "small" : "wide";
   const ratio = view.h / view.w;
+  const widths: Range = width ? [width - 1, width] : SIZES[size].widths;
+  /** Koszt tego, że do podanej szerokości mapy nazwy albo kropki nie widać. */
+  const loss = (upTo: number) =>
+    (12 * Math.min(1, Math.max(0, upTo - widths[0]) / (widths[1] - widths[0]))) ** 2;
+  /** Na tylu pikselach mierzy się zakrycie trasy. */
+  const typical = width ?? { wide: 800, small: 320, tiny: 190 }[size];
   // Położenie w ułamkach SZEROKOŚCI mapy, żeby oba kierunki skalowały się jedną liczbą.
-  const at = (p: Point2D): Point2D => {
+  const share2D = (p: Point2D): Point2D => {
     const { left, top } = pointPercent(view, p);
     return { x: left / 100, y: (top / 100) * ratio };
   };
-  const links = (m: ResolvedMarker) =>
-    arcs.filter((a) => a.startPoint.x === m.xy.x && a.startPoint.y === m.xy.y).length;
   const items = markers
     .filter((m) => m.point.label)
-    .map((m) => ({ marker: m, dot: at(m.xy), links: links(m) }))
-    .sort((a, b) => b.links - a.links);
-  const dots = markers.map((m) => at(m.xy));
-  const path = arcPoints(arcs).map(at);
+    .map((marker) => ({ marker, dot: share2D(marker.xy) }))
+    .sort((a, b) => b.marker.weight - a.marker.weight);
+  const dots = markers.map((m) => share2D(m.xy));
+  const routes = path.map(share2D);
 
   const options = items.map(({ marker, dot }) => {
-    const sizes = [FULL, COMPACT].map((s) => ({ s, wh: chipSize(marker.point, s) }));
+    const [w, h] = chipSize(marker.point, size);
     return SPOTS.map(([spot, cost, corner]) => {
-      const boxes = sizes.map(({ s, wh: [w, h] }) => ({
-        box: [...corner(w, h), w, h] as Box,
-        widths: s.widths,
-      }));
-      const [full, compact] = boxes.map(({ box, widths }) => fitsFrom(dot, box, ratio, widths));
-      const covers = (p: Point2D, box: Box, scale: number) => {
-        const x = (p.x - dot.x) * scale - box[0];
-        const y = (p.y - dot.y) * scale - box[1];
-        return x > 0 && x < box[2] && y > 0 && y < box[3];
-      };
+      const box: Box = [...corner(w, h), w, h];
       let extra = cost;
       for (const d of dots) {
         if (d.x === dot.x && d.y === dot.y) continue;
-        const upTo = boxes.reduce(
-          (max, { box, widths }) => Math.max(max, overlapUpTo(dot, box, d, DOT, 0, widths)),
-          0,
-        );
-        extra += upTo / 400;
+        extra += loss(overlapUpTo(dot, box, d, DOT, 0, widths));
       }
-      for (const p of path) {
-        if (covers(p, boxes[0].box, 800)) extra += 0.2;
-        if (covers(p, boxes[1].box, 320)) extra += 0.1;
+      for (const p of routes) {
+        const x = (p.x - dot.x) * typical - box[0];
+        const y = (p.y - dot.y) * typical - box[1];
+        if (x > 0 && x < w && y > 0 && y < h) extra += 0.15;
       }
-      return { spot, extra, boxes, from: full > FULL.widths[0] ? full : compact };
+      return { spot, extra, box, from: fitsFrom(dot, box, ratio, widths) };
     });
   });
 
@@ -201,46 +257,41 @@ export function placeLabels(
     for (let j = 0; j < i; j++)
       for (let a = 0; a < s; a++)
         for (let b = 0; b < s; b++) {
-          const upTo = (k: number) =>
-            overlapUpTo(
-              items[i].dot,
-              options[i][a].boxes[k].box,
-              items[j].dot,
-              options[j][b].boxes[k].box,
-              CLEAR,
-              options[i][a].boxes[k].widths,
-            );
-          clash[(i * s + a) * n * s + j * s + b] = upTo(0) || upTo(1);
+          clash[(i * s + a) * n * s + j * s + b] = overlapUpTo(
+            items[i].dot,
+            options[i][a].box,
+            items[j].dot,
+            options[j][b].box,
+            CLEAR,
+            widths,
+          );
         }
 
   const from = (pick: number[], i: number) => {
-    let width = options[i][pick[i]].from;
+    let needed = options[i][pick[i]].from;
     for (let j = 0; j < i; j++) {
-      width = Math.max(width, clash[(i * s + pick[i]) * n * s + j * s + pick[j]]);
+      needed = Math.max(needed, clash[(i * s + pick[i]) * n * s + j * s + pick[j]]);
     }
-    return width;
+    return needed;
   };
-  const cost = (pick: number[]) => {
+  const costOf = (pick: number[], i: number) => loss(from(pick, i)) + options[i][pick[i]].extra;
+  /** Koszt układu; liczenie urywa się, gdy przekroczy `limit`. */
+  const cost = (pick: number[], limit = Infinity) => {
     let sum = 0;
-    for (let i = 0; i < n; i++) {
-      const hidden = Math.max(0, Math.min(from(pick, i), FULL.widths[1]) - COMPACT.widths[0]) / 100;
-      sum += hidden * hidden + options[i][pick[i]].extra;
-    }
+    for (let i = 0; i < n && sum < limit; i++) sum += costOf(pick, i);
     return sum;
   };
-  // Poprawianie po jednej nazwie zależy od układu początkowego, więc startuje z kilku.
-  let best: number[] = [];
-  let lowest = Infinity;
-  for (let start = 0; start < (n > 24 ? 1 : 8); start++) {
-    const pick = items.map(() => start);
+  /** Poprawia układ po jednej nazwie; nazwa `held` zostaje na miejscu. */
+  const settle = (pick: number[], held = -1): number => {
     let sum = cost(pick);
     for (let round = 0, changed = true; changed && round < 6; round++) {
       changed = false;
       for (let i = 0; i < n; i++) {
+        if (i === held) continue;
         let keep = pick[i];
         for (let a = 0; a < s; a++) {
           pick[i] = a;
-          const next = cost(pick);
+          const next = cost(pick, sum);
           if (next < sum - 1e-9) {
             sum = next;
             keep = a;
@@ -250,18 +301,46 @@ export function placeLabels(
         pick[i] = keep;
       }
     }
-    if (sum < lowest - 1e-9) {
-      lowest = sum;
-      best = pick;
+    return sum;
+  };
+
+  let best = items.map(() => 0);
+  let lowest = settle(best);
+  // Po jednej nazwie nie da się zamienić miejscami dwóch sąsiadek: ta, która stoi źle, dostaje
+  // po kolei każde miejsce, a pozostałe dopasowują się do niej.
+  for (let round = 0, changed = n <= 24; changed && round < 4; round++) {
+    changed = false;
+    for (let i = 0; i < n; i++) {
+      for (let a = 0; a < s && costOf(best, i) >= 1; a++) {
+        const pick = [...best];
+        pick[i] = a;
+        const sum = settle(pick, i);
+        if (sum < lowest - 1e-9) {
+          lowest = sum;
+          best = pick;
+          changed = true;
+        }
+      }
     }
   }
 
   return new Map(
     items.map(({ marker }, i) => {
-      const width = from(best, i);
-      const step = LABEL_STEPS.find((w) => w >= width) ?? null;
+      const needed = from(best, i);
+      const step = STEPS.find((w) => w >= needed && w < widths[1]) ?? null;
       const { spot } = options[i][best[i]];
-      return [marker.key, { spot, from: width <= COMPACT.widths[0] ? 0 : step }];
+      return [marker.key, { spot, from: needed <= widths[0] ? 0 : step }];
     }),
   );
 }
+
+/** Układ dla mapy, której szerokości jeszcze nie znamy: osobny na każdy rozmiar. */
+export const labelLayout = (
+  markers: ReadonlyArray<MapPlace>,
+  path: ReadonlyArray<Point2D>,
+  view: ViewBox,
+): LabelLayout => ({
+  wide: placeLabels(markers, path, view, "wide"),
+  small: placeLabels(markers, path, view, "small"),
+  tiny: placeLabels(markers, path, view, "tiny"),
+});

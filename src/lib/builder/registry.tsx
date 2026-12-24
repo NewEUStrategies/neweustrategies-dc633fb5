@@ -107,6 +107,7 @@ import type { LucideIcon } from "@/lib/lucide-shim";
 import { toJson } from "@/lib/builder/types";
 import { SAMPLE_CHART_TEXT, SAMPLE_MAP_TEXT } from "@/lib/charts/sampleData";
 import { MAP_CLASSES_NEW } from "@/lib/charts/types";
+import { CORRIDOR_SAMPLE, CORRIDOR_SAMPLE_NODES } from "@/lib/features/corridorSample";
 import type { ElementCategory } from "@/lib/content-model/elementCategories";
 
 export interface WidgetDef {
@@ -566,19 +567,8 @@ export const WIDGETS: WidgetDef[] = [
       description_pl: "Wybrane korytarze TEN-T i węzły logistyczne.",
       description_en: "Selected TEN-T corridors and logistics hubs.",
       region: "europe",
-      // Korytarz: "Nazwa|Name; slot 1-8; lat,lon > lat,lon > ..."
-      corridors: [
-        "Bałtyk–Adriatyk|Baltic–Adriatic; 1; 54.35,18.65 > 52.23,21.01 > 50.06,19.94 > 48.21,16.37 > 45.44,12.32",
-        "Morze Północne–Bałtyk|North Sea–Baltic; 3; 51.51,-0.13 > 52.52,13.40 > 52.23,21.01 > 54.69,25.28",
-        "Ren–Dunaj|Rhine–Danube; 5; 48.86,2.35 > 48.14,11.58 > 48.21,16.37 > 44.43,26.10",
-      ].join("\n"),
-      // Marker: "lat,lon; Etykieta|Label"
-      markers: [
-        "54.35,18.65; Gdańsk",
-        "45.44,12.32; Wenecja|Venice",
-        "51.96,4.13; Rotterdam",
-        "44.43,26.10; Bukareszt|Bucharest",
-      ].join("\n"),
+      corridors: CORRIDOR_SAMPLE,
+      markers: CORRIDOR_SAMPLE_NODES,
       // Kody ISO-2 do podświetlenia (rozdzielone ";" lub ",").
       highlightCountries: "PL; DE; AT; IT; NL; RO",
       animate: "on",

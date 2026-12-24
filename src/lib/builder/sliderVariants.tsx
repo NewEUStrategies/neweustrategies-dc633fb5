@@ -159,7 +159,7 @@ function resolveNavStyle(cfg: SliderConfig): NavStyleResolved {
   const vars = {
     ...(ink ? { "--slider-arrow-ink": ink } : null),
     // Ciemny kąt na zdjęciu potrzebuje jasnego pola zamiast domyślnego ciemnego.
-    ...(schemeOn(ink) === "dark" ? { "--eh-tile": "255 255 255" } : null),
+    ...(schemeOn(ink) === "dark" ? { "--eh-tile": "#fff" } : null),
     ...(bg
       ? {
           "--slider-arrow-bg": bg,
@@ -450,8 +450,8 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider .eh-side-nav {
   position: absolute; z-index: 5;
   --slider-arrow-ink: #fff;
-  --slider-arrow-bg: rgb(var(--eh-tile, 0 0 0) / 0.6);
-  --slider-arrow-hover: rgb(var(--eh-tile, 0 0 0) / 0.78);
+  --slider-arrow-bg: color-mix(in srgb, var(--eh-tile, #000) 60%, transparent);
+  --slider-arrow-hover: color-mix(in srgb, var(--eh-tile, #000) 78%, transparent);
   --slider-arrow-opacity: 1;
   --slider-arrow-focus: var(--slider-arrow-ink);
   --slider-arrow-focus-offset: 0px;

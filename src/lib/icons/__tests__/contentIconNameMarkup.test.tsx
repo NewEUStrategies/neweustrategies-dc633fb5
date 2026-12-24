@@ -249,11 +249,16 @@ const frameAsBase = (html: string): string =>
 /**
  * Nagłówek bez adresu nie jest już linkiem; na bazie prowadził do `#`. Odstęp od
  * opisu ustawia „Odstęp między tytułem a opisem”, więc obudowa nie ma `space-y-1`,
- * a długi tytuł nie zgniata już ikony (`shrink-0`).
+ * a długi tytuł nie zgniata już ikony (`shrink-0`) ani nie wychodzi poza wąską
+ * kolumnę (`max-w-full`).
  */
 const headingAsDeadLink = (html: string): string =>
   html
     .replace(" shrink-0 opacity-80", " opacity-80")
+    .replace(
+      '<div class="max-w-full"><span class="inline-flex max-w-full ',
+      '<div><span class="inline-flex ',
+    )
     .replace(
       /<div>(<span class="inline-flex items-center gap-2 ">.*<\/span>)(<\/div><\/div>)$/s,
       '<div class="space-y-1"><a class="hover:opacity-80 transition" href="#">$1</a>$2',
@@ -269,6 +274,20 @@ const radiusAsBase =
 const buttonAsBase = (html: string): string =>
   radiusAsBase("rounded-md")(html).replace('class="cms-button ', 'class="');
 
+/** Długi temat przechodzi do kolejnej linii; na bazie w wąskiej kolumnie ucinał go wielokropek. */
+const hotTopicAsBase = (html: string): string =>
+  radiusAsBase("rounded")(html)
+    .replace("flex flex-wrap items-center gap-x-4 gap-y-2", "flex items-center gap-4")
+    .replace(
+      '<div class="flex items-center gap-4" style="flex:1 1 12rem"><p class="min-w-0 flex-1">',
+      '<p class="truncate flex-1">',
+    )
+    .replace('<span aria-hidden="true" class="block max-w-full" style="width:10rem"></span>', "")
+    .replace(/<\/div>$/, "");
+
+/** Kółka osi czasu nie zgniata już długie słowo we wpisie (`shrink-0`). */
+const timelineAsBase = (html: string): string => html.replace('"relative shrink-0 ', '"relative ');
+
 const SITES: Site[] = [
   {
     id: "divider (wariant z ikoną)",
@@ -280,6 +299,7 @@ const SITES: Site[] = [
       widgetElement("timeline", {
         entries: [{ type: "item", iconType: "lucide", iconName: n, title_pl: "Wpis" }],
       }),
+    asBase: timelineAsBase,
   },
   {
     id: "timeline (ikona tytułu)",
@@ -295,11 +315,12 @@ const SITES: Site[] = [
           },
         ],
       }),
+    asBase: timelineAsBase,
   },
   {
     id: "hot-topic-bar",
     element: (n) => widgetElement("hot-topic-bar", { title_pl: "Temat dnia", iconName: n }),
-    asBase: radiusAsBase("rounded"),
+    asBase: hotTopicAsBase,
   },
   {
     id: "newsletter (wariant icon)",

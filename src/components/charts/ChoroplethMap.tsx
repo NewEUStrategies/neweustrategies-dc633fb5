@@ -4,13 +4,14 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DataMapConfig, MapRegion } from "@/lib/charts/types";
 import { CHART_SLOTS, type ChartThemeName } from "@/lib/charts/palette";
-import { useMapGeometry, useMapVisible } from "./useMapGeometry";
+import { useMapGeometry } from "./useMapGeometry";
 import { mapValues, type MapFilter } from "./mapValues";
 import type { MapCanvasProps } from "./MapCanvas";
 import { mapAspect, mapBox } from "@/lib/charts/geoAspect";
 
 import type { ChartLang } from "@/lib/charts/format";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
+import { useMapVisible } from "@/hooks/useMapVisible";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import {
   ChartFrame,

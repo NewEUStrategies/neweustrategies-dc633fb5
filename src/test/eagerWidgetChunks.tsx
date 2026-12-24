@@ -60,10 +60,10 @@ export {
   RiskMatrixWidgetView,
   IndicatorWidgetView,
   NetworkWidgetView,
-  CorridorMapWidgetView,
   SourcesWidgetView,
   MethodologyWidgetView,
 } from "@/components/builder/organisms/widget-view/FeatureWidgets";
+export { CorridorMapWidgetView } from "@/components/builder/organisms/widget-view/CorridorMapWidget";
 // Podział po typie z 2026-08-15 - lustro musi wystawiać komplet rejestru,
 // pilnuje tego src/lib/builder/ci/__tests__/eagerWidgetChunks.test.ts.
 export { PostListView } from "@/components/builder/organisms/widget-view/PostListView";

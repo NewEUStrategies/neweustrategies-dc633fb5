@@ -69,6 +69,7 @@ export function WorldMapWidgetView({ c, lang }: { c: WidgetContent; lang: Lang }
         dots={arcs}
         lang={lang}
         fit={view.fit}
+        dotted={view.dotted}
         lineColor={view.lineColor || undefined}
         dotColor={view.dotColor}
         pointColor={view.pointColor}
