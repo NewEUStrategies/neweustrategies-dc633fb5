@@ -11,7 +11,7 @@
 // i dwa różne klucze cache.
 //
 // BRAMKA ROLI JEST W BAZIE. `admin_events_list` i `admin_events_counts` stoją za
-// `assert_editor_tenant()`, więc autor bez roli redaktora dostanie `42501`
+// `assert_event_staff_tenant()`, więc autor bez roli redaktora dostanie `42501`
 // niezależnie od tego, co pokaże ekran. Zdanie zamiast pustej listy istnieje po
 // to, żeby odmowa nie wyglądała jak awaria.
 import { createFileRoute } from "@tanstack/react-router";
@@ -41,7 +41,7 @@ function AdminEventsListPage() {
   ensureAdminEventsI18n();
   const { t } = useTranslation();
   // `useAuth` nie ma `isEditor` - `isStaff` obejmuje takze role `author`, ktora
-  // RPC listy odrzuca (`assert_editor_tenant`). Warunek liczymy z `roles`, zeby
+  // RPC listy odrzuca (`assert_event_staff_tenant`). Warunek liczymy z `roles`, zeby
   // ekran mowil to samo, co baza: autor dostaje zdanie o braku uprawnien,
   // a nie liste, ktora zaraz odmowi 42501.
   const { isAdmin, roles } = useAuth();
@@ -73,7 +73,7 @@ function AdminEventsListPage() {
   // sekcji wydarzenia nie przeskakuje ukladem.
   return (
     <div className="w-full p-4 sm:p-6">
-      <EventsListManager params={params} now={now} canClone={isAdmin} />
+      <EventsListManager params={params} now={now} canManage={isAdmin} />
     </div>
   );
 }

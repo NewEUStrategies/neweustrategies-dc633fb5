@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { pl as plLocale, enGB } from "date-fns/locale";
-import { MessageCircle, Trash2, EyeOff, RefreshCcw, X } from "lucide-react";
+import { MessageCircle, EyeOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,10 @@ import {
   softDeleteMessage,
   type ConversationListItem,
 } from "@/lib/admin/community";
+import {
+  DeleteConversationButton,
+  PurgeExpiredMessagesButton,
+} from "@/components/admin/community/ChatModerationActions";
 
 export const Route = createFileRoute("/admin/community/chat")({
   head: () => ({ meta: [{ title: "Chat · Community · Admin" }] }),
@@ -110,15 +114,7 @@ function AdminCommunityChat() {
             placeholder={t("adminCommunity.chat.searchPreview")}
             className="w-[240px]"
           />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => purgeM.mutate()}
-            disabled={purgeM.isPending}
-          >
-            <RefreshCcw className="w-4 h-4 mr-2" />
-            {t("adminCommunity.chat.purge")}
-          </Button>
+          <PurgeExpiredMessagesButton pending={purgeM.isPending} onPurge={() => purgeM.mutate()} />
         </div>
       </header>
 
@@ -127,6 +123,10 @@ function AdminCommunityChat() {
           {conversationsQ.isLoading ? (
             <div className="p-6 text-sm text-muted-foreground">
               {t("adminCommunity.chat.loading")}
+            </div>
+          ) : conversationsQ.isError ? (
+            <div role="alert" className="p-6 text-sm text-destructive text-center">
+              {t("adminCommunity.chat.loadFailed")}
             </div>
           ) : rows.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground text-center">
@@ -161,10 +161,10 @@ function AdminCommunityChat() {
                       </div>
                       <div className="text-[11px] text-muted-foreground flex items-center gap-3">
                         <span>
-                          {t("adminCommunity.chat.participants")}: {c.participants_count}
+                          {t("adminCommunity.chat.participants")}: {c.participants_count ?? "-"}
                         </span>
                         <span>
-                          {t("adminCommunity.chat.msgs")}: {c.messages_count}
+                          {t("adminCommunity.chat.msgs")}: {c.messages_count ?? "-"}
                         </span>
                         {c.last_message_at && (
                           <span>
@@ -176,14 +176,7 @@ function AdminCommunityChat() {
                         )}
                       </div>
                     </button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:bg-destructive/10"
-                      onClick={() => setConfirmDeleteId(c.id)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    <DeleteConversationButton iconOnly onDelete={() => setConfirmDeleteId(c.id)} />
                   </div>
                 </li>
               ))}
@@ -202,6 +195,10 @@ function AdminCommunityChat() {
             {messagesQ.isLoading ? (
               <div className="text-sm text-muted-foreground">
                 {t("adminCommunity.chat.loading")}
+              </div>
+            ) : messagesQ.isError ? (
+              <div role="alert" className="text-sm text-destructive">
+                {t("adminCommunity.chat.loadFailed")}
               </div>
             ) : (messagesQ.data ?? []).length === 0 ? (
               <div className="text-sm text-muted-foreground">
@@ -262,10 +259,7 @@ function AdminCommunityChat() {
               {t("adminCommunity.chat.close")}
             </Button>
             {selected && (
-              <Button variant="destructive" onClick={() => setConfirmDeleteId(selected.id)}>
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t("adminCommunity.chat.deleteConversation")}
-              </Button>
+              <DeleteConversationButton onDelete={() => setConfirmDeleteId(selected.id)} />
             )}
           </DialogFooter>
         </DialogContent>

@@ -137,6 +137,7 @@ export const adminEventParticipantPl = {
         transferRevoked: "Przekazanie - wycofane",
         surveyInvite: "Zaproszenie do ankiety",
         certificateReady: "Certyfikat gotowy",
+        eventCancelled: "Odwołanie wydarzenia",
       },
       channel: {
         email: "E-mail",
@@ -284,6 +285,7 @@ export const adminEventParticipantEn = {
         transferRevoked: "Transfer - withdrawn",
         surveyInvite: "Survey invitation",
         certificateReady: "Certificate ready",
+        eventCancelled: "Event cancelled",
       },
       channel: {
         email: "Email",

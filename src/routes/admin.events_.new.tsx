@@ -5,10 +5,10 @@
 // przewijania, a popup nie ma adresu: nie da się go odświeżyć, wrócić „wstecz"
 // ani przesłać linku współpracownikowi. Adres daje wszystkie trzy rzeczy za darmo.
 //
-// BRAMKA ROLI JEST W BAZIE. `admin_event_create` stoi za `assert_editor_tenant()`,
-// więc autor bez roli redaktora dostanie `42501` niezależnie od tego, co pokaże
-// ekran. Zdanie zamiast formularza istnieje po to, by odmowa nie wyglądała
-// na awarię.
+// BRAMKA ROLI JEST W BAZIE. `admin_event_create` przyjmuje wyłącznie administratora:
+// zakłada od razu opublikowane podstrony, a publikować redaktorowi nie wolno. Ekran
+// mówi to PRZED formularzem - inaczej redaktor wypełniał całość i dopiero przy
+// zapisie dostawał surowy komunikat bazy.
 //
 // PO UTWORZENIU IDZIEMY NA PULPIT WYDARZENIA, NIE NA LISTĘ. Kreator zbiera pięć pól -
 // resztę wydarzenia (opis, okładka, strony, branding, zapisy, regulamin)
@@ -21,8 +21,7 @@
 // rama studia, inny formularz - `EventCloneScreen` kopiuje konfigurację
 // wskazanego wydarzenia z przesunięciem dat. Parametr przechodzi przez
 // `parseCloneSearch` (tylko UUID), a wybór źródła („Kopiuj z poprzedniej
-// edycji") stoi nad kreatorem wyłącznie dla administratora, bo klon jest
-// operacją administratora (`assert_event_admin_tenant()`).
+// edycji") stoi nad kreatorem.
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -34,6 +33,7 @@ import {
   EventCreateForm,
   type EventCreateDraft,
 } from "@/components/admin/events/organisms/EventCreateForm";
+import { isAdminEventForbidden } from "@/lib/events/adminEventStudioErrors";
 import { eventLocalInputToIso } from "@/lib/events/eventLocalInput";
 import { EventCloneSourcePicker } from "@/components/admin/events/molecules/EventCloneSourcePicker";
 import { EventCloneScreen } from "@/components/admin/events/organisms/EventCloneScreen";
@@ -67,8 +67,7 @@ function AdminEventCreatePage() {
 function CreateFromTypePage() {
   ensureAdminEventsI18n();
   const { t, i18n } = useTranslation();
-  const { isAdmin, roles } = useAuth();
-  const canWrite = isAdmin || roles.includes("editor");
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const typesQ = useEventTypes();
@@ -84,12 +83,12 @@ function CreateFromTypePage() {
 
   const backToList = () => void navigate({ to: "/admin/events/list" });
 
-  if (!canWrite) {
+  if (!isAdmin) {
     return (
       <Card>
         <CardContent className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
           <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {t("adminEvents.list.adminOnly")}
+          {t("adminEvents.studio.errors.forbidden")}
         </CardContent>
       </Card>
     );
@@ -135,7 +134,10 @@ function CreateFromTypePage() {
           // nad wydarzeniem realnie sie zaczyna.
           void navigate({ to: "/admin/events/$eventId/overview", params: { eventId } });
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) =>
+          toast.error(
+            isAdminEventForbidden(error) ? t("adminEvents.studio.errors.forbidden") : error.message,
+          ),
       },
     );
   };
@@ -154,13 +156,11 @@ function CreateFromTypePage() {
   return (
     <EventStudioCreateShell eventTitle={railTitle} startsAtLabel={railDate}>
       <div className="w-full p-4 sm:p-6">
-        {isAdmin ? (
-          <EventCloneSourcePicker
-            onPick={(eventId) =>
-              void navigate({ to: "/admin/events/new", search: { from: eventId } })
-            }
-          />
-        ) : null}
+        <EventCloneSourcePicker
+          onPick={(eventId) =>
+            void navigate({ to: "/admin/events/new", search: { from: eventId } })
+          }
+        />
         <EventCreateForm
           types={typesQ.data ?? []}
           isSaving={create.isPending}

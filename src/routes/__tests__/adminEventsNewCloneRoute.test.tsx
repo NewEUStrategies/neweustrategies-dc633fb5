@@ -106,7 +106,7 @@ describe("rozgałęzienie trasy", () => {
   });
 
   it("niepoprawne ?from= daje zwykły kreator", async () => {
-    h.roles = ["editor"];
+    h.isAdmin = true;
     const route = await zamontuj("/admin/events/new?from=nie-uuid");
     expect(route.search().from).toBeUndefined();
     expect(await screen.findByTestId("kreator")).toBeInTheDocument();
@@ -121,10 +121,11 @@ describe("rozgałęzienie trasy", () => {
     expect(h.nawigacje).toEqual([{ to: "/admin/events/new", search: { from: SOURCE_ID } }]);
   });
 
-  it("redaktor tworzy z rodzaju - bez wyboru źródła", async () => {
+  it("redaktor nie dostaje kreatora ani wyboru źródła", async () => {
     h.roles = ["editor"];
     await zamontuj("/admin/events/new");
-    await screen.findByTestId("kreator");
+    expect(await screen.findByText("adminEvents.studio.errors.forbidden")).toBeInTheDocument();
+    expect(screen.queryByTestId("kreator")).toBeNull();
     expect(screen.queryByRole("button", { name: "wybierz-zrodlo" })).toBeNull();
   });
 });

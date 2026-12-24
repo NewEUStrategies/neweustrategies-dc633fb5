@@ -12,6 +12,11 @@
 // „opłacone") zostawia wiersz z `payment_order_id = null` - parser go przyjmuje,
 // a dziennik oferuje dla niego tylko „oznacz jako zwrócone" i „nie zwracaj".
 //
+// PAKIET GRUPOWY MA JEDNO ZLECENIE NA CAŁE ZAMÓWIENIE. Odwołanie wydarzenia
+// zakłada je z `package_order_id` zamiast `registration_id`: `person_name` to
+// nabywca, a `package` niesie nazwę i liczbę miejsc. Starsza baza nie zna tych
+// pól - brak czytamy jak „to nie pakiet".
+//
 // PARSER JEST ŚCISŁY: wiersz, którego nie umiemy przeczytać, to błąd wczytania,
 // a nie pusty dziennik - pusty dziennik obiecywałby, że nic nie czeka na zwrot.
 import { supabase } from "@/integrations/supabase/client";
@@ -83,12 +88,23 @@ export const REFUND_ATTEMPT_BUDGET = 10;
  */
 export const REFUND_UNCONFIRMED_DAYS = 7;
 
+export interface RefundJournalPackage {
+  order_id: string;
+  name_pl: string | null;
+  name_en: string | null;
+  seats_total: number | null;
+  /** Miejsca tego pakietu rozliczane już osobno - ich kwoty nie wolno oddać drugi raz. */
+  seats_settled: number;
+}
+
 export interface RefundJournalRow {
   id: string;
   registration_id: string | null;
   /** `null` = wpłata poza operatorem płatności (przelew przyjęty ręcznie). */
   payment_order_id: string | null;
   person_name: string;
+  /** Pakiet grupowy, którego dotyczy zlecenie; `null` = zwykłe zgłoszenie. */
+  package: RefundJournalPackage | null;
   state: RefundJobState;
   origin: RefundJobOrigin;
   /** Powód przeglądu; `null` poza `needs_review` (albo przed eskalacją). */
@@ -118,7 +134,8 @@ function optionalText(value: unknown): string | null {
   return value;
 }
 
-function optionalCents(value: unknown): number | null {
+/** Kwota w groszach albo liczba miejsc. */
+function optionalCount(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) invalid();
   return value;
@@ -127,6 +144,18 @@ function optionalCents(value: unknown): number | null {
 function oneOf<T extends string>(values: readonly T[], value: unknown): T {
   if (typeof value !== "string" || !values.some((known) => known === value)) invalid();
   return value as T;
+}
+
+function packageOf(row: Record<string, unknown>): RefundJournalPackage | null {
+  const orderId = optionalText(row.package_order_id);
+  if (orderId === null) return null;
+  return {
+    order_id: orderId,
+    name_pl: optionalText(row.package_name_pl),
+    name_en: optionalText(row.package_name_en),
+    seats_total: optionalCount(row.package_seats_total),
+    seats_settled: optionalCount(row.package_seats_settled) ?? 0,
+  };
 }
 
 export async function fetchRegistrationRefundJournal(eventId: string): Promise<RefundJournalRow[]> {
@@ -153,6 +182,7 @@ export async function fetchRegistrationRefundJournal(eventId: string): Promise<R
       registration_id: optionalText(row.registration_id),
       payment_order_id: optionalText(row.payment_order_id),
       person_name,
+      package: packageOf(row),
       state: oneOf(REFUND_JOB_STATES, row.state),
       // Baza sprzed REG-03 nie zna pochodzenia - wtedy każdy wiersz był
       // odrzuceniem (jedyna droga do dziennika).
@@ -161,7 +191,7 @@ export async function fetchRegistrationRefundJournal(eventId: string): Promise<R
       // Nieznany powód to ten sam błąd co nieznany stan: panel nie zgaduje
       // etykiety, tylko mówi, że odczyt się nie udał.
       review_reason: reason === null ? null : oneOf(REFUND_JOB_REVIEW_REASONS, reason),
-      amount_cents: optionalCents(row.amount_cents),
+      amount_cents: optionalCount(row.amount_cents),
       currency: optionalText(row.currency),
       refund_deadline_at: optionalText(row.refund_deadline_at),
       review_note: optionalText(row.review_note),

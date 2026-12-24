@@ -168,6 +168,17 @@ export function RegistrationRefundJournal({ eventId }: { eventId: string }) {
                     )}
                   >
                     <p className="font-medium">{row.person_name || t(`${base}.unnamed`)}</p>
+                    {row.package !== null && (
+                      <p>
+                        {t(`${base}.package`, {
+                          name:
+                            (lang === "en"
+                              ? row.package.name_en || row.package.name_pl
+                              : row.package.name_pl || row.package.name_en) ?? row.package.order_id,
+                          seats: row.package.seats_total ?? "-",
+                        })}
+                      </p>
+                    )}
                     <p>
                       {t(`${base}.states.${row.state}`)}
                       {" · "}
@@ -190,7 +201,15 @@ export function RegistrationRefundJournal({ eventId }: { eventId: string }) {
                         ? t(`${base}.manualOrder`)
                         : t(`${base}.order`, { id: row.payment_order_id })}
                     </p>
-                    <p>{t(`${base}.attempts`, { count: row.attempts })}</p>
+                    {row.package !== null && row.package.seats_settled > 0 && (
+                      <p className="font-medium">
+                        {t(`${base}.packageSeatsSettled`, { seats: row.package.seats_settled })}
+                      </p>
+                    )}
+                    {/* Pakiet nie idzie do operatora sam, więc nie ma prób. */}
+                    {row.package === null && (
+                      <p>{t(`${base}.attempts`, { count: row.attempts })}</p>
+                    )}
                     {/* Wskazówka mówi, co zrobić - tylko gdy zlecenie czeka na decyzję.
                         Zamknięte zlecenie zostaje z samą etykietą powodu. */}
                     {row.state === "needs_review" && (

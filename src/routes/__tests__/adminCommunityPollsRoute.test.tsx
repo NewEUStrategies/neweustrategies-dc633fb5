@@ -82,6 +82,7 @@ const h = vi.hoisted(() => ({
   listFails: false,
   listCalls: [] as (PollStatus | "all" | undefined)[],
   results: {} as Record<string, number>,
+  resultsFail: false,
   resultCalls: [] as string[],
   created: [] as CreatePollInput[],
   createFailsWith: null as string | null,
@@ -105,6 +106,7 @@ vi.mock("@/lib/admin/community", () => ({
   },
   fetchPollResults: async (pollId: string): Promise<Record<string, number>> => {
     h.resultCalls.push(pollId);
+    if (h.resultsFail) throw new Error("test: odczyt wyników odrzucony");
     return h.results;
   },
   createPoll: async (input: CreatePollInput): Promise<PollRow> => {
@@ -246,6 +248,7 @@ beforeEach(() => {
   h.listFails = false;
   h.listCalls = [];
   h.results = {};
+  h.resultsFail = false;
   h.resultCalls = [];
   h.created = [];
   h.createFailsWith = null;
@@ -457,6 +460,24 @@ describe("ankiety - wyniki widoczne dla sztabu (wyjątek od anti-anchoringu)", (
     await mountPolls();
     await clickRowButton(question, RESULTS_BUTTON);
     expect(await screen.findByText(t("adminCommunity.polls.noVotes"))).toBeInTheDocument();
+  });
+
+  it("odmowa odczytu wyników mówi o błędzie, a nie „brak głosów”", async () => {
+    h.polls = [pollRow({ id: "poll-wyniki", question_pl: question })];
+    h.resultsFail = true;
+    await mountPolls();
+    await clickRowButton(question, RESULTS_BUTTON);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("adminCommunity.polls.resultsFailed"),
+    );
+    expect(screen.queryByText(t("adminCommunity.polls.noVotes"))).toBeNull();
+  });
+
+  it("szkic nie ma wyników - przycisk jest nieaktywny", async () => {
+    h.polls = [pollRow({ question_pl: question, status: "draft" })];
+    await mountPolls();
+    await screen.findByText(question);
+    expect(rowButton(question, RESULTS_BUTTON)).toBeDisabled();
   });
 
   it("powtórny klik zwija wyniki - przełącznik, nie jednokierunkowe otwarcie", async () => {
@@ -844,94 +865,30 @@ describe("ankiety - dostępność", () => {
 // ---------------------------------------------------------------------------
 
 describe("ankiety - defekty zastane", () => {
-  /**
-   * ZŁAMANY KONTRAKT: ODMOWA ODCZYTU JEST NIEODRÓŻNIALNA OD PUSTEJ BAZY.
-   * `PollsAdmin` rozgałęzia się tylko na `q.isLoading` i `(q.data ?? []).length
-   * === 0`, więc gdy `fetchAdminPolls` rzuci (odmowa RLS, awaria sieci), panel
-   * pokazuje „Brak ankiet" - czyli twierdzi, że ankiet NIE MA. To ten sam błąd
-   * klasy, co „0 zamiast -" na kafelku statystyk: komunikat o pustce brzmi jak
-   * informacja o stanie świata, a jest informacją o nieudanym odczycie.
-   * Konsekwencja jest praktyczna: moderator, który po awarii zobaczy „Brak
-   * ankiet", tworzy ankietę drugi raz.
-   *
-   * OCZEKIWANY KONTRAKT: `q.isError` ma własną gałąź - komunikat o odmowie
-   * i możliwość ponowienia, nigdy „Brak ankiet".
-   *
-   * Zapisane jako `it.fails`: naprawa wymaga zmiany pliku trasy (nowa gałąź
-   * i nowy klucz i18n), a ten plik nie zmienia zachowania produkcyjnego.
-   */
-  it.fails("odmowa odczytu listy NIE udaje pustej bazy", async () => {
+  it("odmowa odczytu listy NIE udaje pustej bazy", async () => {
     h.listFails = true;
     await mountPolls();
-    await waitFor(() => expect(h.listCalls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(screen.queryByText(t("adminCommunity.polls.noPolls"))).toBeNull());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("adminCommunity.polls.loadFailed"),
+    );
+    expect(screen.queryByText(t("adminCommunity.polls.noPolls"))).toBeNull();
   });
 
-  it("kontrola dodatnia: dziś odmowa pokazuje dokładnie „Brak ankiet”", async () => {
-    h.listFails = true;
-    await mountPolls();
-    expect(await screen.findByText(t("adminCommunity.polls.noPolls"))).toBeInTheDocument();
-  });
-
-  it("kontrola dodatnia: przy UDANYM pustym odczycie „Brak ankiet” jest prawdą", async () => {
-    // Bez tej kontroli `it.fails` wyżej dałoby się „naprawić" przez usunięcie
-    // komunikatu o pustce - a wtedy panel przestałby mówić cokolwiek na
-    // poprawnie pustej bazie.
-    h.polls = [];
-    await mountPolls();
-    expect(await screen.findByText(t("adminCommunity.polls.noPolls"))).toBeInTheDocument();
-  });
-
-  /**
-   * ZŁAMANY KONTRAKT: PANEL SZTABU NIE MA PRAWA ODCZYTU GŁOSÓW.
-   * Wyjątek anti-anchoringowy „staff widzi wyniki" jest zaimplementowany
-   * W RPC `get_poll_results` (`v_staff := has_role(...)` omija bramkę
-   * widoczności). Panel admina tego RPC NIE WOŁA - `fetchPollResults`
-   * w `src/lib/admin/community.ts` czyta tabelę wprost:
-   * `supabase.from("poll_votes").select("option_idx").eq("poll_id", ...)`.
-   * A na `poll_votes` istnieje DOKŁADNIE JEDNA polityka SELECT - „poll votes
-   * own read" z `user_id = auth.uid()`. Nie ma polityki sztabowej.
-   *
-   * KONSEKWENCJA: moderator dostaje z bazy wyłącznie WŁASNY głos, więc panel
-   * pokazuje „Brak głosów" albo rozkład 1:0 dla ankiety z tysiącem głosów.
-   * Wyjątek dla sztabu istnieje na papierze (w RPC) i nie działa na ekranie,
-   * dla którego go napisano.
-   *
-   * OCZEKIWANY KONTRAKT: albo `poll_votes` dostaje politykę sztabową analogiczną
-   * do „polls staff all" (tenant + `has_role admin|editor`), albo panel czyta
-   * wyniki przez `get_poll_results` / `get_poll_results_bulk`, które ten wyjątek
-   * już implementują.
-   *
-   * Renderem tego nie widać - atrapa `fetchPollResults` zawsze odda to, co jej
-   * każemy - więc dowód idzie odczytem migracji, tą samą techniką, której
-   * używa `adminRouteAuthority.gate.test.ts`.
-   */
-  it.fails("sztab ma prawo odczytu głosów - polityka sztabowa na `poll_votes`", () => {
+  it("sztab czyta wyniki przez RPC - `poll_votes` ma tylko politykę własnego głosu", () => {
+    // Odczyt tabeli pokazywał moderatorowi wyłącznie jego głos. Wyjątek sztabu
+    // od anti-anchoringu żyje w `get_poll_results`, więc panel ma wołać RPC.
     const migration = readFileSync(POLLS_MIGRATION, "utf8");
     const pollVotesPolicies = migration
       .split("\n")
       .filter((line) => /CREATE POLICY .* ON public\.poll_votes/.test(line));
-    expect(pollVotesPolicies.join("\n")).toMatch(/staff/);
-  });
-
-  it("kontrola dodatnia: dziś `poll_votes` ma tylko „own read”, a siostrzana `polls` ma politykę sztabu", () => {
-    const migration = readFileSync(POLLS_MIGRATION, "utf8");
-    const pollVotesPolicies = migration
-      .split("\n")
-      .filter((line) => /CREATE POLICY .* ON public\.poll_votes/.test(line));
-    // Dokładnie jedna polityka i jest to polityka WŁASNEGO głosu.
     expect(pollVotesPolicies).toEqual(['CREATE POLICY "poll votes own read" ON public.poll_votes']);
-    // Kontrola narzędzia: ten sam odczyt ZNAJDUJE politykę sztabową tam, gdzie
-    // ona jest - więc `it.fails` wyżej nie pada na zepsutym wyrażeniu.
-    expect(migration).toMatch(/CREATE POLICY "polls staff all" ON public\.polls/);
-    // I druga połowa: panel faktycznie czyta tabelę, a nie RPC z wyjątkiem.
     const layer = readFileSync(DATA_FILE, "utf8");
     const adminResults = layer.slice(
       layer.indexOf("export async function fetchPollResults"),
       layer.indexOf("// ------- Contributors --------"),
     );
-    expect(adminResults).toMatch(/from\("poll_votes"\)/);
-    expect(adminResults).not.toMatch(/get_poll_results/);
+    expect(adminResults).toMatch(/rpc\("get_poll_results_bulk"/);
+    expect(adminResults).not.toMatch(/from\("poll_votes"\)/);
   });
 
   /**

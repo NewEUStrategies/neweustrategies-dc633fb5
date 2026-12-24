@@ -22,7 +22,9 @@
  * i toasty (`sonner`) - i18n, router, react-query i Radix są prawdziwe, więc
  * asercje mierzą napisy ze słownika, a nie literały wpisane w teście.
  *
- * BRAMKA ROLI JEST POZA TĄ TRASĄ - I TAK MA BYĆ.
+ * BRAMKA ROLI JEST POZA TĄ TRASĄ - I TAK MA BYĆ. Rolę dla dwóch akcji
+ * (usunięcie rozmowy, czyszczenie wygasłych) czytają same przyciski
+ * (`ChatModerationActions`), montowane tu prawdziwe.
  * Plik `src/routes/admin.community.chat.tsx` NIE sprawdza roli i nie powinien:
  * `/admin/community/chat` jest dzieckiem układu `src/routes/admin.tsx`, który
  * przekierowuje każdego bez `isStaff` na `/login`. Dowodu na sam layout tutaj
@@ -47,9 +49,13 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import type { ConversationListItem, MessageRow } from "@/lib/admin/community";
 
 const h = vi.hoisted(() => ({
+  auth: { isAdmin: true, isSuperAdmin: true },
+  listFails: false,
+  messagesFail: false,
   conversations: [] as ConversationListItem[],
   messages: [] as MessageRow[],
   /** Lista nigdy nie odpowiada - do dowodu o stanie ładowania. */
@@ -69,14 +75,18 @@ const h = vi.hoisted(() => ({
   toastError: [] as string[],
 }));
 
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
+
 vi.mock("@/lib/admin/community", () => ({
   fetchAdminConversations: async (params: { limit?: number; search?: string }) => {
     h.listCalls.push(params);
     if (h.listHangs) await new Promise<void>(() => {});
+    if (h.listFails) throw new Error("test: odczyt odrzucony");
     return h.conversations;
   },
   fetchConversationMessages: async (conversationId: string) => {
     h.messageCalls.push(conversationId);
+    if (h.messagesFail) throw new Error("test: odczyt odrzucony");
     return h.messages;
   },
   deleteConversation: async (conversationId: string) => {
@@ -144,7 +154,14 @@ function adminMessage(overrides: Partial<MessageRow> = {}): MessageRow {
   return { ...messageRow(overrides), search_vector: null, ...overrides };
 }
 
-const mountChat = () => renderRoute({ route: Route, path: ROUTE_PATH, initialEntry: ROUTE_PATH });
+/** Klient bez ponowień - test odmowy nie ma na co czekać. */
+const mountChat = () =>
+  renderRoute({
+    route: Route,
+    path: ROUTE_PATH,
+    initialEntry: ROUTE_PATH,
+    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  });
 
 /** Wiersz listy po widocznym tytule - do sięgnięcia po jego przycisk kosza. */
 function conversationRowElement(title: string): HTMLElement {
@@ -154,20 +171,17 @@ function conversationRowElement(title: string): HTMLElement {
   return row;
 }
 
-/**
- * Kosz wiersza. STRAŻNIK, nie rzutowanie: kosz jest przyciskiem IKONOWYM bez
- * nazwy dostępnej (patrz `it.fails` na końcu pliku), więc jedyne stabilne
- * namierzenie to pozycja w wierszu - a to wymaga sprawdzenia w runtime, że
- * wiersz faktycznie ma dwa przyciski.
- */
+/** Kosz wiersza po nazwie dostępnej. */
 function rowTrashButton(title: string): HTMLElement {
-  const buttons = within(conversationRowElement(title)).getAllByRole("button");
-  const trash = buttons[1];
-  if (!trash) throw new Error("test: wiersz konwersacji nie ma przycisku kasowania");
-  return trash;
+  return within(conversationRowElement(title)).getByRole("button", {
+    name: chat.deleteConversation,
+  });
 }
 
 beforeEach(() => {
+  h.auth = { isAdmin: true, isSuperAdmin: true };
+  h.listFails = false;
+  h.messagesFail = false;
   h.conversations = [];
   h.messages = [];
   h.listHangs = false;
@@ -212,6 +226,32 @@ describe("moderacja czatu - sklejenie trasy i dostęp", () => {
     // zmianie ról i zaczyna odmawiać czegoś, do czego baza dopuszcza.
     const source = readFileSync(ROUTE_FILE, "utf8");
     expect(source).not.toMatch(/isAdmin|isSuperAdmin|isStaff|useAuth/);
+    expect(source).not.toMatch(/beforeLoad|redirect\(|<Navigate/);
+  });
+
+  it("redaktor moderuje wiadomości, ale NIE widzi usuwania rozmowy ani czyszczenia", async () => {
+    // Baza odmawia mu obu: DELETE z RLS kasowałby zero wierszy, a czyszczenie
+    // to zadanie instalacji.
+    h.auth = { isAdmin: false, isSuperAdmin: false };
+    h.conversations = [adminConversation({ title: "Wątek redaktora" })];
+    h.messages = [adminMessage()];
+    await mountChat();
+    fireEvent.click(await screen.findByRole("button", { name: /Wątek redaktora/ }));
+
+    expect(await screen.findByTitle(chat.hideMessage)).toBeInTheDocument();
+    expect(
+      screen.queryAllByRole("button", { name: chat.deleteConversation, hidden: true }),
+    ).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: chat.purge, hidden: true })).toEqual([]);
+  });
+
+  it("administrator najemcy usuwa rozmowy, ale nie czyści całej instalacji", async () => {
+    h.auth = { isAdmin: true, isSuperAdmin: false };
+    h.conversations = [adminConversation({ title: "Wątek administratora" })];
+    await mountChat();
+    await screen.findByText("Wątek administratora");
+    expect(rowTrashButton("Wątek administratora")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: chat.purge })).toBeNull();
   });
 });
 
@@ -228,6 +268,32 @@ describe("moderacja czatu - lista konwersacji", () => {
   it("pusta baza mówi wprost, że konwersacji nie ma", async () => {
     await mountChat();
     expect(await screen.findByText(chat.noConversations)).toBeInTheDocument();
+  });
+
+  it("odmowa odczytu mówi o błędzie, a nie „brak konwersacji”", async () => {
+    h.listFails = true;
+    await mountChat();
+    expect(await screen.findByRole("alert")).toHaveTextContent(chat.loadFailed);
+    expect(screen.queryByText(chat.noConversations)).toBeNull();
+  });
+
+  it("nieudany odczyt wiadomości nie udaje pustej rozmowy", async () => {
+    h.conversations = [adminConversation({ title: "Wątek z awarią" })];
+    h.messagesFail = true;
+    await mountChat();
+    fireEvent.click(await screen.findByRole("button", { name: /Wątek z awarią/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(chat.loadFailed);
+    expect(screen.queryByText(chat.noMessages)).toBeNull();
+  });
+
+  it("nieznany licznik to „-”, nie „0”", async () => {
+    h.conversations = [
+      adminConversation({ title: "Bez liczb", participants_count: null, messages_count: null }),
+    ];
+    await mountChat();
+    await screen.findByText("Bez liczb");
+    expect(screen.getByText(`${chat.participants}: -`)).toBeInTheDocument();
+    expect(screen.getByText(`${chat.msgs}: -`)).toBeInTheDocument();
   });
 
   it("wiersz pokazuje tytuł, podgląd i oba liczniki - to po nich moderator wybiera wątek", async () => {
@@ -452,32 +518,6 @@ describe("moderacja czatu - czyszczenie wygasłych wiadomości", () => {
 });
 
 describe("moderacja czatu - defekty zastane", () => {
-  /**
-   * ZŁAMANY KONTRAKT: przycisk kasowania w wierszu listy jest przyciskiem
-   * ikonowym BEZ nazwy dostępnej - nie ma `aria-label`, `title` ani tekstu,
-   * a `<Trash2/>` nie wnosi nic do drzewa dostępności. Czytnik ekranu czyta
-   * „przycisk", więc operator niewidomy nie odróżnia go od przycisku
-   * otwierającego podgląd - a to przycisk KASUJĄCY KASKADOWO cudzą rozmowę.
-   *
-   * OCZEKIWANY KONTRAKT: każdy przycisk operacji niszczącej ma nazwę dostępną
-   * (np. `aria-label={t("adminCommunity.chat.deleteConversation")}`, tak jak
-   * przycisk ukrycia wiadomości niżej niesie `title`).
-   *
-   * Zapisane jako `it.fails`, bo naprawa wymaga zmiany pliku trasy, a ten test
-   * nie zmienia zachowania produkcyjnego.
-   */
-  it.fails("kosz w wierszu listy ma nazwę dostępną", async () => {
-    h.conversations = [adminConversation({ title: "Wątek do skasowania" })];
-    await mountChat();
-    await screen.findByText("Wątek do skasowania");
-    const trash = rowTrashButton("Wątek do skasowania");
-    const nazwa =
-      trash.getAttribute("aria-label") ??
-      trash.getAttribute("title") ??
-      (trash.textContent ?? "").trim();
-    expect(nazwa).not.toBe("");
-  });
-
   /**
    * ZŁAMANY KONTRAKT: komunikat po czyszczeniu liczy ZŁĄ JEDNOSTKĘ.
    * Przycisk „Wyczyść" woła `purgeExpiredMessages`, czyli RPC

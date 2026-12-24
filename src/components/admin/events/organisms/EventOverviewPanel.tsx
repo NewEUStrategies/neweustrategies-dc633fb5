@@ -33,6 +33,7 @@ import { EVENT_STUDIO_ROUTES, type EventStudioSection } from "@/lib/events/event
 import { DEFAULT_SESSIONS_QUERY } from "@/lib/events/sessionsApi";
 import { useEventSessions } from "@/lib/events/useEventSessions";
 import { useEventGroups } from "@/lib/events/useEventTermsGroups";
+import { registeredTotal } from "@/lib/events/registrationCounts";
 import { useRegistrationCounts } from "@/lib/events/useEventRegistrations";
 import { useSponsors } from "@/lib/events/useEventSponsors";
 import type { AdminEventDetailRow } from "@/lib/events/eventDetailApi";
@@ -79,7 +80,7 @@ export function EventOverviewPanel({ row }: { row: AdminEventDetailRow }) {
   const groupsQ = useEventGroups(eventId);
   const sponsorsQ = useSponsors({ eventId });
 
-  const registrations = countsQ.data?.all ?? null;
+  const registrations = countsQ.data ? registeredTotal(countsQ.data) : null;
   const seatsLeft = countsQ.data?.seatsLeft ?? null;
   const sessions = sessionsQ.data?.length ?? null;
   const groups = groupsQ.data?.length ?? null;

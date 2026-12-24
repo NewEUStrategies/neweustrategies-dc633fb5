@@ -492,6 +492,31 @@ export const adminEventsPl = {
         publish: "Opublikuj wydarzenie",
       },
 
+      // KWOTY OSOBNO DLA KAŻDEJ WALUTY I OSOBNO DLA KAŻDEJ DROGI: zwrot, który
+      // rusza sam, i zwrot, który czeka na decyzję, to dwie różne obietnice.
+      cancelDialog: {
+        title: "Odwołać wydarzenie?",
+        description: "Wydarzenie dostanie status „odwołane”.",
+        paidDescription:
+          "Opłacone zgłoszenia zostaną zamknięte, a zwroty ruszą od razu. Przywrócenie wydarzenia tego nie cofnie.",
+        notified: "Zapisane osoby dostaną zawiadomienie o odwołaniu.",
+        loading: "Liczenie opłaconych zgłoszeń i zwrotów…",
+        loadError:
+          "Nie udało się policzyć opłaconych zgłoszeń i zwrotów. Jeśli wydarzenie je ma, odwołanie zamknie zgłoszenia i zleci zwroty.",
+        retry: "Policz ponownie",
+        nothingPaid: "To wydarzenie nie ma opłaconych zgłoszeń ani pakietów - nie będzie zwrotów.",
+        registrations: "Opłacone zgłoszenia: {{value}}",
+        packages: "Opłacone pakiety grupowe: {{value}}",
+        refund: "Zwroty w {{currency}}:",
+        automatic: "ruszą automatycznie: {{amount}} (wpłaty: {{value}})",
+        review: "do Twojej decyzji w dzienniku zwrotów: {{amount}} (wpłaty: {{value}})",
+        reviewWithoutAmount: "Wpłaty do sprawdzenia bez ustalonej kwoty zwrotu: {{value}}",
+        ended:
+          "Wydarzenie już się skończyło, więc żaden zwrot nie ruszy sam - każdy trafi do Twojej decyzji.",
+        keep: "Nie odwołuj",
+        confirm: "Odwołaj wydarzenie",
+      },
+
       // PIGUŁKA POMOCY WISI NA KOŃCU AKAPITU OPISU EKRANU, nie w pasku narzędzi,
       // dlatego jeden klucz obsługuje wszystkie ekrany studia: adres docelowy
       // wybiera komponent nagłówka, a napis jest wszędzie ten sam.
@@ -627,7 +652,9 @@ export const adminEventsPl = {
         invalidSurveyMinResults: "Próg anonimowości: od 5 do 50 odpowiedzi.",
         surveyLocked: "Ankieta ma już odpowiedzi - jej anonimowości nie można zmienić.",
         forbidden:
-          "Twoje konto nie ma uprawnień redaktora w tej organizacji. Poproś administratora o dostęp.",
+          "Moduł wydarzeń (zakładanie, studio, zmiany) jest dostępny tylko dla administratora organizacji. Poproś administratora o dostęp.",
+        loadFailed: "Nie udało się wczytać wydarzenia. Sprawdź połączenie i spróbuj ponownie.",
+        loadRetry: "Spróbuj ponownie",
         unknown:
           "Baza odrzuciła zapis i nie podała powodu, który umiemy nazwać. Odśwież ekran i spróbuj jeszcze raz.",
       },
@@ -1691,6 +1718,29 @@ export const adminEventsEn = {
         publish: "Publish event",
       },
 
+      cancelDialog: {
+        title: "Cancel this event?",
+        description: "The event will be marked as cancelled.",
+        paidDescription:
+          "Paid registrations will be closed and refunds will start right away. Restoring the event will not undo this.",
+        notified: "People who signed up will be notified.",
+        loading: "Counting paid registrations and refunds…",
+        loadError:
+          "Could not count paid registrations and refunds. If the event has any, cancelling will close the registrations and queue the refunds.",
+        retry: "Count again",
+        nothingPaid: "This event has no paid registrations or packages - there will be no refunds.",
+        registrations: "Paid registrations: {{value}}",
+        packages: "Paid group packages: {{value}}",
+        refund: "Refunds in {{currency}}:",
+        automatic: "starting automatically: {{amount}} (payments: {{value}})",
+        review: "waiting for your decision in the refund journal: {{amount}} (payments: {{value}})",
+        reviewWithoutAmount: "Payments to check without a known refund amount: {{value}}",
+        ended:
+          "The event is already over, so no refund starts on its own - each one waits for your decision.",
+        keep: "Keep the event",
+        confirm: "Cancel event",
+      },
+
       help: {
         learnHow: "Learn how",
       },
@@ -1794,7 +1844,9 @@ export const adminEventsEn = {
         invalidSurveyMinResults: "Anonymity threshold: 5 to 50 responses.",
         surveyLocked: "The survey already has responses - its anonymity cannot change.",
         forbidden:
-          "Your account is not an editor in this organisation. Ask an administrator for access.",
+          "The events module (creating, studio, changes) is available to organisation administrators only. Ask an administrator for access.",
+        loadFailed: "Could not load the event. Check your connection and try again.",
+        loadRetry: "Try again",
         unknown:
           "The database refused the save and gave no reason we can name. Refresh the screen and try again.",
       },

@@ -139,18 +139,18 @@ function byIso(a: string, b: string, factor: number): number {
 export function EventsListManager({
   params,
   now,
-  canClone = false,
+  canManage = false,
 }: {
   params: EventListParams;
   /** Zegar podany z zewnątrz - granica „przyszłe/przeszłe” musi być testowalna. */
   now: Date;
   /**
-   * Czy pokazać „Nowa edycja (kopia)" przy zaznaczeniu JEDNEGO wiersza. Klon
-   * jest operacją administratora (`assert_event_admin_tenant()`), a lista
-   * wpuszcza też redaktora - przycisk, który zawsze kończy się odmową, jest
-   * kontrolką kłamiącą o skutku.
+   * Czy pokazać tworzenie, kopię i usuwanie. To operacje administratora
+   * (`assert_event_admin_tenant()`, usunięcie: `events_00_admin_only_lifecycle`),
+   * a listę czyta też redaktor - przycisk, który zawsze kończy się odmową,
+   * jest kontrolką kłamiącą o skutku.
    */
-  canClone?: boolean;
+  canManage?: boolean;
 }) {
   ensureAdminEventsI18n();
   ensureCloneI18n();
@@ -495,13 +495,17 @@ export function EventsListManager({
                 pending: exporting,
               }
         }
-        // Tworzenie ma WLASNY ADRES (`/admin/events/new`), wiec redaktor moze
+        // Tworzenie ma WLASNY ADRES (`/admin/events/new`), wiec organizator moze
         // wrocic „wstecz”, odswiezyc i przeslac link - okno modalne odcinalo
         // formularz od historii przegladarki.
-        primaryAction={{
-          label: t("adminEvents.list.createAction"),
-          onSelect: () => void navigate({ to: "/admin/events/new" }),
-        }}
+        primaryAction={
+          canManage
+            ? {
+                label: t("adminEvents.list.createAction"),
+                onSelect: () => void navigate({ to: "/admin/events/new" }),
+              }
+            : undefined
+        }
       />
 
       {/* PASEK OPERACJI MASOWYCH POJAWIA SIE PO ZAZNACZENIU i nie zajmuje
@@ -518,7 +522,7 @@ export function EventsListManager({
             </Button>
             {/* Kopia ma JEDNO źródło - przy kilku zaznaczonych wierszach
                 przycisk znika, zamiast zgadywać, którą edycję skopiować. */}
-            {canClone && selected.length === 1 ? (
+            {canManage && selected.length === 1 ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -529,14 +533,16 @@ export function EventsListManager({
                 {t("adminEventClone.entry.listAction")}
               </Button>
             ) : null}
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              {t("adminCommunityEvents.actions.deleteEvent")}
-            </Button>
+            {canManage ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setConfirmDelete(true)}
+              >
+                {t("adminCommunityEvents.actions.deleteEvent")}
+              </Button>
+            ) : null}
           </div>
         </div>
       )}

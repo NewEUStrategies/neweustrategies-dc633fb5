@@ -96,8 +96,10 @@ export const adminCommunityEventsPl = {
       remindersSent_other: "Wysłano {{count}} przypomnień",
       // Odmowa bazy `event_has_payments` (przegląd R45): usunięcie zabrałoby
       // opłacone zgłoszenia razem ze śladem pieniędzy.
+      deleteForbidden: "Wydarzenia usuwa tylko administrator.",
+      deleteNothing: "Nic nie usunięto: wydarzenia już nie ma albo nie masz do niego dostępu.",
       deleteHasPayments:
-        "Tego wydarzenia nie można usunąć: ma opłacone zgłoszenia albo historię zwrotów. Odwołaj je - opłacone zgłoszenia zamkną się ze zwrotem.",
+        "Tego wydarzenia nie można usunąć: ma opłacone zgłoszenia lub pakiety albo historię zwrotów. Odwołaj je - opłacone zgłoszenia zamkną się ze zwrotem, a pakiety trafią do dziennika zwrotów.",
     },
 
     speakers: {
@@ -353,8 +355,10 @@ export const adminCommunityEventsEn = {
       saved: "Saved",
       remindersSent_one: "Sent {{count}} reminder",
       remindersSent_other: "Sent {{count}} reminders",
+      deleteForbidden: "Only an administrator can delete events.",
+      deleteNothing: "Nothing was deleted: the event is gone or you have no access to it.",
       deleteHasPayments:
-        "This event cannot be deleted: it has paid registrations or refund history. Cancel it instead - paid registrations close with a refund.",
+        "This event cannot be deleted: it has paid registrations or packages, or refund history. Cancel it instead - paid registrations close with a refund and packages go to the refund journal.",
     },
 
     speakers: {

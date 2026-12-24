@@ -150,13 +150,14 @@ function planuj(
   const puste = (ile: number): Record<string, string>[] =>
     Array.from({ length: ile }, (_unused, index) => ({ id: `wiersz-${index}` }));
   stub().setData("admin_event_registrations_counts", {
-    all: 21,
+    all: 41,
     approved: 14,
     pending: 3,
     waitlist: 4,
-    attended: 0,
-    cancelled: 0,
-    rejected: 0,
+    attended: 5,
+    no_show: 2,
+    cancelled: 7,
+    rejected: 6,
     awaiting_notice: 0,
     capacity: 30,
     seats_left: 9,
@@ -254,6 +255,8 @@ describe("EventOverviewPanel - liczby albo kreska", () => {
     panel();
 
     await poczekaj();
+    // 14 potwierdzonych + 5 obecnych + 2 nieobecnych = 30 miejsc - 9 wolnych. Wszystkich
+    // zgloszen jest 41, ale anulowane, odrzucone i oczekujace nie sa zapisane.
     expect(kafel("registrations")).toBe("21");
     expect(kafel("seatsLeft")).toBe("9");
     expect(kafel("sessions")).toBe("2");
@@ -273,7 +276,7 @@ describe("EventOverviewPanel - liczby albo kreska", () => {
   });
 
   it("ZERO policzone to zero - druga polowa tej samej pary", async () => {
-    planuj({ zapisy: { all: 0, seats_left: 30 } });
+    planuj({ zapisy: { all: 0, approved: 0, attended: 0, no_show: 0, seats_left: 30 } });
     panel();
 
     await waitFor(() => expect(kafel("registrations")).toBe("0"));

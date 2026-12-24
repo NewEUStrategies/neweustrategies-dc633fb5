@@ -26,7 +26,9 @@
 //     `useAuth()` daje `isStaff`, efekt robi `navigate({ to: "/login" })`,
 //     a komponent zwraca `null` dla nie-sztabu;
 //   * `src/routes/admin.community.tsx` - podnawigacja i `<Outlet/>`, zero roli;
-//   * `badges` woła `useAuth()`, ale WYŁĄCZNIE po `tenantId`; `contributors`
+//   * `badges` woła `useAuth()`, ale WYŁĄCZNIE po `tenantId` (redaktora
+//     zatrzymuje reguła `/admin/community/badges` w `adminNavAccess.ts`, bo cały
+//     moduł odznak jest w bazie dla administratora); `contributors`
 //     i `engagement` nie wołają go wcale. Żadna z trzech nie ma `beforeLoad`,
 //     `redirect()` ani `<Navigate/>`;
 //   * autorytet ostateczny siedzi w bazie: `admin_list_profile_badges`,
@@ -40,12 +42,6 @@
 // Zamiast tego są asercje mierzące TO, CO JEST (render bez sesji + odczyt
 // źródeł), tak samo jak w `adminCommunityNotificationsRoute.test.tsx`
 // i w bramce `adminRouteAuthority.gate.test.ts`.
-//
-// SKUTEK UBOCZNY TEGO PODZIAŁU, KTÓRY TEN PLIK NAZYWA: `isStaff` obejmuje też
-// `author`, a odbieranie odznaki wymaga `admin`. Trasa renderuje kosz każdemu,
-// kto wszedł do panelu, i dopiero RPC odmawia. To nie jest dziura
-// bezpieczeństwa (baza trzyma), tylko oferowanie przycisku, który nie zadziała
-// - mierzymy to renderem i opisujemy, nie pinujemy jako defekt.
 //
 // ---------------------------------------------------------------------------
 // PYTANIE 2: IZOLACJA TENANTA I GRANICA TEGO DOWODU
@@ -89,20 +85,19 @@
 //     martwym przycisku).
 //
 // ---------------------------------------------------------------------------
-// SIEDEM DEFEKTÓW PRZYPIĘTYCH W TYM PLIKU (`it.fails`, każdy z kontrolą dodatnią)
+// DEFEKTY PRZYPIĘTE W TYM PLIKU (`it.fails`, każdy z kontrolą dodatnią)
 // ---------------------------------------------------------------------------
-//   1. badges: odmowa odczytu listy nadań renderuje „Brak odznak";
-//   2. badges: potwierdzenie odebrania nie mówi, KOMU odbieramy odznakę;
-//   3. badges: naruszenia axe (`button-name` na dropliście, `aria-required-parent`
+//   1. badges: potwierdzenie odebrania nie mówi, KOMU odbieramy odznakę;
+//   2. badges: naruszenia axe (`button-name` na dropliście, `aria-required-parent`
 //      na `ProfileBadge` renderowanym poza listą);
-//   4. contributors: odmowa odczytu kolejki renderuje „Brak zgłoszeń";
-//   5. contributors: odrzucenie zgłoszenia (bez drogi powrotu z tego panelu)
+//   3. contributors: odmowa odczytu kolejki renderuje „Brak zgłoszeń";
+//   4. contributors: odrzucenie zgłoszenia (bez drogi powrotu z tego panelu)
 //      nie pyta o potwierdzenie;
-//   6. contributors: obie droplisty filtrów są bez nazwy dostępnej;
-//   7. engagement: po odmowie odczytu panel TWIERDZI, że nie ma wydarzeń
+//   5. contributors: obie droplisty filtrów są bez nazwy dostępnej;
+//   6. engagement: po odmowie odczytu panel TWIERDZI, że nie ma wydarzeń
 //      i płatnych subskrypcji, choć liczby obok degraduje uczciwie do „-".
 // Żadnego z nich NIE naprawiam - zlecenie brzmiało „pokryj testami", a punkty
-// 3 i 6 dotyczą komponentów współdzielonych (`ProfileBadge`, `ui/select`)
+// 2 i 5 dotyczą komponentów współdzielonych (`ProfileBadge`, `ui/select`)
 // używanych przez cały panel i profile publiczne.
 //
 // ---------------------------------------------------------------------------
@@ -126,6 +121,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { AdminBadgeRow } from "@/lib/admin/badges";
 import type { ContributorSubmissionView, EngagementOverview } from "@/lib/admin/community";
 import type { ProfileBadgeKind } from "@/lib/profile/badgeCatalog";
+import { missingAdminScreenLevel } from "@/lib/admin/adminNavAccess";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const MEMBER = "22222222-2222-4222-8222-222222222222";
@@ -512,23 +508,14 @@ describe("/admin/community/badges - katalog i lista nadań", () => {
     expect(await screen.findByText(t("adminCommunity.badges.noBadges"))).toBeInTheDocument();
   });
 
-  it.fails("DEFEKT: odmowa odczytu listy nadań wygląda jak pusty katalog", async () => {
-    // KONSEKWENCJA: `useQuery` bez obsługi `q.error` zostawia `q.data`
-    // niezdefiniowane, a widok renderuje wtedy dokładnie ten sam komunikat,
-    // co przy realnie pustej liście. Operator, któremu RLS albo awaria ucięła
-    // odczyt, czyta „Brak odznak" i wyciąga wniosek, że nikt w tenancie nie ma
-    // odznaki - po czym nadaje drugą kopię istniejącej albo raportuje, że
-    // program odznak nie działa. Trasa `/admin/community/notifications`
-    // rozwiązuje ten sam problem poprawnie (kafelki pokazują „-", nie „0"),
-    // więc wzorzec w tym module ISTNIEJE i nie jest to kwestia gustu.
+  it("odmowa odczytu listy nadań nie wygląda jak pusty katalog", async () => {
+    // „Brak odznak" po awarii kazałoby nadać drugą kopię istniejącej odznaki.
     h.fetchBadges.mockRejectedValue(new Error("odmowa bazy"));
     await mountBadges();
-    await screen.findByText(t("adminCommunity.badges.recentlyGranted"));
-
-    expect(
-      screen.queryByText(t("adminCommunity.badges.noBadges")),
-      "awaria odczytu nie może udawać pustej listy",
-    ).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("adminCommunity.badges.loadFailed"),
+    );
+    expect(screen.queryByText(t("adminCommunity.badges.noBadges"))).toBeNull();
   });
 });
 
@@ -792,27 +779,17 @@ describe("/admin/community/badges - tenant i uprawnienia", () => {
     expect(warstwa).not.toMatch(/createServerFn/);
   });
 
-  it("bramka roli NIE stoi w tej trasie - `useAuth` czyta wyłącznie tenant", () => {
+  it("rolę sprawdza reguła ekranu, nie trasa: redaktor nie dostaje formularza z odmową", () => {
+    // Nadanie, odebranie, lista i domeny odmawiają redaktorowi w bazie (42501),
+    // więc `AdminAccessGate` zatrzymuje go zdaniem, zanim trasa się wyrenderuje.
+    const PATH = "/admin/community/badges";
+    expect(missingAdminScreenLevel(PATH, { isAdmin: false, roles: ["editor"] })).toBe("admin");
+    expect(missingAdminScreenLevel(PATH, { isAdmin: true, roles: ["admin"] })).toBeNull();
+
     const zrodlo = readFileSync("src/routes/admin.community.badges.tsx", "utf8");
     expect(zrodlo).toMatch(/const \{ tenantId \} = useAuth\(\);/);
     expect(zrodlo).not.toMatch(/isStaff|isAdmin|isSuperAdmin/);
     expect(zrodlo).not.toMatch(/beforeLoad|redirect\(|<Navigate/);
-  });
-
-  it("kosz renderuje się BEZ pytania o rolę, choć RPC wymaga admina", async () => {
-    // Zmierzony fakt, nie defekt bezpieczeństwa: `isStaff` w layoucie obejmuje
-    // też `author`, a `admin_revoke_profile_badge` żąda `admin`/`super_admin`.
-    // Autor zobaczy więc kosz i dostanie toast błędu z bazy (test wyżej).
-    h.fetchBadges.mockResolvedValue([badgeRow()]);
-    await mountBadges();
-    expect(
-      await screen.findByRole("button", { name: t("adminCommunity.badges.revokeBadge") }),
-    ).toBeInTheDocument();
-    const migracja = readFileSync(
-      "supabase/migrations/20260803095150_6d9df3b2-518b-47a1-8d3c-2e947eeda4a2.sql",
-      "utf8",
-    );
-    expect(migracja).toMatch(/profile_badges: admin role required/);
   });
 });
 

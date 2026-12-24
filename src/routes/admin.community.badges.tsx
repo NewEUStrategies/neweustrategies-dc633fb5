@@ -41,6 +41,8 @@ function BadgesAdmin() {
   ensureAdminCommunityI18n();
   const { t, i18n } = useTranslation();
   const language = badgeLocale(i18n.language ?? "pl");
+  // Cały moduł odznak jest w bazie tylko dla administratora - ekran zamyka
+  // przed redaktorem reguła `/admin/community/badges` w `adminNavAccess.ts`.
   const { tenantId } = useAuth();
   const qc = useQueryClient();
   const [userId, setUserId] = useState("");
@@ -190,7 +192,11 @@ function BadgesAdmin() {
           <CardTitle className="text-base">{t("adminCommunity.badges.recentlyGranted")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {(q.data ?? []).length === 0 ? (
+          {q.isError ? (
+            <div role="alert" className="p-6 text-sm text-destructive text-center">
+              {t("adminCommunity.badges.loadFailed")}
+            </div>
+          ) : (q.data ?? []).length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground text-center">
               {t("adminCommunity.badges.noBadges")}
             </div>

@@ -1,7 +1,8 @@
 // Katalog dziennika doręczeń: PARYTET z nazwanymi CHECK-ami i pełne klucze etykiet.
 // Migracja jest pocięta na części (limit wdrożenia Lovable), więc czytamy ją
 // w całości przez `readLogicalMigration`.
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { readLogicalMigration } from "@/lib/ci/migrationSize";
@@ -22,9 +23,19 @@ const DIR = "supabase/migrations";
 const files = readdirSync(DIR).filter((name) => name.endsWith("_event_participant_foundation.sql"));
 const SQL = readLogicalMigration(DIR, files[0]);
 
+// Rodzaje rozszerza późniejsza migracja (`event_cancelled`), więc parytet
+// porównuje się z OSTATNIĄ definicją ograniczenia, nie z pierwszą.
+const KIND_CONSTRAINT = "event_message_deliveries_kind_values";
+const KIND_SQL = readdirSync(DIR)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => readFileSync(join(DIR, name), "utf8"))
+  .filter((sql) => new RegExp(`CONSTRAINT ${KIND_CONSTRAINT}\\s+CHECK`).test(sql))
+  .at(-1) as string;
+
 function checkValues(constraint: string): string[] {
   const re = new RegExp(`CONSTRAINT ${constraint}\\s+CHECK \\([a-z_]+ IN \\(([^)]*)\\)\\)`);
-  const match = re.exec(SQL);
+  const match = re.exec(constraint === KIND_CONSTRAINT ? KIND_SQL : SQL);
   expect(match, constraint).not.toBeNull();
   return (match?.[1] ?? "")
     .split(",")
@@ -43,7 +54,7 @@ describe("parytet z migracją", () => {
 
   it("rodzaje = event_message_deliveries_kind_values", () => {
     expect(checkValues("event_message_deliveries_kind_values")).toEqual([...DELIVERY_KINDS]);
-    expect(DELIVERY_KINDS).toHaveLength(11);
+    expect(DELIVERY_KINDS).toHaveLength(12);
   });
 
   it("kanały = event_message_deliveries_channel_values", () => {

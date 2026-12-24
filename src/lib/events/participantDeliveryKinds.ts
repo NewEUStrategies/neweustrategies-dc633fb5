@@ -25,6 +25,7 @@ export const DELIVERY_KINDS = [
   "transfer_revoked",
   "survey_invite",
   "certificate_ready",
+  "event_cancelled",
 ] as const;
 export type DeliveryKind = (typeof DELIVERY_KINDS)[number];
 
@@ -49,6 +50,7 @@ export const DELIVERY_KIND_LABEL_KEYS: Record<
   | "adminEventParticipant.deliveries.kind.transferRevoked"
   | "adminEventParticipant.deliveries.kind.surveyInvite"
   | "adminEventParticipant.deliveries.kind.certificateReady"
+  | "adminEventParticipant.deliveries.kind.eventCancelled"
 > = {
   event_reminder: "adminEventParticipant.deliveries.kind.eventReminder",
   session_reminder: "adminEventParticipant.deliveries.kind.sessionReminder",
@@ -61,6 +63,7 @@ export const DELIVERY_KIND_LABEL_KEYS: Record<
   transfer_revoked: "adminEventParticipant.deliveries.kind.transferRevoked",
   survey_invite: "adminEventParticipant.deliveries.kind.surveyInvite",
   certificate_ready: "adminEventParticipant.deliveries.kind.certificateReady",
+  event_cancelled: "adminEventParticipant.deliveries.kind.eventCancelled",
 };
 
 export const DELIVERY_CHANNEL_LABEL_KEYS: Record<

@@ -44,6 +44,7 @@ export const adminCommunityPl = {
     },
 
     badges: {
+      loadFailed: "Nie udało się wczytać nadanych odznak. Odśwież stronę.",
       granted: "Przyznano",
       failed: "Błąd",
       revoked: "Odebrano",
@@ -97,9 +98,11 @@ export const adminCommunityPl = {
       info: "Informacje",
       dataFromGetEngagement:
         "Dane z get_engagement_overview(): jeden odczyt agreguje aktywność (wiadomości, komentarze, RSVP, głosy, Q&A, obserwacje), lejek subskrypcji i puls modułów. Dla pełnej analityki (kohorty, retencja, funnel) użyj paneli CRM i Analytics.",
-      rsvpsGoing: "RSVP „będę”",
+      rsvpsGoing: "Zapisani (nadch.)",
     },
     polls: {
+      loadFailed: "Nie udało się wczytać ankiet. Odśwież stronę.",
+      resultsFailed: "Nie udało się wczytać wyników tej ankiety.",
       saved: "Zapisano",
       failed: "Błąd",
       deleted: "Usunięto",
@@ -126,6 +129,7 @@ export const adminCommunityPl = {
       create: "Utwórz",
     },
     chat: {
+      loadFailed: "Nie udało się wczytać danych czatu. Odśwież stronę.",
       conversationDeleted: "Usunięto konwersację",
       deleteFailed: "Błąd usuwania",
       messageHidden: "Wiadomość ukryta",
@@ -345,6 +349,9 @@ export const adminCommunityPl = {
       clubsPendingLabel: "Oczekujące w klubach",
     },
     notifications: {
+      loadFailed: "Nie udało się policzyć powiadomień i subskrypcji. Odśwież stronę.",
+      adminOnly:
+        "Statystyki powiadomień i czyszczenie subskrypcji widzi administrator organizacji.",
       failed: "Błąd",
       notifications: "Powiadomienia",
       pushActive: "Push aktywne",
@@ -396,6 +403,7 @@ export const adminCommunityEn = {
     },
 
     badges: {
+      loadFailed: "Could not load the granted badges. Refresh the page.",
       granted: "Granted",
       failed: "Failed",
       revoked: "Revoked",
@@ -449,9 +457,11 @@ export const adminCommunityEn = {
       info: "Info",
       dataFromGetEngagement:
         "Data from get_engagement_overview(): a single read aggregates activity (messages, comments, RSVPs, votes, Q&A, follows), the subscription funnel and module pulse. For full analytics (cohorts, retention, funnel) use the CRM and Analytics panels.",
-      rsvpsGoing: 'RSVPs "going"',
+      rsvpsGoing: "Registered (upcoming)",
     },
     polls: {
+      loadFailed: "Could not load the polls. Refresh the page.",
+      resultsFailed: "Could not load the results of this poll.",
       saved: "Saved",
       failed: "Failed",
       deleted: "Deleted",
@@ -478,6 +488,7 @@ export const adminCommunityEn = {
       create: "Create",
     },
     chat: {
+      loadFailed: "Could not load the chat data. Refresh the page.",
       conversationDeleted: "Conversation deleted",
       deleteFailed: "Delete failed",
       messageHidden: "Message hidden",
@@ -686,6 +697,9 @@ export const adminCommunityEn = {
       clubsPendingLabel: "Pending in clubs",
     },
     notifications: {
+      loadFailed: "Could not count notifications and subscriptions. Refresh the page.",
+      adminOnly:
+        "Notification statistics and subscription clean-up are available to the organisation administrator.",
       failed: "Failed",
       notifications: "Notifications",
       pushActive: "Push active",

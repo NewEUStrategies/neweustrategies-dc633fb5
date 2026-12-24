@@ -12,22 +12,14 @@
 //      a efekt robi `navigate({ to: "/login" })` i komponent zwraca `null`.
 //   2. `src/routes/admin.community.tsx` - tylko podnawigacja i `<Outlet/>`,
 //      zero warunku roli.
-//   3. TA trasa - zero warunku roli. Nie ma `useAuth`, nie ma `redirect`,
-//      nie ma `Navigate`.
+//   3. TA trasa - zero warunku roli. Rolę czyta `NotificationStatsPanel` (tu
+//      montowany prawdziwy): liczby i czyszczenie obejmują urządzenia wszystkich
+//      członków, więc RPC wpuszczają wyłącznie administratora, a redaktor
+//      dostaje zdanie zamiast sześciu kresek.
 //   4. `src/lib/admin/community.ts` - `fetchNotificationStats`
-//      i `cleanupFailedPushSubscriptions` idą ZWYKŁYM klientem Supabase
-//      (`supabase.from(...)`), a nie serwerową funkcją z middleware. Autorytet
-//      ostateczny to więc RLS (`*_staff_*`, `has_role admin|super_admin|
-//      editor`), sprawdzany w pgTAP, nie w teście na atrapie.
-//
-// Dlatego NIE MA tu testu „bez roli nie widzi panelu" udającego dowód na
-// poziomie tej trasy: taki test albo mierzyłby atrapę `useAuth`, której ta
-// trasa nawet nie woła, albo przechodziłby zawsze. Zamiast tego są dwie
-// asercje mierzące TO, CO JEST: (a) render tej trasy nie zależy od roli
-// (mierzone renderem), (b) warunek roli stoi w layoucie `/admin` i to on
-// przekierowuje na `/login` (mierzone odczytem pliku - tak samo jak robi to
-// bramka `adminRouteAuthority.gate.test.ts`, która pilnuje tej warstwy dla
-// wszystkich 140 tras panelu).
+//      i `cleanupFailedPushSubscriptions` idą przez RPC SECURITY DEFINER
+//      (`admin_notification_stats`, `admin_cleanup_failed_push_subscriptions`),
+//      dowodzone w `supabase/tests/admin_notification_stats_test.sql`.
 //
 // CO POZA TYM DOWODZI TEN PLIK:
 //   * `head()` ustawia tytuł karty (bez niego panel jest w historii
@@ -47,14 +39,16 @@ import { QueryClient } from "@tanstack/react-query";
 import type { NotificationStats } from "@/lib/admin/community";
 
 const h = vi.hoisted(() => ({
+  auth: { isAdmin: true },
   fetchStats: vi.fn<() => Promise<NotificationStats>>(),
   cleanup: vi.fn<() => Promise<number>>(),
   toasts: [] as { kind: "success" | "error"; text: string }[],
 }));
 
-// Warstwa danych panelu. Atrapa jest tu na miejscu: `fetchNotificationStats`
-// składa SZEŚĆ równoległych zapytań liczących, a przedmiotem dowodu tej trasy
-// jest to, co robi Z WYNIKIEM - nie jak go zdobywa.
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
+
+// Warstwa danych panelu. Atrapa jest tu na miejscu: przedmiotem dowodu tej
+// trasy jest to, co robi Z WYNIKIEM - nie jak go zdobywa.
 vi.mock("@/lib/admin/community", () => ({
   fetchNotificationStats: () => h.fetchStats(),
   cleanupFailedPushSubscriptions: () => h.cleanup(),
@@ -105,6 +99,7 @@ function stats(over: Partial<NotificationStats> = {}): NotificationStats {
 
 beforeEach(() => {
   cleanup();
+  h.auth = { isAdmin: true };
   h.fetchStats.mockReset();
   h.fetchStats.mockResolvedValue(stats());
   h.cleanup.mockReset();
@@ -220,6 +215,9 @@ describe("/admin/community/notifications - nagłówek i skład panelu", () => {
     ] as const) {
       expect(statValue(t(`adminCommunity.notifications.${key}`))).toBe("-");
     }
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("adminCommunity.notifications.loadFailed"),
+    );
   });
 });
 
@@ -293,17 +291,19 @@ describe("/admin/community/notifications - akcja utrzymaniowa", () => {
 // ---------------------------------------------------------------------------
 
 describe("/admin/community/notifications - gdzie stoi bramka uprawnień", () => {
-  it("ta trasa NIE bramkuje dostępu sama - renderuje się bez pytania o rolę", async () => {
-    // Dowód pozytywny: komponent trasy nie woła `useAuth` ani nie przekierowuje,
-    // więc renderuje się w harnessie, w którym żadnej sesji nie ma. To NIE jest
-    // dziura - to podział pracy: jedna bramka w layoucie zamiast stu
-    // czterdziestu kopii w trasach. Gdyby ktoś dołożył warunek roli TUTAJ, ten
-    // test zapali się jako pierwszy i wymusi aktualizację opisu.
+  it("redaktor dostaje ZDANIE zamiast liczb i czyszczenia, a RPC w ogóle nie idzie", async () => {
+    h.auth = { isAdmin: false };
     await mountRoute();
+
     expect(await screen.findByTestId("scheduler-health")).toBeInTheDocument();
+    expect(screen.getByText(t("adminCommunity.notifications.adminOnly"))).toBeInTheDocument();
+    expect(screen.queryByText(t("adminCommunity.notifications.pushActive"))).toBeNull();
     expect(
-      screen.getByRole("heading", { name: t("adminCommunity.notifications.notifications") }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", {
+        name: t("adminCommunity.notifications.purgeFailedPushSubscriptions"),
+      }),
+    ).toBeNull();
+    expect(h.fetchStats).not.toHaveBeenCalled();
   });
 
   it("plik trasy nie zawiera warunku roli ani przekierowania", () => {
@@ -324,17 +324,11 @@ describe("/admin/community/notifications - gdzie stoi bramka uprawnień", () => 
     expect(layout).toMatch(/if \(!session \|\| !isStaff\) return null;/);
   });
 
-  it("dane panelu idą zwykłym klientem Supabase (autorytetem jest RLS, nie middleware)", () => {
-    // Świadome NEGATYWNE ustalenie. Gdyby te funkcje były serwerowymi
-    // (`createServerFn`), dowód uprawnień robiłoby się przez
-    // `serverFnMiddlewareNames` z `@/test/serverFnHarness`. Nie są: czytają
-    // `supabase.from(...)` w przeglądarce, więc jedyną barierą jest polityka
-    // `*_staff_*` w bazie, a jej dowód mieszka w pgTAP - nie w teście na
-    // atrapie klienta.
+  it("liczby i czyszczenie idą przez RPC z bramką administratora", () => {
     const warstwa = readFileSync("src/lib/admin/community.ts", "utf8");
-    expect(warstwa).not.toMatch(/createServerFn/);
-    expect(warstwa).toMatch(/export async function fetchNotificationStats/);
-    expect(warstwa).toMatch(/export async function cleanupFailedPushSubscriptions/);
+    expect(warstwa).toMatch(/rpcUntyped\("admin_notification_stats"/);
+    expect(warstwa).toMatch(/rpcUntyped\("admin_cleanup_failed_push_subscriptions"/);
+    expect(warstwa).not.toMatch(/from\("(push_subscriptions|notifications)"\)/);
   });
 });
 

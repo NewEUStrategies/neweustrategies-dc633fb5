@@ -9,17 +9,13 @@
 // zbyt wiele, otwiera cala reszte naraz.
 //
 // CO KONKRETNIE PSUJE SIE BEZ TYCH TESTOW.
-//   1. BRAMKA ROLI ZNIKA NIEZAUWAZENIE. `canWrite` liczy sie z `isAdmin` ALBO
-//      `editor`; rozszerzenie warunku o czwarta role albo zamiana `&&` na `||`
-//      nie wywraca zadnego ekranu - po prostu autor bez uprawnien widzi panel
-//      wydarzenia. Odmowa bazy przyjdzie dopiero przy pierwszym zapisie, czyli
-//      po tym, jak ktos zobaczy liste zgloszen.
-//   2. BRAMKA ROLI JEST WEZSZA NIZ BRAMKA STUDIA - i to jest osobna rzecz do
-//      zepsucia. Podstrony czyta `admin_event_pages_list`, ktore stoi na
-//      `assert_event_admin_tenant()` (NIGDY editor). Zamiana `isAdmin` na
-//      `canWrite` w tej jednej linii wysyla redaktora po pytanie, na ktore
-//      z gory znamy odpowiedz „forbidden" - i zamienia wejscie do studia
-//      w czerwony blad zamiast w brakujacy pasek zakladek w podgladzie.
+//   1. BRAMKA ROLI ROZJEZDZA SIE Z BAZA. Kazde RPC studia stoi na
+//      `assert_event_admin_tenant()` (NIGDY editor). Rama wpuszczajaca redaktora
+//      wysyla go po odpowiedz, ktora z gory znamy - a odmowe czytal jako „tego
+//      wydarzenia nie ma w tej organizacji".
+//   2. ODWOLANIE RUSZA PIENIADZE JEDNYM KLIKNIECIEM. Zmiana statusu na
+//      „odwolane" zamyka oplacone zgloszenia i zleca zwroty, wiec miedzy menu
+//      a zapisem ma stac okno z kwotami.
 //   3. „NIE WIEM" ZLEWA SIE Z „NIE WOLNO". Wczytywanie, brak wiersza i brak
 //      uprawnien to TRZY rozne odpowiedzi. Sklejone w jedna („nie masz
 //      dostepu") kaza redaktorowi pisac do wsparcia w sprawie zerwanego
@@ -89,6 +85,8 @@ vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError
 vi.mock("@/lib/events/adminEventStudioErrors", () => ({
   adminEventStudioErrorMessage: (error: unknown) =>
     `odmowa:${error instanceof Error ? error.message : String(error)}`,
+  isAdminEventForbidden: (error: unknown) =>
+    error instanceof Error && error.message.startsWith("forbidden"),
 }));
 
 vi.mock("@/hooks/useAuth", () => ({
@@ -129,6 +127,9 @@ vi.mock("@/components/admin/events/studio/EventStudioTopBar", () => ({
       <button type="button" onClick={() => onStatusChange("published")}>
         opublikuj
       </button>
+      <button type="button" onClick={() => onStatusChange("cancelled")}>
+        odwolaj
+      </button>
       <button type="button" onClick={onTogglePreview}>
         przelacz-podglad
       </button>
@@ -146,7 +147,7 @@ vi.mock("@/components/admin/events/studio/EventStudioPreview", () => ({
 const { EventStudioShell } = await import("@/components/admin/events/studio/EventStudioShell");
 
 const TRESC = "tresc-sekcji";
-const ODMOWA_ROLI = "adminEvents.list.adminOnly";
+const ODMOWA_ROLI = "adminEvents.studio.errors.forbidden";
 const NIE_ZNALEZIONO = "adminEvents.studio.errors.notFound";
 const WYLACZONY_MODUL = "adminEvents.studio.features.disabled.title";
 
@@ -223,44 +224,27 @@ describe("EventStudioShell - bramka ROLI", () => {
     expect(stub().names()).toEqual([]);
   });
 
-  it("zwykly uzytkownik NIE MOZE, redaktor MOZE - granica biegnie po roli `editor`", async () => {
+  it("redaktor NIE MOZE - modul jest dla administratora, i ekran mowi to wprost", async () => {
     h.isAdmin = false;
-    h.role = "user";
-    planuj();
-    const { unmount } = rama();
-    expect(await screen.findByText(ODMOWA_ROLI)).toBeInTheDocument();
-    unmount();
-    cleanup();
-
     h.role = "editor";
+    planuj();
     rama();
-    expect(await screen.findByText(TRESC)).toBeInTheDocument();
-    expect(screen.queryByText(ODMOWA_ROLI)).not.toBeInTheDocument();
+
+    expect(await screen.findByText(ODMOWA_ROLI)).toBeInTheDocument();
+    expect(screen.queryByText(NIE_ZNALEZIONO)).not.toBeInTheDocument();
+    expect(screen.queryByText(TRESC)).not.toBeInTheDocument();
+    expect(stub().names()).toEqual([]);
   });
 });
 
-describe("EventStudioShell - bramka ROLI dla PODSTRON jest wezsza", () => {
-  it("administrator MOZE pytac o podstrony - `admin_event_pages_list` leci po TO wydarzenie", async () => {
+describe("EventStudioShell - podstrony do podgladu", () => {
+  it("administrator pyta o podstrony - `admin_event_pages_list` leci po TO wydarzenie", async () => {
     planuj();
     rama();
 
     await screen.findByText(TRESC);
     await waitFor(() => expect(stub().lastCall("admin_event_pages_list")).toBeDefined());
     expect(stub().lastCall("admin_event_pages_list")?.arg("p_event_id")).toBe(STUDIO_EVENT_ID);
-  });
-
-  it("redaktor NIE MOZE pytac o podstrony - RPC stoi na `assert_event_admin_tenant()`", async () => {
-    // `admin_event_pages_list` odmawia redaktorowi (migracja 20260824090000),
-    // wiec rama ma go o to NIE PYTAC. Widac to wylacznie po liscie wywolan:
-    // ekran wyglada tak samo, a redaktor dostawalby czerwony blad na wejsciu.
-    h.isAdmin = false;
-    h.role = "editor";
-    planuj();
-    rama();
-
-    await screen.findByText(TRESC);
-    await waitFor(() => expect(stub().lastCall("admin_event_detail")).toBeDefined());
-    expect(stub().callsFor("admin_event_pages_list")).toHaveLength(0);
   });
 });
 
@@ -343,17 +327,33 @@ describe("EventStudioShell - trzy rozne odpowiedzi zamiast jednej", () => {
     expect(screen.queryByText(TRESC)).not.toBeInTheDocument();
   });
 
-  it("ODMOWA BAZY konczy wczytywanie zdaniem „nie znaleziono”, a nie wiecznym krecidlem", async () => {
-    // Wiersza nie ma z innego powodu niz brak rekordu, ale odpowiedz dla
-    // redaktora jest ta sama: nie ma czego edytowac. Krecidlo bez konca byloby
-    // trzecia, klamliwa odpowiedzia.
-    stub().setError("admin_event_detail", "forbidden: not an event admin", "42501");
+  it("ODMOWA BAZY mowi o roli, a nie „tego wydarzenia nie ma”", async () => {
+    // Rola odebrana w trakcie sesji: klient jeszcze liczy sie z administratorem,
+    // baza juz nie. „Nie znaleziono" kazaloby szukac wiersza, ktory istnieje.
+    stub().setError("admin_event_detail", "forbidden: admin role required", "P0001");
     stub().setData("admin_event_pages_list", []);
     stub().setData("admin_event_publish_readiness", []);
     const { container } = rama();
 
-    expect(await screen.findByText(NIE_ZNALEZIONO)).toBeInTheDocument();
+    expect(await screen.findByText(ODMOWA_ROLI)).toBeInTheDocument();
+    expect(screen.queryByText(NIE_ZNALEZIONO)).not.toBeInTheDocument();
     expect(container.querySelector(".animate-spin")).toBeNull();
+  });
+
+  it("AWARIA ODCZYTU dostaje wlasne zdanie i ponowienie, ktore dziala", async () => {
+    stub().setError("admin_event_detail", "canceling statement due to timeout", "57014");
+    stub().setData("admin_event_pages_list", []);
+    stub().setData("admin_event_publish_readiness", []);
+    rama();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "adminEvents.studio.errors.loadFailed",
+    );
+    expect(screen.queryByText(NIE_ZNALEZIONO)).not.toBeInTheDocument();
+
+    planuj();
+    fireEvent.click(screen.getByRole("button", { name: "adminEvents.studio.errors.loadRetry" }));
+    expect(await screen.findByText(TRESC)).toBeInTheDocument();
   });
 });
 
@@ -441,6 +441,89 @@ describe("EventStudioShell - zmiana statusu", () => {
     await waitFor(() => expect(h.toastError).toHaveBeenCalled());
     expect(h.toastError.mock.calls[0][0]).toContain("odmowa:missing_title_en");
     expect(h.toastSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("EventStudioShell - odwolanie wydarzenia", () => {
+  const OKNO = "adminEvents.studio.cancelDialog";
+  const PODGLAD = {
+    event_id: STUDIO_EVENT_ID,
+    event_ended: false,
+    paid_registrations: 0,
+    paid_packages: 0,
+    refunds: [],
+    review_without_amount: 0,
+  };
+
+  async function otworzOkno(podglad: Record<string, unknown> | null) {
+    planuj({ status: "published" });
+    stub().setData("admin_event_set_status", "cancelled");
+    if (podglad === null) {
+      stub().setError("admin_event_cancel_preview", "brak funkcji", "PGRST202");
+    } else {
+      stub().setData("admin_event_cancel_preview", podglad);
+    }
+    rama();
+    await screen.findByText(TRESC);
+    fireEvent.click(screen.getByRole("button", { name: "odwolaj" }));
+    await screen.findByRole("alertdialog");
+  }
+
+  it("klikniecie w menu NICZEGO nie zapisuje - pokazuje liczby i kwoty osobno dla walut", async () => {
+    await otworzOkno({
+      ...PODGLAD,
+      paid_registrations: 12,
+      paid_packages: 1,
+      refunds: [
+        {
+          currency: "EUR",
+          automatic_cents: 5000,
+          automatic_count: 1,
+          review_cents: 0,
+          review_count: 0,
+        },
+        {
+          currency: "PLN",
+          automatic_cents: 110000,
+          automatic_count: 11,
+          review_cents: 40000,
+          review_count: 1,
+        },
+      ],
+      review_without_amount: 2,
+    });
+
+    expect(await screen.findByText(`${OKNO}.registrations(value=12)`)).toBeInTheDocument();
+    expect(screen.getByText(`${OKNO}.packages(value=1)`)).toBeInTheDocument();
+    const tekst = screen.getByRole("alertdialog").textContent ?? "";
+    expect(tekst).toMatch(/automatic\(amount=50,00\s€,value=1\)/);
+    expect(tekst).toMatch(/automatic\(amount=1\s?100,00\szł,value=11\)/);
+    expect(tekst).toMatch(/review\(amount=400,00\szł,value=1\)/);
+    expect(tekst).toContain(`${OKNO}.reviewWithoutAmount(value=2)`);
+    expect(stub().callsFor("admin_event_set_status")).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: `${OKNO}.confirm` }));
+    await waitFor(() =>
+      expect(stub().lastCall("admin_event_set_status")?.arg("p_status")).toBe("cancelled"),
+    );
+  });
+
+  it("bez oplaconych: krotkie potwierdzenie; rezygnacja nie zapisuje", async () => {
+    await otworzOkno(PODGLAD);
+
+    expect(await screen.findByText(`${OKNO}.nothingPaid`)).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(`${OKNO}.registrations`))).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `${OKNO}.keep` }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(stub().callsFor("admin_event_set_status")).toHaveLength(0);
+  });
+
+  it("podgladu nie da sie policzyc: okno mowi o tym, a nie „brak oplaconych”", async () => {
+    await otworzOkno(null);
+
+    expect(await screen.findByText(`${OKNO}.loadError`)).toBeInTheDocument();
+    expect(screen.queryByText(`${OKNO}.nothingPaid`)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${OKNO}.confirm` })).toBeEnabled();
   });
 });
 

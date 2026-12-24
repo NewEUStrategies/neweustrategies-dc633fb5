@@ -113,6 +113,10 @@ function PollsAdmin() {
             <div className="p-4 text-sm text-muted-foreground">
               {t("adminCommunity.polls.loading")}
             </div>
+          ) : q.isError ? (
+            <div role="alert" className="p-6 text-sm text-destructive text-center">
+              {t("adminCommunity.polls.loadFailed")}
+            </div>
           ) : (q.data ?? []).length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground text-center">
               {t("adminCommunity.polls.noPolls")}
@@ -134,14 +138,25 @@ function PollsAdmin() {
                         </span>
                       )}
                     </div>
-                    {openResultsFor === p.id && (
-                      <PollResults data={resultsQ.data ?? {}} options={p.options} lang={lang} />
-                    )}
+                    {openResultsFor === p.id &&
+                      (resultsQ.isError ? (
+                        <p role="alert" className="mt-3 text-xs text-destructive">
+                          {t("adminCommunity.polls.resultsFailed")}
+                        </p>
+                      ) : resultsQ.data ? (
+                        <PollResults data={resultsQ.data} options={p.options} lang={lang} />
+                      ) : (
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          {t("adminCommunity.polls.loading")}
+                        </p>
+                      ))}
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
                       size="sm"
                       variant="ghost"
+                      // Szkic nie zbiera głosów, a RPC wyników go nie zna.
+                      disabled={p.status === "draft"}
                       onClick={() => setOpenResultsFor(openResultsFor === p.id ? null : p.id)}
                     >
                       <BarChart2 className="w-4 h-4" />

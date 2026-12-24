@@ -106,6 +106,37 @@ describe("odczyt dziennika", () => {
     ).toBeInTheDocument();
   });
 
+  it("pakiet grupowy: nabywca, nazwa, miejsca rozliczane osobno i tylko ręczny zwrot", async () => {
+    h.rpc?.setData("admin_event_refund_jobs", [
+      {
+        ...row,
+        registration_id: null,
+        payment_order_id: null,
+        person_name: "Firma SA",
+        origin: "organizer_cancelled",
+        review_reason: "manual_payment",
+        amount_cents: 40_000,
+        currency: "PLN",
+        package_order_id: "package-order-1",
+        package_name_pl: "Pakiet firmowy",
+        package_name_en: "Company package",
+        package_seats_total: 5,
+        package_seats_settled: 2,
+      },
+    ]);
+    open();
+    expect(await screen.findByText("Firma SA")).toBeInTheDocument();
+    expect(
+      screen.getByText(`${base}.package(name=Pakiet firmowy,seats=5)`, { normalizer: String }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(`${base}.packageSeatsSettled(seats=2)`)).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(`^${base}\\.attempts`))).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${base}.actions.markRefunded` })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: `${base}.actions.refund` }),
+    ).not.toBeInTheDocument();
+  });
+
   it.each(REFUND_JOB_REVIEW_REASONS)(
     "names the review reason %s, its next step, the provider error and the administrator alert",
     async (reason) => {
