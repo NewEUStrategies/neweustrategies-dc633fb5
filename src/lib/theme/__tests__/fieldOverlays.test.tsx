@@ -21,7 +21,7 @@ const city = (label: string, lat: number, lng: number) => ({ label, lat, lng });
 
 describe("nakładki na polach w sekcji z własnym kolorem", () => {
   it.each<[string, ReactElement, string, string]>([
-    ["data", <DateInput aria-label="d" />, "input", "svg"],
+    ["data", <DateInput type="date" aria-label="d" />, "input", "svg"],
     ["godzina", <TimeInput aria-label="g" />, "input", "svg"],
     [
       "data z godziną",

@@ -30,6 +30,9 @@ loadStylesheets();
 afterEach(cleanup);
 
 const config = (over: Partial<CorridorMapConfig> = {}): CorridorMapConfig => ({
+  title: "",
+  description: "",
+  source: "",
   region: "europe",
   corridors: parseCorridors(
     "Północ; 1; 54.35,18.65 Gdańsk > 52.23,21.01 Warszawa > 50.06,19.94 Kraków\nZachód; 2; 52.52,13.40 Berlin > 52.23,21.01 Warszawa",

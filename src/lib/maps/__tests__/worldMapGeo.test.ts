@@ -12,7 +12,6 @@ import { GEO_ASSET_URL, type GeoAsset } from "@/lib/charts/types";
 import { makeGeoProjector } from "@/lib/features/geoProject";
 import { arcPoints } from "../mapLabels";
 import {
-  ARC_LIFT_MAX,
   ARC_PAUSE_S,
   ARC_STAGGER_S,
   DOTS,
