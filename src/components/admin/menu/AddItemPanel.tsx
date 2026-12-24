@@ -297,6 +297,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
           {t("admin.menu.labelPl")}
         </label>
         <Input
+          aria-label={t("admin.menu.labelPl")}
           value={labelPl}
           onChange={(e) => setLabelPl(e.target.value)}
           className="h-8 text-xs"
@@ -307,6 +308,7 @@ function CustomLinkForm({ onAdd }: { onAdd: Props["onAdd"] }) {
           {t("admin.menu.labelEn")}
         </label>
         <Input
+          aria-label={t("admin.menu.labelEn")}
           value={labelEn}
           onChange={(e) => setLabelEn(e.target.value)}
           className="h-8 text-xs"

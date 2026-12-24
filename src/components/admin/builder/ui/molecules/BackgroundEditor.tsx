@@ -40,7 +40,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={t("builder.background.type")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -70,6 +70,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
         <>
           <Row label={t("builder.background.imageUrl")}>
             <Input
+              aria-label={t("builder.background.imageUrl")}
               value={b.imageUrl ?? ""}
               onChange={(e) =>
                 onChange((x) => {
@@ -89,7 +90,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={t("builder.background.position")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -122,7 +123,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={t("builder.background.repeat")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -143,7 +144,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={t("builder.background.size")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -164,7 +165,10 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger
+                aria-label={t("builder.background.attachment")}
+                className="h-8 text-xs"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -187,7 +191,10 @@ export function BackgroundEditor({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger
+                aria-label={t("builder.background.gradientType")}
+                className="h-8 text-xs"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -208,6 +215,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
           </Row>
           <Row label={t("builder.background.location1")}>
             <NumberInput
+              aria-label={t("builder.background.location1")}
               value={b.gradientLocation}
               onChange={(n) =>
                 onChange((x) => {
@@ -231,6 +239,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
           </Row>
           <Row label={t("builder.background.location2")}>
             <NumberInput
+              aria-label={t("builder.background.location2")}
               value={b.gradientLocation2}
               onChange={(n) =>
                 onChange((x) => {
@@ -245,6 +254,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
           {(b.gradientType ?? "linear") === "linear" && (
             <Row label={t("builder.background.angle")}>
               <NumberInput
+                aria-label={t("builder.background.angle")}
                 value={b.gradientAngle}
                 onChange={(n) =>
                   onChange((x) => {
@@ -263,6 +273,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
       {b.type === "video" && (
         <Row label={t("builder.background.videoUrl")}>
           <Input
+            aria-label={t("builder.background.videoUrl")}
             value={b.videoUrl ?? ""}
             onChange={(e) =>
               onChange((x) => {
@@ -277,6 +288,7 @@ export function BackgroundEditor({ value, onChange }: Props) {
       {b.type === "slideshow" && (
         <Row label={t("builder.background.slideshowImages")}>
           <Textarea
+            aria-label={t("builder.background.slideshowImages")}
             rows={4}
             value={(b.slideshowImages ?? []).join("\n")}
             onChange={(e) =>

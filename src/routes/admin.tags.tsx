@@ -134,6 +134,7 @@ function Tags() {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <form onSubmit={add} className="flex gap-1.5">
           <Input
+            aria-label={t("admin.tags.placeholder")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("admin.tags.placeholder")}

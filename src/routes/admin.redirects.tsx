@@ -617,7 +617,7 @@ function RedirectsAdmin() {
                     value={String(editor.status_code)}
                     onValueChange={(v) => setEditor(withStatusCode(editor, v))}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label={t("admin.redirects.fieldCode")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -632,6 +632,7 @@ function RedirectsAdmin() {
                 <div className="flex items-end justify-between gap-2 pb-1">
                   <Label>{t("admin.redirects.colActive")}</Label>
                   <Switch
+                    aria-label={t("admin.redirects.colActive")}
                     checked={editor.is_enabled}
                     onCheckedChange={(v) => setEditor({ ...editor, is_enabled: v })}
                   />
@@ -640,6 +641,7 @@ function RedirectsAdmin() {
               <div>
                 <Label>{t("admin.redirects.fieldNote")}</Label>
                 <Textarea
+                  aria-label={t("admin.redirects.fieldNote")}
                   value={editor.note}
                   onChange={(e) => setEditor({ ...editor, note: e.target.value })}
                   rows={2}

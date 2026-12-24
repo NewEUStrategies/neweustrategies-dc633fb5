@@ -138,6 +138,7 @@ export function FooterChromePane() {
         <div>
           <Label>{t("adminPanesMisc.footer.threshold")}</Label>
           <Input
+            aria-label={t("adminPanesMisc.footer.threshold")}
             type="number"
             min={0}
             max={5000}

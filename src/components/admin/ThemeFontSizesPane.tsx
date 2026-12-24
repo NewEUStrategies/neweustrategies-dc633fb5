@@ -430,6 +430,7 @@ function NumField({
     <div className="space-y-1 min-w-0">
       <Label className="text-[10px] text-muted-foreground">{label}</Label>
       <NumberInput
+        aria-label={label}
         value={value}
         min={min}
         max={max}

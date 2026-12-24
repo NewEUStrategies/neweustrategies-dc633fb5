@@ -147,6 +147,7 @@ export function LeadTasksPanel({
           {t.add}
         </div>
         <Input
+          aria-label={t.titlePh}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t.titlePh}
@@ -154,6 +155,7 @@ export function LeadTasksPanel({
           maxLength={200}
         />
         <Textarea
+          aria-label={t.notePh}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder={t.notePh}

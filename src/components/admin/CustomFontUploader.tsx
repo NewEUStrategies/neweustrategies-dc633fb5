@@ -61,6 +61,7 @@ export function CustomFontUploader({ value, onChange }: Props) {
         <div>
           <Label className="text-xs">{t("adminPanesMisc.customFont.displayName")}</Label>
           <Input
+            aria-label={t("adminPanesMisc.customFont.displayName")}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder={t("adminPanesMisc.customFont.namePlaceholder")}
@@ -68,7 +69,12 @@ export function CustomFontUploader({ value, onChange }: Props) {
         </div>
         <div>
           <Label className="text-xs">{t("adminPanesMisc.customFont.weight")}</Label>
-          <Input value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="400" />
+          <Input
+            aria-label={t("adminPanesMisc.customFont.weight")}
+            value={weight}
+            onChange={(e) => setWeight(e.target.value)}
+            placeholder="400"
+          />
         </div>
       </div>
 

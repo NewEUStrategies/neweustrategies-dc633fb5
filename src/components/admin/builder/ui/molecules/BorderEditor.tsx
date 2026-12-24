@@ -31,7 +31,7 @@ export function BorderEditor({ value, onChange }: Props) {
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={t("builder.border.type")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -79,6 +79,7 @@ export function BorderEditor({ value, onChange }: Props) {
       </Row>
       <Row label={t("builder.border.shadow")} hint={t("builder.border.shadowHint")}>
         <Input
+          aria-label={t("builder.border.shadow")}
           value={b.boxShadow ?? ""}
           onChange={(e) =>
             onChange((x) => {

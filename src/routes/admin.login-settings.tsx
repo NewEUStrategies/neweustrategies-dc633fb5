@@ -162,7 +162,11 @@ function LoginSettingsPage() {
             title={t("adminLoginSettings.popupEnableTitle")}
             description={t("adminLoginSettings.popupEnableDesc")}
           >
-            <Switch checked={s.popup_enabled} onCheckedChange={bind("popup_enabled")} />
+            <Switch
+              aria-label={t("adminLoginSettings.popupEnableTitle")}
+              checked={s.popup_enabled}
+              onCheckedChange={bind("popup_enabled")}
+            />
           </SettingToggleCard>
           <BilingualTextField
             label={t("adminLoginSettings.heading")}
@@ -304,6 +308,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.bgColorLabel")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.bgColorLabel")}
                 value={s.login_bg_color}
                 onChange={bindText("login_bg_color")}
                 placeholder="#0a0a0a"
@@ -315,6 +320,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.privacyLink")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.privacyLink")}
                 value={s.privacy_url}
                 onChange={bindText("privacy_url")}
                 placeholder="/polityka-prywatnosci"
@@ -323,6 +329,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.termsLink")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.termsLink")}
                 value={s.terms_url}
                 onChange={bindText("terms_url")}
                 placeholder="/regulamin"
@@ -334,6 +341,7 @@ function LoginSettingsPage() {
             description={t("adminLoginSettings.langSwitchDesc")}
           >
             <Switch
+              aria-label={t("adminLoginSettings.langSwitchTitle")}
               checked={s.show_language_switcher}
               onCheckedChange={bind("show_language_switcher")}
             />
@@ -341,6 +349,7 @@ function LoginSettingsPage() {
           <div>
             <Label>{t("adminLoginSettings.formPosition")}</Label>
             <AdminSelect
+              aria-label={t("adminLoginSettings.formPosition")}
               className="w-full mt-1 border rounded p-2 bg-background"
               value={s.login_position}
               // Straznik zamiast rzutowania: `e.target.value` jest `string`,
@@ -359,12 +368,17 @@ function LoginSettingsPage() {
             </p>
           </div>
           <SettingToggleCard title={t("adminLoginSettings.backHomeTitle")} description="">
-            <Switch checked={s.show_back_to_home} onCheckedChange={bind("show_back_to_home")} />
+            <Switch
+              aria-label={t("adminLoginSettings.backHomeTitle")}
+              checked={s.show_back_to_home}
+              onCheckedChange={bind("show_back_to_home")}
+            />
           </SettingToggleCard>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>{t("adminLoginSettings.customLoginUrl")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.customLoginUrl")}
                 value={s.custom_login_url}
                 onChange={bindText("custom_login_url")}
                 placeholder="/membership/login"
@@ -376,6 +390,7 @@ function LoginSettingsPage() {
             <div>
               <Label>{t("adminLoginSettings.logoutRedirect")}</Label>
               <Input
+                aria-label={t("adminLoginSettings.logoutRedirect")}
                 value={s.logout_redirect_url}
                 onChange={bindText("logout_redirect_url")}
                 placeholder="/"
@@ -392,7 +407,11 @@ function LoginSettingsPage() {
             title={t("adminLoginSettings.publicSignupTitle")}
             description={t("adminLoginSettings.publicSignupDesc")}
           >
-            <Switch checked={s.allow_public_signup} onCheckedChange={bind("allow_public_signup")} />
+            <Switch
+              aria-label={t("adminLoginSettings.publicSignupTitle")}
+              checked={s.allow_public_signup}
+              onCheckedChange={bind("allow_public_signup")}
+            />
           </SettingToggleCard>
           <BilingualTextField
             label={t("adminLoginSettings.signinLabel")}

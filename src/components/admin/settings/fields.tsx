@@ -111,7 +111,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   // the rest of the admin UI (bg-popover, border, ring, dark mode) instead of
   // the browser's native gray dropdown.
   const { value, defaultValue, onChange, disabled, className, title, children } = props;
-  const ariaLabel = props["aria-label"];
+  const labelledBy = useFieldName(props);
   return (
     <AdminSelect
       value={value as string | number | undefined}
@@ -124,7 +124,8 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
       }}
       disabled={disabled}
       className={`h-10 text-sm w-full ${className ?? ""}`}
-      aria-label={ariaLabel}
+      aria-label={props["aria-label"]}
+      aria-labelledby={props["aria-labelledby"] ?? labelledBy}
       title={title}
     >
       {children}

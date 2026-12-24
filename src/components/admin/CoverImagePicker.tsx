@@ -211,6 +211,7 @@ export function CoverImagePicker({
           <div className="flex items-center gap-1.5">
             <LinkIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden />
             <Input
+              aria-label="URL"
               type="url"
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}

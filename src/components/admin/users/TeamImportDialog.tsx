@@ -162,7 +162,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
           <div>
             <Label>{t("adminTeamMedia.teamImport.roleAll")}</Label>
             <Select value={role} onValueChange={(v) => setRole(v as typeof role)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminTeamMedia.teamImport.roleAll")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -176,7 +176,7 @@ export function TeamImportDialog({ open, onOpenChange, pageSlug = "o-nas", onDon
           <div>
             <Label>{t("adminTeamMedia.teamImport.sendMode")}</Label>
             <Select value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminTeamMedia.teamImport.sendMode")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

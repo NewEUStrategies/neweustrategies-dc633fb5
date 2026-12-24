@@ -68,7 +68,10 @@ export function TypographyEditor({ value, device, onChange }: Props) {
       </Row>
       <Row label={tr("builder.typography.align", { device })}>
         <Select value={t.align?.[device] ?? "left"} onValueChange={(v) => setResp(v as Align)}>
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger
+            aria-label={tr("builder.typography.align", { device })}
+            className="h-8 text-xs"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

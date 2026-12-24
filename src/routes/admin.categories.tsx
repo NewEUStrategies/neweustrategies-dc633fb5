@@ -297,7 +297,7 @@ function Categories() {
                       setForm({ ...form, kind: v as CategoryKind, parent_id: null })
                     }
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Wymiar">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -318,7 +318,7 @@ function Categories() {
                     }
                     disabled={parentOptions.length === 0}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="Rodzic">
                       <SelectValue placeholder="—" />
                     </SelectTrigger>
                     <SelectContent>

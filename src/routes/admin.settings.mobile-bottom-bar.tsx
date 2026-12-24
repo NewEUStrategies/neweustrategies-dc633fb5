@@ -298,6 +298,7 @@ function MobileBottomBarSettings() {
                         className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
                       />
                       <Text
+                        aria-label={t("mobileBottomBar.colorLight")}
                         value={item.color}
                         onChange={(e) => patchItem(index, { color: e.currentTarget.value })}
                       />
@@ -318,6 +319,7 @@ function MobileBottomBarSettings() {
                         className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-1"
                       />
                       <Text
+                        aria-label={t("mobileBottomBar.colorDark")}
                         value={item.color_dark ?? ""}
                         onChange={(e) => patchItem(index, { color_dark: e.currentTarget.value })}
                       />

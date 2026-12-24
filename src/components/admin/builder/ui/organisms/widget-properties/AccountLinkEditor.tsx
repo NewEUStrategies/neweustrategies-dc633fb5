@@ -221,7 +221,10 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
       <div className="flex items-center gap-2">
         <Label className="text-xs">{t("builder.accountLinkEditor.section")}</Label>
         <Select value={section} onValueChange={(v) => setSection(v as Section)}>
-          <SelectTrigger className="h-8 w-[200px] text-xs">
+          <SelectTrigger
+            aria-label={t("builder.accountLinkEditor.section")}
+            className="h-8 w-[200px] text-xs"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -258,6 +261,7 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
                     variant="ghost"
                     className="h-6 w-6 p-0"
                     disabled={visIdx === 0}
+                    aria-label={lang === "pl" ? "Przesuń wyżej" : "Move up"}
                     onClick={() => move(visIdx, -1)}
                   >
                     <ChevronUp className="w-3 h-3" />
@@ -267,6 +271,7 @@ export function AccountLinkEditor({ c, lang, setContent }: Props) {
                     variant="ghost"
                     className="h-6 w-6 p-0"
                     disabled={visIdx === sectionItems.length - 1}
+                    aria-label={lang === "pl" ? "Przesuń niżej" : "Move down"}
                     onClick={() => move(visIdx, 1)}
                   >
                     <ChevronDown className="w-3 h-3" />

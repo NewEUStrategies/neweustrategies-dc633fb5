@@ -69,7 +69,7 @@ export function RelatedOverrideEditor({ value, onChange }: Props) {
               value={override.enabled === undefined ? "_" : override.enabled ? "yes" : "no"}
               onValueChange={(v) => setKey("enabled", v === "_" ? undefined : v === "yes")}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminPanesMisc.related.showSection")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -87,7 +87,7 @@ export function RelatedOverrideEditor({ value, onChange }: Props) {
                 setKey("position", v === "_" ? undefined : (v as RelatedPosition))
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminPanesMisc.related.position")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -106,7 +106,7 @@ export function RelatedOverrideEditor({ value, onChange }: Props) {
               value={(override.layout ?? "_") as string}
               onValueChange={(v) => setKey("layout", v === "_" ? undefined : (v as RelatedLayout))}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminPanesMisc.related.layout")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -132,7 +132,7 @@ export function RelatedOverrideEditor({ value, onChange }: Props) {
                 setKey("source_strategy", v === "_" ? undefined : (v as RelatedSource))
               }
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("adminPanesMisc.related.strategy")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -149,6 +149,7 @@ export function RelatedOverrideEditor({ value, onChange }: Props) {
           <div className="space-y-1">
             <Label className="text-xs">{t("adminPanesMisc.related.itemsCount")}</Label>
             <Input
+              aria-label={t("adminPanesMisc.related.itemsCount")}
               type="number"
               min={1}
               max={24}
@@ -163,6 +164,7 @@ export function RelatedOverrideEditor({ value, onChange }: Props) {
           <div className="space-y-1">
             <Label className="text-xs">{t("adminPanesMisc.related.afterParagraph")}</Label>
             <Input
+              aria-label={t("adminPanesMisc.related.afterParagraph")}
               type="number"
               min={1}
               value={override.after_paragraph ?? ""}

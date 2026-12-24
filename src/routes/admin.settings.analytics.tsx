@@ -549,6 +549,7 @@ function AnalyticsSettings() {
       >
         <Field label={t("admin.analyticsSettings.custom.head")}>
           <textarea
+            aria-label="Custom <head> HTML"
             value={draft.custom_head_html}
             onChange={(e) => set("custom_head_html", e.target.value)}
             rows={5}
@@ -557,6 +558,7 @@ function AnalyticsSettings() {
         </Field>
         <Field label={t("admin.analyticsSettings.custom.body")}>
           <textarea
+            aria-label="Custom <body> HTML"
             value={draft.custom_body_html}
             onChange={(e) => set("custom_body_html", e.target.value)}
             rows={5}

@@ -170,11 +170,11 @@ describe("getRevenueFacts", () => {
 describe("odmowa MFA z middleware (requireCrmStaff)", () => {
   it("komunikat bramki MFA rozpoznawany jako stan `mfa_required`, rola jako `forbidden`", () => {
     const staff = readFileSync(
-      join(process.cwd(), "src/integrations/supabase/require-staff.ts"),
+      join(process.cwd(), "src/integrations/supabase/mfaStepUp.ts"),
       "utf8",
     );
     const mfa = /`(Forbidden: mfa_required[^`]*)`/.exec(staff)?.[1];
-    expect(mfa, "require-staff.ts nie rzuca już mfa_required").toBeDefined();
+    expect(mfa, "mfaStepUp.ts nie rzuca już mfa_required").toBeDefined();
     const message = mfa!.replace(/\$\{[^}]+\}/g, "CRM staff");
     expect(middlewareDenial(new Error(message))).toBe("mfa_required");
     expect(middlewareDenial(new Error("Forbidden: CRM staff required"))).toBe("forbidden");

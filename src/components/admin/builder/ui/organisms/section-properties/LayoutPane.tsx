@@ -45,7 +45,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={lp("contentWidth")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -58,6 +58,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {(L.contentWidth ?? "boxed") === "boxed" && (
         <Row label={lp("width")} hint={lp("widthHint")}>
           <NumberInput
+            aria-label={lp("width")}
             value={L.width}
             onChange={(n) =>
               setL((l) => {
@@ -80,7 +81,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={lp("columnsGap")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -97,6 +98,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.columnsGap === "custom" && (
         <Row label={lp("customGap")}>
           <NumberInput
+            aria-label={lp("customGap")}
             value={L.columnsGapCustom}
             onChange={(n) =>
               setL((l) => {
@@ -119,7 +121,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={lp("height")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -133,6 +135,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.height === "fit-screen" && (
         <Row label={lp("heightVh")} hint={lp("heightVhHint")}>
           <NumberInput
+            aria-label={lp("heightVh")}
             value={L.heightValue ?? 100}
             onChange={(n) =>
               setL((l) => {
@@ -148,6 +151,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.height === "min-height" && (
         <Row label={lp("heightMin")} hint={lp("heightMinHint")}>
           <NumberInput
+            aria-label={lp("heightMin")}
             value={L.heightValue ?? 400}
             onChange={(n) =>
               setL((l) => {
@@ -163,6 +167,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       {L.height === "fixed" && (
         <Row label={lp("heightPx")} hint={lp("heightPxHint")}>
           <NumberInput
+            aria-label={lp("heightPx")}
             value={L.heightValue ?? 400}
             onChange={(n) =>
               setL((l) => {
@@ -178,6 +183,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
 
       <Row label={lp("marginTop")} hint={lp("marginTopHint")}>
         <NumberInput
+          aria-label={lp("marginTop")}
           value={L.marginTop ?? 5}
           onChange={(n) =>
             setL((l) => {
@@ -191,6 +197,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
       </Row>
       <Row label={lp("marginBottom")} hint={lp("marginBottomHint")}>
         <NumberInput
+          aria-label={lp("marginBottom")}
           value={L.marginBottom ?? 5}
           onChange={(n) =>
             setL((l) => {
@@ -212,7 +219,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={lp("vAlign")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -236,7 +243,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={lp("overflow")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -248,6 +255,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
 
       <Row label={lp("stretch")} hint={lp("stretchHint")}>
         <Switch
+          aria-label={lp("stretch")}
           checked={!!L.stretch}
           onCheckedChange={(v) =>
             setL((l) => {
@@ -266,7 +274,7 @@ export function LayoutPane({ section, onChange }: { section: SectionNode; onChan
             })
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger aria-label={lp("htmlTag")} className="h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

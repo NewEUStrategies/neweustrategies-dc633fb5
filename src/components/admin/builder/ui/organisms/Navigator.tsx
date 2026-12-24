@@ -272,6 +272,7 @@ function Row({
         <button
           type="button"
           aria-expanded={!!open}
+          aria-label={label}
           onClick={(e) => {
             e.stopPropagation();
             onToggle?.();

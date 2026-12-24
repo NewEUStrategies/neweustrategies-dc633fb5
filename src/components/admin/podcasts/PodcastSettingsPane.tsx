@@ -177,6 +177,7 @@ export function PodcastSettingsPane({ onClose }: { onClose: () => void }) {
           <div className="grid gap-1.5">
             <Label>{t("adminPodcasts.settings.externalRss")}</Label>
             <Input
+              aria-label={t("adminPodcasts.settings.externalRss")}
               value={merged.rss_url ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, rss_url: e.target.value }))}
               placeholder={t("adminPodcasts.settings.rssPlaceholder")}

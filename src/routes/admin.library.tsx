@@ -325,6 +325,7 @@ function ResourceFields({
         <div>
           <Label className="text-xs">{t("adminLibrary.descriptionPl")}</Label>
           <Textarea
+            aria-label={t("adminLibrary.descriptionPl")}
             rows={2}
             value={value.description_pl}
             onChange={(e) => onChange({ description_pl: e.target.value })}
@@ -333,6 +334,7 @@ function ResourceFields({
         <div>
           <Label className="text-xs">{t("adminLibrary.descriptionEn")}</Label>
           <Textarea
+            aria-label={t("adminLibrary.descriptionEn")}
             rows={2}
             value={value.description_en}
             onChange={(e) => onChange({ description_en: e.target.value })}
@@ -346,7 +348,7 @@ function ResourceFields({
             value={value.category}
             onValueChange={(v) => onChange({ category: v as ResourceCategory })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("adminLibrary.category")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -364,7 +366,7 @@ function ResourceFields({
             value={String(value.min_tier_rank)}
             onValueChange={(v) => onChange({ min_tier_rank: Number(v) })}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("adminLibrary.requiredTier")}>
               <SelectValue placeholder={t("adminLibrary.selectTier")} />
             </SelectTrigger>
             <SelectContent>
@@ -384,6 +386,7 @@ function ResourceFields({
         <div>
           <Label className="text-xs">{t("adminLibrary.sortOrder")}</Label>
           <Input
+            aria-label={t("adminLibrary.sortOrder")}
             type="number"
             value={value.sort_order}
             onChange={(e) => onChange({ sort_order: Number(e.target.value) || 0 })}

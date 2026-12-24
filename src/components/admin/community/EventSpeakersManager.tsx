@@ -486,37 +486,64 @@ function SpeakerProfileAdminDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.headlinePl")}</Label>
-                <Input value={headlinePl} onChange={(e) => setHeadlinePl(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.headlinePl")}
+                  value={headlinePl}
+                  onChange={(e) => setHeadlinePl(e.target.value)}
+                />
               </div>
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.headlineEn")}</Label>
-                <Input value={headlineEn} onChange={(e) => setHeadlineEn(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.headlineEn")}
+                  value={headlineEn}
+                  onChange={(e) => setHeadlineEn(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.bioPl")}</Label>
-                <Textarea rows={3} value={bioPl} onChange={(e) => setBioPl(e.target.value)} />
+                <Textarea
+                  aria-label={t("adminCommunityEvents.speakers.profile.bioPl")}
+                  rows={3}
+                  value={bioPl}
+                  onChange={(e) => setBioPl(e.target.value)}
+                />
               </div>
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.bioEn")}</Label>
-                <Textarea rows={3} value={bioEn} onChange={(e) => setBioEn(e.target.value)} />
+                <Textarea
+                  aria-label={t("adminCommunityEvents.speakers.profile.bioEn")}
+                  rows={3}
+                  value={bioEn}
+                  onChange={(e) => setBioEn(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.topicsPl")}</Label>
-                <Input value={topicsPl} onChange={(e) => setTopicsPl(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.topicsPl")}
+                  value={topicsPl}
+                  onChange={(e) => setTopicsPl(e.target.value)}
+                />
               </div>
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.topicsEn")}</Label>
-                <Input value={topicsEn} onChange={(e) => setTopicsEn(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.topicsEn")}
+                  value={topicsEn}
+                  onChange={(e) => setTopicsEn(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-4 gap-3">
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.languages")}</Label>
                 <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.languages")}
                   value={languages}
                   onChange={(e) => setLanguages(e.target.value)}
                   placeholder="pl, en"
@@ -525,6 +552,7 @@ function SpeakerProfileAdminDialog({
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.talks")}</Label>
                 <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.talks")}
                   type="number"
                   min={0}
                   value={talksCount}
@@ -534,6 +562,7 @@ function SpeakerProfileAdminDialog({
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.rating")}</Label>
                 <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.rating")}
                   type="number"
                   min={0}
                   max={5}
@@ -545,6 +574,7 @@ function SpeakerProfileAdminDialog({
               <div className="grid gap-1.5">
                 <Label>{t("adminCommunityEvents.speakers.profile.reviews")}</Label>
                 <Input
+                  aria-label={t("adminCommunityEvents.speakers.profile.reviews")}
                   type="number"
                   min={0}
                   value={reviewsCount}

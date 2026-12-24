@@ -583,17 +583,26 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.titlePl")}</Label>
-                <Input value={titlePl} onChange={(e) => setTitlePl(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunity.qa.titlePl")}
+                  value={titlePl}
+                  onChange={(e) => setTitlePl(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.titleEn")}</Label>
-                <Input value={titleEn} onChange={(e) => setTitleEn(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunity.qa.titleEn")}
+                  value={titleEn}
+                  onChange={(e) => setTitleEn(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.introPl")}</Label>
                 <Textarea
+                  aria-label={t("adminCommunity.qa.introPl")}
                   value={introPl}
                   onChange={(e) => setIntroPl(e.target.value)}
                   className="min-h-[80px]"
@@ -602,6 +611,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
               <div className="space-y-1">
                 <Label>{t("adminCommunity.qa.introEn")}</Label>
                 <Textarea
+                  aria-label={t("adminCommunity.qa.introEn")}
                   value={introEn}
                   onChange={(e) => setIntroEn(e.target.value)}
                   className="min-h-[80px]"
@@ -628,7 +638,7 @@ function CreateQaSessionButton({ onCreated }: { onCreated: () => void }) {
               <div className="space-y-1">
                 <Label>Status</Label>
                 <Select value={status} onValueChange={(v) => setStatus(v as QaSessionStatus)}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

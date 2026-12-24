@@ -248,7 +248,10 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
             <div className="grid min-w-0 gap-1">
               <Label>{t("adminTeamMedia.inviteUser.role")}</Label>
               <Select value={role} onValueChange={(v) => isRole(v) && setRole(v)}>
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger
+                  aria-label={t("adminTeamMedia.inviteUser.role")}
+                  className="w-full min-w-0"
+                >
                   <SelectValue className="truncate" />
                 </SelectTrigger>
 
@@ -263,7 +266,10 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
             <div className="grid min-w-0 gap-1">
               <Label>{t("adminTeamMedia.inviteUser.mode")}</Label>
               <Select value={mode} onValueChange={(v) => isMode(v) && setMode(v)}>
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger
+                  aria-label={t("adminTeamMedia.inviteUser.mode")}
+                  className="w-full min-w-0"
+                >
                   <SelectValue className="truncate" />
                 </SelectTrigger>
 
@@ -282,7 +288,10 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
           <div className="grid min-w-0 gap-1">
             <Label>{t("adminTeamMedia.inviteUser.emailLang")}</Label>
             <Select value={emailLang} onValueChange={(v) => setEmailLang(v === "en" ? "en" : "pl")}>
-              <SelectTrigger className="w-full min-w-0">
+              <SelectTrigger
+                aria-label={t("adminTeamMedia.inviteUser.emailLang")}
+                className="w-full min-w-0"
+              >
                 <SelectValue className="truncate" />
               </SelectTrigger>
 

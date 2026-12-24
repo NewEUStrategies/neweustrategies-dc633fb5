@@ -530,7 +530,7 @@ function EditPage() {
       <div>
         <Label>{t("admin.posts.status")}</Label>
         <Select value={form.status} onValueChange={(v) => set("status", v as PageStatus)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label={t("admin.posts.status")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -599,7 +599,7 @@ function EditPage() {
           value={form.template_type}
           onValueChange={(v) => set("template_type", v as PageTemplateType)}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-label="Template strony">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

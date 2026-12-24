@@ -47,18 +47,20 @@ export interface AudienceSegmentsResult {
 }
 
 /** Wpis w rankingu przed dołączeniem tytułu. */
-const topPostSchema = z.object({ post_id: z.string(), views: z.number(), uniques: z.number() });
+const topPostSchema = /* @__PURE__ */ (() =>
+  z.object({ post_id: z.string(), views: z.number(), uniques: z.number() }))();
 
 /** Wynik `post_views_audience_segments`. */
-const segmentsSchema = z.object({
-  views_logged: z.number(),
-  views_anon: z.number(),
-  unique_logged: z.number(),
-  unique_anon: z.number(),
-  daily: z.array(z.object({ day: z.string(), logged: z.number(), anon: z.number() })),
-  top_logged: z.array(topPostSchema),
-  top_anon: z.array(topPostSchema),
-});
+const segmentsSchema = /* @__PURE__ */ (() =>
+  z.object({
+    views_logged: z.number(),
+    views_anon: z.number(),
+    unique_logged: z.number(),
+    unique_anon: z.number(),
+    daily: z.array(z.object({ day: z.string(), logged: z.number(), anon: z.number() })),
+    top_logged: z.array(topPostSchema),
+    top_anon: z.array(topPostSchema),
+  }))();
 type SegmentsAggregate = z.infer<typeof segmentsSchema>;
 
 interface ViewRow {

@@ -118,6 +118,7 @@ export function CampaignBlockProperties({
         <div>
           <Label className="text-[12px]">{t("adminNewsletter.blockProps.heightPx")}</Label>
           <Input
+            aria-label={t("adminNewsletter.blockProps.heightPx")}
             type="number"
             min={4}
             max={96}
@@ -372,6 +373,7 @@ function PostListProps({
           <div>
             <Label className="text-[12px]">{t("adminNewsletter.blockProps.postCount")}</Label>
             <Input
+              aria-label={t("adminNewsletter.blockProps.postCount")}
               type="number"
               min={1}
               max={MAX_POST_LIST_ITEMS}

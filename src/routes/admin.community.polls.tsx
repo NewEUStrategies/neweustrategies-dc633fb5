@@ -321,11 +321,19 @@ function CreatePollButton({ onCreated }: { onCreated: () => void }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("adminCommunity.polls.questionPl")}</Label>
-                <Input value={qPl} onChange={(e) => setQPl(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunity.polls.questionPl")}
+                  value={qPl}
+                  onChange={(e) => setQPl(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
                 <Label>{t("adminCommunity.polls.questionEn")}</Label>
-                <Input value={qEn} onChange={(e) => setQEn(e.target.value)} />
+                <Input
+                  aria-label={t("adminCommunity.polls.questionEn")}
+                  value={qEn}
+                  onChange={(e) => setQEn(e.target.value)}
+                />
               </div>
             </div>
             <div className="space-y-2">
@@ -385,7 +393,7 @@ function CreatePollButton({ onCreated }: { onCreated: () => void }) {
               <div className="space-y-1">
                 <Label>{t("adminCommunity.polls.status")}</Label>
                 <Select value={status} onValueChange={(v) => setStatus(v as PollStatus)}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("adminCommunity.polls.status")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

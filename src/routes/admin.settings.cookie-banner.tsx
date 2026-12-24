@@ -108,6 +108,7 @@ function CopyEditor({
       </Field>
       <Field label={field("intro")}>
         <textarea
+          aria-label={field("intro")}
           lang={lang}
           value={copy.intro}
           onChange={(e) => set("intro", e.target.value)}
@@ -214,6 +215,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descNecessary")}>
         <textarea
+          aria-label={field("descNecessary")}
           lang={lang}
           value={copy.descNecessary}
           onChange={(e) => set("descNecessary", e.target.value)}
@@ -224,6 +226,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descFunctional")}>
         <textarea
+          aria-label={field("descFunctional")}
           lang={lang}
           value={copy.descFunctional}
           onChange={(e) => set("descFunctional", e.target.value)}
@@ -234,6 +237,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descAnalytics")}>
         <textarea
+          aria-label={field("descAnalytics")}
           lang={lang}
           value={copy.descAnalytics}
           onChange={(e) => set("descAnalytics", e.target.value)}
@@ -244,6 +248,7 @@ function CopyEditor({
       </Field>
       <Field label={field("descMarketing")}>
         <textarea
+          aria-label={field("descMarketing")}
           lang={lang}
           value={copy.descMarketing}
           onChange={(e) => set("descMarketing", e.target.value)}

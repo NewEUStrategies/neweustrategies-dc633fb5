@@ -168,6 +168,7 @@ function AdminOrganizationNewPage() {
               </div>
               <Field label={L("Krótki opis", "Short description")}>
                 <Textarea
+                  aria-label={L("Krótki opis", "Short description")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={L(
@@ -209,6 +210,7 @@ function AdminOrganizationNewPage() {
 
           <Card title={L("Notatka wewnętrzna", "Internal note")}>
             <Textarea
+              aria-label={L("Notatka wewnętrzna", "Internal note")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={L("Widoczna tylko dla administracji.", "Visible only to admins.")}

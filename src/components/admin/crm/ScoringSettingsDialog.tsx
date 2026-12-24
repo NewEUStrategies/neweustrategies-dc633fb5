@@ -204,6 +204,7 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
             <div>
               <Label className="text-[12px]">{t.halfLife}</Label>
               <Input
+                aria-label={t.halfLife}
                 type="number"
                 min={1}
                 max={365}
@@ -215,6 +216,7 @@ export function ScoringSettingsDialog({ lang }: { lang: "pl" | "en" }) {
             <div>
               <Label className="text-[12px]">{t.horizon}</Label>
               <Input
+                aria-label={t.horizon}
                 type="number"
                 min={7}
                 max={1095}

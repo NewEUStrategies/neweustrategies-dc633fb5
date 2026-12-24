@@ -754,7 +754,7 @@ function CampaignEditor() {
                   }
                   disabled={readonly}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("adminNewsletter.campaigns.membershipLevel")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

@@ -643,6 +643,7 @@ function AdminCrmDetailPage() {
                   {t("Notatka wewnętrzna", "Internal note")}
                 </div>
                 <Textarea
+                  aria-label={t("Notatka wewnętrzna", "Internal note")}
                   value={noteDraft}
                   onChange={(e) => setNoteDraft(e.target.value)}
                   placeholder={t("Napisz notatkę…", "Write a note…")}

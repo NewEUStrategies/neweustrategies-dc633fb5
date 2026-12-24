@@ -293,6 +293,7 @@ export function PostGeneralOverview({
             )}
           </Label>
           <Input
+            aria-label={`${t("adminPostPanes.general.titleLabel")} (PL)`}
             value={titlePl}
             onChange={(e) => onTitlePlChange(e.target.value)}
             className="text-lg font-display"
@@ -312,6 +313,7 @@ export function PostGeneralOverview({
             </span>
           </Label>
           <Textarea
+            aria-label={`${t("adminPostPanes.general.lead")} (PL)`}
             value={excerptPl}
             onChange={(e) => onExcerptPlChange(e.target.value)}
             rows={3}
@@ -331,6 +333,7 @@ export function PostGeneralOverview({
             )}
           </Label>
           <Input
+            aria-label={`${t("adminPostPanes.general.titleLabel")} (EN)`}
             value={titleEn}
             onChange={(e) => onTitleEnChange(e.target.value)}
             className="text-lg font-display"
@@ -347,6 +350,7 @@ export function PostGeneralOverview({
             </span>
           </Label>
           <Textarea
+            aria-label={`${t("adminPostPanes.general.lead")} (EN)`}
             value={excerptEn}
             onChange={(e) => onExcerptEnChange(e.target.value)}
             rows={3}

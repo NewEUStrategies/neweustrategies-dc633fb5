@@ -29,7 +29,7 @@
 // i18n PRAWDZIWE (`realT`). Osoby są zmyślone, adresy wskazują `example.com`.
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { renderEditor } from "./blockEditMatrix.shared";
 import type { Block, Json } from "@/lib/blocks/types";
@@ -266,6 +266,9 @@ describe("źródło autora i wybór z bazy wewnętrznej", () => {
 
   it("wybrana osoba zapisuje swoje `id`, a „brak” wraca do autora wpisu", async () => {
     const view = renderEditor(AuthorBioBlock, bio({ authorSource: "existing" }));
+    // Odczyt uruchomiony przy montażu musi się skończyć, inaczej jego pusta
+    // odpowiedź nadpisałaby podstawioną bazę w trakcie klikania.
+    await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
     view.queryClient.setQueryData(["admin", "internal-expert-base"], BAZA);
     // Wyzwalacz siedzi w `<label>` „Autor" - to ta etykieta jest jego nazwą
     // dostępną, a napis „Autor bieżącego wpisu" jest jego TREŚCIĄ.

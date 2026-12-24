@@ -47,6 +47,7 @@ vi.mock("@tanstack/react-start", async () =>
 );
 // Panel kroku sięga też po server fn CRM (zespół) - atrapa każdej bramki.
 vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { __mw: "requireStepUp" },
   requireStaff: { __mw: "requireStaff" },
   requireCrmStaff: { __mw: "requireCrmStaff" },
   requireAdminEditor: { __mw: "requireAdminEditor" },

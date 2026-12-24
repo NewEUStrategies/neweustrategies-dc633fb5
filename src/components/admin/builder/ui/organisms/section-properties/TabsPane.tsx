@@ -126,7 +126,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
   return (
     <div className="space-y-3">
       <Row label={tp("enable")} hint={tp("enableHint")}>
-        <Switch checked={!!cfg.enabled} onCheckedChange={toggleEnabled} />
+        <Switch aria-label={tp("enable")} checked={!!cfg.enabled} onCheckedChange={toggleEnabled} />
       </Row>
 
       {cfg.enabled && (
@@ -140,7 +140,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={tp("orientation")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -159,7 +159,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={tp("variant")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -201,7 +201,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={tp("iconPosition")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -214,6 +214,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
           <Row label={tp("iconSize")}>
             <div className="relative">
               <Input
+                aria-label={tp("iconSize")}
                 type="number"
                 min={10}
                 max={32}
@@ -243,6 +244,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
           <Row label={tp("fontSize")} hint={tp("fontSizeHint")}>
             <div className="relative">
               <Input
+                aria-label={tp("fontSize")}
                 type="number"
                 min={8}
                 max={48}
@@ -280,7 +282,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={t("builder.spacing.align")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -301,7 +303,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                   })
                 }
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label="Mobile" className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -400,7 +402,7 @@ export function TabsPane({ section, onChange }: { section: SectionNode; onChange
                 })
               }
             >
-              <SelectTrigger className="h-8 text-xs">
+              <SelectTrigger aria-label={tp("defaultTab")} className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

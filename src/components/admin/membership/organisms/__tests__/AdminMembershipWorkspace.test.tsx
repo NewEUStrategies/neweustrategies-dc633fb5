@@ -47,6 +47,7 @@ function planRow(overrides: Partial<PlanRow> = {}): PlanRow {
   return { ...accessPlan(), updated_at: TOKEN, ...overrides };
 }
 
+vi.mock("@/lib/appDialogs", async () => (await import("@/test/appDialogsStub")).appDialogsStub());
 vi.mock("react-i18next", () => reactI18nextStub());
 vi.mock("@tanstack/react-router", () => ({ Link: RouterLinkStub }));
 // (I9) Sygnał Diagnostyki ma własne testy (`RevenueSignalChip.test.tsx`) - tu

@@ -272,7 +272,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
               value={String(block.data.level ?? 2)}
               onValueChange={(v) => set("level", Number(v))}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("blocks.settings.level")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -286,6 +286,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.anchor")}</Label>
             <Input
+              aria-label={t("blocks.settings.anchor")}
               value={String(block.data.anchor ?? "")}
               onChange={(e) => set("anchor", e.target.value)}
               placeholder={t("blocks.settings.anchorPh")}
@@ -299,6 +300,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.imageUrl")}</Label>
             <Input
+              aria-label={t("blocks.settings.imageUrl")}
               value={String(block.data.url ?? "")}
               onChange={(e) => set("url", e.target.value)}
               placeholder={t("blocks.settings.urlPh")}
@@ -307,6 +309,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.alt")}</Label>
             <Input
+              aria-label={t("blocks.settings.alt")}
               value={String(block.data.alt ?? "")}
               onChange={(e) => set("alt", e.target.value)}
               placeholder={t("blocks.settings.altPh")}
@@ -315,6 +318,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.link")}</Label>
             <Input
+              aria-label={t("blocks.settings.link")}
               value={String(block.data.href ?? "")}
               onChange={(e) => set("href", e.target.value)}
               placeholder={t("blocks.settings.urlPh")}
@@ -330,7 +334,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
             value={block.data.ordered ? "ordered" : "unordered"}
             onValueChange={(v) => set("ordered", v === "ordered")}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("blocks.settings.listType")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -345,6 +349,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
         <div>
           <Label className="text-xs">{t("blocks.settings.cite")}</Label>
           <Input
+            aria-label={t("blocks.settings.cite")}
             value={String(block.data.cite ?? "")}
             onChange={(e) => set("cite", e.target.value)}
             placeholder={t("blocks.settings.citePh")}
@@ -356,6 +361,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
         <div>
           <Label className="text-xs">{t("blocks.settings.embedUrl")}</Label>
           <Input
+            aria-label={t("blocks.settings.embedUrl")}
             value={String(block.data.url ?? "")}
             onChange={(e) => set("url", e.target.value)}
             placeholder={t("blocks.settings.embedUrlPh")}
@@ -368,6 +374,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.fileUrl")}</Label>
             <Input
+              aria-label={t("blocks.settings.fileUrl")}
               value={String(block.data.url ?? "")}
               onChange={(e) => set("url", e.target.value)}
               placeholder={t("blocks.settings.fileUrlPh")}
@@ -376,6 +383,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.poster")}</Label>
             <Input
+              aria-label={t("blocks.settings.poster")}
               value={String(block.data.poster ?? "")}
               onChange={(e) => set("poster", e.target.value)}
               placeholder={t("blocks.settings.posterPh")}
@@ -391,7 +399,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
             value={String(block.data.variant ?? "info")}
             onValueChange={(v) => set("variant", v)}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("blocks.settings.variant")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -409,6 +417,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.label")}</Label>
             <Input
+              aria-label={t("blocks.settings.label")}
               value={String(block.data.label ?? "")}
               onChange={(e) => set("label", e.target.value)}
             />
@@ -416,6 +425,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
           <div>
             <Label className="text-xs">{t("blocks.settings.href")}</Label>
             <Input
+              aria-label={t("blocks.settings.href")}
               value={String(block.data.href ?? "")}
               onChange={(e) => set("href", e.target.value)}
               placeholder={t("blocks.settings.urlPh")}
@@ -427,7 +437,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
               value={String(block.data.variant ?? "default")}
               onValueChange={(v) => set("variant", v)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("blocks.settings.variant")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -447,7 +457,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
             value={String(block.data.variant ?? "line")}
             onValueChange={(v) => set("variant", v)}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("blocks.settings.variant")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -463,6 +473,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
         <div>
           <Label className="text-xs">{t("blocks.settings.codeLang")}</Label>
           <Input
+            aria-label={t("blocks.settings.codeLang")}
             value={String(block.data.lang ?? "")}
             onChange={(e) => set("lang", e.target.value)}
             placeholder={t("blocks.settings.codeLangPh")}
@@ -474,6 +485,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
         <div>
           <Label className="text-xs">{t("blocks.settings.rawHtml")}</Label>
           <textarea
+            aria-label={t("blocks.settings.rawHtml")}
             value={String(block.data.html ?? "")}
             onChange={(e) => set("html", e.target.value)}
             spellCheck={false}
@@ -497,7 +509,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
               onChange({ ...block, style: { ...block.style, align: v as AlignValue } })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("blocks.settings.align")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -518,6 +530,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
                 {t("blocks.settings.marginTop")}
               </Label>
               <Input
+                aria-label={t("blocks.settings.marginTop")}
                 type="number"
                 min={0}
                 max={400}
@@ -530,6 +543,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (n: Block)
                 {t("blocks.settings.marginBottom")}
               </Label>
               <Input
+                aria-label={t("blocks.settings.marginBottom")}
                 type="number"
                 min={0}
                 max={400}

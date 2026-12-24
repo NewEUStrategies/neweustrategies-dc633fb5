@@ -600,7 +600,7 @@ function WidgetProps({
                   onPatch({ level: Number(v) as 1 | 2 | 3 | 4 } as Partial<NlWidget>)
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Poziom">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -704,7 +704,7 @@ function WidgetProps({
                   onPatch({ aspect: v as NlImageWidget["aspect"] } as Partial<NlWidget>)
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger aria-label="Proporcje">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

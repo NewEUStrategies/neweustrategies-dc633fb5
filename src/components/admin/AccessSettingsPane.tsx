@@ -409,7 +409,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           value={rule.mode ?? "public"}
           onValueChange={(v) => setRule({ ...rule, mode: v as AccessMode })}
         >
-          <SelectTrigger className="h-9">
+          <SelectTrigger aria-label={t("adminPostPanes.access.mode")} className="h-9">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -457,6 +457,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.hintPl")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.hintPl")}
                 value={pwd.hintPl}
                 onChange={(e) => setPwd({ ...pwd, hintPl: e.target.value })}
                 className="h-9"
@@ -465,6 +466,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.hintEn")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.hintEn")}
                 value={pwd.hintEn}
                 onChange={(e) => setPwd({ ...pwd, hintEn: e.target.value })}
                 className="h-9"
@@ -512,6 +514,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.oneTimePrice")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.oneTimePrice")}
                 type="number"
                 min={0}
                 value={rule.one_time_price_cents ?? 0}
@@ -524,6 +527,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             <div>
               <Label className="text-xs">{t("adminPostPanes.access.currency")}</Label>
               <Input
+                aria-label={t("adminPostPanes.access.currency")}
                 value={rule.one_time_currency ?? "PLN"}
                 onChange={(e) => setRule({ ...rule, one_time_currency: e.target.value })}
                 className="h-9"
@@ -540,7 +544,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             value={String(rule.min_tier_rank ?? 0)}
             onValueChange={(v) => setRule({ ...rule, min_tier_rank: Number(v) || 0 })}
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label={t("adminPostPanes.access.minTier")} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -565,7 +569,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
             value={normalizeMeteringPolicy(rule.metering_policy)}
             onValueChange={(v) => setRule({ ...rule, metering_policy: v as MeteringPolicy })}
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger aria-label={t("adminPostPanes.access.metering")} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -588,6 +592,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           <div>
             <Label className="text-xs">{t("adminPostPanes.access.teaserPl")}</Label>
             <Textarea
+              aria-label={t("adminPostPanes.access.teaserPl")}
               rows={3}
               value={rule.teaser_pl ?? ""}
               onChange={(e) => setRule({ ...rule, teaser_pl: e.target.value })}
@@ -596,6 +601,7 @@ function AccessSettingsForm({ entityType, entityId }: Props) {
           <div>
             <Label className="text-xs">{t("adminPostPanes.access.teaserEn")}</Label>
             <Textarea
+              aria-label={t("adminPostPanes.access.teaserEn")}
               rows={3}
               value={rule.teaser_en ?? ""}
               onChange={(e) => setRule({ ...rule, teaser_en: e.target.value })}

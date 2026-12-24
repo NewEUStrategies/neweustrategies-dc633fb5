@@ -205,7 +205,7 @@ function AdminMonetizationPage() {
             <div>
               <Label className="text-xs">{L("Plan", "Plan")}</Label>
               <Select value={planId} onValueChange={setPlanId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={L("Plan", "Plan")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -221,7 +221,7 @@ function AdminMonetizationPage() {
             <div>
               <Label className="text-xs">{L("Organizacja", "Organisation")}</Label>
               <Select value={orgId} onValueChange={setOrgId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={L("Organizacja", "Organisation")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

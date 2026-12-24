@@ -82,19 +82,25 @@ function PersonalizedAdmin() {
 
         <TabsContent value="global" className="space-y-6 mt-6">
           <Row label={t("admin.personalized.enabled")} hint={t("admin.personalized.enabledHint")}>
-            <Switch checked={s.enabled} onCheckedChange={(v) => setS({ ...s, enabled: v })} />
+            <Switch
+              aria-label={t("admin.personalized.enabled")}
+              checked={s.enabled}
+              onCheckedChange={(v) => setS({ ...s, enabled: v })}
+            />
           </Row>
           <Row
             label={t("admin.personalized.allowGuests")}
             hint={t("admin.personalized.allowGuestsHint")}
           >
             <Switch
+              aria-label={t("admin.personalized.allowGuests")}
               checked={s.allowGuests}
               onCheckedChange={(v) => setS({ ...s, allowGuests: v })}
             />
           </Row>
           <Row label={t("admin.personalized.popup")} hint={t("admin.personalized.popupHint")}>
             <Switch
+              aria-label={t("admin.personalized.popup")}
               checked={s.popupNotification}
               onCheckedChange={(v) => setS({ ...s, popupNotification: v })}
             />
@@ -107,6 +113,7 @@ function PersonalizedAdmin() {
             <div>
               <Label>{t("admin.personalized.guestExpiration")}</Label>
               <Input
+                aria-label={t("admin.personalized.guestExpiration")}
                 type="number"
                 value={s.guestExpirationDays}
                 onChange={(e) => setS({ ...s, guestExpirationDays: Number(e.target.value) })}
@@ -123,6 +130,7 @@ function PersonalizedAdmin() {
             <div>
               <Label>{t("admin.personalized.restrictedTitle")}</Label>
               <Input
+                aria-label={t("admin.personalized.restrictedTitle")}
                 value={s.restrictedTitle}
                 onChange={(e) => setS({ ...s, restrictedTitle: e.target.value })}
               />
@@ -130,6 +138,7 @@ function PersonalizedAdmin() {
             <div>
               <Label>{t("admin.personalized.restrictedDesc")}</Label>
               <Textarea
+                aria-label={t("admin.personalized.restrictedDesc")}
                 value={s.restrictedDescription}
                 onChange={(e) => setS({ ...s, restrictedDescription: e.target.value })}
               />
@@ -139,6 +148,7 @@ function PersonalizedAdmin() {
             <h3 className="font-medium">{t("admin.personalized.followHeaders")}</h3>
             <Row label={t("admin.personalized.followAuthor")}>
               <Switch
+                aria-label={t("admin.personalized.followAuthor")}
                 checked={s.followInAuthorHeader}
                 onCheckedChange={(v) => setS({ ...s, followInAuthorHeader: v })}
               />
@@ -159,6 +169,7 @@ function PersonalizedAdmin() {
           <div className="border-t border-border pt-6">
             <Label>{t("admin.personalized.readingListUrl")}</Label>
             <Input
+              aria-label={t("admin.personalized.readingListUrl")}
               value={s.readingListPath}
               onChange={(e) => setS({ ...s, readingListPath: e.target.value })}
               placeholder="/reading-list"
@@ -175,6 +186,7 @@ function PersonalizedAdmin() {
           <TabsContent key={key} value={key} className="space-y-4 mt-6">
             <Row label={t("admin.personalized.sectionEnabled")}>
               <Switch
+                aria-label={t("admin.personalized.sectionEnabled")}
                 checked={s.sections[key].enabled}
                 onCheckedChange={(v) => updateSection(key, { enabled: v })}
               />
@@ -182,6 +194,7 @@ function PersonalizedAdmin() {
             <div>
               <Label>{t("admin.personalized.sectionHeading")}</Label>
               <Input
+                aria-label={t("admin.personalized.sectionHeading")}
                 value={s.sections[key].heading}
                 onChange={(e) => updateSection(key, { heading: e.target.value })}
               />
@@ -189,6 +202,7 @@ function PersonalizedAdmin() {
             <div>
               <Label>{t("admin.personalized.sectionDescription")}</Label>
               <Textarea
+                aria-label={t("admin.personalized.sectionDescription")}
                 value={s.sections[key].description}
                 onChange={(e) => updateSection(key, { description: e.target.value })}
               />
@@ -196,6 +210,7 @@ function PersonalizedAdmin() {
             <div>
               <Label>{t("admin.personalized.sectionColumns")}</Label>
               <Input
+                aria-label={t("admin.personalized.sectionColumns")}
                 type="number"
                 min={2}
                 max={4}
@@ -207,6 +222,7 @@ function PersonalizedAdmin() {
               <div>
                 <Label>{t("admin.personalized.recommendedCount")}</Label>
                 <Input
+                  aria-label={t("admin.personalized.recommendedCount")}
                   type="number"
                   min={3}
                   max={30}

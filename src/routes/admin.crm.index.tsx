@@ -1515,6 +1515,7 @@ function LeadDrawer({
                     <div className="space-y-1">
                       <Label className="text-[12px]">{L.detail.noteAdd}</Label>
                       <Textarea
+                        aria-label={L.detail.noteAdd}
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder={L.detail.notePlaceholder}

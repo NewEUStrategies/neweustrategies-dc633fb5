@@ -727,6 +727,7 @@ export function ThemeOptionsPane() {
                       hint={t("themeOptions.hints.addToHome")}
                     >
                       <Switch
+                        aria-label={t("themeOptions.addToHomeScreen")}
                         checked={draft.logo.add_to_home_screen}
                         onCheckedChange={(v) => patchLogo({ add_to_home_screen: v })}
                       />
@@ -774,7 +775,10 @@ export function ThemeOptionsPane() {
                       })
                     }
                   >
-                    <SelectTrigger className="w-[220px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.mainMenu.hoverEffect")}
+                      className="w-[220px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -797,6 +801,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mainMenu.stickyHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.mainMenu.sticky")}
                     checked={draft.header.main_menu.sticky}
                     onCheckedChange={(v) => patchMenu({ sticky: v })}
                   />
@@ -806,6 +811,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mainMenu.smartStickyHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.mainMenu.smartSticky")}
                     checked={draft.header.main_menu.smart_sticky}
                     onCheckedChange={(v) => patchMenu({ smart_sticky: v })}
                   />
@@ -815,6 +821,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mainMenu.glassHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.mainMenu.glass")}
                     checked={draft.header.main_menu.glass_effect}
                     onCheckedChange={(v) => patchMenu({ glass_effect: v })}
                   />
@@ -824,6 +831,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mainMenu.itemSpacingHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.mainMenu.itemSpacing")}
                     type="number"
                     min={0}
                     max={64}
@@ -837,6 +845,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mainMenu.iconSpacingHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.mainMenu.iconSpacing")}
                     type="number"
                     min={0}
                     max={32}
@@ -870,6 +879,7 @@ export function ThemeOptionsPane() {
               <div className="space-y-4">
                 <Row label={t("themeOptions.search.icon")} hint={t("themeOptions.search.iconHint")}>
                   <Switch
+                    aria-label={t("themeOptions.search.icon")}
                     checked={draft.header.search.enabled}
                     onCheckedChange={(v) => patchSearch({ enabled: v })}
                   />
@@ -879,6 +889,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.search.headingHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.search.heading")}
                     value={draft.header.search.heading}
                     onChange={(e) => patchSearch({ heading: e.target.value })}
                     className="w-[260px] h-9 text-xs"
@@ -891,7 +902,10 @@ export function ThemeOptionsPane() {
                       patchSearch({ mode: v as ThemeOptions["header"]["search"]["mode"] })
                     }
                   >
-                    <SelectTrigger className="w-[260px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.search.mode")}
+                      className="w-[260px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -909,6 +923,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.search.live")} hint={t("themeOptions.search.liveHint")}>
                   <Switch
+                    aria-label={t("themeOptions.search.live")}
                     checked={draft.header.search.live_results}
                     onCheckedChange={(v) => patchSearch({ live_results: v })}
                   />
@@ -918,6 +933,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.search.limitHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.search.limit")}
                     type="number"
                     min={1}
                     max={10}
@@ -935,6 +951,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.search.moreMenuHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.search.moreMenu")}
                     checked={draft.header.search.more_menu_search}
                     onCheckedChange={(v) => patchSearch({ more_menu_search: v })}
                   />
@@ -949,12 +966,14 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.alertBar.enableHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.alertBar.enable")}
                     checked={draft.header.alert_bar.enabled}
                     onCheckedChange={(v) => patchAlert({ enabled: v })}
                   />
                 </Row>
                 <Row label={t("themeOptions.alertBar.messagePl")}>
                   <Input
+                    aria-label={t("themeOptions.alertBar.messagePl")}
                     value={draft.header.alert_bar.message_pl}
                     onChange={(e) => patchAlert({ message_pl: e.target.value })}
                     className="w-[320px] h-9 text-xs"
@@ -963,6 +982,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.alertBar.messageEn")}>
                   <Input
+                    aria-label={t("themeOptions.alertBar.messageEn")}
                     value={draft.header.alert_bar.message_en}
                     onChange={(e) => patchAlert({ message_en: e.target.value })}
                     className="w-[320px] h-9 text-xs"
@@ -974,6 +994,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.alertBar.linkHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.alertBar.link")}
                     value={draft.header.alert_bar.link_url}
                     onChange={(e) => patchAlert({ link_url: e.target.value })}
                     className="w-[320px] h-9 text-xs"
@@ -985,7 +1006,10 @@ export function ThemeOptionsPane() {
                     value={draft.header.alert_bar.style}
                     onValueChange={(v) => patchAlert({ style: v as AlertStyle })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.alertBar.style")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1008,7 +1032,10 @@ export function ThemeOptionsPane() {
                     value={draft.header.alert_bar.icon}
                     onValueChange={(v) => patchAlert({ icon: v as AlertIcon })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.alertBar.icon")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1030,6 +1057,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.alertBar.ctaHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.alertBar.ctaPl")}
                     value={draft.header.alert_bar.cta_label_pl}
                     onChange={(e) => patchAlert({ cta_label_pl: e.target.value })}
                     className="w-[320px] h-9 text-xs"
@@ -1038,6 +1066,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.alertBar.ctaEn")}>
                   <Input
+                    aria-label={t("themeOptions.alertBar.ctaEn")}
                     value={draft.header.alert_bar.cta_label_en}
                     onChange={(e) => patchAlert({ cta_label_en: e.target.value })}
                     className="w-[320px] h-9 text-xs"
@@ -1049,6 +1078,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.alertBar.dismissibleHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.alertBar.dismissible")}
                     checked={draft.header.alert_bar.dismissible}
                     onCheckedChange={(v) => patchAlert({ dismissible: v })}
                   />
@@ -1063,6 +1093,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mobile.breakpointHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.mobile.breakpoint")}
                     type="number"
                     min={480}
                     max={1400}
@@ -1076,18 +1107,21 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.mobile.useMobileLogoHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.mobile.useMobileLogo")}
                     checked={draft.header.mobile.use_mobile_logo}
                     onCheckedChange={(v) => patchMobile({ use_mobile_logo: v })}
                   />
                 </Row>
                 <Row label={t("themeOptions.mobile.sticky")}>
                   <Switch
+                    aria-label={t("themeOptions.mobile.sticky")}
                     checked={draft.header.mobile.sticky}
                     onCheckedChange={(v) => patchMobile({ sticky: v })}
                   />
                 </Row>
                 <Row label={t("themeOptions.mobile.showSearch")}>
                   <Switch
+                    aria-label={t("themeOptions.mobile.showSearch")}
                     checked={draft.header.mobile.show_search}
                     onCheckedChange={(v) => patchMobile({ show_search: v })}
                   />
@@ -1133,7 +1167,10 @@ export function ThemeOptionsPane() {
                     value={draft.header.socials.placement}
                     onValueChange={(v) => patchSocials({ placement: v as SocialPlacement })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.socials.placement")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1154,6 +1191,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.socials.size")}>
                   <Input
+                    aria-label={t("themeOptions.socials.size")}
                     type="number"
                     min={12}
                     max={32}
@@ -1183,6 +1221,7 @@ export function ThemeOptionsPane() {
                     }
                   >
                     <Input
+                      aria-label={k.charAt(0).toUpperCase() + k.slice(1)}
                       value={draft.header.socials[k]}
                       onChange={(e) =>
                         patchSocials({ [k]: e.target.value } as Partial<
@@ -1204,12 +1243,14 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.signin.enableHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.signin.enable")}
                     checked={draft.header.signin.enabled}
                     onCheckedChange={(v) => patchSignin({ enabled: v })}
                   />
                 </Row>
                 <Row label={t("themeOptions.signin.showSignup")}>
                   <Switch
+                    aria-label={t("themeOptions.signin.showSignup")}
                     checked={draft.header.signin.show_signup}
                     onCheckedChange={(v) => patchSignin({ show_signup: v })}
                   />
@@ -1219,7 +1260,10 @@ export function ThemeOptionsPane() {
                     value={draft.header.signin.variant}
                     onValueChange={(v) => patchSignin({ variant: v as ButtonVariant })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.signin.variant")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1234,6 +1278,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.signin.signinPl")}>
                   <Input
+                    aria-label={t("themeOptions.signin.signinPl")}
                     value={draft.header.signin.signin_label_pl}
                     onChange={(e) => patchSignin({ signin_label_pl: e.target.value })}
                     className="w-[220px] h-9 text-xs"
@@ -1241,6 +1286,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.signin.signinEn")}>
                   <Input
+                    aria-label={t("themeOptions.signin.signinEn")}
                     value={draft.header.signin.signin_label_en}
                     onChange={(e) => patchSignin({ signin_label_en: e.target.value })}
                     className="w-[220px] h-9 text-xs"
@@ -1248,6 +1294,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.signin.signupPl")}>
                   <Input
+                    aria-label={t("themeOptions.signin.signupPl")}
                     value={draft.header.signin.signup_label_pl}
                     onChange={(e) => patchSignin({ signup_label_pl: e.target.value })}
                     className="w-[220px] h-9 text-xs"
@@ -1255,6 +1302,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.signin.signupEn")}>
                   <Input
+                    aria-label={t("themeOptions.signin.signupEn")}
                     value={draft.header.signin.signup_label_en}
                     onChange={(e) => patchSignin({ signup_label_en: e.target.value })}
                     className="w-[220px] h-9 text-xs"
@@ -1273,7 +1321,10 @@ export function ThemeOptionsPane() {
                     value={draft.buttons.default_variant}
                     onValueChange={(v) => patchButtons({ default_variant: v as ButtonVariant })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.buttons.defaultVariant")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1291,7 +1342,10 @@ export function ThemeOptionsPane() {
                     value={draft.buttons.default_size}
                     onValueChange={(v) => patchButtons({ default_size: v as ButtonSize })}
                   >
-                    <SelectTrigger className="w-[160px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.buttons.defaultSize")}
+                      className="w-[160px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1307,6 +1361,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.buttons.radiusHint")}
                 >
                   <Input
+                    aria-label={t("themeOptions.buttons.radius")}
                     type="number"
                     min={0}
                     max={999}
@@ -1317,6 +1372,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.buttons.paddingX")}>
                   <Input
+                    aria-label={t("themeOptions.buttons.paddingX")}
                     type="number"
                     min={0}
                     max={64}
@@ -1327,6 +1383,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.buttons.paddingY")}>
                   <Input
+                    aria-label={t("themeOptions.buttons.paddingY")}
                     type="number"
                     min={0}
                     max={48}
@@ -1343,7 +1400,10 @@ export function ThemeOptionsPane() {
                     value={String(draft.buttons.font_weight)}
                     onValueChange={(v) => patchButtons({ font_weight: Number(v) })}
                   >
-                    <SelectTrigger className="w-[160px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.buttons.fontWeight")}
+                      className="w-[160px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1359,12 +1419,14 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.buttons.uppercaseHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.buttons.uppercase")}
                     checked={draft.buttons.uppercase}
                     onCheckedChange={(v) => patchButtons({ uppercase: v })}
                   />
                 </Row>
                 <Row label={t("themeOptions.buttons.letterSpacing")}>
                   <Input
+                    aria-label={t("themeOptions.buttons.letterSpacing")}
                     type="number"
                     min={-2}
                     max={8}
@@ -1388,7 +1450,10 @@ export function ThemeOptionsPane() {
                     value={draft.text_fields.style}
                     onValueChange={(v) => patchInputs({ style: v as InputStyle })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.inputs.style")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1404,6 +1469,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.inputs.radius")}>
                   <Input
+                    aria-label={t("themeOptions.inputs.radius")}
                     type="number"
                     min={0}
                     max={32}
@@ -1414,6 +1480,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.inputs.height")}>
                   <Input
+                    aria-label={t("themeOptions.inputs.height")}
                     type="number"
                     min={28}
                     max={72}
@@ -1424,6 +1491,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.inputs.borderWidth")}>
                   <Input
+                    aria-label={t("themeOptions.inputs.borderWidth")}
                     type="number"
                     min={0}
                     max={4}
@@ -1440,7 +1508,10 @@ export function ThemeOptionsPane() {
                     value={draft.text_fields.focus_ring}
                     onValueChange={(v) => patchInputs({ focus_ring: v as FocusRing })}
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.inputs.focusRing")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1452,6 +1523,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.inputs.ringWidth")}>
                   <Input
+                    aria-label={t("themeOptions.inputs.ringWidth")}
                     type="number"
                     min={0}
                     max={6}
@@ -1465,6 +1537,7 @@ export function ThemeOptionsPane() {
                   hint={t("themeOptions.inputs.showLabelHint")}
                 >
                   <Switch
+                    aria-label={t("themeOptions.inputs.showLabel")}
                     checked={draft.text_fields.show_label_above}
                     onCheckedChange={(v) => patchInputs({ show_label_above: v })}
                   />
@@ -1493,7 +1566,10 @@ export function ThemeOptionsPane() {
                       })
                     }
                   >
-                    <SelectTrigger className="w-[200px] h-9 text-xs">
+                    <SelectTrigger
+                      aria-label={t("themeOptions.toggles.size")}
+                      className="w-[200px] h-9 text-xs"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1505,6 +1581,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.toggles.width")}>
                   <Input
+                    aria-label={t("themeOptions.toggles.width")}
                     type="number"
                     min={24}
                     max={96}
@@ -1515,6 +1592,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.toggles.height")}>
                   <Input
+                    aria-label={t("themeOptions.toggles.height")}
                     type="number"
                     min={14}
                     max={48}
@@ -1525,6 +1603,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.toggles.radius")}>
                   <Input
+                    aria-label={t("themeOptions.toggles.radius")}
                     type="number"
                     min={0}
                     max={999}
@@ -1553,6 +1632,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.toggles.labelSize")}>
                   <Input
+                    aria-label={t("themeOptions.toggles.labelSize")}
                     type="number"
                     min={10}
                     max={24}
@@ -1563,6 +1643,7 @@ export function ThemeOptionsPane() {
                 </Row>
                 <Row label={t("themeOptions.toggles.labelWeight")}>
                   <Input
+                    aria-label={t("themeOptions.toggles.labelWeight")}
                     type="number"
                     min={300}
                     max={800}
