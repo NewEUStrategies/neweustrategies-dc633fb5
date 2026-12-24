@@ -38199,7 +38199,6 @@ export type Database = {
           title_pl: string
         }[]
       }
-      seed_chat_tier_flags: { Args: { p_tenant: string }; Returns: undefined }
       seed_decision_lab_product: {
         Args: { p_tenant: string }
         Returns: undefined

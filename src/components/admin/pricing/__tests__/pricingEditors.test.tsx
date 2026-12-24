@@ -388,15 +388,9 @@ describe("ExpertRequestQuotaEditor - pula zapytań do eksperta", () => {
     expect(latest().expert_request_quota).toBe(5);
   });
 
-  it("pokazuje pulę, której użyje serwer, także gdy pochodzi z dawnej flagi", () => {
-    const { field } = renderQuota(JSON.stringify({ chat_inmail_quota_5: true }));
-
-    expect((field() as HTMLInputElement).value).toBe("5");
-  });
-
-  it("zapis zastępuje dawne flagi - inaczej serwer wziąłby większą z liczb", () => {
+  it("zmiana puli zostawia pozostałe flagi, a puste pole ją usuwa", () => {
     const { latest, field } = renderQuota(
-      JSON.stringify({ chat_inmail_quota_5: true, chat_inmail_quota_2: true, chat_enabled: true }),
+      JSON.stringify({ expert_request_quota: 3, chat_enabled: true }),
     );
 
     fireEvent.change(field(), { target: { value: "1" } });

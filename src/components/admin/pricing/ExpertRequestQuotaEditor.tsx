@@ -1,19 +1,14 @@
-// Miesięczna pula zapytań do eksperta w progu członkostwa. Pokazuje liczbę,
-// której naprawdę użyje serwer - także wtedy, gdy pochodzi z dawnych flag - a
-// zapis przenosi ją do jednego pola. Draft JSON jest wspólny z polem surowym,
-// więc pozostałe flagi przechodzą nietknięte.
+// Miesięczna pula zapytań do eksperta w progu członkostwa. Draft JSON jest
+// wspólny z polem surowym, więc pozostałe flagi przechodzą nietknięte.
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import type { Json } from "@/integrations/supabase/types";
-import { tierExpertRequestQuota } from "@/lib/billing/tiers";
+import { tierFeatureNumber } from "@/lib/billing/tiers";
 import { ensureI18n as ensureAdminMembershipI18n } from "@/lib/i18n-admin-membership";
 
 type Flags = { [key: string]: Json | undefined };
-
-/** Serwer bierze większą z liczb, więc zostawiona flaga trzymałaby starą pulę. */
-const LEGACY_FLAGS = ["chat_inmail_quota_5", "chat_inmail_quota_2"] as const;
 
 function parseDraft(value: string): Flags {
   try {
@@ -38,11 +33,10 @@ export function ExpertRequestQuotaEditor({
   const { t } = useTranslation();
   const flags = useMemo(() => parseDraft(value), [value]);
   const direct = flags.chat_direct_gated === true;
-  const quota = tierExpertRequestQuota(flags);
+  const quota = tierFeatureNumber(flags, "expert_request_quota");
 
   const setQuota = (next: number) => {
     const draft: Flags = { ...flags };
-    for (const flag of LEGACY_FLAGS) delete draft[flag];
     if (!Number.isFinite(next) || next <= 0) delete draft.expert_request_quota;
     else draft.expert_request_quota = Math.min(Math.floor(next), 999);
     onChange(JSON.stringify(draft));

@@ -93,24 +93,6 @@ export const TIER_CAPABILITIES: readonly CapabilityMeta[] = [
       "Direct DM with experts and VIPs without a request (VIP and above). Without it, Plus/Pro must send an expert request (count set by expert_request_quota).",
   },
   {
-    key: "chat_inmail_quota_5",
-    enforced: true,
-    gate: "chat",
-    where_pl:
-      "Pula 5 zapytań miesięcznie do ekspertów i VIP-ów (my_expert_request_quota, send_expert_request). Wygrywa z pulą 2.",
-    where_en:
-      "A pool of 5 requests per month to experts and VIPs (my_expert_request_quota, send_expert_request). Beats the pool of 2.",
-  },
-  {
-    key: "chat_inmail_quota_2",
-    enforced: true,
-    gate: "chat",
-    where_pl:
-      "Pula 2 zapytań miesięcznie do ekspertów i VIP-ów (my_expert_request_quota, send_expert_request).",
-    where_en:
-      "A pool of 2 requests per month to experts and VIPs (my_expert_request_quota, send_expert_request).",
-  },
-  {
     key: "events_members",
     enforced: false,
     gate: "none",

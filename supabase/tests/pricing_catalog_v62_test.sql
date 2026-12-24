@@ -18,7 +18,7 @@
 --      dołożonego planu studenckiego, aktywne FAQ);
 --   5. ACL - funkcje katalogu tylko dla service_role, search_path z pg_temp.
 BEGIN;
-SELECT plan(41);
+SELECT plan(43);
 
 -- ── 1. Świeży najemca ───────────────────────────────────────────────────────
 INSERT INTO public.tenants (id, slug, name)
@@ -107,6 +107,21 @@ SELECT ok(
          FROM public.membership_tiers
         WHERE tenant_id = '6e620000-0000-4000-8000-0000000000a1' AND key IN ('member', 'pro')),
   'seed: bez dawnych flag puli InMaili - pula zapytań to dokładnie 1 / 3 (v6.2)'
+);
+
+SELECT is(
+  (SELECT string_agg(key || '=' || COALESCE(features ->> 'expert_request_quota', '-'), ', ' ORDER BY rank)
+     FROM public.membership_tiers
+    WHERE key IN ('member', 'pro')
+      AND tenant_id = '03110f61-4e7b-4893-a79c-41f0d2c2f617'),
+  'member=1, pro=3',
+  'istniejący najemca: pula zapytań z cennika (decyzja właściciela 2026-12-24)'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.membership_tiers
+    WHERE features ?| ARRAY['chat_inmail_quota_2', 'chat_inmail_quota_5']),
+  0,
+  'żaden próg nie ma dawnych flag puli'
 );
 
 SELECT is(

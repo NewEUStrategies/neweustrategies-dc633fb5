@@ -23,7 +23,6 @@ import { useTranslation } from "react-i18next";
 import { Check, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  tierExpertRequestQuota,
   tierFeatureNumber,
   tierHasFeature,
   tierName,
@@ -111,7 +110,7 @@ function cellFor(row: MatrixRow, tier: MembershipTierRow, t: TFunction): CellVal
     if (tierHasFeature(tier.features, "chat_direct_gated")) {
       return t("pricing.comparisonMatrix.expertRequestDirect");
     }
-    const quota = tierExpertRequestQuota(tier.features);
+    const quota = tierFeatureNumber(tier.features, "expert_request_quota");
     return quota > 0 ? t("pricing.comparisonMatrix.perMonth", { n: quota }) : "dash";
   }
   // Bilet wliczony (katalog v6.2): pula ORGANIZACJI wygrywa z pulą osoby (Zespół:

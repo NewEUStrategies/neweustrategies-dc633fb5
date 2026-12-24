@@ -28,8 +28,10 @@
 --  * trzy funkcje bramek czytają progi wyłącznie stamtąd;
 --  * miesięczna pula zapytań odnawia się o północy czasu polskiego, a nie UTC.
 --
--- CZEGO NIE ZMIENIA: liczb w puli. Decyzja właściciela z 2026-10-20 (cennik v6.2,
--- poz. 5) zostawia istniejącym najemcom wyższą pulę z dawnych flag.
+-- PULA ZAPYTAŃ = CENNIK. Decyzja właściciela z 2026-12-24: Członek 1, Pro 3
+-- miesięcznie, także u najemców istniejących. Progi miały te liczby zapisane od
+-- początku, ale dawne flagi `chat_inmail_quota_2/5` podnosiły je do 2 i 5. Flagi
+-- znikają razem z funkcją, która je zakładała; zostaje samo `expert_request_quota`.
 --
 -- MIEJSCE W ORGANIZACJI A OCHRONA ODBIORCY. `is_vip_user` decyduje także, czy do
 -- osoby trzeba pisać przez zapytanie (`is_gated_recipient`). Miejsca celowo tu nie
@@ -37,7 +39,8 @@
 -- sieci kontaktów. Prawo PISANIA wprost miejsce daje przez flagę progu
 -- `chat_direct_gated`, więc korzyść z cennika działa.
 --
--- IDEMPOTENTNA: CREATE OR REPLACE. BLOKADY: brak (same definicje funkcji).
+-- IDEMPOTENTNA: CREATE OR REPLACE, DROP IF EXISTS, a aktualizacja omija progi bez
+-- dawnych flag. BLOKADY: kilkanaście wierszy `membership_tiers`.
 
 CREATE OR REPLACE FUNCTION public._effective_tier_keys(p_tenant uuid, p_user uuid)
 RETURNS SETOF text
@@ -137,7 +140,6 @@ DECLARE
   v_tenant uuid;
   v_direct boolean := false;
   v_quota  integer := 0;
-  v_legacy integer := 0;
   v_used   integer := 0;
 BEGIN
   SELECT p.tenant_id INTO v_tenant FROM public.profiles p WHERE p.id = v_uid;
@@ -148,18 +150,12 @@ BEGIN
 
   SELECT
     COALESCE(bool_or(COALESCE((mt.features ->> 'chat_direct_gated')::boolean, false)), false),
-    COALESCE(max(NULLIF(mt.features ->> 'expert_request_quota', '')::integer), 0),
-    COALESCE(max(CASE
-      WHEN COALESCE((mt.features ->> 'chat_inmail_quota_5')::boolean, false) THEN 5
-      WHEN COALESCE((mt.features ->> 'chat_inmail_quota_2')::boolean, false) THEN 2
-      ELSE 0
-    END), 0)
-  INTO v_direct, v_quota, v_legacy
+    COALESCE(max(NULLIF(mt.features ->> 'expert_request_quota', '')::integer), 0)
+  INTO v_direct, v_quota
   FROM public._effective_tier_keys(v_tenant, v_uid) AS k(tier_key)
   JOIN public.membership_tiers mt
     ON mt.tenant_id = v_tenant AND mt.key = k.tier_key;
 
-  v_quota := GREATEST(v_quota, v_legacy);
   IF public.is_super_admin(v_uid) OR public.is_expert_user(v_uid, v_tenant) THEN
     v_direct := true;
   END IF;
@@ -179,3 +175,19 @@ BEGIN
                             'remaining', GREATEST(v_quota - v_used, 0),
                             'unlimited', false, 'direct', false);
 END $function$;
+
+COMMENT ON FUNCTION public.my_expert_request_quota() IS
+  'Miesięczna pula zapytań do eksperta (quota/used/remaining/unlimited/direct) u najemcy osoby. Pula = największe features.expert_request_quota z obowiązujących progów.';
+
+-- Próg z samą flagą, bez liczby, dostaje liczbę z cennika. Liczby wpisanej
+-- w panelu nic nie zmienia.
+UPDATE public.membership_tiers mt
+   SET features = CASE
+         WHEN mt.features ? 'expert_request_quota' THEN '{}'::jsonb
+         WHEN mt.features -> 'chat_inmail_quota_5' = 'true'::jsonb THEN '{"expert_request_quota": 3}'::jsonb
+         WHEN mt.features -> 'chat_inmail_quota_2' = 'true'::jsonb THEN '{"expert_request_quota": 1}'::jsonb
+         ELSE '{}'::jsonb
+       END || (mt.features - 'chat_inmail_quota_5' - 'chat_inmail_quota_2')
+ WHERE mt.features ?| ARRAY['chat_inmail_quota_5', 'chat_inmail_quota_2'];
+
+DROP FUNCTION IF EXISTS public.seed_chat_tier_flags(uuid);
