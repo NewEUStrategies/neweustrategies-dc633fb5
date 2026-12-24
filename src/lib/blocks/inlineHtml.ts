@@ -42,6 +42,16 @@ export function stripParagraphWrapper(html: string): string {
   return inner.join("<br>");
 }
 
+const MEDIA_TAG = /<(?:img|picture|video|audio|iframe|svg|canvas|object|embed|hr|input|math)\b/i;
+
+/** Treść bez tekstu i mediów (białe znaki, `&nbsp;`, `<br>`, puste znaczniki). */
+export function isBlankHtml(html: string): boolean {
+  if (MEDIA_TAG.test(html)) return false;
+  return (
+    html.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;|&#xa0;|[\s\u00a0\u200b\ufeff]/gi, "") === ""
+  );
+}
+
 /** Owija inline HTML w `<p>` na potrzeby dokumentu TipTap. */
 export function toParagraphDoc(inline: string): string {
   return `<p>${inline}</p>`;

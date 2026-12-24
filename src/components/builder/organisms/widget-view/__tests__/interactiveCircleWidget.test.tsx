@@ -95,7 +95,7 @@ describe("InteractiveCircleWidget - pozycja z odnośnikiem", () => {
   const linked: Json[] = [
     { label_pl: "Energia", title_pl: "Sektor energii", href: "/energia" },
     { label_pl: "Handel", desc_pl: "<p>Opis handlu</p>", href: "/handel" },
-    { label_pl: "Region", desc_pl: "<p></p>", href: "/region" },
+    { label_pl: "Region", desc_pl: "<p>&nbsp;</p>", href: "/region" },
   ];
   const link = (name: string) => screen.getByRole("link", { name });
   /** Czy przeglądarka przejdzie pod adres (nikt nie wstrzymał kliknięcia). */

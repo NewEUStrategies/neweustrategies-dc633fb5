@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { BRAND, BRAND_INK, inkOn } from "@/lib/a11y/contrast";
+import { isBlankHtml } from "@/lib/blocks/inlineHtml";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { cn } from "@/lib/utils";
 import { realHref } from "@/lib/content/linkAddress";
@@ -247,7 +248,9 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
   // gdy nie ma zadnej pozycji (stan pusty).
   const labels = items.map((item, i) => loc(item, "label", lang) || `#${i + 1}`);
   const titles = items.length ? items.map((item) => loc(item, "title", lang)) : [title];
-  const descs = items.length ? items.map((item) => loc(item, "desc", lang)) : [desc];
+  const descs = (items.length ? items.map((item) => loc(item, "desc", lang)) : [desc]).map(
+    (html) => (isBlankHtml(html) ? "" : html),
+  );
   const current = items[active] ? active : 0;
   // Podpis dłuższy niż dziewięć znaków zajmuje dwa wiersze: ikona i litery ustępują mu miejsca.
   const labelLines = labels.some((label) => label.length > 9) ? 2 : 1;
@@ -382,7 +385,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
           const handleClick = (e: MouseEvent) => {
             const before = (e.detail ? activeAtPress.current : null) ?? current;
             activeAtPress.current = null;
-            const hasText = titles[i] || plainText(descs[i]);
+            const hasText = titles[i] || descs[i];
             const newTab = e.ctrlKey || e.metaKey || e.shiftKey;
             if (before !== i && hasText && !newTab) e.preventDefault();
             handleActivate();

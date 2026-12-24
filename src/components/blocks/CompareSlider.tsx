@@ -1,5 +1,6 @@
 // Interactive before/after slider (client-side).
 import { useRef, useState } from "react";
+import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 
 interface Props {
   before: string;
@@ -8,8 +9,15 @@ interface Props {
   labelAfter?: string;
 }
 
-/** Długi podpis łamie się w swojej połowie zdjęcia, zamiast wchodzić na drugi. */
-const HALF = { maxWidth: "calc(50% - 0.75rem)" };
+/**
+ * Długi podpis łamie się w swojej połowie zdjęcia, zamiast wchodzić na drugi. Na wąskim
+ * zdjęciu nie ma miejsca na dwie połowy: podpisy stoją po jednym wierszu w przeciwległych rogach.
+ */
+const LABELS_CSS = `[data-compare]{container-type:inline-size}
+[data-compare]>span{max-width:calc(50% - .75rem)}
+@container (max-width:16rem){
+[data-compare]>span{max-width:calc(100% - 1rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-compare]>span+span{top:auto;bottom:.5rem}}`;
 
 export function CompareSlider({
   before,
@@ -35,6 +43,7 @@ export function CompareSlider({
   return (
     <div
       ref={ref}
+      data-compare=""
       // `pan-y`: poziomy gest przesuwa suwak, a pionowy przewija stronę. Dotyk
       // zmienia położenie dopiero przy ruchu albo stuknięciu - inaczej suwak
       // skakałby pod kciuk, który tylko przewija.
@@ -65,6 +74,7 @@ export function CompareSlider({
         if (e.key === "ArrowRight") setPos((p) => Math.min(100, p + 2));
       }}
     >
+      <WidgetStyleSheet name="nes-compare" css={LABELS_CSS} />
       <img
         src={after}
         alt={labelAfter}
@@ -84,16 +94,10 @@ export function CompareSlider({
           draggable={false}
         />
       </div>
-      <span
-        className="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white"
-        style={HALF}
-      >
+      <span className="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white">
         {labelBefore}
       </span>
-      <span
-        className="absolute top-2 right-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white"
-        style={HALF}
-      >
+      <span className="absolute top-2 right-2 text-xs px-2 py-0.5 rounded-[6px] bg-black/60 text-white">
         {labelAfter}
       </span>
       <div

@@ -18,6 +18,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
 import type { Block, BlocksDoc } from "@/lib/blocks/types";
+import { parseCssRules } from "@/test/cssRules";
 import { CompareSlider } from "../CompareSlider";
 import { CodeBlockView } from "../CodeBlockView";
 import { FaqBlockView } from "../FaqBlockView";
@@ -51,11 +52,17 @@ describe("CompareSlider", () => {
     expect(getByText("⇆")).toHaveClass("max-w-none");
   });
 
-  it("oba podpisy trzymają się swojej połowy zdjęcia", () => {
-    const { getByText } = slider();
-    for (const label of ["2020", "2025"]) {
-      expect(getByText(label).style.maxWidth).toBe("calc(50% - 0.75rem)");
-    }
+  it("podpisy dzielą zdjęcie na połowy, a na wąskim stoją w przeciwległych rogach", () => {
+    const { el } = slider();
+    const css = document.querySelector('style[data-href="nes-compare"]')?.textContent ?? "";
+    const [half, narrow, second] = parseCssRules(css).filter((rule) =>
+      el.querySelector(rule.selectors[0]),
+    );
+    expect(half.declarations.get("max-width")).toBe("calc(50% - .75rem)");
+    expect(narrow.context).toEqual(["@container (max-width:16rem)"]);
+    expect(narrow.declarations.get("text-overflow")).toBe("ellipsis");
+    expect(el.querySelector(second.selectors[0])).toHaveTextContent("2025");
+    expect(second.declarations.get("bottom")).toBe(".5rem");
   });
 
   it("strzałki przesuwają o 2 punkty i zatrzymują się na krańcach 0 i 100", () => {

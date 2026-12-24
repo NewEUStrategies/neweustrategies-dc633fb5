@@ -213,14 +213,26 @@ describe("ImageCarouselView", () => {
   it("długi podpis zostawia boki strzałkom, a krótki albo bez strzałek ma zwykły odstęp", () => {
     const caption = "Szczyt przywódców państw członkowskich w Brukseli";
     const long: Json = { url: "https://cdn.test/1.jpg", alt: "Kadr 1", caption };
-    const inset = (items: Json[]) => {
+    const box = (items: Json[]) => {
       cleanup();
       render(<ImageCarouselView items={items} />);
-      return screen.getByText(/^(Szczyt|Podpis)/).parentElement?.style.paddingInline;
+      return screen.getByText(/^(Szczyt|Podpis)/).parentElement!;
     };
-    expect(inset([long, slides[1]])).toContain("3.5rem");
-    expect(inset([long])).toBe("");
-    expect(inset(slides)).toBe("");
+    expect(box([long, slides[1]])).toHaveAttribute("data-caption", "long");
+    expect(box(slides)).toHaveAttribute("data-caption", "");
+    expect(box([long])).toHaveAttribute("data-caption", "");
+    // Bez kropek pod spodem podpis nie potrzebuje na nie miejsca.
+    expect(box([long])).not.toHaveClass("pb-6");
+  });
+
+  it("podpis wyższy niż zdjęcie przewija się od początku, a kropki nie wychodzą za krawędź", () => {
+    render(<ImageCarouselView items={slides} />);
+    const text = screen.getByText("Podpis 1");
+    expect(text).toHaveClass("overflow-y-auto");
+    expect(text.parentElement).toHaveClass("max-h-full");
+    const dot = screen.getByRole("button", { name: "Slajd 2" });
+    expect(dot).toHaveClass("w-6");
+    expect(dot.parentElement).toHaveClass("max-w-full");
   });
 
   it("jeden slajd nie dostaje strzałek ani kropek; brak slajdów nie renderuje niczego", () => {

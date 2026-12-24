@@ -6,6 +6,7 @@ import type { Json } from "@/lib/blocks/types";
 import { linkHref } from "@/lib/content/linkAddress";
 import { AppLink } from "@/components/atoms/AppLink";
 import { DeferredFrame } from "@/components/atoms/DeferredFrame";
+import { WidgetStyleSheet } from "@/components/builder/organisms/widget-view/widgetStyleSheets";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import { safeImageUrl } from "@/lib/sanitize";
 import { CAROUSEL_INTERVAL_RANGE, clampAnimationMs } from "@/lib/blocks/animationRanges";
@@ -239,13 +240,15 @@ const ASPECT_CLS: Record<string, string> = {
 };
 
 /**
- * Długi podpis obok strzałek: wąskie zdjęcie (procent to jego szerokość) zostawia im boki,
- * a na telefonie drobniejsze pismo mieści cały tekst w węższej kolumnie. Szerzej bez zmian.
+ * Podpis na zdjęciu karuzeli. Długi zostawia boki strzałkom i na telefonie maleje. Na zdjęciu
+ * węższym niż 16rem strzałki zabierałyby mu dwie trzecie miejsca, więc zostają same kropki.
  */
-const BESIDE_ARROWS = {
-  paddingInline: "clamp(1rem, (32rem - 100%) * 9, 3.5rem)",
-  fontSize: "min(max(0.75rem, 3vw), var(--tt-fs-sm, 0.875rem))",
-};
+const CAROUSEL_CSS = `[data-image-carousel]{container-type:inline-size}
+@container (max-width:32rem){
+[data-caption=long]{padding-inline:3.5rem;padding-top:.5rem;font-size:min(max(.75rem,3vw),var(--tt-fs-sm,.875rem))!important}}
+@container (max-width:16rem){
+[data-image-carousel] .eh-slider-arrow{display:none}
+[data-caption]{padding-inline:.75rem;padding-top:.5rem;font-size:.75rem!important}}`;
 
 /** Pole slajdu jako tekst: napis albo liczba; obiekt z importu to brak wartości. */
 function slideText(v: Json | undefined): string {
@@ -328,6 +331,7 @@ export function ImageCarouselView({
 
   return (
     <div
+      data-image-carousel=""
       className={`eh-block-slider relative overflow-hidden rounded-2xl ${cls ?? ""}`}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
@@ -336,6 +340,7 @@ export function ImageCarouselView({
       role="region"
       aria-roledescription={t("blocksUi.carouselRole", { lng: lang })}
     >
+      <WidgetStyleSheet name="nes-image-carousel" css={CAROUSEL_CSS} />
       <div className={`relative w-full ${aspectCls} bg-muted`}>
         {parsed.map((s, i) => {
           const visible = i === idx;
@@ -349,8 +354,8 @@ export function ImageCarouselView({
               />
               {s.caption ? (
                 <div
-                  className={`absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-gradient-to-t from-black/70 to-transparent text-sm text-white ${longCaption ? "pt-2 pb-6 sm:p-4" : "p-4"}`}
-                  style={longCaption ? BESIDE_ARROWS : undefined}
+                  data-caption={longCaption ? "long" : ""}
+                  className={`absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-gradient-to-t from-black/70 to-transparent p-4 text-sm text-white ${total > 1 ? "pb-6" : ""}`}
                 >
                   <div className="overflow-y-auto">{s.caption}</div>
                 </div>
@@ -398,7 +403,7 @@ export function ImageCarouselView({
           />
           {/* Kropka ma 6 px, ale pole dotyku 24 px (WCAG 2.5.8). `w-6`, bo `min-width` zeruje
               na telefonie arkusz artykułu i kropki zlewały się ze sobą. */}
-          <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center">
+          <div className="absolute bottom-1 left-1/2 flex max-w-full -translate-x-1/2 items-center">
             {parsed.map((_, i) => (
               <button
                 key={i}

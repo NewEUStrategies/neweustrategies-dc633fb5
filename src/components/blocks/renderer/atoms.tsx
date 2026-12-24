@@ -8,25 +8,12 @@
 import type { ReactElement } from "react";
 import { blockAnchor } from "@/lib/blocks/anchors";
 import { headingLevel } from "@/lib/blocks/headingLevel";
-import { looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
+import { isBlankHtml, looksLikeInlineHtml, safeCssColor } from "@/lib/blocks/inlineHtml";
 import { decorateCmsStatusIcons } from "@/lib/content/cmsInlineIcons";
 import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
 import { bool, calloutClass, num, sanitize, str, strList } from "./data";
 import { blockPaletteVar } from "@/lib/blocks/variants";
-
-/**
- * Treść bez tekstu i mediów (białe znaki, `&nbsp;`, `<br>`, puste znaczniki).
- * Taki blok dostaje `data-block-empty`, a widok artykułu go chowa - pusty
- * akapit z importu nie może dokładać drugiego odstępu między akapitami.
- */
-const MEDIA_TAG = /<(?:img|picture|video|audio|iframe|svg|canvas|object|embed|hr|input|math)\b/i;
-function isBlankHtml(html: string): boolean {
-  if (MEDIA_TAG.test(html)) return false;
-  return (
-    html.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;|&#xa0;|[\s\u00a0\u200b\ufeff]/gi, "") === ""
-  );
-}
 
 /**
  * Blok `html` z tabelą, obrazem albo osadzeniem może zająć całą kolumnę
@@ -49,6 +36,7 @@ export const renderParagraph: BlockRenderer = ({ block, fnHtml, cls }) => {
     <div
       className={cls}
       data-block-type="paragraph"
+      // Pusty akapit z importu nie dokłada drugiego odstępu: widok artykułu go chowa.
       data-block-empty={isBlankHtml(safe) ? "" : undefined}
       dangerouslySetInnerHTML={{ __html: safe }}
     />
