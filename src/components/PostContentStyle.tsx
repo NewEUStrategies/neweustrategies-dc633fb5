@@ -28,9 +28,8 @@ export function PostContentStyle() {
               ? "none"
               : "disc";
 
+    // Odstępy, odnośniki i podpisy żyją w <ContentAreaStyle/> + tokenach motywu (--sp-list).
     el.textContent = `
-      /* Odstępy, odnośniki i podpisy żyją w <ContentAreaStyle/> + tokenach
-         motywu (--sp-list). */
       .single-post-content ul:not(.cms-content-list):where(:not([role="list"])) { list-style: ${listStyleVal}; padding-left: 1.5rem; }
       .single-post-content ol:not(.cms-content-list):where(:not([role="list"])) { padding-left: 1.5rem; }
       .single-post-content .cms-content-list,

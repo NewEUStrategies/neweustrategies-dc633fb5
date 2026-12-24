@@ -31,6 +31,7 @@ import { LAYOUT_REGISTRY, type LayoutVariant } from "@/components/archive/layout
 import { ImageUrlField } from "@/components/admin/auth/organisms/ImageUrlField";
 import { ArchiveLivePreview } from "./ArchiveLivePreview";
 import { moveWidget as moveWidgetIn, toggleWidget as toggleWidgetIn } from "./lib/widgetOrder";
+import "@/lib/i18n-admin-archive-layout";
 import "@/lib/i18n-archive-layout";
 
 interface Props {

@@ -13,12 +13,6 @@ import i18n from "i18next";
 
 const pl = {
   newsletterForm: {
-    firstNameLabel: "Imię",
-    lastNameLabel: "Nazwisko",
-    emailLabel: "E-mail",
-    companyLabel: "Firma",
-    jobLabel: "Stanowisko",
-    linkedinLabel: "LinkedIn",
     firstNamePlaceholder: "Imię",
     lastNamePlaceholder: "Nazwisko",
     emailPlaceholder: "twoj@email.com",
@@ -26,9 +20,6 @@ const pl = {
     namePlaceholder: "Imię (opcjonalnie)",
     requiredField: "Pole wymagane",
     invalidEmail: "Niepoprawny adres e-mail.",
-    notConfigured: "Newsletter nie jest skonfigurowany.",
-    suppressed:
-      "Nie możemy wysyłać wiadomości na ten adres - został wcześniej trwale zablokowany (odbicie lub zgłoszenie spamu). Napisz do nas, jeśli to pomyłka.",
     subscribe: "Zapisz się",
     addAnother: "Zapisz kolejny adres",
     unavailable: "Zapisy na newsletter są teraz wyłączone.",
@@ -147,12 +138,6 @@ const pl = {
 };
 const en: typeof pl = {
   newsletterForm: {
-    firstNameLabel: "First name",
-    lastNameLabel: "Last name",
-    emailLabel: "Email",
-    companyLabel: "Company",
-    jobLabel: "Job position",
-    linkedinLabel: "LinkedIn",
     firstNamePlaceholder: "First name",
     lastNamePlaceholder: "Last name",
     emailPlaceholder: "your@email.com",
@@ -160,9 +145,6 @@ const en: typeof pl = {
     namePlaceholder: "Name (optional)",
     requiredField: "Required field",
     invalidEmail: "Invalid e-mail address.",
-    notConfigured: "Newsletter is not configured.",
-    suppressed:
-      "We cannot email this address - it was permanently blocked earlier (bounce or spam report). Contact us if this is a mistake.",
     subscribe: "Subscribe",
     addAnother: "Add another address",
     unavailable: "Newsletter sign-up is currently turned off.",

@@ -90,8 +90,8 @@ vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError
 // Nakladka slownika darowizn jest rozwinieta PRAWDZIWA (`importActual`), zeby
 // `donate.admin.*` bylo w store; podmieniony zostaje wylacznie `ensureI18n`,
 // bo jego wywolanie jest osobnym przedmiotem dowodu.
-vi.mock("@/lib/i18n-donate", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/i18n-donate")>("@/lib/i18n-donate");
+vi.mock("@/lib/i18n-admin-donations", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/i18n-admin-donations")>("@/lib/i18n-admin-donations");
   return { ...actual, ensureI18n: h.ensureI18n };
 });
 vi.mock("@/lib/stripe", () => ({ getStripeEnvironmentSafe: h.stripeEnv }));
@@ -758,7 +758,7 @@ describe("AdminDonations - dawne defekty", () => {
     // Administrator, ktory tego nie czytal, wybieral na slepo.
     //
     // JAK NAPRAWIONE. Wszystkie napisy panelu i obu paneli skladowych ida przez
-    // klucze `donate.admin.*` w nakladce `i18n-donate` (PL i EN) - tej samej,
+    // klucze `donate.admin.*` w nakladce `i18n-admin-donations` (PL i EN) - tej samej,
     // ktora panel juz rejestrowal `ensureI18n()`. Napisy przycisku zapisu niesie
     // wspoldzielony `SaveBar` z `@/components/admin/settings/fields` i to jest
     // OSOBNY, szerszy dlug (dotyczy wszystkich paneli ustawien), wiec ten test

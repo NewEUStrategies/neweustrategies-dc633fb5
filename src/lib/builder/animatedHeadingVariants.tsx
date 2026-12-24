@@ -140,6 +140,9 @@ const HOVER_LINE_PADDING = "0 0 1px";
 // tekstu poziome i pionowe kreski trafiały na różne piksele i „przecinały się"
 // w rogach. Border jednego elementu ma zawsze idealny, zeszlifowany narożnik
 // 90 stopni, a maska tylko odsłania kolejne fragmenty tej samej ramki.
+// Warianty 4 i 5: pozycja przeskakuje natychmiast po dorysowaniu boku (tak jak w oryginale:
+// background-position 0s .5s), nie animuje się. Wariant 8: cztery oderwane segmenty (2 poziome
+// 20x3, 2 pionowe 3x20) wędrują bez rozciągania do przeciwległych rogów i tam się łączą.
 const HOVER_ALLSIDES_CSS = `
 .ah-as { cursor: pointer; --ah-bw: var(--cms-underline-thickness, 2px); --ah-t: 0.3s; }
 .ah-as::before {
@@ -195,8 +198,6 @@ const HOVER_ALLSIDES_CSS = `
   mask-size: var(--d, 0) var(--ah-bw), var(--ah-bw) var(--d, 0), var(--d, 0) var(--ah-bw), var(--ah-bw) var(--d, 0);
 }
 .allsides-4:hover::before { --d: 100%; --p: 0%; }
-/* Warianty 4 i 5: pozycja przeskakuje natychmiast po dorysowaniu boku
-   (tak jak w oryginale: background-position 0s .5s), nie animuje się. */
 .allsides-4::before, .allsides-5::before {
   transition:
     -webkit-mask-size var(--ah-t) ease-out,
@@ -231,9 +232,6 @@ const HOVER_ALLSIDES_CSS = `
   mask-size: var(--p, 50%) var(--ah-bw), var(--ah-bw) var(--d, 0), var(--p, 50%) var(--ah-bw), var(--ah-bw) var(--d, 0);
 }
 .allsides-7:hover::before { --d: 100%; --p: 100%; }
-/* Wariant 8: cztery oderwane segmenty (2 poziome 20x3, 2 pionowe 3x20)
-   wędrują - bez rozciągania - do przeciwległych rogów i tam się łączą.
-   Wszystkie animują pozycję w tym samym czasie. */
 .allsides-8::before {
   -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
   mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
