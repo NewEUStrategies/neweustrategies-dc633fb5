@@ -141,4 +141,15 @@ describe("svgDoPliku", () => {
     expect(tekst.startsWith("<?xml")).toBe(true);
     expect(tekst).toContain("<rect");
   });
+
+  // Zapis HTML zamienia twardą spację na `&nbsp;`, którego XML nie zna. happy-dom
+  // robi to w obu zapisach, więc test sprawdza sam wybór zapisu.
+  it("plik powstaje z zapisu XML, nie HTML", async () => {
+    const zapis = vi.spyOn(XMLSerializer.prototype, "serializeToString").mockReturnValue("<svg/>");
+    try {
+      expect(await svgDoPliku(rysunek(`<text>12&nbsp;500</text>`)).text()).toMatch(/<svg\/>$/);
+    } finally {
+      zapis.mockRestore();
+    }
+  });
 });

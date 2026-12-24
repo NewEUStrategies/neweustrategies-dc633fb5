@@ -170,6 +170,12 @@ export function svgZWklejonaFarba(zrodlo: SVGSVGElement): SVGSVGElement {
 }
 
 /**
+ * Zapis XML, nie `outerHTML`: ten drugi zamienia twardą spację na `&nbsp;`, którego
+ * XML nie zna. Polska liczba od 10 000 albo „tys." psuła przez to cały plik.
+ */
+const zapisXml = (svg: SVGSVGElement): string => new XMLSerializer().serializeToString(svg);
+
+/**
  * Rysunek jako samodzielny plik SVG - Z TŁEM, FONTEM I KLUCZEM.
  *
  * Tło jest prostokątem pod rysunkiem, nie stylem: SVG bez tła wklejony do
@@ -212,7 +218,7 @@ export function svgDoPliku(
     tlo.setAttribute("fill", background);
     korzen.insertBefore(tlo, korzen.firstChild);
   }
-  return new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${korzen.outerHTML}`], {
+  return new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${zapisXml(korzen)}`], {
     type: "image/svg+xml;charset=utf-8",
   });
 }
@@ -452,7 +458,7 @@ export async function svgDoPng(
     zrodlo.ownerDocument.defaultView?.getComputedStyle(zrodlo).fontFamily || "sans-serif";
   const czcionka = `${KLUCZ.font}px ${rodzina}`;
   const url = URL.createObjectURL(
-    new Blob([klon.outerHTML], { type: "image/svg+xml;charset=utf-8" }),
+    new Blob([zapisXml(klon)], { type: "image/svg+xml;charset=utf-8" }),
   );
   try {
     const obraz = await new Promise<HTMLImageElement>((resolve, reject) => {

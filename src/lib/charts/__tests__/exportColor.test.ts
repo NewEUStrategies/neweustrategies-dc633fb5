@@ -49,6 +49,17 @@ describe("normalizujKolor", () => {
     expect(normalizujKolor("oklch(1 0 0)")).toBe("#ffffff");
   });
 
+  // Budowa arkusza zamienia `oklch()` motywu na `lab()`. Wzorce to piksele Chromium.
+  it.each([
+    ["lab(100% 0 0)", "#ffffff"],
+    ["lab(5.26802% 0 0)", "#121212"],
+    ["lab(76.6715% 19.8199 66.5811)", "#f5ae39"],
+    ["lab(40% 20 -50)", "#5555b1"],
+    ["lch(54.29 106.84 40.86)", "#ff0000"],
+  ])("%s schodzi do sRGB", (zapis, wzorzec) => {
+    expect(roznica(normalizujKolor(zapis) ?? "", wzorzec)).toBeLessThanOrEqual(1);
+  });
+
   it("color-mix(in oklab) liczy się tą samą arytmetyką co bramki palety", () => {
     const wynik = normalizujKolor("color-mix(in oklab, #fa9346 18%, #ffffff)") ?? "";
     expect(wynik).toMatch(/^#[0-9a-f]{6}$/);
@@ -81,7 +92,7 @@ describe("normalizujKolor", () => {
     expect(normalizujKolor("none")).toBe("none");
     expect(normalizujKolor('url("#wzor")')).toBe('url("#wzor")');
     expect(normalizujKolor("var(--nie-ma)", () => "")).toBeNull();
-    expect(normalizujKolor("lab(50 20 30)")).toBeNull();
+    expect(normalizujKolor("hwb(20 30% 40%)")).toBeNull();
     expect(normalizujKolor("")).toBeNull();
   });
 });
