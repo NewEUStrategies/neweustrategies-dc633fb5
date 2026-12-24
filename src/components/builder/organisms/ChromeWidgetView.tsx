@@ -1221,6 +1221,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           enabled={canEdit}
           widthPx={ctaWidthPx > 0 ? ctaWidthPx : undefined}
           heightPx={ctaHeightPx > 0 ? ctaHeightPx : undefined}
+          // Podgląd telefonu: cały wiersz, tak jak `w-full` na stronie.
+          fill={device === "mobile" && ctaHeightPx <= 0}
           onCommit={(w, h) => {
             onContentChange?.("ctaWidthPx", w);
             onContentChange?.("ctaHeightPx", h);

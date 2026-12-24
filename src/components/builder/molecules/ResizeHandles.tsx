@@ -119,6 +119,7 @@ export function ResizableImage({
 export function ResizableBox({
   widthPx,
   heightPx,
+  fill,
   minW = 40,
   minH = 24,
   onCommit,
@@ -126,6 +127,7 @@ export function ResizableBox({
 }: {
   widthPx?: number;
   heightPx?: number;
+  fill?: boolean;
   minW?: number;
   minH?: number;
   onCommit: (w: number, h: number) => void;
@@ -168,7 +170,7 @@ export function ResizableBox({
   };
 
   return (
-    <div ref={ref} style={boxStyle(live?.w ?? widthPx, live?.h ?? heightPx)}>
+    <div ref={ref} style={boxStyle(live?.w ?? widthPx, live?.h ?? heightPx, fill)}>
       <div style={{ width: "100%", height: "100%", display: "flex" }}>{children}</div>
       <div
         role="slider"

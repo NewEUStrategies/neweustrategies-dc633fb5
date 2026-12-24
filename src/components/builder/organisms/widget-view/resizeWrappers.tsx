@@ -3,13 +3,18 @@
 import type { ComponentProps, CSSProperties } from "react";
 import { useCanvasTools, type CanvasTools } from "../../inlineEditContext";
 
-export function boxStyle(width: number | undefined, height: number | undefined): CSSProperties {
+/** `fill`: bez wybranej szerokości cały wiersz zamiast szerokości napisu. */
+export function boxStyle(
+  width: number | undefined,
+  height: number | undefined,
+  fill = false,
+): CSSProperties {
   return {
     position: "relative",
     display: "inline-flex",
     alignItems: "stretch",
     justifyContent: "stretch",
-    width: width ? `${width}px` : "auto",
+    width: width ? `${width}px` : fill ? "100%" : "auto",
     height: height ? `${height}px` : "auto",
     maxWidth: "100%",
     // Długi tekst obok nie ściska przycisku ani wybranej szerokości.
