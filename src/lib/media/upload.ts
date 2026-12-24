@@ -100,6 +100,20 @@ export function checkUploadable(
   return null;
 }
 
+/**
+ * Rozszerzenie do klucza w storage. Liczy się wyłącznie segment PO kropce i
+ * tylko znaki alfanumeryczne: `split(".").pop()` na nazwie bez kropki brało
+ * całą nazwę pliku ("noext" -> ".noext"), a `#` lub `?` urywało adres.
+ */
+export function fileExtension(filename: string, fallback: string): string {
+  const dot = filename.lastIndexOf(".");
+  const ext = (dot > 0 ? filename.slice(dot + 1) : "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 10);
+  return ext || fallback;
+}
+
 /** Klucz obiektu w storage: `<tenant>/<user>/[podfolder/]<losowa nazwa>.<ext>`. */
 export function storageObjectPath(args: {
   tenantId: string;
@@ -110,18 +124,10 @@ export function storageObjectPath(args: {
   /** Wstrzykiwane w testach; produkcyjnie Date.now() + Math.random(). */
   uniqueSuffix?: string;
 }): string {
-  // Rozszerzeniem jest wyłącznie ostatni segment PO kropce i tylko gdy wygląda
-  // jak rozszerzenie. Wcześniejsze `split(".").pop()` na nazwie bez kropki
-  // brało całą nazwę pliku ("noext" -> ".noext").
-  const dot = args.filename.lastIndexOf(".");
-  const rawExt = dot > 0 ? args.filename.slice(dot + 1) : "";
-  const ext = rawExt
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .slice(0, 10);
+  const ext = fileExtension(args.filename, "bin");
   const unique = args.uniqueSuffix ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const dir = args.subfolder ? `${args.subfolder.replace(/^\/+|\/+$/g, "")}/` : "";
-  return `${args.tenantId}/${args.userId}/${dir}${unique}.${ext || "bin"}`;
+  return `${args.tenantId}/${args.userId}/${dir}${unique}.${ext}`;
 }
 
 /** Rejestracja pliku w tabeli `media` (server function `registerMediaUpload`). */

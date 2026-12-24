@@ -45,10 +45,8 @@
 // (`items.length === 0` w `TeamImportDialog.run()`) jest opisana przy testach
 // importu.
 //
-// ZAREJESTROWANY DEFEKT (`it.fails`). `reset()` w `InviteUserDialog` czyści
-// pola osoby i przywraca autoakceptację, ale NIE przywraca `role` ani `mode` -
-// więc rola z poprzedniego zaproszenia zostaje na następne. Opis skutku
-// i przyczyny stoi przy samym teście.
+// `reset()` w `InviteUserDialog` przywraca też rolę i tryb zaproszenia, żeby
+// uprawnienie z poprzedniego zaproszenia nie przeszło na następne.
 //
 // RODO: żadnych realnych danych osobowych - adresy wyłącznie w `example.org`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -688,31 +686,28 @@ describe("InviteUserDialog", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
-  it.fails(
-    "DEFEKT: po wysłanym zaproszeniu ROLA zostaje podniesiona na następne zaproszenie",
-    async () => {
-      // `reset()` czyści adres, imię, nazwisko, LinkedIn i zdjęcie ORAZ
-      // przywraca autoakceptację do `true` - ale NIE dotyka `role` ani `mode`.
-      // Modalka nie jest odmontowywana (steruje nią wyłącznie `open`), więc
-      // wybór z poprzedniego zaproszenia zostaje w stanie.
-      //
-      // SKUTEK W PRODUKCIE: administrator zaprasza jedną osobę jako `admin`,
-      // zamyka modalkę, otwiera ją dla kolejnej osoby - i selektor nadal stoi
-      // na `admin`. Formularz wygląda na wyczyszczony (wszystkie pola puste),
-      // więc nie ma sygnału, że uprawnienie jest niedomyślne. Kolejne konto
-      // dostaje pełne uprawnienia panelu przez przeoczenie.
-      //
-      // PRZYCZYNA: `reset()` w `InviteUserDialog.tsx` pomija `setRole("author")`
-      // i `setMode("magic_link")`. Niespójność jest widoczna wprost - sąsiednia
-      // `autoAccept` JEST przywracana do wartości domyślnej.
-      mount();
-      fill();
-      fireEvent.change(selects()[0], { target: { value: "admin" } });
-      fireEvent.click(buttonWith("adminTeamMedia.inviteUser.send"));
-      await waitFor(() => expect(field("invite-email").value).toBe(""));
-      expect(selects()[0].getAttribute("data-value")).toBe("author");
-    },
-  );
+  it("po wysłanym zaproszeniu rola wraca do domyślnej", async () => {
+    // `reset()` czyści adres, imię, nazwisko, LinkedIn i zdjęcie ORAZ
+    // przywraca autoakceptację do `true` - ale NIE dotyka `role` ani `mode`.
+    // Modalka nie jest odmontowywana (steruje nią wyłącznie `open`), więc
+    // wybór z poprzedniego zaproszenia zostaje w stanie.
+    //
+    // SKUTEK W PRODUKCIE: administrator zaprasza jedną osobę jako `admin`,
+    // zamyka modalkę, otwiera ją dla kolejnej osoby - i selektor nadal stoi
+    // na `admin`. Formularz wygląda na wyczyszczony (wszystkie pola puste),
+    // więc nie ma sygnału, że uprawnienie jest niedomyślne. Kolejne konto
+    // dostaje pełne uprawnienia panelu przez przeoczenie.
+    //
+    // PRZYCZYNA: `reset()` w `InviteUserDialog.tsx` pomija `setRole("author")`
+    // i `setMode("magic_link")`. Niespójność jest widoczna wprost - sąsiednia
+    // `autoAccept` JEST przywracana do wartości domyślnej.
+    mount();
+    fill();
+    fireEvent.change(selects()[0], { target: { value: "admin" } });
+    fireEvent.click(buttonWith("adminTeamMedia.inviteUser.send"));
+    await waitFor(() => expect(field("invite-email").value).toBe(""));
+    expect(selects()[0].getAttribute("data-value")).toBe("author");
+  });
 });
 
 // ---------------------------------------------------------------------------

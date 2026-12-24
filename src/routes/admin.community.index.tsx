@@ -5,6 +5,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureAdminCommunityI18n } from "@/lib/i18n-admin-community";
+import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -14,12 +15,12 @@ import {
   HelpCircle,
   MessageCircle,
   Timer,
-  RefreshCcw,
   Users,
   UsersRound,
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CommunityMaintenanceCard } from "@/components/admin/community/ChatModerationActions";
 import { AdminBiStrip } from "@/components/admin/analytics/AdminBiStrip";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -34,8 +35,6 @@ import {
 import {
   fetchCommunityModules,
   fetchCommunityStats,
-  purgeExpiredMessages,
-  runEventReminders,
   updateCommunityModules,
   type CommunityModulesSettings,
 } from "@/lib/admin/community";
@@ -88,19 +87,6 @@ function CommunityOverview() {
       toast.success(t("adminCommunity.overview.saved"));
     },
     onError: () => toast.error(t("adminCommunity.overview.failedSave")),
-  });
-
-  const purgeM = useMutation({
-    mutationFn: purgeExpiredMessages,
-    onSuccess: (count) => toast.success(t("adminCommunity.overview.purgedMessages", { count })),
-    onError: () => toast.error(t("adminCommunity.overview.purgeFailed")),
-  });
-
-  const remindersM = useMutation({
-    mutationFn: runEventReminders,
-    onSuccess: (count) =>
-      toast.success(t("adminCommunity.overview.remindersDispatched", { count })),
-    onError: () => toast.error(t("adminCommunity.overview.remindersFailed")),
   });
 
   const stats = statsQ.data;
@@ -163,60 +149,65 @@ function CommunityOverview() {
           <p className="text-sm text-muted-foreground">
             {t("adminCommunity.overview.disablingModuleHidesFrom")}
           </p>
+          {modulesQ.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("adminCommunity.overview.modulesLoadFailed")}
+            </p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <ToggleRow
               label={t("adminCommunity.overview.chat")}
               hint={t("adminCommunity.overview.userUserMessages")}
-              checked={modules?.chat_enabled ?? true}
+              checked={modules?.chat_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ chat_enabled: v })}
             />
             <ToggleRow
               label={t("adminCommunity.overview.network")}
               hint={t("adminCommunity.overview.invitationsMemberMemberConnections")}
-              checked={modules?.connections_enabled ?? true}
+              checked={modules?.connections_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ connections_enabled: v })}
             />
             <ToggleRow
               label={t("adminCommunity.overview.events")}
               hint={t("adminCommunity.overview.calendarRsvp")}
-              checked={modules?.events_enabled ?? true}
+              checked={modules?.events_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ events_enabled: v })}
             />
             <ToggleRow
               label="Q&A"
               hint={t("adminCommunity.overview.qSessions")}
-              checked={modules?.qa_enabled ?? true}
+              checked={modules?.qa_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ qa_enabled: v })}
             />
             <ToggleRow
               label={t("adminCommunity.overview.polls")}
               hint={t("adminCommunity.overview.pollsVoting")}
-              checked={modules?.polls_enabled ?? true}
+              checked={modules?.polls_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ polls_enabled: v })}
             />
             <ToggleRow
               label={t("adminCommunity.overview.contributorProgram")}
               hint={t("adminCommunity.overview.guestSubmissions")}
-              checked={modules?.contributor_program_enabled ?? true}
+              checked={modules?.contributor_program_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ contributor_program_enabled: v })}
             />
             <ToggleRow
               label={t("adminCommunity.overview.badges")}
               hint={t("adminCommunity.overview.profileBadges")}
-              checked={modules?.badges_enabled ?? true}
+              checked={modules?.badges_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ badges_enabled: v })}
             />
             <ToggleRow
               label={t("adminCommunity.overview.pushNotifications")}
               hint={t("adminCommunity.overview.webPushDigests")}
-              checked={modules?.push_enabled ?? true}
+              checked={modules?.push_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ push_enabled: v })}
             />
@@ -230,14 +221,16 @@ function CommunityOverview() {
             <ToggleRow
               label={t("adminCommunity.overview.expertRequests")}
               hint={t("adminCommunity.overview.expertRequestsHint")}
-              checked={modules?.expert_requests_enabled ?? true}
+              checked={modules?.expert_requests_enabled ?? false}
               disabled={saveModules.isPending || !modules}
               onChange={(v) => saveModules.mutate({ expert_requests_enabled: v })}
             />
           </div>
 
           <div className="pt-4 border-t border-border/60 space-y-2">
-            <Label className="text-sm">{t("adminCommunity.overview.defaultMessageTtl")}</Label>
+            <Label htmlFor="community-default-ttl" className="text-sm">
+              {t("adminCommunity.overview.defaultMessageTtl")}
+            </Label>
             <div className="flex items-center gap-2">
               <Select
                 value={ttlValue}
@@ -248,7 +241,7 @@ function CommunityOverview() {
                 }
                 disabled={saveModules.isPending || !modules}
               >
-                <SelectTrigger className="w-[240px]">
+                <SelectTrigger id="community-default-ttl" className="w-[240px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -268,28 +261,7 @@ function CommunityOverview() {
         </CardContent>
       </Card>
 
-      {/* Akcje serwisowe */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t("adminCommunity.overview.maintenanceActions")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => purgeM.mutate()} disabled={purgeM.isPending}>
-            <RefreshCcw className="w-4 h-4 mr-2" />
-            {t("adminCommunity.overview.purgeExpiredMessages")}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => remindersM.mutate()}
-            disabled={remindersM.isPending}
-          >
-            <Calendar className="w-4 h-4 mr-2" />
-            {t("adminCommunity.overview.runEventReminders")}
-          </Button>
-        </CardContent>
-      </Card>
+      <CommunityMaintenanceCard />
 
       <NetworkPanel />
     </div>
@@ -387,7 +359,15 @@ function NetworkPanel() {
               </span>
             )}
           </h3>
-          {reports.length === 0 ? (
+          {reportsQ.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t("adminCommunity.overview.reportsLoadFailed")}
+            </p>
+          ) : reportsQ.isPending ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("adminCommunity.overview.reportsLoading")}
+            </p>
+          ) : reports.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("adminCommunity.overview.noOpenReports")}
             </p>
@@ -532,13 +512,24 @@ function ToggleRow({
   disabled: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const id = useId();
   return (
-    <div className="flex items-start justify-between gap-3 p-3 rounded-lg border border-border/60 bg-muted/30">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 p-3">
       <div>
-        <div className="text-sm font-medium">{label}</div>
-        <div className="text-xs text-muted-foreground">{hint}</div>
+        <Label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </Label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
       </div>
-      <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch
+        id={id}
+        aria-describedby={`${id}-hint`}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }

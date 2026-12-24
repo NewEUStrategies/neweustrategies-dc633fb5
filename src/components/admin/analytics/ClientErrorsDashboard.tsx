@@ -75,7 +75,8 @@ export function ClientErrorsDashboard() {
   // wstrzymane, więc `isLoading` z react-query jest fałszem, a panel nadal nie
   // ma CZEGO pokazać. Kolejność gałęzi niżej jest istotna: pomiar wyprzedza
   // awarię, bo `error` z poprzedniego okna przeżywa start nowego zapytania.
-  const isMeasuring = !tenantId || reportQuery.isLoading;
+  // `isPending`, nie `isLoading`: odczyt wstrzymany brakiem sieci też nic nie zmierzył.
+  const isMeasuring = !tenantId || reportQuery.isPending;
   const readError = reportQuery.isError ? reportQuery.error : null;
   const readReason =
     readError instanceof Error && readError.message

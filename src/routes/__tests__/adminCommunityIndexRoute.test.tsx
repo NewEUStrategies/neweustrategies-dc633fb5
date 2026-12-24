@@ -80,6 +80,9 @@ import type { CommunityModulesSettings, CommunityStats } from "@/lib/admin/commu
 import type { NetworkStats, UserReportRow } from "@/lib/admin/network";
 
 const h = vi.hoisted(() => ({
+  platformAdmin: true,
+  confirm: true,
+  confirmCalls: 0,
   /** Role oddawane przez atrapę `useAuth` - czyta je wyłącznie `AdminBiStrip`. */
   roles: ["admin"] as string[],
   stats: null as CommunityStats | null,
@@ -179,6 +182,13 @@ vi.mock("@/lib/admin/network", async (importOriginal) => ({
 // Sesja: TYLKO role, które czyta pasek analityki (`roles`, `loading`). Trasa
 // sama `useAuth` nie woła (przypięte niżej odczytem pliku), a brak `user`
 // trzyma prawdziwy `useCurrentTenantId` na nieustalonym najemcy bez zapytania.
+vi.mock("@/lib/admin/platformAdmin", () => ({ usePlatformAdmin: () => h.platformAdmin }));
+vi.mock("@/lib/appDialogs", () => ({
+  confirmDialog: async () => {
+    h.confirmCalls += 1;
+    return h.confirm;
+  },
+}));
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ roles: h.roles, loading: false, user: null }),
 }));
@@ -336,6 +346,9 @@ const confirmSpy = vi.fn<(message?: string) => boolean>(() => true);
 
 beforeEach(() => {
   h.roles = ["admin"];
+  h.platformAdmin = true;
+  h.confirm = true;
+  h.confirmCalls = 0;
   h.stats = communityStats();
   h.statsFails = false;
   h.statsCalls = 0;
@@ -863,16 +876,6 @@ describe("pulpit społeczności - kolejka zgłoszeń użytkowników", () => {
     await waitFor(() => expect(h.toastError).toContain(t("adminCommunity.overview.failedResolve")));
     expect(h.toastSuccess).toEqual([]);
   });
-
-  it("odmowa odczytu kolejki NIE udaje pustej kolejki... a jednak udaje - stan zastany", async () => {
-    // USTALENIE, nie życzenie. `reportsQ.data ?? []` sprawia, że odmowa
-    // odczytu renderuje ten sam komunikat co pusta kolejka. Kontrakt spisany
-    // jest niżej w sekcji „defekty zastane" (`it.fails` + kontrola dodatnia);
-    // tutaj przypinamy to, co jest, żeby nikt nie uznał braku testu za dowód.
-    h.reportsFails = true;
-    await mountOverview();
-    expect(await screen.findByText(t("adminCommunity.overview.noOpenReports"))).toBeInTheDocument();
-  });
 });
 
 describe("pulpit społeczności - zgłoszona wiadomość", () => {
@@ -983,24 +986,6 @@ describe("pulpit społeczności - nawigacja do podstron", () => {
 });
 
 describe("pulpit społeczności - dostępność", () => {
-  it("naruszenia axe są PRZYPIĘTE do jednego znanego defektu, nie wyciszone regułą", async () => {
-    // Lista jest przypięta, a nie wyłączona flagą: każde NOWE naruszenie
-    // wywali ten test zamiast schować się pod `enabled: false`. Defekt jest
-    // opisany niżej, w sekcji „defekty zastane".
-    //
-    // BYŁY TU DWA. Drugim był `heading-order` - i on ZNIKNĄŁ, bo pulpit dostał
-    // nagłówek poziomu drugiego. Dowód i mechanizm: dwa testy niżej
-    // („drabina nagłówków...").
-    h.reports = [userReport()];
-    const { container } = await mountOverview();
-    await screen.findByText("Anna Przykładowa → Bogdan Zmyślony");
-    const violations = await axeViolations(container);
-    expect(violations.map((v) => v.id).sort(), summarize(violations)).toEqual(["button-name"]);
-    const byId = new Map(violations.map((v) => [v.id, v]));
-    // Dziesięć przełączników modułów plus lista TTL.
-    expect(byId.get("button-name")?.nodes).toHaveLength(11);
-  });
-
   /**
    * DEFEKT ZAMKNIĘTY, NIE WYCISZONY - `it`, nie `it.fails`.
    *
@@ -1071,124 +1056,38 @@ describe("pulpit społeczności - dostępność", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// DEFEKTY ZASTANE. Każdy `it.fails` ma obok KONTROLĘ DODATNIĄ, która opisuje
-// stan dzisiejszy: naprawa defektu zapali kontrolę i wymusi aktualizację obu.
-// ---------------------------------------------------------------------------
-
-describe("pulpit społeczności - defekty zastane", () => {
-  /**
-   * ZŁAMANY KONTRAKT: OPERACJA KASUJĄCA CUDZE WIADOMOŚCI IDZIE Z JEDNEGO
-   * KLIKNIĘCIA. „Wyczyść wygasłe wiadomości" woła `chat_purge_expired_messages`,
-   * czyli `DELETE FROM public.messages` w całym tenancie. Kasowania nie da się
-   * cofnąć, a przycisk stoi obok przycisku, który tylko rozsyła przypomnienia,
-   * i wygląda tak samo (oba `variant="outline"`, oba z ikoną).
-   *
-   * DOWÓD, że to niekonsekwencja, a nie decyzja: siostrzana trasa
-   * `admin.community.polls.tsx` przepuszcza kasowanie ankiety przez
-   * `confirm(t("adminCommunity.polls.delete"))`, a `admin.community.chat.tsx`
-   * przez pełne okno potwierdzenia z opisem zasięgu. Trzy panele tego samego
-   * modułu chronią operacje niszczące trzema różnymi sposobami, a jeden z nich
-   * to brak ochrony.
-   *
-   * OCZEKIWANY KONTRAKT: czyszczenie przechodzi przez potwierdzenie mówiące,
-   * czego dotyczy (jak przy kasowaniu konwersacji).
-   *
-   * Zapisane jako `it.fails`: naprawa wymaga zmiany pliku trasy i nowych kluczy
-   * i18n, a ten plik nie zmienia zachowania produkcyjnego.
-   */
-  it.fails("czyszczenie wygasłych wiadomości pyta o potwierdzenie", async () => {
-    confirmSpy.mockReturnValue(false);
+describe("pulpit społeczności - zadania instalacji", () => {
+  it("czyszczenie wygasłych wiadomości pyta o potwierdzenie", async () => {
+    h.confirm = false;
     await mountOverview();
     fireEvent.click(
       screen.getByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") }),
     );
-    expect(confirmSpy).toHaveBeenCalled();
+    await waitFor(() => expect(h.confirmCalls).toBe(1));
     expect(h.purgeCalls).toBe(0);
   });
 
-  it("kontrola dodatnia: dziś jedno kliknięcie kasuje BEZ pytania", async () => {
-    confirmSpy.mockReturnValue(false);
+  it("zadania instalacji widzi tylko administrator platformy", async () => {
+    h.platformAdmin = false;
     await mountOverview();
-    fireEvent.click(
-      screen.getByRole("button", { name: t("adminCommunity.overview.purgeExpiredMessages") }),
-    );
-    await waitFor(() => expect(h.purgeCalls).toBe(1));
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText(t("adminCommunity.overview.maintenanceActions"))).toBeNull();
   });
 
-  it("kontrola dodatnia: atrapa `confirm` DZIAŁA - siostrzana trasa ankiet ją wywołuje", () => {
-    // Bez tej kontroli `it.fails` wyżej dałoby się „spełnić" zepsutą atrapą
-    // (gdyby `confirm` nigdy nie był podmieniany, asercja też by padła).
-    // Tu dowodzimy, że wzorzec bramki potwierdzenia w tym module ISTNIEJE
-    // i wygląda dokładnie tak, jak zakłada `it.fails`.
-    const polls = readFileSync("src/routes/admin.community.polls.tsx", "utf8");
-    expect(polls).toMatch(/if \(confirm\(t\("adminCommunity\.polls\.delete"\)\)\)/);
-    const overview = readFileSync(ROUTE_FILE, "utf8");
-    expect(overview).not.toMatch(/confirm\(/);
-    // Atrapa jest podpięta i odpowiada - dowód, że asercja `toHaveBeenCalled`
-    // ma czym się zapalić.
-    expect(window.confirm("test")).toBe(true);
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-  });
-
-  /**
-   * ZŁAMANY KONTRAKT: ODMOWA ODCZYTU MODUŁÓW POKAZUJE FABRYKOWANY STAN
-   * „WŁĄCZONE". Kafelki liczb mają tu porządny kontrakt - `StatCard` robi
-   * `value ?? "-"`, więc brak danych nie udaje zera. Przełączniki modułów tego
-   * kontraktu NIE mają: `checked={modules?.chat_enabled ?? true}`. Gdy
-   * `fetchCommunityModules` odmówi (RLS, awaria), `modules` zostaje
-   * `undefined`, a operator widzi DZIESIĘĆ przełączników w stanie
-   * „włączone" - w tym `clubs_enabled`, który w bazie jest opt-in i domyślnie
-   * wyłączony, więc przynajmniej jeden z tych stanów jest na pewno kłamstwem.
-   *
-   * KONSEKWENCJA: to jest dokładnie ten sam błąd klasy, co „0 zamiast -" na
-   * kafelku. Administrator, który wyłączył czat, po awarii odczytu widzi
-   * „czat: włączony" i albo uzna, że ktoś mu zmienił ustawienia, albo kliknie,
-   * żeby „wyłączyć" - a klik jest zablokowany, więc nie dostanie nawet błędu.
-   * Ekran nie mówi ANI SŁOWA o tym, że ustawień nie udało się odczytać.
-   *
-   * OCZEKIWANY KONTRAKT: przy nieznanym stanie panel nie deklaruje żadnego -
-   * pokazuje komunikat o nieudanym odczycie (analogicznie do „-" na kafelku),
-   * a nie domyślne „włączone".
-   *
-   * Zapisane jako `it.fails`: naprawa wymaga zmiany pliku trasy i nowego klucza
-   * i18n, a ten plik nie zmienia zachowania produkcyjnego.
-   */
-  it.fails("odmowa odczytu modułów NIE pokazuje fabrykowanego stanu „włączone”", async () => {
+  it("odmowa odczytu modułów mówi o błędzie i nie pokazuje zmyślonego „włączone”", async () => {
     h.modulesFails = true;
     await mountOverview();
-    await waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(10));
-    const checked = screen
-      .getAllByRole("switch")
-      .filter((s) => s.getAttribute("aria-checked") === "true");
-    expect(checked).toEqual([]);
+    expect(
+      await screen.findByText(t("adminCommunity.overview.modulesLoadFailed")),
+    ).toBeInTheDocument();
+    const switches = screen.getAllByRole("switch");
+    expect(switches).toHaveLength(10);
+    for (const control of switches) {
+      expect(control).toHaveAttribute("aria-checked", "false");
+      expect(control).toBeDisabled();
+    }
   });
 
-  it("kontrola dodatnia: dziś odmowa daje dziewięć „włączone” i ani słowa o błędzie", async () => {
-    h.modulesFails = true;
-    await mountOverview();
-    await waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(10));
-    const checked = screen
-      .getAllByRole("switch")
-      .filter((s) => s.getAttribute("aria-checked") === "true");
-    // Dziewięć modułów „włączonych" plus kluby „wyłączone" - stan zmyślony
-    // przez zapasowe wartości w JSX, nie odczytany z bazy.
-    expect(checked).toHaveLength(9);
-    expect(toggleSwitch(t("adminCommunity.overview.discussionClubs"))).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
-    // Przełączniki są ZABLOKOWANE, więc operator nie dostanie nawet błędu
-    // z bazy, który powiedziałby mu, że coś jest nie tak.
-    expect(toggleSwitch(t("adminCommunity.overview.chat"))).toBeDisabled();
-    expect(h.toastError).toEqual([]);
-  });
-
-  it("kontrola dodatnia: kafelki W TYM SAMYM renderze robią to poprawnie", async () => {
-    // To jest dowód, że kontrakt „brak danych to nie jest stan" jest w tym
-    // pliku wykonalny i gdzie indziej wykonany - a więc `it.fails` wyżej opisuje
-    // niekonsekwencję, nie niemożliwość.
+  it("kafelki po nieudanym odczycie pokazują „-”, nie zero", async () => {
     h.modulesFails = true;
     h.statsFails = true;
     await mountOverview();
@@ -1196,17 +1095,7 @@ describe("pulpit społeczności - defekty zastane", () => {
     expect(statValue(t("adminCommunity.overview.conversations"))).toBe("-");
   });
 
-  /**
-   * ZŁAMANY KONTRAKT: ODMOWA ODCZYTU KOLEJKI ZGŁOSZEŃ WYGLĄDA JAK PUSTA
-   * KOLEJKA. `const reports = reportsQ.data ?? []` plus `reports.length === 0
-   * ? <p>Brak otwartych zgłoszeń.</p>` sprawia, że nieudany odczyt melduje
-   * moderatorowi „nie ma nic do zrobienia". Zgłoszenie użytkownika o nękaniu
-   * czeka wtedy w bazie, a panel mówi, że kolejka jest czysta.
-   *
-   * OCZEKIWANY KONTRAKT: `reportsQ.isError` ma własną gałąź z komunikatem
-   * o nieudanym odczycie.
-   */
-  it.fails("odmowa odczytu kolejki zgłoszeń NIE udaje pustej kolejki", async () => {
+  it("odmowa odczytu kolejki zgłoszeń NIE udaje pustej kolejki", async () => {
     h.reportsFails = true;
     await mountOverview();
     await waitFor(() => expect(h.reportsCalls.length).toBeGreaterThan(0));
@@ -1216,47 +1105,25 @@ describe("pulpit społeczności - defekty zastane", () => {
   });
 
   it("kontrola dodatnia: przy UDANYM pustym odczycie ten komunikat jest prawdą", async () => {
-    // Bez tej kontroli `it.fails` wyżej dałoby się „naprawić" przez usunięcie
-    // komunikatu o pustce - a wtedy panel przestałby mówić cokolwiek na
-    // poprawnie pustej kolejce.
     h.reports = [];
     await mountOverview();
     expect(await screen.findByText(t("adminCommunity.overview.noOpenReports"))).toBeInTheDocument();
   });
 
-  /**
-   * ZŁAMANY KONTRAKT: JEDENAŚCIE KONTROLEK BEZ NAZWY DOSTĘPNEJ.
-   * `Switch` z Radiksa renderuje `<button role="switch">`, a stojący obok napis
-   * jest zwykłym `<div>`, nie `<label htmlFor>` - przełącznik nie dostaje nawet
-   * `id`, więc nie ma czego wskazać. Lista TTL to `<button role="combobox">`,
-   * a rola `combobox` NIE bierze nazwy z treści (nazwa musi pochodzić od
-   * autora: `aria-label` albo `<label>`), więc widoczne „Bez limitu" w środku
-   * nie jest jej nazwą.
-   *
-   * KONSEKWENCJA: czytnik ekranu czyta „przełącznik, zaznaczony" dziesięć razy
-   * z rzędu, przy przełącznikach, które wyłączają CAŁE MODUŁY produktu dla
-   * wszystkich użytkowników tenanta.
-   *
-   * OCZEKIWANY KONTRAKT: każdy przełącznik i lista mają nazwę dostępną
-   * (`aria-label` albo `<Label htmlFor>` z `id` na kontrolce). Klucze i18n
-   * z etykietami już istnieją - naprawa nie potrzebuje nowych tłumaczeń.
-   */
-  it.fails("pulpit nie ma naruszeń axe", async () => {
+  it("pulpit nie ma naruszeń axe", async () => {
     const { container } = await mountOverview();
     await screen.findByText(t("adminCommunity.overview.moduleAvailability"));
     const violations = await axeViolations(container);
     expect(violations, summarize(violations)).toEqual([]);
   });
 
-  it("kontrola dodatnia: dziś żadna z jedenastu kontrolek nie ma nazwy", async () => {
+  it("każda z jedenastu kontrolek ma nazwę dostępną", async () => {
     await mountOverview();
     await screen.findByText(t("adminCommunity.overview.moduleAvailability"));
     const controls = [...screen.getAllByRole("switch"), ...screen.getAllByRole("combobox")];
     expect(controls).toHaveLength(11);
     for (const control of controls) {
-      expect(control.getAttribute("aria-label")).toBeNull();
-      expect(control.getAttribute("aria-labelledby")).toBeNull();
-      expect(control.getAttribute("title")).toBeNull();
+      expect(control).toHaveAccessibleName();
     }
   });
 

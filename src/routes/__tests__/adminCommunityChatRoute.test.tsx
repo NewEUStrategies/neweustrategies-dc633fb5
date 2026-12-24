@@ -69,6 +69,7 @@ const h = vi.hoisted(() => ({
   /** Purge czeka na zwolnienie - do dowodu o blokadzie przycisku. */
   purgeHolds: false,
   releasePurge: null as (() => void) | null,
+  confirm: true,
   deleteFails: false,
   softDeleteFails: false,
   toastSuccess: [] as string[],
@@ -76,6 +77,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
+vi.mock("@/lib/admin/platformAdmin", () => ({ usePlatformAdmin: () => h.auth.isSuperAdmin }));
+vi.mock("@/lib/appDialogs", () => ({ confirmDialog: async () => h.confirm }));
 
 vi.mock("@/lib/admin/community", () => ({
   fetchAdminConversations: async (params: { limit?: number; search?: string }) => {
@@ -124,6 +127,7 @@ import { Route } from "@/routes/admin.community.chat";
 /** Napisy panelu moderacji - ze SŁOWNIKA, nie z literałów w teście. */
 const chat = adminCommunityPl.adminCommunity.chat;
 const t = realT("pl");
+const purgeLabel = t("adminCommunity.overview.purgeExpiredMessages");
 
 const ROUTE_PATH = "/admin/community/chat";
 const ROUTE_FILE = "src/routes/admin.community.chat.tsx";
@@ -180,6 +184,7 @@ function rowTrashButton(title: string): HTMLElement {
 
 beforeEach(() => {
   h.auth = { isAdmin: true, isSuperAdmin: true };
+  h.confirm = true;
   h.listFails = false;
   h.messagesFail = false;
   h.conversations = [];
@@ -242,7 +247,7 @@ describe("moderacja czatu - sklejenie trasy i dostęp", () => {
     expect(
       screen.queryAllByRole("button", { name: chat.deleteConversation, hidden: true }),
     ).toEqual([]);
-    expect(screen.queryAllByRole("button", { name: chat.purge, hidden: true })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: purgeLabel, hidden: true })).toEqual([]);
   });
 
   it("administrator najemcy usuwa rozmowy, ale nie czyści całej instalacji", async () => {
@@ -251,7 +256,7 @@ describe("moderacja czatu - sklejenie trasy i dostęp", () => {
     await mountChat();
     await screen.findByText("Wątek administratora");
     expect(rowTrashButton("Wątek administratora")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: chat.purge })).toBeNull();
+    expect(screen.queryByRole("button", { name: purgeLabel })).toBeNull();
   });
 });
 
@@ -486,17 +491,11 @@ describe("moderacja czatu - czyszczenie wygasłych wiadomości", () => {
   it("purge woła bazę i mówi, ILE wyczyszczono", async () => {
     h.purgeCount = 3;
     await mountChat();
-    fireEvent.click(await screen.findByRole("button", { name: chat.purge }));
+    fireEvent.click(await screen.findByRole("button", { name: purgeLabel }));
     await waitFor(() => expect(h.purgeCalls).toBe(1));
     // Liczba jest treścią komunikatu, nie ozdobą: „wyczyszczono 0" i
     // „wyczyszczono 3000" to dwie różne informacje o stanie bazy.
-    //
-    // UWAGA: ta asercja mierzy LICZBĘ i to, że napis wychodzi ze słownika
-    // (i18next nie oddał gołego klucza) - NIE stwierdza, że rzeczownik w tym
-    // komunikacie jest poprawny. Nie jest; patrz `it.fails`
-    // „komunikat po purge liczy wiadomości, nie konwersacje" w sekcji
-    // „defekty zastane".
-    const oczekiwany = t("adminCommunity.chat.purged", { count: 3 });
+    const oczekiwany = t("adminCommunity.overview.purgedMessages", { count: 3 });
     await waitFor(() => expect(h.toastSuccess).toContain(oczekiwany));
     expect(oczekiwany).toContain("3");
   });
@@ -504,7 +503,7 @@ describe("moderacja czatu - czyszczenie wygasłych wiadomości", () => {
   it("przycisk purge jest zablokowany w trakcie mutacji - dwa kliki to dwa przebiegi", async () => {
     h.purgeHolds = true;
     await mountChat();
-    const purge = await screen.findByRole("button", { name: chat.purge });
+    const purge = await screen.findByRole("button", { name: purgeLabel });
     fireEvent.click(purge);
     await waitFor(() => expect(purge).toBeDisabled());
     fireEvent.click(purge);
@@ -518,39 +517,11 @@ describe("moderacja czatu - czyszczenie wygasłych wiadomości", () => {
 });
 
 describe("moderacja czatu - defekty zastane", () => {
-  /**
-   * ZŁAMANY KONTRAKT: komunikat po czyszczeniu liczy ZŁĄ JEDNOSTKĘ.
-   * Przycisk „Wyczyść" woła `purgeExpiredMessages`, czyli RPC
-   * `chat_purge_expired_messages`, które robi `DELETE FROM public.messages`
-   * i zwraca `ROW_COUNT` skasowanych WIADOMOŚCI (migracja
-   * `20260712214155_2c3c6a7f-7c8b-4219-b807-29be470358a3.sql:378-390`).
-   * Trasa podstawia tę liczbę pod klucz `adminCommunity.chat.purged`
-   * = „Wyczyszczono {{count}} konwersacje" (`admin.community.chat.tsx:90`).
-   * Operator czyta więc, że zniknęły 3 KONWERSACJE - czyli 3 całe wątki
-   * z uczestnikami - podczas gdy zniknęły 3 pojedyncze wiadomości. Na ekranie,
-   * którego drugi przycisk kasuje konwersacje kaskadowo, to nie jest literówka:
-   * to fałszywy raport o zasięgu operacji niszczącej.
-   *
-   * DOWÓD, że to pomyłka, a nie decyzja: TEN SAM `purgeExpiredMessages`
-   * w `src/routes/admin.community.index.tsx:86` jest opisany poprawnie kluczem
-   * `adminCommunity.overview.purgedMessages` = „Wyczyszczono {{count}}
-   * wiadomości". Dwa panele nazywają jedną operację sprzecznie.
-   *
-   * OCZEKIWANY KONTRAKT: komunikat liczy wiadomości - słownik ma już komplet
-   * form `purgedMessages_*`, więc naprawa to podmiana klucza w trasie, bez
-   * nowych tłumaczeń.
-   *
-   * Zapisane jako `it.fails`, bo naprawa wymaga zmiany pliku trasy, a ten test
-   * nie zmienia zachowania produkcyjnego. Po naprawie ten test zacznie
-   * przechodzić (czyli `it.fails` zgaśnie) - wtedy należy go zamienić
-   * na zwykłe `it` i poprawić asercję w teście „purge woła bazę i mówi, ILE
-   * wyczyszczono".
-   */
-  it.fails("komunikat po purge liczy wiadomości, nie konwersacje", async () => {
-    h.purgeCount = 3;
+  it("rezygnacja w oknie potwierdzenia niczego nie kasuje", async () => {
+    h.confirm = false;
     await mountChat();
-    fireEvent.click(await screen.findByRole("button", { name: chat.purge }));
-    await waitFor(() => expect(h.toastSuccess).toHaveLength(1));
-    expect(h.toastSuccess[0]).toBe(t("adminCommunity.overview.purgedMessages", { count: 3 }));
+    fireEvent.click(await screen.findByRole("button", { name: purgeLabel }));
+    await Promise.resolve();
+    expect(h.purgeCalls).toBe(0);
   });
 });

@@ -121,6 +121,7 @@ export function ClubCreateDialog({
     setLayout("list");
     setPlanTier(DEFAULT_CLUB_PLAN_TIER);
     setCover("");
+    setTopic(null);
     setSlugConflict(null);
   }, [open]);
 

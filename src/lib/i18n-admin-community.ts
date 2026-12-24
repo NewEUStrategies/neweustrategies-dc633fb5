@@ -138,7 +138,6 @@ export const adminCommunityPl = {
       allConversationsDatabaseWith:
         "Widok wszystkich konwersacji w bazie z możliwością usuwania i ukrywania wiadomości.",
       searchPreview: "Szukaj w treści…",
-      purge: "Purge",
       loading: "Ładowanie…",
       noConversations: "Brak konwersacji.",
       directChat: "Konwersacja 1:1",
@@ -156,12 +155,13 @@ export const adminCommunityPl = {
         "Ta akcja usunie konwersację wraz ze wszystkimi wiadomościami i uczestnikami. Operacja jest nieodwracalna.",
       cancel: "Anuluj",
       delete: "Usuń",
-      purged_one: "Wyczyszczono {{count}} konwersację",
-      purged_few: "Wyczyszczono {{count}} konwersacje",
-      purged_many: "Wyczyszczono {{count}} konwersacji",
-      purged_other: "Wyczyszczono {{count}} konwersacji",
+    },
+    memberPicker: {
+      loadFailed: "Nie udało się wyszukać członków. Spróbuj ponownie.",
     },
     verificationDomains: {
+      loading: "Wczytywanie domen...",
+      loadFailed: "Nie udało się wczytać domen. Odśwież stronę.",
       noMembershipGrant: "Bez nadania planu",
       domainSaved: "Domena zapisana",
       couldNotSaveDomain: "Nie udało się zapisać domeny",
@@ -243,6 +243,10 @@ export const adminCommunityPl = {
       acceptance: "Skuteczność (%)",
       connectedMembers: "Członkowie z siecią",
       userReports: "Zgłoszenia użytkowników",
+      modulesLoadFailed:
+        "Nie udało się wczytać ustawień modułów. Odśwież stronę - przełączniki poniżej nie pokazują stanu z bazy.",
+      reportsLoadFailed: "Nie udało się wczytać zgłoszeń. Odśwież stronę.",
+      reportsLoading: "Wczytywanie zgłoszeń...",
       noOpenReports: "Brak otwartych zgłoszeń.",
       reportedMessage: "Zgłoszona wiadomość",
       reportedMessageSentAt: "Wysłano: {{date}}",
@@ -259,6 +263,10 @@ export const adminCommunityPl = {
       ttl24h: "24 godziny",
       ttl7d: "7 dni",
       ttl90d: "90 dni",
+      purgeConfirmTitle: "Wyczyścić wygasłe wiadomości?",
+      purgeConfirmBody:
+        "Znikną na stałe wiadomości, którym minął termin ważności. Tej operacji nie można cofnąć.",
+      purgeConfirmAction: "Wyczyść",
       purgedMessages_one: "Wyczyszczono {{count}} wiadomość",
       purgedMessages_few: "Wyczyszczono {{count}} wiadomości",
       purgedMessages_many: "Wyczyszczono {{count}} wiadomości",
@@ -497,7 +505,6 @@ export const adminCommunityEn = {
       allConversationsDatabaseWith:
         "All conversations in the database with the ability to delete or hide messages.",
       searchPreview: "Search preview…",
-      purge: "Purge",
       loading: "Loading…",
       noConversations: "No conversations.",
       directChat: "Direct chat",
@@ -515,10 +522,13 @@ export const adminCommunityEn = {
         "This will remove the conversation with every message and participant. Irreversible.",
       cancel: "Cancel",
       delete: "Delete",
-      purged_one: "Purged {{count}} conversation",
-      purged_other: "Purged {{count}} conversations",
+    },
+    memberPicker: {
+      loadFailed: "Could not search the members. Try again.",
     },
     verificationDomains: {
+      loading: "Loading domains...",
+      loadFailed: "Could not load the domains. Refresh the page.",
       noMembershipGrant: "No membership grant",
       domainSaved: "Domain saved",
       couldNotSaveDomain: "Could not save the domain",
@@ -599,6 +609,10 @@ export const adminCommunityEn = {
       acceptance: "Acceptance (%)",
       connectedMembers: "Connected members",
       userReports: "User reports",
+      modulesLoadFailed:
+        "Could not load the module settings. Refresh the page - the switches below do not show the saved state.",
+      reportsLoadFailed: "Could not load the reports. Refresh the page.",
+      reportsLoading: "Loading reports...",
       noOpenReports: "No open reports.",
       reportedMessage: "Reported message",
       reportedMessageSentAt: "Sent: {{date}}",
@@ -615,6 +629,10 @@ export const adminCommunityEn = {
       ttl24h: "24 hours",
       ttl7d: "7 days",
       ttl90d: "90 days",
+      purgeConfirmTitle: "Purge expired messages?",
+      purgeConfirmBody:
+        "Messages past their expiry date will be removed for good. This cannot be undone.",
+      purgeConfirmAction: "Purge",
       purgedMessages_one: "Purged {{count}} message",
       purgedMessages_other: "Purged {{count}} messages",
       remindersDispatched_one: "Dispatched {{count}} reminder",

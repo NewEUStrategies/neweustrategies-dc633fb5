@@ -353,6 +353,16 @@ export function visibleVocabValues(
   );
 }
 
+/** Wartości osi widoczne pod filtrem - ta sama reguła, której używa jej wiersz. */
+export function catalogAxisValues(
+  axis: CatalogVocabAxis,
+  translate: (key: string) => string,
+  query: string,
+): readonly CatalogVocabValue[] {
+  const rows = axis.values.map((value) => ({ value, label: translate(`${axis.prefix}.${value}`) }));
+  return visibleVocabValues(translate(axis.labelKey), rows, query);
+}
+
 /** Kod odmowy zostaje, gdy filtr trafia w SAM KOD albo w jego zdanie. */
 export function catalogCodeMatches(code: string, sentence: string, query: string): boolean {
   return (

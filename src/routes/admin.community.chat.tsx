@@ -27,7 +27,6 @@ import {
   deleteConversation,
   fetchAdminConversations,
   fetchConversationMessages,
-  purgeExpiredMessages,
   softDeleteMessage,
   type ConversationListItem,
 } from "@/lib/admin/community";
@@ -87,15 +86,6 @@ function AdminCommunityChat() {
     onError: () => toast.error(t("adminCommunity.chat.failed")),
   });
 
-  const purgeM = useMutation({
-    mutationFn: purgeExpiredMessages,
-    onSuccess: (count) => {
-      qc.invalidateQueries({ queryKey: ["admin-community-conversations"] });
-      toast.success(t("adminCommunity.chat.purged", { count }));
-    },
-    onError: () => toast.error(t("adminCommunity.chat.failed")),
-  });
-
   const rows = conversationsQ.data ?? [];
 
   return (
@@ -114,7 +104,11 @@ function AdminCommunityChat() {
             placeholder={t("adminCommunity.chat.searchPreview")}
             className="w-[240px]"
           />
-          <PurgeExpiredMessagesButton pending={purgeM.isPending} onPurge={() => purgeM.mutate()} />
+          <PurgeExpiredMessagesButton
+            onPurged={() =>
+              void qc.invalidateQueries({ queryKey: ["admin-community-conversations"] })
+            }
+          />
         </div>
       </header>
 

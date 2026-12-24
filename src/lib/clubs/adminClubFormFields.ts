@@ -158,7 +158,7 @@ export function clubGeneralFieldsIn(group: ClubGeneralFieldGroup): readonly Club
  * `it.fails` w `ClubGeneralTab.test.tsx` - naprawa wymaga NOWEGO klucza i18n
  * w PL i EN, czyli zmiany treści, nie przeniesienia kodu.
  */
-export const CLUB_SLUG_CHANGED_WARNING_KEY = "adminClubs.fields.slugHint";
+export const CLUB_SLUG_CHANGED_WARNING_KEY = "adminClubs.fields.slugChangedWarning";
 
 /**
  * Łatka wersji roboczej z pola tekstowego. Slug jedzie przez normalizację,

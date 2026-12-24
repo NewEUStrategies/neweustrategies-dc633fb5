@@ -210,7 +210,6 @@ vi.mock("@tanstack/react-start", async () => {
   const { reactStartMock } = await import("@/test/serverFnChain");
   return {
     ...reactStartMock(),
-    createMiddleware: () => ({ server: () => ({}) }),
     useServerFn:
       () =>
       async ({ data }: { data: { registrationId: string; notice: string } }) => {
@@ -222,7 +221,7 @@ vi.mock("@tanstack/react-start", async () => {
       },
   };
 });
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({ requireStepUp: {} }));
 
 vi.mock("@/components/ui/button", () => ({
   buttonVariants: () => "",

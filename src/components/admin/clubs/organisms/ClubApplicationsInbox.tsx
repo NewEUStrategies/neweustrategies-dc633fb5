@@ -239,6 +239,10 @@ export function ClubApplicationsInbox({
           <p className="py-6 text-sm text-muted-foreground">
             {t("adminClubs.applications.loading")}
           </p>
+        ) : listQuery.isError ? (
+          <p role="alert" className="py-6 text-sm text-destructive">
+            {t("adminClubs.applications.error")}
+          </p>
         ) : rows.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">{t("adminClubs.applications.empty")}</p>
         ) : (

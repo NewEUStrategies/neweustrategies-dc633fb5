@@ -113,6 +113,27 @@ export function CoachmarkTour({ controller }: { controller: TourController }) {
     if (cardRef.current) setCardH(cardRef.current.offsetHeight);
   }, [currentStep, rect]);
 
+  // Zamknięcie oddaje fokus tam, gdzie był - bez tego spadał na `body` i praca
+  // z klawiatury zaczynała się od początku panelu.
+  useEffect(() => {
+    if (!active) return;
+    const previous = document.activeElement;
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [active]);
+
+  // Nakładka zasłania stronę, więc fokus nie może wyjść pod szybę.
+  useEffect(() => {
+    if (!active) return;
+    const keepInside = (event: FocusEvent) => {
+      const card = cardRef.current;
+      if (card && event.target instanceof Node && !card.contains(event.target)) card.focus();
+    };
+    document.addEventListener("focusin", keepInside);
+    return () => document.removeEventListener("focusin", keepInside);
+  }, [active]);
+
   // Esc dismisses; arrows navigate; focus the card on open.
   useEffect(() => {
     if (!active) return;

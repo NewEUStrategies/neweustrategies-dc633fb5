@@ -12,6 +12,7 @@ import "@/lib/i18n-admin-team-media";
 // Wynik wysyłki tłumaczy `invitationErrorKey` - klucze idą do `t()` dynamicznie,
 // więc nakładka `adminUsers` jest importowana wprost.
 import "@/lib/i18n-admin-users";
+import { fileExtension } from "@/lib/media/upload";
 import { adminActionErrorText } from "@/lib/admin/adminActionErrors";
 import { invitationErrorKey } from "@/lib/admin/invitationErrors";
 import { toast } from "sonner";
@@ -139,6 +140,10 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
     setCompanyQuery("");
     setCompanyId(null);
     setJobTitle("");
+    // Rola wraca do domyślnej: `admin` z poprzedniego zaproszenia dawał pełne
+    // uprawnienia następnej osobie, choć formularz wyglądał na pusty.
+    setRole("author");
+    setMode("magic_link");
     setAutoAccept(true);
     setEmailLang("pl");
   };
@@ -154,7 +159,7 @@ export function InviteUserDialog({ open, onOpenChange, onDone }: Props) {
     }
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const ext = fileExtension(file.name, "png");
       const path = `${tenantId}/invites/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const { error } = await supabase.storage
         .from("media")

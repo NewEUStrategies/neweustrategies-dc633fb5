@@ -104,7 +104,6 @@ vi.mock("@tanstack/react-start", async () => {
   const { reactStartMock } = await import("@/test/serverFnChain");
   return {
     ...reactStartMock(),
-    createMiddleware: () => ({ server: () => ({}) }),
     useServerFn: () => async (input: { data: { applicationId: string; status: string } }) => {
       h.notifyCalls.push(input);
       if (h.notifyRejects !== null) throw h.notifyRejects;
@@ -112,7 +111,7 @@ vi.mock("@tanstack/react-start", async () => {
     },
   };
 });
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({ requireStepUp: {} }));
 vi.mock("@/components/atoms/FormSelect", () => ({
   FormSelect: ({
     value,
@@ -344,21 +343,16 @@ describe("stany skrzynki", () => {
     expect(screen.getByRole("tab")).toHaveAttribute("aria-selected", "true");
   });
 
-  it.fails(
-    "AWARIA RPC listy powinna mieć własny komunikat, a nie wyglądać jak pusta skrzynka",
-    async () => {
-      clubRpc.setData(SPECS, []);
-      clubRpc.setData(COUNTS, []);
-      clubRpc.setError(LIST, "permission denied for function admin_club_applications_list");
-      await zamontuj();
-      await waitFor(() =>
-        expect(screen.getByText("adminClubs.applications.empty")).toBeInTheDocument(),
-      );
-      // Skrzynka po odmowie bazy mówi dokładnie to samo, co skrzynka pusta -
-      // redakcja nie ma jak odróżnić „nie ma zgłoszeń” od „nie mam dostępu”.
-      expect(screen.queryByText("adminClubs.applications.error")).toBeInTheDocument();
-    },
-  );
+  it("awaria RPC listy ma własny komunikat i nie wygląda jak pusta skrzynka", async () => {
+    clubRpc.setData(SPECS, []);
+    clubRpc.setData(COUNTS, []);
+    clubRpc.setError(LIST, "permission denied for function admin_club_applications_list");
+    await zamontuj();
+    await waitFor(() =>
+      expect(screen.getByText("adminClubs.applications.error")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("adminClubs.applications.empty")).toBeNull();
+  });
 });
 
 // --- 2. zakładki i filtry --------------------------------------------------

@@ -7,6 +7,7 @@
 // media bucket and remain accessible via the standard public URL.
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fileExtension } from "@/lib/media/upload";
 import { brandedMediaUrl, mediaRenderUrl } from "@/lib/media/publicUrl";
 import { useRequiredTenant } from "@/hooks/useAuth";
 import { Input } from "@/components/ui/input";
@@ -89,7 +90,7 @@ export function CoverImagePicker({
         .getSession()
         .then((r) => ({ data: { user: r.data.session?.user ?? null } }));
       const uid = userData.user?.id ?? "anon";
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const ext = fileExtension(file.name, "png");
       const path = `${tenantId}/${uid}/${folder}/${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 8)}.${ext}`;

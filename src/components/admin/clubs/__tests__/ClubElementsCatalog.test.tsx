@@ -396,7 +396,7 @@ describe("szukanie", () => {
     expect(wartosci("vocab")).toHaveLength(CATALOG_SECTION_SIZE.vocab);
   });
 
-  it.fails("trafienie w SŁOWNIKU nie powinno ogłaszać pustki w całym katalogu", () => {
+  it("trafienie w SŁOWNIKU nie ogłasza pustki w całym katalogu", () => {
     szukaj("chatham");
     // Wartość jest na ekranie…
     expect(within(sekcja("vocab")).getByText("chatham")).toBeInTheDocument();
@@ -451,7 +451,7 @@ describe("szukanie", () => {
     expect(within(macierz).getByText("clubElements.matrix.capability")).toBeInTheDocument();
   });
 
-  it.fails("karta słownika BEZ ANI JEDNEGO widocznego wiersza nadal renderuje pustą ramkę", () => {
+  it("karta słownika BEZ ANI JEDNEGO widocznego wiersza nie renderuje pustej ramki", () => {
     szukaj("zzz");
     // `ClubInboxCatalogVocabCard` sprawdza `children.every(child => child === null)`,
     // ale `children` to ELEMENTY Reacta (obiekty zawsze prawdziwe), a nie ich
