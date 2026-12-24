@@ -1,6 +1,7 @@
 -- pgTAP: rejestr zgód newslettera idzie za stanem zapisu, a decyzje personelu zostawiają wpis
 -- (migracje 20261224104100_newsletter_consent_log_follows_status.sql
---  i 20261224104200_staff_consent_grant_with_evidence.sql).
+--  20261224104200_staff_consent_grant_with_evidence.sql,
+--  20261224104400_suppression_release_restores_with_evidence.sql).
 --
 -- Defekt: każdy INSERT subskrybenta - także oczekującego i wypisanego - dawał wpis „tak";
 -- „Przywróć" i zbiorcze „Zgoda: TAK" w CRM nie dawały wpisu wcale.
@@ -8,7 +9,7 @@
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(19);
+SELECT plan(23);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 INSERT INTO public.tenants (id, slug, name) VALUES
@@ -123,6 +124,21 @@ SELECT ok(
   AND NOT has_function_privilege('anon', 'public.crm_leads_marketing_consent_grant(uuid[])', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.newsletter_subscriber_staff_restore(uuid)', 'EXECUTE'),
   'oba RPC: panel tak, anonim nie');
+
+-- Zdjęcie blokady z zaznaczonym „przywróć na listę".
+INSERT INTO public.newsletter_subscribers (id, tenant_id, email, language, source, status, unsubscribed_at) VALUES
+  ('c4b00000-0000-4000-8000-0000000000e1', 'c4b00000-0000-4000-8000-0000000000a0', 'blokada@cr-cons.test', 'pl', 'test', 'unsubscribed', now());
+INSERT INTO public.email_suppressions (id, tenant_id, email, reason, source) VALUES
+  ('c4b00000-0000-4000-8000-0000000000e2', 'c4b00000-0000-4000-8000-0000000000a0', 'blokada@cr-cons.test', 'manual', 'manual');
+SELECT is(pg_temp.jako('c4b00000-0000-4000-8000-000000000001',
+  $$SELECT public.email_suppression_release('c4b00000-0000-4000-8000-0000000000e2', true)->>'resubscribed'$$), 'true',
+  'zdjęcie blokady przywraca na listę');
+SELECT is((SELECT status::text FROM public.newsletter_subscribers WHERE id = 'c4b00000-0000-4000-8000-0000000000e1'),
+  'subscribed', 'osoba jest znów zapisana');
+SELECT is(pg_temp.wpisy('blokada@cr-cons.test'), 1, 'przywrócenie zostawia jeden wpis w rejestrze');
+SELECT is(pg_temp.jako('c4b00000-0000-4000-8000-000000000001',
+  $$SELECT public.email_suppression_release('c4b00000-0000-4000-8000-0000000000e2', true)->>'resubscribed'$$), 'false',
+  'nikogo do przywrócenia: odpowiedź nie twierdzi, że ktoś wrócił');
 
 SELECT * FROM finish();
 ROLLBACK;
