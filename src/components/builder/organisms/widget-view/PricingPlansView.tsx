@@ -10,6 +10,7 @@ import { billingKeys } from "@/lib/billing/keys";
 import { fetchActivePlans } from "@/lib/billing/queries";
 import { formatMoney, planBadge, planFeatures, planName } from "@/lib/billing/types";
 import type { AccessPlan } from "@/lib/billing/types";
+import { planGridClass } from "@/lib/content-model/planGrid";
 
 export interface PricingPlansViewProps {
   lang: "pl" | "en";
@@ -61,7 +62,7 @@ export function PricingPlansView({
 
   if (plansQ.isLoading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+      <div className={planGridClass(3)} aria-busy="true">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-64 animate-pulse rounded-lg border border-border bg-muted/40" />
         ))}
@@ -80,7 +81,7 @@ export function PricingPlansView({
   const cta = ctaLabel?.trim() || (lang === "pl" ? "Wybierz" : "Choose");
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className={planGridClass(plans.length)}>
       {plans.map((p) => {
         const features = planFeatures(p, lang);
         const badge = planBadge(p, lang);

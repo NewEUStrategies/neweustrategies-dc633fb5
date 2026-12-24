@@ -26,6 +26,7 @@ import { useMyInterests } from "@/hooks/useInterests";
 import { TopicsDroplist, useInterestGroups } from "@/components/interests/TopicsDroplist";
 import { useNewsletterFieldLabelsFrom } from "@/lib/newsletter/newsletterFieldLabels";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
+import { surfaceInkCss, themedCss } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
 import {
   CustomFieldsRenderer,
@@ -601,9 +602,6 @@ export function JoinUsForm({
   const phCompany = fieldLabels.label("company", companyPlaceholder);
   const phCountry = fieldLabels.label("country", countryPlaceholder);
 
-  // Kontener: domyślnie `bg-card` (global colors); gdy operator ustawi
-  // `bgLight`/`bgDark` (w tym "transparent") - drop `bg-card` i użyj CSS
-  // vars ze scoped <style> poniżej.
   // Kontener: domyślnie tło przezroczyste (formularz "siedzi" na tle strony /
   // sekcji). Operator może w każdej chwili nadpisać `bgLight` / `bgDark`
   // (np. `var(--card)` żeby wrócić do global colors, dowolny hex, gradient).
@@ -635,10 +633,15 @@ export function JoinUsForm({
     consentSize: consentPx,
     iconSize,
   });
+  // Puste tło jasne zostaje przezroczyste, a puste ciemne jest takie jak jasne.
+  const light = bgLight || "transparent";
+  const dark = bgDark || light;
+  const shell = `[data-jus-id="${jusId}"]`;
   const bgCss = hasCustomBg
-    ? `[data-jus-id="${jusId}"]{background:${bgLight || "var(--card)"} !important;}` +
-      `.dark [data-jus-id="${jusId}"]{background:${bgDark || bgLight || "var(--card)"} !important;}`
+    ? themedCss(shell, `background:${light} !important;`, `background:${dark} !important;`) +
+      surfaceInkCss(shell, light, dark)
     : "";
+  const shellProps = { "data-jus-id": jusId, "data-own-color": hasCustomBg ? "" : undefined };
   const bgStyleTag = bgCss || sizeCss ? <style>{bgCss + sizeCss}</style> : null;
 
   // Nagłówek musi mieć id UNIKALNE w dokumencie - dwa widgety "Dołącz do nas"
@@ -684,7 +687,7 @@ export function JoinUsForm({
 
   if (state === "ok") {
     return (
-      <section data-jus-id={jusId} className={cn(containerCls, className)} aria-live="polite">
+      <section {...shellProps} className={cn(containerCls, className)} aria-live="polite">
         {bgStyleTag}
         <div className="flex items-center gap-3 text-foreground">
           <Check
@@ -989,11 +992,7 @@ export function JoinUsForm({
 
   if (variant === "split") {
     return (
-      <section
-        data-jus-id={jusId}
-        className={cn(containerCls, className)}
-        aria-labelledby={headingId}
-      >
+      <section {...shellProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
         {bgStyleTag}
         {disabledNotice && <div className="md:col-span-2">{disabledNotice}</div>}
         <div>
@@ -1035,11 +1034,7 @@ export function JoinUsForm({
       "linear-gradient(135deg, color-mix(in oklab, var(--color-brand, #2563eb) 90%, transparent) 0%, color-mix(in oklab, var(--color-brand, #2563eb) 40%, #141414) 100%)";
     const overlayAlpha = Math.min(100, Math.max(0, imageOverlay)) / 100;
     return (
-      <section
-        data-jus-id={jusId}
-        className={cn(containerCls, className)}
-        aria-labelledby={headingId}
-      >
+      <section {...shellProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
         {bgStyleTag}
         {disabledNotice && <div className="md:col-span-2 p-4">{disabledNotice}</div>}
         {/* Lewa kolumna: obraz + gradient fallback + overlay + kontent tekstowy.
@@ -1123,11 +1118,7 @@ export function JoinUsForm({
   }
 
   return (
-    <section
-      data-jus-id={jusId}
-      className={cn(containerCls, className)}
-      aria-labelledby={headingId}
-    >
+    <section {...shellProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
       {bgStyleTag}
       {disabledNotice}
       <h3

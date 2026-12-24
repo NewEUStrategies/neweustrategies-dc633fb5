@@ -5,6 +5,7 @@
 // animacja, autoplay, skala aktywnej pozycji) są w pełni zsynchronizowane
 // z rendererem - zmiana w panelu widoczna jest natychmiast w podglądzie.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { BRAND, BRAND_INK, inkOn } from "@/lib/a11y/contrast";
 import type { WidgetNode, WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
@@ -215,9 +216,10 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
           const label = loc(it as Record<string, unknown>, "label", lang) || `#${i + 1}`;
 
           const bg = isActive ? activeBg || "var(--primary)" : itemBg || "var(--card)";
+          // Bez wybranego koloru ikona i podpis same dobierają się do własnego tła.
           const fg = isActive
-            ? activeColor || "var(--primary-foreground)"
-            : itemColor || "var(--primary)";
+            ? activeColor || inkOn(activeBg, BRAND_INK) || "var(--primary-foreground)"
+            : itemColor || inkOn(itemBg, BRAND) || "var(--primary)";
 
           const btnStyle: CSSProperties = {
             position: "absolute",
@@ -277,6 +279,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
                 href={href}
                 style={btnStyle}
                 data-icon-inherit=""
+                data-own-surface=""
                 className={commonCls}
                 onClick={handleActivate}
                 {...hoverHandlers}
@@ -292,6 +295,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
               type="button"
               style={btnStyle}
               data-icon-inherit=""
+              data-own-surface=""
               className={commonCls}
               onClick={handleActivate}
               {...hoverHandlers}

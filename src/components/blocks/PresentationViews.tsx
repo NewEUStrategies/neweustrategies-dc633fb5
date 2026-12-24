@@ -10,6 +10,7 @@ import { useRevealOnScroll, type RevealState } from "@/hooks/useRevealOnScroll";
 import { AppLink } from "@/components/atoms/AppLink";
 import { Star, Check, ChevronRight } from "lucide-react";
 import { clampAnimationMs, STATS_COUNTER_DURATION_RANGE } from "@/lib/blocks/animationRanges";
+import { planGridClass } from "@/lib/content-model/planGrid";
 import { blockIcon } from "./blockIcons";
 import { BlockSliderArrow } from "./BlockSliderArrow";
 import "@/lib/i18n-public";
@@ -414,19 +415,6 @@ function parsePlans(raw: Json[] | undefined): PricingPlanLite[] {
     .filter(hasContent);
 }
 
-/**
- * Kolumny siatki cennika jako PEŁNE literały. Tailwind generuje tylko klasy,
- * które znajdzie dosłownie w źródłach - `md:grid-cols-${n}` składane w runtime
- * działało wyłącznie dlatego, że te same klasy przypadkiem stały gdzieś
- * indziej w kodzie; ich usunięcie tam po cichu łamałoby cennik.
- */
-const PRICING_COLS_CLS: Record<number, string> = {
-  1: "md:grid-cols-1",
-  2: "md:grid-cols-2",
-  3: "md:grid-cols-3",
-  4: "md:grid-cols-4",
-};
-
 interface PricingProps {
   plans?: Json[];
   lang?: Lang;
@@ -437,9 +425,8 @@ export function PricingTableView({ plans, lang = "pl", cls }: PricingProps) {
   const { t } = useTranslation();
   const parsed = useMemo(() => parsePlans(plans), [plans]);
   if (parsed.length === 0) return null;
-  const colsCls = PRICING_COLS_CLS[Math.min(parsed.length, 4)];
   return (
-    <div className={`grid gap-4 ${colsCls} ${cls ?? ""}`}>
+    <div className={`${planGridClass(parsed.length)} ${cls ?? ""}`}>
       {parsed.map((p, idx) => {
         const featured = p.featured;
         return (

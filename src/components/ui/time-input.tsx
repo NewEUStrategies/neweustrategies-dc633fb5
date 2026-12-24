@@ -119,6 +119,7 @@ export const TimeInput = React.forwardRef<HTMLInputElement, TimeInputProps>(func
       <PopoverAnchor asChild>
         <div
           ref={anchorRef}
+          data-own-surface=""
           className={cn("platform-date-input platform-time-input relative min-w-0", className)}
         >
           <input

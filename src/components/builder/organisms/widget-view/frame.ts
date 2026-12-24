@@ -41,6 +41,38 @@ export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
   "video",
   "web-stories-carousel",
 ]);
+/**
+ * Widgety z własną ramką, siatką albo listą. Bez wybranego wyrównania zajmują całą kolumnę.
+ * Zwinięte do najdłuższego napisu dawały w sąsiednich kolumnach kafelki nierównej szerokości,
+ * a wezwanie do działania nie miało czym oddalić przycisku od tekstu. Wyrównanie wybrane
+ * w widgecie albo w kolumnie dalej zwęża je do treści i przesuwa.
+ */
+export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
+  "chart",
+  "contact",
+  "contact-form",
+  "cta",
+  "dark-featured-card",
+  "donations",
+  "event-list",
+  "event-schedule",
+  "feature-compare",
+  "feature-indicator",
+  "feature-network",
+  "feature-risk-matrix",
+  "feature-sankey",
+  "feature-sources",
+  "feature-timeline",
+  "hot-topic-bar",
+  "join-us",
+  "meeting-booking",
+  "podcast-latest",
+  "pricing",
+  "purchase-confirmation",
+  "rated-list",
+  "speakers",
+  "testimonial",
+]);
 /** Kadr bierze szerokość z ramki, a wysokość z własnych proporcji. */
 export const MEDIA_WIDGETS: ReadonlySet<string> = new Set([
   "image",

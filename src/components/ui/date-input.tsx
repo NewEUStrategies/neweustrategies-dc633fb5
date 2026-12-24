@@ -119,7 +119,11 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(func
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <div ref={anchorRef} className={cn("platform-date-input relative min-w-0", className)}>
+        <div
+          ref={anchorRef}
+          data-own-surface=""
+          className={cn("platform-date-input relative min-w-0", className)}
+        >
           <input
             ref={setInputRef}
             type={type}

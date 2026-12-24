@@ -112,7 +112,7 @@ export function ReviewBlockView({
                   <span className="font-medium text-foreground">{c.label}</span>
                   <span className="tabular-nums text-muted-foreground">{c.score.toFixed(1)}</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                <div className="h-1.5 rounded-full bg-foreground/10 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${colorForScore(c.score / scale)}`}
                     style={{ width: `${pct}%` }}

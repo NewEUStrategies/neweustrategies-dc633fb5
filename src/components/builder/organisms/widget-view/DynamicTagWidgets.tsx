@@ -608,7 +608,7 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
       role="search"
       className="flex items-stretch gap-2 w-full max-w-xl"
     >
-      <div className="relative flex-1">
+      <div className="relative flex-1" data-own-surface="">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
         <input
           type="search"

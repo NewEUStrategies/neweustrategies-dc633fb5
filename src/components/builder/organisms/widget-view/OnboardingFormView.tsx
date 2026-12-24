@@ -403,7 +403,7 @@ export function OnboardingFormView({
                 key={id}
                 className={cn(
                   "h-1 flex-1 rounded-[6px] transition-colors",
-                  i <= step ? "bg-[var(--ob-accent,var(--color-primary))]" : "bg-muted",
+                  i <= step ? "bg-[var(--ob-accent,var(--color-primary))]" : "bg-foreground/10",
                 )}
               />
             ))}

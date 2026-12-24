@@ -269,7 +269,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
             </div>
           )}
         </div>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-muted">
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-foreground/10">
           <div
             className="h-full rounded-full bg-primary transition-all duration-700"
             style={{
@@ -412,7 +412,7 @@ export function DonationsWidgetView(props: DonationsWidgetProps) {
           </div>
           {goalCents > 0 && (
             <div className="mt-4 max-w-sm">
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-2 overflow-hidden rounded-full bg-foreground/10">
                 <div
                   className="h-full rounded-full bg-primary transition-all duration-700"
                   style={{

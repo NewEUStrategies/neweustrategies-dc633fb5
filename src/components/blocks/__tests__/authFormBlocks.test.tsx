@@ -315,6 +315,12 @@ describe("login-form: przełączniki naprawdę ukrywają pola", () => {
     expect(pwToggleVisible()).toBe(false);
   });
 
+  it("przycisk pokaż hasło leży na polu i razem z nim wraca do kolorów strony", () => {
+    login();
+    const toggle = screen.getByRole("button", { name: "authForms.showPassword" });
+    expect(toggle.closest("[data-own-surface]")?.querySelector("input")).toBeTruthy();
+  });
+
   it("ukrywa link rejestracji (boolean i legacy string)", () => {
     login({ showRegister: false });
     expect(registerVisible()).toBe(false);

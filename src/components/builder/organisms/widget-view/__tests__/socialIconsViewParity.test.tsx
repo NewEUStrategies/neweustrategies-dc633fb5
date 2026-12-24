@@ -110,11 +110,17 @@ describe("social-icons - stan spoczynku nie zależy od tokenu widgetu", () => {
         ...paint({ ...LINKS, layout: "list", ...content }, false).querySelectorAll<HTMLElement>(
           `.${SB_CHIP}`,
         ),
-      ].map(({ style }) => ({ ink: style.color, tile: style.backgroundColor }));
+      ].map(({ style, dataset }) => ({
+        ink: style.color,
+        tile: style.backgroundColor,
+        surface: dataset.ownSurface,
+      }));
     expect(tiles({ bgMode: "contrast" })).toHaveLength(4);
-    for (const { ink, tile } of tiles({ bgMode: "contrast" })) {
+    for (const { ink, tile, surface } of tiles({ bgMode: "contrast" })) {
       expect(tile).toBe("var(--foreground)");
       expect(ink).toBe("var(--background)");
+      // W sekcji z własnym kolorem kafelek i ikona trzymają kolory strony.
+      expect(surface).toBe("");
     }
     // Własny wybór koloru ikony wygrywa z dopasowaniem do kafelka.
     for (const { ink } of tiles({
@@ -123,6 +129,16 @@ describe("social-icons - stan spoczynku nie zależy od tokenu widgetu", () => {
       customColor: "#123456",
     }))
       expect(ink).toMatch(/#123456|rgb\(18, 52, 86\)/);
+    // Kafelek w kolorze marki ma ciemną ikonę w obu motywach, także przy ikonie „marka”.
+    for (const colorMode of ["inherit", "brand"])
+      for (const { ink } of tiles({ bgMode: "brand", colorMode }))
+        expect(ink).toBe("var(--brand-foreground)");
+    // Własny kolor kafelka: ikona ciemna na jasnym i jasna na ciemnym.
+    expect(tiles({ bgMode: "custom", customBgColor: "#ffffff" })[0].ink).toBe("#141414");
+    expect(tiles({ bgMode: "custom", customBgColor: "#101010" })[0].ink).toBe("#ffffff");
+    // Znak X jest czarny albo biały: w „oficjalnych” bierze kolor tekstu, nie stałą czerń.
+    const x = tiles({ colorMode: "official", x: "https://x.com/nes" });
+    expect(x.map(({ ink }) => ink)).toEqual(["#1877F2", "", "#FF0000", "#0A66C2", ""]);
     // Newsletter nie ma koloru sieci, więc bez tła nie dostaje białej ikony.
     const newsletter = tiles({ bgMode: "official", newsletter: "https://example.org/n" }).at(-1)!;
     expect(newsletter.tile).toBe("");

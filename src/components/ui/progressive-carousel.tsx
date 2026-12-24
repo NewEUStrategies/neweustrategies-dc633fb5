@@ -282,7 +282,7 @@ export const SliderBtn: FC<{
       {children}
       <div
         className={cn(
-          "absolute bg-muted",
+          "absolute bg-foreground/10",
           vertical ? "left-0 top-0 h-full w-0.5" : "bottom-0 left-0 h-0.5 w-full",
         )}
       >

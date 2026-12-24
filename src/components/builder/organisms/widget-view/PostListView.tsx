@@ -43,6 +43,7 @@ import {
   carouselAutoplayIntervalMs,
 } from "@/lib/builder/postListCarousel";
 import { normalizeTypographyGapPx } from "@/lib/builder/liveTypography";
+import { LIST_NUMBER_COLOR } from "@/lib/theme/ownColor";
 import {
   POST_LIST_CLASSIC_COVER_SIZES,
   POST_LIST_FLEX_LEAD_SIZES,
@@ -372,8 +373,8 @@ export function PostListView({
     // Ranked list - no image, big translucent number on the right, title + "By <author>".
     // Zero zapisywał panel po wyczyszczeniu pola, a numer o rozmiarze 0 px znika.
     const idxSize = asNum(c.indexSizePx, 52) || 52;
-    const idxColor = getStr(c, "indexColor") || "var(--td-li-light, rgb(35,31,32))";
-    const idxColorDark = getStr(c, "indexColorDark") || "var(--td-li-dark, rgb(250,147,70))";
+    const idxColor = getStr(c, "indexColor") || LIST_NUMBER_COLOR.light;
+    const idxColorDark = getStr(c, "indexColorDark") || LIST_NUMBER_COLOR.dark;
     const idxOpacity = (() => {
       const v = asNum(c.indexOpacity, -1);
       return v < 0 ? "var(--td-li-opacity, 0.18)" : String(Math.max(0, Math.min(1, v)));
@@ -473,8 +474,8 @@ export function PostListView({
     // `numbered` na liście: przełącznik w sensie `getBool` (predykat klucza, P3.7b).
     const showExcerpt = postListRendersExcerpt(c, "list");
     // Fall back to global Theme Design tokens when widget colors are empty.
-    const lightColor = idxColor || "var(--td-li-light, rgb(35,31,32))";
-    const darkColor = idxColorDark || "var(--td-li-dark, rgb(250,147,70))";
+    const lightColor = idxColor || LIST_NUMBER_COLOR.light;
+    const darkColor = idxColorDark || LIST_NUMBER_COLOR.dark;
     // Inline vertical position - aligns numeral to the title row (top) by default
     // so it shares the baseline with the headline, not the geometric row center.
     const vPos: React.CSSProperties =

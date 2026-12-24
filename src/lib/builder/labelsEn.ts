@@ -280,6 +280,7 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "jak strona": "same as the page",
   "jak tekst": "same as the text",
   "jak w pliku": "as in the file",
+  "jak w trybie jasnym": "same as the light mode",
   "jeden akcent (domyślna)": "one accent (default)",
   "Jeden kraj w wierszu: „KOD; wartość”, np. „PL; 12,5”. Zakres wklejony z Excela albo Arkuszy Google zamieni się sam, a „Otwórz arkusz” pokaże nazwy krajów.":
     "One country per line: “CODE; value”, e.g. “PL; 12.5”. A range pasted from Excel or Google Sheets is converted automatically, and “Open data sheet” shows the names of the countries.",

@@ -73,7 +73,7 @@ import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { LinkOrText } from "@/components/atoms/LinkOrText";
 import { asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
 import { realHref } from "@/lib/content/linkAddress";
-import { readableForeground } from "@/lib/a11y/contrast";
+import { BRAND, BRAND_INK, inkOn, readableForeground } from "@/lib/a11y/contrast";
 import { ownColor } from "@/lib/theme/ownColor";
 import {
   styleToCSS,
@@ -82,6 +82,7 @@ import {
   COMPACT_WIDGET_TYPES,
   FILL_COLUMN_WIDGETS,
   MEDIA_WIDGETS,
+  WIDE_UNLESS_ALIGNED_WIDGETS,
   keepsFullWidth,
   getStr,
   getNum,
@@ -436,6 +437,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           : undefined;
   const hasInnerShell = Boolean(innerMaxWidth || innerGap || innerAlignItems);
   const fillsColumn = FILL_COLUMN_WIDGETS.has(node.type);
+  const wideUnlessAligned = WIDE_UNLESS_ALIGNED_WIDGETS.has(node.type);
   const innerShellStyle: CSSProperties | undefined = hasInnerShell
     ? {
         display: "flex",
@@ -525,7 +527,11 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           // Powłoka treści o ograniczonej szerokości też wymaga wyrównania.
           alignItems:
             styleAlignItems ??
-            (fillsColumn && !innerShellStyle ? "stretch" : "var(--nes-col-align, center)"),
+            (innerShellStyle || !(fillsColumn || wideUnlessAligned)
+              ? "var(--nes-col-align, center)"
+              : fillsColumn
+                ? "stretch"
+                : "var(--nes-col-align, stretch)"),
           justifyContent: isCompactWidget ? "center" : "flex-start",
           width: "100%",
           minWidth: 0,
@@ -979,6 +985,11 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       }
       if (btnBgColor && (variant === "primary" || variant === "soft" || variant === "outline")) {
         btnStyle.backgroundColor = btnBgColor;
+        // Bez wybranego koloru napis sam dobiera się do własnego tła; wariant „soft”
+        // zachowuje napis w kolorze marki. Obrys nie ma własnego koloru napisu.
+        if (variant !== "soft") {
+          btnStyle.color = inkOn(btnBgColor, variant === "primary" ? BRAND_INK : "");
+        }
       }
       if (btnTextColor) btnStyle.color = btnTextColor;
       if (btnBorderColor && variant === "outline") {
@@ -1126,7 +1137,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const layoutCls =
         variant === "split"
           ? "flex flex-col items-start gap-4"
-          : `flex flex-col sm:flex-row gap-4 ${align === "left" ? "items-start sm:items-center" : align === "center" ? "items-center justify-center text-center" : "items-center justify-between"}`;
+          : `flex flex-col sm:flex-row gap-4 ${align === "left" ? "items-start sm:items-center" : align === "center" ? "items-center justify-center text-center" : "items-start sm:items-center justify-between"}`;
       const ctaWidthPx = getNum(c, "ctaWidthPx", 0);
       const ctaHeightPx = getNum(c, "ctaHeightPx", 0);
       const ctaBgFrom = getStr(c, "ctaBgFrom");
@@ -1152,10 +1163,14 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           ));
       if (textColor) Object.assign(containerStyle, ownColor(textColor));
       const hasContainerStyle = Object.keys(containerStyle).length > 0;
-      const ctaBtnCls =
-        "inline-flex items-center justify-center w-full h-full bg-brand-foreground text-brand px-3.5 py-2 rounded-[6px] font-medium text-xs leading-none";
+      // Rozmiar ustawiony uchwytem nosi opakowanie; bez niego przycisk ma szerokość napisu,
+      // a na telefonie całą. Rozciągnięty ściskał tytuł do kolumny po jednym słowie.
+      const ctaBtnCls = `inline-flex items-center justify-center ${canEdit || ctaWidthPx > 0 || ctaHeightPx > 0 ? "w-full h-full" : "w-full sm:w-auto sm:shrink-0"} bg-brand-foreground text-brand px-3.5 py-2 rounded-[6px] font-medium text-xs leading-none`;
       const ctaBtnStyle: React.CSSProperties = {};
-      if (ctaBtnBg) ctaBtnStyle.backgroundColor = ctaBtnBg;
+      if (ctaBtnBg) {
+        ctaBtnStyle.backgroundColor = ctaBtnBg;
+        ctaBtnStyle.color = inkOn(ctaBtnBg, BRAND);
+      }
       if (ctaBtnText) ctaBtnStyle.color = ctaBtnText;
       const hasBtnStyle = Object.keys(ctaBtnStyle).length > 0;
       const ctaInner = canEdit ? (

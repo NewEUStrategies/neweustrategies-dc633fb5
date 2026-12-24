@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OWN_SURFACE } from "@/lib/builder/sectionStyles";
-import { ownColor } from "@/lib/theme/ownColor";
+import { LIST_NUMBER_COLOR, ownColor } from "@/lib/theme/ownColor";
 
 const css = readFileSync("src/styles.css", "utf8");
 const palette = readFileSync("src/lib/builder/globalColors.ts", "utf8");
@@ -18,6 +18,10 @@ const sources = (dir: string): string[] =>
 describe("kontener z własnym kolorem tekstu", () => {
   it("kolor idzie też zmienną, którą czytają reguły motywu", () => {
     expect(ownColor("#fff")).toEqual({ color: "#fff", "--own-color": "#fff" });
+    // Domyślny kolor numeru listy z Theme Design ustępuje kolorowi kontenera.
+    for (const value of Object.values(LIST_NUMBER_COLOR)) {
+      expect(value).toMatch(/^var\(--own-color, var\(--td-li-/);
+    }
   });
 
   it("lista powierzchni z własnym tłem jest ta sama w arkuszu i w kodzie sekcji", () => {

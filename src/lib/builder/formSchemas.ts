@@ -325,7 +325,7 @@ export const JOIN_US_SCHEMA: ReadonlyArray<SchemaField> = [
       key: "bgDark",
       type: "color",
       label: "Tło (tryb ciemny)",
-      placeholder: "przezroczyste",
+      placeholder: "jak w trybie jasnym",
     },
     {
       key: "perkIconColor",
@@ -457,7 +457,12 @@ export const CONTACT_FORM_SCHEMA: ReadonlyArray<SchemaField> = [
       ],
     },
     { key: "bgLight", type: "color", label: "Tło (tryb jasny)" },
-    { key: "bgDark", type: "color", label: "Tło (tryb ciemny)" },
+    {
+      key: "bgDark",
+      type: "color",
+      label: "Tło (tryb ciemny)",
+      placeholder: "jak w trybie jasnym",
+    },
     {
       key: "bgImage",
       type: "image",

@@ -240,11 +240,11 @@ const newsletterTriggerAsLink = (html: string): string =>
     .replace("</button>", "</a>");
 
 /**
- * Ramka widgetu bierze wyrównanie z ustawienia kolumny (`--nes-col-align`); bez
- * niego środkuje treść tak samo jak na bazie.
+ * Ramka widgetu bierze wyrównanie z ustawienia kolumny (`--nes-col-align`). Bez niego
+ * napisy stoją na środku jak na bazie, a ramki i listy zajmują całą kolumnę.
  */
 const frameAsBase = (html: string): string =>
-  html.replaceAll("align-items:var(--nes-col-align, center)", "align-items:center");
+  html.replace(/align-items:var\(--nes-col-align, (?:center|stretch)\)/g, "align-items:center");
 
 /**
  * Nagłówek bez adresu nie jest już linkiem; na bazie prowadził do `#`. Odstęp od

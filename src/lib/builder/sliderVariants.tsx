@@ -618,13 +618,15 @@ function NavArrows({ prevLabel, nextLabel, onPrev, onNext, nav }: NavArrowsProps
  * Kreska slajdu. Wypełnia swój przycisk, więc przy wielu slajdach zwęża się razem z nim.
  * Stan zmienia wyłącznie `transform` i `opacity`, które prowadzi kompozytor (P2.6, css:C9);
  * skrócenie idzie właściwością `transform`, bo klasy skali Tailwinda 4 piszą osobną
- * właściwość, której przejście nie obejmuje.
+ * właściwość, której przejście nie obejmuje. Kolor idzie stylem: klasa `bg-foreground`
+ * jest powierzchnią z własnym tłem i w sekcji z własnym kolorem wraca do koloru strony.
  */
 function SlideDash({ active, color }: { active: boolean; color: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`mx-1 h-1 w-full rounded-full ${color} transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
+      style={{ background: color }}
+      className={`mx-1 h-1 w-full rounded-full transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${active ? "opacity-100 [transform:scaleX(1)]" : "opacity-35 [transform:scaleX(.4)] group-hover:opacity-60"}`}
     />
   );
 }
@@ -671,7 +673,7 @@ function DotsNav({ lang, count, active, onSelect, onPrev, onNext, compact = fals
             onClick={() => onSelect(i)}
             className="group h-8 w-12 min-w-0 pointer-coarse:min-h-11 hover:bg-transparent"
           >
-            <SlideDash active={i === active} color="bg-foreground" />
+            <SlideDash active={i === active} color="var(--foreground)" />
           </Button>
         ))}
       </div>
@@ -1699,7 +1701,7 @@ function CinematicOverlayVariant(p: VariantProps) {
                 }}
                 className="group pointer-events-auto flex h-8 w-12 min-w-0 items-center rounded-[6px] pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <SlideDash active={i === p.safeIdx} color="bg-white" />
+                <SlideDash active={i === p.safeIdx} color="#fff" />
               </button>
             ))}
           </div>

@@ -25,6 +25,19 @@ export function readableForeground(background: string, preferred: string): strin
   return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#ffffff";
 }
 
+/** Domyślne wartości `--brand` i `--brand-foreground` - do liczenia kontrastu. */
+export const BRAND = "#fa9346";
+export const BRAND_INK = "#141414";
+
+/**
+ * Kolor napisu na tle, które redakcja wybrała bez koloru napisu. `variantInk` to kolor,
+ * który napis ma w tym miejscu domyślnie: `undefined` oznacza, że jest na tym tle czytelny.
+ */
+export function inkOn(background: string, variantInk = ""): string | undefined {
+  const ink = readableForeground(background, variantInk);
+  return ink === variantInk ? undefined : ink;
+}
+
 /** Brand fills stay orange; text uses the theme's readable orange ink. */
 export function readableBrandText(color: string | undefined): string {
   return !color || /^(?:#FA9346|#FA9346|var\(--(?:brand|primary)\))$/i.test(color.trim())

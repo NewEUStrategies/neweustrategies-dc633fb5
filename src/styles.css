@@ -2801,7 +2801,8 @@ select option {
   white-space: pre-wrap;
   word-break: break-word;
 }
-[data-builder-renderer] table {
+/* Tabela z klasą `w-full` ma własne przewijanie i wypełnia kartę wierszami. */
+[data-builder-renderer] table:where(:not(.w-full)) {
   max-width: 100%;
   display: block;
   overflow-x: auto;

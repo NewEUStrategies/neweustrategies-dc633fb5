@@ -3,6 +3,7 @@
 // the builder canvas and on public pages. All user-authored strings (custom
 // CSS, ids, classes, html, urls) go through src/lib/sanitize.ts.
 import { memo, type CSSProperties } from "react";
+import { inkOn } from "@/lib/a11y/contrast";
 import type { Device, WidgetNode } from "@/lib/builder/types";
 import { safeImageUrl } from "@/lib/sanitizePure";
 import { resolveColorForMode } from "@/lib/builder/autoInvertColor";
@@ -455,6 +456,8 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       if (badgeBg) {
         badgeStyle.background = badgeBg;
         badgeStyle.borderColor = badgeBg;
+        // Bez wybranego koloru napis sam dobiera się do własnego tła.
+        badgeStyle.color = inkOn(badgeBg);
       }
       if (badgeText) badgeStyle.color = badgeText;
       const imageHover = getStr(c, "imageHover") || "zoom-in";

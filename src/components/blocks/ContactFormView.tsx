@@ -35,6 +35,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { trackFormConversion } from "@/lib/analytics/conversions";
 import { CONTACT_FIELD_LIMITS, type ContactOptionalField } from "@/lib/forms/contactLimits";
 import { legibleConsentFontPx } from "@/lib/forms/consentTypography";
+import { surfaceInkCss } from "@/lib/theme/ownColor";
 import { CharacterCounter } from "@/components/forms/CharacterCounter";
 
 type Lang = "pl" | "en";
@@ -240,6 +241,7 @@ export function ContactFormView({
   const bgImage = safeImageUrl(s(data, "bgImage"));
   const bgImageMobile = safeImageUrl(s(data, "bgImageMobile"));
   const bgOverlay = num(data, "bgOverlay", 0);
+  const phoneImageCss = `[data-cf-shell="${formId}"] .cf-bg--image{background-image:url("${bgImageMobile}") !important}`;
 
   // Font-size overrides (px). 0 = leave default.
   const titleSize = num(data, "titleSize", 0);
@@ -451,16 +453,23 @@ export function ContactFormView({
           ? "block"
           : "flex justify-start";
 
+  // Bez wybranego koloru tekst sam dobiera się do własnego tła.
+  const autoInk = !textColor && Boolean(bgLight || bgDark);
+  const light = bgLight || "transparent";
+  const inkStyle = autoInk ? (
+    <style>{surfaceInkCss(`[data-cf-shell="${formId}"]`, light, bgDark || light)}</style>
+  ) : null;
+  const shellProps = {
+    className: `cf-shell cf-shell--${variant}`,
+    style: shellStyle,
+    "data-cf-shell": formId,
+    "data-own-color": textColor || autoInk ? "" : undefined,
+  };
+
   if (status === "ok") {
     return (
-      <div
-        className={`cf-shell cf-shell--${variant}`}
-        style={shellStyle}
-        data-own-color={textColor ? "" : undefined}
-        data-own-surface={!textColor && (bgLight || bgDark) ? "" : undefined}
-        role="status"
-        aria-live="polite"
-      >
+      <div {...shellProps} role="status" aria-live="polite">
+        {inkStyle}
         <div className="cf-inner text-center">
           <p className="text-lg font-semibold">{successMsg}</p>
         </div>
@@ -480,12 +489,8 @@ export function ContactFormView({
   );
 
   return (
-    <div
-      className={`cf-shell cf-shell--${variant}`}
-      style={shellStyle}
-      data-own-color={textColor ? "" : undefined}
-      data-own-surface={!textColor && (bgLight || bgDark) ? "" : undefined}
-    >
+    <div {...shellProps}>
+      {inkStyle}
       {fontSizeCss && <style dangerouslySetInnerHTML={{ __html: fontSizeCss }} />}
       {/* Image background layer */}
       {(bgImage || bgImageMobile) && (
@@ -499,8 +504,10 @@ export function ContactFormView({
           {bgImageMobile && (
             <style
               dangerouslySetInnerHTML={{
+                // `!important`: obraz komputerowy stoi w atrybucie `style`.
+                // Druga reguła pokazuje obraz także w telefonie na kanwie.
                 __html: hardenStyleCss(
-                  `@media(max-width:767px){[data-cf-id="${formId}"] .cf-bg--image{background-image:url("${bgImageMobile}")}}`,
+                  `@media(max-width:767px){${phoneImageCss}}[data-device="mobile"] ${phoneImageCss}`,
                 ),
               }}
             />

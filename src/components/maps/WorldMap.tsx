@@ -423,6 +423,7 @@ export function WorldMap({
             const active = hovered === key;
             const chip = (
               <span
+                data-own-surface=""
                 className={[
                   "nes-world-map__chip",
                   labelClassName,

@@ -963,12 +963,8 @@ export function globalColorsToCss(value: GlobalColorsValue): string {
 // emituje `globalColorsToCss` (`:root,.light` / `.dark`), więc kolory paska
 // z panelu działają bez zmian.
 const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
-    :where(.rl-wrap .rl-num){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-cat){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-title:hover){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-format){color:var(--gc-highlight, currentColor);}
-    :where(.rl-wrap .rl-bookmark){color:var(--gc-bookmark-hover, currentColor);}
-    :where(.rl-wrap .rl-read-more){color:var(--gc-highlight, currentColor);}
+    :where(.rl-wrap :is(.rl-num, .rl-cat, .rl-title:hover, .rl-format)){color:var(--own-color, var(--gc-highlight, currentColor));}
+    :where(.rl-wrap .rl-bookmark){color:var(--own-color, var(--gc-bookmark-hover, currentColor));}
     :where(:is(.article-body, .prose, [data-cms-prose]) a:not(.btn, [class*="button"], [class*="bg-brand"], [class*="bg-gradient"], [data-slot="button"])){color:var(--own-color, var(--gc-highlight, inherit));}
     :where(.review-star-bg){background:var(--gc-review-bg, transparent);}
     :where(.review-star-icon){color:var(--gc-review-icon, currentColor);}
@@ -997,11 +993,12 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
        cascade layer regardless of specificity - that was the root cause of
        the menu rendering with a different font/size on the public site than
        in the CMS canvas (which has no <header> wrapper, so the rule never
-       applied there). */
+       applied there). Only the SITE header: a widget, a form or a comment has
+       its own <header>, and its icons and links follow the content rules. */
     @layer utilities {
-      :where(header svg){color:var(--gc-header-icon, currentColor);}
-      :where(header a, header button){color:var(--gc-header-icon, inherit);font-family:var(--gc-header-icon-font, inherit);font-size:var(--gc-header-icon-size, inherit);font-weight:var(--gc-header-icon-weight, inherit);font-style:var(--gc-header-icon-style, inherit);text-decoration:var(--gc-header-icon-decoration, inherit);}
-      :where(header a:hover, header button:hover, header a:hover svg, header button:hover svg){color:var(--gc-header-icon-hover, var(--gc-header-icon, inherit));}
+      :where([data-site-header] svg){color:var(--gc-header-icon, currentColor);}
+      :where([data-site-header] :is(a, button)){color:var(--gc-header-icon, inherit);font-family:var(--gc-header-icon-font, inherit);font-size:var(--gc-header-icon-size, inherit);font-weight:var(--gc-header-icon-weight, inherit);font-style:var(--gc-header-icon-style, inherit);text-decoration:var(--gc-header-icon-decoration, inherit);}
+      :where([data-site-header] :is(a, button):hover, [data-site-header] :is(a, button):hover svg){color:var(--gc-header-icon-hover, var(--gc-header-icon, inherit));}
       /* Przyciski z ciemnym tłem dopiero pod kursorem (ghost, outline): ta sama
          zasada co przy wypełnionych, inaczej ikona znika w czarnym kwadracie. */
       :where([class~="hover:bg-accent"]:hover svg){color:inherit;}

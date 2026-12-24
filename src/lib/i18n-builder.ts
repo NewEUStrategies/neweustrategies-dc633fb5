@@ -45,7 +45,8 @@ const pl = {
       left: "Lewo",
       center: "Środek",
       autoAlign: "Auto",
-      autoAlignHint: "Każdy widget stoi według własnych ustawień, a bez nich na środku.",
+      autoAlignHint:
+        "Każdy widget stoi według własnych ustawień. Bez nich ramki i listy zajmują całą kolumnę, a napisy i przyciski stoją na środku.",
       color: "Kolor",
       cancel: "Anuluj",
       delete: "Usuń",
@@ -1634,7 +1635,8 @@ const en: typeof pl = {
       left: "Left",
       center: "Centre",
       autoAlign: "Auto",
-      autoAlignHint: "Each widget follows its own settings; without them it sits in the centre.",
+      autoAlignHint:
+        "Each widget follows its own settings. Without them, boxes and lists fill the column, while text and buttons sit in the centre.",
       color: "Colour",
       cancel: "Cancel",
       delete: "Delete",

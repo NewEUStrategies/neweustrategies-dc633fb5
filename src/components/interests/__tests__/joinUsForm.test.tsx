@@ -966,7 +966,24 @@ describe("warianty prezentacji i nadpisania z buildera", () => {
   it("samo tło jasne wystarcza - tryb ciemny dziedziczy je zamiast wracać do karty", () => {
     const { container } = mount({ bgLight: "#ffffff" });
     const style = container.querySelector("style")?.textContent ?? "";
-    expect(style.match(/#ffffff/g)?.length).toBe(2);
+    expect(style).toMatch(/\.dark \[data-jus-id="[^"]+"\]\{background:#ffffff/);
+  });
+
+  it("na własnym tle tekst jest czytelny w obu motywach, także w sekcji z własnym kolorem", () => {
+    const { container } = mount({ bgLight: "#ffffff", bgDark: "#101010" });
+    const style = container.querySelector("style")?.textContent ?? "";
+    expect(container.querySelector("section")?.dataset.ownColor).toBe("");
+    expect(style).toMatch(/(?:^|\})\[data-jus-id="[^"]+"\]\[data-own-color\]\{--own-color:#000000/);
+    expect(style).toMatch(/\.dark \[data-jus-id="[^"]+"\]\[data-own-color\]\{--own-color:#ffffff/);
+  });
+
+  it("samo tło ciemne zostawia tryb jasny przezroczysty, z kolorem otoczenia", () => {
+    const { container } = mount({ bgDark: "#101010" });
+    const style = container.querySelector("style")?.textContent ?? "";
+    expect(style).toMatch(/(?:^|\})\[data-jus-id="[^"]+"\]\{background:transparent/);
+    expect(style).toMatch(
+      /(?:^|\})\[data-jus-id="[^"]+"\]\[data-own-color\]\{--own-color:currentcolor/,
+    );
   });
 
   it("bez własnego tła powłoka jest przezroczysta i nie emituje CSS tła", () => {

@@ -66,7 +66,10 @@ function BuilderInlineWrapper({
       ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
       : "border-t border-b border-border py-8";
   return (
-    <section className={containerCls + " nl-shell nl-shell--" + variant} aria-label="Newsletter">
+    <section
+      className={containerCls + " w-full nl-shell nl-shell--" + variant}
+      aria-label="Newsletter"
+    >
       <NewsletterDocRenderer
         doc={settings.inline_doc}
         settings={settings}
@@ -346,7 +349,7 @@ export function NewsletterForm({
   const containerCls =
     (variant === "card"
       ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-      : "border-t border-b border-border py-8") + ` nl-shell nl-shell--${variant}`;
+      : "border-t border-b border-border py-8") + ` w-full nl-shell nl-shell--${variant}`;
 
   const inputCls = "px-3 py-2 rounded border border-input bg-background text-sm w-full";
   const hasExtras =

@@ -192,7 +192,8 @@ function PasswordField({
   className?: string;
 }) {
   return (
-    <div className={cx("relative", className)}>
+    // Ikona leży na polu, więc bierze kolor strony, a nie sekcji.
+    <div className={cx("relative", className)} data-own-surface="">
       <FloatingInput
         placeholder={phOrNone(placeholder)}
         id={id}
@@ -263,9 +264,10 @@ function OAuthGoogleBlock({
 }) {
   return (
     <div className={className}>
-      <div className="relative my-2 text-center text-xs text-muted-foreground">
-        <span className="bg-card px-2 relative z-10">{orLabel}</span>
-        <span className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      <div className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        {orLabel}
+        <span className="h-px flex-1 bg-border" />
       </div>
       <Button type="button" variant="outline" className="w-full" onClick={onClick} disabled={busy}>
         {googleLabel}

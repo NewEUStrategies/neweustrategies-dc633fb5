@@ -50,14 +50,37 @@ describe("contact-form: kolory z panelu", () => {
     expect(shell?.style.getPropertyValue("--own-color")).toBe("#c02040");
   });
 
+  // Bez wybranego koloru tekst dobiera się do tła osobno w jasnym i ciemnym motywie.
   it.each([
-    [{ bgLight: "#ffffff" }, true],
-    [{ bgDark: "#101828" }, true],
-    [{ bgLight: "#ffffff", textColor: "#111111" }, false],
-    [{}, false],
-  ])("ustawienia %o: własne tło %s", (data, own) => {
+    [{ bgLight: "#ffffff" }, "#000000", "#000000"],
+    [{ bgDark: "#101828" }, "currentcolor", "#ffffff"],
+    [{ bgLight: "#0b1e3b", bgDark: "var(--card)" }, "#ffffff", "var(--page-foreground)"],
+    [{ bgLight: "#ffffff", textColor: "#111111" }, null, null],
+    [{}, null, null],
+  ])("ustawienia %o: tekst %s w jasnym i %s w ciemnym", (data, light, dark) => {
     const { container } = renderForm(data);
-    expect(container.querySelector("[data-own-surface]") !== null).toBe(own);
+    const shell = container.querySelector<HTMLElement>(".cf-shell")!;
+    const css = container.querySelector(".cf-shell > style")?.textContent ?? "";
+    const ink = (theme: string) =>
+      css.match(new RegExp(`(?:^|\\})${theme}\\[data-cf-shell[^{]*\\{--own-color:([^;]+)`))?.[1] ??
+      null;
+    expect([ink(""), ink("\\.dark ")]).toEqual([light, dark]);
+    expect(shell.dataset.ownColor).toBe("textColor" in data || light ? "" : undefined);
+  });
+
+  it("obraz na telefon wygrywa z obrazem komputerowym i trafia w tło powłoki", () => {
+    const { container } = renderForm({
+      bgImage: "https://cdn.test/a.jpg",
+      bgImageMobile: "https://cdn.test/m.jpg",
+    });
+    const bg = container.querySelector<HTMLElement>(".cf-bg--image")!;
+    const [, selector, value] =
+      /@media\(max-width:767px\)\{([^{]+)\{background-image:([^}]+)\}/.exec(
+        bg.querySelector("style")?.textContent ?? "",
+      )!;
+    expect(bg.matches(selector)).toBe(true);
+    expect(value).toContain("https://cdn.test/m.jpg");
+    expect(value).toContain("!important");
   });
 });
 

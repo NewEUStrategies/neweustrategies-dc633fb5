@@ -102,7 +102,7 @@ export function DateTimePicker({
       {/* Czyszczenie jest RODZEŃSTWEM triggera, nie dzieckiem: element
           interaktywny wewnątrz <button> to niepoprawny HTML, czytnik ekranu
           doklejał jego nazwę do nazwy pola, a Spacja na nim otwierała popover. */}
-      <div className="relative w-full">
+      <div className="relative w-full" data-own-surface="">
         <PopoverTrigger asChild>
           <Button
             id={id}

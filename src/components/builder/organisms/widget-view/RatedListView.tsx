@@ -31,6 +31,7 @@ import { AuthorByline } from "@/components/molecules/AuthorByline";
 import { hasAuthorByline, resolveAuthorDisplay } from "@/lib/builder/authorDisplay";
 import { formatItemDate } from "@/lib/builder/itemDate";
 import { usePublishShownPosts } from "@/lib/builder/usedPostIds";
+import { LIST_NUMBER_COLOR, OWN_MUTED } from "@/lib/theme/ownColor";
 import { WidgetStyleSheet } from "./widgetStyleSheets";
 
 // Auto-derive a dark-mode color from the light value when the user hasn't
@@ -93,12 +94,12 @@ export function RatedListView({
   // Fallback literals align with PostListView (rgb(35,31,32) / rgb(250,147,70)).
   const numColorRaw = asStr(bag.numberColor);
   const numColorDarkRaw = asStr(bag.numberColorDark);
-  const numColor = numColorRaw || "var(--td-li-light, rgb(35,31,32))";
+  const numColor = numColorRaw || LIST_NUMBER_COLOR.light;
   const numColorDark = numColorDarkRaw
     ? numColorDarkRaw
     : numColorRaw
       ? autoInvertColor(numColorRaw, "dark")
-      : "var(--td-li-dark, rgb(250,147,70))";
+      : LIST_NUMBER_COLOR.dark;
   // Brak jawnej wartosci musi zostawic token Theme Design, dlatego czytamy z
   // sentinelem zamiast podstawiac liczbe domyslna.
   const numOpacityRaw = asNum(bag.numberOpacity, UNSET_NUMBER);
@@ -463,7 +464,7 @@ export function RatedListView({
                     </div>
                     <span className="text-xs font-semibold whitespace-nowrap">
                       {it.rating}{" "}
-                      <span className="text-muted-foreground font-normal">
+                      <span className="font-normal" style={{ color: OWN_MUTED }}>
                         {lang === "pl" ? "na 10" : "out of 10"}
                       </span>
                     </span>

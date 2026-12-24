@@ -25,6 +25,7 @@ import {
   getNum,
   type Lang,
 } from "./frame";
+import { planGridClass } from "@/lib/content-model/planGrid";
 import { asBool, asNumInRange, asOneOf, asStr } from "@/lib/content-model/contentValue";
 import { linkAddress, realHref } from "@/lib/content/linkAddress";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
@@ -71,6 +72,7 @@ import {
   SB_SEP,
   SB_TILE,
   SOCIAL_OFFICIAL_COLORS,
+  readableOn,
   socialHoverGradient,
   socialHoverIconColor,
   socialHoverPlan,
@@ -670,9 +672,11 @@ export function renderSimpleWidget(
       const resolveColor = (k: string): string | undefined => {
         const own = perPlatformColor(k);
         if (own) return own;
-        if (colorMode === "official") return OFFICIAL[k];
+        // Znak X jest czarny albo biały, zależnie od tła: bierze kolor tekstu.
+        if (colorMode === "official") return k === "x" ? undefined : OFFICIAL[k];
         if (colorMode === "custom") return customColor || undefined;
-        if (colorMode === "brand") return "var(--brand, currentColor)";
+        // Ikona w kolorze marki na kafelku w kolorze marki znikała.
+        if (colorMode === "brand" && bgMode !== "brand") return "var(--brand, currentColor)";
         if (colorMode === "dark") return "#0a0a0a";
         if (colorMode === "light") return "#ffffff";
         return undefined;
@@ -712,8 +716,17 @@ export function renderSimpleWidget(
         const bg = resolveBg(k, active);
         // Newsletter nie ma koloru sieci: bez tła biała ikona znikała na stronie.
         const onContrast = bgMode === "official" && active && Boolean(bg);
-        // Kafelek w kolorze tekstu: ikona bez własnej barwy zlewała się z nim.
-        const inkOnBg = bgMode === "contrast" && active ? "var(--background)" : undefined;
+        // Ikona bez własnej barwy ma kolor tekstu i zlewała się z kafelkiem, więc na
+        // kafelku w kolorze tekstu, marki albo własnym dostaje kolor czytelny na nim.
+        const inkOnBg = !bg
+          ? undefined
+          : bgMode === "contrast"
+            ? "var(--background)"
+            : bgMode === "brand"
+              ? "var(--brand-foreground)"
+              : bgMode === "custom"
+                ? readableOn(bg)
+                : undefined;
         return {
           ...linkStyle,
           // Na kontrastowym tle marki ikona musi być biała, żeby nie zniknęła.
@@ -727,6 +740,10 @@ export function renderSimpleWidget(
       // Własny kolor kafelka ma dojść do rysunku - bez znacznika motyw maluje
       // go wspólnym kolorem ikon.
       const inheritIcon = (style: CSSProperties): "" | undefined => (style.color ? "" : undefined);
+      // Kafelek w kolorze tekstu strony: w sekcji z własnym kolorem też nim zostaje,
+      // bo ikona na nim ma kolor tła strony.
+      const ownSurface = (style: CSSProperties): "" | undefined =>
+        bgMode === "contrast" && style.backgroundColor ? "" : undefined;
 
       const linksSource = asOneOf(c.linksSource, ["auto", "global", "own"] as const, "auto");
       const hrefOf = (
@@ -858,6 +875,7 @@ export function renderSimpleWidget(
                   <span
                     className={`${SB_CHIP} inline-flex items-center justify-center ${radiusCls} shrink-0 transition-colors`}
                     data-icon-inherit={inheritIcon(chipStyle(k, Boolean(href)))}
+                    data-own-surface={ownSurface(chipStyle(k, Boolean(href)))}
                     style={chipStyle(k, Boolean(href))}
                   >
                     <Cmp size={size} />
@@ -950,6 +968,7 @@ export function renderSimpleWidget(
                     rel={isExternal ? "noopener noreferrer" : undefined}
                     className={cls}
                     data-icon-inherit={inheritIcon(style)}
+                    data-own-surface={ownSurface(style)}
                     style={style}
                   >
                     <Cmp size={size} />
@@ -1569,7 +1588,7 @@ export function renderSimpleWidget(
       }
       const plans = objectEntries(c.plans);
       return (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className={planGridClass(plans.length)}>
           {plans.map((p, i) => {
             const name = textOf(p[`name_${lang}`]) || textOf(p.name_pl);
             const price = textOf(p.price);

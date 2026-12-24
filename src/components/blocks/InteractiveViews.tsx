@@ -410,7 +410,7 @@ export function ProgressView({
         </div>
       ) : null}
       <div
-        className="w-full h-2 rounded-full bg-muted overflow-hidden"
+        className="w-full h-2 rounded-full bg-foreground/10 overflow-hidden"
         role="progressbar"
         aria-valuenow={v}
         aria-valuemin={0}

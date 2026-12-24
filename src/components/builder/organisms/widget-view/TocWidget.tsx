@@ -427,7 +427,7 @@ export function TocWidget({ content, lang }: Props) {
 
         {showProgress && (
           <div
-            className="h-[3px] bg-muted"
+            className="h-[3px] bg-foreground/10"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}

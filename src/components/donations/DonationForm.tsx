@@ -175,7 +175,7 @@ export function DonationForm({ className }: { className?: string }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={t("donate.goal")}
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="h-2 w-full overflow-hidden rounded-full bg-foreground/10"
           >
             <div
               className="h-full bg-primary transition-[width] duration-700 motion-reduce:transition-none"

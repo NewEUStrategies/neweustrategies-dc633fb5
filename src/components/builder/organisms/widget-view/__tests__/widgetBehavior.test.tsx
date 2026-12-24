@@ -638,10 +638,27 @@ describe("widget bez własnej szerokości wypełnia kolumnę", () => {
     expect(inner?.style.alignItems).toBe("");
   });
 
-  it("pozostałe widgety dalej mają szerokość treści", () => {
-    const { container } = renderNode("feature-indicator", {});
+  it("napisy i przyciski dalej mają szerokość treści", () => {
+    const { container } = renderNode("heading", { text_pl: "Tytuł" });
     const shell = container.querySelector<HTMLElement>("[data-w-id]");
     expect(shell?.style.alignItems).toBe("var(--nes-col-align, center)");
+  });
+
+  // Lista wydarzeń, cennik czy wezwanie do działania miały szerokość najdłuższego
+  // napisu, więc te same widgety w sąsiednich kolumnach nie były równe.
+  describe.each(["event-list", "cta", "pricing", "contact-form"] as const)("%s", (type) => {
+    it("bez wyrównania zajmuje całą kolumnę, chyba że wyrównuje ją kolumna", () => {
+      const { container } = renderNode(type, {});
+      const shell = container.querySelector<HTMLElement>("[data-w-id]");
+      expect(shell?.style.alignItems).toBe("var(--nes-col-align, stretch)");
+    });
+
+    it("z wyrównaniem zwęża się do treści i przesuwa", () => {
+      const { container } = renderNode(type, {}, { style: { align: { desktop: "right" } } });
+      const content = container.querySelector<HTMLElement>("[data-w-id] > div");
+      expect(content?.style.alignSelf).toBe("flex-end");
+      expect(content?.style.width).toBe("auto");
+    });
   });
 });
 
@@ -702,6 +719,8 @@ describe("accordion / testimonial / pricing (rich blocks)", () => {
     });
     expect(container.textContent).toContain("Start");
     expect(container.textContent).toContain("Pro");
+    // Dwa plany w trzech kolumnach zostawiały puste miejsce z boku.
+    expect(container.querySelector(".grid")?.className).toBe("grid gap-4 md:grid-cols-2");
   });
 });
 
@@ -717,6 +736,55 @@ describe("cta", () => {
       });
       expect(container.textContent).toContain("Działajmy");
     }
+  });
+});
+
+describe("samo tło bez koloru napisu", () => {
+  // Napis miał stały kolor wariantu, więc na wybranym tle bywał niewidoczny.
+  it.each([
+    ["button", { label_pl: "NAPIS", variant: "primary", btnBgColor: "#101010" }, "#ffffff"],
+    ["button", { label_pl: "NAPIS", variant: "outline", btnBgColor: "#ffffff" }, "#000000"],
+    ["button", { label_pl: "NAPIS", variant: "primary", btnBgColor: "#ffffff" }, ""],
+    ["cta", { title_pl: "T", cta_pl: "NAPIS", href: "/a", ctaBtnBg: "#ffffff" }, "#000000"],
+    ["dark-featured-card", { title_pl: "T", badge_pl: "NAPIS", badgeBg: "#ffffff" }, "#000000"],
+    [
+      "interactive-circle",
+      { items: [{ label_pl: "a" }, { label_pl: "NAPIS" }], itemBg: "#ffffff" },
+      "#000000",
+    ],
+  ] as [WidgetType, WidgetContent, string][])("%s %o", (type, content, ink) => {
+    renderNode(type, content);
+    expect(screen.getByText("NAPIS").style.color).toBe(ink);
+  });
+
+  it("wybrany kolor napisu wygrywa", () => {
+    renderNode("button", { label_pl: "NAPIS", btnBgColor: "#101010", btnTextColor: "#c02040" });
+    expect(screen.getByText("NAPIS").style.color).toMatch(/#c02040|rgb\(192, 32, 64\)/);
+  });
+});
+
+describe("przycisk wezwania do działania", () => {
+  const button = (content: WidgetContent, editable = false) => {
+    renderNode(
+      "cta",
+      { title_pl: "Tytuł", cta_pl: "Kontakt", href: "/a", ...content },
+      { editable },
+    );
+    return screen.getByText("Kontakt");
+  };
+
+  // Rozciągnięty na cały wiersz ściskał tytuł do kolumny po jednym słowie.
+  it("ma na komputerze szerokość napisu i nie daje się ścisnąć", () => {
+    const classes = [...button({}).classList];
+    expect(classes).toEqual(expect.arrayContaining(["sm:w-auto", "sm:shrink-0"]));
+    expect(classes).not.toContain("h-full");
+  });
+
+  it("wypełnia opakowanie o wybranej szerokości", () => {
+    const link = button({ ctaWidthPx: 240 });
+    expect([...link.classList]).toEqual(expect.arrayContaining(["w-full", "h-full"]));
+    expect(link.parentElement?.style.width).toBe("240px");
+    expect(link.parentElement?.style.flexShrink).toBe("0");
   });
 });
 

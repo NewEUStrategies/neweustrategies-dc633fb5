@@ -12,6 +12,8 @@ export function boxStyle(width: number | undefined, height: number | undefined):
     width: width ? `${width}px` : "auto",
     height: height ? `${height}px` : "auto",
     maxWidth: "100%",
+    // Długi tekst obok nie ściska przycisku ani wybranej szerokości.
+    flexShrink: 0,
     verticalAlign: "top",
   };
 }

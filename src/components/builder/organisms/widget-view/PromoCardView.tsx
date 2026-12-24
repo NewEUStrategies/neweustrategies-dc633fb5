@@ -28,6 +28,7 @@ import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import type { WidgetContent } from "@/lib/builder/types";
 import { realHref } from "@/lib/content/linkAddress";
 import { safeImageUrl } from "@/lib/sanitizePure";
+import { BRAND_INK, inkOn } from "@/lib/a11y/contrast";
 import { safeWidgetColor } from "@/lib/builder/cssColor";
 import { asNumInRange, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { AppLink } from "@/components/atoms/AppLink";
@@ -204,7 +205,7 @@ export function PromoCardView({ c, lang }: { c: WidgetContent; lang: Lang }) {
             target={newTab ? "_blank" : undefined}
             rel={newTab ? "noopener noreferrer" : undefined}
             style={{
-              ...(buttonBg ? { background: buttonBg } : null),
+              ...(buttonBg ? { background: buttonBg, color: inkOn(buttonBg, BRAND_INK) } : null),
               ...(buttonTextColor ? { color: buttonTextColor } : null),
             }}
             className={

@@ -1305,11 +1305,12 @@ describe("SliderRender - kreski paginacji tylko przez transform i opacity (P2.6,
     },
   );
 
-  it("zachowuje kontekstowy kolor kresek: bg-foreground na powierzchni, bg-white na obrazie", () => {
+  it("kreski mają kolor tekstu na powierzchni i biały na obrazie", () => {
+    // Zmienna, nie klasa `bg-foreground`: w sekcji z własnym kolorem kreska idzie za nim.
     const hero = dotsOf(renderSlider({ variant: "editorial-hero" }).container);
-    expect(tokens(hero[1])).toEqual(expect.arrayContaining(["bg-foreground", "opacity-35"]));
+    expect(hero[1].style.background).toBe("var(--foreground)");
     const cinema = dotsOf(renderSlider({ variant: "cinematic-overlay" }).container);
-    expect(tokens(cinema[1])).toEqual(expect.arrayContaining(["bg-white", "opacity-35"]));
+    expect(cinema[1].style.background).toMatch(/#fff|rgb\(255, 255, 255\)/);
   });
 });
 
