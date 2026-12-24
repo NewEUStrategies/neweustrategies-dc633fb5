@@ -28,8 +28,8 @@ export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "
  *    szerokość w użyciu, a mapa korytarzy mierzy ramkę, która sama czeka na mapę;
  *  - siatki kafelków z szerokości kolumny liczą, ile kafelków się w niej mieści;
  *  - pozostałe nie mają własnej szerokości (kadr o proporcjach, siatka
- *    `minmax(0, 1fr)`, przewijany rząd, wykres albo karuzela, które mierzą swoje
- *    miejsce). Mapa, galeria, okładka wpisu, karta osoby i karuzele zwijały się
+ *    `minmax(0, 1fr)`, przewijany rząd, wykres, diagram albo karuzela, które mierzą
+ *    swoje miejsce). Mapa, galeria, okładka wpisu, karta osoby i karuzele zwijały się
  *    do zera, a film z YouTube do domyślnych 300 px ramki.
  */
 export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
@@ -40,8 +40,10 @@ export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
   "event-list",
   "event-schedule",
   "event-sponsors",
-  "feature-methodology",
   "feature-corridor-map",
+  "feature-methodology",
+  "feature-network",
+  "feature-sankey",
   "gallery",
   "interactive-circle",
   "map",
@@ -78,9 +80,7 @@ export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "donations",
   "feature-compare",
   "feature-indicator",
-  "feature-network",
   "feature-risk-matrix",
-  "feature-sankey",
   "feature-sources",
   "feature-timeline",
   "hot-topic-bar",

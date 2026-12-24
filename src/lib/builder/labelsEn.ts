@@ -291,10 +291,10 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
     'One row per corridor: "Nazwa|Name; slot 1-8; lat,lon Miasto|City > lat,lon Miasto|City > ...". Stops are separated by ">". The name after the coordinates is shown on the map and in the table.',
   'Jeden wiersz na powiązanie: "A|A_en; B|B_en; siła 1-5 (opc.); etykieta|label (opc.)".':
     'One row per relationship: "A|A_en; B|B_en; strength 1-5 (optional); etykieta|label (optional)".',
-  'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0.':
-    'One row per flow: "Źródło|Source; Cel|Target; value". Values > 0.',
-  'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor.':
-    'One row per assignment: "Węzeł|Node; grupa|group". A group = a shared colour.',
+  'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0. Nazwa użyta raz jako cel, a raz jako źródło jest etapem pośrednim.':
+    'One row per flow: "Źródło|Source; Cel|Target; value". Values > 0. A name used once as a target and once as a source is a middle stage.',
+  'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor i pozycja legendy; węzły bez grupy to „Pozostałe”.':
+    'One row per assignment: "Węzeł|Node; grupa|group". A group = a shared colour and a legend entry; nodes without a group are “Other”.',
   'Jeden wiersz na ryzyko: "Nazwa|Name; prawdopodobieństwo 1-5; wpływ 1-5; opis|desc (opc.)".':
     'One row per risk: "Nazwa|Name; likelihood 1-5; impact 1-5; opis|desc (optional)".',
   'Jeden wiersz na węzeł: "lat,lon; Etykieta|Label". Węzeł ma większą kropkę niż przystanek trasy.':

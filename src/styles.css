@@ -4508,55 +4508,6 @@ input.icon-input-with-action {
   transform: none;
 }
 
-/* Sankey: wstęgi półprzezroczyste, podświetlenie po najechaniu. */
-.nes-sankey-band {
-  stroke-opacity: 0.45;
-  cursor: pointer;
-  transition: stroke-opacity 160ms ease;
-}
-.nes-sankey-band[data-active="true"] {
-  stroke-opacity: 0.85;
-}
-.nes-sankey-band[data-dim="true"] {
-  stroke-opacity: 0.14;
-}
-.nes-sankey-node {
-  fill: var(--foreground);
-}
-.nes-sankey-label {
-  fill: var(--foreground);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-/* Sieć powiązań: krawędzie przygaszone, węzeł rośnie po najechaniu/focusie. */
-.nes-network-edge {
-  stroke-opacity: 0.4;
-  transition: stroke-opacity 160ms ease;
-}
-.nes-network-edge[data-dim="true"] {
-  stroke-opacity: 0.08;
-}
-.nes-network-node {
-  cursor: pointer;
-  outline: none;
-  transition: opacity 160ms ease;
-}
-.nes-network-node[data-dim="true"] {
-  opacity: 0.3;
-}
-.nes-network-node circle {
-  transition: r 120ms ease;
-}
-.nes-network-node:is(:hover, :focus-visible) circle {
-  r: 8;
-}
-.nes-network-label {
-  fill: var(--foreground);
-  font-size: 11px;
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .neh-armed .nes-feature-reveal,
   .neh-armed li.nes-feature-reveal {

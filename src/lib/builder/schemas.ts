@@ -1149,7 +1149,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "textarea",
       label: "Przepływy",
       rows: 8,
-      hint: 'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0.',
+      hint: 'Jeden wiersz na przepływ: "Źródło|Source; Cel|Target; wartość". Wartości > 0. Nazwa użyta raz jako cel, a raz jako źródło jest etapem pośrednim.',
     },
     { key: "unit", type: "text", label: "Jednostka", placeholder: "np. mld m³" },
     {
@@ -1286,7 +1286,7 @@ export const WIDGET_SCHEMAS: Partial<Record<WidgetType, ReadonlyArray<SchemaFiel
       type: "textarea",
       label: "Grupy węzłów (kolory)",
       rows: 5,
-      hint: 'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor.',
+      hint: 'Jeden wiersz na przypisanie: "Węzeł|Node; grupa|group". Grupa = wspólny kolor i pozycja legendy; węzły bez grupy to „Pozostałe”.',
     },
     {
       key: "height",

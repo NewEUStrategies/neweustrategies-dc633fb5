@@ -75,7 +75,12 @@ wiersz, tłumaczenie w komórce po `|`. Przykłady:
 2024-03; Prezentacja EDIS|EDIS unveiled; Pierwsza strategia|The first strategy; 1
 
 # feature-sankey     (Źródło|Source; Cel|Target; wartość)
+# nazwa użyta raz jako cel, a raz jako źródło jest etapem pośrednim
 USA|USA; Terminale UE|EU terminals; 56
+Terminale UE|EU terminals; Europa Śr.-Wsch.|CEE; 34
+
+# feature-network    (Węzeł|Node; Węzeł|Node; siła 1-5; relacja|relation)
+Komisja|Commission; Rada|Council; 4; współdecydowanie|co-decision
 
 # feature-compare    (nagłówek: "; Kol1; Kol2"; wiersz: "Wskaźnik [jedn.]|..; v1; v2")
 ; Polska|Poland; Niemcy|Germany
@@ -84,6 +89,28 @@ Wydatki obronne [% PKB]|Defence spending [% GDP]; 4,1; 2,1
 # feature-corridor-map  (Nazwa|Name; slot; lat,lon Miasto|City > lat,lon Miasto|City > ...)
 Bałtyk–Adriatyk|Baltic–Adriatic; 1; 54.35,18.65 Gdańsk > 52.23,21.01 Warszawa|Warsaw > 45.44,12.32
 ```
+
+W korytarzach nazwę może poprzedzać przecinek (`52.23,21.01, Warszawa`). Współrzędne mają kropkę
+dziesiętną, bo przecinek rozdziela szerokość od długości. Tłumaczenie nazwy wpisane przy jednym
+przystanku służy pozostałym wierszom z tym samym punktem.
+
+## Sieć powiązań i diagram przepływów: miejsca nazw
+
+Oba rysunki liczą układ z szerokości kolumny i z szerokości napisów, więc nazwy na siebie nie
+nachodzą i nie wychodzą poza kartę. Układy są czystymi funkcjami: `src/lib/features/networkLayout.ts`
+i `src/lib/features/flowLayout.ts`.
+
+- **Sieć.** Węzły leżą na okręgu, który zajmuje miejsce pozostałe po nazwach. Nazwa stoi przy swoim
+  węźle, najwyżej 30 px od niego.
+- **Przepływy.** Cały rysunek ma jedną skalę, więc pasmo jest tak samo grube na obu końcach. Węzeł
+  zajmuje co najmniej tyle miejsca, ile jego nazwa; gdy nazw jest dużo, rysunek jest wyższy, niż
+  ustawiono w panelu. Obieg zamknięty nie ma kolejności etapów i zostaje w dwóch kolumnach.
+- **Wąskie miejsca.** Gdy nazwy się nie mieszczą, węzły dostają numery, a pod rysunkiem jest lista
+  „numer - nazwa". Serwer nie zna szerokości kolumny, dlatego liczy plan dla kilku przedziałów
+  (`diagramSteps.ts`), a arkusz wybiera go zapytaniem o szerokość kontenera. Wysokość jest dzięki
+  temu ta sama przed uruchomieniem skryptu i po nim.
+- **Dymek.** Powiązania i wartości podaje wspólny dymek wykresów: po najechaniu, dotknięciu albo
+  (w sieci) po przejściu do węzła klawiszem Tab. Komplet danych jest w tabeli pod rysunkiem.
 
 ## Mapa korytarzy: projekcja geo
 

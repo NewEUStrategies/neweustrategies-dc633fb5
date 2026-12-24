@@ -1,33 +1,56 @@
-// Sieć powiązań - deterministyczny układ kołowy (chord-style): węzły
-// rozmieszczone na okręgu, krawędzie jako łuki wygięte ku środkowi, grubość =
-// siła powiązania, kolor węzła = grupa. Deterministyczny (kąt z indeksu), więc
-// SSR i klient dają identyczny rysunek - żadnej symulacji fizycznej. Najechanie
-// na węzeł podświetla jego krawędzie; pełne relacje niesie tabela dostępności.
-import { useMemo, useState } from "react";
+// Sieć powiązań: węzły na okręgu, powiązania jako łuki wygięte ku środkowi, grubość = siła, kolor
+// węzła = grupa. Położenia wynikają z kolejności węzłów (`networkLayout`), więc serwer i przeglądarka
+// rysują to samo, bez symulacji. Wskazany węzeł zostawia czytelne tylko swoje powiązania i podaje je
+// w dymku; komplet powiązań niesie też tabela pod rysunkiem.
+import { useMemo, useRef } from "react";
 import type { RelationNetworkConfig, FeatureLang } from "@/lib/features/types";
 import { pickBi } from "@/lib/features/types";
+import { networkLayout } from "@/lib/features/networkLayout";
+import {
+  estimateText,
+  LINE_HEIGHT,
+  STEPS,
+  stepOf,
+  TEXT_SIZE,
+  TEXT_WEIGHT,
+} from "@/lib/features/diagramSteps";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
+import { useTextMeasure } from "@/hooks/useTextMeasure";
+import { MovingMapTooltip } from "@/components/charts/MovingMapTooltip";
+import { DiagramBox, DiagramText } from "./DiagramBox";
+import { useMarks } from "./useMarks";
 import { FeatureFrame, FeatureDataTable, FEATURE_TABLE_CLS } from "./FeatureFrame";
 
 const L = {
   pl: {
     empty: "Brak powiązań do wyświetlenia.",
+    name: "Sieć powiązań",
     a: "Węzeł A",
     b: "Węzeł B",
     strength: "Siła",
     relation: "Relacja",
+    other: "Pozostałe",
+    more: "Kolejne powiązania",
     data: "Pokaż powiązania",
   },
   en: {
     empty: "No relations to display.",
+    name: "Relations network",
     a: "Node A",
     b: "Node B",
     strength: "Strength",
     relation: "Relation",
+    other: "Other",
+    more: "More relations",
     data: "Show relations",
   },
 } as const;
+
+/** Węzeł bez grupy: wyraźnie jaśniejszy od napisów, a na karcie co najmniej 3:1. */
+const NEUTRAL = "color-mix(in oklab, var(--foreground) 45%, var(--card))";
+/** Tyle powiązań węzła podaje dymek w szerokim i wąskim miejscu; komplet jest w tabeli. */
+const TIP_RELATIONS = { wide: 6, narrow: 4 };
 
 interface Props {
   config: RelationNetworkConfig;
@@ -35,95 +58,114 @@ interface Props {
   className?: string;
 }
 
-interface Node {
-  key: string;
-  label: string;
-  x: number;
-  y: number;
-  angle: number;
-  colorSlot: number;
+export function RelationNetwork(props: Props) {
+  if (props.config.edges.length > 0) return <Network {...props} />;
+  return (
+    <div
+      className={`not-prose my-6 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground ${props.className ?? ""}`}
+    >
+      {L[props.lang].empty}
+    </div>
+  );
 }
 
-export function RelationNetwork({ config, lang, className }: Props) {
+function Network({ config, lang, className }: Props) {
   const t = L[lang];
-  const { ref: widthRef, width } = useContainerWidth<HTMLDivElement>(720);
+  const root = useRef<HTMLDivElement>(null);
+  const { ref: box, width } = useContainerWidth<HTMLDivElement>(720);
   const { ref: revealRef, state } = useRevealOnScroll<HTMLDivElement>(config.animate);
-  const [active, setActive] = useState<string | null>(null);
+  const measure = useTextMeasure(box, TEXT_SIZE, TEXT_WEIGHT, estimateText);
+  const { mark, tooltip, follow, point, onClick } = useMarks(root, box);
 
-  const layout = useMemo(() => {
-    // Zbiór węzłów z krawędzi (klucz po tekście PL).
-    const keys: string[] = [];
-    const label = new Map<string, string>();
-    for (const e of config.edges) {
-      for (const n of [e.a, e.b]) {
-        if (!label.has(n.pl)) {
-          keys.push(n.pl);
-          label.set(n.pl, pickBi(n, lang));
-        }
+  const { names, edges, groups, groupOf } = useMemo(() => {
+    const index = new Map<string, number>();
+    const names: string[] = [];
+    const at = (name: { pl: string; en: string }) => {
+      let i = index.get(name.pl);
+      if (i === undefined) {
+        i = names.length;
+        index.set(name.pl, i);
+        names.push(pickBi(name, lang));
       }
-    }
-    if (keys.length === 0) return null;
-
-    // Grupy -> slot koloru (kolejność pojawienia).
-    const groupOfNode = new Map<string, string>();
-    for (const g of config.groups) groupOfNode.set(g.node.pl, g.group.pl);
-    const groupSlot = new Map<string, number>();
-    const colorForNode = (k: string): number => {
-      const g = groupOfNode.get(k);
-      if (!g) return 1;
-      if (!groupSlot.has(g)) groupSlot.set(g, (groupSlot.size % 8) + 1);
-      return groupSlot.get(g)!;
+      return i;
     };
+    const edges = config.edges.map((edge) => ({
+      a: at(edge.a),
+      b: at(edge.b),
+      strength: edge.strength,
+      label: pickBi(edge.label, lang),
+    }));
+    const groups = new Map<string, string>();
+    const groupOf = new Map<number, string>();
+    for (const { node, group } of config.groups) {
+      const i = index.get(node.pl);
+      if (i === undefined) continue;
+      groups.set(group.pl, pickBi(group, lang));
+      groupOf.set(i, group.pl);
+    }
+    return { names, edges, groups, groupOf };
+  }, [config.edges, config.groups, lang]);
 
-    const H = config.height;
-    const cx = width / 2;
-    const cy = H / 2;
-    const R = Math.max(40, Math.min(cx, cy) - 70);
-    const nodes = new Map<string, Node>();
-    keys.forEach((k, i) => {
-      const angle = (i / keys.length) * Math.PI * 2 - Math.PI / 2;
-      nodes.set(k, {
-        key: k,
-        label: label.get(k) ?? k,
-        x: cx + Math.cos(angle) * R,
-        y: cy + Math.sin(angle) * R,
-        angle,
-        colorSlot: colorForNode(k),
-      });
-    });
+  // Nazwy, jeżeli mieszczą się już na początku przedziału szerokości, inaczej numery i lista. Rysunek
+  // ma wysokość z panelu, a w wąskim miejscu najwyżej taką, jaką okrąg umie wypełnić.
+  const plans = useMemo(
+    () =>
+      STEPS.map((from) => {
+        const tall = Math.min(config.height, from * 1.25);
+        const keyed = !networkLayout(names, from, tall, LINE_HEIGHT, estimateText, false);
+        return { keyed, height: `min(${config.height}px, ${keyed ? 100 : 125}cqi)` };
+      }),
+    [names, config.height],
+  );
+  const plan = plans[stepOf(width)];
+  const tall = Math.min(config.height, width * (plan.keyed ? 1 : 1.25));
+  const { layout, keyed } = useMemo(() => {
+    const draw = (numbers: boolean) =>
+      networkLayout(names, width, tall, LINE_HEIGHT, measure, numbers);
+    const named = plan.keyed ? null : draw(false);
+    return { layout: named ?? draw(true), keyed: !named };
+  }, [names, width, tall, plan, measure]);
+  if (!layout) return null;
 
-    const edges = config.edges.map((e) => {
-      const a = nodes.get(e.a.pl)!;
-      const b = nodes.get(e.b.pl)!;
-      // Punkt kontrolny przyciągnięty do środka -> łuk (mniej przecięć w oku).
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2;
-      const qx = mx + (cx - mx) * 0.5;
-      const qy = my + (cy - my) * 0.5;
-      return {
-        aKey: a.key,
-        bKey: b.key,
-        d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
-        width: 0.8 + e.strength * 0.9,
-        label: pickBi(e.label, lang),
-        strength: e.strength,
-        aLabel: a.label,
-        bLabel: b.label,
-      };
-    });
+  const slots = [...groups.keys()];
+  const color = (group: string | undefined) =>
+    group === undefined
+      ? groups.size > 0
+        ? NEUTRAL
+        : "var(--chart-1)"
+      : `var(--chart-${(slots.indexOf(group) % 8) + 1})`;
 
-    return { nodes: [...nodes.values()], edges, cx, cy, height: H };
-  }, [config.edges, config.groups, config.height, lang, width]);
+  const node = mark?.id.startsWith("n") ? Number(mark.id.slice(1)) : null;
+  const edge = mark?.id.startsWith("e") ? Number(mark.id.slice(1)) : null;
+  const isLit = (i: number) =>
+    edge === i || (node !== null && (edges[i].a === node || edges[i].b === node));
+  const lit = new Set(edges.flatMap(({ a, b }, i) => (isLit(i) ? [a, b] : [])));
 
-  if (!layout) {
-    return (
-      <div
-        className={`not-prose my-6 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground ${className ?? ""}`}
-      >
-        {t.empty}
-      </div>
-    );
-  }
+  /** Powiązania węzła po jednym wierszu na sąsiada, od najsilniejszych. */
+  const relationsOf = (i: number) => {
+    const rows = new Map<number, string[]>();
+    const own = edges.filter(({ a, b }) => a === i || b === i);
+    for (const { a, b, label, strength } of own.sort((x, y) => y.strength - x.strength)) {
+      const other = a === i ? b : a;
+      const text = `${label ? `${label}, ` : ""}${t.strength.toLowerCase()} ${strength}`;
+      rows.set(other, [...(rows.get(other) ?? []), text]);
+    }
+    return [...rows].map(([other, texts]) => ({ label: names[other], value: texts.join("; ") }));
+  };
+  const facts = () => {
+    if (edge !== null) {
+      const { label, strength } = edges[edge];
+      return [
+        { label: t.relation, value: label },
+        { label: t.strength, value: `${strength}/5` },
+      ];
+    }
+    const rows = node === null ? [] : relationsOf(node);
+    const shown = width < 420 ? TIP_RELATIONS.narrow : TIP_RELATIONS.wide;
+    return rows.length > shown
+      ? [...rows.slice(0, shown), { label: t.more, value: String(rows.length - shown) }]
+      : rows;
+  };
 
   const table = (
     <table className={FEATURE_TABLE_CLS.table}>
@@ -144,14 +186,14 @@ export function RelationNetwork({ config, lang, className }: Props) {
         </tr>
       </thead>
       <tbody>
-        {layout.edges.map((e, i) => (
+        {edges.map(({ a, b, label, strength }, i) => (
           <tr key={i}>
             <th scope="row" className={`${FEATURE_TABLE_CLS.td} font-medium`}>
-              {e.aLabel}
+              {names[a]}
             </th>
-            <td className={FEATURE_TABLE_CLS.td}>{e.bLabel}</td>
-            <td className={FEATURE_TABLE_CLS.td}>{e.label}</td>
-            <td className={FEATURE_TABLE_CLS.tdNum}>{e.strength}</td>
+            <td className={FEATURE_TABLE_CLS.td}>{names[b]}</td>
+            <td className={FEATURE_TABLE_CLS.td}>{label}</td>
+            <td className={FEATURE_TABLE_CLS.tdNum}>{strength}</td>
           </tr>
         ))}
       </tbody>
@@ -167,69 +209,116 @@ export function RelationNetwork({ config, lang, className }: Props) {
       footer={<FeatureDataTable label={t.data}>{table}</FeatureDataTable>}
     >
       <div ref={revealRef} className={revealClassName(state)}>
-        <div ref={widthRef} className="relative w-full" style={{ minHeight: layout.height }}>
+        <DiagramBox
+          plans={plans}
+          keyed={keyed && !plan.keyed}
+          names={names.map((label, i) => ({
+            label,
+            color: groups.size > 0 ? color(groupOf.get(i)) : undefined,
+            marks: point(`n${i}`, layout.nodes[i].x, layout.nodes[i].y),
+          }))}
+          root={root}
+          box={box}
+          onClick={onClick}
+          tooltip={
+            <MovingMapTooltip
+              key={mark?.id}
+              handle={tooltip}
+              visible={mark !== null}
+              x={mark?.x ?? 0}
+              y={mark?.y ?? 0}
+              containerWidth={width}
+              title={
+                edge !== null
+                  ? `${names[edges[edge].a]} – ${names[edges[edge].b]}`
+                  : node !== null
+                    ? names[node]
+                    : ""
+              }
+              rows={[]}
+              facts={facts()}
+              namedFacts={node !== null}
+            />
+          }
+        >
           <svg
-            width={width}
-            height={layout.height}
-            viewBox={`0 0 ${width} ${layout.height}`}
-            className="block overflow-visible nes-network"
-            role="img"
-            aria-label={config.title || undefined}
+            viewBox={`0 0 ${width} ${tall}`}
+            className="nes-network block h-full w-full"
+            role="group"
+            aria-label={config.title || t.name}
           >
-            <g>
-              {layout.edges.map((e, i) => {
-                const on = active === null || active === e.aKey || active === e.bKey;
+            <g aria-hidden>
+              {edges.map(({ a, b, strength }, i) => {
+                const [from, to] = [layout.nodes[a], layout.nodes[b]];
+                // Punkt kontrolny w połowie drogi do środka: łuki przecinają się rzadziej.
+                const bend = (p: number, q: number, c: number) => ((p + q) / 2 + c) / 2;
+                const mid = [bend(from.x, to.x, layout.cx), bend(from.y, to.y, layout.cy)];
+                const d = `M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${mid[0].toFixed(1)} ${mid[1].toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
                 return (
-                  <path
-                    key={i}
-                    d={e.d}
-                    fill="none"
-                    className="nes-network-edge nes-feature-reveal"
-                    stroke="var(--chart-axis)"
-                    strokeWidth={e.width}
-                    data-dim={!on || undefined}
-                    style={{ ["--nes-i" as string]: i }}
-                  >
-                    <title>{`${e.aLabel} — ${e.bLabel}${e.label ? ` (${e.label})` : ""}`}</title>
-                  </path>
-                );
-              })}
-            </g>
-            <g>
-              {layout.nodes.map((n) => {
-                const on = active === null || active === n.key;
-                // Etykieta po zewnętrznej stronie okręgu (kotwica wg półkola).
-                const lx = n.x + Math.cos(n.angle) * 12;
-                const ly = n.y + Math.sin(n.angle) * 12;
-                const anchor =
-                  Math.cos(n.angle) > 0.2 ? "start" : Math.cos(n.angle) < -0.2 ? "end" : "middle";
-                return (
-                  <g
-                    key={n.key}
-                    className="nes-network-node"
-                    data-dim={!on || undefined}
-                    onPointerEnter={() => setActive(n.key)}
-                    onPointerLeave={() => setActive(null)}
-                    tabIndex={0}
-                    onFocus={() => setActive(n.key)}
-                    onBlur={() => setActive(null)}
-                  >
-                    <circle cx={n.x} cy={n.y} r={6} fill={`var(--chart-${n.colorSlot})`} />
-                    <text
-                      x={lx}
-                      y={ly}
-                      textAnchor={anchor}
-                      dominantBaseline="middle"
-                      className="nes-network-label"
-                    >
-                      {n.label}
-                    </text>
+                  <g key={i} {...follow(`e${i}`)}>
+                    <path
+                      d={d}
+                      className="nes-network-edge nes-feature-reveal"
+                      strokeWidth={0.8 + strength * 0.9}
+                      data-active={isLit(i) || undefined}
+                      data-dim={(mark !== null && !isLit(i)) || undefined}
+                      style={{ ["--nes-i" as string]: i }}
+                    />
+                    <path d={d} className="nes-network-hit" />
                   </g>
                 );
               })}
             </g>
+            {layout.nodes.map(({ x, y, text }, i) => {
+              const group = groups.get(groupOf.get(i) ?? "");
+              return (
+                <g
+                  key={i}
+                  className="nes-network-node"
+                  data-active={node === i || undefined}
+                  data-dim={(mark !== null && !lit.has(i)) || undefined}
+                  tabIndex={0}
+                  role="img"
+                  aria-label={[
+                    group ? `${names[i]} (${group})` : names[i],
+                    ...relationsOf(i).map(({ label, value }) => `${label}: ${value}`),
+                  ].join("; ")}
+                  {...point(`n${i}`, x, y)}
+                >
+                  <circle cx={x} cy={y} r={14} fill="transparent" />
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={6}
+                    fill={color(groupOf.get(i))}
+                    className="nes-network-dot"
+                    data-tip-avoid=""
+                  />
+                  {text && <DiagramText {...text} />}
+                </g>
+              );
+            })}
           </svg>
-        </div>
+        </DiagramBox>
+        {groups.size > 0 && (
+          <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+            {[
+              ...[...groups].map(([key, label]) => ({ key, label, fill: color(key) })),
+              ...(groupOf.size < names.length
+                ? [{ key: "", label: t.other, fill: color(undefined) }]
+                : []),
+            ].map(({ key, label, fill }) => (
+              <li key={key} className="flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: fill }}
+                />
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </FeatureFrame>
   );

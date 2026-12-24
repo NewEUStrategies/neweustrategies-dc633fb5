@@ -636,6 +636,8 @@ describe("widget bez własnej szerokości wypełnia kolumnę", () => {
     "chart",
     "circular-carousel",
     "data-map",
+    "feature-network",
+    "feature-sankey",
     "gallery",
     "interactive-circle",
     "map",
