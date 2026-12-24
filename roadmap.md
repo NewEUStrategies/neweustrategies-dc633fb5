@@ -1,5 +1,19 @@
 # Roadmap
 
+## Audyt panelu administracyjnego, PR #570 (2026-12-24)
+
+Opis ustaleń, wdrożenia i decyzji: `docs/AUDYT_PANEL_ADMIN_2026-12-24.md`.
+
+- [x] Bezpieczeństwo: reguły CRM w granicach najemcy, drugi składnik na funkcjach panelu, operacje na wydarzeniach i historia treści tylko dla uprawnionych, wycofanie zaproszenia odbiera rolę.
+- [x] Dane: koniec cichego limitu 1000 wierszy, jedna definicja przychodu, zapis ustawień tylko zmienionych pól, zgody i wydarzenia zgodne z rejestrem.
+- [x] Interfejs: nowy pasek boczny z wyszukiwarką, menu według roli, wspólny nagłówek i zakładki, równe wysokości kontrolek, potwierdzenia w oknie panelu, nazwy pól dla czytnika ekranu.
+- [ ] Wdrożyć wpisy dziennika 0454-0488 jednym wyzwalaczem wg runbooka PRZED publikacją kodu, następnie `migrations:deploy-sql -- --verify --from 454`.
+- [ ] Odblokować budżet GitHub Actions: bez niego PR nie ma niezależnego potwierdzenia.
+- [ ] Ostrzeżenie o cudzej zmianie w menu, menu mobilnym i pasku tematów; dziś wygrywa ostatni zapis.
+- [ ] Wyszukiwanie użycia pliku w pozostałych modułach i pokazanie go przed usunięciem.
+- [ ] Informacja o obciętej liście: linki prezentowe, dziennik, zgłoszenia, kontakt, kalendarz, relacja na żywo.
+- [ ] Decyzje właściciela z ostatniej sekcji dokumentu.
+
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)
 
 - [x] Lista uczestników i katalog giełdy spotkań pokazują ten sam zbiór osób: konto widoczne, bez wypisania się i bez blokady; Chatham House zamyka katalog giełdy (`20261222170000`).
@@ -490,6 +504,7 @@
 - [ ] Po wznowieniu bazy: zweryfikowac tabele/widoki/RPC i wdrozyc wpis 0440 (PR 561) wg runbooka.
 
 ## Przebudowa strony i lista oczekujących
+
 - [x] Komunikat przebudowy na awaryjnym ekranie strony głównej, PL/EN, formularz e-mail z osobną zgodą, bez zapisu do newslettera.
 - [x] Obsługa przez istniejące contact_messages (form_id homepage-rebuild-waitlist), powiadomienie właściciela po zapisie; testy 250 passed + 2 expected fail; przeglądarka potwierdza uczciwy błąd przy wstrzymanej bazie.
 - [ ] Uruchomienie i weryfikacja rzeczywistego zapisu oraz powiadomienia właściciela: czeka na wznowienie Lovable Cloud lub wskazanie zewnętrznego formularza przez właściciela. Nie potwierdzono dostarczenia e-maila ani wiersza w bazie.
