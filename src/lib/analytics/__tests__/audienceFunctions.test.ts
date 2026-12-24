@@ -26,9 +26,10 @@
 //     `user_id` (zalogowani) i `viewer_hash` (anonimowi), seria z zerami dla
 //     dni bez ruchu, top-10 posortowany malejąco, fallback tytułu
 //     (`title_pl` -> `title_en` -> „(bez tytułu)").
-//  5. DEGRADACJA ZAMIAST WYWROTKI. Awaria odczytu `post_views` ma oddać pusty
-//     wynik z zachowanym `window_days`, a NIE 500-kę na całym panelu - i nie
-//     wolno jej pociągnąć za sobą drugiego zapytania.
+//  5. AWARIA UDAJĄCA PUSTKĘ. Nieudany odczyt odsłon ma odrzucić wywołanie z
+//     przyczyną; zera w panelu wolno pokazać wyłącznie z udanego odczytu.
+//  6. LICZENIE Z PRÓBKI. API oddaje najwyżej 1000 wierszy, więc liczby idą
+//     z funkcji bazy, a na bazie bez niej - ze wszystkich stron okna.
 //
 // CZEGO TEN PLIK NIE UDAJE. Harness `@/test/serverFnHarness` nie uruchamia
 // middleware, więc „nieuwierzytelniony nie wejdzie" nie jest tu dowodzone -
@@ -40,7 +41,15 @@
 // syntetyczne, żadnego adresu e-mail ani IP.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ok, fail, supabaseFromStub, type SupabaseResult } from "@/test/supabaseChain";
+import {
+  ok,
+  okCount,
+  fail,
+  supabaseFromStub,
+  type RecordedChain,
+  type SupabaseResult,
+} from "@/test/supabaseChain";
+import { supabaseRpcStub } from "@/test/supabase/rpc";
 import {
   callServerFn,
   serverFnMiddlewareNames,
@@ -61,7 +70,10 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
  * więc fabryka nie może zamknąć się na obiekcie zbudowanym niżej - czyta więc
  * mutowalne pole, które `beforeEach` podstawia przed każdym testem.
  */
-const h = vi.hoisted(() => ({ adminFrom: null as ((table: string) => unknown) | null }));
+const h = vi.hoisted(() => ({
+  adminFrom: null as ((table: string) => unknown) | null,
+  adminRpc: null as ((name: string, args?: Record<string, unknown>) => unknown) | null,
+}));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -69,6 +81,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       if (!h.adminFrom) throw new Error("test: atrapa supabaseAdmin nie zostala podstawiona");
       return h.adminFrom(table);
     },
+    rpc: (name: string, args?: Record<string, unknown>) => h.adminRpc?.(name, args),
   },
 }));
 
@@ -109,6 +122,8 @@ interface WywolanieRpc {
 }
 
 const stub = supabaseFromStub();
+/** Funkcja bazy; domyślnie jej nie ma, więc handler idzie ścieżką awaryjną. */
+const adminRpc = supabaseRpcStub();
 const rpcCalls: WywolanieRpc[] = [];
 
 /** Stan sterujący odpowiedzią bramki roli - osobno dla błędu i dla wartości. */
@@ -146,21 +161,29 @@ function kontekst(userId: string): ServerFnContext {
 let widoki: ViewRow[] = [];
 let posty: PostRow[] = [];
 
+function czyLiczace(chain: RecordedChain): boolean {
+  const opcje = chain.argsOf("select")?.[1];
+  return typeof opcje === "object" && opcje !== null && "head" in opcje && opcje.head === true;
+}
+
 /**
  * Odpowiedź dla `post_views` odtwarzająca zachowanie PostgREST: filtr `eq`,
- * granica `gte`, sortowanie `order` i `limit`. BRAK filtra `tenant_id` oddaje
- * wiersze WSZYSTKICH najemców - dokładnie tak, jak zrobiłby to service role.
+ * granica `gte`, sortowanie `order` i strona `range` (najwyżej 1000 wierszy).
+ * BRAK filtra `tenant_id` oddaje wiersze WSZYSTKICH najemców - dokładnie tak,
+ * jak zrobiłby to service role.
  */
 function odpowiedzWidokow(): void {
   stub.setResponse("post_views", (chain): SupabaseResult => {
     const eq = chain.argsOf("eq");
     const gte = chain.argsOf("gte");
-    const limit = chain.argsOf("limit");
+    const range = chain.argsOf("range");
     let rows = [...widoki];
     if (eq && eq[0] === "tenant_id") rows = rows.filter((r) => r.tenant_id === eq[1]);
     if (gte && gte[0] === "viewed_at") rows = rows.filter((r) => r.viewed_at >= String(gte[1]));
+    if (czyLiczace(chain)) return okCount(rows.length);
     rows.sort((a, b) => (a.viewed_at < b.viewed_at ? 1 : -1));
-    if (typeof limit?.[0] === "number") rows = rows.slice(0, limit[0]);
+    const [start, end] = [Number(range?.[0] ?? 0), Number(range?.[1] ?? 999)];
+    rows = rows.slice(start, Math.min(end + 1, start + 1000));
     return ok(rows.map(({ tenant_id: _t, ...rest }) => rest));
   });
 }
@@ -210,6 +233,9 @@ beforeEach(() => {
   widoki = [];
   posty = [];
   h.adminFrom = stub.from;
+  adminRpc.reset();
+  adminRpc.setError("post_views_audience_segments", "Could not find the function", "PGRST202");
+  h.adminRpc = adminRpc.rpc;
   odpowiedzProfili();
   odpowiedzWidokow();
   odpowiedzPostow();
@@ -345,10 +371,16 @@ describe("getAudienceSegments - izolacja najemców", () => {
     const profil = stub.lastChain("profiles");
     expect(profil?.argsOf("eq")).toEqual(["id", ADMIN_A]);
 
-    const widok = stub.lastChain("post_views");
-    expect(widok?.argsOf("eq")).toEqual(["tenant_id", TENANT_A]);
-    expect(widok?.argsOf("limit")).toEqual([50_000]);
-    expect(widok?.argsOf("order")).toEqual(["viewed_at", { ascending: false }]);
+    expect(adminRpc.lastCall("post_views_audience_segments")?.arg("p_tenant")).toBe(TENANT_A);
+    const [licznik, widok] = stub.chainsFor("post_views");
+    expect(licznik.argsOf("eq")).toEqual(["tenant_id", TENANT_A]);
+    expect(widok.argsOf("eq")).toEqual(["tenant_id", TENANT_A]);
+    expect(widok.argsOf("range")).toEqual([0, 1]);
+    // Klucz unikalny na końcu - bez niego strony gubią odsłony z tej samej chwili.
+    expect(widok.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["viewed_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
 
     expect(wynik.kpi.views_total).toBe(2);
   });
@@ -623,51 +655,121 @@ describe("getAudienceSegments - mapowanie agregatu", () => {
     });
   });
 
-  it("`truncated` podnosi się dokładnie na limicie 50 000 wierszy", async () => {
-    const przyciete = Array.from({ length: 50_000 }, (_v, i) => ({
+  it("na bazie bez funkcji okno ponad 1000 odsłon schodzi stronami w całości", async () => {
+    widoki = Array.from({ length: 3005 }, (_v, i) => ({
+      tenant_id: TENANT_A,
       post_id: "post-1",
       user_id: null,
       viewer_hash: `h-${i % 3}`,
       viewed_at: godzinTemu(1),
     }));
-    stub.setResponse("post_views", () => ok(przyciete));
+    const wynik = await wywolaj(ADMIN_A, { days: 2 });
+    expect(wynik.kpi.views_total).toBe(3005);
+    expect(wynik.truncated).toBe(false);
+    expect(wynik.top_anon[0]).toMatchObject({ views: 3005, uniques: 3 });
+  });
+
+  it("`truncated` podnosi się, gdy okno ma więcej niż 50 000 odsłon", async () => {
+    const strona = Array.from({ length: 1000 }, (_v, i) => ({
+      post_id: "post-1",
+      user_id: null,
+      viewer_hash: `h-${i % 3}`,
+      viewed_at: godzinTemu(1),
+    }));
+    const okno = (total: number) =>
+      stub.setResponse("post_views", (chain) => (czyLiczace(chain) ? okCount(total) : ok(strona)));
+
+    okno(50_000);
+    expect((await wywolaj(ADMIN_A, { days: 2 })).truncated).toBe(false);
+
+    okno(50_001);
     const wynik = await wywolaj(ADMIN_A, { days: 2 });
     expect(wynik.truncated).toBe(true);
     expect(wynik.kpi.views_anon).toBe(50_000);
-    expect(wynik.top_anon[0].uniques).toBe(3);
   });
 });
 
-describe("getAudienceSegments - degradacja przy awarii odczytu", () => {
-  it("awaria post_views oddaje puste okno zamiast wyjątku i nie pyta o tytuły", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    stub.setResponse("post_views", () => fail("post_views unavailable"));
+describe("getAudienceSegments - liczenie w bazie", () => {
+  const AGREGAT = {
+    views_logged: 600,
+    views_anon: 2405,
+    unique_logged: 2,
+    unique_anon: 811,
+    daily: [
+      { day: "2026-03-13", logged: 0, anon: 5 },
+      { day: "2026-03-14", logged: 0, anon: 2400 },
+      { day: "2026-03-16", logged: 600, anon: 0 },
+    ],
+    top_logged: [{ post_id: "post-1", views: 600, uniques: 3 }],
+    top_anon: [{ post_id: "post-1", views: 2405, uniques: 811 }],
+  };
 
-    const wynik = await wywolaj(ADMIN_A, { days: 14 });
+  it("liczby pochodzą z funkcji bazy, bez pobierania odsłon; dni spoza siatki domykają brzegi", async () => {
+    adminRpc.setData("post_views_audience_segments", AGREGAT);
+    posty = [
+      { tenant_id: TENANT_A, id: "post-1", title_pl: "Analiza", title_en: null, slug: "analiza" },
+    ];
 
+    const wynik = await wywolaj(ADMIN_A, { days: 2 });
+
+    expect(adminRpc.lastCall("post_views_audience_segments")?.args).toEqual({
+      p_tenant: TENANT_A,
+      p_since: new Date(NOW.getTime() - 2 * 86_400_000).toISOString(),
+    });
+    expect(stub.chainsFor("post_views")).toHaveLength(0);
     expect(wynik).toEqual({
       kpi: {
-        views_total: 0,
-        views_logged: 0,
-        views_anon: 0,
-        unique_readers: 0,
-        unique_logged: 0,
-        unique_anon: 0,
-        window_days: 14,
+        views_total: 3005,
+        views_logged: 600,
+        views_anon: 2405,
+        unique_readers: 813,
+        unique_logged: 2,
+        unique_anon: 811,
+        window_days: 2,
       },
-      series: [],
-      top_logged: [],
-      top_anon: [],
+      series: [
+        { day: "2026-03-14", logged: 0, anon: 2405 },
+        { day: "2026-03-15", logged: 600, anon: 0 },
+      ],
+      top_logged: [
+        { post_id: "post-1", title: "Analiza", slug: "analiza", views: 600, uniques: 3 },
+      ],
+      top_anon: [
+        { post_id: "post-1", title: "Analiza", slug: "analiza", views: 2405, uniques: 811 },
+      ],
       truncated: false,
     });
-    expect(stub.chainsFor("posts")).toHaveLength(0);
-    expect(warn).toHaveBeenCalledWith("[audience-segments] read failed:", "post_views unavailable");
+  });
+});
+
+describe("getAudienceSegments - awaria odczytu nie udaje pustego okna", () => {
+  it("awaria funkcji bazy odrzuca wywołanie i nie schodzi na próbkę", async () => {
+    adminRpc.setError("post_views_audience_segments", "statement timeout", "57014");
+
+    await expect(wywolaj(ADMIN_A, { days: 14 })).rejects.toThrow("statement timeout");
+    expect(stub.chainsFor("post_views")).toHaveLength(0);
   });
 
-  it("degradacja nie może przeciec do kolejnego wywołania - poprawny odczyt znów działa", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("wynik o nieznanym kształcie jest błędem, a nie panelem zer", async () => {
+    adminRpc.setData("post_views_audience_segments", null);
+
+    await expect(wywolaj(ADMIN_A, { days: 14 })).rejects.toThrow();
+  });
+
+  it("na bazie bez funkcji awaria licznika i awaria wierszy też odrzucają wywołanie", async () => {
+    stub.setResponse("post_views", () => fail("post_views unavailable"));
+    await expect(wywolaj(ADMIN_A, { days: 14 })).rejects.toThrow("post_views unavailable");
+
+    stub.setResponse("post_views", (chain) =>
+      czyLiczace(chain) ? okCount(5) : fail("canceling statement due to statement timeout"),
+    );
+    await expect(wywolaj(ADMIN_A, { days: 14 })).rejects.toThrow("canceling statement");
+    expect(stub.chainsFor("posts")).toHaveLength(0);
+  });
+
+  it("awaria nie przecieka do kolejnego wywołania - poprawny odczyt znów działa", async () => {
     stub.setResponse("post_views", () => fail("chwilowa awaria"));
-    expect((await wywolaj(ADMIN_A, { days: 3 })).kpi.views_total).toBe(0);
+    await expect(wywolaj(ADMIN_A, { days: 3 })).rejects.toThrow("chwilowa awaria");
 
     widoki = [
       {

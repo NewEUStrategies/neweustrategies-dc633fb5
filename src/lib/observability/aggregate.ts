@@ -1,5 +1,8 @@
 // Pure server-side aggregation of Real User Monitoring samples (the `web_vitals`
 // table) into a per-metric report, a per-path breakdown, and a per-day trend.
+// The report normally comes counted from SQL (`web_vitals_report`) and only gets
+// rounded and rated here; `aggregateVitals` does the same math over raw rows for
+// a database that does not have that function yet.
 // Kept dependency-free and side-effect-free so the percentile/rating math is
 // unit-tested in isolation; the server function (./vitals.functions.ts) only
 // fetches rows and hands them here.
@@ -282,4 +285,73 @@ export function aggregateVitals(samples: VitalSample[], opts: AggregateOptions):
   }
 
   return { windowDays: opts.windowDays, total, metrics, paths: paths.slice(0, topPaths), trends };
+}
+
+/** Result of `web_vitals_report`: raw percentiles over the FULL window. */
+export interface VitalsAggregate {
+  window_total: number;
+  metrics: {
+    metric: string;
+    samples: number;
+    p75: number;
+    p50: number;
+    min: number;
+    max: number;
+    good: number;
+    needs_improvement: number;
+    poor: number;
+  }[];
+  paths: {
+    path: string;
+    total: number;
+    metrics: { metric: string; samples: number; p75: number }[];
+  }[];
+  days: DailyP75Row[];
+}
+
+/** Round, rate and order the SQL aggregate exactly like `aggregateVitals` does. */
+export function vitalsReportFromAggregate(
+  agg: VitalsAggregate,
+  opts: { windowDays: number },
+): VitalsReport {
+  const metrics = VITAL_ORDER.flatMap((name): VitalMetricSummary[] => {
+    const m = agg.metrics.find((x) => x.metric === name);
+    if (!m) return [];
+    return [
+      {
+        metric: name,
+        count: m.samples,
+        p75: roundFor(name, m.p75),
+        p50: roundFor(name, m.p50),
+        min: roundFor(name, m.min),
+        max: roundFor(name, m.max),
+        good: m.good,
+        needsImprovement: m.needs_improvement,
+        poor: m.poor,
+        rating: rateVital(name, m.p75),
+      },
+    ];
+  });
+  return {
+    windowDays: opts.windowDays,
+    total: metrics.reduce((sum, m) => sum + m.count, 0),
+    metrics,
+    paths: agg.paths.map((p) => ({
+      path: p.path,
+      total: p.total,
+      metrics: VITAL_ORDER.flatMap((name): VitalPathMetric[] => {
+        const m = p.metrics.find((x) => x.metric === name);
+        if (!m) return [];
+        return [
+          {
+            metric: name,
+            count: m.samples,
+            p75: roundFor(name, m.p75),
+            rating: rateVital(name, m.p75),
+          },
+        ];
+      }),
+    })),
+    trends: trendsFromDailyP75(agg.days),
+  };
 }

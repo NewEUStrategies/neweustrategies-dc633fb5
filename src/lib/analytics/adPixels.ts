@@ -35,6 +35,8 @@ export interface AdPixelRawRow {
   event_name: string;
   created_at: string;
   meta: Record<string, unknown> | null;
+  /** Ile zdarzeń opisuje wiersz zliczony w SQL; surowy wiersz to jedno. */
+  count?: number;
 }
 
 export interface PlatformTotals {
@@ -99,20 +101,21 @@ export function aggregateAdPixelRows(
     const isVisit = row.event_name === AD_PIXEL_VISIT_EVENT;
     const isConversion = row.event_name === AD_PIXEL_CONVERSION_EVENT;
     if (!isVisit && !isConversion) continue;
-    if (isVisit) consentedVisits += 1;
+    const n = row.count ?? 1;
+    if (isVisit) consentedVisits += n;
     if (isConversion) {
-      conversions += 1;
+      conversions += n;
       const rawKind = row.meta?.["conversion"];
       const kind = typeof rawKind === "string" && rawKind ? rawKind : "other";
-      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      kinds.set(kind, (kinds.get(kind) ?? 0) + n);
     }
     for (const p of platforms) {
       if (isVisit) {
-        totals[p].visits += 1;
-        if (day) day.visits[p] += 1;
+        totals[p].visits += n;
+        if (day) day.visits[p] += n;
       } else {
-        totals[p].conversions += 1;
-        if (day) day.conversions[p] += 1;
+        totals[p].conversions += n;
+        if (day) day.conversions[p] += n;
       }
     }
   }

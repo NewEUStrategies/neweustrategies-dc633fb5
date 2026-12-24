@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRedirectIndex,
+  dropLoopingCsvRows,
+  findRedirectLoops,
   isProtectedPath,
   matchRedirect,
   matchRedirectForPath,
@@ -498,5 +500,338 @@ describe("serializeRedirectsCsv - wiersze bez noty", () => {
 
   it("pusta lista wierszy daje plik z samym nagłówkiem", () => {
     expect(serializeRedirectsCsv([])).toBe("source,target,status,note\n");
+  });
+});
+
+/** Tyle odpowiedzi 3xx dostanie przeglądarka, idąc za regułami od `path`. */
+function browserHops(index: ReturnType<typeof buildRedirectIndex>, path: string): number {
+  let current = path;
+  for (let hop = 0; hop < 30; hop++) {
+    const [pathname, query] = current.split("?");
+    const hit = matchRedirectForPath(index, pathname, query ? `?${query}` : "");
+    if (!hit || hit.gone) return hop;
+    current = hit.target;
+  }
+  return 30;
+}
+
+describe("pętle wildcardów przy dopasowaniu", () => {
+  it.each([
+    {
+      label: "para /a/* i /b/*",
+      rules: [
+        ["/a/*", "/b/*"],
+        ["/b/*", "/a/*"],
+      ],
+      paths: ["/a/x", "/b/x", "/a", "/en/a/x", "/a/x?utm=1"],
+    },
+    {
+      label: "cel wewnątrz własnego źródła",
+      rules: [["/x/*", "/x/archiwum/*"]],
+      paths: ["/x/1", "/x", "/x/archiwum/1", "/en/x/1"],
+    },
+    {
+      label: "trójka z regułą dokładną",
+      rules: [
+        ["/p/*", "/q/*"],
+        ["/q/*", "/r/*"],
+        ["/r/wpis", "/p/wpis"],
+      ],
+      paths: ["/p/wpis", "/q/wpis"],
+    },
+    {
+      label: "reguła z prefiksem języka",
+      rules: [
+        ["/en/k/*", "/l/*"],
+        ["/l/*", "/en/k/*"],
+      ],
+      paths: ["/en/k/1", "/l/1"],
+    },
+  ])("$label nie wychodzi do przeglądarki", ({ rules, paths }) => {
+    const index = buildRedirectIndex(
+      rules.map(([source_path, target_path]) => rule({ source_path, target_path })),
+    );
+    // Adres w pętli podaje własną stronę (albo 404), a nie 30 przekierowań.
+    for (const path of paths) expect([path, browserHops(index, path)]).toEqual([path, 0]);
+  });
+
+  it("adres SPOZA pętli przekierowuje raz, a pętla kończy się na jego celu", () => {
+    const index = buildRedirectIndex([
+      rule({ source_path: "/wejscie", target_path: "/a/x" }),
+      rule({ source_path: "/a/*", target_path: "/b/*" }),
+      rule({ source_path: "/b/*", target_path: "/a/*" }),
+    ]);
+    expect(matchRedirect(index, "/wejscie")?.target).toBe("/a/x");
+    expect(browserHops(index, "/wejscie")).toBe(1);
+  });
+
+  it("poprawne wildcardy działają dalej: sekcja na stronę sekcji i łańcuch drzew", () => {
+    const index = buildRedirectIndex([
+      rule({ source_path: "/aktualnosci/*", target_path: "/aktualnosci" }),
+      rule({ source_path: "/s1/*", target_path: "/s2/*" }),
+      rule({ source_path: "/s2/*", target_path: "/s3/*" }),
+      rule({ source_path: "/foo", target_path: "/en/foo" }),
+    ]);
+    expect(matchRedirect(index, "/aktualnosci/2019/x")?.target).toBe("/aktualnosci");
+    expect(matchRedirect(index, "/aktualnosci")).toBeNull();
+    expect(matchRedirect(index, "/s1/a/b")?.target).toBe("/s2/a/b");
+    expect(browserHops(index, "/s1/a/b")).toBe(2);
+    expect(matchRedirectForPath(index, "/foo")?.target).toBe("/en/foo");
+  });
+
+  it("pełny adres własnego hosta liczy się do pętli, cudzy nie", () => {
+    const index = buildRedirectIndex([
+      rule({ source_path: "/a", target_path: "https://nes.example/a" }),
+      rule({ source_path: "/d/*", target_path: "https://nes.example/d/*" }),
+    ]);
+    expect(matchRedirect(index, "/a", "", ["www.nes.example"])).toBeNull();
+    expect(matchRedirect(index, "/d/x", "", ["nes.example"])).toBeNull();
+    expect(matchRedirect(index, "/a", "", ["inny.example"])?.target).toBe("https://nes.example/a");
+  });
+
+  it("wildcard z celem absolutnym zachowuje schemat adresu", () => {
+    const index = buildRedirectIndex([
+      rule({ source_path: "/stare/*", target_path: "https://nes.example/nowe/*" }),
+    ]);
+    // Zwijanie "//" zjadało ukośnik: "https:/nes.example/nowe/a/b".
+    expect(matchRedirect(index, "/stare/a/b")?.target).toBe("https://nes.example/nowe/a/b");
+    expect(matchRedirect(index, "/stare")?.target).toBe("https://nes.example/nowe");
+  });
+});
+
+describe("findRedirectLoops - sprawdzenie przy zapisie", () => {
+  const loopsOf = (pairs: Array<[string, string, number?]>, hosts: string[] = []) =>
+    findRedirectLoops(
+      pairs.map(([source_path, target_path, status_code = 301]) =>
+        rule({ source_path, target_path, status_code }),
+      ),
+      hosts,
+    ).map((loop) => loop.map((r) => r.source_path).sort());
+
+  it.each<[string, Array<[string, string, number?]>, string[][]]>([
+    [
+      "para reguł dokładnych",
+      [
+        ["/a", "/b"],
+        ["/b", "/a"],
+      ],
+      [["/a", "/b"]],
+    ],
+    [
+      "para wildcardów",
+      [
+        ["/a/*", "/b/*"],
+        ["/b/*", "/a/*"],
+      ],
+      [["/a/*", "/b/*"]],
+    ],
+    ["cel rosnący", [["/x/*", "/x/archiwum/*"]], [["/x/*"]]],
+    [
+      "wildcard i reguła dokładna",
+      [
+        ["/a/*", "/b/*"],
+        ["/b/foo", "/a/foo"],
+      ],
+      [["/a/*", "/b/foo"]],
+    ],
+    [
+      "wildcard głębszy",
+      [
+        ["/a/*", "/b/*"],
+        ["/b/x/*", "/a/x/*"],
+      ],
+      [["/a/*", "/b/x/*"]],
+    ],
+    [
+      "prefiks języka",
+      [
+        ["/en/k/*", "/l/*"],
+        ["/l/*", "/en/k/*"],
+      ],
+      [["/en/k/*", "/l/*"]],
+    ],
+    [
+      "zapytanie WP",
+      [
+        ["/?p=1", "/a"],
+        ["/a", "/?p=1"],
+      ],
+      [["/?p=1", "/a"]],
+    ],
+  ])("wykrywa: %s", (_label, pairs, expected) => {
+    expect(loopsOf(pairs)).toEqual(expected);
+  });
+
+  it.each<[string, Array<[string, string, number?]>]>([
+    [
+      "łańcuch",
+      [
+        ["/a", "/b"],
+        ["/b", "/c"],
+      ],
+    ],
+    ["sekcja na stronę sekcji", [["/x/*", "/x"]]],
+    ["sekcja na jeden wpis w tej sekcji", [["/x/*", "/x/start"]]],
+    ["wersja angielska tego samego adresu", [["/foo", "/en/foo"]]],
+    [
+      "pętla przerwana przez 410",
+      [
+        ["/a/*", "/b/*"],
+        ["/b/*", "/", 410],
+      ],
+    ],
+    ["cel na obcej domenie", [["/a", "https://inna.example/a"]]],
+    ["shortlink na stronę główną", [["/?p=5", "/"]]],
+  ])("przepuszcza: %s", (_label, pairs) => {
+    expect(loopsOf(pairs, ["nes.example"])).toEqual([]);
+  });
+
+  it("cel na WŁASNEJ domenie pod tym samym adresem to pętla", () => {
+    expect(loopsOf([["/a", "https://nes.example/a"]], ["nes.example"])).toEqual([["/a"]]);
+    expect(loopsOf([["/d/*", "https://nes.example/d/*"]], ["nes.example"])).toEqual([["/d/*"]]);
+  });
+
+  /** Niezależny wzorzec: jedna reguła na skok, bez zwijania łańcuchów i strażnika pętli. */
+  function naiveLoops(rules: readonly RedirectRule[], start: string): boolean {
+    let path = start;
+    for (let hop = 0; hop < 40; hop++) {
+      const hit = [...rules]
+        .sort((a, b) => b.source_path.length - a.source_path.length)
+        .sort((a, b) => Number(a.source_path.endsWith("*")) - Number(b.source_path.endsWith("*")))
+        .find((r) => {
+          const prefix = r.source_path.replace(/\/\*$/, "");
+          return path === prefix || (prefix !== r.source_path && path.startsWith(`${prefix}/`));
+        });
+      if (!hit) return false;
+      const rest = path.slice(hit.source_path.replace(/\/\*$/, "").length);
+      const next = hit.target_path.replace(/\/\*$/, rest);
+      if (next === path) return false;
+      path = next;
+    }
+    return true;
+  }
+
+  it("zgadza się z niezależnym wzorcem na tysiącach zestawów reguł", () => {
+    // Zestawy z małego alfabetu trafiają we wszystkie układy nakładania się
+    // prefiksów; ziarno stałe, więc wynik jest powtarzalny.
+    let seed = 7;
+    const pick = <T>(items: readonly T[]): T => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return items[Math.floor((seed / 2147483648) * items.length)];
+    };
+    const sources = ["/a/*", "/b/*", "/a/x/*", "/b/x/*", "/a", "/b", "/a/x", "/b/x"];
+    const targets = ["/a/*", "/b/*", "/a/x/*", "/b/x/*", "/a", "/b", "/a/x", "/c"];
+    const probes = ["/a", "/b", "/a/x", "/b/x", "/a/x/q", "/b/x/q", "/a/q", "/b/q", "/a/x/x/x"];
+    const wrong: string[] = [];
+    let looping = 0;
+    for (let round = 0; round < 3000; round++) {
+      const rules = new Map<string, RedirectRule>();
+      for (let i = 0; i < 3; i++) {
+        const source_path = pick(sources);
+        const target_path = pick(targets);
+        if (source_path === target_path) continue;
+        if (target_path.endsWith("*") && !source_path.endsWith("*")) continue;
+        rules.set(source_path, rule({ source_path, target_path }));
+      }
+      const set = [...rules.values()];
+      const index = buildRedirectIndex(set);
+      const label = set.map((r) => `${r.source_path}->${r.target_path}`).join(" ");
+      const expected = probes.some((path) => naiveLoops(set, path));
+      if (expected) looping += 1;
+      if (findRedirectLoops(set).length > 0 !== expected) wrong.push(`zapis: ${label}`);
+      // Strażnik dopasowania: nawet zapętlony zestaw nie krąży w przeglądarce.
+      for (const path of probes) {
+        if (browserHops(index, path) >= 20) wrong.push(`żądanie ${path}: ${label}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(looping).toBeGreaterThan(200);
+    expect(looping).toBeLessThan(2800);
+  });
+});
+
+describe("import CSV - kilkadziesiąt wierszy z panelu", () => {
+  const good = Array.from({ length: 40 }, (_, i) => `/stary-${i},/nowy-${i},301,wpis ${i}`);
+  const file = [
+    "source,target,status,note", // 1
+    ...good, // 2-41
+    "/zly-kod,/x,999", // 42
+    "/obcy,https://evil.example/x,301", // 43
+    "/bez-celu", // 44
+    "/sam,/sam,301", // 45
+    "/w/*/srodek,/x,301", // 46
+    "", // 47
+    '/notatka,/n,301,"dwie', // 48
+    'linie, z przecinkiem"', // 49
+    "/usuniete,,410", // 50
+    "/a/*,/b/*,301", // 51
+    "/b/*,/a/*,301", // 52
+    "/x/*,/x/archiwum/*,301", // 53
+    "/istnieje-cel,/istnieje-zrodlo,302", // 54
+    "/ostatni,/koniec", // 55
+  ].join("\r\n");
+  const existing = [
+    rule({ source_path: "/istnieje-zrodlo", target_path: "/istnieje-cel" }),
+    rule({ source_path: "/stara-petla-1", target_path: "/stara-petla-2" }),
+    rule({ source_path: "/stara-petla-2", target_path: "/stara-petla-1" }),
+  ];
+  const result = dropLoopingCsvRows(parseRedirectsCsv(file, ["nes.example"]), existing);
+
+  it("wchodzą dokładnie poprawne wiersze", () => {
+    expect(result.rows.map((r) => r.source_path)).toEqual([
+      ...Array.from({ length: 40 }, (_, i) => `/stary-${i}`),
+      "/notatka",
+      "/usuniete",
+      "/a/*",
+      "/ostatni",
+    ]);
+  });
+
+  it("każdy pominięty wiersz ma numer z pliku i powód, pętla także ślad", () => {
+    expect(result.issues).toEqual([
+      { line: 42, reason: "invalid_status" },
+      { line: 43, reason: "invalid_target" },
+      { line: 44, reason: "invalid_target" },
+      { line: 45, reason: "self_redirect" },
+      { line: 46, reason: "invalid_source" },
+      { line: 52, reason: "loop", detail: "/b/* -> /a/* -> /b/*" },
+      { line: 53, reason: "loop", detail: "/x/* -> /x/archiwum/*" },
+      {
+        line: 54,
+        reason: "loop",
+        detail: "/istnieje-cel -> /istnieje-zrodlo -> /istnieje-cel",
+      },
+    ]);
+  });
+
+  it("notatka z dwóch linii wraca z własnego eksportu bez zmian", () => {
+    const row = { source_path: "/a", target_path: "/b", status_code: 301, note: 'x\ny, "z"' };
+    const back = parseRedirectsCsv(serializeRedirectsCsv([row, { ...row, source_path: "/c" }]));
+    expect(back.issues).toEqual([]);
+    expect(back.rows).toEqual([row, { ...row, source_path: "/c" }]);
+  });
+
+  it.each([
+    { label: "średnik (Excel PL)", d: ";" },
+    { label: "tabulator", d: "\t" },
+  ])("rozpoznaje separator: $label", ({ d }) => {
+    const text = [
+      ["source", "target", "status", "note"],
+      ["/a", "/b", "302", "tak, z przecinkiem"],
+    ]
+      .map((fields) => fields.join(d))
+      .join("\n");
+    expect(parseRedirectsCsv(text).rows).toEqual([
+      { source_path: "/a", target_path: "/b", status_code: 302, note: "tak, z przecinkiem" },
+    ]);
+  });
+
+  it("niedomknięty cudzysłów nie połyka reszty pliku", () => {
+    const out = parseRedirectsCsv(['/a,/b,301,"urwana', "/c,/d,301,ok", "/e,/f,301"].join("\n"));
+    expect(out.rows.map((r) => [r.source_path, r.note])).toEqual([
+      ["/a", '"urwana'],
+      ["/c", "ok"],
+      ["/e", null],
+    ]);
   });
 });

@@ -9,11 +9,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStaff } from "@/integrations/supabase/require-staff";
 import { recordAudit } from "./server/audit.server";
 import { rateLimit } from "./server/rate-limit.server";
+import { readPagedRows } from "./server/pagedRows.server";
 import {
+  describeRedirectLoop,
+  dropLoopingCsvRows,
+  findRedirectLoops,
   isRedirectStatusCode,
   normalizeSourcePath,
   normalizeTargetPath,
   parseRedirectsCsv,
+  type RedirectRule,
 } from "./seo/redirects";
 
 const UUID = z.guid();
@@ -49,14 +54,47 @@ async function resolveTenant(supabase: SupabaseClient, userId: string): Promise<
 }
 
 /**
- * Hosts an absolute redirect target may point at: the installation's own
- * tenant domains. Anything else is rejected by normalizeTargetPath - a
- * redirect rule must never become an open redirect to an arbitrary host.
+ * `allowed`: hosts an absolute redirect target may point at - the
+ * installation's own tenant domains. Anything else is rejected by
+ * normalizeTargetPath - a redirect rule must never become an open redirect to
+ * an arbitrary host. `own`: domeny TEGO najemcy - cel na nich wraca do tych
+ * samych reguł, więc liczy się do pętli; cel na domenie innego najemcy nie.
  */
-async function allowedRedirectHosts(): Promise<string[]> {
+async function redirectHosts(tenantId: string): Promise<{ allowed: string[]; own: string[] }> {
   const { getTenantDirectory } = await import("@/lib/server/tenant.server");
-  const directory = await getTenantDirectory();
-  return [...directory.byDomain.keys()];
+  const entries = [...(await getTenantDirectory()).byDomain];
+  return {
+    allowed: entries.map(([domain]) => domain),
+    own: entries.filter(([, tenant]) => tenant.id === tenantId).map(([domain]) => domain),
+  };
+}
+
+/** Wszystkie włączone reguły najemcy - do sprawdzenia pętli przed zapisem. */
+async function enabledRules(supabase: SupabaseClient, tenantId: string): Promise<RedirectRule[]> {
+  const { data } = await readPagedRows<RedirectRule>(async (from, to) => {
+    const page = await supabase
+      .from("redirects")
+      .select("id, source_path, target_path, status_code", { count: "exact" })
+      .eq("tenant_id", tenantId)
+      .eq("is_enabled", true)
+      .order("id")
+      .range(from, to);
+    if (page.error) throw new Error(page.error.message);
+    return page;
+  });
+  return data;
+}
+
+/** Odmowa zapisu, gdy któraś z reguł `changed` zamyka pętlę w zestawie `rules`. */
+function assertNoLoop(
+  rules: readonly RedirectRule[],
+  changed: ReadonlySet<string>,
+  ownHosts: readonly string[],
+): void {
+  for (const loop of findRedirectLoops(rules, ownHosts)) {
+    const source = loop.find((rule) => changed.has(rule.source_path))?.source_path;
+    if (source) throw new Error(`Redirect loop: ${describeRedirectLoop(loop, source)}`);
+  }
 }
 
 export const upsertRedirect = createServerFn({ method: "POST" })
@@ -69,14 +107,26 @@ export const upsertRedirect = createServerFn({ method: "POST" })
       const source = normalizeSourcePath(data.fields.source_path);
       if (!source) throw new Error("Invalid source path");
       if (!isRedirectStatusCode(data.fields.status_code)) throw new Error("Invalid status code");
-      const allowedHosts = await allowedRedirectHosts();
+      const hosts = await redirectHosts(tenantId);
       // 410 Gone needs no meaningful target; store "/" as a placeholder.
       const target =
         data.fields.status_code === 410
-          ? (normalizeTargetPath(data.fields.target_path, allowedHosts) ?? "/")
-          : normalizeTargetPath(data.fields.target_path, allowedHosts);
+          ? (normalizeTargetPath(data.fields.target_path, hosts.allowed) ?? "/")
+          : normalizeTargetPath(data.fields.target_path, hosts.allowed);
       if (!target) throw new Error("Invalid target path");
       if (target === source) throw new Error("Redirect cannot point at itself");
+      if (data.fields.is_enabled && data.fields.status_code !== 410) {
+        const others = (await enabledRules(supabase, tenantId)).filter(
+          (rule) => rule.id !== data.id && rule.source_path !== source,
+        );
+        const next = {
+          id: data.id ?? source,
+          source_path: source,
+          target_path: target,
+          status_code: data.fields.status_code,
+        };
+        assertNoLoop([...others, next], new Set([source]), hosts.own);
+      }
 
       const row = {
         source_path: source,
@@ -132,12 +182,28 @@ export const toggleRedirects = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     return guard("redirect.toggle", userId, 60, async () => {
       const tenantId = await resolveTenant(supabase, userId);
-      const { error } = await supabase
+      if (data.is_enabled) {
+        const { data: chosen, error: readError } = await supabase
+          .from("redirects")
+          .select("id, source_path, target_path, status_code")
+          .eq("tenant_id", tenantId)
+          .in("id", data.ids);
+        if (readError) throw new Error(readError.message);
+        const turnedOn = (chosen ?? []) as RedirectRule[];
+        const ids = new Set(turnedOn.map((rule) => rule.id));
+        const others = (await enabledRules(supabase, tenantId)).filter((rule) => !ids.has(rule.id));
+        const { own } = await redirectHosts(tenantId);
+        const sources = new Set(turnedOn.map((rule) => rule.source_path));
+        assertNoLoop([...others, ...turnedOn], sources, own);
+      }
+      const { data: updated, error } = await supabase
         .from("redirects")
         .update({ is_enabled: data.is_enabled })
         .eq("tenant_id", tenantId)
-        .in("id", data.ids);
+        .in("id", data.ids)
+        .select("id");
       if (error) throw new Error(error.message);
+      if (!updated?.length) throw new Error("Redirect not found or access denied");
       await recordAudit(supabase, {
         tenantId,
         action: "redirect.update",
@@ -156,18 +222,20 @@ export const deleteRedirects = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     return guard("redirect.delete", userId, 60, async () => {
       const tenantId = await resolveTenant(supabase, userId);
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from("redirects")
         .delete()
         .eq("tenant_id", tenantId)
-        .in("id", data.ids);
+        .in("id", data.ids)
+        .select("id");
       if (error) throw new Error(error.message);
+      if (!deleted?.length) throw new Error("Redirect not found or access denied");
       await recordAudit(supabase, {
         tenantId,
         action: "redirect.delete",
         entityType: "redirect",
         entityId: null,
-        metadata: { count: data.ids.length },
+        metadata: { count: deleted.length },
       });
       return { ok: true as const };
     });
@@ -181,8 +249,14 @@ export const importRedirectsCsv = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     return guard("redirect.import", userId, 10, async () => {
       const tenantId = await resolveTenant(supabase, userId);
-      const allowedHosts = await allowedRedirectHosts();
-      const { rows, issues } = parseRedirectsCsv(data.csv, allowedHosts);
+      const hosts = await redirectHosts(tenantId);
+      const parsed = parseRedirectsCsv(data.csv, hosts.allowed);
+      if (!parsed.rows.length) return { imported: 0, issues: parsed.issues };
+      const { rows, issues } = dropLoopingCsvRows(
+        parsed,
+        await enabledRules(supabase, tenantId),
+        hosts.own,
+      );
       if (!rows.length) return { imported: 0, issues };
       const payload = rows.map((row) => ({
         tenant_id: tenantId,
@@ -222,12 +296,14 @@ export const dismissSeo404 = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     return guard("redirect.dismiss404", userId, 60, async () => {
       const tenantId = await resolveTenant(supabase, userId);
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from("seo_404_hits")
         .delete()
         .eq("tenant_id", tenantId)
-        .in("path", data.paths);
+        .in("path", data.paths)
+        .select("path");
       if (error) throw new Error(error.message);
+      if (!deleted?.length) throw new Error("404 entry not found or access denied");
       return { ok: true as const };
     });
   });

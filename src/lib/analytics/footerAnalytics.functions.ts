@@ -1,17 +1,17 @@
-// Agregacja klikniec i konwersji w stopce dla panelu admin/analytics -> footer.
-// Wykonywane pod requireAdmin (staff bypass RLS przez SDK service-role) - dane
-// pochodza z public.analytics_events zbieranych przez /api/public/track. Zapytania
-// zawezone do tenant_id wywolujacego oraz do zdarzen z prefiksem `footer_*`,
-// zeby dashboard nie mieszal ich z innymi CTA.
+// Kliknięcia i konwersje w stopce dla panelu admin/analytics -> Stopka. Dane
+// pochodzą z public.analytics_events zbieranych przez /api/public/track.
 //
-// Okno czytamy DWOMA zapytaniami o identycznych filtrach: najpierw `COUNT(*)`
-// (prawdziwy rozmiar okna do `totals.total`), potem najnowsze `SAMPLE_CAP`
-// wierszy do agregacji w pamięci. Rozjazd między jednym a drugim jest jawny
-// przez `sampled` i `capped` - panel musi umieć odróżnić „tyle było" od „tyle
-// zmierzyłem".
+// Liczy je baza (`admin_footer_analytics`): bramka admina i najemca z sesji,
+// tylko cztery zdarzenia stopki, całe okno. Na bazie sprzed migracji
+// 20261224110200 handler liczy w pamięci: `COUNT(*)` (prawdziwy rozmiar okna do
+// `totals.total`) i najnowsze `SAMPLE_CAP` wierszy do rozbić. Rozjazd między
+// jednym a drugim jest jawny przez `sampled` i `capped` - panel musi odróżnić
+// „tyle było" od „tyle zmierzyłem".
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin } from "@/integrations/supabase/require-staff";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
+import { isMissingFunction, readNewestRows } from "./windowRows.server";
 
 const inputSchema = z.object({
   days: z.number().int().min(1).max(180).default(30),
@@ -63,16 +63,7 @@ export interface FooterAnalyticsResult {
   capped?: boolean;
 }
 
-/**
- * Górna granica agregacji w pamięci. Rozbicia (ranking linków, szereg dzienny)
- * liczymy z NAJNOWSZYCH `SAMPLE_CAP` wierszy okna, żeby transfer i pamięć
- * pozostały ograniczone. Sam licznik okna NIE zależy od tej granicy - idzie
- * osobnym `COUNT(*)` (wzór: `getVitalsSummary` w
- * `src/lib/observability/vitals.functions.ts`, które oddaje `windowTotal`
- * z osobnego liczenia plus flagę `capped`). Tutaj rolę `windowTotal` gra
- * `totals.total`: pole o tej nazwie panel czyta od początku, a przemianowanie
- * go byłoby zmianą łamiącą dla zakładki „stopka".
- */
+/** Granica agregacji w pamięci na bazie bez funkcji; liczenie w SQL jej nie ma. */
 const SAMPLE_CAP = 10_000;
 
 const FOOTER_EVENTS = [
@@ -81,6 +72,28 @@ const FOOTER_EVENTS = [
   "footer_newsletter_click",
   "footer_newsletter_signup",
 ] as const;
+
+/** Wynik `admin_footer_analytics`. */
+const aggregateSchema = z.object({
+  totals: z.object({
+    total: z.number(),
+    link_clicks: z.number(),
+    legal_clicks: z.number(),
+    newsletter_clicks: z.number(),
+    newsletter_signups: z.number(),
+  }),
+  rows: z.array(
+    z.object({
+      event_name: z.string(),
+      href: z.string(),
+      label: z.string(),
+      group: z.string(),
+      clicks: z.number(),
+      last_at: z.string().nullable(),
+    }),
+  ),
+  daily: z.array(z.object({ date: z.string(), clicks: z.number(), signups: z.number() })),
+});
 
 interface RawEvent {
   event_name: string;
@@ -100,6 +113,16 @@ export const getFooterAnalytics = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<FooterAnalyticsResult> => {
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
 
+    const { data: raw, error: aggErr } = await (context.supabase as unknown as RpcCallable).rpc(
+      "admin_footer_analytics",
+      { p_since: since },
+    );
+    if (!aggErr) {
+      const agg = aggregateSchema.parse(raw);
+      return { ...agg, windowDays: data.days, sampled: agg.totals.total, capped: false };
+    }
+    if (!isMissingFunction(aggErr)) throw new Error(aggErr.message);
+
     // Rozmiar okna z osobnego, taniego `COUNT(*)` (head: true - bez wierszy).
     // Filtry MUSZĄ być identyczne jak w odczycie niżej, inaczej licznik
     // opisywałby inne okno niż rozbicia. Liczymy PRZED odczytem danych, żeby
@@ -112,21 +135,21 @@ export const getFooterAnalytics = createServerFn({ method: "POST" })
 
     if (countErr) throw new Error(countErr.message);
 
-    const { data: rows, error } = await context.supabase
-      .from("analytics_events")
-      .select("event_name, meta, created_at, entity_id")
-      .in("event_name", [...FOOTER_EVENTS])
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(SAMPLE_CAP);
-
-    if (error) throw new Error(error.message);
-
-    const events = (rows ?? []) as RawEvent[];
-    // Gdy baza nie odda licznika (starsze PostgREST, atrapa bez `count`),
-    // spadamy na rozmiar próbki - zaniżenie jest wtedy jawne przez `capped`.
+    const { rows, capped } = await readNewestRows(
+      (from, to) =>
+        context.supabase
+          .from("analytics_events")
+          .select("event_name, meta, created_at, entity_id")
+          .in("event_name", [...FOOTER_EVENTS])
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      { total: windowCount, cap: SAMPLE_CAP },
+    );
+    const events = rows as RawEvent[];
+    // Baza bez licznika: spadamy na rozmiar próbki, zaniżenie mówi `capped`.
     const windowTotal = windowCount ?? events.length;
-    const capped = windowTotal > SAMPLE_CAP || events.length >= SAMPLE_CAP;
 
     const totals = {
       total: windowTotal,

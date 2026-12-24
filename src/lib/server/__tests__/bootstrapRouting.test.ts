@@ -40,7 +40,9 @@ beforeEach(() => {
     const query = {
       select: () => query,
       eq: () => query,
+      order: () => query,
       limit: async () => ({ data: h.rows[table], error: null }),
+      range: async () => ({ data: h.rows[table], error: null, count: h.rows[table].length }),
     };
     return query;
   });
@@ -140,7 +142,14 @@ describe("first document on a new Worker", () => {
     h.from.mockClear();
     // Baza WISI: gdyby nowy izolat na nią czekał, odpowiedź nigdy by nie wróciła.
     h.from.mockImplementation(() => {
-      const query = { select: () => query, eq: () => query, limit: () => new Promise(() => {}) };
+      const hang = () => new Promise(() => {});
+      const query = {
+        select: () => query,
+        eq: () => query,
+        order: () => query,
+        limit: hang,
+        range: hang,
+      };
       return query;
     });
     const next = await import("@/lib/seo/redirects.server");
@@ -212,7 +221,9 @@ describe("first document on a new Worker", () => {
         const query = {
           select: () => query,
           eq: () => query,
+          order: () => query,
           limit: () => new Promise(() => {}),
+          range: () => new Promise(() => {}),
         };
         return query;
       });
@@ -244,13 +255,18 @@ describe("first document on a new Worker", () => {
       // ściga się z migawką - wygrałby wyścig i podał od razu świeże reguły.
       const held: Array<() => void> = [];
       h.from.mockImplementation((table: keyof typeof h.rows) => {
+        const answer = () =>
+          new Promise((resolve) =>
+            held.push(() =>
+              resolve({ data: h.rows[table], error: null, count: h.rows[table].length }),
+            ),
+          );
         const query = {
           select: () => query,
           eq: () => query,
-          limit: () =>
-            new Promise((resolve) =>
-              held.push(() => resolve({ data: h.rows[table], error: null })),
-            ),
+          order: () => query,
+          limit: answer,
+          range: answer,
         };
         return query;
       });

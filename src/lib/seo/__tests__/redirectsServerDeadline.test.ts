@@ -46,7 +46,8 @@ const state = vi.hoisted(() => ({
   rows: [] as RedirectRow[],
   /** Liczba odczytów tabeli `redirects` (round-tripy planu service-role). */
   reads: 0,
-  limits: [] as number[],
+  /** Zakresy `.range(od, do)` w kolejności odczytów. */
+  ranges: [] as Array<[number, number]>,
   /** Filtr `tenant_id` każdego odczytu; null = odczyt wszystkich tenantów (zimny izolat). */
   scopes: [] as Array<string | null>,
   /** Wstrzymane odczyty (`mode: "hold"`) - test zwalnia je ręcznie. */
@@ -68,13 +69,16 @@ vi.mock("@/integrations/supabase/client.server", () => {
         filters[column] = value;
         return builder;
       },
-      limit(count: number) {
+      order: () => builder,
+      range(from: number, to: number) {
         const scope = typeof filters.tenant_id === "string" ? filters.tenant_id : null;
         state.reads += 1;
-        state.limits.push(count);
+        state.ranges.push([from, to]);
         state.scopes.push(scope);
         const rows = state.rows.filter((row) => scope === null || row.tenant_id === scope);
-        const reply = { data: rows.slice(0, count), error: null };
+        // Najwyżej 1000 wierszy na odpowiedź - jak PostgREST na produkcji.
+        const page = rows.slice(from, Math.min(to + 1, from + 1000));
+        const reply = { data: page, error: null, count: rows.length };
         if (state.mode === "hang") return new Promise(() => {});
         if (state.mode === "error") return Promise.reject(new Error("PostgREST unreachable"));
         if (state.mode === "hold") {
@@ -181,7 +185,7 @@ beforeEach(() => {
   state.mode = "rows";
   state.rows = [RULE_OLD];
   state.reads = 0;
-  state.limits = [];
+  state.ranges = [];
   state.scopes = [];
   state.held = [];
   state.snapshot = null;
@@ -429,7 +433,15 @@ describe("limit 5 000 wierszy odczytu", () => {
     const index = await getRedirectIndexForTenant(TENANT);
 
     expect(index.exact.size).toBe(5000);
-    expect(state.limits).toEqual([5000]);
+    // Pięć stron po 1000: jeden odczyt z `.limit(5000)` wracał z API ucięty do
+    // tysiąca, więc reguły od tysiąca pierwszej nie działały - po cichu.
+    expect(state.ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+      [3000, 3999],
+      [4000, 4999],
+    ]);
     expect(warns).toEqual([
       `[redirects] rule set hit the 5000-row read limit for tenant ${TENANT} - rules beyond it are SILENTLY not served`,
     ]);
@@ -442,6 +454,18 @@ describe("limit 5 000 wierszy odczytu", () => {
     await getRedirectIndexForTenant(TENANT);
 
     expect(warns).toEqual([]);
+  });
+
+  it("1 001. reguła trafia do indeksu, a do tysiąca reguł starcza jeden odczyt", async () => {
+    state.rows = rules(1001);
+    const { getRedirectIndexForTenant, invalidateRedirectCache } = await freshModule();
+    expect((await getRedirectIndexForTenant(TENANT)).exact.size).toBe(1001);
+    expect(state.reads).toBe(2);
+
+    state.rows = rules(1000);
+    invalidateRedirectCache();
+    expect((await getRedirectIndexForTenant(TENANT)).exact.size).toBe(1000);
+    expect(state.reads).toBe(3);
   });
 
   it("walidator migawki przyjmuje dokładnie limit i odrzuca wiersz ponad nim", async () => {
@@ -479,10 +503,12 @@ describe("współdzielony import klienta service-role", () => {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                limit: () => {
-                  state.reads += 1;
-                  return Promise.resolve({ data: [RULE_NEW], error: null });
-                },
+                order: () => ({
+                  range: () => {
+                    state.reads += 1;
+                    return Promise.resolve({ data: [RULE_NEW], error: null, count: 1 });
+                  },
+                }),
               }),
             }),
           }),

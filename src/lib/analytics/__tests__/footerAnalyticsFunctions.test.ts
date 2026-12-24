@@ -37,6 +37,7 @@
 // RODO: żadnych prawdziwych danych - adresy wyłącznie w domenie example.com,
 // zero identyfikatorów osób.
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { sqlEventNames } from "./sqlEventNames";
 
 import {
   fail,
@@ -46,6 +47,7 @@ import {
   type RecordedChain,
   type SupabaseResult,
 } from "@/test/supabaseChain";
+import { supabaseRpcStub } from "@/test/supabase/rpc";
 import {
   callServerFn,
   serverFnMiddlewareNames,
@@ -96,6 +98,8 @@ interface EventRow {
 let zdarzenia: EventRow[] = [];
 
 const stub = supabaseFromStub();
+/** `admin_footer_analytics`; domyślnie baza sprzed migracji, czyli ścieżka awaryjna. */
+const rpc = supabaseRpcStub();
 
 /**
  * Czy to zapytanie LICZĄCE - `select("*", { count: "exact", head: true })`.
@@ -120,7 +124,7 @@ function klientNajemcy(tenantId: string): ServerFnContext["supabase"] {
   stub.setResponse("analytics_events", (chain): SupabaseResult => {
     const inArgs = chain.argsOf("in");
     const gte = chain.argsOf("gte");
-    const limit = chain.argsOf("limit");
+    const range = chain.argsOf("range");
     let rows = zdarzenia.filter((r) => r.tenant_id === tenantId);
     if (inArgs && inArgs[0] === "event_name" && Array.isArray(inArgs[1])) {
       const nazwy = new Set(inArgs[1].map(String));
@@ -129,10 +133,12 @@ function klientNajemcy(tenantId: string): ServerFnContext["supabase"] {
     if (gte && gte[0] === "created_at") rows = rows.filter((r) => r.created_at >= String(gte[1]));
     if (czyZapytanieLiczace(chain)) return okCount(rows.length);
     rows.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-    if (typeof limit?.[0] === "number") rows = rows.slice(0, limit[0]);
+    // Jak PostgREST: strona według `range`, nigdy więcej niż 1000 wierszy.
+    const [start, end] = [Number(range?.[0] ?? 0), Number(range?.[1] ?? 999)];
+    rows = rows.slice(start, Math.min(end + 1, start + 1000));
     return ok(rows.map(({ tenant_id: _t, ...rest }) => rest));
   });
-  return { from };
+  return { from, rpc: rpc.rpc };
 }
 
 function kontekst(tenantId: string): ServerFnContext {
@@ -151,7 +157,7 @@ function kontekst(tenantId: string): ServerFnContext {
  */
 function kontekstSurowy(): ServerFnContext {
   return {
-    supabase: { from: stub.from },
+    supabase: { from: stub.from, rpc: rpc.rpc },
     userId: "99999999-9999-4999-8999-999999999999",
   };
 }
@@ -183,6 +189,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   stub.reset();
+  rpc.reset();
+  rpc.setError("admin_footer_analytics", "Could not find the function", "PGRST202");
   h.adminTouches.length = 0;
   zdarzenia = [];
 });
@@ -226,7 +234,8 @@ describe("getFooterAnalytics - walidator okna", () => {
 });
 
 describe("getFooterAnalytics - kształt zapytania", () => {
-  it("czyta wyłącznie cztery zdarzenia stopki, w oknie, malejąco, z limitem 10 000", async () => {
+  it("czyta wyłącznie cztery zdarzenia stopki, w oknie, malejąco, stronami", async () => {
+    zdarzenia = [klik()];
     await wywolaj(TENANT_A, { days: 30 });
     const chain = stub.lastChain("analytics_events");
 
@@ -244,8 +253,13 @@ describe("getFooterAnalytics - kształt zapytania", () => {
       "created_at",
       new Date(NOW.getTime() - 30 * 86_400_000).toISOString(),
     ]);
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([10_000]);
+    // Klucz unikalny na końcu - inaczej zdarzenia z tą samą chwilą gubią się
+    // albo powtarzają na granicy stron.
+    expect(chain?.calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(chain?.argsOf("range")).toEqual([0, 0]);
   });
 
   it("okno przesuwa `since` - wiersz starszy o godzinę od granicy wypada", async () => {
@@ -466,6 +480,7 @@ describe("getFooterAnalytics - szereg dzienny", () => {
     ];
     const context: ServerFnContext = {
       supabase: {
+        rpc: rpc.rpc,
         from: () => {
           stub.setResponse("analytics_events", () =>
             ok(wiersze.map(({ tenant_id: _t, ...rest }) => rest)),
@@ -522,6 +537,7 @@ describe("getFooterAnalytics - brzegi odczytu", () => {
   it("`data: null` z PostgREST to puste okno, a nie wyjątek", async () => {
     const context: ServerFnContext = {
       supabase: {
+        rpc: rpc.rpc,
         from: () => {
           stub.setResponse("analytics_events", () => ok(null));
           return stub.from("analytics_events");
@@ -540,6 +556,7 @@ describe("getFooterAnalytics - brzegi odczytu", () => {
   it("awaria odczytu jest błędem z komunikatem bazy, a nie cichą zerówką", async () => {
     const context: ServerFnContext = {
       supabase: {
+        rpc: rpc.rpc,
         from: () => {
           stub.setResponse("analytics_events", () =>
             fail("permission denied for analytics_events"),
@@ -665,13 +682,14 @@ describe("getFooterAnalytics - `totals.total` jest totalem OKNA, nie próbki", (
   it("licznik okna czyta DOKŁADNIE te same filtry co odczyt wierszy", async () => {
     // Licznik na innym oknie (albo bez filtra nazw) byłby gorszy niż brak
     // licznika: panel dostałby liczbę, której nie da się pogodzić z rankingiem.
+    zdarzenia = [klik()];
     await wywolaj(TENANT_A, { days: 30 });
     const [liczacy, czytajacy] = stub.chainsFor("analytics_events");
     expect(liczacy.argsOf("select")).toEqual(["*", { count: "exact", head: true }]);
     expect(liczacy.argsOf("in")).toEqual(czytajacy.argsOf("in"));
     expect(liczacy.argsOf("gte")).toEqual(czytajacy.argsOf("gte"));
     // Zapytanie liczące nie wozi wierszy ani limitu - to cały sens `head`.
-    expect(liczacy.has("limit")).toBe(false);
+    expect(liczacy.has("range")).toBe(false);
     expect(liczacy.has("order")).toBe(false);
   });
 
@@ -680,6 +698,7 @@ describe("getFooterAnalytics - `totals.total` jest totalem OKNA, nie próbki", (
     // wtedy zostać najlepszym możliwym przybliżeniem, a nie 500-ką.
     const context: ServerFnContext = {
       supabase: {
+        rpc: rpc.rpc,
         from: () => {
           stub.setResponse("analytics_events", () =>
             ok([{ event_name: "footer_link_click", meta: null, created_at: godzinTemu(1) }]),
@@ -696,5 +715,76 @@ describe("getFooterAnalytics - `totals.total` jest totalem OKNA, nie próbki", (
     expect(wynik.totals.total).toBe(1);
     expect(wynik.sampled).toBe(1);
     expect(wynik.capped).toBe(false);
+  });
+});
+
+describe("getFooterAnalytics - liczenie w bazie", () => {
+  const AGREGAT = {
+    totals: {
+      total: 3002,
+      link_clicks: 2000,
+      legal_clicks: 1,
+      newsletter_clicks: 1,
+      newsletter_signups: 1000,
+    },
+    rows: [
+      {
+        event_name: "footer_link_click",
+        href: "/analizy",
+        label: "Analizy",
+        group: "editorial",
+        clicks: 2000,
+        last_at: "2026-03-15T09:00:00+00:00",
+      },
+    ],
+    daily: [{ date: "2026-03-15", clicks: 2002, signups: 1000 }],
+  };
+
+  it("rozbicia pochodzą z funkcji bazy, bez pobierania wierszy", async () => {
+    rpc.setData("admin_footer_analytics", AGREGAT);
+
+    const wynik = await wywolaj(TENANT_A, { days: 7 });
+
+    expect(wynik).toEqual({ ...AGREGAT, windowDays: 7, sampled: 3002, capped: false });
+    // Najemcę ustala funkcja z sesji - żaden argument go nie niesie.
+    expect(rpc.lastCall("admin_footer_analytics")?.args).toEqual({
+      p_since: new Date(NOW.getTime() - 7 * 86_400_000).toISOString(),
+    });
+    expect(stub.chains).toHaveLength(0);
+    expect(h.adminTouches).toEqual([]);
+  });
+
+  it("SQL i odczyt awaryjny liczą te same zdarzenia", async () => {
+    await wywolaj(TENANT_A, { days: 7 });
+    const wKodzie = stub.lastChain("analytics_events")?.argsOf("in")?.[1];
+    expect(sqlEventNames("admin_footer_analytics")).toEqual(wKodzie);
+  });
+
+  it("odmowa albo awaria funkcji jest błędem, a nie powodem do liczenia z próbki", async () => {
+    rpc.setError("admin_footer_analytics", "forbidden: admin role required", "P0001");
+
+    await expect(wywolaj(TENANT_A, { days: 7 })).rejects.toThrow("forbidden: admin role required");
+    expect(stub.chains).toHaveLength(0);
+  });
+
+  it("wynik o nieznanym kształcie jest błędem, a nie panelem zer", async () => {
+    rpc.setData("admin_footer_analytics", null);
+
+    await expect(wywolaj(TENANT_A, { days: 7 })).rejects.toThrow();
+  });
+
+  it("na bazie bez funkcji 2500 zdarzeń schodzi stronami, a nie pierwszym tysiącem", async () => {
+    zdarzenia = Array.from({ length: 2500 }, (_v, i) => klik({ created_at: godzinTemu(i % 100) }));
+
+    const wynik = await wywolaj(TENANT_A, { days: 30 });
+
+    expect(wynik.totals.link_clicks).toBe(2500);
+    expect(wynik).toMatchObject({ sampled: 2500, capped: false });
+    const strony = stub.chainsFor("analytics_events").slice(1);
+    expect(strony.map((c) => c.argsOf("range"))).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2499],
+    ]);
   });
 });

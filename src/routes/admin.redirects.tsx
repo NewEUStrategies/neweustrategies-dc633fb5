@@ -59,8 +59,11 @@ import {
   HITS_404_COLUMNS,
   REDIRECTS_INVALIDATE_KEYS,
   REDIRECTS_LIST_COLUMNS,
+  REDIRECTS_SCREEN_COPY,
+  REDIRECTS_VISIBLE_STEP,
   applyHits404Query,
   applyRedirectsListQuery,
+  csvIssueText,
   editorStateFromHit,
   editorStateFromRow,
   filterRedirects,
@@ -68,7 +71,9 @@ import {
   importSkippedSuffix,
   isGoneCode,
   normalizationHint,
+  readAllRedirects,
   redirectDraftValidity,
+  redirectErrorText,
   redirectSourceLabel,
   redirectUpsertInput,
   redirectsCsvDownload,
@@ -82,11 +87,35 @@ import {
   type RedirectsListFilter,
   type Seo404Row,
 } from "@/components/admin/post-editor/lib/redirectsAdmin";
+import { uiLang } from "@/lib/i18n/format";
+import type { RedirectCsvResult } from "@/lib/seo/redirects";
 
 export const Route = createFileRoute("/admin/redirects")({
   component: RedirectsAdmin,
   head: () => ({ meta: [{ title: "Przekierowania - Admin" }] }),
 });
+
+/** Tabela bez danych: odczyt trwa albo się nie udał - nigdy „brak przekierowań”. */
+function LoadState({
+  query,
+  copy,
+}: {
+  query: { isError: boolean; error: unknown; refetch: () => unknown };
+  copy: { loading: string; loadFailed: string; retry: string };
+}) {
+  if (!query.isError) return <>{copy.loading}</>;
+  const reason = query.error instanceof Error ? query.error.message : "";
+  return (
+    <span role="alert" className="inline-flex flex-wrap items-center justify-center gap-2">
+      <span className="text-destructive">
+        {copy.loadFailed} {reason}
+      </span>
+      <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+        {copy.retry}
+      </Button>
+    </span>
+  );
+}
 
 function RedirectsAdmin() {
   const { t, i18n } = useTranslation();
@@ -103,18 +132,22 @@ function RedirectsAdmin() {
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importIssues, setImportIssues] = useState<RedirectCsvResult["issues"]>([]);
+  const [visible, setVisible] = useState(REDIRECTS_VISIBLE_STEP);
+  const copy = REDIRECTS_SCREEN_COPY[uiLang(i18n.language)];
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const { data: redirects } = useQuery({
+  const redirectsQuery = useQuery({
     queryKey: ["admin-redirects"],
-    queryFn: async (): Promise<RedirectRow[]> => {
-      const { data, error } = await applyRedirectsListQuery(
-        supabase.from("redirects").select(REDIRECTS_LIST_COLUMNS),
-      );
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: (): Promise<RedirectRow[]> =>
+      readAllRedirects((from) =>
+        applyRedirectsListQuery(
+          supabase.from("redirects").select(REDIRECTS_LIST_COLUMNS, { count: "exact" }),
+          from,
+        ),
+      ),
   });
+  const redirects = redirectsQuery.data;
 
   // Own tenant domains - the only hosts an absolute target may point at
   // (mirrors the server-side allowlist, so the live preview and the actual
@@ -128,16 +161,18 @@ function RedirectsAdmin() {
     },
   });
 
-  const { data: hits404 } = useQuery({
+  const hits404Query = useQuery({
     queryKey: ["admin-seo-404"],
-    queryFn: async (): Promise<Seo404Row[]> => {
-      const { data, error } = await applyHits404Query(
-        supabase.from("seo_404_hits").select(HITS_404_COLUMNS),
+    queryFn: async (): Promise<{ rows: Seo404Row[]; total: number }> => {
+      const { data, error, count } = await applyHits404Query(
+        supabase.from("seo_404_hits").select(HITS_404_COLUMNS, { count: "exact" }),
       );
       if (error) throw error;
-      return data ?? [];
+      return { rows: data ?? [], total: count ?? data?.length ?? 0 };
     },
   });
+  const hits404 = hits404Query.data?.rows;
+  const hits404Total = hits404Query.data?.total ?? 0;
 
   const filtered = useMemo(
     () => filterRedirects(redirects, { search, status: statusFilter }),
@@ -157,7 +192,7 @@ function RedirectsAdmin() {
       setEditor(null);
       invalidate();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(redirectErrorText(e, i18n.language));
     } finally {
       setSaving(false);
     }
@@ -175,7 +210,7 @@ function RedirectsAdmin() {
           toast.success(t("admin.deleted"));
           invalidate();
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : String(e));
+          toast.error(redirectErrorText(e, i18n.language));
         }
       },
     });
@@ -186,7 +221,7 @@ function RedirectsAdmin() {
       await toggle$({ data: { ids: [row.id], is_enabled: next } });
       invalidate();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(redirectErrorText(e, i18n.language));
     }
   };
 
@@ -203,16 +238,20 @@ function RedirectsAdmin() {
 
   const onImportFile = async (file: File) => {
     setImporting(true);
+    setImportIssues([]);
     try {
       const csv = await file.text();
       const result = await importCsv$({ data: { csv } });
-      toast.success(
-        t("admin.redirects.imported", { count: result.imported }) +
-          importSkippedSuffix(result.issues.length, i18n.language),
-      );
+      const skipped = importSkippedSuffix(result.issues.length, i18n.language);
+      setImportIssues(result.issues);
+      if (result.imported > 0) {
+        toast.success(t("admin.redirects.imported", { count: result.imported }) + skipped);
+      } else {
+        toast.error(copy.nothingImported + skipped);
+      }
       invalidate();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(redirectErrorText(e, i18n.language));
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -224,7 +263,7 @@ function RedirectsAdmin() {
       await dismiss404$({ data: { paths: [hit.path] } });
       invalidate();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(redirectErrorText(e, i18n.language));
     }
   };
 
@@ -282,29 +321,54 @@ function RedirectsAdmin() {
           <TabsTrigger value="rules">
             {t("admin.redirects.tabRules")}
             <span className="ml-1.5 text-[10px] text-muted-foreground">
-              ({redirects?.length ?? 0})
+              ({redirects?.length ?? "-"})
             </span>
           </TabsTrigger>
           <TabsTrigger value="404s">
             <AlertTriangle className="w-3.5 h-3.5 mr-1" />
             {t("admin.redirects.tab404")}
             <span className="ml-1.5 text-[10px] text-muted-foreground">
-              ({hits404?.length ?? 0})
+              ({hits404Query.data ? hits404Total : "-"})
             </span>
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="rules" className="mt-4 space-y-3">
+          {importIssues.length > 0 && (
+            <div role="status" className="rounded-lg border border-border bg-card p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-medium">
+                  {copy.skippedTitle} ({importIssues.length})
+                </p>
+                <Button size="sm" variant="ghost" onClick={() => setImportIssues([])}>
+                  {copy.close}
+                </Button>
+              </div>
+              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-muted-foreground">
+                {importIssues.map((issue) => (
+                  <li key={`${issue.line}-${issue.reason}`} className="break-words">
+                    {csvIssueText(issue, i18n.language)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setVisible(REDIRECTS_VISIBLE_STEP);
+              }}
               placeholder={t("admin.redirects.searchPlaceholder")}
               className="max-w-xs h-8 text-xs"
             />
             <Select
               value={statusFilter}
-              onValueChange={(v) => setStatusFilter(statusFilterFromSelect(v))}
+              onValueChange={(v) => {
+                setStatusFilter(statusFilterFromSelect(v));
+                setVisible(REDIRECTS_VISIBLE_STEP);
+              }}
             >
               <SelectTrigger className="w-[140px] h-8 text-xs">
                 <SelectValue />
@@ -316,7 +380,7 @@ function RedirectsAdmin() {
               </SelectContent>
             </Select>
             <span className="text-xs text-muted-foreground">
-              {filtered.length} / {redirects?.length ?? 0}
+              {redirects ? `${filtered.length} / ${redirects.length}` : "-"}
             </span>
           </div>
 
@@ -335,7 +399,7 @@ function RedirectsAdmin() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map((row) => (
+                {filtered.slice(0, visible).map((row) => (
                   <tr key={row.id} className="hover:bg-muted/20">
                     <td className="p-2 font-mono max-w-[260px] truncate" title={row.source_path}>
                       {row.source_path}
@@ -393,18 +457,36 @@ function RedirectsAdmin() {
                 {!filtered.length && (
                   <tr>
                     <td colSpan={8} className="p-6 text-center text-muted-foreground">
-                      {t(redirectsEmptyStateKey(redirects?.length ?? 0))}
+                      {redirects ? (
+                        t(redirectsEmptyStateKey(redirects.length))
+                      ) : (
+                        <LoadState query={redirectsQuery} copy={copy} />
+                      )}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
+          {filtered.length > visible && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setVisible(visible + REDIRECTS_VISIBLE_STEP)}
+            >
+              {copy.showMore(filtered.length - visible)}
+            </Button>
+          )}
           <p className="text-[11px] text-muted-foreground">{t("admin.redirects.wildcardHint")}</p>
         </TabsContent>
 
         <TabsContent value="404s" className="mt-4 space-y-3">
           <p className="text-xs text-muted-foreground">{t("admin.redirects.hint404")}</p>
+          {hits404 && hits404Total > hits404.length && (
+            <p className="text-xs text-muted-foreground">
+              {copy.top404(hits404.length, hits404Total)}
+            </p>
+          )}
           <div className="bg-card border border-border rounded-lg overflow-hidden overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground tracking-wide">
@@ -458,7 +540,11 @@ function RedirectsAdmin() {
                 {!hits404?.length && (
                   <tr>
                     <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      {t("admin.redirects.empty404")}
+                      {hits404 ? (
+                        t("admin.redirects.empty404")
+                      ) : (
+                        <LoadState query={hits404Query} copy={copy} />
+                      )}
                     </td>
                   </tr>
                 )}

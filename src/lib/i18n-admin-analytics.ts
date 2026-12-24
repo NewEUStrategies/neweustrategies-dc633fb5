@@ -867,6 +867,8 @@ const pl = {
       subtitle:
         "Zdarzenia zbierane przez {{endpoint}} (GA4 równolegle, jeśli zgoda marketingowa aktywna).",
       windowInfo: "Okno: ostatnie {{days}} dni.",
+      cappedNote:
+        "Rozbicie i ranking liczone z najnowszych {{sampled}} zdarzeń. Suma obejmuje całe okno: {{total}}.",
       loading: "Ładowanie danych stopki...",
       readFailed: "Nie udało się pobrać danych: {{reason}}",
       // BRAK POMIARU KONTRA ZMIERZONE ZERO. Zapytanie wstrzymane brakiem sieci
@@ -1728,6 +1730,8 @@ const en = {
       subtitle:
         "Events collected through {{endpoint}} (GA4 in parallel when marketing consent is active).",
       windowInfo: "Window: last {{days}} days.",
+      cappedNote:
+        "Breakdown and ranking use the newest {{sampled}} events. The total covers the whole window: {{total}}.",
       loading: "Loading footer data...",
       readFailed: "Could not fetch the data: {{reason}}",
       notMeasured: "The panel has not completed a read - measurement is paused.",

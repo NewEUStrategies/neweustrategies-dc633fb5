@@ -1,5 +1,6 @@
 // Analityka audytorium - zalogowani vs anonimowi.
-// Czyta post_views per tenant, agreguje w JS (cap 50k rows/window).
+// Liczy post_views w bazie (`post_views_audience_segments`); na bazie sprzed
+// migracji 20261224110000 agreguje surowe wiersze w JS (najwyżej 50k na okno).
 // Admin-gated + tenant scope przez resolveUserTenantId.
 // Niezmiennik panelu: suma słupków serii = kpi.views_total. Okno KPI jest
 // kroczące (teraz minus days*24 h), siatka wykresu kalendarzowa, więc brzegowe
@@ -8,6 +9,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
+import { isMissingFunction, readNewestRows } from "@/lib/analytics/windowRows.server";
+import type { RpcCallable } from "@/lib/revenue/rpcCallable";
 
 export type SegmentKey = "logged" | "anon";
 
@@ -43,22 +46,75 @@ export interface AudienceSegmentsResult {
   truncated: boolean;
 }
 
-const EMPTY: AudienceSegmentsResult = {
-  kpi: {
-    views_total: 0,
-    views_logged: 0,
-    views_anon: 0,
-    unique_readers: 0,
-    unique_logged: 0,
-    unique_anon: 0,
-    window_days: 28,
-  },
-  series: [],
-  top_logged: [],
-  top_anon: [],
-  truncated: false,
-};
+/** Wpis w rankingu przed dołączeniem tytułu. */
+const topPostSchema = z.object({ post_id: z.string(), views: z.number(), uniques: z.number() });
 
+/** Wynik `post_views_audience_segments`. */
+const segmentsSchema = z.object({
+  views_logged: z.number(),
+  views_anon: z.number(),
+  unique_logged: z.number(),
+  unique_anon: z.number(),
+  daily: z.array(z.object({ day: z.string(), logged: z.number(), anon: z.number() })),
+  top_logged: z.array(topPostSchema),
+  top_anon: z.array(topPostSchema),
+});
+type SegmentsAggregate = z.infer<typeof segmentsSchema>;
+
+interface ViewRow {
+  post_id: string;
+  user_id: string | null;
+  viewer_hash: string;
+  viewed_at: string;
+}
+
+/** To samo, co liczy SQL, z surowych wierszy - tylko dla bazy sprzed migracji. */
+function aggregateViews(rows: readonly ViewRow[]): SegmentsAggregate {
+  const daily = new Map<string, { day: string; logged: number; anon: number }>();
+  const posts = {
+    logged: new Map<string, { views: number; hashes: Set<string> }>(),
+    anon: new Map<string, { views: number; hashes: Set<string> }>(),
+  };
+  const uniqLogged = new Set<string>();
+  const uniqAnon = new Set<string>();
+  let viewsLogged = 0;
+
+  for (const r of rows) {
+    const segment: SegmentKey = r.user_id != null ? "logged" : "anon";
+    const dayKey = String(r.viewed_at).slice(0, 10);
+    const day = daily.get(dayKey) ?? { day: dayKey, logged: 0, anon: 0 };
+    day[segment] += 1;
+    daily.set(dayKey, day);
+    if (r.user_id != null) {
+      viewsLogged += 1;
+      uniqLogged.add(r.user_id);
+    } else {
+      uniqAnon.add(r.viewer_hash);
+    }
+    const post = posts[segment].get(r.post_id) ?? { views: 0, hashes: new Set<string>() };
+    post.views += 1;
+    post.hashes.add(r.viewer_hash);
+    posts[segment].set(r.post_id, post);
+  }
+
+  const top = (segment: SegmentKey) =>
+    [...posts[segment].entries()]
+      .sort((a, b) => b[1].views - a[1].views)
+      .slice(0, 10)
+      .map(([post_id, v]) => ({ post_id, views: v.views, uniques: v.hashes.size }));
+
+  return {
+    views_logged: viewsLogged,
+    views_anon: rows.length - viewsLogged,
+    unique_logged: uniqLogged.size,
+    unique_anon: uniqAnon.size,
+    daily: [...daily.values()],
+    top_logged: top("logged"),
+    top_anon: top("anon"),
+  };
+}
+
+/** Granica odczytu awaryjnego; liczenie w bazie jej nie ma. */
 const ROW_CAP = 50_000;
 
 export const getAudienceSegments = createServerFn({ method: "POST" })
@@ -81,23 +137,40 @@ export const getAudienceSegments = createServerFn({ method: "POST" })
     const now = Date.now();
     const since = new Date(now - data.days * 86_400_000).toISOString();
 
-    // 1. Pobierz surowe wiersze post_views z okna (limit ROW_CAP).
-    const { data: rows, error: viewsErr } = await supabaseAdmin
-      .from("post_views")
-      .select("post_id, user_id, viewer_hash, viewed_at")
-      .eq("tenant_id", tenantId)
-      .gte("viewed_at", since)
-      .order("viewed_at", { ascending: false })
-      .limit(ROW_CAP);
-    if (viewsErr) {
-      console.warn("[audience-segments] read failed:", viewsErr.message);
-      return { ...EMPTY, kpi: { ...EMPTY.kpi, window_days: data.days } };
+    let agg: SegmentsAggregate;
+    let truncated = false;
+    const { data: raw, error: aggErr } = await (supabaseAdmin as unknown as RpcCallable).rpc(
+      "post_views_audience_segments",
+      { p_tenant: tenantId, p_since: since },
+    );
+    if (!aggErr) {
+      agg = segmentsSchema.parse(raw);
+    } else if (isMissingFunction(aggErr)) {
+      const { count, error: countErr } = await supabaseAdmin
+        .from("post_views")
+        .select("*", { count: "exact", head: true })
+        .eq("tenant_id", tenantId)
+        .gte("viewed_at", since);
+      if (countErr) throw new Error(countErr.message);
+      const read = await readNewestRows<ViewRow>(
+        (from, to) =>
+          supabaseAdmin
+            .from("post_views")
+            .select("post_id, user_id, viewer_hash, viewed_at")
+            .eq("tenant_id", tenantId)
+            .gte("viewed_at", since)
+            .order("viewed_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        { total: count, cap: ROW_CAP },
+      );
+      agg = aggregateViews(read.rows);
+      truncated = read.capped;
+    } else {
+      // Awaria odczytu nie może wyglądać jak okno bez ani jednej odsłony.
+      throw new Error(aggErr.message);
     }
 
-    const truncated = (rows?.length ?? 0) >= ROW_CAP;
-
-    // 2. Agreguj w JS.
-    //
     // SIATKA SERII I OKNO KPI TO JEDNO OKNO. Okno KPI biegnie od `since`
     // (teraz minus `days`*24 h, godzina w godzinę - dokładnie tak filtruje
     // zapytanie wyżej), a siatka wykresu ma `days` punktów KALENDARZOWYCH,
@@ -132,36 +205,13 @@ export const getAudienceSegments = createServerFn({ method: "POST" })
     };
 
     const perDay = new Map<string, { logged: number; anon: number }>();
-    const perPostLogged = new Map<string, { views: number; hashes: Set<string> }>();
-    const perPostAnon = new Map<string, { views: number; hashes: Set<string> }>();
-    const uniqLogged = new Set<string>();
-    const uniqAnon = new Set<string>();
-    let viewsLogged = 0;
-    let viewsAnon = 0;
-
-    (rows ?? []).forEach((r) => {
-      const isLogged = r.user_id != null;
-      const day = doSiatki(String(r.viewed_at).slice(0, 10));
+    for (const d of agg.daily) {
+      const day = doSiatki(d.day);
       const bucket = perDay.get(day) ?? { logged: 0, anon: 0 };
-      if (isLogged) {
-        bucket.logged += 1;
-        viewsLogged += 1;
-        uniqLogged.add(r.user_id as string);
-        const p = perPostLogged.get(r.post_id) ?? { views: 0, hashes: new Set<string>() };
-        p.views += 1;
-        p.hashes.add(r.viewer_hash);
-        perPostLogged.set(r.post_id, p);
-      } else {
-        bucket.anon += 1;
-        viewsAnon += 1;
-        uniqAnon.add(r.viewer_hash);
-        const p = perPostAnon.get(r.post_id) ?? { views: 0, hashes: new Set<string>() };
-        p.views += 1;
-        p.hashes.add(r.viewer_hash);
-        perPostAnon.set(r.post_id, p);
-      }
+      bucket.logged += d.logged;
+      bucket.anon += d.anon;
       perDay.set(day, bucket);
-    });
+    }
 
     // Uzupełnij brakujące dni zerami, żeby wykres był spójny. Siatka jest ta
     // sama, po której domykaliśmy brzegi - dlatego żaden zliczony wiersz nie
@@ -171,18 +221,7 @@ export const getAudienceSegments = createServerFn({ method: "POST" })
       return { day: d, logged: b.logged, anon: b.anon };
     });
 
-    // Top-N post_id.
-    const topIds = new Set<string>();
-    const toTop = (m: Map<string, { views: number; hashes: Set<string> }>) =>
-      [...m.entries()]
-        .sort((a, b) => b[1].views - a[1].views)
-        .slice(0, 10)
-        .map(([post_id, v]) => {
-          topIds.add(post_id);
-          return { post_id, views: v.views, uniques: v.hashes.size };
-        });
-    const topLoggedRaw = toTop(perPostLogged);
-    const topAnonRaw = toTop(perPostAnon);
+    const topIds = new Set([...agg.top_logged, ...agg.top_anon].map((p) => p.post_id));
 
     // Pobierz tytuły / slugi dla top postów.
     const titles = new Map<string, { title: string; slug: string | null }>();
@@ -212,17 +251,17 @@ export const getAudienceSegments = createServerFn({ method: "POST" })
 
     return {
       kpi: {
-        views_total: viewsLogged + viewsAnon,
-        views_logged: viewsLogged,
-        views_anon: viewsAnon,
-        unique_readers: uniqLogged.size + uniqAnon.size,
-        unique_logged: uniqLogged.size,
-        unique_anon: uniqAnon.size,
+        views_total: agg.views_logged + agg.views_anon,
+        views_logged: agg.views_logged,
+        views_anon: agg.views_anon,
+        unique_readers: agg.unique_logged + agg.unique_anon,
+        unique_logged: agg.unique_logged,
+        unique_anon: agg.unique_anon,
         window_days: data.days,
       },
       series,
-      top_logged: topLoggedRaw.map(decorate),
-      top_anon: topAnonRaw.map(decorate),
+      top_logged: agg.top_logged.map(decorate),
+      top_anon: agg.top_anon.map(decorate),
       truncated,
     };
   });
