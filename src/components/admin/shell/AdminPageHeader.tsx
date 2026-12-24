@@ -4,6 +4,7 @@
 // w pasku bocznym zawsze pokazują ten sam znak. Tytuł, opis i akcje stoją w jednym
 // wierszu; na wąskim ekranie akcje schodzą pod tytuł, zamiast go ściskać.
 import type { ReactNode } from "react";
+import { useAdminScreenTitle } from "@/components/admin/shell/AdminDocumentTitle";
 import { useAdminNavIcon } from "@/components/admin/shell/adminNavContext";
 import type { AdminNavIcon } from "@/lib/admin/adminNav";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export function AdminPageHeader({
   titleId,
   className,
 }: AdminPageHeaderProps) {
+  useAdminScreenTitle(title);
   const navIcon = useAdminNavIcon();
   const Icon = icon === undefined ? navIcon : icon;
   return (

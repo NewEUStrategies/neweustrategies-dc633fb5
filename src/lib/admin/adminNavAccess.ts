@@ -85,8 +85,10 @@ const SCREEN_RULES: Readonly<Record<string, AdminScreenRule>> = {
   "/admin/contact": EDITOR,
   "/admin/expert-requests": ADMIN,
   "/admin/careers": EDITOR,
-  // Społeczność: `club_admin_*` wymaga administratora, statystyki - redakcji
+  // Społeczność: `club_admin_*` i odznaki (`admin_*_profile_badge`, domeny)
+  // wymagają administratora, statystyki - redakcji
   "/admin/community": EDITOR,
+  "/admin/community/badges": ADMIN,
   "/admin/community/clubs": ADMIN,
   // Wydarzenia: listę czyta redaktor, zapisy i rodzaje stoją za administratorem
   "/admin/events": EDITOR,
@@ -138,6 +140,15 @@ export function missingAdminScreenLevel(
   const rule = adminScreenRule(path);
   if (!rule || rule.readable || meetsLevel(rule.level, session)) return null;
   return rule.level;
+}
+
+/** Próg zapisu, którego sesji brakuje na ekranie dostępnym do odczytu; `null` = wolno. */
+export function readOnlyAdminScreenLevel(
+  path: string,
+  session: AdminScreenSession,
+): AdminScreenLevel | null {
+  const rule = adminScreenRule(path);
+  return rule?.readable && !meetsLevel(rule.level, session) ? rule.level : null;
 }
 
 /** Adresy z tabeli - dla testu, który pilnuje, że wskazują istniejące trasy. */

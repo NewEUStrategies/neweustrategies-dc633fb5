@@ -20,6 +20,7 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Sparkles } from "@/lib/lucide-shim";
+import { useAdminScreenTitle } from "@/components/admin/shell/AdminDocumentTitle";
 import { cn } from "@/lib/utils";
 import { ensureI18n as ensureAdminEventsI18n } from "@/lib/i18n-admin-events";
 
@@ -111,6 +112,7 @@ export function EventStudioPage({
   helpHref?: string;
   children: ReactNode;
 }) {
+  useAdminScreenTitle(title);
   return (
     <div className={cn(PAGE_SHELL_CLASS, SECTION_COUNTER_RESET)}>
       {/* TYTUL I BELKA SA WYSRODKOWANE WZGLEDEM SIEBIE, nie „przyklejone do
@@ -188,6 +190,7 @@ export function EventStudioRecordPage({
   tabs?: EventStudioRecordTabs;
   children: ReactNode;
 }) {
+  useAdminScreenTitle(title);
   // Rzad zakladek bierze nazwe od naglowka rekordu, zeby czytnik ekranu mowil,
   // CZYJE to zakladki. Wlasny napis wymagalby klucza, ktory nic nie dodaje.
   const headingId = useId();

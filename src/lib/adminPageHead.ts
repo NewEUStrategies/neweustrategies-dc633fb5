@@ -1,6 +1,10 @@
+export function adminDocumentTitle(section: string): string {
+  return `${section} | New European Strategies`;
+}
+
 /** Metadata for private administration screens. */
 export function adminPageHead(section: string, description: string) {
-  const title = `${section} | New European Strategies`;
+  const title = adminDocumentTitle(section);
   return {
     meta: [
       { title },

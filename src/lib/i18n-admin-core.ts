@@ -438,6 +438,10 @@ export const adminCorePl = {
         "Dane tego ekranu widzą redaktor i administrator. O zmianę roli poproś administratora.",
       admin: "Dane tego ekranu widzi tylko administrator. O dostęp poproś administratora serwisu.",
       back: "Wróć do pulpitu",
+      readOnly: {
+        editor: "Tylko do odczytu. Zmiany na tym ekranie zapisuje redaktor lub administrator.",
+        admin: "Tylko do odczytu. Zmiany na tym ekranie zapisuje administrator.",
+      },
     },
     appearance: {
       header: "Nagłówek",
@@ -450,33 +454,36 @@ export const adminCorePl = {
     },
     icons: {
       title: "Biblioteka ikon",
-      subtitle:
-        "Zarządzaj własnymi ikonami, flagami i logotypami brandów - z wariantami light/dark.",
+      subtitle: "Własne ikony, flagi i logotypy marek, każda w wariancie na jasny i ciemny motyw.",
       tabs: {
         custom: "Własne ikony",
         flag: "Flagi",
-        brand: "Logotypy brandów",
+        brand: "Logotypy marek",
       },
       newTitle: "Nowa ikona",
       add: "Dodaj",
       searchPlaceholder: "Szukaj ikony po nazwie…",
       loadMore: "Wczytaj więcej",
       empty: "Brak ikon w tej kategorii. Dodaj pierwszą lub zaimportuj hurtem.",
+      noMatches: "Żadna ikona nie pasuje do wyszukiwania.",
+      upload: "Wgraj wariant: {{variant}}",
+      clearVariant: "Usuń wariant: {{variant}}",
       created: "Dodano ikonę",
       deleted: "Usunięto ikonę",
       delete: "Usuń",
       confirmDelete: "Usunąć ikonę „{{name}}”?",
       fields: {
         name: "Nazwa (shortcode)",
+        namePh: "np. nes_logo",
         label: "Etykieta",
         labelPh: "np. Logo New European Strategies",
         defaultVariant: "Domyślny wariant",
       },
       variants: {
-        auto: "Auto (wg trybu)",
-        default: "Default",
-        light: "Light",
-        dark: "Dark",
+        auto: "Według motywu",
+        default: "Domyślny",
+        light: "Jasny",
+        dark: "Ciemny",
       },
       bulk: {
         title: "Import hurtem",
@@ -484,6 +491,7 @@ export const adminCorePl = {
         choose: "Wybierz pliki",
         uploading: "Wgrywanie…",
         done: "Gotowe: utworzono {{created}}, zaktualizowano {{updated}}.",
+        skipped: "Pominięto: {{count}}.",
         errors: "Błędy: {{count}}",
       },
       errors: {
@@ -1801,6 +1809,10 @@ export const adminCoreEn = {
         "Editors and administrators can see this data. Ask an administrator to change your role.",
       admin: "Only administrators can see this data. Ask a site administrator for access.",
       back: "Back to the dashboard",
+      readOnly: {
+        editor: "Read only. Editors and administrators save changes on this screen.",
+        admin: "Read only. Administrators save changes on this screen.",
+      },
     },
 
     appearance: {
@@ -1814,7 +1826,7 @@ export const adminCoreEn = {
     },
     icons: {
       title: "Icon library",
-      subtitle: "Manage custom icons, flags and brand logos - with light/dark variants.",
+      subtitle: "Custom icons, flags and brand logos, each with a light and dark theme variant.",
       tabs: {
         custom: "Custom icons",
         flag: "Flags",
@@ -1825,28 +1837,33 @@ export const adminCoreEn = {
       searchPlaceholder: "Search icons by name…",
       loadMore: "Load more",
       empty: "No icons in this category yet. Add one or bulk-import.",
+      noMatches: "No icon matches your search.",
+      upload: "Upload variant: {{variant}}",
+      clearVariant: "Remove variant: {{variant}}",
       created: "Icon added",
       deleted: "Icon deleted",
       delete: "Delete",
       confirmDelete: "Delete icon “{{name}}”?",
       fields: {
         name: "Name (shortcode)",
+        namePh: "e.g. nes_logo",
         label: "Label",
         labelPh: "e.g. New European Strategies logo",
         defaultVariant: "Default variant",
       },
       variants: {
-        auto: "Auto (by mode)",
+        auto: "By theme",
         default: "Default",
         light: "Light",
         dark: "Dark",
       },
       bulk: {
         title: "Bulk import",
-        hint: "Drop many files at once (PNG, JPG, WebP, AVIF, GIF - no SVG). A „-dark” or „-light” filename suffix assigns the variant (e.g. logo-dark.png).",
+        hint: "Drop many files at once (PNG, JPG, WebP, AVIF, GIF - no SVG). A “-dark” or “-light” filename suffix assigns the variant (e.g. logo-dark.png).",
         choose: "Choose files",
         uploading: "Uploading…",
         done: "Done: created {{created}}, updated {{updated}}.",
+        skipped: "Skipped: {{count}}.",
         errors: "Errors: {{count}}",
       },
       errors: {

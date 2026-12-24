@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminAccessGate } from "@/components/admin/shell/AdminAccessGate";
+import { AdminDocumentTitle } from "@/components/admin/shell/AdminDocumentTitle";
 import { AdminShellSkeleton } from "@/components/admin/AdminShellSkeleton";
 import { sidebarStyleFromSettings } from "@/components/admin/adminShellGeometry";
 import { readRememberedSidebarStyle, readSidebarMode } from "@/lib/admin/sidebarStylePreference";
@@ -270,13 +271,20 @@ function AdminSession({
   // którego nigdy nie zobaczy.
   if (!session || !isStaff) return null;
 
-  if (isEventStudio) return <Outlet />;
+  if (isEventStudio)
+    return (
+      <AdminDocumentTitle>
+        <Outlet />
+      </AdminDocumentTitle>
+    );
 
   return (
     <AdminShell>
-      <AdminAccessGate path={path}>
-        <Outlet />
-      </AdminAccessGate>
+      <AdminDocumentTitle>
+        <AdminAccessGate path={path}>
+          <Outlet />
+        </AdminAccessGate>
+      </AdminDocumentTitle>
     </AdminShell>
   );
 }

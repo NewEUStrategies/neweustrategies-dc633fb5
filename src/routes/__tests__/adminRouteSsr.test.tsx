@@ -88,7 +88,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return {
     ...actual,
     useRouterState: <T,>({ select }: { select: (state: unknown) => T }): T =>
-      select({ location: { pathname: h.pathname } }),
+      select({ location: { pathname: h.pathname }, matches: [{ routeId: "/admin" }] }),
     useNavigate: () => () => Promise.resolve(),
     Outlet: () => createElement("div", { "data-testid": "admin-outlet" }),
   };

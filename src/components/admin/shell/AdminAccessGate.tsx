@@ -1,4 +1,6 @@
 // Ekran nie dla tej roli: jedno zdanie zamiast listy, którą RLS zostawiłby pustą.
+// Ekran tylko do odczytu: treść zostaje, a nad nią stoi zdanie, kto może ją zmienić -
+// inaczej pierwszą wiadomością byłby błąd bazy po wypełnieniu formularza.
 //
 // Menu takiej pozycji nie pokazuje (`adminNavAccess`), ale adres może przyjść z zakładki
 // przeglądarki albo z linku od innej osoby - a „Kupony (0)" wygląda wtedy jak awaria.
@@ -9,13 +11,29 @@ import { Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { missingAdminScreenLevel } from "@/lib/admin/adminNavAccess";
+import { missingAdminScreenLevel, readOnlyAdminScreenLevel } from "@/lib/admin/adminNavAccess";
 
 export function AdminAccessGate({ path, children }: { path: string; children: ReactNode }) {
   const { t } = useTranslation();
   const { isAdmin, roles } = useAuth();
   const missing = missingAdminScreenLevel(path, { isAdmin, roles });
-  if (!missing) return <>{children}</>;
+  const readOnly = readOnlyAdminScreenLevel(path, { isAdmin, roles });
+  if (!missing)
+    return (
+      <>
+        {readOnly ? (
+          <p
+            role="note"
+            data-admin-read-only={readOnly}
+            className="m-0 mb-4 flex min-h-9 items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-[13px] text-foreground"
+          >
+            <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {t(`admin.access.readOnly.${readOnly}`)}
+          </p>
+        ) : null}
+        {children}
+      </>
+    );
   return (
     <section
       role="status"
