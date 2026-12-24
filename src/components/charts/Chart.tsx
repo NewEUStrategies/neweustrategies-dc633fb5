@@ -137,7 +137,7 @@ const KARTEZJANSKIE_Z_SERIAMI = new Set<ChartKind>(["line", "area", "bar", "bar-
  * (2-4 serie) i mówi o tym ramie (`onLegendMode`) - legenda ramy byłaby
  * wtedy drugim kluczem do tych samych linii.
  */
-const ETYKIETY_KONCOWE = new Set<ChartKind>([...KARTEZJANSKIE_Z_SERIAMI, "index-base"]);
+const ETYKIETY_KONCOWE = new Set<ChartKind>(["line", "area", "index-base"]);
 
 interface ChartProps {
   config: ChartConfig;
@@ -184,7 +184,8 @@ export function Chart({
   // Serie ukryte w legendzie - POZYCJE w konfiguracji, nie nazwy (nazwa
   // bywa pusta albo powtórzona).
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set());
-  const [legendMode, setLegendMode] = useState<LegendMode>("legend");
+  const [legendMode, setLegendMode] = useState<LegendMode | null>(null);
+  const [expandedLegendMode, setExpandedLegendMode] = useState<LegendMode | null>(null);
   const [point, setPoint] = useState<ChartPointDetail | null>(null);
   const zSeriami = KARTEZJANSKIE_Z_SERIAMI.has(config.kind);
   // Prefiks przez `keyPrefix` haka - tylko taki widzi bramka rozjazdu
@@ -457,6 +458,8 @@ export function Chart({
     );
   }
 
+  // Od pięciu serii legenda zostaje także po ukryciu jednej z nich - inaczej nie dałoby się jej przywrócić.
+  const podpisanaLinia = ETYKIETY_KONCOWE.has(config.kind) && legend.length <= 4;
   const Drawing = DRAWING_BY_KIND[config.kind];
   const DataTable = TABLE_BY_KIND[config.kind];
   const table = <DataTable config={config} lang={lang} />;
@@ -490,7 +493,8 @@ export function Chart({
       className={className}
       hiddenLegend={hiddenKeys}
       onToggleLegend={zSeriami ? toggle : undefined}
-      legendSuppressed={ETYKIETY_KONCOWE.has(config.kind) && legendMode === "labels"}
+      legendMode={podpisanaLinia ? legendMode : "legend"}
+      expandedLegendMode={podpisanaLinia ? expandedLegendMode : "legend"}
       meta={meta}
       variant={variant}
       renderExpanded={(height) => (
@@ -501,6 +505,7 @@ export function Chart({
           ariaLabel={ariaLabel}
           hidden={hidden}
           onPointClick={onPointClick}
+          onLegendMode={setExpandedLegendMode}
         />
       )}
       dialogs={

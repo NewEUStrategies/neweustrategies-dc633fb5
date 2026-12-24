@@ -27,6 +27,7 @@ import { Table2, TriangleAlert } from "lucide-react";
 import type { KindCaps } from "@/lib/charts/kindCaps";
 import type { ChartLang } from "@/lib/charts/format";
 import type { ChartMetric } from "@/lib/charts/types";
+import type { LegendMode } from "@/lib/charts/selection";
 import type { ChartPalette } from "@/lib/charts/seriesStyle";
 import {
   chicagoBibliography,
@@ -139,8 +140,14 @@ interface ChartFrameProps {
   /** Klucze pozycji legendy, których seria jest ukryta. */
   hiddenLegend?: ReadonlySet<string>;
   onToggleLegend?: (key: string) => void;
-  /** Serie nazywają etykiety przy końcu linii - legenda zbędna. */
-  legendSuppressed?: boolean;
+  /**
+   * `labels`: serie nazywają etykiety przy końcu linii, więc legenda jest zbędna. `null`: rysunek nie
+   * zna jeszcze swojej szerokości - od 600 px legendę chowa wtedy arkusz, więc nie znika ona dopiero
+   * po starcie i karta nie zmienia wysokości.
+   */
+  legendMode?: LegendMode | null;
+  /** To samo dla powiększenia, które ma własną szerokość. */
+  expandedLegendMode?: LegendMode | null;
   meta?: ChartPanelMeta;
   /** Rysunek w powiększeniu, w podanej wysokości. */
   renderExpanded?: (height: number) => ReactNode;
@@ -237,7 +244,8 @@ export function ChartFrame({
   className,
   hiddenLegend,
   onToggleLegend,
-  legendSuppressed = false,
+  legendMode = "legend",
+  expandedLegendMode = legendMode,
   meta,
   renderExpanded,
   variant = "panel",
@@ -262,8 +270,6 @@ export function ChartFrame({
   const titleId = useId();
   const panel = variant === "panel";
   const readKeys = meta?.family !== undefined ? READ_HELP_KEYS[meta.family] : READ_GENERIC_KEYS;
-  // Legenda przy jednej serii to szum - tytuł nazywa jedyny kolor.
-  const legendVisible = showLegend && legend.length >= 2 && !legendSuppressed;
   const legendPosition = legend.length > 4 ? "bottom" : "top";
 
   const sources = meta?.sources ?? [];
@@ -340,7 +346,12 @@ export function ChartFrame({
       const exportKey = meta?.exportKey;
       const klucz = exportKey
         ? kluczRysunku(figure, exportKey())
-        : [...figure.querySelectorAll(".neh-legend > li")].flatMap((li) => {
+        : [
+            // Legenda tego rysunku: karta i powiększenie mają po jednej.
+            ...(container?.closest(".neh-plot-stack") ?? figure).querySelectorAll(
+              ".neh-legend > li",
+            ),
+          ].flatMap((li) => {
             if (li.querySelector('[aria-pressed="false"]')) return [];
             const probka = li.querySelector(".neh-legend-swatch");
             const nazwa = probka?.nextElementSibling ?? null;
@@ -379,42 +390,45 @@ export function ChartFrame({
     }
   };
 
-  const legendList = legendVisible ? (
-    <ul
-      className="neh-legend"
-      data-position={legendPosition}
-      role="list"
-      aria-label={t("legend.label")}
-    >
-      {legend.map((item) => {
-        const swatch = (
-          <>
-            <span aria-hidden className="neh-legend-swatch" style={swatchStyle(item)} />
-            <span style={{ color: item.textColor }}>{item.name}</span>
-          </>
-        );
-        return (
-          <li key={item.key}>
-            {item.toggleable && onToggleLegend ? (
-              <button
-                type="button"
-                className="neh-legend-item"
-                aria-pressed={!hiddenLegend?.has(item.key)}
-                title={t("legend.toggle", { name: item.name })}
-                onClick={() => onToggleLegend(item.key)}
-              >
-                {swatch}
-              </button>
-            ) : (
-              <span className="neh-legend-item" style={{ cursor: "default" }}>
-                {swatch}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  ) : null;
+  // Legenda przy jednej serii to szum - tytuł nazywa jedyny kolor.
+  const legendList = (mode: LegendMode | null, position: "top" | "bottom"): ReactNode =>
+    position === legendPosition && showLegend && legend.length >= 2 && mode !== "labels" ? (
+      <ul
+        className="neh-legend"
+        data-position={legendPosition}
+        data-pending={mode === null ? "" : undefined}
+        role="list"
+        aria-label={t("legend.label")}
+      >
+        {legend.map((item) => {
+          const swatch = (
+            <>
+              <span aria-hidden className="neh-legend-swatch" style={swatchStyle(item)} />
+              <span style={{ color: item.textColor }}>{item.name}</span>
+            </>
+          );
+          return (
+            <li key={item.key}>
+              {item.toggleable && onToggleLegend ? (
+                <button
+                  type="button"
+                  className="neh-legend-item"
+                  aria-pressed={!hiddenLegend?.has(item.key)}
+                  title={t("legend.toggle", { name: item.name })}
+                  onClick={() => onToggleLegend(item.key)}
+                >
+                  {swatch}
+                </button>
+              ) : (
+                <span className="neh-legend-item" style={{ cursor: "default" }}>
+                  {swatch}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    ) : null;
 
   const readBox =
     notes.length > 0 ? (
@@ -563,11 +577,11 @@ export function ChartFrame({
 
       <div className="neh-panel-body" data-has-read={readBox ? "true" : undefined}>
         <div className="neh-plot-stack">
-          {legendPosition === "top" && legendList}
+          {legendList(legendMode, "top")}
           <div ref={plotRef} className="neh-chart-body min-w-0">
             {children}
           </div>
-          {legendPosition === "bottom" && legendList}
+          {legendList(legendMode, "bottom")}
         </div>
         {readBox}
       </div>
@@ -670,8 +684,12 @@ export function ChartFrame({
           size="wide"
         >
           <div className="neh-panel-body" data-has-read={readBox ? "true" : undefined}>
-            <div ref={expandedRef} className="min-w-0">
-              {expandedHeight !== null && renderExpanded(expandedHeight)}
+            <div className="neh-plot-stack">
+              {legendList(expandedLegendMode, "top")}
+              <div ref={expandedRef} className="min-w-0">
+                {expandedHeight !== null && renderExpanded(expandedHeight)}
+              </div>
+              {legendList(expandedLegendMode, "bottom")}
             </div>
             {readBox}
           </div>

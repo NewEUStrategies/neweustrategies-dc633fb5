@@ -87,6 +87,13 @@
   border-radius: var(--chart-radius, 6px);
   box-shadow: var(--chart-shadow, none);
 }
+/* CIEMNA KARTA MIEWA INNY KOLOR NIŻ DOMYŚLNY („Kolory globalne"). Siatka i oś
+   liczą się z karty i tuszu, więc trzymają do niej ten sam kontrast (ok. 1,2:1
+   i 1,6:1); stały odcień znikał na jaśniejszej karcie. */
+.dark .neh-chart {
+  --chart-grid: color-mix(in srgb, var(--foreground) 8.6%, var(--card));
+  --chart-axis: color-mix(in srgb, var(--foreground) 17.5%, var(--card));
+}
 
 /* GRUBOŚĆ KRESKI I ROZMIAR KROPKI IDĄ Z TOKENÓW, nie z atrybutów SVG - dzięki
    temu korekta irradiacji w trybie ciemnym (jasny obiekt na ciemnym tle wydaje
@@ -530,8 +537,11 @@
 .neh-tip-facts dd[data-wide="true"] {
   text-align: left;
 }
-/* Ćwiartka kolumny: na tekst zostaje ok. 90 px, więc wartość stoi pod nazwą. */
+/* Ćwiartka kolumny: na tekst zostaje ok. 90 px, więc wartość stoi pod nazwą, a cztery przyciski ramy w rzędzie. */
 @container (max-width: 200px) {
+  .neh-tools .neh-btn {
+    padding: 0 2px;
+  }
   .neh-tooltip {
     min-width: 0;
   }
@@ -755,6 +765,12 @@
     justify-content: flex-start;
   }
 }
+/* Rysunek nie zna jeszcze szerokości, a od 600 px nazwie serie sam. */
+@container (min-width: 600px) {
+  .neh-legend[data-pending] {
+    display: none;
+  }
+}
 .neh-legend-item {
   display: inline-flex;
   align-items: center;
@@ -874,8 +890,10 @@
   font-size: 13px;
   line-height: 1.5;
 }
+/* Powiększenie układa się według swojej szerokości, a nie karty pod spodem. */
 .neh-dialog[data-size="wide"] {
   width: min(1120px, calc(100vw - 32px));
+  container-type: inline-size;
 }
 .neh-dialog::backdrop {
   background: rgb(20 19 19 / 0.45);
