@@ -35,7 +35,7 @@ interface Opcje {
 }
 
 /** Zasób Europy w pamięci podręcznej od startu - skorowidz krajów jest od razu. */
-const EUROPA = JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset;
+const EUROPA = JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset;
 function klient(): QueryClient {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   qc.setQueryData(geoAssetQueryOptions("europe").queryKey, EUROPA);

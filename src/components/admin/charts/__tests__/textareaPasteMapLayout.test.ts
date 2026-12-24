@@ -15,7 +15,7 @@ import type { GeoAsset } from "@/lib/charts/types";
 import { clipboardToMapText } from "../textareaPaste";
 
 const EUROPA = buildCountryIndex(
-  (JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset).countries,
+  (JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset).countries,
 );
 
 describe("clipboardToMapText - kształty tabel z arkusza", () => {

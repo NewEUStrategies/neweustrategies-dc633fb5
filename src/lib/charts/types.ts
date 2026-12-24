@@ -495,6 +495,8 @@ export interface GeoAssetCountry {
   main?: Pick<GeoAssetCountry, "d" | "context" | "divisions">;
   context?: string;
   divisions?: MapDivision[];
+  /** Otoczenie regionu (np. Algieria na mapie Europy): bez danych jest tłem, z danymi - krajem. */
+  near?: true;
   id: string;
   pl: string;
   en: string;
@@ -534,10 +536,10 @@ export interface GeoAsset {
  * Po zmianie geometrii należy podbić numer w nazwie pliku.
  */
 export const GEO_ASSET_URL: Record<MapRegion, string> = {
-  europe: "/geo/europe-50m.v2.json",
-  world: "/geo/world-50m.v2.json",
+  europe: "/geo/europe-50m.v3.json",
+  world: "/geo/world-50m.v3.json",
   africa: "/geo/africa-50m.v1.json",
-  asia: "/geo/asia-50m.v1.json",
+  asia: "/geo/asia-50m.v2.json",
   "north-america": "/geo/north-america-50m.v1.json",
   "south-america": "/geo/south-america-50m.v1.json",
   oceania: "/geo/oceania-50m.v2.json",

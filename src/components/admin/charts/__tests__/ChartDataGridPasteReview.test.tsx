@@ -126,7 +126,7 @@ describe("zapowiedź wyniku wklejenia - region istnieje przed wklejeniem", () =>
   });
 
   it("siatka mapy: tak samo", () => {
-    const europa = (JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset)
+    const europa = (JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset)
       .countries;
     function Host() {
       const [rows, setRows] = useState<readonly MapGridRow[]>([

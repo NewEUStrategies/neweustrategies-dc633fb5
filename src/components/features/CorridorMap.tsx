@@ -18,6 +18,7 @@ import { makeGeoProjector, corridorPath } from "@/lib/features/geoProject";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { ChartTooltip } from "@/components/charts/ChartTooltip";
+import { MAP_NODATA_SWATCH } from "@/components/charts/mapPaint";
 import { FeatureFrame, FeatureDataTable, FEATURE_TABLE_CLS } from "./FeatureFrame";
 
 const L = {
@@ -163,10 +164,11 @@ export function CorridorMap({ config, lang, className }: Props) {
                     key={c.id}
                     d={c.d}
                     className="neh-country"
+                    opacity={c.near && !highlight.has(c.id) ? 0.5 : undefined}
                     style={{
                       fill: highlight.has(c.id)
-                        ? "color-mix(in oklab, var(--brand) 22%, var(--secondary))"
-                        : "var(--secondary)",
+                        ? `color-mix(in oklab, var(--brand) 34%, ${MAP_NODATA_SWATCH})`
+                        : MAP_NODATA_SWATCH,
                     }}
                     fillRule="evenodd"
                   >

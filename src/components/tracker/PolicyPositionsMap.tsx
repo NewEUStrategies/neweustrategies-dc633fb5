@@ -3,7 +3,7 @@
 // Wzorzec "EU Coalition Explorer" (ECFR): mapa choropletowa Europy koduje
 // stanowisko każdego państwa (za / przeciw / podzielone / brak stanowiska)
 // kolorem kategorycznym z palety wykresów. Geometria NIE podróżuje w bundlu -
-// współdzielimy pre-projektowany zasób public/geo/europe-50m.v2.json
+// współdzielimy pre-projektowany zasób public/geo/europe-50m.v3.json
 // z ChoroplethMap (fetch + cache React Query, ISO2 = klucz kraju).
 //
 // Dostępność jak w ChoroplethMap: kraje ze stanowiskiem są fokusowalne
@@ -12,9 +12,11 @@
 // SVG dogrywa się po hydracji w miejsce shimmera o stałym aspekcie.
 import { useMemo, useState, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { mapAspect, mapBox } from "@/lib/charts/geoAspect";
 import { geoAssetQueryOptions } from "@/lib/charts/geoQuery";
 import { ChartFrame, CHART_TABLE_CLS } from "@/components/charts/ChartFrame";
 import { ChartTooltip } from "@/components/charts/ChartTooltip";
+import { MAP_NODATA_SWATCH } from "@/components/charts/mapPaint";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import {
   euCountryName,
@@ -39,9 +41,6 @@ const L = {
     loadError: "Map failed to load.",
   },
 } as const;
-
-/** Aspekt viewBoxu zasobu europe - trzymać w zgodzie z generatorem map. */
-const EUROPE_ASPECT = 825 / 960;
 
 interface PolicyPositionsMapProps {
   positions: PolicyPosition[];
@@ -107,7 +106,8 @@ export function PolicyPositionsMap({
 
   if (positions.length === 0) return null;
 
-  const mapHeight = Math.round(width * EUROPE_ASPECT);
+  const aspect = mapAspect("europe", geo.data);
+  const mapHeight = Math.round(width * aspect);
 
   const noteOf = (p: PolicyPosition): string | null => {
     const note = lang === "en" ? p.note_en || p.note_pl : p.note_pl || p.note_en;
@@ -200,7 +200,7 @@ export function PolicyPositionsMap({
         ))}
       </ul>
 
-      <div ref={widthRef} className="relative w-full" style={{ height: mapHeight }}>
+      <div ref={widthRef} className="relative w-full" style={mapBox(aspect)}>
         {geo.isError ? (
           <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-muted/30 text-sm text-muted-foreground">
             {t.loadError}
@@ -224,7 +224,8 @@ export function PolicyPositionsMap({
                     key={c.id}
                     d={c.d}
                     className="neh-country"
-                    style={{ fill: "var(--secondary)" }}
+                    opacity={c.near ? 0.5 : undefined}
+                    style={{ fill: MAP_NODATA_SWATCH }}
                     fillRule="evenodd"
                   >
                     <title>{lang === "en" ? c.en : c.pl}</title>

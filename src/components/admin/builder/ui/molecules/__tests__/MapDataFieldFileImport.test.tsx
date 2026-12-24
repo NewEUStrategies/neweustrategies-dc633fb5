@@ -44,7 +44,7 @@ vi.mock("@/components/admin/blocks/DataImportControl", () => ({
   },
 }));
 
-const EUROPA = JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset;
+const EUROPA = JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset;
 const LAYOUT: TableLayout = { header: true, transpose: false, locale: "auto", valueColumn: 1 };
 
 function mount(initial: string) {

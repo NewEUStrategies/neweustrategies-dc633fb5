@@ -89,14 +89,20 @@ Bałtyk–Adriatyk|Baltic–Adriatic; 1; 54.35,18.65 > 52.23,21.01 > 45.44,12.32
 
 `CorridorMap` rysuje linie i markery w tym samym układzie współrzędnych co
 choropleta krajów. Generator (`scripts/generate-geo-maps.ts`) osadza w każdym
-zasobie `public/geo/*.v1.json` metadane `proj` (typ projekcji + parametry
+zasobie `public/geo/*.json` metadane `proj` (typ projekcji + parametry
 dopasowania). Runtime (`src/lib/features/geoProject.ts`) odtwarza z nich funkcję
 `lon/lat → px` - **bez duplikowania kodu projekcji** i bez ryzyka dryfu. Gdy
 zcache'owany starszy zasób nie ma `proj`, warstwa korytarzy jest po prostu
 pomijana (fail-safe), a choropleta i tak się renderuje.
 
-Zmiana w generatorze jest **wstecznie zgodna**: geometria krajów (`countries`,
-`viewBox`, `license`) jest bajt-w-bajt identyczna; dochodzi tylko pole `proj`.
+Mapa Europy ma stały kadr, w którym ląd dochodzi do każdej krawędzi: wokół regionu widać
+Afrykę Północną, Bliski Wschód, Kaukaz, Azję Środkową i skraj Grenlandii. Te kraje noszą
+w zasobie znacznik `near` - bez danych są bledsze i nie włączają pozycji „brak danych"
+w legendzie, a z danymi zachowują się jak każdy inny kraj. Krym należy na wszystkich mapach
+do Ukrainy, tak jak na mapie szczegółowej (kody ISO 3166-2, rezolucja ZO ONZ 68/262).
+
+Pliki geometrii są trzymane w pamięci podręcznej bez terminu, więc **każda zmiana treści
+wymaga nowego numeru wersji w nazwie**.
 
 ## Mapa świata (`world-map`): kropki lądu i połączenia
 

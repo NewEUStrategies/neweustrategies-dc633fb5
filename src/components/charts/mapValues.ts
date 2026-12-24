@@ -52,7 +52,10 @@ export function mapValues(
     config.midpoint,
   );
   const showNoData =
-    !geo || (regional ? total > regions.length : geo.countries.some((c) => !valueById.has(c.id)));
+    !geo ||
+    (regional
+      ? total > regions.length
+      : geo.countries.some((c) => !c.near && !valueById.has(c.id)));
   const matches = (filter: MapFilter, id: string) => {
     const value = valueById.get(id);
     if (!filter) return true;

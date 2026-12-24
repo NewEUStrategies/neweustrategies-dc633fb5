@@ -225,7 +225,7 @@ export default function MapCanvas({
             </g>
           ) : (
             <g className="neh-map-countries">
-              {/* Najpierw kraje bez danych (tło), potem z danymi. */}
+              {/* Najpierw kraje bez danych (otoczenie regionu bledsze), potem z danymi. */}
               {geo.countries
                 .filter((c) => !valueById.has(c.id))
                 .map((c) => (
@@ -235,7 +235,7 @@ export default function MapCanvas({
                     className="neh-country"
                     data-nodata="true"
                     data-active={outlinedSet.has(c.id) || undefined}
-                    opacity={matches(c.id) ? undefined : 0.16}
+                    opacity={!matches(c.id) ? 0.16 : c.near ? 0.5 : undefined}
                     fill={nodata.fill}
                     style={{ fill: nodata.style }}
                     vectorEffect="non-scaling-stroke"

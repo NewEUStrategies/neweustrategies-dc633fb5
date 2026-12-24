@@ -16,7 +16,7 @@ import type { GeoAsset } from "@/lib/charts/types";
 import { initialMapTableLayout, mapLayoutForTranspose, mapTableValues } from "../mapTableLayout";
 
 const EUROPA = buildCountryIndex(
-  (JSON.parse(readFileSync("public/geo/europe-50m.v2.json", "utf8")) as GeoAsset).countries,
+  (JSON.parse(readFileSync("public/geo/europe-50m.v3.json", "utf8")) as GeoAsset).countries,
 );
 
 const wartosci = (rows: string[][]) =>
