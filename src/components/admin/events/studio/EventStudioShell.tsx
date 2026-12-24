@@ -46,6 +46,7 @@ import { ensureI18n as ensureAdminEventsI18n } from "@/lib/i18n-admin-events";
 import { uiLang } from "@/lib/i18n/format";
 import { EventCancelDialog } from "@/components/admin/events/studio/EventCancelDialog";
 import { EventStudioDisabledSection } from "@/components/admin/events/studio/EventStudioDisabledSection";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EventStudioSidebar } from "@/components/admin/events/studio/EventStudioSidebar";
 import { EventStudioTopBar } from "@/components/admin/events/studio/EventStudioTopBar";
 import { EventStudioPreview } from "@/components/admin/events/studio/EventStudioPreview";
@@ -111,6 +112,7 @@ export function EventStudioShell({
   // podgląd strony publicznej otwarty domyślnie zasłaniał cały panel (sidebar
   // sekcji, pulpit, formularze) i po utworzeniu szkicu wyglądał jak jedyny
   // dostępny ekran. Redaktor włącza go przyciskiem „Podgląd wydarzenia".
+  const [navOpen, setNavOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
 
@@ -271,6 +273,8 @@ export function EventStudioShell({
         onTogglePreview={() => setPreviewOpen((value) => !value)}
         onStatusChange={changeStatus}
         section={activeSection}
+        navOpen={navOpen}
+        onOpenNav={() => setNavOpen(true)}
       />
       <EventCancelDialog
         eventId={eventId}
@@ -289,6 +293,28 @@ export function EventStudioShell({
             hiddenSections={hiddenSections}
             publicHref={publicHref}
           />
+          <Sheet open={navOpen} onOpenChange={setNavOpen}>
+            <SheetContent
+              side="left"
+              aria-describedby={undefined}
+              className="admin-compact w-72 max-w-[85vw] p-0 lg:hidden"
+              // Wybor ekranu zamyka szuflade - takze ekranu, na ktorym juz stoimy.
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest("a")) setNavOpen(false);
+              }}
+            >
+              <SheetTitle className="sr-only">{t("adminEvents.studio.nav.label")}</SheetTitle>
+              <EventStudioSidebar
+                drawer
+                eventId={eventId}
+                eventTitle={title}
+                startsAtLabel={startsAtLabel}
+                activeSection={activeSection}
+                hiddenSections={hiddenSections}
+                publicHref={publicHref}
+              />
+            </SheetContent>
+          </Sheet>
           <main className="min-w-0 flex-1 pb-80">
             {hiddenFeature === null ? (
               children

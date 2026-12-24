@@ -36,7 +36,7 @@
 // to, KIEDY rama ja otwiera. (4) Gornego paska - atrapa oddaje jego dwie
 // krawedzie (zmiana statusu, przelacznik podgladu).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -117,11 +117,13 @@ vi.mock("@/components/admin/events/studio/EventStudioTopBar", () => ({
     section,
     onStatusChange,
     onTogglePreview,
+    onOpenNav,
   }: {
     status: string;
     section: string | null;
     onStatusChange: (next: EventStatus) => void;
     onTogglePreview: () => void;
+    onOpenNav?: () => void;
   }) => (
     <div data-testid="pasek" data-status={status} data-section={section ?? ""}>
       <button type="button" onClick={() => onStatusChange("published")}>
@@ -132,6 +134,9 @@ vi.mock("@/components/admin/events/studio/EventStudioTopBar", () => ({
       </button>
       <button type="button" onClick={onTogglePreview}>
         przelacz-podglad
+      </button>
+      <button type="button" onClick={onOpenNav}>
+        menu
       </button>
     </div>
   ),
@@ -234,6 +239,23 @@ describe("EventStudioShell - bramka ROLI", () => {
     expect(screen.queryByText(NIE_ZNALEZIONO)).not.toBeInTheDocument();
     expect(screen.queryByText(TRESC)).not.toBeInTheDocument();
     expect(stub().names()).toEqual([]);
+  });
+});
+
+describe("EventStudioShell - menu na telefonie", () => {
+  it("szuflada pokazuje te same ekrany i zamyka sie po wyborze", async () => {
+    planuj();
+    rama();
+    await screen.findByText(TRESC);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "menu" }));
+    const szuflada = await screen.findByRole("dialog", { name: "adminEvents.studio.nav.label" });
+    const ekran = within(szuflada).getByRole("link", { name: "adminEvents.studio.groups.onsite" });
+    expect(ekran).toHaveAttribute("href", sciezka("onsite/desk"));
+
+    fireEvent.click(ekran);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 

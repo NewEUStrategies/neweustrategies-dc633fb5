@@ -24,7 +24,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, ChevronDown, Loader2, Play, RefreshCw } from "@/lib/lucide-shim";
+import { CalendarDays, ChevronDown, Loader2, Menu, Play, RefreshCw } from "@/lib/lucide-shim";
 import { ThemeToggle } from "@/components/atoms/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -69,10 +69,15 @@ export function EventStudioTopBar({
   canPublish = true,
   publishReason,
   onRefreshReadiness,
+  navOpen = false,
+  onOpenNav,
 }: {
   canPublish?: boolean;
   publishReason?: string;
   onRefreshReadiness?: () => void;
+  /** Menu wydarzenia w szufladzie - ponizej `lg` nie ma stalego lewego pasa. */
+  navOpen?: boolean;
+  onOpenNav?: () => void;
   status: EventStatus;
   isBusy: boolean;
   previewOpen: boolean;
@@ -111,10 +116,27 @@ export function EventStudioTopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[3.25rem] items-center gap-3 border-b border-border bg-card px-3">
+    <header className="sticky top-0 z-30 flex h-[3.25rem] items-center gap-1.5 border-b border-border bg-card px-3 sm:gap-3">
+      {onOpenNav ? (
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 shrink-0 lg:hidden"
+          aria-label={t("adminEvents.studio.nav.label")}
+          aria-haspopup="dialog"
+          aria-expanded={navOpen}
+          onClick={onOpenNav}
+        >
+          <Menu className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      ) : null}
       <Link
         to="/admin/events/list"
-        className="flex items-center gap-2 text-sm font-semibold text-foreground"
+        className={cn(
+          "items-center gap-2 text-sm font-semibold text-foreground",
+          // Na telefonie to samo wyjscie jest pierwsza pozycja szuflady.
+          onOpenNav ? "hidden sm:flex" : "flex",
+        )}
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand/10 text-brand">
           <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -180,18 +202,19 @@ export function EventStudioTopBar({
           wydarzenia i musi zobaczyc ja w obu trybach bez wychodzenia z panelu.
           Ten sam komponent, co w naglowku serwisu - jedno zrodlo prawdy dla
           stanu `dark`, wiec podglad i strona publiczna nie moga sie rozjechac. */}
-      <ThemeToggle className="h-8 w-8 rounded-[6px]" />
+      <ThemeToggle className="hidden h-8 w-8 rounded-[6px] sm:inline-flex" />
 
       <Button
         variant="ghost"
         size="sm"
         className="h-8 gap-1.5 text-xs"
         aria-pressed={previewOpen}
+        aria-label={t(previewLabelKey)}
         disabled={createMode}
         onClick={onTogglePreview}
       >
         <Play className="h-3.5 w-3.5" aria-hidden="true" />
-        {t(previewLabelKey)}
+        <span className="hidden sm:inline">{t(previewLabelKey)}</span>
       </Button>
 
       {publishReason && (
