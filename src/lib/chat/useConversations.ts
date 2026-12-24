@@ -1,118 +1,29 @@
-// Conversations data layer - list, unread badge, peer profiles, people search
-// and conversation bootstrap. All reads go through RLS (member-only) or
-// SECURITY DEFINER RPCs (authenticated-only), so anonymous visitors and
-// crawlers have no read path; tenant isolation is enforced in the DB.
+// Hooki listy rozmów: lista, licznik nieprzeczytanych, wizytówki rozmówców,
+// zakładanie rozmowy, jej ustawienia i odświeżanie na żywo. Pobieranie i łatki
+// cache mieszkają w `conversationList.ts`. Każdy odczyt idzie przez RLS albo
+// funkcje dostępne tylko zalogowanym.
 //
-// Efficiency notes:
-//  - ONE realtime channel per user for the whole list (module-level refcount);
-//    the workspace dock, unread badges and /messages share it instead of
-//    subscribing separately.
-//  - The unread badge is DERIVED from the cached conversations query (select),
-//    not a second round-trip with its own invalidation cycle.
-//  - Peer profile lookups seed the per-peer cache keys, so opening a chat
-//    window resolves its header instantly from the directory/list fetch.
+// Licznik nieprzeczytanych to `select` na tym samym zapytaniu co lista, więc
+// nie kosztuje osobnego pobrania, a kanał Realtime jest jeden na użytkownika.
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { subscribeToTable, type TableSubscriptionSpec } from "@/lib/realtime/tableChannelHub";
+import {
+  joinedTableChannels,
+  subscribeToChannelStatus,
+  subscribeToTable,
+  type TableSubscriptionSpec,
+} from "@/lib/realtime/tableChannelHub";
+import {
+  applyDeliveryEcho,
+  conversationsQueryOptions,
+  refreshConversationList,
+  refreshConversationMembers,
+} from "./conversationList";
 import { chatKeys } from "./keys";
 import { classifyStartConversationError } from "./startConversationErrors";
-import type {
-  ChatContactHit,
-  ConversationRow,
-  ConversationView,
-  ParticipantRow,
-  PeerProfile,
-} from "./types";
-
-type ParticipantWithConversation = ParticipantRow & { conversation: ConversationRow | null };
-
-function lastActivity(view: ConversationView): number {
-  const iso = view.conversation.last_message_at ?? view.conversation.created_at;
-  return new Date(iso).getTime();
-}
-
-/**
- * Peer user ids carried by the conversation itself. direct_key is
- * `<tenant>:<uidA>:<uidB>`, so the pair survives even when a peer's
- * participant ROW is hidden by RLS (peers who turned read receipts off no
- * longer expose their unread/last_read state - the reciprocal policy on
- * conversation_participants). Identity must not depend on that row.
- */
-function peerIdsFromDirectKey(conversation: ConversationRow, uid: string): string[] {
-  if (!conversation.direct_key) return [];
-  const [, a, b] = conversation.direct_key.split(":");
-  return [a, b].filter((id): id is string => !!id && id !== uid);
-}
-
-/**
- * Placeholder row for a peer whose participant row is RLS-hidden (read
- * receipts off). Null read state renders as "delivered", never "seen".
- */
-function hiddenPeerRow(conversation: ConversationRow, userId: string): ParticipantRow {
-  return {
-    id: `hidden-${conversation.id}-${userId}`,
-    conversation_id: conversation.id,
-    user_id: userId,
-    tenant_id: conversation.tenant_id,
-    unread_count: 0,
-    last_read_at: null,
-    last_delivered_at: null,
-    pinned_at: null,
-    archived_at: null,
-    muted_until: null,
-    cleared_before: null,
-    role: "member",
-    created_at: conversation.created_at,
-    updated_at: conversation.created_at,
-  };
-}
-
-async function fetchConversations(uid: string): Promise<ConversationView[]> {
-  const { data, error } = await supabase
-    .from("conversation_participants")
-    .select("*, conversation:conversations(*)")
-    .order("updated_at", { ascending: false })
-    .limit(600);
-  if (error) throw error;
-  const grouped = new Map<
-    string,
-    { conversation: ConversationRow; me: ParticipantRow | null; peers: ParticipantRow[] }
-  >();
-  for (const row of (data ?? []) as ParticipantWithConversation[]) {
-    const { conversation, ...participant } = row;
-    if (!conversation) continue;
-    let entry = grouped.get(conversation.id);
-    if (!entry) {
-      entry = { conversation, me: null, peers: [] };
-      grouped.set(conversation.id, entry);
-    }
-    if (participant.user_id === uid) entry.me = participant;
-    else entry.peers.push(participant);
-  }
-  const views: ConversationView[] = [];
-  for (const entry of grouped.values()) {
-    if (!entry.me) continue;
-    for (const peerId of peerIdsFromDirectKey(entry.conversation, uid)) {
-      if (!entry.peers.some((p) => p.user_id === peerId)) {
-        entry.peers.push(hiddenPeerRow(entry.conversation, peerId));
-      }
-    }
-    views.push({ conversation: entry.conversation, me: entry.me, peers: entry.peers });
-  }
-  // WhatsApp order: pinned first (newest pin on top), then by last activity.
-  return views.sort((a, b) => {
-    const aPin = a.me.pinned_at ? new Date(a.me.pinned_at).getTime() : null;
-    const bPin = b.me.pinned_at ? new Date(b.me.pinned_at).getTime() : null;
-    if (aPin !== null || bPin !== null) {
-      if (aPin === null) return 1;
-      if (bPin === null) return -1;
-      return bPin - aPin;
-    }
-    return lastActivity(b) - lastActivity(a);
-  });
-}
+import type { ChatContactHit, ConversationView, PeerProfile } from "./types";
 
 /** Active vs archived split - every list surface hides archived by default. */
 export function splitArchived(views: ConversationView[]): {
@@ -178,37 +89,22 @@ export function isMuted(view: ConversationView, nowMs: number = Date.now()): boo
   return until !== null && until > nowMs;
 }
 
-function conversationsQueryOptions(uid: string | undefined) {
-  return {
-    queryKey: chatKeys.conversations(uid),
-    enabled: !!uid,
-    staleTime: 15_000,
-    queryFn: () => fetchConversations(uid ?? ""),
-  } as const;
-}
-
-/**
- * Every conversation the caller belongs to, with their own membership row and
- * the peers' rows. One round-trip: RLS already exposes all participant rows of
- * the caller's conversations, so grouping happens client-side.
- */
+/** Wszystkie rozmowy użytkownika, także zarchiwizowane, w kolejności do pokazania. */
 export function useConversations(): UseQueryResult<ConversationView[]> {
   const { user } = useAuth();
   return useQuery(conversationsQueryOptions(user?.id));
 }
 
+const unreadInActive = (views: ConversationView[]): number =>
+  views.reduce((sum, { me }) => (me.archived_at ? sum : sum + me.unread_count), 0);
+
 /**
- * Total unread messages - a `select` over the SAME cached conversations query
- * (no extra request, no extra invalidation; re-renders only when the sum
- * actually changes).
+ * Suma nieprzeczytanych na odznaki. Bez archiwum: lista go nie pokazuje, więc
+ * licznik wskazywałby wiadomości, których nie widać.
  */
 export function useChatUnreadTotal(): number {
   const { user } = useAuth();
-  const q = useQuery({
-    ...conversationsQueryOptions(user?.id),
-    select: (views: ConversationView[]) =>
-      views.reduce((sum, view) => sum + view.me.unread_count, 0),
-  });
+  const q = useQuery({ ...conversationsQueryOptions(user?.id), select: unreadInActive });
   return q.data ?? 0;
 }
 
@@ -304,9 +200,15 @@ export function useStartConversation() {
         p_peer_id: peerId,
       });
       if (error) {
+        const kind = classifyStartConversationError(error);
+        // Plan albo moduł zmienił się od ostatniego odczytu: niech przycisk
+        // przestanie obiecywać rozmowę.
+        if (kind === "tierDisabled" || kind === "moduleDisabled") {
+          void qc.invalidateQueries({ queryKey: chatKeys.access(user?.id) });
+        }
         // Serwer sygnalizuje bramkę ekspertów: otwórz dialog „Zapytanie do
         // eksperta" z prefillem odbiorcy zamiast pokazywać nagi błąd.
-        if (classifyStartConversationError(error) === "expertGate") {
+        if (kind === "expertGate") {
           const { openExpertRequestDialog } = await import("./expertRequestDialogBus");
           openExpertRequestDialog({
             recipientId: peerId,
@@ -333,7 +235,11 @@ export function useStartConversation() {
   });
 }
 
-/** Mark a conversation read (resets the badge, powers the peer's "seen"). */
+/**
+ * Oznacza rozmowę jako przeczytaną - automat otwartego wątku i pozycja w menu.
+ * Licznik zeruje się od razu po odpowiedzi serwera; resztę listy odświeża
+ * zdarzenie własnego wiersza.
+ */
 export function useMarkConversationRead() {
   const qc = useQueryClient();
   const { user } = useAuth();
@@ -344,8 +250,15 @@ export function useMarkConversationRead() {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: chatKeys.conversations(user?.id) });
+    onSuccess: (_result, conversationId) => {
+      if (!user) return;
+      qc.setQueryData<ConversationView[]>(chatKeys.conversations(user.id), (views) =>
+        views?.map((view) =>
+          view.conversation.id === conversationId && view.me.unread_count > 0
+            ? { ...view, me: { ...view.me, unread_count: 0 } }
+            : view,
+        ),
+      );
     },
   });
 }
@@ -534,22 +447,20 @@ export function useSetMessageTtl() {
 }
 
 // ---------------------------------------------------------------------------
-// Per-user realtime stream, shared app-wide. Any change to the caller's
-// participant rows (new conversation, unread bump from a peer's message, read
-// state synced from another tab) refreshes the conversations query - which
-// also drives the derived unread badge. Kanał współdzielony przez
-// tableChannelHub (refcount na poziomie huba): niezależnie od liczby
-// subskrybentów istnieje dokładnie jeden websocketowy kanał.
+// Lista na żywo
 // ---------------------------------------------------------------------------
-// Delivery acks power the sender's ✓✓ tick. Debounced module-wide so a burst
-// of realtime events costs one RPC; the RPC itself no-ops when every own row
-// is already up to date (no realtime echo loop).
+
+// Potwierdzenie dostarczenia (✓✓ u nadawcy): jedno na serię zdarzeń. Zapytanie
+// supabase-js wysyła się dopiero przy `then`, samo zbudowanie niczego nie robi.
 let deliveredTimer: ReturnType<typeof setTimeout> | null = null;
 function scheduleMarkDelivered(): void {
   if (deliveredTimer) return;
   deliveredTimer = setTimeout(() => {
     deliveredTimer = null;
-    void supabase.rpc("mark_conversations_delivered");
+    supabase.rpc("mark_conversations_delivered").then(
+      () => undefined,
+      () => undefined,
+    );
   }, 800);
 }
 
@@ -563,18 +474,88 @@ export function ownParticipantsChannel(uid: string): TableSubscriptionSpec {
   return { table: "conversation_participants", filter: `user_id=eq.${uid}` };
 }
 
-export function useChatListRealtime(): void {
+/** Realtime przyjmuje w filtrze `in` najwyżej 100 wartości. */
+const WATCHED_CONVERSATIONS = 100;
+
+/** Ostatnio używane rozmowy; porządek po id, żeby przetasowanie listy nie zmieniało kanału. */
+const watchedConversations = (views: ConversationView[]): string =>
+  [...views]
+    .filter(({ me }) => !me.archived_at)
+    .sort(
+      (a, b) =>
+        Date.parse(b.conversation.last_message_at ?? b.conversation.created_at) -
+        Date.parse(a.conversation.last_message_at ?? a.conversation.created_at),
+    )
+    .slice(0, WATCHED_CONVERSATIONS)
+    .map(({ conversation }) => conversation.id)
+    .sort()
+    .join(",");
+
+/**
+ * Trzyma listę, licznik nieprzeczytanych i znaczniki dostarczenia na bieżąco.
+ * Wystarczy zamontować raz (dok), ale kilka montaży dzieli te same kanały
+ * i odświeżenia. Lista zmienia się z trzech powodów:
+ *  - mój wiersz uczestnika: nowa wiadomość, nowa rozmowa, przeczytanie w innej
+ *    karcie, zmiana nazwy albo składu;
+ *  - usunięcie mojego wiersza: wyjście z kręgu albo usunięcie przez właściciela;
+ *  - wiersz rozmowy, w której ostatnie słowo jest moje: ktoś odebrał/przeczytał.
+ */
+export function useChatListRealtime(enabled = true): void {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const uid = user?.id;
+  const uid = enabled ? user?.id : undefined;
+  const { data: watched } = useQuery({
+    ...conversationsQueryOptions(uid),
+    select: watchedConversations,
+  });
+
   useEffect(() => {
     if (!uid) return;
-    // Everything that arrived while this client was offline counts as
-    // delivered the moment the list mounts.
+    // To, co przyszło pod nieobecność, jest dostarczone z chwilą wejścia.
     scheduleMarkDelivered();
-    return subscribeToTable(ownParticipantsChannel(uid), () => {
-      void qc.invalidateQueries({ queryKey: chatKeys.conversations(uid) });
+    const unsubscribeOwn = subscribeToTable(ownParticipantsChannel(uid), ({ new: row }) => {
+      if (applyDeliveryEcho(qc, uid, row)) return;
+      refreshConversationList(qc, uid, row);
       scheduleMarkDelivered();
     });
+    // Po usunięciu zdarzenie niesie samo id wiersza, więc filtr po użytkowniku
+    // go nie przepuści - rozpoznajemy swój wiersz po liście w cache.
+    const unsubscribeRemoved = subscribeToTable(
+      { table: "conversation_participants", event: "DELETE" },
+      ({ old }) => {
+        const views = qc.getQueryData<ConversationView[]>(chatKeys.conversations(uid));
+        if (views?.some(({ me }) => me.id === (old as { id?: string }).id)) {
+          refreshConversationList(qc, uid);
+        }
+      },
+    );
+    // Zdarzenia sprzed połączenia i z czasu przerwy nie wracają: gdy kanał
+    // zaczyna nasłuchiwać, stan trzeba pobrać.
+    let joined = joinedTableChannels("conversation_participants");
+    const unsubscribeStatus = subscribeToChannelStatus(() => {
+      const now = joinedTableChannels("conversation_participants");
+      if (now > joined) {
+        refreshConversationList(qc, uid);
+        scheduleMarkDelivered();
+      }
+      joined = now;
+    });
+    return () => {
+      unsubscribeOwn();
+      unsubscribeRemoved();
+      unsubscribeStatus();
+    };
   }, [uid, qc]);
+
+  useEffect(() => {
+    if (!uid || !watched) return;
+    return subscribeToTable(
+      { table: "conversations", event: "UPDATE", filter: `id=in.(${watched})` },
+      ({ new: row }) => {
+        // Na liście ptaszki ma tylko moja wiadomość.
+        const { last_message_sender: sender } = row as { last_message_sender?: string | null };
+        if (sender === uid) refreshConversationMembers(qc, uid, row);
+      },
+    );
+  }, [uid, watched, qc]);
 }

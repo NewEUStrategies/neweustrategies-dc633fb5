@@ -8,10 +8,10 @@ import { aggregatePeerReadState, conversationDisplay, isGroupView } from "../dis
 import {
   BASE_ISO,
   CHAT_IDS,
+  conversationMember,
   conversationView,
   groupConversationView,
   isoOffset,
-  participantRow,
   peerProfile,
   peerProfileMap,
 } from "@/test/chat/fixtures";
@@ -24,8 +24,8 @@ describe("isGroupView", () => {
       isGroupView(
         conversationView({
           peers: [
-            participantRow({ user_id: CHAT_IDS.peer }),
-            participantRow({ user_id: CHAT_IDS.peerTwo }),
+            conversationMember({ user_id: CHAT_IDS.peer }),
+            conversationMember({ user_id: CHAT_IDS.peerTwo }),
           ],
         }),
       ),
@@ -120,7 +120,7 @@ describe("aggregatePeerReadState - wątek bezpośredni", () => {
   it("przepisuje stan jedynego rozmówcy", () => {
     const view = conversationView({
       peers: [
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peer,
           last_read_at: isoOffset(5),
           last_delivered_at: isoOffset(3),
@@ -135,7 +135,7 @@ describe("aggregatePeerReadState - wątek bezpośredni", () => {
 
   it("rozmówca z wyłączonymi potwierdzeniami (wiersz-placeholder) daje null", () => {
     const view = conversationView({
-      peers: [participantRow({ user_id: CHAT_IDS.peer })],
+      peers: [conversationMember({ user_id: CHAT_IDS.peer })],
     });
     expect(aggregatePeerReadState(view)).toEqual({ lastReadAt: null, lastDeliveredAt: null });
   });
@@ -152,12 +152,12 @@ describe("aggregatePeerReadState - krąg (semantyka WhatsAppa)", () => {
   it("bierze NAJWCZEŚNIEJSZY znacznik - odczyt tylko, gdy przeczytali WSZYSCY", () => {
     const view = groupConversationView({
       peers: [
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peer,
           last_read_at: isoOffset(9),
           last_delivered_at: isoOffset(9),
         }),
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peerTwo,
           last_read_at: isoOffset(4),
           last_delivered_at: isoOffset(6),
@@ -171,12 +171,12 @@ describe("aggregatePeerReadState - krąg (semantyka WhatsAppa)", () => {
   });
 
   it("kolejność wierszy nie zmienia wyniku - liczy minimum, nie pierwszy wiersz", () => {
-    const early = participantRow({
+    const early = conversationMember({
       user_id: CHAT_IDS.peer,
       last_read_at: isoOffset(2),
       last_delivered_at: isoOffset(2),
     });
-    const late = participantRow({
+    const late = conversationMember({
       user_id: CHAT_IDS.peerTwo,
       last_read_at: isoOffset(8),
       last_delivered_at: isoOffset(8),
@@ -189,13 +189,13 @@ describe("aggregatePeerReadState - krąg (semantyka WhatsAppa)", () => {
   it("JEDEN członek bez znacznika zeruje cały agregat (null dominuje)", () => {
     const view = groupConversationView({
       peers: [
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peer,
           last_read_at: BASE_ISO,
           last_delivered_at: BASE_ISO,
         }),
         // Ten wyłączył potwierdzenia - nie wolno twierdzić, że przeczytał.
-        participantRow({ user_id: CHAT_IDS.peerTwo }),
+        conversationMember({ user_id: CHAT_IDS.peerTwo }),
       ],
     });
     expect(aggregatePeerReadState(view)).toEqual({ lastReadAt: null, lastDeliveredAt: null });
@@ -204,12 +204,12 @@ describe("aggregatePeerReadState - krąg (semantyka WhatsAppa)", () => {
   it("równe znaczniki zwracają tę samą wartość, nie null", () => {
     const view = groupConversationView({
       peers: [
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peer,
           last_read_at: BASE_ISO,
           last_delivered_at: BASE_ISO,
         }),
-        participantRow({
+        conversationMember({
           user_id: CHAT_IDS.peerTwo,
           last_read_at: BASE_ISO,
           last_delivered_at: BASE_ISO,

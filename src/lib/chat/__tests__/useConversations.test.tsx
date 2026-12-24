@@ -1,17 +1,14 @@
-// Warstwa danych LISTY ROZMÓW. Cztery rzeczy, które audyt wskazał jako
-// zrobione wzorowo - i które właśnie dlatego muszą mieć test, bo regresja
-// w nich jest niewidoczna gołym okiem:
+// Warstwa danych LISTY ROZMÓW - to, czego regresji nie widać gołym okiem:
 //
-//   1. TOŻSAMOŚĆ WĄTKU Z `direct_key`, nie z wiersza uczestnika. RLS ukrywa
-//      wiersz rozmówcy, który wyłączył potwierdzenia odczytu - gdyby tożsamość
-//      wisiała na `peers[0]`, taka rozmowa straciłaby nazwę i avatar.
-//   2. LICZNIK NIEPRZECZYTANYCH WYPROWADZONY z tego samego zapytania
-//      (`select`), a nie drugim round-tripem z własnym cyklem unieważnień.
-//   3. JEDEN kanał realtime na użytkownika, przez hub z refcountem.
-//   4. Kolejność WhatsAppa: przypięte najpierw (najnowsza przypinka na górze),
-//      potem po ostatniej aktywności.
+//   1. Źródłem listy są WŁASNE wiersze uczestnika, a członków oddaje
+//      `my_conversation_members`. Osoba bez potwierdzeń odczytu zostaje na
+//      liście (z pustymi czasami), zamiast z niej znikać.
+//   2. Licznik nieprzeczytanych to `select` na tym samym zapytaniu, nie drugie
+//      pobranie z własnym cyklem unieważnień.
+//   3. Kolejność: przypięte najpierw (najnowsza przypinka na górze), potem po
+//      ostatniej aktywności.
 //
-// Do tej pory plik miał 12% pokrycia.
+// Odświeżanie na żywo sprawdza `chatListRealtime.test.tsx`.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -20,6 +17,7 @@ import {
   BASE_ISO,
   CHAT_IDS,
   chatContactHit,
+  conversationMember,
   conversationRow,
   conversationView,
   groupConversationRow,
@@ -29,15 +27,11 @@ import {
   supabaseFromStub,
   type SupabaseResult,
 } from "@/test/chat/fixtures";
-import type { ConversationView, ParticipantRow } from "../types";
-
-type TableHandler = (payload: unknown) => void;
+import type { ConversationMember, ConversationView, ParticipantRow } from "../types";
 
 const h = vi.hoisted(() => ({
   auth: { uid: "user-me" as string | null, tenantId: "tenant-alfa" as string | null },
   rpc: vi.fn(),
-  unsubscribe: vi.fn(),
-  subscriptions: [] as Array<{ table: string; filter?: string; handler: TableHandler }>,
   openExpertRequestDialog: vi.fn(),
 }));
 
@@ -62,16 +56,6 @@ vi.mock("@/hooks/useAuth", () => ({
   }),
 }));
 
-vi.mock("@/lib/realtime/tableChannelHub", () => ({
-  subscribeToTable: (
-    opts: { table: string; filter?: string },
-    handler: TableHandler,
-  ): (() => void) => {
-    h.subscriptions.push({ ...opts, handler });
-    return h.unsubscribe;
-  },
-}));
-
 vi.mock("../expertRequestDialogBus", () => ({
   openExpertRequestDialog: h.openExpertRequestDialog,
 }));
@@ -82,7 +66,6 @@ import {
   isMuted,
   mutedUntilMs,
   splitArchived,
-  useChatListRealtime,
   useChatUnreadTotal,
   useClearConversationHistory,
   useConversations,
@@ -136,112 +119,153 @@ function joinedRow(
   };
 }
 
+/** Odpowiedź `my_conversation_members`; domyślnie w każdej rozmowie jest rozmówca. */
+function serveMembers(members: Record<string, ConversationMember[]> = {}): void {
+  h.rpc.mockImplementation((_fn: string, { p_conversation_ids: ids }) =>
+    ok(
+      (ids as string[]).map((id) => ({
+        conversation_id: id,
+        members: [
+          conversationMember({ user_id: CHAT_IDS.me }),
+          ...(members[id] ?? [conversationMember()]),
+        ],
+      })),
+    ),
+  );
+}
+
 const conversationsKey = () => chatKeys.conversations(CHAT_IDS.me);
 
 beforeEach(() => {
   h.auth.uid = CHAT_IDS.me;
   h.auth.tenantId = CHAT_IDS.tenant;
   h.rpc.mockReset();
-  h.unsubscribe.mockReset();
   h.openExpertRequestDialog.mockReset();
-  h.subscriptions.length = 0;
   db().reset();
 });
 
-describe("useConversations - grupowanie i tożsamość wątku", () => {
-  it("grupuje wiersze uczestników po rozmowie i rozdziela mnie od rozmówców", async () => {
-    const conversation = conversationRow();
-    db().setResponse("conversation_participants", {
-      data: [
-        joinedRow({ user_id: CHAT_IDS.me, unread_count: 3 }, conversation),
-        joinedRow({ user_id: CHAT_IDS.peer }, conversation),
+describe("useConversations - źródło listy", () => {
+  beforeEach(() => serveMembers());
+
+  it("czyta własne wiersze, a członków z `my_conversation_members`", async () => {
+    const group = groupConversationRow();
+    serveMembers({
+      [CHAT_IDS.group]: [
+        conversationMember({ last_read_at: BASE_ISO }),
+        conversationMember({ user_id: CHAT_IDS.peerTwo }),
       ],
+    });
+    db().setResponse("conversation_participants", {
+      data: [joinedRow({ unread_count: 3 }, group)],
       error: null,
     });
-    const client = makeClient();
-    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(client) });
+    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(makeClient()) });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(1);
-    expect(result.current.data?.[0]?.me.unread_count).toBe(3);
-    expect(result.current.data?.[0]?.peers.map((p) => p.user_id)).toEqual([CHAT_IDS.peer]);
+    const view = result.current.data?.[0];
+    expect(view?.me.unread_count).toBe(3);
+    // Ja nie jestem swoim rozmówcą.
+    expect(view?.peers.map((p) => p.user_id)).toEqual([CHAT_IDS.peer, CHAT_IDS.peerTwo]);
+    expect(view?.peers[0]?.last_read_at).toBe(BASE_ISO);
     const chain = db().lastChain("conversation_participants");
     expect(chain?.argsOf("select")).toEqual(["*, conversation:conversations(*)"]);
-    expect(chain?.argsOf("order")).toEqual(["updated_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([600]);
+    expect(chain?.argsOf("eq")).toEqual(["user_id", CHAT_IDS.me]);
+    expect(h.rpc).toHaveBeenCalledExactlyOnceWith("my_conversation_members", {
+      p_conversation_ids: [CHAT_IDS.group],
+    });
   });
 
-  it("odtwarza rozmówcę z `direct_key`, gdy RLS ukrył jego wiersz uczestnika", async () => {
-    // Rozmówca wyłączył potwierdzenia odczytu, więc polityka wzajemna schowała
-    // jego wiersz. Tożsamość MUSI przeżyć - inaczej wątek traci nazwę i avatar.
-    const conversation = conversationRow();
+  it("REGRESJA: rozmówca bez potwierdzeń odczytu zostaje na liście, tylko bez czasów", async () => {
+    serveMembers({ [CHAT_IDS.group]: [conversationMember({ last_read_at: null })] });
     db().setResponse("conversation_participants", {
-      data: [joinedRow({ user_id: CHAT_IDS.me }, conversation)],
+      data: [joinedRow({}, groupConversationRow())],
       error: null,
     });
-    const client = makeClient();
-    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(client) });
+    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(makeClient()) });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const peers = result.current.data?.[0]?.peers ?? [];
-    expect(peers.map((p) => p.user_id)).toEqual([CHAT_IDS.peer]);
-    // Placeholder ma NULL-owy stan odczytu - dymek zatrzymuje się na
-    // „doręczone", nigdy nie kłamie „wyświetlone".
-    expect(peers[0]?.last_read_at).toBeNull();
-    expect(peers[0]?.last_delivered_at).toBeNull();
-    expect(peers[0]?.unread_count).toBe(0);
-    expect(peers[0]?.tenant_id).toBe(CHAT_IDS.tenant);
+    expect(result.current.data?.[0]?.peers).toEqual([conversationMember()]);
   });
 
-  it("nie duplikuje rozmówcy, którego wiersz JEST widoczny", async () => {
-    const conversation = conversationRow();
-    db().setResponse("conversation_participants", {
-      data: [
-        joinedRow({ user_id: CHAT_IDS.me }, conversation),
-        joinedRow({ user_id: CHAT_IDS.peer, last_read_at: BASE_ISO }, conversation),
-      ],
-      error: null,
+  it("ponad 1000 rozmów czyta stronami, a członków paczkami", async () => {
+    const total = 1200;
+    const rows = Array.from({ length: total }, (_, i) =>
+      joinedRow({}, conversationRow({ id: `c-${i}` })),
+    );
+    db().setResponse("conversation_participants", (chain) => {
+      const [from, to] = chain.argsOf("range") as [number, number];
+      return { data: rows.slice(from, to + 1), error: null };
     });
-    const client = makeClient();
-    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(client) });
+    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(makeClient()) });
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.[0]?.peers).toHaveLength(1);
-    expect(result.current.data?.[0]?.peers[0]?.last_read_at).toBe(BASE_ISO);
+    await waitFor(() => expect(result.current.data).toHaveLength(total));
+    const pages = db().chainsFor("conversation_participants");
+    expect(pages.map((chain) => chain.argsOf("range"))).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
+    // Bez stałego porządku strony mogłyby się pokryć albo rozminąć.
+    expect(pages.every((chain) => chain.argsOf("order")?.[0] === "id")).toBe(true);
+    expect(h.rpc.mock.calls.map(([, args]) => args.p_conversation_ids.length)).toEqual([
+      500, 500, 200,
+    ]);
   });
 
-  it("krąg bez `direct_key` nie dostaje syntetycznych rozmówców", async () => {
-    const group = groupConversationRow();
+  it("pomija rozmowę, z której zniknąłem między odczytami, i wiersz bez rozmowy", async () => {
+    h.rpc.mockImplementation(() => ok([]));
     db().setResponse("conversation_participants", {
-      data: [
-        joinedRow({ user_id: CHAT_IDS.me }, group),
-        joinedRow({ user_id: CHAT_IDS.peer }, group),
-      ],
+      data: [joinedRow({}), { ...participantRow({ id: "bez-rozmowy" }), conversation: null }],
       error: null,
     });
-    const client = makeClient();
-    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(client) });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.[0]?.peers.map((p) => p.user_id)).toEqual([CHAT_IDS.peer]);
-  });
-
-  it("pomija rozmowę bez WŁASNEGO wiersza uczestnika i wiersz bez rozmowy", async () => {
-    const foreign = conversationRow({ id: "conv-foreign" });
-    db().setResponse("conversation_participants", {
-      data: [
-        // Rozmowa, w której nie ma mnie - nie ma czego pokazać w liście.
-        joinedRow({ user_id: CHAT_IDS.peer }, foreign),
-        // Wiersz z NULL-ową rozmową (embed niewidoczny przez RLS).
-        { ...participantRow({ user_id: CHAT_IDS.me }), conversation: null },
-      ],
-      error: null,
-    });
-    const client = makeClient();
-    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(client) });
+    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(makeClient()) });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([]);
+  });
+
+  it("odmowa odczytu członków to błąd listy, nie lista bez nazw", async () => {
+    h.rpc.mockImplementation(() => rpcFail("denied"));
+    db().setResponse("conversation_participants", { data: [joinedRow({})], error: null });
+    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(makeClient()) });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
+  it("nie pokazuje podglądu wiadomości sprzed wyczyszczenia historii ani po czasie znikania", async () => {
+    const said = { last_message_kind: "text", last_message_preview: "Tajne" };
+    db().setResponse("conversation_participants", {
+      data: [
+        joinedRow(
+          { cleared_before: isoOffset(5) },
+          conversationRow({ id: "wyczyszczona", last_message_at: isoOffset(4), ...said }),
+        ),
+        joinedRow(
+          { cleared_before: isoOffset(1) },
+          conversationRow({ id: "widoczna", last_message_at: isoOffset(3), ...said }),
+        ),
+        joinedRow(
+          {},
+          conversationRow({
+            id: "zniknęła",
+            last_message_at: isoOffset(2),
+            message_ttl_seconds: 86400,
+            ...said,
+          }),
+        ),
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => useConversations(), { wrapper: wrapperFor(makeClient()) });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(
+      result.current.data?.map(({ conversation: c }) => [c.id, c.last_message_preview]),
+    ).toEqual([
+      ["wyczyszczona", null],
+      ["widoczna", "Tajne"],
+      ["zniknęła", null],
+    ]);
+    // Data zostaje, bo to ona wyznacza kolejność.
+    expect(result.current.data?.[0]?.conversation.last_message_at).toBe(isoOffset(4));
   });
 
   it("porządkuje: przypięte najpierw (najnowsza przypinka), potem po aktywności", async () => {
@@ -308,6 +332,22 @@ describe("useConversations - grupowanie i tożsamość wątku", () => {
 });
 
 describe("useChatUnreadTotal", () => {
+  beforeEach(() => serveMembers());
+
+  it("nie liczy zarchiwizowanych, bo lista ich nie pokazuje", async () => {
+    db().setResponse("conversation_participants", {
+      data: [
+        joinedRow({ unread_count: 2 }, conversationRow({ id: "c1" })),
+        joinedRow({ unread_count: 5, archived_at: BASE_ISO }, conversationRow({ id: "c2" })),
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => useChatUnreadTotal(), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() => expect(result.current).toBe(2));
+  });
+
   it("sumuje nieprzeczytane Z TEGO SAMEGO zapytania - bez drugiego round-tripu", async () => {
     const first = conversationRow({ id: "c1" });
     const second = conversationRow({ id: "c2" });
@@ -609,17 +649,29 @@ describe("useStartConversation", () => {
 });
 
 describe("useMarkConversationRead", () => {
-  it("woła RPC z id rozmowy", async () => {
+  it("po zapisie zeruje licznik tej rozmowy od razu, bez pobierania listy", async () => {
     h.rpc.mockImplementation(() => ok(null));
     const client = makeClient();
+    client.setQueryData<ConversationView[]>(conversationsKey(), [
+      conversationView({ me: { unread_count: 4 } }),
+      conversationView({
+        conversation: { id: CHAT_IDS.otherConversation },
+        me: { unread_count: 1 },
+      }),
+    ]);
     const { result } = renderHook(() => useMarkConversationRead(), { wrapper: wrapperFor(client) });
 
     await act(async () => {
       await result.current.mutateAsync(CHAT_IDS.conversation);
     });
-    expect(h.rpc).toHaveBeenCalledWith("mark_conversation_read", {
+    expect(h.rpc).toHaveBeenCalledExactlyOnceWith("mark_conversation_read", {
       p_conversation_id: CHAT_IDS.conversation,
     });
+    expect(
+      client
+        .getQueryData<ConversationView[]>(conversationsKey())
+        ?.map((view) => view.me.unread_count),
+    ).toEqual([0, 1]);
   });
 
   it("propaguje odmowę serwera", async () => {
@@ -862,60 +914,5 @@ describe("useSetConversationAppearance", () => {
     expect(
       client.getQueryData<ConversationView[]>(conversationsKey())?.[0]?.conversation.theme,
     ).toBe("old");
-  });
-});
-
-describe("useChatListRealtime", () => {
-  it("subskrybuje WŁASNE wiersze uczestnika i potwierdza doręczenia", async () => {
-    vi.useFakeTimers();
-    h.rpc.mockImplementation(() => ok(null));
-    const client = makeClient();
-    renderHook(() => useChatListRealtime(), { wrapper: wrapperFor(client) });
-
-    expect(h.subscriptions).toHaveLength(1);
-    expect(h.subscriptions[0]).toMatchObject({
-      table: "conversation_participants",
-      filter: `user_id=eq.${CHAT_IDS.me}`,
-    });
-
-    // Ack doręczeń jest debounce'owany modułowo - jedno RPC na serię zdarzeń.
-    await act(async () => {
-      vi.advanceTimersByTime(900);
-    });
-    expect(h.rpc).toHaveBeenCalledWith("mark_conversations_delivered", undefined);
-    vi.useRealTimers();
-  });
-
-  it("zdarzenie realtime unieważnia listę rozmów", async () => {
-    vi.useFakeTimers();
-    h.rpc.mockImplementation(() => ok(null));
-    const client = makeClient();
-    const invalidate = vi.spyOn(client, "invalidateQueries");
-    renderHook(() => useChatListRealtime(), { wrapper: wrapperFor(client) });
-    invalidate.mockClear();
-
-    act(() => h.subscriptions[0]?.handler({ new: {} }));
-
-    expect(invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toContain(
-      JSON.stringify(conversationsKey()),
-    );
-    await act(async () => {
-      vi.advanceTimersByTime(900);
-    });
-    vi.useRealTimers();
-  });
-
-  it("zwalnia subskrypcję przy odmontowaniu", () => {
-    const client = makeClient();
-    const { unmount } = renderHook(() => useChatListRealtime(), { wrapper: wrapperFor(client) });
-    unmount();
-    expect(h.unsubscribe).toHaveBeenCalled();
-  });
-
-  it("bez sesji nie subskrybuje niczego", () => {
-    h.auth.uid = null;
-    const client = makeClient();
-    renderHook(() => useChatListRealtime(), { wrapper: wrapperFor(client) });
-    expect(h.subscriptions).toHaveLength(0);
   });
 });

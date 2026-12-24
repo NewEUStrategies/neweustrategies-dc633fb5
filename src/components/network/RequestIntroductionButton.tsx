@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
+import { useViewer } from "@/lib/network/useViewer";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useConnectionStatuses } from "@/lib/network/useConnections";
 import { useMyIntroductions } from "@/lib/network/useIntroductions";
@@ -28,7 +28,7 @@ export interface RequestIntroductionButtonProps {
 
 export function RequestIntroductionButton({ userId, displayName }: RequestIntroductionButtonProps) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const user = useViewer();
   const modules = useCommunityModules();
   const [open, setOpen] = useState(false);
 

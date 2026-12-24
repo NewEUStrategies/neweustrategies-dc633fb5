@@ -10,21 +10,19 @@ import {
   buildReactorProfiles,
   canShowTyping,
   compareByCreatedAtThenId,
-  countOnline,
   firstUnreadMessageId,
   headerSubtitle,
   JUMP_PAGE_BUDGET,
-  needsUnreadSnapshot,
   nextJumpStep,
   orderThreadMessages,
   removeTyper,
   resolveAuthorName,
-  sendErrorMessageKey,
   typingDisplay,
   type UnreadSnapshot,
 } from "../thread";
+import { toAttachmentsColumn } from "../messageAttachments";
 import type { MessagesPage } from "../messageCache";
-import { BASE_ISO, CHAT_IDS, chatMessage, isoOffset } from "@/test/chat/fixtures";
+import { BASE_ISO, CHAT_IDS, chatAttachment, chatMessage, isoOffset } from "@/test/chat/fixtures";
 
 /** Strona historii w konwencji warstwy danych: NAJNOWSZE PIERWSZE. */
 function page(rows: ReturnType<typeof chatMessage>[]): MessagesPage {
@@ -123,26 +121,6 @@ describe("compareByCreatedAtThenId", () => {
   });
 });
 
-describe("needsUnreadSnapshot", () => {
-  const snapshot: UnreadSnapshot = {
-    conversationId: CHAT_IDS.conversation,
-    count: 2,
-    lastReadAt: BASE_ISO,
-  };
-
-  it("wymaga migawki, gdy jeszcze jej nie ma", () => {
-    expect(needsUnreadSnapshot(null, CHAT_IDS.conversation)).toBe(true);
-  });
-
-  it("wymaga migawki po przełączeniu rozmowy bez remountu (dock)", () => {
-    expect(needsUnreadSnapshot(snapshot, CHAT_IDS.otherConversation)).toBe(true);
-  });
-
-  it("NIE odświeża migawki tej samej rozmowy - inaczej separator zapadłby się do zera", () => {
-    expect(needsUnreadSnapshot(snapshot, CHAT_IDS.conversation)).toBe(false);
-  });
-});
-
 describe("firstUnreadMessageId", () => {
   const messages = [
     chatMessage({ id: "old-peer", sender_id: CHAT_IDS.peer, created_at: isoOffset(1) }),
@@ -217,6 +195,22 @@ describe("attachmentPathsOf", () => {
       chatMessage({ id: "text", kind: "text" }),
     ];
     expect(attachmentPathsOf(messages)).toEqual(["t/c/u/a.png", "t/c/u/b.pdf"]);
+  });
+
+  it("paczka oddaje każdy swój plik, a głosówka swoje nagranie", () => {
+    const messages = [
+      chatMessage({
+        id: "batch",
+        kind: "image",
+        attachment_path: "t/c/u/1.png",
+        attachments: toAttachmentsColumn([
+          chatAttachment({ path: "t/c/u/1.png" }),
+          chatAttachment({ path: "t/c/u/2.png" }),
+        ]),
+      }),
+      chatMessage({ id: "voice", kind: "audio", attachment_path: "t/c/u/v.webm" }),
+    ];
+    expect(attachmentPathsOf(messages)).toEqual(["t/c/u/1.png", "t/c/u/2.png", "t/c/u/v.webm"]);
   });
 
   it("zwraca pustą listę dla wątku bez załączników", () => {
@@ -349,15 +343,6 @@ describe("headerSubtitle", () => {
   });
 });
 
-describe("countOnline", () => {
-  it("liczy przecięcie listy rozmówców ze zbiorem online", () => {
-    expect(
-      countOnline([CHAT_IDS.peer, CHAT_IDS.peerTwo, CHAT_IDS.stranger], new Set([CHAT_IDS.peer])),
-    ).toBe(1);
-    expect(countOnline([], new Set([CHAT_IDS.peer]))).toBe(0);
-  });
-});
-
 describe("resolveAuthorName", () => {
   const base = {
     myUserId: CHAT_IDS.me,
@@ -457,29 +442,6 @@ describe("nextJumpStep", () => {
 
   it("budżet porażki wygrywa nad stroną w locie (brak pętli bez wyjścia)", () => {
     expect(nextJumpStep({ ...base, pagesLeft: 0, isFetchingNextPage: true })).toBe("fail");
-  });
-});
-
-describe("sendErrorMessageKey", () => {
-  it("tłumaczy werdykty serwera, których dymek nie potrafi wyjaśnić", () => {
-    expect(sendErrorMessageKey("chat: blocked")).toBe("chat.block.sendBlocked");
-    expect(sendErrorMessageKey("recipient unavailable")).toBe("chat.recipientUnavailable");
-  });
-
-  it("limit tempa zostawia hakowi wysyłki - inaczej ten sam komunikat szedł dwa razy", () => {
-    expect(sendErrorMessageKey("chat: rate limited")).toBeNull();
-  });
-
-  it("dopasowuje FRAGMENT, bo PostgREST owija komunikat swoim kontekstem", () => {
-    expect(sendErrorMessageKey("new row violates ... RAISE: chat: blocked (code P0001)")).toBe(
-      "chat.block.sendBlocked",
-    );
-  });
-
-  it("MILCZY dla pozostałych awarii - dymek sam sygnalizuje nieudaną wysyłkę", () => {
-    expect(sendErrorMessageKey("network error")).toBeNull();
-    expect(sendErrorMessageKey("")).toBeNull();
-    expect(sendErrorMessageKey("permission denied for table messages")).toBeNull();
   });
 });
 

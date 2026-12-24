@@ -6,12 +6,16 @@
 /** Messenger-style quick reaction bar. */
 export const QUICK_REACTIONS: ReadonlyArray<string> = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
-const EMOJI_ONLY_PATTERN =
-  /^(?:\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*|\s){1,12}$/u;
+// Jedna emotka: flaga, cyfra w klawiszu albo znak z odcieniem skóry i złożeniami.
+const EMOJI =
+  /\p{RI}\p{RI}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{EMod})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{EMod})?)*/gu;
 
-/** True when a message consists of emoji only (rendered enlarged, Messenger-style). */
-export function isEmojiOnly(text: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed) return false;
-  return EMOJI_ONLY_PATTERN.test(trimmed);
+/** Dłuższy ciąg to już obrazek z emotek, nie reakcja - zostaje w zwykłym dymku. */
+const MAX_ENLARGED = 12;
+
+/** Ile emotek ma wiadomość złożona wyłącznie z nich; `0` przy każdej innej. */
+export function emojiOnlyCount(text: string): number {
+  const count = text.match(EMOJI)?.length ?? 0;
+  if (count === 0 || count > MAX_ENLARGED) return 0;
+  return text.replace(EMOJI, "").trim() === "" ? count : 0;
 }

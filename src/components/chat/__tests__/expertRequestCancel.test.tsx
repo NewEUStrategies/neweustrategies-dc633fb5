@@ -3,131 +3,127 @@
 // anuluj → wyślij” czyniła limit fikcją). Skoro cena kliknięcia wzrosła, UI
 // musi ją pokazać PRZED wywołaniem RPC - te testy pilnują, że przycisk otwiera
 // potwierdzenie, a nie od razu mutację, i że komunikat o puli tam jest.
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
-import type { ExpertRequestQuota, ExpertRequestRow } from "@/lib/chat/useExpertRequests";
+import type { ExpertRequestBox, ExpertRequestRow } from "@/lib/chat/useExpertRequests";
 
 const h = vi.hoisted(() => ({
-  rows: [] as ExpertRequestRow[],
-  resolveSpy: vi.fn(async () => ({ status: "cancelled" })),
+  rows: [] as unknown[],
+  decisions: [] as unknown[],
+  error: null as Error | null,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
-  quota: {
-    data: undefined as ExpertRequestQuota | undefined,
-    isPending: false,
-  },
 }));
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: Record<string, unknown>) =>
-      opts && Object.keys(opts).length > 0 ? `${key} ${JSON.stringify(opts)}` : key,
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
+}));
+vi.mock("sonner", () => ({ toast: { success: h.toastSuccess, error: h.toastError } }));
+vi.mock("@/lib/chat/useExpertRequests", () => ({
+  EXPERT_REQUEST_BOX_LIMIT: 200,
+  useMyExpertRequests: () => ({ data: h.rows, isPending: false, isError: false }),
+  useResolveExpertRequest: () => ({
+    isPending: false,
+    mutate: (
+      vars: unknown,
+      options: { onSuccess: (data: unknown) => void; onError: (error: Error) => void },
+    ) => {
+      h.decisions.push(vars);
+      if (h.error) options.onError(h.error);
+      else options.onSuccess({ status: "cancelled" });
+    },
   }),
 }));
 
-vi.mock("@/lib/i18n-expert-request", () => ({ ensureI18n: vi.fn() }));
-
-vi.mock("sonner", () => ({
-  toast: {
-    success: (...a: unknown[]) => h.toastSuccess(...a),
-    error: (...a: unknown[]) => h.toastError(...a),
-  },
-}));
-
-vi.mock("@/lib/chat/useExpertRequests", () => ({
-  useMyExpertRequests: () => ({ data: h.rows, isPending: false }),
-  useMyExpertRequestQuota: () => h.quota,
-  useResolveExpertRequest: () => ({ mutateAsync: h.resolveSpy, isPending: false }),
-}));
-
+import "@/lib/i18n";
+import { expertRequestPl } from "@/lib/i18n-expert-request";
 import { ExpertRequestList } from "@/components/chat/ExpertRequestList";
+
+const pl = expertRequestPl.expertRequest;
 
 function row(overrides: Partial<ExpertRequestRow> = {}): ExpertRequestRow {
   return {
     id: "req-1",
+    sender_id: "user-nadawca",
+    recipient_id: "user-odbiorca",
+    counterpart_name: "Anna Ekspertka",
+    counterpart_avatar: null,
+    counterpart_slug: null,
+    counterpart_title: null,
+    counterpart_company: null,
     subject: "Regulacja AI w UE",
     reason: "Chcę omówić stanowisko branży wobec projektu rozporządzenia.",
+    questions: [],
+    expected_answers: null,
+    external_links: [],
     status: "pending",
+    decline_reason: null,
+    responded_at: null,
+    converted_conversation_id: null,
     created_at: "2026-08-01T10:00:00Z",
+    updated_at: "2026-08-01T10:00:00Z",
     ...overrides,
-  } as ExpertRequestRow;
+  };
 }
 
+const renderBox = (box: ExpertRequestBox) =>
+  renderWithQueryClient(<ExpertRequestList box={box} onOpenConversation={vi.fn()} />);
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
 beforeEach(() => {
+  vi.clearAllMocks();
   h.rows = [row()];
-  h.resolveSpy.mockClear();
-  h.resolveSpy.mockResolvedValue({ status: "cancelled" });
-  h.toastSuccess.mockClear();
-  h.toastError.mockClear();
-  h.quota = { data: undefined, isPending: false };
+  h.decisions = [];
+  h.error = null;
 });
 
 describe("wycofanie zapytania (skrzynka „Wysłane”)", () => {
-  it("kliknięcie „Wycofaj” NIE wywołuje RPC, tylko otwiera potwierdzenie", () => {
-    renderWithQueryClient(<ExpertRequestList box="sent" />);
+  it("kliknięcie „Wycofaj” NIE wywołuje RPC, tylko otwiera potwierdzenie z ceną", () => {
+    renderBox("sent");
+    click(pl.actions.cancel);
 
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.actions.cancel" }));
-
-    expect(h.resolveSpy).not.toHaveBeenCalled();
-    expect(screen.getByText("expertRequest.confirmCancel.title")).toBeInTheDocument();
-    // Cena operacji: pula NIE wraca. To zdanie jest sedno tej zmiany.
-    expect(screen.getByText("expertRequest.confirmCancel.description")).toBeInTheDocument();
+    expect(h.decisions).toEqual([]);
+    expect(screen.getByText(pl.confirmCancel.title)).toBeInTheDocument();
+    // Cena operacji: pula NIE wraca. To zdanie jest sednem tego okna.
+    expect(screen.getByText(pl.confirmCancel.description)).toBeInTheDocument();
   });
 
-  it("potwierdzenie wysyła akcję cancel dla właściwego wiersza", async () => {
+  it("potwierdzenie wysyła akcję cancel dla właściwego wiersza i zamyka okno", () => {
     h.rows = [row({ id: "req-42" })];
-    renderWithQueryClient(<ExpertRequestList box="sent" />);
+    renderBox("sent");
+    click(pl.actions.cancel);
+    click(pl.confirmCancel.confirm);
 
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.actions.cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.confirmCancel.confirm" }));
-
-    await waitFor(() =>
-      expect(h.resolveSpy).toHaveBeenCalledWith({ requestId: "req-42", action: "cancel" }),
-    );
-    await waitFor(() =>
-      expect(h.toastSuccess).toHaveBeenCalledWith("expertRequest.confirmCancel.doneToast"),
-    );
+    expect(h.decisions).toEqual([{ requestId: "req-42", action: "cancel" }]);
+    expect(h.toastSuccess).toHaveBeenCalledWith(pl.confirmCancel.doneToast);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("rezygnacja z potwierdzenia zostawia zapytanie w spokoju", () => {
-    renderWithQueryClient(<ExpertRequestList box="sent" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.actions.cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.confirmCancel.keep" }));
-
-    expect(h.resolveSpy).not.toHaveBeenCalled();
+    renderBox("sent");
+    click(pl.actions.cancel);
+    click(pl.confirmCancel.keep);
+    expect(h.decisions).toEqual([]);
   });
 
-  it("odmowa serwera trafia w konkretny komunikat, nie w „Spróbuj ponownie”", async () => {
-    h.resolveSpy.mockRejectedValueOnce(new Error("expert_request: invalid status transition"));
-    renderWithQueryClient(<ExpertRequestList box="sent" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.actions.cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "expertRequest.confirmCancel.confirm" }));
-
-    await waitFor(() =>
-      expect(h.toastError).toHaveBeenCalledWith("expertRequest.error.invalidTransition"),
-    );
+  it("odmowa serwera trafia w konkretny komunikat, nie w „Spróbuj ponownie”", () => {
+    h.error = new Error("expert_request: invalid status transition");
+    renderBox("sent");
+    click(pl.actions.cancel);
+    click(pl.confirmCancel.confirm);
+    expect(h.toastError).toHaveBeenCalledWith(pl.error.invalidTransition);
   });
 
   it("skrzynka „Otrzymane” nie oferuje wycofania (to prawo nadawcy)", () => {
-    renderWithQueryClient(<ExpertRequestList box="received" />);
-
-    expect(
-      screen.queryByRole("button", { name: "expertRequest.actions.cancel" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "expertRequest.actions.approve" }),
-    ).toBeInTheDocument();
+    renderBox("received");
+    expect(screen.queryByRole("button", { name: pl.actions.cancel })).toBeNull();
   });
 
   it("wiersz rozstrzygnięty nie ma już akcji (maszyna stanów serwera)", () => {
     h.rows = [row({ status: "approved" })];
-    renderWithQueryClient(<ExpertRequestList box="sent" />);
-
-    expect(
-      screen.queryByRole("button", { name: "expertRequest.actions.cancel" }),
-    ).not.toBeInTheDocument();
+    renderBox("sent");
+    expect(screen.queryByRole("button", { name: pl.actions.cancel })).toBeNull();
   });
 });

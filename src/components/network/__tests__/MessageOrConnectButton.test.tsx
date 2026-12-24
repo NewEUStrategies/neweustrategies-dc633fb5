@@ -98,16 +98,15 @@ describe("MessageOrConnectButton - wybór kontrolki", () => {
     },
   );
 
-  it("odbiorca spoza zasięgu sieci: zaproszenie BEZ narzuconego stanu", () => {
-    // Brak wpisu w mapie znaczy „nie wiem", a nie „brak relacji". `ConnectButton`
-    // ma wtedy sam sięgnąć po swój fallback, więc `state` musi być `undefined`,
-    // nie `null` - inaczej maszyna stanów zaproszenia dostaje fałszywą pewność.
+  it("relacja nieznana (brak wpisu w mapie): żadnej kontrolki", () => {
+    // Brak wpisu znaczy „nie wiem", a nie „brak relacji". Zaproszenie w tym
+    // miejscu poszłoby do osoby, która już jest w sieci albo już zaprosiła.
     h.statuses = queryStub(statusMap({}));
 
     renderButton();
 
-    expect(screen.getByTestId("ConnectButton")).toBeInTheDocument();
-    expect(h.props.ConnectButton.state).toBeUndefined();
+    expect(screen.queryByTestId("ConnectButton")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("DirectMessageButton")).not.toBeInTheDocument();
   });
 
   it("koperta dostaje ROZSTRZYGNIĘTY stan relacji, nie pyta o niego drugi raz", () => {

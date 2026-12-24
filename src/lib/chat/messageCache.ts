@@ -1,7 +1,4 @@
-// Pure, side-effect-free cache logic for the messages feature, extracted from
-// useMessages.ts so it can be unit-tested without importing the Supabase client
-// (which throws at module load when env is absent). useMessages re-exports the
-// public symbols, so no external import path changes.
+// Czyste przekształcenia cache historii wiadomości, bez klienta Supabase.
 import type { InfiniteData } from "@tanstack/react-query";
 import type { ChatMessage } from "./types";
 
@@ -15,6 +12,10 @@ export interface MessagesCursor {
   id: string;
 }
 
+/** Filtr PostgREST: starszy znacznik czasu albo ten sam z mniejszym id. */
+export const olderThan = ({ createdAt, id }: MessagesCursor): string =>
+  `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`;
+
 export interface MessagesPage {
   /** Newest-first rows of this page. */
   rows: ChatMessage[];
@@ -26,6 +27,19 @@ export type MessagesData = InfiniteData<MessagesPage, MessagesCursor | null>;
 
 export function singlePageData(message: ChatMessage): MessagesData {
   return { pages: [{ rows: [message], nextCursor: null }], pageParams: [null] };
+}
+
+/**
+ * Czas nowego dymku przed odpowiedzią serwera. Przy spóźnionym zegarze urządzenia
+ * wiadomość stanęłaby wyżej niż ostatnia cudza i zjechała na dół po wysłaniu,
+ * więc nigdy nie jest starsza od najnowszej w wątku.
+ */
+export function nextCreatedAt(data: MessagesData | undefined, now = Date.now()): string {
+  const newest = (data?.pages[0]?.rows ?? []).reduce(
+    (latest, row) => Math.max(latest, Date.parse(row.created_at)),
+    0,
+  );
+  return new Date(Math.max(now, newest + 1)).toISOString();
 }
 
 /** Strict (created_at, id) order - true when `a` is chronologically older. */

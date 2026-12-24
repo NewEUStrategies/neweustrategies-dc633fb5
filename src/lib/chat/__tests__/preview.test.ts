@@ -1,34 +1,59 @@
+// Podgląd na liście nie może pokazać treści, której w wątku już nie ma.
 import { describe, expect, it } from "vitest";
-import { CHAT_PREVIEW_CHARS, truncatePreview } from "../preview";
+import { conversationRow, isoOffset } from "@/test/chat/fixtures";
+import { attachmentPreview, withVisiblePreview } from "../preview";
 
-describe("truncatePreview", () => {
-  it("krótsza wiadomość zostaje w całości", () => {
-    expect(truncatePreview("Cześć")).toBe("Cześć");
+const NOW = Date.parse(isoOffset(60));
+const conversation = conversationRow({
+  last_message_at: isoOffset(0),
+  last_message_kind: "text",
+  last_message_preview: "Do jutra",
+  last_message_sender: "user-peer",
+});
+const BLANK = {
+  last_message_at: isoOffset(0),
+  last_message_kind: null,
+  last_message_preview: null,
+  last_message_sender: null,
+};
+
+describe("withVisiblePreview", () => {
+  it("zwykła rozmowa zostaje tym samym obiektem", () => {
+    expect(withVisiblePreview(conversation, null, NOW)).toBe(conversation);
   });
 
-  it("liczy 30 znaków RAZEM ze spacjami", () => {
-    const text = "a".repeat(20) + " " + "b".repeat(20);
-    const out = truncatePreview(text);
-    expect(Array.from(out)).toHaveLength(CHAT_PREVIEW_CHARS + 1);
-    expect(out.endsWith("…")).toBe(true);
-    expect(out.slice(0, -1)).toBe("a".repeat(20) + " " + "b".repeat(9));
+  it("po wyczyszczeniu historii znika podgląd, a kolejność na liście zostaje", () => {
+    expect(withVisiblePreview(conversation, isoOffset(1), NOW)).toMatchObject(BLANK);
   });
 
-  it("dokładnie 30 znaków nie dostaje wielokropka", () => {
-    const text = "x".repeat(CHAT_PREVIEW_CHARS);
-    expect(truncatePreview(text)).toBe(text);
+  it("wiadomość z chwili czyszczenia i późniejsza nadal jest widoczna", () => {
+    for (const cleared of [isoOffset(0), isoOffset(-1)]) {
+      expect(withVisiblePreview(conversation, cleared, NOW)).toBe(conversation);
+    }
   });
 
-  it("spłaszcza złamania linii i przycina brzegi", () => {
-    expect(truncatePreview("  linia\n\n druga  ")).toBe("linia druga");
+  it("znikająca wiadomość znika też z listy po swoim czasie", () => {
+    const vanishing = { ...conversation, message_ttl_seconds: 86400 };
+    const sent = Date.parse(isoOffset(0));
+    expect(withVisiblePreview(vanishing, null, sent + 86_399_999)).toBe(vanishing);
+    expect(withVisiblePreview(vanishing, null, sent + 86_400_000)).toMatchObject(BLANK);
   });
 
-  it("nie tnie emoji na pół", () => {
-    const out = truncatePreview("😀".repeat(40), 3);
-    expect(out).toBe("😀😀😀…");
+  it("rozmowa bez wiadomości nie ma czego ukrywać", () => {
+    const empty = conversationRow({ last_message_at: null });
+    expect(withVisiblePreview(empty, isoOffset(1), NOW)).toBe(empty);
   });
+});
 
-  it("własny limit działa", () => {
-    expect(truncatePreview("abcdef", 3)).toBe("abc…");
+describe("attachmentPreview", () => {
+  it.each([
+    ["file", "umowa.pdf +2", "umowa.pdf +2"],
+    ["file", null, "Plik"],
+    ["image", "Zobacz, jak wyszło", "Zobacz, jak wyszło"],
+    ["image", "IMG_2041.HEIC +4", "Plik +4"],
+    ["image", "zdjęcie.jpg", "Plik"],
+    ["image", "  ", "Plik"],
+  ] as const)("%s, podgląd %j -> %j", (kind, preview, expected) => {
+    expect(attachmentPreview(kind, preview, "Plik")).toBe(expected);
   });
 });

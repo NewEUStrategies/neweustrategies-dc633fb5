@@ -25,6 +25,8 @@ export type ExpertRequestErrorKey =
   | "invalidTransition"
   | "notFound"
   | "forbidden"
+  | "invalidContent"
+  | "chatDisabled"
   | "generic";
 
 /**
@@ -44,6 +46,16 @@ const ERROR_MATCHERS: readonly (readonly [string, ExpertRequestErrorKey])[] = [
   ["invalid status transition", "invalidTransition"],
   ["not found", "notFound"],
   ["forbidden", "forbidden"],
+  // Formularz sprawdza te same granice, więc to odmowa dla treści, którą
+  // przeglądarka policzyła inaczej niż baza - tekst zostaje do poprawienia.
+  ["too long", "invalidContent"],
+  ["subject length", "invalidContent"],
+  ["reason length", "invalidContent"],
+  ["invalid link", "invalidContent"],
+  ["too many questions", "invalidContent"],
+  ["too many links", "invalidContent"],
+  // Przyjęcie zapytania otwiera rozmowę, a czat bywa wyłączony w organizacji.
+  ["module disabled", "chatDisabled"],
 ];
 
 /** Surowy komunikat z dowolnego kształtu błędu (Error, PostgrestError, string). */

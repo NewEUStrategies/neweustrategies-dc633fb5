@@ -117,7 +117,7 @@ export function RecommendationsSection({
             {t("network.recommendations.heading")}
           </h2>
           {visible.length > 0 && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+            <span className="rounded-[6px] bg-muted px-2 py-0.5 text-xs text-muted-foreground">
               {visible.length}
             </span>
           )}

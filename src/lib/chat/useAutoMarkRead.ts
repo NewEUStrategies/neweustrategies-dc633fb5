@@ -1,22 +1,10 @@
-// Automatyczne oznaczanie rozmowy jako przeczytanej.
+// Automatyczne oznaczanie otwartej rozmowy jako przeczytanej.
 //
-// Reguła produktu: oznaczamy, gdy NAJNOWSZA wiadomość jest od rozmówcy,
-// licznik nieprzeczytanych jest niezerowy, karta jest WIDOCZNA, a użytkownik
-// nie wyłączył tego w preferencjach (`auto_mark_on_open`).
-//
-// Trzy rzeczy, które ten hook trzyma, a które w organizmie ginęły:
-//
-//   1. WIDOCZNOŚĆ JEST REAKTYWNA. Odczyt `document.visibilityState` w efekcie
-//      daje wartość z chwili renderu; powrót do zakładki nie przerenderowuje
-//      nic sam z siebie, więc oznaczenie nie odpalałoby się nigdy. Dlatego
-//      `useSyncExternalStore` nad zdarzeniem `visibilitychange`.
-//   2. KOALESCENCJA PO ID. Bez niej każdy render z tą samą najnowszą
-//      wiadomością wołałby RPC ponownie. RPC jest wprawdzie idempotentne
-//      (no-op, gdy nie ma nic nowego), ale każdy zbędny strzał to round-trip
-//      i - przy realtime - zbędny fanout do rozmówcy.
-//   3. SSR. `getServerSnapshot` musi zwrócić `false`, inaczej hydratacja
-//      próbowałaby czytać `document` na serwerze.
-import { useEffect, useRef, useSyncExternalStore } from "react";
+// Decyduje LICZNIK, nie autor ostatniej wiadomości: odpowiedź wysłana z innego
+// urządzenia albo wiadomość, która zdążyła zniknąć, zostawiała odznakę, której
+// nie dało się zgasić. Warunki są trzy: wątek jest wczytany, karta widoczna,
+// a użytkownik nie wyłączył tego w ustawieniach (`auto_mark_on_open`).
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 function subscribeVisibility(callback: () => void): () => void {
   document.addEventListener("visibilitychange", callback);
@@ -33,75 +21,62 @@ export function useDocumentVisible(): boolean {
 export interface AutoMarkReadParams {
   readonly conversationId: string;
   readonly myUserId: string | undefined;
-  /** Nadawca i id najnowszej wiadomości wątku (null = pusty wątek). */
-  readonly lastMessage: { readonly id: string; readonly sender_id: string } | undefined;
+  /** Najnowsza wiadomość wątku; brak = historia pusta albo jeszcze nieczytana. */
+  readonly lastMessage: { readonly id: string } | undefined;
+  /** Historia wczytana, nawet jeśli pusta (wszystko zniknęło albo wyczyszczone). */
+  readonly historyLoaded?: boolean;
   readonly unreadCount: number;
   /** Preferencja `auto_mark_on_open` - wyłączona zostawia licznik do ręcznego oznaczenia. */
   readonly enabled: boolean;
-  readonly markRead: (conversationId: string) => void;
+  /** `mutate` z `useMarkConversationRead`. */
+  readonly markRead: (
+    conversationId: string,
+    options: { onSuccess: () => void; onError: () => void },
+  ) => void;
 }
 
-/**
- * Czy w tym stanie należy zawołać `mark_conversation_read`. Wydzielone jako
- * czysty predykat, żeby regułę („tylko cudza wiadomość, tylko przy widocznej
- * karcie, tylko gdy licznik niezerowy") dało się przetestować bez Reacta.
- */
-export function shouldMarkRead(params: {
-  readonly myUserId: string | undefined;
-  readonly lastMessage: { readonly id: string; readonly sender_id: string } | undefined;
-  readonly unreadCount: number;
-  readonly visible: boolean;
-  readonly enabled: boolean;
-  readonly alreadyMarkedId: string | null;
-}): boolean {
-  const { myUserId, lastMessage, unreadCount, visible, enabled, alreadyMarkedId } = params;
-  if (!myUserId || !lastMessage || !visible || !enabled) return false;
-  if (lastMessage.sender_id === myUserId) return false;
-  if (unreadCount <= 0) return false;
-  return alreadyMarkedId !== lastMessage.id;
-}
+/** Druga próba po 2 s, każda następna po dwa razy dłuższej przerwie, najwyżej minucie. */
+export const markRetryDelay = (failures: number): number =>
+  Math.min(2000 * 2 ** (failures - 1), 60_000);
 
 export function useAutoMarkRead(params: AutoMarkReadParams): void {
   const { conversationId, myUserId, lastMessage, unreadCount, enabled, markRead } = params;
   const visible = useDocumentVisible();
-  /**
-   * Klucz koalescencji niesie ROZMOWĘ, nie tylko id wiadomości.
-   *
-   * Pierwsza wersja tego hooka zerowała ref osobnym efektem na zmianie
-   * `conversationId`. Efekty biegną w kolejności deklaracji, więc ten drugi
-   * czyścił ref ZARAZ PO pierwszym oznaczeniu - i koalescencja przestawała
-   * działać: dowolna późniejsza zmiana `unreadCount` (a ta zmienia się przy
-   * każdym refetchu listy) wołała RPC ponownie dla tej samej wiadomości.
-   * Klucz złożony rozstrzyga oba warunki jednym porównaniem, bez drugiego
-   * efektu.
-   */
+  const loaded = lastMessage !== undefined || params.historyLoaded === true;
+  // Jedno oznaczenie na wiadomość: `unreadCount` zmienia się przy każdym
+  // odświeżeniu listy, a zbędne wywołanie to też zbędny sygnał dla rozmówcy.
+  const target = `${conversationId}:${lastMessage?.id ?? ""}`;
   const markedRef = useRef<string | null>(null);
-  // Refy dla identyczności: `markRead` to `mutate` z react-query, a `lastMessage`
-  // to nowy obiekt w każdym renderze - w zależnościach efektu byłyby szumem.
   const markReadRef = useRef(markRead);
   markReadRef.current = markRead;
-  const lastMessageRef = useRef(lastMessage);
-  lastMessageRef.current = lastMessage;
+  const [failures, setFailures] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
-  const lastMessageId = lastMessage?.id;
+  const due = !!myUserId && loaded && visible && enabled && unreadCount > 0;
   useEffect(() => {
-    const message = lastMessageRef.current;
-    const markedHere = markedRef.current?.startsWith(`${conversationId}:`)
-      ? markedRef.current.slice(conversationId.length + 1)
-      : null;
-    if (
-      !shouldMarkRead({
-        myUserId,
-        lastMessage: message,
-        unreadCount,
-        visible,
-        enabled,
-        alreadyMarkedId: markedHere,
-      })
-    ) {
-      return;
-    }
-    markedRef.current = message ? `${conversationId}:${message.id}` : null;
-    markReadRef.current(conversationId);
-  }, [lastMessageId, unreadCount, conversationId, myUserId, visible, enabled]);
+    if (!due || markedRef.current === target) return;
+    markedRef.current = target;
+    markReadRef.current(conversationId, {
+      onSuccess: () => setFailures(0),
+      onError: () => {
+        if (markedRef.current === target) markedRef.current = null;
+        setFailures((count) => count + 1);
+      },
+    });
+  }, [due, target, conversationId, attempt]);
+
+  // Po nieudanym zapisie nic innego nie obudziłoby efektu wyżej: licznik stoi,
+  // wiadomość ta sama. Budzi go czas, powrót do okna albo powrót sieci.
+  useEffect(() => {
+    if (failures === 0) return;
+    const again = () => setAttempt((count) => count + 1);
+    const timer = setTimeout(again, markRetryDelay(failures));
+    window.addEventListener("focus", again);
+    window.addEventListener("online", again);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", again);
+      window.removeEventListener("online", again);
+    };
+  }, [failures]);
 }

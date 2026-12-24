@@ -23,7 +23,8 @@
 --     (regresja z 20260712190000), a licznik nieprzeczytanych zostawał na
 --     zawsze po zniknięciu wiadomości z ustawionym czasem życia.
 --  6. Blokada w kręgu wyciszała cały krąg; w rozmowie dwóch osób nie zamykała
---     reakcji ani pseudonimów, więc nadal były drogą do osoby, która zablokowała.
+--     reakcji, pseudonimów ani wyglądu rozmowy, więc nadal były drogą do osoby,
+--     która zablokowała.
 --
 -- IDEMPOTENTNA. BLOKADY: krótkie (uprawnienia, polityki), lock_timeout 5 s.
 
@@ -112,6 +113,31 @@ $function$;
 -- ---------------------------------------------------------------------------
 -- 3. Podgląd na liście i powiadomienie.
 -- ---------------------------------------------------------------------------
+-- Kolejność blokad w całym czacie: rozmowa, liczniki osób (zawsze w tej samej
+-- kolejności), uczestnicy. Bez niej zakleszczały się:
+--  * nowa wiadomość z odczytaniem, więc baza odrzucała także wysłane wiadomości,
+--  * wiadomości w dwóch kręgach o wspólnych osobach. `bump_user_counter` połyka
+--    błąd, więc po sekundzie czekania zostawał zły licznik nieprzeczytanych.
+-- Liczniki powiadomień ruszają też inne moduły w swojej kolejności; gdy to z nimi
+-- wypadnie zakleszczenie, wiadomość idzie dalej bez blokady z góry.
+CREATE OR REPLACE FUNCTION public._chat_lock_counters(p_user_ids uuid[], p_keys text[])
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  PERFORM 1 FROM public.user_pending_counters k
+    WHERE k.user_id = ANY (p_user_ids) AND k.counter_key = ANY (p_keys)
+    ORDER BY k.counter_key, k.user_id
+      FOR NO KEY UPDATE;
+EXCEPTION WHEN deadlock_detected THEN
+  RETURN;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public._chat_lock_counters(uuid[], text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._chat_lock_counters(uuid[], text[]) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.messages_after_insert()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -133,6 +159,10 @@ BEGIN
          last_message_sender = NEW.sender_id,
          updated_at = now()
    WHERE id = NEW.conversation_id;
+  PERFORM public._chat_lock_counters(
+    ARRAY(SELECT cp.user_id FROM public.conversation_participants cp
+           WHERE cp.conversation_id = NEW.conversation_id),
+    ARRAY['chat_unread', 'notifications_unread']);
   UPDATE public.conversation_participants
      SET unread_count = CASE WHEN user_id = NEW.sender_id THEN 0 ELSE unread_count + 1 END,
          last_read_at = CASE WHEN user_id = NEW.sender_id THEN NEW.created_at ELSE last_read_at END,
@@ -298,7 +328,51 @@ BEGIN
 END;
 $function$;
 
--- Cofnięta wiadomość znika też z powiadomień (i z podsumowania e-mail).
+-- Poprawiona wiadomość ma nową treść także w powiadomieniach: zwykle poprawia się
+-- to, czego odbiorca nie miał zobaczyć.
+CREATE OR REPLACE FUNCTION public.messages_after_edit()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_text text := btrim(NEW.body);
+BEGIN
+  IF NEW.deleted_at IS NOT NULL OR NEW.body IS NOT DISTINCT FROM OLD.body THEN
+    RETURN NULL;
+  END IF;
+  UPDATE public.conversations
+     SET last_message_preview = left(NEW.body, 140), updated_at = now()
+   WHERE id = NEW.conversation_id
+     AND last_message_at = NEW.created_at
+     AND last_message_sender = NEW.sender_id;
+  IF FOUND THEN
+    UPDATE public.conversation_participants SET updated_at = now()
+     WHERE conversation_id = NEW.conversation_id;
+  END IF;
+
+  -- Rozmowa ze znikaniem nie trzyma treści w powiadomieniach.
+  IF NEW.expires_at IS NULL THEN
+    IF length(v_text) > 140 THEN v_text := left(v_text, 137) || '…'; END IF;
+    UPDATE public.notifications n
+       SET body_pl = v_text, body_en = v_text
+      FROM public.conversation_participants cp
+     WHERE cp.conversation_id = NEW.conversation_id
+       AND n.user_id = cp.user_id
+       AND n.tenant_id = cp.tenant_id
+       AND n.created_at = NEW.created_at
+       AND n.kind = 'message'
+       AND n.meta ->> 'message_id' = NEW.id::text;
+  END IF;
+  RETURN NULL;
+END;
+$function$;
+
+-- Cofnięta wiadomość znika też z powiadomień (i z podsumowania e-mail). To samo
+-- dzieje się po skasowaniu konta nadawcy: jego wiadomości usuwa kaskada, a treść
+-- zostawała w podglądzie na liście i w powiadomieniach pozostałych osób. Kasowanie
+-- konta zeruje wcześniej `last_message_sender`, stąd warunek na NULL.
 -- Powiadomienie powstaje w tej samej transakcji co wiadomość, więc ma ten sam
 -- czas - równość trzyma odczyt na indeksie i łapie wiersze sprzed `meta`.
 CREATE OR REPLACE FUNCTION public.messages_after_soft_delete()
@@ -307,31 +381,56 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $function$
+DECLARE
+  v_ids uuid[];
+  v_users uuid[];
 BEGIN
-  IF NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL THEN
-    UPDATE public.conversations
-    SET last_message_kind = 'deleted', last_message_preview = NULL, updated_at = now()
-    WHERE id = NEW.conversation_id
-      AND last_message_at = NEW.created_at
-      AND last_message_sender = NEW.sender_id;
-    IF FOUND THEN
-      UPDATE public.conversation_participants SET updated_at = now()
-      WHERE conversation_id = NEW.conversation_id;
-    END IF;
-
-    DELETE FROM public.notifications n
-     USING public.conversation_participants cp
-     WHERE cp.conversation_id = NEW.conversation_id
-       AND n.user_id = cp.user_id
-       AND n.tenant_id = cp.tenant_id
-       AND n.created_at = NEW.created_at
-       AND n.kind = 'message'
-       AND split_part(n.href, '&m=', 1) = '/messages?c=' || NEW.conversation_id::text
-       AND COALESCE(n.meta ->> 'message_id', NEW.id::text) = NEW.id::text;
+  IF TG_OP = 'DELETE' THEN
+    -- Wygasłe wiadomości sprząta `chat_purge_expired_messages`.
+    IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = OLD.sender_id) THEN RETURN NULL; END IF;
+  ELSIF NEW.deleted_at IS NULL OR OLD.deleted_at IS NOT NULL THEN
+    RETURN NULL;
   END IF;
-  RETURN NEW;
+
+  UPDATE public.conversations
+     SET last_message_kind = 'deleted', last_message_preview = NULL, updated_at = now()
+   WHERE id = OLD.conversation_id
+     AND last_message_at = OLD.created_at
+     AND (last_message_sender = OLD.sender_id OR last_message_sender IS NULL);
+  IF FOUND THEN
+    UPDATE public.conversation_participants SET updated_at = now()
+     WHERE conversation_id = OLD.conversation_id;
+  END IF;
+
+  SELECT array_agg(d.id), array_agg(d.user_id) INTO v_ids, v_users
+    FROM (SELECT n.id, n.user_id
+            FROM public.conversation_participants cp
+            JOIN public.notifications n
+              ON n.user_id = cp.user_id
+             AND n.tenant_id = cp.tenant_id
+             AND n.created_at = OLD.created_at
+           WHERE cp.conversation_id = OLD.conversation_id
+             AND n.kind = 'message'
+             AND split_part(n.href, '&m=', 1) = '/messages?c=' || OLD.conversation_id::text
+             AND COALESCE(n.meta ->> 'message_id', OLD.id::text) = OLD.id::text
+             FOR UPDATE OF n) d;
+  IF v_ids IS NOT NULL THEN
+    PERFORM public._chat_lock_counters(v_users, ARRAY['notifications_unread']);
+    DELETE FROM public.notifications WHERE id = ANY (v_ids);
+  END IF;
+  RETURN NULL;
 END;
 $function$;
+
+-- Skasowane powiadomienie zabiera swoją pozycję z kolejki push (klucz obcy);
+-- bez indeksu każde takie skasowanie czytało całą kolejkę.
+CREATE INDEX IF NOT EXISTS notification_push_queue_notification_idx
+  ON public.notification_push_queue (notification_id);
+
+DROP TRIGGER IF EXISTS messages_sender_deleted_trg ON public.messages;
+CREATE TRIGGER messages_sender_deleted_trg
+  AFTER DELETE ON public.messages
+  FOR EACH ROW EXECUTE FUNCTION public.messages_after_soft_delete();
 
 -- ---------------------------------------------------------------------------
 -- 4. Przeczytane i dostarczone.
@@ -348,16 +447,21 @@ DECLARE
   v_uid uuid := auth.uid();
   v_tenant uuid := public.current_tenant_id();
 BEGIN
-  UPDATE public.conversation_participants cp
-  SET unread_count = 0, last_read_at = now(), updated_at = now()
-  WHERE cp.conversation_id = p_conversation_id
-    AND cp.user_id = v_uid
-    AND cp.tenant_id = v_tenant
-    AND (cp.unread_count > 0
-         OR cp.last_read_at IS NULL
-         OR cp.last_read_at < (SELECT c.last_message_at FROM public.conversations c WHERE c.id = p_conversation_id));
-  IF FOUND AND public.chat_read_receipts_enabled(v_uid) THEN
-    UPDATE public.conversations SET updated_at = now() WHERE id = p_conversation_id;
+  PERFORM 1
+     FROM public.conversations c
+     JOIN public.conversation_participants cp ON cp.conversation_id = c.id
+    WHERE c.id = p_conversation_id
+      AND cp.user_id = v_uid
+      AND cp.tenant_id = v_tenant
+      AND (cp.unread_count > 0 OR cp.last_read_at IS NULL OR cp.last_read_at < c.last_message_at)
+      FOR NO KEY UPDATE OF c;
+  IF FOUND THEN
+    UPDATE public.conversation_participants cp
+       SET unread_count = 0, last_read_at = now(), updated_at = now()
+     WHERE cp.conversation_id = p_conversation_id AND cp.user_id = v_uid;
+    IF public.chat_read_receipts_enabled(v_uid) THEN
+      UPDATE public.conversations SET updated_at = now() WHERE id = p_conversation_id;
+    END IF;
   END IF;
 
   UPDATE public.notifications n
@@ -370,6 +474,26 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.chat_clear_history(p_conversation_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT 1 FROM public.conversations c
+   WHERE c.id = p_conversation_id
+     AND EXISTS (SELECT 1 FROM public.conversation_participants cp
+                  WHERE cp.conversation_id = c.id AND cp.user_id = auth.uid())
+     FOR NO KEY UPDATE;
+  UPDATE public.conversation_participants cp
+     SET cleared_before = clock_timestamp(),
+         unread_count = 0,
+         updated_at = now()
+   WHERE cp.conversation_id = p_conversation_id
+     AND cp.user_id = auth.uid()
+     AND cp.tenant_id = public.current_tenant_id();
+$function$;
+
 CREATE OR REPLACE FUNCTION public.mark_conversations_delivered()
 RETURNS void
 LANGUAGE plpgsql
@@ -378,18 +502,29 @@ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_uid uuid := auth.uid();
+  v_tenant uuid := public.current_tenant_id();
   v_ids uuid[];
 BEGIN
+  SELECT array_agg(l.id) INTO v_ids
+    FROM (SELECT c.id
+            FROM public.conversations c
+            JOIN public.conversation_participants cp ON cp.conversation_id = c.id
+           WHERE cp.user_id = v_uid
+             AND cp.tenant_id = v_tenant
+             AND (cp.last_delivered_at IS NULL OR cp.last_delivered_at < c.last_message_at)
+             AND c.last_message_at IS NOT NULL
+           ORDER BY c.id
+             FOR NO KEY UPDATE OF c) l;
+  IF v_ids IS NULL THEN RETURN; END IF;
+
   WITH acked AS (
     UPDATE public.conversation_participants cp
        SET last_delivered_at = c.last_message_at,
            updated_at = now()
       FROM public.conversations c
-     WHERE c.id = cp.conversation_id
+     WHERE c.id = ANY (v_ids)
+       AND cp.conversation_id = c.id
        AND cp.user_id = v_uid
-       AND cp.tenant_id = public.current_tenant_id()
-       AND c.last_message_at IS NOT NULL
-       AND (cp.last_delivered_at IS NULL OR cp.last_delivered_at < c.last_message_at)
     RETURNING cp.conversation_id, c.last_message_sender
   )
   SELECT array_agg(a.conversation_id) INTO v_ids
@@ -424,6 +559,12 @@ BEGIN
     RETURNING conversation_id
   )
   SELECT count(*), array_agg(DISTINCT conversation_id) INTO v_count, v_convs FROM gone;
+  PERFORM 1 FROM public.conversations c
+    WHERE c.id = ANY (v_convs) ORDER BY c.id FOR NO KEY UPDATE;
+  PERFORM public._chat_lock_counters(
+    ARRAY(SELECT DISTINCT cp.user_id FROM public.conversation_participants cp
+           WHERE cp.conversation_id = ANY (v_convs)),
+    ARRAY['chat_unread', 'notifications_unread']);
 
   -- Przelicz denormalizowany podgląd z najnowszej OCALAŁEJ wiadomości -
   -- inaczej treść wygasłej wiadomości zostawałaby na wierszu konwersacji.
@@ -484,7 +625,7 @@ END;
 $function$;
 
 -- ---------------------------------------------------------------------------
--- 6. Blokada zamyka też reakcje i pseudonimy w rozmowie dwóch osób.
+-- 6. Blokada zamyka też reakcje, pseudonimy i wygląd w rozmowie dwóch osób.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.message_reactions_before_insert()
 RETURNS trigger
@@ -557,6 +698,59 @@ BEGIN
   DO UPDATE SET nickname = EXCLUDED.nickname,
                 set_by = EXCLUDED.set_by,
                 updated_at = now();
+END;
+$function$;
+
+-- Szybka reakcja stoi w polu pisania OBU stron, więc obowiązuje ją to samo, co
+-- reakcje i pseudonimy: samo emoji i brak zmian po blokadzie.
+CREATE OR REPLACE FUNCTION public.chat_set_appearance(
+  p_conversation_id uuid,
+  p_theme text DEFAULT 'keep',
+  p_wallpaper text DEFAULT 'keep',
+  p_quick_emoji text DEFAULT 'keep')
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'chat: authentication required'; END IF;
+  IF NOT public.is_tenant_conversation_member(p_conversation_id, v_uid) THEN
+    RAISE EXCEPTION 'chat: not a member';
+  END IF;
+  IF public._chat_direct_blocked(p_conversation_id, v_uid) THEN
+    RAISE EXCEPTION 'chat: blocked';
+  END IF;
+  IF p_theme IS DISTINCT FROM 'keep' AND p_theme IS NOT NULL
+     AND p_theme NOT IN ('ocean', 'forest', 'sunset', 'orchid', 'rose', 'graphite', 'midnight') THEN
+    RAISE EXCEPTION 'chat: invalid theme';
+  END IF;
+  -- Old clients used soft for the default gradient; current clients send NULL.
+  IF p_wallpaper = 'soft' THEN p_wallpaper := NULL; END IF;
+  IF p_wallpaper IS DISTINCT FROM 'keep' AND p_wallpaper IS NOT NULL
+     AND p_wallpaper NOT IN ('dots', 'lines', 'none') THEN
+    RAISE EXCEPTION 'chat: invalid wallpaper';
+  END IF;
+  IF p_quick_emoji IS DISTINCT FROM 'keep' AND p_quick_emoji IS NOT NULL
+     AND (char_length(btrim(p_quick_emoji)) NOT BETWEEN 1 AND 16
+          OR p_quick_emoji ~ '[A-Za-z\u00C0-\u024F\u0400-\u04FF]') THEN
+    RAISE EXCEPTION 'chat: invalid quick emoji';
+  END IF;
+
+  UPDATE public.conversations c
+     SET theme = CASE WHEN p_theme IS DISTINCT FROM 'keep' THEN p_theme ELSE c.theme END,
+         wallpaper = CASE WHEN p_wallpaper IS DISTINCT FROM 'keep' THEN p_wallpaper ELSE c.wallpaper END,
+         quick_emoji = CASE WHEN p_quick_emoji IS DISTINCT FROM 'keep'
+                            THEN NULLIF(btrim(COALESCE(p_quick_emoji, '')), '')
+                            ELSE c.quick_emoji END,
+         updated_at = now()
+   WHERE c.id = p_conversation_id;
+
+  UPDATE public.conversation_participants cp
+     SET updated_at = now()
+   WHERE cp.conversation_id = p_conversation_id;
 END;
 $function$;
 

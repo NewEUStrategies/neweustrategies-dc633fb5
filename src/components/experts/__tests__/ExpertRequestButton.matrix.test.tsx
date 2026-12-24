@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
     data: undefined as ExpertRequestQuota | undefined,
     isPending: false,
   },
+  /** Relacja z ekspertem - liczy sie tylko w planie z pisaniem wprost. */
+  status: "none",
   openDialog: vi.fn(),
 }));
 
@@ -35,6 +37,13 @@ vi.mock("@/lib/community/useCommunityModules", () => ({
 
 vi.mock("@/lib/chat/useExpertRequests", () => ({
   useMyExpertRequestQuota: () => h.quota,
+}));
+
+vi.mock("@/lib/network/useConnections", () => ({
+  useConnectionStatuses: (ids: string[]) => ({
+    data: new Map(ids.map((id) => [id, { status: h.status }])),
+    isLoading: false,
+  }),
 }));
 
 vi.mock("@/lib/chat/expertRequestDialogBus", () => ({
@@ -64,6 +73,7 @@ beforeEach(() => {
   h.user = { id: "me" };
   h.modules = { expert_requests_enabled: true };
   h.quota = { data: undefined, isPending: false };
+  h.status = "none";
   h.openDialog.mockClear();
 });
 
@@ -130,13 +140,29 @@ describe("ExpertRequestButton - macierz", () => {
     expect(h.openDialog).toHaveBeenCalledTimes(1);
   });
 
-  it("tier vip/ekspert (direct=true): CTA znika - pisza wprost, bez zapytania", () => {
-    h.quota = {
-      data: quotaFor({ quota: 0, remaining: 0, direct: true, unlimited: true }),
-      isPending: false,
-    };
-    const { container } = renderButton();
-    expect(container).toBeEmptyDOMElement();
+  describe("plan z pisaniem do ekspertów wprost (direct=true)", () => {
+    beforeEach(() => {
+      h.quota = {
+        data: quotaFor({ quota: 100000, remaining: 100000, direct: true, unlimited: true }),
+        isPending: false,
+      };
+    });
+
+    it("ekspert w sieci: CTA znika - obok stoi zwykle Napisz", () => {
+      h.status = "connected";
+      expect(renderButton().container).toBeEmptyDOMElement();
+    });
+
+    it.each(["none", "pending_out"])(
+      "ekspert poza siecia (%s): zapytanie zostaje jedyna droga, bez licznika",
+      (status) => {
+        h.status = status;
+        renderButton();
+        const button = screen.getByRole("button", { name: /expertRequest.cta/ });
+        expect(button).toBeEnabled();
+        expect(button.textContent).not.toMatch(/\d/);
+      },
+    );
   });
 
   it("pula nieograniczona (unlimited, ponizej progu direct): brak licznika, klikalny", () => {

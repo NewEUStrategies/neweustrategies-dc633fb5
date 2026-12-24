@@ -3,14 +3,12 @@
 // albo zaproszenie do sieci kontaktów. Używany w miejscach, gdzie na
 // pierwszym planie ma być akcja kontaktowa, a oba przyciski nie stoją obok
 // siebie (np. karty w klubach, wyniki wyszukiwania osób).
-import { useAuth } from "@/hooks/useAuth";
+import { useViewer } from "@/lib/network/useViewer";
+import { ContactButtonPlaceholder } from "@/components/network/atoms/ContactButtonPlaceholder";
 import { ConnectButton } from "@/components/network/ConnectButton";
 import { DirectMessageButton } from "@/components/network/DirectMessageButton";
 import { useCommunityModules } from "@/lib/community/useCommunityModules";
 import { useConnectionStatuses, type ConnectionState } from "@/lib/network/useConnections";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export interface MessageOrConnectButtonProps {
   userId: string;
@@ -40,7 +38,7 @@ export function MessageOrConnectButton({
   className,
   connectionState,
 }: MessageOrConnectButtonProps) {
-  const { user } = useAuth();
+  const user = useViewer();
   const modules = useCommunityModules();
   const selfFetch = connectionState === undefined;
 
@@ -53,20 +51,7 @@ export function MessageOrConnectButton({
   // Stabilny placeholder podczas ładowania - unikamy layout shiftu.
   if (isLoading) {
     return (
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        disabled
-        aria-hidden
-        className={cn(
-          "rounded-[6px] shrink-0 opacity-60 cursor-not-allowed",
-          compact || iconOnly || showLabel ? "h-8 w-8" : "h-9 w-9",
-          className,
-        )}
-      >
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-      </Button>
+      <ContactButtonPlaceholder small={compact || iconOnly || showLabel} className={className} />
     );
   }
 
@@ -85,11 +70,13 @@ export function MessageOrConnectButton({
     );
   }
 
+  // Status nieznany (błąd odczytu, sieć wyłączona) - ani „Napisz", ani zaproszenie.
+  if (!resolved) return null;
   return (
     <ConnectButton
       userId={userId}
       displayName={displayName}
-      state={resolved ?? undefined}
+      state={resolved}
       compact={compact}
       iconOnly={iconOnly}
       showLabel={showLabel}

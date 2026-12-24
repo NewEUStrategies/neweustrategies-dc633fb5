@@ -68,12 +68,14 @@ const ANKIETY = [
 ];
 
 describe("poll", () => {
-  it("czyta tabelę `polls`: cztery kolumny, najnowsze najpierw, najwyżej 100", async () => {
+  it("czyta tabelę `polls`: cztery kolumny, bez ankiet klubowych, najnowsze najpierw, najwyżej 100", async () => {
     stub.setResponse("polls", ok(ANKIETY));
     renderEditor(PollBlockEdit, blok("poll", { pollId: "" }));
     await screen.findByRole("option", { name: /wspólną armię/ });
     const zapytanie = stub.lastChain("polls");
     expect(zapytanie?.argsOf("select")).toEqual(["id, question_pl, question_en, status"]);
+    // Blok nie pokazuje ankiety klubu, więc redaktor nie może jej wybrać.
+    expect(zapytanie?.argsOf("is")).toEqual(["club_thread_id", null]);
     expect(zapytanie?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
     expect(zapytanie?.argsOf("limit")).toEqual([100]);
   });

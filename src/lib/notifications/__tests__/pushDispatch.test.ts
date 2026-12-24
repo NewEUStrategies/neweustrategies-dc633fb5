@@ -29,6 +29,8 @@ const h = vi.hoisted(() => {
     jobs: [] as unknown[],
     subscriptions: [] as unknown[],
     profiles: [] as unknown[],
+    /** Wiersze `site_settings` najemców z wyłączonym push. */
+    muted: [] as { tenant_id: string }[],
     rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
     /** endpoint -> kolejne odpowiedzi usługi push (ostatnia się powtarza). */
     responses: new Map<string, Partial<PushSendResult>[]>(),
@@ -64,12 +66,14 @@ vi.mock("@/integrations/supabase/client.server", () => {
     if (error) return { data: null, error };
     if (table === "push_subscriptions") return { data: h.state.subscriptions, error: null };
     if (table === "profiles") return { data: h.state.profiles, error: null };
+    if (table === "site_settings") return { data: h.state.muted, error: null };
     return { data: [], error: null };
   };
 
   interface Chain extends PromiseLike<QueryResponse> {
     select: (...args: unknown[]) => Chain;
     in: (column: string, values: unknown) => Chain;
+    eq: (column: string, value: unknown) => Chain;
     is: (...args: unknown[]) => Chain;
   }
 
@@ -78,6 +82,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
       select: () => chain,
       in: (column, values) => {
         h.state.tableFilters.push({ table, column, values });
+        return chain;
+      },
+      eq: (column, value) => {
+        h.state.tableFilters.push({ table, column, values: value });
         return chain;
       },
       is: () => chain,
@@ -195,6 +203,7 @@ describe("processPushJobs", () => {
     h.state.jobs = [];
     h.state.subscriptions = [];
     h.state.profiles = [];
+    h.state.muted = [];
     h.state.rpcCalls = [];
     h.state.sends = [];
     h.state.tableFilters = [];
@@ -244,6 +253,42 @@ describe("processPushJobs", () => {
         (f) => f.table === "push_subscriptions" && f.column === "tenant_id",
       ),
     ).toBe(true);
+  });
+
+  it("wyłącznik push w panelu: zadania najemcy zamykane bez wysyłki, inni dostają swoje", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    h.state.jobs = [job(1, { tenant_id: TENANT_A }), job(2, { tenant_id: TENANT_B })];
+    h.state.subscriptions = [
+      device("https://fcm.example/tenant-a", TENANT_A),
+      device("https://fcm.example/tenant-b", TENANT_B),
+    ];
+    h.state.muted = [{ tenant_id: TENANT_A }];
+
+    await expect(processPushJobs()).resolves.toEqual({ claimed: 2, sent: 1 });
+
+    expect(sends().map((s) => s.endpoint)).toEqual(["https://fcm.example/tenant-b"]);
+    // `dead`, nie ponowienie: włączenie push nie ma wysłać zaległej serii.
+    expect(reported()).toEqual([
+      { id: 1, ok: false, dead: true },
+      { id: 2, ok: true, dead: false },
+    ]);
+    // Wyłączony kanał to decyzja, nie rozjazd subskrypcji - bez alarmu w logu.
+    expect(warn).not.toHaveBeenCalled();
+    expect(h.state.tableFilters.filter((f) => f.table === "site_settings")).toEqual([
+      { table: "site_settings", column: "key", values: "community_modules" },
+      { table: "site_settings", column: "value->>push_enabled", values: "false" },
+      { table: "site_settings", column: "tenant_id", values: [TENANT_A, TENANT_B] },
+    ]);
+  });
+
+  it("nieznany stan wyłącznika niczego nie wysyła - zadania wracają do kolejki", async () => {
+    h.state.jobs = [job(1)];
+    h.state.subscriptions = [device("https://fcm.example/a")];
+    h.state.tableErrors.set("site_settings", { message: "connection reset" });
+
+    await expect(processPushJobs()).rejects.toThrow(/site_settings: connection reset/);
+    expect(sends()).toHaveLength(0);
+    expect(rpcs("report_push_jobs")).toHaveLength(0);
   });
 
   it("payload niesie język odbiorcy i temat kolapsu (kontrakt service workera)", async () => {

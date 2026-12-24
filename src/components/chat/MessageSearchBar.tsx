@@ -65,20 +65,20 @@ export function MessageSearchBar({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
-            // Escape zamyka tylko pasek - nie okno docka (stopPropagation).
+            // Dok nasłuchuje na dokumencie i ustępuje dopiero obsłużonemu klawiszowi.
             if (e.key === "Escape") {
-              e.stopPropagation();
+              e.preventDefault();
               onClose();
             }
           }}
           placeholder={t("chat.search.inConversation")}
           aria-label={t("chat.search.inConversation")}
-          className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-8 text-[13px] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:pr-11"
+          className="h-8 w-full rounded-[6px] border border-input bg-background pl-8 pr-8 text-[13px] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:pr-11"
         />
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:right-0"
+          className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:right-0"
           aria-label={t("chat.search.close")}
           title={t("chat.search.close")}
         >
@@ -87,7 +87,7 @@ export function MessageSearchBar({
       </div>
 
       {active && (
-        <div className="absolute inset-x-2 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-border/60 bg-popover shadow-lg">
+        <div className="absolute inset-x-2 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-[6px] border border-border/60 bg-popover shadow-lg">
           {hitsQ.isLoading ? (
             <div className="flex items-center gap-2 px-3 py-2.5 text-[12px] text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />

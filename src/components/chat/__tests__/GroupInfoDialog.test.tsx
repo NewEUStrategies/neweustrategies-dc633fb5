@@ -1,9 +1,8 @@
-// Dialog informacji o kręgu - przed tym plikiem 0/77 linii i 0/29 funkcji,
-// czyli największy dialog czatu bez ani jednego dowodu.
+// Dialog informacji o kręgu.
 //
 // CO JEST PRZEDMIOTEM DOWODU. Cały ekran zarządzania kręgiem widziany oczami
 // użytkownika: skład z rolami, edycja nazwy i opisu przez właściciela,
-// zapraszanie osób i opuszczenie kręgu. Warstwa danych jest zamockowana
+// zapraszanie i usuwanie osób oraz opuszczenie kręgu. Warstwa danych jest zamockowana
 // (`useGroups`, `useConversations`, `presence`), bo ma własne testy - tutaj
 // liczy się SKLEJENIE: co widać, co się klika i JAKIE ARGUMENTY lecą do mutacji.
 //
@@ -11,16 +10,13 @@
 // nie widzi" dowodzą wyłącznie tego, że interfejs nie kusi zwykłego członka
 // akcjami, które serwer i tak odrzuci. Autoryzację trzymają SECURITY DEFINER
 // RPC + RLS (`rename_group_conversation`, `chat_set_group_description`,
-// `add_group_members` sprawdzają `role = 'owner'` oraz `current_tenant_id()`),
+// `add_group_members`, `remove_group_member` sprawdzają `role = 'owner'`),
 // a dowody na to mieszkają w testach bazy. Ukryty przycisk NIE jest
 // zabezpieczeniem i ten plik niczego takiego nie twierdzi.
 //
 // ŚWIADOMIE POZA ZAKRESEM: pseudonimy (`useSetNickname`/`useNicknames`)
 // i ustawienia rozmowy (wyciszenie, znikanie wiadomości, wygląd) - ten dialog
 // ich NIE MA, mieszkają w menu `ChatWindow` i w `ChatAppearanceDialog`.
-// Usuwania cudzego członkostwa komponent też nie oferuje: jedyne wyjście
-// z kręgu to `leave_group_conversation` wołane przez samego zainteresowanego
-// (serwer przekazuje wtedy rolę właściciela najstarszemu członkowi).
 // Wnętrze `GroupMemberPicker` (debounce frazy, stany puste) ma własną
 // odpowiedzialność - tutaj sprawdzamy tylko to, co dialog mu podaje i co
 // z niego odbiera.
@@ -71,6 +67,7 @@ const h = vi.hoisted(() => {
     rename: makeMutation(),
     addMembers: makeMutation(),
     leave: makeMutation(),
+    remove: makeMutation(),
     setDescription: makeMutation(),
   };
 });
@@ -89,6 +86,16 @@ vi.mock("@/lib/chat/useGroups", () => ({
   useRenameGroup: () => h.rename,
   useAddGroupMembers: () => h.addMembers,
   useLeaveGroup: () => h.leave,
+  useRemoveGroupMember: () => h.remove,
+}));
+
+vi.mock("@/lib/community/useCommunityModules", () => ({
+  useCommunityModules: () => ({ connections_enabled: true }),
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
 
 vi.mock("sonner", () => ({ toast: h.toast }));
@@ -141,6 +148,7 @@ function expectNoMutations(): void {
   expect(h.rename.calls).toEqual([]);
   expect(h.addMembers.calls).toEqual([]);
   expect(h.leave.calls).toEqual([]);
+  expect(h.remove.calls).toEqual([]);
   expect(h.setDescription.calls).toEqual([]);
 }
 
@@ -154,7 +162,7 @@ beforeEach(() => {
   h.toast.success.mockReset();
   h.toast.error.mockReset();
   h.toast.info.mockReset();
-  for (const stub of [h.rename, h.addMembers, h.leave, h.setDescription]) {
+  for (const stub of [h.rename, h.addMembers, h.leave, h.remove, h.setDescription]) {
     stub.calls.length = 0;
     stub.outcome = { kind: "success", data: 1 };
     stub.isPending = false;
@@ -262,15 +270,28 @@ describe("GroupInfoDialog - widoczność akcji administracyjnych", () => {
   it("właściciel widzi zmianę nazwy, edycję opisu i zapraszanie", () => {
     renderDialog();
     expect(screen.getByRole("button", { name: t.group.rename })).toBeTruthy();
-    expect(screen.getByRole("button", { name: t.group.descriptionLabel })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.group.descriptionEdit })).toBeTruthy();
     expect(screen.getByRole("button", { name: t.group.addMembers })).toBeTruthy();
+  });
+
+  it("właściciel widzi usuwanie przy innych osobach, nie przy sobie", () => {
+    renderDialog();
+    expect(
+      within(memberList())
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual([
+      i18n.t("chat.group.remove", { name: "Anna Przykładowa" }),
+      i18n.t("chat.group.remove", { name: "Zofia Testowa" }),
+    ]);
   });
 
   it("zwykły członek NIE widzi żadnej z akcji właściciela", () => {
     renderDialog({ view: memberView() });
     expect(screen.queryByRole("button", { name: t.group.rename })).toBeNull();
-    expect(screen.queryByRole("button", { name: t.group.descriptionLabel })).toBeNull();
+    expect(screen.queryByRole("button", { name: t.group.descriptionEdit })).toBeNull();
     expect(screen.queryByRole("button", { name: t.group.addMembers })).toBeNull();
+    expect(within(memberList()).queryByRole("button")).toBeNull();
   });
 
   it("zwykły członek nadal widzi skład i może opuścić krąg", () => {
@@ -284,14 +305,14 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
   /** Wchodzi w tryb edycji nazwy i zwraca pole tekstowe. */
   function startRename(): HTMLElement {
     fireEvent.click(screen.getByRole("button", { name: t.group.rename }));
-    return screen.getByRole("textbox", { name: t.group.rename });
+    return screen.getByRole("textbox", { name: t.group.titleLabel });
   }
 
   it("edycja startuje od aktualnej nazwy, nie od pustego pola", () => {
     renderDialog();
     expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
     expect(startRename()).toHaveValue("Krąg energetyczny");
-    fireEvent.click(screen.getByRole("button", { name: t.group.descriptionLabel }));
+    fireEvent.click(screen.getByRole("button", { name: t.group.descriptionEdit }));
     expect(smallTouchTargets(screen.getByRole("dialog"))).toEqual([]);
   });
 
@@ -301,14 +322,17 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
 
     for (const invalid of ["", "   ", "K"]) {
       fireEvent.change(input, { target: { value: invalid } });
+      // Poprawianie wartości zdejmuje poprzedni błąd.
+      expect(input).not.toHaveAttribute("aria-invalid", "true");
       fireEvent.click(screen.getByRole("button", { name: t.group.renameSave }));
+      // Powód stoi przy polu, które zostaje otwarte z tym, co ktoś wpisał.
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(input).toHaveAccessibleDescription(expect.stringContaining(t.group.titleInvalid));
+      expect(input).toHaveValue(invalid);
     }
 
     expect(h.rename.calls).toEqual([]);
-    expect(h.toast.error).toHaveBeenCalledTimes(3);
-    expect(h.toast.error).toHaveBeenLastCalledWith(t.group.titleInvalid);
-    // Pole zostaje otwarte - użytkownik nie traci tego, co wpisał.
-    expect(screen.getByRole("textbox", { name: t.group.rename })).toBeTruthy();
+    expect(h.toast.error).not.toHaveBeenCalled();
   });
 
   it("nazwa dłuższa niż 80 znaków (np. wklejona) też nie dojdzie do serwera", () => {
@@ -316,7 +340,7 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
     fireEvent.change(startRename(), { target: { value: "N".repeat(81) } });
     fireEvent.click(screen.getByRole("button", { name: t.group.renameSave }));
     expect(h.rename.calls).toEqual([]);
-    expect(h.toast.error).toHaveBeenCalledWith(t.group.titleInvalid);
+    expect(screen.getByText(t.group.titleInvalid)).toBeTruthy();
   });
 
   it("poprawna nazwa leci przycięta z identyfikatorem rozmowy i zamyka edycję", () => {
@@ -326,14 +350,15 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
 
     expect(h.rename.calls).toEqual([{ conversationId: CHAT_IDS.group, title: "Krąg klimatyczny" }]);
     expect(h.toast.success).toHaveBeenCalledWith(t.group.renamed);
-    expect(screen.queryByRole("textbox", { name: t.group.rename })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: t.group.titleLabel })).toBeNull();
   });
 
   it("Enter zapisuje bez sięgania po przycisk", () => {
     renderDialog();
     const input = startRename();
     fireEvent.change(input, { target: { value: "Krąg transportowy" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    // happy-dom nie zamienia Entera na wysłanie formularza, przeglądarka tak.
+    fireEvent.submit(input);
     expect(h.rename.calls).toEqual([
       { conversationId: CHAT_IDS.group, title: "Krąg transportowy" },
     ]);
@@ -346,7 +371,7 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
     fireEvent.keyDown(input, { key: "Escape" });
 
     expect(h.rename.calls).toEqual([]);
-    expect(screen.queryByRole("textbox", { name: t.group.rename })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: t.group.titleLabel })).toBeNull();
     expect(screen.getByText("Krąg energetyczny")).toBeTruthy();
   });
 
@@ -356,9 +381,9 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
     fireEvent.change(startRename(), { target: { value: "Krąg wodorowy" } });
     fireEvent.click(screen.getByRole("button", { name: t.group.renameSave }));
 
-    expect(h.toast.error).toHaveBeenCalledWith(t.group.renameError);
+    expect(h.toast.error).toHaveBeenCalledWith(t.group.ownerRequired);
     expect(h.toast.success).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: t.group.rename })).toHaveValue("Krąg wodorowy");
+    expect(screen.getByRole("textbox", { name: t.group.titleLabel })).toHaveValue("Krąg wodorowy");
   });
 
   it("trwający zapis blokuje przycisk - jedno kliknięcie to jedno żądanie", () => {
@@ -372,7 +397,7 @@ describe("GroupInfoDialog - zmiana nazwy kręgu", () => {
 describe("GroupInfoDialog - opis kręgu", () => {
   /** Wchodzi w edycję opisu i zwraca pole wielolinijkowe. */
   function startDescriptionEdit(): HTMLElement {
-    fireEvent.click(screen.getByRole("button", { name: t.group.descriptionLabel }));
+    fireEvent.click(screen.getByRole("button", { name: t.group.descriptionEdit }));
     return screen.getByRole("textbox", { name: t.group.descriptionLabel });
   }
 
@@ -416,7 +441,7 @@ describe("GroupInfoDialog - opis kręgu", () => {
     fireEvent.change(startDescriptionEdit(), { target: { value: "Opis niezapisany" } });
     fireEvent.click(screen.getByRole("button", { name: t.group.descriptionSave }));
 
-    expect(h.toast.error).toHaveBeenCalledWith(t.group.descriptionError);
+    expect(h.toast.error).toHaveBeenCalledWith(t.group.ownerRequired);
     expect(screen.getByRole("textbox", { name: t.group.descriptionLabel })).toHaveValue(
       "Opis niezapisany",
     );
@@ -425,8 +450,7 @@ describe("GroupInfoDialog - opis kręgu", () => {
   it("wyjście z edytora przyciskiem NIE zapisuje zmian", () => {
     renderDialog();
     fireEvent.change(startDescriptionEdit(), { target: { value: "Zmiana do porzucenia" } });
-    // Przycisk z napisem; krzyżyk całego okna nazywa się tak samo.
-    fireEvent.click(screen.getByText(t.close, { selector: "button" }));
+    fireEvent.click(screen.getByRole("button", { name: t.group.cancel }));
 
     expect(h.setDescription.calls).toEqual([]);
     expect(screen.getByText(t.group.descriptionEmpty)).toBeTruthy();
@@ -505,6 +529,36 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("panel uprzedza, że nowe osoby nie zobaczą wcześniejszych wiadomości", () => {
+    renderDialog();
+    openInvitePanel();
+    expect(screen.getByText(t.group.newcomers)).toBeTruthy();
+  });
+
+  it("część osób pominięta: liczba dodanych i neutralne zdanie, bez wskazywania kogo", () => {
+    h.people.push(chatContactHit({ id: "user-ewa", display_name: "Ewa Przykładowa" }));
+    h.addMembers.outcome = { kind: "success", data: 1 };
+    renderDialog();
+    openInvitePanel();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Ewa Przykładowa/ }));
+    fireEvent.click(screen.getByRole("button", { name: t.group.addMembers }));
+
+    expect(h.toast.success).toHaveBeenCalledWith(i18n.t("chat.group.added", { count: 1 }));
+    expect(h.toast.info).toHaveBeenCalledWith(t.group.someSkipped);
+  });
+
+  it("pełny krąg mówi o limicie zamiast otwierać wyszukiwarkę", () => {
+    const peer = groupConversationView().peers[0];
+    renderDialog({
+      view: groupConversationView({
+        peers: Array.from({ length: 49 }, (_, index) => ({ ...peer, user_id: `osoba-${index}` })),
+      }),
+    });
+    expect(screen.getByText(t.group.tooMany)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t.group.addMembers })).toBeNull();
+  });
+
   it("serwer, który nikogo nie dodał (blokady, prywatność), mówi to wprost", () => {
     // Filtrowanie kandydatów robi RPC - klient dostaje samą LICZBĘ dodanych.
     h.addMembers.outcome = { kind: "success", data: 0 };
@@ -518,13 +572,13 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
   });
 
   it("błąd serwera nazywa przyczynę i nie udaje sukcesu", () => {
-    h.addMembers.outcome = { kind: "error", error: new Error("chat: group full") };
+    h.addMembers.outcome = { kind: "error", error: new Error("chat: too many members") };
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
     fireEvent.click(screen.getByRole("button", { name: t.group.addMembers }));
 
-    expect(h.toast.error).toHaveBeenCalledWith(t.group.addMembersError);
+    expect(h.toast.error).toHaveBeenCalledWith(t.group.tooMany);
     expect(h.toast.success).not.toHaveBeenCalled();
   });
 
@@ -532,8 +586,7 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
     renderDialog();
     openInvitePanel();
     fireEvent.click(screen.getByRole("checkbox", { name: /Jan Przykładowy/ }));
-    // Przycisk z napisem; krzyżyk całego okna nazywa się tak samo.
-    fireEvent.click(screen.getByText(t.close, { selector: "button" }));
+    fireEvent.click(screen.getByRole("button", { name: t.group.cancel }));
 
     expect(h.addMembers.calls).toEqual([]);
     openInvitePanel();
@@ -541,6 +594,52 @@ describe("GroupInfoDialog - zapraszanie osób", () => {
       "aria-checked",
       "false",
     );
+  });
+});
+
+describe("GroupInfoDialog - usunięcie osoby z kręgu", () => {
+  const REMOVE_ANNA = i18n.t("chat.group.remove", { name: "Anna Przykładowa" });
+
+  /** Klika usunięcie przy Annie i zwraca okienko z pytaniem. */
+  function askRemoval(): HTMLElement {
+    fireEvent.click(screen.getByRole("button", { name: REMOVE_ANNA }));
+    return screen.getByRole("alertdialog");
+  }
+
+  it("najpierw pytanie z nazwą osoby i skutkiem, bez ruchu na serwer", () => {
+    renderDialog();
+    const question = askRemoval();
+    expect(question).toHaveAccessibleName(
+      i18n.t("chat.group.removeTitle", { name: "Anna Przykładowa" }),
+    );
+    expect(question.textContent).toContain(t.group.removeConfirm);
+    expectNoMutations();
+
+    fireEvent.click(within(question).getByRole("button", { name: t.group.cancel }));
+    expectNoMutations();
+  });
+
+  it("potwierdzenie wysyła krąg i TĘ osobę, a okno zostaje otwarte", () => {
+    const { props } = renderDialog();
+    fireEvent.click(within(askRemoval()).getByRole("button", { name: t.group.removeAction }));
+
+    expect(h.remove.calls).toEqual([{ conversationId: CHAT_IDS.group, userId: CHAT_IDS.peer }]);
+    expect(h.toast.success).toHaveBeenCalledWith(
+      i18n.t("chat.group.removed", { name: "Anna Przykładowa" }),
+    );
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["chat: member not found", t.group.memberGone],
+    ["chat: owner required", t.group.ownerRequired],
+    ["Failed to fetch", t.group.removeError],
+  ])("odmowa „%s” ma własne zdanie", (message, text) => {
+    h.remove.outcome = { kind: "error", error: new Error(message) };
+    renderDialog();
+    fireEvent.click(within(askRemoval()).getByRole("button", { name: t.group.removeAction }));
+    expect(h.toast.error.mock.calls).toEqual([[text]]);
+    expect(h.toast.success).not.toHaveBeenCalled();
   });
 });
 
@@ -556,18 +655,22 @@ describe("GroupInfoDialog - opuszczenie kręgu", () => {
     return screen.getByRole("alertdialog");
   }
 
-  it("samo kliknięcie NIE opuszcza kręgu - najpierw potwierdzenie", () => {
-    renderDialog();
+  it.each([
+    ["członek", memberView(), t.group.leaveConfirm],
+    ["właściciel", groupConversationView(), t.group.leaveConfirmOwner],
+    ["ostatnia osoba", groupConversationView({ peers: [] }), t.group.leaveConfirmLast],
+  ])("samo kliknięcie NIE opuszcza kręgu; %s czyta swój skutek", (_who, view, text) => {
+    renderDialog({ view });
     clickLeave();
 
     expect(h.leave.calls).toEqual([]);
-    expect(confirmation().textContent).toContain(t.group.leaveConfirm);
+    expect(confirmation().textContent).toContain(text);
   });
 
   it("rezygnacja z potwierdzenia zostawia użytkownika w kręgu", () => {
     const { props } = renderDialog();
     clickLeave();
-    fireEvent.click(within(confirmation()).getByRole("button", { name: t.close }));
+    fireEvent.click(within(confirmation()).getByRole("button", { name: t.group.cancel }));
 
     expect(h.leave.calls).toEqual([]);
     expect(props.onClose).not.toHaveBeenCalled();
@@ -585,7 +688,7 @@ describe("GroupInfoDialog - opuszczenie kręgu", () => {
   });
 
   it("nieudane opuszczenie NIE zamyka dialogu i nie melduje wyjścia", () => {
-    h.leave.outcome = { kind: "error", error: new Error("chat: not a member") };
+    h.leave.outcome = { kind: "error", error: new Error("Failed to fetch") };
     const { props } = renderDialog();
     clickLeave();
     fireEvent.click(within(confirmation()).getByRole("button", { name: t.group.leave }));
@@ -604,15 +707,7 @@ describe("GroupInfoDialog - opuszczenie kręgu", () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it.fails("zamknięcie okna kręgu zostawia wiszące potwierdzenie opuszczenia", () => {
-    // ZŁAMANY KONTRAKT: `leaveOpen` żyje obok propsa `open`, a `AlertDialog`
-    // stoi POZA `Dialog`, więc gdy rodzic zamknie okno kręgu w trakcie pytania
-    // (np. przełączenie rozmowy albo `onClose` z innego miejsca), pytanie
-    // „Opuścić ten krąg?" zostaje samo na ekranie - bez kontekstu, o którym
-    // kręgu mówi, a jego potwierdzenie nadal wywoła `leave_group_conversation`.
-    // OCZEKIWANY KONTRAKT: zamknięcie dialogu informacji zamyka też jego
-    // potwierdzenie (`useEffect` zerujący `leaveOpen` przy `open === false`
-    // albo osadzenie `AlertDialog` wewnątrz `Dialog`).
+  it("zamknięcie okna kręgu zamyka też pytanie o wyjście", () => {
     const props = dialogProps();
     const { rerender } = render(<GroupInfoDialog {...props} />);
     clickLeave();
@@ -640,27 +735,21 @@ describe("GroupInfoDialog - zamknięcie bez zapisu", () => {
     expectNoMutations();
   });
 
-  it("zamknięcie w trakcie edycji nazwy porzuca wpisaną nazwę", () => {
+  it.each([
+    ["nazwy", t.group.rename, t.group.titleLabel],
+    ["opisu", t.group.descriptionEdit, t.group.descriptionLabel],
+  ])("Escape w trakcie edycji %s porzuca najpierw edycję, potem okno", (_what, open, field) => {
     const { props } = renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: t.group.rename }));
-    fireEvent.change(screen.getByRole("textbox", { name: t.group.rename }), {
-      target: { value: "Nazwa, której nikt nie zapisał" },
-    });
-    fireEvent.keyDown(screen.getByRole("dialog", { name: /./ }), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: open }));
+    const input = screen.getByRole("textbox", { name: field });
+    fireEvent.change(input, { target: { value: "Tekst, którego nikt nie zapisał" } });
 
-    expect(props.onClose).toHaveBeenCalled();
-    expectNoMutations();
-  });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: field })).toBeNull();
+    expect(props.onClose).not.toHaveBeenCalled();
 
-  it("zamknięcie w trakcie edycji opisu porzuca wpisany opis", () => {
-    const { props } = renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: t.group.descriptionLabel }));
-    fireEvent.change(screen.getByRole("textbox", { name: t.group.descriptionLabel }), {
-      target: { value: "Opis, którego nikt nie zapisał" },
-    });
-    fireEvent.keyDown(screen.getByRole("dialog", { name: /./ }), { key: "Escape" });
-
-    expect(props.onClose).toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
     expectNoMutations();
   });
 });

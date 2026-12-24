@@ -71,6 +71,12 @@ import { DemoBotChat, type DemoBotChatProps } from "../DemoBotChat";
 
 const t = chatPl.chat;
 
+class LoadedImage extends EventTarget {
+  complete = true;
+  naturalWidth = 64;
+  src = "";
+}
+
 /** Zdjęcie profilowe testowej tożsamości - domena wyłącznie przykładowa. */
 const MY_AVATAR = "https://example.org/zofia-testowa.png";
 
@@ -160,12 +166,27 @@ function openQuickBar(index: number): void {
   fireEvent.click(screen.getAllByLabelText(t.react)[index]);
 }
 
+/** Usuwanie stoi w menu dymka (prawy przycisk albo przytrzymanie). */
+function deleteMessage(body: string): void {
+  fireEvent.contextMenu(screen.getByText(body, { selector: "[data-chat-bubble] *" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: t.deleteMessage }));
+}
+
+/** Cytaty w dymkach: etykieta mówi, że skaczą do oryginału, i co cytują. */
+const quotes = () => screen.queryAllByRole("button", { name: new RegExp(`^${t.jumpToReplied}: `) });
+
 function pressedChip(): HTMLElement {
   return screen.getByRole("button", { pressed: true });
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // Emulator nie kończy animacji: kopia w locie dublowałaby treść wiadomości.
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion"),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
   h.auth.user = null;
   h.peers = null;
   h.peerRequests = [];
@@ -190,6 +211,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -245,15 +267,9 @@ describe("scenariusz odpowiedzi bota", () => {
     expect(screen.getByText(t.demoBot.replies.question)).toBeTruthy();
   });
 
-  // DEFEKT PRODUKCYJNY (`botReply` w `DemoBotChat.tsx`).
-  // Wzorzec `/^(cześć|hej|hello|hi|witaj)\b/i` nie zadziała dla „Cześć":
-  // `\b` w JS liczy się względem `\w` = [A-Za-z0-9_], a po „ć" NIGDY nie ma
-  // granicy słowa. Skutek: najbardziej naturalne polskie powitanie - to samo,
-  // którym bot otwiera wątek („Cześć! Jestem podglądowym botem...") - wraca
-  // echem zamiast przywitania.
-  // ZŁAMANY KONTRAKT: „Cześć" -> `chat.demoBot.replies.echo`.
-  // OCZEKIWANY KONTRAKT: „Cześć" -> `chat.demoBot.replies.greeting`.
-  it.fails('polskie "Cześć" wita się z botem, zamiast wracać echem', () => {
+  // `\b` w JS nie widzi granicy słowa po „ć", więc najbardziej naturalne polskie
+  // powitanie wracało echem.
+  it('polskie "Cześć" wita się z botem, zamiast wracać echem', () => {
     renderDemo();
     type("Cześć");
     submit();
@@ -394,7 +410,10 @@ describe("pasek odpowiedzi", () => {
 
     tick(3000);
     // Dwa cytaty: mój na powitaniu bota i echo bota na mojej wiadomości.
-    expect(screen.getAllByLabelText(t.jumpToReplied)).toHaveLength(2);
+    expect(quotes()).toHaveLength(2);
+    expect(quotes()[1]).toHaveAccessibleName(
+      `${t.jumpToReplied}: ${t.you}, Odpowiadam na powitanie`,
+    );
   });
 
   it("bez cytowania echo bota nie udaje odpowiedzi na nic", () => {
@@ -403,7 +422,7 @@ describe("pasek odpowiedzi", () => {
     submit();
     tick(3000);
 
-    expect(screen.queryByLabelText(t.jumpToReplied)).toBeNull();
+    expect(quotes()).toHaveLength(0);
   });
 
   it("krzyżyk przy pasku anuluje cytowanie", () => {
@@ -427,23 +446,15 @@ describe("pasek odpowiedzi", () => {
     expect(screen.queryByText("wykres.png")).toBeNull();
   });
 
-  // DEFEKT PRODUKCYJNY (`DemoBotChat.tsx`: `replyTo` to MIGAWKA wiadomości).
-  // `handleDelete` przepisuje tablicę `messages`, ale nie odświeża stanu
-  // `replyTo`, więc pasek cytatu dalej pokazuje treść wiadomości, która na
-  // liście jest już nagrobkiem. Realny kompozytor (`ChatComposer`) ma ten
-  // przypadek udowodniony w drugą stronę - patrz „cytat wiadomości cofniętej
-  // pokazuje nagrobek, nie treść" w `ChatComposer.test.tsx` - bo tam `replyTo`
-  // przychodzi z żywych danych.
-  // ZŁAMANY KONTRAKT: po usunięciu cytowanej wiadomości pasek pokazuje jej treść.
-  // OCZEKIWANY KONTRAKT: pasek pokazuje `chat.deletedMessage`.
-  it.fails("pasek cytatu po usunięciu wiadomości pokazuje nagrobek, nie treść", () => {
+  // Pasek trzyma identyfikator, nie migawkę - tak samo jak realny kompozytor.
+  it("pasek cytatu po usunięciu wiadomości pokazuje nagrobek, nie treść", () => {
     renderDemo();
     type("Treść do skasowania");
     submit();
     tick(300);
 
     fireEvent.click(screen.getAllByLabelText(t.reply)[1]);
-    fireEvent.click(screen.getByLabelText(t.deleteMessage));
+    deleteMessage("Treść do skasowania");
 
     expect(replyBarQuote()).toBe(t.deletedMessage);
   });
@@ -457,7 +468,7 @@ describe("usuwanie własnej wiadomości", () => {
     tick(3000);
     expect(screen.getByRole("button", { pressed: false, name: /👍/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText(t.deleteMessage));
+    deleteMessage("Wiadomość dłuższa niż dwadzieścia znaków");
 
     expect(screen.getByText(t.deletedMessage)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /👍/ })).toBeNull();
@@ -472,7 +483,7 @@ describe("usuwanie własnej wiadomości", () => {
     // Krótka wiadomość (<= 20 znaków) nie dostaje reakcji bota.
     expect(screen.queryByRole("button", { name: /👍/ })).toBeNull();
 
-    fireEvent.click(screen.getByLabelText(t.deleteMessage));
+    deleteMessage("ok");
 
     expect(screen.getByText(t.deletedMessage)).toBeTruthy();
   });
@@ -636,6 +647,8 @@ describe("tożsamość nadawcy", () => {
   });
 
   it("własne zdjęcie profilowe podpisuje mnie na liście reagujących", () => {
+    // Awatar pokazuje zdjęcie dopiero po wczytaniu, a emulator nie ładuje obrazów.
+    vi.stubGlobal("Image", LoadedImage);
     h.auth.user = { id: CHAT_IDS.me };
     h.peers = peerProfileMap([
       peerProfile({ id: CHAT_IDS.me, display_name: "Zofia Testowa", avatar_url: MY_AVATAR }),

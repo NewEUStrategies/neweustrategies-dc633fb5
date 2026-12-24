@@ -155,13 +155,14 @@ function ExpandableTabBase(props: ExpandableTabProps) {
   const prefetch = useCallback(() => onPrefetch?.(id), [onPrefetch, id]);
 
   const className = cn(
-    "wd-tab flex min-w-0 items-center justify-center rounded-md py-1 text-xs font-medium no-underline",
+    "wd-tab flex min-w-0 items-center justify-center rounded-[6px] py-1 text-xs font-medium no-underline",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     // Wcięcia i przerwa NIE są animowane - to były najdroższe własności
     // w poprzedniej wersji. Aktywna zakładka dostaje je skokowo, a ruch,
     // który widać, robi rozwijana etykieta.
     active
-      ? cn("gap-1.5 text-primary", compact ? "px-1" : "px-3")
+      ? // Żywa plakietka wystaje poza ikonę, więc etykieta odsuwa się o jej szerokość.
+        cn("gap-1.5 text-primary has-[[class*=badge]]:gap-3.5", compact ? "px-1" : "px-3")
       : cn("gap-0 text-muted-foreground/80 hover:text-foreground", compact ? "px-1" : "px-2"),
   );
 
@@ -189,7 +190,7 @@ function ExpandableTabBase(props: ExpandableTabProps) {
           <span
             aria-hidden="true"
             data-dock-badge
-            className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground"
+            className="absolute -right-1.5 -top-1.5 min-w-4 rounded-[6px] bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground"
           >
             {badgeCount > 99 ? "99+" : badgeCount}
           </span>
@@ -242,7 +243,9 @@ function ExpandableTabBase(props: ExpandableTabProps) {
           </button>
         )}
       </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={8}>
+      {/* Na dotyku dymek pojawiałby się dopiero po powrocie ogniska na zakładkę
+          i zostawał nad treścią, a nie ma tam kursora, który by go zdjął. */}
+      <TooltipContent side="top" sideOffset={8} className="pointer-coarse:hidden">
         {label}
       </TooltipContent>
     </Tooltip>

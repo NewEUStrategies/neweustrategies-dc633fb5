@@ -65,15 +65,17 @@ LANGUAGE sql
 STABLE SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $function$
-  WITH mine AS (
+  -- MATERIALIZED: jeden odczyt tożsamości i ustawień na wywołanie, nie na osobę
+  -- (200 kręgów to dziesięć tysięcy osób).
+  WITH me AS MATERIALIZED (
+    SELECT auth.uid() AS id, public.current_tenant_id() AS tenant_id,
+           public.chat_read_receipts_enabled(auth.uid()) AS receipts
+  ), mine AS (
     SELECT cp.conversation_id
-      FROM public.conversation_participants cp
-     WHERE cp.user_id = auth.uid()
-       AND cp.tenant_id = public.current_tenant_id()
-       AND cp.conversation_id = ANY (p_conversation_ids)
+      FROM me JOIN public.conversation_participants cp
+        ON cp.user_id = me.id AND cp.tenant_id = me.tenant_id
+     WHERE cp.conversation_id = ANY (p_conversation_ids)
        AND cardinality(p_conversation_ids) <= 1000
-  ), my_receipts AS (
-    SELECT public.chat_read_receipts_enabled(auth.uid()) AS on_
   )
   SELECT cp.conversation_id,
          jsonb_agg(jsonb_build_object(
@@ -83,11 +85,13 @@ AS $function$
            'last_read_at', CASE WHEN r.on_ THEN cp.last_read_at END,
            'last_delivered_at', CASE WHEN r.on_ THEN cp.last_delivered_at END
          ) ORDER BY cp.created_at, cp.id)
-    FROM mine
+    FROM me
+    JOIN mine ON true
     JOIN public.conversation_participants cp ON cp.conversation_id = mine.conversation_id
-   CROSS JOIN my_receipts mr
+    -- Brak wiersza ustawień znaczy „włączone", jak w `chat_read_receipts_enabled`.
+    LEFT JOIN public.notification_preferences np ON np.user_id = cp.user_id
    CROSS JOIN LATERAL (
-     SELECT cp.user_id = auth.uid() OR (mr.on_ AND public.chat_read_receipts_enabled(cp.user_id)) AS on_
+     SELECT cp.user_id = me.id OR (me.receipts AND COALESCE(np.read_receipts_enabled, true)) AS on_
    ) r
    GROUP BY cp.conversation_id;
 $function$;
@@ -513,7 +517,7 @@ BEGIN
   IF char_length(coalesce(p_reason, '')) < 20 OR char_length(coalesce(p_reason, '')) > 2000 THEN
     RAISE EXCEPTION 'expert_request: reason length';
   END IF;
-  IF p_questions IS NOT NULL AND array_length(p_questions, 1) > 5 THEN
+  IF cardinality(p_questions) > 5 THEN
     RAISE EXCEPTION 'expert_request: too many questions';
   END IF;
   -- Długości jak w formularzu. Bez nich jedno zapytanie mogło mieć megabajty.
@@ -524,12 +528,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM unnest(COALESCE(p_external_links, ARRAY[]::text[])) l WHERE char_length(l) > 2048) THEN
     RAISE EXCEPTION 'expert_request: invalid link';
   END IF;
-  IF p_external_links IS NOT NULL AND array_length(p_external_links, 1) > 3 THEN
+  IF cardinality(p_external_links) > 3 THEN
     RAISE EXCEPTION 'expert_request: too many links';
   END IF;
   IF p_external_links IS NOT NULL THEN
     FOREACH v_link IN ARRAY p_external_links LOOP
-      IF v_link !~* '^https?://' THEN
+      IF v_link IS NULL OR v_link !~* '^https?://' THEN
         RAISE EXCEPTION 'expert_request: invalid link';
       END IF;
     END LOOP;
@@ -556,7 +560,7 @@ BEGIN
      expected_answers, external_links)
   VALUES
     (v_tenant, v_uid, p_recipient_id, btrim(p_subject), btrim(p_reason),
-     COALESCE(p_questions, ARRAY[]::text[]),
+     array_remove(COALESCE(p_questions, ARRAY[]::text[]), NULL),
      NULLIF(btrim(coalesce(p_expected_answers, '')), ''),
      COALESCE(p_external_links, ARRAY[]::text[]))
   RETURNING id INTO v_new_id;
@@ -581,7 +585,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'expert_request: authentication required';
   END IF;
-  IF p_action NOT IN ('approve', 'decline', 'answered', 'cancel') THEN
+  IF p_action IS NULL OR p_action NOT IN ('approve', 'decline', 'answered', 'cancel') THEN
     RAISE EXCEPTION 'expert_request: invalid action';
   END IF;
 

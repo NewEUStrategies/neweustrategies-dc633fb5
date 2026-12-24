@@ -94,7 +94,6 @@ vi.mock("@/lib/auth/currentUser", () => ({
 }));
 
 import { fail, ok, okCount, supabaseFromStub } from "@/test/supabaseChain";
-import { escapeLike } from "@/lib/admin/listFilters";
 import {
   COMMUNITY_MODULES_DEFAULTS,
   COMMUNITY_MODULES_KEY,
@@ -109,7 +108,6 @@ import {
   createPoll,
   createQaSession,
   deleteAdminSpeakerProfile,
-  deleteConversation,
   deleteEvent,
   deletePoll,
   fetchAdminConversations,
@@ -120,7 +118,6 @@ import {
   fetchCommunityModules,
   fetchCommunityStats,
   fetchContributorSubmissions,
-  fetchConversationMessages,
   fetchEngagementOverview,
   fetchEventSpeakers,
   fetchNotificationStats,
@@ -137,7 +134,6 @@ import {
   reviewContributorSubmission,
   runEventReminders,
   setEventSpeakerOrder,
-  softDeleteMessage,
   updateCommunityModules,
   updateEvent,
   updateEventStatus,
@@ -378,6 +374,20 @@ describe("fetchCommunityModules - cztery stany każdego przełącznika", () => {
   });
 });
 
+describe("fetchCommunityModules - przechowywanie plików z czatu", () => {
+  it.each([
+    ["okres z listy", 30, 30],
+    ["bez limitu", 0, 0],
+    ["brak klucza", undefined, 90],
+    ["okres spoza listy (baza też przyjmie 90)", 45, 90],
+  ])("%s", async (_label, value, expected) => {
+    wireModulesRow({ attachment_retention_days: value });
+    await expect(fetchCommunityModules()).resolves.toMatchObject({
+      attachment_retention_days: expected,
+    });
+  });
+});
+
 describe("updateCommunityModules", () => {
   it("czyta stan bieżący, scala łatkę i zapisuje CAŁOŚĆ z onConflict tenant_id,key", async () => {
     const upserts: unknown[] = [];
@@ -421,6 +431,32 @@ describe("updateCommunityModules", () => {
     expect(next.clubs_enabled).toBe(true);
   });
 
+  it("klucz, którego panel nie zna, zostaje w bazie", async () => {
+    const upserts: unknown[] = [];
+    db().setResponse("site_settings", (recorded) => {
+      if (recorded.has("upsert")) {
+        upserts.push(recorded.argsOf("upsert")?.[0]);
+        return ok(null);
+      }
+      return ok({ value: { przyszly_klucz: { a: 1 }, attachment_retention_days: 365 } });
+    });
+
+    const next = await updateCommunityModules({ polls_enabled: false });
+
+    expect(upserts).toEqual([
+      {
+        key: COMMUNITY_MODULES_KEY,
+        value: {
+          ...COMMUNITY_MODULES_DEFAULTS,
+          przyszly_klucz: { a: 1 },
+          attachment_retention_days: 365,
+          polls_enabled: false,
+        },
+      },
+    ]);
+    expect(next).not.toHaveProperty("przyszly_klucz");
+  });
+
   it("pusta łatka zapisuje stan bieżący bez zmian", async () => {
     wireModulesRow({ qa_enabled: false });
     const next = await updateCommunityModules({});
@@ -446,211 +482,46 @@ describe("updateCommunityModules", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Czat: lista rozmów, wiadomości, kasowanie
+// Czat: rozmowy w liczbach
 // ---------------------------------------------------------------------------
 
-const CONV_A = { id: "conv-a", tenant_id: "tenant-1", last_message_preview: "Bruksela" };
-const CONV_B = { id: "conv-b", tenant_id: "tenant-1", last_message_preview: null };
+describe("fetchAdminConversations", () => {
+  const row = {
+    id: "conv-a",
+    kind: "group",
+    created_at: "2026-08-01T08:00:00Z",
+    last_message_at: null,
+    message_ttl_seconds: null,
+    participant_count: 3,
+    message_count: 12,
+    open_reports: 1,
+    total_count: 73,
+  };
 
-describe("fetchAdminConversations - kształt zapytania", () => {
-  beforeEach(() => {
-    db().setResponse("conversations", ok([]));
-  });
-
-  it("sortuje po last_message_at malejąco z nullsFirst: false i limituje domyślnie do 100", async () => {
-    await fetchAdminConversations({});
-    expect(links("conversations")).toEqual(["select", "order", "limit"]);
-    expect(chain("conversations").argsOf("order")).toEqual([
-      "last_message_at",
-      { ascending: false, nullsFirst: false },
-    ]);
-    // Bez `limit` panel ściągnąłby całą tabelę rozmów tenanta.
-    expect(chain("conversations").argsOf("limit")).toEqual([100]);
-  });
-
-  it("respektuje jawny limit (także taki, który wygląda na fałszywy)", async () => {
-    await fetchAdminConversations({ limit: 5 });
-    expect(chain("conversations").argsOf("limit")).toEqual([5]);
-  });
-
-  it('wybiera kolumny jawnie, bez `select("*")`', async () => {
-    await fetchAdminConversations({});
-    const columns = chain("conversations").argsOf("select")?.[0];
-    expect(typeof columns).toBe("string");
-    if (typeof columns !== "string") throw new Error("test: lista kolumn nie jest napisem");
-    expect(columns).not.toContain("*");
-    for (const column of ["id", "last_message_at", "last_message_preview", "message_ttl_seconds"]) {
-      expect(columns.split(", ")).toContain(column);
-    }
-  });
-
-  it.each([
-    ["brak frazy", undefined],
-    ["pusta fraza", ""],
-    ["same spacje", "   "],
-  ])("%s nie dokłada filtra ilike", async (_label, search) => {
-    await fetchAdminConversations({ search });
-    expect(chain("conversations").has("ilike")).toBe(false);
-  });
-
-  it("fraza jest przycinana i szuka po podglądzie ostatniej wiadomości", async () => {
-    await fetchAdminConversations({ search: "  Bruksela  " });
-    expect(links("conversations")).toEqual(["select", "order", "limit", "ilike"]);
-    expect(chain("conversations").argsOf("ilike")).toEqual(["last_message_preview", "%Bruksela%"]);
-  });
-
-  // NAPRAWIONE (było `it.fails`): fraza z panelu przechodzi przez `escapeLike`,
-  // tak samo jak w pozostałych wyszukiwarkach panelu (`postsListQuery.ts`,
-  // `admin.pages.tsx`). Bez tego `%` i `_` z wejścia są wildcardami wzorca,
-  // a nie szukanymi znakami.
-  it("fraza z panelu przechodzi przez escapeLike - `%` z wejścia nie jest wildcardem", async () => {
-    await fetchAdminConversations({ search: "100%" });
-    expect(chain("conversations").argsOf("ilike")).toEqual([
-      "last_message_preview",
-      `%${escapeLike("100%")}%`,
-    ]);
-  });
-
-  it("podkreślenie i nawias z frazy też są zdejmowane, zanim trafią do wzorca", async () => {
-    await fetchAdminConversations({ search: "a_b (c), d" });
-    // `escapeLike` usuwa `%_,()"\\` - wzorzec dostaje sam rdzeń frazy.
-    expect(chain("conversations").argsOf("ilike")).toEqual(["last_message_preview", "%ab c d%"]);
-  });
-
-  it("fraza złożona z samych metaznaków daje wzorzec bez ANI JEDNEGO wildcardu z wejścia", async () => {
-    await fetchAdminConversations({ search: "%%" });
-    // Rdzeń po `escapeLike` jest PUSTY, więc wzorzec to gołe `%…%` - dokładnie
-    // to samo, co przy pustej frazie. Wynik nadal obejmuje wszystkie rozmowy
-    // NAJEMCY (bo pusty filtr niczego nie zawęża) i to jest zamierzone; rzecz
-    // w tym, że żaden `%` z wejścia nie dołożył się do wzorca, więc fraza nie
-    // steruje już jego znaczeniem.
-    expect(chain("conversations").argsOf("ilike")).toEqual(["last_message_preview", "%%"]);
-  });
-
-  it("błąd odczytu rozmów podnosi wyjątek", async () => {
-    db().setResponse("conversations", fail("conversations denied", "42501"));
-    await expect(fetchAdminConversations({})).rejects.toThrow("conversations denied");
-  });
-});
-
-describe("fetchAdminConversations - liczniki uczestników i wiadomości", () => {
-  it("dolicza uczestników i NIEUSUNIĘTE wiadomości do właściwych rozmów", async () => {
-    db().setResponse("conversations", ok([CONV_A, CONV_B]));
-    db().setResponse(
-      "conversation_participants",
-      ok([
-        { conversation_id: "conv-a" },
-        { conversation_id: "conv-a" },
-        { conversation_id: "conv-b" },
-      ]),
-    );
-    db().setResponse("messages", ok([{ conversation_id: "conv-a" }]));
-
-    const rows = await fetchAdminConversations({});
-
-    expect(rows).toEqual([
-      { ...CONV_A, participants_count: 2, messages_count: 1 },
-      // Rozmowa bez ani jednej wiadomości musi pokazać 0, nie `undefined`.
-      { ...CONV_B, participants_count: 1, messages_count: 0 },
-    ]);
-    // Liczniki jadą JEDNYM zapytaniem na tabelę, zawężonym do widocznych rozmów.
-    expect(links("conversation_participants")).toEqual(["select", "in"]);
-    expect(chain("conversation_participants").argsOf("in")).toEqual([
-      "conversation_id",
-      ["conv-a", "conv-b"],
-    ]);
-    expect(links("messages")).toEqual(["select", "in", "is"]);
-    // `deleted_at is null` - moderator nie może liczyć wiadomości skasowanych
-    // miękko, bo wtedy „wyczyszczona” rozmowa nadal wygląda na aktywną.
-    expect(chain("messages").argsOf("is")).toEqual(["deleted_at", null]);
-  });
-
-  // GAŁĄŹ NIEOSIĄGALNA: `community.ts:138` ma drugie `(data ?? [])` w mapowaniu
-  // wyniku. Przy `data: null` funkcja wychodzi wcześniej (`ids.length === 0`
-  // w linii 120), więc prawe ramię tego `??` nie da się wykonać bez zmiany
-  // kodu produkcyjnego. Nie naciągamy testu - to jedyna niepokryta gałąź pliku.
-  it.each([
-    ["pusta lista rozmów", ok([])],
-    ["data: null z PostgREST", ok(null)],
-  ])("%s: zwraca [] i NIE pyta o liczniki", async (_label, response) => {
-    db().setResponse("conversations", response);
-    await expect(fetchAdminConversations({})).resolves.toEqual([]);
-    expect(db().chainsFor("conversation_participants")).toEqual([]);
-    expect(db().chainsFor("messages")).toEqual([]);
-  });
-
-  it("brak wiersza w tabelach licznikowych (data: null) daje zera, nie wyjątek", async () => {
-    db().setResponse("conversations", ok([CONV_A]));
-    db().setResponse("conversation_participants", ok(null));
-    db().setResponse("messages", ok(null));
-    await expect(fetchAdminConversations({})).resolves.toEqual([
-      { ...CONV_A, participants_count: 0, messages_count: 0 },
-    ]);
-  });
-
-  it("odmowa na zapytaniu licznikowym pokazuje zera - liczniki są best-effort", async () => {
-    // Ta asercja DOKUMENTUJE zachowanie, a nie je chwali: błąd zapytania
-    // licznikowego jest pochłaniany (kod czyta tylko `.data`), więc panel
-    // pokaże „0 uczestników” zamiast informacji o odmowie. Lista rozmów
-    // pozostaje przy tym poprawna, dlatego to świadomy kompromis, a nie defekt.
-    db().setResponse("conversations", ok([CONV_A]));
-    db().setResponse("conversation_participants", fail("participants denied", "42501"));
-    db().setResponse("messages", fail("messages denied", "42501"));
-    await expect(fetchAdminConversations({})).resolves.toEqual([
-      { ...CONV_A, participants_count: 0, messages_count: 0 },
-    ]);
-  });
-});
-
-describe("fetchConversationMessages", () => {
-  it("czyta ostatnie 100 wiadomości JEDNEJ rozmowy, najnowsze pierwsze", async () => {
-    db().setResponse("messages", ok([{ id: "msg-1" }]));
-    await expect(fetchConversationMessages("conv-a")).resolves.toEqual([{ id: "msg-1" }]);
-    expect(links("messages")).toEqual(["select", "eq", "order", "limit"]);
-    expect(chain("messages").argsOf("select")).toEqual(["*"]);
-    // Bez `eq` moderator zobaczyłby wiadomości z innych rozmów tenanta.
-    expect(chain("messages").argsOf("eq")).toEqual(["conversation_id", "conv-a"]);
-    expect(chain("messages").argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain("messages").argsOf("limit")).toEqual([100]);
-  });
-
-  it("data: null daje pustą listę", async () => {
-    db().setResponse("messages", ok(null));
-    await expect(fetchConversationMessages("conv-a")).resolves.toEqual([]);
-  });
-
-  it("błąd podnosi wyjątek", async () => {
-    db().setResponse("messages", fail("messages denied", "42501"));
-    await expect(fetchConversationMessages("conv-a")).rejects.toThrow("messages denied");
-  });
-});
-
-describe("deleteConversation", () => {
-  it("kasuje dokładnie jeden wiersz po id", async () => {
-    db().setResponse("conversations", ok(null));
-    await deleteConversation("conv-a");
-    expect(links("conversations")).toEqual(["delete", "eq"]);
-    expect(chain("conversations").argsOf("eq")).toEqual(["id", "conv-a"]);
-  });
-
-  it("błąd podnosi wyjątek", async () => {
-    db().setResponse("conversations", fail("delete denied", "42501"));
-    await expect(deleteConversation("conv-a")).rejects.toThrow("delete denied");
-  });
-});
-
-describe("softDeleteMessage", () => {
-  it("idzie przez RPC admin_soft_delete_message, nie przez UPDATE z klienta", async () => {
-    setRpc("admin_soft_delete_message", ok(null));
-    await softDeleteMessage("msg-1");
-    expect(rpcArgs("admin_soft_delete_message")).toEqual({ p_message_id: "msg-1" });
-    // Żadnego zapytania tabelowego: kasowanie miękkie ma jednego właściciela.
+  it("czyta wyłącznie RPC z liczbami - żadnej tabeli czatu", async () => {
+    setRpc("admin_list_conversations", ok([row]));
+    await expect(fetchAdminConversations({ page: 1, pageSize: 50 })).resolves.toEqual({
+      rows: [row],
+      total: 73,
+    });
+    expect(rpcArgs("admin_list_conversations")).toEqual({ p_limit: 50, p_offset: 0 });
     expect(db().chains).toEqual([]);
   });
 
-  it("błąd podnosi wyjątek", async () => {
-    setRpc("admin_soft_delete_message", fail("rpc denied", "42501"));
-    await expect(softDeleteMessage("msg-1")).rejects.toThrow("rpc denied");
+  it("strona liczy się od jedynki", async () => {
+    setRpc("admin_list_conversations", ok([row]));
+    await fetchAdminConversations({ page: 3, pageSize: 20 });
+    expect(rpcArgs("admin_list_conversations")).toEqual({ p_limit: 20, p_offset: 40 });
+  });
+
+  it("brak wierszy daje pustą stronę, a odmowa podnosi wyjątek", async () => {
+    setRpc("admin_list_conversations", ok(null));
+    await expect(fetchAdminConversations({ page: 1, pageSize: 50 })).resolves.toEqual({
+      rows: [],
+      total: 0,
+    });
+    setRpc("admin_list_conversations", fail("forbidden", "42501"));
+    await expect(fetchAdminConversations({ page: 1, pageSize: 50 })).rejects.toThrow("forbidden");
   });
 });
 

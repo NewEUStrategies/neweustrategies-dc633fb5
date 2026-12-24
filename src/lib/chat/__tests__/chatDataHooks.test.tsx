@@ -53,7 +53,13 @@ vi.mock("@/hooks/useAuth", () => ({
 
 import { useStarredIds, useStarredMessages, useToggleStar } from "../stars";
 import { useBlockUser, useMyBlocks, useUnblockUser } from "../useBlocks";
-import { useAddGroupMembers, useCreateGroup, useLeaveGroup, useRenameGroup } from "../useGroups";
+import {
+  useAddGroupMembers,
+  useCreateGroup,
+  useLeaveGroup,
+  useRemoveGroupMember,
+  useRenameGroup,
+} from "../useGroups";
 import { MESSAGE_SEARCH_MIN_CHARS, useMessageSearch } from "../useMessageSearch";
 import { chatKeys } from "../keys";
 
@@ -332,12 +338,16 @@ describe("useBlockUser / useUnblockUser", () => {
 });
 
 describe("mutacje kręgu", () => {
-  it("utworzenie kręgu zwraca id nowej rozmowy", async () => {
-    h.rpc.mockImplementation(() => rpcOk(CHAT_IDS.group));
+  it("utworzenie kręgu zwraca id rozmowy i to, czy baza kogoś pominęła", async () => {
+    h.rpc.mockImplementation((fn) =>
+      fn === "my_conversation_members"
+        ? rpcOk([{ conversation_id: CHAT_IDS.group, members: [{}, {}] }])
+        : rpcOk(CHAT_IDS.group),
+    );
     const client = makeClient();
     const { result } = renderHook(() => useCreateGroup(), { wrapper: wrapperFor(client) });
 
-    let created = "";
+    let created: unknown;
     await act(async () => {
       created = await result.current.mutateAsync({
         title: "Krąg energetyczny",
@@ -349,7 +359,8 @@ describe("mutacje kręgu", () => {
       p_title: "Krąg energetyczny",
       p_member_ids: [CHAT_IDS.peer, CHAT_IDS.peerTwo],
     });
-    expect(created).toBe(CHAT_IDS.group);
+    // Dwie osoby z trzech (ja i dwoje zaproszonych).
+    expect(created).toEqual({ conversationId: CHAT_IDS.group, someSkipped: true });
   });
 
   it("dodanie członków zwraca liczbę faktycznie dodanych (serwer filtruje)", async () => {
@@ -407,6 +418,26 @@ describe("mutacje kręgu", () => {
       p_title: "Nowa nazwa",
     });
 
+    expect(invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toContain(
+      JSON.stringify(chatKeys.conversations(CHAT_IDS.me)),
+    );
+  });
+
+  it("usunięcie osoby wskazuje krąg i osobę, a listę odświeża także po odmowie", async () => {
+    h.rpc.mockImplementation(() => rpcFail("chat: member not found"));
+    const client = makeClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useRemoveGroupMember(), { wrapper: wrapperFor(client) });
+
+    await act(async () => {
+      result.current.mutate({ conversationId: CHAT_IDS.group, userId: CHAT_IDS.peer });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(h.rpc).toHaveBeenCalledWith("remove_group_member", {
+      p_conversation_id: CHAT_IDS.group,
+      p_user_id: CHAT_IDS.peer,
+    });
+    // „Tej osoby nie ma już w kręgu" znaczy, że lista na ekranie jest stara.
     expect(invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toContain(
       JSON.stringify(chatKeys.conversations(CHAT_IDS.me)),
     );

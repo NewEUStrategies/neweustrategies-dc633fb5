@@ -55,40 +55,12 @@ function subscriptionKeys(sub: PushSubscription): { p256dh: string; auth: string
   return { p256dh, auth };
 }
 
-/**
- * Włącza push w TEJ przeglądarce: permission -> SW -> subscribe -> zapis w DB.
- * Rzuca Error z czytelnym komunikatem, gdy użytkownik odmówi lub brak wsparcia.
- */
-export async function enablePushForThisBrowser(userId: string): Promise<void> {
-  if (!isPushSupported()) {
-    throw new Error("push_unsupported");
-  }
-  const publicKey = await vapidPublicKey();
-  if (!publicKey) {
-    throw new Error("push_not_configured");
-  }
-
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") {
-    throw new Error("push_denied");
-  }
-
-  const registration = await navigator.serviceWorker.register(SW_PATH);
-  await navigator.serviceWorker.ready;
-
-  const existing = await registration.pushManager.getSubscription();
-  const sub =
-    existing ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: b64urlToUint8(publicKey).buffer as ArrayBuffer,
-    }));
-
+/** Zapisuje punkt odbioru na konto; oddaje błąd bazy. */
+async function saveSubscription(userId: string, sub: PushSubscription) {
   const keys = subscriptionKeys(sub);
   if (!keys) {
     throw new Error("push_bad_subscription");
   }
-
   // `tenant_id` NIE jest tu podawany ŚWIADOMIE. Najemcę przypina baza
   // (trigger push_subscriptions_pin_tenant, 20260914090000) do najemcy PROFILU
   // właściciela - tego samego, z którego `enqueue_notification` bierze
@@ -107,6 +79,43 @@ export async function enablePushForThisBrowser(userId: string): Promise<void> {
     },
     { onConflict: "endpoint" },
   );
+  return error;
+}
+
+/**
+ * Włącza push w TEJ przeglądarce: permission -> SW -> subscribe -> zapis w DB.
+ * Rzuca Error z czytelnym komunikatem, gdy użytkownik odmówi lub brak wsparcia.
+ */
+export async function enablePushForThisBrowser(userId: string): Promise<void> {
+  if (!isPushSupported()) {
+    throw new Error("push_unsupported");
+  }
+  const publicKey = await vapidPublicKey();
+  if (!publicKey) {
+    throw new Error("push_not_configured");
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") {
+    throw new Error("push_denied");
+  }
+
+  const { pushManager } = await navigator.serviceWorker.register(SW_PATH);
+  await navigator.serviceWorker.ready;
+  const subscribe = () =>
+    pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64urlToUint8(publicKey).buffer as ArrayBuffer,
+    });
+
+  const existing = await pushManager.getSubscription();
+  let error = await saveSubscription(userId, existing ?? (await subscribe()));
+  if (error && existing) {
+    // Punkt odbioru zapisany na konto, którego sesja wygasła bez wylogowania:
+    // cudzego wiersza baza nie odda, a stary adres dalej niósłby cudze wiadomości.
+    await existing.unsubscribe();
+    error = await saveSubscription(userId, await subscribe());
+  }
   if (error) throw error;
 }
 
@@ -115,8 +124,11 @@ export async function disablePushForThisBrowser(): Promise<void> {
   if (!isPushSupported()) return;
   const registration = await navigator.serviceWorker.getRegistration(SW_PATH);
   const sub = await registration?.pushManager.getSubscription();
-  if (sub) {
-    await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
-    await sub.unsubscribe().catch(() => undefined);
-  }
+  if (!sub) return;
+  // Równolegle: baza, która nie odpowiada, nie może zostawić przeglądarki
+  // zapisanej na powiadomienia konta, które właśnie się wylogowuje.
+  await Promise.all([
+    supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint),
+    sub.unsubscribe().catch(() => undefined),
+  ]);
 }

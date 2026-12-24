@@ -71,8 +71,8 @@ AS $function$
         OR public.is_expert_user(p_user, p_tenant)
         OR public.is_vip_user(p_user, p_tenant) AS privileged
   ), tier AS (
-    SELECT COALESCE(bool_or(mt.features -> 'chat_enabled' = 'true'::jsonb), false) AS chat,
-           COALESCE(bool_or(mt.features -> 'chat_direct_gated' = 'true'::jsonb), false) AS gated
+    SELECT COALESCE(bool_or(mt.features ->> 'chat_enabled' = 'true'), false) AS chat,
+           COALESCE(bool_or(mt.features ->> 'chat_direct_gated' = 'true'), false) AS gated
       FROM public._effective_tier_keys(p_tenant, p_user) AS k(tier_key)
       JOIN public.membership_tiers mt
         ON mt.tenant_id = p_tenant AND mt.key = k.tier_key
@@ -278,7 +278,16 @@ BEGIN
     );
   END LOOP;
 
-  IF v_added > 0 THEN PERFORM public._chat_touch(p_conversation_id); END IF;
+  IF v_added > 0 THEN
+    -- Podgląd na liście to też historia: do 140 znaków wiadomości, której nowa
+    -- osoba nie ma prawa przeczytać.
+    IF p_hide_history THEN
+      UPDATE public.conversations
+         SET last_message_kind = NULL, last_message_preview = NULL, last_message_sender = NULL
+       WHERE id = p_conversation_id;
+    END IF;
+    PERFORM public._chat_touch(p_conversation_id);
+  END IF;
   RETURN v_added;
 END;
 $function$;
@@ -404,6 +413,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'chat: owner required';
   END IF;
+  -- Rozmowa przed uczestnikiem: ta sama kolejność blokad co przy wysyłaniu.
+  PERFORM 1 FROM public.conversations WHERE id = p_conversation_id FOR UPDATE;
   DELETE FROM public.conversation_participants
    WHERE conversation_id = p_conversation_id AND user_id = p_user_id AND role <> 'owner';
   IF NOT FOUND THEN RAISE EXCEPTION 'chat: member not found'; END IF;
@@ -426,9 +437,8 @@ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_kind text;
-  v_last_sender uuid;
 BEGIN
-  SELECT c.kind, c.last_message_sender INTO v_kind, v_last_sender
+  SELECT c.kind INTO v_kind
     FROM public.conversations c WHERE c.id = OLD.conversation_id FOR UPDATE;
   IF NOT FOUND THEN RETURN OLD; END IF;
 
@@ -448,20 +458,12 @@ BEGIN
                         WHERE o.conversation_id = OLD.conversation_id AND o.role = 'owner');
   END IF;
 
-  -- Skasowane konto: wiadomości tej osoby znikają kaskadą, ale ich treść była
-  -- jeszcze w podglądzie na liście i w powiadomieniach pozostałych osób.
-  IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = OLD.user_id) THEN
-    IF v_last_sender = OLD.user_id THEN
-      UPDATE public.conversations
-         SET last_message_kind = 'deleted', last_message_preview = NULL
-       WHERE id = OLD.conversation_id;
-    END IF;
+  -- Kto stracił rozmowę, traci też jej treść w swoich powiadomieniach.
+  -- Przy kasowaniu konta usuwa je kaskada, a tu każda rozmowa czytałaby je od nowa.
+  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = OLD.user_id) THEN
     DELETE FROM public.notifications n
-     USING public.conversation_participants cp
-     WHERE cp.conversation_id = OLD.conversation_id
-       AND n.user_id = cp.user_id AND n.tenant_id = cp.tenant_id
+     WHERE n.user_id = OLD.user_id AND n.tenant_id = OLD.tenant_id
        AND n.kind = 'message'
-       AND n.meta ->> 'actor_id' = OLD.user_id::text
        AND split_part(n.href, '&m=', 1) = '/messages?c=' || OLD.conversation_id::text;
   END IF;
 
@@ -486,10 +488,11 @@ DECLARE
   v_user uuid := auth.uid();
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'chat: authentication required'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.conversations
-                  WHERE id = p_conversation_id AND kind = 'group') THEN
-    RAISE EXCEPTION 'chat: group not found';
-  END IF;
+  -- Blokada rozmowy przed uczestnikiem: dwie osoby wychodzące naraz (albo wyjście
+  -- w chwili nowej wiadomości) inaczej się zakleszczają.
+  PERFORM 1 FROM public.conversations
+    WHERE id = p_conversation_id AND kind = 'group' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'chat: group not found'; END IF;
   DELETE FROM public.conversation_participants
    WHERE conversation_id = p_conversation_id AND user_id = v_user;
   IF NOT FOUND THEN RAISE EXCEPTION 'chat: not a participant'; END IF;
@@ -538,6 +541,9 @@ BEGIN
   END IF;
   IF NOT public.is_tenant_conversation_member(p_conversation_id, v_uid) THEN
     RAISE EXCEPTION 'chat: not a member';
+  END IF;
+  IF public._chat_direct_blocked(p_conversation_id, v_uid) THEN
+    RAISE EXCEPTION 'chat: blocked';
   END IF;
   UPDATE public.conversations SET message_ttl_seconds = p_ttl_seconds
    WHERE id = p_conversation_id;

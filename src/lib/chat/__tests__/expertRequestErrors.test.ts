@@ -62,6 +62,8 @@ describe("expertRequestErrorI18nKey", () => {
     "tierDisabled",
     "recipientDisabled",
     "featureDisabled",
+    "chatDisabled",
+    "invalidContent",
     "notAvailable",
     "invalidTransition",
     "notFound",

@@ -17,6 +17,7 @@ const TABLE: readonly (readonly [string, StartConversationErrorKind])[] = [
   ["chat: expert requires inmail", "expertGate"],
   ["chat: expert requires request", "expertGate"],
   ["chat: tier disabled", "tierDisabled"],
+  ["chat: module disabled", "moduleDisabled"],
   ["chat: recipient is not in your network", "notInNetwork"],
   ["chat: blocked", "refused"],
   ["chat: peer not available", "refused"],

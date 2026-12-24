@@ -46,3 +46,12 @@ export function attachmentExpiry(
   const daysLeft = Math.ceil((at - now) / DAY_MS);
   return { state: "scheduled", at: new Date(at), daysLeft, soon: daysLeft <= EXPIRY_WARNING_DAYS };
 }
+
+/** Dzień usunięcia: „23 marca", a w innym roku „23 marca 2027". */
+export function expiryDate(at: Date, now: number, lang: "pl" | "en"): string {
+  return at.toLocaleDateString(lang === "en" ? "en-GB" : "pl-PL", {
+    day: "numeric",
+    month: "long",
+    ...(at.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
+  });
+}

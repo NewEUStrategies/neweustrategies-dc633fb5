@@ -77,8 +77,10 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS messages_attachment_path_idx
   ON public.messages (attachment_path) WHERE attachment_path IS NOT NULL;
+-- Bez `fastupdate`: prawo do pliku sprawdza się przy każdym odczycie, a lista
+-- oczekujących wpisów byłaby przeglądana w całości za każdym razem.
 CREATE INDEX IF NOT EXISTS messages_attachments_gin_idx
-  ON public.messages USING gin (attachments jsonb_path_ops) WHERE attachments IS NOT NULL;
+  ON public.messages USING gin (attachments jsonb_path_ops) WITH (fastupdate = off) WHERE attachments IS NOT NULL;
 CREATE INDEX IF NOT EXISTS messages_attachment_expiry_idx
   ON public.messages (attachment_expires_at)
   WHERE attachment_expires_at IS NOT NULL AND attachment_purged_at IS NULL;
@@ -167,7 +169,14 @@ BEGIN
   NEW.attachment_purged_at := NULL;
   NEW.attachment_expires_at := NULL;
   IF NEW.kind = 'text' THEN
+    -- Prawo do pliku daje wiadomość, która go wymienia. Tekst z cudzą ścieżką
+    -- otwierałby plik sprzed dołączenia albo jeszcze niewysłany.
     NEW.attachments := NULL;
+    NEW.attachment_path := NULL;
+    NEW.attachment_name := NULL;
+    NEW.attachment_mime := NULL;
+    NEW.attachment_size := NULL;
+    NEW.attachment_duration := NULL;
     RETURN NEW;
   END IF;
 
@@ -326,6 +335,16 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
+
+-- Kolumna w `UPDATE OF` musi stać w poleceniu, a wiadomość usuniętą przez
+-- moderację zeruje inny wyzwalacz. Bez `deleted_at` słowa usuniętej wiadomości
+-- zostawały w wektorze, który czyta każdy uczestnik.
+DROP TRIGGER IF EXISTS trg_messages_search_vector ON public.messages;
+CREATE TRIGGER trg_messages_search_vector
+  BEFORE INSERT OR UPDATE OF body, attachment_name, deleted_at ON public.messages
+  FOR EACH ROW EXECUTE FUNCTION public.nes_messages_search_vector();
+UPDATE public.messages SET search_vector = ''::tsvector
+ WHERE deleted_at IS NOT NULL AND search_vector <> ''::tsvector;
 
 -- ---------------------------------------------------------------------------
 -- 3. Kasowanie bajtów: kolejka dla zadania w tle (API magazynu).

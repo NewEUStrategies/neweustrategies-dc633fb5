@@ -2,15 +2,15 @@
 // modułów: Chat, Events, Q&A. Współdzielona przez /admin/community/*.
 //
 // Zasady:
-//  - Dostęp do wszystkich rekordów odbywa się dzięki RLS "*_staff_*"
-//    (has_role admin | super_admin | editor). Klient używa zwykłego supabase.
+//  - Wydarzenia, Q&A i ankiety czyta zwykły klient dzięki RLS "*_staff_*"
+//    (has_role admin | super_admin | editor). Czat NIE: rozmowy są prywatne,
+//    więc redakcja dostaje z bazy tylko liczby (`admin_list_conversations`).
 //  - Toggle modułów w site_settings.community_modules - globalne włączanie/
 //    wyłączanie funkcji app'a.
 //  - Metryki w admin_community_stats() (jeden round-trip).
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toJson } from "@/lib/builder/types";
-import { escapeLike } from "@/lib/admin/listFilters";
 import { fetchLogos } from "@/lib/builder/speakersQuery";
 import { parseSpeakerTracks, type SpeakerTrack } from "@/lib/events/speakerCard";
 
@@ -21,6 +21,7 @@ export {
   COMMUNITY_MODULES_KEY,
   type CommunityModulesSettings,
 } from "@/lib/community/modulesSettings";
+import { attachmentRetentionDays } from "@/lib/chat/attachmentRetention";
 import {
   COMMUNITY_MODULES_KEY,
   type CommunityModulesSettings,
@@ -50,14 +51,17 @@ export async function fetchCommunityStats(): Promise<CommunityStats> {
   };
 }
 
-export async function fetchCommunityModules(): Promise<CommunityModulesSettings> {
+async function readStoredModules(): Promise<Record<string, unknown>> {
   const { data, error } = await supabase
     .from("site_settings")
     .select("value")
     .eq("key", COMMUNITY_MODULES_KEY)
     .maybeSingle();
   if (error) throw error;
-  const raw = (data?.value ?? {}) as Record<string, unknown>;
+  return (data?.value ?? {}) as Record<string, unknown>;
+}
+
+function toCommunityModules(raw: Record<string, unknown>): CommunityModulesSettings {
   return {
     chat_enabled: raw.chat_enabled !== false,
     connections_enabled: raw.connections_enabled !== false,
@@ -73,18 +77,24 @@ export async function fetchCommunityModules(): Promise<CommunityModulesSettings>
     clubs_enabled: raw.clubs_enabled === true,
     default_message_ttl_seconds:
       typeof raw.default_message_ttl_seconds === "number" ? raw.default_message_ttl_seconds : null,
+    attachment_retention_days: attachmentRetentionDays(raw.attachment_retention_days),
   };
+}
+
+export async function fetchCommunityModules(): Promise<CommunityModulesSettings> {
+  return toCommunityModules(await readStoredModules());
 }
 
 export async function updateCommunityModules(
   patch: Partial<CommunityModulesSettings>,
 ): Promise<CommunityModulesSettings> {
-  const current = await fetchCommunityModules();
-  const next: CommunityModulesSettings = { ...current, ...patch };
+  const stored = await readStoredModules();
+  const next = toCommunityModules({ ...stored, ...patch });
   const { error } = await supabase.from("site_settings").upsert(
     {
       key: COMMUNITY_MODULES_KEY,
-      value: toJson(next),
+      // `stored` na spodzie: klucz, którego ten ekran nie zna, zostaje w bazie.
+      value: toJson({ ...stored, ...next }),
     },
     { onConflict: "tenant_id,key" },
   );
@@ -94,82 +104,37 @@ export async function updateCommunityModules(
 
 // ------- Chat / conversations --------
 
-export type ConversationRow = Database["public"]["Tables"]["conversations"]["Row"];
-export type MessageRow = Database["public"]["Tables"]["messages"]["Row"];
+type AdminConversationRow =
+  Database["public"]["Functions"]["admin_list_conversations"]["Returns"][number];
 
-export interface ConversationListItem extends ConversationRow {
-  participants_count: number;
-  messages_count: number;
+/** Dane o rozmowie bez treści, tytułu i uczestników. Generator typów gubi NULL-e. */
+export type AdminConversation = Omit<
+  AdminConversationRow,
+  "last_message_at" | "message_ttl_seconds" | "total_count"
+> & {
+  last_message_at: string | null;
+  message_ttl_seconds: number | null;
+};
+
+export interface AdminConversationPage {
+  rows: AdminConversation[];
+  total: number;
 }
 
-export async function fetchAdminConversations(params: {
-  limit?: number;
-  search?: string;
-}): Promise<ConversationListItem[]> {
-  const limit = params.limit ?? 100;
-  const query = supabase
-    .from("conversations")
-    .select(
-      "id, tenant_id, kind, created_by, created_at, last_message_at, last_message_kind, last_message_preview, last_message_sender, direct_key, updated_at, message_ttl_seconds, title, theme, wallpaper, quick_emoji, description",
-    )
-    .order("last_message_at", { ascending: false, nullsFirst: false })
-    .limit(limit);
-  if (params.search && params.search.trim().length > 0) {
-    // Fraza idzie przez `escapeLike` tak samo jak w pozostałych wyszukiwarkach
-    // panelu (`postsListQuery.ts`, `admin.pages.tsx`). Bez tego `%` i `_`
-    // z wejścia są WILDCARDAMI wzorca, a nie szukanymi znakami: moderator
-    // szukający „100%" dostaje wynik szerszy niż fraza, a sama fraza „%"
-    // zwraca wszystkie rozmowy. Nawias i przecinek rozsypują dodatkowo parser
-    // filtra PostgREST.
-    query.ilike("last_message_preview", `%${escapeLike(params.search.trim())}%`);
-  }
-  const { data, error } = await query;
+export async function fetchAdminConversations({
+  page,
+  pageSize,
+}: {
+  page: number;
+  pageSize: number;
+}): Promise<AdminConversationPage> {
+  const { data, error } = await supabase.rpc("admin_list_conversations", {
+    p_limit: pageSize,
+    p_offset: (page - 1) * pageSize,
+  });
   if (error) throw error;
-  const ids = (data ?? []).map((c) => c.id);
-  if (ids.length === 0) return [];
-
-  const [participants, messages] = await Promise.all([
-    supabase.from("conversation_participants").select("conversation_id").in("conversation_id", ids),
-    supabase
-      .from("messages")
-      .select("conversation_id")
-      .in("conversation_id", ids)
-      .is("deleted_at", null),
-  ]);
-  const partMap = new Map<string, number>();
-  for (const row of participants.data ?? []) {
-    partMap.set(row.conversation_id, (partMap.get(row.conversation_id) ?? 0) + 1);
-  }
-  const msgMap = new Map<string, number>();
-  for (const row of messages.data ?? []) {
-    msgMap.set(row.conversation_id, (msgMap.get(row.conversation_id) ?? 0) + 1);
-  }
-  return (data ?? []).map((c) => ({
-    ...c,
-    participants_count: partMap.get(c.id) ?? 0,
-    messages_count: msgMap.get(c.id) ?? 0,
-  }));
-}
-
-export async function fetchConversationMessages(conversationId: string): Promise<MessageRow[]> {
-  const { data, error } = await supabase
-    .from("messages")
-    .select("*")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (error) throw error;
-  return data ?? [];
-}
-
-export async function deleteConversation(conversationId: string): Promise<void> {
-  const { error } = await supabase.from("conversations").delete().eq("id", conversationId);
-  if (error) throw error;
-}
-
-export async function softDeleteMessage(messageId: string): Promise<void> {
-  const { error } = await supabase.rpc("admin_soft_delete_message", { p_message_id: messageId });
-  if (error) throw error;
+  const rows = data ?? [];
+  return { rows, total: rows[0]?.total_count ?? 0 };
 }
 
 // Zadanie crona (EXECUTE tylko `service_role`) - przez funkcję serwerową za

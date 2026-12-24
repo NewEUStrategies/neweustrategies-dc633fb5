@@ -147,6 +147,12 @@ export function formatBytes(bytes: number, lang: "pl" | "en"): string {
   return `${rounded.replace(".", lang === "pl" ? "," : ".")} ${units[unit]}`;
 }
 
+/** Megabajty do licznika „18,4 z 50 MB". W górę, żeby 50,04 nie udawało 50. */
+export function megabytes(bytes: number, lang: "pl" | "en"): string {
+  const tenths = Math.ceil((bytes / (1024 * 1024)) * 10) / 10;
+  return String(tenths).replace(".", lang === "pl" ? "," : ".");
+}
+
 /**
  * Magazyn przyjmuje w ścieżce tylko ASCII, więc „Załącznik.pdf" trafia tam jako
  * „Zalacznik.pdf". Nazwę z polskimi znakami niesie wiadomość.
@@ -298,4 +304,16 @@ export function useAttachmentUrl(path: string | null): UseQueryResult<string> {
       return data.signedUrl;
     },
   });
+}
+
+/**
+ * Adres, który zapisuje plik pod jego prawdziwą nazwą. Sam atrybut `download` nie
+ * działa dla adresu z innej domeny: PDF otwierałby się w karcie, a zdjęcie
+ * dostawałoby nazwę z magazynu.
+ */
+export function attachmentDownloadUrl(url: string, name: string): string {
+  if (!/^https?:/i.test(url)) return url;
+  const target = new URL(url);
+  target.searchParams.set("download", name);
+  return target.href;
 }

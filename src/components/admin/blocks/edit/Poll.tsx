@@ -1,7 +1,8 @@
 // Blok "Ankieta" - wybór istniejącej ankiety Community do osadzenia w treści.
 // Ankiety tworzy się w /admin/community/polls; blok tylko wskazuje jedną po id.
 // Szkic (draft) można wybrać z wyprzedzeniem - publicznie wyrenderuje się
-// dopiero po otwarciu ankiety (widok publiczny filtruje open/closed).
+// dopiero po otwarciu ankiety (widok publiczny filtruje open/closed). Ankiet
+// klubowych nie ma na liście, bo blok i tak by ich nie pokazał.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Block } from "@/lib/blocks/types";
@@ -41,6 +42,7 @@ export function PollBlockEdit({ block, onChange }: Props) {
       const { data, error } = await supabase
         .from("polls")
         .select("id, question_pl, question_en, status")
+        .is("club_thread_id", null)
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;

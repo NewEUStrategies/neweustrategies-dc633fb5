@@ -53,6 +53,7 @@ import {
   useSetHideAvatar,
 } from "../useDiscoverable";
 import {
+  ADMIN_EXPERT_REQUEST_PAGE,
   expertRequestKeys,
   useAdminExpertRequests,
   useMyExpertRequestQuota,
@@ -284,7 +285,7 @@ describe("useMyExpertRequestQuota", () => {
       unlimited: false,
       direct: false,
     });
-    expect(h.rpc).toHaveBeenCalledWith("my_inmail_quota", undefined);
+    expect(h.rpc).toHaveBeenCalledWith("my_expert_request_quota", undefined);
   });
 
   it("wartości nieliczbowe schodzą na zero, a nie na NaN w interfejsie", async () => {
@@ -333,13 +334,13 @@ describe("useMyExpertRequests", () => {
 
     const sent = renderHook(() => useMyExpertRequests("sent"), { wrapper: wrapperFor(client) });
     await waitFor(() => expect(sent.result.current.isSuccess).toBe(true));
-    expect(h.rpc).toHaveBeenLastCalledWith("list_my_inmails", { p_box: "sent" });
+    expect(h.rpc).toHaveBeenLastCalledWith("list_my_expert_requests", { p_box: "sent" });
 
     const received = renderHook(() => useMyExpertRequests("received"), {
       wrapper: wrapperFor(client),
     });
     await waitFor(() => expect(received.result.current.isSuccess).toBe(true));
-    expect(h.rpc).toHaveBeenLastCalledWith("list_my_inmails", { p_box: "received" });
+    expect(h.rpc).toHaveBeenLastCalledWith("list_my_expert_requests", { p_box: "received" });
 
     expect(expertRequestKeys.my(CHAT_IDS.me, "sent")).not.toEqual(
       expertRequestKeys.my(CHAT_IDS.me, "received"),
@@ -357,13 +358,17 @@ describe("useMyExpertRequests", () => {
 });
 
 describe("useAdminExpertRequests", () => {
-  it("bez filtra statusu pyta o pierwsze 200 wierszy", async () => {
+  it("bez filtra statusu pyta o pierwszą stronę", async () => {
     h.rpc.mockImplementation(() => rpcOk([]));
     const { result } = renderHook(() => useAdminExpertRequests(), {
       wrapper: wrapperFor(makeClient()),
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(h.rpc).toHaveBeenCalledWith("admin_list_inmails", { p_limit: 200, p_offset: 0 });
+    expect(h.rpc).toHaveBeenCalledWith("admin_list_expert_requests", {
+      p_limit: ADMIN_EXPERT_REQUEST_PAGE,
+      p_offset: 0,
+    });
+    expect(result.current.hasNextPage).toBe(false);
   });
 
   it("filtr statusu dokłada argument, a klucz cache go rozróżnia", async () => {
@@ -372,12 +377,26 @@ describe("useAdminExpertRequests", () => {
       wrapper: wrapperFor(makeClient()),
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(h.rpc).toHaveBeenCalledWith("admin_list_inmails", {
-      p_limit: 200,
+    expect(h.rpc).toHaveBeenCalledWith("admin_list_expert_requests", {
+      p_limit: ADMIN_EXPERT_REQUEST_PAGE,
       p_offset: 0,
       p_status: "pending",
     });
     expect(expertRequestKeys.admin("pending")).not.toEqual(expertRequestKeys.admin(null));
+  });
+
+  it("następna strona zaczyna się za ostatnim wczytanym wierszem i kończy na `total_count`", async () => {
+    h.rpc.mockImplementation(() => rpcOk([{ id: "a", total_count: 2 }]));
+    const { result } = renderHook(() => useAdminExpertRequests(), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+    expect((h.rpc.mock.calls.at(-1)?.[1] as Record<string, unknown>).p_offset).toBe(1);
+    await waitFor(() => expect(result.current.hasNextPage).toBe(false));
   });
 });
 
@@ -468,7 +487,7 @@ describe("useResolveExpertRequest", () => {
     });
 
     const args = h.rpc.mock.calls.at(-1)?.[1] as Record<string, unknown>;
-    expect(args).toEqual({ p_inmail_id: "req-1", p_action: "approve" });
+    expect(args).toEqual({ p_request_id: "req-1", p_action: "approve" });
     expect("p_note" in args).toBe(false);
   });
 
@@ -490,18 +509,33 @@ describe("useResolveExpertRequest", () => {
     );
   });
 
-  it("obsługuje wszystkie cztery czasowniki decyzji", async () => {
+  it("obsługuje wszystkie trzy czasowniki decyzji", async () => {
     h.rpc.mockImplementation(() => rpcOk({ status: "ok" }));
     const { result } = renderHook(() => useResolveExpertRequest(), {
       wrapper: wrapperFor(makeClient()),
     });
 
-    for (const action of ["approve", "decline", "answered", "cancel"] as const) {
+    for (const action of ["approve", "decline", "cancel"] as const) {
       await act(async () => {
         await result.current.mutateAsync({ requestId: "req-1", action });
       });
       expect((h.rpc.mock.calls.at(-1)?.[1] as Record<string, unknown>).p_action).toBe(action);
     }
+  });
+
+  it("odmowa też odświeża skrzynki - rozstrzygnięte gdzie indziej zapytanie nie wisi dalej", async () => {
+    h.rpc.mockImplementation(() => rpcFail("expert_request: invalid status transition"));
+    const client = makeClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useResolveExpertRequest(), { wrapper: wrapperFor(client) });
+
+    await act(async () => {
+      result.current.mutate({ requestId: "req-1", action: "approve" });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toContain(
+      JSON.stringify(expertRequestKeys.all),
+    );
   });
 
   it("przyjęcie zwraca id rozmowy (ekspert otwiera wątek) i czyści CAŁY korzeń", async () => {

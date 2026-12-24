@@ -12,7 +12,7 @@
 //
 // Nie zapisujemy nic w Supabase i nie mieszamy się z realnymi wątkami -
 // wątek "bot" istnieje tylko po stronie klienta (id: DEMO_BOT_ID).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Bot, Images, Paperclip, SendHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import {
   type AttachmentKind,
 } from "@/lib/chat/attachments";
 import { usePeerProfiles } from "@/lib/chat/useConversations";
+import { useSendFlight } from "@/lib/chat/useSendFlight";
 import { useAuth } from "@/hooks/useAuth";
 import { useFieldAboveKeyboard } from "@/lib/react/useFieldAboveKeyboard";
 import { ChatAvatar } from "./ChatAvatar";
@@ -102,7 +103,9 @@ function demoReaction(messageId: string, userId: string, emoji: string): Reactio
 function botReply(input: string, t: (k: string) => string): string {
   const trimmed = input.trim();
   if (trimmed.length === 0) return t("chat.demoBot.replies.empty");
-  if (/^(cześć|hej|hello|hi|witaj)\b/i.test(trimmed)) return t("chat.demoBot.replies.greeting");
+  // Bez `\b`: w JS nie widzi granicy słowa po polskiej literze.
+  if (/^(cześć|hej|hello|hi|witaj)(?!\p{L})/iu.test(trimmed))
+    return t("chat.demoBot.replies.greeting");
   if (/\?\s*$/.test(trimmed)) return t("chat.demoBot.replies.question");
   return t("chat.demoBot.replies.echo").replace("{{msg}}", trimmed.slice(0, 240));
 }
@@ -156,7 +159,9 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
     ];
   });
   const [reactions, setReactions] = useState<ReadonlyMap<string, ReactionRow[]>>(new Map());
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  // Sam identyfikator: cytat usuniętej wiadomości ma pokazać nagrobek, nie treść.
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const replyTo = messages.find((message) => message.id === replyToId) ?? null;
   const [botTyping, setBotTyping] = useState(false);
   // Znaczniki "drugiej strony" - dokładnie te, z których realny czat liczy
   // ticki: dostarczenie i odczyt jako timestampy, nie flagi.
@@ -199,6 +204,14 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
     textareaRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // Pole rośnie z treścią, jak w prawdziwym oknie.
+  useLayoutEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    field.style.height = "0px";
+    field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+  }, [input]);
+
   // Reakcje: semantyka Messengera - ten sam emoji zdejmuje, inny podmienia.
   const handleReact = useCallback((message: ChatMessage, emoji: string, current: string | null) => {
     setReactions((prev) => {
@@ -212,7 +225,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
   }, []);
 
   const handleReply = useCallback((message: ChatMessage) => {
-    setReplyTo(message);
+    setReplyToId(message.id);
     textareaRef.current?.focus({ preventScroll: true });
   }, []);
 
@@ -270,12 +283,13 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, []);
 
+  const { layerRef, plan, flight } = useSendFlight();
+
   const send = useCallback(() => {
     const body = input.trim();
     const hasAttachment = !!staged;
     if ((body.length === 0 && !hasAttachment) || botTyping) return;
     const myId = nextId();
-    const replyToId = replyTo?.id ?? null;
     const attachmentExtra: Partial<ChatMessage> = staged
       ? {
           kind: staged.kind,
@@ -285,6 +299,12 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
           attachment_size: staged.file.size,
         }
       : {};
+    plan(myId, {
+      conversationId: DEMO_BOT_ID,
+      kind: staged?.kind ?? "text",
+      body,
+      files: staged ? [{ ...staged, id: myId, name: staged.file.name }] : undefined,
+    });
     setMessages((prev) => [
       ...prev,
       demoMessage(myId, ME_ID, body.length > 0 ? body : null, new Date().toISOString(), {
@@ -294,19 +314,20 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
       }),
     ]);
     setInput("");
-    setReplyTo(null);
+    setReplyToId(null);
     // Nie zwalniamy blob URL - dymek nadal go używa; zwolnimy przy unmount.
     setStaged(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
 
     // Pełny cykl potwierdzeń na timestampach, jak w realnym czacie:
     // zegar (pending) -> tick wysłano -> podwójny dostarczono -> kolorowy
-    // podwójny po odczycie.
+    // podwójny po odczycie. Kto odpisuje, ten już przeczytał.
     later(250, () => {
       setMessages((prev) => prev.map((m) => (m.id === myId ? { ...m, pending: false } : m)));
     });
+    later(450, () => setPeerDeliveredAt(new Date().toISOString()));
     later(650, () => {
-      setPeerDeliveredAt(new Date().toISOString());
+      setPeerReadAt(new Date().toISOString());
       setBotTyping(true);
     });
 
@@ -317,11 +338,9 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
       : botReply(body, t);
     const typingMs = Math.min(1400, 700 + reply.length * 12);
     later(650 + typingMs, () => {
-      const now = new Date().toISOString();
-      setPeerReadAt(now);
       setMessages((prev) => [
         ...prev,
-        demoMessage(nextId(), BOT_USER_ID, reply, now, {
+        demoMessage(nextId(), BOT_USER_ID, reply, new Date().toISOString(), {
           reply_to_id: replyToId ? myId : null,
         }),
       ]);
@@ -337,12 +356,12 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
         });
       }
     });
-  }, [input, staged, botTyping, replyTo, nextId, later, t]);
+  }, [input, staged, botTyping, replyToId, nextId, later, plan, t]);
 
   const replyAuthor = replyTo ? (replyTo.sender_id === ME_ID ? t("chat.you") : botName) : null;
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-background">
+    <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
       {/* Header: 1:1 z nagłówkiem realnego ChatWindow (paddingi, rozmiary,
           typografia), plus jasny "Demo" badge przy nazwie. */}
       <header className="flex items-center gap-2.5 border-b border-border/60 bg-card/80 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/70">
@@ -350,7 +369,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
           <button
             type="button"
             onClick={onBack}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.back")}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -382,7 +401,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
         <button
           type="button"
           onClick={() => setMediaHistoryOpen(true)}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           aria-label={t("chat.mediaHistory.open")}
           title={t("chat.mediaHistory.open")}
         >
@@ -412,7 +431,6 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
           peerAvatarUrl={botAvatarUrl}
           typingNames={[botName]}
           typingAvatarUrl={botAvatarUrl}
-          myAvatarUrl={myAvatarUrl}
           senderProfiles={senderProfiles}
           peerLastReadAt={peerReadAt}
           peerLastDeliveredAt={peerDeliveredAt}
@@ -425,6 +443,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
           onEdit={noop}
           onDelete={handleDelete}
           onDiscardFailed={noop}
+          flight={flight}
           canEdit={never}
         />
       </ChatSurfaceBoundary>
@@ -444,8 +463,8 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             </div>
             <button
               type="button"
-              onClick={() => setReplyTo(null)}
-              className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              onClick={() => setReplyToId(null)}
+              className="flex shrink-0 items-center justify-center rounded-[6px] p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t("chat.close")}
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -454,20 +473,24 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
         )}
         {staged && (
           <div className="mb-1.5 flex items-center gap-2 rounded-[6px] border border-border/60 bg-muted/40 px-2 py-1.5">
-            {staged.kind === "image" ? (
-              <img
-                src={staged.previewUrl}
-                alt={staged.file.name}
-                className="h-10 w-10 shrink-0 rounded-[4px] object-cover"
-              />
-            ) : (
-              <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-background text-muted-foreground"
-                aria-hidden
-              >
-                <Paperclip className="h-4 w-4" />
-              </span>
-            )}
+            <div className="shrink-0">
+              {staged.kind === "image" ? (
+                <img
+                  data-staged
+                  src={staged.previewUrl}
+                  alt={staged.file.name}
+                  className="h-10 w-10 rounded-[4px] object-cover"
+                />
+              ) : (
+                <span
+                  data-staged
+                  className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-background text-muted-foreground"
+                  aria-hidden
+                >
+                  <Paperclip className="h-4 w-4" />
+                </span>
+              )}
+            </div>
             <div className="min-w-0 flex-1 text-[11px]">
               <span className="block truncate font-medium text-foreground">{staged.file.name}</span>
               <span className="block text-muted-foreground">
@@ -477,7 +500,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             <button
               type="button"
               onClick={clearStaged}
-              className="flex shrink-0 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              className="flex shrink-0 items-center justify-center rounded-[6px] p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t("chat.close")}
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -489,7 +512,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             e.preventDefault();
             send();
           }}
-          className="group/composer relative flex min-h-12 w-full items-end gap-1.5 rounded-2xl border border-input/70 bg-background/80 px-2 py-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-sm transition-all focus-within:border-ring focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_28px_-12px_color-mix(in_oklab,var(--ring)_45%,transparent)]"
+          className="flex w-full items-end gap-1.5 rounded-[6px] border border-input bg-card px-2 py-1.5 transition-colors has-[textarea:focus-visible]:border-muted-foreground"
         >
           <input
             ref={fileInputRef}
@@ -504,13 +527,11 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={botTyping}
-            className="group/attach relative mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            title={t("chat.attach")}
             aria-label={t("chat.attach")}
           >
-            <Paperclip className="h-[18px] w-[18px]" aria-hidden />
-            <span className="pointer-events-none absolute -top-9 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[10px] font-medium text-popover-foreground shadow-md group-hover/attach:block">
-              {t("chat.attach")}
-            </span>
+            <Paperclip className="h-4 w-4" aria-hidden />
           </button>
           <textarea
             data-chat-composer-input
@@ -533,7 +554,7 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
                 send();
               } else if (e.key === "Escape" && replyTo) {
                 e.preventDefault();
-                setReplyTo(null);
+                setReplyToId(null);
               } else if (e.key === "Escape" && staged) {
                 e.preventDefault();
                 clearStaged();
@@ -544,20 +565,28 @@ export function DemoBotChat({ lang, onBack }: DemoBotChatProps) {
               staged ? t("chat.attachmentCaptionPlaceholder") : t("chat.inputPlaceholder")
             }
             aria-label={t("chat.inputPlaceholder")}
-            className="max-h-[140px] min-h-[36px] w-full min-w-0 flex-1 resize-none self-center border-0 bg-transparent px-1 py-1.5 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus-visible:ring-0"
+            className="max-h-[120px] min-h-8 w-full min-w-0 flex-1 resize-none self-center border-0! bg-transparent! px-1 py-1 leading-relaxed shadow-none! outline-none! placeholder:text-muted-foreground"
             maxLength={500}
           />
           <button
             type="submit"
             disabled={(input.trim().length === 0 && !staged) || botTyping}
-            className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-all hover:brightness-110 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--chat-user-to)] text-[color:var(--chat-user-foreground)] transition-opacity hover:opacity-90 disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label={t("chat.send")}
             title={t("chat.send")}
           >
-            <SendHorizontal className="h-[18px] w-[18px]" aria-hidden />
+            <SendHorizontal className="h-4 w-4" aria-hidden />
           </button>
         </form>
       </div>
+
+      {/* Wysłana wiadomość leci z pola do wątku nad oboma, jak w prawdziwym oknie. */}
+      <div
+        ref={layerRef}
+        aria-hidden
+        inert
+        className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+      />
     </div>
   );
 }

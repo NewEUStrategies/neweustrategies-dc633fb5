@@ -1,8 +1,10 @@
 // Lekki magazyn zminimalizowanych rozmów (bez zapytań do serwera).
-// Trzymamy tylko identyfikator i nazwę zapamiętaną w chwili minimalizacji,
-// żeby pasek doku mógł narysować "pigułki" bez dociągania profili.
-// Zapis w sessionStorage - wraca po odświeżeniu, nie zostaje na zawsze.
+// Trzymamy identyfikator i nazwę z chwili minimalizacji, żeby pasek doku mógł
+// narysować "pigułki", zanim wczyta się lista rozmów.
+// Zapis w sessionStorage pod kluczem konta: wraca po odświeżeniu, a następna
+// osoba w tej samej karcie nie zobaczy cudzych nazw.
 import { useSyncExternalStore } from "react";
+import { activeUserId, onActiveUserChange } from "@/integrations/supabase/activeUser";
 
 export interface MinimizedChat {
   id: string;
@@ -17,7 +19,7 @@ export const MINIMIZED_VISIBLE_LIMIT = 2;
 /** Mobile: maksymalna liczba osobnych dymków rozmów nad dolnym paskiem. */
 export const MOBILE_MINIMIZED_VISIBLE_LIMIT = 3;
 
-const STORAGE_KEY = "nes.chat.minimized";
+const storageKey = (uid: string): string => `nes.chat.minimized.${uid}`;
 
 interface StoreState {
   minimized: MinimizedChat[];
@@ -25,88 +27,88 @@ interface StoreState {
   requested: string | null;
 }
 
-let state: StoreState = { minimized: [], requested: null };
-let hydrated = false;
+const EMPTY: StoreState = { minimized: [], requested: null };
+
+let owner: string | null = null;
+let state: StoreState = EMPTY;
 const listeners = new Set<() => void>();
 
-const emit = () => {
-  for (const listener of listeners) listener();
-};
+function isMinimizedChat(item: unknown): item is MinimizedChat {
+  if (typeof item !== "object" || item === null) return false;
+  const { id, name, avatarUrl } = item as Partial<Record<keyof MinimizedChat, unknown>>;
+  return (
+    typeof id === "string" &&
+    typeof name === "string" &&
+    (avatarUrl === undefined || avatarUrl === null || typeof avatarUrl === "string")
+  );
+}
 
-function persist(): void {
-  if (typeof window === "undefined") return;
+function load(uid: string): MinimizedChat[] {
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state.minimized));
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(storageKey(uid)) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter(isMinimizedChat) : [];
   } catch {
-    // brak dostępu do sessionStorage nie może psuć czatu
+    // uszkodzony wpis albo brak dostępu do sessionStorage nie może psuć czatu
+    return [];
   }
 }
 
-function hydrate(): void {
-  if (hydrated || typeof window === "undefined") return;
-  hydrated = true;
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return;
-    const items = parsed.filter(
-      (item): item is MinimizedChat =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as MinimizedChat).id === "string" &&
-        typeof (item as MinimizedChat).name === "string" &&
-        ((item as MinimizedChat).avatarUrl === undefined ||
-          (item as MinimizedChat).avatarUrl === null ||
-          typeof (item as MinimizedChat).avatarUrl === "string"),
-    );
-    if (items.length > 0) state = { ...state, minimized: items };
-  } catch {
-    // uszkodzony wpis ignorujemy
+/** Zmiana konta podmienia całą zawartość przy pierwszym odczycie. */
+function current(): StoreState {
+  const uid = activeUserId();
+  if (uid !== owner) {
+    owner = uid;
+    state = uid ? { ...EMPTY, minimized: load(uid) } : EMPTY;
   }
+  return state;
 }
 
-const setState = (next: StoreState): void => {
+function setState(next: StoreState): void {
   state = next;
-  persist();
-  emit();
-};
+  if (owner) {
+    try {
+      const key = storageKey(owner);
+      if (state.minimized.length === 0) window.sessionStorage.removeItem(key);
+      else window.sessionStorage.setItem(key, JSON.stringify(state.minimized));
+    } catch {
+      // brak dostępu do sessionStorage nie może psuć czatu
+    }
+  }
+  for (const listener of listeners) listener();
+}
+
+const without = (id: string): MinimizedChat[] =>
+  current().minimized.filter((item) => item.id !== id);
 
 export const minimizedChatsStore = {
   subscribe(listener: () => void): () => void {
-    hydrate();
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    const stopWatchingUser = onActiveUserChange(listener);
+    return () => {
+      listeners.delete(listener);
+      stopWatchingUser();
+    };
   },
-  getSnapshot(): StoreState {
-    hydrate();
-    return state;
-  },
-  getServerSnapshot(): StoreState {
-    return { minimized: [], requested: null };
-  },
+  getSnapshot: current,
+  getServerSnapshot: (): StoreState => EMPTY,
   minimize(chat: MinimizedChat): void {
-    const without = state.minimized.filter((item) => item.id !== chat.id);
-    setState({ minimized: [chat, ...without], requested: null });
+    setState({ minimized: [chat, ...without(chat.id)], requested: null });
   },
   /** Zdejmuje z paska i prosi skrzynkę o otwarcie tej rozmowy. */
   restore(id: string): void {
-    setState({
-      minimized: state.minimized.filter((item) => item.id !== id),
-      requested: id,
-    });
+    setState({ minimized: without(id), requested: id });
   },
   remove(id: string): void {
-    setState({ ...state, minimized: state.minimized.filter((item) => item.id !== id) });
+    setState({ ...current(), minimized: without(id) });
   },
   clearRequest(): void {
-    if (state.requested === null) return;
+    if (current().requested === null) return;
     setState({ ...state, requested: null });
   },
-  /** Wyłącznie do testów. */
+  /** Wylogowanie: pasek bez śladu po rozmowach tego konta. */
   reset(): void {
-    hydrated = true;
-    setState({ minimized: [], requested: null });
+    current();
+    setState(EMPTY);
   },
 };
 

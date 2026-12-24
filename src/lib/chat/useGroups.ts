@@ -1,8 +1,6 @@
-// Group conversation ("kręgi") mutations - thin wrappers over the SECURITY
-// DEFINER RPCs from 20260713094000_group_conversations.sql. All enforcement
-// (tenant scoping, block pairs, allow_messages_from privacy, 49-member cap,
-// owner-only management, owner hand-off on leave) happens server-side; the
-// client only relays intent and refreshes the conversations cache.
+// Zmiany w kręgu (rozmowie grupowej). Uprawnienia, blokady, ustawienia
+// prywatności i limit osób sprawdza baza; klient przekazuje intencję
+// i odświeża listę rozmów.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,23 +12,41 @@ function useInvalidateConversations() {
   return () => void qc.invalidateQueries({ queryKey: chatKeys.conversations(user?.id) });
 }
 
-/** Create a circle; resolves to the new conversation id. */
+/** Ile osób jest w kręgu; `null`, gdy nie udało się tego sprawdzić. */
+async function countMembers(conversationId: string): Promise<number | null> {
+  const { data, error } = await supabase.rpc("my_conversation_members", {
+    p_conversation_ids: [conversationId],
+  });
+  const members = data?.[0]?.members;
+  return !error && Array.isArray(members) ? members.length : null;
+}
+
+export interface CreatedGroup {
+  conversationId: string;
+  /** Baza pomija osoby, których nie wolno dodać, i nie mówi kogo - tylko tyle wiemy. */
+  someSkipped: boolean;
+}
+
 export function useCreateGroup() {
   const invalidate = useInvalidateConversations();
   return useMutation({
-    mutationFn: async (args: { title: string; memberIds: string[] }): Promise<string> => {
+    mutationFn: async (args: { title: string; memberIds: string[] }): Promise<CreatedGroup> => {
       const { data, error } = await supabase.rpc("create_group_conversation", {
         p_title: args.title,
         p_member_ids: args.memberIds,
       });
       if (error) throw error;
-      return data;
+      const members = await countMembers(data);
+      return {
+        conversationId: data,
+        someSkipped: members !== null && members < args.memberIds.length + 1,
+      };
     },
     onSuccess: invalidate,
   });
 }
 
-/** Owner-only: invite more members (server filters ineligible candidates). */
+/** Tylko właściciel; oddaje liczbę osób, które naprawdę dołączyły. */
 export function useAddGroupMembers() {
   const invalidate = useInvalidateConversations();
   return useMutation({
@@ -46,7 +62,23 @@ export function useAddGroupMembers() {
   });
 }
 
-/** Leave the circle (last member out deletes it; owner hands off first). */
+/** Tylko właściciel. */
+export function useRemoveGroupMember() {
+  const invalidate = useInvalidateConversations();
+  return useMutation({
+    mutationFn: async (args: { conversationId: string; userId: string }) => {
+      const { error } = await supabase.rpc("remove_group_member", {
+        p_conversation_id: args.conversationId,
+        p_user_id: args.userId,
+      });
+      if (error) throw error;
+    },
+    // Także po odmowie: „tej osoby nie ma już w kręgu" znaczy, że lista jest nieaktualna.
+    onSettled: invalidate,
+  });
+}
+
+/** Ostatnia wychodząca osoba zamyka krąg; właściciel przekazuje rolę najstarszemu członkowi. */
 export function useLeaveGroup() {
   const invalidate = useInvalidateConversations();
   return useMutation({
@@ -60,7 +92,7 @@ export function useLeaveGroup() {
   });
 }
 
-/** Owner-only: rename the circle (2-80 chars, server-validated). */
+/** Tylko właściciel. */
 export function useRenameGroup() {
   const invalidate = useInvalidateConversations();
   return useMutation({

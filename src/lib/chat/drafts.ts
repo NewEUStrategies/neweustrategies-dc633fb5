@@ -12,13 +12,16 @@
 //  - Writes are debounced; entries are pruned by age and count so the map
 //    can't grow unboundedly.
 //  - Storage failures (quota, privacy mode) degrade to in-memory drafts.
+import { activeUserId, onActiveUserChange } from "@/integrations/supabase/activeUser";
 
 export interface ChatDraft {
   readonly text: string;
   readonly updatedAt: number;
 }
 
-const MAX_DRAFT_LENGTH = 8000; // mirrors MAX_BODY_LENGTH in the composer
+// Above the message limit on purpose: the composer keeps over-long text and
+// asks to shorten it, so the draft must not cut it. Only guards storage.
+const MAX_DRAFT_LENGTH = 32_000;
 const MAX_DRAFTS = 50;
 const MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 const WRITE_DEBOUNCE_MS = 400;
@@ -29,6 +32,8 @@ let currentUid: string | null = null;
 let drafts: DraftMap = new Map();
 const listeners = new Set<() => void>();
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
+/** Konto po wylogowaniu: zamykane pola rozmów oddają jeszcze swój tekst, ale już nie do zapisu. */
+let signedOutUid: string | null = null;
 
 function storageKey(uid: string): string {
   return `nes.chat.drafts.${uid}`;
@@ -71,7 +76,7 @@ function writeNow(): void {
     clearTimeout(writeTimer);
     writeTimer = null;
   }
-  if (!currentUid) return;
+  if (!currentUid || currentUid === signedOutUid) return;
   try {
     const pruned = pruneDrafts([...drafts], Date.now());
     drafts = new Map(pruned);
@@ -108,6 +113,43 @@ function notify(): void {
   for (const fn of [...listeners]) fn();
 }
 
+function forgetInMemory(uid: string): void {
+  signedOutUid = uid;
+  if (currentUid !== uid) return;
+  if (writeTimer) {
+    clearTimeout(writeTimer);
+    writeTimer = null;
+  }
+  currentUid = null;
+  drafts = new Map();
+  notify();
+}
+
+/** Wylogowanie: szkice znikają z tej przeglądarki, także z pozostałych kart. */
+export function clearDrafts(uid: string): void {
+  forgetInMemory(uid);
+  try {
+    localStorage.removeItem(storageKey(uid));
+  } catch {
+    // Bez dostępu do magazynu nie było też czego zapisać.
+  }
+}
+
+// Sam koniec sesji niczego nie zwalnia: pola rozmów zamykają się dopiero po nim.
+onActiveUserChange(() => {
+  if (activeUserId() !== null) signedOutUid = null;
+});
+
+if (typeof window !== "undefined") {
+  // Cały wpis usuwa tylko wylogowanie. Bez tego inna karta odtworzyłaby szkice
+  // ze swojej pamięci przy zamknięciu.
+  window.addEventListener("storage", ({ key, newValue }) => {
+    if (currentUid && key === storageKey(currentUid) && newValue === null) {
+      forgetInMemory(currentUid);
+    }
+  });
+}
+
 /** Lazily binds the store to a user; an account switch swaps the whole map. */
 function ensureUser(uid: string): void {
   if (currentUid === uid) return;
@@ -129,6 +171,7 @@ export function getDraft(uid: string, conversationId: string): string {
 }
 
 export function setDraft(uid: string, conversationId: string, text: string): void {
+  if (uid === signedOutUid) return;
   ensureUser(uid);
   const trimmed = text.slice(0, MAX_DRAFT_LENGTH);
   const existing = drafts.get(conversationId)?.text ?? "";
@@ -192,6 +235,7 @@ export function __resetDraftsForTests(): void {
     writeTimer = null;
   }
   currentUid = null;
+  signedOutUid = null;
   drafts = new Map();
   listeners.clear();
   outsideListeners.clear();

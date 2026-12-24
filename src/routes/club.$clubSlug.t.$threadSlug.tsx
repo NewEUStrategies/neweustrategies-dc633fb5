@@ -793,7 +793,11 @@ function ClubThreadView() {
           <Suspense fallback={null}>
             <ClubThreadExpertsPanel
               threadId={thread.id}
-              canAsk={thread.can_reply}
+              canAsk={
+                thread.can_reply &&
+                thread.locked_at === null &&
+                ["open", "resolved", "dormant"].includes(thread.status)
+              }
               className="mt-4"
             />
           </Suspense>

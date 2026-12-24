@@ -1,44 +1,22 @@
 // Trasa `/admin/expert-requests` ZAMONTOWANA - przegląd i rozstrzyganie
-// „Zapytań do eksperta" obszaru roboczego. Do dziś: 0 z 17 linii, martwe
-// `AdminExpertRequests` i `act` - żaden test nie montował tej trasy.
+// „Zapytań do eksperta" całej organizacji.
 //
-// SZEŚĆ REGUŁ, KTÓRYCH ZŁAMANIE KOSZTUJE:
+// REGUŁY, KTÓRYCH ZŁAMANIE KOSZTUJE:
 //
-//   1. NAGŁÓWKI KOLUMN NAZYWAJĄ KOLUMNY. Kolumna statusu była podpisana
-//      `t("expertRequest.status.pending")` - czyli „Oczekuje"/„Pending", nazwą
-//      JEDNEGO ze statusów, nad wierszami „Zatwierdzone" i „Odrzucone".
-//      Kolumna akcji miała twardy napis „-" (czytnik ekranu: „minus").
-//      NAPRAWIONE: status bierze istniejącą etykietę wymiaru
-//      `expertRequest.admin.filter` („Status" - ta sama, co nad filtrem),
-//      akcje - nowy klucz `expertRequest.admin.columnActions` (PL i EN).
-//   2. FILTR STARTUJE OD OCZEKUJĄCYCH, „WSZYSTKIE" NIE ZAWĘŻA. Panel jest
-//      kolejką pracy; „wszystkie" wysłane jako `p_status: "all"` dałoby pustą
-//      listę (takiego statusu nie ma), a nie pełną.
-//   3. AKCJA IDZIE DO RPC Z WŁAŚCIWĄ NAZWĄ I ID WIERSZA. `approve` otwiera
-//      bezpośrednią konwersację, `decline` kończy zapytanie - zamiana to
-//      rozmowa otwarta z kimś, komu odmówiono.
-//   4. TOAST SUKCESU MÓWI STATUSEM, NIE NAZWĄ AKCJI. Zapas na brak `status`
-//      w odpowiedzi brał goły `action` - `expertRequest.status.approve` nie
-//      istnieje w słowniku, więc toast pokazywał surowy klucz. NAPRAWIONE
-//      mapą akcja -> status docelowy.
-//   5. ODMOWA SERWERA TO KLUCZ Z `expertRequestErrorI18nKey`, nie surowy
-//      komunikat Postgresa (z nazwami funkcji i tabel).
-//   6. ROZSTRZYGANIE W LOCIE BLOKUJE PRZYCISKI. Drugi klik w „Otwórz rozmowę"
-//      wysyłał drugie RPC, które padało na „invalid status transition" - toast
-//      błędu tuż po toaście sukcesu. NAPRAWIONE (`disabled` na czas mutacji).
-//
-// Oraz dostępność filtra: `<label>` nie był powiązany z listą wyboru, więc
-// lista nie miała dostępnej nazwy. NAPRAWIONE (`htmlFor` + `id` z `useId`).
-//
-// TYTUŁ W `head()` JEST TWARDY PO POLSKU - i tak zostaje: to konwencja
-// tras panelu (ponad sto plików `admin.*.tsx` ma literał w `head()`), a panel
-// i tak jest `noindex`. Przypinamy tylko `noindex, nofollow`.
+//   1. Wiersz mówi, kto pisze do kogo, a nagłówki nazywają kolumny.
+//   2. Filtr startuje od oczekujących; „Wszystkie" nie zawęża (statusu „all"
+//      nie ma, więc dałby pustą listę).
+//   3. Licznik mówi, ile jest zapytań w bazie, a nie ile wczytał panel.
+//   4. Przyjęcie działa od razu, odrzucenie pyta o potwierdzenie i powód, bo
+//      nadawca nie odzyska zapytania.
+//   5. Odmowa serwera to zdanie ze słownika, nie komunikat Postgresa, a brak
+//      uprawnień nie wygląda jak pusta lista.
+//   6. Decyzja w locie blokuje przyciski.
 //
 // CZEGO ŚWIADOMIE NIE DUBLUJE.
 // - KSZTAŁTU ARGUMENTÓW RPC W HAKACH (`p_limit`, `p_offset`, `p_note`):
 //   `src/lib/chat/__tests__/chatPrivacyHooks.test.tsx`. Tu haki biegną
-//   PRAWDZIWE (atrapowany jest tylko `supabase.rpc`), więc dowodzimy tego, co
-//   panel do nich wkłada.
+//   PRAWDZIWE (atrapowany jest tylko `supabase.rpc`).
 // - TABELI DOPASOWAŃ BŁĘDÓW: `src/lib/chat/__tests__/expertRequestErrors.test.ts`.
 // - AUTORYZACJI: rozstrzyga `resolve_expert_request` (SECURITY DEFINER,
 //   odbiorca albo superadmin), a wejście do panelu - layout `/admin`.
@@ -49,7 +27,7 @@ import type { SupabaseRpcStub } from "@/test/supabase/rpc";
 const h = vi.hoisted(() => ({
   /** Atrapa `supabase.rpc`; wstrzykiwana z fabryki `vi.mock`. */
   rpc: null as SupabaseRpcStub | null,
-  /** Wiersze `expert_inmails` oddawane przez listę panelu. */
+  /** Wiersze oddawane przez listę panelu. */
   rows: [] as Record<string, unknown>[],
   /** Czy rozstrzygnięcie ma WISIEĆ (dowód blokady przycisków). */
   hangResolve: false,
@@ -68,7 +46,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   /** Wiszące rozstrzygnięcie: wywołanie JEST zapisane, odpowiedź nie wraca. */
   const rpc = (name: string, args?: Record<string, unknown>) => {
     const answer = stub.rpc(name, args);
-    if (h.hangResolve && name === "resolve_expert_inmail") return new Promise(() => {});
+    if (h.hangResolve && name === "resolve_expert_request") return new Promise(() => {});
     return answer;
   };
   return { supabase: { rpc } };
@@ -82,11 +60,13 @@ vi.mock("@/components/ui/select", async () => {
 
 import "@/test/i18nReal";
 import i18n from "@/lib/i18n";
+import { expertRequestPl } from "@/lib/i18n-expert-request";
 import { expertRequestErrorI18nKey } from "@/lib/chat/expertRequestErrors";
 import { renderRoute, routeMeta } from "@/test/routeHarness";
 import { Route as AdminExpertRequestsRoute } from "@/routes/admin.expert-requests";
 
 const PATH = "/admin/expert-requests";
+const pl = expertRequestPl.expertRequest;
 const REQUEST_ID = "00000000-0000-4000-8000-0000000000a1";
 
 /** Wiersz zapytania. Tematy i uzasadnienia WYMYŚLONE (RODO w fixtures). */
@@ -95,7 +75,11 @@ function request(patch: Record<string, unknown> = {}): Record<string, unknown> {
     id: REQUEST_ID,
     subject: "Sankcje wtórne a handel z Azją Centralną",
     reason: "Przygotowuję analizę dla zespołu regionalnego.",
+    sender_name: "Jan Pytający",
+    recipient_name: "Anna Ekspertka",
+    decline_reason: null,
     status: "pending",
+    total_count: 1,
     ...patch,
   };
 }
@@ -105,13 +89,13 @@ function rpc(): SupabaseRpcStub {
   return h.rpc;
 }
 
-const listCalls = () => rpc().callsFor("admin_list_inmails");
-const resolveCalls = () => rpc().callsFor("resolve_expert_inmail");
+const listCalls = () => rpc().callsFor("admin_list_expert_requests");
+const resolveCalls = () => rpc().callsFor("resolve_expert_request");
 
 /** Plan odpowiedzi rozstrzygnięcia: dane albo odmowa serwera. */
 function planResolve(answer: { data: unknown } | { error: string }) {
-  if ("error" in answer) rpc().setError("resolve_expert_inmail", answer.error);
-  else rpc().setData("resolve_expert_inmail", answer.data);
+  if ("error" in answer) rpc().setError("resolve_expert_request", answer.error);
+  else rpc().setData("resolve_expert_request", answer.data);
 }
 
 async function mount() {
@@ -137,7 +121,7 @@ beforeEach(async () => {
   rpc().reset();
   h.rows = [request()];
   h.hangResolve = false;
-  rpc().setResponse("admin_list_inmails", () => ({ data: h.rows, error: null }));
+  rpc().setResponse("admin_list_expert_requests", () => ({ data: h.rows, error: null }));
   planResolve({ data: { status: "approved", conversation_id: "c1" } });
 });
 
@@ -147,27 +131,35 @@ afterEach(async () => {
 });
 
 describe("admin.expert-requests - tabela", () => {
-  it("nagłówek kolumny statusu to „Status”, a kolumna akcji ma nazwę zamiast dywizu", async () => {
-    // REGUŁA 1 (regresja). Przed naprawą: „Temat rozmowy | Oczekuje | -".
+  it.each([
+    ["pl", ["Nadawca i odbiorca", "Temat rozmowy", "Status", "Akcje"]],
+    ["en", ["Sender and recipient", "Subject", "Status", "Actions"]],
+  ])("nagłówki kolumn nazywają kolumny (%s)", async (language, expected) => {
+    await i18n.changeLanguage(language);
     await mount();
     await screen.findByText("Sankcje wtórne a handel z Azją Centralną");
 
     const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(headers).toEqual(["Temat rozmowy", "Status", "Akcje"]);
+    expect(headers).toEqual(expected);
   });
 
-  it("po angielsku nagłówki też są angielskie", async () => {
-    await i18n.changeLanguage("en");
+  it("wiersz mówi, kto pisze do kogo, także gdy konta już nie ma", async () => {
+    h.rows = [request({ recipient_name: null })];
     await mount();
     await screen.findByText("Sankcje wtórne a handel z Azją Centralną");
 
-    const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(headers).toEqual(["Subject", "Status", "Actions"]);
+    const row = rowOf("Sankcje wtórne a handel z Azją Centralną");
+    expect(row).toHaveTextContent(`${pl.inbox.from} Jan Pytający`);
+    expect(row).toHaveTextContent(`${pl.inbox.to} ${pl.unknownPerson}`);
+  });
+
+  it("odrzucone zapytanie pokazuje powód", async () => {
+    h.rows = [request({ status: "declined", decline_reason: "To temat dla innego zespołu." })];
+    await mount();
+    expect(await screen.findByText(/To temat dla innego zespołu/)).toBeVisible();
   });
 
   it("przyciski rozstrzygnięcia są TYLKO przy oczekujących zapytaniach", async () => {
-    // Zapytanie zatwierdzone ma już konwersację - „Odrzuć" przy nim byłby
-    // obietnicą przejścia, które serwer odrzuci jako niedozwolone.
     h.rows = [
       request(),
       request({ id: "r2", subject: "Taryfy CBAM w praktyce", status: "approved" }),
@@ -176,7 +168,7 @@ describe("admin.expert-requests - tabela", () => {
     await screen.findByText("Taryfy CBAM w praktyce");
 
     expect(within(rowOf("Taryfy CBAM w praktyce")).queryAllByRole("button")).toEqual([]);
-    expect(within(rowOf("Taryfy CBAM w praktyce")).getByText("Zatwierdzone")).toBeVisible();
+    expect(within(rowOf("Taryfy CBAM w praktyce")).getByText(pl.status.approved)).toBeVisible();
     expect(
       within(rowOf("Sankcje wtórne a handel z Azją Centralną")).getAllByRole("button"),
     ).toHaveLength(2);
@@ -186,15 +178,47 @@ describe("admin.expert-requests - tabela", () => {
     h.rows = [];
     await mount();
 
-    expect(await screen.findByText("Brak wiadomości w tej skrzynce.")).toBeInTheDocument();
-    expect(screen.getByText("Łącznie: 0")).toBeInTheDocument();
+    expect(await screen.findByText(pl.admin.empty)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      i18n.t("expertRequest.admin.countTotal", { count: 0 }),
+    );
   });
 
-  it("licznik liczy wiersze, które oddał serwer", async () => {
-    h.rows = [request(), request({ id: "r2", subject: "Taryfy CBAM w praktyce" })];
+  it("licznik mówi, ile jest zapytań w bazie, a dalsze strony dochodzą na żądanie", async () => {
+    h.rows = [request({ total_count: 2 })];
+    await mount();
+    expect(
+      await screen.findByText(i18n.t("expertRequest.admin.countTotal", { count: 2 })),
+    ).toBeVisible();
+
+    h.rows = [request({ id: "r2", subject: "Taryfy CBAM w praktyce", total_count: 2 })];
+    fireEvent.click(screen.getByRole("button", { name: pl.admin.loadMore }));
+
+    expect(await screen.findByText("Taryfy CBAM w praktyce")).toBeVisible();
+    expect(listCalls().at(-1)?.arg("p_offset")).toBe(1);
+    expect(screen.getByText("Sankcje wtórne a handel z Azją Centralną")).toBeVisible();
+    expect(screen.queryByRole("button", { name: pl.admin.loadMore })).toBeNull();
+  });
+
+  it("brak uprawnień mówi o uprawnieniach i nie proponuje ponowienia", async () => {
+    rpc().setError("admin_list_expert_requests", "expert_request: forbidden");
     await mount();
 
-    expect(await screen.findByText("Łącznie: 2")).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(pl.error.forbidden);
+    expect(within(alert).queryByRole("button")).toBeNull();
+    expect(screen.queryByText(pl.admin.empty)).toBeNull();
+  });
+
+  it("awaria odczytu daje się ponowić", async () => {
+    rpc().setError("admin_list_expert_requests", "Failed to fetch");
+    await mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(pl.box.loadError);
+
+    rpc().setResponse("admin_list_expert_requests", () => ({ data: h.rows, error: null }));
+    fireEvent.click(within(alert).getByRole("button", { name: pl.box.retry }));
+    expect(await screen.findByText("Sankcje wtórne a handel z Azją Centralną")).toBeVisible();
   });
 });
 
@@ -223,8 +247,6 @@ describe("admin.expert-requests - filtr statusu", () => {
   });
 
   it("lista wyboru ma dostępną nazwę z etykiety i komplet statusów", async () => {
-    // Bez powiązania `<label for>` lista była dla czytnika ekranu bezimienna
-    // (`getByLabelText` nie znajdował jej wcale).
     await mount();
     const filter = screen.getByLabelText("Status");
 
@@ -234,59 +256,70 @@ describe("admin.expert-requests - filtr statusu", () => {
 });
 
 describe("admin.expert-requests - rozstrzyganie", () => {
-  const approve = () => screen.getByRole("button", { name: "Otwórz rozmowę" });
-  const decline = () => screen.getByRole("button", { name: "Odrzuć" });
+  const approve = () => screen.getByRole("button", { name: pl.admin.approve });
+  const decline = () => screen.getByRole("button", { name: pl.actions.decline });
 
-  it("akceptacja woła RPC z `approve` i id wiersza, a toast mówi statusem z odpowiedzi", async () => {
-    // REGUŁA 3.
+  async function mountWithRow(): Promise<void> {
     await mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Otwórz rozmowę" }));
+    await screen.findByText("Sankcje wtórne a handel z Azją Centralną");
+  }
 
-    await waitFor(() => expect(resolveCalls()).toHaveLength(1));
-    expect(resolveCalls()[0].args).toEqual({ p_inmail_id: REQUEST_ID, p_action: "approve" });
-    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("Zatwierdzone"));
+  it("przyjęcie woła RPC z `approve` i id wiersza", async () => {
+    await mountWithRow();
+    fireEvent.click(approve());
+
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(pl.admin.doneApprove));
+    expect(resolveCalls().map((call) => call.args)).toEqual([
+      { p_request_id: REQUEST_ID, p_action: "approve" },
+    ]);
     expect(h.toastError).not.toHaveBeenCalled();
   });
 
-  it("odrzucenie woła RPC z `decline`", async () => {
+  it("odrzucenie najpierw pyta, a powód trafia do nadawcy", async () => {
     planResolve({ data: { status: "declined" } });
-    await mount();
-    await screen.findByText("Sankcje wtórne a handel z Azją Centralną");
+    await mountWithRow();
     fireEvent.click(decline());
 
-    await waitFor(() => expect(resolveCalls()).toHaveLength(1));
-    expect(resolveCalls()[0].arg("p_action")).toBe("decline");
-    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("Odrzucone"));
+    const question = await screen.findByRole("alertdialog");
+    expect(question).toHaveTextContent("Sankcje wtórne a handel z Azją Centralną");
+    expect(resolveCalls()).toEqual([]);
+
+    fireEvent.change(within(question).getByRole("textbox"), {
+      target: { value: "  To temat dla innego zespołu.  " },
+    });
+    fireEvent.click(within(question).getByRole("button", { name: pl.confirmDecline.confirm }));
+
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(pl.confirmDecline.doneToast));
+    expect(resolveCalls().map((call) => call.args)).toEqual([
+      {
+        p_request_id: REQUEST_ID,
+        p_action: "decline",
+        p_note: "To temat dla innego zespołu.",
+      },
+    ]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it.each([
-    ["approve", "Otwórz rozmowę", "Zatwierdzone"],
-    ["decline", "Odrzuć", "Odrzucone"],
-  ])(
-    "odpowiedź BEZ statusu po „%s” daje toast statusu docelowego, nie surowy klucz",
-    async (_action, buttonName, expected) => {
-      // REGUŁA 4 (regresja). Przed naprawą zapas brał nazwę akcji i toast
-      // pokazywał „expertRequest.status.approve" - klucz, którego nie ma.
-      planResolve({ data: null });
-      await mount();
-      fireEvent.click(await screen.findByRole("button", { name: buttonName }));
+  it("odmowa przy odrzucaniu zostawia okno z wpisanym powodem", async () => {
+    planResolve({ error: "expert_request: invalid status transition" });
+    await mountWithRow();
+    fireEvent.click(decline());
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.change(within(question).getByRole("textbox"), { target: { value: "Powód" } });
+    fireEvent.click(within(question).getByRole("button", { name: pl.confirmDecline.confirm }));
 
-      await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(expected));
-      const shown = String(h.toastSuccess.mock.calls[0]?.[0]);
-      expect(shown).not.toContain("expertRequest.");
-    },
-  );
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(pl.error.invalidTransition));
+    expect(within(screen.getByRole("alertdialog")).getByRole("textbox")).toHaveValue("Powód");
+  });
 
   it.each([
     ["expert_request: invalid status transition"],
     ["expert_request: forbidden"],
     ["connection reset by peer"],
   ])("odmowa „%s” → toast z klucza expertRequestErrorI18nKey", async (message) => {
-    // REGUŁA 5. Surowy komunikat Postgresa niesie nazwy funkcji i tabel;
-    // klucz mówi administratorowi, co zrobić (np. „odśwież listę").
     planResolve({ error: message });
-    await mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Otwórz rozmowę" }));
+    await mountWithRow();
+    fireEvent.click(approve());
 
     const expected = i18n.t(expertRequestErrorI18nKey(new Error(message)));
     await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(expected));
@@ -295,29 +328,26 @@ describe("admin.expert-requests - rozstrzyganie", () => {
   });
 
   it("w trakcie rozstrzygania oba przyciski są zablokowane - drugi klik nie woła RPC", async () => {
-    // REGUŁA 6 (regresja). Drugie RPC na tym samym wierszu kończyło się
-    // „invalid status transition" - toastem błędu po toaście sukcesu.
     h.hangResolve = true;
-    await mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Otwórz rozmowę" }));
+    await mountWithRow();
+    fireEvent.click(approve());
 
     await waitFor(() => expect(approve()).toBeDisabled());
     expect(decline()).toBeDisabled();
     fireEvent.click(approve());
     fireEvent.click(decline());
     expect(resolveCalls()).toHaveLength(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("udane rozstrzygnięcie przeładowuje listę - wiersz traci przyciski", async () => {
-    // Bez odświeżenia rozstrzygnięte zapytanie wisiałoby w kolejce
-    // oczekujących z aktywnymi przyciskami.
-    await mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Otwórz rozmowę" }));
+  it("udane rozstrzygnięcie przeładowuje listę - wiersz znika z kolejki", async () => {
+    await mountWithRow();
+    fireEvent.click(approve());
     const before = listCalls().length;
     h.rows = [];
 
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));
-    expect(await screen.findByText("Brak wiadomości w tej skrzynce.")).toBeInTheDocument();
+    expect(await screen.findByText(pl.admin.empty)).toBeInTheDocument();
   });
 });
 

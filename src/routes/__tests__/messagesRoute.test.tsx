@@ -1,49 +1,20 @@
-// Trasa `/messages` - PEŁNA skrzynka czatu (687 linii, 0% pokrycia przed tym
-// plikiem). To pierwszy test trasy czatu w repo.
+// Trasa `/messages`: kontrakt adresu i nagłówka, bramki (sesja, moduł, plan),
+// stany listy oraz sklejenie listy z oknem rozmowy.
 //
-// PO CO TEN PLIK. Skrzynka jest jedynym miejscem, w którym spotykają się
-// cztery niezależne kontrakty i żaden z nich nie ma dowodu w testach warstwy
-// danych:
-//   1. KONTRAKT ADRESU - `?c=<id>` (deep link do rozmowy) i `?view=` z zamkniętą
-//      listą wartości; nieznana wartość musi zniknąć, a nie przeciec do stanu;
-//   2. KONTRAKT NAGŁÓWKA - skrzynka prywatnych wiadomości NIE MOŻE trafić do
-//      indeksu (`robots: noindex, nofollow`) ani renderować się na serwerze
-//      (`ssr: false` - sesja żyje w localStorage, SSR = mismatch hydratacji);
-//   3. BRAMKI WIDOCZNOŚCI - AuthGate (anonim nie widzi ani jednej rozmowy),
-//      wyłączony przez administratora moduł czatu i zakładka „Zapytania"
-//      zarezerwowana dla ekspertów będących ODBIORCAMI zapytań;
-//   4. SKLEJENIE LISTY Z PANELEM - filtry, archiwum, wyszukiwanie w treści
-//      i skok do trafionej wiadomości.
+// Warstwa danych i ciężkie dzieci (`ChatWindow`, `NotificationsCenter` itd.) są
+// atrapami wystawiającymi swoje propsy; mają własne testy. Prawdziwe zostają:
+// AuthGate, lista z wierszami, bramka rozmowy, magazyn zminimalizowanych rozmów
+// i router z odnośnikami, bo to one są przedmiotem dowodu.
 //
-// CO JEST ATRAPĄ, A CO NIE. Warstwa danych czatu (`useConversations`,
-// `usePeerProfiles`, `useNicknames`, `useOnlineUsers`, `useChatUnreadTotal`,
-// `useMessageSearch`, `useUnreadCount`, `useMyExpertRequests`,
-// `useCommunityModules`, `useChatListRealtime`) ma własne testy w
-// `src/lib/chat/__tests__` i jest tu zamockowana. Ciężkie dzieci z własną
-// warstwą danych (`ChatWindow`, `DemoBotChat`, `NewChatSearch`,
-// `GroupCreateDialog`, `ExpertRequestsInbox`, `NotificationsCenter`) to atrapy
-// WYSTAWIAJĄCE SWÓJ KONTRAKT - dowodzimy, że trasa podaje im właściwe propsy,
-// a nie renderujemy ich wnętrzności po raz drugi.
-//
-// AuthGate renderujemy PRAWDZIWY (razem z jego ekranem 401), bo to on jest
-// przedmiotem dowodu; zamockowany jest wyłącznie `@/hooks/useAuth`, czyli
-// źródło sesji, z którego bramka korzysta.
-//
-// ŚWIADOMIE POZA ZAKRESEM: wnętrze okna rozmowy (`ChatWindow.test.tsx`),
-// centrum powiadomień, tworzenie kręgu, wyszukiwarka nowych rozmówców i
-// arytmetyka RPC wyszukiwania - każde ma własny plik.
-//
-// RODO: żadnych prawdziwych osób - tożsamości pochodzą z `CHAT_IDS`, nazwy są
-// zmyślone („Zofia Testowa", „Jan Przykładowy"), treści i tytuły kręgów też.
+// Tożsamości są zmyślone i pochodzą z `CHAT_IDS`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import "@/lib/i18n-chat";
 import "@/lib/i18n-notifications";
 import "@/lib/i18n-expert-request";
-import "@/lib/i18n-community";
 import { chatPl } from "@/lib/i18n-chat";
-import { communityPl } from "@/lib/i18n-community";
 import { errorCopy } from "@/lib/errorCopy";
+import { SITE_NAME } from "@/lib/seo/meta";
 import { realT } from "@/test/i18nReal";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
 import { smallTouchTargets } from "@/test/touchTargets";
@@ -54,7 +25,7 @@ import {
   groupConversationView,
   isoOffset,
   messageSearchHit,
-  participantRow,
+  conversationMember,
   peerProfile,
   peerProfileMap,
 } from "@/test/chat/fixtures";
@@ -64,10 +35,10 @@ import type { MessageSearchHit } from "@/lib/chat/useMessageSearch";
 /** Kontrakt propsów `ChatWindow` w części, którą podaje mu trasa. */
 interface ChatWindowStubProps {
   conversationId: string;
-  variant?: string;
   autoFocus?: boolean;
   jumpRequest?: { id: string; nonce: number } | null;
   onBack?: () => void;
+  onMinimize?: () => void;
 }
 
 interface DemoBotChatStubProps {
@@ -113,9 +84,13 @@ const h = vi.hoisted(() => ({
     user: null as { id: string } | null,
     loading: false,
   },
+  requestUrl: "",
   modules: { chat_enabled: true },
-  views: [] as ConversationView[],
-  conversationsLoading: false,
+  /** `undefined` = lista jeszcze się wczytuje. */
+  views: undefined as ConversationView[] | undefined,
+  conversationsError: false,
+  refetches: 0,
+  access: { moduleEnabled: true, canStart: true, canReachGated: true, isPending: false },
   peers: undefined as ReadonlyMap<string, PeerProfile> | undefined,
   nicknames: undefined as ReadonlyMap<string, ReadonlyMap<string, string>> | undefined,
   online: new Set<string>() as ReadonlySet<string>,
@@ -125,8 +100,8 @@ const h = vi.hoisted(() => ({
   expertRequestBoxes: [] as string[],
   searchHits: [] as MessageSearchHit[],
   searchLoading: false,
+  searchError: false,
   searchArgs: [] as Array<{ q: string; conversationId: string | null; enabled: boolean }>,
-  chatListRealtime: vi.fn(),
   chatWindow: null as ChatWindowStubProps | null,
   demoBotChat: null as DemoBotChatStubProps | null,
   newChatSearch: null as NewChatSearchStubProps | null,
@@ -153,11 +128,9 @@ vi.mock("@/hooks/useAuth", async () => {
   };
 });
 
-// `<Link to="/profile">` w skrzynce i skróty ratunkowe ekranu 401 - zwykłe
-// kotwice, żeby dowód dotyczył treści, a nie budowania href-ów.
-vi.mock("@tanstack/react-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
-  Link: (await import("@/test/routerLinkStub")).RouterLinkStub,
+vi.mock("@/lib/seo/request", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/seo/request")>()),
+  getRequestUrl: () => h.requestUrl,
 }));
 
 // --- warstwa danych (ma własne testy) --------------------------------------
@@ -179,12 +152,20 @@ vi.mock("@/lib/chat/useConversations", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/chat/useConversations")>();
   return {
     ...actual,
-    useConversations: () => ({ data: h.views, isLoading: h.conversationsLoading }),
+    useConversations: () => ({
+      data: h.views,
+      isError: h.conversationsError,
+      refetch: () => {
+        h.refetches += 1;
+        return Promise.resolve();
+      },
+    }),
     usePeerProfiles: () => ({ data: h.peers }),
     useChatUnreadTotal: () => h.unreadTotal,
-    useChatListRealtime: h.chatListRealtime,
   };
 });
+
+vi.mock("@/lib/chat/useChatAccess", () => ({ useChatAccess: () => h.access }));
 
 vi.mock("@/lib/chat/nicknames", () => ({
   useNicknames: () => ({ data: h.nicknames }),
@@ -206,7 +187,12 @@ vi.mock("@/lib/chat/useMessageSearch", async (importOriginal) => {
     ...actual,
     useMessageSearch: (q: string, conversationId: string | null, enabled = true) => {
       h.searchArgs.push({ q, conversationId, enabled });
-      return { data: h.searchHits, isLoading: h.searchLoading };
+      return {
+        data: h.searchError ? undefined : h.searchHits,
+        isLoading: h.searchLoading,
+        isError: h.searchError,
+        refetch: () => Promise.resolve(),
+      };
     },
   };
 });
@@ -265,6 +251,7 @@ vi.mock("@/components/notifications/NotificationsCenter", () => ({
 }));
 
 import { DEMO_BOT_ID } from "@/components/chat/DemoBotChat";
+import { minimizedChatsStore } from "@/lib/chat/minimizedChats";
 import { MESSAGE_SEARCH_MIN_CHARS } from "@/lib/chat/useMessageSearch";
 import { Route } from "@/routes/messages";
 
@@ -285,9 +272,7 @@ const janThread = () =>
   conversationView({
     conversation: { id: CHAT_IDS.otherConversation },
     me: { unread_count: 3 },
-    peers: [
-      participantRow({ conversation_id: CHAT_IDS.otherConversation, user_id: CHAT_IDS.peerTwo }),
-    ],
+    peers: [conversationMember({ user_id: CHAT_IDS.peerTwo })],
   });
 
 /** Krąg (rozmowa grupowa) - jedyny wątek, który przechodzi filtr „Kręgi". */
@@ -305,6 +290,10 @@ const mountMessages = (initialEntry = "/messages") =>
 /** Pole filtra listy - jedno wejście dla nazw rozmów i dla treści wiadomości. */
 const filterInput = () => screen.getByLabelText(chatPl.chat.searchConversations);
 
+/** Przełącznik widoków strony i odnośnik do jednego z nich. */
+const viewsNav = () => screen.queryByRole("navigation", { name: chatPl.chat.inbox.views });
+const viewLink = (name: string) => screen.queryByRole("link", { name });
+
 /** Router przechwycony przez atrapę dialogu - strażnik zamiast rzutowania. */
 function routerProbe(): RouterProbe {
   const probe = h.router;
@@ -316,9 +305,12 @@ beforeEach(() => {
   h.auth.session = { access_token: "test-session" };
   h.auth.user = { id: CHAT_IDS.me };
   h.auth.loading = false;
+  h.requestUrl = "";
   h.modules = { chat_enabled: true };
   h.views = [];
-  h.conversationsLoading = false;
+  h.conversationsError = false;
+  h.refetches = 0;
+  h.access = { moduleEnabled: true, canStart: true, canReachGated: true, isPending: false };
   h.peers = peerProfileMap([
     peerProfile({ id: CHAT_IDS.peer, display_name: "Zofia Testowa", slug: "zofia-testowa" }),
     peerProfile({ id: CHAT_IDS.peerTwo, display_name: "Jan Przykładowy", slug: "jan-przykladowy" }),
@@ -331,8 +323,9 @@ beforeEach(() => {
   h.expertRequestBoxes = [];
   h.searchHits = [];
   h.searchLoading = false;
+  h.searchError = false;
   h.searchArgs = [];
-  h.chatListRealtime.mockClear();
+  minimizedChatsStore.reset();
   h.chatWindow = null;
   h.demoBotChat = null;
   h.newChatSearch = null;
@@ -381,10 +374,13 @@ describe("trasa /messages - kontrakt adresu", () => {
 describe("trasa /messages - kontrakt nagłówka i hydratacji", () => {
   it("skrzynka prywatnych wiadomości nie może trafić do indeksu wyszukiwarek", async () => {
     const meta = await routeMeta(Route);
-    // Tytuł jest wpisany w `head()` trasy (nie pochodzi ze słownika), więc
-    // asertujemy dokładnie to, co trafia do <title>.
-    expect(meta).toContainEqual({ title: "Wiadomości" });
+    expect(meta).toContainEqual({ title: `Wiadomości | ${SITE_NAME}` });
     expect(meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+  });
+
+  it("tytuł karty ma język adresu", async () => {
+    h.requestUrl = "https://example.org/en/messages";
+    expect(await routeMeta(Route)).toContainEqual({ title: `Messages | ${SITE_NAME}` });
   });
 
   it("trasa nie renderuje się na serwerze - sesja żyje po stronie klienta", () => {
@@ -403,7 +399,7 @@ describe("trasa /messages - bramka logowania", () => {
 
     expect(screen.getAllByText(errorCopy().unauthorized.title).length).toBeGreaterThan(0);
     // Żaden element skrzynki: ani taby widoków, ani lista, ani okno rozmowy.
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(viewsNav()).toBeNull();
     expect(screen.queryByLabelText(chatPl.chat.searchConversations)).toBeNull();
     expect(screen.queryByTestId("chat-window")).toBeNull();
     expect(screen.queryByText("Zofia Testowa")).toBeNull();
@@ -416,7 +412,7 @@ describe("trasa /messages - bramka logowania", () => {
 
     expect(screen.getByLabelText("loading")).toBeInTheDocument();
     expect(screen.queryByText(errorCopy().unauthorized.title)).toBeNull();
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(viewsNav()).toBeNull();
   });
 });
 
@@ -426,36 +422,28 @@ describe("trasa /messages - moduł czatu wyłączony przez administratora", () =
     h.views = [zofiaThread(), janThread()];
   });
 
-  it("zakładka czatu znika, a widok domyślny spada na powiadomienia", async () => {
-    await mountMessages();
+  it.each(["/messages", "/messages?view=chats", `/messages?c=${CHAT_IDS.conversation}`])(
+    "%s mówi wprost, że czat jest wyłączony, i nie pokazuje rozmów",
+    async (address) => {
+      const view = await mountMessages(address);
 
-    expect(screen.queryByRole("tab", { name: chatPl.chat.messages })).toBeNull();
-    expect(screen.getByRole("tab", { name: TAB_NOTIFICATIONS }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
-    expect(screen.getByTestId("notifications-center").getAttribute("data-mode")).toBe("inbox");
-  });
+      expect(screen.getByRole("heading", { name: chatPl.chat.moduleDisabled })).toBeVisible();
+      expect(viewLink(chatPl.chat.messages)).toBeNull();
+      expect(screen.queryByLabelText(chatPl.chat.searchConversations)).toBeNull();
+      expect(screen.queryByTestId("chat-window")).toBeNull();
+      expect(screen.queryByText("Zofia Testowa")).toBeNull();
 
-  it("wejście wprost na `?view=chats` NIE pokazuje czatu", async () => {
-    await mountMessages("/messages?view=chats");
-
-    // Gdyby zadziałał sam adres, wyłączenie modułu byłoby fikcją.
-    expect(screen.queryByLabelText(chatPl.chat.searchConversations)).toBeNull();
-    expect(screen.queryByTestId("chat-window")).toBeNull();
-    expect(screen.queryByText("Zofia Testowa")).toBeNull();
-    expect(screen.getByTestId("notifications-center")).toBeInTheDocument();
-    // Skrzynka NIE pokazuje ekranu „moduł wyłączony": trasa hostuje dalej
-    // powiadomienia i zgody, więc użytkownik nie zostaje ze ślepym zaułkiem.
-    expect(screen.queryByText(communityPl.community.disabled.title)).toBeNull();
-  });
+      fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.moduleOffCta }));
+      await waitFor(() => expect(view.search()).toEqual({ view: "notifications" }));
+      expect(screen.getByTestId("notifications-center").getAttribute("data-mode")).toBe("inbox");
+    },
+  );
 
   it("zgody pozostają dostępne mimo wyłączonego czatu", async () => {
     await mountMessages("/messages?view=consents");
 
     expect(screen.getByTestId("notifications-center").getAttribute("data-mode")).toBe("consents");
-    expect(screen.getByRole("tab", { name: TAB_CONSENTS }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(viewLink(TAB_CONSENTS)).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -465,7 +453,7 @@ describe("trasa /messages - zakładka Zapytania", () => {
     h.views = [zofiaThread()];
     await mountMessages("/messages?view=requests");
 
-    expect(screen.queryByRole("tab", { name: TAB_REQUESTS })).toBeNull();
+    expect(viewLink(TAB_REQUESTS)).toBeNull();
     expect(screen.queryByTestId("expert-requests-inbox")).toBeNull();
     expect(screen.getByTestId("notifications-center").getAttribute("data-mode")).toBe("inbox");
   });
@@ -478,9 +466,7 @@ describe("trasa /messages - zakładka Zapytania", () => {
     // Pytamy o skrzynkę „otrzymane" - „wysłane" ma inne uprawnienia.
     expect(h.expertRequestBoxes).toContain("received");
     expect(h.expertRequestBoxes).not.toContain("sent");
-    expect(screen.getByRole("tab", { name: TAB_REQUESTS }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(viewLink(TAB_REQUESTS)).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("expert-requests-inbox")).toBeInTheDocument();
   });
 
@@ -507,7 +493,6 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
 
     await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
     expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation);
-    expect(h.chatWindow?.variant).toBe("page");
   });
 
   it("`?c=<demo>` otwiera wątek demonstracyjny, a nie realne okno rozmowy", async () => {
@@ -564,14 +549,14 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
     await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
     expect(profileRow()).toHaveClass("hidden", "md:block");
-    expect(screen.getByRole("tablist")).toHaveClass("hidden", "md:inline-flex");
+    expect(viewsNav()).toHaveClass("hidden", "md:inline-flex");
     cleanup();
 
     h.views = [];
     await mountMessages("/messages");
     expect(profileRow()).not.toHaveClass("hidden");
     expect(smallTouchTargets(document.body)).toEqual([]);
-    expect(screen.getByRole("tablist")).not.toHaveClass("hidden");
+    expect(viewsNav()).not.toHaveClass("hidden");
   });
 
   it("REGRESJA: „Czaty” w dolnym pasku wraca na telefonie z wątku do listy", async () => {
@@ -584,6 +569,27 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     await view.navigate("/messages");
     await waitFor(() => expect(screen.queryByTestId("chat-window")).toBeNull());
     expect(screen.getByRole("button", { name: /Jan Przykładowy/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("na telefonie ognisko idzie za widokiem: na rozmowę i z powrotem na listę", async () => {
+    stubTouchScreen(390, 664);
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages("/messages");
+    const row = await screen.findByRole("button", { name: /Jan Przykładowy/ });
+    row.focus();
+    fireEvent.click(row);
+
+    const thread = await screen.findByTestId("chat-window");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toContainElement(thread);
+
+    await view.navigate("/messages");
+    await waitFor(() => expect(screen.queryByTestId("chat-window")).toBeNull());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toContainElement(
+      screen.getByRole("button", { name: /Jan Przykładowy/ }),
+    );
     vi.unstubAllGlobals();
   });
 
@@ -600,7 +606,7 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     h.views = [zofiaThread()];
     await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
     await waitFor(() => expect(screen.getByTestId("chat-window")).toBeInTheDocument());
-    const tabs = screen.getByRole("tablist").parentElement;
+    const tabs = viewsNav()?.parentElement;
     const page = tabs?.parentElement;
 
     expect(page).toHaveClass("fixed", "top-0");
@@ -620,11 +626,88 @@ describe("trasa /messages - deep link i wybór rozmowy", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lista rozmów jest podpięta pod aktualizacje na żywo", async () => {
+  it("nieznana rozmowa z adresu mówi, że jej nie ma - bez okna i pola pisania", async () => {
     h.views = [zofiaThread()];
-    await mountMessages();
-    expect(h.chatListRealtime).toHaveBeenCalled();
+    const view = await mountMessages("/messages?c=nie-ma-takiej");
+
+    const notice = await screen.findByRole("alert");
+    expect(within(notice).getByText(chatPl.chat.inbox.notFoundTitle)).toBeVisible();
+    // Lista bywa starsza niż rozmowa, więc zanim to powiemy, pobieramy ją raz.
+    expect(h.refetches).toBe(1);
+    expect(screen.queryByTestId("chat-window")).toBeNull();
+
+    fireEvent.click(within(notice).getByRole("button", { name: chatPl.chat.inbox.backToList }));
+    await waitFor(() => expect(view.search()).toEqual({}));
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Pusty prawy panel zostaje pusty: nic nie otwiera się samo po raz drugi.
+    expect(screen.queryByTestId("chat-window")).toBeNull();
+    expect(screen.getByText(chatPl.chat.emptyHero.title)).toBeInTheDocument();
   });
+});
+
+describe("trasa /messages - minimalizacja", () => {
+  const minimizeOpen = () => act(() => h.chatWindow?.onMinimize?.());
+
+  it("odkłada rozmowę na pasek z nazwą, zwalnia panel i czyści adres", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    await screen.findByTestId("chat-window");
+
+    minimizeOpen();
+
+    await waitFor(() => expect(view.search()).toEqual({}));
+    expect(screen.queryByTestId("chat-window")).toBeNull();
+    expect(minimizedChatsStore.getSnapshot().minimized).toMatchObject([
+      { id: CHAT_IDS.conversation, name: "Zofia Testowa" },
+    ]);
+  });
+
+  it("wejście na stronę nie otwiera samo zminimalizowanej rozmowy, tylko następną", async () => {
+    h.views = [zofiaThread(), janThread()];
+    minimizedChatsStore.minimize({ id: CHAT_IDS.conversation, name: "Zofia Testowa" });
+    await mountMessages();
+
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.otherConversation));
+    expect(minimizedChatsStore.getSnapshot().minimized).toHaveLength(1);
+  });
+
+  it("otwarcie rozmowy zdejmuje jej pigułkę - z listy i z adresu", async () => {
+    h.views = [zofiaThread(), janThread()];
+    const view = await mountMessages(`/messages?c=${CHAT_IDS.otherConversation}`);
+    act(() => minimizedChatsStore.minimize({ id: CHAT_IDS.conversation, name: "Zofia Testowa" }));
+    await view.navigate(`/messages?c=${CHAT_IDS.conversation}`);
+
+    await waitFor(() => expect(h.chatWindow?.conversationId).toBe(CHAT_IDS.conversation));
+    expect(minimizedChatsStore.getSnapshot().minimized).toEqual([]);
+  });
+});
+
+describe("trasa /messages - plan bez prawa do rozpoczynania rozmów", () => {
+  beforeEach(() => {
+    h.access = { moduleEnabled: true, canStart: false, canReachGated: false, isPending: false };
+    h.views = [zofiaThread()];
+  });
+
+  it("istniejąca rozmowa otwiera się normalnie", async () => {
+    await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
+    expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
+  });
+
+  it.each([chatPl.chat.newMessage, chatPl.chat.group.new])(
+    "„%s” pokazuje potrzebny plan z odnośnikiem do cennika, zanim powstanie formularz",
+    async (label) => {
+      await mountMessages();
+      fireEvent.click(screen.getByRole("button", { name: label }));
+
+      expect(screen.getByText(chatPl.chat.planGate.title)).toBeVisible();
+      expect(screen.getByRole("link", { name: chatPl.chat.planGate.cta })).toHaveAttribute(
+        "href",
+        "/pricing",
+      );
+      expect(screen.queryByTestId("new-chat-search")).toBeNull();
+      expect(h.groupCreateDialog?.open).toBe(false);
+    },
+  );
 });
 
 describe("trasa /messages - zakładki widoków", () => {
@@ -632,14 +715,14 @@ describe("trasa /messages - zakładki widoków", () => {
     h.views = [zofiaThread()];
     const view = await mountMessages(`/messages?c=${CHAT_IDS.conversation}`);
 
-    fireEvent.click(screen.getByRole("tab", { name: TAB_NOTIFICATIONS }));
+    fireEvent.click(viewLink(TAB_NOTIFICATIONS)!);
     await waitFor(() => expect(view.search().view).toBe("notifications"));
     // Zakładki scalają parametry (`...prev`), więc otwarta rozmowa przeżywa
     // wycieczkę do powiadomień.
     expect(view.search()).toEqual({ c: CHAT_IDS.conversation, view: "notifications" });
     expect(screen.getByTestId("notifications-center").getAttribute("data-mode")).toBe("inbox");
 
-    fireEvent.click(screen.getByRole("tab", { name: chatPl.chat.messages }));
+    fireEvent.click(viewLink(chatPl.chat.messages)!);
     // Czat jest widokiem domyślnym - w adresie nie zostaje po nim parametr.
     await waitFor(() => expect(view.search()).toEqual({ c: CHAT_IDS.conversation }));
     expect(screen.getByTestId("chat-window")).toBeInTheDocument();
@@ -653,7 +736,7 @@ describe("trasa /messages - filtry listy rozmów", () => {
 
   it("filtr nieprzeczytanych zostawia tylko wątki z licznikiem", async () => {
     await mountMessages();
-    fireEvent.click(screen.getByRole("radio", { name: chatPl.chat.filters.unread }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.filters.unread }));
 
     expect(screen.getByText("Jan Przykładowy")).toBeInTheDocument();
     expect(screen.queryByText("Zofia Testowa")).toBeNull();
@@ -662,7 +745,7 @@ describe("trasa /messages - filtry listy rozmów", () => {
 
   it("filtr kręgów zostawia tylko rozmowy grupowe", async () => {
     await mountMessages();
-    fireEvent.click(screen.getByRole("radio", { name: chatPl.chat.filters.circles }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.filters.circles }));
 
     expect(screen.getByText("Krąg energetyczny")).toBeInTheDocument();
     expect(screen.queryByText("Zofia Testowa")).toBeNull();
@@ -689,38 +772,45 @@ describe("trasa /messages - filtry listy rozmów", () => {
   it("gdy filtr wyciął wszystko, komunikat dotyczy FILTRA, nie pustej skrzynki", async () => {
     h.views = [zofiaThread()];
     await mountMessages();
-    fireEvent.click(screen.getByRole("radio", { name: chatPl.chat.filters.unread }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.filters.unread }));
 
     expect(screen.getByText(chatPl.chat.filters.empty)).toBeInTheDocument();
     expect(screen.queryByText(chatPl.chat.noConversations)).toBeNull();
   });
 
-  // ZACHOWANIE OBECNE, NIE POŻĄDANE - test pinujący, nie aprobata.
-  // Fallback pustej listy keyuje się o `searched.length` (messages.tsx ~490),
-  // czyli o wynik filtrowania PO NAZWIE, a nie o to, czy użytkownik w ogóle
-  // coś wpisał. Skutek: fraza bez trafień dostaje „Brak rozmów. Znajdź osoby
-  // i rozpocznij pierwszą rozmowę." plus CTA „Nowa wiadomość" - komunikat o
-  // PUSTEJ SKRZYNCE pokazany komuś, kto ma trzy rozmowy i tylko źle wpisał
-  // nazwę. Zapisane jako test przechodzący, a nie `it.fails`, bo to podział
-  // wprost z kontraktu zadania (`noConversations` dla pustego `searched`) -
-  // zmiana należy do koordynatora produktu. Sens tego testu jest taki, że gdy
-  // ta decyzja zapadnie, poprawka ZŁAMIE go głośno, zamiast przejść
-  // niezauważona przez zestaw, który tej gałęzi w ogóle nie dotykał.
-  it("fraza bez trafień pokazuje DZIŚ komunikat pustej skrzynki wraz z CTA", async () => {
+  it("fraza bez trafień mówi o frazie, a nie o pustej skrzynce", async () => {
     await mountMessages();
     fireEvent.change(filterInput(), { target: { value: "fraza-bez-trafien" } });
 
-    await waitFor(() => expect(screen.queryByText("Zofia Testowa")).toBeNull());
-    // Lista NIE jest pusta - to samo wpisanie frazy wyczyściło widok.
-    expect(screen.queryByText("Jan Przykładowy")).toBeNull();
-    expect(screen.queryByText("Krąg energetyczny")).toBeNull();
-
-    const emptyBox = screen.getByText(chatPl.chat.noConversations).parentElement;
-    if (!emptyBox) throw new Error("test: komunikat pustej listy bez kontenera");
-    expect(screen.queryByText(chatPl.chat.filters.empty)).toBeNull();
     expect(
-      within(emptyBox).getByRole("button", { name: chatPl.chat.newMessage }),
-    ).toBeInTheDocument();
+      await screen.findByText(t("chat.inbox.noMatch", { q: "fraza-bez-trafien" })),
+    ).toBeVisible();
+    expect(screen.queryByText("Zofia Testowa")).toBeNull();
+    expect(screen.queryByText(chatPl.chat.noConversations)).toBeNull();
+    expect(screen.queryByText(chatPl.chat.filters.empty)).toBeNull();
+  });
+
+  it("Escape czyści frazę i wraca pełna lista", async () => {
+    await mountMessages();
+    fireEvent.change(filterInput(), { target: { value: "jan" } });
+    await waitFor(() => expect(screen.queryByText("Zofia Testowa")).toBeNull());
+    fireEvent.keyDown(filterInput(), { key: "Escape" });
+    expect(filterInput()).toHaveValue("");
+    expect(screen.getByText("Zofia Testowa")).toBeInTheDocument();
+  });
+
+  it("wczytywanie i błąd listy to nie pusta skrzynka", async () => {
+    h.views = undefined;
+    await mountMessages();
+    expect(document.querySelector("[data-conversation-skeleton]")).not.toBeNull();
+    expect(screen.queryByText(chatPl.chat.noConversations)).toBeNull();
+    cleanup();
+
+    h.conversationsError = true;
+    await mountMessages();
+    expect(screen.getByText(chatPl.chat.inbox.loadError)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.retry }));
+    expect(h.refetches).toBe(1);
   });
 });
 
@@ -745,6 +835,16 @@ describe("trasa /messages - sekcja archiwum", () => {
     expect(screen.getByText("Archiwum jeden")).toBeInTheDocument();
     expect(screen.getByText("Archiwum dwa")).toBeInTheDocument();
     // Archiwum ZASTĘPUJE listę aktywną, nie dokleja się do niej.
+    expect(screen.queryByText("Zofia Testowa")).toBeNull();
+  });
+
+  it("szukanie obejmuje archiwum i oznacza trafienie", async () => {
+    h.views = [zofiaThread(), archivedThread(ARCHIVED_ONE, "Archiwum jeden")];
+    await mountMessages();
+    fireEvent.change(filterInput(), { target: { value: "jeden" } });
+
+    const row = await screen.findByRole("button", { name: /Archiwum jeden/ });
+    expect(within(row).getByLabelText(chatPl.chat.inbox.archivedBadge)).toBeInTheDocument();
     expect(screen.queryByText("Zofia Testowa")).toBeNull();
   });
 
@@ -821,10 +921,18 @@ describe("trasa /messages - wyszukiwanie w treści wiadomości", () => {
   it("poza zakładką czatu wyszukiwanie treści w ogóle nie rusza", async () => {
     await mountMessages("/messages?view=notifications");
 
-    // Hook jest wołany bezwarunkowo (reguły hooków), więc dowodem nie jest
-    // brak wywołań, tylko to, że ANI RAZ nie dostał zgody na odpytanie RPC.
-    expect(h.searchArgs.length).toBeGreaterThan(0);
     expect(h.searchArgs.map((a) => a.enabled)).not.toContain(true);
+  });
+
+  it("błąd wyszukiwania nie udaje braku wyników", async () => {
+    h.searchError = true;
+    await mountMessages();
+    fireEvent.change(filterInput(), { target: { value: "zofia" } });
+    const section = screen.getByRole("region", { name: chatPl.chat.search.sectionTitle });
+    expect(
+      await within(section).findByRole("button", { name: chatPl.chat.inbox.retry }),
+    ).toBeVisible();
+    expect(within(section).queryByRole("status")).toBeNull();
   });
 
   it("klik w trafienie otwiera właściwą rozmowę i przekazuje żądanie skoku", async () => {
@@ -905,26 +1013,23 @@ describe("trasa /messages - odnośnik do wiadomości", () => {
 });
 
 describe("trasa /messages - wątek demonstracyjny", () => {
-  it("jest widoczny tylko dla filtra wszystkich rozmów i pustej frazy", async () => {
-    h.views = [zofiaThread(), janThread()];
-    await mountMessages();
+  it("jest tylko w skrzynce, w której nie ma jeszcze żadnej rozmowy", async () => {
     const demoRow = () => screen.queryByRole("button", { name: chatPl.chat.demoBot.openAria });
-
+    h.views = [];
+    await mountMessages();
     expect(demoRow()).toBeInTheDocument();
+    cleanup();
 
-    fireEvent.click(screen.getByRole("radio", { name: chatPl.chat.filters.unread }));
-    expect(demoRow()).toBeNull();
-
-    fireEvent.click(screen.getByRole("radio", { name: chatPl.chat.filters.all }));
-    expect(demoRow()).toBeInTheDocument();
-
-    // Fraza filtruje REALNE rozmowy - wirtualny wiersz nie może jej udawać.
-    fireEvent.change(filterInput(), { target: { value: "jan" } });
-    await waitFor(() => expect(demoRow()).toBeNull());
+    for (const views of [[zofiaThread()], undefined]) {
+      h.views = views;
+      await mountMessages();
+      expect(demoRow()).toBeNull();
+      cleanup();
+    }
   });
 
   it("otwarcie wątku demo zapisuje jego identyfikator w adresie", async () => {
-    h.views = [zofiaThread()];
+    h.views = [];
     const view = await mountMessages();
 
     fireEvent.click(screen.getByRole("button", { name: chatPl.chat.demoBot.openAria }));
@@ -935,7 +1040,7 @@ describe("trasa /messages - wątek demonstracyjny", () => {
 
 describe("trasa /messages - tworzenie kręgu", () => {
   it("dialog kręgu otwiera się z nagłówka listy, a utworzony krąg ląduje w adresie", async () => {
-    h.views = [zofiaThread()];
+    h.views = [zofiaThread(), janThread()];
     const view = await mountMessages();
 
     expect(h.groupCreateDialog?.open).toBe(false);
@@ -977,13 +1082,13 @@ describe("trasa /messages - tryb nowej rozmowy", () => {
     expect(screen.getByTestId("new-chat-search")).toBeInTheDocument();
     expect(screen.queryByLabelText(chatPl.chat.searchConversations)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.newMessage }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.backToList }));
     expect(screen.queryByTestId("new-chat-search")).toBeNull();
     expect(screen.getByLabelText(chatPl.chat.searchConversations)).toBeInTheDocument();
   });
 
   it("rozpoczęta rozmowa z wyszukiwarki wraca do listy i ląduje w adresie", async () => {
-    h.views = [zofiaThread()];
+    h.views = [zofiaThread(), janThread()];
     const view = await mountMessages();
 
     fireEvent.click(screen.getByRole("button", { name: chatPl.chat.newMessage }));

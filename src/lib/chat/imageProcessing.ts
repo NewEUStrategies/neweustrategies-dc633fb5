@@ -87,6 +87,12 @@ function encode(canvas: HTMLCanvasElement, type: string, quality?: number): Prom
   );
 }
 
+/** Safari trzyma pamięć porzuconego płótna, aż zabraknie jej na następne zdjęcia. */
+function discard(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 const EXTENSION: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -114,9 +120,14 @@ export async function prepareImage(file: File, quality: ImageQuality): Promise<P
         if (blob && blob.size > MAX_PNG_BYTES) blob = null;
       }
       blob ??= await encode(canvas, "image/webp", JPEG_QUALITY[quality]);
+      discard(canvas);
     }
-    // Bez białego tła przezroczystość zamieniłaby się w czerń.
-    blob ??= await encode(draw(source, width, height, "#fff"), "image/jpeg", JPEG_QUALITY[quality]);
+    if (!blob) {
+      // Bez białego tła przezroczystość zamieniłaby się w czerń.
+      const canvas = draw(source, width, height, "#fff");
+      blob = await encode(canvas, "image/jpeg", JPEG_QUALITY[quality]);
+      discard(canvas);
+    }
     if (!blob) throw new Error("chat-image:encode");
     return {
       file: new File([blob], renamed(file.name, blob.type), { type: blob.type }),

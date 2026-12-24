@@ -40,7 +40,6 @@ import {
 } from "@/test/chat/fixtures";
 import type { ConversationRow, ParticipantRow } from "@/lib/chat/types";
 import type { FakeChannel, RecordedChain } from "@/test/supabase";
-import type { IncomingChatMessage } from "../useIncomingChatToasts";
 
 interface ToastCall {
   readonly title: string;
@@ -110,11 +109,7 @@ vi.mock("@/integrations/supabase/client", async () => {
 });
 
 import { useIncomingSignalToasts } from "@/lib/notifications/useIncomingSignalToasts";
-import {
-  dismissIncomingChatToast,
-  onIncomingChatMessage,
-  useIncomingChatToasts,
-} from "../useIncomingChatToasts";
+import { dismissIncomingChatToast, useIncomingChatToasts } from "../useIncomingChatToasts";
 import { useChatListRealtime } from "../useConversations";
 
 type RealtimeStub = ReturnType<typeof realtimeStub>;
@@ -306,13 +301,14 @@ describe("cykl życia kanału", () => {
       },
       { wrapper },
     );
-    expect(realtime().channels).toHaveLength(1);
+    // Obok niego lista słucha jeszcze samych usunięć (osobny kanał).
     expect(realtime().liveChannels(channelPrefix())).toHaveLength(1);
+    expect(realtime().channels).toHaveLength(2);
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
-  it("wyjątek w obsłudze toastu nie zabiera liście rozmów zdarzenia na wspólnym kanale", () => {
+  it("wyjątek w obsłudze toastu nie zabiera liście rozmów zdarzenia na wspólnym kanale", async () => {
     // Pasek rejestruje toasty PIERWSZE, a hub woła handlery w pętli. Gdyby
     // obsługa toastu rzuciła, lista nie dostałaby unieważnienia ani
     // potwierdzenia dostarczenia.
@@ -346,6 +342,7 @@ describe("cykl życia kanału", () => {
 
       expect(thrown).toBeNull();
       expect(reported).toHaveBeenCalledWith(boom);
+      await vi.runOnlyPendingTimersAsync();
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ["chat", "conversations", CHAT_IDS.me],
       });
@@ -412,17 +409,14 @@ describe("tylko własne rozmowy (personel nie widzi cudzych)", () => {
     expect(tables).toEqual(["conversation_participants"]);
   });
 
-  it("cudzy wiersz uczestnika (rozmowa, w której nie jestem): zero toastów, odczytów, RPC i zdarzeń", async () => {
-    // Redaktor czy administrator czyta polityką personelu wiersze innych
-    // członków. Gdyby serwer przepuścił taki wiersz mimo filtra, hak i tak
-    // nie może z niego zrobić toasta.
+  it("cudzy wiersz uczestnika (rozmowa, w której nie jestem): zero toastów, odczytów i RPC", async () => {
+    // Gdyby serwer przepuścił taki wiersz mimo filtra i RLS, hak i tak nie
+    // może z niego zrobić toasta.
     const conversationId = fresh("conv-foreign");
     h.conversations.set(
       conversationId,
       conversationRow({ id: conversationId, last_message_preview: "prywatna treść" }),
     );
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
     renderHook(() => useIncomingChatToasts());
 
     emitParticipant({
@@ -442,8 +436,6 @@ describe("tylko własne rozmowy (personel nie widzi cudzych)", () => {
     expect(h.toasts).toHaveLength(0);
     expect(from().chains).toHaveLength(0);
     expect(h.rpc).not.toHaveBeenCalled();
-    expect(seen).toHaveLength(0);
-    off();
   });
 });
 
@@ -516,28 +508,20 @@ describe("rozpoznawanie nowej wiadomości", () => {
   });
 
   it("WŁASNA wiadomość jako ostatnia w rozmowie nie robi toasta", async () => {
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
     renderHook(() => useIncomingChatToasts());
     deliver({ conversationId: fresh("conv-own"), unread: 1, sender: CHAT_IDS.me });
     await settle();
 
     expect(h.toasts).toHaveLength(0);
     expect(h.rpc).not.toHaveBeenCalled();
-    expect(seen).toHaveLength(0);
-    off();
   });
 
-  it("wiadomość COFNIĘTA nie pokazuje treści ani nie budzi dzwonka", async () => {
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
+  it("wiadomość COFNIĘTA nie pokazuje treści", async () => {
     renderHook(() => useIncomingChatToasts());
     deliver({ conversationId: fresh("conv-deleted"), unread: 1, kind: "deleted", body: null });
     await settle();
 
     expect(h.toasts).toHaveLength(0);
-    expect(seen).toHaveLength(0);
-    off();
   });
 
   it("błąd odczytu podglądu rozmowy: bez toasta i bez RPC (prywatność przed kompletnością)", async () => {
@@ -709,11 +693,9 @@ describe("zgubione zdarzenia (gniazdo zerwane, karta uśpiona)", () => {
 });
 
 describe("bramki widoczności", () => {
-  it("otwarta i skupiona rozmowa: bez toasta, bez odczytu i bez zdarzenia dla dzwonka", async () => {
+  it("otwarta i skupiona rozmowa: bez toasta i bez odczytu", async () => {
     const conversationId = fresh("conv-focused");
     openConversation(conversationId);
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
     renderHook(() => useIncomingChatToasts());
 
     deliver({ conversationId, unread: 1 });
@@ -721,8 +703,6 @@ describe("bramki widoczności", () => {
 
     expect(h.toasts).toHaveLength(0);
     expect(conversationReads()).toHaveLength(0);
-    expect(seen).toHaveLength(0);
-    off();
   });
 
   it("okno otwarte, ale karta w tle - toast MA się pokazać", async () => {
@@ -759,8 +739,6 @@ describe("bramki widoczności", () => {
     // Po odczytach toast nie może zawisnąć nad przeczytaną rozmową.
     const conversationId = fresh("conv-read-race");
     const peers = deferredPeers();
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
     renderHook(() => useIncomingChatToasts());
     deliver({ conversationId, unread: 1, sender: fresh("user-read-race") });
     await waitFor(() => expect(peerCalls()).toHaveLength(1));
@@ -770,8 +748,6 @@ describe("bramki widoczności", () => {
     await settle();
 
     expect(h.toasts).toHaveLength(0);
-    expect(seen).toHaveLength(0);
-    off();
   });
 
   it("wiadomość, która przyszła PO takim odczycie, dostaje toast z najnowszą treścią", async () => {
@@ -820,16 +796,12 @@ describe("bramki widoczności", () => {
 
 describe("wyciszenie rozmowy (z ładunku zdarzenia)", () => {
   it("wyciszona rozmowa milczy i nie kosztuje żadnego odczytu", async () => {
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
     renderHook(() => useIncomingChatToasts());
     deliver({ conversationId: fresh("conv-muted"), unread: 1, mutedUntil: minutesFromNow(60) });
     await settle();
 
     expect(h.toasts).toHaveLength(0);
     expect(from().chains).toHaveLength(0);
-    expect(seen).toHaveLength(0);
-    off();
   });
 
   it("wyciszenie „na zawsze” (`infinity`) też milczy", async () => {
@@ -984,12 +956,10 @@ describe("wzmianka w kręgu i zwykły toast tej samej rozmowy", () => {
 
   it("toast o tej samej wiadomości przychodzi później i nie nadpisuje wzmianki", async () => {
     const conversationId = fresh("conv-mention");
-    const rung = vi.fn();
-    const stop = onIncomingChatMessage(rung);
     renderBoth();
     mention(conversationId, deliver({ conversationId, unread: 1 }));
-    await waitFor(() => expect(rung).toHaveBeenCalledTimes(1));
-    stop();
+    await settle();
+    expect(conversationReads()).toHaveLength(1);
     expect(h.toasts.map((call) => call.title)).toEqual([MENTION]);
   });
 
@@ -1160,33 +1130,5 @@ describe("podgląd treści", () => {
 
   it("pusta treść dostaje zastępnik, nie pusty dymek", async () => {
     expect(await previewOf({ body: "   " })).toBe(t.incoming.emptyBody);
-  });
-});
-
-describe("zdarzenie dla animowanych dzwonków", () => {
-  it("leci PO bramkach i niesie rozmowę, nadawcę i znacznik wiadomości", async () => {
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
-    renderHook(() => useIncomingChatToasts());
-    const conversationId = fresh("conv-bell");
-    const at = deliver({ conversationId, unread: 1 });
-
-    await waitFor(() => expect(seen).toHaveLength(1));
-    expect(seen[0]).toEqual({ conversationId, senderId: CHAT_IDS.peer, at });
-    off();
-  });
-
-  it("odsubskrybowanie przestaje dostarczać zdarzenia", async () => {
-    const seen: IncomingChatMessage[] = [];
-    const off = onIncomingChatMessage((message) => seen.push(message));
-    renderHook(() => useIncomingChatToasts());
-
-    deliver({ conversationId: fresh("conv-bell-1"), unread: 1 });
-    await waitFor(() => expect(seen).toHaveLength(1));
-
-    off();
-    deliver({ conversationId: fresh("conv-bell-2"), unread: 1 });
-    await waitFor(() => expect(h.toasts).toHaveLength(2));
-    expect(seen).toHaveLength(1);
   });
 });

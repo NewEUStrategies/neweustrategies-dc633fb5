@@ -1,13 +1,5 @@
-// Części wyekstrahowane z `ChatWindow` - testowane W IZOLACJI, bez warstwy
-// danych i bez organizmu. To jest cała stawka refaktoru: te same reguły były
-// wcześniej sprawdzalne wyłącznie przez wyrenderowanie okna czatu z sesją,
-// tenantem, kanałem realtime i kompozytorem.
-//
-// Każdy blok pilnuje jednej rzeczy, która w powtórzonym JSX-ie ginie:
-//   ChatIconButton      - kontrakt a11y (aria-pressed TYLKO dla przełączników),
-//   ChatWindowHeader    - RÓŻNICE między wariantami, nie ich podobieństwo,
-//   ChatConfirmDialog   - potwierdzenie ma wyjście bez potwierdzania,
-//   BlockedComposerNotice - blokada mutacji w locie.
+// Małe części okna rozmowy bez warstwy danych: przycisk ikonowy, nagłówek,
+// okno potwierdzenia i pasek blokady.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { smallTouchTargets } from "@/test/touchTargets";
@@ -77,13 +69,13 @@ describe("ChatWindowHeader", () => {
 
   function headerProps(overrides: Partial<ChatWindowHeaderProps> = {}): ChatWindowHeaderProps {
     return {
-      variant: "page",
       name: "Anna Nowak",
       avatarUrl: null,
       slug: null,
       isGroup: false,
       peerOnline: false,
       subtitle: directSubtitle,
+      profileMeta: null,
       muted: false,
       pinned: false,
       onOpenGroupInfo: () => {},
@@ -91,15 +83,6 @@ describe("ChatWindowHeader", () => {
       ...overrides,
     };
   }
-
-  it("wariant page renderuje pasek div, dock - element header", () => {
-    const page = withTooltips(<ChatWindowHeader {...headerProps()} />);
-    expect(page.container.querySelector("header")).toBeNull();
-    cleanup();
-
-    const dock = withTooltips(<ChatWindowHeader {...headerProps({ variant: "dock" })} />);
-    expect(dock.container.querySelector("header")).not.toBeNull();
-  });
 
   it("podtytuł wątku bezpośredniego przełącza online/offline", () => {
     withTooltips(<ChatWindowHeader {...headerProps()} />);
@@ -118,11 +101,6 @@ describe("ChatWindowHeader", () => {
     );
     expect(screen.getByText("Analityczka - Instytut Przykładowy")).toBeTruthy();
     expect(screen.getByText(chatPl.chat.offline).classList.contains("sr-only")).toBe(true);
-  });
-
-  it("puste dane zawodowe zachowują status dostępności", () => {
-    withTooltips(<ChatWindowHeader {...headerProps({ profileMeta: "  " })} />);
-    expect(screen.getByText(chatPl.chat.offline)).toBeTruthy();
   });
 
   it("podtytuł kręgu podaje liczbę uczestników, a online dokłada dopiero od jedynki", () => {
@@ -151,27 +129,20 @@ describe("ChatWindowHeader", () => {
     expect(screen.getByText(/·/).textContent).toContain("2");
   });
 
-  it("przypięcie pokazuje plakietkę w wariancie page, ale NIE w dock (420 px belki)", () => {
+  it("wyciszenie i przypięcie są opisanymi obrazami, nie samym kształtem", () => {
     withTooltips(<ChatWindowHeader {...headerProps({ pinned: true, muted: true })} />);
-    expect(screen.getByLabelText(chatPl.chat.menu.pinnedBadge)).toBeTruthy();
-    expect(screen.getByLabelText(chatPl.chat.menu.mutedBadge)).toBeTruthy();
-    cleanup();
-
-    withTooltips(
-      <ChatWindowHeader {...headerProps({ variant: "dock", pinned: true, muted: true })} />,
-    );
-    expect(screen.queryByLabelText(chatPl.chat.menu.pinnedBadge)).toBeNull();
-    // Wyciszenie zostaje w OBU wariantach - to informacja o doręczaniu.
-    expect(screen.getByLabelText(chatPl.chat.menu.mutedBadge)).toBeTruthy();
+    expect(screen.getByRole("img", { name: chatPl.chat.menu.pinnedBadge })).toBeTruthy();
+    expect(screen.getByRole("img", { name: chatPl.chat.menu.mutedBadge })).toBeTruthy();
   });
 
-  it("krąg w wariancie page ma klikalną tożsamość otwierającą dialog", () => {
+  it("tożsamość kręgu otwiera jego informacje, a nazwą przycisku jest nazwa kręgu", () => {
     const onOpenGroupInfo = vi.fn();
     withTooltips(
       <ChatWindowHeader {...headerProps({ isGroup: true, name: "Krąg", onOpenGroupInfo })} />,
     );
-    const identity = screen.getByRole("button", { name: chatPl.chat.group.info });
-    expect(identity.getAttribute("aria-haspopup")).toBe("dialog");
+    const identity = screen.getByRole("button", { name: /^Krąg/ });
+    expect(identity).toHaveAttribute("aria-haspopup", "dialog");
+    expect(identity).toHaveAttribute("title", chatPl.chat.group.info);
     expect(identity).toHaveClass("pointer-coarse:min-h-11");
     fireEvent.click(identity);
     expect(onOpenGroupInfo).toHaveBeenCalled();
@@ -179,7 +150,7 @@ describe("ChatWindowHeader", () => {
 
   it("wątek bezpośredni NIE ma klikalnej tożsamości (nie ma czego otwierać)", () => {
     withTooltips(<ChatWindowHeader {...headerProps()} />);
-    expect(screen.queryByRole("button", { name: chatPl.chat.group.info })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Anna Nowak/ })).toBeNull();
   });
 
   it("slug zamienia avatar w link do profilu publicznego", () => {
@@ -195,15 +166,15 @@ describe("ChatWindowHeader", () => {
     expect(container.querySelector('a[href^="/people/"]')).toBeNull();
   });
 
-  it("powrót do listy jest tylko w wariancie page i tylko z handlerem", () => {
+  it("powrót do listy jest tylko z handlerem", () => {
     const onBack = vi.fn();
     withTooltips(<ChatWindowHeader {...headerProps({ onBack })} />);
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.messages }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.backToList }));
     expect(onBack).toHaveBeenCalled();
     cleanup();
 
-    withTooltips(<ChatWindowHeader {...headerProps({ variant: "dock", onBack })} />);
-    expect(screen.queryByRole("button", { name: chatPl.chat.messages })).toBeNull();
+    withTooltips(<ChatWindowHeader {...headerProps()} />);
+    expect(screen.queryByRole("button", { name: chatPl.chat.inbox.backToList })).toBeNull();
   });
 
   it("krąg nie dostaje kropki presence na avatarze, wątek bezpośredni owszem", () => {
@@ -212,7 +183,6 @@ describe("ChatWindowHeader", () => {
     const group = withTooltips(
       <ChatWindowHeader
         {...headerProps({
-          variant: "dock",
           isGroup: true,
           peerOnline: true,
           subtitle: { kind: "group", members: 3, online: 3 },
@@ -222,9 +192,7 @@ describe("ChatWindowHeader", () => {
     expect(group.container.querySelectorAll("span.bg-emerald-500")).toHaveLength(0);
     cleanup();
 
-    const direct = withTooltips(
-      <ChatWindowHeader {...headerProps({ variant: "dock", peerOnline: true })} />,
-    );
+    const direct = withTooltips(<ChatWindowHeader {...headerProps({ peerOnline: true })} />);
     expect(direct.container.querySelectorAll("span.bg-emerald-500")).toHaveLength(1);
   });
 

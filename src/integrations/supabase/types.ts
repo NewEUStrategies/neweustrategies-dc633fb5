@@ -26354,6 +26354,10 @@ export type Database = {
         Args: { p_conversation_id: string; p_user: string }
         Returns: boolean
       }
+      _chat_lock_counters: {
+        Args: { p_keys: string[]; p_user_ids: string[] }
+        Returns: undefined
+      }
       _chat_module_enabled: { Args: { p_tenant: string }; Returns: boolean }
       _chat_touch: { Args: { p_conversation_id: string }; Returns: undefined }
       _club_applications_anonymize: {
@@ -32158,29 +32162,25 @@ export type Database = {
       admin_list_inmails: {
         Args: { p_limit?: number; p_offset?: number; p_status?: string }
         Returns: {
-          admin_note: string | null
-          converted_conversation_id: string | null
+          admin_note: string
+          converted_conversation_id: string
           created_at: string
-          decline_reason: string | null
-          expected_answers: string | null
+          decline_reason: string
+          expected_answers: string
           external_links: string[]
           id: string
           questions: string[]
           reason: string
           recipient_id: string
-          responded_at: string | null
+          recipient_name: string
+          responded_at: string
           sender_id: string
+          sender_name: string
           status: string
           subject: string
-          tenant_id: string
+          total_count: number
           updated_at: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "expert_inmails"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       admin_list_membership_grants: {
         Args: Record<PropertyKey, never>
@@ -36724,29 +36724,26 @@ export type Database = {
       list_my_inmails: {
         Args: { p_box?: string }
         Returns: {
-          admin_note: string | null
-          converted_conversation_id: string | null
+          converted_conversation_id: string
+          counterpart_avatar: string
+          counterpart_company: string
+          counterpart_name: string
+          counterpart_slug: string
+          counterpart_title: string
           created_at: string
-          decline_reason: string | null
-          expected_answers: string | null
+          decline_reason: string
+          expected_answers: string
           external_links: string[]
           id: string
           questions: string[]
           reason: string
           recipient_id: string
-          responded_at: string | null
+          responded_at: string
           sender_id: string
           status: string
           subject: string
-          tenant_id: string
           updated_at: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "expert_inmails"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       list_qa_questions: {
         Args: { p_session_id: string }

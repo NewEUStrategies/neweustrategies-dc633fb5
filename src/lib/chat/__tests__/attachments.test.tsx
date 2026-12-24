@@ -25,7 +25,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   return {
     supabase: {
       storage: { from: storage.from },
-      rpc: (fn: string) => h.rpc(fn),
+      rpc: (...args: unknown[]) => h.rpc(...args),
       from: () => ({}),
     },
   };
@@ -33,16 +33,22 @@ vi.mock("@/integrations/supabase/client", async () => {
 
 import {
   ATTACHMENT_ACCEPT,
+  attachmentDownloadUrl,
   attachmentKindForMime,
   AUDIO_MIME_TYPES,
+  DOCUMENT_ACCEPT,
   formatBytes,
   IMAGE_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
+  MAX_BATCH_FILES,
+  MAX_SOURCE_IMAGE_BYTES,
   MAX_VOICE_SECONDS,
+  megabytes,
   useAttachmentUrl,
   usePrefetchAttachmentUrls,
   uploadChatAttachment,
   validateAttachment,
+  withKnownType,
 } from "../attachments";
 import { chatKeys } from "../keys";
 
@@ -97,6 +103,28 @@ describe("allowlista MIME", () => {
     expect(ATTACHMENT_ACCEPT.split(",")).toContain("image/png");
     expect(ATTACHMENT_ACCEPT.split(",")).toContain("application/pdf");
   });
+
+  it("`accept` zna też rozszerzenia, bo część systemów nie poda typu `.md` ani `.odt`", () => {
+    expect(ATTACHMENT_ACCEPT.split(",")).toEqual(expect.arrayContaining([".md", ".odt", ".heic"]));
+    expect(DOCUMENT_ACCEPT).not.toContain("image/");
+  });
+});
+
+describe("withKnownType", () => {
+  const typeOf = (name: string, type: string) =>
+    withKnownType(new File(["x"], name, { type })).type;
+
+  it("brak typu albo jego odmiana ustępuje rozszerzeniu", () => {
+    expect(typeOf("notatki.md", "")).toBe("text/markdown");
+    expect(typeOf("umowa.RTF", "text/rtf")).toBe("application/rtf");
+    expect(typeOf("skan.jpg", "image/jpg")).toBe("image/jpeg");
+  });
+
+  it("znany typ, HEIC z iPhone'a i nieznane rozszerzenie zostają bez zmian", () => {
+    expect(typeOf("raport.txt", "application/pdf")).toBe("application/pdf");
+    expect(typeOf("IMG_1.HEIC", "")).toBe("");
+    expect(typeOf("program.exe", "application/x-msdownload")).toBe("application/x-msdownload");
+  });
 });
 
 describe("validateAttachment", () => {
@@ -108,16 +136,25 @@ describe("validateAttachment", () => {
     expect(validateAttachment(fakeFile("a.exe", "application/x-msdownload", 10))).toBe("type");
   });
 
-  it("odrzuca plik pusty i przekraczający 30 MB, ale dopuszcza dokładnie limit", () => {
-    expect(validateAttachment(fakeFile("a.png", "image/png", 0))).toBe("size");
-    expect(validateAttachment(fakeFile("a.png", "image/png", MAX_ATTACHMENT_BYTES + 1))).toBe(
-      "size",
-    );
-    expect(validateAttachment(fakeFile("a.png", "image/png", MAX_ATTACHMENT_BYTES))).toBeNull();
+  it("pusty plik ma własny powód - „za duży” byłoby odwrotnością prawdy", () => {
+    expect(validateAttachment(fakeFile("a.pdf", "application/pdf", 0))).toBe("empty");
   });
 
-  it("limit to dokładnie 30 MB, a notatka głosowa najwyżej 10 minut", () => {
-    expect(MAX_ATTACHMENT_BYTES).toBe(30 * 1024 * 1024);
+  it("dokument może mieć dokładnie tyle, ile cała wiadomość, i ani bajta więcej", () => {
+    const pdf = (size: number) => validateAttachment(fakeFile("a.pdf", "application/pdf", size));
+    expect(pdf(MAX_ATTACHMENT_BYTES)).toBeNull();
+    expect(pdf(MAX_ATTACHMENT_BYTES + 1)).toBe("size");
+  });
+
+  it("zdjęcie wolno wybrać większe, bo przed wysłaniem i tak się zmniejsza", () => {
+    const photo = (size: number) => validateAttachment(fakeFile("a.jpg", "image/jpeg", size));
+    expect(photo(MAX_ATTACHMENT_BYTES + 1)).toBeNull();
+    expect(photo(MAX_SOURCE_IMAGE_BYTES + 1)).toBe("size");
+  });
+
+  it("limity: 50 MB i 30 plików na wiadomość, głosówka najwyżej 10 minut", () => {
+    expect(MAX_ATTACHMENT_BYTES).toBe(50 * 1024 * 1024);
+    expect(MAX_BATCH_FILES).toBe(30);
     expect(MAX_VOICE_SECONDS).toBe(600);
   });
 });
@@ -144,6 +181,32 @@ describe("formatBytes", () => {
   });
 });
 
+describe("megabytes - licznik „18,4 z 50 MB”", () => {
+  it("jedno miejsce po przecinku, bez zbędnego zera", () => {
+    expect(megabytes(18.4 * 1024 ** 2, "pl")).toBe("18,4");
+    expect(megabytes(MAX_ATTACHMENT_BYTES, "en")).toBe("50");
+  });
+
+  it("zaokrągla w górę: mały plik to nie zero, a przekroczony limit nie wygląda na równy", () => {
+    expect(megabytes(12, "pl")).toBe("0,1");
+    expect(megabytes(MAX_ATTACHMENT_BYTES + 1, "pl")).toBe("50,1");
+  });
+});
+
+describe("attachmentDownloadUrl", () => {
+  it("magazyn dostaje prawdziwą nazwę pliku i oddaje go do zapisania", () => {
+    const url = new URL(
+      attachmentDownloadUrl("https://magazyn.test/sign/a-Umowa.pdf?token=abc", "Umowa żłobek.pdf"),
+    );
+    expect(url.searchParams.get("token")).toBe("abc");
+    expect(url.searchParams.get("download")).toBe("Umowa żłobek.pdf");
+  });
+
+  it("lokalny podgląd zostaje bez zmian", () => {
+    expect(attachmentDownloadUrl("blob:abc", "a.png")).toBe("blob:abc");
+  });
+});
+
 describe("uploadChatAttachment", () => {
   it("odrzuca niedozwolony plik PRZED jakimkolwiek round-tripem", async () => {
     await expect(
@@ -167,8 +230,8 @@ describe("uploadChatAttachment", () => {
         conversationId: CHAT_IDS.conversation,
         userId: CHAT_IDS.me,
       }),
-    ).rejects.toThrow("chat-attachment:rate-limited");
-    expect(h.rpc).toHaveBeenCalledWith("chat_check_upload_quota");
+    ).rejects.toMatchObject({ message: "chat: upload rate limited" });
+    expect(h.rpc).toHaveBeenCalledWith("chat_reserve_upload", { p_files: 1, p_bytes: 1024 });
     // Kluczowe: kwota to jedyna bariera przed nadużyciem storage, bo obiekt
     // ląduje w buckecie PRZED wierszem wiadomości (trigger limitu tempa
     // wiadomości nie ma czego bramkować).
@@ -185,7 +248,11 @@ describe("uploadChatAttachment", () => {
       open() {}
       setRequestHeader() {}
       send() {
-        this.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 } as ProgressEvent);
+        this.upload.onprogress?.({
+          lengthComputable: true,
+          loaded: 1024,
+          total: 2048,
+        } as ProgressEvent);
         this.onload?.();
       }
     }
@@ -278,9 +345,9 @@ describe("useAttachmentUrl", () => {
     expect(storage().createSignedUrl).toHaveBeenCalledWith("t/c/u/a.png", 900);
   });
 
-  it("zwraca gotowe URL-e wprost - podgląd lokalny (demo bot, wersja robocza)", async () => {
+  it("lokalny podgląd (demo, plik w drodze) nie potrzebuje podpisu", async () => {
     const client = makeClient();
-    for (const local of ["blob:abc", "data:image/png;base64,AA", "https://cdn.test/a.png"]) {
+    for (const local of ["blob:abc", "data:image/png;base64,AA"]) {
       const { result } = renderHook(() => useAttachmentUrl(local), {
         wrapper: wrapperFor(client),
       });
@@ -288,6 +355,14 @@ describe("useAttachmentUrl", () => {
       expect(result.current.data).toBe(local);
     }
     expect(storage().createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("obcy adres wpisany jako ścieżka nie otworzy cudzej strony", async () => {
+    const { result } = renderHook(() => useAttachmentUrl("https://obca.test/a.png"), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(storage().createSignedUrl).toHaveBeenCalledWith("https://obca.test/a.png", 900);
   });
 
   it("nie strzela do storage dla braku ścieżki", async () => {

@@ -71,7 +71,10 @@ import { pgError } from "@/test/supabaseChain";
 import {
   fetchNetworkStats,
   fetchUserReports,
+  removeReportedMessage,
+  reportConflict,
   reportedMessageOf,
+  reportErrorKey,
   resolveUserReport,
   type UserReportRow,
 } from "@/lib/admin/network";
@@ -314,16 +317,16 @@ describe("reportedMessageOf - kopia zgłoszonej wiadomości", () => {
     resolved_at: "",
     resolution_note: "",
     total_count: 1,
+    message_id: null,
+    conversation_id: null,
+    message_snapshot: null,
     ...over,
   });
   const withCopy = (message_snapshot: UserReportRow["message_snapshot"]) =>
     reportedMessageOf(row({ message_id: "m-1", conversation_id: "c-1", message_snapshot }));
 
-  it.each([
-    ["baza sprzed migracji nie zwraca kolumn", {}],
-    ["zgłoszenie osoby", { message_id: null, conversation_id: null, message_snapshot: null }],
-  ])("%s: null", (_label, over) => {
-    expect(reportedMessageOf(row(over))).toBeNull();
+  it("zgłoszenie osoby: null", () => {
+    expect(reportedMessageOf(row())).toBeNull();
   });
 
   it("tekst z kręgu", () => {
@@ -338,16 +341,43 @@ describe("reportedMessageOf - kopia zgłoszonej wiadomości", () => {
       restricted: false,
       kind: "text",
       body: "Treść",
-      attachmentName: null,
+      files: [],
       sentAt: "2026-09-01T07:00:00Z",
       conversationKind: "group",
     });
   });
 
-  it("plik z rozmowy prywatnej ma nazwę, a nie treść", () => {
+  it("cała paczka plików: każda nazwa i rozmiar, w kolejności wysłania", () => {
     expect(
-      withCopy({ kind: "file", attachment_name: "raport.pdf", conversation_kind: "direct" }),
-    ).toMatchObject({ kind: "file", body: null, attachmentName: "raport.pdf" });
+      withCopy({
+        kind: "file",
+        attachments: [
+          { name: "raport.pdf", mime: "application/pdf", size: 2048 },
+          { name: "tabela.xlsx", mime: "application/vnd.ms-excel" },
+        ],
+        attachment_name: "raport.pdf",
+        conversation_kind: "direct",
+      }),
+    ).toMatchObject({
+      kind: "file",
+      body: null,
+      files: [
+        { name: "raport.pdf", size: 2048 },
+        { name: "tabela.xlsx", size: null },
+      ],
+    });
+  });
+
+  it("zgłoszenie sprzed wysyłania wielu plików ma jeden plik z `attachment_name`", () => {
+    expect(
+      withCopy({ kind: "file", attachment_name: "raport.pdf", attachment_size: 10 }),
+    ).toMatchObject({ files: [{ name: "raport.pdf", size: 10 }] });
+  });
+
+  it("zepsuty wpis paczki wypada, reszta zostaje", () => {
+    expect(
+      withCopy({ kind: "file", attachments: [null, "x", { name: 7 }, { name: "a.pdf" }] }),
+    ).toMatchObject({ files: [{ name: "a.pdf", size: null }] });
   });
 
   it("autor widzi, że chodzi o wiadomość, ale bez kopii", () => {
@@ -365,9 +395,59 @@ describe("reportedMessageOf - kopia zgłoszonej wiadomości", () => {
       restricted: false,
       kind: "text",
       body: null,
-      attachmentName: null,
+      files: [],
       sentAt: null,
       conversationKind: null,
     });
+  });
+});
+
+describe("reportConflict - kto nie może rozstrzygać", () => {
+  const report = { reporter_id: "u-1", reported_id: "u-2" };
+
+  it.each([
+    ["osoba zgłoszona", "u-2", "reported"],
+    ["osoba zgłaszająca", "u-1", "reporter"],
+    ["ktoś trzeci", "u-3", null],
+    ["sesja jeszcze nieznana", null, null],
+  ] as const)("%s", (_label, viewer, expected) => {
+    expect(reportConflict(report, viewer)).toBe(expected);
+  });
+
+  it("osoba zgłoszona dostaje od bazy wiersz bez zgłaszającego i nadal jest rozpoznana", () => {
+    expect(reportConflict({ reporter_id: null, reported_id: "u-2" }, "u-2")).toBe("reported");
+  });
+});
+
+describe("reportErrorKey - odmowa bazy na zwykły tekst", () => {
+  it.each([
+    ["chat: message not reported", "remove", "removeNotReported"],
+    ["reports: report not found", "resolve", "reportNotFound"],
+    ["forbidden", "remove", "reportForbidden"],
+    ["reports: staff role required", "resolve", "reportForbidden"],
+    ["Failed to fetch", "remove", "failedRemoveMessage"],
+    ["Failed to fetch", "resolve", "failedResolve"],
+  ] as const)("%s (%s)", (message, action, key) => {
+    expect(reportErrorKey({ message }, action)).toBe(`adminCommunity.overview.${key}`);
+  });
+
+  it("wartość, która nie jest błędem, też daje tekst ogólny", () => {
+    expect(reportErrorKey(null, "resolve")).toBe("adminCommunity.overview.failedResolve");
+  });
+});
+
+describe("removeReportedMessage", () => {
+  it("idzie przez RPC admin_soft_delete_message, nie przez zapis do tabeli", async () => {
+    h.rpcResults.set("admin_soft_delete_message", { data: null, error: null });
+    await removeReportedMessage("m-1");
+    expect(h.rpcCalls).toEqual([
+      { name: "admin_soft_delete_message", args: { p_message_id: "m-1" } },
+    ]);
+  });
+
+  it("odmowa rzuca ORYGINALNY obiekt błędu", async () => {
+    const error = pgError("chat: message not reported", "42501");
+    h.rpcResults.set("admin_soft_delete_message", { data: null, error });
+    await expect(removeReportedMessage("m-1")).rejects.toBe(error);
   });
 });

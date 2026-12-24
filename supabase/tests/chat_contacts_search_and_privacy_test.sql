@@ -6,8 +6,9 @@
 --        (przed zmianą „100%" pasowało do każdego wiersza),
 --     2. dopasowanie idzie po `discovery_search`, więc łapie każde z siedmiu
 --        pól i ignoruje diakrytyki („Zolw" -> „Żółw"),
---     3. zbiór wyników nadal jest ograniczony do: discoverable + ten sam
---        tenant + zaakceptowane połączenie (super_admin widzi wszystkich),
+--     3. zbiór wyników to zaakceptowane połączenia z tego samego tenanta,
+--        także z ukrytym profilem - ukrycie dotyczy katalogu, nie własnych
+--        kontaktów (20261223230500_people_and_contacts_search.sql),
 --     4. `total_count` liczy zbiór PO filtrach, nie po `LIMIT`.
 --   20260806221000_chat_privacy_contacts_level.sql
 --     5. 'contacts' jest dozwoloną wartością CHECK-a,
@@ -40,7 +41,7 @@ INSERT INTO auth.users (id, email) VALUES
 -- A2: nazwa firmy z METAZNAKAMI LIKE - to ona demaskuje brak escapowania.
 -- A3: diakrytyki - dopasowanie ma je ignorować przez unaccent.
 -- A4: kontakt spoza sieci (brak user_connections) - nie wolno go pokazać.
--- A5: w sieci, ale discoverable = false.
+-- A5: w sieci, z ukrytym profilem.
 INSERT INTO public.profiles
   (id, email, display_name, first_name, last_name, current_company, specialization, tenant_id, discoverable) VALUES
   ('c0000000-0000-0000-0000-0000000000a1', 'seeker@chat.test',       'Anna Szukacz',  'Anna',  'Szukacz',  NULL,           NULL,        'c1111111-1111-1111-1111-111111111111', true),
@@ -123,7 +124,7 @@ SELECT is(
   'dopasowanie łapie pole specialization i ignoruje wielkość liter'
 );
 
--- ── §8.3 Zakres wyników: sieć + tenant + discoverable ──────────────────────
+-- ── §8.3 Zakres wyników: sieć + tenant ─────────────────────────────────────
 SELECT is(
   (SELECT count(*)::int FROM public.search_chat_contacts('Obcy', 50)),
   0,
@@ -132,8 +133,8 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM public.search_chat_contacts('Ukryty', 50)),
-  0,
-  'kontakt z discoverable = false nie pojawia się mimo zaakceptowanego połączenia'
+  1,
+  'zaakceptowany kontakt z ukrytym profilem daje się znaleźć i napisać do niego'
 );
 
 SELECT is(
@@ -145,8 +146,8 @@ SELECT is(
 -- ── §8.4 total_count liczy zbiór po filtrach, nie po LIMIT ─────────────────
 SELECT is(
   (SELECT DISTINCT total_count::int FROM public.search_chat_contacts('', 1)),
-  2,
-  'total_count = liczba widocznych kontaktów (A2, A3) mimo LIMIT 1'
+  3,
+  'total_count = liczba kontaktów (A2, A3, A5) mimo LIMIT 1'
 );
 
 -- ── §9.1 'contacts' jest dozwoloną wartością ───────────────────────────────

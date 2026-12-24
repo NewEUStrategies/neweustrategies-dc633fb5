@@ -746,27 +746,8 @@ describe("/network - pętla zwrotna sugestii", () => {
     expect(h.toasts.at(-1)?.kind).toBe("error");
   });
 
-  // ZNALEZIONE PRZY PISANIU TEGO PLIKU, poza listą zlecenia - zapisane, a nie
-  // naprawione po cichu (naprawa defektu i dopisanie testu do zielonego kodu to
-  // dwie różne czynności).
-  //
-  // MECHANIZM. `PersonRow` ma prop `intents` (:150, :169) i renderuje z niego
-  // listę chipów z etykietą `profileIntent.openToLabel` (:245-247). ŻADEN
-  // z trzech wołających w tym pliku go nie przekazuje - grep po `intents`
-  // w `src/routes/network.tsx` daje wyłącznie deklarację i ciało, ani jednego
-  // miejsca użycia. Jednocześnie `connection_suggestions` NAPRAWDĘ zwraca
-  // `open_to` (kolumna jest w `RETURNS TABLE` i w wygenerowanym typie), a trasa
-  // importuje `IntentChip` i `profileIntentLabelKey` po to i tylko po to.
-  //
-  // Skutek: baza liczy i przesyła intencje, trasa ciągnie za sobą komponent
-  // chipa i słownik, a użytkownik nie widzi ich nigdy. To ta sama klasa, co
-  // martwy `targetSlug` w `ConnectionPathTrail` - prop zadeklarowany,
-  // przekazywany albo nie, i nigdy nie czytany.
-  //
-  // NAPRAWA to jedna linia w `SuggestionsTab` (`intents={s.open_to}` przy
-  // `PersonRow`), ale należy do zmiany o TYM defekcie, nie do tej.
-  it.fails("DEFEKT: intencje z `open_to` nigdy nie docierają do karty sugestii", async () => {
-    h.suggestions = [suggestionRow({ open_to: ["mentoring", "speaking"] })];
+  it("sugestia mówi, na co osoba jest otwarta - znane kody, bez obcych", async () => {
+    h.suggestions = [suggestionRow({ open_to: ["mentoring", "speaking", "nieznany-kod"] })];
     await mount("/network?tab=suggestions");
 
     const list = tabPanel("suggestions").querySelector('[aria-label="profileIntent.openToLabel"]');

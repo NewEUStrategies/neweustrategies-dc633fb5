@@ -1,30 +1,15 @@
-// Reguły kompozytora czatu wyjęte z organizmu `ChatComposer` - czyste funkcje,
-// bez Reacta, bez i18n, bez `supabase`.
-//
-// PO CO TO ISTNIEJE. `ChatComposer.tsx` ma 606 linii i ZERO funkcji modułowych:
-// każda decyzja - „Enter wysyła czy łamie linię", „mikrofon czy przycisk
-// wysyłki", „ten plik wolno przyjąć", „czy nadawać »pisze…«" - mieszkała
-// wewnątrz domknięcia komponentu. Skutek jest mierzalny: 0/160 linii i 0/40
-// funkcji pokrycia, bo do żadnej z tych reguł nie da się dojść inaczej niż
-// przez pełny render z sesją, tenantem i kanałem realtime. Reguła bez własnego
-// testu to reguła, którą wolno zepsuć po cichu.
-//
-// PRZENIESIENIE, NIE ZMIANA. Każda funkcja niżej odtwarza zachowanie sprzed
-// ekstrakcji CO DO GAŁĘZI - włącznie z kolejnością warunków i z tym, że pusty
-// `body` przy załączniku daje `undefined` (a nie pusty string). Kompozytor
-// woła je zamiast powtarzać warunki w JSX-ie; nic w widocznym zachowaniu się
-// nie zmienia. Gdzie zachowanie jest wątpliwe (pusty plik dostaje komunikat
-// „za duży"), test opisuje to jako defekt przez `it.fails`, a kod zostaje.
-import { attachmentKindForMime, validateAttachment, type AttachmentKind } from "./attachments";
+// Reguły pola wiadomości jako czyste funkcje: co robi klawisz, co pokazuje
+// przycisk, ile tekstu się zmieści i co właściwie wyjdzie po naciśnięciu
+// „Wyślij". Komponent `ChatComposer` tylko je maluje.
 import type { ChatMessage } from "./types";
 
 /** Odstęp między broadcastami „pisze…" (jeden kanał, wiele klawiszy). */
 export const TYPING_THROTTLE_MS = 2500;
 
-/** Twardy limit treści wiadomości - lustro kolumny `messages.body`. */
+/** Limit treści wiadomości - lustro bazy, która liczy znaki, a nie jednostki UTF-16. */
 export const MAX_BODY_LENGTH = 8000;
 
-/** Twardy limit podpisu pod załącznikiem - baza tnie podpisy na 2000 znaków. */
+/** Limit podpisu pod plikami. */
 export const MAX_CAPTION_LENGTH = 2000;
 
 // --- klawiatura --------------------------------------------------------------
@@ -125,59 +110,50 @@ export function shouldEmitTyping(
   return now - lastEmittedAt > throttleMs;
 }
 
-// --- walidacja załącznika ----------------------------------------------------
-
-export type AttachmentRejectionKey = "chat.attachmentTooLarge" | "chat.attachmentWrongType";
-
-export type StageFileDecision =
-  | { readonly outcome: "reject"; readonly messageKey: AttachmentRejectionKey }
-  | {
-      readonly outcome: "stage";
-      readonly kind: AttachmentKind;
-      /** Podgląd przez `URL.createObjectURL` przysługuje wyłącznie obrazom. */
-      readonly needsPreviewUrl: boolean;
-    };
+// --- schowek ------------------------------------------------------------------
 
 /**
- * Decyzja o przyjęciu pliku z okna wyboru: typ z listy `ATTACHMENT_ACCEPT`,
- * rozmiar w granicach kubełka (30 MB), rodzaj załącznika i to, czy trzeba
- * zbudować obiektowy URL podglądu.
- *
- * ZNANY DEFEKT (opisany testem `it.fails`): plik zerowej długości przechodzi
- * kontrolę typu i wypada na kontroli rozmiaru, więc dostaje komunikat „plik
- * jest za duży". Kod zostaje bez zmian - to jest zadanie testowe, nie
- * produktowe - ale defekt jest zapisany, a nie przemilczany.
+ * Pliki do wzięcia ze schowka. Word i Excel obok tekstu kładą obrazek tego
+ * samego fragmentu - wtedy użytkownik wkleja tekst, a nie zrzut.
  */
-export function stageFileDecision(file: File): StageFileDecision {
-  const invalid = validateAttachment(file);
-  if (invalid === "size") return { outcome: "reject", messageKey: "chat.attachmentTooLarge" };
-  if (invalid === "type") return { outcome: "reject", messageKey: "chat.attachmentWrongType" };
-  const kind = attachmentKindForMime(file.type);
-  // Nieosiągalne po `validateAttachment`, ale kompozytor miał tu własne
-  // ramię obronne i przeniesienie ma być wierne, a nie „poprawione".
-  if (!kind) return { outcome: "reject", messageKey: "chat.attachmentWrongType" };
-  return { outcome: "stage", kind, needsPreviewUrl: kind === "image" };
+export function pastedFiles(clipboard: Pick<DataTransfer, "files" | "getData">): File[] {
+  const richText = clipboard.getData("text/html") !== "" && clipboard.getData("text/plain") !== "";
+  return richText ? [] : [...clipboard.files];
 }
 
-/** Klucz komunikatu dla nieudanego przesyłania (limit tempa vs reszta). */
-export function uploadErrorKey(error: unknown): "chat.uploadRateLimited" | "chat.uploadFailed" {
-  return error instanceof Error && error.message.includes("rate-limited")
-    ? "chat.uploadRateLimited"
-    : "chat.uploadFailed";
+// --- długość tekstu -----------------------------------------------------------
+
+export interface TextLimit {
+  readonly field: "body" | "caption";
+  readonly max: number;
+  /** Ile znaków zostało; ujemne, gdy tekst jest za długi. */
+  readonly left: number;
 }
 
-/** Czy pasek postępu ma pokazać ikonę obrazu (a nie dokumentu). */
-export function uploadLooksLikeImage(fileName: string): boolean {
-  return /\.(jpe?g|png|gif|svg|webp)$/i.test(fileName);
+export function textLimit(ctx: {
+  text: string;
+  editing: ChatMessage | null;
+  /** Nad polem czekają pliki, więc tekst jest ich podpisem. */
+  attached: boolean;
+}): TextLimit {
+  const caption = ctx.editing ? ctx.editing.kind !== "text" : ctx.attached;
+  const max = caption ? MAX_CAPTION_LENGTH : MAX_BODY_LENGTH;
+  // Emotka to jeden znak dla bazy, a dwie jednostki dla `length`.
+  const used = Array.from(ctx.text.trim()).length;
+  return { field: caption ? "caption" : "body", max, left: max - used };
 }
+
+/** Licznik pokazujemy dopiero przy końcu, żeby nie rozpraszał przy zwykłym pisaniu. */
+export const limitIsNear = (limit: TextLimit): boolean => limit.left <= limit.max / 10;
 
 // --- pasek odpowiedzi --------------------------------------------------------
 
-/** Treść podglądu cytatu: własny tekst, zastępnik zdjęcia/pliku albo nagrobek. */
+/** Treść podglądu cytatu: własny tekst, nazwa rodzaju wiadomości albo nagrobek. */
 export type ReplyPreview =
   | { readonly kind: "deleted" }
   | { readonly kind: "body"; readonly body: string }
   | { readonly kind: "photo" }
+  | { readonly kind: "voice" }
   | { readonly kind: "file" };
 
 export type ReplyBarState =
@@ -210,55 +186,56 @@ export function replyBarState(ctx: {
 
 function replyPreview(message: ChatMessage): ReplyPreview {
   if (message.deleted_at) return { kind: "deleted" };
-  // `??`, nie `||`: pusty podpis pod zdjęciem ma zostać pustym podpisem,
-  // dokładnie jak przed ekstrakcją.
-  if (message.body !== null && message.body !== undefined) {
-    return { kind: "body", body: message.body };
-  }
-  return message.kind === "image" ? { kind: "photo" } : { kind: "file" };
+  if (message.body?.trim()) return { kind: "body", body: message.body };
+  if (message.kind === "image") return { kind: "photo" };
+  if (message.kind === "audio") return { kind: "voice" };
+  return { kind: "file" };
 }
 
 // --- plan wysyłki ------------------------------------------------------------
 
 export type ComposerSubmitPlan =
   | { readonly kind: "none" }
+  /** Tekst albo pliki przekraczają limit. Powód stoi już obok pola. */
+  | { readonly kind: "blocked" }
+  /** Zdjęcia jeszcze się przygotowują - wiadomość wyjdzie, gdy będą gotowe. */
+  | { readonly kind: "wait" }
   | { readonly kind: "save-edit"; readonly messageId: string; readonly body: string }
   | { readonly kind: "cancel-edit" }
-  | { readonly kind: "send-attachment"; readonly caption: string | undefined }
+  | { readonly kind: "send-files"; readonly caption: string | undefined }
   | { readonly kind: "send-text"; readonly body: string };
 
 export interface ComposerSubmitContext {
   text: string;
   editing: ChatMessage | null;
-  hasStaged: boolean;
-  /** Sesja i tenant znane - bez nich nie ma dokąd wgrać pliku. */
-  canUpload: boolean;
+  /** Pliki czekające na wysłanie; `null`, gdy ich nie ma. */
+  files: { readonly preparing: boolean; readonly tooHeavy: boolean } | null;
 }
 
 /**
- * Jedno wyjście dla trzech trybów wysyłki (zapis edycji, załącznik z podpisem,
- * zwykły tekst). Kolejność gałęzi jest kontraktem: edycja wygrywa z załącznikiem,
- * załącznik wygrywa z tekstem, a pusty tekst bez załącznika nie wysyła nic.
+ * Jedno wyjście dla trzech trybów wysyłki (zapis edycji, pliki z podpisem,
+ * zwykły tekst). Kolejność gałęzi jest kontraktem: edycja wygrywa z plikami,
+ * pliki wygrywają z tekstem, a za długi tekst nigdy nie jest ucinany.
  */
 export function composerSubmitPlan(ctx: ComposerSubmitContext): ComposerSubmitPlan {
   const body = ctx.text.trim();
+  if (textLimit({ ...ctx, attached: ctx.files !== null }).left < 0) return { kind: "blocked" };
 
   if (ctx.editing) {
-    const previous = (ctx.editing.body ?? "").trim();
     // Zapis BEZ zmiany treści to nie zapis - kolumna `edited_at` nie może
     // kłamać, że wiadomość była poprawiana. Wyjątkiem jest poprawka, która wróciła
     // po nieudanym zapisie (`failed`): baza jej jeszcze nie ma.
-    if (body && (body !== previous || ctx.editing.failed)) {
-      return { kind: "save-edit", messageId: ctx.editing.id, body: body.slice(0, MAX_BODY_LENGTH) };
-    }
-    return { kind: "cancel-edit" };
+    const changed = body !== (ctx.editing.body ?? "").trim() || ctx.editing.failed;
+    return body && changed
+      ? { kind: "save-edit", messageId: ctx.editing.id, body }
+      : { kind: "cancel-edit" };
   }
 
-  if (ctx.hasStaged) {
-    if (!ctx.canUpload) return { kind: "none" };
-    return { kind: "send-attachment", caption: body.slice(0, MAX_CAPTION_LENGTH) || undefined };
+  if (ctx.files) {
+    if (ctx.files.tooHeavy) return { kind: "blocked" };
+    if (ctx.files.preparing) return { kind: "wait" };
+    return { kind: "send-files", caption: body || undefined };
   }
 
-  if (!body) return { kind: "none" };
-  return { kind: "send-text", body: body.slice(0, MAX_BODY_LENGTH) };
+  return body ? { kind: "send-text", body } : { kind: "none" };
 }

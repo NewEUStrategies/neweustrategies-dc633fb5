@@ -47,7 +47,7 @@ interface ToastAction {
 
 const h = vi.hoisted(() => ({
   user: { id: "user-me" } as { id: string } | null,
-  modules: { connections_enabled: true },
+  modules: { connections_enabled: true, chat_enabled: true },
   statuses: null as unknown,
   requestedIds: [] as ReadonlyArray<string>[],
   send: null as unknown,
@@ -149,7 +149,7 @@ function confirmAction(label: string): void {
 
 beforeEach(() => {
   h.user = { id: NETWORK_IDS.me };
-  h.modules = { connections_enabled: true };
+  h.modules = { connections_enabled: true, chat_enabled: true };
   h.requestedIds = [];
   setStatuses(queryStub(statusMap({})));
   h.send = idleMutation<SendVars, string>();
@@ -165,7 +165,7 @@ beforeEach(() => {
 
 describe("ConnectButton - bramki widoczności", () => {
   it("moduł sieci wyłączony w tenancie: nic się nie renderuje i status NIE jest odpytywany", () => {
-    h.modules = { connections_enabled: false };
+    h.modules = { connections_enabled: false, chat_enabled: true };
     const { container } = renderButton();
     expect(container).toBeEmptyDOMElement();
     // Zmarnowane RPC na każdej karcie listy byłoby regresją wydajności.
@@ -231,12 +231,10 @@ describe("ConnectButton - źródło stanu relacji", () => {
     expect(h.requestedIds).toEqual([[NETWORK_IDS.peer]]);
   });
 
-  it('brak wpisu w mapie statusów: fallback na NO_CONNECTION (widoczne „dodaj do sieci")', () => {
+  it("brak wpisu w mapie statusów: żadnego przycisku - nieznana relacja to nie brak relacji", () => {
     setStatuses(queryStub(statusMap({ "kto-inny": stateFor("connected") })));
     renderButton();
-    expect(
-      screen.getByRole("button", { name: `${k("network.connect")}: ${PEER_NAME}` }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
 
@@ -563,7 +561,7 @@ describe("ConnectButton - stan connected (w sieci)", () => {
     renderButton({ state: stateFor("connected") });
     clickMain(connectedName());
     fireEvent.click(screen.getByRole("button", { name: k("network.messageAction") }));
-    expect(h.toastError).toHaveBeenCalledWith(k("network.startError"));
+    expect(h.toastError).toHaveBeenCalledWith(k("directMessage.refusal.generic"));
   });
 
   it("odmowa jako zwykły obiekt (tak oddaje ją klient Supabase) jest rozpoznana tak samo", () => {
@@ -575,6 +573,14 @@ describe("ConnectButton - stan connected (w sieci)", () => {
       k("expertRequest.chatGate.tierDisabledToast"),
       expect.anything(),
     );
+  });
+
+  it("moduł czatu wyłączony: menu bez wiadomości, reszta zostaje", () => {
+    h.modules = { ...h.modules, chat_enabled: false };
+    renderButton({ state: stateFor("connected") });
+    clickMain(connectedName());
+    expect(screen.queryByRole("button", { name: k("network.messageAction") })).toBeNull();
+    expect(screen.getByRole("button", { name: k("network.report") })).toBeInTheDocument();
   });
 
   it("start rozmowy w locie: akcja wiadomości zablokowana", () => {

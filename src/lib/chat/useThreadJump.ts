@@ -54,6 +54,8 @@ export interface ThreadJumpParams {
   /** Trwa pierwszy odczyt albo odświeżenie historii - za wcześnie na porażkę. */
   readonly isLoadingLatest?: boolean;
   readonly isFetchingNextPage: boolean;
+  /** Ostatnie dociąganie się nie udało - ponawia je użytkownik, nie pętla skoku. */
+  readonly nextPageFailed?: boolean;
   readonly fetchNextPage: () => void;
   /** Wołane, gdy skok się nie udał - miejsce na komunikat dla użytkownika. */
   readonly onExhausted: () => void;
@@ -62,6 +64,7 @@ export interface ThreadJumpParams {
 export function useThreadJump(params: ThreadJumpParams): ThreadJump {
   const { request, isLoaded, hasNextPage, isFetchingNextPage, fetchNextPage, onExhausted } = params;
   const isLoadingLatest = params.isLoadingLatest === true;
+  const nextPageFailed = params.nextPageFailed === true;
   const [jumpTarget, setJumpTarget] = useState<string | null>(null);
   const pagesLeftRef = useRef(0);
 
@@ -89,7 +92,9 @@ export function useThreadJump(params: ThreadJumpParams): ThreadJump {
       isFetchingNextPage,
       pagesLeft: pagesLeftRef.current,
     });
-    if (step === "fail") {
+    // Pierwsza strona skoku leci mimo starego błędu; dopiero jej własny kończy skok.
+    const gaveUp = step === "fetch" && nextPageFailed && pagesLeftRef.current < JUMP_PAGE_BUDGET;
+    if (step === "fail" || gaveUp) {
       onExhausted();
       setJumpTarget(null);
       return;
@@ -103,6 +108,7 @@ export function useThreadJump(params: ThreadJumpParams): ThreadJump {
     hasNextPage,
     isLoadingLatest,
     isFetchingNextPage,
+    nextPageFailed,
     fetchNextPage,
     onExhausted,
   ]);

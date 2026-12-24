@@ -38,7 +38,10 @@ const h = vi.hoisted(() => ({
   touches: 0,
   getSessionCalls: 0,
   subscribeCalls: 0,
+  cleanUp: vi.fn<(uid: string) => Promise<void>>(),
 }));
+
+vi.mock("@/lib/auth/signOutCleanup", () => ({ cleanUpBeforeSignOut: h.cleanUp }));
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { markSupabaseClientCreated } = await import("@/integrations/supabase/sessionHint");
@@ -114,9 +117,11 @@ import {
   AuthProvider,
   ROLE_SETTLE_TIMEOUT_MS,
   SESSION_SETTLE_TIMEOUT_MS,
+  SIGN_OUT_CLEANUP_LIMIT_MS,
   useAuth,
   useRequiredTenant,
 } from "@/hooks/useAuth";
+import { activeUserId } from "@/integrations/supabase/activeUser";
 import {
   __resetSupabaseClientRegistryForTests,
   markSupabaseClientCreated,
@@ -209,6 +214,7 @@ beforeEach(() => {
   h.touches = 0;
   h.getSessionCalls = 0;
   h.subscribeCalls = 0;
+  h.cleanUp.mockReset().mockResolvedValue(undefined);
   window.localStorage.clear();
   // Domyślnie klient już istnieje (patrz nagłówek pliku).
   __resetSupabaseClientRegistryForTests();
@@ -534,6 +540,58 @@ describe("AuthProvider - signOut()", () => {
     fireEvent.click(screen.getByRole("button", { name: "wyloguj" }));
     await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/"));
     expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuthProvider - porządki przed końcem sesji", () => {
+  async function signIn(uid = "u9") {
+    renderProbe();
+    await act(async () => h.authCb!("SIGNED_IN", makeSession(uid)));
+    await waitFor(() => expect(screen.getByTestId("uid")).toHaveTextContent(uid));
+  }
+  const clickSignOut = () => fireEvent.click(screen.getByRole("button", { name: "wyloguj" }));
+
+  afterEach(() => vi.useRealTimers());
+
+  it("biegną z ważną sesją: baza zamknie dostęp dopiero po nich", async () => {
+    const cleaned = createDeferred<void>();
+    h.cleanUp.mockReturnValue(cleaned.promise);
+    await signIn();
+    clickSignOut();
+    await waitFor(() => expect(h.cleanUp).toHaveBeenCalledWith("u9"));
+    expect(h.signOutMock).not.toHaveBeenCalled();
+
+    await act(async () => cleaned.resolve());
+    await waitFor(() => expect(h.signOutMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("nie zatrzymują wylogowania dłużej niż dwie sekundy", async () => {
+    h.cleanUp.mockReturnValue(new Promise(() => {}));
+    await signIn();
+    vi.useFakeTimers();
+    clickSignOut();
+    await act(() => vi.advanceTimersByTimeAsync(SIGN_OUT_CLEANUP_LIMIT_MS - 1));
+    expect(h.cleanUp).toHaveBeenCalledTimes(1);
+    expect(h.signOutMock).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("ich błąd nie zatrzymuje wylogowania", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.cleanUp.mockRejectedValue(new Error("offline"));
+    await signIn();
+    clickSignOut();
+    await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/"));
+    expect(h.signOutMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("wygasła sesja ich nie uruchamia: szkice czekają na ponowne logowanie", async () => {
+    await signIn();
+    await act(async () => h.authCb!("SIGNED_OUT", null));
+    await waitFor(() => expect(screen.getByTestId("uid")).toHaveTextContent("anon"));
+    expect(h.cleanUp).not.toHaveBeenCalled();
+    expect(activeUserId()).toBeNull();
   });
 });
 

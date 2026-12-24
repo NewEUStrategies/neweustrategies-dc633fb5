@@ -6,8 +6,7 @@
 //   1. KLUB NIE MA WŁASNEGO SILNIKA GŁOSOWANIA. Wątek `kind='poll'` i panel
 //      „Głosowania” reużywają `polls`/`poll_votes` i ten sam `PollCard`, co
 //      strona /polls - więc `ClubThreadPoll` jest ZŁĄCZEM, a jego reguła
-//      brzmi: który wiersz z listy publicznej i który wpis z mapy wyników
-//      trafia do karty. Tego dowodzimy tutaj, razem ze skutkami, które ten
+//      brzmi: o którą ankietę pyta i który wpis z mapy wyników trafia do karty. Tego dowodzimy tutaj, razem ze skutkami, które ten
 //      wybór ma na ekranie.
 //   2. ANTI-ANCHORING DZIAŁA OD PIERWSZEGO DNIA. Dopóki `vote_poll` nie
 //      odda `visible`, rozkład głosów NIE MOŻE stać na ekranie - w klubie
@@ -17,7 +16,7 @@
 //      bez ani jednego głosu, pokazuje zera - nie `NaN%` i nie puste słupki.
 //   4. ANKIETA ZAMKNIĘTA JEST DO CZYTANIA. Zamknięcie zdejmuje możliwość
 //      oddania głosu, ale NIE zabiera wyniku - i mówi to wprost plakietką.
-//   5. ANKIETA ZNIKNIĘTA Z LISTY PUBLICZNEJ TO NIE BŁĄD. Wątek zostaje,
+//   5. ANKIETA WYCOFANA PRZEZ REDAKCJĘ TO NIE BŁĄD. Wątek zostaje,
 //      głosowanie się skończyło - mówimy to zdaniem, a nie pustką.
 //   6. FORMULARZ ZNA GRANICE BAZY: dwa do ośmiu wariantów i OBA języki pytania
 //      (`polls.question_en` jest NOT NULL), więc odmowa nie przychodzi dopiero
@@ -29,21 +28,19 @@
 // - MECHANIKI SAMEJ ANKIETY POZA KLUBEM: `PollCard` renderuje się PRAWDZIWY,
 //   bo bez niego nie da się dowieść ani anti-anchoringu, ani zera głosów - ale
 //   asercje dotyczą tego, co widzi CZŁONEK KLUBU, a nie wewnętrznego układu
-//   karty. Warstwa danych (`fetchPublicPolls`, `fetchPollResults`, `votePoll`)
+//   karty. Warstwa danych (`clubPollQueryOptions`, `fetchPollResults`, `votePoll`)
 //   jest atrapą; jej kontrakt RPC ma własny zakres w Community.
 // - `toClubWorkspaceError`: tabela przypadków w zakresie `threadWorkspaceTypes`.
 //   Tutaj dowodzimy, że panel woła ją i pokazuje KLUCZ, nie napis z bazy.
-// - KLUCZY CACHE'U: `clubWorkspaceHooks.test.tsx`. Tu sprawdzamy tylko to, że
-//   ankieta klubowa czyta ten sam wpis, co strona /polls (jedno zapytanie na
-//   listę publiczną niezależnie od liczby ankiet w wątku).
+// - KLUCZY CACHE'U i filtra ankiet klubowych: `publicQueries.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   toasts: [] as { level: "success" | "error"; key: string }[],
   confirmed: true,
-  /** Lista publiczna ankiet - jedna atrapa dla wszystkich ankiet wątku. */
-  polls: vi.fn(),
+  /** Odczyt ankiety po identyfikatorze, dla konkretnej osoby. */
+  poll: vi.fn(),
   /** Mapa wyników per identyfikator ankiety. */
   results: vi.fn(),
   /** Oddanie głosu: para (ankieta, indeks wariantu). */
@@ -62,7 +59,10 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("@/lib/community/publicQueries", () => ({
-  publicPollsQueryOptions: () => ({ queryKey: ["public-polls"], queryFn: () => h.polls() }),
+  clubPollQueryOptions: (pollId: string, userId: string | null) => ({
+    queryKey: ["club-poll", pollId, userId ?? "anon"],
+    queryFn: () => h.poll(pollId, userId),
+  }),
   pollResultsQueryOptions: (pollIds: string[], userId: string | null) => ({
     queryKey: ["public-poll-results", pollIds.join(","), userId ?? "anon"],
     queryFn: () => h.results(),
@@ -117,10 +117,10 @@ beforeEach(() => {
   resetThreadApiMock();
   h.toasts = [];
   h.confirmed = true;
-  h.polls.mockReset();
+  h.poll.mockReset();
   h.results.mockReset();
   h.vote.mockReset();
-  h.polls.mockResolvedValue([publicPoll()]);
+  h.poll.mockResolvedValue(publicPoll());
   h.results.mockResolvedValue(resultsMap([["poll-1", pollResults()]]));
   Object.defineProperty(window, "confirm", {
     configurable: true,
@@ -141,16 +141,22 @@ describe("ClubThreadPoll", () => {
   const renderPoll = (userId: string | null = ME) =>
     renderWithQueryClient(<ClubThreadPoll pollId="poll-1" lang="pl" userId={userId} />);
 
-  it("lista publiczna w locie pokazuje zastępnik, a nie pustą kartę", () => {
-    h.polls.mockReturnValue(wLocie());
+  it("ankieta w locie pokazuje zastępnik, a nie pustą kartę", () => {
+    h.poll.mockReturnValue(wLocie());
 
     const { container } = renderPoll();
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
-  it("awaria LISTY ankiet daje komunikat awarii w wariancie sekcyjnym", async () => {
-    h.polls.mockImplementation(odmowa);
+  it("pyta o ankietę TEGO wątku i tej osoby, nie szuka jej na liście publicznej", async () => {
+    renderPoll();
+    await screen.findByRole("radio", { name: /Tak/ });
+    expect(h.poll.mock.calls).toEqual([["poll-1", ME]]);
+  });
+
+  it("awaria odczytu ankiety daje komunikat awarii w wariancie sekcyjnym", async () => {
+    h.poll.mockImplementation(odmowa);
 
     renderPoll();
 
@@ -167,8 +173,8 @@ describe("ClubThreadPoll", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("club.error.title");
   });
 
-  it("ankieta zniknięta z listy publicznej to koniec głosowania, nie błąd", async () => {
-    h.polls.mockResolvedValue([publicPoll({ id: "poll-inna" })]);
+  it("ankieta wycofana przez redakcję to koniec głosowania, nie błąd", async () => {
+    h.poll.mockResolvedValue(null);
 
     renderPoll();
 
@@ -242,7 +248,7 @@ describe("ClubThreadPoll", () => {
   });
 
   it("ankieta ZAMKNIĘTA mówi to plakietką i nie przyjmuje głosu", async () => {
-    h.polls.mockResolvedValue([publicPoll({ status: "closed" })]);
+    h.poll.mockResolvedValue(publicPoll({ status: "closed" }));
     h.results.mockResolvedValue(
       resultsMap([["poll-1", pollResults({ visible: true, total: 4, counts: [3, 1] })]]),
     );
@@ -358,15 +364,16 @@ describe("ClubThreadPollsPanel", () => {
     expect(screen.queryByText("club.workspace.polls.open")).toBeNull();
   });
 
-  it("dwie ankiety w wątku czytają JEDNĄ listę publiczną, nie dwie", async () => {
+  it("dwie ankiety w wątku to dwie karty, każda ze swoim pytaniem", async () => {
     threadApiMock.fetchClubThreadPolls.mockResolvedValue([
       threadPollRow(),
       threadPollRow({ id: "thread-poll-2", poll_id: "poll-2" }),
     ]);
-    h.polls.mockResolvedValue([
-      publicPoll(),
-      publicPoll({ id: "poll-2", question_pl: "Czy przyjąć stanowisko?" }),
-    ]);
+    h.poll.mockImplementation(async (pollId: string) =>
+      pollId === "poll-2"
+        ? publicPoll({ id: "poll-2", question_pl: "Czy przyjąć stanowisko?" })
+        : publicPoll(),
+    );
     h.results.mockResolvedValue(
       resultsMap([
         ["poll-1", pollResults()],
@@ -380,8 +387,6 @@ describe("ClubThreadPollsPanel", () => {
       await screen.findByRole("heading", { name: "Czy przyjąć stanowisko?" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Czy popierasz reformę?" })).toBeInTheDocument();
-    // Wspólne `queryOptions` = jeden wpis cache'u na listę publiczną.
-    expect(h.polls).toHaveBeenCalledTimes(1);
   });
 
   it("odmowa w okienku potwierdzenia NIE odpina ankiety", async () => {

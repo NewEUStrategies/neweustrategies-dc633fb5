@@ -15,6 +15,7 @@
 // dociągać), w komponencie WYŁĄCZNIE złożenie DOM-u i wywołania i18n. Dlatego
 // funkcje zwracają dane (deskryptory), nie gotowe napisy - tłumaczenie zostaje
 // w warstwie widoku, więc PL/EN nie wycieka do logiki.
+import { messageAttachments } from "./messageAttachments";
 import { isExpired } from "./receipts";
 import type { ChatMessage } from "./types";
 import type { MessagesPage } from "./messageCache";
@@ -84,18 +85,6 @@ export interface UnreadSnapshot {
 }
 
 /**
- * Czy migawka wymaga odświeżenia (wątek się zmienił). Dock przełącza rozmowę
- * BEZ remountu, więc bez tego testu separator „nieprzeczytane" zostałby
- * z poprzedniego wątku.
- */
-export function needsUnreadSnapshot(
-  current: UnreadSnapshot | null,
-  conversationId: string,
-): boolean {
-  return current?.conversationId !== conversationId;
-}
-
-/**
  * Id pierwszej NIEPRZECZYTANEJ wiadomości - miejsce, w którym rysuje się
  * separator „nieprzeczytane". Liczone z MIGAWKI, nie z bieżącego licznika:
  * inaczej separator zapadłby się do zera w chwili, w której otwarcie wątku
@@ -127,13 +116,12 @@ export function firstUnreadMessageId(
  * więc próba podpisu skończyłaby się błędem storage RLS zamiast podglądu.
  */
 export function attachmentPathsOf(messages: ReadonlyArray<ChatMessage>): string[] {
-  const paths: string[] = [];
-  for (const message of messages) {
-    if (message.attachment_path && !message.deleted_at && !message.pending) {
-      paths.push(message.attachment_path);
-    }
-  }
-  return paths;
+  return messages.flatMap((message) => {
+    if (message.deleted_at || message.pending || message.failed) return [];
+    // Głosówka ma własny odtwarzacz, więc `messageAttachments` jej nie oddaje.
+    if (message.kind === "audio") return message.attachment_path ?? [];
+    return messageAttachments(message).flatMap((file) => file.path ?? []);
+  });
 }
 
 // --- rejestr piszących ------------------------------------------------------
@@ -231,16 +219,6 @@ export function headerSubtitle(params: {
   return { kind: "direct", online: !!peerId && onlineIds.has(peerId) };
 }
 
-/** Ilu rozmówców jest online (dymek presence w nagłówku i na avatarze). */
-export function countOnline(
-  peerIds: ReadonlyArray<string>,
-  onlineIds: ReadonlySet<string>,
-): number {
-  let online = 0;
-  for (const id of peerIds) if (onlineIds.has(id)) online += 1;
-  return online;
-}
-
 /**
  * Nazwa AUTORA wiadomości - dla etykiet nadawcy w kręgu, cytatów odpowiedzi
  * i podglądu przekazywania. Kolejność pierwszeństwa jest tu kontraktem
@@ -304,30 +282,6 @@ export function nextJumpStep(params: {
   if (!params.hasNextPage || params.pagesLeft <= 0) return "fail";
   if (params.isFetchingNextPage) return "wait";
   return "fetch";
-}
-
-// --- werdykty serwera -------------------------------------------------------
-
-/**
- * Klucz i18n komunikatu dla NIEUDANEJ wysyłki - albo null, gdy komunikatu być
- * NIE MA.
- *
- * Cisza jest tu świadoma i jest regułą produktową, nie przeoczeniem: dymek
- * wiadomości sam przechodzi w stan „nie udało się wysłać" z akcją ponowienia,
- * więc toast dokłada wartość TYLKO wtedy, gdy tłumaczy przyczynę, której z
- * dymka nie da się odczytać - blokadę albo niedostępność odbiorcy. Limit tempa
- * ogłasza już `useSendMessage`, dla każdego miejsca wysyłki.
- * Ogólny toast „coś nie wyszło" przy każdej awarii sieci to hałas nad
- * komunikatem, który już jest na ekranie.
- *
- * Dopasowanie idzie po FRAGMENCIE komunikatu serwera, bo te napisy pochodzą
- * z `RAISE EXCEPTION` w triggerach i RPC (`chat: blocked`,
- * `recipient unavailable`) i PostgREST owija je własnym kontekstem.
- */
-export function sendErrorMessageKey(message: string): string | null {
-  if (message.includes("chat: blocked")) return "chat.block.sendBlocked";
-  if (message.includes("recipient unavailable")) return "chat.recipientUnavailable";
-  return null;
 }
 
 // --- profile reagujących ----------------------------------------------------

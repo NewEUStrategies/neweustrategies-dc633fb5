@@ -26,7 +26,7 @@
 -- innego najemcy, osoba z pary zablokowanej, była członkini.
 -- ============================================================================
 BEGIN;
-SELECT plan(90);
+SELECT plan(91);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -272,7 +272,8 @@ SELECT is(pg_temp.deliveries() || pg_temp.edges(), ' | ', 'edycja wiadomości ni
 SELECT pg_temp.act_as(1);
 INSERT INTO public.messages (id, conversation_id, sender_id, kind, body, attachment_path, attachment_name, attachment_mime, attachment_size)
 VALUES (pg_temp.m(7), pg_temp.c('k'), pg_temp.u(1), 'image', 'Na zdjęciu @wm-bartek',
-        'c8000000-0000-0000-0000-000000000001/tajna-sciezka.png', 'zdjecie.png', 'image/png', 2048);
+        concat_ws('/', 'c8000000-0000-0000-0000-0000000000a0', pg_temp.c('k'), pg_temp.u(1), 'tajna-sciezka.png'),
+        'zdjecie.png', 'image/png', 2048);
 SELECT is(pg_temp.deliveries(), 'Bartek:wzmianka, Grzegorz:zwykłe, Edyta:zwykłe',
   'wzmianka działa także w podpisie załącznika');
 
@@ -289,15 +290,13 @@ SELECT is(
     WHERE n.icon = 'MessagesSquare'), '13,14',
   'limit dziesięciu wzmianek bierze pierwsze w treści, a nie przypadkowe');
 
--- Seria wzmianek: `created_at` podaje klient, więc strażnik 30 wiadomości na
--- minutę jej nie zatrzyma. Wyciszona Celina i niewyciszony Grzegorz.
+-- Seria rozłożona w czasie mieści się w limicie 30 wiadomości na minutę, więc
+-- wyciszenia pilnuje osobny limit wzmianek. Wyciszona Celina i niewyciszony
+-- Grzegorz.
 SELECT pg_temp.reset();
-SELECT pg_temp.act_as(1);
-SET LOCAL ROLE authenticated;
 INSERT INTO public.messages (conversation_id, sender_id, kind, body, created_at)
 SELECT 'c8c00000-0000-0000-0000-000000000001', 'c8000000-0000-0000-0000-000000000001', 'text',
        'Seria ' || i || ' @wm-celina @wm-grzegorz', now() - interval '1 hour' FROM generate_series(1, 40) i;
-RESET ROLE;
 SELECT is(
   (SELECT string_agg(x.name || ':' || x.c, ', ' ORDER BY x.n)
      FROM (SELECT p.n, p.name, count(*) AS c FROM public.notifications n JOIN _people p ON pg_temp.u(p.n) = n.user_id
@@ -318,21 +317,15 @@ SELECT is(
   (SELECT count(*)::int FROM public.notifications n WHERE to_jsonb(n)::text ILIKE '%jaskółka%'), 0,
   'krąg znikający: treść wiadomości nie trafia do powiadomień');
 
--- Para zablokowana.
+-- Para zablokowana: krąg działa dalej, a wiadomość tej pary nie zawiadamia.
 INSERT INTO public.user_blocks (blocker_id, blocked_id, tenant_id)
 VALUES (pg_temp.u(7), pg_temp.u(1), 'c8000000-0000-0000-0000-0000000000a0');
 SELECT pg_temp.reset();
-SELECT throws_ok($$SELECT pg_temp.send(10, 1, 'k', '@wm-grzegorz odezwij się')$$, 'P0001', 'chat: blocked',
-  'blokada w parze zatrzymuje wiadomość w kręgu');
-SELECT is(pg_temp.deliveries(), '', 'odrzucona wiadomość nie zostawia powiadomień');
--- Obrona w głąb: nawet gdyby strażnik wysyłki przepuścił wiadomość.
-ALTER TABLE public.messages DISABLE TRIGGER messages_guard;
-SELECT pg_temp.send(11, 1, 'k', '@wm-grzegorz @wm-bartek odezwijcie się');
-ALTER TABLE public.messages ENABLE TRIGGER messages_guard;
-SELECT is(
-  (SELECT string_agg(p.name, ', ' ORDER BY p.n) FROM public.notifications n JOIN _people p ON pg_temp.u(p.n) = n.user_id
-    WHERE n.icon = 'at-sign') || ' / ' || pg_temp.edges(),
-  'Bartek / Bartek | Bartek', 'rozdzielnik sam pomija wzmiankę w parze zablokowanej');
+SELECT lives_ok($$SELECT pg_temp.send(10, 1, 'k', '@wm-grzegorz @wm-bartek odezwijcie się')$$,
+  'blokada w parze nie ucisza kręgu: wiadomość dochodzi do pozostałych');
+SELECT is(pg_temp.deliveries(), 'Bartek:wzmianka, Edyta:zwykłe',
+  'osoba z pary zablokowanej nie dostaje ani wzmianki, ani zwykłego powiadomienia');
+SELECT is(pg_temp.edges(), 'Bartek | Bartek', 'para zablokowana nie ma krawędzi w grafie ani zdarzenia na szynie');
 
 -- ----------------------------------------------------------------------------
 -- 2. Zgłoszenie wiadomości: kto może i co zostaje zapisane
@@ -536,8 +529,12 @@ SELECT pg_temp.act_as(8);
 SELECT public.admin_resolve_user_report(
   (SELECT id FROM public.user_reports WHERE message_id = pg_temp.m(50)), 'resolved', 'Rozmowa z Anną');
 SELECT pg_temp.act_as(9);
-SELECT public.admin_resolve_user_report(
-  (SELECT id FROM public.user_reports WHERE message_id = pg_temp.m(51)), 'dismissed', 'Moja notatka');
+SELECT throws_ok($$SELECT public.admin_resolve_user_report(
+  (SELECT id FROM public.user_reports WHERE message_id = pg_temp.m(51)), 'dismissed', 'Moja notatka')$$,
+  'P0001', 'reports: report not found', 'zgłoszona osoba z redakcji nie rozstrzyga własnej sprawy');
+-- Sprawy zamknięte samodzielnie, zanim weszła ta reguła, zostają w bazie.
+UPDATE public.user_reports SET status = 'dismissed', resolved_by = pg_temp.u(9), resolved_at = now(), resolution_note = 'Moja notatka'
+ WHERE message_id = pg_temp.m(51);
 SELECT is(
   (SELECT string_agg(COALESCE(q ->> 'resolution_note', '-'), ', ' ORDER BY q ->> 'status')
      FROM pg_temp.queue(9, '') q WHERE q ->> 'reported_id' = pg_temp.u(9)::text),

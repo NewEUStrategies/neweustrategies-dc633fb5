@@ -56,7 +56,9 @@ export const AUTHZ_SNAPSHOT: AuthzSnapshotModule = {
     {"ref":"fn:tg_comments_owner_edit/0","kind":"function","object":"tg_comments_owner_edit","file":"20260713098000_comments_editing.sql","anyRoles":["admin","editor"],"allRoles":[],"tenantRef":"row","securityDefiner":true,"featureKeys":[]},
   ],
   featureGates: [
+    {"capability":"chat_direct_gated","ref":"fn:_chat_access/2","kind":"function","object":"_chat_access","file":"20261223230100_chat_access_gates_and_circles.sql","bypassRoles":["super_admin"],"tenantRef":"row"},
     {"capability":"chat_direct_gated","ref":"fn:my_expert_request_quota/0","kind":"function","object":"my_expert_request_quota","file":"20261223230000_chat_tier_entitlement_single_source.sql","bypassRoles":["super_admin"],"tenantRef":"row"},
+    {"capability":"chat_enabled","ref":"fn:_chat_access/2","kind":"function","object":"_chat_access","file":"20261223230100_chat_access_gates_and_circles.sql","bypassRoles":["super_admin"],"tenantRef":"row"},
     {"capability":"chat_inmail_quota_2","ref":"fn:my_expert_request_quota/0","kind":"function","object":"my_expert_request_quota","file":"20261223230000_chat_tier_entitlement_single_source.sql","bypassRoles":["super_admin"],"tenantRef":"row"},
     {"capability":"chat_inmail_quota_5","ref":"fn:my_expert_request_quota/0","kind":"function","object":"my_expert_request_quota","file":"20261223230000_chat_tier_entitlement_single_source.sql","bypassRoles":["super_admin"],"tenantRef":"row"},
     {"capability":"chatham_house_events","ref":"fn:event_page_header/1","kind":"function","object":"event_page_header","file":"20260929100400_event_identity_subtitles_and_type.sql","bypassRoles":[],"tenantRef":"row"},
@@ -80,5 +82,5 @@ export const AUTHZ_SNAPSHOT: AuthzSnapshotModule = {
     {"capability":"recordings","ref":"fn:get_event_access/1","kind":"function","object":"get_event_access","file":"20260822171037_bea8e790-36d6-4b46-b752-c39b673da2ea.sql","bypassRoles":["admin","editor"],"tenantRef":"caller"},
     {"capability":"regulatory_monitoring","ref":"policy:eu_policy_follows/policy follows owner all","kind":"policy","object":"eu_policy_follows","file":"20260814221337_7032c52d-ad30-4821-a2e9-4ae1fa855a8f.sql","bypassRoles":[],"tenantRef":"row"},
   ],
-  stats: {"migrations":1370,"functions":2011,"policies":683},
+  stats: {"migrations":1370,"functions":2012,"policies":683},
 };

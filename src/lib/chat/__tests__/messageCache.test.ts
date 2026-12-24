@@ -5,6 +5,7 @@ import {
   seedMessageInCache,
   removeMessageFromCache,
   retrySendInput,
+  nextCreatedAt,
   canEditMessage,
   EDIT_WINDOW_MS,
   type MessagesData,
@@ -267,5 +268,19 @@ describe("canEditMessage / EDIT_WINDOW_MS", () => {
     const old = new Date(Date.now() - EDIT_WINDOW_MS - 1000).toISOString();
     const m = msg({ id: "m1", sender_id: me, created_at: old });
     expect(canEditMessage(m, me)).toBe(false);
+  });
+});
+
+describe("nextCreatedAt", () => {
+  const now = Date.parse("2026-01-01T12:00:00.000Z");
+
+  it("w zwykłym wątku i bez historii to po prostu teraz", () => {
+    expect(nextCreatedAt(undefined, now)).toBe("2026-01-01T12:00:00.000Z");
+    expect(nextCreatedAt(data([msg({ id: "m1" })]), now)).toBe("2026-01-01T12:00:00.000Z");
+  });
+
+  it("przy spóźnionym zegarze staje tuż za najnowszą wiadomością", () => {
+    const newest = msg({ id: "m2", created_at: "2026-01-01T12:05:00.123456+00:00" });
+    expect(nextCreatedAt(data([newest, msg({ id: "m1" })]), now)).toBe("2026-01-01T12:05:00.124Z");
   });
 });

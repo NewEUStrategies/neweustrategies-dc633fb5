@@ -1,12 +1,12 @@
 // Test komponentu bota demo: dowód, że podgląd renderuje się przez realny
-// MessageList z pełnym UX - dymki obu stron (karta rozmówcy / gradient
-// nadawcy), separatory dni, godziny wysłania, cykl potwierdzeń aż do
+// MessageList z pełnym UX - dymki obu stron, separatory dni, godziny wysłania, cykl potwierdzeń aż do
 // "odczytano" oraz echo bota po wskaźniku "pisze...".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/lib/i18n-chat";
 import { chatPl } from "@/lib/i18n-chat";
+import { PEER_SURFACE } from "../bubbleSurface";
 import { DemoBotChat } from "../DemoBotChat";
 
 // MessageList używa hooków React Query (usePeerProfiles), więc podgląd musi
@@ -20,14 +20,25 @@ function renderDemo() {
   );
 }
 
+/** Emulator nie kończy animacji, więc bez tej preferencji kopia w locie zostawałaby na zawsze. */
+function preferReducedMotion(): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion"),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 // happy-dom nie implementuje płynnego przewijania używanego przez MessageList.
 beforeEach(() => {
   vi.useFakeTimers();
+  preferReducedMotion();
   Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => undefined);
   Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => undefined);
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -47,11 +58,9 @@ describe("DemoBotChat", () => {
   it("renders the welcome message inside a real inbound bubble with a day separator", () => {
     renderDemo();
 
-    // Powitanie bota widoczne i opakowane w kartę dymka (nie goły tekst).
+    // Powitanie bota widoczne i opakowane w dymek rozmówcy (nie goły tekst).
     const welcome = screen.getByText(chatPl.chat.demoBot.welcome);
-    const bubble = welcome.closest("div.rounded-\\[6px\\]");
-    expect(bubble).not.toBeNull();
-    expect(bubble?.className).toContain("bg-card");
+    expect(welcome.closest("[data-chat-bubble]")).toHaveClass(...PEER_SURFACE.split(" "));
 
     // Powitanie datowane na wczoraj -> separator dnia od pierwszego otwarcia.
     expect(screen.getByText(chatPl.chat.yesterday)).toBeTruthy();
@@ -69,19 +78,38 @@ describe("DemoBotChat", () => {
     expect(sent).toBeTruthy();
     expect(screen.getByTitle(chatPl.chat.receipt.pending)).toBeTruthy();
 
-    // Po pełnym cyklu: dostarczono -> bot pisze -> echo + odczytano.
+    // Bot zaczyna pisać, więc wiadomość jest już przeczytana - mówi o tym
+    // wiersz pod wątkiem, dopóki moja wiadomość jest ostatnia.
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(screen.getByText(chatPl.chat.seen)).toBeTruthy();
+
     act(() => {
       vi.advanceTimersByTime(5000);
     });
+    expect(screen.queryByText(chatPl.chat.seen)).toBeNull();
     expect(screen.getByText(/Echo: Test dymka/)).toBeTruthy();
     expect(screen.getByTitle(chatPl.chat.receipt.read)).toBeTruthy();
 
     // Godzina wysłania renderuje się przy dymku (HH:MM).
-    const meta = sent.closest("div.rounded-\\[6px\\]");
-    expect(meta?.textContent ?? "").toMatch(/\d{1,2}:\d{2}/);
+    const bubble = sent.closest("[data-chat-bubble]");
+    expect(bubble?.textContent ?? "").toMatch(/\d{1,2}:\d{2}/);
+  });
 
-    // Znacznik "Wyświetlone" z awatarem pod ostatnią własną wiadomością.
-    expect(screen.getByTitle(chatPl.chat.seen)).toBeTruthy();
+  it("wysłana wiadomość leci z pola do wątku, a przy ograniczonym ruchu stoi od razu", () => {
+    const send = () => {
+      const { container } = renderDemo();
+      const textarea = screen.getByLabelText(chatPl.chat.inputPlaceholder);
+      fireEvent.change(textarea, { target: { value: "Lecę do wątku" } });
+      fireEvent.submit(textarea.closest("form") as HTMLFormElement);
+      return container.querySelector("[inert]")?.textContent ?? null;
+    };
+    expect(send()).toBe("");
+    cleanup();
+
+    vi.unstubAllGlobals();
+    expect(send()).toContain("Lecę do wątku");
   });
 
   it("separates today's messages from yesterday's welcome with a second day label", () => {
@@ -106,10 +134,12 @@ describe("DemoBotChat", () => {
     const thumbsUp = screen.getByLabelText("👍");
     fireEvent.click(thumbsUp);
 
-    // Chip z licznikiem pod dymkiem - i żadnego wyjątku renderowania.
+    // Plakietka na dymku - i żadnego wyjątku renderowania. Liczba stoi dopiero
+    // przy dwóch osobach, a kto zareagował, mówi etykieta.
     const chip = screen.getByRole("button", { pressed: true });
     expect(chip.getAttribute("data-emoji")).toBe("👍");
-    expect(chip.textContent).toContain("1");
+    expect(chip.textContent).toBe("👍");
+    expect(chip).toHaveAccessibleName(new RegExp(chatPl.chat.reactions.you));
   });
 
   it("renders the bot's automatic reaction on a longer message", () => {

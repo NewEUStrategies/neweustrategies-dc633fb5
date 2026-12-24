@@ -33,6 +33,10 @@ type ChatListener = (event: { conversationId: string }) => void;
 const h = vi.hoisted(() => ({
   uid: "user-me" as string | null,
   pathname: "/",
+  search: {} as Record<string, unknown>,
+  chatEnabled: true,
+  navigations: [] as unknown[],
+  listRealtime: [] as boolean[],
   listeners: [] as ChatListener[],
   prefetchedPanels: [] as string[],
   prefetchedData: [] as string[],
@@ -47,8 +51,11 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useRouterState: <T,>({ select }: { select: (state: unknown) => T }): T =>
-    select({ location: { pathname: h.pathname } }),
-  useNavigate: () => () => Promise.resolve(),
+    select({ location: { pathname: h.pathname, search: h.search } }),
+  useNavigate: () => (options: unknown) => {
+    h.navigations.push(options);
+    return Promise.resolve();
+  },
 }));
 
 // `AppLink` czyta kontekst routera (`useRouter`), którego goły render nie ma.
@@ -107,10 +114,20 @@ vi.mock("@/lib/chat/minimizedChats", () => ({
 // Żywe liczniki mają własne testy; tutaj liczy się tylko to, że nie sięgają
 // po sieć podczas renderu paska.
 // Warstwa danych szyny zminimalizowanych rozmów (montowana dopiero przy
-// niepustej szynie) - bez sieci: lista rozmów pusta, profile puste.
+// niepustej szynie) - bez sieci: lista rozmów jeszcze się wczytuje.
 vi.mock("@/lib/chat/useConversations", () => ({
-  useConversations: () => ({ data: [] }),
+  useConversations: () => ({
+    data: undefined,
+    isError: false,
+    refetch: () => Promise.resolve(),
+  }),
   usePeerProfiles: () => ({ data: undefined }),
+  splitArchived: () => ({ active: [], archived: [] }),
+  useChatListRealtime: (enabled: boolean) => void h.listRealtime.push(enabled),
+}));
+vi.mock("@/lib/chat/nicknames", () => ({ useNicknames: () => ({ data: undefined }) }));
+vi.mock("@/lib/community/useCommunityModules", () => ({
+  useCommunityModules: () => ({ chat_enabled: h.chatEnabled }),
 }));
 vi.mock("@/components/chat/chatWindowChunk", () => ({ prefetchChatWindow: () => {} }));
 // Toasty nowych wiadomości (kanał realtime, preferencje powiadomień) dowodzi
@@ -169,6 +186,10 @@ const MEASURED_BAR_HEIGHT = 36;
 beforeEach(() => {
   h.uid = "user-me";
   h.pathname = "/";
+  h.search = {};
+  h.chatEnabled = true;
+  h.navigations = [];
+  h.listRealtime = [];
   h.listeners = [];
   h.prefetchedPanels = [];
   h.prefetchedData = [];
@@ -292,6 +313,19 @@ describe("otwieranie i zamykanie paneli", () => {
     });
     const drawer = await screen.findByTestId("panel-chat");
     expect(drawer.getAttribute("data-conversation")).toBe("conv-a");
+  });
+
+  it("ponowne otwarcie zakładką pokazuje listę, nie rozmowę z poprzedniej prośby", async () => {
+    renderDock();
+    await act(async () => {
+      openChatWindow({ conversationId: "conv-a" });
+    });
+    expect((await screen.findByTestId("panel-chat")).dataset.conversation).toBe("conv-a");
+
+    fireEvent.click(tab("chats"));
+    await waitFor(() => expect(tab("chats").getAttribute("aria-expanded")).toBe("false"));
+    fireEvent.click(tab("chats"));
+    expect((await screen.findByTestId("panel-chat")).dataset.conversation).toBe("");
   });
 
   it("magistrala przywraca ZMINIMALIZOWANĄ rozmowę przez magazyn sesji, inne zostawia", async () => {
@@ -446,6 +480,38 @@ describe("szyna zminimalizowanych rozmów", () => {
     // płacił za dwa zapytania, żeby nie wyrenderować nic.
     renderDock();
     expect(document.querySelector(".wd-pill")).toBeNull();
+  });
+});
+
+describe("moduł czatu", () => {
+  it("lista rozmów jest żywa także przy zamkniętej skrzynce", () => {
+    renderDock();
+    expect(h.listRealtime.at(-1)).toBe(true);
+  });
+
+  it("wyłączony moduł zdejmuje zakładkę, dymki i nasłuch listy", () => {
+    h.chatEnabled = false;
+    h.minimized = [{ id: "conv-a", name: "Anna", avatarUrl: null }];
+    renderDock();
+    expect(tabs("chats")).toHaveLength(0);
+    expect(document.querySelector(".wd-pill")).toBeNull();
+    expect(h.listRealtime.at(-1)).toBe(false);
+    // Miejsce czatu w rzędzie telefonu zajmuje Profil, żeby Home został na środku.
+    const row = document.querySelector(".wd-nav");
+    const ids = Array.from(row?.querySelectorAll("[data-dock-tab]") ?? [], (node) =>
+      node.getAttribute("data-dock-tab"),
+    );
+    expect(ids).toEqual(["network", "profile", "home", "saved", "clubs"]);
+  });
+
+  it("przy wyłączonym module prośba o rozmowę prowadzi na stronę, nie do skrzynki", async () => {
+    h.chatEnabled = false;
+    renderDock();
+    await act(async () => {
+      openChatWindow({ conversationId: "conv-a" });
+    });
+    expect(screen.queryByTestId("panel-chat")).toBeNull();
+    expect(h.navigations).toEqual([{ to: "/messages", search: { c: "conv-a" } }]);
   });
 });
 
@@ -607,10 +673,10 @@ describe("szyna zminimalizowanych rozmów otwiera skrzynkę doku", () => {
     expect(await screen.findByTestId("panel-chat")).toBeInTheDocument();
   });
 
-  it("na mobile najwyżej trzy dymki, a „+N” na desktopie też otwiera skrzynkę", async () => {
+  it("na telefonie trzy dymki i „+N”, a „+N” na desktopie też otwiera skrzynkę", async () => {
     h.minimized = CHATS;
     renderDock();
-    expect(document.querySelectorAll("[data-mobile-minimized-chats] > button")).toHaveLength(3);
+    expect(document.querySelectorAll("[data-mobile-minimized-chats] .wd-pill")).toHaveLength(4);
     const more = Array.from(
       document.querySelectorAll<HTMLElement>("[data-desktop-minimized-chats] > button"),
     ).at(-1);
@@ -620,7 +686,7 @@ describe("szyna zminimalizowanych rozmów otwiera skrzynkę doku", () => {
   });
 
   it("dymki telefonu znikają, gdy czat jest na ekranie - inaczej zasłaniają wysyłanie", async () => {
-    const bubbles = () => document.querySelectorAll("[data-mobile-minimized-chats] > button");
+    const bubbles = () => document.querySelectorAll("[data-mobile-minimized-chats] .wd-pill");
     const pills = () => document.querySelectorAll("[data-desktop-minimized-chats] .wd-pill");
     h.minimized = CHATS.slice(0, 2);
     const { unmount } = renderDock();
@@ -632,13 +698,30 @@ describe("szyna zminimalizowanych rozmów otwiera skrzynkę doku", () => {
     expect(pills()).toHaveLength(2);
     unmount();
 
+    // Na stronie wiadomości ustępują samemu wątkowi - na liście i w innych
+    // widokach zostają, bo stamtąd się je przywraca.
     for (const pathname of ["/messages", "/en/messages"]) {
       h.pathname = pathname;
-      const view = renderDock();
-      expect(bubbles()).toHaveLength(0);
-      expect(pills()).toHaveLength(2);
-      view.unmount();
+      for (const [search, count] of [
+        [{ c: "conv-a" }, 0],
+        [{}, 2],
+        [{ c: "conv-a", view: "notifications" }, 2],
+      ] as const) {
+        h.search = search;
+        const view = renderDock();
+        expect(bubbles()).toHaveLength(count);
+        expect(pills()).toHaveLength(2);
+        view.unmount();
+      }
     }
+  });
+
+  it("dymki ustępują też panelowi narzędzia, który staje w tym samym miejscu", async () => {
+    h.minimized = CHATS.slice(0, 1);
+    renderDock();
+    fireEvent.click(tab("todos"));
+    await screen.findByTestId("panel-todos");
+    expect(document.querySelector("[data-mobile-minimized-chats]")).toBeNull();
   });
 
   it("Escape zamyka otwarty panel narzędzia", async () => {

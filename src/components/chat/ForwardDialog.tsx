@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { classifyStartConversationError } from "@/lib/chat/startConversationErrors";
+import { sendErrorKey } from "@/lib/chat/sendErrors";
 import { useConversationTargets } from "@/lib/chat/useConversationTargets";
 import { useSendMessage } from "@/lib/chat/useMessages";
 import type { ChatMessage } from "@/lib/chat/types";
@@ -90,10 +90,8 @@ function ForwardTargets({
       // Zamknięte w trakcie okno mogło już otworzyć się dla innej wiadomości.
       if (list.current) onClose();
     } catch (error) {
-      // Limit tempa ogłasza już `useSendMessage`.
-      if (classifyStartConversationError(error) !== "rateLimited") {
-        toast.error(t("chat.forward.error"));
-      }
+      // Znany powód (limit, blokada) ogłasza już `useSendMessage`.
+      if (!sendErrorKey(error)) toast.error(t("chat.forward.error"));
     } finally {
       lock.current = false;
     }

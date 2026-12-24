@@ -584,6 +584,13 @@ html body[data-scroll-locked] {
      Pilnuje src/lib/chat/__tests__/tickContrast.test.ts. */
   --chat-user-tick-read: #1e40af;
   --chat-tick-read-surface: #1e40af;
+  /* Dymek rozmówcy ma własną powierzchnię, bo karta w ciemnym motywie zlewa się
+     z tłem wątku. `inset` to tło cytatu wewnątrz dymka: pod ciemnym tekstem
+     rozjaśnia, pod białym (motywy rozmów) przyciemnia - kontrast tylko rośnie. */
+  --chat-peer-surface: #ffffff;
+  --chat-peer-inset: rgb(0 0 0 / 0.05);
+  --chat-peer-shadow: 0 1px 2px rgb(20 20 20 / 0.1);
+  --chat-user-inset: rgb(255 255 255 / 0.3);
   --cat-military: oklch(0.62 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
   --cat-transport: oklch(0.8 0.15 75);
@@ -1216,6 +1223,9 @@ html body[data-scroll-locked] {
   --chat-user-foreground: var(--brand-foreground);
   --chat-user-tick-read: #1e40af;
   --chat-tick-read-surface: #7ee2ff;
+  --chat-peer-surface: #282828;
+  --chat-peer-inset: rgb(255 255 255 / 0.07);
+  --chat-peer-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
 
   --cat-military: oklch(0.68 0.22 25);
   --cat-finance: oklch(0.7 0.18 145);
@@ -5153,6 +5163,9 @@ textarea::placeholder {
    trzymają z nim kontrast >= 4.5:1 w obu trybach; lista dozwolonych id
    lustrzana z conversations_theme_check (obu rzeczy pilnuje test
    src/lib/chat/__tests__/themes.test.ts). */
+[class*="chat-theme-"] {
+  --chat-user-inset: rgb(0 0 0 / 0.18);
+}
 .chat-theme-ocean {
   --chat-user-foreground: #ffffff;
   --chat-user-from: #2475d3;
@@ -5261,51 +5274,17 @@ textarea::placeholder {
 }
 
 /* ---- Animacje czatu ---------------------------------------------------------
-   Ręczne keyframes (bez bibliotek JS - budżet bundle): wejścia dymków z
-   kierunkiem nadawcy, pop reakcji z przestrzeleniem, fala kropek "pisze...",
-   wejścia drobnych elementów. Wszystko wyłączane przy reduced motion. */
-@keyframes chat-msg-in-mine-kf {
-  from {
-    opacity: 0;
-    transform: translate3d(14px, 10px, 0) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes chat-msg-in-theirs-kf {
-  from {
-    opacity: 0;
-    transform: translate3d(-14px, 10px, 0) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.chat-msg-enter-mine {
-  animation: chat-msg-in-mine-kf 260ms cubic-bezier(0.21, 1.02, 0.55, 1);
-}
-.chat-msg-enter-theirs {
-  animation: chat-msg-in-theirs-kf 260ms cubic-bezier(0.21, 1.02, 0.55, 1);
-}
-
+   Ruch wiadomości (lot z pola do wątku, dosunięcie historii, wejście dymka)
+   liczy Web Animations API w src/lib/chat/{sendMotion,threadMotion}.ts, bo zna
+   pozycje dopiero w chwili wysłania. Tu zostają drobne stany stałe. */
 @keyframes chat-reaction-pop-kf {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(0.4);
-  }
-  70% {
-    transform: scale(1.16);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
+    transform: scale(0.5);
   }
 }
 .chat-reaction-pop {
-  animation: chat-reaction-pop-kf 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: chat-reaction-pop-kf 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
 }
 
 @keyframes chat-typing-dot-kf {
@@ -5433,8 +5412,6 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-msg-enter-mine,
-  .chat-msg-enter-theirs,
   .chat-reaction-pop,
   .chat-typing-dot,
   .chat-pane-in,

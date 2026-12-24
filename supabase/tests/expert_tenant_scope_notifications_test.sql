@@ -176,18 +176,23 @@ SELECT is(
   false, 'ACL: authenticated BEZ EXECUTE na is_vip_user (wyrocznia poziomu cudzego konta; konsumenci sa SECURITY DEFINER - 20261007140100)');
 
 -- ── 8) Konsumenci przekazują tenanta JAWNIE (bramka strukturalna) ───────────
+-- Status nadawcy liczy jedno miejsce, `_chat_access(najemca, osoba)`.
 SELECT ok(
-  pg_get_functiondef('public.get_or_create_direct_conversation(uuid)'::regprocedure)
-    LIKE '%is_expert_user(v_uid, v_tenant)%',
-  'bramka DM rozstrzyga status eksperta w obszarze rozmowy');
+  pg_get_functiondef('public._chat_access(uuid, uuid)'::regprocedure)
+    LIKE '%is_expert_user(p_user, p_tenant)%'
+  AND pg_get_functiondef('public._chat_access(uuid, uuid)'::regprocedure)
+    LIKE '%is_vip_user(p_user, p_tenant)%'
+  AND pg_get_functiondef('public.get_or_create_direct_conversation(uuid)'::regprocedure)
+    LIKE '%_chat_access(v_tenant, v_uid)%',
+  'bramka DM rozstrzyga status eksperta i VIP w obszarze rozmowy');
 SELECT ok(
   pg_get_functiondef('public.get_or_create_direct_conversation(uuid)'::regprocedure)
     LIKE '%is_gated_recipient(p_peer_id, v_tenant)%',
   'bramka DM rozstrzyga status ODBIORCY w obszarze rozmowy');
 SELECT ok(
   pg_get_functiondef('public.create_group_conversation(text, uuid[])'::regprocedure)
-    LIKE '%is_vip_user(v_user, v_tenant)%',
-  'bramka kręgu rozstrzyga status VIP w obszarze zakładającego');
+    LIKE '%_chat_access(v_tenant, v_user)%',
+  'bramka kręgu rozstrzyga status w obszarze zakładającego');
 SELECT ok(
   pg_get_functiondef('public.my_expert_request_quota()'::regprocedure)
     LIKE '%is_expert_user(v_uid, v_tenant)%',

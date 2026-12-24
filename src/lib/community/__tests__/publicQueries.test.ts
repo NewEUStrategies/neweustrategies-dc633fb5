@@ -109,6 +109,7 @@ import {
   fetchLibraryResources,
   fetchPollResults,
   fetchPublicEventBySlug,
+  clubPollQueryOptions,
   fetchPublicPolls,
   fetchPublicQaQuestions,
   fetchPublicQaSessionBySlug,
@@ -671,6 +672,8 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
 
     const chain = chainOf("polls");
     expect(chain.argsOf("in")).toEqual(["status", ["open", "closed"]]);
+    // Ankieta klubu ma swój wątek - członek klubu nie widzi jej na /polls.
+    expect(chain.argsOf("is")).toEqual(["club_thread_id", null]);
     expect(chain.argsOf("order")).toEqual(["created_at", { ascending: false }]);
     expect(chain.argsOf("limit")).toEqual([100]);
     expect(selectedColumns(chain)).toEqual([
@@ -683,8 +686,9 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
     ]);
   });
 
-  it("opcje przychodzą jako tablica i przechodzą bez zmian", async () => {
-    db().setResponse("polls", ok([pollRow]));
+  it("odpowiedzi z panelu mają treść, a nie puste pola", async () => {
+    const fromPanel = [{ label_pl: "Tak", label_en: "Yes" }];
+    db().setResponse("polls", ok([{ ...pollRow, options: fromPanel }]));
 
     const polls = await fetchPublicPolls();
 
@@ -711,6 +715,23 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
     db().setResponse("polls", fail("permission denied for table polls", "42501"));
 
     await expect(fetchPublicPolls()).rejects.toThrow("permission denied for table polls");
+  });
+
+  it("ankietę klubu czyta po identyfikatorze, z kluczem osoby", async () => {
+    db().setResponse("polls", ok({ ...pollRow, options: { pl: "Tak" } }));
+
+    const poll = await runQueryFn<{ options: unknown } | null>(clubPollQueryOptions("p1", "u1"));
+
+    expect(chainOf("polls").argsOf("eq")).toEqual(["id", "p1"]);
+    expect(poll?.options).toEqual([]);
+    // Po zmianie konta nie może zostać treść widoczna dla poprzedniego członka.
+    expect(clubPollQueryOptions("p1", "u1").queryKey).not.toEqual(
+      clubPollQueryOptions("p1", "u2").queryKey,
+    );
+    expect(clubPollQueryOptions("p1", null).queryKey).toEqual(["club-poll", "p1", "anon"]);
+
+    db().setResponse("polls", ok(null));
+    await expect(runQueryFn<unknown>(clubPollQueryOptions("wycofana", "u1"))).resolves.toBeNull();
   });
 
   it("queryFn listy ankiet czyta tabelę BEZ pośrednictwa TTL cache", async () => {

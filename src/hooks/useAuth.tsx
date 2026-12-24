@@ -19,6 +19,7 @@ import {
   urlHasAuthParams,
 } from "@/integrations/supabase/sessionHint";
 import { hasAnonPersonalization, mergeAnonPersonalization } from "@/lib/personalization/anonMerge";
+import { activeUserId, setActiveUser } from "@/integrations/supabase/activeUser";
 import { AUTH_DEFAULTS, AUTH_SETTINGS_KEY } from "@/lib/authSettings";
 import { resolveSetting, siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 import { clearReservedSpace } from "@/lib/dock/reservedSpace";
@@ -68,6 +69,22 @@ export const SESSION_SETTLE_TIMEOUT_MS = 5_000;
  * wrócą później, role wskakują i guard przelicza się ponownie.
  */
 export const ROLE_SETTLE_TIMEOUT_MS = 8_000;
+
+/** Najdłużej tyle wylogowanie czeka na porządki, które wymagają ważnej sesji. */
+export const SIGN_OUT_CLEANUP_LIMIT_MS = 2_000;
+
+/** Sieć, która nie odpowiada, nie może zatrzymać wylogowania na wspólnym komputerze. */
+async function cleanUpWithinLimit(uid: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cleanUp = import("@/lib/auth/signOutCleanup")
+    .then(({ cleanUpBeforeSignOut }) => cleanUpBeforeSignOut(uid))
+    .catch((error: unknown) => console.warn("[auth] porządki przy wylogowaniu", error));
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SIGN_OUT_CLEANUP_LIMIT_MS);
+  });
+  await Promise.race([cleanUp, limit]);
+  clearTimeout(timer);
+}
 
 /**
  * Pusty zestaw ról jako JEDNA stała. `setRoles([])` z nową tablicą za każdym
@@ -350,8 +367,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }, 0);
     };
     const onAuthEvent = (event: AuthChangeEvent, s: Session | null) => {
-      setSession(s);
       const uid = s?.user?.id ?? null;
+      setActiveUser(uid);
+      setSession(s);
       // Gość od startu ma `sessionLoading` zamrożone na wartości z serwera
       // (STAŁA WARTOŚĆ KONTEKSTU). Pierwsza sesja kończy zamrożenie - od niej
       // kontekst zmienia się normalnie (`loading` czeka już tylko na role).
@@ -487,6 +505,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // hydrate. Initial auth settlement can wait; later identity changes
             // and logout remain urgent.
             answerSession();
+            setActiveUser(data.session?.user?.id ?? null);
             startTransition(() => {
               setSession(data.session);
               ensureContext(data.session?.user?.id ?? null);
@@ -537,6 +556,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* settings unavailable - fall back to the homepage */
     }
+    const uid = activeUserId();
+    if (uid) await cleanUpWithinLimit(uid);
     await supabase.auth.signOut();
     // Rezerwacja dolnej krawędzi jest odtwarzana PRZED pierwszym malowaniem
     // z zapamiętanej wysokości paska doku (`lib/dock/reservedSpace.ts`).
@@ -544,6 +565,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // inaczej każda następna strona dostałaby pas pustego miejsca pod niczym.
     // To jedyne miejsce w kodzie, które wie o wylogowaniu.
     clearReservedSpace();
+    setActiveUser(null);
     setSession(null);
     setRoles(NO_ROLES);
     setTenantId(null);

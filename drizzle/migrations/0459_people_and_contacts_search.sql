@@ -50,13 +50,19 @@ LANGUAGE sql
 STABLE SECURITY DEFINER
 SET search_path TO 'public', 'extensions'
 AS $function$
-  WITH q AS (
+  -- MATERIALIZED: jednokrotnie użyty CTE jest wplatany w zapytanie i wzorce
+  -- liczyłyby się od nowa przy każdym profilu (0,4 s przy 5 tys. profili).
+  WITH q AS MATERIALIZED (
     SELECT public.discovery_search_norm(p_query) AS raw,
            public._people_search_patterns(p_query) AS pats
   ),
-  me AS (
-    SELECT pr.tenant_id, public.is_super_admin() AS sees_hidden
+  me AS MATERIALIZED (
+    SELECT pr.id, pr.tenant_id, public.is_super_admin() AS sees_hidden
       FROM public.profiles pr WHERE pr.id = auth.uid()
+  ),
+  blocked AS MATERIALIZED (
+    SELECT CASE WHEN b.blocker_id = me.id THEN b.blocked_id ELSE b.blocker_id END AS id
+      FROM me JOIN public.user_blocks b ON me.id IN (b.blocker_id, b.blocked_id)
   ),
   qv AS (
     SELECT CASE
@@ -107,13 +113,10 @@ AS $function$
   ) n
   LEFT JOIN public.profile_embeddings pe
     ON qv.v IS NOT NULL AND pe.profile_id = p.id
-  WHERE auth.uid() IS NOT NULL
-    AND (p.discoverable OR me.sees_hidden)
-    AND p.id <> auth.uid()
+  WHERE (p.discoverable OR me.sees_hidden)
+    AND p.id <> me.id
     AND p.tenant_id = me.tenant_id
-    AND NOT EXISTS (SELECT 1 FROM public.user_blocks b
-                     WHERE (b.blocker_id = auth.uid() AND b.blocked_id = p.id)
-                        OR (b.blocker_id = p.id AND b.blocked_id = auth.uid()))
+    AND NOT EXISTS (SELECT 1 FROM blocked b WHERE b.id = p.id)
     AND (
       cardinality(q.pats) = 0
       OR p.discovery_search LIKE ALL (q.pats)
@@ -202,7 +205,7 @@ LANGUAGE sql
 STABLE SECURITY DEFINER
 SET search_path TO 'public', 'extensions', 'pg_temp'
 AS $function$
-  WITH q AS (
+  WITH q AS MATERIALIZED (
     SELECT
       public.discovery_search_norm(p_query) AS raw,
       public._people_search_patterns(p_query) AS pats
@@ -238,16 +241,18 @@ LANGUAGE sql
 STABLE SECURITY DEFINER
 SET search_path TO 'public', 'extensions', 'pg_temp'
 AS $function$
-  WITH base AS (
+  WITH me AS MATERIALIZED (
+    SELECT pr.id, pr.tenant_id FROM public.profiles pr WHERE pr.id = auth.uid()
+  ),
+  blocked AS MATERIALIZED (
+    SELECT CASE WHEN b.blocker_id = me.id THEN b.blocked_id ELSE b.blocker_id END AS id
+      FROM me JOIN public.user_blocks b ON me.id IN (b.blocker_id, b.blocked_id)
+  ),
+  base AS (
     SELECT p.specialization, p.current_company, p.location, p.job_title, p.open_to
-      FROM public.profiles p
-     WHERE auth.uid() IS NOT NULL
-       AND p.discoverable
-       AND p.id <> auth.uid()
-       AND NOT EXISTS (SELECT 1 FROM public.user_blocks b
-                        WHERE (b.blocker_id = auth.uid() AND b.blocked_id = p.id)
-                           OR (b.blocker_id = p.id AND b.blocked_id = auth.uid()))
-       AND p.tenant_id = (SELECT pr.tenant_id FROM public.profiles pr WHERE pr.id = auth.uid())
+      FROM me JOIN public.profiles p
+        ON p.tenant_id = me.tenant_id AND p.discoverable AND p.id <> me.id
+     WHERE NOT EXISTS (SELECT 1 FROM blocked b WHERE b.id = p.id)
   ),
   spec AS (
     SELECT 'specialization'::text AS field, btrim(b.specialization) AS value, count(*) AS cnt

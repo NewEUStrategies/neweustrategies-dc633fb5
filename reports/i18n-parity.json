@@ -20,6 +20,7 @@
     "club",
     "adminClubs",
     "clubElements",
+    "postClub",
     "sponsored",
     "postOrganization",
     "adminPostPanes",
@@ -74,6 +75,7 @@
     "adminDashboard.crm.source.newsletter",
     "adminDashboard.crm.source.webinar",
     "adminDashboard.marketing.title",
+    "adminDashboard.view.marketing",
     "adminEventAdsFunnel.costSources.csv",
     "adminEventAgenda.tracks.workspace.minutes",
     "adminEventClone.count",
@@ -240,18 +242,17 @@
     "builder.widgetLibrary.sub.audio",
     "builder.widgetLibrary.sub.marketing",
     "chartEditor.grid.cell",
+    "club.agenda.minutes",
     "club.calendar.kind.briefing",
     "club.docs.kind.brief",
     "club.docs.kind.policy_brief",
     "club.eventForm.status",
-    "club.filters.status",
     "club.hub.sections.threads",
     "club.insights.hours",
     "club.planTier.corporate",
     "club.post.link",
     "club.spec.apply.industryOptions.media",
     "club.spec.items.transport.title",
-    "club.topic.transport",
     "club.workspace.schedule.statusLabel",
     "eventFront.agenda.speakerRole.moderator",
     "eventFront.directory.networking",
@@ -265,6 +266,6 @@
   "repoWide": {
     "missingEn": 0,
     "missingPl": 0,
-    "untranslated": 584
+    "untranslated": 581
   }
 }

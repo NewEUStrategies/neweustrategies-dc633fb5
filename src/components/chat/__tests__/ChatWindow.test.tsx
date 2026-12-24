@@ -1,19 +1,11 @@
-// Organizm okna rozmowy - do refaktoru 1212 linii na 0% pokrycia.
+// Okno rozmowy jako całość: nagłówek (osoba i krąg), rząd przycisków, menu,
+// blokada, potwierdzenia, zapytanie do eksperta oraz to, co okno podaje polu,
+// historii i panelom.
 //
-// CO TU TESTUJEMY, A CZEGO NIE. Warstwa danych ma własne testy
-// (`src/lib/chat/__tests__`), więc tutaj jest zamockowana: przedmiotem badania
-// jest KOMPOZYCJA, czyli to, co użytkownik widzi i klika:
-//   - dwa warianty chrome'u (page vs dock) i ich różnice,
-//   - tożsamość w nagłówku (pseudonim > profil, tytuł kręgu, presence),
-//   - rząd akcji z `aria-pressed` i menu rozmowy z parami stan/etykieta,
-//   - blokada zamienia kompozytor na pasek z odblokowaniem,
-//   - potwierdzenia i dialogi wołają WŁAŚCIWE mutacje z właściwymi argumentami,
-//   - mapowanie werdyktów serwera na komunikaty (blokada / limit / brak odbiorcy).
-//
-// Ciężkie dzieci z własną warstwą danych (kompozytor, panel mediów, pasek
-// wyszukiwania, dialogi kręgu i wyglądu) są atrapami wystawiającymi swój
-// KONTRAKT - test sprawdza, że organizm podaje im poprawne propsy, a nie
-// renderuje ich wnętrzności po raz drugi.
+// Warstwa danych ma własne testy, więc jest tu zamockowana, a ciężkie części
+// (pole, panel plików, wyszukiwarka, okna kręgu i wyglądu) są atrapami, które
+// pokazują otrzymane propsy.
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { stubTouchScreen } from "@/test/lowTouchScreen";
@@ -52,6 +44,9 @@ const h = vi.hoisted(() => ({
   messages: [] as unknown[],
   hasNextPage: false,
   isFetchingNextPage: false,
+  isFetchNextPageError: false,
+  loadFailed: false,
+  requests: { sent: [], received: [] } as Record<string, unknown[]>,
   fetchNextPage: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn() },
   sendTyping: vi.fn(),
@@ -101,11 +96,17 @@ vi.mock("@/lib/chat/useMessages", async () => {
   const cache = await import("@/lib/chat/messageCache");
   return {
     useMessages: () => ({
-      data: { pages: [{ rows: h.messages, nextCursor: null }], pageParams: [null] },
+      data: h.loadFailed
+        ? undefined
+        : { pages: [{ rows: h.messages, nextCursor: null }], pageParams: [null] },
+      isPending: false,
+      isError: h.loadFailed,
+      isFetching: false,
       hasNextPage: h.hasNextPage,
       isFetchingNextPage: h.isFetchingNextPage,
-      isLoading: false,
+      isFetchNextPageError: h.isFetchNextPageError,
       fetchNextPage: h.fetchNextPage,
+      refetch: vi.fn(),
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: h.mutations.send?.mutate ?? vi.fn() }),
@@ -147,6 +148,10 @@ vi.mock("@/lib/chat/useBlocks", () => ({
   useMyBlocks: () => ({ data: h.blocks }),
   useBlockUser: () => ({ mutate: h.mutations.block?.mutate ?? vi.fn(), isPending: false }),
   useUnblockUser: () => ({ mutate: h.mutations.unblock?.mutate ?? vi.fn(), isPending: false }),
+}));
+
+vi.mock("@/lib/chat/useExpertRequests", () => ({
+  useMyExpertRequests: (box: string) => ({ data: h.requests[box] }),
 }));
 
 vi.mock("@/lib/chat/presence", () => ({ useOnlineUsers: () => h.online }));
@@ -225,9 +230,14 @@ function renderWindow(overrides: Partial<ChatWindowProps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ChatWindow conversationId={CHAT_IDS.conversation} variant="page" {...overrides} />
+      <ChatWindow conversationId={CHAT_IDS.conversation} {...overrides} />
     </QueryClientProvider>,
   );
+}
+
+function QueryWrapper({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient());
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 /** Otwiera menu rozmowy i zwraca jego kontener. */
@@ -246,6 +256,9 @@ beforeEach(() => {
   h.messages = [chatMessage({ id: "m1", created_at: isoOffset(-5) })];
   h.hasNextPage = false;
   h.isFetchingNextPage = false;
+  h.isFetchNextPageError = false;
+  h.loadFailed = false;
+  h.requests = { sent: [], received: [] };
   h.fetchNextPage.mockReset();
   h.toast.error.mockReset();
   h.toast.success.mockReset();
@@ -272,8 +285,6 @@ beforeEach(() => {
   ]) {
     mutation(name);
   }
-  Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => undefined);
-  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => undefined);
 });
 
 afterEach(() => cleanup());
@@ -305,15 +316,15 @@ describe("ChatWindow - nagłówek wątku bezpośredniego", () => {
     expect(screen.getByLabelText(chatPl.chat.menu.pinnedBadge)).toBeTruthy();
   });
 
-  it("wariant page na mobile pokazuje powrót do listy tylko z `onBack`", () => {
+  it("powrót do listy jest tylko tam, gdzie jest dokąd wrócić", () => {
     const back = vi.fn();
     const { unmount } = renderWindow({ onBack: back });
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.messages }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.inbox.backToList }));
     expect(back).toHaveBeenCalled();
     unmount();
 
     renderWindow();
-    expect(screen.queryByRole("button", { name: chatPl.chat.messages })).toBeNull();
+    expect(screen.queryByRole("button", { name: chatPl.chat.inbox.backToList })).toBeNull();
   });
 });
 
@@ -347,7 +358,7 @@ describe("ChatWindow - nagłówek kręgu", () => {
 
   it("kliknięcie tożsamości otwiera informacje o kręgu", () => {
     renderGroup();
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.group.info }));
+    fireEvent.click(screen.getByRole("button", { name: /^Krąg energetyczny/ }));
     expect(screen.getByTestId("group-info")).toBeTruthy();
   });
 
@@ -370,49 +381,44 @@ describe("ChatWindow - rząd akcji", () => {
 
     fireEvent.click(toggle);
     expect(screen.getByTestId("search-bar")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: chatPl.chat.search.close }).getAttribute("aria-pressed"),
-    ).toBe("true");
+    // Nazwa zostaje ta sama: stan niesie `aria-pressed`, a nie zmiana napisu.
+    expect(toggle).toHaveAccessibleName(chatPl.chat.search.inConversation);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("przełącznik mediów montuje panel z klasą właściwą dla wariantu page", () => {
+  it("panel plików otwiera się przyciskiem i zamyka własnym krzyżykiem", () => {
     renderWindow();
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.mediaPanel.open }));
+    const toggle = screen.getByRole("button", { name: chatPl.chat.mediaPanel.title });
+    fireEvent.click(toggle);
     expect(screen.getByTestId("media-panel")).toBeTruthy();
-    expect(String(h.mediaPanelProps?.className)).toContain("md:w-[260px]");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    act(() => (h.mediaPanelProps?.onClose as () => void)());
+    expect(screen.queryByTestId("media-panel")).toBeNull();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("wariant dock ma minimalizację i zamknięcie, wariant page ich nie ma", () => {
+  it("minimalizacja jest tylko tam, gdzie okno ma się dokąd schować", () => {
     const minimize = vi.fn();
-    const close = vi.fn();
-    const { unmount } = renderWindow({ variant: "dock", onMinimize: minimize, onClose: close });
+    const { unmount } = renderWindow({ onMinimize: minimize });
     fireEvent.click(screen.getByRole("button", { name: chatPl.chat.minimize }));
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.close }));
     expect(minimize).toHaveBeenCalled();
-    expect(close).toHaveBeenCalled();
     unmount();
 
-    renderWindow({ variant: "page", onMinimize: minimize, onClose: close });
+    renderWindow();
     expect(screen.queryByRole("button", { name: chatPl.chat.minimize })).toBeNull();
   });
 
-  it("wariant dock jest dialogiem z nazwą rozmówcy w etykiecie", () => {
-    renderWindow({ variant: "dock" });
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.getAttribute("aria-label")).toBe(`${chatPl.chat.title}: Anna Nowak`);
-  });
-
-  it("Escape w oknie dokowanym zamyka je", () => {
-    const close = vi.fn();
-    renderWindow({ variant: "dock", onClose: close });
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(close).toHaveBeenCalled();
-  });
-
-  it("panel mediów w wariancie dock jest wąską kolumną, nie nakładką", () => {
-    renderWindow({ variant: "dock" });
-    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.mediaPanel.open }));
-    expect(String(h.mediaPanelProps?.className)).toContain("w-[180px]");
+  it("zmiana rozmowy zamyka panel, wyszukiwarkę i niczego nie przenosi między wątkami", () => {
+    h.views = [conversationView(), groupConversationView()];
+    const { rerender } = render(<ChatWindow conversationId={CHAT_IDS.conversation} />, {
+      wrapper: QueryWrapper,
+    });
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.mediaPanel.title }));
+    fireEvent.click(screen.getByRole("button", { name: chatPl.chat.search.inConversation }));
+    rerender(<ChatWindow conversationId={CHAT_IDS.group} />);
+    expect(screen.getByText("Krąg energetyczny")).toBeTruthy();
+    expect(screen.queryByTestId("media-panel")).toBeNull();
+    expect(screen.queryByTestId("search-bar")).toBeNull();
   });
 });
 
@@ -638,25 +644,11 @@ describe("ChatWindow - kontrakt z kompozytorem", () => {
     ]);
   });
 
-  it("mapuje werdykty serwera na osobne komunikaty", () => {
-    renderWindow();
-    const onSend = h.composerProps?.onSend as (input: unknown) => void;
-
-    for (const [message, expected] of [
-      ["chat: blocked", chatPl.chat.block.sendBlocked],
-      ["recipient unavailable", chatPl.chat.recipientUnavailable],
-    ] as const) {
-      h.mutations.send!.outcome = { kind: "error", error: new Error(message) };
-      onSend({ conversationId: CHAT_IDS.conversation, kind: "text", body: "x" });
-      expect(h.toast.error).toHaveBeenLastCalledWith(expected);
-    }
-  });
-
-  it("nieznany błąd wysyłki NIE hałasuje toastem (dymek sam sygnalizuje)", () => {
+  it("o błędzie wysyłki okno milczy - mówi o nim dymek, a powód podaje `useSendMessage`", () => {
     renderWindow();
     h.mutations.send!.outcome = { kind: "error", error: new Error("boom") };
     const onSend = h.composerProps?.onSend as (input: unknown) => void;
-    onSend({ conversationId: CHAT_IDS.conversation, kind: "text", body: "x" });
+    onSend({ conversationId: CHAT_IDS.conversation, body: "x" });
     expect(h.toast.error).not.toHaveBeenCalled();
   });
 
@@ -732,5 +724,41 @@ describe("ChatWindow - załączniki i stan pusty", () => {
     renderWindow();
     expect(screen.getByText("...")).toBeTruthy();
     expect(screen.getByTestId("composer")).toBeTruthy();
+  });
+});
+
+describe("ChatWindow - historia", () => {
+  it("nieudane wczytanie mówi o błędzie, a nie o pustej rozmowie", () => {
+    h.loadFailed = true;
+    renderWindow();
+    expect(screen.getByRole("alert")).toHaveTextContent(chatPl.chat.thread.loadError);
+    expect(screen.queryByText(chatPl.chat.conversationEmpty)).toBeNull();
+  });
+
+  it("wiadomości osoby, która wyszła z kręgu i ukryła profil, dalej mają podpis", () => {
+    h.views = [groupConversationView()];
+    h.messages = [chatMessage({ id: "m1", sender_id: CHAT_IDS.stranger })];
+    renderWindow({ conversationId: CHAT_IDS.group });
+    expect(screen.getByText(chatPl.chat.thread.formerMember)).toBeTruthy();
+  });
+
+  it("przyjęte zapytanie do eksperta otwiera wątek swoim tematem i powodem", () => {
+    h.messages = [];
+    h.requests.sent = [
+      {
+        id: "zapytanie",
+        converted_conversation_id: CHAT_IDS.conversation,
+        subject: "Rynek mocy po 2030 roku",
+        reason: "Przygotowuję opinię dla komisji.",
+        responded_at: isoOffset(-60),
+        updated_at: isoOffset(-60),
+        counterpart_name: "Anna Nowak",
+      },
+    ];
+    renderWindow();
+    expect(screen.getByText("Rynek mocy po 2030 roku")).toBeTruthy();
+    expect(screen.getByText("Przygotowuję opinię dla komisji.")).toBeTruthy();
+    expect(screen.getByText("Twoje zapytanie do: Anna Nowak")).toBeTruthy();
+    expect(screen.queryByText(chatPl.chat.conversationEmpty)).toBeNull();
   });
 });

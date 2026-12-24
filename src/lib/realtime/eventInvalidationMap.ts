@@ -21,7 +21,6 @@ import { couponKeys } from "@/lib/admin/couponKeys";
 import { workflowKeys } from "@/lib/admin/workflowKeys";
 import { analyticsCouponsPrefixKey } from "@/lib/analytics/queryKeys";
 import { billingKeys } from "@/lib/billing/keys";
-import { chatKeys } from "@/lib/chat/keys";
 import { pendingCounterKeys } from "@/lib/counters/keys";
 import { crmKeys } from "@/lib/crm/keys";
 import { linkedItemsKeys } from "@/lib/links/keys";
@@ -54,10 +53,10 @@ export const eventInvalidationMap: Record<DomainEventType, InvalidationRule> = {
     pendingCounterKeys.tenant(),
   ],
 
-  "message.sent.v1": (_event, ctx) => [
-    chatKeys.conversations(ctx.userId),
-    pendingCounterKeys.user(ctx.userId),
-  ],
+  // Listę rozmów odświeża zdarzenie własnego wiersza uczestnika
+  // (`useChatListRealtime`); drugi sygnał o tej samej wiadomości pobierałby ją
+  // dwa razy.
+  "message.sent.v1": (_event, ctx) => [pendingCounterKeys.user(ctx.userId)],
 
   // Lead CRM. Każda zmiana leada przesuwa też lejek CRM (D8): liczności
   // etapów (`funnelAll`) i kafle konwersji (`funnelStats`) liczą się z tych

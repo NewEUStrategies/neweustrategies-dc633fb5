@@ -745,13 +745,14 @@ describe("useDiscardFailedMessage", () => {
 });
 
 describe("useReactions", () => {
-  it("grupuje reakcje po id wiadomości w porządku rosnącym", async () => {
+  it("czyta od najnowszych, a pod wiadomością układa od najstarszej", async () => {
+    // Kolejność z bazy: w dużym kręgu limit ma uciąć stare reakcje, nie świeże.
     db().setResponse(
       "message_reactions",
       ok([
-        reactionRow({ id: "r1", message_id: "m1", emoji: "👍" }),
-        reactionRow({ id: "r2", message_id: "m1", emoji: "❤️", user_id: CHAT_IDS.peerTwo }),
         reactionRow({ id: "r3", message_id: "m2", emoji: "😂" }),
+        reactionRow({ id: "r2", message_id: "m1", emoji: "❤️", user_id: CHAT_IDS.peerTwo }),
+        reactionRow({ id: "r1", message_id: "m1", emoji: "👍" }),
       ]),
     );
     const client = makeClient();
@@ -763,8 +764,27 @@ describe("useReactions", () => {
     expect(result.current.data?.get("m1")?.map((r) => r.id)).toEqual(["r1", "r2"]);
     expect(result.current.data?.get("m2")?.map((r) => r.id)).toEqual(["r3"]);
     const chain = db().lastChain("message_reactions");
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: true }]);
-    expect(chain?.argsOf("limit")).toEqual([2000]);
+    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
+    expect(chain?.argsOf("range")).toEqual([0, 999]);
+  });
+
+  it("czyta stronami po 1000 i kończy na pięciu tysiącach", async () => {
+    db().setResponse("message_reactions", (chain) => {
+      const [from] = chain.argsOf("range") as [number];
+      return ok(
+        Array.from({ length: 1000 }, (_, i) =>
+          reactionRow({ id: `r${from + i}`, message_id: `m${from + i}` }),
+        ),
+      );
+    });
+    const client = makeClient();
+    const { result } = renderHook(() => useReactions(CHAT_IDS.conversation, true), {
+      wrapper: wrapperFor(client),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(db().chainsFor("message_reactions")).toHaveLength(5);
+    expect(result.current.data?.size).toBe(5000);
   });
 
   it("zwraca pustą mapę dla rozmowy bez reakcji", async () => {
@@ -1177,11 +1197,8 @@ describe("useConversationChannel - broadcast pisania", () => {
 });
 
 describe("useConversationAttachments", () => {
-  it("pyta o wyłącznie żywe załączniki obrazów i plików, najnowsze pierwsze", async () => {
-    db().setResponse(
-      "messages",
-      ok([{ id: "a1", created_at: BASE_ISO, kind: "image", sender_id: CHAT_IDS.peer }]),
-    );
+  it("pyta o zdjęcia i pliki, które nadal istnieją, najnowsze pierwsze", async () => {
+    db().setResponse("messages", ok([messageRow({ id: "a1", kind: "image" })]));
     const client = makeClient();
     const { result } = renderHook(() => useConversationAttachments(CHAT_IDS.conversation, true), {
       wrapper: wrapperFor(client),
@@ -1189,11 +1206,40 @@ describe("useConversationAttachments", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const chain = db().lastChain("messages");
-    expect(chain?.argsOf("not")).toEqual(["attachment_path", "is", null]);
-    expect(chain?.argsOf("is")).toEqual(["deleted_at", null]);
+    const argsOfAll = (method: string) =>
+      chain?.calls.filter((c) => c.method === method).map((c) => c.args);
+    // Usunięte przez nadawcę i skasowane po terminie nie prowadzą do pliku.
+    expect(argsOfAll("is")).toEqual([
+      ["deleted_at", null],
+      ["attachment_purged_at", null],
+    ]);
     expect(chain?.argsOf("in")).toEqual(["kind", ["image", "file"]]);
-    expect(chain?.argsOf("order")).toEqual(["created_at", { ascending: false }]);
-    expect(chain?.argsOf("limit")).toEqual([500]);
+    expect(argsOfAll("order")).toEqual([
+      ["created_at", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+    expect(chain?.argsOf("select")?.[0]).toContain("attachments");
+    expect(result.current.hasNextPage).toBe(false);
+  });
+
+  it("starsze pliki dociąga od ostatniego wiersza strony", async () => {
+    const page = (from: number, length: number) =>
+      Array.from({ length }, (_, i) =>
+        messageRow({ id: `a${from + i}`, kind: "file", created_at: isoOffset(-(from + i)) }),
+      );
+    db().setResponse("messages", (chain) => ok(chain.has("or") ? page(100, 3) : page(0, 100)));
+    const client = makeClient();
+    const { result } = renderHook(() => useConversationAttachments(CHAT_IDS.conversation, true), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+
+    await act(async () => void (await result.current.fetchNextPage()));
+    await waitFor(() => expect(result.current.data).toHaveLength(103));
+    expect(db().lastChain("messages")?.argsOf("or")?.[0]).toBe(
+      `created_at.lt.${isoOffset(-99)},and(created_at.eq.${isoOffset(-99)},id.lt.a99)`,
+    );
+    expect(result.current.hasNextPage).toBe(false);
   });
 
   it("propaguje błąd zapytania", async () => {

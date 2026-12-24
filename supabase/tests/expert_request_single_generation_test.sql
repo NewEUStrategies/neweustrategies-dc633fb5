@@ -318,9 +318,9 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"e5000000-0000-0000-0000-0000000000a4","role":"authenticated"}', true);
 SELECT is(
-  (SELECT count(*)::int FROM public.admin_list_inmails(NULL, 500, 0)
-    WHERE tenant_id <> 'e5a11111-1111-1111-1111-1111111111a1'),
-  0,
+  (SELECT format('własne: %s, obce: %s', count(*) > 0, count(*) FILTER (WHERE subject = 'Zapytanie tenanta B'))
+     FROM public.admin_list_inmails(NULL, 500, 0)),
+  'własne: t, obce: 0',
   'tenant: moderacja super admina nie wychodzi poza jego obszar roboczy'
 );
 

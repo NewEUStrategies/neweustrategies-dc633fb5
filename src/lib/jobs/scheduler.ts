@@ -29,6 +29,9 @@ export const SCHEDULER_JOBS = [
   // Retencja plików CV kandydatów: usuwa pliki osierocone (kreator porzucony po
   // wyborze pliku, przed wysyłką) i te po okresie retencji domkniętego procesu.
   "career-cv-retention",
+  // Pliki czatu: usuwa z magazynu to, co baza wskazała w kolejce (cofnięte
+  // wiadomości, minięty termin przechowywania, wgrane i niewysłane).
+  "chat-attachments",
   // Regulamin (20261124103000): promocja wersji zaplanowanych, e-maile
   // o zmianie istotnej (art. 384¹ KC), konta Google bez akceptacji po 30 dniach
   // od wyświetlenia okna i czyszczenie zapisów po 6 latach (art. 118 KC).

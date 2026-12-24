@@ -1,38 +1,8 @@
-// PIERWSZY audyt dostępności modułu 09 (czat). Przed tym plikiem `grep axe`
-// w testach czatu nie zwracał NIC: cztery tysiące linii powierzchni, na której
-// użytkownik czytnika ekranu spędza najwięcej czasu (dziennik wiadomości,
-// kompozytor, dialogi), nie miały ani jednego dowodu dostępności.
-//
-// CO JEST PRZEDMIOTEM DOWODU.
-//   1. `axe-core` na czterech powierzchniach: oknie rozmowy (`ChatWindow`,
-//      warstwa danych zamockowana jak w `ChatWindow.test.tsx`), historii
-//      (`MessageList` z wiadomościami, reakcjami i wskaźnikiem pisania),
-//      kompozytorze (`ChatComposer`) oraz DWÓCH dialogach - potwierdzeniu
-//      nieodwracalnej akcji (`ChatConfirmDialog`) i personalizacji rozmowy
-//      (`ChatAppearanceDialog`).
-//   2. Kontrakty, których axe NIE sprawdza, bo nie zna intencji produktu:
-//      * dziennik ogłaszany uprzejmie - nowa wiadomość ląduje W TYM SAMYM
-//        obszarze `aria-live`, więc czytnik ją przeczyta bez przerywania;
-//      * cztery przyciski kompozytora (mikrofon, załącznik, emotka, wysyłka)
-//        mają dostępną nazwę Z KLUCZA i18n, a ich ikona jest `aria-hidden`
-//        (inaczej czytnik czyta nazwę pliku SVG albo nie czyta nic);
-//      * pułapka fokusu dialogu - Tab NIE wychodzi poza dialog, a Escape
-//        zamyka go, więc klawiatura nie zostaje uwięziona na zawsze;
-//      * KOMPLET zmiennych CSS dymka (`--chat-user-from`, `--chat-user-to`,
-//        `--chat-user-foreground`) dla KAŻDEGO motywu z katalogu - `themes.ts`
-//        ma 100% pokrycia jako reguła, ale katalog nigdy nie był skonfrontowany
-//        z arkuszem NA RENDERZE, a brak którejkolwiek zmiennej daje biały tekst
-//        na białym tle (dymek jest jedynym miejscem, gdzie te tokeny działają).
-//
-// ŚWIADOMIE POZA ZAKRESEM. Reguła `color-contrast` jest wyłączona w
-// `@/test/axe` (happy-dom nie liczy pikseli), dlatego kontrast motywów jest tu
-// dowodzony inaczej: przez KOMPLETNOŚĆ tokenów odczytaną z prawdziwego
-// `src/styles.css`, nie przez pomiar barw. Poza zakresem jest też sam wybór
-// wartości kolorów (to decyzja projektowa) oraz zachowanie klikane - mają
-// własne pliki (`ChatWindow.test.tsx`, `ChatComposer.test.tsx`,
-// `MessageList.test.tsx`, `chatAppearance.test.tsx`).
-//
-// RODO: osoby zmyślone, identyfikatory z `CHAT_IDS`, treści zmyślone.
+// Dostępność okna rozmowy: axe na oknie, historii, polu wiadomości i oknach
+// dialogowych oraz to, czego axe nie wie: gdzie ląduje nowa wiadomość, skąd biorą
+// się nazwy przycisków, czy fokus nie ucieka z dialogu i czy każdy motyw ma
+// komplet barw dymka. Reguła `color-contrast` jest wyłączona w `@/test/axe`
+// (happy-dom nie liczy pikseli); kontrast motywów liczy `themes.test.ts`.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,6 +24,7 @@ import {
 import { CHAT_THEMES, themeLabelKey, type ChatThemeId } from "@/lib/chat/themes";
 import { __resetDraftsForTests } from "@/lib/chat/drafts";
 import type { RuleObject } from "axe-core";
+import { useStagedFiles } from "@/lib/chat/useStagedFiles";
 import type { ChatMessage, PeerProfile, ReactionRow } from "@/lib/chat/types";
 import type { RecordedVoice } from "@/lib/chat/voice";
 
@@ -110,8 +81,12 @@ vi.mock("@/lib/chat/useMessages", async () => {
       data: { pages: [{ rows: h.messages, nextCursor: null }], pageParams: [null] },
       hasNextPage: false,
       isFetchingNextPage: false,
-      isLoading: false,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      isFetchNextPageError: false,
       fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
     }),
     useReactions: () => ({ data: new Map() }),
     useSendMessage: () => ({ mutate: vi.fn() }),
@@ -149,6 +124,10 @@ vi.mock("@/lib/chat/useBlocks", () => ({
   useMyBlocks: () => ({ data: h.blocks }),
   useBlockUser: () => ({ mutate: vi.fn(), isPending: false }),
   useUnblockUser: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+vi.mock("@/lib/chat/useExpertRequests", () => ({
+  useMyExpertRequests: () => ({ data: [] }),
 }));
 
 vi.mock("@/lib/chat/presence", () => ({ useOnlineUsers: () => h.online }));
@@ -191,15 +170,6 @@ import { MessageList, type MessageListProps } from "../MessageList";
 const t = realT("pl");
 const L = chatPl.chat;
 
-/**
- * Jedyny ZAREJESTROWANY defekt tej powierzchni - `aria-prohibited-attr` na
- * stopce dymka (opis i dowód: `it.fails` na końcu pliku). Wyłączamy go
- * wyłącznie w audytach szerokich, żeby pilnowały CAŁEJ RESZTY zamiast raz po
- * raz powtarzać ten sam znany wynik. Gdy produkcja go naprawi, `it.fails`
- * zapali się na czerwono i ta stała znika razem z nim.
- */
-const REGISTERED_BUBBLE_DEFECT: RuleObject = { "aria-prohibited-attr": { enabled: false } };
-
 /** Naruszenia axe w poddrzewie - z czytelnym podsumowaniem w komunikacie. */
 async function expectNoAxeViolations(
   container: Element,
@@ -215,7 +185,7 @@ function renderWindow(overrides: Partial<ChatWindowProps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ChatWindow conversationId={CHAT_IDS.conversation} variant="page" {...overrides} />
+      <ChatWindow conversationId={CHAT_IDS.conversation} {...overrides} />
     </QueryClientProvider>,
   );
 }
@@ -270,7 +240,15 @@ const REACTOR_PROFILES: ReadonlyMap<string, { display_name: string; avatar_url: 
 
 // --- render kompozytora -----------------------------------------------------
 
-function composerProps(overrides: Partial<ChatComposerProps> = {}): ChatComposerProps {
+type HarnessProps = Omit<ChatComposerProps, "staged">;
+
+/** Pole z prawdziwą tacą plików, jak w oknie rozmowy. */
+function Composer(props: HarnessProps) {
+  const staged = useStagedFiles({ lang: props.lang });
+  return <ChatComposer {...props} staged={staged} />;
+}
+
+function composerProps(overrides: Partial<HarnessProps> = {}): HarnessProps {
   return {
     conversationId: CHAT_IDS.conversation,
     lang: "pl",
@@ -480,10 +458,6 @@ beforeEach(() => {
   h.sendTyping.mockReset();
   h.recorder.state = "idle";
   h.recorder.supported = true;
-  // happy-dom nie implementuje przewijania - lista wiadomości woła je przy
-  // każdym renderze.
-  Element.prototype.scrollTo = Element.prototype.scrollTo ?? (() => undefined);
-  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => undefined);
   // Wersje robocze kompozytora żyją w pamięci modułu, nie tylko w localStorage -
   // bez tego tekst wpisany w jednym teście wraca w następnym i chowa mikrofon.
   __resetDraftsForTests();
@@ -497,22 +471,20 @@ afterEach(() => {
 });
 
 describe("ChatWindow - audyt axe całego okna", () => {
-  it("wątek bezpośredni (wariant page) nie ma naruszeń axe", async () => {
+  it("wątek bezpośredni nie ma naruszeń axe", async () => {
     const { container } = renderWindow();
     // Strażnik pustego audytu: okno naprawdę wyrenderowało nagłówek, historię
     // i kompozytor, więc axe ma co sprawdzać.
     expect(screen.getByRole("log")).toBeTruthy();
     expect(screen.getByRole("button", { name: L.menu.title })).toBeTruthy();
     expect(screen.getByLabelText(L.inputPlaceholder)).toBeTruthy();
-    await expectNoAxeViolations(container, REGISTERED_BUBBLE_DEFECT);
+    await expectNoAxeViolations(container);
   });
 
-  it("okno dokowane jest dialogiem z nazwą i też nie ma naruszeń axe", async () => {
-    const { container } = renderWindow({ variant: "dock", onClose: vi.fn(), onMinimize: vi.fn() });
-    // Dialog BEZ dostępnej nazwy jest dla czytnika bezimiennym pudełkiem -
-    // przy kilku oknach w doku nie da się rozpoznać, w którym się jest.
-    expect(screen.getByRole("dialog").getAttribute("aria-label")).toContain(L.title);
-    await expectNoAxeViolations(container, REGISTERED_BUBBLE_DEFECT);
+  it("w szufladzie, z przyciskami minimalizacji i powrotu, też nie ma naruszeń axe", async () => {
+    const { container } = renderWindow({ onMinimize: vi.fn(), onBack: vi.fn() });
+    expect(screen.getByRole("button", { name: L.minimize })).toBeTruthy();
+    await expectNoAxeViolations(container);
   });
 });
 
@@ -544,7 +516,7 @@ describe("MessageList - audyt axe historii", () => {
     expect(screen.getByLabelText(`${PEER_NAME} ${L.typing}`)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /👍|🎉/ }).length).toBeGreaterThan(0);
 
-    await expectNoAxeViolations(container, REGISTERED_BUBBLE_DEFECT);
+    await expectNoAxeViolations(container);
   });
 
   it("krąg z podpisami nadawców też nie ma naruszeń axe", async () => {
@@ -565,7 +537,7 @@ describe("MessageList - audyt axe historii", () => {
       />,
     );
     expect(screen.getByText(t("chat.unreadDivider", { count: 2 }))).toBeTruthy();
-    await expectNoAxeViolations(container, REGISTERED_BUBBLE_DEFECT);
+    await expectNoAxeViolations(container);
   });
 });
 
@@ -609,10 +581,9 @@ describe("MessageList - dziennik ogłaszany na żywo", () => {
   });
 });
 
-describe("MessageBubble - zarejestrowany defekt potwierdzeń doręczenia", () => {
-  /** Własna wiadomość doręczona rozmówcy - stopka rysuje wtedy ptaszek. */
-  function renderDelivered() {
-    return render(
+describe("MessageBubble - potwierdzenie doręczenia", () => {
+  it("stan doręczenia jest obrazem z nazwą, a nie etykietą na zwykłym spanie", async () => {
+    const { container } = render(
       <MessageList
         {...listProps({
           messages: [
@@ -627,56 +598,21 @@ describe("MessageBubble - zarejestrowany defekt potwierdzeń doręczenia", () =>
         })}
       />,
     );
-  }
-
-  // Towarzysz `it.fails`. `it.fails` zielenieje po KAŻDYM wyjątku, więc sam
-  // nie odróżnia „axe zgłasza naruszenie" od „render się wysypał". Ten test
-  // odcina alternatywę: stopka JEST, niesie etykietę ze słownika, a jej ikona
-  // jest zasłonięta - czyli cała informacja o doręczeniu wisi na tym jednym
-  // `aria-label`.
-  it("potwierdzenie doręczenia renderuje się z etykietą, a ikona jest `aria-hidden`", () => {
-    renderDelivered();
-    const receipt = screen.getByLabelText(L.receipt.delivered);
-    expect(receipt.tagName).toBe("SPAN");
-    // Brak roli = rola generyczna, a ta nie przyjmuje `aria-label`.
-    expect(receipt.getAttribute("role")).toBeNull();
+    const receipt = screen.getByRole("img", { name: L.receipt.delivered });
     expect(receipt.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    await expectNoAxeViolations(container);
   });
-
-  // DEFEKT PRODUKCYJNY (`MessageBubble.tsx`, `metaLine` - stopka dymka).
-  // REGUŁA AXE: `aria-prohibited-attr` (poważna).
-  // ZŁAMANY KONTRAKT: potwierdzenie doręczenia/odczytu to `<span>` bez roli
-  // (rola generyczna), któremu nadano `aria-label`. ARIA zakazuje `aria-label`
-  // na roli generycznej, więc czytniki ekranu tę etykietę IGNORUJĄ - a ikona
-  // w środku jest `aria-hidden`. Efekt: użytkownik czytnika nie ma ŻADNEGO
-  // sposobu, żeby dowiedzieć się, czy wiadomość została wysłana, doręczona
-  // czy przeczytana; widzący użytkownik ma tę informację przy każdym dymku.
-  // OCZEKIWANY KONTRAKT: stopka niesie stan doręczenia dostępnie - element
-  // z rolą przyjmującą nazwę (np. `role="img"` albo `role="status"`) lub tekst
-  // dla czytnika zamiast samego `aria-label` na generycznym spanie.
-  // Naprawa to zmiana produkcji, więc zostaje tu jako udokumentowana porażka.
-  it.fails(
-    "stopka dymka łamie `aria-prohibited-attr` - stan doręczenia jest nieczytelny",
-    async () => {
-      const { container } = renderDelivered();
-      const violations = await axeViolations(container);
-      // Filtr po ID reguły, żeby ta porażka mogła mieć TYLKO jedną przyczynę -
-      // inaczej dowolne przyszłe naruszenie trzymałoby ją cicho na zielono.
-      const prohibited = violations.filter((v) => v.id === "aria-prohibited-attr");
-      expect(prohibited, summarize(violations)).toEqual([]);
-    },
-  );
 });
 
 describe("ChatComposer - audyt axe i etykiety przycisków", () => {
   it("pusty kompozytor (mikrofon) nie ma naruszeń axe", async () => {
-    const { container } = render(<ChatComposer {...composerProps()} />);
+    const { container } = render(<Composer {...composerProps()} />);
     await expectNoAxeViolations(container);
   });
 
   it("kompozytor z tekstem i paskiem cytatu nie ma naruszeń axe", async () => {
     const { container } = render(
-      <ChatComposer
+      <Composer
         {...composerProps({
           replyTo: chatMessage({ id: "m-1", body: "Cytowana treść" }),
           replyToAuthor: PEER_NAME,
@@ -689,7 +625,7 @@ describe("ChatComposer - audyt axe i etykiety przycisków", () => {
 
   it("kompozytor kręgu z otwartą listą osób nie ma naruszeń axe", async () => {
     const { container } = render(
-      <ChatComposer
+      <Composer
         {...composerProps({
           mentionables: [
             {
@@ -714,7 +650,7 @@ describe("ChatComposer - audyt axe i etykiety przycisków", () => {
   });
 
   it("mikrofon, załącznik i emotka mają nazwę Z KLUCZA i18n oraz ikonę `aria-hidden`", () => {
-    render(<ChatComposer {...composerProps()} />);
+    render(<Composer {...composerProps()} />);
 
     for (const label of [L.voice.record, L.attach, L.emoji]) {
       const button = buttonNamed(label);
@@ -725,7 +661,7 @@ describe("ChatComposer - audyt axe i etykiety przycisków", () => {
   });
 
   it("wysyłka przejmuje miejsce mikrofonu z własną nazwą i ukrytą ikoną", () => {
-    render(<ChatComposer {...composerProps()} />);
+    render(<Composer {...composerProps()} />);
     fireEvent.change(textarea(), { target: { value: "Treść" } });
 
     const send = buttonNamed(L.send);
@@ -736,13 +672,13 @@ describe("ChatComposer - audyt axe i etykiety przycisków", () => {
   });
 
   it("pole treści ma etykietę, a nie sam placeholder", () => {
-    render(<ChatComposer {...composerProps()} />);
+    render(<Composer {...composerProps()} />);
     // Placeholder znika po pierwszym znaku - czytnik zostałby bez nazwy pola.
     expect(textarea().getAttribute("aria-label")).toBe(L.inputPlaceholder);
   });
 
   it("szybka emotka niesie nazwę opisową, a znak jest `aria-hidden`", () => {
-    render(<ChatComposer {...composerProps({ quickEmoji: "🔥" })} />);
+    render(<Composer {...composerProps({ quickEmoji: "🔥" })} />);
     const quick = buttonNamed(t("chat.quickEmojiSend", { emoji: "🔥" }));
     const glyph = quick.querySelector("span");
     // Sama emotka jako nazwa („🔥") nie mówi, że przycisk WYSYŁA wiadomość.
@@ -827,7 +763,7 @@ describe("motywy rozmowy - komplet zmiennych CSS dymka NA RENDERZE", () => {
   function themeSwatch(themeId: ChatThemeId): HTMLElement {
     const group = screen.getByRole("radiogroup", { name: L.appearance.themeSection });
     const radio = within(group).getByRole("radio", { name: t(themeLabelKey(themeId)) });
-    const swatch = radio.querySelector<HTMLElement>('span[style*="linear-gradient"]');
+    const swatch = radio.querySelector<HTMLElement>('span[class*="--chat-user-from"]');
     if (!swatch) throw new Error(`test: motyw "${themeId}" nie wyrenderował próbki gradientu`);
     return swatch;
   }
