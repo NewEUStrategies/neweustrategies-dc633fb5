@@ -2347,7 +2347,22 @@ const FROZEN_BUDGET_KB = {
   // Zdjęte wcześniej: powtórzone zdania zgody i nazwy stanów (-0,2; gzip i tak
   // składał powtórzenia w obrębie jednego chunku). Zapas 7,8 KB, runner mierzył
   // 2026-12-03 to samo co host (2919,8 i 2919,7).
-  public: 2990,
+  // Ratchet 2990 -> 3030 (2026-12-24, PR #569, moduł czatu), decyzją właściciela
+  // („Tak podnieś"). Oba drzewa na tym samym hoście: baza ec7a1781 2981,9, gałąź
+  // 3019,8, czyli +37,9. Per chunk (gzip, różnica drzew):
+  //   +12,3 ChatWindow: album i wiele plików naraz, wyszukiwanie w rozmowie, lista
+  //         mediów, kolory i pseudonimy, ruch dymków
+  //   +7,2  wysyłka: attachments +2,7, outbox +1,5, stagedFiles +1,2 (kolejka
+  //         bez sieci, pliki przeżywają zminimalizowanie), reszta drobne
+  //   +7,2  zapytania do ekspertów: odmowa z powodem, lista, przycisk, licznik puli
+  //   +2,9  słownik `i18n-chat` (PL i EN)
+  //   +2,1  ConversationGate: powód odmowy pisania z serwera
+  //   reszta: minimalizowanie, blokady, dock; wyszukiwanie osób zamienione
+  //         (StartChatPane +3,8 i ContactSearch +1,8 za NewChatSearch -3,9)
+  // Czat wczytuje się po otwarciu, więc boot rośnie o 1,1 KB (510,1 -> 511,2).
+  // Zdjęte wcześniej: jednorazowe klasy (css 104,1 -> 104,0, próg bez zmian).
+  // Zapas 10,2 KB.
+  public: 3030,
   // gzip JS łącznie z kodem tylko adminowym. Zmierzone NA RUNNERZE 2026-08-19
   // (run 2397 i 2408, identycznie): 3892,0 przy 790 plikach.
   // Floor 3893, NIE 3892 - i to nie zapas, tylko granica zaokrąglenia.
@@ -2881,7 +2896,11 @@ const FROZEN_BUDGET_KB = {
   // Ratchet 5548 -> 5665 (2026-12-03, ten sam PR), decyzją właściciela z 2026-12-03 („bezpieczniej - podnieś jeszcze budżety"):
   // zapas zamiast formuły. Host i runner 5546,6 -> zapas 118,4 KB (2,1%),
   // nad progiem ostrzeżenia. Koszt jak przy `public` wyżej.
-  overall: 5665,
+  // Ratchet 5665 -> 5680 (2026-12-24, PR #569), decyzją właściciela („Tak
+  // podnieś"): moduł czatu, rozbicie przy `public` wyżej. Host: baza ec7a1781
+  // 5628,1, gałąź 5668,5, czyli +40,4 (public +37,9, admin-only +2,5: zgłoszenia
+  // wiadomości i termin przechowywania plików w panelu). Zapas 11,5 KB.
+  overall: 5680,
   // gzip WSZYSTKICH wyemitowanych arkuszy stylów. Zdominowany przez arkusz
   // korzenia, który blokuje render na KAŻDYM URL-u (`rootHead.ts` wypisuje go
   // jako `<link rel=stylesheet>` i jako pierwszą wartość nagłówka `Link`).

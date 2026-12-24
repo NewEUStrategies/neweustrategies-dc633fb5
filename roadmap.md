@@ -9,6 +9,7 @@
 - [x] Wyszukiwanie osób: dowolna kolejność słów, bez zablokowanych, własny kontakt mimo ukrytego profilu; ukryte zdjęcie profilowe nie wraca w żadnym spisie osób, także w programie wydarzenia, wśród prelegentów i na giełdzie spotkań (`20261223230500`, `230700`, `230800`).
 - [x] Kluby: ankieta z zamkniętego klubu nie jest publiczna, pytanie do eksperta z wątku anonimowego nie zdradza pytającego (`20261223230600`).
 - [x] Przyciski, zakładki i etykiety mają domyślnie promień 6 px, a formularze wyszukiwania równą wysokość pola i przycisku.
+- [x] Budżet paczki `public` 2990 -> 3030 i `overall` 5665 -> 5680 decyzją właściciela, z pomiarem obu drzew w kronice `scripts/check-bundle-size.ts`.
 - [ ] Wdrożyć wpisy dziennika 0454-0462 (razem z wcześniejszymi oczekującymi) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 454`. Do tego czasu opisane luki prywatności są w produkcji otwarte.
 - [ ] Uzupełnić teksty prawne: czas przechowywania wiadomości i plików czatu (90 dni) w `privacy.ts` i `dataProcessing.ts`, uzasadnienie dla autora usuniętej wiadomości i odwołanie obiecane w `moderation.ts`.
 - [ ] Decyzje właściciela: czy osoba spoza kontaktów może dodać kogoś do kręgu, gdy ten pozwala pisać „każdemu w organizacji"; czy egzekwować limity liczby klubów w planach.
