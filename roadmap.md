@@ -1,5 +1,19 @@
 # Roadmap
 
+## Czat: prywatność, reguły planów, wysyłka plików i nowe dymki, PR #569 (2026-12-24)
+
+- [x] Prywatność: obsługa serwisu nie czyta prywatnych rozmów, moderacja działa przez zgłoszenia; uczestnik czyta tylko własny wiersz uczestnictwa; skład cudzej rozmowy nie daje się sprawdzić po adresie; nowa osoba w kręgu nie widzi wcześniejszej historii ani podglądu (`20261223230100`, `230300`, `230400`).
+- [x] Reguły planów liczy jedna funkcja serwera: miejsca w organizacji mają czat i zapytania, wygasły plan ich nie otwiera, wyłącznik modułu działa w bazie. Decyzją właściciela Członek ma 1, a Pro 3 zapytania do ekspertów miesięcznie, jak w cenniku; flagi `chat_inmail_quota_2/5` usunięte (`20261223230000`).
+- [x] Pliki: do 30 plików i 50 MB w jednej wiadomości, także z telefonu; termin przechowywania ustawiany w panelu (domyślnie 90 dni, tylko nowe wiadomości), informacja o terminie w oknie i w dymku, sprzątanie przez API magazynu (`20261223230200`).
+- [x] Interfejs: album zdjęć, animacja wysłanej wiadomości, wyszukiwanie w rozmowie, media, kolory i pseudonimy widoczne tylko w rozmowie, minimalizowanie razem z dolnym paskiem, kolejność wiadomości napisanych bez sieci.
+- [x] Wyszukiwanie osób: dowolna kolejność słów, bez zablokowanych, własny kontakt mimo ukrytego profilu; ukryte zdjęcie profilowe nie wraca w żadnym spisie osób, także w programie wydarzenia, wśród prelegentów i na giełdzie spotkań (`20261223230500`, `230700`).
+- [x] Kluby: ankieta z zamkniętego klubu nie jest publiczna, pytanie do eksperta z wątku anonimowego nie zdradza pytającego (`20261223230600`).
+- [x] Przyciski, zakładki i etykiety mają domyślnie promień 6 px, a formularze wyszukiwania równą wysokość pola i przycisku.
+- [ ] Wdrożyć wpisy dziennika 0454-0461 (razem z wcześniejszymi oczekującymi) jednym wyzwalaczem wg runbooka, zaraz potem opublikować front, następnie `migrations:deploy-sql -- --verify --from 454`. Do tego czasu opisane luki prywatności są w produkcji otwarte.
+- [ ] Uzupełnić teksty prawne: czas przechowywania wiadomości i plików czatu (90 dni) w `privacy.ts` i `dataProcessing.ts`, uzasadnienie dla autora usuniętej wiadomości i odwołanie obiecane w `moderation.ts`.
+- [ ] Decyzje właściciela: czy osoba spoza kontaktów może dodać kogoś do kręgu, gdy ten pozwala pisać „każdemu w organizacji"; czy egzekwować limity liczby klubów w planach.
+- [ ] Sprawdzić na prawdziwych urządzeniach: aparat i HEIC, klawiatura ekranowa, Safari, powiadomienia push, magazyn i kanały na żywo Supabase.
+
 ## Wzmocnienie modułu wydarzeń, pakiet 1: widoczność, blokady, etykiety zgłoszeń (2026-12-22)
 
 - [x] Lista uczestników i katalog giełdy spotkań pokazują ten sam zbiór osób: konto widoczne, bez wypisania się i bez blokady; Chatham House zamyka katalog giełdy (`20261222170000`).
@@ -10,7 +24,8 @@
 - [x] Budżet paczki `public` 2980 -> 2990 decyzją właściciela, z pomiarem obu drzew w kronice `scripts/check-bundle-size.ts`.
 - [ ] Wdrożyć wpisy dziennika 0449-0453 (razem z oczekującymi 0440-0448) jednym wyzwalaczem wg runbooka, następnie `migrations:deploy-sql -- --verify --from 440`. Do tego czasu giełda na produkcji nadal pokazuje ukryte konta i ignoruje blokady.
 - [x] Decyzją właściciela e-mail i telefon na karcie prelegenta widzi tylko uczestnik tego wydarzenia (potwierdzone zgłoszenie albo zapis jednym kliknięciem), bez blokady z prelegentem (`20261222170400`). Do wdrożenia wpisu 0453 produkcja nadal oddaje je niezalogowanym.
-- [ ] Drobne, znane: `search_people`, `connection_suggestions`, `policy_item_followers` i `get_contributor_leaderboard` zwracają zdjęcie mimo `hide_avatar`, a tablica kontrybutorów przy braku nazwy pokazuje początek adresu e-mail; komunikat o dziennym limicie podaje liczbę spotkań drugiej osoby.
+- [x] Ukryte zdjęcie w `search_people`, `connection_suggestions`, `policy_item_followers` i `get_contributor_leaderboard` oraz początek adresu e-mail w tablicy kontrybutorów: poprawione w PR #569.
+- [ ] Drobne, znane: komunikat o dziennym limicie podaje liczbę spotkań drugiej osoby.
 - [ ] Czerwone już na `main` przed tym pakietem: `format:check`, `lint` (6 plików) i cztery pliki vitest: `bannedDirtyOrange.gate`, `previewAuthStorage`, `dataVizWidgets`, `sectionHeightEstimateDataViz`.
 
 ## Wzmocnienie czatu i klubów dyskusyjnych, PR #565 (2026-12-22)

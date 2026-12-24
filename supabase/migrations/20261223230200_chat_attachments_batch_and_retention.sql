@@ -353,6 +353,43 @@ DROP TRIGGER IF EXISTS trg_messages_search_vector ON public.messages;
 CREATE TRIGGER trg_messages_search_vector
   BEFORE INSERT OR UPDATE OF body, attachment_name, deleted_at ON public.messages
   FOR EACH ROW EXECUTE FUNCTION public.nes_messages_search_vector();
+
+-- Trafienie w nazwę dowolnego pliku pokazuje tę nazwę, a nie zawsze pierwszą.
+CREATE OR REPLACE FUNCTION public.search_messages(_q text, _conversation_id uuid DEFAULT NULL::uuid, _limit integer DEFAULT 30, _offset integer DEFAULT 0)
+ RETURNS TABLE(id uuid, conversation_id uuid, sender_id uuid, kind text, snippet text, created_at timestamp with time zone, rank real, total_count bigint)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'pg_temp'
+AS $function$
+  WITH tq AS (SELECT public.nes_polish_tsquery(_q) AS q),
+  hits AS (
+    SELECT m.id, m.conversation_id, m.sender_id, m.kind, m.body,
+           m.attachment_name, m.created_at,
+           (SELECT string_agg(f ->> 'name', ' · ') FROM jsonb_array_elements(m.attachments) f) AS file_names,
+           ts_rank_cd(m.search_vector, tq.q)::real AS rank
+      FROM public.messages m
+      JOIN public.conversation_participants cp
+        ON cp.conversation_id = m.conversation_id AND cp.user_id = auth.uid()
+      CROSS JOIN tq
+     WHERE auth.uid() IS NOT NULL AND tq.q IS NOT NULL
+       AND m.search_vector @@ tq.q
+       AND m.tenant_id = (SELECT public.current_tenant_id())
+       AND m.deleted_at IS NULL
+       AND (m.expires_at IS NULL OR m.expires_at > now())
+       AND m.created_at >= coalesce(cp.cleared_before, '-infinity'::timestamptz)
+       AND (_conversation_id IS NULL OR m.conversation_id = _conversation_id)
+  )
+  SELECT h.id, h.conversation_id, h.sender_id, h.kind,
+         ts_headline('public.nes_polish',
+           CASE WHEN to_tsvector('public.nes_polish', coalesce(h.body, '')) @@ tq.q THEN left(h.body, 1000)
+                ELSE concat_ws(' · ', left(h.body, 1000), coalesce(h.file_names, h.attachment_name)) END, tq.q,
+           'StartSel=[[[, StopSel=]]], MaxWords=18, MinWords=8, ShortWord=2, MaxFragments=1') AS snippet,
+         h.created_at, h.rank, (count(*) OVER ())::bigint AS total_count
+    FROM hits h CROSS JOIN tq
+   ORDER BY h.created_at DESC, h.id DESC
+   LIMIT GREATEST(LEAST(coalesce(_limit, 30), 100), 1)
+  OFFSET GREATEST(coalesce(_offset, 0), 0);
+$function$;
 UPDATE public.messages SET search_vector = ''::tsvector
  WHERE deleted_at IS NOT NULL AND search_vector <> ''::tsvector;
 

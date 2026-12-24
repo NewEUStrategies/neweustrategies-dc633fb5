@@ -39,6 +39,17 @@ GRANT UPDATE (body, deleted_at, attachment_path, attachment_name, attachment_mim
 REVOKE UPDATE ON public.message_reactions FROM authenticated;
 GRANT UPDATE (emoji) ON public.message_reactions TO authenticated;
 
+-- Reakcję widzi ten, kto widzi wiadomość: nowa osoba w kręgu nie czyta reakcji
+-- sprzed dołączenia.
+DROP POLICY IF EXISTS message_reactions_member_select ON public.message_reactions;
+CREATE POLICY message_reactions_member_select ON public.message_reactions
+  FOR SELECT TO authenticated
+  USING (
+    tenant_id = (SELECT public.current_tenant_id())
+    AND conversation_id IN (SELECT public.member_conversation_ids())
+    AND EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_reactions.message_id)
+  );
+
 -- Wiersze z datą z przyszłości: skutek dawnej luki, zawsze na końcu wątku.
 UPDATE public.messages SET created_at = now() WHERE created_at > now() + interval '5 minutes';
 UPDATE public.conversations SET last_message_at = now() WHERE last_message_at > now() + interval '5 minutes';

@@ -535,11 +535,12 @@ BEGIN
        true) THEN
     RAISE EXCEPTION 'expert_request: recipient not accepting requests';
   END IF;
+  -- Przyjęte zapytanie otwiera rozmowę, więc bez czatu przepadłoby z puli.
   IF NOT COALESCE(
        (SELECT (s.value ->> 'expert_requests_enabled')::boolean
           FROM public.site_settings s
          WHERE s.key = 'community_modules' AND s.tenant_id = v_tenant),
-       true) THEN
+       true) OR NOT public._chat_module_enabled(v_tenant) THEN
     RAISE EXCEPTION 'expert_request: feature disabled';
   END IF;
   IF char_length(coalesce(p_subject, '')) < 5 OR char_length(coalesce(p_subject, '')) > 140 THEN
@@ -680,6 +681,10 @@ BEGIN
   END IF;
   IF public.is_blocked_pair(v_row.sender_id, v_row.recipient_id) THEN
     RAISE EXCEPTION 'expert_request: recipient not available';
+  END IF;
+  -- W trybie cichym nadawca nie mógłby odpisać w otwartej właśnie rozmowie.
+  IF public.chat_allow_messages_from(v_row.recipient_id) = 'nobody' THEN
+    RAISE EXCEPTION 'expert_request: recipient in quiet mode';
   END IF;
 
   v_key := v_row.tenant_id::text || ':'

@@ -18,7 +18,7 @@
 -- Rozmowy: …c1 Ala-Bartek, …c2 krąg Ala, Bartek, Celina, Dorota, …c3 Bartek-Celina.
 -- ============================================================================
 BEGIN;
-SELECT plan(70);
+SELECT plan(72);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -230,7 +230,13 @@ SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_m
 SELECT is(public.chat_purge_expired_messages(), 0, 'kolejny przebieg nic nie zmienia');
 -- Obcy dołącza bez wglądu we wcześniejszą rozmowę; podgląd jest wspólny, więc jej nie cytuje.
 SELECT pg_temp.send(1, 2, 33, 'sprzed dołączenia'), pg_temp.send(1, 2, 34, 'znika');
+SELECT pg_temp.run(1, format('INSERT INTO public.message_reactions (message_id, user_id, emoji) VALUES (%L, %L, ''👍'')', pg_temp.m(33), pg_temp.u(1)));
 SELECT public._chat_add_members(pg_temp.c(2), pg_temp.u(1), ARRAY[pg_temp.u(4)], true);
+SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_message_sender) FROM public.conversations WHERE id = pg_temp.c(2)), 'joined',
+  'na liście stoi informacja o nowej osobie, a nie „brak wiadomości”');
+SELECT is(concat_ws('|', pg_temp.run(1, format('SELECT 1 FROM public.message_reactions WHERE message_id = %L', pg_temp.m(33))),
+                         pg_temp.run(4, format('SELECT 1 FROM public.message_reactions WHERE message_id = %L', pg_temp.m(33)))), '1|0',
+  'nowa osoba nie czyta też reakcji sprzed dołączenia');
 UPDATE public.messages SET expires_at = CASE WHEN id = pg_temp.m(34) THEN now() - interval '1 second' END WHERE id IN (pg_temp.m(33), pg_temp.m(34));
 SELECT public.chat_purge_expired_messages();
 SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_message_sender) FROM public.conversations WHERE id = pg_temp.c(2)), '',

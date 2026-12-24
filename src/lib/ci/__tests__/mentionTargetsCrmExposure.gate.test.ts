@@ -216,7 +216,7 @@ describe("cele @wzmianek: stan końcowy migracji nie wystawia kartoteki CRM", ()
   it("obie funkcje zostają SECURITY DEFINER z jawnym search_path", () => {
     for (const def of [search, get]) {
       expect(def.attrs).toMatch(/SECURITY\s+DEFINER/i);
-      expect(def.attrs).toMatch(/SET\s+search_path\s*=\s*public\b/i);
+      expect(def.attrs).toMatch(/SET\s+search_path\s*(?:=|TO)\s*'?public\b/i);
     }
   });
 

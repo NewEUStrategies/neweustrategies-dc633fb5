@@ -3228,6 +3228,13 @@
       "when": 1796375458979,
       "tag": "0460_club_private_poll_and_ping_leaks",
       "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1796375518979,
+      "tag": "0461_hidden_photo_public_lists",
+      "breakpoints": true
     }
   ]
 }

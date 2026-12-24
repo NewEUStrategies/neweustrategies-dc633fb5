@@ -21,6 +21,7 @@
 --  5. Ukryte zdjęcie profilowe wracało w katalogu, na liście kontaktów
 --     i w każdym innym spisie osób: zaproszenia, sugestie, wspólne kontakty,
 --     wprowadzenia, odwiedzający, rekomendacje, obserwujący dossier i ranking.
+--     Ranking przy braku nazwy pokazywał też początek adresu e-mail.
 --     Podpowiedzi wzmianek poprawia 20261223230600.
 --  6. Lista kontaktów sprawdzała relację każdego profilu z osobna: 1,5 s przy
 --     5 tys. profili. Wychodzi teraz od listy połączeń.
@@ -887,7 +888,8 @@ BEGIN
   RETURN QUERY
   SELECT row_number() OVER (ORDER BY s.points DESC, p.display_name ASC NULLS LAST)::integer,
          s.user_id,
-         COALESCE(NULLIF(btrim(p.display_name), ''), split_part(p.email, '@', 1)),
+         COALESCE(NULLIF(btrim(p.display_name), ''),
+           NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), 'User'),
          CASE WHEN p.hide_avatar THEN NULL ELSE p.avatar_url END,
          p.slug,
          s.points,

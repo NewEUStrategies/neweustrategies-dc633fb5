@@ -278,11 +278,12 @@ BEGIN
 
   IF v_added > 0 THEN
     -- Podgląd na liście to też historia: do 140 znaków wiadomości, której nowa
-    -- osoba nie ma prawa przeczytać.
+    -- osoba nie ma prawa przeczytać. Wiersz jest wspólny, więc dotychczasowi
+    -- członkowie dostają w tym miejscu informację o dołączeniu.
     IF p_hide_history THEN
       UPDATE public.conversations
-         SET last_message_kind = NULL, last_message_preview = NULL, last_message_sender = NULL
-       WHERE id = p_conversation_id;
+         SET last_message_kind = 'joined', last_message_preview = NULL, last_message_sender = NULL
+       WHERE id = p_conversation_id AND last_message_at IS NOT NULL;
     END IF;
     PERFORM public._chat_touch(p_conversation_id);
   END IF;

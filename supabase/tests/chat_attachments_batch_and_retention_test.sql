@@ -16,7 +16,7 @@
 -- 6 osoba z innego najemcy.
 -- ============================================================================
 BEGIN;
-SELECT plan(79);
+SELECT plan(80);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -96,6 +96,11 @@ BEGIN
   PERFORM pg_temp.act_as(p_n);
   RETURN EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = 'chat-attachments' AND name = p_name);
 END $$;
+CREATE FUNCTION pg_temp.found(p_n integer, p_query text) RETURNS text LANGUAGE plpgsql SET role = 'authenticated' AS $$
+BEGIN
+  PERFORM pg_temp.act_as(p_n);
+  RETURN (SELECT snippet FROM public.search_messages(p_query) LIMIT 1);
+END $$;
 CREATE FUNCTION pg_temp.upload(p_n integer, p_name text) RETURNS text LANGUAGE plpgsql SET role = 'authenticated' AS $$
 BEGIN
   PERFORM pg_temp.act_as(p_n);
@@ -141,6 +146,7 @@ SELECT is(pg_temp.send(jsonb_build_array(
 SELECT is((SELECT kind FROM public.messages WHERE id = 'cb000000-0000-0000-0000-0000000000d2'), 'file', 'to paczka plików, nie zdjęć');
 SELECT ok((SELECT search_vector @@ public.nes_polish_tsquery('kwartalny') FROM public.messages WHERE id = 'cb000000-0000-0000-0000-0000000000d2'),
   'wyszukiwanie zna nazwę każdego pliku');
+SELECT is(pg_temp.found(1, 'kwartalny'), 'zdjęcie.webp · raport [[[kwartalny.pdf]]]', 'i pokazuje tę, w którą trafiło, a nie zawsze pierwszą');
 SELECT is(pg_temp.send(pg_temp.many(30)), 'ok', 'trzydzieści plików');
 SELECT is(pg_temp.send(pg_temp.many(31)), 'chat: invalid attachments', 'trzydziesty pierwszy już nie');
 

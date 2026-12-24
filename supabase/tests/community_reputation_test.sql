@@ -12,7 +12,7 @@
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(11);
+SELECT plan(12);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -96,6 +96,15 @@ SELECT is(
   NULL,
   'ukryte zdjecie nie wraca na tablicy'
 );
+
+RESET ROLE;
+UPDATE public.profiles SET display_name = '' WHERE id = 'a5000000-0000-0000-0000-0000000000aa';
+SET LOCAL ROLE authenticated;
+SELECT is(
+  (SELECT l.display_name FROM public.get_contributor_leaderboard(90, 10) l
+    WHERE l.user_id = 'a5000000-0000-0000-0000-0000000000aa'),
+  'User',
+  'osoba bez nazwy nie pokazuje początku swojego adresu e-mail');
 
 SELECT is(
   (SELECT count(*)::int FROM public.get_contributor_leaderboard(90, 10) l

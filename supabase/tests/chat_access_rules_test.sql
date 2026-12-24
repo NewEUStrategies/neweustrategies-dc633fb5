@@ -21,7 +21,7 @@
 -- Najemca B: 18 Pro. 21-75 to osoby do dużego kręgu.
 -- ============================================================================
 BEGIN;
-SELECT plan(76);
+SELECT plan(78);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -272,6 +272,8 @@ SELECT throws_ok($$SELECT pg_temp.add(4, pg_temp.id('k'), pg_temp.us(23))$$, 'P0
 SELECT throws_ok($$SELECT pg_temp.send(4, pg_temp.id('dm'), 'hej')$$, 'P0001', 'chat: module disabled', 'nie ma wysyłki');
 SELECT throws_ok($$SELECT pg_temp.send(11, pg_temp.direct(11, 17), 'hej')$$, 'P0001', 'chat: module disabled',
   'wyłącznik obowiązuje też superadministratora');
+SELECT throws_ok($$SELECT public.send_expert_request(pg_temp.u(9), 'Pytanie o taryfy', 'Uzasadnienie dłuższe niż dwadzieścia znaków.')$$,
+  'P0001', 'expert_request: feature disabled', 'bez czatu zapytanie nie wychodzi, bo nie otworzyłoby rozmowy');
 SELECT pg_temp.modules('{"chat_enabled": true}');
 SELECT lives_ok($$SELECT pg_temp.send(4, pg_temp.id('dm'), 'hej')$$, 'włączony moduł znów działa');
 SELECT pg_temp.modules('{"polls_enabled": false}');
@@ -303,7 +305,13 @@ SELECT is(pg_temp.members(pg_temp.circle(5, 'Krąg VIP', pg_temp.us(9, 17))), 'V
 SELECT pg_temp.act_as(4);
 SELECT set_config('ca.req', public.send_expert_request(pg_temp.u(9), 'Pytanie o taryfy', 'Uzasadnienie dłuższe niż dwadzieścia znaków.')::text, true);
 SELECT pg_temp.act_as(9);
+INSERT INTO public.notification_preferences (user_id, tenant_id, allow_messages_from)
+SELECT pg_temp.u(9), 'ca000000-0000-0000-0000-0000000000a0', 'nobody';
+SELECT throws_ok($$SELECT public.resolve_expert_request(current_setting('ca.req')::uuid, 'approve')$$,
+  'P0001', 'expert_request: recipient in quiet mode', 'w trybie cichym ekspertka dowiaduje się, że nadawca nie mógłby odpisać');
+UPDATE public.notification_preferences SET allow_messages_from = 'existing' WHERE user_id = pg_temp.u(9);
 SELECT is(public.resolve_expert_request(current_setting('ca.req')::uuid, 'approve') ->> 'status', 'approved', 'ekspertka przyjmuje zapytanie');
+UPDATE public.notification_preferences SET allow_messages_from = 'everyone' WHERE user_id = pg_temp.u(9);
 SELECT is(pg_temp.try_direct(4, pg_temp.u(9)), 'ok', 'po przyjęciu zapytania „Napisz" otwiera rozmowę');
 SELECT is(pg_temp.add(4, pg_temp.id('p'), pg_temp.us(9)), 1, 'i można dodać ekspertkę do kręgu');
 
