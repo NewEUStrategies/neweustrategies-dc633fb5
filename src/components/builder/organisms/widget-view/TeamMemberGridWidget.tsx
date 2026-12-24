@@ -168,8 +168,10 @@ export function TeamMemberGridWidget({
         </div>
       )}
 
+      {/* Linie siatki rysują krawędzie kart, nie tło: przy niepełnym wierszu
+          tło w kolorze linii zostawiało po prawej ciemniejsze, puste pole. */}
       <div
-        className={`mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-[var(--tg-radius)] border border-border bg-border ${teamGridColumnsClass(columns)}`}
+        className={`mt-10 grid grid-cols-1 overflow-hidden rounded-[var(--tg-radius)] border border-border bg-card ${teamGridColumnsClass(columns)}`}
       >
         {members.map((member, index) => (
           <TeamGridCard
@@ -272,7 +274,7 @@ function TeamGridCard({
   );
 
   const base =
-    "cms-team-grid-card group flex flex-col gap-5 bg-card p-6 text-left transition-colors duration-200 sm:p-8";
+    "cms-team-grid-card group -mr-px -mb-px flex flex-col gap-5 border-r border-b border-border p-6 text-left transition-colors duration-200 sm:p-8";
 
   if (!interactive) {
     return (

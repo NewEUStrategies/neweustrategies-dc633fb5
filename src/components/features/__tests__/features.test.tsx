@@ -138,7 +138,8 @@ describe("IndicatorCard", () => {
   it("renders the value and delta", () => {
     render(<IndicatorCard config={config} />);
     expect(screen.getByText("72,4")).toBeTruthy();
-    expect(screen.getByText("+5,1")).toBeTruthy();
+    // Strzałka zmiany ma kolor liczby obok, a nie kolor ikon motywu.
+    expect(screen.getByText("+5,1")).toHaveAttribute("data-icon-inherit");
   });
   it("renders as a link when href is set", () => {
     const { container } = render(<IndicatorCard config={{ ...config, href: "/tracker" }} />);

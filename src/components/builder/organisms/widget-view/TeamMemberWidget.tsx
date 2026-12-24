@@ -160,7 +160,8 @@ export function TeamMemberWidget({
                   <span
                     key={key}
                     aria-hidden
-                    className="inline-flex h-5 w-5 sm:h-7 sm:w-7 items-center justify-center rounded-md bg-white/15 backdrop-blur-sm text-white"
+                    data-icon-inherit=""
+                    className="inline-flex h-5 w-5 sm:h-7 sm:w-7 items-center justify-center rounded-[6px] bg-white/15 backdrop-blur-sm text-white"
                   >
                     <BrandIcon
                       name={key}

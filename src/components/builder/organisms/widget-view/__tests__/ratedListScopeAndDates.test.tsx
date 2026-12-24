@@ -16,7 +16,7 @@ import { itemDay } from "@/lib/builder/itemDate";
 import { WidgetGateRouter } from "@/test/widgetGateEnvironment";
 
 const ITEM = { title_pl: "Pozycja", title_en: "Item" };
-type Instance = { id?: string; c?: WidgetContent; mode?: "light" | "dark" };
+type Instance = { id?: string; c?: WidgetContent };
 
 function renderLists(lists: Instance[], lang: "pl" | "en" = "pl") {
   return render(
@@ -26,7 +26,6 @@ function renderLists(lists: Instance[], lang: "pl" | "en" = "pl") {
           <RatedListView
             key={i}
             widgetId={list.id}
-            mode={list.mode}
             lang={lang}
             c={{ source: "manual", items: [ITEM], ...list.c }}
           />
@@ -60,6 +59,16 @@ describe("kolory listy z ocenami", () => {
     cleanup();
     document.documentElement.classList.add("dark");
     expect(titleColors(renderLists(lists))).toEqual(["#00ff00", "#ffff00"]);
+  });
+
+  it("schemat automatyczny nie zakłada własnej klasy motywu (cofałaby kolory sekcji)", () => {
+    document.documentElement.classList.add("dark");
+    const root = renderLists([
+      { id: "a", c: RED },
+      { id: "b", c: { ...RED, colorScheme: "dark" } },
+    ]);
+    const classes = Array.from(root.querySelectorAll("[data-rated-list]"), (el) => el.className);
+    expect(classes).toEqual(["", "dark"]);
   });
 
   it("wymuszony schemat nie zależy od motywu strony", () => {

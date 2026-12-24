@@ -67,14 +67,12 @@ const RATED_LIST_GRID_CSS = `
 export function RatedListView({
   c,
   lang,
-  mode = "light",
   widgetId,
 }: {
   c: WidgetContent;
   lang: Lang;
   /** Id widgetu w dokumencie - kotwica kolorów i klucz pokazanych wpisów. */
   widgetId?: string;
-  mode?: "light" | "dark";
 }) {
   const bag: ContentBag = c;
   const anonymousId = useId();
@@ -289,8 +287,10 @@ export function RatedListView({
   ).Bookmark;
 
   // Wymuszony schemat rozstrzyga klasa kontenera, niezależnie od motywu strony:
-  // `.light` przywraca też jasne tokeny motywu na ciemnej stronie.
-  const forcedScheme = colorScheme === "auto" ? (mode === "dark" ? "dark" : null) : colorScheme;
+  // `.light` przywraca też jasne tokeny motywu na ciemnej stronie. Schemat
+  // automatyczny klasy nie zakłada: motyw niesie już strona albo kanwa, a druga
+  // klasa `dark` cofałaby kolory sekcji z własnym kolorem tekstu.
+  const forcedScheme = colorScheme === "auto" ? null : colorScheme;
 
   // Reguły są zakotwiczone w egzemplarzu - wspólny selektor `.rl-wrap` nadawał
   // wszystkim listom na stronie kolory ostatniej z nich.

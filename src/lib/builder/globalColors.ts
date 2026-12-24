@@ -969,7 +969,7 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     :where(.rl-wrap .rl-format){color:var(--gc-highlight, currentColor);}
     :where(.rl-wrap .rl-bookmark){color:var(--gc-bookmark-hover, currentColor);}
     :where(.rl-wrap .rl-read-more){color:var(--gc-highlight, currentColor);}
-    :where(.article-body a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]):not([data-slot="button"]), .prose a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]):not([data-slot="button"]), [data-cms-prose] a:not(.btn):not([class*="button"]):not([class*="bg-brand"]):not([class*="bg-gradient"]):not([data-slot="button"])){color:var(--gc-highlight, inherit);}
+    :where(:is(.article-body, .prose, [data-cms-prose]) a:not(.btn, [class*="button"], [class*="bg-brand"], [class*="bg-gradient"], [data-slot="button"])){color:var(--own-color, var(--gc-highlight, inherit));}
     :where(.review-star-bg){background:var(--gc-review-bg, transparent);}
     :where(.review-star-icon){color:var(--gc-review-icon, currentColor);}
     :where(.sponsor-label){color:var(--gc-sponsor-label, currentColor);font-family:var(--gc-sponsor-label-font, inherit);font-size:var(--gc-sponsor-label-size, inherit);font-weight:var(--gc-sponsor-label-weight, inherit);font-style:var(--gc-sponsor-label-style, inherit);text-decoration:var(--gc-sponsor-label-decoration, inherit);}
@@ -984,7 +984,7 @@ const GLOBAL_COLORS_BRIDGE_CSS = /* @nes-static-css */ `
     @layer utilities {
       :where(main svg, article svg, .content svg, .card svg, [class*="card"] svg, [data-card] svg){color:var(--own-color, var(--gc-icon, var(--gc-highlight, currentColor)));}
       :where(main a:hover svg, article a:hover svg, .content a:hover svg, main button:hover svg, article button:hover svg, .card a:hover svg, [class*="card"] a:hover svg){color:var(--own-color, var(--gc-icon-hover, var(--gc-icon, var(--gc-highlight, currentColor))));}
-      :where([data-active="true"] svg, [aria-current="page"] svg, .active > svg, a.active svg, button.active svg, [data-state="active"] svg, [data-state="on"] svg){color:var(--gc-icon-active, var(--gc-icon-hover, var(--gc-icon, currentColor)));}
+      :where([data-active="true"] svg, [aria-current="page"] svg, .active > svg, a.active svg, button.active svg, [data-state="active"]:not([role="tabpanel"]) svg, [data-state="on"] svg){color:var(--gc-icon-active, var(--gc-icon-hover, var(--gc-icon, currentColor)));}
       /* Wypełnione przyciski (CTA): ikona ZAWSZE w kolorze tekstu - w spoczynku,
          po najechaniu i kliknięciu. Bez tego globalny kolor ikon hover (marka)
          zlewał ikonę z tłem przycisku w tym samym kolorze i ikona znikała. */

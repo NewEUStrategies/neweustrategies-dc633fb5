@@ -43,9 +43,13 @@ interface ButtonProps
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    // Przycisk z własnym tłem: ikona ma kolor napisu, a nie kolor ikon motywu,
+    // także gdy `className` podmienia tło (np. akcent z ustawień widgetu).
+    const filled = !variant || variant === "default" || variant === "destructive";
     return (
       <Comp
         data-slot="button"
+        data-icon-inherit={filled ? "" : undefined}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         {...props}

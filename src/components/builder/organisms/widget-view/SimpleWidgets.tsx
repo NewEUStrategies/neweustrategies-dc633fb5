@@ -1474,8 +1474,9 @@ export function renderSimpleWidget(
       const grayscale = asBool(c.grayscale, true);
       if (logos.length === 0) return <EmptyWidgetHint reason="logosEmpty" />;
       const doubled = [...logos, ...logos];
+      // Maska, a nie zasłony w kolorze strony: krawędź znika na każdym tle sekcji.
       const fadeCls = fadeEdges
-        ? "before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-[2] before:w-20 before:bg-[linear-gradient(to_right,var(--background),transparent)] after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-[2] after:w-20 after:bg-[linear-gradient(to_left,var(--background),transparent)]"
+        ? "[mask-image:linear-gradient(90deg,transparent,#000_5rem,#000_calc(100%-5rem),transparent)]"
         : "";
       return (
         <div className="w-full">

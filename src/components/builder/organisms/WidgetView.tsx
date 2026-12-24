@@ -404,7 +404,7 @@ export const WidgetView = memo(function WidgetView(props: ViewProps) {
       );
     }
     case "rated-list":
-      return wrap(<RatedListView c={c} lang={lang} mode={effectiveMode} widgetId={node.id} />);
+      return wrap(<RatedListView c={c} lang={lang} widgetId={node.id} />);
 
     case "dark-featured-card": {
       const badgeKey = `badge_${lang}`;

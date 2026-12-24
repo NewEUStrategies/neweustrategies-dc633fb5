@@ -165,7 +165,7 @@ describe("RatedListView (manual source)", () => {
     expect(container.textContent).toContain("Anna");
   });
 
-  it("honours number position + rating + category toggles in dark mode", () => {
+  it("honours number position + rating + category toggles", () => {
     const { container } = wrap(
       <RatedListView
         c={{
@@ -177,7 +177,6 @@ describe("RatedListView (manual source)", () => {
           showDate: true,
         }}
         lang="pl"
-        mode="dark"
       />,
     );
     expect(container.textContent).toContain("Pierwszy temat");

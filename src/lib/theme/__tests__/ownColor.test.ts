@@ -48,4 +48,13 @@ describe("kontener z własnym kolorem tekstu", () => {
     expect(rules.filter((value) => !/^var\(--gc-(icon|link)-active/.test(value))).toEqual([]);
     expect(`${css}${palette}`.match(/color:\s*var\(--own-/g)?.length).toBeGreaterThan(20);
   });
+
+  it("odnośniki we wpisie ustępują kolorowi kontenera, także w regule poza warstwami", () => {
+    const links = [...palette.matchAll(/:where\([^{}]* a:not\([^{}]*\{color:([^;}]*)/g)].map(
+      ([, value]) => value,
+    );
+    expect(links.length).toBeGreaterThan(2);
+    // Bieżąca strona w nawigacji trzyma własny kolor.
+    expect(links.filter((value) => !/^var\(--(own-color|gc-link-active)/.test(value))).toEqual([]);
+  });
 });

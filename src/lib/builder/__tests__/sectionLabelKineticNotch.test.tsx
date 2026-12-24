@@ -196,7 +196,8 @@ describe("Kinetic Signal Notch", () => {
     expect(holder?.style.marginBottom).toBe("2px");
     // "bardziej szarawy" - ton akcji to token, nie kolor w komponencie.
     expect(stylesCss).toMatch(/--nes-kinetic-action: oklch\(/);
-    expect(stylesCss).toContain("color: var(--nes-kinetic-action");
+    // W sekcji z własnym kolorem akcja bierze przygaszony odcień tego koloru.
+    expect(stylesCss).toContain("color: var(--own-muted, var(--nes-kinetic-action));");
   });
 
   it("ton akcji na jasnej płycie trzyma kontrast AA na tle strony #f8f7f3", () => {

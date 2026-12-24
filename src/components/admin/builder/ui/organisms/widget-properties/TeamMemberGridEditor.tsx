@@ -168,12 +168,15 @@ export function TeamMemberGridEditor(props: EditorProps) {
               }}
             />
           </PropField>
-          <PropField label={tg("accent")} hint={tg("accentHint")}>
-            <ColorField
-              value={strOf(c.accentColor)}
-              onChange={(v) => setContent("accentColor", v ?? "")}
-            />
-          </PropField>
+          {/* Akcent maluje wyłącznie okno z opisem osoby. */}
+          {c.openPopup !== false && (
+            <PropField label={tg("accent")} hint={tg("accentHint")}>
+              <ColorField
+                value={strOf(c.accentColor)}
+                onChange={(v) => setContent("accentColor", v ?? "")}
+              />
+            </PropField>
+          )}
           <PropField label={tg("grayscale")} hint={tg("grayscaleHint")} inline>
             <Switch
               checked={c.grayscale !== false}

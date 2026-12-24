@@ -55,7 +55,7 @@ function layerStatus(query: GeoQuery<unknown>) {
 const STATUS_DOT: Record<ReturnType<typeof layerStatus>, string> = {
   error: "bg-destructive",
   ready: "bg-emerald-600 dark:bg-emerald-400",
-  unavailable: "bg-amber-600 dark:bg-amber-400",
+  unavailable: "bg-amber-500 dark:bg-amber-400",
   pending: "bg-muted-foreground",
   empty: "border border-muted-foreground",
 };

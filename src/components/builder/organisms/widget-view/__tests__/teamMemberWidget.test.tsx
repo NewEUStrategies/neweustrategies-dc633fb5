@@ -81,6 +81,13 @@ describe("TeamMemberWidget", () => {
     expect(iconWraps.length).toBe(2);
   });
 
+  it("ikony na zdjęciu mają kolor napisu nakładki, a nie kolor ikon motywu", () => {
+    const { container } = renderWidget(FULL);
+    const icons = container.querySelectorAll("button svg");
+    expect(icons.length).toBeGreaterThan(0);
+    for (const icon of icons) expect(icon.closest("[data-icon-inherit]")).not.toBeNull();
+  });
+
   it("tryb editable nie otwiera modala (wlasciwosci ustawia panel boczny)", () => {
     renderWidget(FULL, true);
     fireEvent.click(screen.getByRole("button", { name: "Anna Kowalska" }));

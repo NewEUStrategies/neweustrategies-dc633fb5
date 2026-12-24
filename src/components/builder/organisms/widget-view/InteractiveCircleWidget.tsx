@@ -276,6 +276,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
                 key={i}
                 href={href}
                 style={btnStyle}
+                data-icon-inherit=""
                 className={commonCls}
                 onClick={handleActivate}
                 {...hoverHandlers}
@@ -290,6 +291,7 @@ export function InteractiveCircleWidget({ node, lang }: { node: WidgetNode; lang
               key={i}
               type="button"
               style={btnStyle}
+              data-icon-inherit=""
               className={commonCls}
               onClick={handleActivate}
               {...hoverHandlers}
