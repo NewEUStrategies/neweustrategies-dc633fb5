@@ -14,8 +14,8 @@
 //   `IntersectionObserver` w przeglądarce nie wywraca renderu; HTML nie ma
 //   atrybutu `autoplay`, a odtwarzanie zaczyna się dopiero po otwarciu bramki
 //   ruchu (P3.5: pierwsza interakcja albo punkt ciszy - tu atrapa),
-// * `data-section-kind="people"` - siatka osób rozpoznawana po zawartości
-//   kolumn, także w sekcji zagnieżdżonej.
+// * `--people-cols` - liczba kolumn wiersza kart osób na telefonie, także
+//   w sekcji zagnieżdżonej.
 //
 // ── NAPRAWIONE 2026-10-18 (był `it.fails`) ─────────────────────────────────
 // `videoUrl` przechodził przez `safeImageUrl(...) || section.background.videoUrl`
@@ -506,55 +506,25 @@ describe("wideo w tle sekcji", () => {
   });
 });
 
-describe('rodzaj sekcji "people"', () => {
-  it("kolumny z kartami osób oznaczają sekcję jako siatkę osób", () => {
+describe("wiersz kart osób na telefonie", () => {
+  it("liczbę kolumn dostaje własny wiersz kart, także w sekcji zagnieżdżonej", () => {
+    const osoba = (id: string) => column(`k${id}`, [widget(id, "team-member", { content: {} })]);
     const { container } = renderWithQueryClient(
       <BuilderRenderer
         doc={doc([
-          section("zarzad", [
-            column("k1", [widget("o1", "team-member", { content: {} })]),
-            column("k2", [widget("o2", "author-profile-card", { content: {} })]),
-          ]),
+          section("wprost", [osoba("a1"), osoba("a2")]),
+          section("zagniezdzona", [innerSection("in", [osoba("b1"), osoba("b2"), osoba("b3")])]),
+          section("mieszana", [osoba("c1"), column("k", [widget("t1", "heading")])]),
         ])}
         lang="pl"
       />,
     );
-    expect(
-      container.querySelector('[data-sec-id="zarzad"]')?.getAttribute("data-section-kind"),
-    ).toBe("people");
-  });
-
-  it("jedna kolumna bez karty osoby zdejmuje ten rodzaj z całej sekcji", () => {
-    const { container } = renderWithQueryClient(
-      <BuilderRenderer
-        doc={doc([
-          section("mieszana", [
-            column("k1", [widget("o1", "team-member", { content: {} })]),
-            column("k2", [widget("t1", "heading")]),
-          ]),
-        ])}
-        lang="pl"
-      />,
-    );
-    expect(
-      container.querySelector('[data-sec-id="mieszana"]')?.hasAttribute("data-section-kind"),
-    ).toBe(false);
-  });
-
-  it("sekcja ZAGNIEŻDŻONA z kartami osób też dostaje ten rodzaj", () => {
-    const { container } = renderWithQueryClient(
-      <BuilderRenderer
-        doc={doc([
-          section("s", [
-            innerSection("inner", [column("i1", [widget("o1", "team-member", { content: {} })])]),
-          ]),
-        ])}
-        lang="pl"
-      />,
-    );
-    const kinds = [...container.querySelectorAll("[data-section-kind]")].map((el) =>
-      el.getAttribute("data-section-kind"),
-    );
-    expect(kinds).toEqual(["people", "people"]);
+    const wiersze = [...container.querySelectorAll<HTMLElement>("[data-columns-row]")];
+    expect(wiersze.map((el) => el.style.getPropertyValue("--people-cols"))).toEqual([
+      "2",
+      "",
+      "3",
+      "",
+    ]);
   });
 });

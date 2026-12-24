@@ -2809,43 +2809,29 @@ select option {
 }
 
 @media (max-width: 767px) {
+  /* Jedna kolumna; wiersz kart osób ma dwie albo trzy (`peopleColsVar`). */
   [data-builder-renderer] [data-columns-row] {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: repeat(var(--people-cols, 1), minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
   [data-builder-renderer] [data-column-slot] {
-    grid-column: 1 / -1 !important;
+    grid-column: auto !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-  }
-  /* People-card grids keep 3 columns on mobile so they remain readable. */
-  [data-builder-renderer] [data-section-kind="people"] [data-columns-row] {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 8px !important;
-  }
-  [data-builder-renderer] [data-section-kind="people"] [data-column-slot] {
-    grid-column: auto !important;
   }
 }
 /* Apply the same mobile layout when the renderer's container is mobile-sized
    (e.g. admin canvas constrained to 390px while the browser window is wide). */
 [data-builder-renderer][data-device="mobile"] [data-columns-row] {
-  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-columns: repeat(var(--people-cols, 1), minmax(0, 1fr)) !important;
   gap: 10px !important;
 }
 [data-builder-renderer][data-device="mobile"] [data-column-slot] {
-  grid-column: 1 / -1 !important;
+  grid-column: auto !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
-}
-[data-builder-renderer][data-device="mobile"] [data-section-kind="people"] [data-columns-row] {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-}
-[data-builder-renderer][data-device="mobile"] [data-section-kind="people"] [data-column-slot] {
-  grid-column: auto !important;
 }
 /* Kolor kolumny nadpisany per tryb (`{ light, dark }` z ColumnProperties):
    wartości przychodzą zmiennymi inline z renderera, tu wybór trybu. */
@@ -3017,17 +3003,18 @@ select option {
   padding: 4px 6px !important;
 }
 /* `--cms-heading-size`: rozmiar wybrany w widgecie „Nagłówek". Na telefonie
-   działa, dopóki mieści się w limicie poziomu; większy zmniejsza się do limitu. */
-[data-builder-renderer][data-device="mobile"] h1:not(.cms-post-title) {
-  font-size: min(var(--cms-heading-size, 100vw), clamp(1.4rem, 7vw, 2rem)) !important;
+   działa, dopóki mieści się w limicie poziomu; większy zmniejsza się do limitu.
+   Pozostałe tytuły biorą rozmiar z motywu, który ma własne wartości dla telefonu. */
+[data-builder-renderer][data-device="mobile"] h1[style*="--cms-heading-size"] {
+  font-size: min(var(--cms-heading-size), clamp(1.4rem, 7vw, 2rem)) !important;
   line-height: 1.15 !important;
 }
-[data-builder-renderer][data-device="mobile"] h2:not(.cms-post-title, .cms-sl) {
-  font-size: min(var(--cms-heading-size, 100vw), clamp(1.25rem, 6vw, 1.75rem)) !important;
+[data-builder-renderer][data-device="mobile"] h2[style*="--cms-heading-size"] {
+  font-size: min(var(--cms-heading-size), clamp(1.25rem, 6vw, 1.75rem)) !important;
   line-height: 1.2 !important;
 }
-[data-builder-renderer][data-device="mobile"] h3:not(.cms-post-title) {
-  font-size: min(var(--cms-heading-size, 100vw), clamp(1.1rem, 5vw, 1.5rem)) !important;
+[data-builder-renderer][data-device="mobile"] h3[style*="--cms-heading-size"] {
+  font-size: min(var(--cms-heading-size), clamp(1.1rem, 5vw, 1.5rem)) !important;
   line-height: 1.25 !important;
 }
 /* Search widget fills the column on mobile */
@@ -3039,16 +3026,16 @@ select option {
    must already match before ResizeObserver/hydration; the device selectors
    below also support a narrow editor canvas inside a wide browser window. */
 @media (max-width: 767px) {
-  [data-builder-renderer] h1:not(.cms-post-title) {
-    font-size: min(var(--cms-heading-size, 100vw), clamp(1.4rem, 7vw, 2rem)) !important;
+  [data-builder-renderer] h1[style*="--cms-heading-size"] {
+    font-size: min(var(--cms-heading-size), clamp(1.4rem, 7vw, 2rem)) !important;
     line-height: 1.15 !important;
   }
-  [data-builder-renderer] h2:not(.cms-post-title, .cms-sl) {
-    font-size: min(var(--cms-heading-size, 100vw), clamp(1.25rem, 6vw, 1.75rem)) !important;
+  [data-builder-renderer] h2[style*="--cms-heading-size"] {
+    font-size: min(var(--cms-heading-size), clamp(1.25rem, 6vw, 1.75rem)) !important;
     line-height: 1.2 !important;
   }
-  [data-builder-renderer] h3:not(.cms-post-title) {
-    font-size: min(var(--cms-heading-size, 100vw), clamp(1.1rem, 5vw, 1.5rem)) !important;
+  [data-builder-renderer] h3[style*="--cms-heading-size"] {
+    font-size: min(var(--cms-heading-size), clamp(1.1rem, 5vw, 1.5rem)) !important;
     line-height: 1.25 !important;
   }
   /* Search widget fills the column on mobile */

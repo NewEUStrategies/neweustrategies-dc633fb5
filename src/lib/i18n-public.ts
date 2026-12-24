@@ -139,6 +139,10 @@ const pl = {
     topics_few: "{{count}} wątki",
     topics_many: "{{count}} wątków",
     topics_other: "{{count}} wątku",
+    replies_one: "{{count}} odpowiedź",
+    replies_few: "{{count}} odpowiedzi",
+    replies_many: "{{count}} odpowiedzi",
+    replies_other: "{{count}} odpowiedzi",
   },
 };
 const en: typeof pl = {
@@ -265,6 +269,10 @@ const en: typeof pl = {
     topics_few: "{{count}} topics",
     topics_many: "{{count}} topics",
     topics_other: "{{count}} topics",
+    replies_one: "{{count}} reply",
+    replies_few: "{{count}} replies",
+    replies_many: "{{count}} replies",
+    replies_other: "{{count}} replies",
   },
 };
 

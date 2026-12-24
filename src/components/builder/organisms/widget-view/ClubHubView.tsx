@@ -51,7 +51,6 @@ const T: Record<Lang, Record<string, string>> = {
     articles: "Artykuły",
     comments: "Komentarze",
     signups: "Zapisy",
-    replies: "odpowiedzi",
     join: "Dołącz do klubu",
     open: "Zobacz klub",
     joined: "dołączył(a)",
@@ -61,7 +60,6 @@ const T: Record<Lang, Record<string, string>> = {
     articles: "Articles",
     comments: "Comments",
     signups: "Sign-ups",
-    replies: "replies",
     join: "Join the club",
     open: "Open the club",
     joined: "joined",
@@ -81,7 +79,9 @@ function SectionShell({
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-semibold leading-snug">{title}</h3>
+        <h3 className="cms-block-heading text-foreground" style={{ marginBottom: 0 }}>
+          {title}
+        </h3>
         {action}
       </div>
       {children}
@@ -210,7 +210,7 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                     href={`${clubHref}/t/${row.slug}`}
                     className="block rounded-md border border-border p-3 transition-colors hover:border-primary/40"
                   >
-                    <span className="block text-sm font-semibold leading-snug">{row.title}</span>
+                    <p className="text-sm font-semibold leading-snug">{row.title}</p>
                     {row.excerpt !== null && row.excerpt !== "" ? (
                       <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">
                         {clubHubExcerpt(row.excerpt)}
@@ -227,7 +227,7 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                       ) : null}
                       <span className="inline-flex items-center gap-1">
                         <MessagesSquare className="h-3 w-3" aria-hidden="true" />
-                        {row.reply_count} {t.replies}
+                        {tr("widgetCounts.replies", { count: row.reply_count, lng: lang })}
                       </span>
                     </span>
                   </AppLink>
@@ -272,22 +272,24 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
                     <p className="text-sm leading-relaxed text-foreground/90">
                       {clubHubExcerpt(row.body)}
                     </p>
-                    {row.thread_slug !== null &&
-                    row.thread_slug !== "" &&
-                    row.thread_title !== null ? (
-                      <AppLink
-                        href={`${clubHref}/t/${row.thread_slug}`}
-                        className="inline-block text-xs font-medium text-primary"
-                      >
-                        {row.thread_title}
-                      </AppLink>
-                    ) : null}
-                    {row.like_count > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <Heart className="h-3 w-3" aria-hidden="true" />
-                        {row.like_count}
-                      </span>
-                    ) : null}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {row.thread_slug !== null &&
+                      row.thread_slug !== "" &&
+                      row.thread_title !== null ? (
+                        <AppLink
+                          href={`${clubHref}/t/${row.thread_slug}`}
+                          className="text-xs font-medium text-primary"
+                        >
+                          {row.thread_title}
+                        </AppLink>
+                      ) : null}
+                      {row.like_count > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <Heart className="h-3 w-3" aria-hidden="true" />
+                          {row.like_count}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -333,7 +335,7 @@ export function ClubHubView({ c, lang }: { c: WidgetContent; lang: Lang }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  {memberTotal} {t.members}
+                  {tr("widgetCounts.members", { count: memberTotal, lng: lang })}
                 </span>
                 <AppLink
                   href={clubHref}

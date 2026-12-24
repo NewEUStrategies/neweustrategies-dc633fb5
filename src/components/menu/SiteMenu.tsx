@@ -67,6 +67,13 @@ import {
 } from "@/lib/menus/siteMenu";
 import { useMenuBarFit } from "@/components/menu/useMenuBarFit";
 
+/**
+ * Odnośnik menu to przycisk nawigacji, nie link w tekście: klasa z „button"
+ * wyłącza regułę koloru linków w treści (`globalColors.ts`), więc w treści
+ * strony pozycje z panelem i bez panelu mają ten sam kolor.
+ */
+const NAV_LINK = "menu-button";
+
 export type { SiteMenuLang };
 
 interface Props {
@@ -379,7 +386,7 @@ function DesktopItem({
           target={itemTarget(node)}
           rel={menuItemRel(node)}
           data-site-menu-top-level
-          className="inline-flex min-h-11 items-center gap-1.5 rounded py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground"
+          className={`${NAV_LINK} inline-flex min-h-11 items-center gap-1.5 rounded-[6px] py-2.5 text-sm font-medium text-foreground/90 hover:text-foreground`}
         >
           {node.icon ? (
             <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -535,7 +542,7 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
         <AppLink
           href={itemHref(node)}
           target={itemTarget(node)}
-          className="flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-medium"
+          className={`${NAV_LINK} flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-medium`}
         >
           {node.icon ? (
             <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -567,7 +574,7 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
               href={itemHref(node)}
               target={itemTarget(node)}
               rel={menuItemRel(node)}
-              className="flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:text-brand"
+              className={`${NAV_LINK} flex min-h-11 items-center gap-2 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:text-brand`}
             >
               {node.icon ? (
                 <DynamicIcon name={node.icon} size={14} strokeWidth={1.75} aria-hidden />
@@ -583,7 +590,7 @@ function MobileItem({ node, lang }: { node: TreeNode; lang: SiteMenuLang }) {
               <li key={`m-${i}`}>
                 <AppLink
                   href={lnk.href}
-                  className="block min-h-10 px-3 py-2.5 text-sm text-foreground/80"
+                  className={`${NAV_LINK} block min-h-10 px-3 py-2.5 text-sm text-foreground/80`}
                 >
                   {lnk.label}
                 </AppLink>

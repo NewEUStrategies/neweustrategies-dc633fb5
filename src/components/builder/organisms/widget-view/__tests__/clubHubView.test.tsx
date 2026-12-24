@@ -139,6 +139,14 @@ describe("ClubHubView", () => {
     expect(await screen.findByText("Dołącz do klubu")).toBeTruthy();
   });
 
+  it("liczby mają odmienione słowa, także pod listą zapisów", async () => {
+    seed();
+    (state.threads[0] as { reply_count: number }).reply_count = 1;
+    renderWidget(<ClubHubView c={content} lang="pl" />);
+    expect(await screen.findByText("1 odpowiedź")).toBeTruthy();
+    expect(await screen.findAllByText("12 członków")).toHaveLength(2);
+  });
+
   it("renderuje treść w języku widoku (EN)", async () => {
     seed();
     renderWidget(<ClubHubView c={content} lang="en" />);

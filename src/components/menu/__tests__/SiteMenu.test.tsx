@@ -6,7 +6,7 @@
 // Jeden test na wariant, każdy z asercją na TREŚĆ (nie na sam fakt renderu) -
 // repo raz już zdjęło warstwę testów renderujących bez asercji.
 import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MegaConfig, MenuItemRow, MenuWithItems } from "@/lib/menus/types";
 import { DEFAULT_MEGA_CONFIG } from "@/lib/menus/types";
@@ -93,7 +93,7 @@ async function renderMenu(props: { lang?: "pl" | "en"; mobile?: boolean; canvas?
       {props.canvas ? <BuilderModeProvider mode="light">{menu}</BuilderModeProvider> : menu}
     </QueryClientProvider>,
   );
-  if (!state.pending) await screen.findByRole("navigation").catch(() => null);
+  if (!state.pending) await waitFor(() => expect(client.isFetching()).toBe(0));
   return utils;
 }
 
@@ -225,6 +225,8 @@ describe("wariant desktopowy", () => {
     expect(screen.getByRole("button", { name: /Analizy/ })).toHaveAttribute(
       "data-site-menu-top-level",
     );
+    // Reguła koloru linków w treści strony pomija odnośniki z „button" w klasie.
+    expect(screen.getByRole("link", { name: "Wywiady" }).matches('[class*="button"]')).toBe(true);
   });
 
   it("menu z WNUKAMI awansuje na panel redakcyjny (bez zgody administratora)", async () => {

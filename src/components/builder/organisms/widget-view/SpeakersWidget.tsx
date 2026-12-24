@@ -432,11 +432,12 @@ export function SpeakersWidget({
       {(enableSearch || enableSort) && speakers.length > 0 && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {enableSearch && (
-            <label className="relative flex-1">
+            <label className="relative flex-1" data-own-surface="">
               <span className="sr-only">{lang === "pl" ? "Szukaj" : "Search"}</span>
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex w-10 items-center justify-center">
-                <SearchIcon aria-hidden className="h-4 w-4 text-muted-foreground/60" />
-              </span>
+              <SearchIcon
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
               <input
                 type="search"
                 value={query}
@@ -449,7 +450,7 @@ export function SpeakersWidget({
                     ? "Szukaj po imieniu, roli, organizacji, opisie…"
                     : "Search by name, role, organization, description…"
                 }
-                className="w-full rounded-[6px] border border-border/60 bg-background pl-11 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
+                className="icon-input w-full rounded-[6px] border border-border/60 bg-background pr-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--speakers-accent)]/50"
               />
             </label>
           )}

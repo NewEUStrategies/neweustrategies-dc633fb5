@@ -35,6 +35,18 @@ const SOCIAL_LABEL: Record<SocialKey, string> = {
   website: "Website",
 };
 
+/**
+ * Kafelek dobiera treść do WŁASNEJ szerokości, nie do szerokości okna: karta na
+ * całą szerokość telefonu pokazuje tyle samo co karta w kolumnie na komputerze.
+ * Ekran dotykowy nie ma najechania, więc podpis stoi na nim od razu.
+ */
+const CARD_CSS =
+  ".cms-team-member{container-type:inline-size}" +
+  "@container (width<12rem){.cms-team-member [data-more]{display:none}" +
+  ".cms-team-member [data-who]{padding:6px 4px}" +
+  ".cms-team-member [data-who]>*{text-transform:none;letter-spacing:0;overflow-wrap:anywhere}}" +
+  "@media (hover:none){.cms-team-member [data-who]{opacity:1;translate:none;background:linear-gradient(transparent,rgb(0 0 0/.75))}}";
+
 function localized(c: Record<string, unknown>, key: string, lang: Lang): string {
   // Klucz bez języka to najstarsze zapisy; pola dwujęzyczne mają pierwszeństwo,
   // także wyczyszczone.
@@ -98,6 +110,7 @@ export function TeamMemberWidget({
 
   return (
     <>
+      <style>{CARD_CSS}</style>
       <button
         ref={triggerRef}
         type="button"
@@ -133,27 +146,37 @@ export function TeamMemberWidget({
           </span>
         )}
         {programLabel && (
-          <span className="absolute inset-x-0 top-4 hidden text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85 sm:block">
+          <span
+            data-more
+            className="absolute inset-x-0 top-4 px-2 text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85"
+          >
             {programLabel}
           </span>
         )}
-        {/* Hover-only identity block: name, position, social icons */}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 sm:gap-2 p-2 sm:p-4 text-center opacity-0 translate-y-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0">
+        {/* Podpis: imię, stanowisko, ikony profili - po najechaniu, a na ekranie dotykowym zawsze. */}
+        <span
+          data-who
+          className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4 text-center opacity-0 translate-y-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0"
+        >
           {name && (
-            <span className="block font-display text-[10px] sm:text-lg font-bold uppercase leading-tight tracking-wide">
+            <span
+              className="block font-display font-bold uppercase leading-tight tracking-wide"
+              style={{ fontSize: "clamp(10px, 8cqi, 18px)" }}
+            >
               {name}
             </span>
           )}
           {position && (
             <span
-              className="hidden text-xs font-semibold uppercase tracking-widest sm:block"
+              data-more
+              className="text-xs font-semibold uppercase tracking-widest"
               style={{ color: accent }}
             >
               {position}
             </span>
           )}
           {socials.length > 0 && (
-            <span className="mt-0.5 sm:mt-1 hidden sm:flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+            <span data-more className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
               {socials.map(({ key }) => {
                 const Fallback = SOCIAL_FALLBACK[key];
                 return (
@@ -161,12 +184,12 @@ export function TeamMemberWidget({
                     key={key}
                     aria-hidden
                     data-icon-inherit=""
-                    className="inline-flex h-5 w-5 sm:h-7 sm:w-7 items-center justify-center rounded-[6px] bg-white/15 backdrop-blur-sm text-white"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-white/15 backdrop-blur-sm text-white"
                   >
                     <BrandIcon
                       name={key}
                       fallback={Fallback}
-                      className="h-3 w-3 sm:h-3.5 sm:w-3.5"
+                      className="h-3.5 w-3.5"
                       alt={SOCIAL_LABEL[key]}
                     />
                   </span>

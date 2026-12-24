@@ -132,7 +132,7 @@ export function ClubThreadsView({ c, lang }: { c: WidgetContent; lang: Lang }) {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">{heading}</h2>
+      <h2 className="cms-block-heading text-foreground">{heading}</h2>
       <ul className="space-y-2">
         {rows.map((row) => (
           <li key={row.thread_id}>

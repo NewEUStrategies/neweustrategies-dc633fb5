@@ -393,7 +393,7 @@ describe("resolveSpan - rezerwa responsywna szerokości kolumn", () => {
 
   it("telefon: inline `grid-column` zostaje desktopowe (F13) - układ jednej kolumny narzuca CSS", () => {
     // `span.mobile` nigdy nie wygrywał na telefonie: `[data-device="mobile"]
-    // [data-column-slot]{grid-column:1/-1!important}` (i `auto` dla kart osób).
+    // [data-column-slot]{grid-column:auto!important}` w wierszu o jednej kolumnie.
     // Inline zostaje więc takie jak w HTML serwera (desktop) i przełączenie
     // urządzenia go nie przepisuje.
     const { container } = renderWithQueryClient(

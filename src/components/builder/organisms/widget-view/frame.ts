@@ -49,6 +49,9 @@ export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
  */
 export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "chart",
+  "club-card",
+  "club-hub",
+  "club-threads",
   "contact",
   "contact-form",
   "cta",
@@ -56,6 +59,7 @@ export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "donations",
   "event-list",
   "event-schedule",
+  "event-sponsors",
   "feature-compare",
   "feature-indicator",
   "feature-network",
@@ -67,6 +71,7 @@ export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "join-us",
   "meeting-booking",
   "podcast-latest",
+  "post-author-card",
   "pricing",
   "purchase-confirmation",
   "rated-list",

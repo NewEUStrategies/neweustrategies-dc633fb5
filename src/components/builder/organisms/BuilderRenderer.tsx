@@ -131,8 +131,8 @@ function resolveOrder(
 /**
  * Urządzenie INLINE geometrii siatki kolumn (F13 z diagnozy P0.5, K16).
  *
- * Telefon nie ma tu własnych wartości: układ jednej kolumny (i trzy kolumny
- * kart osób) narzucają reguły `!important` z `styles.css` - zarówno
+ * Telefon nie ma tu własnych wartości: układ jednej kolumny (i dwóch albo
+ * trzech kolumn kart osób, `--people-cols`) narzucają reguły `!important` z `styles.css` - zarówno
  * `@media (max-width: 767px)`, jak i `[data-builder-renderer][data-device=
  * "mobile"]` - dla KAŻDEGO `[data-columns-row]` i `[data-column-slot]`, więc
  * inline `grid-template-columns`/`grid-column` na telefonie nigdy nie
@@ -192,7 +192,7 @@ function hostsMobileHiddenNode(
   );
 }
 
-import { isPeopleSectionKind } from "@/lib/builder/sectionKind";
+import { peopleColsVar } from "@/lib/builder/sectionKind";
 import { childHostsSearchWidget, searchOverflowAttr } from "@/lib/builder/searchOverflow";
 import { ownColor } from "@/lib/theme/ownColor";
 
@@ -1306,10 +1306,6 @@ const RenderSection = memo(function RenderSection({
   const typoCss = typographyCss(section.id, section.typography);
   const hoverBgCss = backgroundHoverCss(section.id, section.backgroundHover);
   const customCss = sectionCustomCss(section.id, section.advanced?.customCss);
-  const sectionKind = useMemo(
-    () => (isPeopleSectionKind(allChildren) ? "people" : ""),
-    [allChildren],
-  );
   // Opakowania z `overflow-hidden` nad widgetem wyszukiwarki dostają znacznik
   // już w HTML-u SSR (`@/lib/builder/searchOverflow`) - zamiast `:has()`.
   // `visibleCols`: kolumna nieaktywnej zakładki nie renderuje widgetu.
@@ -1345,7 +1341,6 @@ const RenderSection = memo(function RenderSection({
       id={sanitizeHtmlId(section.advanced?.htmlId)}
       data-sec-id={section.id}
       data-hide-on-mobile={hideOnMobileAttr(section.advanced)}
-      data-section-kind={sectionKind || undefined}
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       data-ab-experiment={section.advanced?.abTest?.experimentId}
       data-ab-variant={section.advanced?.abTest?.variant}
@@ -1419,6 +1414,7 @@ const RenderSection = memo(function RenderSection({
             className="min-w-0 max-w-full overflow-hidden"
             style={{
               ...columnsRowStyle(section, colsSum),
+              ...peopleColsVar(visibleCols),
               flex:
                 tabsEnabled && (tabsCfg!.orientation ?? "horizontal") === "vertical"
                   ? 1
@@ -1514,7 +1510,6 @@ const RenderInner = memo(function RenderInner({
   );
   const layoutDevice = gridDevice(device);
   const colsSum = columns.reduce((a, c) => a + columnSpan(c.span, layoutDevice, 6), 0) || 12;
-  const innerKind = isPeopleSectionKind(columns) ? "people" : "";
   const searchScope = { device, accessCtx };
   const hostsSearch = columns.some((c) => childHostsSearchWidget(c, searchScope));
   const motion = useEnterMotion<HTMLDivElement>(inner.advanced, 0);
@@ -1524,7 +1519,6 @@ const RenderInner = memo(function RenderInner({
       ref={motion.ref}
       id={sanitizeHtmlId(inner.advanced?.htmlId)}
       data-own-surface={Object.keys(surface).length ? "" : undefined}
-      data-section-kind={innerKind || undefined}
       data-search-overflow={searchOverflowAttr(hostsSearch)}
       className={`min-w-0 max-w-full overflow-hidden ${sanitizeCssClass(inner.advanced?.cssClass) ?? ""}`.trim()}
       style={{
@@ -1546,7 +1540,7 @@ const RenderInner = memo(function RenderInner({
           data-columns-row
           data-search-overflow={searchOverflowAttr(hostsSearch)}
           className="min-w-0 max-w-full overflow-hidden"
-          style={columnsRowStyle(inner, colsSum)}
+          style={{ ...columnsRowStyle(inner, colsSum), ...peopleColsVar(columns) }}
         >
           {columns.map((c) => (
             <div

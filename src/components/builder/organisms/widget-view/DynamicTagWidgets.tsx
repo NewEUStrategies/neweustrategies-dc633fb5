@@ -392,7 +392,7 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
   // ma tytułu wpisu, więc obowiązuje rozmiar z panelu.
   if (variant === "inline") {
     return (
-      <aside className="flex items-start gap-3">
+      <aside className="flex items-start justify-center gap-3">
         <AuthorByline
           name={a.name}
           avatarUrl={a.avatarUrl}
@@ -414,6 +414,14 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
   // Ta sama zasada dla nazwiska: 12 px bylinu nie ma prawa zmniejszyć tytułu
   // karty, ale świadome podbicie rozmiaru w panelu już tak.
   const cardNamePx = Math.max(authorDisplay.nameSizePx, 18);
+  // Nazwisko wygląda jak tytuł (`.cms-post-title`, na samym odnośniku, żeby nie
+  // brało koloru linku), ale nim nie jest: byline w tym samym zakresie nie może
+  // brać z niego rozmiaru.
+  const nameProps = {
+    className: "cms-post-title",
+    style: { fontSize: `${cardNamePx}px` },
+    "data-author-title-ignore": "",
+  };
   return (
     <aside className={shellClass}>
       {authorDisplay.showAvatar && (
@@ -434,23 +442,14 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
         <div className="cms-meta uppercase tracking-wider mb-1">
           {authorLabelText(c, lang) || defaultAuthorLabel(lang)}
         </div>
-        {authorDisplay.showName && (
-          // Nazwisko w karcie wygląda jak tytuł (`.cms-post-title`), ale nim nie
-          // jest: byline w tym samym zakresie nie może brać z niego rozmiaru.
-          <div
-            className="cms-post-title"
-            style={{ fontSize: `${cardNamePx}px` }}
-            data-author-title-ignore
-          >
-            {authorHref ? (
-              <AppLink href={authorHref} className="hover:text-brand">
-                {a.name}
-              </AppLink>
-            ) : (
-              a.name
-            )}
-          </div>
-        )}
+        {authorDisplay.showName &&
+          (authorHref ? (
+            <AppLink href={authorHref} {...nameProps}>
+              {a.name}
+            </AppLink>
+          ) : (
+            <div {...nameProps}>{a.name}</div>
+          ))}
         {asBool(c.showBio, true) && bio && <p className="cms-post-excerpt mt-1.5">{bio}</p>}
         {socials.length > 0 && (
           <div className={centered ? "flex justify-center" : ""}>

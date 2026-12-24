@@ -156,14 +156,17 @@ describe("heading", () => {
     expect(sizes).toEqual([...new Set(sizes)].sort((a, b) => a - b));
   });
 
-  it("telefon zmniejsza duży nagłówek, ale nie powiększa mniejszego", () => {
-    const css = readFileSync("src/styles.css", "utf8");
-    const phone = css.matchAll(
-      /\[data-builder-renderer\]\S* h[1-3]:not\(\.cms-post-title[^{]*\{\s*font-size: ([^;]+) !important;/g,
+  // Tytuły widgetów miały na telefonie 20-23 px zamiast 12-18 px z komputera,
+  // a rozmiary z motywu nie działały.
+  it("telefon zmniejsza tylko rozmiar wybrany w widgecie „Nagłówek”", () => {
+    const limits = parseCssRules(readFileSync("src/styles.css", "utf8")).filter(
+      ({ declarations }) => /vw/.test(declarations.get("font-size") ?? ""),
     );
-    const sizes = [...phone].map(([, size]) => size);
-    expect(sizes).toHaveLength(6);
-    for (const size of sizes) expect(size).toContain("min(var(--cms-heading-size, 100vw),");
+    const headings = limits
+      .flatMap(({ selectors }) => selectors)
+      .filter((s) => / h[1-3]\b/.test(s));
+    expect(headings).toHaveLength(6);
+    for (const selector of headings) expect(selector).toContain('[style*="--cms-heading-size"]');
   });
 
   it("supports a custom pixel size + weight", () => {
