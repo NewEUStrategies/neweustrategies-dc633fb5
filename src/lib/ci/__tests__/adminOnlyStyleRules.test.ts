@@ -512,12 +512,14 @@ describe("reguły wyłącznie panelowe (S4) pasują tylko do markupu tras /admin
     expect(
       ADMIN_SOURCES.filter((p) => !publicSheet.includes(`@source not "../src/${p}";`)),
     ).toEqual([]);
-    const excluded = ADMIN_SOURCES.filter(
-      (pattern) => pattern.endsWith(".ts") || pattern.endsWith(".tsx"),
-    ).flatMap((pattern) => {
-      const [, head, names, tail] = /^([^{]*)\{(.+)\}(.*)$/.exec(pattern) ?? [, pattern, "", ""];
-      return names ? names.split(",").map((name) => `src/${head}${name}${tail}`) : [`src/${head}`];
-    });
+    const excluded = ADMIN_SOURCES.filter((pattern) => /\.tsx?$/.test(pattern)).flatMap(
+      (pattern) => {
+        const [head, names, tail] = pattern.split(/[{}]/);
+        return names
+          ? names.split(",").map((name) => `src/${head}${name}${tail}`)
+          : [`src/${pattern}`];
+      },
+    );
     expect(excluded.filter((path) => !files.includes(path))).toEqual([]);
     expect(entriesReaching(excluded, importers).filter((path) => !isAdminRouteFile(path))).toEqual(
       [],

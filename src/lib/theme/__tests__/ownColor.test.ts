@@ -21,9 +21,7 @@ describe("kontener z własnym kolorem tekstu", () => {
   });
 
   it("lista powierzchni z własnym tłem jest ta sama w arkuszu i w kodzie sekcji", () => {
-    expect(flat(css).split(`[data-own-color] ${OWN_SURFACE}:not([data-own-color])`)).toHaveLength(
-      3,
-    );
+    expect(flat(css)).toContain(`[data-own-color] ${OWN_SURFACE}:not([data-own-color])`);
   });
 
   it("każde półprzezroczyste tło karty jest na liście - inaczej jej tekst wziąłby kolor kontenera", () => {

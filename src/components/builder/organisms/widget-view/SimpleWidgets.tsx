@@ -70,17 +70,13 @@ import {
   SB_ROW,
   SB_SEP,
   SB_TILE,
-  SOCIAL_HOUSE_TONES,
-  SOCIAL_HOVER_ICON_MODES,
   SOCIAL_OFFICIAL_COLORS,
-  SOCIAL_ROW_HOVER_MODES,
   socialHoverGradient,
   socialHoverIconColor,
+  socialHoverPlan,
   socialHoverStyle,
-  type SocialHoverPlan,
 } from "./socialHover";
 import { SocialMailIcon } from "./socialGlyphs";
-import { WidgetStyleSheet } from "./widgetStyleSheets";
 
 import { DeferredFrame } from "@/components/atoms/DeferredFrame";
 // ImageWidget zostaje eager: renderuje logo w chrome i obrazy nad zgięciem
@@ -751,17 +747,8 @@ export function renderSimpleWidget(
       // `--sb-icon`/`--sb-off-tone` usunięte: po odejściu od `color-mix` nic ich nie czytało,
       // a każda arbitralna właściwość to reguła w arkuszu blokującym render.
 
-      // Ustawienia hovera czytamy BEZWARUNKOWO (tak jak `customColor`): działają
-      // w obu układach, a bramka wierności widzi je w każdej próbce.
-      const hoverPlan: SocialHoverPlan = {
-        mode: asOneOf(c.rowHover, SOCIAL_ROW_HOVER_MODES, "brand"),
-        tone: asOneOf(c.newsletterTone, SOCIAL_HOUSE_TONES, "amber"),
-        iconMode: asOneOf(c.hoverIconMode, SOCIAL_HOVER_ICON_MODES, "auto"),
-        rowColor: safeWidgetColor(c.rowHoverColor),
-        iconColor: safeWidgetColor(c.hoverIconColor),
-      };
-      // Arkusz ustawień: jedna reguła obsługuje hover, fokus i
-      // wymuszony podgląd hovera w panelu buildera. Klasa narzędziowa nie
+      const hoverPlan = socialHoverPlan(c);
+      // Arkusz o zasięgu instancji obsługuje hover i fokus. Klasa narzędziowa nie
       // wystarczy - kafelek trzyma kolor w atrybucie `style`, więc kolor ikony
       // na hoverze musi iść z arkusza, z `!important`.
       const hoverSheet = socialHoverStyle(hoverPlan);
@@ -771,9 +758,7 @@ export function renderSimpleWidget(
           "--sb-grad": socialHoverGradient(hoverPlan, k) ?? "none",
           "--sb-ico-h": socialHoverIconColor(hoverPlan, k) ?? "currentColor",
         }) as CSSProperties;
-      const hoverCssTag = hoverSheet ? (
-        <WidgetStyleSheet name={hoverSheet.uid} css={hoverSheet.css} />
-      ) : null;
+      const hoverCssTag = hoverSheet ? <style>{hoverSheet.css}</style> : null;
 
       // Newsletter jest wierszem listy jak każda platforma - ta sama ikona w
       // kafelku, separator, etykieta i CTA - żeby nie odstawał wyglądem.

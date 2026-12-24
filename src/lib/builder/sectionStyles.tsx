@@ -433,7 +433,10 @@ export function columnSpacingCss(
 ): string {
   const rules = [
     padding && `padding:${padding} !important`,
-    margin && `margin:${margin} !important;width:auto !important`,
+    // Kolumna nie ma domyślnego marginesu, więc zapisane zero niczego nie zmienia.
+    margin &&
+      !/^(0(px)? ?)+$/.test(String(margin)) &&
+      `margin:${margin} !important;width:auto !important`,
   ].filter(Boolean);
   if (!rules.length) return "";
   const id = cssAttributeValue(columnId);

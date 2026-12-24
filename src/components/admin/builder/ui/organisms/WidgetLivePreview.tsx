@@ -15,7 +15,12 @@ import { BuilderModeProvider } from "@/lib/content-model/editorCanvas";
 import type { Device, Mode, WidgetNode } from "@/lib/builder/types";
 import { WIDGET_MAP } from "@/lib/builder/registry";
 import type { ElementCategory } from "@/lib/content-model/elementCategories";
-import { SOCIAL_HOVER_PREVIEW_ATTR } from "@/components/builder/organisms/widget-view/socialHover";
+import {
+  SOCIAL_HOVER_PREVIEW_ATTR,
+  socialHoverPlan,
+  socialHoverPreviewCss,
+  socialHoverStyle,
+} from "@/components/builder/organisms/widget-view/socialHover";
 import { WidgetView } from "@/components/builder/organisms/WidgetView";
 import { PageFrame } from "../pageFrame";
 
@@ -56,6 +61,8 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
   const pageFrame = useContext(PageFrame);
   const [hover, setHover] = useState(false);
   const canPreviewHover = HOVER_PREVIEWABLE.has(widget.type);
+  const hoverSheet =
+    canPreviewHover && hover ? socialHoverStyle(socialHoverPlan(widget.content)) : null;
   const miniature =
     MINIATURE_WIDGETS.has(widget.type) ||
     MINIATURE.has(WIDGET_MAP[widget.type]?.category ?? "basic");
@@ -107,6 +114,7 @@ export function WidgetLivePreview({ widget, lang, device, mode }: Props) {
         data-theme-typography
         {...(canPreviewHover && hover ? { [SOCIAL_HOVER_PREVIEW_ATTR]: "1" } : null)}
       >
+        {hoverSheet ? <style>{socialHoverPreviewCss(hoverSheet)}</style> : null}
         <BuilderModeProvider mode={mode}>
           <div style={miniature ? { zoom: MINIATURE_SCALE } : undefined}>
             <WidgetView node={widget} lang={lang} device={device} editable={false} />

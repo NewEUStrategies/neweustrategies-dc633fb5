@@ -135,8 +135,7 @@ describe("tryb „custom” - tusz i gradient z własnego koloru", () => {
       rowHover: "custom",
       rowHoverColor,
     });
-    const uid = /sbw-\w+/.exec(container.innerHTML)?.[0];
-    const css = document.head.querySelector(`style[data-href="${uid}"]`)?.textContent;
+    const css = [...container.querySelectorAll("style")].map((s) => s.textContent).join("");
     expect(css).toContain(`{color:${ink}}`);
     const row = container.querySelector(`.${SB_ROW}`) as HTMLElement;
     expect(row.style.getPropertyValue("--sb-grad")).toContain(rowHoverColor);

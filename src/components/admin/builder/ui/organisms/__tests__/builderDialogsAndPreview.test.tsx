@@ -288,6 +288,9 @@ describe("WidgetLivePreview", () => {
     // Ta sama reguła CSS co `:hover` na froncie - podgląd nie może pokazywać
     // czegoś innego niż strona.
     expect(stage?.getAttributeNames().some((n) => n.includes("hover"))).toBe(true);
+    expect(stage?.querySelector("style")?.textContent).toContain(
+      "[data-social-hover-preview] .sbw-",
+    );
   });
 
   it("scena niesie znacznik typografii motywu, jak renderer kanwy i strony", () => {

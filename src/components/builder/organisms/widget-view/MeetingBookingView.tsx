@@ -274,8 +274,7 @@ export function MeetingBookingView({
     ...meetingSlotsQueryOptions(c, user?.id ?? null),
     enabled: configured,
   });
-  const slots = slotsQ.data ?? [];
-  const days = useMemo(() => groupSlotsByDay(slots, lang), [slots, lang]);
+  const days = useMemo(() => groupSlotsByDay(slotsQ.data ?? [], lang), [slotsQ.data, lang]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["builder-meeting-slots"] });
   const onError = (e: unknown) => {
