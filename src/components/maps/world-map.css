@@ -7,20 +7,55 @@
    stałe: klatki kluczowe łuków są generowane per instancja w komponencie
    (zależą od liczby połączeń i czasu trwania).
 
-   Etykiety są HTML-em nad SVG - mają prawdziwą szerokość (żadnego zgadywania
-   metryk czcionki), stały rozmiar niezależny od zbliżenia i platformowe 6px.
+   Etykiety są HTML-em nad SVG - mają stały rozmiar niezależny od zbliżenia
+   i platformowe 6px. Miejsce przy kropce wybiera `placeLabels`
+   (lib/maps/mapLabels.ts): odstępy, progi i rozmiary nazw stoją w obu plikach.
    ============================================================ */
 .nes-world-map {
   --nes-wm-accent: var(--brand);
-  /* Wysokość jednego wiersza etykiet. MUSI zgadzać się z LABEL_ROW_PX
-     w lib/maps/worldMapGeo.ts - obie strony liczą ten sam układ. */
-  --nes-wm-row-h: 24px;
   contain: paint;
+  container: nes-wm / inline-size;
+}
+
+/* Na małej mapie rysunek kurczy się razem z nią, więc kropki miały 2 px, a trasy
+   0,3 px. `--nes-wm-zoom` oddaje im rozmiar widoczny na ekranie. */
+.nes-world-map__drawing {
+  --nes-wm-size: calc(1px * var(--nes-wm-k) * var(--nes-wm-zoom, 1));
+}
+.nes-world-map__core {
+  r: calc(3 * var(--nes-wm-size));
+  stroke-width: calc(0.8 * var(--nes-wm-size));
+}
+.nes-world-map__halo {
+  r: calc(7.5 * var(--nes-wm-size));
+}
+.nes-world-map__pulse {
+  r: calc(3.4 * var(--nes-wm-size));
+  stroke-width: calc(0.7 * var(--nes-wm-size));
+}
+.nes-world-map__hit {
+  r: calc(9 * var(--nes-wm-size));
+}
+@container nes-wm (max-width: 639.98px) {
+  .nes-world-map__drawing {
+    --nes-wm-zoom: 1.4;
+  }
+}
+@container nes-wm (max-width: 399.98px) {
+  .nes-world-map__drawing {
+    --nes-wm-zoom: 2;
+  }
+}
+@container nes-wm (max-width: 239.98px) {
+  .nes-world-map__drawing {
+    --nes-wm-zoom: 2.8;
+  }
 }
 
 /* Łuk rysuje się „pociągnięciem": pathLength="1" po stronie SVG normalizuje
    długość, więc dasharray/offset działa niezależnie od geometrii ścieżki. */
 .nes-world-map__arc {
+  stroke-width: calc(0.9 * var(--nes-wm-size));
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
 }
@@ -28,6 +63,7 @@
 /* Poświata pod rdzeniem linii: to ona sprawia, że trasa „świeci", zamiast
    wyglądać jak kreska ołówkiem. Rozmycie jest tanie (jeden filtr na łuk). */
 .nes-world-map__arc--glow {
+  stroke-width: calc(3.2 * var(--nes-wm-size));
   opacity: 0.28;
   filter: blur(1.5px);
 }
@@ -35,6 +71,7 @@
 /* Iskra biegnąca wzdłuż trasy - dasharray ustawiają klatki kluczowe, tu tylko
    stan spoczynkowy, żeby przed startem animacji nic nie mignęło. */
 .nes-world-map__spark {
+  stroke-width: calc(1.6 * var(--nes-wm-size));
   opacity: 0;
   stroke-dasharray: 0.06 0.94;
 }
@@ -78,45 +115,121 @@
 }
 .nes-world-map__marker:focus-visible .nes-world-map__core {
   stroke: var(--foreground);
-  stroke-width: 0.8;
 }
 
 /* --- Etykiety (warstwa HTML) --------------------------------------------- */
+/* Lewy górny róg etykiety stoi na kropce, a `data-spot` przesuwa ją na wybraną
+   stronę; kreska (`::after`) łączy nazwę z kropką. */
 .nes-world-map__label {
   position: absolute;
-  /* Kropka jest punktem odniesienia; etykieta siada NAD nią, a numer wiersza
-     (--nes-wm-row) odsuwa ją o kolejne wysokości wiersza. */
-  transform: translate(-50%, calc(-100% - 10px - var(--nes-wm-row, 0) * var(--nes-wm-row-h)));
+  z-index: 1;
+  width: max-content;
+  transform: translate(var(--nes-wm-x), var(--nes-wm-y));
   pointer-events: auto;
   text-decoration: none;
-  white-space: nowrap;
-  z-index: 1;
 }
-.nes-world-map__label[data-active="true"] {
-  z-index: 3;
-}
-/* Kreska łącząca chip z jego kropką. Bez niej etykieta odsunięta o drugi lub
-   trzeci wiersz wygląda jak podpis niczyjego punktu. */
 .nes-world-map__label::after {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 100%;
+  left: var(--nes-wm-at);
   width: 1px;
-  height: calc(8px + var(--nes-wm-row, 0) * var(--nes-wm-row-h));
-  background: linear-gradient(
-    to bottom,
-    color-mix(in oklab, var(--foreground) 28%, transparent),
-    color-mix(in oklab, var(--foreground) 6%, transparent)
-  );
+  height: 7px;
+  background: color-mix(in oklab, var(--foreground) 24%, transparent);
   pointer-events: none;
 }
+.nes-world-map__label:is([data-spot="n"], [data-spot="s"], [data-spot="n2"], [data-spot="s2"]) {
+  --nes-wm-x: -50%;
+  --nes-wm-at: 50%;
+}
+.nes-world-map__label:is([data-spot="ne"], [data-spot="se"]) {
+  --nes-wm-x: -8px;
+  --nes-wm-at: 8px;
+}
+.nes-world-map__label:is([data-spot="nw"], [data-spot="sw"]) {
+  --nes-wm-x: calc(8px - 100%);
+  --nes-wm-at: calc(100% - 8px);
+}
+.nes-world-map__label:is([data-spot="n"], [data-spot="ne"], [data-spot="nw"]) {
+  --nes-wm-y: calc(-100% - 9px);
+}
+.nes-world-map__label:is([data-spot="s"], [data-spot="se"], [data-spot="sw"]) {
+  --nes-wm-y: 9px;
+}
+.nes-world-map__label[data-spot="n2"] {
+  --nes-wm-y: calc(-200% - 13px);
+}
+.nes-world-map__label[data-spot="s2"] {
+  --nes-wm-y: calc(100% + 13px);
+}
+.nes-world-map__label[data-spot^="n"]::after {
+  top: 100%;
+}
+.nes-world-map__label[data-spot^="s"]::after {
+  bottom: 100%;
+}
+.nes-world-map__label:is([data-spot="n2"], [data-spot="s2"])::after {
+  height: calc(100% + 11px);
+}
+.nes-world-map__label:is([data-spot="e"], [data-spot="w"]) {
+  --nes-wm-x: 9px;
+  --nes-wm-y: -50%;
+  --nes-wm-at: -7px;
+}
+.nes-world-map__label[data-spot="w"] {
+  --nes-wm-x: calc(-100% - 9px);
+  --nes-wm-at: 100%;
+}
+.nes-world-map__label:is([data-spot="e"], [data-spot="w"])::after {
+  top: 50%;
+  width: 7px;
+  height: 1px;
+}
+
+/* Mapa węższa niż próg nazwy: nazwa czeka na wskazanie albo dotknięcie kropki. */
+.nes-world-map__label[data-from="hover"] {
+  visibility: hidden;
+}
+@container nes-wm (max-width: 239.98px) {
+  .nes-world-map__label[data-from="240"] {
+    visibility: hidden;
+  }
+}
+@container nes-wm (max-width: 319.98px) {
+  .nes-world-map__label[data-from="320"] {
+    visibility: hidden;
+  }
+}
+@container nes-wm (max-width: 399.98px) {
+  .nes-world-map__label[data-from="400"] {
+    visibility: hidden;
+  }
+}
+@container nes-wm (max-width: 499.98px) {
+  .nes-world-map__label[data-from="500"] {
+    visibility: hidden;
+  }
+}
+@container nes-wm (max-width: 639.98px) {
+  .nes-world-map__label[data-from="640"] {
+    visibility: hidden;
+  }
+}
+@container nes-wm (max-width: 799.98px) {
+  .nes-world-map__label[data-from="800"] {
+    visibility: hidden;
+  }
+}
+@container nes-wm (max-width: 999.98px) {
+  .nes-world-map__label[data-from="1000"] {
+    visibility: hidden;
+  }
+}
+.nes-world-map__label[data-active="true"][data-active] {
+  z-index: 3;
+  visibility: visible;
+}
 .nes-world-map__label[data-active="true"]::after {
-  background: linear-gradient(
-    to bottom,
-    color-mix(in oklab, var(--nes-wm-accent) 70%, transparent),
-    color-mix(in oklab, var(--nes-wm-accent) 15%, transparent)
-  );
+  background: color-mix(in oklab, var(--nes-wm-accent) 55%, transparent);
 }
 
 .nes-world-map__chip {
@@ -142,7 +255,7 @@
 .nes-world-map__chip--rich {
   padding: 3px 9px 3px 3px;
 }
-.nes-world-map__chip img {
+.nes-world-map__chip .nes-world-map__photo.nes-world-map__photo {
   width: 20px;
   height: 20px;
   border-radius: 6px;
@@ -153,6 +266,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 150px;
+  overflow-wrap: break-word;
 }
 .nes-world-map__chip-role {
   font-size: 9.5px;
@@ -170,9 +285,8 @@
   transform: translateY(-1px);
 }
 
-/* Na wąskim ekranie etykiet jest za dużo na zbyt małą mapę - zostają same
-   znaczniki, a nazwy niesie lista dostępności i dymki po dotknięciu. */
-@media (max-width: 640px) {
+/* Mała mapa: mniejsza nazwa i bez roli (`COMPACT` w lib/maps/mapLabels.ts). */
+@container nes-wm (max-width: 499.98px) {
   .nes-world-map__chip-role {
     display: none;
   }
@@ -180,7 +294,10 @@
     font-size: 10px;
     padding: 2px 6px;
   }
-  .nes-world-map__chip img {
+  .nes-world-map__chip-text {
+    max-width: 110px;
+  }
+  .nes-world-map__chip .nes-world-map__photo.nes-world-map__photo {
     width: 16px;
     height: 16px;
   }

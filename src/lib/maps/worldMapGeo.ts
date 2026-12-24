@@ -227,8 +227,6 @@ export interface ResolvedMarker {
   key: string;
   point: MapPoint;
   xy: Point2D;
-  /** Numer wiersza etykiety (0 = tuż nad kropką) - patrz `assignLabelRows`. */
-  labelRow: number;
 }
 
 /**
@@ -243,16 +241,13 @@ export interface ResolvedMarker {
  * Pierwszy punkt w danym miejscu wygrywa etykietą, ale jeśli jest bez etykiety,
  * a późniejszy ją ma - bierzemy tę drugą (nie gubimy nazwy przez kolejność).
  */
-export function resolveMarkers(
-  arcs: ReadonlyArray<ResolvedArc>,
-  view: ViewBox = WORLD_VIEW_BOX,
-): ResolvedMarker[] {
+export function resolveMarkers(arcs: ReadonlyArray<ResolvedArc>): ResolvedMarker[] {
   const byPlace = new Map<string, ResolvedMarker>();
   const push = (point: MapPoint, xy: Point2D) => {
     const key = `${xy.x.toFixed(1)},${xy.y.toFixed(1)}`;
     const existing = byPlace.get(key);
     if (!existing) {
-      byPlace.set(key, { key, point, xy, labelRow: 0 });
+      byPlace.set(key, { key, point, xy });
       return;
     }
     // Scalamy POLE PO POLU: pierwsze wystąpienie ustala pozycję, ale etykieta,
@@ -273,85 +268,7 @@ export function resolveMarkers(
     push(arc.start, arc.startPoint);
     push(arc.end, arc.endPoint);
   }
-  return assignLabelRows(Array.from(byPlace.values()), view);
-}
-
-/** Ile wierszy wolno wykorzystać, zanim etykiety zaczną się powtarzać. */
-const LABEL_ROW_COUNT = 3;
-/**
- * Założona szerokość widgetu w pikselach na potrzeby wykrywania kolizji.
- *
- * Etykiety są HTML-em o stałym rozmiarze w px, a kolizje rozstrzygamy w
- * jednostkach płótna - przelicznik wymaga JAKIEJŚ szerokości. Mierzenie DOM-u
- * odpada (SSR musi dać ten sam wynik co klient), więc bierzemy typową
- * szerokość kolumny treści. Błąd oszacowania przesuwa co najwyżej próg, przy
- * którym napisy zaczynają się rozjeżdżać na wiersze - nigdy nie psuje układu.
- */
-const ASSUMED_WIDTH_PX = 1000;
-/** Szerokość znaku etykiety w px (11 px, medium) - z zapasem na padding chipa. */
-const LABEL_CHAR_PX = 6.4;
-const LABEL_PAD_PX = 22;
-/** Wysokość jednego wiersza etykiet w px - musi zgadzać się z CSS-em chipa. */
-const LABEL_ROW_PX = 24;
-
-/**
- * Rozkłada etykiety na kilka wierszy, żeby sąsiadujące miasta się nie zlepiały.
- *
- * Układ „Bruksela - Berlin - Warszawa - Kijów" mieści się w ~26° długości, więc
- * na płótnie 800x400 cztery napisy lądują na tym samym pasie i tworzą nieczytelną
- * plamę. Algorytm jest ZACHOWAWCZY i deterministyczny (ten sam wynik na serwerze
- * i w przeglądarce): idzie od lewej i sadza etykietę w pierwszym wierszu, w
- * którym nie zachodzi na już postawioną; gdy wszystkie wiersze są zajęte, wraca
- * do pierwszego (lepiej powtórzyć wiersz niż odsunąć napis od jego kropki).
- *
- * Szerokość napisu szacujemy z długości tekstu (stała szerokość znaku plus
- * padding chipa), przeliczoną z pikseli na jednostki KADRU - to wystarcza do
- * rozstrzygania kolizji, a nie wymaga mierzenia tekstu w DOM-ie (którego przy
- * SSR i tak nie ma).
- */
-export function assignLabelRows(
-  markers: ReadonlyArray<ResolvedMarker>,
-  view: ViewBox,
-): ResolvedMarker[] {
-  // Jednostki płótna na piksel ekranu - zależą od kadru, więc przy zbliżeniu
-  // ten sam napis zajmuje mniej jednostek i rzadziej z czymkolwiek koliduje.
-  const unitsPerPx = view.w / ASSUMED_WIDTH_PX;
-  const halfWidth = (marker: ResolvedMarker) =>
-    (((marker.point.label?.length ?? 0) * LABEL_CHAR_PX + LABEL_PAD_PX) * unitsPerPx) / 2;
-  const rowGap = LABEL_ROW_PX * unitsPerPx;
-  const order = [...markers].sort((a, b) => a.xy.x - b.xy.x || a.xy.y - b.xy.y);
-  const rows: Array<Array<{ left: number; right: number; y: number }>> = Array.from(
-    { length: LABEL_ROW_COUNT },
-    () => [],
-  );
-  const rowOf = new Map<string, number>();
-
-  for (const marker of order) {
-    if (!marker.point.label) continue;
-    const half = halfWidth(marker);
-    const left = marker.xy.x - half;
-    const right = marker.xy.x + half;
-    let row = 0;
-    for (let candidate = 0; candidate < LABEL_ROW_COUNT; candidate++) {
-      const collides = rows[candidate].some(
-        // Kolizja tylko w tym samym pasie pionowym - napisy oddalone o pół
-        // płótna w pionie nie mają jak na siebie wejść.
-        (box) => left < box.right && right > box.left && Math.abs(box.y - marker.xy.y) < rowGap,
-      );
-      if (!collides) {
-        row = candidate;
-        break;
-      }
-      row = (candidate + 1) % LABEL_ROW_COUNT;
-    }
-    rows[row].push({ left, right, y: marker.xy.y });
-    rowOf.set(marker.key, row);
-  }
-
-  return markers.map((marker) => ({
-    ...marker,
-    labelRow: rowOf.get(marker.key) ?? 0,
-  }));
+  return Array.from(byPlace.values());
 }
 
 /** Kadr rysunku w układzie płótna 800x400 (atrybut `viewBox`). */

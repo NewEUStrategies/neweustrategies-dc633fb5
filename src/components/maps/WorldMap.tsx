@@ -45,8 +45,8 @@ import worldMapCssUrl from "./world-map.css?url";
 //     żeby na ekranie wyglądały tak samo w każdym zbliżeniu.
 //   * WARSTWY ŁUKU: szeroka poświata + cienki rdzeń + biegnąca iskra. Pojedyncza
 //     kreska 1 px czyta się jak szkic, nie jak trasa.
-//   * DEDUPLIKACJA znaczników i rozkładanie etykiet na wiersze - układ
-//     „centrala -> świat" powtarza ten sam początek w każdym połączeniu, więc
+//   * DEDUPLIKACJA znaczników i rozstawianie nazw wokół kropek (`placeLabels`) -
+//     układ „centrala -> świat" powtarza ten sam początek w każdym połączeniu, więc
 //     pierwowzór rysowałby N kropek i N napisów jeden na drugim.
 //
 // Dostępność: SVG to `role="group"` z etykietą (nie `img` - punkty bywają
@@ -74,6 +74,7 @@ import {
   type MapArc,
   type MapFit,
 } from "@/lib/maps/worldMapGeo";
+import { placeLabels } from "@/lib/maps/mapLabels";
 
 export type WorldMapLang = "pl" | "en";
 
@@ -182,9 +183,12 @@ export function WorldMap({
   // Skala optyczna: przy kadrze na Europę jednostka płótna jest ~3x większa na
   // ekranie, więc wszystkie grubości i promienie muszą się o tyle skurczyć.
   const k = opticalScale(view);
-  // Znaczniki liczymy z punktów, nie z końców łuków; kadr wchodzi do środka,
-  // bo od niego zależy, ile jednostek płótna zajmuje etykieta danej długości.
-  const markers = useMemo(() => resolveMarkers(arcs, view), [arcs, view]);
+  // Znaczniki liczymy z punktów, nie z końców łuków.
+  const markers = useMemo(() => resolveMarkers(arcs), [arcs]);
+  const places = useMemo(
+    () => (showLabels ? placeLabels(markers, arcs, view) : null),
+    [showLabels, markers, arcs, view],
+  );
   const timing = useMemo(
     () => arcTiming(arcs.length, animationDuration),
     [arcs.length, animationDuration],
@@ -246,7 +250,8 @@ export function WorldMap({
 
       <svg
         viewBox={`${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`}
-        className="absolute inset-0 h-full w-full select-none"
+        className="nes-world-map__drawing absolute inset-0 h-full w-full select-none"
+        style={{ "--nes-wm-k": k.toFixed(4) } as CSSProperties}
         role="group"
         aria-label={t.alt}
       >
@@ -366,7 +371,14 @@ export function WorldMap({
               aria-label={!href && point.label ? point.label : undefined}
             >
               {/* Poświata pod znacznikiem - „światło" punktu, nie obwódka. */}
-              <circle cx={xy.x} cy={xy.y} r={7.5 * k} fill={markerColor} opacity={0.16} />
+              <circle
+                cx={xy.x}
+                cy={xy.y}
+                r={7.5 * k}
+                fill={markerColor}
+                opacity={0.16}
+                className="nes-world-map__halo"
+              />
               {animated && (
                 <circle
                   cx={xy.x}
@@ -393,7 +405,13 @@ export function WorldMap({
               />
               {/* Niewidoczne pole trafień: kropka o promieniu 2 jednostek jest
                   celem 3-pikselowym - za małym dla kursora i dla palca. */}
-              <circle cx={xy.x} cy={xy.y} r={9 * k} fill="transparent" />
+              <circle
+                cx={xy.x}
+                cy={xy.y}
+                r={9 * k}
+                fill="transparent"
+                className="nes-world-map__hit"
+              />
             </g>
           );
           // Punkt z odsyłaczem (np. publiczny profil eksperta) jest linkiem,
@@ -412,10 +430,11 @@ export function WorldMap({
       {/* Etykiety jako HTML nad SVG: nie skalują się z kadrem, mają prawdziwą
           szerokość (żadnego zgadywania metryk czcionki), platformowe 6px i mogą
           pokazać zdjęcie oraz rolę eksperta pobrane z profilu. */}
-      {showLabels && (
+      {places && (
         <div className="pointer-events-none absolute inset-0">
-          {markers.map(({ key, point, xy, labelRow }) => {
-            if (!point.label) return null;
+          {markers.map(({ key, point, xy }) => {
+            const place = places.get(key);
+            if (!place) return null;
             const pos = pointPercent(view, xy);
             if (pos.left < -5 || pos.left > 105 || pos.top < -5 || pos.top > 105) return null;
             const href = realHref(point.href);
@@ -432,42 +451,44 @@ export function WorldMap({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {avatar && <img src={avatar} alt="" loading="lazy" decoding="async" />}
+                {avatar && (
+                  <img
+                    src={avatar}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="nes-world-map__photo"
+                  />
+                )}
                 <span className="nes-world-map__chip-text">
                   <span className="nes-world-map__chip-name">{point.label}</span>
                   {point.role && <span className="nes-world-map__chip-role">{point.role}</span>}
                 </span>
               </span>
             );
-            const style: CSSProperties = {
-              left: `${pos.left}%`,
-              top: `${pos.top}%`,
-              // Wiersz etykiety odsuwa napis od kropki - patrz `assignLabelRows`.
-              "--nes-wm-row": labelRow,
-            } as CSSProperties;
+            const box = {
+              className: "nes-world-map__label",
+              style: { left: `${pos.left.toFixed(2)}%`, top: `${pos.top.toFixed(2)}%` },
+              "data-spot": place.spot,
+              // Szerokość mapy, od której nazwa się mieści; na węższej czeka na wskazanie kropki.
+              "data-from": place.from === null ? "hover" : place.from || undefined,
+              "data-active": active ? "true" : undefined,
+              "aria-hidden": true,
+            } as const;
             return href ? (
               <a
                 key={`label-${key}`}
                 href={href}
-                className="nes-world-map__label"
-                style={style}
-                data-active={active ? "true" : undefined}
+                {...box}
                 onMouseEnter={() => setHovered(key)}
                 onFocus={() => setHovered(key)}
                 onBlur={() => setHovered(null)}
                 tabIndex={-1}
-                aria-hidden="true"
               >
                 {chip}
               </a>
             ) : (
-              <span
-                key={`label-${key}`}
-                className="nes-world-map__label"
-                style={style}
-                data-active={active ? "true" : undefined}
-                aria-hidden="true"
-              >
+              <span key={`label-${key}`} {...box}>
                 {chip}
               </span>
             );

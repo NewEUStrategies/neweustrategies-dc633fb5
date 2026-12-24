@@ -14,7 +14,6 @@ import {
   ARC_STAGGER_S,
   WORLD_DOTS_URL,
   arcLift,
-  assignLabelRows,
   MAP_VIEW_H,
   MAP_VIEW_W,
   arcKeyframes,
@@ -170,40 +169,6 @@ describe("resolveMarkers", () => {
     expect(hub?.point.label).toBe("Bruksela");
     expect(hub?.point.href).toBe("/o-nas");
   });
-
-  it("rozkłada zbite etykiety na kolejne wiersze, a odległe zostawia w pierwszym", () => {
-    const markers = resolveMarkers(
-      arcsFromHub([
-        [52.23, 21.01, "Warszawa"],
-        [52.52, 13.4, "Berlin"],
-        [38.9, -77.04, "Waszyngton"],
-      ]),
-      WORLD_VIEW_BOX,
-    );
-    const crowded = markers.filter((m) => m.point.lng > 0).map((m) => m.labelRow);
-    expect(new Set(crowded).size).toBeGreaterThan(1);
-    // Waszyngton nie ma z czym kolidować - zostaje w pierwszym wierszu.
-    expect(markers.find((m) => m.point.label === "Waszyngton")?.labelRow).toBe(0);
-  });
-
-  it("jest deterministyczne (SSR == klient)", () => {
-    const build = () =>
-      resolveMarkers(
-        arcsFromHub([
-          [52.23, 21.01, "Warszawa"],
-          [52.52, 13.4, "Berlin"],
-          [50.45, 30.52, "Kijów"],
-        ]),
-      ).map((m) => `${m.key}:${m.labelRow}`);
-    expect(build()).toEqual(build());
-  });
-
-  it("punkt bez etykiety nie zajmuje wiersza", () => {
-    const markers = resolveMarkers(
-      resolveArcs([{ start: { lat: 50.85, lng: 4.35 }, end: { lat: 52.23, lng: 21.01 } }]),
-    );
-    expect(markers.every((m) => m.labelRow === 0)).toBe(true);
-  });
 });
 
 describe("fitViewBox", () => {
@@ -304,9 +269,8 @@ describe("walidacja współrzędnych", () => {
 // DOMKNIĘCIE BRZEGÓW (dopisane 2026-09-02).
 //
 // Powyżej stoi dowód WIERNOŚCI pierwowzorowi. Poniżej - brzegi, których
-// pierwowzór nie miał, bo nie miał ani kadrowania, ani rozkładania etykiet:
-// klamry procentów, dociśnięcia wzniesienia łuku, zawijanie wierszy etykiet
-// oraz trzy gałęzie kadru osiągalne WYŁĄCZNIE przez trzeci argument
+// pierwowzór nie miał, bo nie miał kadrowania: klamry procentów,
+// dociśnięcia wzniesienia łuku oraz trzy gałęzie kadru osiągalne WYŁĄCZNIE przez trzeci argument
 // `fitViewBox` (proporcję inną niż 2:1). Ten argument istnieje dla wołającego,
 // który rysuje mapę w innym kształcie niż widget - i to jego ścieżki tu domykamy.
 // ---------------------------------------------------------------------------
@@ -396,77 +360,6 @@ describe("sparkKeyframes - harmonogram zdegenerowany", () => {
     // Wygaszanie zostaje DOMKNIĘTE w oknie [koniec, start], nie wychodzi za nie.
     expect(css).toContain("20.000%");
     expect(css).toContain("60.000%");
-  });
-});
-
-// UWAGA O JEDNEJ GAŁĘZI, KTÓREJ NIE DA SIĘ TRAFIĆ UCZCIWIE.
-// `worldMapGeo.ts:320` liczy `(marker.point.label?.length ?? 0)`, ale `halfWidth`
-// jest wołane DOPIERO za strażnikiem `if (!marker.point.label) continue`. Prawa
-// strona `??` jest więc martwa strukturalnie: nie ma wejścia przez publiczny
-// kontrakt, które by ją wykonało (pusty napis odpada na strażniku, a `null`
-// tym bardziej). Zapisuję to wprost, zamiast dopisywać test, który by ją
-// „trafiał" przez podstawiony obiekt i nie dowodził niczego o produkcie.
-describe("assignLabelRows - wołane bezpośrednio", () => {
-  const marker = (x: number, y: number, label: string | undefined, key = `${x},${y}`) => ({
-    key,
-    point: { lat: 0, lng: 0, ...(label === undefined ? {} : { label }) },
-    xy: { x, y },
-    labelRow: 0,
-  });
-
-  it("czwarta zbita etykieta ZAWIJA do wiersza 0, a nie ucieka na wiersz 3", () => {
-    const rows = assignLabelRows(
-      [
-        marker(100, 100, "Etykieta A"),
-        marker(105, 100, "Etykieta B"),
-        marker(110, 100, "Etykieta C"),
-        marker(115, 100, "Etykieta D"),
-      ],
-      WORLD_VIEW_BOX,
-    ).map((m) => m.labelRow);
-    // KONSEKWENCJA: `labelRow: 3` mnoży `--nes-wm-row` w CSS-ie chipa i odsuwa
-    // napis tak wysoko, że przestaje wskazywać swoją kropkę (a przy pięciu
-    // celach wychodzi poza płótno). Lepiej powtórzyć wiersz niż zgubić związek.
-    expect(rows).toEqual([0, 1, 2, 0]);
-    expect(Math.max(...rows)).toBeLessThan(3);
-  });
-
-  it("napisy oddalone w PIONIE nie kolidują, choć zachodzą na siebie w poziomie", () => {
-    const rows = assignLabelRows(
-      // Ten sam `x`, różnica `y` = 250 jednostek (rowGap przy kadrze świata to
-      // 19,2). Fixture dociska też komparator: przy równym `x` porządek
-      // rozstrzyga `y`.
-      [marker(100, 300, "Etykieta A"), marker(100, 50, "Etykieta B")],
-      WORLD_VIEW_BOX,
-    );
-    // KONSEKWENCJA: bez członu pionowego Oslo i Kair (ta sama długość
-    // geograficzna) byłyby traktowane jako kolizja i drugi napis odjeżdżałby
-    // o wiersz bez powodu.
-    expect(rows.map((m) => m.labelRow)).toEqual([0, 0]);
-    // Kolejność WYNIKU jest kolejnością wejścia, nie kolejnością sortowania -
-    // inaczej klucze Reacta przeskakiwałyby między renderami.
-    expect(rows.map((m) => m.key)).toEqual(["100,300", "100,50"]);
-  });
-
-  it("punkt bez etykiety nie rezerwuje miejsca dla sąsiada", () => {
-    const rows = assignLabelRows(
-      [marker(100, 100, undefined, "puste"), marker(102, 100, "Etykieta A")],
-      WORLD_VIEW_BOX,
-    );
-    // KONSEKWENCJA: gdyby bezimienny punkt zajmował pas, jedyna nazwa na mapie
-    // odjechałaby o wiersz od swojej kropki bez żadnego powodu widocznego dla oka.
-    expect(rows.map((m) => m.labelRow)).toEqual([0, 0]);
-  });
-
-  it("ciaśniejszy kadr rozluźnia kolizje (napis zajmuje mniej JEDNOSTEK płótna)", () => {
-    const pair = [marker(400, 200, "Etykieta bardzo długa"), marker(430, 200, "Etykieta druga")];
-    const wide = assignLabelRows(pair, WORLD_VIEW_BOX).map((m) => m.labelRow);
-    const zoomed = assignLabelRows(pair, { x: 380, y: 180, w: 100, h: 50 }).map((m) => m.labelRow);
-    // KONSEKWENCJA: bez przeliczania px -> jednostki kadru mapa przybliżona na
-    // Europę rozkładałaby napisy na trzy wiersze, choć na ekranie mają metry
-    // powietrza między sobą.
-    expect(wide).toEqual([0, 1]);
-    expect(zoomed).toEqual([0, 0]);
   });
 });
 
