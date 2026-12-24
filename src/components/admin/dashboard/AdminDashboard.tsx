@@ -15,6 +15,11 @@ import { useTranslation } from "react-i18next";
 
 import { ensureI18n } from "@/lib/i18n-admin-dashboard";
 import { REALTIME_ACTIVE_MINUTES, type DashboardPeriodId } from "@/lib/admin/dashboard/period";
+import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useAuth } from "@/hooks/useAuth";
+import { isAdminScreenListed } from "@/lib/admin/adminNavAccess";
+import { useClubPendingCounts } from "@/lib/clubs/useClubAdminModeration";
+import { DashboardAttention } from "./DashboardAttention";
 import { DashboardPeriodTabs } from "./DashboardPeriodTabs";
 import { DashboardViewControls, useDashboardView } from "./DashboardViewControls";
 import { DashboardSection } from "./DashboardSection";
@@ -42,6 +47,10 @@ export function AdminDashboard() {
   const [period, setPeriod] = useState<DashboardPeriodId>("month");
   const range = useDashboardRange(period);
 
+  const session = useAuth();
+  // Odnośnik sekcji tylko do ekranu, który ta rola może otworzyć (`adminNavAccess`).
+  const linkFor = (path: string) => (isAdminScreenListed(path, session) ? path : undefined);
+
   const view = useDashboardView();
   const liveOnly = period === "realtime";
   const showTraffic = view.sections.includes("traffic");
@@ -57,17 +66,30 @@ export function AdminDashboard() {
   const marketing = useMarketingQuery(range, showMarketing);
   const audience = useAudienceQuery(range, showAudience);
   const content = useContentQuery(range, showContent);
+  const clubQueue = useClubPendingCounts(session.isAdmin);
 
   return (
     <div data-admin-dashboard className="space-y-6">
-      <header className="space-y-3">
-        <div>
-          <h1 className="font-display text-xl font-bold">{t("adminDashboard.title")}</h1>
-          <p className="text-xs text-muted-foreground">{t("adminDashboard.subtitle")}</p>
-        </div>
-        <DashboardViewControls {...view} />
+      <div className="space-y-3">
+        <AdminPageHeader
+          title={t("adminDashboard.title")}
+          description={t("adminDashboard.subtitle")}
+          actions={<DashboardViewControls {...view} />}
+          className="mb-0"
+        />
         <DashboardPeriodTabs value={period} onChange={setPeriod} />
-      </header>
+      </div>
+
+      {!liveOnly && (showCrm || showAudience) ? (
+        <DashboardAttention
+          isPending={crm.isLoading || audience.isLoading}
+          overdueTasks={crm.data?.available ? crm.data.report.totals.tasksOverdue : undefined}
+          pendingComments={
+            audience.data?.available ? audience.data.report.totals.pendingComments : undefined
+          }
+          clubQueue={(clubQueue.data?.moderationPending ?? 0) + (clubQueue.data?.joinRequests ?? 0)}
+        />
+      ) : null}
 
       {!liveOnly && view.sections.length === 0 && (
         <p
@@ -94,7 +116,7 @@ export function AdminDashboard() {
         <DashboardSection
           title={t("adminDashboard.traffic.title")}
           subtitle={t("adminDashboard.traffic.subtitle")}
-          to="/admin/analytics/bi"
+          to={linkFor("/admin/analytics/bi")}
           linkLabel={t("adminDashboard.nav.openAnalytics")}
           isPending={traffic.isPending}
           isError={traffic.isError}
@@ -112,7 +134,7 @@ export function AdminDashboard() {
         <DashboardSection
           title={t("adminDashboard.crm.title")}
           subtitle={t("adminDashboard.crm.subtitle")}
-          to="/admin/crm"
+          to={linkFor("/admin/crm")}
           linkLabel={t("adminDashboard.nav.openCrm")}
           isPending={crm.isPending}
           isError={crm.isError}
@@ -128,7 +150,7 @@ export function AdminDashboard() {
         <DashboardSection
           title={t("adminDashboard.marketing.title")}
           subtitle={t("adminDashboard.marketing.subtitle")}
-          to="/admin/newsletter"
+          to={linkFor("/admin/newsletter")}
           linkLabel={t("adminDashboard.nav.openNewsletter")}
           isPending={marketing.isPending}
           isError={marketing.isError}
@@ -144,7 +166,7 @@ export function AdminDashboard() {
         <DashboardSection
           title={t("adminDashboard.audience.title")}
           subtitle={t("adminDashboard.audience.subtitle")}
-          to="/admin/users"
+          to={linkFor("/admin/users")}
           linkLabel={t("adminDashboard.nav.openUsers")}
           isPending={audience.isPending}
           isError={audience.isError}
@@ -160,7 +182,7 @@ export function AdminDashboard() {
         <DashboardSection
           title={t("adminDashboard.content.title")}
           subtitle={t("adminDashboard.content.subtitle")}
-          to="/admin/posts"
+          to={linkFor("/admin/posts")}
           linkLabel={t("adminDashboard.nav.openPosts")}
           isPending={content.isPending}
           isError={content.isError}

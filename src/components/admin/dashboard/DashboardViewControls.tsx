@@ -93,10 +93,10 @@ export function DashboardViewControls({
   const sectionsLabel = t("adminDashboard.view.chooseSections");
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-card p-3">
-      <fieldset className="w-full min-w-0 sm:w-auto">
-        <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{presetsLabel}</legend>
-        <div className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap">
+    <div className="flex flex-wrap items-center gap-2">
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className="sr-only">{presetsLabel}</legend>
+        <div className="flex h-8 items-stretch gap-0.5 rounded-md border border-border bg-background p-0.5 pointer-coarse:h-11">
           {PRESETS.map((value) => (
             <label key={value} className="relative cursor-pointer">
               <input
@@ -106,7 +106,7 @@ export function DashboardViewControls({
                 onChange={() => selectPreset(value)}
                 className="peer sr-only"
               />
-              <span className="flex min-h-10 items-center rounded-md border border-transparent px-2.5 text-xs font-medium text-foreground hover:bg-muted peer-checked:border-border peer-checked:bg-muted peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+              <span className="flex h-full items-center rounded-sm px-2.5 text-xs font-medium leading-none text-muted-foreground transition-colors hover:text-foreground peer-checked:bg-muted peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
                 {t(`adminDashboard.view.${value}`)}
               </span>
             </label>
@@ -119,14 +119,12 @@ export function DashboardViewControls({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="min-h-10 w-full justify-start sm:w-auto"
             aria-label={sectionsLabel}
             aria-describedby={`${id}-count`}
           >
             <SlidersHorizontal aria-hidden="true" />
             <span>{sectionsLabel}</span>
-            <span id={`${id}-count`} className="ml-auto tabular-nums text-muted-foreground sm:ml-0">
+            <span id={`${id}-count`} className="tabular-nums text-muted-foreground">
               {sections.length}/{SECTIONS.length}
             </span>
           </Button>
