@@ -19,7 +19,8 @@
 --     Chatham House, docierała do osoby, która zablokowała proszącego,
 --     i wysyłała tytuł wątku jeszcze niezatwierdzonego.
 --  3. Kto stracił dostęp do klubu, nadal dostawał tytuły i adresy wątków.
---  4. Wzmianka docierała mimo blokady.
+--  4. Wzmianka docierała mimo blokady, a jej podpowiedź i karta pokazywały
+--     zdjęcie osoby, która je ukryła.
 --
 -- IDEMPOTENTNA. BLOKADY: krótkie (jedna kolumna w `polls`), lock_timeout 5 s.
 
@@ -382,7 +383,7 @@ BEGIN
   PERFORM public.club_notify(
     p_user_id,
     auth.uid(),
-    'Poproszono Cie o zdanie',
+    'Poproszono Cię o zdanie',
     'You were asked to weigh in',
     format('%s prosi o Twoje zdanie w temacie "%s".', v_actor_pl, v_thread.title),
     format('%s is asking for your view on "%s".', v_actor_en, v_thread.title),
@@ -541,6 +542,183 @@ DROP TRIGGER IF EXISTS club_members_deleted_cleanup_tg ON public.club_members;
 CREATE TRIGGER club_members_deleted_cleanup_tg
   AFTER DELETE ON public.club_members
   FOR EACH ROW EXECUTE FUNCTION public.tg_club_members_deleted_cleanup();
+
+-- Podpowiedź i karta wzmianki: zmienia się tylko ukryte zdjęcie.
+CREATE OR REPLACE FUNCTION public.search_mention_targets(_q text DEFAULT NULL::text, _limit integer DEFAULT 8)
+RETURNS TABLE(kind text, id uuid, slug text, label text, subtitle text, avatar_url text, logo_url text, website text, verified boolean, score real)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public', 'extensions', 'pg_temp'
+AS $function$
+  WITH ctx AS (
+    SELECT COALESCE(public._caller_tenant(), public.current_tenant_id(), public.public_tenant_id()) AS tid
+  ),
+  nq AS (SELECT unaccent(lower(btrim(COALESCE(_q, '')))) AS q),
+  -- MATERIALIZED to bariera: dopasowanie frazy zawęża profile ZANIM policzy
+  -- się liczba publikacji (bez niej planista odwracał tę kolejność).
+  people_matched AS MATERIALIZED (
+    SELECT
+      pr.id,
+      pr.slug,
+      pr.display_name,
+      CASE WHEN pr.hide_avatar THEN NULL ELSE pr.avatar_url END AS avatar_url,
+      pr.verified_at,
+      COALESCE(ap.job_title, pr.job_title) AS job_title,
+      COALESCE(ap.company, pr.current_company) AS company,
+      COALESCE(ap.is_public, false) AS is_public_expert,
+      ctx.tid,
+      sc.score
+    FROM public.profiles pr
+    CROSS JOIN ctx
+    CROSS JOIN nq
+    CROSS JOIN LATERAL (SELECT unaccent(lower(COALESCE(pr.display_name, ''))) AS norm) n
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN nq.q = '' THEN 0.0
+                  ELSE word_similarity(nq.q, n.norm)
+                       + CASE WHEN starts_with(n.norm, nq.q) THEN 1.0 ELSE 0.0 END
+                       + CASE WHEN strpos(n.norm, nq.q) > 0 THEN 0.5 ELSE 0.0 END
+             END AS score
+    ) sc
+    LEFT JOIN public.author_profiles ap ON ap.user_id = pr.id AND ap.tenant_id = pr.tenant_id
+    WHERE pr.tenant_id = ctx.tid
+      AND pr.slug IS NOT NULL
+      AND pr.discoverable = true
+      AND (nq.q = '' OR length(nq.q) < 2 OR sc.score > 0.3)
+  ),
+  people AS (
+    SELECT
+      'person'::text AS kind,
+      s.id,
+      s.slug,
+      COALESCE(s.display_name, 'Autor') AS label,
+      NULLIF(concat_ws(' - ', s.job_title, s.company), '') AS subtitle,
+      s.avatar_url,
+      NULL::text AS logo_url,
+      NULL::text AS website,
+      (s.verified_at IS NOT NULL) AS verified,
+      s.score,
+      -- Wpisy osoby jako autora albo współautora, każdy raz (UNION). Dwa
+      -- odczyty po indeksach częściowych zamiast `OR` nad złączeniem.
+      (SELECT count(*)
+         FROM (
+           SELECT p.id
+             FROM public.posts p
+            WHERE p.author_id = s.id
+              AND p.tenant_id = s.tid
+              AND p.status = 'published'
+              AND p.deleted_at IS NULL
+           UNION
+           SELECT p.id
+             FROM public.post_authors pa
+             JOIN public.posts p ON p.id = pa.post_id
+            WHERE pa.user_id = s.id
+              AND p.tenant_id = s.tid
+              AND p.status = 'published'
+              AND p.deleted_at IS NULL
+         ) authored) AS post_count,
+      s.is_public_expert
+    FROM people_matched s
+    WHERE public.user_is_editorial(s.id)
+  ),
+  companies AS (
+    SELECT
+      'organization'::text AS kind,
+      c.id,
+      ('org-' || c.id::text) AS slug,
+      c.name AS label,
+      NULLIF(c.branch, '') AS subtitle,
+      NULL::text AS avatar_url,
+      c.logo_url,
+      c.website,
+      false AS verified,
+      CASE WHEN nq.q = '' THEN 0.0
+           ELSE word_similarity(nq.q, n.norm)
+                + CASE WHEN starts_with(n.norm, nq.q) THEN 1.0 ELSE 0.0 END
+                + CASE WHEN strpos(n.norm, nq.q) > 0 THEN 0.5 ELSE 0.0 END
+      END AS score,
+      0::bigint AS post_count,
+      false AS is_public_expert
+    FROM ctx
+    CROSS JOIN nq
+    -- Fraza krótsza niż 2 znaki nie szuka firm wcale: najemca NULL daje pusty
+    -- zbiór śladu bez czytania wpisów i sponsorów.
+    CROSS JOIN LATERAL public._mention_public_company_ids(
+      CASE WHEN length(nq.q) >= 2 THEN ctx.tid END
+    ) pub
+    JOIN public.crm_companies c
+      ON c.id = pub.company_id
+     AND c.tenant_id = ctx.tid
+    CROSS JOIN LATERAL (SELECT unaccent(lower(c.name)) AS norm) n
+    WHERE btrim(c.name) <> ''
+  ),
+  cand AS (
+    SELECT * FROM people WHERE post_count > 0 OR is_public_expert
+    UNION ALL
+    SELECT * FROM companies WHERE score > 0.3
+  )
+  SELECT kind, id, slug, label, subtitle, avatar_url, logo_url, website, verified, score::real
+  FROM cand
+  ORDER BY score DESC, post_count DESC, label
+  LIMIT GREATEST(LEAST(COALESCE(_limit, 8), 20), 1);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_mention_target(_slug text)
+RETURNS TABLE(kind text, id uuid, slug text, label text, subtitle text, avatar_url text, logo_url text, website text, verified boolean)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public', 'extensions', 'pg_temp'
+AS $function$
+  WITH ctx AS (
+    SELECT COALESCE(public._caller_tenant(), public.current_tenant_id(), public.public_tenant_id()) AS tid
+  ),
+  wanted AS (SELECT lower(btrim(COALESCE(_slug, ''))) AS slug),
+  wanted_company AS (
+    SELECT CASE
+      WHEN wanted.slug ~ '^org-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      THEN substring(wanted.slug FROM 5)::uuid
+      ELSE NULL::uuid
+    END AS id
+    FROM wanted
+  )
+  SELECT 'person'::text AS kind,
+         pr.id,
+         pr.slug,
+         COALESCE(pr.display_name, 'Autor') AS label,
+         NULLIF(concat_ws(' - ', COALESCE(ap.job_title, pr.job_title), COALESCE(ap.company, pr.current_company)), '') AS subtitle,
+         CASE WHEN pr.hide_avatar THEN NULL ELSE pr.avatar_url END AS avatar_url,
+         NULL::text AS logo_url,
+         NULL::text AS website,
+         (pr.verified_at IS NOT NULL) AS verified
+    FROM public.profiles pr
+    CROSS JOIN ctx
+    CROSS JOIN wanted
+    LEFT JOIN public.author_profiles ap ON ap.user_id = pr.id AND ap.tenant_id = pr.tenant_id
+   WHERE pr.tenant_id = ctx.tid
+     AND pr.slug = wanted.slug
+     AND pr.discoverable = true
+     AND public.user_is_editorial(pr.id)
+  UNION ALL
+  SELECT 'organization'::text AS kind,
+         c.id,
+         ('org-' || c.id::text) AS slug,
+         c.name AS label,
+         NULLIF(c.branch, '') AS subtitle,
+         NULL::text AS avatar_url,
+         c.logo_url,
+         c.website,
+         false AS verified
+    FROM public.crm_companies c
+    CROSS JOIN ctx
+    CROSS JOIN wanted_company wc
+   WHERE c.tenant_id = ctx.tid
+     AND c.id = wc.id
+     AND EXISTS (
+       SELECT 1
+         FROM public._mention_public_company_ids(ctx.tid) pub
+        WHERE pub.company_id = c.id
+     )
+  LIMIT 1;
+$function$;
 
 -- Jednorazowo: subskrypcje osób, które nie są już w klubie i nie mogą go czytać.
 DELETE FROM public.club_thread_subscriptions s

@@ -16,7 +16,7 @@
 -- 6 osoba z innego najemcy.
 -- ============================================================================
 BEGIN;
-SELECT plan(76);
+SELECT plan(79);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -75,10 +75,18 @@ CREATE FUNCTION pg_temp.age_all() RETURNS void LANGUAGE sql AS $$
   UPDATE public.messages SET created_at = created_at - interval '2 minutes'
    WHERE tenant_id = 'cb000000-0000-0000-0000-0000000000a0' AND created_at > now() - interval '1 minute'
 $$;
+-- Pliki trafiają do magazynu przed wiadomością. Sprzed dwóch minut, żeby nie
+-- zjadały limitu wgrań na minutę.
+CREATE FUNCTION pg_temp.put(VARIADIC p_paths text[]) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO storage.objects (bucket_id, name, created_at)
+  SELECT DISTINCT 'chat-attachments', p, now() - interval '2 minutes' FROM unnest(p_paths) p
+   WHERE p <> '' AND NOT EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'chat-attachments' AND o.name = p)
+$$;
 CREATE FUNCTION pg_temp.send(p_items jsonb, p_kind text DEFAULT 'image', p_id uuid DEFAULT gen_random_uuid(), p_n integer DEFAULT 1)
 RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v text;
 BEGIN
+  PERFORM pg_temp.put(VARIADIC ARRAY(SELECT x #>> '{}' FROM jsonb_path_query(p_items, 'lax $[*].path') x));
   v := pg_temp.insert_as(p_n, p_id, p_kind, p_items, NULL, NULL, 'c1');
   PERFORM pg_temp.age_all();
   RETURN v;
@@ -180,11 +188,23 @@ SELECT is((SELECT (attachments -> 0 ->> 'size') || '/' || (attachments -> 1 ->> 
              FROM public.messages WHERE id = 'cb000000-0000-0000-0000-0000000000d3'), '700/9/700', 'ale zapisuje się prawdziwy');
 
 -- Pojedynczy plik (nagranie głosowe i starsze okna aplikacji) i tekst.
+SELECT pg_temp.put(pg_temp.path(1, 'moje.webm'), pg_temp.path(1, 'jest.webp'), pg_temp.path(1, 'do-usunięcia.webm'));
 SELECT is(concat_ws(' / ',
     pg_temp.insert_as(1, gen_random_uuid(), 'audio', NULL, pg_temp.path(2, 'cudze.webm'), NULL, 'c1'),
     pg_temp.insert_as(1, gen_random_uuid(), 'image', NULL, 'https://obce.example/x.png', NULL, 'c1'),
     pg_temp.insert_as(1, gen_random_uuid(), 'audio', NULL, pg_temp.path(1, 'moje.webm'), NULL, 'c1')),
   'chat: invalid attachments / chat: invalid attachments / ok', 'pojedynczy plik też tylko z własnego folderu');
+-- Ponowienie wysyłki po dobie: porzucony plik zniknął albo czeka na usunięcie.
+SELECT is(pg_temp.insert_as(1, gen_random_uuid(), 'audio', NULL, pg_temp.path(1, 'nie-ma.webm'), NULL, 'c1'),
+  'chat: invalid attachments', 'nagranie bez pliku w magazynie nie przechodzi');
+SELECT is(pg_temp.insert_as(1, gen_random_uuid(), 'image',
+    jsonb_build_array(pg_temp.item(pg_temp.path(1, 'jest.webp')), pg_temp.item(pg_temp.path(1, 'nie-ma.webp'))), NULL, NULL, 'c1'),
+  'chat: invalid attachments', 'paczka z jednym brakującym plikiem też nie');
+INSERT INTO public.chat_attachment_gc_queue (path, reason) VALUES (pg_temp.path(1, 'do-usunięcia.webm'), 'orphan');
+SELECT is(pg_temp.insert_as(1, gen_random_uuid(), 'audio', NULL, pg_temp.path(1, 'do-usunięcia.webm'), NULL, 'c1'),
+  'chat: invalid attachments', 'plik czekający na usunięcie nie wraca do rozmowy');
+DELETE FROM public.chat_attachment_gc_queue WHERE path = pg_temp.path(1, 'do-usunięcia.webm');
+DELETE FROM storage.objects WHERE name IN (pg_temp.path(1, 'do-usunięcia.webm'), pg_temp.path(1, 'jest.webp'));
 SELECT is(pg_temp.insert_as(2, 'cb000000-0000-0000-0000-0000000000d4', 'text', pg_temp.many(1), pg_temp.path(1, 'a.webp'), 'tekst', 'c1'), 'ok',
   'tekst z dopisanym cudzym plikiem przechodzi jako sam tekst');
 SELECT is((SELECT concat_ws('|', kind, body, attachment_path, attachment_name, attachments::text, attachment_expires_at::text)
@@ -232,7 +252,7 @@ SELECT is(pg_temp.tamper(1, pg_temp.path(1, 'nowy.webp')) + pg_temp.tamper(2, pg
 -- ----------------------------------------------------------------------------
 -- 3. Odczyt
 -- ----------------------------------------------------------------------------
-INSERT INTO storage.objects (bucket_id, name) SELECT 'chat-attachments', pg_temp.path(1, f) FROM unnest(ARRAY['a.webp', 'b.webp', 'n1.webp', 'n2.webp', 'ttl.webp']) f;
+SELECT pg_temp.put(VARIADIC ARRAY(SELECT pg_temp.path(1, f) FROM unnest(ARRAY['a.webp', 'b.webp', 'n1.webp', 'n2.webp', 'ttl.webp']) f));
 CREATE FUNCTION pg_temp.who(p_name text) RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(n::text, ',' ORDER BY n) FROM generate_series(1, 6) n WHERE pg_temp.sees(n, p_name)
 $$;
@@ -346,10 +366,10 @@ SELECT is((SELECT string_agg(p, ',') FROM public.chat_attachment_gc_claim(10) p)
 
 DELETE FROM public.chat_attachment_gc_queue;
 UPDATE storage.objects SET created_at = now() - interval '25 hours'
- WHERE bucket_id = 'chat-attachments' AND name IN (pg_temp.path(1, 'nowy.webp'), pg_temp.path(1, 'm1.webp'), pg_temp.path(1, 'ttl.webp'));
+ WHERE bucket_id = 'chat-attachments' AND name IN (pg_temp.path(1, 'nowy.webp'), pg_temp.path(1, 'ttl.webp'));
+UPDATE storage.objects SET created_at = now() - interval '2 days'
+ WHERE name IN (pg_temp.path(1, 'moje.webm'), pg_temp.path(1, 'seria-29.webp'));
 INSERT INTO storage.objects (bucket_id, name, created_at) VALUES
-  ('chat-attachments', pg_temp.path(1, 'moje.webm'), now() - interval '2 days'),
-  ('chat-attachments', pg_temp.path(1, 'seria-29.webp'), now() - interval '2 days'),
   ('chat-attachments', pg_temp.path(2, 'świeży.webp'), now() - interval '23 hours');
 SELECT public.chat_attachment_gc_scan(1000);
 SELECT is(pg_temp.queued('%'), 'nowy.webp:orphan', 'po dobie do skasowania idzie tylko plik, którego nie ma żadna wiadomość');

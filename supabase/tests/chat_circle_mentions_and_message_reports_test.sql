@@ -270,6 +270,8 @@ SELECT is(pg_temp.deliveries() || pg_temp.edges(), ' | ', 'edycja wiadomości ni
 
 -- Podpis pod zdjęciem.
 SELECT pg_temp.act_as(1);
+INSERT INTO storage.objects (bucket_id, name) VALUES ('chat-attachments',
+  concat_ws('/', 'c8000000-0000-0000-0000-0000000000a0', pg_temp.c('k'), pg_temp.u(1), 'tajna-sciezka.png'));
 INSERT INTO public.messages (id, conversation_id, sender_id, kind, body, attachment_path, attachment_name, attachment_mime, attachment_size)
 VALUES (pg_temp.m(7), pg_temp.c('k'), pg_temp.u(1), 'image', 'Na zdjęciu @wm-bartek',
         concat_ws('/', 'c8000000-0000-0000-0000-0000000000a0', pg_temp.c('k'), pg_temp.u(1), 'tajna-sciezka.png'),

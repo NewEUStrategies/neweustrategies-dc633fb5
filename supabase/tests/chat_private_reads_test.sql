@@ -15,7 +15,7 @@
 -- 6 redaktorka, 7 superadministrator, 8 autor, 9 inny najemca (administrator).
 -- ============================================================================
 BEGIN;
-SELECT plan(58);
+SELECT plan(61);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -155,6 +155,14 @@ SELECT is(pg_temp.report(6, 4), 'ok', 'zgłoszenie dotyczące administratora');
 SELECT is(pg_temp.remove(5, 4) || ' ' || pg_temp.remove(6, 4) || ' ' || pg_temp.remove(7, 4), 'odmowa odmowa ok', 'nie rozstrzyga osoba zgłoszona ani zgłaszająca, tylko ktoś trzeci');
 SELECT is(pg_temp.ask(5, 'SELECT string_agg(concat_ws(''|'', reporter_id, details, message_id, message_snapshot, conversation_id), '';'') FROM public.admin_list_user_reports(NULL) WHERE reported_id = auth.uid()'), '',
   'zgłoszony administrator nie dowie się, kto i co zgłosił');
+-- Właściciel serwisu bywa WYŁĄCZNIE superadministratorem (rola nadawana z automatu).
+SELECT is((SELECT string_agg(n || ':' || pg_temp.ask(n, 'SELECT count(*) || ''/'' || count(message_snapshot) FROM public.admin_list_user_reports(''open'')'), ' ' ORDER BY n) FROM unnest(ARRAY[1, 4, 5, 6, 7, 8, 9]) n),
+  '1:0/0 4:0/0 5:2/1 6:2/2 7:2/2 8:2/0 9:0/0', 'kolejkę zgłoszeń widzi redakcja, także sam superadministrator; autor bez treści');
+SELECT is(concat_ws(' / ', pg_temp.ask(4, resolve), pg_temp.ask(7, resolve), pg_temp.ask(7, resolve)), 'staff role required / ok / report not found', 'i superadministrator je rozstrzyga')
+  FROM (SELECT format('SELECT ''ok'' FROM public.admin_resolve_user_report(%L, ''resolved'')', r.id) FROM public.user_reports r WHERE r.message_id = pg_temp.m(3)) x(resolve);
+INSERT INTO public.user_connections (tenant_id, requester_id, addressee_id) VALUES ('cd000000-0000-0000-0000-0000000000a0', pg_temp.u(1), pg_temp.u(2));
+SELECT is((SELECT string_agg(n || ':' || pg_temp.ask(n, 'SELECT pending_total FROM public.admin_network_stats()'), ' ' ORDER BY n) FROM unnest(ARRAY[1, 5, 7, 9]) n),
+  '1:0 5:1 7:1 9:0', 'liczby sieci kontaktów też');
 
 -- ----------------------------------------------------------------------------
 -- 4. Zdarzenia i integracje

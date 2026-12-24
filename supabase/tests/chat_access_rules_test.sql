@@ -21,7 +21,7 @@
 -- Najemca B: 18 Pro. 21-75 to osoby do dużego kręgu.
 -- ============================================================================
 BEGIN;
-SELECT plan(75);
+SELECT plan(76);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -165,6 +165,19 @@ SELECT is(
 SELECT is(
   (SELECT string_agg(name || '=' || pg_temp.try_direct(n, pg_temp.u(5)), ', ' ORDER BY n) FROM _people WHERE n IN (4, 7, 9)),
   'Pro=expert requires inmail, Partner=ok, Ekspertka=ok', 'członek VIP jest chroniony tak samo jak ekspert');
+-- Profil osoby bez strony autora: przycisk zapytania tylko wtedy, gdy to jedyna
+-- droga, a osoba przyjmuje zapytania. Cofane, bo zmienia widoczność profili.
+SAVEPOINT profil;
+UPDATE public.profiles SET discoverable = true, slug = 'zasady-osoba-' || right(id::text, 2)
+ WHERE id IN (pg_temp.u(5), pg_temp.u(7), pg_temp.u(12));
+UPDATE public.membership_grants SET tier_key = 'vip', revoked_at = NULL WHERE user_id = pg_temp.u(15) AND tier_key = 'pro';
+UPDATE public.profiles SET discoverable = true, slug = 'zasady-osoba-15', expert_requests_enabled = false WHERE id = pg_temp.u(15);
+SELECT pg_temp.act_as(4);
+SELECT is(
+  (SELECT string_agg(p.n || '=' || (public.get_member_profile('zasady-osoba-' || lpad(p.n::text, 2, '0')) ->> 'by_request'), ', ' ORDER BY p.n)
+     FROM _people p WHERE p.n IN (5, 7, 12, 15)),
+  '5=true, 7=false, 12=false, 15=false', 'profil wskazuje, do kogo pisze się przez zapytanie');
+ROLLBACK TO SAVEPOINT profil;
 SELECT is(pg_temp.try_direct(4, pg_temp.u(7)) || ' / ' || pg_temp.try_direct(4, pg_temp.u(6)),
   'not in your network / not in your network', 'miejsce w organizacji nie zastępuje przyjętego zaproszenia');
 SELECT pg_temp.connect_pair(4, 7);

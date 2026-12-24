@@ -235,6 +235,16 @@ BEGIN
     RAISE EXCEPTION 'chat: invalid attachments' USING ERRCODE = '23514';
   END IF;
 
+  -- Ponowienie po dobie wskazuje plik, który sprzątanie już usunęło albo ma na liście.
+  IF EXISTS (
+    SELECT 1 FROM public._chat_attachment_paths(NEW.attachment_path, NEW.attachments) AS f(path)
+     WHERE NOT EXISTS (SELECT 1 FROM storage.objects o
+                        WHERE o.bucket_id = 'chat-attachments' AND o.name = f.path)
+        OR EXISTS (SELECT 1 FROM public.chat_attachment_gc_queue q WHERE q.path = f.path)
+  ) THEN
+    RAISE EXCEPTION 'chat: invalid attachments' USING ERRCODE = '23514';
+  END IF;
+
   NEW.attachment_expires_at := now() + public._chat_attachment_retention(v_tenant);
   RETURN NEW;
 END;

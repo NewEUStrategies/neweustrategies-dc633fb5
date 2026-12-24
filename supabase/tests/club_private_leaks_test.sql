@@ -15,7 +15,7 @@
 -- Kluby: tajny (dział jawny) i publiczny (dział jawny i dział Chatham House).
 -- ============================================================================
 BEGIN;
-SELECT plan(43);
+SELECT plan(44);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -149,6 +149,7 @@ $$;
 DELETE FROM public.notifications WHERE tenant_id = 'cf000000-0000-0000-0000-0000000000a0';
 SELECT is(pg_temp.ping(3, 'jawny', 7), 'true', 'członek prosi ekspertkę o zdanie');
 SELECT is(pg_temp.inbox(7), 'Cezary Członek prosi o Twoje zdanie w temacie "Jawny temat klubu". Cezary Członek is asking for your view on "Jawny temat klubu".', 'w wątku podpisanym prosi z nazwiska');
+SELECT is((SELECT title_pl FROM public.notifications WHERE user_id = pg_temp.u(7) AND kind = 'club'), 'Poproszono Cię o zdanie', 'tytuł taki sam jak w tekstach aplikacji');
 SELECT is(pg_temp.ping(3, 'jawny', 7) || (SELECT count(*) FROM public.notifications WHERE user_id = pg_temp.u(7)), 'false1', 'druga prośba tej samej osoby jest pomijana');
 DELETE FROM public.notifications WHERE tenant_id = 'cf000000-0000-0000-0000-0000000000a0';
 SELECT is(pg_temp.ping(3, 'poufny', 7), 'true', 'prośba w dziale Chatham House');

@@ -27,6 +27,8 @@
 --     integracji bez listy zdarzeń i do dziennika zdarzeń widocznego redakcji.
 --  4. Zapytania do ekspertów: nadawca czytał notatkę administratora, blokada nie
 --     działała, a treść pól nie miała górnej granicy.
+--  5. Konto z samą rolą `super_admin` (tak bywa u właściciela) widziało pustą
+--     kolejkę zgłoszeń, nie mogło ich rozstrzygać i dostawało zera w liczbach sieci.
 --
 -- IDEMPOTENTNA. BLOKADY: krótkie (polityki, uprawnienia), lock_timeout 5 s.
 
@@ -243,7 +245,8 @@ AS $function$
              OR public.has_role(p.id, 'editor'::public.app_role)) AS reads_messages
       FROM public.profiles p
      WHERE p.id = auth.uid()
-       AND public.is_staff()
+       -- `is_staff()` nie zna roli `super_admin`, a właściciel miewa tylko ją.
+       AND (public.is_staff() OR public.is_super_admin())
   )
   SELECT
     r.id,
@@ -286,7 +289,7 @@ AS $function$
 DECLARE
   v_uid uuid := auth.uid();
 BEGIN
-  IF v_uid IS NULL OR NOT public.is_staff() THEN
+  IF v_uid IS NULL OR NOT (public.is_staff() OR public.is_super_admin()) THEN
     RAISE EXCEPTION 'reports: staff role required';
   END IF;
   IF p_action NOT IN ('resolved', 'dismissed') THEN
@@ -307,6 +310,40 @@ BEGIN
     RAISE EXCEPTION 'reports: report not found';
   END IF;
 END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_network_stats()
+RETURNS TABLE(connections_total bigint, pending_total bigint, invites_30d bigint, accepted_30d bigint, responded_30d bigint, members_with_connection bigint, avg_hours_to_accept_30d numeric)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+  WITH scope AS (
+    SELECT c.*
+      FROM public.user_connections c
+     WHERE auth.uid() IS NOT NULL
+       AND (public.is_staff() OR public.is_super_admin())
+       AND c.tenant_id =
+           (SELECT p.tenant_id FROM public.profiles p WHERE p.id = auth.uid())
+  )
+  SELECT
+    count(*) FILTER (WHERE status = 'accepted') AS connections_total,
+    count(*) FILTER (WHERE status = 'pending') AS pending_total,
+    count(*) FILTER (WHERE created_at > now() - interval '30 days') AS invites_30d,
+    count(*) FILTER (WHERE status = 'accepted'
+                       AND responded_at > now() - interval '30 days') AS accepted_30d,
+    count(*) FILTER (WHERE status IN ('accepted', 'declined')
+                       AND responded_at > now() - interval '30 days') AS responded_30d,
+    (SELECT count(DISTINCT u) FROM (
+       SELECT requester_id AS u FROM scope WHERE status = 'accepted'
+       UNION
+       SELECT addressee_id FROM scope WHERE status = 'accepted'
+     ) members) AS members_with_connection,
+    round((EXTRACT(epoch FROM avg(responded_at - created_at)
+             FILTER (WHERE status = 'accepted'
+                       AND responded_at > now() - interval '30 days'))
+           / 3600.0)::numeric, 1) AS avg_hours_to_accept_30d
+  FROM scope
 $function$;
 
 CREATE OR REPLACE FUNCTION public.report_chat_message(p_message_id uuid, p_reason text, p_details text DEFAULT NULL::text)

@@ -18,7 +18,7 @@
 -- Rozmowy: …c1 Ala-Bartek, …c2 krąg Ala, Bartek, Celina, Dorota, …c3 Bartek-Celina.
 -- ============================================================================
 BEGIN;
-SELECT plan(68);
+SELECT plan(70);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -228,6 +228,19 @@ SELECT public.chat_purge_expired_messages();
 SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_message_sender) || (SELECT sum(unread_count) FROM public.conversation_participants WHERE conversation_id = pg_temp.c(2))
              FROM public.conversations WHERE id = pg_temp.c(2)), '0', 'pusta rozmowa nie ma podglądu ani nieprzeczytanych');
 SELECT is(public.chat_purge_expired_messages(), 0, 'kolejny przebieg nic nie zmienia');
+-- Obcy dołącza bez wglądu we wcześniejszą rozmowę; podgląd jest wspólny, więc jej nie cytuje.
+SELECT pg_temp.send(1, 2, 33, 'sprzed dołączenia'), pg_temp.send(1, 2, 34, 'znika');
+SELECT public._chat_add_members(pg_temp.c(2), pg_temp.u(1), ARRAY[pg_temp.u(4)], true);
+UPDATE public.messages SET expires_at = CASE WHEN id = pg_temp.m(34) THEN now() - interval '1 second' END WHERE id IN (pg_temp.m(33), pg_temp.m(34));
+SELECT public.chat_purge_expired_messages();
+SELECT is((SELECT concat_ws('|', last_message_kind, last_message_preview, last_message_sender) FROM public.conversations WHERE id = pg_temp.c(2)), '',
+  'sprzątanie nie wyciąga na listę wiadomości sprzed dołączenia nowej osoby');
+SELECT pg_temp.send(1, 2, 35, 'już przy wszystkich'), pg_temp.send(1, 2, 36, 'znika');
+UPDATE public.messages SET created_at = clock_timestamp(), expires_at = CASE WHEN id = pg_temp.m(36) THEN now() - interval '1 second' END WHERE id IN (pg_temp.m(35), pg_temp.m(36));
+SELECT public.chat_purge_expired_messages();
+SELECT is((SELECT last_message_preview FROM public.conversations WHERE id = pg_temp.c(2)), 'już przy wszystkich', 'a wiadomość, którą mają wszyscy, wraca');
+DELETE FROM public.conversation_participants WHERE conversation_id = pg_temp.c(2) AND user_id = pg_temp.u(4);
+DELETE FROM public.messages WHERE conversation_id = pg_temp.c(2);
 
 -- ----------------------------------------------------------------------------
 -- 6. Blokada

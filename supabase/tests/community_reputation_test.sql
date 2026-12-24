@@ -12,7 +12,7 @@
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(10);
+SELECT plan(11);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -22,9 +22,9 @@ INSERT INTO auth.users (id, email) VALUES
   ('a5000000-0000-0000-0000-0000000000cc', 'rep-editor@rep.test'),
   ('a5000000-0000-0000-0000-0000000000dd', 'rep-viewer@rep.test');
 
-INSERT INTO public.profiles (id, email, display_name, tenant_id, discoverable)
+INSERT INTO public.profiles (id, email, display_name, tenant_id, discoverable, hide_avatar, avatar_url)
 SELECT u.id, u.email, split_part(u.email, '@', 1), (SELECT public.public_tenant_id()),
-       u.id <> 'a5000000-0000-0000-0000-0000000000bb'
+       u.id <> 'a5000000-0000-0000-0000-0000000000bb', true, 'https://media.example/rep.webp'
   FROM auth.users u
  WHERE u.email LIKE '%@rep.test';
 
@@ -88,6 +88,13 @@ SELECT is(
     WHERE l.user_id = 'a5000000-0000-0000-0000-0000000000aa'),
   1,
   'najwyzszy wynik otwiera tablice (pozycja 1)'
+);
+
+SELECT is(
+  (SELECT l.avatar_url FROM public.get_contributor_leaderboard(90, 10) l
+    WHERE l.user_id = 'a5000000-0000-0000-0000-0000000000aa'),
+  NULL,
+  'ukryte zdjecie nie wraca na tablicy'
 );
 
 SELECT is(

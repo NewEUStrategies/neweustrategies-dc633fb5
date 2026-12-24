@@ -562,6 +562,8 @@ BEGIN
 
   -- Przelicz denormalizowany podgląd z najnowszej OCALAŁEJ wiadomości -
   -- inaczej treść wygasłej wiadomości zostawałaby na wierszu konwersacji.
+  -- Podgląd jest wspólny, więc wiadomość sprzed dołączenia osoby, przed którą
+  -- ukryto historię, do niego nie wraca.
   FOREACH v_conv IN ARRAY COALESCE(v_convs, '{}'::uuid[]) LOOP
     SELECT m.created_at, m.kind, m.sender_id, m.body, m.attachment_name
       INTO v_last
@@ -569,6 +571,10 @@ BEGIN
      WHERE m.conversation_id = v_conv
        AND m.deleted_at IS NULL
        AND (m.expires_at IS NULL OR m.expires_at >= now())
+       AND m.created_at >= COALESCE(
+             (SELECT max(cp.created_at) FROM public.conversation_participants cp
+               WHERE cp.conversation_id = v_conv AND cp.cleared_before IS NOT NULL),
+             '-infinity'::timestamptz)
      ORDER BY m.created_at DESC, m.id DESC
      LIMIT 1;
 

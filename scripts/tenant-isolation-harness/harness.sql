@@ -703,7 +703,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT conversation_id FROM public.conversation_participants WHERE user_id = auth.uid()
 $$;
 
--- 20260712190000 / 20260712192421. W stanie koncowym uzywana WYLACZNIE przez
+-- 20261223230100. W stanie koncowym uzywana WYLACZNIE przez
 -- polityki kanalow realtime, ktorych ta atrapa nie odtwarza; stoi tu, bo
 -- zadanie wprost o nia prosi i bo jej cialo jest samodzielnym dowodem, ze
 -- czlonkostwo w rozmowie liczy sie TYLKO w obrebie wlasnego tenanta.
@@ -716,6 +716,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     JOIN public.conversations c ON c.id = cp.conversation_id
     WHERE cp.conversation_id = _conv
       AND cp.user_id = _user
+      AND cp.user_id = auth.uid()
       AND c.tenant_id = public.current_tenant_id()
   );
 $$;

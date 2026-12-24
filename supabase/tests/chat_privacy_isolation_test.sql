@@ -21,7 +21,7 @@
 -- Uruchamianie: patrz supabase/tests/README.md (`supabase test db`).
 
 BEGIN;
-SELECT plan(33);
+SELECT plan(34);
 
 -- ── Seed ───────────────────────────────────────────────────────────────────
 ALTER TABLE auth.users DISABLE TRIGGER USER;
@@ -158,6 +158,16 @@ SELECT is(
   false,
   'is_tenant_conversation_member odmawia: konwersacja nie jest w tenancie wołającego'
 );
+SELECT set_config('request.jwt.claims',
+  '{"sub":"a0000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+SELECT is(
+  concat_ws('/', public.is_tenant_conversation_member((SELECT id FROM tconv), 'a0000000-0000-0000-0000-0000000000a1'),
+                 public.is_tenant_conversation_member((SELECT id FROM tconv), 'a0000000-0000-0000-0000-0000000000a2')),
+  't/f',
+  'is_tenant_conversation_member odpowiada tylko o wołającym - o innych nie da się nim wypytać'
+);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"b0000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 
 SELECT is(
   (SELECT count(*)::int FROM public.get_chat_peers(

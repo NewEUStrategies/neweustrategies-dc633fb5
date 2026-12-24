@@ -21,6 +21,7 @@
 --  8. Nowa osoba w kręgu czytała całą wcześniejszą rozmowę.
 --  9. Krąg wydarzenia ujawniał uczestników, których lista uczestników ukrywa
 --     (Chatham House, rezygnacja z listy), i mógł go założyć każdy autor.
+-- 10. Kto znał adres cudzej rozmowy, mógł sprawdzać po kolei, kto w niej jest.
 --
 -- CO SIĘ ZMIENIA: niżej, przy każdej funkcji. Nazwy błędów zostają, nowe to
 -- `chat: module disabled`, `chat: member not found` oraz
@@ -236,6 +237,7 @@ DECLARE
   v_count integer;
   v_added integer := 0;
   v_m uuid;
+  v_joined timestamptz;
 BEGIN
   -- Blokada wiersza szereguje równoległe dopraszanie, więc limit jest twardy.
   SELECT * INTO v_conv FROM public.conversations
@@ -253,10 +255,12 @@ BEGIN
          AND (cp.user_id = v_m OR public.is_blocked_pair(cp.user_id, v_m)));
     IF v_count >= c_max THEN RAISE EXCEPTION 'chat: too many members'; END IF;
 
+    -- Dołączenie i granica historii to ta sama chwila: `created_at` mówi potem,
+    -- czego nowa osoba nie widzi, także gdy sama wyczyści rozmowę.
+    v_joined := CASE WHEN p_hide_history THEN clock_timestamp() END;
     INSERT INTO public.conversation_participants
-      (conversation_id, user_id, tenant_id, role, cleared_before)
-    VALUES (p_conversation_id, v_m, v_conv.tenant_id, 'member',
-            CASE WHEN p_hide_history THEN clock_timestamp() END)
+      (conversation_id, user_id, tenant_id, role, created_at, cleared_before)
+    VALUES (p_conversation_id, v_m, v_conv.tenant_id, 'member', COALESCE(v_joined, now()), v_joined)
     ON CONFLICT (conversation_id, user_id) DO NOTHING;
     CONTINUE WHEN NOT FOUND;
 
@@ -518,6 +522,25 @@ BEGIN
    WHERE id = p_conversation_id AND kind = 'group';
   PERFORM public._chat_touch(p_conversation_id);
 END;
+$function$;
+
+-- Klient ma EXECUTE, bo wołają ją polityki kanału na żywo. Odpowiada więc tylko
+-- o wołającym - pytana o inną osobę zdradzałaby skład rozmowy po jej adresie.
+CREATE OR REPLACE FUNCTION public.is_tenant_conversation_member(_conv uuid, _user uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+      FROM public.conversation_participants cp
+      JOIN public.conversations c ON c.id = cp.conversation_id
+     WHERE cp.conversation_id = _conv
+       AND cp.user_id = _user
+       AND cp.user_id = auth.uid()
+       AND c.tenant_id = public.current_tenant_id()
+  );
 $function$;
 
 CREATE OR REPLACE FUNCTION public.chat_set_message_ttl(p_conversation_id uuid, p_ttl_seconds integer)

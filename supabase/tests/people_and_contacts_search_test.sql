@@ -7,7 +7,9 @@
 --   * znaki specjalne wzorców i dowolne śmieci na wejściu nie zmieniają sensu
 --     zapytania ani go nie wywracają;
 --   * ukryty profil znika z katalogu, ale własny kontakt zawsze da się znaleźć;
---   * osoby z blokadą nie widzą się nigdzie, a ukryte zdjęcie nie wraca;
+--   * osoby z blokadą nie widzą się nigdzie;
+--   * ukryte zdjęcie nie wraca w żadnym spisie osób (katalog, sieć, wzmianki,
+--     wprowadzenia, odwiedzający, rekomendacje, obserwujący dossier);
 --   * inny najemca i gość nie dostają nic.
 --
 -- Osoby: 1 szukający, 2 Jan Kowalski, 3 Anna Nowak (o Kowalskim w opisie),
@@ -15,7 +17,7 @@
 -- 6 zablokowana, 7 blokująca, 8 inny najemca, 9 superadministrator.
 -- ============================================================================
 BEGIN;
-SELECT plan(41);
+SELECT plan(43);
 
 ALTER TABLE auth.users DISABLE TRIGGER USER;
 
@@ -126,6 +128,44 @@ SET LOCAL ROLE anon;
 SELECT throws_ok($$SELECT * FROM public.search_people('x')$$, '42501', NULL, 'gość nie przeszukuje katalogu');
 SELECT throws_ok($$SELECT * FROM public.search_chat_contacts('x')$$, '42501', NULL, 'ani kontaktów');
 RESET ROLE;
+
+-- ----------------------------------------------------------------------------
+-- 3. Ukryte zdjęcie nie wraca w żadnym spisie osób
+-- ----------------------------------------------------------------------------
+INSERT INTO public.user_roles (user_id, role, tenant_id) VALUES (pg_temp.u(2), 'author', 'ce000000-0000-0000-0000-0000000000a0');
+INSERT INTO public.author_profiles (user_id, tenant_id, is_public) VALUES (pg_temp.u(2), 'ce000000-0000-0000-0000-0000000000a0', true);
+INSERT INTO public.introduction_requests (tenant_id, requester_id, bridge_id, target_id, message)
+VALUES ('ce000000-0000-0000-0000-0000000000a0', pg_temp.u(2), pg_temp.u(1), pg_temp.u(3), 'Proszę o wprowadzenie');
+INSERT INTO public.profile_view_events (tenant_id, profile_id, viewer_id, viewer_mode, viewer_snapshot)
+SELECT p.tenant_id, pg_temp.u(1), p.id, 'public', jsonb_build_object('display_name', p.display_name, 'avatar_url', p.avatar_url)
+  FROM public.profiles p WHERE p.id = pg_temp.u(2);
+INSERT INTO public.profile_recommendations (tenant_id, recipient_id, author_id, body, status)
+VALUES ('ce000000-0000-0000-0000-0000000000a0', pg_temp.u(1), pg_temp.u(2), 'Polecam współpracę przy każdym projekcie.', 'published');
+INSERT INTO public.eu_policy_items (id, tenant_id, slug, title_pl, title_en, status)
+VALUES (pg_temp.u(1), 'ce000000-0000-0000-0000-0000000000a0', 'szukanie-dossier', 'Dossier', 'Dossier', 'published');
+INSERT INTO public.eu_policy_follows (item_id, user_id, tenant_id) VALUES (pg_temp.u(1), pg_temp.u(2), 'ce000000-0000-0000-0000-0000000000a0');
+
+-- Osoba 5 jest dla osoby 2 kontaktem trzeciego stopnia: 2 - 1 - 3 - 5.
+INSERT INTO public.user_connections (tenant_id, requester_id, addressee_id) VALUES ('ce000000-0000-0000-0000-0000000000a0', pg_temp.u(3), pg_temp.u(5));
+UPDATE public.user_connections SET status = 'accepted' WHERE requester_id = pg_temp.u(3);
+
+-- Spisy, w których wołający dostaje czyjekolwiek zdjęcie.
+CREATE FUNCTION pg_temp.photos() RETURNS text LANGUAGE sql AS $$
+  SELECT COALESCE(string_agg(split_part(call, '(', 1), ' ' ORDER BY n), '')
+    FROM (VALUES
+      (1, 1, 'search_people('''')'), (2, 1, 'search_chat_contacts('''')'), (3, 1, 'my_connections('''')'),
+      (4, 1, 'my_connection_requests(''out'')'), (5, 2, 'connection_suggestions()'),
+      (6, 2, format('connection_statuses(ARRAY[%L, %L]::uuid[])', pg_temp.u(3), pg_temp.u(5))), (7, 2, format('mutual_connections(%L)', pg_temp.u(3))),
+      (8, 1, 'my_introduction_requests()'), (9, 1, 'my_profile_viewers()'), (10, 1, format('list_recommendations(%L)', pg_temp.u(1))),
+      (11, 1, format('policy_item_followers(%L)', pg_temp.u(1))), (12, 1, 'search_mention_targets(''Kowalski'')'),
+      (13, 1, 'get_mention_target(''szukanie-2'')')) v(n, who, call)
+   WHERE pg_temp.ask(who, format('SELECT bool_or(to_jsonb(r)::text LIKE ''%%media.example%%'')::text FROM public.%s r', call)) = 'true'
+$$;
+UPDATE public.profiles SET hide_avatar = false WHERE tenant_id = 'ce000000-0000-0000-0000-0000000000a0';
+SELECT is(pg_temp.photos(), 'search_people search_chat_contacts my_connections my_connection_requests connection_suggestions connection_statuses mutual_connections my_introduction_requests my_profile_viewers list_recommendations policy_item_followers search_mention_targets get_mention_target',
+  'widoczne zdjęcie pokazuje każdy spis osób');
+UPDATE public.profiles SET hide_avatar = true WHERE tenant_id = 'ce000000-0000-0000-0000-0000000000a0';
+SELECT is(pg_temp.photos(), '', 'ukrytego nie pokazuje żaden, także w migawce wizyty i jako wspólny znajomy');
 
 SELECT * FROM finish();
 ROLLBACK;
