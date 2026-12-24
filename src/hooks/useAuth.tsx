@@ -89,7 +89,8 @@ interface AuthCtx {
   signOut: () => Promise<void>;
 }
 
-const Ctx = createContext<AuthCtx>({
+/** Tyle wie serwer: magazyn sesji jest w przeglądarce, więc jego HTML to „nie wiemy". */
+const SERVER_AUTH: AuthCtx = {
   session: null,
   user: null,
   roles: [],
@@ -99,7 +100,9 @@ const Ctx = createContext<AuthCtx>({
   isAdmin: false,
   isSuperAdmin: false,
   signOut: async () => {},
-});
+};
+
+const Ctx = createContext<AuthCtx>(SERVER_AUTH);
 
 // ── ROZRUCH GOŚCIA (P1.7 + I2 w P2.2) ────────────────────────────────────────
 //
@@ -602,6 +605,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  *     `startTransition` (tylko on się renderuje), a ten, który nie przeczytał,
  *     nie renderuje się wcale - jego późniejsze odczyty widzą już `false`;
  *   * świeży montaż po przyjęciu gościa - od razu `loading: false`.
+ *
+ * Zalogowany: granica Suspense uwodniona PO odczycie sesji ma już konto w
+ * kontekście, a jej HTML z serwera - jeszcze nie. Taki konsument renderuje się
+ * najpierw jak serwer i przechodzi na konto zaraz po commicie. Inaczej React
+ * odrzucał HTML całej granicy: na stronie wpisu wystarczał do tego dzwonek
+ * powiadomień w pasku czytania.
  */
 export function useAuth(): AuthCtx {
   const value = useContext(Ctx);
@@ -613,6 +622,12 @@ export function useAuth(): AuthCtx {
       ? { read: false, released: false, view: null, viewOf: null }
       : null,
   );
+  const [late, setLate] = useState(
+    () => hydrating && resolution === undefined && (value.session !== null || !value.loading),
+  );
+  useEffect(() => {
+    if (late) startTransition(() => setLate(false));
+  }, [late]);
   const frozen = resolution !== undefined;
   useEffect(() => {
     if (hold === null || !frozen || hold.released) return;
@@ -624,6 +639,7 @@ export function useAuth(): AuthCtx {
       hold.released = true;
     }
   }, [hold, frozen]);
+  if (late) return SERVER_AUTH;
   if (resolution === undefined) return value;
   return hold !== null ? heldView(value, hold) : resolution.resolved;
 }

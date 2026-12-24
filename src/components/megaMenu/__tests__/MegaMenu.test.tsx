@@ -1,6 +1,6 @@
 // MegaMenu - smoke + interaction tests (PL/EN, click trigger, mobile accordion)
 // + axe (structural a11y of the primary navigation surface).
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MegaMenu, type MegaMenuConfig } from "../MegaMenu";
 import { axeViolations, summarize } from "@/test/axe";
@@ -35,6 +35,10 @@ const config: MegaMenuConfig = {
   ],
 };
 
+afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+});
+
 describe("MegaMenu", () => {
   it("renders trigger label in PL", () => {
     render(<MegaMenu config={config} lang="pl" />);
@@ -55,6 +59,37 @@ describe("MegaMenu", () => {
     expect(screen.getByText("Raport")).not.toBeNull();
     expect(screen.getByText(/Czytaj/)).not.toBeNull();
   });
+
+  it("shows the panel in the top layer, where page containers cannot clip it", () => {
+    const shown: HTMLElement[] = [];
+    HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+      shown.push(this);
+    };
+    const { container } = render(<MegaMenu config={config} lang="pl" />);
+    expect(shown).toEqual([]);
+    const trigger = screen.getByRole("button", { name: /Tematy/ });
+    fireEvent.click(trigger);
+    const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+    expect(shown).toEqual([panel]);
+    expect(panel).toHaveAttribute("popover", "manual");
+    // Still in place in the document, so Tab moves from the trigger to the links.
+    expect(container).toContainElement(panel);
+  });
+
+  it.each(["click", "hover"] as const)(
+    "returns focus to the trigger on Escape: %s",
+    (triggerOn) => {
+      render(<MegaMenu config={{ ...config, triggerOn }} lang="pl" />);
+      const trigger = screen.getByRole("button", { name: /Tematy/ });
+      if (triggerOn === "click") fireEvent.click(trigger);
+      else fireEvent.mouseEnter(trigger);
+      const link = screen.getByRole("link", { name: "Bezpieczeństwo" });
+      link.focus();
+      fireEvent.keyDown(link, { key: "Escape" });
+      expect(screen.queryByRole("link", { name: "Bezpieczeństwo" })).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    },
+  );
 
   it("renders mobile accordion with disclosure", () => {
     const { container } = render(<MegaMenu config={config} lang="en" mobile />);

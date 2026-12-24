@@ -14,6 +14,7 @@ import { MegaMenuShowcase } from "@/components/megaMenu/MegaMenuShowcase";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { realHref } from "@/lib/content/linkAddress";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
+import { useIsomorphicLayoutEffect } from "@/lib/react/useIsomorphicLayoutEffect";
 
 type MegaMenuLang = "pl" | "en";
 
@@ -24,6 +25,9 @@ export type MegaMenuLayout = "classic" | "showcase";
 
 /** Szerokość „stała” bez zapisanej wartości; tę samą liczbę pokazuje panel. */
 export const FIXED_MENU_WIDTH_PX = 1140;
+
+/** Najdalej tak szeroko, żeby z obu stron okna (w edytorze: kanwy) został margines. */
+const fitted = (px: number): string => `min(${px}px, var(--menu-room) - 2rem)`;
 
 export interface MegaMenuConfig {
   trigger_pl?: string;
@@ -53,12 +57,15 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
   const columns = (Array.isArray(config.columns) ? config.columns : []).filter(
     (col) => col && (inCanvas || col.kind !== "category" || Boolean(col.categorySlug?.trim())),
   );
-  const triggerOn = config.triggerOn ?? "hover";
+  // W kanwie kliknięcie zaznacza widget, więc panel pokazuje się tam po najechaniu.
+  const triggerOn = inCanvas ? "hover" : (config.triggerOn ?? "hover");
   const layout: MegaMenuLayout = config.layout === "showcase" ? "showcase" : "classic";
   const panelId = useId();
 
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const showsPanel = open && !mobile && columns.length > 0;
   const closeTimer = useRef<number | null>(null);
 
   // ESC closes the open panel for BOTH trigger variants (keyboard users open
@@ -70,7 +77,12 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      // Fokus z zamykanego panelu wraca na podpis menu, a nie na początek strony.
+      if (panelRef.current?.contains(document.activeElement)) {
+        wrapRef.current?.querySelector<HTMLElement>("[aria-controls]")?.focus();
+      }
+      setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -79,6 +91,43 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
       document.removeEventListener("keydown", onKey);
     };
   }, [open, triggerOn, mobile]);
+
+  // Panel leży w warstwie wierzchniej (`popover`), bo kontenery strony mają
+  // `overflow: hidden` i przycinały go w całości. Zostaje przy tym na swoim
+  // miejscu w dokumencie: Tab prowadzi z podpisu menu prosto do linków.
+  // Położenie idzie zmiennymi CSS, więc przewijanie nie renderuje kolumn.
+  useIsomorphicLayoutEffect(() => {
+    if (!showsPanel) return;
+    const place = (): void => {
+      const wrap = wrapRef.current;
+      const style = panelRef.current?.style;
+      if (!wrap || !style) return;
+      const box = wrap.getBoundingClientRect();
+      // W edytorze panel nie wychodzi poza kanwę, żeby nie zasłaniać opcji widgetu.
+      const canvas = wrap.closest("[data-visual-canvas]")?.getBoundingClientRect();
+      style.setProperty("--menu-x", `${box.left + box.width / 2}px`);
+      style.setProperty("--menu-y", `${box.bottom + 8}px`);
+      style.setProperty("--menu-edge", `${canvas?.left ?? 0}px`);
+      style.setProperty("--menu-room", canvas ? `${canvas.width}px` : "100%");
+    };
+    let frame = 0;
+    const schedule = (): void => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    };
+    place();
+    panelRef.current?.showPopover?.();
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule, { capture: true });
+      window.removeEventListener("resize", schedule);
+    };
+  }, [showsPanel]);
 
   // Mobile: native disclosure.
   if (mobile) {
@@ -127,20 +176,19 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
     setOpen(false);
   };
 
-  const widthCls =
+  const width =
     config.width === "fluid"
-      ? "left-0 right-0 w-screen max-w-[100vw]"
-      : config.width === "fixed"
-        ? ""
-        : "left-1/2 -translate-x-1/2 w-[min(1140px,calc(100vw-32px))]";
-  const widthStyle =
-    config.width === "fixed"
-      ? {
-          width: `${config.widthPx && config.widthPx > 200 ? config.widthPx : FIXED_MENU_WIDTH_PX}px`,
-          left: "50%",
-          transform: "translateX(-50%)",
-        }
-      : undefined;
+      ? "var(--menu-room)"
+      : fitted(
+          config.width === "fixed" && config.widthPx && config.widthPx > 200
+            ? config.widthPx
+            : FIXED_MENU_WIDTH_PX,
+        );
+  // Środek pod podpisem menu, ale cały panel w oknie.
+  const left =
+    config.width === "fluid"
+      ? "var(--menu-edge)"
+      : `clamp(var(--menu-edge) + 1rem, var(--menu-x) - ${width} / 2, var(--menu-edge) + var(--menu-room) - 1rem - ${width})`;
 
   return (
     <div
@@ -179,11 +227,18 @@ export const MegaMenu = memo(function MegaMenu({ config, lang, mobile = false }:
       {/* Disclosure-nav pattern: a region of plain links. role="menu" would
           promise app-menu keyboard semantics (roving tabindex, menuitem)
           that links don't have - so no menu role here. */}
-      {open && columns.length > 0 && (
+      {showsPanel && (
         <div
+          ref={panelRef}
           id={panelId}
-          className={`absolute top-full mt-2 z-50 ${widthCls} bg-background border border-border rounded-[6px] shadow-xl p-6`}
-          style={widthStyle}
+          popover="manual"
+          className="fixed z-50 overflow-y-auto overscroll-contain rounded-[6px] border border-border bg-background p-6 text-foreground shadow-xl"
+          style={{
+            width,
+            left,
+            top: "var(--menu-y)",
+            maxHeight: "max(15rem, 100dvh - var(--menu-y) - 1rem)",
+          }}
         >
           {layout === "showcase" ? (
             <MegaMenuShowcase columns={columns} lang={lang} />

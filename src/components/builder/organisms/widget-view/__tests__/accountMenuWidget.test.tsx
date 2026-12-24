@@ -185,6 +185,16 @@ describe("AccountMenuWidget", () => {
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
   });
 
+  it("kolor tekstu panelu obejmuje także podpisy, nagłówki i ikony", async () => {
+    renderWidget({ ...CONFIG, panelBg: "#141414" });
+    fireEvent.click(screen.getByRole("button", { name: "Zaloguj / Załóż konto" }));
+    expect(await screen.findByRole("dialog")).not.toHaveAttribute("data-own-color");
+    cleanup();
+    renderWidget({ ...CONFIG, panelBg: "#141414", panelText: "#ffffff" });
+    fireEvent.click(screen.getByRole("button", { name: "Zaloguj / Załóż konto" }));
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-own-color");
+  });
+
   it("REGRESJA #418: przed hydratacją NIE ma powitania zależnego od pory dnia", () => {
     // `pickGreeting` wybiera pulę po porze dnia i losuje wariant z okna
     // 30-minutowego, więc serwer i przeglądarka potrafiły wypisać RÓŻNY tekst

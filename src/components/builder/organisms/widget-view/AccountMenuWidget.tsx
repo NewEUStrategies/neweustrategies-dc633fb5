@@ -931,6 +931,7 @@ function AccountMenuPanel({
           hideWhenDetached={false}
           avoidCollisions
           data-account-menu=""
+          data-own-color={config.panelText ? "" : undefined}
           className={[
             "p-1.5 shadow-xl border-border/60 backdrop-blur-md overflow-hidden",
             // Smoother in/out using Radix state + tailwindcss-animate keyframes.
