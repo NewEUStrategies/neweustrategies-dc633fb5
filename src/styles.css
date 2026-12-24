@@ -8238,6 +8238,15 @@ html[data-mbb="on"] [data-site-shell] {
   animation-play-state: paused !important;
 }
 
+/* Kto ograniczył ruch w systemie, nie dostaje pętli wcale: także koła, animowanej
+   ikony i kropek „na żywo", które nie miały własnego wyłącznika. */
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-loop],
+  .animate-ping {
+    animation: none !important;
+  }
+}
+
 /* Warianty widgetu "Etykieta sekcji" (21 Ticker Strip, 22 Underline Sweep).
    Trzymane globalnie, bo renderer jest wspólny dla buildera i strony publicznej. */
 @keyframes nes-ticker-dot-kf {
@@ -8288,8 +8297,6 @@ html[data-mbb="on"] [data-site-shell] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nes-ticker-dot,
-  .nes-ticker-halo,
   .nes-underline-sweep {
     animation: none;
     transform: none;
