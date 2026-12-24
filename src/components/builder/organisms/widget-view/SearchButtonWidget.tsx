@@ -282,6 +282,40 @@ function SearchWidgetSheet() {
   return <StyleSink css={SEARCH_WIDGET_CSS} data-search-sheet="" />;
 }
 
+/** Odstęp panelu podpowiedzi od krawędzi, która by go ucięła. */
+const PANEL_GAP = 8;
+
+/**
+ * Panel ma do 720 px i zaczyna się przy lewej krawędzi pola, więc przy polu po prawej
+ * wychodził poza ekran. Zostaje w oknie, a w szufladzie menu i w wierszu paska czytania
+ * (przycinają w poziomie) - w nich: zwęża się i przesuwa tylko o tyle, ile brakuje.
+ * `min-width`, bo szuflada narzuca wszystkim potomkom `max-width: 100%`.
+ */
+function keepPanelInside(panel: HTMLDivElement | null) {
+  if (!panel) return undefined;
+  const place = () => {
+    const clip =
+      panel.closest("[data-mobile-drawer-scroller], [data-reading-row]") ??
+      document.documentElement;
+    const field = (panel.parentElement ?? panel).getBoundingClientRect();
+    const start = clip.getBoundingClientRect().left + PANEL_GAP;
+    const room = clip.clientWidth - 2 * PANEL_GAP;
+    const width = Math.min(room, Math.max(field.width, Math.min(720, window.innerWidth * 0.94)));
+    const left = Math.max(start, Math.min(field.left, start + room - width));
+    panel.style.minWidth = `${width}px`;
+    panel.style.left = `${left - field.left}px`;
+  };
+  place();
+  window.addEventListener("resize", place);
+  // Stopka jest osobną warstwą nad treścią strony, więc przykrywałaby panel otwarty tuż nad nią.
+  const main = panel.closest("main");
+  if (main) main.style.zIndex = "1";
+  return () => {
+    window.removeEventListener("resize", place);
+    if (main) main.style.zIndex = "";
+  };
+}
+
 interface BucketedItem {
   item: AutosuggestItem;
   bucket: SuggestBucket;
@@ -375,9 +409,10 @@ export function SearchButtonWidget({
   const [facets, setFacets] = useState<SearchFacetKit | null>(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
-  const [focused, setFocused] = useState(false);
+  // "closed": Escape zamknął sam panel, a pole nadal ma fokus i wpisaną frazę.
+  const [focused, setFocused] = useState<boolean | "closed">(false);
   const [active, setActive] = useState(-1);
-  const [tab, setTab] = useState<SuggestBucket | "all">("all");
+  const [pickedTab, setTab] = useState<SuggestBucket | "all">("all");
   // Ostatnie wyszukiwania (localStorage) - pokazywane po fokusie przy pustym
   // polu, odświeżane przy każdym otwarciu popovera.
   const [recent, setRecent] = useState<string[]>([]);
@@ -615,13 +650,20 @@ export function SearchButtonWidget({
     return { order: facets.order, labels: facets.labels[lang], grouped: g, flat: flatList };
   }, [items, facets, lang]);
   const { order: bucketOrder, grouped, flat } = suggestions;
+  // Kategoria bez trafień w nowej frazie ustępuje „wszystkim": lista byłaby pusta.
+  const tab = pickedTab !== "all" && grouped.get(pickedTab)?.length ? pickedTab : "all";
 
   const showEmpty = hasQuery && !loading && searched && flat.length === 0;
   // Puste pole + historia = panel ostatnich wyszukiwań (kontrakt z
   // lib/search/recentSearches: "surfaced on focus when the query box is empty").
   const showRecent = focused && !hasQuery && recent.length > 0;
-  const showPopover = focused && (hasQuery || showRecent);
+  const showPopover = focused === true && (hasQuery || showRecent);
   const searchAllHref = `/search?q=${encodeURIComponent(q.trim())}`;
+  // Klawisze wskazują i otwierają tylko wiersze, które widać: bez innych kategorii,
+  // bez poprzednich wyników w trakcie szukania i przy zamkniętym panelu.
+  const listed = showPopover && hasQuery && !loading;
+  const rows = !listed ? [] : tab === "all" ? flat : (grouped.get(tab) ?? []);
+  const at = rows.findIndex((entry) => entry.index === active);
 
   // Otwarcie panelu to intencja wyszukiwania: rozgrzewa model kubełków, żeby
   // pierwsze wyniki nie czekały na jego chunk dłużej niż na RPC.
@@ -667,24 +709,22 @@ export function SearchButtonWidget({
     (lang === "pl" ? it.label_pl || it.label_en : it.label_en || it.label_pl) || "";
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => Math.min(i + 1, flat.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActive((i) => Math.max(i - 1, -1));
+      const to = e.key === "ArrowDown" ? Math.min(at + 1, rows.length - 1) : at - 1;
+      const next = rows[to]?.index ?? -1;
+      setActive(next);
+      setFocused(true);
+      document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (!liveResults) {
-        void runSearch(q);
-        setFocused(true);
-        return;
-      }
-      const chosen = active >= 0 ? flat[active] : undefined;
-      if (chosen) {
+      if (at >= 0) {
         addRecentSearch(q);
         setFocused(false);
-        navigateToHref(chosen.href);
+        navigateToHref(rows[at].href);
+      } else if (!liveResults) {
+        void runSearch(q);
+        setFocused(true);
       } else if (hasQuery) {
         addRecentSearch(q);
         setFocused(false);
@@ -713,10 +753,23 @@ export function SearchButtonWidget({
   return (
     <div
       ref={wrapRef}
+      onBlur={(e) => {
+        // Tab za ostatni element zamyka panel; bez celu (klik w tło, inna karta) zostaje.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !showPopover) return;
+        // Jeden Escape zamyka jedną warstwę: nasłuch okna zamykał razem z panelem całe menu.
+        e.stopPropagation();
+        inputRef.current?.focus();
+        setFocused("closed");
+      }}
       className="builder-search-widget relative flex w-full max-w-full flex-col items-center justify-center self-center my-auto min-w-[200px] sm:min-w-[240px]"
       style={
         {
           overflow: "visible",
+          // Arkusz daje każdej wyszukiwarce 40, a otwarty panel stoi nad następną w kolumnie.
+          zIndex: showPopover ? 41 : undefined,
           "--search-h": `${h}px`,
           "--field-radius": `${Math.min(radius, 6)}px`,
           fontFamily:
@@ -750,14 +803,14 @@ export function SearchButtonWidget({
         {/* `type="text"`, nie `search`: ARIA in HTML dopuszcza na `type="search"`
             (bez `list`) wyłącznie rolę `searchbox`, a to pole jest comboboxem.
             Klawisz „Szukaj" na klawiaturach ekranowych dają `inputMode` i
-            `enterKeyHint`; Escape obsługuje nasłuch okna (zamknięcie + blur). */}
+            `enterKeyHint`; Escape przy zamkniętym panelu obsługuje nasłuch okna. */}
         <input
           ref={inputRef}
           type="text"
           role="combobox"
           aria-expanded={showPopover}
           aria-controls={listboxId}
-          aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+          aria-activedescendant={at >= 0 ? optionId(active) : undefined}
           aria-autocomplete="list"
           autoComplete="one-time-code"
           autoCorrect="off"
@@ -776,11 +829,12 @@ export function SearchButtonWidget({
             // Pierwszy wpis = intencja (także bez wcześniejszego `focus`).
             void loadSearchFacetKit();
             setQ(e.target.value);
+            setActive(-1);
             // Typing must always reopen the popover — some parents (header
             // scroll shadows, click-outside handlers on rerender) can clear
             // `focused` between keystrokes, which would otherwise hide the
             // real-time suggestions until the user re-clicks the input.
-            if (!focused) setFocused(true);
+            setFocused(true);
           }}
           onFocus={openFocus}
           onPointerDown={openFocus}
@@ -822,7 +876,7 @@ export function SearchButtonWidget({
                 setActive(-1);
                 inputRef.current?.focus();
               }}
-              className="shrink-0 rounded-[6px] p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:outline-none focus:ring-0"
+              className="shrink-0 rounded-[6px] p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <LucideIcons.X className="w-3.5 h-3.5" />
             </button>
@@ -830,8 +884,8 @@ export function SearchButtonWidget({
           <button
             type="button"
             aria-label={t("search")}
-            onMouseDown={(e) => {
-              e.preventDefault();
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
               if (hasQuery) {
                 addRecentSearch(q);
                 setFocused(false);
@@ -840,7 +894,7 @@ export function SearchButtonWidget({
                 inputRef.current?.focus();
               }
             }}
-            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:outline-none`}
+            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground`}
           >
             <LucideIcons.Search className="w-[18px] h-[18px]" aria-hidden />
           </button>
@@ -876,7 +930,7 @@ export function SearchButtonWidget({
             data-voice-unsupported={voiceSupported ? undefined : ""}
             inert={hideVoice}
             style={hideVoice ? { visibility: "hidden" } : undefined}
-            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:outline-none`}
+            className={`${SEARCH_ICON_TARGET_CLASS} flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground`}
           >
             {voiceListening && voiceKit ? (
               <voiceKit.VoiceListeningIndicator />
@@ -889,11 +943,13 @@ export function SearchButtonWidget({
 
       {showPopover && (
         <div
+          ref={keepPanelInside}
+          // Mysz nie zabiera polu fokusu; przyciski działają w `onClick`, więc i z klawiatury.
+          onMouseDown={(e) => e.preventDefault()}
           className="builder-search-megabox absolute left-0 right-0 top-[calc(100%+10px)] z-[70] origin-top overflow-hidden rounded-[14px] border border-border/80 bg-popover/95 text-popover-foreground shadow-[0_24px_70px_-18px_rgba(0,0,0,0.28),0_10px_30px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.06] backdrop-blur-2xl animate-in fade-in-0 zoom-in-[0.99] slide-in-from-top-1 duration-200"
           style={{
             fontFamily:
               '"Red Hat Display", "Red Hat Display Fallback", system-ui, -apple-system, "Segoe UI", sans-serif',
-            minWidth: "min(720px, 94vw)",
           }}
         >
           {/* ============= Tabs (mega-box category filter) ============= */}
@@ -901,7 +957,7 @@ export function SearchButtonWidget({
             <div
               role="tablist"
               aria-label={t("categories")}
-              className="flex items-center gap-1.5 border-b border-border/50 bg-muted/50 px-3 py-2"
+              className="flex flex-wrap items-center gap-1.5 border-b border-border/50 bg-muted/50 px-3 py-2"
             >
               {(["all", ...bucketOrder] as const).map((k) => {
                 const count =
@@ -915,8 +971,7 @@ export function SearchButtonWidget({
                     role="tab"
                     aria-selected={isActive}
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onClick={() => {
                       setTab(k);
                       setActive(-1);
                     }}
@@ -953,10 +1008,10 @@ export function SearchButtonWidget({
                   </span>
                   <button
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onClick={() => {
                       clearRecentSearches();
                       setRecent([]);
+                      inputRef.current?.focus();
                     }}
                     className="shrink-0 text-[10px] font-medium text-muted-foreground transition-colors hover:text-[var(--brand)]"
                   >
@@ -968,8 +1023,7 @@ export function SearchButtonWidget({
                     <button
                       key={term}
                       type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
+                      onClick={() => {
                         setQ(term);
                         addRecentSearch(term);
                         setFocused(false);
@@ -1190,8 +1244,7 @@ export function SearchButtonWidget({
                     type="button"
                     title={hint[lang]}
                     aria-label={`${label[lang]}: ${hint[lang]}`}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onClick={() => {
                       const el = inputRef.current;
                       if (!el) return;
                       const start = el.selectionStart ?? q.length;

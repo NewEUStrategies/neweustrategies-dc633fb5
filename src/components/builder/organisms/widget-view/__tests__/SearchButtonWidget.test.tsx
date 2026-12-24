@@ -349,7 +349,7 @@ describe("SearchButtonWidget", () => {
     const input = container.querySelector("input")! as HTMLInputElement;
     fireEvent.focus(input);
     const recent = await screen.findByText("geopolityka");
-    fireEvent.mouseDown(recent);
+    fireEvent.click(recent);
     expect(input.value).toBe("geopolityka");
   });
 
@@ -476,7 +476,7 @@ describe("SearchButtonWidget", () => {
     // Karetka między słowami: "unia| rada".
     input.setSelectionRange(4, 4);
     const and = screen.getByRole("button", { name: /^Wszystkie słowa:/ });
-    fireEvent.mouseDown(and);
+    fireEvent.click(and);
 
     expect(input.value).toBe("unia AND  rada");
   });
@@ -499,7 +499,7 @@ describe("SearchButtonWidget", () => {
 
     input.setSelectionRange(5, 7); // zaznaczone "xx"
     const or = screen.getByRole("button", { name: /^Dowolne słowo:/ });
-    fireEvent.mouseDown(or);
+    fireEvent.click(or);
 
     // "unia " + " OR " + " rada" - zaznaczenie zniknęło, operator wszedł na jego miejsce.
     expect(input.value).toBe("unia  OR  rada");
@@ -523,7 +523,7 @@ describe("SearchButtonWidget", () => {
     expect(await screen.findByText("Tytuł wpisu")).toBeTruthy();
 
     const magnifier = screen.getAllByLabelText("Szukaj").find((el) => el.tagName === "BUTTON")!;
-    fireEvent.mouseDown(magnifier);
+    fireEvent.click(magnifier);
 
     expect(nav.navigate).toHaveBeenCalledWith({ href: "/search?q=traktat" });
     // Fraza trafia do historii, więc puste pole pokaże ją jako ostatnie szukanie.
@@ -537,7 +537,7 @@ describe("SearchButtonWidget", () => {
     const input = container.querySelector("input")!;
     const magnifier = screen.getAllByLabelText("Szukaj").find((el) => el.tagName === "BUTTON")!;
 
-    fireEvent.mouseDown(magnifier);
+    fireEvent.click(magnifier);
 
     expect(nav.navigate).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(input);
@@ -564,7 +564,7 @@ describe("SearchButtonWidget", () => {
     const peopleTab = screen
       .getAllByRole("tab")
       .find((el) => el.getAttribute("aria-selected") === "false")!;
-    fireEvent.mouseDown(peopleTab);
+    fireEvent.click(peopleTab);
 
     // Po przełączeniu kubełka widać już tylko jego pozycje.
     await waitFor(() => {
@@ -597,11 +597,15 @@ describe("SearchButtonWidget", () => {
     fireEvent.focus(input);
     expect(await screen.findByText("traktat")).toBeTruthy();
 
-    fireEvent.mouseDown(screen.getByText("Wyczyść historię"));
+    const clear = screen.getByText("Wyczyść historię");
+    clear.focus();
+    fireEvent.click(clear);
 
     await waitFor(() => {
       expect(screen.queryByText("traktat")).toBeNull();
     });
+    // Przycisk znika razem z panelem, więc fokus z klawiatury wraca do pola.
+    expect(document.activeElement).toBe(input);
   });
 
   it("fraza krótsza niż 2 znaki czyści listę bez odpytywania RPC", async () => {
@@ -839,7 +843,7 @@ describe("SearchButtonWidget", () => {
     Object.defineProperty(input, "selectionEnd", { configurable: true, get: () => null });
 
     const and = screen.getByRole("button", { name: /^Wszystkie słowa:/ });
-    fireEvent.mouseDown(and);
+    fireEvent.click(and);
 
     expect(input.value).toBe("unia AND ");
   });
@@ -1001,5 +1005,134 @@ describe("SearchButtonWidget", () => {
       expect(screen.queryByText("Tytuł wpisu")).toBeNull();
     });
     outside.remove();
+  });
+
+  // ── KLAWIATURA: panel, kategorie i wiersze ─────────────────────────────────
+  const post = row({ id: "p1", slug: "wpis", label_pl: "Tytuł wpisu", parent_page_id: "pg-1" });
+  const topic = row({ kind: "topic", id: "top1", slug: "energia", label_pl: "Energia" });
+
+  /** Pole z wpisaną frazą i otwartą listą podpowiedzi. */
+  async function openList(over: Parameters<typeof renderWidget>[0] = {}) {
+    const { container } = renderWidget(over);
+    const input = container.querySelector("input")!;
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: "ene" } });
+    if (over.liveResults === false) fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("Tytuł wpisu");
+    return input;
+  }
+
+  it("wyjście klawiszem Tab poza widget zamyka panel, a przejście wewnątrz nie", async () => {
+    rpc.rows = [post];
+    const input = await openList();
+    fireEvent.blur(input, { relatedTarget: screen.getByRole("button", { name: "Wyczyść" }) });
+    fireEvent.blur(input, { relatedTarget: null });
+    expect(screen.queryByText("Tytuł wpisu")).toBeTruthy();
+    fireEvent.blur(input, { relatedTarget: document.body });
+    expect(screen.queryByText("Tytuł wpisu")).toBeNull();
+  });
+
+  it("otwarty panel w treści strony stoi nad stopką, a po zamknięciu treść wraca na swoją warstwę", async () => {
+    rpc.rows = [post];
+    const { container } = render(
+      <main>
+        <SearchButtonWidget label="Szukaj" liveResults limit={8} lang="pl" height={40} radius={8} />
+      </main>,
+    );
+    const main = container.querySelector("main")!;
+    const input = container.querySelector("input")!;
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: "ene" } });
+    await screen.findByText("Tytuł wpisu");
+    expect(main.style.zIndex).toBe("1");
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(main.style.zIndex).toBe("");
+  });
+
+  it("Escape zamyka najpierw sam panel, a dopiero następny menu pod nim", async () => {
+    rpc.rows = [post];
+    const menu = vi.fn();
+    window.addEventListener("keydown", menu);
+    const input = await openList();
+    const tab = screen.getAllByRole("tab")[0];
+    tab.focus();
+    fireEvent.keyDown(tab, { key: "Escape" });
+    expect(screen.queryByText("Tytuł wpisu")).toBeNull();
+    expect(menu).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(menu).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", menu);
+  });
+
+  it("po wyborze kategorii strzałka i Enter trafiają w wiersz, który widać", async () => {
+    rpc.rows = [post, topic];
+    const input = await openList();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const topics = screen.getByRole("tab", { name: /^Tematyka/ });
+    // Mysz nie zabiera polu fokusu, więc strzałki działają zaraz po kliknięciu.
+    expect(fireEvent.mouseDown(topics)).toBe(false);
+    fireEvent.click(topics);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const chosen = document.getElementById(input.getAttribute("aria-activedescendant") ?? "");
+    expect(chosen?.textContent).toContain("Energia");
+    expect(scrolled.mock.contexts).toEqual([chosen]);
+    scrolled.mockRestore();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(nav.navigate).toHaveBeenCalledWith({ href: chosen?.getAttribute("href") });
+  });
+
+  it("kategoria bez trafień w nowej frazie wraca do wszystkich wyników", async () => {
+    rpc.rowsQueue = [[post, topic], [row({ id: "p2", slug: "inny", label_pl: "Inny wpis" })]];
+    const input = await openList();
+    fireEvent.click(screen.getByRole("tab", { name: /^Tematyka/ }));
+    fireEvent.change(input, { target: { value: "inn" } });
+    expect(await screen.findByText("Inny wpis")).toBeTruthy();
+  });
+
+  it("bez wyników na żywo Enter otwiera zaznaczony wiersz, a po zmianie frazy szuka", async () => {
+    rpc.rows = [post];
+    const input = await openList({ liveResults: false });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.change(input, { target: { value: "ener" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(nav.navigate).not.toHaveBeenCalled();
+    // W trakcie szukania poprzednich wyników już nie widać, więc nie ma czego zaznaczyć.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    await waitFor(() => expect(rpc.calls).toHaveLength(2));
+    await screen.findByText("Tytuł wpisu");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(nav.navigate).toHaveBeenCalledWith({ href: "/post/wpis" });
+  });
+
+  it.each([
+    { place: "okno", clip: [0, 1280], field: [1000, 240], width: 720, left: -448 },
+    { place: "szuflada telefonu", clip: [48, 342], field: [80, 278], width: 326, left: -24 },
+    { place: "okno bez kolizji", clip: [0, 1280], field: [300, 240], width: 720, left: 0 },
+  ])("panel mieści się w granicach: $place", async ({ place, clip, field, width, left }) => {
+    rpc.rows = [post];
+    const drawer = place.startsWith("szuflada");
+    const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const [x, w] = this.matches(".builder-search-widget") ? field : clip;
+      return new DOMRect(x, 0, w, 36);
+    });
+    const widths = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(clip[1]);
+    vi.stubGlobal("innerWidth", drawer ? 390 : 1280);
+    const { container } = render(
+      <div data-mobile-drawer-scroller={drawer ? "" : undefined}>
+        <SearchButtonWidget label="" liveResults limit={8} lang="pl" height={36} radius={6} />
+      </div>,
+    );
+    fireEvent.change(container.querySelector("input")!, { target: { value: "ene" } });
+    const panel = container.querySelector<HTMLElement>(".builder-search-megabox")!;
+    expect(panel.style.minWidth).toBe(`${width}px`);
+    expect(panel.style.left).toBe(`${left}px`);
+    rects.mockRestore();
+    widths.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

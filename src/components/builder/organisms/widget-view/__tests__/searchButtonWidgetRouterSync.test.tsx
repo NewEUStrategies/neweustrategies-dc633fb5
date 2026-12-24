@@ -99,6 +99,21 @@ describe("SearchButtonWidget - lustro ?q= z routera", () => {
     expect(screen.getByDisplayValue("moje zapytanie")).toBeInTheDocument();
   });
 
+  it("Escape zamyka sam panel i zostawia frazę, a wyjście z pola przywraca frazę z adresu", () => {
+    const { container } = renderWidget();
+    const input = container.querySelector("input") as HTMLInputElement;
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: "moje zapytanie" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input.value).toBe("moje zapytanie");
+    fireEvent.change(input, { target: { value: "moje" } });
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.blur(input, { relatedTarget: document.body });
+    expect(input.value).toBe("energia");
+  });
+
   it("strona wynikow BEZ ?q= czysci pole (adres jest zrodlem prawdy, nie pamiec)", () => {
     const { container } = renderWidget();
     expect((container.querySelector("input") as HTMLInputElement).value).toBe("energia");
