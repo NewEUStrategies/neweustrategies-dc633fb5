@@ -6,7 +6,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Text, Checkbox, SaveBar } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Checkbox } from "@/components/admin/settings/fields";
 import { GoogleSourceBadgeDeviceSection } from "@/components/admin/google-source/GoogleSourceBadgeDeviceSection";
 import { CoverImagePicker } from "@/components/admin/CoverImagePicker";
 import { NumberInput } from "@/components/admin/settings/fields";
@@ -49,7 +51,7 @@ function GoogleSourceSettings() {
   const [draft, setDraft] = useDraft(loaded);
   const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("light");
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   return (
     <div>
@@ -161,7 +163,7 @@ function GoogleSourceSettings() {
         </div>
       </section>
 
-      <SaveBar
+      <SettingsSaveBar
         saving={save.isPending}
         onSave={() => save.mutate(draft)}
         onRestoreDefaults={() => setDraft(GOOGLE_SOURCE_BADGE_DEFAULTS)}

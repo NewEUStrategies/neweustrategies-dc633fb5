@@ -39,8 +39,8 @@
 //      wołają `setSlotMeta` kilka razy w jednym handlerze, przez co zostaje
 //      wyłącznie ostatnie wywołanie.
 //
-// GRANICE ATRAP. Panel czyta i zapisuje przez DWA haki - `useGlobalColors` /
-// `useSaveGlobalColors` (kolory) oraz `useSettings("theme_options")` (styl
+// GRANICE ATRAP. Panel czyta i zapisuje przez DWA haki -
+// `useAdminGlobalColors` (kolory) oraz `useSettings("theme_options")` (styl
 // sidebara i logotypy) - i to jest granica atrap; niżej leżą Supabase i
 // react-query, których ten plik nie dotyka. `AdminColorPicker` (popover z kanwą
 // HSL) i `ImageSlot` (upload do Storage) mają własnych właścicieli i są tu
@@ -101,11 +101,11 @@ interface ThemeOptsProbe {
 const h = vi.hoisted(() => ({
   /** Język panelu - czytany getterem, jak realna instancja i18next. */
   language: "pl",
-  /** Odpowiedź `useGlobalColors`. */
+  /** `useAdminGlobalColors().query`. */
   colors: {} as GlobalColorsValue,
   hasData: true,
-  isLoading: false,
-  /** `useSaveGlobalColors`. */
+  readFails: false,
+  /** `useAdminGlobalColors().save`. */
   savePending: false,
   saveFails: false,
   saves: [] as GlobalColorsValue[],
@@ -113,6 +113,7 @@ const h = vi.hoisted(() => ({
   themeData: null as ThemeOptsProbe | null,
   themePending: false,
   themeSaves: [] as ThemeOptsProbe[],
+  auth: { loading: false, isAdmin: true, isSuperAdmin: false, roles: ["admin"] },
 }));
 
 vi.mock("react-i18next", async () =>
@@ -126,26 +127,31 @@ vi.mock("@/lib/i18n-admin-global-colors-editor", () => ({}));
 // Granica danych #1: kolory globalne. `mutate` odwzorowuje kontrakt prawdziwego
 // haka - po sukcesie ODŚWIEŻA źródło (query cache), więc panel przestaje być
 // „brudny”; przy porażce nie woła `onSuccess` i nie rusza źródła.
-vi.mock("@/hooks/useGlobalColors", () => ({
-  useGlobalColors: () => ({
-    data: h.hasData ? h.colors : undefined,
-    isLoading: h.isLoading,
-  }),
-  useSaveGlobalColors: () => ({
-    isPending: h.savePending,
-    mutate: (next: GlobalColorsValue, options?: { onSuccess?: () => void }) => {
-      h.saves.push(JSON.parse(JSON.stringify(next)) as GlobalColorsValue);
-      if (h.saveFails) return;
-      h.colors = next;
-      options?.onSuccess?.();
+vi.mock("@/hooks/useDesignTokensAdmin", () => ({
+  useAdminGlobalColors: () => ({
+    query: {
+      data: h.hasData ? h.colors : undefined,
+      isError: h.readFails,
+      refetch: () => undefined,
+    },
+    save: {
+      isPending: h.savePending,
+      mutate: (next: GlobalColorsValue, options?: { onSuccess?: () => void }) => {
+        h.saves.push(JSON.parse(JSON.stringify(next)) as GlobalColorsValue);
+        if (h.saveFails) return;
+        h.colors = next;
+        options?.onSuccess?.();
+      },
     },
   }),
 }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
 
 // Granica danych #2: `site_settings.theme_options` (styl sidebara + logotypy).
-vi.mock("@/lib/admin/useSettings", () => ({
+vi.mock("@/lib/admin/useSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/useSettings")>()),
   useSettings: () => ({
-    query: { data: h.themeData ?? undefined },
+    query: { data: h.themeData ?? undefined, isError: false },
     save: {
       isPending: h.themePending,
       mutate: (next: ThemeOptsProbe) => {
@@ -274,7 +280,8 @@ beforeEach(() => {
   h.language = "pl";
   h.colors = {};
   h.hasData = true;
-  h.isLoading = false;
+  h.readFails = false;
+  h.auth = { loading: false, isAdmin: true, isSuperAdmin: false, roles: ["admin"] };
   h.savePending = false;
   h.saveFails = false;
   h.saves = [];
@@ -291,7 +298,7 @@ beforeEach(() => {
 
 describe("GlobalColorsEditor - stany wejściowe", () => {
   it("w trakcie ładowania pokazuje komunikat i nie renderuje ani jednej zakładki", () => {
-    h.isLoading = true;
+    h.hasData = false;
 
     renderEditor();
 
@@ -300,13 +307,26 @@ describe("GlobalColorsEditor - stany wejściowe", () => {
     expect(document.querySelector("style[data-global-colors-preview]")).toBeNull();
   });
 
-  it("brak danych ze źródła zatrzymuje panel na komunikacie (draft nie powstaje)", () => {
+  it("nieudany odczyt to błąd z ponowieniem, nie pusta paleta gotowa do zapisu", () => {
     h.hasData = false;
+    h.readFails = true;
 
     renderEditor();
 
-    expect(screen.getByText("adminGCEditor.loading")).toBeInTheDocument();
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.getByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(screen.getByRole("button", { name: "common.retry" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "common.save" })).toBeNull();
+  });
+
+  it("autor widzi kolory, ale „Zapisz” jest nieczynne", () => {
+    h.auth = { loading: false, isAdmin: false, isSuperAdmin: false, roles: ["author"] };
+
+    renderEditor();
+    fireEvent.change(pickers(slotBlock("Header Icons & Menu Color"))[0], {
+      target: { value: "#123456" },
+    });
+
+    expect(screen.getByRole("button", { name: "common.save" })).toBeDisabled();
   });
 
   it("pusta konfiguracja renderuje komplet zakładek, a wartości domyślne są tylko podpowiedzią", () => {
@@ -1220,23 +1240,27 @@ describe("GlobalColorsEditor - styl sidebara", () => {
     expect(h.themeSaves).toHaveLength(0);
   });
 
-  it("brak wczytanych ustawień wstrzymuje zapis stylu i logotypów", () => {
+  it("bez wczytanych ustawień nie ma czego klikać: ani stylów, ani logotypów", () => {
+    // Zapis bez wczytanego wiersza skasowałby pozostałe gałęzie `theme_options`,
+    // a czynne kafle udawałyby przy tym, że wybrany jest styl domyślny.
     h.themeData = null;
 
     openSidebar();
 
-    fireEvent.click(screen.getByRole("button", { name: /Style 2 - Minimal Borderless/ }));
-    const block = asElement(
-      screen.getByText("Ikona sidebaru - compact").closest("div.space-y-3"),
-      "blok logotypu",
-    );
-    const slots = within(block).getAllByTestId("image-slot");
-    fireEvent.change(slots[0], { target: { value: "https://example.com/ikona.svg" } });
-    fireEvent.change(slots[1], { target: { value: "https://example.com/ikona-dark.svg" } });
-
-    // Zapis bez wczytanego wiersza skasowałby wszystkie pozostałe gałęzie
-    // `theme_options`, więc obie ścieżki (jasna i ciemna) muszą milczeć.
+    expect(screen.queryByRole("button", { name: /Style 2 - Minimal Borderless/ })).toBeNull();
+    expect(screen.queryAllByTestId("image-slot")).toHaveLength(0);
     expect(h.themeSaves).toHaveLength(0);
+  });
+
+  it("redaktor ogląda styl paska, ale go nie zmienia: `theme_options` zapisuje admin", () => {
+    h.auth = { loading: false, isAdmin: false, isSuperAdmin: false, roles: ["editor"] };
+
+    openSidebar();
+
+    expect(screen.getByRole("button", { name: /Style 2 - Minimal Borderless/ })).toBeDisabled();
+    // Ekran kolorów redaktor zapisuje, więc wspólny pasek „tylko do odczytu" tu
+    // milczy - powód musi stać przy samej sekcji.
+    expect(screen.getByText("adminSettingsGuard.readOnly.admin")).toBeInTheDocument();
   });
 
   it("logotypy jasny i ciemny zapisują się pod własnymi kluczami", () => {

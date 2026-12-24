@@ -10,6 +10,9 @@ import { localizedPath } from "@/lib/i18n/localePath";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { formatDate as intlFormatDate, formatDateAttr, formatDateShort } from "@/lib/i18n/format";
 import { useNowMs } from "@/lib/time/useNowMs";
+import { HeaderLogoImage } from "@/components/atoms/HeaderLogoImage";
+import { headerLogoSrc, type HeaderLogoConfig } from "@/lib/brand/headerLogo";
+import { effectiveSiteName, parseSeoSettings, SEO_SETTINGS_KEY } from "@/lib/seo/settings";
 
 type Lang = "pl" | "en";
 
@@ -208,15 +211,27 @@ export function PostTermsView({ taxonomy, cls }: { taxonomy: "categories" | "tag
 }
 
 interface SiteGeneral {
-  name?: string;
+  site_name?: string;
   tagline?: string;
+  /** Pola starszych wierszy; żaden ekran ich już nie zapisuje. */
+  name?: string;
   logo_url?: string;
 }
 
+/**
+ * Nazwa serwisu dla bloków: pole „Nazwa serwisu" z ustawień ogólnych (to samo,
+ * które czyta nagłówek), a bez niego nazwa marki z ustawień SEO.
+ */
+function useSiteName(): string {
+  const general = useSiteSetting<SiteGeneral>("general", {});
+  const seo = useSiteSetting<Record<string, unknown>>(SEO_SETTINGS_KEY, {});
+  return (
+    general.site_name?.trim() || general.name?.trim() || effectiveSiteName(parseSeoSettings(seo))
+  );
+}
+
 export function SiteTitleView({ level, cls }: { level: number; cls: string }) {
-  const s = useSiteSetting<SiteGeneral>("general", {});
-  const text = s.name ?? "";
-  if (!text) return null;
+  const text = useSiteName();
   const Tag = `h${Math.min(Math.max(level, 1), 4)}` as "h1" | "h2" | "h3" | "h4";
   return (
     <Tag className={cls}>
@@ -233,18 +248,29 @@ export function SiteTaglineView({ cls }: { cls: string }) {
   return <p className={`text-muted-foreground ${cls}`}>{s.tagline}</p>;
 }
 
+/** Logo z Wygląd → Opcje motywu → Logo - to samo, które rysuje reszta serwisu. */
 export function SiteLogoView({ width, cls }: { width: number; cls: string }) {
-  const s = useSiteSetting<SiteGeneral>("general", {});
-  if (!s.logo_url) return null;
+  const { logo } = useSiteSetting<{ logo?: HeaderLogoConfig }>("theme_options", {});
+  const legacyUrl = useSiteSetting<SiteGeneral>("general", {}).logo_url;
+  const name = useSiteName();
+  // Blok ma do 480 px, więc pełne logo wygrywa ze znakiem mobilnym.
+  const lockup: HeaderLogoConfig | undefined =
+    logo?.main || logo?.main_dark
+      ? { main: logo.main, main_dark: logo.main_dark, intrinsic: logo.intrinsic }
+      : logo;
+  if (!headerLogoSrc(lockup, false) && !legacyUrl) return null;
   const w = Math.min(480, Math.max(32, width));
   return (
-    <AppLink href="/" className={`not-prose inline-block ${cls}`} aria-label={s.name ?? "Home"}>
-      <img
-        src={s.logo_url}
-        alt={s.name ?? ""}
-        style={{ width: w, height: "auto" }}
-        loading="eager"
-      />
+    <AppLink href="/" className={`not-prose inline-block max-w-full ${cls}`} aria-label={name}>
+      <span className="block max-w-full" style={{ width: w }}>
+        <HeaderLogoImage
+          logo={lockup}
+          alt={name}
+          className="h-auto w-full"
+          loading="eager"
+          fallback={<img src={legacyUrl} alt={name} className="h-auto w-full" loading="eager" />}
+        />
+      </span>
     </AppLink>
   );
 }

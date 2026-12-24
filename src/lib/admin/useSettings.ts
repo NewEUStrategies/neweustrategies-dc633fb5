@@ -1,19 +1,22 @@
 // Shared hook + form helpers for site_settings sections.
-import { toJson } from "@/lib/builder/types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
-import { emitSiteSettingsInvalidate } from "@/lib/builder/siteSettingsLiveSync";
 import { deepMerge } from "@/lib/deepMerge";
 import { adminToast } from "@/lib/adminToasts";
+import i18n from "@/lib/i18n";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { mergeEdits, sameJson, type MergeEditsOptions } from "@/lib/admin/settingsMerge";
+import { settingsSaveDenied } from "@/lib/admin/conditionalWrite";
+import { saveSiteSettingEdits, type SettingsRecord } from "@/lib/admin/siteSettingWrite";
+import { publishSiteSetting } from "@/lib/admin/useAdminSettingRow";
 
-type Json = string | number | boolean | null | { [k: string]: Json } | Json[];
-export type SettingsRecord = { [k: string]: Json };
+export type { SettingsRecord };
 
 export function useSettings<T extends SettingsRecord>(key: string, defaults: T) {
   const qc = useQueryClient();
+  const canSave = useCanSaveSettings("admin");
 
   const query = useQuery({
     queryKey: ["site_settings", key],
@@ -29,42 +32,24 @@ export function useSettings<T extends SettingsRecord>(key: string, defaults: T) 
       // theme_options.header.search), which then crashes the whole admin pane.
       return deepMerge(defaults, data?.value);
     },
+    // Formularz ma pokazywać bazę, nie wpis w cache sprzed kilku minut.
+    refetchOnMount: "always",
   });
 
   const save = useMutation({
-    mutationFn: async (next: T) => {
-      // Preserve unrelated nested branches. Several panes (e.g. General, SEO,
-      // GlobalColorsEditor) call `useSettings("theme_options", <narrow shape>)`
-      // - saving the narrow draft as-is would overwrite the whole row and
-      // drop siblings like `header`, `buttons`, `text_fields`. Re-read the
-      // current row and deep-merge `next` on top so partial writes are safe.
-      const { data: existing, error: readErr } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", key)
-        .maybeSingle();
-      if (readErr) throw readErr;
-      const base =
-        existing?.value && typeof existing.value === "object" && !Array.isArray(existing.value)
-          ? (existing.value as SettingsRecord)
-          : ({} as SettingsRecord);
-      const merged = deepMerge(base, next as unknown) as T;
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key, value: toJson<SettingsRecord>(merged) }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-      return merged;
+    mutationFn: async (next: T): Promise<T> => {
+      if (!canSave) throw settingsSaveDenied();
+      // Bez udanego odczytu szkic to same wartości domyślne - jego zapis
+      // skasowałby konfigurację, której ekran nigdy nie zobaczył.
+      if (query.data === undefined) throw new Error(i18n.t("adminSettingsGuard.notLoaded"));
+      // Do bazy idą tylko pola zmienione względem odczytu, na świeżym wierszu:
+      // ten sam klucz zapisuje kilka ekranów (`seo`, `theme_options`).
+      return (await saveSiteSettingEdits(key, query.data, next)) as T;
     },
-    onSuccess: (next) => {
+    onSuccess: (saved) => {
+      const next = deepMerge(defaults, saved);
       qc.setQueryData(["site_settings", key], next);
-      qc.setQueryData(
-        siteSettingsQueryOptions.queryKey,
-        (prev: Record<string, unknown> | undefined) => ({
-          ...(prev ?? {}),
-          [key]: next,
-        }),
-      );
-      emitSiteSettingsInvalidate();
+      publishSiteSetting(qc, key, next);
       // Komunikat w języku INTERFEJSU - hook obsługuje wszystkie panele
       // `/admin/settings/*`, a te mają już wersję angielską.
       toast.success(adminToast.saved());
@@ -75,10 +60,28 @@ export function useSettings<T extends SettingsRecord>(key: string, defaults: T) 
   return { query, save };
 }
 
-export function useDraft<T extends SettingsRecord>(loaded: T | undefined) {
+/**
+ * Szkic formularza nad wczytanym stanem.
+ *
+ * Nowszy odczyt (powrót na ekran, zapis w drugiej karcie) odświeża pola,
+ * których administrator nie ruszył; jego własne edycje zostają. Dzięki temu
+ * szkic zawsze różni się od `query.data` DOKŁADNIE o jego zmiany, a to jest
+ * porównanie, z którego `save` bierze pola do zapisu.
+ */
+export function useDraft<T extends object>(loaded: T | undefined, options?: MergeEditsOptions) {
   const [draft, setDraft] = useState<T | null>(null);
+  const base = useRef<T | undefined>(undefined);
+  const dropMissing = options?.dropMissing ?? false;
   useEffect(() => {
-    if (loaded && !draft) setDraft(loaded);
-  }, [loaded, draft]);
+    if (!loaded) return;
+    const previous = base.current;
+    base.current = loaded;
+    if (!draft) {
+      setDraft(loaded);
+    } else if (previous !== loaded) {
+      const rebased = mergeEdits(loaded, previous, draft, { dropMissing }) as T;
+      if (!sameJson(rebased, draft)) setDraft(rebased);
+    }
+  }, [loaded, draft, dropMissing]);
   return [draft, setDraft] as const;
 }

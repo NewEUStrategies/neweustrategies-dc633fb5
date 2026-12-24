@@ -19,18 +19,19 @@ import type { AnyRoute } from "@tanstack/react-router";
 
 const h = vi.hoisted(() => ({
   data: {} as Record<string, { light?: string; dark?: string }> | undefined,
-  isLoading: false,
+  isError: false,
+  auth: { loading: false, isAdmin: true, isSuperAdmin: false, roles: ["admin"] },
   saved: [] as unknown[],
   isPending: false,
 }));
 
-vi.mock("@/hooks/useGlobalColors", () => ({
-  useGlobalColors: () => ({ data: h.data, isLoading: h.isLoading }),
-  useSaveGlobalColors: () => ({
-    mutate: (value: unknown) => h.saved.push(value),
-    isPending: h.isPending,
+vi.mock("@/hooks/useDesignTokensAdmin", () => ({
+  useAdminGlobalColors: () => ({
+    query: { data: h.data, isError: h.isError, refetch: () => undefined },
+    save: { mutate: (value: unknown) => h.saved.push(value), isPending: h.isPending },
   }),
 }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
 
 // Kontrolka koloru to złożony picker (paleta, pipeta, historia) - tu liczy się
 // wyłącznie to, KTÓRY slot i KTÓRY tryb dostaje wpisaną wartość.
@@ -88,7 +89,8 @@ const SLOT_WSPOLNY = GLOBAL_COLOR_GROUPS.flatMap((g) => g.slots).find((s) => !s.
 beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   h.data = {};
-  h.isLoading = false;
+  h.isError = false;
+  h.auth = { loading: false, isAdmin: true, isSuperAdmin: false, roles: ["admin"] };
   h.isPending = false;
   h.saved.length = 0;
 });
@@ -96,19 +98,27 @@ beforeEach(() => {
 describe("globalne kolory - wczytywanie", () => {
   it("do czasu wczytania nie pokazuje pól", () => {
     // Formularz na pustych danych zapisałby puste kolory po pierwszym kliknięciu.
-    h.isLoading = true;
     h.data = undefined;
     setup();
 
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("brak danych mimo zakończonego ładowania też wstrzymuje formularz", () => {
-    h.isLoading = false;
+  it("nieudany odczyt pokazuje błąd i nie daje niczego do zapisania", () => {
+    h.isError = true;
     h.data = undefined;
     setup();
 
     expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: /zapis|sav/i })).toHaveLength(0);
+  });
+
+  it("rola bez prawa zapisu dostaje nieczynne przyciski", () => {
+    h.auth = { loading: false, isAdmin: false, isSuperAdmin: false, roles: ["author"] };
+    setup();
+
+    for (const button of saveButtons()) expect(button).toBeDisabled();
   });
 
   it("po wczytaniu pokazuje sekcję dla KAŻDEJ grupy z katalogu", () => {

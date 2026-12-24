@@ -10,14 +10,12 @@
 //      pierwszy raz zobaczyłby białą stronę zamiast obecnego nagłówka i
 //      "zapisał" ją na produkcję. Panel bez zasięgu (dokument wolny) seje
 //      pustkę - i to też jest kontrakt, nie przypadek.
-//   2. ZAPIS SCALA, NIE NADPISUJE. Do wiersza wraca całe odczytane `value`
-//      z podmienionym `builder_data`, a konflikt rozstrzyga `tenant_id,key`.
-//      Nadpisanie wiersza skasowałoby sąsiedni podklucz `chrome` (ustawienia
+//   2. ZAPIS SCALA, NIE NADPISUJE. `builder_data` wchodzi do ŚWIEŻEGO wiersza
+//      z bazy, nie do kopii odczytanej przy otwarciu ekranu. Nadpisanie wiersza skasowałoby sąsiedni podklucz `chrome` (ustawienia
 //      stopki mieszkają w tym samym wierszu, patrz `FooterChromePane`).
-//   3. UNIEWAŻNIENIE PAMIĘCI PODRĘCZNEJ OBEJMUJE KLUCZ ZBIORCZY
-//      `["site_settings_public", "all"]`. Front czyta WSZYSTKIE ustawienia
-//      jednym zapytaniem - bez tego unieważnienia zapisany nagłówek pokazuje
-//      się dopiero po przeładowaniu strony.
+//   3. ZAPIS TRAFIA DO MAPY ZBIORCZEJ `["site_settings_public", "all"]`.
+//      Front czyta WSZYSTKIE ustawienia jednym zapytaniem - bez tego zapisany
+//      nagłówek pokazuje się dopiero po przeładowaniu strony.
 //   4. JĘZYK PŁÓTNA STARTUJE OD JĘZYKA PANELU. Angielski redaktor ma wejść
 //      na zakładkę EN; wpadnięcie na PL to edycja niewłaściwego języka bez
 //      żadnego ostrzeżenia.
@@ -41,13 +39,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import {
-  fail,
-  ok,
-  supabaseFromStub,
-  type RecordedChain,
-  type SupabaseResult,
-} from "@/test/supabase";
+import { ok, supabaseFromStub, type RecordedChain } from "@/test/supabase";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
 import { radixTabsStub } from "@/test/reactStubs";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { defaultDocFor } from "@/lib/builder/chromeDefaults";
@@ -55,6 +48,7 @@ import type { BuilderDocument } from "@/lib/builder/types";
 
 const h = vi.hoisted(() => ({
   language: "pl",
+  isAdmin: true,
   toastSuccess: vi.fn<(message: string) => void>(),
   toastInfo: vi.fn<(message: string) => void>(),
   toastError: vi.fn<(error: unknown, operation: string) => void>(),
@@ -64,6 +58,9 @@ const baza = supabaseFromStub();
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => baza.from(table) },
+}));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: h.isAdmin, isSuperAdmin: false, roles: [] }),
 }));
 vi.mock("react-i18next", async () =>
   (await import("@/test/i18nStub")).reactI18nextStub(() => h.language),
@@ -177,14 +174,15 @@ const { AppearanceBuilderPane } = await import("@/components/admin/AppearanceBui
 
 /** Wiersz `site_settings` - obok `builder_data` żyje w nim `chrome`. */
 function wiersz(builderData: unknown) {
-  return { value: { chrome: { layout: "dark" }, builder_data: builderData } };
+  return { chrome: { layout: "dark" }, builder_data: builderData };
 }
 
-function ustawBaze(builderData: unknown, zapis: SupabaseResult = ok(null)) {
+let ustawienia: SiteSettingsTable = siteSettingsTable();
+
+function ustawBaze(builderData: unknown, settingsKey = "header") {
   baza.reset();
-  baza.setResponse("site_settings", (chain: RecordedChain) =>
-    chain.has("upsert") ? zapis : ok(wiersz(builderData)),
-  );
+  ustawienia = siteSettingsTable({ [settingsKey]: wiersz(builderData) });
+  baza.setResponse("site_settings", (chain: RecordedChain) => ustawienia.respond(chain));
 }
 
 async function renderuj(
@@ -192,12 +190,13 @@ async function renderuj(
     builderData?: unknown;
     scope?: "header" | "footer" | "menu";
     settingsKey?: string;
-    zapis?: SupabaseResult;
+    bladZapisu?: string;
     language?: string;
   } = {},
 ) {
   h.language = opcje.language ?? "pl";
-  ustawBaze(opcje.builderData ?? null, opcje.zapis ?? ok(null));
+  ustawBaze(opcje.builderData ?? null, opcje.settingsKey);
+  ustawienia.writeError = opcje.bladZapisu ?? null;
   const utils = renderWithQueryClient(
     <AppearanceBuilderPane
       settingsKey={opcje.settingsKey ?? "header"}
@@ -214,15 +213,11 @@ function budowniczy(): HTMLElement {
   return screen.getByTestId("builder");
 }
 
-/** Ładunek ostatniego zapisu - to on ląduje w kolumnie jsonb. */
-function ostatniZapis(): Record<string, unknown> {
-  const upsert = baza
-    .chainsFor("site_settings")
-    .filter((c) => c.has("upsert"))
-    .at(-1)
-    ?.argsOf("upsert");
-  if (!upsert) throw new Error("test: panel nie wykonał zapisu");
-  return upsert[0] as Record<string, unknown>;
+/** Ostatni wiersz przyjęty przez bazę. */
+function ostatniZapis() {
+  const zapis = ustawienia.writes.at(-1);
+  if (!zapis) throw new Error("test: panel nie wykonał zapisu");
+  return zapis;
 }
 
 function zapisz(): void {
@@ -230,6 +225,7 @@ function zapisz(): void {
 }
 
 beforeEach(() => {
+  h.isAdmin = true;
   h.toastSuccess.mockReset();
   h.toastInfo.mockReset();
   h.toastError.mockReset();
@@ -300,17 +296,20 @@ describe("AppearanceBuilderPane - zasiew dokumentu przy pierwszym otwarciu", () 
     expect(builder).toHaveAttribute("data-sekcje", String(defaultDocFor("header").sections.length));
   });
 
-  it("błąd odczytu zostawia stan ładowania - płótno się NIE montuje", async () => {
-    baza.reset();
-    baza.setResponse("site_settings", fail("permission denied for table site_settings", "42501"));
+  it("błąd odczytu mówi o błędzie i daje ponowienie - płótno się NIE montuje", async () => {
+    ustawBaze(null);
+    ustawienia.readError = "permission denied for table site_settings";
     h.language = "pl";
     renderWithQueryClient(
       <AppearanceBuilderPane settingsKey="header" title="Nagłówek" scope="header" />,
     );
 
-    await waitFor(() => expect(baza.chainsFor("site_settings").length).toBeGreaterThan(0));
-    expect(screen.getByText("adminPanesMisc.loading")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
     expect(screen.queryByTestId("builder")).not.toBeInTheDocument();
+
+    ustawienia.readError = null;
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findByTestId("builder")).toBeInTheDocument();
   });
 
   it("czyta ustawienia DOKŁADNIE spod przekazanego klucza", async () => {
@@ -364,7 +363,7 @@ describe("AppearanceBuilderPane - zapis dokumentu", () => {
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
     const ladunek = ostatniZapis();
     expect(ladunek.key).toBe("menu");
-    const value = ladunek.value as Record<string, unknown>;
+    const { value } = ladunek;
     expect(value.chrome).toEqual({ layout: "dark" });
     expect((value.builder_data as BuilderDocument).sections).toHaveLength(
       defaultDocFor("menu").sections.length,
@@ -378,37 +377,57 @@ describe("AppearanceBuilderPane - zapis dokumentu", () => {
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const value = ostatniZapis().value as Record<string, unknown>;
+    const { value } = ostatniZapis();
     expect((value.builder_data as BuilderDocument).sections).toEqual([]);
   });
 
-  it("konflikt rozstrzyga para `tenant_id,key`", async () => {
+  it("gałąź zapisana w międzyczasie gdzie indziej ZOSTAJE", async () => {
+    // Pasek „Warte przeczytania" zapisuje ten sam wiersz `header`.
     await renderuj({ scope: "header" });
+    ustawienia.put("header", { ...wiersz(null), trending: { activeVariantId: "nowy" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "wyczysc-dokument" }));
+    zapisz();
+
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
+    expect(ostatniZapis().value.trending).toEqual({ activeVariantId: "nowy" });
+  });
+
+  it("dokument otwarty BEZ zmian nie cofa układu zapisanego w drugiej karcie", async () => {
+    const dokument = (id: string) => ({
+      version: 1,
+      sections: [{ id, kind: "section", children: [] }],
+    });
+    await renderuj({ builderData: dokument("stary"), scope: "header" });
+    ustawienia.put("header", wiersz(dokument("nowy")));
 
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const opcje = baza
-      .chainsFor("site_settings")
-      .filter((c) => c.has("upsert"))
-      .at(-1)
-      ?.argsOf("upsert")?.[1];
-    expect(opcje).toEqual({ onConflict: "tenant_id,key" });
+    expect(ustawienia.value("header")).toEqual(wiersz(dokument("nowy")));
   });
 
-  it("sukces unieważnia klucz panelu, klucz zbiorczy frontu i klucz pojedynczy", async () => {
-    const { invalidate } = await renderuj({ scope: "header", settingsKey: "header" });
+  it("sukces podmienia zbiorczą mapę ustawień strony", async () => {
+    const { queryClient } = await renderuj({ scope: "header", settingsKey: "header" });
 
+    fireEvent.click(screen.getByRole("button", { name: "wyczysc-dokument" }));
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("adminPanesMisc.savedToast"));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site_settings", "header"] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site_settings_public", "all"] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site_settings_public", "header"] });
+    expect(queryClient.getQueryData(["site_settings_public", "all"])).toMatchObject({
+      header: { builder_data: { version: 1, sections: [] } },
+    });
+  });
+
+  it("rola bez prawa zapisu ma nieczynny przycisk", async () => {
+    h.isAdmin = false;
+    await renderuj({ scope: "header" });
+
+    expect(screen.getByRole("button", { name: /common\.save/ })).toBeDisabled();
   });
 
   it("błąd zapisu idzie do `toastError` z etykietą operacji, bez fałszywego sukcesu", async () => {
-    await renderuj({ scope: "header", zapis: fail("permission denied", "42501") });
+    await renderuj({ scope: "header", bladZapisu: "permission denied" });
 
     zapisz();
 
@@ -421,13 +440,13 @@ describe("AppearanceBuilderPane - zapis dokumentu", () => {
 
   it("trwający zapis pokazuje stan i blokuje przycisk", async () => {
     let zakoncz: () => void = () => {};
-    baza.reset();
+    ustawBaze(null);
     baza.setResponse("site_settings", (chain: RecordedChain) =>
-      chain.has("upsert")
+      chain.has("update")
         ? new Promise((resolve) => {
-            zakoncz = () => resolve(ok(null));
+            zakoncz = () => resolve(ustawienia.respond(chain));
           })
-        : ok(wiersz(null)),
+        : ustawienia.respond(chain),
     );
     h.language = "pl";
     renderWithQueryClient(
@@ -470,7 +489,7 @@ describe("AppearanceBuilderPane - przywrócenie domyślnego układu", () => {
     expect(h.toastInfo).toHaveBeenCalledWith("adminPanesMisc.appearance.resetLayoutToast");
     // Przywrócenie to zmiana LOKALNA - dopóki redaktor nie kliknie zapisu,
     // w bazie zostaje poprzedni układ.
-    expect(baza.chainsFor("site_settings").filter((c) => c.has("upsert"))).toHaveLength(0);
+    expect(ustawienia.writes).toHaveLength(0);
   });
 
   it("anulowanie zostawia dokument bez zmian", async () => {

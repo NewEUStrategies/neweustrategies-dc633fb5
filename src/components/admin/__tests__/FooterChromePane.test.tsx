@@ -5,10 +5,8 @@
 // też cały dokument buildera stopki. Zapis, który nadpisze wiersz zamiast go
 // scalić, KASUJE stopkę zbudowaną w edytorze - i nie da się tego zauważyć
 // w panelu, bo panel pokazuje tylko swoją część. Dlatego przypinam:
-//   1. SCALANIE ZAMIAST NADPISANIA: ładunek `upsert` zawiera nietknięte
-//      `builder_data` z odczytanego wiersza plus nowe `chrome`, a konflikt
-//      rozstrzyga para `tenant_id,key` (bez tego zapis jednego serwisu
-//      wywracałby wiersz drugiego).
+//   1. SCALANIE ZAMIAST NADPISANIA: zapis zawiera bieżące `builder_data`
+//      z bazy plus zmienione pola `chrome`, na świeżym wierszu.
 //   2. WEJŚCIE Z BAZY PRZECHODZI PRZEZ SCHEMAT. Wartości z bazy są scalane
 //      z domyślnymi (brakujące pola dostają wartości domyślne), a wiersz
 //      NIEZGODNY ze schematem wraca do kompletu domyślnego zamiast wywrócić
@@ -18,25 +16,21 @@
 //   4. PRÓG "DO GÓRY" JEST LICZBĄ I JEST WYŁĄCZANY RAZEM Z PRZYCISKIEM.
 //      Wpis nieliczbowy daje `0`, a nie `NaN` - `NaN` w jsonb to `null`
 //      i przycisk powrotu przestałby się pokazywać.
-//   5. OBIE DROGI WYJŚCIA ZAPISU: sukces unieważnia klucz panelu ORAZ
-//      zbiorczy klucz publiczny (bez tego druga zakładka i front pokazują
-//      starą stopkę do czasu przeładowania), a błąd idzie do `toastError`
-//      z etykietą operacji.
-//
-// GAŁĄŹ NIEOSIĄGALNA Z INTERFEJSU: osłona `...(data ?? {})` w `mutationFn` -
-// formularz (a z nim przycisk zapisu) renderuje się dopiero po ustawieniu
-// stanu `c`, który ustawia efekt zależny od `data`; przy błędzie odczytu panel
-// stoi na stanie ładowania (osobny test niżej).
+//   5. OBIE DROGI WYJŚCIA ZAPISU: sukces podmienia zbiorczą mapę ustawień
+//      (bez tego front pokazuje starą stopkę do czasu przeładowania), a błąd
+//      idzie do `toastError` z etykietą operacji.
 //
 // Radix Select i Switch nie działają pod happy-dom bez pointer API - oba są
 // podmienione na natywne odpowiedniki. Klient bazy jest atrapą; ZERO sieci.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { fail, ok, supabaseFromStub, type RecordedChain } from "@/test/supabase";
+import { ok, supabaseFromStub, type RecordedChain } from "@/test/supabase";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
 import { radixSelectStub, radixSwitchStub } from "@/test/reactStubs";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 
 const h = vi.hoisted(() => ({
+  isAdmin: true,
   toastSuccess: vi.fn<(message: string) => void>(),
   toastError: vi.fn<(error: unknown, operation: string) => void>(),
 }));
@@ -45,6 +39,9 @@ const baza = supabaseFromStub();
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => baza.from(table) },
+}));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: h.isAdmin, isSuperAdmin: false, roles: [] }),
 }));
 vi.mock("react-i18next", async () => (await import("@/test/i18nStub")).reactI18nextStub());
 vi.mock("@/components/ui/select", async () => radixSelectStub(await import("react")));
@@ -59,37 +56,33 @@ const { FooterChromePane } = await import("@/components/admin/FooterChromePane")
 
 /** Wiersz `site_settings` widziany przez panel (obok `chrome` żyje builder). */
 function wiersz(chrome: Record<string, unknown> | undefined) {
-  return { value: { builder_data: { sections: ["nietykalne"] }, chrome } };
+  return { builder_data: { sections: ["nietykalne"] }, chrome };
 }
 
-/**
- * Odczyt zwraca wiersz, a zapis (`upsert`) - wynik podany przez test.
- * Rozróżnienie po ogniwie łańcucha, bo obie operacje idą przez tę samą tabelę.
- */
-function ustawBaze(chrome: Record<string, unknown> | undefined, zapis = ok(null)) {
+let ustawienia: SiteSettingsTable = siteSettingsTable();
+
+function ustawBaze(chrome: Record<string, unknown> | undefined) {
   baza.reset();
-  baza.setResponse("site_settings", (chain: RecordedChain) =>
-    chain.has("upsert") ? zapis : ok(wiersz(chrome)),
-  );
+  ustawienia = siteSettingsTable({ footer: wiersz(chrome) });
+  baza.setResponse("site_settings", (chain: RecordedChain) => ustawienia.respond(chain));
 }
 
-async function renderuj(chrome: Record<string, unknown> | undefined, zapis = ok(null)) {
-  ustawBaze(chrome, zapis);
+async function renderuj(chrome: Record<string, unknown> | undefined) {
+  ustawBaze(chrome);
   const utils = renderWithQueryClient(<FooterChromePane />);
-  const invalidate = vi.spyOn(utils.queryClient, "invalidateQueries");
   await screen.findByRole("combobox");
-  return { ...utils, invalidate };
+  return utils;
 }
 
-/** Ładunek ostatniego zapisu - to on ląduje w kolumnie jsonb. */
-function ostatniZapis(): Record<string, unknown> {
-  const upsert = baza
-    .chainsFor("site_settings")
-    .filter((c) => c.has("upsert"))
-    .at(-1)
-    ?.argsOf("upsert");
-  if (!upsert) throw new Error("test: panel nie wykonał zapisu");
-  return upsert[0] as Record<string, unknown>;
+/** Ostatni wiersz przyjęty przez bazę. */
+function ostatniZapis() {
+  const zapis = ustawienia.writes.at(-1);
+  if (!zapis) throw new Error("test: panel nie wykonał zapisu");
+  return zapis;
+}
+
+function zapisaneChrome(): Record<string, unknown> {
+  return ostatniZapis().value.chrome as Record<string, unknown>;
 }
 
 function zapisz(): void {
@@ -97,6 +90,7 @@ function zapisz(): void {
 }
 
 beforeEach(() => {
+  h.isAdmin = true;
   h.toastSuccess.mockReset();
   h.toastError.mockReset();
 });
@@ -113,23 +107,24 @@ describe("FooterChromePane - wczytanie ustawień", () => {
   it("BRAK WIERSZA w bazie (pierwsze otwarcie) daje komplet wartości domyślnych", async () => {
     // `maybeSingle()` oddaje `null`, a nie błąd - panel musi to znieść.
     baza.reset();
-    baza.setResponse("site_settings", (chain: RecordedChain) =>
-      chain.has("upsert") ? ok(null) : ok(null),
-    );
+    baza.setResponse("site_settings", ok(null));
     renderWithQueryClient(<FooterChromePane />);
 
     expect(await screen.findByRole("combobox")).toHaveValue("default");
     expect(screen.getByRole("spinbutton")).toHaveValue(400);
   });
 
-  it("błąd odczytu NIE pokazuje formularza z wartościami zmyślonymi", async () => {
-    baza.reset();
-    baza.setResponse("site_settings", fail("permission denied for table site_settings", "42501"));
+  it("błąd odczytu daje komunikat i ponowienie, a NIE formularz z wartościami zmyślonymi", async () => {
+    ustawBaze({ layout: "dark" });
+    ustawienia.readError = "permission denied for table site_settings";
     renderWithQueryClient(<FooterChromePane />);
 
-    await waitFor(() => expect(baza.chainsFor("site_settings").length).toBeGreaterThan(0));
-    expect(screen.getByText("adminPanesMisc.loading")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+
+    ustawienia.readError = null;
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findByRole("combobox")).toHaveValue("dark");
   });
 
   it("brak podklucza `chrome` daje komplet wartości domyślnych", async () => {
@@ -181,8 +176,7 @@ describe("FooterChromePane - kontrolki sterują własnymi polami", () => {
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const zapisane = ostatniZapis().value as Record<string, unknown>;
-    expect((zapisane.chrome as Record<string, unknown>).layout).toBe("centered");
+    expect(zapisaneChrome().layout).toBe("centered");
   });
 
   it("oba przełączniki paska i przycisk powrotu trafiają do własnych kluczy", async () => {
@@ -193,10 +187,7 @@ describe("FooterChromePane - kontrolki sterują własnymi polami", () => {
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const chrome = (ostatniZapis().value as Record<string, unknown>).chrome as Record<
-      string,
-      unknown
-    >;
+    const chrome = zapisaneChrome();
     expect(chrome.show_separator).toBe(false);
     expect(chrome.show_year).toBe(false);
     expect(chrome.back_to_top).toBe(true);
@@ -211,10 +202,7 @@ describe("FooterChromePane - kontrolki sterują własnymi polami", () => {
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const chrome = (ostatniZapis().value as Record<string, unknown>).chrome as Record<
-      string,
-      unknown
-    >;
+    const chrome = zapisaneChrome();
     expect(chrome.copyright_pl).toBe("© {year} Redakcja");
     expect(chrome.copyright_en).toBe("© {year} Newsroom");
   });
@@ -234,16 +222,13 @@ describe("FooterChromePane - kontrolki sterują własnymi polami", () => {
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1200" } });
     zapisz();
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledTimes(1));
-    let chrome = (ostatniZapis().value as Record<string, unknown>).chrome as Record<
-      string,
-      unknown
-    >;
+    let chrome = zapisaneChrome();
     expect(chrome.back_to_top_threshold_px).toBe(1200);
 
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "" } });
     zapisz();
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledTimes(2));
-    chrome = (ostatniZapis().value as Record<string, unknown>).chrome as Record<string, unknown>;
+    chrome = zapisaneChrome();
     expect(chrome.back_to_top_threshold_px).toBe(0);
   });
 });
@@ -257,37 +242,59 @@ describe("FooterChromePane - zapis do site_settings", () => {
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
     const ladunek = ostatniZapis();
     expect(ladunek.key).toBe("footer");
-    const value = ladunek.value as Record<string, unknown>;
-    expect(value.builder_data).toEqual({ sections: ["nietykalne"] });
-    expect((value.chrome as Record<string, unknown>).layout).toBe("minimal");
+    expect(ladunek.value.builder_data).toEqual({ sections: ["nietykalne"] });
+    expect(zapisaneChrome().layout).toBe("minimal");
   });
 
-  it("konflikt rozstrzyga para `tenant_id,key`", async () => {
-    await renderuj({});
+  it("zapisuje TYLKO zmienione pola na świeżym wierszu", async () => {
+    // Druga karta zmieniła układ i dokument, zanim ta zapisała prawa autorskie.
+    await renderuj({ layout: "minimal" });
+    ustawienia.put("footer", {
+      builder_data: { sections: ["z drugiej karty"] },
+      chrome: { layout: "dark" },
+    });
 
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "© Redakcja" } });
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-    const opcje = baza
-      .chainsFor("site_settings")
-      .filter((c) => c.has("upsert"))
-      .at(-1)
-      ?.argsOf("upsert")?.[1];
-    expect(opcje).toEqual({ onConflict: "tenant_id,key" });
+    expect(ostatniZapis().value.builder_data).toEqual({ sections: ["z drugiej karty"] });
+    expect(zapisaneChrome()).toMatchObject({ layout: "dark", copyright_pl: "© Redakcja" });
   });
 
-  it("sukces unieważnia klucz panelu ORAZ zbiorczy klucz publiczny", async () => {
-    const { invalidate } = await renderuj({});
+  it("wiersz NIEZGODNY ze schematem daje się naprawić z panelu", async () => {
+    // Strona czyta wtedy same domyślne; dopisanie jednego pola niczego by nie zmieniło.
+    await renderuj({ layout: "kosmos" });
 
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "© Redakcja" } });
+    zapisz();
+
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
+    expect(zapisaneChrome()).toMatchObject({ layout: "default", copyright_pl: "© Redakcja" });
+  });
+
+  it("sukces podmienia zbiorczą mapę ustawień strony", async () => {
+    const { queryClient } = await renderuj({});
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "light" } });
     zapisz();
 
     await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("adminPanesMisc.savedToast"));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site_settings", "footer"] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site_settings_public", "all"] });
+    expect(queryClient.getQueryData(["site_settings_public", "all"])).toMatchObject({
+      footer: { chrome: { layout: "light" } },
+    });
+  });
+
+  it("rola bez prawa zapisu ma nieczynny przycisk", async () => {
+    h.isAdmin = false;
+    await renderuj({});
+
+    expect(screen.getByRole("button", { name: /common\.save/ })).toBeDisabled();
   });
 
   it("błąd zapisu idzie do `toastError` z etykietą operacji, bez fałszywego sukcesu", async () => {
-    await renderuj({}, fail("permission denied for table site_settings", "42501"));
+    await renderuj({});
+    ustawienia.writeError = "permission denied for table site_settings";
 
     zapisz();
 
@@ -300,13 +307,13 @@ describe("FooterChromePane - zapis do site_settings", () => {
 
   it("trwający zapis pokazuje stan i blokuje przycisk przed drugim kliknięciem", async () => {
     let zakoncz: () => void = () => {};
-    baza.reset();
+    ustawBaze({});
     baza.setResponse("site_settings", (chain: RecordedChain) =>
-      chain.has("upsert")
+      chain.has("update")
         ? new Promise((resolve) => {
-            zakoncz = () => resolve(ok(null));
+            zakoncz = () => resolve(ustawienia.respond(chain));
           })
-        : ok(wiersz({})),
+        : ustawienia.respond(chain),
     );
     renderWithQueryClient(<FooterChromePane />);
     await screen.findByRole("combobox");

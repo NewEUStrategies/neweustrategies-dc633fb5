@@ -553,7 +553,8 @@ describe("ThemeOptionsPane - logo", () => {
 
     await waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(true));
     expect(localStorage.getItem("theme")).toBe("dark");
-    expect(screen.getByTitle("themeOptions.preview.switchToLight")).toBeInTheDocument();
+    // Stan Reacta dochodzi w `startTransition`, czyli po klasie na <html>.
+    expect(await screen.findByTitle("themeOptions.preview.switchToLight")).toBeInTheDocument();
 
     // Kliknięcie panelu, który JUŻ jest aktywny, nie przełącza motywu z powrotem.
     fireEvent.click(screen.getByTitle("themeOptions.preview.activeTheme"));
@@ -1165,7 +1166,8 @@ describe("ThemeOptionsPane - zapis i historia", () => {
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(toasts().error).toHaveBeenCalledTimes(1));
-    expect(toasts().error.mock.calls[0][0]).toContain("site_settings");
+    // 42501 to odmowa RLS - zamiast tekstu Postgresa zdanie o uprawnieniach.
+    expect(toasts().error.mock.calls[0][0]).toContain("Twoja rola nie pozwala");
     expect(toasts().success).not.toHaveBeenCalled();
     expect(screen.getByLabelText("themeOptions.slots.main")).toHaveValue(
       "https://cdn.example.test/logo.svg",
@@ -1211,7 +1213,7 @@ describe("ThemeOptionsPane - zapis i historia", () => {
   it("w trakcie zapisu przycisk mówi Zapisywanie i jest zablokowany", async () => {
     const deferred: { release: ((value: SupabaseResult) => void) | null } = { release: null };
     sb().setTableResponder("site_settings", (chain) => {
-      if (!chain.has("upsert")) return { data: null, error: null };
+      if (!chain.has("insert")) return { data: null, error: null };
       return new Promise<SupabaseResult>((resolve) => {
         deferred.release = resolve;
       });
@@ -1222,8 +1224,62 @@ describe("ThemeOptionsPane - zapis i historia", () => {
     const saving = await screen.findByRole("button", { name: /themeOptions\.saving/ });
     expect(saving).toBeDisabled();
 
-    deferred.release?.({ data: null, error: null });
+    deferred.release?.({ data: [{ key: "theme_options" }], error: null });
     await waitFor(() => expect(toasts().success).toHaveBeenCalled());
+  });
+
+  it("nie cofa zmiany z innego ekranu, zrobionej po otwarciu panelu", async () => {
+    // Styl paska bocznego zapisuje edytor kolorów (ten sam wiersz). „Zapisz"
+    // w sekcji Przyciski przywracał wtedy styl z chwili otwarcia panelu.
+    await mountPane({ sidebars: { style: "style-1" }, buttons: { radius: 4 } });
+    sb().setSetting("theme_options", { sidebars: { style: "style-3" }, buttons: { radius: 4 } });
+
+    goTo("themeOptions.sections.buttons");
+    fireEvent.change(screen.getByDisplayValue("4"), { target: { value: "12" } });
+    const doc = await saveAndRead();
+
+    expect(doc.sidebars).toEqual({ style: "style-3" });
+    expect((doc.buttons as Record<string, unknown>).radius).toBe(12);
+  });
+
+  it("nieudany odczyt pokazuje błąd z ponowieniem zamiast formularza domyślnego", async () => {
+    sb().failRead("site_settings", "timeout");
+    mountSettingsPane(<ThemeOptionsPane />, { wrapper: themeWrapper });
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(screen.queryByRole("button", { name: /themeOptions\.save/ })).toBeNull();
+  });
+});
+
+describe("ThemeOptionsPane - opcje, których serwis jeszcze nie czyta", () => {
+  it.each([
+    ["themeOptions.sections.headerLayout", "section"],
+    ["themeOptions.sections.mainMenu", "section"],
+    ["themeOptions.sections.headerSearch", "section"],
+    ["themeOptions.sections.mobileHeader", "section"],
+    ["themeOptions.sections.signinButtons", "section"],
+    ["themeOptions.sections.buttons", "field"],
+    ["themeOptions.sections.textFields", "field"],
+  ])("%s mówi to wprost (%s)", async (section, scope) => {
+    await mountPane();
+    goTo(section);
+    expect(screen.getAllByText(`adminSettingsGuard.inert.${scope}`)).toHaveLength(1);
+  });
+
+  it.each(["bookmark", "organization"])("zakładka logo %s mówi to wprost", async (tab) => {
+    await mountPane();
+    expect(screen.queryByText("adminSettingsGuard.inert.section")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: `themeOptions.logoTabs.${tab}` }));
+    expect(screen.getAllByText("adminSettingsGuard.inert.section")).toHaveLength(1);
+  });
+
+  it.each([
+    "themeOptions.sections.alertBar",
+    "themeOptions.sections.socialIcons",
+    "themeOptions.sections.toggles",
+  ])("%s działa na stronie, więc uwagi nie ma", async (section) => {
+    await mountPane();
+    goTo(section);
+    expect(screen.queryByText(/adminSettingsGuard\.inert/)).toBeNull();
   });
 });
 

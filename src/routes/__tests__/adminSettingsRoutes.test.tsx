@@ -84,7 +84,7 @@ const h = vi.hoisted(() => ({
   globalColorSaves: [] as unknown[],
   /** Tokeny projektowe widziane przez panel wyglądu. */
   designTokens: null as unknown,
-  designLoading: false,
+  designFails: false,
   designSaves: [] as unknown[],
   /** Zapisane wywołania schowka - kopiowanie nazwy zmiennej CSS. */
   clipboard: [] as string[],
@@ -105,7 +105,11 @@ const h = vi.hoisted(() => ({
   analyticsStatusCalls: 0,
   /** Najemca zwracany przez atrapę `useCurrentTenantId`. */
   tenantId: null as string | null,
+  /** Role zalogowanego - decydują, czy „Zapisz" jest czynne. */
+  auth: { loading: false, isAdmin: true, tenantId: null as string | null },
 }));
+
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
 
 // Najemca jako ATRAPA (wzór: `vitalsBiDashboard.test.tsx`). Diagnostyka panelu
 // analityki ma najemcę w kluczu i rusza dopiero przy ustalonym najemcy, a
@@ -224,23 +228,14 @@ vi.mock("@/lib/ads/consent", () => ({
     h.consentPreviewRequests += 1;
   },
 }));
-vi.mock("@/lib/builder/designTokens", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useDesignTokens: () => ({ data: h.designTokens, isLoading: h.designLoading }),
-  useSaveDesignTokens: () => ({
-    mutate: (next: unknown) => {
-      h.designSaves.push(next);
-    },
-    isPending: false,
+vi.mock("@/hooks/useDesignTokensAdmin", () => ({
+  useAdminDesignTokens: () => ({
+    query: { data: h.designTokens ?? undefined, isError: h.designFails, refetch: () => undefined },
+    save: { mutate: (next: unknown) => h.designSaves.push(next), isPending: false },
   }),
-}));
-vi.mock("@/hooks/useGlobalColors", () => ({
-  useGlobalColors: () => ({ data: h.globalColors, isLoading: false, isPending: false }),
-  useSaveGlobalColors: () => ({
-    mutate: (next: unknown) => {
-      h.globalColorSaves.push(next);
-    },
-    isPending: false,
+  useAdminGlobalColors: () => ({
+    query: { data: h.globalColors, isError: false },
+    save: { mutate: (next: unknown) => h.globalColorSaves.push(next), isPending: false },
   }),
 }));
 vi.mock("@/lib/analytics/status.functions", () => ({
@@ -471,7 +466,7 @@ beforeEach(() => {
     scale: {},
     colors: [],
   };
-  h.designLoading = false;
+  h.designFails = false;
   h.designSaves = [];
   h.clipboard = [];
   h.analyticsStatus = null;
@@ -479,6 +474,7 @@ beforeEach(() => {
   h.analyticsStatusPending = false;
   h.analyticsStatusCalls = 0;
   h.tenantId = "tenant-ustawienia";
+  h.auth = { loading: false, isAdmin: true, tenantId: null };
   h.toastSuccess.mockReset();
   h.toastError.mockReset();
   h.toastInfo.mockReset();
@@ -510,6 +506,32 @@ describe("admin.settings.* - reguły wspólne wszystkich paneli", () => {
       await mount(route, path);
       await waitFor(() => expect(document.body.textContent).toContain("admin.loading"));
       expect(saveButton()).toBeUndefined();
+    },
+  );
+
+  it.each(PANELS)(
+    "$name: NIEUDANY odczyt pokazuje błąd z ponowieniem i nie daje niczego zapisać",
+    async ({ route, path, keys }) => {
+      // Wieczne „Ładowanie" nie mówi, co się stało, a formularz z wartościami
+      // domyślnymi po awarii nadpisałby zapisaną konfigurację.
+      for (const key of keys) h.failing.add(key);
+      await mount(route, path);
+      await waitFor(() =>
+        expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+          "adminSettingsGuard.loadError",
+        ),
+      );
+      expect(saveButton()).toBeUndefined();
+    },
+  );
+
+  it.each(PANELS)(
+    "$name: redaktor widzi ustawienia, ale nie dostaje czynnego „Zapisz”",
+    async ({ route, path }) => {
+      h.auth = { ...h.auth, isAdmin: false };
+      await mount(route, path);
+      await waitFor(() => expect(saveButton()).toBeTruthy());
+      expect(saveButton()?.disabled).toBe(true);
     },
   );
 
@@ -776,16 +798,40 @@ describe("admin.settings.general - trzy sekcje w jednym panelu", () => {
     expect(lastSave("general")).not.toHaveProperty("admin_email");
   });
 
-  it("brak sekcji `contact_private` zapisuje wartości DOMYŚLNE, nie `undefined`", async () => {
-    // `undefined` w ładunku zostawiłoby kolumnę bez wartości i przy następnym
-    // odczycie panel pokazałby pustkę zamiast zera-wartości.
-    h.pending.add("contact_private");
-    await mount(GeneralRoute, "/admin/settings/general");
-    // Panel ogólny nie czeka na `contact_private` - główna sekcja wystarcza.
-    await waitFor(() => expect(saveButton()).toBeTruthy());
-    fireEvent.click(saveButton() as HTMLButtonElement);
-    await waitFor(() => expect(lastSave("contact_private")).toBeTruthy());
-    expect(lastSave("contact_private")).toEqual({ admin_email: "" });
+  it.each(["pending", "failing"] as const)(
+    "`contact_private` w stanie %s: pole znika, a zapis go NIE dotyka",
+    async (state) => {
+      // Ekran zapisywał wtedy pusty adres, czyli kasował ten z bazy przy
+      // zmianie zupełnie innego pola.
+      h[state].add("contact_private");
+      await mount(GeneralRoute, "/admin/settings/general");
+      await waitFor(() => expect(saveButton()).toBeTruthy());
+      expect(document.querySelector('input[type="email"]')).toBeNull();
+      expect(document.querySelector('[role="alert"]') !== null).toBe(state === "failing");
+      fireEvent.click(saveButton() as HTMLButtonElement);
+      await waitFor(() => expect(lastSave("general")).toBeTruthy());
+      expect(lastSave("contact_private")).toBeUndefined();
+    },
+  );
+
+  it("mówi, których pól serwis nie używa - i tylko o tych", async () => {
+    await mountGeneral();
+    const labels = [...document.querySelectorAll("p")]
+      .filter((p) => p.textContent?.includes("adminSettingsGuard.inert.field"))
+      .map((p) => p.parentElement?.parentElement?.textContent ?? "");
+    const inert = [
+      "siteIcon",
+      "siteLogo",
+      "siteUrl",
+      "adminEmail",
+      "siteLanguage",
+      "timezone",
+      "dateFormat",
+      "timeFormat",
+      "weekStart",
+    ];
+    expect(labels).toHaveLength(inert.length);
+    inert.forEach((key, index) => expect(labels[index]).toContain(`admin.general.${key}`));
   });
 
   it("logo z `theme_options` jest pokazywane jako ŹRÓDŁO POWIĄZANE, nie kopiowane", async () => {
@@ -1963,51 +2009,81 @@ describe("admin.settings.* - żadne pole panelu nie jest martwe", () => {
 });
 
 describe("admin.settings.seo - lista adresów podmiotu (`sameAs`)", () => {
-  it("odsiewa wpisy, które NIE SĄ adresami, i obcina spacje", async () => {
-    // `sameAs` w JSON-LD to lista profili organizacji. Wpis, który nie jest
-    // adresem, unieważnia cały blok danych strukturalnych - Google odrzuca go
-    // w całości, a nie tylko tę linię. Dlatego filtr jest po stronie panelu.
+  async function mountSameAs(): Promise<HTMLTextAreaElement> {
     await mount(SeoRoute, "/admin/settings/seo");
     await waitFor(() => expect(saveButton()).toBeTruthy());
     const area = Array.from(document.querySelectorAll<HTMLTextAreaElement>("textarea")).find(
       (element) => element.placeholder.startsWith("http"),
     );
     if (!area) throw new Error("test: brak pola listy adresów");
+    return area;
+  }
 
-    fireEvent.change(area, {
-      target: {
-        value: [
-          "  https://example.org/firma  ",
-          "to nie adres",
-          "",
-          "ftp://example.org/plik",
-          "HTTPS://EXAMPLE.ORG/DUZE",
-        ].join("\n"),
-      },
-    });
+  it("adres da się wpisać ZNAK PO ZNAKU, z nową linią na końcu", async () => {
+    // Filtr przy każdym znaku kasował „h", „ht", „htt"... - pole przyjmowało
+    // wyłącznie wklejony, gotowy adres.
+    const area = await mountSameAs();
+    const typed = "https://x.com/nes\n";
+    for (let length = 1; length <= typed.length; length += 1) {
+      fireEvent.change(area, { target: { value: typed.slice(0, length) } });
+      expect(area.value).toBe(typed.slice(0, length));
+    }
     fireEvent.click(saveButton() as HTMLButtonElement);
     await waitFor(() => expect(lastSave(SEO_SETTINGS_KEY)).toBeTruthy());
-    expect(lastSave(SEO_SETTINGS_KEY)?.organization_same_as).toEqual([
-      "https://example.org/firma",
-      "HTTPS://EXAMPLE.ORG/DUZE",
-    ]);
+    expect(lastSave(SEO_SETTINGS_KEY)?.organization_same_as).toEqual(["https://x.com/nes"]);
   });
 
-  it("ogranicza listę do DWUDZIESTU wpisów", async () => {
+  it("wpis, który NIE JEST adresem, blokuje zapis i jest wskazany przy polu", async () => {
+    // Niepełna linia wyłączała kiedyś całą konfigurację SEO, a panel mówił
+    // „Zapisano". Cicha wycinka też jest zła: administrator nie wie, że profil
+    // zniknął.
+    const area = await mountSameAs();
+    fireEvent.change(area, { target: { value: "https://example.org/firma\nhttps://" } });
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() =>
+      expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+        translateKey("adminSettingsGuard.seoForm.sameAsInvalid", { lines: "https://" }),
+      ),
+    );
+    expect(area.getAttribute("aria-invalid")).toBe("true");
+    expect(lastSave(SEO_SETTINGS_KEY)).toBeUndefined();
+
+    fireEvent.change(area, { target: { value: "  https://example.org/firma  \n\n" } });
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() => expect(lastSave(SEO_SETTINGS_KEY)).toBeTruthy());
+    expect(lastSave(SEO_SETTINGS_KEY)?.organization_same_as).toEqual(["https://example.org/firma"]);
+  });
+
+  it("więcej niż DWADZIEŚCIA wpisów to błąd przy polu, nie ciche obcięcie", async () => {
     // Blok danych strukturalnych rośnie w każdym dokumencie serwisu, więc
     // granica jest tu oszczędnością na każdej odsłonie, nie kaprysem.
-    await mount(SeoRoute, "/admin/settings/seo");
-    await waitFor(() => expect(saveButton()).toBeTruthy());
-    const area = Array.from(document.querySelectorAll<HTMLTextAreaElement>("textarea")).find(
-      (element) => element.placeholder.startsWith("http"),
-    );
-    if (!area) throw new Error("test: brak pola listy adresów");
+    const area = await mountSameAs();
     const many = Array.from({ length: 25 }, (_, index) => `https://example.org/${index}`);
     fireEvent.change(area, { target: { value: many.join("\n") } });
     fireEvent.click(saveButton() as HTMLButtonElement);
-    await waitFor(() => expect(lastSave(SEO_SETTINGS_KEY)).toBeTruthy());
-    const saved = lastSave(SEO_SETTINGS_KEY)?.organization_same_as;
-    expect(Array.isArray(saved) ? saved.length : 0).toBe(20);
+    await waitFor(() =>
+      expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+        translateKey("adminSettingsGuard.seoForm.sameAsTooMany", { limit: 20, count: 25 }),
+      ),
+    );
+    expect(lastSave(SEO_SETTINGS_KEY)).toBeUndefined();
+  });
+
+  it("liczba pozycji RSS wpisana jako „45” zapisuje 45, a liczba spoza zakresu nie wchodzi", async () => {
+    // Przycinanie przy każdym znaku: „4" -> 5, dopisane „5" -> 55.
+    await mountSameAs();
+    const count = document.querySelector<HTMLInputElement>('input[type="number"]');
+    if (!count) throw new Error("test: brak pola liczby pozycji RSS");
+    fireEvent.change(count, { target: { value: "4" } });
+    expect(count.value).toBe("4");
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() => expect(count.getAttribute("aria-invalid")).toBe("true"));
+    expect(lastSave(SEO_SETTINGS_KEY)).toBeUndefined();
+
+    fireEvent.change(count, { target: { value: "45" } });
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() => expect(lastSave(SEO_SETTINGS_KEY)?.rss_item_count).toBe(45));
   });
 
   it("lista z bazy renderuje się po JEDNYM adresie na linię", async () => {
@@ -2458,7 +2534,7 @@ describe("admin.settings.design - tokeny marki, kolory globalne, dodatkowe kolor
     // Panel wyglądu zapisuje DWA niezależne źródła. Render przed wczytaniem
     // któregokolwiek dałby szkic z pustką - i pierwszy zapis zdmuchnąłby całą
     // paletę serwisu.
-    h.designLoading = true;
+    h.designTokens = null;
     await renderRoute({
       route: DesignRoute,
       path: "/admin/settings/design",
@@ -2470,16 +2546,16 @@ describe("admin.settings.design - tokeny marki, kolory globalne, dodatkowe kolor
     expect(saveButton()).toBeUndefined();
   });
 
-  it("BRAK tokenów (jeszcze niezapisane) też trzyma panel na wczytywaniu", async () => {
+  it("NIEUDANY odczyt tokenów pokazuje błąd i nie daje zapisu", async () => {
     h.designTokens = null;
+    h.designFails = true;
     await renderRoute({
       route: DesignRoute,
       path: "/admin/settings/design",
       initialEntry: "/admin/settings/design",
     });
-    await waitFor(() =>
-      expect(document.body.textContent).toContain("adminAppearanceRoutes.loading"),
-    );
+    await waitFor(() => expect(document.querySelector('[role="alert"]')).toBeTruthy());
+    expect(saveButton()).toBeUndefined();
   });
 
   it("dwa wybieraki czcionek dostają BIEŻĄCĄ wartość i listę czcionek własnych", async () => {
@@ -2871,11 +2947,11 @@ describe("admin.settings.google-source - logo, urządzenia, podgląd", () => {
     act(() => onChange({ enabled: true, position: "top" }));
     fireEvent.click(saveButton() as HTMLButtonElement);
     await waitFor(() => expect(lastSave(GOOGLE_SOURCE_BADGE_SETTINGS_KEY)).toBeTruthy());
-    // Ostatnia sekcja w drzewie to telefon.
-    expect(lastSave(GOOGLE_SOURCE_BADGE_SETTINGS_KEY)?.mobile).toEqual({
-      enabled: true,
-      position: "top",
-    });
+    // Ostatnia sekcja w drzewie to telefon. Pola urządzenia, których zmiana nie
+    // niosła, zostają w szkicu (rebase w `useDraft`), a druga gałąź stoi.
+    const saved = lastSave(GOOGLE_SOURCE_BADGE_SETTINGS_KEY);
+    expect(saved?.mobile).toMatchObject({ enabled: true, position: "top" });
+    expect(saved?.desktop).toEqual(GOOGLE_SOURCE_BADGE_DEFAULTS.desktop);
   });
 
   it("PODGLĄD renderuje odznakę dla OBU urządzeń i dostaje niezapisany szkic", async () => {

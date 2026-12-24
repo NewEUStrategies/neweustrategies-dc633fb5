@@ -50,6 +50,11 @@ const h = vi.hoisted(() => ({
   refetch: vi.fn(),
   isPending: false,
   saved: [] as unknown[],
+  /** Wartość, od której wyszedł szkic - hak liczy względem niej zmiany. */
+  bases: [] as unknown[],
+  /** Rozmiary zapisane w tym czasie w innej karcie. */
+  savedElsewhere: {} as Record<string, number>,
+  canSave: true,
 }));
 
 vi.mock("@/hooks/useFontScaleAdmin", () => ({
@@ -62,9 +67,25 @@ vi.mock("@/hooks/useFontScaleAdmin", () => ({
     isFetching: h.isFetching,
     refetch: h.refetch,
   }),
-  useSaveFontScale: () => ({
-    mutate: (value: unknown) => h.saved.push(value),
+  useSaveFontScale: (base: unknown) => ({
+    mutate: (
+      value: Record<string, number>,
+      options: { onSuccess: (saved: Record<string, number>) => void },
+    ) => {
+      h.saved.push(value);
+      h.bases.push(base);
+      options.onSuccess({ ...value, ...h.savedElsewhere });
+    },
     isPending: h.isPending,
+  }),
+}));
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({
+    loading: false,
+    isAdmin: false,
+    isSuperAdmin: false,
+    roles: h.canSave ? ["editor"] : ["author"],
   }),
 }));
 
@@ -141,6 +162,9 @@ beforeEach(() => {
   h.refetch.mockReset();
   h.isPending = false;
   h.saved.length = 0;
+  h.bases.length = 0;
+  h.savedElsewhere = {};
+  h.canSave = true;
 });
 
 describe("rozmiary czcionek - nagłówek i wczytywanie", () => {
@@ -529,6 +553,24 @@ describe("rozmiary czcionek - reset i zapis", () => {
     expect(saveButton()).toHaveTextContent("Zapisywanie…");
     expect(saveButton()).toBeDisabled();
     expect(resetButton()).toBeDisabled();
+  });
+
+  it("po zapisie ekran pokazuje też rozmiar zmieniony w innej karcie, a kolejny zapis wychodzi od niego", () => {
+    h.data = { label: 14 };
+    setup();
+    h.savedElsewhere = { button: 15 };
+    fireEvent.change(sizeInput(LABEL.input), { target: { value: "16" } });
+    fireEvent.click(saveButton());
+
+    expect(sizeInput(LABEL.button).value).toBe("15");
+    fireEvent.click(saveButton());
+    expect(h.bases).toEqual([{ label: 14 }, { label: 14, input: 16, button: 15 }]);
+  });
+
+  it("autor nie dostaje czynnego „Zapisz”", () => {
+    h.canSave = false;
+    setup();
+    expect(saveButton()).toBeDisabled();
   });
 
   it("poza zapisem przyciski są aktywne", () => {

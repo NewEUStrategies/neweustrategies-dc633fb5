@@ -21,9 +21,9 @@
 //   2. GŁĘBOKIE SCALENIE PRZY ZAPISIE. Kilka paneli woła
 //      `useSettings("theme_options", <wąski kształt>)`. Zapis szkicu „jak leci"
 //      nadpisałby cały wiersz i zgubił rodzeństwo (`header`, `buttons`,
-//      `text_fields`). Zapis MUSI więc najpierw odczytać bieżący wiersz
-//      i scalić na nim - i to jest sprawdzane na kolejności ogniw, nie na
-//      wyniku.
+//      `text_fields`). Zapis MUSI więc najpierw odczytać bieżący wiersz,
+//      nanieść na niego tylko pola zmienione w formularzu i wysłać wynik
+//      z warunkiem na znacznik wiersza - inaczej cofałby cudze zmiany.
 //
 // PLUS: unieważnienie cache w DWÓCH miejscach (klucz sekcji i wspólna mapa
 // wszystkich ustawień), emisja zdarzenia dla podglądu na żywo, oraz ścieżki
@@ -33,7 +33,7 @@
 // - `deepMerge` ma własny test jednostkowy; tutaj dowodzimy, że hook go WOŁA
 //   i w którą stronę (domyślne pod spodem, dane z bazy na górze).
 // - RLS na `site_settings`: zapis jest ograniczony do administratora w obrębie
-//   najemcy, a `onConflict: "tenant_id,key"` domyka izolację po stronie bazy.
+//   najemcy; tutaj sprawdzamy tylko, co hook robi z odmową.
 //   To pgTAP (`rls_tenant_isolation_test.sql`, `security_hardening_rls_test.sql`).
 // - INTERFEJSU PANELI: `src/routes/__tests__/adminSettingsRoutes.test.tsx`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,6 +48,16 @@ const h = vi.hoisted(() => ({
   toastError: vi.fn(),
   /** Ile razy hook rozgłosił zmianę ustawień do podglądu na żywo. */
   liveSyncEmits: 0,
+  /** Ile razy zapis kazał serwerowi porzucić jego kopie ustawień. */
+  serverRefreshes: 0,
+  auth: { loading: false, isAdmin: true },
+}));
+
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => h.auth }));
+vi.mock("@/lib/admin/siteSettingsCache.functions", () => ({
+  refreshServerSettings: () => {
+    h.serverRefreshes += 1;
+  },
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -67,42 +77,13 @@ vi.mock("@/lib/builder/siteSettingsLiveSync", () => ({
   },
 }));
 
-import { fail, ok, supabaseFromStub } from "@/test/supabaseChain";
+import { supabaseFromStub } from "@/test/supabaseChain";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
 import { useDraft, useSettings, type SettingsRecord } from "@/lib/admin/useSettings";
 import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
 
-/** Zapisane operacje zapisu: klucz + scalona wartość. */
-let upserts: { key: string; value: unknown; options: unknown }[] = [];
-/** Zawartość tabeli `site_settings` widziana przez atrapę, per klucz. */
-let rows: Record<string, unknown> = {};
-/** Gdy ustawione, odczyt (SELECT) pada tym komunikatem. */
-let readError: string | null = null;
-/**
- * Gdy nie jest `null`, zapis (UPSERT) pada tym komunikatem. PUSTY łańcuch jest
- * osobnym, sensownym przypadkiem (błąd bez `message`), więc rozróżnienie musi
- * iść przez `!== null`, a nie przez prawdziwość - inaczej test „błąd bez
- * komunikatu" przechodziłby ścieżką powodzenia.
- */
-let writeError: string | null = null;
-
-function wireDb(): void {
-  h.db?.setResponse("site_settings", (chain: RecordedChain) => {
-    if (chain.has("upsert")) {
-      const payload = chain.argsOf("upsert")?.[0];
-      const options = chain.argsOf("upsert")?.[1];
-      if (writeError !== null) return fail(writeError);
-      if (payload && typeof payload === "object" && "key" in payload) {
-        const record = payload as { key: string; value: unknown };
-        upserts.push({ key: record.key, value: record.value, options });
-        rows[record.key] = record.value;
-      }
-      return ok(null);
-    }
-    if (readError) return fail(readError);
-    const key = String(chain.argsOf("eq")?.[1] ?? "");
-    return ok(key in rows ? { value: rows[key] } : null);
-  });
-}
+/** Tabela `site_settings` w pamięci - zapis warunkowy jak w PostgREST. */
+let db: SiteSettingsTable = siteSettingsTable();
 
 function wrapper(client: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -141,7 +122,9 @@ const NESTED_DEFAULTS: NestedShape = {
 
 /** Ogniwa odczytu (SELECT) w kolejności wywołań - do asercji o kolejności. */
 function readChains(): RecordedChain[] {
-  return (h.db?.chainsFor("site_settings") ?? []).filter((chain) => !chain.has("upsert"));
+  return (h.db?.chainsFor("site_settings") ?? []).filter(
+    (chain) => !chain.has("update") && !chain.has("insert"),
+  );
 }
 
 beforeEach(() => {
@@ -149,11 +132,10 @@ beforeEach(() => {
   h.toastSuccess.mockReset();
   h.toastError.mockReset();
   h.liveSyncEmits = 0;
-  upserts = [];
-  rows = {};
-  readError = null;
-  writeError = null;
-  wireDb();
+  h.serverRefreshes = 0;
+  h.auth = { loading: false, isAdmin: true };
+  db = siteSettingsTable();
+  h.db.setResponse("site_settings", db.respond);
 });
 
 // ---------------------------------------------------------------------------
@@ -190,7 +172,7 @@ describe("useSettings - odczyt sekcji ustawień", () => {
     // TO JEST TEN DEFEKT, o którym mówi komentarz w kodzie: `{...defaults,
     // ...row}` zostawiłby `header` bez `sticky`, a panel czytający
     // `header.sticky` dostałby `undefined` i wywalił cały widok ustawień.
-    rows.sekcja = { header: { search: false } };
+    db.put("sekcja", { header: { search: false } });
     const { result } = mount();
     await waitFor(() =>
       expect(result.current.query.data?.header).toEqual({
@@ -213,7 +195,7 @@ describe("useSettings - odczyt sekcji ustawień", () => {
       // zamiast `value ?? default`. Administrator ustawia limit na 0 albo
       // czyści tytuł, zapisuje - i po odświeżeniu widzi starą wartość, bez
       // żadnego komunikatu o odrzuceniu.
-      rows.sekcja = stored;
+      db.put("sekcja", stored);
       const { result } = mount();
       await waitFor(() => expect(result.current.query.data).toBeTruthy());
       const data = result.current.query.data;
@@ -232,7 +214,7 @@ describe("useSettings - odczyt sekcji ustawień", () => {
     // Wiersz o nieznanym kształcie (ręczna edycja, migracja, inna wersja
     // aplikacji) NIE MOŻE wywalić panelu ustawień - to jedyny ekran, z którego
     // da się ten wiersz naprawić.
-    rows.sekcja = stored;
+    db.put("sekcja", stored);
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
     expect(result.current.query.data).toEqual(NESTED_DEFAULTS);
@@ -241,7 +223,7 @@ describe("useSettings - odczyt sekcji ustawień", () => {
   it("nadwyżkowe klucze z bazy ZOSTAJĄ - panel nie kasuje tego, czego nie zna", async () => {
     // Klucz dodany nowszą wersją aplikacji nie może zniknąć, bo administrator
     // na starszej wersji otworzył panel.
-    rows.sekcja = { title: "Z bazy", nieznane_pole: "zostaw mnie" };
+    db.put("sekcja", { title: "Z bazy", nieznane_pole: "zostaw mnie" });
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data?.title).toBe("Z bazy"));
     expect(result.current.query.data?.nieznane_pole).toBe("zostaw mnie");
@@ -250,15 +232,15 @@ describe("useSettings - odczyt sekcji ustawień", () => {
   it("AWARIA odczytu jest BŁĘDEM zapytania - panel musi ją pokazać", async () => {
     // Odwrotnie niż na stronie publicznej: administrator, który widzi wartości
     // domyślne po awarii, zapisze je i NADPISZE realną konfigurację serwisu.
-    readError = "permission denied for table site_settings";
+    db.readError = "permission denied for table site_settings";
     const { result } = mount();
     await waitFor(() => expect(result.current.query.isError).toBe(true));
     expect(result.current.query.data).toBeUndefined();
   });
 
   it("klucz cache jest ZAWĘŻONY do sekcji - dwa panele nie dzielą wpisu", async () => {
-    rows.pierwsza = { title: "Pierwsza" };
-    rows.druga = { title: "Druga" };
+    db.put("pierwsza", { title: "Pierwsza" });
+    db.put("druga", { title: "Druga" });
     const client = newClient();
     const first = renderHook(() => useSettings<NestedShape>("pierwsza", NESTED_DEFAULTS), {
       wrapper: wrapper(client),
@@ -288,14 +270,14 @@ describe("useSettings - zapis sekcji ustawień", () => {
     // Kolejność jest tu regułą: bez ponownego odczytu wąski szkic nadpisałby
     // gałęzie, których panel nie pokazuje. Asercja na LICZBIE odczytów, bo to
     // ona odróżnia scalenie od nadpisania.
-    rows.sekcja = { title: "Z bazy", header: { search: false, sticky: true } };
+    db.put("sekcja", { title: "Z bazy", header: { search: false, sticky: true } });
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
     const readsBefore = readChains().length;
 
     await result.current.save.mutateAsync({ ...NESTED_DEFAULTS, title: "Nowy tytuł" });
     expect(readChains().length).toBe(readsBefore + 1);
-    expect(upserts).toHaveLength(1);
+    expect(db.writes).toHaveLength(1);
   });
 
   it("SCALENIE zachowuje gałęzie, których szkic nie niesie", async () => {
@@ -303,11 +285,11 @@ describe("useSettings - zapis sekcji ustawień", () => {
     // w WĄSKIM kształcie. Bez scalenia zapis z panelu ogólnego zdmuchnąłby
     // `buttons` ustawione w panelu wyglądu - i nikt by tego nie zauważył do
     // najbliższego renderu strony publicznej.
-    rows.theme_options = {
+    db.put("theme_options", {
       logo: { main: "https://example.org/logo.svg" },
       buttons: { radius: 8 },
       text_fields: { variant: "floating" },
-    };
+    });
     interface NarrowLogo extends SettingsRecord {
       logo: { main: string };
     }
@@ -319,7 +301,7 @@ describe("useSettings - zapis sekcji ustawień", () => {
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
 
     await result.current.save.mutateAsync({ logo: { main: "https://example.org/nowe.svg" } });
-    const saved = upserts[0].value;
+    const saved = db.writes[0].value;
     expect(saved).toMatchObject({
       logo: { main: "https://example.org/nowe.svg" },
       buttons: { radius: 8 },
@@ -328,17 +310,17 @@ describe("useSettings - zapis sekcji ustawień", () => {
   });
 
   it("szkic WYGRYWA nad wartością w bazie - to on jest decyzją administratora", async () => {
-    rows.sekcja = { title: "Stary", count: 5 };
+    db.put("sekcja", { title: "Stary", count: 5 });
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
     await result.current.save.mutateAsync({ ...NESTED_DEFAULTS, title: "Nowy", count: 7 });
-    expect(upserts[0].value).toMatchObject({ title: "Nowy", count: 7 });
+    expect(db.writes[0].value).toMatchObject({ title: "Nowy", count: 7 });
   });
 
   it("wartość FAŁSZYWA w szkicu też wygrywa - zero i pustka są decyzją", async () => {
     // Gdyby scalanie traktowało `0`/`""` jako „brak", administrator nie mógłby
     // wyłączyć limitu ani wyczyścić pola tekstowego.
-    rows.sekcja = { title: "Stary", count: 5, enabled: true };
+    db.put("sekcja", { title: "Stary", count: 5, enabled: true });
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
     await result.current.save.mutateAsync({
@@ -347,7 +329,7 @@ describe("useSettings - zapis sekcji ustawień", () => {
       count: 0,
       enabled: false,
     });
-    expect(upserts[0].value).toMatchObject({ title: "", count: 0, enabled: false });
+    expect(db.writes[0].value).toMatchObject({ title: "", count: 0, enabled: false });
   });
 
   it.each([
@@ -358,21 +340,137 @@ describe("useSettings - zapis sekcji ustawień", () => {
   ])("zapis na wierszu NIEPRAWIDŁOWYM ($label) startuje od pustej podstawy", async ({ stored }) => {
     // Zamiast rzucać, zapis traktuje niepoprawny wiersz jako pusty - inaczej
     // jedna ręczna edycja jsonb blokowałaby panel na zawsze.
-    if (stored !== undefined) rows.sekcja = stored;
+    if (stored !== undefined) db.put("sekcja", stored);
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
     await result.current.save.mutateAsync({ ...NESTED_DEFAULTS, title: "Naprawione" });
-    expect(upserts[0].value).toMatchObject({ title: "Naprawione" });
+    expect(db.writes[0].value).toMatchObject({ title: "Naprawione" });
   });
 
-  it("zapis idzie z `onConflict` po NAJEMCY i kluczu - inaczej sekcje by się mieszały", async () => {
-    // `site_settings` ma klucz złożony (najemca + klucz sekcji). `onConflict`
-    // tylko po `key` scalałby konfiguracje różnych najemców w jeden wiersz.
+  it("istniejący wiersz zapisuje WARUNKOWO: klucz sekcji i znacznik z odczytu", async () => {
+    // Bez filtra na `updated_at` zapis przykryłby to, co ktoś inny zapisał
+    // między odczytem a wysłaniem. Najemcy pilnuje RLS, nie filtr z klienta.
+    db.put("sekcja", { title: "Z bazy" });
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
-    await result.current.save.mutateAsync(NESTED_DEFAULTS);
-    expect(upserts[0].options).toEqual({ onConflict: "tenant_id,key" });
-    expect(upserts[0].key).toBe("sekcja");
+    await result.current.save.mutateAsync({ ...NESTED_DEFAULTS, title: "Nowy" });
+    const write = h.db?.chainsFor("site_settings").find((chain) => chain.has("update"));
+    expect(write?.calls.filter((call) => call.method === "eq").map((call) => call.args)).toEqual([
+      ["key", "sekcja"],
+      ["updated_at", expect.any(String)],
+    ]);
+    expect(Object.keys(write?.argsOf("update")?.[0] as object)).toEqual(["value"]);
+  });
+
+  it("drugi ekran tego samego wiersza NIE COFA zmiany, której nie dotykał", async () => {
+    // Dowód z audytu: styl paska zapisany w Kolorach wracał do `style-1` po
+    // „Zapisz" w sekcji Przyciski, bo szkic niósł wartość sprzed zmiany.
+    db.put("theme_options", { sidebars: { style: "style-1" }, buttons: { radius: 8 } });
+    interface Options extends SettingsRecord {
+      sidebars: { style: string };
+      buttons: { radius: number };
+    }
+    const defaults: Options = { sidebars: { style: "style-1" }, buttons: { radius: 4 } };
+    const { result } = renderHook(() => useSettings<Options>("theme_options", defaults), {
+      wrapper: wrapper(newClient()),
+    });
+    await waitFor(() => expect(result.current.query.data).toBeTruthy());
+    const draft = result.current.query.data as Options;
+
+    db.put("theme_options", { sidebars: { style: "style-3" }, buttons: { radius: 8 } });
+    await result.current.save.mutateAsync({ ...draft, buttons: { radius: 12 } });
+
+    expect(db.value("theme_options")).toEqual({
+      sidebars: { style: "style-3" },
+      buttons: { radius: 12 },
+    });
+  });
+
+  it("dwie karty, dwa różne pola: zostają OBIE zmiany, także przy wyścigu", async () => {
+    // Drugi zapis wpada dokładnie między odczyt a UPDATE pierwszego.
+    db.put("sekcja", { ...NESTED_DEFAULTS });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.query.data).toBeTruthy());
+    db.beforeWrite = () => db.put("sekcja", { ...NESTED_DEFAULTS, title: "Z drugiej karty" });
+
+    await result.current.save.mutateAsync({ ...NESTED_DEFAULTS, count: 3 });
+
+    expect(db.value("sekcja")).toEqual({
+      ...NESTED_DEFAULTS,
+      title: "Z drugiej karty",
+      count: 3,
+    });
+    expect(h.toastSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("wiersz założony w tej samej chwili przez kogoś innego nie gubi żadnej zmiany", async () => {
+    const { result } = mount();
+    await waitFor(() => expect(result.current.query.data).toBeTruthy());
+    db.beforeWrite = () => db.put("sekcja", { title: "Pierwszy" });
+    await result.current.save.mutateAsync({ ...NESTED_DEFAULTS, count: 3 });
+    expect(db.value("sekcja")).toMatchObject({ title: "Pierwszy", count: 3 });
+  });
+
+  it("ZERO zapisanych wierszy to błąd uprawnień, nie „Zapisano”", async () => {
+    // RLS odfiltrowuje UPDATE bez błędu - PostgREST oddaje pustą listę.
+    db.put("sekcja", { title: "Z bazy" });
+    db.denied = true;
+    const { result } = mount();
+    await waitFor(() => expect(result.current.query.data).toBeTruthy());
+    await expect(
+      result.current.save.mutateAsync({ ...NESTED_DEFAULTS, title: "Nowy" }),
+    ).rejects.toThrow(/rola nie pozwala/);
+    expect(h.toastSuccess).not.toHaveBeenCalled();
+    expect(db.value("sekcja")).toEqual({ title: "Z bazy" });
+  });
+
+  it("odmowa przy pierwszym zapisie sekcji też mówi o roli, nie surowym tekstem bazy", async () => {
+    db.denied = true;
+    const { result } = mount();
+    await waitFor(() => expect(result.current.query.data).toBeTruthy());
+    await expect(result.current.save.mutateAsync(NESTED_DEFAULTS)).rejects.toThrow(
+      /rola nie pozwala/,
+    );
+  });
+
+  it("redaktor nie wysyła zapisu wcale - `site_settings` zapisuje tylko administrator", async () => {
+    h.auth = { loading: false, isAdmin: false };
+    const { result } = mount();
+    await waitFor(() => expect(result.current.query.data).toBeTruthy());
+    const chainsBefore = h.db?.chainsFor("site_settings").length;
+    await expect(result.current.save.mutateAsync(NESTED_DEFAULTS)).rejects.toThrow(
+      /rola nie pozwala/,
+    );
+    expect(h.db?.chainsFor("site_settings").length).toBe(chainsBefore);
+  });
+
+  it("zapis po NIEUDANYM odczycie jest zablokowany - domyślne nie wchodzą do bazy", async () => {
+    db.put("sekcja", { title: "Realna konfiguracja" });
+    db.readError = "statement timeout";
+    const { result } = mount();
+    await waitFor(() => expect(result.current.query.isError).toBe(true));
+    db.readError = null;
+    await expect(result.current.save.mutateAsync(NESTED_DEFAULTS)).rejects.toThrow(
+      /nie są jeszcze wczytane/,
+    );
+    expect(db.writes).toHaveLength(0);
+  });
+
+  it("powrót na ekran czyta bazę, nie wpis w cache sprzed wyjścia", async () => {
+    db.put("sekcja", { title: "Stary" });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } },
+    });
+    const first = renderHook(() => useSettings<NestedShape>("sekcja", NESTED_DEFAULTS), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(first.result.current.query.data?.title).toBe("Stary"));
+    first.unmount();
+    db.put("sekcja", { title: "Nowy" });
+    const second = renderHook(() => useSettings<NestedShape>("sekcja", NESTED_DEFAULTS), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(second.result.current.query.data?.title).toBe("Nowy"));
   });
 
   it("powodzenie AKTUALIZUJE cache sekcji i wspólną mapę ustawień", async () => {
@@ -419,6 +517,8 @@ describe("useSettings - zapis sekcji ustawień", () => {
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
     await result.current.save.mutateAsync(NESTED_DEFAULTS);
     expect(h.liveSyncEmits).toBe(1);
+    // Bez tego F5 dostaje poprzednią konfigurację z pamięci SSR.
+    expect(h.serverRefreshes).toBe(1);
     expect(h.toastSuccess).toHaveBeenCalledTimes(1);
   });
 
@@ -427,11 +527,11 @@ describe("useSettings - zapis sekcji ustawień", () => {
     // jest błąd niż cicha utrata gałęzi, których panel nie pokazuje.
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
-    readError = "statement timeout";
+    db.readError = "statement timeout";
     await expect(result.current.save.mutateAsync(NESTED_DEFAULTS)).rejects.toThrow(
       "statement timeout",
     );
-    expect(upserts).toHaveLength(0);
+    expect(db.writes).toHaveLength(0);
     expect(h.toastSuccess).not.toHaveBeenCalled();
     expect(h.liveSyncEmits).toBe(0);
   });
@@ -439,7 +539,7 @@ describe("useSettings - zapis sekcji ustawień", () => {
   it("AWARIA ZAPISU pokazuje komunikat i NIE rozgłasza zmiany", async () => {
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
-    writeError = "permission denied for table site_settings";
+    db.writeError = "permission denied for table site_settings";
     await expect(result.current.save.mutateAsync(NESTED_DEFAULTS)).rejects.toThrow(
       /permission denied/,
     );
@@ -453,7 +553,7 @@ describe("useSettings - zapis sekcji ustawień", () => {
     // zapis się udał.
     const { result } = mount();
     await waitFor(() => expect(result.current.query.data).toBeTruthy());
-    writeError = "";
+    db.writeError = "";
     await expect(result.current.save.mutateAsync(NESTED_DEFAULTS)).rejects.toThrow();
     expect(h.toastError).toHaveBeenCalledWith("Błąd zapisu");
   });
@@ -476,7 +576,7 @@ describe("useSettings - zapis sekcji ustawień", () => {
     expect(result.current.save.isPending).toBe(false);
     await result.current.save.mutateAsync(NESTED_DEFAULTS);
     await waitFor(() => expect(result.current.save.isPending).toBe(false));
-    expect(upserts).toHaveLength(1);
+    expect(db.writes).toHaveLength(1);
   });
 });
 
@@ -490,11 +590,12 @@ describe("useDraft - lokalna wersja robocza panelu", () => {
     expect(result.current[0]).toBeNull();
   });
 
-  it("przyjmuje wczytane dane RAZ - i nie nadpisuje ich przy kolejnym renderze", () => {
+  it("nowszy odczyt odświeża pola NIETKNIĘTE, a edycji administratora nie rusza", () => {
     // Autozapis w panelach ustawień byłby błędem: zmiana kolorów albo bannera
-    // działa natychmiast na produkcji. Szkic jest lokalny, a przyjęcie danych
-    // musi być JEDNORAZOWE - inaczej odświeżenie zapytania w tle wymazywałoby
-    // niezapisane zmiany administratora w połowie edycji.
+    // działa natychmiast na produkcji. Szkic jest lokalny i odczyt w tle nie
+    // może wymazać niezapisanych zmian w połowie edycji. Pola, których nikt tu
+    // nie ruszył, idą za bazą - inaczej formularz pokazywałby (i zapisywał)
+    // stan sprzed zmian zrobionych w drugiej karcie.
     const { result, rerender } = renderHook(
       ({ loaded }: { loaded: NestedShape | undefined }) => useDraft<NestedShape>(loaded),
       { initialProps: { loaded: undefined as NestedShape | undefined } },
@@ -504,20 +605,25 @@ describe("useDraft - lokalna wersja robocza panelu", () => {
     rerender({ loaded: NESTED_DEFAULTS });
     expect(result.current[0]).toEqual(NESTED_DEFAULTS);
 
-    // Świeży odczyt z bazy NIE MOŻE zdmuchnąć edycji.
-    const edited = { ...NESTED_DEFAULTS, title: "Edytowane" };
-    act(() => result.current[1](edited));
-    rerender({ loaded: { ...NESTED_DEFAULTS, title: "Inny z bazy" } });
-    expect(result.current[0]).toEqual(edited);
+    act(() => result.current[1]({ ...NESTED_DEFAULTS, title: "Edytowane" }));
+    rerender({ loaded: { ...NESTED_DEFAULTS, title: "Inny z bazy", count: 77 } });
+    expect(result.current[0]).toEqual({ ...NESTED_DEFAULTS, title: "Edytowane", count: 77 });
+  });
+
+  it("szkic bez edycji idzie za świeżym odczytem (wpis z cache tylko na chwilę)", () => {
+    const { result, rerender } = renderHook(
+      ({ loaded }: { loaded: NestedShape | undefined }) => useDraft<NestedShape>(loaded),
+      { initialProps: { loaded: NESTED_DEFAULTS as NestedShape | undefined } },
+    );
+    rerender({ loaded: { ...NESTED_DEFAULTS, title: "Świeże z bazy" } });
+    expect(result.current[0]?.title).toBe("Świeże z bazy");
   });
 
   it("ustawienie szkicu na `null` PORZUCA zmiany i przywraca stan wczytany", () => {
     // To jest droga „porzuć zmiany". Uwaga na kolejność: efekt reaguje na
     // wyzerowanie szkicu NATYCHMIAST i przyjmuje wartość, która jest wczytana
-    // W TEJ CHWILI - nie czeka na kolejny odczyt z bazy. Zapisujemy to jako
-    // umowę, bo od niej zależy, czy „anuluj" pokazuje stan sprzed edycji
-    // (tak jest) albo stan świeżo pobrany (tak NIE jest).
-    const { result, rerender } = renderHook(
+    // W TEJ CHWILI - nie czeka na kolejny odczyt z bazy.
+    const { result } = renderHook(
       ({ loaded }: { loaded: NestedShape | undefined }) => useDraft<NestedShape>(loaded),
       { initialProps: { loaded: NESTED_DEFAULTS as NestedShape | undefined } },
     );
@@ -525,10 +631,6 @@ describe("useDraft - lokalna wersja robocza panelu", () => {
     expect(result.current[0]?.title).toBe("Edytowane");
 
     act(() => result.current[1](null));
-    expect(result.current[0]?.title).toBe("Domyślny tytuł");
-
-    // Świeższy odczyt z bazy PO porzuceniu zmian już szkicu nie rusza.
-    rerender({ loaded: { ...NESTED_DEFAULTS, title: "Świeże z bazy" } });
     expect(result.current[0]?.title).toBe("Domyślny tytuł");
   });
 

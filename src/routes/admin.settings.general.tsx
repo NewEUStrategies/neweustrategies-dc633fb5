@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Text, Select, SaveBar } from "@/components/admin/settings/fields";
+import { InertSettingNotice } from "@/components/admin/settings/InertSettingNotice";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Select } from "@/components/admin/settings/fields";
 import { LinkedSourceHeader, LinkedImagePreview } from "@/components/admin/settings/LinkedSource";
 
 type ThemeLogo = {
@@ -58,11 +61,9 @@ function GeneralSettings() {
   const [draft, setDraft] = useDraft(query.data);
   const [contactDraft, setContactDraft] = useDraft(contact.query.data);
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const set = <K extends keyof General>(k: K, v: General[K]) => setDraft({ ...draft, [k]: v });
-  const setContact = <K extends keyof ContactPrivate>(k: K, v: ContactPrivate[K]) =>
-    setContactDraft({ ...(contactDraft ?? CONTACT_DEFAULTS), [k]: v });
 
   return (
     <div>
@@ -87,6 +88,7 @@ function GeneralSettings() {
           onChange={(e) => set("site_icon_url", e.target.value)}
           placeholder={themeLogo.bookmark_ios || "https://…"}
         />
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.siteLogo")}>
         <LinkedSourceHeader
@@ -101,6 +103,7 @@ function GeneralSettings() {
           onChange={(e) => set("site_logo_url", e.target.value)}
           placeholder={themeLogo.main || "https://…"}
         />
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.siteUrl")}>
         <Text
@@ -108,13 +111,19 @@ function GeneralSettings() {
           onChange={(e) => set("site_url", e.target.value)}
           placeholder="https://example.com"
         />
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.adminEmail")}>
-        <Text
-          type="email"
-          value={contactDraft?.admin_email ?? ""}
-          onChange={(e) => setContact("admin_email", e.target.value)}
-        />
+        {contactDraft ? (
+          <Text
+            type="email"
+            value={contactDraft.admin_email}
+            onChange={(e) => setContactDraft({ ...contactDraft, admin_email: e.target.value })}
+          />
+        ) : (
+          <SettingsLoadState reads={[contact.query]} />
+        )}
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.siteLanguage")}>
         <Select
@@ -124,6 +133,7 @@ function GeneralSettings() {
           <option value="pl">Polski</option>
           <option value="en">English</option>
         </Select>
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.timezone")}>
         <Text
@@ -131,6 +141,7 @@ function GeneralSettings() {
           onChange={(e) => set("timezone", e.target.value)}
           placeholder="Europe/Warsaw"
         />
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.dateFormat")} hint={t("admin.general.dateFormatHint")}>
         <Text
@@ -138,6 +149,7 @@ function GeneralSettings() {
           onChange={(e) => set("date_format", e.target.value)}
           className="w-40"
         />
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.timeFormat")}>
         <Text
@@ -145,6 +157,7 @@ function GeneralSettings() {
           onChange={(e) => set("time_format", e.target.value)}
           className="w-40"
         />
+        <InertSettingNotice />
       </Field>
       <Field label={t("admin.general.weekStart")}>
         <Select
@@ -154,13 +167,15 @@ function GeneralSettings() {
           <option value="1">{t("admin.general.monday")}</option>
           <option value="0">{t("admin.general.sunday")}</option>
         </Select>
+        <InertSettingNotice />
       </Field>
 
-      <SaveBar
+      <SettingsSaveBar
         saving={save.isPending || contact.save.isPending}
         onSave={() => {
           save.mutate(draft);
-          contact.save.mutate(contactDraft ?? CONTACT_DEFAULTS);
+          // Bez odczytu nie ma czego zapisać: pusty adres skasowałby ten z bazy.
+          if (contactDraft) contact.save.mutate(contactDraft);
         }}
       />
     </div>

@@ -15,7 +15,7 @@
 //   2. AWARIA ODCZYTU NIE UDAJE PUSTKI. Panel po nieudanym odczycie pokazujący
 //      domyślne zaprasza administratora do zapisania ich NA WIERZCH wartości,
 //      których nie zdołał przeczytać. To zapis nieodwracalny i to jest jedyny
-//      powód, dla którego `useAuthSettingsQuery` istnieje osobno.
+//      powód, dla którego `useAdminAuthSettings` istnieje osobno.
 //   3. ODMOWA ZOSTAWIA WERSJĘ ROBOCZĄ BEZ ZMIAN i nie puka do bazy. Zapis
 //      odrzucony przed zapytaniem nie może wyglądać jak wykonany.
 //   4. PAYLOAD ZAPISU, nie DOM. Asercja idzie na obiekcie przekazanym do
@@ -58,6 +58,7 @@ const h = vi.hoisted(() => ({
   /** Błąd, którym mutacja ma odpowiedzieć (`null` = sukces). */
   saveError: null as unknown,
   savePending: false,
+  refetch: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   adminSaved: vi.fn(() => "adminToast.saved"),
@@ -79,21 +80,22 @@ vi.mock("@/hooks/useAuth", () => ({
     session: {},
   }),
 }));
-vi.mock("@/hooks/useAuthSettings", async () => {
+vi.mock("@/hooks/useAuthSettingsAdmin", async () => {
   const { AUTH_DEFAULTS } = await import("@/lib/authSettings");
   return {
-    useAuthSettingsQuery: () => ({
-      settings: h.query.settings ?? AUTH_DEFAULTS,
-      isPending: h.query.isPending,
-      isError: h.query.isError,
-      isConfigured: h.query.isConfigured,
-    }),
-    useSaveAuthSettings: () => ({
-      mutateAsync: (value: AuthSettings) => {
+    useAdminAuthSettings: () => ({
+      query: {
+        data:
+          h.query.isPending || h.query.isError ? undefined : (h.query.settings ?? AUTH_DEFAULTS),
+        isError: h.query.isError,
+        isFetching: false,
+        refetch: h.refetch,
+      },
+      save: (value: AuthSettings) => {
         h.savePayloads.push(value);
         return h.saveError === null ? Promise.resolve() : Promise.reject(h.saveError);
       },
-      isPending: h.savePending,
+      isSaving: h.savePending,
     }),
   };
 });
@@ -172,7 +174,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.isSuperAdmin = true;
   h.authLoading = false;
-  h.query = { settings: null, isPending: false, isError: false, isConfigured: true };
+  h.query = { settings: null, isPending: false, isError: false };
   h.savePayloads = [];
   h.saveError = null;
   h.savePending = false;
@@ -219,22 +221,25 @@ describe("dostęp do panelu", () => {
 
 describe("awaria odczytu kontra brak ustawień", () => {
   it("awaria odczytu pokazuje komunikat i UKRYWA formularz", async () => {
-    h.query = { settings: null, isPending: false, isError: true, isConfigured: false };
+    h.query = { settings: null, isPending: false, isError: true };
     await mount();
     expect(screen.getByRole("alert").textContent).toBe("adminLoginSettings.loadFailed");
     // To jest cała treść tego testu: nie ma czym zapisać, więc nie ma przycisku.
     expect(screen.queryByText("adminLoginSettings.saveChanges")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(h.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("oczekiwanie na odczyt nie renderuje formularza wypełnionego domyślnymi", async () => {
-    h.query = { settings: null, isPending: true, isError: false, isConfigured: false };
+    h.query = { settings: null, isPending: true, isError: false };
     await mount();
     expect(screen.queryByText("adminLoginSettings.saveChanges")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("brak ustawień w bazie renderuje formularz z domyślnymi - to nie awaria", async () => {
-    h.query = { settings: null, isPending: false, isError: false, isConfigured: false };
+    h.query = { settings: null, isPending: false, isError: false };
     await mount();
     expect(saveButton()).toBeTruthy();
     expect(screen.queryByText("adminLoginSettings.loadFailed")).toBeNull();
@@ -247,7 +252,6 @@ describe("zapis: odmowa przed zapytaniem", () => {
       settings: { ...AUTH_DEFAULTS, logged_in_redirect_url: "/login" },
       isPending: false,
       isError: false,
-      isConfigured: true,
     };
     await mount();
     fireEvent.click(saveButton());
@@ -264,7 +268,6 @@ describe("zapis: odmowa przed zapytaniem", () => {
       settings: { ...AUTH_DEFAULTS, logged_in_redirect_url: "/login" },
       isPending: false,
       isError: false,
-      isConfigured: true,
     };
     await mount();
     const input = screen.getAllByPlaceholderText("/")[0];
@@ -393,7 +396,6 @@ describe("reset do domyślnych", () => {
       settings: { ...AUTH_DEFAULTS, hero_title_pl: "Zapisane" },
       isPending: false,
       isError: false,
-      isConfigured: true,
     };
     await mount();
     const pl = screen.getByLabelText("adminLoginSettings.heroTitle (PL)");

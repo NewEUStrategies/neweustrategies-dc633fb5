@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect } from "vitest";
 import { clearSocialDefaults, rememberSocialDefaults } from "@/lib/seo/socialDefaults";
+import { rememberIndexingBlocked } from "@/lib/seo/brandDefaults";
 import { auditBrandSeo } from "@/lib/seo/brandAudit";
 import {
   defaultSocialImage,
@@ -22,6 +23,35 @@ import {
 
 const find = (meta: Array<Record<string, string>>, key: string, val: string) =>
   meta.find((m) => m[key] === val);
+
+describe("serwis ukryty przed wyszukiwarkami", () => {
+  afterEach(() => rememberIndexingBlocked("https://nes.eu", false));
+  const robotsOf = (meta: Array<Record<string, string>>) =>
+    meta.filter((m) => m.name === "robots").map((m) => m.content);
+  const page = {
+    url: "https://nes.eu/a",
+    lang: "pl",
+    type: "website",
+    title: "T",
+    description: "D",
+    robots: "index, follow",
+  } as const;
+
+  it("strona nie wpuszcza się sama, a trasy bez własnego robots dziedziczą zakaz z korzenia", () => {
+    rememberIndexingBlocked("https://nes.eu", true);
+    expect(robotsOf(buildContentHead(page).meta)).toEqual(["noindex, nofollow"]);
+    expect(robotsOf(buildRootHead("pl", "https://nes.eu"))).toEqual(["noindex, nofollow"]);
+    // Inny host tego samego isolate zostaje w indeksie.
+    expect(robotsOf(buildContentHead({ ...page, url: "https://b.eu/a" }).meta)).toEqual([
+      "index, follow",
+    ]);
+  });
+
+  it("domyślnie nic się nie zmienia", () => {
+    expect(robotsOf(buildContentHead(page).meta)).toEqual(["index, follow"]);
+    expect(robotsOf(buildRootHead("pl", "https://nes.eu"))).toEqual([]);
+  });
+});
 
 describe("splitUrl", () => {
   it("extracts origin + path and drops query/hash", () => {

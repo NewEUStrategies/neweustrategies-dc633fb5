@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
   rows: [] as Array<{ id: string; slug: string; domain: string | null; is_default: boolean }>,
   seoSettings: null as unknown,
   settingsThrows: false,
+  /** Wiersze „Czytanie" per najemca. */
+  reading: {} as Record<string, unknown>,
+  readingThrows: false,
   /**
    * Opublikowane wpisy najemcy - materiał decyzji o news-sitemapie
    * (`loadNewsSitemapEntries` -> `planNewsSitemap`). Domyślnie jeden artykuł,
@@ -41,6 +44,10 @@ vi.mock("@/lib/server/publishedContent.server", () => ({
   fetchSeoSettingsValue: async () => {
     if (state.settingsThrows) throw new Error("db down");
     return state.seoSettings;
+  },
+  fetchReadingSettingsValue: async (tenantId: string) => {
+    if (state.readingThrows) throw new Error("db down");
+    return state.reading[tenantId] ?? null;
   },
   fetchPublishedPosts: () => {
     // Prawdziwy czytnik jest `resilient`: awaria bazy wraca jako `[]`, nie jako
@@ -79,6 +86,8 @@ beforeEach(() => {
   state.rows = [NES, TENANT_B];
   state.seoSettings = null;
   state.settingsThrows = false;
+  state.reading = {};
+  state.readingThrows = false;
   state.posts = [publishedPost()];
   state.postsFailure = null;
 });
@@ -218,6 +227,37 @@ describe("tenant domain", () => {
     state.seoSettings = { ...DEFAULT_SEO_SETTINGS, ai_training_crawlers_allowed: false };
     const plan = await planRobotsTxt(requestFrom("tenant-b.eu"));
     expect(plan.body).toContain("User-agent: GPTBot");
+  });
+});
+
+describe("„Pozwól na indeksowanie” z ustawień czytania", () => {
+  const plan = () => planRobotsTxt(requestFrom("neweuropeanstrategies.com"));
+
+  it("jawne `false` zamyka cały serwis i nie ogłasza map", async () => {
+    // Do 24.12.2026 przełącznik nie miał czytelnika: plik zostawał przy `Allow: /`.
+    state.reading = { [NES.id]: { search_engine_visibility: false } };
+    const { body, indexable, volatile } = await plan();
+    expect(body).toContain("User-agent: *\nDisallow: /\n");
+    expect(body).not.toContain("Allow: /");
+    expect(body).not.toContain("Sitemap:");
+    expect(indexable).toBe(false);
+    expect(volatile).toBe(false);
+  });
+
+  it.each([
+    ["brak wiersza", null],
+    ["wiersz bez pola", { posts_per_page: 10 }],
+    ["włączone", { search_engine_visibility: true }],
+  ])("%s = indeksowanie dozwolone", async (_name, reading) => {
+    state.reading = { [NES.id]: reading };
+    expect((await plan()).indexable).toBe(true);
+  });
+
+  it("decyzja jednego najemcy nie chowa drugiego, a awaria odczytu nie chowa nikogo", async () => {
+    state.reading = { [TENANT_B.id]: { search_engine_visibility: false } };
+    expect((await plan()).indexable).toBe(true);
+    state.readingThrows = true;
+    expect((await planRobotsTxt(requestFrom("tenant-b.eu"))).indexable).toBe(true);
   });
 });
 

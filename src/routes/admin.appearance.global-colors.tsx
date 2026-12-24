@@ -4,12 +4,14 @@
 // nadpisują semantyczne tokeny shadcn, więc kolory mają natychmiastowy
 // wpływ na produkcyjną stronę.
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Save } from "@/lib/lucide-shim";
 import { Button } from "@/components/ui/button";
 import { ColorField } from "@/components/admin/builder/ui/atoms/ColorField";
-import { useGlobalColors, useSaveGlobalColors } from "@/hooks/useGlobalColors";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useAdminGlobalColors } from "@/hooks/useDesignTokensAdmin";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { useDraft } from "@/lib/admin/useSettings";
 import { GLOBAL_COLOR_GROUPS, type GlobalColorsValue } from "@/lib/builder/globalColors";
 import { ensureI18n as ensureAdminAppearanceRoutesI18n } from "@/lib/i18n-admin-appearance-routes";
 export const Route = createFileRoute("/admin/appearance/global-colors")({
@@ -20,16 +22,12 @@ function GlobalColorsPage() {
   // Rejestracja słowników w chunku trasy (nie w entry) - patrz lib/i18n-*.
   ensureAdminAppearanceRoutesI18n();
   const { t } = useTranslation();
-  const { data, isLoading } = useGlobalColors();
-  const save = useSaveGlobalColors();
-  const [draft, setDraft] = useState<GlobalColorsValue | null>(null);
+  const { query, save } = useAdminGlobalColors();
+  const canSave = useCanSaveSettings("editor");
+  const [draft, setDraft] = useDraft<GlobalColorsValue>(query.data, { dropMissing: true });
 
-  useEffect(() => {
-    if (data && !draft) setDraft(data);
-  }, [data, draft]);
-
-  if (isLoading || !draft) {
-    return <p className="text-sm text-muted-foreground">{t("adminAppearanceRoutes.loading")}</p>;
+  if (!draft) {
+    return <SettingsLoadState reads={[query]} loadingLabel={t("adminAppearanceRoutes.loading")} />;
   }
 
   const setSlot = (key: string, mode: "light" | "dark", value: string | undefined) => {
@@ -55,7 +53,7 @@ function GlobalColorsPage() {
             {t("adminAppearanceRoutes.globalColors.intro")}
           </p>
         </div>
-        <Button onClick={() => save.mutate(draft)} disabled={save.isPending}>
+        <Button onClick={() => save.mutate(draft)} disabled={save.isPending || !canSave}>
           <Save className="w-4 h-4 mr-2" />
           {save.isPending
             ? t("adminAppearanceRoutes.globalColors.saving")
@@ -128,7 +126,7 @@ function GlobalColorsPage() {
       </div>
 
       <div className="flex justify-end pt-4">
-        <Button onClick={() => save.mutate(draft)} disabled={save.isPending}>
+        <Button onClick={() => save.mutate(draft)} disabled={save.isPending || !canSave}>
           <Save className="w-4 h-4 mr-2" />
           {save.isPending
             ? t("adminAppearanceRoutes.globalColors.saving")

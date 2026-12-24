@@ -34,13 +34,16 @@ import { isPreviewSection } from "./lib";
 import { useThemeDesignDrafts } from "./hooks";
 import type { SectionEditorProps } from "./types";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
 
 export function ThemeDesignPane() {
   const { t } = useTranslation();
   const c = useThemeDesignDrafts();
+  const canSave = useCanSaveSettings("admin");
 
   if (c.loading || !c.draft || !c.carouselDraft || !c.overlayDraft) {
-    return <p className="text-sm text-muted-foreground">{t("adminThemeDesign.loading")}</p>;
+    return <SettingsLoadState reads={c.reads} loadingLabel={t("adminThemeDesign.loading")} />;
   }
 
   // Uniform contract shared by every ThemeDesign-editing section.
@@ -66,7 +69,7 @@ export function ThemeDesignPane() {
         onEditLangChange={c.setEditLang}
         liveSync={c.liveSync}
         onLiveSyncChange={c.setLiveSync}
-        savingMode={c.savingMode}
+        savingMode={c.savingMode || !canSave}
       />
 
       <LivePostPreview
@@ -128,7 +131,7 @@ export function ThemeDesignPane() {
       </Tabs>
 
       <div className="flex gap-2 pt-2">
-        <Button onClick={c.saveAll} disabled={c.saving}>
+        <Button onClick={c.saveAll} disabled={c.saving || !canSave}>
           <Save className="w-4 h-4 mr-1.5" /> {t("adminThemeDesign.saveAll")}
         </Button>
         <RestoreDefaultsButton

@@ -10,8 +10,9 @@ import { AdminSelect } from "@/components/admin/blocks/AdminSelect";
 // i pokazuje wynik. Pola (para PL/EN, obraz z podglądem, wiersz przełącznika)
 // są w `components/admin/auth/{atoms,molecules,organisms}`.
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { useState, useEffect, useMemo } from "react";
-import { useAuthSettingsQuery, useSaveAuthSettings } from "@/hooks/useAuthSettings";
+import { useMemo } from "react";
+import { useAdminAuthSettings } from "@/hooks/useAuthSettingsAdmin";
+import { useDraft } from "@/lib/admin/useSettings";
 import { AUTH_DEFAULTS, type AuthSettings } from "@/lib/authSettings";
 import {
   authSettingsSaveErrorKey,
@@ -62,16 +63,12 @@ function LoginSettingsPage() {
   // Ukrycie pozycji w nawigacji niczego nie chroni - adres wpisuje się z ręki,
   // więc trasa sama pilnuje roli super_admina.
   const { isSuperAdmin, loading } = useAuth();
-  const { settings: remote, isPending, isError } = useAuthSettingsQuery();
-  const save = useSaveAuthSettings();
-  const [s, setS] = useState<AuthSettings>(remote);
-
-  useEffect(() => {
-    setS(remote);
-  }, [remote]);
+  const { query, save, isSaving } = useAdminAuthSettings();
+  const [draft, setS] = useDraft(query.data);
+  const s = draft ?? AUTH_DEFAULTS;
 
   const update = <K extends keyof AuthSettings>(k: K, v: AuthSettings[K]) =>
-    setS((prev) => ({ ...prev, [k]: v }));
+    setS((prev) => prev && { ...prev, [k]: v });
 
   // DWA WIĄZANIA ZAMIAST PIĘĆDZIESIĘCIU DOMKNIĘĆ. Panel ma trzydzieści kilka
   // pól i każde miało własne `(v) => update("klucz", v)` - trzydzieści kilka
@@ -102,7 +99,7 @@ function LoginSettingsPage() {
       return;
     }
     try {
-      await save.mutateAsync(s);
+      await save(s);
       toast.success(adminToast.saved());
     } catch (e) {
       // Surowy komunikat Postgresa wystawiłby nazwy tabel i polityk osobie,
@@ -116,7 +113,7 @@ function LoginSettingsPage() {
   // AWARIA ODCZYTU NIE MOŻE WYGLĄDAĆ JAK „nic nie ustawiono". Panel pokazujący
   // wtedy domyślne zaprasza administratora do zapisania ich na wierzch wartości,
   // których po prostu nie zdołał odczytać - i to jest zapis nieodwracalny.
-  if (isError) {
+  if (query.isError && !query.data) {
     return (
       <div className="w-full space-y-4">
         <AdminPageHeader title={t("adminLoginSettings.pageTitle")} />
@@ -126,10 +123,13 @@ function LoginSettingsPage() {
         >
           {t("adminLoginSettings.loadFailed")}
         </p>
+        <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          {t("common.retry")}
+        </Button>
       </div>
     );
   }
-  if (isPending) return null;
+  if (!draft) return null;
 
   return (
     <div className="w-full space-y-4">
@@ -141,10 +141,8 @@ function LoginSettingsPage() {
               onRestore={() => setS(AUTH_DEFAULTS)}
               label={t("adminLoginSettings.reset")}
             />
-            <Button onClick={submit} disabled={save.isPending}>
-              {save.isPending
-                ? t("adminLoginSettings.saving")
-                : t("adminLoginSettings.saveChanges")}
+            <Button onClick={submit} disabled={isSaving}>
+              {isSaving ? t("adminLoginSettings.saving") : t("adminLoginSettings.saveChanges")}
             </Button>
           </>
         }

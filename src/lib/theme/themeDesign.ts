@@ -5,23 +5,10 @@
 // Stored in `site_settings` under key `theme_design`. Applied via
 // <ThemeDesignStyle /> as CSS variables under `--td-*` that components reference
 // through utility classes (e.g. `.cms-block-heading`, `.cms-read-more`).
-import { toJson } from "@/lib/builder/types";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { notifyError, notifySuccess } from "@/lib/notify";
+//
+// Odczyt i zapis formularza panelu: `themeDesignAdmin.ts`.
 import { z } from "zod";
 import { deepMerge } from "@/lib/deepMerge";
-import { siteSettingsQueryOptions } from "@/lib/useSiteSetting";
-// Klucze wierszy i zapytań pochodnych żyją w lekkim module - czyta je
-// `<ThemeDesignStyle/>` bez importu schematu i generatora z tego pliku.
-import {
-  THEME_DESIGN_KEY as KEY,
-  THEME_DESIGN_KEY_EN as KEY_EN,
-  THEME_DESIGN_LANG_MODE_KEY as KEY_LANG_MODE,
-  THEME_DESIGN_QUERY_KEY as QUERY_KEY,
-  THEME_DESIGN_QUERY_KEY_EN as QUERY_KEY_EN,
-  THEME_DESIGN_LANG_MODE_QUERY_KEY as QUERY_KEY_LANG_MODE,
-} from "./themeDesignKeys";
 
 const PX = z
   .union([z.number(), z.string()])
@@ -374,6 +361,14 @@ export interface ThemeDesignLangSettings {
 }
 export const THEME_DESIGN_LANG_DEFAULTS: ThemeDesignLangSettings = { mode: "shared" };
 
+const parseThemeDesign = (raw: unknown) =>
+  ThemeDesignSchema.safeParse(
+    deepMerge(THEME_DESIGN_DEFAULTS, (raw ?? {}) as Record<string, unknown>),
+  );
+
+/** Czy strona przeczyta ten wiersz, czy spadnie na komplet domyślnych. */
+export const isThemeDesignReadable = (raw: unknown): boolean => parseThemeDesign(raw).success;
+
 /**
  * Surowy wiersz `theme_design*` (albo jego brak) -> zwalidowane tokeny.
  * Ta sama ścieżka co w hookach niżej; eksportowana dla generatora
@@ -381,8 +376,7 @@ export const THEME_DESIGN_LANG_DEFAULTS: ThemeDesignLangSettings = { mode: "shar
  * Idempotentna: już sparsowany `ThemeDesign` przechodzi bez zmian.
  */
 export function themeDesignFromRaw(raw: unknown): ThemeDesign {
-  const merged = deepMerge(THEME_DESIGN_DEFAULTS, (raw ?? {}) as Record<string, unknown>);
-  const parsed = ThemeDesignSchema.safeParse(merged);
+  const parsed = parseThemeDesign(raw);
   return parsed.success ? normalizeLegacyInheritedColors(parsed.data) : THEME_DESIGN_DEFAULTS;
 }
 
@@ -394,125 +388,6 @@ export function themeDesignLangModeFromRaw(raw: unknown): ThemeDesignLangSetting
       : "shared";
   return { mode };
 }
-
-function loadFromMap(map: Record<string, unknown>, key: string): ThemeDesign {
-  return themeDesignFromRaw(map[key]);
-}
-
-export function useThemeDesign() {
-  return useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: async ({ client }): Promise<ThemeDesign> => {
-      const settings = await client.ensureQueryData(siteSettingsQueryOptions);
-      return loadFromMap(settings as Record<string, unknown>, KEY);
-    },
-    staleTime: 5 * 60_000,
-  });
-}
-
-export function useThemeDesignEn() {
-  return useQuery({
-    queryKey: QUERY_KEY_EN,
-    queryFn: async ({ client }): Promise<ThemeDesign> => {
-      const settings = await client.ensureQueryData(siteSettingsQueryOptions);
-      return loadFromMap(settings as Record<string, unknown>, KEY_EN);
-    },
-    staleTime: 5 * 60_000,
-  });
-}
-
-export function useThemeDesignLangMode() {
-  return useQuery({
-    queryKey: QUERY_KEY_LANG_MODE,
-    queryFn: async ({ client }): Promise<ThemeDesignLangSettings> => {
-      const settings = await client.ensureQueryData(siteSettingsQueryOptions);
-      return themeDesignLangModeFromRaw((settings as Record<string, unknown>)[KEY_LANG_MODE]);
-    },
-    staleTime: 5 * 60_000,
-  });
-}
-
-/** Effective Theme Design for a UI language.
- *  - shared mode: always returns the base (PL) row - one source of truth
- *  - split mode + lang=en: returns the EN row, falling back to PL if EN empty */
-export function useThemeDesignFor(lang: ThemeDesignLang): ThemeDesign {
-  const pl = useThemeDesign().data ?? THEME_DESIGN_DEFAULTS;
-  const en = useThemeDesignEn().data ?? THEME_DESIGN_DEFAULTS;
-  const mode = useThemeDesignLangMode().data?.mode ?? "shared";
-  if (mode === "split" && lang === "en") return en;
-  return pl;
-}
-
-export function useSaveThemeDesign() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ next, lang }: { next: ThemeDesign; lang?: ThemeDesignLang }) => {
-      const key = lang === "en" ? KEY_EN : KEY;
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key, value: toJson(next) }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-      return { next, lang };
-    },
-    onSuccess: ({ next, lang }) => {
-      qc.setQueryData(lang === "en" ? QUERY_KEY_EN : QUERY_KEY, next);
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      notifySuccess(lang === "en" ? "Zapisano Theme Design (EN)" : "Zapisano Theme Design");
-    },
-    onError: (e: Error) => notifyError(e.message || "Błąd zapisu"),
-  });
-}
-
-export function useSaveThemeDesignLangMode() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (next: ThemeDesignLangSettings) => {
-      const { error } = await supabase
-        .from("site_settings")
-        .upsert({ key: KEY_LANG_MODE, value: toJson(next) }, { onConflict: "tenant_id,key" });
-      if (error) throw error;
-      return next;
-    },
-    onSuccess: (next) => {
-      qc.setQueryData(QUERY_KEY_LANG_MODE, next);
-      qc.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      notifySuccess(
-        next.mode === "split"
-          ? "Styl treści: osobno dla PL i EN"
-          : "Styl treści: wspólny dla PL i EN",
-      );
-    },
-    onError: (e: Error) => notifyError(e.message || "Błąd zapisu"),
-  });
-}
-
-/** Optimistically mirror an in-progress draft into the react-query cache so
- *  every consumer of useThemeDesign() / <ThemeDesignStyle /> reflects it live -
- *  including the CMS builder canvases (Gutenberg + Elementor-style). Restores
- *  the persisted value on unmount so unsaved drafts never leak. */
-export function useLiveThemeDesignPreview(
-  draft: ThemeDesign | null,
-  enabled: boolean,
-  lang: ThemeDesignLang = "pl",
-) {
-  const qc = useQueryClient();
-  const key = lang === "en" ? QUERY_KEY_EN : QUERY_KEY;
-  // Note: use useEffect via lazy import to keep this file framework-lean.
-  // Callers already run in a React tree.
-  useEffectLike(() => {
-    if (!enabled || !draft) return;
-    const prev = qc.getQueryData<ThemeDesign>(key);
-    qc.setQueryData(key, draft);
-    return () => {
-      if (prev) qc.setQueryData(key, prev);
-      else qc.invalidateQueries({ queryKey: key });
-    };
-    // draft object identity changes on every keystroke - that's the whole point
-  }, [enabled, draft, lang, qc, key]);
-}
-
-// Tiny wrapper so this module doesn't need a top-level React import.
-import { useEffect as useEffectLike } from "react";
 
 /** Normalizes legacy shadcn-style `hsl(var(--x))` / `hsl(var(--x) / .5)` wrappers
  *  to bare `var(--x)` - our design tokens now hold ready-to-use color values

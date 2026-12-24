@@ -2,27 +2,18 @@
 // (semantic brand slots with light/dark mode). Saved to `site_design_tokens`
 // and applied live via <DesignTokensStyle />.
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DesignSubNav } from "@/components/admin/DesignSubNav";
 import { Plus, Trash2, Copy, Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { ensureI18n as ensureAdminAppearanceRoutesI18n } from "@/lib/i18n-admin-appearance-routes";
-import {
-  useDesignTokens,
-  useSaveDesignTokens,
-  slugifyToken,
-  type BrandColor,
-  type DesignTokens,
-  EMPTY_TOKENS,
-} from "@/lib/builder/designTokens";
-import { useGlobalColors, useSaveGlobalColors } from "@/hooks/useGlobalColors";
-import {
-  GLOBAL_COLOR_GROUPS,
-  EMPTY_GLOBAL_COLORS,
-  type GlobalColorsValue,
-} from "@/lib/builder/globalColors";
-import { Field, Text, SaveBar } from "@/components/admin/settings/fields";
+import { slugifyToken, type BrandColor, type DesignTokens } from "@/lib/builder/designTokens";
+import { useAdminDesignTokens, useAdminGlobalColors } from "@/hooks/useDesignTokensAdmin";
+import { useDraft } from "@/lib/admin/useSettings";
+import { GLOBAL_COLOR_GROUPS, type GlobalColorsValue } from "@/lib/builder/globalColors";
+import { Field, Text } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
 import { ColorField } from "@/components/admin/builder/ui/atoms/ColorField";
 import { FontPicker } from "@/components/admin/settings/FontPicker";
 import { CustomFontUploader } from "@/components/admin/CustomFontUploader";
@@ -36,23 +27,20 @@ function DesignSettings() {
   // Rejestracja słowników w chunku trasy (nie w entry) - patrz lib/i18n-*.
   ensureAdminAppearanceRoutesI18n();
   const { t } = useTranslation();
-  const { data, isLoading } = useDesignTokens();
-  const { data: globals, isLoading: gLoading } = useGlobalColors();
-  const save = useSaveDesignTokens();
-  const saveGlobals = useSaveGlobalColors();
+  const tokens = useAdminDesignTokens();
+  const globals = useAdminGlobalColors();
+  const [draft, setDraft] = useDraft<DesignTokens>(tokens.query.data, { dropMissing: true });
+  const [gDraft, setGDraft] = useDraft<GlobalColorsValue>(globals.query.data, {
+    dropMissing: true,
+  });
 
-  const [draft, setDraft] = useState<DesignTokens | null>(null);
-  const [gDraft, setGDraft] = useState<GlobalColorsValue | null>(null);
-
-  useEffect(() => {
-    if (data && !draft) setDraft(data);
-  }, [data, draft]);
-  useEffect(() => {
-    if (globals && !gDraft) setGDraft(globals);
-  }, [globals, gDraft]);
-
-  if (isLoading || gLoading || !draft || !gDraft) {
-    return <p className="text-sm text-muted-foreground">{t("adminAppearanceRoutes.loading")}</p>;
+  if (!draft || !gDraft) {
+    return (
+      <SettingsLoadState
+        reads={[tokens.query, globals.query]}
+        loadingLabel={t("adminAppearanceRoutes.loading")}
+      />
+    );
   }
 
   const setColors = (mut: (cols: BrandColor[]) => BrandColor[]) =>
@@ -71,8 +59,8 @@ function DesignSettings() {
     setGDraft({ ...gDraft, [key]: { ...(gDraft[key] ?? {}), [mode]: v } });
 
   const saveAll = () => {
-    save.mutate(draft ?? EMPTY_TOKENS);
-    saveGlobals.mutate(gDraft ?? EMPTY_GLOBAL_COLORS);
+    tokens.save.mutate(draft);
+    globals.save.mutate(gDraft);
   };
 
   return (
@@ -283,7 +271,11 @@ function DesignSettings() {
         )}
       </section>
 
-      <SaveBar saving={save.isPending || saveGlobals.isPending} onSave={saveAll} />
+      <SettingsSaveBar
+        level="editor"
+        saving={tokens.save.isPending || globals.save.isPending}
+        onSave={saveAll}
+      />
     </div>
   );
 }

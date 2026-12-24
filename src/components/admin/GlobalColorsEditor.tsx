@@ -24,8 +24,12 @@ import {
   type GlobalColorsValue,
   type GlobalColorSlot,
 } from "@/lib/builder/globalColors";
-import { useGlobalColors, useSaveGlobalColors } from "@/hooks/useGlobalColors";
-import { useSettings } from "@/lib/admin/useSettings";
+import { useAdminGlobalColors } from "@/hooks/useDesignTokensAdmin";
+import { useDraft, useSettings } from "@/lib/admin/useSettings";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { sameJson } from "@/lib/admin/settingsMerge";
+import { SettingsAccessNotice } from "@/components/admin/settings/SettingsAccessNotice";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 import {
   SIDEBAR_ICON_FIELDS,
   SIDEBAR_STYLES,
@@ -111,6 +115,7 @@ function SidebarStylePicker() {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
   const { query, save } = useSettings<ThemeOptsLite>("theme_options", THEME_OPTS_DEFAULTS);
+  const canSave = useCanSaveSettings();
   const current: SidebarStyle =
     (query.data?.sidebars?.style as SidebarStyle | undefined) ?? "style-1";
 
@@ -122,8 +127,17 @@ function SidebarStylePicker() {
     });
   };
 
+  // Ten blok zapisuje od razu po kliknięciu, więc bez odczytu nie ma pokazywać
+  // ani stylu domyślnego jako wybranego, ani czynnych kafli.
+  if (!query.data)
+    return <SettingsLoadState reads={[query]} loadingLabel={t("adminGCEditor.loading")} />;
+
   return (
-    <div className="rounded-lg border border-border bg-background/40 p-4 space-y-3">
+    <fieldset
+      disabled={!canSave}
+      className="min-w-0 rounded-lg border border-border bg-background/40 p-4 space-y-3"
+    >
+      <SettingsAccessNotice />
       <div className="flex items-start justify-between gap-3">
         <div>
           <Label className="text-base font-bold">{t("adminGCEditor.sidebarStyleTitle")}</Label>
@@ -214,16 +228,16 @@ function SidebarStylePicker() {
           </div>
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 }
 
 export function GlobalColorsEditor() {
   const { t } = useTranslation();
   const bl = useBuilderLabel();
-  const { data, isLoading } = useGlobalColors();
-  const save = useSaveGlobalColors();
-  const [draft, setDraft] = useState<GlobalColorsValue | null>(null);
+  const { query, save } = useAdminGlobalColors();
+  const canSave = useCanSaveSettings("editor");
+  const [draft, setDraft] = useDraft<GlobalColorsValue>(query.data, { dropMissing: true });
   // Stosy historii dla undo/redo. past = poprzednie stany, future = stany cofnięte.
   const [past, setPast] = useState<GlobalColorsValue[]>([]);
   const [future, setFuture] = useState<GlobalColorsValue[]>([]);
@@ -247,26 +261,25 @@ export function GlobalColorsEditor() {
     [setRecentColors],
   );
 
-  useEffect(() => {
-    if (data && draft === null) setDraft({ ...EMPTY_GLOBAL_COLORS, ...data });
-  }, [data, draft]);
-
-  const baseline = { ...EMPTY_GLOBAL_COLORS, ...(data ?? {}) };
-  const isDirty = draft ? JSON.stringify(draft) !== JSON.stringify(baseline) : false;
+  const baseline = query.data ?? EMPTY_GLOBAL_COLORS;
+  const isDirty = draft !== null && !sameJson(draft, baseline);
   const canUndo = past.length > 0;
   const canRedo = future.length > 0;
 
   // Centralna funkcja zmiany draftu - automatycznie zapisuje historię.
-  const applyDraft = useCallback((next: GlobalColorsValue) => {
-    setDraft((prev) => {
-      if (prev && !skipHistoryRef.current) {
-        setPast((p) => [...p, prev]);
-        setFuture([]);
-      }
-      skipHistoryRef.current = false;
-      return next;
-    });
-  }, []);
+  const applyDraft = useCallback(
+    (next: GlobalColorsValue) => {
+      setDraft((prev) => {
+        if (prev && !skipHistoryRef.current) {
+          setPast((p) => [...p, prev]);
+          setFuture([]);
+        }
+        skipHistoryRef.current = false;
+        return next;
+      });
+    },
+    [setDraft],
+  );
 
   const undo = useCallback(() => {
     setPast((p) => {
@@ -278,7 +291,7 @@ export function GlobalColorsEditor() {
       });
       return p.slice(0, -1);
     });
-  }, []);
+  }, [setDraft]);
 
   const redo = useCallback(() => {
     setFuture((f) => {
@@ -290,17 +303,17 @@ export function GlobalColorsEditor() {
       });
       return f.slice(0, -1);
     });
-  }, []);
+  }, [setDraft]);
 
   const handleSave = useCallback(() => {
-    if (!draft || !isDirty || save.isPending) return;
+    if (!draft || !isDirty || save.isPending || !canSave) return;
     save.mutate(draft, {
       onSuccess: () => {
         setPast([]);
         setFuture([]);
       },
     });
-  }, [draft, isDirty, save]);
+  }, [draft, isDirty, save, canSave]);
 
   // Skróty klawiszowe: Cmd/Ctrl+Z = undo, Cmd/Ctrl+Shift+Z lub Ctrl+Y = redo, Cmd/Ctrl+S = save.
   useEffect(() => {
@@ -323,8 +336,8 @@ export function GlobalColorsEditor() {
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo, handleSave]);
 
-  if (isLoading || !draft)
-    return <p className="text-sm text-muted-foreground">{t("adminGCEditor.loading")}</p>;
+  if (!draft)
+    return <SettingsLoadState reads={[query]} loadingLabel={t("adminGCEditor.loading")} />;
 
   const setSlot = (
     key: string,
@@ -406,7 +419,7 @@ export function GlobalColorsEditor() {
             <X className="w-4 h-4 mr-2" />
             {t("common.cancel")}
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={save.isPending || !isDirty}>
+          <Button size="sm" onClick={handleSave} disabled={save.isPending || !isDirty || !canSave}>
             <Save className="w-4 h-4 mr-2" />
             {save.isPending ? t("adminGCEditor.saving") : t("common.save")}
           </Button>

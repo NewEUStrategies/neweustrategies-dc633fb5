@@ -30,6 +30,12 @@ const BOOT_MODULE_LEAVES: ReadonlyArray<readonly [string, readonly string[]]> = 
   ["src/lib/builder/liveTypography.ts", ["src/lib/builder/liveTypographyBroadcast.ts"]],
   ["src/hooks/usePostLayoutSettings.ts", ["src/hooks/usePostLayoutSettingsAdmin.ts"]],
   ["src/hooks/useFontScale.ts", ["src/hooks/useFontScaleAdmin.ts"]],
+  ["src/hooks/useGlobalColors.ts", ["src/hooks/useDesignTokensAdmin.ts"]],
+  ["src/lib/builder/designTokens.ts", ["src/hooks/useDesignTokensAdmin.ts"]],
+  ["src/hooks/useAuthSettings.ts", ["src/hooks/useAuthSettingsAdmin.ts"]],
+  ["src/lib/theme/themeDesign.ts", ["src/lib/theme/themeDesignAdmin.ts"]],
+  ["src/lib/theme/carouselDefaults.ts", ["src/lib/theme/carouselDefaultsAdmin.ts"]],
+  ["src/lib/theme/fontSizes.ts", ["src/lib/theme/fontSizesAdmin.ts"]],
   ["src/lib/cropSizes.ts", ["src/lib/cropSizesAdmin.ts"]],
   ["src/lib/admin/impersonation.ts", ["src/lib/admin/impersonationStart.ts"]],
 ];

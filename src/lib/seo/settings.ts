@@ -13,6 +13,31 @@ import { SITE_DEFAULT_DESCRIPTION, SITE_DEFAULT_TITLE, SITE_NAME } from "@/lib/s
 
 export const SEO_SETTINGS_KEY = "seo";
 
+/** Zakres liczby pozycji RSS i limit profili - wspólny dla schematu i formularza. */
+export const RSS_ITEM_COUNT = { min: 5, max: 100 } as const;
+export const SAME_AS_LIMIT = 20;
+
+const ProfileUrlSchema = z
+  .string()
+  .url()
+  .max(500)
+  .regex(/^https?:\/\//i);
+
+/** Dzieli wpisy `sameAs` na poprawne adresy http(s) i całą resztę. */
+export function splitProfileUrls(entries: readonly unknown[]): {
+  urls: string[];
+  invalid: string[];
+} {
+  const urls: string[] = [];
+  const invalid: string[] = [];
+  for (const entry of entries) {
+    const line = typeof entry === "string" ? entry.trim() : String(entry);
+    if (line === "") continue;
+    (ProfileUrlSchema.safeParse(line).success ? urls : invalid).push(line);
+  }
+  return { urls, invalid };
+}
+
 export const SeoSettingsSchema = z.object({
   /**
    * NAZWA SERWISU (site name) - krótka nazwa marki, NIE tytuł strony głównej.
@@ -41,7 +66,7 @@ export const SeoSettingsSchema = z.object({
   title_suffix: z.string().max(120),
   /** Site-wide RSS feeds (/rss.xml, /en/rss.xml). */
   rss_enabled: z.boolean(),
-  rss_item_count: z.number().int().min(5).max(100),
+  rss_item_count: z.number().int().min(RSS_ITEM_COUNT.min).max(RSS_ITEM_COUNT.max),
   /** Google News sitemap (/news-sitemap.xml). */
   news_sitemap_enabled: z.boolean(),
   /** Stable publication name for <news:name>; empty falls back to site name. */
@@ -53,7 +78,7 @@ export const SeoSettingsSchema = z.object({
   /** Allow AI TRAINING crawlers (model training, no citation value). */
   ai_training_crawlers_allowed: z.boolean(),
   /** Organization sameAs profile URLs (one per line in the admin). */
-  organization_same_as: z.array(z.string().url().max(500)).max(20),
+  organization_same_as: z.array(ProfileUrlSchema).max(SAME_AS_LIMIT),
   /** Publisher logo for NewsArticle/Organization JSON-LD (~600x60 or square). */
   publisher_logo_url: z.string().max(2048),
   /** Optional X/Twitter handle ("@brand") for twitter:site. */
@@ -149,13 +174,22 @@ export function effectiveNewsPublicationName(settings: SeoSettings): string {
 }
 
 /**
- * Parse an unknown site_settings value into SeoSettings, tolerating partial
- * blobs (deep-merged over defaults) and falling back to defaults entirely on
- * shape errors - a corrupted row must never take rendering down.
+ * Odczyt bloba `seo`: każde pole sprawdzane OSOBNO, błędne spada na swoją
+ * wartość domyślną. Sprawdzany w całości, blob z jednym niedokończonym adresem
+ * w `sameAs` po cichu wyłączał tytuł serwisu, przełączniki RSS i zakazy dla
+ * robotów AI. Z `sameAs` odpada tylko błędna linia.
  */
 export function parseSeoSettings(raw: unknown): SeoSettings {
   if (!raw || typeof raw !== "object") return DEFAULT_SEO_SETTINGS;
-  const merged = { ...DEFAULT_SEO_SETTINGS, ...(raw as Record<string, unknown>) };
-  const parsed = SeoSettingsSchema.safeParse(merged);
-  return parsed.success ? parsed.data : DEFAULT_SEO_SETTINGS;
+  const stored = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...DEFAULT_SEO_SETTINGS };
+  for (const key of Object.keys(SeoSettingsSchema.shape) as (keyof SeoSettings)[]) {
+    let value = stored[key];
+    if (key === "organization_same_as" && Array.isArray(value)) {
+      value = splitProfileUrls(value).urls.slice(0, SAME_AS_LIMIT);
+    }
+    const field = SeoSettingsSchema.shape[key].safeParse(value);
+    if (field.success) out[key] = field.data;
+  }
+  return out as SeoSettings;
 }

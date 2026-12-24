@@ -15,6 +15,11 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   controller: null as Record<string, unknown> | null,
+  isAdmin: true,
+}));
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ loading: false, isAdmin: h.isAdmin, isSuperAdmin: false, roles: ["editor"] }),
 }));
 
 vi.mock("../hooks", () => ({ useThemeDesignDrafts: () => h.controller }));
@@ -30,6 +35,7 @@ import { PREVIEW_SECTIONS, TAB_ITEMS, isPreviewSection } from "../lib";
 function controller(overrides: Record<string, unknown> = {}) {
   return {
     loading: false,
+    reads: [],
     draft: THEME_DESIGN_DEFAULTS,
     carouselDraft: CAROUSEL_DEFAULTS,
     overlayDraft: { overlay_title_size_base: 24 },
@@ -58,6 +64,7 @@ function controller(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  h.isAdmin = true;
   h.controller = controller();
 });
 
@@ -78,6 +85,23 @@ describe("ThemeDesignPane - stan wczytywania", () => {
       expect(screen.queryByRole("tablist")).toBeNull();
     },
   );
+});
+
+describe("ThemeDesignPane - odczyt i uprawnienia", () => {
+  it("nieudany odczyt daje komunikat z ponowieniem zamiast wiecznego wczytywania", () => {
+    const refetch = vi.fn();
+    h.controller = controller({ loading: true, reads: [{ isError: true, refetch }] });
+    render(<ThemeDesignPane />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać");
+    fireEvent.click(screen.getByRole("button", { name: /ponów|spróbuj/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("redaktor nie dostaje czynnego „Zapisz”", () => {
+    h.isAdmin = false;
+    render(<ThemeDesignPane />);
+    expect(screen.getByRole("button", { name: /zapisz wszystko|save all/i })).toBeDisabled();
+  });
 });
 
 describe("ThemeDesignPane - kompozycja zakładek", () => {

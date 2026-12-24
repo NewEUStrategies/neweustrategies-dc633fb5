@@ -118,6 +118,8 @@ import {
 
 /** Ogniwa, których obecność w łańcuchu znaczy ZAPIS (a nie odczyt). */
 const WRITE_METHODS = ["upsert", "insert", "update", "delete"] as const;
+/** Zapisy z ładunkiem - domyślny zakres `writes` / `lastWrite`. */
+const PAYLOAD_METHODS = ["upsert", "insert", "update"] as const;
 export type WriteMethod = (typeof WRITE_METHODS)[number];
 
 /** Wymuszony błąd bazy: komunikat + opcjonalny kod SQLSTATE/PostgREST. */
@@ -281,7 +283,7 @@ export interface SettingsPaneSupabase {
   failRead(table: string, message: string, code?: string): void;
   /** Każdy zapis do tabeli kończy się błędem PostgREST. */
   failWrite(table: string, message: string, code?: string): void;
-  /** Ładunki zapisów do tabeli (domyślnie `upsert`), w kolejności. */
+  /** Ładunki zapisów do tabeli (domyślnie każdy z ładunkiem), w kolejności. */
   writes(table: string, method?: WriteMethod): unknown[];
   /** Ostatni ładunek zapisu - najczęstsza asercja. */
   lastWrite(table: string, method?: WriteMethod): unknown;
@@ -300,9 +302,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * `site_settings` ma responder WBUDOWANY, bo to jedyna tabela, którą panele
  * czytają w DWÓCH kształtach naraz (`select("value").eq("key",k).maybeSingle()`
  * w `useSettings` i bulk `select("key,value")` w `siteSettingsQueryOptions`) i
- * do której zapisują `upsert({ key, value })`. Zapis wchodzi do tej samej mapy,
- * więc odczyt PO zapisie widzi nową wartość - bez tego test „zapisz i sprawdź,
- * co panel czyta ponownie" mierzyłby atrapę, a nie panel.
+ * do której zapisują warunkowo (`lib/admin/siteSettingWrite.ts`: UPDATE z
+ * filtrem na `updated_at`, INSERT bez wiersza) albo przez `upsert`. Zapis
+ * wchodzi do tej samej mapy, więc odczyt PO zapisie widzi nową wartość - bez
+ * tego test „zapisz i sprawdź, co panel czyta ponownie" mierzyłby atrapę, a nie
+ * panel. Wyścig dwóch zapisów odtwarza `src/test/siteSettingsTable.ts`.
  */
 export function settingsPaneSupabase(
   options: SettingsPaneSupabaseOptions = {},
@@ -318,13 +322,26 @@ export function settingsPaneSupabase(
 
   const isWrite = (chain: RecordedChain) => WRITE_METHODS.some((m) => chain.has(m));
 
+  /**
+   * Ładunek zapisu. UPDATE na `site_settings` niesie samą wartość, a klucz
+   * stoi w filtrze - tu wraca do jednego kształtu `{ key, value }`.
+   */
+  const writePayload = (table: string, chain: RecordedChain): unknown => {
+    const method = PAYLOAD_METHODS.find((m) => chain.has(m));
+    const payload = method ? chain.argsOf(method)?.[0] : undefined;
+    if (table !== "site_settings" || method !== "update" || !isRecord(payload)) return payload;
+    const key = chain.calls.find((c) => c.method === "eq" && c.args[0] === "key")?.args[1];
+    return { key, ...payload };
+  };
+
   const siteSettings: TableResponder = (chain) => {
     if (isWrite(chain)) {
       const forced = writeFailures.get("site_settings");
       if (forced) return fail(forced.message, forced.code);
-      const payload = chain.argsOf("upsert")?.[0];
+      const payload = writePayload("site_settings", chain);
       if (isRecord(payload) && typeof payload.key === "string") {
         settingsRows.set(payload.key, payload.value);
+        return ok([{ key: payload.key }]);
       }
       return ok(null);
     }
@@ -334,7 +351,7 @@ export function settingsPaneSupabase(
     if (eqArgs && eqArgs[0] === "key") {
       const key = String(eqArgs[1]);
       if (!settingsRows.has(key)) return ok(null);
-      return ok({ value: settingsRows.get(key) });
+      return ok({ value: settingsRows.get(key), updated_at: "2026-01-15T10:00:00Z" });
     }
     return ok([...settingsRows].map(([key, value]) => ({ key, value })));
   };
@@ -355,7 +372,15 @@ export function settingsPaneSupabase(
       // odpowiedź zależną od ładunku.
       const planned = tableData.get(table);
       if (typeof planned === "function") return (planned as TableResponder)(chain);
-      if (isWrite(chain)) return ok(null);
+      if (isWrite(chain)) {
+        // Zapis z `.select()` oddaje trafione wiersze; wchodzi też do odczytu,
+        // o ile tabela jest zaplanowana jako POJEDYNCZY wiersz.
+        const payload = writePayload(table, chain);
+        if (isRecord(planned) && isRecord(payload)) {
+          tableData.set(table, { ...planned, ...payload });
+        }
+        return ok(chain.has("select") ? [payload] : null);
+      }
       return ok(planned ?? null);
     };
 
@@ -393,11 +418,12 @@ export function settingsPaneSupabase(
   install(options);
 
   /** Ładunki zapisów dla tabeli - JEDNA definicja dla `writes` i `lastWrite`. */
-  function writesFor(table: string, method: WriteMethod = "upsert"): unknown[] {
+  function writesFor(table: string, method?: WriteMethod): unknown[] {
+    const methods = method ? [method] : PAYLOAD_METHODS;
     return db
       .chainsFor(table)
-      .filter((chain) => chain.has(method))
-      .map((chain) => chain.argsOf(method)?.[0]);
+      .filter((chain) => methods.some((m) => chain.has(m)))
+      .map((chain) => (method ? chain.argsOf(method)?.[0] : writePayload(table, chain)));
   }
 
   const client: SupabaseClientStub = {
@@ -461,7 +487,7 @@ export function settingsPaneSupabase(
       if (!installed.has(table)) installTable(table);
     },
     writes: writesFor,
-    lastWrite: (table, method = "upsert") => writesFor(table, method).at(-1),
+    lastWrite: (table, method) => writesFor(table, method).at(-1),
     chainsFor: (table) => db.chainsFor(table),
     reset(next = options) {
       db.reset();

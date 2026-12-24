@@ -1,14 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import {
-  Field,
-  Text,
-  NumberInput,
-  Select,
-  Checkbox,
-  SaveBar,
-} from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, NumberInput, Select, Checkbox } from "@/components/admin/settings/fields";
 import { TtsVoiceSelect } from "@/components/admin/atoms/TtsVoiceSelect";
 import { DEFAULT_TTS_SETTINGS, TTS_MODELS, findTtsModel } from "@/lib/audio/ttsCanonical";
 
@@ -53,7 +48,7 @@ function ReadingSettings() {
   const { query, save } = useSettings<Reading>("reading", DEFAULTS);
   const [draft, setDraft] = useDraft(query.data);
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
   const set = <K extends keyof Reading>(k: K, v: Reading[K]) => setDraft({ ...draft, [k]: v });
 
   return (
@@ -170,7 +165,7 @@ function ReadingSettings() {
         </Select>
       </Field>
 
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
     </div>
   );
 }

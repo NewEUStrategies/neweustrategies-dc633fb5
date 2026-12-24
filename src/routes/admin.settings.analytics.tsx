@@ -21,7 +21,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Text, SaveBar } from "@/components/admin/settings/fields";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text } from "@/components/admin/settings/fields";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -268,6 +271,7 @@ function AnalyticsSettings() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { query, save } = useSettings<AnalyticsConfig>("analytics", defaultAnalyticsConfig());
+  const canSave = useCanSaveSettings();
   const [draft, setDraft] = useDraft(query.data);
   const [ga4Dialog, setGa4Dialog] = useState(false);
   const [ga4Saving, setGa4Saving] = useState(false);
@@ -284,7 +288,7 @@ function AnalyticsSettings() {
     staleTime: 30_000,
   });
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const set = <K extends keyof AnalyticsConfig>(k: K, v: AnalyticsConfig[K]) =>
     setDraft({ ...draft, [k]: v });
@@ -394,17 +398,17 @@ function AnalyticsSettings() {
           <div className="flex flex-wrap items-center gap-2">
             {ga4K === "connected" || ga4K === "partial" ? (
               <>
-                <Button size="sm" variant="outline" onClick={openGa4Connect}>
+                <Button size="sm" variant="outline" disabled={!canSave} onClick={openGa4Connect}>
                   <PlugZap className="w-3.5 h-3.5 mr-2" />
                   {t("admin.analyticsSettings.ga4.reconnect")}
                 </Button>
-                <Button size="sm" variant="destructive" onClick={disconnectGa4}>
+                <Button size="sm" variant="destructive" disabled={!canSave} onClick={disconnectGa4}>
                   <Unplug className="w-3.5 h-3.5 mr-2" />
                   {t("admin.analyticsSettings.ga4.disconnect")}
                 </Button>
               </>
             ) : (
-              <Button size="sm" onClick={openGa4Connect}>
+              <Button size="sm" disabled={!canSave} onClick={openGa4Connect}>
                 <Plug className="w-3.5 h-3.5 mr-2" />
                 {t("admin.analyticsSettings.ga4.connect")}
               </Button>
@@ -554,7 +558,11 @@ function AnalyticsSettings() {
         </Field>
       </SectionCard>
 
-      <SaveBar saving={save.isPending} onSave={() => void persist(draft)} />
+      <SettingsSaveBar
+        saving={save.isPending}
+        // Komunikat o błędzie pokazuje już `useSettings`.
+        onSave={() => void persist(draft).catch(() => undefined)}
+      />
     </div>
   );
 }

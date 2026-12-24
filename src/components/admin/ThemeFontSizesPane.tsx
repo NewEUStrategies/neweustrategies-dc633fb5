@@ -1,7 +1,7 @@
 // Global font-size settings pane. Left: form with body/small/lead/blockquote/code
 // + H1-H6 (desktop + mobile + line-height + letter-spacing + weight + transform).
 // Right: live preview reflecting the draft values before save.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Save, RotateCcw, SearchCheck, Wand2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
@@ -23,16 +23,23 @@ import {
 import { NumberInput } from "@/components/admin/builder/ui/atoms";
 import { hardenStyleCss } from "@/lib/sanitizePure";
 import {
-  useFontSizes,
-  useSaveFontSizes,
   FONT_SIZES_DEFAULTS,
   HEADING_LEVELS,
   fontSizesToCss,
   type FontSizesSettings,
   type HeadingLevel,
 } from "@/lib/theme/fontSizes";
-import { usePostLayoutSettings } from "@/hooks/usePostLayoutSettings";
-import { useSavePostLayoutSettings } from "@/hooks/usePostLayoutSettingsAdmin";
+import { useAdminFontSizes } from "@/lib/theme/fontSizesAdmin";
+import {
+  useAdminPostLayoutSettings,
+  useSavePostLayoutSettings,
+} from "@/hooks/usePostLayoutSettingsAdmin";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { refreshServerSettings } from "@/lib/admin/siteSettingsCache.functions";
+import { useDraft } from "@/lib/admin/useSettings";
+import { notifyError } from "@/lib/notify";
+import type { PostLayoutSettings } from "@/lib/postLayouts";
 
 type TextTransform = FontSizesSettings["headings"]["h1"]["transform"];
 
@@ -43,26 +50,49 @@ const TRANSFORM_OPTIONS: readonly TextTransform[] = [
   "capitalize",
 ] as const;
 
-export function ThemeFontSizesPane() {
-  const { t, i18n } = useTranslation();
-  const isPL = (i18n.language ?? "pl").startsWith("pl");
-  const { data } = useFontSizes();
-  const save = useSaveFontSizes();
-  const [draft, setDraft] = useState<FontSizesSettings>(data ?? FONT_SIZES_DEFAULTS);
+const paragraphSpacingOf = (layout: PostLayoutSettings): number =>
+  layout.paragraph_spacing_rem || 1.5;
 
+export function ThemeFontSizesPane() {
+  const fontSizes = useAdminFontSizes();
   // Odstęp między akapitami żyje w post_layout_settings (jedno źródło prawdy
   // współdzielone z /admin/content-area), więc edytujemy tę samą kolumnę
   // zamiast duplikować wartość w font_sizes.
-  const layout = usePostLayoutSettings();
-  const saveLayout = useSavePostLayoutSettings();
-  const [paragraphSpacing, setParagraphSpacing] = useState<number>(1.5);
-  useEffect(() => {
-    if (layout.data) setParagraphSpacing(layout.data.paragraph_spacing_rem || 1.5);
-  }, [layout.data]);
+  const layout = useAdminPostLayoutSettings();
+  const [draft, setDraft] = useDraft(fontSizes.query.data);
 
-  useEffect(() => {
-    if (data) setDraft(data);
-  }, [data]);
+  if (!draft || !layout.data) return <SettingsLoadState reads={[fontSizes.query, layout]} />;
+  return (
+    <FontSizesForm
+      draft={draft}
+      setDraft={setDraft}
+      savedSpacing={paragraphSpacingOf(layout.data)}
+      saving={fontSizes.isSaving}
+      onSave={fontSizes.save}
+    />
+  );
+}
+
+function FontSizesForm({
+  draft,
+  setDraft,
+  savedSpacing,
+  saving,
+  onSave,
+}: {
+  draft: FontSizesSettings;
+  setDraft: (next: FontSizesSettings) => void;
+  savedSpacing: number;
+  saving: boolean;
+  onSave: (next: FontSizesSettings) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const isPL = (i18n.language ?? "pl").startsWith("pl");
+  const canSave = useCanSaveSettings("admin");
+  const saveLayout = useSavePostLayoutSettings();
+  // `null` = nietknięte: pokazujemy wtedy bieżącą wartość z bazy.
+  const [editedSpacing, setParagraphSpacing] = useState<number | null>(null);
+  const paragraphSpacing = editedSpacing ?? savedSpacing;
 
   // Live preview: emit the draft tokens at :root scope so the whole app
   // (this pane's preview card, block editor canvas, any open article) reflects
@@ -83,9 +113,18 @@ export function ThemeFontSizesPane() {
   );
 
   const persist = () => {
-    save.mutate(draft);
-    if (paragraphSpacing !== (layout.data?.paragraph_spacing_rem ?? 1.5)) {
-      saveLayout.mutate({ paragraph_spacing_rem: paragraphSpacing });
+    onSave(draft);
+    if (paragraphSpacing !== savedSpacing) {
+      saveLayout.mutate(
+        { paragraph_spacing_rem: paragraphSpacing },
+        {
+          onSuccess: () => {
+            setParagraphSpacing(null);
+            refreshServerSettings();
+          },
+          onError: (error) => notifyError(error.message),
+        },
+      );
     }
   };
 
@@ -94,10 +133,10 @@ export function ThemeFontSizesPane() {
     key: K,
     value: FontSizesSettings["headings"]["h1"][K],
   ) => {
-    setDraft((d) => ({
-      ...d,
-      headings: { ...d.headings, [level]: { ...d.headings[level], [key]: value } },
-    }));
+    setDraft({
+      ...draft,
+      headings: { ...draft.headings, [level]: { ...draft.headings[level], [key]: value } },
+    });
   };
 
   const setBase = <
@@ -108,11 +147,11 @@ export function ThemeFontSizesPane() {
     key: K,
     value: FontSizesSettings[S][K],
   ) => {
-    setDraft((d) => ({ ...d, [section]: { ...d[section], [key]: value } }));
+    setDraft({ ...draft, [section]: { ...draft[section], [key]: value } });
   };
 
   const setSpacing = (key: keyof FontSizesSettings["spacing"], value: number) => {
-    setDraft((d) => ({ ...d, spacing: { ...d.spacing, [key]: value } }));
+    setDraft({ ...draft, spacing: { ...draft.spacing, [key]: value } });
   };
 
   return (
@@ -136,14 +175,14 @@ export function ThemeFontSizesPane() {
               setDraft(FONT_SIZES_DEFAULTS);
               setParagraphSpacing(1.5);
             }}
-            disabled={save.isPending}
+            disabled={saving}
           >
             <RotateCcw className="w-4 h-4 mr-2" />
             {isPL ? "Reset" : "Reset"}
           </Button>
-          <Button size="sm" onClick={persist} disabled={save.isPending || saveLayout.isPending}>
+          <Button size="sm" onClick={persist} disabled={saving || saveLayout.isPending || !canSave}>
             <Save className="w-4 h-4 mr-2" />
-            {save.isPending ? (isPL ? "Zapisywanie..." : "Saving...") : isPL ? "Zapisz" : "Save"}
+            {saving ? (isPL ? "Zapisywanie..." : "Saving...") : isPL ? "Zapisz" : "Save"}
           </Button>
         </div>
       </header>

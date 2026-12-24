@@ -11,36 +11,41 @@
 // active tenant changes within a session, every unsaved draft is dropped and
 // the underlying queries are invalidated, so one company's in-progress edits or
 // cached values can never bleed into another company's workspace.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useThemeDesign,
-  useThemeDesignEn,
-  useSaveThemeDesign,
-  useThemeDesignLangMode,
-  useSaveThemeDesignLangMode,
-  useLiveThemeDesignPreview,
   THEME_DESIGN_DEFAULTS,
   type ThemeDesign,
   type ThemeDesignLang,
   type ThemeDesignLangMode,
 } from "@/lib/theme/themeDesign";
 import {
-  useCarouselDefaults,
-  useSaveCarouselDefaults,
-  CAROUSEL_DEFAULTS,
-  type CarouselDefaults,
-} from "@/lib/theme/carouselDefaults";
-import { usePostLayoutSettings } from "@/hooks/usePostLayoutSettings";
-import { useSavePostLayoutSettings } from "@/hooks/usePostLayoutSettingsAdmin";
+  useAdminThemeDesign,
+  useAdminThemeDesignLangMode,
+  useLiveThemeDesignPreview,
+} from "@/lib/theme/themeDesignAdmin";
+import { CAROUSEL_DEFAULTS, type CarouselDefaults } from "@/lib/theme/carouselDefaults";
+import { useAdminCarouselDefaults } from "@/lib/theme/carouselDefaultsAdmin";
+import {
+  adminPostLayoutSettingsQueryOptions,
+  useAdminPostLayoutSettings,
+  useSavePostLayoutSettings,
+} from "@/hooks/usePostLayoutSettingsAdmin";
+import { postLayoutSettingsQueryOptions } from "@/hooks/usePostLayoutSettings";
+import { refreshServerSettings } from "@/lib/admin/siteSettingsCache.functions";
+import { useDraft } from "@/lib/admin/useSettings";
+import { notifyError } from "@/lib/notify";
 import { useCurrentTenantId } from "@/lib/tenant";
 import type { PostLayoutSettings } from "@/lib/postLayouts";
 import { applyColor, applySectionPatch, diffChangedFields } from "../lib/mutations";
 import type { PreviewMode, ThemeColorSetter, ThemeDesignSetter } from "../types";
 import type { PreviewSection } from "../lib";
+import type { SettingsReadState } from "@/components/admin/settings/SettingsLoadState";
 
 export interface ThemeDesignDraftsController {
   loading: boolean;
+  /** Odczyty z bazy, bez których formularz nie powstaje (błąd + ponowienie). */
+  reads: readonly SettingsReadState[];
   /** Resolved tenant of the current workspace (null while loading). */
   tenantId: string | null;
 
@@ -77,34 +82,32 @@ export interface ThemeDesignDraftsController {
   saving: boolean;
 }
 
-const OVERLAY_QUERY_KEY = ["post-layout-settings"] as const;
+/** Wpis czytany przez STRONĘ - tu trafia podgląd szkicu, nigdy stan z bazy. */
+const OVERLAY_PREVIEW_KEY = postLayoutSettingsQueryOptions().queryKey;
+const OVERLAY_ADMIN_KEY = adminPostLayoutSettingsQueryOptions().queryKey;
 
 export function useThemeDesignDrafts(): ThemeDesignDraftsController {
   const queryClient = useQueryClient();
   const tenantId = useCurrentTenantId();
 
-  const { data: tdPl, isLoading: tdPlLoading } = useThemeDesign();
-  const { data: tdEn, isLoading: tdEnLoading } = useThemeDesignEn();
-  const { data: langMode } = useThemeDesignLangMode();
-  const { data: carouselData, isLoading: carouselLoading } = useCarouselDefaults();
-  const { data: overlayData, isLoading: overlayLoading } = usePostLayoutSettings();
-
-  const saveTd = useSaveThemeDesign();
-  const saveLangMode = useSaveThemeDesignLangMode();
-  const saveCarousel = useSaveCarouselDefaults();
+  const themePl = useAdminThemeDesign("pl");
+  const themeEn = useAdminThemeDesign("en");
+  const langMode = useAdminThemeDesignLangMode();
+  const carousel = useAdminCarouselDefaults();
+  const overlay = useAdminPostLayoutSettings();
   const saveOverlay = useSavePostLayoutSettings();
 
-  const mode: ThemeDesignLangMode = langMode?.mode ?? "shared";
+  const mode: ThemeDesignLangMode = langMode.query.data?.mode ?? "shared";
 
   // Language slot currently being edited. In "shared" mode PL is the single
   // source of truth for both languages.
   const [editLang, setEditLang] = useState<ThemeDesignLang>("pl");
   const activeLang: ThemeDesignLang = mode === "split" ? editLang : "pl";
 
-  const [draftPl, setDraftPl] = useState<ThemeDesign | null>(null);
-  const [draftEn, setDraftEn] = useState<ThemeDesign | null>(null);
-  const [carouselDraft, setCarouselDraft] = useState<CarouselDefaults | null>(null);
-  const [overlayDraft, setOverlayDraft] = useState<PostLayoutSettings | null>(null);
+  const [draftPl, setDraftPl] = useDraft(themePl.query.data, { dropMissing: true });
+  const [draftEn, setDraftEn] = useDraft(themeEn.query.data, { dropMissing: true });
+  const [carouselDraft, setCarouselDraft] = useDraft(carousel.query.data);
+  const [overlayDraft, setOverlayDraft] = useDraft(overlay.data);
 
   const [liveSync, setLiveSync] = useState<boolean>(false);
   const [previewLang, setPreviewLang] = useState<ThemeDesignLang>("pl");
@@ -124,23 +127,9 @@ export function useThemeDesignDrafts(): ThemeDesignDraftsController {
       setOverlayDraft(null);
       queryClient.invalidateQueries({ queryKey: ["site_settings"] });
       queryClient.invalidateQueries({ queryKey: ["site_settings_public", "all"] });
-      queryClient.invalidateQueries({ queryKey: OVERLAY_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: OVERLAY_PREVIEW_KEY });
     }
-  }, [tenantId, queryClient]);
-
-  // Hydrate each draft once from the (tenant-scoped) server data.
-  useEffect(() => {
-    if (tdPl && !draftPl) setDraftPl(tdPl);
-  }, [tdPl, draftPl]);
-  useEffect(() => {
-    if (tdEn && !draftEn) setDraftEn(tdEn);
-  }, [tdEn, draftEn]);
-  useEffect(() => {
-    if (carouselData && !carouselDraft) setCarouselDraft(carouselData);
-  }, [carouselData, carouselDraft]);
-  useEffect(() => {
-    if (overlayData && !overlayDraft) setOverlayDraft(overlayData);
-  }, [overlayData, overlayDraft]);
+  }, [tenantId, queryClient, setDraftPl, setDraftEn, setCarouselDraft, setOverlayDraft]);
 
   const draft: ThemeDesign | null = activeLang === "en" ? draftEn : draftPl;
 
@@ -149,7 +138,7 @@ export function useThemeDesignDrafts(): ThemeDesignDraftsController {
       if (activeLang === "en") setDraftEn(next);
       else setDraftPl(next);
     },
-    [activeLang],
+    [activeLang, setDraftEn, setDraftPl],
   );
 
   // Live-mirror the effective draft into react-query so every consumer (CMS
@@ -159,14 +148,17 @@ export function useThemeDesignDrafts(): ThemeDesignDraftsController {
 
   // Live-mirror the overlay-typography draft into its cache without persisting.
   useEffect(() => {
-    if (!overlayDraft) return;
-    const prev = queryClient.getQueryData(OVERLAY_QUERY_KEY);
-    queryClient.setQueryData(OVERLAY_QUERY_KEY, overlayDraft);
-    return () => {
-      if (prev) queryClient.setQueryData(OVERLAY_QUERY_KEY, prev);
-      else queryClient.invalidateQueries({ queryKey: OVERLAY_QUERY_KEY });
-    };
+    if (overlayDraft) queryClient.setQueryData(OVERLAY_PREVIEW_KEY, overlayDraft);
   }, [overlayDraft, queryClient]);
+  // Po wyjściu z ekranu strona wraca do stanu z bazy, nie do migawki sprzed
+  // podglądu - ta druga cofała na ekranie świeżo zapisane wartości.
+  useEffect(
+    () => () => {
+      const stored = queryClient.getQueryData(OVERLAY_ADMIN_KEY);
+      if (stored) queryClient.setQueryData(OVERLAY_PREVIEW_KEY, stored);
+    },
+    [queryClient],
+  );
 
   const set = useCallback<ThemeDesignSetter>(
     (key, patch) => {
@@ -184,104 +176,62 @@ export function useThemeDesignDrafts(): ThemeDesignDraftsController {
     [draft, previewMode, setDraft],
   );
 
-  const onModeChange = useCallback(
-    (next: ThemeDesignLangMode) => saveLangMode.mutate({ mode: next }),
-    [saveLangMode],
-  );
+  const onModeChange = (next: ThemeDesignLangMode) => langMode.save({ mode: next });
 
-  const saveAll = useCallback(() => {
-    if (mode === "split") {
-      if (draftPl) saveTd.mutate({ next: draftPl, lang: "pl" });
-      if (draftEn) saveTd.mutate({ next: draftEn, lang: "en" });
-    } else if (draftPl) {
-      saveTd.mutate({ next: draftPl, lang: "pl" });
-    }
-    if (carouselDraft) saveCarousel.mutate(carouselDraft);
+  const saveAll = () => {
+    if (draftPl) themePl.save(draftPl);
+    if (mode === "split" && draftEn) themeEn.save(draftEn);
+    if (carouselDraft) carousel.save(carouselDraft);
     // Overlay typography: push only the fields that changed vs. the server
     // snapshot so unrelated columns are never overwritten.
-    if (overlayData && overlayDraft) {
-      const patch = diffChangedFields(overlayDraft, overlayData);
-      if (patch) saveOverlay.mutate(patch);
+    if (overlay.data && overlayDraft) {
+      const patch = diffChangedFields(overlayDraft, overlay.data);
+      if (patch) {
+        saveOverlay.mutate(patch, {
+          onSuccess: refreshServerSettings,
+          onError: (error) => notifyError(error.message),
+        });
+      }
     }
-  }, [
-    mode,
-    draftPl,
-    draftEn,
-    carouselDraft,
-    overlayData,
-    overlayDraft,
-    saveTd,
-    saveCarousel,
-    saveOverlay,
-  ]);
+  };
 
   const restoreDefaults = useCallback(() => {
     setDraft(THEME_DESIGN_DEFAULTS);
     setCarouselDraft(CAROUSEL_DEFAULTS);
-  }, [setDraft]);
+  }, [setDraft, setCarouselDraft]);
 
-  const loading =
-    tdPlLoading ||
-    tdEnLoading ||
-    carouselLoading ||
-    overlayLoading ||
-    !draft ||
-    !carouselDraft ||
-    !draftPl ||
-    !overlayDraft;
+  const reads = [themePl.query, themeEn.query, langMode.query, carousel.query, overlay];
+  const loading = !langMode.query.data || !draftPl || !draftEn || !carouselDraft || !overlayDraft;
 
-  const saving = saveTd.isPending || saveCarousel.isPending || saveOverlay.isPending;
-  const savingMode = saveLangMode.isPending;
+  const saving = themePl.isSaving || themeEn.isSaving || carousel.isSaving || saveOverlay.isPending;
 
-  return useMemo<ThemeDesignDraftsController>(
-    () => ({
-      loading,
-      tenantId,
-      mode,
-      onModeChange,
-      savingMode,
-      editLang,
-      setEditLang,
-      activeLang,
-      draft,
-      set,
-      setColor,
-      carouselDraft,
-      setCarouselDraft,
-      overlayDraft,
-      setOverlayDraft,
-      liveSync,
-      setLiveSync,
-      previewLang,
-      setPreviewLang,
-      previewMode,
-      setPreviewMode,
-      activeTab,
-      setActiveTab,
-      saveAll,
-      restoreDefaults,
-      saving,
-    }),
-    [
-      loading,
-      tenantId,
-      mode,
-      onModeChange,
-      savingMode,
-      editLang,
-      activeLang,
-      draft,
-      set,
-      setColor,
-      carouselDraft,
-      overlayDraft,
-      liveSync,
-      previewLang,
-      previewMode,
-      activeTab,
-      saveAll,
-      restoreDefaults,
-      saving,
-    ],
-  );
+  return {
+    loading,
+    reads,
+    tenantId,
+    mode,
+    onModeChange,
+    savingMode: langMode.isSaving,
+    editLang,
+    setEditLang,
+    activeLang,
+    draft,
+    set,
+    setColor,
+    carouselDraft,
+    setCarouselDraft,
+    overlayDraft,
+    setOverlayDraft,
+    liveSync,
+    setLiveSync,
+    previewLang,
+    setPreviewLang,
+    previewMode,
+    setPreviewMode,
+    activeTab,
+    setActiveTab,
+    saveAll,
+    restoreDefaults,
+    saving,
+  };
 }

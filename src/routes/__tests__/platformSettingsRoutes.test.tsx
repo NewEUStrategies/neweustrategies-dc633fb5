@@ -4,17 +4,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DrawerConfig } from "@/lib/mobileDrawer";
 import type { ReadingTimeSettings } from "@/lib/readingTime";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
+import { fail, ok, type SupabaseFromStub } from "@/test/supabaseChain";
 const h = vi.hoisted(() => ({
   lang: "pl",
   super: true,
+  admin: true,
   loading: false,
   dragging: false,
   navigate: vi.fn(),
   upsert: vi.fn(),
-  saveReading: vi.fn(),
+  settings: null as unknown,
   success: vi.fn(),
   error: vi.fn(),
-  reading: {} as ReadingTimeSettings,
   drag: { active: { id: "nav" }, over: { id: "account" } as { id: string } | null },
 }));
 vi.mock("react-i18next", () => ({
@@ -23,7 +25,12 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@/lib/i18n-admin-mobile-drawer", () => ({ ensureI18n() {} }));
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ isSuperAdmin: h.super, loading: h.loading }),
+  useAuth: () => ({
+    isSuperAdmin: h.super,
+    isAdmin: h.admin,
+    roles: h.admin ? ["admin"] : ["author"],
+    loading: h.loading,
+  }),
 }));
 vi.mock("@tanstack/react-router", async (o) => ({
   ...(await o<typeof import("@tanstack/react-router")>()),
@@ -37,15 +44,12 @@ vi.mock("@/lib/mobileDrawer.functions", () => ({
   upsertMobileDrawerConfig: (...args: unknown[]) => h.upsert(...args),
   getMobileDrawerConfig: vi.fn(),
 }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: (table: string) => ({ upsert: (...args: unknown[]) => h.saveReading(table, ...args) }),
-  },
-}));
-vi.mock("@/lib/useSiteSetting", () => ({
-  useSiteSetting: () => h.reading,
-  siteSettingsQueryOptions: { queryKey: ["site-settings"] },
-}));
+vi.mock("@/integrations/supabase/client", async () => {
+  const { supabaseFromStub } = await import("@/test/supabaseChain");
+  const db = supabaseFromStub();
+  h.settings = db;
+  return { supabase: { from: db.from } };
+});
 vi.mock("sonner", () => ({
   toast: {
     success: (...args: unknown[]) => h.success(...args),
@@ -92,15 +96,20 @@ import { DEFAULT_DRAWER_CONFIG } from "@/lib/mobileDrawer";
 import { DEFAULT_READING_TIME_SETTINGS } from "@/lib/readingTime";
 import { mobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawer";
 
+const READING_KEY = "reading_time";
+const db = () => h.settings as SupabaseFromStub;
 let qc: QueryClient;
+let table: SiteSettingsTable;
 beforeEach(() => {
   vi.clearAllMocks();
   h.lang = "pl";
   h.super = true;
   h.loading = false;
   h.dragging = false;
-  h.reading = { ...DEFAULT_READING_TIME_SETTINGS };
-  h.saveReading.mockResolvedValue({ error: null });
+  h.admin = true;
+  table = siteSettingsTable({ [READING_KEY]: { ...DEFAULT_READING_TIME_SETTINGS } });
+  db().reset();
+  db().setResponse("site_settings", table.respond);
   h.upsert.mockImplementation(async ({ data }: { data: DrawerConfig }) => data);
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 });
@@ -138,10 +147,20 @@ function drawerConfig(): DrawerConfig {
     ],
   };
 }
-function drawer(config: DrawerConfig = drawerConfig()) {
-  qc.setQueryData(mobileDrawerConfigQueryOptions.queryKey, config);
-  return mount(Drawer.options.component!);
+/** Edytor szuflady po odczycie wiersza z bazy (`null` = najemca bez wiersza). */
+async function drawer(config: DrawerConfig | null = drawerConfig()) {
+  db().setResponse("mobile_drawer_configs", ok(config));
+  const view = mount(Drawer.options.component!);
+  if (h.super) await screen.findByRole("button", { name: "mobileDrawer.admin.save" });
+  return view;
 }
+/** Ekran czasu czytania po odczycie wiersza z bazy. */
+async function reading() {
+  const view = mount(Reading.options.component!);
+  await waitFor(() => expect(document.getElementById("rt-wpm-pl")).toBeTruthy());
+  return view;
+}
+const readingValue = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
 function change(id: string, value: string) {
   const field = document.getElementById(id);
   expect(field).toBeTruthy();
@@ -155,9 +174,8 @@ describe("reading-time settings route", () => {
       expect(head().meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
     }
   });
-  it("saves validated settings and invalidates the public settings cache", async () => {
-    const invalidate = vi.spyOn(qc, "invalidateQueries");
-    mount(Reading.options.component!);
+  it("saves validated settings and publishes them to the public settings cache", async () => {
+    await reading();
     for (const [id, value] of [
       ["rt-wpm-pl", "300"],
       ["rt-wpm-en", "320"],
@@ -174,52 +192,70 @@ describe("reading-time settings route", () => {
     change("rt-sample-en", "English sample text.");
     change("rt-sample-images", "3");
     fireEvent.click(screen.getByRole("button", { name: "admin.save" }));
-    await waitFor(() => expect(h.success).toHaveBeenCalledWith("admin.saved"));
-    expect(h.saveReading).toHaveBeenCalledWith(
-      "site_settings",
-      expect.objectContaining({
-        key: "reading_time",
-        value: expect.objectContaining({
-          wpm_pl: 300,
-          wpm_en: 320,
-          min_minutes: 2,
-          rounding: "floor",
-          enabled: false,
-        }),
-      }),
-      { onConflict: "tenant_id,key" },
-    );
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["site-settings"] });
+    await waitFor(() => expect(h.success).toHaveBeenCalledTimes(1));
+    const expected: Partial<ReadingTimeSettings> = {
+      wpm_pl: 300,
+      wpm_en: 320,
+      min_minutes: 2,
+      rounding: "floor",
+      enabled: false,
+    };
+    expect(table.value(READING_KEY)).toMatchObject(expected);
+    expect(qc.getQueryData(["site_settings_public", "all"])).toMatchObject({
+      [READING_KEY]: expected,
+    });
   });
-  it("hides advanced controls for ordinary admins and resets the draft", () => {
-    h.super = false;
+  it("starts from the database row, so a save after F5 does not undo the previous one", async () => {
+    // Mapa z SSR sprzed ostatniego zapisu.
+    qc.setQueryData(["site_settings_public", "all"], {
+      [READING_KEY]: { ...DEFAULT_READING_TIME_SETTINGS, wpm_pl: 180 },
+    });
+    table.put(READING_KEY, { ...DEFAULT_READING_TIME_SETTINGS, wpm_pl: 260 });
+    await reading();
+    expect(readingValue("rt-wpm-pl")).toBe("260");
+    change("rt-wpm-en", "300");
+    fireEvent.click(screen.getByRole("button", { name: "admin.save" }));
+    await waitFor(() => expect(table.writes).toHaveLength(1));
+    expect(table.value(READING_KEY)).toMatchObject({ wpm_pl: 260, wpm_en: 300 });
+  });
+  it("shows a failed read as an error, not as a form full of defaults", async () => {
+    table.readError = "statement timeout";
     mount(Reading.options.component!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(document.getElementById("rt-wpm-pl")).toBeNull();
+    expect(screen.queryByRole("button", { name: "admin.save" })).toBeNull();
+  });
+  it("tells a role without write access why saving is off", async () => {
+    h.super = false;
+    h.admin = false;
+    await reading();
+    expect(screen.getByRole("button", { name: "admin.save" })).toBeDisabled();
+    expect(screen.getByText("adminSettingsGuard.readOnly.admin")).toBeInTheDocument();
+  });
+  it("hides advanced controls for ordinary admins and resets the draft", async () => {
+    h.super = false;
+    await reading();
     expect(document.getElementById("rt-code")).toBeNull();
     change("rt-wpm-pl", "100");
     fireEvent.click(screen.getByRole("button", { name: "admin.readingTime.reset" }));
-    expect((document.getElementById("rt-wpm-pl") as HTMLInputElement).value).toBe(
-      String(DEFAULT_READING_TIME_SETTINGS.wpm_pl),
-    );
+    expect(readingValue("rt-wpm-pl")).toBe(String(DEFAULT_READING_TIME_SETTINGS.wpm_pl));
   });
-  it("disables saving invalid input and keeps the preview usable", () => {
-    mount(Reading.options.component!);
+  it("disables saving invalid input and keeps the preview usable", async () => {
+    await reading();
     change("rt-wpm-pl", "1");
     expect(screen.getByRole("button", { name: "admin.save" })).toBeDisabled();
-    expect(h.saveReading).not.toHaveBeenCalled();
+    expect(table.writes).toEqual([]);
   });
-  it.each(["database", "network"])(
-    "reports a rejected %s write without claiming success or leaving the form busy",
-    async (failure) => {
-      if (failure === "database")
-        h.saveReading.mockResolvedValue({ error: new Error("RLS denied") });
-      else h.saveReading.mockRejectedValue(new Error("network offline"));
-      mount(Reading.options.component!);
-      fireEvent.click(screen.getByRole("button", { name: "admin.save" }));
-      await waitFor(() => expect(h.error).toHaveBeenCalledWith("admin.saveError"));
-      expect(h.success).not.toHaveBeenCalled();
-      expect(screen.getByRole("button", { name: "admin.save" })).toBeEnabled();
-    },
-  );
+  it("reports a rejected write without claiming success, losing the draft or staying busy", async () => {
+    await reading();
+    change("rt-wpm-pl", "300");
+    table.writeError = "RLS denied";
+    fireEvent.click(screen.getByRole("button", { name: "admin.save" }));
+    await waitFor(() => expect(h.error).toHaveBeenCalledWith("RLS denied"));
+    expect(h.success).not.toHaveBeenCalled();
+    expect(readingValue("rt-wpm-pl")).toBe("300");
+    await waitFor(() => expect(screen.getByRole("button", { name: "admin.save" })).toBeEnabled());
+  });
 });
 
 describe("mobile-drawer configuration route", () => {
@@ -228,18 +264,40 @@ describe("mobile-drawer configuration route", () => {
     async (loading) => {
       h.super = false;
       h.loading = loading;
-      const view = drawer();
+      const view = await drawer();
       expect(view.container.textContent).toBe("");
       expect(h.navigate).toHaveBeenCalledTimes(loading ? 0 : 1);
     },
   );
+  it("starts from the DATABASE, so an untouched save keeps the menu", async () => {
+    // Do 24.12.2026 edytor startował z domyślnych (`initialData`, zapytanie nie
+    // ruszało nigdy), a „Zapisz" bez żadnej zmiany kasował menu do `[]`.
+    await drawer();
+    fireEvent.click(screen.getByRole("button", { name: "mobileDrawer.admin.save" }));
+    await waitFor(() => expect(h.upsert).toHaveBeenCalledTimes(1));
+    expect(h.upsert.mock.calls[0][0].data).toEqual(drawerConfig());
+  });
+  it("a failed read shows the error with a retry instead of the defaults", async () => {
+    db().setResponse("mobile_drawer_configs", fail("permission denied"));
+    mount(Drawer.options.component!);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "mobileDrawer.admin.save" })).toBeNull();
+
+    db().setResponse("mobile_drawer_configs", ok(drawerConfig()));
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findAllByLabelText("mobileDrawer.admin.labelPl")).toHaveLength(2);
+  });
+  it("a tenant without a row edits the defaults", async () => {
+    await drawer(null);
+    expect(screen.getByText("mobileDrawer.admin.navEmpty")).toBeTruthy();
+  });
   it.each(["pl", "en"])(
     "edits all navigation fields, saves and updates the shared cache in %s",
     async (lang) => {
       h.lang = lang;
       const config = drawerConfig();
       config.nav_items = config.nav_items.slice(0, 2);
-      drawer(config);
+      await drawer(config);
       fireEvent.change(screen.getAllByLabelText("mobileDrawer.admin.labelPl")[0], {
         target: { value: "Nowe menu" },
       });
@@ -277,7 +335,7 @@ describe("mobile-drawer configuration route", () => {
     const config = drawerConfig();
     config.nav_items = [];
     config.section_order = ["nav"];
-    drawer(config);
+    await drawer(config);
     expect(screen.getByText("mobileDrawer.admin.navEmpty")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "mobileDrawer.admin.add" }));
     expect(screen.getByLabelText("mobileDrawer.admin.labelPl")).toBeTruthy();
@@ -296,7 +354,7 @@ describe("mobile-drawer configuration route", () => {
     async (kind) => {
       h.dragging = true;
       const config = drawerConfig();
-      drawer(config);
+      await drawer(config);
       for (const [index, ids] of [
         [0, config.section_order],
         [1, config.nav_items.map((i) => i.id)],
@@ -321,7 +379,7 @@ describe("mobile-drawer configuration route", () => {
     "reports save failures and releases the busy state: %s",
     async (error) => {
       h.upsert.mockRejectedValue(error);
-      drawer();
+      await drawer();
       fireEvent.click(screen.getByRole("button", { name: "mobileDrawer.admin.save" }));
       await waitFor(() =>
         expect(screen.getByRole("status").textContent).toBe(
@@ -332,7 +390,7 @@ describe("mobile-drawer configuration route", () => {
     },
   );
   it("shows validation failures before calling the server", async () => {
-    drawer();
+    await drawer();
     fireEvent.change(screen.getAllByLabelText("mobileDrawer.admin.url")[0], {
       target: { value: "javascript:bad()" },
     });
@@ -348,7 +406,7 @@ describe("mobile-drawer configuration route", () => {
           resolve = r;
         }),
     );
-    drawer();
+    await drawer();
     fireEvent.click(screen.getByRole("button", { name: "mobileDrawer.admin.save" }));
     expect(screen.getByRole("button", { name: "mobileDrawer.admin.save" })).toBeDisabled();
     await act(async () => {

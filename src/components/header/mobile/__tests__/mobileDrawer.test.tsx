@@ -62,10 +62,8 @@ vi.mock("@/components/builder/organisms/BuilderRenderer", () => ({
 }));
 
 vi.mock("@/lib/queries/mobileDrawer", () => ({
-  // `initialData` jest GETTEREM: produkcyjne opcje mają je ustawione na
-  // domyślną konfigurację, więc pierwszy render nigdy nie czeka na zapytanie -
-  // atrapa musi zachować tę własność, inaczej test sprawdzałby wartości
-  // domyślne zamiast tych, które ustawił.
+  // `initialData` tylko w atrapie: test mierzy układ bloków, nie zawieszenie
+  // na odczycie (to trzyma `smallQueries.test.ts`).
   mobileDrawerConfigQueryOptions: {
     queryKey: ["mobile-drawer-config"],
     queryFn: () => Promise.resolve(drawer.config ?? DEFAULT_DRAWER_CONFIG),

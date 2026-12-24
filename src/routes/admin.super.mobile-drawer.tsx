@@ -9,7 +9,7 @@ import { uiLang } from "@/lib/i18n/format";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ensureI18n as ensureMobileDrawerI18n } from "@/lib/i18n-admin-mobile-drawer";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   DndContext,
@@ -38,7 +38,10 @@ import {
   type NavIcon,
   type NavItem,
 } from "@/lib/mobileDrawer";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { useDraft } from "@/lib/admin/useSettings";
 import { mobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawer";
+import { adminMobileDrawerConfigQueryOptions } from "@/lib/queries/mobileDrawerAdmin";
 import { upsertMobileDrawerConfig } from "@/lib/mobileDrawer.functions";
 import { RestoreDefaultsButton } from "@/components/admin/atoms/RestoreDefaultsButton";
 
@@ -93,8 +96,8 @@ function MobileDrawerEditor() {
     if (!loading && !isSuperAdmin) navigate({ to: "/admin" });
   }, [loading, isSuperAdmin, navigate]);
 
-  const { data: initial } = useSuspenseQuery(mobileDrawerConfigQueryOptions);
-  const [config, setConfig] = useState<DrawerConfig>(initial);
+  const query = useQuery({ ...adminMobileDrawerConfigQueryOptions, enabled: isSuperAdmin });
+  const [config, setDraft] = useDraft(query.data);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -104,6 +107,11 @@ function MobileDrawerEditor() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   if (!isSuperAdmin) return null;
+  // Bez odczytu z bazy nie ma edytora: zapis domyślnych skasowałby menu.
+  if (!config) return <SettingsLoadState reads={[query]} />;
+
+  const setConfig = (change: (current: DrawerConfig) => DrawerConfig) =>
+    setDraft((current) => current && change(current));
 
   const onSectionDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -155,7 +163,7 @@ function MobileDrawerEditor() {
     setConfig((cfg) => ({ ...cfg, nav_items: cfg.nav_items.filter((i) => i.id !== id) }));
   };
 
-  const resetDefaults = () => setConfig(DEFAULT_DRAWER_CONFIG);
+  const resetDefaults = () => setDraft(DEFAULT_DRAWER_CONFIG);
 
   const handleSave = async () => {
     setMessage(null);
@@ -167,7 +175,8 @@ function MobileDrawerEditor() {
     setSaving(true);
     try {
       const saved = await upsert({ data: parsed.data });
-      setConfig(saved);
+      setDraft(saved);
+      queryClient.setQueryData(adminMobileDrawerConfigQueryOptions.queryKey, saved);
       queryClient.setQueryData(mobileDrawerConfigQueryOptions.queryKey, saved);
       setMessage({ kind: "ok", text: t("mobileDrawer.admin.saved") });
     } catch (e) {

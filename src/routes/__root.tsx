@@ -115,7 +115,11 @@ import { onFirstToast } from "../lib/notify";
 import { resolveSetting, siteSettingsQueryOptions } from "../lib/useSiteSetting";
 import { parseSeoSettings, SEO_SETTINGS_KEY } from "../lib/seo/settings";
 import { rememberSocialDefaults } from "../lib/seo/socialDefaults";
-import { rememberBrandDefaults } from "../lib/seo/brandDefaults";
+import {
+  isSearchIndexingBlocked,
+  rememberBrandDefaults,
+  rememberIndexingBlocked,
+} from "../lib/seo/brandDefaults";
 import { headerTickerQueryOptions } from "../lib/views/headerTickerQuery";
 import { resolveActiveTickerConfig } from "../lib/views/tickerVariants";
 import { designTokensQueryOptions } from "../lib/builder/designTokens";
@@ -686,6 +690,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // Tag Google z loaderData (patrz `ssrGoogleTag`); bez loaderData (render
     // błędu, wywołanie bez kontekstu) - stała wdrożenia.
     const googleTag = ssrGoogleTagFromLoaderData(ctx?.loaderData);
+    // Przeglądarka nie wykonuje loadera korzenia, a head() po hydratacji liczy
+    // od nowa - bez tego zdjąłby `noindex` wyrenderowany przez serwer.
+    if ((ctx?.loaderData as { noindex?: unknown } | undefined)?.noindex === true) {
+      rememberIndexingBlocked(getOrigin(), true);
+    }
     // One language source for the whole document head, matching the <html lang>
     // RootShell emits. Both read the request-scoped currentLang() (NOT the
     // module-global i18next singleton, which is shared across concurrent SSR
@@ -984,6 +993,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const settings = context.queryClient.getQueryData<Readonly<Record<string, unknown>>>(
       siteSettingsQueryOptions.queryKey,
     );
+    const noindex = isSearchIndexingBlocked(settings?.reading);
+    rememberIndexingBlocked(getOrigin(), noindex);
     // Domyślna karta społecznościowa z /admin/settings/social-preview. head()
     // jest czystą funkcją bez dostępu do site_settings, więc mapę ustawień
     // (pobieraną i tak na KAŻDEJ trasie) przekazujemy do builderów przez
@@ -1231,10 +1242,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           setCacheControlHeader(resilientCacheControl(true));
       }
     }
-    // Jedyne, co czyta loaderData korzenia: strumień GA4 dla tagu Google w
+    // Czyta loaderData korzenia: strumień GA4 dla tagu Google w
     // head() (`ssrGoogleTag`). Mapa ustawień celowo NIE wraca stąd - byłaby
     // serializowana drugi raz do dehydratowanego payloadu.
-    return { ga4: ssrGoogleTag(settings) };
+    // `noindex` tylko dla serwisu ukrytego przed wyszukiwarkami (patrz `head`).
+    return { ga4: ssrGoogleTag(settings), ...(noindex ? { noindex } : {}) };
   },
   shellComponent: RootShell,
   // POWŁOKA BLOKUJĄCA, JAK PRZED PODBICIEM. Od `@tanstack/react-router` 1.170.44 korzeń

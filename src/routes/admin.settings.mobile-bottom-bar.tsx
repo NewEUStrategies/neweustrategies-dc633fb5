@@ -6,14 +6,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import {
-  Field,
-  Text,
-  Checkbox,
-  NumberInput,
-  Select,
-  SaveBar,
-} from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Checkbox, NumberInput, Select } from "@/components/admin/settings/fields";
 import { LucideIconPicker } from "@/components/admin/builder/ui/molecules/LucideIconPicker";
 import { MobileBottomBarView } from "@/components/mobile/bottomBar/MobileBottomBarView";
 import {
@@ -90,7 +85,7 @@ function MobileBottomBarSettings() {
   const [draft, setDraft] = useDraft(query.data);
   const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("light");
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const items = Array.isArray(draft.items) ? draft.items : [];
   const patchItem = (index: number, patch: Partial<MobileBottomBarItem>) =>
@@ -400,7 +395,7 @@ function MobileBottomBarSettings() {
         </div>
       </section>
 
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
     </div>
   );
 }

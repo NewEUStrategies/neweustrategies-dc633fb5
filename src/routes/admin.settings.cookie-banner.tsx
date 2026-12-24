@@ -12,7 +12,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Text, Checkbox, SaveBar } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Checkbox } from "@/components/admin/settings/fields";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
 import {
   COOKIE_BANNER_DEFAULTS,
@@ -267,9 +269,7 @@ function CookieBannerSettings() {
   const [copyLang, setCopyLang] = useState<Lang>("pl");
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  if (!draft) {
-    return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
-  }
+  if (!draft) return <SettingsLoadState reads={[query]} />;
 
   const setColor = <K extends keyof CookieBannerColors>(k: K, v: CookieBannerColors[K]) =>
     setDraft({ ...draft, colors: { ...draft.colors, [k]: v } });
@@ -409,7 +409,7 @@ function CookieBannerSettings() {
         />
       </section>
 
-      <SaveBar
+      <SettingsSaveBar
         saving={save.isPending}
         onSave={() => save.mutate(draft)}
         onRestoreDefaults={() => setDraft(COOKIE_BANNER_DEFAULTS)}

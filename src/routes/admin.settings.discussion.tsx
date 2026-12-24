@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Checkbox, SaveBar } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Checkbox } from "@/components/admin/settings/fields";
 
 type Discussion = {
   allow_comments: boolean;
@@ -23,7 +25,7 @@ function DiscussionSettings() {
   const { t } = useTranslation();
   const { query, save } = useSettings<Discussion>("discussion", DEFAULTS);
   const [draft, setDraft] = useDraft(query.data);
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
   const set = <K extends keyof Discussion>(k: K, v: Discussion[K]) =>
     setDraft({ ...draft, [k]: v });
 
@@ -55,7 +57,7 @@ function DiscussionSettings() {
         />
         <p className="mt-1 text-xs text-muted-foreground">{t("admin.discussion.moderateHint")}</p>
       </Field>
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
     </div>
   );
 }

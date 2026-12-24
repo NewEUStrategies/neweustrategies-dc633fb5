@@ -11,7 +11,9 @@ import { lazy, Suspense } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useSettings, useDraft } from "@/lib/admin/useSettings";
-import { Field, Text, Checkbox, SaveBar } from "@/components/admin/settings/fields";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
+import { SettingsSaveBar } from "@/components/admin/settings/SettingsSaveBar";
+import { Field, Text, Checkbox } from "@/components/admin/settings/fields";
 import { ConsentAuditSummary } from "@/components/admin/settings/ConsentAuditSummary";
 import { useAuth } from "@/hooks/useAuth";
 import { adminPageHead } from "@/lib/adminPageHead";
@@ -41,7 +43,7 @@ function PrivacySettings() {
   const { tenantId } = useAuth();
   const { query, save } = useSettings<Privacy>("privacy", DEFAULTS);
   const [draft, setDraft] = useDraft(query.data);
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} />;
   const set = <K extends keyof Privacy>(k: K, v: Privacy[K]) => setDraft({ ...draft, [k]: v });
 
   return (
@@ -61,7 +63,7 @@ function PrivacySettings() {
           onChange={(v) => set("cookie_banner", v)}
         />
       </Field>
-      <SaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
+      <SettingsSaveBar saving={save.isPending} onSave={() => save.mutate(draft)} />
 
       {/* Audyt zgód: kto/kiedy/jakie kategorie/wersja banera - dane z RPC
           z bramką admina i zakresem najemcy. */}

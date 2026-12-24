@@ -1,8 +1,11 @@
 // Theme Options panel (Foxiz-style) - Logo + Header sections.
 // Stores everything under site_settings.theme_options.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSettings } from "@/lib/admin/useSettings";
+import { useDraft, useSettings } from "@/lib/admin/useSettings";
+import { useCanSaveSettings } from "@/lib/admin/settingsAccess";
+import { InertSettingNotice } from "@/components/admin/settings/InertSettingNotice";
+import { SettingsLoadState } from "@/components/admin/settings/SettingsLoadState";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { Input } from "@/components/ui/input";
 import { AdminColorPicker } from "@/components/admin/blocks/AdminColorPicker";
@@ -367,6 +370,15 @@ const SECTIONS = [
   { id: "design", labelKey: "themeOptions.sections.contentStylingAdvanced", icon: Brush },
 ] as const;
 
+/** Sekcje, których żadnego pola serwis jeszcze nie czyta. */
+const INERT_SECTIONS: ReadonlySet<string> = new Set([
+  "header.layout",
+  "header.main_menu",
+  "header.search",
+  "header.mobile",
+  "header.signin",
+]);
+
 const LAYOUT_PREVIEWS: Record<HeaderLayout, { label: string; hint: string }> = {
   "layout-1": {
     label: "Layout 1 - Classic Centered",
@@ -385,10 +397,8 @@ const LAYOUT_PREVIEWS: Record<HeaderLayout, { label: string; hint: string }> = {
 export function ThemeOptionsPane() {
   const { t } = useTranslation(undefined, { keyPrefix: "admin" });
   const { query, save } = useSettings<ThemeOptions>("theme_options", DEFAULTS);
-  const [draft, setDraft] = useState<ThemeOptions | null>(null);
-  useEffect(() => {
-    if (query.data && !draft) setDraft(query.data);
-  }, [query.data, draft]);
+  const canSave = useCanSaveSettings();
+  const [draft, setDraft] = useDraft(query.data);
   const [active, setActive] = useState<(typeof SECTIONS)[number]["id"]>(() => {
     if (typeof window !== "undefined") {
       const h = window.location.hash.replace(/^#/, "");
@@ -404,7 +414,7 @@ export function ThemeOptionsPane() {
   // Trwa pomiar plików logo poprzedzający zapis (patrz `withLogoIntrinsic`).
   const [measuring, setMeasuring] = useState(false);
 
-  if (!draft) return <p className="text-sm text-muted-foreground">{t("themeOptions.loading")}</p>;
+  if (!draft) return <SettingsLoadState reads={[query]} loadingLabel={t("themeOptions.loading")} />;
 
   // Naturalne rozmiary plików logo są mierzone W AKCJI zapisu, a nie efektem w
   // tle: "Zapisz" kliknięte zaraz po otwarciu panelu nie może wyprzedzić
@@ -521,13 +531,14 @@ export function ThemeOptionsPane() {
                 <Button
                   size="sm"
                   onClick={() => void saveDraft()}
-                  disabled={save.isPending || measuring}
+                  disabled={save.isPending || measuring || !canSave}
                 >
                   <Save className="w-4 h-4 mr-2" />{" "}
                   {save.isPending || measuring ? t("themeOptions.saving") : t("themeOptions.save")}
                 </Button>
               </div>
             </div>
+            {INERT_SECTIONS.has(active) && <InertSettingNotice scope="section" />}
 
             {active === "logo" && (
               <div className="space-y-5">
@@ -603,6 +614,8 @@ export function ThemeOptionsPane() {
 
                 {logoTab === "organization" && (
                   <div className="space-y-3">
+                    {/* Logo wydawcy w danych strukturalnych idzie z ustawień SEO. */}
+                    <InertSettingNotice scope="section" />
                     <div className="rounded-md border border-l-4 border-l-brand bg-brand/5 p-3 text-xs">
                       {t("themeOptions.banners.organization")}
                     </div>
@@ -685,6 +698,7 @@ export function ThemeOptionsPane() {
 
                 {logoTab === "bookmark" && (
                   <div className="space-y-5">
+                    <InertSettingNotice scope="section" />
                     <div>
                       <div className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground mb-2">
                         {t("themeOptions.headers.iosTouchIcon")}
@@ -1287,6 +1301,7 @@ export function ThemeOptionsPane() {
                     </SelectContent>
                   </Select>
                 </Row>
+                <InertSettingNotice />
                 <Row
                   label={t("themeOptions.buttons.radius")}
                   hint={t("themeOptions.buttons.radiusHint")}
@@ -1454,6 +1469,7 @@ export function ThemeOptionsPane() {
                     onCheckedChange={(v) => patchInputs({ show_label_above: v })}
                   />
                 </Row>
+                <InertSettingNotice />
                 <InputPreview opts={draft.text_fields} />
               </div>
             )}

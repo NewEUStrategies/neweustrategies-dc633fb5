@@ -1051,25 +1051,39 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
   });
 
   it.each([
-    ["4", 5],
     ["5", 5],
-    ["30", 30],
+    ["45", 45],
     ["100", 100],
-    ["101", 100],
-    ["", 30],
-    ["nie-liczba", 30],
-  ])("liczba wpisów w RSS %j zaciska się do %s", async (typed, expected) => {
-    // Klamry mają znaczenie po obu stronach: 0 wyłączyłoby kanał bez informacji,
-    // a 5000 wygenerowałoby dokument, którego czytniki nie przyjmą.
+  ])("liczba wpisów w RSS %j zapisuje się jako %s", async (typed, expected) => {
     h.seoSettings = { ...SEO_DEFAULTS, ...{ rss_item_count: 30 } };
     await mount();
     await waitFor(() => expect(screen.getByText("admin.seoSettings.title")).toBeTruthy());
-    const number = screen.getByRole("spinbutton");
-    fireEvent.change(number, { target: { value: typed } });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: typed } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(h.savePayloads).toHaveLength(1));
     expect(h.savePayloads[0]).toMatchObject({ rss_item_count: expected });
   });
+
+  it.each(["4", "101", "", "7.5"])(
+    "liczba wpisów w RSS %j jest błędem przy polu, a nie inną liczbą",
+    async (typed) => {
+      // Granice mają znaczenie po obu stronach: 0 wyłączyłoby kanał bez
+      // informacji, a 5000 wygenerowałoby dokument, którego czytniki nie
+      // przyjmą. Podmiana wpisu na dozwoloną wartość zmieniała jednak „45"
+      // pisane z klawiatury w „55".
+      h.seoSettings = { ...SEO_DEFAULTS, ...{ rss_item_count: 30 } };
+      await mount();
+      await waitFor(() => expect(screen.getByText("admin.seoSettings.title")).toBeTruthy());
+      fireEvent.change(screen.getByRole("spinbutton"), { target: { value: typed } });
+      fireEvent.click(saveButton());
+      await waitFor(() =>
+        expect(screen.getByRole("alert").textContent).toContain(
+          "adminSettingsGuard.seoForm.rssCount",
+        ),
+      );
+      expect(h.savePayloads).toHaveLength(0);
+    },
+  );
 
   it("przełącznik RSS trafia do payloadu w obie strony", async () => {
     h.seoSettings = { ...SEO_DEFAULTS, ...{ rss_enabled: true } };
@@ -1145,12 +1159,9 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
       ["https://www.linkedin.com/company/nes", "https://x.com/nes"],
     ],
     ["  https://x.com/nes  ", ["https://x.com/nes"]],
-    ["x.com/nes\nftp://plik", []],
     ["", []],
   ])("`sameAs` przyjmuje %j i normalizuje do %j", async (typed, expected) => {
-    // To pole zasila `sameAs` w JSON-LD organizacji. Wiersz, który nie jest
-    // adresem http(s), MUSI wypaść: Google czyta ten graf jako tożsamość
-    // wydawcy, a nieprawidłowy adres unieważnia cały węzeł.
+    // To pole zasila `sameAs` w JSON-LD organizacji.
     h.seoSettings = { ...SEO_DEFAULTS, organization_same_as: [] };
     await mount();
     await waitFor(() => expect(screen.getByText("admin.seoSettings.sameAs")).toBeTruthy());
@@ -1161,16 +1172,23 @@ describe("/admin/settings/seo - ustawienia SEO serwisu", () => {
     expect(h.savePayloads[0]).toMatchObject({ organization_same_as: expected });
   });
 
-  it("`sameAs` obcina listę do dwudziestu pozycji", async () => {
+  it.each([
+    ["x.com/nes\nftp://plik", "adminSettingsGuard.seoForm.sameAsInvalid"],
+    [
+      Array.from({ length: 25 }, (_, i) => `https://example.com/${i}`).join("\n"),
+      "adminSettingsGuard.seoForm.sameAsTooMany",
+    ],
+  ])("`sameAs` z błędem nie zapisuje niczego i mówi, co poprawić (%#)", async (typed, message) => {
+    // Google czyta ten graf jako tożsamość wydawcy, a nieprawidłowy adres
+    // unieważnia cały węzeł - dlatego nie wchodzi do bazy, ale też nie znika
+    // po cichu.
     h.seoSettings = { ...SEO_DEFAULTS, organization_same_as: [] };
     await mount();
     await waitFor(() => expect(screen.getByText("admin.seoSettings.sameAs")).toBeTruthy());
-    const many = Array.from({ length: 25 }, (_, i) => `https://example.com/${i}`).join("\n");
-    fireEvent.change(screen.getByPlaceholderText(/linkedin\.com/), { target: { value: many } });
+    fireEvent.change(screen.getByPlaceholderText(/linkedin\.com/), { target: { value: typed } });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(h.savePayloads).toHaveLength(1));
-    const saved = h.savePayloads[0].organization_same_as;
-    expect(Array.isArray(saved) && saved.length).toBe(20);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(message));
+    expect(h.savePayloads).toHaveLength(0);
   });
 
   it.each([

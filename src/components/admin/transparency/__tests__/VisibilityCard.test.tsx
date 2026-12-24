@@ -43,7 +43,7 @@ const TABLE = "site_settings";
 
 function planSettings(value: unknown): void {
   db.setResponse(TABLE, (chain) =>
-    chain.has("upsert") ? ok(null) : ok(value === null ? null : { value }),
+    chain.has("insert") ? ok([{ key: "transparency_visibility" }]) : ok(value && { value }),
   );
 }
 
@@ -81,9 +81,10 @@ describe("VisibilityCard", () => {
     await waitFor(() => expect(switchFor("funding")).not.toBeDisabled());
     fireEvent.click(switchFor("funding"));
 
-    await waitFor(() => expect(db.chainsFor(TABLE).some((c) => c.has("upsert"))).toBe(true));
-    const upsert = db.chainsFor(TABLE).find((c) => c.has("upsert"));
-    expect(upsert?.argsOf("upsert")?.[0]).toEqual({
+    // Bez wiersza w bazie pierwszy zapis go zakłada (`siteSettingWrite.ts`).
+    await waitFor(() => expect(db.chainsFor(TABLE).some((c) => c.has("insert"))).toBe(true));
+    const insert = db.chainsFor(TABLE).find((c) => c.has("insert"));
+    expect(insert?.argsOf("insert")?.[0]).toEqual({
       key: "transparency_visibility",
       value: {
         funding: true,

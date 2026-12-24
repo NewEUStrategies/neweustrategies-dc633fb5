@@ -207,7 +207,7 @@ describe("ThemeBackgroundsPane - wartości zapisane i podgląd", () => {
 });
 
 describe("ThemeBackgroundsPane - zapis", () => {
-  it("zapis wysyła CAŁY zestaw kolorów, nie samą zmienioną gałąź", async () => {
+  it("zapis zmienia edytowany slot i ZACHOWUJE resztę palety", async () => {
     sb().setTable(
       "site_design_tokens",
       tokensRow({
@@ -291,7 +291,7 @@ describe("ThemeBackgroundsPane - zapis", () => {
   it("w trakcie zapisu przycisk mówi Zapisywanie i blokuje ponowne kliknięcie", async () => {
     const deferred: { release: ((value: SupabaseResult) => void) | null } = { release: null };
     sb().setTableResponder("site_design_tokens", (chain) => {
-      if (!chain.has("upsert")) return { data: tokensRow({}), error: null };
+      if (!chain.has("update")) return { data: tokensRow({}), error: null };
       return new Promise<SupabaseResult>((resolve) => {
         deferred.release = resolve;
       });
@@ -306,8 +306,19 @@ describe("ThemeBackgroundsPane - zapis", () => {
     expect(saving).toBeDisabled();
     expect(screen.getByRole("button", { name: /common.cancel/ })).toBeDisabled();
 
-    deferred.release?.({ data: null, error: null });
+    deferred.release?.({ data: [{ tenant_id: "t-1" }], error: null });
     await waitFor(() => expect(toasts().notifySuccess).toHaveBeenCalled());
+  });
+
+  it("nieudany odczyt pokazuje błąd z ponowieniem i NIE daje zapisu", async () => {
+    // Awaria odczytu wyglądała jak pusta paleta, a „Zapisz" ją utrwalał.
+    sb().setTable("site_design_tokens", tokensRow({ "body-bg": { light: "#101010" } }));
+    sb().failRead("site_design_tokens", "timeout");
+    const { container } = mountSettingsPane(<ThemeBackgroundsPane />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("adminSettingsGuard.loadError");
+    expect(colorPickerInputs(container)).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /common.save/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "common.retry" })).toBeEnabled();
   });
 
   it("błąd zapisu NIE kasuje wpisanych wartości i idzie kanałem `notifyError`", async () => {
@@ -320,7 +331,8 @@ describe("ThemeBackgroundsPane - zapis", () => {
     fireEvent.click(screen.getByRole("button", { name: /common.save/ }));
 
     await waitFor(() => expect(toasts().notifyError).toHaveBeenCalledTimes(1));
-    expect(toasts().notifyError.mock.calls[0][0]).toContain("site_design_tokens");
+    // 42501 to odmowa RLS - zamiast tekstu Postgresa zdanie o uprawnieniach.
+    expect(toasts().notifyError.mock.calls[0][0]).toContain("Twoja rola nie pozwala");
     expect(toasts().notifySuccess).not.toHaveBeenCalled();
     expect(colorPickerInputs(container)[0].value).toBe("#654321");
   });

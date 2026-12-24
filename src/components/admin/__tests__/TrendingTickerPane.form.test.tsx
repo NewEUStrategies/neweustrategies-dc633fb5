@@ -26,20 +26,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import { ok, supabaseFromStub } from "@/test/supabase";
-import type { RecordedChain, SupabaseResult } from "@/test/supabase";
+import { siteSettingsTable, type SiteSettingsTable } from "@/test/siteSettingsTable";
 import type { TickerPreviewSink } from "@/test/ticker/tickerPaneStubs";
 import type { LayoutStyle } from "@/lib/views/tickerVariants";
 import type { TickerSettings } from "@/lib/views/tickerVariants";
 
-interface SavedRow {
-  key: string;
-  value: Record<string, unknown>;
-}
-
 const h = vi.hoisted(() => ({
   language: "pl",
-  headerValue: {} as Record<string, unknown>,
-  saved: [] as SavedRow[],
   toastSuccess: vi.fn<(message: string) => void>(),
   toastInfo: vi.fn<(message: string) => void>(),
   toastErrorToast: vi.fn<(message: string) => void>(),
@@ -88,19 +81,11 @@ import { TrendingTickerPane } from "@/components/admin/TrendingTickerPane";
 const db = supabaseFromStub();
 h.from = db.from;
 
-const HEADER_KEY = ["site_settings", "header"];
+const HEADER_KEY = ["site_settings", "header", "admin"];
 const POSTS_KEY = ["ticker_post_options"];
 
-function headerResponder(chain: RecordedChain): SupabaseResult {
-  const upsert = chain.argsOf("upsert");
-  if (upsert) {
-    const row = upsert[0] as SavedRow;
-    h.saved.push(row);
-    h.headerValue = row.value;
-    return ok(null);
-  }
-  return ok({ value: h.headerValue });
-}
+/** Tabela ustawień w pamięci: zapis panelu czyta się z niej z powrotem. */
+let settings: SiteSettingsTable = siteSettingsTable();
 
 async function renderPane() {
   const view = renderWithQueryClient(<TrendingTickerPane />);
@@ -135,7 +120,7 @@ function preview() {
 }
 
 function savedConfig(): TickerSettings {
-  const row = h.saved.at(-1);
+  const row = settings.writes.at(-1);
   if (!row) throw new Error("test: nie zapisano żadnego wiersza site_settings");
   return row.value.trending as TickerSettings;
 }
@@ -146,11 +131,10 @@ function setNumber(label: string, value: string): void {
 
 beforeEach(() => {
   db.reset();
-  db.setResponse("site_settings", headerResponder);
+  settings = siteSettingsTable({ header: {} });
+  db.setResponse("site_settings", (chain) => settings.respond(chain));
   db.setResponse("posts", () => ok([{ id: "post-alfa", title_pl: "Alfa", title_en: "Alpha" }]));
   h.language = "pl";
-  h.headerValue = {};
-  h.saved.length = 0;
   h.preview.renders.length = 0;
   h.preview.mounts = 0;
   vi.clearAllMocks();
@@ -440,11 +424,11 @@ describe("TrendingTickerPane - etykiety i przełączniki", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Zapis/ }));
 
-    await waitFor(() => expect(h.saved).toHaveLength(1));
-    const settings = savedConfig();
-    expect(settings.variants).toHaveLength(1);
-    expect(settings.activeVariantId).toBe(settings.variants[0].id);
-    expect(settings.variants[0].config).toMatchObject({
+    await waitFor(() => expect(settings.writes).toHaveLength(1));
+    const saved = savedConfig();
+    expect(saved.variants).toHaveLength(1);
+    expect(saved.activeVariantId).toBe(saved.variants[0].id);
+    expect(saved.variants[0].config).toMatchObject({
       source: "latest",
       layoutStyle: "glassRibbon",
       limit: 4,

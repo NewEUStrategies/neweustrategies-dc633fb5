@@ -10,7 +10,7 @@ import {
   type AppLang,
 } from "@/lib/i18n/localePath";
 import { socialDefaultsFor } from "@/lib/seo/socialDefaults";
-import { brandDefaultsFor } from "@/lib/seo/brandDefaults";
+import { brandDefaultsFor, indexingBlockedFor } from "@/lib/seo/brandDefaults";
 
 // The language type and the supported list live in the locale-path core (the
 // single source of truth for the language <-> URL mapping); re-exported here so
@@ -237,7 +237,9 @@ export function buildContentHead(input: ContentHeadInput): HeadDescriptor {
   meta.push({ name: "twitter:image", content: image });
   // Explicit robots content (index directives with snippet/preview hints for
   // zero-click surfaces) wins; the legacy boolean stays for older callers.
-  if (input.robots?.trim()) meta.push({ name: "robots", content: input.robots.trim() });
+  // Ukryty serwis bije oba: strona nie może się sama wpuścić do wyników.
+  if (indexingBlockedFor(origin)) meta.push({ name: "robots", content: "noindex, nofollow" });
+  else if (input.robots?.trim()) meta.push({ name: "robots", content: input.robots.trim() });
   else if (input.noindex) meta.push({ name: "robots", content: "noindex, nofollow" });
 
   if (input.type === "article") {
@@ -351,6 +353,8 @@ export function buildRootHead(
     { name: "twitter:description", content: description },
   ];
   if (alt) meta.push({ property: "og:image:alt", content: alt });
+  // Trasy bez własnego robots dziedziczą zakaz z korzenia.
+  if (indexingBlockedFor(origin)) meta.push({ name: "robots", content: "noindex, nofollow" });
   return meta;
 }
 
