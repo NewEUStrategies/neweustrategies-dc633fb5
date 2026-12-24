@@ -70,7 +70,7 @@ export function AttachmentPhoto({
           className="absolute inset-0 h-full w-full object-cover transition-opacity duration-200 group-hover/photo:opacity-90 motion-reduce:transition-none"
         />
       ) : (
-        <span className="absolute inset-0 animate-pulse bg-muted-foreground/10 motion-reduce:animate-none" />
+        <span className="absolute inset-0 animate-pulse bg-muted motion-reduce:animate-none" />
       )}
       {children}
     </button>

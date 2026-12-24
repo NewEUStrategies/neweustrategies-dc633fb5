@@ -129,7 +129,7 @@ function Gallery({
     <>
       <DialogTitle className="sr-only">{name}</DialogTitle>
       <div className="flex flex-wrap items-center gap-1 px-2.5 pb-1.5 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <span className="min-w-32 flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
+        <span className="min-w-[140px] flex-1 truncate text-xs font-medium sm:text-sm">{name}</span>
         {total > 1 && (
           <span
             className="mr-1 shrink-0 rounded-[6px] bg-white/10 px-2 py-0.5 text-[11px] tabular-nums"

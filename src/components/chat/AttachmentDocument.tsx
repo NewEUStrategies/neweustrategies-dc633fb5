@@ -61,10 +61,7 @@ export function AttachmentDocument({
   ].filter(Boolean);
 
   return (
-    <div
-      className="flex w-full min-w-0 items-center gap-2.5 px-2.5 py-2 pointer-coarse:min-h-14"
-      data-icon-inherit
-    >
+    <div className="flex w-full min-w-0 items-center gap-2.5 px-2.5 py-2" data-icon-inherit>
       <span
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-current/10"
         aria-hidden

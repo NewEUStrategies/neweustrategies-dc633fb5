@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 // bundlu KAŻDEJ strony); tu side-effect jest bezpieczny, bo moduł żyje w
 // leniwych chunkach logowania (LoginPopup / trasa /login).
 import "@/lib/i18n-profile";
-import { endSession } from "@/lib/auth/endSession";
+import { endSession } from "@/integrations/supabase/endSession";
 import { getVerifiedTotpFactorId, verifyTotpCode } from "@/lib/auth/mfa";
 import {
   Dialog,

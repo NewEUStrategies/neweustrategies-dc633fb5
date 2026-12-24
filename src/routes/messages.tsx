@@ -399,7 +399,7 @@ function MessagesInner() {
                   <ConversationSearchField
                     value={phrase}
                     onChange={setPhrase}
-                    className="mx-2.5 mb-1.5 mt-2"
+                    className="mx-2 mb-1.5 mt-2"
                   />
                   <InboxFilters value={listFilter} onChange={setListFilter} />
                   {/* Dymki zminimalizowanych rozmów stoją na dole ekranu telefonu,

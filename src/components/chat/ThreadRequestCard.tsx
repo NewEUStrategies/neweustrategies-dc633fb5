@@ -22,7 +22,7 @@ export function ThreadRequestCard({ row, box }: ThreadRequest) {
   const details =
     filledQuestions(row).length > 0 || !!row.expected_answers || safeLinks(row).length > 0;
   return (
-    <section className="mx-auto my-3 w-full max-w-[26rem] rounded-[16px] bg-[var(--chat-peer-surface)] px-4 py-3 text-[13px] leading-5 text-foreground shadow-[var(--chat-peer-shadow)]">
+    <section className="mx-auto my-3 w-full max-w-md rounded-[16px] bg-[var(--chat-peer-surface)] px-4 py-3 text-[13px] leading-5 text-foreground shadow-[var(--chat-peer-shadow)]">
       <div className="flex items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
         <MessageCircleQuestion className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span className="truncate">

@@ -51,7 +51,7 @@ export function ChatDropZone({
         <div
           data-chat-drop-overlay
           onDragLeave={() => setOver(false)}
-          className="absolute inset-0 z-40 flex bg-card/85 p-3 backdrop-blur-[2px] animate-in fade-in duration-150 motion-reduce:animate-none"
+          className="absolute inset-0 z-40 flex bg-card/80 p-3 backdrop-blur-[2px] animate-in fade-in duration-150 motion-reduce:animate-none"
         >
           <p className="pointer-events-none flex flex-1 flex-col items-center justify-center gap-2 rounded-[6px] border-2 border-dashed border-[var(--chat-user-to)] px-4 text-center text-[13px] font-medium text-foreground">
             <Upload className="h-6 w-6 text-[var(--chat-user-to)]" aria-hidden />

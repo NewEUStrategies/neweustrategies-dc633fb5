@@ -18,7 +18,7 @@ import {
   onSupabaseClientCreated,
   urlHasAuthParams,
 } from "@/integrations/supabase/sessionHint";
-import { endSession, withinSignOutLimit } from "@/lib/auth/endSession";
+import { endSession, withinSignOutLimit } from "@/integrations/supabase/endSession";
 import { hasAnonPersonalization, mergeAnonPersonalization } from "@/lib/personalization/anonMerge";
 import { activeUserId, setActiveUser } from "@/integrations/supabase/activeUser";
 import { AUTH_DEFAULTS, AUTH_SETTINGS_KEY } from "@/lib/authSettings";

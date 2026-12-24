@@ -312,11 +312,7 @@ export function ChatSideDrawer({
             </button>
           </div>
           {tab === "chats" ? (
-            <ConversationSearchField
-              value={query}
-              onChange={setQuery}
-              className="mt-2 pointer-coarse:mt-3"
-            />
+            <ConversationSearchField value={query} onChange={setQuery} className="mt-2" />
           ) : null}
         </div>
 

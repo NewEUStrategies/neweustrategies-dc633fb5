@@ -184,7 +184,7 @@ function StagedTile({
       title={item.name}
       className={cn(
         "relative flex h-16 shrink-0 items-center overflow-hidden rounded-[6px] bg-background",
-        item.kind === "image" ? "w-16" : "w-44 gap-2 pl-2.5 pr-8 pointer-coarse:pr-11",
+        item.kind === "image" ? "w-16" : "w-44 gap-2 pl-2 pr-8 pointer-coarse:pr-11",
       )}
     >
       {item.kind === "image" ? (

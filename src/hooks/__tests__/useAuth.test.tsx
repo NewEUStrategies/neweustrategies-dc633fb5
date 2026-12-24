@@ -123,7 +123,7 @@ import {
   useAuth,
   useRequiredTenant,
 } from "@/hooks/useAuth";
-import { SIGN_OUT_STEP_LIMIT_MS } from "@/lib/auth/endSession";
+import { SIGN_OUT_STEP_LIMIT_MS } from "@/integrations/supabase/endSession";
 import { activeUserId } from "@/integrations/supabase/activeUser";
 import {
   __resetSupabaseClientRegistryForTests,
