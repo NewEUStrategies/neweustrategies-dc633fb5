@@ -1,12 +1,9 @@
 // Bramka: funkcja serwerowa panelu bez kontroli drugiego składnika oblewa CI.
 //
-// Reguła i jej granice: `src/lib/ci/serverFnMfaGate.ts`. Tutaj leżą dwie listy,
-// obie są DECYZJAMI, a nie wyjątkami z rozpędu:
-//   - `MFA_DEBT`: funkcje panelu, które kontroli jeszcze NIE MAJĄ. Lista może
-//     tylko maleć - nowa funkcja na nią nie wchodzi, a naprawiona musi z niej
-//     zejść (inaczej wpis byłby cichą zgodą na cofnięcie poprawki);
-//   - `NOT_STAFF`: funkcje ze śladem panelu, które z panelu tylko korzystają
-//     albo służą własnemu kontu. Każda z powodem.
+// Reguła i jej granice: `src/lib/ci/serverFnMfaGate.ts`. Dług został spłacony
+// w całości (2026-12-24), więc jedyna lista to `NOT_STAFF`: funkcje ze śladem
+// panelu, które z panelu tylko korzystają albo służą własnemu kontu. Każda
+// z powodem.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,52 +17,6 @@ import {
 
 const ROOT = process.cwd();
 const REQUIRE_STAFF = "src/integrations/supabase/require-staff.ts";
-
-/** Panel bez kontroli drugiego składnika - do spłacenia, nie do rozszerzania. */
-const MFA_DEBT: readonly string[] = [
-  "src/lib/admin/consentAudit.functions.ts#listConsentDecisions",
-  "src/lib/admin/consentAudit.functions.ts#listConsentStats",
-  "src/lib/admin/dashboard/dashboard.functions.ts#getDashboardAudience",
-  "src/lib/admin/dashboard/dashboard.functions.ts#getDashboardContent",
-  "src/lib/admin/dashboard/dashboard.functions.ts#getDashboardCrm",
-  "src/lib/admin/dashboard/dashboard.functions.ts#getDashboardMarketing",
-  "src/lib/admin/dashboard/dashboard.functions.ts#getDashboardRealtime",
-  "src/lib/admin/dashboard/dashboard.functions.ts#getDashboardTraffic",
-  "src/lib/analytics/audience.functions.ts#getAudienceSegments",
-  "src/lib/analytics/gsc.functions.ts#inspectGscUrl",
-  "src/lib/analytics/gsc.functions.ts#listGscSitemaps",
-  "src/lib/analytics/gsc.functions.ts#listGscSites",
-  "src/lib/analytics/gsc.functions.ts#queryGscAnalytics",
-  "src/lib/analytics/gsc.functions.ts#submitGscSitemap",
-  "src/lib/analytics/semantic/benchmarks/benchmarks.functions.ts#getBenchmarkGroup",
-  "src/lib/analytics/semantic/revenueSnapshot.functions.ts#getRevenueSnapshot",
-  "src/lib/analytics/status.functions.ts#getAnalyticsStatus",
-  "src/lib/billing/paymentOrders.functions.ts#listPaymentOrders",
-  "src/lib/billing/ticketOrders.functions.ts#getTicketOrderHistory",
-  "src/lib/billing/ticketOrders.functions.ts#listTicketOrders",
-  "src/lib/clubs/applicationNotify.functions.ts#notifyClubApplicationStatus",
-  "src/lib/events/cfpNotify.functions.ts#notifyCfpDecision",
-  "src/lib/events/eventInvoiceFx.functions.ts#prepareEventInvoiceFx",
-  "src/lib/events/eventInvoiceNotify.functions.ts#notifyEventInvoicesIssued",
-  "src/lib/events/eventInvoiceVies.functions.ts#verifyEventInvoiceVies",
-  "src/lib/events/registrationNotify.functions.ts#notifyEventRegistrationDecision",
-  "src/lib/events/ticketResend.functions.ts#resendEventTicket",
-  "src/lib/menus/menu.functions.ts#saveMenu",
-  "src/lib/mobileDrawer.functions.ts#upsertMobileDrawerConfig",
-  "src/lib/observability/clientErrors.functions.ts#getClientErrorsReport",
-  "src/lib/observability/vitals.functions.ts#getVitalsSummary",
-  "src/lib/organizations/teamSeats.functions.ts#linkTeamSubscription",
-  "src/lib/organizations/teamSeats.functions.ts#runSeatGraceExpiry",
-  "src/lib/organizations/teamSeats.functions.ts#runSeatGraceReminders",
-  // Te cztery woła też właściciel organizacji (nie personel), więc spłatą jest
-  // `assertMfaStepUp` w handlerze, a nie `requireAdmin`.
-  "src/lib/organizations/teamSeats.functions.ts#reconcileTeamSeats",
-  "src/lib/organizations/teamSeats.functions.ts#setTeamSeatGraceDays",
-  "src/lib/organizations/teamSeats.functions.ts#setTeamSeatGraceReminderDays",
-  "src/lib/organizations/teamSeats.functions.ts#setTeamSeatLimit",
-  "src/lib/relatedInsights.functions.ts#getRelatedInsights",
-  "src/lib/seo/linkSuggestions.functions.ts#suggestInternalLinks",
-];
 
 const NOT_STAFF: Readonly<Record<string, string>> = {
   "src/lib/admin/impersonation.functions.ts#endImpersonation":
@@ -113,28 +64,24 @@ describe("bramka drugiego składnika w funkcjach serwerowych panelu", () => {
   it("żadna NOWA funkcja panelu nie omija kontroli drugiego składnika", () => {
     const violations = declared
       .filter((decl) => decl.adminSignal !== null && decl.mfaEvidence === null)
-      .filter((decl) => !MFA_DEBT.includes(serverFnKey(decl)) && !(serverFnKey(decl) in NOT_STAFF))
+      .filter((decl) => !(serverFnKey(decl) in NOT_STAFF))
       .map((decl) => `${decl.file}:${decl.line} ${decl.name} (ślad: ${decl.adminSignal})`);
 
     expect(
       violations,
       "Funkcja panelu stoi na samym `requireSupabaseAuth`: sesja z samym hasłem administratora przejdzie. " +
-        "Użyj bramki z require-staff.ts (requireStaff/requireAdminEditor/requireAdmin/...). " +
+        "Użyj bramki z require-staff.ts (requireStaff/requireAdminEditor/requireAdmin/..., a gdy rolę " +
+        "sprawdza baza albo sam handler - requireStepUp). " +
         "Jeżeli funkcja nie jest dla personelu, dopisz ją do NOT_STAFF z powodem.",
     ).toEqual([]);
   });
 
-  it("lista długu nie zawiera funkcji naprawionych ani nieistniejących", () => {
-    const stale = [...MFA_DEBT, ...Object.keys(NOT_STAFF)].filter((key) => {
+  it("lista wyjątków nie zawiera funkcji naprawionych ani nieistniejących", () => {
+    const stale = Object.keys(NOT_STAFF).filter((key) => {
       const decl = byKey.get(key);
       return !decl || decl.mfaEvidence !== null;
     });
     expect(stale, "Usuń te wpisy - kontrola już jest albo funkcji nie ma.").toEqual([]);
-  });
-
-  it("dług nie rośnie", () => {
-    expect(new Set(MFA_DEBT).size).toBe(MFA_DEBT.length);
-    expect(MFA_DEBT.length).toBeLessThanOrEqual(40);
   });
 
   it("funkcje, od których zaczął się defekt, stoją za kontrolą", () => {

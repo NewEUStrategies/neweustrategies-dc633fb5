@@ -4,9 +4,10 @@
  * Never returns secret values.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import {
   resolveGa4MeasurementId,
+  tenantOwnMeasurementId,
   type Ga4MeasurementIdSource,
 } from "@/lib/analytics/measurementId";
 import { firstEnv } from "@/lib/analytics/envSecrets";
@@ -48,13 +49,18 @@ export interface AnalyticsStatus {
 }
 
 export const getAnalyticsStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .handler(async ({ context }): Promise<AnalyticsStatus> => {
     // Bramka przed czymkolwiek innym: odmowa nie kosztuje odczytu ustawień ani
     // nie dotyka sekretów środowiska.
     await requireAnalyticsAdmin(context);
 
     const stored = await readStoredAnalyticsSettings(toAnalyticsGatewayCtx(context));
+    // Numer usługi, strumień, klucz wysyłki i adres raportu ze środowiska należą
+    // do właściciela instalacji. Innemu najemcy panel pokazywał je jako jego
+    // własne - razem z osadzonym cudzym raportem.
+    const { readGa4TenantScope, resolveGa4PropertyId } = await import("./ga4.server");
+    const scope = await readGa4TenantScope(context.supabase, context.userId);
     const ga4Enabled = stored.ga4_enabled !== false;
 
     const gscOk = Boolean(process.env.LOVABLE_API_KEY && process.env.GOOGLE_SEARCH_CONSOLE_API_KEY);
@@ -95,21 +101,17 @@ export const getAnalyticsStatus = createServerFn({ method: "GET" })
     // Konektor Google Analytics jest trzecim (zapasowym) źródłem - ta sama
     // kolejność co w kliencie, żeby panel nie meldował „brak", gdy skrypt GA
     // realnie działa z ID konektora.
-    const { measurementId, source: measurementIdSource } = resolveGa4MeasurementId(
-      stored.ga4_measurement_id,
-    );
-    const apiSecretOk = Boolean(process.env.GA4_API_SECRET);
+    const { measurementId, source: measurementIdSource } = (
+      scope.installationTenant ? resolveGa4MeasurementId : tenantOwnMeasurementId
+    )(stored.ga4_measurement_id);
+    const apiSecretOk = scope.installationTenant && Boolean(process.env.GA4_API_SECRET);
     const mpOk = Boolean(measurementId && apiSecretOk);
 
     // Embed (Looker Studio / iframe)
-    const embedUrl = process.env.GA4_EMBED_URL ?? null;
+    const embedUrl = scope.installationTenant ? (process.env.GA4_EMBED_URL ?? null) : null;
 
-    // Property ID: env pierwsze, potem konfiguracja z bazy. Znowu `||`:
-    // pusty sekret znaczy BRAK sekretu, a nie skasowanie property zapisanego
-    // przez najemcę - ta sama granica, co w `resolveGa4PropertyId`
-    // (`ga4.server.ts`), żeby status i odczyt raportów mówiły to samo.
-    const propertyId =
-      process.env.GA4_PROPERTY_ID?.trim() || stored.ga4_property_id?.trim() || null;
+    // Ta sama funkcja, której używa odczyt raportów - status i liczby mówią to samo.
+    const propertyId = resolveGa4PropertyId(stored.ga4_property_id, scope) ?? null;
     const hasProperty = Boolean(propertyId);
 
     let activeMode: Ga4Mode = null;

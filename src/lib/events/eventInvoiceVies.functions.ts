@@ -8,12 +8,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 
 const Input = z.object({ invoiceId: z.guid() });
 
 export const verifyEventInvoiceVies = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }) => {
     const { verifyInvoiceBuyerVies } = await import("@/lib/events/eventInvoiceVies.server");

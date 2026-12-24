@@ -30,7 +30,7 @@
 //      w wybranym oknie. To dobrze" tam, gdzie odczyt padł. Błędy autoryzacji
 //      nadal rzucają PRZED jakimkolwiek odczytem.
 //
-// CZEGO NIE DOWODZI: middleware `requireSupabaseAuth` (atrapa go nie
+// CZEGO NIE DOWODZI: middleware `requireStepUp` (atrapa go nie
 // uruchamia - patrz `src/test/serverFnHarness.ts`) ani polityk bazy.
 //
 // HARNESS: `serverFnHarness` (styl specyfikacyjny) zamiast `serverFn` -
@@ -62,6 +62,9 @@ vi.mock("@tanstack/react-start", async () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (table: string) => h.adminFrom?.(table) },

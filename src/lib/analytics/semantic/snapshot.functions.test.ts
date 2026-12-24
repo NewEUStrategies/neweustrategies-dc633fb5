@@ -125,6 +125,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
 
 vi.mock("@/integrations/supabase/require-staff", () => ({
   requireAdmin: H.adminMiddleware,
+  requireStepUp: H.middleware,
 }));
 
 vi.mock("@/lib/analytics/ga4.server", async () => {

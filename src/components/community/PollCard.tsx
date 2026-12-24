@@ -91,7 +91,7 @@ export function PollCard({ poll, results, lang, userId }: PollCardProps) {
                     {mine && <Vote className="h-4 w-4 text-primary" aria-hidden="true" />}
                     {label}
                   </span>
-                  <AnimatedCount pct={pct} n={n} />
+                  {visible && <AnimatedCount pct={pct} n={n} />}
                 </span>
               </button>
             </li>

@@ -8,7 +8,7 @@
 // zapytanie jest tu jawnie zawężone do tenanta wołającego.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
 import { readNewestRows } from "@/lib/analytics/windowRows.server";
 import { resolveUserTenantId } from "@/lib/server/userTenant.server";
@@ -24,7 +24,7 @@ import {
 const SAMPLE_CAP = 5000;
 
 export const getClientErrorsReport = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) =>
     z
       .object({

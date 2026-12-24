@@ -26,7 +26,7 @@
 //      tam, gdzie odczyt padł. Błędy autoryzacji nadal rzucają PRZED
 //      jakimkolwiek odczytem.
 //
-// CZEGO TEN PLIK NIE DOWODZI: middleware. `requireSupabaseAuth` jest atrapą
+// CZEGO TEN PLIK NIE DOWODZI: middleware. `requireStepUp` jest atrapą
 // (patrz `src/test/serverFnHarness.ts`), a kompletu bramek pilnuje osobna
 // bramka statyczna. Tu odpowiadamy na pytanie „czy handler porządkuje dane
 // poprawnie", nie „czy ktoś obcy w ogóle wejdzie".
@@ -63,6 +63,9 @@ vi.mock("@tanstack/react-start", async () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {

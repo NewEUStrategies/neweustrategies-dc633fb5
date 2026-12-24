@@ -21,7 +21,7 @@
 // odnowienie odcinało ich ponownie - dostęp skakał, maile sobie przeczyły.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { isPaymentOutcomeCode } from "@/lib/billing/planSwitch";
 import {
   MAX_GRACE_DAYS,
@@ -101,7 +101,7 @@ function readReconcile(value: unknown): {
  * (wynik `effect: "scheduled"` z datą wejścia) - patrz nagłówek pliku.
  */
 export const setTeamSeatLimit = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) => seatsSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
@@ -216,7 +216,7 @@ export const setTeamSeatLimit = createServerFn({ method: "POST" })
  * zdarzenie operatora aktualizuje go automatycznie.
  */
 export const linkTeamSubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) => linkSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -271,7 +271,7 @@ export const linkTeamSubscription = createServerFn({ method: "POST" })
  * rozjechały się po imporcie albo ręcznej korekcie w bazie.
  */
 export const reconcileTeamSeats = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) => z.object({ org_id: z.guid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
@@ -297,7 +297,7 @@ export const reconcileTeamSeats = createServerFn({ method: "POST" })
  * powiadomienia do osób, których dotyczy.
  */
 export const setTeamSeatGraceDays = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) =>
     z
       .object({
@@ -324,7 +324,7 @@ export const setTeamSeatGraceDays = createServerFn({ method: "POST" })
  * i wysyła mail końcowy. Normalnie robi to zaplecze cyklicznie.
  */
 export const runSeatGraceExpiry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .handler(async ({ context }) => {
     const { data: isAdmin } = await context.supabase.rpc("has_role", {
       _user_id: context.userId,
@@ -350,7 +350,7 @@ export const runSeatGraceExpiry = createServerFn({ method: "POST" })
  * klientem użytkownika.
  */
 export const setTeamSeatGraceReminderDays = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) =>
     z
       .object({
@@ -377,7 +377,7 @@ export const setTeamSeatGraceReminderDays = createServerFn({ method: "POST" })
  * zaplecze - tu jako akcja awaryjna.
  */
 export const runSeatGraceReminders = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) =>
     z
       .object({

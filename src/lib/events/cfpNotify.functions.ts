@@ -26,6 +26,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { CfpMailNotice } from "@/lib/events/cfpNotify.server";
 
 export type CfpNotifyResult =
@@ -45,7 +46,7 @@ function stampOf(value: unknown): string {
 
 /** Mail o decyzji organizatora - przycisk „Wyślij mail o decyzji" w panelu. */
 export const notifyCfpDecision = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data, context }): Promise<CfpNotifyResult> => {
     const { data: payload, error } = await context.supabase.rpc("admin_event_cfp_notify_payload", {

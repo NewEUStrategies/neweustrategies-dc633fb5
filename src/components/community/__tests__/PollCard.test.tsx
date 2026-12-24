@@ -175,26 +175,13 @@ describe("anti-anchoring: stan przed oddaniem głosu", () => {
     );
   });
 
-  it.fails("DEFEKT: przy ukrytych wynikach karta i tak pokazuje „0% · 0” przy każdej opcji", () => {
+  it("przy ukrytych wynikach nie pokazuje żadnej liczby - także własnego zera", () => {
     renderCard();
-    // KONSEKWENCJA. `AnimatedCount` renderuje `{pct}% · {n}` BEZ WARUNKU na
-    // `visible`, więc przed oddaniem głosu obok każdej odpowiedzi stoi „0% · 0".
-    // To nie jest neutralny placeholder: czytelnik dostaje LICZBĘ, i to liczbę
-    // FAŁSZYWĄ - „na tę opcję nikt nie zagłosował" o ankiecie z setką głosów.
-    // Zakotwiczenie na zerze jest zakotwiczeniem: opcja „bez głosów" wygląda
-    // na porzuconą. Serwer po to odmawia podania rozkładu (`visible: false`),
-    // żeby widok NIE MIAŁ czego pokazać - a widok pokazuje własne zero.
-    // Naprawa: `AnimatedCount` renderowany wyłącznie gdy `visible`.
-    expect(
-      distributionsOnCard(),
-      "przed głosowaniem na karcie nie ma prawa być rozkładu głosów",
-    ).toEqual([]);
-    expect(document.body.textContent ?? "", "ani znaku procentu").not.toContain("%");
-  });
-
-  it("kontrola dodatnia: „0% · 0” JEST dziś na ekranie (naprawa wywali it.fails wyżej)", () => {
-    renderCard();
-    expect(distributionsOnCard()).toEqual(["0% · 0", "0% · 0", "0% · 0"]);
+    // „0% · 0" przy każdej opcji mówiłoby „nikt nie zagłosował" o ankiecie
+    // z setką głosów, a serwer odmawia rozkładu właśnie po to, żeby widok
+    // nie miał czym zakotwiczać wyboru.
+    expect(distributionsOnCard()).toEqual([]);
+    expect(document.body.textContent ?? "").not.toContain("%");
   });
 
   it("kontrola dodatnia: gdy wyniki SĄ widoczne, liczby są prawdziwe", () => {
@@ -335,15 +322,16 @@ describe("dane niekompletne i język", () => {
   });
 
   it("zmiana licznika po odświeżeniu wyników odpala krótką animację wartości", () => {
-    const { rerender, queryClient } = renderCard();
+    const { rerender, queryClient } = renderCard({ results: VISIBLE });
     expect(document.querySelector(".animate-fade-in")).toBeNull();
 
-    // Wyniki dojechały (unieważnienie po głosie) - liczba się ZMIENIŁA, więc
-    // wartość dostaje wejście animowane. To jedyny sposób odróżnienia „nowa
+    // Ktoś zagłosował (unieważnienie po głosie) - liczby się ZMIENIŁY, więc
+    // wartości dostają wejście animowane. To jedyny sposób odróżnienia „nowa
     // liczba" od „ta sama liczba" bez czytania implementacji.
+    const next: PollResults = { ...VISIBLE, total: 60, counts: [30, 25, 5] };
     rerender(
       <QueryClientProvider client={queryClient}>
-        <PollCard poll={POLL} results={VISIBLE} lang="pl" userId="user-1" />
+        <PollCard poll={POLL} results={next} lang="pl" userId="user-1" />
       </QueryClientProvider>,
     );
     expect(document.querySelectorAll(".animate-fade-in").length).toBe(3);

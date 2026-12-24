@@ -64,6 +64,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 
 /**
  * Uchwyt na atrapę klienta service role. `vi.mock` jest hoistowane nad importy,
@@ -248,7 +251,7 @@ afterEach(() => {
 
 describe("getAudienceSegments - obudowa server fn", () => {
   it("deklaruje uwierzytelnienie, metodę POST i walidator wejścia", () => {
-    expect(serverFnMiddlewareNames(getAudienceSegments)).toContain("requireSupabaseAuth");
+    expect(serverFnMiddlewareNames(getAudienceSegments)).toContain("requireStepUp");
     expect(Reflect.get(getAudienceSegments as object, "method")).toBe("POST");
     expect(validateServerFnInput(getAudienceSegments, {})).toEqual({ days: 28 });
   });

@@ -117,6 +117,23 @@ function roleMiddleware(allowed: readonly AppRole[], label: string, requireDefau
     });
 }
 
+/**
+ * Zalogowane konto z PRZEDSTAWIONYM drugim składnikiem (o ile go ma) - bez
+ * wymogu roli. Dla funkcji, które rolę rozstrzygają same: w bazie (RPC, RLS),
+ * po treści żądania albo wpuszczają też osobę spoza redakcji, np. właściciela
+ * organizacji. Nie zastępuje kontroli roli, tylko domyka sesję z samym hasłem.
+ */
+function stepUpMiddleware(label: string) {
+  return createMiddleware({ type: "function" })
+    .middleware([requireSupabaseAuth])
+    .server(async ({ next, context }) => {
+      const { aal } = context.claims as { aal?: string };
+      await assertMfaStepUp(context.supabase, { userId: context.userId, aal }, label);
+      return next();
+    });
+}
+
+export const requireStepUp = stepUpMiddleware("protected");
 export const requireStaff = roleMiddleware(STAFF_ROLES, "staff role (admin/editor/author)");
 export const requireCrmStaff = roleMiddleware(CRM_STAFF_ROLES, "CRM staff role (admin/editor)");
 export const requireAdminEditor = roleMiddleware(ADMIN_EDITOR_ROLES, "admin/editor role");

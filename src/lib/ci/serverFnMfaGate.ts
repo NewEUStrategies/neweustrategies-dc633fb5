@@ -36,11 +36,13 @@ export interface ServerFnDecl {
   readonly mfaEvidence: string | null;
 }
 
-/** Bramki z `require-staff.ts`: wszystko, co zbudowała `roleMiddleware`. */
+/** Bramki z `require-staff.ts`: wszystko z `roleMiddleware` i `stepUpMiddleware`. */
 export function mfaMiddlewareNames(requireStaffSource: string): ReadonlySet<string> {
   const code = maskComments(requireStaffSource);
   return new Set(
-    [...code.matchAll(/export const (\w+) = roleMiddleware\(/g)].map((match) => match[1]),
+    [...code.matchAll(/export const (\w+) = (?:role|stepUp)Middleware\(/g)].map(
+      (match) => match[1],
+    ),
   );
 }
 

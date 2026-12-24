@@ -15,7 +15,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PostgrestError } from "@supabase/supabase-js";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import {
   parseAudienceReport,
   parseContentReport,
@@ -115,7 +115,7 @@ function rpcArgs(data: WindowInput) {
 }
 
 export const getDashboardTraffic = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => windowInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<DashboardRead<TrafficReport>> => {
     const { data: rows, error } = await context.supabase.rpc("admin_dashboard_traffic", {
@@ -126,7 +126,7 @@ export const getDashboardTraffic = createServerFn({ method: "POST" })
   });
 
 export const getDashboardCrm = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => windowInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<DashboardRead<CrmReport>> => {
     const { data: rows, error } = await context.supabase.rpc("admin_dashboard_crm", rpcArgs(data));
@@ -134,7 +134,7 @@ export const getDashboardCrm = createServerFn({ method: "POST" })
   });
 
 export const getDashboardMarketing = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => windowInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<DashboardRead<MarketingReport>> => {
     const { data: rows, error } = await context.supabase.rpc(
@@ -145,7 +145,7 @@ export const getDashboardMarketing = createServerFn({ method: "POST" })
   });
 
 export const getDashboardAudience = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => windowInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<DashboardRead<AudienceReport>> => {
     const { data: rows, error } = await context.supabase.rpc(
@@ -158,7 +158,7 @@ export const getDashboardAudience = createServerFn({ method: "POST" })
 const contentInput = windowInput.extend({ lang: z.string().min(2).max(8).default("pl") });
 
 export const getDashboardContent = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => contentInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<DashboardRead<ContentReport>> => {
     const { data: rows, error } = await context.supabase.rpc("admin_dashboard_content", {
@@ -184,7 +184,7 @@ const realtimeInput = z.object({
 });
 
 export const getDashboardRealtime = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => realtimeInput.parse(i ?? {}))
   .handler(async ({ data, context }): Promise<DashboardRead<RealtimeReport>> => {
     const { data: rows, error } = await context.supabase.rpc("admin_dashboard_realtime", {

@@ -33,6 +33,9 @@ vi.mock("@tanstack/react-start", async () =>
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 
 import { getRelatedInsights, type RelatedInsightsResult } from "@/lib/relatedInsights.functions";
 
@@ -84,7 +87,7 @@ beforeEach(() => {
 
 describe("obudowa funkcji", () => {
   it("deklaruje uwierzytelnienie i metodę POST", () => {
-    expect(serverFnMiddlewareNames(getRelatedInsights)).toEqual(["requireSupabaseAuth"]);
+    expect(serverFnMiddlewareNames(getRelatedInsights)).toEqual(["requireStepUp"]);
     expect(asServerFn(getRelatedInsights).method).toBe("POST");
   });
 

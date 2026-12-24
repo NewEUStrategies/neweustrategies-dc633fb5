@@ -8,7 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
 
@@ -95,7 +95,7 @@ export interface GscSite {
 }
 
 export const listGscSites = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .handler(async ({ context }): Promise<{ sites: GscSite[]; configured: boolean }> => {
     const ctx: GatewayCtx = context;
     // Bramka roli - zakresu danych pilnuje odsianie listy niżej (nagłówek modułu).
@@ -140,7 +140,7 @@ export interface GscRow {
 }
 
 export const queryGscAnalytics = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => analyticsInput.parse(i))
   .handler(async ({ data, context }): Promise<{ rows: GscRow[] }> => {
     const ctx: GatewayCtx = context;
@@ -184,7 +184,7 @@ const inspectInput = z.object({
 });
 
 export const inspectGscUrl = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => inspectInput.parse(i))
   .handler(async ({ data, context }): Promise<{ raw: string }> => {
     const ctx: GatewayCtx = context;
@@ -285,7 +285,7 @@ const GSC_SITEMAP_INDEXES_EXPANDED = 5;
 const sitemapsInput = z.object({ siteUrl: z.string().min(1) });
 
 export const listGscSitemaps = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => sitemapsInput.parse(i))
   .handler(async ({ data, context }): Promise<{ sitemaps: GscSitemap[]; configured: boolean }> => {
     const ctx: GatewayCtx = context;
@@ -338,7 +338,7 @@ export type GscSubmitResult =
   { ok: true } | { ok: false; reason: "notConfigured" | "permission" | "notFound" };
 
 export const submitGscSitemap = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) => submitInput.parse(i))
   .handler(async ({ data, context }): Promise<GscSubmitResult> => {
     const ctx: GatewayCtx = context;

@@ -7,7 +7,7 @@
 // kubełki domykają częściową pierwszą dobę - szczegóły przy agregacji niżej.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
 import { isMissingFunction, readNewestRows } from "@/lib/analytics/windowRows.server";
 import type { RpcCallable } from "@/lib/revenue/rpcCallable";
@@ -118,7 +118,7 @@ function aggregateViews(rows: readonly ViewRow[]): SegmentsAggregate {
 const ROW_CAP = 50_000;
 
 export const getAudienceSegments = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) =>
     z.object({ days: z.number().int().min(1).max(365).default(28) }).parse(i ?? {}),
   )

@@ -60,6 +60,9 @@ vi.mock("@tanstack/react-start", async () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
 }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 
 const { getAnalyticsStatus } = await import("../status.functions");
 
@@ -166,10 +169,19 @@ function najemca(tenant: string, userId: string, opcje: OpcjeNajemcy = {}): Naje
   const odczyty: Najemca["odczyty"] = [];
   const rpcCalls: string[] = [];
 
+  // Zakres najemcy: profil wołającego i znacznik najemcy domyślnego (A).
+  const zakres: Record<string, Record<string, unknown>> = {
+    profiles: { tenant_id: tenant },
+    tenants: { is_default: tenant === TENANT_A },
+  };
+
   const supabase = {
     from: (table: string) => ({
       select: (columns: string) => ({
         eq: (column: string, value: string) => {
+          if (table in zakres) {
+            return { maybeSingle: async () => ({ data: zakres[table], error: null }) };
+          }
           odczyty.push({ table, columns, filtr: [column, value] });
           if (opcje.settingsThrows) throw new Error("relation site_settings does not exist");
           if (opcje.settingsError) {
@@ -222,6 +234,35 @@ afterEach(() => {
 });
 
 // ---------------------------------------------------------------------------
+describe("środowisko należy do właściciela instalacji", () => {
+  it("inny najemca nie widzi cudzej usługi, strumienia ani osadzonego raportu", async () => {
+    vi.stubEnv("GA4_PROPERTY_ID", "100000001");
+    vi.stubEnv("GA4_EMBED_URL", EMBED_URL);
+    ustawMeasurementProtocol("G-WLASCICIEL");
+    ustawServiceAccount();
+
+    const obcy = await status(najemca(TENANT_B, ADMIN_B));
+
+    expect(obcy.ga4).toMatchObject({
+      configured: false,
+      activeMode: null,
+      propertyId: null,
+      measurementId: null,
+      measurementIdSource: null,
+      embedUrl: null,
+      hasMeasurementProtocol: false,
+    });
+    // Kontrola dodatnia: właściciel instalacji na tych samych sekretach ma wszystko.
+    const wlasciciel = await status(najemca(TENANT_A, ADMIN_A));
+    expect(wlasciciel.ga4).toMatchObject({
+      configured: true,
+      propertyId: "100000001",
+      measurementId: "G-WLASCICIEL",
+      embedUrl: EMBED_URL,
+    });
+  });
+});
+
 describe("bramka roli", () => {
   it("użytkownik bez roli admina nie dostaje statusu integracji", async () => {
     const redaktor = najemca(TENANT_A, REDAKTOR_A);

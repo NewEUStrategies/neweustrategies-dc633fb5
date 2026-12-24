@@ -49,6 +49,10 @@ vi.mock("@/hooks/useAuth", () => ({
   },
 }));
 
+// Konto bez drugiego składnika: prośba o kod ma własny test (`AdminStepUpGate`),
+// a prawdziwy moduł dociągnąłby tu klienta Supabase.
+vi.mock("@/lib/auth/mfa", () => ({ isMfaChallengeRequired: async () => false }));
+
 vi.mock("@/components/admin/AdminShell", async () => {
   const { createElement } = await import("react");
   return {

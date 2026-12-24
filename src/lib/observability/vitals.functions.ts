@@ -11,7 +11,7 @@
 // z udanego odczytu pustego okna (szczegóły przy bloku `try` niżej).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import { requireAnalyticsAdmin } from "@/lib/analytics/gateway.server";
 import { isMissingFunction, readNewestRows } from "@/lib/analytics/windowRows.server";
 import type { RpcCallable } from "@/lib/revenue/rpcCallable";
@@ -63,7 +63,7 @@ export interface VitalsSummaryResult extends VitalsReport {
 }
 
 export const getVitalsSummary = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((i: unknown) =>
     z
       .object({

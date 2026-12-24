@@ -11,7 +11,7 @@
 //   3. KAŻDY INNY BŁĄD - w tym odmowa roli 42501 - leci dalej. Cicha pustka
 //      w miejscu odmowy uprawnień byłaby kłamstwem o stanie systemu.
 //
-// Middleware (`requireSupabaseAuth`) nie jest tu wykonywane (patrz nagłówek
+// Middleware (`requireStepUp`) nie jest tu wykonywane (patrz nagłówek
 // `@/test/serverFnHarness`); autoryzacja pulpitu mieszka w bazie
 // (`admin_dashboard_tenant()`), a jej obecność w SQL-u pilnuje snapshot bramek.
 import { describe, expect, it, vi } from "vitest";
@@ -29,6 +29,9 @@ vi.mock("@tanstack/react-start", async () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 
 import {
@@ -92,8 +95,8 @@ const ALL = [
 ] as const;
 
 describe("pulpit - obudowa", () => {
-  it.each(ALL)("%s: POST za `requireSupabaseAuth`", (_name, fn) => {
-    expect(serverFnMiddlewareNames(fn)).toEqual(["requireSupabaseAuth"]);
+  it.each(ALL)("%s: POST za `requireStepUp`", (_name, fn) => {
+    expect(serverFnMiddlewareNames(fn)).toEqual(["requireStepUp"]);
     expect(Reflect.get(fn as object, "method")).toBe("POST");
   });
 });

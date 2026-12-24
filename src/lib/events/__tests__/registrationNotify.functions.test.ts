@@ -44,6 +44,9 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
+}));
 
 vi.mock("@/lib/events/registrationNotify.server", () => ({ buildRegistrationNotice }));
 

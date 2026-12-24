@@ -19,7 +19,7 @@
 //   1. `publicQueries.ts` nie przekazuje `tenant_id` w ŻADNYM z siedmiu zapytań
 //      tabelarycznych ani w żadnym z dziewięciu wywołań RPC. Nie importuje też
 //      `community/tenant.ts` - jedynym importerem tego modułu w całym repo jest
-//      `src/routes/qa.$slug.tsx` (`grep -rn "community/tenant" src`), i to na
+//      `src/routes/qa_.$slug.tsx` (`grep -rn "community/tenant" src`), i to na
 //      ścieżce ZAPISU (INSERT głosu do `qa_question_votes`), nie odczytu.
 //   2. Dla WSZYSTKICH pięciu czytanych tabel granicę stawia wyłącznie RLS przez
 //      `public_tenant_id()`, czyli funkcję, która wyprowadza najemcę z hosta
@@ -683,6 +683,29 @@ describe("ankiety publiczne: kształt zapytania i normalizacja opcji", () => {
     ]);
   });
 
+  it("opcje zapisane przez panel (`label_pl`/`label_en`) mają podpis w obu językach", async () => {
+    db().setResponse(
+      "polls",
+      ok([
+        {
+          ...pollRow,
+          options: [
+            { id: "a", label_pl: "Tak", label_en: "Yes" },
+            null,
+            { id: "c", label_pl: "Nie wiem", label_en: "" },
+          ],
+        },
+      ]),
+    );
+
+    // Uszkodzona pozycja zostaje pusta, ale na swoim miejscu: numer opcji to treść głosu.
+    expect((await fetchPublicPolls())[0]?.options).toEqual([
+      { pl: "Tak", en: "Yes" },
+      { pl: "", en: "" },
+      { pl: "Nie wiem", en: "" },
+    ]);
+  });
+
   it("opcje przychodzą jako tablica i przechodzą bez zmian", async () => {
     db().setResponse("polls", ok([pollRow]));
 
@@ -742,6 +765,18 @@ describe("wyniki ankiet: anti-anchoring jest DOMYŚLNY", () => {
     expect(rpc().lastCall("get_poll_results_bulk")?.arg("p_poll_ids")).toEqual(["p1", "p2"]);
     expect(results.get("p1")).toEqual({ visible: true, my_vote: 1, total: 9, counts: [4, 5] });
     expect(results.get("p2")).toEqual({ visible: false, my_vote: null, total: 0, counts: [] });
+  });
+
+  it("liczby głosów z bazy (`{ indeks: liczba }`) trafiają pod swoje opcje, brak to zero", async () => {
+    // Kształt z `jsonb_object_agg` w `get_poll_results`: opcja 1 nie ma głosu.
+    rpc().setData("get_poll_results_bulk", [
+      {
+        poll_id: "p1",
+        result: { visible: true, my_vote: 2, total: 7, counts: { "0": 3, "2": 4 } },
+      },
+    ]);
+
+    expect((await fetchPollResults(["p1"])).get("p1")?.counts).toEqual([3, 0, 4]);
   });
 
   it("visible zapala się TYLKO na literalnym true - nic prawdziwościowego", async () => {

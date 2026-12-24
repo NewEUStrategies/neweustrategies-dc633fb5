@@ -1,7 +1,7 @@
 // Server functions dla menedżera menu.
 // - `listMenus` + `getMenuWithItems` - odczyt publiczny (host-aware przez RLS
 //   `menus_read_public` / `menu_items_read_public`).
-// - `saveMenu` - zapis chroniony `requireSupabaseAuth`. Całe drzewo idzie
+// - `saveMenu` - zapis chroniony `requireStepUp`. Całe drzewo idzie
 //   JEDNYM wywołaniem RPC `save_menu_items` (migracja 20261002190000), które
 //   kasuje stare pozycje i wstawia nowe w jednej transakcji, z bramką roli
 //   i zakresem tenanta w bazie. Do 02.10.2026 był tu delete-all + insert
@@ -11,7 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { edgeTtlCache, invalidateEdgeTtlCache } from "@/lib/ssrCache";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { fetchWithTenantHost } from "@/integrations/supabase/tenant-host-fetch";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import type { Database } from "@/integrations/supabase/types";
 import { normalizeMenuVisibility } from "./visibility";
 import { resolveMenuRefs, type MenuRefClient } from "./refResolution";
@@ -391,7 +391,7 @@ export async function saveMenuItems(
 }
 
 export const saveMenu = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) => saveMenuInputSchema.parse(input))
   .handler(async ({ data, context }): Promise<{ ok: true }> =>
     saveMenuItems(context.supabase, data as SaveMenuInput),

@@ -16,7 +16,7 @@
 //     widać.
 //
 // CZEGO TEN PLIK NIE DOWODZI: AUTORYZACJI. Harness nie uruchamia middleware,
-// więc `requireSupabaseAuth` przybijamy STRUKTURALNIE.
+// więc `requireStepUp` przybijamy STRUKTURALNIE.
 //
 // Atrapa stoi na GRANICY: `loadPaymentOrders` (dotyka bazy). Schemat zod
 // biegnie PRAWDZIWY, a lista statusów jest porównywana z WYGENEROWANYM
@@ -39,6 +39,9 @@ vi.mock("@tanstack/react-start", async () =>
 );
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 vi.mock("@/lib/billing/paymentOrders.server", () => ({
   loadPaymentOrders: h.loadPaymentOrders,
@@ -72,7 +75,7 @@ describe("obudowa - bramka i metoda", () => {
     // Dowód STRUKTURALNY: harness nie wykonuje middleware. Gdyby ta deklaracja
     // zniknęła, lista zamówień z kwotami i adresami kupujących byłaby
     // odczytywalna bez sesji.
-    expect(serverFnMiddlewareNames(listPaymentOrders)).toEqual(["requireSupabaseAuth"]);
+    expect(serverFnMiddlewareNames(listPaymentOrders)).toEqual(["requireStepUp"]);
   });
 
   it("odczyt listy idzie metodą GET", () => {

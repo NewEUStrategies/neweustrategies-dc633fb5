@@ -329,13 +329,36 @@ export async function fetchEventWaitlistPosition(eventId: string): Promise<numbe
   return typeof data === "number" ? data : null;
 }
 
+/** Podpis jednej odpowiedzi w obu językach - indeks w tablicy to `option_idx` głosu. */
+export interface PollOption {
+  pl: string;
+  en: string;
+}
+
 export interface PublicPoll {
   id: string;
   question_pl: string;
   question_en: string;
-  options: Array<{ pl: string; en: string }>;
+  options: PollOption[];
   status: string;
   ends_at: string | null;
+}
+
+/**
+ * Opcje z kolumny `polls.options`. Panel zapisuje `label_pl`/`label_en`, a karta
+ * czytała `pl`/`en`, więc każda odpowiedź na stronie publicznej była bez podpisu.
+ * Pozycji nie wolno pominąć: numer opcji jest treścią głosu.
+ */
+export function parsePollOptions(raw: unknown): PollOption[] {
+  if (!Array.isArray(raw)) return [];
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return raw.map((entry) => {
+    const option = (entry ?? {}) as Record<string, unknown>;
+    return {
+      pl: text(option.label_pl) || text(option.pl),
+      en: text(option.label_en) || text(option.en),
+    };
+  });
 }
 
 export async function fetchPublicPolls(): Promise<PublicPoll[]> {
@@ -348,8 +371,8 @@ export async function fetchPublicPolls(): Promise<PublicPoll[]> {
   if (error) throw error;
   return (data ?? []).map((row) => ({
     ...row,
-    options: Array.isArray(row.options) ? (row.options as Array<{ pl: string; en: string }>) : [],
-  })) as PublicPoll[];
+    options: parsePollOptions(row.options),
+  }));
 }
 
 /**
@@ -364,13 +387,26 @@ export interface PollResults {
   counts: number[];
 }
 
+/**
+ * `get_poll_results` oddaje liczby jako obiekt `{"0": 3, "2": 1}` - opcji bez
+ * głosu w nim nie ma. Odczyt samej tablicy dawał 0% przy każdej odpowiedzi.
+ */
+function parsePollCounts(raw: unknown): number[] {
+  if (Array.isArray(raw)) return raw.map((n) => (typeof n === "number" ? n : 0));
+  const counts: number[] = [];
+  for (const [index, n] of Object.entries((raw ?? {}) as Record<string, unknown>)) {
+    if (/^\d+$/.test(index) && typeof n === "number") counts[Number(index)] = n;
+  }
+  return Array.from(counts, (n) => n ?? 0);
+}
+
 function parsePollResult(raw: unknown): PollResults {
   const obj = (raw ?? {}) as Record<string, unknown>;
   return {
     visible: obj.visible === true,
     my_vote: typeof obj.my_vote === "number" ? obj.my_vote : null,
     total: typeof obj.total === "number" ? obj.total : 0,
-    counts: Array.isArray(obj.counts) ? (obj.counts as number[]) : [],
+    counts: parsePollCounts(obj.counts),
   };
 }
 

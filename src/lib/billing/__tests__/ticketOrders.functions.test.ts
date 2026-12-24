@@ -24,7 +24,7 @@
 // sąsiada dowodziłby wyłącznie tego, że handler woła atrapę.
 //
 // CZEGO TEN PLIK NIE DOWODZI: AUTORYZACJI. Harness nie uruchamia middleware
-// (patrz `src/test/serverFnHarness.ts`) - deklarację `requireSupabaseAuth`
+// (patrz `src/test/serverFnHarness.ts`) - deklarację `requireStepUp`
 // przybijamy strukturalnie, a bramką roli/najemcy jest RLS.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,6 +37,9 @@ vi.mock("@tanstack/react-start", async () =>
 );
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: { name: "requireSupabaseAuth" },
+}));
+vi.mock("@/integrations/supabase/require-staff", () => ({
+  requireStepUp: { name: "requireStepUp" },
 }));
 
 const { getTicketOrderHistory, listTicketOrders } =
@@ -100,8 +103,8 @@ describe("obudowa - bramki i metody", () => {
     // Dowód STRUKTURALNY: harness nie uruchamia middleware. Gdyby deklaracja
     // zniknęła, handler pobiegłby z klientem bez tożsamości - a wtedy RLS nie
     // ma po czym zawęzić wierszy pieniężnych.
-    expect(serverFnMiddlewareNames(listTicketOrders)).toEqual(["requireSupabaseAuth"]);
-    expect(serverFnMiddlewareNames(getTicketOrderHistory)).toEqual(["requireSupabaseAuth"]);
+    expect(serverFnMiddlewareNames(listTicketOrders)).toEqual(["requireStepUp"]);
+    expect(serverFnMiddlewareNames(getTicketOrderHistory)).toEqual(["requireStepUp"]);
   });
 
   it("obie funkcje są odczytem (GET)", () => {

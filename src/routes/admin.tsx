@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminAccessGate } from "@/components/admin/shell/AdminAccessGate";
 import { AdminDocumentTitle } from "@/components/admin/shell/AdminDocumentTitle";
+import { AdminStepUpGate } from "@/components/admin/shell/AdminStepUpGate";
 import { AdminShellSkeleton } from "@/components/admin/AdminShellSkeleton";
 import { sidebarStyleFromSettings } from "@/components/admin/adminShellGeometry";
 import { readRememberedSidebarStyle, readSidebarMode } from "@/lib/admin/sidebarStylePreference";
@@ -274,16 +275,20 @@ function AdminSession({
   if (isEventStudio)
     return (
       <AdminDocumentTitle>
-        <Outlet />
+        <AdminStepUpGate>
+          <Outlet />
+        </AdminStepUpGate>
       </AdminDocumentTitle>
     );
 
   return (
     <AdminShell>
       <AdminDocumentTitle>
-        <AdminAccessGate path={path}>
-          <Outlet />
-        </AdminAccessGate>
+        <AdminStepUpGate>
+          <AdminAccessGate path={path}>
+            <Outlet />
+          </AdminAccessGate>
+        </AdminStepUpGate>
       </AdminDocumentTitle>
     </AdminShell>
   );

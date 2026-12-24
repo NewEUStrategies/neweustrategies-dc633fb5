@@ -15,7 +15,7 @@ import { queryOptions, type FetchQueryOptions, type QueryClient } from "@tanstac
 import { supabase } from "@/integrations/supabase/client";
 import { hasSsrQueryData } from "@/lib/ssr/homeSsrBudget";
 import type { BlocksDoc } from "@/lib/blocks/types";
-import type { PublicPoll } from "@/lib/community/publicQueries";
+import { parsePollOptions, type PublicPoll } from "@/lib/community/publicQueries";
 import { SPONSORED_LIST_COLS } from "@/lib/content/sponsored";
 import { postsNarrowedToTaxonomy, type TaxonomyNarrowing } from "@/lib/queries/taxonomyPivot";
 import { SITE_TIME_ZONE } from "@/lib/i18n/format";
@@ -187,10 +187,8 @@ export const pollBlockQueryOptions = (pollId: string) =>
       if (!data) return null;
       return {
         ...data,
-        options: Array.isArray(data.options)
-          ? (data.options as Array<{ pl: string; en: string }>)
-          : [],
-      } as PublicPoll;
+        options: parsePollOptions(data.options),
+      };
     },
   });
 

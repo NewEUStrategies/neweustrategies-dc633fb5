@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStepUp } from "@/integrations/supabase/require-staff";
 import {
   loadPaymentOrders,
   type PaymentOrderRow,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/billing/paymentOrders.server";
 
 export const listPaymentOrders = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStepUp])
   .validator((input: unknown) =>
     z
       .object({
