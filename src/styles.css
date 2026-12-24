@@ -2410,7 +2410,7 @@ a:active > * > .cms-title-underline {
 /* Spis treści (sidebar, blok i widget) - typografia z Admin -> Opcje motywu ->
    Rozmiary czcionek (token "mały tekst"). Jedno źródło prawdy zamiast
    twardych text-[13px]/text-sm rozsianych po wariantach. */
-.cms-toc-heading.cms-toc-heading {
+.cms-toc-heading.cms-toc-heading.cms-toc-heading {
   font-size: calc(var(--fs-small, 13px) + 2px);
   line-height: var(--lh-small, 1.4);
 }
@@ -2787,6 +2787,9 @@ select option {
 @layer base {
   [data-builder-renderer] * {
     min-width: 0;
+  }
+  [data-builder-renderer] .lucide {
+    flex-shrink: 0;
   }
   [data-builder-renderer] :is(video, iframe, svg, canvas, object) {
     max-width: 100%;
@@ -8377,8 +8380,9 @@ html[data-mbb="on"] [data-site-shell] {
     opacity 0.45s ease;
 }
 
+/* Wyrównaną etykietę mierzy ramka widgetu (`frameMeasuresLabel` w ChromeWidgetView.tsx). */
 .nes-kinetic-shell {
-  container-type: inline-size;
+  container-type: var(--nes-label-box, inline-size);
 }
 
 .nes-kinetic-row {
@@ -8413,9 +8417,16 @@ html[data-mbb="on"] [data-site-shell] {
     column-gap: 8px !important;
   }
 
+  /* Kreski i tytuł zostają w jednym wierszu, a dłuższy tytuł łamie się obok
+     kresek zamiast uciekać za krawędź. Szerokość liczy kreski po rozsunięciu
+     (21 + 8 px), więc hover nie zmienia podziału na linie, a margines trzyma dla
+     nich miejsce w etykiecie zwiniętej do treści. */
   .nes-kinetic-row [data-title-root] {
+    max-width: calc(100% - 29px);
+    margin-right: 5px;
     font-size: 10px !important;
     letter-spacing: 0 !important;
+    white-space: normal;
   }
 
   [data-w-id][data-w-id][data-w-id] .nes-kinetic-shell .nes-kinetic-action,

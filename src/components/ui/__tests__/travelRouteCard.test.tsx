@@ -276,7 +276,7 @@ describe("TravelRouteCard - geometria i ruch", () => {
     const { container } = karta();
     const r = ramka(container);
     expect(r.style.borderRadius).toBe("6px");
-    expect(r.style.maxWidth).toBe("448px");
+    expect(r.style.width).toBe("448px");
     expect(r.style.minHeight).toBe("224px");
     expect(r.className).toContain("trc-rise");
     expect(r.className).toContain("trc-lift");
@@ -300,7 +300,7 @@ describe("TravelRouteCard - geometria i ruch", () => {
     const r = ramka(container);
     expect(r.style.minHeight).toBe("120px");
     expect(r.style.borderRadius).toBe("0px");
-    expect(r.style.maxWidth).toBe("");
+    expect(r.style.width).toBe("100vw");
     expect(r.className).not.toContain("trc-rise");
     expect(r.className).not.toContain("trc-lift");
     expect(r.className).toContain("moja-karta");

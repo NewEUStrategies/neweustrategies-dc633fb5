@@ -28,6 +28,7 @@ import { useNewsletterFieldLabelsFrom } from "@/lib/newsletter/newsletterFieldLa
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { surfaceInkCss, themedCss } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
+import { BOX_PADDING, tileGrid } from "@/lib/content-model/tileGrid";
 import {
   CustomFieldsRenderer,
   parseCustomFields,
@@ -51,6 +52,11 @@ ensureInterestsI18n();
 export const MARKETING_CONSENT_KEY = "marketing_email";
 export const MARKETING_CONSENT_VERSION =
   getConsentDefinition(MARKETING_CONSENT_KEY)?.version ?? "1.0";
+
+/** Najwęższe pole formularza obok drugiego. */
+const FIELD_MIN = 160;
+/** Element na cały wiersz siatki, bez względu na to, ile kolumn się w niej zmieściło. */
+const FULL_ROW: CSSProperties = { gridColumn: "1 / -1" };
 
 export interface JoinUsFormProps {
   variant?: "card" | "split" | "inline" | "split-image";
@@ -610,10 +616,10 @@ export function JoinUsForm({
     (variant === "inline"
       ? "border-t border-b border-border py-6"
       : variant === "split"
-        ? `grid gap-6 rounded-xl border border-border ${bgClass} p-6 sm:p-8 md:grid-cols-2`
+        ? `grid gap-6 rounded-xl border border-border ${bgClass}`
         : variant === "split-image"
-          ? `grid gap-0 overflow-hidden rounded-xl border border-border ${bgClass} md:grid-cols-2`
-          : `rounded-xl border border-border ${bgClass} p-6 sm:p-8`) +
+          ? `grid gap-0 overflow-hidden rounded-xl border border-border ${bgClass}`
+          : `rounded-xl border border-border ${bgClass}`) +
     ` join-us-shell join-us-shell--${variant}`;
 
   // Rozmiar zgód z CMS nie schodzi poniżej progu czytelności (RODO art. 7
@@ -641,7 +647,18 @@ export function JoinUsForm({
     ? themedCss(shell, `background:${light} !important;`, `background:${dark} !important;`) +
       surfaceInkCss(shell, light, dark)
     : "";
-  const shellProps = { "data-jus-id": jusId, "data-own-color": hasCustomBg ? "" : undefined };
+  const shellProps = {
+    "data-jus-id": jusId,
+    "data-own-color": hasCustomBg ? "" : undefined,
+    style: variant === "card" || variant === "split" ? { padding: BOX_PADDING } : undefined,
+  };
+  /** Tekst i formularz obok siebie, dopóki każdej kolumnie zostaje 240 px. */
+  const halves = tileGrid(2, 240);
+  const splitProps = {
+    ...shellProps,
+    ...halves,
+    style: { ...halves.style, ...shellProps.style },
+  };
   const bgStyleTag = bgCss || sizeCss ? <style>{bgCss + sizeCss}</style> : null;
 
   // Nagłówek musi mieć id UNIKALNE w dokumencie - dwa widgety "Dołącz do nas"
@@ -823,7 +840,10 @@ export function JoinUsForm({
   const form = (
     <form onSubmit={submit} className="space-y-3" noValidate>
       {useSplitName ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div
+          className="grid gap-2"
+          {...tileGrid(Number(showFirstName) + Number(showLastName), FIELD_MIN)}
+        >
           {showFirstName && (
             <FloatingInput
               type="text"
@@ -854,7 +874,7 @@ export function JoinUsForm({
           )}
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2" {...tileGrid(2, FIELD_MIN)}>
           <FloatingInput
             type="text"
             value={name}
@@ -882,11 +902,11 @@ export function JoinUsForm({
       )}
 
       {extraFields.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2" {...tileGrid(2, FIELD_MIN)}>
           {extraFields.map((el, i) => {
             const isLastOdd = i === extraFields.length - 1 && extraFields.length % 2 === 1;
             return isLastOdd ? (
-              <div key={`wrap-${i}`} className="sm:col-span-2">
+              <div key={`wrap-${i}`} style={FULL_ROW}>
                 {el}
               </div>
             ) : (
@@ -927,14 +947,15 @@ export function JoinUsForm({
       )}
 
       {/* Zgody i przycisk w jednym rzędzie - kolumna zgód wyśrodkowana
-          w pionie względem wysokości przycisku (na mobile układ kolumnowy).
+          w pionie względem wysokości przycisku; w wąskim miejscu przycisk
+          schodzi pod zgody i zajmuje cały wiersz.
           Atom stoi OBOK etykiety (`htmlFor`), nie w niej: w formularzu Radix
           dokłada ukryty natywny checkbox, a `<label>` może mieć tylko jedną
           kontrolkę (Nu Html Checker). Rozmiar i `data-edit-target` niesie
           etykieta - to ona trzyma tekst, a globalna reguła `label` nie daje
           go odziedziczyć z wiersza. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <div className="flex min-w-0 flex-col gap-2" style={{ flex: "999 1 14rem" }}>
           <div className="flex items-center gap-2 font-sans leading-relaxed text-muted-foreground">
             <Checkbox
               id={consentId}
@@ -957,8 +978,7 @@ export function JoinUsForm({
         <SubscribeButton
           loading={state === "loading"}
           loadingLabel={btnLoading}
-          className="w-full sm:w-auto sm:shrink-0"
-          style={{ fontSize: buttonSize ? `${buttonSize}px` : undefined }}
+          style={{ flex: "1 1 auto", fontSize: buttonSize ? `${buttonSize}px` : undefined }}
           data-edit-target="buttonSize"
         >
           <UserPlus className="shrink-0" style={iconStyle} {...iconTargetProps} aria-hidden />
@@ -992,9 +1012,9 @@ export function JoinUsForm({
 
   if (variant === "split") {
     return (
-      <section {...shellProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
+      <section {...splitProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
         {bgStyleTag}
-        {disabledNotice && <div className="md:col-span-2">{disabledNotice}</div>}
+        {disabledNotice && <div style={FULL_ROW}>{disabledNotice}</div>}
         <div>
           <h3
             id={headingId}
@@ -1034,9 +1054,13 @@ export function JoinUsForm({
       "linear-gradient(135deg, color-mix(in oklab, var(--color-brand, #2563eb) 90%, transparent) 0%, color-mix(in oklab, var(--color-brand, #2563eb) 40%, #141414) 100%)";
     const overlayAlpha = Math.min(100, Math.max(0, imageOverlay)) / 100;
     return (
-      <section {...shellProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
+      <section {...splitProps} className={cn(containerCls, className)} aria-labelledby={headingId}>
         {bgStyleTag}
-        {disabledNotice && <div className="md:col-span-2 p-4">{disabledNotice}</div>}
+        {disabledNotice && (
+          <div className="p-4" style={FULL_ROW}>
+            {disabledNotice}
+          </div>
+        )}
         {/* Lewa kolumna: obraz + gradient fallback + overlay + kontent tekstowy.
             aspectRatio + object-fit + object-position pozwalają operatorowi
             CMS dopasować kadr do dowolnej kreacji (np. 16/9 dla banerów,
@@ -1078,7 +1102,8 @@ export function JoinUsForm({
           )}
           <div
             data-own-color=""
-            className="relative flex h-full flex-col justify-end gap-3 p-6 sm:p-8 text-white"
+            className="relative flex h-full flex-col justify-end gap-3 text-white"
+            style={{ padding: BOX_PADDING }}
           >
             <div>
               <h3
@@ -1112,7 +1137,7 @@ export function JoinUsForm({
           </div>
         </div>
         {/* Prawa kolumna: formularz */}
-        <div className="p-6 sm:p-8">{form}</div>
+        <div style={{ padding: BOX_PADDING }}>{form}</div>
       </section>
     );
   }

@@ -219,12 +219,12 @@ describe("ustawienia panelu mają skutek w DOM", () => {
     expect(likeButton().style.getPropertyValue("--trc-like-color")).toBe("#ef4444");
   });
 
-  it("wysokość, zaokrąglenie i maksymalna szerokość jadą z panelu", () => {
+  it("wysokość, zaokrąglenie i szerokość jadą z panelu", () => {
     const { container } = draw({ ...BASE, minHeight: 320, radius: 16, maxWidth: 640 });
     const style = card(container).style;
     expect(style.minHeight).toBe("320px");
     expect(style.borderRadius).toBe("16px");
-    expect(style.maxWidth).toBe("640px");
+    expect(style.width).toBe("640px");
   });
 
   it("domyślne zaokrąglenie to platformowe 6 px, nie 16 px ze wzorca", () => {
@@ -234,7 +234,7 @@ describe("ustawienia panelu mają skutek w DOM", () => {
 
   it("zero w maksymalnej szerokości znaczy pełną szerokość kolumny", () => {
     const { container } = draw({ ...BASE, maxWidth: 0 });
-    expect(card(container).style.maxWidth).toBe("");
+    expect(card(container).style.width).toBe("100vw");
   });
 
   it("rozmiar liczby dystansu jest ustawieniem, nie stałą", () => {

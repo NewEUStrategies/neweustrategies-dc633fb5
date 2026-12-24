@@ -584,6 +584,21 @@ describe("section-label", () => {
   });
 });
 
+describe("section-label z wybranym wyrównaniem", () => {
+  // Etykieta zagęszcza się według własnej szerokości, a kontener zapytań w ramce zwiniętej do
+  // treści miał zero pikseli: widać było same kreski, a przy wyrównaniu do prawej nic.
+  const box = (style?: WidgetNode["style"]) => {
+    const { container } = renderNode("section-label", { label_pl: "Najnowsze" }, { style });
+    const frame = container.querySelector<HTMLElement>("[data-w-id]");
+    return [frame?.style.containerType, frame?.innerHTML.includes("--nes-label-box: normal")];
+  };
+
+  it("szerokość mierzy ramka, a bez wyrównania sama etykieta", () => {
+    expect(box({ align: { desktop: "right" } })).toEqual(["inline-size", true]);
+    expect(box()).toEqual(["", false]);
+  });
+});
+
 describe("hot-topic-bar", () => {
   it("renders badge + title linking to the target", () => {
     const { container } = renderNode("hot-topic-bar", {
@@ -604,6 +619,9 @@ describe("widget bez własnej szerokości wypełnia kolumnę", () => {
     "accordion",
     "feature-methodology",
     "feature-corridor-map",
+    "meeting-booking",
+    "onboarding-form",
+    "tabs",
     // liczą kafelki z szerokości kolumny
     "event-list",
     "event-schedule",
@@ -615,11 +633,18 @@ describe("widget bez własnej szerokości wypełnia kolumnę", () => {
     "tailored-must-reads",
     "team-member-grid",
     // nie mają własnej szerokości
+    "chart",
+    "circular-carousel",
+    "data-map",
     "gallery",
+    "interactive-circle",
     "map",
     "post-cover",
+    "progress-carousel",
+    "team-member",
     "video",
     "web-stories-carousel",
+    "world-map",
   ] as const;
 
   it("lista typów jest pełna", () => {

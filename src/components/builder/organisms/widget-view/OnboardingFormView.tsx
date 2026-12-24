@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Check, ChevronLeft, ChevronRight, Loader2 } from "@/lib/lucide-shim";
 import { cn } from "@/lib/utils";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { getBool, getStr, type Lang } from "./frame";
 
 type StepId = "personal" | "professional" | "goals" | "design" | "budget" | "requirements";
@@ -229,7 +230,7 @@ function MultiRow({
   return (
     <div className="space-y-2">
       <Label className="text-sm font-medium">{label}</Label>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2" {...tileGrid(2, 160)}>
         {options.map((opt) => (
           <label
             key={opt}
@@ -240,7 +241,7 @@ function MultiRow({
               onCheckedChange={() => onToggle(opt)}
               aria-label={opt}
             />
-            <span className="truncate">{opt}</span>
+            <span className="min-w-0">{opt}</span>
           </label>
         ))}
       </div>
@@ -395,7 +396,7 @@ export function OnboardingFormView({
     <div className="w-full" style={shellStyle}>
       <div className="overflow-hidden rounded-[6px] border border-border bg-card">
         <div className="border-b border-border px-5 py-4">
-          <h3 className="truncate text-lg font-semibold text-foreground">{heading}</h3>
+          <h3 className="text-lg font-semibold text-foreground">{heading}</h3>
           {intro ? <p className="mt-1 text-sm text-muted-foreground">{intro}</p> : null}
           <div className="mt-3 flex gap-1.5" role="presentation">
             {STEP_IDS.map((id, i) => (
@@ -573,11 +574,10 @@ export function OnboardingFormView({
           )}
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-4">
           <Button
             type="button"
             variant="outline"
-            className="justify-self-start"
             disabled={step === 0 || sending}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
@@ -585,7 +585,9 @@ export function OnboardingFormView({
           </Button>
           <Button
             type="button"
-            className="bg-[var(--ob-accent,var(--color-primary))]"
+            className="ml-auto max-w-full whitespace-normal bg-[var(--ob-accent,var(--color-primary))]"
+            // Długi napis łamie się i podnosi przycisk, a krótki zostaje równy z „Wstecz”.
+            style={{ height: "auto", minHeight: "var(--form-field-height)" }}
             disabled={!stepValid() || sending}
             onClick={() => {
               if (step < STEP_IDS.length - 1) setStep((s) => s + 1);

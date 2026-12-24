@@ -884,18 +884,21 @@ export function renderSimpleWidget(
                     className={`${SB_SEP} mx-1 h-4 w-px shrink-0 bg-border/70 transition-colors`}
                     aria-hidden="true"
                   />
-                  <span
-                    className={`${SB_LABEL} flex-1 truncate text-sm font-medium text-foreground transition-colors`}
-                  >
-                    {label}
-                  </span>
-                  {cta && (
+                  {/* W wąskiej kolumnie wezwanie schodzi pod nazwę, zamiast ją ucinać. */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
                     <span
-                      className={`${SB_CTA} shrink-0 text-xs uppercase tracking-wide text-muted-foreground transition-colors`}
+                      className={`${SB_LABEL} grow text-sm font-medium text-foreground transition-colors`}
                     >
-                      {cta}
+                      {label}
                     </span>
-                  )}
+                    {cta && (
+                      <span
+                        className={`${SB_CTA} text-xs uppercase tracking-wide text-muted-foreground transition-colors`}
+                      >
+                        {cta}
+                      </span>
+                    )}
+                  </span>
                 </AppLink>
               );
             })
@@ -1328,8 +1331,10 @@ export function renderSimpleWidget(
       const loop = asBool(c.loop, true);
       const auto = asBool(c.auto, true);
       const Tag = trTag;
+      // Motyw daje rozmiar H1-H6 tylko nagłówkom bez klasy `text-…`, więc bez `text-inherit`
+      // wybór wyrównania całej ramki powiększałby też tekst.
       const alignCls = node.style?.align
-        ? ""
+        ? "text-inherit"
         : trAlign === "center"
           ? "text-center"
           : trAlign === "right"
@@ -1406,7 +1411,7 @@ export function renderSimpleWidget(
             return (
               <div key={idx} className="flex gap-x-3">
                 <div
-                  className={`relative ${isLast ? "" : "after:absolute after:top-7 after:bottom-0 after:start-3.5 after:-translate-x-[0.5px] after:border-s after:border-border"}`}
+                  className={`relative shrink-0 ${isLast ? "" : "after:absolute after:top-7 after:bottom-0 after:start-3.5 after:-translate-x-[0.5px] after:border-s after:border-border"}`}
                 >
                   <div className="relative z-10 size-7 flex justify-center items-center">
                     {iconType === "lucide" && IconCmp ? (
@@ -1658,12 +1663,19 @@ export function renderSimpleWidget(
       const Icon = contentIcon(iconName, LucideIcons.Flame, 14);
       const ArrowRight = Icons.ArrowRight;
       const inner = (
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <span className="inline-flex items-center gap-2 bg-brand text-brand-foreground font-bold px-3 py-1 rounded-[6px] text-xs uppercase tracking-wider shrink-0">
             {Icon && <Icon className="w-3.5 h-3.5" />} {badge}
           </span>
-          <p className="truncate flex-1">{title}</p>
-          {ArrowRight && <ArrowRight className="w-4 h-4 text-brand shrink-0" />}
+          <div className="flex items-center gap-4" style={{ flex: "1 1 12rem" }}>
+            <p className="min-w-0 flex-1">
+              {title}
+              {/* Krótki tytuł liczy się jak 10rem, więc w pasku zwiniętym do treści (wybrane
+                  wyrównanie) nie schodzi pod etykietę. */}
+              <span aria-hidden className="block max-w-full" style={{ width: "10rem" }} />
+            </p>
+            {ArrowRight && <ArrowRight className="w-4 h-4 text-brand shrink-0" />}
+          </div>
         </div>
       );
       return (

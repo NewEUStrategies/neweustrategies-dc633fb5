@@ -288,7 +288,7 @@ export function AuthorBioView({
             {displayNameEl}
           </div>
           {author.jobTitle && (
-            <div className="text-xs text-muted-foreground truncate">{author.jobTitle}</div>
+            <div className="text-xs text-muted-foreground">{author.jobTitle}</div>
           )}
           {showPostsCount && postsCount !== null && (
             <div className="text-[11px] text-muted-foreground mt-0.5">{t.posts(postsCount)}</div>
@@ -336,13 +336,16 @@ export function AuthorBioView({
       <aside
         className={`not-prose overflow-hidden rounded-[7px] border border-border bg-card shadow-sm ${cls ?? ""}`}
       >
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex flex-wrap">
           {showAvatar && (
-            <div className="flex items-center justify-center bg-primary/90 p-6">
+            <div
+              className="flex items-center justify-center bg-primary/90 p-6"
+              style={{ flex: "1 1 10rem" }}
+            >
               <div className={avatarSize}>{avatar}</div>
             </div>
           )}
-          <div className="p-5 md:p-6 space-y-3">
+          <div className="min-w-0 p-5 md:p-6 space-y-3" style={{ flex: "2 1 20rem" }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3
                 className="text-lg md:text-xl font-bold text-primary m-0 leading-tight"

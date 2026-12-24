@@ -448,7 +448,7 @@ export function RatedListView({
                   </p>
                 )}
                 {showRating && it.rating > 0 && (
-                  <div className="mt-3 flex items-center gap-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <div className="relative h-1.5 w-32 max-w-full overflow-hidden rounded-full">
                       <div
                         className="absolute inset-0"

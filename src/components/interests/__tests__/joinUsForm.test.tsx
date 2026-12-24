@@ -1138,15 +1138,15 @@ describe("warianty prezentacji i nadpisania z buildera", () => {
     expect(container.querySelector("section")?.className).toContain("mt-12");
   });
 
-  it("nieparzysta liczba pól dodatkowych rozciąga ostatnie na dwie kolumny", () => {
+  it("nieparzysta liczba pól dodatkowych rozciąga ostatnie na cały wiersz", () => {
     // Inaczej w siatce zostaje puste oczko obok ostatniego pola.
     const { container } = mount({ showPhone: true });
-    expect(container.innerHTML).toContain("sm:col-span-2");
+    expect(container.innerHTML).toContain("grid-column: 1 / -1");
   });
 
   it("parzysta liczba pól dodatkowych nie rozciąga żadnego", () => {
     const { container } = mount({ showPhone: true, showCompany: true });
-    expect(container.innerHTML).not.toContain("sm:col-span-2");
+    expect(container.innerHTML).not.toContain("grid-column: 1 / -1");
   });
 
   it("pole kraju renderuje się jako combobox, nie zwykły input", () => {

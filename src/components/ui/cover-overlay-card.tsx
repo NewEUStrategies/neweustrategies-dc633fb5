@@ -23,6 +23,7 @@ import {
   COVER_OVERLAY_CARD_DEFAULTS,
   COVER_OVERLAY_DEFAULT_COLOR,
 } from "@/lib/builder/coverOverlayCard";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import { cn } from "@/lib/utils";
 
 export interface CoverOverlayCardProps {
@@ -70,7 +71,7 @@ export function CoverOverlayCard({
 }: CoverOverlayCardProps) {
   const frameStyle: CSSProperties = {
     borderRadius: `${Math.max(0, radius)}px`,
-    ...(maxWidth > 0 ? { maxWidth: `${maxWidth}px` } : null),
+    ...cardWidth(maxWidth),
   };
   const lines = Math.min(6, Math.max(1, Math.round(clampLines)));
 
@@ -78,11 +79,7 @@ export function CoverOverlayCard({
     <article
       data-cover-overlay-card=""
       style={frameStyle}
-      className={cn(
-        "relative w-full overflow-hidden shadow-sm",
-        hoverLift && "coc-lift",
-        className,
-      )}
+      className={cn("relative overflow-hidden shadow-sm", hoverLift && "coc-lift", className)}
     >
       {/* Bez tekstu alternatywnego okładka jest DEKORACJĄ - informację niesie
           tytuł - więc znika z drzewa dostępności zamiast dyktować czytnikowi

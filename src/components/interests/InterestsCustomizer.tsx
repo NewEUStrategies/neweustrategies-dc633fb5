@@ -9,6 +9,7 @@ import { Loader2, Check, SlidersHorizontal, LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useInterestCatalog, useMyInterests, type InterestItem } from "@/hooks/useInterests";
 import { ensureI18n as ensureInterestsI18n } from "@/lib/i18n-interests";
+import { BOX_PADDING } from "@/lib/content-model/tileGrid";
 
 ensureInterestsI18n();
 
@@ -77,9 +78,10 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
     <section
       className={cn(
         "w-full max-w-3xl rounded-xl border border-border bg-card",
-        variant === "compact" ? "p-4" : "p-6 sm:p-8",
+        variant === "compact" && "p-4",
         className,
       )}
+      style={variant === "compact" ? undefined : { padding: BOX_PADDING }}
       aria-labelledby={showHeader ? headingId : undefined}
       aria-label={showHeader ? undefined : t("interests.title")}
     >
@@ -99,9 +101,9 @@ export function InterestsCustomizer({ variant = "full", showHeader = true, class
       )}
 
       {my.isAnonymous && (
-        <div className="mb-6 flex items-start gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
+        <div className="mb-6 flex flex-wrap items-start gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
           <LogIn className="w-4 h-4 mt-0.5 text-brand" />
-          <div className="flex-1">
+          <div style={{ flex: "1 1 10rem" }}>
             <p className="text-foreground">{t("interests.loginRequired")}</p>
             <Link to="/login" className="mt-1 inline-block text-brand font-medium hover:underline">
               {t("interests.loginCta")} →

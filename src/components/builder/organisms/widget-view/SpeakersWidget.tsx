@@ -759,7 +759,7 @@ function SpeakerCard({
           </p>
         )}
         {(rating > 0 || reviews > 0) && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {rating > 0 && (
               <span className="font-semibold text-foreground">{rating.toFixed(1)}</span>
             )}

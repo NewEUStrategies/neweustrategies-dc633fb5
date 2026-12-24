@@ -10,6 +10,7 @@
 // przenoszą fokus i wybór. ID z `useId` są takie same w SSR i po hydratacji.
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { DynamicIcon } from "@/lib/icons/DynamicIcon";
+import { fitColumns } from "@/lib/content-model/tileGrid";
 import { RichText } from "./RichText";
 
 type Lang = "pl" | "en";
@@ -124,12 +125,13 @@ export function TabsBlock({
     // Alignment applies only to horizontal tab rows - pionowa lista zawsze
     // wyrównana do lewej dla czytelnosci.
     return (
-      <div className="flex w-full min-w-0 max-w-full flex-col gap-4 md:flex-row md:gap-6">
+      <div className="flex w-full min-w-0 max-w-full flex-wrap gap-4 md:gap-6">
         <div
           role="tablist"
           aria-label={listLabel}
           aria-orientation="vertical"
-          className="grid w-full min-w-0 grid-cols-2 gap-1 md:flex md:w-56 md:shrink-0 md:flex-col md:gap-0 md:overflow-visible md:border-r md:border-border"
+          className="grid min-w-0 gap-1 md:flex md:flex-col md:gap-0 md:overflow-visible md:border-r md:border-border"
+          style={{ ...fitColumns(2, 140), flex: "1 1 14rem" }}
         >
           {tabs.map((t, i) => (
             <button
@@ -145,7 +147,9 @@ export function TabsBlock({
             </button>
           ))}
         </div>
-        <div className="flex-1 min-w-0">{panel}</div>
+        <div className="min-w-0" style={{ flex: "999 1 16rem" }}>
+          {panel}
+        </div>
       </div>
     );
   }

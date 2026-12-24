@@ -215,3 +215,27 @@ describe("trending-now", () => {
     expect(container.querySelector("[data-motion-loop]")).toBeNull();
   });
 });
+
+// Klawiatura: przeglądarka przewija okno do wpisu z ogniskiem. Bez cofnięcia tor ruszał potem
+// z przesuniętego miejsca i pokazywał puste pole.
+describe("okno na jeden wpis po wyjściu ogniska", () => {
+  it.each([
+    ["trending-now", TrendingNowView, {}],
+    ["news-ticker pionowy", NewsTickerView, {}],
+    ["news-ticker poziomy", NewsTickerView, { direction: "horizontal" }],
+  ] as const)("%s wraca na początek, a między wpisami zostaje", async (_name, View, c) => {
+    rows.list = [post(1), post(2), post(3)];
+    const { container } = wrap(<View c={c as WidgetContent} lang="pl" />);
+    await screen.findAllByRole("link", { name: /Wpis 1/ });
+    const [first, second] = screen.getAllByRole("link");
+    // Ostatni, bo pulsująca kropka przy etykiecie też jest animacją w pętli.
+    const track = [...container.querySelectorAll<HTMLElement>("[data-motion-loop]")].at(-1)!;
+    const windowEl = track.parentElement!;
+    windowEl.scrollTop = 48;
+    windowEl.scrollLeft = 48;
+    fireEvent.blur(first, { relatedTarget: second });
+    expect([windowEl.scrollTop, windowEl.scrollLeft]).toEqual([48, 48]);
+    fireEvent.blur(second, { relatedTarget: null });
+    expect([windowEl.scrollTop, windowEl.scrollLeft]).toEqual([0, 0]);
+  });
+});

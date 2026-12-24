@@ -17,6 +17,7 @@ import type { WidgetNode } from "@/lib/builder/types";
 import type { CurrentPostAuthor, CurrentPostCtx } from "@/lib/content-model/postContext";
 import { useCurrentPostCtxOrPreview } from "@/lib/content-model/postContextPreview";
 import { asBool, asNum, asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
+import { besideText, cardWidth } from "@/lib/content-model/tileGrid";
 import { safeImageUrl, safeUrl } from "@/lib/sanitize";
 import { realHref } from "@/lib/content/linkAddress";
 import { profileHref } from "@/lib/profile/profileHref";
@@ -406,7 +407,7 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
 
   const shellClass = centered
     ? "flex flex-col items-center text-center gap-3 py-4"
-    : "flex items-start gap-4 p-5 rounded-xl bg-muted/40 border border-border";
+    : "flex flex-wrap items-start gap-4 p-5 rounded-xl bg-muted/40 border border-border";
   // Karta to portret, nie byline: rozmiar bierzemy z ustawienia autora, ale
   // dopiero od wartości wyraźnie większej niż byline - inaczej domyślne 20 px
   // zamieniłoby kartę eksperta w miniaturkę.
@@ -438,7 +439,7 @@ function PostAuthorCardWidget({ node, lang }: { node: WidgetNode; lang: Lang }) 
           />
         </div>
       )}
-      <div className={centered ? "min-w-0" : "flex-1 min-w-0"}>
+      <div className="min-w-0" style={centered ? undefined : besideText("8rem")}>
         <div className="cms-meta uppercase tracking-wider mb-1">
           {authorLabelText(c, lang) || defaultAuthorLabel(lang)}
         </div>
@@ -605,9 +606,10 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
       action={action}
       method="get"
       role="search"
-      className="flex items-stretch gap-2 w-full max-w-xl"
+      className="flex flex-wrap items-stretch gap-2"
+      style={cardWidth("36rem")}
     >
-      <div className="relative flex-1" data-own-surface="">
+      <div className="relative min-w-0" style={{ flex: "999 1 10rem" }} data-own-surface="">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
         <input
           type="search"
@@ -619,7 +621,8 @@ function SearchFormWidget({ node, lang }: { node: WidgetNode; lang: Lang }) {
       </div>
       <button
         type="submit"
-        className="px-5 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
+        className="grow px-5 rounded-[6px] bg-brand text-brand-foreground text-sm font-semibold hover:opacity-90 transition"
+        style={{ minHeight: "var(--form-field-height)" }}
       >
         {button}
       </button>

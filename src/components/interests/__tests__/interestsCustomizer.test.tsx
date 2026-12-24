@@ -297,7 +297,7 @@ describe("warianty i dostępność", () => {
 
   it("wariant pełny jest domyślny", () => {
     const { container } = render(<InterestsCustomizer />);
-    expect(container.querySelector("section")?.className).toContain("p-6");
+    expect(container.querySelector("section")?.className).not.toContain("p-4");
   });
 
   it("nagłówek można ukryć - widget w builderze ma własny", () => {

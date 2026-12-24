@@ -48,3 +48,19 @@ describe.each(["animated-heading", "text-rotate"] as const)("%s", (type) => {
     expect(ownAlign(type, { align: "center" }, shared)).toBe("");
   });
 });
+
+// Motyw pomija nagłówki z klasą `text-…`; bez niej wybór wyrównania powiększał napis o połowę.
+it("wyrównanie nie zmienia rozmiaru tekstu zmiennego", () => {
+  const themed = (style?: CommonStyle) => {
+    const node = {
+      id: "w-size",
+      kind: "widget",
+      type: "text-rotate",
+      content: WIDGETS.find((widget) => widget.type === "text-rotate")!.defaults(),
+      style,
+    } as WidgetNode;
+    const { container } = render(<>{renderSimpleWidget(node, "pl", undefined, false)}</>);
+    return container.querySelector("h2")!.matches(':not([class*="text-"])');
+  };
+  expect(themed({ align: { desktop: "right" } })).toBe(themed());
+});

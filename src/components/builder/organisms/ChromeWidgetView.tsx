@@ -72,6 +72,7 @@ import { useTheme } from "@/components/ThemeProvider";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { LinkOrText } from "@/components/atoms/LinkOrText";
 import { asOneOf, asStr, pickI18n } from "@/lib/content-model/contentValue";
+import { besideText } from "@/lib/content-model/tileGrid";
 import { realHref } from "@/lib/content/linkAddress";
 import { BRAND, BRAND_INK, inkOn, readableForeground } from "@/lib/a11y/contrast";
 import { ownColor } from "@/lib/theme/ownColor";
@@ -481,6 +482,10 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
   const isSearchButton = node.type === "search-button";
   const needsAlignShrinkWrap =
     Boolean(styleAlignItems) && !innerShellStyle && !isStructuralWidthWidget;
+  // Domyślna etykieta sekcji zagęszcza się według własnej szerokości (`.nes-kinetic-shell`),
+  // a kontener zapytań nie zna szerokości swojej treści. Zwinięta do treści miałaby zero pikseli,
+  // więc przy wybranym wyrównaniu mierzy za nią ramka widgetu.
+  const frameMeasuresLabel = node.type === "section-label" && needsAlignShrinkWrap;
   const alignShrinkWrapStyle: CSSProperties | undefined = needsAlignShrinkWrap
     ? {
         alignSelf: styleAlignItems,
@@ -493,6 +498,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
         minWidth: 0,
         display: "flex",
         flexDirection: "column",
+        ...(frameMeasuresLabel ? { "--nes-label-box": "normal" } : {}),
       }
     : undefined;
 
@@ -540,6 +546,7 @@ ${sel} :is(a,button):active :is(svg,.cms-icon):not([data-keep-color]){color:${ic
           height: isMedia && !fillsExplicitFrameHeight ? "auto" : "100%",
           maxWidth: isImage ? "none" : "100%",
           boxSizing: "border-box",
+          containerType: frameMeasuresLabel ? "inline-size" : undefined,
           overflow: isImage || isMedia || allowsFloatingChrome ? "visible" : "hidden",
           position: allowsFloatingChrome ? "relative" : undefined,
           zIndex: allowsFloatingChrome ? 30 : undefined,
@@ -854,7 +861,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       );
       const titleRow = (
         <span
-          className={`inline-flex items-center gap-2 ${iconPos === "right" ? "flex-row-reverse" : ""}`}
+          className={`inline-flex max-w-full items-center gap-2 ${iconPos === "right" ? "flex-row-reverse" : ""}`}
         >
           {Icon && <Icon size={28} className="shrink-0 opacity-80" />}
           <span className="contents">{inner}</span>
@@ -875,7 +882,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const hasTitle = Boolean(text.trim() || Icon);
       if (!canEdit && !hasTitle && !subtitle) return wrap(null);
       const block = (
-        <div>
+        <div className="max-w-full">
           {href && hasTitle ? (
             <LinkOrText href={href} target={target} className="hover:opacity-80 transition">
               {titleRow}
@@ -1137,7 +1144,8 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
       const layoutCls =
         variant === "split"
           ? "flex flex-col items-start gap-4"
-          : `flex flex-col sm:flex-row gap-4 ${align === "left" ? "items-start sm:items-center" : align === "center" ? "items-center justify-center text-center" : "items-start sm:items-center justify-between"}`;
+          : `flex flex-wrap items-center gap-4 ${align === "left" ? "" : align === "center" ? "justify-center text-center" : "justify-between"}`;
+      const ctaTextStyle = variant === "split" ? undefined : besideText("14rem");
       const ctaWidthPx = getNum(c, "ctaWidthPx", 0);
       const ctaHeightPx = getNum(c, "ctaHeightPx", 0);
       const ctaBgFrom = getStr(c, "ctaBgFrom");
@@ -1211,7 +1219,7 @@ export function renderChromeWidget(frame: WidgetFrame): React.ReactNode | undefi
           data-own-color={variant !== "card" || textColor ? "" : undefined}
         >
           <div className={layoutCls}>
-            <div>
+            <div style={ctaTextStyle}>
               {canEdit ? (
                 <Editable
                   as="h3"

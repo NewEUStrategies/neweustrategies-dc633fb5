@@ -61,7 +61,14 @@ export function TestimonialWidget({ content: c, lang }: { content: WidgetContent
         <figcaption
           className={`flex flex-wrap items-center gap-3 ${variant === "centered" ? "justify-center" : ""}`}
         >
-          {showAuthor && <AuthorByline name={author} avatarUrl={avatar} display={authorDisplay} />}
+          {showAuthor && (
+            <AuthorByline
+              name={author}
+              avatarUrl={avatar}
+              display={authorDisplay}
+              nameClassName="min-w-0"
+            />
+          )}
           {role && <div className="cms-meta text-muted-foreground">{role}</div>}
         </figcaption>
       )}

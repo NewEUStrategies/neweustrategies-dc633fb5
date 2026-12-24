@@ -808,12 +808,34 @@ describe("contact-form: warianty wyglądu i widoczność pól", () => {
       unmount();
       return found;
     };
+    // Obok zgód wiersz się zawija, więc w wąskiej kolumnie przycisk schodzi pod nie.
     for (const beside of [undefined, "left", "right"])
-      expect(row(beside).row).toContain("sm:flex-row");
+      expect(row(beside).row).toContain("flex-wrap");
     for (const own of ["start", "center", "full"]) {
-      expect(row(own).row).not.toContain("sm:");
+      expect(row(own).row).toContain("flex-col");
       expect(row(own).wrap).not.toContain("sm:");
     }
+  });
+
+  // Puste miejsce po zgodach odpychało przycisk „do lewej" na prawą krawędź.
+  it("bez zgód przycisk „do lewej” stoi tam, gdzie „do początku”", () => {
+    const place = (buttonAlign: string) => {
+      const { container, unmount } = render(
+        <ContactFormView
+          data={{ buttonAlign, requireConsent: false, showNewsletter: false }}
+          lang="pl"
+        />,
+      );
+      const wrap = container.querySelector("button.cf-submit")!.parentElement!;
+      const found = [
+        wrap.className,
+        wrap.parentElement!.className,
+        wrap.parentElement!.childElementCount,
+      ];
+      unmount();
+      return found;
+    };
+    expect(place("left")).toEqual(place("start"));
   });
 
   it.each(["bottom", "inline-right"])(

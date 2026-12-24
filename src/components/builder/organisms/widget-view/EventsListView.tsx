@@ -188,7 +188,7 @@ function EventRowItem({ row, lang, showCountdown, showKindBadge, going, nowMs }:
         <h3 className="cms-post-title font-display text-sm font-semibold text-foreground">
           {title}
         </h3>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {formatEventDateTime(row.starts_at, row.timezone, lang)}
           {row.location ? ` · ${row.location}` : ""}
         </p>

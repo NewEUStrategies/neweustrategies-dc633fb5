@@ -17,6 +17,7 @@ import {
 
 import { useServerFn } from "@tanstack/react-start";
 import { SubscribeButton } from "@/components/ui/subscribe-button";
+import { fieldWidth } from "@/lib/content-model/tileGrid";
 import { submitContactMessage } from "@/lib/contact.functions";
 import { newsletterConsentPayload, resolveNewsletterConsent } from "@/lib/newsletter/consentText";
 import { NewsletterConsentText } from "@/components/newsletter/NewsletterConsentText";
@@ -258,7 +259,8 @@ export function ContactFormView({
       "--cf-bg-light": bgLight || "transparent",
       "--cf-bg-dark": bgDark || bgLight || "transparent",
       "--cf-radius": `${radiusPx}px`,
-      "--cf-padding": `${paddingPx}px`,
+      // Domyślny odstęp zwęża się w wąskiej kolumnie, wybrany w panelu zostaje dokładny.
+      "--cf-padding": paddingPx === 32 ? "min(32px, 12%)" : `${paddingPx}px`,
     };
     if (textColor) css["--cf-text"] = css["--own-color"] = textColor;
     if (borderColor) css["--cf-border"] = borderColor;
@@ -414,13 +416,8 @@ export function ContactFormView({
     }
   }
 
-  const widthCls = (w: 1 | 2 | 3) => {
-    if (columns === 1) return "sm:col-span-1";
-    if (columns === 2) return w >= 2 ? "sm:col-span-2" : "sm:col-span-1";
-    return w === 3 ? "sm:col-span-3" : w === 2 ? "sm:col-span-2" : "sm:col-span-1";
-  };
-  const gridCols =
-    columns === 1 ? "grid-cols-1" : columns === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3";
+  /** Szerokość pola: `span` z wybranych kolumn, a w wąskim miejscu cały wiersz. */
+  const field = (span: 1 | 2 | 3) => fieldWidth(Math.min(span, columns), columns);
 
   // Bazowy wygląd (kolor/animacja "bubbly") pochodzi z utility `btn-bubbly`
   // używanego również przez zapis do newslettera - tutaj dokładamy tylko
@@ -555,14 +552,14 @@ export function ContactFormView({
           aria-hidden="true"
         />
 
-        <div className={`grid grid-cols-1 ${gridCols} gap-3`}>
+        <div className="flex flex-wrap gap-3">
           {showFirstName && (
             <Field
               lang={lang}
               label={L.firstName}
               required={requireFirstName}
               error={errors.firstName}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="firstName"
@@ -579,7 +576,7 @@ export function ContactFormView({
               label={L.lastName}
               required={requireLastName}
               error={errors.lastName}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="lastName"
@@ -595,7 +592,7 @@ export function ContactFormView({
             label={L.email}
             required
             error={errors.email}
-            className={widthCls(showFirstName || showLastName ? 1 : 2)}
+            style={field(showFirstName || showLastName ? 1 : 2)}
           >
             <input
               name="email"
@@ -613,7 +610,7 @@ export function ContactFormView({
               label={L.phone}
               required={requirePhone}
               error={errors.phone}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="phone"
@@ -631,7 +628,7 @@ export function ContactFormView({
               label={L.company}
               required={requireCompany}
               error={errors.company}
-              className={widthCls(1)}
+              style={field(1)}
             >
               <input
                 name="company"
@@ -648,7 +645,7 @@ export function ContactFormView({
               label={L.subject}
               required={requireSubject}
               error={errors.subject}
-              className={widthCls(columns === 3 ? 3 : 2)}
+              style={field(3)}
             >
               <input
                 name="subject"
@@ -664,7 +661,7 @@ export function ContactFormView({
               label={L.message}
               required={requireMessage}
               error={errors.message}
-              className={widthCls(columns === 3 ? 3 : 2)}
+              style={field(3)}
             >
               <textarea
                 name="message"
@@ -681,13 +678,13 @@ export function ContactFormView({
             const placeholder = pickPlaceholder(f, lang);
             const err = errors[f.id];
             const name = `custom_${f.id}`;
-            const span = widthCls(f.type === "textarea" ? (columns === 3 ? 3 : 2) : 1);
+            const width = field(f.type === "textarea" ? 3 : 1);
             if (f.type === "checkbox") {
               // Id z `useId` + pozycja pola: `f.id` z CMS może nie być
               // poprawnym id HTML.
               const boxId = `${formId}-cf${index}`;
               return (
-                <div key={f.id} className={span}>
+                <div key={f.id} style={width}>
                   <div className="widget-align-row flex items-start gap-2 text-xs opacity-90">
                     <Checkbox id={boxId} name={name} className="mt-0.5 shrink-0" />
                     <label htmlFor={boxId}>{label}</label>
@@ -704,7 +701,7 @@ export function ContactFormView({
                   label={label}
                   required={f.required}
                   error={err}
-                  className={span}
+                  style={width}
                 >
                   <PlatformSelect
                     name={name}
@@ -732,7 +729,7 @@ export function ContactFormView({
                   label={label}
                   required={f.required}
                   error={err}
-                  className={span}
+                  style={width}
                 >
                   <textarea
                     name={name}
@@ -755,7 +752,7 @@ export function ContactFormView({
                 label={label}
                 required={f.required}
                 error={err}
-                className={span}
+                style={width}
               >
                 <input
                   name={name}
@@ -774,7 +771,7 @@ export function ContactFormView({
 
           {/* Inline-right button slot inside grid */}
           {buttonPosition === "inline-right" && (
-            <div className={`${widthCls(columns === 3 ? 3 : 2)} flex items-end justify-end`}>
+            <div className="flex items-end justify-end" style={field(3)}>
               {submitButton}
             </div>
           )}
@@ -788,73 +785,77 @@ export function ContactFormView({
           // reguła `label` nie daje odziedziczyć rozmiaru z wiersza. Id z
           // `useId` + krótki sufiks (`-c` zgoda, `-n` newsletter) - mniej
           // bajtów HTML-u.
-          const consentBlock =
-            requireConsent || showNewsletter ? (
-              <div className="space-y-1.5">
-                {requireConsent && (
-                  <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
-                    <Checkbox
-                      id={`${formId}-c`}
-                      name="consent"
-                      className="shrink-0"
-                      aria-invalid={errors.consent ? true : undefined}
-                      aria-describedby={errors.consent ? `${formId}-consent-error` : undefined}
-                    />
-                    <label htmlFor={`${formId}-c`} className="cf-consent">
-                      {renderConsentText(consentTextRaw)}
-                    </label>
-                  </div>
-                )}
-                {/* Zgoda nie ma ścieżki `Field` (etykieta-komunikat), więc błąd
+          //
+          // Obok zgód przycisk stoi zawsze po prawej (w wąskim miejscu schodzi pod nie), więc
+          // pozostałe wyrównania dostają własny wiersz pod zgodami. Bez zgód decyduje wyrównanie.
+          const consents = requireConsent || showNewsletter;
+          const beside =
+            consents &&
+            buttonPosition === "bottom" &&
+            (buttonAlign === "left" || buttonAlign === "right");
+          const consentBlock = consents ? (
+            <div className="min-w-0 space-y-1.5" style={beside ? { flex: "1 1 14rem" } : undefined}>
+              {requireConsent && (
+                <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
+                  <Checkbox
+                    id={`${formId}-c`}
+                    name="consent"
+                    className="shrink-0"
+                    aria-invalid={errors.consent ? true : undefined}
+                    aria-describedby={errors.consent ? `${formId}-consent-error` : undefined}
+                  />
+                  <label htmlFor={`${formId}-c`} className="cf-consent">
+                    {renderConsentText(consentTextRaw)}
+                  </label>
+                </div>
+              )}
+              {/* Zgoda nie ma ścieżki `Field` (etykieta-komunikat), więc błąd
                     wymaganej zgody stoi pod polem wyboru - inaczej odmowa
                     wysyłki byłaby cicha. */}
-                {requireConsent && errors.consent && (
-                  <span
-                    id={`${formId}-consent-error`}
-                    role="alert"
-                    className="block text-[11px] text-destructive"
-                  >
-                    {errors.consent}
-                  </span>
-                )}
+              {requireConsent && errors.consent && (
+                <span
+                  id={`${formId}-consent-error`}
+                  role="alert"
+                  className="block text-[11px] text-destructive"
+                >
+                  {errors.consent}
+                </span>
+              )}
 
-                {showNewsletter && (
-                  <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
-                    <Checkbox
-                      id={`${formId}-n`}
-                      name="newsletter_optin"
-                      className="shrink-0"
-                      checked={newsletterOptIn}
-                      onCheckedChange={(next) => {
-                        setNewsletterOptIn(next === true);
-                      }}
-                    />
-                    <label htmlFor={`${formId}-n`} className="cf-consent">
-                      {newsletterConsent.isDefault ? (
-                        <NewsletterConsentText lang={lang} />
-                      ) : (
-                        newsletterConsent.text
-                      )}
-                    </label>
-                  </div>
-                )}
-                {/* Osobne pole zgody na pomiar (I9d-Y2b) - pod polem
+              {showNewsletter && (
+                <div className="widget-align-row flex items-center gap-2 text-xs opacity-80">
+                  <Checkbox
+                    id={`${formId}-n`}
+                    name="newsletter_optin"
+                    className="shrink-0"
+                    checked={newsletterOptIn}
+                    onCheckedChange={(next) => {
+                      setNewsletterOptIn(next === true);
+                    }}
+                  />
+                  <label htmlFor={`${formId}-n`} className="cf-consent">
+                    {newsletterConsent.isDefault ? (
+                      <NewsletterConsentText lang={lang} />
+                    ) : (
+                      newsletterConsent.text
+                    )}
+                  </label>
+                </div>
+              )}
+              {/* Osobne pole zgody na pomiar (I9d-Y2b) - pod polem
                     newslettera, ta sama geometria; bez newslettera wyłączone. */}
-              </div>
-            ) : null;
+            </div>
+          ) : null;
 
           // Zgody wyśrodkowane w pionie względem wysokości przycisku, gdy
           // przycisk stoi pod formularzem; inaczej zostają samodzielnym blokiem.
           if (buttonPosition === "bottom") {
-            // Obok zgód przycisk stoi zawsze po prawej, więc pozostałe
-            // wyrównania dostają własny wiersz pod zgodami.
-            const beside = buttonAlign === "left" || buttonAlign === "right";
             return (
               <div
-                className={`mt-4 flex flex-col gap-3 ${beside ? "sm:flex-row sm:items-center sm:justify-between sm:gap-4" : ""}`}
+                className={`mt-4 flex gap-3 ${beside ? "flex-wrap items-center justify-between sm:gap-4" : "flex-col"}`}
               >
-                {consentBlock ?? (beside ? <span /> : null)}
-                <div className={`${buttonWrapCls} ${beside ? "sm:shrink-0" : ""}`}>
+                {consentBlock}
+                <div className={`${buttonWrapCls} ${beside ? "w-full sm:w-auto" : ""}`}>
                   {submitButton}
                 </div>
               </div>
@@ -877,14 +878,14 @@ function Field({
   lang,
   label,
   error,
-  className,
+  style,
   children,
 }: {
   lang: Lang;
   label: string;
   required?: boolean;
   error?: string;
-  className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const baseId = useId();
@@ -943,7 +944,7 @@ function Field({
   }
   return (
     <div
-      className={className}
+      style={style}
       onInputCapture={(event) => {
         const control = event.target;
         if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {

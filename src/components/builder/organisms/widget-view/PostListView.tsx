@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { fitColumns } from "@/lib/content-model/tileGrid";
+import { fitColumns, PHOTO_TITLE_SIZE } from "@/lib/content-model/tileGrid";
 import type { WidgetContent } from "@/lib/builder/types";
 import { getBool, getStr } from "./frame";
 import { asNum } from "@/lib/content-model/contentValue";
@@ -74,8 +74,19 @@ const tileFrame = (a: ImageAspect) =>
   `relative block ${ASPECT_CLASS[a]} w-full shrink-0 overflow-hidden bg-muted`;
 const overlayFrame = (a: ImageAspect) =>
   `relative block ${ASPECT_CLASS[a]} w-full shrink-0 overflow-hidden bg-muted`;
-const listFrame = (a: ImageAspect) =>
-  `relative block ${ASPECT_CLASS[a]} w-[112px] sm:w-[128px] shrink-0 overflow-hidden rounded-sm bg-muted`;
+
+/** Kafel z tekstem na zdjęciu mierzy sam siebie, a tytuł i szacunek bylinu czytają z niego rozmiar. */
+const PHOTO_TILE = {
+  containerType: "inline-size",
+  "--abl-title-fs": PHOTO_TITLE_SIZE,
+} as React.CSSProperties;
+/** Zdjęcie i tekst na nim w jednej komórce siatki: kafel rośnie z tekstem, który nie mieści się w kadrze. */
+const ONE_CELL: React.CSSProperties = { gridArea: "1 / 1" };
+/** Przyciemnienie sięgające tak wysoko jak tekst, żeby długi tytuł nie wchodził na jasne zdjęcie. */
+const TEXT_SCRIM = "linear-gradient(to top, rgba(0,0,0,.35) calc(100% - 40px), rgba(0,0,0,0))";
+
+/** Tekst obok okładki. Gdy zostałoby mu mniej niż 9rem, schodzi pod nią, a ona zajmuje wiersz. */
+const BESIDE_COVER: React.CSSProperties = { flex: "999 1 9rem" };
 
 // Per-line underline on mobile: line-clamp forces `display: -webkit-box`,
 // so the parent `.cms-post-title` gradient collapses to a single bar.
@@ -336,20 +347,22 @@ export function PostListView({
             key={p.id}
             href={postHref(p)}
             data-author-title-scope={titleScope}
-            className={`grid ${p.cover_image_url ? "grid-cols-[112px_minmax(0,1fr)] sm:grid-cols-[128px_minmax(0,1fr)]" : "grid-cols-1"} items-start gap-3 sm:gap-4 py-3 group`}
+            className="flex flex-wrap items-start gap-3 sm:gap-4 py-3 group"
           >
             {p.cover_image_url && (
-              <WidgetMediaImage
-                src={p.cover_image_url}
-                alt=""
-                frameClassName={listFrame(aspect)}
-                responsiveWidths={[128, 256, 384]}
-                sizes="(max-width: 640px) 112px, 128px"
-                foregroundClassName={COVER_IMG_CLASS}
-                hoverEffect="zoom"
-              />
+              <div className="w-28 shrink-0 grow sm:w-32">
+                <WidgetMediaImage
+                  src={p.cover_image_url}
+                  alt=""
+                  frameClassName={`${tileFrame(aspect)} rounded-sm`}
+                  responsiveWidths={[128, 256, 384]}
+                  sizes="(max-width: 640px) 112px, 128px"
+                  foregroundClassName={COVER_IMG_CLASS}
+                  hoverEffect="zoom"
+                />
+              </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0" style={BESIDE_COVER}>
               {title(p) && (
                 <h3
                   className="cms-post-title cms-post-title--delegated line-clamp-2"
@@ -502,13 +515,12 @@ export function PostListView({
             key={p.id}
             href={postHref(p)}
             data-author-title-scope={titleScope}
-            className={`post-list-numbered-row grid items-start gap-3 sm:gap-4 py-4 sm:py-5 group ${
-              p.cover_image_url
-                ? "grid-cols-[minmax(0,1fr)_minmax(90px,32%)] sm:grid-cols-[minmax(0,1fr)_minmax(120px,28%)]"
-                : "grid-cols-1"
-            }`}
+            className="post-list-numbered-row flex flex-wrap items-start gap-3 sm:gap-4 py-4 sm:py-5 group"
           >
-            <div className="post-list-numbered-shell relative min-w-0 text-left isolate overflow-visible">
+            <div
+              className="post-list-numbered-shell relative min-w-0 text-left isolate overflow-visible"
+              style={BESIDE_COVER}
+            >
               <span
                 aria-hidden
                 className="post-list-numbered-index font-display tabular-nums"
@@ -548,15 +560,17 @@ export function PostListView({
               </div>
             </div>
             {p.cover_image_url && (
-              <WidgetMediaImage
-                src={p.cover_image_url}
-                alt=""
-                frameClassName={`relative block ${ASPECT_CLASS[aspect]} w-full shrink-0 overflow-hidden rounded-md bg-muted`}
-                responsiveWidths={[120, 160, 240, 320]}
-                sizes="(max-width: 640px) 96px, (max-width: 1024px) 140px, 180px"
-                foregroundClassName={COVER_IMG_CLASS}
-                hoverEffect="zoom"
-              />
+              <div style={{ flex: "1 0 max(7.5rem, 28%)" }}>
+                <WidgetMediaImage
+                  src={p.cover_image_url}
+                  alt=""
+                  frameClassName={`relative block ${ASPECT_CLASS[aspect]} w-full shrink-0 overflow-hidden rounded-md bg-muted`}
+                  responsiveWidths={[120, 160, 240, 320]}
+                  sizes="(max-width: 640px) 96px, (max-width: 1024px) 140px, 180px"
+                  foregroundClassName={COVER_IMG_CLASS}
+                  hoverEffect="zoom"
+                />
+              </div>
             )}
           </AppLink>
         ))}
@@ -607,11 +621,12 @@ export function PostListView({
     // 1 large lead (asymmetric ~1.35fr) + remaining as compact side rows.
     const [lead, ...rest] = rows;
     return (
-      <div className="w-full grid gap-5 md:gap-8 grid-cols-1 md:grid-cols-[1.35fr_minmax(0,1fr)]">
+      <div className="w-full flex flex-wrap items-start gap-5 md:gap-8">
         <AppLink
           href={postHref(lead)}
           data-author-title-scope={tokenTitleScope}
-          className="group block"
+          className="group block min-w-0"
+          style={{ flex: "1.35 1 21.6rem" }}
         >
           {lead.cover_image_url && (
             <div className="relative mb-3 sm:mb-4 overflow-hidden rounded-md">
@@ -641,31 +656,33 @@ export function PostListView({
           )}
           {authorMeta(lead)}
         </AppLink>
-        <ol className="flex flex-col">
+        <ol className="flex min-w-0 flex-col" style={{ flex: "1 1 16rem" }}>
           {rest.map((p, i) => (
             <li key={p.id} className="border-b border-border/60 last:border-0">
               <AppLink
                 href={postHref(p)}
-                className={`grid ${p.cover_image_url ? "grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[104px_minmax(0,1fr)]" : "grid-cols-[28px_minmax(0,1fr)]"} items-start gap-2.5 sm:gap-3 py-3 sm:py-3.5 first:pt-0 group`}
+                className="flex flex-wrap items-start gap-2.5 sm:gap-3 py-3 sm:py-3.5 first:pt-0 group"
               >
                 {p.cover_image_url ? (
-                  <WidgetMediaImage
-                    src={p.cover_image_url}
-                    alt=""
-                    frameClassName={`relative block aspect-[4/3] w-full shrink-0 overflow-hidden rounded-sm bg-muted`}
-                    sizes="104px"
-                    foregroundClassName={COVER_IMG_CLASS}
-                    hoverEffect="zoom"
-                  />
+                  <div style={{ flex: "1 0 6.5rem" }}>
+                    <WidgetMediaImage
+                      src={p.cover_image_url}
+                      alt=""
+                      frameClassName={`relative block aspect-[4/3] w-full shrink-0 overflow-hidden rounded-sm bg-muted`}
+                      sizes="104px"
+                      foregroundClassName={COVER_IMG_CLASS}
+                      hoverEffect="zoom"
+                    />
+                  </div>
                 ) : (
-                  <span className="font-serif text-lg tabular-nums text-brand/80 leading-none pt-0.5">
+                  <span className="w-7 shrink-0 font-serif text-lg tabular-nums text-brand/80 leading-none pt-0.5">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                 )}
                 {title(p) && (
                   <h3
-                    className="cms-post-title cms-post-title--delegated line-clamp-3 transition-colors group-hover:text-brand"
-                    style={tStyle}
+                    className="cms-post-title cms-post-title--delegated min-w-0 line-clamp-3 transition-colors group-hover:text-brand"
+                    style={{ ...tStyle, flex: "999 1 8rem" }}
                   >
                     <TitleSpan title={title(p)} post={p} lang={lang} />
                   </h3>
@@ -690,10 +707,10 @@ export function PostListView({
             key={p.id}
             href={postHref(p)}
             data-author-title-scope={tokenTitleScope}
-            className={`group grid ${p.cover_image_url ? "grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[128px_minmax(0,1fr)] lg:grid-cols-[144px_minmax(0,1fr)]" : "grid-cols-1"} items-stretch gap-3 sm:gap-4 p-2.5 sm:p-3.5 rounded-lg bg-card border border-border/70 hover:border-brand/60 hover:shadow-[0_6px_20px_-8px_rgba(0,0,0,0.18)] transition-all`}
+            className={`group flex flex-wrap items-stretch gap-3 sm:gap-4 p-2.5 sm:p-3.5 rounded-lg bg-card border border-border/70 hover:border-brand/60 hover:shadow-[0_6px_20px_-8px_rgba(0,0,0,0.18)] transition-all`}
           >
             {p.cover_image_url && (
-              <div className="overflow-hidden rounded-md">
+              <div className="w-24 shrink-0 grow overflow-hidden rounded-md sm:w-32 lg:w-36">
                 <WidgetMediaImage
                   src={p.cover_image_url}
                   alt=""
@@ -703,7 +720,7 @@ export function PostListView({
                 />
               </div>
             )}
-            <div className="min-w-0 flex flex-col justify-center py-0.5">
+            <div className="min-w-0 flex flex-col justify-center py-0.5" style={BESIDE_COVER}>
               {title(p) && (
                 <h3
                   className="cms-post-title cms-post-title--delegated line-clamp-2 transition-colors group-hover:text-brand"
@@ -933,13 +950,15 @@ function PostCard({
     return (
       <AppLink
         href={postHref(p)}
-        data-author-title-scope={titleScope}
-        className={`group relative block overflow-hidden rounded-md ring-1 ring-black/5 shadow-[0_4px_18px_-8px_rgba(0,0,0,0.35)] hover:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.55)] transition-shadow min-h-[180px] sm:min-h-[220px] ${carousel ? "w-full basis-full shrink-0 snap-start" : ""}`}
+        data-author-title-scope={titleScope && ""}
+        style={PHOTO_TILE}
+        className={`group relative grid overflow-hidden rounded-md ring-1 ring-black/5 shadow-[0_4px_18px_-8px_rgba(0,0,0,0.35)] hover:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.55)] transition-shadow min-h-[180px] sm:min-h-[220px] ${carousel ? "w-full basis-full shrink-0 snap-start" : ""}`}
       >
         <WidgetMediaImage
           src={p.cover_image_url}
           alt=""
-          frameClassName={overlayFrame(aspect)}
+          frameClassName={`${overlayFrame(aspect)} self-stretch`}
+          style={ONE_CELL}
           sizes={GRID_COVER_SIZES}
           priority={lcp !== false}
           data-lcp-candidate={lcpCandidateAttr(lcp)}
@@ -947,11 +966,15 @@ function PostCard({
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/5 sm:from-black/90 sm:via-black/45" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-        <div data-own-color="" className="absolute inset-x-0 bottom-0 p-3 sm:p-4 text-white">
+        <div
+          data-own-color=""
+          className="relative self-end p-3 sm:p-4 text-white"
+          style={{ ...ONE_CELL, background: TEXT_SCRIM, paddingTop: 40 }}
+        >
           {title && (
             <h3
               className="cms-post-title cms-post-title--delegated line-clamp-2 sm:line-clamp-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
-              style={titleStyle}
+              style={{ fontSize: "var(--abl-title-fs)", ...titleStyle }}
             >
               <TitleSpan title={title} post={p} lang={lang} />
             </h3>

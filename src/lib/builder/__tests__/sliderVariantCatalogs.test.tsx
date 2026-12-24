@@ -360,12 +360,12 @@ const VARIANT_MARKER: Record<SliderVariant, (root: HTMLElement) => boolean> = {
       media !== null &&
       title !== null &&
       !media.contains(title) &&
-      root.querySelector(".md\\:grid-cols-2") === null
+      root.querySelector("[data-widget-grid]") === null
     );
   },
   "multi-card": (root) => root.querySelector(".eh-multi-card") !== null,
   "cinematic-overlay": (root) => root.querySelector("[data-widget-media].bg-black") !== null,
-  "split-feature": (root) => root.querySelector(".md\\:grid-cols-2") !== null,
+  "split-feature": (root) => root.querySelector("[data-widget-grid]") !== null,
   "minimal-strip": (root) => root.querySelector("[data-thumb-strip]") !== null,
 };
 

@@ -24,32 +24,42 @@ export const AUTO_SIZE_WIDGETS = new Set(["image", "icon", "button", "spacer", "
 /**
  * Treść widgetu jest domyślnie wyśrodkowana i tak szeroka, jak wymaga. Te typy
  * wypełniają kolumnę, bo:
- *  - akordeon i metodologia zmieniały szerokość po otwarciu, a mapa korytarzy
- *    mierzy ramkę, która sama czeka na mapę;
+ *  - akordeon, zakładki, metodologia, formularz krokowy i umawianie spotkań zmieniały
+ *    szerokość w użyciu, a mapa korytarzy mierzy ramkę, która sama czeka na mapę;
  *  - siatki kafelków z szerokości kolumny liczą, ile kafelków się w niej mieści;
  *  - pozostałe nie mają własnej szerokości (kadr o proporcjach, siatka
- *    `minmax(0, 1fr)`, przewijany rząd). Przy wyrównaniu „automatycznym"
- *    mapa, galeria i okładka wpisu zwijały się do zera, a film z YouTube
- *    do domyślnych 300 px ramki.
+ *    `minmax(0, 1fr)`, przewijany rząd, wykres albo karuzela, które mierzą swoje
+ *    miejsce). Mapa, galeria, okładka wpisu, karta osoby i karuzele zwijały się
+ *    do zera, a film z YouTube do domyślnych 300 px ramki.
  */
 export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
   "accordion",
+  "chart",
+  "circular-carousel",
+  "data-map",
   "event-list",
   "event-schedule",
   "event-sponsors",
   "feature-methodology",
   "feature-corridor-map",
   "gallery",
+  "interactive-circle",
   "map",
+  "meeting-booking",
+  "onboarding-form",
   "podcast-latest",
   "post-cover",
   "post-list",
   "pricing",
+  "progress-carousel",
   "speakers",
+  "tabs",
   "tailored-must-reads",
+  "team-member",
   "team-member-grid",
   "video",
   "web-stories-carousel",
+  "world-map",
 ]);
 /**
  * Widgety z własną ramką, siatką albo listą. Bez wybranego wyrównania zajmują całą kolumnę.
@@ -58,7 +68,6 @@ export const FILL_COLUMN_WIDGETS: ReadonlySet<string> = new Set([
  * w widgecie albo w kolumnie dalej zwęża je do treści i przesuwa.
  */
 export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
-  "chart",
   "club-card",
   "club-hub",
   "club-threads",
@@ -76,7 +85,6 @@ export const WIDE_UNLESS_ALIGNED_WIDGETS: ReadonlySet<string> = new Set([
   "feature-timeline",
   "hot-topic-bar",
   "join-us",
-  "meeting-booking",
   "post-author-card",
   "purchase-confirmation",
   "rated-list",

@@ -229,7 +229,7 @@ describe("warianty powłoki - każdy renderuje się inaczej", () => {
     expect(el.dataset.authVariant).toBe("card");
     expect(el.className).toContain("border");
     expect(el.className).toContain("shadow-sm");
-    expect(el.className).toContain("max-w-md");
+    expect(el.style.width).toBe("28rem");
   });
 
   it("flat nie ma ramki ani cienia", () => {
@@ -238,23 +238,24 @@ describe("warianty powłoki - każdy renderuje się inaczej", () => {
     expect(el.dataset.authVariant).toBe("flat");
     expect(el.className).not.toContain("shadow-sm");
     expect(el.className).not.toContain("rounded-xl");
-    expect(el.className).toContain("max-w-md");
+    expect(el.style.width).toBe("28rem");
   });
 
   it("inline jest kompaktowy, szeroki i układa pola w siatkę", () => {
     login({ variant: "inline" });
     const el = shell();
     expect(el.dataset.authVariant).toBe("inline");
-    expect(el.className).toContain("max-w-3xl");
-    expect(form().className).toContain("sm:grid-cols-2");
-    // Elementy pełnej szerokości dostają span na obie kolumny.
-    expect(document.querySelector(".sm\\:col-span-2")).toBeTruthy();
+    expect(el.style.width).toBe("48rem");
+    // Liczba kolumn wynika z miejsca, w którym stoi formularz, a nie z ekranu.
+    expect(form().dataset.widgetGrid).toBe("2");
+    // Elementy pełnej szerokości zajmują cały wiersz siatki.
+    expect(document.querySelector(".col-span-full")).toBeTruthy();
   });
 
   it("card i flat zachowują układ pionowy (space-y), nie siatkę", () => {
     login({ variant: "card" });
     expect(form().className).toContain("space-y-4");
-    expect(form().className).not.toContain("grid-cols");
+    expect(form().dataset.widgetGrid).toBeUndefined();
   });
 
   it("legacy plain -> flat, legacy split -> card", () => {

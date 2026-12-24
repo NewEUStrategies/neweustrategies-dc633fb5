@@ -40,6 +40,7 @@ import {
   type PromoCardPosition,
   type PromoCardRatio,
 } from "@/lib/builder/promoCard";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
 import { ownColor } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
@@ -102,7 +103,7 @@ export function PromoCard({
   const aspect = promoCardAspect(ratio);
   const frameStyle: CSSProperties = {
     borderRadius: `${Math.max(0, radius)}px`,
-    ...(maxWidth > 0 ? { maxWidth: `${maxWidth}px` } : null),
+    ...cardWidth(maxWidth),
     ["--pcx-overlay-color" as string]: overlayColor || PROMO_CARD_DEFAULT_OVERLAY,
     ["--pcx-overlay-top" as string]: pct(overlayAlphaTop),
     ["--pcx-overlay-bottom" as string]: pct(overlayAlphaBottom),
@@ -133,7 +134,7 @@ export function PromoCard({
       className={cn(
         // `relative` + `overflow-hidden`: zoom okładki dzieje się WEWNĄTRZ
         // kadru, więc karta nie rośnie i nie rusza sąsiadami w kolumnie.
-        "pcx-card relative w-full overflow-hidden shadow-sm",
+        "pcx-card relative overflow-hidden shadow-sm",
         className,
       )}
     >

@@ -10,7 +10,9 @@
 //
 // Koercja wartości idzie przez `contentValue.ts` - to jedyne miejsce, które
 // wie, że "0" znaczy false.
+import type { CSSProperties } from "react";
 import { asBool, asOneOf, asStr } from "./contentValue";
+import { cardWidth, tileGrid } from "./tileGrid";
 import { pickLocalized } from "@/lib/i18n/pickLocalized";
 
 export type AuthLang = "pl" | "en";
@@ -80,20 +82,27 @@ export function pickAuthText(
   return fallback;
 }
 
-/** Klasy powłoki per wariant. Każdy wariant ma inny obrys, szerokość i padding. */
+/** Klasy powłoki per wariant. Każdy wariant ma inny obrys i padding. */
 export const AUTH_SHELL_CLASS: Readonly<Record<AuthVariant, string>> = {
   // Karta: obramowanie + cień, wąska kolumna wyśrodkowana.
-  card: "auth-shell--card my-6 mx-auto w-full max-w-md rounded-xl border border-border bg-transparent shadow-sm p-6",
+  card: "auth-shell--card my-6 mx-auto rounded-xl border border-border bg-transparent shadow-sm p-6",
   // Płaski: bez ramki, bez cienia, bez paddingu - wtapia się w sekcję strony.
-  flat: "auth-shell--flat my-6 mx-auto w-full max-w-md",
+  flat: "auth-shell--flat my-6 mx-auto",
   // Inline: kompaktowy pasek na całą szerokość, pola układają się poziomo.
   inline:
-    "auth-shell--inline my-4 mx-auto w-full max-w-3xl rounded-lg border border-border/60 bg-transparent px-4 py-3",
+    "auth-shell--inline my-4 mx-auto rounded-lg border border-border/60 bg-transparent px-4 py-3",
+};
+
+/** Szerokość powłoki per wariant; w węższym miejscu formularz bierze tyle, ile ma. */
+export const AUTH_SHELL_WIDTH: Readonly<Record<AuthVariant, CSSProperties>> = {
+  card: cardWidth("28rem"),
+  flat: cardWidth("28rem"),
+  inline: cardWidth("48rem"),
 };
 
 export interface AuthLayout {
-  /** Klasa dla <form>. */
-  form: string;
+  /** Atrybuty <form>. */
+  form: { className: string; style?: CSSProperties };
   /** Klasa dla elementu, który ma zająć całą szerokość układu. */
   wide: string;
   /** Klasa dla wiersza z linkiem do odzyskiwania hasła. */
@@ -102,14 +111,14 @@ export interface AuthLayout {
 
 /**
  * Układ pól per wariant. `card` i `flat` to klasyczna kolumna, `inline` to
- * siatka dwukolumnowa od breakpointu `sm` (na telefonie nadal jedna kolumna).
+ * dwie kolumny, dopóki każdej zostaje 160 px (na telefonie zawsze jedna).
  */
 export const AUTH_LAYOUT: Readonly<Record<AuthVariant, AuthLayout>> = {
-  card: { form: "space-y-4", wide: "", meta: "flex justify-end text-sm" },
-  flat: { form: "space-y-4", wide: "", meta: "flex justify-end text-sm" },
+  card: { form: { className: "space-y-4" }, wide: "", meta: "flex justify-end text-sm" },
+  flat: { form: { className: "space-y-4" }, wide: "", meta: "flex justify-end text-sm" },
   inline: {
-    form: "grid grid-cols-1 gap-3 sm:grid-cols-2",
-    wide: "sm:col-span-2",
-    meta: "sm:col-span-2 flex justify-end text-sm",
+    form: { className: "grid gap-3", ...tileGrid(2, 160) },
+    wide: "col-span-full",
+    meta: "col-span-full flex justify-end text-sm",
   },
 };

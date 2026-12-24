@@ -24,6 +24,7 @@ import { asBool, asOneOf, pickI18n } from "@/lib/content-model/contentValue";
 import { scanHeadings, type ScannedHeading } from "@/lib/content/anchorScan";
 import { smoothScrollToAnchor } from "@/lib/smoothAnchorScroll";
 import { parseManualTocItems, readManualTocLines, type ManualTocItem } from "@/lib/toc/manualItems";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { type Lang } from "./frame";
 
 type Variant = "list" | "grid" | "sidebar";
@@ -290,7 +291,8 @@ export function TocWidget({ content, lang }: Props) {
     <div
       role="navigation"
       aria-label={title}
-      className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1"
+      className="p-4 sm:p-6 grid gap-x-6 gap-y-1"
+      {...tileGrid(2, 200)}
     >
       {items.map((it, i) => {
         const isActive = active === it.id;
@@ -411,10 +413,11 @@ export function TocWidget({ content, lang }: Props) {
         )}
       >
         {/* Desktop header */}
-        <div className="hidden lg:flex items-center justify-between px-5 py-4 border-b border-border">
+        <div className="hidden lg:flex items-center justify-between gap-3 px-5 py-4 border-b border-border">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-1.5 h-6 bg-primary rounded-full shrink-0" aria-hidden />
-            <h2 className="cms-toc-heading font-bold tracking-tight truncate">{title}</h2>
+            {/* `text-foreground` wyłącza skalę H2 motywu: rozmiar daje `cms-toc-heading`. */}
+            <h2 className="cms-toc-heading font-bold tracking-tight text-foreground">{title}</h2>
           </div>
           <span
             className="cms-toc-index inline-flex items-center gap-1.5 font-bold uppercase tracking-widest text-muted-foreground bg-muted px-2 py-1 rounded-[6px] shrink-0"

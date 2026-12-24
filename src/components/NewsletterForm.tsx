@@ -48,6 +48,19 @@ import {
   validateCustom,
   type CustomField,
 } from "@/lib/content-model/formFields";
+import { BOX_PADDING, tileGrid } from "@/lib/content-model/tileGrid";
+
+/** Ramka formularza: karta z odstępem zależnym od szerokości kolumny albo pasek między liniami. */
+const shellProps = (variant: "card" | "inline") =>
+  variant === "card"
+    ? {
+        className: "border border-border rounded-lg bg-transparent",
+        style: { padding: BOX_PADDING },
+      }
+    : { className: "border-t border-b border-border py-8" };
+
+/** Pole w jednym wierszu z przyciskiem; w wąskim miejscu zajmuje cały wiersz. */
+const IN_ROW: React.CSSProperties = { flex: "999 1 10rem" };
 
 function BuilderInlineWrapper({
   settings,
@@ -61,13 +74,11 @@ function BuilderInlineWrapper({
   variant: "card" | "inline";
 }) {
   if (!settings.inline_doc) return null;
-  const containerCls =
-    variant === "card"
-      ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-      : "border-t border-b border-border py-8";
+  const shell = shellProps(variant);
   return (
     <section
-      className={containerCls + " w-full nl-shell nl-shell--" + variant}
+      {...shell}
+      className={`${shell.className} w-full nl-shell nl-shell--${variant}`}
       aria-label="Newsletter"
     >
       <NewsletterDocRenderer
@@ -156,12 +167,8 @@ export function NewsletterForm({
   // pokazujemy stan subskrypcji (lewa kolumna) i sam wybór tematów (prawa).
   const { data: myStatus } = useMyNewsletterStatus();
   if (myStatus?.subscribed === true && !inBuilder) {
-    const shellCls =
-      variant === "card"
-        ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-        : "border-t border-b border-border py-8";
     return (
-      <section className={shellCls} aria-label="Newsletter">
+      <section {...shellProps(variant)} aria-label="Newsletter">
         <NewsletterSubscribedPanel status={myStatus} lang={lang} />
       </section>
     );
@@ -346,10 +353,7 @@ export function NewsletterForm({
   const consent = resolveNewsletterConsent(pickLocalized(s, "policy_html", lang), lang);
   const success = pickLocalized(s, "success_message", lang);
 
-  const containerCls =
-    (variant === "card"
-      ? "border border-border rounded-lg p-6 lg:p-8 bg-transparent"
-      : "border-t border-b border-border py-8") + ` w-full nl-shell nl-shell--${variant}`;
+  const shell = shellProps(variant);
 
   const inputCls = "px-3 py-2 rounded border border-input bg-background text-sm w-full";
   const hasExtras =
@@ -362,7 +366,11 @@ export function NewsletterForm({
     showInterests;
 
   return (
-    <section className={containerCls} aria-labelledby={headingId}>
+    <section
+      {...shell}
+      className={`${shell.className} w-full nl-shell nl-shell--${variant}`}
+      aria-labelledby={headingId}
+    >
       <h3 id={headingId} className={`font-display text-2xl ${description ? "" : "mb-2"}`.trim()}>
         {heading}
       </h3>
@@ -403,13 +411,10 @@ export function NewsletterForm({
           );
         })()
       ) : (
-        <form
-          onSubmit={onSubmit}
-          className={hasExtras ? "space-y-2" : "grid sm:grid-cols-[1fr_1fr_auto] gap-2"}
-        >
+        <form onSubmit={onSubmit} className={hasExtras ? "space-y-2" : "flex flex-wrap gap-2"}>
           {hasExtras ? (
             <>
-              <div className="grid sm:grid-cols-2 gap-2">
+              <div className="grid gap-2" {...tileGrid(2, 160)}>
                 {showFirstName && (
                   <FieldWrap
                     label={L.firstName}
@@ -543,7 +548,7 @@ export function NewsletterForm({
             </>
           ) : (
             <>
-              <FieldWrap label={P.name}>
+              <FieldWrap label={P.name} style={IN_ROW}>
                 <input
                   type="text"
                   value={name}
@@ -551,7 +556,7 @@ export function NewsletterForm({
                   maxLength={120}
                 />
               </FieldWrap>
-              <FieldWrap label={L.email} required error={errors.email}>
+              <FieldWrap label={L.email} required error={errors.email} style={IN_ROW}>
                 <input
                   type="email"
                   required
@@ -564,7 +569,7 @@ export function NewsletterForm({
               <SubscribeButton
                 loading={state === "loading"}
                 aria-label={submitLabel}
-                className="!min-h-0 !py-0 !px-6 self-stretch sm:col-start-3 sm:row-start-1"
+                className="grow !px-6"
               >
                 {submitLabel}
               </SubscribeButton>
@@ -609,6 +614,7 @@ function FieldWrap({
   label,
   showMark: _showMark,
   error,
+  style,
   children,
 }: {
   label: string;
@@ -616,6 +622,7 @@ function FieldWrap({
   /** Legacy builder option retained for schema compatibility. */
   showMark?: boolean;
   error?: string;
+  style?: React.CSSProperties;
   children: React.ReactElement<{
     className?: string;
     placeholder?: string;
@@ -642,7 +649,7 @@ function FieldWrap({
     placeholder: floatingPlaceholder(children.props.placeholder),
   });
   return (
-    <div className="input-group" data-invalid={error ? "true" : undefined}>
+    <div className="input-group" data-invalid={error ? "true" : undefined} style={style}>
       {cloned}
       <label htmlFor={id} className="user-label">
         {label}
@@ -748,7 +755,7 @@ function ConsentCheckboxField({
   const [checked, setChecked] = useState(false);
   const boxId = useId();
   return (
-    <div className="sm:col-span-2">
+    <div className="col-span-full">
       <div className="widget-align-row nl-fineprint flex items-center gap-2">
         <Checkbox
           id={boxId}

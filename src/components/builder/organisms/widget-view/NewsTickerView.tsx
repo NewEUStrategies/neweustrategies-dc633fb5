@@ -11,6 +11,7 @@ import {
 } from "@/lib/builder/authorDisplay";
 import type { Lang } from "@/lib/builder/postListQuery";
 import { WidgetStyleSheet, WIDGET_SHEET_PRECEDENCE } from "./widgetStyleSheets";
+import { rewindTicker, TICKER_BADGE_BG, TICKER_TITLE_BOX, tickerStillCss } from "./tickerWindow";
 import { useMotionGate } from "@/lib/performance/motionGate";
 import {
   newsTickerQueryOptions,
@@ -163,17 +164,20 @@ function NewsTickerVerticalItem({
       // Rozmiar tytułu wiersza (klasa niżej) dla szacunku bylinu przed
       // pomiarem - HTML z serwera ma ten sam rozmiar co strona po hydratacji.
       style={showAuthor ? ({ "--abl-title-fs": TICKER_TITLE_FS } as CSSProperties) : undefined}
-      className="group flex h-11 shrink-0 items-center gap-2.5 px-4 pr-5 transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="group flex h-11 shrink-0 flex-wrap content-start items-center gap-x-2.5 overflow-hidden px-4 pr-5 transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       title={title}
     >
-      <span className="shrink-0 text-[10px] font-bold text-[var(--brand)] opacity-60">
-        {String(index + 1).padStart(2, "0")}
-      </span>
-      <span
-        data-title-root
-        className="min-w-0 flex-1 truncate text-[11px] font-semibold tracking-tight text-foreground transition-colors group-hover:text-[var(--brand-ink)]"
-      >
-        {title}
+      {/* Autor, który nie mieści się obok tytułu, zawija się pod wiersz i znika. */}
+      <span className="flex h-11 min-w-0 items-center gap-2.5" style={TICKER_TITLE_BOX}>
+        <span className="shrink-0 text-[10px] font-bold text-[var(--brand)] opacity-60">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <span
+          data-title-root
+          className="min-w-0 line-clamp-2 text-[11px] font-semibold leading-tight tracking-tight text-foreground transition-colors group-hover:text-[var(--brand-ink)]"
+        >
+          {title}
+        </span>
       </span>
       {showAuthor ? (
         <span
@@ -225,11 +229,15 @@ function NewsTickerVertical({
     <div
       ref={ref}
       data-news-ticker="vertical"
-      className="relative flex h-11 w-full items-stretch overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+      // W wąskiej kolumnie etykieta staje nad oknem z wpisem.
+      className="flex w-full flex-wrap overflow-hidden rounded-xl border border-border bg-card shadow-sm"
       role="marquee"
       aria-label={badge}
     >
-      <div className="relative z-30 flex shrink-0 items-center gap-2 bg-[linear-gradient(135deg,var(--brand),color-mix(in_oklab,var(--brand)_70%,white))] px-4 text-[10px] font-black uppercase tracking-[0.18em] text-brand-foreground shadow-[4px_0_12px_rgba(0,0,0,0.08)]">
+      <div
+        className="relative z-30 flex grow items-center justify-center gap-2 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-foreground"
+        style={{ background: TICKER_BADGE_BG, boxShadow: "4px 0 12px rgba(0,0,0,0.08)" }}
+      >
         <span aria-hidden className="relative flex h-1.5 w-1.5 items-center justify-center">
           <span
             data-motion-loop=""
@@ -240,7 +248,11 @@ function NewsTickerVertical({
         <span>{badge}</span>
       </div>
 
-      <div className="relative flex-1 overflow-hidden bg-muted/20">
+      <div
+        className="relative h-11 min-w-0 overflow-hidden bg-muted/20"
+        style={{ flex: "999 1 14rem" }}
+        onBlur={rewindTicker}
+      >
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-2 bg-gradient-to-b from-foreground/5 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 bg-gradient-to-t from-foreground/5 to-transparent" />
 
@@ -291,9 +303,7 @@ const NEWS_TICKER_H_CSS = `
   0% { transform: translate3d(0,0,0); }
   100% { transform: translate3d(-50%,0,0); }
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-news-ticker="horizontal"] [style*="animation"] { animation: none !important; }
-}
+${tickerStillCss('[data-news-ticker="horizontal"]')}
 `;
 
 function buildVerticalKeyframes(m: number, animName: string): string {
@@ -318,9 +328,7 @@ function buildVerticalKeyframes(m: number, animName: string): string {
       0% { transform: translate3d(0, 0, 0); }
       ${steps}
     }
-    @media (prefers-reduced-motion: reduce) {
-      [data-news-ticker="vertical"] [style*="animation"] { animation: none !important; }
-    }
+    ${tickerStillCss('[data-news-ticker="vertical"]')}
   `;
 }
 
@@ -344,14 +352,18 @@ function NewsTickerMarqueeHorizontal({
     <div
       ref={ref}
       data-news-ticker="horizontal"
-      className="relative flex w-full items-stretch overflow-hidden rounded-md border border-border bg-card"
+      className="flex w-full flex-wrap overflow-hidden rounded-md border border-border bg-card"
       role="marquee"
       aria-label={badge}
     >
-      <div className="flex shrink-0 items-center bg-brand px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-brand-foreground">
+      <div className="flex grow items-center justify-center bg-brand px-3 py-2 text-center text-[11px] font-bold uppercase tracking-wider text-brand-foreground">
         {badge}
       </div>
-      <div className="relative flex-1 overflow-hidden">
+      <div
+        className="relative min-w-0 overflow-hidden"
+        style={{ flex: "999 1 12rem" }}
+        onBlur={rewindTicker}
+      >
         <div
           className="flex w-max items-center gap-4 py-2 pl-4"
           data-motion-loop=""

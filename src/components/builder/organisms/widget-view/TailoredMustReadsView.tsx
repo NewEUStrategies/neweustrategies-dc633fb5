@@ -204,9 +204,7 @@ export function TailoredMustReadsView({ c, lang }: { c: WidgetContent; lang: Lan
               {kicker}
             </div>
           )}
-          <h2 className="truncate font-display text-2xl font-bold leading-tight sm:text-3xl">
-            {heading}
-          </h2>
+          <h2 className="font-display text-2xl font-bold leading-tight sm:text-3xl">{heading}</h2>
         </div>
       </header>
 

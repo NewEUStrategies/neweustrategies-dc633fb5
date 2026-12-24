@@ -8,6 +8,7 @@ import { trackFormConversion } from "@/lib/analytics/conversions";
 // Limity wspólne z walidatorem server fn - formularz nie przyjmuje więcej,
 // niż serwer zapisze (inaczej długi tekst kończył się ogólnym błędem).
 import { CONTACT_FIELD_LIMITS } from "@/lib/forms/contactLimits";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 
 type Lang = "pl" | "en";
 
@@ -137,7 +138,7 @@ export function ContactFormView({
         <p className="mt-1 text-sm text-muted-foreground whitespace-pre-line">{description}</p>
       ) : null}
       <form onSubmit={onSubmit} className="mt-4 space-y-3">
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3" {...tileGrid(2, 160)}>
           <label className="block text-xs text-muted-foreground">
             {t.name}
             <input

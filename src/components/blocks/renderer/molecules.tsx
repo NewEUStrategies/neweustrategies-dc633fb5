@@ -23,6 +23,7 @@ import { resolveStandaloneShortcode } from "@/lib/content/shortcodes";
 import { XIcon } from "@/components/atoms/XIcon";
 import { BrandIcon } from "@/components/atoms/BrandIcon";
 import { OptimizedImage } from "@/components/atoms/OptimizedImage";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { BlockButton } from "./BlockButton";
 import type { BlockRenderer } from "./context";
 import { bool, columnCount, jsonList, link, num, objList, sanitize, str, strList } from "./data";
@@ -371,7 +372,7 @@ export const renderFile: BlockRenderer = ({ block, cls, t }) => {
     >
       <a
         href={url}
-        className="text-foreground hover:text-primary font-medium truncate"
+        className="min-w-0 text-foreground hover:text-primary font-medium"
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -398,7 +399,8 @@ export const renderMediaText: BlockRenderer = ({ block, cls }) => {
   if (!url && !text) return null;
   return (
     <div
-      className={`not-prose my-6 grid grid-cols-1 gap-6 items-center ${url && text ? "md:grid-cols-2" : ""} ${isRight ? "md:[&>*:first-child]:order-2" : ""} ${cls}`}
+      className={`not-prose my-6 grid gap-6 items-center ${isRight ? "md:[&>*:first-child]:order-2" : ""} ${cls}`}
+      {...(url && text ? tileGrid(2, 200) : {})}
     >
       {url ? (
         <div className="aspect-video rounded-lg overflow-hidden bg-muted">
@@ -577,17 +579,23 @@ export const renderSearch: BlockRenderer = ({ block, cls, t }) => {
   // na stronie artykułu), a schematy spoza listy dozwolonych nie mają tu sensu.
   const action = safeUrl(str(block.data, "action"), "/search");
   return (
-    <form className={`not-prose flex gap-2 ${cls}`} action={action} method="get" role="search">
+    <form
+      className={`not-prose flex flex-wrap gap-2 ${cls}`}
+      action={action}
+      method="get"
+      role="search"
+    >
       <input
         type="search"
         name="q"
         placeholder={placeholder}
         aria-label={placeholder}
-        className="flex-1 px-3 rounded-md border border-border bg-background text-sm"
+        className="min-w-0 px-3 rounded-md border border-border bg-background text-sm"
+        style={{ flex: "999 1 10rem" }}
       />
       <button
         type="submit"
-        className="inline-flex items-center gap-1 px-4 h-(--form-field-height) rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+        className="inline-flex grow items-center justify-center gap-1 px-4 h-(--form-field-height) rounded-[6px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
       >
         <SearchIcon className="h-4 w-4" />
         {buttonLabel}
@@ -610,7 +618,7 @@ export const renderProsCons: BlockRenderer = ({ block, cls, t }) => {
   return (
     <section className={`not-prose my-6 ${cls}`}>
       {title && <h3 className="text-base font-semibold mb-3">{title}</h3>}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid gap-3" {...tileGrid(2)}>
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 mb-2">
             <ThumbsUp className="w-4 h-4" /> {LBL.pros}

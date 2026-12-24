@@ -42,6 +42,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLink } from "@/components/atoms/AppLink";
 import { realHref } from "@/lib/content/linkAddress";
+import { tileGrid } from "@/lib/content-model/tileGrid";
 import { getBool, getStr, type Lang } from "./frame";
 
 const COPY = {
@@ -278,7 +279,7 @@ export function PurchaseConfirmationView({ c, lang }: { c: WidgetContent; lang: 
       ) : null}
 
       {showAccessEnd && hasAccess ? (
-        <div className={reference ? "mt-6 grid gap-3 sm:grid-cols-2" : "mt-6 grid gap-3"}>
+        <div className="mt-6 grid gap-3" {...(reference ? tileGrid(2, 200) : {})}>
           <div className="rounded-[6px] border border-border/60 bg-muted/20 p-4">
             <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               <CalendarCheck className="h-3.5 w-3.5" aria-hidden />

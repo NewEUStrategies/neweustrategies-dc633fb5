@@ -7,6 +7,7 @@ import { AdSlotView } from "@/components/AdSlot";
 import { CanvasHint } from "@/components/builder/atoms/CanvasHint";
 import { useBuilderMode } from "@/lib/content-model/editorCanvas";
 import { useCurrentPostCtx } from "@/lib/content-model/postContext";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import {
   matchesAdTargeting,
   parseAdTargeting,
@@ -77,5 +78,10 @@ export function AdSlotById({ slotId, lang, className }: Props) {
     updated_at: data.updated_at,
     slot: data,
   };
-  return <AdSlotView placement={placement} className={className} />;
+  // Kontener reklamy zna tylko procent szerokości, więc wyrównany slot znikał.
+  return (
+    <div style={cardWidth(data.width ?? 0)}>
+      <AdSlotView placement={placement} className={className} />
+    </div>
+  );
 }

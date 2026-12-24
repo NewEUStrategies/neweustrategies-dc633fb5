@@ -18,6 +18,7 @@ import "@/lib/i18n-event-widgets";
 import { locStr, useEventCountdown } from "./useEventCountdown";
 import { getBool, getNum, getStr, type Lang } from "./frame";
 import { asOneOf } from "@/lib/content-model/contentValue";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import { formatEventDateTime } from "@/lib/events/timezone";
 
 /** Rozmiary kafelka odliczania. `size` jest wspolne z widgetem event-countdown. */
@@ -149,9 +150,9 @@ export function EventCountdownCardView({
 
   return (
     <section
-      style={accentStyle}
+      style={{ ...accentStyle, ...cardWidth("28rem") }}
       className={
-        "cms-event-countdown-card group mx-auto flex w-full max-w-md flex-col overflow-hidden rounded-[6px] border border-border/60 bg-card shadow-sm " +
+        "cms-event-countdown-card group flex flex-col overflow-hidden rounded-[6px] border border-border/60 bg-card shadow-sm " +
         (enableAnimations
           ? "transition-all duration-300 motion-safe:hover:-translate-y-1.5 motion-safe:hover:shadow-lg"
           : "")

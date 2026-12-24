@@ -257,7 +257,7 @@ export function CorridorMap({ config, lang, className }: Props) {
               <li key={i} className="flex items-center gap-1.5">
                 <span
                   aria-hidden
-                  className="h-[3px] w-4 rounded-full"
+                  className="h-[3px] w-4 shrink-0 rounded-full"
                   style={{ background: `var(--chart-${c.colorSlot})` }}
                 />
                 <span className="text-xs text-muted-foreground">{pickBi(c.name, lang)}</span>

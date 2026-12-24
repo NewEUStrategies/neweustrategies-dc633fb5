@@ -53,6 +53,7 @@ import { asNumInRange } from "@/lib/content-model/contentValue";
 import {
   AUTH_LAYOUT,
   AUTH_SHELL_CLASS,
+  AUTH_SHELL_WIDTH,
   pickAuthText,
   readAuthFlag,
   readAuthVariant,
@@ -110,6 +111,7 @@ function AuthShell({ variant, children }: { variant: AuthVariant; children: Reac
     <section
       data-auth-variant={variant}
       className={cx("auth-shell not-prose min-w-0", AUTH_SHELL_CLASS[variant])}
+      style={AUTH_SHELL_WIDTH[variant]}
     >
       {children}
     </section>
@@ -517,7 +519,7 @@ export function LoginFormView({ data, lang }: { data: LoginData; lang: Lang }) {
   return (
     <AuthShell variant={variant}>
       <Header title={title} subtitle={subtitle} Icon={LogIn} variant={variant} />
-      <form onSubmit={submit} className={layout.form} noValidate>
+      <form onSubmit={submit} {...layout.form} noValidate>
         <FloatingInput
           placeholder={phOrNone(emailPlaceholder)}
           id={`${uid}-auth-email`}
@@ -951,7 +953,7 @@ export function RegisterFormView({ data, lang }: { data: RegisterData; lang: Lan
   return (
     <AuthShell variant={variant}>
       <Header title={title} subtitle={subtitle} Icon={User} variant={variant} />
-      <form onSubmit={submit} className={layout.form} noValidate>
+      <form onSubmit={submit} {...layout.form} noValidate>
         {fields.map((field) => (
           <FloatingInput
             placeholder={phOrNone(field.placeholder)}
@@ -1146,7 +1148,7 @@ export function LostPasswordFormView({ data, lang }: { data: LostPasswordData; l
           {successText}
         </div>
       ) : (
-        <form onSubmit={submit} className={layout.form} noValidate>
+        <form onSubmit={submit} {...layout.form} noValidate>
           <FloatingInput
             placeholder={phOrNone(emailPlaceholder)}
             id={`${uid}-lost-email`}
@@ -1269,7 +1271,7 @@ export function ResetPasswordFormView({ data, lang }: { data: ResetPasswordData;
           {successText}
         </div>
       ) : (
-        <form onSubmit={submit} className={layout.form} noValidate>
+        <form onSubmit={submit} {...layout.form} noValidate>
           <PasswordField
             id={`${uid}-rs-password`}
             label={pwdLabel}

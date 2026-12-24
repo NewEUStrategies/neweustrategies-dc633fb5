@@ -13,6 +13,7 @@ import { localizedPath } from "@/lib/i18n/localePath";
 import { buildImageSrcSet, buildTransformedImageUrl, renderedMediaUrl } from "@/lib/cropSizes";
 import { SLIDER_FULL_BLEED_SIZES, sliderImageSizes } from "./sliderSizes";
 import { useResolvedPostRefs } from "./contentRefs";
+import { PHOTO_TITLE_SIZE, tileGrid } from "@/lib/content-model/tileGrid";
 import { sliderFallbackImagesQueryOptions } from "@/lib/builder/sliderFallbackQuery";
 import { CAROUSEL_DEFAULTS, useCarouselDefaults } from "@/lib/theme/carouselDefaults";
 import { prefersReducedMotion } from "@/lib/a11y/reducedMotion";
@@ -372,7 +373,7 @@ function dragLayerTransform(dragDx: number): string {
 // stoi na 1). Reguła zachowuje to zachowanie co do deklaracji - zamiana
 // inline → arkusz nie zmienia niczego, co widać.
 const SHARED_STYLES = /* @nes-static-css */ `
-.eh-slider[data-variant="multi-card"] { container-type: inline-size; }
+.eh-slider:is([data-variant="multi-card"], [data-variant="cinematic-overlay"], [data-variant="minimal-strip"]) { container-type: inline-size; }
 .eh-multi-track { --eh-visible-columns: var(--eh-columns, 3); }
 @container (max-width: 1024px) {
   .eh-multi-track { --eh-visible-columns: min(2, var(--eh-columns, 3)); }
@@ -391,12 +392,12 @@ const SHARED_STYLES = /* @nes-static-css */ `
 }
 /* Uwaga: NIE uzywamy -webkit-box na tytule - blokifikuje inline span
    .cms-title-underline, przez co podkreslenie przestaje byc liczone
-   per linia. Zamiast tego blok + stala wysokosc 3 linii. */
+   per linia. Zamiast tego blok z rezerwa 3 linii; dluzszy tytul (waska
+   kolumna) rosnie zamiast sie urywac. */
 .eh-slider .eh-title-clamp > * {
   display: block;
-  overflow: hidden;
-  height: calc(3 * 1.25em + var(--cms-underline-thickness, 2px));
-  height: calc(3lh + var(--cms-underline-thickness, 2px));
+  min-height: calc(3 * 1.25em + var(--cms-underline-thickness, 2px));
+  min-height: calc(3lh + var(--cms-underline-thickness, 2px));
 }
 /* Excerpt block: always reserve 2 lines so the widget height stays stable. */
 .eh-slider .eh-clamp-2.cms-post-excerpt { height: calc(2 * 1.5em); height: 2lh; }
@@ -409,10 +410,8 @@ const SHARED_STYLES = /* @nes-static-css */ `
    wyrazy nie są dzielone myślnikiem. */
 @media (max-width: 767px) {
   .eh-slider .eh-title-clamp > * {
-    height: auto !important;
     min-height: calc(2 * 1.25em);
     min-height: 2lh;
-    overflow: visible !important;
   }
   .eh-slider .cms-post-title {
     display: block !important;
@@ -424,10 +423,6 @@ const SHARED_STYLES = /* @nes-static-css */ `
     -webkit-hyphens: manual;
     text-wrap: pretty;
   }
-}
-[data-device="mobile"] .eh-slider .eh-title-clamp > * {
-  height: auto !important;
-  overflow: visible !important;
 }
 [data-device="mobile"] .eh-slider .cms-post-title {
   display: block !important;
@@ -476,6 +471,15 @@ const SHARED_STYLES = /* @nes-static-css */ `
 .eh-slider .eh-side-nav[data-pos="top"]:hover { transform: scale(1.08); }
 .eh-slider .eh-side-nav[data-pos="mid"],
 .eh-slider .eh-side-nav[data-pos="mid-outside"] { transform: translateY(-50%); }
+/* Tekst na zdjęciu: 40 px nad nim wygasza przyciemnienie, 40 px pod nim to
+   miejsce na kreski slajdów. W wąskiej kolumnie tekst zajmuje cały kadr, więc
+   strzałki dostają pas nad nim. */
+.eh-slider .eh-photo-text { padding: 40px 16px 16px; }
+.eh-slider[data-variant="cinematic-overlay"] .eh-photo-text { padding: 40px clamp(12px, 6cqi, 40px); }
+@container (max-width: 640px) {
+  .eh-slider .eh-photo-text[data-nav] { padding-top: 58px; }
+  .eh-slider:is([data-variant="cinematic-overlay"], [data-variant="minimal-strip"]) .eh-side-nav.eh-side-nav { top: 12px; bottom: auto; transform: none; }
+}
 
 .eh-slider .eh-drag-surface { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .eh-slider .eh-drag-surface.is-dragging { cursor: grabbing; }
@@ -864,6 +868,15 @@ export function SliderRender({ config, lang, preview = false, lcp }: RenderProps
     typographyVars[name] = value;
   };
   typographyValue("eh-t", "--abl-title-fs", resolvedTitleFs);
+  // Tytuł na zdjęciu bez rozmiaru z panelu bierze skalę H3 motywu, a w wąskiej kolumnie
+  // mniejszy rozmiar, żeby słowa nie łamały się w połowie. Tę samą zmienną czyta szacunek bylinu.
+  if (
+    (variant === "cinematic-overlay" || variant === "minimal-strip") &&
+    titleStyle.fontSize === undefined
+  ) {
+    titleStyle.fontSize = "var(--abl-title-fs)";
+    typographyVars["--abl-title-fs"] = PHOTO_TITLE_SIZE;
+  }
   typographyValue("eh-d", "--eh-d", resolvedDescFs);
   typographyValue("eh-g", "--eh-g", resolvedGap);
   typographyValue(
@@ -1578,7 +1591,7 @@ function CinematicOverlayVariant(p: VariantProps) {
         data-widget-media
         data-own-color=""
         className={`relative w-full overflow-hidden bg-black text-white eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
-        style={{ ...p.aspectStyle, borderRadius: p.rounded }}
+        style={{ ...p.aspectStyle, ...PHOTO_WITH_TEXT, borderRadius: p.rounded }}
         onPointerDown={p.onPointerDown}
         onPointerMove={p.onPointerMove}
         onPointerUp={p.endDrag}
@@ -1622,16 +1635,12 @@ function CinematicOverlayVariant(p: VariantProps) {
           }}
         />
         {/* Text */}
-        <div className="absolute inset-x-0 bottom-0 p-5 md:p-8 lg:p-10">
-          {/* Tytuł tego wariantu nie ma klasy `text-*`: bez rozmiaru slidera
-              bierze skalę H3 motywu (`h3` - szacunek bylinu w `styles.css`),
-              z rozmiarem slidera - jego wartość (`--abl-title-fs` instancji). */}
-          <div
-            className="max-w-3xl"
-            data-author-title-scope={
-              p.showAuthor ? (p.titleStyle.fontSize === undefined ? "h3" : "") : undefined
-            }
-          >
+        <div
+          className="eh-photo-text relative w-full"
+          data-nav={p.items.length > 1 ? "" : undefined}
+          style={{ background: textScrim(overlayBottom(p.overlayOpacity) * 0.6) }}
+        >
+          <div className="max-w-3xl" data-author-title-scope={p.showAuthor ? "" : undefined}>
             {cat && (
               <span
                 className="inline-block mb-3 px-2.5 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wider shadow"
@@ -1711,6 +1720,19 @@ function CinematicOverlayVariant(p: VariantProps) {
   );
 }
 
+/** Kadr z tekstem na zdjęciu: trzyma proporcje, a rośnie dopiero z tekstem, który się w nim nie mieści. */
+const PHOTO_WITH_TEXT: CSSProperties = {
+  display: "grid",
+  alignItems: "end",
+  // Automatyczna wysokość minimalna kadru o proporcjach działa tylko bez `overflow: hidden`.
+  minHeight: "auto",
+  overflow: "clip",
+};
+
+/** Przyciemnienie sięgające tak wysoko jak tekst, żeby długi tytuł nie wchodził na jasne zdjęcie. */
+const textScrim = (top: number, bottom = top): string =>
+  `linear-gradient(to top, rgba(0,0,0,${bottom.toFixed(2)}), rgba(0,0,0,${top.toFixed(2)}) calc(100% - 40px), rgba(0,0,0,0))`;
+
 function overlayTop(base: number) {
   return Math.min(0.6, base * 0.5);
 }
@@ -1726,7 +1748,7 @@ function SplitFeatureVariant(p: VariantProps) {
   const cur = p.items[p.safeIdx] ?? p.items[0];
   const { title, sub, cat, href, catColor } = pickSlideStrings(cur, p.lang);
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-center">
+    <div className="grid gap-6 md:gap-8 items-center" {...tileGrid(2, 240)}>
       <div
         data-widget-media
         className={`relative w-full overflow-hidden bg-muted eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
@@ -1868,7 +1890,7 @@ function MinimalStripVariant(p: VariantProps) {
         data-widget-media
         data-own-color=""
         className={`relative w-full overflow-hidden bg-muted text-white eh-drag-surface ${p.dragRef.current.active ? "is-dragging" : ""} ${href ? "cursor-pointer" : ""}`}
-        style={{ ...p.aspectStyle, borderRadius: p.rounded }}
+        style={{ ...p.aspectStyle, ...PHOTO_WITH_TEXT, borderRadius: p.rounded }}
         onPointerDown={p.onPointerDown}
         onPointerMove={p.onPointerMove}
         onPointerUp={p.endDrag}
@@ -1915,7 +1937,9 @@ function MinimalStripVariant(p: VariantProps) {
         )}
         {/* Bottom caption strip */}
         <div
-          className="absolute inset-x-0 bottom-0 p-3 md:p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent"
+          className="eh-photo-text relative w-full"
+          data-nav={p.items.length > 1 ? "" : undefined}
+          style={{ background: textScrim(0.5, 0.8) }}
           data-author-title-scope={p.showAuthor ? "" : undefined}
         >
           {cat && (

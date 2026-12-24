@@ -41,6 +41,7 @@ import {
   TRAVEL_ROUTE_LIKE_COLOR,
 } from "@/lib/builder/travelRouteCard";
 import { readableForeground } from "@/lib/a11y/contrast";
+import { cardWidth } from "@/lib/content-model/tileGrid";
 import { ownColor } from "@/lib/theme/ownColor";
 import { cn } from "@/lib/utils";
 
@@ -179,7 +180,7 @@ export function TravelRouteCard({
   const frameStyle: CSSProperties = {
     minHeight: `${Math.max(120, minHeight)}px`,
     borderRadius: `${Math.max(0, radius)}px`,
-    ...(maxWidth > 0 ? { maxWidth: `${maxWidth}px` } : null),
+    ...cardWidth(maxWidth),
     // Biały tekst wzorca ginął na jasnej nakładce, a taką jest kolor marki.
     ...ownColor(
       overlayColor ? readableForeground(overlayColor, "#ffffff") : "var(--brand-foreground)",
@@ -192,7 +193,7 @@ export function TravelRouteCard({
       data-own-color=""
       style={frameStyle}
       className={cn(
-        "relative isolate flex w-full items-end overflow-hidden p-6 shadow-lg",
+        "relative isolate flex items-end overflow-hidden p-6 shadow-lg",
         animate && "trc-rise",
         hoverLift && "trc-lift",
         className,

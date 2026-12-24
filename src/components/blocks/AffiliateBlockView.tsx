@@ -27,11 +27,9 @@ export function AffiliateBlockView(p: Props) {
     p.sponsored !== false ? "noopener noreferrer sponsored nofollow" : "noopener noreferrer";
 
   return (
-    <aside
-      className={`not-prose my-6 rounded-lg border border-border bg-card overflow-hidden grid grid-cols-1 gap-0 ${p.image ? "sm:grid-cols-[140px_1fr]" : ""}`}
-    >
+    <aside className="not-prose my-6 flex flex-wrap rounded-lg border border-border bg-card overflow-hidden">
       {p.image ? (
-        <div className="bg-muted">
+        <div className="bg-muted" style={{ flex: "1 0 140px" }}>
           <img
             src={p.image}
             alt={p.title}
@@ -40,7 +38,7 @@ export function AffiliateBlockView(p: Props) {
           />
         </div>
       ) : null}
-      <div className="p-4 flex flex-col gap-2">
+      <div className="min-w-0 p-4 flex flex-col gap-2" style={{ flex: "999 1 13rem" }}>
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
             {p.sponsored !== false && (
