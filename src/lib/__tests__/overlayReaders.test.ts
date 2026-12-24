@@ -161,7 +161,7 @@ describe("korzenie nakładek mają czytelnika", () => {
   it("skan widzi nakładki i źródła - inaczej reszta byłaby zielona i ślepa", () => {
     // Kanarek: korzeń, który ISTNIEJE wyłącznie w nakładce i na pewno jest
     // czytany. Gdyby glob nie wykonał nakładek, mapa byłaby pusta.
-    expect(rootOwner.get("uploadArea")).toBe("/src/lib/i18n-upload-area.ts");
+    expect(rootOwner.get("fileViewer")).toBe("/src/lib/i18n-file-viewer.ts");
     expect(rootOwner.size).toBeGreaterThan(100);
     expect(sources.length).toBeGreaterThan(1000);
   });

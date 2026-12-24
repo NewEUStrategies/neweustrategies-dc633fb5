@@ -24,7 +24,7 @@ import {
 } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
 import { matchesAccept } from "@/lib/media/acceptMatch";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 
 /** Okładka: ta sama allowlista i ten sam limit, co reszta grafik platformy. */
 const COVER_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/avif,image/apng";

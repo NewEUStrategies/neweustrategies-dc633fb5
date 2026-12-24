@@ -59,7 +59,7 @@ import {
   FolderPlus,
 } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toastError";

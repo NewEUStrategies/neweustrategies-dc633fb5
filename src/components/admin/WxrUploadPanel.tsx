@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { FileCode2, FileText, Loader2, Download, Upload } from "lucide-react";
 import { UploadArea } from "@/components/ui/upload-area";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { parseWxr, fallbackHtmlFromElementorJson, type WxrPage } from "@/lib/wp-import/wxr";
 import { wpImportFromWxr } from "@/lib/wp-import.functions";
 

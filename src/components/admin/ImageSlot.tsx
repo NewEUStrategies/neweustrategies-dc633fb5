@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Image, Upload, X } from "@/lib/lucide-shim";
 import { UploadArea } from "@/components/ui/upload-area";
 import { matchesAccept } from "@/lib/media/acceptMatch";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import { brandedMediaUrl, mediaRenderUrl } from "@/lib/media/publicUrl";

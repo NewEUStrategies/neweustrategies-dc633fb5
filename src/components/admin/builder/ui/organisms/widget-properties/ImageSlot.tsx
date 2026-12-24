@@ -14,7 +14,7 @@ import { PanelField } from "@/components/admin/editor-panel/PanelField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UploadArea } from "@/components/ui/upload-area";
-import "@/lib/i18n-upload-area";
+import "@/lib/i18n-admin-upload-area";
 import { mediaRenderUrl } from "@/lib/media/publicUrl";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPickerDialog";
 import { createMediaFolder, registerMediaUpload, updateMediaMeta } from "@/lib/media.functions";
