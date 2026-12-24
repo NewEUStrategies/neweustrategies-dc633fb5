@@ -5,7 +5,11 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { adminCssPlugin } from "../../../../scripts/lib/adminCssPlugin";
+import {
+  adminCssPlugin,
+  adminCssRegistrationsPlugin,
+  dropSharedRegistrations,
+} from "../../../../scripts/lib/adminCssPlugin";
 import { CHUNK_PRIORITY, CLIENT_CHUNK_GROUPS } from "../../../../scripts/lib/clientChunkGroups";
 import { minifySync, type Plugin, type ResolvedConfig } from "vite";
 const root = process.cwd();
@@ -52,6 +56,28 @@ describe("admin stylesheet isolation", () => {
     expect(result).not.toContain("bg-orange-900");
     expect(result).not.toContain("__NES_ADMIN_UTILITIES__");
     expect(transform(plugin, "public CSS", join(dir, "src/styles.css"))).toBeNull();
+  });
+  it("drops variable registrations already carried by the shared sheet and keeps admin-only ones", async () => {
+    const rule = (name: string) => `@property ${name}{syntax:"*";inherits:false}`;
+    const fallback = (vars: string) =>
+      `@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))){*,:before{${vars}}}}`;
+    const css = `${fallback("--tw-shadow:0 0 #0000;--tw-border-spacing-x:0")}.a{--tw-shadow:1px}${rule("--tw-shadow")}${rule("--tw-border-spacing-x")}`;
+    const lean = `${fallback("--tw-border-spacing-x:0")}.a{--tw-shadow:1px}${rule("--tw-border-spacing-x")}`;
+    expect(dropSharedRegistrations(css, new Set(["--tw-shadow"]))).toBe(lean);
+
+    // Kolejność modułów w grafie jest dowolna: arkusz panelu czeka na arkusz wspólny.
+    const plugin = adminCssRegistrationsPlugin();
+    (plugin.configResolved as (config: ResolvedConfig) => void)({ root } as ResolvedConfig);
+    const run = (code: string, id: string): Promise<{ code: string } | null> => {
+      const { handler } = plugin.transform as unknown as { handler: (...args: string[]) => never };
+      return handler.call(context as never, code, id);
+    };
+    const context = {
+      environment: { name: "client" },
+      load: ({ id }: { id: string }) => run(rule("--tw-shadow"), id),
+    };
+    const result = await run(css, resolve(root, "src/admin-styles.css?transform-only"));
+    expect(result?.code).toBe(lean);
   });
   it("keeps the admin sheet owned by the admin route and the public renderer in the shared source set", () => {
     const paths = execFileSync("git", ["ls-files", "src"], { cwd: root, encoding: "utf8" })

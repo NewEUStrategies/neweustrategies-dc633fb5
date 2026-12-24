@@ -54,3 +54,58 @@ export function adminCssPlugin(): Plugin {
     },
   };
 }
+
+/** Zmienne `--tw-*`, które arkusz rejestruje przez `@property`. */
+const registrations = (css: string) =>
+  new Set(Array.from(css.matchAll(/@property\s+(--tw-[\w-]+)/g), (match) => match[1]));
+
+/** Arkusz panelu bez rejestracji (i ich zapasu dla starszych przeglądarek), które niesie arkusz wspólny. */
+export function dropSharedRegistrations(css: string, shared: ReadonlySet<string>): string {
+  return css
+    .replace(/@property\s+(--tw-[\w-]+)\s*\{[^}]*\}\s*/g, (rule, name: string) =>
+      shared.has(name) ? "" : rule,
+    )
+    .replace(
+      /(@layer properties\s*\{\s*@supports[^{]*\{[^{}]*\{)([^}]*)\}/,
+      (_, head: string, body) => {
+        const own = String(body)
+          .split(";")
+          .filter((line) => line.trim() && !shared.has(line.split(":")[0].trim()));
+        return `${head}${own.join(";")}}`;
+      },
+    );
+}
+
+/** Panel ładuje się zawsze razem z arkuszem wspólnym, a Tailwind dokłada do KAŻDEGO arkusza
+ * komplet rejestracji zmiennych użytych w jego klasach. Hook stoi między Tailwindem
+ * a nadaniem nazwy pliku, więc skrót w nazwie idzie za treścią po odchudzeniu.
+ */
+export function adminCssRegistrationsPlugin(): Plugin {
+  let root = "";
+  const shared = new Map<string, Set<string>>();
+  return {
+    name: "nes:admin-css-registrations",
+    apply: "build",
+    configResolved(config) {
+      root = config.root;
+    },
+    transform: {
+      filter: { id: /[\\/]src[\\/](?:admin-)?styles\.css(?:\?|$)/ },
+      async handler(css, id) {
+        const [file, query] = id.split("?");
+        const sharedFile = resolve(root, "src/styles.css");
+        const sharedId = query ? `${sharedFile}?${query}` : sharedFile;
+        const key = `${this.environment.name}:${sharedId}`;
+        if (file === sharedFile) {
+          shared.set(key, registrations(css));
+          return null;
+        }
+        if (file !== resolve(root, "src/admin-styles.css")) return null;
+        // Czeka, aż arkusz wspólny przejdzie przez ten sam hook.
+        await this.load({ id: sharedId });
+        const names = shared.get(key);
+        return names ? { code: dropSharedRegistrations(css, names), map: null } : null;
+      },
+    },
+  };
+}
