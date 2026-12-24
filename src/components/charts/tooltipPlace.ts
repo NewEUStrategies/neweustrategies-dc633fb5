@@ -2,7 +2,7 @@
 //
 // Dymek nigdy nie wychodzi poza rysunek: odbicie w lewo wynika z braku miejsca po prawej, nie ze
 // stałego progu szerokości. Na rysunku za wąskim na obie strony staje nad punktem albo pod nim, żeby
-// go nie zasłonić. Gdy zasłoniłby napisy (`data-tip-avoid`), przechodzi tam, gdzie zasłania najmniej.
+// go nie zasłonić; gdy i tam brakuje wysokości, wysuwa się na resztę karty wykresu. Gdy zasłoniłby napisy (`data-tip-avoid`), przechodzi tam, gdzie zasłania najmniej.
 
 /** Margines bezpieczeństwa od krawędzi rysunku, w px. */
 export const EDGE_PAD = 4;
@@ -27,6 +27,9 @@ interface TipAnchor {
   /** Rozmiar rysunku. */
   width: number;
   height: number;
+  /** Miejsce w karcie wykresu nad rysunkiem i pod nim. */
+  above?: number;
+  below?: number;
 }
 
 const shared = (a: TipBox, b: TipBox) =>
@@ -34,7 +37,7 @@ const shared = (a: TipBox, b: TipBox) =>
   Math.max(0, Math.min(a.top + a.h, b.top + b.h) - Math.max(a.top, b.top));
 
 export function tooltipPlace(
-  { x, y, w, h, width, height }: TipAnchor,
+  { x, y, w, h, width, height, above = 0, below = 0 }: TipAnchor,
   labels: readonly TipBox[] = [],
 ): { left: number; top: number } {
   const across = (left: number) =>
@@ -45,12 +48,19 @@ export function tooltipPlace(
   let left = x + ANCHOR_GAP;
   if (left + w > width - EDGE_PAD) left = x - ANCHOR_GAP - w;
   left = across(left);
-  let top = y - h / 2;
+  let top = down(y - h / 2);
   if (left < x + ANCHOR_GAP && left + w > x - ANCHOR_GAP) {
     left = Math.max(EDGE_PAD, Math.min(x - w / 2, width - w - EDGE_PAD));
-    top = y >= h + ANCHOR_GAP + EDGE_PAD || y > height / 2 ? y - h - ANCHOR_GAP : y + ANCHOR_GAP;
+    const over = y - h - ANCHOR_GAP;
+    const under = y + ANCHOR_GAP;
+    const fits = (at: number, up: number, low: number) =>
+      at >= EDGE_PAD - up && at + h <= height + low - EDGE_PAD;
+    top =
+      [over, under].find((at) => fits(at, 0, 0)) ??
+      [under, over].find((at) => fits(at, above, below)) ??
+      down(y > height / 2 ? over : under);
   }
-  let best = { left, top: down(top) };
+  let best = { left, top };
 
   const cost = (at: { left: number; top: number }) =>
     labels.reduce((sum, label) => sum + shared({ ...at, w, h }, label) * (label.dim ? 0.2 : 1), 0);

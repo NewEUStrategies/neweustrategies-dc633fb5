@@ -98,6 +98,15 @@ function labelBoxes(host: Element | null): TipBox[] {
     });
 }
 
+/** Miejsce w karcie wykresu nad rysunkiem i pod nim. */
+function cardRoom(tip: HTMLElement): { above: number; below: number } | null {
+  const card = tip.closest("figure");
+  if (!card || !tip.offsetParent) return null;
+  const frame = card.getBoundingClientRect();
+  const drawing = tip.offsetParent.getBoundingClientRect();
+  return { above: drawing.top - frame.top, below: frame.bottom - drawing.bottom };
+}
+
 export function ChartTooltip({
   visible,
   x,
@@ -113,6 +122,7 @@ export function ChartTooltip({
 }: ChartTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
   const labels = useRef<TipBox[]>([]);
+  const room = useRef<ReturnType<typeof cardRoom>>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   // Pomiar PO wyrenderowaniu, przed malowaniem - dymek jest niewidzialny
@@ -124,6 +134,7 @@ export function ChartTooltip({
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     labels.current = labelBoxes(el.offsetParent);
+    room.current = cardRoom(el);
     setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
   }, [visible, containerWidth, title, note, rows, facts, source]);
 
@@ -150,7 +161,7 @@ export function ChartTooltip({
     // bo sygnatura komponentu przekazuje wyłącznie szerokość.
     const containerH = ref.current?.offsetParent?.clientHeight ?? h + 2 * EDGE_PAD;
     const { left, top } = tooltipPlace(
-      { x, y, w, h, width: containerWidth, height: containerH },
+      { x, y, w, h, width: containerWidth, height: containerH, ...room.current },
       labels.current,
     );
     style = {
@@ -181,7 +192,7 @@ export function ChartTooltip({
       {rows.length > 0 && (
         <dl className="m-0 space-y-0.5">
           {rows.map((row, i) => (
-            <div key={i} className="flex items-center justify-between gap-3">
+            <div key={i} className="flex flex-wrap items-center justify-between gap-x-3">
               <dt className="flex min-w-0 items-center gap-1.5">
                 {(row.color !== undefined || row.colorSlot !== null) && (
                   /* PRÓBKA KWADRATOWA, nie kreska. Kreska czyta się jako
@@ -202,7 +213,7 @@ export function ChartTooltip({
                   {row.name}
                 </span>
               </dt>
-              <dd className="m-0 shrink-0 font-bold tabular-nums">{row.value}</dd>
+              <dd className="m-0 font-bold tabular-nums">{row.value}</dd>
             </div>
           ))}
         </dl>

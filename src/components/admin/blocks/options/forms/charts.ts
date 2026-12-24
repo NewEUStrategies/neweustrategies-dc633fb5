@@ -324,6 +324,7 @@ export const CHART: readonly BlockField[] = [
     type: "number",
     key: "height",
     label: "height",
+    hint: "chartHeightHint",
     min: CHART_HEIGHT_MIN,
     max: CHART_HEIGHT_MAX,
     step: 10,

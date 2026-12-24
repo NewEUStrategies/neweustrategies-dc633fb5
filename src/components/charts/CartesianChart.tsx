@@ -29,9 +29,10 @@
 // i przybliżanie Shiftem z kółkiem myszy (bez Shiftu kółko przewija stronę).
 //
 // MARGINESY LICZONE Z POMIARU, NIE ZGADYWANE - pomiar `canvas.measureText`
-// wchodzi PO zamontowaniu (patrz `useLabelMetrics`), a pierwsze przejście
+// wchodzi PO zamontowaniu (patrz `useTextWidth`), a pierwsze przejście
 // używa heurystyki i szerokości 720, więc geometria SSR jest deterministyczna.
-// KOLIZJE ETYKIET OSI rozwiązuje drabina z `lib/charts/labels.ts`.
+// KOLIZJE ETYKIET OSI rozwiązuje drabina z `lib/charts/labels.ts`, a liczb
+// i podpisów na rysunku - `lib/charts/valueLabels.ts`.
 // SSR: pełny, statyczny SVG w HTML (interakcja dogrywa się po hydracji).
 import {
   Fragment,
@@ -43,6 +44,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type SVGProps,
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChartConfig, ChartSeries } from "@/lib/charts/types";
@@ -66,7 +68,6 @@ import {
 } from "@/lib/charts/format";
 import {
   BAR_RADIUS,
-  CATEGORY_LABEL_MAX_CHARS,
   CATEGORY_LABEL_MAX_WIDTH,
   CATEGORY_LABEL_MAX_WIDTH_COMPACT,
   DOT_RADIUS,
@@ -97,12 +98,29 @@ import {
 } from "@/lib/charts/geometry";
 import { bandIndex, nearestPointIndex, pointerToPlot } from "@/lib/charts/plot";
 import { SMOOTHING_MIN_POINTS, pathFromPoints, type Point } from "@/lib/charts/smooth";
-import { estimateLabelWidth, useLabelMetrics } from "@/lib/charts/measureText";
+import {
+  clipEnds,
+  clipToWidth,
+  hits,
+  labelColumnMax,
+  lastTickPad,
+  spacedTicks,
+  type LabelBox,
+} from "@/lib/charts/pointLabels";
 import { WRAP_LINE_EM, planCategoryLabels, type CategoryLabelPlan } from "@/lib/charts/labels";
 import { waterfallExtent, waterfallModel } from "@/lib/charts/waterfall";
-import { barsShowValues } from "@/lib/charts/valueLabels";
+import {
+  barsShowValues,
+  isFree,
+  keepLabels,
+  labelAt,
+  lineHits,
+  spreadLabels,
+  type PlacedLabel,
+} from "@/lib/charts/valueLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
 import { clampZoom, sliceConfig, zoomAround, type ZoomRange } from "@/lib/charts/zoom";
-import { useContainerWidth } from "@/hooks/useContainerWidth";
+import { RESIZE_MIN_DELTA_PX, useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { ChartTooltip, type TooltipFact, type TooltipRow } from "./ChartTooltip";
@@ -134,6 +152,37 @@ export interface CartesianChartProps {
   onPointClick?: ChartPointHandler;
   /** Czy serie nazywa legenda, czy etykiety przy końcu linii. */
   onLegendMode?: (mode: LegendMode) => void;
+}
+
+/** Najniższy wiersz słupków poziomych - poniżej nazwy wchodzą jedna na drugą. */
+const MIN_ROW_H = 16;
+
+/** Obwódka w kolorze karty - napis czyta się też na słupku i na linii siatki. */
+const HALO = {
+  stroke: "var(--card)",
+  strokeWidth: 3,
+  strokeLinejoin: "round",
+  paintOrder: "stroke",
+} as const;
+
+/** `full` to pełna treść napisu skróconego wielokropkiem. */
+function Label({
+  at,
+  full,
+  ...rest
+}: { at: PlacedLabel; full?: string } & SVGProps<SVGTextElement>) {
+  return (
+    <text
+      x={at.x}
+      y={at.y}
+      textAnchor={at.anchor === "start" ? undefined : at.anchor}
+      fontSize={FONT_VALUE}
+      {...rest}
+    >
+      {at.text}
+      {full && <title>{full}</title>}
+    </text>
+  );
 }
 
 /** Pozycja kotwicy tooltipa w px kontenera - liczona z indeksu przy renderze. */
@@ -309,7 +358,11 @@ function CartesianPlot({
   );
   const series = useMemo(() => entries.map((e) => e.s), [entries]);
   const stacked = config.stacked && !isLine && !isWaterfall && series.length > 1;
-  const height = config.height;
+  // „Wysokość" z panelu jest wartością najmniejszą: ranking wielu pozycji rośnie razem z nimi.
+  // Zależy od samych danych, więc serwer i przeglądarka rezerwują tyle samo miejsca.
+  const height = horizontal
+    ? Math.max(config.height, PAD_TOP + PAD_BOTTOM + n * MIN_ROW_H)
+    : config.height;
 
   // Mostek czyta WYŁĄCZNIE pierwszą serię: nie da się dodać dwóch dekompozycji
   // tej samej różnicy.
@@ -371,15 +424,25 @@ function CartesianPlot({
     [scaleInfo, lang],
   );
 
-  // Pomiar POST-MOUNT. `null` w pierwszym przejściu - wtedy liczy heurystyka.
-  const metrics = useLabelMetrics(tickLabels, config.categories, fontAxis);
+  // Pomiar PO ZAMONTOWANIU. Na serwerze i w pierwszym przejściu liczy heurystyka.
+  const textWidth = useTextWidth();
+  const axisWidth = useCallback(
+    (text: string): number => textWidth(text, fontAxis),
+    [textWidth, fontAxis],
+  );
+  const endLabelWidth = useCallback(
+    (text: string): number => textWidth(text, FONT_END_LABEL, 600),
+    [textWidth],
+  );
 
   // Etykiety nad słupkami - tylko pojedyncza seria, inaczej robi się ściana
   // liczb. Panel mówi o tym autorowi (`valueLabelsLimit`).
   const barLabels = !isLine && barsShowValues(entries.length);
 
-  // ETYKIETY NA KOŃCU LINII zamiast legendy: 2-4 serie, wykres nie zwarty.
-  const endLabels = isLine && !compact && entries.length >= 2 && entries.length <= 4;
+  // ETYKIETY NA KOŃCU LINII zamiast legendy: 2-4 serie. W wykresie zwartym nazwy niesie legenda,
+  // a gdy jej nie ma, stoją przy liniach i zajmują najwyżej 2/5 szerokości.
+  const endLabels =
+    isLine && (!compact || !onLegendMode) && entries.length >= 2 && entries.length <= 4;
   const endLabelText = useCallback(
     (e: Entry): string => {
       const idx = lastNonNullIndex(e.s.values);
@@ -387,41 +450,65 @@ function CartesianPlot({
         config.showValues && idx >= 0
           ? ` ${formatChartValue(e.s.values[idx] as number, lang, config.unit)}`
           : "";
-      return `${e.s.name}${value}`;
+      const room = compact ? width * 0.4 - 12 : Infinity;
+      return endLabelWidth(`${e.s.name}${value}`) <= room
+        ? `${e.s.name}${value}`
+        : clipToWidth(e.s.name, room, endLabelWidth);
     },
-    [config.showValues, config.unit, lang],
+    [config.showValues, config.unit, lang, compact, width, endLabelWidth],
   );
 
   useEffect(() => {
-    onLegendMode?.(endLabels ? "labels" : "legend");
-  }, [endLabels, onLegendMode]);
+    // Decyzja czeka na prawdziwą szerokość: rysunek z serwera ma 720 px, więc na telefonie
+    // legenda znikałaby na jedną klatkę, a treść pod wykresem by skakała.
+    const real = widthRef.current?.clientWidth || width;
+    if (Math.abs(real - width) < RESIZE_MIN_DELTA_PX)
+      onLegendMode?.(endLabels ? "labels" : "legend");
+  }, [endLabels, onLegendMode, width, widthRef]);
 
   const geometry = useMemo(() => {
-    const tickWidth = metrics.value ?? estimateLabelWidth(longest(tickLabels), fontAxis);
-    const catWidth = metrics.category ?? estimateLabelWidth(longest(config.categories), fontAxis);
-    const labelColumn = compact ? CATEGORY_LABEL_MAX_WIDTH_COMPACT : CATEGORY_LABEL_MAX_WIDTH;
+    const tickWidth = Math.max(0, ...tickLabels.map(axisWidth));
+    const catWidth = Math.max(0, ...config.categories.map(axisWidth));
+    const labelColumn = Math.min(
+      compact ? CATEGORY_LABEL_MAX_WIDTH_COMPACT : CATEGORY_LABEL_MAX_WIDTH,
+      labelColumnMax(width),
+    );
 
     // Prawy margines: etykiety na końcu linii (nazwa pogrubiona) albo wartość
     // na szczycie poziomego słupka - nigdy nie przycinamy etykiet.
     const endLabelW = endLabels
-      ? Math.max(
-          ...entries.map((e) => estimateLabelWidth(endLabelText(e), FONT_END_LABEL) * 1.08),
-        ) + 12
+      ? Math.max(...entries.map((e) => endLabelWidth(endLabelText(e)))) + 12
       : 0;
-    const valueLabelW =
+    const valueRoom = (unit: string): number =>
       config.showValues && (isLine || (horizontal && barLabels))
-        ? longestValueWidth(series, config, lang) + 10
+        ? 10 +
+          Math.max(
+            0,
+            ...series.flatMap((s) =>
+              s.values.map((v) =>
+                v === null ? 0 : textWidth(formatChartValue(v, lang, unit), FONT_VALUE, 600),
+              ),
+            ),
+          )
         : 0;
     const padTop = !isLine && !horizontal && config.showValues ? PAD_TOP_WITH_LABELS : PAD_TOP;
-    const padRight = Math.max(padRightFor(width), endLabelW, valueLabelW);
     const padLeft = horizontal
       ? Math.min(labelColumn, Math.max(PAD_LEFT_CATEGORY_MIN, catWidth + PAD_SIDE))
       : Math.max(PAD_LEFT_MIN, PAD_LEFT_EDGE + tickWidth + 8);
-
-    const measureLabel = (text: string): number =>
-      metrics.category !== null && text === longest(config.categories)
-        ? metrics.category
-        : estimateLabelWidth(text, fontAxis);
+    // Kolumna ma szerokość najdłuższej nazwy; skracać trzeba dopiero przy jej granicy.
+    const nameRoom = catWidth + PAD_SIDE > labelColumn ? padLeft - 8 : Infinity;
+    // Liczby, które z jednostką wyszłyby za kartę, stają bez niej (stoi przy osi), a gdy i na to
+    // brakuje miejsca, zostają w dymku i tabeli. Ranking woli z nimi krótsze słupki niż dłuższe bez.
+    const minInnerW = horizontal ? MIN_INNER_W / 2 : MIN_INNER_W;
+    const valueUnits = [config.unit, ""].filter(
+      (unit) => width - padLeft - valueRoom(unit) >= minInnerW,
+    );
+    const padRight = Math.max(
+      padRightFor(width),
+      horizontal ? lastTickPad(tickWidth, width) : 0,
+      endLabelW,
+      ...valueUnits.slice(0, 1).map(valueRoom),
+    );
 
     // BUDŻET NA MARGINES DOLNY - nadwyżka obróconych etykiet idzie do drabiny,
     // nie przepada pod kartą.
@@ -433,7 +520,7 @@ function CartesianPlot({
       const plan = planCategoryLabels(config.categories, {
         slotWidth: slot,
         fontSize: fontAxis,
-        measure: measureLabel,
+        measure: axisWidth,
         maxBottomSpace: bottomBudget,
       });
       return { plan, padBottom: Math.max(PAD_BOTTOM, snapToGrid(plan.bottomSpace)) };
@@ -444,7 +531,7 @@ function CartesianPlot({
       ? PAD_BOTTOM
       : Math.min(bottomBudget, ladder?.padBottom ?? PAD_BOTTOM);
 
-    const innerW = Math.max(MIN_INNER_W, width - padLeft - padRight);
+    const innerW = Math.max(minInnerW, width - padLeft - padRight);
     const innerH = Math.max(MIN_INNER_H, height - padTop - padBottom);
 
     const value = horizontal
@@ -462,8 +549,37 @@ function CartesianPlot({
       ? effectiveSmoothing(n, config.smoothing, pointSpacing, SMOOTHING_MIN_POINTS)
       : 0;
 
+    // Nazwa przy krawędzi rysunku odsuwa się od niej, a sąsiednia, na którą by weszła, ustępuje.
+    // Skrajne, które niosą zakres osi, są w razie potrzeby skracane, tak jak skośne: te biegną
+    // w lewo, aż do krawędzi.
+    const plan = ladder?.plan;
+    const labels = plan?.lines
+      ? plan.labels
+      : clipEnds(plan?.labels ?? [], width - PAD_SIDE, axisWidth);
+    const centered = (i: number) => {
+      const w = Math.max(...(plan?.lines?.[i] ?? [labels[i]]).map(axisWidth));
+      const x = Math.max(w / 2, Math.min(width - w / 2, catCenter(i)));
+      return { index: i, ...labelAt(labels[i], x, 0, "middle", w, fontAxis) };
+    };
+    const slanted = (i: number) => {
+      const room = (catCenter(i) - fontAxis / 2) * Math.SQRT2;
+      return {
+        index: i,
+        x: catCenter(i),
+        text: clipToWidth(plan?.labels[i] ?? "", room, axisWidth),
+      };
+    };
+    const names = plan?.rotation
+      ? plan.visible.map(slanted)
+      : keepLabels((plan?.visible ?? []).map(centered));
+
     const stacks = stacked ? stackSeries(series, n) : null;
     return {
+      names,
+      axisTicks: horizontal
+        ? spacedTicks(scaleInfo.ticks, () => tickWidth, innerW)
+        : scaleInfo.ticks,
+      valueUnits,
       padTop,
       padLeft,
       padBottom,
@@ -475,11 +591,13 @@ function CartesianPlot({
       catCenter,
       stacks,
       smoothing,
-      labelColumn,
-      plan: ladder?.plan ?? null,
+      nameRoom,
+      plan,
     };
   }, [
-    metrics,
+    textWidth,
+    axisWidth,
+    endLabelWidth,
     tickLabels,
     series,
     entries,
@@ -532,6 +650,8 @@ function CartesianPlot({
   if (n === 0 || (series.length === 0 && !waterfall)) return null;
 
   const {
+    axisTicks,
+    valueUnits,
     padTop,
     padLeft,
     innerW,
@@ -541,7 +661,8 @@ function CartesianPlot({
     catCenter,
     stacks,
     smoothing,
-    labelColumn,
+    nameRoom,
+    names,
     plan,
   } = geometry;
   const zeroPos = value(Math.max(scaleInfo.min, Math.min(0, scaleInfo.max)));
@@ -572,7 +693,7 @@ function CartesianPlot({
    * blisko linii (14 px, z interpolacją między punktami) albo w słupku.
    * Puste tło nie wskazuje żadnej serii i niczego nie przygasza.
    */
-  const seriesAt = (index: number, x: number, y: number): number | null => {
+  const seriesAt = (index: number, x: number, y: number, reach = 14): number | null => {
     if (waterfall) return null;
     if (isLine) {
       const step = n > 1 ? innerW / (n - 1) : innerW;
@@ -581,7 +702,7 @@ function CartesianPlot({
       const i1 = Math.max(0, Math.min(n - 1, Math.ceil(tpos)));
       const frac = tpos - i0;
       let best: number | null = null;
-      let bestDist = 14;
+      let bestDist = reach;
       for (const e of entries) {
         const v0 = e.s.values[i0];
         const v1 = e.s.values[i1];
@@ -707,23 +828,211 @@ function CartesianPlot({
     }
   };
 
-  // ETYKIETY KOŃCÓW LINII z rozsuwaniem kolizji - zbieżne serie nie mogą
-  // nakładać etykiet. Etykieta wartości (bez trybu nazw) idzie tą samą drogą.
-  const endLabelY = new Map<number, number>();
-  if (isLine && (endLabels || config.showValues)) {
-    const raw = entries
+  // ---- NAPISY PRZY DANYCH I ODNIESIENIACH - żaden nie staje na innym (`valueLabels`).
+  const widthOf = (text: string): number => textWidth(text, FONT_VALUE, 600);
+  const at = (text: string, x: number, y: number, anchor: PlacedLabel["anchor"]): PlacedLabel =>
+    labelAt(text, x, y, anchor, widthOf(text), FONT_VALUE);
+
+  // Nazwy (2-4 serie) albo same wartości przy końcach linii, rozsunięte w pionie.
+  const lineEnds = new Map<number, PlacedLabel>();
+  if (isLine && (endLabels || (config.showValues && valueUnits.length > 0))) {
+    const ends = entries
       .map((e) => {
-        const idx = lastNonNullIndex(e.s.values);
-        return idx >= 0 ? { si: e.index, y: value(e.s.values[idx] as number) } : null;
+        const last = lastNonNullIndex(e.s.values);
+        const v = e.s.values[last] as number;
+        return { e, last, v, y: value(v) };
       })
-      .filter((x): x is { si: number; y: number } => x !== null)
       .sort((a, b) => a.y - b.y);
-    const MIN_GAP = 14;
-    for (let i = 1; i < raw.length; i++) {
-      if (raw[i].y < raw[i - 1].y + MIN_GAP) raw[i] = { ...raw[i], y: raw[i - 1].y + MIN_GAP };
-    }
-    for (const item of raw) endLabelY.set(item.si, item.y);
+    const ys = spreadLabels(
+      ends.map((end) => end.y),
+      14,
+      padTop + innerH,
+    );
+    ends.forEach(({ e, last, v }, i) => {
+      const text = endLabels ? endLabelText(e) : formatChartValue(v, lang, valueUnits[0]);
+      lineEnds.set(e.index, at(text, catCenter(last) + 8, ys[i] + 4, "start"));
+    });
   }
+
+  // Liczby przy końcach słupków i kroków mostka (zmiana ze znakiem „+"). Jednostka (stoi też
+  // przy osi) schodzi z nich, gdy z nią nie mieszczą się wszystkie.
+  const barValues = barLabels && config.showValues ? entries[0].s.values : [];
+  const barEnds = waterfall
+    ? waterfall.steps.map((step) => ({
+        index: step.index,
+        end: step.to,
+        v: step.value,
+        format: step.kind === "step" ? formatSignedValue : formatChartValue,
+      }))
+    : barValues.flatMap((v, index) =>
+        v === null ? [] : [{ index, end: v, v, format: formatChartValue }],
+      );
+  const numbersWith = (unit: string) => {
+    const texts = barEnds.map(({ v, format }) => format(v, lang, unit));
+    // Ujemne stają po drugiej stronie zera, gdy przy końcu słupka weszłyby na nazwy kategorii.
+    const flipped = barEnds.some(
+      ({ end }, i) =>
+        end < 0 &&
+        (horizontal
+          ? value(end) - 6 - widthOf(texts[i]) < padLeft
+          : value(end) + 14 > padTop + innerH),
+    );
+    return keepLabels(
+      barEnds.map(({ index, end }, i) => {
+        const text = texts[i];
+        const center = catCenter(index);
+        if (horizontal) {
+          return end >= 0 || flipped
+            ? { index, ...at(text, Math.max(value(end), zeroPos) + 6, center + 3.5, "start") }
+            : { index, ...at(text, value(end) - 6, center + 3.5, "end") };
+        }
+        // Skrajna liczba wsuwa się do rysunku, zamiast wejść na podziałki albo ramkę karty.
+        const half = widthOf(text) / 2;
+        const x = Math.min(width - half, Math.max(padLeft - 4 + half, center));
+        const y = end >= 0 || waterfall ? value(end) - 6 : flipped ? zeroPos - 6 : value(end) + 14;
+        return { index, ...at(text, x, y, "middle") };
+      }),
+    );
+  };
+  const numbers = valueUnits
+    .map(numbersWith)
+    .reduce((full, bare) => (full.length < barEnds.length ? bare : full), []);
+
+  // Prostokąty słupków i kroków mostka. Linia nie ma pola, więc o niej mówi `lineHits`.
+  const markBoxes: LabelBox[] = [];
+  const addBox = (from: number, to: number, start: number): void => {
+    const [near, far] = [value(from), value(to)].sort((a, b) => a - b);
+    markBoxes.push(
+      horizontal
+        ? { left: near, right: far, top: start, bottom: start + barW }
+        : { left: start, right: start + barW, top: near, bottom: far },
+    );
+  };
+  if (waterfall) {
+    for (const step of waterfall.steps) {
+      addBox(step.from, step.to, catCenter(step.index) - barW / 2);
+    }
+  } else if (!isLine) {
+    entries.forEach((e, k) =>
+      e.s.values.forEach((v, i) => {
+        const cell = stacks?.[k][i];
+        if (v !== null)
+          addBox(cell?.from ?? 0, cell?.to ?? v, catCenter(i) + barOffset(stacked ? 0 : k));
+      }),
+    );
+  }
+  /** Punkty serii między lukami - luka MUSI przerwać linię. */
+  const runsOf = (values: ChartSeries["values"]): LineRun[] => {
+    const runs: LineRun[] = [];
+    values.forEach((v, i) => {
+      if (v === null) return;
+      if (i === 0 || values[i - 1] === null) runs.push({ points: [], indices: [] });
+      const run = runs[runs.length - 1];
+      run.points.push([catCenter(i), value(v)]);
+      run.indices.push(i);
+    });
+    return runs;
+  };
+  /** Czy pod napisem biegnie linia albo stoi słupek. */
+  const onMark = (label: LabelBox): boolean =>
+    isLine
+      ? entries.some((e) => runsOf(e.s.values).some((run) => lineHits(run.points, label)))
+      : hits(label, markBoxes);
+  const haloOf = (label: LabelBox) => (onMark(label) ? HALO : undefined);
+  // Podpis odniesienia staje w pierwszym miejscu wolnym od liczb i znaczników, a gdy takiego nie
+  // ma - w wolnym od samych liczb. Kiedy brak i tego, zajmuje pierwsze, a ustępuje mu liczba.
+  const unit = config.unit.trim();
+  const axisLabel = (text: string, x: number, y: number, anchor: PlacedLabel["anchor"]) =>
+    labelAt(text, x, y, anchor, textWidth(text, fontAxis), fontAxis);
+  const references: PlacedLabel[] = unit
+    ? [
+        horizontal
+          ? axisLabel(unit, padLeft + innerW, padTop - 14, "end")
+          : axisLabel(unit, PAD_LEFT_EDGE, padTop - 14, "start"),
+      ]
+    : [];
+  const taken: LabelBox[] = [
+    ...numbers,
+    ...lineEnds.values(),
+    ...references,
+    ...(horizontal
+      ? []
+      : axisTicks.map((tick) =>
+          axisLabel(formatAxisTick(tick, lang), padLeft - 8, value(tick) + 3.5, "end"),
+        )),
+  ];
+  const pushInside = (s: PlacedLabel): PlacedLabel => {
+    const shift = Math.max(-s.left, Math.min(0, width - s.right));
+    return { ...s, x: s.x + shift, left: s.left + shift, right: s.right + shift };
+  };
+  const place = (...spots: PlacedLabel[]): PlacedLabel => {
+    // Ostatnie miejsce to pierwsze dosunięte do krawędzi rysunku. Pod polem stoją już podpisy osi.
+    const pushed = pushInside(spots[0]);
+    const inside = [...spots, pushed].filter(
+      (s) => s.left > -0.5 && s.right < width + 0.5 && s.bottom <= padTop + innerH,
+    );
+    const free = inside.filter((s) => isFree(s, taken));
+    const spot = free.find((s) => !onMark(s)) ?? free[0] ?? inside[0] ?? pushed;
+    taken.push(spot);
+    references.push(spot);
+    return spot;
+  };
+  const betweenBars = (text: string, y: number): PlacedLabel[] =>
+    isLine
+      ? []
+      : config.categories.slice(1).map((_, i) => at(text, catCenter(i) + band / 2, y, "middle"));
+  const right = padLeft + innerW;
+  let bandLabel: PlacedLabel | null = null;
+  if (optimum) {
+    const text = optimum.demo ? t("band.labelDemo") : t("band.label");
+    const low = value(optimum.min);
+    const high = value(optimum.max);
+    const y = low - high >= 16 ? high + 12 : high - 4;
+    bandLabel = horizontal
+      ? place(at(text, Math.min(low, width - widthOf(text)), padTop - 4, "start"))
+      : place(
+          at(text, padLeft + 6, y, "start"),
+          at(text, right - 6, y, "end"),
+          ...betweenBars(text, y),
+        );
+  }
+  let targetLabel: PlacedLabel | null = null;
+  if (target) {
+    // Podpis szerszy od rysunku oddaje jednostkę, która i tak stoi przy osi.
+    const texts = [config.unit, ""].map((u) =>
+      t("target.label", { value: formatChartValue(target.value, lang, u) }),
+    );
+    const text = texts.find((label) => widthOf(label) <= width) ?? texts[1];
+    const p = value(target.value);
+    targetLabel = horizontal
+      ? place(
+          at(text, p - 4, padTop - 4, "end"),
+          at(text, p + 4, padTop - 4, "start"),
+          // W drugim wierszu, przy prawym końcu, stoi już jednostka osi.
+          at(text, Math.min(p - 4, right - textWidth(unit, fontAxis) - 8), padTop - 16, "end"),
+          at(text, PAD_LEFT_EDGE, padTop - 16, "start"),
+        )
+      : place(
+          ...[p - 5, p + 13].flatMap((y) => [
+            at(text, right, y, "end"),
+            at(text, padLeft, y, "start"),
+            ...betweenBars(text, y).reverse(),
+          ]),
+        );
+  }
+  let forecastLabel: PlacedLabel | null = null;
+  if (forecastBoundary !== null && !horizontal) {
+    const text = t("forecast.label");
+    forecastLabel = place(
+      at(text, forecastBoundary + 6, padTop + 11, "start"),
+      at(text, forecastBoundary - 6, padTop + 11, "end"),
+    );
+  }
+
+  // Seria urwana wcześniej leży na wierzchu, bo jej nazwa stoi na tle dłuższych linii.
+  const drawnLines = [...entries].sort(
+    (a, b) => lastNonNullIndex(b.s.values) - lastNonNullIndex(a.s.values),
+  );
 
   // ---- TOOLTIP: wiersze serii (malejąco po wartości) i wiersze oceny.
   const primary: Entry | undefined =
@@ -809,8 +1118,6 @@ function CartesianPlot({
   const areaEntries = isLine ? entries.filter((e) => areaOpacity(e) > 0) : [];
   const areaGradientId = (index: number): string => `neh-area-${uid}-${index}`;
   const areaBaseline = innerH > 0 ? Math.min(1, Math.max(0, (zeroPos - padTop) / innerH)) : 0;
-
-  const unit = config.unit.trim();
 
   return (
     <div ref={revealRef} className={revealClassName(revealState)}>
@@ -954,56 +1261,21 @@ function CartesianPlot({
               );
             })}
 
-          {/* PASMO OPTIMUM - akcent 10%, etykieta w lewym górnym rogu pasa. */}
-          {optimum !== null &&
-            (() => {
-              const a = value(optimum.min);
-              const b = value(optimum.max);
-              const label = optimum.demo ? t("band.labelDemo") : t("band.label");
-              if (horizontal) {
-                const x = Math.min(a, b);
-                return (
-                  <g className="neh-band" data-role="optimum-band">
-                    <rect
-                      x={x}
-                      y={padTop}
-                      width={Math.max(1, Math.abs(b - a))}
-                      height={innerH}
-                      fill={ROLE.acc}
-                      style={{ fillOpacity: 0.1 }}
-                    />
-                    <text x={x + 6} y={padTop + 12} fontSize={FONT_VALUE} fill={ROLE.accText}>
-                      {label}
-                    </text>
-                  </g>
-                );
-              }
-              const top = Math.min(a, b);
-              const h = Math.max(1, Math.abs(b - a));
-              return (
-                <g className="neh-band" data-role="optimum-band">
-                  <rect
-                    x={padLeft}
-                    y={top}
-                    width={innerW}
-                    height={h}
-                    fill={ROLE.acc}
-                    style={{ fillOpacity: 0.1 }}
-                  />
-                  <text
-                    x={padLeft + 6}
-                    y={h >= 16 ? top + 12 : top - 4}
-                    fontSize={FONT_VALUE}
-                    fill={ROLE.accText}
-                  >
-                    {label}
-                  </text>
-                </g>
-              );
-            })()}
+          {/* PASMO OPTIMUM - akcent 10%; podpis rysuje się po znacznikach, niżej. */}
+          {optimum !== null && (
+            <rect
+              className="neh-band"
+              x={horizontal ? value(optimum.min) : padLeft}
+              y={horizontal ? padTop : value(optimum.max)}
+              width={horizontal ? Math.max(1, value(optimum.max) - value(optimum.min)) : innerW}
+              height={horizontal ? innerH : Math.max(1, value(optimum.min) - value(optimum.max))}
+              fill={ROLE.acc}
+              style={{ fillOpacity: 0.1 }}
+            />
+          )}
 
           {/* Etykiety osi wartości - tusz trzeci. */}
-          {scaleInfo.ticks.map((tick, ti) => {
+          {axisTicks.map((tick) => {
             const p = value(tick);
             return horizontal ? (
               <text
@@ -1015,7 +1287,7 @@ function CartesianPlot({
                 fill={ROLE.ink3}
                 className="tabular-nums"
               >
-                {tickLabels[ti]}
+                {formatAxisTick(tick, lang)}
               </text>
             ) : (
               <text
@@ -1027,7 +1299,7 @@ function CartesianPlot({
                 fill={ROLE.ink3}
                 className="tabular-nums"
               >
-                {tickLabels[ti]}
+                {formatAxisTick(tick, lang)}
               </text>
             );
           })}
@@ -1072,11 +1344,7 @@ function CartesianPlot({
           {horizontal
             ? config.categories.map((cat, i) => {
                 const c = catCenter(i);
-                const maxChars = Math.max(
-                  6,
-                  Math.min(CATEGORY_LABEL_MAX_CHARS, Math.floor(labelColumn / (fontAxis * 0.62))),
-                );
-                const clipped = cat.length > maxChars;
+                const name = clipToWidth(cat, nameRoom, axisWidth);
                 return (
                   <text
                     key={i}
@@ -1086,14 +1354,12 @@ function CartesianPlot({
                     fontSize={fontAxis}
                     fill={ROLE.ink3}
                   >
-                    {clipped ? `${cat.slice(0, maxChars - 1)}…` : cat}
-                    {clipped && <title>{cat}</title>}
+                    {name}
+                    {name !== cat && <title>{cat}</title>}
                   </text>
                 );
               })
-            : (plan?.visible ?? []).map((i) => {
-                const c = catCenter(i);
-                const label = plan?.labels[i] ?? config.categories[i];
+            : names.map(({ index: i, x: c, text: label }) => {
                 const fullLabel = config.categories[i];
                 const y = padTop + innerH + 16;
                 const rotated = (plan?.rotation ?? 0) !== 0;
@@ -1166,19 +1432,6 @@ function CartesianPlot({
                       className={down ? "neh-bar neh-bar-negative" : "neh-bar"}
                       data-role="waterfall-step"
                     />
-                    {/* Etykieta wartości na KAŻDYM słupku, zmiany ze znakiem „+". */}
-                    <text
-                      x={center}
-                      y={y0 - 6}
-                      textAnchor="middle"
-                      fontSize={FONT_VALUE}
-                      fill={ROLE.ink2}
-                      className="neh-fade neh-value-label tabular-nums"
-                    >
-                      {step.kind === "step"
-                        ? formatSignedValue(step.value, lang, config.unit)
-                        : formatChartValue(step.value, lang, config.unit)}
-                    </text>
                     {/* Łącznik - słupek wisi na poprzednim, a nie stoi na zerze. */}
                     {si > 0 && step.kind === "step" && (
                       <line
@@ -1193,21 +1446,9 @@ function CartesianPlot({
                 );
               })
             : isLine
-              ? entries.map((e) => {
+              ? drawnLines.map((e) => {
                   const s = e.s;
-                  // Ciągi punktów rozdzielone lukami - luka MUSI przerwać linię.
-                  const runs: LineRun[] = [];
-                  let current: LineRun = { points: [], indices: [] };
-                  s.values.forEach((v, i) => {
-                    if (v === null) {
-                      if (current.points.length) runs.push(current);
-                      current = { points: [], indices: [] };
-                      return;
-                    }
-                    current.points.push([catCenter(i), value(v)]);
-                    current.indices.push(i);
-                  });
-                  if (current.points.length) runs.push(current);
+                  const runs = runsOf(s.values);
 
                   // SAMOTNY POMIAR między lukami rysuje się zawsze - ścieżka
                   // z jednego punktu to dla SVG nic, a próg gęstości nie może
@@ -1251,7 +1492,7 @@ function CartesianPlot({
                           .filter(Boolean)
                           .join(" ")
                       : "";
-                  const lastIdx = lastNonNullIndex(s.values);
+                  const end = lineEnds.get(e.index);
                   const lit = focused === e.index;
                   // PUNKTY: na stałe do 20 punktów, powyżej tylko na aktywnej
                   // kategorii; nigdy w prognozie (tam nie ma pomiarów).
@@ -1334,12 +1575,10 @@ function CartesianPlot({
                       {/* NAZWA SERII PRZY KOŃCU LINII (2-4 serie) albo sama
                           wartość, gdy nazwy niesie legenda. Wariant TEKSTOWY
                           koloru - próg tekstu to 4,5:1. */}
-                      {lastIdx >= 0 && (endLabels || config.showValues) && (
-                        <text
-                          x={catCenter(lastIdx) + 8}
-                          y={(endLabelY.get(e.index) ?? value(s.values[lastIdx] as number)) + 4}
+                      {end && (endLabels || isFree(end, references)) && (
+                        <Label
+                          at={end}
                           fontSize={endLabels ? FONT_END_LABEL : FONT_VALUE}
-                          fontWeight={endLabels ? 650 : undefined}
                           fill={e.paint.textColor}
                           className={
                             endLabels
@@ -1347,11 +1586,9 @@ function CartesianPlot({
                               : "neh-fade neh-value-label tabular-nums"
                           }
                           data-role={endLabels ? "end-label" : undefined}
-                        >
-                          {endLabels
-                            ? endLabelText(e)
-                            : formatChartValue(s.values[lastIdx] as number, lang, config.unit)}
-                        </text>
+                          full={endLabels && !end.text.startsWith(s.name) ? s.name : undefined}
+                          {...haloOf(end)}
+                        />
                       )}
                     </g>
                   );
@@ -1437,90 +1674,26 @@ function CartesianPlot({
                           </Fragment>
                         );
                       })}
-                      {config.showValues &&
-                        barLabels &&
-                        s.values.map((v, i) =>
-                          v === null ? null : horizontal ? (
-                            <text
-                              key={`l${i}`}
-                              x={value(v) + (v >= 0 ? 6 : -6)}
-                              y={catCenter(i) + 3.5}
-                              textAnchor={v >= 0 ? "start" : "end"}
-                              fontSize={FONT_VALUE}
-                              fill={ROLE.ink2}
-                              className="neh-fade neh-value-label tabular-nums"
-                            >
-                              {formatChartValue(v, lang, config.unit)}
-                            </text>
-                          ) : (
-                            <text
-                              key={`l${i}`}
-                              x={catCenter(i)}
-                              y={value(v) + (v >= 0 ? -6 : 14)}
-                              textAnchor="middle"
-                              fontSize={FONT_VALUE}
-                              fill={ROLE.ink2}
-                              className="neh-fade neh-value-label tabular-nums"
-                            >
-                              {formatChartValue(v, lang, config.unit)}
-                            </text>
-                          ),
-                        )}
                     </g>
                   );
                 })}
 
-          {/* LINIA CELU - przerywana 5 4, 1 px, tusz drugi, etykieta „cel X"
-              przy prawym końcu. */}
-          {target !== null &&
-            (() => {
-              const p = value(target.value);
-              const label = t("target.label", {
-                value: formatChartValue(target.value, lang, config.unit),
-              });
-              return horizontal ? (
-                <g className="neh-target" data-role="target">
-                  <line
-                    x1={p}
-                    x2={p}
-                    y1={padTop}
-                    y2={padTop + innerH}
-                    className="neh-target-line"
-                  />
-                  <text
-                    x={p - 4}
-                    y={padTop - 4}
-                    textAnchor="end"
-                    fontSize={FONT_VALUE}
-                    fill={ROLE.ink2}
-                  >
-                    {label}
-                  </text>
-                </g>
-              ) : (
-                <g className="neh-target" data-role="target">
-                  <line
-                    x1={padLeft}
-                    x2={padLeft + innerW}
-                    y1={p}
-                    y2={p}
-                    className="neh-target-line"
-                  />
-                  <text
-                    x={padLeft + innerW}
-                    y={p - 5}
-                    textAnchor="end"
-                    fontSize={FONT_VALUE}
-                    fill={ROLE.ink2}
-                  >
-                    {label}
-                  </text>
-                </g>
-              );
-            })()}
+          {/* LINIA CELU - przerywana 5 4, 1 px, tusz drugi, z etykietą „cel X". */}
+          {target && targetLabel && (
+            <g className="neh-target" data-role="target">
+              <line
+                x1={horizontal ? value(target.value) : padLeft}
+                x2={horizontal ? value(target.value) : right}
+                y1={horizontal ? padTop : value(target.value)}
+                y2={horizontal ? padTop + innerH : value(target.value)}
+                className="neh-target-line"
+              />
+              <Label at={targetLabel} fill={ROLE.ink2} {...haloOf(targetLabel)} />
+            </g>
+          )}
 
           {/* Separator prognozy z etykietą słowną. */}
-          {forecastBoundary !== null && !horizontal && (
+          {forecastBoundary !== null && forecastLabel && (
             <g pointerEvents="none">
               <line
                 x1={forecastBoundary}
@@ -1529,11 +1702,36 @@ function CartesianPlot({
                 y2={padTop + innerH}
                 className="neh-forecast-divider"
               />
-              <text x={forecastBoundary + 6} y={padTop + 11} fontSize={fontAxis} fill={ROLE.ink3}>
-                {t("forecast.label")}
-              </text>
+              <Label
+                at={forecastLabel}
+                fontSize={fontAxis}
+                fill={ROLE.ink3}
+                {...haloOf(forecastLabel)}
+              />
             </g>
           )}
+
+          {bandLabel && (
+            <Label
+              at={bandLabel}
+              fill={ROLE.accText}
+              className="neh-band"
+              data-role="optimum-band"
+              {...haloOf(bandLabel)}
+            />
+          )}
+
+          {numbers
+            .filter((number) => isFree(number, references))
+            .map((number) => (
+              <Label
+                key={number.index}
+                at={number}
+                fill={ROLE.ink2}
+                className="neh-fade neh-value-label tabular-nums"
+                {...HALO}
+              />
+            ))}
 
           {/* PROWADNICA pod kursorem - tylko linie i pola. */}
           {active !== null && isLine && (
@@ -1628,27 +1826,6 @@ function waterfallFill(step: { kind: string; direction?: string }): string {
   if (step.direction === "down") return ROLE.neg;
   if (step.direction === "flat") return ROLE.sAlt;
   return ROLE.pos;
-}
-
-function longest(values: readonly string[]): string {
-  let out = "";
-  for (const value of values) if (value.length > out.length) out = value;
-  return out;
-}
-
-function longestValueWidth(
-  series: readonly ChartSeries[],
-  config: ChartConfig,
-  lang: ChartLang,
-): number {
-  let max = 0;
-  for (const s of series) {
-    for (const v of s.values) {
-      if (v === null) continue;
-      max = Math.max(max, estimateLabelWidth(formatChartValue(v, lang, config.unit), FONT_VALUE));
-    }
-  }
-  return max;
 }
 
 function lastNonNullIndex(values: readonly (number | null)[]): number {

@@ -521,6 +521,8 @@ export const blockFormPl = {
     metric: "Objaśnienie wskaźnika",
     metricName: "Skrót wskaźnika",
     metricNameHint: "Np. ROIC. Czytelnik zobaczy objaśnienie po najechaniu na skrót.",
+    chartHeightHint:
+      "Najmniejsza wysokość. Poziome słupki i małe wykresy rosną, gdy brakuje miejsca na wiersze.",
     metricExpansion: "Rozwinięcie i tłumaczenie",
     metricFormula: "Wzór",
     metricMeasures: "Mierzy",
@@ -1065,6 +1067,8 @@ export const blockFormEn: { blockForm: Record<BlockFormText, string> } = {
     metric: "Explanation of the metric",
     metricName: "Metric abbreviation",
     metricNameHint: "E.g. ROIC. The reader sees the explanation when hovering over it.",
+    chartHeightHint:
+      "The minimum height. Horizontal bars and small multiples grow when their rows need more room.",
     metricExpansion: "Expansion and translation",
     metricFormula: "Formula",
     metricMeasures: "Measures",

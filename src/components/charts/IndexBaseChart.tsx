@@ -61,23 +61,26 @@ import {
   type IndexBaseSource,
 } from "@/lib/charts/kinds/indexBase";
 import {
-  CATEGORY_LABEL_MAX_CHARS,
   CATEGORY_LABEL_MAX_WIDTH,
   FONT_AXIS,
   MIN_INNER_H,
   MIN_INNER_W,
   PAD_BOTTOM,
+  PAD_LEFT_EDGE,
   PAD_LEFT_MIN,
   PAD_SIDE,
   PAD_TOP,
   cascadeStepMs,
+  isCompact,
   shouldShowDots,
   valueTickTarget,
 } from "@/lib/charts/geometry";
 import { nearestPointIndex, pointerToPlot } from "@/lib/charts/plot";
-import { estimateLabelWidth, estimateMaxLabelWidth } from "@/lib/charts/measureText";
 import { pathFromPoints, type Point } from "@/lib/charts/smooth";
-import { useContainerWidth } from "@/hooks/useContainerWidth";
+import { clipEnds, clipToWidth } from "@/lib/charts/pointLabels";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
+import { labelAt, lineHits, spreadLabels } from "@/lib/charts/valueLabels";
+import { RESIZE_MIN_DELTA_PX, useContainerWidth } from "@/hooks/useContainerWidth";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { ChartTooltip, type TooltipRow } from "./ChartTooltip";
@@ -177,29 +180,6 @@ const DOT_R_PX = 2.8;
 const DOT_RING_PX = 1.6;
 const LINE_PX = 2;
 
-/**
- * Nazwa serii przy końcu linii, ucięta do szerokości, która MIEŚCI SIĘ
- * w marginesie prawym; pełną treść niesie `<title>`, bo sekcja 4 zabrania
- * wielokropka bez podpowiedzi.
- *
- * DLACZEGO UCIĘCIE, A NIE SZERSZY MARGINES. Margines prawy ma sufit
- * (`CATEGORY_LABEL_MAX_WIDTH`), bo bez niego jedna długa nazwa serii zjadałaby
- * pole rysunku - a pole rysunku jest tym, co niesie dane. Przy nazwie
- * szerszej od sufitu margines przestaje rosnąć, więc nazwa MIERZONA W CAŁOŚCI
- * wychodzi za płytę: zmierzone na nazwie z pięćdziesięciu znaków przy
- * szerokości 720 px prawa krawędź napisu wypadała na 894 px, czyli 174 px za
- * krawędzią rysunku, i to bez żadnego znaku, że coś ucięto. Ucięcie
- * z wielokropkiem jest widoczne, a `<title>` oddaje pełną nazwę - ten sam
- * układ co przy nazwach rojów w `BeeswarmChart`. Liczby są dobrane parą:
- * dwadzieścia cztery znaki przy `FONT_AXIS` to ~164 px, czyli mniej niż sufit
- * marginesu.
- */
-function skrocNazwe(name: string): string {
-  return name.length > CATEGORY_LABEL_MAX_CHARS
-    ? `${name.slice(0, CATEGORY_LABEL_MAX_CHARS - 1)}…`
-    : name;
-}
-
 interface IndexBaseChartProps {
   config: ChartConfig;
   lang: ChartLang;
@@ -255,6 +235,12 @@ export function IndexBaseChart({
   });
   const [active, setActive] = useState<number | null>(null);
   const hintId = useId();
+  // Wszystkie napisy rysunku mają tę samą czcionkę; nazwy serii i bazy są pogrubione.
+  const textWidth = useTextWidth();
+  const szerokosc = useCallback(
+    (napis: string): number => textWidth(napis, FONT_AXIS, 600),
+    [textWidth],
+  );
 
   const model = useMemo(
     () => indexBaseModelFromConfig(config, { baseAt: baseAt ?? null }),
@@ -273,10 +259,24 @@ export function IndexBaseChart({
     () => slotsNeedingPattern(naRysunku.map((s) => s.colorSlot)),
     [naRysunku],
   );
-  const bezposrednie = naRysunku.length > 0 && naRysunku.length <= DIRECT_LABEL_MAX_SERIES;
+  // Nazwa dłuższa od marginesu jest ucinana wielokropkiem. W wąskim miejscu margines bierze
+  // najwyżej 2/5 szerokości, żeby zostało pole na linie.
+  const marginesNazw = Math.min(
+    isCompact(width) ? width * 0.4 : CATEGORY_LABEL_MAX_WIDTH,
+    Math.ceil(Math.max(0, ...naRysunku.map((s) => szerokosc(s.name)))) + PAD_SIDE,
+  );
+  // Nazwy przy liniach stoją od szerokości, od której rama chowa legendę czekającą na pomiar;
+  // węziej przejmuje je legenda, więc karta nie zmienia wysokości po starcie. Bez ramy zostają.
+  const bezposrednie =
+    naRysunku.length > 0 &&
+    naRysunku.length <= DIRECT_LABEL_MAX_SERIES &&
+    (!onLegendMode || !isCompact(width));
   useEffect(() => {
-    onLegendMode?.(bezposrednie ? "labels" : "legend");
-  }, [bezposrednie, onLegendMode]);
+    // Po pomiarze szerokości, nie przed nim - ta sama reguła co w `CartesianChart`.
+    const real = widthRef.current?.clientWidth || width;
+    if (Math.abs(real - width) < RESIZE_MIN_DELTA_PX)
+      onLegendMode?.(bezposrednie ? "labels" : "legend");
+  }, [bezposrednie, onLegendMode, width, widthRef]);
   // FARBA SERII z rangi (`accentSeries`) - ta sama droga co w rysunku
   // kartezjańskim, więc ta sama seria ma ten sam kolor, kształt kreski
   // i wariant tekstowy na obu rodzajach. Klucz to indeks serii w arkuszu.
@@ -305,28 +305,12 @@ export function IndexBaseChart({
     // POŁOŻENIE i jest niżej NAZWANE przypisem.
     const extent = indexBaseExtent(model);
     const scale = niceScale(extent.min, extent.max, valueTickTarget(height, false));
-    const tickW = Math.max(
-      ...scale.ticks.map((tk) => estimateLabelWidth(formatAxisTick(tk, lang), FONT_AXIS)),
-      0,
-    );
+    const tickW = Math.max(...scale.ticks.map((tk) => szerokosc(formatAxisTick(tk, lang))), 0);
     const padLeft = Math.max(PAD_LEFT_MIN, Math.ceil(tickW) + PAD_SIDE);
     // Etykiety końców linii potrzebują miejsca PO PRAWEJ, inaczej nazwa serii
     // wychodzi za płytę i zostaje ucięta (sekcja 1 nie dopuszcza ucięcia
     // niczego). Bez etykiet bezpośrednich margines zostaje zwykły.
-    // MIERZONE NA NAZWACH UCIĘTYCH, nie na pełnych: sufit marginesu i tak nie
-    // przepuści nazwy szerszej, a pomiar pełnej nazwy dawał margines mniejszy
-    // od napisu, który w nim stoi (patrz `skrocNazwe`).
-    const nazwyKoncow = bezposrednie ? naRysunku.map((s) => skrocNazwe(s.name)) : [];
-    const padRight =
-      nazwyKoncow.length > 0
-        ? Math.max(
-            PAD_SIDE,
-            Math.min(
-              CATEGORY_LABEL_MAX_WIDTH,
-              Math.ceil(estimateMaxLabelWidth(nazwyKoncow, FONT_AXIS)) + PAD_SIDE,
-            ),
-          )
-        : PAD_SIDE;
+    const padRight = bezposrednie ? marginesNazw : PAD_SIDE;
     const innerW = Math.max(MIN_INNER_W, width - padLeft - padRight);
     const innerH = Math.max(MIN_INNER_H, height - PAD_TOP - PAD_BOTTOM);
     const value = linearScale(scale.min, scale.max, PAD_TOP + innerH, PAD_TOP);
@@ -338,7 +322,7 @@ export function IndexBaseChart({
     const okres = (i: number): number =>
       n > 1 ? padLeft + (innerW * i) / (n - 1) : padLeft + innerW / 2;
     return { scale, padLeft, padRight, innerW, innerH, value, okres };
-  }, [model, height, width, lang, bezposrednie, naRysunku]);
+  }, [model, height, width, lang, bezposrednie, marginesNazw, szerokosc]);
 
   const { scale, padLeft, innerW, innerH, value, okres } = geometry;
 
@@ -350,10 +334,10 @@ export function IndexBaseChart({
   const krokEtykiet = useMemo(() => {
     const n = model.periodCount;
     if (n <= 1) return 1;
-    const najszersza = Math.max(estimateMaxLabelWidth(model.periods, FONT_AXIS), FONT_AXIS);
+    const najszersza = Math.max(FONT_AXIS, ...model.periods.map(szerokosc));
     const naOkres = Math.max(1, innerW / (n - 1));
     return Math.max(1, Math.ceil((najszersza + PERIOD_LABEL_GAP) / naOkres));
-  }, [model.periods, model.periodCount, innerW]);
+  }, [model.periods, model.periodCount, innerW, szerokosc]);
 
   /**
    * KTÓRE OKRESY SĄ PODPISANE - lista indeksów, po sprawdzeniu KOLIZJI.
@@ -386,6 +370,10 @@ export function IndexBaseChart({
    * czytelnik nadal wie, który to okres; pierwszy i ostatni okres nie mają
    * takiego drugiego nośnika nigdzie.
    */
+  const napisyOkresow = useMemo(() => {
+    const miejsce = model.periodCount > 1 ? innerW - PERIOD_LABEL_GAP : width - okres(0);
+    return clipEnds(model.periods, miejsce, szerokosc);
+  }, [model.periods, model.periodCount, width, innerW, okres, szerokosc]);
   const podpisaneOkresy = useMemo(() => {
     const n = model.periodCount;
     if (n <= 1) return n === 1 ? [0] : [];
@@ -395,7 +383,7 @@ export function IndexBaseChart({
     // wyśrodkowana na swoim okresie: pierwsza idzie w prawo od niego, ostatnia
     // w lewo (inaczej obie wychodziłyby za płytę).
     const przedzial = (i: number): { od: number; do: number } => {
-      const w = estimateLabelWidth(model.periods[i], FONT_AXIS);
+      const w = szerokosc(napisyOkresow[i]);
       const x = okres(i);
       if (i === 0) return { od: x, do: x + w };
       if (i === n - 1) return { od: x - w, do: x };
@@ -422,7 +410,7 @@ export function IndexBaseChart({
       if (stoi) wybrane.push(i);
     }
     return wybrane;
-  }, [model.periods, model.periodCount, model.baseAt, krokEtykiet, okres]);
+  }, [napisyOkresow, model.periodCount, model.baseAt, krokEtykiet, okres, szerokosc]);
 
   // BEZ BRAMKI NA PUSTĄ OŚ. Ten uchwyt wisi wyłącznie na kontenerze rysunku,
   // a rysunku nie ma wcale, gdy okresów jest zero (wyjście niżej) - warunek
@@ -703,45 +691,33 @@ export function IndexBaseChart({
   // przy kolizji, a nie profilaktycznie.
   const yEtykiet = new Map<number, number>();
   if (bezposrednie) {
-    const surowe = naRysunku
+    const konce = naRysunku
       .filter((s) => s.lastIndex !== null)
       .map((s) => ({ index: s.index, y: value(finite(s.lastIndex as number)) }))
       .sort((a, b) => a.y - b.y);
-    // Wysokość poprzedniej etykiety trzymana W ZMIENNEJ, a nie odczytywana
-    // z mapy z awaryjnym `?? surowe[i-1].y`: mapa ma tę pozycję ZAWSZE (właśnie
-    // ją wpisaliśmy w poprzednim obrocie), więc odczyt awaryjny był gałęzią,
-    // której nie da się wykonać - a gałąź niewykonalna wygląda w przeglądzie
-    // jak obsłużony przypadek.
-    let poprzednia: number | null = null;
-    for (const s of surowe) {
-      // Typ wpisany JAWNIE: bez niego `tsc` widzi `y` i `poprzednia` jako parę
-      // definicji odwołujących się do siebie (TS7022) i porzuca wnioskowanie.
-      const y: number =
-        poprzednia !== null && s.y < poprzednia + END_LABEL_MIN_GAP
-          ? poprzednia + END_LABEL_MIN_GAP
-          : s.y;
-      yEtykiet.set(s.index, y);
-      poprzednia = y;
-    }
-    // BLOK ETYKIET WRACA DO POLA RYSUNKU. Rozsuwanie idzie w dół, więc przy
-    // czterech liniach kończących się obok siebie u dna osi najniższa etykieta
-    // wypadała POD płótnem: zmierzone na seriach kończących się na
-    // 100,1..100,4 przy wysokości 200 px - ostatnia etykieta na 218 px, czyli
-    // 18 px poniżej rysunku, wprost na liście przypisów pod nim. Przesunięcie
-    // jest WSPÓLNE dla całego bloku, bo tylko wtedy zostaje zachowana
-    // kolejność serii i prześwit między napisami; pojedyncze przycięcie
-    // najniższej etykiety postawiłoby ją na sąsiedniej.
-    // Skrajne wysokości czytane Z MAPY, a nie ze zmiennej pętli z awaryjnym
-    // `?? PAD_TOP`: pusta mapa daje tu `-Infinity` i `+Infinity`, z których
-    // wychodzi przesunięcie zero, więc przypadek „nie ma czego przesuwać"
-    // obsługuje arytmetyka, a nie gałąź, której nie da się wykonać.
-    const nadmiar = Math.max(...yEtykiet.values()) - (PAD_TOP + innerH);
-    const najwyzsza = Math.min(...yEtykiet.values(), PAD_TOP + innerH);
-    const przesuniecie = Math.max(0, Math.min(nadmiar, najwyzsza - PAD_TOP));
-    if (przesuniecie > 0) {
-      for (const [seria, y] of yEtykiet) yEtykiet.set(seria, y - przesuniecie);
-    }
+    const ys = spreadLabels(
+      konce.map((k) => k.y),
+      END_LABEL_MIN_GAP,
+      PAD_TOP + innerH,
+    );
+    konce.forEach((k, i) => yEtykiet.set(k.index, ys[i]));
   }
+
+  // Podpis bazy stoi przy swojej linii, a gdy w tym miejscu biegnie seria albo pole jest dla niego
+  // za wąskie - nad rysunkiem, tam gdzie inne wykresy mają jednostkę osi.
+  const tekstBazy = t("indexBase.base.label", { period: model.baseLabel });
+  const napisBazy = (x: number, y: number, anchor: "start" | "end") => {
+    const napis = clipToWidth(tekstBazy, width - PAD_LEFT_EDGE, szerokosc);
+    return labelAt(napis, x, y, anchor, szerokosc(napis), FONT_AXIS);
+  };
+  const przyLinii = napisBazy(padLeft + innerW, yBazy - 6, "end");
+  const przeciety = naRysunku.some((s) =>
+    pociagniecia(s).some(({ punkty }) => lineHits(punkty, przyLinii)),
+  );
+  const podpisBazy =
+    przeciety || przyLinii.left < padLeft
+      ? napisBazy(PAD_LEFT_EDGE, PAD_TOP - 14, "start")
+      : przyLinii;
 
   const indexFromPointer = (e: PointerEvent<SVGRectElement>): number => {
     const point = pointerToPlot(
@@ -855,14 +831,15 @@ export function IndexBaseChart({
           />
           <text
             data-role="index-baseline-label"
-            x={padLeft + innerW}
-            y={yBazy - 6}
-            textAnchor="end"
+            x={podpisBazy.x}
+            y={podpisBazy.y}
+            textAnchor={podpisBazy.anchor}
             fontSize={FONT_AXIS}
             fill="var(--foreground)"
             className="tabular-nums"
           >
-            {t("indexBase.base.label", { period: model.baseLabel })}
+            {podpisBazy.text}
+            {podpisBazy.text !== tekstBazy && <title>{tekstBazy}</title>}
           </text>
 
           {/* OKRES BAZOWY OZNACZONY NA OSI. Pionowa kreska plus wyróżniona
@@ -906,7 +883,8 @@ export function IndexBaseChart({
                 fill={bazowy ? "var(--foreground)" : "var(--muted-foreground)"}
                 className="tabular-nums"
               >
-                {model.periods[i]}
+                {napisyOkresow[i]}
+                {napisyOkresow[i] !== model.periods[i] && <title>{model.periods[i]}</title>}
               </text>
             );
           })}
@@ -930,7 +908,7 @@ export function IndexBaseChart({
             const farba = paints.get(s.index);
             const kreskowana = farba?.dashed ?? kreskowaneSloty.has(s.colorSlot);
             const kolor = farba?.color ?? `var(--chart-${s.colorSlot})`;
-            const podpis = skrocNazwe(s.name);
+            const podpis = clipToWidth(s.name, marginesNazw - PAD_SIDE / 2, szerokosc);
             const yPodpisu = yEtykiet.get(s.index);
             return (
               <g key={`s${s.index}`}>

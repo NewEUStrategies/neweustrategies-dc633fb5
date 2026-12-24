@@ -16,7 +16,10 @@ import type { WidgetNode } from "@/lib/builder/types";
 import { CHART_HEIGHT_DEFAULT } from "@/lib/charts/parse";
 import { REGION_ASPECT_FALLBACK } from "@/lib/charts/geoAspect";
 import { MAP_REGIONS } from "@/lib/charts/types";
-import { DataMapWidgetView } from "@/components/builder/organisms/widget-view/DataVizWidgets";
+import {
+  ChartWidgetView,
+  DataMapWidgetView,
+} from "@/components/builder/organisms/widget-view/DataVizWidgets";
 import {
   DATAVIZ_CHART_HEIGHT_DEFAULT,
   DATAVIZ_FRAME_PX,
@@ -71,6 +74,22 @@ describe("szacunek z treści", () => {
     expect(estimateDataVizHeight(widget("chart", content))).toBe(
       320 + DATAVIZ_FRAME_PX + 2 * DATAVIZ_NOTE_PX,
     );
+  });
+
+  it("ranking poziomy rośnie z liczbą wierszy tak jak jego rysunek", () => {
+    const rows = Array.from({ length: 27 }, (_, i) => `Kraj ${i + 1}; ${30 - i}`);
+    const node = widget("chart", {
+      kind: "bar-horizontal",
+      data: ["; Wydatki", ...rows, ""].join("\n"),
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChartWidgetView node={node} lang="pl" />
+      </QueryClientProvider>,
+    );
+    const drawn = Number(/data-chart-canvas[^>]*?height:(\d+)px/.exec(html)?.[1]);
+    expect(drawn).toBeGreaterThan(DATAVIZ_CHART_HEIGHT_DEFAULT);
+    expect(estimateDataVizHeight(node)).toBe(drawn + DATAVIZ_FRAME_PX);
   });
 
   it("mapa: aspekt regionu; nieznany zapis (także klucz prototypu) to Europa", () => {

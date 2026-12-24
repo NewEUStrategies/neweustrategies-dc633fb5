@@ -47,7 +47,7 @@ import { SmallMultiplesChart } from "./SmallMultiplesChart";
 import { histogramModelFromConfig, histogramTable } from "@/lib/charts/kinds/histogram";
 import { boxplotModelFromConfig, boxplotTable } from "@/lib/charts/kinds/boxplot";
 import { beeswarmModelFromConfig, beeswarmTable } from "@/lib/charts/kinds/beeswarm";
-import { scatterModelFromConfig, scatterTable } from "@/lib/charts/kinds/scatter";
+import { r2ToDisplay, scatterModelFromConfig, scatterTable } from "@/lib/charts/kinds/scatter";
 import {
   HEATMAP_MARGIN_STATS,
   heatmapModelFromConfig,
@@ -460,6 +460,8 @@ export function Chart({
 
   // Od pięciu serii legenda zostaje także po ukryciu jednej z nich - inaczej nie dałoby się jej przywrócić.
   const podpisanaLinia = ETYKIETY_KONCOWE.has(config.kind) && legend.length <= 4;
+  // Rysunek oddaje nazwy legendzie tylko wtedy, gdy rama ją pokazuje - inaczej nie miałby ich nikt.
+  const zLegenda = config.showLegend && legend.length >= 2;
   const Drawing = DRAWING_BY_KIND[config.kind];
   const DataTable = TABLE_BY_KIND[config.kind];
   const table = <DataTable config={config} lang={lang} />;
@@ -505,7 +507,7 @@ export function Chart({
           ariaLabel={ariaLabel}
           hidden={hidden}
           onPointClick={onPointClick}
-          onLegendMode={setExpandedLegendMode}
+          onLegendMode={zLegenda ? setExpandedLegendMode : undefined}
         />
       )}
       dialogs={
@@ -521,7 +523,7 @@ export function Chart({
         ariaLabel={ariaLabel}
         hidden={hidden}
         onPointClick={onPointClick}
-        onLegendMode={setLegendMode}
+        onLegendMode={zLegenda ? setLegendMode : undefined}
       />
     </ChartFrame>
   );
@@ -904,7 +906,9 @@ function ScatterDataTable({ config, lang }: { config: ChartConfig; lang: ChartLa
                   {tr.series}
                 </th>
                 <td className={CHART_TABLE_CLS.tdNum}>{formatChartValue(tr.n, lang, "")}</td>
-                <td className={CHART_TABLE_CLS.tdNum}>{tr.r2 === null ? "-" : tr.r2.toFixed(2)}</td>
+                <td className={CHART_TABLE_CLS.tdNum}>
+                  {tr.r2 === null ? "-" : formatChartValue(r2ToDisplay(tr.r2), lang)}
+                </td>
                 <td className={CHART_TABLE_CLS.td}>{t("scatter.trend.notCausal")}</td>
               </tr>
             ))}
@@ -1128,7 +1132,9 @@ function HistogramDataTable({ config, lang }: { config: ChartConfig; lang: Chart
   const { t: scoped } = useTranslation("translation", { keyPrefix: "charts" });
   const t = (key: string, values?: Record<string, string | number>): string =>
     scoped(key, { lng: lang, ...values });
-  const model = histogramModelFromConfig(config);
+  const model = histogramModelFromConfig(config, {
+    formatValue: (v) => formatChartValue(v, lang, config.unit),
+  });
   const tabela = histogramTable(model);
   const gestosc = tabela.valueEncodes === "density";
   const maEtykiety = tabela.rows.some((r) => r.members.length > 0);

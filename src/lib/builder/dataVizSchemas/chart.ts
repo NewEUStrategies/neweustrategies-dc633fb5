@@ -304,6 +304,7 @@ export const CHART_WIDGET_SCHEMA: ReadonlyArray<SchemaField> = [
     key: "height",
     type: "number",
     label: "Wysokość (px)",
+    hint: "Najmniejsza wysokość. Poziome słupki i małe wykresy rosną, gdy brakuje miejsca na wiersze.",
     default: CHART_HEIGHT_DEFAULT,
     min: 160,
     max: 640,

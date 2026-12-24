@@ -105,13 +105,11 @@ import {
   BAR_EDGE_INSET,
   BAR_MAX,
   CATEGORY_LABEL_MAX_CHARS,
-  CATEGORY_LABEL_MAX_WIDTH,
   FONT_AXIS,
   MIN_INNER_H,
   MIN_INNER_W,
   PAD_BOTTOM,
   PAD_LEFT_CATEGORY_MIN,
-  PAD_SIDE,
   PAD_TOP_WITH_LABELS,
   cascadeStepMs,
   clampBarRadius,
@@ -124,6 +122,8 @@ import {
   estimateLabelWidth,
   estimateMaxLabelWidth,
 } from "@/lib/charts/measureText";
+import { useTextWidth } from "@/lib/charts/useTextWidth";
+import { labelColumnMax, lastTickPad, spacedTicks } from "@/lib/charts/pointLabels";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useRevealOnScroll, revealClassName } from "@/hooks/useRevealOnScroll";
 import { useTapAwayDismiss } from "@/hooks/useTapAwayDismiss";
@@ -320,6 +320,7 @@ export function TornadoChart({
   });
   const [active, setActive] = useState<number | null>(null);
   const hintId = useId();
+  const textWidth = useTextWidth();
 
   const model: TornadoModel = useMemo(() => tornadoModelFromConfig(config), [config]);
   const rows = model.rows;
@@ -335,6 +336,11 @@ export function TornadoChart({
     [lang, config.unit],
   );
 
+  const tickWidth = useCallback(
+    (tick: number): number => textWidth(formatAxisTick(tick, lang), FONT_AXIS),
+    [textWidth, lang],
+  );
+
   const geometry = useMemo(() => {
     // DOMENA ZAWSZE OBEJMUJE LINIĘ BAZOWĄ (`tornadoExtent`), bo od niej
     // rozchodzą się słupki: oś, która bazy nie zawiera, pokazywałaby długości
@@ -345,7 +351,7 @@ export function TornadoChart({
     // MIERZ, POTEM UKŁADAJ (sekcja 4). Do lewego marginesu wchodzą trzy
     // rzeczy: najdłuższa etykieta parametru, nazwy obu osi (stoją w tej samej
     // kolumnie) i rezerwa na znacznik parametru odwrotnego. Sufit
-    // `CATEGORY_LABEL_MAX_WIDTH` broni pola rysunku przed etykietą, która
+    // `labelColumnMax` broni pola rysunku przed etykietą, która
     // zabrałaby mu połowę szerokości - nadmiar obcina wtedy budżet znaków,
     // a pełna treść zostaje w `<title>` i w tabeli.
     const labelW = Math.max(
@@ -357,7 +363,7 @@ export function TornadoChart({
       estimateLabelWidth(t("tornado.axis.value"), FONT_AXIS),
     );
     const labelBlock = Math.min(
-      CATEGORY_LABEL_MAX_WIDTH,
+      labelColumnMax(width),
       Math.max(PAD_LEFT_CATEGORY_MIN, labelW + LABEL_GAP_PX + MARK_RESERVE_PX),
     );
 
@@ -365,16 +371,23 @@ export function TornadoChart({
     // po OBU stronach pola rysunku - noga ujemna kończy się po lewej. Bez
     // rezerwy z lewej strony taka etykieta wchodziłaby w kolumnę nazw
     // parametrów, a wymaganie sekcji 1 mówi: nic się nie nakłada.
-    const valueLabelW = config.showValues
-      ? rows.reduce((acc, r) => {
-          const candidates = [r.low, r.high]
-            .filter((v): v is number => v !== null)
-            .map((v) => estimateLabelWidth(formatChartValue(v, lang, config.unit), FONT_AXIS));
-          return Math.max(acc, ...candidates, 0);
-        }, 0) + LABEL_GAP_PX
-      : 0;
+    const ends = rows.flatMap((r) => [r.low, r.high]).filter((v): v is number => v !== null);
+    const valueRoom = (unit: string): number =>
+      LABEL_GAP_PX +
+      estimateMaxLabelWidth(
+        ends.map((v) => formatChartValue(v, lang, unit)),
+        FONT_AXIS,
+      );
+    // Słupkom zostaje co najmniej połowa miejsca: na telefonie schodzi z etykiet
+    // jednostka (stoi nad wykresem), a w wąskiej kolumnie całe etykiety - liczby
+    // są w dymku i w tabeli.
+    const valueUnit = config.showValues
+      ? [config.unit, ""].find((unit) => valueRoom(unit) * 4 <= width - labelBlock)
+      : undefined;
+    const valueLabelW = valueUnit === undefined ? 0 : valueRoom(valueUnit);
     const padLeft = labelBlock + valueLabelW;
-    const padRight = Math.max(PAD_SIDE, valueLabelW);
+    const lastTick = scale.ticks[scale.ticks.length - 1];
+    const padRight = Math.max(valueLabelW, lastTickPad(tickWidth(lastTick), width));
 
     // Górny margines jest ZAWSZE na etykiety: w tym pasku stoi nazwa osi
     // parametrów (w marginesie) i wartość wyniku bazowego (nad linią bazową).
@@ -446,10 +459,19 @@ export function TornadoChart({
       };
     });
 
-    return { scale, labelBlock, padLeft, padRight, padTop, innerW, innerH, value, baseX, lanes };
-  }, [model, rows, height, width, lang, config.showValues, config.unit, t]);
+    return { scale, labelBlock, padLeft, padTop, innerW, innerH, value, baseX, lanes, valueUnit };
+  }, [model, rows, height, width, lang, config.showValues, config.unit, t, tickWidth]);
 
-  const { scale, labelBlock, padLeft, padTop, innerW, innerH, value, baseX, lanes } = geometry;
+  const { scale, labelBlock, padLeft, padTop, innerW, innerH, value, baseX, lanes, valueUnit } =
+    geometry;
+
+  // WYNIK BAZOWY stoi nad swoją linią, ale nie wychodzi za rysunek i nie
+  // wchodzi na „Parametr". Gdy obok tej nazwy jest na niego za mało miejsca,
+  // ma wiersz powyżej; w kolumnie węższej niż on sam zostaje sama liczba.
+  const baseFull = t("tornado.base.label", { value: num(model.base) });
+  const baseText = textWidth(baseFull, FONT_AXIS, 600) > width ? num(model.base) : baseFull;
+  const baseHalf = textWidth(baseText, FONT_AXIS, 600) / 2;
+  const baseFrom = labelBlock + 2 * baseHalf > width ? 0 : labelBlock;
 
   // WARIANT WYPEŁNIENIA. `seriesCount: 1`, bo dwa kolory tego wykresu to nie
   // dwie serie, tylko dwa ZNAKI odchylenia - blade wnętrze nie musi więc
@@ -664,7 +686,7 @@ export function TornadoChart({
               />
             ))}
 
-          {scale.ticks.map((tick) => (
+          {spacedTicks(scale.ticks, tickWidth, innerW).map((tick) => (
             <text
               key={tick}
               x={value(tick)}
@@ -693,7 +715,8 @@ export function TornadoChart({
 
           {/* Nazwy obu osi stoją w jednej kolumnie, w lewym marginesie: nazwa
               parametrów nad etykietami wierszy, nazwa wyniku w wierszu
-              podziałki. Bez nich rysunek nie mówi, co jest mierzone. */}
+              podziałki, przed pierwszą liczbą. Bez nich rysunek nie mówi, co
+              jest mierzone. */}
           <text
             x={labelBlock - LABEL_GAP_PX}
             y={padTop - LABEL_GAP_PX}
@@ -705,7 +728,10 @@ export function TornadoChart({
             {t("tornado.axis.parameter")}
           </text>
           <text
-            x={labelBlock - LABEL_GAP_PX}
+            x={
+              Math.min(labelBlock, value(scale.ticks[0]) - tickWidth(scale.ticks[0]) / 2) -
+              LABEL_GAP_PX
+            }
             y={plotBottom + AXIS_BASELINE_PX}
             textAnchor="end"
             fontSize={FONT_AXIS}
@@ -747,25 +773,18 @@ export function TornadoChart({
               />
               {/* WARTOŚĆ BAZY JEST WYPISANA, nie tylko narysowana: bez liczby
                   linia mówi tylko "tu jest baza", a czytelnik potrzebuje
-                  wiedzieć, od jakiego wyniku liczą się wszystkie odchylenia.
-                  Zakotwiczenie napisu przełącza się przy krawędziach pola,
-                  żeby nie został ucięty (sekcja 4). */}
+                  wiedzieć, od jakiego wyniku liczą się wszystkie odchylenia. */}
               <text
-                x={baseX}
-                y={padTop - LABEL_GAP_PX}
-                textAnchor={
-                  baseX < padLeft + innerW * 0.15
-                    ? "start"
-                    : baseX > padLeft + innerW * 0.85
-                      ? "end"
-                      : "middle"
-                }
+                x={Math.max(baseFrom + baseHalf, Math.min(width - baseHalf, baseX))}
+                y={padTop - LABEL_GAP_PX - (baseFrom === 0 ? FONT_AXIS + 3 : 0)}
+                textAnchor="middle"
                 fontSize={FONT_AXIS}
                 fill="var(--foreground)"
                 className="neh-fade neh-value-label tabular-nums"
                 data-role="base-label"
               >
-                {t("tornado.base.label", { value: num(model.base) })}
+                {baseText}
+                {baseText !== baseFull && <title>{baseFull}</title>}
               </text>
             </>
           )}
@@ -869,7 +888,7 @@ export function TornadoChart({
                     tam, gdzie oś pokazuje ten poziom, więc liczba obok niego
                     jest odczytem tej samej pozycji. Odchylenia są w dymku
                     i w tabeli, gdzie mają własne kolumny. */}
-                {config.showValues &&
+                {valueUnit !== undefined &&
                   lane.legs.map((box) => (
                     <text
                       key={`v${box.leg.side}`}
@@ -882,7 +901,7 @@ export function TornadoChart({
                       data-role="leg-label"
                       data-side={box.leg.side}
                     >
-                      {formatChartValue(box.leg.value, lang, config.unit)}
+                      {formatChartValue(box.leg.value, lang, valueUnit)}
                     </text>
                   ))}
               </g>

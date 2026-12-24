@@ -606,6 +606,8 @@ export const BUILDER_LABELS_EN: Readonly<Record<string, string>> = {
   "Najkrótsze hasło (znaki)": "Shortest password (characters)",
   "Najlepiej portret 3:4.": "A 3:4 portrait works best.",
   "najlepiej w przedziale": "best within range",
+  "Najmniejsza wysokość. Poziome słupki i małe wykresy rosną, gdy brakuje miejsca na wiersze.":
+    "The minimum height. Horizontal bars and small multiples grow when their rows need more room.",
   najnowsze: "newest",
   "Najnowsze / Latest": "Newest / Latest",
   "Najwięcej wierszy zajawki": "Most lines of the excerpt",

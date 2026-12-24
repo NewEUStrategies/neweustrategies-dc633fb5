@@ -33,6 +33,33 @@ describe("tooltip measured layout", () => {
   });
 
   it.each([
+    ["wysuwa się pod rysunek", 90, 160, 172],
+    ["nad rysunek, gdy pod nim kończy się karta", 0, 160, -26],
+    ["zostaje w rysunku, dopóki się w nim mieści", 90, 90, 102],
+  ])("w wąskiej kolumnie wysoki dymek %s", (_name, below, y, expected) => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(174);
+    const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+    const drawing = document.createElement("div");
+    Object.defineProperty(drawing, "clientHeight", { value: 320 });
+    drawing.getBoundingClientRect = () => box(100, 420);
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+      configurable: true,
+      get: () => drawing,
+    });
+    const card = document.createElement("figure");
+    card.getBoundingClientRect = () => box(0, 420 + below);
+    const { container } = render(
+      <ChartTooltip visible x={60} y={y} containerWidth={130} title="Włochy" rows={rows} />,
+      { container: document.body.appendChild(card) },
+    );
+    expect(container.querySelector<HTMLElement>(".neh-tooltip")?.style.transform).toBe(
+      `translate3d(4px, ${expected}px, 0)`,
+    );
+    card.remove();
+  });
+
+  it.each([
     { x: 20, y: 60, width: 400, expected: "translate3d(32px, 40px, 0)" },
     { x: 390, y: 190, width: 400, expected: "translate3d(278px, 156px, 0)" },
     { x: 10, y: 0, width: 80, expected: "translate3d(4px, 12px, 0)" },

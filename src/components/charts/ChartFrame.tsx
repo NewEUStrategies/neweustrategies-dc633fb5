@@ -488,7 +488,9 @@ export function ChartFrame({
     >
       {showHead && (
         <figcaption className="neh-panel-head">
-          <div className="min-w-0 flex-1">
+          {/* Na telefonie i w wąskiej kolumnie przyciski schodzą pod tytuł: obok nich
+              zostawało mu 100 px, więc długie słowo wchodziło na przyciski. */}
+          <div className="min-w-0 grow basis-44 break-words">
             {title && (
               <div id={titleId} className="neh-panel-title">
                 {title}

@@ -185,8 +185,11 @@
    kroku cieńszy (irradiacja): jasny krój na ciemnym tle wygląda grubiej. */
 .neh-chart text {
   font-weight: var(--chart-label-weight, 500);
+  /* Miejsce na napisy liczy `useTextWidth` - z cyframi jednakowej szerokości. */
+  font-variant-numeric: tabular-nums;
 }
-.neh-chart .neh-value-label {
+.neh-chart .neh-value-label,
+.neh-chart .neh-end-label {
   font-weight: var(--chart-label-weight-strong, 600);
 }
 .neh-chart .neh-total-label {
@@ -425,6 +428,41 @@
   font-weight: 650;
   color: var(--foreground);
 }
+/* Telefon i trzecia część strony: liczby tyle, ile zajmują, reszta dla nazwy. */
+@container (max-width: 400px) {
+  .neh-chart .neh-pie-key col {
+    width: auto;
+  }
+  .neh-chart .neh-pie-key col:nth-child(2) {
+    width: calc(var(--pie-share-w) + 12px);
+  }
+  .neh-chart .neh-pie-key col:nth-child(3) {
+    width: var(--pie-value-w);
+  }
+}
+/* Ćwiartka strony: nazwa w swoim wierszu, liczby pod nią. */
+@container (max-width: 200px) {
+  .neh-chart .neh-pie-key,
+  .neh-chart .neh-pie-key tbody {
+    display: block;
+  }
+  .neh-chart .neh-pie-key tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 8px;
+    padding-block: 4px;
+  }
+  .neh-chart .neh-pie-key tbody :is(th, td) {
+    padding: 0;
+  }
+  .neh-chart .neh-pie-key tbody th {
+    flex: 1 0 100%;
+  }
+  .neh-chart .neh-pie-key tbody th + td {
+    margin: 0 auto 0 16px;
+  }
+}
 
 /* PROWADNICA pod kursorem: pionowa linia PRZERYWANA 4 4, 1 px, w tuszu
    trzecim, bez etykiety na osi. Przerywanie odróżnia ją od danych i od
@@ -544,10 +582,6 @@
   }
   .neh-tooltip {
     min-width: 0;
-  }
-  .neh-tooltip dl > div {
-    flex-wrap: wrap;
-    row-gap: 0;
   }
   .neh-tooltip .neh-tip-facts {
     grid-template-columns: minmax(0, 1fr);
